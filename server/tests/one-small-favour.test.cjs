@@ -372,16 +372,25 @@ test("lamps banked are not given back, and a lamp past the quest's two pays noth
   assert.equal(osf.returnLamps(p), false);
   assert.equal(p.getInventory().getAmount(ITEM.ANTIQUE_LAMP), 0);
 
-  // Both used: any further lamp (e.g. one dropped, given back, then picked up again) keeps and pays nothing.
-  state.setField(p, BIT.LAMPS_USED, 2, 2);
-  p.getInventory().setItem(0, new core.Item(ITEM.ANTIQUE_LAMP, 1));
+  // Back to the inventory: rub both, then a third got from Yanni (dropped, given back, picked up again).
+  p.getBank(0).deleteNumber(ITEM.ANTIQUE_LAMP, 2);
+  p.getInventory().adds(ITEM.ANTIQUE_LAMP, 3);
+  for (const skill of [core.Skill.COOKING]) { p.getSkillManager().setMaxLevels(skill, 40, false); p.getSkillManager().setCurrentLevels(skill, 40, false); }
   const before = p.getSkillManager().getExperience(core.Skill.COOKING);
-  let opened;
-  handlers["xpreward:open"] = [(event) => { opened = event; }];
-  handlers.itemActions["Antique lamp"].Rub({ player: p, item: p.getInventory().get(0), itemId: ITEM.ANTIQUE_LAMP, slot: 0 });
-  assert.equal(opened?.onConfirm?.(core.Skill.COOKING, "Cooking") ?? null, null);
-  assert.equal(p.getSkillManager().getExperience(core.Skill.COOKING), before);
-  assert.equal(p.getInventory().getAmount(ITEM.ANTIQUE_LAMP), 1, "the lamp stays");
+  const rub = () => {
+    const slot = p.getInventory().getItems().findIndex((item) => item?.getId?.() === ITEM.ANTIQUE_LAMP);
+    let opened = null;
+    handlers["xpreward:open"] = [(event) => { opened = event; }];
+    handlers.itemActions["Antique lamp"].Rub({ player: p, item: p.getInventory().get(slot), itemId: ITEM.ANTIQUE_LAMP, slot });
+    return opened ? opened.onConfirm(core.Skill.COOKING, "Cooking") : null;
+  };
+  rub(); rub();
+  assert.equal(state.getStage(p), STAGE.COMPLETE);
+  assert.equal(state.field(p, BIT.LAMPS_USED, 2), 2, "complete at 285 with both lamps counted");
+  assert.equal(rub(), null, "a third lamp opens nothing");
+  assert.equal(p.getSkillManager().getExperience(core.Skill.COOKING) - before, 20000, "two lamps, 20,000 XP");
+  assert.equal(p.getInventory().getAmount(ITEM.ANTIQUE_LAMP), 1, "the third lamp stays");
+  assert.equal(osf.returnLamps(p), false, "and nothing is owed after completion");
 });
 
 test("the roof ladder needs Agility 36 and an anvil repair Smithing 30, boosts counting (Wiki, Seers' Village)", () => {

@@ -177,6 +177,10 @@ module.exports = function attachRewards(api, osf) {
   function rubLamp(event) {
     if (event.itemId !== ITEM.ANTIQUE_LAMP) return false;
     const { player, item, slot } = event;
+    if (state.field(player, BIT.LAMPS_USED, 2) >= 2) {
+      player.sendMessage("You have already used both of the lamps this quest gives."); // Ours: only two lamps pay
+      return true;
+    }
     pendingLamp.set(player, { item, slot });
     api.emitCustomEvent("xpreward:open", {
       player, minLevel: LAMP_MIN_LEVEL, title: "Choose the stat you wish to be advanced!",

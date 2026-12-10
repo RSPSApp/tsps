@@ -25,7 +25,7 @@ complete at 285, the cache's end state, set when the second lamp is rubbed (t852
 the quest green in the list, and King's Ransom and Swan Song startable, only then. At 280, Yanni
 gives back a lamp that was dropped and not used; a lamp in the bank still counts as owned. The
 Wiki says he does; the wording is ours (the finish's box). Only two lamps ever pay: past two, a
-lamp's Rub keeps the lamp and gives nothing. Saves from
+lamp's Rub refuses with our own message and keeps the lamp. Saves from
 the earlier plugin's numbering are migrated on login (`one-small-favour:save-version`).
 
 | Stage | Set by | Tick |

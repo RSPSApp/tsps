@@ -55,7 +55,7 @@ renderer.start();
 const panel: WidgetOverlay = {
     signature: () => "",
     draw: () => [],
-    movable: { name: "OpponentInfoOverlay", position: OverlayPosition.TOP_LEFT },
+    movable: { name: "TestPanelOverlay", position: OverlayPosition.TOP_LEFT },
 };
 const PANEL_W = 129;
 const PANEL_H = 38;
@@ -79,7 +79,7 @@ const mouse = (x: number, y: number, extra: Record<string, unknown> = {}) => ({
     clientX: x, clientY: y, altKey: true, button: 0, ...extra,
 });
 const key = (type: string) => filter!(type, { key: "Alt" });
-const saved = (suffix: string) => config.getConfiguration("runelite", `OpponentInfoOverlay${suffix}`);
+const saved = (suffix: string) => config.getConfiguration("runelite", `TestPanelOverlay${suffix}`);
 
 // Option and the first press can arrive before the overlay pass that outlines a new native row.
 const statRowUid = (708 << 16) | 3;
@@ -139,7 +139,7 @@ assert.equal(saved("_preferredPosition"), undefined);
 assert.deepEqual(pass(), { x: 5, y: 20, scaleX: 1, scaleY: 1 }, "back at TOP_LEFT");
 
 // Positions come back from config in a new session.
-config.setConfiguration("runelite", "OpponentInfoOverlay_preferredPosition", "BOTTOM_LEFT");
+config.setConfiguration("runelite", "TestPanelOverlay_preferredPosition", "BOTTOM_LEFT");
 const next = new OverlayRenderer(client, config);
 const at = next.placeOverlay(panel, PANEL_W, PANEL_H, canvas)!;
 assert.deepEqual([at.x, at.y], [5, 600 - 165 - 5 - PANEL_H], "above the chatbox, 5 in");
@@ -184,7 +184,7 @@ const fixedLayout = (fx: number, fy: number) => {
 
     // A location saved on the canvas outside the gameframe is drawn at its edge.
     const fresh = new OverlayRenderer(client, config);
-    config.setConfiguration("runelite", "OpponentInfoOverlay_preferredLocation", "-2000:-2000");
+    config.setConfiguration("runelite", "TestPanelOverlay_preferredLocation", "-2000:-2000");
     const clamped = fresh.placeOverlay(panel, PANEL_W, PANEL_H, canvas)!;
     assert.deepEqual([clamped.x, clamped.y], [fx, fy]);
 

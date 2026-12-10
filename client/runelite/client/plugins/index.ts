@@ -59,7 +59,6 @@ import { PlayerIndicatorsPlugin } from "../../../game/plugins/playerindicators/P
 import { NotesPlugin } from "../../../game/plugins/notes/NotesPlugin";
 import { StatusBarsPlugin } from "../../../game/plugins/statusbars/StatusBarsPlugin";
 import { StretchedModePlugin } from "../../../game/plugins/stretchedmode/StretchedModePlugin";
-import { OpponentInfoPlugin } from "../../../game/plugins/opponentinfo/OpponentInfoPlugin";
 import { PrayerPlugin } from "../../../game/plugins/tabreorder/PrayerPlugin";
 import { FairyRingPlugin } from "../../../game/plugins/fairyring/FairyRingPlugin";
 import { PuzzleSolverPlugin } from "../../../game/plugins/puzzlesolver/PuzzleSolverPlugin";
@@ -137,7 +136,6 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
     RunEnergyPlugin,
     TickCounterPlugin,
     IdleNotifierPlugin,
-    OpponentInfoPlugin,
     SpellbookPlugin,
     PrayerPlugin,
     PestControlPlugin,

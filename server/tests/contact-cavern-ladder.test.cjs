@@ -105,9 +105,76 @@ test("Contact!: the cavern's Climb-up ladder takes the player out of the fight c
 
 test("Contact!: on the real map the cavern ladder stays LocTeleports'", async (t) => {
   const f = actor(t, CAVERN_LANDING);
-  const objs = core.MapObjects.mapObjects ? [...core.MapObjects.mapObjects.values()].flat().filter(o => o.getId() === 20286).map(o => [o.getLocation().getX(), o.getLocation().getY()]) : null;
   quest("contact").setStage(f.player, 130);
   await click(f, CAVERN_LADDER, CAVERN_LADDER.at);
   ticks(f, 8);
   assert.deepEqual(xyz(f.player), CHASM_LANDING);
+});
+
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const FADE_UID = (161 << 16) | 1;
+const FADE_GROUP = 174;
+
+/** Whether the fade overlay (174 on 161:1) is mounted, from the sender's own mount and close calls. */
+function watchFade(t, player) {
+  const sender = player.getPacketSender();
+  const state = { open: false, mounts: [] };
+  const mount = sender.mountSubInterface.bind(sender);
+  t.mock.method(sender, "mountSubInterface", (uid, group, ...rest) => {
+    const handle = mount(uid, group, ...rest);
+    if (uid === FADE_UID && group === FADE_GROUP) {
+      state.open = true;
+      state.mounts.push(handle);
+    }
+    return handle;
+  });
+  const closeMount = sender.closeSubInterfaceMount.bind(sender);
+  t.mock.method(sender, "closeSubInterfaceMount", (handle) => {
+    if (state.mounts.includes(handle) && handle === state.mounts.at(-1)) state.open = false;
+    return closeMount(handle);
+  });
+  const close = sender.closeSubInterface.bind(sender);
+  t.mock.method(sender, "closeSubInterface", (uid, ...rest) => {
+    if (uid === FADE_UID) state.open = false;
+    return close(uid, ...rest);
+  });
+  return state;
+}
+
+/** A client's Continue (or a menu's first option) on whatever chatbox is open, then a tick. */
+async function continueChat(f) {
+  const group = f.player.getPacketSender().getChatboxGroupId();
+  if (MultiChatboxPrompt.getPending(f.player)) {
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 }]);
+  } else if (f.player.getDialogueManager().isActive() && group >= 0) {
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : 0), childIndex: -1 }]);
+  }
+  tick(f);
+}
+
+test("Contact!: climbing out while \"Osman leaves the cavern.\" dims the screen does not leave it dimmed", async (t) => {
+  const f = actor(t, [2116, 4366, 2]);
+  const contact = quest("contact");
+  contact.setStage(f.player, 100);
+  await click(f, CHASM_LADDER, CHASM_LADDER.at);
+  ticks(f, 8);
+  const [x, y] = xyz(f.player);
+  const [boss] = bossesNear(f.player);
+  assert.ok(boss, "the Giant Scarab is in the copy");
+
+  boss.setHitpoints(0);
+  tick(f);
+  PM.emitNpcDeath({ npc: boss, npcId: BOSS, killer: f.player });
+  ticks(f, 7);
+  assert.equal(contact.getStage(f.player), 110, "the kill moves contact to 110");
+
+  const fade = watchFade(t, f.player);
+  for (let i = 0; i < 60 && !fade.open; i++) await continueChat(f);
+  assert.ok(fade.open, "\"Osman leaves the cavern.\" dims the screen");
+
+  const ladder = [x + CAVERN_LADDER.at[0] - CAVERN_LANDING[0], y + CAVERN_LADDER.at[1] - CAVERN_LANDING[1]];
+  await f.connection.dispatch([{ type: "object_option", id: CAVERN_LADDER.id, x: ladder[0], y: ladder[1], clickType: 1 }]);
+  ticks(f, 10);
+  assert.deepEqual(xyz(f.player), CHASM_LANDING, "the climb lands at the chasm");
+  assert.equal(fade.open, false, "the dimmed overlay is closed on the real map");
 });

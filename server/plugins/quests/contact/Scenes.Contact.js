@@ -613,11 +613,15 @@ function createContactScenes(api, ctx) {
     message.handled = true;
     message.box = { statement: true, holdTicks: 4 };
     fade(player, true, 200);
+    state.dimmed = true;
     at(player, state, 3, () => {
       remove(state, "osman");
       ctx.osmanLeft(player);
     });
-    at(player, state, 4, () => fade(player, false, 200));
+    at(player, state, 4, () => {
+      state.dimmed = false;
+      fade(player, false, 200);
+    });
     return true;
   }
 
@@ -672,6 +676,9 @@ function createContactScenes(api, ctx) {
     if (!state || state.scene !== scene) return;
     playing.delete(player);
     Scenes.cancel(player);
+    // Out of the fight copy (the ladder, a teleport) while "Osman leaves the cavern." holds the screen
+    // dimmed: its fade in went with the scene's tasks, so the overlay is closed here instead.
+    if (state.fight && state.dimmed && !logout) Scenes.closeFade(player);
     if (state.done || state.fight) return;
     if (!logout) {
       closeChat(player);

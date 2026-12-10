@@ -67,6 +67,8 @@ start to completion through the agent MCP.
   keys it by its real tile, so a player at contact 100-120 could only leave by teleport or death.
   The quest now ends the copy and climbs to 2116,4364,2 (`contact-cavern-ladder` covers it;
   found in review). No recording climbs out of the copy; the landing is the real ladder's.
+  Leaving the copy (ladder or teleport) while "Osman leaves the cavern." holds the screen dimmed
+  closes the dim: its fade in went with the scene's tasks (found in review 2).
 - **not done** The Wiki's mystical poison when out of melee range, the darkness overlay, `bcs_excavation_status`
   (13843), the `cws_warning_2` counter and `finished_cutscene` (3285). The dummy 798 becomes 797
   by a remove and spawn, not a transform packet.

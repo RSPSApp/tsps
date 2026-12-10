@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated": "2026-12-08",
+    "generated": "2026-12-10",
     "source": "https://oldschool.runescape.wiki",
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
@@ -3146,7 +3146,224 @@
       "label": "Drops",
       "table_name": "Afflicted Drops",
       "wiki_page": "Afflicted",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 6807,
@@ -3518,7 +3735,224 @@
       "label": "Drops",
       "table_name": "Al Kharid warrior Drops",
       "wiki_page": "Al Kharid warrior",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -7816,7 +8250,224 @@
       "label": "Drops",
       "table_name": "Anja Drops",
       "wiki_page": "Anja",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -40560,7 +41211,224 @@
       "label": "Drops",
       "table_name": "Breoca Drops",
       "wiki_page": "Breoca",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -48770,7 +49638,224 @@
       "label": "Drops",
       "table_name": "Ceolburg Drops",
       "wiki_page": "Ceolburg",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -57766,7 +58851,224 @@
       "label": "Drops",
       "table_name": "Cuffs Drops",
       "wiki_page": "Cuffs",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -68730,7 +70032,224 @@
       "label": "Drops",
       "table_name": "Drunken man Drops",
       "wiki_page": "Drunken man",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 2832,
@@ -103054,7 +104573,224 @@
       "label": "Drops",
       "table_name": "Hengel Drops",
       "wiki_page": "Hengel",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -106217,7 +107953,224 @@
       "label": "Drops",
       "table_name": "Hygd Drops",
       "wiki_page": "Hygd",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -114053,7 +116006,224 @@
       "label": "Drops",
       "table_name": "Jeff Drops",
       "wiki_page": "Jeff",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -130457,7 +132627,224 @@
       "label": "Drops",
       "table_name": "Man Drops",
       "wiki_page": "Man",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 2832,
@@ -139301,7 +141688,224 @@
       "label": "Drops",
       "table_name": "Narf Drops",
       "wiki_page": "Narf",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -144250,7 +146854,224 @@
       "label": "Drops",
       "table_name": "Ocga Drops",
       "wiki_page": "Ocga",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -147772,7 +150593,224 @@
       "label": "Drops",
       "table_name": "Penda Drops",
       "wiki_page": "Penda",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 2832,
@@ -170114,7 +173152,224 @@
       "label": "Level 15 drops",
       "table_name": "Rogue Level 15 drops",
       "wiki_page": "Rogue",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 11941,
@@ -170650,7 +173905,224 @@
       "label": "Drops",
       "table_name": "Rusty Drops",
       "wiki_page": "Rusty",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -204021,7 +207493,224 @@
       "label": "Drops",
       "table_name": "Thief Drops",
       "wiki_page": "Thief",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,
@@ -223647,7 +227336,224 @@
       "label": "Drops",
       "table_name": "Woman Drops",
       "wiki_page": "Woman",
-      "entries": [],
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1139,
+          "name": "Bronze med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1203,
+          "name": "Iron dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 877,
+          "name": "Bronze bolts",
+          "quantity": [
+            2,
+            12
+          ],
+          "weight": 22,
+          "out_of": 128,
+          "rarity": 0.171875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 882,
+          "name": "Bronze arrow",
+          "quantity": [
+            7,
+            7
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 557,
+          "name": "Earth rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 554,
+          "name": "Fire rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            9,
+            9
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 38,
+          "out_of": 128,
+          "rarity": 0.296875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 3010,
+          "name": "Energy potion(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Other"
+        },
+        {
+          "nothing": true,
+          "weight": 8,
+          "out_of": 128
+        },
+        {
+          "item_id": 313,
+          "name": "Fishing bait",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 128,
+          "rarity": 0.0390625,
+          "section": "Other"
+        },
+        {
+          "item_id": 436,
+          "name": "Copper ore",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1440,
+          "name": "Earth talisman",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Other"
+        },
+        {
+          "item_id": 1965,
+          "name": "Cabbage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "herb",
+          "weight": 23,
+          "out_of": 128,
+          "rarity": 0.1796875,
+          "section": "Herbs"
+        }
+      ],
       "tertiary": [
         {
           "item_id": 23182,

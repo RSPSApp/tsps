@@ -204,3 +204,66 @@ test("The Tourist Trap: from stage 23 the cave returns to where the door and the
   const done = await send(f, click(18888, 3279, 3017, options.indexOf("Operate") + 1), () => stage() >= 24);
   assert.ok(done, `the winch works on foot from the camp: ${at(f)} ${f.messages}`);
 });
+
+test('stage 23 retrieves Ana from the full barrel beside the returned cart through native Search and continues', async t => {
+  const f=actor(t,3302,9418,23),I=core.ItemIdentifiers;
+  await send(f,click(2681,3303,9418,2),()=>f.p.getDialogueManager().isActive());
+  assert.equal(f.p.getDialogueManager().isActive(),true,JSON.stringify(f.messages));
+  for(let i=0;i<10&&f.p.getInventory().getAmount(I.ANA_IN_A_BARREL)===0;i++){
+    const group=f.p.getPacketSender().getChatboxGroupId();
+    await send(f,{type:'dialogue_continue',widgetId:(group<<16)|(CONTINUE_CHILD[group]??0),childIndex:-1},()=>true,1);
+  }
+  assert.equal(f.p.getInventory().getAmount(I.ANA_IN_A_BARREL),1,JSON.stringify(f.messages));
+  assert.equal(f.p.getAttribute('the-tourist-trap:cart-ana-retrieved'),true);
+});
+
+for(const stage of [17,18,21,23,24])test('the mine cave crosses in both directions at stage '+stage,async t=>{
+  const f=actor(t,3280,9414,stage);
+  assert.ok(await send(f,click(2698,3281,9414),()=>f.p.getLocation().getX()===3284),JSON.stringify(f.messages));
+  assert.deepEqual(at(f),[3284,9414]);
+  assert.ok(await send(f,click(2699,3283,9414),()=>f.p.getLocation().getX()===3279),JSON.stringify(f.messages));
+  assert.deepEqual(at(f),[3279,9427]);assert.equal(quest().getStage(f.p),Math.max(stage,18),'crossing never rewinds progression');
+});
+
+test('the pineapple request unlocks Shabim before teleporting out; mere greeting does not',async t=>{
+  const f=actor(t,3279,9415,7),npc=core.NPC.create(4667,new core.Location(3279,9416,0));core.World.getNpcs().add(npc);f.npcs.push(npc);
+  await send(f,{type:'npc_option',index:npc.getIndex(),clickType:1},()=>f.p.getDialogueManager().isActive());
+  const wanted=[/I'd like to mine/,/Yes sir, you're quite right/];
+  for(let i=0;i<30&&quest().getStage(f.p)<9;i++){
+    const pending=core.MultiChatboxPrompt.getPending(f.p);
+    if(pending){const options=pending.options.map(o=>o.text??o),which=options.findIndex(s=>wanted.some(r=>r.test(s)));assert.ok(which>=0,JSON.stringify(options));await send(f,{type:'dialogue_continue',widgetId:core.OptionDialogue.OPTIONS_WIDGET_ID,childIndex:which+1},()=>true,1);}
+    else {const group=f.p.getPacketSender().getChatboxGroupId();await send(f,{type:'dialogue_continue',widgetId:(group<<16)|(CONTINUE_CHILD[group]??0),childIndex:-1},()=>true,1);}
+  }
+  assert.equal(quest().getStage(f.p),9,'request is saved before leaving the mine');
+  f.p.moveTo(new core.Location(3173,3026,0)); // a teleport, with no mine-door/camp-gate handler
+  assert.equal(PM.emitNpcDialogueVariant({player:f.p,npcId:core.NpcIdentifiers.AL_SHABIM}),'the-quest-for-tenti-s-talking-to-al-shabim');
+  const other=actor(t,3279,9415,7);PM.emitCustomEvent('npc-dialogue:action',{player:other.p,npcId:4667,stepId:'jZJCvV'});
+  assert.equal(quest().getStage(other.p),8);assert.notEqual(PM.emitNpcDialogueVariant({player:other.p,npcId:core.NpcIdentifiers.AL_SHABIM}),'the-quest-for-tenti-s-talking-to-al-shabim');
+});
+
+test('seated Captain Siad stays at his chair and respawn copies inherit zero wander radius',t=>{
+  const {AreaManager}=require('../dist/game/model/areas/AreaManager');
+  const captain=core.NPC.create(4636,new core.Location(3291,3032,1));captain.getMovementCoordinator().setRadius(5);
+  AreaManager.process(captain);
+  assert.equal(captain.getMovementCoordinator().getRadius(),0);
+  assert.equal(captain.clone().getMovementCoordinator().getRadius(),0);
+  const crew=core.NPC.create(15330,new core.Location(3052,2979,0));crew.getMovementCoordinator().setRadius(3);
+  AreaManager.process(crew);assert.equal(crew.getMovementCoordinator().getRadius(),3,'Sailing ex-captain is untouched');
+});
+
+test('the checkpoint guard cannot be attacked, but an ordinary surface guard remains attackable',async t=>{
+  const {AreaManager}=require('../dist/game/model/areas/AreaManager');const {CombatFactory}=require('../dist/game/content/combat/CombatFactory');const {CanAttackResponse}=require('../dist/game/content/combat/CombatFactory');
+  const f=actor(t,3279,9415,17),guard=core.NPC.create(4667,new core.Location(3279,9416,0));core.World.getNpcs().add(guard);guard.setRegistered(true);f.npcs.push(guard);
+  AreaManager.process(f.p);AreaManager.process(guard);
+  assert.equal(CombatFactory.validTarget(f.p,guard),true);assert.equal(CombatFactory.canAttackPermission(f.p,guard),CanAttackResponse.CANT_ATTACK_IN_AREA);
+  await send(f,{type:'npc_option',index:guard.getIndex(),clickType:2},()=>true,3);assert.equal(f.p.getCombat().getTarget(),null);
+  f.p.moveTo(new core.Location(3276,3025,0));f.p.needsPlacement=false;const ordinary=core.NPC.create(4667,new core.Location(3276,3026,0));core.World.getNpcs().add(ordinary);ordinary.setRegistered(true);f.npcs.push(ordinary);AreaManager.process(f.p);AreaManager.process(ordinary);
+  assert.equal(CombatFactory.canAttackPermission(f.p,ordinary),CanAttackResponse.CAN_ATTACK);
+});
+
+test('startup configures the queued seated captain before his first wander tick',t=>{
+  const captain=core.NPC.create(4636,new core.Location(3291,3032,1));captain.getMovementCoordinator().setRadius(5);
+  const queue=core.World.getAddNPCQueue();queue.push(captain);t.after(()=>{const i=queue.indexOf(captain);if(i>=0)queue.splice(i,1);});
+  const hooks=PM.serverStartupHooks.filter(h=>h.pluginName==='Quests'&&h.handler.name==='configureQuestActors');assert.equal(hooks.length,1);
+  hooks[0].handler({});assert.equal(captain.getMovementCoordinator().getRadius(),0);assert.deepEqual([captain.getLocation().getX(),captain.getLocation().getY(),captain.getLocation().getZ()],[3291,3032,1]);
+});

@@ -213,3 +213,40 @@ test('the anvil Use option also works with permission, but cannot make tips afte
   await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);assert.equal(quest().getStage(f.p),13);
   supplies(f);quest().setStage(f.p,16);await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),0);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.BRONZE_BAR),1);
 });
+
+test('the male slave introduces himself even when the new player already has desert clothes',async t=>{
+  const f=tentActor(t,4,3300,3021),I=core.ItemIdentifiers;
+  f.p.getEquipment().setItem(core.Equipment.BODY_SLOT,new core.Item(I.DESERT_SHIRT,1));
+  f.p.getEquipment().setItem(core.Equipment.LEG_SLOT,new core.Item(I.DESERT_ROBE,1));
+  f.p.getEquipment().setItem(core.Equipment.FEET_SLOT,new core.Item(I.DESERT_BOOTS,1));
+  const npc=tentNpc(f,6232,3300,3020),lines=[];const emit=PM.emitCustomEvent;
+  t.mock.method(PM,'emitCustomEvent',function(name,e){if(name==='npc-dialogue:line')lines.push(e.text);return emit.call(PM,name,e);});
+  await packet(f,{type:'npc_option',index:npc.getIndex(),clickType:1},3);
+  assert.ok(lines.some(x=>x.includes('new \'recruit\'')),JSON.stringify(lines));
+  assert.equal(quest().getStage(f.p),4);
+});
+test('the slave resumes his trade only after actually offering it, and lost-clothes recovery remains',t=>{
+  const f=tentActor(t,4),id=core.NpcIdentifiers.MALE_SLAVE;
+  const variant=()=>PM.emitNpcDialogueVariant({player:f.p,npcId:id});
+  assert.equal(variant(),'inside-the-camp-talking-to-male-slave-by-the-mine-door-entrance');
+  const line={player:f.p,npcId:id,text:"You're either incredibly brave or incredibly stupid. But what would I wear if you take my clothes? Get me some nice desert clothes and I'll think about it?"};
+  PM.emitCustomEvent('npc-dialogue:line',line);assert.equal(typeof line.after,'function');line.after();
+  assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade');
+  quest().setStage(f.p,7);assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes');
+});
+test('Read technical plans uses the native inventory option, with distinct post-quest text',async t=>{
+  const f=tentActor(t,21),I=core.ItemIdentifiers,strings=[];
+  const sender=f.p.getPacketSender(),send=sender.sendString.bind(sender);t.mock.method(sender,'sendString',(...args)=>{strings.push(args.filter(x=>typeof x==='string').join(' '));return send(...args);});
+  f.p.getInventory().adds(I.TECHNICAL_PLANS,1);
+  const read=()=>packet(f,{type:'inventory_action',widgetId:149<<16,itemId:I.TECHNICAL_PLANS,slot:f.p.getInventory().getSlotForItemId(I.TECHNICAL_PLANS),option:'Read'},2);
+  await read();assert.ok(strings.join(' ').includes('10 feathers'),strings.join(' '));assert.equal(f.p.getInventory().getAmount(I.TECHNICAL_PLANS),1);assert.equal(quest().getStage(f.p),21);
+  f.p.getPacketSender().sendInterfaceRemoval();quest().setStage(f.p,30);strings.length=0;
+  await read();assert.ok(strings.join(' ').includes('Some technical looking plans.'));assert.equal(f.p.getInventory().getAmount(I.TECHNICAL_PLANS),1);
+});
+test('Look at inventory Ana plays her imported barrel reply without consuming her or advancing',async t=>{
+  const f=tentActor(t,21),I=core.ItemIdentifiers,lines=[];
+  const emit=PM.emitCustomEvent;t.mock.method(PM,'emitCustomEvent',function(name,e){if(name==='npc-dialogue:line')lines.push(e.text);return emit.call(PM,name,e);});
+  f.p.getInventory().adds(I.ANA_IN_A_BARREL,1);
+  await packet(f,{type:'inventory_action',widgetId:149<<16,itemId:I.ANA_IN_A_BARREL,slot:f.p.getInventory().getSlotForItemId(I.ANA_IN_A_BARREL),option:'Look'},2);
+  assert.ok(lines.some(x=>x.includes('Get me out of here!')),JSON.stringify(lines));assert.equal(f.p.getInventory().getAmount(I.ANA_IN_A_BARREL),1);assert.equal(quest().getStage(f.p),21);
+});

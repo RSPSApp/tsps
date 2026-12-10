@@ -19,7 +19,7 @@ Listed in the PR index only; no native playthrough recorded.
 
 - [#7518](https://github.com/RSPSApp/tsps/issues/7518): the grog crate could not be pried open
   from the boat (a quest-placed 58405 "Open" crate; the deck answered "I can't do that from
-  here!"). Fixed on branch `fix/7518-prying-times-crate`: it is sea charting's drink crate (59283
+  here!"). Fixed in [#7670](https://github.com/RSPSApp/tsps/pull/7670): it is sea charting's drink crate (59283
   "Pry-open", rsprox 3455).
 
 ## Runs

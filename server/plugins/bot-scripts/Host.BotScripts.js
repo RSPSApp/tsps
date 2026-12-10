@@ -276,8 +276,11 @@ function turn(entry, nowMs) {
   }
   if (!entry.ready) {
     entry.ready = true;
-    // Other plugins see it log in as any player (the old spawn did the same).
-    host.api.emitPlayerLogin?.({ player, username: entry.username });
+    // Other plugins see it log in as any player: an account the operator set up, not a new one,
+    // so it gets no character designer, Tutorial Island or Ironman choice, and it steps past
+    // what onboarding a world still has for it (a league's tutorial), as the MCP's test logins do.
+    host.api.emitPlayerLogin?.({ player, username: entry.username, isNewAccount: false });
+    host.api.emitCustomEvent?.("account:skip-onboarding", { player });
     for (const plan of entry.setup ?? []) applySetup(player, plan, host.api.core);
     entry.script.enter?.({ player: BotServer.handleOf(player), state: entry.state });
   }

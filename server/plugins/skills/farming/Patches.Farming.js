@@ -1542,7 +1542,6 @@ function login(event) {
     const { player } = event;
     for (const state of Object.values(farmFor(player).patches)) state.hesporiFight = false;
     RENDERED.delete(player);
-    if (player.isPlayerBot?.() === true) return;
     // Advance offline growth first: automatic cycles belong to the new online epoch.
     tracked.delete(player);
     cancelAuto(player);

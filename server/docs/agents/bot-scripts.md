@@ -123,6 +123,23 @@ The rule cuts both ways. **The content a bot plays is never changed for bots.** 
 Server-only knowledge a bot really needs goes in `sdk.server.*` as a question; it is still answered
 by the SDK, not by the minigame.
 
+What that means in practice, since every content plugin was cleared of its bot checks:
+
+- Bots get what players get: quest login and death hooks, login tips, buff timers, sounds,
+  Wilderness overlays, charges draining (serpentine helm, toxic staff), respawn points, graves.
+- Bots meet what players meet: quest and boss gates on gear and shops, prayer unlocks, a tinderbox
+  to light logs, the Wilderness teleport limit, preset rules. A script's `setup` gives the account
+  what it needs (`quests: { all: "complete" }`, items, varbits).
+- A kit the server hands out is the call's choice, not the player's kind: `sdk.server.applyKit`
+  loads a PvP kit with `applyPreset(player, preset, { server: true })`, which skips the checks a
+  player's own preset load faces.
+- Onboarding: the bot-scripts host logs its bots in as set-up accounts (`isNewAccount: false`),
+  emits `account:skip-onboarding`, and answers `welcome-screen:skip` for them. The content only
+  sees those events, as it does for the agent MCP's test logins.
+- What is left is listed, with reasons, in `tests/content-bot-checks.test.cjs`: admin tooling,
+  storage, and the PvP fairness rules (bot kill counts, loot keys, the Ice Barrage diary task)
+  and random events. Anything new fails that test.
+
 ### Minigame scripts
 
 `plugins/bot-scripts/scripts/minigames/` holds one file per minigame (`LastManStanding`,

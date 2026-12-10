@@ -965,7 +965,7 @@ class BotServer {
     const autocastSpellId = kit.autocast ? gameData().combatSpell(kit.autocast)?.id ?? -1 : -1;
     const preset = presets.presetFromKit({ ...kit, autocastSpellId });
     player.setAttribute?.(CURRENT_PRESET_ATTRIBUTE, preset);
-    return presets.applyPreset(player, preset) === true;
+    return presets.applyPreset(player, preset, { server: true }) === true;
   }
 
   /** Bot-only: removes `amount` of the item in an inventory slot (a kit's own bookkeeping). */

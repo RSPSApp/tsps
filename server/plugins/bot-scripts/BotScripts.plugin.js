@@ -13,6 +13,7 @@
 const Host = require("./Host.BotScripts");
 const Control = require("./Control.BotScripts");
 const DeathLoot = require("./DeathLoot.BotScripts");
+const Spawn = require("./Spawn.BotScripts");
 
 const POPULATION_CONFIG = "BotScripts:population";
 
@@ -124,5 +125,10 @@ module.exports = {
     api.onCustomEvent("combat:ammo-saving", saveBotAmmunition);
     api.onServerStartup(startServer);
     api.onPlayerLogout(Host.onLogout);
+    // No one sits at our bots' screens: they skip the welcome screen (the game's own event, as a
+    // resumed Fight Cave run does). Host.turn logs them in as set-up accounts past onboarding.
+    api.onCustomEvent("welcome-screen:skip", (event) => {
+      if (Spawn.isScriptedBot(event.player)) event.skip = true;
+    });
   },
 };

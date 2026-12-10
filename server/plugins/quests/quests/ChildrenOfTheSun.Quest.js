@@ -610,7 +610,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   }
 
   function ensureQuestNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     ensureGroundNpcs(player);
     const stage = quest.getStage(player);
     if (stage >= STAGE_DELEGATION && stage < STAGE_TAILING) ensureDelegation(player, false);
@@ -811,7 +811,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   }
 
   function handlePlayerProcess({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const session = tailSessions.get(player);
     if (session) tickTail(player, session);
   }
@@ -1080,7 +1080,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   /** Login bootstrap can clobber varps after the login hooks. Send the completion bits again. */
   function handleBootstrap({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     syncGuardVarbits(player);
   }
 

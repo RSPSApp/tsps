@@ -282,7 +282,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
 
   /** The cache's visibility windows: who stands where at each stage. */
   function syncNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = stageOf(player);
     const at = (key, show, id, tile) => (show ? spawn(player, key, id, tile) : remove(player, key));
     at("hudson", stage <= STAGE_REPORT, HUDSON_NPC_ID, TILES.hudson);

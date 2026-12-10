@@ -227,8 +227,6 @@ function prayerRequirements(event) {
   const knightPrayer = prayer === core.PrayerData.CHIVALRY || prayer === core.PrayerData.PIETY;
   const scroll = knightPrayer ? null : lockingScroll(prayer);
   if (!knightPrayer && !scroll) return;
-  // Bots have no quest or scroll progression; their loadouts already assume the unlocks.
-  if (player.isPlayerBot?.() === true) return;
   // Minigames that hand everyone the prayers (Last Man Standing) and PvP mode say so here.
   if (unlocksBypassed(player, prayer)) return;
   if (knightPrayer) {

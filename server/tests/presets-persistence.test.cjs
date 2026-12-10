@@ -56,7 +56,7 @@ function assertBotPresetLoot() {
   const bot = { isPlayerBot: () => true };
   const preset = presets.getGlobalPresetPool()[0];
   const items = [...preset.getInventory(), ...preset.getEquipment()].map((source) => {
-    const item = presets._test.spawnPresetItem(source, preset, bot);
+    const item = presets._test.spawnPresetItem(source, preset, bot, true);
     assert.notEqual(item, source);
     assert.deepEqual(item.getMeta(), source.getMeta());
     assert.equal(item.isLostOnDeath(), false);
@@ -408,10 +408,9 @@ test("loading a preset only puts on what the preset's own levels can wear", () =
     loaded = presets.applyPreset(player, preset);
     assert.ok(worn.get(Equipment.WEAPON_SLOT).isPresetItem(), "human preset gear keeps its restrictions");
     messages.length = 0;
-    player.isPlayerBot = () => true;
-    assert.equal(presets.applyPreset(player, preset), true);
+    assert.equal(presets.applyPreset(player, preset, { server: true }), true);
     assert.ok([...worn.values()].every((item) => !item.isPresetItem() && !item.isUnbankable() && !item.isLostOnDeath()),
-      "bots receive ordinary equipment through the real preset loader");
+      "a server kit (sdk.server.applyKit) is ordinary equipment through the real preset loader");
   } finally {
     patched.forEach(([owner, name]) => { owner[name] = owner[`_${name}_original`]; delete owner[`_${name}_original`]; });
   }
@@ -656,7 +655,7 @@ test('preset combat levels in the list match the skill manager formula', () => {
   }
 });
 
-test('loading a preset in the Wilderness keeps a Tele Block on a bot', () => {
+test('loading a server kit in the Wilderness keeps a Tele Block', () => {
   const { Bank } = require('../dist/game/model/container/impl/Bank');
   const { CombatSpecial } = require('../dist/game/content/combat/CombatSpecial');
   const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
@@ -712,7 +711,7 @@ test('loading a preset in the Wilderness keeps a Tele Block on a bot', () => {
   patched.forEach(([owner, name]) => { owner[`_${name}_original`] = owner[name]; });
   patched.forEach(([owner, name, replacement]) => { owner[name] = replacement; });
   try {
-    assert.equal(presets.applyPreset(player, presets.getGlobalPresetPool()[0]), true);
+    assert.equal(presets.applyPreset(player, presets.getGlobalPresetPool()[0], { server: true }), true);
   } finally {
     patched.forEach(([owner, name]) => { owner[name] = owner[`_${name}_original`]; delete owner[`_${name}_original`]; });
   }

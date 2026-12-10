@@ -587,7 +587,6 @@ function boostClock() {
  * shows a full period.
  */
 function sendBoostDrainTimer({ player, remaining: restoreLeft }) {
-  if (player?.isPlayerBot?.()) return;
   const { PrayerHandler } = pluginApi.core;
   const preserve = preserving(player);
   const stretched = Boolean(player.getAttribute(ATTR_BOOST_CYCLE_PRESERVED));
@@ -2762,9 +2761,6 @@ module.exports = {
     api.onCustomEvent("skills:current-level-changed", noteDivineDrain);
 
     api.onPlayerProcess(({ player }) => {
-      if (player?.isPlayerBot?.()) {
-        return;
-      }
       processStamina(player);
       processDivine(player);
       processOverload(player);

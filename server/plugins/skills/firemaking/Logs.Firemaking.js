@@ -84,10 +84,6 @@ function canPlayerBurnLog(player, itemId) {
   return getFiremakingLevel(player) >= log.requiredLevel;
 }
 
-function requiresTinderbox(player) {
-  return !(player?.isPlayerBot?.() === true);
-}
-
 /** Wiki Barbarian Firemaking: any bow except these cannot light logs. */
 const NON_FIREMAKING_BOWS = new Set([
   "twisted bow", "cursed goblin bow", "dark bow", "crystal bow", "ogre bow",
@@ -380,7 +376,7 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
   }
 
   const inventory = player.getInventory();
-  if (!bow && requiresTinderbox(player) && !inventory.contains(TINDERBOX_ID)) {
+  if (!bow && !inventory.contains(TINDERBOX_ID)) {
     player.sendMessage("You need a tinderbox to light fires.");
     return false;
   }
@@ -662,7 +658,7 @@ function processFiremakingTick(activeSessions, currentTick) {
       continue;
     }
 
-    if (!session.bow && requiresTinderbox(player) && !player.getInventory().contains(TINDERBOX_ID)) {
+    if (!session.bow && !player.getInventory().contains(TINDERBOX_ID)) {
       player.sendMessage("You need a tinderbox to light fires.");
       stopFiremaking(activeSessions, player);
       continue;
@@ -991,7 +987,8 @@ function handleTendToCampfire(event, activeSessions) {
   event.handled = true;
 }
 
-function startBotInventoryFiremaking(player, preferredLogId = null) {
+/** Lights the best log in the inventory where the player stands, as using a tinderbox on it does. */
+function startInventoryFiremaking(player, preferredLogId = null) {
   if (!player || !activeSessionsRef) {
     return false;
   }
@@ -1069,7 +1066,7 @@ function onTendToCampfireEvent(event) {
 
 module.exports = {
   name: "Firemaking",
-  startBotInventoryFiremaking,
+  startInventoryFiremaking,
   canPlayerBurnLog,
   isFiremakingActive(player) {
     return !!(activeSessionsRef && player && activeSessionsRef.has(player));

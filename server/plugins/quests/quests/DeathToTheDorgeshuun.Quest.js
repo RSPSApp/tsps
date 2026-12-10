@@ -569,7 +569,6 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   }
 
   function handleProcess({ player }) {
-    if (player?.isPlayerBot?.() === true) return;
     // Teleports do not run zone enters, so also check the goblin field itself.
     if (quest.getStage(player) === STAGE_TOURING && !hasBit(player, BIT_GOBLIN)
       && inZone(player, GOBLIN_TOUR_ZONE)) {

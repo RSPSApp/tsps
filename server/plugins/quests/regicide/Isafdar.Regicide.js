@@ -176,7 +176,7 @@ function register(api, common, talk) {
 
   /** t1087: two tiles north-east of the player, walking up to the tile north of them; he speaks two ticks on. */
   function meetIdris(player, anywhere = false) {
-    if (player.isPlayerBot?.() === true || stage(player) !== STAGE.STARTED || elves.has(player)) return;
+    if (stage(player) !== STAGE.STARTED || elves.has(player)) return;
     const at = player.getLocation();
     if (!anywhere && !inExitArea(at)) return;
     const idris = spawn(player, NPC.IDRIS, [at.getX() + 2, at.getY() + 2, 0]);
@@ -481,7 +481,7 @@ function register(api, common, talk) {
     }
   }
   function walkedOntoLeaves({ player }) {
-    if (ObstacleRunner.isBusy?.(player) || player.isPlayerBot?.() === true) return;
+    if (ObstacleRunner.isBusy?.(player)) return;
     // The tile stepped on from: back along this tick's last step.
     const [x, y, z] = xy(player.getLocation());
     const run = player.getRunningDirection?.();

@@ -101,9 +101,9 @@ test("the heavy ballista refuses with the Wiki's line", () => {
   }
 });
 
-test("bots and ungated items are left alone", () => {
+test("ungated items are left alone, and bots are held to quests like any player", () => {
   reset({ equipmentRequirements: true, complete: { "Lost City": false } });
-  assert.equal(equip(Items.DRAGON_DAGGER, { bot: true }).allow, null);
+  assert.equal(equip(Items.DRAGON_DAGGER, { bot: true }).allow, false);
   assert.equal(equip(Items.DRAGON_DAGGER_3).allow, null);
   assert.equal(equip(Items.RUNE_CHAINBODY).allow, null);
 });

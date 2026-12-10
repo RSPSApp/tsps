@@ -2197,34 +2197,7 @@ function restoreFollowerOnLogin(player) {
     }
     break;
   }
-  return summonOwnedPetOnBotLogin(player);
-}
-
-function summonOwnedPetOnBotLogin(player) {
-  if (!player?.isPlayerBot?.() || !player.isPlayerBot()) {
-    return false;
-  }
-  if (player.getAttribute?.(CURRENT_PET_ATTRIBUTE)) {
-    return false;
-  }
-
-  const ownedPet = findOwnedPetItemSource(player);
-  if (!ownedPet) {
-    return false;
-  }
-
-  // Use reward summon path to avoid interaction-side effects while auto-restoring bots.
-  const summoned = drop(player, ownedPet.itemId, true, { silent: true });
-  if (!summoned) {
-    return false;
-  }
-
-  if (ownedPet.source === "inventory") {
-    player.getInventory().deleteNumber(ownedPet.itemId, 1);
-  } else {
-    player.getBank(ownedPet.bankTab).deleteNumber(ownedPet.itemId, 1);
-  }
-  return true;
+  return false;
 }
 
 /** rune id -> rift guardian colour, chinchompa npc id -> baby chinchompa colour; filled at register. */

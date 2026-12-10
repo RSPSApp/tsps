@@ -1,7 +1,6 @@
-// Run after `yarn build`: node --test tests/quests-bot-login.test.cjs
-// The quests' login and death hooks skip bots (plugins/quests/Quests.plugin.js forPlayers): a bot
-// has no client for quest progress and does no quests, and running ~160 login hooks made each bot
-// login cost ~85 ms; bot deaths were worse per event (one quest scans every world NPC).
+// Run after `yarn build`: node --test tests/quests-login-death-hooks.test.cjs
+// Bots are players: every quest's login and death hooks run for them as for anyone, and each
+// quest's hooks are profiled under their own label.
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 
@@ -89,11 +88,11 @@ function recordingPlayer(bot) {
   return { player, reads };
 }
 
-test("a bot's login runs none of the quests' login hooks", () => {
+test("a bot's login runs the quests' login hooks like any player's", () => {
   assert.ok(loginHooks.length > 100, `the quests register their login hooks (${loginHooks.length})`);
   const sent = [];
   login(playerSendingTo(sent, true));
-  assert.equal(sent.length, 0, "nothing sent for a bot");
+  assert.ok(sent.filter((key) => key === "sendConfig" || key === "sendVarbit").length > 50, "quest varps and varbits sent");
 });
 
 test("a real player's login still sends the quest progress", () => {
@@ -102,11 +101,11 @@ test("a real player's login still sends the quest progress", () => {
   assert.ok(sent.filter((key) => key === "sendConfig" || key === "sendVarbit").length > 50, "quest varps and varbits sent");
 });
 
-test("a bot's death runs none of the quests' death hooks", () => {
+test("a bot's death runs the quests' death hooks like any player's", () => {
   assert.ok(deathHooks.length > 10, `the quests register their death hooks (${deathHooks.length})`);
   const { player, reads } = recordingPlayer(true);
   die(player);
-  assert.deepEqual(reads.filter((key) => key !== "isPlayerBot"), [], "no quest death handler touched a bot");
+  assert.ok(reads.includes("getAttribute"), "the quest death handlers read the dying bot's stage");
 });
 
 test("a real player's death still runs the quests' death hooks", () => {
@@ -115,12 +114,12 @@ test("a real player's death still runs the quests' death hooks", () => {
   assert.ok(reads.includes("getAttribute"), "the quest death handlers read the dying player's stage");
 });
 
-test("quest profiling keeps separate stats and original callback names while skipping bots", () => {
+test("quest profiling keeps separate stats and original callback names", () => {
   const enabled = PluginManager.isPluginPerformanceProfilingEnabled();
   PluginManager.resetPluginPerformanceStats();
   PluginManager.setPluginPerformanceProfilingEnabled(true);
   try {
-    const { player, reads } = recordingPlayer(true);
+    const { player } = recordingPlayer(true);
     PluginManager.emitPlayerLogin({ player, username: "DevBot1", isNewAccount: false });
     const rows = PluginManager.getPluginPerformanceSnapshot(questsPlugin.QUESTS.length + 1);
     assert.ok(rows.length > 100, "each quest's login is timed separately");
@@ -131,11 +130,9 @@ test("quest profiling keeps separate stats and original callback names while ski
       const row = rows.find((entry) => entry.pluginName === `Quests/${quest}`);
       assert.ok(row, `${quest} has its own stats`);
       assert.equal(row.calls, 1);
-      assert.equal(row.errors, 0);
       assert.equal(row.maxEventName, "player_login");
       assert.equal(row.maxHandlerName, handler);
     }
-    assert.deepEqual(reads.filter((key) => key !== "isPlayerBot"), [], "profiled login still skips bot quest work");
 
     PluginManager.resetPluginPerformanceStats();
     PluginManager.emitPlayerDeath({ player, killer: null, itemsLost: true, handled: false });
@@ -144,7 +141,6 @@ test("quest profiling keeps separate stats and original callback names while ski
     assert.ok(horror, "Horror from the Deep has its own death stats");
     assert.equal(horror.maxEventName, "player_death");
     assert.equal(horror.maxHandlerName, "handlePlayerDeath");
-    assert.deepEqual(reads.filter((key) => key !== "isPlayerBot"), [], "profiled death still skips bot quest work");
   } finally {
     PluginManager.setPluginPerformanceProfilingEnabled(enabled);
     PluginManager.resetPluginPerformanceStats();

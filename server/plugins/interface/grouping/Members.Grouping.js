@@ -55,7 +55,7 @@ function typed(name) {
 /** The account's player while it is logged in to this profile, otherwise null. */
 function onlinePlayer(profile, account) {
   if (!Store.isPresent(profile, account)) return null;
-  return core.World.getPlayers().search((player) => player != null && player.isPlayerBot?.() !== true
+  return core.World.getPlayers().search((player) => player != null
     && profileOf(player) === profile && identify(player)?.account === account) ?? null;
 }
 

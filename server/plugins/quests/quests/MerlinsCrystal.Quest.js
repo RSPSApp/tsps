@@ -1167,7 +1167,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   }
 
   function ensureCrystal(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (stageOf(player) === STAGE_MERLIN_FREED) hideCrystal(player);
     else showCrystal(player);
   }

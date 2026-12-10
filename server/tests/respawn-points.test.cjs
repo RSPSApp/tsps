@@ -188,7 +188,7 @@ test("Krystilia's and Ferox's points cost 5 million coins once, from the invento
   assert.equal(T.pointOf(player), 'lumbridge');
 });
 
-test('a death another plugin placed, and bots, are left alone', () => {
+test('a death another plugin placed is left alone; a bot respawns at its own point', () => {
   const player = actor(5_000_000);
   action(player, 'Krystilia', 'Player pays 5 million coins and their respawn point is set to Edgeville.');
   player.moveTo(new core.Location(3200, 3200, 0));
@@ -196,7 +196,7 @@ test('a death another plugin placed, and bots, are left alone', () => {
   PM.emitCustomEvent('player:respawn', taken);
   assert.deepEqual(at(player), [3200, 3200, 0]);
   player.isPlayerBot = () => true;
-  assert.equal(died(player).handled, false);
+  assert.equal(died(player).handled, true);
 });
 
 // PvP mode opens presets after a death at the respawn point: the player's own (Edgeville, Ferox Enclave), not

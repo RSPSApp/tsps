@@ -651,7 +651,7 @@ module.exports = function registerEnterTheAbyssQuest(api) {
 
   function handleTeleportLanded(event) {
     const { player } = event;
-    if (!player || player.isPlayerBot?.() || event.fromInstance) return;
+    if (!player || event.fromInstance) return;
     if (quest.getStage(player) !== STAGE_COLLECTING) return;
     if (!inventory(player).contains(ORB_EMPTY)) return;
     if (!near(event.to, ESSENCE_MINE, DESTINATION_RADIUS)) return;

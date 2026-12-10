@@ -1493,7 +1493,6 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   }
 
   function handleLogin({ player }) {
-    if (player?.isPlayerBot?.() === true) return;
     migrateLegacyStage(player);
     syncQuestVarbits(player);
     refreshQuestList(player);

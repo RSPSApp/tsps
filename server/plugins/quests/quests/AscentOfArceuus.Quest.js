@@ -380,7 +380,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
 
   /** Keeps the owner-only quest NPCs in step with the stage. */
   function syncNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     // The placed 7375 parent becomes canonical post-quest Mori 8502 at stage 14.
     if (stage >= STAGE_DEVICE_DESTROYED) {

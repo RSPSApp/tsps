@@ -54426,7 +54426,7 @@
             "client/game/plugins/statustimer/TimersPlugin.ts"
           ],
           "devNotes": [
-            "2026-12-10: Removed the duplicate Boosts Information client plugin. Players control the built-in stat display with Display modified stats overlay (docs/settings.md).",
+            "2026-12-10: Removed the duplicate Boosts Information client plugin. Players can Alt-drag the built-in modified stats overlay, snap it to a corner or Alt-right-click to reset it (docs/settings.md).",
             "Implemented in server/plugins/interface/Settings.plugin.js with the cache settings catalog, toggles/dropdowns, quest-list/colour settings, search, keybinds, gameframe layout and the XP-drops orb.",
             "Settings are persisted per player and restored on login; the mobile/gameframe layout and world-forced layout paths are wired. The catalog is cache-driven, so new rows do not need hardcoded names.",
             "Main 281766303 (2 November 2026): #1747 makes level-up action interruption configurable; #1879 restores item-destruction keyboard input; #1912 persists pronouns.",

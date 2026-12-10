@@ -10,6 +10,7 @@
 //   [--check-mobile-keyboard 1] (use --url with ?mobile=1)
 //   [--check-world-map-zoom 1 --world-map-zoom-rounds 3 --world-map-zoom-start-out 0 --world-map-zoom-burst 0 --world-map-pan 0 --world-map-pan-step 15 --world-map-view x,y;x,y] (opens the world map, wheels in/out;
 //     samples the zoom drawn and the share of solid-black 8x8 blocks over the map)
+//   [--check-modified-stats-drag 1] (desktop login; exercises native stat changes, Alt-drag, reload and reset)
 //   [--check-mobile-combat-hud 1] (mobile client in Wilderness; checks rotation and captures each layout)
 //   [--check-responsive-gameframe 1] (desktop login, narrow/portrait windows keep the desktop layout)
 //   [--check-responsive-mobile-start 1] (phone-emulated login, disable emulation, then repeat resize switches)
@@ -328,6 +329,9 @@ async function main() {
     }, (s) => s && s.present && (s.frames > 0) && (!needLogin || (s.loggedIn && s.maps > 0 && s.gameState === 30)));
     summary.client = state;
     await dismissWelcome(cdp);
+    if (arg("check-modified-stats-drag", "0") === "1") {
+      summary.modifiedStatsDrag = await checkModifiedStatsDrag(cdp, deadline, target.href);
+    }
     const smoothing = arg("animation-smoothing", null);
     if (smoothing !== null) {
       await cdp.evaluate(`(async () => {
@@ -1488,6 +1492,67 @@ async function waitFor(cdp, deadline, read, done) {
     if (Date.now() > deadline) return last;
     await sleep(750);
   }
+}
+
+async function checkModifiedStatsDrag(cdp, deadline, loginUrl) {
+  const check = async (description, read, expected) => {
+    const result = await waitFor(cdp, Math.min(deadline, Date.now() + 20000), read, expected);
+    if (!expected(result)) throw new Error(description + ": " + JSON.stringify(result));
+  };
+  const row = () => cdp.evaluate(`(() => {
+    const c = ${CLIENT_JS}, w = c.widgetManager.getWidgetByUid(708 << 16 | 3);
+    const canvas = c.renderer.canvas, box = canvas.getBoundingClientRect();
+    return { x: box.left + w._absX * box.width / canvas.width, y: box.top + w._absY * box.height / canvas.height };
+  })()`);
+  const changeLevel = level => cdp.evaluate(`(() => {
+    const c = ${CLIENT_JS};
+    c.skillsMap.set(0, { baseLevel: 10, currentLevel: ${level}, xp: 1200 });
+    c.cs2Vm.invokeEventHandler(c.widgetManager.getWidgetByUid(708 << 16 | 6), "onStatTransmit");
+  })()`);
+  const hasRow = () => cdp.evaluate(`${CLIENT_JS}.runeLite.overlayRenderer.drawn.some(p => p.overlay.movable.name === "ModifiedStatsOverlay")`);
+  const mouse = (type, x, y, button, buttons) => cdp.send("Input.dispatchMouseEvent", {
+    type, x, y, button, buttons, modifiers: 1, clickCount: 1,
+  });
+  const saved = key => cdp.evaluate(`${CLIENT_JS}.runeLite.configManager.getConfiguration("runelite", "ModifiedStatsOverlay_" + ${JSON.stringify(key)}) ?? null`);
+  const waitAt = target => check("expected stat row at " + JSON.stringify(target), row, p => Math.abs(p.x - target.x) < 2 && Math.abs(p.y - target.y) < 2);
+  const showRow = async () => {
+    await check("expected mounted stat row", async () => {
+      await dismissWelcome(cdp);
+      return cdp.evaluate(`(() => { const m = (${CLIENT_JS})?.widgetManager;
+        return m?.getInterfaceParentContainerUid(708) !== undefined && m.rootInterface !== 378; })()`);
+    }, Boolean);
+    await changeLevel(16);
+    await mouse("mouseMoved", 10, 10, "none", 0);
+    await check("expected draggable stat row", hasRow, Boolean);
+  };
+  await showRow();
+  const original = await row();
+  const target = { x: 460, y: 308 };
+  await mouse("mousePressed", original.x + 20, original.y + 12, "left", 1);
+  await mouse("mouseMoved", target.x + 20, target.y + 12, "left", 1);
+  await waitAt(target);
+  await mouse("mouseReleased", target.x + 20, target.y + 12, "left", 0);
+  if (!await saved("preferredLocation")) throw new Error("modified stats position was not saved");
+
+  // Login removes credentials from the address bar. Reopen the original local login URL.
+  await cdp.evaluate(`${CLIENT_JS}.performLogout()`);
+  await check("expected logout", () => cdp.evaluate(`${CLIENT_JS}.gameState`), state => state === 10);
+  await cdp.send("Page.navigate", { url: loginUrl });
+  await showRow();
+  await waitAt(target);
+  // Drop on the top-left snap target, then reset from the actual native icon position.
+  await mouse("mousePressed", target.x + 20, target.y + 12, "left", 1);
+  await mouse("mouseReleased", 10, 30, "left", 0);
+  await check("expected top-left snap", () => saved("preferredPosition"), pos => pos === "TOP_LEFT");
+  await check("expected row in top-left corner", row, p => p.x < 80 && p.y < 100);
+  const snapped = await row();
+  await mouse("mousePressed", snapped.x + 20, snapped.y + 12, "right", 2);
+  await mouse("mouseReleased", snapped.x + 20, snapped.y + 12, "right", 0);
+  await waitAt(original);
+  if (await saved("preferredPosition") || await saved("preferredLocation")) throw new Error("Alt-right-click retained the stats position");
+  await changeLevel(10);
+  await check("empty row still draggable", hasRow, shown => !shown);
+  return { original, moved: target, restoredAfterReload: true, snapped, reset: true, emptyRowHidden: true };
 }
 
 async function dismissWelcome(cdp) {

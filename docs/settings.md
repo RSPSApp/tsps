@@ -466,7 +466,7 @@ open. Every shake goes through `CameraShake.send`, so its row and its group's ma
 
 ## Health and modified stats overlays
 
-**Modified stats overlay** (`stat_boosts_hud`, 708). The login gameframe opens it at `toplevel_osrs_stretch:stat_boosts_hud` (161:5), next to the buff bar, as live does on every layout. Its own scripts draw the boosted and drained stats from the stat updates. Its four rows are `data/settings.json` rows, saved and sent back at login:
+**Modified stats overlay** (`stat_boosts_hud`, 708). The login gameframe opens it at `toplevel_osrs_stretch:stat_boosts_hud` (161:5), next to the buff bar, as live does on every layout. Its own scripts draw the boosted and drained stats from the stat updates. Hold Alt and drag the visible stat icons to move the row or snap it to a corner. The client remembers the position. Alt-right-click the row to restore its gameframe position. Its four rows are `data/settings.json` rows, saved and sent back at login:
 
 | Setting | Id | Variable |
 | --- | --- | --- |

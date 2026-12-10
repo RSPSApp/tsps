@@ -45,3 +45,11 @@ checkout.
 To fix GitHub issues unattended (claim, fix, verify in game, PR, next), follow
 [the repo-owned bugfix skill](.agents/skills/tsps-bugfix-loop/SKILL.md).
 Its helpers are in `scripts/agents/`; [docs/bug-loop.md](docs/bug-loop.md) is the docs entry point.
+
+## Player scripts
+
+Anything a player (a bot or a real account) does on its own is a player script, built on the
+player SDK only. How to write, extend the SDK for, try (over the agent MCP, before it becomes a
+plugin) and deploy them: [server/docs/agents/player-scripts.md](server/docs/agents/player-scripts.md).
+Skills: `tsps-player-scripts-mcp` (create/test/deploy with the agent MCP) and
+`tsps-player-script-from-rsprox` (build a script from an RSProx log).

@@ -1,54 +1,155 @@
 # Writing and running player scripts
 
-A player script is the one way to make a player (a bot or a real account) do something on its own.
-PlayerScripts, the Living World, deployment plans, the `::bots` window and the agent MCP all run
-the same scripts. Design background: [docs/player-sdk.md](../player-sdk.md).
+A **player script** makes a player do something on its own: a bot, or a real account that asks for it.
+Everything that starts, changes or stops one goes through the same system, so they all behave alike:
+the `::bots` window, `::bot`, deployment plans, the Living World, the world-admin page and the agent MCP.
+Design background and the full reference: [docs/player-sdk.md](../player-sdk.md).
+
+## The words
+
+| Word | What it is | Where |
+| --- | --- | --- |
+| **Player script** | One file that says what a player does (`definePlayerScript` fields: `run`, `tasks` or `tick`, `params`, `setup`, `group`, `hidden`) | `plugins/player-scripts/scripts/<Name>Script.plugin.js` |
+| **PlayerScripts** | The plugin that hosts them: logs bots in, runs their scripts, plans, `::bots`, the MCP's bot tools | `plugins/player-scripts` |
+| **Player SDK** | The only API a script may use. Three groups, below | `plugins/sdk`, reference in `plugins/sdk/API.md` |
+| `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
+| `bot.*` | Whole actions built on `sdk.*`: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }` | `PlayerActions.PlayerSdk.js` |
+| `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot-only: not available to `execute_code` | `Server.PlayerSdk.js` |
+| **Plan** | A named set of deployments that start and stop together | `Plans.PlayerScripts.js` |
+| **Bot** | A player nobody is logged in as, running a player script | |
+
+## Quick start: one script, end to end
+
+The behaviour is an async function. Try it first as an `execute_code` body, with no file and no
+server restart (the server must be running with the agent MCP, see [testing.md](testing.md)):
+
+```bash
+scripts/agents/mcp login '{"username":"t1","password":"pw12345"}'
+scripts/agents/mcp command '{"player":"t1","text":"tele 3222 3218 0"}'
+scripts/agents/mcp execute_code '{"player":"t1","params":{"object":"Cabbage","option":"Pick","times":5},"code":"for (let i = 0; i < params.times; i++) { const result = await bot.interactLoc(params.object, params.option); log(result.message); if (!result.success) throw new Error(result.message); } return sdk.getInventory().length;"}'
+scripts/agents/mcp execution_status '{"player":"t1"}'
+```
+
+Change it until it works. The body is the same as a `run` script's: `bot`, `sdk`, `log`, `state` and
+`params` are in scope, and `await` works. Then make it a file,
+`plugins/player-scripts/scripts/UseObjectScript.plugin.js`:
+
+```js
+"use strict";
+
+// Player script: use a map object over and over (pick a crop, say), then end.
+const useObject = {
+  id: "use_object",
+  group: "skilling",
+  name: "Use an object",
+  description: "Clicks an option on the nearest object of that name, repeatedly, and ends when it fails.",
+  params: {
+    object: { type: "string", label: "Object name", default: "Cabbage" },
+    option: { type: "string", label: "Option", default: "Pick" },
+    times: { type: "number", label: "How many times", default: 5, min: 1, max: 500 },
+  },
+  async run({ sdk, bot, params, log }) {
+    for (let i = 0; i < params.times; i++) {
+      const result = await bot.interactLoc(params.object, params.option);
+      log(result.message);
+      if (!result.success) throw new Error(result.message); // a thrown error is reported and the script restarts after a back-off
+    }
+    return { items: sdk.getInventory().length };
+  },
+};
+
+module.exports = {
+  name: "UseObjectScript",
+  description: "Player script that uses a map object repeatedly.",
+  script: useObject,
+  register(api) {
+    api.onCustomEvent("sdk:collect-scripts", (event) => event.register(useObject));
+  },
+};
+```
+
+Restart the server (a new file is only loaded at startup), then run the real thing:
+
+```bash
+scripts/agents/mcp list_scripts                          # use_object is there, with its params
+scripts/agents/mcp run_script '{"player":"t1","script":"use_object","params":{"times":3}}'
+scripts/agents/mcp deploy_bots '{"script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
+```
+
+Or open `::bots`, pick it under Skilling (the first params become its "Usually set" line, so put the
+ones people change first), set the parameters and run it on yourself or on new bots. Copy a small
+existing script (`GatherScript`, `WalkToScript`, `BankItemsScript`) rather than starting empty.
+
+Other fields: `setup` (the account a deployed bot starts with: skills, items, bank, quests, place; a
+function of the params works too), `members: true` for members-only content, `hidden: true` for a
+helper that other scripts start by id (`ctx.runScript`) and that should not be offered in `::bots` or
+`list_scripts`, and `progress` (see the reference). `tasks` is a list of `{ name, when, run }` where
+the first task whose `when` holds runs each turn; `tick` is a synchronous function per game tick
+(PvP); a director (`next`) plays other scripts in turn (the Living World).
 
 ## The one rule: a script uses the player SDK and nothing else
 
-> **A script acts and reads only through `bot.*` and `sdk.*`, the way a player can.**
-> No core classes, no other plugin, no `api.core`, no server process, no commands, no direct
-> edits to the world. A script file may `require` only:
->
-> - other scripts (`plugins/player-scripts/scripts/...`),
-> - the SDK (`plugins/sdk/...`),
-> - node builtins.
->
+> **A script acts and reads only through `bot.*` and `sdk.*` (including `sdk.server.*`), the way a
+> player can.** No core classes, no other plugin, no `api.core`, no server process, no commands, no
+> direct edits to the world. A script file may `require` only other scripts
+> (`plugins/player-scripts/scripts/...`), the SDK (`plugins/sdk/...`) and node builtins.
 > `tests/player-scripts-sdk-only.test.cjs` fails the build otherwise.
 
 | Need | Do this | Never this |
 | --- | --- | --- |
-| Walk, click, bank, fight, skill, trade | `bot.*` (checks its result) or `sdk.send*` | write to `player`/`Bot` objects, call core handlers |
+| Walk, click, bank, fight, skill, trade | `bot.*` (check its result) or `sdk.send*` | write to `player` objects, call core handlers |
 | Read the world, inventory, skills, nearby NPCs | `sdk.*` reads | `require` core classes, read `api.core` |
 | Server facts a player cannot see (bot-only) | `sdk.server.*` | reach into server state yourself |
-| Items, levels, a start location a player could not make | the script's `setup` (the framework applies it) | spawn/teleport/give in the script |
-| A capability that is missing | **add it to `plugins/sdk`**, regenerate `plugins/sdk/API.md` (`node scripts/player-sdk-api.cjs`), then use it | work around it with core access in the script |
+| Items, levels, a start location a player could not make | the script's `setup` (the framework applies it) | spawn/teleport/give inside the script |
+| A capability that is missing | **extend the SDK** (next section) | work around it with core access in the script |
 | Start bots | `::bots`, `::bot`, a plan, or the MCP | a new command, hook or spawn of your own |
 
-Also: no separate server script per player script, members content exports `members: true`
-(AGENTS.md rule 6), variants are `params` with defaults rather than copies, and a script says what
-it needs (in `setup`) instead of looping silently without it.
+Also: members content sets `members: true` (AGENTS.md rule 6), variants are `params` with defaults
+rather than copies, and a script says what it needs (in `setup`) instead of looping silently without it.
 
-## Creating a script
+## When to extend the SDK
 
-A script is one file, `plugins/player-scripts/scripts/<Name>.plugin.js`, built with
-`definePlayerScript` (`tasks`, `run` or `tick`, `params`, `setup`, `capacity`, `on`); the full field
-list and an example are in [docs/player-sdk.md](../player-sdk.md#a-script-is-a-plugin).
-`register` only attaches (`sdk:collect-scripts`). Copy a small existing one
-(`GatherScript.plugin.js`, `MinigameScripts.plugin.js`) instead of starting empty.
-Give it a `group` (`skilling`, `combat`, `quests`, `minigames`, `world`; no group lists it under
-Tools): `::bots` Scripts sorts by it, and the first params with their defaults become its
-"Usually set" line, so put the ones people change first.
+Search first: `plugins/sdk/API.md` lists every call (regenerated, never hand-edited), and
+`rg "<word>" plugins/sdk` finds the rest. Extend only when nothing there does it. Then pick the
+lowest layer that fits:
 
-There is no MCP tool that writes a script file: a new or changed script is an edit to the repo,
-and the server must be restarted (`yarn start`) to load it. Everything before that, you can do
-over the MCP without a file:
+1. **Is it a read of something a client sees, or a single click a client sends?** Add it to `sdk.*`
+   (`Sdk.PlayerSdk.js`): a read of the player's own view, or a `send*` that builds the decoded client
+   message. This is the right home for most gaps, and the reason the SDK is client-based: a
+   packet log from a real client shows exactly which message to send (see the RSProx skill below).
+2. **Is it a whole action that is several clicks and waits, which more than one script needs** (go
+   to the bank and deposit; use an item on an object and wait for it)? Add it to `bot.*`
+   (`PlayerActions.PlayerSdk.js`), built from layer 1 calls, returning `{ success, message }`.
+3. **Is it something no client could know** (where NPCs of a kind are, what a Slayer task includes,
+   a game rule)? Add it to `sdk.server.*` (`Server.PlayerSdk.js`). Keep it a question or a bot-only
+   request, never a shortcut that does what a click would do.
 
-1. Write the behaviour as an `execute_code` body. It is the same async body a `run` script has
-   (`{ bot, sdk, state, signal, log, args }`).
-2. Run and fix it on a test account until it works.
-3. Paste it into a `definePlayerScript({ run })` (or split it into `tasks`), declare `params` and
-   `setup`, restart, then confirm with `list_scripts`.
+Then: write the call with a unit test next to the others (`tests/player-sdk-*.test.cjs`), run
+`node scripts/player-sdk-api.cjs` from `server/` to regenerate `plugins/sdk/API.md`, use it in the
+script, and run `tests/player-sdk-api.test.cjs`. If the same few lines appear in two scripts,
+that is a `bot.*` action waiting to be written.
+
+## Try it with the agent MCP first, then make it a plugin
+
+You do not need to restart the server to develop a script. Everything before the file is over the MCP:
+
+1. `execute_code` the behaviour on a test account (`interject` runs a step beside the running script).
+2. Fix it from `execution_status`, `observe` and screenshots until it does what a player would.
+3. Move the body into `plugins/player-scripts/scripts/<Name>Script.plugin.js` as above, declare `params`
+   and `setup`, restart once, `list_scripts`, then `run_script` on a test account.
+4. `deploy_bots` with `count` 1, then a plan once it should run many.
+
+SDK changes also need a restart (the MCP loads them at startup). Rebuild with `yarn build` and
+restart after every script or SDK file change, since the server runs from `dist`.
+
+## Building a script from an RSProx log
+
+Because the SDK is client-based, a packet log of a real client doing the task is nearly a
+specification: each logged client message maps to an `sdk.send*` click or a `bot.*` action, and the
+order and the waits between them are the script's loop. Give the agent the RSProx log and ask for a
+player script; the skill [`.agents/skills/tsps-player-script-from-rsprox`](../../../.agents/skills/tsps-player-script-from-rsprox/SKILL.md)
+walks it through that. The agent MCP skill [`tsps-player-scripts-mcp`](../../../.agents/skills/tsps-player-scripts-mcp/SKILL.md)
+covers creating, testing and deploying scripts and plans.
 
 ## Using the agent MCP
 

@@ -9,6 +9,18 @@ One API for controlling a player, shared by the agent MCP and the server's bots.
 copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers (`sdk.*` and
 `bot.*`), but runs inside the tsps server: no game client, gateway or WebSocket per bot.
 
+## Names
+
+| Name | Means |
+| --- | --- |
+| **Player SDK** | The package, `plugins/sdk`: the one API for controlling a player. Reference: `plugins/sdk/API.md` (generated) |
+| **`sdk.*`** (the *client layer*) | What a client has: reads of the player's view, single clicks (`send*`), waits |
+| **`bot.*`** (the *action layer*) | Whole actions built from the client layer (`walkTo`, `interactLoc`, `openBank`...), each returning `{ success, message }` |
+| **`sdk.server.*`** | Bot-only server facts and requests on the same `sdk` object; not a numbered layer and not available to the agent MCP's `execute_code` |
+| **Player script** | One file that says what a player does; built with `definePlayerScript` |
+| **PlayerScripts** | The plugin (`plugins/player-scripts`) that hosts player scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
+| **Bot** | A player nobody is logged in as, running a player script |
+
 ## Why
 
 Before the SDK there were three ways to control a player that shared no code: the agent MCP's
@@ -631,8 +643,8 @@ kill reactions, the chatter) react to the game without plugin hooks. The methods
 ```
 server/plugins/sdk/
   PlayerSdk.plugin.js          wires the runtime to the game's events; no gameplay
-  Sdk.PlayerSdk.js          the sdk layer: reads, single clicks, waits
-  PlayerActions.PlayerSdk.js      the bot layer: whole actions
+  Sdk.PlayerSdk.js          the client layer (sdk.*): reads, single clicks, waits
+  PlayerActions.PlayerSdk.js      the action layer (bot.*): whole actions
   Messages.PlayerSdk.js        builds the client messages a click sends
   Scene.PlayerSdk.js           what the player can see: NPCs, objects, ground items, players
   ClientView.PlayerSdk.js      what the client was told: messages, widgets, varps, hint arrows

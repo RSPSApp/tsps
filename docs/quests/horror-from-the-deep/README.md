@@ -140,9 +140,9 @@ is not a whole-quest playthrough or a repair of the issue's other five visual re
   4520/4521, ranging (arrow) 142:6 4518/4519, melee (sword) 142:7 4516/4517.
 - **Jossik (3):** the capture adds the injured Jossik (4424) with spawnangle north, facing the water
   (ticks 732, 919, 1500). The cache's spawn direction is south, toward the wall; his spawn now says north.
-- **The dagannoth's arrival (4):** the server sends what the capture shows (jr1-jr4 every 2 ticks, look-at
-  only, no camera move). On RuneLite the forms never changed: the gateway mirrored a tsps type change as
-  rsprot `setId`, which only new observers see. That is fixed in the gateway, in its own PR.
+- **The dagannoth's arrival (4):** not reproduced. The server sends what the capture shows (jr1-jr4 every 2
+  ticks, a look-at-only camera, the landing as a teleport at tick 930, as live does). The RuneLite gateway's
+  re-add of each form carries the new id. Still open for a RuneLite re-test.
 - **The mother's arrival (6):** she climbs out of the water in front of the camera in her emerge forms
   `horror_dagganoth_aira`/`airb`/`airc` (980-982, `horror_dagannoth_emerge_a-c`), as the dagannoth does,
   then lands at 2517,4653 as 983 eight ticks in. Before, she was hidden until she landed, a tick before

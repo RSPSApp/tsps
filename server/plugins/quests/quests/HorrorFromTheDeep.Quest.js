@@ -48,12 +48,10 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   // (976), is jr2 (977) 2 ticks later, jr3 (978) at 4 and jr4 (979), the one that fights, at 6.
   const DAGANNOTH_JR_SPAWN_ID = NpcIdentifiers.DAGANNOTH_8; // 976
   const DAGANNOTH_JR_ID = NpcIdentifiers.DAGANNOTH_11; // 979, walkable level-100 Dagannoth
-  /** The tick of the last form change, when the dagannoth takes its fighting form (jr4). */
-  const DAGANNOTH_JR_FORMS_LAST_TICK = 6;
   const DAGANNOTH_JR_FORMS = new Map([
     [2, NpcIdentifiers.DAGANNOTH_9], // 977
     [4, NpcIdentifiers.DAGANNOTH_10], // 978
-    [DAGANNOTH_JR_FORMS_LAST_TICK, DAGANNOTH_JR_ID],
+    [6, DAGANNOTH_JR_ID],
   ]);
   const DAGANNOTH_JR_TILE = { x: 2509, y: 4637, z: 0 };
   const DAGANNOTH_JR_ARRIVAL_TICKS = 8;
@@ -70,6 +68,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     [0, NpcIdentifiers.DAGANNOTH_MOTHER], // 980
     [2, NpcIdentifiers.DAGANNOTH_MOTHER_2], // 981
     [4, NpcIdentifiers.DAGANNOTH_MOTHER_3], // 982
+    [6, NpcIdentifiers.DAGANNOTH_MOTHER_4], // 983, white, as jr4 at 6
   ]);
   const DAGANNOTH_ARRIVAL_SOUND = 1618; // dagganoth_chitters
   const MOTHER_ARRIVAL_SOUND = 2582; // pick2
@@ -741,7 +740,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
    * `arrivalTicks`. The scene, its boss and the hold end at once if the player dies, leaves the cave copy
    * (a teleport, Death's office) or logs out, and when a new scene replaces it.
    */
-  function runScene(player, arrivalTicks, { onTick, arrive }) {
+  function runScene(player, arrivalTicks, { onTick, arrive, engage }) {
     const scene = { held: true, task: null };
     scenesByPlayer.set(player, scene);
     holdPlayer(player, true);
@@ -762,6 +761,9 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         arrive();
         return false;
       }
+      // The boss attacks a tick after it lands (ticks 931 and 1593): the landing's move leaves it awaiting
+      // placement for that tick, and combat drops a target taken by an NPC not yet placed.
+      engage?.();
       endScene(player);
       return true;
     });
@@ -806,9 +808,9 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       arrive() {
         followCamera(DAGANNOTH_JR_ARRIVAL_TICKS);
         const landing = dagannothLanding(player, npc);
-        if (landing) npc.moveTo?.(landing);
-        npc.getCombat?.()?.attack(player);
+        if (landing) land(npc, landing);
       },
+      engage: () => npc.getCombat?.()?.attack(player),
     });
   }
 
@@ -864,21 +866,27 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     sender.sendCameraLookAt(2509, 4644, 100, CAMERA_RATES);
     runScene(player, MOTHER_ARRIVAL_TICKS, {
       onTick(tick) {
-        const form = tick === DAGANNOTH_JR_FORMS_LAST_TICK ? DAGANNOTH_MOTHER_ID : MOTHER_EMERGE_FORMS.get(tick);
+        const form = MOTHER_EMERGE_FORMS.get(tick);
         if (form !== undefined) npc?.setNpcTransformationId?.(form);
       },
       arrive: () => npc && motherArrives(player, npc),
+      engage: () => npc?.getCombat?.()?.attack(player),
     });
   }
 
   function motherArrives(player, npc) {
-    npc.moveTo?.(new Location(MOTHER_TILE.x, MOTHER_TILE.y, MOTHER_TILE.z));
+    land(npc, new Location(MOTHER_TILE.x, MOTHER_TILE.y, MOTHER_TILE.z));
     const state = { npc, ticks: 0, next: MOTHER_FIRST_PHASE_TICKS, phase: 0, task: null };
     motherPhasesByPlayer.set(player, state);
     npc.setNpcTransformationId?.(MOTHER_PHASES[state.phase].npcId);
     player.getPacketSender().sendSoundEffect(MOTHER_ARRIVAL_SOUND, 1, 0);
-    npc.getCombat?.()?.attack(player);
     startMotherPhaseTask(player, state);
+  }
+
+  /** A boss's landing beside the fight: its spawn tile moves too, so aggression and retreat are measured from there. */
+  function land(npc, tile) {
+    npc.moveTo?.(tile);
+    npc.setSpawnPosition?.(tile);
   }
 
   function clearBoss(player) {

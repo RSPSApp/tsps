@@ -226,3 +226,41 @@ test("Study on the strange wall shows only the offerings put in, as live sets ea
   assert.ok(until(() => sent.some((entry) => entry[0] === "open")));
   assert.deepEqual(sent.filter((entry) => entry[0] === 142).map((entry) => entry[2]), [4514, 4521, 4512, 4510, 4517, 4519]);
 });
+
+test("both quest bosses take their owner as target the tick after they land, and keep it (#7645 review)", (t) => {
+  core.RegionManager.loadMapFiles(2517, 4633);
+  const quest = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "horror_from_the_deep");
+  const owned = (player) => [...core.World.getNpcs()].filter((npc) => npc?.isRegistered?.() && npc.getOwner?.() === player);
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel));
+  player.setUsername("hftdengage");
+  player.setLongUsername(core.Misc.stringToLongBigInt("hftdengage"));
+  player.setAttribute("bot-skip-persistence", true);
+  player.setAutoRetaliate(false);
+  player.setRights(core.PlayerRights.DEVELOPER);
+  player.getSession().setPlayer(player);
+  assert.equal(core.World.getPlayers().add(player), true);
+  player.moveTo(new core.Location(2517, 4633, 0));
+  player.setNeedsPlacement(false);
+  t.after(() => {
+    PluginManager.emitPlayerLogout({ player });
+    core.World.getPlayers().remove(player);
+    core.TaskManager.cancelTasks(player);
+  });
+  // Capture ticks 930-931 and 1592-1593: each lands on the scene's 8th tick and attacks on the 9th.
+  for (const [stage, stepId, landed] of [[4, "fhKQH9", null], [5, "yh8sGI", [2517, 4653]]]) {
+    quest.setStage(player, stage);
+    PluginManager.emitCustomEvent("npc-dialogue:action", { player, npcId: core.NpcIdentifiers.JOSSIK_2, stepId });
+    for (let tick = 0; tick < 10; tick++) core.World.process();
+    // The mother's scene clears the dagannoth first.
+    const bosses = owned(player);
+    assert.equal(bosses.length, 1, `stage ${stage}: one boss is in the world`);
+    const [boss] = bosses;
+    if (landed) assert.deepEqual([boss.getSpawnPosition().getX(), boss.getSpawnPosition().getY()], landed, "her landing is her spawn tile");
+    for (let tick = 0; tick < 6; tick++) {
+      assert.equal(boss.getCombat().getTarget(), player, `stage ${stage}: still fighting its owner ${tick} ticks on`);
+      core.World.process();
+    }
+  }
+});

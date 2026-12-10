@@ -67,6 +67,15 @@ None of them steps onto its own target: a chase ends beside it.
 A plugin puts an NPC outside entity collision for a while with `NPC.WALK_THROUGH_ENTITIES_FLAG`
 (a boss's charge, a scripted walk).
 
+### NPCs that pass NPCs only
+
+`NPC.WALK_THROUGH_NPCS_FLAG` lets an NPC step onto other NPCs and leaves it ordinary otherwise:
+it holds and lowers the NPC flag, and players stop it.
+
+| NPCs | Recorded |
+| --- | --- |
+| Scurrius | onto his standing giant rats while walking in after a step-off, then a swipe from over one (rsprox local 20261210T011657 ticks 115, 176 and 177); 249 times in 84, 1839 and 1845, nearly all on his runs. His rats are held behind him while he stands: 1845 ticks 6486-6501, a rat waiting on (3303, 9864) until his walk off cleared the tile it needed (docs/scurrius.md) |
+
 ## Followers
 
 A pet holds no NPC flag: ordinary NPCs walk onto a standing pet (918 of 2,803) and pets onto
@@ -130,6 +139,10 @@ ticks 627 and 1146). The Wiki does not say which monsters it stops, so the recor
   brawler stops players and shots only. Sending
   ordinary pests round brawlers needs routes that go round what stands in the way.
 - A wanderer no player can see drops a blocked destination, so its region can sleep.
+- Players stop Scurrius: no recording has a player standing in his way. He stepped onto a standing
+  player 4 times in recording 1845 (of 181 steps ending beside one), below an ordinary rat's 30 of 724.
+- `NPC.WALK_THROUGH_NPCS_FLAG` also passes the full flag, as `WALK_THROUGH_ENTITIES_FLAG` does;
+  nothing in Scurrius' lair holds it.
 
 ## Not covered
 

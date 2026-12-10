@@ -28,8 +28,12 @@ const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
 const MINIMAP_STATE_VARBIT = 6719;
 const NO_RETALIATE_FLAG = "combat:no-retaliate";
-/** How far ahead a stone can be jumped to (the rows are 2 or 3 tiles apart). */
-const JUMP_ROWS = [1, 2, 3];
+/**
+ * A stone is jumped to from up to 3 tiles away, any way (rsprox 3285: every jump is within 3, two
+ * across and sideways along a row among them; 6 away is "I can't reach that!", and a walk that came
+ * to 4 away from the landing did not jump).
+ */
+const JUMP_RANGE = 3;
 
 function fade(player, out) {
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
@@ -226,7 +230,7 @@ function judgeHitModify({ npc, hit }) {
 
 // ------------------------------------------------------------------ the stones
 
-/** A stepping stone: a jump to it from the row two or three tiles before it (captured). */
+/** A stepping stone: a jump to it from within `JUMP_RANGE` (captured). */
 function jump({ player, object, objectId }) {
   const { stones } = Common.data.judge;
   const fight = player && Domain.sessionOf(player)?.fight;
@@ -235,7 +239,9 @@ function jump({ player, object, objectId }) {
   const { session } = fight;
   const [px, py] = session.worldTile(player.getLocation());
   const [sx, sy] = session.worldTile(object.getLocation());
-  if (!JUMP_ROWS.includes(sy - py) || Math.abs(sx - px) > 1) {
+  // The stone the player stands on: no jump (no capture of such a click on its own).
+  if (sx === px && sy === py) return true;
+  if (Math.max(Math.abs(sx - px), Math.abs(sy - py)) > JUMP_RANGE) {
     player.sendMessage("I can't reach that!");
     return true;
   }
@@ -259,19 +265,30 @@ function jump({ player, object, objectId }) {
 
 /**
  * The slide's facing as the client's angle (0 south, 512 west, 1024 north, 1536 east). Captured
- * (rsprox 3285): 1024 straight ahead, 1129 and 919 one tile across, 1216 and 832 two across.
+ * (rsprox 3285): 1024 straight ahead, 1129 and 919 one tile across, 1216 and 832 two across, 1536
+ * along a row to the east.
  */
 function jumpAngle(dx, dy) {
   return (Math.round(1024 + (Math.atan2(dx, dy) * 1024) / Math.PI) + 2048) % 2048;
 }
 
-/** A stone is jumped to from where the player stands: no walking up to it first (captured). */
-function stayToJump(event) {
+/**
+ * A stone is jumped to from where the player stands once it is in range: an approach op. Out of
+ * range the player walks towards it as far as the ground goes (rsprox 3285 t5007: from the landing,
+ * a stone 5 away walked them a tile north), and a player on a stone gets "I can't reach that!" (t5013).
+ */
+function approachToJump(event) {
   if (event.objectId !== Common.data.judge.stones.id) return;
   const fight = Domain.sessionOf(event.player)?.fight;
   if (!fight || fight.state !== "judge") return;
   const at = event.player.getLocation();
-  event.destination = { x: at.getX(), y: at.getY(), z: at.getZ() };
+  const stone = event.object.getLocation();
+  if (Math.max(Math.abs(stone.getX() - at.getX()), Math.abs(stone.getY() - at.getY())) <= JUMP_RANGE) {
+    // In reach already: the jump is from here, with no step first (t4112: from the landing tile).
+    event.destination = { x: at.getX(), y: at.getY(), z: at.getZ() };
+  } else {
+    event.approachRange = JUMP_RANGE;
+  }
 }
 
 // ------------------------------------------------------------------ its death, and back
@@ -362,7 +379,7 @@ function attachJudge(api) {
   api.onNpcHitModify(surgeHit);
   api.registerNpcCombatMethodProvider(Common.data.judge.npc, idleCombat());
   api.onObjectInteraction("Stone", { Jump: jump });
-  api.onObjectRoute(stayToJump);
+  api.onObjectRoute(approachToJump);
   api.onCombatHitRoll(judgeHitRoll);
   api.onNpcHitModify(judgeHitModify);
   api.onNpcBeforeDeath(onJudgeDeath);

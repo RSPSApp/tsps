@@ -180,3 +180,46 @@ test("the jump's animation plays out: a free tick after the landing does not res
   f.tick();
   assert.deepEqual(resets, [], "no reset sent after the jump");
 });
+
+test("a stone up to 3 tiles away any way is in reach: two across and along a row (rsprox 3285)", (t) => {
+  const f = judgePhase(t);
+  // Captured jumps: 1479,10085 -> 1481,10088 (1216); 1479,10088 -> 1481,10088 (1536, t5011-5012
+  // region); 1481,10085 -> 1479,10088 (832); 1481,10088 -> 1480,10091 (919).
+  const route = [
+    [[1479, 10079], 1024],
+    [[1480, 10082], 1129],
+    [[1479, 10085], 919],
+    [[1481, 10088], 1216],
+    [[1479, 10088], 512],
+    [[1481, 10088], 1536],
+    [[1480, 10091], 919],
+  ];
+  for (const [stone, angle] of route) {
+    const frame = f.tick(stone);
+    assert.deepEqual(frame.tile, stone, `on ${stone} the tick it was clicked`);
+    assert.equal(frame.move?.direction, angle, `facing ${angle} for ${stone}`);
+  }
+  assert.equal(f.messages.includes("I can't reach that!"), false);
+});
+
+test("a stone 6 away from a stone: \"I can't reach that!\" and no jump (rsprox 3285 t5013)", (t) => {
+  const f = judgePhase(t);
+  for (const stone of [[1479, 10079], [1480, 10082], [1481, 10085], [1481, 10088]]) f.tick(stone);
+  const frame = f.tick([1479, 10094]);
+  assert.deepEqual(frame.tile, [1481, 10088]);
+  assert.equal(frame.move, null);
+  assert.deepEqual(f.messages.filter((m) => m === "I can't reach that!"), ["I can't reach that!"], "on the click's tick");
+  f.tick();
+  assert.equal(f.messages.filter((m) => m === "I can't reach that!").length, 1, "and once");
+  assert.deepEqual(f.tick([1480, 10091]).tile, [1480, 10091], "the next stone in reach still jumps (t5015)");
+});
+
+test("from the landing, a stone out of reach walks the player towards it, not onto it (rsprox 3285 t5007-5008)", (t) => {
+  const f = judgePhase(t);
+  const walked = f.tick([1480, 10082]);
+  assert.deepEqual(walked.tile, [1479, 10078], "a tile north, to the edge of the ground");
+  assert.equal(walked.move, null, "no jump from 4 away");
+  const frame = f.tick([1479, 10079]);
+  assert.deepEqual(frame.tile, [1479, 10079]);
+  assert.deepEqual([frame.move.startDeltaX, frame.move.startDeltaY], [0, -1], "the jump starts from 1479,10078");
+});

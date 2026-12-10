@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: Pyramid Plunder (Sophanem, members, Thieving 21+, Icthlarin's Little Helper started).
+// Bot script: Pyramid Plunder (Sophanem, members, Thieving 21+, Icthlarin's Little Helper started).
 // Walks to the pyramid, searches the outer panels until one opens on the Guardian mummy's lobby,
 // starts a run, and plays the eight rooms the way a player does: search the urns, open the Grand
 // Gold Chest and the sarcophagus, pick the four doors until one leads on. When its bag is full of
@@ -160,7 +160,7 @@ const pyramidPlunder = {
 
 module.exports = {
   name: "PyramidPlunderScript",
-  description: "Player script: Pyramid Plunder.",
+  description: "Bot script: Pyramid Plunder.",
   members: true,
   script: pyramidPlunder,
   register(api) {

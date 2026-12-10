@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: play a quest through the player SDK. Buys what the quest needs at the Grand Exchange,
+// Bot script: play a quest through the player SDK. Buys what the quest needs at the Grand Exchange,
 // walks to each person, talks and chooses the answers a player would, kills and picks up what the
 // quest asks for, and stops when the game says the quest is complete (quests/Quests.BotScripts.js).
 
@@ -113,7 +113,7 @@ const quest = {
 
 module.exports = {
   name: "QuestScript",
-  description: "Player script: free-to-play quests played through the player SDK.",
+  description: "Bot script: free-to-play quests played through the player SDK.",
   script: quest,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", ({ register }) => register(quest));

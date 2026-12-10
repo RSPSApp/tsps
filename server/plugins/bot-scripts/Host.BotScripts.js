@@ -1,6 +1,6 @@
 "use strict";
 
-// The BotScripts host: the bots it has logged in, each running one player script, and their turn every
+// The BotScripts host: the bots it has logged in, each running one bot script, and their turn every
 // game tick. A bot's turn, in the order the game's players get theirs:
 //
 //   1. its walking (scripts/movement): the pending movement request, a ditch crossing;
@@ -53,7 +53,7 @@ function scriptById(id) {
   const { getScript } = require("../player-sdk/Script.PlayerSdk");
   scripts();
   const script = getScript(id);
-  if (!script) throw new Error(`No player script '${id}'; scripts: ${[...scripts().keys()].join(", ")}`);
+  if (!script) throw new Error(`No bot script '${id}'; scripts: ${[...scripts().keys()].join(", ")}`);
   return script;
 }
 

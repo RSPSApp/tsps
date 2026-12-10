@@ -1,6 +1,6 @@
 "use strict";
 
-// Player scripts depend on the SDK alone, and sdk.server (server facts, bot-only) is the bot-script
+// Bot scripts depend on the SDK alone, and sdk.server (server facts, bot-only) is the bot-script
 // runtime's: the MCP (execute_code, the player tools) and sandboxed code get a client's SDK.
 
 const assert = require("node:assert/strict");
@@ -22,7 +22,7 @@ function filesUnder(dir) {
   });
 }
 
-test("player scripts require only other player scripts, the SDK and Node built-ins", () => {
+test("bot scripts require only other bot scripts, the SDK and Node built-ins", () => {
   const offenders = [];
   for (const file of filesUnder(SCRIPTS)) {
     const source = fs.readFileSync(file, "utf8");
@@ -65,7 +65,7 @@ const botPlayer = { isPlayerBot: () => true, getUsername: () => "bot", isRegiste
 test("a client SDK has no sdk.server, even on a server bot", () => {
   const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
   const sdk = new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer });
-  assert.throws(() => sdk.server, /sdk\.server is for player scripts/);
+  assert.throws(() => sdk.server, /sdk\.server is for bot scripts/);
 });
 
 test("the bot-script runtime's SDK has sdk.server; a real player's never does", () => {
@@ -96,11 +96,11 @@ test("the MCP's SDKs (sdk:create, execute_code) cannot ask for sdk.server", () =
   assert.ok(create, "sdk:create is answered");
   const event = { username: "bot", allowServer: true };
   create(event);
-  assert.throws(() => event.sdk.server, /sdk\.server is for player scripts/);
+  assert.throws(() => event.sdk.server, /sdk\.server is for bot scripts/);
 
   // execute_code: the Runner makes its pair with createSdk({ username, execution }).
   const { sdk } = plugin.createSdk({ username: "bot", execution: null });
-  assert.throws(() => sdk.server, /sdk\.server is for player scripts/);
+  assert.throws(() => sdk.server, /sdk\.server is for bot scripts/);
 });
 
 test("sandboxed code sees neither sdk.server nor sdk.data", () => {

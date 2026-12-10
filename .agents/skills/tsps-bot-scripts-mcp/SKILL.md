@@ -1,9 +1,9 @@
 ---
 name: tsps-bot-scripts-mcp
-description: Create, test, deploy and stop TSPS player scripts and bot plans with the agent MCP, without restarting the server for each change. Use when asked to write, try, run, tune or deploy a player script or plan.
+description: Create, test, deploy and stop TSPS bot scripts and bot plans with the agent MCP, without restarting the server for each change. Use when asked to write, try, run, tune or deploy a bot script or plan.
 ---
 
-# Player scripts over the agent MCP
+# Bot scripts over the agent MCP
 
 Read [server/docs/agents/bot-scripts.md](../../../server/docs/agents/bot-scripts.md) first for the
 rules (SDK only, when to extend it, the guide's worked example). This skill is the working loop.

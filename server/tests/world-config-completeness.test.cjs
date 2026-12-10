@@ -149,7 +149,7 @@ function forwardedCalls(text, offset, param) {
   return calls;
 }
 
-// getPluginConfig, and player scripts' sdk.server.config (the SDK's forwarder to it).
+// getPluginConfig, and bot scripts' sdk.server.config (the SDK's forwarder to it).
 const CALL = /(?:getPluginConfig|\b(?:S|sdk\.server|server\(\))\.config)\s*(?:<[^>()]*>)?\s*(?:\?\.)?\s*\(/g;
 // Where getPluginConfig is defined, documented or forwarded: only literal-key calls count there.
 const DEFINITION_FILES = ['PluginManager.ts', 'PluginTypes.ts', 'Server.PlayerSdk.js'];

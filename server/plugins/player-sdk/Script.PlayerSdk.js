@@ -2,8 +2,8 @@
 
 const { ExecutionStopped } = require("./Sdk.PlayerSdk");
 
-// Player scripts: plugins that drive one player through the SDK. Each script is a plugin file under
-// plugins/bot-scripts/scripts/ that answers `sdk:collect-scripts` with `event.register(definePlayerScript({...}))`.
+// Bot scripts: plugins that drive one player through the SDK. Each script is a plugin file under
+// plugins/bot-scripts/scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.
 //
 // A script is written in one of three styles:
 //   run(ctx)      an async function that plays until it returns (or forever);
@@ -38,7 +38,7 @@ function checkParamSpec(name, spec) {
 }
 
 /**
- * Declare a player script. Returns the frozen definition plugins register.
+ * Declare a bot script. Returns the frozen definition plugins register.
  * `{ id, name, description, members?, hidden?, params?, setup?, tasks? | run? | tick?, onStart?, onStop?, progress? }`
  * `hidden: true` marks a helper that other scripts or plans start by id (ctx.runScript, a plan row): it is left out of
  * the ::bots Scripts tab and the MCP's list_scripts, but still runs by its id.
@@ -55,7 +55,7 @@ function checkParamSpec(name, spec) {
  * bot), act each turn (`turn({ username, nowMs })`) and keep what a bot has as it leaves
  * (`leave({ username })`, before it logs out).
  */
-function definePlayerScript(definition) {
+function defineBotScript(definition) {
   const { id, name, description = "", params = {}, tasks, run, tick, next } = definition ?? {};
   if (!SCRIPT_ID.test(id ?? "")) fail("Script ids are 1-48 lowercase letters, digits or _, starting with a letter");
   if (typeof name !== "string" || !name.trim() || name.length > 48) fail(`Script ${id} needs a name of 1-48 characters`);
@@ -248,7 +248,7 @@ function collectScripts(emit, log = console.warn) {
   registry = new Map();
   const add = (definition) => {
     try {
-      const script = Object.isFrozen(definition) && definition.style ? definition : definePlayerScript(definition);
+      const script = Object.isFrozen(definition) && definition.style ? definition : defineBotScript(definition);
       if (registry.has(script.id)) fail(`Script id '${script.id}' is used twice`);
       registry.set(script.id, script);
     } catch (error) {
@@ -288,7 +288,7 @@ function parseSteps(text) {
 }
 
 // The script that combines others: runs each step in order, then starts over when `loop` is on.
-const combo = definePlayerScript({
+const combo = defineBotScript({
   id: "combo",
   name: "Combine scripts",
   description: "Runs other scripts one after another, e.g. \"gather target=Oak_tree; bank_items; walk_to tile=3164_3487_0\" (underscores are spaces). Each step runs until it returns.",
@@ -311,6 +311,6 @@ const combo = definePlayerScript({
 const BUILTIN_SCRIPTS = [combo];
 
 module.exports = {
-  definePlayerScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
+  defineBotScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
   collectScripts, listScripts, getScript, resetScripts, COLLECT_EVENT, ExecutionStopped,
 };

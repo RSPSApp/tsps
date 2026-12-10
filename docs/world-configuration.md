@@ -592,24 +592,24 @@ This table lists bundled plugins that have a description. The world config page 
 | `Yama` | Yama | bosses | yes | Yama at the bottom of the Chasm of Fire: the Voice of Yama, a solo instance, the three-phase fight with the Judge of Yama, the loot, and his contracts. (members only) |
 | `Zalcano` | Zalcano | bosses | yes | Zalcano under Prifddinas: the platforms and barrier, the shared fight, mining, refining, imbuing and throwing tephra, and contribution rewards. (members only) |
 | `Zulrah` | Zulrah | bosses | yes | Zulrah: the sacrificial boat from Zul-Andra, the fight at its shrine and what it leaves behind. (members only) |
-| `BankItemsScript` | BankItemsScript | bot-scripts | yes | Player script that banks a bot's items. |
-| `BossScript` | BossScript | bot-scripts | yes | Player script: kill a boss, with banking and prayer. (members only) |
-| `BotScripts` | BotScripts | bot-scripts | yes | Bots that play through the player SDK alone: each runs one player script (PvP, skilling, Living World), acting only through client clicks. |
-| `CombatScript` | CombatScript | bot-scripts | yes | Player script: train combat on the monsters that suit the bot, melee, ranged or magic. |
-| `FollowPlayerScript` | FollowPlayerScript | bot-scripts | yes | Player script: a companion that follows a player and fights beside them. |
-| `GatherScript` | GatherScript | bot-scripts | yes | Player script that gathers from objects or NPCs for any gathering skill. |
-| `GeLifeScript` | GeLifeScript | bot-scripts | yes | Player script: life around the Grand Exchange. |
-| `LivingWorld` | LivingWorld | bot-scripts | yes | Living World accounts as BotScripts bots: the living_world player script. |
-| `MakeScript` | MakeScript | bot-scripts | yes | Player script: the make methods (cooking to runecrafting) from the bank. |
-| `MinigameScripts` | MinigameScripts | bot-scripts | yes | Player scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
-| `PvpFighterScript` | PvpFighterScript | bot-scripts | yes | Player script: the PvP bots' fighting, as a configurable script. |
-| `PyramidPlunderScript` | PyramidPlunderScript | bot-scripts | yes | Player script: Pyramid Plunder. (members only) |
-| `QuestScript` | QuestScript | bot-scripts | yes | Player script: free-to-play quests played through the player SDK. |
-| `RoamScript` | RoamScript | bot-scripts | yes | Player script: hang around a place, walking about it now and then. |
-| `SkillingScript` | SkillingScript | bot-scripts | yes | Player script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
-| `SlayerScript` | SlayerScript | bot-scripts | yes | Player script: Slayer tasks from a master, hunted with train_combat. (members only) |
-| `StressTestScript` | StressTestScript | bot-scripts | yes | Player script: bots that load-test player updates. |
-| `WalkToScript` | WalkToScript | bot-scripts | yes | Player script that walks a bot to a tile. |
+| `BankItemsScript` | BankItemsScript | bot-scripts | yes | Bot script that banks a bot's items. |
+| `BossScript` | BossScript | bot-scripts | yes | Bot script: kill a boss, with banking and prayer. (members only) |
+| `BotScripts` | BotScripts | bot-scripts | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, Living World), acting only through client clicks. |
+| `CombatScript` | CombatScript | bot-scripts | yes | Bot script: train combat on the monsters that suit the bot, melee, ranged or magic. |
+| `FollowPlayerScript` | FollowPlayerScript | bot-scripts | yes | Bot script: a companion that follows a player and fights beside them. |
+| `GatherScript` | GatherScript | bot-scripts | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
+| `GeLifeScript` | GeLifeScript | bot-scripts | yes | Bot script: life around the Grand Exchange. |
+| `LivingWorld` | LivingWorld | bot-scripts | yes | Living World accounts as BotScripts bots: the living_world bot script. |
+| `MakeScript` | MakeScript | bot-scripts | yes | Bot script: the make methods (cooking to runecrafting) from the bank. |
+| `MinigameScripts` | MinigameScripts | bot-scripts | yes | Bot scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
+| `PvpFighterScript` | PvpFighterScript | bot-scripts | yes | Bot script: the PvP bots' fighting, as a configurable script. |
+| `PyramidPlunderScript` | PyramidPlunderScript | bot-scripts | yes | Bot script: Pyramid Plunder. (members only) |
+| `QuestScript` | QuestScript | bot-scripts | yes | Bot script: free-to-play quests played through the player SDK. |
+| `RoamScript` | RoamScript | bot-scripts | yes | Bot script: hang around a place, walking about it now and then. |
+| `SkillingScript` | SkillingScript | bot-scripts | yes | Bot script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
+| `SlayerScript` | SlayerScript | bot-scripts | yes | Bot script: Slayer tasks from a master, hunted with train_combat. (members only) |
+| `StressTestScript` | StressTestScript | bot-scripts | yes | Bot script: bots that load-test player updates. |
+| `WalkToScript` | WalkToScript | bot-scripts | yes | Bot script that walks a bot to a tile. |
 | `AnimationStalls` | AnimationStalls | combat | yes | Holds a place for fully stalling animations, where movement and hits freeze, that the cache cannot express. It has no entries yet. |
 | `ArceuusQuestLock` | ArceuusQuestLock | combat | yes | Blocks the Arceuus combat and utility spells until A Kingdom Divided is done, except Ghostly Grasp, Inferior Demonbane, teleports and reanimation. |
 | `Burns` | Burns | combat | yes | Player-inflicted burns on monsters: a 4-tick damage hitsplat that stacks up to five times, with boss immunities. (members only) |
@@ -1094,7 +1094,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `JsonPlayerPersistence` | JsonPlayerPersistence | persistence | yes | Saves each character as a JSON file under data/saves/characters. Skipped when the server runs inside a browser host. |
 | `SaveEvents` | SaveEvents | persistence | yes | Requests an immediate player save after important events: quest completions, reward-shop purchases, valuable discards and valuable drops. |
 | `SqlitePlayerPersistence` | SqlitePlayerPersistence | persistence | yes | Saves players to a SQLite database (data/saves/players.sqlite) and can import older JSON character saves. |
-| `PlayerSdk` | PlayerSdk | player-sdk | yes | The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, player scripts and AI bots. |
+| `PlayerSdk` | PlayerSdk | player-sdk | yes | The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, bot scripts and AI bots. |
 | `QuestHelper` | OfflineQuestHelper | quests | yes | Runs the offline Quest Helper, answering the client's quest-helper plugin messages from the player's varps and the cache. |
 | `QuestCape` | QuestCape | quests | yes | Sells the Quest point cape and hood for 99,000 coins from the Wise Old Man once the player has finished every quest that counts. (members only) |
 | `QuestCommand` | QuestCommand | quests | yes | Adds the admin ::quest command to show, set, complete or reset a player's quest stage, for testing quest-gated content. |

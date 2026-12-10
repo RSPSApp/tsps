@@ -1,6 +1,6 @@
 "use strict";
 
-// A minigame player script. The minigame knows its game (teams, flags, fog, portals, whose turn it
+// A minigame bot script. The minigame knows its game (teams, flags, fog, portals, whose turn it
 // is); the bot knows how to play: each turn the script asks the game what to do now, through
 // sdk.server.ask("<game>:bot-turn"), and does it the way a player's client would, with clicks:
 //
@@ -23,7 +23,7 @@
 // Players and NPCs in an order are the game's own; the SDK hands them to the script as handles.
 // With nobody answering (the minigame plugin is off), the bot waits.
 //
-// A minigame player script is SDK-only like every player script: it reads sdk.server and acts through
+// A minigame bot script is SDK-only like every bot script: it reads sdk.server and acts through
 // client messages; the minigame plugin decides, and is the only part that knows the game's rules.
 
 const { pvpTurn, pvpRuntime } = require("../pvp/PvpFight.BotScripts");
@@ -184,7 +184,7 @@ function assignForcedKit(state, { kitId, tier = null, profileId = null, band = n
 }
 
 /**
- * A minigame's player script. `game` names the minigame's events ("castlewars" asks
+ * A minigame's bot script. `game` names the minigame's events ("castlewars" asks
  * "castlewars:bot-turn"); `params` are the script's own (a team, a role, a tier), passed to the
  * game with every question. `prepare` and `enter` are the host's hooks (a kit before the first turn).
  */

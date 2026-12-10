@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: boss kills. Stocks up at the nearest bank (food and potions), walks to the boss's
+// Bot script: boss kills. Stocks up at the nearest bank (food and potions), walks to the boss's
 // spawn, switches on the protection prayer for its attack style, kills it as many times as asked
 // with train_combat (eat, loot, rest), and goes back to the bank when the food runs out. Through the
 // player SDK only; the boss's place is where the world spawned it (sdk.server.npcClusters).
@@ -96,7 +96,7 @@ const boss = {
 
 module.exports = {
   name: "BossScript",
-  description: "Player script: kill a boss, with banking and prayer.",
+  description: "Bot script: kill a boss, with banking and prayer.",
   members: true,
   script: boss,
   register(api) {

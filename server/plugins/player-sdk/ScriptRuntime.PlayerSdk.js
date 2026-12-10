@@ -3,7 +3,7 @@
 const Runner = require("./Runner.PlayerSdk");
 const { runScript, getScript, resolveParams } = require("./Script.PlayerSdk");
 
-// Runs player scripts for deployed bots. Every script is offered to the bots runtime as a routine
+// Runs bot scripts for deployed bots. Every script is offered to the bots runtime as a routine
 // (`script_<id>`) whose one Brain action keeps the script running through the Runner: a script
 // that fails starts again after a back-off, one that makes no progress is failed by the Brain's
 // stall check, and its status is kept on the bot for ::botinfo and the MCP.
@@ -81,7 +81,7 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   return execution;
 }
 
-// What a deployed player script shows as progress: moving, items, experience or hitpoints changing.
+// What a deployed bot script shows as progress: moving, items, experience or hitpoints changing.
 function progressSignature(player) {
   const at = player.getLocation?.();
   const items = player.getInventory?.()?.getItems?.() ?? [];

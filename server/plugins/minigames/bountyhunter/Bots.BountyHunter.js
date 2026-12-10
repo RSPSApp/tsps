@@ -2,7 +2,7 @@
 
 /**
  * Bounty Hunter bots populate the crater when a real player enters the lobby. They are BotScripts
- * bots on the `bounty_hunter` player script (so ::bots, the agent MCP and the panel show and stop
+ * bots on the `bounty_hunter` bot script (so ::bots, the agent MCP and the panel show and stop
  * them, and can deploy more): they fight on the BotScripts PvP engine, as its PvP bots do in the
  * Wilderness (specs, switches, prayers, freezes, eating, retaliation). This unit decides what
  * Bounty Hunter needs on top, and each bot's script does it with clicks:

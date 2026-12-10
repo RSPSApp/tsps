@@ -290,7 +290,7 @@
 
 ## sdk.server: server facts and actions (bot-only)
 
-Only a player script's SDK has `sdk.server` (the player-script runtime grants it). The MCP player tools,
+Only a bot script's SDK has `sdk.server` (the bot-script runtime grants it). The MCP player tools,
 `execute_code` and sandboxed code get a client's SDK, where reading `sdk.server` throws.
 Reads take any player or NPC; actions that change the game are a bot's own account setup
 (a kit, a spawn). Everything a bot does in the game still goes through `sdk.send*` clicks.

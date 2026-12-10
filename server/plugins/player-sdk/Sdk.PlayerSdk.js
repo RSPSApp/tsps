@@ -114,7 +114,7 @@ class PlayerSDK {
    */
   get server() {
     if (!this.botServer) {
-      if (!this.allowServer) throw new Error("sdk.server is for player scripts; this SDK has only what a client has");
+      if (!this.allowServer) throw new Error("sdk.server is for bot scripts; this SDK has only what a client has");
       const p = this.player();
       if (p.isPlayerBot?.() !== true) throw new Error("sdk.server is for server bots; a player's client has no server facts");
       const { BotServer } = require("./Server.PlayerSdk");

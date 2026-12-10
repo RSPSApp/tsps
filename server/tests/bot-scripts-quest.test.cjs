@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
 const { QUESTS, chooseOption } = require('../plugins/bot-scripts/scripts/quests/Quests.BotScripts');
 const Ge = require('../plugins/bot-scripts/scripts/ge/Ge.BotScripts');
-const script = Scripts.definePlayerScript(require('../plugins/bot-scripts/scripts/QuestScript.plugin.js').script);
+const script = Scripts.defineBotScript(require('../plugins/bot-scripts/scripts/QuestScript.plugin.js').script);
 
 test('dialogue answers: preferred phrases first, then agreeing, never leaving', () => {
   assert.equal(chooseOption(['No.', "What's wrong?", 'Goodbye'], ["what's wrong"]), 1);
@@ -46,7 +46,7 @@ test('it buys, talks and stops when the game says the quest is complete', async 
 test("a quest is complete when the quest log says so: the script stops before any step", async () => {
   const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
   const { script } = require("../plugins/bot-scripts/scripts/QuestScript.plugin.js");
-  const def = Scripts.definePlayerScript(script);
+  const def = Scripts.defineBotScript(script);
   const asked = [];
   const sdk = {
     server: { self: () => "me", ask: (event, payload) => { asked.push([event, payload.name]); return { ...payload, complete: true }; } },

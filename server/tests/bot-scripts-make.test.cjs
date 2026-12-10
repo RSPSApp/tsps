@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
 const Methods = require('../plugins/bot-scripts/scripts/make/Methods.BotScripts');
-const script = Scripts.definePlayerScript(require('../plugins/bot-scripts/scripts/MakeScript.plugin.js').script);
+const script = Scripts.defineBotScript(require('../plugins/bot-scripts/scripts/MakeScript.plugin.js').script);
 
 test('item keys become name patterns, recipes parse', () => {
   assert.ok(Methods.patternOf('RAW_ANCHOVIES').test('Raw anchovies'));

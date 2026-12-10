@@ -1411,7 +1411,7 @@ span.host-template-trigger-icon { display: grid; width: 24px; height: 24px; }
 .local-bot-plan-dialog output:not(:empty) { display: block; margin-top: 8px; }
 :is(.local-bot-plan-dialog, .local-bot-spawn-rules)::backdrop { background: #0009; }
 .local-bot-overrides [hidden] { display: none; }
-/* Player scripts section (BotScripts.WorldAdmin.js) */
+/* Bot scripts section (BotScripts.WorldAdmin.js) */
 .bot-scripts { display: grid; gap: 14px; padding: 4px 2px 24px; }
 .bot-scripts h2 { margin: 6px 0 0; font-size: var(--fs-md, 15px); color: #e3ddcf; }
 .bot-scripts-note { margin: 0; color: #aaa59a; font-size: var(--fs-sm); }

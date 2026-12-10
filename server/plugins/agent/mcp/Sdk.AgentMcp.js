@@ -63,7 +63,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_scripts",
-    "The player scripts plugins register (plugins/bot-scripts/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script. Helper scripts marked hidden are left out unless includeHidden is set (they still run by id).",
+    "The bot scripts plugins register (plugins/bot-scripts/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script. Helper scripts marked hidden are left out unless includeHidden is set (they still run by id).",
     { includeHidden: z.boolean().default(false) },
     async ({ includeHidden }) => {
       const event = { all: includeHidden };
@@ -74,7 +74,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "run_script",
-    "Run a registered player script on a player with parameters (see list_scripts); it replaces the player's running execution. Waits up to waitSeconds; a longer script keeps going (see execution_status, stop_execution).",
+    "Run a registered bot script on a player with parameters (see list_scripts); it replaces the player's running execution. Waits up to waitSeconds; a longer script keeps going (see execution_status, stop_execution).",
     {
       player, script: z.string().min(1), params: z.record(z.any()).default({}),
       waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(30),
@@ -109,7 +109,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_bot_scripts",
-    "The player scripts a bot can run, with their parameters (deploy_bots, set_bot_routine, run_script).",
+    "The bot scripts a bot can run, with their parameters (deploy_bots, set_bot_routine, run_script).",
     {},
     async () => control("scripts"),
   );
@@ -119,7 +119,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "deploy_bots",
-    "Log in new BotScripts bots running a player script with parameters, as ::bot does. location {x,y,z} is where they start.",
+    "Log in new BotScripts bots running a bot script with parameters, as ::bot does. location {x,y,z} is where they start.",
     {
       script: z.string(), params: z.record(z.any()).default({}),
       count: z.number().int().min(1).max(50).default(1),
@@ -132,7 +132,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "set_bot_routine",
-    "Give a bot another player script, with parameters, from now on. Ends a takeover.",
+    "Give a bot another bot script, with parameters, from now on. Ends a takeover.",
     { player, script: z.string(), params: z.record(z.any()).default({}) },
     async ({ player: username, ...args }) => control("assign", { username, ...args }),
   );
@@ -174,7 +174,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "run_script_on_players",
-    "Run one player script, with the same parameters, on several online players at once (BotScripts bots get it as their script, anyone else runs it through the player SDK). This is what a bot plan row with `players` does; the difference is that you can intervene afterwards (execute_code, set_bot_params, stop_execution). Reports which players took it and which did not.",
+    "Run one bot script, with the same parameters, on several online players at once (BotScripts bots get it as their script, anyone else runs it through the player SDK). This is what a bot plan row with `players` does; the difference is that you can intervene afterwards (execute_code, set_bot_params, stop_execution). Reports which players took it and which did not.",
     { players: z.array(z.string()).min(1).max(100), script: z.string().min(1), params: z.record(z.any()).default({}) },
     async ({ players, script, params }) => control("play-many", { players, script, params, origin: "mcp" }),
   );

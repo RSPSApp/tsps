@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: hang around a place, as players do in a town or at a bank: a few steps to a tile near
+// Bot script: hang around a place, as players do in a town or at a bank: a few steps to a tile near
 // the spot, a pause, again. Every step is a walk click. A tick script: it decides once per turn of
 // the bot, and walks only when it stands still.
 
@@ -50,7 +50,7 @@ function registerScript(event) {
 
 module.exports = {
   name: "RoamScript",
-  description: "Player script: hang around a place, walking about it now and then.",
+  description: "Bot script: hang around a place, walking about it now and then.",
   script: roam,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);

@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: train combat. Fights attackable NPCs whose combat level suits the bot, eats when
+// Bot script: train combat. Fights attackable NPCs whose combat level suits the bot, eats when
 // hurt, rests when out of food, buries bones, picks up loot, moves on to the nearest group of
 // suitable monsters when none are left, and wears the best gear it carries. One script for melee,
 // ranged and magic, and for Slayer-style hunts of one named monster. It reads and clicks only
@@ -317,7 +317,7 @@ const trainCombat = {
 
 module.exports = {
   name: "CombatScript",
-  description: "Player script: train combat on the monsters that suit the bot, melee, ranged or magic.",
+  description: "Bot script: train combat on the monsters that suit the bot, melee, ranged or magic.",
   script: trainCombat,
   STAGES,
   register(api) {

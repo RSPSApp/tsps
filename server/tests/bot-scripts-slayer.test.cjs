@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
 const Slayer = require('../plugins/bot-scripts/scripts/SlayerScript.plugin.js');
 
-const script = Scripts.definePlayerScript(Slayer.script);
+const script = Scripts.defineBotScript(Slayer.script);
 
 test('the master is the strongest the bot qualifies for', () => {
   assert.equal(Slayer.masterFor(120, 60).name, 'Duradel');

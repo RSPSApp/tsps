@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: Slayer. Gets a task from the best Slayer master the bot qualifies for (the master's
+// Bot script: Slayer. Gets a task from the best Slayer master the bot qualifies for (the master's
 // own Assignment option and dialogue, as a player does), walks to the nearest spawns of the task
 // monster and kills them with train_combat until the game says the task is done, then goes back for
 // the next. Through the player SDK only; the monsters' places come from the world's NPC spawns
@@ -151,7 +151,7 @@ const slayer = {
 
 module.exports = {
   name: "SlayerScript",
-  description: "Player script: Slayer tasks from a master, hunted with train_combat.",
+  description: "Bot script: Slayer tasks from a master, hunted with train_combat.",
   members: true,
   script: slayer,
   MASTERS, masterFor, parseTask, monsterNames,

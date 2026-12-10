@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: gather from objects or NPCs (trees, rocks, fishing spots, stalls) in an area,
+// Bot script: gather from objects or NPCs (trees, rocks, fishing spots, stalls) in an area,
 // and when the inventory is full drop, bank or stop. One script for every gathering skill:
 // woodcutting is target=Oak option="Chop down", fishing kind=npc target="Fishing spot" option=Net.
 const gather = {
@@ -67,7 +67,7 @@ function registerScript(event) {
 
 module.exports = {
   name: "GatherScript",
-  description: "Player script that gathers from objects or NPCs for any gathering skill.",
+  description: "Bot script that gathers from objects or NPCs for any gathering skill.",
   script: gather,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);

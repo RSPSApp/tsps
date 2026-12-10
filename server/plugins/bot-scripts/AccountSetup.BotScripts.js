@@ -3,7 +3,7 @@
 // A bot's account, as one plain object: what it knows, owns and has done. The same format sets
 // up a bot when it is deployed (::bots, the panel, the agent MCP's deploy_bots, startup presets),
 // changes a bot already in the world (BotControl "setup", set_bot_setup, ::bot setup), is the
-// default a player script asks for (`setup` in definePlayerScript), and starts a scenario test's player
+// default a bot script asks for (`setup` in defineBotScript), and starts a scenario test's player
 // (tests/helpers/scenario.cjs), so a test starts from what a real deployment would.
 //
 //   {

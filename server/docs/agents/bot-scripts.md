@@ -1,6 +1,6 @@
-# Writing and running player scripts
+# Writing and running bot scripts
 
-A **player script** makes a player do something on its own: a bot, or a real account that asks for it.
+A **bot script** makes a player do something on its own: a bot, or a real account that asks for it.
 Everything that starts, changes or stops one goes through the same system, so they all behave alike:
 the `::bots` window, `::bot`, bot plans, the Living World, the world-admin page and the agent MCP.
 Design background and the full reference: [docs/player-sdk.md](../player-sdk.md).
@@ -9,14 +9,14 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 
 | Word | What it is | Where |
 | --- | --- | --- |
-| **Player script** | One file that says what a player does (`definePlayerScript` fields: `run`, `tasks` or `tick`, `params`, `setup`, `group`, `hidden`) | `plugins/bot-scripts/scripts/<Name>Script.plugin.js` |
+| **Bot script** | One file that says what a player does (`defineBotScript` fields: `run`, `tasks` or `tick`, `params`, `setup`, `group`, `hidden`) | `plugins/bot-scripts/scripts/<Name>Script.plugin.js` |
 | **BotScripts** | The plugin that hosts them: logs bots in, runs their scripts, plans, `::bots`, the MCP's bot tools | `plugins/bot-scripts` |
 | **Player SDK** | The only API a script may use. Three groups, below | `plugins/player-sdk`, reference in `plugins/player-sdk/API.md` |
 | `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
 | `actions.*` | Whole actions built on `sdk.*`: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }` | `PlayerActions.PlayerSdk.js` |
 | `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot-only: not available to `execute_code` | `Server.PlayerSdk.js` |
 | **Plan** | A named set of deployments that start and stop together | `Plans.BotScripts.js` |
-| **Bot** | A player nobody is logged in as, running a player script | |
+| **Bot** | A player nobody is logged in as, running a bot script | |
 
 ## Quick start: one script, end to end
 
@@ -37,7 +37,7 @@ Change it until it works. The body is the same as a `run` script's: `bot`, `sdk`
 ```js
 "use strict";
 
-// Player script: use a map object over and over (pick a crop, say), then end.
+// Bot script: use a map object over and over (pick a crop, say), then end.
 const useObject = {
   id: "use_object",
   group: "skilling",
@@ -60,7 +60,7 @@ const useObject = {
 
 module.exports = {
   name: "UseObjectScript",
-  description: "Player script that uses a map object repeatedly.",
+  description: "Bot script that uses a map object repeatedly.",
   script: useObject,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", (event) => event.register(useObject));
@@ -147,7 +147,7 @@ restart after every script or SDK file change, since the server runs from `dist`
 Because the SDK is client-based, a packet log of a real client doing the task is nearly a
 specification: each logged client message maps to an `sdk.send*` click or a `actions.*` action, and the
 order and the waits between them are the script's loop. Give the agent the RSProx log and ask for a
-player script; the skill [`.agents/skills/tsps-player-script-from-rsprox`](../../../.agents/skills/tsps-player-script-from-rsprox/SKILL.md)
+bot script; the skill [`.agents/skills/tsps-bot-script-from-rsprox`](../../../.agents/skills/tsps-bot-script-from-rsprox/SKILL.md)
 walks it through that. The agent MCP skill [`tsps-bot-scripts-mcp`](../../../.agents/skills/tsps-bot-scripts-mcp/SKILL.md)
 covers creating, testing and deploying scripts and plans.
 

@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: a companion. It follows one player (`owner`), joins its owner's fights in a
+// Bot script: a companion. It follows one player (`owner`), joins its owner's fights in a
 // multi-combat area, eats when hurt, walks back to its owner when it falls behind (a teleport),
 // and logs out once it has died or its owner has been gone a minute. `::bot recruit` logs one in
 // beside you in a PvP kit (kitAccountSetup).
@@ -111,7 +111,7 @@ const followPlayer = {
 
 module.exports = {
   name: "FollowPlayerScript",
-  description: "Player script: a companion that follows a player and fights beside them.",
+  description: "Bot script: a companion that follows a player and fights beside them.",
   script: followPlayer,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", ({ register }) => register(followPlayer));

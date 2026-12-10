@@ -6,14 +6,14 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 const { startTurnScript, scriptAction } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
-const { definePlayerScript } = require("../plugins/player-sdk/Script.PlayerSdk");
+const { defineBotScript } = require("../plugins/player-sdk/Script.PlayerSdk");
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 let n = 0;
 const createSdk = ({ execution, immediate }) => ({ sdk: { immediate, execution }, bot: {} });
 
 function script(extra) {
-  return definePlayerScript({ id: `turn_${++n}`, name: "Turn test", params: { stopAt: { type: "number", default: 3 } }, ...extra });
+  return defineBotScript({ id: `turn_${++n}`, name: "Turn test", params: { stopAt: { type: "number", default: 3 } }, ...extra });
 }
 
 test("a turn runs the tick at once, inside the caller, with an immediate SDK", async () => {

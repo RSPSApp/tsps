@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: walk to a tile (doors and gates on the way are opened), then end.
+// Bot script: walk to a tile (doors and gates on the way are opened), then end.
 const walkTo = {
   id: "walk_to",
   group: "world",
@@ -25,7 +25,7 @@ function registerScript(event) {
 
 module.exports = {
   name: "WalkToScript",
-  description: "Player script that walks a bot to a tile.",
+  description: "Bot script that walks a bot to a tile.",
   script: walkTo,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);

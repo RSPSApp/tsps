@@ -1,4 +1,4 @@
-// Scenario tests: a player script or SDK code played in a real, headless world, asserted on what the
+// Scenario tests: a bot script or SDK code played in a real, headless world, asserted on what the
 // player's client would show (docs/agents/testing.md, "Scenario tests"). Run after `yarn build`.
 //
 //   const { scenario } = require("./helpers/scenario.cjs");
@@ -167,7 +167,7 @@ async function scenario(t, setup = {}) {
       });
       return drive(execution, options);
     },
-    /** Run a registered player script with parameters. */
+    /** Run a registered bot script with parameters. */
     runScript(id, params = {}, options = {}) {
       const event = { username, id, params };
       PM.emitCustomEvent("sdk:run-script", event);

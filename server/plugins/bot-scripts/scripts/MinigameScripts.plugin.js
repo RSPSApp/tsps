@@ -1,6 +1,6 @@
 "use strict";
 
-// Player scripts for the minigames' bots: each asks its minigame what to do every turn and does it
+// Bot scripts for the minigames' bots: each asks its minigame what to do every turn and does it
 // with clicks (scripts/minigames/Minigame.BotScripts.js). The minigames log their own bots in on
 // these (to fill a game), and any can be deployed from ::bots, the agent MCP or the panel, which
 // also show and stop the minigames' bots.
@@ -147,7 +147,7 @@ function registerScripts(event) {
 
 module.exports = {
   name: "MinigameScripts",
-  description: "Player scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control).",
+  description: "Bot scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control).",
   scripts,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScripts);

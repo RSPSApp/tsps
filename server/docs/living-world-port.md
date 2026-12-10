@@ -2,7 +2,7 @@
 
 The Living World bots package (progressive bots, Living World, Auto-skill, Auto-bossing, GE hub,
 gambling, Sailing, the PK brain) ran inside the PlayerBots framework and reached into the server's
-classes. Here every behaviour is a player script that uses the player SDK only
+classes. Here every behaviour is a bot script that uses the player SDK only
 ([bot-scripts.md](agents/bot-scripts.md)), and the "Living World" is plans over those scripts
 ([player-sdk.md](player-sdk.md#living-world)). This page says what is done, what is deliberately
 different, and what is not done.

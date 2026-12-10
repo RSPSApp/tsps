@@ -1,6 +1,6 @@
 "use strict";
 
-// The Living World as BotScripts bots: the `living_world` player script. Each bot is one account of the
+// The Living World as BotScripts bots: the `living_world` bot script. Each bot is one account of the
 // Living World's roster (data/saves/living-world.json): a name, a persona (skiller, fighter, PKer,
 // quester, tryhard, casual), a build with level caps, its levels, its bank, its quests and record.
 // It logs in with that account and plays it: it picks a job the way its persona would (World.pickJob)
@@ -9,7 +9,7 @@
 // what it gained (levels, bank) is written back to its account, and the next time it logs in it first
 // plays the time it was away on paper (World.catchUp), so an account keeps growing between visits.
 //
-// It is an ordinary player script, a director (Script.PlayerSdk): deploy one, ten or sixty from ::bots,
+// It is an ordinary bot script, a director (Script.PlayerSdk): deploy one, ten or sixty from ::bots,
 // ::bot living_world 10, the agent MCP, the panel or a plan (the `living-world` plan logs sixty in),
 // and stop them the same ways. There is no Living World service, command or window of its own.
 //
@@ -243,7 +243,7 @@ function registerScript(event) {
 
 module.exports = {
   name: "LivingWorld",
-  description: "Living World accounts as BotScripts bots: the living_world player script.",
+  description: "Living World accounts as BotScripts bots: the living_world bot script.",
   dependsOn: ["BotScripts"],
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);

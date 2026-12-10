@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: go to a bank, deposit everything except the items to keep, then end.
+// Bot script: go to a bank, deposit everything except the items to keep, then end.
 const bankItems = {
   id: "bank_items",
   group: "skilling",
@@ -40,7 +40,7 @@ function registerScript(event) {
 
 module.exports = {
   name: "BankItemsScript",
-  description: "Player script that banks a bot's items.",
+  description: "Bot script that banks a bot's items.",
   script: bankItems,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);

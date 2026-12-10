@@ -6,7 +6,7 @@
 //             you when a script runs on you: a bot's script and its
 //             parameters, changed live (a choice or yes/no flips on click, anything else is typed),
 //             Hold / Release, Log out, All out.
-//   Scripts   every player script with a draft of its parameters to edit before deploying, and who
+//   Scripts   every bot script with a draft of its parameters to edit before deploying, and who
 //             runs it: new bots where you stand (how many), you, or another player by name.
 //   Plans     bot plans (Plans.BotScripts): set a plan's variables (how many of each kind, where,
 //             which persona), deploy here, stop, delete, and Save bots, which saves the bots in the game
@@ -152,7 +152,7 @@ function makeHandlers(ctx) {
       },
     },
     [TAB.SCRIPTS]: {
-      head: "Player scripts",
+      head: "Bot scripts",
       rows: () => scriptRows(control("scripts")),
       inspect(state, row) {
         if (!row) return { title: "No script selected", subtitle: "Pick a script to set it up", fields: [] };

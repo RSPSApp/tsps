@@ -75,7 +75,7 @@ function list({ filter } = {}) {
     .sort((a, b) => a.username.localeCompare(b.username));
 }
 
-/** The player scripts offered to people (::bots, ::bot scripts, the panel); hidden helpers only with `all`. */
+/** The bot scripts offered to people (::bots, ::bot scripts, the panel); hidden helpers only with `all`. */
 function scripts({ all = false } = {}) {
   return [...Host.scripts().values()].filter((script) => all || script.hidden !== true);
 }
@@ -416,7 +416,7 @@ function registerControl(pluginApi) {
       return true;
     }, api.core.PlayerRights.ADMINISTRATOR, "BotScripts window: bots, scripts, plans and Auto-skill for you");
   }
-  api.registerCommand("bot", command, api.core.PlayerRights.ADMINISTRATOR, "BotScripts: log in and control bots that run player scripts");
+  api.registerCommand("bot", command, api.core.PlayerRights.ADMINISTRATOR, "BotScripts: log in and control bots that run bot scripts");
 }
 
 module.exports = { registerControl, startKeeper, answer, actions, parseCommandParams, describe };

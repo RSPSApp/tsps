@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
 const { script: raw } = require('../plugins/bot-scripts/scripts/CombatScript.plugin.js');
 
-const script = Scripts.definePlayerScript(raw);
+const script = Scripts.defineBotScript(raw);
 const task = (name) => script.tasks.find((entry) => entry.name === name);
 
 function world({ hp = 10, max = 10, inv = [], npcs = [], skills = {}, combat = false } = {}) {
@@ -94,7 +94,7 @@ test('the script reads only through the SDK', () => {
 test('every number parameter of the combat, Slayer, boss, quest, make and exchange scripts is a whole number a caller can give', () => {
   const dir = '../plugins/bot-scripts/scripts/';
   for (const file of ['CombatScript', 'SlayerScript', 'BossScript', 'QuestScript', 'MakeScript', 'GeLifeScript']) {
-    const def = Scripts.definePlayerScript(require(`${dir}${file}.plugin.js`).script);
+    const def = Scripts.defineBotScript(require(`${dir}${file}.plugin.js`).script);
     for (const [name, spec] of Object.entries(def.params)) {
       if (spec.type !== 'number') continue;
       for (const value of [spec.default, spec.min, spec.max]) if (value !== undefined) assert.ok(Number.isInteger(value), `${def.id}.${name}`);

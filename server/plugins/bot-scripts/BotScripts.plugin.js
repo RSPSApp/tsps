@@ -1,7 +1,7 @@
 "use strict";
 
 // BotScripts: the server's bots. They play through the player SDK alone (docs/player-sdk.md): each
-// bot runs one player script (PvP, skilling, Living World, minigames, any script a plugin registers);
+// bot runs one bot script (PvP, skilling, Living World, minigames, any script a plugin registers);
 // everything it does is a client click and everything it reads comes through the SDK.
 //
 // Bots log in when asked (::bot and ::bots, the world-admin page, the agent
@@ -73,7 +73,7 @@ function startServer() {
 module.exports = {
   saveBotAmmunition,
   name: "BotScripts",
-  description: "Bots that play through the player SDK alone: each runs one player script (PvP, skilling, Living World), acting only through client clicks.",
+  description: "Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, Living World), acting only through client clicks.",
   dependsOn: ["PlayerSdk"],
   config: {
     [POPULATION_CONFIG]: {

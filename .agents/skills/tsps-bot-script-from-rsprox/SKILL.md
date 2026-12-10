@@ -1,9 +1,9 @@
 ---
-name: tsps-player-script-from-rsprox
-description: Build a TSPS player script from an RSProx log of a real client doing a task. Use when given an RSProx recording, transcript or packet log and asked to automate or reproduce what it shows.
+name: tsps-bot-script-from-rsprox
+description: Build a TSPS bot script from an RSProx log of a real client doing a task. Use when given an RSProx recording, transcript or packet log and asked to automate or reproduce what it shows.
 ---
 
-# Player script from an RSProx log
+# Bot script from an RSProx log
 
 The player SDK is client-based: everything a script does is a client message, and everything it
 reads is what a client sees. So a log of a real client doing the task is close to a spec. Follow

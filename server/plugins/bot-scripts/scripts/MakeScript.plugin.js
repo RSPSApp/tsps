@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: make things. Banks for the tools and inputs a method needs, walks to where it is done
+// Bot script: make things. Banks for the tools and inputs a method needs, walks to where it is done
 // (a range, a furnace, an anvil, a wheel, anywhere for bones and herbs), makes the whole bag with
 // the clicks a player makes, banks the product, and again until the bank runs out. 214 methods:
 // cooking, firemaking, smelting, smithing, fletching, crafting, spinning, herblore, bones and
@@ -133,7 +133,7 @@ const make = {
 
 module.exports = {
   name: "MakeScript",
-  description: "Player script: the make methods (cooking to runecrafting) from the bank.",
+  description: "Bot script: the make methods (cooking to runecrafting) from the bank.",
   script: make,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", ({ register }) => register(make));

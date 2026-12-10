@@ -61,11 +61,7 @@ function limit(player, kind) {
 function materials(def, player) {
   const I = H.core.ItemIdentifiers;
   if (def.inputs) return def.inputs;
-  if (def.tree) {
-    // Keep the old component setup usable; dismantling always returns the modern, combined trap.
-    if (player && !player.getInventory().contains(I.NET_TRAP)) return [[I.ROPE, 1], [I.SMALL_FISHING_NET, 1]];
-    return [[I.NET_TRAP, 1]];
-  }
+  if (def.tree) return [[I.NET_TRAP, 1]];
   if (def.logs) return [[player ? [I.LOGS, I.OAK_LOGS, I.WILLOW_LOGS, I.TEAK_LOGS, I.MAPLE_LOGS, I.MAHOGANY_LOGS, I.YEW_LOGS, I.MAGIC_LOGS]
     .find(id => player.getInventory().contains(id)) ?? I.LOGS : I.LOGS, 1]];
   return [[def.item, 1]];
@@ -400,6 +396,11 @@ function combineNet(event) {
   if (!pair.includes(I.ROPE) || !pair.includes(I.SMALL_FISHING_NET)) return;
   event.handled = true;
   const { player } = event;
+  if (H.core.WorldDefinition.isMembersWorld() === false) {
+    // FreeToPlay's existing members-item refusal (chat type4); the two inputs themselves are F2P.
+    player.getPacketSender().sendTypedMessage(4, "To use this item please login to a members' server.");
+    return;
+  }
   if (!active(player) || player.busy() || H.actions.has(player) || !requireLevel(player, 29)) return;
   if (!exchange(player, [[I.ROPE, 1], [I.SMALL_FISHING_NET, 1]], [[I.NET_TRAP, 1]])) {
     player.sendMessage("You need a rope and a small fishing net, and room for the net trap.");

@@ -44,15 +44,15 @@ function actor(t, level = 99) {
   p.setIndex(index++); p.setUsername('nettrap' + p.getIndex()); p.setRegistered(true);
   p.needsPlacement = false;
   p.getSkillManager().setCurrentLevels(core.Skill.HUNTER, level).setMaxLevel(core.Skill.HUNTER, level);
-  const spam = [], sounds = [], animations = [], events = [];
+  const spam = [], sounds = [], animations = [], events = [], typed = [], messages = [];
   const sender = p.getPacketSender();
-  t.mock.method(sender, 'sendMessage', () => sender);
-  t.mock.method(sender, 'sendTypedMessage', (type, text) => { if (type === core.ChatType.SPAM) { spam.push(text); events.push([H.tick, text]); } return sender; });
+  t.mock.method(sender, 'sendMessage', text => { messages.push(String(text)); return sender; });
+  t.mock.method(sender, 'sendTypedMessage', (type, text) => { typed.push([type, text]); if (type === core.ChatType.SPAM) { spam.push(text); events.push([H.tick, text]); } return sender; });
   t.mock.method(sender, 'sendSound', (id, _loops, delay) => { sounds.push([id, delay]); return sender; });
   t.mock.method(sender, 'sendObjectAnimation', () => { events.push([H.tick, 'loc_anim']); return sender; });
   t.mock.method(sender, 'sendClientScript', () => sender);
   t.mock.method(p, 'performAnimation', animation => { animations.push(animation.getId()); events.push([H.tick, `seq ${animation.getId()}`]); });
-  return { p, spam, sounds, animations, events };
+  return { p, spam, sounds, animations, events, typed, messages };
 }
 
 function tick() { H.tick++; SkillingTimer.step('hunter'); C.processActions(); Traps.process(); }
@@ -63,8 +63,7 @@ function setTrap(t, face, x = 3548, y = 3437, level = 99) {
   const tree = new core.GameObject(loc('hunting_sapling_up_swamp'), new core.Location(x, y, 0), 10, face, null);
   objects.push(tree);
   f.p.setLocation(new core.Location(x, y - 2, 0));
-  f.p.getInventory().adds(core.ItemIdentifiers.ROPE, 1);
-  f.p.getInventory().adds(core.ItemIdentifiers.SMALL_FISHING_NET, 1);
+  f.p.getInventory().adds(core.ItemIdentifiers.NET_TRAP, 1);
   assert.equal(Traps.build({ player: f.p, object: tree, objectId: tree.getId() }), true);
   for (let i = 0; i < 3 && !H.traps.size; i++) tick();
   const trap = [...H.traps][0];
@@ -391,4 +390,41 @@ test('combining in a full bag uses the freed component slots and never unpacks a
   const unpack = { player: f.p, usedItemId: I.NET_TRAP, usedWithItemId: I.KNIFE, handled: false };
   Runtime.itemUse(unpack);
   assert.equal(unpack.handled, false); assert.equal(inv.getAmount(I.NET_TRAP), 1);
+});
+
+
+// PR7661 feedback: the October2026 item replaced, rather than supplemented, component setup.
+test('feedback7661: separate rope and net cannot Set-trap or mint a combined item', t => {
+  const f = itemTree(t, 29), I = core.ItemIdentifiers, inv = f.p.getInventory();
+  inv.adds(I.ROPE, 1).adds(I.SMALL_FISHING_NET, 1);
+  assert.equal(Traps.build({ player: f.p, object: f.tree, objectId: f.tree.getId() }), true);
+  for (let i = 0; i < 5; i++) tick();
+  assert.equal(H.traps.size, 0, 'components cannot skip the new-item combine step');
+  assert.equal(inv.getAmount(I.ROPE), 1); assert.equal(inv.getAmount(I.SMALL_FISHING_NET), 1);
+  assert.equal(inv.getAmount(I.NET_TRAP), 0);
+  for (const input of [I.ROPE, I.SMALL_FISHING_NET]) {
+    assert.equal(useNet(f, input).handled, false, 'a component item-on-tree is not a Net trap');
+    for (let i = 0; i < 4; i++) tick();
+    assert.equal(H.traps.size, 0);
+  }
+});
+
+for (const reverse of [false, true]) test(`feedback7661: free-to-play combine refuses both levels before debit (${reverse ? 'net-on-rope' : 'rope-on-net'})`, t => {
+  const I = core.ItemIdentifiers;
+  assert.equal(core.CacheDefinitions.getItem(I.NET_TRAP).isMembers, true, 'the output is the real members item');
+  t.mock.method(core.WorldDefinition, 'isMembersWorld', () => false);
+  for (const hunter of [29, 28]) {
+    const f = actor(t, hunter), inv = f.p.getInventory();
+    inv.adds(I.ROPE, 1).adds(I.SMALL_FISHING_NET, 1);
+    const before = f.p.getSkillManager().getExperience(core.Skill.HUNTER);
+    const event = { player: f.p, usedItemId: reverse ? I.SMALL_FISHING_NET : I.ROPE,
+      usedWithItemId: reverse ? I.ROPE : I.SMALL_FISHING_NET, handled: false };
+    Runtime.itemUse(event);
+    assert.equal(event.handled, true);
+    assert.equal(inv.getAmount(I.NET_TRAP), 0, 'free-to-play cannot produce the members item');
+    assert.equal(inv.getAmount(I.ROPE), 1); assert.equal(inv.getAmount(I.SMALL_FISHING_NET), 1);
+    assert.equal(f.p.getSkillManager().getExperience(core.Skill.HUNTER), before);
+    assert.ok(f.typed.some(([type, text]) => type === 4 && text === "To use this item please login to a members' server."));
+    assert.equal(f.messages.some(text => /level 29 Hunter/.test(text)), false, 'membership refusal precedes the level check');
+  }
 });

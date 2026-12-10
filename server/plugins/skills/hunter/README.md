@@ -348,14 +348,17 @@ combined item. The adjacent cache ID 34632 is a bank placeholder, not another us
 and [Net trap, revision 15401667](https://oldschool.runescape.wiki/w/Net_trap?oldid=15401667)
 describe the 7 October 2026 change: combine one rope and one small fishing net at 29 Hunter,
 with no XP, to make the reusable item. It cannot be unpacked. Combining works in either order
-and checks the complete inventory exchange before removing anything. The existing separate
-rope-and-net Set-trap route remains supported for compatibility; its dismantle/refund is the
-modern combined item, rather than an unpack operation.
+and checks the complete inventory exchange before removing anything. The combined item is
+required for Set-trap: separate rope and net must be combined first. Combining is refused on
+free-to-play worlds before checking the Hunter level or spending inputs, using FreeToPlay's
+existing members-item line. The no-trap and Hunter-level refusal wording remains TSPS-authored;
+no new message, animation or timing capture is claimed.
 
 `server/tests/hunter-net-traps.test.cjs` retains the caught/failed loc, sound, timing and collapse
 checks from #4992 and adds item setup, stack accounting, all five level gates, cancellation,
 replay/owner/count limits, full-bag retrieval, private-area recovery and combination controls.
 These use actual Player/inventory/loc and Hunter action logic with isolated map/world fan-out;
 they are not a full World or client-render test. The original native item-on-tree failure was
-reproduced beside the natural swamp tree, with a working separate-component Set-trap control.
+reproduced beside the natural swamp tree, with a separate-component Set-trap control from the
+original implementation. That historical control is not a supported current setup route.
 Other Hunter approximations above remain unchanged.

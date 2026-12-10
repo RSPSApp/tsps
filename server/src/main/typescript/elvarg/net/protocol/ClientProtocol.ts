@@ -203,6 +203,8 @@ export type NpcTypeCustomisationView = {
   recolours?: { from: number; to: number }[];
   name?: string;
   combatLevel?: number;
+  /** Shows no options at all (live's enabled ops 0): not Attack, not Talk-to; Examine stays. */
+  noOps?: boolean;
 };
 
 export type NpcView = Tile & ActorUpdateView & {
@@ -1163,6 +1165,10 @@ export const CHAT_HIGHLIGHTS: Record<string, { opaque: string; transparent: stri
   pur: { opaque: "6800bf", transparent: "a53fff" },
   // Thralls' lines: ef0083 opaque (227/1000586.txt), ff289d with chatbox_transparency 1 (232/03153.txt, 227/01756.txt).
   pnk: { opaque: "ef0083", transparent: "ff289d" },
+  // Live's thrall lines since revision 243 arrive as @mes_hl_mag@ (24 samples across two recordings), the official
+  // client colouring the tag itself. UNVERIFIED: its own hex values are not in any capture, so the old thrall pink
+  // carries over for both backgrounds.
+  mag: { opaque: "ef0083", transparent: "ff289d" },
   // The quest links of the start and completion messages ("You've started a new quest: <col=..>Name</col>"): 0ab0ff on a
   // transparent chatbox, 081190 on an opaque one. The transcripts print the packet: rsprox_transcripts/227/01718.txt:192
   // `[varbit] id=chatbox_transparency (4608), old=0, new=1` at login, and that recording's Cook's Assistant links are 0ab0ff
@@ -3191,7 +3197,7 @@ const NPC_MASK = {
 } as const;
 
 /** TYPE_CUSTOMISATION's leading flags: which fields follow. None resets the customisation. */
-const NPC_TYPE_CUSTOMISATION = { MODELS: 0x1, RECOLOURS: 0x2, NAME: 0x4, COMBAT_LEVEL: 0x8 } as const;
+const NPC_TYPE_CUSTOMISATION = { MODELS: 0x1, RECOLOURS: 0x2, NAME: 0x4, COMBAT_LEVEL: 0x8, NO_OPS: 0x10 } as const;
 
 /** Overhead prayer icons (sprite group headicons_prayer); an NPC's head icon is an index in it. */
 const HEADICONS_PRAYER_ARCHIVE = 440;
@@ -3330,9 +3336,9 @@ function npcUpdateMask(view: NpcView, writeInteraction: boolean, writeHeadIcon =
 
 /** A flags byte, then the flagged fields: model ids, recolour pairs, a name, a combat level. */
 function writeTypeCustomisation(bytes: number[], view: NpcTypeCustomisationView): void {
-  const { MODELS, RECOLOURS, NAME, COMBAT_LEVEL } = NPC_TYPE_CUSTOMISATION;
+  const { MODELS, RECOLOURS, NAME, COMBAT_LEVEL, NO_OPS } = NPC_TYPE_CUSTOMISATION;
   const flags = (view.models ? MODELS : 0) | (view.recolours ? RECOLOURS : 0) |
-    (view.name !== undefined ? NAME : 0) | (view.combatLevel !== undefined ? COMBAT_LEVEL : 0);
+    (view.name !== undefined ? NAME : 0) | (view.combatLevel !== undefined ? COMBAT_LEVEL : 0) | (view.noOps ? NO_OPS : 0);
   bytes.push(flags);
   if (view.models) {
     bytes.push(view.models.length & 0xff);

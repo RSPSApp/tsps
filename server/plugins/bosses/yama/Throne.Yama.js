@@ -4,7 +4,8 @@
  * - Talk-to: the first meeting (questions, then the contract), "after backing out" while the
  *   contract is unsigned, then the greeting that follows the last fight's result, or the usual
  *   "Have you come to challenge me?";
- * - Challenge: before a signature, Yama asks for one first; after it, the fight starts at once;
+ * - Challenge: before a signature, Yama asks for one first; after it, the fight starts at once, after a line about how the
+ *   last fight ended now and then (a tick later then);
  * - "Yes. Let's do this." starts it from the chat.
  * The contract counts as offered once Yama says "Sign right here.", signed once he answers the
  * second "Yes." ("Excellent... Challenge me when you are ready").
@@ -94,13 +95,45 @@ function offerFirst(player, npc) {
   return request.handled;
 }
 
+/**
+ * What Yama says as he is challenged after a fight (captured): a line of the Wiki's list for how the last one ended, now and
+ * then, as his overhead and as a chat head with no continue button. A death draws from the defeated list (Wiki); a private sample drew from the escaped one, which is not followed.
+ */
+function challengeLine(player) {
+  const { challengeLines: spec } = Common.data;
+  const result = player.getAttribute(Common.LAST_RESULT_ATTRIBUTE);
+  player.setAttribute(Common.LAST_RESULT_ATTRIBUTE, null);
+  if (!result || Math.random() >= spec.share) return null;
+  let lines = spec[result];
+  if (typeof lines === "string") lines = spec[lines];
+  return Array.isArray(lines) && lines.length ? lines[Math.floor(Math.random() * lines.length)] : null;
+}
+
+function sayChallengeLine(player, npc, line) {
+  const { challengeLines: spec } = Common.data;
+  const { NpcDialogue } = Common.core;
+  npc.forceChat(line);
+  new NpcDialogue(0, Common.data.npcs.throneYama, line, "Yama", spec.expression).sendHeld(player);
+  Common.later(spec.closeTicks, () => {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  });
+}
+
 function challenge({ player, npc }) {
   const session = Domain.sessionOf(player);
   if (!session || npc?.__yamaSession !== session || session.fight) return false;
   if (!signed(player)) return offerFirst(player, npc);
   player.getMovementQueue().reset();
   player.setPositionToFace(npc.getLocation());
-  Fight.challenge(session);
+  const line = challengeLine(player);
+  if (line) {
+    // Captured: the line on the click's tick, the fight a tick after it.
+    sayChallengeLine(player, npc, line);
+    Common.later(1, () => Fight.challenge(session));
+  } else {
+    Fight.challenge(session);
+  }
   return true;
 }
 
@@ -115,4 +148,4 @@ function attachThrone(api) {
   api.onNpcInteraction("Yama", { Challenge: challenge });
 }
 
-module.exports = { attachThrone, signed, offerFirst };
+module.exports = { attachThrone, signed, offerFirst, challengeLine };

@@ -50,6 +50,10 @@ function roundTrip(): void {
     decoded = decodeNpcs(encodeNpcSync(3, local, [view(recoloured) as any], state), decoder);
     assert.deepEqual(decoded.updateBlocks.get(9)?.typeCustomisation, recoloured, "only the fields sent");
 
+    decoded = decodeNpcs(encodeNpcSync(5, local, [view({ noOps: true }) as any], state), decoder);
+    assert.deepEqual(decoded.updateBlocks.get(9)?.typeCustomisation, { noOps: true }, "no options is a flag alone");
+    assert.equal(decoded.updateBlocks.get(9)?.say, "before");
+
     decoded = decodeNpcs(encodeNpcSync(4, local, [view({}) as any], state), decoder);
     assert.deepEqual(decoded.updateBlocks.get(9)?.typeCustomisation, {}, "a reset carries no fields");
 }
@@ -78,6 +82,10 @@ function resolvesTheType(): void {
     assert.equal(registerNpcModelOverride(2267, [], { models: [60217, 60216], recolours: [], name: "Dagannoth Rex (Echo)", combatLevel: 454 }), id,
         "the same set reuses its id");
     assert.equal(npcModelOverrideFor(id)?.baseId, 2267);
+
+    const bare = registerNpcModelOverride(2267, [], { noOps: true });
+    assert.deepEqual(loader.load(bare).actions, [], "no options: the menu has nothing to offer");
+    assert.equal(loader.load(bare).name, "Dagannoth Rex");
 
     const slots = registerNpcModelOverride(2267, [{ slot: 0, modelId: 99 }]);
     assert.deepEqual(loader.load(slots).modelIds, [99], "slot swaps alone still work");

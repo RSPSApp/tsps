@@ -20,7 +20,6 @@ const SOUL_DEBT_ATTRIBUTE = "yama:soul-debt";
 /** What the Voice holds from a death: { items: [[id, amount]], paid }. */
 const HELD_ITEMS_ATTRIBUTE = "yama:held-items";
 
-const BUSY_VARBIT = 12393;
 const MINIMAP_STATE_VARBIT = 6719;
 const MINIMAP_OFF = 2;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
@@ -75,7 +74,7 @@ function travel(player, message, move) {
   const { moveTicks, inTicks } = data.domain.fade;
   const { StatementDialogue, DialogueChainBuilder, ActionDialogue } = core;
   const sender = player.getPacketSender();
-  sender.sendVarbit(BUSY_VARBIT, 1);
+  sender.sendVarbit(data.varbits.busy, 1);
   fade(player, true);
   StatementDialogue.send(player, message, false);
   later(1, () => player.isRegistered() && sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
@@ -94,7 +93,7 @@ function travel(player, message, move) {
 function arrived(player) {
   const sender = player.getPacketSender();
   sender.sendInterfaceRemoval();
-  sender.sendVarbit(BUSY_VARBIT, 0);
+  sender.sendVarbit(data.varbits.busy, 0);
   sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
 }
 

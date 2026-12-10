@@ -102,6 +102,14 @@ const NO_RETALIATE_FLAG = "combat:no-retaliate";
 const KEEP_FACING_FLAG = "combat:keep-facing";
 /** Generic engine flag: keeps walking in on the target while attacking from range. */
 const CLOSE_IN_FLAG = "combat:close-in";
+/**
+ * Generic engine flag (NPC.WALK_THROUGH_NPCS_FLAG): he steps onto NPCs. Captured (rsprox local
+ * 20261210T011657, rev 243, solo): walking in after a step-off, he stepped onto a giant rat
+ * standing in his way twice (ticks 115 and 176), and swiped the player from over it on tick 177.
+ * Ours: he still holds his own tiles against the rats and players still stop him, as for any NPC
+ * (no capture shows otherwise).
+ */
+const WALK_THROUGH_NPCS_FLAG = "movement:walk-through-npcs";
 
 /**
  * Captured projectile: a fixed 30-120 cycle flight, so the hit lands 4 ticks after the cast. The
@@ -156,6 +164,7 @@ function stateOf(npc) {
     state = { phase: "combat", feeding: null, spot: null, swingsLeft: 0, ratWaves: 0, walking: null };
     states.set(npc, state);
     npc.setFlag?.(CLOSE_IN_FLAG, true);
+    npc.setFlag?.(WALK_THROUGH_NPCS_FLAG, true);
   }
   return state;
 }
@@ -358,15 +367,15 @@ function summonRats(npc, state) {
 function stopWalk(npc, state) {
   state.walking = null;
   npc.setScriptedMovement(false);
+  npc.removeFlag(core.NPC.WALK_THROUGH_ENTITIES_FLAG);
   npc.removeFlag(NO_RETALIATE_FLAG);
   npc.setMovementSteps?.(1);
 }
 
 /**
  * Runs (or walks, one step a tick) him to `destination`. Combat pauses while the walk is scripted (Combat.preMovementProcess).
- * Wiki: nothing holds him on the way (he breaks free of binds); neither players nor his rats do,
- * as he is outside entity collision (npc-combat-defs.json `blockWalk: "none"`, docs/scurrius.md),
- * and hits don't stop him to turn on the attacker (captured: he faces where he walks);
+ * Wiki: nothing holds him on the way (he breaks free of binds), so players in his path don't
+ * either, and hits don't stop him to turn on the attacker (captured: he faces where he walks);
  * a walk that stops getting anywhere is given up rather than freezing the boss.
  */
 function walkTo(npc, state, destination, onArrive, steps = RUN_STEPS) {
@@ -377,6 +386,7 @@ function walkTo(npc, state, destination, onArrive, steps = RUN_STEPS) {
   const walk = {};
   state.walking = walk;
   npc.setScriptedMovement(true);
+  npc.setFlag(core.NPC.WALK_THROUGH_ENTITIES_FLAG, true);
   npc.setFlag(NO_RETALIATE_FLAG, true);
   npc.setMovementSteps?.(steps);
   npc.removeFlag(KEEP_FACING_FLAG);

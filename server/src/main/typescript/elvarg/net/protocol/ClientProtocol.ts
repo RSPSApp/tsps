@@ -203,6 +203,8 @@ export type NpcTypeCustomisationView = {
   recolours?: { from: number; to: number }[];
   name?: string;
   combatLevel?: number;
+  /** Shows no options at all (live's enabled ops 0): not Attack, not Talk-to; Examine stays. */
+  noOps?: boolean;
 };
 
 export type NpcView = Tile & ActorUpdateView & {
@@ -3195,7 +3197,7 @@ const NPC_MASK = {
 } as const;
 
 /** TYPE_CUSTOMISATION's leading flags: which fields follow. None resets the customisation. */
-const NPC_TYPE_CUSTOMISATION = { MODELS: 0x1, RECOLOURS: 0x2, NAME: 0x4, COMBAT_LEVEL: 0x8 } as const;
+const NPC_TYPE_CUSTOMISATION = { MODELS: 0x1, RECOLOURS: 0x2, NAME: 0x4, COMBAT_LEVEL: 0x8, NO_OPS: 0x10 } as const;
 
 /** Overhead prayer icons (sprite group headicons_prayer); an NPC's head icon is an index in it. */
 const HEADICONS_PRAYER_ARCHIVE = 440;
@@ -3334,9 +3336,9 @@ function npcUpdateMask(view: NpcView, writeInteraction: boolean, writeHeadIcon =
 
 /** A flags byte, then the flagged fields: model ids, recolour pairs, a name, a combat level. */
 function writeTypeCustomisation(bytes: number[], view: NpcTypeCustomisationView): void {
-  const { MODELS, RECOLOURS, NAME, COMBAT_LEVEL } = NPC_TYPE_CUSTOMISATION;
+  const { MODELS, RECOLOURS, NAME, COMBAT_LEVEL, NO_OPS } = NPC_TYPE_CUSTOMISATION;
   const flags = (view.models ? MODELS : 0) | (view.recolours ? RECOLOURS : 0) |
-    (view.name !== undefined ? NAME : 0) | (view.combatLevel !== undefined ? COMBAT_LEVEL : 0);
+    (view.name !== undefined ? NAME : 0) | (view.combatLevel !== undefined ? COMBAT_LEVEL : 0) | (view.noOps ? NO_OPS : 0);
   bytes.push(flags);
   if (view.models) {
     bytes.push(view.models.length & 0xff);

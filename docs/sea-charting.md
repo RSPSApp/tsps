@@ -6,7 +6,9 @@ Charles McAtless. Six kinds: **generic** spots (a loc with Chart), **spyglass** 
 ducks**, **drink crates**, **weather trolls** and **mermaid guides**.
 
 Plugin: `server/plugins/skills/sailing/Charting.Sailing.js`, with its units in `charting/` and its
-data in `data/charting.json`. Tests: `server/tests/sea-charting.test.cjs`.
+data in `data/charting.json`. Tests: `server/tests/sea-charting.test.cjs`, plus
+`server/tests/sea-charting-port-sarim.test.cjs` for the two Port Sarim locs through the real object
+listener.
 
 ## Sources
 

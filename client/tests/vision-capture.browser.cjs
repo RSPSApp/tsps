@@ -548,17 +548,6 @@ async function main() {
         const timers = pm.getPlugins().filter(p => pm.getDescriptor(p).name === "Timers");
         if (timers.length !== 1 || pm.getPlugins().some(p => /^(Attack|Vengeance|Poison|Freeze|Antifire|Teleblock|Stamina) Timer$/.test(pm.getDescriptor(p).name))) throw new Error("all timers must share one plugin");
         const plugin = timers[0];
-        const boosts = pm.getPlugins().find(p => pm.getDescriptor(p).name === "Boosts Information");
-        await pm.setPluginEnabled(boosts, true);
-        if (new URLSearchParams(location.search).has("timers")) {
-          if (JSON.parse(boosts.infoBoxOverlay.signature()).length !== 24) throw new Error("?timers must preview all 22 boostable skills and both restore timers");
-          await pm.setPluginEnabled(boosts, false);
-          if (boosts.infoBoxOverlay.signature() !== "" || boosts.panelOverlay.signature() !== "" || boosts.compactOverlay.signature() !== "") throw new Error("disabled Boosts must stay hidden with ?timers");
-          await pm.setPluginEnabled(boosts, true);
-        } else {
-          for (let skill = 0; skill < 24; skill++) boosts.onStatChanged({getSkill: () => skill, getLevel: () => 99, getBoostedLevel: () => 99});
-          boosts.onStatChanged({getSkill: () => 1, getLevel: () => 99, getBoostedLevel: () => 98});
-        }
         if (new URLSearchParams(location.search).has("timers")) {
           const count = () => document.querySelectorAll(".status-timer-infobox, .vengeance-timer-infobox").length;
           const attackCount = () => document.querySelectorAll(".attack-timer-infobox").length;
@@ -752,18 +741,12 @@ async function main() {
             }
             if (document.querySelector(".vengeance-timer-seconds").textContent !== "0") throw new Error("inactive preview must show zero seconds");
           }
-          const boosts = c.runeLite.overlayRenderer.drawn.find(p => p.overlay.movable?.name === "BoostsInfoBoxOverlay")?.bounds;
-          if (!boosts) throw new Error("Boosts overlay is missing");
-          const boost = { x: rect.left + boosts.x * rect.width / canvas.width, y: rect.top + boosts.y * rect.height / canvas.height,
-            width: boosts.w * rect.width / canvas.width, height: boosts.h * rect.height / canvas.height };
-          if (boost.x < rect.left - 1 || boost.x + boost.width > rect.right + 1) throw new Error("Boosts clip outside the resized canvas: " + JSON.stringify(boost));
-          if (boost.y < Math.max(pvp.y + pvp.height, timer.bottom) + 2) throw new Error("Boosts must always sit below the Wilderness and timer row: " + JSON.stringify({ boost, pvp, timer }));
           const stick = document.querySelector(".touch-joystick");
           const stickSize = stick ? parseFloat(getComputedStyle(stick).width) : null;
           const scale = Math.max(1, rect.width / c.widgetManager.canvasWidth * 1.25);
           if (Math.abs(timer.width - 28 * scale) > 0.2) throw new Error("timers must follow native mobile gameframe growth");
           if (stickSize !== null && Math.abs(stickSize - (matchMedia("(orientation: portrait)").matches ? 50.4 : 72) * scale) > 0.2) throw new Error("joystick must keep its 40% reduction while following the gameframe scale");
-          return { pvp, timer: { x: timer.x, y: timer.y, width: timer.width, height: timer.height }, chat, controls, timerCount: previews.length, boost, stickSize };
+          return { pvp, timer: { x: timer.x, y: timer.y, width: timer.width, height: timer.height }, chat, controls, timerCount: previews.length, stickSize };
         })()`);
         summary.mobileCombatHud.push({ width, height, ...geometry, sidebar });
       }

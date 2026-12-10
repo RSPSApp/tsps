@@ -8,7 +8,6 @@ import { AnimationSmoothingPlugin } from "../../../game/plugins/animationsmoothi
 import { BankPlugin } from "../../../game/plugins/bank/BankPlugin";
 import { BankTagsPlugin } from "../../../game/plugins/banktags/BankTagsPlugin";
 import { ClueScrollPlugin } from "../../../game/plugins/cluescrolls/ClueScrollPlugin";
-import { BoostsPlugin } from "../../../game/plugins/boosts/BoostsPlugin";
 import { ChatNotificationsPlugin } from "../../../game/plugins/chatnotifications/ChatNotificationsPlugin";
 import { ChatPastePlugin } from "../../../game/plugins/chatpaste/ChatPastePlugin";
 import { ExitGuardPlugin } from "../../../game/plugins/exitguard/ExitGuardPlugin";
@@ -133,7 +132,6 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
     AnimationSmoothingPlugin,
     TimersPlugin,
     StatusBarsPlugin,
-    BoostsPlugin,
     RegenMeterPlugin,
     PingGrapherPlugin,
     RunEnergyPlugin,

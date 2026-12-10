@@ -27383,10 +27383,12 @@
             "server/plugins/skills/shootingstars/Mining.ShootingStars.js",
             "server/plugins/skills/shootingstars/Dusuri.ShootingStars.js",
             "server/plugins/skills/shootingstars/CelestialRing.ShootingStars.js",
+            "server/plugins/skills/shootingstars/StarFragment.ShootingStars.js",
             "server/plugins/skills/shootingstars/Noticeboard.ShootingStars.js",
             "server/plugins/skills/shootingstars/Prospect.ShootingStars.js",
             "server/plugins/skills/shootingstars/Rewards.ShootingStars.js",
             "server/tests/shooting-stars.test.cjs",
+            "server/tests/star-fragment-prospector.test.cjs",
             "docs/shooting-stars.md"
           ],
           "devNotes": [
@@ -27395,7 +27397,8 @@
             "The 83-site landing table is data-driven; some landing geometry, shop wording and the Random Events vicinity radius remain inferred rather than captured.",
             "Main 3b61a15a8 (6 November 2026): #2511 feat(mining): Cam Torum calcified rocks and oozing water; #2663 Store and keep gems in an open gem bag. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3966 Let Grace and other reward-currency shops buy their stock back. #3835 World config: plugins declare their own options (v0.1). #3608 Reward-currency shops buy nothing back. 7 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: Only the real elven signet can be sung into the celestial signet (https://github.com/RSPSApp/tsps/pull/4440, server/tests/shooting-stars.test.cjs). All tasks stay done."
+            "2026-11-24, main 74609edfe: Only the real elven signet can be sung into the celestial signet (https://github.com/RSPSApp/tsps/pull/4440, server/tests/shooting-stars.test.cjs). All tasks stay done.",
+            "2026-12-10: A star fragment used on any Prospector piece opens the Wiki transcript's confirmation and recolours the piece to its golden variant, destroying the fragment; both the Motherlode Mine and Volcanic Mine piece ids work, and a golden piece changes nothing (the Star fragment page: one use per prospector item). Source: https://oldschool.runescape.wiki/w/Transcript:Star_fragment (no recording exists). Verified by server/tests/star-fragment-prospector.test.cjs through the item-use packet and the real dialogue runtime, with server/tests/shooting-stars.test.cjs also passing; docs/shooting-stars.md documents it. All tasks stay done."
           ],
           "taskDetails": [
             {

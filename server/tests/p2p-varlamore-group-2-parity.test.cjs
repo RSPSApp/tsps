@@ -1814,6 +1814,8 @@ test('COTS delegation walks into the square and stops in the captured formation'
   h.quest.setStage(p, 2);
   const before = h.npcs.length;
   h.action(p, N.ALINA_2, 'wltzqo');
+  assert.equal(h.npcs.length, before, 'the delegation appears behind the fade, not before it');
+  h.tick(2); // 1637: the fade at 7759, the delegation at 7761
   const spawned = h.npcs.slice(before);
   assert.equal(spawned.length, 10, 'the delegation is ten NPCs, not just a camera move');
   const byId = new Map(spawned.map(npc => [npc.getId(), npc]));
@@ -1844,13 +1846,14 @@ test('COTS delegation walks into the square and stops in the captured formation'
   for (const [id, x, y] of origins) {
     const npc = byId.get(id);
     assert.ok(npc, `delegation member ${id} spawned`);
-    assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [x, y], `delegation ${id} starts at the captured origin`);
+    assert.deepEqual([npc.x, npc.y], [x, y], `delegation ${id} spawns at the captured origin`);
     assert.ok(npc.getMovementQueue().hasPendingWork(), `delegation ${id} queues its walk instead of teleporting`);
     assert.equal(npc.scriptedMovement, true, `delegation ${id} keeps the wander coordinator off its route`);
   }
-  h.tick(1);
   const itzla = byId.get(N.PRINCE_ITZLA_ARKAN_2);
-  assert.deepEqual([itzla.getLocation().getX(), itzla.getLocation().getY()], [3232, 3430], 'the delegation advances one tile per tick');
+  assert.deepEqual([itzla.getLocation().getX(), itzla.getLocation().getY()], [3232, 3430], 'the walk starts on the tick it appears (7761)');
+  h.tick(1);
+  assert.deepEqual([itzla.getLocation().getX(), itzla.getLocation().getY()], [3231, 3430], 'the delegation advances one tile per tick');
   h.tick(20);
   for (const [id, x, y] of stops) {
     const npc = byId.get(id);
@@ -1886,7 +1889,8 @@ test('COTS door scene spawns the waiting bandits inside the house', () => {
   const event = { player: p, objectId: core.ObjectIdentifiers.DOOR_695, location: { x: 3259, y: 3400 }, handled: false };
   h.emit('door:toggle', event);
   assert.equal(event.handled, true);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3259, 3398], 'player stays outside the captured window');
+  h.tick(2); // the scene is set behind the fade
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3254, 3397], 'player is placed where live walks them to the window from');
   const spawned = h.npcs.slice(before);
   assert.equal(spawned.length, 5, 'bag guard and four bandits appear for the eavesdrop');
   assert.deepEqual(spawned.map(npc => npc.getId()).sort(), [N.GUARD_186, N.BANDIT_16, N.BANDIT_17, N.BANDIT_18, N.BANDIT_19].sort());
@@ -1906,10 +1910,15 @@ test('COTS Unmark puts a marked guard back only while the guards are being marke
   assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1111, 'the marks are left as they were');
 
   h.quest.setStage(p, 14);
+  assert.equal(Unmark({ player: p, npcId: N.GUARD_191 }), true);
+  assert.equal(h.npcs.length, before, 'the bandits are already arrested at 14');
+  assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1111);
+
+  h.quest.setStage(p, 12);
   Unmark({ player: p, npcId: N.GUARD_191 });
   assert.equal(h.npcs.at(-1).getId(), N.GUARD_190, 'the guard offers Mark again');
   assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1101);
-  assert.equal(h.quest.getStage(p), 12, 'a bandit is unmarked again');
+  assert.equal(h.quest.getStage(p), 12, 'marking stays at 12 until the arrest');
 });
 
 test('QuestScenes instances: the copy, translated tiles, and walking out, logout, death and a server stop all land on the real map', () => {

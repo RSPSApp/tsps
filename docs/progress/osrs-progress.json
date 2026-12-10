@@ -16189,7 +16189,9 @@
           "implementedIn": [
             "server/plugins/quests/quests/Contact.Quest.js",
             "server/plugins/quests/QuestRuntime.js",
-            "server/plugins/quests/contact/Traps.Contact.js"
+            "server/plugins/quests/contact/Traps.Contact.js",
+            "server/plugins/quests/contact/Scenes.Contact.js",
+            "server/plugins/quests/contact/Boss.Contact.js"
           ],
           "devNotes": [
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/Contact.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
@@ -16198,7 +16200,8 @@
             "The dungeon requires a light source that traps can extinguish; the Giant Scarab summons locust riders and scarab mages and is weak to fire spells.",
             "Main 8403b60db (4 November 2026): #2063 — Quests: restore captured auxiliary varbits on login. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4234 Settings: camera shake effects follow the combat and atmospheric camera shake settings. #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates. #2803 Quests: Unlock Sorceress's Garden through Osman dialogue.",
-            "2026-11-24, main 74609edfe: The dungeon spike and spear traps can be set off, evaded or disabled as captured (https://github.com/RSPSApp/tsps/pull/5546), and a set-off trap's hit lands once the player stops moving (https://github.com/RSPSApp/tsps/pull/5841). Verified by docs/quests/contact/README.md and server/tests/contact-traps.test.cjs. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: The dungeon spike and spear traps can be set off, evaded or disabled as captured (https://github.com/RSPSApp/tsps/pull/5546), and a set-off trap's hit lands once the player stops moving (https://github.com/RSPSApp/tsps/pull/5841). Verified by docs/quests/contact/README.md and server/tests/contact-traps.test.cjs. All tasks were already done; no status change.",
+            "2026-12-09, branch fix/contact-parity (1698afd539): the three cut-scenes (bridge, Osman and Jex, the cave-in) play in instanced copies as in RSProx 106029, the Giant Scarab has its captured melee/ranged attacks and summons scarab mages and locust riders, one Keris drops on its centre tile, and the stage and progress varbits move on the captured lines. Played from a fresh start to completion through the agent MCP (docs/quests/contact/README.md); tests server/tests/contact-scenes.test.cjs and server/tests/remaining-desert-parity.test.cjs. The cavern's Climb-up ladder works inside the fight copy (server/tests/contact-cavern-ladder.test.cjs). Not done: the Wiki's mystical poison, the darkness overlay. All tasks were already done; no status change."
           ],
           "taskDetails": [
             {
@@ -31782,7 +31785,8 @@
             "Rat bone weapons (creation, combat and staff) arrive with the same PR. Attacks stay in progress: the feeding damage reduction is unknown; Aldo's Trade only swaps spines for lamps.",
             "Main 3b61a15a8 (6 November 2026): #2229 NPCs: bound aggression and pursuit to the spawn's aggression range; #2356 Add configurable cross-floor visibility and combat; #2390 Refuse uncharging and refunds that wouldn't fit, rather than losing them. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4226 Settings: dialogues, messages and switches follow their All Settings rows. #4194 Scurrius: bolts and fur balls hit every player in the room. #4068 Scurrius: stomp out of reach between rounds, rats through prayer, own tiles. 6 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: Scurrius stays anchored during feeding and enrage (https://github.com/RSPSApp/tsps/pull/6231); the Sit Rat, Perfect Scurrius and Efficient Pest Control Combat Achievements are tracked (https://github.com/RSPSApp/tsps/pull/4302); rat bone weapon creation no longer throws without a rune mace and refuses preset chaos runes (https://github.com/RSPSApp/tsps/pull/5107, https://github.com/RSPSApp/tsps/pull/5097). Verified by server/tests/scurrius.test.cjs, server/tests/scurrius-combat-achievements.test.cjs and docs/scurrius.md. Attacks and phases remains in-progress: the feeding damage reduction is still unknown. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: Scurrius stays anchored during feeding and enrage (https://github.com/RSPSApp/tsps/pull/6231); the Sit Rat, Perfect Scurrius and Efficient Pest Control Combat Achievements are tracked (https://github.com/RSPSApp/tsps/pull/4302); rat bone weapon creation no longer throws without a rune mace and refuses preset chaos runes (https://github.com/RSPSApp/tsps/pull/5107, https://github.com/RSPSApp/tsps/pull/5097). Verified by server/tests/scurrius.test.cjs, server/tests/scurrius-combat-achievements.test.cjs and docs/scurrius.md. Attacks and phases remains in-progress: the feeding damage reduction is still unknown. Existing task statuses are otherwise unchanged.",
+            "2026-12-10, https://github.com/RSPSApp/tsps/pull/7632: Scurrius steps onto NPCs (NPC.WALK_THROUGH_NPCS_FLAG), so a giant rat standing in his way no longer holds him off when he walks in to swipe after stepping off a food pile, while his rats are still held behind him where he stands. Evidence in docs/scurrius.md and docs/entity-collision.md (a local rsprox capture, rev 243, solo, and recording 1845); verified by server/tests/scurrius.test.cjs and server/tests/entity-collision.test.cjs, and in game over the agent MCP. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -32659,7 +32663,8 @@
             "Captured lightning bolts, shield bash shadows and stagger, hellhounds at half health with immunity, the rebirth into the second form (faster, 25% harder hits) and coffin state.",
             "Attacks stay in progress: the stat restore on rebirth is not implemented; singles-plus plays as singles.",
             "Main 82657e165: #1632 drained combat stats reset on rebirth (Calvar'ion too).",
-            "2026-11-24, main 74609edfe: Scripted blows are no longer cut by prayer twice (https://github.com/RSPSApp/tsps/pull/5362); the lair entry fee is a world setting capped at a coin stack (https://github.com/RSPSApp/tsps/pull/5259, https://github.com/RSPSApp/tsps/pull/5555); multi-lair exits stay reachable (https://github.com/RSPSApp/tsps/pull/6515). Verified by server/tests/wilderness-boss-scripted-hits.test.cjs, server/tests/wilderness-bosses.test.cjs and docs/wilderness-bosses.md. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Scripted blows are no longer cut by prayer twice (https://github.com/RSPSApp/tsps/pull/5362); the lair entry fee is a world setting capped at a coin stack (https://github.com/RSPSApp/tsps/pull/5259, https://github.com/RSPSApp/tsps/pull/5555); multi-lair exits stay reachable (https://github.com/RSPSApp/tsps/pull/6515). Verified by server/tests/wilderness-boss-scripted-hits.test.cjs, server/tests/wilderness-bosses.test.cjs and docs/wilderness-bosses.md. Existing task statuses are unchanged.",
+            "2026-12-09: fixed the shared Vetion.WildernessBosses.js hound threshold for simultaneous resolved hits. Count already-queued damage, recover missed below-half transitions, retain queued summons for immunity and invalidate old encounter callbacks on reset/spawn. Covered for Vetion and Calvarion, both forms, by server/tests/vetion-hound-transition.test.cjs. Captured delay, damage reduction, spawn count, XP and loot are unchanged; no task status changes."
           ],
           "taskDetails": [
             {

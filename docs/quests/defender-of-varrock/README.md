@@ -79,8 +79,12 @@ and infinite hitpoints were on. Two `::tele`s were also needed after the start (
   - after the quest the gates open without mist, as the Wiki says.
 - **open** Captain Rovin finishes the quest from 50, so a finale left by logout can be skipped by
   walking to him. Main does the same.
-- **open** (#7614) Left to PR #7619, which covers them: Elias's refusal while a pet is out, the
-  chaos golems' model after waking, and the invasion's guards and Arrav fighting the zombies.
+- **fixed** (#7614, PR #7619) Elias refuses an occupied pet slot and retires safely if a pet
+  takes it; awakened chaos golems clear the rubble sequence; invasion zombies and Arrav fight
+  the palace guards, not each other. These extend the private-copy/captured-scene rewrite
+  without replacing its scenes, gates, inspection animation, follower cadence or elders list.
+  Automated checks cover follower-slot ownership, the golem reset and both rivalry sides;
+  rendered golem playback and invasion combat still need a real-client acceptance pass.
 - **open** Dimintheis at 50 with Family Pest completed: "I need your help with the zombie
   invasion." is a "same as above" jump with no target in `npc-dialogues.json`, and the dialogue
   runner's page-wide lookup of that question lands in Haig Halen's shield conversation (seen in

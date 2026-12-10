@@ -10,7 +10,8 @@
 // Fields: `seq <npcIndex>:<anim>@<npc tile>`, `proj <id> <from>-><to>[@npc|@me] <start>/<end>`,
 // `gfx <id>@<tile>`, `hit <splat>:<value>`, `me <tile>`, `add <id>#<index>@<tile>`,
 // `walk <id>#<index>-><tile>`, `del #<index>`, `npchit <index>:<splat>:<value>`,
-// `spot <npcIndex|me>:<id>`, `sound <id>@<tile>`.
+// `spot <npcIndex|me>:<id>`, `sound <id>@<tile>`, `synth <id>/<delay>` (a sound sent to the recording
+// player, printed only on ticks that are printed anyway).
 import fs from "node:fs";
 
 const args = process.argv.slice(2);
@@ -140,6 +141,12 @@ for (const line of lines) {
     actor = null;
     tick.events.push(`sound ${sound[1]}@${sound[2]},${sound[3]}`);
     tick.relevant = true;
+    continue;
+  }
+  const synth = text.match(/^\[synth_sound\] id=(\d+)(?:, delay=(\d+))?/);
+  if (synth) {
+    actor = null;
+    tick.events.push(`synth ${synth[1]}/${synth[2] ?? 0}`);
     continue;
   }
   if (/^\[[a-z_0-9]+\]/.test(text) && !/^\[(face_|headbar|enabled_ops|details|appearance|say|tint)/.test(text)) {

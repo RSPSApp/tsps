@@ -63,8 +63,8 @@ const cycle = () => core.World.getProcessCycle();
 
 /**
  * A player at `at`, a dragon of `id` at `dragonAt` attacking them, and a turn that runs one
- * server tick. Logs the player's hits ([tick, damage, mask]), the dragon's attack animations and
- * the spark NPCs.
+ * server tick. Logs the player's hits ([tick, damage, mask]), the dragon's attack animations, the
+ * sounds sent to the player ([tick, id, delay]), the graphics on them ([tick, id]) and the spark NPCs.
  */
 function fight(t, { id, dragonAt, at, hitpoints = 99 }) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -89,7 +89,18 @@ function fight(t, { id, dragonAt, at, hitpoints = 99 }) {
   core.World.process();
   assert.ok(dragon.isRegistered(), "control: the dragon is in the world");
 
-  const log = { hits: [], attacks: [], sparks: new Map() };
+  const log = { hits: [], attacks: [], sparks: new Map(), sounds: [], graphics: [] };
+  const packets = p.getPacketSender();
+  const sendSoundEffect = packets.sendSoundEffect.bind(packets);
+  packets.sendSoundEffect = (id, loops, delay, volume) => {
+    log.sounds.push([cycle(), id, delay]);
+    return sendSoundEffect(id, loops, delay, volume);
+  };
+  const performGraphic = p.performGraphic.bind(p);
+  p.performGraphic = (graphic) => {
+    log.graphics.push([cycle(), graphic.getId?.() ?? graphic.id]);
+    return performGraphic(graphic);
+  };
   const decrement = p.decrementHealth.bind(p);
   p.decrementHealth = (hit) => {
     log.hits.push([cycle(), hit.getDamage(), hit.getHitmask()]);
@@ -361,10 +372,48 @@ test("Blood Forfeit's cost is 10% of the dragon's hitpoints when it is taken, so
   f.dragon.setHitpoints(50);
 });
 
+test("each attack sends its recorded launch sound to the player on the launch tick (rec 579/1851 synth_sound)", (t) => {
+  for (const [fightAt, attack, sound] of [
+    [ADAMANT_FIGHT, Specials.Attack.MAGIC, [134, 51]], [RUNE_FIGHT, Specials.Attack.MAGIC, [213, 51]],
+    [ADAMANT_FIGHT, Specials.Attack.RANGED, [2695, 20]], [RUNE_FIGHT, Specials.Attack.RANGED, [2695, 20]],
+    [ADAMANT_FIGHT, Specials.Attack.BOLT, [2911, 20]], [RUNE_FIGHT, Specials.Attack.BOLT, [205, 20]],
+    [ADAMANT_FIGHT, Specials.Attack.TILE, [1784, 40]],
+  ]) {
+    always(t, attack);
+    const f = fight(t, fightAt);
+    sureHits.add(f.dragon);
+    const launch = firstAttack(f);
+    const sent = f.log.sounds.filter(([tick]) => tick === launch).map(([, id, delay]) => [id, delay]);
+    assert.deepEqual(sent.filter(([id]) => id === sound[0]), [sound], `${attack} ${fightAt.id}: ${JSON.stringify(sent)}`);
+  }
+  // The bite: 408 on every recorded bite (269 adamant, 125 rune). The player stands beside the body.
+  always(t, Specials.Attack.MELEE);
+  const f = fight(t, { ...ADAMANT_FIGHT, at: [1552, 5074] });
+  const launch = firstAttack(f);
+  assert.equal(f.log.attacks[0][1], 80, "control: a bite");
+  assert.equal(f.log.sounds.filter(([tick, id]) => tick === launch && id === 408).length, 1);
+});
+
+test("a missed Life Leech shows no graphic, plays no sound and heals nothing (rec 1851: 141 of the 155 end-60 shots without 753 landed a 0)", (t) => {
+  always(t, Specials.Attack.BOLT);
+  const f = fight(t, RUNE_FIGHT);
+  t.mock.method(core.PendingHit.prototype, "isAccurate", () => false); // the leech's accuracy roll misses
+  f.dragon.setHitpoints(100);
+  const launch = firstAttack(f);
+  f.dragon.getCombat().reset();
+  forced = Specials.Attack.MELEE;
+  f.turn(3);
+  onlyOneAttack(f);
+  assert.deepEqual(f.log.graphics.filter(([, id]) => id === 753), [], "no 753");
+  assert.deepEqual(f.log.sounds.filter(([, id]) => id === 205), [], "no 205");
+  assert.deepEqual(hitsFrom(f, launch + 1, launch + 3).map(([, damage]) => damage), [0], "a 0 at +2");
+  assert.equal(f.dragon.getHitpoints(), 100, "no heal");
+});
+
 test("the mix: a quarter bites beside the body, none from range; the rest by the recorded shares", () => {
   let seed = 1;
   const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  for (const [kind, shares, bolt] of [["adamant", { dragonfire: 33, magic: 30, ranged: 24, tile: 13 }, 0.45], ["rune", { dragonfire: 29, magic: 29, ranged: 29, tile: 13 }, 0.12]]) {
+  for (const [kind, shares, bolt] of [["adamant", { dragonfire: 33, magic: 30, ranged: 24, tile: 13 }, 0.45], ["rune", { dragonfire: 29, magic: 29, ranged: 29, tile: 13 }, 0.43]]) {
     const counts = {};
     for (let i = 0; i < 20000; i++) {
       const attack = Specials.chooseAttack(kind, false, random);

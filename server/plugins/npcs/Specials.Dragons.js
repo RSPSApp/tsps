@@ -152,6 +152,12 @@ function tileGraphic(npc, id, tile) {
   for (const viewer of viewers(npc)) viewer.getPacketSender().sendGraphic(gfx, tile);
 }
 
+/** A launch sound to the player under attack, as NpcCombatSounds sends one (rec 579/1851: `synth_sound` on the launch tick). */
+function launchSound(target, sound) {
+  if (!sound || target?.isPlayer?.() !== true) return;
+  core().Sounds.sendSound(target, new (core().Sound)(sound.id, 1, sound.delay ?? 0, 0));
+}
+
 function areaSound(npc, sound, tile, delay = 0) {
   for (const viewer of viewers(npc)) {
     viewer.getPacketSender().sendAreaSound(sound.id, tile.getX(), tile.getY(), tile.getZ(), 1, delay, sound.range);
@@ -226,6 +232,7 @@ function poisonBolt(npc, player) {
   const z = npc.getLocation().getZ();
   const centre = new (core().Location)(player.getLocation().getX(), player.getLocation().getY(), z);
   sendShape(npc, tile.projectile, launchTile(npc, centre), centre, null);
+  launchSound(player, tile.launchSound);
   later(tile.landTicks, npc, () => {
     if (!alive(npc)) return; // rec 579 tick 9477: a dragon dead before the landing throws nothing
     land(npc, player, centre, tile);
@@ -402,8 +409,14 @@ function createMethod(MetallicDragonCombatMethod) {
       return landTicks(endCycle(shape, launchTile(character, target.getLocation()), target.getLocation()));
     }
 
+    /** Each attack sends its own launch sound below; there is no npc-combat-sounds entry to add. */
+    playsOwnAttackSound() {
+      return true;
+    }
+
     start(character, target) {
       this.selectAttack(character, target);
+      if (this.attack === Attack.MELEE) launchSound(target, data().biteSound);
       if (this.attack === Attack.MELEE || this.attack === Attack.DRAGONFIRE) {
         return this.launchSelected(character, target);
       }
@@ -419,6 +432,8 @@ function createMethod(MetallicDragonCombatMethod) {
       const shape = this.attack === Attack.MAGIC ? dragon.magic.projectile
         : this.attack === Attack.BOLT ? dragon.bolt.projectile : dragon.ranged.projectile;
       const end = sendShape(character, shape, from, to, target);
+      // Life Leech's sound goes with its graphic, on a hit only (boltHit).
+      if (this.attack !== Attack.BOLT) launchSound(target, this.attack === Attack.MAGIC ? dragon.magic.sound : dragon.ranged.sound);
       this.landTicks = landTicks(end);
       this.endCycle = end;
     }
@@ -440,10 +455,18 @@ function createMethod(MetallicDragonCombatMethod) {
       return [hit];
     }
 
-    /** Blood Forfeit and Life Leech: through Protect from Missiles (Wiki), the graphic at launch (rec 579/1851). */
+    /**
+     * Blood Forfeit and Life Leech: through Protect from Missiles (Wiki), the graphic and sound at launch
+     * (rec 579/1851). Blood Forfeit always shows them (754 on 514 of 517 end-60 shots); Life Leech only
+     * when it hits (753 and 205 on 51 of 206, and 141 of the 155 without them landed a 0).
+     */
     boltHit(character, target, bolt) {
-      target.performGraphic?.(core().Graphic.delayed(bolt.graphic, bolt.projectile.end));
+      const show = () => {
+        target.performGraphic?.(core().Graphic.delayed(bolt.graphic, bolt.projectile.end));
+        launchSound(target, bolt.sound);
+      };
       if (bolt.kind === "bloodForfeit") {
+        show();
         const hit = new (core().PendingHit)(character, target, this, { delay: this.landTicks, rollAccuracy: false });
         hit.setTotalDamage(Math.floor((target.getHitpoints?.() ?? 0) * bolt.targetPercent / 100));
         hit.markProtectionBypassed();
@@ -465,6 +488,7 @@ function createMethod(MetallicDragonCombatMethod) {
         hit.setTotalDamage(Math.min(rolled, Math.max(0, target.getHitpoints?.() ?? rolled)));
       }
       hit.markProtectionBypassed();
+      if (hit.isAccurate()) show();
       // rec 1851 tick 111: the heal splat on the dragon on the tick it shoots.
       heal(character, hit.getTotalDamage(), bolt.healSplat);
       return hit;

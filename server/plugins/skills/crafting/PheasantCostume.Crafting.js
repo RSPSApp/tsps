@@ -77,6 +77,8 @@ function craftPiece(player, recipe, needleId) {
   const inventory = player.getInventory();
   for (const [id, amount] of recipe.needs) inventory.deleteNumber(id, amount);
   inventory.addItem(new Item(recipe.itemId, 1));
+  // Each piece is a Forestry collection-log item; crafting is its only source.
+  Shared.getApi().emitCustomEvent("collection-log:obtain", { player, itemId: recipe.itemId, amount: 1 });
   Shared.addCraftingXp(player, xp);
   Shared.spam(player, `You make ${recipe.made}.`);
   Shared.getApi().emitCustomEvent("crafting:use-thread", { player, needleId });

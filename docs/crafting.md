@@ -146,7 +146,8 @@ Recording ids refer to the capture database at https://rsprox.net/database.
   legs"), the five-piece thread reel, leather's 4-tick skilling delay, and the refusals for no
   thread, fewer than 15 feathers, no inventory space and a members world (the anvil's line).
   `pheasant` is its own make-x kind, so Production Prodigy does not batch costumes; its 25%
-  banked extra still applies to each produced piece. The Wiki's clip (`Crafting pheasant costume
+  banked extra still applies to each produced piece. Each piece is a Forestry collection-log
+  item and is recorded as obtained when crafted. The Wiki's clip (`Crafting pheasant costume
   pieces.mp4`) shows only the sewing pose.
 - The Lunar spells:
   - Spin Flax: up to 5 flax per cast, 15 Crafting XP each.

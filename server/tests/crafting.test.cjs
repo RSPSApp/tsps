@@ -1880,6 +1880,9 @@ test("native pheasant costume: menu, needle variants, refusals and full inventor
     assert.equal(skills.getExperience(craft) - initialXp, 15);
     assert.ok(messages.includes("You make a pheasant hat."));
     assert.ok(animations.includes(LEATHER_CRAFTING_ANIMATION), "the real craft plays human_leather_crafting");
+    const obtained = { player: p, itemId: I.PHEASANT_HAT };
+    PluginManager.emitCustomEvent("collection-log:obtained", obtained);
+    assert.equal(obtained.count, 1, "the crafted hat enters the Forestry collection log");
   });
 
   await t.test("real costume needle sews without thread", async t => {

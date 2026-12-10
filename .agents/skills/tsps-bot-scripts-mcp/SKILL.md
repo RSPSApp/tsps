@@ -8,6 +8,11 @@ description: Create, test, deploy and stop TSPS bot scripts and bot plans with t
 Read [server/docs/agents/bot-scripts.md](../../../server/docs/agents/bot-scripts.md) first for the
 rules (SDK only, when to extend it, the guide's worked example). This skill is the working loop.
 
+**The principle: one script = one player's brain.** A script reads anything but acts only on the
+player it runs on; `sdk.server` actions on another player throw. Coordinate bots through shared
+data and let each act on its own turn. Every script must also work on your own (non-bot) player.
+Read the principle in the guide before writing one.
+
 The rule, short: a bot script uses only `sdk.*`, `actions.*` and `sdk.server.*`, and it is the only
 place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to
 the content the bot plays (minigame, quest, skill); the bot enters and plays it like a player. If

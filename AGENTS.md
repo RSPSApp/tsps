@@ -51,6 +51,9 @@ Its helpers are in `scripts/agents/`; [docs/bug-loop.md](docs/bug-loop.md) is th
 Anything a player (a bot or a real account) does on its own is a bot script, built on the
 player SDK only, and it lives only in `plugins/bot-scripts`: content (minigames, quests, skills)
 never gets bot brains, bot hooks, bot checks or bot spawning; bots play it as players do.
+**One script = one player's brain**: a script reads anything but acts only on the player it runs on
+(enforced: `sdk.server` actions on another player throw), so every script also works on your own
+player; bots that cooperate share data and each acts on its own turn.
 How to write, extend the SDK for, try (over the agent MCP, before it becomes a plugin) and
 deploy them: [server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md).
 Skills: `tsps-bot-scripts-mcp` (create/test/deploy with the agent MCP) and

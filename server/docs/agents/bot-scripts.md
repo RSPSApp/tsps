@@ -86,6 +86,36 @@ helper that other scripts start by id (`ctx.runScript`) and that should not be o
 the first task whose `when` holds runs each turn; `tick` is a synchronous function per game tick
 (PvP); a director (`next`) plays other scripts in turn (the Living World).
 
+## The principle: one script = one player's brain
+
+> **A script controls exactly one player: the one it runs on.** It may *read* anything (other
+> players, NPCs, server facts) but it *acts* only as its own player: click, walk, attack, eat, talk,
+> change its own account. It never makes another player do anything.
+
+- **Enforced at runtime.** `sdk.server` is bound to the script's own player. Every action
+  (`PLAYER_ACTIONS` in `plugins/player-sdk/Server.PlayerSdk.js`: `client`, `setup`, `forceChat`,
+  `queueRoute`, `stopWalking`, `setFollowing`...) throws *"one script = one player's brain"* when
+  given another player. World-level code (`worldServer()`: a plugin's event handlers, the Living
+  World's director, the plans keeper) may only read. Only the bot host and the agent MCP's server
+  (`hostServer()`, actor "any") act on any player, and no script ever gets that one.
+- **Every script works on your own player.** `sdk.server` is there on any player a script runs on, a
+  real account's too (`::bots`, the host panel, the MCP). A script must never assume its player is a
+  server bot, never `if (isBot)`; a kit that would replace a real player's gear is skipped
+  (`ownGear`).
+- **Bots that work together share information, not control.** Who to fight, a team's plan, a
+  minigame's state are *data* (plain state a script reads); each bot then acts on its own turn. A
+  world handler that hears something ("X killed Y") queues the reaction (`queueOwnTurn` in
+  `BotState.BotScripts.js`); the bot runs it on its own turn (`runOwnTurn`, `speakTurn`). A shared
+  engine (the PvP engine, the skilling steps) acts through `Game.server()` / `turnServer()`:
+  the server of the script whose turn is running, kept across awaits (`asTurn` in
+  `plugins/player-sdk/Turn.PlayerSdk.js`).
+- **Plans are data, not brains.** A plan says which scripts run on how many players with which
+  parameters; each player still runs its own copy of the script. A script never spawns or controls
+  other players; deploy them with a plan.
+- **Test it on your own player.** A new script must run on a non-bot player
+  (`player.setPlayerBot(false)` in a headless test). `tests/bot-scripts-sdk-only.test.cjs` holds
+  the guards.
+
 ## The one rule: a script uses the player SDK and nothing else
 
 > **A script acts and reads only through `actions.*` and `sdk.*` (including `sdk.server.*`), the way a
@@ -98,7 +128,7 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
 | --- | --- | --- |
 | Walk, click, bank, fight, skill, trade | `actions.*` (check its result) or `sdk.send*` | write to `player` objects, call core handlers |
 | Read the world, inventory, skills, nearby NPCs | `sdk.*` reads | `require` core classes, read `api.core` |
-| Server facts a player cannot see (bot-only) | `sdk.server.*` | reach into server state yourself |
+| Server facts a player cannot see | `sdk.server.*` (reads on anyone, actions on your own player only) | reach into server state yourself, act on another player |
 | Items, levels, a start location a player could not make | the script's `setup` (the framework applies it) | spawn/teleport/give inside the script |
 | A capability that is missing | **extend the SDK** (next section) | work around it with core access in the script |
 | Start bots | `::bots`, `::bot`, a plan, or the MCP | a new command, hook or spawn of your own |

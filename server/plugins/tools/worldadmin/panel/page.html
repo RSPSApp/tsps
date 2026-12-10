@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/panel/panel.css">
 <script src="/panel/panel.js"></script>
 <script src="/panel/Players.WorldAdmin.js"></script>
+<script src="/panel/Bots.WorldAdmin.js"></script>
 <script src="/panel/PlayerTools.WorldAdmin.js"></script>
 <link rel="stylesheet" href="/panel/PlayerTools.WorldAdmin.css">
 <style>
@@ -487,12 +488,6 @@
     });
   }
 
-  // The Bots section is the bots panel component on the BotScripts framework: its requests are
-  // answered by /api/bot-scripts (item icons and search stay on /api/bots).
-  function botScriptsApi(path, body) {
-    return api(path.replace(/^\/api\/bots(?!\/item-)/, "/api/bot-scripts"), body);
-  }
-
   function readOnly() {
     return !!(state.data && (state.data.layers.localError ||
       (state.data.serverStatus && state.data.serverStatus !== "online" && !state.data.offlinePluginEditing)));
@@ -671,7 +666,7 @@
       playersPanel.refresh();
     }
     if (tab === "bot-scripts") {
-      botScriptsPanel ||= window.LocalPanelComponents.botsPanel(document.getElementById("panel-bot-scripts"), botScriptsApi, flash);
+      botScriptsPanel ||= window.LocalBotsPanel.mount(document.getElementById("panel-bot-scripts"), { api: api, flash: flash });
     }
     botScriptsPanel?.(tab === "bot-scripts", serverOnline);
     if (tab === "plugins" && document.getElementById("plugins-installed")) pluginPanel.selectPluginView(state.pluginView);

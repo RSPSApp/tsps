@@ -159,9 +159,53 @@ test("watching a bot is read only; a viewer watches one bot at a time", async ()
   await assert.rejects(request(api, "POST", "/api/bot-scripts/watch", { bot: "sb1", viewer: "sb1" }), { status: 403 });
 });
 
-test("the page has one Bots section: the bots component on the BotScripts API", () => {
+test("the page has one Bots section: the Bots panel on the BotScripts API", () => {
   const page = fs.readFileSync(path.join(worldAdmin, "panel/page.html"), "utf8");
   assert.doesNotMatch(page, /panel-bots"|Bots \(legacy\)/, "the old PlayerBots section is gone");
-  assert.match(page, /botsPanel\(document\.getElementById\("panel-bot-scripts"\), botScriptsApi, flash\)/);
-  assert.match(page, /\/api\/bot-scripts/);
+  assert.match(page, /LocalBotsPanel\.mount\(document\.getElementById\("panel-bot-scripts"\)/);
+  assert.match(page, /\/panel\/Bots\.WorldAdmin\.js/);
+  const panel = fs.readFileSync(path.join(worldAdmin, "panel/Bots.WorldAdmin.js"), "utf8");
+  assert.match(panel, /\/api\/bot-scripts\/overview/);
+});
+
+test("overview, run on bots or players, plans saved, previewed, run on players and stopped", async () => {
+  const { api, calls, state } = fake();
+  const extra = {
+    "play-many": (event) => ({ script: event.script, played: event.players, problems: [] }),
+    "plan-players": (event) => [{ script: "roam", params: {}, players: event.players }],
+    "plan-preview": (event) => ({ rows: event.rows ?? [], bots: event.rows ? 0 : 3, players: event.rows ? event.rows[0].players.length : 0, problems: [] }),
+    "plan-deploy": (event) => ({ plan: event.id, bots: event.players ? [] : ["p1"], players: event.players ?? [], problems: [] }),
+    removeall: () => ({ removed: ["sb1", "sb2"] }),
+  };
+  const base = api.emitCustomEvent;
+  api.emitCustomEvent = (name, event) => (extra[event?.action] && name === "bot-scripts:control" ? (calls.push(event), (event.result = extra[event.action](event))) : base(name, event));
+  api.core = { World: { getPlayers: () => [{ getUsername: () => "Ann", getDisplayName: () => "Ann", isPlayerBot: () => false }, { getUsername: () => "sb1", isPlayerBot: () => true }] } };
+
+  const overview = (await request(api, "GET", "/api/bot-scripts/overview")).body;
+  assert.deepEqual(overview.players.map((p) => [p.username, p.bot]), [["Ann", false], ["sb1", true]]);
+  assert.equal(overview.scripts[1].params.radius.default, 6);
+  assert.equal(overview.plans[0].id, "crew");
+
+  const onBots = (await request(api, "POST", "/api/bot-scripts/run", { script: "roam", params: { radius: 9 }, target: "bots", count: 2, location: { x: 3200, y: 3200, z: 0 } })).body;
+  assert.deepEqual(onBots.spawned, ["new0", "new1"]);
+  assert.deepEqual(calls.filter((c) => c.action === "deploy").at(-1).params, { radius: 9 });
+  const onPlayers = (await request(api, "POST", "/api/bot-scripts/run", { script: "roam", target: "players", players: ["Ann"] })).body;
+  assert.deepEqual(onPlayers.played, ["Ann"]);
+  await assert.rejects(request(api, "POST", "/api/bot-scripts/run", { script: "roam", target: "players", players: [] }), { status: 400 });
+  await assert.rejects(request(api, "POST", "/api/bot-scripts/run", { script: "nope", target: "bots" }), { status: 404 });
+  await assert.rejects(request(api, "POST", "/api/bot-scripts/run", { script: "roam", target: "bots", count: 999 }), { status: 400 });
+
+  const saved = (await request(api, "POST", "/api/bot-scripts/plan/save", { id: "mine", name: "Mine", variables: { n: { type: "number", default: 2 } }, rows: [{ script: "roam", count: "$n", params: { radius: 4 } }] })).body;
+  assert.ok(saved.plans.some((p) => p.id === "mine"));
+  assert.deepEqual(state.plans.find((p) => p.id === "mine").variables, { n: { type: "number", default: 2 } });
+  const preview = (await request(api, "POST", "/api/bot-scripts/plan/preview", { id: "mine", target: "players", players: ["Ann"] })).body;
+  assert.equal(preview.players, 1);
+  const run = (await request(api, "POST", "/api/bot-scripts/plan/run", { id: "mine", target: "players", players: ["Ann"] })).body;
+  assert.deepEqual(run.players, ["Ann"]);
+  assert.deepEqual(calls.filter((c) => c.action === "plan-deploy").at(-1).players, ["Ann"]);
+  assert.deepEqual((await request(api, "POST", "/api/bot-scripts/plan/stop", { id: "mine" })).body.removed, ["p1", "p2"]);
+  assert.ok(!(await request(api, "POST", "/api/bot-scripts/plan/delete", { id: "mine" })).body.plans.some((p) => p.id === "mine"));
+
+  assert.deepEqual((await request(api, "POST", "/api/bot-scripts/bot", { action: "removeall" })).body.removed, ["sb1", "sb2"]);
+  await assert.rejects(request(api, "POST", "/api/bot-scripts/bot", { username: "sb1", action: "explode" }), { status: 400 });
 });

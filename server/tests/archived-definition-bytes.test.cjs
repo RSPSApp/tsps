@@ -45,13 +45,11 @@ test('every installed archived definition is served as a cache file, in kind and
 });
 
 test('a served file decodes, with no reference overlay, to the definition the server uses', () => {
+  // The registry's own source for the id, with its reference overlay: what the server decodes.
+  const registry = CacheDefinitions.getState().archives;
   for (const file of files) {
-    const served = decode(file);
-    const used = file.kind === 'loc' ? CacheDefinitions.getObject(file.id)
-      : file.kind === 'npc' ? CacheDefinitions.getNpc(file.id) : null;
-    if (!used) continue;
-    assert.deepEqual(served.transforms, used.transforms, `${file.kind} ${file.id} morphs`);
-    assert.equal(served.name, used.name, `${file.kind} ${file.id} name`);
+    const used = decodeArchivedType(TYPES[file.kind], file.id, registry.getSource(file.kind, file.id));
+    assert.equal(JSON.stringify(decode(file)), JSON.stringify(used), `${file.kind} ${file.id}`);
   }
 });
 

@@ -285,7 +285,8 @@ test("the default minigame plans name real scripts and parameters, with the bot 
   const real = new Map([castleWars, soulWars, pestControl, lastManStanding, bountyHunter].map((script) => [script.id, script]));
   const ids = ["castle-wars", "soul-wars", "pest-control", "last-man-standing", "bounty-hunter"];
   for (const plan of control("plans").filter((entry) => ids.includes(entry.id))) {
-    assert.ok(plan.variables.bots, `${plan.id} has a bots variable`);
+    const counts = plan.id === "pest-control" ? ["novice", "intermediate", "veteran"] : ["bots"];
+    for (const name of counts) assert.ok(plan.variables[name], `${plan.id} has a ${name} variable`);
     for (const row of plan.rows) {
       const script = real.get(row.script);
       assert.ok(script, `${plan.id}: ${row.script} is a script`);
@@ -295,4 +296,9 @@ test("the default minigame plans name real scripts and parameters, with the bot 
   assert.deepEqual(ids.filter((id) => !control("plans").some((plan) => plan.id === id)), []);
   const preview = control("plan-preview", { id: "castle-wars", variables: { bots: 12 } });
   assert.equal(preview.bots, 12);
+  // Pest Control bots log in aboard their own lander (its deck), not on the novice jetty.
+  const landers = control("plan-preview", { id: "pest-control", variables: { novice: 0, intermediate: 5, veteran: 3 } });
+  assert.equal(landers.bots, 8);
+  const decks = control("plans").find((plan) => plan.id === "pest-control").rows.map((row) => [row.params.lander, row.location.x, row.location.y]);
+  assert.deepEqual(decks, [["novice", 2661, 2639], ["intermediate", 2640, 2644], ["veteran", 2634, 2653]]);
 });

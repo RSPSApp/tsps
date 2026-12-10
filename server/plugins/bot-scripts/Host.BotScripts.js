@@ -192,12 +192,16 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
 /** A name a bot cannot take: a bot of ours or anyone online has it. */
 const takenName = (name) => host.entries.has(name) || !!host.api.core.World.getPlayerByName(name);
 
-/** The tile itself if it is open, else the nearest open one (rings out to 8 tiles), so no bot is walled in. */
+/**
+ * The tile itself unless it is blocked, else the nearest open one (rings out to 8 tiles), so no bot is
+ * walled in. The search passes over water (some open sea is not blocked), but the tile asked for stands
+ * even on water: jetties and piers are walkable water tiles (the Pest Control jetties).
+ */
 function openTile(at) {
   const server = worldServer();
   const tile = { x: at.x, y: at.y, z: at.z ?? 0 };
   const open = (candidate) => !server.tileBlocked(null, candidate) && !server.water(candidate);
-  if (open(tile)) return tile;
+  if (!server.tileBlocked(null, tile)) return tile;
   for (let ring = 1; ring <= 8; ring++) {
     for (let dx = -ring; dx <= ring; dx++) {
       for (let dy = -ring; dy <= ring; dy++) {

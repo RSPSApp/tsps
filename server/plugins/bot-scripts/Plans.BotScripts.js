@@ -80,12 +80,18 @@ const DEFAULTS = Object.freeze([
   {
     id: "pest-control",
     name: "Pest Control game",
-    description: "Bots board a lander (novice, intermediate or veteran) until it is full (25).",
+    description: "Bots log in aboard each lander (on its deck, so in its queue), as many as asked a lander. A full lander (25) leaves at once; 5 start the countdown.",
     variables: {
-      bots: { type: "number", label: "Bots", default: 25, min: 2, max: 60 },
-      lander: { type: "choice", label: "Lander", choices: ["novice", "intermediate", "veteran"], default: "novice" },
+      novice: { type: "number", label: "Novice lander bots", default: 25, min: 0, max: 25 },
+      intermediate: { type: "number", label: "Intermediate lander bots", default: 0, min: 0, max: 25 },
+      veteran: { type: "number", label: "Veteran lander bots", default: 0, min: 0, max: 25 },
     },
-    rows: [{ script: "pest_control", count: "$bots", params: { lander: "$lander" }, location: { x: 2657, y: 2639, z: 0 }, prefix: "PCBot" }],
+    // The landers' decks (PestControl.plugin.js BOATS waitingLocation).
+    rows: [
+      { script: "pest_control", count: "$novice", params: { lander: "novice" }, location: { x: 2661, y: 2639, z: 0 }, prefix: "PCBot" },
+      { script: "pest_control", count: "$intermediate", params: { lander: "intermediate" }, location: { x: 2640, y: 2644, z: 0 }, prefix: "PCBot" },
+      { script: "pest_control", count: "$veteran", params: { lander: "veteran" }, location: { x: 2634, y: 2653, z: 0 }, prefix: "PCBot" },
+    ],
   },
   {
     id: "last-man-standing",

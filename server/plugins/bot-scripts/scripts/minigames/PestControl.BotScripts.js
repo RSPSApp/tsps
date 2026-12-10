@@ -8,8 +8,8 @@
 //   client shows changes when its shield drops) else its squad's, goes out through the fort's
 //   gates (doors on its walk), kills spinners and pests on the way and hits the portal once open;
 // - its game over (back at the outpost), it ends, or boards again with `again`.
-// Its fill rule (world config PestControl:seedBots, on by default) logs bots in on the jetty of a
-// lander a real player waits on, up to a full lander.
+// Its fill rule (world config PestControl:seedBots, on by default) logs bots in aboard a lander a real
+// player waits on (on its deck, which is in its queue), up to a full lander.
 
 const M = require("./Minigame.BotScripts");
 
@@ -18,9 +18,9 @@ const ISLAND = [2616, 2556, 2691, 2624];
 const FORT = [2643, 2585, 2670, 2624];
 const KNIGHT = { x: 2656, y: 2592 };
 const LANDERS = {
-  novice: { level: 40, gangplank: 14315, jetty: { x: 2657, y: 2639, z: 0 }, lander: [2660, 2638, 2663, 2643], tier: "novice", band: { min: 40, max: 80 } },
-  intermediate: { level: 70, gangplank: 25631, jetty: { x: 2644, y: 2644, z: 0 }, lander: [2638, 2642, 2641, 2647], tier: "intermediate", band: { min: 70, max: 100 } },
-  veteran: { level: 100, gangplank: 25632, jetty: { x: 2638, y: 2653, z: 0 }, lander: [2632, 2651, 2635, 2656], tier: "veteran", band: { min: 100, max: 126 } },
+  novice: { deck: { x: 2661, y: 2639, z: 0 }, level: 40, gangplank: 14315, jetty: { x: 2657, y: 2639, z: 0 }, lander: [2660, 2638, 2663, 2643], tier: "novice", band: { min: 40, max: 80 } },
+  intermediate: { deck: { x: 2640, y: 2644, z: 0 }, level: 70, gangplank: 25631, jetty: { x: 2644, y: 2644, z: 0 }, lander: [2638, 2642, 2641, 2647], tier: "intermediate", band: { min: 70, max: 100 } },
+  veteran: { deck: { x: 2634, y: 2653, z: 0 }, level: 100, gangplank: 25632, jetty: { x: 2638, y: 2653, z: 0 }, lander: [2632, 2651, 2635, 2656], tier: "veteran", band: { min: 100, max: 126 } },
 };
 // The portals, west to south-west, and the fort gate nearest each (the Wiki's island map).
 const PORTALS = [
@@ -157,7 +157,7 @@ function play(ctx, nowMs) {
 }
 
 /**
- * While a real player waits on a lander, bots log in on its jetty (one a tick) and board, up to a
+ * While a real player waits on a lander, bots log in aboard it (one a tick), up to a
  * full lander; with no real player on it, those not in a game leave.
  */
 const fill = {
@@ -173,7 +173,7 @@ const fill = {
         continue;
       }
       const coming = mine.filter((bot) => !bot.at || !M.inBox(bot.at, lander.lander, 0)).length;
-      if (aboard.length + coming < FULL_LANDER) f.deploy({ at: lander.jetty, params: { lander: key }, prefix: "PCBot" });
+      if (aboard.length + coming < FULL_LANDER) f.deploy({ at: lander.deck, params: { lander: key }, prefix: "PCBot" });
     }
   },
 };

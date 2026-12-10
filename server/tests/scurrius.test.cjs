@@ -1015,3 +1015,33 @@ test("the controller stays put and patrol rats take 48 steps, linger for three t
   assert.equal(spawned.filter(npc => npc.id === 7225).length, 2);
   assert.deepEqual(spawned[0].getLocation(), new Location(3267, 9869, 0));
 });
+
+test("walking in, he steps over a rat standing in his way, as captured (local 20261210T011657 ticks 168-177)", (t) => {
+  // The capture's layout: off the south pile he walks north to a player at (3299, 9870); a rat
+  // stands at (3299, 9868) and he ends on (3299, 9867) over its whole 2x2 body.
+  const { NPC, World, PathFinder } = core;
+  const spawn = (id, x, y) => {
+    const npc = new NPC(id, new Location(x, y, 0));
+    assert.ok(World.getNpcs().add(npc, true));
+    t.after(() => World.getNpcs().remove(npc));
+    return npc;
+  };
+  const rat = spawn(Common.RAT_ID, 3299, 9868);
+  const xy = (npc) => `${npc.getLocation().getX()},${npc.getLocation().getY()}`;
+  const walkIn = (boss) => {
+    PathFinder.calculateWalkRoute(boss, 3299, 9867);
+    for (let i = 0; i < 8; i++) World.process();
+    return xy(boss);
+  };
+  // The revert check first: an ordinary NPC his size on the same walk is held off by the rat.
+  const ordinary = spawn(Common.SOLO_ID, 3300, 9862);
+  assert.notEqual(walkIn(ordinary), "3299,9867", "an ordinary NPC is held off by the rat");
+  World.getNpcs().remove(ordinary);
+
+  const boss = spawn(Common.SOLO_ID, 3300, 9862);
+  Fight.stateOf(boss);
+  assert.equal(walkIn(boss), "3299,9867", "over the rat");
+  assert.equal(xy(rat), "3299,9868", "the rat stood still");
+  assert.equal(World.isNpcOccupyingTile(new Location(3301, 9869, 0), rat, 1, null, true, null), true,
+    "he still holds his own tiles against the rats");
+});

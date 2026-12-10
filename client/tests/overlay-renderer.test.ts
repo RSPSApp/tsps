@@ -81,6 +81,18 @@ const mouse = (x: number, y: number, extra: Record<string, unknown> = {}) => ({
 const key = (type: string) => filter!(type, { key: "Alt" });
 const saved = (suffix: string) => config.getConfiguration("runelite", `OpponentInfoOverlay${suffix}`);
 
+// Option and the first press can arrive before the overlay pass that outlines a new native row.
+const statRowUid = (708 << 16) | 3;
+const statIconsUid = (708 << 16) | 6;
+widgets.set(statRowUid, widget(2, 400, 46, 35));
+widgets.set(statIconsUid, { uid: statIconsUid, parentUid: statRowUid, children: [{}] });
+client.widgetManager.getInterfaceParentContainerUid = () => (161 << 16) | 5;
+assert.equal(filter!("mousePressed", mouse(24, 410)), true, "the visible stat icon accepts the first Option-click");
+windowListeners.get("mouseup")!(mouse(24, 410));
+widgets.delete(statRowUid);
+widgets.delete(statIconsUid);
+key("keyReleased");
+
 // Default: RuneLite's TOP_LEFT, 5 in and below the mouse-over text.
 assert.deepEqual(pass(), { x: 5, y: 20, scaleX: 1, scaleY: 1 });
 assert.equal(drawn.length, 0, "no outlines without Alt");

@@ -222,6 +222,9 @@ async function tryBrowser(bin, viewport, budgetMs, targetHref) {
       await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
       await cdp.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
     }
+    if (arg("check-modified-stats-drag", "0") === "1") {
+      await cdp.send("Emulation.setDeviceMetricsOverride", { width: viewport[0], height: viewport[1], deviceScaleFactor: 2, mobile: false });
+    }
     await cdp.send("Page.navigate", { url: targetHref });
     // Probe on the secure page; poll briefly in case the document is mid-load.
     let webgpu = false;
@@ -1522,8 +1525,10 @@ async function checkModifiedStatsDrag(cdp, deadline, loginUrl) {
         return m?.getInterfaceParentContainerUid(708) !== undefined && m.rootInterface !== 378; })()`);
     }, Boolean);
     await changeLevel(16);
-    await mouse("mouseMoved", 10, 10, "none", 0);
-    await check("expected draggable stat row", hasRow, Boolean);
+    await check("expected visible native stat icon", () => cdp.evaluate(`(() => {
+      const icons = ${CLIENT_JS}.widgetManager.getWidgetByUid(708 << 16 | 6);
+      return icons?.children?.some(child => child?.type === 4 && child.text === "16" && child._absWidth > 0);
+    })()`), Boolean);
   };
   await showRow();
   const original = await row();

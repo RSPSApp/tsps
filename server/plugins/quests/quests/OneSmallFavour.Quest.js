@@ -31,7 +31,16 @@ module.exports = function registerOneSmallFavourQuest(api) {
 
   const has = (player, id, count = 1) => player.getInventory().getAmount(id) >= count;
   const amount = (player, id) => player.getInventory().getAmount(id);
-  const add = (player, id, count = 1) => player.getInventory().adds(id, count);
+  /**
+   * Every hand-out goes through here: what does not fit lands on the floor under the player (forceAdd, as the lamps
+   * at the finish), so a full inventory never loses an item that was paid for or given. Ours: no capture or Wiki line
+   * says how live hands out to a full inventory.
+   */
+  const add = (player, id, count = 1) => {
+    const inventory = player.getInventory();
+    if (typeof inventory.forceAdd === "function") return inventory.forceAdd(player, new api.core.Item(id, count));
+    return inventory.adds(id, count);
+  };
   function take(player, id, count = 1) {
     if (count <= 0) return true;
     if (!has(player, id, count)) return false;
@@ -185,8 +194,10 @@ module.exports = function registerOneSmallFavourQuest(api) {
     name: PAGE,
     varpId: State.VARP_STAGE,
     startedValue: State.STAGE.STARTED,
-    // t8486: the scroll, the points and "you've completed a quest" come at 280; the lamps take it to 285 (t8529).
-    completionValue: State.STAGE.REWARDED,
+    // The cache row's end state, 285 once both lamps are used (t8529): the Wiki has the quest green in the list, and King's
+    // Ransom and Swan Song open, only then. The scroll, the points and "you've completed a quest" come at 280 (t8486):
+    // Rewards.reward completes and then puts the stage back to 280.
+    completionValue: State.STAGE.COMPLETE,
     questPoints: 2,
     rewardItemId: ITEM.ANTIQUE_LAMP,
     scrollItemId: ITEM.RED_MAHOGANY_LOG,

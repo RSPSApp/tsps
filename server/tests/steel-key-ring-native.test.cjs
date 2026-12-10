@@ -585,7 +585,9 @@ test("the ring received at the finish survives save/load without blocking replac
   assert.equal(amount(f, RING), 0, "the box only shows the ring");
   PM.emitCustomEvent("npc-dialogue:action", { player: f.p, npcId: core.NpcIdentifiers.YANNI_SALIKA,
     pages: [{ page: "One Small Favour" }], kind: "action", stepId: "_KicpJ", handled: false });
-  assert.equal(q.isComplete(f.p), true);
+  // The scroll and rewards come at 280; the quest is complete (285, the cache's end state) once both lamps are used.
+  assert.equal(q.getStage(f.p), 280);
+  assert.equal(q.isComplete(f.p), false);
   assert.equal(amount(f, RING), 1);
   assert.equal(f.p.getAttribute("steel-key-ring:received"), true);
   f.p.getInventory().deleteNumber(RING, 1); const loaded = actor(t); ekReload(f, loaded);

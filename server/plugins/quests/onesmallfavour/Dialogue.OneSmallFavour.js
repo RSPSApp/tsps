@@ -661,8 +661,11 @@ module.exports = function attachDialogue(api, osf) {
     ["bkR9OA", { box: pair(ITEM.COMFY_MATTRESS, ITEM.IRON_OXIDE), take: ITEM.COMFY_MATTRESS, give: ITEM.IRON_OXIDE,
       now: [STAGE.COMFY_MATTRESS, STAGE.IRON_OXIDE] }],
     ["yPSGYz", { box: pair(ITEM.COINS, ITEM.IRON_OXIDE), pay: 200, give: ITEM.IRON_OXIDE }],
-    ["TVeRFq", { box: item(ITEM.IRON_OXIDE), take: ITEM.IRON_OXIDE }],
-    ["Bza02G", { box: item(ITEM.ANIMATE_ROCK_SCROLL), give: ITEM.ANIMATE_ROCK_SCROLL, stage: [STAGE.IRON_OXIDE, STAGE.SCROLL] }],
+    // t5284: the oxide becomes the scroll in its slot, with 145, as the second box is continued; an Escape before it
+    // keeps the oxide and stage 140.
+    ["TVeRFq", { box: item(ITEM.IRON_OXIDE) }],
+    ["Bza02G", { box: item(ITEM.ANIMATE_ROCK_SCROLL), stage: [STAGE.IRON_OXIDE, STAGE.SCROLL],
+      onContinue: (player) => { if (take(player, ITEM.IRON_OXIDE, 1)) add(player, ITEM.ANIMATE_ROCK_SCROLL); } }],
     ["J0bzxQ", { box: item(ITEM.WEATHER_REPORT), give: ITEM.WEATHER_REPORT, stage: [STAGE.VANE_FIXED, STAGE.REPORT] }],
     ["uMblPY", { box: item(ITEM.WEATHER_REPORT), take: ITEM.WEATHER_REPORT, stage: [STAGE.REPORT, STAGE.REPORT_SHOWN] }],
     ["r-WDZ7", { box: item(ITEM.SOFT_CLAY), give: ITEM.SOFT_CLAY, now: [STAGE.HAMMERSPIKE_YIELDS, STAGE.POT_LIDS] }],
@@ -812,12 +815,13 @@ module.exports = function attachDialogue(api, osf) {
   // The start
   // ==========================================================================
 
+  /** The Wiki marks all four skill requirements boostable, so the current level counts. */
   function meetsRequirements(player) {
     const skills = player.getSkillManager();
     const { Skill } = api.core;
     return otherQuest(player, "shilo_village", "is-complete") && otherQuest(player, "rune_mysteries", "is-complete")
-      && skills.getMaxLevel(Skill.AGILITY) >= 36 && skills.getMaxLevel(Skill.CRAFTING) >= 25
-      && skills.getMaxLevel(Skill.HERBLORE) >= 18 && skills.getMaxLevel(Skill.SMITHING) >= 30;
+      && skills.getCurrentLevel(Skill.AGILITY) >= 36 && skills.getCurrentLevel(Skill.CRAFTING) >= 25
+      && skills.getCurrentLevel(Skill.HERBLORE) >= 18 && skills.getCurrentLevel(Skill.SMITHING) >= 30;
   }
 
   function handleHook(event) {
@@ -862,6 +866,8 @@ module.exports = function attachDialogue(api, osf) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onNpcInteraction("Rantz", { "Talk-to": talkRantz });
+  // At 280 with a lamp dropped or lost, Yanni gives it back (Rewards.returnLamps); otherwise his own talk.
+  api.onNpcInteraction("Yanni Salika", { "Talk-to": (event) => !passing.has(event.player) && osf.returnLamps(event.player) });
   api.onItemOnNpc(axeOnBob);
 
   Object.assign(osf, { variantFor, pendingPart, handOver, swapCages, MESSAGES, CHOICE_STAGES, LINE_STAGES, LINE_GIFTS, LINE_ANIMATIONS });

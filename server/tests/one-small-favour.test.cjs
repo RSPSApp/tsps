@@ -30,6 +30,7 @@ function api() {
     core,
     onNpcDialogueVariant: on("variant"),
     onNpcDialogueCondition: on("condition"),
+    onNpcDeath: on("npcDeath"),
     onCustomEvent(name, handler) { (handlers[name] ??= []).push(handler); },
     onItemAction(name, actions) { (handlers.itemActions ??= {})[name] = actions; },
     emitCustomEvent(name, event) { for (const handler of handlers[name] ?? []) handler(event); return event; },
@@ -327,4 +328,92 @@ test("Captain Shanks's empty boat-trip option at 10 and 15 is handed back to his
   } finally {
     handlers["npc-dialogue:start"] = [];
   }
+});
+
+test("the third vane part fitted sets 185 at once, so an Escape before its box cannot strand the quest at 180", () => {
+  const { STAGE, BIT, ITEM, state } = osf;
+  const p = player(STAGE.VANE_PARTS, [[ITEM.PILLAR], [ITEM.HAMMER]]);
+  state.setBit(p, BIT.VANE_ORNAMENT); state.setBit(p, BIT.VANE_DIRECTIONALS);
+  const event = { player: p, itemId: ITEM.PILLAR, objectId: 5811, location: { x: 2702, y: 3476, z: 3 } };
+  assert.equal(osf.onItemOnObject(event), true);
+  assert.equal(p.getInventory().getAmount(ITEM.PILLAR), 0);
+  assert.equal(state.getStage(p), STAGE.VANE_FIXED, "185 with the fitting, not only on the last box's continue");
+  assert.equal(osf.vaneComplete(p), true);
+});
+
+test("the quest completes for other quests at 285; at 280 Yanni gives back lamps dropped and not used", () => {
+  const { STAGE, BIT, ITEM, state } = osf;
+  const p = player(STAGE.MAHOGANY, [[ITEM.RED_MAHOGANY_LOG]]);
+  osf.reward(p);
+  assert.equal(state.getStage(p), STAGE.REWARDED, "the scroll and rewards at 280 (t8486)");
+  assert.equal(osf.quest.isComplete(p), false, "King's Ransom and Swan Song wait for both lamps (Wiki)");
+  assert.equal(p.getInventory().getAmount(ITEM.ANTIQUE_LAMP), 2);
+  assert.equal(state.field(p, BIT.LAMPS_USED, 2), 0, "no lamp used yet at the finish");
+  p.getInventory().deleteNumber(ITEM.ANTIQUE_LAMP, 1);
+  assert.equal(osf.lampsOwed(p), 1, "a dropped lamp is owed");
+  p.getInventory().deleteNumber(ITEM.ANTIQUE_LAMP, 1);
+  state.setField(p, BIT.LAMPS_USED, 2, 1);
+  assert.equal(osf.lampsOwed(p), 1);
+  assert.equal(osf.returnLamps(p), true);
+  assert.equal(p.getInventory().getAmount(ITEM.ANTIQUE_LAMP), 1);
+  assert.equal(osf.returnLamps(p), false, "nothing more is owed");
+  state.setStage(p, STAGE.COMPLETE);
+  assert.equal(osf.quest.isComplete(p), true);
+});
+
+test("the start counts boosted levels: the Wiki marks all four skills boostable", () => {
+  const p = player(0);
+  const skills = p.getSkillManager();
+  for (const [skill, needed] of [[core.Skill.AGILITY, 36], [core.Skill.CRAFTING, 25], [core.Skill.HERBLORE, 18], [core.Skill.SMITHING, 30]]) {
+    skills.setMaxLevels(skill, needed - 2, false);
+    skills.setCurrentLevels(skill, needed + 1, false);
+  }
+  handlers["quest:is-complete"] = [(request) => { if (["shilo_village", "rune_mysteries"].includes(request.key)) request.complete = true; }];
+  try {
+    const event = { player: p, hook: "quest:one-small-favour:start", end: false };
+    for (const handler of handlers["npc-dialogue:hook"]) handler(event);
+    assert.equal(event.end, false, "boosted to the levels, the start is not refused");
+  } finally {
+    delete handlers["quest:is-complete"];
+  }
+});
+
+test("Cromperty swaps the oxide for the scroll only as the box that sets 145 is continued (t5284)", () => {
+  const { STAGE, ITEM, state } = osf;
+  const p = player(STAGE.IRON_OXIDE, [[ITEM.IRON_OXIDE]]);
+  const step = (stepId) => {
+    const event = { player: p, kind: "message", stepId, text: "", pages: [{ page: PAGE }] };
+    for (const handler of handlers["npc-dialogue:action"]) handler(event);
+    return event;
+  };
+  step("TVeRFq");
+  const box = step("Bza02G");
+  assert.equal(p.getInventory().getAmount(ITEM.IRON_OXIDE), 1, "an Escape here keeps the oxide");
+  assert.equal(state.getStage(p), STAGE.IRON_OXIDE);
+  box.after();
+  assert.equal(p.getInventory().getAmount(ITEM.IRON_OXIDE), 0);
+  assert.equal(p.getInventory().getAmount(ITEM.ANIMATE_ROCK_SCROLL), 1);
+  assert.equal(state.getStage(p), STAGE.SCROLL);
+});
+
+test("a hand-out to a full inventory is not lost", () => {
+  const { STAGE, ITEM } = osf;
+  const p = player(STAGE.CROMPERTY);
+  while (p.getInventory().getFreeSlots() > 0) p.getInventory().adds(1511, 1);
+  const dropped = [];
+  p.getInventory().forceAdd = (_player, item) => dropped.push(item.getId());
+  const event = { player: p, kind: "message", stepId: "QVgWFx", text: "", pages: [{ page: PAGE }] };
+  for (const handler of handlers["npc-dialogue:action"]) handler(event);
+  assert.deepEqual(dropped, [ITEM.STODGY_MATTRESS], "what does not fit goes to the floor");
+});
+
+test("each gang member counts once: a respawned member killed again adds nothing", () => {
+  const { STAGE, state } = osf;
+  const p = player(STAGE.GANG);
+  p.isPlayer = () => true;
+  const kill = (id) => handlers.npcDeath.forEach((handler) => handler({ killer: p, npc: { getId: () => id } }));
+  kill(1354); kill(1354);
+  assert.equal(state.getStage(p), STAGE.GANG_ONE);
+  kill(1355); kill(1356);
+  assert.equal(state.getStage(p), STAGE.GANG_THREE);
 });

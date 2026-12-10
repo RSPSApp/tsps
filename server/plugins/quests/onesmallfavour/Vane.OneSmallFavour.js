@@ -92,9 +92,7 @@ module.exports = function attachVane(api, osf) {
       add(player, ITEM.BROKEN_PILLAR);
       after(() => state.advance(player, STAGE.VANE_LOOSENED, STAGE.VANE_PARTS));
     } else if (stepId === "pCW_ta") {
-      // Shown after the third part's box: 185 and the fixed vane land as that box is continued (t6168).
-      state.advance(player, STAGE.VANE_PARTS, STAGE.VANE_FIXED);
-      state.setBit(player, BIT.VANE_FIXED);
+      // Shown after the third part's box (t6168): the vane's own animation. 185 came with the third fitting.
       const location = new Location(VANE_LOC.x, VANE_LOC.y, VANE_LOC.z);
       player.getPacketSender().sendObjectAnimation({
         getId: () => VANE_LOC.id, getLocation: () => location, getType: () => VANE_LOC.type, getFace: () => VANE_LOC.face,
@@ -138,6 +136,12 @@ module.exports = function attachVane(api, osf) {
       event.handled = true;
       take(player, part.fixed, 1);
       state.setBit(player, part.bit);
+      // t6168 sets 185 as the "last part" box is continued; here it is set with the third fitting, so an Escape or a
+      // logout before that box cannot leave every part fitted at 180 with nothing left to use (as the lights do).
+      if (vaneComplete(player)) {
+        state.advance(player, STAGE.VANE_PARTS, STAGE.VANE_FIXED);
+        state.setBit(player, BIT.VANE_FIXED);
+      }
       osf.pendingPart.set(player, part.name);
       hammer(player, () => play(player, `${B}repairing-the-weather-vane`));
       return true;

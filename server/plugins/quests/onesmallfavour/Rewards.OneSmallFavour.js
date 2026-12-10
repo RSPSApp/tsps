@@ -127,7 +127,36 @@ module.exports = function attachRewards(api, osf) {
   function reward(player) {
     if (state.getStage(player) !== STAGE.MAHOGANY) return;
     take(player, ITEM.RED_MAHOGANY_LOG, 1);
+    const lampsUsed = state.field(player, BIT.LAMPS_USED, 2);
     osf.quest.complete(player);
+    // complete() writes the end state, and with it the "both lamps used" bits an end state implies; the finish is 280
+    // (t8486) with no lamp used yet, and the lamps move it on (t8529).
+    state.setStage(player, STAGE.REWARDED);
+    state.setField(player, BIT.LAMPS_USED, 2, lampsUsed);
+  }
+
+  /** Lamps still owed: two, less those used and those held. */
+  function lampsOwed(player) {
+    if (state.getStage(player) !== STAGE.REWARDED) return 0;
+    const used = state.field(player, BIT.LAMPS_USED, 2);
+    return Math.max(0, 2 - used - amount(player, ITEM.ANTIQUE_LAMP));
+  }
+
+  /**
+   * The Wiki: "Dropping the lamps will require the player to recover them from Yanni and use them before the sequel
+   * quests can be started." How live words it is unrecorded (Ours): the finish's lamp box, given on Talk-to.
+   */
+  function returnLamps(player) {
+    const owed = lampsOwed(player);
+    if (owed <= 0) return false;
+    if (player.getInventory().getFreeSlots() < owed) {
+      player.sendMessage("You don't have enough inventory space."); // Ours
+      return true;
+    }
+    add(player, ITEM.ANTIQUE_LAMP, owed);
+    osf.boxes(player, [{ text: owed === 2 ? "Yanni offers you two unusual looking lamps." : "Yanni offers you an unusual looking lamp.",
+      items: owed === 2 ? [ITEM.ANTIQUE_LAMP, ITEM.ANTIQUE_LAMP] : [ITEM.ANTIQUE_LAMP] }]);
+    return true;
   }
 
   function grantReward(player) {
@@ -194,7 +223,7 @@ module.exports = function attachRewards(api, osf) {
   api.onCustomEvent("potions:validate-drink", validateDrink);
   api.onItemAction("Antique lamp", { Rub: rubLamp });
 
-  Object.assign(osf, { knowsGuthixRest, hasGuthixRest, takeGuthixRest, reward, grantReward, syncGroundItems,
+  Object.assign(osf, { lampsOwed, returnLamps, knowsGuthixRest, hasGuthixRest, takeGuthixRest, reward, grantReward, syncGroundItems,
     confirmLamp, brew, amountOf: amount });
   osf.chain("onItemOnObject", onItemOnObject);
 };

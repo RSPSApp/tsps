@@ -50,12 +50,20 @@ module.exports = function attachGang(api, osf) {
     callGang(player, event.npc ?? null);
   }
 
+  /** The members (1354-1356) this player has killed for the quest: each counts once, so a respawn adds nothing. */
+  const KILLED = "one-small-favour:gang-killed";
+  api.persistAttribute(KILLED, []);
+
   function onNpcDeath(event) {
     const player = event?.killer?.isPlayer?.() ? event.killer : null;
-    if (!player || !NPC.GANG.has(event?.npc?.getId?.())) return;
+    const id = event?.npc?.getId?.();
+    if (!player || !NPC.GANG.has(id)) return;
     const stage = state.getStage(player);
     const index = KILL_STAGES.indexOf(stage);
     if (index < 0 || index >= KILL_STAGES.length - 1) return;
+    const killed = stage === STAGE.GANG ? [] : (player.getAttribute(KILLED) ?? []);
+    if (killed.includes(id)) return;
+    player.setAttribute(KILLED, [...killed, id]);
     state.advance(player, stage, KILL_STAGES[index + 1]);
   }
 

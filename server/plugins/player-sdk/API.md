@@ -188,6 +188,7 @@
 | `isWidgetHidden(widgetId)` | Whether a widget (group << 16 \| child) is hidden. |
 | `getVarp(id)` | A varp's value, as the client was told it. |
 | `getVarbit(id)` | A varbit's value, as the client was told it. |
+| `getInstanceTile(x, y, z = 0)` | The tile of the player's instance that copies a map tile (getTemplateTile's other way), or null. |
 | `getHintArrow()` | The hint arrow the client shows, or null. |
 | `getClientEvents({ method, sinceSerial = 0, limit = 100 } = {})` | Everything else the client was told, in order: `{ serial, tick, method, args }`. |
 | `getChat({ types, from, limit = 100 } = {})` | Chat and game messages, oldest first: `{ serial, tick, type, from, text }`. `types` filters (game, typed, public, private, request, special); `limit` keeps the newest. |
@@ -314,6 +315,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `location(handle)` | Where the player stands: `{ x, y, z }`. |
 | `realPlayersInWilderness()` | Every player a PvP bot may hunt anywhere in the world: people (not bots) with a connected client, in the world, alive and in the Wilderness, in the world's own order. |
 | `realPlayers()` | Every connected, logged-in player who is not a bot, anywhere in the world. |
+| `allPlayers()` | Every logged-in player in the world, bots too, as handles. |
 | `teleporting(handle)` | Whether the player is teleporting. |
 | `forceMoving(handle)` | Whether the game moves the player itself (a knockback, an agility obstacle): it cannot walk. |
 | `autoRetaliate(handle)` | Whether auto retaliate is on. |

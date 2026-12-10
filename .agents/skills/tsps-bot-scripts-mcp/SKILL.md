@@ -7,6 +7,11 @@ description: Create, test, deploy and stop TSPS bot scripts and bot plans with t
 
 Read [server/docs/agents/bot-scripts.md](../../../server/docs/agents/bot-scripts.md) first for the
 rules (SDK only, when to extend it, the guide's worked example). This skill is the working loop.
+
+The rule, short: a bot script uses only `sdk.*`, `actions.*` and `sdk.server.*`, and it is the only
+place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to
+the content the bot plays (minigame, quest, skill); the bot enters and plays it like a player. If
+the SDK cannot see or do what a player can, extend the SDK.
 Use your own worktree's server and ports (`scripts/wt ls`); never another worktree's.
 
 ## Start

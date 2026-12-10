@@ -49,6 +49,8 @@ root/server AGENTS.md and [server/docs/agents/bot-scripts.md](../../../server/do
 
 ## Checks
 
-- The script file uses only the SDK (`tests/bot-scripts-sdk-only.test.cjs`).
+- The script file uses only the SDK (`tests/bot-scripts-sdk-only.test.cjs`), and nothing outside
+  `plugins/bot-scripts` and `plugins/player-sdk` changed for the bot: no hook, bot check or spawn
+  in the content it plays.
 - No ids, usernames, IPs or session data from the log remain in the repo.
 - Members content has `members: true`.

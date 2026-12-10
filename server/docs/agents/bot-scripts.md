@@ -104,6 +104,37 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
 | A capability that is missing | **extend the SDK** (next section) | work around it with core access in the script |
 | Start bots | `::bots`, `::bot`, a plan, or the MCP | a new command, hook or spawn of your own |
 
+### Nothing outside the script knows about bots
+
+The rule cuts both ways. **The content a bot plays is never changed for bots.** A bot is a player:
+
+- No server-side brain that decides for it (no `Bots.<Game>.js` next to a minigame, no
+  `<game>:bot-turn` or other hook a script asks for orders). The script decides, from what its
+  client shows.
+- No bot checks in content (`isPlayerBot`, a bot attribute, bot-only countdowns, bot exemptions from
+  fees, idle kicks, scoreboards or requirements). If a bot cannot do something a player can, fix
+  the script or the SDK, not the game.
+- No spawning, seeding or teleporting of bots by content. A bot enters a game the way a player
+  does: walks there and clicks its NPC, object or portal. Keeping a game populated is the script's
+  own `fill` rule (below), switched by a config of the bot-scripts plugin, never of the game.
+- An account a player would need to have prepared (a finished tutorial, a quest, an unlock) comes
+  from the script's `setup` (`varbits`/`varps` by cache name, `quests`, items), not from a bot
+  bypass in the content.
+
+Server-only knowledge a bot really needs goes in `sdk.server.*` as a question; it is still answered
+by the SDK, not by the minigame.
+
+### Minigame scripts
+
+`plugins/bot-scripts/scripts/minigames/` holds one file per minigame (`LastManStanding`,
+`BountyHunter`, `SoulWars`, `PestControl`, `CastleWars`), written with `defineMinigameScript`
+(`Minigame.BotScripts.js`): `enter` gets the bot into the game through its own NPCs and objects,
+`play(ctx)` returns the next order (walk, travel, attack, click an object or NPC, take, use, wear,
+gear, wait, leave) and the framework performs it with `actions.*`/`sdk.*`. Data the script needs
+(routes, ids) lives beside it in `minigames/data/`. A `fill: { every, run(f) }` rule adds or removes
+the script's own bots while real players wait (`f.realPlayersIn`, `f.bots()`, `f.deploy`, `f.remove`,
+`f.config`); its switch is a `<Game>:seedBots` config declared in `BotScripts.plugin.js`.
+
 Also: members content sets `members: true` (AGENTS.md rule 6), variants are `params` with defaults
 rather than copies, and a script says what it needs (in `setup`) instead of looping silently without it.
 

@@ -35,9 +35,9 @@ class PvpDefensiveActionNode {
     if (currentHp <= 0 || S.dying(player)) {
       return { handled: true, status: "failure" };
     }
-    const request = { player, state, nowMs, target, result: null };
-    S.ask("bot-scripts:pvp-defensive-action", request);
-    if (request.result) return request.result;
+    // A script that knows its place (a minigame's arena: no teleport out) answers first.
+    const own = pvp.defensive?.({ player, state, nowMs, target });
+    if (own) return own;
     if (!pvp.retreat && this.shouldRetreat(player)) {
       const configuredChance = S.config(RETREAT_TELEPORT_CHANCE_CONFIG);
       const chance = Number.isInteger(configuredChance) && configuredChance >= 0 && configuredChance <= 100

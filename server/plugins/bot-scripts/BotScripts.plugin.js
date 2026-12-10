@@ -84,6 +84,31 @@ module.exports = {
       type: "json", label: "Bot activities allowed", defaultText: "Every activity",
       help: "A list of the activities bots may log in for; any other is refused, e.g. [\"bounty-hunter\", \"last-man-standing\"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest).",
     },
+    // The minigame scripts' fill rules (scripts/minigames): when the world logs bots in for a game.
+    "LastManStanding:seedBots": {
+      type: "boolean", label: "Fill Last Man Standing with bots", default: true,
+      help: "While a real player waits in a Casual or Competitive waiting area, bots log in at Lisa and queue until the mode can start. Turn off for players only.",
+    },
+    "BountyHunter:seedBots": {
+      type: "boolean", label: "Fill Bounty Hunter with bots", default: true,
+      help: "While a real player is in the crater or its fort, bots log in in the fort and hunt. Turn off for players only.",
+    },
+    "SoulWars:seedBots": {
+      type: "boolean", label: "Fill Soul Wars with bots", default: false,
+      help: "While a real player waits in the waiting area, bots log in at the lobby and pass the barrier up to the players a game needs. Leave off so production lobbies are players only.",
+    },
+    "PestControl:seedBots": {
+      type: "boolean", label: "Fill Pest Control landers with bots", default: true,
+      help: "While a real player waits on a lander, bots log in on its jetty and board, up to a full lander. Turn off for players only.",
+    },
+    "CastleWars:seedBots": {
+      type: "boolean", label: "Fill Castle Wars with bots", default: false,
+      help: "While a real player waits in a waiting room, bots log in at the lobby and join through the Guthix portal. Leave off so production lobbies are players only.",
+    },
+    "CastleWars:botsPerTeam": {
+      type: "number", label: "Castle Wars bots per team", default: 5, integer: true, min: 1, max: 50,
+      help: "How many players a team is filled to with bots while a real player waits.",
+    },
     "BotScripts:retreatTeleportChance": {
       type: "number", label: "PvP bot retreat teleport chance (%)", default: 25, integer: true, min: 0, max: 100,
       help: "Percentage chance, rolled once when a BotScripts PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot.",

@@ -46,8 +46,6 @@ const nearby = new Set();
 let clock = 0;
 /** Who is near the lobby (a test can swap it). */
 const source = { players: () => [...nearby] };
-/** Bots (when the world seeds them). */
-const bots = { seed: () => {}, tidy: () => {}, isBot: () => false };
 
 const modes = () => Common.data.modes;
 const modeOf = (key) => modes().find((mode) => mode.key === key) ?? null;
@@ -196,7 +194,7 @@ function isIronman(player) {
 /** Why a player can't wait for a mode, or null. */
 function refusal(player, mode) {
   if (!Profile.tutorialDone(player)) return { box: Common.message("introNeeded") };
-  if (bots.isBot(player) || !mode.ranked) return null;
+  if (!mode.ranked) return null;
   if (forfeitsToday(player) >= Common.data.forfeitsPerDay) return { line: Common.message("forfeited", { mode: mode.name }) };
   const { totalLevel, questPoints, totalLevelAlone } = Common.data.requirements;
   const total = player.getSkillManager().getTotalLevel();
@@ -300,7 +298,7 @@ function startGame(mode, queue) {
   let players = queue.slice(0, mode.maxPlayers);
   if (mode.fee) {
     players = players.filter((player) => {
-      if (bots.isBot(player) || Coffer.pay(player, mode.fee)) return true;
+      if (Coffer.pay(player, mode.fee)) return true;
       player.sendMessage(Common.message("needFee"));
       return false;
     });
@@ -312,11 +310,9 @@ function startGame(mode, queue) {
 
 function tick() {
   clock++;
-  const about = source.players().filter((player) => !Match.gameOf(player));
   const counts = new Map();
   for (const mode of modes()) {
     const min = minPlayers(mode);
-    bots.seed(mode, queued(mode), min);
     const queue = queued(mode);
     if (queue.length >= min) {
       startGame(mode, queue);
@@ -326,10 +322,9 @@ function tick() {
     counts.set(mode, queue.length);
     if (queue.length > 0 && clock % Common.data.lobby.shoutEvery === 0) shout(mode, queue.length, min);
   }
-  bots.tidy(about);
   const refresh = clock % Common.data.lobby.overlayEvery === 0;
   for (const player of source.players()) {
-    if (!player?.isRegistered?.() || player.isPlayerBot?.()) continue;
+    if (!player?.isRegistered?.()) continue;
     returnBelongings(player);
     const here = player.getLocation();
     const inLobby = !Match.gameOf(player) && here.getZ() <= 2 && Common.inBox(here, Common.data.lobby.bounds);
@@ -413,6 +408,6 @@ function attachLobby(api) {
 
 module.exports = {
   canTeleport,
-  attachLobby, follow, openOverlay, closeOverlay, refreshOverlay, queued, minPlayers, talk, source, bots, waiting, waitingMode,
+  attachLobby, follow, openOverlay, closeOverlay, refreshOverlay, queued, minPlayers, talk, source, waiting, waitingMode,
   modeOf, refusal, forfeited, forfeitsToday, tick,
 };

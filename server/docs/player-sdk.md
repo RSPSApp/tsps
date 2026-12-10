@@ -599,96 +599,16 @@ commands.
 | `quest` | free-to-play quests: buys at the Grand Exchange, talks, kills, until the game says done | `quest` |
 | `ge_life` | bankstander, high alchemist, crafter, bonfire tender, chatter at the exchange | `role`, ... |
 | `pyramid_plunder` | Pyramid Plunder: the Guardian mummy, urns, chest, sarcophagus, doors; sells artefacts to Simon | `runs`, `sellAt` |
-| `pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter` | PvP and minigames | see their params |
-| `follow_player` | a companion: follows `owner`, joins its fights in multi-combat, eats, logs out when it dies or its owner has gone a minute; `::bot recruit` logs one in beside you in a PvP kit | `owner`, `assist`, `eatAt`, `kit` |
-| `stress_test` | load for player updates: steps about, chats, emotes; `--stressTest[=count]` logs that many in at the Grand Exchange | `radius` |
-| `living_world` | the persona director: an account with a roster name and daily life that picks its own job and plays the scripts above | `persona`, `account`, `focus`, `where` |
-
-The plans (`living/Plans.LivingWorld.js`, registered with BotScripts; variables set in `::bots` Plans,
-`::bot plan deploy <id> <variable> <value>`, the MCP's `bot_plan` or `plan-deploy`):
-
-`living-world` (everything, a count per kind), `living-skilling`, `living-combat`, `living-quests`,
-`living-minigames`, `living-pking`, `living-ge` and `living-personas` (the director, with `focus`).
-
-The director (`living_world`) keeps the roster (`Roster.LivingWorld.js`, saved in
-`data/saves/living-world.json`): accounts with a personality, a build, levels, a bank, quests and a
-record. It picks jobs as the persona would (`World.LivingWorld.js`, `data/world-methods.json`: 448
-methods) and `Places.LivingWorld.js` maps each to the script above that plays it live: a fight to
-`train_combat`, a bank skill to `make`, a quest to `quest` (the six it can play), Slayer to `slayer`,
-a boss trip to `boss`, a minigame to its script, a PK trip to `pvp_fighter`. A job with no live script
-is waited on where it happens (a lobby, a bank) and played on paper. Its account goes with it: it logs in
-with its levels, bank and quests, and when it leaves its levels and bank are read back through
-`sdk.server`. Chat (`Chat.LivingWorld.js`) adds a line about its job, level-ups and a "gz".
-
-What is and is not carried over from the Living World bots package, and why:
-[docs/living-world-port.md](living-world-port.md).
-
-## `sdk.server`: server facts (bot-only)
-
-A server bot is not a client: the server also knows what its client would not show (another
-player's prayers, a timer's ticks left, who may attack whom here) and does what no click does for
-it (wear a kit, plan a route). That is `sdk.server` (`Server.PlayerSdk.js`); static data a client
-also has (items, spells, prayers) is `sdk.data` (`Data.PlayerSdk.js`). The rule: a bot reads
-anything through `sdk.server`, and acts on the game only through clicks, apart from account setup
-and its own movement requests.
-
-Only the bot-script runtime grants `sdk.server`. The MCP player tools, `execute_code` and
-sandboxed code get a client's SDK, where reading it throws; a player's own SDK never has it.
-`sdk.server.on(event, fn)` and `sdk.server.every(ticks, fn)` let world-level bot code (the PvP
-kill reactions, the chatter) react to the game without plugin hooks. The methods are listed in
-[API.md](../plugins/player-sdk/API.md#sdkserver-server-facts-and-actions-bot-only).
-
-## Layout
-
-```
-server/plugins/player-sdk/
-  PlayerSdk.plugin.js          wires the runtime to the game's events; no gameplay
-  Sdk.PlayerSdk.js          the client layer (sdk.*): reads, single clicks, waits
-  PlayerActions.PlayerSdk.js      the action layer (actions.*): whole actions
-  Messages.PlayerSdk.js        builds the client messages a click sends
-  Scene.PlayerSdk.js           what the player can see: NPCs, objects, ground items, players
-  ClientView.PlayerSdk.js      what the client was told: messages, widgets, varps, hint arrows
-  Travel.PlayerSdk.js          travel planning over the live game's transports (walkTo, travel_to)
-  Server.PlayerSdk.js          sdk.server: server facts and bot-only actions, handles
-  Data.PlayerSdk.js            sdk.data: static game data a client also has
-  Runner.PlayerSdk.js          runs code and scripts on a player: status, pause, stop, takeovers
-  Sandbox.PlayerSdk.js         isolated-vm runner for code an LLM or a user wrote
-  Script.PlayerSdk.js          defineBotScript, parameters, the script list
-  ScriptRuntime.PlayerSdk.js   scripts as a bot's routine (turn scripts included)
-  API.md                       generated method reference (node scripts/player-sdk-api.cjs)
-server/plugins/bot-scripts/
-  BotScripts.plugin.js         the plugin: startup population, config
-  Host.BotScripts.js           the bots it logged in and their turn each tick
-  Control.BotScripts.js        bot-scripts:control and ::bot
-  Spawn.BotScripts.js          logs a bot in (api.core)
-  AccountSetup.BotScripts.js   account setups
-  DeathLoot.BotScripts.js      what a bot leaves when it dies in the Wilderness
-  scripts/                     the bot scripts (pvp_fighter, skilling, train_combat, follow_player, stress_test, minigames, ...); SDK only
-    pvp/                       the PvP engine pvp_fighter runs
-    skilling/                  the skilling routines and their steps (gather, fish, cook, bank, ...)
-    movement/                  a bot's walking turn
-  living/                      the Living World (above)
-```
-
-Other plugins `require` these modules, as the MCP does with the bots' route planner. Core
-access goes through `api.core` (rule 2). `tests/player-sdk-api.test.cjs` keeps `API.md`
-current and holds the SDK to rs-sdk's method names (the few that have no meaning inside the
-server, its connection and browser calls, are named there with the reason).
-
-## What is still to move
-
-The Living World's parts listed above are not carried
-over.
-
-## Minigame scripts
-
-`last_man_standing`, `bounty_hunter`, `soul_wars`, `pest_control` and `castle_wars`
-(`plugins/bot-scripts/scripts/MinigameScripts.plugin.js`) are BotScripts scripts: visible in
-`::bots`, the panel and the MCP, deployable and stoppable like any other. The minigame decides
-and the script acts: each turn the script asks the minigame (`<game>:bot-turn`) and carries out
-the order it answers with (walk, attack, click an object, use an item, gear, wait, leave) through
-client clicks. Minigames deploy and remove their bots through `bot-scripts:control`. Their bots wear no cape, and Castle Wars bots no
-head item, so the team hood and cloak fit.
+| `pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter`, `soul_wars`, `pest_control` and `castle_wars`
+(`plugins/bot-scripts/scripts/minigames/`, registered by `MinigameScripts.plugin.js`) are
+bot scripts like any other: visible in `::bots`, the panel and the MCP, deployable and stoppable.
+Each one plays its minigame the way a player does: it walks to the lobby, clicks the game's own
+NPCs, objects and portals to enter, reads what the client shows (varbits, widgets, chat, nearby
+NPCs/objects/ground items, worn items) and clicks. The minigames know nothing about bots: no
+bot checks, no `<game>:bot-turn` hook, no bot-only countdowns or exemptions. Keeping a game
+populated is the script's own `fill` rule (`Fill.BotScripts.js`), switched by the
+`<Game>:seedBots` configs of the bot-scripts plugin. Their bots wear no cape, and Castle Wars
+bots no head item, so the team hood and cloak fit.
 
 ## One system for runs and plans
 

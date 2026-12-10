@@ -351,6 +351,15 @@ class BotServer {
     return out;
   }
 
+  /** Every logged-in player in the world, bots too, as handles. */
+  allPlayers() {
+    const out = [];
+    this.core.World.getPlayers().forEach((candidate) => {
+      if (candidate?.isRegistered?.()) out.push(BotServer.handleOf(candidate));
+    });
+    return out;
+  }
+
   /** Whether the player is teleporting. */
   teleporting(handle) {
     return BotServer.playerOf(handle)?.isTeleportingReturn?.() === true;

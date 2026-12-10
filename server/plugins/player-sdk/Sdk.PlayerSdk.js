@@ -546,6 +546,39 @@ class PlayerSDK {
     return this.player().getPacketSender().getVarbit(id);
   }
 
+  /**
+   * The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's
+   * template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.
+   */
+  getTemplateTile(x = this.player().getLocation().getX(), y = this.player().getLocation().getY(), z = this.player().getLocation().getZ()) {
+    const area = this.player().getPrivateArea?.() ?? null;
+    if (!area?.usesTemplateMap?.() || typeof area.getChunk !== "function") return { x, y, z };
+    const localX = x - area.getBaseX();
+    const localY = y - area.getBaseY();
+    const chunk = area.getChunk(z, Math.floor(localX / 8), Math.floor(localY / 8));
+    if (!chunk || (chunk.rotation ?? 0) !== 0) return null;
+    return { x: chunk.sourceChunkX * 8 + (localX & 7), y: chunk.sourceChunkY * 8 + (localY & 7), z: chunk.sourcePlane ?? z };
+  }
+
+  /** The tile of the player's instance that copies a map tile (getTemplateTile's other way), or null. */
+  getInstanceTile(x, y, z = 0) {
+    const area = this.player().getPrivateArea?.() ?? null;
+    if (!area?.usesTemplateMap?.() || typeof area.getChunk !== "function") return { x, y, z };
+    const width = area.widthChunks ?? 0;
+    const height = area.heightChunks ?? 0;
+    for (let plane = 0; plane < 4; plane++) {
+      for (let cx = 0; cx < width; cx++) {
+        for (let cy = 0; cy < height; cy++) {
+          const chunk = area.getChunk(plane, cx, cy);
+          if (!chunk || (chunk.rotation ?? 0) !== 0 || (chunk.sourcePlane ?? plane) !== z) continue;
+          if (chunk.sourceChunkX !== Math.floor(x / 8) || chunk.sourceChunkY !== Math.floor(y / 8)) continue;
+          return { x: area.getBaseX() + cx * 8 + (x & 7), y: area.getBaseY() + cy * 8 + (y & 7), z: plane };
+        }
+      }
+    }
+    return null;
+  }
+
   /** The hint arrow the client shows, or null. */
   getHintArrow() {
     return track(this.player(), this.core.World).hint;

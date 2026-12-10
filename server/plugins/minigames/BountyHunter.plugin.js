@@ -15,8 +15,8 @@ module.exports = {
       help: "Maximum combat level difference for attacks on players who are not your assigned target.",
     },
   },
-  // Points re-registers the "BOUNTY HUNTER POINTS" shop currency on varp bh_2023_points;
-  // the bots are BotScripts bots on the bounty_hunter script (none while BotScripts is off).
+  // Points re-registers the "BOUNTY HUNTER POINTS" shop currency on varp bh_2023_points.
+  // Bots play it as players do: the bounty_hunter bot script (plugins/bot-scripts).
   dependsOn: ["Shopkeepers"],
   register(api) {
     const bh = require("./bountyhunter/State.BountyHunter");
@@ -35,7 +35,5 @@ module.exports = {
     require("./bountyhunter/Coffer.BountyHunter")(api, bh);
     require("./bountyhunter/EmblemTrader.BountyHunter")(api, bh);
     require("./bountyhunter/CorruptedWarrior.BountyHunter")(api, bh);
-    require("./bountyhunter/Loadouts.BountyHunter")(api, bh);
-    require("./bountyhunter/Bots.BountyHunter")(api, bh);
   },
 };

@@ -57,9 +57,6 @@ function defineAreas() {
       if (!player) {
         return;
       }
-      if (player.isPlayerBot?.() === true && game.releaseSeededBots()) {
-        return;
-      }
       game.setTeamId(player, this.teamId);
       game.equipTeamColours(player, this.teamId);
       game.applyWaitingForm?.(player);
@@ -76,9 +73,6 @@ function defineAreas() {
       }
       game.clearWaitingForm?.(player);
       if (logout) {
-        if (player.getAttribute(game.BOT_KEY) === true) {
-          return;
-        }
         game.returnToLobby(player);
       }
       if (player.getAttribute(game.TRANSITION_KEY) === true) {
@@ -90,9 +84,6 @@ function defineAreas() {
       restoreStats(player);
       game.setTeamId(player, null);
       game.closeOverlay(player);
-      if (player.isPlayerBot?.() !== true) {
-        game.releaseSeededBots();
-      }
       game.checkStartCountdown();
     }
 
@@ -172,9 +163,6 @@ function defineAreas() {
         game.returnToLobby(player);
       }
       game.setTeamId(player, null);
-      if (player.isPlayerBot?.() !== true) {
-        game.releaseSeededBots();
-      }
       game.checkTeamsRemain();
     }
 
@@ -253,9 +241,6 @@ function ejectIdlersFromSpawn(player, teamId) {
   );
   if (!inSpawn) {
     game.resetIdleTicks(player);
-    return;
-  }
-  if (player.isPlayerBot?.() === true) {
     return;
   }
   if (idleTicks > 0) {

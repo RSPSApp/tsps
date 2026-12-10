@@ -21,7 +21,7 @@ different, and what is not done.
 | GE hub | `ge_life` | bankstander, alchemist, crafter, bonfire, chatter. Not ported: visitors who teleport in and out, conversation groups |
 | Living World director | `living_world` and plans | see player-sdk.md |
 | PK brain | `pvp_fighter` | the PvP engine, not Luka's NH-model brain (GPL-3.0, tsps is BSD-2) |
-| Minigame bots | `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter` | |
+| Minigame bots (`minigames/*/Bots.*.js`, deleted) | `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter` | rewritten as SDK-only scripts in `plugins/bot-scripts/scripts/minigames`: they enter through the game's own NPCs and objects and read what the client shows. Each keeps its game populated with a `fill` rule while real players wait, switched by `LastManStanding:seedBots` (on), `BountyHunter:seedBots` (on), `PestControl:seedBots` (on), `SoulWars:seedBots` (off), `CastleWars:seedBots` (off, `CastleWars:botsPerTeam` 5). **Not ported on purpose:** Castle Wars practice opponents at Lanthus and the empty-lobby bot prompt, the Pest Control repairer, bot-only countdowns and bot exemptions in scoreboards, fees and idle kicks: they needed the game to know about bots |
 
 ## Not ported, and why
 

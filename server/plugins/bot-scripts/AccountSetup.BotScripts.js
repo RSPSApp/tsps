@@ -14,7 +14,7 @@
 //     quests:    { "Cook's Assistant": "complete", "Dragon Slayer I": 3, all: "complete" },
 //     spellbook: "ancient" | "lunar" | "arceuus" | "normal",
 //     hitpoints: 50, prayer: 43, runEnergy: 100,
-//     varps:     { 281: 1000 }, varbits: { 4596: 1 },
+//     varps:     { 281: 1000 }, varbits: { 4596: 1, soul_wars_finished_tutorial: 1 },   ids or cache names
 //     location:  [3222, 3218, 0] or { x, y, z }     where a deployed bot spawns; moves a bot in the world
 //     replace:   ["inventory", "equipment", "bank"]   empty these first (default: add to them)
 //   }
@@ -126,8 +126,11 @@ function planSetup(setup, core) {
   for (const key of ["varps", "varbits"]) {
     if (!setup[key]) continue;
     plan[key] = Object.entries(setup[key]).map(([id, value]) => {
-      if (!/^\d+$/.test(id) || !Number.isInteger(value)) throw new Error(`${key}: { id: whole number }`);
-      return [Number(id), value];
+      if (!Number.isInteger(value)) throw new Error(`${key}: { id or name: whole number }`);
+      if (/^\d+$/.test(id)) return [Number(id), value];
+      const byName = key === "varps" ? core.CacheDefinitions.getVarpId?.(id) : core.CacheDefinitions.getVarbitId?.(id);
+      if (byName == null) throw new Error(`${key}: no ${key === "varps" ? "varp" : "varbit"} named ${id}`);
+      return [byName, value];
     });
   }
   if (setup.location !== undefined) {

@@ -78,6 +78,9 @@ shortbow.
   to Treus, stood on 2784,4462: the cart set off, reached the tile 2 ticks into its run and
   shoved the player to 2796,4462 with a hit each tick. Three salve shards and five balls of
   wool: the string menu, then three amulets 2 ticks apart.
+- **Checked 2026-12-10 (review of PR 7620):** in the Treus fight, stepped onto 2794,4462 and
+  off again within a tick: the cart stayed on 2781,4462. Stood on the run until the cart was
+  rolling and stepped off to 2794,4461: it rolled on a tile a tick to 2795,4462 and rested there.
 - **Not checked in game:** the RuneLite gateway client the reporter used; the arrow while Treus
   is faded was checked in the tests only.
 

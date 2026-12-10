@@ -213,8 +213,8 @@ test('a chamber cart sets off 2 ticks after the fighter steps on its run and rol
   assert.equal(f.p.getLocation().getY(),4454,'the fighter at the far end is shoved one past it');
 });
 
-// Wiki (Treus Dayth): "the cart will only move when the player is in its target range".
-test('a chamber cart moves only while a fighter is on its run',t=>{
+// Wiki (Treus Dayth): running across the tracks avoids the cart. Rev 243 run, ticks 1593-1600: a started cart rolls on.
+test('running across a run does not start its cart, and a started cart finishes its run',t=>{
   const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4453,0));
   f.encounter.start(f.p,f.boss,{introTicks:0});
   const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart),y=()=>cart.getLocation().getY();
@@ -222,14 +222,14 @@ test('a chamber cart moves only while a fighter is on its run',t=>{
   f.tick();off();
   for(let i=0;i<6;i++)f.tick();
   assert.equal(y(),4446,'running across the run does not start the cart');
-  on();for(let i=0;i<4;i++)f.tick();
-  assert.equal(y(),4448,'two tiles into its run');
-  off();for(let i=0;i<6;i++)f.tick();
-  assert.equal(y(),4448,'stopped where it was once the fighter left the run');
   on();f.tick();f.tick();
-  assert.equal(y(),4448,'the 2-tick start again');
+  assert.equal(y(),4446,'the 2-tick start counts from stepping on again');
   f.tick();f.tick();
-  assert.equal(y(),4450,'then on towards the same end');
+  assert.equal(y(),4448,'two tiles into its run');
+  off();for(let i=0;i<4;i++)f.tick();
+  assert.equal(y(),4452,'rolling on with no fighter left on the run');
+  for(let i=0;i<4;i++)f.tick();
+  assert.equal(y(),4453,'to the far end, where it rests');
   assert.equal(f.damage.length,0);
 });
 

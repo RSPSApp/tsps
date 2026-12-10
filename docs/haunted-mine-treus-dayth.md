@@ -34,12 +34,14 @@ The new controller affects quest NPC 3616 only; Nightmare Zone forms are unchang
   and applies up to 10 typeless damage on the next tick. The target is committed when the
   swing starts: moving around the crane does not cancel that pending impact. Shared cranes
   cannot select an opposite-side player without a matching visible swing.
-- A cart rests at one end of its run and moves only while an engaged fighter is on the run (Wiki:
-  "the cart will only move when the player is in its target range"). Two ticks after a fighter
-  steps on the run (rev 243 run, ticks 1565 to 1567 and 1585 to 1587) it rolls towards the other
-  end, a tile a tick, as teleports without the jump flag and with no animation (ticks 1567-1580:
-  2781,4462 to 2795,4462), and rests there. With no fighter left on the run it stops where it is;
-  a fighter running across the run within the 2 ticks does not start it. On the tick it rolls onto the fighter's tile the fighter is
+- A cart rests at one end of its run. Two ticks after an engaged fighter steps on the run (rev 243
+  run, ticks 1565 to 1567 and 1585 to 1587) it sets off, if a fighter is still on the run then:
+  running across the tracks does not start it (Wiki: "can be easily avoided by running across
+  the tracks instead as the cart will only move when the player is in its target range"; ticks
+  1509, 1532-1533, 1539 and 1558: crossings drew no cart). Once started it rolls to the other
+  end, a tile a tick without stopping, as teleports without the jump flag and with no animation
+  (ticks 1567-1580: 2781,4462 to 2795,4462), and rests there, whoever is left on the run (the
+  fighter left the run at tick 1593 and the cart rolled on to its end at tick 1600). On the tick it rolls onto the fighter's tile the fighter is
   shoved one tile on, also one tile past the cart's last tile: an exact move over client cycles 10
   to 30 from the tile left, `human_stumble_back_continuous` (1441) and a facing back at the cart,
   with a hitsplat and `cart_hit` (1603) every tick (ticks 1569-1580: 0, 0, 0, 5, 5, 0, 7, 0, 0, 5,
@@ -117,11 +119,10 @@ The Wiki does not specify all clocks or probabilities. These choices are explici
   who crossed two other runs for a tick or two (ticks 1509, 1532-1533, 1539, 1558) drew no cart.
   The two short runs on y 4456 were never recorded moving. A shove into a blocked tile moves no
   one and deals no hit. A hold with no following shove ends by itself after 2 ticks.
-- Recorded difference: a started cart finished its run after the fighter stepped off it (rev 243
-  run: the fighter left the run at tick 1593 and the cart rolled on to its end at tick 1600).
-  The Wiki's "the cart will only move when the player is in its target range" is followed
-  instead. Ours: a stopped cart sets off again after the same 2 ticks, towards the end it was
-  heading for. The Wiki's carts activating "much more
+- The Wiki's "the cart will only move when the player is in its target range" is read as the
+  condition for a cart to start, the context it is given in (avoiding the cart by running across
+  the tracks). Read as a rule for a rolling cart too, it would differ from the recording (ticks
+  1593-1600), which is followed there. The Wiki's carts activating "much more
   frequently" as Treus nears death are not implemented. The crane's recovery between swings is unchanged: back-to-back swings were recorded
   (ticks 1560 and 1561).
 - Exact pickaxe accuracy and the unobserved sound variants still need comparison. The

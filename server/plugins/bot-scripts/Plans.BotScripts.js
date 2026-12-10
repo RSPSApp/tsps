@@ -60,6 +60,50 @@ const DEFAULTS = Object.freeze([
       { script: "pvp_fighter", count: 845, params: { hotspot: "roaming" }, near: NEAR_WILDERNESS_PLAYERS, perRegion: 16, prefix: "Pker" },
     ],
   },
+  // Minigames that need a crowd: the bots queue at the lobby like players and the game puts them in a
+  // team or lander. (The scripts' own fill rules also top these up while a real player waits; a plan
+  // is the way to start a game on demand.) The count is a variable.
+  {
+    id: "castle-wars",
+    name: "Castle Wars game",
+    description: "Bots join through the Guthix portal, which balances the teams, so an even count fills both sides. 5 a team starts a game.",
+    variables: { bots: { type: "number", label: "Bots", default: 10, min: 2, max: 60 } },
+    rows: [{ script: "castle_wars", count: "$bots", params: { team: "guthix" }, location: { x: 2440, y: 3089, z: 0 }, prefix: "CWBot" }],
+  },
+  {
+    id: "soul-wars",
+    name: "Soul Wars game",
+    description: "Bots wait in the Soul Wars lobby until a game has enough players (20).",
+    variables: { bots: { type: "number", label: "Bots", default: 20, min: 2, max: 60 } },
+    rows: [{ script: "soul_wars", count: "$bots", location: { x: 2206, y: 2858, z: 0 }, prefix: "SWBot" }],
+  },
+  {
+    id: "pest-control",
+    name: "Pest Control game",
+    description: "Bots board a lander (novice, intermediate or veteran) until it is full (25).",
+    variables: {
+      bots: { type: "number", label: "Bots", default: 25, min: 2, max: 60 },
+      lander: { type: "choice", label: "Lander", choices: ["novice", "intermediate", "veteran"], default: "novice" },
+    },
+    rows: [{ script: "pest_control", count: "$bots", params: { lander: "$lander" }, location: { x: 2657, y: 2639, z: 0 }, prefix: "PCBot" }],
+  },
+  {
+    id: "last-man-standing",
+    name: "Last Man Standing game",
+    description: "Bots queue in the chosen mode: casual starts with 4, competitive with 24.",
+    variables: {
+      bots: { type: "number", label: "Bots", default: 6, min: 2, max: 60 },
+      mode: { type: "choice", label: "Mode", choices: ["casual", "competitive"], default: "casual" },
+    },
+    rows: [{ script: "last_man_standing", count: "$bots", params: { mode: "$mode" }, location: { x: 3141, y: 3635, z: 0 }, prefix: "LmsBot" }],
+  },
+  {
+    id: "bounty-hunter",
+    name: "Bounty Hunter crater",
+    description: "Bots enter the Bounty Hunter crater and hunt each other, kitted for random combat bands.",
+    variables: { bots: { type: "number", label: "Bots", default: 20, min: 2, max: 60 } },
+    rows: [{ script: "bounty_hunter", count: "$bots", location: { x: 3423, y: 4061, z: 0 }, prefix: "BhBot" }],
+  },
 ]);
 
 const state = {

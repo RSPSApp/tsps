@@ -275,3 +275,24 @@ test("a plan on players: each player takes one bot's place and runs that row's s
   control("plan-save", { plan: { id: "hunt", name: "Hunt", rows: [{ script: "roam", count: 1, near: "wilderness-players" }] } });
   assert.throws(() => control("plan-players", { id: "hunt", players: ["Ann"] }), /deploy it as bots/);
 });
+
+test("the default minigame plans name real scripts and parameters, with the bot count as a variable", () => {
+  const { castleWars } = require("../plugins/bot-scripts/scripts/minigames/CastleWars.BotScripts");
+  const { soulWars } = require("../plugins/bot-scripts/scripts/minigames/SoulWars.BotScripts");
+  const { pestControl } = require("../plugins/bot-scripts/scripts/minigames/PestControl.BotScripts");
+  const { lastManStanding } = require("../plugins/bot-scripts/scripts/minigames/LastManStanding.BotScripts");
+  const { bountyHunter } = require("../plugins/bot-scripts/scripts/minigames/BountyHunter.BotScripts");
+  const real = new Map([castleWars, soulWars, pestControl, lastManStanding, bountyHunter].map((script) => [script.id, script]));
+  const ids = ["castle-wars", "soul-wars", "pest-control", "last-man-standing", "bounty-hunter"];
+  for (const plan of control("plans").filter((entry) => ids.includes(entry.id))) {
+    assert.ok(plan.variables.bots, `${plan.id} has a bots variable`);
+    for (const row of plan.rows) {
+      const script = real.get(row.script);
+      assert.ok(script, `${plan.id}: ${row.script} is a script`);
+      for (const key of Object.keys(row.params ?? {})) assert.ok(script.params[key], `${plan.id}: ${row.script} has a ${key} parameter`);
+    }
+  }
+  assert.deepEqual(ids.filter((id) => !control("plans").some((plan) => plan.id === id)), []);
+  const preview = control("plan-preview", { id: "castle-wars", variables: { bots: 12 } });
+  assert.equal(preview.bots, 12);
+});

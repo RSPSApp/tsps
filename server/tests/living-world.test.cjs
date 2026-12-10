@@ -234,7 +234,8 @@ test("living_world: a director script that logs accounts in, plays their jobs an
 
   const name = accounts[0].name;
   const pick = script.next({ username: name, isBot: true, previous: null, nowMs: Date.now() });
-  const LIVE = ["skilling", "roam", "pvp_fighter", "train_combat", "make", "quest", "slayer", "boss", "pest_control", "castle_wars", "soul_wars", "last_man_standing"];
+  const LIVE = ["skilling", "roam", "pvp_fighter", "train_combat", "make", "quest", "slayer", "boss", "pest_control", "castle_wars", "soul_wars", "last_man_standing",
+    "agility", "thieving", "hunter", "farming", "gather", "mahogany_homes", "sailing"];
   assert.ok(LIVE.includes(pick.script), pick.script);
   assert.ok(pick.forMs >= 60_000 && pick.forMs <= 30 * 60_000);
   assert.ok(pick.label);
@@ -334,7 +335,7 @@ test("work: a fight plays train_combat, a bank skill the make script, every make
   assert.deepEqual([...jobs.quests].sort(), Object.keys(QUESTS).sort());
 });
 
-test("work: agility, thieving, hunter, farming and stall methods play their own scripts; Mahogany Homes plays live", () => {
+test("work: agility, thieving, hunter, farming and stall methods play their own scripts; Mahogany Homes and Sailing play live", () => {
   const jobs = D.file("live-jobs.json");
   const scripts = new Set(["agility", "thieving", "hunter", "farming", "gather"]);
   const methods = new Set(W.methods().map((method) => method.key));
@@ -349,7 +350,9 @@ test("work: agility, thieving, hunter, farming and stall methods play their own 
   place(profile);
   assert.deepEqual(profile.doing.live, { script: "agility", params: { course: "draynor" } });
   assert.deepEqual(profile.doing.at, [3103, 3279, 0]);
-  profile.doing = { kind: "minigame", key: "mahogany_homes", label: "contracts", left: 10, xp: 0 };
-  place(profile);
-  assert.equal(profile.doing.live.script, "mahogany_homes");
+  for (const [key, script] of [["mahogany_homes", "mahogany_homes"], ["sailing", "sailing"]]) {
+    profile.doing = { kind: "minigame", key, label: key, left: 10, xp: 0 };
+    place(profile);
+    assert.equal(profile.doing.live.script, script);
+  }
 });

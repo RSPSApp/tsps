@@ -599,6 +599,13 @@ commands.
 | `quest` | free-to-play quests: buys at the Grand Exchange, talks, kills, until the game says done | `quest` |
 | `ge_life` | bankstander, high alchemist, crafter, bonfire tender, chatter at the exchange | `role`, ... |
 | `pyramid_plunder` | Pyramid Plunder: the Guardian mummy, urns, chest, sarcophagus, doors; sells artefacts to Simon | `runs`, `sellAt` |
+| `agility` | laps of a course, the next obstacle after the last crossed, back to the start after a fall, marks of grace | `course`, `laps` |
+| `thieving` | pickpockets the best person its level allows (or one named), eats, opens coin pouches | `target`, `xp` |
+| `hunter` | bird snares or box traps where the creature lives, reset as they catch or fail | `creature`, `xp` |
+| `farming` | rakes, plants, harvests and clears the allotments or herb patch at a farming spot; notes the crop | `seed`, `area`, `harvests` |
+| `mahogany_homes` | Amy's contracts: a starter house if it has none, planks from the bank or GE, the client's furniture, the reward | `tier`, `contracts` |
+| `sailing` | boards its raft at The Pandemonium, sails to a raised shipwreck its level allows, salvages it with its hook | `range`, `xp` |
+| `nex_teammate` | waits in the Ancient Prison for `owner`, follows them in and fights Nex (phase prayers, the called mage first); `::bot nex [count]` logs up to four in | `owner`, `role` |
 | `pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter` | PvP and minigames | see their params |
 | `follow_player` | a companion: follows `owner`, joins its fights in multi-combat, eats, logs out when it dies or its owner has gone a minute; `::bot recruit` logs one in beside you in a PvP kit | `owner`, `assist`, `eatAt`, `kit` |
 | `stress_test` | load for player updates: steps about, chats, emotes; `--stressTest[=count]` logs that many in at the Grand Exchange | `radius` |

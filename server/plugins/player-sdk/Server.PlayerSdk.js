@@ -1210,6 +1210,66 @@ class BotServer {
     return { client: this.core.NpcDefinition.forId(home.client)?.getName?.() ?? null, tier: contract.tier, plank, home: area, todo };
   }
 
+  /**
+   * The player's Sailing: `{ boats, aboard, at, dock }`, how many boats they own, whether they are on one, the sea tile
+   * under them when they are (`{ x, y, z }`, else null), and The Pandemonium's landing, where a first boat is moored.
+   */
+  sailing(handle) {
+    const player = BotServer.playerOf(handle);
+    const { Sailing } = require("../../src/main/typescript/elvarg/game/content/sailing/Sailing");
+    const { BoatManager } = require("../../src/main/typescript/elvarg/game/content/sailing/BoatManager");
+    const aboard = player ? BoatManager.getBoatAboard(player) != null : false;
+    const at = aboard ? BoatManager.rootLocation(player) : null;
+    return {
+      boats: player?.getSailing?.()?.boats?.length ?? 0,
+      aboard,
+      at: at ? { x: at.getX(), y: at.getY(), z: at.getZ() } : null,
+      dock: { ...(Sailing.getDock("the_pandemonium")?.landing ?? {}) },
+    };
+  }
+
+  /** The shipwrecks raised at sea now, to salvage: `{ x, y, z, name, level }` each (`level`: the Sailing it takes). */
+  shipwrecks() {
+    const Wrecks = require("../skills/sailing/Shipwrecks.Salvaging");
+    return Wrecks.all().filter((wreck) => wreck.raised).map((wreck) => {
+      const type = Wrecks.wreckType(wreck.type);
+      return { x: wreck.x, y: wreck.y, z: wreck.z, name: type?.name ?? "Shipwreck", level: type?.level ?? 1 };
+    });
+  }
+
+  /**
+   * Bot-only account setup: moors a boat of `type` ("raft", "skiff", "sloop") with a bronze salvaging hook for the bot
+   * at The Pandemonium when it owns none, as a player's `::raft` does until boats can be bought. True when it has a boat.
+   */
+  giveBoat(handle, type = "raft") {
+    const player = BotServer.playerOf(handle);
+    if (!player) return false;
+    if (player.getSailing().boats.length) return true;
+    const { Sailing } = require("../../src/main/typescript/elvarg/game/content/sailing/Sailing");
+    const Facilities = require("../skills/sailing/BoatFacilities.Sailing");
+    const boat = Sailing.giveBoat(player, type, "the_pandemonium", require("../skills/sailing/SailingContent.Sailing").randomBoatName());
+    if (!boat) return false;
+    const hook = Facilities.facilityNamed("bronze salvaging hook");
+    const spot = Facilities.hotspotsOf(type).find((hotspot) => hotspot.allowed.includes(hook));
+    if (spot) Facilities.setFacility(boat, spot.id, hook);
+    require("../skills/sailing/BoatVarbits.Sailing").sendBoatVarbits(player);
+    return true;
+  }
+
+  /**
+   * The Nex fight in the player's chamber (public or private), as her shouts tell the room: `{ phase, mage }`, the
+   * phase ("smoke", "shadow", "blood", "ice", "zaros"; null while she spawns) and the name of the mage she has called
+   * to fight (null when none), or null outside a fight.
+   */
+  nexFight(handle) {
+    const player = BotServer.playerOf(handle);
+    const fight = player ? require("../bosses/nex/Chamber.Nex").fightFor(player) : null;
+    if (!fight || fight.stopped) return null;
+    const key = fight.phase()?.mage;
+    const mage = key && fight.vulnerable.has(key) ? fight.mages.get(key) : null;
+    return { phase: fight.phaseName(), mage: mage?.getCurrentDefinition?.()?.getName?.() ?? null };
+  }
+
   /** Whether a skilling session is running: "woodcutting", "mining", "fishing", "cooking", "firemaking", "smelting"; no skill: any of them. */
   skillActive(handle, skill = null) {
     const player = BotServer.playerOf(handle);

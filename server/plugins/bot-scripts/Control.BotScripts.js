@@ -299,6 +299,7 @@ const summary = (bot) => `${bot.name}: ${bot.applied ? `set up ${bot.applied}; `
  * ::bot help                                these commands
  * ::bot <script> [count] [name value ...]   log bots in here on a script
  * ::bot recruit [kit <id>]                  a companion in a PvP kit that follows you (follow_player)
+ * ::bot nex [count]                         up to 4 Nex teammates waiting for you in the Ancient Prison (nex_teammate)
  * ::bot list | scripts | remove <bot> | removeall | params <bot> <name> <value> ... |
  *        assign <bot> <script> [params] | setup <bot> <json> | hold <bot> | release <bot>
  */
@@ -314,7 +315,7 @@ function command({ player, parts = [] }) {
         }
       // falls through without a window (tests)
       case "help":
-        say(player, "::bot <script> [count] [name value ...] | recruit [kit <id>] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan deploy|stop <id>");
+        say(player, "::bot <script> [count] [name value ...] | recruit [kit <id>] | nex [count] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan deploy|stop <id>");
         break;
       case "list": {
         const bots = list();
@@ -357,6 +358,17 @@ function command({ player, parts = [] }) {
         const params = { ...parseCommandParams(rest.join(" ")), owner: player.getUsername() };
         const result = deploy({ script: "follow_player", params, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command", prefix: "Recruit" });
         say(player, result.spawned.length ? `${result.spawned[0]} is following you.` : "No recruit could log in here.");
+        break;
+      }
+      case "nex": {
+        // Teammates for Nex, melee and ranged in turn, logged in at the Ancient Prison's safe room (nex_teammate).
+        const count = Math.min(4, Math.max(1, Number(rest[0]) || 4));
+        const spawned = [];
+        for (let index = 0; index < count; index++) {
+          const params = { owner: player.getUsername(), role: index % 2 ? "ranged" : "melee" };
+          spawned.push(...deploy({ script: "nex_teammate", params, location: { x: 2904, y: 5203, z: 0 }, source: "command", prefix: "Nex" }).spawned);
+        }
+        say(player, spawned.length ? `${spawned.join(", ")} wait for you at the Ancient Barrier.` : "No Nex teammate could log in.");
         break;
       }
       case "params":

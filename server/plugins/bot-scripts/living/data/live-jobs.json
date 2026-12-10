@@ -218,6 +218,15 @@
       ],
       "radius": 5,
       "script": "mahogany_homes"
+    },
+    "sailing": {
+      "at": [
+        3069,
+        2987,
+        0
+      ],
+      "radius": 4,
+      "script": "sailing"
     }
   },
   "combat": {

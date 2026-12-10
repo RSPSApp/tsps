@@ -11190,7 +11190,8 @@
             "The Black Knight Titan is fightable with Excalibur; model on VampyreSlayer's required-weapon pattern.",
             "Main 8403b60db (4 November 2026): #2032 — Holy Grail: follow the wiki route and mechanics. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 3b61a15a8 (6 November 2026): #2477 Credit supported Kandarin Diary gameplay tasks. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3311 fix: Drakan's medallion, the goblin village sphere and the magic whistle follow the teleport rules."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3311 fix: Drakan's medallion, the goblin village sphere and the magic whistle follow the teleport rules.",
+            "2026-12-10, issue #7650: the crone now appears on Entrana as her first line opens (added at 2851,3342 facing south, then walks to stand beside the player, as rsprox recording 1002633 ticks 740-745), one per player, and Talk-to on her plays her part of the Grail talk; the Black Knight Titan no longer leaves his tile (Wiki) and respawns 5 ticks after removal (Wiki respawn 5; the recording's gap is 4, ticks 2390-2394). Verified by server/tests/holy-grail.test.cjs (13 pass; the 4 new tests fail with main's production files) and an in-game check. His tile stays impassable while he is dead (cache map flag on 2791,4722). When the crone leaves and what Talk-to on her says are not recorded. No status change."
           ],
           "taskDetails": [
             {

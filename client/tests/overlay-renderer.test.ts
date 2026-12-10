@@ -55,7 +55,7 @@ renderer.start();
 const panel: WidgetOverlay = {
     signature: () => "",
     draw: () => [],
-    movable: { name: "OpponentInfoOverlay", position: OverlayPosition.TOP_LEFT },
+    movable: { name: "TestPanelOverlay", position: OverlayPosition.TOP_LEFT },
 };
 const PANEL_W = 129;
 const PANEL_H = 38;
@@ -79,7 +79,19 @@ const mouse = (x: number, y: number, extra: Record<string, unknown> = {}) => ({
     clientX: x, clientY: y, altKey: true, button: 0, ...extra,
 });
 const key = (type: string) => filter!(type, { key: "Alt" });
-const saved = (suffix: string) => config.getConfiguration("runelite", `OpponentInfoOverlay${suffix}`);
+const saved = (suffix: string) => config.getConfiguration("runelite", `TestPanelOverlay${suffix}`);
+
+// Option and the first press can arrive before the overlay pass that outlines a new native row.
+const statRowUid = (708 << 16) | 3;
+const statIconsUid = (708 << 16) | 6;
+widgets.set(statRowUid, widget(2, 400, 46, 35));
+widgets.set(statIconsUid, { uid: statIconsUid, parentUid: statRowUid, children: [{}] });
+client.widgetManager.getInterfaceParentContainerUid = () => (161 << 16) | 5;
+assert.equal(filter!("mousePressed", mouse(24, 410)), true, "the visible stat icon accepts the first Option-click");
+windowListeners.get("mouseup")!(mouse(24, 410));
+widgets.delete(statRowUid);
+widgets.delete(statIconsUid);
+key("keyReleased");
 
 // Default: RuneLite's TOP_LEFT, 5 in and below the mouse-over text.
 assert.deepEqual(pass(), { x: 5, y: 20, scaleX: 1, scaleY: 1 });
@@ -127,7 +139,7 @@ assert.equal(saved("_preferredPosition"), undefined);
 assert.deepEqual(pass(), { x: 5, y: 20, scaleX: 1, scaleY: 1 }, "back at TOP_LEFT");
 
 // Positions come back from config in a new session.
-config.setConfiguration("runelite", "OpponentInfoOverlay_preferredPosition", "BOTTOM_LEFT");
+config.setConfiguration("runelite", "TestPanelOverlay_preferredPosition", "BOTTOM_LEFT");
 const next = new OverlayRenderer(client, config);
 const at = next.placeOverlay(panel, PANEL_W, PANEL_H, canvas)!;
 assert.deepEqual([at.x, at.y], [5, 600 - 165 - 5 - PANEL_H], "above the chatbox, 5 in");
@@ -172,7 +184,7 @@ const fixedLayout = (fx: number, fy: number) => {
 
     // A location saved on the canvas outside the gameframe is drawn at its edge.
     const fresh = new OverlayRenderer(client, config);
-    config.setConfiguration("runelite", "OpponentInfoOverlay_preferredLocation", "-2000:-2000");
+    config.setConfiguration("runelite", "TestPanelOverlay_preferredLocation", "-2000:-2000");
     const clamped = fresh.placeOverlay(panel, PANEL_W, PANEL_H, canvas)!;
     assert.deepEqual([clamped.x, clamped.y], [fx, fy]);
 
@@ -236,9 +248,9 @@ for (const [canvasH, fy] of [[900, 198], [503, 0]]) {
 
 renderer.stop();
 
-// Boosts/defence share the combat-status anchor below the minimap, independent of DPR.
-const boost: WidgetOverlay = { signature: () => "", draw: () => [],
-    movable: { name: "BoostsInfoBoxOverlay", position: OverlayPosition.BELOW_MINIMAP } };
+// Overlays below the minimap use the combat-status anchor, independent of DPR.
+const overlayBelowMinimap: WidgetOverlay = { signature: () => "", draw: () => [],
+    movable: { name: "TestBelowMinimapOverlay", position: OverlayPosition.BELOW_MINIMAP } };
 const timers = new TimersPlugin();
 timers.poison.sync(300, 1);
 timers.freeze.sync(300, 1);
@@ -249,32 +261,32 @@ for (const [width, height, dpr] of [[848, 720, 1], [640, 385, 2], [1200, 800, 1]
     client.renderer = { canvas: { width: canvas.w, height: canvas.h, clientWidth: width, clientHeight: height } };
     client.widgetManager.minimapWidget = widget((width - 185) * dpr, 5 * dpr, 170 * dpr, 160 * dpr);
     client.widgetManager.minimapWidget.width = 170;
-    const placed = new OverlayRenderer(client, config).placeOverlay(boost, 28, 28, canvas)!;
-    assert.equal(placed.y, (173 + 58) * dpr, "Boosts always sit below the Wilderness and timer row");
-    assert.equal(placed.x + 28 * placed.scaleX, (width - 15) * dpr, "Boosts align with the full combat-status row");
+    const placed = new OverlayRenderer(client, config).placeOverlay(overlayBelowMinimap, 28, 28, canvas)!;
+    assert.equal(placed.y, (173 + 58) * dpr, "Overlays always sit below the Wilderness and timer row");
+    assert.equal(placed.x + 28 * placed.scaleX, (width - 15) * dpr, "Overlays align with the full combat-status row");
 }
-// Mobile Boosts always start below the full native Wilderness panel, regardless of active timers.
+// Mobile overlays always start below the full native Wilderness panel, regardless of active timers.
 for (const [width, dpr] of [[844, 1], [375, 2], [708, 2]]) {
     canvas = { w: width * dpr, h: 812 * dpr };
     client.renderer.canvas = { width: canvas.w, height: canvas.h, clientWidth: width, clientHeight: 812 };
     Object.assign(client.widgetManager, { rootInterface: 601, canvasWidth: width, canvasHeight: 812 });
     widgets.set((601 << 16) | 1, widget(0, 0, canvas.w, canvas.h));
     const mobile = new OverlayRenderer(client, config);
-    const at = mobile.placeOverlay(boost, 28, 28, canvas)!;
-    assert.equal(at.x, 8 * dpr, "Boosts align with the Wilderness indicator on their own row");
+    const at = mobile.placeOverlay(overlayBelowMinimap, 28, 28, canvas)!;
+    assert.equal(at.x, 8 * dpr, "Overlays align with the Wilderness indicator on their own row");
     assert.equal(at.y, (173 + 54 + 4 * 1.25) * dpr);
-    assert.equal(at.scaleX, dpr * 1.25, "Boosts follow the same growth as mobile CSS timers");
+    assert.equal(at.scaleX, dpr * 1.25, "Overlays follow the same growth as mobile CSS timers");
     mobile.widgetOverlay.draw(context);
-    const wrap = mobile.placeOverlay(boost, width / 1.25 - 16, 88, canvas)!;
+    const wrap = mobile.placeOverlay(overlayBelowMinimap, width / 1.25 - 16, 88, canvas)!;
     assert.equal(wrap.x, 8 * dpr);
-    assert.equal(wrap.y, (173 + 54 + 4 * 1.25) * dpr, "wrapped Boosts clear the Wilderness level and range");
+    assert.equal(wrap.y, (173 + 54 + 4 * 1.25) * dpr, "wrapped overlays clear the Wilderness level and range");
     mobile.widgetOverlay.draw(context);
     timers.setEnabledState(false);
-    const disabled = mobile.placeOverlay(boost, 28, 28, canvas)!;
-    assert.equal(disabled.x, at.x, "disabling timers keeps Boosts on their own row");
+    const disabled = mobile.placeOverlay(overlayBelowMinimap, 28, 28, canvas)!;
+    assert.equal(disabled.x, at.x, "disabling timers keeps overlays on their own row");
     timers.setEnabledState(true);
     assert.equal(disabled.y, at.y);
     assert.ok(at.y >= (Number(mobileCombatTimerStyle(client, 0)!.top) + 28 * 1.25) * dpr,
-        "even a single Boosts counter clears the timers above");
+        "even a single overlay clears the timers above");
 }
 console.log("overlay renderer test passed");

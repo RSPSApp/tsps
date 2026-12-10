@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-201 quests · ✅ passed: 27 · ⚠️ passed with issues: 33 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 68 · untested: 57
+201 quests · ✅ passed: 26 · ⚠️ passed with issues: 30 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 72 · untested: 57
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -18,7 +18,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [A Soul's Bane](a-souls-bane/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [A Tail of Two Cats](a-tail-of-two-cats/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [A Taste of Hope](taste-of-hope/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
-| [Alfred Grimhand's Barcrawl](alfred-grimhands-barcrawl/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 2 |
+| [Alfred Grimhand's Barcrawl](alfred-grimhands-barcrawl/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 2 |
 | [Animal Magnetism](animal-magnetism/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-fable-5-2 |  |
 | [Another Slice of H.A.M.](another-slice-of-ham/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash | 3 |
 | [At First Light](at-first-light/README.md) | 🔄 in progress | 2026-11-28 | agent | claude-opus-5-5 | 1 |
@@ -31,7 +31,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Black Knights' Fortress](black-knights-fortress/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 9 |
 | [Bone Voyage](bone-voyage/README.md) | ✅ passed |  | agent |  |  |
 | [Cabin Fever](cabin-fever/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 4 |
-| [Children of the Sun](children-of-the-sun/README.md) | ✅ passed | 2026-12-09 | agent | claude-opus-5-5 | 3 |
+| [Children of the Sun](children-of-the-sun/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-opus-5-5 | 3 |
 | [Client of Kourend](client-of-kourend/README.md) | ✅ passed | 2026-10-23 | agent |  | 1 |
 | [Clock Tower](clock-tower/README.md) | ✅ passed | 2026-12-09 | agent | claude-opus-5-5 | 1 |
 | Cold War | untested |  |  |  |  |
@@ -130,7 +130,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Ratcatchers](ratcatchers/README.md) | untested |  |  |  |  |
 | [Recipe for Disaster](recipe-for-disaster/README.md) | 🔄 in progress |  | agent |  | 1 |
 | [Recruitment Drive](recruitment-drive/README.md) | 🔁 needs recheck | 2026-11-12 | agent | claude-opus-5-5 | 4 |
-| [Regicide](regicide/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 1 |
+| [Regicide](regicide/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 1 |
 | [Romeo & Juliet](romeo-and-juliet/README.md) | 🔄 in progress | 2026-12-06 | agent | claude-opus-5-5 | 2 |
 | [Roving Elves](roving-elves/README.md) | untested |  |  |  |  |
 | [Royal Trouble](royal-trouble/README.md) | 🔁 needs recheck | 2026-11-05 | agent | DeepSeek V4.1 Flash |  |
@@ -200,7 +200,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Troll Stronghold](troll-stronghold/README.md) | untested |  |  |  |  |
 | [Troubled Tortugans](troubled-tortugans/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
 | [Twilight's Promise](twilights-promise/README.md) | ⚠️ passed with issues | 2026-11-10 | agent | claude-opus-5-5 | 3 |
-| [Underground Pass](underground-pass/README.md) | ⚠️ passed with issues | 2026-12-07 | agent | claude-opus-5-5 | 2 |
+| [Underground Pass](underground-pass/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | Vale Totems | untested |  |  |  |  |
 | [Vampyre Slayer](vampyre-slayer/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Wanted!](wanted/README.md) | untested |  |  |  |  |

@@ -278,6 +278,22 @@ every activity:
 }
 ```
 
+### Regional PvP population
+
+Regional bots fill the active PvP map squares using the targets in `bot-sites.json` and
+`PlayerBots:activeRegionBotsByRegion`. A square rejected by the existing safe-area, water,
+clipping or activation rules is tried once per refill pass; it no longer spends the successful
+spawn budget or reserves the whole name pool before later squares are tried. Successful
+spawns remain paced at eight per 600 ms, with the existing shared pool, hotspot counts,
+player capacity and activity restrictions unchanged. No subscription or population cap is raised.
+
+The focused regression in `server/tests/bot-region-density.test.cjs` uses the real regional
+registry, Player factory and map: a protected square containing ocean west of Rimmington
+cannot prevent the next land square from filling. It also checks a small pool, all-rejected
+passes, pacing, disabled activation and the existing hotspot/culling controls. This addresses
+the failed-region starvation case related to [issue 6438](https://github.com/RSPSApp/tsps/issues/6438);
+it does not reconstruct the reporters' unavailable historical world settings.
+
 ## PvP mode
 
 The shipped `world.json` turns `PvpMode` off, as OSRS has none of it: no `::presets` or `::kits`,

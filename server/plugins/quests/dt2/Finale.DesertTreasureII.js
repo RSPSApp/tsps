@@ -117,7 +117,10 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const BANDIT_FIRST_TIME = "first-time-speaking", BANDIT_STANDARD = "standard-dialogue";
   const BANDIT_MET_LINE = "Indeed.";
   const BANDIT_LAMP_CONDITIONS = new Set(["UUYlO3", "czT0FW"]), BANDIT_LAMP_HANDOUTS = new Set(["v4Qwiy", "9A4bvb"]);
-  const BANDIT_RING_NOT_GIVEN = "Aq6SKx", BANDIT_SHOP_STEP = "zNvs5S";
+  const BANDIT_RING_NOT_GIVEN = "Aq6SKx", BANDIT_RING_HANDOUT = "rD9gb-", BANDIT_SHOP_STEP = "zNvs5S";
+  // Transcript (Mysterious Bandit): a player who "did not receive a ring of shadows after completing
+  // Desert Treasure II" asks him for it. Here that is a completion with no room for the ring.
+  const RING_OWED = "desert-treasure-ii:ring-owed";
   const BANDIT_SHOP_ID = 1950, RING_PRICE = 75000, RING_SHOP_RESTOCK_TICKS = 1;
   const BANDIT_MULTINPC = 12412; // dt2_vault_bandit: transforms [-1, 12347, -1] on 15151 (cache)
 
@@ -131,6 +134,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   api.persistAttribute?.(LAMPS_USED, 0);
   api.persistAttribute?.(BANDIT_VISIBLE, false);
   api.persistAttribute?.(BANDIT_MET, false);
+  api.persistAttribute?.(RING_OWED, false);
 
   const scenes = new WeakMap(); // player -> the scene playing (knockout, altar, betrayal ...)
   const fightLocs = new WeakMap(); // player -> the owner-only locs of the Figure's fight
@@ -1025,13 +1029,15 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   /** His first talk until its menu has opened once, then the standard one ("historical" predates his shop). */
   function selectBanditVariant({ player, npcId }) {
     if (!player || !isBandit(npcId)) return null;
+    // Only his first talk has "Azzanadra offered me a ring..." (transcript): it stays his talk
+    // until an owed ring is handed over.
+    if (player.getAttribute(RING_OWED) === true) return BANDIT_FIRST_TIME;
     return player.getAttribute(BANDIT_MET) === true ? BANDIT_STANDARD : BANDIT_FIRST_TIME;
   }
   function resolveBanditCondition({ player, npcId, stepId }) {
     if (!player || !isBandit(npcId)) return null;
     if (BANDIT_LAMP_CONDITIONS.has(stepId)) return lampsOwed(player) > 0;
-    // Completion always hands the ring over here (rewardFinalQuest), so there is none to collect.
-    if (stepId === BANDIT_RING_NOT_GIVEN) return false;
+    if (stepId === BANDIT_RING_NOT_GIVEN) return player.getAttribute(RING_OWED) === true;
     return null;
   }
   function banditLine(event) {
@@ -1046,9 +1052,23 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     const p = event?.player;
     if (!p || !isBandit(event.npcId)) return;
     if (BANDIT_LAMP_HANDOUTS.has(event.stepId)) {
-      const lamps = Math.min(lampsOwed(p), p.getInventory().getFreeSlots?.() ?? 0);
+      // An owed ring keeps a slot for itself: his lamps come first in the talk.
+      const room = (p.getInventory().getFreeSlots?.() ?? 0) - (p.getAttribute(RING_OWED) === true ? 1 : 0);
+      const lamps = Math.min(lampsOwed(p), Math.max(0, room));
       if (lamps > 0) p.getInventory().adds(I.ANCIENT_LAMP, lamps);
       event.handled = true;
+      return;
+    }
+    if (event.stepId === BANDIT_RING_HANDOUT) {
+      if (p.getAttribute(RING_OWED) !== true) { event.handled = true; return; }
+      if ((p.getInventory().getFreeSlots?.() ?? 0) < 1) {
+        p.sendMessage("You don't have enough inventory space.");
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      p.getInventory().adds(I.RING_OF_SHADOWS_UNCHARGED_, 1);
+      p.setAttribute(RING_OWED, false);
       return;
     }
     if (event.stepId === BANDIT_SHOP_STEP) {
@@ -1150,8 +1170,11 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   api.onGroundItemPickup(medallionPickup);
   api.registerArea(new StaticChamberArea([new core.Boundary(3264, 3319, 6400, 6463, 0)]));
 
+  /** Completion had no room for the ring of shadows: the Mysterious Bandit hands it over later. */
+  function markRingOwed(p) { p.setAttribute(RING_OWED, true); }
+
   return {
-    startKnockout, startBetrayal, handleObject, handleGateToggle, processCell, leaveCell, figurePrays,
+    markRingOwed, startKnockout, startBetrayal, handleObject, handleGateToggle, processCell, leaveCell, figurePrays,
     figureDefeated, wightsDefeated, handleLogin, handleLogout, handleDeath, resumeHornRoom: climbVaultSteps, rubLamp, syncVarbits, leaveHornRoom, inScene, lockpicking, placeFightLocs, clearFightLocs,
   };
 };

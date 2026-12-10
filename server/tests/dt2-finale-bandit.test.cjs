@@ -103,9 +103,37 @@ test("lamps not used and not held are owed, and he hands them over", () => {
   assert.equal(f.condition(legacy, "UUYlO3"), false);
 });
 
-test("the ring is always handed over at completion, so his 'Azzanadra offered me a ring...' stays hidden", () => {
+test("'Azzanadra offered me a ring...' shows only when completion had no room for the ring, and he hands it over", () => {
   const f = finale();
-  assert.equal(f.condition(player(), "Aq6SKx"), false);
+  const p = player();
+  assert.equal(f.condition(p, "Aq6SKx"), false, "a ring received at completion leaves the option hidden");
+  p.setAttribute("desert-treasure-ii:ring-owed", true);
+  assert.equal(f.condition(p, "Aq6SKx"), true);
+  const handout = { player: p, npcId: BANDIT, stepId: "rD9gb-", kind: "message", handled: false };
+  f.emit("npc-dialogue:action", handout);
+  assert.equal(handout.handled, false, "the transcript's own line still shows");
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.RING_OF_SHADOWS_UNCHARGED_), 1);
+  assert.equal(f.condition(p, "Aq6SKx"), false, "handed over once");
+});
+
+test("an owed ring keeps his first talk, keeps a slot from the lamps, and a full pack ends the chat", () => {
+  const f = finale();
+  const p = player();
+  const line = { player: p, npcId: BANDIT, text: "Indeed." };
+  f.emit("npc-dialogue:line", line);
+  line.after();
+  p.setAttribute("desert-treasure-ii:ring-owed", true);
+  assert.equal(f.variant(p), "first-time-speaking", "only his first talk offers the ring");
+  const inventory = p.getInventory();
+  while ((inventory.getFreeSlots?.() ?? 0) > 1) inventory.adds(core.ItemIdentifiers.LOGS, 1);
+  p.setAttribute(f.attrs.REWARD_LAMP_USED, false);
+  f.emit("npc-dialogue:action", { player: p, npcId: BANDIT, stepId: "v4Qwiy" });
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.ANCIENT_LAMP), 0, "the last slot is the ring's");
+  inventory.adds(core.ItemIdentifiers.LOGS, 1);
+  const refused = { player: p, npcId: BANDIT, stepId: "rD9gb-", kind: "message", handled: false };
+  f.emit("npc-dialogue:action", refused);
+  assert.equal(refused.end, true);
+  assert.equal(f.condition(p, "Aq6SKx"), true, "still owed");
 });
 
 test("Azzanadra counts a banked ring of visibility as brought", () => {

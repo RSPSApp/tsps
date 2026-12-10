@@ -432,8 +432,6 @@ class Fight {
     this.clearTentacles();
     Specials.clear(this);
     this.sanity = 100;
-    if (this.shadow)
-      this.fadeOutOfShadow();
     Common.sync(this);
   }
   fadeOutOfShadow() {
@@ -541,6 +539,10 @@ function onDeath({ npc }) {
   if (!fight.over || fight.stopped || fight.session.ended || fight.wonAlready)
     return;
   fight.wonAlready = true;
+  // The fade out of the Shadow Realm comes with the kill count, after the death animation, not on the
+  // lethal hit (1703: last hit 16244, fade and count 16251; 3281: 2754, 2759).
+  if (fight.shadow)
+    fight.fadeOutOfShadow();
   const player = fight.player;
   const ticks = fight.elapsedTicks;
   if (fight.awakened)

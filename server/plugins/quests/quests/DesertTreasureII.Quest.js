@@ -2338,7 +2338,8 @@ module.exports = function registerDesertTreasureII(api) {
     }
     // rsprox 1703 gives ring_of_shadows_uncharged (28329).
     if (wornVisibility) equipment.set(ringSlot, new api.core.Item(I.RING_OF_SHADOWS_UNCHARGED_, 1)).refreshItems();
-    else inventory.adds(I.RING_OF_SHADOWS_UNCHARGED_, 1);
+    else if ((inventory.getFreeSlots?.() ?? 1) > 0) inventory.adds(I.RING_OF_SHADOWS_UNCHARGED_, 1);
+    else finale.markRingOwed(p); // a full pack: the Mysterious Bandit hands it over (Finale)
     // Wiki (Mysterious Bandit): lamps with no room at completion are claimed from him later
     // (dt2/Finale.DesertTreasureII.js counts what is neither used nor held as owed).
     for (let i = 0; i < 3; i++) {
@@ -2887,9 +2888,18 @@ module.exports = function registerDesertTreasureII(api) {
       nextTicks(p, 2, () => {
         ghorrock.fadeIn(p, 0, 50, GHORROCK_FADE_OPACITY);
         const at = area.tile(CELL_DOOR[0] - 2872, CELL_DOOR[1] - 6336, 2);
-        const door = (api.core.ObjectManager.objectsAt?.(at) ?? []).find(object => object.getId() === 49120);
-        if (door) ghorrock.passGate(p, area, door);
-        nextTicks(p, 1, () => talk(p, N.ASSASSIN_7, "duke-sucellus-of-the-sixth-legion-escaping-the-prison-cell"));
+        // The door is the instance's copied map loc, which ObjectManager.objectsAt (runtime locs only)
+        // never returns; MapObjects.getObjectsAt reads the area's template locs.
+        const door = api.core.MapObjects.getObjectsAt(at, area).find(object => object.getId() === 49120);
+        const out = door ? ghorrock.passGate(p, area, door) : null;
+        // 1703 [9101-9103]: the player walks out through the door and the Assassin speaks once they
+        // are through; starting the chat earlier would cancel the walk and leave them in the cell.
+        const speak = (left) => nextTicks(p, 1, () => {
+          const here = p.getLocation();
+          if (out && left > 0 && (here.getX() !== out.getX() || here.getY() !== out.getY())) return speak(left - 1);
+          talk(p, N.ASSASSIN_7, "duke-sucellus-of-the-sixth-legion-escaping-the-prison-cell");
+        });
+        speak(4);
       });
     });
   }
@@ -6529,6 +6539,13 @@ module.exports = function registerDesertTreasureII(api) {
     nextTicks(killer, 1, () => {
       if (!npc.isRegistered?.()) return void defeatTempleKasonde(killer, owned, npc.getLocation?.());
       npc.setNpcTransformationId?.(N.KASONDE_9);
+      // Turned, he is beaten: without this the new form falls back to its default melee and keeps
+      // hitting the player, closing his "No... Not like this..." talk.
+      npc.setFlag?.("combat:no-retaliate", true);
+      npc.getCombat?.()?.reset?.();
+      npc.getCombat?.()?.getHitQueue?.()?.clear?.();
+      npc.setMobileInteraction?.(null);
+      killer.getCombat?.()?.reset?.();
       npc.setHitpointsLocked?.(false);
       npc.setHitpoints?.(Math.max(1, npc.getMaxHitpoints?.() ?? 1));
       npc.performAnimation?.(new api.core.Animation(KASONDE_DEFEATED_ANIM));

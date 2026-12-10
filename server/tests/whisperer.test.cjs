@@ -516,11 +516,14 @@ test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm
     const queued = [];
     t.mock.method(Common, 'later', (ticks, action) => queued.push([ticks, action]));
     f.fight.finish();
-    assert.deepEqual(scripts, [[1833, 0, 255, 0, 0, 20]]);
+    assert.deepEqual(scripts, [], 'no fade on the lethal hit: live fades with the kill count (1703 16244 -> 16251)');
+    const { onDeath } = require('../plugins/bosses/whisperer/Fight.Whisperer');
+    try { onDeath({ npc: f.fight.boss }); } catch { /* the fixture lacks the reward plumbing after the fade */ }
+    assert.deepEqual(scripts[0], [1833, 0, 255, 0, 0, 20]);
     assert.ok(sounds.includes(3963));
     assert.equal(f.fight.shadow, true, 'still in the Shadow Realm behind the fade');
     assert.equal(f.player.getLocation().getX(), shadowX);
-    const [ticks, action] = queued.at(-1) ?? [];
+    const [ticks, action] = queued.find(([after]) => after === 1) ?? [];
     assert.equal(ticks, 1);
     action();
     assert.equal(f.fight.shadow, false);

@@ -100,6 +100,21 @@ Newest first.
   crevice fade-in (+2, live +3), firecrackers (2 ticks, live 11) and defence end (one fade, live
   two); Scar passage 49410 and the notebook's Read (interface 392); the Figure's vault-door trigger
   (click or nearness, one run can't say); Smith restarting the wights after a death (uncaptured).
+- **fixed** (2026-12-10, in-game check) Four faults found by playing the fixes: the beaten
+  Kasonde kept attacking once turned (12264), closing his talk; the Whisperer's kill fade came on
+  the lethal hit, not with the kill count (1703 [16244] -> [16251]); the Sucellus cell door was
+  looked up among runtime locs only, so the escape never opened it and the Assassin's chat left
+  the player in the cell ([9101]-[9104]); and a full pack at completion lost the ring of shadows.
+  It is now owed: the Mysterious Bandit keeps his first talk ("Azzanadra offered me a ring...")
+  until he hands it over, his lamps leave it a slot, and a full pack ends the chat.
+- **open** (2026-12-10, in-game check) Not fixed: the cell escape crosses the door at run speed
+  (live walks, two ticks); ground items on solid scenery in Lassar (blocker schematic on barrel
+  47966, red key on crate 48159, green key at 2581,6387) can't be taken ("I can't reach that!",
+  core `MovementQueue.reachedGroundItem` since a8352cfbef); the Stranglewood temple guard at local
+  5,29 can't be reached, and the temple has no way out after the serum; the ruins cutscene
+  stopped after "Ah..." twice with a Strangled and a random event nearby; vault door 49507 answers
+  "I can't reach that!" (the capture clicks 49508); aftermath lines show speaker "null" after the
+  scene changes; the quest Leviathan kill counts for Leviathan combat achievements.
 - **open** (2026-12-10) Transcript data, for osrsreboxed-db: Elissa's "Sorry I need to go." (live
   "Sorry, I need to go."); Azzanadra's ring line (live "Allow me to grant you an upgraded
   version..."); a Smith line in the finale reads differently in 1703; the Mysterious Bandit's
@@ -257,6 +272,24 @@ Newest first.
 - **fixed** The Ancient Vault rendered as void in the middle (only plane 1 of its map was copied). Fixed in #1666.
 
 ## Runs
+
+### 2026-12-10 · agent · claude-opus-5-5 · in-game check of the parity fixes
+
+- **Start:** one set of accounts per part, each after `::master`, the prerequisite quests by
+  `::quest ... complete` and `::quest desert treasure ii 7` (finale accounts from 11, post-quest
+  accounts from `complete`). No save edits. Aids: `::tele` for long trips, `::infhp`,
+  `set_npc_hitpoints`, `::item` for medallions, keys and the fragment, `::noclip` once at the
+  temple guard.
+- **Result:** opening, Stranglewood, Scar, Ghorrock, Lassar, Whisperer and finale fixes play as
+  described, after the four faults above were fixed and replayed. House ambush played for real:
+  two medallions placed (dt2 54, 66), the second vault-door meeting, a bought house; Build mode
+  entry shows nothing, home entry gives "Welcome home, ..." 2 ticks in (dt2 66 -> 68, 15176 2),
+  re-entry "I'm still here, ...". Owed ring: full pack refused and chat ends, one free slot with
+  lamps owed gives 28329 and keeps the slot.
+- **Checks:** `quest-plugins.test.cjs` DT2 tests 71/71; `dt2-*`, `whisperer` (111) and
+  `ring-of-shadows` (14) pass.
+- **Not checked:** the safe-spot accuracy effect at the Scar, letter text, music and animation
+  effects by eye (no client).
 
 ### 2026-12-10 · agent · claude-opus-5-5 · source review, no run
 

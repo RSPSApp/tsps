@@ -4163,7 +4163,8 @@
             "Main 281766303 (2 November 2026): #1837 fixes early-game quest progression/interaction reports.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4234 Settings: camera shake effects follow the combat and atmospheric camera shake settings. #4159 Music: play the Wiki's music areas tile by tile.",
             "2026-11-24, main 74609edfe: The scene's chatbox closes when a fight ends without a banishment (https://github.com/RSPSApp/tsps/pull/5812), and the start and completion chat links follow the chatbox background (https://github.com/RSPSApp/tsps/pull/5548). Verified by docs/quests/demon-slayer/README.md, server/tests/demon-shield-parity.test.cjs and server/tests/quest-chat-link-colour.test.cjs. All tasks were already done; no status change.",
-            "2026-12-08: Partial Refs #5610: Aris's canonical post-quest two-lamp claim/reclaim uses merged source199, guarded receive T1i72z and a persisted two-use count; full inventory and suppressed-XP completions preserve entitlement. See docs/demon-slayer.md. Other retroactive/NPC XP claims remain open; no quest status change."
+            "2026-12-08: Partial Refs #5610: Aris's canonical post-quest two-lamp claim/reclaim uses merged source199, guarded receive T1i72z and a persisted two-use count; full inventory and suppressed-XP completions preserve entitlement. See docs/demon-slayer.md. Other retroactive/NPC XP claims remain open; no quest status change.",
+            "2026-12-10: #7649 Sir Prysin reclaim selects Darklight for 1,000 coins after Shadow of the Storm, preserving pre-quest Silverlight for 500. Current family ownership includes stored Arclight/Emberlight via the STASH owner; live receipt guards and canonical-menu/accepted-storage regressions cover retry and duplication boundaries. No quest task status change; see docs/demon-slayer.md."
           ],
           "taskDetails": [
             {

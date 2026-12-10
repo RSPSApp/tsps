@@ -222,3 +222,163 @@ test("Evil Dave on a full inventory says to free a space, and hands it over afte
   await talkDave(t, f);
   assert.equal(f.inv.getAmount(I.DEMONIC_SIGIL), 1, "with room he hands it over");
 });
+
+// Sir Prysin's ordinary canonical lost/borrow/pay menu, not a synthetic receive event.
+async function prysin(t, { shadow = 130, coins = 1000, owned, storage = 'inventory', full = false } = {}) {
+  core.RegionManager.loadMapFiles(3204, 3472);
+  const f = actor(t, shadow, [3204, 3472, 0]);
+  QuestRuntime.getRegisteredQuests().find(q => q.key === 'demon_slayer').setStage(f.p, 30);
+  f.inv.adds(I.COINS, coins);
+  if (owned) {
+    if (storage === 'bank') { f.p.getBanks()[0] = new core.Bank(f.p).resetItems(); f.p.getBanks()[0].adds(owned, 1); }
+    else if (storage === 'equipment') f.p.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(owned, 1));
+    else f.inv.adds(owned, 1);
+  }
+  if (full) while (!f.inv.isFull()) f.inv.adds(I.LOGS, 1);
+  const npc = core.NPC.create(core.NpcIdentifiers.SIR_PRYSIN, new core.Location(3205, 3472, 0));
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  f.npc = npc;
+  f.talk = async (beforeReceipt) => {
+    await send(f, { type: 'npc_option', index: npc.getIndex(), clickType: 1 });
+    ticks(f, 3);
+    const seen = [];
+    for (let i = 0; i < 30; i++) {
+      const menu = core.MultiChatboxPrompt.getPending(f.p);
+      if (menu) {
+        const label = ["Yes, although I'm afraid I've lost Silverlight.", 'Is there any chance of me borrowing it again?', "Ok, I'll pay."].find(x => menu.options.includes(x));
+        assert.ok(label, `canonical Prysin menu ${JSON.stringify(menu.options)}`);
+        await send(f, { type: 'dialogue_continue', widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: menu.options.indexOf(label) + 1 });
+      } else {
+        const current = f.p.getDialogueManager().getCurrent();
+        if (!current) break;
+        const text = current.getText?.();
+        const line = Array.isArray(text) ? text.join(' ') : String(text ?? '');
+        seen.push(line);
+        if (line.includes('May you make good use of it.') && beforeReceipt) beforeReceipt(f);
+        const group = f.p.getPacketSender().getChatboxGroupId();
+        await send(f, { type: 'dialogue_continue', widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : 0), childIndex: -1 });
+      }
+      ticks(f, 1);
+    }
+    return seen;
+  };
+  return f;
+}
+
+test('Sir Prysin replaces post-Shadow Darklight for 1000 through the canonical menu', async t => {
+  const f = await prysin(t);
+  const lines = await f.talk();
+  assert.ok(lines.some(x => x.includes('1000 gold pieces')));
+  assert.equal(f.inv.getAmount(I.DARKLIGHT), 1);
+  assert.equal(f.inv.getAmount(I.SILVERLIGHT), 0);
+  assert.equal(f.inv.getAmount(I.COINS), 0);
+});
+
+test('Sir Prysin preserves pre-Shadow 500-coin Silverlight and refuses post-Shadow lower funds', async t => {
+  const before = await prysin(t, { shadow: 0, coins: 500 });
+  await before.talk();
+  assert.equal(before.inv.getAmount(I.SILVERLIGHT), 1);
+  assert.equal(before.inv.getAmount(I.DARKLIGHT), 0);
+  assert.equal(before.inv.getAmount(I.COINS), 0);
+  for (const coins of [0, 499, 500, 999]) {
+    const f = await prysin(t, { coins });
+    const lines = await f.talk();
+    assert.ok(lines.some(x => x.includes("don't have that much money")), `${coins}: canonical insufficient-funds branch`);
+    assert.equal(f.inv.getAmount(I.COINS), coins);
+    assert.equal(f.inv.getAmount(I.DARKLIGHT), 0);
+    assert.equal(f.inv.getAmount(I.SILVERLIGHT), 0);
+  }
+});
+
+test('Sir Prysin refuses a full bag then allows retry without losing coins', async t => {
+  const f = await prysin(t, { full: true });
+  await f.talk();
+  assert.equal(f.inv.getAmount(I.COINS), 1000);
+  assert.equal(f.inv.getAmount(I.DARKLIGHT), 0);
+  f.inv.deleteNumber(I.LOGS, 1);
+  await f.talk();
+  assert.equal(f.inv.getAmount(I.DARKLIGHT), 1);
+  assert.equal(f.inv.getAmount(I.COINS), 0);
+});
+
+test('Sir Prysin does not sell another sword owned in inventory, equipment or bank', async t => {
+  for (const owned of [I.SILVERLIGHT, I.SILVERLIGHT_2, I.DARKLIGHT, I.ARCLIGHT, I.ARCLIGHT_INACTIVE_, I.EMBERLIGHT]) {
+    for (const storage of ['inventory', 'equipment', 'bank']) {
+      const f = await prysin(t, { owned, storage });
+      await f.talk();
+      assert.equal(f.inv.getAmount(I.COINS), 1000, `${owned}/${storage}: no fee`);
+      assert.equal(f.inv.getAmount(I.DARKLIGHT), owned === I.DARKLIGHT && storage === 'inventory' ? 1 : 0, `${owned}/${storage}: no copy`);
+    }
+  }
+});
+
+test('Sir Prysin rechecks live receipt funds, quest, actor and ownership and permits a genuinely lost replacement', async t => {
+  const cases = [
+    f => f.inv.deleteNumber(I.COINS, 1),
+    f => QuestRuntime.getRegisteredQuests().find(q => q.key === 'demon_slayer').setStage(f.p, 29),
+    f => f.p.setRegistered(false),
+    f => f.p.setLocation(new core.Location(3222, 3218, 0)),
+    f => f.npc.setRegistered(false),
+    f => f.npc.setHitpoints(0),
+    f => f.inv.adds(I.ARCLIGHT, 1),
+    f => { while (!f.inv.isFull()) f.inv.adds(I.LOGS, 1); },
+  ];
+  for (const change of cases) {
+    const f = await prysin(t);
+    await f.talk(change);
+    assert.equal(f.inv.getAmount(I.DARKLIGHT), 0, 'stale eligibility cannot pay/grant');
+    assert.ok(f.inv.getAmount(I.COINS) >= 999, 'no receipt charge');
+  }
+  const f = await prysin(t, { coins: 2000 });
+  await f.talk();
+  await f.talk();
+  assert.equal(f.inv.getAmount(I.DARKLIGHT), 1, 'repeat menu cannot duplicate');
+  assert.equal(f.inv.getAmount(I.COINS), 1000);
+  f.inv.deleteNumber(I.DARKLIGHT, 1); // Actual absence may be a legitimate drop/trade/loss; no entitlement history.
+  await f.talk();
+  assert.equal(f.inv.getAmount(I.DARKLIGHT), 1);
+  assert.equal(f.inv.getAmount(I.COINS), 0);
+});
+
+test('Sir Prysin respects an upgrade deposited by the actual accepted master STASH producer, and loss after withdrawal permits reclaim', async t => {
+  const Stash = require('../plugins/treasuretrails/trails/Stash.TreasureTrails');
+  const locId = 29052;
+  const unit = Stash.stashes().get(locId);
+  assert.ok(unit, 'actual cache master outfit unit');
+  for (const weapon of [I.ARCLIGHT, I.ARCLIGHT_INACTIVE_, I.EMBERLIGHT]) {
+    const f = await prysin(t);
+    // Prepared built-unit entitlement. Item ownership below is earned by the real accepted deposit.
+    f.p.setAttribute(Stash.BUILT_ATTRIBUTE, [locId]);
+    const empty = { player: f.p, itemIds: [weapon], contains: false };
+    PM.emitCustomEvent('treasure-trails:stash-contains-any', empty);
+    assert.equal(empty.contains, false, 'built-empty unit owns no weapon');
+    assert.equal(f.p.getAttribute(Stash.STORED_ATTRIBUTE), undefined, 'query does not create storage');
+    for (const req of unit.step.equipment) {
+      if (req.emptySlot != null) continue;
+      const id = req.group === 53 ? weapon : req.group === 23 ? I.AMULET_OF_THE_DAMNED : req.anyOf?.[0];
+      assert.ok(id, `outfit requirement ${JSON.stringify(req)}`);
+      f.inv.adds(id, 1);
+    }
+    Stash.interact({ player: f.p, objectId: locId, handled: false });
+    assert.ok(f.p.getAttribute(Stash.STORED_ATTRIBUTE)?.[locId]?.includes(weapon), 'accepted stored weapon, not merely built flag');
+    assert.equal(f.inv.getAmount(weapon), 0);
+    const before = JSON.stringify(f.p.getAttribute(Stash.STORED_ATTRIBUTE));
+    const other = { player: f.p, itemIds: [I.LOGS], contains: false };
+    PM.emitCustomEvent('treasure-trails:stash-contains-any', other);
+    assert.equal(other.contains, false, 'unrelated stored outfit is not matching ownership');
+    assert.equal(JSON.stringify(f.p.getAttribute(Stash.STORED_ATTRIBUTE)), before, 'query is read-only');
+    await f.talk();
+    assert.equal(f.inv.getAmount(I.DARKLIGHT), 0);
+    assert.equal(f.inv.getAmount(I.COINS), 1000);
+    Stash.interact({ player: f.p, objectId: locId, handled: false });
+    assert.equal(f.p.getAttribute(Stash.STORED_ATTRIBUTE)?.[locId], undefined);
+    assert.equal(f.inv.getAmount(weapon), 1);
+    await f.talk();
+    assert.equal(f.inv.getAmount(I.DARKLIGHT), 0, 'retrieved ownership still prevents copy');
+    f.inv.deleteNumber(weapon, 1);
+    await f.talk();
+    assert.equal(f.inv.getAmount(I.DARKLIGHT), 1, 'no historical entitlement flag');
+    assert.equal(f.inv.getAmount(I.COINS), 0);
+  }
+});

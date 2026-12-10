@@ -39,7 +39,9 @@ function checkParamSpec(name, spec) {
 
 /**
  * Declare a player script. Returns the frozen definition plugins register.
- * `{ id, name, description, members?, params?, setup?, tasks? | run? | tick?, onStart?, onStop?, progress? }`
+ * `{ id, name, description, members?, hidden?, params?, setup?, tasks? | run? | tick?, onStart?, onStop?, progress? }`
+ * `hidden: true` marks a helper that other scripts or plans start by id (ctx.runScript, a plan row): it is left out of
+ * the ::bots Scripts tab and the MCP's list_scripts, but still runs by its id.
  * `progress(server)`, for a script deployed as a routine, given the bot's sdk.server: true when the bot is getting somewhere
  * though it has not moved, gained or lost anything (in a fight, say), so the routine's stall check
  * leaves it running. `setup` is the account a deployed bot starts with (skills, items, bank, quests…), in the format of
@@ -72,6 +74,7 @@ function definePlayerScript(definition) {
   }
   if (tick !== undefined && typeof tick !== "function") fail(`Script ${id}: tick must be a function`);
   if (definition.progress !== undefined && typeof definition.progress !== "function") fail(`Script ${id}: progress must be a function`);
+  if (definition.hidden !== undefined && typeof definition.hidden !== "boolean") fail(`Script ${id}: hidden must be true or false`);
   const entries = Object.entries(params);
   if (entries.length > MAX_PARAMS) fail(`Script ${id} has more than ${MAX_PARAMS} parameters`);
   const schema = Object.freeze(Object.fromEntries(entries.map(([key, spec]) => [key, checkParamSpec(key, spec)])));

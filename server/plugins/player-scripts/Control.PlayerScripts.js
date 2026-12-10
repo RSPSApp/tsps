@@ -79,8 +79,9 @@ function list({ filter } = {}) {
     .sort((a, b) => a.username.localeCompare(b.username));
 }
 
-function scripts() {
-  return [...Host.scripts().values()];
+/** The player scripts offered to people (::bots, ::bot scripts, the panel); hidden helpers only with `all`. */
+function scripts({ all = false } = {}) {
+  return [...Host.scripts().values()].filter((script) => all || script.hidden !== true);
 }
 
 function deploy({ script, params, count = 1, location, setup, names, prefix, source = "control", activity }) {

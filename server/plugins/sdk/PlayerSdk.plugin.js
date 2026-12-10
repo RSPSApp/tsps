@@ -74,7 +74,10 @@ function scripts() {
 }
 
 function answerScripts(event) {
-  event.scripts = [...scripts().values()].map(({ id, name, description, style, params, members, group }) => ({ id, name, description, style, params, members: members === true, group: group ?? null }));
+  // Hidden helper scripts are left out unless the asker wants everything (event.all).
+  event.scripts = [...scripts().values()]
+    .filter((script) => event.all === true || script.hidden !== true)
+    .map(({ id, name, description, style, params, members, group, hidden }) => ({ id, name, description, style, params, members: members === true, group: group ?? null, hidden: hidden === true }));
 }
 
 function answerRunScript(event) {

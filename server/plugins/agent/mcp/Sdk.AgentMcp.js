@@ -63,10 +63,10 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_scripts",
-    "The player scripts plugins register (plugins/player-scripts/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script.",
-    {},
-    async () => {
-      const event = {};
+    "The player scripts plugins register (plugins/player-scripts/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script. Helper scripts marked hidden are left out unless includeHidden is set (they still run by id).",
+    { includeHidden: z.boolean().default(false) },
+    async ({ includeHidden }) => {
+      const event = { all: includeHidden };
       emit("sdk:scripts", event);
       return event.scripts ?? [];
     },

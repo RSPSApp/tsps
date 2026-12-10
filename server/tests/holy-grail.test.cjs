@@ -647,9 +647,14 @@ test('the crone appears as her first line opens, walks to the player and stays o
   // Ticks 741-745: north, north, north-west, north.
   assert.deepEqual(npc.steps, [[2851, 3344], [2850, 3346]]);
 
-  // Her later lines, and the "Wait!" talk (tick 768), add no second crone.
+  // Her later lines, and the "Wait!" talk (tick 768), add no second crone; the player turns to her
+  // where she stands now, and she to the player.
+  let facedPlayer = null;
+  npc.setPositionToFace = (tile) => { facedPlayer = [tile.getX(), tile.getY()]; };
   h.emit('npc-dialogue:line', { npcId: N.HIGH_PRIEST, text: 'Wait!', step: crone }).before();
   assert.equal(h.spawned.length, 1);
+  assert.equal(p.faced.length, 2);
+  assert.deepEqual(facedPlayer, [2850, 3347]);
 
   // Ours: she goes once the player is out of view of her.
   tick(10);
@@ -659,6 +664,18 @@ test('the crone appears as her first line opens, walks to the player and stays o
   assert.deepEqual(h.removed, [npc]);
   h.emit('npc-dialogue:line', { npcId: N.HIGH_PRIEST, text: first, step: crone }).before();
   assert.equal(h.spawned.length, 2, 'a new talk brings her back');
+});
+
+test('the crone walks beside the player, not onto the priest', () => {
+  const h = harness();
+  h.quest.setStage(h.player, 3);
+  h.player.setLocation(2851, 3350);
+  const priest = { getLocation: () => new core.Location(2851, 3349, 0) };
+  h.emit('npc-dialogue:line', { npcId: N.HIGH_PRIEST, text: 'Wait!', step: { speaker: 'Crone' }, npc: priest }).before();
+  tick();
+  const target = h.spawned[0].steps.at(-1);
+  assert.notDeepEqual(target, [2851, 3349], 'the priest stands there');
+  assert.ok(Math.abs(target[0] - 2851) <= 1 && Math.abs(target[1] - 3350) <= 1, `beside the player: ${target}`);
 });
 
 test('the crone goes on logout', () => {
@@ -698,10 +715,10 @@ test('the Black Knight Titan never leaves his tile and is back 5 ticks after rem
   const respawned = titan.clone();
   h.emit('npc:added', { npc: respawned });
   assert.equal(respawned.getMovementQueue().getMobility().canMove(), false);
-  // Nightmare Zone's Titan shares his form and is left alone.
-  const dream = core.NPC.create(N.BLACK_KNIGHT_TITAN, new core.Location(2275, 4695, 0));
-  h.emit('npc:added', { npc: dream });
-  assert.equal(dream.getMovementQueue().getMobility().canMove(), true);
+  // Other NPCs are left alone.
+  const peasant = core.NPC.create(N.PEASANT, new core.Location(2787, 4722, 0));
+  h.emit('npc:added', { npc: peasant });
+  assert.equal(peasant.getMovementQueue().getMobility().canMove(), true);
   // Wiki respawn 5 (the capture: removed tick 2390, added 2394).
   assert.equal(core.NpcDefinition.forId(N.BLACK_KNIGHT_TITAN).getRespawn(), 5);
 });

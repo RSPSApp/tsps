@@ -453,9 +453,17 @@ module.exports = function registerHolyGrailQuest(api) {
     // Tick 740: she is added as her first line opens, not when the option is picked.
     if (HIGH_PRIEST_NPC_IDS.has(npcId) && request.step?.speaker === "Crone") {
       const shown = request.before;
+      const priest = request.npc ?? null;
       request.before = () => {
         shown?.();
-        showCrone(player);
+        const known = croneByPlayer.has(player);
+        const crone = showCrone(player, priest);
+        // The player turns to her on each of her lines (ticks 740, 742, 755, 768); once she has
+        // walked over she faces the player too (from tick 755).
+        if (known && crone) {
+          player.setPositionToFace(crone.getLocation());
+          crone.setPositionToFace?.(player.getLocation());
+        }
       };
     }
     if (STAGE_LINES.has(text)) {
@@ -841,12 +849,11 @@ module.exports = function registerHolyGrailQuest(api) {
 
   /**
    * Wiki: "He does not move from his tile." The capture's Titan stays idle on 2791,4722 while the
-   * player steps away and back (tick 2387). Rooted on every add, so a respawned copy is too;
-   * scoped to the Fisher Realm, as Nightmare Zone shares his form.
+   * player steps away and back (tick 2387). Rooted on every add, so a respawned copy is too
+   * (Nightmare Zone's Titans are other ids).
    */
   function rootTitan({ npc }) {
     if (npc?.getId?.() !== BLACK_KNIGHT_TITAN_NPC_ID) return;
-    if (!inBounds(npc.getSpawnPosition?.() ?? npc.getLocation(), WITHERED_REALM_BOUNDS)) return;
     npc.getMovementQueue().reset().setBlockMovement(true);
   }
 
@@ -935,10 +942,11 @@ module.exports = function registerHolyGrailQuest(api) {
 
   /**
    * Tick 740: added at 2851,3342 facing south as her first line opens. Ticks 741-745: north, north,
-   * north-west, north, to the tile south of the player (2850,3346 beside 2850,3347). One per player:
-   * the capture's later "Wait!" talk (tick 768) adds none.
+   * north-west, north, to the tile south of the player (2850,3346 beside 2850,3347); ours steps on
+   * consecutive ticks, where live pauses at 742. One per player: the capture's later "Wait!" talk
+   * (tick 768) adds none.
    */
-  function showCrone(player) {
+  function showCrone(player, priest = null) {
     if (croneByPlayer.has(player)) return croneByPlayer.get(player);
     const npc = api.spawnNpc({
       id: CRONE_NPC_ID,
@@ -953,27 +961,41 @@ module.exports = function registerHolyGrailQuest(api) {
     // Tick 740: the player turns to her as she appears.
     player.setPositionToFace(toLocation(CRONE_SPAWN_TILE));
     // She steps from the tick after her add, as live.
-    api.core.TaskManager.submit(new api.core.CountdownTask(null, 1, () => walkCroneToPlayer(player, npc)));
+    api.core.TaskManager.submit(new api.core.CountdownTask(null, 1, () => walkCroneToPlayer(player, npc, priest)));
     watchCrone(player, npc);
     return npc;
   }
 
-  /** The two legs live walks: straight north, then on to the tile south of the player. */
-  function croneWalk(player) {
+  /** Beside the player, south first as live; ours skips a blocked tile or the priest's. */
+  const CRONE_BESIDE = [[0, -1], [-1, -1], [1, -1], [-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1]];
+
+  function croneTarget(player, priest) {
     const at = coords(player.getLocation());
-    const target = { x: at.x, y: at.y - 1 };
+    const taken = priest?.getLocation ? coords(priest.getLocation()) : null;
+    for (const [dx, dy] of CRONE_BESIDE) {
+      const tile = { x: at.x + dx, y: at.y + dy, z: at.z };
+      if (taken && taken.x === tile.x && taken.y === tile.y) continue;
+      if (api.core.RegionManager?.blocked?.(toLocation(tile), null) === true) continue;
+      return tile;
+    }
+    return { x: at.x, y: at.y - 1, z: at.z };
+  }
+
+  /** The two legs live walks: straight north, then on to the tile beside the player. */
+  function croneWalk(player, priest) {
+    const target = croneTarget(player, priest);
     const legs = [];
     if (target.y - 2 > CRONE_SPAWN_TILE.y) legs.push({ x: CRONE_SPAWN_TILE.x, y: target.y - 2 });
     legs.push(target);
     return legs;
   }
 
-  function walkCroneToPlayer(player, npc) {
+  function walkCroneToPlayer(player, npc, priest) {
     if (croneByPlayer.get(player) !== npc) return;
     if (!within(player.getLocation(), CRONE_SPAWN_TILE, CRONE_VIEW_DISTANCE)) return;
     const movement = npc.getMovementQueue();
     movement.reset();
-    for (const { x, y } of croneWalk(player)) movement.addSteps(new Location(x, y, CRONE_SPAWN_TILE.z));
+    for (const { x, y } of croneWalk(player, priest)) movement.addSteps(new Location(x, y, CRONE_SPAWN_TILE.z));
   }
 
   /** Ours: the capture never shows her leave, so she goes once her player is out of view of her. */

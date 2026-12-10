@@ -93,6 +93,8 @@ function makePlayer() {
     getCombat: () => ({ reset: noop }),
     getLocation: () => location,
     moveTo(next) { moves.push([next.getX(), next.getY(), next.getZ()]); location = next; },
+    faced: [],
+    setPositionToFace(tile) { this.faced.push([tile.getX(), tile.getY()]); },
     sendMessage: (message) => messages.push(message),
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
     setFull(value) { full = value; },
@@ -639,6 +641,7 @@ test('the crone appears as her first line opens, walks to the player and stays o
   assert.equal(npc.definition.face, core.Direction.SOUTH.getId());
   assert.equal(npc.definition.owner, p);
   assert.equal(npc.definition.ownerOnly, true);
+  assert.deepEqual(p.faced, [[2851, 3342]], 'the player turns to her (tick 740)');
   assert.deepEqual(npc.steps, [], 'she steps from the next tick');
   tick();
   // Ticks 741-745: north, north, north-west, north.

@@ -950,6 +950,8 @@ module.exports = function registerHolyGrailQuest(api) {
     });
     if (!npc) return null;
     croneByPlayer.set(player, npc);
+    // Tick 740: the player turns to her as she appears.
+    player.setPositionToFace(toLocation(CRONE_SPAWN_TILE));
     // She steps from the tick after her add, as live.
     api.core.TaskManager.submit(new api.core.CountdownTask(null, 1, () => walkCroneToPlayer(player, npc)));
     watchCrone(player, npc);

@@ -351,7 +351,7 @@ test('both mine exits return to the mine front and preserve exit-stage and entry
       assert.equal(event.handled, true);
       assert.deepEqual(p.moves.at(-1), [3301, 3036, 0]);
       assert.notDeepEqual(p.moves.at(-1), [3279, 3029, 0], 'exit is not the camp-gate landing');
-      assert.equal(stage(h, p), initialStage >= 8 && initialStage < 12 ? Math.max(initialStage, 9) : initialStage);
+      assert.equal(stage(h, p), initialStage);
     }
   }
   for (const objectId of [2675, 2676]) {
@@ -505,6 +505,8 @@ test('the mine guard conversation advances the route and the camp can be left fo
 
   action(h, { player: p, npcId: 4667, stepId: 'jZJCvV' });
   assert.equal(stage(h, p), 8);
+  action(h, { player: p, npcId: 4667, stepId: 'CxRIlB' });
+  assert.equal(stage(h, p), 9, 'the pineapple request, not the mine exit, advances this milestone');
 
   object(h, 'Mine door entrance', 'Open', { player: p, objectId: 2690, handled: false });
   assert.equal(stage(h, p), 9);
@@ -542,6 +544,7 @@ test('Al Shabim, Siad, the chest, the anvil and the feathers build the prototype
   p.items.set(K.HAMMER, 1);
   p.items.set(K.BRONZE_BAR, 2);
   p.items.set(K.FEATHER, 10);
+  authorizeAnvil(h, p);
   const anvil = object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
   assert.equal(anvil.handled, true);
   assert.equal(p.items.get(K.BRONZE_BAR), 1, 'one bronze bar is spent (Wiki)');
@@ -961,6 +964,8 @@ test('the dart tip and the dart can fail, and the dart gives 10 Fletching XP', (
   p.items.set(K.TECHNICAL_PLANS, 1);
   p.items.set(K.HAMMER, 1);
   p.items.set(K.BRONZE_BAR, 1);
+  p.items.set(K.FEATHER, 20);
+  authorizeAnvil(h, p);
   let roll = 0.999;
   t.mock.method(Math, 'random', () => roll);
   object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
@@ -1022,6 +1027,8 @@ test('dart crafting enforces the actual Smithing and Fletching requirements with
   p.items.set(K.TECHNICAL_PLANS, 1);
   p.items.set(K.HAMMER, 1);
   p.items.set(K.BRONZE_BAR, 3);
+  p.items.set(K.FEATHER, 10);
+  authorizeAnvil(h, p);
   p.setSkillLevel(core.Skill.SMITHING, 19);
   h.objectActions.get('An experimental anvil').Use({ player: p, objectId: 2672, handled: false });
   assert.equal(p.items.get(K.BRONZE_BAR), 3, 'low Smithing leaves the bars intact');
@@ -1257,3 +1264,11 @@ test('captain key auto-collection ignores other actors and an unstarted quest', 
     assert.equal(context.handledItemIds.has(core.ItemIdentifiers.METAL_KEY),false);
   }
 });
+
+function authorizeAnvil(h, p) {
+  const event = line(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM,
+    text: "You have the plans and all the items needed. You should be able to complete the item on your own. Please bring me the item when it is finished." });
+  assert.equal(typeof event.after, 'function');
+  event.after();
+  assert.equal(p.getAttribute('the-tourist-trap:tent-permission'), true);
+}

@@ -107,7 +107,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const STAGE_ENTERED_CAMP = 4;
   const STAGE_SLAVE_CLOTHES = 7;
   const STAGE_GUARD_TALKED = 8;
-  const STAGE_LEFT_CAMP = 9;
+  const STAGE_PINEAPPLE_REQUESTED = 9;
   const STAGE_SHABIM_TASK = 10;
   const STAGE_SEARCHED_BOOKCASE = 11;
   const STAGE_HAS_PLANS = 12;
@@ -456,7 +456,9 @@ module.exports = function registerTouristTrapQuest(api) {
     }
     if (MALE_SLAVE_NPC_IDS.has(npcId)) {
       if (hasSlaveClothes(player)) return "inside-the-camp-talking-to-the-male-slave-while-wearing-slave-clothes";
-      if (stage >= STAGE_SLAVE_CLOTHES) return "inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes";
+      if (stage >= STAGE_SLAVE_CLOTHES) return hasDesertClothes(player)
+        ? "inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade"
+        : "inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes";
       if (player.getAttribute(SLAVE_TRADE_OFFERED_ATTRIBUTE)) return "inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade";
       return "inside-the-camp-talking-to-male-slave-by-the-mine-door-entrance";
     }
@@ -484,7 +486,7 @@ module.exports = function registerTouristTrapQuest(api) {
       if (stage >= STAGE_SHABIM_TASK && !held(player, BEDABIN_KEY_ITEM_ID) && stage < STAGE_HAS_PLANS) {
         return "the-quest-for-tenti-s-after-losing-the-bedabin-key";
       }
-      if (stage >= STAGE_SHABIM_TASK || stage >= STAGE_LEFT_CAMP) {
+      if (stage >= STAGE_SHABIM_TASK || stage >= STAGE_PINEAPPLE_REQUESTED) {
         return "the-quest-for-tenti-s-talking-to-al-shabim";
       }
       return "getting-into-the-camp-talking-to-al-shabim-after-accepting-to-kill-al-zaba-bhasim";
@@ -628,7 +630,7 @@ module.exports = function registerTouristTrapQuest(api) {
     // The wink follows the pineapple request, not the player's later choice of exit route.
     if (stepId === GUARD_PINEAPPLE_REQUEST_MESSAGE_ID) {
       if (MINE_GUARD_NPC_IDS.has(npcId) && stageOf(player) >= STAGE_SLAVE_CLOTHES
-        && stageOf(player) < STAGE_LEFT_CAMP) advance(player, STAGE_LEFT_CAMP);
+        && stageOf(player) < STAGE_PINEAPPLE_REQUESTED) advance(player, STAGE_PINEAPPLE_REQUESTED);
       return;
     }
     if (stepId === PINEAPPLE_HANDOVER_MESSAGE_ID) {
@@ -740,12 +742,6 @@ module.exports = function registerTouristTrapQuest(api) {
     if (!CAMP_GATE_IDS.has(objectId)) return false;
     event.handled = true;
     const stage = stageOf(player);
-    if (stage >= STAGE_GUARD_TALKED && stage < STAGE_SHABIM_TASK) {
-      player.sendMessage("You leave the mining camp.");
-      advance(player, STAGE_LEFT_CAMP);
-      moveTo(player, MINING_CAMP_EXIT_TILE);
-      return;
-    }
     if (stage >= STAGE_HAS_PLANS && stage < STAGE_HAS_PINEAPPLE) {
       player.sendMessage("You leave the mining camp.");
       moveTo(player, MINING_CAMP_EXIT_TILE);
@@ -776,7 +772,6 @@ module.exports = function registerTouristTrapQuest(api) {
     event.handled = true;
     if (objectId === 2690 || objectId === 2691) {
       player.sendMessage("You return to the surface.");
-      if (stageOf(player) >= STAGE_GUARD_TALKED && stageOf(player) < STAGE_HAS_PLANS) advance(player, STAGE_LEFT_CAMP);
       moveTo(player, MINE_SURFACE_TILE);
       return;
     }
@@ -898,7 +893,7 @@ module.exports = function registerTouristTrapQuest(api) {
   function hasTentPermission(player) {
     const stage = stageOf(player);
     // Old saves already holding a prototype reached the workbench before this permission was saved.
-    return stage >= STAGE_HAS_PLANS && stage < STAGE_HAS_PINEAPPLE
+    return stage >= STAGE_HAS_PLANS && stage < STAGE_COMPLETE
       && (player.getAttribute(TENT_PERMISSION_ATTRIBUTE) === true || stage >= STAGE_DART_TIP);
   }
 
@@ -945,7 +940,7 @@ module.exports = function registerTouristTrapQuest(api) {
     const { player, objectId } = event;
     if (objectId !== ANVIL_OBJECT_ID) return false;
     event.handled = true;
-    if (stageOf(player) < STAGE_HAS_PLANS || stageOf(player) >= STAGE_HAS_PINEAPPLE) return;
+    if (stageOf(player) < STAGE_HAS_PLANS || stageOf(player) >= STAGE_COMPLETE) return;
     if (!hasTentPermission(player)) {
       player.sendMessage("You need Al Shabim's permission to use the experimental anvil.");
       return;

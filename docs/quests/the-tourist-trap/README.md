@@ -37,8 +37,8 @@ No native playthrough recorded; natural completion pending.
   all combinations of bronze bar, ten feathers and hammer. Finishing the plans conversation
   records tent permission, with a fresh inventory check on continue. The Bedabin guard
   accepts the plans, and the cache's Tent door at (3169,3046,0) walks across the tent wall
-  in both directions. Exit remains available without permission; anvil use is confined to
-  the prototype phase. Bronze-bar-on-anvil and the anvil's Use option both make the tip.
+  in both directions. Exit remains available without permission; anvil use requires permission during
+  the active quest. Bronze-bar-on-anvil and the anvil's Use option both make the tip.
   Source: [OSRS Wiki walkthrough](https://oldschool.runescape.wiki/w/The_Tourist_Trap),
   the imported transcript and active cache placements. Guard acceptance/refusal helper
   messages are explanatory server text, not captured retail wording; no new visual or

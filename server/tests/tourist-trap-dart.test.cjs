@@ -193,10 +193,10 @@ test('tent and anvil reject a player holding plans without permission',async t=>
   f.p.setLocation(new core.Location(3171,3047,0));await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),0);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.BRONZE_BAR),1);
 });
-test('permission does not permit entry without plans or after the pineapple; legacy tip-stage saves can re-enter',async t=>{
+test('permission does not permit entry without plans or after completion; legacy tip-stage saves can re-enter',async t=>{
   const f=tentActor(t,12,3169,3045);supplies(f);f.p.setAttribute(PERMISSION,true);f.p.getInventory().deleteNumber(core.ItemIdentifiers.TECHNICAL_PLANS,1);
   await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
-  supplies(f);quest().setStage(f.p,16);await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
+  supplies(f);quest().setStage(f.p,30);await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
   quest().setStage(f.p,13);f.p.setAttribute(PERMISSION,false);await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3046]);
 });
 test('remote, wrong-plane and movement-blocked tent uses never force a crossing',t=>{
@@ -207,11 +207,11 @@ test('remote, wrong-plane and movement-blocked tent uses never force a crossing'
   f.p.setLocation(new core.Location(3169,3045,0));f.p.getMovementQueue().setBlockMovement(true);PM.emitObjectInteraction(event());tickTent(f,5);assert.deepEqual(pos(f),[3169,3045]);assert.equal(f.p.getMovementQueue().isMovementBlocked(),true);
 });
 
-test('the anvil Use option also works with permission, but cannot make tips after the pineapple',async t=>{
+test('the anvil Use option also works with permission, but cannot make tips after completion',async t=>{
   const f=tentActor(t,12,3171,3047);supplies(f);f.p.setAttribute(PERMISSION,true);t.mock.method(Math,'random',()=>0);
   f.p.getSkillManager().setMaxLevels(core.Skill.SMITHING,99,false);f.p.getSkillManager().setCurrentLevels(core.Skill.SMITHING,99,false);
   await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);assert.equal(quest().getStage(f.p),13);
-  supplies(f);quest().setStage(f.p,16);await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),0);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.BRONZE_BAR),1);
+  supplies(f);quest().setStage(f.p,30);await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),0);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.BRONZE_BAR),1);
 });
 
 test('the male slave introduces himself even when the new player already has desert clothes',async t=>{

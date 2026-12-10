@@ -210,8 +210,9 @@ function swallow(player, spot, target) {
 function placeCrates() {
   const { GameObject, Location, ObjectManager } = common.core();
   for (const spot of common.spotsOfType("drink_crate")) {
-    // Prying Times keeps its own crate (58405) on the grog's tile.
-    if (!spot.location || spot.key === PRYING_TIMES_DRINK) continue;
+    // The Prying Times grog crate is this same loc (rsprox 3455); the quest answers it first
+    // from the key test until it is complete (PryingTimes.Quest.js grogCrateFirst).
+    if (!spot.location) continue;
     ObjectManager.register(new GameObject(LOC_CRATE, new Location(spot.location[0], spot.location[1], 0), 10, 0, null), true);
   }
 }
@@ -255,6 +256,7 @@ module.exports.pryOpen = pryOpen;
 module.exports.drink = drink;
 module.exports.swallow = swallow;
 module.exports.drinks = drinks;
+module.exports.placeCrates = placeCrates;
 module.exports.warningSettingClicked = warningSettingClicked;
 module.exports.NO_WARNING_ATTRIBUTE = NO_WARNING_ATTRIBUTE;
 

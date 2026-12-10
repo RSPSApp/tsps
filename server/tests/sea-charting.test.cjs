@@ -1050,6 +1050,29 @@ test("drinking a crate's drink charts it, with its own lines (rsprox 907)", () =
   leave(player);
 });
 
+test("the Prying Times grog crate is a Pry-open drink crate like the rest (rsprox 3455, #7518)", () => {
+  const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
+  drinkCrate.placeCrates();
+  const [x, y] = common.spotByKey("drink_crate_prying_times").location;
+  assert.deepEqual([x, y], [3013, 2998]);
+  const ids = ObjectManager.objectsAt(new Location(x, y, 0)).map((object) => object.getId());
+  assert.ok(ids.includes(59283), `placed: ${ids}`);
+  assert.ok(!ids.includes(58405));
+  assert.equal(CacheDefinitions.getObject(59283).actions[0], "Pry-open");
+
+  // Once Prying Times is complete it pries like any other crate.
+  const player = captain();
+  try {
+    player.questsDone = new Set(["prying_times"]);
+    player.getInventory().add(new (require("../dist/game/model/Item").Item)(ITEM_CROWBAR, 1), true);
+    const event = crateClick(player, "drink_crate_prying_times");
+    assert.equal(event.handled, true);
+    assert.equal(player.getInventory().getAmount(common.spotByKey("drink_crate_prying_times").item), 1);
+  } finally {
+    leave(player);
+  }
+});
+
 test("Prying Times keeps its stout until the quest is done", () => {
   const player = captain();
   player.questsDone = new Set();

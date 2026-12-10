@@ -1482,10 +1482,13 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     const clue = huntingBaseId(event);
     inspecting.add(player);
     player.performAnimation(new Animation(INSPECT_SEQ));
-    later(player, INSPECT_TICKS, () => {
+    // Keyed on its own object: a cancel of the player's tasks must not leave the guard set.
+    const { CountdownTask, TaskManager } = api.core;
+    TaskManager.submit(new CountdownTask({}, INSPECT_TICKS, () => {
       inspecting.delete(player);
+      if (player.isRegistered?.() === false) return;
       if (questActive(player) && stageOf(player) >= STAGE_FOLLOWING && stageOf(player) < STAGE_ENTERED_BASE) inspectClue(player, clue);
-    });
+    }));
   }
 
   function inspectClue(player, clue) {

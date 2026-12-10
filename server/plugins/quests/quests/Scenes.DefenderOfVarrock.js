@@ -600,8 +600,6 @@ function createScenes(api, ctx) {
 
   // ------------------------------------------------------------------ ends that were not the script's
 
-  const died = new WeakSet();
-
   /** A scene ended some other way (a logout, a death, a teleport out of the base): nothing of it keeps running. */
   function ended(player, scene, logout) {
     if (scene.dov) {
@@ -619,11 +617,10 @@ function createScenes(api, ctx) {
         closeChat(player);
         cutsceneState(player, false);
         Scenes.closeFade(player);
-        // A death has already put the player where they respawn.
-        if (scene.name !== BASE_SCENE && scene.exit && !died.has(player)) player.moveTo(new Location(...scene.exit));
+        // `leftArea`: the player was taken out of the copy (a death's respawn) and stays there.
+        if (scene.name !== BASE_SCENE && scene.exit && !scene.leftArea) player.moveTo(new Location(...scene.exit));
       }
     }
-    died.delete(player);
     if (scene.name === BASE_SCENE) ctx.leftBase(player, logout);
   }
 
@@ -642,7 +639,6 @@ function createScenes(api, ctx) {
   api.onPlayerLogout(loggedOut);
   api.onCustomEvent("player:world-input", protect);
   api.onCustomEvent("interface:close", protect);
-  api.onCustomEvent("player:died", ({ player }) => { if (playing.has(player)) died.add(player); });
 
   return {
     DATA, enterBase, leaveBase, inBase, source, adopt, zombieDied, mist, takeMist, castBase,

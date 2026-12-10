@@ -183,13 +183,7 @@ test('the base is a private copy with its people; a real logout inside saves the
   assert.equal(p.getAttribute(STAGE), 18);
 });
 
-// SUSPECTED PRODUCTION BUG (Scenes.DefenderOfVarrock.js placeBottles/ended): the copy's bottles are static spawns with
-// respawnTimer 4, and ItemOnGroundManager.process gives every removed item that respawns a GroundItemRespawnTask, whether
-// it was taken or deregistered. Deregistering them as the copy ends (`ended`, and PrivateArea.destroy) therefore brings
-// all eight back four ticks later, in a destroyed area nobody can enter, and static spawns never expire: every visit to
-// the base leaves eight ground items (each holding its dead TemplatedInstanceArea) in World.getItems() for good.
-test('the bottles of a copy that has gone do not come back',
-  { todo: 'SUSPECTED PRODUCTION BUG: the copy\'s respawning bottles are re-registered in the destroyed area after every visit' }, (t) => {
+test('the bottles of a copy that has gone do not come back', (t) => {
   const f = actor(t, 18, BIT.ENTERED | BIT.UNLOCKED | BIT.BALCONY_1, LADDER_FOOT), { p } = f;
   const area = enterCopy(f);
   assert.equal(bottlesOf(p).length, 8);
@@ -199,15 +193,7 @@ test('the bottles of a copy that has gone do not come back',
   assert.deepEqual(bottlesOf(p).map(item => xyz(item.getPosition())), [], 'no bottle is left, or comes back, in the copy that is gone');
 });
 
-// SUSPECTED PRODUCTION BUG (DefenderOfVarrock.Quest.js handleClimbRequest -> scenes.leaveBase, with handleBaseEnter):
-// leaving the copy puts the player on the real map's ladder tile, inside BASE_ZONE, and the climb itself is a task that
-// moves them a tick or two later (Ladders.plugin.js climb: only while they still stand on that tile, in the same area).
-// World.process runs the zone hooks right after the click, in the same tick: handleBaseEnter sees a player with the
-// "entered" bit on the real base before stage 28 and opens a new copy on that tile, so the climb finds the player moved
-// and gives up. Before the second balcony's cutscene (28) the ladder cannot be climbed; a full run never tries, since it
-// only climbs at 28, where the base is the real map's.
-test('the ladder leaves the copy for the surface before the second balcony too (stage 18)',
-  { todo: 'SUSPECTED PRODUCTION BUG: the base-zone hook reopens a copy under the climb, so the ladder never climbs before stage 28' }, (t) => {
+test('the ladder leaves the copy for the surface before the second balcony too (stage 18)', (t) => {
   const f = actor(t, 18, BIT.ENTERED | BIT.UNLOCKED | BIT.BALCONY_1, LADDER_FOOT), { p } = f;
   const area = enterCopy(f);
   assert.equal(click(p, ladderOf(area)), true); // Climb-up, handled in the player's part of the tick

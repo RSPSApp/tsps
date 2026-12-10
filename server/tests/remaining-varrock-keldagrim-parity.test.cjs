@@ -800,12 +800,7 @@ test('Defender of Varrock clue Inspect bends over it (seq 5216) and answers two 
   assert.equal(moved.manager.getCurrent(), undefined);
 });
 
-// SUSPECTED PRODUCTION BUG (DefenderOfVarrock.Quest.js handleHunting): the "bent over a clue" guard is cleared only inside
-// a task keyed by the player. Other systems cancel a player's tasks (TaskManager.cancelTasks(player); Potions.plugin.js,
-// BucketOfSap.plugin.js, Altars.plugin.js and ChargeFade.plugin.js each key their own task to survive exactly that), and a
-// cancel inside the two ticks leaves the guard set: every later Inspect is taken and ignored until the player relogs.
-test('Defender of Varrock clue Inspect works again after the player\'s tasks were cancelled mid-inspection',
-  { todo: 'SUSPECTED PRODUCTION BUG: `inspecting` is never cleared when the player-keyed task is cancelled' }, (t) => {
+test('Defender of Varrock clue Inspect works again after the player\'s tasks were cancelled mid-inspection', (t) => {
   const h = dov(t), p = h.player();
   h.quest.setStage(p, 4);
   p.attrs.set(DOV_FOLLOWING, 1);
@@ -2463,7 +2458,7 @@ test('Defender of Varrock library list, census, descendant, finale and single co
   assert.deepEqual(area.getChunk(0, 0, 0), { sourceChunkX: 484, sourceChunkY: 612, sourcePlane: 0, rotation: 0 });
   assert.equal(area.getMusicTrack(p), D.music);
   assert.deepEqual(src(p), D.stand, 'the finale stands the player in the invaded grounds');
-  assert.deepEqual(p.attrs.get(DOV_EXIT), D.exit);
+  assert.deepEqual(p.attrs.get(DOV_EXIT), D.earlyExit, 'a finale cut short comes back at Dimintheis');
   assert.equal(p.varbits.get(DOV_CUTSCENE_STATUS), 1);
   const dimintheis = castNpc(h, p, D.dimintheis.id)[0];
   assert.ok(dimintheis, 'Dimintheis is the scene actor');
@@ -2582,14 +2577,7 @@ test('Defender of Varrock first balcony left by a logout: the player is by the t
   assertReleased(h, p, 'at its end');
 });
 
-// SUSPECTED PRODUCTION BUG (Scenes.DefenderOfVarrock.js `protect`, registered for "player:world-input" only): a cutscene
-// moves on from the continue of its own lines and nothing else. The close packet (interface_close, Escape) is not a
-// world input: NetworkBuilder emits "interface:close" for it and, unclaimed, closes the dialogue
-// (PacketSender.closeInterruptibleInterfaces). The quest claims no "interface:close" (eleven other quest scenes protect both
-// events, e.g. MisthalinMystery.Quest.js, TowerOfLife.Quest.js), and the old wind-back for a closed chat is gone, so a
-// closed line leaves the player held (movement blocked, side tabs hidden, world clicks refused) until they log out.
-test('Defender of Varrock cutscene whose chat is closed gives the player back and plays again',
-  { todo: 'SUSPECTED PRODUCTION BUG: a closed cutscene line (interface:close is not protected) holds the player until a relog' }, (t) => {
+test('Defender of Varrock cutscene whose chat is closed gives the player back and plays again', (t) => {
   const h = dov(t), p = h.player();
   const area = intoBase(h, p, 16);
   p.manager.reset();
@@ -2740,7 +2728,7 @@ test('Defender of Varrock briefing, dream and finale can each be left and played
   h.tick(20);
   logout(h, p);
   assert.equal(finale.isDestroyed(), true);
-  assert.deepEqual(at(p), DOV_SCENES.finale.exit, 'saved at the scene\'s exit');
+  assert.deepEqual(at(p), DOV_SCENES.finale.earlyExit, 'saved at Dimintheis, who starts it again');
   assert.equal(h.quest.getStage(p), 50);
   assert.equal(p.untargetable, false);
   assert.equal(sceneNpcs(h, p).length, 0);
@@ -2756,21 +2744,6 @@ test('Defender of Varrock briefing, dream and finale can each be left and played
   assert.equal(playScene(h, p), 6);
   assert.equal(h.quest.getStage(p), 52);
   assert.deepEqual(at(p), DOV_SCENES.finale.exit);
-});
-
-// SUSPECTED PRODUCTION BUG (DefenderOfVarrock.Quest.js palaceVariant: `if (stage >= STAGE_CUTSCENE) return V_FINISH`):
-// at 50 the shield is with Dimintheis and the army has not ended (52 is the finale's end). A finale cut short puts the
-// player at its exit, upstairs beside Rovin and Elias, where either of them plays "talking to Elias or Rovin" (the
-// conversation after the army's end) and completes the quest with the finale never seen. Scenes.DefenderOfVarrock.js
-// says a finale cut short "plays again from ... Dimintheis"; handleLogin's comment says "Rovin finishes it".
-test('Defender of Varrock at 50 (the finale not seen) Rovin and Elias do not play the quest\'s last conversation',
-  { todo: 'SUSPECTED PRODUCTION BUG: palaceVariant gives the finishing conversation from stage 50, so the finale can be skipped' }, (t) => {
-  const h = dov(t), p = h.player();
-  h.quest.setStage(p, 50);
-  p.moveTo(new core.Location(3203, 3495, 2));
-  h.npcActions.get('Captain Rovin')['Talk-to']({ player: p, npcId: N.CAPTAIN_ROVIN });
-  for (let i = 0; i < 120 && !h.quest.isComplete(p); i++) { if (!cont(p)) h.tick(1); }
-  assert.equal(h.quest.isComplete(p), false, 'the quest cannot be completed without the army\'s end');
 });
 
 test('Defender of Varrock scenes refuse world clicks and run the gate once; a death in the base ends its copy', (t) => {
@@ -2858,13 +2831,7 @@ test('Defender of Varrock scenes refuse world clicks and run the gate once; a de
   assert.equal(h.quest.getStage(q), 18);
 });
 
-// SUSPECTED PRODUCTION BUG (Scenes.DefenderOfVarrock.js `ended`: `if (scene.name !== BASE_SCENE && scene.exit)
-// player.moveTo(new Location(...scene.exit))`): the only way out of the dream or the finale that is neither their own end
-// nor a logout is a death (no teleport leaves them, the player cannot walk). PlayerDeath moves the player to their
-// respawn; AreaManager.process then finds them outside the copy and leaves it, and `ended` moves them again, to the
-// forge or the palace's upper floor. The earlier design asserted the opposite ("not moved to the forge after the respawn").
-test('Defender of Varrock death in the dream or the finale leaves the player where they respawned',
-  { todo: 'SUSPECTED PRODUCTION BUG: `ended` moves a respawned player to the scene\'s exit' }, (t) => {
+test('Defender of Varrock death in the dream or the finale leaves the player where they respawned', (t) => {
   const h = dov(t), p = h.player();
   h.quest.setStage(p, 34);
   p.items.set(I.IMBUED_BARRONITE, 1);

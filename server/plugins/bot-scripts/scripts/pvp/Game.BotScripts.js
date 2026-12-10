@@ -4,7 +4,7 @@
 // plugins/player-sdk/Server.PlayerSdk.js), bound once by the pvp_fighter script. Every module of the
 // engine asks `server()`; none requires the game or the bots runtime, only the SDK.
 
-const { turnServer } = require("../../../player-sdk/Server.PlayerSdk");
+const { turnServer } = require("../../../player-sdk/Handles.PlayerSdk");
 const { gameData } = require("../../../player-sdk/Data.PlayerSdk");
 
 let bound = null;

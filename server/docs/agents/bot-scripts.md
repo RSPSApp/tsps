@@ -112,6 +112,10 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
 - **Plans are data, not brains.** A plan says which scripts run on how many players with which
   parameters; each player still runs its own copy of the script. A script never spawns or controls
   other players; deploy them with a plan.
+- **A script never builds an SDK or a server.** It gets `sdk` and `sdk.server` from the runtime. Of
+  the SDK it may import only the script surface (`Data`, `Handles`, `Movement`, `Script`, `Turn`
+  `.PlayerSdk`): no `PlayerSDK`/`BotServer` constructor, no `hostServer`/`playerServer`, so it cannot
+  act as another player. The same test holds every script to it.
 - **Test it on your own player.** A new script must run on a non-bot player
   (`player.setPlayerBot(false)` in a headless test). `tests/bot-scripts-sdk-only.test.cjs` holds
   the guards.

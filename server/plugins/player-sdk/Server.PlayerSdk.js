@@ -1470,6 +1470,11 @@ class BotServer {
   // Rules (levels)
   // ---------------------------------------------------------------------------------------
 
+  /** The Wilderness PvP hotspots, `{ id, anchor, area, f2p }` (a fact of the world: areas/wilderness). */
+  wildernessHotspots() {
+    return require("../areas/wilderness/Hotspots.Wilderness").wildernessHotspots();
+  }
+
   /** Whether this is a members world. */
   membersWorld() {
     return this.core.WorldDefinition.isMembersWorld();

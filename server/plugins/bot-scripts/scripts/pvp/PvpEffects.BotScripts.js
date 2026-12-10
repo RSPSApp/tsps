@@ -17,26 +17,26 @@
 // in a fight without dropping their target.
 
 const { server, data } = require("./Game.BotScripts");
-const { BotServer } = require("../../../player-sdk/Server.PlayerSdk");
+const { handleOf } = require("../../../player-sdk/Handles.PlayerSdk");
 const { combatSpellNameOf } = require("../../../player-sdk/Data.PlayerSdk");
 
 // The SDK each pvp_fighter bot clicks through (its script's immediate SDK).
 const boundSdks = new WeakMap();
 // Keyed by handle: code outside the scripts may pass the game player itself.
 function bindSdk(player, sdk) {
-  boundSdks.set(BotServer.handleOf(player), sdk);
+  boundSdks.set(handleOf(player), sdk);
 }
 function unbindSdk(player, sdk) {
-  const key = BotServer.handleOf(player);
+  const key = handleOf(player);
   if (!sdk || boundSdks.get(key) === sdk) boundSdks.delete(key);
 }
 function boundSdk(player) {
-  return boundSdks.get(BotServer.handleOf(player)) ?? null;
+  return boundSdks.get(handleOf(player)) ?? null;
 }
 
 /** The SDK the bot clicks through: its script's, else the server bot's own client (sdk.server.client). */
 function sdkFor(player) {
-  return boundSdks.get(BotServer.handleOf(player)) ?? server().client(player);
+  return boundSdks.get(handleOf(player)) ?? server().client(player);
 }
 
 // Effect trace for the parity harness: every decision, in order.

@@ -43,6 +43,36 @@ test("bot scripts require only other bot scripts, the SDK and Node built-ins", (
   assert.deepEqual(offenders, []);
 });
 
+// One script = one player's brain: a script gets its `sdk` and `sdk.server` from the runtime and
+// never builds one, so it cannot act as another player. Of the SDK it may import only what builds
+// scripts and reads (no PlayerSDK or BotServer constructor, no hostServer, no runtime).
+const SCRIPT_SDK_MODULES = new Set(["Data.PlayerSdk", "Handles.PlayerSdk", "Movement.PlayerSdk", "Script.PlayerSdk", "Turn.PlayerSdk"]);
+
+test("a script imports only the SDK's script surface, never a way to build another player's SDK or server", () => {
+  const offenders = [];
+  for (const file of filesUnder(SCRIPTS)) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g)) {
+      if (!match[1].startsWith(".")) continue;
+      const target = path.resolve(path.dirname(file), match[1]);
+      if (!target.startsWith(SDK + path.sep)) continue;
+      const name = path.basename(target).replace(/\.js$/, "");
+      if (!SCRIPT_SDK_MODULES.has(name)) offenders.push(`${path.relative(SERVER, file)}: ${match[1]}`);
+    }
+    for (const forbidden of [/\bnew\s+(PlayerSDK|BotServer)\b/, /\bhostServer\b/, /\bplayerServer\b/, /\bactor\s*:\s*["']any["']/]) {
+      if (forbidden.test(source.replace(/\/\/.*$/gm, ""))) offenders.push(`${path.relative(SERVER, file)}: ${forbidden}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test("the surface scripts import has no constructor and no host server", () => {
+  const surface = require("../plugins/player-sdk/Handles.PlayerSdk");
+  assert.deepEqual(Object.keys(surface).sort(), ["NPC_CLUSTER_KINDS", "handleOf", "turnServer"]);
+  const turn = require("../plugins/player-sdk/Turn.PlayerSdk");
+  assert.deepEqual(Object.keys(turn).sort(), ["asTurn", "currentTurnServer"]);
+});
+
 test("the SDK stands alone: nothing in plugins/player-sdk requires the bots plugin", () => {
   const BOTS = path.join(SERVER, "plugins", "bots");
   const offenders = [];

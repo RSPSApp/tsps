@@ -49,6 +49,12 @@ module.exports = function registerImpCatcherQuest(api) {
   const CONDITION_WITHOUT_ALL_BEADS = "without all four beads";
   const CONDITION_ALL_BEADS = "has all four beads";
 
+  // Grayzag's ordinary page guards its Imp Catcher lines with his own quest state
+  // (Transcript:Wizard Grayzag).
+  const CONDITION_NOT_STARTED_IMP_CATCHER = "has not started imp catcher";
+  const CONDITION_STARTED_IMP_CATCHER = "has started imp catcher";
+  const CONDITION_COMPLETED_IMP_CATCHER = "has completed imp catcher";
+
   const PENDING_ATTRIBUTE = "imp-catcher:ritual-pending";
   const REWARDED_ATTRIBUTE = "imp-catcher:amulet-issued";
   const rituals = new Map();
@@ -174,8 +180,9 @@ module.exports = function registerImpCatcherQuest(api) {
   }
 
   // Which transcript variant Wizard Mizgog plays, by quest stage / carried beads.
+  // Grayzag keeps the standard page: its started branch continues into the
+  // anniversary branches (Transcript:Wizard Grayzag).
   function selectVariant({ npcId, player }) {
-    if (npcId === NpcIdentifiers.WIZARD_GRAYZAG && quest.getStage(player) === STAGE_STARTED) return { page: PAGE_IMP_CATCHER, variant: "finding-the-beads-speaking-to-wizard-grayzag" };
     if (!isMizgog(npcId)) return null;
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return { page: PAGE_WIZARD_MIZGOG, variant: VARIANT_AFTER };
@@ -190,8 +197,20 @@ module.exports = function registerImpCatcherQuest(api) {
 
   // Answer the transcript's prose conditions.
   function answerCondition({ npcId, player, text }) {
-    if (!isMizgog(npcId)) return null;
     const value = String(text).toLowerCase();
+    if (npcId === NpcIdentifiers.WIZARD_GRAYZAG) {
+      // His own page (Transcript:Wizard Grayzag) opens on these quest-state guards.
+      // Unanswered, the 25th Anniversary handler's true-but-empty "not done either
+      // event" branch wins the condition run, so the talk shows nothing at all.
+      // The event transcript repeats the same guards; the answers are its quest-state
+      // checks too, so no page restriction is needed.
+      const stage = quest.getStage(player);
+      if (value.includes(CONDITION_NOT_STARTED_IMP_CATCHER)) return stage < STAGE_STARTED;
+      if (value.includes(CONDITION_STARTED_IMP_CATCHER)) return stage === STAGE_STARTED;
+      if (value.includes(CONDITION_COMPLETED_IMP_CATCHER)) return stage >= STAGE_COMPLETE;
+      return null;
+    }
+    if (!isMizgog(npcId)) return null;
     if (value.includes(CONDITION_NOT_ALL_BEADS)) return !hasAllBeads(player);
     if (value.includes(CONDITION_ALREADY_ALL_BEADS)) return hasAllBeads(player);
     if (value.includes(CONDITION_WITHOUT_ALL_BEADS)) return !hasAllBeads(player);

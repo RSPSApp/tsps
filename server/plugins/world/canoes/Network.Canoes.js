@@ -36,8 +36,6 @@ const ARRIVAL_SOUND = 2732;
 const RIDE_SOUND = 2728;
 const RIDE_VARBITS = ["fov_clamp", "draw_distance_max_override"];
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
-/** Ferox Enclave and the Wilderness pond: a trip that starts or ends at either rows through the cave. */
-const WILDERNESS_STATIONS = [5, 0];
 /**
  * The two rowing scenes. Ticks count from the rowing start, when the player is moved to `tile` with the rowing animation,
  * camera and river loop (`loops`): the fade clears on +1, the fade to black starts on `fadeOut` and the canoe arrives on
@@ -319,7 +317,8 @@ function arrive(player, from, to, type) {
 }
 
 function rideFor(from, to) {
-  return WILDERNESS_STATIONS.includes(from.id) || WILDERNESS_STATIONS.includes(to.id) ? RIDES.cave : RIDES.river;
+  // A trip that starts or ends at a station with `"ride": "cave"` (Ferox Enclave, the Wilderness pond) rows through the cave.
+  return RIDES[from.ride ?? to.ride ?? "river"];
 }
 
 /** One drifting piece of scenery; see RIDES. */
@@ -345,7 +344,7 @@ function travel(player, from, to, type) {
   scenes.fade(player, true);
   later(player, 2, () => {
     // `canoe:departed` { player, from, to } (station ids of data/canoes.json), as the ride opens: live awards the
-    // league task (Take a Canoe to Champions Guild) on this tick, 26 ticks before the arrival (RSProx 227/1710 tick 6860).
+    // league task (Take a Canoe to Champions Guild) on this tick, `ride.arrive` ticks (26 river, 21 cave) before the arrival (RSProx 227/1710 tick 6860).
     api.emitCustomEvent("canoe:departed", { player, from: from.id, to: to.id });
     const ride = rideFor(from, to);
     const scene = scenes.open(player, "canoe", [ride.bounds], { allowSummonPet: false, barsFollowers: true });

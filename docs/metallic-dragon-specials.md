@@ -21,7 +21,8 @@ house's rune dragon guardian, keep the plain metallic bite and breath.
   several dragons at once:
   - [579](https://rsprox.net/download/579): adamant dragons, 1,422 poison landings and 516 Blood
     Forfeits.
-  - [1851](https://rsprox.net/download/1851): rune dragons, 373 sparks and 51 Life Leeches.
+  - [1851](https://rsprox.net/download/1851): rune dragons, 373 sparks and 206 Life Leeches
+    (51 of them hitting).
 - Ids, graphics and the spark NPC were checked against the rev 242 cache (`yarn dump:spotanim`,
   gamevals): 8032 is `rune_dragon_electovortex`; 8027 is `poh_rune_dragon`.
 
@@ -55,9 +56,24 @@ How often each attack is picked comes from the recordings. The Wiki gives no rat
 | Ranged | 24% | 29% |
 | Tile special (poison or sparks) | 13% | 13% |
 
-- Some ranged shots are the bolt special instead: 420 of 921 for adamant (Blood Forfeit), 44 of
-  371 for rune (Life Leech).
+- Some ranged shots are the bolt special instead, told apart by its shape (projectile 27 ending at
+  60, not 90): 527 of 1,176 for adamant (Blood Forfeit), 206 of 476 for rune (Life Leech). Only a
+  Life Leech that hits shows its graphic, so counting 753 alone finds 51.
 - Against an NPC, a special becomes a plain ranged shot.
+
+Each attack sends a sound to the player on its launch tick, the same in every recorded launch
+(`synth_sound`, delay in client cycles):
+
+| Attack | Sound |
+| --- | --- |
+| Bite | 408 |
+| Magic | 134 (adamant) or 213 (rune), delay 51 |
+| Ranged | 2695, delay 20 |
+| Blood Forfeit | 2911, delay 20 |
+| Poison bolt | 1784, delay 40 |
+| Life Leech | 205, delay 20, on a hit only |
+
+Dragonfire has only its area sound, and the sparks only theirs.
 
 ## Adamant dragon
 
@@ -100,6 +116,8 @@ How often each attack is picked comes from the recordings. The Wiki gives no rat
 
 **Life Leech.**
 - Rolls ranged accuracy, up to 40, through Protect from Missiles (Wiki).
+- Graphic 753 and sound 205 go out at launch only when it hits. Of the 155 end-60 shots without
+  them in rec 1851, 141 landed a 0.
 - The dragon heals by the damage, with heal splat 6, on the tick it shoots (rec 1851 tick 111).
   The damage is capped at the player's hitpoints and the heal at the dragon's maximum.
 

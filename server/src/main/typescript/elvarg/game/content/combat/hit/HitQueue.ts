@@ -158,6 +158,39 @@ export class HitQueue {
         return this.lastProcessedCycle === cycle;
     }
 
+    /**
+     * Drains `pendingDamage` queued after this entity's turn already processed `currentCycle`
+     * (e.g. an area-scheduled projectile landing in `AreaManager.process`), so the splat lands
+     * on the impact tick rather than waiting for the next cycle.
+     */
+    landDueNow(currentCycle: number): void {
+        if (this.lastProcessedCycle !== currentCycle || this.pendingDamage.length === 0) {
+            return;
+        }
+        const character = this.character;
+        if (!character.isRegistered() || character.getHitpoints() <= 0) {
+            this.pendingDamage.length = 0;
+            if (!this.hasPendingWork()) HitQueue.active.delete(this);
+            return;
+        }
+        const stalled = this.heldUntil > currentCycle;
+        const ownHeld = this.ownHeldUntil > currentCycle;
+        const generation = this.incomingGeneration;
+        const held: HitDamage[] = [];
+        while (this.pendingDamage.length > 0) {
+            const damage = this.pendingDamage.shift()!;
+            if (ownHeld || (stalled && HitQueue.incomingFromOther(damage, character))) {
+                held.push(damage);
+                continue;
+            }
+            character.addTickHit(this.applyDamage(damage));
+        }
+        if (held.length > 0 && generation === this.incomingGeneration) {
+            this.pendingDamage.unshift(...held);
+        }
+        if (!this.hasPendingWork()) HitQueue.active.delete(this);
+    }
+
     /** Takes a hit off the owner's hitpoints, then runs effects that react to the result. */
     private applyDamage(hit: HitDamage): HitDamage {
         const applied = this.character.decrementHealth(hit);

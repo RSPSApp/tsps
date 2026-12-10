@@ -1746,6 +1746,32 @@ test('rsprox 20261209T204010: the exit tentacle Leave fades out to 2656,6393; ot
     assert.equal(quest.player.getLocation().getY(), 6384, 'the quest walks into the open cathedral');
 });
 
+test('entry fade blocks movement and skips the move if the player teleports away before tick +2', t => {
+    const d = doorwayFixture(t);
+    d.step(2656, 6384);
+    assert.equal(d.player.getMovementQueue().isMovementBlocked(), true, 'held during the fade');
+    d.player.moveTo(new core.Location(3222, 3218, 0));
+    d.run();
+    assert.equal(Site.sessionOf(d.player), undefined, 'no cathedral session after teleporting away');
+    assert.deepEqual([d.player.getLocation().getX(), d.player.getLocation().getY()], [3222, 3218]);
+    assert.equal(d.player.getMovementQueue().isMovementBlocked(), false, 'movement released when fade ends');
+});
+
+test('rsprox 20261210T060035: magic impact plays spotanim 2446 and drains damage on the same tick after HitQueue.process', t => {
+    const f = fixture(), graphics = [];
+    t.mock.method(f.player, 'performGraphic', g => graphics.push(g.getId()));
+    t.mock.method(core.CombatFactory, 'applyStyleDamage', hit => {
+        for (const part of hit.getHits()) part.setDamage(20);
+        hit.updateTotalDamage();
+    });
+    const cycle = core.World.getProcessCycle();
+    f.player.getCombat().getHitQueue().process(cycle);
+    const before = f.player.getHitpoints();
+    f.fight.impact('magic');
+    assert.ok(graphics.includes(2446), 'whisperer_magic_impact played on magic hit');
+    assert.equal(f.player.getHitpoints(), before - 20, 'splat lands on the impact tick rather than the next');
+});
+
 test('melee recovery retains launched volley impacts and removes future shots; exit cancels all', t => {
     const f=fixture(),impacts=[];
     t.mock.method(f.fight,'impact',style=>impacts.push([f.fight.tick,style]));

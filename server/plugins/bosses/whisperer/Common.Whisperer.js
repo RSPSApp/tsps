@@ -146,6 +146,9 @@ function fade(player, out) {
  */
 function travel(player, move, closed) {
   const sender = player.getPacketSender(), timing = data.site.fade;
+  const movement = player.getMovementQueue?.();
+  movement?.reset?.();
+  movement?.setBlockMovement?.(true);
   sender.sendVarbit(BUSY_VARBIT, 1);
   fade(player, true);
   later(1, () => player.isRegistered() && sender.sendVarbit(MINIMAP_STATE_VARBIT, 2));
@@ -153,6 +156,7 @@ function travel(player, move, closed) {
   later(timing.in, () => {
     if (!player.isRegistered())
       return;
+    movement?.setBlockMovement?.(false);
     sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
     sender.sendVarbit(BUSY_VARBIT, 0);
     fade(player, false);

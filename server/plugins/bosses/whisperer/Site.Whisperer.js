@@ -168,7 +168,6 @@ function disturb({ player, npc }) {
   // The quest kill is the ordinary fight without the awakener's orb (rsprox 1703, 16251).
   const offer = quest ? (_player, begin) => begin(false) : offerAwakening;
   if (!hasFragment(player)) {
-    player.sendMessage(Common.data.messages.noFragment.replace('<br>', ' '));
     Common.objectBox(player, Common.data.items.fragment, Common.data.messages.noFragment);
     return true;
   }
@@ -236,9 +235,10 @@ function enter(player, awakened = false) {
   if (entering.has(player) || sessionOf(player) || !complete(player))
     return false;
   entering.add(player);
+  const at = player.getLocation().clone();
   Common.travel(player, () => {
     entering.delete(player);
-    if (sessionOf(player) || !complete(player))
+    if (sessionOf(player) || !complete(player) || player.getLocation().getDistance(at) > 1)
       return;
     const session = new Session(player);
     session.awakened = awakened;

@@ -13,7 +13,6 @@ const Fight = require("./yama/Fight.Yama");
 const Flares = require("./yama/Flares.Yama");
 const Hazards = require("./yama/Hazards.Yama");
 const Hits = require("./yama/Hits.Yama");
-const Loot = require("./yama/Loot.Yama");
 const Contracts = require("./yama/Contracts.Yama");
 const Judge = require("./yama/Judge.Yama");
 const Lockbox = require("./yama/Lockbox.Yama");
@@ -38,7 +37,6 @@ module.exports = {
     Flares.attachFlares(api);
     Hazards.attachHazards(api);
     Hits.attachHits(api);
-    Loot.attachLoot(api); // before the contracts: their handler keeps what the chain left
     Contracts.attachContracts(api);
     Judge.attachJudge(api);
     Lockbox.attachLockbox(api);

@@ -48,16 +48,29 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   // (976), is jr2 (977) 2 ticks later, jr3 (978) at 4 and jr4 (979), the one that fights, at 6.
   const DAGANNOTH_JR_SPAWN_ID = NpcIdentifiers.DAGANNOTH_8; // 976
   const DAGANNOTH_JR_ID = NpcIdentifiers.DAGANNOTH_11; // 979, walkable level-100 Dagannoth
+  /** The tick of the last form change, when the dagannoth takes its fighting form (jr4). */
+  const DAGANNOTH_JR_FORMS_LAST_TICK = 6;
   const DAGANNOTH_JR_FORMS = new Map([
     [2, NpcIdentifiers.DAGANNOTH_9], // 977
     [4, NpcIdentifiers.DAGANNOTH_10], // 978
-    [6, DAGANNOTH_JR_ID],
+    [DAGANNOTH_JR_FORMS_LAST_TICK, DAGANNOTH_JR_ID],
   ]);
   const DAGANNOTH_JR_TILE = { x: 2509, y: 4637, z: 0 };
   const DAGANNOTH_JR_ARRIVAL_TICKS = 8;
-  // Ticks 1583-1592: the camera moves over the cave, then the mother appears at 2517,4653 8 ticks later.
+  // Ticks 1583-1592: the camera moves over the cave, then the mother lands at 2517,4653 8 ticks later.
   const MOTHER_TILE = { x: 2517, y: 4653, z: 0 };
   const MOTHER_ARRIVAL_TICKS = 8;
+  // Before that she climbs out of the water in front of the camera, as the dagannoth does (#7645). The capture
+  // never saw it: its player stood 19+ tiles off, outside NPC view, though the hint arrow marked her from tick
+  // 1584. The cache gives her the dagannoth's emerge forms: horror_dagganoth_aira (980), airb (981) and airc
+  // (982), on horror_dagannoth_emerge_a-c as jr1-jr3 are. Ours: their 2-tick steps follow the dagannoth's
+  // (ticks 922-928), and she rises where her scene's chittering sounds from (2506,4642).
+  const MOTHER_EMERGE_TILE = { x: 2506, y: 4642, z: 0 };
+  const MOTHER_EMERGE_FORMS = new Map([
+    [0, NpcIdentifiers.DAGANNOTH_MOTHER], // 980
+    [2, NpcIdentifiers.DAGANNOTH_MOTHER_2], // 981
+    [4, NpcIdentifiers.DAGANNOTH_MOTHER_3], // 982
+  ]);
   const DAGANNOTH_ARRIVAL_SOUND = 1618; // dagganoth_chitters
   const MOTHER_ARRIVAL_SOUND = 2582; // pick2
   // Tick 1584: dagganoth_chitters from 2506,4642 as her scene starts; tick 1620 on: dagganoth_changes
@@ -208,6 +221,16 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const WALL_PLACE_ACTION_ID = "quest:horror-from-the-deep:place-in-wall";
   const WALL_OPENED_SOUND = 1627;
   const METAL_DOOR_INTERFACE = 142; // horror_metaldoor
+  // Its slots' models, empty and filled (capture HorrorFromTheDeep ticks 763 with none in, 796 with air and
+  // water, 827 with all six). The sword goes in horror_melee and the arrow in horror_ranging.
+  const METAL_DOOR_SLOTS = [
+    { component: 2, bit: FLAG_WALL_FIRE, empty: 4513, filled: 4514 }, // horror_fire
+    { component: 5, bit: FLAG_WALL_WATER, empty: 4520, filled: 4521 }, // horror_water
+    { component: 4, bit: FLAG_WALL_EARTH, empty: 4511, filled: 4512 }, // horror_earth
+    { component: 3, bit: FLAG_WALL_AIR, empty: 4509, filled: 4510 }, // horror_air
+    { component: 7, bit: FLAG_WALL_SWORD, empty: 4516, filled: 4517 }, // horror_melee
+    { component: 6, bit: FLAG_WALL_ARROW, empty: 4518, filled: 4519 }, // horror_ranging
+  ];
   /** The offering waiting on the player's Yes. */
   const pendingWallPieces = new WeakMap();
   const WALL_RUNES = [
@@ -823,27 +846,33 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   /**
    * Capture ticks 1583-1593: after Jossik's "That was one of its babies...", the camera moves over
    * the cave (2514,4645, height 500) looking at 2509,4644, the chittering sounds from 2506,4642 and the
-   * hint arrow marks the mother, spawned (as 983) at 2517,4653 but not shown. 8 ticks later she shows,
-   * white, and attacks; the camera is given back a tick later.
+   * hint arrow marks the mother. She climbs out of the water there in her emerge forms (see
+   * MOTHER_EMERGE_FORMS), and 8 ticks later lands at 2517,4653, white (983), and attacks; the camera is
+   * given back a tick later.
    */
   function summonMother(player) {
     clearBoss(player);
     const sender = player.getPacketSender();
     sender.sendCameraMoveTo(2514, 4645, 500, CAMERA_RATES);
-    const npc = spawnOwned(player, DAGANNOTH_MOTHER_ID, MOTHER_TILE);
+    const npc = spawnOwned(player, DAGANNOTH_MOTHER_ID, MOTHER_EMERGE_TILE);
     if (npc) {
-      // Hidden, she is in no player's view, so she can be neither seen nor aggressive until she shows.
-      npc.setVisible?.(false);
+      npc.setNpcTransformationId?.(MOTHER_EMERGE_FORMS.get(0));
       bossesByPlayer.set(player, npc);
       sender.sendEntityHint(npc);
     }
     sender.sendAreaSound(MOTHER_SCENE_SOUND.id, MOTHER_SCENE_SOUND.x, MOTHER_SCENE_SOUND.y, MOTHER_TILE.z, 1, 0, AREA_SOUND_RADIUS);
     sender.sendCameraLookAt(2509, 4644, 100, CAMERA_RATES);
-    runScene(player, MOTHER_ARRIVAL_TICKS, { arrive: () => npc && motherArrives(player, npc) });
+    runScene(player, MOTHER_ARRIVAL_TICKS, {
+      onTick(tick) {
+        const form = tick === DAGANNOTH_JR_FORMS_LAST_TICK ? DAGANNOTH_MOTHER_ID : MOTHER_EMERGE_FORMS.get(tick);
+        if (form !== undefined) npc?.setNpcTransformationId?.(form);
+      },
+      arrive: () => npc && motherArrives(player, npc),
+    });
   }
 
   function motherArrives(player, npc) {
-    npc.setVisible?.(true);
+    npc.moveTo?.(new Location(MOTHER_TILE.x, MOTHER_TILE.y, MOTHER_TILE.z));
     const state = { npc, ticks: 0, next: MOTHER_FIRST_PHASE_TICKS, phase: 0, task: null };
     motherPhasesByPlayer.set(player, state);
     npc.setNpcTransformationId?.(MOTHER_PHASES[state.phase].npcId);
@@ -1301,10 +1330,20 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     }
   }
 
-  /** Study: the wall's metal door close up (capture ticks 763-827, horror_metaldoor). */
+  /**
+   * Study: the wall's metal door close up (horror_metaldoor). Capture HorrorFromTheDeep ticks 763, 796 and
+   * 827: before each open, every slot's model is set, empty until its offering is in (#7645: the cache's
+   * own models are the filled ones, so without this every slot showed lit).
+   */
   function studyStrangeWall(event) {
     event.handled = true;
-    event.player.getPacketSender().sendInterface(METAL_DOOR_INTERFACE);
+    const { player } = event;
+    const sender = player.getPacketSender();
+    for (const slot of METAL_DOOR_SLOTS) {
+      sender.sendInterfaceRawModel((METAL_DOOR_INTERFACE << 16) | slot.component,
+        hasFlag(player, slot.bit) ? slot.filled : slot.empty);
+    }
+    sender.sendInterface(METAL_DOOR_INTERFACE);
   }
 
   function handleItemOnObject(event) {

@@ -20737,7 +20737,7 @@
   {"level":0,"name":"Deviant spectre","x":1657,"y":9990,"id":7279},
   {"level":0,"name":"Moss giant","x":1658,"y":10014,"id":7262},
   {"level":0,"name":"Moss giant","x":1662,"y":10014,"id":7262},
-  {"level":0,"name":"Jossik","x":2518,"y":4633,"id":4424,"wanderRadius":0},
+  {"level":0,"name":"Jossik","x":2518,"y":4633,"id":4424,"direction":6,"wanderRadius":0},
   {"level":0,"name":"Lazim","x":3127,"y":9325,"id":6151},
   {"level":1,"name":"Crust of ice","x":3091,"y":9307,"id":6145,"wanderRadius":0},
   {"level":1,"name":"Pentyn","x":3091,"y":9324,"id":3568,"wanderRadius":0},

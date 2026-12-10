@@ -1464,10 +1464,29 @@ test("Lighthouse basalt rocks: a jump lands on the far rock with 2 XP, a slip wa
     assert.equal(slipper.state.hits, 1);
     assert.equal(slipper.state.xp, 0.5);
     assert.equal(slipper.getAttribute("agility.obstacle") ?? null, null, "the obstacle is released");
+    assertSwamBack(slip, 2521, 3595);
+
+    // #7645: the reporter's slip, on the pair second from the lighthouse; it washes north to the shore.
+    const northSlipper = createPlayer(2514, 3613, 0, 1);
+    const northSlip = timeline(northSlipper, 4557, [2514, 3615, 0]);
+    assert.deepEqual(tileOf(northSlipper), [2513, 3619, 0], "washed to the shore beside the fall tile");
+    assertSwamBack(northSlip, 2513, 3619);
   } finally {
     Math.random = random;
   }
 });
+
+/** The tide's wash (#7645): every tile of it is swum (human_swim), and the walk render is back on the shore. */
+function assertSwamBack(ticks, shoreX, shoreY) {
+  // The first move onto that column is the fall into the water, before the splash.
+  const washed = ticks.filter((entry) => entry.moved && entry.tile[0] === shoreX).slice(1);
+  assert.ok(washed.length >= 2, "the tide carries the player tile by tile");
+  for (const entry of washed.slice(0, -1)) assert.equal(entry.render, 772, `swimming on ${entry.tile}`);
+  const shore = washed[washed.length - 1];
+  assert.deepEqual(shore.tile.slice(0, 2), [shoreX, shoreY]);
+  assert.equal(shore.render, -1, "walking again on the shore tile, as the capture's appearance update there");
+  assert.equal(ticks[ticks.length - 1].render, -1);
+}
 
 test("Rellekka's broken bridge: a dive that can fail before Horror from the Deep's planks, a safe walk after (capture HorrorFromTheDeep ticks 326-362)", () => {
   const random = Math.random;
@@ -2610,6 +2629,8 @@ function timeline(player, objectId, objectTile) {
     xp: Math.round((state.xp - from.xp) * 10) / 10,
     messages: state.messages.slice(from.messages),
     moved: String(tileOf(player)) !== String(from.tile),
+    tile: tileOf(player),
+    render: player.getSkillAnimation?.() ?? null,
   });
   const ticks = [];
   let from = mark();

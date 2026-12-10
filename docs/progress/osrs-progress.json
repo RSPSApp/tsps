@@ -21291,7 +21291,9 @@
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/quests/DragonSlayerII.Quest.js",
             "server/plugins/quests/Quests.plugin.js",
-            "server/docs/quests-196-playthrough.md"
+            "server/docs/quests-196-playthrough.md",
+            "server/plugins/npcs/Specials.Dragons.js",
+            "docs/metallic-dragon-specials.md"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
@@ -21299,7 +21301,8 @@
             "Main 82657e165: #1666 the whole Ancient Vault map square is built on planes 0-2.",
             "Main 281766303 (2 November 2026): #1792 preserves locator-orb use after completion.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates.",
-            "2026-11-24, main 74609edfe: Hrafn's dialogue follows catspeak, including the Sphinx's permanent grant (https://github.com/RSPSApp/tsps/pull/6249); the Lithkren rowboat stays usable after the quest (https://github.com/RSPSApp/tsps/pull/6041); the Lithkren Vault barriers pass after the quest (https://github.com/RSPSApp/tsps/pull/5150). Verified by server/tests/fremennik-isles-ore-lines.test.cjs, server/tests/andras-boat.test.cjs and docs/ds2-barriers.md. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: Hrafn's dialogue follows catspeak, including the Sphinx's permanent grant (https://github.com/RSPSApp/tsps/pull/6249); the Lithkren rowboat stays usable after the quest (https://github.com/RSPSApp/tsps/pull/6041); the Lithkren Vault barriers pass after the quest (https://github.com/RSPSApp/tsps/pull/5150). Verified by server/tests/fremennik-isles-ore-lines.test.cjs, server/tests/andras-boat.test.cjs and docs/ds2-barriers.md. All tasks were already done; no status change.",
+            "2026-12-10, branch fix/metallic-dragon-specials: the post-quest Lithkren Vault adamant and rune dragons get their ranged, magic and special attacks: the adamant dragon's splitting poison bolt and Blood Forfeit, the rune dragon's chasing sparks (insulated boots cut them to 1-2) and Life Leech. Before this they only bit and breathed fire. Sources are the Wiki (Adamant dragon, Rune dragon) and rsprox recordings 579 and 1851. Verified by server/tests/metallic-dragon-specials.test.cjs; see docs/metallic-dragon-specials.md for the sources and limits (the poison hit is the same on every tile; the attack mix is the recordings' share while the player stood still). All tasks were already done; no status change."
           ],
           "taskDetails": [
             {

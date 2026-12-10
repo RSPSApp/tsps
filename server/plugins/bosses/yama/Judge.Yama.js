@@ -4,14 +4,20 @@
  *   (12147, spot 3276). The flares and hazards go, the glyphs go out, the player falls (12149)
  *   and fades out, and six ticks in lands face down by the stepping stones (12152) as the Judge
  *   appears at the corridor's far end, praying Melee and Missiles.
- * - While the player crosses the stones the Judge casts every 4 ticks, sending two fire surges
- *   down the corridor a tile a tick (up to 30); a water spell puts one out with its max hit
- *   (Wiki). On the platform it throws a fireball at the
+ * - While the player crosses the stones the Judge casts every 4 ticks, sending fire surges
+ *   down the corridor a tile a tick (up to 30); a surge has no options (captured), and only a water spell can be
+ *   used on it (Wiki: it puts it out with its max hit). On the platform it throws a fireball at the
  *   player's tile every 5 ticks (about 20, or 13-18 to itself if it lands under it), and the
- *   cavern shakes on its 5th and 13th (5-7).
+ *   cavern shakes, hurting 5-7, on its 5th cast of either kind and every 5th after (captured: 5th and 10th).
  * - It always takes its attackers' max hit, but prays against two styles: Missiles always, and
  *   Melee until hit by magic, then Magic until hit by melee.
- * - Its death sends the player back to the arena, in front of the throne, five ticks later.
+ * - The player is busy (varbit 12393) from the slam to 2 ticks after the landing, when their prayers are cancelled, and
+ *   can't act until the third tick (captured: the first jump is 3 ticks after landing); coming back, busy from 4 ticks before the landing to 1
+ *   after it, acting from the second tick.
+ * - Its death animation starts the tick after the killing hit; five ticks on the player falls,
+ *   and lands in the arena in front of the throne (the fade, as captured, starts with the fall).
+ * - The stones are jumped one a tick, from the tile the player stands on to any stone within three
+ *   tiles, back and sideways too (captured).
  */
 const Common = require("./Common.Yama");
 const Hits = require("./Hits.Yama");
@@ -20,7 +26,6 @@ const Flares = require("./Flares.Yama");
 const Hazards = require("./Hazards.Yama");
 const Attacks = require("./Attacks.Yama");
 const Domain = require("./Domain.Yama");
-const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
@@ -28,25 +33,38 @@ const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
 const MINIMAP_STATE_VARBIT = 6719;
 const NO_RETALIATE_FLAG = "combat:no-retaliate";
-/** How far ahead a stone can be jumped to (the rows are 2 or 3 tiles apart). */
-const JUMP_ROWS = [1, 2, 3];
+/** How far a stone can be jumped to, in tiles either way (captured: the longest jump is 2 across and 3 along). */
+const JUMP_REACH = 3;
+/**
+ * The exact move's client angles (0 south, 512 west, 1024 north, 1536 east) as PlayerSession's direction indexes name them.
+ * Wire-level an identity (the session maps the indexes back to the same angles); kept to document the protocol, and
+ * `slide` passes any other angle (a diagonal) through as the raw client angle.
+ */
+const CARDINAL_INDEX = { 1024: 0, 1536: 1, 0: 2, 512: 3 };
 
 function fade(player, out) {
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
 }
 
-/** The fall out of the arena, and the landing `landTicks` later somewhere else (as captured). */
-function fall(fight, landTicks, land) {
+/**
+ * The fall out of the arena, and the landing `landTicks` later somewhere else (as captured). The
+ * fade goes out `fadeTicks` into the fall (2 from Yama's slam; with the fall itself on the way back)
+ * and the minimap goes dark with it (2 in either case). `hold` is what the landing does to the player: busy for
+ * `busyTicks`, no action for `freeTicks` (captured).
+ */
+function fall(fight, landTicks, land, fadeTicks, hold) {
   const { transition } = Common.data;
   const { player } = fight;
   const sender = player.getPacketSender();
   player.performAnimation(new Common.core.Animation(transition.fallAnim, transition.fallAnimDelay));
-  fight.at(transition.fadeTicks - transition.fallTicks, () => {
+  const fadeOut = () => {
     fade(player, true);
-    sender.sendVarbit(MINIMAP_STATE_VARBIT, 2);
     require("./Contracts.Yama").afterFade(fight);
-  });
+  };
+  if (fadeTicks > 0) fight.at(fadeTicks, fadeOut);
+  else fadeOut();
+  fight.at(transition.minimapOffTicks, () => sender.sendVarbit(MINIMAP_STATE_VARBIT, 2));
   fight.at(landTicks, () => {
     sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
     land();
@@ -54,7 +72,22 @@ function fall(fight, landTicks, land) {
     player.performGraphicInSlot(transition.landSpot.slot, Hits.graphic(transition.landSpot.id, { height: transition.landSpot.height }));
     fade(player, false);
     fight.at(2, () => sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID));
+    holdPlayer(fight, hold);
   });
+}
+
+/** The player can't act for `freeTicks` ticks from the landing, and the client's busy clears at `busyTicks` (captured). */
+function holdPlayer(fight, { busyTicks, freeTicks, prayersOff }) {
+  const { player } = fight;
+  const queue = player.getMovementQueue();
+  fight.freeAt = fight.tick + freeTicks;
+  queue.setBlockMovement(true).reset();
+  fight.at(busyTicks, () => {
+    player.getPacketSender().sendVarbit(Common.data.varbits.busy, 0);
+    // Captured: every prayer on is cancelled (with its sound) as the busy clears at the Judge's.
+    if (prayersOff) Common.core.PrayerHandler.deactivatePrayers(player);
+  });
+  fight.at(freeTicks, () => queue.setBlockMovement(false));
 }
 
 // ------------------------------------------------------------------ the phase change
@@ -69,6 +102,10 @@ function begin(fight) {
   Attacks.say(fight, "transition");
   yama.performAnimation(new Common.core.Animation(transition.anim));
   yama.performGraphic(Hits.graphic(transition.spot));
+  // Captured: the floor opens under the player on the slam's tick, and the client is busy from it.
+  player.getPacketSender().sendVarbit(Common.data.varbits.busy, 1);
+  Hits.stopBurn(fight);
+  player.performGraphicInSlot(transition.slamSpot.slot, Hits.graphic(transition.slamSpot.id));
   Flares.clear(fight);
   Hazards.clear(fight);
   fight.at(transition.fallTicks, () => {
@@ -79,9 +116,9 @@ function begin(fight) {
       player.moveTo(fight.session.tile(transition.landing));
       player.setPositionToFace(fight.session.tile([transition.landing[0], transition.landing[1] + 5, 0]));
       spawnJudge(fight);
-    });
+    }, transition.fadeTicks - transition.fallTicks, transition.landHold);
   });
-  fight.judge = { npc: null, tick: 0, attacks: 0, surges: [], onPlatform: false };
+  fight.judge = { npc: null, tick: 0, attacks: 0, casts: 0, cast: 0, surges: [], onPlatform: false, jumpTick: -1 };
 }
 
 function spawnJudge(fight) {
@@ -90,6 +127,7 @@ function spawnJudge(fight) {
   if (!npc) return;
   npc.setFlag?.(NO_RETALIATE_FLAG, true);
   npc.getMovementQueue().setBlockMovement(true);
+  npc.setHealthBar?.(judge.healthBar);
   npc.setHeadIcon(judge.icons.meleeRanged);
   npc.__yamaJudge = fight;
   fight.judge.npc = npc;
@@ -99,16 +137,28 @@ function spawnJudge(fight) {
 
 // ------------------------------------------------------------------ the Judge's turn
 
+/**
+ * The Judge's turn, in two parts. `process` is the fight's own tick (before the players act): its count and the surges' walk.
+ * `cast` runs once the player has acted (the domain's area process), so that what it decides reads where the player is
+ * at the end of this tick, as live does (captured: 8 of 9 casts are a fireball exactly when the player has reached the platform
+ * that tick, so a tick-perfect crossing gets the first fireball on arrival, not a surge and a fireball a tick later).
+ */
 function process(fight) {
   const state = fight.judge;
   if (!state?.npc || fight.state !== "judge") return;
   state.tick++;
+  moveSurges(fight);
+}
+
+function cast(fight) {
+  const state = fight.judge;
+  if (!state?.npc || fight.state !== "judge" || !state.tick) return;
   const { judge } = Common.data;
   const [, py] = fight.session.worldTile(fight.player.getLocation());
   state.onPlatform = py >= judge.platformY;
-  moveSurges(fight);
   if (!state.onPlatform) {
-    if ((state.tick - 1) % judge.surge.everyTicks === 0) sendSurges(fight);
+    // Captured: the first cast a tick after the landing, then every 4.
+    if (state.tick > 1 && (state.tick - 2) % judge.surge.everyTicks === 0) sendSurges(fight);
   } else {
     state.platformTicks = (state.platformTicks ?? -1) + 1;
     const { fireballEveryTicks, fireballs } = Common.rules(fight).judge;
@@ -118,28 +168,77 @@ function process(fight) {
       for (let extra = 1; extra < fireballs; extra++) fight.at(extra, () => fight.state === "judge" && fireball(fight, false));
     }
   }
+  // Where the player ended this tick: what the next fireball aims at (captured: the tile they stood on the tick before).
+  state.lastTile = fight.player.getLocation().clone();
+}
+
+/**
+ * The Judge's cast, a surge's or a fireball's, is counted: every 5th shakes the cavern (captured: the 5th, 19 ticks
+ * after the landing, and the 10th), hurting 2 ticks after the shake.
+ */
+function countCast(fight) {
+  const { shake } = Common.data.judge;
+  const state = fight.judge;
+  if (++state.cast % shake.everyCasts !== 0) return;
+  const { player } = fight;
+  Hits.sound(player, shake.sound);
+  Hits.shake(fight, shake);
+  fight.at(shake.hitTicks, () => {
+    if (fight.state !== "judge") return;
+    Hits.damage(player, Hits.randomInt(...shake.damage));
+    player.getPacketSender().sendVarbit(Common.data.transition.damageVarbit, 1);
+  });
 }
 
 function sendSurges(fight) {
   const { judge } = Common.data;
   const state = fight.judge;
   state.npc.performAnimation(new Common.core.Animation(judge.castAnim));
-  const columns = [...judge.surge.columns].sort(() => Math.random() - 0.5).slice(0, 2);
+  // Captured: a cast sends two on different columns, the first of a crossing one in about 4 of 9.
+  const count = state.casts++ === 0 && Math.random() < judge.surge.firstOnlyShare ? 1 : 2;
+  countCast(fight);
+  const columns = [...judge.surge.columns].sort(() => Math.random() - 0.5).slice(0, count);
   for (const x of columns) {
     const surge = fight.session.spawn(judge.surge.npc, [x, judge.surge.startY, 0], "SOUTH");
     if (!surge) continue;
     surge.setFlag?.(NO_RETALIATE_FLAG, true);
     surge.setHitpoints(judge.surge.hitpoints);
     surge.__yamaSurge = fight;
+    // Captured: a fire spell has no options at all (enabled ops 0), so the menu offers nothing; a water spell cast on
+    // it still counts (Wiki), which a spell's own Cast entry on the NPC, not an option, allows.
+    surge.setTypeCustomisation?.({ noOps: true });
     state.surges.push({ npc: surge, x, y: judge.surge.startY });
+  }
+}
+
+/**
+ * A surge catches the player when both end a tick on the same tile (captured: tick-perfect crossings, in the
+ * opposite direction, jump through them: none of 8 crossings was hit, where reading the player a tick stale
+ * would have hit 4). The fight's tick runs before the player acts, so it reads where they ended the tick before, against
+ * where the surge ended it too; a jump (which moves the player at once) reads its landing against the surges as they stand.
+ */
+function surgeHit(fight, surge) {
+  surge.hit = true;
+  const { player } = fight;
+  Hits.damage(player, Hits.randomInt(0, Common.data.judge.surge.maxHit));
+  player.performGraphicInSlot(2, Hits.graphic(Common.data.judge.surge.spot, { height: Common.data.judge.surge.spotHeight }));
+  player.getPacketSender().sendVarbit(Common.data.transition.damageVarbit, 1);
+}
+
+/** The surges that stand on the player's tile now and haven't hurt them yet get their hit. */
+function catchPlayer(fight) {
+  const [px, py] = fight.session.worldTile(fight.player.getLocation());
+  for (const surge of fight.judge?.surges ?? []) {
+    if (!surge.hit && surge.x === px && surge.y === py && surge.npc.isRegistered()) surgeHit(fight, surge);
   }
 }
 
 function moveSurges(fight) {
   const { judge } = Common.data;
   const state = fight.judge;
-  const { player, session } = fight;
-  const [px, py] = session.worldTile(player.getLocation());
+  const { session } = fight;
+  // Where everything ended the last tick: the player's tile (they have not acted yet) and each surge's.
+  catchPlayer(fight);
   state.surges = state.surges.filter((surge) => {
     if (!surge.npc.isRegistered()) return false;
     if (surge.fresh !== false) {
@@ -152,12 +251,6 @@ function moveSurges(fight) {
       return false;
     }
     surge.npc.exactMove(session.tile([surge.x, surge.y, 0]));
-    if (surge.x === px && surge.y === py && !surge.hit) {
-      surge.hit = true;
-      Hits.damage(player, Hits.randomInt(0, judge.surge.maxHit));
-      player.performGraphicInSlot(2, Hits.graphic(judge.surge.spot, { height: judge.surge.spotHeight }));
-      player.getPacketSender().sendVarbit(Common.data.transition.damageVarbit, 1);
-    }
     return true;
   });
 }
@@ -169,19 +262,15 @@ function fireball(fight, counted = true) {
   const { player, session } = fight;
   if (!state?.npc?.isRegistered()) return;
   if (counted) state.attacks++;
-  const target = player.getLocation().clone();
+  // Captured: it aims at the tile the player stood on at the end of the tick before.
+  const target = (state.lastTile ?? player.getLocation()).clone();
   const [tx, ty] = session.worldTile(target);
   state.npc.performAnimation(new Common.core.Animation(judge.castAnim));
   Hits.tileGraphic(player, target, spec.warnSpot, { delay: spec.warnDelay });
   Hits.projectile(fight, state.npc, target, spec.projectile);
   Hits.tileGraphic(player, target, spec.impact.id, { delay: spec.impact.delay, height: spec.impact.height });
   for (const [id, delay] of spec.sounds) Hits.sound(player, { id, delay });
-  if (counted && judge.shake.attacks.includes(state.attacks)) {
-    fight.at(1, () => {
-      Hits.sound(player, { id: judge.shake.sound });
-      Hits.damage(player, Hits.randomInt(...judge.shake.damage));
-    });
-  }
+  if (counted) countCast(fight);
   fight.at(spec.hitTicks, () => {
     if (!state.npc?.isRegistered()) return;
     const [px, py] = session.worldTile(player.getLocation());
@@ -226,34 +315,53 @@ function judgeHitModify({ npc, hit }) {
 
 // ------------------------------------------------------------------ the stones
 
-/** A stepping stone: a jump to it from the row two or three tiles before it (captured). */
+/** The client's angle (0 south, 512 west, 1024 north, 1536 east) for a move of `dx`, `dy`, as live sends it. */
+function jumpAngle(dx, dy) {
+  return (Math.round(1024 + (Math.atan2(dx, dy) * 2048) / (2 * Math.PI)) + 2048) % 2048;
+}
+
+/** One jump: the exact move and the player at its end in the same tick, as captured; nothing holds the player after. */
+function slide(fight, player, to) {
+  const { stones } = Common.data.judge;
+  const { ForceMovement, Location, Animation } = Common.core;
+  const from = player.getLocation().clone();
+  const angle = jumpAngle(to.getX() - from.getX(), to.getY() - from.getY());
+  const movement = new ForceMovement(
+    from, new Location(to.getX() - from.getX(), to.getY() - from.getY()), 0, stones.cycles, CARDINAL_INDEX[angle] ?? angle, stones.anim,
+  );
+  player.getMovementQueue().reset();
+  player.performAnimation(new Animation(stones.anim));
+  player.setForceMovement(movement);
+  player.moveTo(to);
+  Hits.sound(player, stones.sound);
+  // The move was sent with this tick's update; it is cleared by the next tick's tasks unless a jump has replaced it.
+  Common.later(1, () => player.getForceMovement() === movement && player.setForceMovement(null));
+}
+
+/**
+ * A stepping stone: a jump to it from wherever the player stands, as one-tick as a click can be
+ * (captured: a jump a tick when clicked every tick). Any stone within three tiles will do, back and
+ * sideways included; further is "I can't reach that!" (captured).
+ */
 function jump({ player, object, objectId }) {
   const { stones } = Common.data.judge;
   const fight = player && Domain.sessionOf(player)?.fight;
   if (objectId !== stones.id || !fight || fight.state !== "judge") return false;
-  if (ObstacleRunner.isBusy(player) || fight.judge.jumpQueued) return true;
+  if (fight.tick < fight.freeAt) return true;
   const { session } = fight;
   const [px, py] = session.worldTile(player.getLocation());
   const [sx, sy] = session.worldTile(object.getLocation());
-  if (!JUMP_ROWS.includes(sy - py) || Math.abs(sx - px) > 1) {
+  const reach = Math.max(Math.abs(sx - px), Math.abs(sy - py));
+  if (reach === 0) return true;
+  if (reach > JUMP_REACH) {
     player.sendMessage("I can't reach that!");
     return true;
   }
-  player.getMovementQueue().reset();
-  const to = object.getLocation();
-  // The click is handled between ticks (the player stays put, so it resolves at once). Run now,
-  // the next tick's tasks would count the move's tick down and land the player before the client
-  // saw the slide: a bare teleport. Started on that tick instead, the slide is sent with it and
-  // the landing comes a tick later, as captured.
-  fight.judge.jumpQueued = true;
-  Common.later(1, () => {
-    fight.judge.jumpQueued = false;
-    if (fight.state !== "judge" || !player.isRegistered()) return;
-    ObstacleRunner.run({ player }, [
-      { move: [to.getX(), to.getY(), to.getZ()], anim: stones.anim, speed: [0, stones.cycles], ticks: 1 },
-      { sound: stones.sound.id, delay: stones.sound.delay },
-    ]);
-  });
+  // One jump a tick: a second click in the same turn is dropped, so two stones can't be crossed in one tick.
+  if (fight.judge.jumpTick === fight.tick) return true;
+  fight.judge.jumpTick = fight.tick;
+  slide(fight, player, object.getLocation());
+  catchPlayer(fight);
   return true;
 }
 
@@ -268,29 +376,35 @@ function stayToJump(event) {
 
 // ------------------------------------------------------------------ its death, and back
 
-/** From its death starting (as captured): five ticks to the fall, then the landing in front of the throne. */
+/**
+ * Its death (as captured): the death animation starts the tick after the killing hit, and from there the player's
+ * portal spot, five ticks to the fall, and the landing in front of the throne.
+ */
 function onJudgeDeath(event) {
   const fight = event.npc?.__yamaJudge;
   if (!fight || fight.stopped || fight.state !== "judge") return;
   const { judge, transition } = Common.data;
   const { player } = fight;
-  Hits.sound(player, { id: judge.deathSound });
   for (const surge of fight.judge.surges) if (surge.npc.isRegistered()) Common.api.removeNpc(surge.npc);
   fight.judge.surges = [];
   fight.judge.npc = null;
   fight.state = "returning";
-  player.performGraphicInSlot(2, Hits.graphic(3274, { delay: 90 }));
-  fight.at(judge.returnTicks, () => {
-    const sender = player.getPacketSender();
-    sender.sendVarbit(transition.damageVarbit, 0);
-    sender.sendVarbit(transition.phaseVarbit, 0);
-    fight.yama?.moveTo(fight.session.tile(transition.yamaReturn));
-  });
-  fight.at(judge.returnTicks + 1, () => {
-    fall(fight, 3, () => {
-      player.moveTo(fight.session.tile(transition.returnTo));
-      player.setPositionToFace(fight.session.tile([transition.returnTo[0], transition.returnTo[1] - 5, 0]));
-      fight.nextPhase();
+  fight.at(1, () => {
+    Hits.sound(player, { id: judge.deathSound });
+    player.performGraphicInSlot(2, Hits.graphic(3274, { delay: 90 }));
+    fight.at(judge.returnTicks, () => {
+      const sender = player.getPacketSender();
+      sender.sendVarbit(Common.data.varbits.busy, 1);
+      sender.sendVarbit(transition.damageVarbit, 0);
+      sender.sendVarbit(transition.phaseVarbit, 0);
+      fight.yama?.moveTo(fight.session.tile(transition.yamaReturn));
+    });
+    fight.at(judge.returnTicks + 1, () => {
+      fall(fight, 3, () => {
+        player.moveTo(fight.session.tile(transition.returnTo));
+        player.setPositionToFace(fight.session.tile([transition.returnTo[0], transition.returnTo[1] - 5, 0]));
+        fight.nextPhase();
+      }, 0, transition.returnHold);
     });
   });
 }
@@ -321,7 +435,7 @@ function castsWater(player) {
   return waterSpells.has(player.getCombat().getSelectedSpell?.());
 }
 
-/** Only a water spell can be used on a fire spell. */
+/** Only a water spell can be used on a fire spell (Wiki). */
 function surgeCanAttack(event) {
   if (!event.target?.__yamaSurge || !event.attacker?.isPlayer?.()) return;
   if (castsWater(event.attacker)) return;
@@ -337,7 +451,7 @@ function surgeHitRoll(roll) {
 }
 
 /** ...and puts it out once the hit shows. */
-function surgeHit({ npc, hit }) {
+function surgeDoused({ npc, hit }) {
   const fight = npc?.__yamaSurge;
   if (!fight || !hit?.getAttacker?.()?.isPlayer?.()) return;
   const surge = fight.judge?.surges.find((entry) => entry.npc === npc);
@@ -349,15 +463,15 @@ function surgeHit({ npc, hit }) {
 }
 
 function attachJudge(api) {
-  api.onCanAttack(surgeCanAttack);
-  api.onCombatHitRoll(surgeHitRoll);
-  api.onNpcHitModify(surgeHit);
   api.registerNpcCombatMethodProvider(Common.data.judge.npc, idleCombat());
   api.onObjectInteraction("Stone", { Jump: jump });
   api.onObjectRoute(stayToJump);
   api.onCombatHitRoll(judgeHitRoll);
   api.onNpcHitModify(judgeHitModify);
+  api.onCanAttack(surgeCanAttack);
+  api.onCombatHitRoll(surgeHitRoll);
+  api.onNpcHitModify(surgeDoused);
   api.onNpcBeforeDeath(onJudgeDeath);
 }
 
-module.exports = { attachJudge, begin, process };
+module.exports = { attachJudge, begin, process, cast, catchPlayer, jump, surgeCanAttack, jumpAngle, JUMP_REACH };

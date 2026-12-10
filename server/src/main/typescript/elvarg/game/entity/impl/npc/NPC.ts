@@ -948,8 +948,8 @@ export class NPC extends Mobile {
 
     /**
      * Changes this NPC's type for every viewer, e.g. a Leagues Echo boss: the normal boss with
-     * another model list, no recolours, its own name and combat level. Omitted fields keep the
-     * type's; null resets everything.
+     * another model list, no recolours, its own name and combat level, or no options at all
+     * (`noOps`, as live's enabled ops 0). Omitted fields keep the type's; null resets everything.
      */
     public setTypeCustomisation(customisation: NpcTypeCustomisationView | null): NPC {
         if (!customisation || !Object.values(customisation).some((value) => value !== undefined)) {
@@ -957,12 +957,13 @@ export class NPC extends Mobile {
             this.typeCustomisationResetUntil = World.getProcessCycle() + 5;
             return this;
         }
-        const { models, recolours, name, combatLevel } = customisation;
+        const { models, recolours, name, combatLevel, noOps } = customisation;
         this.typeCustomisation = {
             ...(models ? { models: models.map((model) => model | 0) } : {}),
             ...(recolours ? { recolours: recolours.map(({ from, to }) => ({ from: from | 0, to: to | 0 })) } : {}),
             ...(name !== undefined ? { name: String(name) } : {}),
             ...(combatLevel !== undefined ? { combatLevel: combatLevel | 0 } : {}),
+            ...(noOps ? { noOps: true } : {}),
         };
         this.typeCustomisationResetUntil = 0;
         return this;

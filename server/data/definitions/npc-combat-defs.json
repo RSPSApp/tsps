@@ -949,7 +949,7 @@
     "14150": {"name": "Fire elemental", "anims": {"attack": 11947, "block": -1, "death": 11957}},
     "14151": {"name": "Ice elemental", "anims": {"attack": 11950, "block": -1, "death": 11951}},
     "14176": {"name": "Yama", "anims": {"attack": 12146, "block": -1, "death": 12161}, "deathTicks": 7},
-    "14179": {"name": "Void Flare", "anims": {"attack": -1, "block": -1, "death": 12134}, "deathTicks": 2},
+    "14179": {"name": "Void Flare", "anims": {"attack": -1, "block": -1, "death": 12134}, "deathTicks": 3},
     "14180": {"name": "Judge of Yama", "anims": {"attack": 69, "block": -1, "death": 9042}, "deathTicks": 5},
     "14707": {"name": "Doom of Mokhaiotl", "anims": {"attack": 12406, "block": -1, "death": 12422, "spawn": 12418}},
     "14708": {"name": "Doom of Mokhaiotl (Shielded)", "anims": {"attack": 12406, "block": -1, "death": 12422}},

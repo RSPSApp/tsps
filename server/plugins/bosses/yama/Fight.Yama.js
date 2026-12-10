@@ -54,6 +54,8 @@ class Fight {
     this.stance = "melee";
     this.nextAttackTick = Infinity;
     this.nextSpecialTick = Infinity;
+    /** The tick of the hazard before the next special: one per special, none before a phase's first. */
+    this.hazardAt = Infinity;
     this.pendingTransition = false;
     this.immunity = { fire: 0, shadow: 0 };
     this.glyphs = [];
@@ -61,6 +63,8 @@ class Fight {
     this.waves = [];
     this.streaks = [];
     this.hazardTurn = 0;
+    /** Until this tick Yama stands still: his attack's hold (captured: 3 ticks after a standard attack, 4 after a special). */
+    this.stillUntil = 0;
     this.rotation = null;
     this.judge = null;
     this.loot = null;
@@ -94,15 +98,17 @@ class Fight {
     yama.setAttribute(DEMONBANE_VULNERABILITY_ATTRIBUTE, fight.demonbaneVulnerability);
     Contracts.strengthen(this);
     yama.setUntargetable(true);
+    yama.setHealthBar?.(fight.healthBar);
     yama.performAnimation(new Common.core.Animation(fight.yamaSummon.anim));
     yama.performGraphic(Hits.graphic(fight.yamaSummon.spot));
     yama.setPositionToFace(this.player.getLocation());
+    // Captured: the throne empties the tick before the HUD comes up and he can be attacked.
+    this.at(fight.throneEmptiesTicks, () => !this.stopped && this.player.getPacketSender().sendVarbit(Common.data.varbits.throneState, 1));
     this.at(fight.attackableTicks, () => this.engage());
   }
 
   engage() {
     if (this.stopped || !this.yama) return;
-    this.player.getPacketSender().sendVarbit(Common.data.varbits.throneState, 1);
     this.startPhase(1);
   }
 
@@ -122,9 +128,15 @@ class Fight {
     if (phase < 3) {
       const firstSpecial = Attacks.startRotation(this);
       this.majorGlyph = firstSpecial;
-      this.hazardTurn = 0;
+      // Captured: the hazards alternate from the first one, a wave after a fire opening special and streaks after a
+      // shadow one, whatever the flares do to the specials' elements after.
+      this.hazardTurn = Attacks.firstHazardTurn(firstSpecial);
+      this.hazardAt = Infinity;
       this.setStance("melee");
-      this.at(fight.glyphsAfterTicks, () => Glyphs.light(this, firstSpecial));
+      // Captured: the glyphs of phase 1 light 2 ticks after the HUD, those of phase 2 with it.
+      const lightAfter = fight.glyphsAfterTicks[String(phase)];
+      if (lightAfter > 0) this.at(lightAfter, () => Glyphs.light(this, firstSpecial));
+      else Glyphs.light(this, firstSpecial);
       this.nextSpecialTick = this.tick + firstAttack + this.speed;
     } else {
       // He stays in the centre, unless a contract has him pursue.
@@ -149,7 +161,7 @@ class Fight {
     this.stance = stance;
     this.yama.setDefenceBonusOverrides(this.rules.defence[stance]);
     const movement = this.yama.getMovementQueue();
-    const stands = stance !== "melee" && !this.rules.pursues;
+    const stands = (stance !== "melee" && !this.rules.pursues) || this.tick < this.stillUntil;
     movement.setBlockMovement(stands);
     if (stands) movement.reset();
   }
@@ -161,12 +173,14 @@ class Fight {
     // His attacks aren't the combat engine's: refresh the combat stopwatch so he counts as
     // fighting.
     if (this.yama?.isRegistered()) this.yama.getCombat().getLastAttack().reset();
+    // A glyph absorbs before anything of this tick lands, so a special that lands on the tick the
+    // player is absorbing is blocked (captured).
+    if (this.phase < 3 && this.state === "fighting") Glyphs.process(this);
     const due = this.events.filter((event) => event.tick <= this.tick);
     this.events = this.events.filter((event) => event.tick > this.tick);
     for (const event of due) if (!this.stopped) event.action();
     if (this.stopped) return;
     if (this.state === "fighting") this.fightTick();
-    if (this.phase < 3 && this.state === "fighting") Glyphs.process(this);
     Hazards.process(this);
     Judge.process(this);
     Contracts.process(this);
@@ -179,11 +193,18 @@ class Fight {
     // He keeps facing the challenger (as captured), whichever way the combat engine left him.
     if (yama.getInteractingMobile?.() !== this.player) yama.setMobileInteraction(this.player);
     const { thresholds } = this.rules;
+    if (this.stillUntil && this.tick >= this.stillUntil) {
+      this.stillUntil = 0;
+      this.setStance(this.stance);
+    }
     Flares.process(this);
     if (this.phase < 3 && !this.pendingTransition && yama.getHitpoints() <= thresholds[this.phase - 1]) {
       this.pendingTransition = true;
     }
-    if (this.phase < 3 && this.tick === this.nextSpecialTick - this.hazardLead()) this.hazard();
+    if (this.phase < 3 && this.tick === this.hazardAt) {
+      this.hazardAt = Infinity;
+      this.hazard();
+    }
     if (this.tick < this.nextAttackTick) return;
     this.nextAttackTick = this.tick + this.speed;
     if (this.pendingTransition) {
@@ -195,8 +216,19 @@ class Fight {
       return;
     }
     const specialsBefore = this.rotation.specials;
-    Attacks.attack(this);
-    if (this.rotation.specials > specialsBefore) this.nextSpecialTick = this.tick + this.speed * (this.rules.standardsPerSpecial + 1);
+    const kind = Attacks.attack(this);
+    this.holdStill(kind === "special" ? Common.data.fight.stillTicks.special : Common.data.fight.stillTicks.standard);
+    if (this.rotation.specials > specialsBefore) {
+      this.nextSpecialTick = this.tick + this.speed * (this.rules.standardsPerSpecial + 1);
+      // One hazard before it, the wave or the streaks in turn (captured), never both.
+      this.hazardAt = this.nextSpecialTick - this.hazardLead();
+    }
+  }
+
+  /** Yama stands where he is for `ticks` ticks from his attack, then goes after the challenger again (captured). */
+  holdStill(ticks) {
+    this.stillUntil = this.tick + ticks;
+    this.yama.getMovementQueue().setBlockMovement(true).reset();
   }
 
   /** The hazard before a special (none before the phase's first): a wave, then streaks, in turn. */
@@ -206,16 +238,23 @@ class Fight {
     return this.hazardTurn % 2 === 0 ? wave.leadTicks : streak.leadTicks;
   }
 
+  /**
+   * The hazard before a special: a wave from a random corner, then streaks, in turn. Phase 2 (or a contract's
+   * phase 1) adds a second wave from the other corner 4 ticks later, and a second set of streaks 6 ticks
+   * after the first (captured).
+   */
   hazard() {
-    const { streak } = Common.data.hazards;
+    const { wave, streak } = Common.data.hazards;
     // A contract can give phase 1 the hazards of phase 2.
     const phase = this.rules.hazardPhase[String(this.phase)];
+    const still = () => this.state === "fighting" && !this.stopped;
     if (this.hazardTurn++ % 2 === 0) {
       const first = Math.random() < 0.5 ? "southEast" : "southWest";
       Hazards.wave(this, first);
-      if (phase === 2) Hazards.wave(this, first === "southEast" ? "southWest" : "southEast");
+      if (wave.count[String(phase)] > 1) this.at(wave.secondAfterTicks, () => still() && Hazards.wave(this, first === "southEast" ? "southWest" : "southEast"));
     } else {
-      Hazards.streaks(this, streak.rows[String(phase)]);
+      Hazards.streaks(this);
+      for (let set = 1; set < streak.sets[String(phase)]; set++) this.at(streak.setGapTicks * set, () => still() && Hazards.streaks(this));
     }
   }
 
@@ -264,6 +303,7 @@ class Fight {
     this.yama.performGraphic(Hits.graphic(kill.spot));
     Flares.clear(this);
     Hazards.clear(this);
+    Hits.holdRun(this.player, false, Common.data.specials.meteor.noRun.varp);
     this.placeFlames(Common.data.fight.flames.open);
     const ticks = Common.core.World.getProcessCycle() - this.startTick;
     this.at(kill.throneTicks, () => {
@@ -273,7 +313,6 @@ class Fight {
       const throne = this.session.throne;
       throne?.performAnimation(new Common.core.Animation(kill.throneAnim));
       throne?.performGraphic(Hits.graphic(kill.throneSpot));
-      sender.sendJingle(kill.jingle, 0);
     });
     this.at(kill.lineTicks, () => {
       const low = player.getHitpoints() <= player.getSkillManager().getMaxLevel(Common.core.Skill.HITPOINTS) * LOW_HITPOINTS_SHARE;
@@ -316,7 +355,8 @@ class Fight {
     const { kill } = Common.data;
     const manager = Common.api.getItemOnGroundManager();
     const where = this.session.tile(kill.lootTile);
-    Hits.sound(this.player, kill.lootSound);
+    // The special-loot sound is for a unique (captured: the dossier and the shards; a pile of runes or certificates is silent).
+    if (drops.some((drop) => kill.uniqueItems.includes(drop.itemId))) Hits.sound(this.player, kill.lootSound);
     for (const drop of drops) {
       if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
       const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
@@ -350,10 +390,14 @@ class Fight {
     if (this.stopped) return;
     this.stopped = true;
     this.events = [];
+    // The hold of a landing or a fall goes with the events that would lift it.
+    if (this.freeAt > this.tick) this.player.getMovementQueue?.().setBlockMovement(false);
+    if (this.freeAt > this.tick || this.state === "transition" || this.state === "returning") this.player.getPacketSender?.().sendVarbit(Common.data.varbits.busy, 0);
     Contracts.closeOverlay(this);
     Hits.bind(this.player, null);
     Flares.clear(this);
     Hazards.clear(this);
+    Hits.holdRun(this.player, false, Common.data.specials.meteor.noRun.varp);
     if (this.judge?.npc?.isRegistered?.()) Common.api.removeNpc(this.judge.npc);
     for (const surge of this.judge?.surges ?? []) if (surge.npc.isRegistered()) Common.api.removeNpc(surge.npc);
     if (this.player.isRegistered?.()) this.hideHud(false);
@@ -430,10 +474,16 @@ function onYamaDeathStart(event) {
   fight.won();
 }
 
-/** The challenger's style on Yama sets his stance (Wiki). */
+/**
+ * The challenger's last hit on Yama sets his stance (Wiki: "if his target last hit him with melee..."). Only hits on
+ * Yama himself: the void flares are other NPCs, and magic on them leaves him following a melee challenger (captured: 82
+ * of 135 free ticks out of reach walked after magic on the flares, 0 of 591 after magic on him). A splash or a missed
+ * swing is no hit.
+ */
 function onYamaHit({ npc, hit }) {
   const fight = npc?.__yamaFight;
   if (!fight || fight.phase === 3 || !hit?.getAttacker?.()?.isPlayer?.()) return;
+  if (hit.isAccurate?.() === false) return;
   const stance = hit.getCombatType?.() === Common.core.CombatType.MELEE ? "melee" : "magic";
   if (stance !== fight.stance) fight.setStance(stance);
 }
@@ -488,4 +538,4 @@ function attachFight(api) {
   api.onObjectInteraction("Flames", { Pass: pass, "Quick Pass": quickPass });
 }
 
-module.exports = { attachFight, challenge, formatTicks };
+module.exports = { attachFight, challenge, formatTicks, Fight };

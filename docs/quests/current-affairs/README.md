@@ -1,24 +1,50 @@
 ---
 quest: Current Affairs
 key: current_affairs
-status: in-progress
-tested: 2026-11-03
+status: passed-with-issues
+tested: 2026-12-08
 tester: agent
-model: DeepSeek V4.1 Flash
-commit: eaeda7f9f
-cache: osrs-241_2026-10-20
+model: claude-opus-5-5
+commit: 4581a2e9f4
+cache: osrs-242_2026-11-03
 start: fresh
-travel: not run
+travel: travel_to
 ---
 
 # Current Affairs
 
-Capture/source audit of archive recording **3467** (revision 235.1, main world). The recording
-has its own start and completion messages. A full native route was not replayed in this pass; the
-completed-form mirror was fixed so a relog no longer loses the answers/correctness bits.
+A full in-game playthrough from stage 0 to completion now follows capture
+[RSProx 3467](https://rsprox.net/download/3467): stages and quest flags at the captured lines,
+the hand-out item boxes, the audit with a wrong answer re-asked, the duck run and the rewards.
+The raft was put beside the duck's release spot with the `::chart go` dev command (see the run).
 
 ## Findings
 
+- **fixed** Merlin's Crystal turned every Arhein message box into a plain statement, because
+  Arhein is on its Wiki page too ("You show Arhein the mayor." and "Arhein places a small chain in
+  the bowl." lost their mayor item boxes). It now leaves an item box another quest set alone, and
+  still boxes other quests' lines for its NPCs (King's Ransom's knights).
+- **fixed** After the quest Arhein replayed the stage-5 menu ("Where can I find the Council
+  Office?"). He now plays his own Wiki page without its pre-quest "What's with the duck?", and its
+  "I'm sorry, but I've lost the mayor." option hands out a new mayor; a banked mayor doesn't
+  count as lost.
+- **open** Two places follow a source other than the Wiki, waiting on a maintainer: the filled-form
+  hand-in follows 3467 (no "looks over the form" box, one "Yes, I have it here."), and the
+  post-quest Arhein menu leaves out "What's with the duck?" though no recording shows that talk.
+- **fixed** Quest flags moved at the wrong time or not at all: 18283 (Arhein met) at "The name's
+  Arhein.", 18284 at "Wait... What?", 18285 when the form is taken, stage 15 at "Then I wish you
+  a very good day.", 18286 at Harry's price, 18288 at "Very good. In that case, let us begin.",
+  18289 with form 7r4-5h, as 3467 sends them. Mid-quest logins catch the stage up.
+- **fixed** The first talk to Arhein skipped his introduction ("Hello there!" ... "The name's
+  Arhein."); the form answers (18290-18297) only appeared at the end; a filled form showed a
+  "looks over" box and a second "Yes, I have it here." that 3467 does not have.
+- **fixed** Catherine's audit was a plugin quiz: it now plays the transcript lines, sends each
+  correctness bit (18298-18305) as answered, and asks only the wrong questions again.
+- **fixed** Hand-outs were plain statements; they are 3467's item boxes (form, kit, mayor, form
+  7r4-5h, signed form, duck), and the charcoal refusal is an item box with the form.
+- **fixed** The catch landed at once with no animation; it now lands a tick later with anim 827,
+  sound 2603 and 1 Fishing XP. Consult plays anim 13081.
+- **fixed** The duck's messages say "the current duck" during the quest, as 3467 does.
 - **fixed** The passing audit cleared `current-affairs:form-answers` and sent q1-q8 (18290-18297)
   as unanswered. Capture 3467 keeps the completed answers (`4957` = **16751989**, q bits
   `40309`) after completion, and Quest Helper requires q1-q8 > 0. The answers are now kept and
@@ -31,6 +57,37 @@ completed-form mirror was fixed so a relog no longer loses the answers/correctne
 - Covered by `server/tests/remaining-sailing-errands-parity.test.cjs`.
 
 ## Runs
+
+### 2026-12-08 · agent · claude-opus-5-5
+
+- **Start:** fresh quest (stage 0), Pandemonium complete, 1,000 coins; placed beside Arhein with
+  `::tele` (the only teleport).
+- **Route:** `travel_to` between Arhein, the Council Office and Harry's shop. Arhein's
+  introduction and "What's with the duck?" started the quest (stage 5, 18283). Catherine handed
+  over form cr-4p (18284, stage 10, item box); the cabinet gave charcoal; the eight answers were
+  sent one by one (varp 4957 q bits 40309, as captured). The form was taken (18285) and stage 15
+  came at her closing line. Arhein: stage 20 at "A wise choice"; Harry: 18286 at his price, 18287
+  and the kit box on purchase. The aquarium catch landed a tick later with 1 Fishing XP. Arhein
+  chained the mayor (both mayor boxes, stage 25 at "I'll head over there right away."). The audit
+  was answered with one wrong answer: only that question came back, then stage 30, all eight
+  correctness bits and 18289 with form 7r4-5h. The mayor signed it; Catherine stamped it (stage
+  35). Arhein handed over the duck (stage 40).
+- **Sailing:** boarded a raft at Catherby's gangplank. The agent tools have no helm, only the
+  `::heading`/`::sailmode` dev commands, and the raft jammed on the coast near (2801, 3375), so
+  `::chart go current_duck_catherby_bay` put the boat by the release spot. Track-current released
+  the duck with the quest wording, the raft followed the route south and the duck stopped at
+  (2802, 3322). The first duck's two-minute stopped lifetime ran out before the raft got there;
+  Arhein's "About that duck..." handed a new one over and the second run was collected ("The
+  duck recognises your boat...", the Catherby current charted, 125 Sailing XP). Docked and
+  disembarked at Catherby through the buoy and the gangplank.
+- **Result:** "I've charted the currents!" gave the statement box, stage 45, the completion
+  message and scroll, 1,400 Sailing XP and 25 oak plank sawmill coupons; the duck and the mayor
+  stayed. A relog kept stage 45. Afterwards Arhein offers only sale, deliveries and leave; with
+  the mayor gone, "I'm sorry, but I've lost the mayor." gave mayor 28.
+- **Tests:** `remaining-sailing-errands-parity` 35/35, `sea-charting` 51/51,
+  `merlins-crystal-capture` 53/53.
+- **Not checked:** the login varbit burst in game (the agent login reports no client varps; the
+  unit test checks it), item box model ids on screen, the release spot reached by sailing alone.
 
 ### 2026-11-03 — capture/source audit
 

@@ -690,7 +690,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   function selectWaydarVariant({ npcId, player }) {
     if (!WAYDAR_IDS.has(npcId)) return null;
     const stage = stageOf(player);
-    if (stage >= STAGE_COMPLETE) return { page: "Waydar", variant: "after-monkey-madness-i" };
+    if (stage >= STAGE_COMPLETE) return { page: "Waydar", variant: inHangar(player) ? "standard-dialogue-after-travelling-to-crash-island-once" : "after-monkey-madness-i" };
     if (stage >= STAGE_REINITIALISED) {
       if (onCrashIsland(player)) {
         if (!flag(player, WAYDAR_CRASH_TALK_ATTRIBUTE)) {
@@ -720,7 +720,10 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   function selectLumdoVariant({ npcId, player }) {
     if (!LUMDO_IDS.has(npcId)) return null;
     const stage = stageOf(player);
-    if (stage >= STAGE_COMPLETE) return null; // on-ape-atoll / on-crash-island
+    if (stage >= STAGE_COMPLETE) {
+      // Lumdo's own page has the post-quest boat ride; Travel and Talk-to both come here.
+      return { page: "Lumdo", variant: onCrashIsland(player) ? "on-crash-island" : "on-ape-atoll" };
+    }
     if (stage >= STAGE_ATOLL) {
       return onCrashIsland(player)
         ? "chapter-2-talking-to-lumbo-on-crash-island"
@@ -1086,6 +1089,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       case "aogNZK": // Waydar flies the player back to the stronghold
         event.handled = true;
         player.moveTo(STRONGHOLD_LANDING);
+        return;
+      case "MOs3FO": // after the quest, Waydar on Crash Island drops the player off near the Gnomeball pitch
+        if (onCrashIsland(player)) {
+          event.handled = true;
+          player.moveTo(STRONGHOLD_LANDING);
+        }
         return;
       case "D5FkX-": // lowering into the crate hole (message)
         return;

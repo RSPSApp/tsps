@@ -251,6 +251,12 @@ export class NPC extends Mobile {
      */
     public static readonly WALK_THROUGH_ENTITIES_FLAG = "movement:walk-through-entities";
     /**
+     * Flag for an NPC that steps onto other NPCs but is otherwise ordinary: it still holds the NPC
+     * flag on its own tiles and lowers it by leaving, and players still stop it (Scurrius over his
+     * giant rats, docs/entity-collision.md).
+     */
+    public static readonly WALK_THROUGH_NPCS_FLAG = "movement:walk-through-npcs";
+    /**
      * OSRS's "full" entity collision: players wait instead of stepping onto this NPC, and it stops
      * ordinary NPCs even once its NPC flag is lowered (barricades, the Agility Pyramid's blocks).
      */
@@ -283,7 +289,7 @@ export class NPC extends Mobile {
 
     /** Whether another NPC's NPC flag leaves this one free to step. */
     public canWalkThroughNPCs(): boolean {
-        return this.isOutsideEntityCollision();
+        return this.isOutsideEntityCollision() || this.hasFlag(NPC.WALK_THROUGH_NPCS_FLAG);
     }
 
     /**
@@ -872,17 +878,8 @@ export class NPC extends Mobile {
         return this;
     }
 
-    private visibilityPredicate: ((player: Player) => boolean) | null = null;
-
-    /** Additional per-viewer visibility, independent of ownership and combat permissions. */
-    public setVisibilityPredicate(predicate: ((player: Player) => boolean) | null): this {
-        this.visibilityPredicate = predicate;
-        return this;
-    }
-
     public canBeObservedBy(player: Player): boolean {
-        return (this.visibilityPredicate?.(player) ?? true)
-            && (!this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true);
+        return !this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true;
     }
 
     public isOwnerOnly(): boolean {

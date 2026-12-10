@@ -642,3 +642,19 @@ test("the corrupted shark heals 20 and stays in its slot (Wiki)", () => {
   assert.equal(player.slots[3]?.getId(), 31174);
   assert.deepEqual(player.messages, ["spam: You bite a chunk out of the corrupted shark, but it quickly regrows.", "spam: It heals some health."]);
 });
+
+test("spit roasts, cooked chompy and oomlie wrap: the recorded eat lines (rev 243)", () => {
+  for (const [name, healed, lines] of [
+    ["COOKED_CHOMPY", 10, ["spam: You eat the cooked chompy; it tastes kind of slimy."]],
+    ["COOKED_OOMLIE_WRAP", 14, ["spam: You eat the wrapped oomlie meat; it tastes very gamy."]],
+    ["ROAST_RABBIT", 7, ["spam: You eat the roasted rabbit.", "spam: It heals some health."]],
+    ["ROAST_BIRD_MEAT", 6, ["spam: You eat the roasted bird.", "spam: It heals some health."]],
+    ["ROAST_BEAST_MEAT", 8, ["spam: You eat the roasted beast meat.", "spam: It heals some health."]],
+  ]) {
+    const player = createPlayer({ hp: 50 });
+    player.give(0, id(name));
+    player.eat(0);
+    assert.deepEqual(player.messages, lines, name);
+    assert.equal(player.hp, 50 + healed, name);
+  }
+});

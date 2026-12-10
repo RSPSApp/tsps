@@ -20911,11 +20911,9 @@ test('RFD ogre boat charges the correct chompies and herbs for each route', () =
 
 test("RFD Skrach's cooked chompy summons the free return boat and arrival frees the paid Jubbly hunt", () => {
   const { api: base, handlers } = mockApi();
-  const itemOnObject = [];
   const interactions = [];
   const api = new Proxy(base, {
     get(target, property) {
-      if (property === 'onItemOnObject') return (handler) => itemOnObject.push(handler);
       if (property === 'onNpcInteraction') return (...args) => interactions.push(args);
       return target[property];
     },
@@ -20926,9 +20924,9 @@ test("RFD Skrach's cooked chompy summons the free return boat and arrival frees 
   runtime.startTranscript = (...args) => { transcripts.push(args.slice(3, 5)); return true; };
   delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
   require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const cooking = itemOnObject.find((handler) => handler.toString().includes('SKEWERED_CHOMPY'));
-  assert.ok(cooking);
-  const inventory = new Map([[api.core.ItemIdentifiers.SKEWERED_CHOMPY, 1]]);
+  const cooked = handlers.custom.get('cooking:success').find((handler) => handler.name === 'handleSkrachChompyCooked');
+  assert.ok(cooked);
+  const inventory = new Map([[api.core.ItemIdentifiers.COOKED_CHOMPY, 1]]);
   const attributes = new Map([
     ['quest.recipe_for_disaster.stage', 4],
     ['recipe-for-disaster:skrach-state', 7],
@@ -20945,15 +20943,12 @@ test("RFD Skrach's cooked chompy summons the free return boat and arrival frees 
       adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
     }),
   };
-  const event = { player, itemId: api.core.ItemIdentifiers.SKEWERED_CHOMPY,
-    objectId: api.core.ObjectIdentifiers.FIRE, handled: false };
   const boatTalk = interactions.find(([handler]) => typeof handler === 'function'
     && handler.toString().includes('OGRE_BOAT_IDS'))?.[0];
   assert.ok(boatTalk);
   try {
-    cooking(event);
-    assert.equal(inventory.get(api.core.ItemIdentifiers.SKEWERED_CHOMPY), 0);
-    assert.equal(inventory.get(api.core.ItemIdentifiers.COOKED_CHOMPY), 1);
+    // Cooking.plugin cooks the skewer (cooking-fire-foods.test.cjs); the quest hears of the success.
+    cooked({ player, itemId: api.core.ItemIdentifiers.COOKED_CHOMPY });
     assert.equal(attributes.get('recipe-for-disaster:skrach-state') & 16, 16);
     assert.deepEqual(transcripts.at(-1), ['Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-after-cooking-the-chompy-on-the-beach']);
 

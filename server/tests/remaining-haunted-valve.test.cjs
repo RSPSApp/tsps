@@ -70,13 +70,15 @@ function setupQuest() {
     emitCustomEvent(name, event) { for (const fn of hooks.custom.get(name) ?? []) fn(event); },
     spawnNpc(def) {
       const npc = { def, getId: () => def.id, getContentId: () => def.id, getOwner: () => def.owner,
-        isRegistered: () => true, getLocation: () => new core.Location(def.x, def.y, def.z ?? 0),
-        moveTo(tile) { npc.tile = tile; }, getMovementQueue: () => ({ addFirstStep() {}, addCheckpoint() {} }),
-        forceChat(text) { npc.chat = text; }, performAnimation(animation) { npc.animation = animation?.id; },
-        performGraphic() {}, setPositionToFace() {}, setArea() {}, getArea: () => null };
+        isRegistered: () => !npc.removed, getLocation: () => new core.Location(def.x, def.y, def.z ?? 0),
+        moveTo(tile) { npc.tile = tile; npc.jumps = (npc.jumps ?? 0) + 1; },
+        teleportInView(tile) { npc.tile = tile; (npc.walked ??= []).push([tile.getX(), tile.getY()]); },
+        getMovementQueue: () => ({ addFirstStep() {}, addCheckpoint() {} }),
+        forceChat(text) { npc.chat = text; }, performAnimation(animation) { npc.animation = animation?.id; (npc.animations ??= []).push(animation?.id); },
+        performGraphic() {}, setPositionToFace(tile) { npc.faced = tile; }, setArea() {}, getArea: () => null };
       spawned.push(npc); return npc;
     },
-    removeNpc() {},
+    removeNpc(npc) { npc.removed = true; },
     getItemOnGroundManager() {
       return {
         registerLocation(owner, item) { ground.push({ owner: owner.getUsername(), getItem: () => item }); },
@@ -202,11 +204,54 @@ test('captured ghost waits for the corridor, then closes the valve as it reaches
   assert.equal(ghost.animation, 5478);
   corridor.postEnter(h.player);
   assert.equal(h.spawned.filter((npc) => npc.getId() === 3627).length, 1, 'one ghost at a time');
-  h.tick(20);
+  // rsprox rev 243 Haunted Mine run: fades at +3, +9, +11, +13, +16, +18 and +26 of the spawn.
+  const fades = [];
+  for (let tick = 1; tick <= 20; tick++) {
+    const before = ghost.animations.length;
+    h.tick(1);
+    assert.equal(ghost.walked.length, tick, 'one tile a tick');
+    if (ghost.animations.length > before) fades.push([tick, ghost.animation]);
+  }
+  assert.equal(ghost.jumps ?? 0, 0, 'never a plain teleport: that takes the ghost out of view each tick');
+  assert.deepEqual(ghost.walked[0], [2802, 4515]);
   assert.deepEqual([ghost.tile.getX(), ghost.tile.getY()], [2807, 4496], 'captured 20 moves to the valve');
-  assert.equal(h.varbits.get(2394), 1, 'valve still open as the ghost arrives');
+  assert.deepEqual(fades, [[3, 5794], [9, 5795], [11, 5794], [13, 5795], [16, 5794], [18, 5795]]);
+  assert.equal(ghost.animation, 5795, 'faded in as it reaches the valve');
   h.tick(1);
-  assert.equal(h.varbits.get(2394), 0, 'the ghost turns the valve the tick after');
+  assert.deepEqual([ghost.faced.getX(), ghost.faced.getY()], [2808, 4496], 'faces the valve at +21');
+  h.tick(2);
+  assert.equal(h.varbits.get(2394), 1, 'valve still open at +23');
+  h.tick(1);
+  assert.equal(h.varbits.get(2394), 0, 'the valve squeaks shut at +24');
+  h.tick(2);
+  assert.equal(ghost.animation, 5794, 'fades out at +26');
+  assert.equal(ghost.removed, undefined);
+  h.tick(2);
+  assert.equal(ghost.removed, true, 'gone at +28');
+});
+
+// rsprox rev 243 Haunted Mine run, ticks 1475-1476.
+test('captured: reaching for the key makes it hop a tile north off the crate and back the tick after', () => {
+  const h = setupQuest();
+  h.quest.setStage(h.player, 7);
+  const hops = [];
+  const key = { isRegistered: () => true, getSpawnPosition: () => new h.core.Location(2788, 4455, 0),
+    getLocation: () => new h.core.Location(2788, 4456, 0), // mid-hop for someone else: the crate is still its rest
+    teleportInView(tile) { hops.push([tile.getX(), tile.getY()]); }, moveTo() { hops.push('jump'); } };
+  h.hooks.npcs.get('Innocent-looking key').Take({ player: h.player, npcId: 3619, npc: key });
+  assert.deepEqual(hops, [], 'nothing until the dialogue reaches the float step');
+  const event = h.action('gGSELk');
+  assert.equal(event.handled, true);
+  assert.ok(h.animations.includes(832), 'human_pickuptable');
+  assert.ok(h.sounds.includes(432), 'ghast_appear');
+  assert.deepEqual(hops, [[2788, 4456]]);
+  // The key is shared: a logout in that tick must not leave it off the crate for everyone.
+  for (const fn of h.hooks.logouts) fn({ player: h.player });
+  h.tick(1);
+  assert.deepEqual(hops, [[2788, 4456], [2788, 4455]]);
+  // The float step with no key reached for (a replayed dialogue) moves nothing.
+  h.action('gGSELk'); h.tick(1);
+  assert.equal(hops.length, 2);
 });
 
 test('captured: the Zealot key unlocks the valve and stays in the inventory', () => {

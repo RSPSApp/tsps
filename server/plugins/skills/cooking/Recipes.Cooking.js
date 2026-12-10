@@ -4,7 +4,9 @@
  * bowl foods chopped with a knife and mixed for the potato toppings and kebabs. Recipes, levels and
  * XP are the Wiki's (plugins/skills/data/cooking.json); the menus, lines and timing are from rsprox
  * captures (recordings 75, 564, 1858); no capture shows the chocolate cake, which takes the toppings'
- * timing and Lost City's line. None of these steps plays an animation or sound.
+ * timing and Lost City's line. Mixing raw swamp paste, skewering meat on an iron spit and wrapping an
+ * oomlie are one per use with no menu (rev 243 recordings, docs/cooking.md). None of these steps
+ * plays an animation or sound.
  */
 const Common = require("./Common.Cooking");
 const FreeToPlay = require("../../modes/FreeToPlay.plugin");
@@ -81,17 +83,26 @@ function canMake(player, recipe) {
     FreeToPlay.refuseItem(player);
     return false;
   }
+  if (!Common.hasFiremaking(player, recipe)) {
+    Common.refuseFiremaking(player, recipe);
+    return false;
+  }
   if (Common.level(player) >= recipe.level) return true;
-  Common.mesbox(player, `You need a Cooking level of ${recipe.level} to make ${Common.withArticle(productName(recipe))}.`);
+  // A row's levelLine is said in chat (wrapping an oomlie, rev 243 recording).
+  if (recipe.levelLine) player.sendMessage(recipe.levelLine);
+  else Common.mesbox(player, `You need a Cooking level of ${recipe.level} to make ${Common.withArticle(productName(recipe))}.`);
   return false;
 }
 
-/** One item: the ingredients go, the product (and any emptied containers) come, with any XP. */
-function makeOne(player, recipe, preferredSlot = -1) {
+/**
+ * One item: the ingredients go, the product (and any emptied containers) come, with any XP.
+ * `usedId` is the item used on the other, for a row whose lines depend on it.
+ */
+function makeOne(player, recipe, preferredSlot = -1, usedId = -1) {
   const { Item, Skill } = Common.core;
   const inventory = player.getInventory();
   if (!availableOnWorld(recipe) || !hasIngredients(inventory, recipe) || !hasTools(inventory, recipe)) return false;
-  if (!hasRoom(inventory, recipe)) {
+  if (!recipe.spill && !hasRoom(inventory, recipe)) {
     inventory.full();
     return false;
   }
@@ -109,10 +120,20 @@ function makeOne(player, recipe, preferredSlot = -1) {
       if (count > 1) inventory.deleteNumber(id, count - 1);
     } else inventory.deleteNumber(id, count);
   }
-  if (productSlot >= 0 && !inventory.getItems()[productSlot]?.isValid?.()) inventory.setItem(productSlot, new Item(recipe.productId, 1)).refreshItems();
-  else inventory.addItem(new Item(recipe.productId, 1));
-  for (const { id, count } of recipe.returns) inventory.addItem(new Item(id, count));
-  if (recipe.message) Common.spam(player, recipe.message);
+  const product = new Item(recipe.productId, 1);
+  const returnAll = () => { for (const { id, count } of recipe.returns) inventory.addItem(new Item(id, count)); };
+  if (recipe.spill) {
+    // The emptied pot takes the freed slot and the product drops when no room is left (rev 243 recording).
+    returnAll();
+    inventory.forceAdd(player, product);
+  } else {
+    if (productSlot >= 0 && !inventory.getItems()[productSlot]?.isValid?.()) inventory.setItem(productSlot, product).refreshItems();
+    else inventory.addItem(product);
+    returnAll();
+  }
+  const lines = recipe.linesByUsed?.get(usedId) ?? recipe.lines ?? (recipe.message ? [recipe.message] : []);
+  for (const line of lines) Common.spam(player, line);
+  if (recipe.gameMessage) player.sendMessage(recipe.gameMessage);
   Common.addXp(player, recipe.xp);
   Common.api.emitCustomEvent("skills:produced", { player, skill: Skill.COOKING, itemId: recipe.productId, amount: 1, xp: recipe.xp, kind: "make" });
   return true;
@@ -158,14 +179,23 @@ function start(player, recipe, amount, hooks = {}) {
  * "How many do you wish to make?" showing the product, offering as many as the inventory makes
  * (rsprox captures). One to make is made without a menu.
  */
-function offer(player, recipe, hooks) {
+function offer(player, recipe, hooks, usedId) {
   if (!canMake(player, recipe)) return;
-  if (!hasRoom(player.getInventory(), recipe)) {
+  if (!recipe.spill && !hasRoom(player.getInventory(), recipe)) {
     player.getInventory().full();
     return;
   }
   const most = makeable(player.getInventory(), recipe);
   if (most <= 0) return;
+  // Skewering, wrapping an oomlie and mixing swamp paste (`instant`) are done on the use itself,
+  // one at a time and with no menu (rev 243 recordings).
+  if (recipe.instant) {
+    Common.core.TaskManager.cancelTasks(player.getIndex());
+    // The first carried is used whichever was clicked: the skewer takes the first iron spit's slot,
+    // the empty pot the first pot of flour's (rev 243 recordings).
+    makeOne(player, recipe, -1, usedId);
+    return;
+  }
   if (most === 1) {
     start(player, recipe, 1, hooks);
     return;
@@ -249,7 +279,7 @@ function useItemOnItem(event) {
   }
   const recipe = ready[0] ?? matches[0];
   const productSlot = productSlotFor(recipe);
-  offer(player, recipe, Number.isInteger(productSlot) ? { productSlot } : undefined);
+  offer(player, recipe, Number.isInteger(productSlot) ? { productSlot } : undefined, usedItemId);
 }
 
 /** More than one finished recipe uses the same two items: the player picks which bowl. */

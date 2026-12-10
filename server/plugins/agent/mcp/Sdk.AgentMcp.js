@@ -44,7 +44,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       then: z.enum(["script", "hold"]).default("script")
         .describe("On a bot: what it does when the code ends. script = carry on with its script (held meanwhile); hold = stand still until release_bot"),
       sandboxed: z.boolean().default(false)
-        .describe("Run it as an AI mind's code runs: in an isolate with only sdk/bot/log/params/state, no server access"),
+        .describe("Run it untrusted: in an isolate with only sdk/bot/log/params/state, no server access"),
     },
     async ({ player: username, code, params, waitSeconds, timeoutSeconds, then, sandboxed }) =>
       outcome(run(username, { code, params, name: "execute_code", kind: "code", origin: "mcp", then, sandbox: sandboxed, timeoutMs: timeoutSeconds * 1000 }), waitSeconds),
@@ -102,7 +102,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_bots",
-    "Every PlayerScripts bot in the world: its script and parameters, what is running on it (a takeover by execute_code/run_script, a mind's code), whether an LLM mind drives it. filter matches any text in a row.",
+    "Every PlayerScripts bot in the world: its script and parameters, what is running on it (a takeover by execute_code/run_script). filter matches any text in a row.",
     { filter: z.string().optional() },
     async ({ filter }) => control("list", { filter }),
   );
@@ -153,7 +153,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "release_bot",
-    "End a takeover (code or a script run on the bot from here or by its mind) or a hold: the bot carries on with its script.",
+    "End a takeover (code or a script run on the bot from here) or a hold: the bot carries on with its script.",
     { player },
     async ({ player: username }) => control("release", { username }),
   );
@@ -170,13 +170,6 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     "Log a PlayerScripts bot out.",
     { player },
     async ({ player: username }) => control("remove", { username }),
-  );
-
-  tool(
-    "bot_mind",
-    "Give a bot an LLM mind (attach=true) or take it away. With a mind the bot chats with players, chooses its scripts and writes its own code (sandboxed). Needs a mind provider configured.",
-    { player, attach: z.boolean().default(true), persona: z.string().optional() },
-    async ({ player: username, attach, persona }) => control("mind", { username, attach, persona }),
   );
 
   tool(

@@ -13,7 +13,7 @@
 //
 // Scripts run through the player SDK's runtime (ScriptRuntime.scriptAction): a script that fails
 // starts again after a back-off, its status and parameters are kept on the bot, and a run started
-// on the bot from outside (the MCP, a mind) holds its script meanwhile (Control.PlayerScripts).
+// on the bot from outside (the MCP) holds its script meanwhile (Control.PlayerScripts).
 
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../sdk/ScriptRuntime.PlayerSdk");
 const { BotServer, worldServer, ATTR_BOT_OWNER } = require("../sdk/Server.PlayerSdk");

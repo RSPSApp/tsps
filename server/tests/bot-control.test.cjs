@@ -109,20 +109,12 @@ test("release stops a takeover run; hold stops the script and keeps it still", (
 test("run passes code to the SDK runner sandboxed, with who asked", () => {
   const { control, handlers, emitted } = world();
   handlers["sdk:run"] = (event) => { event.execution = { id: 1 }; };
-  control.run({ username: "woodcutter", code: "return 1", origin: "mind", sandboxBlocked: ["acceptTrade"] });
+  control.run({ username: "woodcutter", code: "return 1", origin: "test", sandboxBlocked: ["acceptTrade"] });
   const [, event] = emitted.find(([name]) => name === "sdk:run");
   assert.equal(event.sandbox, true);
-  assert.equal(event.origin, "mind");
+  assert.equal(event.origin, "test");
   assert.deepEqual(event.sandboxBlocked, ["acceptTrade"]);
   assert.throws(() => control.run({ username: "woodcutter" }), /Give code or a script/);
-});
-
-test("mind is answered by a mind provider, or refused when there is none", () => {
-  const { control, handlers } = world();
-  assert.throws(() => control.mind({ username: "woodcutter" }), /not available/);
-  handlers["player-scripts:mind"] = (event) => { event.handled = true; };
-  handlers["player-scripts:mind-status"] = (event) => { event.attached = true; event.summary = { doing: "gather" }; };
-  assert.deepEqual(control.mind({ username: "woodcutter" }).mind, { doing: "gather" });
 });
 
 test("unknown actions are answered with the list of actions", () => {

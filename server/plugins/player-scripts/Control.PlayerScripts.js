@@ -15,7 +15,6 @@
 //   hold      username                             stop everything, stand still until release
 //   remove    username                             log the bot out
 //   removeall                                      log every PlayerScripts bot out
-//   mind      username, attach (true/false)        give the bot an LLM mind, or take it away
 //   play      username, script, params           a script on any online player (yourself too); a bot's own script changes
 //   unplay    username                             stop what play started (a bot holds still)
 //   playing   username                             what is running on a player now
@@ -28,7 +27,7 @@
 //   plan-stop   id                                 log a plan's bots out
 //
 // A takeover: a run started on a bot from outside its script (the MCP's execute_code and
-// run_script, a mind's code) holds the script while it runs and resumes it when the run ends,
+// run_script) holds the script while it runs and resumes it when the run ends,
 // unless the run was started with then="hold". Interjections run beside and hold nothing.
 
 const Host = require("./Host.PlayerScripts");
@@ -52,8 +51,6 @@ function runStatus(username) {
 function describe(entry) {
   const bot = entry.player;
   const at = bot.getLocation();
-  const mind = { username: bot.getUsername() };
-  emit("player-scripts:mind-status", mind);
   return {
     username: bot.getUsername(),
     name: bot.getDisplayName?.() ?? bot.getUsername(),
@@ -62,7 +59,6 @@ function describe(entry) {
     status: bot.getAttribute?.(STATUS_ATTRIBUTE) ?? null,
     run: runStatus(bot.getUsername()),
     takeover: entry.held ? { by: entry.held.execution?.origin ?? entry.held.execution?.kind ?? "hold", then: entry.held.then } : null,
-    mind: mind.attached ? mind.summary ?? true : null,
     state: entry.held ? "taken over" : "running its script",
     playing: entry.playing ? { script: entry.playing.script, label: entry.playing.label, since: entry.playing.since } : null,
     deployedVia: entry.source,
@@ -157,16 +153,7 @@ function remove({ username }) {
   return { removed: username };
 }
 
-function mind({ username, attach = true, ...options }) {
-  const entry = Host.entryOf(username);
-  const event = { username: entry.player.getUsername(), attach, ...options };
-  emit("player-scripts:mind", event);
-  if (event.error) throw new Error(event.error);
-  if (!event.handled) throw new Error("AI minds are not available on this world (no PlayerScripts mind provider is configured)");
-  return describe(entry);
-}
-
-/** A run someone started on a bot from outside (MCP, a mind): hold the bot's script meanwhile. */
+/** A run someone started on a bot from outside (MCP): hold the bot's script meanwhile. */
 function onRunStarted({ username, execution, interject, then }) {
   if (interject || !execution) return;
   let entry;
@@ -179,7 +166,7 @@ function onRunStarted({ username, execution, interject, then }) {
 }
 
 const actions = {
-  list, scripts, deploy, assign, params: setParams, setup, run, release, hold: holdStill, remove, mind,
+  list, scripts, deploy, assign, params: setParams, setup, run, release, hold: holdStill, remove,
   describe: ({ username }) => describe(Host.entryOf(username)),
   removeall: () => {
     const removed = Host.entryList().map((entry) => entry.username);
@@ -313,7 +300,7 @@ const summary = (bot) => `${bot.name}: ${bot.applied ? `set up ${bot.applied}; `
  * ::bot <script> [count] [name value ...]   log bots in here on a script
  * ::bot recruit [kit <id>]                  a companion in a PvP kit that follows you (follow_player)
  * ::bot list | scripts | remove <bot> | removeall | params <bot> <name> <value> ... |
- *        assign <bot> <script> [params] | setup <bot> <json> | hold <bot> | release <bot> | mind <bot> on|off
+ *        assign <bot> <script> [params] | setup <bot> <json> | hold <bot> | release <bot>
  */
 function command({ player, parts = [] }) {
   const [, sub, ...rest] = parts;
@@ -327,7 +314,7 @@ function command({ player, parts = [] }) {
         }
       // falls through without a window (tests)
       case "help":
-        say(player, "::bot <script> [count] [name value ...] | recruit [kit <id>] | list | scripts | params | assign | setup | hold | release | remove | removeall | mind | plans | plan deploy|stop <id>");
+        say(player, "::bot <script> [count] [name value ...] | recruit [kit <id>] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan deploy|stop <id>");
         break;
       case "list": {
         const bots = list();
@@ -386,9 +373,6 @@ function command({ player, parts = [] }) {
         break;
       case "release":
         say(player, summary(release({ username: botName(rest[0]) })));
-        break;
-      case "mind":
-        say(player, summary(mind({ username: botName(rest[0]), attach: (rest[1] ?? "on").toLowerCase() !== "off", persona: rest.slice(2).join(" ") || undefined })));
         break;
       default: {
         const count = /^\d+$/.test(rest[0] ?? "") ? Math.min(50, Number(rest.shift())) : 1;

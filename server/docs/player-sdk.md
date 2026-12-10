@@ -244,7 +244,7 @@ One code runner serves both callers, in two modes:
 
 - **Trusted** (the agent MCP): plain `vm` for scoping. It is not a security boundary, and
   does not need to be here.
-- **Sandboxed** (code an in-game LLM mind writes, or `execute_code` with `sandboxed: true`):
+- **Sandboxed** (`execute_code` with `sandboxed: true`: code that is not trusted):
   a separate V8 isolate (`isolated-vm`, `plugins/sdk/Sandbox.PlayerSdk.js`) with only `sdk`,
   `bot`, `log`, `params` and `state`: no `require`, no files, no network, no timers, no access
   to the server's objects. Memory is capped (64 MB), a synchronous loop is cut off after
@@ -254,7 +254,7 @@ One code runner serves both callers, in two modes:
 
 Which runner a run uses depends on who wrote the code, not on what kind of bot it drives.
 Player scripts are plugin code and the agent MCP is a localhost developer tool, so both are
-trusted; a mind's code is not, because players talk to the mind and can try to steer it.
+trusted; code from anywhere else (untrusted) runs sandboxed.
 isolated-vm is a native module: install it with `yarn add isolated-vm` in `server/`.
 Without it, sandboxed runs refuse to start; they never fall back to the trusted runner.
 
@@ -276,7 +276,7 @@ behind the `player-scripts:control` custom event:
 
 | Action | What it does | MCP tool | In game |
 | --- | --- | --- | --- |
-| `list` | every bot: script and parameters, what runs on it, mind | `list_bots` | `::bot list` |
+| `list` | every bot: script and parameters, what runs on it | `list_bots` | `::bot list` |
 | `scripts` | the scripts a bot can run, with their parameters | `list_bot_scripts` | `::splayer scripts` |
 | `deploy` | new bots on a script, with an account setup | `deploy_bots` | `::bot <script> [count] [params]` |
 | `setup` | change a bot's account where it stands (below) | `set_bot_setup` | `::bot setup` |
@@ -286,7 +286,6 @@ behind the `player-scripts:control` custom event:
 | `release` | end a takeover or hold: back to its script | `release_bot` | `::bot release` |
 | `hold` | stop everything and stand still until release | `hold_bot` | `::bot hold` |
 | `remove` | log the bot out | `remove_bot` | `::bot remove`, `removeall` |
-| `mind` | give the bot an LLM mind, or take it away | `bot_mind` | `::bot mind` |
 | `removeall` | log every PlayerScripts bot out | | `::bot removeall` |
 | `play`, `unplay`, `playing` | a script on any online player (you too), stop it, what runs now | | `::bots` (Me, Scripts) |
 | `plans` | the deployment plans, each with what it has deployed | `list_bot_plans` | `::bot plans`, `::bots` |
@@ -364,14 +363,9 @@ script's setup first, then its own; a bot running a script starts it again after
 it reads its new account.
 
 **Takeovers.** Any run started on a bot from outside its own script (the MCP's
-`execute_code` or `run_script`, a mind's code) holds the script while it runs and resumes
+`execute_code` or `run_script`) holds the script while it runs and resumes
 it when the run ends. With `then: "hold"` the bot stands still afterwards until it is
 released. Interjections run beside the script and hold nothing.
-
-**Minds.** A mind is an attachment, not a kind of bot: `bot_mind` and `::bot mind` ask for one
-through the `player-scripts:mind` event, answered by a mind provider plugin. No provider is shipped
-yet, and the action says so. A provider's code runs sandboxed
-(`sandbox: true` on `run`), with the trade calls blocked.
 
 ## Player script framework
 
@@ -671,7 +665,7 @@ server, its connection and browser calls, are named there with the reason).
 
 ## What is still to move
 
-PlayerScripts has no mind provider yet, and the Living World's parts listed above are not carried
+The Living World's parts listed above are not carried
 over.
 
 ## Minigame scripts

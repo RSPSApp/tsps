@@ -974,8 +974,19 @@ test("restart with nobody online shuts down at once as a restart, not a config s
   assert.equal(state.shutdowns.length, 1);
   assert.equal(state.shutdowns[0].reason, "restart");
   assert.equal(state.shutdowns[0].options.exitCode, 0);
-  assert.equal(state.shutdowns[0].options.afterPersist, undefined);
   assert.equal(state.events.filter((e) => e.name === "GameUpdate:start").length, 0);
+
+  // nodemon waits after a clean exit unless a file it watches changed: the hook writes one.
+  const { dir } = tempServerDir(t);
+  const savedCwd = process.cwd();
+  process.chdir(dir);
+  try {
+    state.shutdowns[0].options.afterPersist();
+  } finally {
+    process.chdir(savedCwd);
+  }
+  const marker = JSON.parse(fs.readFileSync(path.join(dir, "data", "definitions", "world-admin.restart.json"), "utf8"));
+  assert.ok(!Number.isNaN(Date.parse(marker.restartedAt)));
 });
 
 test("restart is refused where nothing would start the server again, and checks its input and access", async (t) => {

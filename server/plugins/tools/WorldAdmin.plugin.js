@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const path = require("path");
+const fs = require("fs");
 const { resolveAccess } = require("./worldadmin/Access.WorldAdmin");
 const { createPageServer, reloadCertificate, watchCertificate } = require("./worldadmin/Tls.WorldAdmin");
 const { createRequestHandler, HttpError, send } = require("./worldadmin/Http.WorldAdmin");
@@ -242,6 +243,20 @@ function deferredWrite(id, nextLocal, expectedHash) {
   };
 }
 
+// Written by a dev-mode restart after the saves: nodemon only starts the server again when a file it
+// watches changes (a clean exit on its own leaves it waiting), and a restart has no config to write.
+const RESTART_MARKER = "world-admin.restart.json";
+
+/** The afterPersist hook of a dev-mode restart: touches the marker so nodemon restarts. */
+function restartMarker(id) {
+  return function writeRestartMarker() {
+    const file = path.join(DEFINITIONS_DIRECTORY(), RESTART_MARKER);
+    fs.writeFileSync(file, JSON.stringify({ restartedAt: new Date().toISOString() }) + "\n");
+    if (pendingApply?.id === id) pendingApply = null;
+    console.info(`[world-admin] ${RESTART_MARKER} written; nodemon restarts the server`);
+  };
+}
+
 /** Server.shutdown's onCancelled: the restart did not happen and the server keeps running. */
 function restartCancelled(id) {
   return function onRestartCancelled(reason) {
@@ -352,6 +367,7 @@ function restartAction({ seconds = DEFAULT_COUNTDOWN_SECONDS }) {
     onCancelled: restartCancelled(id),
     exitCode: mode === "supervised" ? SUPERVISED_EXIT_CODE : DEV_EXIT_CODE,
   };
+  if (mode === "dev") shutdownOptions.afterPersist = restartMarker(id);
   return scheduleRestart(id, seconds, shutdownOptions, "restart");
 }
 

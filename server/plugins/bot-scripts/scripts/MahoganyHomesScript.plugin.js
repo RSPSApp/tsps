@@ -98,8 +98,7 @@ async function run(ctx) {
   const S = sdk.server;
   const self = S.self();
   const tier = chooseTier(S.maxLevel(self, "construction"), params.tier);
-  S.provide(self, HAMMER, 1);
-  S.provide(self, SAW, 1);
+  S.setup(self, { ensure: [HAMMER, SAW] });
   state.contracts ??= 0;
   while (!params.contracts || state.contracts < params.contracts) {
     let contract = S.mahoganyContract(self);

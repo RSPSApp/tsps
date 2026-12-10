@@ -108,7 +108,7 @@ test("code the agent MCP runs (execute_code, run_script) has sdk.server on any p
   const human = { isPlayerBot: () => false, getUsername: () => "human", getPacketSender: () => ({}) };
   const sdk = new PlayerSDK({ core: fakeCore(human), username: "human", owner: human, allowServer: "any" });
   assert.equal(typeof sdk.server.setup, "function");
-  assert.equal(typeof sdk.server.provide, "function");
+  assert.equal(typeof sdk.server.provide, "undefined", "account changes go through setup only");
 });
 
 test("sandboxed code sees neither sdk.server nor sdk.data", () => {

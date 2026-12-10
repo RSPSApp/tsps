@@ -410,7 +410,7 @@ test("loading a preset only puts on what the preset's own levels can wear", () =
     messages.length = 0;
     assert.equal(presets.applyPreset(player, preset, { server: true }), true);
     assert.ok([...worn.values()].every((item) => !item.isPresetItem() && !item.isUnbankable() && !item.isLostOnDeath()),
-      "a server kit (sdk.server.applyKit) is ordinary equipment through the real preset loader");
+      "a server kit (an account setup's kit) is ordinary equipment through the real preset loader");
   } finally {
     patched.forEach(([owner, name]) => { owner[name] = owner[`_${name}_original`]; delete owner[`_${name}_original`]; });
   }

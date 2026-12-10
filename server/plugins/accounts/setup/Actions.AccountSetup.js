@@ -127,6 +127,20 @@ function wear(player, id, amount = 1, slot = core().ItemDefinition.forId(id).get
   refreshLook(player);
 }
 
+/**
+ * Loads a PvP preset kit (`{ name, inventory, equipment: [{ id, amount }], stats, spellbook,
+ * autocast }`): its gear replaces what the player holds, as a preset is loaded, with none of a
+ * player's own preset checks. False when one can't be loaded here.
+ */
+function loadKit(player, kit) {
+  const presets = require("../../modes/pvp/Presets.PvpMode");
+  const { gameData } = require("../../player-sdk/Data.PlayerSdk");
+  const autocastSpellId = kit.autocast ? gameData().combatSpell(kit.autocast)?.id ?? -1 : -1;
+  const preset = presets.presetFromKit({ ...kit, autocastSpellId });
+  player.setAttribute(presets.CURRENT_PRESET_ATTRIBUTE, preset);
+  return presets.applyPreset(player, preset, { server: true }) === true;
+}
+
 /** Adds items to the bank's main tab. */
 function bank(player, items) {
   for (const item of items) player.getBank(0).add(new (core().Item)(item.id, item.amount), false);
@@ -291,7 +305,7 @@ function godmode(player, mode) {
 module.exports = {
   init, GODMODES, refreshLook,
   setExperience, setLevel, setCurrentLevel, setAllLevels, boost,
-  placeInventory, addItem, giveItem, ensureItem, takeItem, takeSlot, wear, bank, clear,
+  placeInventory, addItem, giveItem, ensureItem, takeItem, takeSlot, wear, loadKit, bank, clear,
   setQuestStage, setSpellbook, setHitpoints, setPrayerPoints, setRunEnergy, setSpecialEnergy,
   setRunning, setAutoRetaliate, setSkull, setAttribute, setVarp, setVarbit, moveTo, teleport,
   heal, cure, poison, venom, disease, poisonImmunity, setGodmode, godmode,

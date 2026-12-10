@@ -348,7 +348,6 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `hitpointsAfterPendingDamage(handle)` | The hitpoints the player will have once the hits already on their way land. |
 | `timerTicksLeft(handle, name)` | Ticks left on one of the player's game timers, by name (0 when it is not running). |
 | `teleblocked(handle)` | Whether the player is teleblocked. |
-| `boostLevel(handle, skill, by, cap)` | Bot-only: raises a skill's current level by `by`, to at most `cap`, as a potion would (no potion used). |
 | `hasVengeance(handle)` | Whether the player has Vengeance cast on it (the next hit it takes is partly returned). |
 | `vengeanceReady(handle)` | Whether Vengeance's cooldown is over for the player. |
 
@@ -417,12 +416,11 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `walkQueueSize(handle)` | Steps left in the player's walk queue. |
 | `movementBlocked(handle)` | Whether something stops the player walking (a freeze, a stun, a cutscene). |
 
-### Teleports (bot-only)
+### Teleports
 
 | Signature | Description |
 |---|---|
 | `canTeleport(handle, tile, wildernessLevel)` | Whether the player may teleport to `tile` now, from Wilderness level `wildernessLevel` or lower. |
-| `teleport(handle, tile)` | Bot-only: teleports the player to `tile` with the normal spellbook animation (no runes). |
 
 ### Rules
 
@@ -441,13 +439,11 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 |---|---|
 | `measure(phase, fn)` | Runs `fn` timed as a named phase of the server's tick (the server's performance meter); returns its result. |
 
-### Account setup (bot-only: a bot's kit and levels, as an account is set up)
+### Account setup (every account change: skills, items, kits, teleports, boosts...)
 
 | Signature | Description |
 |---|---|
-| `applyKit(handle, kit)` | Bot-only: sets the player up with a kit, plain data: `{ name, inventory, equipment: [{ id, amount }], stats (the seven combat levels), spellbook: "normal"\|"ancient"\|"lunar", autocast (a combat spell's name, or null) }`. Its gear replaces what the player holds, as a preset is loaded; false when the player cannot load one here. |
 | `setup(handle, setup)` | Bot-only: changes the player's account with an account setup (skills, items, quests, hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js, the agent MCP's setup_player). The whole setup is checked first; one that can't be applied whole changes nothing. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`. |
-| `discardSlot(handle, slot, amount = 1)` | Bot-only: removes `amount` of the item in an inventory slot (a kit's own bookkeeping). |
 | `worldCycle()` | The world's tick counter (its process cycle). |
 
 ### Events and timers (bot-only: world-level bot code that reacts to the game)
@@ -501,9 +497,6 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `bankBooths(handle, { regionRadius = 2 } = {})` | Usable bank booths near the bot, on every floor (an instance: its own floor): `{ id, x, y, z }` each. |
 | `bankAmount(handle, itemId)` | The bank's items by id, over every tab: amounts, for a withdrawal plan. |
 | `bankItems(handle)` | Everything in the bank, every tab: `[{ id, amount }]`, one entry per item. |
-| `provide(handle, itemId, amount = 1)` | Bot-only account setup: puts a tool (an axe, a tinderbox, bait) in the inventory. Tools only, never resources. |
-| `wieldTool(handle, itemId)` | Bot-only account setup: wields a tool, as a bot is set up holding it. |
-| `takeBack(handle, itemId, amount)` | Bot-only account setup: takes back what was provided (bait left after fishing). |
 
 ### Rules (levels)
 

@@ -35,7 +35,7 @@ async function run(ctx) {
   const self = S.self();
   const seed = params.seed;
   const patch = patchFor(seed);
-  for (const id of Object.values(TOOLS)) S.provide(self, id, 1);
+  S.setup(self, { ensure: Object.values(TOOLS) });
   const area = params.area ?? FALADOR;
   const walked = await actions.walkTo(area.x, area.y, 4, { z: area.z ?? 0, timeoutTicks: 2000 });
   if (!walked.success) throw new Error(`Cannot get to the patches: ${walked.message}`);

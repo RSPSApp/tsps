@@ -16,7 +16,7 @@ copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers 
 | **Player SDK** | The package, `plugins/player-sdk`: the one API for controlling a player. Reference: `plugins/player-sdk/API.md` (generated) |
 | **`sdk.*`** (the *client layer*) | What a client has: reads of the player's view, single clicks (`send*`), waits |
 | **`actions.*`** (the *action layer*) | Whole actions built from the client layer (`walkTo`, `interactLoc`, `openBank`...), each returning `{ success, message }` |
-| **`sdk.server.*`** | Server facts and requests on the same `sdk` object, for bot scripts (on server bots) and for code the agent MCP runs (`execute_code`, `run_script`, on any player); never a client, the MCP's player tools or a sandboxed run. Not a numbered layer. Its account changes (`setup(handle, accountSetup)`, `provide`, `teleport`, `boostLevel`...) call the same account actions the `::commands` and `setup_player` use (`plugins/accounts/setup/Actions.AccountSetup.js`) |
+| **`sdk.server.*`** | Server facts and requests on the same `sdk` object, for bot scripts (on server bots) and for code the agent MCP runs (`execute_code`, `run_script`, on any player); never a client, the MCP's player tools or a sandboxed run. Not a numbered layer. Its one account change, `setup(handle, accountSetup)` (the account setup format: skills, items, `ensure`, `remove`, `boosts`, `teleport`, a PvP `kit`...), calls the same account actions the `::commands` and `setup_player` use (`plugins/accounts/setup/Actions.AccountSetup.js`) |
 | **Bot script** | One file that says what a player does; built with `defineBotScript` |
 | **BotScripts** | The plugin (`plugins/bot-scripts`) that hosts bot scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
 | **Bot** | A player nobody is logged in as, running a bot script |
@@ -549,7 +549,7 @@ has.
 **What is not a click.** Movement in a fight (combat steps, kiting, backsteps, roaming) goes
 through `sdk.server`'s bot-only movement (`queueRoute`, `holdMovement`, `resetMovement`): a walk
 click resets a player's combat (it does in OSRS, and in `NetworkBuilder.walk`), and the bots step
-in a fight without dropping their target. Gear after a death is a kit (`sdk.server.applyKit`),
+in a fight without dropping their target. Gear after a death is a kit (`sdk.server.setup(handle, { kit })`),
 account setup as at spawn.
 
 **Parity.** `tests/pvp-golden.test.cjs` plays fixed fight scenarios on real players and compares
@@ -571,7 +571,7 @@ actions are clicks.
   "Mine"). Targets come from `sdk.server.findObjects` and, out of live range,
   `nearestIndexedObject` with `routeExists`; claims, skips and the far-spot walk are the step's own.
 - **Fish**: the spot's fishing option (`sendInteractNpc`) on a spot from
-  `sdk.server.npcClusters("fishingSpots")`; bait is bot-only setup (`provide`, `takeBack`).
+  `sdk.server.npcClusters("fishingSpots")`; bait is account setup (`setup` with `ensure`, then `remove`).
 - **Cook**: raw food used on a range or fire (`sendUseItemOnLoc`), the cook menu answered with
   `sendMakeItem`; with neither about, a log is chopped and lit (the tinderbox used on it).
 - **Light fire**: the tinderbox used on each log (`sendUseItemOnItem`) on a tile
@@ -580,8 +580,8 @@ actions are clicks.
 - **Bank**: the booth's Bank click, then the bank's deposit or withdraw clicks and Close.
 - **Sell**: Trade on a general store keeper, then the shop's Sell clicks.
 - **Drop**: Drop clicks, paced as a player's.
-- **Tools**: the axe or pickaxe (`sdk.server.bestTool`, `wieldTool`) and a tinderbox
-  (`provide`) are bot-only setup, as at spawn. Resources never are: ores and logs come from
+- **Tools**: the axe or pickaxe (`sdk.server.bestTool`, then `setup` with `equipment`) and a tinderbox
+  (`setup` with `ensure`) are account setup, as at spawn. Resources never are: ores and logs come from
   gathering or the bank.
 
 `Routine.BotScripts.js` schedules the steps (choices, fallbacks, a stall check, human pacing).

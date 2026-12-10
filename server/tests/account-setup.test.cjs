@@ -180,11 +180,17 @@ test("sdk.server and the account actions change an account the same way a setup 
   assert.match(refused.error, /level 1-99/);
   assert.equal(player.getSkillManager().getMaxLevel(core.Skill.FISHING), 40);
 
-  // provide/takeBack are the actions' ensureItem/takeItem; giveItem gives only what fits.
-  assert.equal(server.provide(player, 590), true);
+  // ensure tops up, remove takes out (by item or by slot), boosts set the current level.
+  assert.equal(server.setup(player, { ensure: ["Tinderbox", ["Fishing bait", 20]] }).ok, true);
+  assert.equal(server.setup(player, { ensure: [["Fishing bait", 15]] }).ok, true);
   assert.equal(player.getInventory().getAmount(590), 1);
-  server.takeBack(player, 590, 1);
-  assert.equal(player.getInventory().getAmount(590), 0);
+  assert.equal(player.getInventory().getAmount(313), 20);
+  assert.equal(server.setup(player, { remove: [["Fishing bait", 20], { slot: player.getInventory().getSlotForItemId(590) }] }).ok, true);
+  assert.equal(player.getInventory().getAmount(590) + player.getInventory().getAmount(313), 0);
+  assert.equal(server.setup(player, { boosts: { strength: 5 } }).ok, true);
+  assert.equal(player.getSkillManager().getCurrentLevel(core.Skill.STRENGTH), 5);
+  assert.equal(typeof server.provide, "undefined");
+  // giveItem gives only what fits.
   Actions.clear(player, "inventory");
   assert.equal(Actions.giveItem(player, 1511, 40), 28);
 

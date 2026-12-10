@@ -125,7 +125,7 @@ class PvpDefensiveActionNode {
         // Escaping wipes the old opponent's damage so a later death credits its real killer.
         S.clearDamageMap(player);
         S.clearMove(player);
-        S.teleport(player, retreat.destination);
+        S.setup(player, { teleport: retreat.destination });
         retreat.teleportStarted = true;
         return running;
       }

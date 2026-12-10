@@ -29,11 +29,17 @@
 //     attributes: { "warriors-guild:basement-unlocked": true },   plugin state; null clears a key
 //     varps:     { 281: 1000 }, varbits: { 4596: 1, soul_wars_finished_tutorial: 1 },   ids or cache names
 //     location:  [3222, 3218, 0] or { x, y, z }     where a deployed bot spawns; moves a bot in the world
+//     teleport:  [3222, 3218, 0] or { x, y, z }     teleports there with the spellbook animation (no runes)
+//     ensure:    ["Tinderbox", ["Fishing bait", 50]]   tops the inventory up to at least this many
+//     remove:    [["Fishing bait", 12], { slot: 3, amount: 1 }]   takes items out of the inventory
+//     kit:       { name, inventory, equipment: [{ id, amount }], stats, spellbook, autocast }
+//                a PvP preset kit: its gear replaces what the player holds, as a preset is loaded
 //     replace:   ["inventory", "equipment", "bank"] or "all"   empty these first (default: add to them)
 //   }
 //
 // Items are names or ids. Every part is checked before anything changes: a setup that cannot be
-// applied whole changes nothing. Applying it is a list of calls to Actions.AccountSetup.js, the
+// applied whole changes nothing (room in the inventory, and whether a kit can be loaded where the
+// player stands, are only known while it is applied). Applying it is a list of calls to Actions.AccountSetup.js, the
 // account actions the ::commands and sdk.server use too.
 
 const Actions = require("./Actions.AccountSetup");
@@ -42,7 +48,7 @@ const { GODMODES } = Actions;
 const ITEM_SECTIONS = ["inventory", "equipment", "bank"];
 const KNOWN = new Set(["skills", "inventory", "equipment", "bank", "quests", "spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy",
   "boosts", "running", "autoRetaliate", "skull", "attributes", "varps", "varbits", "replace", "location",
-  "heal", "cure", "poison", "venom", "disease", "poisonImmunity", "godmode"]);
+  "heal", "cure", "poison", "venom", "disease", "poisonImmunity", "godmode", "teleport", "ensure", "remove", "kit"]);
 const POISON_SEVERITY_PER_DAMAGE = 5;
 
 function itemByName(core, name) {
@@ -67,6 +73,12 @@ function resolveItem(core, entry, where) {
   }
   if (!Number.isInteger(amount) || amount < 1 || amount > 2147483647) throw new Error(`${where}: bad amount for item ${id}`);
   return { id, amount, slot };
+}
+
+function tileOf(value, key) {
+  const at = Array.isArray(value) ? { x: value[0], y: value[1], z: value[2] ?? 0 } : { z: 0, ...value };
+  if (![at.x, at.y, at.z].every((n, i) => Number.isInteger(n) && n >= 0 && n <= (i === 2 ? 3 : 16383))) throw new Error(`${key}: valid world coordinates and plane`);
+  return { x: at.x, y: at.y, z: at.z };
 }
 
 function questsOf() {
@@ -205,10 +217,29 @@ function planSetup(setup, core) {
       return [byName, value];
     });
   }
-  if (setup.location !== undefined) {
-    const at = Array.isArray(setup.location) ? { x: setup.location[0], y: setup.location[1], z: setup.location[2] ?? 0 } : { z: 0, ...setup.location };
-    if (![at.x, at.y, at.z].every((value, i) => Number.isInteger(value) && value >= 0 && value <= (i === 2 ? 3 : 16383))) throw new Error("location: valid world coordinates and plane");
-    plan.location = { x: at.x, y: at.y, z: at.z };
+  for (const key of ["location", "teleport"]) if (setup[key] !== undefined) plan[key] = tileOf(setup[key], key);
+  if (setup.ensure !== undefined) {
+    if (!Array.isArray(setup.ensure)) throw new Error("ensure is a list of items");
+    plan.ensure = setup.ensure.map((entry) => resolveItem(core, entry, "ensure"));
+  }
+  if (setup.remove !== undefined) {
+    if (!Array.isArray(setup.remove)) throw new Error("remove is a list of items or slots");
+    plan.remove = setup.remove.map((entry) => {
+      if (entry && typeof entry === "object" && !Array.isArray(entry) && entry.slot !== undefined) {
+        const amount = entry.amount ?? 1;
+        if (!Number.isInteger(entry.slot) || entry.slot < 0 || entry.slot > 27) throw new Error("remove: slots are 0-27");
+        if (!Number.isInteger(amount) || amount < 1) throw new Error("remove: bad amount");
+        return { slot: entry.slot, amount };
+      }
+      return resolveItem(core, entry, "remove");
+    });
+  }
+  if (setup.kit !== undefined) {
+    const kit = setup.kit;
+    if (!kit || typeof kit !== "object" || Array.isArray(kit) || !Array.isArray(kit.equipment) || !Array.isArray(kit.inventory)) {
+      throw new Error("kit: { name, inventory, equipment, stats, spellbook, autocast }");
+    }
+    plan.kit = kit;
   }
   return plan;
 }
@@ -221,7 +252,15 @@ function applySetup(player, setup, core) {
   if (plan.heal) Actions.heal(player);
   if (plan.heal || plan.cure) Actions.cure(player);
   for (const section of ITEM_SECTIONS) if (plan.replace.has(section)) Actions.clear(player, section);
+  if (plan.kit && !Actions.loadKit(player, plan.kit)) throw new Error("kit: it cannot be loaded here");
   if (plan.inventory) Actions.placeInventory(player, plan.inventory);
+  for (const item of plan.remove ?? []) {
+    if (item.slot !== undefined) Actions.takeSlot(player, item.slot, item.amount);
+    else Actions.takeItem(player, item.id, item.amount);
+  }
+  for (const item of plan.ensure ?? []) {
+    if (!Actions.ensureItem(player, item.id, item.amount)) throw new Error(`ensure: no room for item ${item.id}`);
+  }
   for (const item of plan.equipment ?? []) Actions.wear(player, item.id, item.amount, item.slot);
   if (plan.bank) Actions.bank(player, plan.bank);
   for (const { quest, stage } of plan.quests ?? []) Actions.setQuestStage(player, quest, stage);
@@ -244,7 +283,9 @@ function applySetup(player, setup, core) {
   for (const [id, value] of plan.varps ?? []) Actions.setVarp(player, id, value);
   for (const [id, value] of plan.varbits ?? []) Actions.setVarbit(player, id, value);
   if (plan.location) Actions.moveTo(player, plan.location.x, plan.location.y, plan.location.z);
-  Actions.refreshLook(player);
+  if (plan.teleport) Actions.teleport(player, plan.teleport.x, plan.teleport.y, plan.teleport.z);
+  // Worn items refresh as they change; levels change the combat level the others see.
+  if (plan.skills) Actions.refreshLook(player);
   return plan;
 }
 
@@ -255,6 +296,9 @@ function describeSetup(plan) {
   for (const section of ITEM_SECTIONS) if (plan[section]) parts.push(`${plan[section].length} ${section} items${plan.replace.has(section) ? " (replaced)" : ""}`);
   if (plan.quests) parts.push(`${plan.quests.length} quests`);
   if (plan.location) parts.push(`location ${plan.location.x},${plan.location.y},${plan.location.z}`);
+  if (plan.teleport) parts.push(`teleport ${plan.teleport.x},${plan.teleport.y},${plan.teleport.z}`);
+  if (plan.kit) parts.push(`kit ${plan.kit.name ?? ""}`.trim());
+  for (const key of ["ensure", "remove"]) if (plan[key]) parts.push(`${key} ${plan[key].length} items`);
   for (const key of ["spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy", "running", "autoRetaliate", "skull"]) if (plan[key] !== undefined) parts.push(key);
   if (plan.boosts) parts.push(`${plan.boosts.length} boosts`);
   for (const key of ["heal", "cure", "poison", "venom", "disease", "poisonImmunity"]) if (plan[key] !== undefined) parts.push(key);

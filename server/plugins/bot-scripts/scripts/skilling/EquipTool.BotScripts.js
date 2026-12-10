@@ -19,7 +19,7 @@ function createEquipToolAction(spec) {
       const bot = botOf(ctx);
       const toolId = S.bestTool(bot, spec.tool);
       if (!toolId) return "failed";
-      return S.wieldTool(bot, toolId) ? "success" : "failed";
+      return S.setup(bot, { equipment: [toolId] }).ok ? "success" : "failed";
     },
   };
 }

@@ -1041,6 +1041,7 @@ function handlePresetActionButton(player, buttonId) {
 
 module.exports = {
   name: "Presets",
+  CURRENT_PRESET_ATTRIBUTE,
   applyPreset,
   canEquipPresetItem,
   canWearAtStats,

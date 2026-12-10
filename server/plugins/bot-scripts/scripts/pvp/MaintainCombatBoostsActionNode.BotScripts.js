@@ -49,7 +49,7 @@ function ensureBoostLevel(player, skill, rule) {
   if (target <= 0 || current >= target) {
     return false;
   }
-  S.boostLevel(player, skill, target - current, target);
+  S.setup(player, { boosts: { [skill]: target } });
   return true;
 }
 

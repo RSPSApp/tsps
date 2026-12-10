@@ -70,7 +70,7 @@ async function run(ctx) {
   if (!creature) throw new Error(`No creature '${params.creature}' to hunt`);
   if (creature.level > level) throw new Error(`${creature.name} needs Hunter ${creature.level}; the bot has ${level}`);
   const limit = trapLimit(level);
-  S.provide(self, creature.item, limit);
+  S.setup(self, { ensure: [[creature.item, limit]] });
   const [home] = S.npcClusters("names", [creature.name.toLowerCase()], S.location(self));
   if (!home) throw new Error(`No ${creature.name} anywhere to hunt`);
   const walked = await actions.walkTo(home.x, home.y, 3, { z: home.z });

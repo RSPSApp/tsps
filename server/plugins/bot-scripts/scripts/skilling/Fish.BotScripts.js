@@ -160,7 +160,7 @@ function createFishAction(spec) {
         });
       }
       if (baitId !== null && amountOf(bot, baitId) < baitAmount / 2) {
-        S.provide(bot, baitId, baitAmount);
+        S.setup(bot, { ensure: [[baitId, baitAmount]] });
       }
       if (S.skillActive(bot, "fishing")) {
         state.idleSince = 0;
@@ -254,7 +254,7 @@ function createFishAction(spec) {
       const bot = botOf(ctx);
       const state = stateFor(bot);
       // Bait is provisioned for fishing only: take back what is left before a bank trip.
-      if (baitId !== null) server().takeBack(bot, baitId, amountOf(bot, baitId));
+      if (baitId !== null && amountOf(bot, baitId) > 0) server().setup(bot, { remove: [[baitId, amountOf(bot, baitId)]] });
       leaveSite(bot, state, ctx.nowMs);
       state.position = null;
       state.siteWaitSince = 0;

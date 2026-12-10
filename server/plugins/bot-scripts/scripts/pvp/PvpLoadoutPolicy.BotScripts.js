@@ -300,7 +300,7 @@ function builtKit(definition) {
 }
 
 /**
- * The kit a PvP bot gears up with, plain data for sdk.server.applyKit: its kit (or one drawn for
+ * The kit a PvP bot gears up with, plain data for sdk.server.setup's kit: its kit (or one drawn for
  * its hotspot or band when it has none), with the kit's magic package and cosmetics rolled.
  */
 function buildGeneratedKit(player, state) {
@@ -403,17 +403,15 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
     });
     return false;
   }
-  let applied = false;
-  try {
-    applied = S.applyKit(player, generated.kit);
-  } catch (error) {
+  const loaded = S.setup(player, { kit: generated.kit });
+  if (!loaded.ok && !/cannot be loaded here/.test(loaded.error)) {
     S.log("bot_pvp_loadout_apply_error", {
       username: S.name(player),
       kitId: generated.kitId,
-      error: String(error),
+      error: loaded.error,
     });
   }
-  if (!applied) {
+  if (!loaded.ok) {
     if (state?.pvp) state.pvp.loadoutPending = true;
     S.log("bot_pvp_loadout_apply_failed", {
       username: S.name(player),
@@ -433,7 +431,7 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
       inventoryItems.some((item) => item && data().item(item.id)?.twoHanded)) {
     // Virtual eating never frees a slot to stow the shield during a two-handed switch.
     const foodSlot = inventoryItems.findIndex((item) => item && data().isFood(item.id));
-    if (foodSlot >= 0) S.discardSlot(player, foodSlot, 1);
+    if (foodSlot >= 0) S.setup(player, { remove: [{ slot: foodSlot }] });
   }
   if (state?.pvp) {
     state.pvp.loadoutPending = false;

@@ -12,7 +12,7 @@
 
 const { canAttackByWildernessLevel } = require("../areas/Wilderness.plugin");
 const {
-  gameData, combatSpellObject, combatSpellNameOf, weaponInterfaceName, spellbookName, specialRecord, styleName,
+  combatSpellObject, combatSpellNameOf, weaponInterfaceName, spellbookName, specialRecord, styleName,
 } = require("./Data.PlayerSdk");
 // The bots' movement requests; loaded on first use (it loads the PvP script's hotspots, which ask this).
 const navigation = () => require("./Movement.PlayerSdk");
@@ -211,13 +211,6 @@ function coreApi() {
 }
 
 /** A skill by its name ("attack", "hitpoints") as the game numbers it. */
-/** The shared account actions (accounts/setup), every account change sdk.server makes. */
-function accountActions(core) {
-  const actions = require("../accounts/setup/Actions.AccountSetup");
-  actions.init(core);
-  return actions;
-}
-
 function skillOf(core, name) {
   const skill = core.Skill[String(name).toUpperCase()];
   if (skill === undefined) throw new Error(`No skill named ${name}`);
@@ -517,12 +510,6 @@ class BotServer {
   teleblocked(handle) {
     const timer = BotServer.playerOf(handle)?.getCombat?.()?.getTeleblockTimer?.();
     return !!timer && !timer.finished();
-  }
-
-  /** Bot-only: raises a skill's current level by `by`, to at most `cap`, as a potion would (no potion used). */
-  boostLevel(handle, skill, by, cap) {
-    const player = BotServer.playerOf(handle);
-    if (player) accountActions(this.core).boost(player, skillOf(this.core, skill), by, cap);
   }
 
   /** Whether the player has Vengeance cast on it (the next hit it takes is partly returned). */
@@ -893,19 +880,12 @@ class BotServer {
   }
 
   // ---------------------------------------------------------------------------------------
-  // Teleports (bot-only)
+  // Teleports
   // ---------------------------------------------------------------------------------------
 
   /** Whether the player may teleport to `tile` now, from Wilderness level `wildernessLevel` or lower. */
   canTeleport(handle, tile, wildernessLevel) {
     return this.core.TeleportHandler.checkReqs(BotServer.playerOf(handle), locationOf(this.core, tile), wildernessLevel) === true;
-  }
-
-  /** Bot-only: teleports the player to `tile` with the normal spellbook animation (no runes). */
-  teleport(handle, tile) {
-    const player = BotServer.playerOf(handle);
-    const at = locationOf(this.core, tile);
-    if (player && at) accountActions(this.core).teleport(player, at.getX(), at.getY(), at.getZ());
   }
 
   // ---------------------------------------------------------------------------------------
@@ -961,24 +941,8 @@ class BotServer {
   }
 
   // ---------------------------------------------------------------------------------------
-  // Account setup (bot-only: a bot's kit and levels, as an account is set up)
+  // Account setup (every account change: skills, items, kits, teleports, boosts...)
   // ---------------------------------------------------------------------------------------
-
-  /**
-   * Bot-only: sets the player up with a kit, plain data: `{ name, inventory, equipment: [{ id,
-   * amount }], stats (the seven combat levels), spellbook: "normal"|"ancient"|"lunar", autocast
-   * (a combat spell's name, or null) }`. Its gear replaces what the player holds, as a preset is
-   * loaded; false when the player cannot load one here.
-   */
-  applyKit(handle, kit) {
-    const player = BotServer.playerOf(handle);
-    if (!player) return false;
-    const presets = require("../modes/pvp/Presets.PvpMode");
-    const autocastSpellId = kit.autocast ? gameData().combatSpell(kit.autocast)?.id ?? -1 : -1;
-    const preset = presets.presetFromKit({ ...kit, autocastSpellId });
-    player.setAttribute?.(CURRENT_PRESET_ATTRIBUTE, preset);
-    return presets.applyPreset(player, preset, { server: true }) === true;
-  }
 
   /**
    * Bot-only: changes the player's account with an account setup (skills, items, quests,
@@ -995,12 +959,6 @@ class BotServer {
     } catch (error) {
       return { ok: false, error: error.message };
     }
-  }
-
-  /** Bot-only: removes `amount` of the item in an inventory slot (a kit's own bookkeeping). */
-  discardSlot(handle, slot, amount = 1) {
-    const player = BotServer.playerOf(handle);
-    if (player) accountActions(this.core).takeSlot(player, slot, amount);
   }
 
   /** The world's tick counter (its process cycle). */
@@ -1439,26 +1397,6 @@ class BotServer {
       }
     }
     return [...amounts].map(([id, amount]) => ({ id, amount }));
-  }
-
-  /** Bot-only account setup: puts a tool (an axe, a tinderbox, bait) in the inventory. Tools only, never resources. */
-  provide(handle, itemId, amount = 1) {
-    const player = BotServer.playerOf(handle);
-    return !!player && accountActions(this.core).ensureItem(player, itemId, amount);
-  }
-
-  /** Bot-only account setup: wields a tool, as a bot is set up holding it. */
-  wieldTool(handle, itemId) {
-    const player = BotServer.playerOf(handle);
-    if (!player) return false;
-    accountActions(this.core).wear(player, itemId, 1, this.core.Equipment.WEAPON_SLOT);
-    return true;
-  }
-
-  /** Bot-only account setup: takes back what was provided (bait left after fishing). */
-  takeBack(handle, itemId, amount) {
-    const player = BotServer.playerOf(handle);
-    if (player) accountActions(this.core).takeItem(player, itemId, amount);
   }
 
   // ---------------------------------------------------------------------------------------

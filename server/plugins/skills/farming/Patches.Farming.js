@@ -1542,7 +1542,7 @@ function login(event) {
     const { player } = event;
     for (const state of Object.values(farmFor(player).patches)) state.hesporiFight = false;
     RENDERED.delete(player);
-    if (player.isPlayerBot?.() === true) return;
+    // Bots are tracked too: a farming bot's crops grow as a player's do (growth walks only its own patches).
     // Advance offline growth first: automatic cycles belong to the new online epoch.
     tracked.delete(player);
     cancelAuto(player);

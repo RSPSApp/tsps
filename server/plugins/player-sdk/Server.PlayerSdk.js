@@ -188,6 +188,8 @@ const NPC_CLUSTER_KINDS = {
     }
     return names.length ? names : null;
   },
+  // Any NPC by its lower-case name (people to pickpocket, a contractor, a creature to hunt).
+  names: (definition) => String(definition?.getName?.() ?? "").toLowerCase() || null,
   combatLevels: (definition) => {
     const level = definition?.getCombatLevel?.() ?? 0;
     return definition?.isAttackable?.() === true && level > 0 && !UNFIGHTABLE.has(String(definition.getName?.()).toLowerCase()) ? String(level) : null;
@@ -1130,7 +1132,7 @@ class BotServer {
 
   /**
    * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
-   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name). `{ key, x, y, z, count, distance }` each, nearest first.
+   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name). `{ key, x, y, z, count, distance }` each, nearest first.
    */
   npcClusters(kind, keys, from) {
     const clusters = require("./NpcClusters.PlayerSdk");
@@ -1158,6 +1160,54 @@ class BotServer {
       if (keys?.includes(want)) names.add(String(definition.getName()).toLowerCase());
     }
     return [...names];
+  }
+
+  /**
+   * The Agility courses a lap can be run on, lowest level first: `{ key, name, level, obstacles: [{ index, objects }] }`,
+   * `objects` the obstacle's loc ids (alternatives share an index). Courses whose floors go in any order (the Agility
+   * Pyramid) or with an NPC or tile obstacle are left out.
+   */
+  agilityCourses() {
+    const { COURSES } = require("../skills/agility/courses/Courses.Agility");
+    return COURSES
+      .filter((course) => !course.anyOrder && course.obstacles.every((obstacle) => obstacle.object != null && obstacle.index != null))
+      .map((course) => ({
+        key: course.key,
+        name: course.name,
+        level: Math.max(...course.obstacles.map((obstacle) => Number(obstacle.level) || 1)),
+        obstacles: course.obstacles.map((obstacle) => ({ index: obstacle.index, objects: [obstacle.object].flat() })),
+      }))
+      .sort((a, b) => a.level - b.level);
+  }
+
+  /** The lap the player is on: `{ course, index }`, the course's key and the last obstacle crossed in order, or null between laps. */
+  agilityLap(handle) {
+    return BotServer.playerOf(handle)?.getAttribute?.("agility.progress") ?? null;
+  }
+
+  /**
+   * The player's Mahogany Homes contract, as its contract message and the home's highlighted furniture show it:
+   * `{ client, tier, plank, home: { x, y }, todo: [{ loc, work, material, amount }] }` (tier 0-3, Beginner to Expert;
+   * `home` the middle of the client's home; `loc` the piece's loc id; `work` "repair", "remove" or "build"; `material`
+   * the plank or "Steel bar" it takes, `amount` how many), or null.
+   */
+  mahoganyContract(handle) {
+    const contract = BotServer.playerOf(handle)?.getAttribute?.("construction:contract");
+    if (!contract) return null;
+    const { HOMES } = require("../skills/construction/MahoganyHomes.Construction");
+    const home = HOMES.find((entry) => entry.key === contract.home);
+    if (!home) return null;
+    const plank = ["Plank", "Oak plank", "Teak plank", "Mahogany plank"][contract.tier];
+    const WORK = { 1: "repair", 3: "remove", 4: "build" };
+    const todo = home.hotspots
+      .filter((hotspot) => WORK[contract.states[hotspot.index]])
+      .map((hotspot) => {
+        const work = WORK[contract.states[hotspot.index]];
+        const steel = work === "repair" && hotspot.repair === "steel bar";
+        return { loc: hotspot.loc, work, material: work === "remove" ? null : steel ? "Steel bar" : plank, amount: work === "build" ? hotspot.planks : work === "repair" ? 1 : 0 };
+      });
+    const area = home.area ? { x: (home.area.minX + home.area.maxX) >> 1, y: (home.area.minY + home.area.maxY) >> 1 } : null;
+    return { client: this.core.NpcDefinition.forId(home.client)?.getName?.() ?? null, tier: contract.tier, plank, home: area, todo };
   }
 
   /** Whether a skilling session is running: "woodcutting", "mining", "fishing", "cooking", "firemaking", "smelting"; no skill: any of them. */

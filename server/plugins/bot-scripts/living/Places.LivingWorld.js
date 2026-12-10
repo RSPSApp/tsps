@@ -4,6 +4,8 @@
 // gets `doing.at` ([x, y, z], or null for one with no place such as a boss lair) and `doing.live`:
 // the BotScripts script and parameters it plays live, or null for a job only played on paper.
 //
+//   scripted method    a work method data/live-jobs.json "scripts" lists: its own script (agility,
+//                      thieving, hunter, farming, a stall), at its place or where its NPC lives;
 //   skilling routine   a work method data/live-jobs.json lists: the skilling script on its routine;
 //   combat method      the train_combat script (melee or ranged), on the cows to begin with;
 //   bank skills        the make script on the best method its level allows, else it hangs round a bank;
@@ -34,6 +36,18 @@ function nearest(list, from) {
   return list.reduce((best, next) => (distance(tile([next.x, next.y, next.z]), from) < distance(tile([best.x, best.y, best.z]), from) ? next : best));
 }
 
+/** Where the nearest spawns of an NPC are (the people a thief works, the creatures a hunter traps), or null. */
+function npcPlace(name, from) {
+  if (!name) return null;
+  try {
+    const at = from ? { x: from[0], y: from[1], z: from[2] } : { x: 3222, y: 3218, z: 0 };
+    const [near] = require("../../player-sdk/Server.PlayerSdk").worldServer().npcClusters("names", [name.toLowerCase()], at);
+    return near ? [near.x, near.y, near.z] : null;
+  } catch {
+    return null; // no world loaded (the rules' tests): the job plays on paper
+  }
+}
+
 const roam = (spot, radius = spot?.radius ?? 6) => (spot ? { script: "roam", params: { area: { x: spot.x, y: spot.y, z: spot.z ?? 0 }, radius } } : null);
 
 /** Puts the profile's current job on the map (doing.at, doing.live). */
@@ -45,6 +59,13 @@ function place(profile) {
   doing.live = null;
   switch (doing.kind) {
     case "work": {
+      const scripted = live().scripts?.[doing.key];
+      const at = scripted ? tile(scripted.at) ?? npcPlace(scripted.npc, from) : null;
+      if (at) {
+        doing.at = at;
+        doing.live = { script: scripted.script, params: { ...scripted.params } };
+        break;
+      }
       const method = World.methodByKey(doing.key);
       const routine = method && !method.fight ? live().routines[String(method.outputKey ?? "").replace(/_+$/, "")] : null;
       if (routine) {

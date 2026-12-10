@@ -333,3 +333,23 @@ test("work: a fight plays train_combat, a bank skill the make script, every make
   const { QUESTS } = require("../plugins/bot-scripts/scripts/quests/Quests.BotScripts");
   assert.deepEqual([...jobs.quests].sort(), Object.keys(QUESTS).sort());
 });
+
+test("work: agility, thieving, hunter, farming and stall methods play their own scripts; Mahogany Homes plays live", () => {
+  const jobs = D.file("live-jobs.json");
+  const scripts = new Set(["agility", "thieving", "hunter", "farming", "gather"]);
+  const methods = new Set(W.methods().map((method) => method.key));
+  for (const [key, entry] of Object.entries(jobs.scripts)) {
+    if (key.startsWith("_")) continue;
+    assert.ok(methods.has(key), `${key} is a world method`);
+    assert.ok(scripts.has(entry.script), `${key} plays ${entry.script}`);
+    assert.ok(entry.at || entry.npc, `${key} has a place`);
+  }
+  const profile = Roster.newProfile(new Set());
+  profile.doing = { kind: "work", key: "draynor-laps", label: "laps", left: 10, xp: 0 };
+  place(profile);
+  assert.deepEqual(profile.doing.live, { script: "agility", params: { course: "draynor" } });
+  assert.deepEqual(profile.doing.at, [3103, 3279, 0]);
+  profile.doing = { kind: "minigame", key: "mahogany_homes", label: "contracts", left: 10, xp: 0 };
+  place(profile);
+  assert.equal(profile.doing.live.script, "mahogany_homes");
+});

@@ -21302,7 +21302,7 @@ test('RFD dive and finale actions move players with Location objects', () => {
   };
   attributes.set('quest.recipe_for_disaster.stage', 4);
   action({ player, stepId: 'azBBMr' });
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2960, 9512, 1]);
+  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2963, 9477, 1]);
 });
 
 

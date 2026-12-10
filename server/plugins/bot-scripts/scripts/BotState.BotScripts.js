@@ -1,7 +1,7 @@
 // A bot's behaviour state: its mode (roaming, pvp ...) and each mode's own state, with the
 // transitions between them. The game is reached through the player SDK only.
 const { server } = require("./pvp/Game.BotScripts");
-const { BotServer } = require("../../player-sdk/Server.PlayerSdk");
+const { handleOf } = require("../../player-sdk/Handles.PlayerSdk");
 const PvpEffects = require("./pvp/PvpEffects.BotScripts");
 
 const DEFAULT_TRANSITION_PROFILE = Object.freeze({ resetTraversal: true });
@@ -369,7 +369,7 @@ function setModePvp(
 
   state.pvp.phase = "seeking";
   state.pvp.targetUsername = targetUsername;
-  state.pvp.targetPlayer = BotServer.handleOf(targetPlayer);
+  state.pvp.targetPlayer = handleOf(targetPlayer);
   state.pvp.startCombatPotionsReady = false;
   state.pvp.startCombatPotionNames = [];
   state.pvp.endsAt = nowMs + durationMs;

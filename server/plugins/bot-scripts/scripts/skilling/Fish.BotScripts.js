@@ -1,6 +1,6 @@
 "use strict";
 
-const { NPC_CLUSTER_KINDS } = require("../../../player-sdk/Server.PlayerSdk");
+const { NPC_CLUSTER_KINDS } = require("../../../player-sdk/Handles.PlayerSdk");
 const { server, botOf, clicks, stepState, stationaryFor, chebyshev, amountOf, inventoryFull, walking } = require("./Step.BotScripts");
 
 // Spots of the chosen cluster: within this of its centre.

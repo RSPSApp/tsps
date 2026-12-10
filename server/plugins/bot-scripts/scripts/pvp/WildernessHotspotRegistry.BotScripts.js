@@ -9,7 +9,6 @@ const fs = require("fs");
 const path = require("path");
 const { server } = require("./Game.BotScripts");
 const { listPvpProfiles } = require("./PvpProfileRegistry.BotScripts");
-const { wildernessHotspots } = require("../../../areas/wilderness/Hotspots.Wilderness");
 
 const HOTSPOTS_FILE = path.join(__dirname, "data", "hotspots.json");
 
@@ -33,7 +32,7 @@ function registry() {
   if (loaded) return loaded;
   const hotspots = new Map();
   const settings = new Map(JSON.parse(fs.readFileSync(HOTSPOTS_FILE, "utf8")).map((spot) => [spot.id, spot]));
-  for (const place of wildernessHotspots()) hotspots.set(place.id, toHotspot(place, settings.get(place.id) ?? {}));
+  for (const place of server().wildernessHotspots()) hotspots.set(place.id, toHotspot(place, settings.get(place.id) ?? {}));
   for (const id of settings.keys()) if (!hotspots.has(id)) throw new Error(`[hotspots] ${id} has settings but no place`);
   const all = Object.freeze([...hotspots.values()]);
   // On a free-to-play world only a free-to-play hotspot with its anchor in free land is usable.

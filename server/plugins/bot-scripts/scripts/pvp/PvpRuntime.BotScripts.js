@@ -5,7 +5,7 @@
 // The bots plugin hands it the bots' states; everything else it reads through sdk.server.
 
 const { PvpController } = require("./PvpController.BotScripts");
-const { BotServer } = require("../../../player-sdk/Server.PlayerSdk");
+const { handleOf } = require("../../../player-sdk/Handles.PlayerSdk");
 const { AvengeOpponentPolicy } = require("./AvengeOpponentPolicy.BotScripts");
 const { PvpJumpOnKillPolicy } = require("./PvpJumpOnKillPolicy.BotScripts");
 const { registerPvpChatter } = require("./PvpChatter.BotScripts");
@@ -17,7 +17,7 @@ const views = new WeakMap();
 function entryView(entry) {
   let view = views.get(entry);
   if (!view) {
-    view = Object.create(entry, { player: { get: () => BotServer.handleOf(entry.player), enumerable: true } });
+    view = Object.create(entry, { player: { get: () => handleOf(entry.player), enumerable: true } });
     views.set(entry, view);
   }
   return view;

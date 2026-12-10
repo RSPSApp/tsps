@@ -6,11 +6,11 @@
 // the bot itself is a handle.
 
 const { server, randomInRange } = require("../pvp/Game.BotScripts");
-const { BotServer } = require("../../../player-sdk/Server.PlayerSdk");
+const { handleOf } = require("../../../player-sdk/Handles.PlayerSdk");
 
 /** The routine step's bot, as a handle (the brain hands over the player). */
 function botOf(ctx) {
-  return BotServer.handleOf(ctx.player);
+  return handleOf(ctx.player);
 }
 
 /** The clicks the bot sends: its own immediate client SDK. */

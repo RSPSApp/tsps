@@ -508,6 +508,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 
 | Signature | Description |
 |---|---|
+| `wildernessHotspots()` | The Wilderness PvP hotspots, `{ id, anchor, area, f2p }` (a fact of the world: areas/wilderness). |
 | `membersWorld()` | Whether this is a members world. |
 | `membersArea(x, y)` | Whether the tile is members-only land on this world (a free world's land outside its f2p zones). |
 | `inLevelRange(a, b)` | Whether two players' combat levels are within the Wilderness level's range of each other. |

@@ -61,7 +61,11 @@ function limit(player, kind) {
 function materials(def, player) {
   const I = H.core.ItemIdentifiers;
   if (def.inputs) return def.inputs;
-  if (def.tree) return [[I.ROPE, 1], [I.SMALL_FISHING_NET, 1]];
+  if (def.tree) {
+    // Keep the old component setup usable; dismantling always returns the modern, combined trap.
+    if (player && !player.getInventory().contains(I.NET_TRAP)) return [[I.ROPE, 1], [I.SMALL_FISHING_NET, 1]];
+    return [[I.NET_TRAP, 1]];
+  }
   if (def.logs) return [[player ? [I.LOGS, I.OAK_LOGS, I.WILLOW_LOGS, I.TEAK_LOGS, I.MAPLE_LOGS, I.MAHOGANY_LOGS, I.YEW_LOGS, I.MAGIC_LOGS]
     .find(id => player.getInventory().contains(id)) ?? I.LOGS : I.LOGS, 1]];
   return [[def.item, 1]];
@@ -383,6 +387,25 @@ function build({ player, object, objectId }) {
   return true;
 }
 
+function useNet(event) {
+  if (event.itemId !== H.core.ItemIdentifiers.NET_TRAP
+    || !Object.values(H.data.traps).some(def => def.tree === event.objectId)) return;
+  event.handled = true;
+  build(event);
+}
+
+function combineNet(event) {
+  const I = H.core.ItemIdentifiers;
+  const pair = [event.usedItemId, event.usedWithItemId];
+  if (!pair.includes(I.ROPE) || !pair.includes(I.SMALL_FISHING_NET)) return;
+  event.handled = true;
+  const { player } = event;
+  if (!active(player) || player.busy() || H.actions.has(player) || !requireLevel(player, 29)) return;
+  if (!exchange(player, [[I.ROPE, 1], [I.SMALL_FISHING_NET, 1]], [[I.NET_TRAP, 1]])) {
+    player.sendMessage("You need a rope and a small fishing net, and room for the net trap.");
+  }
+}
+
 function bait(event) {
   const { player, object, itemId } = event;
   if (!find(object)) return;
@@ -574,5 +597,5 @@ function cleanup({ player }) {
   }
 }
 
-module.exports = { activate, groundActivate, build, check, dismantle, reset, investigate, bait, process, cleanup,
+module.exports = { activate, groundActivate, build, useNet, combineNet, check, dismantle, reset, investigate, bait, process, cleanup,
   find, owned, limit, materials, remove, lay, setState, setPitState, returnedItems, catchRewards };

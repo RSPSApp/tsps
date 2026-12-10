@@ -16,6 +16,7 @@ Server.installProductionPathResolver();
 
 require('node:test').before(async () => {
   await require('../dist/game/cache/CachePipeline').CachePipeline.initialize(path.resolve(__dirname, '..'));
+  new (require('../dist/game/definition/loader/impl/NpcDefinitionLoader').NpcDefinitionLoader)().load();
 });
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const runtime = require('../plugins/quests/QuestRuntime');
@@ -134,6 +135,8 @@ function harness() {
   const hitModifiers = [];
   const beforeDeaths = [];
   const spawned = [];
+  const removed = [];
+  const logouts = [];
   const ground = fakeGroundItems();
 
   const api = new Proxy({
@@ -151,11 +154,20 @@ function harness() {
     onNpcHitModify: (handler) => hitModifiers.push(handler),
     onNpcBeforeDeath: (handler) => beforeDeaths.push(handler),
     spawnNpc(definition) {
-      const npc = { definition, getId: () => definition.id, isRegistered: () => true };
+      const steps = [];
+      const npc = {
+        definition, steps, getId: () => definition.id, isRegistered: () => true,
+        getLocation: () => new core.Location(definition.x, definition.y, definition.z ?? 0),
+        getMovementQueue: () => ({
+          reset() { steps.length = 0; return this; },
+          addSteps(tile) { steps.push([tile.getX(), tile.getY()]); },
+        }),
+      };
       spawned.push(npc);
       return npc;
     },
-    removeNpc: noop,
+    removeNpc: (npc) => removed.push(npc),
+    onPlayerLogout: (handler) => logouts.push(handler),
   }, { get: (target, key) => (key in target ? target[key] : noop) });
 
   require('../plugins/quests/quests/HolyGrail.Quest')(api);
@@ -185,8 +197,8 @@ function harness() {
   const message = (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId, kind: 'message' });
   const choice = (npcId, option, npc) => emit('npc-dialogue:choice', { npcId, option, npc });
   /** A line shown and continued past: its `after` runs. */
-  const line = (npcId, text) => {
-    const request = emit('npc-dialogue:line', { npcId, text });
+  const line = (npcId, text, step) => {
+    const request = emit('npc-dialogue:line', { npcId, text, step });
     request.after?.();
     return request;
   };
@@ -257,7 +269,8 @@ function harness() {
   }
 
   return {
-    player, quest, ground, spawned, variant, condition, action, message, choice, line, menu, item, talk, object,
+    player, quest, ground, spawned, removed, emit, variant,
+    logout: () => logouts.forEach((handler) => handler({ player })), condition, action, message, choice, line, menu, item, talk, object,
     enterZone, pickUp, add, wield, titan, transcript: () => transcripts.at(-1),
     stage: () => quest.getStage(player),
     on: (name, handler) => custom.set(name, [...(custom.get(name) ?? []), handler]),
@@ -600,4 +613,92 @@ test('Galahad pours a cup of tea, once per line', () => {
   assert.equal(p.inventory.getAmount(I.CUP_OF_TEA_2), 1);
   assert.equal(h.action(N.GALAHAD, '7SPxqF').handled, true);
   assert.equal(p.inventory.getAmount(I.CUP_OF_TEA_2), 1, 'the receive marker does not pour a second');
+});
+
+/** Runs the server's task queue for `ticks` ticks (the crone's walk and watch are tasks). */
+function tick(ticks = 1) {
+  for (let i = 0; i < ticks; i++) core.TaskManager.process();
+}
+
+test('the crone appears as her first line opens, walks to the player and stays one', () => {
+  const h = harness();
+  const p = h.player;
+  h.quest.setStage(p, 3);
+  p.setLocation(2850, 3347);
+  const crone = { speaker: 'Crone' };
+  const first = 'Did you say the Grail? You are a Grail knight, yes? Well you\'d better hurry. A Fisher King is in pain.';
+  // The priest's own lines add nobody.
+  h.emit('npc-dialogue:line', { npcId: N.HIGH_PRIEST, text: 'Nor do I really care.', step: { speaker: 'High Priest' } }).before?.();
+  const request = h.emit('npc-dialogue:line', { npcId: N.HIGH_PRIEST, text: first, step: crone });
+  assert.equal(h.spawned.length, 0, 'not when the option is picked: tick 740 adds her as her line opens');
+  request.before();
+  assert.equal(h.spawned.length, 1);
+  const [npc] = h.spawned;
+  assert.equal(npc.getId(), N.CRONE);
+  assert.deepEqual([npc.definition.x, npc.definition.y, npc.definition.z], [2851, 3342, 0]);
+  assert.equal(npc.definition.face, core.Direction.SOUTH.getId());
+  assert.equal(npc.definition.owner, p);
+  assert.equal(npc.definition.ownerOnly, true);
+  assert.deepEqual(npc.steps, [], 'she steps from the next tick');
+  tick();
+  // Ticks 741-745: north, north, north-west, north.
+  assert.deepEqual(npc.steps, [[2851, 3344], [2850, 3346]]);
+
+  // Her later lines, and the "Wait!" talk (tick 768), add no second crone.
+  h.emit('npc-dialogue:line', { npcId: N.HIGH_PRIEST, text: 'Wait!', step: crone }).before();
+  assert.equal(h.spawned.length, 1);
+
+  // Ours: she goes once the player is out of view of her.
+  tick(10);
+  assert.equal(h.removed.length, 0, 'she stays while the player is near');
+  p.setLocation(2830, 3344);
+  tick(5);
+  assert.deepEqual(h.removed, [npc]);
+  h.emit('npc-dialogue:line', { npcId: N.HIGH_PRIEST, text: first, step: crone }).before();
+  assert.equal(h.spawned.length, 2, 'a new talk brings her back');
+});
+
+test('the crone goes on logout', () => {
+  const h = harness();
+  h.quest.setStage(h.player, 3);
+  h.player.setLocation(2850, 3347);
+  h.emit('npc-dialogue:line', { npcId: N.HIGH_PRIEST, text: 'Wait!', step: { speaker: 'Crone' } }).before();
+  assert.equal(h.spawned.length, 1);
+  h.logout();
+  assert.deepEqual(h.removed, h.spawned);
+  // Her pending watch finds her gone and does nothing more.
+  tick(5);
+  assert.equal(h.removed.length, 1);
+});
+
+test('Talk-to on the crone plays her part of the Grail talk', () => {
+  const h = harness();
+  h.quest.setStage(h.player, 3);
+  assert.equal(h.talk('Crone', N.CRONE), true);
+  const first = h.transcript().steps[0];
+  assert.equal(first.speaker, 'Crone');
+  assert.match(first.text, /^Did you say the Grail\?/);
+  h.quest.setStage(h.player, 4);
+  h.talk('Crone', N.CRONE);
+  assert.equal(h.transcript().steps[0].text, 'Wait!');
+  h.quest.setStage(h.player, 10);
+  assert.equal(h.talk('Crone', N.CRONE), false, 'not hers after the quest');
+});
+
+test('the Black Knight Titan never leaves his tile and is back 5 ticks after removal', () => {
+  const h = harness();
+  const titan = core.NPC.create(N.BLACK_KNIGHT_TITAN, new core.Location(2791, 4722, 0));
+  assert.equal(titan.getMovementQueue().getMobility().canMove(), true);
+  h.emit('npc:added', { npc: titan });
+  assert.equal(titan.getMovementQueue().getMobility().canMove(), false, 'Wiki: he does not move from his tile');
+  // A respawn is a fresh copy, added the same way.
+  const respawned = titan.clone();
+  h.emit('npc:added', { npc: respawned });
+  assert.equal(respawned.getMovementQueue().getMobility().canMove(), false);
+  // Nightmare Zone's Titan shares his form and is left alone.
+  const dream = core.NPC.create(N.BLACK_KNIGHT_TITAN, new core.Location(2275, 4695, 0));
+  h.emit('npc:added', { npc: dream });
+  assert.equal(dream.getMovementQueue().getMobility().canMove(), true);
+  // Wiki respawn 5 (the capture: removed tick 2390, added 2394).
+  assert.equal(core.NpcDefinition.forId(N.BLACK_KNIGHT_TITAN).getRespawn(), 5);
 });

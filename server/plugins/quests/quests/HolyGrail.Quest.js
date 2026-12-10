@@ -28,10 +28,15 @@
  *   restored one (the same map, 128 tiles west) after. Blown in either realm it
  *   returns to the tower. The move is instant, with no animation or message
  *   (ticks 1745, 1751, 3449).
- * - The Black Knight Titan holds the one-tile bridge (his tile is cache-blocked).
+ * - The Black Knight Titan holds the one-tile bridge (his tile is cache-blocked)
+ *   and never leaves it (Wiki; idle on 2791,4722 through the whole fight).
  *   He regenerates unless the killing blow lands while Excalibur is wielded; a
- *   valid kill carries the player past him. Every crossing needs a kill until
- *   the realm is restored.
+ *   valid kill carries the player past him, and he is back 5 ticks after his
+ *   removal (Wiki respawn 5; the capture removes him at tick 2390 and adds him
+ *   at 2394). Every crossing needs a kill until the realm is restored.
+ * - The crone appears beside the High Priest as her first line opens (tick
+ *   740: added at 2851,3342 facing south, then N, N, NW, N to stand beside the
+ *   player, ticks 741-745). She is the player's own, and one only.
  * - Asking the fisherman how to get into the castle leaves a Grail bell by the
  *   dismantled bricks, one per ask, for 500 ticks (two lay there at tick 2534);
  *   ringing it there takes the player inside.
@@ -48,9 +53,12 @@
  * Galahad lending the napkin after "Why did you leave?", King Arthur's line when
  * the feather is already carried, and Merlin's line once the Grail is found.
  *
- * Gaps: the crone is a chathead only (she does not appear beside the High
- * Priest). The feather's compass directions follow the transcript; the capture's
- * eleven readings do not fit a simple rule around the sacks.
+ * Gaps: when the crone leaves is not recorded (the capture loses her from view
+ * 15 ticks after the talk, still wandering); ours removes her once the player is
+ * out of view of her or logs out. Talk-to on her (Wiki: her only option) is not
+ * recorded either; ours plays her part of the High Priest's Grail talk. The
+ * feather's compass directions follow the transcript; the capture's eleven
+ * readings do not fit a simple rule around the sacks.
  */
 module.exports = function registerHolyGrailQuest(api) {
   const {
@@ -85,6 +93,7 @@ module.exports = function registerHolyGrailQuest(api) {
   const FISHER_KING_NPC_ID = NpcIdentifiers.THE_FISHER_KING;
   const GRAIL_MAIDEN_NPC_ID = NpcIdentifiers.GRAIL_MAIDEN;
   const BLACK_KNIGHT_TITAN_NPC_ID = NpcIdentifiers.BLACK_KNIGHT_TITAN;
+  const CRONE_NPC_ID = NpcIdentifiers.CRONE;
   /** The withered realm's peasants (4060) and the restored realm's (4061). */
   const WITHERED_PEASANT_NPC_ID = NpcIdentifiers.PEASANT;
   const RESTORED_PEASANT_NPC_ID = NpcIdentifiers.PEASANT_2;
@@ -163,6 +172,12 @@ module.exports = function registerHolyGrailQuest(api) {
   const BELL_RADIUS = 4;
   /** The capture's bells were seen with 480 and 491 ticks left about 20 ticks after each ask. */
   const BELL_DESPAWN_TICKS = 500;
+  /** Tick 740: the crone is added here, facing south, as her first line opens. */
+  const CRONE_SPAWN_TILE = { x: 2851, y: 3342, z: 0 };
+  /** Ours: she goes once the player is further than this from her (out of view). */
+  const CRONE_VIEW_DISTANCE = 15;
+  /** Ours: how often an existing crone checks whether her player is still in view. */
+  const CRONE_CHECK_TICKS = 5;
   /** Tick 2574: moved here as "Somehow you are now inside the castle." shows. */
   const CASTLE_INSIDE_TILE = { x: 2761, y: 4692, z: 0 };
   // The whistle room south of Professor Oddenstein, top floor of Draynor Manor (Quest Helper's
@@ -435,6 +450,14 @@ module.exports = function registerHolyGrailQuest(api) {
   function handleLine(request) {
     const { player, npcId, text } = request;
     if (!DIALOGUE_NPC_IDS.has(npcId)) return;
+    // Tick 740: she is added as her first line opens, not when the option is picked.
+    if (HIGH_PRIEST_NPC_IDS.has(npcId) && request.step?.speaker === "Crone") {
+      const shown = request.before;
+      request.before = () => {
+        shown?.();
+        showCrone(player);
+      };
+    }
     if (STAGE_LINES.has(text)) {
       const before = request.after;
       request.after = () => {
@@ -552,11 +575,8 @@ module.exports = function registerHolyGrailQuest(api) {
     if (stage < STAGE_SPOKEN_MERLIN || stage >= STAGE_COMPLETE) return false;
     if (deviousMindsAtPriest(player)) return false;
     return startTranscript(api, player, npcId, PAGE, "talking-to-the-high-priest-of-entrana", (raw) => {
-      const [greeting, ...grail] = raw;
-      const crone = grail.findIndex((step) => step.speaker === "Crone");
-      if (stage >= STAGE_SPOKEN_CRONE && crone >= 0) {
-        grail.splice(crone, 0, { ...grail[crone], text: CRONE_WAIT_LINE });
-      }
+      const [greeting, ...rest] = raw;
+      const grail = grailTalk(rest, stage);
       return [greeting, {
         type: "choice",
         options: [
@@ -564,6 +584,27 @@ module.exports = function registerHolyGrailQuest(api) {
           { text: PRIEST_POLITE_OPTION, steps: [{ ...greeting, text: PRIEST_POLITE_LINE }] },
         ],
       }];
+    }, npc);
+  }
+
+  /** The Grail talk after the priest's greeting; once the crone has spoken she opens with "Wait!" (tick 768). */
+  function grailTalk(steps, stage) {
+    const grail = [...steps];
+    const crone = grail.findIndex((step) => step.speaker === "Crone");
+    if (stage >= STAGE_SPOKEN_CRONE && crone >= 0) {
+      grail.splice(crone, 0, { ...grail[crone], text: CRONE_WAIT_LINE });
+    }
+    return grail;
+  }
+
+  /** Ours (not recorded): Talk-to on the crone plays her part of the High Priest's Grail talk. */
+  function talkToCrone({ player, npcId, npc }) {
+    if (npcId !== CRONE_NPC_ID) return false;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_SPOKEN_MERLIN || stage >= STAGE_COMPLETE) return false;
+    return startTranscript(api, player, npcId, PAGE, "talking-to-the-high-priest-of-entrana", (raw) => {
+      const grail = grailTalk(raw.slice(1), stage);
+      return grail.slice(Math.max(0, grail.findIndex((step) => step.speaker === "Crone")));
     }, npc);
   }
 
@@ -798,6 +839,17 @@ module.exports = function registerHolyGrailQuest(api) {
     }
   }
 
+  /**
+   * Wiki: "He does not move from his tile." The capture's Titan stays idle on 2791,4722 while the
+   * player steps away and back (tick 2387). Rooted on every add, so a respawned copy is too;
+   * scoped to the Fisher Realm, as Nightmare Zone shares his form.
+   */
+  function rootTitan({ npc }) {
+    if (npc?.getId?.() !== BLACK_KNIGHT_TITAN_NPC_ID) return;
+    if (!inBounds(npc.getSpawnPosition?.() ?? npc.getLocation(), WITHERED_REALM_BOUNDS)) return;
+    npc.getMovementQueue().reset().setBlockMovement(true);
+  }
+
   /** The player whose hit last landed on each Titan: Excalibur must be wielded for the killing blow. */
   const lastTitanHitter = new WeakMap();
 
@@ -878,11 +930,75 @@ module.exports = function registerHolyGrailQuest(api) {
     percivalByPlayer.delete(player);
   }
 
+  /** Each player's own crone on Entrana, while she is about. */
+  const croneByPlayer = new Map();
+
+  /**
+   * Tick 740: added at 2851,3342 facing south as her first line opens. Ticks 741-745: north, north,
+   * north-west, north, to the tile south of the player (2850,3346 beside 2850,3347). One per player:
+   * the capture's later "Wait!" talk (tick 768) adds none.
+   */
+  function showCrone(player) {
+    if (croneByPlayer.has(player)) return croneByPlayer.get(player);
+    const npc = api.spawnNpc({
+      id: CRONE_NPC_ID,
+      ...CRONE_SPAWN_TILE,
+      face: api.core.Direction.SOUTH.getId(),
+      wanderRadius: 0,
+      owner: player,
+      ownerOnly: true,
+    });
+    if (!npc) return null;
+    croneByPlayer.set(player, npc);
+    // She steps from the tick after her add, as live.
+    api.core.TaskManager.submit(new api.core.CountdownTask(null, 1, () => walkCroneToPlayer(player, npc)));
+    watchCrone(player, npc);
+    return npc;
+  }
+
+  /** The two legs live walks: straight north, then on to the tile south of the player. */
+  function croneWalk(player) {
+    const at = coords(player.getLocation());
+    const target = { x: at.x, y: at.y - 1 };
+    const legs = [];
+    if (target.y - 2 > CRONE_SPAWN_TILE.y) legs.push({ x: CRONE_SPAWN_TILE.x, y: target.y - 2 });
+    legs.push(target);
+    return legs;
+  }
+
+  function walkCroneToPlayer(player, npc) {
+    if (croneByPlayer.get(player) !== npc) return;
+    if (!within(player.getLocation(), CRONE_SPAWN_TILE, CRONE_VIEW_DISTANCE)) return;
+    const movement = npc.getMovementQueue();
+    movement.reset();
+    for (const { x, y } of croneWalk(player)) movement.addSteps(new Location(x, y, CRONE_SPAWN_TILE.z));
+  }
+
+  /** Ours: the capture never shows her leave, so she goes once her player is out of view of her. */
+  function watchCrone(player, npc) {
+    api.core.TaskManager.submit(new api.core.CountdownTask(null, CRONE_CHECK_TICKS, () => {
+      if (croneByPlayer.get(player) !== npc) return;
+      const there = coords(npc.getLocation?.() ?? CRONE_SPAWN_TILE);
+      if (player.isRegistered?.() !== false && within(player.getLocation(), there, CRONE_VIEW_DISTANCE)) {
+        watchCrone(player, npc);
+        return;
+      }
+      clearCrone(player);
+    }));
+  }
+
+  function clearCrone(player) {
+    const npc = croneByPlayer.get(player);
+    if (npc) api.removeNpc(npc);
+    croneByPlayer.delete(player);
+  }
+
   function handleLogout({ player }) {
     if (!player) return;
     // A crossing's borrowed clipping must not survive the logout or disconnect save.
     PassThroughLoc.endWalk(player);
     clearPercival(player);
+    clearCrone(player);
   }
 
   /** Other "Sacks" locs share the name; Percival's are the pair in the east house. */
@@ -1006,6 +1122,7 @@ module.exports = function registerHolyGrailQuest(api) {
   api.onNpcInteraction("Black Knight Titan", { "Talk-to": talkToTitan });
   api.onNpcInteraction("King Percival", { "Talk-to": talkToKingPercival });
   api.onNpcInteraction("High Priest", { "Talk-to": talkToHighPriest });
+  api.onNpcInteraction("Crone", { "Talk-to": talkToCrone });
   api.onNpcInteraction("Merlin", { "Talk-to": talkToMerlin });
   api.onObjectInteraction("Sacks", { Prod: prodSacks, Open: openSacks });
   api.onBeforeObjectInteraction(openWhistleRoomDoor);
@@ -1013,6 +1130,7 @@ module.exports = function registerHolyGrailQuest(api) {
   api.onGroundItemPickup(pickUpGrail);
   api.onNpcHitModify(trackTitanHit);
   api.onNpcBeforeDeath(handleTitanDeath);
+  api.onCustomEvent("npc:added", rootTitan);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDisconnect(handleLogout);
   api.onCustomEvent("fairy-rings:destination", resolveFairyRingDestination);

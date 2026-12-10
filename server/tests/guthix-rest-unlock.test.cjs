@@ -91,8 +91,15 @@ test('purchased tea cannot bypass Sanfew by advancing through Bleemadge', t => {
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.GUTHIX_REST_4_), 1);
   deal(f.p);
   assert.match(variant({ player: f.p, npcId }), /giving-bleemadge-the-tea/);
+  // The hand-over box (AL3iNH) takes the tea as it is continued, with 86 (t3297); the cup goes too.
+  const box = { player: f.p, npcId, stepId: 'AL3iNH', kind: 'message', text: 'You hand over the cup of herbal tea.', pages: [{ page: 'One Small Favour' }] };
+  emit('npc-dialogue:action', box);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.GUTHIX_REST_4_), 1);
+  box.after();
   emit('npc-dialogue:action', { player: f.p, npcId, stepId: '30_mgi', pages: [{ page: 'One Small Favour' }] });
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.GUTHIX_REST_4_), 0);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.EMPTY_CUP), 0);
+  assert.equal(f.p.getAttribute(STAGE), 86);
 });
 test('later quest stages keep the drinking unlock, with no Herblore drinking gate', t => {
   for (const stage of [DEAL, BREWED, 86, 200, 280, 285]) {
@@ -152,9 +159,10 @@ test('One Small Favour logins reuse the canonical Cromperty spawn instead of add
   questLogins.forEach(handler => handler({ player: f.p }));
   questLogins.forEach(handler => handler({ player: f.p }));
   assert.equal(worldSpawns.some(row => [root, ...core.CacheDefinitions.getNpc(root).transforms].includes(row.id)), false);
-  assert.deepEqual(worldSpawns.map(row => row.id).sort((a,b) => a-b),
-    [core.NpcIdentifiers.GNORMADIUM_AVLAFRIM, core.NpcIdentifiers.CAPTAIN_BLEEMADGE].sort((a,b) => a-b),
-    'other missing quest NPCs still spawn once across relog');
+  // Gnormadium (1359) and Bleemadge (6090) are npc-spawns.json's multinpc parents too: the quest adds no copy of either.
+  assert.deepEqual(worldSpawns.map(row => row.id), [], 'no quest NPC is spawned beside its npc-spawns.json entry');
+  const spawned = require('../data/definitions/npc-spawns.json').map(row => row.id);
+  assert.ok(spawned.includes(1359) && spawned.includes(6090));
 });
 test('the surviving parent resolves both diary forms into the existing Cromperty favour dialogue', t => {
   const root = core.CacheDefinitions.getNpcId('ardounge_wizard');

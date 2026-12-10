@@ -298,6 +298,7 @@ module.exports = function attachDialogue(api, osf) {
 
   const coinsAtLeast = (n) => (p) => has(p, ITEM.COINS, n);
   const coinsBelow = (n) => (p) => !has(p, ITEM.COINS, n);
+  const vaneRoom = new WeakMap();
   const CONDITIONS = new Map([
     ["b6-Anp", (p) => !has(p, ITEM.BLUNT_AXE)],
     ["-e5oRH", (p) => !has(p, ITEM.STEEL_BAR, 3)],
@@ -311,7 +312,10 @@ module.exports = function attachDialogue(api, osf) {
     ["eJqjrp", coinsBelow(200)], ["psbw4U", coinsAtLeast(200)],
     ["yXCvko", coinsBelow(100)], ["gfEKIx", coinsAtLeast(100)],
     ["fJ6la5", (p) => !osf.nearSculpture(p)], ["uqtVzz", (p) => osf.nearSculpture(p)],
-    ["VDA6gD", (p) => p.getInventory().getFreeSlots() >= 3], ["qb1gKa", (p) => p.getInventory().getFreeSlots() < 3],
+    // The vane search's two gates follow each other in the record: the room is decided at the first, before its three
+    // parts are handed out, or the second ("fewer than three free") would pass too and show the no-room box after them.
+    ["VDA6gD", (p) => { const room = p.getInventory().getFreeSlots() >= 3; vaneRoom.set(p, room); return room; }],
+    ["qb1gKa", (p) => { const room = vaneRoom.has(p) ? vaneRoom.get(p) : p.getInventory().getFreeSlots() >= 3; vaneRoom.delete(p); return !room; }],
     ["pCOOeX", (p) => pendingPart.get(p) === "ornament"], ["W2jBPO", (p) => pendingPart.get(p) === "directionals"],
     ["rSHT3a", (p) => pendingPart.get(p) === "pillar"],
     ["-WkeEZ", (p) => pendingPart.get(p) === "ornament"], ["oVMhAI", (p) => pendingPart.get(p) === "directionals"],
@@ -422,6 +426,7 @@ module.exports = function attachDialogue(api, osf) {
     "What could you make for me?", "Can you make dyes for me, please?", "You mad old witch, you can't help me.",
     "Can you make potions for me?", "Talk about the Ratcatchers Quest.", "Claim free pure essence.",
     "I have a question about my Achievement Diary.",
+    "Hmm, I'm interested in a boat trip.", // Captain Shanks at 10 and 15: an empty option with no step id
   ]);
 
   function playsElsewhere(event) {
@@ -432,6 +437,11 @@ module.exports = function attachDialogue(api, osf) {
     if (steps.length === 0) return true;
     return steps.length === 1 && steps[0].type === "call" && osf.isReferenceBranch(steps[0].branch);
   }
+
+  // Another plugin holding a transcript for a quest stage (Captain Shanks's, LadyOfTheWaves) asks whether this is a hand-over.
+  api.onCustomEvent("one-small-favour:handing-over", (request) => {
+    if (request?.player && passing.has(request.player)) request.passing = true;
+  });
 
   function handOver(event) {
     const { player, npc, option } = event;
@@ -638,7 +648,8 @@ module.exports = function attachDialogue(api, osf) {
     ["ZnDUL6", { box: item(ITEM.HERBAL_TINCTURE), give: ITEM.HERBAL_TINCTURE, stage: [STAGE.HORVIK, STAGE.TINCTURE] }],
     ["qbL14u", { box: item(ITEM.BREATHING_SALTS) }],
     // From 80 as well: a tea bought or brewed before Sanfew's recipe still serves once he has told it.
-    ["AL3iNH", { box: item(ITEM.GUTHIX_REST_3), stage: [STAGE.SANFEW, STAGE.TEA_GIVEN] }],
+    // t3297: the tea leaves the inventory as this box is continued, with 86; its action step (30_mgi) comes after.
+    ["AL3iNH", { box: item(ITEM.GUTHIX_REST_3), stage: [STAGE.SANFEW, STAGE.TEA_GIVEN], onContinue: (player) => osf.takeGuthixRest(player) }],
     ["QVgWFx", { box: item(ITEM.STODGY_MATTRESS), give: ITEM.STODGY_MATTRESS, now: [STAGE.CROMPERTY, STAGE.TINDEL] }],
     ["XDJxj8", { box: item(ITEM.STODGY_MATTRESS), pay: 100, give: ITEM.STODGY_MATTRESS }],
     ["S8UwpK", { pay: 10, give: ITEM.CHISEL }],
@@ -716,6 +727,7 @@ module.exports = function attachDialogue(api, osf) {
       const after = event.after;
       event.after = () => {
         after?.();
+        if (state.getStage(player) >= from && state.getStage(player) < to) entry.onContinue?.(player);
         state.advance(player, from, to);
       };
     }
@@ -750,8 +762,7 @@ module.exports = function attachDialogue(api, osf) {
         take(player, ITEM.STEEL_BAR, 3);
         state.advance(player, STAGE.SETH, STAGE.HORVIK);
         return;
-      case "30_mgi": // the tea taken (t3296); 86 comes with the box after it
-        if (state.getStage(player) === STAGE.SANFEW || state.getStage(player) === STAGE.TEA_MADE) osf.takeGuthixRest(player);
+      case "30_mgi": // the tea is taken with the box before it (AL3iNH)
         return;
       case "rEm3R4": { // Horvik's cages (t7581-7582)
         const swaps = Math.min(5, amount(player, ITEM.PIGEON_CAGE));

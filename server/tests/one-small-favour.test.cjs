@@ -247,3 +247,38 @@ test("the gang and the Slagilith fight with their recorded animations", () => {
   for (const id of [1354, 1355, 1356]) assert.deepEqual(npcs[id].anims, { attack: 99, block: 100, death: 102 });
   assert.deepEqual(npcs[1362].anims, { attack: 1750, block: 1751, death: 1752 });
 });
+
+test("the vane search decides its room once: three parts with room, the no-room box only without", () => {
+  const condition = (p, id) => {
+    const event = { player: p, stepId: id, text: "", pages: [{ page: PAGE }] };
+    let answer = null;
+    for (const handler of handlers.condition ?? []) { const r = handler(event); if (r !== null && r !== undefined) answer = r; }
+    return answer;
+  };
+  const p = player(osf.STAGE.VANE_LOOSENED);
+  assert.equal(condition(p, "VDA6gD"), true);
+  while (p.getInventory().getFreeSlots() >= 3) p.getInventory().adds(1511, 1);
+  assert.equal(condition(p, "qb1gKa"), false, "the no-room gate after the parts were given");
+  const full = player(osf.STAGE.VANE_LOOSENED);
+  while (full.getInventory().getFreeSlots() > 2) full.getInventory().adds(1511, 1);
+  assert.equal(condition(full, "VDA6gD"), false);
+  assert.equal(condition(full, "qb1gKa"), true);
+});
+
+test("Captain Shanks's empty boat-trip option at 10 and 15 is handed back to his own talk", () => {
+  const p = player(osf.STAGE.SHANKS);
+  const started = [];
+  (handlers["npc-dialogue:start"] ??= []).push((request) => started.push(request));
+  try {
+    const event = { player: p, npcId: osf.NPC.SHANKS, option: "Hmm, I'm interested in a boat trip.", pages: [{ page: PAGE }] };
+    for (const handler of handlers["npc-dialogue:choice"]) handler(event);
+    assert.equal(started.length, 1, "the hand-over starts the NPC's own dialogue");
+    assert.equal(started[0].npcId, osf.NPC.SHANKS);
+    assert.equal(event.end, true);
+    const asked = { player: p, passing: false };
+    for (const handler of handlers["one-small-favour:handing-over"]) handler(asked);
+    assert.equal(asked.passing, false, "outside the hand-over the quest claims nothing");
+  } finally {
+    handlers["npc-dialogue:start"] = [];
+  }
+});

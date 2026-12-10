@@ -48,6 +48,8 @@ module.exports = function attachPetra(api, osf) {
   const slagiliths = new WeakMap();
   const petras = new WeakMap();
   const casting = new WeakSet();
+  /** The world's rock pile a cast has woken, until it is hidden and restored: the caster's tasks stop at logout. */
+  const wokenPiles = new WeakMap();
 
   const nearSculpture = (player) => {
     const at = player.getLocation();
@@ -173,9 +175,13 @@ module.exports = function attachPetra(api, osf) {
       osf.held(player, "Whoooah! That was a bit of a misfire.");
       osf.later(player, 1, () => {
         osf.held(player, "And this doesn't look good!");
-        if (rockPile) rockPile.setNpcTransformationId(NPC.SLAGILITH_BIRTH);
+        if (rockPile) {
+          rockPile.setNpcTransformationId(NPC.SLAGILITH_BIRTH);
+          wokenPiles.set(player, rockPile);
+        }
         player.getPacketSender().sendSound(BIRTH_SOUND, 255, 0);
         osf.later(player, 2, () => {
+          wokenPiles.delete(player);
           if (rockPile) {
             rockPile.setVisible(false);
             rockPile.setNpcTransformationId(-1);
@@ -282,6 +288,10 @@ module.exports = function attachPetra(api, osf) {
     if (slagilith) api.removeNpc(slagilith);
     slagiliths.delete(player);
     if (petras.has(player)) removePetra(player);
+    // Logging out between the rock pile waking and the Slagilith rising would leave the shared pile transformed.
+    const pile = wokenPiles.get(player);
+    if (pile) pile.setNpcTransformationId(-1);
+    wokenPiles.delete(player);
     casting.delete(player);
   }
 

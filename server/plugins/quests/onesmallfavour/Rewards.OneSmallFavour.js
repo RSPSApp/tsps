@@ -37,10 +37,7 @@ module.exports = function attachRewards(api, osf) {
   const hasGuthixRest = (player) => ITEM.GUTHIX_REST.some((id) => has(player, id));
   function takeGuthixRest(player) {
     for (const id of [ITEM.GUTHIX_REST_3, ...ITEM.GUTHIX_REST]) {
-      if (take(player, id, 1)) {
-        add(player, ITEM.EMPTY_CUP);
-        return true;
-      }
+      if (take(player, id, 1)) return true; // the cup goes with the tea: t3297 empties the slot and gives nothing back
     }
     return false;
   }

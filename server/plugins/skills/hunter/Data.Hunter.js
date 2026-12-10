@@ -16,7 +16,7 @@ function build(core) {
   // young tree into its setting loc 4 ticks after the dismantle, starts setting up a tick later and stands a tick after that.
   const NET = { layTicks: 1, layMessage: "You begin setting up a trap.", laySound: 2644, layAreaSound: true, dismantle: 5207,
     dismantleSoundFirst: true, trappingSound: 2652, catchSound: 739, settingAnimation: 5266, keepsAnimation: true,
-    resetDelay: 4, resetSettingLead: 1, refusal: "You need a net and rope to set a net trap.",
+    resetDelay: 4, resetSettingLead: 1, refusal: "You need a net trap to set this trap.",
     collapse: ["The net trap that you set has collapsed.", core.ChatType.SPAM] };
   const sapling = colour => ({ tree: loc(`hunting_sapling_up_${colour}`), setting: loc(`hunting_sapling_setting_${colour}`),
     idleTree: loc(`hunting_sapling_set_${colour}`), idle: loc(`hunting_sapling_net_set_${colour}`),

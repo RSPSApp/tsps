@@ -53,6 +53,8 @@ function index() {
       ingredients: row.ingredients.map(ingredient),
       returns: (row.returns ?? []).map(ingredient),
       productSlotId: row.productSlot === undefined ? undefined : obj(row.productSlot),
+      linesByUsed: row.linesByUsed === undefined ? undefined
+        : new Map(Object.entries(row.linesByUsed).map(([name, lines]) => [obj(name), lines])),
       tools: (row.tools ?? []).map(tool),
       xp: row.xp ?? 0,
       timing: row.timing ?? [1, 2],
@@ -85,7 +87,10 @@ function index() {
 /**
  * Every food a fire or range cooks, by its raw item ({ raw, cooked, burnt, level, xp, chance, ... });
  * none before init. `chance` is the Wiki's low and high values by cooker ({ fire, range,
- * lumbridge, gauntlets }); a food without a Wiki chart has `stopBurn` instead.
+ * lumbridge, gauntlets }); a food without a Wiki chart has `stopBurn` instead. `rangeOnly` and
+ * `fireOnly` limit the cooker (a `rangeRefusal` answers a range), `firemaking` is a second level needed, a `spit` roast's iron spit
+ * drops when there is no room and `graphic` is its effect on the fire, and `alwaysBurns` food
+ * burns at every level (with `burnBox`, a message box saying why).
  */
 function cookables() {
   if (!core) return new Map();
@@ -161,6 +166,16 @@ function level(player) {
   return player.getSkillManager().getCurrentLevel(core.Skill.COOKING) + Math.max(0, request.boost | 0);
 }
 
+/** Whether the player has the Firemaking level a food or recipe also asks for (a row's `firemaking`). */
+function hasFiremaking(player, row) {
+  return !row.firemaking || player.getSkillManager().getCurrentLevel(core.Skill.FIREMAKING) >= row.firemaking;
+}
+
+/** Skewering and roasting below the Firemaking level: one chat line for both (checked in game on OSRS). */
+function refuseFiremaking(player, row) {
+  player.sendMessage(`You need a Firemaking level of ${row.firemaking} to use an iron spit.`);
+}
+
 /** How many items one cycle makes ("skills:actions-per-cycle", a league relic's all at once); 1 unless content says more. */
 function actionsPerCycle(player, kind) {
   const request = { player, skill: core.Skill.COOKING, kind, actions: 1 };
@@ -222,7 +237,7 @@ function run(player, step) {
 }
 
 module.exports = {
-  init, gameval, cookables, sinewFor, recipeWith, recipesMatching, recipeForProduct, doughData, wineData, successChance, level, actionsPerCycle, wearsCookingCape, withArticle,
+  init, gameval, cookables, sinewFor, recipeWith, recipesMatching, recipeForProduct, doughData, wineData, successChance, level, hasFiremaking, refuseFiremaking, actionsPerCycle, wearsCookingCape, withArticle,
   spam, mesbox, sendVarbit, knives, addXp, run,
   get api() { return api; },
   get core() { return core; },

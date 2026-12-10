@@ -1,4 +1,4 @@
-import { TOPLEVEL, TOPLEVEL_OSM, TOPLEVEL_OSRS_STRETCH, TOPLEVEL_PRE_EOC } from "@runelite/api/gameval/InterfaceID";
+import { STAT_BOOSTS_HUD, TOPLEVEL, TOPLEVEL_OSM, TOPLEVEL_OSRS_STRETCH, TOPLEVEL_PRE_EOC } from "@runelite/api/gameval/InterfaceID";
 import type { OsrsClient } from "../../../../game/OsrsClient";
 import { getMousePos } from "../../../../game/InputManager";
 import { combatStatusAnchor } from "../../../../game/widgets/MobileHudLayout";
@@ -86,9 +86,12 @@ type Saved = {
     originY?: OriginY;
 };
 
-type Placed = { overlay: WidgetOverlay; bounds: Rect };
+type MovableOverlay = Pick<WidgetOverlay, "movable" | "menuEntries">;
+const modifiedStats = { movable: { name: "ModifiedStatsOverlay", position: OverlayPosition.BOTTOM_LEFT } };
 
-type Drag = { overlay: WidgetOverlay; offsetX: number; offsetY: number; x: number; y: number; w: number; h: number };
+type Placed = { overlay: MovableOverlay; bounds: Rect };
+
+type Drag = { overlay: MovableOverlay; offsetX: number; offsetY: number; x: number; y: number; w: number; h: number };
 
 export class OverlayRenderer implements ClientPlugin {
     private readonly corners = createSnapCorners();
@@ -110,7 +113,8 @@ export class OverlayRenderer implements ClientPlugin {
         signature: () => {
             const drag = this.drag;
             const hover = drag ? this.cornerAt(this.mouseX, this.mouseY)?.position ?? "" : "";
-            return `${this.managing ? 1 : 0},${this.revision},${drag ? `${drag.x},${drag.y},${hover}` : ""}`;
+            const row = this.modifiedStatsRow();
+            return `${this.managing ? 1 : 0},${this.revision},${drag ? `${drag.x},${drag.y},${hover}` : ""},${row ? `${row.width},${row.height},${row.x},${row.y}` : ""}`;
         },
         draw: (context) => this.draw(context),
     };
@@ -133,7 +137,7 @@ export class OverlayRenderer implements ClientPlugin {
     }
 
     /** Where a movable overlay of this size (layout units) draws this frame. */
-    placeOverlay(overlay: WidgetOverlay, width: number, height: number, canvas: { w: number; h: number }): OverlayPlacement | undefined {
+    placeOverlay(overlay: MovableOverlay, width: number, height: number, canvas: { w: number; h: number }, clip?: Rect): OverlayPlacement | undefined {
         const movable = overlay.movable;
         if (!movable) return undefined;
         const frame = this.beginPass(canvas);
@@ -165,7 +169,7 @@ export class OverlayRenderer implements ClientPlugin {
                 }
             }
         }
-        [x, y] = clampToArea(Math.round(x), Math.round(y), w, h, frame.area);
+        [x, y] = clampToArea(Math.round(x), Math.round(y), w, h, clip ?? frame.area);
 
         const bounds = { x, y, w, h };
         corner?.shift(bounds, PADDING * frame.scaleY);
@@ -208,7 +212,51 @@ export class OverlayRenderer implements ClientPlugin {
         return { canvas, area, hud, chat, scaleX, scaleY, combatStatus, resized };
     }
 
+    private modifiedStatsRow() {
+        const manager = this.client.widgetManager;
+        const icons = manager?.getWidgetByUid(uid(STAT_BOOSTS_HUD, 6));
+        if (!icons?.children?.length || manager.isEffectivelyHidden(icons.uid) ||
+            manager.getInterfaceParentContainerUid(STAT_BOOSTS_HUD) === undefined) return;
+        if (!LAYOUTS[manager.rootInterface]) return;
+        return manager.getWidgetByUid(icons.parentUid);
+    }
+
+    /** Move the native pane with its icons so cache layout, clipping and mouse hits travel together. */
+    private placeModifiedStats(context: WidgetOverlayDrawContext): void {
+        const manager = this.client.widgetManager;
+        const row = this.modifiedStatsRow();
+        const pane = row && manager.getWidgetByUid(row.parentUid);
+        const root = pane && manager.getWidgetByUid(pane.parentUid);
+        const bounds = rectOf(row);
+        const area = rectOf(root);
+        if (!row || !pane || !root || !bounds || !area || !root.width || !root.height) return;
+        const canvas = { w: context.renderer.width, h: context.renderer.height };
+        const frame = this.beginPass(canvas);
+        if (!frame) return;
+        const saved = this.load(modifiedStats.movable.name);
+        if (!saved.location && !saved.position && this.drag?.overlay !== modifiedStats) {
+            if (pane.overlayPosition) {
+                delete pane.overlayPosition;
+                this.revision++;
+                manager.invalidateWidget(pane);
+            }
+            this.placed.push({ overlay: modifiedStats, bounds });
+            return;
+        }
+
+        const at = this.placeOverlay(modifiedStats, bounds.w / frame.scaleX, bounds.h / frame.scaleY, canvas, area);
+        if (!at) return;
+        const paneX = Math.round((at.x - area.x) * root.width / area.w) - row.x + pane.scrollX;
+        const paneY = Math.round((at.y - area.y) * root.height / area.h) - row.y + pane.scrollY;
+        if (pane.overlayPosition?.x !== paneX || pane.overlayPosition?.y !== paneY) {
+            pane.overlayPosition = { x: paneX, y: paneY };
+            this.revision++;
+            manager.invalidateWidget(pane);
+        }
+    }
+
     private draw(context: WidgetOverlayDrawContext): Rect[] {
+        this.placeModifiedStats(context);
         // Drawn after every other overlay: this pass is complete.
         this.drawn = this.passStarted ? this.placed : [];
         this.passStarted = false;
@@ -314,8 +362,11 @@ export class OverlayRenderer implements ClientPlugin {
 
     /** The smallest movable overlay under the mouse, as RuneLite picks it. */
     private overlayAt(x: number, y: number): Placed | undefined {
-        let hit: Placed | undefined;
+        // A native stat change can draw new icons before the next overlay pass.
+        const bounds = this.managing ? rectOf(this.modifiedStatsRow()) : undefined;
+        let hit: Placed | undefined = bounds && contains(bounds, x, y) ? { overlay: modifiedStats, bounds } : undefined;
         for (const placed of this.drawn) {
+            if (placed.overlay === modifiedStats) continue;
             if (!contains(placed.bounds, x, y)) continue;
             if (!hit || placed.bounds.w * placed.bounds.h <= hit.bounds.w * hit.bounds.h) hit = placed;
         }
@@ -369,7 +420,7 @@ export class OverlayRenderer implements ClientPlugin {
         }
     }
 
-    private reset(overlay: WidgetOverlay): void {
+    private reset(overlay: MovableOverlay): void {
         if (overlay.movable) this.save(overlay.movable.name, {});
     }
 

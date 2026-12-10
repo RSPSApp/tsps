@@ -83,7 +83,14 @@ const SHAPES = [
   { npcs: [5491, 5492], lever: 11034 },
   { npcs: [5493, 369], lever: 10751 },
 ];
-const BALLOON_IDS = SHAPES.flatMap(shape => shape.npcs);
+// Popping a balloon bursts it on its tile and moves the animal to another tile of the cage on the
+// tick the key arrives (rsprox 4067 cycles 5096/5097, 5142/5143, 5166/5167 and rsprox 555
+// 6068/6069, 6107/6108, 6148/6149: graphic 524 and sound 2384, then a telejump to a different
+// in-room tile, 7-14 tiles away). It then wanders back, so it never stays under the cursor. The
+// cage's floor is the grid the planted balloons and their recorded landing tiles occupy.
+const BALLOON_CAGE = { minX: 2078, maxX: 2093, minY: 4459, maxY: 4472 };
+const BALLOON_MIN_LANDING_DISTANCE = 7;
+const BALLOON_RELOCATE_TICKS = 2;
 const POP_ANIMATION = 794;
 const POP_GRAPHIC = 524;
 const POP_SOUND = 2384;
@@ -645,6 +652,63 @@ module.exports = function attach(api, Events) {
     });
   }
 
+  // A balloon that burst on this tick ignores another Pop until its telejump lands; two players
+  // sharing the cage still turn one balloon into one key.
+  const bursting = new WeakSet();
+
+  /**
+   * A free tile of the cage at least `BALLOON_MIN_LANDING_DISTANCE` tiles from the balloon, and
+   * never the tile that just burst. The balloon may wander between the pop and the key tick, so
+   * the burst tile has to be excluded separately from the tile it currently stands on. Recorded
+   * pops always teleport the animal well across the room, so a random near tile is not good
+   * enough; the deterministic scan also prefers a far tile before it settles for a near one.
+   */
+  function balloonLanding(from, burst) {
+    const chebyshev = location =>
+      Math.max(Math.abs(location.getX() - from.getX()), Math.abs(location.getY() - from.getY()));
+    const free = (location, minimum) => chebyshev(location) >= minimum &&
+      !location.equals(burst) && !api.core.RegionManager?.blocked?.(location, null);
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const location = new api.core.Location(
+        BALLOON_CAGE.minX + Math.floor(Math.random() * (BALLOON_CAGE.maxX - BALLOON_CAGE.minX + 1)),
+        BALLOON_CAGE.minY + Math.floor(Math.random() * (BALLOON_CAGE.maxY - BALLOON_CAGE.minY + 1)),
+        from.getZ());
+      if (free(location, BALLOON_MIN_LANDING_DISTANCE)) return location;
+    }
+    const scan = minimum => {
+      for (let x = BALLOON_CAGE.minX; x <= BALLOON_CAGE.maxX; x++) {
+        for (let y = BALLOON_CAGE.minY; y <= BALLOON_CAGE.maxY; y++) {
+          const location = new api.core.Location(x, y, from.getZ());
+          if (free(location, minimum)) return location;
+        }
+      }
+      return null;
+    };
+    // A miss must not leave the animal on the tile it burst on; only settle for a near tile when
+    // the room has no far free tile at all.
+    return scan(BALLOON_MIN_LANDING_DISTANCE) ?? scan(1);
+  }
+
+  /**
+   * Moves the burst balloon off its tile on the key tick with a telejump, as live snaps the same
+   * NPC in place (rsprox prints it as a telejump) instead of removing it and adding it back. Its
+   * own task, not the session's: a player who logs out or leaves in those two ticks must not
+   * leave a balloon stuck where it was popped for everyone else sharing the cage.
+   */
+  function relocateBalloon(npc, burst) {
+    const task = new (class extends api.core.Task {
+      constructor() { super(BALLOON_RELOCATE_TICKS, npc); }
+      execute() {
+        this.stop();
+        bursting.delete(npc);
+        if (!npc.isRegistered?.()) return;
+        const landing = balloonLanding(npc.getLocation(), burst);
+        if (landing) npc.telejump(landing);
+      }
+    })();
+    api.getTaskManager().submit(task);
+  }
+
   function popBalloon(event) {
     const session = Teleports.sessionOf(event.player);
     if (!session || session.kind !== "prison") return false;
@@ -662,11 +726,14 @@ module.exports = function attach(api, Events) {
       holdingKey(player);
       return true;
     }
-    if (session.data.popping) return true;
+    const npc = event.npc;
+    if (!npc || session.data.popping || bursting.has(npc)) return true;
     session.data.popping = true;
-    const location = event.npc.getLocation();
+    bursting.add(npc);
+    const location = npc.getLocation();
     const correct = session.data.required.npcs.includes(event.npcId);
     player.performAnimation(new api.core.Animation(POP_ANIMATION));
+    relocateBalloon(npc, location);
     Teleports.later(session, 1, () => {
       const sender = player.getPacketSender();
       sender.sendGraphic(new api.core.Graphic(POP_GRAPHIC), location);
@@ -832,7 +899,7 @@ module.exports = function attach(api, Events) {
   api.onGroundItemPickup(takeNet);
   api.onObjectInteraction(pullLever);
   api.onObjectInteraction(lockedDoor);
-  api.onNpcClick(BALLOON_IDS, 1, popBalloon);
+  api.onNpcInteraction("Balloon Animal", { Pop: popBalloon });
   api.onItemOnNpc(giveKey);
   api.onNpcInteraction("Prison Pete", { "Talk-to": talkPete });
 };

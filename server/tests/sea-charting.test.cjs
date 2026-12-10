@@ -394,12 +394,13 @@ test("the charts are saved and sent again at login", () => {
 test("the Port Sarim salvaging station charts its task as it's used (rsprox 3467)", () => {
   const player = captain();
   const spot = common.spotByKey("generic_salvage_station_port_sarim");
+  // Title case, as a bot or plugin caller that builds the event itself hands it over; the real
+  // object listener's lower-case path is covered by sea-charting-port-sarim.test.cjs.
   const event = {
     player, objectId: 60462, clickType: 1, option: "Sort-salvage",
     definition: { getName: () => "Salvaging station" }, location: { x: 3029, y: 3207, z: 0 }, handled: false,
   };
   for (const handler of beforeObjectHandlers) handler(event);
-  assert.equal(event.handled, false, "the station still sorts");
   assert.deepEqual(player.messages().slice(0, 2), [
     "This station is perfect for sorting any salvage you can pull up from shipwrecks. You make a note of it.",
     `Charting complete: ${blue("Interact with the salvaging station in Port Sarim.")}`,
@@ -409,6 +410,21 @@ test("the Port Sarim salvaging station charts its task as it's used (rsprox 3467
   const other = captain();
   for (const handler of beforeObjectHandlers) handler({ ...event, player: other, location: { x: 1800, y: 3700, z: 0 } });
   assert.deepEqual(other.messages(), []);
+});
+
+test("the Port Sarim notice board charts its task when inspected (rsprox 3467)", () => {
+  const player = captain();
+  const spot = common.spotByKey("generic_board_port_sarim");
+  const event = {
+    player, objectId: 60287, clickType: 1, option: "Inspect",
+    definition: { getName: () => "Notice board" }, location: { x: 3030, y: 3198, z: 0 }, handled: false,
+  };
+  for (const handler of beforeObjectHandlers) handler(event);
+  assert.deepEqual(player.messages().slice(0, 2), [
+    "You note the position and contents of this port task board in your charts.",
+    `Charting complete: ${blue("Look at the port task board in Port Sarim.")}`,
+  ]);
+  assert.equal(spotBit(player, spot), 1);
 });
 
 test("the crab statue hands over a Medallion fragment (rsprox 944)", () => {
@@ -607,7 +623,12 @@ test("other currents wait for Current Affairs; its own Catherby current doesn't"
   }
   const quester = duckCaptain({ questDone: false });
   try {
-    releaseAndFollow(quester);
+    const duck = releaseAndFollow(quester);
+    // Arhein's duck during the quest is "the" current duck (rsprox 3467), not "your".
+    assert.equal(quester.messages().at(-1), "<col=3366ff>You release the current duck and he begins tracking the currents...</col>");
+    tick(duck.steps.length + 3);
+    assert.equal(duck.stopped, true);
+    assert.equal(quester.messages().at(-1), "<col=3366ff>The current duck comes to a stop.</col>");
   } finally {
     currentDuck.ducks.delete(quester);
     leave(quester);

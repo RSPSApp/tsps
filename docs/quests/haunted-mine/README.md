@@ -52,7 +52,37 @@ shortbow.
 - **fixed** No post-quest Zealot dialogue, key return or pickpocket refusals; later shard cuts
   repeated the completion message.
 
+- **fixed** (issue 7610) The cart level's four mine carts stood still. They patrol their recorded
+  runs (2727,4491-4509; 2697-2711,4498; 2715,4516-4530; 2739,4528-4531: rsprox 3062, 3063, 1846
+  and the rev 243 run) a tile a tick with a 2-tick stand at each end (3 at 2739,4528), and shove a
+  player they roll onto down the route: exact move cycles 25 to 45, the stumble, a hit of 0-2 on
+  about two shoves in three with `cart_hit` (ticks 714-731 and 988-991). The Wiki says only
+  "periodically taking minor damage": the chance and the 0-2 range are ours, from 14 hits in 22
+  recorded shoves.
+- **fixed** (issue 7610) The mischievous ghost was drawn on its spawn tick only, as it was
+  teleported each tick. It now moves without the jump flag and fades out at +3, +11, +16 and +26
+  and in at +9, +13 and +18 of its spawn; the valve shuts at +24 and the ghost is gone at +28.
+- **fixed** (issue 7610) Reaching for the innocent-looking key plays human_pickuptable and
+  ghast_appear, and the key hops a tile north and back (ticks 1475-1476). Its spawn row has
+  `wanderRadius` 0 like the carts and cranes around it.
+- **fixed** (issue 7610) Treus's chamber: carts shove, cranes miss their corners, the arrow
+  follows his glide (see [the encounter notes](../../haunted-mine-treus-dayth.md)).
+
 ## Runs
+
+### 2026-12-09 · agent · claude-fable-5-2 · issue 7610
+
+- **Start:** an account at stage 7 placed with `::tele`; web client clips for the ghost.
+- **Checked:** stood on 2727,4500: shoved to 2727,4490 by the cart with hits of 1-2. Opened the
+  valve and walked the corridor: the ghost is drawn along its run. Took the key, clicked through
+  to Treus, stood on 2784,4462: the cart set off, reached the tile 2 ticks into its run and
+  shoved the player to 2796,4462 with a hit each tick. Three salve shards and five balls of
+  wool: the string menu, then three amulets 2 ticks apart.
+- **Checked 2026-12-10 (review of PR 7620):** in the Treus fight, stepped onto 2794,4462 and
+  off again within a tick: the cart stayed on 2781,4462. Stood on the run until the cart was
+  rolling and stepped off to 2794,4461: it rolled on a tile a tick to 2795,4462 and rested there.
+- **Not checked in game:** the RuneLite gateway client the reporter used; the arrow while Treus
+  is faded was checked in the tests only.
 
 ### 2026-12-07 · agent · claude-opus-5-5
 
@@ -86,3 +116,22 @@ shortbow.
 - **Result:** Treus killed by ranged at low HP: "As you make the killing strike, the machinery
   within the room falls silent.", stage 9. Taking the key then gave "You take the key. It
   doesn't resist anymore." and the Crystal-mine key, stage still 9.
+
+## Crane-room door · issue 6075 partial repair
+
+Door 4962 at 2799,4453 now carries its opener one ordinary step across the west edge,
+2799↔2798 at y4453, while keeping the closed wall registered. It plays `door_open` (62).
+This replaces the quest override that deleted the door without moving the player.
+The existing Doors passage helper borrows clipping permission only for that opener's step
+and retains its normal movement, death, logout and saved-flag cleanup. Other players and
+later ordinary walking still meet the closed wall. The crystal doors 4963/4964 are unchanged.
+
+Source: [public RSProx recording 1768](https://rsprox.net/download/1768), revision 227.1,
+Leagues V, ticks 5897–5900 and 6027–6034. Both Open clicks lead to a one-tile walk with
+sound 62 and no door replacement/removal/animation packet. The current revision-242 cache
+independently places 4962 as a 1×1 type-0, face-0 wall with Open at that same tile.
+There is no invented open leaf or auto-close timer. Focused checks in
+`server/tests/haunted-mine-crystal-door.test.cjs` exercise actual ClientConnection/World Open
+packets, approach timing, both directions, blocked/replayed input, other-player isolation
+and existing borrowed-permission lifecycle. This is a door-only repair, not a new full-quest,
+rendered-client or current-retail capture verification; the broader issue 6075 stays open.

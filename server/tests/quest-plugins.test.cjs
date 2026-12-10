@@ -14981,9 +14981,24 @@ function questScene(name) {
   return { api, handlers, quest, player, items, messages, tile };
 }
 
-test('manor front doors close after entry and the back door crosses both ways', () => {
+test('manor front doors close after entry and the back door crosses both ways', (t) => {
   const { api, handlers, player, tile, messages } = questScene('ErnestTheChicken');
   const { ObjectIdentifiers: O, GameObject } = api.core;
+  // The crossing itself (the captured locs, sounds and ticks) is covered by
+  // tests/draynor-manor-locs.test.cjs; here only the routes and leaves the quest asks for.
+  const PassThroughLoc = require('../plugins/objects/PassThroughLoc');
+  const swaps = [];
+  const walks = [];
+  t.mock.method(PassThroughLoc, 'swapLocs', (_core, remove, add) => {
+    swaps.push({ remove, add });
+    return () => {};
+  });
+  t.mock.method(PassThroughLoc, 'walk', (_api, _player, tiles, options) => {
+    walks.push(tiles[tiles.length - 1]);
+    // The league deed is awarded on arrival now; this mock crosses at once.
+    options?.onArrive?.();
+    return null;
+  });
   const front = [];
   const emit = api.emitCustomEvent;
   api.emitCustomEvent = (name, payload) => (name === 'draynor-manor:front-door' ? front.push(payload) : emit?.call(api, name, payload));
@@ -14992,25 +15007,35 @@ test('manor front doors close after entry and the back door crosses both ways', 
     const object = new GameObject(id, tile(x, y), 0, face);
     const route = { player, object, objectId: id, sourceLocation: { x: from.getX(), y: from.getY(), z: 0 } };
     handlers.route.forEach((h) => h(route));
-    assert.ok(route.destination);
-    player.moveTo(tile(route.destination.x, route.destination.y));
+    // The backdoor is used from the player's own side with no forced route (item 5).
+    if (id !== O.DOOR_15) assert.ok(route.destination);
+    if (route.destination) player.moveTo(tile(route.destination.x, route.destination.y));
     const event = { player, object, objectId: id, location: { x, y, z: 0 }, clickType: 1,
       definition: { getInteractions: () => ['Open'] } };
     handlers.custom.get('door:toggle').forEach((h) => h(event));
     if (!event.handled) handlers.object.forEach((h) => h(event));
     assert.equal(event.handled, true);
-    return [player.getLocation().getX(), player.getLocation().getY()];
+    return walks.at(-1) ?? [player.getLocation().getX(), player.getLocation().getY()];
   };
-  for (const [id, x] of [[O.LARGE_DOOR_5, 3108], [O.LARGE_DOOR_6, 3109]]) {
+  for (const [id, x, leaf] of [[O.LARGE_DOOR_5, 3108, 11446], [O.LARGE_DOOR_6, 3109, 11447]]) {
     const before = front.length;
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3353)), [x, 3354]);
-    assert.match(messages.at(-1), /slam shut/);
+    const opened = swaps.at(-1).add;
+    assert.ok(opened.some(([added, ax, ay]) => added === leaf && ax === x && ay === 3354), "the cache's own open leaf");
+    assert.ok(opened.some(([added, ax, ay, , , face]) => added === 38848 && ax === x && ay === 3353 && face === 1),
+      "the doorway blocker");
+    assert.ok(opened.some(([added, ax]) => added === (id === O.LARGE_DOOR_5 ? 11447 : 11446) && ax !== null),
+      "both leaves open together");
     assert.equal(front.length, before + 1, "a league's Enter Draynor Manor: the front door crossed from the south");
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3354)), [x, 3354]);
-    assert.equal(messages.at(-1), "The doors won't open."); // rsprox 105337 [289]
+    assert.equal(messages.at(-1), "The doors won't open."); // capture: locked behind you
     assert.equal(front.length, before + 1, "the doors that will not open award nothing");
   }
-  assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3360)), [3123, 3362]);
+  assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3360)), [3123, 3361]);
+  const back = swaps.at(-1).add;
+  assert.ok(back.some(([added, ax, ay]) => added === 11448 && ax === 3123 && ay === 3360), "the back door's open leaf");
+  assert.ok(back.some(([added, ax, ay, , , face]) => added === 38848 && ax === 3123 && ay === 3361 && face === 3),
+    "the backdoor blocker");
   assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3361)), [3123, 3360]);
   assert.equal(front.length, 2, "the back door is not the front door");
 });
@@ -20886,11 +20911,9 @@ test('RFD ogre boat charges the correct chompies and herbs for each route', () =
 
 test("RFD Skrach's cooked chompy summons the free return boat and arrival frees the paid Jubbly hunt", () => {
   const { api: base, handlers } = mockApi();
-  const itemOnObject = [];
   const interactions = [];
   const api = new Proxy(base, {
     get(target, property) {
-      if (property === 'onItemOnObject') return (handler) => itemOnObject.push(handler);
       if (property === 'onNpcInteraction') return (...args) => interactions.push(args);
       return target[property];
     },
@@ -20901,9 +20924,9 @@ test("RFD Skrach's cooked chompy summons the free return boat and arrival frees 
   runtime.startTranscript = (...args) => { transcripts.push(args.slice(3, 5)); return true; };
   delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
   require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const cooking = itemOnObject.find((handler) => handler.toString().includes('SKEWERED_CHOMPY'));
-  assert.ok(cooking);
-  const inventory = new Map([[api.core.ItemIdentifiers.SKEWERED_CHOMPY, 1]]);
+  const cooked = handlers.custom.get('cooking:success').find((handler) => handler.name === 'handleSkrachChompyCooked');
+  assert.ok(cooked);
+  const inventory = new Map([[api.core.ItemIdentifiers.COOKED_CHOMPY, 1]]);
   const attributes = new Map([
     ['quest.recipe_for_disaster.stage', 4],
     ['recipe-for-disaster:skrach-state', 7],
@@ -20920,15 +20943,12 @@ test("RFD Skrach's cooked chompy summons the free return boat and arrival frees 
       adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
     }),
   };
-  const event = { player, itemId: api.core.ItemIdentifiers.SKEWERED_CHOMPY,
-    objectId: api.core.ObjectIdentifiers.FIRE, handled: false };
   const boatTalk = interactions.find(([handler]) => typeof handler === 'function'
     && handler.toString().includes('OGRE_BOAT_IDS'))?.[0];
   assert.ok(boatTalk);
   try {
-    cooking(event);
-    assert.equal(inventory.get(api.core.ItemIdentifiers.SKEWERED_CHOMPY), 0);
-    assert.equal(inventory.get(api.core.ItemIdentifiers.COOKED_CHOMPY), 1);
+    // Cooking.plugin cooks the skewer (cooking-fire-foods.test.cjs); the quest hears of the success.
+    cooked({ player, itemId: api.core.ItemIdentifiers.COOKED_CHOMPY });
     assert.equal(attributes.get('recipe-for-disaster:skrach-state') & 16, 16);
     assert.deepEqual(transcripts.at(-1), ['Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-after-cooking-the-chompy-on-the-beach']);
 

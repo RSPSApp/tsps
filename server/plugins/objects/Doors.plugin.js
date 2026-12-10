@@ -73,6 +73,7 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   CLOCK_TOWER_RAT_GATE_OPEN: 1548, // inactiveprisondoor
   PLAGUE_HOUSE_DOOR: 37321, // plagueelenadoorshut, a multi (varbit 9016) with no name of its own
   PLAGUE_HOUSE_DOOR_OPEN: 37322, // plagueelenadooropen
+  DOV_BASE_GATE_OPEN: 50147, // dov_base_gate_open: the actionless open leaf of O.GATE_290 and O.GATE_291
   LARGE_DOOR_100_OPEN: 39252, // Sins of the Father Arboretum; capture 1637
   LARGE_DOOR_101_OPEN: 39254,
   GUIDOR_GATE_LEFT_OPEN: 2052, // guidorgatelopen
@@ -576,6 +577,19 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId,
     })),
+    // Haunted Mine crane-room door: public rsprox1768 (227.1),5898-5899/6033-6034.
+    // The closed wall stays in place; only its opener walks one tile across, with sound62.
+    Object.freeze({
+      closed: [[core.ObjectIdentifiers.DOOR_137, 2799, 4453, 0, 0]],
+      opened: [],
+      crossX: 2799,
+      walkOver: true,
+      strictCrossing: true,
+      retainClosed: true,
+      operateBeforeMovement: true,
+      faceTowardDoorOnCross: true,
+      openSoundId: 62,
+    }),
     // Haunted Mine's crystal door (hauntedmine_rewarddoor_l/_r 4963/4964), rev 243 run local 1002619
     // ticks 1791-1796: inviswall on both doorway tiles and the open leaves a tile south, nicedoor_open
     // (81) as the player steps through, and the door back two ticks later. It never stands open, so
@@ -1733,6 +1747,13 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.DOOR_80, { open: O.DOOR_81 }],
     [NAMELESS_DOOR_LEAF_IDS.PLAGUE_HOUSE_DOOR, { open: NAMELESS_DOOR_LEAF_IDS.PLAGUE_HOUSE_DOOR_OPEN, openSoundId: 81 }],
     [O.DOOR_78, { open: O.DOOR_79, openSoundId: 67 }],
+    // Zemouregal's Base's two mist gates (dov_base_gate_closed_1/2 at 3536,4571 and 3540,4597; the user's
+    // revision 243 Defender of Varrock recording, ticks 1613-1615 and 1938-1940): inviswall on the gate's
+    // tile, dov_base_gate_open on the tile west turned a quarter, sound 71, shut two ticks later. A family,
+    // so the gates of a player's own copy of the base work as the map's do. DefenderOfVarrock.Quest decides
+    // who may pass (door:toggle).
+    [O.GATE_290, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
+    [O.GATE_291, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>
@@ -2997,6 +3018,14 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
     if (!gate.silent)
       core.Sounds.sendSound(player, gate.openSoundId == null ? core.Sound.GATE_OPEN : new core.Sound(gate.openSoundId, 1, 0, 0));
   };
+  // Some doors are a retained blocker, not an open/close swap. Reuse the same scoped
+  // ordinary step and cleanup without inventing an open leaf or an auto-close timer.
+  if (gate.retainClosed) {
+    const accepted = stepThroughGate(player, gate, x, y, z);
+    if (outcome) outcome.crossingAccepted = accepted;
+    if (accepted) sendOpenSound();
+    return true;
+  }
   if (!gate.strictCrossing || gate.crossDelay) sendOpenSound();
   if (gate.crossDelay) {
     holdForPassThroughGate(player, gate, z, anchorKey, () => openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey));

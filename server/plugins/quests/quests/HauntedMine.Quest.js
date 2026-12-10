@@ -153,7 +153,6 @@ module.exports = function registerHauntedMineQuest(api) {
   ]);
   // The large doors by the crystals (2772,4450); the level-2 pair (2789,4593) shares the ids.
   const CRYSTAL_DOOR_MAX_Y = 4480;
-  const BOSS_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_137; // 4962
   const LARGE_DOOR_OBJECT_IDS = new Set([
     ObjectIdentifiers.LARGE_DOOR_38, // 4963
     ObjectIdentifiers.LARGE_DOOR_39, // 4964
@@ -178,6 +177,11 @@ module.exports = function registerHauntedMineQuest(api) {
   const TREUS_CAMERA = [[2788, 4454, 400], [2788, 4458, 80]];
   const TREUS_CAMERA_WIDE = [[2782, 4455, 800], [2788, 4455, 80]];
   const TREUS_TILE = { x: 2788, y: 4458 };
+  const KEY_GRAB_ANIMATION = 832; // human_pickuptable
+  const KEY_GRAB_ANIMATION_DELAY = 10;
+  const KEY_FLOAT_SOUND = 432; // ghast_appear
+  /** The key NPC each player last reached for, for the float that follows. */
+  const grabbedKey = new WeakMap();
   const GHOST_START = { x: 2802, y: 4516 };
   const GHOST_VALVE = { x: 2807, y: 4496 };
   const GHOST_PATH = (() => {
@@ -200,7 +204,22 @@ module.exports = function registerHauntedMineQuest(api) {
   const AGILITY_CART_REQUIREMENT = 15;
   const CRAFTING_SHARD_REQUIREMENT = 35;
   /** Captured: the ghost reaches the valve on its last move and turns it the next tick. */
-  const GHOST_CLOSE_TICKS = GHOST_PATH.length + 1;
+  /**
+   * The ghost's run, in ticks from its spawn (rev 243 run): a tile a tick as teleports without
+   * the jump flag, fading out and in on the way; it reaches the valve at +20, faces it at +21,
+   * the valve squeaks shut at +24, the ghost fades at +26 and is gone at +28.
+   */
+  const GHOST_SUMMON_ANIMATION = 5478; // ghost_summon2
+  const GHOST_FADE_OUT_ANIMATION = 5794; // ghost_update_fade_out_normal
+  const GHOST_FADE_IN_ANIMATION = 5795; // ghost_update_fade_in_normal
+  const GHOST_FADES = Object.freeze({
+    3: GHOST_FADE_OUT_ANIMATION, 9: GHOST_FADE_IN_ANIMATION, 11: GHOST_FADE_OUT_ANIMATION,
+    13: GHOST_FADE_IN_ANIMATION, 16: GHOST_FADE_OUT_ANIMATION, 18: GHOST_FADE_IN_ANIMATION,
+    26: GHOST_FADE_OUT_ANIMATION,
+  });
+  const GHOST_FACE_TICKS = GHOST_PATH.length + 1;
+  const GHOST_CLOSE_TICKS = 24;
+  const GHOST_LEAVE_TICKS = 28;
   /** Captured: the second lift line lands 2 ticks after the first (LocTeleports' afterMove). */
   const LIFT_MESSAGE_TICKS = 2;
   // Captured first descent. The transcript's second line drops "chamber" ("middle of a flooded
@@ -701,13 +720,27 @@ module.exports = function registerHauntedMineQuest(api) {
     if (!ghost) return;
     liveGhost.set(player, ghost);
     ghost.forceChat?.("Ooooo Wooooo Woo");
-    ghost.performAnimation?.(new Animation(5478));
+    ghost.performAnimation?.(new Animation(GHOST_SUMMON_ANIMATION));
+    const mine = () => liveGhost.get(player) === ghost && ghost.isRegistered();
+    // A plain moveTo takes the ghost out of view and adds it again each tick: only its spawn
+    // tick was ever drawn. Without the jump flag the client walks it from tile to tile.
     GHOST_PATH.forEach((tile, index) => {
       Scenes.later(player, index + 1, () => {
-        if (liveGhost.get(player) !== ghost) return;
-        ghost.moveTo(new Location(tile.x, tile.y, 0));
-        if (index % 4 === 3) ghost.performAnimation?.(new Animation(index % 8 === 3 ? 5794 : 5795));
+        if (mine()) ghost.teleportInView(new Location(tile.x, tile.y, 0));
       });
+    });
+    for (const [tick, animation] of Object.entries(GHOST_FADES)) {
+      Scenes.later(player, Number(tick), () => {
+        if (mine()) ghost.performAnimation(new Animation(animation));
+      });
+    }
+    Scenes.later(player, GHOST_FACE_TICKS, () => {
+      if (mine()) ghost.setPositionToFace(new Location(GHOST_VALVE.x + 1, GHOST_VALVE.y, 0));
+    });
+    Scenes.later(player, GHOST_LEAVE_TICKS, () => {
+      if (!mine()) return;
+      api.removeNpc(ghost);
+      liveGhost.delete(player);
     });
   }
 
@@ -723,19 +756,12 @@ module.exports = function registerHauntedMineQuest(api) {
   }
 
   /**
-   * Captured: on reaching the valve the ghost faces it, the valve squeaks shut with the message,
-   * liftpowerednow clears, and the ghost is gone the tick after.
+   * Captured: three ticks after the ghost faces the valve it squeaks shut with the message and
+   * liftpowerednow clears. The ghost leaves on its own schedule (spawnGhost).
    */
   function closeValve(player) {
     ghostTimer.delete(player);
-    const ghost = liveGhost.get(player);
     if (player.isRegistered?.() === false) return;
-    ghost?.setPositionToFace?.(new Location(GHOST_VALVE.x + 1, GHOST_VALVE.y, 0));
-    Scenes.later(player, 1, () => {
-      if (liveGhost.get(player) !== ghost) return;
-      if (ghost) api.removeNpc(ghost);
-      liveGhost.delete(player);
-    });
     if (!hasBit(player, BIT_VALVE_OPEN)) return;
     clearBit(player, BIT_VALVE_OPEN);
     sendStateVarps(player);
@@ -814,9 +840,28 @@ module.exports = function registerHauntedMineQuest(api) {
   }
 
   /** Take on the innocent-looking key: first take wakes Treus; later takes claim it. */
+  /**
+   * Captured (rev 243 run, ticks 1475-1476): the player reaches for the key, which hops a tile
+   * north off the crate and is back on it the tick after.
+   */
+  function keyFloats(player) {
+    player.performAnimation(new Animation(KEY_GRAB_ANIMATION, KEY_GRAB_ANIMATION_DELAY));
+    player.getPacketSender().sendSound(KEY_FLOAT_SOUND, 1, 0);
+    const key = grabbedKey.get(player);
+    grabbedKey.delete(player);
+    if (!key?.isRegistered?.()) return;
+    const rest = key.getSpawnPosition().clone();
+    key.teleportInView(new Location(rest.getX(), rest.getY() + 1, rest.getZ()));
+    // The key is everyone's: its way back must not depend on this player staying logged in.
+    TaskManager.submit(new CountdownTask(key, 1, () => {
+      if (key.isRegistered()) key.teleportInView(rest);
+    }));
+  }
+
   function takeInnocentKey(event) {
     const { player, npcId } = event;
     if (npcId !== INNOCENT_LOOKING_KEY_NPC_ID) return false;
+    if (event.npc) grabbedKey.set(player, event.npc);
     if (hasCrystalKey(player) || quest.isComplete(player)) {
       startTranscript(api, player, INNOCENT_LOOKING_KEY_NPC_ID, PAGE, V_KEY_AGAIN);
       return;
@@ -876,6 +921,7 @@ module.exports = function registerHauntedMineQuest(api) {
     // Stage directions: the capture shows neither as a message.
     if (stepId === A_KEY_FLOATS) {
       event.handled = true;
+      keyFloats(player);
       return;
     }
     if (stepId === A_TREUS_APPEARS) {
@@ -1503,10 +1549,6 @@ module.exports = function registerHauntedMineQuest(api) {
       startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_LARGE_DOOR);
       return;
     }
-    if (objectId !== BOSS_DOOR_OBJECT_ID || !object) return;
-    request.handled = true;
-    ObjectManager.deregister(object, true);
-    Sounds.sendSound(player, Sound.DOOR_OPEN);
   }
 
   // ==========================================================================
@@ -1687,6 +1729,7 @@ module.exports = function registerHauntedMineQuest(api) {
   });
 
   api.registerArea(new GhostCorridor());
+  require("../hauntedmine/Carts.HauntedMine").createMineCarts(api);
   api.onRegionLoaded(installFloodedChannelFix);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

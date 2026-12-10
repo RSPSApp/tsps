@@ -27,6 +27,7 @@ import { ArchivedTypeLoader, decodeArchivedType } from "./codec/rs/config/Archiv
 import { ArchiveTypeLoader } from "./codec/rs/config/TypeLoader";
 import { SeqType } from "./codec/rs/config/seqtype/SeqType";
 import { ArchivedDefinitionRegistry, ArchivedDefinitionBundle, ArchivedDefinitionKind, ArchivedDefinitionContext } from "./codec/rs/config/ArchivedDefinitionRegistry";
+import { archivedDefinitionBytes } from "./codec/rs/config/ArchivedDefinitionBytes";
 import { MAX_GAME_MESSAGE_BYTES } from "../../net/BinaryChannel";
 import { encodeContentData } from "../../net/protocol/ClientProtocol";
 import { customAnimation, customAnimationRows, registerSampledAnimations, sampledAnimationPackets, type SampledAnimationRow } from "./CustomAnimations";
@@ -262,6 +263,27 @@ export class CacheDefinitions {
 
     static getDefinitionArchiveBundles(): readonly ArchivedDefinitionBundle[] {
         return this.getState().archives.getBundles();
+    }
+
+    /**
+     * Every installed archived definition as a client cache file: its kind, id and bytes (base64), the
+     * registry's rebound ids written in. The RuneLite gateway serves them over JS5.
+     */
+    static getDefinitionArchiveFiles(): { kind: ArchivedDefinitionKind; id: number; dataBase64: string }[] {
+        const registry = this.getState().archives;
+        const files: { kind: ArchivedDefinitionKind; id: number; dataBase64: string }[] = [];
+        for (const kind of ["npc", "loc", "obj", "seq"] as const) {
+            for (const id of registry.ids(kind).sort((a, b) => a - b)) {
+                // One definition that can't be served must not take the others (or the gateway's league content) with it.
+                try {
+                    const bytes = archivedDefinitionBytes(kind, id, registry.getSource(kind, id)!);
+                    files.push({ kind, id, dataBase64: Buffer.from(bytes).toString("base64") });
+                } catch (error) {
+                    console.warn(`[cache] archived ${kind} ${id} is left out of the served files: ${(error as Error).message}`);
+                }
+            }
+        }
+        return files;
     }
 
     /** Validate a candidate and report semantic source changes without publishing it. */

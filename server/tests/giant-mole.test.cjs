@@ -333,16 +333,24 @@ test('the real thrall attack path can trigger a burrow after its damage lands', 
   t.mock.method(core.World, 'getAddNPCQueue', () => []);
   t.mock.method(core.World, 'getRemoveNPCQueue', () => []);
   s.p.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99);
-  s.p.getCombat().setTarget(s.npc);
   // The spell definition uses this cache NPC (its display name is intentionally null).
   const GREATER_GHOST_NPC_ID = 10880;
   ArceuusThralls.summon(s.p, GREATER_GHOST_NPC_ID, 0, 3, 6);
+  // A thrall fights the last NPC its owner hit, not the owner's clicked target: the owner's landed
+  // hit on the Mole is what engages it.
+  ArceuusThralls.noteOwnerHit(s.p, s.npc);
   // The thrall rolls three damage, then the Mole's independent burrow roll is zero.
   let calls = 0;
   t.mock.method(core.Misc, 'getRandom', () => calls++ === 0 ? 3 : 0);
-  for (let i = 0; i < 4; i++) for (const task of [...s.tasks]) if (task.isRunning()) task.tick();
+  // Its first attack is due four ticks out, and its splat lands the tick after (live's melee +1).
+  for (let tick = 1; tick <= 4; tick++) {
+    s.advance(tick);
+    for (const task of [...s.tasks]) if (task.isRunning()) task.tick();
+  }
   assert.equal(s.npc.getHitpoints(), 80, 'thrall has only queued its damage');
-  s.step(1);
+  s.advance(5);
+  for (const task of [...s.tasks]) if (task.isRunning()) task.tick();
+  s.step(5);
   assert.equal(s.npc.getHitpoints(), 77);
   assert.equal(s.npc.isUntargetable(), true);
 });

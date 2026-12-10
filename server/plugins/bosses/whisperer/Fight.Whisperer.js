@@ -258,8 +258,12 @@ class Fight {
       });
     }
     // Already at the scheduled projectile impact. Resolve now rather than adding
-    // another tick before impact; executeHit still queues real HP damage normally.
+    // another tick before impact; AreaManager.process runs after HitQueue.process,
+    // so drain the newly queued splat on this same tick to stay in sync with the projectile.
+    if (style === 'magic')
+      this.player.performGraphic(new Common.core.Graphic(Common.data.graphics.magicImpact, Common.core.GraphicHeight.HIGH));
     CombatFactory.executeHit(hit);
+    this.player.getCombat()?.getHitQueue?.()?.landDueNow?.(Common.core.World.getProcessCycle());
   }
   melee() {
     // Movement/attack recovery must not discard a bind that is already in

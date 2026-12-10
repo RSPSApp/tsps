@@ -14,7 +14,8 @@ Every food, dough, recipe and wine is in `server/plugins/skills/data/cooking.jso
 gameval. Cookable fish carry `fish: true`, also used by Robert's Port to recognize cooked
 fish without maintaining a separate item-name list. The Gauntlet's range is `server/plugins/minigames/gauntlet/Prep.Gauntlet.js`. Tests:
 `server/tests/cooking.test.cjs`, `server/tests/cooking-gauntlets.test.cjs`,
-`server/tests/cooking-burn-chances.test.cjs`, `server/tests/cooking-dairy-churn.test.cjs`.
+`server/tests/cooking-burn-chances.test.cjs`, `server/tests/cooking-dairy-churn.test.cjs`,
+`server/tests/cooking-fire-foods.test.cjs`.
 
 ## Burn chances
 
@@ -37,8 +38,8 @@ highest). Every charted food stops burning by 150 on every cooker.
   diary the Wiki requires to use the kitchen's ranges is checked; the refusal line is ours.
 - **A roll of 0 burns** anything that can still burn, and a roll at or above the burn chance
   cooks it, as before.
-- **Foods without a chart** (seaweed and swamp weed, which never fail; the Ruins of Camdozaal
-  fish; the lava eel; the Chambers of Xeric fish and bats except the kyren fish)
+- **Foods without a chart** (seaweed, swamp weed and swamp paste, which never fail; the Ruins of
+  Camdozaal fish; the lava eel; the Chambers of Xeric fish and bats except the kyren fish)
   keep a `stopBurn` level and the old straight line from a 42% burn chance at their level to none
   at `stopBurn`.
 - **Hunters' Rumours.** Graahk, kyatt and pyre fox need 25 rumours, the sunlight and moonlight
@@ -66,6 +67,8 @@ highest). Every charted food stops burning by 150 on every cooker.
   1098, 1102, 1718, 1723, 3270, 4103 and 4283 for fires, ranges and ovens (4103 for the Sailing
   fish); 75, 564 and 1858 for doughs, pies and pizza; 91 and 1105 for wine; 1158, 3276 and 3285
   for the Gauntlet.
+- **Own rev 243 recordings** (not in the database), December 2026: seven for swamp paste, spit
+  roasts and oomlie.
 
 ## What the captures show
 
@@ -98,6 +101,14 @@ highest). Every charted food stops burning by 150 on every cooker.
   tick 1197-1231) show the menu, `human_firecooking`, "You cook some chicken.", and one raw beef
   cooking at once with no Sinew choice. The other op-less pots (12969, 7483) are not captured and
   are not cookers.
+- **Sulphur vents.** The Mor Ul Rek and Tzhaar Fight Cave vents (`tzhaar_sulphar_vent` 11851)
+  "can be used as permanent fires for Cooking" (Wiki: Sulphur vent); the Wiki's second id for
+  them, `sos_death_sulphar_vent` (23725), is the same cache object and is accepted too (it has no
+  map placements in this cache). They have no Cook option, so raw food is used on them directly;
+  they cook as a fire with `human_firecooking` and take no range food (no pies, bread or
+  pizzas). No recording was found, so the Wiki is the only source. Mount Karuulm's
+  `brimstone_lava_crater` (34335, "Sulphur Vent") powers bottled dragonbreath and is not a
+  cooker.
 - **Lines** (spam channel). "You successfully cook a shark." / "an anglerfish" / "some shrimps"
   for most fish; "You cook a bass.", "You manage to cook a tuna.", "You cook the rabbit.", "You
   cook a piece of meat.", "You cook the thin snail.", "You successfully bake some bread.", and for
@@ -208,6 +219,73 @@ the Wiki ([Nettle tea](https://oldschool.runescape.wiki/w/Nettle_tea),
   Cooking stat update). The Wiki: the porcelain cup "works like a normal teacup", so the plain
   cup pours the same. The Wiki's Cup of tea (nettle) recipe box lists 20 Cooking and 52 XP, the
   boiling's values; the recording shows neither for a pour (recorded difference).
+
+### Spit roasts, swamp paste and oomlie
+
+Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
+[Roast bird meat](https://oldschool.runescape.wiki/w/Roast_bird_meat),
+[Roast rabbit](https://oldschool.runescape.wiki/w/Roast_rabbit),
+[Roast beast meat](https://oldschool.runescape.wiki/w/Roast_beast_meat),
+[Cooked chompy](https://oldschool.runescape.wiki/w/Cooked_chompy),
+[Swamp paste](https://oldschool.runescape.wiki/w/Swamp_paste),
+[Raw oomlie](https://oldschool.runescape.wiki/w/Raw_oomlie). The recordings are the seven of December
+2026 under Sources; "in game" is a check on OSRS without a recording.
+
+- **Skewering** (recorded). An iron spit used on the meat: on the same tick, a
+  spam line, "You skewer the rabbit meat." / "the bird meat." / "the beast meat." / "the chompy bird
+  meat.", with no XP, animation or sound. The skewer goes in the first iron spit's slot, whichever spit was used. It needs
+  Firemaking 20 (in game) and **no Cooking level**: a rabbit was skewered at 4 Cooking, where the
+  Wiki's recipe boxes list a level. One per use, with no menu (in game).
+- **Roasting** needs a fire, Cooking 11 (bird), 16 (rabbit), 21 (beast) or 30 (chompy) and Firemaking
+  20, for 62.5, 72.5, 82.5 or 100 XP (Wiki and recorded). Below the Cooking level a
+  message box says, with the periods as recorded: "You need a Cooking level of 16 to spit-roast a
+  rabbit..", "... 11 to spit-roast a bird..", "... 21 to spit-roast a beast.." and "... 30 to
+  spit-roast a chompy bird.". Below Firemaking 20, skewering or roasting: "You need a Firemaking level
+  of 20 to use an iron spit." in chat, and it comes before the Cooking box (recorded).
+- **The cook menu** works as for other food: one skewered meat roasts at once, two or more of a kind
+  open "How many would you like to cook?", and the roasts follow the usual cooking timing (menu
+  recorded with two birds, and two and three chompies).
+- **A roast** (recorded: all four cooked, rabbit and chompy burnt too) plays `spit_end_anim_player`,
+  sound 2578 and the meat's effect on the fire (`spitroast_bird`, `_rabbit`, `_beast`, `_chompy`), and
+  no animation reset follows, also when you walk away on the next tick, mid-batch or after the last
+  (recorded); walking stops the rest of the batch. One of the twelve recorded roasts played
+  `spit_anim_player` instead, for no reason the recording shows; not copied.
+- **Results:** "You spit-roast the bird." / "the rabbit." / "the beast meat." / "the chompy bird."
+  (recorded). Burnt: "You accidentally burn the rabbit." / "the chompy bird." (recorded); "the
+  bird." / "the beast meat." (in game). The spit comes back from both. With a full inventory the roast
+  or burnt meat takes the skewer's slot and the spit drops to the ground (in game).
+- **Refusals,** each a message box (recorded). Raw bird or beast meat on a fire or a range: "You need
+  to cook that as a spit roast." (recorded with bird meat). Raw chompy on a fire: "This is too big; you
+  need a spit roast for this big bird." (recorded on a fire and a range). A skewer on a range: "You need to
+  cook that on a fire, rather than a range." A raw rabbit still cooks to cooked rabbit.
+- **Recipe for Disaster's chompy** is skewered and roasted this way (the subquest asks for the same
+  Firemaking 20); a roast on the Karamja side brings the boat.
+- **Mixing raw swamp paste** (recorded): one per use with no menu, from the first pot of flour carried.
+  Flour used on the tar says "You mix the flour with the swamp tar" and "It mixes into a paste"; tar
+  used on the flour says "You mix the flour with the swamp tar.<br>It mixes into a paste.". With no
+  room the paste drops to the ground and the empty pot takes the flour's slot.
+- **Swamp paste** cooks on a fire only, members only, level 1, 2 XP: "You warm the paste over the fire.
+  It thickens into a sticky goo." On a range, a box: "You need to warm that over a fire." With no free
+  slot the cooked paste drops to the ground while raw paste stays in its stack. All recorded.
+- **Swamp paste never burns here**, against the Wiki's "It is possible to burn the paste", which gives no burn rate to use: 40 of 40
+  recorded cooks succeeded, 22 of them at levels 1 and 2 (an account drained from 99; drained levels do
+  affect burning, seen in game with spit roasts).
+- **Raw oomlie** (recorded on a fire and a range, at 99): one at a time with no menu. "You cook the
+  Oomlie Meat on the fire..." at once, `human_cooking` and sound 2577 delayed by 2, and 3 ticks later
+  the burnt oomlie with an item box: "The meat is far too delicate to cook like this. Perhaps you
+  should wrap it up to protect it from the heat." No XP, and `cooking_success_count` is left alone
+  (it was at its cap of 30). It burns at every level, a Cooking cape included (Wiki). Below 50
+  Cooking, a box: "You need a Cooking level of 50 to cook Oomlie Meat." (recorded).
+- **Wrapping** a raw oomlie in a palm leaf (recorded): one per use, 10 XP, three spam lines ("You cut
+  the delicate meat from the Oomlie Bird carcass.", "You carefully construct a small parcel out of the
+  palm leaf.", "You place the delicate oomlie meat inside. ") and the game message "The palm leaf should
+  protect the meat from being burnt.". Below 50 Cooking, in chat: "You need a cooking level of 50 to
+  prepare this food.".
+- **Wrapped oomlie:** "You cook the wrapped oomlie meat." (recorded).
+- **Eating** (recorded; heals in plugins/items/data/food.json): "You eat the cooked chompy; it tastes
+  kind of slimy." (heals 10, no heal line), "You eat the wrapped oomlie meat; it tastes very gamy."
+  (14, no heal line). Roasts add "It heals some health.": "You eat the roasted rabbit." (7), "You eat
+  the roasted bird." (6) and "You eat the roasted beast meat." (8).
 
 ## From the Wiki only
 
@@ -343,8 +421,8 @@ the Wiki ([Nettle tea](https://oldschool.runescape.wiki/w/Nettle_tea),
   chilli, egg, mushroom and tuna potatoes are made without a line. The egg and mushroom bowls
   come back like the chilli and tuna ones (ours: their Wiki recipes list no bowl). The toppings'
   2-tick first item follows the captured butter.
-- Roast rabbit and the skewered chompy (iron spit); the Ogre spit-roast for jubbly and chompy,
-  which cook on a fire here.
+- The Ogre spit-roast for jubbly and chompy is not covered here (Big Chompy Bird Hunting and Recipe
+  for Disaster have their own).
 - Gnome cuisine beyond the tutorial products (worm hole, veg ball, tangled toad's legs, the other
   battas and crunchies, the cocktails' drunk dragon), the stuffed snake, fresh monkfish, undead
   meat and chicken, and giant seaweed's six soda ash.

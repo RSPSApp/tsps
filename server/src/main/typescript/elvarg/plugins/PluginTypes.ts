@@ -1716,6 +1716,8 @@ export interface PluginCoreApi {
   Inventory: any;
   PlayerStatus: any;
   Task: any;
+  /** `TaskType.WALK_TO` tasks tick after movement (TaskManager.processWalkTo). */
+  TaskType: any;
   CountdownTask: any;
   ForceMovement: any;
   ForceMovementTask: any;

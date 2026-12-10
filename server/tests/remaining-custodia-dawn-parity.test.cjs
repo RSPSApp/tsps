@@ -78,6 +78,7 @@ function harness(name) {
         isVisible: () => true, isOwnerOnly: () => definition.ownerOnly === true,
         isPlayer: () => false, isNpc: () => true,
         getIndex: () => npc.index, getAsNpc: () => npc, setPositionToFace: noop,
+        getCombat: () => ({ attack: target => { npc.attacking = target; }, setAttackDelay: ticks => { npc.attackDelay = ticks; } }),
         getLocation: () => tile, moveTo: value => { tile = value; }, forceChat: text => { npc.chat = text; },
         remove() { npc.removed = true; },
       };
@@ -940,6 +941,23 @@ test('The Final Dawn crypt uses six captured waves before Ennius', () => {
   assert.equal(h.quest.getStage(p), 51);
   const ennius = h.npcs.find(npc => npc.id === 14331 && !npc.removed);
   assert.ok(ennius && p.getArea().entities.includes(ennius), 'Ennius attaches to the crypt private area');
+  // Capture 3128 tick 2617: the player at 1334,9353, Ennius at 1337,9353, attacking 4 ticks later.
+  const at = mobile => [mobile.getLocation().getX(), mobile.getLocation().getY(), mobile.getLocation().getZ()];
+  assert.deepEqual(at(p), [1334, 9353, 2]);
+  assert.deepEqual(at(ennius), [1337, 9353, 2]);
+  assert.equal(ennius.attacking, p);
+  assert.equal(ennius.attackDelay, 4);
+
+  // Dying to him (or logging out) leaves stage 51: going back into the crypt starts the fight again.
+  p.moveTo(new core.Location(1306, 3036, 0));
+  for (const fn of h.hooks.onObjectInteraction) fn(event);
+  assert.equal(h.quest.getStage(p), 51);
+  assert.ok(ennius.removed, 'the old Ennius goes');
+  const again = h.npcs.find(npc => npc.id === 14331 && !npc.removed);
+  assert.ok(again && again !== ennius && p.getArea().entities.includes(again), 'a fresh Ennius in the crypt area');
+  assert.deepEqual(at(p), [1334, 9353, 2]);
+  assert.deepEqual(at(again), [1337, 9353, 2]);
+  assert.equal(again.attacking, p);
 });
 
 test('The Final Dawn fragment Touch uses the captured inventory action', () => {
@@ -1211,8 +1229,10 @@ test('The Final Dawn sun room spawns the puzzle-specific Itzla and moves him to 
   assert.deepEqual([generic().getLocation().getX(), generic().getLocation().getY(), generic().getLocation().getZ()], [1311, 9464, 1]);
   h2.quest.setStage(p2, 62);
   h2.login(p2);
-  assert.deepEqual([generic().getLocation().getX(), generic().getLocation().getY(), generic().getLocation().getZ()], [1311, 9497, 1],
-    'stage62 moves the existing generic Itzla to the Metzli chamber');
+  // Logged in inside the chamber at stage 62 the fight resumes, with the fighting Itzla (3128 4083).
+  const fighting = h2.npcs.filter(npc => npc.id === 14277 && npc.getOwner() === p2 && !npc.removed);
+  assert.equal(fighting.length, 1, 'stage62 in the chamber swaps in the fighting Itzla 14277');
+  assert.deepEqual([fighting[0].getLocation().getX(), fighting[0].getLocation().getY(), fighting[0].getLocation().getZ()], [1312, 9493, 1]);
   h2.quest.setStage(p2, 65);
   h2.login(p2);
   assert.deepEqual([generic().getLocation().getX(), generic().getLocation().getY(), generic().getLocation().getZ()], [1311, 9533, 1],
@@ -1579,7 +1599,7 @@ test('The Final Dawn resumes a saved stage62 fight with one captured Metzli acto
   assert.equal(bosses().length, 1, 'one real Metzli actor for a saved stage62 fight');
   assert.deepEqual(
     [bosses()[0].getLocation().getX(), bosses()[0].getLocation().getY(), bosses()[0].getLocation().getZ()],
-    [1312, 9500, 1], 'captured Metzli chamber tile'
+    [1311, 9497, 1], 'captured Metzli chamber tile (3128 4083)'
   );
   h.login(p);
   assert.equal(bosses().length, 1, 'repeat login does not duplicate Metzli');

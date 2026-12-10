@@ -7,16 +7,18 @@
  * selects the variant by stage, answers the page's prose conditions, gives the
  * quest items on the dump's receive actions and runs the world mechanics the
  * transcript only describes. Behaviour follows the OSRS Wiki walkthrough and
- * transcript; stage values and tiles follow Quest Helper and the cache. No
- * rsprox recording of the quest exists (searched items 15-19, NPCs 4056-4067,
- * locs 22/23, varp 5 and the quest's messages).
+ * transcript; stage values, tiles, menus and timings follow the user's RSProx
+ * capture of a whole run on live (HolyGrail+SteelRing.bin, revision 243; the
+ * ticks quoted below are that capture's).
  *
- * Stages (varp 5): 2 started, 3 spoken to Merlin, 4 spoken to the High Priest,
- * 7 defeated the Black Knight Titan, 8 spoken to the Fisher King, 9 gave Percival
- * the whistle, 10 complete. Quest Helper shows the varp takes 7 between 4 and 8
- * but not what sets it; the Titan's death is inferred. (There is no
- * "quest:holy-grail:start" hook in the dump; the quest starts on King Arthur's
- * "Yes." choice.)
+ * Stages (varp 5): 2 started, 3 spoken to Merlin, 4 spoken to the crone,
+ * 8 spoken to the Fisher King, 9 gave Percival the whistle, 10 complete. Each
+ * is set when the player continues past one line (tick 321 "I'd enjoy trying
+ * that.", 532 Merlin's holy island, 743 the crone's six heads, 2732 "I shall go
+ * and see if I can find him.", 3214 Percival's "Ok, I will see you there then!",
+ * 3930 Arthur's "Wow! Incredible!"). The capture never sets 7: killing the
+ * Black Knight Titan (tick 2388) leaves the varp at 4. Saves already at 7 still
+ * go on to 8.
  *
  * World mechanics:
  * - The two magic whistles on the top floor of Draynor Manor appear (privately)
@@ -24,30 +26,53 @@
  * - A whistle blown under the tower north-west of Brimhaven crosses into the
  *   Fisher Realm: the withered realm until Percival is king (stage 9), the
  *   restored one (the same map, 128 tiles west) after. Blown in either realm it
- *   returns to the tower.
- * - The Black Knight Titan holds the one-tile bridge (his tile is cache-blocked).
+ *   returns to the tower. The move is instant, with no animation or message
+ *   (ticks 1745, 1751, 3449).
+ * - The Black Knight Titan holds the one-tile bridge (his tile is cache-blocked)
+ *   and never leaves it (Wiki; idle on 2791,4722 through the whole fight).
  *   He regenerates unless the killing blow lands while Excalibur is wielded; a
- *   valid kill carries the player past him. Every crossing needs a kill until
- *   the realm is restored.
+ *   valid kill carries the player past him, and he is back 5 ticks after his
+ *   removal (Wiki respawn 5; the capture removes him at tick 2390 and adds him
+ *   at 2394). Every crossing needs a kill until the realm is restored.
+ * - The crone appears beside the High Priest as her first line opens (tick
+ *   740: added at 2851,3342 facing south, then N, N, NW, N to stand beside the
+ *   player, ticks 741-745). She is the player's own, and one only.
  * - Asking the fisherman how to get into the castle leaves a Grail bell by the
- *   dismantled bricks; ringing it there takes the player inside.
+ *   dismantled bricks, one per ask, for 500 ticks (two lay there at tick 2534);
+ *   ringing it there takes the player inside.
  * - The feather points to Sir Percival's sacks in Goblin Village, and opening
- *   them with the feather frees him.
+ *   them with the feather frees him. Once he is found it does nothing.
+ * - King Arthur keeps the Grail when the quest completes (tick 3930).
  *
  * - The fairy ring BJR opens once the crone has been spoken to (FairyRings
  *   locks it before) and lands in whichever realm the whistle would.
  *
- * Gaps: the crone is a chathead only (she does not appear beside the High
- * Priest), and Sir Percival's "Your father wishes to speak to you."
- * option is unreachable because the wiki transcript indents the whistle
- * conditions between his two options (a dump fix, not a plugin one).
+ * The transcript misses a few things the capture shows, which this plugin adds:
+ * the High Priest's "Ask about the Holy Grail Quest." menu (and the crone's
+ * "Wait!" once she has spoken), the menus that drop an option once asked,
+ * Galahad lending the napkin after "Why did you leave?", King Arthur's line when
+ * the feather is already carried, and Merlin's line once the Grail is found.
+ *
+ * Gaps: when the crone leaves is not recorded (the capture loses her from view
+ * 15 ticks after the talk, still wandering); ours removes her once the player is
+ * out of view of her or logs out. Talk-to on her (Wiki: her only option) is not
+ * recorded either; ours plays her part of the High Priest's Grail talk. The
+ * feather's compass directions follow the transcript; the capture's eleven
+ * readings do not fit a simple rule around the sacks.
  */
 module.exports = function registerHolyGrailQuest(api) {
   const {
-    Skill, ItemIdentifiers, NpcIdentifiers, Equipment, Location, Item, ItemOnGroundManager,
+    Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Equipment, Location, Item, ItemOnGroundManager,
     DialogueChainBuilder, StatementDialogue,
   } = api.core;
-  const { registerQuest, getRegisteredQuests, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, getRegisteredQuests, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const PAGE = "Holy Grail";
+  // The whistle-room door opens for two ticks and walks the player through, like the manor's
+  // other doors (bug report 2026-12-05; see objects/PassThroughLoc.js).
+  const PassThroughLoc = require("../../objects/PassThroughLoc");
+  /** whistledoor 22, the top floor's whistle room; its open leaf is the closet's panelled one. */
+  const WHISTLE_ROOM_DOOR = ObjectIdentifiers.DOOR_3;
+  const WHISTLE_ROOM_DOOR_OPEN = "draynorpanelleddoor_inactive";
 
   const KING_ARTHUR_NPC_IDS = new Set([
     NpcIdentifiers.KING_ARTHUR,
@@ -68,6 +93,7 @@ module.exports = function registerHolyGrailQuest(api) {
   const FISHER_KING_NPC_ID = NpcIdentifiers.THE_FISHER_KING;
   const GRAIL_MAIDEN_NPC_ID = NpcIdentifiers.GRAIL_MAIDEN;
   const BLACK_KNIGHT_TITAN_NPC_ID = NpcIdentifiers.BLACK_KNIGHT_TITAN;
+  const CRONE_NPC_ID = NpcIdentifiers.CRONE;
   /** The withered realm's peasants (4060) and the restored realm's (4061). */
   const WITHERED_PEASANT_NPC_ID = NpcIdentifiers.PEASANT;
   const RESTORED_PEASANT_NPC_ID = NpcIdentifiers.PEASANT_2;
@@ -104,9 +130,13 @@ module.exports = function registerHolyGrailQuest(api) {
   const STAGE_STARTED = 2;
   const STAGE_SPOKEN_MERLIN = 3;
   const STAGE_SPOKEN_CRONE = 4;
-  const STAGE_DEFEATED_TITAN = 7;
+  /** Set by older builds of this plugin when the Titan died; live never sets it. */
+  const STAGE_LEGACY_TITAN = 7;
   const STAGE_FINDING_PERCIVAL = 8;
   const STAGE_GIVEN_WHISTLE = 9;
+  /** Devious Minds' stages from the altar to the dead monk, when its High Priest talk comes first. */
+  const DEVIOUS_MINDS_ALTAR_STAGE = 6;
+  const DEVIOUS_MINDS_DEAD_MONK_STAGE = 8;
   const STAGE_COMPLETE = 10;
 
   const NAPKIN_ITEM_ID = ItemIdentifiers.HOLY_TABLE_NAPKIN;
@@ -119,16 +149,17 @@ module.exports = function registerHolyGrailQuest(api) {
   const CUP_OF_TEA_ITEM_ID = ItemIdentifiers.CUP_OF_TEA_2;
 
   // Under the tower north of the Brimhaven gold rocks, where the six heads point
-  // (Quest Helper's whistle zone); blowing in the realm comes back to its middle.
+  // (Quest Helper's whistle zone; the capture's blows at 2741,3233 failed and at
+  // 2741,3235 and 2742,3236 worked). Blowing in the realm comes back to 2741,3235 (tick 1751).
   const WHISTLE_AREA = { minX: 2740, maxX: 2743, minY: 3234, maxY: 3237 };
-  const BRIMHAVEN_TILE = { x: 2742, y: 3236, z: 0 };
+  const BRIMHAVEN_TILE = { x: 2741, y: 3235, z: 0 };
   // The withered realm is the restored realm's map 128 tiles east. Both arrivals
-  // are on the east bank, before the Titan's bridge.
+  // are on the east bank, before the Titan's bridge (2806,4715 at tick 1745, 2678,4715 at 3449).
   const REALM_OFFSET_X = 128;
   const WITHERED_REALM_BOUNDS = { minX: 2740, maxX: 2815, minY: 4665, maxY: 4740 };
   const RESTORED_REALM_BOUNDS = { minX: 2600, maxX: 2700, minY: 4665, maxY: 4740 };
-  const WITHERED_ARRIVAL_TILE = { x: 2793, y: 4724, z: 0 };
-  const RESTORED_ARRIVAL_TILE = { x: WITHERED_ARRIVAL_TILE.x - REALM_OFFSET_X, y: 4724, z: 0 };
+  const WITHERED_ARRIVAL_TILE = { x: 2806, y: 4715, z: 0 };
+  const RESTORED_ARRIVAL_TILE = { x: WITHERED_ARRIVAL_TILE.x - REALM_OFFSET_X, y: WITHERED_ARRIVAL_TILE.y, z: 0 };
   // The bridge is one tile wide (y 4722) over the river at x 2790-2792; the
   // Titan's tile in its middle is cache-blocked, so a kill steps the player over.
   const TITAN_TILE = { x: 2791, y: 4722, z: 0 };
@@ -139,16 +170,25 @@ module.exports = function registerHolyGrailQuest(api) {
   const BELL_TILE = { x: 2762, y: 4694, z: 0 };
   const BRICK_TILES = [{ x: 2761, y: 4693, z: 0 }, { x: 2762, y: 4693, z: 0 }];
   const BELL_RADIUS = 4;
-  const CASTLE_INSIDE_TILE = { x: 2762, y: 4691, z: 0 };
+  /** The capture's bells were seen with 480 and 491 ticks left about 20 ticks after each ask. */
+  const BELL_DESPAWN_TICKS = 500;
+  /** Tick 740: the crone is added here, facing south, as her first line opens. */
+  const CRONE_SPAWN_TILE = { x: 2851, y: 3342, z: 0 };
+  /** Ours: she goes once the player is further than this from her (out of view). */
+  const CRONE_VIEW_DISTANCE = 15;
+  /** Ours: how often an existing crone checks whether her player is still in view. */
+  const CRONE_CHECK_TICKS = 5;
+  /** Tick 2574: moved here as "Somehow you are now inside the castle." shows. */
+  const CASTLE_INSIDE_TILE = { x: 2761, y: 4692, z: 0 };
   // The whistle room south of Professor Oddenstein, top floor of Draynor Manor (Quest Helper's
   // magicWhistleRoom); the door at 3106,3361 lands on its north row.
   const WHISTLE_ROOM_ZONE = { minX: 3104, maxX: 3112, minY: 3357, maxY: 3361, levels: [2] };
   const WHISTLE_TABLE_TILE = { x: 3107, y: 3359, z: 2 };
   const WHISTLES_ON_TABLE = 2;
   // Sir Percival is trapped in the sacks in the east house of Goblin Village.
-  // He steps out on the open west side of the sacks (the east tile is a pocket).
+  // He steps out south-west of the sacks (tick 3176).
   const SACKS_TILE = { x: 2962, y: 3506, z: 0 };
-  const PERCIVAL_TILE = { x: 2960, y: 3506, z: 0 };
+  const PERCIVAL_TILE = { x: 2961, y: 3505, z: 0 };
   const PERCIVAL_HOUSE = { minX: 2958, maxX: 2963, minY: 3504, maxY: 3508 };
   const FEATHER_NEARBY_RADIUS = 5;
   /** Underground maps start here; the feather does not work in dungeons. */
@@ -180,7 +220,48 @@ module.exports = function registerHolyGrailQuest(api) {
   ]);
   const TITAN_CHALLENGE_OPTION = "Okay, have at ye oh evil knight!";
   const FISHERMAN_BELL_OPTION = "Any idea how to get into the castle?";
-  const FISHER_KING_SON_OPTION = "You don't look too well.";
+
+  /** Continuing past these lines sets the stage (see the header for the ticks). */
+  const STAGE_LINES = new Map([
+    ["I'd enjoy trying that.", { from: [0], to: STAGE_STARTED }],
+    ["I believe there is a holy island somewhere not far away... I'm not entirely sure... I spent too long inside that crystal! Anyway, go and talk to someone over there.",
+      { from: [STAGE_STARTED], to: STAGE_SPOKEN_MERLIN }],
+    ["Go to where the six heads face, blow the whistle and away you go!", { from: [STAGE_SPOKEN_MERLIN], to: STAGE_SPOKEN_CRONE }],
+    ["I shall go and see if I can find him.", { from: [STAGE_SPOKEN_CRONE, STAGE_LEGACY_TITAN], to: STAGE_FINDING_PERCIVAL }],
+    ["Ok, I will see you there then!", { from: [STAGE_FINDING_PERCIVAL], to: STAGE_GIVEN_WHISTLE }],
+  ]);
+
+  // King Arthur's start prompt (tick 319); the dump leaves the menu's title blank.
+  const START_PROMPT = "Start the Holy Grail quest?";
+  const START_ACCEPT_LINE = "I'd enjoy trying that.";
+  // The High Priest's menu (tick 725), which the transcript leaves out.
+  const PRIEST_ASK_OPTION = "Ask about the Holy Grail Quest.";
+  const PRIEST_POLITE_OPTION = "Make polite conversation.";
+  const PRIEST_POLITE_LINE = "Enjoy your stay here. May it be spiritually uplifting!";
+  // The crone's "Wait!" (tick 768) once she has told the player of the six heads.
+  const CRONE_WAIT_LINE = "Wait!";
+  // King Arthur when the player already has a feather (tick 2961).
+  const FEATHER_CARRIED_LINE = "You've got one of the feathers somewhere - off you go.";
+  // Merlin once the Grail is carried (tick 3880).
+  const MERLIN_GRAIL_LINE = "My magic powers tell me that you have discovered the Grail! Take it to Arthur immediately!";
+  // Galahad's "Why did you leave?" goes on to lend the napkin (ticks 1030-1032).
+  const GALAHAD_KEEPSAKE_LINE = "Leaving was tough for me, so I took this small cloth from the table as a keepsake.";
+  const GALAHAD_ITEM_OPTION = "I seek an item from the realm of the Fisher King.";
+  const GALAHAD_BORROW_LINE = "I don't suppose I could borrow that? It could come in useful on my quest.";
+  /** Percival's "How did you end up in a sack?" ends on this action, which goes back to his menu (tick 3198). */
+  const PERCIVAL_MENU_ACTION_ID = "qp35mx";
+
+  /**
+   * Menus that change as options are asked, as captured. `options` is the menu the
+   * player sees after asking `chosen` (null: the first time it is shown).
+   */
+  const CRONE_MENU = ["What are the six heads?", "What's a Fisher King?", "Ok, I will go searching.", "What do you mean by the whistle?"];
+  const CRONE_REALM_OPTION = "The point of realm crossing?";
+  const GALAHAD_GRAIL_MENU = ["So how can I find it?", "What are you talking about?", "Why did you leave?",
+    "Why didn't you bring the Grail with you?", "Well, I'd better be going then."];
+  const FISHER_KING_MENU = ["How did you know what I have been doing?", "I seek the Holy Grail.", "You don't look too well."];
+  const FISHER_KING_LOOK_OPTION = "Do you mind if I have a look around?";
+  const PERCIVAL_MENU = ["How did you end up in a sack?", "Come with me, I shall make you a king.", "Your father wishes to speak to you."];
 
   let quest;
 
@@ -251,7 +332,6 @@ module.exports = function registerHolyGrailQuest(api) {
       return { page: "Merlin", variant: "after-holy-grail" };
     }
     if (stage < STAGE_STARTED) return null;
-    if (stage === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_MERLIN);
     return "talking-to-merlin";
   }
 
@@ -280,12 +360,7 @@ module.exports = function registerHolyGrailQuest(api) {
       if (merlinsCrystalIncomplete(player)) return null;
       return merlinVariant(player, stage);
     }
-    if (HIGH_PRIEST_NPC_IDS.has(npcId)) {
-      // The player opens with "I am in search of the Holy Grail", so only once Merlin has sent them.
-      if (stage < STAGE_SPOKEN_MERLIN || stage >= STAGE_COMPLETE) return null;
-      if (stage === STAGE_SPOKEN_MERLIN) quest.setStage(player, STAGE_SPOKEN_CRONE);
-      return "talking-to-the-high-priest-of-entrana";
-    }
+    // The High Priest's Grail talk opens from his own menu (talkToHighPriest).
     if (npcId === GALAHAD_NPC_ID) return during ? "talking-to-sir-galahad" : null;
     if (npcId === FISHERMAN_NPC_ID) return "talking-to-the-fisherman";
     if (npcId === FISHER_KING_NPC_ID) return "talking-to-the-fisher-king";
@@ -319,8 +394,9 @@ module.exports = function registerHolyGrailQuest(api) {
     if (value.includes("does not have the whistle")) return !hasItem(player, MAGIC_WHISTLE_ITEM_ID);
     if (value.includes("has the magic whistle")) return hasItem(player, MAGIC_WHISTLE_ITEM_ID);
     if (value.includes("loses the feather")) return !hasItem(player, MAGIC_FEATHER_ITEM_ID);
-    if (value.includes("does not have enough inventory space")) return player.getInventory().isFull();
-    if (value.includes("has one free inventory space")) return !player.getInventory().isFull();
+    // A player who already has a feather is told so on the hand-over line (handleMessage).
+    if (value.includes("does not have enough inventory space")) return player.getInventory().isFull() && !hasItem(player, MAGIC_FEATHER_ITEM_ID);
+    if (value.includes("has one free inventory space")) return !player.getInventory().isFull() || hasItem(player, MAGIC_FEATHER_ITEM_ID);
     if (value.includes("talks to him again")) return false;
     if (value.includes("rings the grail bell but is not by")) return !byTheBricks(player.getLocation());
     if (value.includes("at least four tiles by the dismantled bricks")) return byTheBricks(player.getLocation());
@@ -346,24 +422,222 @@ module.exports = function registerHolyGrailQuest(api) {
   }
 
   /**
-   * King Arthur's "Yes." starts the quest. The same NPC and choice text accept
-   * Merlin's Crystal's start while that quest is incomplete, and that choice is
-   * not ours, so defer until the prerequisite is done.
+   * King Arthur's "Yes." is refused here when the requirements are not met; the
+   * quest itself starts once the player continues past "I'd enjoy trying that."
+   * (STAGE_LINES). The same NPC and choice text accept Merlin's Crystal's start
+   * while that quest is incomplete, and that choice is not ours.
    */
-  function startQuest(player, option) {
-    if (quest.getStage(player) !== 0) return;
-    if (merlinsCrystalIncomplete(player)) return;
+  function refuseStart(choice) {
+    const { player, option } = choice;
+    if (quest.getStage(player) !== 0 || merlinsCrystalIncomplete(player)) return;
     if (String(option ?? "").replace(/[^a-z]/gi, "").toLowerCase() !== "yes") return;
-    if (!meetsSkillRequirements(player)) {
-      notifySkillRequirements(player);
-      return;
-    }
-    quest.setStage(player, STAGE_STARTED);
+    if (meetsSkillRequirements(player)) return;
+    notifySkillRequirements(player);
+    choice.end = true;
   }
 
-  function handleChoice({ player, npc, npcId, option }) {
+  /** Sets the stage once the player continues past its line (STAGE_LINES). */
+  function advanceStage(player, npcId, text) {
+    const step = STAGE_LINES.get(text);
+    if (!step || !DIALOGUE_NPC_IDS.has(npcId)) return;
+    if (!step.from.includes(quest.getStage(player))) return;
+    if (step.to === STAGE_STARTED && (merlinsCrystalIncomplete(player) || !meetsSkillRequirements(player))) return;
+    // Tick 3214: the whistle leaves the inventory on the same tick as stage 9.
+    if (step.to === STAGE_GIVEN_WHISTLE) player.getInventory().deleteNumber(MAGIC_WHISTLE_ITEM_ID, 1);
+    quest.setStage(player, step.to);
+  }
+
+  function handleLine(request) {
+    const { player, npcId, text } = request;
+    if (!DIALOGUE_NPC_IDS.has(npcId)) return;
+    // Tick 740: she is added as her first line opens, not when the option is picked.
+    if (HIGH_PRIEST_NPC_IDS.has(npcId) && request.step?.speaker === "Crone") {
+      const shown = request.before;
+      const priest = request.npc ?? null;
+      request.before = () => {
+        shown?.();
+        const known = croneByPlayer.has(player);
+        const crone = showCrone(player, priest);
+        // The player turns to her on each of her lines (ticks 740, 742, 755, 768); once she has
+        // walked over she faces the player too (from tick 755).
+        if (known && crone) {
+          player.setPositionToFace(crone.getLocation());
+          crone.setPositionToFace?.(player.getLocation());
+        }
+      };
+    }
+    if (STAGE_LINES.has(text)) {
+      const before = request.after;
+      request.after = () => {
+        before?.();
+        advanceStage(player, npcId, text);
+      };
+      return;
+    }
+    // "Why did you leave?" ends on the keepsake line in the transcript; live goes on to lend it.
+    if (npcId === GALAHAD_NPC_ID && text === GALAHAD_KEEPSAKE_LINE && !hasItem(player, NAPKIN_ITEM_ID)) {
+      request.after = () => startTranscript(api, player, GALAHAD_NPC_ID, PAGE, "talking-to-sir-galahad", lendNapkinSteps, request.npc ?? null);
+    }
+  }
+
+  /** The napkin hand-over from "I seek an item from the realm of the Fisher King.", from its borrow line on. */
+  function lendNapkinSteps(raw) {
+    const option = optionsIn(raw).find((entry) => entry.text === GALAHAD_ITEM_OPTION);
+    const steps = option?.steps ?? [];
+    const from = steps.findIndex((step) => step.player === GALAHAD_BORROW_LINE);
+    return from >= 0 ? steps.slice(from) : [];
+  }
+
+  /** Every menu option in a list of transcript steps, nested ones included. */
+  function optionsIn(steps, found = []) {
+    for (const step of steps ?? []) {
+      if (step?.type === "choice") {
+        for (const option of step.options ?? []) {
+          found.push(option);
+          optionsIn(option.steps, found);
+        }
+      } else if (Array.isArray(step?.steps)) {
+        optionsIn(step.steps, found);
+      }
+    }
+    return found;
+  }
+
+  /** The page's option nodes by text, for menus the capture shows with options from elsewhere. */
+  let pageOptions = null;
+  function pageOption(text) {
+    if (!pageOptions) {
+      pageOptions = new Map();
+      const record = loadTranscripts(api)?.[PAGE];
+      for (const steps of Object.values(record?.variants ?? {})) {
+        for (const option of optionsIn(steps)) {
+          // A bare jump ("same as above") is not the option's own body.
+          const body = (option.steps ?? []).some((step) => step.player || step.type === "line");
+          if (body && !pageOptions.has(option.text)) pageOptions.set(option.text, option);
+        }
+      }
+    }
+    return pageOptions.get(text);
+  }
+
+  /** Picks `texts` from the menu being shown, else from the page. */
+  function menuOptions(notice, texts) {
+    const shown = [...(notice.options ?? []), ...(notice.history ?? []).flatMap((menu) => menu?.step?.options ?? [])];
+    return texts.map((text) => shown.find((option) => option.text === text) ?? pageOption(text)).filter(Boolean);
+  }
+
+  /**
+   * Menus as captured: King Arthur's start prompt, Galahad's napkin option only
+   * while the napkin is not carried, and the menus that drop the option just asked.
+   */
+  function adjustMenu(notice) {
+    const { player, npcId } = notice;
+    if (!DIALOGUE_NPC_IDS.has(npcId)) return;
+    const texts = (notice.options ?? []).map((option) => option.text);
+    const chosen = notice.chosen ?? null;
+    if (KING_ARTHUR_NPC_IDS.has(npcId) && texts.join("|") === "Yes.|No."
+      && notice.options[0]?.steps?.some((step) => step.player === START_ACCEPT_LINE)) {
+      notice.prompt = START_PROMPT;
+      return;
+    }
+    if (texts.includes(GALAHAD_ITEM_OPTION) && hasItem(player, NAPKIN_ITEM_ID)) {
+      notice.options = notice.options.filter((option) => option.text !== GALAHAD_ITEM_OPTION);
+      return;
+    }
+    if (texts.includes("Ok, I will go searching.")) {
+      // Ticks 743, 757, 778, 787: the first four, less the one just asked; the realm crossing follows the six heads.
+      // Her "initial" jumps return to her own menu, not the High Priest's question before it.
+      const history = notice.history ?? [];
+      for (let i = history.length - 1; i >= 0; i--) {
+        if ((history[i]?.step?.options ?? []).some((option) => option.text === PRIEST_ASK_OPTION)) history.splice(i, 1);
+      }
+      const wanted = CRONE_MENU.filter((text) => text !== chosen);
+      if (chosen === CRONE_MENU[0]) wanted.push(CRONE_REALM_OPTION);
+      notice.options = menuOptions(notice, wanted);
+      return;
+    }
+    if (texts.includes("Why did you leave?")) {
+      // Ticks 995, 1002, 1021: four of the five, leaving out the one just asked (at first, the goodbye).
+      const leaveOut = GALAHAD_GRAIL_MENU.includes(chosen) ? chosen : GALAHAD_GRAIL_MENU[4];
+      notice.options = menuOptions(notice, GALAHAD_GRAIL_MENU.filter((text) => text !== leaveOut));
+      return;
+    }
+    if (texts.includes(FISHER_KING_MENU[2]) && chosen === FISHER_KING_MENU[0]) {
+      // Tick 2680: after "How did you know...", the other two and "Do you mind if I have a look around?".
+      notice.options = menuOptions(notice, [FISHER_KING_MENU[1], FISHER_KING_MENU[2], FISHER_KING_LOOK_OPTION]);
+      return;
+    }
+    if (texts.includes(PERCIVAL_MENU[1]) && chosen === PERCIVAL_MENU[0]) {
+      // Tick 3198: back to his menu without the sack question.
+      notice.options = menuOptions(notice, PERCIVAL_MENU.slice(1));
+    }
+  }
+
+  /**
+   * The High Priest asks first (tick 725); "Ask about the Holy Grail Quest." goes on into
+   * the Grail talk, and once the crone has spoken she opens with "Wait!" (tick 768).
+   */
+  function talkToHighPriest({ player, npcId, npc }) {
+    if (!HIGH_PRIEST_NPC_IDS.has(npcId)) return false;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_SPOKEN_MERLIN || stage >= STAGE_COMPLETE) return false;
+    if (deviousMindsAtPriest(player)) return false;
+    return startTranscript(api, player, npcId, PAGE, "talking-to-the-high-priest-of-entrana", (raw) => {
+      const [greeting, ...rest] = raw;
+      const grail = grailTalk(rest, stage);
+      return [greeting, {
+        type: "choice",
+        options: [
+          { text: PRIEST_ASK_OPTION, steps: grail },
+          { text: PRIEST_POLITE_OPTION, steps: [{ ...greeting, text: PRIEST_POLITE_LINE }] },
+        ],
+      }];
+    }, npc);
+  }
+
+  /** The Grail talk after the priest's greeting; once the crone has spoken she opens with "Wait!" (tick 768). */
+  function grailTalk(steps, stage) {
+    const grail = [...steps];
+    const crone = grail.findIndex((step) => step.speaker === "Crone");
+    if (stage >= STAGE_SPOKEN_CRONE && crone >= 0) {
+      grail.splice(crone, 0, { ...grail[crone], text: CRONE_WAIT_LINE });
+    }
+    return grail;
+  }
+
+  /** Ours (not recorded): Talk-to on the crone plays her part of the High Priest's Grail talk. */
+  function talkToCrone({ player, npcId, npc }) {
+    if (npcId !== CRONE_NPC_ID) return false;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_SPOKEN_MERLIN || stage >= STAGE_COMPLETE) return false;
+    return startTranscript(api, player, npcId, PAGE, "talking-to-the-high-priest-of-entrana", (raw) => {
+      const grail = grailTalk(raw.slice(1), stage);
+      return grail.slice(Math.max(0, grail.findIndex((step) => step.speaker === "Crone")));
+    }, npc);
+  }
+
+  /** Devious Minds' High Priest stages (6-8) speak first, as Desert Treasure I defers to them. */
+  function deviousMindsAtPriest(player) {
+    const request = { player, key: "devious_minds", stage: 0 };
+    api.emitCustomEvent("quest:get-stage", request);
+    return request.stage >= DEVIOUS_MINDS_ALTAR_STAGE && request.stage <= DEVIOUS_MINDS_DEAD_MONK_STAGE;
+  }
+
+  /** Merlin once the Grail is carried (tick 3880); the transcript has no line for it. */
+  function talkToMerlin({ player, npcId, npc }) {
+    if (!MERLIN_NPC_IDS.has(npcId) || merlinsCrystalIncomplete(player)) return false;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_GIVEN_WHISTLE || stage >= STAGE_COMPLETE || !ownsGrail(player)) return false;
+    return startTranscript(api, player, npcId, PAGE, "talking-to-merlin", (raw) => {
+      const merlin = raw.find((step) => step.speaker === "Merlin");
+      return merlin ? [{ ...merlin, text: MERLIN_GRAIL_LINE }] : [];
+    }, npc);
+  }
+
+  function handleChoice(choice) {
+    const { player, npc, npcId, option } = choice;
     if (KING_ARTHUR_NPC_IDS.has(npcId)) {
-      startQuest(player, option);
+      refuseStart(choice);
       return;
     }
     if (npcId === BLACK_KNIGHT_TITAN_NPC_ID && option === TITAN_CHALLENGE_OPTION) {
@@ -373,11 +647,6 @@ module.exports = function registerHolyGrailQuest(api) {
     }
     if (npcId === FISHERMAN_NPC_ID && option === FISHERMAN_BELL_OPTION) {
       leaveBell(player);
-      return;
-    }
-    if (npcId === FISHER_KING_NPC_ID && option === FISHER_KING_SON_OPTION) {
-      const stage = quest.getStage(player);
-      if (stage === STAGE_SPOKEN_CRONE || stage === STAGE_DEFEATED_TITAN) quest.setStage(player, STAGE_FINDING_PERCIVAL);
     }
   }
 
@@ -426,13 +695,16 @@ module.exports = function registerHolyGrailQuest(api) {
     player.getDialogueManager().startDialogues(chain);
   }
 
-  /** The whistle travels between the Brimhaven tower and the Fisher Realm. */
-  /** The whistle's travel follows the usual teleport rules (busy, Tele Block, areas that forbid it). */
+  /**
+   * The whistle travels between the Brimhaven tower and the Fisher Realm. It follows the usual
+   * teleport rules (busy, Tele Block, areas that forbid it), but the move itself is instant: no
+   * animation, graphic or message on the tick it is blown (ticks 1745, 1751, 3449).
+   */
   function whistleTo(player, tile) {
-    const { TeleportHandler, TeleportType } = api.core;
+    const { TeleportHandler } = api.core;
     const destination = toLocation(tile);
     if (!TeleportHandler.checkReqs(player, destination)) return;
-    TeleportHandler.confirm(player, destination, () => TeleportHandler.teleport(player, destination, TeleportType.NORMAL, false));
+    TeleportHandler.confirm(player, destination, () => player.moveTo(destination));
   }
 
   function describeTeleports({ list }) {
@@ -468,11 +740,18 @@ module.exports = function registerHolyGrailQuest(api) {
 
   /** Ringing the bell by the dismantled bricks: the transcript's two conditions pick the outcome. */
   function ringGrailBell({ player }) {
-    startTranscript(api, player, GRAIL_MAIDEN_NPC_ID, "Holy Grail", "ringing-the-grail-bell");
+    startTranscript(api, player, GRAIL_MAIDEN_NPC_ID, PAGE, "ringing-the-grail-bell");
   }
 
-  /** The feather points to Percival's sacks: in his house, near them, or a compass direction. */
+  /**
+   * The feather points to Percival's sacks: in his house, near them, or a compass direction.
+   * Once he has the whistle it does nothing (ticks 3226, 3400, 3429).
+   */
   function blowFeather({ player }) {
+    if (quest.getStage(player) !== STAGE_FINDING_PERCIVAL) {
+      player.sendMessage("Nothing interesting happens.");
+      return;
+    }
     const location = coords(player.getLocation());
     if (location.z !== 0 || location.y >= DUNGEON_MIN_Y) {
       player.sendMessage("The feather doesn't seem to work here...");
@@ -516,10 +795,41 @@ module.exports = function registerHolyGrailQuest(api) {
     leaveForPlayer(player, MAGIC_WHISTLE_ITEM_ID, WHISTLE_TABLE_TILE, WHISTLES_ON_TABLE);
   }
 
-  /** Wiki: one bell at a time, and none once the quest is done. */
+  /**
+   * The whistle room's door (22, whistledoor): opens for two ticks and walks the player through
+   * to the other side, both ways. The capture has no recording of this door, so its leaf and
+   * sound follow the panelled doors' captured pattern. Before-interaction, because Doors claims
+   * every plain "Door" Open by name first and would only swing it.
+   */
+  function openWhistleRoomDoor(event) {
+    if (event.handled || event.objectId !== WHISTLE_ROOM_DOOR) return;
+    const { player, object } = event;
+    const wall = api.core.CacheDefinitions.getLocId("inviswall");
+    const leaf = api.core.CacheDefinitions.getLocId(WHISTLE_ROOM_DOOR_OPEN);
+    if (wall == null || leaf == null) return;
+    const at = object.getLocation();
+    const face = object.getFace() & 3;
+    const [dx, dy] = PassThroughLoc.PAST_EDGE[face];
+    const restore = PassThroughLoc.swapLocs(api.core,
+      [[object.getId(), at.getX(), at.getY(), at.getZ()]],
+      [
+        [wall, at.getX(), at.getY(), at.getZ(), 0, face],
+        [leaf, at.getX() + dx, at.getY() + dy, at.getZ(), 0, (face + 1) & 3],
+      ]);
+    player.getPacketSender().sendSoundEffect(62, 1, 0); // door_open, as the panelled doors
+    PassThroughLoc.walk(api, player, [PassThroughLoc.wallDoorDestination(object, player.getLocation())]);
+    api.core.TaskManager.submit(new api.core.CountdownTask(null, 2, restore));
+    event.handled = true;
+  }
+
+  /**
+   * Each ask leaves another bell for 500 ticks (the capture had two lying at once,
+   * tick 2534), but none while one is carried, and none once the quest is done.
+   */
   function leaveBell(player) {
     if (quest.getStage(player) >= STAGE_COMPLETE || hasItem(player, GRAIL_BELL_ITEM_ID)) return;
-    leaveForPlayer(player, GRAIL_BELL_ITEM_ID, BELL_TILE, 1);
+    ItemOnGroundManager.registerLocation(player, new Item(GRAIL_BELL_ITEM_ID, 1), toLocation(BELL_TILE), player.getPrivateArea(),
+      { goesGlobal: false, despawnDelay: BELL_DESPAWN_TICKS });
   }
 
   /** The Grail can't be taken before Percival is king, nor twice. */
@@ -535,6 +845,16 @@ module.exports = function registerHolyGrailQuest(api) {
       statement(player, "You feel that the Grail shouldn't be moved. You must complete some task here before you are worthy.");
       event.handled = true;
     }
+  }
+
+  /**
+   * Wiki: "He does not move from his tile." The capture's Titan stays idle on 2791,4722 while the
+   * player steps away and back (tick 2387). Rooted on every add, so a respawned copy is too
+   * (Nightmare Zone's Titans are other ids).
+   */
+  function rootTitan({ npc }) {
+    if (npc?.getId?.() !== BLACK_KNIGHT_TITAN_NPC_ID) return;
+    npc.getMovementQueue().reset().setBlockMovement(true);
   }
 
   /** The player whose hit last landed on each Titan: Excalibur must be wielded for the killing blow. */
@@ -565,8 +885,8 @@ module.exports = function registerHolyGrailQuest(api) {
       player.sendMessage("Maybe you need something more to beat the titan?");
       return;
     }
+    // Tick 2388: the message and the move past him, and the stage stays as it was.
     player.sendMessage("Well done! You have defeated the Black Knight Titan!");
-    if (quest.getStage(player) === STAGE_SPOKEN_CRONE) quest.setStage(player, STAGE_DEFEATED_TITAN);
     const east = coords(player.getLocation()).x > TITAN_TILE.x;
     player.getCombat?.()?.reset?.();
     player.moveTo(toLocation(east ? BRIDGE_WEST_TILE : BRIDGE_EAST_TILE));
@@ -617,8 +937,92 @@ module.exports = function registerHolyGrailQuest(api) {
     percivalByPlayer.delete(player);
   }
 
+  /** Each player's own crone on Entrana, while she is about. */
+  const croneByPlayer = new Map();
+
+  /**
+   * Tick 740: added at 2851,3342 facing south as her first line opens. Ticks 741-745: north, north,
+   * north-west, north, to the tile south of the player (2850,3346 beside 2850,3347); ours steps on
+   * consecutive ticks, where live pauses at 742. One per player: the capture's later "Wait!" talk
+   * (tick 768) adds none.
+   */
+  function showCrone(player, priest = null) {
+    if (croneByPlayer.has(player)) return croneByPlayer.get(player);
+    const npc = api.spawnNpc({
+      id: CRONE_NPC_ID,
+      ...CRONE_SPAWN_TILE,
+      face: api.core.Direction.SOUTH.getId(),
+      wanderRadius: 0,
+      owner: player,
+      ownerOnly: true,
+    });
+    if (!npc) return null;
+    croneByPlayer.set(player, npc);
+    // Tick 740: the player turns to her as she appears.
+    player.setPositionToFace(toLocation(CRONE_SPAWN_TILE));
+    // She steps from the tick after her add, as live.
+    api.core.TaskManager.submit(new api.core.CountdownTask(null, 1, () => walkCroneToPlayer(player, npc, priest)));
+    watchCrone(player, npc);
+    return npc;
+  }
+
+  /** Beside the player, south first as live; ours skips a blocked tile or the priest's. */
+  const CRONE_BESIDE = [[0, -1], [-1, -1], [1, -1], [-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1]];
+
+  function croneTarget(player, priest) {
+    const at = coords(player.getLocation());
+    const taken = priest?.getLocation ? coords(priest.getLocation()) : null;
+    for (const [dx, dy] of CRONE_BESIDE) {
+      const tile = { x: at.x + dx, y: at.y + dy, z: at.z };
+      if (taken && taken.x === tile.x && taken.y === tile.y) continue;
+      if (api.core.RegionManager?.blocked?.(toLocation(tile), null) === true) continue;
+      return tile;
+    }
+    return { x: at.x, y: at.y - 1, z: at.z };
+  }
+
+  /** The two legs live walks: straight north, then on to the tile beside the player. */
+  function croneWalk(player, priest) {
+    const target = croneTarget(player, priest);
+    const legs = [];
+    if (target.y - 2 > CRONE_SPAWN_TILE.y) legs.push({ x: CRONE_SPAWN_TILE.x, y: target.y - 2 });
+    legs.push(target);
+    return legs;
+  }
+
+  function walkCroneToPlayer(player, npc, priest) {
+    if (croneByPlayer.get(player) !== npc) return;
+    if (!within(player.getLocation(), CRONE_SPAWN_TILE, CRONE_VIEW_DISTANCE)) return;
+    const movement = npc.getMovementQueue();
+    movement.reset();
+    for (const { x, y } of croneWalk(player, priest)) movement.addSteps(new Location(x, y, CRONE_SPAWN_TILE.z));
+  }
+
+  /** Ours: the capture never shows her leave, so she goes once her player is out of view of her. */
+  function watchCrone(player, npc) {
+    api.core.TaskManager.submit(new api.core.CountdownTask(null, CRONE_CHECK_TICKS, () => {
+      if (croneByPlayer.get(player) !== npc) return;
+      const there = coords(npc.getLocation?.() ?? CRONE_SPAWN_TILE);
+      if (player.isRegistered?.() !== false && within(player.getLocation(), there, CRONE_VIEW_DISTANCE)) {
+        watchCrone(player, npc);
+        return;
+      }
+      clearCrone(player);
+    }));
+  }
+
+  function clearCrone(player) {
+    const npc = croneByPlayer.get(player);
+    if (npc) api.removeNpc(npc);
+    croneByPlayer.delete(player);
+  }
+
   function handleLogout({ player }) {
-    if (player) clearPercival(player);
+    if (!player) return;
+    // A crossing's borrowed clipping must not survive the logout or disconnect save.
+    PassThroughLoc.endWalk(player);
+    clearPercival(player);
+    clearCrone(player);
   }
 
   /** Other "Sacks" locs share the name; Percival's are the pair in the east house. */
@@ -652,17 +1056,21 @@ module.exports = function registerHolyGrailQuest(api) {
   function handleMessage(event) {
     const { player, stepId } = event;
     if (STATEMENT_MESSAGE_IDS.has(stepId)) event.box = { statement: true };
-    if (stepId === FEATHER_GIVEN_MESSAGE_ID) event.box = { items: [MAGIC_FEATHER_ITEM_ID] };
+    if (stepId === FEATHER_GIVEN_MESSAGE_ID) {
+      if (hasItem(player, MAGIC_FEATHER_ITEM_ID)) {
+        event.steps = [{ type: "line", speaker: "King Arthur", text: FEATHER_CARRIED_LINE, speaker_ids: [...KING_ARTHUR_NPC_IDS] }];
+        event.handled = true;
+      } else {
+        event.box = { items: [MAGIC_FEATHER_ITEM_ID] };
+      }
+    }
     if (TEA_MESSAGE_IDS.has(stepId)) {
       giveOnce(player, CUP_OF_TEA_ITEM_ID);
       api.emitCustomEvent("diary:task", { player, diary: "kandarin", task: "have-galahad-make-you-a-cup-of-tea" });
     }
     if (stepId === SACK_OPENED_MESSAGE_ID) openingSack.delete(player);
-    if (stepId === INSIDE_CASTLE_MESSAGE_ID) event.after = () => player.moveTo(toLocation(CASTLE_INSIDE_TILE));
-    if (WHISTLE_ACTION_IDS.has(stepId)) {
-      player.getInventory().deleteNumber(MAGIC_WHISTLE_ITEM_ID, 1);
-      if (quest.getStage(player) < STAGE_GIVEN_WHISTLE) quest.setStage(player, STAGE_GIVEN_WHISTLE);
-    }
+    // Tick 2574: inside as the box shows, not once it is continued.
+    if (stepId === INSIDE_CASTLE_MESSAGE_ID) player.moveTo(toLocation(CASTLE_INSIDE_TILE));
   }
 
   function handleAction(event) {
@@ -672,7 +1080,11 @@ module.exports = function registerHolyGrailQuest(api) {
     }
     const { player, stepId } = event;
     if (stepId === COMPLETE_ACTION_ID) {
-      if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_GIVEN_WHISTLE && ownsGrail(player)) quest.complete(player);
+      // Tick 3930: King Arthur keeps the Grail.
+      if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_GIVEN_WHISTLE && ownsGrail(player)) {
+        player.getInventory().deleteNumber(HOLY_GRAIL_ITEM_ID, 1);
+        quest.complete(player);
+      }
       event.handled = true;
       event.end = true;
       return;
@@ -689,6 +1101,12 @@ module.exports = function registerHolyGrailQuest(api) {
     }
     // The tea is handed over on Galahad's message line; the receive marker repeats it.
     if (TEA_RECEIVE_ACTION_IDS.has(stepId)) {
+      event.handled = true;
+      return;
+    }
+    if (stepId === PERCIVAL_MENU_ACTION_ID) {
+      const menu = (loadTranscripts(api)?.[PAGE]?.variants?.["talking-to-sir-percival"] ?? []).find((step) => step.type === "choice");
+      if (menu) event.steps = [menu];
       event.handled = true;
       return;
     }
@@ -709,9 +1127,8 @@ module.exports = function registerHolyGrailQuest(api) {
       { skillId: Skill.PRAYER.getIndex(), amount: 11000, label: "Prayer" },
       { skillId: Skill.DEFENCE.getIndex(), amount: 15300, label: "Defence" },
     ],
-    // The player already holds the Grail; it is only the scroll's picture, not a second one.
+    // The Grail is the scroll's picture (tick 3930); King Arthur has just taken it.
     scrollItemId: HOLY_GRAIL_ITEM_ID,
-    otherRewards: ["Access to the Fisher Realm"],
     buildJournal,
     onReward: grantReward,
   });
@@ -720,17 +1137,25 @@ module.exports = function registerHolyGrailQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:menu", adjustMenu);
   api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   api.onItemAction("Magic whistle", { Blow: blowWhistle });
   api.onItemAction("Grail bell", { Ring: ringGrailBell });
   api.onItemAction("Magic gold feather", { "Blow-on": blowFeather });
   api.onNpcInteraction("Black Knight Titan", { "Talk-to": talkToTitan });
   api.onNpcInteraction("King Percival", { "Talk-to": talkToKingPercival });
+  api.onNpcInteraction("High Priest", { "Talk-to": talkToHighPriest });
+  api.onNpcInteraction("Crone", { "Talk-to": talkToCrone });
+  api.onNpcInteraction("Merlin", { "Talk-to": talkToMerlin });
   api.onObjectInteraction("Sacks", { Prod: prodSacks, Open: openSacks });
+  api.onBeforeObjectInteraction(openWhistleRoomDoor);
   api.onZoneEnter(WHISTLE_ROOM_ZONE, enterWhistleRoom);
   api.onGroundItemPickup(pickUpGrail);
   api.onNpcHitModify(trackTitanHit);
   api.onNpcBeforeDeath(handleTitanDeath);
+  api.onCustomEvent("npc:added", rootTitan);
   api.onPlayerLogout(handleLogout);
+  api.onPlayerDisconnect(handleLogout);
   api.onCustomEvent("fairy-rings:destination", resolveFairyRingDestination);
 };

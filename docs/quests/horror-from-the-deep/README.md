@@ -109,3 +109,44 @@ The duplicate empty Guthix entry in the initial casket menu is removed by the ca
 Injured dungeon Jossik (4424) now has idle wander disabled on his existing authored world spawn. The active cache gives his idle and all four walk directions sequence 1147 (`wounded_sitting`), and [the original quest transcript](https://oldschool.runescape.wiki/w/Transcript:Horror_from_the_Deep) says he thinks his leg is broken. This is a stationary injured-state inference from cache and dialogue, not a captured retail numeric wander radius; recordings 4254/4255 show only upstairs Jossik (4423). The production-spawn loader/coordinator regression checks that the injured form never queues idle wandering, a scripted queue can still move him on the real map, and upstairs Jossik retains normal wandering. No shared NPC AI, cache definition or quest movement script changes.
 
 The three reported behaviors in issue #7140 are addressed: prayerbook UI, duplicate Guthix option and injured idle sliding. Broader quest parity remains outside this bounded repair. An old save whose first book was already lost records only that a reward was claimed, not which god; this service infers ownership only from books actually present and does not invent the missing identity. God-book page assembly is outside this repair.
+
+## Active encounter exit cleanup (Refs #7645, case 5)
+
+The boss's arrival task ends once the fight starts. An ordinary teleport out of the cave now
+clears that player's tracked boss and mother phase task through the existing location-change
+notification, including after arrival. A later Jossik conversation starts a fresh encounter.
+The mother's inner-ladder refuge stays inside the cave copy, so her current health and phase
+are preserved; the existing outer-ladder exit still clears the encounter. Cleanup does not
+poll the boss's hitpoints or remove it before its normal death and quest-stage callbacks.
+
+The focused engine regression uses the real quest spawn action, World NPC registry, teleport
+task, movement notification and NPC-death callbacks. It checks global removal, another
+owner's encounter, a fresh return, the actual inner ladder, and both normal boss defeats.
+The initial spawn action is supplied in this fixture. Separately, the original prepared-stage-4
+native check reached the junior through Jossik's ordinary Talk-to/Continues, then cast Varrock
+Teleport and found the same actor on return. Stage, skills and placement were supplied; this
+is not a whole-quest playthrough or a repair of the issue's other five visual reports.
+
+## Issue #7645, cases 1-4 and 6
+
+- **Basalt slip (1):** the tide now carries the player swimming (`human_swim`, 772) from the splash to
+  the shore tile, where the walk render returns. Before, they walked over the water. The capture
+  (HorrorFromTheDeep tick 88, 4552/4553) sends appearance updates on the splash tick and the shore tile
+  but no ids, so the swim render is ours, as the Fremennik log balance's. The reporter slipped on 4556/4557,
+  which no recording shows slipping (rsprox.net index: local 1001536, 1002632 jump it cleanly).
+- **Strange wall Study (2):** live sets all six slot models of `horror_metaldoor` before each open (capture
+  ticks 763, 796, 827): empty until that offering is in. The cache's own models are the filled ones, so
+  every slot showed lit. Fire 142:2 4513/4514, air 142:3 4509/4510, earth 142:4 4511/4512, water 142:5
+  4520/4521, ranging (arrow) 142:6 4518/4519, melee (sword) 142:7 4516/4517.
+- **Jossik (3):** the capture adds the injured Jossik (4424) with spawnangle north, facing the water
+  (ticks 732, 919, 1500). The cache's spawn direction is south, toward the wall; his spawn now says north.
+- **The dagannoth's arrival (4):** not reproduced. The server sends what the capture shows (jr1-jr4 every 2
+  ticks, a look-at-only camera, the landing as a teleport at tick 930, as live does). The RuneLite gateway's
+  re-add of each form carries the new id. Still open for a RuneLite re-test.
+- **The mother's arrival (6):** she climbs out of the water in front of the camera in her emerge forms
+  `horror_dagganoth_aira`/`airb`/`airc` (980-982, `horror_dagannoth_emerge_a-c`), as the dagannoth does,
+  then lands at 2517,4653 as 983 eight ticks in. Before, she was hidden until she landed, a tick before
+  the camera came back. The capture never saw this part: its player stood at 2528,4649, out of NPC view
+  of the water, though the hint arrow targeted her from tick 1584. Ours: her spawn tile 2506,4642 (where
+  her scene's chittering sounds from) and the 2-tick form steps, taken from the dagannoth's (ticks
+  922-928). The reporter's reference video (5:14-5:18) shows her rising there.

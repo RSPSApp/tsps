@@ -1,0 +1,100 @@
+{
+  "meta": {
+    "about": "Adamant and rune dragons' attacks beyond the bite and the breath (plugins/npcs/Specials.Dragons.js, docs/metallic-dragon-specials.md). Wiki (Adamant dragon, Rune dragon): melee, ranged, magic, dragonfire, and two specials each; the max hits come from npc-max-hits.json. Shapes, timings, tiles and the mix of attacks are from rsprox recordings 579 (adamant dragons, Lithkren Vault, rev 227) and 1851 (rune dragons, Lithkren Vault, rev 227).",
+    "projectiles": "Heights are as captured; the engine sends them four times over, so the code passes a quarter. `end` is the projectile's end cycle: `base` + `perTile` a tile from the launch tile, or fixed. A hit lands floor(end / 30) ticks later (rec 579/1851, isolated attacks: 56 -> 1, 60 -> 2, 86 -> 2, 90 -> 3, 116 -> 3).",
+    "mix": "Share of attacks by kind (recording player beside the dragon's body, or not). Beside it: melee 266 of 1103 (adamant), 125 of 496 (rune). The rest, from range (adamant 3851 attacks, rune 1275): dragonfire 1275/375, magic 1160/364, ranged with its bolt special 921/371, the tile special 493/165. Of the ranged shots, the bolt special (projectile 27 ending at 60 rather than 90) was 527 of 1176 (adamant) and 206 of 476 (rune) over each whole recording; a Life Leech that misses shows no graphic, so 753 alone undercounts it (51).",
+    "ids": "adamant_dragon 8030 and ds2_adamant_dragon 8090; rune_dragon 8031 and ds2_rune_dragon 8091 (the Wiki infobox ids). poh_rune_dragon 8027 is the house guardian and keeps the plain metallic attacks.",
+    "sounds": "Launch sounds are `synth_sound` to the player on the launch tick (rec 579/1851; delay in client cycles): bite 408 (269/269, 125/125), adamant magic 134 (1423/1423), rune magic 213 (474/474), ranged 2695 (625/625, 270/270), Blood Forfeit 2911 (514/514), poison bolt 1784 (622/631), Life Leech 205 only with its 753 graphic (51/51). Dragonfire and the sparks have none besides the area sounds given."
+  },
+  "meleeChanceBeside": 0.25,
+  "biteSound": { "id": 408, "delay": 0 },
+  "launch": {
+    "anim": 81,
+    "sound": { "id": 3749, "range": 10, "for": "dragonfire" }
+  },
+  "dragonfire": {
+    "projectile": { "id": 54, "start": 51, "base": 36, "perTile": 10, "angle": 32, "progress": 127, "startHeight": 43, "endHeight": 31 }
+  },
+  "dragons": {
+    "adamant": {
+      "ids": [8030, 8090],
+      "weights": { "dragonfire": 33, "magic": 30, "ranged": 24, "tile": 13 },
+      "boltChance": 0.45,
+      "ranged": {
+        "label": "Ranged",
+        "projectile": { "id": 27, "start": 51, "end": 90, "angle": 10, "progress": 180, "startHeight": 17, "endHeight": 28 },
+        "sound": { "id": 2695, "delay": 20 }
+      },
+      "magic": {
+        "label": "Magic",
+        "projectile": { "id": 165, "start": 51, "base": 46, "perTile": 5, "angle": 10, "progress": 180, "startHeight": 17, "endHeight": 23 },
+        "impact": 166,
+        "splash": 85,
+        "impactHeight": 92,
+        "sound": { "id": 134, "delay": 51 }
+      },
+      "bolt": {
+        "kind": "bloodForfeit",
+        "projectile": { "id": 27, "start": 51, "end": 60, "angle": 5, "progress": 180, "startHeight": 17, "endHeight": 31 },
+        "graphic": 754,
+        "selfPercent": 10,
+        "targetPercent": 20,
+        "sound": { "id": 2911, "delay": 20 }
+      },
+      "tile": {
+        "kind": "poison",
+        "projectile": { "id": 1486, "start": 51, "end": 150, "angle": 0, "progress": 180, "startHeight": 17, "endHeight": 0 },
+        "landTicks": 5,
+        "splits": [
+          { "start": 5, "end": 60, "landTicks": 1 },
+          { "start": 5, "end": 90, "landTicks": 2 }
+        ],
+        "splitShape": { "id": 1486, "angle": 32, "progress": 0, "startHeight": 0, "endHeight": 0 },
+        "graphic": 1487,
+        "sound": { "id": 214, "range": 4 },
+        "reach": 1,
+        "damage": [14, 25],
+        "protectedDamage": [4, 8],
+        "launchSound": { "id": 1784, "delay": 40 }
+      }
+    },
+    "rune": {
+      "ids": [8031, 8091],
+      "weights": { "dragonfire": 29, "magic": 29, "ranged": 29, "tile": 13 },
+      "boltChance": 0.43,
+      "ranged": {
+        "label": "Ranged",
+        "projectile": { "id": 27, "start": 51, "end": 90, "angle": 10, "progress": 180, "startHeight": 17, "endHeight": 28 },
+        "sound": { "id": 2695, "delay": 20 }
+      },
+      "magic": {
+        "label": "Magic",
+        "projectile": { "id": 162, "start": 51, "base": 46, "perTile": 5, "angle": 10, "progress": 180, "startHeight": 17, "endHeight": 23 },
+        "impact": 163,
+        "splash": 85,
+        "impactHeight": 92,
+        "sound": { "id": 213, "delay": 51 }
+      },
+      "bolt": {
+        "kind": "lifeLeech",
+        "label": "range special",
+        "projectile": { "id": 27, "start": 51, "end": 60, "angle": 5, "progress": 180, "startHeight": 17, "endHeight": 31 },
+        "graphic": 753,
+        "healSplat": 6,
+        "sound": { "id": 205, "delay": 20 }
+      },
+      "tile": {
+        "kind": "sparks",
+        "bolts": [
+          { "ring": [0, 1], "projectile": { "id": 1488, "start": 51, "end": 90, "angle": 10, "progress": 180, "startHeight": 17, "endHeight": 0 }, "landTicks": 3 },
+          { "ring": [2, 2], "projectile": { "id": 1488, "start": 51, "end": 120, "angle": 20, "progress": 180, "startHeight": 17, "endHeight": 0 }, "landTicks": 4 }
+        ],
+        "spark": { "npc": 8032, "gameval": "rune_dragon_electovortex", "lifeTicks": 4, "reach": 1 },
+        "spawnSound": { "id": 581, "range": 4 },
+        "crackleSound": { "id": 575, "range": 2 },
+        "damage": [4, 7],
+        "insulatedDamage": [1, 2]
+      }
+    }
+  }
+}

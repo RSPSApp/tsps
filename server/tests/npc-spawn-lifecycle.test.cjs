@@ -220,9 +220,12 @@ test("injured Jossik stays seated at his production spawn but can still be moved
   assert.equal(CacheDefinitions.getSeqName(cached.idleSeqId), "wounded_sitting");
   for (const key of ["walkSeqId", "walkBackSeqId", "walkLeftSeqId", "walkRightSeqId"])
     assert.equal(cached[key], cached.idleSeqId, key);
+  // #7645: capture HorrorFromTheDeep ticks 732, 919 and 1500 add him with spawnangle north, facing the
+  // cave's water; the cache's spawn direction (6, south) turned him to the wall.
   spawnFile([row]);
   const [npc] = live(id);
   assert.ok(npc, "production loader activates the real injured row");
+  assert.equal(npc.getFace().getDirection(), Direction.NORTH, "Jossik faces the cave's water");
   t.mock.method(World, "isLocationActive", () => true);
   t.mock.method(Math, "random", () => 0.1);
   const home = npc.getLocation().clone();

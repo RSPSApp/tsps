@@ -159,10 +159,15 @@ in front of storage and is checked again for native actions. Closed screens,
 walk-away, trade/death, logout and stale amount answers cannot transfer items.
 
 The [Tool Leprechaun](https://oldschool.runescape.wiki/w/Tool_Leprechaun) Wiki
-supplies storage capacities and noted deposits/withdrawals. No ordinary-world
-recording shows every quantity/Banknotes path: their op order follows the cache;
-Banknotes uses the selected quantity, and X remembers a positive amount for the
-open session. The amount prompt wording is ours. Produce noting is unchanged.
+supplies storage capacities and noted deposits/withdrawals. Talk-to plays the
+generated transcript (`npc-dialogues.json`), whose "Yes please." opens the store
+the tick after the chatbox closes; Exchange and Deposit-all still act directly.
+The Wiki's Weiss question is answered from the Weiss spawn (npc-spawns 8406), and
+Lost City's question appears only while that quest runs. No ordinary-world
+recording shows every quantity/Banknotes path: their op order
+follows the cache; Banknotes uses the selected quantity, and X remembers a
+positive amount for the open session. The amount prompt wording is ours. Produce
+noting is unchanged.
 
 Produce noting follows rsprox captures (user recordings, revision 241: potatoes and
 weeds at Catherby, potatoes at Ardougne and Falador, grimy guam and tomatoes at

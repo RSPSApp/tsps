@@ -251,6 +251,12 @@ export class NPC extends Mobile {
      */
     public static readonly WALK_THROUGH_ENTITIES_FLAG = "movement:walk-through-entities";
     /**
+     * Flag for an NPC that steps onto other NPCs but is otherwise ordinary: it still holds the NPC
+     * flag on its own tiles and lowers it by leaving, and players still stop it (Scurrius over his
+     * giant rats, docs/entity-collision.md).
+     */
+    public static readonly WALK_THROUGH_NPCS_FLAG = "movement:walk-through-npcs";
+    /**
      * OSRS's "full" entity collision: players wait instead of stepping onto this NPC, and it stops
      * ordinary NPCs even once its NPC flag is lowered (barricades, the Agility Pyramid's blocks).
      */
@@ -283,7 +289,7 @@ export class NPC extends Mobile {
 
     /** Whether another NPC's NPC flag leaves this one free to step. */
     public canWalkThroughNPCs(): boolean {
-        return this.isOutsideEntityCollision();
+        return this.isOutsideEntityCollision() || this.hasFlag(NPC.WALK_THROUGH_NPCS_FLAG);
     }
 
     /**
@@ -942,8 +948,8 @@ export class NPC extends Mobile {
 
     /**
      * Changes this NPC's type for every viewer, e.g. a Leagues Echo boss: the normal boss with
-     * another model list, no recolours, its own name and combat level. Omitted fields keep the
-     * type's; null resets everything.
+     * another model list, no recolours, its own name and combat level, or no options at all
+     * (`noOps`, as live's enabled ops 0). Omitted fields keep the type's; null resets everything.
      */
     public setTypeCustomisation(customisation: NpcTypeCustomisationView | null): NPC {
         if (!customisation || !Object.values(customisation).some((value) => value !== undefined)) {
@@ -951,12 +957,13 @@ export class NPC extends Mobile {
             this.typeCustomisationResetUntil = World.getProcessCycle() + 5;
             return this;
         }
-        const { models, recolours, name, combatLevel } = customisation;
+        const { models, recolours, name, combatLevel, noOps } = customisation;
         this.typeCustomisation = {
             ...(models ? { models: models.map((model) => model | 0) } : {}),
             ...(recolours ? { recolours: recolours.map(({ from, to }) => ({ from: from | 0, to: to | 0 })) } : {}),
             ...(name !== undefined ? { name: String(name) } : {}),
             ...(combatLevel !== undefined ? { combatLevel: combatLevel | 0 } : {}),
+            ...(noOps ? { noOps: true } : {}),
         };
         this.typeCustomisationResetUntil = 0;
         return this;

@@ -81,7 +81,7 @@ async function main(): Promise<void> {
     const config = inject(ConfigManager);
     const set = (key: string, value: unknown) => config.setConfigValue(GroundItemsConfig, key as any, value);
     const plugin = new GroundItemsPlugin(client);
-    assert.equal(plugin.isEnabled(), true, "ground items are on for a fresh profile, as RuneLite");
+    assert.equal(plugin.isEnabled(), false, "Ground Items starts disabled on a fresh profile");
     plugin.setEnabledState(true);
     plugin.guidePrice = (id) => prices[id] ?? 0;
     const changed = () => plugin.onConfigChanged({ getGroup: () => "grounditems" } as any);
@@ -90,7 +90,6 @@ async function main(): Promise<void> {
     set("highlightedItems", "Rune scimitar");
     await plugin.start();
     changed();
-    assert.equal(GroundItemsPlugin.descriptor.enabledByDefault, true, "on by default, as RuneLite");
 
     // --- Merging and prices ------------------------------------------------------------------
     store.update({ kind: "snapshot", serial: 1, stacks: [

@@ -23,6 +23,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const { createQuestScenes } = require('../QuestScenes');
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
   const Scenes = createQuestScenes(api);
+  ObstacleRunner.init(api);
   const GEAR_ATTRIBUTE = 'death-on-the-isle:held-gear';
   const VILLA_GEAR_ATTRIBUTE = 'death-on-the-isle:villa-gear';
   const FINAL_FIGHT_ATTRIBUTE = 'death-on-the-isle:final-fight';
@@ -140,6 +141,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const ENTRYWAY = ObjectIdentifiers.ENTRYWAY; // 54707, guest entryway Pass-through
   const INTERROGATION_DOOR = ObjectIdentifiers.DOOR_748; // 54706, Open
   const CELLAR_ENTRANCE = ObjectIdentifiers.CELLAR_ENTRANCE; // 55047, Enter
+  const VILLA_STAIRCASE_UP = ObjectIdentifiers.STAIRCASE_241; // 54713, Climb-up (1442,2931 and 1442,2935)
   const STATUE_INACTIVE = ObjectIdentifiers.STATUE_273; // 54553, Activate
 
   // ==========================================================================
@@ -219,6 +221,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const STAGE_ACCUSATION_DONE = 34;
   const STAGE_THEATRE = 36;
   const STAGE_THEATRE_GUARDS = 36;
+  const STAGE_COSTUMER_MET = 38;
   const STAGE_BACKSTAGE_DONE = 40;
   const STAGE_NAIATLI_ACCUSED = 40;
   const STAGE_ON_STAGE = 42;
@@ -239,24 +242,80 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const WINDOW_INSIDE = new Location(1401, 2967, 0);
   const INSIDE_PARTY = new Location(1434, 2934, 0);
   const ROOM_INSIDE = new Location(1438, 2938, 0);
-  const ROOM_OUTSIDE = new Location(1438, 2940, 0);
   const TOP_FLOOR = new Location(1444, 2935, 2);
   // Capture 1695: the cellar instance lands at 13781,673; clue locs 55380/55383 and
   // stair 54716 share the same translation, giving 1445,9337 in the main world.
-  const CELLAR_INSIDE = new Location(1445, 9337, 0);
-  // Capture 1695: the villa instance places the 54716 exit at 11514,902; locs 54714 and
-  // 54720 fix its translation, giving 1450,2934 (cache-walkable).
-  const CELLAR_STAIR_OUT = new Location(1450, 2934, 0);
-  const BACKSTAGE_INSIDE = new Location(1466, 9330, 0);
-  const THEATRE_OUTSIDE = new Location(1472, 2926, 0); // beside Stradius's 1472,2925 spawn, not on it
+  // Capture 1106 lands both cellar visits on 1446,9338 (instances B and D, from the clue
+  // locs and 55379); 1695's instances resolve to the same tile.
+  const CELLAR_INSIDE = new Location(1446, 9338, 0);
+  // Stairs 54716 land on 1450,2938, the tile the cellar entrance was entered from (1106
+  // tick 6383; 1695 tick 6366 at 11514,906 before walking south).
+  const CELLAR_STAIR_OUT = new Location(1450, 2938, 0);
+  const BACKSTAGE_INSIDE = new Location(1468, 9328, 0); // 1106 tick 6780, 1695 the same tile
+  // Stairs 54717 land on 1478,2928 in both captures (1106 tick 6849, 1695 tick 6905), and the
+  // player walks south from there. That tile is inside the backstage entrance's footprint in this
+  // server's collision map, so the landing is 1478,2926, the next tile of the captured path.
+  const THEATRE_OUTSIDE = new Location(1478, 2926, 0);
   const STAGE_LANDING = new Location(1470, 2931, 0);
-  const ROCK_FIRST_TOP = new Location(1471, 2918, 0);
-  const ROCK_SECOND_TOP = new Location(1477, 2925, 0);
+  // The cliff-path rocks (cache: 54720 at 1469,2918, 54721 at 1470,2918, 54722 at 1474,2923).
+  // 1106 ticks 6753/6761: exact moves 1468,2918 -> 1471,2918 facing east and 1474,2922 ->
+  // 1474,2924 facing south, seq 4435, sound 2454 (3 then 2 loops). The way back is mirrored.
+  const ROCKS_SEQ = 4435;
+  const ROCKS_SOUND = 2454;
   const VILLA_CELLAR_FROM_PASSAGE = new Location(1457, 9331, 0); // west of the 1458 shelf
   const THEATRE_CELLAR_FROM_PASSAGE = new Location(1462, 9331, 0); // east of the 1461 shelf
   const GUEST_ENTRYWAY_TILE = new Location(1426, 2933, 0); // guarded during the party
   const FINAL_VILLA = new Location(1444, 2934, 0);
   const BOSS_TILE = new Location(1446, 2933, 2);
+  const THEATRE_ENTRYWAY_X = 1454; // the second 54707 placement (1454,2934), guarded by the east Villa Guard
+  const STAGE_TILE = new Location(1472, 2929, 0); // 1106 tick 6889, 1695 the same tile
+
+  // ==========================================================================
+  // Captured presentation (RSProx 1106; 1695 agrees)
+  // ==========================================================================
+
+  const WINDOW_MESSAGE = "It's a tight fit, but you manage to squeeze through the boards covering the window.";
+  const WINDOW_SEQ = 828; // tick 6009, the move one tick later
+  const WINDOW_SOUND = 9527;
+  const PICKPOCKET_SEQ = 881; // ticks 6474-6498: seq, sound and 10 Thieving XP per quest pickpocket
+  const PICKPOCKET_SOUND = 2581;
+  const PICKPOCKET_XP = 10;
+  // The wine scene (tick 6212): the player's seq, the antique wine's loc anim and a map anim on its
+  // tile, the shatter sound two ticks on, and the broken glass box three ticks on.
+  const WINE_PLAYER_SEQ = 11591;
+  const WINE_LOC_ANIM = 11590;
+  const WINE_MAP_ANIM = 2952;
+  const WINE_SOUND = 2589;
+  const WINE_LOC = { tile: new Location(1439, 9314, 0), shape: 11, rotation: 0 };
+  const BROKEN_GLASS = ItemIdentifiers.BROKEN_GLASS_2; // 1469
+  const BOX_DELAY_WINE = 3;
+  // The theatre exchanges: the player's swing, the target's block, and Naiatli's fall (ticks 6903-6940).
+  const STAGE_SWING_SEQ = 390;
+  const STAGE_BLOCK_SEQ = 425;
+  const STAGE_FALL_SEQ = 9101;
+  const STAGE_SWING_SOUND = 2500;
+  const STAGE_HIT_SOUND = 513;
+  const STAGE_FALL_SOUND = 512;
+  const FALL_DELAY = 3;
+  // Clodius steps in at "Aha, villain!" (1472,2938) and meets the player at 1469,2937.
+  const CLODIUS_STEP_IN = [1472, 2938];
+  const CLODIUS_ENGAGE = [1469, 2937];
+  // The Adala fight: she has 60 HP and stops on her last hit point (1106 ends on 1, 1695's
+  // overkill on 0); the onlookers take their op-less forms (tick 6639) and call out.
+  const ADALA_YIELD_HP = 1;
+  const SPECTATOR_FORMS = new Map([
+    [PATZI, 13844], [CONSTANTINIUS, 13845], [COZYAC, 13846], [XOCOTLA, 13847],
+    [PAVO, 13848], [STRADIUS, 13849], [HUTZA, 13850],
+  ]);
+  const SPECTATOR_LINES = [
+    "What a show! Live entertainment is just the best.", "That was brutal!", "I felt that one from here!",
+    "We might need to get some ice ready!", "Tetamo!", "Oh gosh...", "Ooh! That's going to hurt!",
+    "Who do you think is going to win?",
+  ];
+  /** 9 calls over the 14 hits of 1106's fight; who calls out and when is not fixed. */
+  const SPECTATOR_CHANCE = 0.6;
+  /** A mesbox shown through a fade has no continue until the fade in (script 1508, then 229). */
+  const FADE_BOX_HOLD = 4;
 
   const FIGHT_WON = 2;
   const FIGHT_LOST = 3;
@@ -508,11 +567,40 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     return true;
   }
 
-  function fadeMove(player, move, resume) {
+  /**
+   * Every scene change in this quest is a fade (captures 1106 and 1695 send no camera packets):
+   * fade out at T, the scene change at T+3 and the fade in at T+4 when a dialogue continue starts
+   * it (1106: villa entry 6099 → 6102/6103, arrest 6237 → 6240/6241, the stage 6886 → 6889/6890).
+   * A loc click handles a tick later, so its fades change at T+2 and fade in at T+3
+   * (`LOC_FADE_TICKS`: cellar stairs 6381 → 6383/6384, backstage 6778 → 6780/6781).
+   */
+  const DIALOGUE_FADE_TICKS = 3;
+  const LOC_FADE_TICKS = 2;
+
+  function fadeMove(player, move, resume, { changeTick = DIALOGUE_FADE_TICKS } = {}) {
     Scenes.fade(player, true); Scenes.controls(player, true);
-    Scenes.later(player, 3, move);
-    Scenes.later(player, 4, () => { Scenes.fade(player, false); Scenes.controls(player, false); resume?.(); });
-    Scenes.later(player, 6, () => Scenes.closeFade(player));
+    Scenes.later(player, changeTick, move);
+    Scenes.later(player, changeTick + 1, () => { Scenes.fade(player, false); Scenes.controls(player, false); resume?.(); });
+  }
+
+  /** A transcript step played as a fade: the conversation waits for the fade in, as live's does. */
+  function fadeStep(event, move, options) {
+    event.handled = true;
+    event.wait = resume => fadeMove(event.player, move, resume, options);
+  }
+
+  function unequip(player, itemId) {
+    const equipment = player.getEquipment();
+    const slot = equipment.getItems().findIndex(item => item?.getId?.() === itemId);
+    if (slot < 0) return;
+    equipment.setItem(slot, new Item(-1, 0));
+    equipment.refreshItems();
+  }
+
+  function equip(player, slot, itemId) {
+    const equipment = player.getEquipment();
+    equipment.setItem(slot, new Item(itemId, 1));
+    equipment.refreshItems();
   }
 
   /** A variant sliced from its first top-level menu (wiki jump "above" tails). */
@@ -763,10 +851,33 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       return info.accuse;
     }
     if (stage >= STAGE_INTERROGATED && stage < STAGE_EVIDENCE) return info.investigate;
-    if (stage >= STAGE_ENTERED && stage < STAGE_WINE_INVESTIGATED) {
+    // Patzi has to be seen first inside the villa (Wiki transcript).
+    if (stage === STAGE_ENTERED) return "inside-villa-lucens-attempting-to-speak-to-anyone-but-patzli";
+    if (stage >= STAGE_PATZI_INSIDE && stage < STAGE_WINE_INVESTIGATED) {
       return hasFlag(player, `met.${info.key}`) ? info.repeat : info.intro;
     }
     return null;
+  }
+
+  const costumerRepeatTalk = new WeakSet();
+  const COSTUMER_AGAIN_LINE = { type: "line", speaker: "Costumer", text: "Yes?", speaker_ids: [COSTUMER] };
+  const COSTUMER_LEAVE_GET = "I'm going to get looking around.";
+  const COSTUMER_LEAVE_KEEP = "I'm going to keep looking around.";
+
+  /**
+   * The Costumer's question menu as captured (1106 ticks 6813-6842): after a question it comes back
+   * without the one just asked, and a repeat menu's exit reads "keep looking around" (the first, in
+   * 1695 tick 6843, "get looking around").
+   */
+  function costumerMenu(notice) {
+    const { player } = notice;
+    if (notice.npcId !== COSTUMER || !player || quest.isComplete(player)) return;
+    if (!notice.options?.some(option => option?.text === COSTUMER_LEAVE_GET)) return;
+    const repeat = notice.via === "other" || costumerRepeatTalk.has(player);
+    if (!repeat) return;
+    notice.options = notice.options
+      .filter(option => !(notice.via === "other" && option.text === notice.chosen))
+      .map(option => option.text === COSTUMER_LEAVE_GET ? { ...option, text: COSTUMER_LEAVE_KEEP } : option);
   }
 
   function selectCostumerVariant(player) {
@@ -914,7 +1025,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     if (quest.isComplete(player) && !ownGear(player)) {
       return playVariant(player, npcId, "post-quest-dialogue-talking-to-the-head-butler");
     }
-    const own = npc?.getLocation?.().getY() === HEAD_BUTLER_TILE.getY();
+    // The staff-entrance Head Butler stands outside at 1426,2919; the one inside the party is at
+    // 1427,2919 (1106 instance A) and the post-quest one in the kitchen.
+    const own = npc?.getLocation?.().getX() === HEAD_BUTLER_TILE.getX() && npc.getLocation().getY() === HEAD_BUTLER_TILE.getY();
     if (own) {
       const stage = stageOf(player);
       if (stage >= STAGE_ENTERED) {
@@ -943,7 +1056,13 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     const { player, npcId } = event;
     const variant = selectCostumerVariant(player);
     if (!variant) return false;
-    return playVariant(player, npcId, variant, stageOf(player) >= 38 ? selectFromMenu : null);
+    // 1106 tick 6807: a repeat talk opens with the Costumer's "Yes?" before the question menu.
+    const again = !quest.isComplete(player) && stageOf(player) >= STAGE_COSTUMER_MET;
+    if (again) costumerRepeatTalk.add(player);
+    else costumerRepeatTalk.delete(player);
+    return playVariant(player, npcId, variant, again
+      ? steps => [COSTUMER_AGAIN_LINE, ...selectFromMenu(steps)]
+      : null);
   }
 
   function talkNaiatli(event) {
@@ -1116,6 +1235,17 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         return fightOutcome(player) === FIGHT_LOST;
       case "JPt8VE":
         return fightOutcome(player) === FIGHT_WON;
+      // The Costumer's clue questions come only after that clue is found (1695 tick 6843: before
+      // any clue the menu is "What can you tell me about the actors?" and "I'm going to get looking around.").
+      case "7XZaiY":
+      case "gG3NLs":
+        return hasFlag(player, "backstage.poison");
+      case "8Qe3cB":
+      case "wYlPLN":
+        return hasFlag(player, "backstage.clothing");
+      case "4N708L":
+      case "cGI66G":
+        return hasFlag(player, "backstage.bookshelf");
       default:
         break;
     }
@@ -1184,7 +1314,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     at('Hutza!', 24, 24, () => advance(26));
     if (text.startsWith('Alright, [player name], just let us know when you want everyone gathered')) at(text, 26, 26, () => advance(27));
     at("Murder! What a ridiculous assertion! I may be a thief, but I'd never kill someone!", 28, 28, () => advance(30));
-    at('Go ahead.', 36, 36, () => advance(38));
+    at('Go ahead.', 36, 36, () => advance(STAGE_COSTUMER_MET));
     if ([HUTZA, STRADIUS].includes(npcId)) at("Okay, I'll get to it.", 36, 38, () => setFlag(player, 'backstage.intro'));
     if (npcId === COSTUMER) {
       const flags = [
@@ -1204,7 +1334,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     at('But did you find anything that could tell us who did it?', 40, 40, () => setFlag(player, 'accusation.intro'));
     at("Well then we'll have to just speed things along a bit. I'm going out there!", 40, 40, () => advance(42));
     at('Argh! You\'re stronger than I thought... I need to regroup!', 42, 42, () => advance(45));
-    at('Aha, villain! This is where you fall!', 45, 45, () => { setFinalFight(player, 2); player.setAttribute(flagKey('fight.step'), 2); });
+    at('Aha, villain! This is where you fall!', 45, 45, () => {
+      setFinalFight(player, 2); player.setAttribute(flagKey('fight.step'), 2);
+      trackedNpcs.get(player)?.get('clodius')?.getMovementQueue().addSteps(new Location(...CLODIUS_STEP_IN, 0));
+    });
     if (text === 'Bravo!') at(text, 45, 45, () => setFinalFight(player, 6));
     at('You win some and you lose some I guess. All the best, [player name]!', 49, 49, () => quest.complete(player), 'after');
   }
@@ -1218,13 +1351,17 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function openAccusation(player) {
     if (Scenes.get(player)?.name === 'doti-accusation') return;
     const scene = Scenes.open(player, 'doti-accusation', [[1428, 1461, 2920, 2947, 2]], { multi: true, canAttack: (attacker, target) => target?.__dotiOwner === player || attacker?.__dotiOwner === player ? null : false });
-    for (const [id, x, y] of [[PATZI,1446,2934],[ADALA,1446,2933],[CONSTANTINIUS,1446,2931],[COZYAC,1442,2929],[XOCOTLA,1444,2928],[PAVO,1442,2931],[STRADIUS,1444,2936],[HUTZA,1445,2936]]) Scenes.actor(scene, id, [x,y,2]);
+    // 1106 tick 6533 (instance E level 2), the same tiles as 1695.
+    for (const [id, x, y] of [[PATZI,1446,2934],[ADALA,1446,2933],[CONSTANTINIUS,1446,2931],[COZYAC,1442,2929],[XOCOTLA,1444,2928],[PAVO,1442,2931],[STRADIUS,1442,2933],[HUTZA,1442,2935]]) Scenes.actor(scene, id, [x,y,2]);
   }
 
   function openStage(player) {
     if (Scenes.get(player)?.name === 'doti-stage') return;
     const scene = Scenes.open(player, 'doti-stage', [[1430, 1485, 2915, 2947, 0]]);
-    for (const [id,x,y] of [[CONSTANTINIUS,1458,2932],[COZYAC,1457,2930],[PAVO,1457,2934],[PATZI,1459,2935],[STRADIUS,1472,2925],[HUTZA,1473,2925]]) Scenes.actor(scene, id, [x,y]);
+    // 1106 tick 6889 (instance H): the audience, Stradius by the wings, and Hutza (13836, "Leave")
+    // at the stage door facing south.
+    for (const [id,x,y] of [[CONSTANTINIUS,1459,2938],[COZYAC,1458,2926],[PAVO,1457,2939],[XOCOTLA,1457,2932],[PATZI,1459,2929],[STRADIUS,1472,2925]]) Scenes.actor(scene, id, [x,y]);
+    Scenes.actor(scene, HUTZA_2, [1472, 2928], [1472, 2927]);
     syncSpawns(player);
   }
 
@@ -1245,14 +1382,49 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     return Scenes.get(player)?.name === 'doti-stage' ? stageCombat : null;
   }
 
+  /**
+   * One scripted exchange (1106 ticks 6903-6937): the swing and the target's block, the fixed
+   * "other" hitsplat a tick later, then Naiatli runs to her next mark. Clodius first walks up to the
+   * player (1106 tick 6919). No combat formula, no XP.
+   */
   function stageStrike(player, damage, value, destination, clodius = false) {
     const npc = trackedNpcs.get(player)?.get(clodius ? 'clodius' : 'naiatli');
     if (!npc) return;
-    player.performAnimation(new Animation(390));
-    npc.showHitsplat?.(damage, { mine: 17, others: 17 });
+    if (clodius && destination) npc.getMovementQueue().addSteps(new Location(...destination, 0));
+    player.setPositionToFace(npc.getLocation());
+    player.performAnimation(new Animation(STAGE_SWING_SEQ));
+    npc.performAnimation(new Animation(STAGE_BLOCK_SEQ));
+    player.getPacketSender().sendSound(STAGE_SWING_SOUND, 1, 0);
     setFinalFight(player, value);
-    if (destination) npc.getMovementQueue().addSteps(new Location(...destination, 0));
-    else if (!clodius) npc.performAnimation(new Animation(836));
+    Scenes.later(player, 1, () => {
+      if (!npc.isRegistered?.()) return;
+      npc.showHitsplat?.(damage, { mine: 17, others: 17 });
+      player.getPacketSender().sendSound(STAGE_HIT_SOUND, 1, 0);
+      if (destination && !clodius) npc.getMovementQueue().addSteps(new Location(...destination, 0));
+    });
+  }
+
+  /** "And so I take my leave from this mortal coil!": Naiatli falls on the stage (1106 tick 6940). */
+  function fallNaiatli(player) {
+    Scenes.later(player, FALL_DELAY, () => {
+      const npc = trackedNpcs.get(player)?.get('naiatli');
+      if (!npc?.isRegistered?.()) return;
+      npc.performAnimation(new Animation(STAGE_FALL_SEQ));
+      player.getPacketSender().sendSound(STAGE_FALL_SOUND, 1, 0);
+    });
+  }
+
+  /** The prop sword is wielded, not carried (1106 tick 6889: worn weapon 29911). */
+  function wieldPropSword(player) {
+    removeItems(player, PROP_SWORD);
+    const held = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
+    if (held?.getId?.() === PROP_SWORD) return;
+    // Nothing else should be in hand in the villa, but anything there goes to the pack, not away.
+    if (held?.getId?.() > 0 && held.getId() !== VILLA_TRAY) {
+      if (player.getInventory().getFreeSlots() < 1) return;
+      player.getInventory().add(new Item(held.getId(), held.getAmount(), Item.cloneMeta(held.meta)));
+    }
+    equip(player, Equipment.WEAPON_SLOT, PROP_SWORD);
   }
 
   // ==========================================================================
@@ -1273,6 +1445,45 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     fadeMove(player, () => { if (stageOf(player) < STAGE_ENTERED) quest.setStage(player, STAGE_ENTERED); player.moveTo(INSIDE_PARTY); });
   }
 
+  /** Everything the villa issues: it all stays behind when the held gear comes back (1106 tick 6955). */
+  const VILLA_ONLY_ITEMS = new Set([
+    UNIFORM_TOP_VILLA, UNIFORM_BOTTOM_VILLA, VILLA_TRAY, PROP_SWORD, CASE_FILE, ...MASKS, ...EVIDENCE_ITEMS,
+  ]);
+
+  /**
+   * The case closed, the Head Butler's hold comes straight back: the villa outfit, mask, sword and
+   * case file go and the player's own inventory and equipment return as they were (1695 tick 7019).
+   * Anything else picked up inside joins the pack, or the floor when it is full.
+   */
+  function returnHeldGear(player) {
+    if (!ownGear(player)) return;
+    const extras = player.getInventory().getItems()
+      .filter(item => item?.getId?.() > 0 && item.getAmount() > 0 && !VILLA_ONLY_ITEMS.has(item.getId()))
+      .map(item => new Item(item.getId(), item.getAmount(), Item.cloneMeta(item.meta)));
+    swapGear(player, VILLA_GEAR_ATTRIBUTE, GEAR_ATTRIBUTE);
+    player.setAttribute(VILLA_GEAR_ATTRIBUTE, null);
+    for (const item of extras) {
+      if (player.getInventory().getAddableAmount(item) >= item.getAmount()) player.getInventory().add(item);
+      else api.getItemOnGroundManager().registerLocation(player, item, player.getLocation().clone());
+    }
+  }
+
+  /** The cellar crash (1106 ticks 6212-6215): the player starts, the jug spills, the glass breaks. */
+  function playWineScene(player) {
+    const sender = player.getPacketSender();
+    player.performAnimation(new Animation(WINE_PLAYER_SEQ));
+    sender.sendObjectAnimation(new GameObject(-1, WINE_LOC.tile.clone(), WINE_LOC.shape, WINE_LOC.rotation, null), new Animation(WINE_LOC_ANIM));
+    sender.sendGlobalGraphic(api.core.Graphic.delayed(WINE_MAP_ANIM, 90, 200), WINE_LOC.tile.clone());
+    Scenes.later(player, 2, () => sender.sendSound(WINE_SOUND, 1, 20));
+  }
+
+  /** A quest pickpocket that works: the lift, its sound and 10 Thieving XP (1106 ticks 6474-6498). */
+  function pickpocketEffects(player) {
+    player.performAnimation(new Animation(PICKPOCKET_SEQ));
+    player.getPacketSender().sendSound(PICKPOCKET_SOUND, 1, 10);
+    player.getSkillManager().addExperiences(Skill.THIEVING, PICKPOCKET_XP);
+  }
+
   function leaveVilla(player) {
     if (!ownGear(player)) return;
     fadeMove(player, () => {
@@ -1282,21 +1493,61 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     });
   }
 
+  function accusationActor(player, id) {
+    const scene = Scenes.get(player);
+    return scene?.name === 'doti-accusation' ? scene.actors.find(npc => npc?.getId?.() === id) ?? null : null;
+  }
+
+  function removeAccusationActor(player, id) {
+    const npc = accusationActor(player, id);
+    if (npc) Scenes.removeActor(Scenes.get(player), npc);
+  }
+
+  /** The onlookers take their op-less forms for the fight and back (1106 ticks 6639 and 6670). */
+  function setSpectators(player, watching) {
+    // NPC.getId reports the form while transformed, so a watcher is found by either id.
+    const forms = new Set(SPECTATOR_FORMS.values());
+    for (const npc of Scenes.get(player)?.actors ?? []) {
+      const id = npc?.getId?.();
+      if (watching && SPECTATOR_FORMS.has(id)) npc.setNpcTransformationId(SPECTATOR_FORMS.get(id));
+      else if (!watching && forms.has(id)) npc.setNpcTransformationId(-1);
+    }
+  }
+
+  function spectatorCall(player) {
+    if (Math.random() >= SPECTATOR_CHANCE) return;
+    const forms = new Set(SPECTATOR_FORMS.values());
+    const watchers = (Scenes.get(player)?.actors ?? []).filter(npc => forms.has(npc?.getId?.()));
+    const npc = watchers[Math.floor(Math.random() * watchers.length)];
+    npc?.forceChat(SPECTATOR_LINES[Math.floor(Math.random() * SPECTATOR_LINES.length)]);
+  }
+
+  /** Adala turns on the player where she stands (1106 tick 6638): her masked self steps aside for the fighter. */
   function startAdalaFight(player) {
     setFlag(player, "fight.active");
     setFlag(player, "fight.won", false);
     setFlag(player, "fight.lost", false);
     setFightOutcome(player, 0);
-    const npc = spawnTracked(player, "adala-boss", { id: ADALA_BOSS, tile: BOSS_TILE });
+    const masked = accusationActor(player, ADALA);
+    const tile = masked?.getLocation?.().clone() ?? BOSS_TILE;
+    removeAccusationActor(player, ADALA);
+    setSpectators(player, true);
+    const npc = spawnTracked(player, "adala-boss", { id: ADALA_BOSS, tile });
     if (npc) { npc.__dotiOwner = player; npc.getCombat().attack(player); }
   }
 
+  /** She yields and stays to be escorted away (1106 ticks 6667-6678); she never dies. */
   function finishFight(player, outcome) {
     if (!hasFlag(player, "fight.active")) return;
     setFlag(player, "fight.active", false);
     setFightOutcome(player, outcome);
     setFlag(player, outcome === FIGHT_WON ? "fight.won" : "fight.lost");
+    const fighter = trackedNpcs.get(player)?.get("adala-boss");
+    const tile = fighter?.getLocation?.().clone() ?? BOSS_TILE;
     removeTracked(player, "adala-boss");
+    const scene = Scenes.get(player);
+    if (scene?.name === 'doti-accusation' && !accusationActor(player, ADALA)) Scenes.actor(scene, ADALA, [tile.getX(), tile.getY(), tile.getZ()]);
+    setSpectators(player, false);
     player.getCombat().reset();
     if (stageOf(player) < 32) quest.setStage(player, 32);
     playVariant(player, ADALA_NOMASK, "the-accusation-fighting-adala");
@@ -1312,7 +1563,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function fightHit({ attacker, target }) {
     const player = target?.__dotiOwner ?? attacker?.__dotiOwner;
     if (!player || !hasFlag(player, 'fight.active')) return;
-    if (target?.__dotiOwner && target.getHitpoints() <= 10) finishFight(player, FIGHT_WON);
+    spectatorCall(player);
+    if (target?.__dotiOwner && target.getHitpoints() <= ADALA_YIELD_HP) finishFight(player, FIGHT_WON);
     else if (target === player && player.getHitpoints() <= 10) finishFight(player, FIGHT_LOST);
   }
 
@@ -1340,6 +1592,11 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       // rsprox 226/01695.txt:124649-124651: the hand-over's objectbox_double shows doti_flask (29925) and doti_letter (29926).
       JwtSTS: [DRINKING_FLASK, THREATENING_NOTE], FTSXlx: [CHEST_KEY], '1XIQ80': [ICON],
     };
+    // 1106 ticks 6500-6507: inspecting each piece of evidence shows it in an item box (193).
+    const inspectBoxes = {
+      RLaYIv: [WINE_LABELS], oaeiGo: [THREATENING_NOTE], '8zP_Pi': [DRINKING_FLASK], bnEZRK: [SHIPPING_CONTRACT],
+    };
+    if (inspectBoxes[stepId]) { event.handled = true; event.box = { items: inspectBoxes[stepId] }; return; }
     if (boxes[stepId]) { event.handled = true; event.box = { items: boxes[stepId] }; }
     if (boxes[stepId]?.some(id => EVIDENCE_ITEMS.includes(id)) && stepId !== 'JwtSTS' && player.getInventory().getFreeSlots() < 1) {
       event.handled = true; event.end = true; player.sendMessage('You need some free inventory space.'); return;
@@ -1357,23 +1614,29 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
           () => playVariant(player, PATZI, UNIFORM_TALK_WITH, steps => steps.slice(6)));
         return;
       case "wNdlW9":
+        if (!hasFlag(player, "wine")) playWineScene(player);
+        event.box = { items: [BROKEN_GLASS], delayTicks: BOX_DELAY_WINE };
         setFlag(player, "wine");
         if (stageOf(player) === STAGE_WINE_INVESTIGATED) quest.setStage(player, STAGE_BODY_FOUND);
         syncSpawns(player);
         return;
       case "5z2Lhi":
+        pickpocketEffects(player);
         addItem(player, WINE_LABELS);
         setFlag(player, "pickpocket.adala");
         return;
       case "SsD2Fw":
+        pickpocketEffects(player);
         addItem(player, THREATENING_NOTE);
         setFlag(player, "pickpocket.cozyac");
         return;
       case "Adb65_":
+        pickpocketEffects(player);
         addItem(player, DRINKING_FLASK);
         setFlag(player, "pickpocket.pavo");
         return;
       case "XXxTM6":
+        pickpocketEffects(player);
         addItem(player, SHIPPING_CONTRACT);
         setFlag(player, "pickpocket.xocotla");
         return;
@@ -1386,18 +1649,34 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         return;
       }
       case "BpumsX":
+        // 1106 tick 6804: an item box (193) with the stained costume (29916).
+        event.handled = true;
+        event.box = { items: [UNIFORM_TOP] };
         setFlag(player, "backstage.clothing");
         maybeBackstageStage(player);
         return;
       case "SAM47H":
+        // 1106 tick 6794: an item box (193) with poison (273).
+        event.handled = true;
+        event.box = { items: [ItemIdentifiers.POISON] };
         setFlag(player, "backstage.poison");
         maybeBackstageStage(player);
         return;
       case "nSxoFv":
+        // 1106 tick 6799: a message box (229).
+        event.handled = true;
+        event.box = { statement: true };
         setFlag(player, "backstage.bookshelf");
         maybeBackstageStage(player);
         return;
+      case "63uQ2F":
+        // 1106 tick 6368: "You inspect the body..." is a message box (229), not a chat line.
+        event.handled = true;
+        event.box = { statement: true };
+        return;
       case "_txlA4":
+        event.handled = true;
+        event.box = { statement: true };
         setFlag(player, "body");
         maybeClueStage(player);
         return;
@@ -1444,52 +1723,66 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         leaveVilla(player);
         return;
       case "GTGWOB":
-        event.handled = true;
-        if (stageOf(player) < STAGE_ARRESTED) quest.setStage(player, STAGE_ARRESTED);
-        fadeMove(player, () => player.moveTo(ROOM_INSIDE));
+        // 1106 tick 6240: the arrest takes the tray out of the player's hands.
+        fadeStep(event, () => {
+          if (stageOf(player) < STAGE_ARRESTED) quest.setStage(player, STAGE_ARRESTED);
+          unequip(player, VILLA_TRAY);
+          player.moveTo(ROOM_INSIDE);
+        });
         return;
       case "YgkOvV":
-        event.handled = true;
-        if (!hasItem(player, CASE_FILE)) addItem(player, CASE_FILE);
-        if (stageOf(player) < STAGE_CELLAR_DONE) quest.setStage(player, STAGE_CELLAR_DONE);
-        fadeMove(player, () => player.moveTo(ROOM_OUTSIDE));
+        // 1106 tick 6296 (1695 tick 6272): the case file comes in a fade that moves only the guards.
+        fadeStep(event, () => {
+          if (!hasItem(player, CASE_FILE)) addItem(player, CASE_FILE);
+          if (stageOf(player) < STAGE_CELLAR_DONE) quest.setStage(player, STAGE_CELLAR_DONE);
+        });
         return;
       case "saoG_F":
-        event.handled = true;
-        if (stageOf(player) < STAGE_ACCUSATIONS) quest.setStage(player, STAGE_ACCUSATIONS);
-        player.moveTo(TOP_FLOOR);
-        openAccusation(player);
+        fadeStep(event, () => {
+          if (stageOf(player) < STAGE_ACCUSATIONS) quest.setStage(player, STAGE_ACCUSATIONS);
+          player.moveTo(TOP_FLOOR);
+          openAccusation(player);
+        });
         return;
       case "fAjuOG":
         event.handled = true;
         startAdalaFight(player);
         return;
       case "k5CJTB":
-        removeTracked(player, "adala-boss");
-        event.handled = true;
-        if (stageOf(player) < STAGE_ADALA_GONE) quest.setStage(player, STAGE_ADALA_GONE);
+        // "Adala is escorted away." shows through the fade (1106 ticks 6675-6679).
+        event.box = { statement: true, holdTicks: FADE_BOX_HOLD };
+        fadeMove(player, () => {
+          removeTracked(player, "adala-boss");
+          removeAccusationActor(player, ADALA);
+          if (stageOf(player) < STAGE_ADALA_GONE) quest.setStage(player, STAGE_ADALA_GONE);
+        });
         return;
       case "QJgNYI":
-        if (stageOf(player) < STAGE_ACCUSATION_DONE) quest.setStage(player, STAGE_ACCUSATION_DONE);
-        Scenes.end(player, false);
+        event.box = { statement: true, holdTicks: FADE_BOX_HOLD };
+        fadeMove(player, () => {
+          if (stageOf(player) < STAGE_ACCUSATION_DONE) quest.setStage(player, STAGE_ACCUSATION_DONE);
+          Scenes.end(player, false);
+        });
         return;
       case '33aVQJ':
         event.handled = true; stageStrike(player, 3, 1, [1470, 2936]); player.setAttribute(flagKey('fight.step'), 1); return;
       case '-7LlHY':
-        event.handled = true; stageStrike(player, 5, 3, null, true); return;
+        event.handled = true; stageStrike(player, 5, 3, CLODIUS_ENGAGE, true); return;
       case 'Ek_VQn':
         event.handled = true; stageStrike(player, 8, 4, [1472, 2931]); player.setAttribute(flagKey('fight.step'), 3); return;
       case '_5FOD1': case 'PZ_3g5':
         event.handled = true; return;
       case "lPk2UZ":
-        event.handled = true;
-        if (stageOf(player) < 40) { event.end = true; return; }
-        if (!hasItem(player, PROP_SWORD)) addItem(player, PROP_SWORD);
-        if (stageOf(player) < STAGE_ON_STAGE) quest.setStage(player, STAGE_ON_STAGE);
-        setFlag(player, "on.stage");
-        player.setAttribute(flagKey("fight.step"), 0);
-        openStage(player);
-        player.moveTo(new Location(1472, 2929, 0));
+        if (stageOf(player) < 40) { event.handled = true; event.end = true; return; }
+        // 1106 ticks 6886-6889: the fade to the stage, which hands the player the prop sword to wield.
+        fadeStep(event, () => {
+          if (stageOf(player) < STAGE_ON_STAGE) quest.setStage(player, STAGE_ON_STAGE);
+          setFlag(player, "on.stage");
+          player.setAttribute(flagKey("fight.step"), 0);
+          wieldPropSword(player);
+          openStage(player);
+          player.moveTo(STAGE_TILE);
+        });
         return;
       case "FuqU1o":
         event.handled = true;
@@ -1500,21 +1793,25 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       case "-y3JVZ":
         event.handled = true;
         setFlag(player, "on.stage");
+        wieldPropSword(player);
         player.moveTo(STAGE_LANDING);
         return;
       case "SWcdkt":
         event.handled = true;
         stageStrike(player, 4, 5, null);
+        fallNaiatli(player);
         return;
       case "wdaiPu":
-        event.handled = true;
-        setFlag(player, "on.stage", false);
-        removeTracked(player, "naiatli");
-        removeTracked(player, "clodius");
-        removeItems(player, PROP_SWORD);
-        Scenes.end(player, false);
-        player.moveTo(FINAL_VILLA);
-        if (stageOf(player) < STAGE_CASE_CLOSED) quest.setStage(player, STAGE_CASE_CLOSED);
+        // 1106 ticks 6952-6955: the fade back into the villa, where the held gear comes back.
+        fadeStep(event, () => {
+          setFlag(player, "on.stage", false);
+          removeTracked(player, "naiatli");
+          removeTracked(player, "clodius");
+          Scenes.end(player, false);
+          player.moveTo(FINAL_VILLA);
+          if (stageOf(player) < STAGE_CASE_CLOSED) quest.setStage(player, STAGE_CASE_CLOSED);
+          returnHeldGear(player);
+        });
         return;
       case "-1VVkQ":
         removeItems(player, ICON);
@@ -1593,7 +1890,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       player.getLocation().getY() <= 2977;
     event.handled = true;
     if (inside) {
-      player.moveTo(WINDOW_OUTSIDE);
+      squeezeThroughWindow(player, WINDOW_OUTSIDE, () => player.sendMessage(WINDOW_MESSAGE));
       return;
     }
     if (wanderingGuardNear(player)) {
@@ -1604,8 +1901,15 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       );
       return;
     }
-    player.moveTo(WINDOW_INSIDE);
-    playVariant(player, PATZI, "getting-a-uniform-sneaking-in");
+    squeezeThroughWindow(player, WINDOW_INSIDE, () => playVariant(player, PATZI, "getting-a-uniform-sneaking-in"));
+  }
+
+  /** 1106 ticks 6009-6010 and 6024-6025: the squeeze, then the move and its line a tick later, both ways. */
+  function squeezeThroughWindow(player, destination, then) {
+    player.getMovementQueue().reset();
+    player.performAnimation(new Animation(WINDOW_SEQ));
+    player.getPacketSender().sendSound(WINDOW_SOUND, 1, 0);
+    Scenes.later(player, 1, () => { player.moveTo(destination); then(); });
   }
 
   function handleWardrobe(event) {
@@ -1635,7 +1939,32 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     // (55379's transform table), so entering the cellar is the "in the cellar"
     // checkpoint (Quest Helper's getWineStep sits on 18 too).
     if (stage < STAGE_WINE_INVESTIGATED) quest.setStage(player, STAGE_WINE_INVESTIGATED);
-    player.moveTo(CELLAR_INSIDE);
+    fadeMove(player, () => player.moveTo(CELLAR_INSIDE), null, { changeTick: LOC_FADE_TICKS });
+  }
+
+  /** The cellar stairs keep the player below until the wine and the crash are dealt with (Wiki transcript). */
+  function handleCellarStairs(event) {
+    const { player } = event;
+    const stage = stageOf(player);
+    event.handled = true;
+    if (stage === STAGE_WINE_INVESTIGATED && !hasFlag(player, "wine")) {
+      playVariant(player, STRADIUS, "inside-villa-lucens-attempting-to-climb-the-stairs-before-investigating-the-wine");
+      return;
+    }
+    if (stage === STAGE_BODY_FOUND) {
+      playVariant(player, STRADIUS, "inside-villa-lucens-attempting-to-climb-the-stairs-after-investigating-the-wine");
+      return;
+    }
+    fadeMove(player, () => player.moveTo(CELLAR_STAIR_OUT), null, { changeTick: LOC_FADE_TICKS });
+  }
+
+  /** The villa's upper floors are off limits until the guards take everyone up (Wiki transcript). */
+  function handleVillaStaircase(event) {
+    const { player } = event;
+    const stage = stageOf(player);
+    if (quest.isComplete(player) || stage < STAGE_ENTERED || stage >= STAGE_ACCUSATIONS) return;
+    event.handled = true;
+    playVariant(player, STRADIUS, "inside-villa-lucens-attempting-to-enter-the-floornumber-uk-2");
   }
 
   function handleAntiqueWine(event) {
@@ -1670,12 +1999,23 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       return;
     }
     event.handled = true;
+    const here = player.getLocation();
+    // 54720 is climbed eastward from 1468,2918 and 54721 back west; 54722 runs north-south.
+    let destination, dir, loops;
     if (objectId === LOOSE_ROCKS_DOWN) {
-      player.moveTo(ROCK_SECOND_TOP);
-      return;
+      const north = here.getY() < 2923;
+      destination = [1474, north ? 2924 : 2922]; dir = north ? "south" : "north"; loops = 2;
+    } else {
+      const east = objectId === LOOSE_ROCKS_FIRST;
+      destination = [east ? 1471 : 1468, 2918]; dir = east ? "east" : "west"; loops = 3;
+      // Live sets the theatre stage when the player reaches the rocks (1106 tick 6752).
+      if (east && stage < STAGE_THEATRE) quest.setStage(player, STAGE_THEATRE);
     }
-    if (stage < STAGE_THEATRE) quest.setStage(player, STAGE_THEATRE);
-    player.moveTo(ROCK_FIRST_TOP);
+    const ticks = loops === 3 ? 2 : 1;
+    ObstacleRunner.run({ player }, [
+      { sound: ROCKS_SOUND, loops, delay: 5 },
+      { move: destination, anim: ROCKS_SEQ, speed: [0, ticks * 30], dir, ticks },
+    ], { agility: true });
   }
 
   function handleCrate(event) {
@@ -1683,7 +2023,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     const stage = stageOf(player);
     if (stage < STAGE_THEATRE_GUARDS || stage >= STAGE_NAIATLI_ACCUSED) return;
     event.handled = true;
-    if (hasFlag(player, "backstage.bookshelf") && hasFlag(player, "backstage.clothing")) {
+    // 1106 tick 6793 and 1695 tick 6844 both search the crate first, straight after the Costumer's
+    // talk, and find the poison: "other clues" can only mean that talk, not the bookshelf and rack.
+    if (stage >= STAGE_COSTUMER_MET) {
       playVariant(player, COSTUMER, "the-backstage-searching-the-crate-after-investigating-other-clues");
       return;
     }
@@ -1702,7 +2044,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       );
       return;
     }
-    player.moveTo(BACKSTAGE_INSIDE);
+    fadeMove(player, () => player.moveTo(BACKSTAGE_INSIDE), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The clicked loc's tile: event.location for real clicks, the object's location in tests. */
@@ -1732,18 +2074,38 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     const x = tile?.getX() ?? GUEST_ENTRYWAY_TILE.getX();
     const y = tile?.getY() ?? GUEST_ENTRYWAY_TILE.getY();
     const z = tile?.getZ() ?? GUEST_ENTRYWAY_TILE.getZ();
-    // The guest entrance is guarded from the moment the quest starts (the party uses the
-    // staff entrance); the stage-side entryway is a plain pass-through and must keep working.
-    if (x === GUEST_ENTRYWAY_TILE.getX() && y === GUEST_ENTRYWAY_TILE.getY()
-        && stageOf(player) >= STAGE_STARTED && !quest.isComplete(player)) {
-      event.handled = true;
-      playVariant(player, VILLA_GUARD, "getting-inside-the-villa-attempting-to-enter-through-the-guest-entrance");
-      return;
-    }
-    event.handled = true;
     const source = event.sourceLocation ?? player.getLocation();
     const sourceX = source.x ?? source.getX?.() ?? player.getLocation().getX();
+    const stage = stageOf(player);
+    const refuse = variant => { event.handled = true; playVariant(player, VILLA_GUARD, variant); };
+    // The Villa Guards hold both entryways while the quest is under way (Wiki transcript); before
+    // and after it, each is a plain two-tile pass-through (1106 ticks 6983-7088).
+    if (stage >= STAGE_ON_STAGE && stage < STAGE_CASE_CLOSED) {
+      return refuse("the-stage-attempting-to-go-through-the-guest-entryway");
+    }
+    if (x === GUEST_ENTRYWAY_TILE.getX() && y === GUEST_ENTRYWAY_TILE.getY()
+        && stage >= STAGE_STARTED && !quest.isComplete(player)) {
+      return refuse(sourceX > x && stage >= STAGE_ENTERED
+        ? "getting-inside-the-villa-exiting-via-guest-entrance"
+        : "getting-inside-the-villa-attempting-to-enter-through-the-guest-entrance");
+    }
+    if (x === THEATRE_ENTRYWAY_X && sourceX < x && !quest.isComplete(player)
+        && stage >= STAGE_ENTERED && stage < STAGE_ON_STAGE) {
+      return refuse("inside-villa-lucens-attempting-to-enter-the-theatre");
+    }
+    event.handled = true;
     player.moveTo(new Location(sourceX <= x ? x + 1 : x - 1, y, z));
+  }
+
+  function passInterrogationDoor(event) {
+    const { player } = event;
+    const tile = objectTile(event);
+    if (!tile) return;
+    const here = player.getLocation();
+    if (Math.abs(here.getX() - tile.getX()) > 1 || Math.abs(here.getY() - tile.getY()) > 1) return;
+    event.handled = true;
+    const inside = here.getY() <= tile.getY();
+    player.moveTo(new Location(tile.getX(), inside ? tile.getY() + 1 : tile.getY(), tile.getZ()));
   }
 
   function handleFancyChest(event) {
@@ -1805,13 +2167,13 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       case BROKEN_STOOL:
         return handleClueObject(event, { flag: "clue.stool", variant: "the-investigation-investigating-broken-stool" });
       case CELLAR_STAIR_EXIT_VILLA:
-        event.handled = true;
-        player.moveTo(CELLAR_STAIR_OUT);
-        return;
+        return handleCellarStairs(event);
       case CELLAR_STAIR_EXIT_BACKSTAGE:
         event.handled = true;
-        player.moveTo(THEATRE_OUTSIDE);
+        fadeMove(player, () => player.moveTo(THEATRE_OUTSIDE), null, { changeTick: LOC_FADE_TICKS });
         return;
+      case VILLA_STAIRCASE_UP:
+        return handleVillaStaircase(event);
       case COSTUME_RACK:
         if (stageOf(player) < STAGE_THEATRE_GUARDS || stageOf(player) >= STAGE_NAIATLI_ACCUSED) return;
         event.handled = true;
@@ -1850,8 +2212,11 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         if (stageOf(player) === STAGE_ARRESTED) {
           event.handled = true;
           playVariant(player, HUTZA_2, "inside-villa-lucens-attempting-to-open-the-room-s-door-before-finishing-the-conversation");
+          return;
         }
-        return;
+        // 1106 ticks 6296-6308: after the questioning the player walks out of the room on foot.
+        // The live room is an instance with the doorway clear; the world door stays shut, so step through it.
+        return passInterrogationDoor(event);
       default:
         return;
     }
@@ -2076,11 +2441,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       { skillId: Skill.AGILITY.getIndex(), amount: 7500, label: "Agility" },
       { skillId: Skill.CRAFTING.getIndex(), amount: 5000, label: "Crafting" },
     ],
-    otherRewards: [
-      "A costume needle from the costumer",
-      "The masks and butler's tray from the Head Butler",
-      "The North Aldarin teleport on the Pendant of Ates",
-    ],
+    // The scroll's own lines (1106 tick 6964, interface 153).
+    otherRewards: ["Ability to use a Costume", "Needle"],
     buildJournal,
     onReward: grantReward,
   });
@@ -2089,6 +2451,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(handleItemAction);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:menu", costumerMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);

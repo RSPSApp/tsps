@@ -10206,6 +10206,7 @@
         "the-various-favours-are-asked-dealing-with-hammerspike-talking-to-hammerspike",
         "the-various-favours-are-asked-dealing-with-hammerspike-returning-to-hammerspike-without-completing-the-favour",
         "heading-back-to-complete-the-favours-hammerspike-reporting-to-hammerspike",
+        "heading-back-to-complete-the-favours-hammerspike-after-he-changes-his-mind",
         "heading-back-to-complete-the-favours-hammerspike-after-defeating-his-men"
       ]
     }
@@ -10271,6 +10272,7 @@
         "heading-back-to-complete-the-favours-farsight-after-freeing-petra",
         "heading-back-to-complete-the-favours-farsight-before-fixing-the-weather-vane",
         "heading-back-to-complete-the-favours-farsight-weather-vane-talking-to-farsight-after-retrieving-the-parts",
+        "heading-back-to-complete-the-favours-farsight-weather-vane-talking-to-farsight-after-losing-the-parts",
         "heading-back-to-complete-the-favours-farsight-after-repairing-the-weather-vane",
         "heading-back-to-complete-the-favours-farsight-with-the-weather-report",
         "heading-back-to-complete-the-favours-farsight-after-losing-the-weather-report"
@@ -21350,7 +21352,8 @@
         "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-any-pigeon-cages",
         "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-enough-pigeon-cages",
         "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-with-enough-pigeon-cages",
-        "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-some-of-the-chicken-cages"
+        "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-some-of-the-chicken-cages",
+        "heading-back-to-complete-the-favours-horkiv-with-all-the-chicken-cages"
       ]
     }
   ],
@@ -34941,6 +34944,7 @@
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-without-completing-the-favour",
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-after-losing-the-blunt-axe",
         "heading-back-to-complete-the-favours-jungle-forester-with-the-sharpened-axe",
+        "heading-back-to-complete-the-favours-jungle-forester-with-the-red-mahogany",
         "heading-back-to-complete-the-favours-jungle-forester-losing-the-red-mahogany-logs"
       ]
     }
@@ -34973,6 +34977,7 @@
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-without-completing-the-favour",
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-after-losing-the-blunt-axe",
         "heading-back-to-complete-the-favours-jungle-forester-with-the-sharpened-axe",
+        "heading-back-to-complete-the-favours-jungle-forester-with-the-red-mahogany",
         "heading-back-to-complete-the-favours-jungle-forester-losing-the-red-mahogany-logs"
       ]
     }

@@ -1618,6 +1618,8 @@ function attach(api) {
     api.onItemOnItem(itemOnItem);
     api.onNpcInteraction(npcInteraction);
     api.onCustomEvent("npc-dialogue:action", Tithe.titheDialogueAction);
+    api.onCustomEvent("npc-dialogue:action", Services.leprechaunDialogueAction);
+    api.onNpcDialogueCondition(Services.leprechaunDialogueCondition);
     api.onItemOnNpc(itemOnNpc);
     api.onItemAction(Services.farmingItemAction);
     api.onItemAction(Guild.rewardItem);

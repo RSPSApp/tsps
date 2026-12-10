@@ -276,9 +276,10 @@ test("Blood Forfeit: the dragon loses 10% of its hitpoints a tick after launch, 
 
 test("Life Leech: up to 40 through Protect from Missiles, 2 ticks after launch, the dragon healed by it on the tick it shoots", (t) => {
   always(t, Specials.Attack.BOLT);
-  const f = fight(t, RUNE_FIGHT);
-  f.keep.hitpoints = 99;
+  const f = fight(t, { ...RUNE_FIGHT, hitpoints: 30 });
+  f.keep.hitpoints = 0;
   sureHits.add(f.dragon);
+  t.mock.method(core.Misc, "randomInclusive", (_min, max) => max); // the leech rolls its 40
   core.PrayerHandler.activatePrayerPrayerId(f.p, core.PrayerHandler.PROTECT_FROM_MISSILES);
   f.dragon.setHitpoints(100);
   f.dragon.getCombat().attack(f.p);
@@ -299,25 +300,65 @@ test("Life Leech: up to 40 through Protect from Missiles, 2 ticks after launch, 
   assert.equal(hits.length, 1, JSON.stringify(hits));
   const [[tick, damage]] = hits;
   assert.equal(tick - launch, 2, "rec 1851 tick 111 -> 113");
-  assert.ok(damage <= 40, `Wiki: up to 40 (${damage})`);
-  assert.equal(healed, damage, "Wiki: heals for 100% of the damage; rec 1851: on the launch tick");
+  assert.equal(damage, 30, "a 40 roll, capped at the player's 30 hitpoints (Wiki max 40)");
+  assert.equal(healed, damage, "Wiki: heals for 100% of the damage dealt; rec 1851: on the launch tick");
 });
 
-test("ranged lands 3 ticks after launch and magic at its flight time, each within the Wiki's max for the style", (t) => {
-  for (const [fightAt, style, max] of [[ADAMANT_FIGHT, "ranged", 20], [ADAMANT_FIGHT, "magic", 20], [RUNE_FIGHT, "ranged", 31], [RUNE_FIGHT, "magic", 26]]) {
+test("each shot lands floor(end / 30) ticks after launch (isolated attacks in rec 579/1851), within the Wiki's max for the style", (t) => {
+  // rec 579, isolated attacks: dragonfire 54 ending at 56 hit at +1 (128), 66 at +2 (212), 116 at +3 (49); magic 165 at 56
+  // +1, 61-86 +2; ranged 27 at 90 +3 (326). Projectile.ticksToLand's ceil would be a tick late for all but ranged.
+  const ends = [];
+  const send = core.Projectile.prototype.sendProjectile;
+  t.mock.method(core.Projectile.prototype, "sendProjectile", function () {
+    ends.push([cycle(), this.getTiming().endCycleOffset]);
+    return send.call(this);
+  });
+  for (const [fightAt, style, max] of [
+    [ADAMANT_FIGHT, "ranged", 20], [ADAMANT_FIGHT, "magic", 20], [ADAMANT_FIGHT, "dragonfire", 50],
+    [RUNE_FIGHT, "ranged", 31], [RUNE_FIGHT, "magic", 26], [RUNE_FIGHT, "dragonfire", 50],
+  ]) {
     always(t, style);
     const f = fight(t, fightAt);
     sureHits.add(f.dragon);
+    ends.length = 0;
     f.dragon.getCombat().attack(f.p);
     f.turn(30);
     const attacks = f.log.attacks.map(([tick]) => tick);
     assert.ok(attacks.length >= 5, `control: it kept attacking (${attacks})`);
-    const delays = new Set(f.log.hits.map(([tick]) => tick - Math.max(...attacks.filter((a) => a < tick))));
-    const expected = style === "ranged" ? 3 : null;
-    if (expected) assert.deepEqual([...delays], [3], "rec 579/1851: end cycle 90 -> 3 ticks");
-    else for (const delay of delays) assert.ok(delay === 2 || delay === 3, `magic 46 + 5 a tile: ${[...delays]}`);
-    for (const [, damage] of f.log.hits) assert.ok(damage <= max, `${style} max ${max} (${damage})`);
+    assert.ok(f.log.hits.length >= 3, `control: hits landed (${style})`);
+    for (const [tick, damage] of f.log.hits) {
+      const launch = Math.max(...attacks.filter((a) => a < tick));
+      const end = ends.find(([at]) => at === launch)?.[1];
+      assert.ok(end, `control: the shot launched at ${launch} was sent`);
+      assert.equal(tick - launch, Math.floor(end / 30), `${style} ${fightAt.id}: end ${end}`);
+      assert.ok(damage <= max, `${style} max ${max} (${damage})`);
+    }
   }
+});
+
+test("a dragon dead on its poison bolt's landing tick lands neither split (rec 579: 15 of 15)", (t) => {
+  always(t, Specials.Attack.TILE);
+  const f = fight(t, ADAMANT_FIGHT);
+  const launch = firstAttack(f);
+  f.dragon.getCombat().reset();
+  forced = Specials.Attack.MELEE;
+  f.turn(5);
+  f.dragon.setHitpoints(0);
+  f.turn(2);
+  assert.deepEqual(hitsFrom(f, launch + 1, launch + 7).map(([tick]) => tick - launch), [5], "the landing only; splits were due at +6 and +7");
+});
+
+test("Blood Forfeit's cost is 10% of the dragon's hitpoints when it is taken, so a dragon brought low in between survives it", (t) => {
+  always(t, Specials.Attack.BOLT);
+  const f = fight(t, ADAMANT_FIGHT);
+  firstAttack(f);
+  f.dragon.getCombat().reset();
+  forced = Specials.Attack.MELEE;
+  f.dragon.setHitpoints(9); // the player's hit, between the launch and the cost
+  f.turn();
+  assert.equal(f.dragon.getHitpoints(), 9, "floor(10% of 9) is 0: no cost");
+  assert.ok(f.dragon.isRegistered());
+  f.dragon.setHitpoints(50);
 });
 
 test("the mix: a quarter bites beside the body, none from range; the rest by the recorded shares", () => {

@@ -1,7 +1,7 @@
 {
   "meta": {
     "about": "Adamant and rune dragons' attacks beyond the bite and the breath (plugins/npcs/Specials.Dragons.js, docs/metallic-dragon-specials.md). Wiki (Adamant dragon, Rune dragon): melee, ranged, magic, dragonfire, and two specials each; the max hits come from npc-max-hits.json. Shapes, timings, tiles and the mix of attacks are from rsprox recordings 579 (adamant dragons, Lithkren Vault, rev 227) and 1851 (rune dragons, Lithkren Vault, rev 227).",
-    "projectiles": "Heights are as captured; the engine sends them four times over, so the code passes a quarter. `end` is the projectile's end cycle: `base` + `perTile` a tile from the launch tile, or fixed. A hit lands Projectile.ticksToLand(end) ticks later (rec 579/1851: 60 -> 2, 90 -> 3, 116 -> 4).",
+    "projectiles": "Heights are as captured; the engine sends them four times over, so the code passes a quarter. `end` is the projectile's end cycle: `base` + `perTile` a tile from the launch tile, or fixed. A hit lands floor(end / 30) ticks later (rec 579/1851, isolated attacks: 56 -> 1, 60 -> 2, 86 -> 2, 90 -> 3, 116 -> 3).",
     "mix": "Share of attacks by kind (recording player beside the dragon's body, or not). Beside it: melee 266 of 1103 (adamant), 125 of 496 (rune). The rest, from range (adamant 3851 attacks, rune 1275): dragonfire 1275/375, magic 1160/364, ranged with its bolt special 921/371, the tile special 493/165. Of the ranged shots, the bolt special was 420 of 921 (adamant) and 44 of 371 (rune).",
     "ids": "adamant_dragon 8030 and ds2_adamant_dragon 8090; rune_dragon 8031 and ds2_rune_dragon 8091 (the Wiki infobox ids). poh_rune_dragon 8027 is the house guardian and keeps the plain metallic attacks."
   },

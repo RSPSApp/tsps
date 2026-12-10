@@ -31,13 +31,15 @@ animations, projectiles, ground graphics, hits, spawns) and `scripts/rsprox-atta
 ## Every attack
 
 Every attack except the bite plays animation 81. A shot leaves one tile from the dragon's centre
-toward the player. Its hit lands `ceil(end cycle / 30)` ticks after launch.
+toward the player. Its hit lands `floor(end cycle / 30)` ticks after launch, the whole ticks in its end cycle: in
+isolated attacks, dragonfire ending at 56 hit a tick later, at 86 two, at 116 three. The engine's
+`Projectile.ticksToLand` rounds up, which would be a tick late for these.
 
 | Attack | Projectile, recorded | Lands |
 | --- | --- | --- |
-| Dragonfire | 54, start 51, end 36 + 10 a tile, with area sound 3749 | 2-4 ticks |
+| Dragonfire | 54, start 51, end 36 + 10 a tile, with area sound 3749 | 1-3 ticks |
 | Ranged | 27, start 51, end 90 | 3 ticks |
-| Magic | 165 (adamant) or 162 (rune), start 51, end 46 + 5 a tile. The impact (166 or 163) or the splash (85) is sent at launch, delayed to the landing, height 92 | 2-3 ticks |
+| Magic | 165 (adamant) or 162 (rune), start 51, end 46 + 5 a tile. The impact (166 or 163) or the splash (85) is sent at launch, delayed to the landing, height 92 | 1-2 ticks |
 | Blood Forfeit / Life Leech | 27, start 51, end 60, angle 5. Graphic 754 or 753 on the player, delayed 60 | 2 ticks |
 
 How often each attack is picked comes from the recordings. The Wiki gives no rate.
@@ -69,11 +71,13 @@ How often each attack is picked comes from the recordings. The Wiki gives no rat
 - Each hit is 14-25, or 4-8 under poison protection (Wiki), shown as a poison splat. It never
   poisons: unprotected at rec 579 tick 1244, the poison varp stays 0.
 - Moving three tiles from where it was aimed dodges all of it (Wiki).
-- A dragon that dies before the landing throws nothing (rec 579 tick 9477).
+- A dragon that dies before the landing throws nothing (rec 579 tick 9477). One that dies on the
+  landing tick lands neither split (15 of 15), and one that dies a tick later lands only the first
+  (26 of 26).
 
 **Blood Forfeit.**
-- The dragon loses 10% of its current hitpoints, rounded down, a tick after launch: 29 at full
-  295, recorded as a hit from another source.
+- The dragon loses 10% of its current hitpoints at that time, rounded down, a tick after
+  launch: 29 at full 295, recorded as a hit from another source. It can never kill the dragon.
 - The player takes 20% of their current hitpoints at the landing (Wiki), through Protect from
   Missiles.
 
@@ -97,7 +101,7 @@ How often each attack is picked comes from the recordings. The Wiki gives no rat
 **Life Leech.**
 - Rolls ranged accuracy, up to 40, through Protect from Missiles (Wiki).
 - The dragon heals by the damage, with heal splat 6, on the tick it shoots (rec 1851 tick 111).
-  The heal is capped at its maximum hitpoints.
+  The damage is capped at the player's hitpoints and the heal at the dragon's maximum.
 
 ## Where the sources differ
 
@@ -115,7 +119,12 @@ How often each attack is picked comes from the recordings. The Wiki gives no rat
 
 - The mix is the recordings' share while the player stood still. Changes with distance beyond
   "beside or not" are not modelled.
-- The specials hit only the player the dragon is attacking.
+- The poison and the sparks hit only the player the dragon is attacking. The Lithkren Vault is
+  multi-combat; whether they hit a bystander on the tile is not recorded (one player in both
+  recordings).
+- Shots already in flight from a dragon that dies are dropped by the engine (HitQueue needs a living
+  attacker). Live lands them (rec 579: a shot launched at t241 hit at t244, after the dragon died
+  at t242). This is engine behaviour shared by every NPC and is not changed here.
 - The sparks' path is a one-step chase. The recordings' few odd sideways steps are not
   reproduced.
 - Recorded on rev 227. The cache ids used here are unchanged in rev 242.

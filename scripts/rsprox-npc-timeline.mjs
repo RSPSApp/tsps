@@ -107,6 +107,7 @@ for (const line of lines) {
       tick.relevant = true;
     } else if (actor.kind === "npc" && actor.mine) {
       tick.events.push(`npchit ${actor.index}:${splat}:${value}`);
+      tick.relevant = true;
     }
     continue;
   }
@@ -138,6 +139,7 @@ for (const line of lines) {
   if (sound) {
     actor = null;
     tick.events.push(`sound ${sound[1]}@${sound[2]},${sound[3]}`);
+    tick.relevant = true;
     continue;
   }
   if (/^\[[a-z_0-9]+\]/.test(text) && !/^\[(face_|headbar|enabled_ops|details|appearance|say|tint)/.test(text)) {

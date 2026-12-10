@@ -18,8 +18,8 @@
  * after launch with its two splits on random tiles beside it 1 and 2 ticks later, each hitting
  * the 3x3 around it; the two sparks (NPC rune_dragon_electovortex) landing on a random tile within
  * 1 of the player 3 ticks after launch and on one exactly 2 away a tick later, chasing the player
- * a step a tick, hitting when within 1 tile, gone after 4 ticks; nothing lands or spawns once the
- * dragon is dead; the bolt specials' graphic on the player (754 Blood Forfeit, 753 Life Leech),
+ * a step a tick, hitting when within 1 tile, gone after 4 ticks; neither special lands or spawns
+ * anything once the dragon is dead; the bolt specials' graphic on the player (754 Blood Forfeit, 753 Life Leech),
  * the dragon's own Blood Forfeit hit a tick after launch and the leech's heal splat at launch.
  */
 const fs = require("fs");
@@ -124,6 +124,15 @@ function endCycle(shape, from, to) {
   return shape.end ?? shape.base + shape.perTile * chebyshev(from, to);
 }
 
+/**
+ * Ticks from launch to the hit: the whole ticks in its end cycle (rec 579/1851, isolated attacks:
+ * dragonfire end 56 -> 1, 86 -> 2, 116 -> 3; magic 56 -> 1, 61-86 -> 2; ranged 90 -> 3, the bolts
+ * 60 -> 2). Projectile.ticksToLand rounds up, a tick late for these.
+ */
+function landTicks(end) {
+  return Math.max(1, Math.floor(end / 30));
+}
+
 /** Sends a captured projectile shape; `lockon` is the target it follows, or null for a tile. */
 function sendShape(npc, shape, from, to, lockon, end = endCycle(shape, from, to)) {
   const { Projectile } = core();
@@ -173,10 +182,12 @@ function later(ticks, owner, execute) {
   });
 }
 
-/** Damage that no prayer or roll touches, with the given hitmask. */
-function damagePlayer(player, amount, mask) {
+/** Damage that no prayer or roll touches, with the given hitmask, from `source` (its killer, if it kills). */
+function damagePlayer(player, amount, mask, source) {
   if (!alive(player) || amount <= 0) return;
-  player.getCombat().getHitQueue().addPendingDamage([new (core().HitDamage)(amount, mask)]);
+  const hit = new (core().HitDamage)(amount, mask);
+  hit.setSource?.(source);
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
 function roll([min, max]) {
@@ -222,7 +233,8 @@ function poisonBolt(npc, player) {
     tile.splits.forEach((split, i) => {
       const to = beside[i];
       sendShape(npc, { ...tile.splitShape, start: split.start, end: split.end }, centre, to, null, split.end);
-      later(split.landTicks, npc, () => land(npc, player, to, tile));
+      // rec 579: a dragon dead on the landing tick lands neither split (15 of 15), dead a tick later only the first (26 of 26).
+      later(split.landTicks, npc, () => alive(npc) && land(npc, player, to, tile));
     });
   });
 }
@@ -232,7 +244,7 @@ function land(npc, player, at, tile) {
   areaSound(npc, tile.sound, at);
   if (!stillThere(npc, player) || chebyshev(player.getLocation(), at) > tile.reach) return;
   const damage = roll(poisonProtected(player) ? tile.protectedDamage : tile.damage);
-  damagePlayer(player, damage, core().HitMask.GREEN);
+  damagePlayer(player, damage, core().HitMask.GREEN, npc);
 }
 
 function shuffledNeighbours(centre) {
@@ -285,7 +297,7 @@ function spark(npc, player, at, tile) {
     const here = npcSpark.getLocation();
     areaSound(npc, tile.crackleSound, here);
     if (!stillThere(npcSpark, player) || chebyshev(player.getLocation(), here) > tile.spark.reach) return;
-    damagePlayer(player, roll(wearsInsulatedBoots(player) ? tile.insulatedDamage : tile.damage), core().HitMask.RED);
+    damagePlayer(player, roll(wearsInsulatedBoots(player) ? tile.insulatedDamage : tile.damage), core().HitMask.RED, npc);
   };
   strike();
   everyTick(tile.spark.lifeTicks, npcSpark, (tick) => {
@@ -302,7 +314,9 @@ function spark(npc, player, at, tile) {
 /**
  * A step toward a tile beside the player, not diagonal to them (rec 1851: sparks end on the
  * player's edges, and one that lands on the player steps off). Diagonal steps first, as NPCs
- * chase, when the tile is free. The spark's location changes now, so this tick's hit reads it.
+ * chase, when the tile is free. The step is only queued: the spark moves in its own NPC turn, after
+ * this tick's hit, which reads the tile it stood on (rec 1851: no hit on the 35 ticks a lone spark
+ * walked into reach).
  */
 function stepToward(npcSpark, player) {
   if (!stillThere(npcSpark, player)) return;
@@ -367,7 +381,8 @@ function createMethod(MetallicDragonCombatMethod) {
       if (!target?.isPlayer?.() && (this.attack === Attack.TILE || this.attack === Attack.BOLT)) this.attack = Attack.RANGED;
       if (this.attack === Attack.MELEE || this.attack === Attack.DRAGONFIRE) {
         this.useDragonfire = this.attack === Attack.DRAGONFIRE && target?.isPlayer?.() === true;
-        if (!this.useDragonfire) this.attack = Attack.MELEE;
+        // Breath is for players (Dragons.plugin.js); at an NPC out of reach it shoots instead.
+        if (this.attack === Attack.DRAGONFIRE && !this.useDragonfire) this.attack = beside ? Attack.MELEE : Attack.RANGED;
         this.currentAttackType = this.useDragonfire ? core().CombatType.MAGIC : core().CombatType.MELEE;
       } else {
         this.useDragonfire = false;
@@ -384,7 +399,7 @@ function createMethod(MetallicDragonCombatMethod) {
 
     dragonfireLandTicks(character, target) {
       const shape = data().dragonfire.projectile;
-      return core().Projectile.ticksToLand(endCycle(shape, launchTile(character, target.getLocation()), target.getLocation()));
+      return landTicks(endCycle(shape, launchTile(character, target.getLocation()), target.getLocation()));
     }
 
     start(character, target) {
@@ -404,7 +419,7 @@ function createMethod(MetallicDragonCombatMethod) {
       const shape = this.attack === Attack.MAGIC ? dragon.magic.projectile
         : this.attack === Attack.BOLT ? dragon.bolt.projectile : dragon.ranged.projectile;
       const end = sendShape(character, shape, from, to, target);
-      this.landTicks = core().Projectile.ticksToLand(end);
+      this.landTicks = landTicks(end);
       this.endCycle = end;
     }
 
@@ -432,9 +447,10 @@ function createMethod(MetallicDragonCombatMethod) {
         const hit = new (core().PendingHit)(character, target, this, { delay: this.landTicks, rollAccuracy: false });
         hit.setTotalDamage(Math.floor((target.getHitpoints?.() ?? 0) * bolt.targetPercent / 100));
         hit.markProtectionBypassed();
-        // rec 579: the dragon's own hit lands a tick after launch, 10% of its current hitpoints (29 of 295).
-        const cost = Math.floor((character.getHitpoints?.() ?? 0) * bolt.selfPercent / 100);
+        // rec 579: the dragon's own hit lands a tick after launch, 10% of its current hitpoints (29 of 295),
+        // taken then, so it can never kill it.
         later(1, character, () => {
+          const cost = Math.floor((character.getHitpoints?.() ?? 0) * bolt.selfPercent / 100);
           if (alive(character) && cost > 0) {
             character.getCombat().getHitQueue().addPendingDamage([new (core().HitDamage)(cost, core().HitMask.RED)]);
           }
@@ -443,7 +459,11 @@ function createMethod(MetallicDragonCombatMethod) {
       }
       const hit = new (core().PendingHit)(character, target, this, this.landTicks);
       const max = maxHitLabelled(character, bolt.label);
-      if (max !== null) hit.setTotalDamage(hit.isAccurate() ? core().Misc.randomInclusive(0, max) : 0);
+      // Capped at the player's hitpoints, as the roll would be: the heal is the damage dealt (Wiki).
+      if (max !== null) {
+        const rolled = hit.isAccurate() ? core().Misc.randomInclusive(0, max) : 0;
+        hit.setTotalDamage(Math.min(rolled, Math.max(0, target.getHitpoints?.() ?? rolled)));
+      }
       hit.markProtectionBypassed();
       // rec 1851 tick 111: the heal splat on the dragon on the tick it shoots.
       heal(character, hit.getTotalDamage(), bolt.healSplat);

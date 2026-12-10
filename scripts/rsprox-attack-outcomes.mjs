@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // For each NPC attack in an rsprox-npc-timeline.mjs output, what landed on the recording player:
 // groups attacks by (animation, projectile) and lists the hits and player spotanims on the tick the
-// projectile lands (start tick + ceil(end cycle / 30)), plus graphics on that tick, with the
+// projectile lands (start tick + floor(end cycle / 30), as recorded), plus graphics on that tick, with the
 // distribution of hit delays and damage.
 //
 //   node scripts/rsprox-npc-timeline.mjs rec.txt --npcs 8031 > tl.txt
@@ -28,7 +28,7 @@ for (const row of rows) {
   const ids = [...new Set(projs.map((p) => p.id))];
   if (ids.length > 1) continue;
   const key = `${attacks[0][1]}:${ids[0] ?? "-"}`;
-  const delay = projs.length ? Math.ceil(Math.max(...projs.map((p) => p.end)) / 30) : 1;
+  const delay = projs.length ? Math.max(1, Math.floor(Math.max(...projs.map((p) => p.end)) / 30)) : 1;
   const land = byTick.get(row.tick + delay);
   const hits = (land?.events ?? []).filter((e) => e.startsWith("hit ")).map((e) => e.slice(4));
   const spots = (land?.events ?? []).filter((e) => e.startsWith("spot me:")).map((e) => e.slice(8));

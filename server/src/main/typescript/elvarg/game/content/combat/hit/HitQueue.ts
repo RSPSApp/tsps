@@ -193,7 +193,15 @@ export class HitQueue {
             // A player who dealt it is recorded like a damage-map entry, so that leaving the world clears it (a miss or a
             // rebound is not in the damage map).
             const source = applied.getSource();
-            if (source && source !== this.character && source.isPlayer()) source.getCombat().noteRecordedIn(this.character.getCombat());
+            if (source && source !== this.character && source.isPlayer()) {
+                source.getCombat().noteRecordedIn(this.character.getCombat());
+                // The player personally landed this hit: their thrall fights this target while the
+                // hit is fresh (`ArceuusThralls.noteOwnerHit` ignores a player with no thrall). A
+                // thrall's own hit carries the owner as its source but is not the owner's, and must
+                // not re-arm the owner's engagement.
+                if (hit.getOrigin() !== "thrall" && this.character.isNpc())
+                    require("../magic/ArceuusThralls").ArceuusThralls.noteOwnerHit(source, this.character.getAsNpc());
+            }
         }
         if (applied.getHitmask() === HitMask.GREEN && applied.getDamage() > 0) this.poisonSplats++;
         hit.notifyApplied(applied.getHealthLost());

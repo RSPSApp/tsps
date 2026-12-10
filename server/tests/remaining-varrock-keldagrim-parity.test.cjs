@@ -2438,14 +2438,23 @@ test('Defender of Varrock library list, census, descendant, finale and single co
   // Recording tick 4208: the shield passed to Dimintheis answers with spotanim 2656 on him and sound 6847.
   p.items.set(I.SHIELD_OF_ARRAV, 1);
   p.moveTo(new core.Location(3280, 3402, 0));
+  // Through Talk-to, so the NPC talked to has to reach the dialogue's action for the spotanim.
   const dimintheisNpc = { graphics: [], performGraphic(graphic) { this.graphics.push(graphic.id); } };
-  h.emit('npc-dialogue:action', { player: p, npcId: N.DIMINTHEIS, stepId: 'eRxQvK', npc: dimintheisNpc });
+  p.manager.reset();
+  assert.equal(h.npcActions.get('Dimintheis')['Talk-to']({ player: p, npcId: N.DIMINTHEIS, npc: dimintheisNpc }), true);
+  for (let menus = 0; menus < 4 && h.quest.getStage(p) < 50; menus++) {
+    h.continueUntil(p, () => Boolean(p.prompt) || h.quest.getStage(p) >= 50);
+    if (!p.prompt) break;
+    h.choose(p, p.prompt.options.find(label => label.includes('zombie invasion')) ?? 'Other');
+  }
+  h.continueUntil(p, () => h.quest.getStage(p) >= 50);
   assert.equal(p.items.get(I.SHIELD_OF_ARRAV), 0, 'the shield is passed to Dimintheis');
   assert.equal(h.quest.getStage(p), 50);
   assert.deepEqual(dimintheisNpc.graphics, [2656], 'dov_dimintheis_receive_shield_spotanim on Dimintheis');
   assert.deepEqual(soundIds(p).filter(id => id === 6847), [6847]);
   h.action(p, N.DIMINTHEIS, 'eRxQvK');
   assert.equal(h.quest.getStage(p), 50, 'the step without its NPC (a replayed line) still stands');
+  p.manager.reset();
 
   // The army's end (4216-4284): a copy of the invaded palace, three cuts of lightning, six lines at the broken wall.
   startFinale(h, p);
@@ -2577,21 +2586,35 @@ test('Defender of Varrock first balcony left by a logout: the player is by the t
   assertReleased(h, p, 'at its end');
 });
 
-test('Defender of Varrock cutscene whose chat is closed gives the player back and plays again', (t) => {
+test('Defender of Varrock cutscene refuses to have its chat closed and plays on to its end', (t) => {
   const h = dov(t), p = h.player();
   const area = intoBase(h, p, 16);
   p.manager.reset();
   p.moveTo(area.sourceTile(3564, 4569, 0));
   h.object(p, DOV_BALCONY_1, 'Look-over');
   untilLine(h, p);
-  // Either the close is refused...
   const close = { player: p, handled: false };
   h.emit('interface:close', close);
-  if (!close.handled) p.manager.reset(); // ...or NetworkBuilder closes the chat, as it does for an unclaimed interface_close.
+  assert.equal(close.handled, true, 'Escape and the close button are claimed while a scene plays');
   h.tick(20);
-  const stillPlaying = Boolean(p.manager.getCurrent());
-  if (!stillPlaying) assertReleased(h, p, 'a scene with no line left to continue');
-  else assertHeld(h, p, 'a scene that kept its line');
+  assertHeld(h, p, 'the scene kept its line');
+  playScene(h, p);
+  assert.equal(h.quest.getStage(p), 18, 'and it still ends');
+  // Outside a scene the close is nobody's.
+  const free = { player: p, handled: false };
+  h.emit('interface:close', free);
+  assert.equal(free.handled, false);
+});
+
+test('Defender of Varrock gates open without mist once the quest is complete, and stay shut for a player without it', (t) => {
+  const h = dov(t), done = h.player(), never = h.player();
+  h.quest.setStage(done, 56);
+  assert.equal(h.quest.isComplete(done), true);
+  for (const gate of [DOV_GATE_1, DOV_GATE_2]) {
+    assert.equal(toggleGate(h, done, gate).handled, false, 'left to Doors (Wiki: no more mist after the quest)');
+    assert.equal(toggleGate(h, never, gate).handled, true, 'not started: refused');
+  }
+  assert.equal(done.manager.getCurrent(), undefined, 'and nothing is said');
 });
 
 test('Defender of Varrock Arrav scene cut short plays again from the first gate', (t) => {

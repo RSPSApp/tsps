@@ -54,9 +54,9 @@ and infinite hitpoints were on. Two `::tele`s were also needed after the start (
   - The gate's callback does nothing if a second toggle already started Arrav's scene.
   - `holdForScene` no longer swallows `setCutsceneInterface` errors.
 - **fixed** (#7614) Player reports after the rebuild, each against the recording:
-  - the trail clues play the inspect animation (5216) and answer 2 ticks later (ticks 268-270);
+  - the trail clues play the inspect animation (5216) and answer 2 ticks later (ticks 258-260 and 276-278);
   - the armoured zombies at the base's entry ladder were the real map's spawns: the copy has the
-    recording's 17 wanderers and, from 24, the 18 in formation below the second balcony;
+    recording's 17 wanderers and the 18 in formation below the second balcony (tick 429);
   - Elias runs with the player;
   - the base is multi-combat;
   - the first balcony, Arrav's gate and the second balcony have their actors, walks and camera;
@@ -74,7 +74,9 @@ and infinite hitpoints were on. Two `::tele`s were also needed after the start (
   - closing a cutscene's chat is refused, like a world click;
   - a death in the dream or the finale leaves the player where they respawned;
   - a finale cut short comes back at Dimintheis (3279,3404), who plays it again;
-  - a cancel of the player's tasks during a clue inspection doesn't leave Inspect dead.
+  - a cancel of the player's tasks during a clue inspection doesn't leave Inspect dead;
+  - Dimintheis's spotanim needed the NPC talked to passed into the dialogue (self-review);
+  - after the quest the gates open without mist, as the Wiki says.
 - **open** Captain Rovin finishes the quest from 50, so a finale left by logout can be skipped by
   walking to him. Main does the same.
 - **open** (#7614) Left to PR #7619, which covers them: Elias's refusal while a pet is out, the

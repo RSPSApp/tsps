@@ -672,9 +672,10 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     return loadTranscripts(api)?.[PAGE]?.variants?.[variant] ?? null;
   }
 
-  function play(player, npcId, variant, select) {
+  /** `npc`, the NPC talked to, reaches the dialogue's action events (Dimintheis's spotanim). */
+  function play(player, npcId, variant, select, npc = null) {
     dialogueContext.set(player, { npcId, variant });
-    return startTranscript(api, player, npcId, PAGE, variant, select);
+    return startTranscript(api, player, npcId, PAGE, variant, select, npc);
   }
 
   // ==========================================================================
@@ -1058,11 +1059,11 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (!questActive(player)) return false;
     const stage = stageOf(player);
     if (stage >= STAGE_CUTSCENE && stage < STAGE_COMPLETE) {
-      play(player, event.npcId, V_DIMINTHEIS_CUTSCENE);
+      play(player, event.npcId, V_DIMINTHEIS_CUTSCENE, undefined, event.npc);
       return true;
     }
     if (stage >= STAGE_DIMINTHEIS) {
-      play(player, event.npcId, V_DIMINTHEIS);
+      play(player, event.npcId, V_DIMINTHEIS, undefined, event.npc);
       return true;
     }
     return false;
@@ -1642,6 +1643,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
    * gate stays shut. Two ticks after the first gate first opens the screen fades for Arrav's scene.
    */
   function gateStaysShut(player, gate2) {
+    // Wiki: after the quest the gates are passed without more mist.
+    if (quest.isComplete(player)) return false;
     if (!questActive(player) || inCutscene(player)) return true;
     const stage = stageOf(player);
     if (gate2 ? stage < STAGE_SECOND_BOTTLES : stage < STAGE_FIRST_BOTTLES) {

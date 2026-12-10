@@ -45,7 +45,7 @@ function checkParamSpec(name, spec) {
  * `progress(server)`, for a script deployed as a routine, given the bot's sdk.server: true when the bot is getting somewhere
  * though it has not moved, gained or lost anything (in a fight, say), so the routine's stall check
  * leaves it running. `setup` is the account a deployed bot starts with (skills, items, bank, quests…), in the format of
- * plugins/bot-scripts/AccountSetup.BotScripts.js, or a function of the params that returns one (asked per
+ * plugins/accounts/setup/Setup.AccountSetup.js, or a function of the params that returns one (asked per
  * bot); a deployment's own setup is applied after it.
  *
  * A director (`next` in place of tasks, run or tick) plays other scripts one after another:

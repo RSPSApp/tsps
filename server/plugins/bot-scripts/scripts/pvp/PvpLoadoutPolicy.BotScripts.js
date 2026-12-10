@@ -324,7 +324,7 @@ function buildGeneratedKit(player, state) {
 }
 
 /**
- * A PvP kit as an account setup (AccountSetup.BotScripts), for a script's `setup`: its levels,
+ * A PvP kit as an account setup (accounts/setup/Setup.AccountSetup), for a script's `setup`: its levels,
  * worn gear, inventory and spellbook, rolled as a PvP bot's would be. `kitId` null draws a
  * members kit (any kit on a free world).
  */

@@ -27,7 +27,7 @@ const { TaskManager } = require(path.join(ROOT, "dist/game/task/TaskManager"));
 const { WeaponInterfaceManager } = require(path.join(ROOT, "dist/game/content/combat/WeaponInterfaceManager"));
 const { PlayerSDK } = require(path.join(ROOT, "plugins/player-sdk/Sdk.PlayerSdk"));
 const Runner = require(path.join(ROOT, "plugins/player-sdk/Runner.PlayerSdk"));
-const { planSetup, applySetup } = require(path.join(ROOT, "plugins/bot-scripts/AccountSetup.BotScripts"));
+const { planSetup, applySetup } = require(path.join(ROOT, "plugins/accounts/setup/Setup.AccountSetup"));
 
 const DEFAULT_MAX_TICKS = 500;
 let booted = null;
@@ -67,7 +67,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 /**
  * A fresh player in the world for one test, removed when the test ends.
  * setup: at [x, y, z?], seed (number), name, and any account setup field (skills, inventory,
- * equipment, bank, quests, spellbook… plugins/bot-scripts/AccountSetup.BotScripts.js), applied
+ * equipment, bank, quests, spellbook… plugins/accounts/setup/Setup.AccountSetup.js), applied
  * as a deployment applies it.
  */
 async function scenario(t, setup = {}) {

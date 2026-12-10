@@ -77,7 +77,7 @@ test("the bot-script runtime's SDK has sdk.server; a real player's never does", 
   assert.throws(() => humanSdk.server, /server bots/);
 });
 
-test("the MCP's SDKs (sdk:create, execute_code) cannot ask for sdk.server", () => {
+test("the MCP's client SDKs (sdk:create, the player tools) cannot ask for sdk.server", () => {
   const plugin = require("../plugins/player-sdk/PlayerSdk.plugin");
   // A stand-in object index: this fake server has no regions or cache to index.
   require("../plugins/player-sdk/ObjectIndex.PlayerSdk").setObjectIndex({});
@@ -98,9 +98,17 @@ test("the MCP's SDKs (sdk:create, execute_code) cannot ask for sdk.server", () =
   create(event);
   assert.throws(() => event.sdk.server, /sdk\.server is for bot scripts/);
 
-  // execute_code: the Runner makes its pair with createSdk({ username, execution }).
+  // A plain pair (no allowServer), as any other caller of createSdk gets.
   const { sdk } = plugin.createSdk({ username: "bot", execution: null });
   assert.throws(() => sdk.server, /sdk\.server is for bot scripts/);
+});
+
+test("code the agent MCP runs (execute_code, run_script) has sdk.server on any player", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const human = { isPlayerBot: () => false, getUsername: () => "human", getPacketSender: () => ({}) };
+  const sdk = new PlayerSDK({ core: fakeCore(human), username: "human", owner: human, allowServer: "any" });
+  assert.equal(typeof sdk.server.setup, "function");
+  assert.equal(typeof sdk.server.provide, "function");
 });
 
 test("sandboxed code sees neither sdk.server nor sdk.data", () => {

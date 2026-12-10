@@ -52,7 +52,10 @@ function announce(event) {
 
 function answerRun(event) {
   try {
-    event.execution = Runner.start({ ...event, createSdk });
+    // The agent MCP's own code (execute_code, interject) gets sdk.server on any player: the MCP
+    // can change any account anyway. A sandboxed run never sees it (Sandbox.PlayerSdk's API).
+    const mcp = event.origin === "mcp" && event.sandbox !== true;
+    event.execution = Runner.start({ ...event, createSdk: mcp ? (options) => createSdk({ ...options, allowServer: "any" }) : createSdk });
   } catch (error) {
     // Code that doesn't compile, say: the caller reports it (a hook's throw only reaches the log).
     event.error = error?.message ?? String(error);

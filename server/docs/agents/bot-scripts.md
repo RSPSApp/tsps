@@ -14,7 +14,7 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 | **Player SDK** | The only API a script may use. Three groups, below | `plugins/player-sdk`, reference in `plugins/player-sdk/API.md` |
 | `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
 | `actions.*` | Whole actions built on `sdk.*`: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }` | `PlayerActions.PlayerSdk.js` |
-| `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot-only: not available to `execute_code` | `Server.PlayerSdk.js` |
+| `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot scripts and code the agent MCP runs (`execute_code`, `run_script`), not a client or a sandbox; its account changes (`setup`, `provide`, `teleport`...) are the shared account actions in `plugins/accounts/setup/Actions.AccountSetup.js` | `Server.PlayerSdk.js` |
 | **Plan** | A named set of deployments that start and stop together | `Plans.BotScripts.js` |
 | **Bot** | A player nobody is logged in as, running a bot script | |
 

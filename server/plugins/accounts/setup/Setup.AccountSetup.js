@@ -33,19 +33,20 @@
 //   }
 //
 // Items are names or ids. Every part is checked before anything changes: a setup that cannot be
-// applied whole changes nothing.
+// applied whole changes nothing. Applying it is a list of calls to Actions.AccountSetup.js, the
+// account actions the ::commands and sdk.server use too.
 
+const Actions = require("./Actions.AccountSetup");
+
+const { GODMODES } = Actions;
 const ITEM_SECTIONS = ["inventory", "equipment", "bank"];
 const KNOWN = new Set(["skills", "inventory", "equipment", "bank", "quests", "spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy",
   "boosts", "running", "autoRetaliate", "skull", "attributes", "varps", "varbits", "replace", "location",
   "heal", "cure", "poison", "venom", "disease", "poisonImmunity", "godmode"]);
-const GODMODES = ["health", "prayer", "run", "runes", "special", "noclip", "invisible"];
 const POISON_SEVERITY_PER_DAMAGE = 5;
-const VENOM_FIRST_HIT = 6;
-const SKULL_SECONDS = 20 * 60;
 
 function itemByName(core, name) {
-  const Messages = require("../player-sdk/Messages.PlayerSdk");
+  const Messages = require("../../player-sdk/Messages.PlayerSdk");
   const id = Messages.itemIdByName(core, name);
   if (id == null) throw new Error(`No item named "${name}"`);
   return id;
@@ -69,7 +70,7 @@ function resolveItem(core, entry, where) {
 }
 
 function questsOf() {
-  return require("../quests/QuestRuntime").getRegisteredQuests();
+  return require("../../quests/QuestRuntime").getRegisteredQuests();
 }
 
 function findQuest(name) {
@@ -212,108 +213,38 @@ function planSetup(setup, core) {
   return plan;
 }
 
-function placeInventory(player, core, items) {
-  const inventory = player.getInventory();
-  for (const item of items.filter((entry) => entry.slot !== undefined)) inventory.setItem(item.slot, new core.Item(item.id, item.amount));
-  for (const item of items.filter((entry) => entry.slot === undefined)) {
-    const stackable = new core.Item(item.id).getDefinition().isStackable();
-    if (inventory.getFreeSlots() < (stackable ? 1 : item.amount)) throw new Error("inventory: not enough room");
-    inventory.add(new core.Item(item.id, item.amount), false);
-  }
-}
-
-/** Every level back to its real one, full run and special energy. */
-function heal(player, core) {
-  const skills = player.getSkillManager();
-  for (const skill of core.Skill.values()) skills.setCurrentLevel(skill, skills.getMaxLevel(skill), false);
-  player.setHitpoints?.(skills.getMaxLevel(core.Skill.HITPOINTS));
-  player.setRunEnergy(100);
-  player.setSpecialPercentage(100);
-  core.CombatSpecial?.updateBar?.(player);
-}
-
-/** No poison, venom, disease, freeze or stun. */
-function cure(player, core) {
-  player.setVenomed(false);
-  player.setPoisonDamage(0);
-  core.PluginManager.emitCustomEvent("disease:cure", { player });
-  for (const key of ["FREEZE", "STUN"]) player.getTimers().cancel(core.TimerKey[key]);
-}
-
-/** Applies a checked setup to a player in the world. */
+/** Applies a checked setup to a player in the world, one account action (Actions.AccountSetup) at a time. */
 function applySetup(player, setup, core) {
+  Actions.init(core);
   const plan = setup?.replace instanceof Set ? setup : planSetup(setup, core);
-  const skills = player.getSkillManager();
-  for (const { skill, xp, level } of plan.skills ?? []) {
-    skills.setExperiences(skill, xp, false).setMaxLevels(skill, level, false).setCurrentLevel(skill, level, false);
-    if (skill === core.Skill.HITPOINTS) player.setHitpoints?.(level);
-  }
-  if (plan.heal) heal(player, core);
-  if (plan.heal || plan.cure) cure(player, core);
-  if (plan.replace.has("inventory")) player.getInventory().resetItems();
-  if (plan.replace.has("equipment")) player.getEquipment().resetItems();
-  if (plan.replace.has("bank")) for (const bank of player.getBanks?.() ?? []) bank?.resetItems?.();
-  if (plan.inventory) placeInventory(player, core, plan.inventory);
-  for (const item of plan.equipment ?? []) player.getEquipment().setItem(item.slot, new core.Item(item.id, item.amount));
-  for (const item of plan.bank ?? []) player.getBank(0).add(new core.Item(item.id, item.amount), false);
-  for (const { quest, stage } of plan.quests ?? []) {
-    const QuestRuntime = require("../quests/QuestRuntime");
-    const wasComplete = quest.isComplete(player);
-    quest.setStage(player, stage);
-    const isComplete = quest.isComplete(player);
-    if (wasComplete !== isComplete) {
-      const points = Math.max(0, (Number(player.getAttribute(QuestRuntime.QUEST_POINTS_ATTRIBUTE)) || 0) + (isComplete ? 1 : -1) * (quest.questPoints || 0));
-      player.setAttribute(QuestRuntime.QUEST_POINTS_ATTRIBUTE, points);
-      player.getPacketSender().sendConfig(QuestRuntime.QUEST_POINTS_VARP, points);
-    }
-  }
-  if (plan.spellbook) player.setSpellbook(plan.spellbook);
-  if (plan.hitpoints !== undefined) player.setHitpoints(plan.hitpoints);
-  if (plan.prayer !== undefined) skills.setCurrentLevel(core.Skill.PRAYER, plan.prayer, false);
-  if (plan.runEnergy !== undefined) player.setRunEnergy(plan.runEnergy);
-  for (const { skill, level } of plan.boosts ?? []) {
-    skills.setCurrentLevel(skill, level, false);
-    if (skill === core.Skill.HITPOINTS) player.setHitpoints?.(level);
-  }
-  if (plan.specialEnergy !== undefined) {
-    player.setSpecialPercentage(plan.specialEnergy);
-    core.CombatSpecial?.updateBar?.(player);
-  }
-  if (plan.running !== undefined) {
-    player.setRunning(plan.running);
-    player.getPacketSender().sendConfig?.(require("../player-sdk/Messages.PlayerSdk").VARP_RUN, plan.running ? 1 : 0);
-    player.getPacketSender().sendRunStatus?.();
-  }
-  if (plan.autoRetaliate !== undefined) {
-    player.setAutoRetaliate(plan.autoRetaliate);
-    player.getPacketSender().sendConfig?.(require("../player-sdk/Messages.PlayerSdk").VARP_AUTO_RETALIATE, plan.autoRetaliate ? 0 : 1);
-  }
-  if (plan.skull === false) player.setSkullTimer(0);
-  else if (plan.skull) core.CombatFactory.skull(player, plan.skull === "red" ? core.SkullType.RED_SKULL : core.SkullType.WHITE_SKULL, SKULL_SECONDS);
-  for (const [key, value] of plan.attributes ?? []) player.setAttribute(key, value);
-  if (plan.poisonImmunity !== undefined) {
-    const clock = player.getCombat().getPoisonClock();
-    if (plan.poisonImmunity > 0) clock.start(plan.poisonImmunity, "setup"); else clock.stop();
-  }
-  if (plan.venom === false || plan.poison === false) {
-    player.setVenomed(false);
-    player.setPoisonDamage(0);
-  }
-  if (plan.poison) core.CombatFactory.poisonEntity(player, plan.poison * POISON_SEVERITY_PER_DAMAGE, 1);
-  if (plan.venom === true) core.CombatFactory.poisonEntity(player, VENOM_FIRST_HIT, 2);
-  if (plan.disease === false) core.PluginManager.emitCustomEvent("disease:cure", { player });
-  else if (plan.disease) core.PluginManager.emitCustomEvent("disease:inflict", { player, value: plan.disease });
-  for (const [mode, enabled] of plan.godmode ?? []) {
-    const event = { player, system: true, action: "set", mode, enabled };
-    core.PluginManager.emitCustomEvent("admin:testing-modes", event);
-    if (!event.handled) throw new Error(`godmode: ${event.error ?? `${mode} could not be set`}`);
-  }
-  for (const [id, value] of plan.varps ?? []) player.getPacketSender().sendConfig(id, value);
-  for (const [id, value] of plan.varbits ?? []) player.getPacketSender().sendVarbit(id, value);
-  if (plan.location) player.moveTo(new core.Location(plan.location.x, plan.location.y, plan.location.z));
-  core.BonusManager?.update?.(player);
-  core.WeaponInterfaceManager?.assign?.(player);
-  player.getUpdateFlag?.().flag?.(core.Flag.APPEARANCE);
+  for (const { skill, xp } of plan.skills ?? []) Actions.setExperience(player, skill, xp);
+  if (plan.heal) Actions.heal(player);
+  if (plan.heal || plan.cure) Actions.cure(player);
+  for (const section of ITEM_SECTIONS) if (plan.replace.has(section)) Actions.clear(player, section);
+  if (plan.inventory) Actions.placeInventory(player, plan.inventory);
+  for (const item of plan.equipment ?? []) Actions.wear(player, item.id, item.amount, item.slot);
+  if (plan.bank) Actions.bank(player, plan.bank);
+  for (const { quest, stage } of plan.quests ?? []) Actions.setQuestStage(player, quest, stage);
+  if (plan.spellbook) Actions.setSpellbook(player, plan.spellbook);
+  if (plan.hitpoints !== undefined) Actions.setHitpoints(player, plan.hitpoints);
+  if (plan.prayer !== undefined) Actions.setPrayerPoints(player, plan.prayer);
+  if (plan.runEnergy !== undefined) Actions.setRunEnergy(player, plan.runEnergy);
+  for (const { skill, level } of plan.boosts ?? []) Actions.setCurrentLevel(player, skill, level);
+  if (plan.specialEnergy !== undefined) Actions.setSpecialEnergy(player, plan.specialEnergy);
+  if (plan.running !== undefined) Actions.setRunning(player, plan.running);
+  if (plan.autoRetaliate !== undefined) Actions.setAutoRetaliate(player, plan.autoRetaliate);
+  if (plan.skull !== undefined) Actions.setSkull(player, plan.skull);
+  for (const [key, value] of plan.attributes ?? []) Actions.setAttribute(player, key, value);
+  if (plan.poisonImmunity !== undefined) Actions.poisonImmunity(player, plan.poisonImmunity);
+  if (plan.venom === false || plan.poison === false) Actions.poison(player, 0);
+  if (plan.poison) Actions.poison(player, plan.poison * POISON_SEVERITY_PER_DAMAGE);
+  if (plan.venom === true) Actions.venom(player, true);
+  if (plan.disease !== undefined) Actions.disease(player, plan.disease || 0);
+  for (const [mode, enabled] of plan.godmode ?? []) Actions.setGodmode(player, mode, enabled);
+  for (const [id, value] of plan.varps ?? []) Actions.setVarp(player, id, value);
+  for (const [id, value] of plan.varbits ?? []) Actions.setVarbit(player, id, value);
+  if (plan.location) Actions.moveTo(player, plan.location.x, plan.location.y, plan.location.z);
+  Actions.refreshLook(player);
   return plan;
 }
 

@@ -22,7 +22,7 @@ const { createInitialState, clearAllBehaviorStates } = require("./scripts/BotSta
 const { createPvpRuntime, startPvpWorld } = require("./scripts/pvp/PvpRuntime.BotScripts");
 const { walkTurn } = require("./scripts/movement/Walking.BotScripts");
 const { spawnBot, isScriptedBot } = require("./Spawn.BotScripts");
-const { applySetup, planSetup } = require("./AccountSetup.BotScripts");
+const { applySetup, planSetup } = require("../accounts/setup/Setup.AccountSetup");
 
 /** The bots' mode names (state.mode), as the PvP engine reads them. */
 const BEHAVIOR_MODE = Object.freeze({ ROAMING: "roaming", PVP: "pvp" });
@@ -154,7 +154,7 @@ function checkActivityAllowed(activity) {
 
 /**
  * Logs bots in on a script. `at` is { x, y, z }; `names` the usernames to use (else generated from
- * `prefix`); `setup` an account setup (AccountSetup.BotScripts) applied over the script's own;
+ * `prefix`); `setup` an account setup (accounts/setup/Setup.AccountSetup) applied over the script's own;
  * `activity` what the world's bot settings know the deploy as: a minigame's id, "world" for the
  * startup population (source "population" or "population:<plan>"), else "developer".
  * Returns the usernames logged in.

@@ -32,7 +32,7 @@
 
 const Host = require("./Host.BotScripts");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
-const { applySetup, planSetup, describeSetup } = require("./AccountSetup.BotScripts");
+const { applySetup, planSetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
 const Plans = require("./Plans.BotScripts");
 const { registerBotsWindow } = require("./interface/BotsWindow.BotScripts");
 const { listRoutines } = require("./scripts/skilling/Routine.BotScripts");

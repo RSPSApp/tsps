@@ -16,7 +16,7 @@ copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers 
 | **Player SDK** | The package, `plugins/player-sdk`: the one API for controlling a player. Reference: `plugins/player-sdk/API.md` (generated) |
 | **`sdk.*`** (the *client layer*) | What a client has: reads of the player's view, single clicks (`send*`), waits |
 | **`actions.*`** (the *action layer*) | Whole actions built from the client layer (`walkTo`, `interactLoc`, `openBank`...), each returning `{ success, message }` |
-| **`sdk.server.*`** | Bot-only server facts and requests on the same `sdk` object; not a numbered layer and not available to the agent MCP's `execute_code` |
+| **`sdk.server.*`** | Server facts and requests on the same `sdk` object, for bot scripts (on server bots) and for code the agent MCP runs (`execute_code`, `run_script`, on any player); never a client, the MCP's player tools or a sandboxed run. Not a numbered layer. Its account changes (`setup(handle, accountSetup)`, `provide`, `teleport`, `boostLevel`...) call the same account actions the `::commands` and `setup_player` use (`plugins/accounts/setup/Actions.AccountSetup.js`) |
 | **Bot script** | One file that says what a player does; built with `defineBotScript` |
 | **BotScripts** | The plugin (`plugins/bot-scripts`) that hosts bot scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
 | **Bot** | A player nobody is logged in as, running a bot script |
@@ -348,7 +348,7 @@ script. A bot spawns on the nearest open tile to where it was asked for, with it
 any script `prepare`/`enter` hooks (the PvP bots draw their profile and put their kit on there).
 
 **Account setup.** What a bot knows, owns and has done is one plain object
-(`plugins/bot-scripts/AccountSetup.BotScripts.js`), the same wherever it comes from: a
+(`plugins/accounts/setup/Setup.AccountSetup.js`), the same wherever it comes from: a
 script's `setup`, a deployment (`deploy_bots`' `setup`, a startup group, a Living World account
 logging in), a change to any online player where they stand (`setup_player` and `login`'s
 `setup` over the agent MCP, for a bot, a test account or your own player in a client;

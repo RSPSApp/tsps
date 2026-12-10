@@ -36,7 +36,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "execute_code",
-    "Run JavaScript against the player SDK as an async function body; `return` a value to see it. In scope: sdk (reads: getState, getPlayer, getInventory, findNearbyNpc/Loc, getGroundItems, getDialog, getChat, ...; clicks: send, sendWalk, sendInteractNpc/Loc, sendUseItem, ...; waits: waitForTicks, waitForCondition, waitForSettle), actions (walkTo, interactNpc/Loc, talkTo, navigateDialog, openBank, withdrawItem, depositItem, buyFromShop, attack, eatFood, chopTree, mineRock, fish, placeGEOffer, trade, ...), log(...), params, state (kept between runs). A new run for the same player stops the running one. Waits for the end up to waitSeconds; a longer run keeps going (see execution_status).",
+    "Run JavaScript against the player SDK as an async function body; `return` a value to see it. In scope: sdk (reads: getState, getPlayer, getInventory, findNearbyNpc/Loc, getGroundItems, getDialog, getChat, ...; clicks: send, sendWalk, sendInteractNpc/Loc, sendUseItem, ...; waits: waitForTicks, waitForCondition, waitForSettle), actions (walkTo, interactNpc/Loc, talkTo, navigateDialog, openBank, withdrawItem, depositItem, buyFromShop, attack, eatFood, chopTree, mineRock, fish, placeGEOffer, trade, ...), sdk.server (server facts and account changes on this player: setup(handle, accountSetup), provide, teleport, ...; plugins/player-sdk/API.md), log(...), params, state (kept between runs). A new run for the same player stops the running one. Waits for the end up to waitSeconds; a longer run keeps going (see execution_status).",
     {
       player, code: z.string().min(1), params: z.record(z.any()).default({}),
       waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(DEFAULT_WAIT_SECONDS),
@@ -44,7 +44,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       then: z.enum(["script", "hold"]).default("script")
         .describe("On a bot: what it does when the code ends. script = carry on with its script (held meanwhile); hold = stand still until release_bot"),
       sandboxed: z.boolean().default(false)
-        .describe("Run it untrusted: in an isolate with only sdk/actions/log/params/state, no server access"),
+        .describe("Run it untrusted: in an isolate with only sdk/actions/log/params/state, no sdk.server and no server access"),
     },
     async ({ player: username, code, params, waitSeconds, timeoutSeconds, then, sandboxed }) =>
       outcome(run(username, { code, params, name: "execute_code", kind: "code", origin: "mcp", then, sandbox: sandboxed, timeoutMs: timeoutSeconds * 1000 }), waitSeconds),
@@ -58,7 +58,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(30),
     },
     async ({ player: username, code, pause, waitSeconds }) =>
-      outcome(run(username, { code, name: "interject", kind: "interject", interject: true, pause, timeoutMs: 5 * 60_000 }), waitSeconds),
+      outcome(run(username, { code, name: "interject", kind: "interject", origin: "mcp", interject: true, pause, timeoutMs: 5 * 60_000 }), waitSeconds),
   );
 
   tool(
@@ -114,7 +114,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     async () => control("scripts"),
   );
 
-  const ACCOUNT_SETUP = `Account setup: {"location":[3222,3218,0], "skills":{"woodcutting":30,"attack":{"xp":1000000}}, "boosts":{"strength":118}, "inventory":["Bronze axe",["Logs",5],{"item":995,"amount":1000,"slot":27},{"item":"Lobster","amount":50,"noted":true}], "equipment":["Rune scimitar"], "bank":[["Coins",100000]], "quests":{"Cook's Assistant":"complete","Dragon Slayer I":3,"all":"complete"}, "spellbook":"ancient", "hitpoints":50, "prayer":43, "runEnergy":100, "specialEnergy":100, "running":true, "autoRetaliate":false, "skull":"white", "heal":true, "cure":true, "poison":6, "venom":false, "disease":false, "poisonImmunity":360, "godmode":{"health":true,"prayer":true,"run":true,"runes":true,"special":true,"noclip":false,"invisible":false}, "varps":{"281":1000}, "varbits":{"soul_wars_finished_tutorial":1}, "attributes":{"warriors-guild:basement-unlocked":true}, "replace":["inventory","equipment","bank"] or "all"}. Items by name or id; quests complete, started, reset or a stage; varps/varbits by id or cache name; skull white, red or false; heal restores every level, energy and cures; cure ends poison, venom, disease, freeze and stun; poison/disease take a first hit or false, venom true or false, poisonImmunity seconds; godmode turns the session testing modes (infinite hitpoints, prayer, run, runes, special attack; noclip; invisible) on or off until logout; attributes are plugin state (null clears); replace empties a section first (default adds). Checked whole: an invalid setup changes nothing.`;
+  const ACCOUNT_SETUP = `Account setup: {"location":[3222,3218,0], "skills":{"woodcutting":30,"attack":{"xp":1000000}}, "boosts":{"strength":118}, "inventory":["Bronze axe",["Logs",5],{"item":995,"amount":1000,"slot":27},{"item":"Lobster","amount":50,"noted":true}], "equipment":["Rune scimitar"], "bank":[["Coins",100000]], "quests":{"Cook's Assistant":"complete","Dragon Slayer I":3,"all":"complete"}, "spellbook":"ancient", "hitpoints":50, "prayer":43, "runEnergy":100, "specialEnergy":100, "running":true, "autoRetaliate":false, "skull":"white", "heal":true, "cure":true, "poison":6, "venom":false, "disease":false, "poisonImmunity":360, "godmode":{"health":true,"prayer":true,"run":true,"runes":true,"special":true,"noclip":false,"invisible":false}, "varps":{"281":1000}, "varbits":{"soul_wars_finished_tutorial":1}, "attributes":{"warriors-guild:basement-unlocked":true}, "replace":["inventory","equipment","bank"] or "all"}. Items by name or id; quests complete, started, reset or a stage; varps/varbits by id or cache name; skull white, red or false; heal restores every level, energy and cures; cure ends poison, venom, disease, freeze and stun; poison/disease take a first hit or false, venom true or false, poisonImmunity seconds; godmode turns the session testing modes (infinite hitpoints, prayer, run, runes, special attack; noclip; invisible) on or off until logout; attributes are plugin state (null clears); replace empties a section first (default adds). Checked whole: an invalid setup changes nothing. The format's reference is the comment atop plugins/accounts/setup/Setup.AccountSetup.js; applying it calls the shared account actions (Actions.AccountSetup.js), as ::commands and sdk.server.setup do.`;
   const accountSetup = z.record(z.any());
 
   tool(
@@ -146,7 +146,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "setup_player",
-    `Set up any online player's account where they stand, in one call: a bot, a player logged in with login, or your own player in a client. Skills, boosted levels, inventory (also noted), worn items, bank, quests, spellbook, hitpoints, prayer, run and special energy, run and auto-retaliate, skull, heal and cure, poison, venom, disease and antipoison, varps, varbits and plugin attributes; location teleports. A bot's script starts again with the new account; anyone else just has it. The default way to set up a test. ${ACCOUNT_SETUP}`,
+    `Set up any online player's account where they stand, in one call: a bot, a player logged in with login, or your own player in a client. Skills, boosted levels, inventory (also noted), worn items, bank, quests, spellbook, hitpoints, prayer, run and special energy, run and auto-retaliate, skull, heal and cure, poison, venom, disease and antipoison, godmode, varps, varbits and plugin attributes; location teleports. A bot's script starts again with the new account; anyone else just has it. The default way to set up a test. ${ACCOUNT_SETUP}`,
     { player, setup: accountSetup },
     async ({ player: username, setup }) => control("setup", { username, setup }),
   );

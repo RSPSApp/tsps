@@ -73,8 +73,9 @@ class PlayerSDK {
    * @param {Function} [options.emit] the plugin api's emitCustomEvent, for reads other plugins answer
    * @param {boolean} [options.immediate] every click acts at once, inside the caller's tick (sendNow)
    * @param {object} [options.owner] the player itself, for a server bot's own client (sdk.server.client)
-   * @param {boolean} [options.allowServer] grants sdk.server: only the bot-script runtime sets it, never
-   *   the MCP (execute_code, the player tools) or a sandbox
+   * @param {boolean|"any"} [options.allowServer] grants sdk.server: true for the bot-script runtime
+   *   (server bots only), "any" for code the agent MCP runs (execute_code, run_script: any player);
+   *   never the MCP's player tools, a client or a sandbox
    */
   constructor({ core, username, execution = null, emit = null, immediate = false, owner = null, allowServer = false }) {
     this.core = core;
@@ -109,14 +110,15 @@ class PlayerSDK {
   }
 
   /**
-   * Bot-only: server facts and actions (sdk.server, Server.PlayerSdk), for a server bot's script.
-   * A player's own client has none: what it knows is what the client shows.
+   * Bot-only: server facts and actions (sdk.server, Server.PlayerSdk), for a server bot's script
+   * and for code the agent MCP runs. A player's own client has none: what it knows is what the
+   * client shows.
    */
   get server() {
     if (!this.botServer) {
       if (!this.allowServer) throw new Error("sdk.server is for bot scripts; this SDK has only what a client has");
       const p = this.player();
-      if (p.isPlayerBot?.() !== true) throw new Error("sdk.server is for server bots; a player's client has no server facts");
+      if (this.allowServer !== "any" && p.isPlayerBot?.() !== true) throw new Error("sdk.server is for server bots; a player's client has no server facts");
       const { BotServer } = require("./Server.PlayerSdk");
       this.botServer = new BotServer(this.core, this.username, this.owner);
     }

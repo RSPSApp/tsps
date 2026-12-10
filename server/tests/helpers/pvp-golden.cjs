@@ -97,7 +97,7 @@ async function play(name) {
   const { WeaponInterfaceManager } = req("dist/game/content/combat/WeaponInterfaceManager");
   const { AreaManager } = req("dist/game/model/areas/AreaManager");
   const { PrayerHandler } = req("dist/game/content/PrayerHandler");
-  const { planSetup, applySetup } = req("plugins/bot-scripts/AccountSetup.BotScripts");
+  const { planSetup, applySetup } = req("plugins/accounts/setup/Setup.AccountSetup");
   const Effects = req("plugins/bot-scripts/scripts/pvp/PvpEffects.BotScripts");
 
   // The clock and the random numbers run from boot, so what the world draws at start-up (a

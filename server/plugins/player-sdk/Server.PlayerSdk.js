@@ -209,6 +209,13 @@ function coreApi() {
 }
 
 /** A skill by its name ("attack", "hitpoints") as the game numbers it. */
+/** The shared account actions (accounts/setup), every account change sdk.server makes. */
+function accountActions(core) {
+  const actions = require("../accounts/setup/Actions.AccountSetup");
+  actions.init(core);
+  return actions;
+}
+
 function skillOf(core, name) {
   const skill = core.Skill[String(name).toUpperCase()];
   if (skill === undefined) throw new Error(`No skill named ${name}`);
@@ -512,7 +519,8 @@ class BotServer {
 
   /** Bot-only: raises a skill's current level by `by`, to at most `cap`, as a potion would (no potion used). */
   boostLevel(handle, skill, by, cap) {
-    BotServer.playerOf(handle)?.getSkillManager?.()?.increaseCurrentLevel?.(skillOf(this.core, skill), by, cap);
+    const player = BotServer.playerOf(handle);
+    if (player) accountActions(this.core).boost(player, skillOf(this.core, skill), by, cap);
   }
 
   /** Whether the player has Vengeance cast on it (the next hit it takes is partly returned). */
@@ -893,7 +901,9 @@ class BotServer {
 
   /** Bot-only: teleports the player to `tile` with the normal spellbook animation (no runes). */
   teleport(handle, tile) {
-    this.core.TeleportHandler.teleport(BotServer.playerOf(handle), locationOf(this.core, tile), this.core.TeleportType.NORMAL, false);
+    const player = BotServer.playerOf(handle);
+    const at = locationOf(this.core, tile);
+    if (player && at) accountActions(this.core).teleport(player, at.getX(), at.getY(), at.getZ());
   }
 
   // ---------------------------------------------------------------------------------------
@@ -968,9 +978,27 @@ class BotServer {
     return presets.applyPreset(player, preset, { server: true }) === true;
   }
 
+  /**
+   * Bot-only: changes the player's account with an account setup (skills, items, quests,
+   * hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js,
+   * the agent MCP's setup_player). The whole setup is checked first; one that can't be applied
+   * whole changes nothing. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`.
+   */
+  setup(handle, setup) {
+    const player = BotServer.playerOf(handle);
+    if (!player) return { ok: false, error: "no such player" };
+    const AccountSetup = require("../accounts/setup/Setup.AccountSetup");
+    try {
+      return { ok: true, applied: AccountSetup.describeSetup(AccountSetup.applySetup(player, setup, this.core)) };
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
+  }
+
   /** Bot-only: removes `amount` of the item in an inventory slot (a kit's own bookkeeping). */
   discardSlot(handle, slot, amount = 1) {
-    BotServer.playerOf(handle)?.getInventory?.()?.deleteAtSlot?.(slot, amount);
+    const player = BotServer.playerOf(handle);
+    if (player) accountActions(this.core).takeSlot(player, slot, amount);
   }
 
   /** The world's tick counter (its process cycle). */
@@ -1305,29 +1333,22 @@ class BotServer {
 
   /** Bot-only account setup: puts a tool (an axe, a tinderbox, bait) in the inventory. Tools only, never resources. */
   provide(handle, itemId, amount = 1) {
-    const inventory = BotServer.playerOf(handle)?.getInventory?.();
-    if (!inventory) return false;
-    const missing = amount - inventory.getAmount(itemId);
-    if (missing > 0) inventory.adds(itemId, missing);
-    return inventory.getAmount(itemId) >= amount;
+    const player = BotServer.playerOf(handle);
+    return !!player && accountActions(this.core).ensureItem(player, itemId, amount);
   }
 
   /** Bot-only account setup: wields a tool, as a bot is set up holding it. */
   wieldTool(handle, itemId) {
     const player = BotServer.playerOf(handle);
     if (!player) return false;
-    const { Equipment, Item, Flag } = this.core;
-    if (player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.() === itemId) return true;
-    player.getEquipment().set(Equipment.WEAPON_SLOT, new Item(itemId, 1));
-    player.getEquipment().refreshItems();
-    player.getUpdateFlag().flag(Flag.APPEARANCE);
+    accountActions(this.core).wear(player, itemId, 1, this.core.Equipment.WEAPON_SLOT);
     return true;
   }
 
   /** Bot-only account setup: takes back what was provided (bait left after fishing). */
   takeBack(handle, itemId, amount) {
-    const inventory = BotServer.playerOf(handle)?.getInventory?.();
-    if (inventory && amount > 0) inventory.deleteNumber(itemId, amount);
+    const player = BotServer.playerOf(handle);
+    if (player) accountActions(this.core).takeItem(player, itemId, amount);
   }
 
   // ---------------------------------------------------------------------------------------

@@ -21,7 +21,7 @@ they stand and what they have, applied in one call and checked whole (an invalid
 nothing). Pass it to `login` as `setup`, or apply it any time with `setup_player { player, setup }`.
 `setup_player` works on **any online player**: a bot, an account `login` made,
 or your own player in a client. It is the same format bots are deployed with
-(`plugins/bot-scripts/AccountSetup.BotScripts.js`):
+(`plugins/accounts/setup/Setup.AccountSetup.js`):
 
 ```json
 { "location": [3222, 3218, 0],

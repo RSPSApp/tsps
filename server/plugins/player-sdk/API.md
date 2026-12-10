@@ -446,6 +446,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | Signature | Description |
 |---|---|
 | `applyKit(handle, kit)` | Bot-only: sets the player up with a kit, plain data: `{ name, inventory, equipment: [{ id, amount }], stats (the seven combat levels), spellbook: "normal"\|"ancient"\|"lunar", autocast (a combat spell's name, or null) }`. Its gear replaces what the player holds, as a preset is loaded; false when the player cannot load one here. |
+| `setup(handle, setup)` | Bot-only: changes the player's account with an account setup (skills, items, quests, hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js, the agent MCP's setup_player). The whole setup is checked first; one that can't be applied whole changes nothing. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`. |
 | `discardSlot(handle, slot, amount = 1)` | Bot-only: removes `amount` of the item in an inventory slot (a kit's own bookkeeping). |
 | `worldCycle()` | The world's tick counter (its process cycle). |
 

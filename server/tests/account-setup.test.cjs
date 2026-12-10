@@ -1,11 +1,11 @@
 // Run after `yarn build`: node --test tests/account-setup.test.cjs
 //
-// One account format for every bot (plugins/bot-scripts/AccountSetup.BotScripts.js): checked
+// One account format for every bot (plugins/accounts/setup/Setup.AccountSetup.js): checked
 // whole before anything changes, then applied to a player in a real headless world.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
-const { planSetup, applySetup, describeSetup } = require("../plugins/bot-scripts/AccountSetup.BotScripts");
+const { planSetup, applySetup, describeSetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 test("an account setup sets skills, items, bank, quests, spellbook and location", async (t) => {
@@ -162,4 +162,34 @@ test("a setup turns the session godmode testing modes on and off, with no rights
   assert.equal(player.getAttribute("admin:infinite-prayer"), true);
   assert.throws(() => planSetup({ godmode: { flying: true } }, core), /godmode: flying/);
   assert.throws(() => planSetup({ godmode: { health: "yes" } }, core), /godmode: health/);
+});
+
+test("sdk.server and the account actions change an account the same way a setup does", async (t) => {
+  const s = await scenario(t, {});
+  const { core, player } = s;
+  const Actions = require("../plugins/accounts/setup/Actions.AccountSetup");
+  const { BotServer } = require("../plugins/player-sdk/Server.PlayerSdk");
+  const server = new BotServer(core, player.getUsername(), player);
+
+  const done = server.setup(player, { skills: { fishing: 40 }, inventory: [["Coins", 10]] });
+  assert.equal(done.ok, true);
+  assert.match(done.applied, /1 skills/);
+  assert.equal(player.getSkillManager().getMaxLevel(core.Skill.FISHING), 40);
+  const refused = server.setup(player, { skills: { fishing: 400 } });
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /level 1-99/);
+  assert.equal(player.getSkillManager().getMaxLevel(core.Skill.FISHING), 40);
+
+  // provide/takeBack are the actions' ensureItem/takeItem; giveItem gives only what fits.
+  assert.equal(server.provide(player, 590), true);
+  assert.equal(player.getInventory().getAmount(590), 1);
+  server.takeBack(player, 590, 1);
+  assert.equal(player.getInventory().getAmount(590), 0);
+  Actions.clear(player, "inventory");
+  assert.equal(Actions.giveItem(player, 1511, 40), 28);
+
+  Actions.setGodmode(player, "health", true);
+  assert.equal(Actions.godmode(player, "health"), true);
+  Actions.setGodmode(player, "health", false);
+  assert.equal(Actions.godmode(player, "health"), false);
 });

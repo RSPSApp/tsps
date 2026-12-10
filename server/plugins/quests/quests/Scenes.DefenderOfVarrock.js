@@ -523,7 +523,7 @@ function createScenes(api, ctx) {
         });
         at(player, state, cut.cameraTick ?? cut.tick, () => Scenes.camera(player, cut.camera.move, cut.camera.look));
         at(player, state, cut.strike, () => sender.sendSound(D.lightningSound, 1, 20));
-        at(player, state, cut.strike + 1, () => { for (const [id, delay] of D.deathSounds) sender.sendSound(id, 1, delay); });
+        at(player, state, cut.strike + 1, () => { for (const [id, delay] of [...D.deathSounds, ...(cut.moreDeathSounds ?? [])]) sender.sendSound(id, 1, delay); });
         at(player, state, cut.zombiesGone, () => cut.zombies.forEach((_spec, n) => drop(state, `zombie-${index}-${n}`)));
       });
 
@@ -545,6 +545,8 @@ function createScenes(api, ctx) {
       at(player, state, 17, () => shout(state.cast.monk, text(1)));
       at(player, state, 22, () => { shout(state.cast.monk, text(2)); heldLine(player, state, 2); });
       at(player, state, 25, () => shout(state.cast.monk, text(2)));
+      // 4236 and 4250: the chat goes blank before the next cut, as at 4227.
+      at(player, state, 20, () => Scenes.hold(player));
       // 4240-4247: the queen.
       at(player, state, 24, () => actor(state, "ellamaria", D.ellamaria));
       at(player, state, 26, () => state.cast.ellamaria?.performAnimation(new Animation(D.ellamaria.anim)));
@@ -552,6 +554,7 @@ function createScenes(api, ctx) {
       at(player, state, 31, () => shout(state.cast.ellamaria, text(3)));
       // 4250-4258: the broken wall.
       at(player, state, 34, () => {
+        Scenes.hold(player);
         actor(state, "zemouregal", D.zemouregal);
         actor(state, "sharathteerk", D.sharathteerk);
       });

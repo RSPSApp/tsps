@@ -1033,15 +1033,13 @@ test("walking in, he steps over a rat standing in his way, as captured (local 20
     for (let i = 0; i < 8; i++) World.process();
     return xy(boss);
   };
-  // The revert check first: an ordinary NPC his size on the same walk is held off by the rat.
-  const ordinary = spawn(Common.SOLO_ID, 3300, 9862);
+  // The revert check first: an ordinary NPC his size (a steel dragon) on the same walk is held off.
+  const ordinary = spawn(139, 3300, 9862);
+  assert.equal(ordinary.getSize(), 3);
   assert.notEqual(walkIn(ordinary), "3299,9867", "an ordinary NPC is held off by the rat");
   World.getNpcs().remove(ordinary);
 
   const boss = spawn(Common.SOLO_ID, 3300, 9862);
-  Fight.stateOf(boss);
   assert.equal(walkIn(boss), "3299,9867", "over the rat");
   assert.equal(xy(rat), "3299,9868", "the rat stood still");
-  assert.equal(World.isNpcOccupyingTile(new Location(3301, 9869, 0), rat, 1, null, true, null), true,
-    "he still holds his own tiles against the rats");
 });

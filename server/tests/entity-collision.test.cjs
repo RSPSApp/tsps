@@ -236,15 +236,12 @@ test("npc-combat-defs.json blockWalk: a brawler holds the full flag and stops sh
   assert.equal(npcAt(t, 5, 5).blocksPlayers(), false);
 });
 
-test("an NPC with the walk-through-NPCs flag steps onto NPCs, still holds its tiles, and players still stop it", (t) => {
-  const mover = npcAt(t, 0, 0, { flags: [NPC.WALK_THROUGH_NPCS_FLAG] });
-  const ordinary = npcAt(t, 1, 0);
-  playerAt(t, 0, 1);
-  assert.equal(stopped(mover, 1, 0), false, "onto another NPC");
-  assert.equal(stopped(mover, 0, 1), true, "not onto a player");
-  assert.equal(mover.holdsNpcFlag(), true);
-  assert.equal(stopped(ordinary, 0, 0), true, "it holds its own tile");
-  assert.equal(mover.canWalkThroughPlayers(), false);
-  mover.removeFlag(NPC.WALK_THROUGH_NPCS_FLAG);
-  assert.equal(stopped(mover, 1, 0), true, "without it, an ordinary NPC again");
+test("npc-combat-defs.json blockWalk: Scurrius is outside the NPC flag", (t) => {
+  for (const id of [NpcIdentifiers.SCURRIUS, NpcIdentifiers.SCURRIUS_2]) {
+    const scurrius = npcAt(t, 0, 0, { id });
+    assert.equal(scurrius.holdsNpcFlag(), false);
+    assert.equal(scurrius.canWalkThroughNPCs(), true);
+    assert.equal(scurrius.canWalkThroughPlayers(), true);
+    World.getNpcs().remove(scurrius);
+  }
 });

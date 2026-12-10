@@ -61,20 +61,12 @@ The NPC flag is one bit a tile, not a count of who stands there.
 | Animated armours | not recorded |
 | The Mimic | not recorded |
 | Callisto, Venenatis, Vet'ion, Chaos Elemental, Chaos Fanatic, Crazy archaeologist, Scorpia | Venenatis over a standing player (3377 tick 920) |
+| Scurrius (not on the osrs-docs list) | onto his standing giant rats walking in to swipe, then the swipe from over one (local 20261210T011657 ticks 115, 176 and 177); onto a standing player 4 of 181 (1845); 249 steps onto a standing rat in 84, 1839 and 1845, nearly all on his runs to the middle or a pile |
 
 None of them steps onto its own target: a chase ends beside it.
 
 A plugin puts an NPC outside entity collision for a while with `NPC.WALK_THROUGH_ENTITIES_FLAG`
 (a boss's charge, a scripted walk).
-
-### NPCs that pass NPCs only
-
-`NPC.WALK_THROUGH_NPCS_FLAG` lets an NPC step onto other NPCs and leaves it ordinary otherwise:
-it holds and lowers the NPC flag, and players stop it.
-
-| NPCs | Recorded |
-| --- | --- |
-| Scurrius | onto his standing giant rats while walking in after a step-off, then a swipe from over one (rsprox local 20261210T011657 ticks 115, 176 and 177); 249 times in 84, 1839 and 1845, nearly all on his runs (docs/scurrius.md) |
 
 ## Followers
 
@@ -139,12 +131,6 @@ ticks 627 and 1146). The Wiki does not say which monsters it stops, so the recor
   brawler stops players and shots only. Sending
   ordinary pests round brawlers needs routes that go round what stands in the way.
 - A wanderer no player can see drops a blocked destination, so its region can sleep.
-- Scurrius keeps his own NPC flag and is stopped by players. Rats got under a standing Scurrius
-  no more often than under another standing rat (16 of 282 steps that brought one against him,
-  32 of 850 against a rat, neither explained by stacking), and he stepped onto a standing player 4
-  times in recording 1845 (of 181 steps ending beside one), too few to model.
-- `NPC.WALK_THROUGH_NPCS_FLAG` also passes the full flag, as `WALK_THROUGH_ENTITIES_FLAG` does;
-  nothing in Scurrius' lair holds it.
 
 ## Not covered
 

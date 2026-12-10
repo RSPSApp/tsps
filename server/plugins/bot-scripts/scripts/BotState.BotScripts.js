@@ -374,10 +374,28 @@ function setModePvp(
   state.pvp.startCombatPotionNames = [];
   state.pvp.endsAt = nowMs + durationMs;
   state.pvp.nextActionAt = nowMs;
-  if (server().runEnergy(player) > 0) {
+  // The bot whose turn this is runs; a bot paired with it turns its run on itself, on its own
+  // turn (options.ownTurn false: the engine answering for another bot only writes its state).
+  if (options.ownTurn !== false && server().runEnergy(player) > 0) {
     PvpEffects.setRunning(player, true);
   }
   return true;
+}
+
+/**
+ * Something a world event decided for this bot (a kill it saw): it does it on its own turn, as
+ * its own player (one script = one player's brain). runOwnTurn runs what is queued.
+ */
+function queueOwnTurn(state, step) {
+  if (!state) return;
+  (state.ownTurn ??= []).push(step);
+}
+
+function runOwnTurn(state, nowMs) {
+  const steps = state?.ownTurn;
+  if (!steps?.length) return;
+  state.ownTurn = [];
+  for (const step of steps) step(nowMs);
 }
 
 function isTeleblocked(player) {
@@ -404,6 +422,8 @@ function createInitialState(home, behaviorMode) {
 }
 
 module.exports = {
+  queueOwnTurn,
+  runOwnTurn,
   createPvpBehaviorState,
   initPlayerBotStateCoreAccess,
   clearAllBehaviorStates,

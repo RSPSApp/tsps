@@ -1,6 +1,7 @@
 "use strict";
 
 const { data, randomInRange } = require("./Game.BotScripts");
+const { currentTurnServer } = require("../../../player-sdk/Turn.PlayerSdk");
 
 const MELEE_QUESTIONS = Object.freeze(["Str lvl?", "Strength level?"]);
 const RANGED_QUESTIONS = Object.freeze(["Range lvl?", "Range level?"]);
@@ -108,8 +109,12 @@ function deliverMessage(message, nowMs) {
     const last = lastMessages.get(participant);
     return last && last.player !== message.player && nowMs < last.at + MESSAGE_OFFSET_MS;
   })) return false;
+  // A bot says its own lines, on its own turn (one script = one player's brain): the world's
+  // handlers only queue them.
+  const speaker = currentTurnServer();
+  if (!speaker || speaker.self?.() !== message.player) return false;
   // Random lines are rolled at delivery so a queued question follows weapon switches.
-  S.forceChat(message.player, message.line ?? selectChatterLine(chatterLinesFor(message.player)));
+  speaker.forceChat(message.player, message.line ?? selectChatterLine(chatterLinesFor(message.player)));
   message.sentAt = nowMs;
   for (const participant of message.participants) lastMessages.set(participant, { player: message.player, at: nowMs });
   message.onSent?.(nowMs);
@@ -256,6 +261,11 @@ function maybeChat({ player }) {
   return true;
 }
 
+/** On a bot's own turn: it says what its fights gave it to say. */
+function speakTurn() {
+  processPendingMessages();
+}
+
 function chatterTick() {
   processPendingMessages();
   for (const player of fights.keys()) maybeChat({ player });
@@ -273,5 +283,5 @@ function registerPvpChatter(server) {
 
 module.exports = {
   CHATTER_LINES, START_LINES, PRAYER_LINES, SAFING_LINES, KILL_LINES, DEATH_LINES, RNG_LINES,
-  getRandomLine, selectChatterLine, registerPvpChatter,
+  getRandomLine, selectChatterLine, registerPvpChatter, speakTurn,
 };

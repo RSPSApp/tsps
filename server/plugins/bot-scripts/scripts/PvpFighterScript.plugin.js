@@ -12,6 +12,7 @@
 // kit is named.
 
 const { pvpTurn, pvpRuntime } = require("./pvp/PvpFight.BotScripts");
+const { pvpStateFor, releasePvpState } = require("./pvp/PvpRuntime.BotScripts");
 const PvpEffects = require("./pvp/PvpEffects.BotScripts");
 const { listPvpProfiles } = require("./pvp/PvpProfileRegistry.BotScripts");
 const { getKit, kitStyle, listKits } = require("./pvp/PvpKits.BotScripts");
@@ -83,14 +84,14 @@ const pvpFighter = {
   onStart(ctx) {
     const S = ctx.sdk.server;
     const player = S.self();
-    const state = pvpRuntime().statesByName.get(S.name(player));
-    if (!state) throw new Error(`${S.name(player)} is not a BotScripts bot`);
+    // A bot the host logged in has its PvP state; any other player (yours) gets one for this run.
+    const { state, adopted } = pvpStateFor(S, player);
     // A bot defending itself (until "fight over", the pvp_engage overlay) fights the target its
     // reaction seeded; it has no PvP state otherwise, and the tick fails as the brain's did.
     if (!state.pvp && ctx.params.until === "forever") state.pvp = { phase: "seeking", nextActionAt: ctx.nowMs ?? Date.now() };
     if (state.pvp && assign(state, ctx.params)) state.pvp.loadoutPending = true;
     PvpEffects.bindSdk(player, ctx.sdk);
-    ctx.pvp = { player, state };
+    ctx.pvp = { player, state, adopted };
   },
   tick(ctx) {
     const { player, state } = ctx.pvp;
@@ -103,6 +104,7 @@ const pvpFighter = {
   },
   onStop(ctx) {
     if (ctx?.pvp) PvpEffects.unbindSdk(ctx.pvp.player, ctx.sdk);
+    if (ctx?.pvp?.adopted) releasePvpState(ctx.sdk.server.name(ctx.pvp.player), ctx.pvp.state);
   },
 };
 

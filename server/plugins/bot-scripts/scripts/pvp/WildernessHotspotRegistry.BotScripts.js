@@ -1,9 +1,7 @@
-"use strict";
-
-// The PvP hotspots (data/hotspots.json): places in the Wilderness where PvP bots stay and fight
-// each other. Each is `{ id, x, y, radius, combat?: [min, max], smite?, f2p?, profiles?,
-// fightsPerHour?, maxFights? }`: the square of `radius` around x/y; the combat band its bots' kits
-// are drawn in; protection prayers off (Smite only); free-to-play kits; the PvP profiles its bots
+// The PvP hotspots: the Wilderness places (plugins/areas/wilderness/hotspots.json, a fact of the
+// world) with the settings of the bots that fight there (data/hotspots.json, by id):
+// `{ id, combat?: [min, max], smite?, profiles?, fightsPerHour?, maxFights? }`: the combat band
+// its bots' kits are drawn in; protection prayers off (Smite only); the PvP profiles its bots
 // play (all when absent); how often each bot starts a fight (always when absent); and how many
 // fights it holds at once. How many bots stand in one is a plan row's count (Plans.BotScripts).
 
@@ -11,24 +9,17 @@ const fs = require("fs");
 const path = require("path");
 const { server } = require("./Game.BotScripts");
 const { listPvpProfiles } = require("./PvpProfileRegistry.BotScripts");
+const { wildernessHotspots } = require("../../../areas/wilderness/Hotspots.Wilderness");
 
 const HOTSPOTS_FILE = path.join(__dirname, "data", "hotspots.json");
 
-/** A hotspots.json entry in the shape the PvP engine reads. */
-function toHotspot(spot) {
-  if (!spot?.id || !Number.isInteger(spot.x) || !Number.isInteger(spot.y)) {
-    throw new Error(`[hotspots] ${spot?.id ?? "a hotspot"} needs an id and integer x and y`);
-  }
-  const z = spot.z ?? 0;
-  const radius = spot.radius ?? 6;
+/** A world hotspot with its bots' settings, in the shape the PvP engine reads. */
+function toHotspot(place, spot) {
   return Object.freeze({
-    id: spot.id,
-    anchor: Object.freeze({ x: spot.x, y: spot.y, z }),
-    area: Object.freeze({ minX: spot.x - radius, maxX: spot.x + radius, minY: spot.y - radius, maxY: spot.y + radius, z }),
+    ...place,
     // Free worlds only have f2p gear, which can't reach members combat bands.
     combatLevelRange: spot.combat && server().membersWorld() ? Object.freeze({ min: spot.combat[0], max: spot.combat[1] }) : undefined,
     smiteOnly: spot.smite === true,
-    f2p: spot.f2p === true,
     // How often each bot here starts a fight; null: whenever it has a target.
     fightsPerHour: Number.isFinite(spot.fightsPerHour) ? Math.max(0, spot.fightsPerHour) : null,
     maxSimultaneousFights: Number.isFinite(spot.maxFights) ? Math.max(1, Math.floor(spot.maxFights)) : null,
@@ -41,10 +32,9 @@ let loaded = null;
 function registry() {
   if (loaded) return loaded;
   const hotspots = new Map();
-  for (const spot of JSON.parse(fs.readFileSync(HOTSPOTS_FILE, "utf8"))) {
-    if (hotspots.has(spot?.id)) throw new Error(`[hotspots] ${spot.id} is listed twice`);
-    hotspots.set(spot.id, toHotspot(spot));
-  }
+  const settings = new Map(JSON.parse(fs.readFileSync(HOTSPOTS_FILE, "utf8")).map((spot) => [spot.id, spot]));
+  for (const place of wildernessHotspots()) hotspots.set(place.id, toHotspot(place, settings.get(place.id) ?? {}));
+  for (const id of settings.keys()) if (!hotspots.has(id)) throw new Error(`[hotspots] ${id} has settings but no place`);
   const all = Object.freeze([...hotspots.values()]);
   // On a free-to-play world only a free-to-play hotspot with its anchor in free land is usable.
   const usable = Object.freeze(all.filter((hotspot) =>

@@ -29,6 +29,7 @@
 // bots in for the game: Fill.BotScripts).
 
 const { pvpTurn, pvpRuntime } = require("../pvp/PvpFight.BotScripts");
+const { pvpStateFor, releasePvpState } = require("../pvp/PvpRuntime.BotScripts");
 const PvpEffects = require("../pvp/PvpEffects.BotScripts");
 const { setModePvp, createPvpBehaviorState } = require("../BotState.BotScripts");
 const { pickTierKit, TIER_BANDS, TIER_PROFILE_IDS } = require("../pvp/PvpTierLoadouts.BotScripts");
@@ -215,18 +216,22 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
     onStart(ctx) {
       const S = ctx.sdk.server;
       const player = S.self();
-      const state = pvpRuntime().statesByName.get(S.name(player));
-      if (!state) throw new Error(`${S.name(player)} is not a BotScripts bot`);
+      // A bot the host logged in has its PvP state; any other player (yours) gets one for the run.
+      const { state, adopted } = pvpStateFor(S, player);
+      if (adopted) state.pvp.nextActionAt = Number.MAX_SAFE_INTEGER;
       // A minigame bot picks its own fights: the engine fights the target it is given, and never
       // seeks one of its own (it would head for the Wilderness).
       if (state.pvp) state.pvp.nextActionAt = Number.MAX_SAFE_INTEGER;
       PvpEffects.bindSdk(player, ctx.sdk);
-      ctx.minigame = { player, state, walkingTo: null, walkAgainAt: 0, travel: null, memo: {} };
+      ctx.minigame = { player, state, adopted, walkingTo: null, walkAgainAt: 0, travel: null, memo: {} };
       hook(ctx);
       start?.(ctx);
     },
     tick(ctx) {
       const nowMs = ctx.nowMs ?? Date.now();
+      // Its own upkeep first (eating when hit, boosts): the turn goes to that when it acts.
+      const { player, state } = ctx.minigame;
+      if (pvpRuntime().controller.tickSupport({ player, state, nowMs })?.skip === true) return undefined;
       hook(ctx);
       const answer = play(ctx, nowMs);
       if (answer === "stop") return "stop";
@@ -240,6 +245,7 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
     },
     onStop(ctx) {
       if (ctx?.minigame) PvpEffects.unbindSdk(ctx.minigame.player, ctx.sdk);
+      if (ctx?.minigame?.adopted) releasePvpState(ctx.sdk.server.name(ctx.minigame.player), ctx.minigame.state);
     },
   };
 }

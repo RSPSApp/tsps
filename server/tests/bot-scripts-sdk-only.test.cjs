@@ -68,13 +68,41 @@ test("a client SDK has no sdk.server, even on a server bot", () => {
   assert.throws(() => sdk.server, /sdk\.server is for bot scripts/);
 });
 
-test("the bot-script runtime's SDK has sdk.server; a real player's never does", () => {
+test("the script runtime's SDK has sdk.server on any player it runs on, a real player's too", () => {
   const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
   const sdk = new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowServer: true });
   assert.equal(typeof sdk.server.self, "function");
   const human = { isPlayerBot: () => false, getUsername: () => "human", getPacketSender: () => ({}) };
   const humanSdk = new PlayerSDK({ core: fakeCore(human), username: "human", owner: human, allowServer: true });
-  assert.throws(() => humanSdk.server, /server bots/);
+  const { BotServer } = require("../plugins/player-sdk/Server.PlayerSdk");
+  assert.equal(BotServer.playerOf(humanSdk.server.self()), human, "a script works the same on your own player");
+});
+
+// One script = one player's brain: a script reads anything, but acts only on its own player.
+test("a script's sdk.server acts on its own player and throws on any other", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const { PLAYER_ACTIONS } = require("../plugins/player-sdk/Server.PlayerSdk");
+  const other = { isPlayerBot: () => true, getUsername: () => "other", isRegistered: () => true, getPacketSender: () => ({}) };
+  const sdk = new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowServer: true });
+  assert.ok(PLAYER_ACTIONS.includes("forceChat") && PLAYER_ACTIONS.includes("setup") && PLAYER_ACTIONS.includes("client"));
+  for (const action of PLAYER_ACTIONS) {
+    assert.throws(() => sdk.server[action](other), /one script = one player's brain/, action);
+  }
+});
+
+test("world-level code reads through worldServer() and never acts; the host and the MCP act on anyone", () => {
+  const { BotServer, PLAYER_ACTIONS } = require("../plugins/player-sdk/Server.PlayerSdk");
+  // worldServer() and hostServer() are these, over the bound core.
+  const world = new BotServer(fakeCore(botPlayer), null, null, { actor: "world" });
+  const host = new BotServer(fakeCore(botPlayer), null, null, { actor: "any" });
+  for (const action of PLAYER_ACTIONS) {
+    assert.throws(() => world[action](botPlayer), /world-level code only reads/, action);
+    assert.equal(Object.hasOwn(host, action), false, `${action}: the host's server is not wrapped`);
+  }
+  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const sdk = new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowServer: "any" });
+  const message = String((() => { try { sdk.server.forceChat({ getUsername: () => "x" }, "hi"); } catch (error) { return error.message; } })());
+  assert.doesNotMatch(message, /one player's brain|only reads/, "the MCP's server is not guarded");
 });
 
 test("the MCP's client SDKs (sdk:create, the player tools) cannot ask for sdk.server", () => {

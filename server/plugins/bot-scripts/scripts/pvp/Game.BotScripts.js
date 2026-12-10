@@ -4,19 +4,22 @@
 // plugins/player-sdk/Server.PlayerSdk.js), bound once by the pvp_fighter script. Every module of the
 // engine asks `server()`; none requires the game or the bots runtime, only the SDK.
 
-const { worldServer } = require("../../../player-sdk/Server.PlayerSdk");
+const { turnServer } = require("../../../player-sdk/Server.PlayerSdk");
 const { gameData } = require("../../../player-sdk/Data.PlayerSdk");
 
 let bound = null;
 
-/** Binds the server the engine asks (the script's sdk.server; tests bind their own). */
+/** Binds the server the engine asks (tests bind their own). */
 function bindServer(server) {
   bound = server;
 }
 
-/** The bound sdk.server; the world's, before a bot binds one (the engine's data, at load). */
+/**
+ * The running script's sdk.server, which acts only on its own player; outside a player's turn
+ * (world event handlers, data at load) the world's, which only reads.
+ */
 function server() {
-  return bound ?? worldServer();
+  return bound ?? turnServer();
 }
 
 /** A whole number from min to max, both included. */

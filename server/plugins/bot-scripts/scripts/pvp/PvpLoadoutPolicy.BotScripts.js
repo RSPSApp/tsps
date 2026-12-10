@@ -367,6 +367,11 @@ function emptySlots(kit, names) {
 
 function applyGeneratedPvpLoadout(player, state, options = {}) {
   const S = server();
+  // A player the host did not log in (yours, another player's) fights in its own gear: a kit
+  // would replace what it owns.
+  if (state?.pvp?.ownGear) {
+    return true;
+  }
   if (!player || !S.isBot(player)) {
     return false;
   }

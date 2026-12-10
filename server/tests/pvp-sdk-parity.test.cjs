@@ -26,6 +26,7 @@ const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponIn
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const Effects = require("../plugins/bot-scripts/scripts/pvp/PvpEffects.BotScripts");
+const { asTurn, playerServer } = require("../plugins/player-sdk/Server.PlayerSdk");
 
 // The reference every click is held to: the PvP brain's effects as it made them before they
 // were clicks (the game's handlers, called directly), recording its own trace.
@@ -143,7 +144,8 @@ function play(mode, scenario, { ticks = 0, seed = 7 } = {}) {
     directTrace = [];
     const fx = mode === "direct" ? directEffects({}, directTrace) : Effects;
     Effects.startTrace();
-    const returned = scenario.act(bot, target, fx);
+    // The effects are the bot's own: they run as its turn (one script = one player's brain).
+    const returned = asTurn(playerServer(bot), () => scenario.act(bot, target, fx));
     const clicked = Effects.stopTrace();
     const trace = (mode === "direct" ? directTrace : clicked).map(({ player, ...rest }) => JSON.parse(JSON.stringify(rest).replace(/(player:[a-z]+)\d+/g, "$1")));
     const now = snapshot(bot, target);
@@ -295,7 +297,7 @@ test("autocast set through the combat tab's spell selector", () => {
       bot.setSpellbook(MagicSpellbook.ANCIENT);
       bot.getEquipment().setItem(Equipment.WEAPON_SLOT, new core.Item(I().ANCIENT_STAFF, 1));
       WeaponInterfaceManager.assign(bot);
-      Effects.autocast(bot, CombatSpells.ICE_BARRAGE.getSpell?.() ?? CombatSpells.ICE_BARRAGE);
+      asTurn(playerServer(bot), () => Effects.autocast(bot, CombatSpells.ICE_BARRAGE.getSpell?.() ?? CombatSpells.ICE_BARRAGE));
     },
     act(bot, target, fx) {
       fx.autocast(bot, null);
@@ -320,8 +322,18 @@ test("a pvp_fighter bot clicks through its own SDK, at once", () => {
     assert.equal(Effects.boundSdk(bot), sdk, "another SDK cannot unbind it");
     Effects.unbindSdk(bot, sdk);
     assert.equal(Effects.boundSdk(bot), null);
-    // Unbound (a bot on any routine eating when hit): the click goes through the bot's own client (sdk.server.client).
-    Effects.prayerOff(bot, PrayerHandler.PROTECT_FROM_MELEE);
+    // Unbound (a bot on any routine eating when hit): the click goes through the bot's own client
+    // (sdk.server.client), on its own turn.
+    asTurn(playerServer(bot), () => Effects.prayerOff(bot, PrayerHandler.PROTECT_FROM_MELEE));
+    // Outside any player's turn the engine only reads: acting throws.
+    assert.throws(() => Effects.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE), /one script = one player's brain/);
+    // And on another player's turn too: a script acts only on its own player.
+    const other = fighter("other", 1);
+    try {
+      assert.throws(() => asTurn(playerServer(other), () => Effects.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE)), /one script = one player's brain/);
+    } finally {
+      cleanup([other]);
+    }
     assert.equal(PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE), false);
     assert.deepEqual(sent, ["widget_action"], "not through the unbound SDK");
   } finally {

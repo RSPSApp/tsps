@@ -7,6 +7,7 @@ const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
 const { Skill } = require('../dist/game/model/Skill');
 const { CombatType } = require('../dist/game/content/combat/CombatType');
 const Chatter = require('../plugins/bot-scripts/scripts/pvp/PvpChatter.BotScripts');
+const { asTurn } = require('../plugins/player-sdk/Turn.PlayerSdk');
 
 test('getRandomLine selects from the requested category, including every RNG fallback', t => {
   let roll = 0;
@@ -78,13 +79,22 @@ function harness(t) {
     players.push(actor);
     return actor;
   }
-  const emit = (name, event) => events.get(name)(event);
+  // A line queued by a fight event is said on the speaker's next turn, in the same tick here.
+  const emit = (name, event) => { events.get(name)(event); speakAll(); };
   function attack(attacker, target) {
     attacker.target = target;
     target.attacker = attacker;
     emit('combat:attack-started', { attacker, target });
   }
-  return { player, emit, attack, process: () => { for (const tick of ticks) tick(); }, advance: ms => { now += ms; } };
+  // Each bot says its own lines on its own turn (one script = one player's brain): the world's
+  // tick only queues them; a player's turn has a server whose self() is that player.
+  const turnOf = (actor) => ({ self: () => actor, forceChat: (p, line) => p.forceChat(line) });
+  const speakAll = () => { for (const actor of players) if (actor.registered) asTurn(turnOf(actor), Chatter.speakTurn); };
+  const process = () => {
+    for (const tick of ticks) tick();
+    speakAll();
+  };
+  return { player, emit, attack, process, advance: ms => { now += ms; } };
 }
 
 test('fight openers roll 50% once per fight, for initiating and defending bots', t => {
@@ -621,6 +631,12 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     // The policy hears the death as sdk.server does: player handles.
     const { BotServer: Handles } = require('../plugins/player-sdk/Server.PlayerSdk');
     policy.handle({ killer: Handles.handleOf(killer), victim: Handles.handleOf(victim), nowMs: 1000 });
+    // The death only queues the reaction: the bot reacts on its own turn (one script = one
+    // player's brain).
+    assert.equal(engage.mock.callCount(), 0, 'nothing happens outside the bot\'s turn');
+    const { playerServer } = require('../plugins/player-sdk/Server.PlayerSdk');
+    const { runOwnTurn } = require('../plugins/bot-scripts/scripts/BotState.BotScripts');
+    asTurn(playerServer(bot), () => runOwnTurn(state, 1000));
     assert.equal(engage.mock.callCount(), 1, 'the same human contribution still triggers the reaction');
     const { BotServer } = require('../plugins/player-sdk/Server.PlayerSdk');
     const [engager, engagerState, target, at] = engage.mock.calls[0].arguments;

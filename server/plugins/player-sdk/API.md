@@ -296,6 +296,12 @@ Only a bot script's SDK has `sdk.server` (the bot-script runtime grants it). The
 Reads take any player or NPC; actions that change the game are a bot's own account setup
 (a kit, a spawn). Everything a bot does in the game still goes through `sdk.send*` clicks.
 
+### General
+
+| Signature | Description |
+|---|---|
+| `mayAct(name, handle)` | Throws unless this server may act on the player: one script = one player's brain. |
+
 ### Players
 
 | Signature | Description |

@@ -46,6 +46,33 @@ function createPvpRuntime({ statesByName, entrySource, behaviorMode, config = {}
   return runtime;
 }
 
+/**
+ * The PvP state of a player the script runs on. A bot the host logged in has one; any other player
+ * (your own, another player's) gets one for the run, fights in its own gear (no kit replaces what it
+ * has) and is forgotten when the run ends (releasePvpState).
+ */
+function pvpStateFor(S, player) {
+  const runtime = pvpRuntime();
+  const name = S.name(player);
+  const known = runtime.statesByName.get(name);
+  if (known) return { state: known, adopted: false };
+  const { createInitialState } = require("../BotState.BotScripts");
+  const mode = runtime.controller.behaviorMode;
+  const state = createInitialState(S.location(player), mode);
+  state.mode = mode.PVP;
+  state.autonomy.allowedAutonomousModes = [mode.PVP];
+  state.pvp.phase = "seeking";
+  state.pvp.nextActionAt = Date.now();
+  state.pvp.ownGear = true;
+  runtime.statesByName.set(name, state);
+  return { state, adopted: true };
+}
+
+function releasePvpState(name, state) {
+  const runtime = pvpRuntime();
+  if (runtime.statesByName.get(name) === state) runtime.statesByName.delete(name);
+}
+
 /** A bot killed another bot: it restocks before its next fight. */
 function markReplenish({ killer, victim }, S) {
   if (!killer || !victim || !S.isBot(killer) || !S.isBot(victim)) return;
@@ -68,4 +95,4 @@ function startPvpWorld(S) {
   return registerPvpChatter(S);
 }
 
-module.exports = { createPvpRuntime, startPvpWorld, pvpRuntime };
+module.exports = { createPvpRuntime, startPvpWorld, pvpRuntime, pvpStateFor, releasePvpState };

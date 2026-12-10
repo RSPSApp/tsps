@@ -3,8 +3,16 @@
 // sdk.server: what a bot may know and do beyond a player's client. A player sees the world through
 // the client (sdk's reads) and acts by clicking (sdk.send*); a bot script that has to play as the
 // server's own PvP bots always have (exact hitpoints, the freeze timer, who in the Wilderness can
-// be attacked, a follow that keeps the target) asks here. Everything in this namespace is bot-only:
-// the agent's player tools never reach it, and a script that uses it says so by the name.
+// be attacked, a follow that keeps the target) asks here. The agent's player tools never reach it,
+// and a script that uses it says so by the name.
+//
+// One script = one player's brain. A script's sdk.server reads anything, but acts (every method in
+// PLAYER_ACTIONS) only on the player the script runs on: acting on anyone else throws. Code that
+// runs for the world rather than a player (event handlers, a director's bookkeeping) gets the
+// world's server, which only reads; what it decides, each player does on its own turn. Only the
+// agent MCP's own code and the bot host's runtime (logging bots in, walking a bot's movement
+// request on its turn) act on any player. Shared modules ask turnServer(): the server of the
+// script whose turn is running, kept across awaits (AsyncLocalStorage).
 //
 // Players are handles: one frozen value per player (the same handle every time, so `a === b`
 // compares players), passed back into these methods. A script never holds a game object.
@@ -27,6 +35,14 @@ const CURRENT_PRESET_ATTRIBUTE = "pvp:current-preset";
 const tileOf = (location) => (location ? { x: location.getX(), y: location.getY(), z: location.getZ() } : null);
 
 const path = require("node:path");
+const { asTurn, currentTurnServer } = require("./Turn.PlayerSdk");
+
+// Every method that acts on the player it is given (its first argument): a script may call these
+// only on its own player, world-level code not at all (see the top of this file).
+const PLAYER_ACTIONS = Object.freeze(["client", "clearSpells", "cancelSpecial", "holdMovement", "resetCombat",
+  "clearUnderAttack", "clearDamageMap", "setCombatFollowing", "setInteraction", "faceNobody", "clearInteraction",
+  "forceChat", "setFollowing", "queueRoute", "requestMove", "dispatchMove", "clearMove", "stopWalking", "resetMovement",
+  "setup", "approachObject", "approachBlockedObject", "giveBoat"]);
 
 const DEFINITIONS = path.join(__dirname, "..", "..", "data", "definitions");
 
@@ -45,6 +61,7 @@ function setHandlesArePlayers(value) {
 
 let boundCore = null;
 let world = null;
+let host = null;
 
 /** The PlayerSdk plugin hands the core API over at registration (tests bind their own). */
 function bindCore(core, { onCustomEvent = null } = {}) {
@@ -201,8 +218,24 @@ const NPC_CLUSTER_KINDS = {
  * Code that runs before any bot is there (a script's data, at load) asks this one.
  */
 function worldServer() {
-  world ??= new BotServer(coreApi());
+  world ??= new BotServer(coreApi(), null, null, { actor: "world" });
   return world;
+}
+
+/** A server that acts on any player: the bot host's runtime and the agent MCP, never a script. */
+function hostServer() {
+  host ??= new BotServer(coreApi(), null, null, { actor: "any" });
+  return host;
+}
+
+/** A script's server for its own player (the host's turns for a bot it logged in). */
+function playerServer(player) {
+  return new BotServer(coreApi(), player?.getUsername?.() ?? null, player ?? null, { actor: "self" });
+}
+
+/** The server of the script whose turn is running (across its awaits), else the world's. */
+function turnServer() {
+  return currentTurnServer() ?? worldServer();
 }
 
 /** The plugin core API: the one bound here, else the SDK's (Core.PlayerSdk). */
@@ -222,11 +255,37 @@ class BotServer {
    * @param {object} core the plugin core API (`api.core`)
    * @param {string} [username] the bot this server answers for (`self`)
    */
-  constructor(core, username = null, owner = null) {
+  /**
+   * @param {object} [options.actor] who this server may act on: "self" (a script: its own player
+   *   only), "world" (no one: world-level code reads) or "any" (the agent MCP, the bot host's runtime)
+   */
+  constructor(core, username = null, owner = null, { actor = "self" } = {}) {
     this.core = core;
     this.username = username;
     // The bot's own player, when the runtime holds it (a routine's progress check): self needs no lookup.
     this.ownPlayer = owner;
+    this.actor = actor;
+    if (actor !== "any") {
+      for (const name of PLAYER_ACTIONS) {
+        const act = BotServer.prototype[name];
+        this[name] = (handle, ...rest) => {
+          this.mayAct(name, handle);
+          return act.call(this, handle, ...rest);
+        };
+      }
+    }
+  }
+
+  /** Throws unless this server may act on the player: one script = one player's brain. */
+  mayAct(name, handle) {
+    if (this.actor === "world") {
+      throw new Error(`sdk.server.${name}: world-level code only reads; a player acts on its own turn (one script = one player's brain)`);
+    }
+    const target = BotServer.playerOf(handle);
+    const own = this.ownPlayer ?? this.core.World.getPlayerByName(this.username);
+    if (!target || target !== own) {
+      throw new Error(`sdk.server.${name}: a script acts only on its own player (${this.username}), not on ${target?.getUsername?.() ?? "that"} (one script = one player's brain)`);
+    }
   }
 
   // ---------------------------------------------------------------------------------------
@@ -293,7 +352,7 @@ class BotServer {
    */
   client(handle) {
     const player = BotServer.playerOf(handle);
-    if (!player?.isPlayerBot?.()) throw new Error("Only a server bot has a client the server drives");
+    if (!player) throw new Error("No such player");
     let sdk = clients.get(player);
     if (!sdk) {
       const { PlayerSDK } = require("./Sdk.PlayerSdk");
@@ -1442,4 +1501,4 @@ function tokenOf(object) {
   return token;
 }
 
-module.exports = { BotServer, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS };
+module.exports = { BotServer, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, hostServer, playerServer, turnServer, asTurn, PLAYER_ACTIONS, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS };

@@ -27,7 +27,7 @@ const Roster = require("./Roster.LivingWorld");
 const World = require("./World.LivingWorld");
 const { place } = require("./Places.LivingWorld");
 const { createChat } = require("./Chat.LivingWorld");
-const { worldServer } = require("../../player-sdk/Server.PlayerSdk");
+const { worldServer, turnServer } = require("../../player-sdk/Server.PlayerSdk");
 const { PLANS } = require("./Plans.LivingWorld");
 
 const PERSONAS = Object.keys(Roster.PERSONAS);
@@ -176,6 +176,12 @@ function next({ username, isBot = false, params = {}, previous, nowMs }) {
 
 /** Its level-ups and lines, for all the accounts in the game (at most every few seconds). */
 function turn({ nowMs }) {
+  // Its own line, on its own turn (the host runs this as the bot's turn).
+  try {
+    chat().speak(turnServer());
+  } catch (error) {
+    // chat is decoration: never a bot's failure
+  }
   if (nowMs - state.chatAt < CHAT_EVERY_MS) return;
   state.chatAt = nowMs;
   try {

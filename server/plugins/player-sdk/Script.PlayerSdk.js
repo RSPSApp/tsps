@@ -1,6 +1,7 @@
 "use strict";
 
 const { ExecutionStopped } = require("./Sdk.PlayerSdk");
+const { asTurn } = require("./Turn.PlayerSdk");
 
 // Bot scripts: plugins that drive one player through the SDK. Each script is a plugin file under
 // plugins/bot-scripts/scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.
@@ -174,7 +175,15 @@ function describeParams(script, overrides = {}) {
  * Run a script to its end with one sdk/actions pair. `lookup(id)` finds other scripts for
  * runScript. Resolves to the script's return value.
  */
-async function runScript(script, { sdk, actions, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
+function runScript(script, options) {
+  if (options.depth) return runScriptHere(script, options);
+  // The whole run is its player's turn: shared modules asking turnServer() get this script's own
+  // server, which acts only on this player (one script = one player's brain).
+  const sdk = options.sdk;
+  return asTurn(() => (sdk?.allowServer ? sdk.server : null), () => runScriptHere(script, options));
+}
+
+async function runScriptHere(script, { sdk, actions, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
   if (depth > MAX_NESTING) fail(`Scripts nest more than ${MAX_NESTING} deep`);
   const resolved = resolveParams(script, params);
   const ctx = {

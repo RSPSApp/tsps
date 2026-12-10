@@ -117,10 +117,9 @@ class PlayerSDK {
   get server() {
     if (!this.botServer) {
       if (!this.allowServer) throw new Error("sdk.server is for bot scripts; this SDK has only what a client has");
-      const p = this.player();
-      if (this.allowServer !== "any" && p.isPlayerBot?.() !== true) throw new Error("sdk.server is for server bots; a player's client has no server facts");
       const { BotServer } = require("./Server.PlayerSdk");
-      this.botServer = new BotServer(this.core, this.username, this.owner);
+      // A script's server acts only on its own player; the agent MCP's on anyone.
+      this.botServer = new BotServer(this.core, this.username, this.owner, { actor: this.allowServer === "any" ? "any" : "self" });
     }
     return this.botServer;
   }

@@ -35,11 +35,24 @@ const fill = (text, values) => String(text).replace(/\{(\w+)\}/g, (_, key) => va
 
 function createChat({ near, log = () => {} }) {
   const levels = new Map();
+  // What each account will say, by name: the world decides, each bot says its own line on its turn
+  // (one script = one player's brain).
+  const lines = new Map();
 
   function say(handle, text) {
     if (!handle || !text) return;
+    lines.set(worldServer().name(handle).toLowerCase(), String(text).slice(0, 80));
+  }
+
+  /** On a bot's own turn: it says the line the world gave it, if any. */
+  function speak(server) {
+    const self = server.self();
+    const key = self && server.name(self).toLowerCase();
+    const text = key && lines.get(key);
+    if (!text) return;
+    lines.delete(key);
     try {
-      worldServer().client(handle).say(String(text).slice(0, 80));
+      server.client(self).say(text);
     } catch (error) {
       log("living_chat_failed", { error: error.message });
     }
@@ -74,6 +87,7 @@ function createChat({ near, log = () => {} }) {
       if (Math.random() < SAY_CHANCE) say(handle, lineFor(entry));
     }
     for (const name of levels.keys()) if (!near.live.has(name)) levels.delete(name);
+    for (const name of lines.keys()) if (!near.live.has(name)) lines.delete(name);
   }
 
   /** A greeting as it logs in, now and then. */
@@ -81,7 +95,7 @@ function createChat({ near, log = () => {} }) {
     if (Math.random() < 0.2) say(worldServer().player(profile.name), D.pick(phrases().greetings ?? []));
   }
 
-  return { tick, greet, say };
+  return { tick, greet, say, speak };
 }
 
 module.exports = { createChat };

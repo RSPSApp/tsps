@@ -738,7 +738,8 @@ class PvpController {
         sourcePlayer,
         nowMs,
         durationMs,
-        this.behaviorMode
+        this.behaviorMode,
+        { ownTurn: false }
       )
     ) {
       if (pvpOnly) {
@@ -774,15 +775,14 @@ class PvpController {
     );
 
     applyGeneratedPvpLoadout(sourcePlayer, sourceState);
-    applyGeneratedPvpLoadout(opponentPlayer, opponentState);
 
     // Mirror real-player engagements: immediately lock combat targets so bots
     // enter combat-follow instead of spending the initial action-delay window
-    // in mutual generic-follow orbiting.
+    // in mutual generic-follow orbiting. This bot attacks now; its opponent answers on its own
+    // turn (one script = one player's brain): gear, run and Attack, in answerEngagement.
     S.stopWalking(sourcePlayer);
-    S.stopWalking(opponentPlayer);
     PvpEffects.attack(sourcePlayer, opponentPlayer);
-    PvpEffects.attack(opponentPlayer, sourcePlayer);
+    if (opponentState?.pvp) opponentState.pvp.answerEngagement = true;
 
     if (sourceAutonomy) {
       sourceAutonomy.modeEndsAt = nowMs + durationMs;
@@ -1269,6 +1269,20 @@ class PvpController {
   }
 
   /** PvP-only bots respawn through the registry resolver; re-gear them once healthy. */
+  /** A fight another bot started with this one: it gears up, runs and attacks back, itself. */
+  answerEngagement(player, state) {
+    if (!state?.pvp?.answerEngagement) return false;
+    state.pvp.answerEngagement = false;
+    const target = state.pvp.targetPlayer;
+    applyGeneratedPvpLoadout(player, state);
+    const S = server();
+    if (S.runEnergy(player) > 0) PvpEffects.setRunning(player, true);
+    if (!target || !S.online(target)) return false;
+    S.stopWalking(player);
+    PvpEffects.attack(player, target);
+    return true;
+  }
+
   ensureLoadout(player, state) {
     if (!state?.pvp) {
       return false;

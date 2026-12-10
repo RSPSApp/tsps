@@ -1,7 +1,7 @@
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { TeleportHandler } = require("../../src/main/typescript/elvarg/game/model/teleportation/TeleportHandler");
 const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameConstants");
-const { getEnabledWildernessHotspots } = require("../bot-scripts/scripts/pvp/WildernessHotspotRegistry.BotScripts");
+const { wildernessHotspotsOn } = require("../areas/wilderness/Hotspots.Wilderness");
 
 const HOME_TELEPORT_BUTTON_IDS = new Set([19210, 21741]);
 const TRAINING_TELEPORT_BUTTON_IDS = new Set([1164, 13035, 30064]);
@@ -102,6 +102,8 @@ function getDialoguePageIndex(player, attributeKey) {
   return null;
 }
 
+let worldRules = null;
+
 function getPvPTeleportPages() {
   const hotspotOrder = [
     "edge_ditch",
@@ -110,7 +112,7 @@ function getPvPTeleportPages() {
     "green_drags_gate",
   ];
   const hotspotsById = new Map(
-    getEnabledWildernessHotspots().map((hotspot) => [hotspot.id, hotspot])
+    wildernessHotspotsOn(worldRules).map((hotspot) => [hotspot.id, hotspot])
   );
   const orderedHotspots = hotspotOrder
     .map((id) => hotspotsById.get(id))
@@ -394,6 +396,7 @@ module.exports = {
   name: "Teleports",
   description: "Handles the home, training, PvP and boss teleport buttons and their dialogue menus, including boss instance destinations.",
   register(api) {
+    worldRules = api.core.WorldDefinition;
     const allTeleportButtonIds = [
       ...HOME_TELEPORT_BUTTON_IDS,
       ...PVP_TELEPORT_BUTTON_IDS,

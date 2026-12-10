@@ -5,7 +5,7 @@ const { server, tileDistance } = require("./Game.BotScripts");
 const { applyGeneratedPvpLoadout } = require("./PvpLoadoutPolicy.BotScripts");
 const { scheduleCombatAction, scheduleReviewTimers } = require("./PvpTimingPolicy.BotScripts");
 const { isPvpOnlyBotState } = require("../BotState.BotScripts");
-const { setModePvp } = require("../BotState.BotScripts");
+const { setModePvp, queueOwnTurn } = require("../BotState.BotScripts");
 const IMMEDIATE_PJ_DURATION_MS = 30000;
 
 class AvengeOpponentPolicy {
@@ -187,6 +187,16 @@ class AvengeOpponentPolicy {
       if (!this.isPersistentPvpState(state)) {
         continue;
       }
+      // The kill is the world's event: each bot that dealt damage reacts on its own turn.
+      queueOwnTurn(state, () => this.react(bot, state, victim, realDamagerEntries, killer, nowMs));
+    }
+  }
+
+  /** On the bot's own turn: drop the dead victim, then go after the real player who was on it. */
+  react(bot, state, victim, realDamagerEntries, killer, nowMs) {
+    const S = server();
+    {
+      if (!S.online(bot) || S.hitpoints(bot) <= 0) return;
       this.clearDeadVictimCombatState(bot, state, victim);
       const target = this.resolveRealPlayerTarget(
         bot,

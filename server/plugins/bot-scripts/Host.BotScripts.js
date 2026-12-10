@@ -16,7 +16,7 @@
 // on the bot from outside (the MCP) holds its script meanwhile (Control.BotScripts).
 
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
-const { BotServer, worldServer, ATTR_BOT_OWNER } = require("../player-sdk/Server.PlayerSdk");
+const { BotServer, worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require("../player-sdk/Server.PlayerSdk");
 const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
 const { createInitialState, clearAllBehaviorStates } = require("./scripts/BotState.BotScripts");
 const { createPvpRuntime, startPvpWorld } = require("./scripts/pvp/PvpRuntime.BotScripts");
@@ -267,7 +267,16 @@ function entryOf(username) {
   return entry;
 }
 
+/**
+ * A bot's turn, run as its own player's: everything in it (the script, the host's walk of the
+ * bot's own movement request) acts on this bot alone (one script = one player's brain).
+ */
 function turn(entry, nowMs) {
+  entry.server ??= playerServer(entry.player);
+  return asTurn(entry.server, () => turnHere(entry, nowMs));
+}
+
+function turnHere(entry, nowMs) {
   const player = entry.player;
   if (!player.isRegistered?.()) {
     // Not logged in yet; once it has been and is gone, it is forgotten.
@@ -287,8 +296,6 @@ function turn(entry, nowMs) {
   if (entry.held) return;
   const bot = BotServer.handleOf(player);
   walkTurn(bot, entry.state, nowMs);
-  const support = host.pvp?.controller.tickSupport({ player: bot, state: entry.state, nowMs });
-  if (support?.skip === true) return;
   try {
     if (entry.script.style === "director") {
       entry.script.turn?.({ username: entry.username, nowMs });
@@ -309,9 +316,32 @@ function turn(entry, nowMs) {
   }
 }
 
+// Players running a script the host did not log in (yours, another player's): their script
+// asks for movement as a bot's does, and the host walks that request each tick, as their turn.
+const runners = new Map();
+
+/** sdk:run-started: a run on a player that is not one of the host's bots. */
+function noteRun({ username, execution, interject }) {
+  if (interject || !execution || host.entries.has(username)) return;
+  runners.set(username, execution);
+}
+
+function walkRunners(nowMs) {
+  for (const [username, execution] of runners) {
+    const player = host.api.core.World.getPlayerByName(username);
+    if (execution.status !== "running" || !player || host.entries.has(username)) {
+      runners.delete(username);
+      continue;
+    }
+    const state = host.pvp?.statesByName.get(username) ?? null;
+    asTurn(playerServer(player), () => walkTurn(BotServer.handleOf(player), state, nowMs));
+  }
+}
+
 function tickAll() {
   const nowMs = Date.now();
   for (const entry of entryList()) turn(entry, nowMs);
+  walkRunners(nowMs);
   require("./Fill.BotScripts").tickFills();
 }
 
@@ -327,6 +357,6 @@ function onLogout({ player }) {
 }
 
 module.exports = {
-  host, startHost, startWorld, deploy, assign, remove, entryOf, entryList, scriptById, scripts, onLogout, tickAll, turn, directNext,
+  host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, onLogout, tickAll, turn, directNext,
   BEHAVIOR_MODE,
 };

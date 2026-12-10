@@ -621,6 +621,13 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     player.getPacketSender().sendEntityHintRemoval();
   }
 
+  /** The arrival task has ended during a fight; an ordinary teleport still ends that encounter. */
+  function clearBossAfterOwnerExit({ player }) {
+    if (!bossesByPlayer.has(player) || staysInScene(player)) return;
+    clearBoss(player);
+    player.getPacketSender().sendEntityHintRemoval();
+  }
+
   function prayerbookStatus(request) {
     request.claimed = quest.isComplete(request.player) && hasFlag(request.player, FLAG_BOOK_CLAIMED);
   }
@@ -1362,6 +1369,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);
+  api.onPlayerLocationChange(clearBossAfterOwnerExit);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("jossik:book-status", prayerbookStatus);
   api.onCanSpawnNpc(vetoLighthouseJossik);

@@ -17,7 +17,7 @@ function tipsDisabled(player) {
 }
 
 function sendTip({ player }, random = Math.random) {
-  if (!player || player.isPlayerBot?.() === true || tipsDisabled(player)) return;
+  if (!player || tipsDisabled(player)) return;
   const tip = TIPS[Math.floor(random() * TIPS.length)];
   player.getPacketSender().sendTypedMessage(DID_YOU_KNOW_CHAT_TYPE, tip);
 }

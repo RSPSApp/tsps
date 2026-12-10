@@ -896,7 +896,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   /** Spawns exactly the NPCs the player's current stage/state calls for. */
   function syncQuestNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     const complete = quest.isComplete(player);
 
@@ -2216,7 +2216,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function handleQuestZoneEnter(event) {
     const { player } = event;
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (quest.getStage(player) === STAGE_TEMPLE && inZone(player, TEMPLE_ZONE)) {
       setStage(player, STAGE_SPHERE);
     }

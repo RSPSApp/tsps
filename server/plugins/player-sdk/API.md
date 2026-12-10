@@ -4,14 +4,14 @@
 > `--check` (run by tests/player-sdk-api.test.cjs) fails when it is out of date.
 > How the SDK works, and what each layer is for: [docs/player-sdk.md](../../docs/player-sdk.md).
 
-- `bot.*` are whole actions. They return `{ success, message, reason? }` with what happened,
+- `actions.*` are whole actions. They return `{ success, message, reason? }` with what happened,
   checked in the game (the item is in the inventory, the door is open).
 - `sdk.send*` are single client clicks. They go through the same handlers as a player's
   input, at the start of the player's next turn (or at once, for an immediate SDK); their
   return value means sent, not done. Read the state, or wait, to see the effect.
 - `async` methods must be awaited.
 
-## bot: PlayerActions (whole actions)
+## actions: PlayerActions (whole actions)
 
 ### Getting about
 
@@ -188,6 +188,7 @@
 | `isWidgetHidden(widgetId)` | Whether a widget (group << 16 \| child) is hidden. |
 | `getVarp(id)` | A varp's value, as the client was told it. |
 | `getVarbit(id)` | A varbit's value, as the client was told it. |
+| `getInstanceTile(x, y, z = 0)` | The tile of the player's instance that copies a map tile (getTemplateTile's other way), or null. |
 | `getHintArrow()` | The hint arrow the client shows, or null. |
 | `getClientEvents({ method, sinceSerial = 0, limit = 100 } = {})` | Everything else the client was told, in order: `{ serial, tick, method, args }`. |
 | `getChat({ types, from, limit = 100 } = {})` | Chat and game messages, oldest first: `{ serial, tick, type, from, text }`. `types` filters (game, typed, public, private, request, special); `limit` keeps the newest. |
@@ -290,7 +291,7 @@
 
 ## sdk.server: server facts and actions (bot-only)
 
-Only a player script's SDK has `sdk.server` (the bot-script runtime grants it). The MCP player tools,
+Only a bot script's SDK has `sdk.server` (the bot-script runtime grants it). The MCP player tools,
 `execute_code` and sandboxed code get a client's SDK, where reading `sdk.server` throws.
 Reads take any player or NPC; actions that change the game are a bot's own account setup
 (a kit, a spawn). Everything a bot does in the game still goes through `sdk.send*` clicks.
@@ -314,6 +315,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `location(handle)` | Where the player stands: `{ x, y, z }`. |
 | `realPlayersInWilderness()` | Every player a PvP bot may hunt anywhere in the world: people (not bots) with a connected client, in the world, alive and in the Wilderness, in the world's own order. |
 | `realPlayers()` | Every connected, logged-in player who is not a bot, anywhere in the world. |
+| `allPlayers()` | Every logged-in player in the world, bots too, as handles. |
 | `teleporting(handle)` | Whether the player is teleporting. |
 | `forceMoving(handle)` | Whether the game moves the player itself (a knockback, an agility obstacle): it cannot walk. |
 | `autoRetaliate(handle)` | Whether auto retaliate is on. |
@@ -444,6 +446,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | Signature | Description |
 |---|---|
 | `applyKit(handle, kit)` | Bot-only: sets the player up with a kit, plain data: `{ name, inventory, equipment: [{ id, amount }], stats (the seven combat levels), spellbook: "normal"\|"ancient"\|"lunar", autocast (a combat spell's name, or null) }`. Its gear replaces what the player holds, as a preset is loaded; false when the player cannot load one here. |
+| `setup(handle, setup)` | Bot-only: changes the player's account with an account setup (skills, items, quests, hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js, the agent MCP's setup_player). The whole setup is checked first; one that can't be applied whole changes nothing. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`. |
 | `discardSlot(handle, slot, amount = 1)` | Bot-only: removes `amount` of the item in an inventory slot (a kit's own bookkeeping). |
 | `worldCycle()` | The world's tick counter (its process cycle). |
 

@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: pickpocket people for Thieving. It goes to the nearest place the target is found, pickpockets
+// Bot script: pickpocket people for Thieving. It goes to the nearest place the target is found, pickpockets
 // the nearest one, eats when hurt from the stuns, opens its coin pouches before they reach 28, and drops what
 // it does not keep when the bag is full. Stalls are the gather script (Steal-from). Through the player SDK only.
 
@@ -27,7 +27,7 @@ function chooseTarget(level, wanted) {
 }
 
 async function run(ctx) {
-  const { sdk, bot, params, log, state } = ctx;
+  const { sdk, actions, params, log, state } = ctx;
   const S = sdk.server;
   const self = S.self();
   const name = chooseTarget(S.maxLevel(self, "thieving"), params.target);
@@ -37,7 +37,7 @@ async function run(ctx) {
   log(`Pickpocketing: ${name}`);
   while (!params.xp || sdk.getSkillXp("Thieving") - xpAtStart < params.xp) {
     const me = sdk.getPlayer();
-    if (me.hitpoints <= Math.max(3, me.maxHitpoints / 2) && !(await bot.eatFood()).success && me.hitpoints <= 3) {
+    if (me.hitpoints <= Math.max(3, me.maxHitpoints / 2) && !(await actions.eatFood()).success && me.hitpoints <= 3) {
       // Out of food and nearly out of hitpoints: wait for them to come back rather than be stunned to death.
       await sdk.waitForTicks(100);
       continue;
@@ -48,18 +48,18 @@ async function run(ctx) {
       await sdk.waitForTicks(2);
     }
     if (sdk.getInventory().length >= 28) {
-      for (const item of new Set(sdk.getInventory().map((entry) => entry.name))) if (!KEEP.test(item)) await bot.dropItem(item);
+      for (const item of new Set(sdk.getInventory().map((entry) => entry.name))) if (!KEEP.test(item)) await actions.dropItem(item);
       if (sdk.getInventory().length >= 28) return "stop";
     }
     if (!sdk.findNearbyNpc(pattern, { radius: 15, option: "Pickpocket" })) {
       const [where] = S.npcClusters("names", [name.toLowerCase()], S.location(self));
       if (!where) throw new Error(`No ${name} anywhere to pickpocket`);
-      const walked = await bot.walkTo(where.x, where.y, 4, { z: where.z });
+      const walked = await actions.walkTo(where.x, where.y, 4, { z: where.z });
       if (!walked.success) throw new Error(`Cannot get to the ${name}s: ${walked.message}`);
       if (!sdk.findNearbyNpc(pattern, { radius: 15, option: "Pickpocket" })) await sdk.waitForTicks(10);
       continue;
     }
-    const result = await bot.pickpocketNpc(pattern);
+    const result = await actions.pickpocketNpc(pattern);
     if (result.success) state.steals += 1;
     else await sdk.waitForTicks(2);
   }

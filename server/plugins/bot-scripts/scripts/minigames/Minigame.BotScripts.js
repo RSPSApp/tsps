@@ -1,30 +1,32 @@
 "use strict";
 
-// A minigame player script. The minigame knows its game (teams, flags, fog, portals, whose turn it
-// is); the bot knows how to play: each turn the script asks the game what to do now, through
-// sdk.server.ask("<game>:bot-turn"), and does it the way a player's client would, with clicks:
+// The minigame bot scripts' shared part. Each minigame's script plays its game the way a player
+// does: it reads what its client shows through the SDK (where it stands, who is near and on which
+// side, the game's overlay text and varbits, the locs and NPCs about) and clicks. Nothing in the
+// minigame knows about bots: the minigame runs its rules for everyone, and the script decides.
+//
+// A script's `play(ctx, nowMs)` returns its clicks for this turn as orders, done in order:
 //
 //   wait                                    nothing this turn (the bot still eats, as every bot)
 //   walk   { x, y, run? }                   a walk click towards the tile
 //   travel { x, y, z, tolerance? }          a long walk (doors, stairs, transports on the way)
 //   fight  { target, holdMs? }              the PvP engine fights that player: prayers, specs, food, gear
-//   attack { target }                       one attack click on a player or an NPC
+//   attack { target } or { npc: index }     one attack click on a player (a handle) or an NPC (its index)
 //   object { id, x, y, z, option? }         an object's option (number, or its name: "Climb-up")
-//   npc    { target, option? }              an NPC's option
+//   npc    { target or index, option? }     an NPC's option
 //   use    { item, on? }                    an item on a player, an NPC or an object { id, x, y, z }
 //   item   { item, option? }                an inventory item's option: Eat, Wear, Wield, Drop...
 //   wear   { item }                         Wield, Wear or Equip on an inventory item
 //   equipment { slot }                      a worn item's first option (Remove)
 //   retaliate { on }                        Auto Retaliate on or off (the combat tab's button)
+//   take   { x, y, id }                     Take a ground item
 //   gear                                    put its PvP kit back on (after a death), as a fresh bot gets it
 //   leave                                   the script ends; the game is over for the bot
 //
-// The game answers in the payload: `order` (one) or `orders` (several, done in order this turn).
-// Players and NPCs in an order are the game's own; the SDK hands them to the script as handles.
-// With nobody answering (the minigame plugin is off), the bot waits.
-//
-// A minigame player script is SDK-only like every player script: it reads sdk.server and acts through
-// client messages; the minigame plugin decides, and is the only part that knows the game's rules.
+// or "stop" (the script ends), or nothing (wait). Players and NPCs in an order are SDK handles.
+// A script may also give the PvP engine its own say: `defensive(ctx, request)` (no teleport out of
+// an arena), `adjustKit(ctx, kit)` (the crater's gear), and the world a `fill` rule (when to log
+// bots in for the game: Fill.BotScripts).
 
 const { pvpTurn, pvpRuntime } = require("../pvp/PvpFight.BotScripts");
 const PvpEffects = require("../pvp/PvpEffects.BotScripts");
@@ -78,7 +80,7 @@ function travel(ctx, order) {
   if (memo.travel && same(memo.travel.to, tile)) return;
   const trip = { to: tile, done: false };
   memo.travel = trip;
-  Promise.resolve(ctx.bot.walkTo(tile.x, tile.y, order.tolerance ?? 2, { z: tile.z, run: true }))
+  Promise.resolve(ctx.actions.walkTo(tile.x, tile.y, order.tolerance ?? 2, { z: tile.z, run: true }))
     .catch(() => null)
     .finally(() => { if (memo.travel === trip) memo.travel = null; });
 }
@@ -112,6 +114,8 @@ function perform(ctx, order, nowMs) {
     case "fight":
       return fight(ctx, order, nowMs);
     case "attack":
+      // An NPC the client shows is clicked by its index (sdk.getNearbyNpcs).
+      if (order.npc != null) ctx.sdk.sendInteractNpc(order.npc, order.option ?? "Attack");
       if (!order.target) return undefined;
       if (S.isPlayer(order.target)) ctx.sdk.sendInteractPlayer(S.index(order.target), "Attack");
       else ctx.sdk.sendInteractNpc(S.index(order.target), order.option ?? "Attack");
@@ -120,7 +124,8 @@ function perform(ctx, order, nowMs) {
       ctx.sdk.sendInteractLoc(order.x, order.y, order.id, order.option ?? 1);
       return undefined;
     case "npc":
-      if (order.target) ctx.sdk.sendInteractNpc(S.index(order.target), order.option ?? 1);
+      if (order.index != null) ctx.sdk.sendInteractNpc(order.index, order.option ?? 1);
+      else if (order.target) ctx.sdk.sendInteractNpc(S.index(order.target), order.option ?? 1);
       return undefined;
     case "use":
       return useItem(ctx, order);
@@ -131,7 +136,7 @@ function perform(ctx, order, nowMs) {
     }
     case "wear":
       // The click goes out now; equipItem's wait for the result is not this turn's business.
-      Promise.resolve(ctx.bot.equipItem(order.item)).catch(() => null);
+      Promise.resolve(ctx.actions.equipItem(order.item)).catch(() => null);
       return undefined;
     case "retaliate":
       if (S.autoRetaliate(S.self()) !== (order.on !== false)) ctx.sdk.sendSetAutoRetaliate(order.on !== false);
@@ -141,6 +146,9 @@ function perform(ctx, order, nowMs) {
       return undefined;
     case "equipment":
       ctx.sdk.sendUseEquipmentItem(order.slot);
+      return undefined;
+    case "take":
+      ctx.sdk.sendPickup(order.x, order.y, order.id);
       return undefined;
     default:
       throw new Error(`Unknown minigame order '${order.do}'`);
@@ -184,35 +192,45 @@ function assignForcedKit(state, { kitId, tier = null, profileId = null, band = n
 }
 
 /**
- * A minigame's player script. `game` names the minigame's events ("castlewars" asks
- * "castlewars:bot-turn"); `params` are the script's own (a team, a role, a tier), passed to the
- * game with every question. `prepare` and `enter` are the host's hooks (a kit before the first turn).
+ * A minigame's bot script. `play(ctx, nowMs)` is the game's own decision (see the top of this file);
+ * `params` its parameters (a team, a role, a tier); `prepare` and `enter` the host's hooks (a kit
+ * before the first turn); `defensive`, `adjustKit` the PvP engine's; `fill` when the world logs bots
+ * in for it, `activity` the game's id in the world's bot settings.
  */
-function defineMinigameScript({ id, name, description, game, params = {}, prepare, enter, setup }) {
+function defineMinigameScript({ id, name, description, params = {}, prepare, enter, setup, play, defensive, adjustKit, fill, activity, onStart: start }) {
+  const hook = (ctx) => {
+    const pvp = ctx.minigame.state.pvp;
+    if (!pvp) return;
+    if (defensive) pvp.defensive = (request) => defensive(ctx, request);
+    if (adjustKit) pvp.adjustKit = (kit) => adjustKit(ctx, kit);
+  };
   return {
-    id, name, description, params, setup, prepare, enter,
+    id, name, description, params, setup, prepare, enter, fill,
+    fillActivity: activity ?? id,
     group: "minigames",
     style: "tick",
     pvpEngine: true,
-    minigame: game,
-    // The game decides what counts as playing (waiting for a game to start is): never a stall.
+    // A game has its waits (a waiting area, a countdown): never a stall.
     progress: () => true,
     onStart(ctx) {
       const S = ctx.sdk.server;
       const player = S.self();
       const state = pvpRuntime().statesByName.get(S.name(player));
       if (!state) throw new Error(`${S.name(player)} is not a BotScripts bot`);
-      // A minigame picks its bots' fights: the engine fights the target it is given, and never
+      // A minigame bot picks its own fights: the engine fights the target it is given, and never
       // seeks one of its own (it would head for the Wilderness).
       if (state.pvp) state.pvp.nextActionAt = Number.MAX_SAFE_INTEGER;
       PvpEffects.bindSdk(player, ctx.sdk);
-      ctx.minigame = { player, state, walkingTo: null, walkAgainAt: 0, travel: null };
+      ctx.minigame = { player, state, walkingTo: null, walkAgainAt: 0, travel: null, memo: {} };
+      hook(ctx);
+      start?.(ctx);
     },
     tick(ctx) {
-      const S = ctx.sdk.server;
       const nowMs = ctx.nowMs ?? Date.now();
-      const asked = S.ask(`${game}:bot-turn`, { bot: ctx.minigame.player, nowMs, params: ctx.params, order: null, orders: null });
-      const orders = asked.orders ?? [asked.order ?? { do: "wait" }];
+      hook(ctx);
+      const answer = play(ctx, nowMs);
+      if (answer === "stop") return "stop";
+      const orders = Array.isArray(answer) ? answer : [answer ?? { do: "wait" }];
       for (const order of orders) {
         const result = perform(ctx, order ?? { do: "wait" }, nowMs);
         if (result === "stop") return "stop";
@@ -226,4 +244,90 @@ function defineMinigameScript({ id, name, description, game, params = {}, prepar
   };
 }
 
-module.exports = { defineMinigameScript, assignTierKit, assignForcedKit, perform, BEHAVIOR_MODE };
+// ---- What a client sees, as the minigame scripts read it ---------------------------------
+
+function tileDistance(a, b) {
+  if (!a || !b) return Infinity;
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
+/** A player or NPC that is there and standing (not dead, not dying). */
+function alive(S, handle) {
+  if (!handle) return false;
+  if (S.isPlayer(handle)) return S.online(handle) && S.hitpoints(handle) > 0 && !S.dying(handle);
+  return S.hitpoints(handle) > 0;
+}
+
+/** Who the bot is fighting now: its target, else whoever is attacking it. */
+function fightingWith(S, self) {
+  return [S.target(self), S.attacker(self)].find((mob) => alive(S, mob)) ?? null;
+}
+
+/** Single combat: someone fighting another is not up for grabs. */
+function engagedElsewhere(S, other, self) {
+  return [S.target(other), S.attacker(other)].some((mob) => mob && mob !== self && alive(S, mob));
+}
+
+/** The players the bot's client shows, in its instance, standing. */
+function playersAround(S, self) {
+  const mine = S.instance(self);
+  return S.localPlayers(self).filter((other) => other !== self && S.instance(other) === mine && alive(S, other));
+}
+
+/** A walk order `step` tiles at most from `from` towards `to`. */
+function stepToward(from, to, step, run = true) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const scale = Math.min(1, step / Math.max(Math.abs(dx), Math.abs(dy), 1));
+  return { do: "walk", x: from.x + Math.round(dx * scale), y: from.y + Math.round(dy * scale), run };
+}
+
+function inBox(tile, [x0, y0, x1, y1], z) {
+  return !!tile && tile.x >= x0 && tile.x <= x1 && tile.y >= y0 && tile.y <= y1 && (z == null || (tile.z ?? 0) === z);
+}
+
+const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+
+/**
+ * The open dialogue, answered as a player would: the first option matching one of `wanted`
+ * (patterns, in order of preference), else "Click here to continue". Returns true when a dialogue was open.
+ */
+function answerDialog(sdk, wanted = []) {
+  const dialog = sdk.getDialog();
+  if (!dialog) return false;
+  const options = dialog.options ?? [];
+  if (options.length) {
+    for (const pattern of wanted) {
+      const index = options.findIndex((option) => (pattern instanceof RegExp ? pattern.test(option) : option === pattern));
+      if (index >= 0) {
+        sdk.sendClickDialog(index);
+        return true;
+      }
+    }
+    sdk.sendClickDialog(options.length - 1);
+    return true;
+  }
+  sdk.sendContinueDialog();
+  return true;
+}
+
+/** The worn-slot items in the inventory with nothing worn in their slot (what a player puts on as found). */
+function findsToWear(sdk, { skipSlots = ["weapon", "shield", "ammunition"] } = {}) {
+  const slots = sdk.data.slots;
+  const skip = new Set(skipSlots.map((name) => slots[name]));
+  const worn = sdk.server.equipment(sdk.server.self());
+  const taken = new Set();
+  const wanted = [];
+  for (const item of sdk.getInventory()) {
+    const slot = sdk.data.item(item.id)?.equipSlot ?? -1;
+    if (slot < 0 || skip.has(slot) || taken.has(slot) || worn[slot]) continue;
+    taken.add(slot);
+    wanted.push(item.id);
+  }
+  return wanted;
+}
+
+module.exports = {
+  defineMinigameScript, assignTierKit, assignForcedKit, perform, BEHAVIOR_MODE,
+  tileDistance, alive, fightingWith, engagedElsewhere, playersAround, stepToward, inBox, randomInt, answerDialog, findsToWear,
+};

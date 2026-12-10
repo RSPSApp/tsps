@@ -120,7 +120,7 @@ function registerTrailArea() {
     process(mobile) {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
-      if (player.isPlayerBot?.() || !player.getMovementQueue().didMoveThisCycle()) return;
+      if (!player.getMovementQueue().didMoveThisCycle()) return;
       const location = player.getLocation();
       const running = player.getRunningDirection();
       if (running.getId() !== -1) stepAt(player, location.transform(-running.getX(), -running.getY()));

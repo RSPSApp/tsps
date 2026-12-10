@@ -406,7 +406,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   }
 
   function ensureCaveNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     const active = stage >= STAGE_ROPE_ATTACHED && stage < STAGE_LIZARD_KILLED;
     if (!active) {
@@ -467,7 +467,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   // ==========================================================================
 
   function ensurePhileas(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (quest.getStage(player) >= STAGE_LORD_TOLD) {
       removePhileas(player);
       return;

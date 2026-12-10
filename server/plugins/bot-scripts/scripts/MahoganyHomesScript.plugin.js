@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: Mahogany Homes contracts. It asks Amy in Falador for a contract of its tier, gets the planks and
+// Bot script: Mahogany Homes contracts. It asks Amy in Falador for a contract of its tier, gets the planks and
 // steel bars the job takes (from its bank, else bought at the Grand Exchange), goes to the client's home and
 // repairs, removes and builds each highlighted piece, then tells the client for the reward and the tea, and again.
 // Through the player SDK only.
@@ -39,29 +39,29 @@ function materialsFor(todo, room) {
   return need;
 }
 
-async function askAmy({ sdk, bot }, tier) {
-  const walked = await bot.walkTo(AMY.x, AMY.y, 4, { timeoutTicks: TRIP_TICKS });
+async function askAmy({ sdk, actions }, tier) {
+  const walked = await actions.walkTo(AMY.x, AMY.y, 4, { timeoutTicks: TRIP_TICKS });
   if (!walked.success) throw new Error(`Cannot get back to Amy: ${walked.message}`);
-  const talking = await bot.talkTo(/^Amy$/);
+  const talking = await actions.talkTo(/^Amy$/);
   if (!talking.success) throw new Error(`Amy: ${talking.message}`);
-  await bot.navigateDialog(["I'd like a construction contract.", new RegExp(`^${TIERS[tier].name} Contract`)]);
-  await bot.dismissBlockingUI();
+  await actions.navigateDialog(["I'd like a construction contract.", new RegExp(`^${TIERS[tier].name} Contract`)]);
+  await actions.dismissBlockingUI();
   await sdk.waitForTicks(1);
 }
 
 /** Amy only gives work to someone with a house: a starter house from the nearest estate agent, for 1,000 coins. */
-async function buyHouse({ sdk, bot, log }) {
+async function buyHouse({ sdk, actions, log }) {
   const S = sdk.server;
-  await withdraw({ sdk, bot }, { Coins: 1000 });
+  await withdraw({ sdk, actions }, { Coins: 1000 });
   const coins = sdk.countInventoryItems(/^coins$/i);
   if (coins < 1000) throw new Error("Not enough coins for a house");
   const bought = () => sdk.countInventoryItems(/^coins$/i) <= coins - 1000;
   // The nearest agent first; one that can't be reached (behind a desk) is passed over for the next.
   for (const agent of S.npcClusters("names", ["estate agent"], S.location(S.self())).slice(0, 4)) {
-    await bot.walkTo(agent.x, agent.y, 1, { z: agent.z });
-    if (!(await bot.talkTo(/^Estate agent$/)).success) continue;
-    await bot.navigateDialog(["How can I get a house?", "Yes please!"]);
-    await bot.dismissBlockingUI();
+    await actions.walkTo(agent.x, agent.y, 1, { z: agent.z });
+    if (!(await actions.talkTo(/^Estate agent$/)).success) continue;
+    await actions.navigateDialog(["How can I get a house?", "Yes please!"]);
+    await actions.dismissBlockingUI();
     if (bought()) break;
   }
   if (!bought()) throw new Error("No estate agent sold a house");
@@ -72,11 +72,11 @@ async function buyHouse({ sdk, bot, log }) {
 const OPTION = { remove: 2, repair: 3, build: 4 };
 
 /** The piece in view, on this floor; at the home first, and upstairs when it isn't downstairs (Jess's home). */
-async function findPiece({ sdk, bot }, home, loc) {
+async function findPiece({ sdk, actions }, home, loc) {
   const inView = () => sdk.getNearbyLocs({ radius: 24 }).find((entry) => entry.id === loc) ?? null;
   for (const z of [0, 1]) {
     if (inView()) return inView();
-    const walked = await bot.walkTo(home.x, home.y, 4, { z, timeoutTicks: TRIP_TICKS });
+    const walked = await actions.walkTo(home.x, home.y, 4, { z, timeoutTicks: TRIP_TICKS });
     if (!walked.success && z === 0) throw new Error(`Cannot get to the client's home: ${walked.message}`);
   }
   return inView();
@@ -84,17 +84,17 @@ async function findPiece({ sdk, bot }, home, loc) {
 
 /** One piece of the contract: walk to it and click its Repair, Remove or Build. */
 async function work(ctx, home, job) {
-  const { sdk, bot } = ctx;
+  const { sdk, actions } = ctx;
   const piece = await findPiece(ctx, home, job.loc);
   if (!piece) throw new Error(`Cannot find the client's furniture (loc ${job.loc})`);
-  await bot.walkTo(piece.x, piece.y, 1);
+  await actions.walkTo(piece.x, piece.y, 1);
   sdk.sendInteractLoc(piece.x, piece.y, piece.id, OPTION[job.work]);
   await sdk.waitForSettle(15);
   await sdk.waitForTicks(2);
 }
 
 async function run(ctx) {
-  const { sdk, bot, params, log, state } = ctx;
+  const { sdk, actions, params, log, state } = ctx;
   const S = sdk.server;
   const self = S.self();
   const tier = chooseTier(S.maxLevel(self, "construction"), params.tier);
@@ -127,10 +127,10 @@ async function run(ctx) {
       continue;
     }
     // Everything done: the client pays, and a cup of tea.
-    const talking = await bot.talkTo(new RegExp(`^${contract.client}$`, "i"));
+    const talking = await actions.talkTo(new RegExp(`^${contract.client}$`, "i"));
     if (!talking.success) throw new Error(`${contract.client}: ${talking.message}`);
-    await bot.navigateDialog([]);
-    await bot.dismissBlockingUI();
+    await actions.navigateDialog([]);
+    await actions.dismissBlockingUI();
     if (S.mahoganyContract(self)) throw new Error(`${contract.client} did not take the finished work`);
     state.contracts += 1;
     log(`Contract ${state.contracts} done`);

@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: load for the player-update code. A bot in a PvP kit that now and then steps about
+// Bot script: load for the player-update code. A bot in a PvP kit that now and then steps about
 // near where it logged in, says something and plays an emote; nothing else. The server's
 // `--stressTest[=count]` flag logs `count` of them in at the Grand Exchange (BotScripts.plugin).
 
@@ -48,7 +48,7 @@ const stressTest = {
 
 module.exports = {
   name: "StressTestScript",
-  description: "Player script: bots that load-test player updates.",
+  description: "Bot script: bots that load-test player updates.",
   script: stressTest,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", ({ register }) => register(stressTest));

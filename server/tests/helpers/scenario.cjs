@@ -1,4 +1,4 @@
-// Scenario tests: a player script or SDK code played in a real, headless world, asserted on what the
+// Scenario tests: a bot script or SDK code played in a real, headless world, asserted on what the
 // player's client would show (docs/agents/testing.md, "Scenario tests"). Run after `yarn build`.
 //
 //   const { scenario } = require("./helpers/scenario.cjs");
@@ -27,7 +27,7 @@ const { TaskManager } = require(path.join(ROOT, "dist/game/task/TaskManager"));
 const { WeaponInterfaceManager } = require(path.join(ROOT, "dist/game/content/combat/WeaponInterfaceManager"));
 const { PlayerSDK } = require(path.join(ROOT, "plugins/player-sdk/Sdk.PlayerSdk"));
 const Runner = require(path.join(ROOT, "plugins/player-sdk/Runner.PlayerSdk"));
-const { planSetup, applySetup } = require(path.join(ROOT, "plugins/bot-scripts/AccountSetup.BotScripts"));
+const { planSetup, applySetup } = require(path.join(ROOT, "plugins/accounts/setup/Setup.AccountSetup"));
 
 const DEFAULT_MAX_TICKS = 500;
 let booted = null;
@@ -67,7 +67,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 /**
  * A fresh player in the world for one test, removed when the test ends.
  * setup: at [x, y, z?], seed (number), name, and any account setup field (skills, inventory,
- * equipment, bank, quests, spellbook… plugins/bot-scripts/AccountSetup.BotScripts.js), applied
+ * equipment, bank, quests, spellbook… plugins/accounts/setup/Setup.AccountSetup.js), applied
  * as a deployment applies it.
  */
 async function scenario(t, setup = {}) {
@@ -99,7 +99,7 @@ async function scenario(t, setup = {}) {
     PM.emitCustomEvent("sdk:create", event);
     return event;
   };
-  const { sdk, bot } = createSdk({ execution: null });
+  const { sdk, actions } = createSdk({ execution: null });
 
   t.after(() => {
     Runner.forget(username);
@@ -158,8 +158,8 @@ async function scenario(t, setup = {}) {
   }
 
   return {
-    core, player, sdk, bot, username,
-    /** Run SDK code (a function body string, or async (sdk, bot, log, params, state) => ...). */
+    core, player, sdk, actions, username,
+    /** Run SDK code (a function body string, or async (sdk, actions, log, params, state) => ...). */
     run(code, options = {}) {
       const execution = Runner.start({
         username, createSdk, params: options.params ?? {}, name: options.name ?? "scenario", kind: "code",
@@ -167,7 +167,7 @@ async function scenario(t, setup = {}) {
       });
       return drive(execution, options);
     },
-    /** Run a registered player script with parameters. */
+    /** Run a registered bot script with parameters. */
     runScript(id, params = {}, options = {}) {
       const event = { username, id, params };
       PM.emitCustomEvent("sdk:run-script", event);

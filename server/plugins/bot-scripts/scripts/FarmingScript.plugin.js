@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: farm the allotments or the herb patch at a farming spot. Each patch is tended by what it offers, as a
+// Bot script: farm the allotments or the herb patch at a farming spot. Each patch is tended by what it offers, as a
 // player sees it: Rake the weeds, plant the seeds on a bare patch, Harvest or Pick what has grown, Clear what died.
 // The crop is noted at the tool leprechaun and the weeds dropped; between jobs it waits for the crops to grow.
 // Seeds come from the bank, else the Grand Exchange. Through the player SDK only.
@@ -24,20 +24,20 @@ function nextStep(loc, bare) {
   return bare.test(loc.name) ? "plant" : null;
 }
 
-async function noteCrop({ sdk, bot }, seed) {
+async function noteCrop({ sdk, actions }, seed) {
   const crop = sdk.getInventory().find((item) => !/seed|rake|dibber|spade|secateurs|weeds|bucket|coins/i.test(item.name) && item.name !== seed);
-  if (crop) await bot.useItemOnNpc(crop.name, /^tool leprechaun$/i);
+  if (crop) await actions.useItemOnNpc(crop.name, /^tool leprechaun$/i);
 }
 
 async function run(ctx) {
-  const { sdk, bot, params, log, state } = ctx;
+  const { sdk, actions, params, log, state } = ctx;
   const S = sdk.server;
   const self = S.self();
   const seed = params.seed;
   const patch = patchFor(seed);
   for (const id of Object.values(TOOLS)) S.provide(self, id, 1);
   const area = params.area ?? FALADOR;
-  const walked = await bot.walkTo(area.x, area.y, 4, { z: area.z ?? 0, timeoutTicks: 2000 });
+  const walked = await actions.walkTo(area.x, area.y, 4, { z: area.z ?? 0, timeoutTicks: 2000 });
   if (!walked.success) throw new Error(`Cannot get to the patches: ${walked.message}`);
   // Its patches: the ones in view now, by loc id (every tile of a patch is the same loc).
   state.patches ??= [...new Set(sdk.getNearbyLocs({ radius: 12 }).filter((loc) => patch.name.test(loc.name)).map((loc) => loc.id))];
@@ -45,7 +45,7 @@ async function run(ctx) {
   state.harvests ??= 0;
   log(`Farming ${seed} in ${state.patches.length} patch(es)`);
   while (!params.harvests || state.harvests < params.harvests) {
-    for (const weeds of sdk.getInventory().filter((item) => /^weeds$/i.test(item.name)).slice(0, 1)) await bot.dropItem(weeds.name);
+    for (const weeds of sdk.getInventory().filter((item) => /^weeds$/i.test(item.name)).slice(0, 1)) await actions.dropItem(weeds.name);
     if (sdk.getInventory().length >= 26) await noteCrop(ctx, seed);
     let acted = false;
     for (const id of state.patches) {
@@ -54,10 +54,10 @@ async function run(ctx) {
       if (!step) continue;
       if (step === "plant") {
         if (sdk.countInventoryItems(new RegExp(`^${seed}$`, "i")) < patch.seeds) await supply(ctx, { [seed]: patch.seeds * state.patches.length * SEED_TRIPS });
-        await bot.walkTo(area.x, area.y, 4, { z: area.z ?? 0 });
-        await bot.useItemOnLoc(new RegExp(`^${seed}$`, "i"), loc);
+        await actions.walkTo(area.x, area.y, 4, { z: area.z ?? 0 });
+        await actions.useItemOnLoc(new RegExp(`^${seed}$`, "i"), loc);
       } else {
-        await bot.interactLoc(loc, step);
+        await actions.interactLoc(loc, step);
         if (step === "Harvest" || step === "Pick") {
           // The crop comes a few at a time until the patch is bare.
           await sdk.waitForCondition(() => !nextStep(sdk.getNearbyLocs({ radius: 12 }).find((entry) => entry.id === id) ?? loc, patch.name)?.match(/Harvest|Pick/), 120).catch(() => null);

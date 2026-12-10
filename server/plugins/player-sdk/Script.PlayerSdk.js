@@ -2,15 +2,15 @@
 
 const { ExecutionStopped } = require("./Sdk.PlayerSdk");
 
-// Player scripts: plugins that drive one player through the SDK. Each script is a plugin file under
-// plugins/bot-scripts/scripts/ that answers `sdk:collect-scripts` with `event.register(definePlayerScript({...}))`.
+// Bot scripts: plugins that drive one player through the SDK. Each script is a plugin file under
+// plugins/bot-scripts/scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.
 //
 // A script is written in one of three styles:
 //   run(ctx)      an async function that plays until it returns (or forever);
 //   tasks: [...]  `{ name, when(ctx), run(ctx) }` checked in order every pass; the first whose
 //                 `when` holds runs (a loop of small decisions, the usual style for skilling);
 //   tick(ctx)     called once per game tick (reactive play such as PvP).
-// `ctx` holds sdk, bot, params (checked and filled from the script's `params` schema), log,
+// `ctx` holds sdk, actions, params (checked and filled from the script's `params` schema), log,
 // state (kept between runs of the same player) and runScript(id, params) to run another
 // script inside this one, which is how scripts combine.
 //
@@ -38,14 +38,14 @@ function checkParamSpec(name, spec) {
 }
 
 /**
- * Declare a player script. Returns the frozen definition plugins register.
+ * Declare a bot script. Returns the frozen definition plugins register.
  * `{ id, name, description, members?, hidden?, params?, setup?, tasks? | run? | tick?, onStart?, onStop?, progress? }`
  * `hidden: true` marks a helper that other scripts or plans start by id (ctx.runScript, a plan row): it is left out of
  * the ::bots Scripts tab and the MCP's list_scripts, but still runs by its id.
  * `progress(server)`, for a script deployed as a routine, given the bot's sdk.server: true when the bot is getting somewhere
  * though it has not moved, gained or lost anything (in a fight, say), so the routine's stall check
  * leaves it running. `setup` is the account a deployed bot starts with (skills, items, bank, quests…), in the format of
- * plugins/bot-scripts/AccountSetup.BotScripts.js, or a function of the params that returns one (asked per
+ * plugins/accounts/setup/Setup.AccountSetup.js, or a function of the params that returns one (asked per
  * bot); a deployment's own setup is applied after it.
  *
  * A director (`next` in place of tasks, run or tick) plays other scripts one after another:
@@ -55,7 +55,7 @@ function checkParamSpec(name, spec) {
  * bot), act each turn (`turn({ username, nowMs })`) and keep what a bot has as it leaves
  * (`leave({ username })`, before it logs out).
  */
-function definePlayerScript(definition) {
+function defineBotScript(definition) {
   const { id, name, description = "", params = {}, tasks, run, tick, next } = definition ?? {};
   if (!SCRIPT_ID.test(id ?? "")) fail("Script ids are 1-48 lowercase letters, digits or _, starting with a letter");
   if (typeof name !== "string" || !name.trim() || name.length > 48) fail(`Script ${id} needs a name of 1-48 characters`);
@@ -171,18 +171,18 @@ function describeParams(script, overrides = {}) {
 }
 
 /**
- * Run a script to its end with one sdk/bot pair. `lookup(id)` finds other scripts for
+ * Run a script to its end with one sdk/actions pair. `lookup(id)` finds other scripts for
  * runScript. Resolves to the script's return value.
  */
-async function runScript(script, { sdk, bot, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
+async function runScript(script, { sdk, actions, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
   if (depth > MAX_NESTING) fail(`Scripts nest more than ${MAX_NESTING} deep`);
   const resolved = resolveParams(script, params);
   const ctx = {
-    sdk, bot, log, state, params: resolved, script: script.id,
+    sdk, actions, log, state, params: resolved, script: script.id,
     runScript: (id, childParams = {}, { forMs = Infinity } = {}) => {
       const child = lookup?.(id);
       if (!child) fail(`No script '${id}'`);
-      return runScript(child, { sdk, bot, log, state, params: childParams, lookup, depth: depth + 1, until: Math.min(until, Date.now() + forMs), username });
+      return runScript(child, { sdk, actions, log, state, params: childParams, lookup, depth: depth + 1, until: Math.min(until, Date.now() + forMs), username });
     },
   };
   const over = () => Date.now() >= until;
@@ -248,7 +248,7 @@ function collectScripts(emit, log = console.warn) {
   registry = new Map();
   const add = (definition) => {
     try {
-      const script = Object.isFrozen(definition) && definition.style ? definition : definePlayerScript(definition);
+      const script = Object.isFrozen(definition) && definition.style ? definition : defineBotScript(definition);
       if (registry.has(script.id)) fail(`Script id '${script.id}' is used twice`);
       registry.set(script.id, script);
     } catch (error) {
@@ -288,7 +288,7 @@ function parseSteps(text) {
 }
 
 // The script that combines others: runs each step in order, then starts over when `loop` is on.
-const combo = definePlayerScript({
+const combo = defineBotScript({
   id: "combo",
   name: "Combine scripts",
   description: "Runs other scripts one after another, e.g. \"gather target=Oak_tree; bank_items; walk_to tile=3164_3487_0\" (underscores are spaces). Each step runs until it returns.",
@@ -311,6 +311,6 @@ const combo = definePlayerScript({
 const BUILTIN_SCRIPTS = [combo];
 
 module.exports = {
-  definePlayerScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
+  defineBotScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
   collectScripts, listScripts, getScript, resetScripts, COLLECT_EVENT, ExecutionStopped,
 };

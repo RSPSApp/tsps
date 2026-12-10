@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: gather from objects or NPCs (trees, rocks, fishing spots, stalls) in an area,
+// Bot script: gather from objects or NPCs (trees, rocks, fishing spots, stalls) in an area,
 // and when the inventory is full drop, bank or stop. One script for every gathering skill:
 // woodcutting is target=Oak option="Chop down", fishing kind=npc target="Fishing spot" option=Net.
 const gather = {
@@ -24,14 +24,14 @@ const gather = {
       name: "make room",
       when: ({ sdk }) => sdk.getInventory().length >= 28,
       async run(ctx) {
-        const { sdk, bot, params, log } = ctx;
+        const { sdk, actions, params, log } = ctx;
         ctx.state.gatherTrips = (ctx.state.gatherTrips ?? 0) + 1;
         if (params.trips && ctx.state.gatherTrips >= params.trips) return "stop";
         const kept = (name) => params.keep.some((word) => name.toLowerCase().includes(word.toLowerCase()));
         if (params.whenFull === "stop") return "stop";
         if (params.whenFull === "drop") {
           for (const name of new Set(sdk.getInventory().map((item) => item.name))) {
-            if (!kept(name)) await bot.dropItem(name);
+            if (!kept(name)) await actions.dropItem(name);
           }
           return undefined;
         }
@@ -43,15 +43,15 @@ const gather = {
     {
       name: "go to the area",
       when: ({ sdk, params }) => params.area && Math.max(Math.abs(sdk.getPlayer().x - params.area.x), Math.abs(sdk.getPlayer().y - params.area.y)) > params.radius,
-      async run({ bot, params }) {
-        const walked = await bot.walkTo(params.area.x, params.area.y, 3);
+      async run({ actions, params }) {
+        const walked = await actions.walkTo(params.area.x, params.area.y, 3);
         if (!walked.success) throw new Error(`Could not reach the area: ${walked.message}`);
       },
     },
     {
       name: "gather",
-      async run({ sdk, bot, params, log }) {
-        const result = await bot.gather(params.target, params.option, { npc: params.kind === "npc" });
+      async run({ sdk, actions, params, log }) {
+        const result = await actions.gather(params.target, params.option, { npc: params.kind === "npc" });
         if (!result.success) {
           log(result.message);
           await sdk.waitForTicks(3);
@@ -67,7 +67,7 @@ function registerScript(event) {
 
 module.exports = {
   name: "GatherScript",
-  description: "Player script that gathers from objects or NPCs for any gathering skill.",
+  description: "Bot script that gathers from objects or NPCs for any gathering skill.",
   script: gather,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);

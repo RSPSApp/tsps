@@ -801,7 +801,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
 
   /** Keeps the owner-only quest NPCs (My Arm, Murcaily, the Rocs) in step with the stage. */
   function syncNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     const onRoof = (stage >= STAGE_LUMP_GIVEN && stage < STAGE_KARAMJA) || stage >= STAGE_TUBERS;
     const atVillage = stage >= STAGE_KARAMJA && stage < STAGE_TUBERS;

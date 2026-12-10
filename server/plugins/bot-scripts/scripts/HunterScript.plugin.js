@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: trap birds with snares or chinchompas with box traps. At the nearest place the creature lives it
+// Bot script: trap birds with snares or chinchompas with box traps. At the nearest place the creature lives it
 // lays as many traps as its Hunter level allows on free tiles, resets each one that caught something or failed
 // (Reset: the catch taken and the trap laid again), picks up a trap that collapsed, and drops the bones and meat
 // when the bag fills. It remembers where it laid its traps, as a player does. Through the player SDK only.
@@ -46,23 +46,23 @@ function freeTile(sdk, S, self, home, traps) {
 
 /** Tends one laid trap: Reset a catch or a miss, pick up a collapsed one. True if it clicked something. */
 async function tend(ctx, traps, spot, creature) {
-  const { sdk, bot } = ctx;
+  const { sdk, actions } = ctx;
   const [x, y] = spot.split(",").map(Number);
   const loc = locAt(sdk, { x, y });
   if (loc) {
     if (!(loc.options ?? []).includes("Reset")) return false; // still waiting for a catch
-    await bot.interactLoc(loc, "Reset");
+    await actions.interactLoc(loc, "Reset");
     await sdk.waitForTicks(4);
     return true;
   }
   traps.delete(spot);
   const fallen = sdk.getGroundItems({ radius: 15 }).find((item) => item.x === x && item.y === y && item.id === creature.item);
-  if (fallen) await bot.pickupItem(fallen);
+  if (fallen) await actions.pickupItem(fallen);
   return Boolean(fallen);
 }
 
 async function run(ctx) {
-  const { sdk, bot, params, log, state } = ctx;
+  const { sdk, actions, params, log, state } = ctx;
   const S = sdk.server;
   const self = S.self();
   const level = S.maxLevel(self, "hunter");
@@ -73,7 +73,7 @@ async function run(ctx) {
   S.provide(self, creature.item, limit);
   const [home] = S.npcClusters("names", [creature.name.toLowerCase()], S.location(self));
   if (!home) throw new Error(`No ${creature.name} anywhere to hunt`);
-  const walked = await bot.walkTo(home.x, home.y, 3, { z: home.z });
+  const walked = await actions.walkTo(home.x, home.y, 3, { z: home.z });
   if (!walked.success) throw new Error(`Cannot get to the ${creature.name}s: ${walked.message}`);
   log(`Hunting ${creature.name} with ${limit} ${creature.trap.toLowerCase()}s`);
   const traps = new Set(state.traps ?? []);
@@ -81,7 +81,7 @@ async function run(ctx) {
   while (!params.xp || sdk.getSkillXp("Hunter") - xpAtStart < params.xp) {
     state.traps = [...traps];
     if (sdk.getInventory().length >= 27) {
-      for (const name of new Set(sdk.getInventory().map((item) => item.name))) if (JUNK.test(name)) await bot.dropItem(name);
+      for (const name of new Set(sdk.getInventory().map((item) => item.name))) if (JUNK.test(name)) await actions.dropItem(name);
     }
     let busy = false;
     for (const spot of [...traps]) if (await tend(ctx, traps, spot, creature)) { busy = true; break; }
@@ -89,7 +89,7 @@ async function run(ctx) {
     const trap = sdk.findInventoryItem(new RegExp(`^${creature.trap}$`, "i"));
     if (traps.size < limit && trap) {
       const tile = freeTile(sdk, S, self, home, traps);
-      if (tile && (await bot.walkTo(tile.x, tile.y, 0)).success) {
+      if (tile && (await actions.walkTo(tile.x, tile.y, 0)).success) {
         sdk.sendUseItem(trap.slot, "Lay");
         const laid = await sdk.waitForCondition(() => locAt(sdk, tile), 8).then(() => true, () => false);
         if (laid) traps.add(key(tile));

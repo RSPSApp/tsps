@@ -3,7 +3,7 @@
 const Runner = require("./Runner.PlayerSdk");
 const { runScript, getScript, resolveParams } = require("./Script.PlayerSdk");
 
-// Runs player scripts for deployed bots. Every script is offered to the bots runtime as a routine
+// Runs bot scripts for deployed bots. Every script is offered to the bots runtime as a routine
 // (`script_<id>`) whose one Brain action keeps the script running through the Runner: a script
 // that fails starts again after a back-off, one that makes no progress is failed by the Brain's
 // stall check, and its status is kept on the bot for ::botinfo and the MCP.
@@ -24,8 +24,9 @@ const ROUTINE_PREFIX = "script_";
 function startScript({ username, script, params = {}, createSdk, kind = "script", origin = null, timeoutMs }) {
   const resolved = resolveParams(script, params);
   return Runner.start({
-    username, createSdk: (options) => createSdk({ ...options, allowServer: true }), kind, name: script.id, params: resolved, origin, timeoutMs,
-    run: (sdk, bot, log, runParams, state) => runScript(script, { sdk, bot, log, state, params: runParams, lookup: getScript, username }),
+    // The MCP's run_script may use sdk.server on any player, as its execute_code does.
+    username, createSdk: (options) => createSdk({ ...options, allowServer: origin === "mcp" ? "any" : true }), kind, name: script.id, params: resolved, origin, timeoutMs,
+    run: (sdk, actions, log, runParams, state) => runScript(script, { sdk, actions, log, state, params: runParams, lookup: getScript, username }),
   });
 }
 
@@ -40,12 +41,12 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   const execution = Runner.start({
     username, kind: "script", name: script.id, params: resolved, origin, timeoutMs: Infinity,
     createSdk: (options) => createSdk({ ...options, immediate: true, allowServer: true }),
-    run: (sdk, bot, log, runParams, carried, run) => new Promise((resolve, reject) => {
-      const ctx = { sdk, bot, log, state: carried, params: runParams, script: script.id, turn: 0,
+    run: (sdk, actions, log, runParams, carried, run) => new Promise((resolve, reject) => {
+      const ctx = { sdk, actions, log, state: carried, params: runParams, script: script.id, turn: 0,
         runScript: (id, childParams = {}) => {
           const child = getScript(id);
           if (!child) throw new Error(`No script '${id}'`);
-          return runScript(child, { sdk, bot, log, state: carried, params: childParams, lookup: getScript, depth: 1 });
+          return runScript(child, { sdk, actions, log, state: carried, params: childParams, lookup: getScript, depth: 1 });
         } };
       state = { ctx, resolve, reject, pending: null, started: false };
       run.signal.addEventListener("abort", () => reject(run.signal.reason), { once: true });
@@ -81,7 +82,7 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   return execution;
 }
 
-// What a deployed player script shows as progress: moving, items, experience or hitpoints changing.
+// What a deployed bot script shows as progress: moving, items, experience or hitpoints changing.
 function progressSignature(player) {
   const at = player.getLocation?.();
   const items = player.getInventory?.()?.getItems?.() ?? [];

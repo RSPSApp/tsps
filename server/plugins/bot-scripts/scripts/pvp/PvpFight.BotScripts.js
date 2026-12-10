@@ -4,7 +4,7 @@ const { server } = require("./Game.BotScripts");
 
 /**
  * One PvP turn for a bot: re-gear after death, fight a live target, otherwise seek one (and wander
- * a hotspot while none is found). The pvp_fighter player script runs this every turn; the pvp_engage
+ * a hotspot while none is found). The pvp_fighter bot script runs this every turn; the pvp_engage
  * overlay (a bot defending itself or its owner) runs it with exitWhenIdle, ending once the fight is
  * over. Returns "running", "success" (idle with exitWhenIdle) or "failed" (no PvP state).
  */

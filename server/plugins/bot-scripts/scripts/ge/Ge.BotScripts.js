@@ -16,17 +16,17 @@ function missing(sdk, items) {
 }
 
 /** Buy what is missing. Returns true once all of it is in the bag. */
-async function buy({ sdk, bot, log }, items, { waitTicks = 400 } = {}) {
+async function buy({ sdk, actions, log }, items, { waitTicks = 400 } = {}) {
   let need = missing(sdk, items);
   if (!need.length) return true;
-  await bot.walkTo(GE.x, GE.y, 4);
+  await actions.walkTo(GE.x, GE.y, 4);
   for (const [name, amount] of need) {
-    const placed = await bot.placeGEOffer({ type: "buy", item: name, quantity: amount });
+    const placed = await actions.placeGEOffer({ type: "buy", item: name, quantity: amount });
     if (!placed.success) log(`Could not offer for ${amount} ${name}: ${placed.message}`);
   }
   for (let waited = 0; waited < waitTicks; waited += 10) {
     await sdk.waitForTicks(10);
-    await bot.collectGE();
+    await actions.collectGE();
     need = missing(sdk, items);
     if (!need.length) return true;
   }
@@ -34,18 +34,18 @@ async function buy({ sdk, bot, log }, items, { waitTicks = 400 } = {}) {
 }
 
 /** Sell everything in the bag that matches one of `names` (lower case, whole name). */
-async function sell({ sdk, bot, log }, names) {
-  await bot.walkTo(GE.x, GE.y, 4);
+async function sell({ sdk, actions, log }, names) {
+  await actions.walkTo(GE.x, GE.y, 4);
   let sold = 0;
   for (const name of names) {
     const held = sdk.getInventory().find((item) => norm(item.name) === norm(name));
     if (!held) continue;
-    const placed = await bot.placeGEOffer({ type: "sell", item: held.name, quantity: held.amount });
+    const placed = await actions.placeGEOffer({ type: "sell", item: held.name, quantity: held.amount });
     if (placed.success) sold += 1;
     else log(`Could not offer ${held.name}: ${placed.message}`);
   }
   await sdk.waitForTicks(20);
-  await bot.collectGE();
+  await actions.collectGE();
   return sold;
 }
 

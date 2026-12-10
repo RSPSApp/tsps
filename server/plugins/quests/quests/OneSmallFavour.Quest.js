@@ -856,7 +856,7 @@ module.exports = function registerOneSmallFavourQuest(api) {
   }
 
   function syncGroundItems(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const manager = api.getItemOnGroundManager();
     if (!manager?.registerLocation || !manager?.getGroundItem) return;
     const stage = stageOf(player);

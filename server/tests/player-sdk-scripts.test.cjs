@@ -21,10 +21,10 @@ function fakeSdk(execution, tick = { now: 0 }) {
     },
   };
 }
-const createSdk = ({ execution }) => ({ sdk: fakeSdk(execution), bot: {} });
+const createSdk = ({ execution }) => ({ sdk: fakeSdk(execution), actions: {} });
 
 test('parameters: defaults, text input and checks', () => {
-  const script = Scripts.definePlayerScript(gather);
+  const script = Scripts.defineBotScript(gather);
   const params = Scripts.resolveParams(script, { target: 'Oak', radius: '5', area: '3200 3201 0', whenFull: 'BANK' });
   assert.equal(params.target, 'Oak');
   assert.equal(params.radius, 5);
@@ -39,21 +39,21 @@ test('parameters: defaults, text input and checks', () => {
 });
 
 test('a required parameter has to be given before the script runs', () => {
-  const script = Scripts.definePlayerScript(walkTo);
+  const script = Scripts.defineBotScript(walkTo);
   assert.throws(() => Scripts.resolveParams(script, {}), /required/);
   assert.deepEqual(Scripts.resolveParams(script, { tile: '3222 3218 0' }).tile, { x: 3222, y: 3218, z: 0 });
 });
 
 test('a definition needs exactly one style', () => {
-  assert.throws(() => Scripts.definePlayerScript({ id: 'x', name: 'X' }), /exactly one/);
-  assert.throws(() => Scripts.definePlayerScript({ id: 'x', name: 'X', run() {}, tick() {} }), /exactly one/);
-  assert.throws(() => Scripts.definePlayerScript({ id: 'Bad id', name: 'X', run() {} }), /ids/);
+  assert.throws(() => Scripts.defineBotScript({ id: 'x', name: 'X' }), /exactly one/);
+  assert.throws(() => Scripts.defineBotScript({ id: 'x', name: 'X', run() {}, tick() {} }), /exactly one/);
+  assert.throws(() => Scripts.defineBotScript({ id: 'Bad id', name: 'X', run() {} }), /ids/);
 });
 
 test('tasks run the first task whose condition holds, and runScript nests scripts', async () => {
   const order = [];
-  const child = Scripts.definePlayerScript({ id: 'child', name: 'Child', params: { n: { type: 'number', default: 1 } }, async run({ params }) { order.push(`child ${params.n}`); return params.n; } });
-  const parent = Scripts.definePlayerScript({
+  const child = Scripts.defineBotScript({ id: 'child', name: 'Child', params: { n: { type: 'number', default: 1 } }, async run({ params }) { order.push(`child ${params.n}`); return params.n; } });
+  const parent = Scripts.defineBotScript({
     id: 'parent', name: 'Parent',
     tasks: [
       { name: 'done', when: ({ state }) => state.count >= 2, run: () => 'stop' },
@@ -61,17 +61,17 @@ test('tasks run the first task whose condition holds, and runScript nests script
     ],
   });
   Scripts.resetScripts([child, parent]);
-  await Scripts.runScript(parent, { sdk: fakeSdk(null), bot: {}, log: () => {}, state: {}, lookup: Scripts.getScript });
+  await Scripts.runScript(parent, { sdk: fakeSdk(null), actions: {}, log: () => {}, state: {}, lookup: Scripts.getScript });
   assert.deepEqual(order, ['child 1', 1, 'child 2', 2]);
   Scripts.resetScripts();
 });
 
 test('combo runs steps written as text', async () => {
   const seen = [];
-  const step = Scripts.definePlayerScript({ id: 'step', name: 'Step', params: { what: { type: 'string', default: '' } }, async run({ params }) { seen.push(params.what); } });
+  const step = Scripts.defineBotScript({ id: 'step', name: 'Step', params: { what: { type: 'string', default: '' } }, async run({ params }) { seen.push(params.what); } });
   const combo = Scripts.collectScripts(() => {}, () => {}).get('combo');
   Scripts.resetScripts([combo, step]);
-  await Scripts.runScript(combo, { sdk: fakeSdk(null), bot: {}, log: () => {}, state: {}, lookup: Scripts.getScript, params: { steps: 'step what=oak_logs; step what=bank', loop: false } });
+  await Scripts.runScript(combo, { sdk: fakeSdk(null), actions: {}, log: () => {}, state: {}, lookup: Scripts.getScript, params: { steps: 'step what=oak_logs; step what=bank', loop: false } });
   assert.deepEqual(seen, ['oak logs', 'bank']);
   Scripts.resetScripts();
 });
@@ -103,7 +103,7 @@ test('runner: code errors are reported with their message', async () => {
 
 test('the routine action starts the script with the bot\'s parameters and backs off after a failure', async () => {
   let calls = 0;
-  const script = Scripts.definePlayerScript({ id: 'flaky', name: 'Flaky', params: { n: { type: 'number', default: 0 } }, async run({ params }) { calls += 1; if (params.n === 7) throw new Error('bad luck'); } });
+  const script = Scripts.defineBotScript({ id: 'flaky', name: 'Flaky', params: { n: { type: 'number', default: 0 } }, async run({ params }) { calls += 1; if (params.n === 7) throw new Error('bad luck'); } });
   const attributes = new Map([[PARAMS_ATTRIBUTE, { n: 7 }]]);
   const player = {
     getUsername: () => 'flakybot', getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),

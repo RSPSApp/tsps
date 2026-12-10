@@ -1,6 +1,6 @@
 "use strict";
 
-// The BotScripts host: the bots it has logged in, each running one player script, and their turn every
+// The BotScripts host: the bots it has logged in, each running one bot script, and their turn every
 // game tick. A bot's turn, in the order the game's players get theirs:
 //
 //   1. its walking (scripts/movement): the pending movement request, a ditch crossing;
@@ -22,7 +22,7 @@ const { createInitialState, clearAllBehaviorStates } = require("./scripts/BotSta
 const { createPvpRuntime, startPvpWorld } = require("./scripts/pvp/PvpRuntime.BotScripts");
 const { walkTurn } = require("./scripts/movement/Walking.BotScripts");
 const { spawnBot, isScriptedBot } = require("./Spawn.BotScripts");
-const { applySetup, planSetup } = require("./AccountSetup.BotScripts");
+const { applySetup, planSetup } = require("../accounts/setup/Setup.AccountSetup");
 
 /** The bots' mode names (state.mode), as the PvP engine reads them. */
 const BEHAVIOR_MODE = Object.freeze({ ROAMING: "roaming", PVP: "pvp" });
@@ -53,7 +53,7 @@ function scriptById(id) {
   const { getScript } = require("../player-sdk/Script.PlayerSdk");
   scripts();
   const script = getScript(id);
-  if (!script) throw new Error(`No player script '${id}'; scripts: ${[...scripts().keys()].join(", ")}`);
+  if (!script) throw new Error(`No bot script '${id}'; scripts: ${[...scripts().keys()].join(", ")}`);
   return script;
 }
 
@@ -154,7 +154,7 @@ function checkActivityAllowed(activity) {
 
 /**
  * Logs bots in on a script. `at` is { x, y, z }; `names` the usernames to use (else generated from
- * `prefix`); `setup` an account setup (AccountSetup.BotScripts) applied over the script's own;
+ * `prefix`); `setup` an account setup (accounts/setup/Setup.AccountSetup) applied over the script's own;
  * `activity` what the world's bot settings know the deploy as: a minigame's id, "world" for the
  * startup population (source "population" or "population:<plan>"), else "developer".
  * Returns the usernames logged in.
@@ -276,8 +276,11 @@ function turn(entry, nowMs) {
   }
   if (!entry.ready) {
     entry.ready = true;
-    // Other plugins see it log in as any player (the old spawn did the same).
-    host.api.emitPlayerLogin?.({ player, username: entry.username });
+    // Other plugins see it log in as any player: an account the operator set up, not a new one,
+    // so it gets no character designer, Tutorial Island or Ironman choice, and it steps past
+    // what onboarding a world still has for it (a league's tutorial), as the MCP's test logins do.
+    host.api.emitPlayerLogin?.({ player, username: entry.username, isNewAccount: false });
+    host.api.emitCustomEvent?.("account:skip-onboarding", { player });
     for (const plan of entry.setup ?? []) applySetup(player, plan, host.api.core);
     entry.script.enter?.({ player: BotServer.handleOf(player), state: entry.state });
   }
@@ -298,6 +301,8 @@ function turn(entry, nowMs) {
     }
     const result = entry.action.update({ player, nowMs, state: entry.state });
     entry.lastResult = result;
+    // A bot a fill rule logged in for a game leaves once its script is done (its game is over).
+    if (result === "success" && require("./Fill.BotScripts").isFillSource(entry.source)) remove(entry.username);
   } catch (error) {
     entry.lastError = error.message;
     host.api.log?.("bot_scripts_turn_failed", { username: entry.username, script: entry.script.id, error: error.message });
@@ -307,6 +312,7 @@ function turn(entry, nowMs) {
 function tickAll() {
   const nowMs = Date.now();
   for (const entry of entryList()) turn(entry, nowMs);
+  require("./Fill.BotScripts").tickFills();
 }
 
 /** A BotScripts bot left the game (a logout from elsewhere, a kick): forget it. */

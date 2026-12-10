@@ -1,5 +1,5 @@
 // Code against the player SDK (docs/player-sdk.md). execute_code runs an async function body that
-// sees `sdk` (state reads, single clicks, tick waits), `bot` (whole actions), `log`, `params` and
+// sees `sdk` (state reads, single clicks, tick waits), `actions` (whole actions), `log`, `params` and
 // `state`; a new run for a player replaces the running one. interject runs beside it.
 
 const DEFAULT_WAIT_SECONDS = 120;
@@ -36,7 +36,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "execute_code",
-    "Run JavaScript against the player SDK as an async function body; `return` a value to see it. In scope: sdk (reads: getState, getPlayer, getInventory, findNearbyNpc/Loc, getGroundItems, getDialog, getChat, ...; clicks: send, sendWalk, sendInteractNpc/Loc, sendUseItem, ...; waits: waitForTicks, waitForCondition, waitForSettle), bot (walkTo, interactNpc/Loc, talkTo, navigateDialog, openBank, withdrawItem, depositItem, buyFromShop, attack, eatFood, chopTree, mineRock, fish, placeGEOffer, trade, ...), log(...), params, state (kept between runs). A new run for the same player stops the running one. Waits for the end up to waitSeconds; a longer run keeps going (see execution_status).",
+    "Run JavaScript against the player SDK as an async function body; `return` a value to see it. In scope: sdk (reads: getState, getPlayer, getInventory, findNearbyNpc/Loc, getGroundItems, getDialog, getChat, ...; clicks: send, sendWalk, sendInteractNpc/Loc, sendUseItem, ...; waits: waitForTicks, waitForCondition, waitForSettle), actions (walkTo, interactNpc/Loc, talkTo, navigateDialog, openBank, withdrawItem, depositItem, buyFromShop, attack, eatFood, chopTree, mineRock, fish, placeGEOffer, trade, ...), sdk.server (server facts and account changes on this player: setup(handle, accountSetup), provide, teleport, ...; plugins/player-sdk/API.md), log(...), params, state (kept between runs). A new run for the same player stops the running one. Waits for the end up to waitSeconds; a longer run keeps going (see execution_status).",
     {
       player, code: z.string().min(1), params: z.record(z.any()).default({}),
       waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(DEFAULT_WAIT_SECONDS),
@@ -44,7 +44,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       then: z.enum(["script", "hold"]).default("script")
         .describe("On a bot: what it does when the code ends. script = carry on with its script (held meanwhile); hold = stand still until release_bot"),
       sandboxed: z.boolean().default(false)
-        .describe("Run it untrusted: in an isolate with only sdk/bot/log/params/state, no server access"),
+        .describe("Run it untrusted: in an isolate with only sdk/actions/log/params/state, no sdk.server and no server access"),
     },
     async ({ player: username, code, params, waitSeconds, timeoutSeconds, then, sandboxed }) =>
       outcome(run(username, { code, params, name: "execute_code", kind: "code", origin: "mcp", then, sandbox: sandboxed, timeoutMs: timeoutSeconds * 1000 }), waitSeconds),
@@ -58,12 +58,12 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(30),
     },
     async ({ player: username, code, pause, waitSeconds }) =>
-      outcome(run(username, { code, name: "interject", kind: "interject", interject: true, pause, timeoutMs: 5 * 60_000 }), waitSeconds),
+      outcome(run(username, { code, name: "interject", kind: "interject", origin: "mcp", interject: true, pause, timeoutMs: 5 * 60_000 }), waitSeconds),
   );
 
   tool(
     "list_scripts",
-    "The player scripts plugins register (plugins/bot-scripts/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script. Helper scripts marked hidden are left out unless includeHidden is set (they still run by id).",
+    "The bot scripts plugins register (plugins/bot-scripts/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script. Helper scripts marked hidden are left out unless includeHidden is set (they still run by id).",
     { includeHidden: z.boolean().default(false) },
     async ({ includeHidden }) => {
       const event = { all: includeHidden };
@@ -74,7 +74,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "run_script",
-    "Run a registered player script on a player with parameters (see list_scripts); it replaces the player's running execution. Waits up to waitSeconds; a longer script keeps going (see execution_status, stop_execution).",
+    "Run a registered bot script on a player with parameters (see list_scripts); it replaces the player's running execution. Waits up to waitSeconds; a longer script keeps going (see execution_status, stop_execution).",
     {
       player, script: z.string().min(1), params: z.record(z.any()).default({}),
       waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(30),
@@ -109,17 +109,17 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_bot_scripts",
-    "The player scripts a bot can run, with their parameters (deploy_bots, set_bot_routine, run_script).",
+    "The bot scripts a bot can run, with their parameters (deploy_bots, set_bot_routine, run_script).",
     {},
     async () => control("scripts"),
   );
 
-  const ACCOUNT_SETUP = `Account setup: {"skills":{"woodcutting":30,"attack":{"xp":1000000}}, "inventory":["Bronze axe",["Logs",5],{"item":995,"amount":1000,"slot":27}], "equipment":["Rune scimitar"], "bank":[["Coins",100000]], "quests":{"Cook's Assistant":"complete","Dragon Slayer I":3,"all":"complete"}, "spellbook":"ancient", "hitpoints":50, "prayer":43, "runEnergy":100, "varps":{"281":1000}, "varbits":{"4596":1}, "location":[3222,3218,0], "replace":["inventory","equipment","bank"]}. Items by name or id; quests complete, started, reset or a stage; replace empties a section first (default adds). Checked whole: an invalid setup changes nothing.`;
+  const ACCOUNT_SETUP = `Account setup: {"location":[3222,3218,0], "skills":{"woodcutting":30,"attack":{"xp":1000000}}, "boosts":{"strength":118}, "inventory":["Bronze axe",["Logs",5],{"item":995,"amount":1000,"slot":27},{"item":"Lobster","amount":50,"noted":true}], "equipment":["Rune scimitar"], "bank":[["Coins",100000]], "quests":{"Cook's Assistant":"complete","Dragon Slayer I":3,"all":"complete"}, "spellbook":"ancient", "hitpoints":50, "prayer":43, "runEnergy":100, "specialEnergy":100, "running":true, "autoRetaliate":false, "skull":"white", "heal":true, "cure":true, "poison":6, "venom":false, "disease":false, "poisonImmunity":360, "godmode":{"health":true,"prayer":true,"run":true,"runes":true,"special":true,"noclip":false,"invisible":false}, "varps":{"281":1000}, "varbits":{"soul_wars_finished_tutorial":1}, "attributes":{"warriors-guild:basement-unlocked":true}, "replace":["inventory","equipment","bank"] or "all"}. Items by name or id; quests complete, started, reset or a stage; varps/varbits by id or cache name; skull white, red or false; heal restores every level, energy and cures; cure ends poison, venom, disease, freeze and stun; poison/disease take a first hit or false, venom true or false, poisonImmunity seconds; godmode turns the session testing modes (infinite hitpoints, prayer, run, runes, special attack; noclip; invisible) on or off until logout; attributes are plugin state (null clears); replace empties a section first (default adds). Checked whole: an invalid setup changes nothing. The format's reference is the comment atop plugins/accounts/setup/Setup.AccountSetup.js; applying it calls the shared account actions (Actions.AccountSetup.js), as ::commands and sdk.server.setup do.`;
   const accountSetup = z.record(z.any());
 
   tool(
     "deploy_bots",
-    "Log in new BotScripts bots running a player script with parameters, as ::bot does. location {x,y,z} is where they start.",
+    "Log in new BotScripts bots running a bot script with parameters, as ::bot does. location {x,y,z} is where they start.",
     {
       script: z.string(), params: z.record(z.any()).default({}),
       count: z.number().int().min(1).max(50).default(1),
@@ -132,7 +132,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "set_bot_routine",
-    "Give a bot another player script, with parameters, from now on. Ends a takeover.",
+    "Give a bot another bot script, with parameters, from now on. Ends a takeover.",
     { player, script: z.string(), params: z.record(z.any()).default({}) },
     async ({ player: username, ...args }) => control("assign", { username, ...args }),
   );
@@ -145,8 +145,8 @@ module.exports = function registerSdkTools(ctx, { emit }) {
   );
 
   tool(
-    "set_bot_setup",
-    `Change a bot's account where it stands: skills, inventory, worn items, bank, quests, spellbook, hitpoints, prayer, run energy, varps and varbits; location moves it. Its script starts again with the new account. ${ACCOUNT_SETUP}`,
+    "setup_player",
+    `Set up any online player's account where they stand, in one call: a bot, a player logged in with login, or your own player in a client. Skills, boosted levels, inventory (also noted), worn items, bank, quests, spellbook, hitpoints, prayer, run and special energy, run and auto-retaliate, skull, heal and cure, poison, venom, disease and antipoison, godmode, varps, varbits and plugin attributes; location teleports. A bot's script starts again with the new account; anyone else just has it. The default way to set up a test. ${ACCOUNT_SETUP}`,
     { player, setup: accountSetup },
     async ({ player: username, setup }) => control("setup", { username, setup }),
   );
@@ -174,7 +174,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "run_script_on_players",
-    "Run one player script, with the same parameters, on several online players at once (BotScripts bots get it as their script, anyone else runs it through the player SDK). This is what a bot plan row with `players` does; the difference is that you can intervene afterwards (execute_code, set_bot_params, stop_execution). Reports which players took it and which did not.",
+    "Run one bot script, with the same parameters, on several online players at once (BotScripts bots get it as their script, anyone else runs it through the player SDK). This is what a bot plan row with `players` does; the difference is that you can intervene afterwards (execute_code, set_bot_params, stop_execution). Reports which players took it and which did not.",
     { players: z.array(z.string()).min(1).max(100), script: z.string().min(1), params: z.record(z.any()).default({}) },
     async ({ players, script, params }) => control("play-many", { players, script, params, origin: "mcp" }),
   );

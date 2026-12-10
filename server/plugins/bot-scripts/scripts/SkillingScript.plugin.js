@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: a skilling routine (skilling/data/skilling-routines.json): chop, mine or fish until
+// Bot script: a skilling routine (skilling/data/skilling-routines.json): chop, mine or fish until
 // the inventory is full, then drop, sell, burn, smelt, cook or bank, and again. Each step is the
 // clicks a player makes (skilling/), read through sdk.server. A tick script: the routine plays a
 // step every turn of the bot.
@@ -49,7 +49,7 @@ function registerScript(event) {
 
 module.exports = {
   name: "SkillingScript",
-  description: "Player script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script.",
+  description: "Bot script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script.",
   script: skilling,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);

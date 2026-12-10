@@ -88,24 +88,17 @@ test("the reader's lines are their own saved Soul Wars counters, in thousands", 
   assert.deepEqual(lines(p).slice(1, 5), ['Games played: 1,234', 'Games won: 600', 'Players killed: 2,500', 'Deaths: 7']);
 });
 
-test("the world's records are every player's and survive a restart; bot-only games and bot-on-bot kills don't count", (t) => {
+test("the world's records are every player's and survive a restart", (t) => {
   const file = path.join(scratch, 'restart.json');
   Scoreboard._useFile(file);
   const human = realPlayer(t);
   const other = realPlayer(t);
-  const bot = { isPlayerBot: () => true };
-  const real = { members: { blue: new Set([human, bot]), red: new Set([other, bot]) } };
-  Scoreboard.gameStarted(real);
-  Scoreboard.playerKilled(real, human, other);
-  Scoreboard.playerKilled(real, bot, human);
-  Scoreboard.playerKilled(real, bot, bot); // bot on bot: not counted
-  Scoreboard.avatarKilled(real);
-  Scoreboard.gameEnded(real);
-  const bots = { members: { blue: new Set([human]), red: new Set([bot]) } }; // no real player on red
-  Scoreboard.gameStarted(bots);
-  Scoreboard.playerKilled(bots, human, bot);
-  Scoreboard.avatarKilled(bots);
-  Scoreboard.gameEnded(bots);
+  const game = { members: { blue: new Set([human]), red: new Set([other]) } };
+  Scoreboard.gameStarted(game);
+  Scoreboard.playerKilled(game, human, other);
+  Scoreboard.playerKilled(game, other, human);
+  Scoreboard.avatarKilled(game);
+  Scoreboard.gameEnded(game);
   assert.equal(fs.existsSync(file), true);
   Scoreboard._useFile(file); // as a restart reads it again
   const a = realPlayer(t);

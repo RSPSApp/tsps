@@ -517,7 +517,7 @@ function remindersOn(player) {
 }
 
 function remindCollection({ player }, now = Date.now()) {
-  if (player.isPlayerBot?.() === true || !remindersOn(player)) return;
+  if (!remindersOn(player)) return;
   const last = Number(player.getAttribute(REMINDED_AT_ATTRIBUTE));
   if (Number.isFinite(last) && now >= last && now - last < REMINDER_COOLDOWN_MS) return;
   const text = collectionReminder(player);

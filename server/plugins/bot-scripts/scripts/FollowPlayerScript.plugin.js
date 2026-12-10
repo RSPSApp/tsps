@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: a companion. It follows one player (`owner`), joins its owner's fights in a
+// Bot script: a companion. It follows one player (`owner`), joins its owner's fights in a
 // multi-combat area, eats when hurt, walks back to its owner when it falls behind (a teleport),
 // and logs out once it has died or its owner has been gone a minute. `::bot recruit` logs one in
 // beside you in a PvP kit (kitAccountSetup).
@@ -52,18 +52,18 @@ const tasks = [
   {
     name: "eat",
     when: ({ sdk, params }) => sdk.getPlayer().hitpoints * 100 < sdk.getPlayer().maxHitpoints * params.eatAt,
-    async run({ sdk, bot }) {
+    async run({ sdk, actions }) {
       const food = sdk.getInventory().find((item) => (item.options ?? []).includes("Eat"));
-      if (food) await bot.eatFood(food.name);
+      if (food) await actions.eatFood(food.name);
       else await sdk.waitForTicks(2);
     },
   },
   {
     name: "assist",
     when: ({ sdk, params }) => !!ownersFoe(sdk, params),
-    async run({ sdk, bot, params }) {
+    async run({ sdk, actions, params }) {
       const foe = ownersFoe(sdk, params);
-      if (foe && sdk.getPlayer().targetIndex !== foe.index) await bot.attack(foe);
+      if (foe && sdk.getPlayer().targetIndex !== foe.index) await actions.attack(foe);
       await sdk.waitForTicks(2);
     },
   },
@@ -75,9 +75,9 @@ const tasks = [
       const me = sdk.getPlayer();
       return !!at && (at.z !== me.z || Math.max(Math.abs(at.x - me.x), Math.abs(at.y - me.y)) > CATCH_UP_TILES);
     },
-    async run({ sdk, bot, params }) {
+    async run({ sdk, actions, params }) {
       const at = sdk.server.location(ownerOf(sdk, params));
-      await bot.walkTo(at.x, at.y, 2, { z: at.z, timeoutTicks: 100 });
+      await actions.walkTo(at.x, at.y, 2, { z: at.z, timeoutTicks: 100 });
     },
   },
   {
@@ -111,7 +111,7 @@ const followPlayer = {
 
 module.exports = {
   name: "FollowPlayerScript",
-  description: "Player script: a companion that follows a player and fights beside them.",
+  description: "Bot script: a companion that follows a player and fights beside them.",
   script: followPlayer,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", ({ register }) => register(followPlayer));

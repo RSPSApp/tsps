@@ -187,7 +187,7 @@ test("every routine the Living World plays live is a BotScripts skilling routine
   for (const [product, entry] of Object.entries(D.file("live-jobs.json").routines)) assert.ok(routines.has(entry.routine), product);
 });
 
-test("the Living World uses nothing of the core API: it is a player script", () => {
+test("the Living World uses nothing of the core API: it is a bot script", () => {
   for (const file of fs.readdirSync(LIVING).filter((name) => name.endsWith(".js"))) {
     const code = fs.readFileSync(path.join(LIVING, file), "utf8").replace(/\/\/.*$/gm, "");
     assert.doesNotMatch(code, /\bapi\.core\b|\.core\./, `${file} reaches the core API`);
@@ -196,14 +196,14 @@ test("the Living World uses nothing of the core API: it is a player script", () 
 });
 
 test("living_world: a director script that logs accounts in, plays their jobs and keeps what they gain", () => {
-  const { definePlayerScript } = require("../plugins/player-sdk/Script.PlayerSdk");
+  const { defineBotScript } = require("../plugins/player-sdk/Script.PlayerSdk");
   const LivingWorld = require("../plugins/bot-scripts/living/LivingWorld.plugin");
   const registered = [];
   const listeners = new Map();
   const plans = [];
   LivingWorld.register({ onCustomEvent: (name, fn) => listeners.set(name, fn), emitCustomEvent: (name, event) => name === "bot-scripts:plan" && plans.push(event.plan), onServerShutdown() {} });
   assert.ok(plans.some((plan) => plan.id === "living-world") && plans.some((plan) => plan.id === "living-minigames") && plans.some((plan) => plan.id === "living-personas"), "the Living World plans are registered with BotScripts");
-  listeners.get("sdk:collect-scripts")({ register: (script) => registered.push(definePlayerScript(script)) });
+  listeners.get("sdk:collect-scripts")({ register: (script) => registered.push(defineBotScript(script)) });
   const [script] = registered;
   assert.equal(script.id, "living_world");
   assert.equal(script.style, "director");
@@ -270,11 +270,11 @@ test("living_world: a director script that logs accounts in, plays their jobs an
 });
 
 test("a director outside a host plays its picks in turn, each for its time", async () => {
-  const { definePlayerScript, runScript } = require("../plugins/player-sdk/Script.PlayerSdk");
+  const { defineBotScript, runScript } = require("../plugins/player-sdk/Script.PlayerSdk");
   let ticks = 0;
-  const child = definePlayerScript({ id: "counter", name: "Counter", tick() { ticks++; } });
+  const child = defineBotScript({ id: "counter", name: "Counter", tick() { ticks++; } });
   const picks = [];
-  const director = definePlayerScript({
+  const director = defineBotScript({
     id: "chooser", name: "Chooser",
     next({ previous, username }) {
       picks.push({ previous: previous?.script ?? null, username });

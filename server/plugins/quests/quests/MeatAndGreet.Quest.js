@@ -1075,7 +1075,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   }
 
   function syncVars({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     migrate(player);
     for (const name of Object.keys(VARS)) player.getPacketSender().sendVarbit(VARS[name][0], sub(player, name));
   }

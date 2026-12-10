@@ -21,7 +21,7 @@ function fakeBot(username, attributes = new Map()) {
   };
 }
 
-const gatherScript = Scripts.definePlayerScript({
+const gatherScript = Scripts.defineBotScript({
   id: "control_test_gather", name: "Gather", description: "test", style: "tick",
   params: { target: { type: "string", default: "Tree" }, radius: { type: "number", default: 8 } },
   tick() {},
@@ -131,7 +131,7 @@ test("chat command parameters: words or JSON, _ for spaces", () => {
 });
 
 test("a choice given with _ for spaces, as ::bot sends it, still matches its id", () => {
-  const script = Scripts.definePlayerScript({
+  const script = Scripts.defineBotScript({
     id: "control_test_choice", name: "Choice", description: "test", style: "tick", tick() {},
     params: { routine: { type: "choice", label: "Routine", choices: ["willow_trees", "oak_trees"], default: "oak_trees" } },
   });
@@ -148,8 +148,8 @@ test("deploys keep to the world's allowed bot activities", (t) => {
   Host.host.scripts = null;
   const deploy = (activity) => Host.deploy({ script: "no_such_script", at: { x: 3200, y: 3200, z: 0 }, activity });
   // Past the world's checks, a deploy fails only on the made-up script.
-  assert.throws(() => deploy(undefined), /No player script/, "a deploy with no activity is a developer's");
-  assert.throws(() => deploy("castle-wars"), /No player script/);
+  assert.throws(() => deploy(undefined), /No bot script/, "a deploy with no activity is a developer's");
+  assert.throws(() => deploy("castle-wars"), /No bot script/);
   assert.throws(() => deploy("bounty-hunter"), /does not allow bounty-hunter bots/);
   allowed = ["castle-wars"];
   assert.throws(() => deploy(undefined), /does not allow developer bots/);
@@ -157,7 +157,7 @@ test("deploys keep to the world's allowed bot activities", (t) => {
   assert.throws(() => startup("population"), /does not allow world bots/, "the startup population is the world's own");
   assert.throws(() => startup("population:living-world"), /does not allow world bots/);
   allowed = ["world"];
-  assert.throws(() => startup("population:living-world"), /No player script/);
+  assert.throws(() => startup("population:living-world"), /No bot script/);
 });
 
 test("sandboxed code: player API only, no server, blocked calls refused, limits hold", { skip: !Sandbox.isAvailable() && "isolated-vm is not installed" }, async () => {
@@ -168,16 +168,16 @@ test("sandboxed code: player API only, no server, blocked calls refused, limits 
       async waitForCondition(predicate) { for (let tick = 0; tick < 5; tick++) { if (predicate({ tick })) return { tick }; await new Promise((r) => setImmediate(r)); } return null; },
       async waitForTicks() { await new Promise((r) => setTimeout(r, 5)); if (execution.signal.aborted) throw execution.signal.reason; },
     },
-    bot: { async acceptTrade() { return { success: true }; }, async chopTree(target) { return { success: true, message: target }; } },
+    actions: { async acceptTrade() { return { success: true }; }, async chopTree(target) { return { success: true, message: target }; } },
   });
   const run = (code, extra = {}) => Runner.start({ username: `sandbox${Math.random()}`, createSdk, code, sandbox: true, ...extra }).done;
-  const good = await run('log("hi"); state.n = 1; return [await sdk.getInventory(), await sdk.findInventoryItem(/log/i), await sdk.waitForCondition((s) => s.tick >= 2), (await bot.chopTree("Oak")).message, state.n];');
+  const good = await run('log("hi"); state.n = 1; return [await sdk.getInventory(), await sdk.findInventoryItem(/log/i), await sdk.waitForCondition((s) => s.tick >= 2), (await actions.chopTree("Oak")).message, state.n];');
   assert.equal(good.status, "finished", good.error);
   assert.deepEqual(good.result, [[{ slot: 0, name: "Logs" }], { slot: 0 }, { tick: 2 }, "Oak", 1]);
   assert.deepEqual(good.logs, ["hi"]);
   assert.equal(good.sandboxed, true);
   assert.equal((await run("return [typeof require, typeof process, typeof fetch, typeof setTimeout].join()")).result, "undefined,undefined,undefined,undefined");
-  assert.match((await run("return await bot.acceptTrade();", { sandboxBlocked: ["acceptTrade"] })).error, /not a function/);
+  assert.match((await run("return await actions.acceptTrade();", { sandboxBlocked: ["acceptTrade"] })).error, /not a function/);
   assert.match((await run("for (;;) {}")).error, /timed out/);
   assert.match((await run("const a = []; for (;;) a.push(new Array(1e6).fill(1));")).error, /memory/);
   const endless = Runner.start({ username: "sandboxstop", createSdk, code: "for (;;) await sdk.waitForTicks(1);", sandbox: true });
@@ -189,10 +189,10 @@ test("sandboxed code: player API only, no server, blocked calls refused, limits 
 test("a director's bot plays its picks in turn, keeps the director as its script, and leaves through it", () => {
   const { createInitialState } = require("../plugins/bot-scripts/scripts/BotState.BotScripts");
   const entered = [];
-  const child = Scripts.definePlayerScript({ id: "control_test_child", name: "Child job", tick() {}, enter: ({ player }) => entered.push(player) });
+  const child = Scripts.defineBotScript({ id: "control_test_child", name: "Child job", tick() {}, enter: ({ player }) => entered.push(player) });
   const asked = [];
   const left = [];
-  const director = Scripts.definePlayerScript({
+  const director = Scripts.defineBotScript({
     id: "control_test_director", name: "Director",
     next({ username, previous }) {
       asked.push({ username, previous: previous ? { script: previous.script, playedMs: previous.playedMs } : null });
@@ -243,8 +243,8 @@ test("a skilling routine the bot lacks the level for fails with why, instead of 
 });
 
 test("a hidden helper script is left out of what people are offered but is still known by id", () => {
-  const helper = Scripts.definePlayerScript({ id: "control_test_helper", name: "Helper", hidden: true, style: "tick", tick() {} });
-  assert.throws(() => Scripts.definePlayerScript({ id: "control_test_bad", name: "Bad", hidden: "yes", tick() {} }), /hidden must be true or false/);
+  const helper = Scripts.defineBotScript({ id: "control_test_helper", name: "Helper", hidden: true, style: "tick", tick() {} });
+  assert.throws(() => Scripts.defineBotScript({ id: "control_test_bad", name: "Bad", hidden: "yes", tick() {} }), /hidden must be true or false/);
   const { control, handlers } = world();
   Host.host.scripts = new Map([gatherScript, helper].map((script) => [script.id, script]));
   assert.deepEqual(control.scripts({}).map((script) => script.id), ["control_test_gather"]);

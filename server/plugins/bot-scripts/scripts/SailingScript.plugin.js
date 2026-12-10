@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: Sailing by shipwreck salvaging. It boards its boat at The Pandemonium, takes the helm and steers for
+// Bot script: Sailing by shipwreck salvaging. It boards its boat at The Pandemonium, takes the helm and steers for
 // the nearest raised shipwreck its Sailing level allows, lowers the sails beside it, deploys its salvaging hook and
 // drops the salvage when the bag is full, then the next wreck. Through the player SDK only.
 
@@ -22,22 +22,22 @@ function nearestWreck(wrecks, at, level, range) {
     .sort((a, b) => near(a, at) - near(b, at))[0] ?? null;
 }
 
-async function board({ sdk, bot }) {
+async function board({ sdk, actions }) {
   const S = sdk.server;
   const { dock } = S.sailing(S.self());
-  const walked = await bot.walkTo(dock.x, dock.y, 2, { z: dock.z, timeoutTicks: 3000 });
+  const walked = await actions.walkTo(dock.x, dock.y, 2, { z: dock.z, timeoutTicks: 3000 });
   if (!walked.success) throw new Error(`Cannot get to The Pandemonium: ${walked.message}`);
-  await bot.interactLoc(/^Gangplank$/, "Board");
+  await actions.interactLoc(/^Gangplank$/, "Board");
   await sdk.waitForCondition(() => S.sailing(S.self()).aboard, 10).catch(() => null);
   if (!S.sailing(S.self()).aboard) throw new Error("Could not board the boat");
 }
 
 /** Takes the helm and steers for the wreck until the boat is within STOP_TILES of it, then lowers the sails. */
-async function sail({ sdk, bot, log }, wreck) {
+async function sail({ sdk, actions, log }, wreck) {
   const S = sdk.server;
   const self = S.self();
   log(`Sailing to a ${wreck.name} at ${wreck.x},${wreck.y}`);
-  await bot.interactLoc(/^Helm$/, "Navigate");
+  await actions.interactLoc(/^Helm$/, "Navigate");
   let last = S.sailing(self).at;
   let still = 0;
   for (let ticks = 0; ticks < 1500; ticks += 3) {
@@ -50,12 +50,12 @@ async function sail({ sdk, bot, log }, wreck) {
     last = S.sailing(self).at ?? at;
     if (still >= 30) throw new Error("The boat makes no headway (land in the way?)");
   }
-  await bot.interactLoc(/^Sails$/, "Un-set");
-  await bot.interactLoc(/^Helm$/, "Escape").catch(() => null);
+  await actions.interactLoc(/^Sails$/, "Un-set");
+  await actions.interactLoc(/^Helm$/, "Escape").catch(() => null);
 }
 
 async function run(ctx) {
-  const { sdk, bot, params, log, state } = ctx;
+  const { sdk, actions, params, log, state } = ctx;
   const S = sdk.server;
   const self = S.self();
   if (!S.giveBoat(self, "raft")) throw new Error("The bot has no boat");
@@ -64,7 +64,7 @@ async function run(ctx) {
   while (!params.xp || sdk.getSkillXp("Sailing") - xpAtStart < params.xp) {
     if (!S.sailing(self).aboard) await board(ctx);
     if (sdk.getInventory().length >= 28) {
-      for (const name of new Set(sdk.getInventory().map((item) => item.name))) if (SALVAGE.test(name)) await bot.dropItem(name);
+      for (const name of new Set(sdk.getInventory().map((item) => item.name))) if (SALVAGE.test(name)) await actions.dropItem(name);
     }
     const at = S.sailing(self).at;
     const wreck = nearestWreck(S.shipwrecks(), at, level, params.range);
@@ -77,7 +77,7 @@ async function run(ctx) {
     const hook = sdk.getNearbyLocs({ radius: 10 }).find((loc) => /salvaging hook/i.test(loc.name) && (loc.options ?? []).includes("Deploy"));
     if (!hook) throw new Error("The boat has no salvaging hook");
     const before = sdk.getInventory().length;
-    await bot.interactLoc(hook, "Deploy");
+    await actions.interactLoc(hook, "Deploy");
     // Salvage comes in until the bag is full or the wreck sinks.
     await sdk.waitForCondition(() => sdk.getInventory().length >= 28 || !S.shipwrecks().some((each) => each.x === wreck.x && each.y === wreck.y), 300).catch(() => null);
     state.salvaged = (state.salvaged ?? 0) + Math.max(0, sdk.getInventory().length - before);

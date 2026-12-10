@@ -115,6 +115,21 @@ function build(core) {
     slots: Object.freeze(slots),
     /** Item ids by their identifier name (SHARK, SARADOMIN_BREW_4_...). */
     items: ItemIdentifiers,
+    /**
+     * Ids by their cache name, as a client's cache has them (null when unknown): `varbit("br_saferadius")`,
+     * `varp(name)`, `component("br_overlay:kill_count")` (packed group << 16 | child), `interface(name)`,
+     * `loc(name)`, `npc(name)`, `obj(name)`. For reading what the game shows (getVarbit, getWidgetText)
+     * and finding its locs, NPCs and items.
+     */
+    cache: Object.freeze({
+      varbit: (name) => core.CacheDefinitions.getVarbitId?.(name) ?? null,
+      varp: (name) => core.CacheDefinitions.getVarpId?.(name) ?? null,
+      component: (name) => core.CacheDefinitions.getComponentId?.(name) ?? null,
+      interface: (name) => core.CacheDefinitions.getInterfaceId?.(name) ?? null,
+      loc: (name) => core.CacheDefinitions.getLocId?.(name) ?? null,
+      npc: (name) => core.CacheDefinitions.getNpcId?.(name) ?? null,
+      obj: (name) => core.CacheDefinitions.getObjId?.(name) ?? null,
+    }),
     /** Map object ids by their identifier name (WILDERNESS_DITCH, ...), from the cache dump. */
     objects: core.ObjectIdentifiers,
     /**

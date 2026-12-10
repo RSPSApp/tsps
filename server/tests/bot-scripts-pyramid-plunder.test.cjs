@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
 const { script } = require("../plugins/bot-scripts/scripts/PyramidPlunderScript.plugin.js");
-const def = Scripts.definePlayerScript(script);
+const def = Scripts.defineBotScript(script);
 
 test("it is a minigames script with its params", () => {
   assert.equal(def.id, "pyramid_plunder");
@@ -29,14 +29,14 @@ test("it searches every urn once, the chest, opens and searches the sarcophagus,
     findNearbyLoc: () => null,
     async waitForTicks() {},
   };
-  const bot = {
+  const actions = {
     async interactLoc(loc, option) {
       calls.push(`${option} ${loc.name}`);
       // Picking the door leads on: the next room is far away.
       if (option === "Pick-lock") me.y = 4400;
     },
   };
-  const ctx = { sdk, bot, log() {}, state: {}, params: Scripts.resolveParams(def, {}) };
+  const ctx = { sdk, actions, log() {}, state: {}, params: Scripts.resolveParams(def, {}) };
   // The room() helper is private; the whole run is driven with a tomb position and one run.
   const run = Scripts.resolveParams(def, { runs: 1 });
   ctx.params = run;

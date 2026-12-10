@@ -324,7 +324,7 @@ function buildGeneratedKit(player, state) {
 }
 
 /**
- * A PvP kit as an account setup (AccountSetup.BotScripts), for a script's `setup`: its levels,
+ * A PvP kit as an account setup (accounts/setup/Setup.AccountSetup), for a script's `setup`: its levels,
  * worn gear, inventory and spellbook, rolled as a PvP bot's would be. `kitId` null draws a
  * members kit (any kit on a free world).
  */
@@ -383,8 +383,8 @@ function applyGeneratedPvpLoadout(player, state, options = {}) {
   try {
     generated = buildGeneratedKit(player, state);
     if (generated?.kit) {
-      // Other plugins adjust the kit before the bot loads it (Bounty Hunter's crater gear).
-      S.ask("bot-scripts:pvp-loadout", { player, state, kit: generated.kit });
+      // The bot's script adjusts the kit before it loads (Bounty Hunter's crater gear).
+      state?.pvp?.adjustKit?.(generated.kit);
       emptySlots(generated.kit, state?.pvp?.emptySlots);
     }
   } catch (error) {

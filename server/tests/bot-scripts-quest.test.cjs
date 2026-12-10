@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
 const { QUESTS, chooseOption } = require('../plugins/bot-scripts/scripts/quests/Quests.BotScripts');
 const Ge = require('../plugins/bot-scripts/scripts/ge/Ge.BotScripts');
-const script = Scripts.definePlayerScript(require('../plugins/bot-scripts/scripts/QuestScript.plugin.js').script);
+const script = Scripts.defineBotScript(require('../plugins/bot-scripts/scripts/QuestScript.plugin.js').script);
 
 test('dialogue answers: preferred phrases first, then agreeing, never leaving', () => {
   assert.equal(chooseOption(['No.', "What's wrong?", 'Goodbye'], ["what's wrong"]), 1);
@@ -33,12 +33,12 @@ test('it buys, talks and stops when the game says the quest is complete', async 
     getDialog: () => dialog, sendContinueDialog() { dialog = null; done = true; }, sendClickDialog() { dialog = null; done = true; },
     async waitForTicks() {},
   };
-  const bot = {
+  const actions = {
     async walkTo(x, y) { calls.push(['walk', x, y]); return { success: true }; },
     async talkTo(npc) { calls.push(['talk', String(npc)]); dialog = { options: [{ text: "What's wrong?" }] }; return { success: true }; },
     async dismissBlockingUI() {},
   };
-  const ctx = { sdk, bot, state: {}, log() {}, params: Scripts.resolveParams(script, { quest: 'cooks_assistant' }) };
+  const ctx = { sdk, actions, state: {}, log() {}, params: Scripts.resolveParams(script, { quest: 'cooks_assistant' }) };
   assert.equal(await script.run(ctx), 'stop');
   assert.deepEqual(calls.find((call) => call[0] === 'talk'), ['talk', '/Cook/i']);
 });
@@ -46,14 +46,14 @@ test('it buys, talks and stops when the game says the quest is complete', async 
 test("a quest is complete when the quest log says so: the script stops before any step", async () => {
   const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
   const { script } = require("../plugins/bot-scripts/scripts/QuestScript.plugin.js");
-  const def = Scripts.definePlayerScript(script);
+  const def = Scripts.defineBotScript(script);
   const asked = [];
   const sdk = {
     server: { self: () => "me", ask: (event, payload) => { asked.push([event, payload.name]); return { ...payload, complete: true }; } },
     getChat: () => [],
   };
-  const bot = new Proxy({}, { get: () => () => { throw new Error("no step should run"); } });
-  const ctx = { sdk, bot, state: {}, log() {}, params: Scripts.resolveParams(def, { quest: "cooks_assistant" }) };
+  const actions = new Proxy({}, { get: () => () => { throw new Error("no step should run"); } });
+  const ctx = { sdk, actions, state: {}, log() {}, params: Scripts.resolveParams(def, { quest: "cooks_assistant" }) };
   assert.equal(await def.run(ctx), "stop");
   assert.deepEqual(asked[0], ["quest:is-complete", "Cook's Assistant"]);
 });

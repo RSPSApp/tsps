@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: PvP. The PvP engine (pvp/: the controller, nodes and policies)
+// Bot script: PvP. The PvP engine (pvp/: the controller, nodes and policies)
 // decides every turn; each decision reaches the game as the click a player's client sends
 // (PvpEffects, through this script's SDK). It is a tick script, so as a deployed routine it runs
 // inside the bot's turn and its clicks act at once: it reads the result in the same tick (a prayer
@@ -112,7 +112,7 @@ function registerScript(event) {
 
 module.exports = {
   name: "PvpFighterScript",
-  description: "Player script: the PvP bots' fighting, as a configurable script.",
+  description: "Bot script: the PvP bots' fighting, as a configurable script.",
   script: pvpFighter,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);

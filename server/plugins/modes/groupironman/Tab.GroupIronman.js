@@ -187,7 +187,7 @@ function changed(event) {
 /** Store.onUpdate: the group's record changed; its logged-in members see it. */
 function recordChanged(record) {
   Common.api?.core?.World?.getPlayers?.()?.forEach((player) => {
-    if (player && player.isPlayerBot?.() !== true && Common.groupOf(player).group?.id === record.groupId) refresh(player);
+    if (player && Common.groupOf(player).group?.id === record.groupId) refresh(player);
   });
 }
 

@@ -1,12 +1,17 @@
 ---
 name: tsps-bot-scripts-mcp
-description: Create, test, deploy and stop TSPS player scripts and bot plans with the agent MCP, without restarting the server for each change. Use when asked to write, try, run, tune or deploy a player script or plan.
+description: Create, test, deploy and stop TSPS bot scripts and bot plans with the agent MCP, without restarting the server for each change. Use when asked to write, try, run, tune or deploy a bot script or plan.
 ---
 
-# Player scripts over the agent MCP
+# Bot scripts over the agent MCP
 
 Read [server/docs/agents/bot-scripts.md](../../../server/docs/agents/bot-scripts.md) first for the
 rules (SDK only, when to extend it, the guide's worked example). This skill is the working loop.
+
+The rule, short: a bot script uses only `sdk.*`, `actions.*` and `sdk.server.*`, and it is the only
+place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to
+the content the bot plays (minigame, quest, skill); the bot enters and plays it like a player. If
+the SDK cannot see or do what a player can, extend the SDK.
 Use your own worktree's server and ports (`scripts/wt ls`); never another worktree's.
 
 ## Start
@@ -24,15 +29,18 @@ Restart the server after every change to a script file or to `plugins/player-sdk
 ## The loop
 
 1. `list_scripts` (add `includeHidden` for helpers) to see what exists; reuse before writing.
-2. Put a test account in the scenario: `command { player, text: "tele x y z" }`, items, levels
-   (or `set_bot_setup` on a bot).
+2. Put a test account in the scenario with one account setup: `login { username, password, setup }`
+   or `setup_player { player, setup }` (any online player: location, skills, boosts, items, worn
+   items, bank, quests, varbits, attributes ...; see testing.md). `command` (`::tele`, `::item`)
+   is fine for what a setup does not cover. To watch, log in to that name in your own client and
+   skip `login`/`logout`: every tool acts on your player.
 3. `execute_code { player, code, params }`: the body of a `run` script (`sdk`, `bot`, `log`,
    `params`, `state`). Poll with `execution_status` and `observe` (a second `execute_code` replaces
    the running one), and take screenshots for what the code cannot read.
 4. When it works: move it into `plugins/bot-scripts/scripts/<Name>Script.plugin.js`, restart,
    `list_scripts`, `run_script { player, script, params }`.
 5. `deploy_bots { script, params, count: 1, location, setup? }`, watch `list_bots { filter }`.
-   Change a running bot with `set_bot_params`, `set_bot_routine`, `set_bot_setup`;
+   Change a running bot with `set_bot_params`, `set_bot_routine`, `setup_player`;
    `hold_bot` / `release_bot` pause and resume. Many online players: `run_script_on_players`.
 6. Plans: `bot_plan { op: "save", plan }` (1-12 rows, `$variables`), `bot_plan { op: "preview", id,
    location, variables }` to see what it would log in, then `deploy`; `stop` logs the plan's bots out;
@@ -43,8 +51,9 @@ Restart the server after every change to a script file or to `plugins/player-sdk
 
 - `execute_code` on a bot replaces its running script; poll with `list_bots`/`observe`, not another
   `execute_code`. A script's log lines disappear when it ends: read `execution_status` before then.
-- `sdk.server.*` is not available in `execute_code`: use `bot.*` and `sdk.*` there, or test the
-  script itself with `run_script`.
+- `execute_code` and `run_script` have `sdk.server.*` on any player (a sandboxed run does not):
+  `sdk.server.setup(sdk.server.self(), { skills: { fishing: 40 } })` changes the account as
+  `setup_player` does.
 - Searches of nearby objects/NPCs are per plane: a bot upstairs sees nothing on the ground floor.
 - Loc options are not per player: an object you already used still shows its option, so a script
   must remember what it did.

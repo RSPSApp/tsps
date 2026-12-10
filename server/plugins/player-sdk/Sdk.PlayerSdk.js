@@ -73,8 +73,9 @@ class PlayerSDK {
    * @param {Function} [options.emit] the plugin api's emitCustomEvent, for reads other plugins answer
    * @param {boolean} [options.immediate] every click acts at once, inside the caller's tick (sendNow)
    * @param {object} [options.owner] the player itself, for a server bot's own client (sdk.server.client)
-   * @param {boolean} [options.allowServer] grants sdk.server: only the bot-script runtime sets it, never
-   *   the MCP (execute_code, the player tools) or a sandbox
+   * @param {boolean|"any"} [options.allowServer] grants sdk.server: true for the bot-script runtime
+   *   (server bots only), "any" for code the agent MCP runs (execute_code, run_script: any player);
+   *   never the MCP's player tools, a client or a sandbox
    */
   constructor({ core, username, execution = null, emit = null, immediate = false, owner = null, allowServer = false }) {
     this.core = core;
@@ -109,14 +110,15 @@ class PlayerSDK {
   }
 
   /**
-   * Bot-only: server facts and actions (sdk.server, Server.PlayerSdk), for a server bot's script.
-   * A player's own client has none: what it knows is what the client shows.
+   * Bot-only: server facts and actions (sdk.server, Server.PlayerSdk), for a server bot's script
+   * and for code the agent MCP runs. A player's own client has none: what it knows is what the
+   * client shows.
    */
   get server() {
     if (!this.botServer) {
-      if (!this.allowServer) throw new Error("sdk.server is for player scripts; this SDK has only what a client has");
+      if (!this.allowServer) throw new Error("sdk.server is for bot scripts; this SDK has only what a client has");
       const p = this.player();
-      if (p.isPlayerBot?.() !== true) throw new Error("sdk.server is for server bots; a player's client has no server facts");
+      if (this.allowServer !== "any" && p.isPlayerBot?.() !== true) throw new Error("sdk.server is for server bots; a player's client has no server facts");
       const { BotServer } = require("./Server.PlayerSdk");
       this.botServer = new BotServer(this.core, this.username, this.owner);
     }
@@ -544,6 +546,39 @@ class PlayerSDK {
   /** A varbit's value, as the client was told it. */
   getVarbit(id) {
     return this.player().getPacketSender().getVarbit(id);
+  }
+
+  /**
+   * The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's
+   * template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.
+   */
+  getTemplateTile(x = this.player().getLocation().getX(), y = this.player().getLocation().getY(), z = this.player().getLocation().getZ()) {
+    const area = this.player().getPrivateArea?.() ?? null;
+    if (!area?.usesTemplateMap?.() || typeof area.getChunk !== "function") return { x, y, z };
+    const localX = x - area.getBaseX();
+    const localY = y - area.getBaseY();
+    const chunk = area.getChunk(z, Math.floor(localX / 8), Math.floor(localY / 8));
+    if (!chunk || (chunk.rotation ?? 0) !== 0) return null;
+    return { x: chunk.sourceChunkX * 8 + (localX & 7), y: chunk.sourceChunkY * 8 + (localY & 7), z: chunk.sourcePlane ?? z };
+  }
+
+  /** The tile of the player's instance that copies a map tile (getTemplateTile's other way), or null. */
+  getInstanceTile(x, y, z = 0) {
+    const area = this.player().getPrivateArea?.() ?? null;
+    if (!area?.usesTemplateMap?.() || typeof area.getChunk !== "function") return { x, y, z };
+    const width = area.widthChunks ?? 0;
+    const height = area.heightChunks ?? 0;
+    for (let plane = 0; plane < 4; plane++) {
+      for (let cx = 0; cx < width; cx++) {
+        for (let cy = 0; cy < height; cy++) {
+          const chunk = area.getChunk(plane, cx, cy);
+          if (!chunk || (chunk.rotation ?? 0) !== 0 || (chunk.sourcePlane ?? plane) !== z) continue;
+          if (chunk.sourceChunkX !== Math.floor(x / 8) || chunk.sourceChunkY !== Math.floor(y / 8)) continue;
+          return { x: area.getBaseX() + cx * 8 + (x & 7), y: area.getBaseY() + cy * 8 + (y & 7), z: plane };
+        }
+      }
+    }
+    return null;
   }
 
   /** The hint arrow the client shows, or null. */

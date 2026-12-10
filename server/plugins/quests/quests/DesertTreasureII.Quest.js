@@ -4712,7 +4712,7 @@ module.exports = function registerDesertTreasureII(api) {
       syncNativeProgress(p);
       rememberInstanceExit(p);
     }
-    if (!p || p.isPlayerBot?.() === true || !inChapter(p, "whisperer")) return;
+    if (!p || !inChapter(p, "whisperer")) return;
     ensureLassarPuddleUse();
     const state = p.getAttribute(LASSAR) ?? {};
     syncWhispererRemains(p, state);

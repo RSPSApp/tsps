@@ -14,12 +14,12 @@ const path = require("node:path");
 const SDK = path.join(__dirname, "..", "plugins", "player-sdk");
 const OUT = path.join(SDK, "API.md");
 const LAYERS = [
-  { file: "PlayerActions.PlayerSdk.js", title: "bot: PlayerActions (whole actions)", className: "PlayerActions" },
+  { file: "PlayerActions.PlayerSdk.js", title: "actions: PlayerActions (whole actions)", className: "PlayerActions" },
   { file: "Sdk.PlayerSdk.js", title: "sdk: PlayerSDK (reads, single clicks, waits)", className: "PlayerSDK" },
   {
     file: "Server.PlayerSdk.js", title: "sdk.server: server facts and actions (bot-only)", className: "BotServer",
     intro: [
-      "Only a player script's SDK has `sdk.server` (the bot-script runtime grants it). The MCP player tools,",
+      "Only a bot script's SDK has `sdk.server` (the bot-script runtime grants it). The MCP player tools,",
       "`execute_code` and sandboxed code get a client's SDK, where reading `sdk.server` throws.",
       "Reads take any player or NPC; actions that change the game are a bot's own account setup",
       "(a kit, a spawn). Everything a bot does in the game still goes through `sdk.send*` clicks.",
@@ -84,7 +84,7 @@ function render() {
     "> `--check` (run by tests/player-sdk-api.test.cjs) fails when it is out of date.",
     "> How the SDK works, and what each layer is for: [docs/player-sdk.md](../../docs/player-sdk.md).",
     "",
-    "- `bot.*` are whole actions. They return `{ success, message, reason? }` with what happened,",
+    "- `actions.*` are whole actions. They return `{ success, message, reason? }` with what happened,",
     "  checked in the game (the item is in the inventory, the door is open).",
     "- `sdk.send*` are single client clicks. They go through the same handlers as a player's",
     "  input, at the start of the player's next turn (or at once, for an immediate SDK); their",

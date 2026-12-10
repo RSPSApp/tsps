@@ -2,106 +2,22 @@
 
 /**
  * Castle Wars lobby: the team portals (Guthix balances the teams), the lobby bank chest, and the
- * portals back out of the waiting rooms and the game. In development a real player joining seeds
- * bots so a game can start; production worlds leave that off (world.json pluginConfig
- * "CastleWars:seedBots").
+ * portals back out of the waiting rooms and the game. Bots join as players do (the castle_wars
+ * bot script in plugins/bot-scripts, whose fill rule logs them in).
  */
 
 const FoodPlugin = require("../../items/Food.plugin");
-const Minigames = require("../common/BotScripts.Minigames");
 const RewardShop = require("./RewardShop.CastleWars");
-const SEED_BOTS_CONFIG_KEY = "CastleWars:seedBots";
-const LEGACY_BOT_PROMPT_CONFIG_KEY = "CastleWars:legacyBotPrompt";
-const BOT_ROLE_ATTRIBUTE = "castlewars:bot-role";
-const BOT_TIER_ATTRIBUTE = "castlewars:bot-tier";
-const PRACTICE_MAXED_ATTRIBUTE = "castlewars:practice-maxed";
-const BOTS_PER_TEAM = 30;
-// The lobby prompt's bot choices; the label is what the player clicks, the value the tier
-// Bots.CastleWars pins each spawned bot's loadout and combat level band to.
-const { TIER_OPTIONS: BOT_TIER_OPTIONS } = require("./Tiers.CastleWars");
-// One entry per bot slot: attackers, flag runners, stand guards, one keeper per gate, two
-// battlement archers, two battlement mages and one catapult crew, per team.
-const BOT_ROLE_MIX = Object.freeze([
-  ...Array(12).fill("attacker"),
-  ...Array(6).fill("flag"),
-  ...Array(5).fill("guard"),
-  "doorman",
-  "side-doorman",
-  ...Array(2).fill("archer"),
-  ...Array(2).fill("mage"),
-  "catapult",
-]);
-
 
 let api;
 let game;
 let core;
 let data;
-let botSerial = 0;
 
 function moveToWaitingRoom(player, teamId) {
   game.setTeamId(player, teamId);
   player.sendMessage(`You have been added to the ${game.getTeamData(teamId).name} team.`);
-  if (player.isPlayerBot?.() === true) {
-    // Straight into the room: a bot still walking when the countdown ends misses the start
-    // move and then squats the waiting room for the whole match, blocking the next prompt.
-    player.moveTo(game.getTeamData(teamId).waitingRoom);
-    return;
-  }
   player.smartMove(game.getTeamData(teamId).waitingRoom, 8);
-}
-
-function createCastleWarsBot(role, username = `CWBot${++botSerial}`, tier = null, maxed = false) {
-  // A BotScripts bot on the castle_wars script: its kit (the role's tier and style) goes on at login.
-  const bot = Minigames.deployBotPlayer(api, {
-    script: "castle_wars", at: data.LOBBY_TELEPORT, name: username, source: "castle-wars",
-    params: { role, tier: tier ?? "any", maxed, index: Number(/\d+$/.exec(username)?.[0] ?? 0) },
-  });
-  if (!bot) {
-    return;
-  }
-  bot.setAttribute(game.BOT_KEY, true);
-  bot.setAttribute(BOT_ROLE_ATTRIBUTE, role);
-  if (tier) {
-    bot.setAttribute(BOT_TIER_ATTRIBUTE, tier);
-  }
-  if (maxed) bot.setAttribute(PRACTICE_MAXED_ATTRIBUTE, true);
-  return bot;
-}
-
-function spawnCastleWarsBot(teamId, role = "attacker", username, tier = null, maxed = false) {
-  const bot = createCastleWarsBot(role, username, tier, maxed);
-  if (bot) moveToWaitingRoom(bot, teamId);
-}
-
-/** Stable names per team slot, so a repeated populate skips bots that are already in. */
-function castleWarsBotUsername(teamId, index) {
-  return `CWBot${teamId === data.TEAM.SARADOMIN ? "S" : "Z"}${index}`;
-}
-
-function populateCastleWarsBots(teamId, tier, maxed = false) {
-  const opposingTeam = game.opposingTeam(teamId);
-  const settings = game.practice === true && game.settings ? game.settings : { teamSize: BOTS_PER_TEAM, opponent: "mixed" };
-  if (settings.opponent === "none") return;
-  const ownRole = settings.opponent === "scorer" ? "defender" : settings.opponent === "defender" ? "scorer" : null;
-  for (let index = 0; index < settings.teamSize; index++) {
-    const role = BOT_ROLE_MIX[index % BOT_ROLE_MIX.length];
-    // The joining human occupies one slot in practice teams.
-    if (index > 0) spawnCastleWarsBot(teamId, ownRole ?? role, castleWarsBotUsername(teamId, index), tier, maxed);
-    spawnCastleWarsBot(opposingTeam, settings.opponent === "mixed" ? role : settings.opponent, castleWarsBotUsername(opposingTeam, index), tier, maxed);
-  }
-}
-
-function seedCastleWarsBots(teamId) {
-  const opposingTeam = game.opposingTeam(teamId);
-  spawnCastleWarsBot(teamId, "attacker");
-  spawnCastleWarsBot(opposingTeam, "guard");
-  spawnCastleWarsBot(opposingTeam, "flag");
-}
-
-/** Dev-only bot seeding: off unless world.json turns it on, so production lobbies are players only. */
-function seedsBots(registry = api) {
-  return registry.getPluginConfig(SEED_BOTS_CONFIG_KEY, false) === true;
 }
 
 /** The team a joiner lands on, or null when the requested team is already the bigger one. */
@@ -140,7 +56,7 @@ function portalLoadoutRefusal(player) {
   return null;
 }
 
-function joinWaitingRoom(player, requestedTeam, botTier = undefined, portalGod = requestedTeam ?? "guthix", maxed = false, practice = false) {
+function joinWaitingRoom(player, requestedTeam, portalGod = requestedTeam ?? "guthix", practice = false) {
   const phase = game.getPhase();
   if (phase === game.PHASE.ACTIVE || phase === game.PHASE.ENDING) {
     player.sendMessage("There's already a Castle Wars game running. Please wait.");
@@ -155,7 +71,7 @@ function joinWaitingRoom(player, requestedTeam, botTier = undefined, portalGod =
   const counts = game.queueCounts();
   // Lanthus' practice settings belong to the match "Join practice" started: a join into an empty lobby starts a new
   // match, practice only when it came from that option.
-  if (counts[data.TEAM.SARADOMIN] === 0 && counts[data.TEAM.ZAMORAK] === 0 && player.isPlayerBot() !== true) game.practice = practice === true;
+  if (counts[data.TEAM.SARADOMIN] === 0 && counts[data.TEAM.ZAMORAK] === 0) game.practice = practice === true;
   const teamId = chooseTeam(counts, requestedTeam);
   if (!teamId) {
     const team = game.getTeamData(requestedTeam).name;
@@ -169,38 +85,8 @@ function joinWaitingRoom(player, requestedTeam, botTier = undefined, portalGod =
     return;
   }
 
-  const isBot = player.isPlayerBot() === true;
-  const lobbyEmpty = counts[data.TEAM.SARADOMIN] === 0 && counts[data.TEAM.ZAMORAK] === 0;
-  // Real portals join directly. An explicit Lanthus practice tier still sets up that
-  // match, and old private worlds can opt into their former empty-lobby chooser.
-  if (!isBot && lobbyEmpty && !seedsBots() && (botTier !== undefined || api.getPluginConfig(LEGACY_BOT_PROMPT_CONFIG_KEY, false) === true)) {
-    if (botTier !== undefined) {
-      if (botTier !== null) populateCastleWarsBots(teamId, botTier, maxed);
-      game.prepareWaitingForm?.(player, portalGod);
-      moveToWaitingRoom(player, teamId);
-      return;
-    }
-    const options = BOT_TIER_OPTIONS.flatMap(([label, tier]) => [
-      label,
-      () => joinWaitingRoom(player, requestedTeam, tier, portalGod),
-    ]);
-    api.sendMultiChatboxPrompt(
-      player,
-      "The Castle Wars lobby is empty. Which bots should populate the game?",
-      ...options,
-      "None",
-      () => joinWaitingRoom(player, requestedTeam, null, portalGod),
-      "Practice settings (Lanthus)",
-      () => require("./Settings.CastleWars").openSettings({ player, requestedTeam, portalGod })
-    );
-    return;
-  }
-
-  if (!isBot) game.prepareWaitingForm?.(player, portalGod);
+  game.prepareWaitingForm?.(player, portalGod);
   moveToWaitingRoom(player, teamId);
-  if (!isBot && seedsBots()) {
-    seedCastleWarsBots(teamId);
-  }
 }
 
 function handleLobbyObject(player, object, clickType) {
@@ -257,13 +143,10 @@ module.exports = function attachCastleWarsLobby(registry, castleWars) {
   game = castleWars;
   core = registry.core;
   data = castleWars.data;
-  game.BOT_ROLE_KEY = BOT_ROLE_ATTRIBUTE;
-  game.BOT_TIER_KEY = BOT_TIER_ATTRIBUTE;
-  game.PRACTICE_MAXED_KEY = PRACTICE_MAXED_ATTRIBUTE;
   game.joinFromLobby = joinWaitingRoom;
   registry.onObjectInteraction(useCastleWarsPortal);
   registry.persistAttribute?.(data.COMBAT_XP_DISABLED_ATTRIBUTE, false);
   registry.onNpcInteraction("Lanthus", { Trade: RewardShop.open, "Disable-XP": toggleCombatExperience });
 };
 
-module.exports._test = { chooseTeam, seedsBots, SEED_BOTS_CONFIG_KEY, LEGACY_BOT_PROMPT_CONFIG_KEY, BOT_TIER_OPTIONS };
+module.exports._test = { chooseTeam };

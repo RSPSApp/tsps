@@ -27,7 +27,6 @@ function buildData(core) {
     START_TASK_KEY: "cw.start",
     END_TASK_KEY: "cw.end",
     START_COUNTDOWN_SECONDS: 120,
-    BOT_START_COUNTDOWN_SECONDS: 15,
     GAME_SECONDS: 1200,
     REWARD_MINIMUM_SECONDS: 900,
     COMBAT_XP_DISABLED_ATTRIBUTE: "castlewars:combat-xp-disabled",

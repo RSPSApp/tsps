@@ -1,6 +1,6 @@
 "use strict";
 
-// Travel planning shared by the agent MCP's travel_to and the SDK's bot.walkTo: routes over the
+// Travel planning shared by the agent MCP's travel_to and the SDK's actions.walkTo: routes over the
 // server's collision on every floor, joined by the live game's transports (doors, stairs, ladders,
 // shortcuts, boats ...) from plugins/agent/data/transports.json (scripts/import-shortest-path.cjs)
 // and closed doors on the map, with each transport's requirements checked for the player; and the

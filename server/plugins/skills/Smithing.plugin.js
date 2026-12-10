@@ -43,10 +43,6 @@ function interrupt({ player }) {
   Sessions.stop(player);
 }
 
-function startBotSmelting(player, recipe, amount) {
-  return Smelting.startSmelting(player, recipe, amount);
-}
-
 module.exports = {
   name: "Smithing",
   description: "Smelting at furnaces and smithing at anvils, plus cannonballs, godswords, dragon and visage shields, barbarian spears, Varrock armour and Superheat Item.",
@@ -61,7 +57,6 @@ module.exports = {
   resolveCatalyst: Smelting.resolveCatalyst,
   /** Fills SMELTING_RECIPES for a plugin that needs them before Smithing registers. */
   loadData: Data.load,
-  startBotSmelting,
   isSmeltingActive: Smelting.isSmeltingActive,
   register(api) {
     Core.init(api);

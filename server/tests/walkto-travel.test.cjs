@@ -1,6 +1,6 @@
 // Run: node --test tests/walkto-travel.test.cjs
 //
-// bot.walkTo's travel mode (plugins/player-sdk/PlayerActions.PlayerSdk.js): another floor, or a goal no walk
+// actions.walkTo's travel mode (plugins/player-sdk/PlayerActions.PlayerSdk.js): another floor, or a goal no walk
 // reaches, goes by sdk.planTravel's route, walked tile by tile with its transports clicked. Run
 // here against a stand-in SDK whose world is a line of tiles with a wall at x = 5.
 const assert = require("node:assert/strict");

@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: a Nex teammate. It waits in the Ancient Prison's safe room for its owner, follows them through the
+// Bot script: a Nex teammate. It waits in the Ancient Prison's safe room for its owner, follows them through the
 // Ancient Barrier (the public chamber, or the owner's private fight, which it joins by name: the owner must have it
 // as a friend) and fights Nex the way the Wiki's small-team strategy goes: Protect from Missiles in her shadow phase
 // and Protect from Magic otherwise, Piety or Rigour, the mage she calls killed first, brews and restores to stay up.
@@ -17,26 +17,26 @@ const protectionFor = (phase) => (phase === "shadow" ? "Protect from Missiles" :
 const targetFor = (fight) => fight?.mage ?? "Nex";
 
 /** Follows the owner through the barrier: Pass (normal) into the public chamber, Pass (private) and Join their fight. */
-async function followIn({ sdk, bot, params, log }, owner) {
+async function followIn({ sdk, actions, params, log }, owner) {
   const S = sdk.server;
-  await bot.walkTo(BARRIER.x, BARRIER.y, 2);
+  await actions.walkTo(BARRIER.x, BARRIER.y, 2);
   const barrier = sdk.findNearbyLoc(/^Ancient Barrier$/i, { radius: 6 });
   if (!barrier) throw new Error("No Ancient Barrier here (the bot is not in the Ancient Prison)");
   if (S.instance(owner)) {
-    await bot.interactLoc(barrier, "Pass (private)");
-    await bot.navigateDialog([/join/i]);
+    await actions.interactLoc(barrier, "Pass (private)");
+    await actions.navigateDialog([/join/i]);
     if (sdk.getPrompt()) sdk.sendTextDialog(params.owner);
     await sdk.waitForTicks(4);
     if (!S.nexFight(S.self())) log(`Could not join ${params.owner}'s fight: they must have this bot as a friend`);
   } else {
-    await bot.interactLoc(barrier, "Pass (normal)");
-    await bot.navigateDialog([/^yes/i]);
+    await actions.interactLoc(barrier, "Pass (normal)");
+    await actions.navigateDialog([/^yes/i]);
     await sdk.waitForTicks(3);
   }
 }
 
 /** One turn of the fight: prayers, eating and drinking, and the right target. */
-async function fightTurn({ sdk, bot, params }, fight) {
+async function fightTurn({ sdk, actions, params }, fight) {
   const S = sdk.server;
   const self = S.self();
   const me = sdk.getPlayer();
@@ -44,12 +44,12 @@ async function fightTurn({ sdk, bot, params }, fight) {
   if (!sdk.isPrayerActive(protect)) sdk.sendTogglePrayer(protect);
   const boost = params.role === "ranged" ? "Rigour" : "Piety";
   if (!sdk.isPrayerActive(boost)) sdk.sendTogglePrayer(boost);
-  if (me.hitpoints < me.maxHitpoints * 0.55) await bot.eatFood(/saradomin brew|anglerfish|shark/i);
-  if (sdk.getPrayerState().points < 25) await bot.eatFood(/super restore|prayer potion/i);
+  if (me.hitpoints < me.maxHitpoints * 0.55) await actions.eatFood(/saradomin brew|anglerfish|shark/i);
+  if (sdk.getPrayerState().points < 25) await actions.eatFood(/super restore|prayer potion/i);
   const target = targetFor(fight);
   const fighting = S.target(self);
   if (!fighting || S.npcId(fighting) < 0 || !new RegExp(`^${target}$`, "i").test(sdk.getNearbyNpc(S.index(fighting))?.name ?? "")) {
-    await bot.attack(new RegExp(`^${target}$`, "i")).catch(() => null);
+    await actions.attack(new RegExp(`^${target}$`, "i")).catch(() => null);
   }
 }
 

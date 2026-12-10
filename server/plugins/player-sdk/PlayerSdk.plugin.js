@@ -10,11 +10,11 @@ const ServerFacts = require("./Server.PlayerSdk");
 const { bindCoreApi } = require("./Core.PlayerSdk");
 
 // The player SDK (docs/player-sdk.md): `sdk` (PlayerSDK) reads what one player's client shows and
-// sends the clicks a client sends; `bot` (PlayerActions) builds whole actions from them. The agent
-// MCP, player scripts and AI bots all drive players through it. Other plugins ask for a pair with
-// the `sdk:create` custom event: `{ username, execution? }` in, `{ sdk, bot }` filled in. Runs go
+// sends the clicks a client sends; `actions` (PlayerActions) builds whole actions from them. The agent
+// MCP, bot scripts and AI bots all drive players through it. Other plugins ask for a pair with
+// the `sdk:create` custom event: `{ username, execution? }` in, `{ sdk, actions }` filled in. Runs go
 // through `sdk:run` (Runner.start's options in, `execution` filled in), `sdk:status` and `sdk:stop`.
-// Player scripts (Script.PlayerSdk) are collected from `sdk:collect-scripts`, listed by
+// Bot scripts (Script.PlayerSdk) are collected from `sdk:collect-scripts`, listed by
 // `sdk:scripts`, started by `sdk:run-script` and offered to the bots runtime as routines.
 
 let pluginApi = null;
@@ -26,14 +26,14 @@ function bindApi(api) {
   ServerFacts.bindCore(api.core, { onCustomEvent: api.onCustomEvent });
 }
 
-/** An `{ sdk, bot }` pair driving `username`; `execution` lets a runner stop or hold its waits. */
+/** An `{ sdk, actions }` pair driving `username`; `execution` lets a runner stop or hold its waits. */
 function createSdk({ username, execution = null, immediate = false, allowServer = false }) {
   if (!pluginApi) throw new Error("PlayerSdk is not registered yet");
   const sdk = new PlayerSDK({
     core: pluginApi.core, username, execution, immediate, allowServer,
     emit: (name, payload) => pluginApi.emitCustomEvent(name, payload),
   });
-  return { sdk, bot: new PlayerActions(sdk) };
+  return { sdk, actions: new PlayerActions(sdk) };
 }
 
 function answerCreate(event) {
@@ -52,7 +52,10 @@ function announce(event) {
 
 function answerRun(event) {
   try {
-    event.execution = Runner.start({ ...event, createSdk });
+    // The agent MCP's own code (execute_code, interject) gets sdk.server on any player: the MCP
+    // can change any account anyway. A sandboxed run never sees it (Sandbox.PlayerSdk's API).
+    const mcp = event.origin === "mcp" && event.sandbox !== true;
+    event.execution = Runner.start({ ...event, createSdk: mcp ? (options) => createSdk({ ...options, allowServer: "any" }) : createSdk });
   } catch (error) {
     // Code that doesn't compile, say: the caller reports it (a hook's throw only reaches the log).
     event.error = error?.message ?? String(error);
@@ -83,7 +86,7 @@ function answerScripts(event) {
 function answerRunScript(event) {
   const script = scripts().get(event.id);
   if (!script) {
-    event.error = `No player script '${event.id}'; scripts: ${[...scripts().keys()].join(", ")}`;
+    event.error = `No bot script '${event.id}'; scripts: ${[...scripts().keys()].join(", ")}`;
     return;
   }
   try {
@@ -98,7 +101,7 @@ function answerRunScript(event) {
 function answerScriptAction(event) {
   const script = scripts().get(event.id);
   if (!script) {
-    event.error = `No player script '${event.id}'`;
+    event.error = `No bot script '${event.id}'`;
     return;
   }
   if (event.params) Scripts.resolveParams(script, event.params);
@@ -111,7 +114,7 @@ function forgetPlayer({ player }) {
 
 module.exports = {
   name: "PlayerSdk",
-  description: "The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, player scripts and AI bots.",
+  description: "The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, bot scripts and AI bots.",
   createSdk,
   register(api) {
     bindApi(api);

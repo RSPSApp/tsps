@@ -34,7 +34,7 @@ test("agility: it clicks the obstacle after the last crossed, and counts a lap a
     findGroundItem: () => null,
     async waitForCondition(predicate) { if (!predicate()) throw new Error("timeout"); },
   };
-  const bot = {
+  const actions = {
     async interactLoc(loc) {
       clicked.push(loc.id);
       const index = { 10: 1, 20: 2, 31: 3 }[loc.id];
@@ -42,7 +42,7 @@ test("agility: it clicks the obstacle after the last crossed, and counts a lap a
     },
   };
   const state = {};
-  await Agility.script.run({ sdk, bot, params: { course: "gnome", laps: 2 }, log() {}, state });
+  await Agility.script.run({ sdk, actions, params: { course: "gnome", laps: 2 }, log() {}, state });
   assert.deepEqual(clicked, [10, 20, 31, 10, 20, 31]);
   assert.equal(state.laps, 2);
 });

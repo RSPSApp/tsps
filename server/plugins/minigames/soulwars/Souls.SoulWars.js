@@ -15,8 +15,6 @@ const Control = require("./Control.SoulWars");
 const Avatars = require("./Avatars.SoulWars");
 
 const CREATURE_OF = new Map();
-/** Run after a creature's drop is set (bots pocket theirs). */
-const dropHooks = [];
 
 function spawnCreature(game, kind) {
   const creature = Common.data.creatures[kind];
@@ -48,7 +46,6 @@ function rollDrops(event) {
   const [itemId, amount] = Common.data.creatures[found.kind].drop;
   event.drops.length = 0;
   event.drops.push({ itemId, amount });
-  for (const hook of dropHooks) hook(event);
 }
 
 /** Another creature of its kind comes in its place. */
@@ -119,5 +116,4 @@ module.exports = {
   rollDrops,
   spawnCreature,
   CREATURE_OF,
-  onDrops: (hook) => dropHooks.push(hook),
 };

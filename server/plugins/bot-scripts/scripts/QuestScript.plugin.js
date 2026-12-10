@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: play a quest through the player SDK. Buys what the quest needs at the Grand Exchange,
+// Bot script: play a quest through the player SDK. Buys what the quest needs at the Grand Exchange,
 // walks to each person, talks and chooses the answers a player would, kills and picks up what the
 // quest asks for, and stops when the game says the quest is complete (quests/Quests.BotScripts.js).
 
@@ -24,9 +24,9 @@ function completed(sdk, quest) {
 }
 
 /** Talk to an NPC and answer its dialogue until it is over. */
-async function talk({ sdk, bot, log }, step) {
-  await bot.walkTo(step.at[0], step.at[1], 4, { z: step.at[2] });
-  const talked = await bot.talkTo(new RegExp(step.npc, "i"));
+async function talk({ sdk, actions, log }, step) {
+  await actions.walkTo(step.at[0], step.at[1], 4, { z: step.at[2] });
+  const talked = await actions.talkTo(new RegExp(step.npc, "i"));
   if (!talked.success) {
     log(`Could not talk to ${step.npc}: ${talked.message}`);
     return false;
@@ -42,18 +42,18 @@ async function talk({ sdk, bot, log }, step) {
     }
     await sdk.waitForTicks(2);
   }
-  await bot.dismissBlockingUI();
+  await actions.dismissBlockingUI();
   return true;
 }
 
 async function kill(ctx, step) {
-  const { sdk, bot } = ctx;
-  await bot.walkTo(step.at[0], step.at[1], 6, { z: step.at[2] });
+  const { sdk, actions } = ctx;
+  await actions.walkTo(step.at[0], step.at[1], 6, { z: step.at[2] });
   const wanted = new RegExp(step.npcs, "i");
   for (let tries = 0; tries < 40 && !sdk.findInventoryItem(new RegExp(step.pickup, "i")); tries += 1) {
     const loot = sdk.findGroundItem(new RegExp(step.pickup, "i"), { radius: 8 });
     if (loot) {
-      await bot.pickupItem(loot);
+      await actions.pickupItem(loot);
       continue;
     }
     if (sdk.getPlayer().inCombat) {
@@ -61,15 +61,15 @@ async function kill(ctx, step) {
       continue;
     }
     const target = sdk.getNearbyNpcs({ radius: 12 }).filter((npc) => wanted.test(npc.name) && (npc.options ?? []).includes("Attack")).sort((a, b) => a.distance - b.distance)[0];
-    if (target) await bot.attack(target);
+    if (target) await actions.attack(target);
     else await sdk.waitForTicks(5);
   }
   return !!sdk.findInventoryItem(new RegExp(step.pickup, "i"));
 }
 
-async function useObject({ bot }, step) {
-  await bot.walkTo(step.at[0], step.at[1], 3, { z: step.at[2] });
-  return (await bot.interactLoc(new RegExp(step.object, "i"), step.option)).success;
+async function useObject({ actions }, step) {
+  await actions.walkTo(step.at[0], step.at[1], 3, { z: step.at[2] });
+  return (await actions.interactLoc(new RegExp(step.object, "i"), step.option)).success;
 }
 
 async function doStep(ctx, step) {
@@ -113,7 +113,7 @@ const quest = {
 
 module.exports = {
   name: "QuestScript",
-  description: "Player script: free-to-play quests played through the player SDK.",
+  description: "Bot script: free-to-play quests played through the player SDK.",
   script: quest,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", ({ register }) => register(quest));

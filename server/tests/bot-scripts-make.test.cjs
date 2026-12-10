@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
 const Methods = require('../plugins/bot-scripts/scripts/make/Methods.BotScripts');
-const script = Scripts.definePlayerScript(require('../plugins/bot-scripts/scripts/MakeScript.plugin.js').script);
+const script = Scripts.defineBotScript(require('../plugins/bot-scripts/scripts/MakeScript.plugin.js').script);
 
 test('item keys become name patterns, recipes parse', () => {
   assert.ok(Methods.patternOf('RAW_ANCHOVIES').test('Raw anchovies'));
@@ -27,7 +27,7 @@ test('a bronze smelt: bank, furnace, menu, bank again until the bank is out', as
     getPlayer: () => ({ x: 3200, y: 3200, z: 0 }), getCreationMenu: () => null, sendUseItem() {}, async waitForTicks() {},
   };
   let banks = 0;
-  const bot = {
+  const actions = {
     async openBank() { banks += 1; return { success: true }; },
     async depositAll() { bag.length = 0; },
     async withdrawItem(re, n) { calls.push(['withdraw', String(re), n]); if (banks > 1) return { success: false }; bag.push({ name: re.source.includes('copper') ? 'Copper ore' : 'Tin ore', slot: bag.length }); return { success: true }; },
@@ -37,7 +37,7 @@ test('a bronze smelt: bank, furnace, menu, bank again until the bank is out', as
     async makeFromMenu(p) { calls.push(['menu', String(p)]); return { success: true }; },
     async waitForIdle() {},
   };
-  const ctx = { sdk, bot, state: {}, log() {}, params: Scripts.resolveParams(script, { method: 'smelt-bronze' }) };
+  const ctx = { sdk, actions, state: {}, log() {}, params: Scripts.resolveParams(script, { method: 'smelt-bronze' }) };
   assert.equal(await script.run(ctx), 'stop');
   assert.ok(calls.some((c) => c[0] === 'use' && c[2] === String(/furnace/i)));
   assert.ok(calls.some((c) => c[0] === 'menu' && /bronze/.test(c[1])));

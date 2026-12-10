@@ -922,7 +922,7 @@ module.exports = function registerLassar(api, ctx) {
   }
 
   function process({ player: p }) {
-    if (!p || p.isPlayerBot?.() === true || !inChapter(p)) return;
+    if (!p || !inChapter(p)) return;
     const state = stateOf(p);
     if (!state.entered) return;
     const position = here(p);

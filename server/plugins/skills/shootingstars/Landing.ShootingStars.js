@@ -53,7 +53,7 @@ function announce(star) {
   if (Common.api.getPluginConfig(Common.ANNOUNCE_CONFIG, false) !== true) return;
   const message = `A shooting star has landed in ${star.site.region}.`;
   for (const player of Common.core.World.getPlayers()) {
-    if (player && !player.isPlayerBot?.()) player.sendMessage(message);
+    if (player) player.sendMessage(message);
   }
 }
 

@@ -338,7 +338,7 @@ module.exports = function registerTheHeartOfDarknessQuest(api) {
   }
 
   function tickFollower(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const want = shouldFollow(player);
     const npc = follower(player);
     if (want && !npc) startFollowing(player);
@@ -1038,7 +1038,7 @@ module.exports = function registerTheHeartOfDarknessQuest(api) {
   }
 
   function syncOnBootstrap({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     migrate(player);
     syncSideVarbits(player);
     units.ruins.resume(player);

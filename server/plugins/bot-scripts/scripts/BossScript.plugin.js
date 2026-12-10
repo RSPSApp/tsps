@@ -1,6 +1,6 @@
 "use strict";
 
-// Player script: boss kills. Stocks up at the nearest bank (food and potions), walks to the boss's
+// Bot script: boss kills. Stocks up at the nearest bank (food and potions), walks to the boss's
 // spawn, switches on the protection prayer for its attack style, kills it as many times as asked
 // with train_combat (eat, loot, rest), and goes back to the bank when the food runs out. Through the
 // player SDK only; the boss's place is where the world spawned it (sdk.server.npcClusters).
@@ -12,23 +12,23 @@ const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const foodCount = (sdk, food) => sdk.countInventoryItems(new RegExp(food, "i"));
 
 /** Bank for food (and a potion): what the bag lacks, up to `amount`. */
-async function restock({ sdk, bot, log }, params) {
-  const opened = await bot.openBank();
+async function restock({ sdk, actions, log }, params) {
+  const opened = await actions.openBank();
   if (!opened.success) {
     log(`No bank to restock at: ${opened.message}`);
     return false;
   }
   const have = foodCount(sdk, params.food);
   if (have < params.amount) {
-    const result = await bot.withdrawItem(new RegExp(params.food, "i"), params.amount - have);
+    const result = await actions.withdrawItem(new RegExp(params.food, "i"), params.amount - have);
     if (!result.success) log(`No ${params.food} in the bank: ${result.message}`);
   }
-  if (params.potion && !sdk.findInventoryItem(new RegExp(params.potion, "i"))) await bot.withdrawItem(new RegExp(params.potion, "i"), 1);
-  await bot.closeBank();
+  if (params.potion && !sdk.findInventoryItem(new RegExp(params.potion, "i"))) await actions.withdrawItem(new RegExp(params.potion, "i"), 1);
+  await actions.closeBank();
   return foodCount(sdk, params.food) > 0;
 }
 
-async function walkToBoss({ sdk, bot, log }, params) {
+async function walkToBoss({ sdk, actions, log }, params) {
   const S = sdk.server;
   // Spawns are on the ground plane (a bot upstairs walks down to them), so ask from there.
   const me = S.location(S.self());
@@ -38,7 +38,7 @@ async function walkToBoss({ sdk, bot, log }, params) {
     return false;
   }
   for (const spot of spots.slice(0, 3)) {
-    const walked = await bot.walkTo(spot.x, spot.y, 6, { z: spot.z });
+    const walked = await actions.walkTo(spot.x, spot.y, 6, { z: spot.z });
     if (walked.success) return true;
     log(`Cannot walk to ${params.boss} at ${spot.x},${spot.y},${spot.z}: ${walked.message}`);
   }
@@ -46,7 +46,7 @@ async function walkToBoss({ sdk, bot, log }, params) {
 }
 
 async function run(ctx) {
-  const { sdk, bot, params, state, log } = ctx;
+  const { sdk, actions, params, state, log } = ctx;
   state.bossKills ??= 0;
   while (!params.kills || state.bossKills < params.kills) {
     if (params.food && foodCount(sdk, params.food) < Math.max(1, Math.floor(params.amount / 3))) {
@@ -59,7 +59,7 @@ async function run(ctx) {
       await sdk.waitForTicks(100);
       continue;
     }
-    if (params.protect !== "none") await bot.activatePrayer(PROTECT[params.protect]);
+    if (params.protect !== "none") await actions.activatePrayer(PROTECT[params.protect]);
     const before = state.bossKills;
     await ctx.runScript("train_combat", {
       style: params.style, target: `^${escapeRegex(params.boss)}$`, radius: 30, food: params.food || undefined,
@@ -67,7 +67,7 @@ async function run(ctx) {
     });
     state.bossKills += 1;
     log(`${params.boss}: kill ${state.bossKills}${before === state.bossKills ? " (none)" : ""}`);
-    await bot.deactivateAllPrayers();
+    await actions.deactivateAllPrayers();
   }
   return "stop";
 }
@@ -96,7 +96,7 @@ const boss = {
 
 module.exports = {
   name: "BossScript",
-  description: "Player script: kill a boss, with banking and prayer.",
+  description: "Bot script: kill a boss, with banking and prayer.",
   members: true,
   script: boss,
   register(api) {

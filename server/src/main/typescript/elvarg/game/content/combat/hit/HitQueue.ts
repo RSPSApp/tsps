@@ -128,23 +128,7 @@ export class HitQueue {
         // sits in the list; breaking the drain at the first held splat would hand the owner a free
         // tick of self-damage every time a proc queued up behind a delayed special. The held
         // entries are put back as a block, so the chain keeps the order the client shows it in.
-        const held: HitDamage[] = [];
-        const generation = this.incomingGeneration;
-        const ownHeld = this.ownHeldUntil > currentCycle;
-        while (this.pendingDamage.length > 0) {
-            const damage = this.pendingDamage.shift()!;
-            if (ownHeld || (stalled && HitQueue.incomingFromOther(damage, character))) {
-                held.push(damage);
-                continue;
-            }
-            character.addTickHit(this.applyDamage(damage));
-        }
-        // clearIncoming ran while the drain was going (a phoenix necklace fired): the held hits were
-        // incoming too, so they go with it.
-        if (held.length > 0 && generation === this.incomingGeneration) {
-            this.pendingDamage.unshift(...held);
-        }
-        if (!this.hasPendingWork()) HitQueue.active.delete(this);
+        this.drainDamage(currentCycle, stalled);
     }
 
     /** Damage another combatant landed on the owner, not damage the owner took on itself. */
@@ -173,10 +157,18 @@ export class HitQueue {
             if (!this.hasPendingWork()) HitQueue.active.delete(this);
             return;
         }
-        const stalled = this.heldUntil > currentCycle;
-        const ownHeld = this.ownHeldUntil > currentCycle;
-        const generation = this.incomingGeneration;
+        const hold = Math.max(
+            this.heldUntil,
+            character.isPlayer() ? character.getCombat().getIncomingHitCycle() : -1
+        );
+        this.drainDamage(currentCycle, hold > currentCycle);
+    }
+
+    private drainDamage(currentCycle: number, stalled: boolean): void {
+        const character = this.character;
         const held: HitDamage[] = [];
+        const generation = this.incomingGeneration;
+        const ownHeld = this.ownHeldUntil > currentCycle;
         while (this.pendingDamage.length > 0) {
             const damage = this.pendingDamage.shift()!;
             if (ownHeld || (stalled && HitQueue.incomingFromOther(damage, character))) {
@@ -185,6 +177,8 @@ export class HitQueue {
             }
             character.addTickHit(this.applyDamage(damage));
         }
+        // clearIncoming ran while the drain was going (a phoenix necklace fired): the held hits were
+        // incoming too, so they go with it.
         if (held.length > 0 && generation === this.incomingGeneration) {
             this.pendingDamage.unshift(...held);
         }

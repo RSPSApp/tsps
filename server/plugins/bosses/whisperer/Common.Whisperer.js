@@ -149,6 +149,7 @@ function travel(player, move, closed) {
   const movement = player.getMovementQueue?.();
   movement?.reset?.();
   movement?.setBlockMovement?.(true);
+  const blockGen = movement?.getBlockMovementGeneration?.();
   sender.sendVarbit(BUSY_VARBIT, 1);
   fade(player, true);
   later(1, () => player.isRegistered() && sender.sendVarbit(MINIMAP_STATE_VARBIT, 2));
@@ -156,7 +157,8 @@ function travel(player, move, closed) {
   later(timing.in, () => {
     if (!player.isRegistered())
       return;
-    movement?.setBlockMovement?.(false);
+    if (blockGen === undefined || movement?.getBlockMovementGeneration?.() === blockGen)
+      movement?.setBlockMovement?.(false);
     sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
     sender.sendVarbit(BUSY_VARBIT, 0);
     fade(player, false);

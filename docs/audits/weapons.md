@@ -12,6 +12,11 @@ The machine-readable results are next to this file:
   every style (with the cache's gameval name), and any finding.
 - [`weapon-census-findings.csv`](weapon-census-findings.csv) - the 111 rows with a finding.
 
+The later Tzhaar-ket-om fix gives items 6528 and 23235 their own `attackAnim` 2661, so the
+401 recorded for those two rows in `weapon-census.csv` is superseded; the counts and the
+per-item override list below remain the 2 November audit's and do not include this later
+override (the WARHAMMER row notes it).
+
 Both files are the output of a read-only audit run: cache definitions read through the server's own
 `ItemDefinition`/`CacheDefinitions` and `WeaponProfiles`, joined to the two committed dumps below.
 The runner was a local one-off and is not part of this branch, so the CSVs cannot be regenerated
@@ -277,8 +282,9 @@ item's page, whose item id is the main-game one.
 - **`SWORD`, `FANG` and `LONGSWORD` Lunge** use 412 (`human_staff_spike`), where the daggers and
   the scimitar's Lunge use 386 (`human_sword_stab`). Long-standing data with no capture either
   way; flagged for a future recording rather than changed.
-- **`MAUL` and `GUN`** have no weapons using them. `MAUL` still points at 2661
-  (`dragon_pickaxe_anim`) and `GUN` at the unarmed punch/kick; inert, left as they are.
+- **`MAUL` and `GUN`** have no weapon type users. `MAUL` still points at 2661
+  (`dragon_pickaxe_anim`), which the Tzhaar-ket-om now carries as its item animation; `GUN` at
+  the unarmed punch/kick. The types themselves are inert.
 
 ## Types and their animations
 
@@ -288,7 +294,7 @@ style, attack type, sequence id, gameval name.
 | Type | Weapons | Styles |
 | --- | ---: | --- |
 | STAFF | 115 | Bash crush 401 `human_blunt_pound`; Pound crush 406 `human_dhsword_chop`; Focus crush 406 `human_dhsword_chop` |
-| WARHAMMER | 126 | Pound/Pummel/Block crush 401 `human_blunt_pound` |
+| WARHAMMER | 126 | Pound/Pummel/Block crush 401 `human_blunt_pound`; the Tzhaar-ket-om (6528/23235) carries item `attackAnim` 2661 `dragon_pickaxe_anim` |
 | GRANITE_MAUL | 5 | Pound/Pummel/Block crush 1665 `slayer_granite_maul_attack` |
 | VERACS_FLAIL | 6 | Pound/Pummel/Spike/Block 1658 `slayer_abyssal_whip_attack` |
 | SCYTHE | 9 | Reap/Chop/Jab/Block 440 `human_scythe_sweep` |

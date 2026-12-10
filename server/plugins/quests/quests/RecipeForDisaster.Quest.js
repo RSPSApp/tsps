@@ -91,6 +91,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     { name: "King Awowogei", page: "Recipe for Disaster/Freeing King Awowogei", ids: [NpcIdentifiers.AWOWOGEI], item: ItemIdentifiers.STUFFED_SNAKE, flag: 128, variant: "starting-out-inspecting-king-awowogei", finish: "finishing-up-feeding-king-awowogei" },
   ];
   const COUNCIL_IDS = new Set(RESCUES.flatMap(({ ids }) => ids));
+  // The frozen guests are locs, not the seated NPCs used while the feast plays. Read their
+  // exact type/face/seat from the same cached room as its time bubble (+24 tiles below).
+  const COUNCIL_LOC_FLAGS = new Map([
+    [ObjectIdentifiers.DWARF_2, 1],
+    [ObjectIdentifiers.GENERAL_WARTFACE_2, 2], [ObjectIdentifiers.GENERAL_BENTNOZE_2, 2],
+    [ObjectIdentifiers.PIRATE_PETE_2, 4], [ObjectIdentifiers.LUMBRIDGE_GUIDE_2, 8],
+    [ObjectIdentifiers.EVIL_DAVE_2, 16], [ObjectIdentifiers.SKRACH_UGLOGWEE_2, 32],
+    [ObjectIdentifiers.SIR_AMIK_VARZE_2, 64], [ObjectIdentifiers.AWOWOGEI_3, 128],
+  ]);
+
   const STAGE_STARTED = 1;
   const STAGE_OPENING_COMPLETE = 4;
   const STAGE_COMPLETE = 5;
@@ -202,12 +212,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   ]);
   const { createQuestScenes } = require("../QuestScenes");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
-  function ensureCouncilTalkActions() {
-    for (const { id } of COUNCIL_SPAWNS) {
-      const actions = api.core.NpcDefinition.forId(id)?.getActions?.();
-      if (Array.isArray(actions) && !actions.includes("Talk-to")) actions[0] = "Talk-to";
-    }
-  }
   function ensureOgreBoatTalkActions() {
     try {
       for (const id of [4858, 4859, 6260, 6261]) {
@@ -586,7 +590,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function frozenRoomFromCache() {
     if (frozenRoomLayout) return frozenRoomLayout;
     const { CacheDefinitions, Location, MapObjects } = api.core;
-    const ids = new Set(FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)));
+    const ids = new Set([...FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)), ...COUNCIL_LOC_FLAGS.keys()]);
     const { minX, maxX, minY, maxY, z } = FROZEN_ROOM_SOURCE;
     const layout = [];
     for (let x = minX; x <= maxX; x++) {
@@ -600,13 +604,23 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return frozenRoomLayout = layout;
   }
   function showFrozenRoom(player) {
-    if (FROZEN_ROOM_BY_PLAYER.has(player)) return;
     const { GameObject, Location, ObjectManager } = api.core;
-    FROZEN_ROOM_BY_PLAYER.set(player, frozenRoomFromCache().map(({ id, x, y, z, type, face }) => {
-      const object = new GameObject(id, new Location(x, y, z), type, face, null).setOwner(player);
+    const wanted = frozenRoomFromCache().filter(({ id }) => !hasFlag(player, COUNCIL_LOC_FLAGS.get(id) ?? 0));
+    const previous = FROZEN_ROOM_BY_PLAYER.get(player) ?? [];
+    const current = previous.filter(object => {
+      if (wanted.some(({ id, x, y, z }) => object.getId() === id
+        && object.getLocation().equals(new Location(x, y, z)))) return true;
+      ObjectManager.deregister(object, true);
+      return false;
+    });
+    for (const { id, x, y, z, type, face } of wanted) {
+      const location = new Location(x, y, z);
+      if (current.some(object => object.getId() === id && object.getLocation().equals(location))) continue;
+      const object = new GameObject(id, location, type, face, null).setOwner(player);
       ObjectManager.register(object, true);
-      return object;
-    }));
+      current.push(object);
+    }
+    FROZEN_ROOM_BY_PLAYER.set(player, current);
   }
   function hideFrozenRoom(player) {
     for (const object of FROZEN_ROOM_BY_PLAYER.get(player) ?? []) api.core.ObjectManager.deregister(object, true);
@@ -618,12 +632,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       hideFrozenRoom(player);
       return;
     }
-    ensureCouncilTalkActions();
     if (inZone(player, DINING_DIMENSION)) showFrozenRoom(player);
     else hideFrozenRoom(player);
     const spawns = [...COUNCIL_SPAWNS, { id: NpcIdentifiers.CULINAROMANCER_2, x: FEAST_HEAD[0], y: FEAST_HEAD[1] }].filter(({ id }) => {
       const rescue = RESCUES.find((entry) => entry.ids.includes(id));
-      return !rescue || !hasFlag(player, rescue.flag);
+      return !rescue;
     });
     const existing = COUNCIL_BY_PLAYER.get(player);
     if (existing?.length === spawns.length && existing.every((npc) => npc?.isRegistered?.() !== false)) return;
@@ -1609,25 +1622,41 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.sendMessage(`You have freed ${rescue.name}.`);
   }
 
-  function handleCouncilInteraction(event) {
-    const { player, npcId } = event;
-    if (!inZone(player, DINING_DIMENSION) || stage(player) < STAGE_OPENING_COMPLETE) return false;
-    const option = event.definition?.getActions?.()?.[event.clickType - 1];
-    if (option !== "Talk-to" && option !== "Inspect") return false;
-    const rescue = RESCUES.find((entry) => entry.ids.includes(npcId));
-    if (!rescue) return false;
+  function councilObjectRescue(event) {
+    const { player, object } = event;
+    if (!player || !object || !inZone(player, DINING_DIMENSION)
+      || stage(player) < STAGE_OPENING_COMPLETE || quest.isComplete(player)
+      || player.getAttribute(FEAST_PENDING_ATTRIBUTE) || Feast.get(player)
+      || object.getOwner() !== player || object.getPrivateArea() !== player.getPrivateArea()
+      || !FROZEN_ROOM_BY_PLAYER.get(player)?.includes(object)) return null;
+    const flag = COUNCIL_LOC_FLAGS.get(event.definition?.id);
+    return RESCUES.find(entry => entry.flag === flag && !hasFlag(player, flag)) ?? null;
+  }
+
+  function inspectCouncil(event) {
+    const rescue = councilObjectRescue(event);
+    if (!rescue || event.definition.getActions()?.[event.clickType - 1] !== "Inspect") return;
     event.handled = true;
+    const { player } = event;
     if (!rescueRequirement(player, rescue.flag)) {
       player.sendMessage(rescueRequirementText(rescue.flag));
-      return true;
+      return;
     }
-    if (hasFlag(player, rescue.flag)) return true;
-    if (has(player, rescue.item)) {
-      player.sendMessage(`Use the prepared item on ${rescue.name} to free them.`);
-      return true;
-    }
-    player.sendMessage(`Speak to Aris about freeing ${rescue.name} to learn the next step.`);
-    return true;
+    startRescue(player, rescue);
+  }
+
+  function feedCouncil(event) {
+    const rescue = councilObjectRescue(event);
+    if (!rescue || event.itemId !== rescue.item) return;
+    const handover = { ...event, npcId: rescue.ids[0] };
+    rescueByItem(handover);
+    event.handled = handover.handled;
+  }
+
+  function startRescue(player, rescue) {
+    if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
+    if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
+    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, rescue.variant);
   }
 
   function handleArisInteraction(event) {
@@ -1643,18 +1672,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage(rescueRequirementText(pending[0].flag));
       return true;
     }
-    const startRescue = (rescue) => {
-      if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
-      if (rescue.flag === 64) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
-      require("../QuestRuntime").startTranscript(api, player, npcId, rescue.page, rescue.variant);
-    };
     if (available.length === 1) {
-      startRescue(available[0]);
+      startRescue(player, available[0]);
       return true;
     }
     const showRescueChoices = (offset = 0) => {
       const page = available.slice(offset, offset + 4);
-      const choices = page.flatMap((rescue) => [`Free ${rescue.name}`, () => startRescue(rescue)]);
+      const choices = page.flatMap((rescue) => [`Free ${rescue.name}`, () => startRescue(player, rescue)]);
       if (offset + page.length < available.length) {
         choices.push("More rescues…", () => showRescueChoices(offset + page.length));
       }
@@ -2935,6 +2959,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { player, objectId } = event;
     const { ObjectIdentifiers } = api.core;
     if (![ObjectIdentifiers.AWOWOGEI, ObjectIdentifiers.AWOWOGEI_2, ObjectIdentifiers.AWOWOGEI_3].includes(objectId)
+      || inZone(player, DINING_DIMENSION)
       || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)
       || !completedQuest(player, "monkey_madness_i")) return;
     const option = event.definition?.getActions?.()?.[event.clickType - 1];
@@ -3877,6 +3902,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnItem(handleGuideCakeItems, { noted: false });
   api.onItemOnItem(handleDaveStewMix, { noted: false });
   api.onItemOnNpc(rescueByItem);
+  api.onItemOnObject(feedCouncil, { noted: false });
   api.onItemOnNpc(handleDaveStewTaste);
   api.onItemOnNpc(refuseHotCake);
   api.onItemOnNpc(handleNungItem);
@@ -3952,7 +3978,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onPlayerLogin(syncQuestState);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", syncQuestState);
-  api.onNpcInteraction(handleCouncilInteraction);
+  api.onObjectInteraction(inspectCouncil);
   installPirateRockPiles();
   ensureOgreBoatTalkActions();
 };

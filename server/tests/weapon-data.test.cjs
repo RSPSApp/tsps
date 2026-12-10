@@ -138,6 +138,26 @@ test("a weapon's own attack animation beats its type's", () => {
   assert.equal(WeaponProfiles.attackAnimation(wielding(28338, WeaponInterfaces.BATTLEAXE, FightType.BATTLEAXE_SMASH), 401), 10172);
 });
 
+test("the Tzhaar-ket-om swings the maul animation on every style", () => {
+  // RSProx 1102 (revision 237, Leagues VI) attacks with 2661 at ticks 19930 and 20038 while
+  // wearing 6528 (ready 2065, walk 2064, run 11466). The WARHAMMER type alone would give its
+  // one-handed 401. The item keeps the type's Wiki styles and overrides only the swing; the
+  // ornamented (t) copy follows the plain maul.
+  const { FightType } = require("../dist/game/content/combat/FightType");
+  const ketOmStyles = [FightType.WARHAMMER_POUND, FightType.WARHAMMER_PUMMEL, FightType.WARHAMMER_BLOCK];
+  for (const id of [6528, 23235]) {
+    assert.equal(rows.find((row) => row.id === id).attackAnim, 2661, `${id} attackAnim`);
+    for (const style of ketOmStyles) {
+      assert.equal(
+        WeaponProfiles.attackAnimation(wielding(id, WeaponInterfaces.WARHAMMER, style), style.getAnimation()),
+        2661,
+        `${id} style ${style.getChildId()}`,
+      );
+    }
+  }
+  assert.equal(styles.fightTypes.WARHAMMER_POUND.animation, 401, "an ordinary warhammer keeps the warhammer swing");
+});
+
 test("crossbows, ballistas and chinchompas use the cache's separate animation against NPCs", () => {
   const { FightType } = require("../dist/game/content/combat/FightType");
   const rune = wielding(9185, WeaponInterfaces.CROSSBOW, FightType.CROSSBOW_RAPID);

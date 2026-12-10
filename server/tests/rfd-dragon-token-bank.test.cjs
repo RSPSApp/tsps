@@ -22,6 +22,9 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
+  core.ObjectDefinition.init();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(1866, 5350);
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -70,4 +73,184 @@ test("a banked dragon token stops the lair's black dragons giving another", (t) 
   placeholder.getBank(0).add(new core.Item(core.ItemIdentifiers.DRAGON_TOKEN, 0));
   killBlackDragon(placeholder);
   assert.equal(tokens(placeholder), 1, "a placeholder is not a token");
+});
+
+// #7598: the post-feast guests are cache locs with Inspect, not the silent seated NPC rigs.
+// Real decoded client packets, live World registration and the normal map/walk-to path.
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const RFD = () => QuestRuntime.getRegisteredQuests().find(q => q.key === "recipe_for_disaster");
+const council = [
+  { id: 12332, at: [1862, 5349, 0], stand: [1861, 5349, 0], npc: 3392, flag: 2 },
+  { id: 12334, at: [1862, 5351, 0], stand: [1861, 5351, 0], npc: 3391, flag: 2 },
+  { id: 12337, at: [1862, 5347, 0], stand: [1861, 5347, 0], npc: 3389, flag: 4 },
+];
+function councilActor(t, { stage = 4, eligible = true, flags = 0 } = {}) {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel), p = new Player(session);
+  session.setPlayer(p);
+  p.setUsername("rfdinspect" + index++);
+  p.setLongUsername(core.Misc.stringToLongBigInt(p.getUsername()));
+  p.setAttribute("bot-skip-persistence", true);
+  p.setLocation(new core.Location(1866, 5350, 0));
+  p.getSkillManager().setCurrentLevel(core.Skill.COOKING, eligible ? 40 : 1);
+  p.getSkillManager().setMaxLevel(core.Skill.COOKING, eligible ? 40 : 1);
+  RFD().setStage(p, stage);
+  p.setAttribute("recipe-for-disaster:feast-seen", true);
+  p.setAttribute("recipe-for-disaster:rescues", flags);
+  if (eligible) QuestRuntime.getRegisteredQuests().find(q => q.key === "goblin_diplomacy").setStage(p, 6);
+  assert.equal(core.World.getPlayers().add(p), true);
+  PM.emitPlayerLogin({ player: p, username: p.getUsername() });
+  const c = new ClientConnection(channel); c.player = p;
+  session.setTurnPacketProcessor(() => c.processTurnPackets());
+  const f = { p, c, messages: [], scripts: [] };
+  const script = p.getPacketSender().sendClientScript;
+  t.mock.method(p.getPacketSender(), "sendClientScript", function (...args) { f.scripts.push(args); return script.apply(this,args); });
+  const say = p.sendMessage;
+  t.mock.method(p, "sendMessage", function (s) { f.messages.push(String(s)); return say.call(this, s); });
+  // Real World ticks complete placement, process the normal login spawn queue and player input.
+  for (let i = 0; i < 3; i++) core.World.process();
+  assert.equal(p.needsPlacement, false);
+  t.after(() => { core.World.getPlayers().remove(p); PM.emitPlayerLogout({ player: p, username: p.getUsername() }); core.TaskManager.cancelTasks(p); core.TaskManager.cancelTasks(p.getIndex()); core.World.process(); });
+  return f;
+}
+async function councilSend(f, packet, ticks = 6) {
+  await f.c.dispatch([packet]);
+  for (let i = 0; i < ticks; i++) core.World.process();
+}
+function councilLoc(f, row) { return core.MapObjects.getPrivateArea(f.p, row.id, new core.Location(...row.at)); }
+
+
+test("council control: Aris still offers the two eligible rescues after the feast", async t => {
+  const f = councilActor(t);
+  const aris = [...core.World.getNpcs()].find(n => n.getId() === 11891 && n.getOwner() === f.p);
+  assert.ok(aris, "the normal post-feast producer spawned Aris for this player");
+  await councilSend(f, { type: "npc_option", index: aris.getIndex(), clickType: 1 });
+  assert.ok(f.scripts.some(([id, title, options]) => id === 58 && title === "Which council member would you like to help?" && options === "Free the goblin generals|Free Pirate Pete"), JSON.stringify(f.scripts));
+});
+
+test("post-feast council exposes the cache Inspect objects at the actual seats", t => {
+  const f = councilActor(t);
+  const shown = core.MapObjects.ownerObjectsInScene(f.p, 1855, 5338, 32).filter(o => o.getDefinition().getActions()?.includes("Inspect"));
+  assert.deepEqual(shown.map(o => o.getId()).sort((a,b) => a-b), [12330,12332,12334,12337,12339,12341,12343,12345,12347]);
+  for (const row of council) {
+    const object = councilLoc(f, row);
+    assert.ok(object, `the visible council exposes actual Inspect loc ${row.id}`);
+    assert.equal(object.getOwner(), f.p);
+    assert.equal(object.getDefinition().getActions()[0], "Inspect");
+  }
+});
+
+async function inspectGuest(f, row) {
+  f.p.moveTo(new core.Location(...row.stand));
+  for (let i = 0; i < 2; i++) core.World.process();
+  await councilSend(f, { type: "object_option", id: row.id, x: row.at[0], y: row.at[1], clickType: 1 });
+}
+async function readCouncil(f) {
+  const lines = [];
+  for (let i = 0; i < 30; i++) {
+    const entry = f.p.getDialogueManager().getCurrent();
+    if (!entry) return lines;
+    assert.equal(typeof entry.getText, "function", "inspection follows its canonical lines, without synthetic branch selection");
+    lines.push(entry.getText());
+    const group = f.p.getPacketSender().getChatboxGroupId();
+    await councilSend(f, { type: "dialogue_continue", widgetId: (group << 16) | ([217, 231].includes(group) ? 5 : 0), childIndex: -1 }, 1);
+  }
+  assert.fail("inspection did not finish");
+}
+async function feedGuest(f, row, itemId, slot = 0) {
+  f.p.getInventory().setItem(slot, new core.Item(itemId, 1));
+  f.p.moveTo(new core.Location(...row.stand));
+  for (let i = 0; i < 2; i++) core.World.process();
+  await councilSend(f, { type: "item_on_object", itemId, slot, widgetId: 149 << 16, objectId: row.id, x: row.at[0], y: row.at[1] });
+}
+
+test("actual Inspect packets on both goblins and Pirate Pete play their canonical starts", async t => {
+  const f = councilActor(t);
+  for (const row of council) {
+    await inspectGuest(f, row);
+    const lines = await readCouncil(f);
+    assert.match(lines[0] ?? "", row.flag === 2 ? /Which one of these am I actually meant to be saving/ : /protecting this nautical fellow/);
+    assert.ok(lines.some(line => row.flag === 2 ? /other goblins in their village/.test(line) : /actual cook in the room right next door/.test(line)));
+  }
+  assert.equal(f.p.getAttribute("recipe-for-disaster:goblin-stage"), 5);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-state") & 16, 16, "the Cook's recipe selector is armed by inspection");
+  assert.equal([...core.World.getNpcs()].some(n => council.some(r => r.npc === n.getId()) && n.getOwner() === f.p), false, "no duplicate seated NPCs cover the real locs");
+});
+
+test("Inspect refuses missing requirements, and is absent before the feast and after completion", async t => {
+  const f = councilActor(t, { eligible: false });
+  for (const row of [council[0], council[2]]) {
+    await inspectGuest(f, row);
+    assert.equal(f.p.getDialogueManager().getCurrent(), undefined);
+  }
+  assert.ok(f.messages.some(s => /complete Goblin Diplomacy/.test(s)));
+  assert.ok(f.messages.some(s => /level 31 Cooking/.test(s)));
+  await inspectGuest(f, { id: 12330, at: [1862,5345,0], stand: [1861,5345,0] });
+  assert.ok(f.messages.some(s => /complete Fishing Contest/.test(s)), "another member retains its prerequisite");
+  const notStarted = councilActor(t, { stage: 1 });
+  assert.equal(councilLoc(notStarted, council[0]), null);
+  const finished = councilActor(t, { stage: 5 });
+  assert.equal(councilLoc(finished, council[0]), null);
+  const rescued = councilActor(t, { flags: 2 });
+  assert.equal(councilLoc(rescued, council[0]), null);
+  assert.equal(councilLoc(rescued, council[1]), null);
+  assert.ok(councilLoc(rescued, council[2]));
+});
+
+test("real food use on a frozen loc consumes once and removes only its owner's rescued guests", async t => {
+  const f = councilActor(t), other = councilActor(t);
+  const secondOwnerObject = councilLoc(other, council[0]);
+  const wrong = core.ItemIdentifiers.BREAD;
+  await feedGuest(f, council[0], wrong);
+  assert.equal(f.p.getInventory().getAmount(wrong), 1);
+  assert.equal(Number(f.p.getAttribute("recipe-for-disaster:rescues")) || 0, 0);
+  const slop = core.ItemIdentifiers.SLOP_OF_COMPROMISE;
+  await feedGuest(f, council[0], slop);
+  assert.equal(f.p.getInventory().getAmount(slop), 0);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:rescues") & 2, 2);
+  assert.equal(councilLoc(f, council[0]), null);
+  assert.equal(councilLoc(f, council[1]), null, "one slop frees both generals");
+  assert.equal(councilLoc(other, council[0]), secondOwnerObject, "the other player's council stays intact");
+  await readCouncil(f);
+  await feedGuest(f, council[0], slop);
+  assert.equal(f.p.getInventory().getAmount(slop), 1, "replaying a removed object cannot consume another food");
+  const fishcake = core.ItemIdentifiers.COOKED_FISHCAKE;
+  await feedGuest(f, council[2], fishcake);
+  assert.equal(f.p.getInventory().getAmount(fishcake), 0);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:rescues") & 4, 4);
+  assert.equal(councilLoc(f, council[2]), null);
+});
+
+test("a full bag preserves the last-rescue refusal and permits an ordinary nonlast handover", async t => {
+  const last = councilActor(t, { flags: 255 ^ 4 });
+  for (let i = 0; i < 28; i++) last.p.getInventory().setItem(i, new core.Item(core.ItemIdentifiers.BREAD));
+  await feedGuest(last, council[2], core.ItemIdentifiers.COOKED_FISHCAKE);
+  assert.equal(last.p.getInventory().getAmount(core.ItemIdentifiers.COOKED_FISHCAKE), 1);
+  assert.equal(last.p.getAttribute("recipe-for-disaster:rescues"), 255 ^ 4);
+  assert.ok(last.messages.some(s => /empty inventory slot before freeing the last/.test(s)));
+  assert.ok(councilLoc(last, council[2]));
+  const ordinary = councilActor(t);
+  for (let i = 0; i < 28; i++) ordinary.p.getInventory().setItem(i, new core.Item(core.ItemIdentifiers.BREAD));
+  await feedGuest(ordinary, council[2], core.ItemIdentifiers.COOKED_FISHCAKE);
+  assert.equal(ordinary.p.getInventory().getAmount(core.ItemIdentifiers.COOKED_FISHCAKE), 0);
+  assert.equal(ordinary.p.getAttribute("recipe-for-disaster:rescues") & 4, 4);
+});
+
+test("owner locs are retired on exit and restored on real door reentry, without rescued guests", async t => {
+  const f = councilActor(t, { flags: 2 });
+  const first = councilLoc(f, council[2]);
+  const exit = core.MapObjects.ownerObjectsInScene(f.p, 1855, 5338, 32)
+    .filter(o => o.getDefinition().getName() === "Barrier" && o.getDefinition().getActions().includes("Pass-through"))
+    .sort((a,b) => a.getLocation().getDistance(f.p.getLocation()) - b.getLocation().getDistance(f.p.getLocation()))[0];
+  assert.ok(exit, "the existing copied time bubble supplies the real doorway barrier");
+  await councilSend(f, { type: "object_option", id: exit.getId(), x: exit.getLocation().getX(), y: exit.getLocation().getY(), clickType: exit.getDefinition().getActions().indexOf("Pass-through") + 1 }, 16);
+  assert.equal(councilLoc(f, council[2]) == null, true, "leaving retires the owner objects");
+  assert.ok(f.p.getLocation().getX() > 3200, "the ordinary barrier route leaves the dimension");
+  f.p.moveTo(new core.Location(3214, 3221, 0));
+  for (let i = 0; i < 2; i++) core.World.process();
+  await councilSend(f, { type: "object_option", id: core.ObjectIdentifiers.LARGE_DOOR_41, x: 3213, y: 3221, clickType: 1 });
+  assert.equal(f.p.getLocation().getX(), 1866);
+  assert.ok(councilLoc(f, council[2]));
+  assert.notEqual(councilLoc(f, council[2]), first);
+  assert.equal(councilLoc(f, council[0]), null);
 });

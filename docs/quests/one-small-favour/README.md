@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-12-10
 tester: agent
 model: claude-opus-5-5
-commit: 37b4a363fa
+commit: 10f8d1ec17
 cache: osrs-243
 start: fresh
 travel: travel_to
@@ -71,11 +71,16 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
 - **fixed** Captain Bleemadge kept the Guthix rest: the hand-over box moved the stage to 86 before
   the step that takes it. The tea now goes as that box is continued, with no cup back (t3297).
 - **fixed** Searching the vane with room gave the three parts and then the no-room box too.
-- **fixed** Captain Shanks's "Hmm, I'm interested in a boat trip." at stages 10 and 15 ended the
-  chat; it now goes on to his ticket talk. His greeting plays twice on that path: live's isn't
-  recorded.
+- **fixed** The NPCs' everyday options the dump leaves empty ("Chat about Gliders", Captain
+  Shanks's "Hmm, I'm interested in a boat trip.", ...) ended the chat; they now go on to the NPC's
+  own talk. The NPC's greeting plays twice on that path: live's isn't recorded.
+- **fixed** Petra stopped after one step: the rock pile, back on its tile since t5459, blocked her.
+  She now walks to 2617,9836 as live does (t5566-5570).
+- **fixed** The quest list's overview showed no start sentence for the quest.
 - **open** The rock pile woken by the first cast is shared by everyone; logging out mid-wake is
-  handled in code but not probed in game.
+  handled in code but has no test and was not probed in game.
+- **open** A herbal tincture dropped and replaced by the Apothecary can be picked up again, so the
+  player holds two; Horvik takes one.
 
 ## Runs
 
@@ -91,5 +96,5 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
   Three recovery paths (tincture, iron oxide, weather report) worked.
 - **Found and fixed:** the Guthix rest, the vane search and Captain Shanks above; the three
   scenes were then filmed (sculpture pan, light switch, Petra's release).
-- **Not checked:** the quest-rating interface, gems crushing while cut, Petra walking out on
-  screen, and talks after completion with Horvik, Phantuwti and Bleemadge.
+- **Not checked:** the quest-rating interface and gems crushing while cut. Petra's walk and the
+  talks after completion with Horvik, Phantuwti and Bleemadge were checked afterwards.

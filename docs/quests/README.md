@@ -117,7 +117,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Nature Spirit](nature-spirit/README.md) | untested |  |  |  |  |
 | [Observatory Quest](observatory-quest/README.md) | 🔁 needs recheck | 2026-11-10 | agent | claude-opus-5-5 | 2 |
 | [Olaf's Quest](olafs-quest/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
-| [One Small Favour](one-small-favour/README.md) | ⚠️ passed with issues | 2026-12-10 | agent | claude-opus-5-5 | 1 |
+| [One Small Favour](one-small-favour/README.md) | ⚠️ passed with issues | 2026-12-10 | agent | claude-opus-5-5 | 2 |
 | [Pandemonium](pandemonium/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 | 6 |
 | [Perilous Moons](perilous-moons/README.md) | 🔁 needs recheck | 2026-12-03 | agent | claude-sonnet-5-5 | 2 |
 | [Pirate's Treasure](pirates-treasure/README.md) | ✅ passed | 2026-10-25 | community |  |  |

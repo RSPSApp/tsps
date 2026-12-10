@@ -103,7 +103,8 @@ module.exports = function registerDemonSlayerQuest(api) {
   const PRYSIN_KEY_ITEM_ID = ItemIdentifiers.SILVERLIGHT_KEY_3;
   const SILVERLIGHT_ITEM_ID = ItemIdentifiers.SILVERLIGHT;
   /** Shadow of the Storm dyes the sword (6745) and turns it into Darklight (6746): still the sword. */
-  const SILVERLIGHT_FORMS = [SILVERLIGHT_ITEM_ID, ItemIdentifiers.SILVERLIGHT_2, ItemIdentifiers.DARKLIGHT];
+  const SILVERLIGHT_FORMS = [SILVERLIGHT_ITEM_ID, ItemIdentifiers.SILVERLIGHT_2, ItemIdentifiers.DARKLIGHT,
+    ItemIdentifiers.ARCLIGHT, ItemIdentifiers.ARCLIGHT_INACTIVE_, ItemIdentifiers.EMBERLIGHT];
   const BONES_ITEM_ID = ItemIdentifiers.BONES;
   const COINS_ITEM_ID = ItemIdentifiers.COINS;
   const BUCKET_OF_WATER_ITEM_ID = ItemIdentifiers.BUCKET_OF_WATER;
@@ -323,7 +324,21 @@ module.exports = function registerDemonSlayerQuest(api) {
     player.getBanks?.()?.some((bank) => bank && bank.getAmount(itemId) > 0) === true;
 
   /** Sir Prysin replaces Silverlight only when the player has it in no form. */
-  const ownsSilverlight = (player) => SILVERLIGHT_FORMS.some((itemId) => ownsItem(player, itemId));
+  function ownsSilverlight(player) {
+    if (SILVERLIGHT_FORMS.some((itemId) => ownsItem(player, itemId))) return true;
+    const request = { player, itemIds: SILVERLIGHT_FORMS, contains: false };
+    api.emitCustomEvent("treasure-trails:stash-contains-any", request);
+    return request.contains === true;
+  }
+
+  /** Prysin still calls it Silverlight; the completed Shadow quest determines its form and price. */
+  function silverlightReplacement(player) {
+    const request = { player, key: "shadow_of_the_storm", complete: null };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true
+      ? { itemId: ItemIdentifiers.DARKLIGHT, price: 1000 }
+      : { itemId: SILVERLIGHT_ITEM_ID, price: 500 };
+  }
 
   function incantationOrder(player) {
     let order = player.getAttribute(INCANTATION_ATTRIBUTE);
@@ -633,10 +648,10 @@ module.exports = function registerDemonSlayerQuest(api) {
       if (value.includes("does not have silverlight")) return !ownsSilverlight(player);
       if (value.includes("has silverlight")) return ownsSilverlight(player);
       if (value.includes("does not have at least 500 coins")) {
-        return inventory.getAmount(COINS_ITEM_ID) < 500;
+        return inventory.getAmount(COINS_ITEM_ID) < silverlightReplacement(player).price;
       }
       if (value.includes("at least 500 coins")) {
-        return inventory.getAmount(COINS_ITEM_ID) >= 500 && !inventory.isFull();
+        return inventory.getAmount(COINS_ITEM_ID) >= silverlightReplacement(player).price && !inventory.isFull();
       }
       if (value.includes("lacks sufficient inventory space")) return inventory.isFull();
       return null;
@@ -1110,15 +1125,22 @@ module.exports = function registerDemonSlayerQuest(api) {
         return; // leave the transcript's own message to play
       }
       if (stepId === PRYSIN_SELL_SILVERLIGHT_ACTION_ID) {
+        event.handled = true;
+        const { npc, playing } = event;
+        if (playing?.page !== "Sir Prysin" || playing.variant !== "standard-dialogue"
+            || !quest.isComplete(player) || !player.isRegistered() || player.isDyingReturn() || player.getHitpoints() <= 0
+            || !npc?.isRegistered() || npc.isDyingFunction() || npc.getHitpoints() <= 0
+            || npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== player.getLocation().getZ()
+            || npc.getLocation().getDistance(player.getLocation()) > 2) return;
+        const replacement = silverlightReplacement(player);
         if (
-          player.getInventory().getAmount(COINS_ITEM_ID) >= 500 &&
+          player.getInventory().getAmount(COINS_ITEM_ID) >= replacement.price &&
           !ownsSilverlight(player) &&
           !player.getInventory().isFull()
         ) {
-          player.getInventory().deleteNumber(COINS_ITEM_ID, 500);
-          player.getInventory().adds(SILVERLIGHT_ITEM_ID, 1);
+          player.getInventory().deleteNumber(COINS_ITEM_ID, replacement.price);
+          player.getInventory().adds(replacement.itemId, 1);
         }
-        event.handled = true;
         return;
       }
       return;

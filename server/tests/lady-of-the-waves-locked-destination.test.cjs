@@ -67,3 +67,23 @@ test('control: an open port takes the ticket and sails', (t) => {
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.KARAMJAN_RUM), 0, 'the dice game takes the rum');
   assert.equal(f.p.getLocation().getX(), SARIM_X);
 });
+
+test('One Small Favour holds Captain Shanks only at its stages 10 and 15, and hands his own talk back for a boat trip', (t) => {
+  const f = passenger(t);
+  const OSF = 'one-small-favour:stage';
+  const stand = PM.createApi('LadyOsfStandIn');
+  stand.onCustomEvent('quest:get-stage', (request) => { if (request.key === 'one_small_favour') request.stage = f.p.getAttribute(OSF) ?? 0; });
+  const ticketVariant = 'after-completion-of-shilo-village-if-the-player-has-a-ship-ticket';
+  for (const [stage, expected] of [[0, ticketVariant], [10, null], [15, null], [20, ticketVariant], [150, ticketVariant], [285, ticketVariant]]) {
+    f.p.setAttribute(OSF, stage);
+    assert.equal(Lady._test.selectVariant({ player: f.p, definition: shanks }), expected, `stage ${stage}`);
+  }
+  // "Hmm, I'm interested in a boat trip." at 15 (an empty option on One Small Favour's page) is handed back to his talk.
+  let passing = false;
+  stand.onCustomEvent('one-small-favour:handing-over', (request) => { if (passing) request.passing = true; });
+  f.p.setAttribute(OSF, 15);
+  passing = true;
+  assert.equal(Lady._test.selectVariant({ player: f.p, definition: shanks }), ticketVariant);
+  passing = false;
+  assert.equal(Lady._test.selectVariant({ player: f.p, definition: shanks }), null);
+});

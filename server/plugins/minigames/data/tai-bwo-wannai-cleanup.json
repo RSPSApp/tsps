@@ -34,7 +34,7 @@
     "locs": ["village_fence_rotten", "village_fence_fixed1", "village_fence_fixed2", "village_fence_fixed3", "village_fence_fixedcomplete"],
     "startAt": 5, "doneAt": 10, "pause": 3, "decayTicks": 1000
   },
-  "skewers": { "item": "tbw_skewer_stick", "perSpar": 5, "carcass": "village_spider_carcass", "spiderOnStick": "tbw_spider_on_stick_raw" },
+  "skewers": { "item": "tbw_skewer_stick", "perSpar": 5, "carcass": "village_spider_carcass", "spiderOnStick": "tbw_spider_on_stick_raw", "shaft": "arrow_shaft", "spiderOnShaft": "tbw_spider_on_shaft_raw" },
   "sticks": { "item": "village_trade_sticks", "linear": 0.0375, "square": 0.0000415 },
   "villagerCooldown": { "claimed": 7, "ready": 1, "stepTicks": 300 },
   "villagers": [

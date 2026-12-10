@@ -433,8 +433,20 @@ class Fight {
     Specials.clear(this);
     this.sanity = 100;
     if (this.shadow)
-      this.setShadow(false);
+      this.fadeOutOfShadow();
     Common.sync(this);
+  }
+  fadeOutOfShadow() {
+    const fade = Common.data.killFade, sender = this.player.getPacketSender();
+    sender.sendClientScript(fade.script, 0, 255, 0, 0, fade.cycles);
+    Common.sound(this.player, fade.sound);
+    Common.later(1, () => {
+      if (!this.player.isRegistered())
+        return;
+      if (this.shadow && !this.session.ended)
+        this.setShadow(false);
+      sender.sendClientScript(fade.script, 0, 0, 0, 255, fade.cycles);
+    });
   }
   stop() {
     this.stopped = true;

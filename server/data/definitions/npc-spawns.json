@@ -30589,6 +30589,7 @@
   {"level":0,"name":"Ashuelot Reis","x":2904,"y":5205,"id":11296,"source":"wiki","wanderRadius":0},
   {"level":0,"name":"Elder Kelmo","x":3240,"y":8884,"id":14861,"source":"wiki"},
   {"level":0,"name":"Chartin' Charles McAtless","x":3044,"y":9388,"id":15151,"source":"rsprox:948","wanderRadius":1},
+  {"level":0,"name":"Mysterious Bandit","x":3289,"y":6415,"id":12412,"source":"rsprox:3168","wanderRadius":2},
   {"level":0,"name":"Kragin","x":2685,"y":8850,"id":15385,"source":"wiki"},
   {"level":0,"name":"Aranei scout","x":2534,"y":7843,"id":15749,"source":"wiki","wanderRadius":0},
   {"level":0,"name":"Aranei scout","x":2577,"y":7818,"id":15752,"source":"wiki","wanderRadius":0},

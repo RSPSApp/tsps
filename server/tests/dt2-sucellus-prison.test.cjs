@@ -87,6 +87,7 @@ function setup(progress = 22) {
     closeSubInterface: () => {},
     sendInterface: (id) => interfaces.push(id),
     sendInterfaceScript: (id, args) => scripts.push({ id, args }),
+    sendClientScript: (id, ...args) => scripts.push({ id, args }),
     sendInterfaceRemoval: () => {},
     sendGraphic: () => {},
     sendProjectile: () => {},
@@ -118,6 +119,9 @@ function setup(progress = 22) {
     performGraphic() {},
     isRegistered: () => true,
     sendMessage(message) { messages.push(message); },
+    flags: new Set(),
+    setFlag(flag) { this.flags.add(flag); },
+    removeFlag(flag) { this.flags.delete(flag); },
   };
   player.setAttribute("desert-treasure-ii:sucellus-area", area);
   const dialogue = (kind) => class { constructor(...args) { this.kind = kind; this.args = args; } };
@@ -134,6 +138,7 @@ function setup(progress = 22) {
       ObjectManager: {
         register(object) { registered.push(object); },
         deregister(object) { deregistered.push(object); },
+        replaceInPlace(outgoing, incoming) { deregistered.push(outgoing); registered.push(incoming); },
       },
       Location, Task, GameObject,
       TaskManager: { submit(task) { tasks.push(task); } },
@@ -301,7 +306,12 @@ test("the blocked crevice is unblocked, then entered after a confirm", () => {
   t.click(49517, 2960, 6427, "Unblock");
   assert.equal(t.varbits.get(15178), 1);
   assert.ok(t.sounds.some(({ id }) => id === 1470));
-  assert.equal(t.dialogues.at(-1)[0].kind, "mesbox");
+  const [box, then] = t.dialogues.at(-1);
+  assert.equal(box.kind, "mesbox");
+  // 1703 (9483 -> 9486): continuing the mesbox opens the squeeze prompt.
+  then.args[1].execute();
+  assert.equal(t.prompts.at(-1).title, "Squeeze through the crevice?");
+  t.prompts.length = 0;
   t.click(49517, 2960, 6427, "Enter");
   assert.equal(t.prompts.at(-1).title, "Squeeze through the crevice?");
   t.choose("Yes.");
@@ -315,6 +325,7 @@ test("the long tunnel crevice takes four ticks under a fade", () => {
   t.click(49108, 2983, 6399, "Enter");
   assert.equal(t.messages.at(-1), "You squeeze through the crevice and into a very long tunnel...");
   assert.equal(t.subInterfaces.at(-1)[3].postScripts[0].scriptId, 948);
+  assert.deepEqual(t.subInterfaces.at(-1)[3].postScripts[0].args, [0, 200, 0, 0, 50], "1703 187211: the prison's 200");
   t.tick(3);
   assert.notDeepEqual(t.source(t.player.getLocation()), [2899, 6361, 2]);
   t.tick();
@@ -355,8 +366,10 @@ test("the firecrackers bring Jhallan's defence, its freezes and copies, then the
   t.dialogues.at(-1)[1].args[1].execute();
   assert.equal(t.prompts.at(-1).title, "Light the firecrackers?");
   t.choose("Yes.");
+  assert.deepEqual(t.subInterfaces.at(-1)[3].postScripts[0].args, [0, 200, 0, 0, 50], "1703 193797");
   t.tick(2);
   assert.equal(t.state(), 54);
+  assert.deepEqual(t.subInterfaces.at(-1)[3].postScripts[0].args, [0, 0, 0, 200, 50], "1703 194014");
   const jhallan = t.createdNpcs.find((value) => value.getId() === 12354);
   assert.ok(jhallan);
   assert.deepEqual(jhallan.chats, ["I have you now!"]);
@@ -391,9 +404,14 @@ test("the stairs to the asylum are a fade and 3039,6417 with 60", () => {
   const t = setup(58);
   t.player.setAttribute("desert-treasure-ii:sucellus-prison-complete", true);
   t.click(49100, 2973, 6440, "Climb");
+  const fade = () => t.subInterfaces.at(-1)[3].postScripts[0].args;
+  assert.deepEqual(fade(), [0, 200, 0, 0, 50], "1703 205747: out from the prison's 200");
   t.tick(3);
   assert.deepEqual(t.source(t.player.getLocation()), [3039, 6417, 0]);
   assert.equal(t.state(), 60);
+  assert.deepEqual(fade(), [0, 200, 0, 0, 50], "still faded on the move tick");
+  t.tick(2);
+  assert.deepEqual(fade(), [0, 0, 0, 255, 50], "1703 205857: in to the asylum's 255 two ticks later");
   assert.ok(!t.messages.length, "no message is sent");
 });
 
@@ -427,4 +445,84 @@ test("frozen-scene progress restores the Assassin beside Jhallan after relog", (
   t.handlers.custom["dt2:sucellus-prison-resume"]({ player: t.player, area: t.area });
   const assassin = t.createdNpcs.find((value) => value.getId() === 12413);
   assert.deepEqual(t.source(assassin.getLocation()), [2978, 6371, 2]);
+});
+
+test("a gate crossing leaves an inviswall in the gate's place until it shuts", () => {
+  const t = setup(30);
+  t.click(49118, 2913, 6444);
+  const wall = t.registered.find((object) => object.getId() === 38848);
+  assert.ok(wall, "1703 176630: inviswall 38848 on the closed gate's tile");
+  assert.deepEqual(t.source(wall.getLocation()), [2913, 6444, 2]);
+  assert.equal(t.deregistered.at(-1).getId(), 49118, "the gate itself is swapped in place");
+  assert.ok(t.player.flags.has("movement:ignore-clipping"), "the crossing walks through it");
+  t.tick(2);
+  assert.ok(!t.player.flags.has("movement:ignore-clipping"));
+  assert.ok(t.deregistered.includes(wall), "the inviswall goes as the gate shuts");
+  assert.equal(t.registered.at(-1).getId(), 49118);
+});
+
+test("key and gear chests show 49117 while their box is up, then shut", () => {
+  const t = setup(24);
+  const { object } = t.click(49111, 2980, 6346);
+  t.answer(214013);
+  assert.ok(!t.registered.some((value) => value.getId() === 49117), "not before the box");
+  t.tick();
+  const open = t.registered.at(-1);
+  assert.equal(open.getId(), 49117, "1703 179994: the open chest with the key's objectbox");
+  assert.equal(t.deregistered.at(-1), object);
+  t.tick(2);
+  assert.equal(t.registered.at(-1).getId(), 49111, "1703 180020: shut two ticks later");
+  assert.equal(t.deregistered.at(-1), open);
+
+  const gear = setup(48);
+  gear.click(49115, 2899, 6376);
+  assert.equal(gear.registered.at(-1).getId(), 49117, "1703 191323: the gear chest too");
+  gear.tick(2);
+  assert.equal(gear.registered.at(-1).getId(), 49115);
+});
+
+test("the Assassin's departure box holds without a continue under the fade, then 52", () => {
+  const t = setup(50);
+  const assassin = t.createdNpcs.length;
+  const action = { player: t.player, stepId: "FyTltG", npcId: 12348 };
+  assert.equal(t.handlers.custom["npc-dialogue:action"](action), true);
+  assert.deepEqual(action.box, { statement: true, holdTicks: 4 }, "1703 9793: no continue until 9797");
+  assert.equal(action.after, undefined);
+  const fades = () => t.subInterfaces.filter((args) => args[3]?.postScripts?.[0]?.scriptId === 948).length;
+  assert.equal(fades(), 1, "the fade starts with the box");
+  assert.deepEqual(t.subInterfaces.at(-1)[3].postScripts[0].args, [0, 200, 0, 0, 50], "1703 191940");
+  t.tick(2);
+  assert.equal(t.state(), 50);
+  t.tick();
+  assert.equal(t.state(), 52, "1703 9796: 52 three ticks in");
+  assert.equal(fades(), 1, "no fade-in before 9797");
+  t.tick();
+  assert.equal(fades(), 2, "1703 9797: the fade lifts");
+  assert.deepEqual(t.subInterfaces.at(-1)[3].postScripts[0].args, [0, 0, 0, 200, 50], "1703 191979");
+  assert.equal(t.createdNpcs.length, assassin);
+});
+
+test("the clues open their cache interfaces and the Wiki's letters", () => {
+  const t = setup(34);
+  const read = (name, option, itemId) => {
+    t.inventory.adds(itemId, 1);
+    const [, options] = t.handlers.item.find(([item]) => item === name);
+    const event = { player: t.player };
+    assert.equal(options[option](event), true);
+    return event;
+  };
+  read("Code converter", "Read", 28425);
+  assert.equal(t.interfaces.at(-1), 826, "morse_code_converter");
+  read("Requisition note", "Read", 28423);
+  assert.equal(t.interfaces.at(-1), 840);
+  read("Grid note", "Read", 28424);
+  assert.equal(t.interfaces.at(-1), 841);
+  read("Strange slider", "Inspect", 28427);
+  assert.equal(t.interfaces.at(-1), 827, "sliding_cipher");
+  read("Warning letter", "Read", 28429);
+  assert.equal(t.interfaces.at(-1), 625);
+  assert.match(t.scripts.at(-1).args[1], /look to that which gives light/);
+  read("Library note", "Read", 28428);
+  assert.match(t.scripts.at(-1).args[1], /Various people emerged near us\.$/);
+  assert.ok(!t.messages.length, "no invented chat summaries");
 });

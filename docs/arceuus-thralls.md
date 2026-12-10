@@ -75,7 +75,9 @@ flight, attack-startup and duration statements above.
   summon starts stood down, so a monster the owner had already stopped attacking does not pull it in.
 - **Attack animations** are one per kind for every tier: ghost 11101, skeleton 13672, zombie 13681. The ghost and the
   skeleton launch a travel projectile (1907 magic, 1906 ranged) and the hitsplat lands with it (+1/+2 for magic,
-  +2/+3 for ranged, 10 client cycles per tile out); a melee swing's lands the next tick.
+  +2/+3 for ranged, 10 client cycles per tile out); a melee swing's lands the next tick. A shot still in the air is
+  dropped at impact when its target has died or turned untargetable, or its owner has died or logged out - the checks
+  `HitQueue` makes for a hit it lands itself, which one queued before impact would otherwise skip.
 - **The summon** raises the thrall on a free tile beside the caster (any of the eight, never the caster's own, and
   not one another body stands on), with the per-kind rise animation and impact graphic on the add and the caster's
   own spell sound for its tier; the first attack is due four ticks later.

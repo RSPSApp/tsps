@@ -28,17 +28,18 @@ const RESURRECTION_ACTIVE = 12413;
 
 function fixture(t,{magic=99,hp=100,claimed=false,name='Goblin',id=-1,attackHook=null,book='worn',bookId=25818,privateArea=null}={}) {
   const tasks=[],actors=[],shown=[],varbits=[],bodies=[],attributes=new Map(),runes=new Map([[558,100],[556,100],[560,100],[557,100],[565,100],[554,100],[564,100]]);
-  const p={magic,prayer:100,registered:true,messages:[],transparent:0,animations:[],graphics:[],isNpc:()=>false,isPlayer:()=>true,isRegistered:()=>p.registered,
+  const p={magic,prayer:100,hitpoints:100,registered:true,messages:[],transparent:0,animations:[],graphics:[],isNpc:()=>false,isPlayer:()=>true,isRegistered:()=>p.registered,
     performAnimation:animation=>p.animations.push(animation.getId()),performGraphic:graphic=>p.graphics.push(graphic.getId()),
     getLocation:()=>new Location(3200,3200,0),getAttribute:k=>attributes.get(k),setAttribute:(k,v)=>attributes.set(k,v),
     getPrivateArea:()=>privateArea,
     getPacketSender:()=>({sendVarbit:(id,value)=>varbits.push([id,value]),sendConfig(){},sendSoundEffect(){},getVarbit:id=>(id===CHATBOX_TRANSPARENCY?p.transparent:0)}),sendMessage:m=>p.messages.push(m),getSpellbook:()=>MagicSpellbook.ARCEUUS,
     getEquipment:()=>({contains:id=>book==='worn'&&id===bookId,containsAllItem:()=>true}),
     getInventory:()=>({contains:id=>book==='inventory'&&id===bookId,getAmount:id=>runes.get(id)??0,deletes:item=>runes.set(item.getId(),runes.get(item.getId())-item.getAmount())}),
+    getHitpoints:()=>p.hitpoints,
     getSkillManager:()=>({getCurrentLevel:s=>s===Skill.PRAYER?p.prayer:p.magic,
       decreaseCurrentLevel:(_s,n)=>{p.prayer-=n;},addExperiences(){}}),
     getCombat:()=>({getTarget:()=>target,getAttacker:()=>null,reset(){},setCastSpell(){},noteRecordedIn(){}})};
-  const target={hp,registered:true,getId:()=>id,getDefinition:()=>({getName:()=>name}),isNpc:()=>true,getAsNpc:()=>target,isPlayer:()=>false,isRegistered:()=>target.registered,isUntargetable:()=>false,
+  const target={hp,registered:true,getId:()=>id,getDefinition:()=>({getName:()=>name}),isNpc:()=>true,getAsNpc:()=>target,isPlayer:()=>false,isRegistered:()=>target.registered,isUntargetable:()=>target.untargetable===true,
     getHitpoints:()=>target.hp,getSize:()=>1,getLocation:()=>new Location(3203,3200,0),
     // Match Mobile's pre-healing applied-damage bookkeeping.
     decrementHealth:hit=>{hit.setDamage(Math.min(hit.getDamage(),Math.max(0,target.hp)));hit.setHealthLost(hit.getDamage());target.hp-=hit.getDamage();return hit;},
@@ -255,6 +256,28 @@ test('a magic thrall lands its hit one tick out, a ranged one two ticks out',t=>
     travel:{id:1906,start:57,startHeight:100}},5048);
   ranged.arm();ranged.step(4,false);assert.deepEqual(ranged.shown,[],'the arrow is still in the air');
   ranged.step(3);assert.deepEqual(ranged.shown,[3],'the skeleton\'s hit lands three ticks after its attack');
+});
+
+// A shot is queued before it is in the air, so the checks HitQueue.process makes when a hit lands
+// have to be made here too: a target that burrows or changes phase takes nothing, and a thrall does
+// not outlive its caster - a dead or logged-out owner's shot lands nothing.
+test('a shot in flight deals nothing if the target turns untargetable or its owner dies or logs out',t=>{
+  const spawn={rise:13683,impact:1903,kind:'ghostly',attack:11101,travel:{id:1907,start:15,startHeight:110}};
+  const burrow=fixture(t);t.mock.method(Math,'random',()=>0.999999);
+  ArceuusThralls.summon(burrow.p,10880,6,3,6,spawn);burrow.arm();burrow.step(4);
+  assert.deepEqual(burrow.shown,[],'the shot is in the air');
+  burrow.target.untargetable=true;
+  burrow.step(2);assert.deepEqual(burrow.shown,[],'a target that burrowed mid-flight takes nothing');
+
+  const dead=fixture(t);t.mock.method(Math,'random',()=>0.999999);
+  ArceuusThralls.summon(dead.p,10880,6,3,6,spawn);dead.arm();dead.step(4);
+  dead.p.hitpoints=0;
+  dead.step(2);assert.deepEqual(dead.shown,[],'an owner who died in flight deals nothing');
+
+  const left=fixture(t);t.mock.method(Math,'random',()=>0.999999);
+  ArceuusThralls.summon(left.p,10880,6,3,6,spawn);left.arm();left.step(4);
+  left.p.registered=false;
+  left.step(2);assert.deepEqual(left.shown,[],'nor does one who logged out');
 });
 
 // Live: the rise animation and impact graphic ride the thrall's add; performed before the add is

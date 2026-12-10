@@ -330,8 +330,14 @@ export class ArceuusThralls {
                         constructor() { super(landing, false); }
                         execute(): void {
                             this.stop();
-                            // The target may have died (or been replaced) while the shot flew.
-                            if (!target.isRegistered() || target.getHitpoints() <= 0) return;
+                            // The validity `HitQueue.process` applies when it lands a pending hit, because
+                            // this one was queued before those checks could see it: the target may have
+                            // died or turned untargetable while the shot flew (a burrow, a phase change),
+                            // and a thrall does not outlive its caster - a dead or logged-out owner lands
+                            // nothing, as their own pending hits stop landing. `dropHitsFrom` cannot reach
+                            // a hit that has not been queued yet, so it is checked here instead.
+                            if (!target.isRegistered() || target.getHitpoints() <= 0 || target.isUntargetable()) return;
+                            if (!player.isRegistered() || player.getHitpoints() <= 0) return;
                             target.getCombat().getHitQueue().addPendingDamage([hit]);
                         }
                     });

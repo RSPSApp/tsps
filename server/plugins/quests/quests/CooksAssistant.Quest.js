@@ -1,4 +1,4 @@
-/** Cook's Assistant: Wiki transcript, with handover/reward timing from rsprox 1718. */
+/** Cook's Assistant: Wiki transcript, with timing and journal text from rsprox 1718, 100656, 105335 and 105381. */
 module.exports = function registerCooksAssistantQuest(api) {
   const { Skill, ItemIdentifiers, NpcIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
@@ -10,12 +10,12 @@ module.exports = function registerCooksAssistantQuest(api) {
   const STAGE_COMPLETE = 2;
 
   const REQUIRED_ITEMS = [
-    { itemId: ItemIdentifiers.BUCKET_OF_MILK, label: "a bucket of milk" },
-    { itemId: ItemIdentifiers.EGG, label: "an egg" },
-    { itemId: ItemIdentifiers.POT_OF_FLOUR, label: "a pot of flour" },
+    { itemId: ItemIdentifiers.BUCKET_OF_MILK, label: "a bucket of milk", journalFound: "a <col=800000>bucket of milk</col>" },
+    { itemId: ItemIdentifiers.EGG, label: "an egg", journalFound: "an <col=800000>egg</col>" },
+    { itemId: ItemIdentifiers.POT_OF_FLOUR, label: "a pot of flour", journalFound: "a <col=800000>pot of flour</col>" },
   ];
 
-  /** The transcript's "You still need to get" order; REQUIRED_ITEMS' order is saved as bits. */
+  /** The "You still need to get" and journal order (rsprox 105381); REQUIRED_ITEMS' order is saved as bits. */
   const MISSING_LIST_ORDER = [ItemIdentifiers.BUCKET_OF_MILK, ItemIdentifiers.POT_OF_FLOUR, ItemIdentifiers.EGG];
 
   const DELIVERED_INGREDIENTS_ATTRIBUTE = "cooks-assistant:delivered-ingredients";
@@ -29,6 +29,9 @@ module.exports = function registerCooksAssistantQuest(api) {
     ["Here's a pot of flour.", ItemIdentifiers.POT_OF_FLOUR],
     ["Here's a fresh egg.", ItemIdentifiers.EGG],
   ]);
+
+  /** "Talking to the Cook again"'s opening question, which live only asks an empty-handed player. */
+  const RETURN_GREETING = "How are you getting on with finding the ingredients?";
 
   /** The "Yes." choice on "Start Cook's Assistant?" carries this quest slug. */
   const START_HOOK = "quest:cook-s-assistant:start";
@@ -99,17 +102,24 @@ module.exports = function registerCooksAssistantQuest(api) {
       ];
     }
     if (stage >= STAGE_STARTED) {
+      // Opening and the carried-ingredient lines as rsprox 105381 tick 1492 sends them (all three
+      // carried). No capture or Wiki page shows a missing or handed-in ingredient's line, so
+      // those keep their plain and struck-through labels.
       const lines = [
-        "It is the <col=800000>Duke of Lumbridge's</col> birthday.",
-        "His <col=800000>cook</col> needs the following ingredients:",
-        "",
+        "It's the <col=800000>Duke of Lumbridge's</col> birthday and I have to help his",
+        "<col=800000>Cook</col> make him a <col=800000>birthday cake</col>. To do this I need to bring him",
+        "the following ingredients:",
       ];
-      for (const [index, ingredient] of REQUIRED_ITEMS.entries()) {
-        lines.push(
-          (deliveredIngredients(player) & (1 << index)) !== 0
-            ? `<str>${ingredient.label}</str>`
-            : ingredient.label
-        );
+      for (const itemId of MISSING_LIST_ORDER) {
+        const index = REQUIRED_ITEMS.findIndex((entry) => entry.itemId === itemId);
+        const ingredient = REQUIRED_ITEMS[index];
+        if ((deliveredIngredients(player) & (1 << index)) !== 0) {
+          lines.push(`<str>${ingredient.label}</str>`);
+        } else if (carries(player, ingredient.itemId)) {
+          lines.push(`I have found ${ingredient.journalFound} to give to the cook.`);
+        } else {
+          lines.push(ingredient.label);
+        }
       }
       return lines;
     }
@@ -173,13 +183,21 @@ module.exports = function registerCooksAssistantQuest(api) {
         event.player.sendMessage(questStartMessage(event.player, "Cook's Assistant"));
       };
     }
+    // Coming back with an ingredient, live skips the Cook's question and opens on the first
+    // "Here's a ..." line (rsprox 100656 tick 2495, 105335 tick 2452, 105381 tick 1506).
+    if (event.text === RETURN_GREETING && event.playing?.variant === "talking-to-the-cook-again"
+      && hasAnyIngredient(event.player)) {
+      event.skip = true;
+    }
     const itemId = HANDOVER_LINE_ITEMS.get(event.text);
     if (itemId !== undefined) {
       const bit = 1 << REQUIRED_ITEMS.findIndex((entry) => entry.itemId === itemId);
       if ((deliveredIngredients(event.player) & bit) !== 0 || !carries(event.player, itemId)) {
         event.skip = true;
       } else {
-        event.after = () => deliverIngredient(event.player, itemId);
+        // Each ingredient leaves the inventory on the tick its line opens (rsprox 105335 ticks
+        // 2452/2454/2455, 100656 ticks 2495-2497), not when the player continues past it.
+        event.before = () => deliverIngredient(event.player, itemId);
       }
     }
     if (event.text === "Maybe, but I won't be holding my breath.") {

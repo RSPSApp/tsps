@@ -81,7 +81,8 @@ class ReplenishAfterKillNode {
 
   findClosestRealLocalPlayer(player) {
     const S = server();
-    const localPlayers = S.localPlayers(player);
+    // The world's nearby players: a bot has no client, so its client-side local player list stays empty.
+    const localPlayers = S.nearbyPlayers(player);
     const playerLoc = S.location(player);
     let bestTarget = null;
     let bestDistance = Number.POSITIVE_INFINITY;

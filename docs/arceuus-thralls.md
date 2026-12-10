@@ -79,12 +79,19 @@ flight, attack-startup and duration statements above.
 - **The summon** raises the thrall on a free tile beside the caster (any of the eight, never the caster's own, and
   not one another body stands on), with the per-kind rise animation and impact graphic on the add and the caster's
   own spell sound for its tier; the first attack is due four ticks later.
-- **Duration** is the Wiki's 1 tick per current Magic level, counted from three ticks after the cast (removal at
-  cast+102 and the grave line at cast+103 at Magic 99). The Master Combat Achievement reward doubles the level's
-  ticks, not those three.
-- **Spellbook state**: `arceuus_resurrection_cooldown` goes up with the cast and down at cast+17;
-  `arceuus_resurrection_active` goes up with the resurrect message and down with every grave line, expiry and
-  replacement alike. `resurrect_end` (5054) plays with those grave lines.
+- **Duration** is one tick per current Magic level counted from three ticks after the cast - removal at cast+102 and
+  the grave line at cast+103 at Magic 99. This is a recorded difference from the Wiki, whose thrall page says
+  `<math>0.6 * CurrentMagicLevel</math>` seconds (i.e. 1 tick per level) about a thrall that is up, and whose greater
+  ghostly thrall page repeats "CurrentMagicLevel ticks"; neither mentions a rise. The recordings are explicit and
+  public: 227/1000456 removes its thrall at cast + 99 + 3 (t437 to t539, Magic 99) and 227/1000586 at cast + 104 + 3
+  (t845 to t952) and cast + 106 + 3 (t1782 to t1891). The Master Combat Achievement reward doubles the level's ticks,
+  not those three.
+- **Spellbook state**: the buff bar (`BuffTimers`) sends both varbits and owns them, so nothing here sends them
+  directly. `arceuus_resurrection_cooldown` (12290) goes up with the cast and down at cast+17, from the spell's own
+  ten-second cooldown (`arceuus:thrall-until`), as 227/1000456 (t437 to t454) and 227/1000586 (t845 to t862) show.
+  `arceuus_resurrection_active` (12413) goes up with the resurrect message and down with every grave line, expiry and
+  replacement alike, off an `arceuus:thrall-risen` attribute the thrall sets at +5 and clears with each grave line.
+  `resurrect_end` (5054) plays with those grave lines.
 - The grave and resurrect lines carry the client's `@mes_hl_mag@` highlight, and a thrall raised inside an instance
   joins the caster's private area, as every instance-spawned NPC does.
 

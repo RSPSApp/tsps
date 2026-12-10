@@ -17,6 +17,7 @@ const {PluginManager} = require('../dist/plugins/PluginManager');
 const Rewards = require('../plugins/achievements/combatachievements/Rewards.CombatAchievements');
 const Progress = require('../plugins/achievements/combatachievements/Progress.CombatAchievements');
 const Slayer = require('../plugins/skills/slayer/Equipment.Slayer');
+const BuffTimers = require('../plugins/interface/BuffTimers.plugin');
 const {CacheDefinitions} = require('../dist/game/cache/CacheDefinitions');
 const {RegionManager} = require('../dist/game/collision/RegionManager');
 const CHATBOX_TRANSPARENCY = 4608;
@@ -31,7 +32,7 @@ function fixture(t,{magic=99,hp=100,claimed=false,name='Goblin',id=-1,attackHook
     performAnimation:animation=>p.animations.push(animation.getId()),performGraphic:graphic=>p.graphics.push(graphic.getId()),
     getLocation:()=>new Location(3200,3200,0),getAttribute:k=>attributes.get(k),setAttribute:(k,v)=>attributes.set(k,v),
     getPrivateArea:()=>privateArea,
-    getPacketSender:()=>({sendVarbit:(id,value)=>varbits.push([id,value]),sendSoundEffect(){},getVarbit:id=>(id===CHATBOX_TRANSPARENCY?p.transparent:0)}),sendMessage:m=>p.messages.push(m),getSpellbook:()=>MagicSpellbook.ARCEUUS,
+    getPacketSender:()=>({sendVarbit:(id,value)=>varbits.push([id,value]),sendConfig(){},sendSoundEffect(){},getVarbit:id=>(id===CHATBOX_TRANSPARENCY?p.transparent:0)}),sendMessage:m=>p.messages.push(m),getSpellbook:()=>MagicSpellbook.ARCEUUS,
     getEquipment:()=>({contains:id=>book==='worn'&&id===bookId,containsAllItem:()=>true}),
     getInventory:()=>({contains:id=>book==='inventory'&&id===bookId,getAmount:id=>runes.get(id)??0,deletes:item=>runes.set(item.getId(),runes.get(item.getId())-item.getAmount())}),
     getSkillManager:()=>({getCurrentLevel:s=>s===Skill.PRAYER?p.prayer:p.magic,
@@ -68,12 +69,17 @@ function fixture(t,{magic=99,hp=100,claimed=false,name='Goblin',id=-1,attackHook
   if(attackHook)hooks.set('magic:thrall-attack',attackHook);
   t.mock.method(PluginManager,'emitCustomEvent',(name,event)=>hooks.get(name)?.(event));
   if(claimed)Progress.setClaimed(p,{tier:5,index:4});
+  // The buff bar owns arceuus_resurrection_cooldown and arceuus_resurrection_active; the thrall only
+  // sets the state it reads, so the tests drive its own per-tick sync.
+  const buffTick=()=>BuffTimers._test.sync(p);
+  BuffTimers.register({core:{World:{getProcessCycle:()=>World.getProcessCycle()}},emitCustomEvent(){},
+    onPlayerLogin(){},onPlayerProcess(){},onPlayerLogout(){}});
   // A snapshot, as TaskManager.process: a task submitted mid-step (the travel hit) first runs next tick.
-  const step=(n=1,apply=true)=>{for(let i=0;i<n;i++){World.processCycle++;for(const task of [...tasks])if(task.isRunning())task.tick();if(apply)combat.getHitQueue().process(World.getProcessCycle());}};
+  const step=(n=1,apply=true)=>{for(let i=0;i<n;i++){World.processCycle++;for(const task of [...tasks])if(task.isRunning())task.tick();if(apply)combat.getHitQueue().process(World.getProcessCycle());buffTick();}};
   const credit=()=>combat.damageMap?.get(p)?.getDamage()??0;
   // The owner personally landing a hit on the target, as HitQueue does for the real one.
   const arm=()=>ArceuusThralls.noteOwnerHit(p,target);
-  return {p,target,tasks,actors,shown,runes,step,arm,credit,queue:combat.getHitQueue(),attributes,thrallAnimations,varbits,bodies};
+  return {p,target,tasks,actors,shown,runes,step,arm,credit,queue:combat.getHitQueue(),attributes,thrallAnimations,varbits,bodies,buffTick};
 }
 
 test('all three thrall tiers roll inclusive zero, intermediate and maximum hits at four-tick intervals',t=>{
@@ -209,9 +215,9 @@ test('only claimed Master rewards double the current-Magic duration, snapshotted
 test('replacement and logout stop their owned thrall task without clearing a newer summon',t=>{
   const f=fixture(t,{magic:20});ArceuusThralls.summon(f.p,10880,0,3,6);
   const old=f.actors[0];ArceuusThralls.summon(f.p,10883,0,3,6);
-  f.step();assert.equal(f.tasks[1].isRunning(),false);assert.equal(f.attributes.get('arceuus:thrall'),f.actors[1]);
+  f.step();assert.equal(f.tasks[0].isRunning(),false);assert.equal(f.attributes.get('arceuus:thrall'),f.actors[1]);
   assert.ok(World.getRemoveNPCQueue().includes(old));
-  f.p.registered=false;f.step();assert.equal(f.tasks[3].isRunning(),false);assert.equal(f.attributes.get('arceuus:thrall'),null);
+  f.p.registered=false;f.step();assert.equal(f.tasks[1].isRunning(),false);assert.equal(f.attributes.get('arceuus:thrall'),null);
 });
 
 test('the duration query has a current-Magic default when the reward plugin is absent',t=>{
@@ -341,6 +347,24 @@ test('the window and the hook: only the owner\'s own landed hit arms the thrall'
   assert.equal(f.thrallAnimations.length,3,'and so the thrall stays stood down');
 });
 
+// A rebound (recoil, Vengeance) carries the owner as its source but is not the owner's attack: it must
+// not arm the thrall, or a ring of recoil would keep it fighting a boss the owner stopped attacking.
+test('a reflected hit neither arms nor re-arms the thrall',t=>{
+  const f=fixture(t);
+  ArceuusThralls.summon(f.p,10880,6,3,6);
+  f.queue.addPendingDamage([new HitDamage(2,HitMask.RED).markReflected().setOrigin('recoil').setSource(f.p)]);
+  f.queue.process(World.getProcessCycle());
+  assert.equal(f.attributes.get('arceuus:thrall-owner-hit'),null,'a recoil rebound arms nothing');
+  f.step(6);
+  assert.equal(f.thrallAnimations.length,0,'so the thrall stays stood down');
+  f.queue.addPendingDamage([new HitDamage(2,HitMask.RED).markReflected().setOrigin('vengeance').setSource(f.p)]);
+  f.step();
+  assert.equal(f.attributes.get('arceuus:thrall-owner-hit'),null,'nor does a Vengeance rebound');
+  f.queue.addPendingDamage([new HitDamage(2,HitMask.RED).setSource(f.p)]);
+  f.step();
+  assert.equal(f.attributes.get('arceuus:thrall-owner-hit').npc,f.target,'the owner\'s own hit still arms it');
+});
+
 // A thrall summoned into a private area never reached its caster before this fix: an NPC outside
 // the area's entity list is not synced to the players inside it (World groups local NPCs by
 // syncArea), and the pet follow this rewrite removed was what used to join them.
@@ -356,32 +380,42 @@ test('a thrall raised inside an instance joins it, and one raised outside joins 
   assert.equal(joined.length,1,'a main-world summon joins no instance');
 });
 
-// Live: arceuus_resurrection_active (12413) goes up with the resurrect message and down wherever the
-// thrall's grave line lands - at a natural expiry and at the cast that replaces it alike.
-test('the spellbook active state follows the summon and every grave line',t=>{
-  const f=fixture(t);
+// Live: arceuus_resurrection_cooldown (12290) goes up with the cast and down at cast+17 (public
+// recordings 227/1000456 at t437/t454 and 227/1000586 at t845/t862), and arceuus_resurrection_active
+// (12413) goes up with the resurrect message and down wherever the thrall's grave line lands - at a
+// natural expiry and at the cast that replaces it alike. The buff bar sends both, off the spell's own
+// cooldown and off the thrall's risen state, so this drives the buff bar rather than the thrall.
+test('the spellbook cooldown follows the cast and its active state the resurrect and grave lines',t=>{
+  // The first sync sends the resting 0s a login would; only what follows is asserted.
+  const start=()=>{const f=fixture(t);f.buffTick();f.varbits.splice(0);return f;};
+  const f=start();
+  const cooldown=()=>f.varbits.filter(([id])=>id===RESURRECTION_COOLDOWN).map(([,value])=>value);
   const active=()=>f.varbits.filter(([id])=>id===RESURRECTION_ACTIVE).map(([,value])=>value);
   ArceuusSpells.handleSpell(f.p,'Resurrect greater ghost');
-  assert.deepEqual(active(),[],'nothing before the resurrect message');
+  f.buffTick();
+  assert.deepEqual(cooldown(),[1],'up with the cast, from the spell\'s own ten-second cooldown');
+  assert.deepEqual(active(),[],'and not yet: the spell is only lit once the thrall has risen');
   f.step(5);assert.deepEqual(active(),[1],'up with the message, five ticks out');
-  f.step(97);assert.deepEqual(active(),[1],'still up through the thrall\'s life');
+  f.step(11);assert.deepEqual(cooldown(),[1],'still up sixteen ticks out');
+  f.step(1);assert.deepEqual(cooldown(),[1,0],'down at cast+17, as recorded');
+  f.step(85);assert.deepEqual(active(),[1],'still up through the thrall\'s life, removal at cast+102');
   f.step();assert.deepEqual(active(),[1,0],'down with the grave line of a thrall that ran out');
 
   // A recast over a live thrall (the spell's own cooldown is asserted elsewhere).
-  const recast=fixture(t);
+  const recast=start();
   const recastActive=()=>recast.varbits.filter(([id])=>id===RESURRECTION_ACTIVE).map(([,value])=>value);
   const spawn={rise:13683,impact:1903,kind:'ghostly'};
   ArceuusThralls.summon(recast.p,10880,6,3,6,spawn);recast.step(6);
-  ArceuusThralls.summon(recast.p,10880,6,3,6,spawn);
+  ArceuusThralls.summon(recast.p,10880,6,3,6,spawn);recast.buffTick();
   assert.deepEqual(recastActive(),[1,0],'a replacement clears it in the new cast tick');
   recast.step(5);assert.deepEqual(recastActive(),[1,0,1],'and the new thrall lights it again');
 });
 
 test('a death takes the spellbook state down with the thrall, and sends no grave line',t=>{
-  const f=fixture(t);
+  const f=fixture(t);f.buffTick();f.varbits.splice(0);
   const active=()=>f.varbits.filter(([id])=>id===RESURRECTION_ACTIVE).map(([,value])=>value);
   ArceuusThralls.summon(f.p,10880,6,3,6,{rise:13683,impact:1903,kind:'ghostly'});f.step(6);
-  ArceuusThralls.dismiss(f.p);
+  ArceuusThralls.dismiss(f.p);f.buffTick();
   assert.deepEqual(active(),[1,0]);
   assert.deepEqual(f.p.messages.filter(m=>m.includes('grave')),[]);
 });
@@ -455,7 +489,7 @@ test('a death dismisses the thrall at once and no grave line follows, then or at
   f.step(30);
   assert.equal(removals(),before+1,'the thrall task does not queue it a second time');
   assert.deepEqual(f.p.messages.filter(m=>m.includes('grave')),[]);
-  assert.equal(f.tasks[1].isRunning(),false);
+  assert.equal(f.tasks[0].isRunning(),false);
   ArceuusThralls.dismiss(f.p);
   assert.equal(removals(),before+1,'a second death with no thrall does nothing');
 });

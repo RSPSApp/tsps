@@ -23,8 +23,6 @@ const THRALL_KEY = "arceuus:thrall";
 const THRALL_PURSUIT_KEY = "arceuus:thrall-pursuit";
 /** The last NPC its owner personally landed a hit on, and the cycle that hit landed. */
 const THRALL_OWNER_HIT_KEY = "arceuus:thrall-owner-hit";
-/** Guards the cooldown varbit's clearing task against a summon that has since been replaced. */
-const THRALL_COOLDOWN_TOKEN_KEY = "arceuus:thrall-cooldown-token";
 /**
  * Live: a thrall fights the last target its owner personally hit, and only while that hit is
  * fresh. The owner clicking a far target does nothing until the owner's first hit lands - the
@@ -45,21 +43,27 @@ const THRALL_TIERS: Record<number, string> = { 2: "lesser", 4: "superior", 6: "g
  */
 const THRALL_RESURRECT_MESSAGE_TICKS = 5;
 /**
- * Live counts the Wiki's "1 tick per current Magic level" from three ticks after the cast: at
- * Magic 99 the thrall is removed at cast+102 and its grave line lands at cast+103 (three
- * expiries), i.e. the level-tick clock starts once the thrall has finished rising.
+ * Live counts the Wiki's "1 tick per current Magic level" from three ticks after the cast, so the
+ * thrall is removed at cast + level + 3: Magic 99 gives t437->t539 with its grave line at t540,
+ * Magic 104 t845->t952 and Magic 106 t1782->t1891 (public recordings 227/1000456 and
+ * 227/1000586). The Wiki pages state a flat "1 tick per level" and say nothing about a rise, so
+ * this is a recorded difference and docs/arceuus-thralls.md records it as one. It applies to the
+ * level's ticks only: the summon stays 5 ticks from its resurrect line at every level.
  */
 const THRALL_RISE_TICKS = 3;
 /**
  * Live's spellbook state: arceuus_resurrection_cooldown (12290) goes up with the cast and down
  * at cast+17 (10.2 s), arceuus_resurrection_active (12413) goes up with the resurrect message
  * and down wherever the thrall's grave line lands - at a natural expiry and at the cast that
- * replaces it alike. arceuus_resurrection_used (12412) rides along too, but its value went 6, 7,
- * 8 and down to 7 on a recast there, so it is left alone until a capture pins its meaning.
+ * replaces it alike. BuffTimers owns both varbits and needs nothing sent from here: the cooldown
+ * it reads off the spell's own `arceuus:thrall-until` (Spell), which already ends at cast+17, and
+ * the active state off THRALL_RISEN_KEY, which this module sets and clears at those two moments.
+ * Sending them from here as well would give each varbit two writers, and the panel would then
+ * take whichever arrived first - the cast tick rather than the +5 resurrect line.
+ * arceuus_resurrection_used (12412) is left alone: its value went 6, 7, 8 and down to 7 on a
+ * recast, so no capture pins its meaning yet.
  */
-const THRALL_COOLDOWN_VARBIT = "arceuus_resurrection_cooldown";
-const THRALL_ACTIVE_VARBIT = "arceuus_resurrection_active";
-const THRALL_COOLDOWN_VARBIT_TICKS = 17;
+const THRALL_RISEN_KEY = "arceuus:thrall-risen";
 /** Live's end sound with every grave line, expiry and recast alike. */
 const THRALL_END_SOUND = 5054;
 /**
@@ -80,11 +84,6 @@ function sendThrallMessage(player: Player, text: string): void {
     const varbit = CacheDefinitions.getVarbitId("chatbox_transparency");
     const transparent = varbit != null && player.getPacketSender().getVarbit(varbit) === 1;
     player.sendMessage(resolveChatHighlights(`@mes_hl_mag@${text}</col>`, transparent));
-}
-
-function sendThrallVarbit(player: Player, name: string, value: number): void {
-    const id = CacheDefinitions.getVarbitId(name);
-    if (id != null) player.getPacketSender().sendVarbit(id, value);
 }
 
 /**
@@ -138,7 +137,7 @@ export class ArceuusThralls {
         player.setAttribute(THRALL_KEY, null);
         // No capture covers a death, but the thrall is gone and its spellbook state with it: leaving
         // the active varbit up would light the spell until the next login.
-        sendThrallVarbit(player, THRALL_ACTIVE_VARBIT, 0);
+        player.setAttribute(THRALL_RISEN_KEY, null);
         if (thrall.isRegistered?.()) World.getRemoveNPCQueue().push(thrall);
     }
 
@@ -178,7 +177,7 @@ export class ArceuusThralls {
             }
             // Live clears the spellbook's active state with the replaced thrall's grave line, in this
             // cast's own tick (the new summon lights it again at its resurrect message).
-            sendThrallVarbit(player, THRALL_ACTIVE_VARBIT, 0);
+            player.setAttribute(THRALL_RISEN_KEY, null);
             World.getRemoveNPCQueue().push(previous);
         }
 
@@ -188,17 +187,6 @@ export class ArceuusThralls {
             0,
         );
         if (castSound != null) player.getPacketSender().sendSoundEffect(castSound, 1, 0, 255);
-        sendThrallVarbit(player, THRALL_COOLDOWN_VARBIT, 1);
-        const cooldownToken = Number(player.getAttribute(THRALL_COOLDOWN_TOKEN_KEY) ?? 0) + 1;
-        player.setAttribute(THRALL_COOLDOWN_TOKEN_KEY, cooldownToken);
-        TaskManager.submit(new class extends Task {
-            constructor() { super(THRALL_COOLDOWN_VARBIT_TICKS, false); }
-            execute(): void {
-                this.stop();
-                if (!player.isRegistered() || Number(player.getAttribute(THRALL_COOLDOWN_TOKEN_KEY) ?? 0) !== cooldownToken) return;
-                sendThrallVarbit(player, THRALL_COOLDOWN_VARBIT, 0);
-            }
-        });
         // Live raises the thrall on a free tile beside the caster, any of the eight (24 summons
         // across two recordings spread over N, S, E, W and all four diagonals, never the caster's
         // own tile); the caster's tile only when none is free.
@@ -248,7 +236,7 @@ export class ArceuusThralls {
                     if (player.isRegistered()) {
                         sendThrallMessage(player, `Your ${name} returns to the grave.`);
                         player.getPacketSender().sendSoundEffect(THRALL_END_SOUND, 1, 0, 255);
-                        sendThrallVarbit(player, THRALL_ACTIVE_VARBIT, 0);
+                        player.setAttribute(THRALL_RISEN_KEY, null);
                     }
                     this.stop();
                     return;
@@ -264,7 +252,7 @@ export class ArceuusThralls {
                 }
                 if (++elapsed === THRALL_RESURRECT_MESSAGE_TICKS) {
                     if (name) sendThrallMessage(player, `You resurrect a ${name}.`);
-                    sendThrallVarbit(player, THRALL_ACTIVE_VARBIT, 1);
+                    player.setAttribute(THRALL_RISEN_KEY, true);
                 }
                 if (!thrall.isRegistered()) return;
                 if (!risen) {

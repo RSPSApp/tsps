@@ -198,8 +198,9 @@ export class HitQueue {
                 // The player personally landed this hit: their thrall fights this target while the
                 // hit is fresh (`ArceuusThralls.noteOwnerHit` ignores a player with no thrall). A
                 // thrall's own hit carries the owner as its source but is not the owner's, and must
-                // not re-arm the owner's engagement.
-                if (hit.getOrigin() !== "thrall" && this.character.isNpc())
+                // not re-arm the owner's engagement; nor is a rebound (recoil, Vengeance) the
+                // owner's attack, though it carries them as its source.
+                if (hit.getOrigin() !== "thrall" && !hit.isReflected() && this.character.isNpc())
                     require("../magic/ArceuusThralls").ArceuusThralls.noteOwnerHit(source, this.character.getAsNpc());
             }
         }

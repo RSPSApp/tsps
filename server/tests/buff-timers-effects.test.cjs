@@ -204,7 +204,7 @@ test('the Arceuus corruption, its cooldowns and a thrall go on their varbits', (
   f.attributes.set('arceuus:shadow-veil-cooldown', f.world.cycle + 50);
   f.attributes.set('arceuus:ward-cooldown', f.world.cycle + 50);
   f.attributes.set('arceuus:thrall-until', f.world.cycle + 17);
-  f.attributes.set('arceuus:thrall', {});
+  f.attributes.set('arceuus:thrall-risen', true);
   f.tick();
   assert.deepEqual(f.sent(), {
     'varbit 12136': 2, 'varbit 12288': 1, 'varbit 12291': 1, 'varbit 12293': 1, 'varbit 12290': 1, 'varbit 12413': 1,
@@ -215,7 +215,7 @@ test('the Arceuus corruption, its cooldowns and a thrall go on their varbits', (
   assert.deepEqual(f.sent(), { 'varbit 12136': 1, 'varbit 12290': 0 }, 'the thrall cooldown ends after 17 ticks');
   f.world.cycle += 33;
   f.attributes.set('arceuus:corruption', null);
-  f.attributes.set('arceuus:thrall', null);
+  f.attributes.set('arceuus:thrall-risen', null);
   f.tick();
   assert.deepEqual(f.sent(), { 'varbit 12136': 0, 'varbit 12288': 0, 'varbit 12291': 0, 'varbit 12293': 0, 'varbit 12413': 0 });
 });

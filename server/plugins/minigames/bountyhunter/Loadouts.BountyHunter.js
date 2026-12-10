@@ -8,7 +8,7 @@ let bh;
 let upgrades;
 
 /**
- * Upgrade eligible crater kits before the PvP engine equips and indexes their specs: a ScriptBots
+ * Upgrade eligible crater kits before the PvP engine equips and indexes their specs: a PlayerScripts
  * bot's `kit` ({ id, amount } items, its stats) or a preset (Presetable).
  */
 function upgradeLoadout({ player, preset, kit }) {
@@ -41,5 +41,5 @@ module.exports = function attachLoadouts(api, state) {
     if (!Number.isInteger(source) || !Number.isInteger(target)) throw new Error(`Unknown Bounty Hunter bot gear: ${from}/${to}`);
     return [source, target];
   }));
-  api.onCustomEvent("script-bots:pvp-loadout", upgradeLoadout);
+  api.onCustomEvent("player-scripts:pvp-loadout", upgradeLoadout);
 };

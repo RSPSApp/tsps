@@ -45,7 +45,7 @@ const names = (items) => items.map((item) => item.getDefinition().getName());
 test('Bounty Hunter bots use normal death drops, including Protect Item', (t) => {
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
-  const botLoot = require('../plugins/scriptbots/DeathLoot.ScriptBots');
+  const botLoot = require('../plugins/player-scripts/DeathLoot.PlayerScripts');
   const at = new Location(3446, 4005);
   const whip = new Item(I.ABYSSAL_WHIP, 1);
   const sword = new Item(I.RUNE_SCIMITAR, 1);

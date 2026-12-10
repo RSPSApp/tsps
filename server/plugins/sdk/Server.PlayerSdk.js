@@ -1,7 +1,7 @@
 "use strict";
 
 // sdk.server: what a bot may know and do beyond a player's client. A player sees the world through
-// the client (sdk's reads) and acts by clicking (sdk.send*); a bot script that has to play as the
+// the client (sdk's reads) and acts by clicking (sdk.send*); a player script that has to play as the
 // server's own PvP bots always have (exact hitpoints, the freeze timer, who in the Wilderness can
 // be attacked, a follow that keeps the target) asks here. Everything in this namespace is bot-only:
 // the agent's player tools never reach it, and a script that uses it says so by the name.
@@ -18,7 +18,7 @@ const {
 const navigation = () => require("./Movement.PlayerSdk");
 
 /** The player attribute naming the player a recruited bot follows and fights for. */
-const ATTR_BOT_OWNER = "script-bots:owner-username";
+const ATTR_BOT_OWNER = "player-scripts:owner-username";
 /** The player attribute naming the clan chat channel the player is in. */
 const ATTR_CLAN_CHANNEL = "clan-chat:channel";
 /** The player attribute holding the PvP kit (preset) the player last loaded. */

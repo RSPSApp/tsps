@@ -145,7 +145,7 @@ function roll(value, fn) {
 const shot = (harness, rollValue, pos = POS) => roll(rollValue, () => Factory.decrementAmmo(harness.player, pos, 1));
 
 test('bot shots cannot create farmable ammunition, including double shots and plugin-owned ammo', (t) => {
-  const { saveBotAmmunition } = require('../plugins/scriptbots/ScriptBots.plugin');
+  const { saveBotAmmunition } = require('../plugins/player-scripts/PlayerScripts.plugin');
   const { TaskManager } = require('../dist/game/task/TaskManager');
   const events = new Map([['combat:ammo-saving', saveBotAmmunition]]);
   t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => events.get(name)?.(event));

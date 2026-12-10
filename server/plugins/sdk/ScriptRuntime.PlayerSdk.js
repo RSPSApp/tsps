@@ -3,7 +3,7 @@
 const Runner = require("./Runner.PlayerSdk");
 const { runScript, getScript, resolveParams } = require("./Script.PlayerSdk");
 
-// Runs bot scripts for deployed bots. Every script is offered to the bots runtime as a routine
+// Runs player scripts for deployed bots. Every script is offered to the bots runtime as a routine
 // (`script_<id>`) whose one Brain action keeps the script running through the Runner: a script
 // that fails starts again after a back-off, one that makes no progress is failed by the Brain's
 // stall check, and its status is kept on the bot for ::botinfo and the MCP.
@@ -14,8 +14,8 @@ const { runScript, getScript, resolveParams } = require("./Script.PlayerSdk");
 // such as PvP needs, and it plays exactly as the brain it replaces. Its run is still a Runner
 // execution, so takeovers, new parameters, ::botinfo and the MCP see it like any other.
 
-const PARAMS_ATTRIBUTE = "bot-scripts:params";
-const STATUS_ATTRIBUTE = "bot-scripts:status";
+const PARAMS_ATTRIBUTE = "player-scripts:params";
+const STATUS_ATTRIBUTE = "player-scripts:status";
 const BACKOFF_MS = [5_000, 15_000, 30_000, 60_000];
 const MAX_FAILURES = 6;
 const ROUTINE_PREFIX = "script_";
@@ -81,7 +81,7 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   return execution;
 }
 
-// What a deployed script bot shows as progress: moving, items, experience or hitpoints changing.
+// What a deployed player script shows as progress: moving, items, experience or hitpoints changing.
 function progressSignature(player) {
   const at = player.getLocation?.();
   const items = player.getInventory?.()?.getItems?.() ?? [];

@@ -18,7 +18,7 @@ enabled state. The `enabled` field, when present, must be a boolean.
     "BountyHunter": { "levelDifference": 10 },
     "Characters": { "maxPerAccount": 6 },
     "Prayer": { "enabled": true, "sequentialBurying": true },
-    "ScriptBots": { "retreatTeleportChance": 25 },
+    "PlayerScripts": { "retreatTeleportChance": 25 },
     "Wilderness": { "pvpWorldLevelDifference": 10 }
   }
 }
@@ -254,16 +254,16 @@ Edgeville example:
 
 ## Bot activities
 
-`pluginConfig` `"ScriptBots:allowedActivities"` limits what bots log in for. Unset, every kind
+`pluginConfig` `"PlayerScripts:allowedActivities"` limits what bots log in for. Unset, every kind
 does. A list lets only those activities log bots in, and any other is refused: `world` (the
-`ScriptBots:population` startup bots, the Living World and the PvP plan included),
+`PlayerScripts:population` startup bots, the Living World and the PvP plan included),
 `bounty-hunter`, `last-man-standing`, `castle-wars`, `soul-wars`, `pest-control` and `developer`
 (`::sbot`, `::sbots`, the admin panels, plans deployed by hand, the agent MCP, `--stressTest`). The
 minigames' own switches, such as `LastManStanding:seedBots`, still apply on top.
 
 ```json
 {
-  "pluginConfig": { "ScriptBots:allowedActivities": ["bounty-hunter", "last-man-standing"] }
+  "pluginConfig": { "PlayerScripts:allowedActivities": ["bounty-hunter", "last-man-standing"] }
 }
 ```
 
@@ -274,7 +274,7 @@ world, and the minigames keep their fill-ins. To bring a startup population back
 
 ```json
 {
-  "pluginConfig": { "ScriptBots:allowedActivities": null }
+  "pluginConfig": { "PlayerScripts:allowedActivities": null }
 }
 ```
 
@@ -421,13 +421,13 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | --- | --- | --- | --- |
 | `quests:equipment-requirements` | boolean | `true` | **Quest equipment and spellbook requirements.** Require quest completion for equipment and spellbook access (including the Arceuus spells that need A Kingdom Divided and the Lunar spells that need Dream Mentor), and boss kills for ancient rings. Turn off to remove these restrictions. Player bots bypass equipment requirements. |
 
-#### Plugin area `scriptbots` (`pluginConfig`)
+#### Plugin area `player-scripts` (`pluginConfig`)
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `ScriptBots:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::sbot, the admin panels, the agent MCP, --stressTest). |
-| `ScriptBots:population` | json | `[]` | **ScriptBots at startup.** Started at startup: deployment plans by id and bot groups, e.g. ["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}, {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
-| `ScriptBots:retreatTeleportChance` | number (integer, >= 0, <= 100) | `25` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a ScriptBots PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
+| `PlayerScripts:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::sbot, the admin panels, the agent MCP, --stressTest). |
+| `PlayerScripts:population` | json | `[]` | **PlayerScripts at startup.** Started at startup: deployment plans by id and bot groups, e.g. ["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}, {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
+| `PlayerScripts:retreatTeleportChance` | number (integer, >= 0, <= 100) | `25` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a PlayerScripts PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
 
 #### Plugin area `skills` (`pluginConfig`)
 
@@ -1080,26 +1080,26 @@ This table lists bundled plugins that have a description. The world config page 
 | `QuestCape` | QuestCape | quests | yes | Sells the Quest point cape and hood for 99,000 coins from the Wise Old Man once the player has finished every quest that counts. (members only) |
 | `QuestCommand` | QuestCommand | quests | yes | Adds the admin ::quest command to show, set, complete or reset a player's quest stage, for testing quest-gated content. |
 | `Quests` | Quests | quests | yes | Registers every implemented quest from the quests folder, members and free-to-play, plus their shared widgets and ground items. |
-| `BankItemsScript` | BankItemsScript | scriptbots | yes | Bot script that banks a bot's items. |
-| `BossScript` | BossScript | scriptbots | yes | Bot script: kill a boss, with banking and prayer. (members only) |
-| `CombatScript` | CombatScript | scriptbots | yes | Bot script: train combat on the monsters that suit the bot, melee, ranged or magic. |
-| `FollowPlayerScript` | FollowPlayerScript | scriptbots | yes | Bot script: a companion that follows a player and fights beside them. |
-| `GatherScript` | GatherScript | scriptbots | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
-| `GeLifeScript` | GeLifeScript | scriptbots | yes | Bot script: life around the Grand Exchange. |
-| `LivingWorld` | LivingWorld | scriptbots | yes | Living World accounts as ScriptBots bots: the living_world bot script. |
-| `MakeScript` | MakeScript | scriptbots | yes | Bot script: the make methods (cooking to runecrafting) from the bank. |
-| `MinigameScripts` | MinigameScripts | scriptbots | yes | Bot scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
-| `PvpFighterScript` | PvpFighterScript | scriptbots | yes | Bot script: the PvP bots' fighting, as a configurable script. |
-| `PyramidPlunderScript` | PyramidPlunderScript | scriptbots | yes | Bot script: Pyramid Plunder. (members only) |
-| `QuestScript` | QuestScript | scriptbots | yes | Bot script: free-to-play quests played through the player SDK. |
-| `RoamScript` | RoamScript | scriptbots | yes | Bot script: hang around a place, walking about it now and then. |
-| `ScriptBots` | ScriptBots | scriptbots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, Living World), acting only through client clicks. |
-| `SkillingScript` | SkillingScript | scriptbots | yes | Bot script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
-| `SlayerScript` | SlayerScript | scriptbots | yes | Bot script: Slayer tasks from a master, hunted with train_combat. (members only) |
-| `StressTestScript` | StressTestScript | scriptbots | yes | Bot script: bots that load-test player updates. |
-| `WalkToScript` | WalkToScript | scriptbots | yes | Bot script that walks a bot to a tile. |
-| `WintertodtScript` | WintertodtScript | scriptbots | yes | Bot script: Wintertodt. (members only) |
-| `PlayerSdk` | PlayerSdk | sdk | yes | The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, bot scripts and AI bots. |
+| `BankItemsScript` | BankItemsScript | player-scripts | yes | Player script that banks a bot's items. |
+| `BossScript` | BossScript | player-scripts | yes | Player script: kill a boss, with banking and prayer. (members only) |
+| `CombatScript` | CombatScript | player-scripts | yes | Player script: train combat on the monsters that suit the bot, melee, ranged or magic. |
+| `FollowPlayerScript` | FollowPlayerScript | player-scripts | yes | Player script: a companion that follows a player and fights beside them. |
+| `GatherScript` | GatherScript | player-scripts | yes | Player script that gathers from objects or NPCs for any gathering skill. |
+| `GeLifeScript` | GeLifeScript | player-scripts | yes | Player script: life around the Grand Exchange. |
+| `LivingWorld` | LivingWorld | player-scripts | yes | Living World accounts as PlayerScripts bots: the living_world player script. |
+| `MakeScript` | MakeScript | player-scripts | yes | Player script: the make methods (cooking to runecrafting) from the bank. |
+| `MinigameScripts` | MinigameScripts | player-scripts | yes | Player scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
+| `PvpFighterScript` | PvpFighterScript | player-scripts | yes | Player script: the PvP bots' fighting, as a configurable script. |
+| `PyramidPlunderScript` | PyramidPlunderScript | player-scripts | yes | Player script: Pyramid Plunder. (members only) |
+| `QuestScript` | QuestScript | player-scripts | yes | Player script: free-to-play quests played through the player SDK. |
+| `RoamScript` | RoamScript | player-scripts | yes | Player script: hang around a place, walking about it now and then. |
+| `PlayerScripts` | PlayerScripts | player-scripts | yes | Bots that play through the player SDK alone: each runs one player script (PvP, skilling, Living World), acting only through client clicks. |
+| `SkillingScript` | SkillingScript | player-scripts | yes | Player script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
+| `SlayerScript` | SlayerScript | player-scripts | yes | Player script: Slayer tasks from a master, hunted with train_combat. (members only) |
+| `StressTestScript` | StressTestScript | player-scripts | yes | Player script: bots that load-test player updates. |
+| `WalkToScript` | WalkToScript | player-scripts | yes | Player script that walks a bot to a tile. |
+| `WintertodtScript` | WintertodtScript | player-scripts | yes | Player script: Wintertodt. (members only) |
+| `PlayerSdk` | PlayerSdk | sdk | yes | The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, player scripts and AI bots. |
 | `Agility` | Agility | skills | yes | The Agility skill: rooftop and other obstacle courses, lap counting, marks of grace and Grace's lap counts and lap-counter toggle. (members only) |
 | `AgilityDispenser` | AgilityDispenser | skills | yes | The Wilderness Agility Course dispenser: lap tickets, the 150,000 coin fee and reward streak, and tag, pay and redeem for loot or XP. (members only) |
 | `BarbarianPyres` | BarbarianPyres | skills | yes | Barbarian funeral pyres by Otto's Grotto: carve a pyre ship, load bones, light it, with the elite clue and ferocious barbarian spirit. (members only) |

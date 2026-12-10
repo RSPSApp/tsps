@@ -1,10 +1,10 @@
 /**
  * Last Man Standing bots, so a world without 24 players can still have a game (world config
- * `LastManStanding:seedBots`, on by default: a game needs a full waiting area). They are ScriptBots
- * bots on the `last_man_standing` bot script, so they show in ::sbots, the agent MCP and the panel,
+ * `LastManStanding:seedBots`, on by default: a game needs a full waiting area). They are PlayerScripts
+ * bots on the `last_man_standing` player script, so they show in ::sbots, the agent MCP and the panel,
  * and more can be deployed there (a bot deployed there walks to its mode's waiting area and plays):
  * - while a real player waits for a mode, bots join its waiting area up to the minimum;
- * - in the arena they fight on the ScriptBots PvP engine (specs, switches, prayers, freezes,
+ * - in the arena they fight on the PlayerScripts PvP engine (specs, switches, prayers, freezes,
  *   eating); this unit picks their fights (the nearest free survivor) and, once the fog closes in,
  *   sends them back into the safe zone;
  * - they never retreat or teleport out; those it seeded log out once their game is over for them.
@@ -16,7 +16,7 @@ const Lobby = require("./Lobby.LastManStanding");
 const Fog = require("./Fog.LastManStanding");
 const Loot = require("./Loot.LastManStanding");
 const Stash = require("./Stash.LastManStanding");
-const Minigames = require("../common/ScriptBots.Minigames");
+const Minigames = require("../common/PlayerScripts.Minigames");
 
 const SCRIPT = "last_man_standing";
 const GAME = "last-man-standing";
@@ -251,7 +251,7 @@ function attachBots(api) {
   Match.onKill(killed);
   Match.onEnd(gameEnded);
   Minigames.onBotTurn(api, GAME, decide);
-  api.onCustomEvent("script-bots:pvp-defensive-action", defensiveAction);
+  api.onCustomEvent("player-scripts:pvp-defensive-action", defensiveAction);
   api.onPlayerLogin(loggedIn);
   api.onPlayerLogout(forget);
 }

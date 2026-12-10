@@ -1,12 +1,12 @@
 // Run: node --test tests/walkto-travel.test.cjs
 //
-// bot.walkTo's travel mode (plugins/sdk/BotActions.PlayerSdk.js): another floor, or a goal no walk
+// bot.walkTo's travel mode (plugins/sdk/PlayerActions.PlayerSdk.js): another floor, or a goal no walk
 // reaches, goes by sdk.planTravel's route, walked tile by tile with its transports clicked. Run
 // here against a stand-in SDK whose world is a line of tiles with a wall at x = 5.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
-const { BotActions } = require("../plugins/sdk/BotActions.PlayerSdk");
+const { PlayerActions } = require("../plugins/sdk/PlayerActions.PlayerSdk");
 
 const WALL = { type: "transport", menu: "Climb-over Crumbling wall", from: [4, 0, 0], to: [6, 0, 0], ticks: 1 };
 const key = (t) => `${t.menu}`;
@@ -67,7 +67,7 @@ function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 } } = 
 
 test("a goal behind a wall is reached by the shortcut, clicked once, and the legs say so", async () => {
   const { sdk, me, clicks } = world();
-  const result = await new BotActions(sdk).walkTo(8, 0, 0);
+  const result = await new PlayerActions(sdk).walkTo(8, 0, 0);
   assert.equal(result.success, true, result.message);
   assert.deepEqual([me.x, me.y], [8, 0]);
   assert.equal(clicks.filter((c) => c === WALL.menu).length, 1);
@@ -77,7 +77,7 @@ test("a goal behind a wall is reached by the shortcut, clicked once, and the leg
 test("a two-tile hop is not 'landed' before the click moves the player", async () => {
   const { sdk, me, clicks } = world({ at: { x: 4, y: 0, z: 0 } });
   // From x = 4 the landing tile (6) is two away, the arrival reach: the click must still happen.
-  const result = await new BotActions(sdk).walkTo(6, 0, 0);
+  const result = await new PlayerActions(sdk).walkTo(6, 0, 0);
   assert.equal(result.success, true, result.message);
   assert.equal(me.x, 6);
   assert.ok(clicks.includes(WALL.menu));
@@ -85,7 +85,7 @@ test("a two-tile hop is not 'landed' before the click moves the player", async (
 
 test("a transport that does nothing is routed around, and with no other way the walk fails", async () => {
   const { sdk, clicks } = world({ crossWorks: false });
-  const result = await new BotActions(sdk).walkTo(8, 0, 0, { timeoutTicks: 200 });
+  const result = await new PlayerActions(sdk).walkTo(8, 0, 0, { timeoutTicks: 200 });
   assert.equal(result.success, false);
   assert.equal(result.reason, "cant_reach");
   assert.ok(clicks.filter((c) => c === WALL.menu).length <= 2, "not clicked over and over");
@@ -95,7 +95,7 @@ test("a transport that does nothing is routed around, and with no other way the 
 test("a way only past unmet requirements is refused, naming them", async () => {
   const needs = [{ menu: WALL.menu, unmet: ["Agility 5"] }];
   const { sdk } = world({ needs });
-  const result = await new BotActions(sdk).walkTo(8, 0, 0, { z: 1 });
+  const result = await new PlayerActions(sdk).walkTo(8, 0, 0, { z: 1 });
   assert.equal(result.reason, "needs_requirements");
   assert.match(result.message, /Agility 5/);
   assert.deepEqual(result.needs, needs);
@@ -103,5 +103,5 @@ test("a way only past unmet requirements is refused, naming them", async () => {
 
 test("z must be a floor", async () => {
   const { sdk } = world();
-  assert.equal((await new BotActions(sdk).walkTo(1, 0, 0, { z: 7 })).reason, "bad_args");
+  assert.equal((await new PlayerActions(sdk).walkTo(1, 0, 0, { z: 7 })).reason, "bad_args");
 });

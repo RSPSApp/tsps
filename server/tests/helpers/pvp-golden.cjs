@@ -2,7 +2,7 @@
 // PvP engine (its port onto the player SDK, above all) can be held to what the bots did before.
 //
 // Each scenario runs in a fresh process (node tests/helpers/pvp-golden.cjs <scenario>): the whole
-// server with ScriptBots and no population of its own, PvP bots deployed on the pvp_fighter script
+// server with PlayerScripts and no population of its own, PvP bots deployed on the pvp_fighter script
 // with their profile and kit pinned, and a stand-in human for them to find (the engine seeks
 // real players only). Math.random is seeded and Date.now is a clock that moves 600 ms a tick, so a
 // scenario plays the same way every time. The process prints the scenario's trace as JSON: for
@@ -97,8 +97,8 @@ async function play(name) {
   const { WeaponInterfaceManager } = req("dist/game/content/combat/WeaponInterfaceManager");
   const { AreaManager } = req("dist/game/model/areas/AreaManager");
   const { PrayerHandler } = req("dist/game/content/PrayerHandler");
-  const { planSetup, applySetup } = req("plugins/scriptbots/AccountSetup.ScriptBots");
-  const Effects = req("plugins/scriptbots/scripts/pvp/PvpEffects.ScriptBots");
+  const { planSetup, applySetup } = req("plugins/player-scripts/AccountSetup.PlayerScripts");
+  const Effects = req("plugins/player-scripts/scripts/pvp/PvpEffects.PlayerScripts");
 
   // The clock and the random numbers run from boot, so what the world draws at start-up (a
   // plugin's first event, a timer) is the same every time too.
@@ -125,7 +125,7 @@ async function play(name) {
   // Timers (SecondsTimer) read the monotonic clock: it is the same clock.
   performance.now = () => clock - START_CLOCK;
   // No population: the world is the scenario's.
-  PM.pluginConfigCache = { "ScriptBots:allowedActivities": ["developer"] };
+  PM.pluginConfigCache = { "PlayerScripts:allowedActivities": ["developer"] };
   const quiet = { log: console.log, info: console.info, warn: console.warn };
   console.log = console.info = console.warn = () => {};
   try {
@@ -191,7 +191,7 @@ async function play(name) {
 
   const usernames = scenario.bots.map(({ at, params }, i) => {
     const event = { action: "deploy", script: "pvp_fighter", params, count: 1, names: [`DevBot${i + 1}`], location: { x: at[0], y: at[1], z: at[2] ?? 0 }, source: "golden" };
-    PM.emitCustomEvent("script-bots:control", event);
+    PM.emitCustomEvent("player-scripts:control", event);
     if (event.error) throw new Error(event.error);
     return event.result.spawned[0];
   });
@@ -204,7 +204,7 @@ async function play(name) {
     return player;
   });
 
-  const { pvpRuntime } = req("plugins/scriptbots/scripts/pvp/PvpFight.ScriptBots");
+  const { pvpRuntime } = req("plugins/player-scripts/scripts/pvp/PvpFight.PlayerScripts");
   const items = (container) => container.getItems()
     .map((item) => (item && item.getId() > 0 ? (item.getAmount() > 1 ? `${item.getId()}x${item.getAmount()}` : `${item.getId()}`) : ""))
     .join(",").replace(/,+$/, "");

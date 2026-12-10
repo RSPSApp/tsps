@@ -1,7 +1,7 @@
 "use strict";
 
 const { PlayerSDK } = require("./Sdk.PlayerSdk");
-const { BotActions } = require("./BotActions.PlayerSdk");
+const { PlayerActions } = require("./PlayerActions.PlayerSdk");
 const ClientView = require("./ClientView.PlayerSdk");
 const Runner = require("./Runner.PlayerSdk");
 const Scripts = require("./Script.PlayerSdk");
@@ -10,11 +10,11 @@ const ServerFacts = require("./Server.PlayerSdk");
 const { bindCoreApi } = require("./Core.PlayerSdk");
 
 // The player SDK (docs/player-sdk.md): `sdk` (PlayerSDK) reads what one player's client shows and
-// sends the clicks a client sends; `bot` (BotActions) builds whole actions from them. The agent
-// MCP, bot scripts and AI bots all drive players through it. Other plugins ask for a pair with
+// sends the clicks a client sends; `bot` (PlayerActions) builds whole actions from them. The agent
+// MCP, player scripts and AI bots all drive players through it. Other plugins ask for a pair with
 // the `sdk:create` custom event: `{ username, execution? }` in, `{ sdk, bot }` filled in. Runs go
 // through `sdk:run` (Runner.start's options in, `execution` filled in), `sdk:status` and `sdk:stop`.
-// Bot scripts (Script.PlayerSdk) are collected from `sdk:collect-scripts`, listed by
+// Player scripts (Script.PlayerSdk) are collected from `sdk:collect-scripts`, listed by
 // `sdk:scripts`, started by `sdk:run-script` and offered to the bots runtime as routines.
 
 let pluginApi = null;
@@ -33,7 +33,7 @@ function createSdk({ username, execution = null, immediate = false, allowServer 
     core: pluginApi.core, username, execution, immediate, allowServer,
     emit: (name, payload) => pluginApi.emitCustomEvent(name, payload),
   });
-  return { sdk, bot: new BotActions(sdk) };
+  return { sdk, bot: new PlayerActions(sdk) };
 }
 
 function answerCreate(event) {
@@ -80,7 +80,7 @@ function answerScripts(event) {
 function answerRunScript(event) {
   const script = scripts().get(event.id);
   if (!script) {
-    event.error = `No bot script '${event.id}'; scripts: ${[...scripts().keys()].join(", ")}`;
+    event.error = `No player script '${event.id}'; scripts: ${[...scripts().keys()].join(", ")}`;
     return;
   }
   try {
@@ -95,7 +95,7 @@ function answerRunScript(event) {
 function answerScriptAction(event) {
   const script = scripts().get(event.id);
   if (!script) {
-    event.error = `No bot script '${event.id}'`;
+    event.error = `No player script '${event.id}'`;
     return;
   }
   if (event.params) Scripts.resolveParams(script, event.params);
@@ -108,7 +108,7 @@ function forgetPlayer({ player }) {
 
 module.exports = {
   name: "PlayerSdk",
-  description: "The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, bot scripts and AI bots.",
+  description: "The player SDK: client-view state reads, client-message clicks and whole actions for one player, used by the agent MCP, player scripts and AI bots.",
   createSdk,
   register(api) {
     bindApi(api);

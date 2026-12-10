@@ -6,7 +6,7 @@
 // A test's top-level `before` can run before its own resolver line, so install it here too.
 const effects = () => {
   require("../../dist/Server").Server.installProductionPathResolver();
-  return require("../../plugins/scriptbots/scripts/pvp/PvpEffects.ScriptBots");
+  return require("../../plugins/player-scripts/scripts/pvp/PvpEffects.PlayerScripts");
 };
 // The engine names spells ("Ice Barrage"); the game's handlers take the spell object.
 const spellObject = (spell) => (typeof spell === "string"

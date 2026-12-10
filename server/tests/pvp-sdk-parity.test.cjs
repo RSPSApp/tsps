@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/pvp-sdk-parity.test.cjs
 //
-// Parity harness for the PvP bots' effects (plugins/scriptbots/scripts/pvp/PvpEffects.ScriptBots.js).
+// Parity harness for the PvP bots' effects (plugins/player-scripts/scripts/pvp/PvpEffects.PlayerScripts.js).
 // Each scenario is played twice from the same start, with the same random numbers: once with the
 // direct calls the PvP brain made before it clicked (`Direct` below, kept here as the reference),
 // once with the client clicks that replace them. The game state after the effect, and a few ticks
@@ -25,7 +25,7 @@ const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketList
 const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponInterfaceManager");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
-const Effects = require("../plugins/scriptbots/scripts/pvp/PvpEffects.ScriptBots");
+const Effects = require("../plugins/player-scripts/scripts/pvp/PvpEffects.PlayerScripts");
 
 // The reference every click is held to: the PvP brain's effects as it made them before they
 // were clicks (the game's handlers, called directly), recording its own trace.
@@ -341,9 +341,9 @@ test("auto retaliate and run settings", () => {
 });
 
 test("a PvP kit's style and free-to-play are read from its gear, and a hotspot draws kits in its band", () => {
-  const { listKits, kitIsF2p, kitStyle, kitCombatLevel, getKit } = require("../plugins/scriptbots/scripts/pvp/PvpKits.ScriptBots");
-  const { buildPvpMetadata, getPvpProfile } = require("../plugins/scriptbots/scripts/pvp/PvpAssignment.ScriptBots");
-  const { getWildernessHotspot } = require("../plugins/scriptbots/scripts/pvp/WildernessHotspotRegistry.ScriptBots");
+  const { listKits, kitIsF2p, kitStyle, kitCombatLevel, getKit } = require("../plugins/player-scripts/scripts/pvp/PvpKits.PlayerScripts");
+  const { buildPvpMetadata, getPvpProfile } = require("../plugins/player-scripts/scripts/pvp/PvpAssignment.PlayerScripts");
+  const { getWildernessHotspot } = require("../plugins/player-scripts/scripts/pvp/WildernessHotspotRegistry.PlayerScripts");
   // The free-to-play kits are named so; reading it from the gear keeps members items out of them.
   for (const kit of listKits()) assert.equal(kitIsF2p(kit), kit.id.startsWith("f2p_"), kit.id);
   assert.equal(kitStyle(getKit("zerker_whip")), "melee");

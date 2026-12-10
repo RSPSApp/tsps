@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const fs = require("node:fs");
 require("../dist/Server").Server.installProductionPathResolver();
-const { BotActions } = require("../plugins/sdk/BotActions.PlayerSdk");
+const { PlayerActions } = require("../plugins/sdk/PlayerActions.PlayerSdk");
 const { PlayerSDK } = require("../plugins/sdk/Sdk.PlayerSdk");
 const { render, OUT } = require("../scripts/player-sdk-api.cjs");
 
@@ -64,7 +64,7 @@ test("plugins/sdk/API.md is current (node scripts/player-sdk-api.cjs)", () => {
 });
 
 test("every rs-sdk bot method is here", () => {
-  assert.deepEqual(RS_SDK_BOT.filter((name) => !has(BotActions, name)), []);
+  assert.deepEqual(RS_SDK_BOT.filter((name) => !has(PlayerActions, name)), []);
 });
 
 test("every rs-sdk sdk method is here, but for the ones that have no meaning in-server", () => {

@@ -1,0 +1,269 @@
+"use strict";
+
+// The ::sbots window: its layout follows the custom interface rules (ids ascending, parents first,
+// text fits its box, nothing overlaps or leaves the panel), and its tabs act through PlayerScripts'
+// control surface.
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const L = require("../plugins/player-scripts/interface/Layout.Sbots.PlayerScripts");
+const { makeHandlers, registerSbots, sessions } = require("../plugins/player-scripts/interface/Sbots.PlayerScripts");
+
+const K = L.COMPONENT;
+const built = L.buildInterface();
+const byId = new Map(built.widgets.map((widget) => [widget.id & 0xffff, widget]));
+
+test("layout: ids ascend from 0 to at most 2047, parents come first, JSON is small", () => {
+  const ids = built.widgets.map((widget) => widget.id & 0xffff);
+  assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
+  assert.equal(ids[0], 0);
+  assert.ok(ids.at(-1) <= 2047);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const widget of built.widgets) {
+    if (widget.parentId === -1 || widget.parentId === undefined) continue;
+    assert.ok((widget.parentId & 0xffff) < (widget.id & 0xffff), `parent of ${widget.id & 0xffff} comes first`);
+  }
+  assert.ok(JSON.stringify(built).length < 2 * 1024 * 1024);
+});
+
+const box = (component) => {
+  const widget = byId.get(component);
+  return { x: widget.rawX ?? 0, y: widget.rawY ?? 0, width: widget.rawWidth ?? widget.width, height: widget.rawHeight ?? widget.height, widget };
+};
+const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+test("layout: text uses the stock fonts and fits; nothing leaves its parent; row and field texts never overlap", () => {
+  for (const widget of built.widgets.filter((entry) => entry.type === 4)) {
+    assert.ok([494, 495, 496].includes(widget.fontId ?? 494), `font of ${widget.id & 0xffff}`);
+    if (widget.text) assert.ok(L.textWidth(widget.fontId ?? 494, widget.text) <= (widget.rawWidth ?? widget.width), `"${widget.text}" fits`);
+  }
+  for (const widget of built.widgets) {
+    const parent = byId.get((widget.parentId ?? -1) & 0xffff);
+    if (!parent || widget.parentId === -1 || (widget.id & 0xffff) <= K.PANEL) continue;
+    const own = box(widget.id & 0xffff);
+    const room = { width: parent.rawWidth ?? parent.width ?? L.PANEL.width, height: parent.scrollHeight ?? parent.rawHeight ?? parent.height ?? L.PANEL.height };
+    if (!room.width || !own.width) continue;
+    const tall = parent === byId.get(K.LIST_VIEW) || parent === byId.get(K.INSPECT_VIEW); // scrolled content
+    assert.ok(own.x >= 0 && own.x + own.width <= room.width, `${widget.id & 0xffff} inside its parent's width`);
+    if (!tall) assert.ok(own.y >= 0 && own.y + own.height <= room.height, `${widget.id & 0xffff} inside its parent's height`);
+  }
+  for (let slot = 0; slot < L.ROW.slots; slot++) assert.ok(!overlaps(box(K.ROW_LABEL[slot]), box(K.ROW_DETAIL[slot])));
+  for (let slot = 0; slot < L.FIELD.slots; slot++) {
+    const parts = [box(K.FIELD_LABEL[slot]), box(K.FIELD_VALUE[slot]), box(K.FIELD_CHECK_ON[slot])];
+    parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => assert.ok(!overlaps(a, b), `field ${slot}`)));
+  }
+  for (const [, slots] of Object.entries(L.PAGE_BUTTONS)) {
+    slots.forEach((variants, slot) => variants.forEach((label) => assert.ok(L.textWidth(L.FONT.BOLD, label) <= L.BUTTONS[slot].width - 8, label)));
+  }
+  L.TABS.forEach((name) => assert.ok(L.textWidth(L.FONT.BODY, name) <= L.TAB_BOX.width - 8));
+  assert.equal(L.fit(L.FONT.BODY, "a very long bot name that cannot fit", 60).endsWith("..."), true);
+});
+
+function fakePlayer(name = "Admin") {
+  return {
+    interfaceId: -1, strings: new Map(), hidden: new Map(),
+    setInterfaceId(id) { this.interfaceId = id; },
+    getInterfaceId() { return this.interfaceId; },
+    getUsername: () => name,
+    getLocation: () => ({ getX: () => 3200, getY: () => 3210, getZ: () => 0 }),
+    setEnteredSyntaxAction(action) { this.input = action; },
+    getPacketSender() {
+      const player = this;
+      return {
+        sendString(value, id) { player.strings.set(id, value); },
+        sendInterfaceDisplayState(id, hidden) { player.hidden.set(id, hidden); },
+        sendSubInterface(parent, group, type, options) { player.sub = { parent, group, options }; },
+        sendEnterInputPrompt(prompt) { player.prompt = prompt; },
+      };
+    },
+  };
+}
+
+function fakeControl() {
+  const calls = [];
+  const bots = [{ username: "sb1", name: "Sb1", at: { x: 3201, y: 3211, z: 0 }, script: { id: "roam", params: { radius: 6, run: false } }, state: "running its script", takeover: null }];
+  const plans = [{ id: "oaks", name: "Varrock oaks", description: "", source: "default", rows: [{ script: "skilling", count: 4 }], deployed: null }];
+  let mine = null;
+  const control = (action, args = {}) => {
+    calls.push([action, args]);
+    switch (action) {
+      case "list": return bots;
+      case "scripts": return [{ id: "roam", name: "Roam", group: "world", description: "Walks around", params: { radius: { type: "number", default: 6, min: 1, max: 30 }, run: { type: "boolean", default: false } } },
+        { id: "skilling", name: "Skilling", description: "", params: {} }];
+      case "plans": return plans;
+      case "playing": return { username: args.username, bot: false, run: mine };
+      case "params": Object.assign(bots[0].script.params, args.params); return bots[0];
+      case "deploy": return { spawned: Array.from({ length: args.count }, (_, i) => `n${i}`) };
+      case "play": mine = { status: "running", name: args.script, origin: args.origin }; return {};
+      case "unplay": mine = null; return {};
+      case "hold": bots[0].takeover = { by: "hold" }; return bots[0];
+      case "release": bots[0].takeover = null; return bots[0];
+      case "remove": return {};
+      case "removeall": return { removed: ["sb1"] };
+      case "plan-preview": return { rows: plans[0].rows.map((r) => ({ ...r, where: args.location })), bots: 4, players: 0, problems: [] };
+      case "plan-deploy": plans[0].deployed = { bots: ["a", "b"] }; return { bots: ["a", "b"], problems: [] };
+      case "plan-stop": plans[0].deployed = null; return { removed: ["a", "b"] };
+      case "plan-save": plans.push({ ...args.plan, source: "saved", deployed: null }); return args.plan;
+      case "plan-delete": return {};
+      default: throw new Error(`unexpected ${action}`);
+    }
+  };
+  return { control, calls, bots, plans };
+}
+
+const ctxOf = (control) => ({
+  control,
+  routines: () => [{ id: "oak_trees", skill: "woodcutting", level: 15 }, { id: "yew_trees", skill: "woodcutting", level: 60 }, { id: "copper_ore", skill: "mining", level: 1 }],
+  skillLevel: () => 30,
+});
+const click = (component) => ({ buttonId: L.uid(component), opId: 1 });
+const shown = (player, component) => player.hidden.get(L.uid(component)) === false;
+const text = (player, component) => player.strings.get(L.uid(component));
+
+test("Bots tab: select a bot, flip a yes/no live, type a number, hold and release, log out", () => {
+  const { control, calls, bots } = fakeControl();
+  const ui = makeHandlers(ctxOf(control));
+  const player = fakePlayer();
+  ui.open(player);
+  assert.equal(player.sub.group, L.GROUP_ID);
+  assert.equal(text(player, K.ROW_LABEL[0]), "Sb1");
+  assert.ok(!shown(player, K.ROW_BAND[1]));
+  ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
+  assert.equal(text(player, K.TITLE), "Sb1");
+  assert.equal(text(player, K.FIELD_LABEL[0]), "Script");
+  assert.equal(text(player, K.FIELD_LABEL[2]), "run");
+  ui.clickField({ player, ...click(K.FIELD_BAND[2]) });
+  assert.equal(bots[0].script.params.run, true);
+  ui.clickField({ player, ...click(K.FIELD_BAND[1]) });
+  assert.match(player.prompt, /radius \(1-30\)/);
+  player.input.execute("12");
+  assert.equal(bots[0].script.params.radius, 12);
+  assert.equal(text(player, K.FIELD_VALUE[1]), "12");
+  ui.clickField({ player, buttonId: L.uid(K.FIELD_BAND[1]), opId: 2, option: "Reset" });
+  assert.equal(bots[0].script.params.radius, 6);
+  assert.ok(shown(player, K.BUTTON_LABEL[L.TAB.BOTS][0][0]));
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.BOTS][0][0]) });
+  assert.ok(shown(player, K.BUTTON_LABEL[L.TAB.BOTS][0][1]), "Release shows once held");
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.BOTS][0][1]) });
+  assert.equal(bots[0].takeover, null);
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.BOTS][1][0]) });
+  assert.deepEqual(calls.find(([action]) => action === "remove")[1], { username: "sb1" });
+  // A stale prompt answer after the window moved on does nothing.
+  ui.clickField({ player, ...click(K.FIELD_BAND[1]) });
+  const stale = player.input;
+  ui.clickTab({ player, ...click(K.TAB_LABEL[L.TAB.PLANS]) });
+  stale.execute("99");
+  assert.notEqual(bots[0].script.params.radius, 99);
+});
+
+test("Scripts tab: draft parameters, then deploy new bots here, on yourself or on another player", () => {
+  const { control, calls } = fakeControl();
+  const ui = makeHandlers(ctxOf(control));
+  const player = fakePlayer();
+  ui.open(player, L.TAB.SCRIPTS);
+  // Scripts sit under a group header (roam is World life); a header cannot be selected.
+  assert.equal(text(player, K.ROW_LABEL[0]), "WORLD LIFE");
+  ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
+  assert.equal(text(player, K.FIELD_LABEL[0]) || "", "");
+  ui.clickRow({ player, ...click(K.ROW_BAND[1]) });
+  assert.equal(text(player, K.FIELD_LABEL[0]), "Run on");
+  assert.equal(text(player, K.FIELD_VALUE[0]), "New bots");
+  assert.equal(text(player, K.FIELD_LABEL[2]), "Usually set");
+  assert.match(text(player, K.FIELD_VALUE[2]), /^radius=/);
+  ui.clickField({ player, ...click(K.FIELD_BAND[1]) }); // How many
+  player.input.execute("5");
+  ui.clickField({ player, ...click(K.FIELD_BAND[4]) }); // run: yes/no
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.SCRIPTS][0][0]) });
+  assert.deepEqual(calls.find(([action]) => action === "deploy")[1], { script: "roam", count: 5, params: { run: true }, location: { x: 3200, y: 3210, z: 0 }, source: "sbots" });
+  assert.match(text(player, K.STATUS), /Logged in 5 on roam/);
+
+  ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Run on: Me
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.SCRIPTS][0][0]) });
+  assert.deepEqual(calls.filter(([action]) => action === "play").at(-1)[1], { username: "Admin", script: "roam", params: { run: true }, origin: "sbots" });
+
+  ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Run on: A player
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.SCRIPTS][0][0]) });
+  assert.match(text(player, K.STATUS), /Type the player's name/);
+  ui.clickField({ player, ...click(K.FIELD_BAND[1]) });
+  player.input.execute("Zezima");
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.SCRIPTS][0][0]) });
+  assert.equal(calls.filter(([action]) => action === "play").at(-1)[1].username, "Zezima");
+
+  // You show on the Bots tab while your script runs, and Stop ends it.
+  ui.clickTab({ player, ...click(K.TAB_LABEL[L.TAB.BOTS]) });
+  assert.equal(text(player, K.ROW_LABEL[0]), "You");
+  ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
+  assert.ok(shown(player, K.BUTTON_LABEL[L.TAB.BOTS][1][1]));
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.BOTS][1][1]) });
+  assert.ok(calls.some(([action, args]) => action === "unplay" && args.username === "Admin"));
+});
+
+test("Plans tab: deploy and stop a plan, save the bots as a plan", () => {
+  const { control, calls, plans } = fakeControl();
+  const ui = makeHandlers(ctxOf(control));
+  const player = fakePlayer();
+  ui.open(player, L.TAB.PLANS);
+  ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
+  assert.equal(text(player, K.FIELD_LABEL[0]), "4 skilling");
+  assert.match(text(player, K.SUBTITLE), /Deploy logs in 4 bots/);
+  assert.ok(!calls.some(([action]) => action === "plan-deploy"), "previewing starts nothing");
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][0][0]) });
+  assert.ok(plans[0].deployed);
+  assert.ok(shown(player, K.BUTTON_LABEL[L.TAB.PLANS][0][1]));
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][0][1]) });
+  assert.equal(plans[0].deployed, null);
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][2][0]) });
+  player.input.execute("My Roamers");
+  const saved = calls.find(([action]) => action === "plan-save")[1].plan;
+  assert.equal(saved.id, "my-roamers");
+  assert.deepEqual(saved.rows[0], { script: "roam", count: 1, params: { radius: 6, run: false }, location: { x: 3201, y: 3211, z: 0 } });
+});
+
+test("Me tab (Auto-skill): jobs by skill with levels, tick one, start skilling on yourself, stop", () => {
+  const { control, calls } = fakeControl();
+  const ui = makeHandlers(ctxOf(control));
+  const player = fakePlayer();
+  ui.open(player, L.TAB.ME);
+  assert.equal(text(player, K.ROW_LABEL[0]), "Woodcutting");
+  ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
+  const labels = [0, 1].map((slot) => text(player, K.FIELD_LABEL[slot]));
+  assert.ok(labels.includes("Oak trees") && labels.includes("Yew trees"));
+  const yew = labels.indexOf("Yew trees");
+  const oak = labels.indexOf("Oak trees");
+  assert.match(text(player, K.FIELD_VALUE[yew]), /lvl 60/);
+  ui.clickField({ player, ...click(K.FIELD_BAND[yew]) });
+  assert.match(text(player, K.STATUS), /level 60/);
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.ME][0][0]) });
+  assert.match(text(player, K.STATUS), /Tick a job/);
+  ui.clickField({ player, ...click(K.FIELD_BAND[oak]) });
+  assert.ok(shown(player, K.FIELD_CHECK_ON[oak]));
+  ui.clickField({ player, ...click(K.FIELD_BAND[3]) }); // Pace: human
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.ME][0][0]) });
+  const play = calls.filter(([action]) => action === "play").at(-1)[1];
+  assert.equal(play.script, "skilling");
+  assert.equal(play.params.routine, "oak_trees");
+  assert.equal(play.params.pace, "human");
+  assert.ok(shown(player, K.BUTTON_LABEL[L.TAB.ME][0][1]), "Restart once running");
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.ME][1][0]) });
+  assert.ok(calls.some(([action]) => action === "unplay"));
+});
+
+test("clicks without the window open do nothing; logout forgets the player's window", () => {
+  const { control } = fakeControl();
+  const registered = { buttons: [], logout: null, iface: null };
+  const api = {
+    registerCustomInterface: (iface) => { registered.iface = iface; },
+    onInterfaceActionButton: (uids, handler) => registered.buttons.push([uids, handler]),
+    onPlayerLogout: (handler) => { registered.logout = handler; },
+  };
+  const open = registerSbots(api, control, ctxOf(control));
+  assert.equal(registered.iface.groupId, L.GROUP_ID);
+  const player = fakePlayer();
+  open(player);
+  player.setInterfaceId(-1);
+  const [, clickRow] = registered.buttons[1];
+  assert.equal(clickRow({ player, ...click(K.ROW_BAND[0]) }), false);
+  assert.ok(sessions.has(player));
+  registered.logout({ player });
+  assert.equal(sessions.has(player), false);
+});

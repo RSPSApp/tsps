@@ -1,12 +1,12 @@
-// The ScriptBots control surface (plugins/scriptbots/Control.ScriptBots.js): one set of actions
-// for every ScriptBots bot, from ::sbot, the agent MCP and Living World.
+// The PlayerScripts control surface (plugins/player-scripts/Control.PlayerScripts.js): one set of actions
+// for every PlayerScripts bot, from ::sbot, the agent MCP and Living World.
 // Run after `yarn build`: node --test tests/bot-control.test.cjs
 
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("./helpers/sdk-core.cjs"); // the build's core API, bound for the SDK as PlayerSdk does
-const Control = require("../plugins/scriptbots/Control.ScriptBots");
-const Host = require("../plugins/scriptbots/Host.ScriptBots");
+const Control = require("../plugins/player-scripts/Control.PlayerScripts");
+const Host = require("../plugins/player-scripts/Host.PlayerScripts");
 const { PARAMS_ATTRIBUTE } = require("../plugins/sdk/ScriptRuntime.PlayerSdk");
 const Scripts = require("../plugins/sdk/Script.PlayerSdk");
 const Runner = require("../plugins/sdk/Runner.PlayerSdk");
@@ -21,7 +21,7 @@ function fakeBot(username, attributes = new Map()) {
   };
 }
 
-const gatherScript = Scripts.defineBotScript({
+const gatherScript = Scripts.definePlayerScript({
   id: "control_test_gather", name: "Gather", description: "test", style: "tick",
   params: { target: { type: "string", default: "Tree" }, radius: { type: "number", default: 8 } },
   tick() {},
@@ -62,7 +62,7 @@ test("new parameters merge, are checked, and restart the script at once", () => 
   assert.deepEqual(woodcutter.player.getAttribute(PARAMS_ATTRIBUTE), { target: "Willow", radius: 8 });
   assert.deepEqual(emitted.find(([name]) => name === "sdk:stop"), ["sdk:stop", { username: "woodcutter", kind: "restart", message: "New parameters" }]);
   assert.throws(() => control.params({ username: "woodcutter", params: { nope: 1 } }), /nope/);
-  assert.throws(() => control.params({ username: "ghost", params: {} }), /No ScriptBots bot named ghost/);
+  assert.throws(() => control.params({ username: "ghost", params: {} }), /No PlayerScripts bot named ghost/);
 });
 
 test("a takeover holds the script while it runs and gives it back after", async () => {
@@ -120,8 +120,8 @@ test("run passes code to the SDK runner sandboxed, with who asked", () => {
 test("mind is answered by a mind provider, or refused when there is none", () => {
   const { control, handlers } = world();
   assert.throws(() => control.mind({ username: "woodcutter" }), /not available/);
-  handlers["script-bots:mind"] = (event) => { event.handled = true; };
-  handlers["script-bots:mind-status"] = (event) => { event.attached = true; event.summary = { doing: "gather" }; };
+  handlers["player-scripts:mind"] = (event) => { event.handled = true; };
+  handlers["player-scripts:mind-status"] = (event) => { event.attached = true; event.summary = { doing: "gather" }; };
   assert.deepEqual(control.mind({ username: "woodcutter" }).mind, { doing: "gather" });
 });
 
@@ -139,7 +139,7 @@ test("chat command parameters: words or JSON, _ for spaces", () => {
 });
 
 test("a choice given with _ for spaces, as ::sbot sends it, still matches its id", () => {
-  const script = Scripts.defineBotScript({
+  const script = Scripts.definePlayerScript({
     id: "control_test_choice", name: "Choice", description: "test", style: "tick", tick() {},
     params: { routine: { type: "choice", label: "Routine", choices: ["willow_trees", "oak_trees"], default: "oak_trees" } },
   });
@@ -152,12 +152,12 @@ test("deploys keep to the world's allowed bot activities", (t) => {
   const saved = { api: Host.host.api, scripts: Host.host.scripts };
   t.after(() => Object.assign(Host.host, saved));
   let allowed = ["developer", "castle-wars", "soul-wars"];
-  Host.host.api = { getPluginConfig: (key) => (key === "ScriptBots:allowedActivities" ? allowed : undefined), emitCustomEvent() {} };
+  Host.host.api = { getPluginConfig: (key) => (key === "PlayerScripts:allowedActivities" ? allowed : undefined), emitCustomEvent() {} };
   Host.host.scripts = null;
   const deploy = (activity) => Host.deploy({ script: "no_such_script", at: { x: 3200, y: 3200, z: 0 }, activity });
   // Past the world's checks, a deploy fails only on the made-up script.
-  assert.throws(() => deploy(undefined), /No bot script/, "a deploy with no activity is a developer's");
-  assert.throws(() => deploy("castle-wars"), /No bot script/);
+  assert.throws(() => deploy(undefined), /No player script/, "a deploy with no activity is a developer's");
+  assert.throws(() => deploy("castle-wars"), /No player script/);
   assert.throws(() => deploy("bounty-hunter"), /does not allow bounty-hunter bots/);
   allowed = ["castle-wars"];
   assert.throws(() => deploy(undefined), /does not allow developer bots/);
@@ -165,7 +165,7 @@ test("deploys keep to the world's allowed bot activities", (t) => {
   assert.throws(() => startup("population"), /does not allow world bots/, "the startup population is the world's own");
   assert.throws(() => startup("population:living-world"), /does not allow world bots/);
   allowed = ["world"];
-  assert.throws(() => startup("population:living-world"), /No bot script/);
+  assert.throws(() => startup("population:living-world"), /No player script/);
 });
 
 test("sandboxed code: player API only, no server, blocked calls refused, limits hold", { skip: !Sandbox.isAvailable() && "isolated-vm is not installed" }, async () => {
@@ -195,12 +195,12 @@ test("sandboxed code: player API only, no server, blocked calls refused, limits 
 
 
 test("a director's bot plays its picks in turn, keeps the director as its script, and leaves through it", () => {
-  const { createInitialState } = require("../plugins/scriptbots/scripts/BotState.ScriptBots");
+  const { createInitialState } = require("../plugins/player-scripts/scripts/BotState.PlayerScripts");
   const entered = [];
-  const child = Scripts.defineBotScript({ id: "control_test_child", name: "Child job", tick() {}, enter: ({ player }) => entered.push(player) });
+  const child = Scripts.definePlayerScript({ id: "control_test_child", name: "Child job", tick() {}, enter: ({ player }) => entered.push(player) });
   const asked = [];
   const left = [];
-  const director = Scripts.defineBotScript({
+  const director = Scripts.definePlayerScript({
     id: "control_test_director", name: "Director",
     next({ username, previous }) {
       asked.push({ username, previous: previous ? { script: previous.script, playedMs: previous.playedMs } : null });
@@ -239,7 +239,7 @@ test("a director's bot plays its picks in turn, keeps the director as its script
 });
 
 test("a skilling routine the bot lacks the level for fails with why, instead of clicking forever", () => {
-  const { script } = require("../plugins/scriptbots/scripts/SkillingScript.plugin");
+  const { script } = require("../plugins/player-scripts/scripts/SkillingScript.plugin");
   const ctx = (woodcutting) => ({
     params: { routine: "willow_trees", pace: "bot" },
     sdk: { server: { self: () => "bot", location: () => ({ x: 3087, y: 3235, z: 0 }), level: (_, skill) => (skill === "woodcutting" ? woodcutting : 99) } },

@@ -2,8 +2,8 @@
 
 const { ExecutionStopped } = require("./Sdk.PlayerSdk");
 
-// Bot scripts: plugins that drive one player through the SDK. Each script is a plugin file under
-// plugins/scriptbots/scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.
+// Player scripts: plugins that drive one player through the SDK. Each script is a plugin file under
+// plugins/player-scripts/scripts/ that answers `sdk:collect-scripts` with `event.register(definePlayerScript({...}))`.
 //
 // A script is written in one of three styles:
 //   run(ctx)      an async function that plays until it returns (or forever);
@@ -38,12 +38,12 @@ function checkParamSpec(name, spec) {
 }
 
 /**
- * Declare a bot script. Returns the frozen definition plugins register.
+ * Declare a player script. Returns the frozen definition plugins register.
  * `{ id, name, description, members?, params?, setup?, tasks? | run? | tick?, onStart?, onStop?, progress? }`
  * `progress(server)`, for a script deployed as a routine, given the bot's sdk.server: true when the bot is getting somewhere
  * though it has not moved, gained or lost anything (in a fight, say), so the routine's stall check
  * leaves it running. `setup` is the account a deployed bot starts with (skills, items, bank, quests…), in the format of
- * plugins/scriptbots/AccountSetup.ScriptBots.js, or a function of the params that returns one (asked per
+ * plugins/player-scripts/AccountSetup.PlayerScripts.js, or a function of the params that returns one (asked per
  * bot); a deployment's own setup is applied after it.
  *
  * A director (`next` in place of tasks, run or tick) plays other scripts one after another:
@@ -53,7 +53,7 @@ function checkParamSpec(name, spec) {
  * bot), act each turn (`turn({ username, nowMs })`) and keep what a bot has as it leaves
  * (`leave({ username })`, before it logs out).
  */
-function defineBotScript(definition) {
+function definePlayerScript(definition) {
   const { id, name, description = "", params = {}, tasks, run, tick, next } = definition ?? {};
   if (!SCRIPT_ID.test(id ?? "")) fail("Script ids are 1-48 lowercase letters, digits or _, starting with a letter");
   if (typeof name !== "string" || !name.trim() || name.length > 48) fail(`Script ${id} needs a name of 1-48 characters`);
@@ -187,7 +187,7 @@ async function runScript(script, { sdk, bot, log, state, params = {}, lookup, de
   try {
     if (script.style === "run") return await script.run(ctx);
     if (script.style === "director") {
-      // Outside a ScriptBots host (a script on a player): the director's picks run here, in turn.
+      // Outside a PlayerScripts host (a script on a player): the director's picks run here, in turn.
       let previous = null;
       while (!over()) {
         await sdk.checkpoint();
@@ -245,7 +245,7 @@ function collectScripts(emit, log = console.warn) {
   registry = new Map();
   const add = (definition) => {
     try {
-      const script = Object.isFrozen(definition) && definition.style ? definition : defineBotScript(definition);
+      const script = Object.isFrozen(definition) && definition.style ? definition : definePlayerScript(definition);
       if (registry.has(script.id)) fail(`Script id '${script.id}' is used twice`);
       registry.set(script.id, script);
     } catch (error) {
@@ -285,7 +285,7 @@ function parseSteps(text) {
 }
 
 // The script that combines others: runs each step in order, then starts over when `loop` is on.
-const combo = defineBotScript({
+const combo = definePlayerScript({
   id: "combo",
   name: "Combine scripts",
   description: "Runs other scripts one after another, e.g. \"gather target=Oak_tree; bank_items; walk_to tile=3164_3487_0\" (underscores are spaces). Each step runs until it returns.",
@@ -308,6 +308,6 @@ const combo = defineBotScript({
 const BUILTIN_SCRIPTS = [combo];
 
 module.exports = {
-  defineBotScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
+  definePlayerScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
   collectScripts, listScripts, getScript, resetScripts, COLLECT_EVENT, ExecutionStopped,
 };

@@ -236,9 +236,9 @@ test('attacker route variants spread over the whole pool, not just the stone cro
 
 test("the castle_wars script kits a bot by tier and role: inside the band, in its post's style, bare of hat and cape", () => {
   require('./helpers/sdk-core.cjs');
-  const { scripts } = require('../plugins/scriptbots/scripts/MinigameScripts.plugin');
-  const { getKit, kitCombatLevel, kitStyle } = require('../plugins/scriptbots/scripts/pvp/PvpKits.ScriptBots');
-  const { getPvpProfile } = require('../plugins/scriptbots/scripts/pvp/PvpAssignment.ScriptBots');
+  const { scripts } = require('../plugins/player-scripts/scripts/MinigameScripts.plugin');
+  const { getKit, kitCombatLevel, kitStyle } = require('../plugins/player-scripts/scripts/pvp/PvpKits.PlayerScripts');
+  const { getPvpProfile } = require('../plugins/player-scripts/scripts/pvp/PvpAssignment.PlayerScripts');
   const script = scripts.find((entry) => entry.id === 'castle_wars');
   assert.equal(script.minigame, 'castle-wars');
   const bands = { novice: [3, 80], intermediate: [81, 100], veteran: [101, 126] };

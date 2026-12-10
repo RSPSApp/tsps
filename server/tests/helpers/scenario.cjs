@@ -1,4 +1,4 @@
-// Scenario tests: a bot script or SDK code played in a real, headless world, asserted on what the
+// Scenario tests: a player script or SDK code played in a real, headless world, asserted on what the
 // player's client would show (docs/agents/testing.md, "Scenario tests"). Run after `yarn build`.
 //
 //   const { scenario } = require("./helpers/scenario.cjs");
@@ -27,7 +27,7 @@ const { TaskManager } = require(path.join(ROOT, "dist/game/task/TaskManager"));
 const { WeaponInterfaceManager } = require(path.join(ROOT, "dist/game/content/combat/WeaponInterfaceManager"));
 const { PlayerSDK } = require(path.join(ROOT, "plugins/sdk/Sdk.PlayerSdk"));
 const Runner = require(path.join(ROOT, "plugins/sdk/Runner.PlayerSdk"));
-const { planSetup, applySetup } = require(path.join(ROOT, "plugins/scriptbots/AccountSetup.ScriptBots"));
+const { planSetup, applySetup } = require(path.join(ROOT, "plugins/player-scripts/AccountSetup.PlayerScripts"));
 
 const DEFAULT_MAX_TICKS = 500;
 let booted = null;
@@ -67,7 +67,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 /**
  * A fresh player in the world for one test, removed when the test ends.
  * setup: at [x, y, z?], seed (number), name, and any account setup field (skills, inventory,
- * equipment, bank, quests, spellbook… plugins/scriptbots/AccountSetup.ScriptBots.js), applied
+ * equipment, bank, quests, spellbook… plugins/player-scripts/AccountSetup.PlayerScripts.js), applied
  * as a deployment applies it.
  */
 async function scenario(t, setup = {}) {
@@ -167,7 +167,7 @@ async function scenario(t, setup = {}) {
       });
       return drive(execution, options);
     },
-    /** Run a registered bot script with parameters. */
+    /** Run a registered player script with parameters. */
     runScript(id, params = {}, options = {}) {
       const event = { username, id, params };
       PM.emitCustomEvent("sdk:run-script", event);

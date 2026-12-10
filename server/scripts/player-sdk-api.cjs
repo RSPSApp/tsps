@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes plugins/sdk/API.md, the player SDK's method reference, from the source of its two
-// layers (BotActions.PlayerSdk.js, Sdk.PlayerSdk.js) and the bot-only sdk.server (Server.PlayerSdk.js): every public method, its signature and
+// layers (PlayerActions.PlayerSdk.js, Sdk.PlayerSdk.js) and the bot-only sdk.server (Server.PlayerSdk.js): every public method, its signature and
 // the comment above it, grouped by the sections the source marks. rs-sdk keeps its API.md the same
 // way. `--check` fails when the file is out of date (tests/player-sdk-api.test.cjs runs it).
 //
@@ -14,12 +14,12 @@ const path = require("node:path");
 const SDK = path.join(__dirname, "..", "plugins", "sdk");
 const OUT = path.join(SDK, "API.md");
 const LAYERS = [
-  { file: "BotActions.PlayerSdk.js", title: "bot: BotActions (whole actions)", className: "BotActions" },
+  { file: "PlayerActions.PlayerSdk.js", title: "bot: PlayerActions (whole actions)", className: "PlayerActions" },
   { file: "Sdk.PlayerSdk.js", title: "sdk: PlayerSDK (reads, single clicks, waits)", className: "PlayerSDK" },
   {
     file: "Server.PlayerSdk.js", title: "sdk.server: server facts and actions (bot-only)", className: "BotServer",
     intro: [
-      "Only a bot script's SDK has `sdk.server` (the bot-script runtime grants it). The MCP player tools,",
+      "Only a player script's SDK has `sdk.server` (the bot-script runtime grants it). The MCP player tools,",
       "`execute_code` and sandboxed code get a client's SDK, where reading `sdk.server` throws.",
       "Reads take any player or NPC; actions that change the game are a bot's own account setup",
       "(a kit, a spawn). Everything a bot does in the game still goes through `sdk.send*` clicks.",

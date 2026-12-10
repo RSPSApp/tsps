@@ -6,14 +6,14 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 const { startTurnScript, scriptAction } = require("../plugins/sdk/ScriptRuntime.PlayerSdk");
-const { defineBotScript } = require("../plugins/sdk/Script.PlayerSdk");
+const { definePlayerScript } = require("../plugins/sdk/Script.PlayerSdk");
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 let n = 0;
 const createSdk = ({ execution, immediate }) => ({ sdk: { immediate, execution }, bot: {} });
 
 function script(extra) {
-  return defineBotScript({ id: `turn_${++n}`, name: "Turn test", params: { stopAt: { type: "number", default: 3 } }, ...extra });
+  return definePlayerScript({ id: `turn_${++n}`, name: "Turn test", params: { stopAt: { type: "number", default: 3 } }, ...extra });
 }
 
 test("a turn runs the tick at once, inside the caller, with an immediate SDK", async () => {
@@ -73,7 +73,7 @@ test("as a routine's Brain action, a tick script turns on every update; fixed pa
   const seen = [];
   const s = script({ tick: (ctx) => { seen.push([ctx.turn, ctx.params.stopAt]); return undefined; } });
   const action = scriptAction(s, createSdk, { params: { stopAt: 9 } });
-  const attributes = new Map([["bot-scripts:params", { stopAt: 1 }]]);
+  const attributes = new Map([["player-scripts:params", { stopAt: 1 }]]);
   const player = {
     getUsername: () => `routine${n}`, getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getLocation: () => ({ getX: () => 1, getY: () => 1, getZ: () => 0 }), getInventory: () => ({ getItems: () => [] }),

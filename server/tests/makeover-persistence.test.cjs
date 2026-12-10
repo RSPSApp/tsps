@@ -46,7 +46,7 @@ test('female defaults and newly spawned bots never wear a torso kit as their jaw
   Math.random = () => 0.75;
   try {
     const world = Object.create(core, { World: { value: { getPlayerByName: () => null, getAddPlayerQueue: () => queue } } });
-    const bot = require('../plugins/scriptbots/Spawn.ScriptBots').spawnBot(world, 'jawcheck', { x: 3090, y: 3530 }, { persistent: false });
+    const bot = require('../plugins/player-scripts/Spawn.PlayerScripts').spawnBot(world, 'jawcheck', { x: 3090, y: 3530 }, { persistent: false });
     assert.equal(bot.getAppearance().getLook()[core.Appearance.GENDER], 1);
     assert.equal(bot.getAppearance().getLook()[core.Appearance.BEARD], -1);
     assert.equal(queue[0], bot);

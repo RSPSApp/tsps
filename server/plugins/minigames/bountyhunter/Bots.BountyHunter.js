@@ -1,9 +1,9 @@
 "use strict";
 
 /**
- * Bounty Hunter bots populate the crater when a real player enters the lobby. They are ScriptBots
- * bots on the `bounty_hunter` bot script (so ::sbots, the agent MCP and the panel show and stop
- * them, and can deploy more): they fight on the ScriptBots PvP engine, as its PvP bots do in the
+ * Bounty Hunter bots populate the crater when a real player enters the lobby. They are PlayerScripts
+ * bots on the `bounty_hunter` player script (so ::sbots, the agent MCP and the panel show and stop
+ * them, and can deploy more): they fight on the PlayerScripts PvP engine, as its PvP bots do in the
  * Wilderness (specs, switches, prayers, freezes, eating, retaliation). This unit decides what
  * Bounty Hunter needs on top, and each bot's script does it with clicks:
  *
@@ -17,7 +17,7 @@
 
 const Entry = require("./Entry.BountyHunter");
 const Coffer = require("./Coffer.BountyHunter");
-const Minigames = require("../common/ScriptBots.Minigames");
+const Minigames = require("../common/PlayerScripts.Minigames");
 const { isFoodItem } = require("../../items/Food.plugin");
 
 const SCRIPT = "bounty_hunter";
@@ -320,7 +320,7 @@ module.exports = function attachBots(pluginApi, state) {
   api.onCustomEvent("bounty-hunter:entered-lobby", populate);
   api.onCustomEvent("bounty-hunter:target-assigned", huntTarget);
   api.onCustomEvent("bounty-hunter:target-cleared", dropTarget);
-  api.onCustomEvent("script-bots:pvp-defensive-action", defensiveAction);
+  api.onCustomEvent("player-scripts:pvp-defensive-action", defensiveAction);
   Minigames.onBotTurn(api, GAME, decide);
   api.onPlayerBeforeDeath(clearRetreat);
   api.onPlayerLogout(forgetBot);

@@ -12,7 +12,7 @@
  *              with an empty weapon slot, carry it home and score at the team's own stand;
  *   guard    - climb to the team's own stand, kill intruders around it and hold the post.
  *
- * The bots are ScriptBots bots on the `castle_wars` script. Each turn the script asks
+ * The bots are PlayerScripts bots on the `castle_wars` script. Each turn the script asks
  * `castle-wars:bot-turn` and `decide` answers with the clicks to make (walk, click an object,
  * Attack, use an item): the tree below only chooses them. The game still deals what a game deals
  * (the team's hood and cloak, the arena supplies, the practice bots' gear and tools).
@@ -25,7 +25,7 @@
 
 const { ActionNode, BotController, SelectorNode } = require("../../../src/main/typescript/elvarg/game/bot/BehaviorTree");
 const { PlayerRights } = require("../../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
-const Minigames = require("../common/ScriptBots.Minigames");
+const Minigames = require("../common/PlayerScripts.Minigames");
 const FoodPlugin = require("../../items/Food.plugin");
 
 

@@ -6,7 +6,7 @@ Server.installProductionPathResolver();
 const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
 const { Skill } = require('../dist/game/model/Skill');
 const { CombatType } = require('../dist/game/content/combat/CombatType');
-const Chatter = require('../plugins/scriptbots/scripts/pvp/PvpChatter.ScriptBots');
+const Chatter = require('../plugins/player-scripts/scripts/pvp/PvpChatter.PlayerScripts');
 
 test('getRandomLine selects from the requested category, including every RNG fallback', t => {
   let roll = 0;
@@ -593,7 +593,7 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const { Player } = require('../dist/game/entity/impl/player/Player');
     const { Location } = require('../dist/game/model/Location');
     const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
-    const { AvengeOpponentPolicy } = require('../plugins/scriptbots/scripts/pvp/AvengeOpponentPolicy.ScriptBots');
+    const { AvengeOpponentPolicy } = require('../plugins/player-scripts/scripts/pvp/AvengeOpponentPolicy.PlayerScripts');
     const player = (username, bot = false, x = 3200) => {
       const who = new Player(null, new Location(x, 3600, 0));
       who.setUsername(username); who.setPlayerBot(bot); who.setRegistered(true);

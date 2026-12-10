@@ -26,7 +26,7 @@ function rows(api, actor, state) {
     return rows;
   }
   if (!event.allowed || event.error || !event.handled) {
-    add("unavailable", "Bot spawning unavailable", "", event.error ?? "Enable ScriptBots to spawn bots.", "");
+    add("unavailable", "Bot spawning unavailable", "", event.error ?? "Enable PlayerScripts to spawn bots.", "");
     return rows;
   }
   for (const [kind, name] of [["activity", "Bots and activities"], ["routine", "Routines"]]) {

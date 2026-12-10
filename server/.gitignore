@@ -32,9 +32,9 @@ caches/
 Function
 Server
 
-# ScriptBots' saved plans and the Living World's accounts (plugins/scriptbots).
-data/saves/script-bots-plans.json
-data/saves/script-bots-plans.json.tmp
+# PlayerScripts' saved plans and the Living World's accounts (plugins/player-scripts).
+data/saves/player-scripts-plans.json
+data/saves/player-scripts-plans.json.tmp
 data/saves/living-world.json
 data/saves/living-world.json.tmp
 # The player SDK's rebuilt object index (plugins/sdk/ObjectIndex.PlayerSdk.js); the tracked

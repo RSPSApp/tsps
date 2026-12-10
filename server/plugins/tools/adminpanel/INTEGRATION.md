@@ -78,8 +78,8 @@ The six visible tabs are Players, Teleports, Player editor, Cheats, Spawn and Bo
 Players selects a shared target; Edit player enters the combined editor. Its
 sections are Skills, Quests, Staff, Inventory, Equipment, Bank and Character.
 Character owns the four spellbooks and permanent prayer unlocks. Bots uses the
-private `admin:bots` and `admin:bot-controls` events, answered by ScriptBots
-(`plugins/scriptbots/AdminPanel.ScriptBots.js`): the bot scripts are its launchers, a
+private `admin:bots` and `admin:bot-controls` events, answered by PlayerScripts
+(`plugins/player-scripts/AdminPanel.PlayerScripts.js`): the player scripts are its launchers, a
 spawn logs bots in on one with its default parameters (where the admin stands or in
 Lumbridge), and Active bots can pause a bot or set it following the admin. `::bots`
 opens the Bots tab; `::sbot` and `::sbots` set a script's parameters and do the rest.

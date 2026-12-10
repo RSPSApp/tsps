@@ -20,7 +20,7 @@ const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
 const { NpcIdentifiers } = require("../../src/main/typescript/elvarg/util/NpcIdentifiers");
 const { ObjectIdentifiers } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
-const Minigames = require("./common/ScriptBots.Minigames");
+const Minigames = require("./common/PlayerScripts.Minigames");
 const Bots = require("./pestcontrol/Bots.PestControl");
 const Rewards = require("./pestcontrol/Rewards.PestControl");
 const VoidSeal = require("./pestcontrol/VoidSeal.PestControl");
@@ -431,7 +431,7 @@ function gateGroupKey(location) {
   return null;
 }
 
-/** A bot leaves by logging out: Pest Control's bots are ScriptBots bots (the pest_control script). */
+/** A bot leaves by logging out: Pest Control's bots are PlayerScripts bots (the pest_control script). */
 function logoutBot(player) {
   if (pluginApi && Minigames.removeBot(pluginApi, player.getUsername())) return;
   player.getForcedLogoutTimer().start(0);
@@ -1160,7 +1160,7 @@ function createPestControl(api) {
   AreaManager.areas.push(...[...stateByBoat.values()].map((state) => state.area), outpostArea);
 
   /**
-   * A ScriptBots bot on the pest_control script, kitted for the boat's combat level (its kit goes
+   * A PlayerScripts bot on the pest_control script, kitted for the boat's combat level (its kit goes
    * on at its first turn, so it always meets the lander's level).
    */
   function spawnLanderBot(state) {

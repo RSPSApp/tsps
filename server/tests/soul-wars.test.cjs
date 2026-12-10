@@ -852,7 +852,7 @@ test("a bot's turn is its clicks: decide answers with orders and makes none itse
     Bots.engine.walk = walk;
   }
   assert.equal(Bots.SCRIPT, 'soul_wars');
-  const script = require('../plugins/scriptbots/scripts/MinigameScripts.plugin').scripts.find((entry) => entry.id === 'soul_wars');
+  const script = require('../plugins/player-scripts/scripts/MinigameScripts.plugin').scripts.find((entry) => entry.id === 'soul_wars');
   assert.equal(script.minigame, 'soul-wars');
 });
 

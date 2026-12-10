@@ -63,9 +63,11 @@ start to completion through the agent MCP.
 - **ours** The lancer's spawn tile (2277,4314) and continuing the summon cycle after the third
   summon are not in the capture (the recorded kill ended first). Climbing down at contact 100
   goes straight into a fight copy at the landing; at 110 the real-map Osman is used.
-- **not done** Poison and venom immunity: the Wiki says the scarab is immune, but the generated
-  `monsters-complete` data says it is not, and that needs an osrsreboxed-db fix. Also not done: the
-  Wiki's mystical poison when out of melee range, the darkness overlay, `bcs_excavation_status`
+- **fixed** The cavern's Climb-up ladder (20286) did nothing inside the fight copy: LocTeleports
+  keys it by its real tile, so a player at contact 100-120 could only leave by teleport or death.
+  The quest now ends the copy and climbs to 2116,4364,2 (`contact-cavern-ladder` covers it;
+  found in review). No recording climbs out of the copy; the landing is the real ladder's.
+- **not done** The Wiki's mystical poison when out of melee range, the darkness overlay, `bcs_excavation_status`
   (13843), the `cws_warning_2` counter and `finished_cutscene` (3285). The dummy 798 becomes 797
   by a remove and spawn, not a transform packet.
 

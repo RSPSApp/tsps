@@ -690,6 +690,18 @@ function createContactScenes(api, ctx) {
     Scenes.cancel(player);
   }
 
+  /**
+   * The cavern's Climb-up ladder (20286) inside the fight copy: the copy goes (and the fight with it)
+   * so its caller can climb to the real landing. LocTeleports keys the ladder by its real tile, so the
+   * copy's ladder is the quest's to handle. False when the player is not in the fight copy.
+   */
+  function leaveCavern(player) {
+    const state = playing.get(player);
+    if (state?.kind !== "cavern" || !state.fight || !state.scene) return false;
+    Scenes.end(player, false);
+    return true;
+  }
+
   /** Where `mobile` stands in source coordinates (a copy's tile stands for its real one). */
   function sourceOf(mobile) {
     return mobile?.getLocation ? Scenes.toSource(mobile) : null;
@@ -706,7 +718,7 @@ function createContactScenes(api, ctx) {
   }
 
   return {
-    playBridge, playSpy, playCavern, startFight, enterFight, bossDied, kerisTile, osmanLeaves, handleLine, protect, loggedOut, sourceOf,
+    playBridge, playSpy, playCavern, startFight, enterFight, bossDied, kerisTile, leaveCavern, osmanLeaves, handleLine, protect, loggedOut, sourceOf,
     isPlaying: (player) => playing.has(player),
     inFight: (player) => !!playing.get(player)?.fight,
     VARBIT, CAVERN,

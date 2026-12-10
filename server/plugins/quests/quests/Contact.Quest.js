@@ -167,6 +167,7 @@ module.exports = function registerContactQuest(api) {
   const TEMPLE_LADDER_ID = 20275; // Temple of the Lesser Gods -> bank cellar
   const CELLAR_TRAPDOOR_ID = 20340; // bank cellar -> Sophanem dungeon
   const BOSS_LADDER_ID = 20287; // chasm climb-down beside the Giant Scarab
+  const CAVERN_LADDER_ID = 20286; // the Giant Scarab cavern's Climb-up, back to the chasm
   const KALEEF_BODY_MULTI_ID = 44597; // cache multi -> 44046 "Body" (Search)
 
   // ==========================================================================
@@ -205,6 +206,7 @@ module.exports = function registerContactQuest(api) {
   const CELLAR_LANDING = new Location(2765, 5131, 0);
   const MAZE_ENTRY = new Location(2166, 4409, 2); // captured trapdoor landing
   const BOSS_LANDING = new Location(2297, 4298, 0); // captured boss-ladder landing
+  const CAVERN_LADDER_LANDING = new Location(2116, 4364, 2); // loc-teleports contact_boss_ug_ladder
   const MAISA_SPAWN = new Location(2258, 4317, 0); // Quest Helper west side of the chasm
   const OSMAN_SPAWN = new Location(2278, 4314, 0); // capture 106029 tick 2542, the post-battle Osman
   const DUNGEON = { minX: 2100, maxX: 2500, minY: 4200, maxY: 4500 };
@@ -887,7 +889,22 @@ module.exports = function registerContactQuest(api) {
     if (request.objectId === BOSS_LADDER_ID) {
       request.handled = true;
       useBossLadder(request.player);
+      return;
     }
+    if (request.objectId === CAVERN_LADDER_ID && useCavernLadder(request.player)) request.handled = true;
+  }
+
+  /**
+   * Climb-up inside the fight copy: the climb, then out of the copy to the real landing a tick later
+   * (the real map's ladder is LocTeleports': anim at once, the move a tick later). Leaving before Osman
+   * goes keeps contact 110; the next descent finds him on the real map (ensureDungeonOsman).
+   */
+  function useCavernLadder(player) {
+    if (!scenes.inFight(player)) return false;
+    climb(player, () => {
+      if (scenes.leaveCavern(player)) teleport(player, CAVERN_LADDER_LANDING);
+    });
+    return true;
   }
 
   function useTempleLadder(player) {
@@ -955,6 +972,10 @@ module.exports = function registerContactQuest(api) {
   }
 
   function handleObjectInteraction(event) {
+    if (event.objectId === CAVERN_LADDER_ID && !event.handled && event.player) {
+      if (useCavernLadder(event.player)) event.handled = true;
+      return;
+    }
     if (event.objectId !== KALEEF_BODY_MULTI_ID) return;
     const { player } = event;
     event.handled = true;

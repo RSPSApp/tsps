@@ -4,7 +4,9 @@
 // - in the lobby it clicks the Guthix portal (or its team's) and answers what the game asks; the
 //   game puts it in a waiting room and, at the start, in its team's spawn room;
 // - its team is the cloak it wears (the game hands it out); in the game it walks its role's route
-//   (data/CastleWarsRoutes: walks, the climbs, its barrier, the doors, the stepping stones):
+//   (data/CastleWarsRoutes: walks, the climbs, its barrier, the doors, the stepping stones);
+//   `doorman` ("hodor", one a team) walks out through its own large door, holds the post outside it,
+//   fights whoever comes for the gate and shuts the door once no teammate is in the doorway;
 //   `flag` runs to the enemy standard, takes it and carries it home to score at its own stand;
 //   `attacker` storms the enemy's large door (attacking it while it stands), raids the flag room
 //   and takes the standard as a runner does; `guard` holds its own stand and fights intruders;
@@ -32,9 +34,12 @@ const TEAMS = {
   },
 };
 const ENEMY = { saradomin: "zamorak", zamorak: "saradomin" };
-const ROLES = ["attacker", "flag", "guard"];
+const ROLES = ["attacker", "flag", "guard", "doorman"];
 const ROLE_MIX = ["attacker", "attacker", "flag", "attacker", "guard", "flag"];
-const ENGAGE = { attacker: 4, flag: 3, guard: 10 };
+const ENGAGE = { attacker: 4, flag: 3, guard: 10, doorman: 7 };
+// The doorman chases no further than this from his post, and shuts the door with no teammate this close to it.
+const DOORMAN_LEASH = 10;
+const DOORWAY_CLEAR = 2;
 const GUARD_HOLD = 3;
 const CLICK_EVERY_MS = 1200;
 const STUCK_MS = 10000;
@@ -60,9 +65,57 @@ function hash(text) {
   return value;
 }
 
+/** A player's team, from the cloak the game gave it (any player's worn items show). */
+function teamOfPlayer(sdk, handle) {
+  const cloak = sdk.server.equipment(handle)?.[sdk.data.slots.cape]?.id ?? -1;
+  return Object.keys(TEAMS).find((team) => TEAMS[team].cloak === cloak) ?? null;
+}
+
+/** Its teammates in view (other players in its team's cloak). */
+function teammates(ctx, team) {
+  const S = ctx.sdk.server;
+  return M.playersAround(S, S.self()).filter((other) => teamOfPlayer(ctx.sdk, other) === team);
+}
+
+/**
+ * Its role: the one asked for, else one per team is the doorman (the bot whose name hashes lowest
+ * among the team's bots it sees, so the team agrees without talking), else by its name. Chosen once a game.
+ */
 function roleOf(ctx) {
   if (ROLES.includes(ctx.params.role)) return ctx.params.role;
-  return ROLE_MIX[hash(ctx.sdk.server.name(ctx.sdk.server.self())) % ROLE_MIX.length];
+  const S = ctx.sdk.server;
+  const memo = ctx.minigame?.memo ?? {};
+  if (memo.role) return memo.role;
+  const mine = hash(S.name(S.self()));
+  const byName = ROLE_MIX[mine % ROLE_MIX.length];
+  if (!memo.team) return byName;
+  // Decided once it sees its teammates (they spawn together): with none in sight yet, ask again next turn.
+  const bots = teammates(ctx, memo.team).filter((other) => S.isBot(other));
+  if (!bots.length) return byName;
+  return (memo.role = bots.every((other) => mine < hash(S.name(other))) ? "doorman" : byName);
+}
+
+/**
+ * The doorman's turn: out to his post, a fight near the gate, and the door shut behind the team (its
+ * Close option, once no teammate stands in or by the doorway).
+ */
+function doorman(ctx, here, nowMs) {
+  const { sdk } = ctx;
+  const memo = ctx.minigame.memo;
+  const { post, doorway } = ROUTES[memo.team].doorman;
+  const [px, py, pz] = post;
+  // Outside, or on the doorway itself (where a Close click walks him): not back in the castle.
+  const outside = here.z === pz && [0, Math.sign(py - doorway[0][1])].includes(Math.sign(here.y - doorway[0][1]));
+  if (!outside) return followRoute(ctx, "doormanOut", ROUTES[memo.team].doormanOut, here, nowMs) ?? { do: "walk", x: px, y: py };
+  const enemy = enemyNear(ctx, here, ENGAGE.doorman);
+  if (enemy && M.tileDistance(ctx.sdk.server.location(enemy), { x: px, y: py }) <= DOORMAN_LEASH) return { do: "fight", target: enemy, holdMs: HOLD_MS };
+  const open = doorway.map(([x, y]) => locOn(sdk, [x, y, pz], { option: /^Close$/i, reach: 1 })).find(Boolean);
+  const inTheWay = teammates(ctx, memo.team).some((other) => {
+    const at = ctx.sdk.server.location(other);
+    return at.z === pz && doorway.some(([x, y]) => M.tileDistance(at, { x, y }) <= DOORWAY_CLEAR);
+  });
+  if (open && !inTheWay) return click(memo, nowMs, { do: "object", id: open.id, x: open.x, y: open.y, z: pz, option: "Close" });
+  return here.x === px && here.y === py ? { do: "wait" } : { do: "walk", x: px, y: py, retryMs: 1800 };
 }
 
 /** A loc the client shows on a tile, by id (or any, with `option` among its options). */
@@ -244,6 +297,7 @@ function game(ctx, here, nowMs) {
   const role = roleOf(ctx);
   const foe = M.fightingWith(S, self);
   if (foe && S.isPlayer(foe)) return { do: "fight", target: foe, holdMs: HOLD_MS };
+  if (role === "doorman") return doorman(ctx, here, nowMs);
   const enemy = enemyNear(ctx, here, ENGAGE[role] ?? 4);
   if (enemy) return { do: "fight", target: enemy, holdMs: HOLD_MS };
   if (role === "guard") {
@@ -293,7 +347,7 @@ function play(ctx, nowMs) {
   const here = S.location(self);
   const team = teamOf(sdk);
   if (team && inGame(here)) {
-    if (!memo.played) Object.assign(memo, { played: true, team, route: null, raiding: false, stones: null });
+    if (!memo.played) Object.assign(memo, { played: true, team, route: null, raiding: false, stones: null, role: null });
     memo.team = team;
     return game(ctx, here, nowMs);
   }
@@ -357,11 +411,13 @@ const castleWars = M.defineMinigameScript({
     const { data } = ctx.sdk;
     kit.inventory = (kit.inventory ?? []).filter((entry) => !data.isFood(entry?.id));
   },
-  defensive(ctx, request) {
-    return inGame(ctx.sdk.server.location(request.player)) ? { handled: false, status: "running" } : null;
+  // No food goes in (the portal refuses it), so running out is no reason to retreat: in the lobby,
+  // the waiting rooms or the arena it plays on (a retreat would undo its portal click every turn).
+  defensive() {
+    return { handled: false, status: "running" };
   },
   play,
   fill,
 });
 
-module.exports = { castleWars, TEAMS, _test: { play, fill, followRoute, teamOf, roleOf, resume } };
+module.exports = { castleWars, TEAMS, _test: { play, fill, followRoute, teamOf, roleOf, resume, doorman } };

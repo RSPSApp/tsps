@@ -14,7 +14,25 @@ let game;
 let core;
 let data;
 
+/**
+ * Players sent to a team who are not in its waiting room yet (they arrive on their next move): they
+ * count for it, so players joining on the same tick are balanced too rather than all landing on one team.
+ */
+const joining = new Map();
+const JOINING_MS = 5000;
+
+function queueCountsWithJoining() {
+  const counts = game.queueCounts();
+  const now = Date.now();
+  for (const [player, { teamId, at }] of joining) {
+    if (now - at > JOINING_MS || player.isRegistered?.() !== true || game.waitingAreas[teamId].getPlayers().includes(player)) joining.delete(player);
+    else counts[teamId] += 1;
+  }
+  return counts;
+}
+
 function moveToWaitingRoom(player, teamId) {
+  joining.set(player, { teamId, at: Date.now() });
   game.setTeamId(player, teamId);
   player.sendMessage(`You have been added to the ${game.getTeamData(teamId).name} team.`);
   player.smartMove(game.getTeamData(teamId).waitingRoom, 8);
@@ -68,7 +86,7 @@ function joinWaitingRoom(player, requestedTeam, portalGod = requestedTeam ?? "gu
     return;
   }
 
-  const counts = game.queueCounts();
+  const counts = queueCountsWithJoining();
   // Lanthus' practice settings belong to the match "Join practice" started: a join into an empty lobby starts a new
   // match, practice only when it came from that option.
   if (counts[data.TEAM.SARADOMIN] === 0 && counts[data.TEAM.ZAMORAK] === 0) game.practice = practice === true;

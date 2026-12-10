@@ -231,6 +231,9 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
       const nowMs = ctx.nowMs ?? Date.now();
       // Its own upkeep first (eating when hit, boosts): the turn goes to that when it acts.
       const { player, state } = ctx.minigame;
+      // Its kit (and the levels that go with it) on before anything else: in the lobby, as a player
+      // gears up before a game, not first at its first fight.
+      if (state?.pvp?.loadoutPending && pvpRuntime().controller.ensureLoadout(player, state)) return undefined;
       if (pvpRuntime().controller.tickSupport({ player, state, nowMs })?.skip === true) return undefined;
       hook(ctx);
       const answer = play(ctx, nowMs);
@@ -277,7 +280,8 @@ function engagedElsewhere(S, other, self) {
 /** The players the bot's client shows, in its instance, standing. */
 function playersAround(S, self) {
   const mine = S.instance(self);
-  return S.localPlayers(self).filter((other) => other !== self && S.instance(other) === mine && alive(S, other));
+  // The world's nearby players: a bot has no client, so its client-side local player list stays empty.
+  return S.nearbyPlayers(self).filter((other) => other !== self && S.instance(other) === mine && alive(S, other));
 }
 
 /** A walk order `step` tiles at most from `from` towards `to`. */

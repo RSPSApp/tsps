@@ -277,9 +277,10 @@ const soulWars = M.defineMinigameScript({
     };
     kit.inventory = (kit.inventory ?? []).filter((entry) => !consumable(entry));
   },
-  // In the arena there is no teleport out: the engine never retreats.
-  defensive(ctx, request) {
-    return ctx.sdk.server.instance(request.player) != null ? { handled: false, status: "running" } : null;
+  // No food goes in, and in the arena there is no teleport out: the engine never retreats (in the
+  // lobby a retreat would undo its queueing every turn).
+  defensive() {
+    return { handled: false, status: "running" };
   },
   play,
   fill,

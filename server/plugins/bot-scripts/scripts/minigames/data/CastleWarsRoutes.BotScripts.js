@@ -59,6 +59,9 @@ const ROUTES = {
     guardUp: saraGuardUp,
     descent: saraDescent,
     enemyDoor: { approach: [2371, 3118, 0], leaves: [[ID.LARGE_DOOR_ZAM[0], 2373, 3119, 0], [ID.LARGE_DOOR_ZAM[1], 2372, 3119, 0]] },
+    // The doorman: out through the team's own large door to a post just outside it, and the doorway's tiles.
+    doormanOut: [...saraThroughOwnDoor, walk(2426, 3089, 0)],
+    doorman: { post: [2426, 3089, 0], doorway: [[2426, 3088], [2427, 3088]] },
   },
   zamorak: {
     flagOut: [
@@ -80,6 +83,8 @@ const ROUTES = {
     guardUp: zamGuardUp,
     descent: zamDescent,
     enemyDoor: { approach: [2428, 3089, 0], leaves: [[ID.LARGE_DOOR_SARA[0], 2426, 3088, 0], [ID.LARGE_DOOR_SARA[1], 2427, 3088, 0]] },
+    doormanOut: [...zamThroughOwnDoor, walk(2372, 3118, 0)],
+    doorman: { post: [2372, 3118, 0], doorway: [[2373, 3119], [2372, 3119]] },
   },
 };
 

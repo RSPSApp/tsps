@@ -8052,7 +8052,8 @@
             "No plugin exists yet; a mostly single-NPC dialogue chain, so model it on server/plugins/quests/quests/RuneMysteries.Quest.js plus the variant selector in KnightsSword.plugin.js.",
             "The 'The Ascent of Arceuus' page in npc-dialogues.json carries 19 variants ('a-death-talking-to-mori'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "Phase prefixes in the dump ('a-death', ...) make good journal boundaries.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests)."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests).",
+            "2026-12-10, Refs #5158 item 4: Tower of Magic lower/upper stairs select their existing single map-derived climb direction without the redundant Up/Down prompt. Revision-242 cache objects/gameval lower/upper identities and original selected-route native controls pin the route; server/tests/climb-links.test.cjs exercises all four actual objects through ClientConnection/World, duplicate clicks, busy refusal and an unrelated ladder prompt. See docs/quests/the-ascent-of-arceuus/README.md. Existing task statuses unchanged; other issue reports and full retail/rendered quest parity remain separate."
           ],
           "taskDetails": [
             {

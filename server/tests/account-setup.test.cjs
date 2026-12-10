@@ -67,3 +67,48 @@ test("a setup that cannot be applied whole is refused before anything changes", 
   assert.equal(player.getSkillManager().getMaxLevel(core.Skill.MINING), before);
   assert.ok(planSetup({ inventory: Array.from({ length: 28 }, () => "Logs") }, core));
 });
+
+test("a setup sets boosts, noted items, energy, run, auto-retaliate, skull and plugin attributes", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218] });
+  const { core, player } = s;
+  const plan = applySetup(player, {
+    skills: { strength: 99 },
+    boosts: { strength: 118 },
+    inventory: [{ item: "Lobster", amount: 50, noted: true }],
+    specialEnergy: 50, running: true, autoRetaliate: false, skull: "white",
+    attributes: { "agent-test:flag": true },
+    replace: "all",
+  }, core);
+  const skills = player.getSkillManager();
+  assert.equal(skills.getMaxLevel(core.Skill.STRENGTH), 99);
+  assert.equal(skills.getCurrentLevel(core.Skill.STRENGTH), 118);
+  const lobster = player.getInventory().getItems().find((item) => item?.getId() > 0);
+  assert.equal(lobster.getAmount(), 50);
+  assert.equal(lobster.getDefinition().isNoted?.() ?? lobster.getDefinition().noted, true);
+  assert.equal(player.getSpecialPercentage(), 50);
+  assert.equal(player.isRunningReturn(), true);
+  assert.equal(player.autoRetaliateReturn(), false);
+  assert.ok(player.getSkullTimer() > 0);
+  assert.equal(player.getAttribute("agent-test:flag"), true);
+  assert.equal(plan.replace.size, 3, '"all" empties inventory, equipment and bank');
+  assert.match(describeSetup(plan), /1 boosts.*1 attributes/);
+  applySetup(player, { skull: false, attributes: { "agent-test:flag": null } }, core);
+  assert.equal(player.getSkullTimer(), 0);
+  assert.equal(player.getAttribute("agent-test:flag") ?? null, null);
+  for (const [setup, error] of [
+    [{ boosts: { strength: 300 } }, /boosts/], [{ skull: "blue" }, /skull/], [{ running: "yes" }, /running/],
+    [{ bank: [{ item: "Lobster", noted: true }] }, /only inventory/], [{ attributes: [1] }, /attributes/],
+  ]) assert.throws(() => planSetup(setup, core), error);
+});
+
+test("set_bot_setup's control works on any online player, not only bots", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218] });
+  const { core, player } = s;
+  const event = { action: "setup", username: player.getUsername(), setup: { location: [3210, 3424, 0], inventory: ["Bronze axe"] } };
+  core.PluginManager.emitCustomEvent("bot-scripts:control", event);
+  assert.equal(event.error, undefined);
+  assert.match(event.result.applied, /1 inventory items.*location 3210,3424,0/);
+  const missing = { action: "setup", username: "nobody-here", setup: {} };
+  core.PluginManager.emitCustomEvent("bot-scripts:control", missing);
+  assert.match(missing.error, /No player named nobody-here/);
+});

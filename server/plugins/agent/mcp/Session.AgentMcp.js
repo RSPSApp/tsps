@@ -11,8 +11,10 @@ module.exports = function registerSessionTools(ctx) {
       password: z.string().min(1).max(64),
       onboarding: z.enum(["skip", "show"]).default("skip")
         .describe("skip: default look/no Ironman setup; an unstarted Tutorial Island ends at the world spawn with no starter kit; skip only a league tutorial at initial stage 0 without rewards or unlocks; progressed tutorials and other UI remain; show: retain onboarding"),
+      setup: z.record(z.any()).optional()
+        .describe("An account setup applied once logged in (the same format as set_bot_setup): location, skills, items, worn items, bank, quests, varbits, attributes ..."),
     },
-    async ({ username, password, onboarding }) => {
+    async ({ username, password, onboarding, setup }) => {
       const { player: p, error } = await core.connectHeadlessClient(username, password);
       if (!p) throw new Error(error);
       await sleepTicks(1);
@@ -24,7 +26,15 @@ module.exports = function registerSessionTools(ctx) {
         // Taken off Tutorial Island: the move is placed on the next tick, and a walk sent before it is dropped.
         if (!p.getLocation().equals(before)) await sleepTicks(1);
       }
-      return { username: p.getUsername(), ...status(find(p.getUsername())) };
+      let applied;
+      if (setup) {
+        const event = { action: "setup", username: p.getUsername(), setup };
+        core.PluginManager.emitCustomEvent("bot-scripts:control", event);
+        if (event.error) throw new Error(`Logged in, but the setup was refused: ${event.error}`);
+        applied = event.result?.applied;
+        if (setup.location) await sleepTicks(1);
+      }
+      return { username: p.getUsername(), ...(applied ? { applied } : {}), ...status(find(p.getUsername())) };
     }
   );
 

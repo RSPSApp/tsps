@@ -350,20 +350,24 @@ any script `prepare`/`enter` hooks (the PvP bots draw their profile and put thei
 **Account setup.** What a bot knows, owns and has done is one plain object
 (`plugins/bot-scripts/AccountSetup.BotScripts.js`), the same wherever it comes from: a
 script's `setup`, a deployment (`deploy_bots`' `setup`, a startup group, a Living World account
-logging in), a change to a bot in the world (`set_bot_setup`, `::bot setup <bot> <json>`) and a
-scenario test's player.
+logging in), a change to any online player where they stand (`set_bot_setup` and `login`'s
+`setup` over the agent MCP, for a bot, a test account or your own player in a client;
+`::bot setup <bot> <json>`) and a scenario test's player.
 
 ```js
 {
   skills:    { woodcutting: 30, attack: { xp: 1_000_000 } },     // level, or exact experience
-  inventory: ["Bronze axe", ["Logs", 5], { item: 995, amount: 1000, slot: 27 }],
+  boosts:    { strength: 118 },                                   // current level above or below the real one
+  inventory: ["Bronze axe", ["Logs", 5], { item: 995, amount: 1000, slot: 27 }, { item: "Lobster", amount: 50, noted: true }],
   equipment: ["Rune scimitar", "Amulet of glory(4)"],            // the slot comes from the item
   bank:      [["Coins", 100000], "Lobster"],
   quests:    { "Cook's Assistant": "complete", "Dragon Slayer I": 3, all: "complete" },
-  spellbook: "ancient", hitpoints: 50, prayer: 43, runEnergy: 100,
-  varps:     { 281: 1000 }, varbits: { 4596: 1 },
+  spellbook: "ancient", hitpoints: 50, prayer: 43, runEnergy: 100, specialEnergy: 100,
+  running: true, autoRetaliate: false, skull: "white",            // skull: "white", "red" or false
+  varps:     { 281: 1000 }, varbits: { 4596: 1, soul_wars_finished_tutorial: 1 },   // ids or cache names
+  attributes: { "warriors-guild:basement-unlocked": true },       // plugin state; null clears a key
   location:  [3222, 3218, 0],                                    // spawn here; moves a bot in the world
-  replace:   ["inventory", "equipment", "bank"],                 // empty these first (default: add)
+  replace:   ["inventory", "equipment", "bank"],                 // or "all"; empty these first (default: add)
 }
 ```
 

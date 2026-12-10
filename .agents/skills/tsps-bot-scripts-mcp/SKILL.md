@@ -29,8 +29,11 @@ Restart the server after every change to a script file or to `plugins/player-sdk
 ## The loop
 
 1. `list_scripts` (add `includeHidden` for helpers) to see what exists; reuse before writing.
-2. Put a test account in the scenario: `command { player, text: "tele x y z" }`, items, levels
-   (or `set_bot_setup` on a bot).
+2. Put a test account in the scenario with one account setup: `login { username, password, setup }`
+   or `set_bot_setup { player, setup }` (any online player: location, skills, boosts, items, worn
+   items, bank, quests, varbits, attributes ...; see testing.md). `command` (`::tele`, `::item`)
+   is fine for what a setup does not cover. To watch, log in to that name in your own client and
+   skip `login`/`logout`: every tool acts on your player.
 3. `execute_code { player, code, params }`: the body of a `run` script (`sdk`, `bot`, `log`,
    `params`, `state`). Poll with `execution_status` and `observe` (a second `execute_code` replaces
    the running one), and take screenshots for what the code cannot read.

@@ -1,29 +1,36 @@
 "use strict";
 
-// A bot's account, as one plain object: what it knows, owns and has done. The same format sets
+// A player's account, as one plain object: what it knows, owns and has done. The same format sets
 // up a bot when it is deployed (::bots, the panel, the agent MCP's deploy_bots, startup presets),
-// changes a bot already in the world (BotControl "setup", set_bot_setup, ::bot setup), is the
-// default a bot script asks for (`setup` in defineBotScript), and starts a scenario test's player
-// (tests/helpers/scenario.cjs), so a test starts from what a real deployment would.
+// changes any online player where they stand (BotControl "setup": the MCP's set_bot_setup and
+// login's setup, ::bot setup), is the default a bot script asks for (`setup` in defineBotScript),
+// and starts a scenario test's player (tests/helpers/scenario.cjs), so a test starts from what a
+// real deployment would.
 //
 //   {
 //     skills:    { woodcutting: 30, attack: { xp: 1_000_000 } },   level, or exact experience
-//     inventory: ["Bronze axe", ["Logs", 5], { item: 995, amount: 1000, slot: 27 }],
+//     inventory: ["Bronze axe", ["Logs", 5], { item: 995, amount: 1000, slot: 27 }, { item: "Lobster", amount: 50, noted: true }],
 //     equipment: ["Rune scimitar", "Amulet of glory(4)"],          the slot comes from the item
 //     bank:      [["Coins", 100000], "Lobster"],
 //     quests:    { "Cook's Assistant": "complete", "Dragon Slayer I": 3, all: "complete" },
 //     spellbook: "ancient" | "lunar" | "arceuus" | "normal",
-//     hitpoints: 50, prayer: 43, runEnergy: 100,
+//     hitpoints: 50, prayer: 43, runEnergy: 100, specialEnergy: 100,   current values
+//     boosts:    { strength: 118, defence: 80 },    current levels above or below the real ones
+//     running: true, autoRetaliate: false,
+//     skull:     "white" | "red" | false,          a 20-minute skull, or none
+//     attributes: { "warriors-guild:basement-unlocked": true },   plugin state; null clears a key
 //     varps:     { 281: 1000 }, varbits: { 4596: 1, soul_wars_finished_tutorial: 1 },   ids or cache names
 //     location:  [3222, 3218, 0] or { x, y, z }     where a deployed bot spawns; moves a bot in the world
-//     replace:   ["inventory", "equipment", "bank"]   empty these first (default: add to them)
+//     replace:   ["inventory", "equipment", "bank"] or "all"   empty these first (default: add to them)
 //   }
 //
 // Items are names or ids. Every part is checked before anything changes: a setup that cannot be
 // applied whole changes nothing.
 
 const ITEM_SECTIONS = ["inventory", "equipment", "bank"];
-const KNOWN = new Set(["skills", "inventory", "equipment", "bank", "quests", "spellbook", "hitpoints", "prayer", "runEnergy", "varps", "varbits", "replace", "location"]);
+const KNOWN = new Set(["skills", "inventory", "equipment", "bank", "quests", "spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy",
+  "boosts", "running", "autoRetaliate", "skull", "attributes", "varps", "varbits", "replace", "location"]);
+const SKULL_SECONDS = 20 * 60;
 
 function itemByName(core, name) {
   const Messages = require("../player-sdk/Messages.PlayerSdk");
@@ -33,12 +40,18 @@ function itemByName(core, name) {
 }
 
 function resolveItem(core, entry, where) {
-  let id; let amount = 1; let slot;
+  let id; let amount = 1; let slot; let noted = false;
   if (Array.isArray(entry)) [id, amount = 1] = entry;
-  else if (entry && typeof entry === "object") ({ amount = 1, slot } = entry), id = entry.item ?? entry.id;
+  else if (entry && typeof entry === "object") ({ amount = 1, slot, noted = false } = entry), id = entry.item ?? entry.id;
   else id = entry;
   if (typeof id === "string") id = /^\d+$/.test(id) ? Number(id) : itemByName(core, id);
   if (!Number.isInteger(id) || id <= 0 || !core.CacheDefinitions.getItem(id)) throw new Error(`${where}: unknown item ${JSON.stringify(entry)}`);
+  if (noted === true) {
+    if (where !== "inventory") throw new Error(`${where}: only inventory items can be noted`);
+    const note = core.ItemDefinition.forId(id).getNoteId?.() ?? -1;
+    if (!(note > 0)) throw new Error(`inventory: item ${id} has no note`);
+    id = note;
+  }
   if (!Number.isInteger(amount) || amount < 1 || amount > 2147483647) throw new Error(`${where}: bad amount for item ${id}`);
   return { id, amount, slot };
 }
@@ -70,7 +83,7 @@ function planSetup(setup, core) {
   if (!setup || typeof setup !== "object" || Array.isArray(setup)) throw new Error("A setup is an object");
   const unknown = Object.keys(setup).filter((key) => !KNOWN.has(key));
   if (unknown.length) throw new Error(`Unknown setup fields: ${unknown.join(", ")}`);
-  const plan = { replace: new Set(setup.replace ?? []) };
+  const plan = { replace: new Set(setup.replace === "all" ? ITEM_SECTIONS : setup.replace ?? []) };
   for (const name of plan.replace) if (!ITEM_SECTIONS.includes(name)) throw new Error(`replace takes ${ITEM_SECTIONS.join(", ")}`);
 
   if (setup.skills) {
@@ -118,10 +131,31 @@ function planSetup(setup, core) {
     if (!book) throw new Error(`No spellbook ${setup.spellbook}`);
     plan.spellbook = book;
   }
-  for (const key of ["hitpoints", "prayer", "runEnergy"]) {
+  for (const key of ["hitpoints", "prayer", "runEnergy", "specialEnergy"]) {
     if (setup[key] === undefined) continue;
-    if (!Number.isInteger(setup[key]) || setup[key] < 0 || setup[key] > (key === "runEnergy" ? 100 : 255)) throw new Error(`${key}: a whole number in range`);
+    if (!Number.isInteger(setup[key]) || setup[key] < 0 || setup[key] > (key === "runEnergy" || key === "specialEnergy" ? 100 : 255)) throw new Error(`${key}: a whole number in range`);
     plan[key] = setup[key];
+  }
+  if (setup.boosts) {
+    plan.boosts = Object.entries(setup.boosts).map(([name, level]) => {
+      const skill = core.Skill[String(name).toUpperCase()];
+      if (!skill) throw new Error(`boosts: no skill ${name}`);
+      if (!Number.isInteger(level) || level < 0 || level > 255) throw new Error(`boosts: ${name} 0-255`);
+      return { skill, level };
+    });
+  }
+  for (const key of ["running", "autoRetaliate"]) {
+    if (setup[key] === undefined) continue;
+    if (typeof setup[key] !== "boolean") throw new Error(`${key}: true or false`);
+    plan[key] = setup[key];
+  }
+  if (setup.skull !== undefined) {
+    if (![false, "white", "red"].includes(setup.skull)) throw new Error('skull: "white", "red" or false');
+    plan.skull = setup.skull;
+  }
+  if (setup.attributes !== undefined) {
+    if (!setup.attributes || typeof setup.attributes !== "object" || Array.isArray(setup.attributes)) throw new Error("attributes: { key: value }");
+    plan.attributes = Object.entries(setup.attributes);
   }
   for (const key of ["varps", "varbits"]) {
     if (!setup[key]) continue;
@@ -180,6 +214,26 @@ function applySetup(player, setup, core) {
   if (plan.hitpoints !== undefined) player.setHitpoints(plan.hitpoints);
   if (plan.prayer !== undefined) skills.setCurrentLevel(core.Skill.PRAYER, plan.prayer, false);
   if (plan.runEnergy !== undefined) player.setRunEnergy(plan.runEnergy);
+  for (const { skill, level } of plan.boosts ?? []) {
+    skills.setCurrentLevel(skill, level, false);
+    if (skill === core.Skill.HITPOINTS) player.setHitpoints?.(level);
+  }
+  if (plan.specialEnergy !== undefined) {
+    player.setSpecialPercentage(plan.specialEnergy);
+    core.CombatSpecial?.updateBar?.(player);
+  }
+  if (plan.running !== undefined) {
+    player.setRunning(plan.running);
+    player.getPacketSender().sendConfig?.(require("../player-sdk/Messages.PlayerSdk").VARP_RUN, plan.running ? 1 : 0);
+    player.getPacketSender().sendRunStatus?.();
+  }
+  if (plan.autoRetaliate !== undefined) {
+    player.setAutoRetaliate(plan.autoRetaliate);
+    player.getPacketSender().sendConfig?.(require("../player-sdk/Messages.PlayerSdk").VARP_AUTO_RETALIATE, plan.autoRetaliate ? 0 : 1);
+  }
+  if (plan.skull === false) player.setSkullTimer(0);
+  else if (plan.skull) core.CombatFactory.skull(player, plan.skull === "red" ? core.SkullType.RED_SKULL : core.SkullType.WHITE_SKULL, SKULL_SECONDS);
+  for (const [key, value] of plan.attributes ?? []) player.setAttribute(key, value);
   for (const [id, value] of plan.varps ?? []) player.getPacketSender().sendConfig(id, value);
   for (const [id, value] of plan.varbits ?? []) player.getPacketSender().sendVarbit(id, value);
   if (plan.location) player.moveTo(new core.Location(plan.location.x, plan.location.y, plan.location.z));
@@ -196,7 +250,9 @@ function describeSetup(plan) {
   for (const section of ITEM_SECTIONS) if (plan[section]) parts.push(`${plan[section].length} ${section} items${plan.replace.has(section) ? " (replaced)" : ""}`);
   if (plan.quests) parts.push(`${plan.quests.length} quests`);
   if (plan.location) parts.push(`location ${plan.location.x},${plan.location.y},${plan.location.z}`);
-  for (const key of ["spellbook", "hitpoints", "prayer", "runEnergy"]) if (plan[key] !== undefined) parts.push(key);
+  for (const key of ["spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy", "running", "autoRetaliate", "skull"]) if (plan[key] !== undefined) parts.push(key);
+  if (plan.boosts) parts.push(`${plan.boosts.length} boosts`);
+  if (plan.attributes) parts.push(`${plan.attributes.length} attributes`);
   for (const key of ["varps", "varbits"]) if (plan[key]) parts.push(`${plan[key].length} ${key}`);
   return parts.join(", ") || "nothing";
 }

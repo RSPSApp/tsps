@@ -114,7 +114,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     async () => control("scripts"),
   );
 
-  const ACCOUNT_SETUP = `Account setup: {"skills":{"woodcutting":30,"attack":{"xp":1000000}}, "inventory":["Bronze axe",["Logs",5],{"item":995,"amount":1000,"slot":27}], "equipment":["Rune scimitar"], "bank":[["Coins",100000]], "quests":{"Cook's Assistant":"complete","Dragon Slayer I":3,"all":"complete"}, "spellbook":"ancient", "hitpoints":50, "prayer":43, "runEnergy":100, "varps":{"281":1000}, "varbits":{"4596":1}, "location":[3222,3218,0], "replace":["inventory","equipment","bank"]}. Items by name or id; quests complete, started, reset or a stage; replace empties a section first (default adds). Checked whole: an invalid setup changes nothing.`;
+  const ACCOUNT_SETUP = `Account setup: {"location":[3222,3218,0], "skills":{"woodcutting":30,"attack":{"xp":1000000}}, "boosts":{"strength":118}, "inventory":["Bronze axe",["Logs",5],{"item":995,"amount":1000,"slot":27},{"item":"Lobster","amount":50,"noted":true}], "equipment":["Rune scimitar"], "bank":[["Coins",100000]], "quests":{"Cook's Assistant":"complete","Dragon Slayer I":3,"all":"complete"}, "spellbook":"ancient", "hitpoints":50, "prayer":43, "runEnergy":100, "specialEnergy":100, "running":true, "autoRetaliate":false, "skull":"white", "varps":{"281":1000}, "varbits":{"soul_wars_finished_tutorial":1}, "attributes":{"warriors-guild:basement-unlocked":true}, "replace":["inventory","equipment","bank"] or "all"}. Items by name or id; quests complete, started, reset or a stage; varps/varbits by id or cache name; skull white, red or false; attributes are plugin state (null clears); replace empties a section first (default adds). Checked whole: an invalid setup changes nothing.`;
   const accountSetup = z.record(z.any());
 
   tool(
@@ -146,7 +146,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "set_bot_setup",
-    `Change a bot's account where it stands: skills, inventory, worn items, bank, quests, spellbook, hitpoints, prayer, run energy, varps and varbits; location moves it. Its script starts again with the new account. ${ACCOUNT_SETUP}`,
+    `Set up any online player's account where they stand, in one call: a bot, a player logged in with login, or your own player in a client. Skills, boosted levels, inventory (also noted), worn items, bank, quests, spellbook, hitpoints, prayer, run and special energy, run and auto-retaliate, skull, varps, varbits and plugin attributes; location teleports. A bot's script starts again with the new account; anyone else just has it. The default way to set up a test. ${ACCOUNT_SETUP}`,
     { player, setup: accountSetup },
     async ({ player: username, setup }) => control("setup", { username, setup }),
   );

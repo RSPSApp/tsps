@@ -7,7 +7,7 @@
 //   list                       every bot with its script, parameters, run and state
 //   scripts                    the scripts bots can run, with their parameters
 //   deploy    script, params, count, location, setup, names     log bots in on a script
-//   setup     username, setup                      change a bot's account: skills, items, bank, quests…
+//   setup     username, setup                      change an online player's account: skills, items, bank, quests…
 //   assign    username, script, params             the bot's script from now on
 //   params    username, params, replace?           change a running script's parameters live
 //   run       username, code|script, params, sandbox, origin, then   a takeover run (below)
@@ -102,12 +102,20 @@ function setParams({ username, params = {}, replace = false }) {
   return describe(entry);
 }
 
-/** Changes a bot's account where it stands; its script starts again so it reads the new account. */
+/**
+ * Changes an online player's account where they stand: a bot (its script starts again so it reads
+ * the new account), a player the agent MCP logged in, or someone playing in a client.
+ */
 function setup({ username, setup: given, restart = true }) {
-  const entry = Host.entryOf(username);
+  let entry = null;
+  try { entry = Host.entryOf(username); } catch { /* not a bot: any online player */ }
+  const player = entry?.player ?? api.core.World.getPlayerByName(String(username ?? ""));
+  if (!player) throw new Error(`No player named ${username} is online`);
   const plan = planSetup(given, api.core);
-  applySetup(entry.player, plan, api.core);
-  if (restart) emit("sdk:stop", { username: entry.player.getUsername(), kind: "restart", message: "New account setup" });
+  applySetup(player, plan, api.core);
+  const at = player.getLocation();
+  if (!entry) return { username: player.getUsername(), at: { x: at.getX(), y: at.getY(), z: at.getZ() }, applied: describeSetup(plan) };
+  if (restart) emit("sdk:stop", { username: player.getUsername(), kind: "restart", message: "New account setup" });
   return { ...describe(entry), applied: describeSetup(plan) };
 }
 

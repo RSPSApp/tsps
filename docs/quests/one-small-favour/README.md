@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-12-10
 tester: agent
 model: claude-opus-5-5
-commit: 10f8d1ec17
+commit: ed66d3547f
 cache: osrs-243
 start: fresh
 travel: travel_to
@@ -19,9 +19,12 @@ come from the Wiki transcript. The dialogue record is osrsreboxed-db PR #202.
 
 ## How the quest plays
 
-**Stages.** Varp 416 (`onesmallfavour`) takes live's values. The quest counts as complete at 280,
-when Yanni's lamps box is continued (t8486: the completion message, jingle 154 and the scroll).
-The cache's end state is 285, which live sets when the second lamp is rubbed (t8529). Saves from
+**Stages.** Varp 416 (`onesmallfavour`) takes live's values. Yanni's lamps box sets 280 when it is
+continued (t8486: the completion message, jingle 154, the scroll and the points). The quest is
+complete at 285, the cache's end state, set when the second lamp is rubbed (t8529). The Wiki has
+the quest green in the list, and King's Ransom and Swan Song startable, only then. At 280, Yanni
+gives back a lamp that was dropped and not used. The Wiki says he does; the wording is ours (the
+finish's box). Saves from
 the earlier plugin's numbering are migrated on login (`one-small-favour:save-version`).
 
 | Stage | Set by | Tick |
@@ -56,6 +59,8 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
 - Brewing Guthix rest after the quest has started but before Sanfew's lesson gives our own
   message. Before the quest, it gives the Wiki's.
 - The start refusal names the requirements in our own words.
+- A hand-out to a full inventory lands on the floor. Live's behaviour isn't recorded.
+- Each gang member counts once toward 215-225; a respawned member killed again adds nothing.
 
 **Not covered.**
 - The quest-rating interface (983) live opens after the scroll. No quest in tsps opens it.
@@ -77,6 +82,10 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
 - **fixed** Petra stopped after one step: the rock pile, back on its tile since t5459, blocked her.
   She now walks to 2617,9836 as live does (t5566-5570).
 - **fixed** The quest list's overview showed no start sentence for the quest.
+- **fixed** (review) An Escape before the last vane part's box left the quest at 180 with every part
+  fitted; 185 now comes with the third fitting. Cromperty took the oxide before the box that sets
+  145. Boosted levels were refused at the start. Paid hand-outs to a full inventory kept the
+  coins and lost the item. The quest counted as complete at 280.
 - **open** The rock pile woken by the first cast is shared by everyone; logging out mid-wake is
   handled in code but has no test and was not probed in game.
 - **open** A herbal tincture dropped and replaced by the Apothecary can be picked up again, so the

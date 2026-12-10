@@ -10,7 +10,7 @@ test('it restocks, walks to the boss, prays, fights and prays off, once per kill
     async waitForTicks() {}, countInventoryItems: () => food, findInventoryItem: () => null,
     server: { self: () => 'me', location: () => ({ x: 1, y: 1, z: 0 }), npcClusters: (kind, names) => { calls.push(['clusters', kind, names]); return [{ x: 2990, y: 3380, z: 0 }]; } },
   };
-  const bot = {
+  const actions = {
     async openBank() { calls.push(['bank']); return { success: true }; },
     async withdrawItem(item, n) { calls.push(['withdraw', String(item), n]); food = n; return { success: true }; },
     async closeBank() {},
@@ -18,7 +18,7 @@ test('it restocks, walks to the boss, prays, fights and prays off, once per kill
     async activatePrayer(p) { calls.push(['pray', p]); return { success: true }; },
     async deactivateAllPrayers() { calls.push(['pray off']); },
   };
-  const ctx = { sdk, bot, state: {}, log() {}, params: Scripts.resolveParams(script, { boss: 'Giant Mole', kills: 2, protect: 'melee' }),
+  const ctx = { sdk, actions, state: {}, log() {}, params: Scripts.resolveParams(script, { boss: 'Giant Mole', kills: 2, protect: 'melee' }),
     runScript: async (id, p) => { calls.push(['fight', id, p.target, p.trips]); } };
   assert.equal(await script.run(ctx), 'stop');
   assert.deepEqual(calls.filter((c) => c[0] === 'fight').map((c) => c.slice(1)), [['train_combat', '^Giant Mole$', 1], ['train_combat', '^Giant Mole$', 1]]);

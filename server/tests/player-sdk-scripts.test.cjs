@@ -21,7 +21,7 @@ function fakeSdk(execution, tick = { now: 0 }) {
     },
   };
 }
-const createSdk = ({ execution }) => ({ sdk: fakeSdk(execution), bot: {} });
+const createSdk = ({ execution }) => ({ sdk: fakeSdk(execution), actions: {} });
 
 test('parameters: defaults, text input and checks', () => {
   const script = Scripts.definePlayerScript(gather);
@@ -61,7 +61,7 @@ test('tasks run the first task whose condition holds, and runScript nests script
     ],
   });
   Scripts.resetScripts([child, parent]);
-  await Scripts.runScript(parent, { sdk: fakeSdk(null), bot: {}, log: () => {}, state: {}, lookup: Scripts.getScript });
+  await Scripts.runScript(parent, { sdk: fakeSdk(null), actions: {}, log: () => {}, state: {}, lookup: Scripts.getScript });
   assert.deepEqual(order, ['child 1', 1, 'child 2', 2]);
   Scripts.resetScripts();
 });
@@ -71,7 +71,7 @@ test('combo runs steps written as text', async () => {
   const step = Scripts.definePlayerScript({ id: 'step', name: 'Step', params: { what: { type: 'string', default: '' } }, async run({ params }) { seen.push(params.what); } });
   const combo = Scripts.collectScripts(() => {}, () => {}).get('combo');
   Scripts.resetScripts([combo, step]);
-  await Scripts.runScript(combo, { sdk: fakeSdk(null), bot: {}, log: () => {}, state: {}, lookup: Scripts.getScript, params: { steps: 'step what=oak_logs; step what=bank', loop: false } });
+  await Scripts.runScript(combo, { sdk: fakeSdk(null), actions: {}, log: () => {}, state: {}, lookup: Scripts.getScript, params: { steps: 'step what=oak_logs; step what=bank', loop: false } });
   assert.deepEqual(seen, ['oak logs', 'bank']);
   Scripts.resetScripts();
 });

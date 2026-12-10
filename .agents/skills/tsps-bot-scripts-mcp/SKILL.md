@@ -43,7 +43,7 @@ Restart the server after every change to a script file or to `plugins/player-sdk
 
 - `execute_code` on a bot replaces its running script; poll with `list_bots`/`observe`, not another
   `execute_code`. A script's log lines disappear when it ends: read `execution_status` before then.
-- `sdk.server.*` is not available in `execute_code`: use `bot.*` and `sdk.*` there, or test the
+- `sdk.server.*` is not available in `execute_code`: use `actions.*` and `sdk.*` there, or test the
   script itself with `run_script`.
 - Searches of nearby objects/NPCs are per plane: a bot upstairs sees nothing on the ground floor.
 - Loc options are not per player: an object you already used still shows its option, so a script

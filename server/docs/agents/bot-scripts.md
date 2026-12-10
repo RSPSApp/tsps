@@ -13,7 +13,7 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 | **BotScripts** | The plugin that hosts them: logs bots in, runs their scripts, plans, `::bots`, the MCP's bot tools | `plugins/bot-scripts` |
 | **Player SDK** | The only API a script may use. Three groups, below | `plugins/player-sdk`, reference in `plugins/player-sdk/API.md` |
 | `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
-| `bot.*` | Whole actions built on `sdk.*`: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }` | `PlayerActions.PlayerSdk.js` |
+| `actions.*` | Whole actions built on `sdk.*`: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }` | `PlayerActions.PlayerSdk.js` |
 | `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot-only: not available to `execute_code` | `Server.PlayerSdk.js` |
 | **Plan** | A named set of deployments that start and stop together | `Plans.BotScripts.js` |
 | **Bot** | A player nobody is logged in as, running a player script | |
@@ -26,7 +26,7 @@ server restart (the server must be running with the agent MCP, see [testing.md](
 ```bash
 scripts/agents/mcp login '{"username":"t1","password":"pw12345"}'
 scripts/agents/mcp command '{"player":"t1","text":"tele 3222 3218 0"}'
-scripts/agents/mcp execute_code '{"player":"t1","params":{"object":"Cabbage","option":"Pick","times":5},"code":"for (let i = 0; i < params.times; i++) { const result = await bot.interactLoc(params.object, params.option); log(result.message); if (!result.success) throw new Error(result.message); } return sdk.getInventory().length;"}'
+scripts/agents/mcp execute_code '{"player":"t1","params":{"object":"Cabbage","option":"Pick","times":5},"code":"for (let i = 0; i < params.times; i++) { const result = await actions.interactLoc(params.object, params.option); log(result.message); if (!result.success) throw new Error(result.message); } return sdk.getInventory().length;"}'
 scripts/agents/mcp execution_status '{"player":"t1"}'
 ```
 
@@ -48,9 +48,9 @@ const useObject = {
     option: { type: "string", label: "Option", default: "Pick" },
     times: { type: "number", label: "How many times", default: 5, min: 1, max: 500 },
   },
-  async run({ sdk, bot, params, log }) {
+  async run({ sdk, actions, params, log }) {
     for (let i = 0; i < params.times; i++) {
-      const result = await bot.interactLoc(params.object, params.option);
+      const result = await actions.interactLoc(params.object, params.option);
       log(result.message);
       if (!result.success) throw new Error(result.message); // a thrown error is reported and the script restarts after a back-off
     }
@@ -89,7 +89,7 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
 
 ## The one rule: a script uses the player SDK and nothing else
 
-> **A script acts and reads only through `bot.*` and `sdk.*` (including `sdk.server.*`), the way a
+> **A script acts and reads only through `actions.*` and `sdk.*` (including `sdk.server.*`), the way a
 > player can.** No core classes, no other plugin, no `api.core`, no server process, no commands, no
 > direct edits to the world. A script file may `require` only other scripts
 > (`plugins/bot-scripts/scripts/...`), the SDK (`plugins/player-sdk/...`) and node builtins.
@@ -97,7 +97,7 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
 
 | Need | Do this | Never this |
 | --- | --- | --- |
-| Walk, click, bank, fight, skill, trade | `bot.*` (check its result) or `sdk.send*` | write to `player` objects, call core handlers |
+| Walk, click, bank, fight, skill, trade | `actions.*` (check its result) or `sdk.send*` | write to `player` objects, call core handlers |
 | Read the world, inventory, skills, nearby NPCs | `sdk.*` reads | `require` core classes, read `api.core` |
 | Server facts a player cannot see (bot-only) | `sdk.server.*` | reach into server state yourself |
 | Items, levels, a start location a player could not make | the script's `setup` (the framework applies it) | spawn/teleport/give inside the script |
@@ -118,7 +118,7 @@ lowest layer that fits:
    message. This is the right home for most gaps, and the reason the SDK is client-based: a
    packet log from a real client shows exactly which message to send (see the RSProx skill below).
 2. **Is it a whole action that is several clicks and waits, which more than one script needs** (go
-   to the bank and deposit; use an item on an object and wait for it)? Add it to `bot.*`
+   to the bank and deposit; use an item on an object and wait for it)? Add it to `actions.*`
    (`PlayerActions.PlayerSdk.js`), built from layer 1 calls, returning `{ success, message }`.
 3. **Is it something no client could know** (where NPCs of a kind are, what a Slayer task includes,
    a game rule)? Add it to `sdk.server.*` (`Server.PlayerSdk.js`). Keep it a question or a bot-only
@@ -127,7 +127,7 @@ lowest layer that fits:
 Then: write the call with a unit test next to the others (`tests/player-sdk-*.test.cjs`), run
 `node scripts/player-sdk-api.cjs` from `server/` to regenerate `plugins/player-sdk/API.md`, use it in the
 script, and run `tests/player-sdk-api.test.cjs`. If the same few lines appear in two scripts,
-that is a `bot.*` action waiting to be written.
+that is a `actions.*` action waiting to be written.
 
 ## Try it with the agent MCP first, then make it a plugin
 
@@ -145,7 +145,7 @@ restart after every script or SDK file change, since the server runs from `dist`
 ## Building a script from an RSProx log
 
 Because the SDK is client-based, a packet log of a real client doing the task is nearly a
-specification: each logged client message maps to an `sdk.send*` click or a `bot.*` action, and the
+specification: each logged client message maps to an `sdk.send*` click or a `actions.*` action, and the
 order and the waits between them are the script's loop. Give the agent the RSProx log and ask for a
 player script; the skill [`.agents/skills/tsps-player-script-from-rsprox`](../../../.agents/skills/tsps-player-script-from-rsprox/SKILL.md)
 walks it through that. The agent MCP skill [`tsps-bot-scripts-mcp`](../../../.agents/skills/tsps-bot-scripts-mcp/SKILL.md)

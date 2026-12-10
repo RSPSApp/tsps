@@ -27,13 +27,13 @@ function world({ hp = 10, max = 10, inv = [], npcs = [], skills = {}, combat = f
       npcClusters: (kind, keys) => { calls.push(['clusters', kind, keys]); return [{ key: 'c', x: 3250, y: 3210, z: 0, count: 4 }]; },
     },
   };
-  const bot = {
+  const actions = {
     async attack(target) { calls.push(['attack', target.index]); return { success: true }; },
     async eatFood(name) { calls.push(['eat', name]); return { success: true }; },
     async walkTo(x, y) { calls.push(['walk', x, y]); return { success: true }; },
     async waitForIdle() {},
   };
-  const ctx = { sdk, bot, state: {}, params: Scripts.resolveParams(script, {}), log() {} };
+  const ctx = { sdk, actions, state: {}, params: Scripts.resolveParams(script, {}), log() {} };
   return { ctx, calls, clock };
 }
 
@@ -112,7 +112,7 @@ test('a deployed trainer starts with gear for its style and food; a magic traine
   for (const style of ['melee', 'ranged', 'magic']) assert.equal(setup(style).inventory.filter((item) => item === 'Trout').length, 10, style);
   const { ctx, calls } = world({ npcs: [{ index: 3, name: 'Cow', combatLevel: 2, x: 3201, y: 3200, inCombat: false, options: ['Attack'] }] });
   ctx.params = Scripts.resolveParams(script, { style: 'magic' });
-  ctx.bot.castSpell = async (target, spell) => { calls.push(['cast', target.index, spell]); return { success: true }; };
+  ctx.actions.castSpell = async (target, spell) => { calls.push(['cast', target.index, spell]); return { success: true }; };
   await task('find target').run(ctx);
   assert.deepEqual(calls.find((call) => call[0] === 'cast' || call[0] === 'attack'), ['cast', 3, 'Wind Strike']);
 });

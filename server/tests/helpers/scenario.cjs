@@ -99,7 +99,7 @@ async function scenario(t, setup = {}) {
     PM.emitCustomEvent("sdk:create", event);
     return event;
   };
-  const { sdk, bot } = createSdk({ execution: null });
+  const { sdk, actions } = createSdk({ execution: null });
 
   t.after(() => {
     Runner.forget(username);
@@ -158,8 +158,8 @@ async function scenario(t, setup = {}) {
   }
 
   return {
-    core, player, sdk, bot, username,
-    /** Run SDK code (a function body string, or async (sdk, bot, log, params, state) => ...). */
+    core, player, sdk, actions, username,
+    /** Run SDK code (a function body string, or async (sdk, actions, log, params, state) => ...). */
     run(code, options = {}) {
       const execution = Runner.start({
         username, createSdk, params: options.params ?? {}, name: options.name ?? "scenario", kind: "code",

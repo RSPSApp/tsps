@@ -924,7 +924,7 @@ class PlayerActions {
   }
 
   /**
-   * Answer trade requests for `forTicks`: open each request, call `handle({ partner, sdk, bot })`
+   * Answer trade requests for `forTicks`: open each request, call `handle({ partner, sdk, actions })`
    * to offer items, then accept if `accept(theirOffer)` allows. Returns the trades done.
    */
   async serveTrades({ forTicks = 1000, handle = async () => {}, accept = () => true } = {}) {
@@ -940,7 +940,7 @@ class PlayerActions {
       const partner = request.from ?? request.text.split(" wishes")[0];
       const opened = await this.tradeWith(partner);
       if (!opened.success) continue;
-      await handle({ partner, sdk: this.sdk, bot: this });
+      await handle({ partner, sdk: this.sdk, actions: this });
       await this.sdk.waitForTicks(2);
       if (!await accept(this.sdk.getTradeState().theirOffer, this.sdk)) {
         await this.declineTrade();

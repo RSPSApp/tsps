@@ -10,9 +10,9 @@ const ServerFacts = require("./Server.PlayerSdk");
 const { bindCoreApi } = require("./Core.PlayerSdk");
 
 // The player SDK (docs/player-sdk.md): `sdk` (PlayerSDK) reads what one player's client shows and
-// sends the clicks a client sends; `bot` (PlayerActions) builds whole actions from them. The agent
+// sends the clicks a client sends; `actions` (PlayerActions) builds whole actions from them. The agent
 // MCP, player scripts and AI bots all drive players through it. Other plugins ask for a pair with
-// the `sdk:create` custom event: `{ username, execution? }` in, `{ sdk, bot }` filled in. Runs go
+// the `sdk:create` custom event: `{ username, execution? }` in, `{ sdk, actions }` filled in. Runs go
 // through `sdk:run` (Runner.start's options in, `execution` filled in), `sdk:status` and `sdk:stop`.
 // Player scripts (Script.PlayerSdk) are collected from `sdk:collect-scripts`, listed by
 // `sdk:scripts`, started by `sdk:run-script` and offered to the bots runtime as routines.
@@ -26,14 +26,14 @@ function bindApi(api) {
   ServerFacts.bindCore(api.core, { onCustomEvent: api.onCustomEvent });
 }
 
-/** An `{ sdk, bot }` pair driving `username`; `execution` lets a runner stop or hold its waits. */
+/** An `{ sdk, actions }` pair driving `username`; `execution` lets a runner stop or hold its waits. */
 function createSdk({ username, execution = null, immediate = false, allowServer = false }) {
   if (!pluginApi) throw new Error("PlayerSdk is not registered yet");
   const sdk = new PlayerSDK({
     core: pluginApi.core, username, execution, immediate, allowServer,
     emit: (name, payload) => pluginApi.emitCustomEvent(name, payload),
   });
-  return { sdk, bot: new PlayerActions(sdk) };
+  return { sdk, actions: new PlayerActions(sdk) };
 }
 
 function answerCreate(event) {

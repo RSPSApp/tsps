@@ -53,7 +53,7 @@ const NOT_HERE = {
   getConnectionMode: "no connection", isBotConnected: "no connection", waitForBotConnection: "no connection",
   waitForConnection: "no connection", checkBotStatus: "no connection", launchBrowser: "no browser client",
   sendScreenshot: "no client to capture",
-  getGEAvailability: "rs-sdk's public HTTP market; tsps's exchange is in the game (getGEState, bot.searchGE)",
+  getGEAvailability: "rs-sdk's public HTTP market; tsps's exchange is in the game (getGEState, actions.searchGE)",
   getMarketItems: "as getGEAvailability", getMarketItem: "as getGEAvailability", getMarketHistory: "as getGEAvailability",
 };
 

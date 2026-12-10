@@ -13,22 +13,22 @@ const USE_ON_LOC = { cook: FIRE, smelt: /furnace/i, spin: /spinning wheel/i };
 const INVENTORY_OPTION = { bury: "Bury", scatter: "Scatter", clean: "Clean" };
 
 async function stock(ctx, method) {
-  const { sdk, bot, log } = ctx;
-  const opened = await bot.openBank();
+  const { sdk, actions, log } = ctx;
+  const opened = await actions.openBank();
   if (!opened.success) {
     log(`No bank to stock from: ${opened.message}`);
     return false;
   }
   const rounds = roundsPerBag(method);
-  await bot.depositAll();
+  await actions.depositAll();
   for (const key of method.tools) {
-    if (!(await bot.withdrawItem(patternOf(key), 1)).success) log(`No ${key} to withdraw`);
+    if (!(await actions.withdrawItem(patternOf(key), 1)).success) log(`No ${key} to withdraw`);
   }
   for (const [key, amount] of Object.entries(method.inputs)) {
-    const result = await bot.withdrawItem(patternOf(key), amount * rounds);
+    const result = await actions.withdrawItem(patternOf(key), amount * rounds);
     if (!result.success) log(`No ${key} left in the bank`);
   }
-  await bot.closeBank();
+  await actions.closeBank();
   return Object.keys(method.inputs).every((key) => sdk.findInventoryItem(patternOf(key)));
 }
 
@@ -36,7 +36,7 @@ const has = (sdk, key) => sdk.findInventoryItem(patternOf(key));
 
 /** One pass over the bag: true while there is something left to make. */
 async function makeOnce(ctx, method) {
-  const { sdk, bot } = ctx;
+  const { sdk, actions } = ctx;
   const { verb, product, other } = method.make;
   const inputs = Object.keys(method.inputs);
   const main = inputs.find((key) => has(sdk, key));
@@ -47,38 +47,38 @@ async function makeOnce(ctx, method) {
     await sdk.waitForTicks(2);
     return true;
   }
-  if (verb === "burn") return (await bot.burnLogs(patternOf(main))).success;
-  if (verb === "tend") return (await bot.useItemOnLoc(item.name, /fire/i)).success && (await bot.makeFromMenu(/./, 28).catch(() => ({ success: true }))).success !== false;
-  if (verb === "smith") return (await bot.smithAtAnvil(patternOf(product), patternOf(main))).success;
-  if (verb === "fletch" && /logs?$/i.test(item.name)) return (await bot.fletchLogs(patternOf(product), patternOf(main))).success;
-  if (verb === "craft" && /leather/i.test(item.name)) return (await bot.craftLeather(patternOf(product), patternOf(main))).success;
-  if (verb === "craft" && /bar$/i.test(item.name)) return (await bot.craftJewelry(patternOf(product), patternOf(main))).success;
+  if (verb === "burn") return (await actions.burnLogs(patternOf(main))).success;
+  if (verb === "tend") return (await actions.useItemOnLoc(item.name, /fire/i)).success && (await actions.makeFromMenu(/./, 28).catch(() => ({ success: true }))).success !== false;
+  if (verb === "smith") return (await actions.smithAtAnvil(patternOf(product), patternOf(main))).success;
+  if (verb === "fletch" && /logs?$/i.test(item.name)) return (await actions.fletchLogs(patternOf(product), patternOf(main))).success;
+  if (verb === "craft" && /leather/i.test(item.name)) return (await actions.craftLeather(patternOf(product), patternOf(main))).success;
+  if (verb === "craft" && /bar$/i.test(item.name)) return (await actions.craftJewelry(patternOf(product), patternOf(main))).success;
   if (USE_ON_LOC[verb]) {
-    if (!(await bot.useItemOnLoc(item.name, USE_ON_LOC[verb])).success) return false;
-    return (await bot.makeFromMenu(patternOf(product), 28)).success;
+    if (!(await actions.useItemOnLoc(item.name, USE_ON_LOC[verb])).success) return false;
+    return (await actions.makeFromMenu(patternOf(product), 28)).success;
   }
   // The rest use one item on another (a knife on logs, water on flour, a chisel on a gem).
   const partner = inputs.find((key) => key !== main && has(sdk, key)) ?? method.tools.find((key) => has(sdk, key)) ?? other;
   const second = partner ? has(sdk, partner) : null;
   if (!second) return false;
-  const used = await bot.useItemOnItem(item.name, second.name);
+  const used = await actions.useItemOnItem(item.name, second.name);
   if (!used.success) return false;
-  if (sdk.getCreationMenu()) return (await bot.makeFromMenu(patternOf(product), 28)).success;
+  if (sdk.getCreationMenu()) return (await actions.makeFromMenu(patternOf(product), 28)).success;
   await sdk.waitForTicks(4);
   return true;
 }
 
 async function runecraft(ctx, method) {
-  const { sdk, bot, log } = ctx;
+  const { sdk, actions, log } = ctx;
   const talisman = method.tools[0];
-  const ruins = await bot.useItemOnLoc(patternOf(talisman), /mysterious ruins/i);
+  const ruins = await actions.useItemOnLoc(patternOf(talisman), /mysterious ruins/i);
   if (!ruins.success) log("No ruins to enter");
   await sdk.waitForTicks(6);
-  return (await bot.interactLoc(/altar/i, "Craft-rune")).success;
+  return (await actions.interactLoc(/altar/i, "Craft-rune")).success;
 }
 
 async function run(ctx) {
-  const { sdk, bot, params, log, state } = ctx;
+  const { sdk, actions, params, log, state } = ctx;
   const method = METHODS.get(params.method);
   state.rounds ??= 0;
   while (!params.rounds || state.rounds < params.rounds) {
@@ -97,7 +97,7 @@ async function run(ctx) {
       return "stop";
     }
     const site = candidates[0];
-    const walked = await bot.walkTo(site.at[0], site.at[1], 3, { z: site.at[2] });
+    const walked = await actions.walkTo(site.at[0], site.at[1], 3, { z: site.at[2] });
     if (walked?.success === false) {
       log(`Cannot reach ${site.at.join(",")}: ${walked.message}`);
       state.skipSites.add(site.at.join(","));
@@ -107,7 +107,7 @@ async function run(ctx) {
     else {
       for (let guard = 0; guard < 60 && (await makeOnce(ctx, method)); guard += 1) {
         // The product of a whole stack arrives over time; wait for the bag to settle.
-        await bot.waitForIdle(60);
+        await actions.waitForIdle(60);
       }
     }
     state.rounds += 1;

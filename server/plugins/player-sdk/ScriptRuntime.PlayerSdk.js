@@ -25,7 +25,7 @@ function startScript({ username, script, params = {}, createSdk, kind = "script"
   const resolved = resolveParams(script, params);
   return Runner.start({
     username, createSdk: (options) => createSdk({ ...options, allowServer: true }), kind, name: script.id, params: resolved, origin, timeoutMs,
-    run: (sdk, bot, log, runParams, state) => runScript(script, { sdk, bot, log, state, params: runParams, lookup: getScript, username }),
+    run: (sdk, actions, log, runParams, state) => runScript(script, { sdk, actions, log, state, params: runParams, lookup: getScript, username }),
   });
 }
 
@@ -40,12 +40,12 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   const execution = Runner.start({
     username, kind: "script", name: script.id, params: resolved, origin, timeoutMs: Infinity,
     createSdk: (options) => createSdk({ ...options, immediate: true, allowServer: true }),
-    run: (sdk, bot, log, runParams, carried, run) => new Promise((resolve, reject) => {
-      const ctx = { sdk, bot, log, state: carried, params: runParams, script: script.id, turn: 0,
+    run: (sdk, actions, log, runParams, carried, run) => new Promise((resolve, reject) => {
+      const ctx = { sdk, actions, log, state: carried, params: runParams, script: script.id, turn: 0,
         runScript: (id, childParams = {}) => {
           const child = getScript(id);
           if (!child) throw new Error(`No script '${id}'`);
-          return runScript(child, { sdk, bot, log, state: carried, params: childParams, lookup: getScript, depth: 1 });
+          return runScript(child, { sdk, actions, log, state: carried, params: childParams, lookup: getScript, depth: 1 });
         } };
       state = { ctx, resolve, reject, pending: null, started: false };
       run.signal.addEventListener("abort", () => reject(run.signal.reason), { once: true });

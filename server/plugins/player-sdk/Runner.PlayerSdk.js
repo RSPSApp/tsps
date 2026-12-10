@@ -5,9 +5,9 @@ const { ExecutionStopped, describe } = require("./Sdk.PlayerSdk");
 
 // Runs code against one player's SDK. Each player has at most one main execution: starting
 // another stops the running one ("superseded"). An interjection runs beside the main one with
-// its own sdk/bot pair, and holds the main one only when asked (`pause: true`): its waits stop
+// its own sdk/actions pair, and holds the main one only when asked (`pause: true`): its waits stop
 // at their next checkpoint until the interjection ends. Code is an async function body that
-// sees `sdk`, `bot`, `log`, `params` and `state` (a per-player object that outlives runs).
+// sees `sdk`, `actions`, `log`, `params` and `state` (a per-player object that outlives runs).
 
 const MAX_LOGS = 200;
 const DEFAULT_TIMEOUT_MS = 10 * 60_000;
@@ -82,13 +82,13 @@ class Execution {
 /** Compile an async function body; trusted code runs in a fresh vm context (no require). */
 function compile(code) {
   const context = vm.createContext({ console: undefined });
-  const source = `(async function run(sdk, bot, log, params, state) {\n${code}\n})`;
+  const source = `(async function run(sdk, actions, log, params, state) {\n${code}\n})`;
   return new vm.Script(source, { filename: "execute_code.js" }).runInContext(context, { timeout: COMPILE_TIMEOUT_MS });
 }
 
 /**
  * Start a run for `username`. `run` is either code (a string) or a function
- * `(sdk, bot, log, params, state) => Promise`. `createSdk({ username, execution })` makes the pair.
+ * `(sdk, actions, log, params, state) => Promise`. `createSdk({ username, execution })` makes the pair.
  * Returns the Execution; await `execution.done` for its end.
  */
 function start({ username, createSdk, code, run, params = {}, name, kind = "code", interject = false, pause = false, timeoutMs = DEFAULT_TIMEOUT_MS, sandbox = false, sandboxBlocked = [], origin = null }) {
@@ -108,10 +108,10 @@ function start({ username, createSdk, code, run, params = {}, name, kind = "code
     mains.set(key, execution);
   }
   if (!playerState.has(key)) playerState.set(key, {});
-  const { sdk, bot } = createSdk({ username, execution });
+  const { sdk, actions } = createSdk({ username, execution });
   execution.done = (async () => {
     try {
-      execution.result = await fn(sdk, bot, (...values) => execution.log(...values), params, playerState.get(key), execution);
+      execution.result = await fn(sdk, actions, (...values) => execution.log(...values), params, playerState.get(key), execution);
       execution.status = execution.signal.aborted ? execution.signal.reason?.kind ?? "cancelled" : "finished";
     } catch (error) {
       if (error instanceof ExecutionStopped || execution.signal.aborted) {

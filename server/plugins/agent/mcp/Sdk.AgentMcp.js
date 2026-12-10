@@ -1,5 +1,5 @@
 // Code against the player SDK (docs/player-sdk.md). execute_code runs an async function body that
-// sees `sdk` (state reads, single clicks, tick waits), `bot` (whole actions), `log`, `params` and
+// sees `sdk` (state reads, single clicks, tick waits), `actions` (whole actions), `log`, `params` and
 // `state`; a new run for a player replaces the running one. interject runs beside it.
 
 const DEFAULT_WAIT_SECONDS = 120;
@@ -36,7 +36,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "execute_code",
-    "Run JavaScript against the player SDK as an async function body; `return` a value to see it. In scope: sdk (reads: getState, getPlayer, getInventory, findNearbyNpc/Loc, getGroundItems, getDialog, getChat, ...; clicks: send, sendWalk, sendInteractNpc/Loc, sendUseItem, ...; waits: waitForTicks, waitForCondition, waitForSettle), bot (walkTo, interactNpc/Loc, talkTo, navigateDialog, openBank, withdrawItem, depositItem, buyFromShop, attack, eatFood, chopTree, mineRock, fish, placeGEOffer, trade, ...), log(...), params, state (kept between runs). A new run for the same player stops the running one. Waits for the end up to waitSeconds; a longer run keeps going (see execution_status).",
+    "Run JavaScript against the player SDK as an async function body; `return` a value to see it. In scope: sdk (reads: getState, getPlayer, getInventory, findNearbyNpc/Loc, getGroundItems, getDialog, getChat, ...; clicks: send, sendWalk, sendInteractNpc/Loc, sendUseItem, ...; waits: waitForTicks, waitForCondition, waitForSettle), actions (walkTo, interactNpc/Loc, talkTo, navigateDialog, openBank, withdrawItem, depositItem, buyFromShop, attack, eatFood, chopTree, mineRock, fish, placeGEOffer, trade, ...), log(...), params, state (kept between runs). A new run for the same player stops the running one. Waits for the end up to waitSeconds; a longer run keeps going (see execution_status).",
     {
       player, code: z.string().min(1), params: z.record(z.any()).default({}),
       waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(DEFAULT_WAIT_SECONDS),
@@ -44,7 +44,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       then: z.enum(["script", "hold"]).default("script")
         .describe("On a bot: what it does when the code ends. script = carry on with its script (held meanwhile); hold = stand still until release_bot"),
       sandboxed: z.boolean().default(false)
-        .describe("Run it untrusted: in an isolate with only sdk/bot/log/params/state, no server access"),
+        .describe("Run it untrusted: in an isolate with only sdk/actions/log/params/state, no server access"),
     },
     async ({ player: username, code, params, waitSeconds, timeoutSeconds, then, sandboxed }) =>
       outcome(run(username, { code, params, name: "execute_code", kind: "code", origin: "mcp", then, sandbox: sandboxed, timeoutMs: timeoutSeconds * 1000 }), waitSeconds),

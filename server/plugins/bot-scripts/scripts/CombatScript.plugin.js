@@ -82,7 +82,7 @@ function candidates(sdk, params, band, radius, skip) {
 }
 
 /** Wear the best metal armour and weapon it carries that it may wear and that beats what it has on. */
-async function dress({ sdk, bot }) {
+async function dress({ sdk, actions }) {
   const worn = sdk.getEquipment().filter(Boolean);
   const carried = sdk.getInventory()
     .filter((item) => (item.options ?? []).some((option) => /Wield|Wear/.test(option)) && metalRank(item.name) >= 0)
@@ -93,21 +93,21 @@ async function dress({ sdk, bot }) {
     if (!kind) continue;
     const on = worn.find((slot) => kindOf(slot.name, [...WEAPONS, ...ARMOUR]) === kind);
     if (on && metalRank(on.name) >= metalRank(item.name)) continue;
-    if ((await bot.equipItem(item.name)).success) return true;
+    if ((await actions.equipItem(item.name)).success) return true;
   }
   return false;
 }
 
 async function eatOrRest(ctx) {
-  const { sdk, bot, params, state } = ctx;
+  const { sdk, actions, params, state } = ctx;
   const food = foodIn(sdk, params);
   if (food) {
-    await bot.eatFood(food.name);
+    await actions.eatFood(food.name);
     return;
   }
   // No food: stop fighting and stand still until it has recovered (it heals about a point a minute).
   state.restUntil = sdk.tick() + 500;
-  await bot.waitForIdle(10);
+  await actions.waitForIdle(10);
   await sdk.waitForTicks(20);
 }
 
@@ -116,9 +116,9 @@ async function eatOrRest(ctx) {
 const SPELL = "Wind Strike";
 
 /** A magic trainer casts on what it fights (it has no autocast); others leave the fight to the game. */
-async function cast({ sdk, bot, params }, npc) {
+async function cast({ sdk, actions, params }, npc) {
   if (params.style !== "magic" || !npc) return false;
-  return (await bot.castSpell(npc, SPELL)).success;
+  return (await actions.castSpell(npc, SPELL)).success;
 }
 
 async function setStyle(ctx, skill) {
@@ -129,7 +129,7 @@ async function setStyle(ctx, skill) {
 }
 
 async function moveToCluster(ctx, band, skill) {
-  const { sdk, bot, state, params, log } = ctx;
+  const { sdk, actions, state, params, log } = ctx;
   const S = sdk.server;
   const me = S.location(S.self());
   const levels = [];
@@ -150,7 +150,7 @@ async function moveToCluster(ctx, band, skill) {
   const spot = spots[Math.floor(Math.random() * Math.min(spots.length, CLUSTER_SPREAD))];
   state.avoid.set(spot.key, now + 1000);
   log(`Looking for ${skill} opponents at ${spot.x}, ${spot.y}`);
-  const result = await bot.walkTo(spot.x, spot.y, 6);
+  const result = await actions.walkTo(spot.x, spot.y, 6);
   if (!result.success) state.avoid.set(spot.key, now + 1000);
   return true;
 }
@@ -214,11 +214,11 @@ const tasks = [
   {
     name: "loot",
     when: ({ sdk, params }) => !sdk.getPlayer().inCombat && params.loot.length > 0 && params.loot.some((name) => sdk.findGroundItem(new RegExp(name, "i"), { radius: 6 })),
-    async run({ sdk, bot, params }) {
+    async run({ sdk, actions, params }) {
       for (const name of params.loot) {
         const item = sdk.findGroundItem(new RegExp(name, "i"), { radius: 6 });
         if (item) {
-          await bot.pickupItem(item);
+          await actions.pickupItem(item);
           return;
         }
       }
@@ -240,14 +240,14 @@ const tasks = [
     name: "find target",
     when: () => true,
     async run(ctx) {
-      const { sdk, bot, state, params, log } = ctx;
+      const { sdk, actions, state, params, log } = ctx;
       const skill = trainedSkill(sdk, params);
       const band = opponentBand(sdk, params, skill);
       await setStyle(ctx, skill);
       if (params.trips && (state.kills ?? 0) >= params.trips) return "stop";
       const here = candidates(sdk, params, band, params.radius, state.skip);
       if (here.length) {
-        const result = params.style === "magic" ? await bot.castSpell(here[0], SPELL) : await bot.attack(here[0]);
+        const result = params.style === "magic" ? await actions.castSpell(here[0], SPELL) : await actions.attack(here[0]);
         if (result.success) {
           state.kills = (state.kills ?? 0) + 1;
           state.idleSince = null;

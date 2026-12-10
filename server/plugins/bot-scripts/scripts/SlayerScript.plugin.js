@@ -50,9 +50,9 @@ function monsterNames(task) {
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Talk to the master through Assignment and read the task off what is said. */
-async function askForTask({ sdk, bot, log }, master) {
-  await bot.walkTo(master.at.x, master.at.y, 3, { z: master.at.z });
-  const talked = await bot.interactNpc(new RegExp(master.name, "i"), "Assignment");
+async function askForTask({ sdk, actions, log }, master) {
+  await actions.walkTo(master.at.x, master.at.y, 3, { z: master.at.z });
+  const talked = await actions.interactNpc(new RegExp(master.name, "i"), "Assignment");
   if (!talked.success) {
     log(`Could not ask ${master.name} for a task: ${talked.message}`);
     return null;
@@ -61,14 +61,14 @@ async function askForTask({ sdk, bot, log }, master) {
     const dialog = sdk.getDialog();
     const task = parseTask(dialog?.text ?? "") ?? sdk.getChat({ types: ["game", "npc"], limit: 8 }).map((line) => parseTask(line.text)).find(Boolean);
     if (task) {
-      await bot.dismissBlockingUI();
+      await actions.dismissBlockingUI();
       return task;
     }
     if (dialog?.options?.length) sdk.sendClickDialog(0);
     else sdk.sendContinueDialog();
     await sdk.waitForTicks(2);
   }
-  await bot.dismissBlockingUI();
+  await actions.dismissBlockingUI();
   return null;
 }
 
@@ -84,7 +84,7 @@ function targetsOf(sdk, task) {
   return TASK_MONSTERS[task.name.toLowerCase()] ?? monsterNames(task.name);
 }
 
-async function walkToMonster({ sdk, bot, log }, task) {
+async function walkToMonster({ sdk, actions, log }, task) {
   const S = sdk.server;
   const at = { ...S.location(S.self()), z: 0 }; // spawns are on the ground plane; a bot upstairs walks down
   let spots = S.npcClusters("slayerTask", [task.name.toLowerCase()], at);
@@ -94,14 +94,14 @@ async function walkToMonster({ sdk, bot, log }, task) {
     return false;
   }
   for (const spot of spots.slice(0, 3)) {
-    const walked = await bot.walkTo(spot.x, spot.y, 6, { z: spot.z });
+    const walked = await actions.walkTo(spot.x, spot.y, 6, { z: spot.z });
     if (walked.success) return true;
   }
   return false;
 }
 
 async function run(ctx) {
-  const { sdk, bot, params, state, log } = ctx;
+  const { sdk, actions, params, state, log } = ctx;
   for (let tasks = 0; !params.tasks || tasks < params.tasks; ) {
     const combat = sdk.getPlayer().combatLevel;
     const master = masterFor(combat, sdk.getSkill("slayer")?.baseLevel ?? 1, params.master);

@@ -13,34 +13,34 @@ const inTomb = (me) => me.y >= 4400 && me.y <= 4520 && me.x >= 1900 && me.x <= 2
 
 const names = (sdk) => sdk.getInventory().filter((item) => ARTEFACTS.test(item.name));
 
-async function sellArtefacts({ sdk, bot, log }) {
+async function sellArtefacts({ sdk, actions, log }) {
   const simon = /Simon Templeton/i;
-  await bot.walkTo(3302, 2790, 6).catch(() => null);
+  await actions.walkTo(3302, 2790, 6).catch(() => null);
   let sold = 0;
   for (const item of names(sdk)) {
-    const used = await bot.useItemOnNpc(item.name, simon);
+    const used = await actions.useItemOnNpc(item.name, simon);
     if (used.success) sold += 1;
     await sdk.waitForTicks(2);
-    await bot.dismissBlockingUI();
+    await actions.dismissBlockingUI();
   }
   log(`Sold ${sold} artefacts to Simon`);
 }
 
 /** From outside, get into room 1: search the four panels in turn (one leads to the Guardian mummy), then ask him to start. */
-async function enter({ sdk, bot, log, state }) {
-  await bot.walkTo(OUTSIDE.x, OUTSIDE.y, 3);
+async function enter({ sdk, actions, log, state }) {
+  await actions.walkTo(OUTSIDE.x, OUTSIDE.y, 3);
   state.tried ??= new Set();
   for (let attempt = 0; attempt < 10; attempt += 1) {
     if (sdk.findNearbyNpc(/Guardian mummy/i, { radius: 12 })) {
-      await bot.interactNpc(/Guardian mummy/i, "Start-minigame");
+      await actions.interactNpc(/Guardian mummy/i, "Start-minigame");
       await sdk.waitForTicks(4);
       return inTomb(sdk.getPlayer()) && !sdk.findNearbyNpc(/Guardian mummy/i, { radius: 12 });
     }
     if (inTomb(sdk.getPlayer())) {
       // An abandoned lobby: out through its door, and the next panel.
-      await bot.interactLoc(/door|exit/i, "Leave Tomb").catch(() => null);
+      await actions.interactLoc(/door|exit/i, "Leave Tomb").catch(() => null);
       await sdk.waitForTicks(4);
-      if (inTomb(sdk.getPlayer())) await bot.walkTo(OUTSIDE.x, OUTSIDE.y, 3).catch(() => null);
+      if (inTomb(sdk.getPlayer())) await actions.walkTo(OUTSIDE.x, OUTSIDE.y, 3).catch(() => null);
       continue;
     }
     const panels = sdk.getNearbyLocs({ radius: 25 }).filter((loc) => /anonymous looking door/i.test(loc.name));
@@ -54,19 +54,19 @@ async function enter({ sdk, bot, log, state }) {
       next = panels[0];
     }
     state.tried.add(`${next.x},${next.y}`);
-    await bot.interactLoc(next, "Search");
+    await actions.interactLoc(next, "Search");
     await sdk.waitForTicks(5);
   }
   return false;
 }
 
 /** The speartrap across the room's entrance: Pass it (it may take a few tries) before anything inside can be reached. */
-async function crossTrap({ sdk, bot }) {
+async function crossTrap({ sdk, actions }) {
   const start = sdk.getPlayer();
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const trap = sdk.findNearbyLoc(/speartrap/i, { radius: 8, option: "Pass" });
     if (!trap) return;
-    await bot.interactLoc(trap, "Pass");
+    await actions.interactLoc(trap, "Pass");
     await sdk.waitForTicks(2);
     const now = sdk.getPlayer();
     if (Math.max(Math.abs(now.x - start.x), Math.abs(now.y - start.y)) >= 3) return;
@@ -86,14 +86,14 @@ function nextLoc(sdk, name, option, done) {
  * leads on. A looted container still offers Search (the options are the same for every player), so what
  * is done is remembered here. Returns true once the room changes or the tomb is left, false if stuck.
  */
-async function room({ sdk, bot, log }) {
-  await crossTrap({ sdk, bot });
+async function room({ sdk, actions, log }) {
+  await crossTrap({ sdk, actions });
   const start = sdk.getPlayer();
   const done = new Set();
   const tries = new Map();
   const act = async (loc, option) => {
     done.add(`${option}:${loc.x},${loc.y}`);
-    await bot.interactLoc(loc, option);
+    await actions.interactLoc(loc, option);
   };
   for (let guard = 0; guard < 80; guard += 1) {
     const me = sdk.getPlayer();
@@ -115,7 +115,7 @@ async function room({ sdk, bot, log }) {
     }
     const key = `Pick-lock:${door.x},${door.y}`;
     tries.set(key, (tries.get(key) ?? 0) + 1);
-    await bot.interactLoc(door, "Pick-lock");
+    await actions.interactLoc(door, "Pick-lock");
     await sdk.waitForTicks(3);
     if (tries.get(key) >= 3) done.add(key);
   }

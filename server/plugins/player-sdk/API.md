@@ -4,14 +4,14 @@
 > `--check` (run by tests/player-sdk-api.test.cjs) fails when it is out of date.
 > How the SDK works, and what each layer is for: [docs/player-sdk.md](../../docs/player-sdk.md).
 
-- `bot.*` are whole actions. They return `{ success, message, reason? }` with what happened,
+- `actions.*` are whole actions. They return `{ success, message, reason? }` with what happened,
   checked in the game (the item is in the inventory, the door is open).
 - `sdk.send*` are single client clicks. They go through the same handlers as a player's
   input, at the start of the player's next turn (or at once, for an immediate SDK); their
   return value means sent, not done. Read the state, or wait, to see the effect.
 - `async` methods must be awaited.
 
-## bot: PlayerActions (whole actions)
+## actions: PlayerActions (whole actions)
 
 ### Getting about
 
@@ -290,7 +290,7 @@
 
 ## sdk.server: server facts and actions (bot-only)
 
-Only a player script's SDK has `sdk.server` (the bot-script runtime grants it). The MCP player tools,
+Only a player script's SDK has `sdk.server` (the player-script runtime grants it). The MCP player tools,
 `execute_code` and sandboxed code get a client's SDK, where reading `sdk.server` throws.
 Reads take any player or NPC; actions that change the game are a bot's own account setup
 (a kit, a spawn). Everything a bot does in the game still goes through `sdk.send*` clicks.

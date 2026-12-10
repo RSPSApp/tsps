@@ -40,12 +40,12 @@ test('it asks the master, walks to the monsters and trains until the task is don
     sendContinueDialog() {}, sendClickDialog() {},
     server: { slayerTaskMonsters: () => [], self: () => 'me', location: () => ({ x: 1, y: 1, z: 0 }), npcClusters: (kind, names) => { calls.push(['clusters', kind, names]); return [{ x: 3250, y: 3260, z: 0 }]; } },
   };
-  const bot = {
+  const actions = {
     async walkTo(x, y) { calls.push(['walk', x, y]); return { success: true }; },
     async interactNpc(npc, option) { calls.push(['talk', String(npc), option]); said = say.shift(); return { success: true }; },
     async dismissBlockingUI() { said = null; },
   };
-  const ctx = { sdk, bot, state: {}, log() {}, params: Scripts.resolveParams(script, { tasks: 2 }),
+  const ctx = { sdk, actions, state: {}, log() {}, params: Scripts.resolveParams(script, { tasks: 2 }),
     runScript: async (id, p) => { calls.push(['run', id, p.target, p.until]); } };
   assert.equal(await script.run(ctx), 'stop');
   assert.deepEqual(calls.filter((call) => call[0] === 'talk').map((call) => call[1]), ['/Vannaka/i', '/Vannaka/i']);

@@ -10,7 +10,7 @@ const { ExecutionStopped } = require("./Sdk.PlayerSdk");
 //   tasks: [...]  `{ name, when(ctx), run(ctx) }` checked in order every pass; the first whose
 //                 `when` holds runs (a loop of small decisions, the usual style for skilling);
 //   tick(ctx)     called once per game tick (reactive play such as PvP).
-// `ctx` holds sdk, bot, params (checked and filled from the script's `params` schema), log,
+// `ctx` holds sdk, actions, params (checked and filled from the script's `params` schema), log,
 // state (kept between runs of the same player) and runScript(id, params) to run another
 // script inside this one, which is how scripts combine.
 //
@@ -171,18 +171,18 @@ function describeParams(script, overrides = {}) {
 }
 
 /**
- * Run a script to its end with one sdk/bot pair. `lookup(id)` finds other scripts for
+ * Run a script to its end with one sdk/actions pair. `lookup(id)` finds other scripts for
  * runScript. Resolves to the script's return value.
  */
-async function runScript(script, { sdk, bot, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
+async function runScript(script, { sdk, actions, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
   if (depth > MAX_NESTING) fail(`Scripts nest more than ${MAX_NESTING} deep`);
   const resolved = resolveParams(script, params);
   const ctx = {
-    sdk, bot, log, state, params: resolved, script: script.id,
+    sdk, actions, log, state, params: resolved, script: script.id,
     runScript: (id, childParams = {}, { forMs = Infinity } = {}) => {
       const child = lookup?.(id);
       if (!child) fail(`No script '${id}'`);
-      return runScript(child, { sdk, bot, log, state, params: childParams, lookup, depth: depth + 1, until: Math.min(until, Date.now() + forMs), username });
+      return runScript(child, { sdk, actions, log, state, params: childParams, lookup, depth: depth + 1, until: Math.min(until, Date.now() + forMs), username });
     },
   };
   const over = () => Date.now() >= until;

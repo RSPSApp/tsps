@@ -7,7 +7,7 @@ system: PvP, skilling, the Living World, minigames, companions and stress tests 
 
 One API for controlling a player, shared by the agent MCP and the server's bots. It
 copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers (`sdk.*` and
-`bot.*`), but runs inside the tsps server: no game client, gateway or WebSocket per bot.
+`actions.*`), but runs inside the tsps server: no game client, gateway or WebSocket per bot.
 
 ## Names
 
@@ -15,7 +15,7 @@ copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers 
 | --- | --- |
 | **Player SDK** | The package, `plugins/player-sdk`: the one API for controlling a player. Reference: `plugins/player-sdk/API.md` (generated) |
 | **`sdk.*`** (the *client layer*) | What a client has: reads of the player's view, single clicks (`send*`), waits |
-| **`bot.*`** (the *action layer*) | Whole actions built from the client layer (`walkTo`, `interactLoc`, `openBank`...), each returning `{ success, message }` |
+| **`actions.*`** (the *action layer*) | Whole actions built from the client layer (`walkTo`, `interactLoc`, `openBank`...), each returning `{ success, message }` |
 | **`sdk.server.*`** | Bot-only server facts and requests on the same `sdk` object; not a numbered layer and not available to the agent MCP's `execute_code` |
 | **Player script** | One file that says what a player does; built with `definePlayerScript` |
 | **BotScripts** | The plugin (`plugins/bot-scripts`) that hosts player scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
@@ -241,13 +241,13 @@ Tick-driven bot code has to expect that one-tick delay.
 | Caller | Layer | Style |
 | --- | --- | --- |
 | Agent MCP: new `execute_code` tool | `bot` and `sdk` | An async script, as in rs-sdk |
-| Agent MCP: existing player tools | `bot` / `sdk` | Same tool names, inputs and outputs, rebuilt on the SDK |
-| Player scripts, `tasks` or `run` style | `bot` and `sdk` | Async (see [Player script framework](#bot-script-framework)) |
+| Agent MCP: existing player tools | `actions` / `sdk` | Same tool names, inputs and outputs, rebuilt on the SDK |
+| Player scripts, `tasks` or `run` style | `actions` and `sdk` | Async (see [Player script framework](#bot-script-framework)) |
 | Player scripts, `tick` style (PvP) | `sdk` | A synchronous `tick` per game tick: read state, send clicks |
 
 ### `execute_code`
 
-Runs agent-written JS with `bot`, `sdk` and `args` in scope for one named player, as rs-sdk's
+Runs agent-written JS with `actions`, `sdk` and `params` in scope for one named player, as rs-sdk's
 does: one execution per player (a new call cancels the running one), a time limit, captured
 `console.log`, and a result of `{ ok, result, logs, error, elapsedMs, world }`. It only exists
 when `AGENT_MCP=1`, on the localhost-only MCP port, the same trust as today's `command` tool.
@@ -411,12 +411,12 @@ const oakChopper = definePlayerScript({
 });
 
 async function bankLogs({ bot }) {
-  await bot.openBank();
-  await bot.depositItem(/logs/i, -1);
+  await actions.openBank();
+  await actions.depositItem(/logs/i, -1);
 }
 
 async function chopOak({ bot }) {
-  await bot.chopTree(/^oak$/i);
+  await actions.chopTree(/^oak$/i);
 }
 
 module.exports = {
@@ -457,7 +457,7 @@ goes through a custom event (rule 5): `sdk:collect-scripts`.
    their result can be read in the same tick (see PvP bots). It should not await; a tick that
    returns a promise holds the next turn until it settles. Return `"stop"` to end.
 
-All three get the same context: `{ bot, sdk, state, signal, log, args }`. `state` is a plain
+All three get the same context: `{ actions, sdk, state, signal, log, args }`. `state` is a plain
 object the script keeps between calls; `signal` is aborted when the bot is stopped, killed
 or logged out; `log` writes to the server log and the run's status.
 
@@ -644,7 +644,7 @@ kill reactions, the chatter) react to the game without plugin hooks. The methods
 server/plugins/player-sdk/
   PlayerSdk.plugin.js          wires the runtime to the game's events; no gameplay
   Sdk.PlayerSdk.js          the client layer (sdk.*): reads, single clicks, waits
-  PlayerActions.PlayerSdk.js      the action layer (bot.*): whole actions
+  PlayerActions.PlayerSdk.js      the action layer (actions.*): whole actions
   Messages.PlayerSdk.js        builds the client messages a click sends
   Scene.PlayerSdk.js           what the player can see: NPCs, objects, ground items, players
   ClientView.PlayerSdk.js      what the client was told: messages, widgets, varps, hint arrows

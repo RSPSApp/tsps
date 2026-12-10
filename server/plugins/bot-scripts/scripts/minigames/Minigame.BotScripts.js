@@ -78,7 +78,7 @@ function travel(ctx, order) {
   if (memo.travel && same(memo.travel.to, tile)) return;
   const trip = { to: tile, done: false };
   memo.travel = trip;
-  Promise.resolve(ctx.bot.walkTo(tile.x, tile.y, order.tolerance ?? 2, { z: tile.z, run: true }))
+  Promise.resolve(ctx.actions.walkTo(tile.x, tile.y, order.tolerance ?? 2, { z: tile.z, run: true }))
     .catch(() => null)
     .finally(() => { if (memo.travel === trip) memo.travel = null; });
 }
@@ -131,7 +131,7 @@ function perform(ctx, order, nowMs) {
     }
     case "wear":
       // The click goes out now; equipItem's wait for the result is not this turn's business.
-      Promise.resolve(ctx.bot.equipItem(order.item)).catch(() => null);
+      Promise.resolve(ctx.actions.equipItem(order.item)).catch(() => null);
       return undefined;
     case "retaliate":
       if (S.autoRetaliate(S.self()) !== (order.on !== false)) ctx.sdk.sendSetAutoRetaliate(order.on !== false);

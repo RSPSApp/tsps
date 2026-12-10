@@ -168,16 +168,16 @@ test("sandboxed code: player API only, no server, blocked calls refused, limits 
       async waitForCondition(predicate) { for (let tick = 0; tick < 5; tick++) { if (predicate({ tick })) return { tick }; await new Promise((r) => setImmediate(r)); } return null; },
       async waitForTicks() { await new Promise((r) => setTimeout(r, 5)); if (execution.signal.aborted) throw execution.signal.reason; },
     },
-    bot: { async acceptTrade() { return { success: true }; }, async chopTree(target) { return { success: true, message: target }; } },
+    actions: { async acceptTrade() { return { success: true }; }, async chopTree(target) { return { success: true, message: target }; } },
   });
   const run = (code, extra = {}) => Runner.start({ username: `sandbox${Math.random()}`, createSdk, code, sandbox: true, ...extra }).done;
-  const good = await run('log("hi"); state.n = 1; return [await sdk.getInventory(), await sdk.findInventoryItem(/log/i), await sdk.waitForCondition((s) => s.tick >= 2), (await bot.chopTree("Oak")).message, state.n];');
+  const good = await run('log("hi"); state.n = 1; return [await sdk.getInventory(), await sdk.findInventoryItem(/log/i), await sdk.waitForCondition((s) => s.tick >= 2), (await actions.chopTree("Oak")).message, state.n];');
   assert.equal(good.status, "finished", good.error);
   assert.deepEqual(good.result, [[{ slot: 0, name: "Logs" }], { slot: 0 }, { tick: 2 }, "Oak", 1]);
   assert.deepEqual(good.logs, ["hi"]);
   assert.equal(good.sandboxed, true);
   assert.equal((await run("return [typeof require, typeof process, typeof fetch, typeof setTimeout].join()")).result, "undefined,undefined,undefined,undefined");
-  assert.match((await run("return await bot.acceptTrade();", { sandboxBlocked: ["acceptTrade"] })).error, /not a function/);
+  assert.match((await run("return await actions.acceptTrade();", { sandboxBlocked: ["acceptTrade"] })).error, /not a function/);
   assert.match((await run("for (;;) {}")).error, /timed out/);
   assert.match((await run("const a = []; for (;;) a.push(new Array(1e6).fill(1));")).error, /memory/);
   const endless = Runner.start({ username: "sandboxstop", createSdk, code: "for (;;) await sdk.waitForTicks(1);", sandbox: true });

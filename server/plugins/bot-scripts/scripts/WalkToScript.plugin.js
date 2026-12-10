@@ -11,8 +11,8 @@ const walkTo = {
     tolerance: { type: "number", label: "Tiles from the destination that count", default: 2, min: 0, max: 20 },
     run: { type: "boolean", label: "Run", default: true },
   },
-  async run({ bot, params, log }) {
-    const result = await bot.walkTo(params.tile.x, params.tile.y, params.tolerance, { run: params.run });
+  async run({ actions, params, log }) {
+    const result = await actions.walkTo(params.tile.x, params.tile.y, params.tolerance, { run: params.run });
     log(result.message);
     if (!result.success) throw new Error(result.message);
     return result;

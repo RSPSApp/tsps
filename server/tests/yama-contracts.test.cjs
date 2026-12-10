@@ -484,3 +484,83 @@ test("Wretched Strength floors the challenger's hits on Yama and his flares, not
   assert.equal(hitOn({ __yamaSession: session }, 3), 3, "the Judge");
   assert.equal(hitOn(yama, 0, false), 0, "a miss stays a miss");
 });
+
+test("Yama's loot is a chain: the first of unique table, dossier, lockbox, shards ends it, and the standard row goes", (t) => {
+  const Loot = require("../plugins/bosses/yama/Loot.Yama");
+  const stages = Common.data.kill.lootChain.stages;
+  assert.deepEqual(stages.map((stage) => stage.chance), [[1, 120], [1, 12], [1, 30], [1, 15]]);
+  const rolls = (...values) => { const queue = [...values]; return () => queue.shift(); };
+  // Every stage misses.
+  assert.equal(Loot.rollChain(rolls(0.99, 0.99, 0.99, 0.99)), null);
+  // The dossier only: the unique table misses (0.5 of 1/120), the dossier hits.
+  assert.deepEqual(Loot.rollChain(rolls(0.5, 0.01)), { itemId: 30803, amount: 1, noted: false });
+  // Shards come as 12; the unique table picks by weight (the horn is 2 of 5).
+  assert.deepEqual(Loot.rollChain(rolls(0.5, 0.5, 0.5, 0.01)), { itemId: 30765, amount: 12, noted: false });
+  const horn = [0.001, 0.1], helm = [0.001, 0.5];
+  const pickOf = (values) => { t.mock.method(Math, "random", rolls(...values)); const row = Loot.rollChain(Math.random); t.mock.restoreAll(); return row.itemId; };
+  assert.equal(pickOf(horn), 30759);
+  assert.equal(pickOf(helm), 30750);
+
+  const kill = (...randoms) => {
+    t.mock.method(Math, "random", rolls(...randoms));
+    const event = { player: {}, npc: { __yamaFight: {} }, npcId: 14176,
+      // What NpcDrops rolled on its own: a dossier beside a standard row, and a clue.
+      drops: [{ itemId: 30803, amount: 1 }, { itemId: 565, amount: 400 }, { itemId: 12113, amount: 1 }] };
+    Loot.orderLoot(event);
+    t.mock.restoreAll();
+    return event.drops.map((row) => row.itemId);
+  };
+  // The world's boss rare multiplier and the chance rules reach the chain's rows as the table's own: x10 turns the
+  // dossier's 1/12 into 10/12 (a 0.5 roll hits) and leaves the unique table's 1/120 into 1/12 (0.5 misses); a rule by
+  // name moves one row only, and a floor of 1 in 4 lifts it.
+  const boost = (map) => (itemId) => map[itemId] ?? { multiplier: 1, outOf: 0 };
+  const tenfold = boost({ 30759: { multiplier: 10 }, 30750: { multiplier: 10 }, 30753: { multiplier: 10 }, 30756: { multiplier: 10 }, 30803: { multiplier: 10 } });
+  assert.deepEqual(Loot.rollChain(rolls(0.5, 0.5), tenfold), { itemId: 30803, amount: 1, noted: false });
+  assert.equal(Loot.rollChain(rolls(0.5, 0.9, 0.99, 0.99), boost({ 30803: { multiplier: 1, outOf: 0 } })), null);
+  assert.equal(Loot.rollChain(rolls(0.5, 0.2), boost({ 30803: { multiplier: 1, outOf: 4 } })).itemId, 30803, "a floor of 1 in 4: 0.2 hits");
+  assert.equal(Loot.rollChain(rolls(0.5, 0.3, 0.99, 0.99), boost({ 30803: { multiplier: 1, outOf: 4 } })), null, "and 0.3 misses");
+  // Through orderLoot: a boss table with the world's multiplier 10 and a rule naming the lockbox.
+  const keepEmit = fakeApi.emitCustomEvent;
+  fakeApi.getPluginConfig = () => 10;
+  fakeApi.emitCustomEvent = (name, payload) => {
+    keepEmit(name, payload);
+    if (name === "npc-drops:describe") {
+      payload.source.table.boss = true;
+      payload.source.table.entries.push({ item_id: 30763, name: "Forgotten lockbox", section: "Unique" });
+    }
+    if (name === "npc-drops:chance") payload.rules.push({ pattern: /lockbox/i, multiplier: 2 });
+  };
+  // Stage 1 (1/12 with x10) misses at 0.95; the dossier (10/12) hits at 0.5: kept as the dossier.
+  assert.deepEqual(kill(0.95, 0.5), [12113, 30803]);
+  // Lockbox stage: 1/30 x10 x2 = 2/3, so a 0.6 roll hits it after the misses before it.
+  assert.deepEqual(kill(0.99, 0.99, 0.6), [12113, 30763]);
+  fakeApi.emitCustomEvent = keepEmit;
+  delete fakeApi.getPluginConfig;
+  assert.deepEqual(kill(0.5, 0.01), [12113, 30803], "a dossier replaces the standard row (blood runes), the clue stays");
+  assert.deepEqual(kill(0.5, 0.5, 0.5, 0.5), [565, 12113], "no chain hit: the standard row stays, the table's own dossier roll goes");
+});
+
+test("a chain hit takes the supply drop's bonus items with the standard row", (t) => {
+  const Loot = require("../plugins/bosses/yama/Loot.Yama");
+  const keepEmit = fakeApi.emitCustomEvent;
+  fakeApi.emitCustomEvent = (name, payload) => {
+    keepEmit(name, payload);
+    if (name === "npc-drops:describe") {
+      payload.source.table.entries.push({ item_id: 2301, section: "Supplies", bonus_drops: [{ item_id: 139 }, { item_id: 12701 }] });
+    }
+  };
+  const rolls = (...values) => { const queue = [...values]; return () => queue.shift(); };
+  const kill = (...randoms) => {
+    t.mock.method(Math, "random", rolls(...randoms));
+    const event = { player: {}, npc: { __yamaFight: {} }, npcId: 14176,
+      drops: [{ itemId: 2301, amount: 3 }, { itemId: 139, amount: 2 }, { itemId: 12701, amount: 1 }, { itemId: 12113, amount: 1 }] };
+    Loot.orderLoot(event);
+    t.mock.restoreAll();
+    return event.drops.map((row) => row.itemId);
+  };
+  // The dossier hits: the pizza and the two potions that came with it go, the clue stays.
+  assert.deepEqual(kill(0.5, 0.01), [12113, 30803]);
+  // Nothing hits: the whole supply drop stays.
+  assert.deepEqual(kill(0.5, 0.5, 0.5, 0.5), [2301, 139, 12701, 12113]);
+  fakeApi.emitCustomEvent = keepEmit;
+});

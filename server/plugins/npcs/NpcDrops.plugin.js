@@ -390,6 +390,7 @@ function applyWikiCorrections(tableById) {
   correctAmoxliatl(tableById.amoxliatl);
   correctAlchemicalHydra(tableById.alchemical_hydra);
   correctAraxxor(tableById.araxxor);
+  correctYama(tableById.yama);
   const kalphiteQueen = tableById.kalphite_queen;
   if (!kalphiteQueen) {
     return;
@@ -517,6 +518,43 @@ function correctAraxxor(table) {
       Object.assign(entry, { separate_roll: true, roll_group: "araxxor_halberd_piece", weight: 1, out_of: 600 });
     }
   }
+}
+
+/** Yama's supply drop: a pizza or a pie, a prayer potion(3) or a super restore mix(2), a super combat potion(1) or a Zamorak mix(2). */
+const YAMA_SUPPLY_PAIRS = [[2301, 7208], [139, 11493], [12701, 11521]];
+const YAMA_SUPPLY_WEIGHT = 15;
+
+/**
+ * Yama (Wiki, Drops): "a 15/95.11 chance of getting a supply drop. It will include" one item of each of three
+ * pairs, together. The export listed the six items as separate rows of 8/111 each, so a standard roll gave
+ * one of them, and 43% of rolls did, against the Wiki's 15.8%. The six rows become the 8 drops they can make
+ * (one item of each pair, the other two as bonus drops), 15 in all among the table's other rows, which keep their
+ * weights. The Wiki's 95.11 is not the rows' sum (78) and the rest is not explained; the pool is the rows', as the
+ * export's was.
+ */
+function correctYama(table) {
+  if (!table) return;
+  const entries = table.entries || [];
+  const supplies = entries.filter((entry) => entry.section === "Supplies");
+  const pairs = YAMA_SUPPLY_PAIRS.map((pair) => pair.map((itemId) => supplies.find((entry) => entry.item_id === itemId)));
+  if (supplies.length !== 6 || pairs.some((pair) => pair.some((entry) => !entry))) return;
+  const choices = pairs.reduce((all, pair) => all.flatMap((chosen) => pair.map((entry) => [...chosen, entry])), [[]]);
+  const others = entries.filter((entry) => entry.section !== "Supplies");
+  const rest = others.filter((entry) => entry.out_of === table.main_max_roll);
+  const restWeight = rest.reduce((sum, entry) => sum + entry.weight, 0);
+  // Weights in eighths of the Wiki's, so each of the 8 drops is a whole 15.
+  const scale = choices.length;
+  const outOf = (restWeight + YAMA_SUPPLY_WEIGHT) * scale;
+  for (const entry of rest) Object.assign(entry, { weight: entry.weight * scale, out_of: outOf, rarity: (entry.weight * scale) / outOf });
+  const bundles = choices.map(([first, ...bonus]) => ({
+    ...first,
+    weight: YAMA_SUPPLY_WEIGHT,
+    out_of: outOf,
+    rarity: YAMA_SUPPLY_WEIGHT / outOf,
+    bonus_drops: bonus.map(({ item_id, name, quantity }) => ({ item_id, name, quantity })),
+  }));
+  table.entries = [...others, ...bundles];
+  table.main_max_roll = outOf;
 }
 
 function loadDrops() {

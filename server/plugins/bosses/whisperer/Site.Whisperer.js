@@ -105,6 +105,16 @@ class Session {
     this.awakened = false;
     respawn(this);
   }
+  entrance(id, rotation = null) {
+    const { GameObject, Location } = Common.core;
+    for (const [x, y, stored] of Common.data.objects.entrance)
+      this.player.getPacketSender().sendObject(new GameObject(id, new Location(x, y, 0), 10, rotation ?? stored, this.area));
+  }
+  clearEntrance() {
+    const { GameObject, Location } = Common.core;
+    for (const [x, y, stored] of Common.data.objects.entrance)
+      this.player.getPacketSender().sendObjectRemoval(new GameObject(Common.data.objects.exit, new Location(x, y, 0), 10, stored, this.area));
+  }
   end() {
     if (this.ended)
       return;
@@ -113,6 +123,7 @@ class Session {
     sessions.delete(this.player);
     this.fight?.stop();
     this.fight = null;
+    this.clearEntrance();
     this.player.setAttribute(Common.INSIDE_ATTRIBUTE, false);
     this.player.getPacketSender().sendVarbit(Common.data.sanity.realmVarbit, 0);
     this.player.getPacketSender().closeSubInterface(Common.data.sanity.helper);
@@ -213,6 +224,60 @@ function leave({ player }) {
   player.getMovementQueue().reset();
   player.moveTo(Common.location(Common.data.site.outside));
   session.area.leave(player, false);
+  return true;
+}
+const entering = new WeakSet();
+/**
+ * rsprox 20261209T204010: a step from 6385 onto the doorway row is never taken. The player stays put behind the fade
+ * and arrives in a cathedral of their own, the Odd Figure asleep in it. The quest's own fight keeps the open cathedral.
+ */
+function enter(player, awakened = false) {
+  if (entering.has(player) || sessionOf(player) || !complete(player))
+    return false;
+  entering.add(player);
+  const at = player.getLocation().clone();
+  Common.travel(player, () => {
+    entering.delete(player);
+    if (sessionOf(player) || !complete(player) || player.getLocation().getDistance(at) > 1)
+      return;
+    const session = new Session(player);
+    session.awakened = awakened;
+    sessions.set(player, session);
+    session.area.enter(player);
+    player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
+    player.getMovementQueue().reset();
+    player.moveTo(Common.location(Common.data.site.arrival));
+    respawn(session);
+    session.entrance(Common.data.objects.exit);
+    player.getPacketSender().sendSong(Common.data.entrySong);
+  }, () => {
+    if (sessionOf(player) && !sessionOf(player).ended)
+      player.getPacketSender().sendSubInterface(Common.data.sanity.helper, Common.data.sanity.interface, 1);
+  });
+  return true;
+}
+function doorway({ player, previous, location }) {
+  const [minX, maxX, y] = Common.data.site.doorway;
+  if (!previous || entering.has(player) || location.getZ() !== 0 || previous.getY() <= y || location.getY() > y ||
+    location.getX() < minX || location.getX() > maxX || player.getPrivateArea?.() || sessionOf(player) || !complete(player))
+    return;
+  player.getMovementQueue().reset();
+  player.moveTo(previous.clone());
+  enter(player, false);
+}
+/** The exit tentacle's Leave (rsprox 20261209T204010): out behind the same fade, a tick of it before the move. */
+function leaveByTentacle(event) {
+  const session = sessionOf(event.player);
+  if (!session)
+    return false;
+  if (session.leaving)
+    return true;
+  session.leaving = true;
+  event.player.getMovementQueue().reset();
+  Common.travel(event.player, () => {
+    if (sessionOf(event.player) === session)
+      leave(event);
+  });
   return true;
 }
 function fragmentAction(event) {
@@ -319,7 +384,8 @@ function attach(api) {
   api.onNpcInteraction('Odd Figure', { Disturb: disturb });
   api.onNpcDialogueVariant(ketlaVariant);
   api.onCustomEvent('npc-dialogue:action', reclaim);
-  api.onObjectInteraction('Tentacle', { Escape: leave, 'Quick-escape': leave, Leave: leave });
+  api.onObjectInteraction('Tentacle', { Escape: leave, 'Quick-escape': leave, Leave: leaveByTentacle });
+  api.onPlayerLocationChange(doorway);
   api.onItemAction('Blackstone fragment', { Activate: fragmentAction, Use: fragmentAction });
   api.onPlayerLogin(recover);
   api.onPlayerDeath(recordDeath);
@@ -327,4 +393,4 @@ function attach(api) {
   api.onCustomEvent('combat-achievements:kill-count', counts);
   api.onCustomEvent('combat-achievements:personal-best', best);
 }
-module.exports = { attach, Session, sessionOf, disturb, questFight, leave, fragmentAction, fragments, respawn, grave, suppressSpawn, reclaim, travel: Travel.travel };
+module.exports = { attach, Session, sessionOf, disturb, questFight, enter, doorway, leave, leaveByTentacle, fragmentAction, fragments, respawn, grave, suppressSpawn, reclaim, travel: Travel.travel };

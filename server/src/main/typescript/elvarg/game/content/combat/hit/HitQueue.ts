@@ -128,6 +128,44 @@ export class HitQueue {
         // sits in the list; breaking the drain at the first held splat would hand the owner a free
         // tick of self-damage every time a proc queued up behind a delayed special. The held
         // entries are put back as a block, so the chain keeps the order the client shows it in.
+        this.drainDamage(currentCycle, stalled);
+    }
+
+    /** Damage another combatant landed on the owner, not damage the owner took on itself. */
+    private static incomingFromOther(damage: HitDamage, owner: Mobile): boolean {
+        const source = damage.getSource();
+        return source != null && source !== owner;
+    }
+
+    /** Whether the owner's queue has already been drained this cycle (its turn has passed). */
+    hasProcessed(cycle: number): boolean {
+        return this.lastProcessedCycle === cycle;
+    }
+
+    /**
+     * Drains `pendingDamage` queued after this entity's turn already processed `currentCycle`
+     * (e.g. an area-scheduled projectile landing in `AreaManager.process`), so the splat lands
+     * on the impact tick rather than waiting for the next cycle.
+     */
+    landDueNow(currentCycle: number): void {
+        if (this.lastProcessedCycle !== currentCycle || this.pendingDamage.length === 0) {
+            return;
+        }
+        const character = this.character;
+        if (!character.isRegistered() || character.getHitpoints() <= 0) {
+            this.pendingDamage.length = 0;
+            if (!this.hasPendingWork()) HitQueue.active.delete(this);
+            return;
+        }
+        const hold = Math.max(
+            this.heldUntil,
+            character.isPlayer() ? character.getCombat().getIncomingHitCycle() : -1
+        );
+        this.drainDamage(currentCycle, hold > currentCycle);
+    }
+
+    private drainDamage(currentCycle: number, stalled: boolean): void {
+        const character = this.character;
         const held: HitDamage[] = [];
         const generation = this.incomingGeneration;
         const ownHeld = this.ownHeldUntil > currentCycle;
@@ -145,17 +183,6 @@ export class HitQueue {
             this.pendingDamage.unshift(...held);
         }
         if (!this.hasPendingWork()) HitQueue.active.delete(this);
-    }
-
-    /** Damage another combatant landed on the owner, not damage the owner took on itself. */
-    private static incomingFromOther(damage: HitDamage, owner: Mobile): boolean {
-        const source = damage.getSource();
-        return source != null && source !== owner;
-    }
-
-    /** Whether the owner's queue has already been drained this cycle (its turn has passed). */
-    hasProcessed(cycle: number): boolean {
-        return this.lastProcessedCycle === cycle;
     }
 
     /** Takes a hit off the owner's hitpoints, then runs effects that react to the result. */

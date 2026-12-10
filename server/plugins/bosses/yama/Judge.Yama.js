@@ -231,7 +231,7 @@ function jump({ player, object, objectId }) {
   const { stones } = Common.data.judge;
   const fight = player && Domain.sessionOf(player)?.fight;
   if (objectId !== stones.id || !fight || fight.state !== "judge") return false;
-  if (ObstacleRunner.isBusy(player) || fight.judge.jumpQueued) return true;
+  if (ObstacleRunner.isBusy(player)) return true;
   const { session } = fight;
   const [px, py] = session.worldTile(player.getLocation());
   const [sx, sy] = session.worldTile(object.getLocation());
@@ -240,21 +240,29 @@ function jump({ player, object, objectId }) {
     return true;
   }
   player.getMovementQueue().reset();
-  const to = object.getLocation();
-  // The click is handled between ticks (the player stays put, so it resolves at once). Run now,
-  // the next tick's tasks would count the move's tick down and land the player before the client
-  // saw the slide: a bare teleport. Started on that tick instead, the slide is sent with it and
-  // the landing comes a tick later, as captured.
-  fight.judge.jumpQueued = true;
-  Common.later(1, () => {
-    fight.judge.jumpQueued = false;
-    if (fight.state !== "judge" || !player.isRegistered()) return;
-    ObstacleRunner.run({ player }, [
-      { move: [to.getX(), to.getY(), to.getZ()], anim: stones.anim, speed: [0, stones.cycles], ticks: 1 },
-      { sound: stones.sound.id, delay: stones.sound.delay },
-    ]);
-  });
+  const loc = object.getLocation();
+  const to = [loc.getX(), loc.getY(), loc.getZ()];
+  // Captured (rsprox 3285, 104 jumps): the player is on the stone in the first update after the
+  // click, with the 27-cycle slide from the old tile and 12196 in that same update, and the next
+  // jump can come on the very next tick (78 of them did; Wiki: a crossing with "no tick loss").
+  // So the slide and the landing are one step. The run holds on until the next tick's tasks (which
+  // come before that tick's clicks), so the slide goes out with this tick's update, a second click
+  // in this tick makes no second jump (two in tick 4231 made one), and the next tick's click jumps.
+  ObstacleRunner.run({ player }, [
+    { move: to, anim: stones.anim, speed: [0, stones.cycles], dir: jumpAngle(sx - px, sy - py), ticks: 0 },
+    { tele: to, preserveForceMovement: true },
+    { sound: stones.sound.id, delay: stones.sound.delay },
+    { wait: 1 },
+  ], { keepAnimation: true });
   return true;
+}
+
+/**
+ * The slide's facing as the client's angle (0 south, 512 west, 1024 north, 1536 east). Captured
+ * (rsprox 3285): 1024 straight ahead, 1129 and 919 one tile across, 1216 and 832 two across.
+ */
+function jumpAngle(dx, dy) {
+  return (Math.round(1024 + (Math.atan2(dx, dy) * 1024) / Math.PI) + 2048) % 2048;
 }
 
 /** A stone is jumped to from where the player stands: no walking up to it first (captured). */

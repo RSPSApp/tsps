@@ -23,8 +23,8 @@ const ACCESS_ATTRIBUTE = "zulrah:access";
 const SAIL_EVENT = "zulrah:sail";
 const STAGE = Object.freeze({ NONE: 0, TOLD: 1, ACCEPTED: 2, SACRIFICED: 3 });
 /**
- * Regicide's stage when the dense forest first opens the way to Tyras camp (STAGE_ENTERED_CAMP in
- * Regicide.Quest.js). The Wiki requires progress to Port Tyras, not the finished quest.
+ * Regicide's stage when the dense forest first opens the way to Tyras camp (STAGE.CAMP in
+ * regicide/Common.Regicide.js). The Wiki requires progress to Port Tyras, not the finished quest.
  */
 const REGICIDE_PORT_TYRAS_STAGE = 10;
 const HIGH_PRIESTESS = "High Priestess Zul-Harcinqa";

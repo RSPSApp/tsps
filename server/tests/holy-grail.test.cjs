@@ -27,8 +27,9 @@ const N = core.NpcIdentifiers;
 const VARP = 5;
 
 const transcripts = [];
-runtime.startTranscript = (_api, _player, npcId, page, variant, _select, npc) => {
-  transcripts.push({ npcId, page, variant, npc });
+runtime.startTranscript = (_api, _player, npcId, page, variant, select, npc) => {
+  const raw = require('../data/definitions/npc-dialogues.json')[page]?.variants?.[variant] ?? [];
+  transcripts.push({ npcId, page, variant, npc, steps: typeof select === 'function' ? select(raw) : raw });
   return true;
 };
 
@@ -183,6 +184,37 @@ function harness() {
   const action = (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId });
   const message = (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId, kind: 'message' });
   const choice = (npcId, option, npc) => emit('npc-dialogue:choice', { npcId, option, npc });
+  /** A line shown and continued past: its `after` runs. */
+  const line = (npcId, text) => {
+    const request = emit('npc-dialogue:line', { npcId, text });
+    request.after?.();
+    return request;
+  };
+  /** A menu as the runtime offers it: option nodes from the page, `chosen` the option asked before. */
+  const page = require('../data/definitions/npc-dialogues.json')['Holy Grail'];
+  const findOption = (text) => {
+    const walk = (steps) => {
+      for (const step of steps ?? []) {
+        for (const option of step.options ?? []) {
+          if (option.text === text && option.steps?.length) return option;
+          const found = walk(option.steps);
+          if (found) return found;
+        }
+        const found = walk(step.steps);
+        if (found) return found;
+      }
+      return null;
+    };
+    for (const steps of Object.values(page.variants)) {
+      const found = walk(steps);
+      if (found) return found;
+    }
+    return { text, steps: [] };
+  };
+  const menu = (npcId, texts, chosen = null, history = []) => {
+    const notice = emit('npc-dialogue:menu', { npcId, prompt: 'Select an option', options: texts.map(findOption), history, chosen });
+    return { prompt: notice.prompt, texts: notice.options.map((option) => option.text), history };
+  };
   const item = (name, option) => itemActions.get(name)[option]({ player });
   const talk = (name, npcId, npc) => npcTalks.get(name)["Talk-to"]({ player, npcId, npc });
   const object = (name, option, x, y, z = 0) => {
@@ -225,9 +257,10 @@ function harness() {
   }
 
   return {
-    player, quest, ground, spawned, variant, condition, action, message, choice, item, talk, object,
+    player, quest, ground, spawned, variant, condition, action, message, choice, line, menu, item, talk, object,
     enterZone, pickUp, add, wield, titan, transcript: () => transcripts.at(-1),
     stage: () => quest.getStage(player),
+    on: (name, handler) => custom.set(name, [...(custom.get(name) ?? []), handler]),
   };
 }
 
@@ -271,24 +304,67 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
 
   // King Arthur starts it; Merlin, then the High Priest (and crone) on Entrana.
   assert.equal(h.variant(N.KING_ARTHUR), 'starting-off');
-  h.choice(N.KING_ARTHUR, 'Yes.');
+  assert.equal(h.menu(N.KING_ARTHUR, ['Yes.', 'No.']).prompt, 'Start the Holy Grail quest?');
+  assert.equal(h.choice(N.KING_ARTHUR, 'Yes.').end, undefined);
+  assert.equal(h.stage(), 0, 'not on the choice');
+  h.line(N.KING_ARTHUR, "I'd enjoy trying that.");
   assert.equal(h.stage(), 2);
   assert.equal(p.configs.get(VARP), 2);
-  assert.equal(h.variant(N.HIGH_PRIEST), null, 'the High Priest is not the quest\'s before Merlin');
+  assert.equal(h.talk('High Priest', N.HIGH_PRIEST), false, 'the High Priest is not the quest\'s before Merlin');
   assert.equal(h.variant(N.MERLIN), 'talking-to-merlin');
+  assert.equal(h.stage(), 2, 'not on opening the talk');
+  h.line(N.MERLIN, 'I believe there is a holy island somewhere not far away... I\'m not entirely sure... I spent too long inside that crystal! Anyway, go and talk to someone over there.');
   assert.equal(h.stage(), 3);
   assert.equal(h.variant(N.KING_ARTHUR), 'talking-to-merlin-updating-king-arthur');
-  assert.equal(h.variant(N.HIGH_PRIEST), 'talking-to-the-high-priest-of-entrana');
+
+  // Devious Minds' High Priest stages (6-8) speak first, as Desert Treasure I defers to them.
+  let deviousMinds = 6;
+  h.on('quest:get-stage', (request) => { if (request.key === 'devious_minds') request.stage = deviousMinds; });
+  for (const stage of [6, 7, 8]) {
+    deviousMinds = stage;
+    assert.equal(h.talk('High Priest', N.HIGH_PRIEST), false, `Devious Minds at ${stage} keeps the High Priest`);
+  }
+  deviousMinds = 9;
+
+  // The High Priest asks first; the Grail talk is behind "Ask about the Holy Grail Quest.".
+  assert.equal(h.talk('High Priest', N.HIGH_PRIEST), true);
+  const [greeting, priestMenu] = h.transcript().steps;
+  assert.equal(greeting.text, 'Many greetings. Welcome to our fair island.');
+  assert.deepEqual(priestMenu.options.map((option) => option.text), ['Ask about the Holy Grail Quest.', 'Make polite conversation.']);
+  assert.equal(priestMenu.options[1].steps[0].text, 'Enjoy your stay here. May it be spiritually uplifting!');
+  assert.equal(priestMenu.options[0].steps[0].player, 'Hello, I am in search of the Holy Grail.');
+  assert.ok(!priestMenu.options[0].steps.some((step) => step.text === 'Wait!'), 'no "Wait!" the first time');
+  // The crone's "initial" jumps lead back to her menu: the High Priest's question leaves the menu history.
+  const shown = [{ step: priestMenu }];
+  const croneMenu = h.menu(N.HIGH_PRIEST, ['What are the six heads?', "What's a Fisher King?", 'Ok, I will go searching.', 'What do you mean by the whistle?'], null, shown);
+  assert.deepEqual(croneMenu.texts,
+    ['What are the six heads?', "What's a Fisher King?", 'Ok, I will go searching.', 'What do you mean by the whistle?']);
+  assert.deepEqual(shown, []);
+  h.line(N.HIGH_PRIEST, 'Go to where the six heads face, blow the whistle and away you go!');
   assert.equal(h.stage(), 4);
+  assert.deepEqual(h.menu(N.HIGH_PRIEST, ['What are the six heads?', "What's a Fisher King?", 'Ok, I will go searching.', 'What do you mean by the whistle?'], 'What are the six heads?').texts,
+    ["What's a Fisher King?", 'Ok, I will go searching.', 'What do you mean by the whistle?', 'The point of realm crossing?']);
+  h.talk('High Priest', N.HIGH_PRIEST);
+  const ask = h.transcript().steps[1].options[0].steps;
+  assert.equal(ask[ask.findIndex((step) => step.speaker === 'Crone')].text, 'Wait!', 'the crone stops the player the second time');
   assert.equal(h.variant(N.KING_ARTHUR), 'talking-to-merlin-updating-king-arthur', 'no "speak to Merlin" again');
 
   // Galahad lends the napkin, and only the napkin.
   assert.equal(h.variant(N.GALAHAD), 'talking-to-sir-galahad');
+  assert.deepEqual(h.menu(N.GALAHAD, ['So how can I find it?', 'What are you talking about?', 'Why did you leave?', "Why didn't you bring the Grail with you?", "Well, I'd better be going then."], "I'm on a quest to find the Holy Grail!").texts,
+    ['So how can I find it?', 'What are you talking about?', 'Why did you leave?', "Why didn't you bring the Grail with you?"]);
+  assert.deepEqual(h.menu(N.GALAHAD, ['So how can I find it?', 'What are you talking about?', 'Why did you leave?', "Why didn't you bring the Grail with you?"], 'So how can I find it?').texts,
+    ['What are you talking about?', 'Why did you leave?', "Why didn't you bring the Grail with you?", "Well, I'd better be going then."]);
+  // "Why did you leave?" goes on to lend the cloth.
+  h.line(N.GALAHAD, 'Leaving was tough for me, so I took this small cloth from the table as a keepsake.');
+  assert.deepEqual(h.transcript().steps.map((step) => step.player ?? step.id), ["I don't suppose I could borrow that? It could come in useful on my quest.", 'TCOaoy', 'IWEKeT']);
   assert.equal(h.condition(N.GALAHAD, 'If the player talked to the High Priest of Entrana first:'), true);
   h.message(N.GALAHAD, 'TCOaoy');
   h.action(N.GALAHAD, 'IWEKeT');
   assert.equal(p.inventory.getAmount(I.HOLY_TABLE_NAPKIN), 1);
   assert.equal(p.inventory.getAmount(I.MAGIC_WHISTLE), 0, 'the whistles are in Draynor Manor');
+  const galahadTop = ['Are you any relation to Sir Galahad?', "I'm on a quest to find the Holy Grail!", 'Do you get lonely here on your own?', 'I seek an item from the realm of the Fisher King.'];
+  assert.deepEqual(h.menu(N.GALAHAD, galahadTop).texts, galahadTop.slice(0, 3), 'no napkin option once it is carried');
 
   // Draynor Manor: two whistles on the table, for the napkin holder.
   h.enterZone(3108, 3359, 2);
@@ -302,7 +378,7 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
   // The tower north of the Brimhaven gold rocks.
   p.setLocation(2742, 3235);
   h.item('Magic whistle', 'Blow');
-  assert.deepEqual(p.moves.at(-1), [2793, 4724, 0], 'the withered realm, east of the bridge');
+  assert.deepEqual(p.moves.at(-1), [2806, 4715, 0], 'the withered realm, east of the bridge');
 
   // The Titan: Excalibur for the killing blow, then over the bridge.
   const t = h.titan();
@@ -316,7 +392,7 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
   t.hit();
   assert.equal(t.die().preventDeath, false);
   assert.ok(p.messages.includes('Well done! You have defeated the Black Knight Titan!'));
-  assert.equal(h.stage(), 7);
+  assert.equal(h.stage(), 4, 'the Titan sets no stage');
   assert.deepEqual(p.moves.at(-1), [2790, 4722, 0], 'carried past him');
 
   // The fisherman leaves a bell; ringing it by the bricks takes the player in.
@@ -333,8 +409,7 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
   assert.equal(h.condition(N.GRAIL_MAIDEN, 'If the player rings the Grail bell but is not by the dismantled bricks:'), false);
   const inside = h.message(N.GRAIL_MAIDEN, 'TXKuhf');
   assert.deepEqual(inside.box, { statement: true });
-  inside.after();
-  assert.deepEqual(p.moves.at(-1), [2762, 4691, 0]);
+  assert.deepEqual(p.moves.at(-1), [2761, 4692, 0], 'inside as the box shows');
 
   // The Grail can't be moved yet.
   assert.equal(h.pickUp(I.HOLY_GRAIL).handled, true);
@@ -342,18 +417,26 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
 
   // The Fisher King asks for his son.
   assert.equal(h.variant(N.THE_FISHER_KING), 'talking-to-the-fisher-king');
-  h.choice(N.THE_FISHER_KING, 'I seek the Holy Grail.');
-  assert.equal(h.stage(), 7);
+  assert.deepEqual(h.menu(N.THE_FISHER_KING, ['How did you know what I have been doing?', 'I seek the Holy Grail.', "You don't look too well."], 'How did you know what I have been doing?').texts,
+    ['I seek the Holy Grail.', "You don't look too well.", 'Do you mind if I have a look around?']);
   h.choice(N.THE_FISHER_KING, "You don't look too well.");
+  assert.equal(h.stage(), 4, 'not on the choice');
+  h.line(N.THE_FISHER_KING, 'I shall go and see if I can find him.');
   assert.equal(h.stage(), 8);
   p.setLocation(2762, 4688, 1);
   h.item('Magic whistle', 'Blow');
-  assert.deepEqual(p.moves.at(-1), [2742, 3236, 0], 'back under the Brimhaven tower');
+  assert.deepEqual(p.moves.at(-1), [2741, 3235, 0], 'back under the Brimhaven tower');
 
   // King Arthur's feather.
   assert.equal(h.variant(N.KING_ARTHUR), 'talking-to-king-arthur');
   assert.equal(h.condition(N.KING_ARTHUR, 'If the player has one free inventory space:'), true);
   assert.deepEqual(h.message(N.KING_ARTHUR, 'Vfcrb6').box, { items: [I.MAGIC_GOLD_FEATHER] });
+  h.action(N.KING_ARTHUR, 'QFSQAR');
+  assert.equal(p.inventory.getAmount(I.MAGIC_GOLD_FEATHER), 1);
+  // Asked again with the feather: Arthur says so instead.
+  assert.equal(h.condition(N.KING_ARTHUR, 'If the player does not have enough inventory space:'), false);
+  assert.equal(h.condition(N.KING_ARTHUR, 'If the player has one free inventory space:'), true);
+  assert.equal(h.message(N.KING_ARTHUR, 'Vfcrb6').steps[0].text, "You've got one of the feathers somewhere - off you go.");
   h.action(N.KING_ARTHUR, 'QFSQAR');
   assert.equal(p.inventory.getAmount(I.MAGIC_GOLD_FEATHER), 1);
 
@@ -372,8 +455,14 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
   assert.equal(h.condition(N.SIR_PERCIVAL, 'If the player attempts to open the sack:'), true);
   h.message(N.SIR_PERCIVAL, 'VHDHnK');
   assert.equal(h.condition(N.SIR_PERCIVAL, 'If the player attempts to open the sack:'), false);
+  assert.deepEqual(h.menu(N.SIR_PERCIVAL, ['How did you end up in a sack?', 'Come with me, I shall make you a king.', 'Your father wishes to speak to you.'], 'How did you end up in a sack?').texts,
+    ['Come with me, I shall make you a king.', 'Your father wishes to speak to you.']);
+  assert.equal(h.action(N.SIR_PERCIVAL, 'qp35mx').steps[0].type, 'choice', 'the sack story goes back to his menu');
   assert.equal(h.condition(N.SIR_PERCIVAL, 'If the player has the magic whistle:'), true);
   h.message(N.SIR_PERCIVAL, 'xUC5cW');
+  assert.equal(h.stage(), 8);
+  assert.equal(p.inventory.getAmount(I.MAGIC_WHISTLE), 2, 'closing on the whistle box keeps both whistles and the stage');
+  h.line(N.SIR_PERCIVAL, 'Ok, I will see you there then!');
   assert.equal(h.stage(), 9);
   assert.equal(p.inventory.getAmount(I.MAGIC_WHISTLE), 1, 'one whistle went to Percival');
   assert.equal(p.inventory.getAmount(I.HOLY_GRAIL), 0, 'the Grail is still in the castle');
@@ -382,7 +471,9 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
   // Back to the restored realm, where the Grail may be taken.
   p.setLocation(2741, 3234);
   h.item('Magic whistle', 'Blow');
-  assert.deepEqual(p.moves.at(-1), [2665, 4724, 0], 'the restored realm');
+  assert.deepEqual(p.moves.at(-1), [2678, 4715, 0], 'the restored realm');
+  h.item('Magic gold feather', 'Blow-on');
+  assert.equal(p.messages.at(-1), 'Nothing interesting happens.', 'the feather is done once Percival is found');
   assert.equal(h.talk('King Percival', N.KING_PERCIVAL), true);
   assert.equal(h.transcript().variant, 'talking-to-sir-percival-talking-to-sir-percival-at-the-fisher-realm');
   assert.equal(h.variant(N.KING_ARTHUR), 'talking-to-merlin-updating-king-arthur', 'Arthur waits for the Grail');
@@ -391,12 +482,14 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
   assert.equal(h.pickUp(I.HOLY_GRAIL).handled, true);
   assert.match(p.statements.at(-1).text, /might be greedy/);
 
-  // King Arthur.
+  // Merlin knows; then King Arthur takes the Grail.
+  assert.equal(h.talk('Merlin', N.MERLIN), true);
+  assert.equal(h.transcript().steps[0].text, 'My magic powers tell me that you have discovered the Grail! Take it to Arthur immediately!');
   assert.equal(h.variant(N.KING_ARTHUR), 'talking-to-king-arthur-2');
   h.action(N.KING_ARTHUR, 'MtgzHp');
   assert.equal(h.stage(), 10);
   assert.equal(p.configs.get(VARP), 10);
-  assert.equal(p.inventory.getAmount(I.HOLY_GRAIL), 1, 'the player keeps the Grail');
+  assert.equal(p.inventory.getAmount(I.HOLY_GRAIL), 0, 'King Arthur keeps the Grail');
 });
 
 test('a Titan killed without Excalibur regenerates and keeps the bridge', () => {
@@ -431,13 +524,14 @@ test('the whistle only works under the Brimhaven tower or in the realm', () => {
   assert.equal(p.statements.at(-1).text, 'The whistle makes no noise. It will not work in this location.');
 });
 
-test('the bell is only left once, and ringing away from the bricks does nothing', () => {
+test('each ask leaves a bell, and ringing away from the bricks does nothing', () => {
   const h = harness();
   const p = h.player;
-  h.quest.setStage(p, 7);
+  h.quest.setStage(p, 4);
   h.choice(N.FISHERMAN_2, 'Any idea how to get into the castle?');
   h.choice(N.FISHERMAN_2, 'Any idea how to get into the castle?');
-  assert.equal(h.ground.lying.length, 1, 'one bell, not one per ask');
+  assert.equal(h.ground.lying.length, 2, 'one per ask, as captured');
+  assert.equal(h.ground.lying[0].options.despawnDelay, 500);
   h.add(I.GRAIL_BELL);
   h.ground.lying.length = 0;
   h.choice(N.FISHERMAN_2, 'Any idea how to get into the castle?');
@@ -465,6 +559,7 @@ test('the whistles need the napkin, and the sacks need the feather', () => {
 test('feather directions near, far and underground', () => {
   const h = harness();
   const p = h.player;
+  h.quest.setStage(p, 8);
   p.setLocation(2958, 3510);
   h.item('Magic gold feather', 'Blow-on');
   assert.equal(p.messages.at(-1), 'The feather points to somewhere nearby.');
@@ -480,7 +575,7 @@ test('quest NPCs keep their own pages outside the quest', () => {
   const h = harness();
   const p = h.player;
   assert.equal(h.variant(N.GALAHAD), null);
-  assert.equal(h.variant(N.HIGH_PRIEST), null);
+  assert.equal(h.talk('High Priest', N.HIGH_PRIEST), false);
   assert.equal(h.variant(N.SIR_GAWAIN), null);
   assert.equal(h.variant(N.PEASANT), 'talking-to-the-fisherman-peasant');
   assert.deepEqual(h.variant(N.PEASANT_2), { page: 'Peasant', variant: 'standard-dialogue-after-holy-grail' });
@@ -491,7 +586,8 @@ test('quest NPCs keep their own pages outside the quest', () => {
   assert.deepEqual(h.variant(N.KING_ARTHUR), { page: 'King Arthur', variant: 'standard-dialogue-after-completing-holy-grail' });
   assert.deepEqual(h.variant(N.MERLIN), { page: 'Merlin', variant: 'after-holy-grail' });
   assert.equal(h.variant(N.GALAHAD), null);
-  assert.equal(h.variant(N.HIGH_PRIEST), null);
+  assert.equal(h.talk('High Priest', N.HIGH_PRIEST), false);
+  assert.equal(h.talk('Merlin', N.MERLIN), false);
   assert.deepEqual(h.variant(N.SIR_PERCIVAL), { page: 'Sir Percival', variant: 'standard-dialogue-after-holy-grail-in-the-goblin-village' });
 });
 

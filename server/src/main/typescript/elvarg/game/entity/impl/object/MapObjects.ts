@@ -57,9 +57,12 @@ export class MapObjects {
     /** {@link getPrivateArea} without the developer notice, for checks that run every tick. */
     private static find(player: Player, id: number, location: Location): GameObject {
         const hash = this.getHash(location.getX(), location.getY(), location.getZ());
-        const owned = this.ownerObjects.get(player)?.get(hash)?.find((entry) =>
-            entry.getLocation().equals(location) && ObjectDefinition.forPlayer(entry.getId(), player)?.id === id
-        ) ?? null;
+        const owned = this.ownerObjects.get(player)?.get(hash)?.find((entry) => {
+            if (!entry.getLocation().equals(location)) return false;
+            const definition = ObjectDefinition.forPlayer(entry.getId(), player);
+            // Clients click the placed parent; tools may name its current child. Hidden forms stay absent.
+            return definition != null && (entry.getId() === id || definition.id === id);
+        }) ?? null;
         if (owned) return owned;
         let object = this.get(id, location, player.getPrivateArea());
         if (!object) {

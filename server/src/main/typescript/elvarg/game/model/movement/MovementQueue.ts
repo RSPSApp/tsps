@@ -806,8 +806,8 @@ export class MovementQueue {
      * their path and step on once it moves.
      *
      * An NPC outside entity collision passes other NPCs and players (NPC.canWalkThroughNPCs,
-     * NPC.canWalkThroughPlayers); a follower pet holds no flag but passes neither
-     * (docs/entity-collision.md).
+     * NPC.canWalkThroughPlayers); one with NPC.WALK_THROUGH_NPCS_FLAG passes NPCs only; a
+     * follower pet holds no flag but passes neither (docs/entity-collision.md).
      */
     private isDynamicallyOccupied(next: Location, source: Location | null = null): boolean {
         const size = this.character.getSize();

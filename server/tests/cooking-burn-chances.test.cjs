@@ -129,12 +129,14 @@ test("every food: real items, and Wiki values for each cooker it is cooked on", 
       if (row[key] === undefined || typeof row[key] === "number") continue;
       assert.ok(Number.isInteger(obj(row[key])), `${row.name}: unknown ${key} ${row[key]}`);
     }
+    if (row.alwaysBurns) continue;
     if (!row.chance) {
       assert.ok(Number.isInteger(row.stopBurn), `${row.name}: needs chance or stopBurn`);
       continue;
     }
     // A fire without its own values uses the range's (the Wiki charts some foods on a range only).
-    assert.ok(row.chance.range, `${row.name}: range values`);
+    if (row.fireOnly) assert.equal(row.chance.range, undefined, `${row.name}: no range values for a fire-only food`);
+    else assert.ok(row.chance.range, `${row.name}: range values`);
     if (row.rangeOnly) assert.equal(row.chance.fire, undefined, `${row.name}: no fire values for a range-only food`);
     for (const values of Object.values(row.chance)) {
       assert.ok(Array.isArray(values) && values.length === 2 && values.every(Number.isInteger), `${row.name}: [low, high]`);

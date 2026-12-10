@@ -94,6 +94,13 @@ As the Wiki gives it for the three main bosses (the singles lairs follow the sam
 
 ## Vet'ion and Calvar'ion
 
+### Same-tick hound transition regression (2026-12-09)
+
+The hound threshold counts damage already resolved into the boss's hit queue, so simultaneous group hits cannot collectively cross half health without scheduling the summon. Only due, resolved damage is counted; future projectiles cannot trigger the transition early. A fight already below half health with no prior summon recovers on its next hit, retaining the captured three-tick delay and 90% damage reduction. Hounds waiting in the world add queue count toward immunity too. Reset/spawn identities retire previous encounter callbacks; reset also cancels NPC-owned timers, including callbacks created before a live code update.
+
+`server/tests/vetion-hound-transition.test.cjs` drives the real hit queue for both bosses and forms, including simultaneous/separate impacts, pending and registered hounds, death/deregistration and stale attacks/rebirth after a reset. Spawn count, loot, XP and the existing captured timings are unchanged.
+
+
 | | Vet'ion (6611, second form 6612) | Calvar'ion (11993, second form 11994) |
 | --- | --- | --- |
 | Lightning | up to 30 on the bolt's tile, 15 next to it | 26 / 13 |

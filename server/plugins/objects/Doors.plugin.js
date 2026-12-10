@@ -73,6 +73,7 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   CLOCK_TOWER_RAT_GATE_OPEN: 1548, // inactiveprisondoor
   PLAGUE_HOUSE_DOOR: 37321, // plagueelenadoorshut, a multi (varbit 9016) with no name of its own
   PLAGUE_HOUSE_DOOR_OPEN: 37322, // plagueelenadooropen
+  DOV_BASE_GATE_OPEN: 50147, // dov_base_gate_open: the actionless open leaf of O.GATE_290 and O.GATE_291
   LARGE_DOOR_100_OPEN: 39252, // Sins of the Father Arboretum; capture 1637
   LARGE_DOOR_101_OPEN: 39254,
   GUIDOR_GATE_LEFT_OPEN: 2052, // guidorgatelopen
@@ -1256,6 +1257,38 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Horror from the Deep's lighthouse doorway (4577), the real one and its copy the quest uses
+    // (capture HorrorFromTheDeep, rev 243, ticks 603-615): the player is put on the near side, then
+    // horror_lighthouse_inactive (4578) stands on the doorway while they step across, with sound 62, and
+    // the doorway is back two ticks later. HorrorFromTheDeep.Quest moves the player and opens it through door:open.
+    ...[[2509, 3636], [2445, 4596]].map(([x, y]) => Object.freeze({
+      closed: [[O.DOORWAY_6, x, y, 0, 3]],
+      opened: [[core.CacheDefinitions.getLocId("horror_lighthouse_inactive"), x, y, 0, 3]],
+      crossY: y,
+      carry: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    })),
+    // The strange wall's two far doors under the lighthouse, in the real basement (y 10003) and the
+    // cave copy the quest uses (y 4627). Capture HorrorFromTheDeep ticks 830-833 and 856-860: the
+    // inactive door stands on the tile south, inviswall on the doorway, strangedoor_open (1626), and
+    // both go back two ticks later with strangedoor_close (1625). HorrorFromTheDeep.Quest checks the
+    // wall and the side first, then opens them through door:open.
+    ...[4627, 10003].flatMap((y) => [
+      [O.STRANGE_WALL_3, 2516, "horror_far_right_door_inactive"],
+      [O.STRANGE_WALL_4, 2513, "horror_far_left_door_inactive"],
+    ].map(([id, x, inactive]) => Object.freeze({
+      closed: [[id, x, y, 0, 3]],
+      opened: [
+        [core.CacheDefinitions.getLocId(inactive), x, y - 1, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, 3],
+      ],
+      crossY: y,
+      carry: true,
+      closeTicks: 2,
+      openSoundId: 1626,
+      closeSoundId: 1625,
+    }))),
     // Sheep Herder's pen gate (plaguesheep_gatel/r): 12 openings in six local recordings, e.g. 1001592
     // tick 22511 and 1001677 tick 6574. The opener steps across, inviswall 38848 goes on both gate
     // tiles and the open leaves on 2595-2596,3362, and the gate is back two ticks later, so nobody
@@ -1701,6 +1734,13 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.DOOR_80, { open: O.DOOR_81 }],
     [NAMELESS_DOOR_LEAF_IDS.PLAGUE_HOUSE_DOOR, { open: NAMELESS_DOOR_LEAF_IDS.PLAGUE_HOUSE_DOOR_OPEN, openSoundId: 81 }],
     [O.DOOR_78, { open: O.DOOR_79, openSoundId: 67 }],
+    // Zemouregal's Base's two mist gates (dov_base_gate_closed_1/2 at 3536,4571 and 3540,4597; the user's
+    // revision 243 Defender of Varrock recording, ticks 1613-1615 and 1938-1940): inviswall on the gate's
+    // tile, dov_base_gate_open on the tile west turned a quarter, sound 71, shut two ticks later. A family,
+    // so the gates of a player's own copy of the base work as the map's do. DefenderOfVarrock.Quest decides
+    // who may pass (door:toggle).
+    [O.GATE_290, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
+    [O.GATE_291, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>
@@ -3012,6 +3052,8 @@ function openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey) {
     OPEN_PASS_THROUGH_GATES.delete(anchorKey);
     if (privateArea?.isDestroyed?.()) return;
     swapLocs(gate.opened, gate.closed, privateArea);
+    // `closeSoundId`: a gate whose closing has its own sound (the strange wall's strangedoor_close).
+    if (gate.closeSoundId != null) core.Sounds.sendSound(player, new core.Sound(gate.closeSoundId, 1, 0, 0));
   };
   core.TaskManager.submit(task);
   return true;

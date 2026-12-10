@@ -88,6 +88,11 @@ function inventory(contents) {
       else for (let n = 0; n < item.getAmount() && slots.includes(null); n++) slots[slots.indexOf(null)] = new core.Item(item.getId(), 1);
       return self;
     },
+    deleteAtSlot(slot, amount = 1) {
+      const item = slots[slot];
+      if (item) { if (item.getAmount() <= amount) slots[slot] = null; else item.setAmount(item.getAmount() - amount); }
+      return self;
+    },
     deleteNumber(id, amount) {
       for (let slot = 0; slot < slots.length && amount > 0; slot++) {
         const item = slots[slot];
@@ -841,6 +846,16 @@ test("Zahur cleans every grimy herb for 200 coins each, with no XP", () => {
   const nothing = player([["coins", 1000]]);
   Zahur._test.cleanAll(nothing, 4753);
   assert.match(nothing.sent.dialogue, /I didn't find anything that I could clean\./);
+});
+
+test("Zahur does not clean a preset grimy herb into a plain one", () => {
+  const who = player([["unidentified_ranarr"], ["unidentified_ranarr"], ["unidentified_ranarr"], ["coins", 1000]], 1);
+  const grimy = obj("unidentified_ranarr");
+  who.inv.getItems().slice(0, 2).forEach((item) => item.setMetaValue(core.Item.PRESET_META, true));
+  Zahur._test.cleanAll(who, 4753);
+  assert.equal(who.inv.count("ranarr_weed"), 1, "only the plain copy is cleaned");
+  assert.equal(who.inv.getItems().filter((item) => item?.getId() === grimy && item.isPresetItem()).length, 2, "both preset copies stay grimy");
+  assert.equal(who.inv.count("coins"), 800, "and are not charged for");
 });
 
 test("Zahur's unfinished potions tell the league how many he made (Have Zahur make 1,000 Unfinished Potions)", () => {

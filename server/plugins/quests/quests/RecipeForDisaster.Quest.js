@@ -2437,13 +2437,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       setSkrachStage(player, 140);
       return;
     }
-    if (isItemPair(event, ItemIdentifiers.RAW_CHOMPY, ItemIdentifiers.IRON_SPIT)) {
-      event.handled = true;
-      if (!hasSpace(player)) return;
-      player.getInventory().deleteNumber(ItemIdentifiers.RAW_CHOMPY, 1);
-      player.getInventory().adds(ItemIdentifiers.SKEWERED_CHOMPY, 1);
-      return;
-    }
   }
 
   function handleSkrachObjectInteraction(event) {
@@ -2540,6 +2533,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.getInventory().deleteNumber(ItemIdentifiers.SKEWERED_CHOMPY, 1);
       player.getInventory().adds(Math.random() < Math.max(0, (41 - level(player, Skill.COOKING)) * 0.02)
         ? ItemIdentifiers.BURNT_CHOMPY : ItemIdentifiers.COOKED_CHOMPY, 1);
+      player.getInventory().forceAdd(player, new api.core.Item(ItemIdentifiers.IRON_SPIT, 1));
       return;
     }
     if (spitRoasts.includes(objectId) && itemId === ItemIdentifiers.RAW_JUBBLY) {
@@ -2551,22 +2545,20 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       setSkrachStage(player, result === ItemIdentifiers.COOKED_JUBBLY ? 160 : 150);
       return;
     }
-    if ([ObjectIdentifiers.FIRE, ObjectIdentifiers.FIRE_2, ObjectIdentifiers.FIRE_3,
-      ObjectIdentifiers.FIRE_4, ObjectIdentifiers.FIRE_5, ObjectIdentifiers.FIRE_6,
-      ObjectIdentifiers.FIRE_7].includes(objectId) && itemId === ItemIdentifiers.SKEWERED_CHOMPY) {
-      event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.SKEWERED_CHOMPY, 1);
-      const cooked = Math.random() < Math.max(0, (41 - level(player, Skill.COOKING)) * 0.02)
-        ? ItemIdentifiers.BURNT_CHOMPY : ItemIdentifiers.COOKED_CHOMPY;
-      player.getInventory().adds(cooked, 1);
-      if (cooked === ItemIdentifiers.COOKED_CHOMPY && player.getLocation().getX() >= 2700
-        && player.getLocation().getY() < 3300) {
-        setSkrachBit(player, 16);
-        setSkrachStage(player, 80);
-        require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.OGRE_BOAT,
-          "Recipe for Disaster/Freeing Skrach Uglogwee", "ranting-with-rantz-after-cooking-the-chompy-on-the-beach");
-      }
-    }
+  }
+
+  /** The skewered chompy is cooked on a fire as any spit roast is; cooked on the Karamja side, it brings the boat. */
+  function handleSkrachChompyCooked({ player, itemId }) {
+    if (itemId !== ItemIdentifiers.COOKED_CHOMPY
+      || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 32) || !(skrachState(player) & 1)
+      || player.getLocation().getX() < 2700 || player.getLocation().getY() >= 3300) return;
+    setSkrachBit(player, 16);
+    setSkrachStage(player, 80);
+    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.OGRE_BOAT,
+      "Recipe for Disaster/Freeing Skrach Uglogwee", "ranting-with-rantz-after-cooking-the-chompy-on-the-beach");
+    // The scene interrupts the cooking: left running, each skewered chompy of a cook-menu batch would cook
+    // under the open scene and restart it. Cooking the next one is a new use, as it was before the cooking rewrite.
+    api.emitCustomEvent("player:interaction-cleared", { player, reason: "interface" });
   }
 
   function locationNearFeldip(player) {
@@ -3892,6 +3884,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnNpc(handleAwowogeiOffer);
   api.onItemOnObject(handleGoblinIngredients, { noted: false });
   api.onItemOnObject(handleSkrachItemOnObject, { noted: false });
+  api.onCustomEvent("cooking:success", handleSkrachChompyCooked);
   api.onCustomEvent("swamp-bubbles:gas-collected", handleSkrachGasCollected);
   api.onItemOnObject(handleEvilChickenShrine, { noted: false });
   api.onItemOnObject(handleAwowogeiObjects, { noted: false });

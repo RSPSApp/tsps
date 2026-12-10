@@ -607,7 +607,12 @@ test("other currents wait for Current Affairs; its own Catherby current doesn't"
   }
   const quester = duckCaptain({ questDone: false });
   try {
-    releaseAndFollow(quester);
+    const duck = releaseAndFollow(quester);
+    // Arhein's duck during the quest is "the" current duck (rsprox 3467), not "your".
+    assert.equal(quester.messages().at(-1), "<col=3366ff>You release the current duck and he begins tracking the currents...</col>");
+    tick(duck.steps.length + 3);
+    assert.equal(duck.stopped, true);
+    assert.equal(quester.messages().at(-1), "<col=3366ff>The current duck comes to a stop.</col>");
   } finally {
     currentDuck.ducks.delete(quester);
     leave(quester);

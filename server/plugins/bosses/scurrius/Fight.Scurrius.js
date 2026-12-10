@@ -106,8 +106,9 @@ const CLOSE_IN_FLAG = "combat:close-in";
  * Generic engine flag (NPC.WALK_THROUGH_NPCS_FLAG): he steps onto NPCs. Captured (rsprox local
  * 20261210T011657, rev 243, solo): walking in after a step-off, he stepped onto a giant rat
  * standing in his way twice (ticks 115 and 176), and swiped the player from over it on tick 177.
- * Ours: he still holds his own tiles against the rats and players still stop him, as for any NPC
- * (no capture shows otherwise).
+ * He still holds his own tiles: recording 1845 has a rat wait beside him at the east pile from
+ * tick 6486 to 6501, its one step towards the player onto his tile. Ours: players still stop him
+ * (no recording has one in his way).
  */
 const WALK_THROUGH_NPCS_FLAG = "movement:walk-through-npcs";
 

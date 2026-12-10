@@ -1045,3 +1045,30 @@ test("walking in, he steps over a rat standing in his way, as captured (local 20
   assert.equal(World.isNpcOccupyingTile(new Location(3301, 9869, 0), rat, 1, null, true, null), true,
     "he still holds his own tiles against the rats");
 });
+
+test("his rats are still held behind him where he stands, as recorded (1845 ticks 6486-6502)", (t) => {
+  // Recording 1845: eating at the east pile on (3304, 9866), he holds off a rat on (3303, 9864)
+  // whose only step towards the player is north, onto his tile (3304, 9866).
+  const { NPC, World, PathFinder } = core;
+  const spawn = (id, x, y) => {
+    const npc = new NPC(id, new Location(x, y, 0));
+    assert.ok(World.getNpcs().add(npc, true));
+    t.after(() => World.getNpcs().remove(npc));
+    return npc;
+  };
+  const boss = spawn(Common.SOLO_ID, 3304, 9866);
+  Fight.stateOf(boss);
+  const rat = spawn(Common.RAT_ID, 3303, 9864);
+  const xy = (npc) => `${npc.getLocation().getX()},${npc.getLocation().getY()}`;
+  for (let i = 0; i < 4; i++) {
+    PathFinder.calculateWalkRoute(rat, 3303, 9865);
+    World.process();
+  }
+  assert.equal(xy(rat), "3303,9864", "held off his tile");
+  assert.equal(xy(boss), "3304,9866");
+  // Once his walk off west clears the column (1845 tick 6502, him on (3299, 9866)), it steps north.
+  boss.setLocation(new Location(3299, 9866, 0));
+  PathFinder.calculateWalkRoute(rat, 3303, 9865);
+  World.process();
+  assert.equal(xy(rat), "3303,9865");
+});

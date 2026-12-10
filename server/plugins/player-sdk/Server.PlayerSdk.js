@@ -980,6 +980,14 @@ class BotServer {
     return this.core.Wilderness.levelAt(x, y);
   }
 
+  /**
+   * The Wilderness hotspots, where its PvP happens (plugins/areas/wilderness/hotspots.json):
+   * `{ id, anchor: { x, y, z }, area: { minX, maxX, minY, maxY, z }, f2p }` each, in file order.
+   */
+  wildernessHotspots() {
+    return require("../areas/wilderness/Hotspots.Wilderness").wildernessHotspots();
+  }
+
   /** Whether `attacker` may attack `target` now, with the combat style it has set (the game's own check). */
   canAttack(attacker, target) {
     const { CombatFactory, CanAttackResponse } = this.core;

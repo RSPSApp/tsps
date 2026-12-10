@@ -437,6 +437,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `wildernessTile(tile)` | Whether a tile is in the Wilderness. |
 | `wildernessLevel(handle)` | The Wilderness level the player stands in (0 outside it). |
 | `wildernessLevelAt(x, y)` | The Wilderness level at a tile (0 outside it). |
+| `wildernessHotspots()` | The Wilderness hotspots, where its PvP happens (plugins/areas/wilderness/hotspots.json): `{ id, anchor: { x, y, z }, area: { minX, maxX, minY, maxY, z }, f2p }` each, in file order. |
 | `canAttack(attacker, target)` | Whether `attacker` may attack `target` now, with the combat style it has set (the game's own check). |
 
 ### The server

@@ -284,7 +284,14 @@ function applyModeTransition(player, state, mode, options = {}) {
   if (!state) {
     return;
   }
-  applyModeTransitionSideEffects(player, state, mode, options);
+  if (options.ownTurn === false) {
+    // Another bot's turn decided this (it paired this bot into a fight): only the state is written
+    // now, and this bot resets its own movement and combat on its own turn (one script = one
+    // player's brain).
+    queueOwnTurn(state, () => applyModeTransitionSideEffects(player, state, mode, options));
+  } else {
+    applyModeTransitionSideEffects(player, state, mode, options);
+  }
   const resetTraversal = options.resetTraversal === true;
   state.mode = mode;
   clearAllBehaviorStates(state);
@@ -359,6 +366,7 @@ function setModePvp(
   if (
     !transitionToMode(player, state, behaviorMode, "PVP", {
       allowInCombatTransition: options.allowInCombatTransition === true,
+      ownTurn: options.ownTurn,
     })
   ) {
     return false;

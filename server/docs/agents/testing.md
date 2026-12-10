@@ -31,6 +31,7 @@ or your own player in a client. It is the same format bots are deployed with
   "quests": { "Cook's Assistant": "complete", "Dragon Slayer I": 3 },
   "spellbook": "ancient", "hitpoints": 50, "prayer": 43, "runEnergy": 100, "specialEnergy": 100,
   "running": true, "autoRetaliate": false, "skull": "white",
+  "heal": true, "cure": true, "poison": 6, "venom": false, "disease": false, "poisonImmunity": 360,
   "varbits": { "soul_wars_finished_tutorial": 1 }, "varps": { "281": 1000 },
   "attributes": { "warriors-guild:basement-unlocked": true },
   "replace": "all" }
@@ -38,7 +39,11 @@ or your own player in a client. It is the same format bots are deployed with
 
 Items are names or ids; `replace` (`"all"` or a list of `inventory`, `equipment`, `bank`) empties
 those first, otherwise items are added; varps and varbits take ids or cache names; `attributes` sets
-plugin state (`null` clears a key). `::commands` through `command` (`tele`, `item`, `setlevel`,
+plugin state (`null` clears a key). `heal` puts every level back (hitpoints and prayer too), fills
+run and special energy and cures; `cure` ends poison, venom, disease, freeze and stun; `poison` and
+`disease` start one at that first hit (`false` ends it), `venom` is `true` or `false`, and
+`poisonImmunity` gives seconds of antipoison (0 ends it). Fields after `heal` still apply, so
+`{"heal":true,"boosts":{"strength":118}}` is a fresh, boosted fighter. `::commands` through `command` (`tele`, `item`, `setlevel`,
 `master`, `cwar` ...) are still fine, for what a setup does not cover or a command does better (a
 minigame's own test command), but prefer one setup over a string of commands. If a test needs
 something a setup cannot say, add it to the setup format rather than working around it.

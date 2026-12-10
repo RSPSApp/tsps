@@ -18,6 +18,11 @@
 //     boosts:    { strength: 118, defence: 80 },    current levels above or below the real ones
 //     running: true, autoRetaliate: false,
 //     skull:     "white" | "red" | false,          a 20-minute skull, or none
+//     heal: true    every level back to its real one (hitpoints and prayer too), full run and
+//                   special energy, and cure; the fields above then still apply on top
+//     cure: true    no poison, venom, disease, freeze or stun
+//     poison: 6 | false,  venom: true | false,  disease: 4 | false   start one (its first hit) or end it
+//     poisonImmunity: 360 | 0                   seconds of antipoison protection; 0 ends it
 //     attributes: { "warriors-guild:basement-unlocked": true },   plugin state; null clears a key
 //     varps:     { 281: 1000 }, varbits: { 4596: 1, soul_wars_finished_tutorial: 1 },   ids or cache names
 //     location:  [3222, 3218, 0] or { x, y, z }     where a deployed bot spawns; moves a bot in the world
@@ -29,7 +34,10 @@
 
 const ITEM_SECTIONS = ["inventory", "equipment", "bank"];
 const KNOWN = new Set(["skills", "inventory", "equipment", "bank", "quests", "spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy",
-  "boosts", "running", "autoRetaliate", "skull", "attributes", "varps", "varbits", "replace", "location"]);
+  "boosts", "running", "autoRetaliate", "skull", "attributes", "varps", "varbits", "replace", "location",
+  "heal", "cure", "poison", "venom", "disease", "poisonImmunity"]);
+const POISON_SEVERITY_PER_DAMAGE = 5;
+const VENOM_FIRST_HIT = 6;
 const SKULL_SECONDS = 20 * 60;
 
 function itemByName(core, name) {
@@ -153,6 +161,24 @@ function planSetup(setup, core) {
     if (![false, "white", "red"].includes(setup.skull)) throw new Error('skull: "white", "red" or false');
     plan.skull = setup.skull;
   }
+  for (const key of ["heal", "cure"]) {
+    if (setup[key] === undefined) continue;
+    if (typeof setup[key] !== "boolean") throw new Error(`${key}: true or false`);
+    plan[key] = setup[key];
+  }
+  for (const key of ["poison", "disease"]) {
+    if (setup[key] === undefined) continue;
+    if (setup[key] !== false && !(Number.isInteger(setup[key]) && setup[key] >= 1 && setup[key] <= 20)) throw new Error(`${key}: a first hit 1-20, or false`);
+    plan[key] = setup[key];
+  }
+  if (setup.venom !== undefined) {
+    if (typeof setup.venom !== "boolean") throw new Error("venom: true or false");
+    plan.venom = setup.venom;
+  }
+  if (setup.poisonImmunity !== undefined) {
+    if (!Number.isInteger(setup.poisonImmunity) || setup.poisonImmunity < 0 || setup.poisonImmunity > 3600) throw new Error("poisonImmunity: seconds 0-3600");
+    plan.poisonImmunity = setup.poisonImmunity;
+  }
   if (setup.attributes !== undefined) {
     if (!setup.attributes || typeof setup.attributes !== "object" || Array.isArray(setup.attributes)) throw new Error("attributes: { key: value }");
     plan.attributes = Object.entries(setup.attributes);
@@ -185,6 +211,24 @@ function placeInventory(player, core, items) {
   }
 }
 
+/** Every level back to its real one, full run and special energy. */
+function heal(player, core) {
+  const skills = player.getSkillManager();
+  for (const skill of core.Skill.values()) skills.setCurrentLevel(skill, skills.getMaxLevel(skill), false);
+  player.setHitpoints?.(skills.getMaxLevel(core.Skill.HITPOINTS));
+  player.setRunEnergy(100);
+  player.setSpecialPercentage(100);
+  core.CombatSpecial?.updateBar?.(player);
+}
+
+/** No poison, venom, disease, freeze or stun. */
+function cure(player, core) {
+  player.setVenomed(false);
+  player.setPoisonDamage(0);
+  core.PluginManager.emitCustomEvent("disease:cure", { player });
+  for (const key of ["FREEZE", "STUN"]) player.getTimers().cancel(core.TimerKey[key]);
+}
+
 /** Applies a checked setup to a player in the world. */
 function applySetup(player, setup, core) {
   const plan = setup?.replace instanceof Set ? setup : planSetup(setup, core);
@@ -193,6 +237,8 @@ function applySetup(player, setup, core) {
     skills.setExperiences(skill, xp, false).setMaxLevels(skill, level, false).setCurrentLevel(skill, level, false);
     if (skill === core.Skill.HITPOINTS) player.setHitpoints?.(level);
   }
+  if (plan.heal) heal(player, core);
+  if (plan.heal || plan.cure) cure(player, core);
   if (plan.replace.has("inventory")) player.getInventory().resetItems();
   if (plan.replace.has("equipment")) player.getEquipment().resetItems();
   if (plan.replace.has("bank")) for (const bank of player.getBanks?.() ?? []) bank?.resetItems?.();
@@ -234,6 +280,18 @@ function applySetup(player, setup, core) {
   if (plan.skull === false) player.setSkullTimer(0);
   else if (plan.skull) core.CombatFactory.skull(player, plan.skull === "red" ? core.SkullType.RED_SKULL : core.SkullType.WHITE_SKULL, SKULL_SECONDS);
   for (const [key, value] of plan.attributes ?? []) player.setAttribute(key, value);
+  if (plan.poisonImmunity !== undefined) {
+    const clock = player.getCombat().getPoisonClock();
+    if (plan.poisonImmunity > 0) clock.start(plan.poisonImmunity, "setup"); else clock.stop();
+  }
+  if (plan.venom === false || plan.poison === false) {
+    player.setVenomed(false);
+    player.setPoisonDamage(0);
+  }
+  if (plan.poison) core.CombatFactory.poisonEntity(player, plan.poison * POISON_SEVERITY_PER_DAMAGE, 1);
+  if (plan.venom === true) core.CombatFactory.poisonEntity(player, VENOM_FIRST_HIT, 2);
+  if (plan.disease === false) core.PluginManager.emitCustomEvent("disease:cure", { player });
+  else if (plan.disease) core.PluginManager.emitCustomEvent("disease:inflict", { player, value: plan.disease });
   for (const [id, value] of plan.varps ?? []) player.getPacketSender().sendConfig(id, value);
   for (const [id, value] of plan.varbits ?? []) player.getPacketSender().sendVarbit(id, value);
   if (plan.location) player.moveTo(new core.Location(plan.location.x, plan.location.y, plan.location.z));
@@ -252,6 +310,7 @@ function describeSetup(plan) {
   if (plan.location) parts.push(`location ${plan.location.x},${plan.location.y},${plan.location.z}`);
   for (const key of ["spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy", "running", "autoRetaliate", "skull"]) if (plan[key] !== undefined) parts.push(key);
   if (plan.boosts) parts.push(`${plan.boosts.length} boosts`);
+  for (const key of ["heal", "cure", "poison", "venom", "disease", "poisonImmunity"]) if (plan[key] !== undefined) parts.push(key);
   if (plan.attributes) parts.push(`${plan.attributes.length} attributes`);
   for (const key of ["varps", "varbits"]) if (plan[key]) parts.push(`${plan[key].length} ${key}`);
   return parts.join(", ") || "nothing";

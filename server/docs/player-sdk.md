@@ -364,6 +364,8 @@ logging in), a change to any online player where they stand (`setup_player` and 
   quests:    { "Cook's Assistant": "complete", "Dragon Slayer I": 3, all: "complete" },
   spellbook: "ancient", hitpoints: 50, prayer: 43, runEnergy: 100, specialEnergy: 100,
   running: true, autoRetaliate: false, skull: "white",            // skull: "white", "red" or false
+  heal: true, cure: true,                                         // restore everything / end poison, venom, disease, freeze, stun
+  poison: 6, venom: false, disease: false, poisonImmunity: 360,   // start at a first hit, or false; antipoison seconds
   varps:     { 281: 1000 }, varbits: { 4596: 1, soul_wars_finished_tutorial: 1 },   // ids or cache names
   attributes: { "warriors-guild:basement-unlocked": true },       // plugin state; null clears a key
   location:  [3222, 3218, 0],                                    // spawn here; moves a bot in the world

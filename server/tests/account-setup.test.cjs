@@ -112,3 +112,38 @@ test("setup_player's control works on any online player, not only bots", async (
   core.PluginManager.emitCustomEvent("bot-scripts:control", missing);
   assert.match(missing.error, /No player named nobody-here/);
 });
+
+test("a setup heals and cures, and starts or ends poison, venom, disease and antipoison", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218] });
+  const { core, player } = s;
+  const skills = player.getSkillManager();
+  applySetup(player, { skills: { attack: 60, hitpoints: 70, prayer: 50 } }, core);
+  skills.setCurrentLevel(core.Skill.ATTACK, 10, false);
+  player.setHitpoints(5);
+  player.setSpecialPercentage(0);
+  applySetup(player, { venom: true, disease: 3 }, core);
+  assert.equal(player.isVenomed(), true);
+  applySetup(player, { heal: true }, core);
+  assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 60);
+  assert.equal(player.getHitpoints(), 70);
+  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 50);
+  assert.equal(player.getSpecialPercentage(), 100);
+  assert.equal(player.getPoisonDamage(), 0, "heal cures venom");
+  const disease = { player };
+  core.PluginManager.emitCustomEvent("disease:state", disease);
+  assert.ok(!(disease.value > 0), "heal cures disease");
+
+  applySetup(player, { poison: 6 }, core);
+  assert.ok(player.isPoisoned() && !player.isVenomed());
+  applySetup(player, { poison: false }, core);
+  assert.equal(player.isPoisoned(), false);
+  applySetup(player, { poisonImmunity: 360 }, core);
+  assert.equal(player.getCombat().getPoisonClock().isRunning(), true);
+  applySetup(player, { poison: 6 }, core);
+  assert.equal(player.isPoisoned(), false, "antipoison keeps poison off");
+  applySetup(player, { poisonImmunity: 0, cure: true }, core);
+  assert.equal(player.getCombat().getPoisonClock().isRunning(), false);
+  for (const [setup, error] of [[{ heal: 1 }, /heal/], [{ poison: 50 }, /poison/], [{ venom: 6 }, /venom/], [{ poisonImmunity: -1 }, /poisonImmunity/]]) {
+    assert.throws(() => planSetup(setup, core), error);
+  }
+});

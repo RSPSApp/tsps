@@ -114,3 +114,9 @@ test("no minigame checks whether a player is a bot", () => {
     .map((file) => path.relative(SERVER, file));
   assert.deepEqual(offenders, []);
 });
+
+test("plugins freed of bot checks stay free of them", () => {
+  const files = ["plugins/interface/RunAutoEnable.plugin.js"];
+  const offenders = files.filter((file) => /isPlayerBot/.test(fs.readFileSync(path.join(SERVER, file), "utf8")));
+  assert.deepEqual(offenders, []);
+});

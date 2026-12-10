@@ -19,8 +19,8 @@
  * "Oh this is not good! I need to find Elias and Captain Rovin!". Walking out at tick 3977
  * from (3918, 4906) fades the tint away (7057 40,180,0,0,50,...), and three ticks later
  * they are on (3214, 3434), the fade overlay clearing (948 0,0,0,255,50). The finale's
- * cutscene is played in the copy too (DefenderOfVarrock.Quest.js), so the copy is left
- * alone while one is running.
+ * cutscene plays in a private copy of the same chunks (Scenes.DefenderOfVarrock.js), so
+ * nothing here moves the player while one is running.
  */
 
 const OFFSET_X = 704;

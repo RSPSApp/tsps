@@ -73,6 +73,7 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   CLOCK_TOWER_RAT_GATE_OPEN: 1548, // inactiveprisondoor
   PLAGUE_HOUSE_DOOR: 37321, // plagueelenadoorshut, a multi (varbit 9016) with no name of its own
   PLAGUE_HOUSE_DOOR_OPEN: 37322, // plagueelenadooropen
+  DOV_BASE_GATE_OPEN: 50147, // dov_base_gate_open: the actionless open leaf of O.GATE_290 and O.GATE_291
   LARGE_DOOR_100_OPEN: 39252, // Sins of the Father Arboretum; capture 1637
   LARGE_DOOR_101_OPEN: 39254,
   GUIDOR_GATE_LEFT_OPEN: 2052, // guidorgatelopen
@@ -1733,6 +1734,13 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.DOOR_80, { open: O.DOOR_81 }],
     [NAMELESS_DOOR_LEAF_IDS.PLAGUE_HOUSE_DOOR, { open: NAMELESS_DOOR_LEAF_IDS.PLAGUE_HOUSE_DOOR_OPEN, openSoundId: 81 }],
     [O.DOOR_78, { open: O.DOOR_79, openSoundId: 67 }],
+    // Zemouregal's Base's two mist gates (dov_base_gate_closed_1/2 at 3536,4571 and 3540,4597; the user's
+    // revision 243 Defender of Varrock recording, ticks 1613-1615 and 1938-1940): inviswall on the gate's
+    // tile, dov_base_gate_open on the tile west turned a quarter, sound 71, shut two ticks later. A family,
+    // so the gates of a player's own copy of the base work as the map's do. DefenderOfVarrock.Quest decides
+    // who may pass (door:toggle).
+    [O.GATE_290, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
+    [O.GATE_291, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>

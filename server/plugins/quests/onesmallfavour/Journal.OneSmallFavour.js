@@ -11,10 +11,14 @@ const NAVY = "<col=000080>";
 const DARK_RED = "<col=800000>";
 const SNAPSHOT_STAGES = Object.keys(RECORDED).map(Number).sort((a, b) => a - b);
 
-/** Ours: the quest list's overview covers a quest not started; this is the line the old journal showed. */
+/**
+ * Ours: the quest list's overview covers a quest not started; this is the line the old journal showed. It stays in the
+ * plain journal form ("I can start this quest by ...", highlights closed with </col>) that QuestRuntime's start
+ * sentence reads for the overview.
+ */
 const NOT_STARTED = [
-  `${NAVY}I can start this quest by talking to ${DARK_RED}Yanni Salika${NAVY} in his`,
-  `${NAVY}antiques shop in ${DARK_RED}Shilo Village${NAVY}.`,
+  `I can start this quest by talking to ${DARK_RED}Yanni Salika</col> in his`,
+  `antiques shop in ${DARK_RED}Shilo Village</col>.`,
 ];
 
 function colours(line) {

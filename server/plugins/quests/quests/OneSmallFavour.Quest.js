@@ -84,8 +84,13 @@ module.exports = function registerOneSmallFavourQuest(api) {
   }
 
   let optionIndex = null;
-  /** The page's option objects by step id, to tell an NPC's own option (no steps, or a reference) from the quest's. */
-  function optionNamed(text, stepId) {
+  /**
+   * The page's option object, to tell an NPC's own option (no steps, or a reference) from the quest's: by step id, or,
+   * for the options the dump leaves without one (the NPC's everyday options round the quest's: "Chat about Gliders",
+   * "Hmm, I'm interested in a boat trip."), by its text in the section being played and then in the page's branches.
+   */
+  function optionNamed(text, stepId, playing) {
+    if (stepId == null) return optionInSection(text, playing?.variant);
     if (!optionIndex) {
       optionIndex = new Map();
       const record = loadTranscripts(api)?.[PAGE] ?? {};
@@ -102,6 +107,28 @@ module.exports = function registerOneSmallFavourQuest(api) {
     }
     const option = optionIndex.get(stepId);
     return option && option.text === text ? option : null;
+  }
+
+  /**
+   * An option left without an id. One with the same text and steps elsewhere on the page wins: the menu repeated after
+   * an answer (Johanhus) plays the answer above, which the dialogue engine finds by text.
+   */
+  function optionInSection(text, variant) {
+    const record = loadTranscripts(api)?.[PAGE] ?? {};
+    const matches = [];
+    const visit = (steps) => {
+      for (const step of steps ?? []) {
+        for (const option of step?.options ?? []) {
+          if (option.text === text) matches.push(option);
+          visit(option.steps);
+        }
+        if (Array.isArray(step?.steps)) visit(step.steps);
+      }
+    };
+    if (variant) visit(record.variants?.[variant]);
+    for (const steps of Object.values(record.variants ?? {})) visit(steps);
+    for (const steps of Object.values(record.branches ?? {})) visit(steps);
+    return matches.find((option) => option.steps?.length) ?? matches[0] ?? null;
   }
 
   function isReferenceBranch(branch) {

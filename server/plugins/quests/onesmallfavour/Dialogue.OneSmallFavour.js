@@ -426,12 +426,11 @@ module.exports = function attachDialogue(api, osf) {
     "What could you make for me?", "Can you make dyes for me, please?", "You mad old witch, you can't help me.",
     "Can you make potions for me?", "Talk about the Ratcatchers Quest.", "Claim free pure essence.",
     "I have a question about my Achievement Diary.",
-    "Hmm, I'm interested in a boat trip.", // Captain Shanks at 10 and 15: an empty option with no step id
   ]);
 
   function playsElsewhere(event) {
     if (OWN_PAGE_OPTIONS.has(event.option)) return true;
-    const option = event.chosen ?? osf.optionNamed(event.option, event.stepId);
+    const option = event.chosen ?? osf.optionNamed(event.option, event.stepId, event.playing);
     if (!option) return false;
     const steps = option.steps ?? [];
     if (steps.length === 0) return true;
@@ -442,6 +441,8 @@ module.exports = function attachDialogue(api, osf) {
   api.onCustomEvent("one-small-favour:handing-over", (request) => {
     if (request?.player && passing.has(request.player)) request.passing = true;
   });
+
+  const DECLINES = new Set(["I'm okay, thanks.", "Ok, thanks.", "Hmm, sorry, not interested."]);
 
   function handOver(event) {
     const { player, npc, option } = event;
@@ -454,7 +455,9 @@ module.exports = function attachDialogue(api, osf) {
         select: (steps) => {
           const menu = steps.find((step) => step?.type === "choice");
           const own = findOption(menu?.options, option);
-          return own ? own.steps : steps;
+          if (own) return own.steps;
+          // A way out of the menu ("I'm okay, thanks.") that the NPC's own page doesn't have just ends the chat.
+          return DECLINES.has(option) ? [] : steps;
         },
       };
       api.emitCustomEvent("npc-dialogue:start", request);

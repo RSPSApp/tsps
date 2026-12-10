@@ -265,12 +265,58 @@ test("the vane search decides its room once: three parts with room, the no-room 
   assert.equal(condition(full, "qb1gKa"), true);
 });
 
+test("every everyday option the page leaves empty is handed back to its NPC's own talk", () => {
+  // The dump gives these options no steps and no id ("Chat about Gliders", "Hmm, I'm interested in a boat trip.", ...):
+  // live plays the NPC's own conversation there, so none may end the chat silently.
+  const empty = [];
+  const visit = (steps, variant) => {
+    for (const step of steps ?? []) {
+      for (const option of step?.options ?? []) {
+        if (!option.id && !option.steps?.length) empty.push({ variant, text: option.text });
+        visit(option.steps, variant);
+      }
+      if (Array.isArray(step?.steps)) visit(step.steps, variant);
+    }
+  };
+  for (const [variant, steps] of Object.entries(record.variants)) visit(steps, variant);
+  // A repeated menu's empty option whose text has an answer elsewhere on the page plays that answer (Johanhus).
+  const answered = new Set();
+  const answers = (steps) => {
+    for (const step of steps ?? []) {
+      for (const option of step?.options ?? []) {
+        if (option.steps?.length) answered.add(option.text);
+        answers(option.steps);
+      }
+      if (Array.isArray(step?.steps)) answers(step.steps);
+    }
+  };
+  for (const steps of [...Object.values(record.variants), ...Object.values(record.branches ?? {})]) answers(steps);
+  const own = empty.filter(({ text }) => !answered.has(text));
+  assert.ok(own.length >= 10, `found ${own.length}`);
+  const started = [];
+  (handlers["npc-dialogue:start"] ??= []).push((request) => started.push(request));
+  try {
+    for (const { variant, text } of own) {
+      if (/yanni/.test(variant)) continue; // Yanni's antiques menu is the quest's own
+      const p = player(osf.STAGE.SHANKS);
+      const before = started.length;
+      const event = { player: p, npcId: osf.NPC.SHANKS, option: text, pages: [{ page: PAGE }], playing: { page: PAGE, variant } };
+      for (const handler of handlers["npc-dialogue:choice"]) handler(event);
+      assert.equal(started.length, before + 1, `${variant}: "${text}" is handed over`);
+      assert.equal(event.end, true);
+    }
+  } finally {
+    handlers["npc-dialogue:start"] = [];
+  }
+});
+
 test("Captain Shanks's empty boat-trip option at 10 and 15 is handed back to his own talk", () => {
   const p = player(osf.STAGE.SHANKS);
   const started = [];
   (handlers["npc-dialogue:start"] ??= []).push((request) => started.push(request));
   try {
-    const event = { player: p, npcId: osf.NPC.SHANKS, option: "Hmm, I'm interested in a boat trip.", pages: [{ page: PAGE }] };
+    const variant = "the-various-favours-are-asked-asking-captain-shanks-for-axe-sharpening-talking-to-captain-shanks-again";
+    const event = { player: p, npcId: osf.NPC.SHANKS, option: "Hmm, I'm interested in a boat trip.", pages: [{ page: PAGE }], playing: { page: PAGE, variant } };
     for (const handler of handlers["npc-dialogue:choice"]) handler(event);
     assert.equal(started.length, 1, "the hand-over starts the NPC's own dialogue");
     assert.equal(started[0].npcId, osf.NPC.SHANKS);

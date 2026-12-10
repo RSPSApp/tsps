@@ -243,6 +243,8 @@ module.exports = function attachPetra(api, osf) {
         owner: player, ownerOnly: true, wanderRadius: 0 });
       if (petra) {
         petra.__skipDefaultRespawn = true;
+        // t5567: she walks west over 2620,9836, where the rock pile stands again (re-added t5459).
+        petra.setFlag?.(api.core.NPC?.WALK_THROUGH_NPCS_FLAG ?? "movement:walk-through-npcs", true);
         petra.setPositionToFace(new Location(SCULPTURE.getX() - 1, SCULPTURE.getY(), 0));
         petras.set(player, petra);
       }

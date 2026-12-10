@@ -10,7 +10,7 @@
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { before, test } = require("node:test");
+const { before, after, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
@@ -36,6 +36,7 @@ before(async () => {
   core.RegionManager.loadMapFiles(FAR_RIGHT_DOOR[1], FAR_RIGHT_DOOR[2]);
   PluginManager.emitServerStartup({});
 });
+after(() => PluginManager.emitServerShutdown({}));
 
 /** A player who has finished the quest, so the doorway and the far doors open without the copies. */
 function actor(t, [x, y]) {
@@ -89,6 +90,97 @@ test("the lighthouse doorway carries the player in through the Doors plugin and 
   assert.ok(until(() => at(player)[1] === 3636), `the player ends inside, at ${at(player)}`);
   assert.ok(until(() => locAt(...DOORWAY), 3), "the doorway is back two ticks later");
   assert.ok(!locAt(inactive, 2509, 3636));
+});
+
+test("an arrived quest dagannoth leaves the global world when its owner teleports away, not another owner's encounter", (t) => {
+  core.RegionManager.loadMapFiles(2517, 4633);
+  const quest = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "horror_from_the_deep");
+  const owned = (player) => [...core.World.getNpcs()].filter((npc) => npc?.isRegistered?.() && npc.getOwner?.() === player);
+  const process = (count) => { for (let i = 0; i < count; i++) core.World.process(); };
+  const makePlayer = (name) => {
+    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+      send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const player = new Player(new PlayerSession(channel));
+    player.setUsername(name);
+    player.setLongUsername(core.Misc.stringToLongBigInt(name));
+    player.setAttribute("bot-skip-persistence", true);
+    player.setAutoRetaliate(false);
+    player.setRights(core.PlayerRights.DEVELOPER); // Keep unrelated combat damage out of this lifecycle check.
+    player.getSession().setPlayer(player);
+    player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false).setCurrentLevels(core.Skill.HITPOINTS, 99, false);
+    assert.equal(core.World.getPlayers().add(player), true);
+    player.moveTo(new core.Location(2517, 4633, 0));
+    player.setNeedsPlacement(false);
+    quest.setStage(player, 4);
+    t.after(() => {
+      PluginManager.emitPlayerLogout({ player });
+      core.World.getPlayers().remove(player);
+      core.TaskManager.cancelTasks(player);
+    });
+    return player;
+  };
+  const player = makePlayer("hftdexit");
+  const other = makePlayer("hftdother");
+  const start = (owner) => PluginManager.emitCustomEvent("npc-dialogue:action", {
+    player: owner, npcId: core.NpcIdentifiers.JOSSIK_2, stepId: "fhKQH9",
+  });
+  // Supplied canonical action identity, not a fake boss: the actual quest spawns it,
+  // and the real task manager, World registry and movement notifications run below.
+  start(player);
+  start(other);
+  process(10);
+  const first = owned(player).find((npc) => npc.getRealId() === core.NpcIdentifiers.DAGANNOTH_11);
+  assert.ok(first, "the quest's arrived junior is globally registered");
+  const otherBoss = owned(other)[0];
+  assert.ok(otherBoss);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false, "arrival hold has ended");
+  assert.equal(core.TeleportHandler.checkReqs(player, new core.Location(3212, 3424, 0)), true);
+  core.TeleportHandler.teleport(player, new core.Location(3212, 3424, 0), core.TeleportType.NORMAL, false);
+  process(8);
+  assert.equal(player.getLocation().getY(), 3424, "the actual teleport has landed");
+  assert.equal(owned(player).length, 0, "no old encounter remains anywhere in World.getNpcs");
+  assert.equal(first.isRegistered(), false);
+  assert.equal(otherBoss.isRegistered(), true, "another owner is untouched");
+  player.moveTo(new core.Location(2517, 4633, 0));
+  start(player);
+  process(10);
+  assert.equal(owned(player).length, 1, "returning starts exactly one fresh encounter");
+  assert.notEqual(owned(player)[0], first);
+  const replacement = owned(player)[0];
+  replacement.getCombat().addDamage(player, replacement.getHitpoints());
+  replacement.setHitpoints(0);
+  process(10);
+  assert.equal(quest.getStage(player), 5, "normal NPC death still reaches the junior's quest callback");
+  assert.equal(owned(player).length, 0);
+  player.setHitpoints(99);
+  PluginManager.emitCustomEvent("npc-dialogue:action", {
+    player, npcId: core.NpcIdentifiers.JOSSIK_2, stepId: "yh8sGI",
+  });
+  process(10);
+  const mother = owned(player)[0];
+  assert.ok(mother);
+  mother.setHitpoints(40);
+  click(player, [4413, 2515, 4631]);
+  process(8);
+  assert.deepEqual(at(player), [2515, 4629], "the real inner ladder has carried the player upstairs");
+  assert.equal(mother.isRegistered(), true, "the inner ladder preserves the mother's encounter");
+  assert.equal(mother.getHitpoints(), 40, "her existing damage is preserved");
+  assert.equal(owned(player)[0], mother);
+  player.moveTo(new core.Location(3222, 3218, 0));
+  process(2);
+  assert.equal(owned(player).length, 0, "leaving the copy also clears the mother's phase task and actor");
+  assert.equal(otherBoss.isRegistered(), true);
+  const finisher = makePlayer("hftdfinish");
+  quest.setStage(finisher, 5);
+  PluginManager.emitCustomEvent("npc-dialogue:action", {
+    player: finisher, npcId: core.NpcIdentifiers.JOSSIK_2, stepId: "yh8sGI",
+  });
+  process(10);
+  const defeatedMother = owned(finisher)[0];
+  defeatedMother.getCombat().addDamage(finisher, defeatedMother.getHitpoints());
+  defeatedMother.setHitpoints(0);
+  process(10);
+  assert.equal(quest.getStage(finisher), 10, "the real mother's death callback still completes the quest");
 });
 
 test("the strange wall's far right door opens from the south with strangedoor_open and shuts with strangedoor_close", (t) => {

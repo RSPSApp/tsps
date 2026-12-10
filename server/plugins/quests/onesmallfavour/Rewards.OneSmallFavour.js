@@ -136,10 +136,16 @@ module.exports = function attachRewards(api, osf) {
   }
 
   /** Lamps still owed: two, less those used and those held. */
+  /** Lamps the player still owns: carried or banked. */
+  function lampsOwned(player) {
+    const banked = (player.getBanks?.() ?? []).reduce((sum, bank) => sum + (Number(bank?.getAmount?.(ITEM.ANTIQUE_LAMP)) || 0), 0);
+    return amount(player, ITEM.ANTIQUE_LAMP) + banked;
+  }
+
   function lampsOwed(player) {
     if (state.getStage(player) !== STAGE.REWARDED) return 0;
     const used = state.field(player, BIT.LAMPS_USED, 2);
-    return Math.max(0, 2 - used - amount(player, ITEM.ANTIQUE_LAMP));
+    return Math.max(0, 2 - used - lampsOwned(player));
   }
 
   /**
@@ -184,6 +190,9 @@ module.exports = function attachRewards(api, osf) {
     pendingLamp.delete(player);
     const inventory = player.getInventory();
     if (!item || inventory.get(slot) !== item || item.getId?.() !== ITEM.ANTIQUE_LAMP) return null;
+    // The quest gives two lamps: once both are used, a lamp got back from Yanni (and the dropped one picked up again)
+    // pays nothing and stays where it is.
+    if (state.field(player, BIT.LAMPS_USED, 2) >= 2) return null;
     const manager = player.getSkillManager();
     const before = manager.getExperience(skill);
     manager.addExperience(skill, LAMP_XP, true);

@@ -33,6 +33,7 @@ function api() {
     onNpcDeath: on("npcDeath"),
     onCustomEvent(name, handler) { (handlers[name] ??= []).push(handler); },
     onItemAction(name, actions) { (handlers.itemActions ??= {})[name] = actions; },
+    onObjectInteraction(name, actions) { Object.assign((handlers.objectActions ??= {})[name] ??= {}, actions); },
     emitCustomEvent(name, event) { for (const handler of handlers[name] ?? []) handler(event); return event; },
   }, { get: (object, key) => object[key] ?? (() => {}) });
 }
@@ -359,6 +360,54 @@ test("the quest completes for other quests at 285; at 280 Yanni gives back lamps
   assert.equal(osf.returnLamps(p), false, "nothing more is owed");
   state.setStage(p, STAGE.COMPLETE);
   assert.equal(osf.quest.isComplete(p), true);
+});
+
+test("lamps banked are not given back, and a lamp past the quest's two pays nothing (review of #7636)", () => {
+  const { STAGE, BIT, ITEM, state } = osf;
+  const p = player(STAGE.MAHOGANY, [[ITEM.RED_MAHOGANY_LOG]]);
+  osf.reward(p);
+  p.getInventory().deleteNumber(ITEM.ANTIQUE_LAMP, 2);
+  p.getBank(0).adds(ITEM.ANTIQUE_LAMP, 2);
+  assert.equal(osf.lampsOwed(p), 0, "both lamps are in the bank");
+  assert.equal(osf.returnLamps(p), false);
+  assert.equal(p.getInventory().getAmount(ITEM.ANTIQUE_LAMP), 0);
+
+  // Both used: any further lamp (e.g. one dropped, given back, then picked up again) keeps and pays nothing.
+  state.setField(p, BIT.LAMPS_USED, 2, 2);
+  p.getInventory().setItem(0, new core.Item(ITEM.ANTIQUE_LAMP, 1));
+  const before = p.getSkillManager().getExperience(core.Skill.COOKING);
+  let opened;
+  handlers["xpreward:open"] = [(event) => { opened = event; }];
+  handlers.itemActions["Antique lamp"].Rub({ player: p, item: p.getInventory().get(0), itemId: ITEM.ANTIQUE_LAMP, slot: 0 });
+  assert.equal(opened?.onConfirm?.(core.Skill.COOKING, "Cooking") ?? null, null);
+  assert.equal(p.getSkillManager().getExperience(core.Skill.COOKING), before);
+  assert.equal(p.getInventory().getAmount(ITEM.ANTIQUE_LAMP), 1, "the lamp stays");
+});
+
+test("the roof ladder needs Agility 36 and an anvil repair Smithing 30, boosts counting (Wiki, Seers' Village)", () => {
+  const { STAGE, ITEM, LOC } = osf;
+  core.ObjectDefinition.init?.();
+  const p = player(STAGE.VANE_PARTS, [[ITEM.HAMMER], [ITEM.STEEL_BAR], [ITEM.BROKEN_PILLAR]]);
+  const skills = p.getSkillManager();
+  const level = (skill, value) => { skills.setMaxLevels(skill, value, false); skills.setCurrentLevels(skill, value, false); };
+  level(core.Skill.SMITHING, 29);
+  level(core.Skill.AGILITY, 35);
+  const anvil = { player: p, itemId: ITEM.BROKEN_PILLAR, objectId: 2097 };
+  assert.equal(osf.onItemOnObject(anvil), true);
+  assert.equal(p.getInventory().getAmount(ITEM.BROKEN_PILLAR), 1, "Smithing 29: the pillar stays broken");
+  assert.equal(p.getInventory().getAmount(ITEM.STEEL_BAR), 1, "and the bar isn't taken");
+  skills.setCurrentLevels(core.Skill.SMITHING, 30, false);
+  assert.equal(osf.onItemOnObject({ ...anvil }), true);
+  assert.equal(p.getInventory().getAmount(ITEM.PILLAR), 1, "boosted to 30, it is repaired");
+
+  const climb = handlers.objectActions.Ladder["Climb-up"];
+  const ladder = () => ({ player: p, objectId: LOC.ROOF_LADDER, location: { x: 2715, y: 3472, z: 1 } });
+  p.moveTo(new core.Location(2715, 3471, 1));
+  assert.equal(climb(ladder()), true);
+  assert.equal(p.getLocation().getZ(), 1, "Agility 35: no climb");
+  skills.setCurrentLevels(core.Skill.AGILITY, 36, false);
+  assert.equal(climb(ladder()), true);
+  assert.equal(p.getLocation().getZ(), 3, "boosted to 36, onto the roof");
 });
 
 test("the start counts boosted levels: the Wiki marks all four skills boostable", () => {

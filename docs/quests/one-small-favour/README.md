@@ -23,8 +23,9 @@ come from the Wiki transcript. The dialogue record is osrsreboxed-db PR #202.
 continued (t8486: the completion message, jingle 154, the scroll and the points). The quest is
 complete at 285, the cache's end state, set when the second lamp is rubbed (t8529). The Wiki has
 the quest green in the list, and King's Ransom and Swan Song startable, only then. At 280, Yanni
-gives back a lamp that was dropped and not used. The Wiki says he does; the wording is ours (the
-finish's box). Saves from
+gives back a lamp that was dropped and not used; a lamp in the bank still counts as owned. The
+Wiki says he does; the wording is ours (the finish's box). Only two lamps ever pay: past two, a
+lamp's Rub keeps the lamp and gives nothing. Saves from
 the earlier plugin's numbering are migrated on login (`one-small-favour:save-version`).
 
 | Stage | Set by | Tick |
@@ -61,6 +62,8 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
 - The start refusal names the requirements in our own words.
 - A hand-out to a full inventory lands on the floor. Live's behaviour isn't recorded.
 - Each gang member counts once toward 215-225; a respawned member killed again adds nothing.
+- The roof ladder (Agility 36) and an anvil repair (Smithing 30) refuse below level, boosts
+  counting, as the Wiki's Seers' Village requirements say. The refusal messages are ours.
 
 **Not covered.**
 - The quest-rating interface (983) live opens after the scroll. No quest in tsps opens it.

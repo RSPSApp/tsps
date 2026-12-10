@@ -15,7 +15,9 @@
  */
 module.exports = function attachVane(api, osf) {
   const { STAGE, BIT, ITEM, LOC, PAGE, state, has, add, take } = osf;
-  const { Location, Animation, ObjectDefinition } = api.core;
+  const { Location, Animation, ObjectDefinition, Skill } = api.core;
+  const ROOF_AGILITY = 36;
+  const REPAIR_SMITHING = 30;
   const { startTranscript } = require("../QuestRuntime");
 
   const B = "heading-back-to-complete-the-favours-farsight-weather-vane-";
@@ -119,6 +121,11 @@ module.exports = function attachVane(api, osf) {
         player.sendMessage("You need a hammer to work the metal with."); // the game's anvil refusal
         return true;
       }
+      // Wiki (One Small Favour, Seers' Village): Smithing 30, boostable, to repair the weathervane. The refusal is ours.
+      if (player.getSkillManager().getCurrentLevel(Skill.SMITHING) < REPAIR_SMITHING) {
+        player.sendMessage(`You need a Smithing level of ${REPAIR_SMITHING} to repair the ${broken.name}.`);
+        return true;
+      }
       if (!take(player, broken.bar, 1)) {
         player.sendMessage(`You need ${broken.barName} to repair the ${broken.name}.`); // Ours: no capture lacks the bar
         return true;
@@ -154,6 +161,11 @@ module.exports = function attachVane(api, osf) {
   function climbRoofLadder(event) {
     if (resolvedId(event) !== LOC.ROOF_LADDER || !atTile(event.location ?? event.object?.getLocation?.(), LADDER_TILE)) return false;
     event.handled = true;
+    // Wiki (One Small Favour, Seers' Village): Agility 36, boostable, to climb the ladder. The refusal is ours.
+    if (event.player.getSkillManager().getCurrentLevel(Skill.AGILITY) < ROOF_AGILITY) {
+      event.player.sendMessage(`You need an Agility level of ${ROOF_AGILITY} to climb this ladder.`);
+      return true;
+    }
     event.player.moveTo(ROOF_TILE);
     return true;
   }

@@ -5,8 +5,8 @@
  *   and fades out, and six ticks in lands face down by the stepping stones (12152) as the Judge
  *   appears at the corridor's far end, praying Melee and Missiles.
  * - While the player crosses the stones the Judge casts every 4 ticks, sending fire surges
- *   down the corridor a tile a tick (up to 30); a surge has no options (captured) and can't be
- *   attacked. On the platform it throws a fireball at the
+ *   down the corridor a tile a tick (up to 30); a surge has no options (captured), and only a water spell can be
+ *   used on it (Wiki: it puts it out with its max hit). On the platform it throws a fireball at the
  *   player's tile every 5 ticks (about 20, or 13-18 to itself if it lands under it), and the
  *   cavern shakes, hurting 5-7, on its 5th cast of either kind and every 5th after (captured: 5th and 10th).
  * - It always takes its attackers' max hit, but prays against two styles: Missiles always, and
@@ -118,7 +118,7 @@ function begin(fight) {
       spawnJudge(fight);
     }, transition.fadeTicks - transition.fallTicks, transition.landHold);
   });
-  fight.judge = { npc: null, tick: 0, attacks: 0, casts: 0, cast: 0, surges: [], onPlatform: false };
+  fight.judge = { npc: null, tick: 0, attacks: 0, casts: 0, cast: 0, surges: [], onPlatform: false, jumpTick: -1 };
 }
 
 function spawnJudge(fight) {
@@ -139,7 +139,7 @@ function spawnJudge(fight) {
 
 /**
  * The Judge's turn, in two parts. `process` is the fight's own tick (before the players act): its count and the surges' walk.
- * `cast` runs once the player has acted (the player-process hook), so that what it decides reads where the player is
+ * `cast` runs once the player has acted (the domain's area process), so that what it decides reads where the player is
  * at the end of this tick, as live does (captured: 8 of 9 casts are a fireball exactly when the player has reached the platform
  * that tick, so a tick-perfect crossing gets the first fireball on arrival, not a surge and a fireball a tick later).
  */
@@ -202,8 +202,10 @@ function sendSurges(fight) {
     const surge = fight.session.spawn(judge.surge.npc, [x, judge.surge.startY, 0], "SOUTH");
     if (!surge) continue;
     surge.setFlag?.(NO_RETALIATE_FLAG, true);
-    // Captured: a fire spell has no options at all (enabled ops 0), so it can't be attacked, nor offered to be.
-    surge.setUntargetable(true);
+    surge.setHitpoints(judge.surge.hitpoints);
+    surge.__yamaSurge = fight;
+    // Captured: a fire spell has no options at all (enabled ops 0), so the menu offers nothing; a water spell cast on
+    // it still counts (Wiki), which a spell's own Cast entry on the NPC, not an option, allows.
     surge.setTypeCustomisation?.({ noOps: true });
     state.surges.push({ npc: surge, x, y: judge.surge.startY });
   }
@@ -355,6 +357,9 @@ function jump({ player, object, objectId }) {
     player.sendMessage("I can't reach that!");
     return true;
   }
+  // One jump a tick: a second click in the same turn is dropped, so two stones can't be crossed in one tick.
+  if (fight.judge.jumpTick === fight.tick) return true;
+  fight.judge.jumpTick = fight.tick;
   slide(fight, player, object.getLocation());
   catchPlayer(fight);
   return true;
@@ -420,17 +425,53 @@ function idleCombat() {
   };
 }
 
+// ------------------------------------------------------------------ putting out a fire spell
+
+let waterSpells = null;
+
+function castsWater(player) {
+  const { CombatSpells } = Common.core;
+  waterSpells ??= new Set(["WATER_STRIKE", "WATER_BOLT", "WATER_BLAST", "WATER_WAVE", "WATER_SURGE"].map((name) => CombatSpells[name]));
+  return waterSpells.has(player.getCombat().getSelectedSpell?.());
+}
+
+/** Only a water spell can be used on a fire spell (Wiki). */
+function surgeCanAttack(event) {
+  if (!event.target?.__yamaSurge || !event.attacker?.isPlayer?.()) return;
+  if (castsWater(event.attacker)) return;
+  event.allow = false;
+  event.message = Common.data.judge.surge.waterOnly;
+}
+
+/** A water spell always lands its max hit on a fire spell (Wiki). */
+function surgeHitRoll(roll) {
+  if (!roll.target?.__yamaSurge || !roll.attacker?.isPlayer?.() || !castsWater(roll.attacker)) return;
+  roll.forceAccurate = true;
+  roll.forceMaxHit = true;
+}
+
+/** ...and puts it out once the hit shows. */
+function surgeDoused({ npc, hit }) {
+  const fight = npc?.__yamaSurge;
+  if (!fight || !hit?.getAttacker?.()?.isPlayer?.()) return;
+  const surge = fight.judge?.surges.find((entry) => entry.npc === npc);
+  if (!surge || surge.doused) return;
+  surge.doused = true;
+  Common.later(1, () => {
+    if (npc.isRegistered()) Common.api.removeNpc(npc);
+  });
+}
+
 function attachJudge(api) {
   api.registerNpcCombatMethodProvider(Common.data.judge.npc, idleCombat());
   api.onObjectInteraction("Stone", { Jump: jump });
   api.onObjectRoute(stayToJump);
   api.onCombatHitRoll(judgeHitRoll);
   api.onNpcHitModify(judgeHitModify);
+  api.onCanAttack(surgeCanAttack);
+  api.onCombatHitRoll(surgeHitRoll);
+  api.onNpcHitModify(surgeDoused);
   api.onNpcBeforeDeath(onJudgeDeath);
-  api.onPlayerProcess(({ player }) => {
-    const fight = player && Domain.sessionOf(player)?.fight;
-    if (fight?.player === player) cast(fight);
-  });
 }
 
-module.exports = { attachJudge, begin, process, cast, catchPlayer, jumpAngle, JUMP_REACH };
+module.exports = { attachJudge, begin, process, cast, catchPlayer, jump, surgeCanAttack, jumpAngle, JUMP_REACH };

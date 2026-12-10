@@ -529,8 +529,8 @@ const YAMA_SUPPLY_WEIGHT = 15;
  * pairs, together. The export listed the six items as separate rows of 8/111 each, so a standard roll gave
  * one of them, and 43% of rolls did, against the Wiki's 15.8%. The six rows become the 8 drops they can make
  * (one item of each pair, the other two as bonus drops), 15 in all among the table's other rows, which keep their
- * weights. The Wiki's 95.11 is not the rows' sum (78) and the rest is not explained; the pool is the rows', as the
- * export's was.
+ * weights. The Wiki's 95.11 is the 78-slot table over the chance that no chain item came first (0.8202), so 15/78 of the
+ * standard rolls is the Wiki's 15/95.11 per kill.
  */
 function correctYama(table) {
   if (!table) return;

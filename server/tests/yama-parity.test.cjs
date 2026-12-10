@@ -346,7 +346,7 @@ test("the Judge casts its first fire surges a tick after the landing, then every
       tile: (tile) => tile,
       spawn: () => {
         const npc = {
-          setFlag() {}, setUntargetable(value) { npc.untargetable = value; }, setTypeCustomisation(value) { npc.type = value; },
+          setFlag() {}, setHitpoints(value) { npc.hitpoints = value; }, setTypeCustomisation(value) { npc.type = value; },
           isRegistered: () => true, exactMove() {},
         };
         spawned.push(npc);
@@ -364,7 +364,8 @@ test("the Judge casts its first fire surges a tick after the landing, then every
     Judge.cast(fight);
   }
   assert.deepEqual(casts, [2, 6, 10]);
-  assert.ok(spawned.length >= 5 && spawned.every((npc) => npc.untargetable === true && npc.type?.noOps === true));
+  // No options in the menu, but still targetable: a water spell can put one out (Wiki).
+  assert.ok(spawned.length >= 5 && spawned.every((npc) => npc.untargetable === undefined && npc.type?.noOps === true && npc.hitpoints === 100));
 });
 
 /** A fake pending hit of `rolls`, whose parts record the splat they were given. */
@@ -875,7 +876,7 @@ test("the unprotected phase 1 specials hit within what 24 unprotected tanks show
   assert.ok(spike.minHit <= 34 && spike.minHit >= 28 && spike.maxHit >= 49);
 });
 
-test("challenged after a fight, Yama sometimes says a line of that result's list; a death draws from the escaped list", () => {
+test("challenged after a fight, Yama sometimes says a line of that result's own list (the Wiki's)", () => {
   const { challengeLines } = Common.data;
   const attributes = new Map();
   const player = { getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value) };
@@ -884,7 +885,7 @@ test("challenged after a fight, Yama sometimes says a line of that result's list
     // Nothing to say before a first fight.
     Math.random = () => 0;
     assert.equal(Throne.challengeLine(player), null);
-    for (const [result, list] of [["victorious", challengeLines.victorious], ["escaped", challengeLines.escaped], ["defeated", challengeLines.escaped]]) {
+    for (const [result, list] of [["victorious", challengeLines.victorious], ["escaped", challengeLines.escaped], ["defeated", challengeLines.defeated]]) {
       attributes.set(Common.LAST_RESULT_ATTRIBUTE, result);
       Math.random = () => 0;
       assert.equal(Throne.challengeLine(player), list[0], result);
@@ -899,6 +900,8 @@ test("challenged after a fight, Yama sometimes says a line of that result's list
     Math.random = keepRandom;
   }
   assert.ok(challengeLines.escaped.includes("Back for more? Well, you can always escape again I suppose."));
+  assert.ok(challengeLines.defeated.includes("Your donation is greatly appreciated."));
+  assert.equal(challengeLines.defeated.some((line) => challengeLines.escaped.includes(line)), false);
   assert.ok(challengeLines.victorious.includes("Your victories mount. You are getting better at this."));
 });
 
@@ -1063,4 +1066,90 @@ test("a flare the player kills stays 3 ticks after its death animation, as live 
   assert.equal(defs["14179"].deathTicks, captured["14179"].ticks);
   assert.equal(defs["14180"].deathTicks, captured["14180"].ticks);
   assert.equal(defs["14176"].deathTicks, 7);
+});
+
+test("a stone is jumped once a tick: a second click in the same tick is dropped, and the next tick's goes through", () => {
+  const Domain = require("../plugins/bosses/yama/Domain.Yama");
+  const { stones } = Common.data.judge;
+  const savedSession = Domain.sessionOf;
+  const savedLater = Common.later;
+  Common.later = () => {};
+  Object.assign(Common.core, { ForceMovement: class {}, Location: class { constructor(x, y) { this.x = x; this.y = y; } }, Animation: class {} });
+  try {
+    const fight = judgeFight([1479, 10077]);
+    fight.freeAt = 0;
+    const player = fight.player;
+    const moves = [];
+    Object.assign(player, {
+      getMovementQueue: () => ({ reset() {} }), performAnimation() {}, setForceMovement() {}, getForceMovement: () => null,
+      moveTo(to) { this.tile = [to.getX(), to.getY()]; moves.push(this.tile); }, sendMessage() {},
+    });
+    Domain.sessionOf = () => ({ fight });
+    const click = (tile) => Judge.jump({ player, object: { getLocation: () => at(tile) }, objectId: stones.id });
+    fight.tick = 5;
+    click([1479, 10079]);
+    click([1479, 10082]);
+    assert.deepEqual(moves, [[1479, 10079]], "two clicks in one tick make one jump");
+    fight.tick = 6;
+    click([1479, 10082]);
+    assert.deepEqual(moves, [[1479, 10079], [1479, 10082]]);
+  } finally {
+    Domain.sessionOf = savedSession;
+    Common.later = savedLater;
+  }
+});
+
+test("only a water spell can be used on a fire spell, and any other attack on one is refused", () => {
+  const spells = { WATER_STRIKE: "ws", WATER_BOLT: "wb", WATER_BLAST: "wbl", WATER_WAVE: "ww", WATER_SURGE: "wsu", FIRE_STRIKE: "fs" };
+  Object.assign(Common.core, { CombatSpells: spells });
+  const attacker = (spell) => ({ isPlayer: () => true, getCombat: () => ({ getSelectedSpell: () => spell }) });
+  const attempt = (spell, target) => {
+    const event = { attacker: attacker(spell), target, allow: true };
+    Judge.surgeCanAttack(event);
+    return event;
+  };
+  const surge = { __yamaSurge: {} };
+  for (const name of ["WATER_STRIKE", "WATER_SURGE"]) assert.equal(attempt(spells[name], surge).allow, true, name);
+  const refused = attempt(spells.FIRE_STRIKE, surge);
+  assert.equal(refused.allow, false);
+  assert.equal(refused.message, Common.data.judge.surge.waterOnly);
+  assert.equal(attempt(null, surge).allow, false, "melee, ranged and unspelled attacks are refused");
+  assert.equal(attempt(spells.FIRE_STRIKE, {}).allow, true, "other NPCs are none of its business");
+});
+
+test("phase 3's waves cross at the same column in the plain fight; under a contract the 2nd and 3rd of a set shift", (t) => {
+  const PhaseThree = require("../plugins/bosses/yama/PhaseThree.Yama");
+  const shiftsOf = (rules) => {
+    const shifts = [];
+    const fight = { rules, phase: 3, state: "fighting", yama: {}, at: (_ticks, action) => action() };
+    const saved = { cast: Attacks.cast, adjacent: Attacks.adjacent, animate: Attacks.animate, crash: Hazards.shadowCrash, spawn: Flares.spawn, wave: Hazards.wave };
+    try {
+      Attacks.cast = Attacks.animate = Hazards.shadowCrash = Flares.spawn = () => {};
+      Attacks.adjacent = () => false;
+      Hazards.wave = (_fight, corner, shift) => corner === "southEast" && shifts.push(shift);
+      PhaseThree.start(fight, "shadow");
+      for (let turn = 0; turn < 20; turn++) PhaseThree.beat(fight);
+    } finally {
+      Object.assign(Attacks, { cast: saved.cast, adjacent: saved.adjacent, animate: saved.animate });
+      Hazards.shadowCrash = saved.crash;
+      Flares.spawn = saved.spawn;
+      Hazards.wave = saved.wave;
+    }
+    return shifts;
+  };
+  t.mock.method(Math, "random", () => 0);
+  const plain = shiftsOf(Common.rulesFor(null));
+  assert.ok(plain.length >= 3 && plain.every((shift) => shift === 0), "plain fight: never shifted");
+  const contract = shiftsOf(Common.rulesFor("divine-severance"));
+  assert.equal(contract[0], 0, "the first wave of a set is the usual one");
+  assert.ok(contract.slice(1).some((shift) => shift !== 0), "later ones of a set are shifted");
+  assert.ok(contract.every((shift) => shift >= -1 && shift <= 1));
+});
+
+test("a shifted wave reaches a tile a column later, and the wave remembers it", () => {
+  assert.equal(Hazards.waveStep("southEast", 1500, 10078, 1), Hazards.waveStep("southEast", 1500, 10078) + 1);
+  assert.equal(Hazards.waveStep("southWest", 1500, 10078, 1), Hazards.waveStep("southWest", 1500, 10078) - 1);
+  const fight = fakeFight([1500, 10080]);
+  Hazards.wave(fight, "southEast", -1);
+  assert.equal(fight.waves[0].shift, -1);
 });

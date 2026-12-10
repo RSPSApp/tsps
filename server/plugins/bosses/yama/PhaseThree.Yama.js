@@ -7,8 +7,9 @@
  *   (his cast animation with no spell), on 3 too in the first cycle, beside the cast after it.
  *   The element changes with each real cast only.
  * - Two flares on turn 8.
- * - A wave from both corners on turns 1, 3 and 4, the first cycle only on 3, always crossing at the same
- *   column (captured: 28 sets in 4 kills; the Wiki has them vary).
+ * - A wave from both corners on turns 1, 3 and 4, the first cycle only on 3, crossing at the same column in the plain
+ *   fight (captured: 28 sets in 4 kills); in a contract the 2nd and 3rd of a set cross a column east, west or not
+ *   at all (Wiki: Yama/Strategies; no contract recording shows it).
  * A contract moves these (the fight's rules). Protection prayers let 48% of a swing and 8% of a
  * cast through.
  */
@@ -49,19 +50,22 @@ function beat(fight) {
   }
   if (rules.flares.beats.includes(position)) Flares.spawn(fight, rules.flares.phase3Count);
   const due = firstCycle ? rules.waves.firstCycle : rules.waves.ticks;
-  for (const ticks of due) {
-    if (Math.floor(ticks / TURN_TICKS) !== position) continue;
+  due.forEach((ticks, i) => {
+    if (Math.floor(ticks / TURN_TICKS) !== position) return;
+    const shift = rules.contract && i > 0 ? randomShift() : 0;
     const wait = ticks - position * TURN_TICKS;
-    if (wait > 0) fight.at(wait, () => waves(fight));
-    else waves(fight);
-  }
+    if (wait > 0) fight.at(wait, () => waves(fight, shift));
+    else waves(fight, shift);
+  });
 }
 
-/** A pair of waves, one from each corner. */
-function waves(fight) {
+const randomShift = () => Math.floor(Math.random() * 3) - 1;
+
+/** A pair of waves, one from each corner, crossing `shift` columns east of the usual one. */
+function waves(fight, shift) {
   if (fight.state !== "fighting" || fight.phase !== 3) return;
-  Hazards.wave(fight, "southEast");
-  Hazards.wave(fight, "southWest");
+  Hazards.wave(fight, "southEast", shift);
+  Hazards.wave(fight, "southWest", shift);
 }
 
 module.exports = { start, beat };

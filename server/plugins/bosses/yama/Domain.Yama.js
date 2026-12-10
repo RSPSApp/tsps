@@ -38,6 +38,15 @@ function areaClass() {
       return false;
     }
 
+    /**
+     * The player's turn, once they have acted (the area is processed after their steps and clicks): the Judge's cast reads
+     * where they ended the tick. The domain holds NPCs too, which are processed here as well.
+     */
+    process(mobile) {
+      const { session } = this;
+      if (session?.fight && mobile.isPlayer?.() && mobile.getAsPlayer() === session.player) require("./Judge.Yama").cast(session.fight);
+    }
+
     /** The throne, Yama and anything else spawned for the fight go with it. */
     destroy() {
       if (this.isDestroyed()) return;

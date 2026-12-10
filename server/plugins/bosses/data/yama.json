@@ -1212,7 +1212,7 @@
     ]
   },
   "challengeLines": {
-    "about": "Captured (2 recordings: 4 of the 6 Challenge clicks after a result): clicking Challenge after a fight, the throne says one line of the Wiki's after-battle list for that result (the Wiki: 'can appear as an overhead quote if Yama is challenged') as an overhead and a chat head without a continue button, and the fight starts the tick after. Not every time: `share` is 4 of 6. After a death the live line was from the ESCAPED list ('Back for more? Well, you can always escape again I suppose.'), so `defeated` uses that list here (the Talk-to greeting keeps the Wiki's defeated list). The escaped list's last Wiki line (only for a player who has won many times) is left out.",
+    "about": "Captured (2 recordings: 4 of the 6 Challenge clicks after a result): clicking Challenge after a fight, the throne says one line of the Wiki's after-battle list for that result (the Wiki: 'can appear as an overhead quote if Yama is challenged') as an overhead and a chat head without a continue button, and the fight starts the tick after. Not every time: `share` is 4 of 6. The lists are the Wiki's (Transcript:Yama); no public recording has a line after a result. A private sample had a death draw from the escaped list; that is not followed (the Wiki says the defeated list). The escaped list's last Wiki line (only for a player who has won many times) is left out.",
     "share": 0.67,
     "closeTicks": 2,
     "expression": 2,
@@ -1241,7 +1241,15 @@
       "A well executed retreat. You must be very practiced.",
       "There is no shame in defeat. There is plenty to be found in your cowardice, however."
     ],
-    "defeated": "escaped"
+    "defeated": [
+      "Don't let a single defeat set you back. You could have so many more.",
+      "My treasury remains over capacity. And here I was hoping to be relieved of some of its contents.",
+      "What a shame for our last bout to have ended that way! Maybe you will do better next time.",
+      "Back after being defeated so quickly? I suppose what you lack in skill you make up for with perseverance.",
+      "Some losses are unavoidable. Yours, of course, was not.",
+      "Your donation is greatly appreciated.",
+      "Defeat finds you. Of course, that is hardly unexpected."
+    ]
   },
   "burn": {
     "about": "Captured (one burn, tick 280): set alight on the tick after the rock lands, 1 damage at once and every 4 ticks, 11 hits for a burn of 10, the varbit counting down from 10 at the second hit to 0 on the last; the hitsplat is type 74 (not the plain 16). The others' id 75 is a guess.",
@@ -1657,7 +1665,7 @@
     ]
   },
   "judge": {
-    "about": "Captured: the Judge at the corridor's far end, praying Melee and Missiles (head icon 7; 6 is Missiles and Magic), casting (69) every 4 ticks while the player crosses: two fire surges at its end walk a tile a tick down the corridor (up to 30, Wiki; spot 1466). On the platform it throws a fireball at the player's tile every 5 ticks (about 20 there, 13-18 to itself if it lands under it, Wiki) and the cavern shakes on its 5th and 13th (5-7). Hits on it always land at their max (Wiki).",
+    "about": "Captured: the Judge at the corridor's far end, praying Melee and Missiles (head icon 7; 6 is Missiles and Magic), casting (69) every 4 ticks while the player crosses: two fire surges at its end walk a tile a tick down the corridor (up to 30, Wiki; spot 1466). On the platform it throws a fireball at the player's tile every 5 ticks (about 20 there, 13-18 to itself if it lands under it, Wiki) and the cavern shakes on its 5th and 10th cast (5-7; the Wiki has the second around the 13th). Hits on it always land at their max (Wiki).",
     "npc": 14180,
     "tile": [
       1478,
@@ -1686,7 +1694,9 @@
       "spot": 1466,
       "spotHeight": 120,
       "firstOnlyShare": 0.44,
-      "about": "Captured: a cast sends two surges on different columns, the first cast of a crossing one in 4 of 9 (11 of 11 later casts sent two). A surge has no options at all (enabled ops 0 on all 916 captured ticks), so it can't be attacked: the Wiki's water spell attacks the Judge, which already takes every hit at its max."
+      "hitpoints": 100,
+      "waterOnly": "Only a water spell can put out a fire spell.",
+      "about": "Captured: a cast sends two surges on different columns, the first cast of a crossing one in 4 of 9 (11 of 11 later casts sent two; public recordings: 760 adds). A surge has no options at all (enabled ops 0 on all 760 public adds), which the client shows as no menu entries. No recording shows a cast on one, refused or not, so the Wiki's water spell (Fire spell (NPC), Yama/Strategies: dodge them or attack them with water spells, which deal the player's max hit) is kept: only a water spell can target one, always landing its max and putting it out, any other attack is refused."
     },
     "healthBar": {
       "id": 12,
@@ -1735,7 +1745,7 @@
       ]
     },
     "shake": {
-      "about": "Captured (8 Judge phases): the ground shakes on the Judge's 5th cast (a surge cast counts, 19 ticks after the landing) and again on its 10th, 23 ticks on (the one phase long enough, kill 3), the same tick as the cast: a camera shake on the three axes (5-8 each, no sine), the rumbling sound looping 5 times, the camera reset a tick later and the hit 2 ticks after the shake (6 or 7 in 9 of 9; the Wiki has 5-7).",
+      "about": "Captured (8 Judge phases): the ground shakes on the Judge's 5th cast (a surge cast counts, 19 ticks after the landing) and again on its 10th, 23 ticks on (all 8 second shakes in the public recordings are on the 10th cast, none on the 13th the Wiki gives), the same tick as the cast: a camera shake on the three axes (5-8 each, no sine), the rumbling sound looping 5 times, the camera reset a tick later and the hit 2 ticks after the shake (6 or 7 in 9 of 9; the Wiki has 5-7).",
       "everyCasts": 5,
       "damage": [
         5,
@@ -1793,7 +1803,7 @@
       ],
       "startTicks": 2
     },
-    "wavesAbout": "Captured: a wave is both corners at once. Each cycle sends them on turns 1, 3 and 4 (7, 21 and 28 ticks in); the first cycle only the middle one. Always crossing at the same column (the Wiki has it shift a tile east or west; none of 28 captured sets did)."
+    "wavesAbout": "Captured: a wave is both corners at once. Each cycle sends them on turns 1, 3 and 4 (7, 21 and 28 ticks in); the first cycle only the middle one. In the plain fight always crossing at the same column (none of 28 captured sets shifted); under a contract the 2nd and 3rd of a set cross a column east, west or not at all (Wiki: Yama/Strategies, 'in all contract fights')."
   },
   "lockbox": {
     "about": "Wiki: Forgotten lockbox (item 30763). One reward per opening, from the Wiki table's 403 chances: dragon bolts (unf) 125 at 60, dragon darts 125 at 60, oathplate shards 14 at 60, dragon darts 80 at 50, oathplate shards 11 at 50, dragon platelegs at 50, dragon plateskirt at 50, 233,333 coins at 20, and oathplate helm, chest or legs at 1 each. The messages are the Wiki transcript's.",

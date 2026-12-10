@@ -51,24 +51,27 @@ const shuffled = (list) => list.map((item) => [Math.random(), item]).sort((a, b)
 
 // ------------------------------------------------------------------ shadow waves
 
-/** The step at which a wave from `corner` reaches a tile (captured: a pair always crosses at the same column). */
-function waveStep(corner, x, y) {
+/**
+ * The step at which a wave from `corner` reaches a tile (captured: a pair always crosses at the same column).
+ * `shift` moves where a pair crosses by that many columns: a contract's 2nd and 3rd waves of a set (Wiki: Yama/Strategies).
+ */
+function waveStep(corner, x, y, shift = 0) {
   const offset = Common.data.hazards.wave.from[corner];
-  return corner === "southEast" ? y - x + offset : x + y + offset;
+  return corner === "southEast" ? y - x + offset + shift : x + y + offset - shift;
 }
 
 /** One wave from a corner: every tile's animation now, with its delay (as captured). */
-function wave(fight, corner) {
+function wave(fight, corner, shift = 0) {
   const spot = Common.data.hazards.wave.spot[corner];
   const { player, session } = fight;
   let last = 0;
   for (const [x, y] of tiles()) {
-    const step = waveStep(corner, x, y);
+    const step = waveStep(corner, x, y, shift);
     if (step < 0) continue;
     last = Math.max(last, step);
     Hits.tileGraphic(player, session.tile([x, y, 0]), spot, { delay: step * CYCLES_PER_STEP });
   }
-  fight.waves.push({ corner, start: fight.tick, last });
+  fight.waves.push({ corner, shift, start: fight.tick, last });
 }
 
 /**
@@ -79,7 +82,7 @@ function nearFront(wave, elapsed, x, y) {
   const { radius } = Common.data.hazards.wave.sound;
   for (const [tx, ty] of tiles()) {
     if (Math.abs(tx - x) > radius || Math.abs(ty - y) > radius) continue;
-    const step = waveStep(wave.corner, tx, ty);
+    const step = waveStep(wave.corner, tx, ty, wave.shift);
     if (step >= 0 && Math.floor(step / 2) === elapsed) return true;
   }
   return false;
@@ -91,7 +94,7 @@ function processWaves(fight) {
   fight.waves = fight.waves.filter((wave) => {
     const elapsed = fight.tick - wave.start;
     if (elapsed > wave.last / 2 + 1) return false;
-    const step = waveStep(wave.corner, x, y);
+    const step = waveStep(wave.corner, x, y, wave.shift);
     if (nearFront(wave, elapsed, x, y)) Hits.sound(player, Common.data.hazards.wave.sound);
     // Injured, a challenger is not hit again (captured: a second wave a tick after the first one's hit did nothing;
     // under a glyph two soaks came on consecutive ticks, so a wave isn't limited to one hit either).

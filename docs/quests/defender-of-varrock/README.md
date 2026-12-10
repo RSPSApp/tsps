@@ -67,6 +67,16 @@ and infinite hitpoints were on. Two `::tele`s were also needed after the start (
   - the list of elders can be read (interface 203, and 44 the first time);
   - Dimintheis's shield spotanim (2656) and sound (6847);
   - the finale's three cuts, the lightning, the single queen and the wall scene.
+- **fixed** (#7614, found by the reworked tests) In the copies:
+  - the exit ladder climbs out below 28 too (the base's zone hook used to open a new copy under
+    the climb);
+  - a copy's bottles are taken away with it and don't respawn afterwards;
+  - closing a cutscene's chat is refused, like a world click;
+  - a death in the dream or the finale leaves the player where they respawned;
+  - a finale cut short comes back at Dimintheis (3279,3404), who plays it again;
+  - a cancel of the player's tasks during a clue inspection doesn't leave Inspect dead.
+- **open** Captain Rovin finishes the quest from 50, so a finale left by logout can be skipped by
+  walking to him. Main does the same.
 - **open** (#7614) Left to PR #7619, which covers them: Elias's refusal while a pet is out, the
   chaos golems' model after waking, and the invasion's guards and Arrav fighting the zombies.
 - **open** Dimintheis at 50 with Family Pest completed: "I need your help with the zombie
@@ -147,7 +157,10 @@ Facts the scene code relies on, all from the revision 243 recording unless marke
   Sharathteerk, Arrav walking up, then Elias and the player on the balcony with no second Elias)
   and the dream (the dark theatre, the player facing Arrav, then Zemouregal in his place) look as
   in the recording's video.
-- **Not checked:** the clue animation and the two fade boxes in game (unit tests only).
+  - The ladder at 16 leaves the copy to (3342,3515). `interface_close` during the first balcony
+    is refused and the scene plays on to 18.
+- **Not checked:** the clue animation, the two fade boxes and the gate's open leaf on screen (packets
+  and unit tests only).
 
 ### 2026-12-08 · agent · claude-opus-5-5 (review 1 checks)
 

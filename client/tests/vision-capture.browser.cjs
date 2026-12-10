@@ -10,6 +10,7 @@
 //   [--check-mobile-keyboard 1] (use --url with ?mobile=1)
 //   [--check-world-map-zoom 1 --world-map-zoom-rounds 3 --world-map-zoom-start-out 0 --world-map-zoom-burst 0 --world-map-pan 0 --world-map-pan-step 15 --world-map-view x,y;x,y] (opens the world map, wheels in/out;
 //     samples the zoom drawn and the share of solid-black 8x8 blocks over the map)
+//   [--check-modified-stats-drag 1] (desktop login; exercises native stat changes, Alt-drag, reload and reset)
 //   [--check-mobile-combat-hud 1] (mobile client in Wilderness; checks rotation and captures each layout)
 //   [--check-responsive-gameframe 1] (desktop login, narrow/portrait windows keep the desktop layout)
 //   [--check-responsive-mobile-start 1] (phone-emulated login, disable emulation, then repeat resize switches)
@@ -221,6 +222,9 @@ async function tryBrowser(bin, viewport, budgetMs, targetHref) {
       await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
       await cdp.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
     }
+    if (arg("check-modified-stats-drag", "0") === "1") {
+      await cdp.send("Emulation.setDeviceMetricsOverride", { width: viewport[0], height: viewport[1], deviceScaleFactor: 2, mobile: false });
+    }
     await cdp.send("Page.navigate", { url: targetHref });
     // Probe on the secure page; poll briefly in case the document is mid-load.
     let webgpu = false;
@@ -328,6 +332,9 @@ async function main() {
     }, (s) => s && s.present && (s.frames > 0) && (!needLogin || (s.loggedIn && s.maps > 0 && s.gameState === 30)));
     summary.client = state;
     await dismissWelcome(cdp);
+    if (arg("check-modified-stats-drag", "0") === "1") {
+      summary.modifiedStatsDrag = await checkModifiedStatsDrag(cdp, deadline, target.href);
+    }
     const smoothing = arg("animation-smoothing", null);
     if (smoothing !== null) {
       await cdp.evaluate(`(async () => {
@@ -548,17 +555,6 @@ async function main() {
         const timers = pm.getPlugins().filter(p => pm.getDescriptor(p).name === "Timers");
         if (timers.length !== 1 || pm.getPlugins().some(p => /^(Attack|Vengeance|Poison|Freeze|Antifire|Teleblock|Stamina) Timer$/.test(pm.getDescriptor(p).name))) throw new Error("all timers must share one plugin");
         const plugin = timers[0];
-        const boosts = pm.getPlugins().find(p => pm.getDescriptor(p).name === "Boosts Information");
-        await pm.setPluginEnabled(boosts, true);
-        if (new URLSearchParams(location.search).has("timers")) {
-          if (JSON.parse(boosts.infoBoxOverlay.signature()).length !== 24) throw new Error("?timers must preview all 22 boostable skills and both restore timers");
-          await pm.setPluginEnabled(boosts, false);
-          if (boosts.infoBoxOverlay.signature() !== "" || boosts.panelOverlay.signature() !== "" || boosts.compactOverlay.signature() !== "") throw new Error("disabled Boosts must stay hidden with ?timers");
-          await pm.setPluginEnabled(boosts, true);
-        } else {
-          for (let skill = 0; skill < 24; skill++) boosts.onStatChanged({getSkill: () => skill, getLevel: () => 99, getBoostedLevel: () => 99});
-          boosts.onStatChanged({getSkill: () => 1, getLevel: () => 99, getBoostedLevel: () => 98});
-        }
         if (new URLSearchParams(location.search).has("timers")) {
           const count = () => document.querySelectorAll(".status-timer-infobox, .vengeance-timer-infobox").length;
           const attackCount = () => document.querySelectorAll(".attack-timer-infobox").length;
@@ -752,18 +748,12 @@ async function main() {
             }
             if (document.querySelector(".vengeance-timer-seconds").textContent !== "0") throw new Error("inactive preview must show zero seconds");
           }
-          const boosts = c.runeLite.overlayRenderer.drawn.find(p => p.overlay.movable?.name === "BoostsInfoBoxOverlay")?.bounds;
-          if (!boosts) throw new Error("Boosts overlay is missing");
-          const boost = { x: rect.left + boosts.x * rect.width / canvas.width, y: rect.top + boosts.y * rect.height / canvas.height,
-            width: boosts.w * rect.width / canvas.width, height: boosts.h * rect.height / canvas.height };
-          if (boost.x < rect.left - 1 || boost.x + boost.width > rect.right + 1) throw new Error("Boosts clip outside the resized canvas: " + JSON.stringify(boost));
-          if (boost.y < Math.max(pvp.y + pvp.height, timer.bottom) + 2) throw new Error("Boosts must always sit below the Wilderness and timer row: " + JSON.stringify({ boost, pvp, timer }));
           const stick = document.querySelector(".touch-joystick");
           const stickSize = stick ? parseFloat(getComputedStyle(stick).width) : null;
           const scale = Math.max(1, rect.width / c.widgetManager.canvasWidth * 1.25);
           if (Math.abs(timer.width - 28 * scale) > 0.2) throw new Error("timers must follow native mobile gameframe growth");
           if (stickSize !== null && Math.abs(stickSize - (matchMedia("(orientation: portrait)").matches ? 50.4 : 72) * scale) > 0.2) throw new Error("joystick must keep its 40% reduction while following the gameframe scale");
-          return { pvp, timer: { x: timer.x, y: timer.y, width: timer.width, height: timer.height }, chat, controls, timerCount: previews.length, boost, stickSize };
+          return { pvp, timer: { x: timer.x, y: timer.y, width: timer.width, height: timer.height }, chat, controls, timerCount: previews.length, stickSize };
         })()`);
         summary.mobileCombatHud.push({ width, height, ...geometry, sidebar });
       }
@@ -1505,6 +1495,69 @@ async function waitFor(cdp, deadline, read, done) {
     if (Date.now() > deadline) return last;
     await sleep(750);
   }
+}
+
+async function checkModifiedStatsDrag(cdp, deadline, loginUrl) {
+  const check = async (description, read, expected) => {
+    const result = await waitFor(cdp, Math.min(deadline, Date.now() + 20000), read, expected);
+    if (!expected(result)) throw new Error(description + ": " + JSON.stringify(result));
+  };
+  const row = () => cdp.evaluate(`(() => {
+    const c = ${CLIENT_JS}, w = c.widgetManager.getWidgetByUid(708 << 16 | 3);
+    const canvas = c.renderer.canvas, box = canvas.getBoundingClientRect();
+    return { x: box.left + w._absX * box.width / canvas.width, y: box.top + w._absY * box.height / canvas.height };
+  })()`);
+  const changeLevel = level => cdp.evaluate(`(() => {
+    const c = ${CLIENT_JS};
+    c.skillsMap.set(0, { baseLevel: 10, currentLevel: ${level}, xp: 1200 });
+    c.cs2Vm.invokeEventHandler(c.widgetManager.getWidgetByUid(708 << 16 | 6), "onStatTransmit");
+  })()`);
+  const hasRow = () => cdp.evaluate(`${CLIENT_JS}.runeLite.overlayRenderer.drawn.some(p => p.overlay.movable.name === "ModifiedStatsOverlay")`);
+  const mouse = (type, x, y, button, buttons) => cdp.send("Input.dispatchMouseEvent", {
+    type, x, y, button, buttons, modifiers: 1, clickCount: 1,
+  });
+  const saved = key => cdp.evaluate(`${CLIENT_JS}.runeLite.configManager.getConfiguration("runelite", "ModifiedStatsOverlay_" + ${JSON.stringify(key)}) ?? null`);
+  const waitAt = target => check("expected stat row at " + JSON.stringify(target), row, p => Math.abs(p.x - target.x) < 2 && Math.abs(p.y - target.y) < 2);
+  const showRow = async () => {
+    await check("expected mounted stat row", async () => {
+      await dismissWelcome(cdp);
+      return cdp.evaluate(`(() => { const m = (${CLIENT_JS})?.widgetManager;
+        return m?.getInterfaceParentContainerUid(708) !== undefined && m.rootInterface !== 378; })()`);
+    }, Boolean);
+    await changeLevel(16);
+    await check("expected visible native stat icon", () => cdp.evaluate(`(() => {
+      const icons = ${CLIENT_JS}.widgetManager.getWidgetByUid(708 << 16 | 6);
+      return icons?.children?.some(child => child?.type === 4 && child.text === "16" && child._absWidth > 0);
+    })()`), Boolean);
+  };
+  await showRow();
+  const original = await row();
+  const target = { x: 460, y: 308 };
+  await mouse("mousePressed", original.x + 20, original.y + 12, "left", 1);
+  await mouse("mouseMoved", target.x + 20, target.y + 12, "left", 1);
+  await waitAt(target);
+  await mouse("mouseReleased", target.x + 20, target.y + 12, "left", 0);
+  if (!await saved("preferredLocation")) throw new Error("modified stats position was not saved");
+
+  // Login removes credentials from the address bar. Reopen the original local login URL.
+  await cdp.evaluate(`${CLIENT_JS}.performLogout()`);
+  await check("expected logout", () => cdp.evaluate(`${CLIENT_JS}.gameState`), state => state === 10);
+  await cdp.send("Page.navigate", { url: loginUrl });
+  await showRow();
+  await waitAt(target);
+  // Drop on the top-left snap target, then reset from the actual native icon position.
+  await mouse("mousePressed", target.x + 20, target.y + 12, "left", 1);
+  await mouse("mouseReleased", 10, 30, "left", 0);
+  await check("expected top-left snap", () => saved("preferredPosition"), pos => pos === "TOP_LEFT");
+  await check("expected row in top-left corner", row, p => p.x < 80 && p.y < 100);
+  const snapped = await row();
+  await mouse("mousePressed", snapped.x + 20, snapped.y + 12, "right", 2);
+  await mouse("mouseReleased", snapped.x + 20, snapped.y + 12, "right", 0);
+  await waitAt(original);
+  if (await saved("preferredPosition") || await saved("preferredLocation")) throw new Error("Alt-right-click retained the stats position");
+  await changeLevel(10);
+  await check("empty row still draggable", hasRow, shown => !shown);
+  return { original, moved: target, restoredAfterReload: true, snapped, reset: true, emptyRowHidden: true };
 }
 
 async function dismissWelcome(cdp) {

@@ -48549,7 +48549,8 @@
             "Main 3b61a15a8 (6 November 2026): #2333 fix(leagues): Leagues VI bugs from #2324; #2344 Shops: load the host editor's shop defaults and currency keys; #2353 Let native shop handlers override imported defaults; #2384 Farming: Fix gardener shop access and update patch parity; #2544 Finish sixteen remaining Kandarin Diary gameplay tasks; #2639 Add the Rogue Trader miniquest. (9 merged PRs touch the recorded implementation; highlights shown.) Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4095 Shops: the Wiki's sell rate, buy rate and change per item for every coin, tokkul and trading-stick shop. #3088 Shops: accept off-stock sales at Martin Thwait and Bandit Duty Free.",
             "2026-11-24, main 74609edfe: infinite-stock shops draw no counts and send shop_main_init as recorded, without Buy 50 (https://github.com/RSPSApp/tsps/pull/5888, https://github.com/RSPSApp/tsps/pull/5921); a shop whose Wiki rows all read buy=N/A buys nothing (https://github.com/RSPSApp/tsps/pull/4986); pubs get their recorded interface titles and open under their infinite-stock inventories (https://github.com/RSPSApp/tsps/pull/6065, https://github.com/RSPSApp/tsps/pull/5924); Baraek sells bear fur (https://github.com/RSPSApp/tsps/pull/4585). Verified by server/tests/shops-data.test.cjs and server/tests/shop-live-inventory.test.cjs. Existing task statuses are unchanged.",
-            "2026-11-29, pr/grid-master: Added Nevet's Events Reward Shop north of the Grand Exchange: the Grid Master cosmetics for Grid Points earned on the account's Grid Master character. Purchases checked in the web client; verified by server/tests/events-reward-shop.test.cjs. Statuses unchanged."
+            "2026-11-29, pr/grid-master: Added Nevet's Events Reward Shop north of the Grand Exchange: the Grid Master cosmetics for Grid Points earned on the account's Grid Master character. Purchases checked in the web client; verified by server/tests/events-reward-shop.test.cjs. Statuses unchanged.",
+            "2026-12-09, fix/rick-escape-crystals-review-fixes (proposed): Rick sells escape crystals through Talk-to on members worlds. Opening the amount prompt unlocks the persistent Buy-crystals shortcut (https://oldschool.runescape.wiki/w/Update:Group_Ironman_Improvements#Escape_Crystals); free-to-play routes show the members notice (https://oldschool.runescape.wiki/w/Transcript:Rick_(Wizards%27_Tower)?oldid=15392353). The sale charges only for crystals that fit and rejects amounts submitted after forced relocation. See server/tests/rick-escape-crystals.test.cjs. Rick intentionally charges the imported transcript's 75,000 coins; change both dialogue and price to the current Wiki's 10,000 when the updated dialogue is imported. General shop task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -54423,10 +54424,6 @@
             "client/game/plugins/idlenotifier/IdleNotifierPlugin.ts",
             "client/game/plugins/idlenotifier/README.md",
             "client/game/plugins/idlenotifier/idleAnimations.ts",
-            "client/game/plugins/boosts/BoostsConfig.ts",
-            "client/game/plugins/boosts/BoostsOverlay.ts",
-            "client/game/plugins/boosts/BoostsPlugin.ts",
-            "client/game/plugins/boosts/README.md",
             "client/game/plugins/implings/Impling.ts",
             "client/game/plugins/implings/ImplingSpawn.ts",
             "client/game/plugins/implings/ImplingsConfig.ts",
@@ -54438,6 +54435,7 @@
             "client/game/plugins/statustimer/TimersPlugin.ts"
           ],
           "devNotes": [
+            "2026-12-10: Removed the duplicate Boosts Information client plugin. Players can Alt-drag the built-in modified stats overlay, snap it to a corner or Alt-right-click to reset it (docs/settings.md).",
             "Implemented in server/plugins/interface/Settings.plugin.js with the cache settings catalog, toggles/dropdowns, quest-list/colour settings, search, keybinds, gameframe layout and the XP-drops orb.",
             "Settings are persisted per player and restored on login; the mobile/gameframe layout and world-forced layout paths are wired. The catalog is cache-driven, so new rows do not need hardcoded names.",
             "Main 281766303 (2 November 2026): #1747 makes level-up action interruption configurable; #1879 restores item-destruction keyboard input; #1912 persists pronouns.",

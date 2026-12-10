@@ -96,3 +96,18 @@ test('bytes that cannot hold the rebound ids are refused, not served wrong', () 
   const same = { ...source, references: { transforms: [600, 600, -1] } };
   assert.deepEqual([...archivedDefinitionBytes('loc', 70000, same)], [77, 0, 100, 0xff, 0xff, 1, 0x02, 0x58, 0x02, 0x58, 0]);
 });
+
+test('a definition that cannot be served is left out, and the others are still served', (t) => {
+  const bytesModule = require('../dist/game/cache/codec/rs/config/ArchivedDefinitionBytes');
+  const skipped = files.find((file) => file.kind === 'loc');
+  const real = bytesModule.archivedDefinitionBytes;
+  t.mock.method(bytesModule, 'archivedDefinitionBytes', (kind, id, source) => {
+    if (kind === skipped.kind && id === skipped.id) throw new Error('unwritable');
+    return real(kind, id, source);
+  });
+  const warn = t.mock.method(console, 'warn', () => {});
+  const served = CacheDefinitions.getDefinitionArchiveFiles();
+  assert.equal(served.length, files.length - 1);
+  assert.ok(!served.some((file) => file.kind === skipped.kind && file.id === skipped.id));
+  assert.match(warn.mock.calls[0].arguments[0], new RegExp(`archived loc ${skipped.id} is left out`));
+});

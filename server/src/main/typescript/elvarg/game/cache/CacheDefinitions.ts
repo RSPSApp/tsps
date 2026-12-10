@@ -274,8 +274,13 @@ export class CacheDefinitions {
         const files: { kind: ArchivedDefinitionKind; id: number; dataBase64: string }[] = [];
         for (const kind of ["npc", "loc", "obj", "seq"] as const) {
             for (const id of registry.ids(kind).sort((a, b) => a - b)) {
-                const bytes = archivedDefinitionBytes(kind, id, registry.getSource(kind, id)!);
-                files.push({ kind, id, dataBase64: Buffer.from(bytes).toString("base64") });
+                // One definition that can't be served must not take the others (or the gateway's league content) with it.
+                try {
+                    const bytes = archivedDefinitionBytes(kind, id, registry.getSource(kind, id)!);
+                    files.push({ kind, id, dataBase64: Buffer.from(bytes).toString("base64") });
+                } catch (error) {
+                    console.warn(`[cache] archived ${kind} ${id} is left out of the served files: ${(error as Error).message}`);
+                }
             }
         }
         return files;

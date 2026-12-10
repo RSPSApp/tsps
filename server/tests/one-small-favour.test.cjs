@@ -240,3 +240,10 @@ test("each line animation names one line of its speaker's", () => {
     assert.equal(hits.length, 1, line);
   }
 });
+
+test("the gang and the Slagilith fight with their recorded animations", () => {
+  const { npcs } = require("../data/definitions/npc-combat-defs.json");
+  // dwarf_attack/block/death (t6787-6909) and rock_attack/parry/death (t5457-5524)
+  for (const id of [1354, 1355, 1356]) assert.deepEqual(npcs[id].anims, { attack: 99, block: 100, death: 102 });
+  assert.deepEqual(npcs[1362].anims, { attack: 1750, block: 1751, death: 1752 });
+});

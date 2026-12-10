@@ -115,9 +115,7 @@ function buyLimit(event) {
 
 function purchase(event) {
   if (!event || event.shopId !== SHOP_ID) return;
-  if (event.player && !event.player.isPlayerBot?.()) {
-    event.player.sendMessage(`Honour Points: ${pointsLine(event.player)}.`);
-  }
+  event.player?.sendMessage(`Honour Points: ${pointsLine(event.player)}.`);
 }
 
 function attach(pluginApi) {

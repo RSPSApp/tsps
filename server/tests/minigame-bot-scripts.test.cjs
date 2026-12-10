@@ -103,3 +103,14 @@ test("the minigames that bot scripts play know nothing about bots", () => {
   }
   assert.deepEqual(offenders, []);
 });
+
+test("no minigame checks whether a player is a bot", () => {
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? walk(full) : entry.name.endsWith(".js") ? [full] : [];
+  });
+  const offenders = walk(path.join(SERVER, "plugins", "minigames"))
+    .filter((file) => /isPlayerBot|bot-fight-counts/.test(fs.readFileSync(file, "utf8")))
+    .map((file) => path.relative(SERVER, file));
+  assert.deepEqual(offenders, []);
+});

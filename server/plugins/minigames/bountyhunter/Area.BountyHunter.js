@@ -334,7 +334,7 @@ function allowWeapons(request) {
   if (bh.inArena(request.attacker) && bh.inArena(request.target)) request.allowed = true;
 }
 
-/** Loot keys and the bot-kill world setting both treat an arena fight as a Wilderness one. */
+/** An arena fight counts as a Wilderness fight (loot keys, PvP statistics). */
 function allowArenaKill(request) {
   if (bh.isArenaTile(request.killer?.getLocation?.()) && bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
 }
@@ -368,7 +368,7 @@ module.exports = function attachArea(pluginApi, state) {
   api.onCustomEvent("bounty-hunter:weapon-area", allowWeapons);
   api.onCustomEvent("phoenix-necklace:eligible", blockPhoenixNecklace);
   api.onCustomEvent("loot-keys:eligible-kill", allowArenaKill);
-  api.onCustomEvent("pvp:bot-fight-counts", allowArenaKill);
+  api.onCustomEvent("pvp:wilderness-fight", allowArenaKill);
   api.onCustomEvent("player:respawn", respawnInLobby);
 };
 

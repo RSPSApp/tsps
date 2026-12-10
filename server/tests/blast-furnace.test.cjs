@@ -1114,3 +1114,20 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     assert.ok([gain(65), gain(77.5)].includes(xp(p) - before), "one bonus for one eligible bar; allocation order is a TSPS choice");
   });
 });
+
+// RSProx 105653, 3278 and 1757 agree on every dwarf's tile, facing and wander box. The Wiki tiles had
+// Stumpy and Pumpy one tile north-east of their pedals and pump, working thin air.
+test("Blast Furnace dwarves spawn on their captured tiles and face their machines", () => {
+  const spawns = require("../data/definitions/npc-spawns.json");
+  const at = (name) => spawns.filter((s) => s.name === name && s.x >= 1930 && s.x <= 1960 && s.y >= 4950 && s.y <= 4975)
+    .map(({ x, y, direction, wanderRadius }) => ({ x, y, direction, wanderRadius }));
+  const WEST = 3, SOUTH = 1;
+  assert.deepEqual(at("Stumpy"), [{ x: 1947, y: 4966, direction: WEST, wanderRadius: 0 }]);
+  assert.deepEqual(at("Pumpy"), [{ x: 1950, y: 4961, direction: WEST, wanderRadius: 0 }]);
+  assert.deepEqual(at("Dumpy"), [{ x: 1950, y: 4963, direction: WEST, wanderRadius: 0 }]);
+  assert.deepEqual(at("Ordan"), [{ x: 1936, y: 4966, direction: SOUTH, wanderRadius: 0 }]);
+  assert.deepEqual(at("Numpty"), [{ x: 1945, y: 4960, direction: undefined, wanderRadius: 2 }]);
+  assert.deepEqual(at("Thumpy"), [{ x: 1944, y: 4968, direction: SOUTH, wanderRadius: 0 }]);
+  assert.deepEqual(at("Jorzik"), [{ x: 1939, y: 4968, direction: undefined, wanderRadius: 2 }]);
+  assert.deepEqual(at("Blast Furnace Foreman"), [{ x: 1944, y: 4958, direction: undefined, wanderRadius: 2 }]);
+});

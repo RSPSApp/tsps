@@ -20,7 +20,7 @@ Captures:
 | `Site.Vardorvis.js` | The ritual site: the instance, the way in (and the awakener's orb), the way out, logging out inside, the grave. |
 | `Fight.Vardorvis.js` | A fight: his spawn, the first hit, the attack clock, the axe timer, stat scaling, the HUD, the kill and respawn. |
 | `Barrier.Vardorvis.js` | The tendril barrier round the arena. |
-| `Axes.Vardorvis.js` | The Large Tendrils, their axes and the bleed. |
+| `Axes.Vardorvis.js` | The Large Tendrils, their axes and the bleed their cuts start. |
 | `Head.Vardorvis.js` | The head gaze and the prayer lock it leaves. |
 | `Dash.Vardorvis.js` | The darting spikes. |
 | `Strangle.Vardorvis.js` | The strangle and its spore overlay. |
@@ -87,10 +87,7 @@ The chance of the extra axe is 0.6, from the captured sets.
   - An axe stub (12229, 10336) plays on the tendril's spot for a tick.
   - The axe moves 2, 2, 2 and 1 tiles a tick (glides, `exact_move`) and is gone the tick after its last step.
 - **When an axe hits** (fitted to every captured cut): each tick, before it moves, an axe cuts whoever stands under its 3x3, once per axe. Up to 35 (96 awakened, Wiki), half through Protect from Melee. Awakened, the throw also cuts whoever stands on the tendril's own quadrant, without bleed (Wiki).
-- **The bleed** starts with "<col=ff3045>You have started bleeding!" and sounds 7081 and 7083. Then 3 (5 awakened) with hitsplat 67:
-  - Standing still: every 5 ticks, the first 6 ticks after the cut, three in all over 16 ticks.
-  - Moving: hits come sooner. Approximated as a hit the tick after any step.
-  - It carries on after leaving the arena (Wiki).
+- **The bleed** is the shared one (`docs/bleed.md`) at 3 a hit (5 awakened, 2 in Desert Treasure II's fight: Wiki, rsprox 1703), its damage counted against the fight. A cut while it runs starts nothing new (rsprox 1156, 3285). Every cut plays sound 7083, after the bleed's own 7081 when it starts one (rsprox 3285, 1703, 1156). It carries on after leaving the arena (Wiki), and his death and the bleed cures end it.
 
 ### The head gaze
 

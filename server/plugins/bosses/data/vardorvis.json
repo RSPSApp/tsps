@@ -101,14 +101,9 @@
     "size": 3,
     "maxHit": { "normal": 35, "awakened": 96 },
     "prayerShare": 0.5,
+    "cutSound": 7083,
     "bleed": {
-      "message": "<col=ff3045>You have started bleeding!",
-      "sounds": [7081, 7083],
-      "damage": { "normal": 3, "awakened": 5 },
-      "splat": 67,
-      "firstTicks": 6,
-      "intervalTicks": 5,
-      "durationTicks": 16
+      "damage": { "normal": 3, "awakened": 5, "quest": 2 }
     }
   },
   "head": {

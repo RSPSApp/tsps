@@ -1200,10 +1200,24 @@ test("Flask of Fervour: everything restored, hits on the player 0 for four ticks
   const skills = who.relic.getSkillManager();
   skills.setMaxLevels(Skill.HITPOINTS, 90, false);
   who.relic.setHitpoints(10);
+  who.relic.setPoisonDamage(6);
+  who.relic.setVenomed(true);
+  assert.equal(who.relic.isVenomed(), true);
+  const cures = [];
+  const listeners = custom["combat:clear-bleed"];
+  custom["combat:clear-bleed"] = [(request) => cures.push(request.target)];
   const event = { player: who.relic, handled: false };
-  flask.Activate(event);
+  try {
+    flask.Activate(event);
+  } finally {
+    custom["combat:clear-bleed"] = listeners;
+  }
   assert.equal(event.handled, true);
   assert.equal(who.relic.getHitpoints(), skills.getMaxLevel(Skill.HITPOINTS));
+  // Wiki (Demonic Pacts League, 6 May 2026): bleed, poison and venom cleared; rsprox 238/04190 stops a bleed.
+  // The venom flag itself, not only the damage: a flag left set would turn the next poison into venom.
+  assert.equal(who.relic.venomed, false, "venom cured");
+  assert.deepEqual(cures, [who.relic], "bleed cured");
   assert.equal(who.relic.sent.messages.at(-1), "<col=FE206A>Your Flask of fervour unleashes its power. The Sigil has lost power for 3 minutes.");
   const hit = new core.HitDamage(25, core.HitMask.RED);
   emit("combat:damage-apply", { target: who.relic, hit });

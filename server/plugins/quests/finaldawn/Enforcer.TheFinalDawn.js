@@ -23,10 +23,9 @@
  *   end (teleport + exact_move 15..45 cycles); a tick later anyone on the trail takes a slash hit
  *   of up to 30 (Wiki: "dealing up to 30 hitpoints"; captured 25, 29, 22, 0). He stands for two
  *   more ticks, and his next attack is 9 ticks after the shout (all six charges in 3128).
- * - Bleed (Wiki: "a chance to inflict bleeding"): "<col=ff3045>You have started bleeding!" with
- *   synth 7081, then 1 a hit (hitsplat 67) 2, 6, 11 and 16 ticks later (3128 701-717); the 1162
- *   charge started it on a 0. ESTIMATE: the chance; it bled on 2 of the 4 captured charge hits,
- *   so 1 in 2.
+ * - Bleed (Wiki: "a chance to inflict bleeding"): the shared bleed (Bleed.plugin.js, "combat:bleed")
+ *   at 1 a hit (3128 701-717, which also has a hit 2 ticks in, after a run step); the 1162 charge
+ *   started it on a 0. ESTIMATE: the chance; it bled on 2 of the 4 captured charge hits, so 1 in 2.
  * - The room: no prayer ("An enchantment on the room stops your prayers from working.", 3128 656,
  *   732) and no changing gear ("An enchantment on the room stops you from doing that.", 3128
  *   758-759), with active prayers put out when the fight starts; and no teleporting (Wiki,
@@ -46,7 +45,7 @@ const HITPOINTS = 180;
 
 const SEQ = Object.freeze({ attack: 12258, charge: 12301 }); // vmq4_enforcer_attack, vmq4_chamber_guard_charge
 const SMOKE = Object.freeze([3332, 3333, 3334, 3335]); // vmq4_chamber_guard_smoke01-04
-const SOUND = Object.freeze({ attack: 2548, attackDelay: 30, slam: 10481, bleed: 7081 });
+const SOUND = Object.freeze({ attack: 2548, attackDelay: 30, slam: 10481 });
 
 const ATTACK_TICKS = 4;
 const SLAM_LAND_TICKS = 2;
@@ -66,9 +65,6 @@ const CROSS_CYCLES = { start: 15, end: 45 };
 const BLEED = Object.freeze({
   chance: 0.5, // ESTIMATE: 2 of 4 captured charge hits.
   damage: 1,
-  splat: 67,
-  offsets: [2, 6, 11, 16],
-  message: "<col=ff3045>You have started bleeding!",
 });
 
 const STOMP = Object.freeze({ afterTicks: 10, min: 1, max: 5 }); // ESTIMATES (Wiki only).
@@ -96,8 +92,6 @@ let api = null;
 const fights = new WeakMap();
 /** player -> fight, for the room's rules. */
 const playerFights = new WeakMap();
-/** player -> bleed */
-const bleeds = new WeakMap();
 
 const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -406,33 +400,7 @@ function charge(fight) {
 // ------------------------------------------------------------------ the bleed
 
 function startBleed(player) {
-  const existing = bleeds.get(player);
-  if (existing) existing.stop();
-  player.sendMessage(BLEED.message);
-  player.getPacketSender().sendSound(SOUND.bleed, 1, 0);
-  const { Task, TaskManager } = core;
-  let elapsed = 0;
-  const task = new (class extends Task {
-    constructor() {
-      super(1, null, false);
-    }
-
-    execute() {
-      elapsed++;
-      if (!player.isRegistered() || player.getHitpoints() <= 0 || bleeds.get(player) !== this) {
-        if (bleeds.get(player) === this) bleeds.delete(player);
-        this.stop();
-        return;
-      }
-      if (BLEED.offsets.includes(elapsed)) trueDamage(player, BLEED.damage, BLEED.splat);
-      if (elapsed >= BLEED.offsets[BLEED.offsets.length - 1]) {
-        bleeds.delete(player);
-        this.stop();
-      }
-    }
-  })();
-  bleeds.set(player, task);
-  TaskManager.submit(task);
+  api.emitCustomEvent("combat:bleed", { target: player, damage: BLEED.damage });
 }
 
 // ------------------------------------------------------------------ the combat method

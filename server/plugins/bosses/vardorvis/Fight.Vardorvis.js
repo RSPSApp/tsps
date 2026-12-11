@@ -266,7 +266,7 @@ class Fight {
     Common.api.emitCustomEvent("boss-hud:update", { player: this.player, current: hp });
   }
 
-  /** His hitpoints reached 0: the specials stop with him. */
+  /** His hitpoints reached 0: the specials and the player's bleed stop with him. */
   fell() {
     if (this.over) return;
     this.over = true;
@@ -274,6 +274,9 @@ class Fight {
     Axes.clear(this);
     Head.clear(this);
     Strangle.clear(this);
+    // rsprox 3285 and 1156 (seasonal worlds): no bleed hit lands after he reaches 0 in any of 14 kills, while
+    // other sources' bleeds outlive their attacker.
+    Common.api.emitCustomEvent("combat:clear-bleed", { target: this.player });
   }
 
   /** The kill, four ticks into his death: the count, the time, the rocks open, the respawn. */

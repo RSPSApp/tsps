@@ -940,6 +940,11 @@ export class MovementQueue {
         }
     }
 
+    /**
+     * The multi-combat icon is not set here: AreaManager.process owns it, later this cycle. Clearing
+     * it on every step outside the Wilderness flipped varbit 4605 off and on each tick in any
+     * multi-combat area, and its varp (1021) makes the client redraw the whole gameframe (script 902).
+     */
     private syncWildernessStateForMovedPlayer() {
         const player = this.character as Player;
         if ((player.isUnwatchedBot?.() ?? player.isPlayerBot?.()) === true) {
@@ -952,16 +957,13 @@ export class MovementQueue {
 
         if (inWilderness) {
             const wildernessLevel = Wilderness.levelAt(location.getX(), location.getY());
-            const multiIcon = Wilderness.isMulti(location.getX(), location.getY(), location.getZ()) ? 1 : 0;
             player.setWildernessLevel(wildernessLevel);
-            player.setMultiIcon(multiIcon);
             // The pvp_icons overlay (and its level text) is owned by the Wilderness plugin.
             packetSender.sendInteractionOption("Attack", 2, true);
             return;
         }
 
         player.setWildernessLevel(0);
-        player.setMultiIcon(0);
         packetSender.sendInteractionOption("null", 2, true);
     }
 

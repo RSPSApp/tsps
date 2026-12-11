@@ -19,7 +19,11 @@ export type ClientScriptLoaderDeps = {
  * LRU-ish client script cache and on-demand loader from the DAT2 clientScript index.
  */
 export class ClientScriptLoader {
-    private static readonly CACHE_CAPACITY = 128;
+    /**
+     * Above one gameframe redraw plus its timers (~170 scripts): at 128 those evicted each other, so
+     * every redraw unzipped and parsed them all again.
+     */
+    private static readonly CACHE_CAPACITY = 1024;
     private readonly cache: Map<number, Cs2Script> = new Map();
     private readonly overrides = new Map<number, Cs2Script>();
     private readonly pendingLoads = new Map<number, Promise<Cs2Script | null>>();

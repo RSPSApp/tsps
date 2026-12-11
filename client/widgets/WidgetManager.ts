@@ -2864,6 +2864,7 @@ export class WidgetManager {
     }
 
     private lastMinimapSignature = NaN;
+    private lastMinimapDots = NaN;
     private lastMinimapWidget: WidgetNode | null = null;
     private lastMinimapRedrawMs = -Infinity;
 
@@ -2871,9 +2872,16 @@ export class WidgetManager {
      * Redraws the minimap's own rectangle while it is on screen: its zoom, the player, the dots
      * and the destination flag all change it, and none of them marks a widget dirty. With a
      * `signature` of what it shows (minimapSignature), an unchanged minimap is only redrawn
-     * every `refreshMs`; without one it is redrawn every frame.
+     * every `refreshMs`; without one it is redrawn every frame. A change in `dots` alone
+     * (minimapDotsSignature) waits until `dotsMs` after the last redraw.
      */
-    updateMinimap(signature?: number, nowMs: number = performance.now(), refreshMs: number = 0): void {
+    updateMinimap(
+        signature?: number,
+        nowMs: number = performance.now(),
+        refreshMs: number = 0,
+        dots: number = 0,
+        dotsMs: number = 0,
+    ): void {
         const minimap = this.minimapWidget;
         if (!minimap || !this.isMinimapMapVisible() || this.isEffectivelyHidden(minimap.uid)) {
             this.lastMinimapWidget = null;
@@ -2883,11 +2891,12 @@ export class WidgetManager {
             signature !== undefined &&
             signature === this.lastMinimapSignature &&
             minimap === this.lastMinimapWidget &&
-            nowMs - this.lastMinimapRedrawMs < refreshMs
+            nowMs - this.lastMinimapRedrawMs < (dots === this.lastMinimapDots ? refreshMs : dotsMs)
         ) {
             return;
         }
         this.lastMinimapSignature = signature ?? NaN;
+        this.lastMinimapDots = dots;
         this.lastMinimapWidget = minimap;
         this.lastMinimapRedrawMs = nowMs;
         this.invalidateWidgetRect(minimap);

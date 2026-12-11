@@ -36,7 +36,7 @@ for (const { at, start, land, first, cracks } of CAPTURED) {
 }
 
 /** A fight beside the arena's middle, the map at its source chunk so site tiles are world tiles. */
-function fight(t, bossTile) {
+function fight(t, bossTile, hitpoints = 600) {
   const sent = [];
   const moves = [];
   const at = (x, y) => ({ getX: () => x, getY: () => y, getZ: () => 0 });
@@ -55,18 +55,18 @@ function fight(t, bossTile) {
     getMovementQueue: () => ({ reset() {} }),
     exactMove: (to) => { moves.push([to.x - 1129, to.y - 3418]); bossAt = at(to.x, to.y); },
     performAnimation() {}, setPositionToFace() {},
-    getHitpoints: () => 600,
+    getHitpoints: () => hitpoints,
   };
   const events = [];
   return {
-    sent, moves,
+    sent, moves, events,
     fight: {
       player, boss, awakened: false, tick: 0, alive: () => true,
       session: {
         area: { getBaseX: () => sourceChunkX * 8, getBaseY: () => sourceChunkY * 8 },
         tile: ([x, y]) => ({ x, y, z: 0 }),
       },
-      at: (ticks, action) => events.push(action),
+      at: (ticks, action) => events.push({ ticks, action }),
     },
   };
 }
@@ -91,5 +91,26 @@ test("from the east or west the first dart lands north or south", (t) => {
     Dash.start(f);
     assert.ok(moves[0][1] >= 1 || moves[0][1] <= -2, `landed north or south: ${moves[0]}`);
     t.mock.restoreAll();
+  }
+});
+
+test("below 130 hitpoints the third dart cracks random spots of the 5x5 at 6, not the first dart's trail (Wiki; rsprox 3285 [18805])", (t) => {
+  for (let run = 0; run < 20; run++) {
+    const { fight: f, moves, sent, events } = fight(t, [1129, 3416], 100);
+    Dash.start(f);
+    const first = sent.length;
+    // The later darts, in order: the dash queues them 1 and 2 ticks on.
+    const [secondDart, thirdDart] = events.filter((e) => e.ticks === 1 || e.ticks === 2);
+    secondDart.action();
+    const second = sent.length;
+    thirdDart.action();
+    assert.equal(moves.length, 3, "three darts below 130");
+    assert.deepEqual(sorted(sent.slice(first, second)), sorted(Dash.crackTrail(moves[0], moves[1], false)), "the second dart keeps the trail");
+    const third = sent.slice(second);
+    assert.ok(third.length >= 2 && third.length <= 3, `2 or 3 cracks: ${third.length}`);
+    for (const [dx, dy, delay] of third) {
+      assert.ok(Math.abs(dx) <= 2 && Math.abs(dy) <= 2, `in the 5x5 round the player: ${dx},${dy}`);
+      assert.equal(delay, 6);
+    }
   }
 });

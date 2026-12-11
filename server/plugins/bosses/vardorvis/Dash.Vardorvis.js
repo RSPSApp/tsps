@@ -2,8 +2,9 @@
  * The darting spikes (rsprox 3285): in place of an attack Vardorvis darts round the player, one
  * dart a tick - one above 500 hitpoints, two above 130, three below (Wiki; awakened 1,000 and 260, as
  * rsprox 1156's awakened kill darts) - landing beside them,
- * on the opposite side each time, gliding there with his dash. Each dart cracks a fixed trail
- * along his path (crackTrail; Wiki: "The layout of the cracks are always consistent"), and three
+ * on the opposite side each time, gliding there with his dash. The first two darts crack a fixed
+ * trail along his path (crackTrail; Wiki: "The layout of the cracks are always consistent"), the
+ * third random spots round the player (scatter), and three
  * ticks later spikes erupt from those cracks: up to 25 (40 awakened, Wiki) to a player standing on
  * one, healing him half of it. He slashes the tick after his last dart.
  */
@@ -25,9 +26,9 @@ function start(fight) {
   let side = firstSide(fight);
   for (let i = 0; i < darts; i++) {
     const thisSide = side;
-    const first = i === 0;
+    const index = i;
     const go = () => {
-      if (fight.alive()) dart(fight, thisSide, first);
+      if (fight.alive()) dart(fight, thisSide, index);
     };
     if (i === 0) go();
     else fight.at(i, go);
@@ -73,7 +74,7 @@ function landing(fight, side, [px, py]) {
   return null;
 }
 
-function dart(fight, side, first) {
+function dart(fight, side, index) {
   const { dash } = Common.data;
   const { session, player, boss } = fight;
   const playerTile = Common.siteTile(session.area, player.getLocation());
@@ -87,7 +88,7 @@ function dart(fight, side, first) {
   boss.performAnimation(new Common.core.Animation(dash.anim));
   boss.setPositionToFace(player.getLocation());
   Common.areaSound(player, dash.sound, boss.getLocation());
-  const cracks = crackTrail(start, offset ?? start, first)
+  const cracks = (index < 2 ? crackTrail(start, offset ?? start, index === 0) : scatter())
     .map(([dx, dy, delay]) => ({ x: playerTile[0] + dx, y: playerTile[1] + dy, delay }))
     .filter(({ x, y }) => Barrier.inArena(x, y));
   for (const crack of cracks) {
@@ -102,6 +103,25 @@ const STRAIGHT_DELAYS = [3, 3, 6, 9, 12];
 /** Round a corner: the crack outside his start, then the landing column's 3 tiles. */
 const TURN_DELAYS = [3, 6, 6, 9];
 const SIZE = 2;
+/** The third dart: 2 or 3 random tiles of the 5x5 round the player, at 6 cycles. */
+const SCATTER_TILES = [2, 3];
+const SCATTER_DELAY = 6;
+const SCATTER_REACH = 2;
+
+/**
+ * A dash's third dart cracks random spots instead of a trail (Wiki, Vardorvis/Strategies: "the
+ * third fills random spots in a 5x5 AoE centred on the player"), as [dx, dy, delay] from the
+ * player's tile. Captured: rsprox 3285 [18805] 2,-1 and 1,0, and 1156 [27496] (the player had
+ * stepped) three tiles, all at 6. Two other still third darts (3285 [18326], 1156 [27841]) follow
+ * the trail; the Wiki decides.
+ */
+function scatter() {
+  const around = [];
+  for (let dx = -SCATTER_REACH; dx <= SCATTER_REACH; dx++) {
+    for (let dy = -SCATTER_REACH; dy <= SCATTER_REACH; dy++) around.push([dx, dy]);
+  }
+  return Common.shuffle(around).slice(0, Common.randomInt(...SCATTER_TILES)).map(([dx, dy]) => [dx, dy, SCATTER_DELAY]);
+}
 
 /**
  * The cracks one dart leaves, as [dx, dy, delay] from the player's tile, given his south-west
@@ -163,4 +183,4 @@ function erupt(fight, cracks) {
   Common.lifesteal(fight.boss, dealt);
 }
 
-module.exports = { start, crackTrail };
+module.exports = { start, crackTrail, scatter };

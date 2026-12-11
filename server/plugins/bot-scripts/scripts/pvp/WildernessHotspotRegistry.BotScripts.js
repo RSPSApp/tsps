@@ -3,7 +3,7 @@
 // `{ id, combat?: [min, max], smite?, profiles?, fightsPerHour?, maxFights? }`: the combat band
 // its bots' kits are drawn in; protection prayers off (Smite only); the PvP profiles its bots
 // play (all when absent); how often each bot starts a fight (always when absent); and how many
-// fights it holds at once. How many bots stand in one is a plan row's count (Plans.BotScripts).
+// fights it holds at once. How many bots stand in one is a plan row's count.
 
 const fs = require("fs");
 const path = require("path");

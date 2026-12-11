@@ -4,11 +4,12 @@
 // bot runs one bot script (PvP, skilling, Living World, minigames, any script a plugin registers);
 // everything it does is a client click and everything it reads comes through the SDK.
 //
-// Bots log in when asked (::bot and ::bots, the world-admin page, the agent MCP's bot tools
-// through `bot-scripts:control`), when an armed plan's trigger fires (deploy/Triggers.BotScripts: a real
-// player waiting for a minigame) and at startup from the "BotScripts:population" world config,
-// which can name bot plans (deploy/Plans.BotScripts), the Living World's among them. All of that is this
-// plugin's: no content plugin logs bots in, deploys a plan or decides when bots should come. `--stressTest[=count]` logs in stress_test bots instead;
+// Bots log in only through a plan (sdk.plan, player-sdk/plan): a plan deployed or armed from ::bot and
+// ::bots, the world-admin page or the agent MCP (all through `bot-scripts:control`), an armed plan's
+// trigger (a real player waiting for a minigame), the "BotScripts:population" world config at
+// startup, or a single script run, which makes an automatic plan. This plugin is sdk.plan's host (it
+// logs bots in and out) and holds what is deployed as data (deploy/: the shipped plans and the
+// triggers); no content plugin logs bots in, deploys a plan or decides when bots should come. `--stressTest[=count]` logs in stress_test bots instead;
 // `--disablePlayerBots` (DISABLE_PLAYER_BOTS=1) starts with none.
 
 const Host = require("./Host.BotScripts");
@@ -40,7 +41,9 @@ function deployPopulation() {
         if (event.error) throw new Error(event.error);
         continue;
       }
-      Host.deploy({ ...group, source: "population" });
+      const event = { script: group.script, count: group.count ?? 1, params: group.params, location: group.at ?? group.location, setup: group.setup, prefix: group.prefix, source: "population" };
+      control("deploy", event);
+      if (event.error) throw new Error(event.error);
     } catch (error) {
       console.warn(`[BotScripts] startup population ${JSON.stringify(group).slice(0, 120)}: ${error.message}`);
     }
@@ -57,7 +60,7 @@ const GRAND_EXCHANGE = Object.freeze({ x: 3164, y: 3488, z: 0 });
 /** `--stressTest[=count]` (Server.ts): that many stress_test bots at the Grand Exchange. */
 function deployStressTest(count) {
   try {
-    const spawned = Host.deploy({ script: "stress_test", count, at: GRAND_EXCHANGE, prefix: "Stress", source: "stress-test", activity: "developer" });
+    const spawned = Control.actions.deploy({ script: "stress_test", count, location: GRAND_EXCHANGE, prefix: "Stress", source: "stress-test", activity: "developer" }).spawned;
     console.info(`[BotScripts] --stressTest: ${spawned.length} bots at the Grand Exchange`);
   } catch (error) {
     console.warn(`[BotScripts] --stressTest: ${error.message}`);

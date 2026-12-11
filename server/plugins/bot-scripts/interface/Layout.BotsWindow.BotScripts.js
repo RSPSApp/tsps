@@ -60,7 +60,8 @@ INSPECT.wellY = INSPECT.y + 36;
 INSPECT.view = { x: INSPECT.x + 2, y: INSPECT.wellY + 2, width: 160, height: 160 };
 INSPECT.scrollbar = { x: INSPECT.view.x + INSPECT.view.width, y: INSPECT.view.y, width: 16, height: INSPECT.view.height };
 INSPECT.wellHeight = INSPECT.view.height + 4;
-const FIELD = { height: 20, slots: 16 };
+// Enough fields for a plan with several rows, each with its script's parameters (the view scrolls).
+const FIELD = { height: 20, slots: 48 };
 const FOOTER = { y: 272, height: 28 };
 const BUTTONS = Object.freeze([
   { x: 252, width: 76 }, { x: 332, width: 76 }, { x: 412, width: 76 },

@@ -124,6 +124,15 @@ class PlayerSDK {
     return this.botServer;
   }
 
+  /**
+   * Never here: sdk.plan (deploying, arming, triggers, the waiting-player prompt, setting players up)
+   * belongs to plans, their triggers and the admin tools (player-sdk/plan/Plan.PlayerSdk). A script
+   * is one player's brain: what it does goes in the script, who runs it where and when in a plan.
+   */
+  get plan() {
+    throw new Error("sdk.plan is not for scripts: a script plays one player; deploying, arming, triggers and player setup belong in a plan (docs/agents/bot-deployment.md)");
+  }
+
   /** Whether the player is online. */
   isOnline() {
     if (this.owner) return this.owner.isRegistered?.() === true;

@@ -15,7 +15,7 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 | `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
 | `actions.*` | Whole actions built on `sdk.*`: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }` | `PlayerActions.PlayerSdk.js` |
 | `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot scripts and code the agent MCP runs (`execute_code`, `run_script`), not a client or a sandbox; its one account change is `sdk.server.setup(handle, accountSetup)` (tools via `ensure`, bait back via `remove`, `boosts`, `teleport`, a PvP `kit`), the shared account actions in `plugins/accounts/setup/Actions.AccountSetup.js` | `Server.PlayerSdk.js` |
-| **Plan** | A named set of deployments that start and stop together | `deploy/Plans.BotScripts.js` |
+| **Plan** | A named set of deployments that start and stop together; every deployment is one (`sdk.plan`) | `player-sdk/plan/`, data in `bot-scripts/deploy/` |
 | **Bot** | A player nobody is logged in as, running a bot script | |
 
 ## Quick start: one script, end to end
@@ -72,7 +72,7 @@ Restart the server (a new file is only loaded at startup), then run the real thi
 ```bash
 scripts/agents/mcp list_scripts                          # use_object is there, with its params
 scripts/agents/mcp run_script '{"player":"t1","script":"use_object","params":{"times":3}}'
-scripts/agents/mcp deploy_bots '{"script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
+scripts/agents/mcp bot_script '{"op":"run","script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
 ```
 
 Or open `::bots`, pick it under Skilling (the first params become its "Usually set" line, so put the
@@ -116,11 +116,12 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
   waiting for Castle Wars, standing on a Pest Control lander) is a plan's trigger
   ([Plans and triggers](#plans-and-triggers-when-bots-come)). A script only knows how to play, so the
   same `castle_wars` runs on a bot a trigger logged in, on a plan deployed now, and on your own
-  player, who needs no trigger at all. A script never has a `fill` or `trigger` field and never
-  requires `Plans`, `Triggers`, `Host` or `Prompt`.
-- **No deployment logic outside `plugins/bot-scripts`.** Content plugins never log bots in, deploy or
-  arm a plan, prompt a player about bots, or decide when bots should come. Only the operator surfaces
-  (the agent MCP, the world-admin panel) pass a person's request on to `bot-scripts:control`.
+  player, who needs no trigger at all. A script never has a `fill` or `trigger` field, never
+  requires the plan modules, `Host` or `Deploy`, and never uses `sdk.plan` (it throws in a script).
+- **Deployment lives only in plans and `sdk.plan`** ([bot-deployment](bot-deployment.md)). Content
+  plugins never log bots in, deploy or arm a plan, prompt a player about bots, or decide when bots
+  should come. Only the operator surfaces (`::bots`, the agent MCP, the world-admin panel) pass a
+  person's request on to `bot-scripts:control`, which hands it to `sdk.plan`.
 - **A script never builds an SDK or a server.** It gets `sdk` and `sdk.server` from the runtime. Of
   the SDK it may import only the script surface (`Data`, `Handles`, `Movement`, `Script`, `Turn`
   `.PlayerSdk`): no `PlayerSDK`/`BotServer` constructor, no `hostServer`/`playerServer`, so it cannot
@@ -229,7 +230,7 @@ You do not need to restart the server to develop a script. Everything before the
 2. Fix it from `execution_status`, `observe` and screenshots until it does what a player would.
 3. Move the body into `plugins/bot-scripts/scripts/<Name>Script.plugin.js` as above, declare `params`
    and `setup`, restart once, `list_scripts`, then `run_script` on a test account.
-4. `deploy_bots` with `count` 1, then a plan once it should run many.
+4. `bot_script { op: "run" }` with `count` 1 (an automatic plan), then a plan of your own once it should run many.
 
 SDK changes also need a restart (the MCP loads them at startup). Rebuild with `yarn build` and
 restart after every script or SDK file change, since the server runs from `dist`.
@@ -252,23 +253,23 @@ Use your own worktree's agent MCP ([testing.md](testing.md)); never another work
 | See which scripts exist | `list_scripts` (also `list_bot_scripts`) | id, parameters, types, defaults |
 | Try code without a file | `execute_code { player, code, params }` | `interject` runs a step beside the running script |
 | Run a script on one player | `run_script { player, script, params }` | replaces that player's running execution; `then: "hold"` stands still afterwards |
-| Run a script on several online players | `run_script_on_players { players, script, params }` | bots get it as their script, others run it through the SDK |
-| Deploy new bots | `deploy_bots { script, params, count, location, setup? }` | logs bots in running the script |
+| Run a script on new bots or on online players (yours too), or set players up | `bot_script { op: "run", script?, params, count+location \| players, setup? }` | an automatic plan of one row (in `list_bot_plans` while it runs; `bot_plan { op: "stop" }` ends it); bots get it as their script, others run it through the SDK; `setup` without a script only sets the players up |
+| Arm one script on its own | `bot_script { op: "arm", script, trigger?, params?, count?, ask? }`, `{ op: "disarm", script }`, `{ op: "triggers", script }` | a saved automatic plan with the trigger, its place and count from the plan that uses it |
 | Check a deploy first | `bot_plan { op: "preview", id, location?, variables? }` | the rows with variables filled in, bots per row and where, and what would stop it; starts nothing |
 | Deploy a whole set | `bot_plan { op: "deploy", id, location?, variables?, players? }` | `list_bot_plans` shows plans, rows, variables, trigger and arming; with `players` the named online players (yours too) take the bots' places |
 | Arm a plan (bots come when its trigger fires) | `bot_plan { op: "arm", id, variables?, ask? }`, `{ op: "disarm", id }` | `{ op: "triggers" }` lists the triggers; `ask` asks the waiting player first |
 | Stop | `stop_execution { player }` (a run), `remove_bot { player }` (log a bot out), `bot_plan { op: "stop", id }` (the plan's bots, and scripts it ran on players) | |
 | Watch | `execution_status { player }`, `list_bots { filter? }`, vision tools | status, last result, errors, log lines |
-| Alter a running bot | `set_bot_params` (merges, restarts at once), `set_bot_routine` (another script), `setup_player` (levels, items, place) | `setup_player` works on any online player, not only bots: the default way to set up a test account |
+| Alter a running bot | `set_bot_params` (merges, restarts at once), `set_bot_routine` (another script), `bot_script { op: "run", players, setup }` (levels, items, place) | a setup works on any online player, not only bots: the default way to set up a test account |
 | Pause / resume | `hold_bot`, `release_bot` | release also ends a takeover |
-| Read one plan | `bot_plan { op: "get", id }` | its rows, variables, trigger, deployed and armed state |
+| Read one plan | `bot_plan { op: "get", id }` | its rows, variables, trigger, deployed and armed state, and every row's script `parameters` |
 | Change part of a plan | `bot_plan { op: "update", id, changes }` | `changes`: name, description, rows, variables (merged, null removes), trigger (null removes); arming is kept |
 | Create or replace a plan | `bot_plan { op: "save", plan }` | rows `{ script, count, params?, location?, keep? }`, `{ script, count, near: "wilderness-players", perRegion }` or `{ script, players: [...] }`, 1-12 rows |
 | Delete a plan | `bot_plan { op: "delete", id }` | |
 
 A typical loop for a new script: `execute_code` until it works, add the file, restart,
 `list_scripts`, `run_script` on a test account, `execution_status` plus a screenshot to
-check it, then `deploy_bots` with `count` 1, and a plan once it should run many.
+check it, then `bot_script { op: "run" }` with `count` 1, and a plan once it should run many.
 
 ## Plans and variables
 
@@ -319,15 +320,15 @@ armed, nothing happens: the game is exactly the game.
                                                             through the player SDK, like a client
 ```
 
-- **The trigger** (`defineTrigger` in `deploy/Triggers.BotScripts.js`, the minigames' in
-  `deploy/triggers/Minigames.Triggers.BotScripts.js`) is world-level code of the bot plugin: `run(t)` reads
+- **The trigger** (`sdk.plan.defineTrigger`, `player-sdk/plan/Triggers.PlayerSdk.js`; the minigames' in
+  `bot-scripts/deploy/triggers/Minigames.Triggers.BotScripts.js`) is part of a plan: `run(t)` reads
   who stands where (`t.realPlayersIn`, `t.playersIn`, `t.bots()`) and fills the plan's rows
   (`t.rows`, each row's `count` is how many players it fills that place to) with `t.deploy({ row,
   params, at })` and `t.remove(name)`. It may only read the world and ask the host; it never drives a
   player.
 - **The plan** names it: `trigger: { id, ask?, question? }`. `ask: true` means the waiting player is
   asked first, with the game's own chatbox options ("Fill the game up with bots? Yes / No"), once per
-  wait and never over another dialogue or interface (`t.wants(players)`, `deploy/Prompt.BotScripts.js`).
+  wait and never over another dialogue or interface (`t.wants(players)`, `sdk.plan.ask`).
   Yes logs the plan's bots in; No leaves that player alone; a player who leaves is asked again next
   time.
 - **Arming** is an admin's choice, saved with the plans (`data/saves/bot-plans.json`, `armed`) and
@@ -339,8 +340,8 @@ armed, nothing happens: the game is exactly the game.
 - **The defaults**: `castle-wars` and `soul-wars` (not armed; they ask first once armed),
   `pest-control`, `last-man-standing` and `bounty-hunter` (armed). Each also deploys now, with its
   counts, from the same window.
-- **A new trigger**: add a `defineTrigger` in `plugins/bot-scripts/deploy/triggers/` and register it in
-  `deploy/Triggers.BotScripts.js`; name it in a plan. The shipped plans are `deploy/data/plans.json`;
+- **A new trigger**: add a `defineTrigger` in `plugins/bot-scripts/deploy/triggers/` and list it in
+  `deploy/Deploy.BotScripts.js`; name it in a plan. The shipped plans are `deploy/data/plans.json`;
   runtime edits and arming are saved in `data/saves/bot-plans.json`. Never in a script, never in a content plugin.
 
 ## Before you push

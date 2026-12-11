@@ -1,4 +1,4 @@
-// bot plans (plugins/bot-scripts/deploy/Plans.BotScripts.js) through the control surface,
+// bot plans (plugins/player-sdk/plan/Plans.PlayerSdk.js) through the control surface,
 // Run after `yarn build`: node --test tests/bot-scripts-plans.test.cjs
 
 const assert = require("node:assert/strict");
@@ -9,7 +9,7 @@ const path = require("node:path");
 require("./helpers/sdk-core.cjs"); // the build's core API, bound for the SDK as PlayerSdk does
 const Control = require("../plugins/bot-scripts/Control.BotScripts");
 const Host = require("../plugins/bot-scripts/Host.BotScripts");
-const Plans = require("../plugins/bot-scripts/deploy/Plans.BotScripts");
+const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
 
 const spawned = [];
 const removed = [];
@@ -371,11 +371,126 @@ test("the agent MCP's bot_plan does everything with plans: save, get, update, pr
 });
 
 test("the shipped plans (deploy/data/plans.json) are valid plans and name real triggers", () => {
-  const Triggers = require("../plugins/bot-scripts/deploy/Triggers.BotScripts");
+  const Triggers = require("../plugins/player-sdk/plan/Triggers.PlayerSdk");
   const triggers = new Set(Triggers.list().map((trigger) => trigger.id));
   for (const plan of Plans.DEFAULTS) {
     const checked = Plans.normalize(plan, { triggers });
     assert.equal(checked.id, plan.id);
     if (plan.armed) assert.ok(plan.trigger, `${plan.id}: armed by itself needs a trigger`);
   }
+});
+
+test("every login is a plan's: a single script run is an automatic plan, listed while its bots play and stopped like any plan", () => {
+  setup();
+  const control = (action, args = {}) => Control.actions[action](args);
+  const result = control("deploy", { script: "roam", count: 3, params: { radius: 4 }, location: { x: 3200, y: 3200, z: 0 }, source: "command" });
+  assert.equal(result.spawned.length, 3);
+  assert.match(result.plan, /^run-roam-\d+$/);
+  const auto = control("plans").find((plan) => plan.id === result.plan);
+  assert.ok(auto.auto, "an automatic plan");
+  assert.equal(auto.source, "auto");
+  assert.deepEqual(auto.rows[0].params, { radius: 4 });
+  assert.equal(auto.deployed.bots.length, 3);
+  control("plan-stop", { id: result.plan });
+  assert.equal(removed.length, 3);
+  assert.ok(!control("plans").some((plan) => plan.id === result.plan), "gone with its bots");
+  // Its bots logging out some other way end it too.
+  const second = control("deploy", { script: "roam", count: 1, location: { x: 3200, y: 3200, z: 0 } });
+  Plans.forget(second.spawned[0]);
+  assert.ok(!control("plans").some((plan) => plan.id === second.plan));
+  // More than one row holds (a stress test) takes several rows.
+  const big = control("deploy", { script: "roam", count: 150, location: { x: 3200, y: 3200, z: 0 } });
+  assert.equal(big.spawned.length, 150);
+  assert.equal(control("plans").find((plan) => plan.id === big.plan).rows.length, 2);
+});
+
+test("player rows set players up and/or run a script on them: real players and yourself, through a plan", () => {
+  const api = setup();
+  const setUps = [];
+  const played = [];
+  api.core.World = { getPlayerByName: (name) => (["Ann", "Me"].includes(name) ? { getUsername: () => name, getLocation: () => ({ getX: () => 1, getY: () => 2, getZ: () => 0 }) } : null) };
+  const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
+  api.onCustomEvent("sdk:run-script", (event) => {
+    played.push(event.username);
+    event.execution = { params: event.params };
+  });
+  const control = (action, args = {}) => Control.actions[action](args);
+  // The host applies the setup (accounts/setup); recorded here.
+  const host = Plan._host();
+  const hostSetup = host.setup;
+  host.setup = ({ username, setup: given }) => setUps.push([username, given]);
+  try {
+    const onlySetup = control("script-run", { players: ["Ann", "Me"], setup: { skills: { attack: 50 } } });
+    assert.deepEqual(onlySetup.setUp, ["Ann", "Me"]);
+    assert.equal(setUps.length, 2);
+    assert.deepEqual(played, [], "no script, nothing runs");
+    const both = control("script-run", { script: "roam", players: ["Me"], setup: { skills: { attack: 60 } }, params: { radius: 2 } });
+    assert.deepEqual(both.players, ["Me"]);
+    assert.deepEqual(played, ["Me"]);
+    assert.equal(setUps.length, 3, "set up first, then the script runs");
+    assert.throws(() => control("script-run", { players: ["Ann"] }), /Name a script/);
+  } finally {
+    host.setup = hostSetup;
+  }
+});
+
+test("a single script armed is a saved automatic plan that takes its place from the trigger's plan", () => {
+  setup();
+  Host.host.scripts = new Map([["skilling", {}], ["roam", { params: { radius: { type: "number", default: 6, label: "Radius" } } }]]);
+  const control = (action, args = {}) => Control.actions[action](args);
+  control("plan-save", { plan: { id: "cw-roam", rows: [{ script: "roam", count: 6, location: { x: 2440, y: 3089, z: 0 }, params: { radius: 2 } }], trigger: { id: "castle-wars-waiting", ask: true } } });
+  const choices = control("script-triggers", { script: "roam" });
+  assert.equal(choices[0].id, "castle-wars-waiting");
+  assert.equal(choices[0].plan, "cw-roam");
+  const armed = control("script-arm", { script: "roam", params: { radius: 3 } });
+  assert.equal(armed.id, "script-roam");
+  assert.ok(armed.auto);
+  assert.deepEqual(armed.rows[0].location, { x: 2440, y: 3089, z: 0 }, "the trigger's plan gives the place");
+  assert.equal(armed.rows[0].count, 6);
+  assert.deepEqual(armed.rows[0].params, { radius: 3 });
+  assert.deepEqual(armed.armed, { variables: {}, ask: true });
+  const file = Plans._state.file;
+  Plans.reset();
+  Plans._state.file = file;
+  assert.ok(Plans.armedPlans().some((entry) => entry.plan.id === "script-roam"), "armed after a restart");
+  control("script-disarm", { script: "roam" });
+  assert.ok(!control("plans").some((plan) => plan.id === "script-roam"));
+});
+
+test("plan parameters: every row's script parameters next to the plan's own, with where each value comes from", () => {
+  setup();
+  Host.host.scripts = new Map([["skilling", { params: {} }], ["roam", { name: "Roam", params: { radius: { type: "number", default: 6, label: "Radius" }, run: { type: "boolean", default: false } } }]]);
+  const control = (action, args = {}) => Control.actions[action](args);
+  control("plan-save", { plan: { id: "mixed", variables: { r: { type: "number", default: 9 }, n: { type: "number", default: 2 } }, rows: [{ script: "roam", count: "$n", params: { radius: "$r" } }, { script: "skilling", count: 1 }] } });
+  const [roam, skilling] = control("plan-parameters", { id: "mixed", variables: { r: 4 } });
+  assert.equal(roam.name, "Roam");
+  assert.equal(roam.count, 2);
+  assert.equal(roam.countVariable, "n");
+  assert.deepEqual(roam.params.map((p) => [p.key, p.value, p.variable, p.set]), [["radius", 4, "r", true], ["run", false, null, false]]);
+  assert.deepEqual(skilling.params, []);
+  const changed = control("plan-parameters", { id: "mixed", rows: [{ script: "roam", count: 3, params: { radius: 1, run: true } }] });
+  assert.deepEqual(changed[0].params.map((p) => p.value), [1, true]);
+});
+
+test("the agent MCP's bot_script runs, sets up, arms and disarms one script, through plans", async () => {
+  setup();
+  const registerSdkTools = require("../plugins/agent/mcp/Sdk.AgentMcp");
+  const { z } = require("zod");
+  const tools = new Map();
+  const ctx = { tool: (name, _description, _schema, handler) => tools.set(name, handler), z, player: z.string(), find: () => ({}) };
+  registerSdkTools(ctx, { emit: (name, event) => name === "bot-scripts:control" && Control.answer(event) });
+  assert.ok(!tools.has("setup_player") && !tools.has("deploy_bots") && !tools.has("run_script_on_players"), "one tool for one script, run or armed");
+  const script = (args) => tools.get("bot_script")({ op: "run", params: {}, ...args });
+  const ran = await script({ script: "roam", count: 2, location: { x: 1, y: 1, z: 0 } });
+  assert.equal(ran.bots.length, 2);
+  assert.ok((await tools.get("list_bot_plans")({})).some((plan) => plan.id === ran.plan));
+  await tools.get("bot_plan")({ op: "stop", id: ran.plan });
+  await assert.rejects(script({ script: "roam" }), /Give players, or count and location/);
+  control("plan-save", { plan: { id: "cw-roam", rows: [{ script: "roam", count: 4, location: { x: 2440, y: 3089, z: 0 } }], trigger: { id: "castle-wars-waiting" } } });
+  assert.equal((await tools.get("bot_script")({ op: "triggers", script: "roam" }))[0].id, "castle-wars-waiting");
+  const armed = await tools.get("bot_script")({ op: "arm", script: "roam", params: {}, ask: true });
+  assert.equal(armed.armed.ask, true);
+  await tools.get("bot_script")({ op: "disarm", script: "roam", params: {} });
+  const got = await tools.get("bot_plan")({ op: "get", id: "cw-roam" });
+  assert.equal(got.parameters[0].script, "roam", "get includes every row's script parameters");
 });

@@ -26,7 +26,7 @@
 // or "stop" (the script ends), or nothing (wait). Players and NPCs in an order are SDK handles.
 // A script may also give the PvP engine its own say: `defensive(ctx, request)` (no teleport out of
 // an arena), `adjustKit(ctx, kit)` (the crater's gear). When bots log in for a game is never the
-// script's business: that is a plan's trigger (deploy/: Triggers.BotScripts, triggers/).
+// script's business: that is a plan's trigger (deploy/triggers/).
 
 const { pvpTurn, pvpRuntime } = require("../pvp/PvpFight.BotScripts");
 const { pvpStateFor, releasePvpState } = require("../pvp/PvpRuntime.BotScripts");

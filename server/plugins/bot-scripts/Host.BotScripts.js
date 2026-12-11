@@ -313,7 +313,7 @@ function turnHere(entry, nowMs) {
     const result = entry.action.update({ player, nowMs, state: entry.state });
     entry.lastResult = result;
     // A bot a plan's trigger logged in for a game leaves once its script is done (its game is over).
-    if (result === "success" && require("./deploy/Triggers.BotScripts").isTriggerSource(entry.source)) remove(entry.username);
+    if (result === "success" && require("../player-sdk/plan/Plan.PlayerSdk").isTriggerSource(entry.source)) remove(entry.username);
   } catch (error) {
     entry.lastError = error.message;
     host.api.log?.("bot_scripts_turn_failed", { username: entry.username, script: entry.script.id, error: error.message });
@@ -355,7 +355,7 @@ function onLogout({ player }) {
   if (entry?.player === player) {
     leaveHook(entry);
     forget(entry.username);
-    require("./deploy/Plans.BotScripts").forget(entry.username);
+    require("../player-sdk/plan/Plan.PlayerSdk").forgetBot(entry.username);
   }
 }
 

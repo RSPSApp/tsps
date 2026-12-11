@@ -1,11 +1,11 @@
 "use strict";
 
-// The account changes every tool shares: the agent MCP's setup_player, the staff ::commands, a bot
+// The account changes every tool shares: the agent MCP's bot_script setup (a plan's player setup), the staff ::commands, a bot
 // script's sdk.server, scenario tests and bot deployments all change a player through these, and
 // the account setup format (Setup.AccountSetup.js) is these in one checked object.
 //
 // No rights are checked here. Whoever calls decides who may: a command checks the staff member's
-// rank, sdk.server is for bot scripts and the agent MCP, setup_player is the agent MCP's own.
+// rank, sdk.server is for bot scripts and the agent MCP, a plan's player setup is plans' and the agent MCP's.
 
 let coreApi = null;
 

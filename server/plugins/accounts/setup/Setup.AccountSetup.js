@@ -1,8 +1,8 @@
 "use strict";
 
 // A player's account, as one plain object: what it knows, owns and has done. The same format sets
-// up a bot when it is deployed (::bots, the panel, the agent MCP's deploy_bots, startup presets),
-// changes any online player where they stand (BotControl "setup": the MCP's setup_player and
+// up a bot when it is deployed (::bots, the panel, the agent MCP's bot_script, startup presets),
+// changes any online player where they stand (BotControl "setup", a plan's player setup: the MCP's bot_script setup and
 // login's setup, ::bot setup), is the default a bot script asks for (`setup` in defineBotScript),
 // and starts a scenario test's player (tests/helpers/scenario.cjs), so a test starts from what a
 // real deployment would.

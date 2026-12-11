@@ -24,6 +24,9 @@
 //   POST /api/bot-scripts/plan/save    { id, name, description, variables, rows }   plan/delete { id }
 //   POST /api/bot-scripts/plan/preview { id, variables, target, location, players } what a run would do
 //   POST /api/bot-scripts/plan/run     the same arguments: deploy it;  plan/stop { id }
+//   POST /api/bot-scripts/plan/parameters { id, variables }  every row's script parameters as the plan sets them
+//   POST /api/bot-scripts/script/triggers|arm|disarm { script, trigger?, params?, ask? }  one script armed on its own
+// Every run is a plan's (sdk.plan): a script run here makes an automatic plan, listed with the plans.
 //
 // Item icons and item search stay on /api/bots (they do not depend on a bot framework).
 
@@ -330,7 +333,7 @@ function overview(api) {
     scripts: control(api, "scripts").map((script) => ({ id: script.id, name: script.name ?? pretty(script.id), group: script.group ?? "other", description: script.description ?? "", params: script.params ?? {} })),
     plans: control(api, "plans").map((plan) => ({
       id: plan.id, name: plan.name, description: plan.description ?? "", source: plan.source, variables: plan.variables ?? {},
-      rows: plan.rows, deployed: plan.deployed, trigger: plan.trigger ?? null, armed: plan.armed ?? null,
+      rows: plan.rows, deployed: plan.deployed, trigger: plan.trigger ?? null, armed: plan.armed ?? null, auto: plan.auto === true,
     })),
     triggers: control(api, "triggers"),
     players: onlinePlayers(api), defaultLocation: DEFAULT_LOCATION, maxDeployCount: MAX_DEPLOY_COUNT,
@@ -375,6 +378,8 @@ function planSave(api, body) {
     if (Array.isArray(row.players) && row.players.length) out.players = row.players;
     else out.count = row.count;
     if (row.location) out.location = where({ location: row.location });
+    // What the editor does not show is kept as the plan had it: a row's account setup, kept count, prefix.
+    for (const key of ["setup", "keep", "near", "perRegion", "prefix"]) if (row[key] !== undefined) out[key] = row[key];
     return out;
   });
   const plan = { id: body?.id, name: body?.name, description: body?.description, rows };
@@ -418,13 +423,35 @@ function planDisarm(api, body) {
   return overview(api);
 }
 
+/** Every row's script parameters as the plan sets them (sdk.plan.parameters), with the variables given. */
+function planParameters(api, body) {
+  return { rows: control(api, "plan-parameters", { id: body?.id, variables: body?.variables ?? {} }) };
+}
+
+/** One script on its own, armed with a trigger (a saved automatic plan), or disarmed; its triggers. */
+function scriptTriggers(api, body) {
+  return { triggers: control(api, "script-triggers", { script: String(body?.script ?? "") }) };
+}
+
+function scriptArm(api, body) {
+  const params = body?.params && typeof body.params === "object" && !Array.isArray(body.params) ? body.params : {};
+  control(api, "script-arm", { script: String(body?.script ?? ""), trigger: body?.trigger || undefined, params, ask: body?.ask === undefined ? undefined : body.ask === true });
+  return overview(api);
+}
+
+function scriptDisarm(api, body) {
+  control(api, "script-disarm", { script: String(body?.script ?? "") });
+  return overview(api);
+}
+
 // ---- routes ----------------------------------------------------------------------------------
 
 const GET = { "/api/bot-scripts/overview": overview, "/api/bot-scripts": snapshot, "/api/bot-scripts/plans": plans, "/api/bot-scripts/activation": rules };
 const POST = {
   "/api/bot-scripts/run": runScript, "/api/bot-scripts/bot": botAction, "/api/bot-scripts/plan/save": planSave, "/api/bot-scripts/plan/delete": planDelete,
   "/api/bot-scripts/plan/preview": planPreview, "/api/bot-scripts/plan/run": planRun, "/api/bot-scripts/plan/stop": planStop,
-  "/api/bot-scripts/plan/arm": planArm, "/api/bot-scripts/plan/disarm": planDisarm,
+  "/api/bot-scripts/plan/arm": planArm, "/api/bot-scripts/plan/disarm": planDisarm, "/api/bot-scripts/plan/parameters": planParameters,
+  "/api/bot-scripts/script/triggers": scriptTriggers, "/api/bot-scripts/script/arm": scriptArm, "/api/bot-scripts/script/disarm": scriptDisarm,
   "/api/bot-scripts/deploy": deploy, "/api/bot-scripts/despawn": despawn, "/api/bot-scripts/watch": watch, "/api/bot-scripts/unwatch": unwatch,
   "/api/bot-scripts/plans": savePlan, "/api/bot-scripts/plans/deploy": deployPlan, "/api/bot-scripts/activation": setRule,
 };

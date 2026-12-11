@@ -301,6 +301,7 @@
             }, text: target.kind === "players" ? "Run on " + (target.players.length || "…") + " player(s)" : "Log in " + target.count + " bot(s)" }),
             el("button", { type: "button", onclick: function () { delete ui.drafts["script:" + script.id]; draw(); }, text: "Reset settings" }),
           ]),
+          scriptArmSection(script, draft),
         ]);
       }
       return el("div", { class: "bp-body" }, [el("div", { class: "bp-list", role: "listbox", "aria-label": "Scripts" }, items), detail]);
@@ -324,6 +325,16 @@
         var target = targetOf("plan:" + plan.id);
         var ready = target.kind === "bots" || target.players.length > 0;
         var preview = el("div", { class: "bp-note", text: "Checking…" });
+        call("/api/bot-scripts/plan/parameters", { id: plan.id, variables: vars }).then(function (r) {
+          (r.rows || []).forEach(function (row) {
+            var cell = container.querySelector('td[data-row="' + row.row + '"]');
+            if (!cell) return;
+            cell.textContent = row.params.map(function (p) {
+              var value = p.value === undefined ? "–" : typeof p.value === "object" ? JSON.stringify(p.value) : String(p.value);
+              return p.label + " " + value + (p.variable ? " ($" + p.variable + ")" : p.set ? "" : " (default)");
+            }).join(" · ") || "no settings";
+          });
+        }).catch(function () { /* the preview below says what is wrong */ });
         call("/api/bot-scripts/plan/preview", Object.assign({ id: plan.id, variables: vars }, targetBody(target))).then(function (r) {
           preview.replaceChildren(el("strong", { text: plan.deployed ? "Running now. " : "Would log in " + r.bots + " bots" + (r.players ? " and use " + r.players + " players" : "") + ". " }),
             r.problems && r.problems.length ? r.problems.join("; ") : (r.rows || []).map(function (row) { return row.count + " " + row.script; }).join(", "));
@@ -331,10 +342,12 @@
         }).catch(function (e) { preview.className = "bp-note bad"; preview.textContent = e.message; });
         detail = el("div", { class: "bp-card" }, [
           el("h3", { text: plan.name }), plan.description ? el("p", { class: "bp-muted", text: plan.description }) : null,
-          el("table", { class: "bp-table" }, [el("tbody", {}, plan.rows.map(function (row) {
+          el("table", { class: "bp-table" }, [el("tbody", {}, plan.rows.map(function (row, index) {
             var s = scriptById(row.script);
-            return el("tr", {}, [el("td", { text: (row.players ? row.players.length : resolved(row.count, plan, vars)) + "×" }), el("td", { text: s ? s.name : row.script }),
-              el("td", { class: "bp-muted", text: row.players ? row.players.join(", ") : row.location ? row.location.x + ", " + row.location.y : "where you run it" })]);
+            // Its script's parameters as this plan sets them, filled in below (sdk.plan.parameters).
+            var params = el("td", { class: "bp-muted", "data-row": String(index), text: "…" });
+            return el("tr", {}, [el("td", { text: (row.players ? row.players.length : resolved(row.count, plan, vars)) + "×" }), el("td", { text: s ? s.name : row.script || "setup only" }),
+              el("td", { class: "bp-muted", text: row.players ? row.players.join(", ") : row.location ? row.location.x + ", " + row.location.y : "where you run it" }), params]);
           }))]),
           Object.keys(plan.variables || {}).length ? el("div", { class: "bp-section" }, [el("h4", { text: "Plan settings" }), paramsForm(plan.variables, vars, draw)]) : null,
           triggerSection(plan, vars),
@@ -353,6 +366,38 @@
         ]);
       }
       return el("div", { class: "bp-body" }, [list, detail]);
+    }
+
+    /**
+     * One script armed on its own: its bots log in when a trigger fires (a saved automatic plan of
+     * one row that takes its place and count from the plan that uses the trigger), with the settings above.
+     */
+    function scriptArmSection(script, draft) {
+      var armed = ui.data.plans.filter(function (p) { return p.auto && p.trigger && p.armed && p.rows[0] && p.rows[0].script === script.id; })[0] || null;
+      var key = "trigger:" + script.id;
+      if (armed) {
+        return el("div", { class: "bp-section" }, [el("h4", { text: "Armed with " + armed.trigger.id }),
+          el("p", { class: "bp-note", text: "Plan " + armed.id + (armed.armed.ask ? ", asking the waiting player first" : "") + "." }),
+          el("div", { class: "bp-actions" }, [el("button", { type: "button", onclick: function () { run("/api/bot-scripts/script/disarm", { script: script.id }, function () { say("Disarmed " + script.name); }); }, text: "Disarm" })])]);
+      }
+      var triggers = ui.drafts[key + ":list"];
+      if (!triggers) {
+        ui.drafts[key + ":list"] = [];
+        call("/api/bot-scripts/script/triggers", { script: script.id }).then(function (r) { ui.drafts[key + ":list"] = r.triggers; draw(); }).catch(function () {});
+        triggers = [];
+      }
+      var pick = el("select", { "aria-label": "Trigger", onchange: function (e) { ui.drafts[key] = e.target.value; } }, triggers.map(function (t) {
+        var option = el("option", { value: t.id, text: t.id + (t.plan ? " (as in " + t.plan + ")" : "") });
+        option.selected = t.id === ui.drafts[key];
+        return option;
+      }));
+      var ask = el("input", { type: "checkbox" });
+      return el("div", { class: "bp-section" }, [el("h4", { text: "Or arm it" }),
+        el("p", { class: "bp-muted", text: "Its bots then log in when the trigger fires, with the settings above." }),
+        el("div", { class: "bp-row" }, [pick, el("label", { class: "bp-row" }, [ask, el("span", { text: "Ask first" })]),
+          el("button", { type: "button", disabled: ui.busy || !triggers.length, onclick: function () {
+            run("/api/bot-scripts/script/arm", { script: script.id, trigger: ui.drafts[key] || (triggers[0] && triggers[0].id), params: draft, ask: ask.checked }, function () { say("Armed " + script.name); });
+          }, text: "Arm" })])]);
     }
 
     /** A plan with a trigger: armed or not, asking first or not, Arm / Disarm with the plan settings above. */

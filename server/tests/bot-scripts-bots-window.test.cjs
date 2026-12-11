@@ -100,6 +100,18 @@ function fakeControl() {
       case "release": bots[0].takeover = null; return bots[0];
       case "remove": return {};
       case "removeall": return { removed: ["sb1"] };
+      case "plan-parameters": return plans.find((entry) => entry.id === args.id).rows.map((r, row) => ({
+        row, script: r.script, name: r.script === "skilling" ? "Skilling" : r.script, count: (args.rows?.[row] ?? r).count, countVariable: null, location: null,
+        params: r.script === "roam" ? [{ key: "radius", label: "radius", type: "number", default: 6, value: (args.rows?.[row] ?? r).params?.radius ?? 6, variable: null }] : [],
+      }));
+      case "plan-update": Object.assign(plans.find((entry) => entry.id === args.id), args.changes); return {};
+      case "script-triggers": return [{ id: "oaks-wait", plan: "oaks", ask: true, row: plans[0].rows[0] }];
+      case "script-arm": {
+        const plan = { id: `script-${args.script}`, name: args.script, auto: true, source: "saved", rows: [{ script: args.script, count: args.count ?? 4, params: args.params }], trigger: { id: args.trigger ?? "oaks-wait", ask: true }, armed: { variables: {}, ask: args.ask ?? true }, deployed: null };
+        plans.push(plan);
+        return plan;
+      }
+      case "script-disarm": plans.splice(plans.findIndex((entry) => entry.id === `script-${args.script}`), 1); return { removed: ["t9"] };
       case "plan-preview": return { rows: plans[0].rows.map((r) => ({ ...r, where: args.location })), bots: 4, players: 0, problems: [] };
       case "plan-players": return plans[0].rows.map((r) => ({ script: r.script, params: {}, players: args.players }));
       case "plan-deploy": plans[0].deployed = { bots: args.players ? [] : ["a", "b"], players: args.players ?? [] }; return args.players ? { bots: [], players: args.players, problems: [] } : { bots: ["a", "b"], players: [], problems: [] };
@@ -217,7 +229,9 @@ test("Plans tab: deploy and stop a plan, save the bots as a plan", () => {
   ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
   assert.equal(text(player, K.FIELD_LABEL[0]), "Run on");
   assert.equal(text(player, K.FIELD_VALUE[0]), "New bots");
-  assert.equal(text(player, K.FIELD_LABEL[1]), "4 skilling");
+  // Each row: its script and count, then its script's parameters (skilling takes none here).
+  assert.equal(text(player, K.FIELD_LABEL[1]), "1. Skilling");
+  assert.equal(text(player, K.FIELD_VALUE[1]), "4 bots");
   assert.match(text(player, K.SUBTITLE), /Deploy logs in 4 bots/);
   assert.ok(!calls.some(([action]) => action === "plan-deploy"), "previewing starts nothing");
   ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][0][0]) });
@@ -326,4 +340,48 @@ test("clicks without the window open do nothing; logout forgets the player's win
   assert.ok(sessions.has(player));
   registered.logout({ player });
   assert.equal(sessions.has(player), false);
+});
+
+test("Plans tab: every row shows its script's parameters; a change goes with the deploy, and a row count too", () => {
+  const { control, calls, plans } = fakeControl();
+  plans[0] = { ...plans[0], rows: [{ script: "roam", count: 2, params: { radius: 3 } }] };
+  const ui = makeHandlers(ctxOf(control));
+  const player = fakePlayer();
+  ui.open(player, L.TAB.PLANS);
+  ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
+  assert.equal(text(player, K.FIELD_LABEL[1]), "1. roam");
+  assert.equal(text(player, K.FIELD_LABEL[2]).trim(), "radius");
+  assert.equal(text(player, K.FIELD_VALUE[2]), "3");
+  ui.clickField({ player, ...click(K.FIELD_BAND[2]) });
+  player.input.execute("9");
+  assert.equal(text(player, K.FIELD_VALUE[2]), "9", "the row's parameter as it will deploy");
+  ui.clickField({ player, ...click(K.FIELD_BAND[1]) });
+  player.input.execute("5");
+  ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][0][0]) });
+  const deployed = calls.filter(([action]) => action === "plan-deploy").at(-1)[1];
+  assert.deepEqual(deployed.rows, [{ script: "roam", count: 5, params: { radius: 9 } }]);
+  assert.deepEqual(plans[0].rows[0].params, { radius: 3 }, "the plan itself is unchanged");
+});
+
+test("Scripts tab: arm a single script with a trigger (a saved automatic plan), then disarm it", () => {
+  const { control, calls, plans } = fakeControl();
+  const ui = makeHandlers(ctxOf(control));
+  const player = fakePlayer();
+  ui.open(player, L.TAB.SCRIPTS);
+  ui.clickRow({ player, ...click(K.ROW_BAND[1]) }); // roam
+  const fieldIndex = (label) => Array.from({ length: L.FIELD.slots }, (_, i) => text(player, K.FIELD_LABEL[i])).indexOf(label);
+  const trigger = fieldIndex("Trigger");
+  assert.ok(trigger > 0);
+  assert.match(text(player, K.FIELD_VALUE[trigger]), /None/);
+  ui.clickField({ player, ...click(K.FIELD_BAND[trigger]) });
+  assert.match(text(player, K.STATUS), /Trigger: oaks-wait/);
+  ui.clickField({ player, ...click(K.FIELD_BAND[fieldIndex("Arm")]) });
+  const armed = calls.find(([action]) => action === "script-arm")[1];
+  assert.equal(armed.script, "roam");
+  assert.equal(armed.trigger, "oaks-wait");
+  assert.ok(plans.some((plan) => plan.id === "script-roam"));
+  assert.match(text(player, K.FIELD_VALUE[fieldIndex("Arm")]), /Armed/);
+  ui.clickField({ player, ...click(K.FIELD_BAND[fieldIndex("Arm")]) });
+  assert.ok(calls.some(([action, args]) => action === "script-disarm" && args.script === "roam"));
+  assert.ok(!plans.some((plan) => plan.id === "script-roam"));
 });

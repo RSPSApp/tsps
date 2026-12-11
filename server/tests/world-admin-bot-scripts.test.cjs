@@ -46,6 +46,14 @@ function fake() {
       plan.armed = null;
       return { ...plan, removed: [] };
     },
+    "plan-parameters": (event) => [{ row: 0, script: "roam", count: 3, params: [{ key: "radius", label: "Radius", value: 6, variable: null, set: false }] }].map((row) => ({ ...row, id: event.id })),
+    "script-triggers": () => [{ id: "crowd-waits", plan: "crew", ask: false }],
+    "script-arm": (event) => {
+      const plan = { id: `script-${event.script}`, name: event.script, auto: true, source: "saved", rows: [{ script: event.script, count: 3, params: event.params }], trigger: { id: event.trigger ?? "crowd-waits" }, armed: { variables: {}, ask: event.ask === true }, deployed: null };
+      state.plans.push(plan);
+      return plan;
+    },
+    "script-disarm": (event) => { state.plans = state.plans.filter((plan) => plan.id !== `script-${event.script}`); return { removed: [] }; },
   };
   const api = {
     emitCustomEvent(name, event) {
@@ -228,4 +236,16 @@ test("overview, run on bots or players, plans saved, previewed, run on players a
 
   assert.deepEqual((await request(api, "POST", "/api/bot-scripts/bot", { action: "removeall" })).body.removed, ["sb1", "sb2"]);
   await assert.rejects(request(api, "POST", "/api/bot-scripts/bot", { username: "sb1", action: "explode" }), { status: 400 });
+});
+
+test("the panel shows every row's script parameters and arms a single script through a plan", async () => {
+  const { api, calls } = fake();
+  const parameters = (await request(api, "POST", "/api/bot-scripts/plan/parameters", { id: "crew", variables: {} })).body;
+  assert.equal(parameters.rows[0].params[0].key, "radius");
+  assert.equal((await request(api, "POST", "/api/bot-scripts/script/triggers", { script: "roam" })).body.triggers[0].id, "crowd-waits");
+  const armed = (await request(api, "POST", "/api/bot-scripts/script/arm", { script: "roam", params: { radius: 2 }, ask: true })).body;
+  assert.ok(armed.plans.some((plan) => plan.id === "script-roam" && plan.armed.ask));
+  assert.deepEqual(calls.find((event) => event.action === "script-arm").params, { radius: 2 });
+  const disarmed = (await request(api, "POST", "/api/bot-scripts/script/disarm", { script: "roam" })).body;
+  assert.ok(!disarmed.plans.some((plan) => plan.id === "script-roam"));
 });

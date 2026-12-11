@@ -1,6 +1,6 @@
 "use strict";
 
-// The minigames' plan triggers (Triggers.BotScripts): when an armed minigame plan logs its bots in.
+// The minigames' plan triggers (sdk.plan.defineTrigger): when an armed minigame plan logs its bots in.
 // Each reads the world as anyone could (who stands in which waiting room) and fills its plan's rows
 // while a real player waits; with no real player left, its bots that are not in a game leave.
 // The minigames know nothing of this, and neither do the bot scripts: a castle_wars bot plays
@@ -8,7 +8,7 @@
 //
 // A row's count is how many players (real ones too) the trigger fills that row's waiting place to.
 
-const { defineTrigger } = require("../Triggers.BotScripts");
+const { defineTrigger } = require("../../../player-sdk/plan/Plan.PlayerSdk");
 const CW = require("../../scripts/minigames/CastleWars.BotScripts");
 const SW = require("../../scripts/minigames/SoulWars.BotScripts");
 const PC = require("../../scripts/minigames/PestControl.BotScripts");

@@ -1014,7 +1014,7 @@ class BotServer {
   /**
    * Bot-only: changes the player's account with an account setup (skills, items, quests,
    * hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js,
-   * the agent MCP's setup_player). The whole setup is checked first; one that can't be applied
+   * the agent MCP's bot_script setup). The whole setup is checked first; one that can't be applied
    * whole changes nothing. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`.
    */
   setup(handle, setup) {

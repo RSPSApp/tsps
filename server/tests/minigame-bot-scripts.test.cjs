@@ -20,8 +20,10 @@ const { ROUTES, stepFloor, stepTiles } = require(DIR + "data/CastleWarsRoutes.Bo
 const inside = (tile, [x0, y0, x1, y1], z) =>
   tile.x >= x0 && tile.x <= x1 && tile.y >= y0 && tile.y <= y1 && (z == null || (tile.z ?? 0) === z);
 
-const Plans = require("../plugins/bot-scripts/deploy/Plans.BotScripts");
-const Triggers = require("../plugins/bot-scripts/deploy/Triggers.BotScripts");
+require("../plugins/bot-scripts/deploy/Deploy.BotScripts").configureDeployment(); // the shipped plans and triggers
+require("../plugins/bot-scripts/Control.BotScripts"); // the host sdk.plan asks
+const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
+const Triggers = require("../plugins/player-sdk/plan/Triggers.PlayerSdk");
 
 const centre = ([x0, y0, x1, y1], z = 0) => ({ x: (x0 + x1) >> 1, y: (y0 + y1) >> 1, z });
 
@@ -219,7 +221,7 @@ test("plugins freed of bot checks stay free of them", () => {
 
 test("the host's prompt asks with the game's chatbox options, and never over something open", () => {
   const Host = require("../plugins/bot-scripts/Host.BotScripts");
-  const Prompt = require("../plugins/bot-scripts/deploy/Prompt.BotScripts");
+  const Prompt = require("../plugins/player-sdk/plan/Prompt.PlayerSdk");
   const saved = Host.host.api;
   const shown = [];
   let blocking = false;

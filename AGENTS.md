@@ -54,13 +54,15 @@ never gets bot brains, bot hooks, bot checks or bot spawning; bots play it as pl
 **One script = one player's brain**: a script reads anything but acts only on the player it runs on
 (enforced: `sdk.server` actions on another player throw), so every script also works on your own
 player; bots that cooperate share data and each acts on its own turn.
-**No deployment logic outside `plugins/bot-scripts`** (hard rule): no content plugin logs bots in,
-deploys or arms a plan, asks a player about bots or decides when bots should come. **Trigger logic
-lives in the plan, never in the script**: *when* bots log in is a plan's trigger
-(`plugins/bot-scripts/deploy/triggers/`), armed or not; *what* a player does is its script, which therefore
-runs the same on new bots, on a plan run now and on existing players. Tests enforce both.
-All deployment (plans, triggers, the waiting-player prompt) lives in `server/plugins/bot-scripts/deploy/`:
-[server/docs/agents/bot-deployment.md](server/docs/agents/bot-deployment.md).
+**Deployment lives only in plans and `sdk.plan`** (hard rule): who runs what, where and when is a
+plan (its data and its trigger), carried out by `sdk.plan` (`server/plugins/player-sdk/plan/`); the
+shipped plans and triggers are data in `server/plugins/bot-scripts/deploy/`. No content plugin logs
+bots in, deploys or arms a plan, asks a player about bots, sets players up for bots or decides when
+bots should come, and **a script never gets `sdk.plan`** (it throws there). **Trigger logic lives in
+the plan, never in the script**: *when* bots log in is a plan's trigger, armed or not; *what* a
+player does is its script, which therefore runs the same on new bots, on a plan run now and on
+existing players. **Every login is a plan's**: running one script makes an automatic plan. Tests
+enforce all of it: [server/docs/agents/bot-deployment.md](server/docs/agents/bot-deployment.md).
 How to write, extend the SDK for, try (over the agent MCP, before it becomes a plugin) and
 deploy them: [server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md).
 Skills: `tsps-bot-scripts-mcp` (create/test/deploy with the agent MCP) and

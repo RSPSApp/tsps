@@ -7,7 +7,8 @@
 //   list                       every bot with its script, parameters, run and state
 //   scripts                    the scripts bots can run, with their parameters
 //   deploy    script, params, count, location, setup, names     log bots in on a script
-//   setup     username, setup                      change an online player's account: skills, items, bank, quests…
+//   setup     username, setup                      change an online player's account (sdk.plan.setup): skills, items, bank, quests…
+//   script-run script?, params, count+location | players, setup?   a script and/or a setup through an automatic plan
 //   assign    username, script, params             the bot's script from now on
 //   params    username, params, replace?           change a running script's parameters live
 //   run       username, code|script, params, sandbox, origin, then   a takeover run (below)
@@ -18,7 +19,7 @@
 //   play      username, script, params           a script on any online player (yourself too); a bot's own script changes
 //   unplay    username                             stop what play started (a bot holds still)
 //   playing   username                             what is running on a player now
-//   plans                                          the bot plans (Plans.BotScripts), each with what it has deployed
+//   plans                                          the bot plans (sdk.plan), each with what it has deployed
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
 //   plan-deploy id, location?, variables?, players?  deploy a plan; rows without a location use this one; variables;
@@ -27,10 +28,19 @@
 //                                                  are values for the plan's declared variables (defaults otherwise)
 //   play-many   players, script, params            one script on several online players (bots or real)
 //   plan-stop   id                                 log a plan's bots out
-//   triggers                                       the triggers a plan can name (Triggers.BotScripts)
+//   triggers                                       the triggers a plan can name (sdk.plan.triggers)
 //   plan-arm    id, variables?, ask?               arm a plan: its trigger logs its bots in when it fires;
 //                                                  ask: ask the waiting player first
 //   plan-disarm id                                 disarm a plan: its trigger's bots log out
+//   plan-update id, changes                        change a plan: name, description, rows, variables (null removes), trigger
+//   plan-parameters id, variables?, rows?          every row's script parameters as the plan sets them (and its own fields)
+//   script-triggers script                         the triggers a single script can be armed with
+//   script-arm  script, trigger?, params?, count?, location?, ask?   arm a single script (a saved automatic plan)
+//   script-disarm script                           disarm it
+//
+// Every login is a plan's: deploy and play (one script) make an automatic plan (sdk.plan.run) and
+// deploy it, so the bot shows in plans and plan-stop logs it out. This file is the host and the
+// admin surface; the deployment itself is sdk.plan's (player-sdk/plan/Plan.PlayerSdk).
 //
 // A takeover: a run started on a bot from outside its script (the MCP's execute_code and
 // run_script) holds the script while it runs and resumes it when the run ends,
@@ -39,9 +49,7 @@
 const Host = require("./Host.BotScripts");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
 const { applySetup, planSetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
-const Plans = require("./deploy/Plans.BotScripts");
-const Triggers = require("./deploy/Triggers.BotScripts");
-const Prompt = require("./deploy/Prompt.BotScripts");
+const Plan = require("./deploy/Deploy.BotScripts").configureDeployment();
 const { registerBotsWindow } = require("./interface/BotsWindow.BotScripts");
 const { listRoutines } = require("./scripts/skilling/Routine.BotScripts");
 
@@ -88,11 +96,18 @@ function scripts({ all = false } = {}) {
   return [...Host.scripts().values()].filter((script) => all || script.hidden !== true);
 }
 
+/** Logs bots in on a script: an automatic plan of one row, deployed (sdk.plan.run). */
 function deploy({ script, params, count = 1, location, setup, names, prefix, source = "control", activity }) {
   if (!script) throw new Error("Name a script");
   if (!location) throw new Error("Give a location { x, y, z }");
-  const spawned = Host.deploy({ script, params, count, at: location, setup, names, prefix, source, activity });
-  return { ok: spawned.length > 0, spawned };
+  const result = Plan.run({ script, params, count, at: location, setup, names, prefix, source, activity });
+  if (!result.ok && result.problems.length) throw new Error(result.problems[0].replace(/^row 1: /, ""));
+  return { ok: result.ok, spawned: result.spawned, plan: result.plan };
+}
+
+/** The host's own login, for sdk.plan: bots log in on a row of a plan. */
+function hostDeploy({ script, params, count = 1, location, setup, names, prefix, source = "plan", activity }) {
+  return { spawned: Host.deploy({ script, params, count, at: location, setup, names, prefix, source, activity }) };
 }
 
 function assign({ username, script, params }) {
@@ -182,7 +197,9 @@ function onRunStarted({ username, execution, interject, then }) {
 }
 
 const actions = {
-  list, scripts, deploy, assign, params: setParams, setup, run, release, hold: holdStill, remove,
+  list, scripts, deploy, assign, params: setParams, run, release, hold: holdStill, remove,
+  // An online player's account (sdk.plan.setup: a plan's way to set players up).
+  setup: ({ username, setup: given }) => Plan.setup(username, given),
   describe: ({ username }) => describe(Host.entryOf(username)),
   removeall: () => {
     const removed = Host.entryList().map((entry) => entry.username);
@@ -192,32 +209,25 @@ const actions = {
   play: (args) => play(args),
   unplay: ({ username }) => unplay(username),
   playing: ({ username }) => playing(username),
-  plans: () => Plans.list(),
-  "plan-save": ({ plan }) => Plans.save(plan, known()),
-  "plan-delete": ({ id }) => {
-    const plan = Plans.list().find((entry) => entry.id === String(id).toLowerCase());
-    if (plan?.deployed) stopPlan({ id });
-    if (plan) Triggers.stop(plan.id, { entries: Host.entryList, removeBot: (name) => Host.remove(name) });
-    return Plans.remove(id);
-  },
-  triggers: () => Triggers.list(),
-  "plan-arm": ({ id, variables, ask }) => Plans.arm(id, { variables: Plans.coerceVariables(Plans.get(id), variables ?? {}), ask: ask === undefined ? undefined : ask === true || ask === "yes" }),
-  "plan-disarm": ({ id }) => {
-    const plan = Plans.disarm(id);
-    const removed = Triggers.stop(plan.id, { entries: Host.entryList, removeBot: (name) => Host.remove(name) });
-    return { ...plan, removed };
-  },
+  plans: () => Plan.list(),
+  "plan-save": ({ plan }) => Plan.save(plan),
+  "plan-update": ({ id, changes }) => Plan.update(id, changes ?? {}),
+  "plan-delete": ({ id }) => Plan.remove(id),
+  triggers: () => Plan.triggers(),
+  "plan-arm": ({ id, variables, ask }) => Plan.arm(id, { variables, ask }),
+  "plan-disarm": ({ id }) => Plan.disarm(id),
   // The rows of a plan as players run them (one named player per bot), for plan-deploy/-preview `rows`.
-  "plan-players": ({ id, players, variables }) => Plans.onPlayers(id, players, Plans.coerceVariables(Plans.get(id), variables ?? {})),
-  "plan-deploy": ({ id, location, source = "plan", rows, players, variables }) => Plans.deploy(id, {
-    location, source, rows: players ? actions["plan-players"]({ id, players, variables }) : rows,
-    variables: Plans.coerceVariables(Plans.get(id), variables ?? {}),
-    deploy: (args) => deploy(args),
-    play: (args) => play(args),
-  }),
-  "plan-preview": ({ id, location, rows, variables }) => Plans.preview(id, {
-    location, rows, variables: Plans.coerceVariables(Plans.get(id), variables ?? {}), scripts: known().scripts,
-  }),
+  "plan-players": ({ id, players, variables, rows }) => Plan.players(id, players, variables, rows),
+  "plan-deploy": ({ id, location, source = "plan", rows, players, variables }) => Plan.deploy(id, { location, source, rows, players, variables }),
+  "plan-preview": ({ id, location, rows, players, variables }) => Plan.preview(id, { location, rows, players, variables }),
+  "plan-parameters": ({ id, variables, rows }) => Plan.parameters(id, { variables, rows }),
+  // A single script and/or account setup through an automatic plan: new bots (count, location) or
+  // online players (players: names, your own too). What the agent MCP's bot_script run calls.
+  "script-run": ({ script, params, count, location, players, setup, names, prefix, source = "control" }) =>
+    Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, source }),
+  "script-triggers": ({ script }) => Plan.scriptTriggers(script),
+  "script-arm": ({ script, trigger, params, count, location, ask }) => Plan.armScript({ script, trigger, params, count, at: location, ask }),
+  "script-disarm": ({ script }) => Plan.disarmScript(script),
   "play-many": playMany,
   "plan-stop": (args) => stopPlan(args),
 };
@@ -230,6 +240,16 @@ function play({ username, script, params = {}, origin = "control" }) {
   const name = String(username ?? "").trim();
   if (!name) throw new Error("Name a player");
   if (!script) throw new Error("Name a script");
+  const result = Plan.run({ script, params, players: [name], source: origin });
+  if (!result.ok) throw new Error(result.problems[0]?.replace(/^row 1: [^:]+: /, "") ?? `${name} could not run ${script}`);
+  return playing(name);
+}
+
+/** The host's own run on one player, for sdk.plan's player rows. */
+function hostPlay({ username, script, params = {}, origin = "control" }) {
+  const name = String(username ?? "").trim();
+  if (!name) throw new Error("Name a player");
+  if (!script) throw new Error("Name a script");
   if (isScriptedBot(name)) return { username: name, bot: true, ...describe(assign({ username: name, script, params })) };
   const event = { username: name, id: script, params, origin };
   emit("sdk:run-script", event);
@@ -238,20 +258,13 @@ function play({ username, script, params = {}, origin = "control" }) {
   return { username: name, bot: false, script: { id: script, params: event.execution.params ?? params }, run: event.execution.summary?.() ?? null };
 }
 
-/** One script on several online players: each result, and the ones that could not take it. */
+/** One script on several online players (one automatic plan): who took it, and who could not. */
 function playMany({ players, script, params = {}, origin = "control" }) {
   if (!Array.isArray(players) || !players.length) throw new Error("Name the players");
   if (players.length > 100) throw new Error("At most 100 players at once");
-  const played = [];
-  const problems = [];
-  for (const username of new Set(players.map((name) => String(name).trim()).filter(Boolean))) {
-    try {
-      played.push(play({ username, script, params, origin }));
-    } catch (error) {
-      problems.push(`${username}: ${error.message}`);
-    }
-  }
-  return { script, played: played.map((entry) => entry.username), problems };
+  const names = [...new Set(players.map((name) => String(name).trim()).filter(Boolean))];
+  const result = Plan.run({ script, params, players: names, source: origin });
+  return { script, plan: result.plan, played: result.players, problems: result.problems.map((problem) => problem.replace(/^row 1: /, "")) };
 }
 
 function unplay(username) {
@@ -279,36 +292,37 @@ function isScriptedBot(name) {
 }
 
 function stopPlan({ id }) {
-  return Plans.stop(id, { removeBot: (name) => Host.remove(name), unplay: (name) => unplay(name) });
+  return Plan.stop(id);
 }
 
-/** Once the world is up: deployed plans' kept rows stay full (Plans.startKeeper), armed plans' triggers run. */
+/** Once the world is up: deployed plans' kept rows stay full, armed plans' triggers run (sdk.plan.start). */
 function startKeeper() {
   const { worldServer } = require("../player-sdk/Server.PlayerSdk");
-  const S = worldServer();
-  const stopKeeper = Plans.startKeeper(S, { deployBots: deploy, removeBot: (name) => Host.remove(name) });
-  const stopTriggers = S.every(1, () => Triggers.tick(triggerDeps(S)));
-  return () => {
-    stopKeeper?.();
-    stopTriggers?.();
-  };
+  return Plan.start(worldServer());
 }
 
-/** What a trigger may do: log bots in and out through the host, and ask a real player (Prompt). */
-function triggerDeps(S) {
-  return {
-    S,
-    armed: () => Plans.armedPlans(),
-    entries: () => Host.entryList(),
-    deployBots: (args) => deploy(args),
-    removeBot: (name) => Host.remove(name),
-    ask: (name, question, answers) => Prompt.ask(name, question, answers),
-    activityOf: (script) => Host.scripts().get(script)?.activity ?? "developer",
-  };
+/** Whether `name` runs `script` now (a bot as its script, anyone else through the player SDK). */
+function runs(name, script) {
+  if (isScriptedBot(name)) return Host.entryOf(name).script.id === script;
+  const event = { username: name };
+  emit("sdk:status", event);
+  return event.status?.main?.status === "running" && event.status.main.name === script;
 }
 
-/** The scripts and triggers there are, for checking a plan before it is saved. */
-const known = () => ({ scripts: new Set(Host.scripts().keys()), triggers: new Set(Triggers.list().map((trigger) => trigger.id)) });
+// BotScripts is sdk.plan's host: it logs bots in and out and runs scripts on players.
+Plan.useHost({
+  deployBots: hostDeploy,
+  removeBot: (name) => Host.remove(name),
+  entries: () => Host.entryList(),
+  play: (args) => hostPlay(args),
+  unplay: (name) => unplay(name),
+  setup: (args) => setup(args),
+  scripts: () => Host.scripts(),
+  runs: (name, script) => api ? runs(name, script) : true,
+  get api() {
+    return api ?? Host.host.api;
+  },
+});
 
 function answer(event) {
   const action = actions[event.action];
@@ -377,13 +391,13 @@ function command({ player, parts = [] }) {
         say(player, `Removed ${botName(rest[0])}`);
         break;
       case "plans":
-        say(player, Plans.list().map((plan) => `${plan.id}${plan.variables ? ` [${Object.keys(plan.variables).join(" ")}]` : ""}${plan.deployed ? " (deployed)" : ""}${plan.armed ? " (armed)" : ""}`).join(", ") || "No plans");
+        say(player, Plan.list().filter((plan) => !plan.auto).map((plan) => `${plan.id}${plan.variables ? ` [${Object.keys(plan.variables).join(" ")}]` : ""}${plan.deployed ? " (deployed)" : ""}${plan.armed ? " (armed)" : ""}`).join(", ") || "No plans");
         break;
       case "plan": {
         const [op = "", id, ...words] = rest;
         if (op === "deploy" || op === "start") {
           const at = player.getLocation();
-          const variables = Plans.coerceVariables(Plans.get(id), parseCommandParams(words.join(" ")));
+          const variables = parseCommandParams(words.join(" "));
           const result = actions["plan-deploy"]({ id, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command", variables });
           say(player, `Plan ${result.name}: ${result.bots.length} bots${result.problems.length ? `; ${result.problems.join("; ")}` : ""}`);
         } else if (op === "stop") {
@@ -479,4 +493,4 @@ function registerControl(pluginApi) {
   api.registerCommand("bot", command, api.core.PlayerRights.ADMINISTRATOR, "BotScripts: log in and control bots that run bot scripts");
 }
 
-module.exports = { registerControl, startKeeper, answer, actions, parseCommandParams, describe, triggerDeps };
+module.exports = { registerControl, startKeeper, answer, actions, parseCommandParams, describe, triggerDeps: Plan.triggerDeps };

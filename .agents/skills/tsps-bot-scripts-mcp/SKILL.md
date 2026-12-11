@@ -35,7 +35,7 @@ Restart the server after every change to a script file or to `plugins/player-sdk
 
 1. `list_scripts` (add `includeHidden` for helpers) to see what exists; reuse before writing.
 2. Put a test account in the scenario with one account setup: `login { username, password, setup }`
-   or `setup_player { player, setup }` (any online player: location, skills, boosts, items, worn
+   or `bot_script { op: "run", players: [player], setup }` (any online player: location, skills, boosts, items, worn
    items, bank, quests, varbits, attributes ...; see testing.md). `command` (`::tele`, `::item`)
    is fine for what a setup does not cover. To watch, log in to that name in your own client and
    skip `login`/`logout`: every tool acts on your player.
@@ -44,17 +44,20 @@ Restart the server after every change to a script file or to `plugins/player-sdk
    the running one), and take screenshots for what the code cannot read.
 4. When it works: move it into `plugins/bot-scripts/scripts/<Name>Script.plugin.js`, restart,
    `list_scripts`, `run_script { player, script, params }`.
-5. `deploy_bots { script, params, count: 1, location, setup? }`, watch `list_bots { filter }`.
-   Change a running bot with `set_bot_params`, `set_bot_routine`, `setup_player`;
-   `hold_bot` / `release_bot` pause and resume. Many online players: `run_script_on_players`.
+5. `bot_script { op: "run", script, params, count: 1, location, setup? }`, watch `list_bots { filter }`.
+   Every run is a plan's: it makes an automatic plan (in `list_bot_plans`; `bot_plan { op: "stop" }` ends it).
+   Change a running bot with `set_bot_params`, `set_bot_routine`, `bot_script { op: "run", players, setup }`;
+   `hold_bot` / `release_bot` pause and resume. Online players (yours too): `bot_script { op: "run", players }`.
+   Arm one script on its own: `bot_script { op: "arm", script, trigger?, ask? }` (`op: "triggers"` lists them).
 6. Plans: `bot_plan { op: "save", plan }` (1-12 rows, `$variables`), `bot_plan { op: "preview", id,
    location, variables }` to see what it would log in, then `deploy`; `stop` logs the plan's bots out;
-   `list_bot_plans` shows what is deployed and armed.
+   `list_bot_plans` shows what is deployed and armed; `bot_plan { op: "get" }` shows every row's
+   script parameters.
    When bots should come on their own (a real player waiting for a game), give the plan a
    `trigger: { id, ask? }` (`bot_plan { op: "triggers" }` lists them) and `bot_plan { op: "arm", id,
    variables, ask }`; `disarm` stops it. Trigger logic lives in the plan and `plugins/bot-scripts/deploy/triggers/`,
-   **never in the script** (it must run the same on an existing player) and **never in a content
-   plugin** (no deployment logic outside `plugins/bot-scripts`). Reference: [bot-deployment.md](../../../server/docs/agents/bot-deployment.md).
+   **never in the script** (it must run the same on an existing player; a script never gets `sdk.plan`)
+   and **never in a content plugin** (deployment lives only in plans and `sdk.plan`). Reference: [bot-deployment.md](../../../server/docs/agents/bot-deployment.md).
 7. Clean up: `remove_bot`, `bot_plan stop`, `logout`, and stop your server.
 
 ## Tell the person how to watch
@@ -71,7 +74,7 @@ Bots: the host panel's Bots section, Running, Watch. Details: `docs/agents/testi
   `execute_code`. A script's log lines disappear when it ends: read `execution_status` before then.
 - `execute_code` and `run_script` have `sdk.server.*` on any player (a sandboxed run does not):
   `sdk.server.setup(sdk.server.self(), { skills: { fishing: 40 } })` changes the account as
-  `setup_player` does.
+  a `bot_script` setup does.
 - Searches of nearby objects/NPCs are per plane: a bot upstairs sees nothing on the ground floor.
 - Loc options are not per player: an object you already used still shows its option, so a script
   must remember what it did.

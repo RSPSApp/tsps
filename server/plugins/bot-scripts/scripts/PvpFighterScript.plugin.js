@@ -6,7 +6,7 @@
 // inside the bot's turn and its clicks act at once: it reads the result in the same tick (a prayer
 // switched on, a brew drunk) as the brain always has.
 //
-// Deploy it like any script (::bots, the panel, deploy_bots, set_bot_routine). A bot deployed on
+// Deploy it like any script (::bots, the panel, bot_script, set_bot_routine). A bot deployed on
 // it starts as a PvP bot: a profile, a kit and a hotspot are drawn for it, and the parameters
 // below pin any of them. On a bot that was not a PvP bot it fights with what it has, unless a
 // kit is named.

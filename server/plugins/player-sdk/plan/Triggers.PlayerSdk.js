@@ -1,6 +1,6 @@
 "use strict";
 
-// Plan triggers: when an armed plan logs its bots in. A plan (Plans.BotScripts) is deployed now, or
+// Plan triggers (sdk.plan.defineTrigger): when an armed plan logs its bots in. A plan (Plans.PlayerSdk) is deployed now, or
 // armed with its trigger: then nothing logs in until the trigger sees what it waits for (a real
 // player in the Castle Wars waiting room, on a Pest Control lander...), and its bots leave again
 // when no one is left. Nothing armed, nothing happens: the game is the game.
@@ -18,10 +18,10 @@
 // `wants(players)` (whether those real players want bots: always yes unless the plan asks first;
 // then each is asked once while they wait, through the host's prompt), a deploy and a remove.
 //
-// Triggers are world-level code of this plugin, never a player's brain: they read the world as
-// anyone could and ask the host to log bots in or out. The bots themselves are plain players
-// running their script. A trigger never lives in a content plugin (no deployment logic outside
-// plugins/bot-scripts), and a player script never carries one.
+// Triggers are part of plans, never a player's brain: they read the world as anyone could and ask
+// sdk.plan to log bots in or out. The bots themselves are plain players running their script. The
+// triggers there are live in plugins/bot-scripts/deploy/triggers/ and are handed to sdk.plan with the
+// shipped plans (sdk.plan.configure); a content plugin never defines one and a script never carries one.
 
 const SOURCE = "trigger:";
 const QUESTION = "Not enough players are waiting. Fill the game up with bots?";
@@ -45,19 +45,12 @@ function registerTrigger(trigger) {
   return trigger;
 }
 
-function loadBuiltIns() {
-  if (registry.size) return;
-  for (const trigger of require("./triggers/Minigames.Triggers.BotScripts").triggers) registerTrigger(trigger);
-}
-
 /** Every trigger a plan can name. */
 function list() {
-  loadBuiltIns();
   return [...registry.values()].map(({ id, name, description, question }) => ({ id, name, description, question }));
 }
 
 function triggerById(id) {
-  loadBuiltIns();
   return registry.get(String(id ?? "")) ?? null;
 }
 

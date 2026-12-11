@@ -167,10 +167,13 @@ play: its clock spans the pause, and so does ours.
 
 The clock is saved as two numbers, neither of which is a process cycle (those restart at 0 with the
 server, which made the duration, and any best cut from it, whatever the two counters happened to
-differ by): `inferno:elapsed-ticks`, the ticks the run had run for, written at every wave's end and
-when the run is put away, and `inferno:paused-at-ms`, the epoch millisecond it was put away at. On the
-next login the ticks spent logged out are added to them, 600 ms a tick, so the printed length is the
-whole span from the run's first wave - the 1:59:05 above, not its 21 minutes.
+differ by): `inferno:elapsed-ticks`, the ticks the run had run for, and `inferno:paused-at-ms`, the
+epoch millisecond they were counted at, both written together at every wave's end and when the run is
+put away. On the next login the ticks spent logged out are added to them, 600 ms a tick, so the printed
+length is the whole span from the run's first wave - the 1:59:05 above, not its 21 minutes. They go
+together because a save need not come from the logout: a shutdown or a crash keeps whatever clock was
+written last, and a fresh count beside the epoch of an earlier pause would put that pause in the length
+a second time.
 
 ## The rocky supports
 

@@ -1103,6 +1103,25 @@ test('the ticks a run spent put away are counted back in, so the pause is still 
   run.leave(player);
 });
 
+test('a save outside the logout hook carries a fresh epoch, so a shutdown counts the pause once', () => {
+  // The logout hook is not the only save: a shutdown or a crash keeps whatever clock was last set, so
+  // the ticks and the epoch they were measured at are written together. Beside an epoch from an
+  // earlier pause, a fresh count would put that pause in the length a second time.
+  const saved = 100;
+  const pausedAt = Date.now() - 60_000; // a minute out: 100 ticks at 600 ms
+  const { player } = startAt(40, { [run.ATTR_ELAPSED_TICKS]: saved, [run.ATTR_PAUSED_AT_MS]: pausedAt });
+  const rewrittenAt = player.getAttribute(run.ATTR_PAUSED_AT_MS);
+  assert.ok(rewrittenAt > pausedAt, 'the epoch is this login, not the old pause');
+  const carried = { [run.ATTR_ELAPSED_TICKS]: player.getAttribute(run.ATTR_ELAPSED_TICKS),
+    [run.ATTR_PAUSED_AT_MS]: rewrittenAt };
+  run.leave(player);
+  // Restarting from those two alone is what a shutdown does; the ticks it adds are the ones since.
+  const resumed = startAt(40, carried);
+  const span = world.cycle - resumed.session.startedAt;
+  assert.ok(span >= saved + 100 && span < saved + 150, `the pause is counted once (${span}, not 300)`);
+  run.leave(resumed.player);
+});
+
 test('a fresh run starts its own clock, whatever an abandoned save left behind', () => {
   const player = new FakePlayer({ [run.ATTR_WAVE]: 3, [run.ATTR_ELAPSED_TICKS]: 5000 });
   player.moveTo(new Location(3222, 3218, 0)); // outside the arena: the stale run is dropped

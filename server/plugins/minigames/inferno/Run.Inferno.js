@@ -1284,9 +1284,16 @@ function runLogout({ player }) {
   saveRun(player, session);
 }
 
-/** Writes the ticks this run has run for, the figure resumeRun puts back in front of the next login's. */
+/**
+ * Writes the run's clock as a pair: the ticks it has run for, and the epoch they were measured at.
+ * A login puts the first in front of its own and adds the ticks between the two, 600 ms a tick
+ * (resumeRun). Both are written together because a save need not come from the logout hook - a
+ * shutdown or a crash keeps whatever was set last - and a fresh count beside an old epoch would put
+ * the same paused time in the run's length twice.
+ */
 function saveClock(player, session) {
   player.setAttribute(ATTR_ELAPSED_TICKS, Math.max(0, cycle() - session.startedAt));
+  player.setAttribute(ATTR_PAUSED_AT_MS, Date.now());
 }
 
 /** Keeps the run on the player and takes the arena down, without paying it out. */
@@ -1295,7 +1302,6 @@ function saveRun(player, session) {
   player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 0);
   player.setAttribute(ATTR_SUPPORTS, savedSupports(session));
   saveClock(player, session);
-  player.setAttribute(ATTR_PAUSED_AT_MS, Date.now());
   if (session.zuk) zuk.closeHud(player);
   session.area.leave(player, false);
   if (player.getArea() === session.area) player.setArea(null);

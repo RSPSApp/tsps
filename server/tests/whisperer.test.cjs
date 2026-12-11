@@ -1926,6 +1926,19 @@ function recordingFixture() {
     f.player.getPacketSender=()=>sender;
     return Object.assign(f,{messages,typed,sounds,graphics,objects,projectiles});
 }
+test('capture 3285: the seeds are sent as centrepiece locs (shape 10) in both realms, the only shape their types draw', () => {
+    const f=fixture(), shapes=[];
+    const sender=new Proxy({}, {get:(_,name)=>(...args)=>{
+        if(name==='sendObject')shapes.push([args[0].getId(),args[0].getType(),args[0].getFace()]);
+        return sender;}});
+    f.player.getPacketSender=()=>sender;
+    startSpecial(f.fight,'seeds');
+    f.fight.setShadow(true);
+    const ids=Common.data.objects;
+    const seeds=shapes.filter(([id])=>[ids.seedReal,ids.seedLight,ids.seedDark].includes(id));
+    assert.ok(seeds.some(([id])=>id===ids.seedReal)&&seeds.some(([id])=>id!==ids.seedReal));
+    assert.deepEqual([...new Set(seeds.map(([,type,face])=>`${type}/${face}`))],['10/0']);
+});
 test('capture 3281: special announcements go with the appearance and the pulse follows at the recorded tick', () => {
     for (const [kind, pulse] of [['seeds',6],['screech',5],['souls',3]]) {
         const f=recordingFixture();

@@ -121,7 +121,9 @@ function render(fight) {
       if (!seed.active)
         continue;
       const id = fight.shadow ? (seed.light ? Common.data.objects.seedLight : Common.data.objects.seedDark) : Common.data.objects.seedReal;
-      seed.object = new Common.core.GameObject(id, new Common.core.Location(seed.x, seed.y, 0), 22, 0, fight.session.area);
+      // Capture 3285: every seed is a centrepiece (shape 10). Their loc types carry no shape list,
+      // so the client draws them as nothing at any other shape.
+      seed.object = new Common.core.GameObject(id, new Common.core.Location(seed.x, seed.y, 0), 10, 0, fight.session.area);
       fight.player.getPacketSender().sendObject(seed.object);
     }
   if (special.kind === 'screech')

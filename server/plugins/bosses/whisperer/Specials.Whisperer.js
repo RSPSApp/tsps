@@ -324,7 +324,8 @@ function process(fight) {
   const animate = id => fight.boss.performAnimation(new Common.core.Animation(id));
   if (special.age === 1) {
     const [x, y] = centre(fight);
-    fight.boss.moveTo(new Common.core.Location(x, special.kind === 'screech' ? Common.data.specials.screechY : y, 0));
+    // Capture 3285: a telejump, so it stays in view; a plain moveTo hides it for a tick.
+    fight.boss.telejump(new Common.core.Location(x, special.kind === 'screech' ? Common.data.specials.screechY : y, 0));
     animate(special.kind === 'souls' ? Common.data.animations.souls : Common.data.animations.appear);
     // Capture 3281: the announcement goes with the appearance, a tick after the teleport.
     fight.player.sendMessage(Common.data.messages[special.kind]);

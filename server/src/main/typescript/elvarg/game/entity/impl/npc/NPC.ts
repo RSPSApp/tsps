@@ -1080,9 +1080,14 @@ export class NPC extends Mobile {
      * Moves the NPC to `destination` at once, staying in view, as OSRS's NPC telejump does: clients
      * see it snap there in place, its animation carrying on, rather than vanish for a tick and
      * come back (a plain moveTo) or glide (exactMove).
+     *
+     * A step it took earlier in the tick is dropped: the sync encodes a walk or run direction ahead
+     * of a changed tile, so it would send a one-tile step and leave clients showing it where it was.
      */
     public telejump(destination: Location): NPC {
         this.moveTo(destination);
+        this.setWalkingDirection(Direction.NONE);
+        this.setRunningDirection(Direction.NONE);
         this.telejumped = true;
         return this;
     }

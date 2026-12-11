@@ -104,6 +104,7 @@ function available(player, itemId) {
 
 
 const LIST_SCRIPT = 226; // lost_property_init
+const MAINMODAL_OPEN_SCRIPT = 2524;
 const ITEMS_ENUM = 767;
 const PRICES_ENUM = 768;
 const ENTRY_COUNT = 52; // lost_property_init draws entries 0-51
@@ -150,6 +151,7 @@ function open(player, picked = -1) {
   if (!player || player.getHitpoints?.() <= 0) return;
   const { group, list } = cache();
   const sender = player.getPacketSender();
+  sender.sendInterfaceScript(MAINMODAL_OPEN_SCRIPT, [-1, -1]); // toplevel_mainmodal_open, before every open
   sender.sendInterface(group);
   sender.sendInterfaceFlagsRange(list, 0, 99, LIST_EVENTS);
   sender.sendClientScript(LIST_SCRIPT, ...masks(player), picked);
@@ -160,6 +162,23 @@ function trade(event) {
   if (event.npcId !== core.NpcIdentifiers.PERDU && event.npcId !== core.NpcIdentifiers.CHRIS) return false;
   open(player);
   return true;
+}
+
+/**
+ * Talk-to's "Show me what you've found/got." ends in the transcript's open_shop step. Live opens
+ * the list as the player's line is continued (rsprox 3178 t6636); here it opens the
+ * tick after, once the dialogue has closed the chatbox.
+ */
+function fromDialogue(request) {
+  if (request.action !== "open_shop" || request.target !== "Lost Property shop") return;
+  request.handled = true;
+  request.end = true;
+  const { player } = request;
+  const { Task, TaskManager } = core;
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1); }
+    execute() { this.stop(); open(player); }
+  })());
 }
 
 function listOpen(player) {
@@ -190,7 +209,8 @@ function click(event) {
   player.getPacketSender().sendInterfaceRemoval();
   pluginApi.sendMultiChatboxPrompt(player, "Select an option",
     ...rows.flatMap((row) => [row.label ?? itemName(row.id), () => choose(player, entry, row)]),
-    "Cancel", () => {});
+    // rsprox 3178 t10447-10448: Cancel reopens the list with the entry picked.
+    "Cancel", () => open(player, entry.index));
 }
 
 function itemName(id) {
@@ -207,13 +227,14 @@ function choose(player, entry, row) {
         player.setAttribute(NO_WARNING_ATTRIBUTE, true);
         amount(player, entry, row);
       },
-      "Don't buy any more.", () => {});
+      // Ours (not recorded): as Cancel on the choice menu, the list comes back.
+      "Don't buy any more.", () => open(player, entry.index));
     return;
   }
   amount(player, entry, row);
 }
 
-/** The god capes ask how many (rsprox 3178 t9654); everything else sells one. */
+/** The god capes and Ava's devices ask how many (rsprox 3178 t9654, t11457); everything else sells one. */
 function amount(player, entry, row) {
   if (row.quantity !== true) {
     buy(player, entry, row, 1);
@@ -285,6 +306,7 @@ module.exports = {
     api.persistAttribute(NO_WARNING_ATTRIBUTE, false);
     api.onNpcsInteraction(["Perdu", "Chris"], { Trade: trade });
     api.onInterfaceActionClick(click);
+    api.onCustomEvent("npc-dialogue:action", fromDialogue);
   },
-  _test: { available, rowsByItem, claimedTier, masks, open, trade, setApi(value) { pluginApi = value; core = value.core; rows = null; ids = null; } },
+  _test: { available, rowsByItem, claimedTier, masks, open, trade, fromDialogue, setApi(value) { pluginApi = value; core = value.core; rows = null; ids = null; } },
 };

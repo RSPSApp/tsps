@@ -65,6 +65,8 @@ function createPlayer(coins = 1_000_000) {
   sender.sendInterfaceFlagsRange = (...args) => { log.flags.push(args); return flags(...args); };
   const script = sender.sendClientScript.bind(sender);
   sender.sendClientScript = (id, ...args) => { log.scripts.push([id, ...args]); return script(id, ...args); };
+  const interfaceScript = sender.sendInterfaceScript.bind(sender);
+  sender.sendInterfaceScript = (id, args) => { log.scripts.push([id, ...(args ?? [])]); return interfaceScript(id, args); };
   sender.sendCreationMenu = (menu) => { log.menus.push(menu); p.setCreationMenu?.(menu); return sender; };
   if (coins > 0) p.getInventory().add(new core.Item(I.COINS, coins));
   return { p, log };
@@ -96,6 +98,7 @@ test("Trade opens interface 557 with Buy/Examine on the list and lost_property_i
   const { p, log } = createPlayer();
   trade(p);
   assert.deepEqual(log.interfaces, [GROUP]);
+  assert.deepEqual(log.scripts.map(([id]) => id), [2524, 226], "toplevel_mainmodal_open first (rsprox 1000372 t5822)");
   assert.equal(p.getInterfaceId(), GROUP);
   assert.deepEqual(log.flags[0], [LIST, 0, 99, (1 << 1) | (1 << 10)]);
   // A new account: only the Chronicle, which has no unlock.
@@ -169,8 +172,8 @@ test("the god cape entry asks which god, then how many", () => {
   assert.deepEqual(lastList(log).picked, 1);
 });
 
-test("Ava's device offers only the unlocked devices", () => {
-  const { p } = createPlayer();
+test("Ava's device offers only the unlocked devices, then asks how many", () => {
+  const { p, log } = createPlayer();
   state.quests.add("Animal Magnetism");
   trade(p);
   click(p, 46);
@@ -180,6 +183,46 @@ test("Ava's device offers only the unlocked devices", () => {
   click(p, 46);
   // rsprox 3178 t11359: "Ava's Attractor|Ava's Accumulator|Cancel".
   assert.deepEqual(prompts[1].labels, ["Ava's Attractor", "Ava's Accumulator", "Cancel"]);
+  // t11456-11459: the accumulator asks "How many would you like?", then the list comes back picked.
+  prompts[1].callbacks[1]();
+  assert.equal(log.menus.length, 1);
+  assert.equal(log.menus[0].getTitle(), "How many would you like?");
+  log.menus[0].execute(I.AVAS_ACCUMULATOR, 1);
+  assert.equal(p.getInventory().getAmount(I.AVAS_ACCUMULATOR), 1);
+  assert.equal(lastList(log).picked, 46);
+});
+
+test("Cancel on the choice menu reopens the list with the entry picked", () => {
+  const { p, log } = createPlayer();
+  state.capes = true;
+  trade(p);
+  click(p, 1);
+  prompts[0].callbacks[3]();
+  // rsprox 3178 t10448: toplevel_mainmodal_open, 557, lost_property_init picked 1.
+  assert.equal(p.getInterfaceId(), GROUP);
+  assert.deepEqual(log.scripts.slice(-2).map(([id]) => id), [2524, 226]);
+  assert.equal(lastList(log).picked, 1);
+  assert.equal(p.getInventory().getAmount(I.SARADOMIN_CAPE), 0);
+});
+
+test("Talk-to's \"Show me what you've found.\" opens the list once the chatbox has closed", () => {
+  for (const npcId of [core.NpcIdentifiers.PERDU, core.NpcIdentifiers.CHRIS]) {
+    const { p, log } = createPlayer();
+    const submitted = [];
+    const submit = core.TaskManager.submit;
+    core.TaskManager.submit = (task) => submitted.push(task);
+    try {
+      const request = { player: p, npcId, action: "open_shop", target: "Lost Property shop", handled: false, end: false };
+      PluginManager.emitCustomEvent("npc-dialogue:action", request);
+      assert.ok(request.handled && request.end, "the dialogue stops there");
+      assert.equal(submitted.length, 1);
+      submitted[0].execute();
+    } finally {
+      core.TaskManager.submit = submit;
+    }
+    assert.equal(p.getInterfaceId(), GROUP);
+    assert.deepEqual(lastList(log), { entries: [47], picked: -1 });
+  }
 });
 
 test("an owned multiple asks first; \"don't ask me again\" sticks", () => {

@@ -51,14 +51,17 @@ shops share his Trade with no Default, so his Trade still opens nothing.
   have space to take that."
 - The god cape, imbued god cape and Ava's device entries close the list for a "Select an option"
   menu of the unlocked items ("Saradomin|Zamorak|Guthix|Cancel", "Ava's Attractor|Ava's
-  Accumulator|Cancel"); the god capes then ask "How many would you like?" (skillmulti mode 20,
-  up to 28).
+  Accumulator|Cancel"); the god capes and Ava's devices then ask "How many would you like?"
+  (skillmulti mode 20, up to 28). Cancel reopens the list with the entry picked.
+- Talk-to's "Show me what you've found." (Perdu) / "Show me what you've got." (Chris) opens the
+  same list, the tick after the player's line is continued (live: the same tick).
 - An owned exception item asks "You already own this item." with "Buy more for <n> coins.",
   "Buy more, and don't ask me again." (remembered) and "Don't buy any more."
 - The diary entries sell the highest claimed tier of their diary's reward.
 
 Ours: which refusal comes first when the player has neither room nor coins (space is checked
-first); the imbued capes' and the assembler's menu labels follow the captured ones. Not done:
+first); the imbued capes' and the assembler's menu labels follow the captured ones, and the
+assembler and imbued capes sell one at a time; "Don't buy any more." reopens the list as Cancel does. Not done:
 items stored in the player-owned house counting as owned.
 
 ## Events

@@ -48,7 +48,6 @@ function tileFactsOf(player) {
     inWilderness: pvpArea && !safe,
     pvpOverlay: needsPvpOverlay(tile),
     level: Wilderness.levelAt(tile.x, tile.y),
-    multiIcon: Wilderness.isMulti(tile.x, tile.y, tile.getZ()) ? 1 : 0,
   };
   tileFacts.set(player, facts);
   return facts;
@@ -311,7 +310,9 @@ function syncWildernessState(player, inWilderness) {
 
 function syncPvpLayout(player, facts, force = false) {
   // Packed rather than a string: this runs every tick for everyone standing in the Wilderness.
-  const state = (facts.level << 16) | (combatLevelOf(player) << 1) | facts.multiIcon;
+  // Script 386 places the level block by the multi icon, which AreaManager sets before this runs
+  // (including a cave's own multi flag), so the layout follows the icon the client already has.
+  const state = (facts.level << 16) | (combatLevelOf(player) << 1) | (player.getMultiIcon() & 1);
   if (!force && lastPvpLayoutState.get(player) === state) {
     return;
   }

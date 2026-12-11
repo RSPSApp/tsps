@@ -30,6 +30,27 @@ function walker(t, location) {
   return { player, sent };
 }
 
+/** Registers a test area; the lookup index keys on area and boundary counts, so it is reset. */
+function addArea(t, area) {
+  AreaManager.areas.push(area);
+  AreaManager.areaSearchIndex = null;
+  t.after(() => { AreaManager.areas.splice(AreaManager.areas.indexOf(area), 1); AreaManager.areaSearchIndex = null; });
+}
+
+/** The Wilderness plugin's area rules, as its areas run them. */
+let rulesOnce = null;
+function wildernessRules() {
+  if (rulesOnce) return rulesOnce;
+  const handlers = {};
+  WildernessPlugin.register(new Proxy({ core: PluginManager.getCoreApi(),
+    emitCustomEvent() {}, getPluginConfig: () => ({}), getTaskManager: () => ({ submit() {} }),
+    onCustomEvent: (name, handler) => { handlers[name] = handler; } },
+  { get: (target, key) => target[key] ?? (() => undefined) }));
+  const request = { rules: null };
+  handlers['wilderness:rules'](request);
+  return (rulesOnce = request.rules);
+}
+
 /** One game cycle's step: the move's own sync, then the area tick. */
 function step(player, x, y, z = 0) {
   player.setLocation(new Location(x, y, z));
@@ -54,22 +75,41 @@ test('a multi-combat area on Wilderness ground outside the mapped zones keeps th
   const [x, y] = [3100, 3530];
   assert.equal(Wilderness.isInLocation(new Location(x, y, 0)), true);
   assert.equal(Wilderness.isMulti(x, y), false);
-  const handlers = {};
-  WildernessPlugin.register(new Proxy({ core: PluginManager.getCoreApi(),
-    emitCustomEvent() {}, getPluginConfig: () => ({}), getTaskManager: () => ({ submit() {} }),
-    onCustomEvent: (name, handler) => { handlers[name] = handler; } },
-  { get: (target, key) => target[key] ?? (() => undefined) }));
-  const request = { rules: null };
-  handlers['wilderness:rules'](request);
+  const rules = wildernessRules();
   class Cave extends Area {
     isMulti() { return true; }
-    process(mobile) { request.rules.process(mobile); }
+    process(mobile) { rules.process(mobile); }
   }
   const cave = new Cave([new Boundary(x - 10, x + 10, y - 5, y + 5, 0)]);
-  AreaManager.areas.push(cave);
-  t.after(() => AreaManager.areas.splice(AreaManager.areas.indexOf(cave), 1));
+  addArea(t, cave);
   const { player, sent } = walker(t, new Location(x, y, 0));
   for (let i = 0; i < 5; i++) step(player, x + i, y);
   assert.equal(player.getArea(), cave);
   assert.deepEqual(sent, [1]);
+});
+
+test('crossing a Wilderness multi border sends the icon before the PvP layout script that reads it', (t) => {
+  // Script 386 places the level block by varbit 4605; live sends the varbit first on that tick.
+  const y = 3530;
+  assert.equal(Wilderness.levelAt(3135, y), Wilderness.levelAt(3136, y), 'the same level either side');
+  assert.equal(Wilderness.isMulti(3135, y), false);
+  assert.equal(Wilderness.isMulti(3136, y), true);
+  const rules = wildernessRules();
+  class Wild extends Area { process(mobile) { rules.process(mobile); } }
+  const wild = new Wild([new Boundary(3115, 3155, 3525, 3535, 0)]);
+  addArea(t, wild);
+  const { player } = walker(t, new Location(3132, y, 0));
+  const log = [];
+  const sender = player.getPacketSender();
+  t.mock.method(sender, 'sendMultiIcon', function (value) { log.push(`multi=${value}`); return this; });
+  t.mock.method(sender, 'sendClientScript', function (id) { log.push(`script${id}`); return this; });
+  for (let x = 3132; x <= 3135; x++) step(player, x, y);
+  assert.equal(player.getArea(), wild);
+  log.length = 0;
+  step(player, 3136, y);
+  assert.deepEqual(log.filter((e) => e === 'multi=1' || e === 'script386'), ['multi=1', 'script386']);
+  log.length = 0;
+  step(player, 3135, y);
+  assert.deepEqual(log.filter((e) => e === 'multi=0' || e === 'script386'), ['multi=0', 'script386'],
+    'walking back out lays it out again for the icon going off');
 });

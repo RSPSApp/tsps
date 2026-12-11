@@ -100,7 +100,7 @@ test("no protection prayer: the hit lands without the line", (t) => {
   assert.ok(!messages.includes(MESSAGE));
 });
 
-test("a successful hit drains one random stat other than Hitpoints by 1-4; a 0 does not", (t) => {
+test("a successful hit drains one random stat other than Hitpoints by 1-4", (t) => {
   for (let i = 0; i < 40; i++) {
     const { p } = player(t, null);
     struck(t, p, GWD_GORAK, 5);
@@ -113,10 +113,25 @@ test("a successful hit drains one random stat other than Hitpoints by 1-4; a 0 d
     assert.ok(drop >= 1 && drop <= 4, `drained by ${drop}`);
     t.mock.restoreAll();
   }
+});
+
+test("an accurate hit of 0 is still successful: the line and a drain (rsprox 801 t5328)", (t) => {
   const { p, messages } = player(t, "PROTECT_FROM_MELEE");
-  assert.equal(struck(t, p, GWD_GORAK, 0), 0);
-  assert.equal(drained(p).length, 0, "a 0 drains nothing");
-  assert.ok(!messages.includes(MESSAGE), "a 0 gets no line");
+  const npc = new NPC(GWD_GORAK, new core.Location(2865, 5260, 2));
+  // The engine's fixed-damage path marks a 0 inaccurate, so the hook gets the accurate 0 directly.
+  Goraks._test.hitResolved({ attacker: npc, target: p, hit: { isAccurate: () => true, getTotalDamage: () => 0 } });
+  assert.ok(messages.includes(MESSAGE), "an accurate 0 gets the line");
+  const prayerDrop = p.getSkillManager().getCurrentLevel(core.Skill.PRAYER) < 99 ? 1 : 0;
+  assert.equal(drained(p).length + prayerDrop, 1, "and a drain");
+});
+
+test("an inaccurate hit is not successful: no line, no drain", (t) => {
+  const { p, messages } = player(t, "PROTECT_FROM_MELEE");
+  const npc = new NPC(GWD_GORAK, new core.Location(2865, 5260, 2));
+  Goraks._test.hitResolved({ attacker: npc, target: p, hit: { isAccurate: () => false, getTotalDamage: () => 0 } });
+  assert.ok(!messages.includes(MESSAGE));
+  assert.equal(drained(p).length, 0);
+  assert.equal(p.getSkillManager().getCurrentLevel(core.Skill.PRAYER), 99);
 });
 
 test("the drain covers every non-Hitpoints stat and never goes below 0", (t) => {

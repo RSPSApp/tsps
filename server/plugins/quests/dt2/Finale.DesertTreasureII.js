@@ -1023,7 +1023,22 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   /** Lamps the bandit still holds for the player: neither used nor in the pack (they can't be banked). */
   function lampsOwed(p) {
     if (dt2.quest().isComplete?.(p) !== true) return 0;
-    return Math.max(0, REWARD_LAMPS - lampsUsed(p) - p.getInventory().getAmount(I.ANCIENT_LAMP));
+    return Math.max(0, REWARD_LAMPS - lampsUsed(p) - p.getInventory().getAmount(I.ANCIENT_LAMP) - bankedLamps(p));
+  }
+  /** Lamps banked before banking them was refused (older saves) are held, not owed. */
+  function bankedLamps(p) {
+    const banks = p.getBanks?.() ?? [];
+    let total = 0;
+    banks.forEach((bank, tab) => {
+      if (tab !== core.Bank?.BANK_SEARCH_TAB_INDEX) total += Number(bank?.getAmount?.(I.ANCIENT_LAMP) ?? 0);
+    });
+    return total;
+  }
+  // Wiki (Ancient lamp): "Bankable: No". Banking one would let the bandit count it as owed.
+  function preventBankingLamps(event) {
+    if (event.item?.getId?.() !== I.ANCIENT_LAMP) return;
+    event.allow = false;
+    event.player?.sendMessage?.("The lamp cannot be placed in the bank.");
   }
   const isBandit = (npcId) => npcId === N.MYSTERIOUS_BANDIT || npcId === BANDIT_MULTINPC;
   /** His first talk until its menu has opened once, then the standard one ("historical" predates his shop). */
@@ -1168,6 +1183,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   api.onNpcInteraction(BANDIT_PAGE, { Trade: tradeBandit });
   api.onNpcBeforeDeath(figureBeforeDeath);
   api.onGroundItemPickup(medallionPickup);
+  api.onCanBankItem(preventBankingLamps);
   api.registerArea(new StaticChamberArea([new core.Boundary(3264, 3319, 6400, 6463, 0)]));
 
   /** Completion had no room for the ring of shadows: the Mysterious Bandit hands it over later. */

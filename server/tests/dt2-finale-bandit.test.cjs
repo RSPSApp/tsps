@@ -24,7 +24,7 @@ before(async () => {
 
 /** The finale unit with its hooks recorded, and a quest whose completion the test sets. */
 function finale() {
-  const hooks = { variant: [], condition: [], events: new Map(), areas: [] };
+  const hooks = { variant: [], condition: [], events: new Map(), areas: [], bank: [] };
   const api = new Proxy({
     core,
     persistAttribute() {},
@@ -32,6 +32,7 @@ function finale() {
     onNpcDialogueCondition: (fn) => hooks.condition.push(fn),
     onCustomEvent(name, fn) { if (!hooks.events.has(name)) hooks.events.set(name, []); hooks.events.get(name).push(fn); },
     registerArea: (area) => hooks.areas.push(area),
+    onCanBankItem: (fn) => hooks.bank.push(fn),
   }, { get: (target, key) => target[key] ?? (() => {}) });
   const state = { complete: true };
   const attrs = Object.fromEntries(["FINAL_CELL_ACTIVE", "FINAL_CELL_OPEN", "FINAL_CELL_GEAR", "FINAL_CELL_CHEST",
@@ -101,6 +102,24 @@ test("lamps not used and not held are owed, and he hands them over", () => {
   const legacy = player();
   legacy.setAttribute(f.attrs.REWARD_LAMP_USED, true);
   assert.equal(f.condition(legacy, "UUYlO3"), false);
+});
+
+test("banked lamps are held, not owed, and the lamp can't be banked (Wiki: Bankable: No)", () => {
+  const f = finale();
+  const p = player();
+  p.getBank(0).add(new core.Item(core.ItemIdentifiers.ANCIENT_LAMP, 3), false);
+  assert.equal(f.condition(p, "czT0FW"), false, "three banked lamps leave none owed");
+  f.emit("npc-dialogue:action", { player: p, npcId: BANDIT, stepId: "9A4bvb" });
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.ANCIENT_LAMP), 0);
+  const messages = [];
+  p.sendMessage = (text) => messages.push(text);
+  const event = { player: p, item: new core.Item(core.ItemIdentifiers.ANCIENT_LAMP, 1), allow: true };
+  f.hooks.bank.forEach((fn) => fn(event));
+  assert.equal(event.allow, false);
+  assert.deepEqual(messages, ["The lamp cannot be placed in the bank."]);
+  const other = { player: p, item: new core.Item(core.ItemIdentifiers.LOGS, 1), allow: true };
+  f.hooks.bank.forEach((fn) => fn(other));
+  assert.equal(other.allow, true);
 });
 
 test("'Azzanadra offered me a ring...' shows only when completion had no room for the ring, and he hands it over", () => {

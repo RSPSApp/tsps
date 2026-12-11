@@ -411,21 +411,23 @@ test('a shop version named after a quest opens once its quest state matches (#83
   assert.equal(pick(babaYaga), babaYaga[0]);
 });
 
-test('DT2 medallions cannot be banked while ordinary items remain bankable', () => {
+test('DT2 medallions and reward lamps cannot be banked while ordinary items remain bankable', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
-  assert.equal(handlers.canBankItem.length, 1);
+  // The medallions here, the reward lamps in dt2/Finale (Wiki: Ancient lamp, "Bankable: No").
+  assert.equal(handlers.canBankItem.length, 2);
+  const bank = event => handlers.canBankItem.forEach(handler => handler(event));
   const ids = api.core.ItemIdentifiers;
   const player = { messages: [], sendMessage(message) { this.messages.push(message); } };
-  for (const id of [ids.VARDORVIS_MEDALLION, ids.PERSERIYAS_MEDALLION, ids.SUCELLUS_MEDALLION, ids.WHISPERERS_MEDALLION]) {
+  for (const id of [ids.VARDORVIS_MEDALLION, ids.PERSERIYAS_MEDALLION, ids.SUCELLUS_MEDALLION, ids.WHISPERERS_MEDALLION, ids.ANCIENT_LAMP]) {
     const event = { player, item: new api.core.Item(id), allow: null };
-    handlers.canBankItem[0](event);
-    assert.equal(event.allow, false, `medallion ${id} should remain outside the bank`);
+    bank(event);
+    assert.equal(event.allow, false, `item ${id} should remain outside the bank`);
   }
   const rune = { player, item: new api.core.Item(ids.AIR_RUNE), allow: null };
-  handlers.canBankItem[0](rune);
+  bank(rune);
   assert.equal(rune.allow, null, 'ordinary items keep the normal bank policy');
-  assert.equal(player.messages.length, 4);
+  assert.equal(player.messages.length, 5);
 });
 
 test('completed Desert Treasure I players can ask Rasolo for a replacement Ring of Visibility', () => {

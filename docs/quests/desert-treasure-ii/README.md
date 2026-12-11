@@ -58,6 +58,9 @@ From 1703 and Quest Helper (`DesertTreasureII.java:518-521`). Ids are rev 241's.
 
 Newest first.
 
+- **fixed** (2026-12-11, review of #7681) Reward lamps could be banked, and banked ones counted
+  as owed, so the Mysterious Bandit handed out more lamps with each talk. The lamp is now refused
+  by the bank (Wiki, Ancient lamp: "Bankable: No"), and lamps already banked count as held.
 - **fixed** (2026-12-10) Opening: the war room opens again after the opening and the quest
   (3229 [1796-2213]) with the crate's and altar's post-quest lines; Smith 10, Terry 12 and
   Banikan 16/18 move on the lines live sends them with, not as the talk starts; a golem name

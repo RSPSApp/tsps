@@ -56,8 +56,10 @@ function hasSpareBolt(player) {
   const fromPlugin = core.PluginManager.checkRangedAmmo(player, 2, true);
   if (fromPlugin != null) return fromPlugin;
   const ammo = player.getEquipment().get(core.Equipment.AMMUNITION_SLOT);
-  const fired = player.getCombat().getAmmunition?.()?.getItemId?.() ?? -1;
-  return !!ammo && fired > 0 && ammo.getId() === fired && ammo.getAmount() >= 2;
+  // Compared as Ammunition entries: poisoned bolts ((p), (p+), (p++)) resolve to their base entry.
+  const fired = player.getCombat().getAmmunition?.();
+  if (!ammo || !fired || !(ammo.getId() > 0)) return false;
+  return core.Ammunition.getForItem(ammo.getId()) === fired && ammo.getAmount() >= 2;
 }
 
 /** Whether `hit` is a crossbow shot of a hopper wearer's ordinary attack that may fire a second one. */

@@ -199,3 +199,11 @@ test("the second shot's bolt drops where ranged:ammo-drop-location says", (t) =>
   assert.equal(drops.length, 1);
   assert.ok(drops[0].getX() === 3201 && drops[0].getY() === 3200, `dropped at ${drops[0]}`);
 });
+
+test("poisoned bolts fire the second shot too (they resolve to their base ammunition)", (t) => {
+  for (const boltId of [I.RUNITE_BOLTS_P_, I.RUNITE_BOLTS_P_PLUS_, I.RUNITE_BOLTS_P_PLUS_PLUS_]) {
+    const p = archer(t, { boltId });
+    assert.equal(shoot(t, p, giant(), 0.1).queued.length, 1, `bolt ${boltId}`);
+    assert.equal(bolts(p), 99);
+  }
+});

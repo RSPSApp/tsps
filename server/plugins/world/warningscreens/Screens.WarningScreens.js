@@ -7,7 +7,8 @@
  *   the showing up to 6. From then on it shows its "Don't ask me this again" checkbox, which toggles
  *   it off (7) and back (6) while it is open;
  * - a question's Yes (17) closes it and runs `proceed()`; No (18), Close (12) or closing it any
- *   other way (walking off) runs `stayOut(how)`, `how` "no", "close" or "closed";
+ *   other way (walking off) runs `stayOut(how)`, `how` "no", "close" or "closed" (question screens;
+ *   the pause-button screen 475 calls `stayOut()` with no argument);
  * - the two notices (Icy Path Area, Death Plateau) only inform: they open and `proceed()` runs;
  * - `texts` ({ component: text }) rewrites the screen's lines once it is open, as live does with
  *   if_settext where one screen serves several entrances (the mole hill's 568:14/17/18).

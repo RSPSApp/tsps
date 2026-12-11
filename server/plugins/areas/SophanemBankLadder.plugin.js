@@ -6,7 +6,7 @@
  * (cws_warning_2, interface 562), then the Bank Guard's "Be careful down there!", then the climb.
  * docs/sophanem-bank-ladder.md has the captured timeline.
  *
- * rsprox captures (rsprox.net 3015, rev 231; 1757, rev 227; 331, rev 230):
+ * rsprox captures (rsprox.net 3015, rev 231; 1757, rev 227, Leagues V; 331, rev 230):
  * - The screen's question (562:14) and answers (562:17, 18) depend on what the player carries:
  *   - a light source and a tinderbox: the cache's own text, nothing rewritten (3015 tick 512);
  *   - a light source, no tinderbox: the tinderbox question (1757 tick 19860);

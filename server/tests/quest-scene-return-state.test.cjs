@@ -828,6 +828,18 @@ for (const [name, dock] of Object.entries(GIANT_DWARF_DOCKS)) {
       });
     }
   }
+  test(`Giant Dwarf: ${name} death during the ride is not ferried`, async t => {
+    const { f, npc } = giantDwarfBoatman(t, dock, 50);
+    const messages = [], send = f.player.sendMessage.bind(f.player);
+    t.mock.method(f.player, "sendMessage", message => { messages.push(message); return send(message); });
+    await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 3 }]);
+    tick(f);
+    f.player.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0, false);
+    f.player.appendDeath();
+    ticks(f, 10);
+    assert.ok(!messages.includes(dock.message), "a death mid-ride takes no ferry");
+    assert.notDeepEqual(giantDwarfPosition(f), dock.arrival);
+  });
   test(`Giant Dwarf: ${name} declined return stays at its dock`, async t => {
     const { f, npc } = giantDwarfBoatman(t, dock, 5);
     const before = giantDwarfState(f);

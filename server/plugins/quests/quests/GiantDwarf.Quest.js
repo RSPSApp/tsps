@@ -1819,7 +1819,8 @@ module.exports = function registerGiantDwarfQuest(api) {
     fade(player, true);
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_BUSY_TICKS, () => here() && sender.sendVarbit(BUSY_VARBIT, 1)));
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_MOVE_TICKS, () => {
-      if (!here()) return;
+      // A death or teleport that took its own hold ends the ride where the player is.
+      if (!here() || mq.getBlockMovementGeneration() !== hold) return;
       player.sendMessage(message);
       player.moveTo(destination.clone());
     }));

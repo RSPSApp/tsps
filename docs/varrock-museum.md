@@ -168,6 +168,10 @@ The painting (loc 24620, "Painting", option Study) on the second floor, by the n
 - **Recorded difference:** local 1002305 has Making History reported (`vm_lathas` 1) and still
   shows the short text. The Wiki notes the display's text was updated at an unknown date and
   calls the post-Making History text likely incorrect, but still lists it, so it is what we show.
+- Museum's Study hides `vm_timeline_map_text` on every timeline display it opens (live does for
+  the cases and the painting). The Golem's case 30 is that quest's own Study. Display 34 (world
+  map) differs live: 5 models, no spinner, and the caption shown again (1002305 tick 803); not
+  done yet.
 
 # Curator Haig Halen: Sailing salvaging relics
 

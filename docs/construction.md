@@ -409,10 +409,21 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
 - **Traps** (challenge mode, Agility dodges) and oubliette floors hurt guests; damage the Wiki
   doesn't give is ours.
 - **Treasure chests** hold the owner's coins up to the chest's limit, added every 5 minutes;
-  guests take them in challenge mode once the guardian is dead.
+  guests take them in challenge mode once the guardian is dead. From the user's rsprox capture
+  (local rec 1001168, rev 230): a guest outside challenge mode reads "Guests can only open the
+  chest when the house is in challenge mode." (tick 58), with the guardian up "You must defeat
+  the guardian before you can open the chest." (116). A guest's Open plays human_lockedchest and
+  synth 2419 and turns the chest into its open loc (`poh_treasure_open*`) for 9 ticks; opening
+  or searching it again doesn't extend that (281-290, 291-300). With treasure, "In the chest you
+  find N coins!" comes on the click and "<name> has reached the treasure: Coins x N" on the next
+  tick (281-282; ours: every occupant reads it); an empty chest's Open or the open chest's Search
+  says "The prize chest is empty." with emote_cry on the next tick (291-296). The owner's Search
+  on an open chest answers as the owner's Open does (ours: not captured).
 - **Throne room:** thrones sit like chairs; the lever's Pull drops guests on a trapdoor floor
   into the oubliette ("The trapdoor opens!") or cages them for the owner to release, drop or
-  expel (captured menus); its second op turns challenge mode on and off (message ours).
+  expel (captured menus); its second op turns challenge mode on and off: "Challenge mode is
+  on." then "Treasure: Coins x N", and "Challenge mode has ended." (rec 1001168 ticks 115, 209,
+  242, a guest's view; ours: every occupant reads them, and no "Treasure:" line when empty).
 
 ### Mahogany Homes
 

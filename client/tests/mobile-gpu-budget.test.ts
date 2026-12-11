@@ -15,7 +15,8 @@ async function main(): Promise<void> {
     const { ConfigManager } = await import("../runelite/client/config/ConfigManager");
     const { PerformanceConfig, PerformanceMode } = await import("../game/performance/PerformanceConfig");
     const {
-        getPerformancePolicy, initPerformancePolicy, refreshPerformancePolicy,
+        computePerformancePolicy, getPerformancePolicy, initPerformancePolicy, refreshPerformancePolicy,
+        requestedMsaaSamples, webgpuSampleCount,
     } = await import("../game/performance/PerformancePolicy");
     const { getCanvasResolutionScale } = await import("../render/render/quality");
 
@@ -78,10 +79,26 @@ async function main(): Promise<void> {
 
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);
     refreshPerformancePolicy();
-    assert.equal(getPerformancePolicy().fpsLimit, 240);
-    assert.equal(getPerformancePolicy().sceneMsaaSamples, 4);
-    assert.equal(getPerformancePolicy().workerCount, 1, "High on a phone still caps workers at 1");
-    assert.equal(getPerformancePolicy().mapSquareCacheLimit, 64);
+    const handheldHigh = getPerformancePolicy();
+    assert.equal(handheldHigh.fpsLimit, 240);
+    assert.equal(handheldHigh.sceneMsaaSamples, 0, "High on a phone caps preset MSAA off");
+    assert.equal(requestedMsaaSamples(undefined, handheldHigh.sceneMsaaSamples > 0, handheldHigh.sceneMsaaSamples), 0,
+        "WebGL resolves the handheld High preset to no MSAA");
+    assert.equal(webgpuSampleCount(undefined, handheldHigh.sceneMsaaSamples), 1,
+        "WebGPU resolves the handheld High preset to a single sample");
+    assert.equal(requestedMsaaSamples(4, handheldHigh.sceneMsaaSamples > 0, handheldHigh.sceneMsaaSamples), 4,
+        "an explicit GPU MSAA choice is still left alone on a handheld");
+    assert.equal(handheldHigh.workerCount, 1, "High on a phone still caps workers at 1");
+    assert.equal(handheldHigh.mapSquareCacheLimit, 64);
+    const desktopHigh = computePerformancePolicy(config, { facts: {
+        handheld: false, ios: false, phone: false, coarsePointer: false,
+        cores: 8, coresKnown: true, deviceMemoryGb: 8, signature: "desktop-high-msaa",
+    }, probe: false });
+    assert.equal(desktopHigh.sceneMsaaSamples, 4, "desktop High keeps the preset's 4x MSAA");
+    assert.equal(requestedMsaaSamples(undefined, true, desktopHigh.sceneMsaaSamples), 4,
+        "WebGL keeps 4x on desktop High");
+    assert.equal(webgpuSampleCount(undefined, desktopHigh.sceneMsaaSamples), 4,
+        "WebGPU keeps 4x on desktop High");
     host.osrsClient.targetFps = 20;
     assert.equal(limit(), 20, "a phone battery cap also caps High");
 

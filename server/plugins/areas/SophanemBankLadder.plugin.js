@@ -21,6 +21,8 @@
  * guard's line and the climb follow at once.
  */
 
+const Darkness = require("../world/Darkness.plugin");
+
 const LADDER_GAMEVAL = "contact_bank_fixed_ladder_top";
 const LADDER_TILE = { x: 2800, y: 5159, z: 0 };
 const LANDING = [2166, 4409, 2];
@@ -52,7 +54,6 @@ const CLIMB_TICKS = 1;
 
 let api = null;
 let core = null;
-let Darkness = null;
 
 /** The interaction's `location` is the loc's tile as plain { x, y, z }. */
 function isLadder(objectId, location) {
@@ -123,7 +124,6 @@ module.exports = {
   register(registry) {
     api = registry;
     core = registry.core;
-    Darkness = require("../world/Darkness.plugin");
     registry.onObjectInteraction("Ladder", { "Climb-down": climbDown });
   },
   _test: { climbDown, warningTexts, NO_LIGHT_TEXTS, NO_TINDERBOX_TEXTS, LANDING, GUARD_LINE, STAY_LINE },

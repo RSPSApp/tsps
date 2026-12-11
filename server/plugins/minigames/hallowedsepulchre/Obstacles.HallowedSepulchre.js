@@ -246,7 +246,7 @@ function floor2Stone(event) {
   const tiles = stoneHops(run, row, here);
   if (here[0] !== tiles[0][0] || here[1] !== tiles[0][1]) return false;
   if (!run.act(tiles.length, { agility: true })) return true;
-  hops(run, tiles, { first: 1, spacing: 1, xp: Common.data.floor2Stones.xp * row.stones });
+  hops(run, tiles, { first: 1, spacing: 1, xp: Common.data.floor2Stones.xp });
   return true;
 }
 

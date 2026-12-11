@@ -18,7 +18,7 @@
  * The requirements are the Wiki's; once a floor is sealed they refuse.
  *
  * Timing from the player's last step A (the handler runs at A+1; rsprox 1862 checked against
- * 101743): the grapple line at A+1, the bridge's repair at A+1 and crossing at A+2, the portal's
+ * 101743): the grapple line at A+1 on the swing tile, A+3 after a step onto it, the bridge's repair at A+1 and crossing at A+2, the portal's
  * cast at A+1 and pass at A+1, and the floor 5 portal three tiles either side (101743).
  */
 const Common = require("./Common.HallowedSepulchre");
@@ -96,8 +96,22 @@ function pillarSwing(run, [x, y, z], here) {
   const side = start === ends[0] ? 1 : -1;
   const from = [middle[0] + side * PILLAR_REACH * along[0], middle[1] + side * PILLAR_REACH * along[1], z];
   const to = [middle[0] - side * PILLAR_REACH * along[0], middle[1] - side * PILLAR_REACH * along[1], z];
-  return { from, middle, to, side };
+  return { from, middle, to, side, approach: pillarApproach(run, from, [x - middle[0], y - middle[1]]) };
 }
+
+/**
+ * Where a click on a pillar walks the player: the tile in line with the clicked pillar beside the
+ * swing tile (recorded, 1862 and 101743: (2413,5869) for (2408,5869), (2283,5834) for (2288,5834)),
+ * or the swing tile itself if that one is blocked.
+ */
+function pillarApproach(run, from, [dx, dy]) {
+  const { RegionManager } = Common.core;
+  const at = run.area.at(from);
+  const open = RegionManager.canMove(at.getX(), at.getY(), at.getX() + dx, at.getY() + dy, at.getZ(), 1, 1, run.area);
+  return open ? [from[0] + dx, from[1] + dy, from[2]] : from;
+}
+
+const sameTile = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
 function pillar(event) {
   const found = Obstacles.runAt(event);
@@ -117,17 +131,30 @@ function pillar(event) {
     player.sendMessage(Common.message("noGrapple"));
     return true;
   }
-  const swing = pillarSwing(run, tile, run.area.templateOf(player.getLocation()));
+  const here = run.area.templateOf(player.getLocation());
+  const swing = pillarSwing(run, tile, here);
   if (!swing) return false;
-  if (!run.act(6, { agility: true })) return true;
   const { from, middle, to } = swing;
+  // Recorded (1862 twice, 101743 twice): arriving beside the swing tile, the player steps onto it at
+  // A+1, faces the pillar at A+2 and fires at A+3; arriving on it, the line is at A+1.
+  const lead = sameTile(here, swing.approach) && !sameTile(here, from) ? 2 : 0;
+  if (!run.act(6 + lead, { agility: true })) return true;
   const facing = Obstacles.facingOf(to[0] - from[0], to[1] - from[1]);
   player.getMovementQueue().reset();
-  // Recorded (1862, 101743): the line at A+1 facing the way across, the swing animation and its
-  // sounds the tick after, the two moves 4 and 5 ticks after the line, the landing line at +6.
-  Common.spam(player, Common.message("grappleFire"));
-  Common.face(player, Common.facingName(from, to));
-  run.schedule(1, () => {
+  if (lead) {
+    const at = run.area.at(from);
+    ObstacleRunner.run({ player, object: event.object }, [{ walk: [[at.getX(), at.getY()]], arrive: true }], { agility: true });
+    run.schedule(1, () => player.forcePositionToFace(run.area.at(tile)));
+  }
+  // The line facing the way across, the swing animation and its sounds the tick after, the two
+  // moves 4 and 5 ticks after the line, the landing line at +6.
+  const fire = () => {
+    Common.spam(player, Common.message("grappleFire"));
+    Common.face(player, Common.facingName(from, to));
+  };
+  if (lead) run.schedule(lead, fire);
+  else fire();
+  run.schedule(lead + 1, () => {
     Common.animate(player, "grapple", 6);
     Common.graphic(player, "grapple", 82, 6);
     Common.sound(player, "grappleFire");
@@ -138,9 +165,9 @@ function pillar(event) {
       player.getPacketSender().sendObjectAnimation(grapple.object, new Common.core.Animation(Common.seq(towards ? "pillarSwing" : "pillarSwingReverse")));
     }
   });
-  run.schedule(4, () => Obstacles.exactMove(run, from, middle, [15, 29], facing));
-  run.schedule(5, () => Obstacles.exactMove(run, middle, to, [0, 21], facing));
-  run.schedule(6, () => {
+  run.schedule(lead + 4, () => Obstacles.exactMove(run, from, middle, [15, 29], facing));
+  run.schedule(lead + 5, () => Obstacles.exactMove(run, middle, to, [0, 21], facing));
+  run.schedule(lead + 6, () => {
     Common.spam(player, Common.message("grappleSwing"));
     Common.sound(player, "grappleLand");
     crossingXp(run, "ranged", floorXp(Common.data.xp.pillar)(run));
@@ -450,7 +477,7 @@ function barrier(event) {
 function attachSkills(api) {
   const { data } = Common;
   ObstacleRunner.init(api);
-  Obstacles.registerStart(data.pillar, (run, tile, here) => pillarSwing(run, tile, here)?.from ?? null);
+  Obstacles.registerStart(data.pillar, (run, tile, here) => pillarSwing(run, tile, here)?.approach ?? null);
   // Mended or not, a bridge end and a portal frame are used from the tile before them (recorded).
   Obstacles.registerStart(data.bridge, (run, tile) => (
     stateOf(run, "hallowed_construction_state") ? bridgeCrossing(run, tile)?.from ?? null : null));

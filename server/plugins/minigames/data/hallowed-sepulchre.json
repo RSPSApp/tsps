@@ -152,7 +152,7 @@
   "stairIds": [38463, 38464, 38466, 38467, 38468, 38474],
   "_platforms": "Two hops of two tiles from the click side, 2 ticks apart (recorded). 38458 _01_west goes west, 38456 _01_east east, 38459 _02 north. The F5 stepping stones (38477) are three hops south, the last at 34 cycles.",
   "platforms": { "38458": [-1, 0], "38456": [1, 0], "38459": [0, 1], "38455": [0, 1], "38457": [0, -1] },
-  "_floor2Stones": "hallowed_floor_2_steppingstone, four stones two tiles apart. Recorded (rsprox 104062, the north layout): one click crosses the whole row from the tile before the first stone to the tile past the last, five hops of two tiles one tick apart (12/27 cycles, sound 2461), the first two ticks after arriving. XP: 10 a stone (Wiki: Platform, floor 2 upper; not recorded).",
+  "_floor2Stones": "hallowed_floor_2_steppingstone, four stones two tiles apart. Recorded (rsprox 104062, the north layout): one click crosses the whole row from the tile before the first stone to the tile past the last, five hops of two tiles one tick apart (12/27 cycles, sound 2461), the first two ticks after arriving. XP: 10 for the whole row (Wiki, Platform: \"The 4 consecutive platforms on the floor 2 will reward 10 experience when jumped across\"; not recorded).",
   "floor2Stones": { "ids": [38470], "xp": 10 },
   "returnStairs": 38461,
   "steppingStones": { "ids": [38477], "from": [2272, 5865, 0], "hops": [[2272, 5863, 27], [2272, 5862, 27], [2272, 5860, 34]] },

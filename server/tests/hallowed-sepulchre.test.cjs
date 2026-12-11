@@ -735,7 +735,7 @@ test('the grapple pillars reproduce the recorded F3 swing: 2413 -> 2408 -> 2403 
   onFloor(run, p, 3, 0, [2413, 5868, 2]);
   p.inventory.adds(24721, 1);
   const before = p.forced.length;
-  // Recorded (1862, 101743): the line at A+1 (the handler's tick), facing the way across.
+  // Recorded (101743 T24287-T24288): arriving on the swing tile, the line at A+1 (the handler's tick), facing the way across.
   click(p, 39524, 1, locOf(run, 39524, [2408, 5869, 2]));
   assert.ok(p.spam.includes('You fire your grapple at the pillar...'));
   assert.equal(p.faces.at(-1), 'west');
@@ -751,6 +751,31 @@ test('the grapple pillars reproduce the recorded F3 swing: 2413 -> 2408 -> 2403 
   ticks(1);
   assert.ok(p.spam.includes('...and swing safely to the other side.'));
   assert.equal(varbit(p, 'hallowed_ranged_xp_earned'), 1);
+  run.finish();
+});
+
+test('a pillar clicked from beside the swing tile: the step onto it at A+1, the line at A+3, the rest two ticks later (1862 T19434-T19443)', () => {
+  const p = fakePlayer();
+  const run = startRun(p);
+  onFloor(run, p, 3, 0, [2413, 5869, 2]);
+  p.inventory.adds(24721, 1);
+  const before = p.forced.length;
+  click(p, 39524, 1, locOf(run, 39524, [2408, 5869, 2]));
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2413, 5868, 2], 'A+1: onto the swing tile');
+  assert.ok(!p.spam.includes('You fire your grapple at the pillar...'));
+  ticks(1);
+  assert.ok(!p.spam.includes('You fire your grapple at the pillar...'), 'A+2: facing the pillar');
+  ticks(1);
+  assert.ok(p.spam.includes('You fire your grapple at the pillar...'), 'A+3: the line');
+  assert.equal(p.faces.at(-1), 'west');
+  ticks(1);
+  assert.equal(p.anims.at(-1), Common.seq('grapple'), 'A+4: the swing');
+  ticks(3);
+  assert.equal(moves(p, run, before).length, 1, 'A+7: the first move');
+  ticks(1);
+  assert.deepEqual(moves(p, run, before), [[2413, 5868, 2408, 5868], [2408, 5868, 2403, 5868]], 'A+8: the second');
+  ticks(1);
+  assert.ok(p.spam.includes('...and swing safely to the other side.'), 'A+9: the landing line');
   run.finish();
 });
 
@@ -1112,7 +1137,8 @@ test("from floor 3's layout A start the pillars are used from the recorded end (
   const event = { player: p, object: locOf(run, 39524, [2408, 5869, 2]), objectId: 39524, destination: null };
   hooks.route(event);
   const dest = run.area.templateOf(new Location(event.destination.x, event.destination.y, event.destination.z));
-  assert.deepEqual(dest, [2413, 5868, 2]);
+  // Recorded (1862 T19434): the walk ends in line with the clicked pillar, beside the swing tile (2413,5868).
+  assert.deepEqual(dest, [2413, 5869, 2]);
   run.finish();
 });
 
@@ -1482,7 +1508,7 @@ test('floor 2\'s stepping stones: one click crosses the row, a two-tile hop a ti
     [2518, 6005, 2518, 6007], [2518, 6007, 2518, 6009],
   ]);
   ticks(1);
-  assert.equal(p.xp.AGILITY ?? p.xp.Agility, 40, '10 a stone (Wiki)');
+  assert.equal(p.xp.AGILITY ?? p.xp.Agility, 10, '10 for the row (Wiki, Platform)');
   run.finish();
 });
 

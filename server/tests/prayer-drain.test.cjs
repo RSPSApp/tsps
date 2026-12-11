@@ -199,7 +199,7 @@ test('the quick-prayer orb refuses with the recorded lines: none selected, then 
   assert.notEqual(orb,null);
   const f=fixture(t);const quick=f.player.getQuickPrayers();
   quick.setPrayers(Array(30).fill(null));
-  // Recordings 237/01098 t7384, 227/00084 t1249 (nothing selected): the line, no varbit.
+  // Recordings 237/01098 t7384, 241/1001364 t1364 (nothing selected): the line, no varbit.
   assert.equal(quick.handleWidgetAction(orb>>16,orb&0xffff,1),true);
   assert.deepEqual(f.messages,["You haven't selected any quick-prayers."]);
   assert.deepEqual(f.sounds,[]);

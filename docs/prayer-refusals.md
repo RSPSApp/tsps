@@ -35,7 +35,7 @@ Clicking the quick-prayer orb (Activate) refuses with a plain game message, no s
 
 | Case | Text | Recordings |
 |---|---|---|
-| No quick prayers selected | You haven't selected any quick-prayers. | 237/01098 t7384, 227/00084 t1249 (Prayer 46), 241/1001364, 241/1001438 |
+| No quick prayers selected | You haven't selected any quick-prayers. | 237/01098 t7384, 241/1001364 t1364, 241/1001438 t5316 |
 | 0 Prayer points, quick prayers selected | You've run out of prayer points. | 243/1002313 t5770-5773 (one line per click), 227/1000351 t670, 227/1000304 t1407 |
 
 `QuickPrayers.toggleQuickPrayers` sends both. Ours: with 0 points *and* nothing selected the 0-point

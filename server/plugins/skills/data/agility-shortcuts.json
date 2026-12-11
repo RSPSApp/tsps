@@ -2409,48 +2409,68 @@
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1706,10077,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 34,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1716,10056,0]}
+        {"tele":[1716,10056,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1716,10057,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 34,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1706,10078,0]}
+        {"tele":[1706,10078,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1648,10008,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 17,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1646,10000,0]}
+        {"tele":[1646,10000,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1646,10001,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 17,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1648,10009,0]}
+        {"tele":[1648,10009,0]},
+        {"wait":1}
       ]
     },
     {

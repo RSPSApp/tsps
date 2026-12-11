@@ -29,6 +29,18 @@ Prayer 72), so the unlock check runs before the level check.
 - `PrayerHandler.canUse` refuses a prayer below its Prayer level with `levelRefusal`, as a
   messagebox. The Deadeye / Mystic Vigour upgrades use the same line with their own name and level.
 
+## Quick-prayer orb
+
+Clicking the quick-prayer orb (Activate) refuses with a plain game message, no sound and no varbit:
+
+| Case | Text | Recordings |
+|---|---|---|
+| No quick prayers selected | You haven't selected any quick-prayers. | 237/01098 t7384, 241/1001364 t1364, 241/1001438 t5316 |
+| 0 Prayer points, quick prayers selected | You've run out of prayer points. | 243/1002313 t5770-5773 (one line per click), 227/1000351 t670, 227/1000304 t1407 |
+
+`QuickPrayers.toggleQuickPrayers` sends both. Ours: with 0 points *and* nothing selected the 0-point
+line wins; no capture has both at once.
+
 ## Not covered
 
 - The level line is captured for Rigour and Augury only; every other prayer uses the same template.

@@ -129,6 +129,8 @@ export class QuickPrayers {
     public static deactivatePrayer(player: Player, prayerId: number): void {
         QuickPrayers.PRAYER_HANDLER.deactivatePrayer(player, prayerId);
     }
+    static readonly NO_POINTS_MESSAGE = "You've run out of prayer points.";
+    static readonly NONE_SELECTED_MESSAGE = "You haven't selected any quick-prayers.";
     private static readonly TOGGLE_QUICK_PRAYERS = 1500;
     private static readonly SETUP_BUTTON = 1506;
     private static readonly CONFIRM_BUTTON = 17232;
@@ -314,8 +316,9 @@ export class QuickPrayers {
 
     private toggleQuickPrayers(): void {
         if (QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player)) return;
+        // Recordings 243/1002313 t5770-5773, 227/1000351 t670: a 0-Prayer orb click sends only this line.
         if (this.player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
-            this.player.sendMessage("You don't have enough Prayer points.");
+            this.player.sendMessage(QuickPrayers.NO_POINTS_MESSAGE);
             return;
         }
         if (this.enabled) {
@@ -331,8 +334,9 @@ export class QuickPrayers {
             const blocked = bookIds.map((prayerId) => QuickPrayers.PRAYER_DATA.prayerData.get(prayerId))
                 .find((prayer) => !QuickPrayers.canUse(this.player, prayer, false));
             if (selected.length === 0) {
-                this.player.sendMessage("You have not setup any quick-prayers yet.");
-                this.enabled = false;
+                // Recordings 237/01098 t7384, 241/1001364 t1364, 241/1001438 t5316: the line only, no varbit.
+                this.player.sendMessage(QuickPrayers.NONE_SELECTED_MESSAGE);
+                return;
             } else if (blocked) {
                 QuickPrayers.canUse(this.player, blocked, true);
                 this.enabled = false;

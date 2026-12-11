@@ -6,7 +6,7 @@ To add an item, add its name and line there, with the recording it came from.
 
 ## Live behaviour (rsprox captures)
 
-From rsprox.net index recordings, revision 235 (the vyre noble pieces: revision 226; Vorkath's head: revision 229). On the click tick (or the tick after, when the
+From rsprox.net index recordings, revision 235 (the vyre noble pieces: revision 226; Vorkath's head: revision 229; the black tourmaline core: revision 228). On the click tick (or the tick after, when the
 player was still arriving), live sends:
 
 - the line to the chat as a `mesbox` message, on one line;
@@ -33,6 +33,7 @@ Nothing changes in the inventory.
 | Vyre noble top, legs and shoes (unscented) | 1637 (ticks 4660-4661, one after another; each box replaced the last) |
 | Vorkath's head | 2628 (tick 1084) |
 | Sailors' amulet (inert) | 3837 (ticks 7890, 8004) |
+| Black tourmaline core | 2225 |
 
 Vorkath's head has one recording. Whether its line changes once a head has been used on Ava's
 assembler or a Ranging cape is not recorded. Ours: the same line in every state.

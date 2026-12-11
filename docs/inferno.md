@@ -1,0 +1,227 @@
+# The Inferno
+
+`server/plugins/minigames/Inferno.plugin.js` runs the minigame: `inferno/Run.Inferno.js` (the arena,
+waves, supports and Jads), `inferno/Monsters.Inferno.js` (each creature), `inferno/Zuk.Inferno.js`
+(wave 69), `inferno/Entry.Inferno.js` (the chasm in and out), `inferno/CombatAchievements.Inferno.js`
+(the tasks and the run's length), and `inferno/CapeExchange.Inferno.js` (TzHaar-Ket-Keh's gamble).
+Rules come from the OSRS Wiki (<https://oldschool.runescape.wiki/w/Inferno>,
+<https://oldschool.runescape.wiki/w/JalTok-Jad>, <https://oldschool.runescape.wiki/w/TzKal-Zuk>,
+<https://oldschool.runescape.wiki/w/Yt-HurKot>) and, where the recordings disagree, from the
+recordings. A tick is 0.6 s.
+
+## The recordings
+
+Five RSProx files from four live runs (rev 243, December 2026): the first run, wave 1 to the cape,
+recorded in two files because a logout was requested during wave 65 (waves 1-65, then 66-69 from the
+next login); a third run to wave 5 where two pillars were crushed and a second jump-in was made; a
+fourth to wave 9 with the blob pinned at (2273,5348) and the player attacking from five directions,
+one Jal-ImKot digging 11 times; and a fifth to wave 8 repeating that with the blob at (2266,5338).
+Six runs of ours were recorded the same way, the last with the whole of this parity pass in and taken
+to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
+
+## The arena
+
+- **The way in** is a leap, not a teleport: two force-movement waypoints at client cycles 15 and 255,
+  which arcs the player over ~8 ticks. Landing animation 4367 on (2270,5344), the arena's centre;
+  leaving puts the player near (2495,5113), within 2 tiles.
+- **The three rocky supports** are 3x3: `rocky_support_multi` 30353 at (2257,5349), 30354 at
+  (2274,5351) and 30355 at (2267,5335).
+- **Spawning.** A wave's creatures take the recording's nine tiles, one per creature and no tile twice
+  in a wave, at random: (2258,5353), (2260,5347), (2262,5335), (2258,5330), (2272,5330), (2280,5333),
+  (2280,5346), (2279,5353), (2273,5341). All 189 wave-start spawns of the first run landed on those
+  nine, each of the five creature types using every one.
+- **The arena stays in view.** The NPC view distance is 64 inside it and given back on leaving; live
+  never drops a support or a healer from the client's NPC list, and ours dropped them at 14-16 tiles.
+
+## Waves
+
+- **A wave ends with the last body.** The next wave comes 6 ticks after that removal tick, not after
+  the killing hit, and every completion sends "Wave completed!", the song to silence (147) and jingle
+  76 - wave 66's included, before the pillars come down.
+- **The track restarts.** The Inferno track (500) comes back 8 ticks after the completion, two after
+  the next wave's message, and is replayed every ~501 ticks (live's samples: 501, 501, 503), so a long
+  wave's music never stops. Both jingles clear the session's track first, so they carry no song of
+  their own.
+
+## Monsters
+
+- **Jal-Ak** splits on the tick its body is removed, never on the killing blow, with the trio's first
+  attack 3 ticks later. The formation follows `AKREK_BUCKETS` (11 direction cases for the player's
+  offset from the blob's south-west tile) and `AKREK_CHAINS` (an ordered fallback per case): each
+  AkRek takes the first tile of its chain that is free and the first anyway once it is exhausted, so
+  Ket and Xil stack in the east as live's do. Replayed over the recordings' 56 splits it lands 46/56
+  with the pillars, the player's tile and the recorded occupancy fed in (43/56 without them). The trio
+  faces the player as an entity every run tick - live's `facing player=` blocks - so the client turns
+  them as the player moves, and they keep that facing while they walk.
+- **Jal-Zek's revive** is one tick: the line "Jal-Zek uses his power to trigger the rebirth of a
+  fallen foe.", animation 7611, `zanik_resurrection` (1095, range 10) and the spawn at the tile it
+  faces. Its next attack is 8 ticks out, and it holds the corpse facing until one tick before it.
+  `tzhaar_heal` (444) is a *map animation on the revival tile* at height 150, not a spotanim on the
+  creature. The odds are the Wiki's 1/10 per attack with no cooldown (one recorded
+  wave revived twice 20 ticks apart), and only this wave's dead can be raised. A revive plays no attack
+  sound, and a plain hit on a mager plays 7609 (`jalakxil_ready`, 52 cycles of delay), not the
+  resurrect sequence: 7699 and 7703 carry no block animation in `npc-combat-defs.json` so the engine
+  cannot add one.
+- **Jal-ImKot's dig clock** is 50 ticks after it appears - the wave's opening or its own revival, the
+  four recorded revived diggers all dug at revival + 49 - then 40-60 between digs, and every swing it
+  makes past its first 30 ticks re-arms it, so one trading blows never goes down. No recorded dig
+  caught a digger swinging: all 24 came 26-39 ticks after its last attack.
+- **Its rise tile** is its north-east tile on the player if that fits, else south-west, else
+  north-west or south-east, checked against the pillars and the arena, and read from the player's tile
+  one tick before the dig, not at the rise. The rise is `NPC.telejump` on the dig's third tick, so
+  animation 7601 and `mole_burrow_up` (1644) land with it; the meleer then holds that tile for the
+  three-tick animation before stepping off, and its first attack is rise + 9 (see below).
+  `mole_burrow_down` (1641) plays on the dig. Both burrow sounds are area sounds of range 10.
+- **Jal-MejRah** attacks at 4 tiles (the Wiki's "only 4 squares"), its run-energy drain is prevented
+  by Protect from Missiles, and a hit also drains one point of a random combat stat, raising the bat's
+  own by the same. The amount is the Wiki's "slightly"; no recording measures it.
+- **Jal-Nib** nest in the 3x3 centred on (2266,5346), at most two per tile, facing south, and walk to
+  a support at once. Each wave's nibblers take the standing supports in turn; with every support down
+  they go for the player instead. Their attacks on a support are audible (`lavabeast_attack` 595, area,
+  range 7, at the nibbler); the 597 belongs to the player's hits on the pillar, which the engine sends.
+- **Projectiles.** Every creature's shot uses its recorded tuple - start cycle, angle, progress, start
+  and end height in the packet's quarters - and flies 8 cycles a tile, not the engine's default. Jal-Zek
+  28/0/32/400->124, Jal-Xil 60/16/0/256->124, Jal-Ak 28/16/32/160->124 on magic and 10/16/32/160->124
+  on a rock, AkRek-Mej 28/16/32/80->124, AkRek-Xil 10/16/32/80->124, Jal-MejRah 10/16/128/200->124.
+  The impact graphic goes out with the cast, delayed by the flight, and the hit is queued
+  `ceil(cycles / 30)` ticks out.
+- **Attack sounds are per style**, with the delays live sends: Jal-Xil's `snipe` (598) delay 50 when
+  shooting and 0 when swinging; `magmaquiris_attack` (595) on the blob family's magic and melee, nothing
+  on a rock; AkRek-Mej 595 with `barrage_impact` (3528), AkRek-Ket 595, AkRek-Xil's `rock_impact`
+  (3403); `magma_bite` (291) delay 15 for the bat. Four ids (7693, 7694, 7695, 7698) lose their
+  `attack` entry in `npc-combat-sounds.json` so the engine cannot play a second sound beside the
+  method's, and 7702, 7703 and 7704 gain death sounds (`magmaquiris_death` 599, `dragon_death` 409).
+
+## JalTok-Jad
+
+- **Wave 67** has one Jad at (2265,5347): first attack 4 ticks after it spawns, cadence 8, five healers
+  at half health. **Wave 68** has three, spawned on one tick at (2274,5346), (2268,5335) and
+  (2265,5347), first attacks at +4, +7 and +10, cadence 9, three healers each. A melee swing delays only
+  the attack that follows it (4 ticks), not the cadence.
+- **Yt-HurKot** are called once, when a Jad first drops to half health, and never respawn when it heals
+  back to full. Each heals on its own 4-tick clock for 15-24, staggered a tick apart at spawn, and the
+  heal puts `tzhaar_heal` (444) on the *Jad* at height 256, where live draws it.
+- **They stand beside the Jad, never on it.** A healer walks to the tile just outside the 5x5 body on
+  the side it is already on, and heals from 2 tiles out. Live's 566 recorded healer tiles put none of
+  them inside a Jad's footprint (16 of its 17 healers never came closer than one tile) and its 53 heals
+  came 38 times from one tile and 15 from two. Routing them at the Jad's own tile, as the Fight Caves
+  copy did, walked them onto it. Their head is the Jad's from the spawn on and stays there - live's
+  166 healer `facing` blocks carry no reset - which takes a held entity facing, since the engine clears
+  a plain interaction once its target stands more than two tiles off.
+- **A healer drawn onto the player never heals its Jad again**, even perched at melee distance of it:
+  what makes "run through Jad to trap the healers behind" work, and what the Wiki's "can still heal if
+  within the trigger range" reads against.
+- **They die with the body.** A Jad's death animation plays, and 6 ticks later its removal and every
+  healer's go out on the same tick; ours used to drop them on the killing blow.
+
+## Wave 69 and TzKal-Zuk
+
+- **The transition** is a staged 22 ticks: the message box 10 ticks after wave 68 completes, the fade
+  and silence, the teleport to (2271,5356), the camera turned north (`cam_lookat` (2268,5368) at
+  height 140, `cam_moveto` (2275,5347) at 1000, rate 100), the roof and TzHaar-Ket-Keh's held line, Zuk
+  and the glyph, the two walls falling with their explosion, the roar, then the cutscene off with
+  `Wave: 69`, the chatbox shut, the walls as fallen rocks (state 3) and the health overlay.
+- **Zuk** attacks first 21 ticks after he appears, then every 10, and every 7 once he is enraged at 240
+  hitpoints, with his own line. His first summon set lands 80 ticks after he appears, after the glyph
+  has completed a rotation. His own hit reaction (`zuk_defend` 7565) is delayed by the recorded
+  weapon's flight, `5 x the player's chebyshev distance + 36`.
+- **The fireball is decided as it is fired.** Covered at the launch, it is locked onto the glyph and
+  nothing in flight changes it; exposed, it flies at the player wherever they go. The flight is
+  measured off all 116 recorded fireballs: start 50, end `10 x the muzzle-to-player chebyshev + 16`,
+  height 390 to 124, with the glyph's block animation (7568, carrying the flight as its delay) and the
+  hit sound riding it. Every attack sends `fireblast_cast_and_fire` (155) at the muzzle (2271,5367) and
+  `fireblast_hit` (156) at the impact.
+- **The Ancestral Glyph** rests and sweeps on row 5360: west first, a 60-tick period, five ticks at
+  rest at the centre before its first sweep and three at each wall (the movement queue eats a tick of
+  each: live's six and five position-ticks), so Zuk's attacks meet it at one of six anchors (x 2257,
+  2263, 2267, 2273, 2277, 2283) and the Wiki's four safespots (2260, 2266, 2276, 2282 at y 5358) hold.
+  Its cover is the middle +-2 on rows 5356-5358, the Wiki's 5x3 section. The glyph itself carries 600
+  hitpoints and Zuk's own attacks do not wear it down; the fighters he summons go for it before the
+  player.
+- **His healers** - four Jal-MejJak at 240 hitpoints, with the enrage line - drop their blasts 5-8
+  tiles in front of themselves, each landing as `wild_falloff_meteor_blast` (659) on its tile with
+  `fireblast_hit` (156) at range 8, and a blast already in the air still lands past its healer's death.
+  They face Zuk while healing him, turn to the player when first aggroed, and that turn stops the
+  player's attack on them.
+- **His death and the exit.** The death block waits for his death animation's tick - the health HUD
+  closes, the run's length is paid, silence and jingle 76 play - and the exit 5 ticks later carries the
+  jingle once more. Zuk and the glyph stay until that exit. No "Wave completed!" line: the cape and
+  16,440 TokKul are handed over by TzHaar-Ket-Keh, and Jal-Nib-Rek rolls at 1/100.
+
+## The run's length
+
+On Zuk's killing hit, the run's `Duration:` goes out - h:mm:ss over an hour, with centiseconds when
+precise timing is on - against the player's best, then the kill count. `(new personal best)` is only
+said when the run beats the best that is saved: `inferno:best-ticks` and the run's clock
+(`inferno:started-at`) are persistent attributes, so a kill after a logout, or a run resumed after a
+pause, is measured against the record and not against nothing. Live's own resumed run reports
+`Duration: 1:59:05` for about 21 minutes of play: its clock spans the pause, and so does ours.
+
+## The rocky supports
+
+- **Their health bar is damage.** Each support's maximum is 255 with a no-regen flag, and varbits
+  5655, 5656 and 5657 (varp 1573's first three bytes) carry the damage taken, 0-255 - the cache's 256
+  transforms, 64 damage each, not a rescaled stage.
+- **A collapse is loud and crushes.** Every collapse plays `100_cauldron_explodes` (1021) as an area
+  sound of range 10 at its south-west tile + (1,1), and halves the current hitpoints of anything within
+  a tile of its 3x3 footprint, rounded down, with a Jal-Nib beside it dying outright. Two live samples:
+  100 -> 50 and 23 -> 11.
+- **That includes the three that come down with the Jad wave.** The scripted collapse at wave 66's
+  completion is the same event - same animation 7561, same sound, same reach - so it crushes too. Only
+  a pillar destroyed by damage during the run bars "Nibblers, Begone!".
+
+## Logging out
+
+A logout clicked mid-wave sends varbit 1548 and the red "Your logout request has been received. The
+minigame will be paused at the end of this wave. If you try to log out before that, you will have to
+repeat this wave."; the wave then completes as usual, 1548 goes to 2 with "The Inferno has been paused.
+You may now log out.", and the run is saved at the wave it would have played next, with the supports'
+damage, so the next login resumes there. A logout forced with a wave under way repeats that wave. A
+logout never pays TokKul.
+
+## Where this goes with the recordings against the Wiki
+
+Four rules follow the recordings and say so next to the code:
+
+- **The meleer's first attack after a rise is 9 ticks** from the tick the rise starts. The Wiki's "6
+  ticks after coming up" counts from the end of the three-tick rise animation, so 6 + 3 = 9; live's
+  first attack is rise + 9 on 16 of its 24 recorded rises.
+- **The healers' heal reach is 2 tiles** from the Jad's 5x5 footprint, not "melee distance" as the Wiki
+  puts it: 15 of live's 53 heals came from two tiles. They also stand beside the body, never on it.
+- **A healer drawn onto the player never heals its Jad again**, even at melee distance of it, where the
+  Wiki says a healer in melee distance still heals. No recorded heal contradicts it.
+- **The dig clock is re-armed by the meleer's own attacks** past its first 30 ticks rather than by
+  "entering combat": no recorded dig caught a digger swinging.
+
+One amount is an estimate rather than a measurement, and says so in the code: the Jal-MejRah's stat
+drain is the Wiki's "slightly".
+
+## Not covered
+
+- **The split rule's bucket edges.** Buckets C, E, G, H and the exact diagonals are each witnessed by a
+  single recorded row, and F and H are extended to `dx == -1` and `dy == -2` so the unwitnessed
+  near-west and due-south offsets do not fall to the default east staircase. No recorded row contradicts
+  the code; more recordings would sharpen the edges.
+- **The nibbler's death sound** (`lavabeast_death` 596) has no hook to play from, and the report that
+  nibblers face south instead of the pillar did not reproduce.
+- **An unblocked fireball.** Live's player never left the shield's row, so the exposed-at-launch damage
+  (its roll at impact, the arrival rounding) follows our other ranged hits and the Wiki, not a
+  measurement. The 5-tile shield reach and the 5356-5358 rows are the same: live only ever showed the
+  player covered on 5358 within 2 tiles of the glyph's middle.
+- **One kill.** Every Zuk figure comes from a single kill; the transition, the blast geometry and the
+  heal thresholds are one sample each.
+- **Four accepted differences.** The exit's music: live restarts the Inferno track there and our
+  ~501-tick replay brings it back a wave-message later. The boss HUD's varps 1682/1683 are the
+  pre-existing `BossHud.plugin.js`. One eat sound (`skeleton_killerwatt` 560) is the engine's. And the
+  gift box shows item 6529, the TokKul actually handed over, because this cache has no 6534.
+
+## Testing
+
+`server/tests/inferno.test.cjs` (it needs a build, as every `server/tests/*.cjs` does) covers the wave
+flow, the nine spawn tiles, the split rule and its fallbacks, the trio's facing, the revive, the dig
+clock and the rise, the Jad trio, the transition, the shield decided at the launch, the glyph's sweep,
+the healer's turn, the run's length and its best, the supports' bar and their crush, the view distance,
+the task match and the pet roll. The four suites that share the arena -
+`inferno-combat-achievements-style`, `tzhaar-ket-rak`, `bestiary` and `combat-status-death-edges` - pass
+too. The timings above were checked in game against the live runs, wave for wave, five times: once per
+round of notes, the last with all of this in.

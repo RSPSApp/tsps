@@ -5,10 +5,22 @@
 // Zuk does not move and is driven from the run's tick rather than the combat engine: every
 // attack is a typeless blow at the player unless they stand behind the Ancestral Glyph, which
 // sweeps between the arena walls. A Jal-Xil and Jal-Zek pair is summoned on a timer, a JalTok-Jad
-// at 480 hitpoints and four Jal-MejJak at 240, after which Zuk attacks faster.
+// at 480 hitpoints and four Jal-MeJak at 240, after which Zuk attacks faster.
 //
-// The camera work of the opening cutscene is not sent: this server has no camera packets.
+// The sweep and Zuk's cadence are phase-locked (inferno2 [1023]-[1865]): the glyph starts west nine
+// ticks after he appears, reaching the west wall on his very first attack (+21), and its 60-tick
+// period divides his 10-tick cadence - so every pre-enrage attack catches it at one of six anchors
+// (x 2257/2263/2267/2273/2277/2283). The Wiki's four pre-healer safespots, the tiles at y 5358 two
+// tiles off those anchors' middles, are that resonance (Inferno/Strategies: they "line up with the
+// shield's safespots and Zuk's attacks when the shield is moving in either direction"), and the
+// first set lands as the glyph first completes a rotation.
+//
+// Wave 68 hands over to a staged cutscene, as live plays it (inferno2 [1000]-[1035]): the message box
+// ten ticks after the wave completes, the teleport two ticks later, the camera turning to Zuk a tick
+// after that, Zuk two after that, the walls falling with the explosion and the roar after those, the
+// wave's own message with the health overlay at +22, and Zuk's first attack 21 ticks after he appears.
 const run = require("./Run.Inferno");
+const entry = require("./Entry.Inferno");
 
 let api;
 let core;
@@ -16,25 +28,42 @@ let monsters;
 
 const ZUK_SPAWN = { x: 2268, y: 5364 };
 const PLAYER_START = { x: 2271, y: 5356 };
+// The glyph rests and sweeps a row lower than it did before: live's walks y 5360 the whole fight
+// (the one recorded kill), the arena's blocked rows then sitting at 5356-5358 for the player.
 const GLYPH_SPAWN = { x: 2270, y: 5363 };
-const GLYPH_REST = { x: 2270, y: 5361 };
-const GLYPH_WEST = { x: 2257, y: 5361 };
-const GLYPH_EAST = { x: 2283, y: 5361 };
+const GLYPH_REST = { x: 2270, y: 5360 };
+const GLYPH_WEST = { x: 2257, y: 5360 };
+const GLYPH_EAST = { x: 2283, y: 5360 };
 const GLYPH_SIZE = 3;
 const GLYPH_HITPOINTS = 600;
-const GLYPH_END_PAUSE_TICKS = 4;
+// Live's glyph stands five position-ticks at each wall - the arrival tick plus four more
+// (inferno2 [51]-[55], resuming [56]). A walk issued on a tick steps on the next, which eats one
+// of those itself, so only three are counted here.
+const GLYPH_END_PAUSE_TICKS = 3;
+// Live's glyph rests at the centre from its arrival to Zuk-spawn+8 (inferno2 [1017]-[1022]) and
+// its first westward step lands on Zuk-spawn+9, thirteen of them putting it at the west wall on
+// Zuk-spawn+21: his first attack, where the phase lock starts.
+const GLYPH_CENTRE_REST_TICKS = 5;
 const SHIELD_ROWS = { minY: 5356, maxY: 5358 };
 const SHIELD_REACH = 2;
 const RANGER_SPAWN = { x: 2275, y: 5351 };
-const MAGER_SPAWN = { x: 2266, y: 5350 };
+const MAGER_SPAWN = { x: 2266, y: 5351 };
 const JAD_SPAWN = { x: 2270, y: 5347 };
 const JAD_HEALER_SPOTS = [{ x: 2270, y: 5352 }, { x: 2270, y: 5353 }, { x: 2272, y: 5352 }];
 const ZUK_HEALER_SPOTS = [{ x: 2262, y: 5363 }, { x: 2266, y: 5363 }, { x: 2276, y: 5363 }, { x: 2280, y: 5363 }];
-const FALLING_ROCKS = [{ id: 30343, x: 2273, y: 5364 }, { id: 30344, x: 2268, y: 5364 }];
+// The two falling rocks, each with its own animation: 7559 on the right (2273,5364), 7560 on the left.
+const FALLING_ROCKS = [
+  { id: 30343, x: 2273, y: 5364, anim: 7559 }, { id: 30344, x: 2268, y: 5364, anim: 7560 },
+];
 // The wall beside Zuk patched up as his prison breaks (rotation 3 on the east, 1 on the west).
 const WALL_PATCHES = [
   { id: 30339, x: 2275, y: 5364, rotation: 3 }, { id: 30340, x: 2267, y: 5364, rotation: 1 },
   { id: 30341, x: 2275, y: 5366, rotation: 3 }, { id: 30342, x: 2267, y: 5366, rotation: 1 },
+];
+// The two fallen rocks come to rest over their own tiles as the wave's message lands, state 3 on
+// both (inferno2 [1022], loc_add_change_v3 at (2273,5364) and (2268,5364), shape 10, rotation 3).
+const WALL_FALLEN = [
+  { id: 30345, x: 2273, y: 5364 }, { id: 30346, x: 2268, y: 5364 },
 ];
 // Zuk's health overlay: interface 596, whose script 739 reads his hitpoints and maximum from
 // these varbits. It opens in the toplevel's overlay_hud as the fight starts.
@@ -44,11 +73,40 @@ const VARBIT_HUD_HITPOINTS = 5653;
 const VARBIT_HUD_MAX = 5654;
 // The minimap is dimmed while the prison breaks (2), as on other cutscenes, and back after (0).
 const VARBIT_MINIMAP_STATE = 6719;
+// The rest of the cutscene: the camera's field of view clamped, the cutscene flag, the draw distance
+// raised, the roof hidden, the player marked busy, the chat modal unclamped for the message box.
+const VARBIT_FOV_CLAMP = 4606;
+const VARBIT_CUTSCENE_STATUS = 542;
+const VARBIT_DRAW_DISTANCE_OVERRIDE = 18141;
+const VARBIT_PRISONROOF_HIDDEN = 5652;
+const VARBIT_BUSY = 12393;
+const VARBIT_CHATMODAL_UNCLAMP = 10670;
 const GLYPH_OBJECT = 30338;
 const GLYPH_OBJECT_ROTATION = 3;
-const INTRO_TICKS = 11;
-const ROCKS_FALL_TICKS = 3;
-const FIRST_ATTACK_TICKS = 15;
+// The transition's stages, in ticks from the message box: the box, the teleport, the camera
+// turning to Zuk, Zuk and the walls, the walls falling, the roar, then the wave's message with the
+// health overlay.
+const INTRO_STEP_TICKS = [0, 2, 3, 4, 5, 6, 12];
+const FADE_OUT_CYCLES = 15;
+const FADE_IN_CYCLES = 15;
+
+const INTRO_MESSAGE = "A great power is starting to shake the cavern...";
+// The camera as the prison breaks (inferno2 [1013], one tick after the teleport): it looks at the
+// rock face over Zuk's head from a perch south-east of the arena, turning at rate 100.
+const CAMERA_LOOK_AT = { x: 2268, y: 5368, height: 140 };
+const CAMERA_POSITION = { x: 2275, y: 5347, height: 1000 };
+const CAMERA_RATE = { rate: 0, rate2: 100 };
+// Synths live sends with the transition: rumbling (1678) as the cutscene opens, the explosion (1487)
+// with the falling walls, the giant's roar (3686) after them, and silence (147, fading out over 50)
+// for the music.
+const RUMBLING_SOUND = 1678;
+const EXPLOSION_SOUND = 1487;
+const ROAR_SOUND = 3686;
+const SILENCE_SONG = 147;
+const SILENCE_SONG_FADE_OUT = 50;
+// The music comes back four ticks after Zuk appears (inferno2 [1018]); Run.Inferno.js owns the send.
+const SONG_AFTER_SPAWN_TICKS = 4;
+const FIRST_ATTACK_AFTER_SPAWN_TICKS = 21;
 const ATTACK_TICKS = 10;
 const ENRAGED_ATTACK_TICKS = 7;
 /**
@@ -58,8 +116,9 @@ const ENRAGED_ATTACK_TICKS = 7;
 const ZUK_PROJECTILE_MAX = 148;
 const SUMMONS_ATTACK_DELAY = 8;
 // The ranger and mager timer: 45s after the fight starts, then every 3m30s. At 600 hitpoints
-// it gains 1m45s and is held until Zuk drops below 480.
-const FIRST_SET_TICKS = 75;
+// it gains 1m45s and is held until Zuk drops below 480. Live's first set lands 80 ticks after Zuk
+// appears, and the countdown runs from the wave's message (spawn + 8 on live): 72.
+const FIRST_SET_TICKS = 72;
 const NEXT_SET_TICKS = 350;
 const SET_DELAY_AT_600_TICKS = 175;
 const TIMER_HOLD = { min: 480, max: 600 };
@@ -71,13 +130,44 @@ const HEALER_RISE_TICKS = 3;
 const HEALER_HEAL = { min: 15, max: 24 };
 const HEALER_BLAST = { min: 5, max: 10 };
 const HEALER_BLASTS = 3;
-const HEALER_BLAST_SPREAD = 2;
+// A provoked healer drops its fire in front of itself: live's 63 blasts land 5-8 tiles south of the
+// healer, within 4 tiles of its own column, so a player hugging the south wall outruns them.
+const HEALER_BLAST_SPREAD = 4;
+const HEALER_BLAST_MIN_DISTANCE = 5;
+const HEALER_BLAST_MAX_DISTANCE = 8;
 const HEALER_PROJECTILE = 660;
+// Both of the healers' projectiles fly the same flat arc (inferno2 [1871]-[1880]): off at once,
+// three ticks in the air whatever the distance, from packet height 70 - the heal's ending at 128
+// over Zuk, the blast's at 0 on the floor. The engine sends heights in quarters: 18 draws 72 to
+// live's 70, 32 is 128 exactly.
+const HEALER_FLIGHT_TICKS = 3;
+const HEALER_FLIGHT_CYCLES = 90;
+const HEALER_PROJECTILE_START_HEIGHT = 18;
+const HEALER_PROJECTILE_END_HEIGHT = 32;
+// The heal launches with the fireblast's cast sound at the healer's own tile ([1871], range 8).
+const HEALER_CAST_SOUND_DELAY = 51;
+// A blast lands as the meteor's own explosion on its tile (wild_falloff_meteor_blast, one for
+// each of the recorded kill's 63 blasts) with the fireblast's hit sound beside it (range 8).
+const HEALER_BLAST_GRAPHIC = 659;
+const HEALER_SOUND_RADIUS = 8;
 const ZUK_PROJECTILE = 1375;
+// Live's fireball leaves the muzzle at packet height 390 and lands at 124 on a flat arc: the
+// engine sends heights in quarters, so 98 draws 392 to live's 390 and 31 is 124 exactly.
+const ZUK_PROJECTILE_START_HEIGHT = 98;
+const ZUK_PROJECTILE_END_HEIGHT = 31;
+// fireblast_cast_and_fire at the muzzle (range 15) and fireblast_hit at the impact tile (range 10),
+// every attack; the hit's delay is the projectile's own travel.
+const FIREBLAST_CAST_SOUND = 155;
+const FIREBLAST_HIT_SOUND = 156;
+const FIREBLAST_CAST_RADIUS = 15;
+const FIREBLAST_HIT_RADIUS = 10;
+const ZUK_MUZZLE = { x: 2271, y: 5367 };
+// The healers' tzhaar_heal spotanim, carried 256 (quarter units) over Zuk.
+const HEALER_GRAPHIC = 444;
+const HEALER_GRAPHIC_HEIGHT = 256;
 const ZUK_SPAWN_ANIM = 7563;
 const ZUK_ATTACK_ANIM = 7566;
 const GLYPH_BLOCK_ANIM = 7568;
-const ROCKS_FALL_ANIM = 7559;
 const HEALER_SPAWN_ANIM = 2864;
 const HEALER_ACT_ANIM = 2868;
 
@@ -96,25 +186,166 @@ function claimZukDrops(claim) {
   if (claim.npcId === core.NpcIdentifiers.TZKAL_ZUK) claim.handled = true;
 }
 
+/** Wave 69 is called: the cutscene's first stage plays on this tick, the rest run from tend(). */
 function begin(session) {
-  const { Animation, GameObject, NpcIdentifiers: Npcs, ObjectManager } = core;
-  const { player, area } = session;
+  session.zuk = {
+    zuk: null,
+    glyph: null,
+    rocks: [],
+    introAt: run.cycle(),
+    introStep: 0,
+    spawnAt: -1,
+    started: false,
+    healersSummoned: false,
+    nextAttackAt: -1,
+    deathAt: -1,
+    setTimer: FIRST_SET_TICKS,
+    timerDelayed: false,
+    jadSummoned: false,
+    healers: [],
+    glyphWait: 0,
+    glyphRested: false,
+    hudHitpoints: -1,
+    set: [],
+  };
+  playIntro(session, session.zuk, 0);
+  session.zuk.introStep = 1;
+}
+
+const alive = (npc) => npc != null && npc.getHitpoints() > 0 && npc.isRegistered();
+
+/** Runs the fight for a tick. True once Zuk is dead. */
+function tend(session) {
+  const state = session.zuk;
   const now = run.cycle();
-  player.sendMessage("A great power is starting to shake the cavern...");
-  run.say(player, run.TZHAAR_KET_KEH, "No! TzKal-Zuk's prison is breaking down. There's nothing I can do for you now, JalYt!");
-  player.moveTo(run.tile(PLAYER_START));
-  player.getMovementQueue().setBlockMovement(true);
+  if (state.zuk && state.zuk.getHitpoints() <= 0) {
+    // Live's death block - the health overlay closing, the duration line, the silence and the jingle
+    // - lands on the tick Zuk's death animation is played, which tsps shows a tick after the hit that
+    // kills him (inferno2: the last hit [2089], the animation and the block [2090]), and the exit is
+    // five ticks after it. So the block waits for the animation's tick.
+    if (state.deathAt === -1) {
+      state.deathAt = now + 1;
+      return false;
+    }
+    if (now < state.deathAt) return false;
+    clearArena(session);
+    return true;
+  }
+  // Zuk, the glyph and the healers never attack through the combat engine, so it would count
+  // them out of combat and regenerate them (a tenth of their hitpoints a tick after 20 seconds).
+  for (const npc of [state.zuk, state.glyph, ...state.healers]) npc?.getCombat().getLastAttack().reset();
+  // The glyph starts west while the cutscene still plays - its first step lands on Zuk-spawn+9 -
+  // so it reaches the west wall on Zuk's first attack. Everything about the safespots hangs on that.
+  sweepGlyph(state);
+  if (!state.started) {
+    while (state.introStep < INTRO_STEP_TICKS.length && now >= state.introAt + INTRO_STEP_TICKS[state.introStep]) {
+      playIntro(session, state, state.introStep++);
+    }
+    return false;
+  }
+  updateHud(session.player, state);
+  summon(session, state);
+  tendHealers(session, state);
+  if (now >= state.nextAttackAt) {
+    state.nextAttackAt = now + (state.healersSummoned ? ENRAGED_ATTACK_TICKS : ATTACK_TICKS);
+    strike(session, state);
+  }
+  return false;
+}
+
+/**
+ * One stage of the transition, at the offsets the recording shows. Every stage is sent to the run's
+ * player, who is the only one in the arena.
+ */
+function playIntro(session, state, step) {
+  const { player } = session;
+  const sender = player.getPacketSender();
+  if (step === 0) {
+    // [1010]: the message box, the screen fading out, the music to silence, the player held still.
+    player.getMovementQueue().setBlockMovement(true);
+    core.StatementDialogue.send(player, INTRO_MESSAGE, false);
+    sender.sendVarbit(VARBIT_CHATMODAL_UNCLAMP, 1);
+    sender.sendVarbit(VARBIT_BUSY, 1);
+    sender.sendSong(SILENCE_SONG, { fadeOutDelay: 0, fadeOutSpeed: SILENCE_SONG_FADE_OUT, fadeInDelay: 0, fadeInSpeed: 0 });
+    entry.fade(player, true, FADE_OUT_CYCLES);
+    return;
+  }
+  if (step === 1) {
+    // [1012]: the teleport (facing north), the cutscene's varbits, the closed interfaces, the rumble.
+    player.moveTo(run.tile(PLAYER_START));
+    player.setPositionToFace?.(run.tile({ x: PLAYER_START.x, y: PLAYER_START.y + 1 }));
+    sender.sendVarbit(VARBIT_FOV_CLAMP, 1);
+    sender.sendVarbit(VARBIT_CUTSCENE_STATUS, 1);
+    sender.sendVarbit(VARBIT_MINIMAP_STATE, 2);
+    sender.sendVarbit(VARBIT_DRAW_DISTANCE_OVERRIDE, 1);
+    sender.sendInterfaceRemoval();
+    sender.sendSound(RUMBLING_SOUND, 0, 0);
+    return;
+  }
+  if (step === 2) {
+    // [1013]: the camera faces north toward Zuk, held until the cutscene ends.
+    sender.sendCameraLookAt(CAMERA_LOOK_AT.x, CAMERA_LOOK_AT.y, CAMERA_LOOK_AT.height, CAMERA_RATE);
+    sender.sendCameraMoveTo(CAMERA_POSITION.x, CAMERA_POSITION.y, CAMERA_POSITION.height, CAMERA_RATE);
+    return;
+  }
+  if (step === 3) {
+    // [1014]: the prison roof, Keh's line (held - live sends no continue button under it - with his
+    // scared head and live's own <br>), Zuk and the glyph, the patched walls, the view back.
+    sender.sendVarbit(VARBIT_PRISONROOF_HIDDEN, 1);
+    run.sayHeld(player, run.TZHAAR_KET_KEH, run.KEH_INTRO_LINE, run.KEH_INTRO_SEQ, run.KEH_INTRO_NAME);
+    spawnZuk(session);
+    entry.fade(player, false, FADE_IN_CYCLES);
+    return;
+  }
+  if (step === 4) {
+    // [1015]: both walls fall, each with its own animation, and the explosion.
+    for (const rock of state.rocks) sender.sendObjectAnimation(rock.object, new core.Animation(rock.anim));
+    sender.sendSound(EXPLOSION_SOUND, 0, 0);
+    return;
+  }
+  if (step === 5) {
+    // [1016]: the roar.
+    sender.sendSound(ROAR_SOUND, 0, 0);
+    return;
+  }
+  // [1022]: the cutscene off, the camera back to the player, the wave's message, the health overlay,
+  // the player free.
+  sender.sendCameraUnlock(false);
+  sender.sendCameraReset();
+  sender.sendVarbit(VARBIT_FOV_CLAMP, 0);
+  sender.sendVarbit(VARBIT_CUTSCENE_STATUS, 0);
+  sender.sendVarbit(VARBIT_MINIMAP_STATE, 0);
+  sender.sendVarbit(VARBIT_DRAW_DISTANCE_OVERRIDE, 0);
+  sender.sendVarbit(VARBIT_BUSY, 0);
+  sender.sendVarbit(VARBIT_CHATMODAL_UNCLAMP, 0);
+  player.sendMessage(`<col=${run.WAVE_MESSAGE_COLOUR}>Wave: ${session.wave}</col>`);
+  // The cutscene's line goes with it: live closes the chatbox here ([1022]).
+  run.closeChatbox(player);
+  openHud(player, state.zuk);
+  updateHud(player, state);
+  // The rocks the walls dropped come to rest, each replacing itself on its own tile.
+  for (const { id, x, y } of WALL_FALLEN) {
+    core.ObjectManager.register(new core.GameObject(id, run.tile({ x, y }), 10, 3, session.area), true);
+  }
+  player.getMovementQueue().setBlockMovement(false);
+  state.started = true;
+  state.nextAttackAt = state.spawnAt + FIRST_ATTACK_AFTER_SPAWN_TICKS;
+}
+
+/** Zuk, his glyph, the patched walls and the two rocks about to fall. */
+function spawnZuk(session) {
+  const { Animation, GameObject, NpcIdentifiers: Npcs, ObjectManager } = core;
+  const state = session.zuk;
   // As the map has it: 6x3 at rotation 3.
-  ObjectManager.deregister(new GameObject(GLYPH_OBJECT, run.tile(GLYPH_SPAWN), 10, GLYPH_OBJECT_ROTATION, area), true);
-  const rocks = FALLING_ROCKS.map(({ id, x, y }) => {
-    const rock = new GameObject(id, run.tile({ x, y }), 10, 3, area);
-    ObjectManager.register(rock, true);
-    return rock;
+  ObjectManager.deregister(new GameObject(GLYPH_OBJECT, run.tile(GLYPH_SPAWN), 10, GLYPH_OBJECT_ROTATION, session.area), true);
+  state.rocks = FALLING_ROCKS.map(({ id, x, y, anim }) => {
+    const object = new GameObject(id, run.tile({ x, y }), 10, 3, session.area);
+    ObjectManager.register(object, true);
+    return { object, anim };
   });
   for (const { id, x, y, rotation } of WALL_PATCHES) {
-    ObjectManager.register(new GameObject(id, run.tile({ x, y }), 10, rotation, area), true);
+    ObjectManager.register(new GameObject(id, run.tile({ x, y }), 10, rotation, session.area), true);
   }
-  player.getPacketSender().sendVarbit(VARBIT_MINIMAP_STATE, 2);
   const zuk = run.spawn(session, Npcs.TZKAL_ZUK, ZUK_SPAWN);
   const glyph = run.spawn(session, Npcs.COL_00FFFF_ANCESTRAL_GLYPH_COL, GLYPH_SPAWN, { wave: false });
   zuk?.performAnimation(new Animation(ZUK_SPAWN_ANIM));
@@ -127,60 +358,13 @@ function begin(session) {
   // engine, which stops the glyph's sweep and plays its attack animation (Zuk's death).
   for (const npc of [zuk, glyph]) npc?.setFlag("combat:no-retaliate");
   if (glyph) walkGlyph(glyph, GLYPH_REST);
-  session.zuk = {
-    zuk,
-    glyph,
-    rocks,
-    startAt: now + INTRO_TICKS,
-    rocksFallAt: now + ROCKS_FALL_TICKS,
-    started: false,
-    healersSummoned: false,
-    nextAttackAt: -1,
-    setTimer: FIRST_SET_TICKS,
-    timerDelayed: false,
-    jadSummoned: false,
-    healers: [],
-    glyphWait: 0,
-    glyphRested: false,
-    hudHitpoints: -1,
-    set: [],
-  };
-}
-
-const alive = (npc) => npc != null && npc.getHitpoints() > 0 && npc.isRegistered();
-
-/** Runs the fight for a tick. True once Zuk is dead. */
-function tend(session) {
-  const state = session.zuk;
-  const { zuk, glyph } = state;
-  const now = run.cycle();
-  if (!zuk || zuk.getHitpoints() <= 0) {
-    clearArena(session);
-    return true;
-  }
-  // Zuk, the glyph and the healers never attack through the combat engine, so it would count
-  // them out of combat and regenerate them (a tenth of their hitpoints a tick after 20 seconds).
-  for (const npc of [zuk, glyph, ...state.healers]) npc?.getCombat().getLastAttack().reset();
-  if (state.rocksFallAt !== -1 && now >= state.rocksFallAt) {
-    state.rocksFallAt = -1;
-    dropRocks(session);
-  }
-  if (now < state.startAt) return false;
-  if (!state.started) {
-    state.started = true;
-    state.nextAttackAt = now + FIRST_ATTACK_TICKS;
-    session.player.getMovementQueue().setBlockMovement(false);
-    openHud(session.player, zuk);
-  }
-  updateHud(session.player, state);
-  sweepGlyph(state);
-  summon(session, state);
-  tendHealers(session, state);
-  if (now >= state.nextAttackAt) {
-    state.nextAttackAt = now + (state.healersSummoned ? ENRAGED_ATTACK_TICKS : ATTACK_TICKS);
-    strike(session, state);
-  }
-  return false;
+  // Live's glyph rests at the centre before its first sweep, and the music returns four ticks
+  // after Zuk appears (Run.Inferno.js sends the track itself).
+  state.glyphWait = GLYPH_CENTRE_REST_TICKS;
+  session.songAt = run.cycle() + SONG_AFTER_SPAWN_TICKS;
+  state.zuk = zuk;
+  state.glyph = glyph;
+  state.spawnAt = run.cycle();
 }
 
 function openHud(player, zuk) {
@@ -204,11 +388,6 @@ function closeHud(player) {
   sender.closeSubInterface?.(OVERLAY_HUD_UID);
 }
 
-function dropRocks(session) {
-  const animation = new core.Animation(ROCKS_FALL_ANIM);
-  for (const rock of session.zuk.rocks) session.player.getPacketSender().sendObjectAnimation(rock, animation);
-}
-
 // The glyph rests a moment at each wall, then crosses to the other one.
 function sweepGlyph(state) {
   const { glyph } = state;
@@ -225,9 +404,10 @@ function sweepGlyph(state) {
     return;
   }
   state.glyphRested = false;
-  const destination = end === GLYPH_WEST ? GLYPH_EAST
-    : end === GLYPH_EAST ? GLYPH_WEST
-      : core.Misc.getRandom(1) === 0 ? GLYPH_WEST : GLYPH_EAST;
+  // Live's glyph always starts west (inferno2 [1023]) and then only ever turns at a wall, which
+  // with the 60-tick period keeps Zuk's attacks on the six anchors - the default covers the
+  // centre it starts from, where the old coin flip sent it east and the phase lock with it.
+  const destination = end === GLYPH_WEST ? GLYPH_EAST : GLYPH_WEST;
   walkGlyph(glyph, destination);
 }
 
@@ -237,6 +417,9 @@ function walkGlyph(glyph, { x, y }) {
   movement.addSteps(run.tile({ x, y }));
 }
 
+// The cover is the Wiki's "5x3 section": five wide - the glyph's three tiles plus one either side
+// of its middle, the anchor's east tile - over the three rows south of it (Inferno/Strategies;
+// the InfernoTrainer's band, [shield.x, shield.x+5) on rows 5356-5358, maps onto exactly this).
 function shielded(player, glyph) {
   if (!alive(glyph)) return false;
   const at = player.getLocation();
@@ -249,21 +432,38 @@ function strike(session, state) {
   const { Animation, HitDamage, HitMask, Projectile } = core;
   const { zuk, glyph } = state;
   const { player } = session;
+  const sender = player.getPacketSender();
   zuk.performAnimation(new Animation(ZUK_ATTACK_ANIM));
-  const damage = core.Misc.randomInclusive(0, ZUK_PROJECTILE_MAX);
-  if (shielded(player, glyph)) {
-    Projectile.createProjectile(zuk, glyph, ZUK_PROJECTILE, 40, Projectile.arrivalCycles(zuk, glyph), 43, 31).sendProjectile();
-    monsters.later(zuk, Projectile.arrivalTicks(zuk, glyph), () => {
-      if (!alive(glyph)) return;
-      // Wiki (Ancestral Glyph): it "can sustain TzKal-Zuk's attacks indefinitely"; its 600
-      // hitpoints are only worn down by the Jal-Xil, Jal-Zek and JalTok-Jad he summons.
-      glyph.performAnimation(new Animation(GLYPH_BLOCK_ANIM));
-    });
-    return;
-  }
-  Projectile.createProjectile(zuk, player, ZUK_PROJECTILE, 40, Projectile.arrivalCycles(zuk, player), 43, 31).sendProjectile();
-  monsters.later(zuk, Projectile.arrivalTicks(zuk, player), () => {
+  sender.sendAreaSound(FIREBLAST_CAST_SOUND, ZUK_MUZZLE.x, ZUK_MUZZLE.y, 0, 1, 0, FIREBLAST_CAST_RADIUS);
+  // The shot is decided as it is fired, never when it lands: behind the glyph, the fireball is
+  // re-aimed at the shield (live locks the projectile onto the glyph NPC itself) and nothing the
+  // player does in flight changes the outcome - the player who steps out from behind the shield
+  // with the fireball in the air is not hit, and the one who dives behind it too late still is.
+  // The glyph's cover is the whole of the decision: every one of the recorded fight's 116 shots
+  // fired with the player covered was eaten by the shield, and Zuk never rolled damage once.
+  const blocked = alive(glyph) && shielded(player, glyph);
+  const target = blocked ? glyph : player;
+  // The flight is always the player's own distance, even when the glyph takes it: live fires at
+  // starttime 50 and lands 10 cycles a tile of the muzzle-to-player gap plus 16, on a flat arc
+  // (angle 0) from height 390 to 124 - the delay the glyph's block animation and the impact
+  // sound ride on too.
+  const at = player.getLocation();
+  const cycles = 16 + 10 * Math.max(Math.abs(ZUK_MUZZLE.x - at.getX()), Math.abs(ZUK_MUZZLE.y - at.getY()));
+  const impact = target.getLocation();
+  Projectile.createProjectile(zuk, target, ZUK_PROJECTILE, 50, cycles, ZUK_PROJECTILE_START_HEIGHT, ZUK_PROJECTILE_END_HEIGHT)
+    .withAngle(0).sendProjectile();
+  // Behind the glyph the fireball is eaten by the shield: its block animation goes out with the
+  // cast, the flight as its delay (live: 7568, delay 16 + 10 a tile), so it plays as the shot lands.
+  if (blocked) glyph.performAnimation(new Animation(GLYPH_BLOCK_ANIM, cycles));
+  // The impact sound is sent with the projectile's travel as its delay, as live does.
+  sender.sendAreaSound(FIREBLAST_HIT_SOUND, impact.getX(), impact.getY(), 0, 1, cycles, FIREBLAST_HIT_RADIUS);
+  monsters.later(zuk, Math.ceil(cycles / 30), () => {
+    // Wiki (Ancestral Glyph): it "can sustain TzKal-Zuk's attacks indefinitely"; its 600
+    // hitpoints are only worn down by the Jal-Xil, Jal-Zek and JalTok-Jad he summons. The shot
+    // behind it needs nothing here: the block animation already rode out with the cast.
+    if (blocked) return;
     if (player.getHitpoints() <= 0 || run.sessionOf(player) !== session) return;
+    const damage = core.Misc.randomInclusive(0, ZUK_PROJECTILE_MAX);
     player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
   });
 }
@@ -294,12 +494,16 @@ function summon(session, state) {
     if (jad) run.addJad(session, jad, SUMMONS_ATTACK_DELAY, JAD_HEALER_SPOTS.length, JAD_HEALER_SPOTS);
   } else if (!state.healersSummoned && hitpoints <= HEALERS_AT) {
     state.healersSummoned = true;
+    // Live sends this with the healers' appearance (inferno2 [1867], the tick the four spawn).
+    session.player.sendMessage("TzKal-Zuk has become enraged and is fighting for his life.");
     const now = run.cycle();
     for (const at of ZUK_HEALER_SPOTS) {
       const healer = run.spawn(session, Npcs.JAL_MEJJAK, at, { wave: false });
       if (!healer) continue;
-      // Hit, a healer turns on the player through provoke, not the combat engine.
+      // Hit, a healer turns on the player through provoke, not the combat engine. They arrive
+      // facing Zuk, healing him (tendHealers holds that facing every tick until they turn).
       healer.setFlag("combat:no-retaliate");
+      healer.faceTile?.(core.Projectile.centreOf(zuk));
       healer.performAnimation(new core.Animation(HEALER_SPAWN_ANIM));
       healer.__infernoNextAct = now + HEALER_RISE_TICKS;
       state.healers.push(healer);
@@ -315,63 +519,99 @@ function summonFighter(session, state, id, at) {
   return npc;
 }
 
-// Jal-MejJak heal Zuk until the player hits them, then rain fire around the player instead.
+// Jal-MejJak heal Zuk until the player hits them, then rain fire in front of themselves instead.
 function tendHealers(session, state) {
-  const { Projectile, HitDamage, HitMask } = core;
+  const { Projectile, HitDamage, HitMask, Graphic, Task, TaskManager } = core;
   const { zuk } = state;
   const { player } = session;
+  const sender = player.getPacketSender();
   const now = run.cycle();
   state.healers = state.healers.filter(alive);
   for (const healer of state.healers) {
+    // Live: the healers face Zuk while they heal him, and the player once provoked, without
+    // turning away between their acts. The engine lets an NPC interaction go again once its
+    // target is more than two tiles off (the healers stand well back from both), so the facing
+    // is re-aimed every tick instead: a tile facing rides every update block.
+    healer.faceTile?.(healer.__infernoAngry ? player.getLocation() : Projectile.centreOf(zuk));
     if (now < healer.__infernoNextAct) continue;
     healer.__infernoNextAct = now + HEALER_ACT_TICKS;
     healer.performAnimation(new core.Animation(HEALER_ACT_ANIM));
     if (!healer.__infernoAngry) {
-      Projectile.createProjectile(healer, zuk, HEALER_PROJECTILE, 40, Projectile.arrivalCycles(healer, zuk), 43, 31).sendProjectile();
-      monsters.later(healer, Projectile.arrivalTicks(healer, zuk), () => {
+      // Live's heal leaves at once, flies a flat three ticks whatever the distance, and carries
+      // the fireblast's cast sound at the healer's own tile (inferno2 [1871]).
+      Projectile.createProjectile(healer, zuk, HEALER_PROJECTILE, 0, HEALER_FLIGHT_CYCLES, HEALER_PROJECTILE_START_HEIGHT, HEALER_PROJECTILE_END_HEIGHT).sendProjectile();
+      sender.sendAreaSound(FIREBLAST_CAST_SOUND, healer.getLocation().getX(), healer.getLocation().getY(), 0, 1, HEALER_CAST_SOUND_DELAY, HEALER_SOUND_RADIUS);
+      // The heal's tzhaar_heal spotanim lands on Zuk, not on the healer (9 in the recorded kill).
+      zuk.performGraphic(Graphic.atHeight(HEALER_GRAPHIC, HEALER_GRAPHIC_HEIGHT));
+      monsters.later(healer, HEALER_FLIGHT_TICKS, () => {
         if (zuk.getHitpoints() > 0) zuk.heal(core.Misc.randomInclusive(HEALER_HEAL.min, HEALER_HEAL.max));
       });
       continue;
     }
-    for (const spot of blastSpots(player)) {
-      new Projectile(Projectile.centreOf(healer), spot, null, HEALER_PROJECTILE, 40, Projectile.arrivalCycles(healer, spot), 43, 0, session.area)
+    for (const spot of blastSpots(healer)) {
+      new Projectile(Projectile.centreOf(healer), spot, null, HEALER_PROJECTILE, 0, HEALER_FLIGHT_CYCLES, HEALER_PROJECTILE_START_HEIGHT, 0, session.area)
         .sendProjectile();
-      monsters.later(healer, Projectile.arrivalTicks(healer, spot), () => {
-        if (player.getHitpoints() <= 0 || !player.getLocation().isWithinDistance(spot, 1)) return;
-        const damage = core.Misc.randomInclusive(HEALER_BLAST.min, HEALER_BLAST.max);
-        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
-      });
+      // The blast lands whatever becomes of the healer in flight (inferno2 [1919]-[1922]: its last
+      // volley exploded three ticks past its death), so it rides a task of its own - the meteor's
+      // explosion on the tile with the fireblast's hit sound, then the burn if the player is in it.
+      TaskManager.submit(new (class extends Task {
+        execute() {
+          this.stop();
+          if (run.sessionOf(player) !== session) return;
+          sender.sendGraphic(new Graphic(HEALER_BLAST_GRAPHIC), spot);
+          sender.sendAreaSound(FIREBLAST_HIT_SOUND, spot.getX(), spot.getY(), 0, 1, 0, HEALER_SOUND_RADIUS);
+          if (player.getHitpoints() <= 0 || !player.getLocation().isWithinDistance(spot, 1)) return;
+          const damage = core.Misc.randomInclusive(HEALER_BLAST.min, HEALER_BLAST.max);
+          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+        }
+      })(HEALER_FLIGHT_TICKS, healer, false));
     }
   }
 }
 
-function blastSpots(player) {
-  const at = player.getLocation();
+/** Three tiles in the band in front of the healer its fire lands in. */
+function blastSpots(healer) {
+  const at = healer.getLocation();
   const spots = [];
-  while (spots.length < HEALER_BLASTS) {
+  for (let attempt = 0; attempt < 20 && spots.length < HEALER_BLASTS; attempt++) {
     const spot = at.transform(
       core.Misc.randomInclusive(-HEALER_BLAST_SPREAD, HEALER_BLAST_SPREAD),
-      core.Misc.randomInclusive(-HEALER_BLAST_SPREAD, HEALER_BLAST_SPREAD),
+      -core.Misc.randomInclusive(HEALER_BLAST_MIN_DISTANCE, HEALER_BLAST_MAX_DISTANCE),
     );
     if (!spots.some((other) => other.equals(spot))) spots.push(spot);
+  }
+  // A roll that keeps landing on one tile still has to make up the rest: one tile along the row.
+  for (let offset = 1; spots.length < HEALER_BLASTS; offset++) {
+    spots.push(at.transform(offset, -HEALER_BLAST_MIN_DISTANCE));
   }
   return spots;
 }
 
-/** A hit from the player draws a healer's fire, or turns a summoned fighter off the glyph. */
+/**
+ * A hit from the player draws a healer's fire, or turns a summoned fighter off the glyph. The healers
+ * turn to their attacker as they turn angry - and the player's attack on them stops with the turn, as
+ * live plays it, so they have to be clicked again.
+ */
 function provoke({ attacker, target }) {
   if (!attacker?.isPlayer?.() || !target?.isNpc?.() || !target.__infernoRun?.zuk) return;
   if (target.getId() === core.NpcIdentifiers.JAL_MEJJAK) {
+    if (target.__infernoAngry) return;
+    // The turn itself is tendHealers' facing, re-aimed at the player from the next tick.
     target.__infernoAngry = true;
+    if (attacker.getCombat().getTarget() === target) attacker.getCombat().clearInteraction();
   } else if (target.getCombat().getTarget() === target.__infernoRun.zuk.glyph) {
     target.getCombat().attack(attacker);
   }
 }
 
+/**
+ * Everything but Zuk and his glyph goes on the death tick. Live takes the two together, five ticks
+ * later at the exit ([2095]): the shield stays over the pit while he falls.
+ */
 function clearArena(session) {
   const state = session.zuk;
-  for (const npc of [...session.npcs, ...state.healers, state.glyph]) {
-    if (npc && npc !== state.zuk) api.removeNpc(npc);
+  for (const npc of [...session.npcs, ...state.healers]) {
+    if (npc && npc !== state.zuk && npc !== state.glyph) api.removeNpc(npc);
   }
   for (const { healers } of session.jads) healers.forEach((healer) => api.removeNpc(healer));
   session.npcs.clear();

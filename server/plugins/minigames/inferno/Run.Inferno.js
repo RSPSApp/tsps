@@ -20,14 +20,43 @@ const ATTR_WAVE = "inferno:wave";
 const ATTR_START_WAVE = "inferno:start-wave";
 const ATTR_SUPPORTS = "inferno:supports";
 const ATTR_COMPLETIONS = "inferno:completions";
+// The tick the run started at, kept over a logout so a resumed run still prints its whole
+// length (live's resumed recording: "Duration: 1:59:05").
+const ATTR_STARTED_AT = "inferno:started-at";
 const WAVE_MESSAGE_COLOUR = "ef1020";
 // rsprox 20261116T222326 (three jumps in): Wave 1 is called 21 ticks after the landing. A run
 // resumed after a logout has no capture; it keeps the old 10.
 const FIRST_WAVE_AFTER_LANDING_TICKS = 21;
 const FIRST_WAVE_DELAY_TICKS = 10;
-const WAVE_DELAY_TICKS = 8;
-const ZUK_WAVE_DELAY_TICKS = 2;
-const EXIT_DELAY_TICKS = 8;
+// Live (80 completions in the Inferno recordings): the last creature's removal, "Wave completed!",
+// the song to silence and jingle 76 land on one tick, and the next wave's red message comes 6
+// ticks after that tick.
+const WAVE_DELAY_TICKS = 6;
+const WAVE_COMPLETE_MESSAGE = "Wave completed!";
+const WAVE_JINGLE = 76;
+// The music with the waves (both live recordings): the completion silences the song (147), the
+// inferno track (500) restarts 8 ticks after the completion - two ticks after the next wave's
+// message - and it is replayed every ~501 ticks it has been running (three samples: 501, 501, 503),
+// which is what keeps a long wave's or the Zuk fight's music from simply stopping halfway.
+const SILENCE_SONG = 147;
+const WAVE_SONG = 500;
+const NO_SONG_FADES = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
+const SONG_AFTER_COMPLETION_TICKS = 8;
+const SONG_LOOP_TICKS = 501;
+// A run's own song starts ten ticks in (live: the track starts 10 ticks after the landing, 11
+// before wave 1's message; a resumed run has no capture of it).
+const SONG_AFTER_START_TICKS = 10;
+// Wave 68's completion to the message box that opens the Zuk transition (Zuk.Inferno.js stages the rest).
+const ZUK_WAVE_DELAY_TICKS = 10;
+// Live (inferno2 [2090]/[2095]): Zuk falls, and the player is put out five ticks later.
+const EXIT_DELAY_TICKS = 5;
+// The arena is seen across, as live sends it (`npc_info_large` throughout): the world's 15 tiles drop a
+// wave, a support or Zuk from the client as the player crosses it.
+const ARENA_NPC_VIEW_DISTANCE = 64;
+// tzhaar_fightcave_logout: 1 once a logout is requested, 2 once the run is paused for it.
+const LOGOUT_VARBIT = 1548;
+const LOGOUT_PAUSED = "<col=ef1020>Your logout request has been received. The minigame will be paused at the end of this wave. If you try to log out before that, you will have to repeat this wave.";
+const PAUSED_MESSAGE = "<col=ef1020>The Inferno has been paused. You may now log out.";
 const COMPLETION_TOKKUL = 16440;
 // Wiki (Jal-nib-rek): 1/100 for a completion, 1/75 when TzKal-Zuk is the Slayer task.
 const PET_CHANCE = 100;
@@ -45,20 +74,25 @@ const LANDING_ANIM = 4367;
 const EXIT = { x: 2495, y: 5113 };
 const EXIT_SPREAD = 2;
 const TZHAAR_KET_KEH_TILE = { x: 2494, y: 5113 };
-const NIBBLER_NEST = { x: 2266, y: 5345 };
+const NIBBLER_NEST = { x: 2266, y: 5346 };
 const NIBBLERS_PER_TILE = 2;
-// South-west corners. Each wave's creatures take a different one, in shuffled order.
+// South-west corners of the nine spots the waves' creatures spawn on (189 wave-start spawns in waves
+// 1-66, all on these nine, none reused inside a wave). Which creature takes which spot is rolled per
+// wave, unlike the Fight Caves; every creature spawns facing south and turns to the player on its
+// first event.
 const SPAWNS = [
-  { x: 2274, y: 5345 }, { x: 2268, y: 5341 }, { x: 2268, y: 5339 },
-  { x: 2276, y: 5339 }, { x: 2278, y: 5347 }, { x: 2264, y: 5349 },
+  { x: 2258, y: 5353 }, { x: 2260, y: 5347 }, { x: 2262, y: 5335 },
+  { x: 2258, y: 5330 }, { x: 2272, y: 5330 }, { x: 2280, y: 5333 },
+  { x: 2280, y: 5346 }, { x: 2279, y: 5353 }, { x: 2273, y: 5341 },
 ];
-const REVIVAL_SPOTS = [
-  { x: 2271, y: 5343 }, { x: 2274, y: 5339 }, { x: 2268, y: 5339 },
-  { x: 2274, y: 5347 }, { x: 2268, y: 5347 }, { x: 2273, y: 5345 },
-];
-const SINGLE_JAD = { x: 2265, y: 5348 };
-const TRIPLE_JADS = [{ x: 2274, y: 5346 }, { x: 2265, y: 5347 }, { x: 2268, y: 5335 }];
+// A Jal-Zek raises the dead on the tile it faces, 0-1 tiles off it: every revival of the recordings
+// landed inside this band, a few tiles north-east of the arena centre.
+const REVIVAL_BAND = { minX: 2271, maxX: 2276, minY: 5343, maxY: 5346 };
+const SINGLE_JAD = { x: 2265, y: 5347 };
+// The three Jads attack 3 ticks apart in this order; each then attacks every 9 ticks.
+const TRIPLE_JADS = [{ x: 2274, y: 5346 }, { x: 2268, y: 5335 }, { x: 2265, y: 5347 }];
 const TRIPLE_JAD_STAGGER_TICKS = 3;
+const TRIPLE_JAD_ATTACK_TICKS = 9;
 const JAD_FIRST_ATTACK_TICKS = 4;
 // Rocky supports: the loc is a multiloc whose varbit picks the damage stage the client draws.
 const SUPPORTS = [
@@ -67,8 +101,17 @@ const SUPPORTS = [
   { key: "south", objectId: 30355, x: 2267, y: 5335 },
 ];
 const SUPPORT_HITPOINTS = 255;
+// The support's definition has no combat stats, so its maximum falls back to the class default 10 and
+// the health bar would read 255/10: the run sets the real one and keeps its damage (its regen clock
+// runs whether or not it fights).
+const NO_REGEN_FLAG = "combat:no-regen";
 const SUPPORT_COLLAPSE_ANIM = 7561;
 const SUPPORT_COLLAPSE_TICKS = 3;
+// 100_cauldron_explodes, range 10, at the pillar's south-west tile + (1,1): every collapse, mid-run
+// included (pillars.bin [353] and [517]).
+const SUPPORT_COLLAPSE_SOUND = 1021;
+const SUPPORT_COLLAPSE_SOUND_RADIUS = 10;
+const SUPPORT_COLLAPSE_SOUND_OFFSET = { x: 1, y: 1 };
 const SUPPORT_REACH = 1;
 // Wiki (Yt-HurKot): "Inferno healers restore 15-24 hitpoints", every 4 ticks.
 const JAD_HEAL_TICKS = 4;
@@ -78,15 +121,58 @@ const JAD_HEALERS_SINGLE = 5;
 const JAD_HEALERS_EACH = 3;
 // Wiki (Yt-HurKot): "Inferno healers will restore their Jad's health when in melee distance of
 // them", and "can still heal if within the trigger range and in combat with the player".
-const HEALER_REACH = 1;
+// Two tiles, counted to the Jad's 5x5 footprint: live's 53 heals across the five Jad kills in
+// inferno2 came 38 times from one tile out and 15 times from two, never from farther - a healer
+// heals on the tick it arrives, before it has finished closing in.
+const HEALER_REACH = 2;
 const HEAL_GRAPHIC = 444; // TZHAAR_HEAL
+// Live carries it at height 256 (quarter units) on a Jad's body and at 150 on the ground where a
+// Jal-Zek raises a creature: the same graphic, a different graphic (npc spotanim / tile anim).
+const HEAL_GRAPHIC_HEIGHT = 256;
+const REVIVE_GRAPHIC_HEIGHT = 150;
 const HEALER_HEAL_ANIM = 2639;
-const MELEER_DIG_AFTER_TICKS = 15;
-const MELEER_DIG_TICKS = 4;
+const MELEER_DIG_AFTER_TICKS = 50;
+const MELEER_REDIG_TICKS = { min: 40, max: 60 };
+// The dig timer cannot be reset by entering combat inside the wave's first 30 ticks (Wiki: Jal-ImKot).
+const MELEER_DIG_RESET_GUARD_TICKS = 30;
+const MELEER_DIG_TICKS = 3;
 const MELEER_DIG_ANIM = 7600;
 const MELEER_RISE_ANIM = 7601;
-const MAGER_REVIVE_COOLDOWN_TICKS = 60;
-const MAGER_REVIVE_DELAY_TICKS = 2;
+// Wiki (Jal-ImKot): "it waits 6 ticks after coming up before it attacks". Those six count from the
+// *end* of the three-tick rise animation (7601), so 6 + 3 = 9 ticks from the tick the rise starts -
+// which is what this constant is, and why it is 9 and not 6. Live, measured from the rise tick
+// (inferno1, inferno2, blobs_meleers): first `jalimkot_attack` at rise+9 on 16 of 24 rises, +10 on
+// 2, +12 on 1, +69 on 1 (held up behind the player's pathing), 4 with no attack in the window.
+// tsps played it on rise+6, the last tick of the animation.
+const MELEER_ATTACK_AFTER_RISE_TICKS = 9; // from the start of the rise, not from its end
+// Live holds the rise tile this long before its first step (the rise animation's length):
+// the earliest live walk off the rise tile is rise+3.
+const MELEER_RISE_HOLD_TICKS = 3;
+// mole_burrow_down / mole_burrow_up (Wiki: Jal-ImKot), on the dig and the rise, same tick, range 10.
+const MELEER_DIG_SOUND = 1641;
+const MELEER_RISE_SOUND = 1644;
+// The range of a live area sound in the arena (mole burrows, revives, collapses): inaudible past it.
+const SOUND_RADIUS = 10;
+const MAGER_REVIVE_ANIM = 7611;
+// zanik_resurrection, range 10, at the revival tile (Wiki: Jal-Zek).
+const MAGER_REVIVE_SOUND = 1095;
+const MAGER_REVIVE_SOUND_RADIUS = 10;
+const MAGER_REVIVE_MESSAGE = "Jal-Zek uses his power to trigger the rebirth of a fallen foe.";
+// Keh's three lines as live writes them, each with the sequence his head plays (inferno2 [1014]
+// chatscared2, [2095] chathap2, [2104] chathap1). The <br> is live's own break, not the client's.
+const KEH_INTRO_NAME = "Tzhaar-Ket-Keh";
+const KEH_INTRO_LINE = "No! TzKal-Zuk's prison is breaking down. There's<br>nothing I can do for you now, JalYt!";
+const KEH_INTRO_SEQ = 597;
+const KEH_DEFEATED_LINE = "You are very impressive for a JalYt. You managed to<br>defeat TzKal-Zuk, for now...";
+const KEH_DEFEATED_SEQ = 568;
+const KEH_CAPE_LINE = "Please accept this cape as a token of appreciation.";
+const KEH_CAPE_SEQ = 567;
+// Wiki (Jal-Zek): "a 1/10 chance of choosing to use its respawn ability instead of performing a
+// regular attack" - and no cooldown: the live run revived twice 20 ticks apart in a one-mager wave.
+const MAGER_REVIVE_CHANCE = 10;
+// The AkRek come out of a dying Jal-Ak two ticks after the blob's death animation starts, on the tick
+// the blob itself is removed; they attack 3 ticks later.
+const AKREK_FIRST_ATTACK_TICKS = 3;
 
 function init(pluginApi, combat, zukPhase) {
   api = pluginApi;
@@ -124,6 +210,33 @@ const DISAPPOINTED_SEQ = 610;
 
 function say(player, npcId, ...lines) {
   sayWith(player, npcId, undefined, ...lines);
+}
+
+/**
+ * One of Keh's lines with its continue held back - blank text and no PAUSEBUTTON - as live sends the
+ * cutscene's (inferno2 [1014]). It is no chain: nothing advances it, the wave's message closes it.
+ */
+function sayHeld(player, npcId, text, expression, name = SPEAKER_NAMES[npcId]) {
+  new core.NpcDialogue(0, npcId, text, name, expression).sendHeld(player);
+}
+
+// NpcDialogue's chat_left. Live closes it as the Zuk fight's message lands (inferno2 [1022]).
+const NPC_DIALOGUE_GROUP = 231;
+
+function closeChatbox(player) {
+  player.getPacketSender().closeInterface(NPC_DIALOGUE_GROUP);
+}
+
+/**
+ * Live's wave end: the song to silence and the wave jingle on the one tick (seven completions in the
+ * recordings, and Zuk's fall too). The client is told nothing to resume - live sends no track with
+ * either jingle - so the session's current track is cleared first, or `sendJingle` puts the arena
+ * track back with it and the music restarts under the jingle.
+ */
+function silenceAndJingle(player, jingle) {
+  player.getPacketSender().sendSong(SILENCE_SONG, NO_SONG_FADES);
+  player.getSession?.().setCurrentMusicTrack?.(-1);
+  player.getPacketSender().sendJingle(jingle);
 }
 
 function sayWith(player, npcId, expression, ...lines) {
@@ -184,9 +297,12 @@ function spawn(session, id, at, { target = null, wave = true } = {}) {
   return npc;
 }
 
-function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DELAY_TICKS) {
+// `savedStart` is a run's clock coming back from a pause (resumeRun); a fresh run always starts its
+// own, so whatever an abandoned save left behind cannot stretch it.
+function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DELAY_TICKS, savedStart = 0) {
   const area = createArea();
   area.enter(player);
+  player.setNpcViewDistance?.(ARENA_NPC_VIEW_DISTANCE);
   player.moveTo(tile(CENTRE));
   const session = {
     player,
@@ -199,8 +315,16 @@ function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DE
     jads: [],
     zuk: null,
     nextWaveAt: cycle() + firstWaveTicks,
+    songAt: cycle() + SONG_AFTER_START_TICKS,
     exitAt: -1,
+    waveStartAt: -1,
+    logoutRequested: false,
+    paused: false,
+    pausedAt: -1,
+    previousPlayerTile: tile(CENTRE),
   };
+  session.startedAt = Number(savedStart) > 0 ? Number(savedStart) : cycle();
+  player.setAttribute(ATTR_STARTED_AT, session.startedAt);
   sessions.set(player, session);
   player.setAttribute(ATTR_WAVE, wave);
   // A run resumed after a logout is not watched from its start.
@@ -224,6 +348,8 @@ function raiseSupports(session, saved) {
     ObjectManager.register(object, true);
     const npc = spawn(session, Npcs.COL_00FFFF_ROCKY_SUPPORT_COL, support, { wave: false });
     if (!npc) continue;
+    npc.setMaxHitpoints(SUPPORT_HITPOINTS);
+    npc.setFlag(NO_REGEN_FLAG);
     npc.setHitpoints(Math.min(hitpoints ?? SUPPORT_HITPOINTS, SUPPORT_HITPOINTS));
     session.supports.push({ ...support, object, npc, stage: -1 });
   }
@@ -239,16 +365,15 @@ function removeSupport(session, support) {
   ObjectManager.deregister(new GameObject(support.objectId, tile(support), 10, 0, session.area), true);
 }
 
-// Picks the multiloc stage for the damage taken, from the loc's own transform list.
+// The loc's multiloc varbit holds the damage the support has taken, 0-255 (5655/5656/5657 are varp
+// 1573's first three bytes), and the client draws transforms[damage]: 256 models, a new one every 64.
 function drawSupport(session, support) {
   const loc = core.CacheDefinitions.getObject(support.objectId);
   if (!loc?.transforms || loc.transformVarbit === -1) return;
-  const stages = Math.max(1, loc.transforms.length - 1);
-  const damage = 1 - Math.max(0, support.npc.getHitpoints()) / SUPPORT_HITPOINTS;
-  const stage = Math.min(stages - 1, Math.floor(damage * stages));
-  if (stage === support.stage) return;
-  support.stage = stage;
-  session.player.getPacketSender().sendVarbit(loc.transformVarbit, stage);
+  const damage = Math.max(0, Math.min(SUPPORT_HITPOINTS, SUPPORT_HITPOINTS - Math.floor(Math.max(0, support.npc.getHitpoints()))));
+  if (damage === support.stage) return;
+  support.stage = damage;
+  session.player.getPacketSender().sendVarbit(loc.transformVarbit, damage);
 }
 
 function tendSupports(session) {
@@ -266,15 +391,21 @@ function collapse(session, support, crush) {
   const { Animation, HitDamage, HitMask, NpcIdentifiers: Npcs, ObjectManager } = core;
   session.supports = session.supports.filter((other) => other !== support);
   ObjectManager.deregister(support.object, true);
-  if (crush) {
-    CombatAchievements.pillarFell(session.player, session.wave);
-    for (const victim of [session.player, ...session.npcs]) {
-      if (victim.getHitpoints() <= 0 || victim.calculateDistance(support.npc) > SUPPORT_REACH) continue;
-      const damage = victim.isNpc() && victim.getId() === Npcs.JAL_NIB
-        ? victim.getHitpoints()
-        : Math.floor(victim.getHitpoints() / 2);
-      if (damage > 0) victim.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
-    }
+  // A pillar going down is audible: 100_cauldron_explodes, range 10, at its south-west tile + (1,1).
+  session.player.getPacketSender().sendAreaSound(SUPPORT_COLLAPSE_SOUND,
+    support.x + SUPPORT_COLLAPSE_SOUND_OFFSET.x, support.y + SUPPORT_COLLAPSE_SOUND_OFFSET.y, 0, 1, 0,
+    SUPPORT_COLLAPSE_SOUND_RADIUS);
+  // A fallen pillar crushes whatever stands beside it, the scripted collapse at the Jad wave
+  // included: live halves the current hitpoints of anything within a tile of the 3x3 footprint
+  // (pillars.bin [353] 100 -> 50, [517] 23 -> 11), and a Jal-Nib beside it dies outright. Only a
+  // pillar eaten by damage during the run counts against "Nibblers, Begone!".
+  if (crush) CombatAchievements.pillarFell(session.player, session.wave);
+  for (const victim of [session.player, ...session.npcs]) {
+    if (victim.getHitpoints() <= 0 || victim.calculateDistance(support.npc) > SUPPORT_REACH) continue;
+    const damage = victim.isNpc() && victim.getId() === Npcs.JAL_NIB
+      ? victim.getHitpoints()
+      : Math.floor(victim.getHitpoints() / 2);
+    if (damage > 0) victim.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
   }
   api.removeNpc(support.npc);
   const rubble = spawn(session, Npcs.COL_00FFFF_ROCKY_SUPPORT_COL_2, support, { wave: false });
@@ -328,11 +459,15 @@ function shuffled(list) {
 function spawnWave(session) {
   const { player } = session;
   session.nextWaveAt = -1;
-  player.sendMessage(`<col=${WAVE_MESSAGE_COLOUR}>Wave: ${session.wave}</col>`);
+  session.waveStartAt = cycle();
+  // The wave-69 message comes with the HUD, twelve ticks into the transition (Zuk.Inferno.js).
   if (session.wave === ZUK_WAVE) {
     zuk.begin(session);
     return;
   }
+  player.sendMessage(`<col=${WAVE_MESSAGE_COLOUR}>Wave: ${session.wave}</col>`);
+  // A Jal-Zek raises only creatures that died in this wave: the pool empties as the wave opens.
+  session.fallen = [];
   const npcIds = ids();
   const { nibblers, monsters: creatures } = waveAt(session.wave);
   if (session.wave === JAD_WAVE) {
@@ -342,6 +477,7 @@ function spawnWave(session) {
   if (session.wave === TRIPLE_JAD_WAVE) {
     TRIPLE_JADS.forEach((at, index) => {
       const jad = spawn(session, npcIds.jad, at, { target: player });
+      if (jad) jad.__infernoAttackTicks = TRIPLE_JAD_ATTACK_TICKS;
       addJad(session, jad, JAD_FIRST_ATTACK_TICKS + index * TRIPLE_JAD_STAGGER_TICKS, JAD_HEALERS_EACH);
     });
     return;
@@ -371,16 +507,48 @@ function nibblerTile(used) {
 }
 
 /**
- * `session.npcs` is everything that has to die for the wave to end. A Jal-Ak's three blobs
- * join it as it dies. Creatures whose fight was called off (an unreachable spot, a fallen
- * glyph) go back after the player.
+ * Faces `target` as an entity, which is what live sends for every one of the trio's and the
+ * mager's ticks (`facing player=(index=...)`, 757 of the mager's 790 facing blocks and 92/65/48 of
+ * the three AkRek's): the client turns toward the target as it moves. `interaction:keep` is the
+ * engine's flag for holding an NPC's interaction past its two-tile reach, which these stand well
+ * outside. A per-tick tile facing is live's `facing coord=`, and only for a fixed spot - a revive's
+ * corpse tile.
+ */
+function faceTarget(npc, target) {
+  npc.setFlag?.("interaction:keep", true);
+  npc.setMobileInteraction?.(target);
+  return npc;
+}
+
+/** Turns it to a fixed tile for this tick (live's `facing coord=`), letting go any entity facing. */
+function faceSpot(npc, at) {
+  npc.setMobileInteraction?.(null);
+  npc.faceTile?.(at);
+  return npc;
+}
+
+/**
+ * `session.npcs` is everything that has to die for the wave to end. A creature counts until its body
+ * is gone, as on live: the wave is completed on the tick the last one is removed, not on the killing
+ * blow. A Jal-Ak's three blobs join it as it breaks apart.
  */
 function tendWave(session) {
   const Npcs = core.NpcIdentifiers;
   const revivable = new Set([Npcs.JAL_MEJRAH, Npcs.JAL_AK, Npcs.JAL_IMKOT, Npcs.JAL_XIL, Npcs.JAL_ZEK]);
+  const akrek = new Set([Npcs.JAL_AKREK_MEJ, Npcs.JAL_AKREK_XIL, Npcs.JAL_AKREK_KET]);
   for (const npc of [...session.npcs]) {
     if (npc.getHitpoints() > 0) {
       const id = npc.getId();
+      // The trio keeps facing the player, walking included: live renews their facing while they
+      // close in (its facing blocks ride the walk ticks), where a one-shot spawn facing left them
+      // staring at the tile the player stood on when they appeared.
+      if (akrek.has(id) && session.player.isRegistered()) faceTarget(npc, session.player);
+      // The mager aims at the player the same way once a revive's held facing is over: the
+      // combat:keep-facing flag spans the revive's skipped cycle and drops a tick before it
+      // attacks again (Monsters.Inferno.js), so the corpse-facing is not re-aimed out from
+      // under it, and after the turn-back the facing follows the player like the trio's.
+      if (id === Npcs.JAL_ZEK && session.player.isRegistered()
+        && npc.hasFlag?.("combat:keep-facing") !== true) faceTarget(npc, session.player);
       const target = npc.getCombat().getTarget();
       const idle = !target || target.getHitpoints() <= 0 || !target.isRegistered();
       // The engine refills an NPC not hit for 20 seconds by a tenth a tick, fighting or not (a Jad
@@ -389,6 +557,8 @@ function tendWave(session) {
       if (idle && id !== Npcs.JAL_NIB && id !== Npcs.TZKAL_ZUK && !npc.__infernoDigging) npc.getCombat().attack(session.player);
       continue;
     }
+    // A dead creature's body plays its death animation before it is removed: the wave waits for it.
+    if (npc.isRegistered()) continue;
     session.npcs.delete(npc);
     if (npc.getId() === Npcs.JAL_AK) splitBlob(session, npc);
     if (revivable.has(npc.getId()) && !npc.__infernoRevived && session.wave < ZUK_WAVE) {
@@ -397,84 +567,241 @@ function tendWave(session) {
   }
 }
 
-// The blob breaks into a magic, a ranged and a melee blob around where it stood.
-function splitBlob(session, blob) {
-  const Npcs = core.NpcIdentifiers;
-  const middle = { x: blob.getLocation().getX() + 1, y: blob.getLocation().getY() + 1 };
-  const offsets = [[-1, 0], [1, 0], [0, 1]];
-  [Npcs.JAL_AKREK_MEJ, Npcs.JAL_AKREK_XIL, Npcs.JAL_AKREK_KET].forEach((id, index) => {
-    const [dx, dy] = offsets[index];
-    spawn(session, id, { x: middle.x + dx, y: middle.y + dy }, { target: session.player });
-  });
+/**
+ * The Jal-AkRek formation: a fixed Ket -> Xil -> Mej train that hugs the side of the dying blob facing
+ * the player. Xil takes the corpse's centre (+1,+1) and Mej its north-east corner (+2,+2); Ket is the
+ * direction-sensitive one, and the player's offset from the blob's south-west tile picks its ring tile
+ * from the buckets below (56 recorded splits over five runs: feedback/Inferno/blobs/writeup.md).
+ * Offsets are from the blob's south-west tile. The buckets are tried in this order, first match wins;
+ * K sits before A so that a player due east (dy 0, dx >= 1) takes the south-east train, as the one
+ * recorded pure-east split does. F reaches to dx -1 and H to dy -2, past their nearest recorded rows
+ * ((-2, 0) and (0, -3)): the offsets between them are unwitnessed, and without the extensions a player
+ * one tile west or two south would take the default east staircase; the default is left for the
+ * offsets a player cannot stand on (inside the dying blob's footprint).
+ */
+const AKREK_BUCKETS = [
+  ["B", (dx, dy) => dy >= 1 && dx === 0],
+  ["C", (dx, dy) => dy >= 7 && dx === -1],
+  ["D", (dx, dy) => dy >= 1 && dx <= -1 && Math.abs(dx) <= 4],
+  ["E", (dx, dy) => dy >= 1 && dx <= -5],
+  ["F", (dx, dy) => dy === 0 && dx <= -1],
+  ["G", (dx, dy) => dy === -1 && dx <= 1],
+  ["K", (dx, dy) => dy <= 0 && dx >= Math.abs(dy) + 1],
+  ["A", (dx, dy) => dy >= 0 && dx >= 1],
+  ["H", (dx, dy) => dy <= -2 && dx <= 0],
+  ["I", (dx, dy) => dy <= -4 && dx === 1],
+  ["J", (dx, dy) => dy <= -2 && dx >= 1],
+];
+/**
+ * Each AkRek's ordered fallback chain per bucket. A tile that is not free at the removal tick (unwalkable
+ * or another living NPC's footprint) sends that AkRek one step along its chain; with the whole chain
+ * blocked it takes the first tile anyway, which is how Ket and Xil share the centre in the east buckets.
+ */
+const AKREK_CHAINS = {
+  A: { ket: [[1, 1]], xil: [[1, 1]], mej: [[2, 2]] },
+  B: { ket: [[0, 1]], xil: [[0, 2]], mej: [[1, 2]] },
+  C: { ket: [[-1, 1]], xil: [[0, 2]], mej: [[1, 2]] },
+  D: { ket: [[-1, 1], [0, 1]], xil: [[1, 1], [0, 2]], mej: [[2, 2], [1, 3]] },
+  E: { ket: [[-1, 0], [-1, 1]], xil: [[0, 1], [0, 2]], mej: [[1, 1], [2, 2]] },
+  F: { ket: [[-1, 0]], xil: [[0, 0], [1, 1]], mej: [[1, 1], [2, 2]] },
+  G: { ket: [[-1, -1]], xil: [[0, 0], [1, 1]], mej: [[1, 1], [2, 2]] },
+  H: { ket: [[0, -1]], xil: [[0, 0]], mej: [[1, 1]] },
+  I: { ket: [[0, -1]], xil: [[1, 0]], mej: [[2, 1]] },
+  J: { ket: [[1, -1], [1, 0]], xil: [[1, 1]], mej: [[2, 2]] },
+  K: { ket: [[1, 0], [1, -1]], xil: [[1, 1]], mej: [[2, 2], [2, 1]] },
+};
+// The default staircase: Xil on the corpse's centre, Mej on its north-east corner.
+const AKREK_BUCKET_DEFAULT = "A";
+
+/**
+ * Where the three land, `blocked(x, y)` being the arena as it stands: unwalkable (a standing pillar) or
+ * another living NPC's footprint. The player's own tile counts as taken. The dying blob's tiles do not:
+ * four of the recorded splits put the Xil on the blob's own south-west tile.
+ */
+function akrekSpawn(southWest, player, blocked) {
+  const dx = player.getX() - southWest.x;
+  const dy = player.getY() - southWest.y;
+  const bucket = AKREK_BUCKETS.find(([, when]) => when(dx, dy))?.[0] ?? AKREK_BUCKET_DEFAULT;
+  const chains = AKREK_CHAINS[bucket];
+  const place = (chain) => chain.find(([ox, oy]) => !blocked(southWest.x + ox, southWest.y + oy)) ?? chain[0];
+  return { ket: place(chains.ket), xil: place(chains.xil), mej: place(chains.mej) };
 }
 
-/** Called by Jal-Zek as an attack starts: raises one fallen creature at half health. */
+/** Whether an AkRek cannot stand on this tile: unwalkable, the player, or another living NPC's body. */
+function akrekTileBlocked(session, blob, x, y) {
+  if (core.RegionManager?.blocked?.(tile({ x, y }), session.area)) return true;
+  const player = session.player.getLocation();
+  if (player.getX() === x && player.getY() === y) return true;
+  for (const npc of session.area.getNpcs?.() ?? []) {
+    if (npc === blob || !npc.isRegistered?.() || npc.getHitpoints?.() <= 0) continue;
+    const at = npc.getLocation();
+    const size = npc.getSize?.() ?? 1;
+    if (x >= at.getX() && x < at.getX() + size && y >= at.getY() && y < at.getY() + size) return true;
+  }
+  return false;
+}
+
+// The blob breaks into a magic, a ranged and a melee blob around where it stood. All three face the
+// player and attack 3 ticks later, as on live.
+function splitBlob(session, blob) {
+  const Npcs = core.NpcIdentifiers;
+  const at = blob.getLocation();
+  const southWest = { x: at.getX(), y: at.getY() };
+  const player = session.player.getLocation();
+  const spawns = akrekSpawn(southWest, player, (x, y) => akrekTileBlocked(session, blob, x, y));
+  const tiles = [
+    { id: Npcs.JAL_AKREK_MEJ, x: southWest.x + spawns.mej[0], y: southWest.y + spawns.mej[1] },
+    { id: Npcs.JAL_AKREK_XIL, x: southWest.x + spawns.xil[0], y: southWest.y + spawns.xil[1] },
+    { id: Npcs.JAL_AKREK_KET, x: southWest.x + spawns.ket[0], y: southWest.y + spawns.ket[1] },
+  ];
+  for (const { id, x, y } of tiles) {
+    const npc = spawn(session, id, { x, y }, { target: session.player });
+    if (!npc) continue;
+    faceTarget(npc, session.player);
+    npc.getCombat().setAttackDelay(AKREK_FIRST_ATTACK_TICKS);
+  }
+}
+
+/** Called by Jal-Zek as an attack starts: raises one fallen creature at half health on the tile it faces. */
 function tryRevive(mager) {
   const session = mager.__infernoRun;
   if (!session || session.fallen.length === 0 || session.wave >= ZUK_WAVE) return false;
-  const now = cycle();
-  mager.__infernoNextRevive ??= now + MAGER_REVIVE_COOLDOWN_TICKS;
-  if (now < mager.__infernoNextRevive || core.Misc.getRandom(2) !== 0) return false;
-  mager.__infernoNextRevive = now + MAGER_REVIVE_COOLDOWN_TICKS;
+  if (core.Misc.getRandom(MAGER_REVIVE_CHANCE - 1) !== 0) return false;
   const id = session.fallen.splice(core.Misc.getRandom(session.fallen.length - 1), 1)[0];
-  monsters.later(mager, MAGER_REVIVE_DELAY_TICKS, () => {
-    const at = REVIVAL_SPOTS[core.Misc.getRandom(REVIVAL_SPOTS.length - 1)];
-    const revived = spawn(session, id, at, { target: session.player });
-    if (!revived) return;
-    revived.__infernoRevived = true;
-    revived.setHitpoints(Math.floor(revived.getDefinition().getHitpoints() / 2));
-    revived.performGraphic(new core.Graphic(HEAL_GRAPHIC));
-  });
+  const at = revivalTile(session);
+  // The message, the mager's animation and facing, the sound and the add are one tick on live, and the
+  // mager then faces the revival tile through its skipped cycle, turning back to the player as it
+  // resumes (Monsters.Inferno.js releases the hold on the next attack). Live files the line under the
+  // chatbox's filter (inferno1 [3423], rsprox type=spam).
+  session.player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, MAGER_REVIVE_MESSAGE);
+  mager.performAnimation(new core.Animation(MAGER_REVIVE_ANIM));
+  faceSpot(mager, tile(at));
+  mager.setFlag?.("combat:keep-facing", true);
+  session.player.getPacketSender().sendAreaSound(MAGER_REVIVE_SOUND, at.x, at.y, 0, 1, 0, MAGER_REVIVE_SOUND_RADIUS);
+  const revived = spawn(session, id, at, { target: session.player });
+  if (!revived) return true;
+  revived.__infernoRevived = true;
+  revived.setHitpoints(Math.floor(revived.getDefinition().getHitpoints() / 2));
+  // Live puts the heal on the ground at the tile the creature rises on (map_anim 444, height 150,
+  // its own coord - 33/33 revives), not on the creature, which then walks off with it.
+  session.player.getPacketSender().sendGlobalGraphic(
+    core.Graphic.atHeight(HEAL_GRAPHIC, REVIVE_GRAPHIC_HEIGHT), tile(at));
+  // A revived meleer's burrow clock starts over with it, its combat-reset guard included.
+  if (revived.getId() === core.NpcIdentifiers.JAL_IMKOT) {
+    const now = cycle();
+    revived.__infernoAppearedAt = now;
+    revived.__infernoDigAt = now + MELEER_DIG_AFTER_TICKS;
+  }
   return true;
 }
 
-// Jal-ImKot that cannot get a hit in for a while burrow and come up beside the player.
+/** A tile in the band the revivals of the recordings landed in, clear of the pillars. */
+function revivalTile(session) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const at = {
+      x: core.Misc.randomInclusive(REVIVAL_BAND.minX, REVIVAL_BAND.maxX),
+      y: core.Misc.randomInclusive(REVIVAL_BAND.minY, REVIVAL_BAND.maxY),
+    };
+    if (core.RegionManager?.blocked?.(tile(at), session.area)) continue;
+    return at;
+  }
+  return { x: REVIVAL_BAND.minX, y: REVIVAL_BAND.minY };
+}
+
+// Jal-ImKot burrow on the Wiki's timer: 50 ticks after they appear - the wave's opening, or their own
+// revival by a Jal-Zek (the four revived diggers of the recordings all dug 50 ticks after it) - then
+// every 40-60, the clock re-armed by every attack they make on the player, which cannot reset it
+// inside their first 30 ticks.
 function tendMeleers(session) {
   const { Animation, NpcIdentifiers: Npcs } = core;
   const now = cycle();
   for (const npc of session.npcs) {
     if (npc.getId() !== Npcs.JAL_IMKOT || npc.getHitpoints() <= 0 || npc.__infernoDigging) continue;
-    if (now - npc.__infernoLastStrike < MELEER_DIG_AFTER_TICKS) continue;
+    const appearedAt = npc.__infernoAppearedAt ?? session.waveStartAt;
+    // Every swing re-arms the dig clock, so a digger trading blows never goes down. That is the
+    // reading the recordings allow of the Wiki's reset ("whenever the Jal-ImKot enters combat"):
+    // none of the 24 digs caught its digger swinging - every one went down 20+ ticks past its
+    // last attack, chasing - and the one swing between two recorded digs pushed the next one
+    // out past it. The attack stamps `__infernoLastStrike` itself (Monsters.Inferno.js), the
+    // rise stamps it again; inside the meleer's first 30 ticks the stamp does not count (the
+    // Wiki's guard), which is what leaves the wave's opening dig on its +50.
+    const struckAt = npc.__infernoLastStrike;
+    if (struckAt != null && struckAt > (npc.__infernoDigArmedAt ?? -1)
+      && struckAt - appearedAt >= MELEER_DIG_RESET_GUARD_TICKS) {
+      npc.__infernoDigArmedAt = struckAt;
+      npc.__infernoDigAt = struckAt + redigTicks();
+    }
+    npc.__infernoDigAt ??= appearedAt + MELEER_DIG_AFTER_TICKS;
+    if (now < npc.__infernoDigAt) continue;
+    npc.__infernoDigAt = now + redigTicks();
     npc.__infernoDigging = true;
     CombatAchievements.dug(session.player);
     npc.setUntargetable(true);
     npc.setScriptedMovement(true);
     npc.getMovementQueue().reset();
     npc.performAnimation(new Animation(MELEER_DIG_ANIM));
+    areaSound(session, MELEER_DIG_SOUND, npc.getLocation(), SOUND_RADIUS);
+    // The rise tile is decided as the meleer goes under, from the player's tile at the end of the
+    // previous tick (live, all 35 digs) - not from where the player has moved by the time it
+    // comes up three ticks later.
+    const riseFrom = session.previousPlayerTile ?? npc.getLocation();
     monsters.later(npc, MELEER_DIG_TICKS, () => {
-      const at = burrowExit(session, npc);
+      const at = burrowExit(session, npc, riseFrom);
       if (!at) {
         riseMeleer(session, npc);
         return;
       }
-      // A teleported NPC is out of players' views on the tick it moves, and that tick's
-      // animation is never sent, so it rises the tick after.
-      npc.moveTo(at);
-      monsters.later(npc, 1, () => riseMeleer(session, npc));
+      // A telejump, as OSRS moves a burrowing NPC: the client snaps it onto the new tile in place
+      // rather than gliding or dropping it for a tick, so the rise animation and its sound go out
+      // with the move itself - the tick live brings it up, three after the dig (inferno1 [2526],
+      // [5497], [5664], [7692]).
+      npc.telejump(at);
+      riseMeleer(session, npc);
     });
   }
 }
 
+const redigTicks = () => core.Misc.randomInclusive(MELEER_REDIG_TICKS.min, MELEER_REDIG_TICKS.max);
+
 function riseMeleer(session, npc) {
   const { Animation } = core;
   npc.performAnimation(new Animation(MELEER_RISE_ANIM));
+  areaSound(session, MELEER_RISE_SOUND, npc.getLocation(), SOUND_RADIUS);
   npc.setUntargetable(false);
-  npc.setScriptedMovement(false);
+  // Live holds the rise tile for the rise animation before it moves again: risen with its
+  // north-east tile on the player, the first step off that overlap is a walk packet 3-6 ticks
+  // after the rise (inferno1 [2526->2530], [5497->5500], [5664->5668], [7692->7695];
+  // blobs_meleers [766->770], [9530->9534]), never on the rise tick. Scripted movement stops
+  // the step-off (Combat.processNpcUnderTarget) for those ticks; released, it steps off the
+  // shortest way as live does, one tile for a corner overlap.
+  npc.setScriptedMovement(true);
+  monsters.later(npc, MELEER_RISE_HOLD_TICKS, () => npc.setScriptedMovement(false));
   npc.__infernoDigging = false;
   npc.__infernoLastStrike = cycle();
+  // Nine ticks after the *start* of the rise: the Wiki's six count from the end of the three-tick
+  // animation (live: rise+9 on 16 of 24 rises).
+  npc.getCombat().setAttackDelay(MELEER_ATTACK_AFTER_RISE_TICKS);
   npc.getCombat().attack(session.player);
 }
 
-function burrowExit(session, npc) {
+/**
+ * Where a burrowing Jal-ImKot comes up (live, 35 digs, no mismatch): its north-east tile on the player
+ * if that footprint fits, else its south-west tile on the player, else north-west or south-east. The
+ * player's tile is the one read as it went under - the end of the tick before the dig, as live reads it.
+ */
+function burrowExit(session, npc, player = session.previousPlayerTile ?? session.player.getLocation()) {
   const { RegionManager } = core;
   const size = npc.getSize();
-  const player = session.player.getLocation();
   const px = player.getX();
   const py = player.getY();
-  const candidates = shuffled([
-    { x: px - size, y: py }, { x: px + 1, y: py }, { x: px, y: py + 1 }, { x: px, y: py - size },
-  ]);
-  return candidates.map(tile).find((corner) => {
+  const last = size - 1;
+  const corners = [
+    { x: px - last, y: py - last },
+    { x: px, y: py },
+    { x: px, y: py - last },
+    { x: px - last, y: py },
+  ];
+  return corners.map(tile).find((corner) => {
     for (let dx = 0; dx < size; dx++) {
       for (let dy = 0; dy < size; dy++) {
         if (RegionManager.blocked(corner.transform(dx, dy), session.area)) return false;
@@ -482,6 +809,11 @@ function burrowExit(session, npc) {
     }
     return true;
   }) ?? null;
+}
+
+/** An area sound at a tile of the arena, positioned there (radius in tiles: what live sends). */
+function areaSound(session, soundId, at, radius = SOUND_RADIUS, delay = 0) {
+  session.player.getPacketSender().sendAreaSound(soundId, at.getX(), at.getY(), at.getZ(), 1, delay, radius);
 }
 
 // --- JalTok-Jad -------------------------------------------------------------------------------
@@ -506,11 +838,20 @@ function tendJads(session) {
   for (const entry of [...session.jads]) {
     const { jad } = entry;
     entry.healers = entry.healers.filter((healer) => healer.getHitpoints() > 0 && healer.isRegistered());
-    if (jad.getHitpoints() <= 0) {
+    // Live takes the healers with the Jad's *body*, not with the killing blow: its death
+    // animation plays, and six ticks later the Jad's `del` and every one of its healers' `del` go
+    // out on the same tick (inferno2 [411]/[417] 5 healers, [573]/[579] 3, [752]/[758] 3,
+    // [994]/[1000] 3, [1641]/[1647] 3 more) - never one before the animation, which is what tsps
+    // sent. So the entry lives until the engine removes the body, and the healers are pulled with
+    // it.
+    if (!jad.isRegistered()) {
       entry.healers.forEach((healer) => api.removeNpc(healer));
       session.jads = session.jads.filter((other) => other !== entry);
       continue;
     }
+    // A dying Jad is still in the arena for those ticks: nothing is healed into it (a heal would
+    // hold its hitpoints above zero and undo the death) and no healer is called for it.
+    if (jad.getHitpoints() <= 0) continue;
     const max = jad.getDefinition().getHitpoints();
     if (!entry.called && jad.getHitpoints() <= max / 2) {
       entry.called = true;
@@ -523,19 +864,65 @@ function tendJads(session) {
     }
     for (const healer of entry.healers) {
       const fighting = healer.getCombat().getTarget() != null;
+      // Live: once a healer is drawn onto the player it never heals its Jad again, even perched at
+      // melee distance of it - what makes "run through Jad to trap the healers behind" work.
+      if (fighting) healer.__infernoDrawnOff = true;
+      if (!fighting) {
+        // Live keeps a healer's face-entity on its Jad from the spawn on and never clears it: 166
+        // facing blocks across its 14 healers, not one a reset (inferno2's healer 51681 turns to
+        // the player at [328] and stays). tsps7 sent the interaction bare on each heal tick, so the
+        // engine's two-tile rule dropped it a tick later and the head flicked back and forth - 21
+        // resets in 90 blocks. The flag holds the turn at any range, as the engine's own note says
+        // a scripted NPC's should be held.
+        faceTarget(healer, jad);
+        // Walking and healing are separate: a healer still closing in heals on the tick it is
+        // close enough, then keeps walking until it stands beside the Jad.
+        const stand = healerStand(jad, healer);
+        if (stand.x !== healer.getLocation().getX() || stand.y !== healer.getLocation().getY()) {
+          PathFinder.calculateWalkRoute(healer, stand.x, stand.y);
+        }
+      }
       const distance = healer.calculateDistance(jad);
-      if (distance <= HEALER_REACH) {
-        if (now % JAD_HEAL_TICKS === 0 && jad.getHitpoints() < max) {
-          healer.setMobileInteraction(jad);
+      if (distance <= HEALER_REACH && !healer.__infernoDrawnOff) {
+        // Every 4 ticks each, the healers staggered a tick or more apart.
+        healer.__infernoNextHeal ??= now + core.Misc.getRandom(JAD_HEAL_TICKS - 1);
+        if (now >= healer.__infernoNextHeal && jad.getHitpoints() < max) {
+          healer.__infernoNextHeal = now + JAD_HEAL_TICKS;
+          // Its facing is already the Jad's, held by the flag above.
           healer.performAnimation(new Animation(HEALER_HEAL_ANIM));
-          jad.performGraphic(new Graphic(HEAL_GRAPHIC));
+          jad.performGraphic(Graphic.atHeight(HEAL_GRAPHIC, HEAL_GRAPHIC_HEIGHT));
           jad.heal(core.Misc.randomInclusive(JAD_MIN_HEAL, JAD_MAX_HEAL));
         }
-      } else if (!fighting) {
-        PathFinder.calculateWalkRoute(healer, jad.getLocation().getX(), jad.getLocation().getY());
       }
     }
   }
+}
+
+// Where a healer belongs: the tile just outside the Jad's model, on the side it is already on.
+// The Fight Caves code this was copied from routes them at the Jad's own south-west tile, so the
+// last step of the route lands inside the 5x5 body - tsps6's healer 892 stood on (2265,5347), its
+// Jad's own tile, at [1171] and [1172]. Live never has a healer inside the footprint: 0 of the 566
+// healer tiles recorded across the five Jad kills in inferno2 are, and 16 of the 17 healers never
+// came closer than one tile.
+function healerStand(jad, healer) {
+  const size = jad.getSize();
+  const at = jad.getLocation();
+  const minX = at.getX() - 1;
+  const minY = at.getY() - 1;
+  const maxX = at.getX() + size;
+  const maxY = at.getY() + size;
+  const here = healer.getLocation();
+  let x = Math.max(minX, Math.min(maxX, here.getX()));
+  let y = Math.max(minY, Math.min(maxY, here.getY()));
+  // The Jad walked onto the healer (it shifts a tile now and then): step out on the nearest side.
+  if (x > minX && x < maxX && y > minY && y < maxY) {
+    if (Math.min(x - minX, maxX - x) <= Math.min(y - minY, maxY - y)) {
+      x = x - minX <= maxX - x ? minX : maxX;
+    } else {
+      y = y - minY <= maxY - y ? minY : maxY;
+    }
+  }
+  return { x, y };
 }
 
 function healerSpot(jad, index) {
@@ -560,30 +947,68 @@ function processRun({ player }) {
     if (now >= session.exitAt) finishRun(player, FINAL_WAVE, true);
     return;
   }
+  // Paused for a requested logout: the next wave waits until the player logs out.
+  if (session.paused) {
+    if (now === session.pausedAt + 1) player.sendMessage(PAUSED_MESSAGE);
+    return;
+  }
   tendSupports(session);
   tendWave(session);
   tendNibblers(session);
   tendMeleers(session);
   tendJads(session);
   CombatAchievements.tick(player, session.wave);
+  // The inferno track, restarted: two ticks after the next wave's message (eight after the
+  // completion), and replayed every ~501 ticks so it never just stops mid-wave.
+  if (session.songAt !== -1 && now >= session.songAt) {
+    player.getPacketSender().sendSong(WAVE_SONG, NO_SONG_FADES);
+    session.songAt = now + SONG_LOOP_TICKS;
+  }
   if (session.zuk) {
     if (zuk.tend(session)) {
+      // Live (inferno2 [2090]): Zuk's death is the wave's end without the "Wave completed!" line -
+      // the health overlay closes, the song goes to silence and the wave jingle plays. The exit
+      // five ticks later ([2095]) carries the jingle once more (finishRun).
+      zuk.closeHud(player);
+      silenceAndJingle(player, WAVE_JINGLE);
+      session.songAt = -1;
       session.exitAt = now + EXIT_DELAY_TICKS;
       // Asked as he falls: his death can finish the Slayer task before the run pays out.
       session.petChance = petChance(player);
+      // Live (inferno2 [2090]) pays the kill out on the killing hit, not with the exit five
+      // ticks later: the run's duration line, then the kill count.
+      CombatAchievements.zukKilled(player, Number(player.getAttribute(ATTR_COMPLETIONS) ?? 0) + 1, now - session.startedAt);
     }
     return;
   }
   if (session.nextWaveAt === -1 && session.npcs.size === 0) {
+    // Live: the wave is completed on the tick the last creature is removed, with its message, the
+    // song to silence and the jingle.
+    player.sendMessage(WAVE_COMPLETE_MESSAGE);
+    silenceAndJingle(player, WAVE_JINGLE);
     session.wave = session.nextWave ?? session.wave + 1;
     session.nextWave = null;
     player.setAttribute(ATTR_WAVE, session.wave);
     // The supports come down before the Jads, however the run got there.
     if (session.wave >= JAD_WAVE) [...session.supports].forEach((support) => collapse(session, support, false));
     player.setAttribute(ATTR_SUPPORTS, savedSupports(session));
+    // A logout asked for during the wave parks the run here, at the wave it would have played next.
+    if (session.logoutRequested) {
+      session.paused = true;
+      session.pausedAt = now;
+      player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 2);
+      session.songAt = -1;
+      return;
+    }
     session.nextWaveAt = now + (session.wave === ZUK_WAVE ? ZUK_WAVE_DELAY_TICKS : WAVE_DELAY_TICKS);
+    // The inferno track restarts eight ticks after the completion: two after the next wave's
+    // message. The Zuk transition silences it again two ticks later and brings it back as he
+    // appears (Zuk.Inferno.js), exactly as live plays it.
+    session.songAt = now + SONG_AFTER_COMPLETION_TICKS;
   }
   if (session.nextWaveAt !== -1 && now >= session.nextWaveAt) spawnWave(session);
+  // Where the player stood at the end of this tick: Jal-ImKot pick their rise tile from the tick before.
+  session.previousPlayerTile = player.getLocation().clone();
 }
 
 function monsterHitpoints(wave) {
@@ -610,13 +1035,70 @@ function petChance(player) {
   return request.onTask === true ? PET_CHANCE_ON_TASK : PET_CHANCE;
 }
 
+/**
+ * The Inferno's hit reactions, played by the run rather than the combat engine so they can carry the
+ * client delay live sends: `npc-combat-defs.json` has no block animation for these two, and both animate
+ * two to three ticks after the hit, with the hitsplat.
+ * - Jal-Zek: jalakxil_ready (7609), 52 cycles. Its resurrect (7611) is the summoning, so a plain hit no
+ *   longer looks like one.
+ * - TzKal-Zuk: zuk_defend (7565), 5 cycles a tile from the player to Zuk plus 36 (76 at 8 tiles, 91 at
+ *   11): the recorded weapon's flight, the same lag whichever blow lands.
+ */
+const JAL_ZEK_HIT_ANIM = 7609;
+const JAL_ZEK_HIT_DELAY = 52;
+const ZUK_HIT_ANIM = 7565;
+const ZUK_HIT_DELAY_PER_TILE = 5;
+const ZUK_HIT_DELAY_BASE = 36;
+
+function hitReaction({ attacker, target }) {
+  if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return;
+  const Npcs = core.NpcIdentifiers;
+  const id = target.getId();
+  if (id === Npcs.JAL_ZEK || id === Npcs.JAL_ZEK_2) {
+    target.performAnimation(new core.Animation(JAL_ZEK_HIT_ANIM, JAL_ZEK_HIT_DELAY));
+  } else if (id === Npcs.TZKAL_ZUK) {
+    const tiles = attacker.getLocation().getDistance(target.getLocation());
+    target.performAnimation(new core.Animation(ZUK_HIT_ANIM, ZUK_HIT_DELAY_BASE + ZUK_HIT_DELAY_PER_TILE * tiles));
+  }
+}
+
+/** The TzKal-Zuk Slayer task: on it, the helmet's boost covers every creature of the Inferno (Wiki). */
+const TZKAL_ZUK_TASK_ID = 105;
+
+/**
+ * `slayer:on-task-match` (Tasks.Slayer.js): the arena's creatures count as the TzKal-Zuk task's for the
+ * on-task bonuses that ask `slayer:on-task`, which is what the Wiki promises ("a TzKal-Zuk task will
+ * affect all monsters inside the Inferno"). It is no counted kill: the task's count is still Zuk's.
+ */
+/**
+ * `slayer:on-task-match` (Tasks.Slayer.js): the arena's creatures count as the TzKal-Zuk task's for the
+ * on-task bonuses that ask `slayer:on-task`, which is what the Wiki promises ("a TzKal-Zuk task will
+ * affect all monsters inside the Inferno"). Only inside a run: TzHaar-Ket-Rak's challenges play in
+ * this same arena - the six-Jad challenge among them - so the bounds alone are no proof of the
+ * Inferno. It is no counted kill: the task's count is still Zuk's.
+ */
+function onTaskMatch(request) {
+  if (!request || request.task?.taskId !== TZKAL_ZUK_TASK_ID || !request.player) return;
+  const session = sessionOf(request.player);
+  if (!session) return;
+  if (request.npc) {
+    if (request.npc.__infernoRun === session) request.onTask = true;
+    return;
+  }
+  request.onTask = true;
+}
+
 // Ends the run outside, by TzHaar-Ket-Keh.
 function finishRun(player, wavesCleared, won) {
   const { ItemIdentifiers: Items } = core;
   const session = sessionOf(player);
   sessions.delete(player);
+  // A pending logout request goes with the run.
+  if (session?.logoutRequested) player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 0);
   player.setAttribute(ATTR_WAVE, null);
   player.setAttribute(ATTR_SUPPORTS, null);
+  player.setAttribute(ATTR_STARTED_AT, null);
+  player.setNpcViewDistance?.(null);
   if (session?.zuk) zuk.closeHud(player);
   if (session) {
     session.area.leave(player, false);
@@ -628,8 +1110,10 @@ function finishRun(player, wavesCleared, won) {
   player.moveTo(exitTile());
   const keh = TZHAAR_KET_KEH;
   if (won) {
+    // Live (inferno2 [2095]): the teleport out goes with the song to silence and the wave jingle.
+    silenceAndJingle(player, WAVE_JINGLE);
     player.setAttribute(ATTR_COMPLETIONS, Number(player.getAttribute(ATTR_COMPLETIONS) ?? 0) + 1);
-    CombatAchievements.finish(player, true, Number(player.getAttribute(ATTR_COMPLETIONS)));
+    CombatAchievements.finish(player, true, Number(player.getAttribute(ATTR_COMPLETIONS)), true);
     give(player, Items.INFERNAL_CAPE, 1);
     api.emitCustomEvent("collection-log:obtain", { player, itemId: Items.INFERNAL_CAPE, amount: 1 });
     const completionTokkul = tokkulFor(player, COMPLETION_TOKKUL);
@@ -641,10 +1125,15 @@ function finishRun(player, wavesCleared, won) {
       api.emitCustomEvent("npc-drops:roll", { player, drops });
       if (drops.length > 0) give(player, Items.JAL_NIB_REK, 1);
     }
-    say(player, keh,
-      "You are very impressive for a JalYt. You managed to defeat TzKal-Zuk, for now...",
-      "Please accept this cape as a token of appreciation.");
-    player.sendMessage(`TzHaar-Ket-Keh hands you an Infernal cape and ${completionTokkul} TokKul.`);
+    // Live's three boxes, each on its own continue click (inferno2 [2095], [2104], [2106]): his
+    // proud head, his calm one, then the item box holding the cape and the TokKul.
+    const chain = new core.DialogueChainBuilder();
+    chain.add(new core.NpcDialogue(0, keh, KEH_DEFEATED_LINE, SPEAKER_NAMES[keh], KEH_DEFEATED_SEQ));
+    chain.add(new core.NpcDialogue(1, keh, KEH_CAPE_LINE, SPEAKER_NAMES[keh], KEH_CAPE_SEQ));
+    chain.add(new core.DoubleItemStatementDialogue(2, Items.TOKKUL, Items.INFERNAL_CAPE,
+      `TzHaar-Ket-Keh hands you an Infernal cape and<br>${completionTokkul} TokKul.`));
+    chain.add(new core.EndDialogue(3));
+    player.getDialogueManager().startDialogues(chain);
     return;
   }
   CombatAchievements.finish(player, false);
@@ -746,15 +1235,50 @@ function supportsCollapse(event) {
 }
 
 /**
- * Logging out with a wave under way ends the run as dying does: outside, with the TokKul for the
- * waves cleared (or the win, once TzKal-Zuk is down). Between waves the run is kept for the
- * next login, as resumeRun picks up.
+ * The logout button mid-wave waits for the wave to end, as live does: varbit 1548 goes to 1 with the
+ * red message, the run pauses at the wave's completion (varbit 2 and "The Inferno has been paused"),
+ * and the next login resumes at the next wave. A second click in the same wave - or a dropped
+ * connection - goes straight through, and the wave it happened in is repeated on the next login,
+ * exactly as live's message warns. Between waves the button needs no holding: runLogout saves anyway.
+ */
+function holdLogout(event) {
+  const session = sessionOf(event.player);
+  if (!session) return;
+  if (session.exitAt !== -1 || session.paused || session.nextWaveAt !== -1) return;
+  if (session.logoutRequested) return;
+  session.logoutRequested = true;
+  event.player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 1);
+  event.allow = false;
+  event.reason = LOGOUT_PAUSED;
+}
+
+/**
+ * A run saved over a logout stays on the player for the next login, which rebuilds its arena at the
+ * saved wave (resumeRun). Paused, that is the wave it would have played next; a forced logout repeats
+ * the wave it happened in. Neither pays anything - the win and a death end a run, not a logout.
  */
 function runLogout({ player }) {
   const session = sessionOf(player);
   if (!session) return;
-  if (session.exitAt !== -1) finishRun(player, FINAL_WAVE, true);
-  else if (session.nextWaveAt === -1) finishRun(player, session.wave - 1, false);
+  if (session.exitAt !== -1) {
+    finishRun(player, FINAL_WAVE, true);
+    return;
+  }
+  saveRun(player, session);
+}
+
+/** Keeps the run on the player and takes the arena down, without paying it out. */
+function saveRun(player, session) {
+  sessions.delete(player);
+  player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 0);
+  player.setAttribute(ATTR_SUPPORTS, savedSupports(session));
+  if (session.zuk) zuk.closeHud(player);
+  session.area.leave(player, false);
+  if (player.getArea() === session.area) player.setArea(null);
+  session.area.destroy();
+  player.setNpcViewDistance?.(null);
+  player.getCombat().reset();
+  player.getMovementQueue().setBlockMovement(false);
 }
 
 // A run kept over a logout between waves starts again at the next wave, from the middle of the
@@ -765,12 +1289,16 @@ function runLogout({ player }) {
 function resumeRun({ player }) {
   const wave = Number(player.getAttribute(ATTR_WAVE) ?? 0);
   if (wave >= 1 && wave <= FINAL_WAVE && inArena(player)) {
-    startRun(player, wave, player.getAttribute(ATTR_SUPPORTS) ?? null);
+    // Live's clock rides the pause: its resumed run reports "Duration: 1:59:05" for a run that was
+    // saved mid-way, so the start saved with it is the one the run resumes on.
+    startRun(player, wave, player.getAttribute(ATTR_SUPPORTS) ?? null, FIRST_WAVE_DELAY_TICKS,
+      Number(player.getAttribute(ATTR_STARTED_AT)) || 0);
   } else if (inArena(player)) {
     player.moveTo(exitTile());
   } else if (wave !== 0) {
     player.setAttribute(ATTR_WAVE, null);
     player.setAttribute(ATTR_SUPPORTS, null);
+    player.setAttribute(ATTR_STARTED_AT, null);
   }
 }
 
@@ -813,8 +1341,9 @@ function describeEncounters({ npcIds }) {
 }
 
 module.exports = {
-  ATTR_WAVE, ATTR_SUPPORTS, ATTR_COMPLETIONS, TZHAAR_KET_KEH,
-  init, spawn, say, tile, cycle, addJad, sessionOf, describeEncounters,
-  enter, leave, completions, setNextWave, processRun, defeatedLine, runDeath, keepItemsInRun, noTeleportOut, guardPassives, supportsCollapse, resumeRun, runLogout,
-  tryRevive, failedRunTokkul, monsterHitpoints, createArea,
+  ATTR_WAVE, ATTR_SUPPORTS, ATTR_COMPLETIONS, ATTR_STARTED_AT, TZHAAR_KET_KEH, WAVE_MESSAGE_COLOUR,
+  KEH_INTRO_NAME, KEH_INTRO_LINE, KEH_INTRO_SEQ,
+  init, spawn, say, sayHeld, closeChatbox, faceTarget, tile, cycle, addJad, sessionOf, describeEncounters,
+  enter, leave, completions, setNextWave, processRun, defeatedLine, runDeath, keepItemsInRun, noTeleportOut, guardPassives, supportsCollapse, resumeRun, runLogout, holdLogout,
+  tryRevive, onTaskMatch, hitReaction, failedRunTokkul, monsterHitpoints, createArea,
 };

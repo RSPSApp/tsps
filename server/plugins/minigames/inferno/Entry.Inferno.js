@@ -95,15 +95,17 @@ function routeToChasm(event) {
 }
 
 /**
- * The jump and the fall, as recorded (rsprox 20261116T222326, three runs, the same each time), in
- * ticks from the jump: the player leaps 11 tiles north into the chasm (seq 6723, an exact move over
- * 15 client cycles), then message boxes without a continue tell the fall while the screen fades out
- * and back in around the landing. The player is held still until the last box closes.
+ * The jump and the fall, as recorded (rsprox 20261116T222326, three runs, the same each time; the
+ * Inferno's own entries too), in ticks from the jump: the player leaps 11 tiles north into the chasm
+ * (seq 6723, an exact move whose waypoints sit at client cycles 15 and 255 - half a tick to start,
+ * eight ticks to arrive), then message boxes without a continue tell the fall while the screen fades
+ * out and back in around the landing. The player is held still until the last box closes.
  */
 const FALL = {
   jumpAnim: 6723,
   leapTiles: 11,
-  leapCycles: 15,
+  leapStartCycles: 15,
+  leapEndCycles: 255,
   boxes: [
     [5, "You jump into the fiery cauldron of the Inferno. Your heart is<br>pulsating."],
     [11, "You fall and fall and feel the temperature rising."],
@@ -140,8 +142,9 @@ function later(ticks, action) {
   })());
 }
 
-function fade(player, out) {
-  const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+/** The screen fading out (white) or back in, over `cycles` client cycles. */
+function fade(player, out, cycles = FADE_CYCLES) {
+  const args = out ? [0, 255, 0, 0, cycles] : [0, 0, 0, 255, cycles];
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
 }
 
@@ -164,7 +167,7 @@ function fall(player) {
   player.getMovementQueue().reset();
   // North (direction 0), from where they stand into the chasm.
   TaskManager.submit(new ForceMovementTask(player, 1,
-    new ForceMovement(from, new Location(0, FALL.leapTiles, 0), 0, FALL.leapCycles, 0, FALL.jumpAnim)));
+    new ForceMovement(from, new Location(0, FALL.leapTiles, 0), FALL.leapStartCycles, FALL.leapEndCycles, 0, FALL.jumpAnim)));
   const live = () => player.isRegistered() && player.getAttribute(ATTR_FALLING) === token;
   for (const [ticks, text] of FALL.boxes) {
     later(ticks, () => live() && StatementDialogue.send(player, text, false));
@@ -231,5 +234,5 @@ function leaveNow(player) {
 module.exports = {
   ATTR_SACRIFICED, INFERNO_ENTRANCE,
   init, answerCondition, handOverCape, syncEntrance, routeToChasm, jumpIn, exitCave, quickExit,
-  noTeleportMidFall, fallLogout, fallDeath, FALL, JUMP_TILE,
+  noTeleportMidFall, fallLogout, fallDeath, fade, FALL, JUMP_TILE,
 };

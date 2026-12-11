@@ -1044,6 +1044,8 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   }
   function lampDestroyed({ player, itemId, amount }) {
     if (!player || itemId !== I.ANCIENT_LAMP || dt2.quest().isComplete?.(player) !== true) return;
+    // The event comes after the lamp is gone, so a first count seeded now already owes it.
+    if (player.getAttribute(LAMPS_COUNTED) !== true) { lampsOwed(player); return; }
     const owed = lampsOwed(player) + Math.max(1, Number(amount) || 1);
     setLampsOwed(player, Math.min(owed, REWARD_LAMPS - lampsUsed(player)));
   }

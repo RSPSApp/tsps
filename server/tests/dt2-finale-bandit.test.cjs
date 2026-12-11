@@ -146,6 +146,19 @@ test("owed lamps are counted, not inferred: a lamp lost on death isn't owed, a d
   assert.equal(f.condition(p, "czT0FW"), false);
 });
 
+test("an older completion destroying a lamp before the count exists owes it once", () => {
+  const f = finale();
+  const p = player();
+  const LAMP = core.ItemIdentifiers.ANCIENT_LAMP;
+  p.getInventory().adds(LAMP, 3);
+  // DestroyItem deletes the lamp, then emits the event.
+  p.getInventory().deleteNumber(LAMP, 1);
+  f.emit("destroy-item:destroyed", { player: p, itemId: LAMP, amount: 1 });
+  assert.equal(p.getAttribute("desert-treasure-ii:reward-lamps-owed"), 1);
+  f.emit("npc-dialogue:action", { player: p, npcId: BANDIT, stepId: "9A4bvb" });
+  assert.equal(p.getInventory().getAmount(LAMP), 3, "the destroyed lamp comes back once");
+});
+
 test("a quiet bank check refuses the lamp without a message", () => {
   const f = finale();
   const p = player();

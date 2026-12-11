@@ -64,6 +64,9 @@ Code: `server/plugins/skills/sailing/PortTasks.Sailing.js` and its units in `por
    here, isn't spawned).
 8. **Bags**: a port coin bag opens to coins by size (800-1,200 up to 6,400-9,600).
    Port reward bags open for exactly one shared or destination-specific drop; see below.
+   Opening either sends no chat message: the bag goes and its coins or drop appear (the drop in
+   the first free slot), and a click while a modal such as the task board is open does nothing
+   (rsprox captures, local 1002444 t44-46 rev 241; local 1002482 t4381, t4847, t5062, t5261 rev 242).
 
 - **Carrying**: a crate in both hands uses the cache's human crate-carrying set
    (`dttd_carrying_crate_ready`, `_walk`, `_walk_fast` for running), in each crate's

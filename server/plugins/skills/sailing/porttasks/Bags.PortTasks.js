@@ -37,7 +37,7 @@ function openCoinBag({ player, itemId, item, slot, interfaceId }) {
   inventory.refreshItems();
   delete pending[itemId];
   player.setAttribute(PENDING_COIN_ATTRIBUTE, pending);
-  player.sendMessage(`You open the bag and find ${coins.toLocaleString("en-GB")} coins.`);
+  // Live sends no chat line: only the inventory update (rsprox local 1002444 t45/46, 1002482 t4847/5062/5261).
   return true;
 }
 
@@ -72,7 +72,7 @@ function openRewardBag({ player, itemId, item, slot, interfaceId }) {
   inventory.refreshItems();
   delete pending[itemId];
   player.setAttribute(PENDING_ATTRIBUTE, pending);
-  player.sendMessage(`You open the bag and find ${reward.amount.toLocaleString("en-GB")} x ${CacheDefinitions.getItem(rewardId).name}.`);
+  // Silent like the coin bag: the drop just appears (rsprox local 1002444 t45, 1002482 t4847).
   return true;
 }
 

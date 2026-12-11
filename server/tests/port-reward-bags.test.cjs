@@ -224,3 +224,17 @@ test('unobtainable cache combinations refuse without consuming the bag', () => {
   open(p);
   assert.equal(inv.getAmount(bag), 1);
 });
+
+test('opening coin and reward bags sends no chat message; the drop takes the first free slot (rsprox 1002482 t4847)', () => {
+  const coinBag = id('port_task_lootsack_t0_coins');
+  const { p, inv, messages, bag } = fixture();
+  inv.setItem(0, new core.Item(coinBag, 1));
+  inv.setItem(1, new core.Item(bag, 1));
+  inv.setItem(2, new core.Item(id('knife')));
+  random([0, 0, 0], () => { open(p, 0); open(p, 1); });
+  assert.deepEqual(messages, []);
+  assert.equal(inv.getAmount(coinBag), 0);
+  assert.equal(inv.getAmount(bag), 0);
+  assert.equal(inv.getAmount(id('coins')), 800 + 5000);
+  assert.equal(inv.getItems()[1]?.getId() ?? -1, -1, 'the reward bag slot empties');
+});

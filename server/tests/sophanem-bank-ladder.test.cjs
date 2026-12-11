@@ -156,6 +156,47 @@ test('walking off instead of continuing the guard leaves the player upstairs (re
   assert.deepEqual(at(p), [2800, 5165, 0]);
 });
 
+test('a walk sent with the continue does not drop the climb: movement is held until the landing', (t) => {
+  const p = realPlayer(t);
+  climb(p);
+  click(p, 17);
+  resume(p, NPC_CONTINUE);
+  const mq = p.getMovementQueue();
+  assert.equal(mq.isMovementBlocked(), true, 'held over the climb tick');
+  mq.addFirstStep(new core.Location(2800, 5161, 0));
+  mq.process();
+  assert.deepEqual(at(p), [2800, 5160, 0], 'the walk does not step off the ladder');
+  ticks(1);
+  assert.deepEqual(at(p), [2166, 4409, 2]);
+  assert.equal(mq.isMovementBlocked(), false, 'released after the landing');
+});
+
+test('a fatal hit between the continue and the landing cancels the climb', (t) => {
+  const p = realPlayer(t);
+  climb(p);
+  click(p, 17);
+  resume(p, NPC_CONTINUE);
+  // appendDeath in the same tick: dying set, hitpoints 0, still registered on the same tile.
+  t.mock.method(p, 'isDyingReturn', () => true);
+  t.mock.method(p, 'getHitpoints', () => 0);
+  ticks(1);
+  assert.deepEqual(at(p), [2800, 5160, 0], 'the dead player stays where they died');
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false, 'movement released');
+});
+
+test('a dying player cannot start the climb', (t) => {
+  const p = realPlayer(t);
+  climb(p);
+  click(p, 17);
+  t.mock.method(p, 'isDyingReturn', () => true);
+  t.mock.method(p, 'getHitpoints', () => 0);
+  resume(p, NPC_CONTINUE);
+  assert.notEqual(p.getAnimation()?.getId?.(), 827, 'no climb animation');
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  ticks(1);
+  assert.deepEqual(at(p), [2800, 5160, 0]);
+});
+
 test('with the warning toggled off the guard speaks at once, then the climb', (t) => {
   const p = realPlayer(t);
   Shared.setState(p, 2, Shared.OFF);

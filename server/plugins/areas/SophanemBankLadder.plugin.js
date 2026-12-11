@@ -73,15 +73,31 @@ function warningTexts(player) {
   return null;
 }
 
+function canClimb(player, start) {
+  return player.isRegistered() && player.getHitpoints() > 0 && !player.isDyingReturn()
+    && player.getLocation().equals(start);
+}
+
+/**
+ * Plays the climb and lands the player the tick after. Movement is held over that tick, as
+ * LocTeleports' runSteps holds it, so a walk sent with the continue can't drop the climb; a death
+ * in between (a poison or combat hit in the same tick) cancels the landing.
+ */
 function climb(player, start) {
-  if (!player.getLocation().equals(start)) return;
+  if (!canClimb(player, start)) return;
+  const movement = player.getMovementQueue();
+  movement.setBlockMovement(true).reset();
   player.performAnimation(new core.Animation(CLIMB_ANIMATION));
   core.TaskManager.submit(new (class extends core.Task {
     constructor() { super(CLIMB_TICKS, player, false); }
     execute() {
       this.stop();
-      if (!player.isRegistered() || !player.getLocation().equals(start)) return;
+      if (!canClimb(player, start)) return;
       player.moveTo(new core.Location(...LANDING));
+    }
+    stop() {
+      movement.setBlockMovement(false);
+      super.stop();
     }
   })());
 }

@@ -77,6 +77,7 @@ const DIGSITE_INTERFACE = 528; // cache gameval vm_digsite
 const TIMELINE_INTERFACE = 534; // cache gameval vm_timeline
 const DISPLAY_NUMBER_COMPONENT = Object.freeze({ [DIGSITE_INTERFACE]: 16, [TIMELINE_INTERFACE]: 84 });
 const DISPLAY_TEXT_COMPONENT = 2;
+const TIMELINE_MAP_TEXT_COMPONENT = 64; // cache gameval vm_timeline:vm_timeline_map_text
 const DISPLAY_STUDY_SEQUENCE = 6383;
 const DISPLAY_BUSY_VARBIT = 12393;
 const DISPLAY_SPINNER_SCRIPT = 65;
@@ -1010,6 +1011,9 @@ function studyDisplay({ player, objectId, location }) {
   }
   sender.sendString(displayText(player, entry), (group << 16) | DISPLAY_TEXT_COMPONENT);
   sender.sendString(String(entry.number), (group << 16) | numberComponent);
+  // rsprox local 1002305 ticks 670 and 936 (a case and the painting): the timeline hides its
+  // map caption (vm_timeline_map_text) before the models.
+  if (group === TIMELINE_INTERFACE) sender.sendInterfaceDisplayState((group << 16) | TIMELINE_MAP_TEXT_COMPONENT, true);
   const modelId = api.core.CacheDefinitions.getObject(objectId)?.models?.[0]?.[0];
   if (entry.models) {
     // rsprox local 1002305 tick 936: the king's painting (display 46) fills its own 16 model

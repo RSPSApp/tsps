@@ -1044,6 +1044,9 @@ test("Museum: Study on the King Lathas painting opens display 46 with its 16 mod
   const expected = [[66, 25520], ...Array.from({ length: 15 }, (_, i) => [67 + i, 25532 + i])];
   assert.deepEqual(models, expected, "vm_timeline_king_lathas_painting_model_1-16");
   assert.equal(player.calls.some(([key]) => key === "sendClientScript"), false, "no set_spinner for the painting");
+  const hide = player.calls.findIndex(([key, uid, hidden]) => key === "sendInterfaceDisplayState" && uid === ((534 << 16) | 64) && hidden === true);
+  const firstModel = player.calls.findIndex(([key]) => key === "sendInterfaceRawModel");
+  assert.ok(hide >= 0 && hide < firstModel, "vm_timeline_map_text hidden before the models");
   const script = player.calls.findIndex(([key, id, args]) => key === "sendInterfaceScript" && id === 2524 && JSON.stringify(args) === "[0,100]");
   const lastModel = player.calls.findLastIndex(([key]) => key === "sendInterfaceRawModel");
   const open = player.calls.findIndex(([key, id]) => key === "sendInterface" && id === 534);

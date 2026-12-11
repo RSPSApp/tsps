@@ -336,7 +336,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `spellbook(handle)` | The player's spellbook: "normal", "ancient" or "lunar". |
 | `inMulti(handle)` | Whether the player is standing in a multi-combat area. |
 | `nearbyPlayers(handle)` | The players near this one that the world updates it about (its update bucket), as handles. |
-| `attribute(handle, key)` | A plugin's state on the player (a persisted attribute, saved with the player) as plain data, or null. Read only; setting one is `setup(handle, { attributes })`. |
+| `attribute(handle, key)` | A plugin's state on the player (a persisted attribute, saved with the player), as plain data, or null. Read only. |
 | `owner(handle)` | The username of the player a recruited bot belongs to (it follows and fights for them), or null. |
 | `clanChannel(handle)` | The clan chat channel the player is in, or null. |
 | `busy(handle)` | Whether the player is busy (a dialogue, an interface, a teleport...): it cannot act. |

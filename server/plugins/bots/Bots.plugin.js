@@ -4,10 +4,10 @@
 // bot runs one bot script (PvP, skilling, Living World, minigames, any script a plugin registers);
 // everything it does is a client click and everything it reads comes through the SDK.
 //
-// Bots log in only through a plan (sdk.plan, player-sdk/plan): a plan deployed or armed from ::bot and
-// ::bots, the world-admin page or the agent MCP (all through `bots:control`), an armed plan's
-// trigger (a real player waiting for a minigame), the "Bots:population" world config at
-// startup, or a single script run, which makes an automatic plan. This plugin is sdk.plan's host (it
+// Bots log in only through a plan (sdk.plan, player-sdk/plan): a plan run from ::bot and
+// ::bots, the world-admin page or the agent MCP (all through `bots:control`), a running plan's
+// trigger (a real player waiting for a minigame), the plans of BOT_PLANS_RUN and the "Bots:population"
+// world config at startup, or a single script run, which makes an automatic plan. This plugin is sdk.plan's host (it
 // logs bots in and out) and holds what is deployed as data (plans/: the shipped plans and the
 // triggers); no content plugin logs bots in, deploys a plan or decides when bots should come. `--stressTest[=count]` logs in stress_test bots instead;
 // `--disablePlayerBots` (DISABLE_PLAYER_BOTS=1) starts with none.
@@ -68,19 +68,19 @@ function deployStressTest(count) {
   }
 }
 
-/** The plans the .env arms (BOT_PLANS_ARMED) and deploys (BOT_PLANS_DEPLOYED) at startup, each with its default variables. */
+/** The plans the .env runs (BOT_PLANS_RUN) at startup, each a copy with the plan's default variables; `:now` ones log in at once. */
 function startupPlans() {
-  const { armed, deployed } = Plans.startupPlans();
-  const plan = Plans.configureDeployment();
-  for (const id of plan.useDefaults({ armed })) console.warn(`[Bots] BOT_PLANS_ARMED: no plan '${id}'`);
-  if (process.env.DISABLE_PLAYER_BOTS === "1") return;
-  for (const id of deployed) {
+  const { run, legacy } = Plans.startupPlans();
+  if (legacy) console.warn("[Bots] BOT_PLANS_ARMED and BOT_PLANS_DEPLOYED are now BOT_PLANS_RUN (id, or id:now to log in at once)");
+  for (const { id, now } of run) {
+    // A run with no player to log in waits for its trigger, so it still starts; the ones that log in at once do not.
+    if (now && process.env.DISABLE_PLAYER_BOTS === "1") continue;
     try {
-      const event = { id, source: "startup" };
+      const event = { id, source: "startup", ...(now ? { trigger: "now" } : {}) };
       Control.answer(Object.assign(event, { action: "plan-deploy" }));
       if (event.error) throw new Error(event.error);
     } catch (error) {
-      console.warn(`[Bots] BOT_PLANS_DEPLOYED ${id}: ${error.message}`);
+      console.warn(`[Bots] BOT_PLANS_RUN ${id}: ${error.message}`);
     }
   }
 }

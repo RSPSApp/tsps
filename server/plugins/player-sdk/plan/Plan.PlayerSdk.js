@@ -5,13 +5,13 @@
 // which players run which script, where and when:
 //
 //   plans       list, get, save, update, remove, preview, parameters, players
-//   running     deploy, stop, run (a single script: an automatic plan, so every login is a plan's)
-//   arming      arm, disarm, armScript / disarmScript (a single script armed: a saved automatic plan)
-//   triggers    triggers, defineTrigger, registerTrigger (Triggers.PlayerSdk), and the trigger's `t`
+//   running     deploy (run a plan: now, or waiting for its trigger), stop, stopAll, run (a single script:
+//               an automatic plan, so every login is a plan's; with a trigger it waits for it too)
+//   triggers    triggers, scriptTriggers, defineTrigger, registerTrigger (Triggers.PlayerSdk), and the trigger's `t`
 //   prompt      ask (the waiting-player question: Prompt.PlayerSdk)
 //   setup       setup (an online player's account, as plan rows set up their bots)
 //
-// Who gets it: plans and their triggers, and the admin tools that build, deploy and arm them (::bot
+// Who gets it: plans and their triggers, and the admin tools that build and run them (::bot
 // and ::bots, the world-admin page and the agent MCP, all through BotScripts' `bots:control`).
 // A script's sdk has no plan (sdk.plan throws there), and no content plugin requires this module:
 // tests enforce both. Deployment lives in plans (their data and triggers) and here, nowhere else.
@@ -57,7 +57,7 @@ const askOf = (ask) => (ask === undefined || ask === null ? undefined : ask === 
 
 /** A plan's definition with `changes` over it: variables and trigger merged (null removes one). */
 function updatedPlan(current, changes = {}) {
-  const { deployed: _deployed, armed: _armed, source: _source, ...definition } = current;
+  const { deployed: _deployed, instances: _instances, source: _source, ...definition } = current;
   const plan = { ...definition };
   for (const key of ["name", "description", "rows"]) if (changes[key] !== undefined) plan[key] = changes[key];
   if (changes.variables !== undefined) {
@@ -85,11 +85,10 @@ const get = (id) => Plans.get(id);
 const save = (plan) => Plans.save(plan, known());
 const update = (id, changes) => save(updatedPlan(Plans.get(id), changes));
 
-/** Deletes a plan: deployed, it is stopped; armed, its trigger's bots log out. */
+/** Deletes a plan: every copy of it running is stopped first. */
 function remove(id) {
   const plan = Plans.list().find((entry) => entry.id === String(id ?? "").toLowerCase());
   if (plan?.deployed) stop(plan.id);
-  if (plan) Triggers.stop(plan.id, { entries: () => need().entries(), removeBot: (name) => need().removeBot(name) });
   return Plans.remove(id);
 }
 
@@ -97,45 +96,75 @@ function remove(id) {
 const players = (id, names, variables, rows = null) => Plans.onPlayers(id, names, coerce(id, variables), rows);
 
 /**
- * Deploys a plan now: { location, variables, players, rows, source }. Rows without a location log
- * in at `location`; `players` run the plan's rows instead of new bots; `rows` replace its rows for
- * this deploy (their script parameters as set in ::bots, say).
+ * How a run waits for a trigger: { id, ask, question? }, or null for a run now. `trigger` is a trigger's
+ * id, "now" (no trigger), or left out for the plan's own (a plan with none runs now); `ask` asks the
+ * waiting player first (the trigger's own setting if not given).
  */
-function deploy(id, { location, variables, players: names, rows, source = "plan" } = {}) {
+function triggerSpec(plan, trigger, ask) {
+  if (trigger === "now" || trigger === false) return null;
+  const own = plan.trigger ?? null;
+  const id = trigger === undefined || trigger === null || trigger === "" ? own?.id : String(trigger);
+  if (!id) return null;
+  if (!Triggers.triggerById(id)) fail(`No trigger '${id}'`);
+  const base = own?.id === id ? own : { id };
+  return { ...base, ask: askOf(ask) ?? base.ask === true };
+}
+
+/**
+ * Runs a plan: { location, variables, players, rows, source, trigger, ask }. With a trigger (the plan's
+ * own unless told otherwise) the run, a copy named castle-wars_1, waits and logs nothing in until it
+ * fires; "now" logs its bots in at once. Rows without a location log in at `location`; `players` run
+ * the plan's rows instead of new bots (now); `rows` replace its rows for this run (their script
+ * parameters as set in ::bots, say).
+ */
+function deploy(id, { location, variables, players: names, rows, source = "plan", trigger, ask } = {}) {
   const values = coerce(id, variables);
+  const named = names?.length > 0;
+  if (named && trigger && trigger !== "now") fail("A trigger fills with new bots: run on players now");
+  const spec = named ? null : triggerSpec(Plans.get(id), trigger, ask);
   return Plans.deploy(id, {
-    location, source, variables: values,
-    rows: names?.length ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
+    location, source: spec ? "trigger" : source, variables: values, trigger: spec,
+    rows: named ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
     deploy: deployBots,
     play: (args) => need().play(args),
     setup: setUpPlayer,
   });
 }
 
-/** What deploying would do, without doing it. */
-function preview(id, { location, variables, players: names, rows } = {}) {
+/** What running would do, without doing it (`trigger`, `ask` as deploy takes them). */
+function preview(id, { location, variables, players: names, rows, trigger, ask } = {}) {
   const values = coerce(id, variables);
   return Plans.preview(id, {
-    location, variables: values, scripts: known().scripts, setupOf: (row) => expandSetup({ script: row.script, params: row.params, setup: row.setup, players: !!row.players }),
+    location, variables: values, scripts: known().scripts, trigger: names?.length ? null : triggerSpec(Plans.get(id), trigger, ask), setupOf: (row) => expandSetup({ script: row.script, params: row.params, setup: row.setup, players: !!row.players }),
     rows: names?.length ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
   });
 }
 
-/** Stops a deployed plan (an instance such as castle-wars_1, or every copy of a plan): its bots log out, its players stop. */
+/**
+ * Stops a running plan (a copy such as castle-wars_1, or every copy of a plan): its bots log out, its players stop,
+ * and the bots its trigger logged in leave too.
+ */
 function stop(id) {
-  return Plans.stop(id, { removeBot: (name) => need().removeBot(name), unplay: (name) => need().unplay(name) });
+  const result = Plans.stop(id, { removeBot: (name) => need().removeBot(name), unplay: (name) => need().unplay(name) });
+  for (const name of result.instances) {
+    for (const bot of Triggers.stop(name, { entries: () => need().entries(), removeBot: (bot) => need().removeBot(bot) })) {
+      if (!result.removed.includes(bot)) result.removed.push(bot);
+    }
+  }
+  return result;
 }
 
-/** Arms a plan with a trigger: { variables, ask }. */
-function arm(id, { variables, ask } = {}) {
-  return Plans.arm(id, { variables: coerce(id, variables), ask: askOf(ask) });
-}
-
-/** Disarms a plan: its trigger's bots log out. */
-function disarm(id) {
-  const plan = Plans.disarm(id);
-  const removed = Triggers.stop(plan.id, { entries: () => need().entries(), removeBot: (name) => need().removeBot(name) });
-  return { ...plan, removed };
+/** Stops every plan that runs, every copy of every plan. */
+function stopAll() {
+  const names = Plans.list().flatMap((plan) => plan.instances.map((instance) => instance.name));
+  const out = { instances: [], removed: [], stopped: [] };
+  for (const name of names) {
+    const result = stop(name);
+    out.instances.push(...result.instances);
+    out.removed.push(...result.removed);
+    out.stopped.push(...result.stopped);
+  }
+  return out;
 }
 
 const defaultPlanId = (script) => `default-${slug(script)}`.slice(0, 48);
@@ -196,38 +225,49 @@ const ROW_MAX = 100;
 const slug = (script) => String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 32);
 
 /**
- * A single script run: an automatic plan of one row (never saved; it goes when its bots do), then
- * deployed. { script, params, count, at|location, setup, names, prefix, activity } logs new bots
- * in; { script?, params, players, setup? } sets up and/or runs it on online players (yourself too).
- * Every login, every script started on a player and every account setup is a plan's.
+ * A single script run: an automatic plan (never saved; it goes when its run does), then run.
+ * { script, params, count, at|location, setup, names, prefix, activity } logs new bots
+ * in; { script?, params, players, setup? } sets up and/or runs it on online players (yourself too);
+ * { script, trigger, ask, params, count?, at? } waits for a trigger (a trigger's id; see
+ * scriptTriggers) and logs bots in as it fires, the plan of that trigger giving the rows (a row for
+ * each Pest Control lander, each Last Man Standing mode). Every login, every script started on a
+ * player and every account setup is a plan's.
  */
-function run({ script, params = {}, count = 1, at, location, players: names, setup, prefix, activity, source = "run", ...rest }) {
+function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, source = "run", ...rest }) {
   if (!script && !(names?.length && setup)) fail("Name a script (or players and a setup)");
   if (script && !need().scripts().has(script)) fail(`No script '${script}'`);
   const where = at ?? location;
-  if (!names?.length && !where) fail("Give a location { x, y, z }");
+  const waits = trigger && trigger !== "now" ? String(trigger) : null;
+  if (waits && names?.length) fail("A trigger fills with new bots: run on players now");
+  if (!waits && !names?.length && !where) fail("Give a location { x, y, z }");
   runs += 1;
   const id = `run-${slug(script || "setup")}-${runs}`.slice(0, 48);
   // More bots than one row holds (a stress test) take several rows of the same script.
-  const rows = [];
-  if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}) });
+  let rows = [];
+  let own = null;
+  if (waits) {
+    const chosen = triggerRows({ script, trigger: waits, params, count, at: where, countSet: count !== undefined });
+    rows = chosen.rows;
+    own = { id: waits, ask: askOf(ask) ?? chosen.ask };
+  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}) });
   else {
-    for (let left = Math.floor(Number(count) || 0), at = 0; left > 0 && rows.length < Plans.MAX_ROWS; left -= ROW_MAX, at += ROW_MAX) {
+    for (let left = Math.floor(Number(count ?? 1) || 0), at = 0; left > 0 && rows.length < Plans.MAX_ROWS; left -= ROW_MAX, at += ROW_MAX) {
       const given = rest.names?.slice(at, at + ROW_MAX);
       rows.push({ script, count: Math.min(ROW_MAX, left), params, location: where, setup, prefix, activity, ...(given?.length ? { names: given } : {}) });
     }
     if (!rows.length) fail("Log in at least one bot");
   }
-  const plan = Plans.addAuto({ id, name: `${script || "setup"} (${source})`, description: `${script ? "One script run" : "An account setup"} from ${source}`, rows }, known());
-  const result = deploy(plan.id, { source });
-  if (!result.bots.length && !result.players.length) Plans.dropAuto(plan.id);
-  return { ...result, spawned: result.bots, ok: result.bots.length + result.players.length + result.setUp.length > 0 };
+  const plan = Plans.addAuto({
+    id, name: `${script || "setup"} (${source})`, ...(own ? { trigger: own } : {}),
+    description: `${script ? "One script run" : "An account setup"} from ${source}${waits ? `, waiting for ${waits}` : ""}`, rows,
+  }, known());
+  const result = deploy(plan.id, { source, trigger: waits ? waits : "now", ask: own?.ask });
+  if (!result.waiting && !result.bots.length && !result.players.length) Plans.dropAuto(plan.id);
+  return { ...result, spawned: result.bots, ok: !!result.waiting || result.bots.length + result.players.length + result.setUp.length > 0 };
 }
 
-const scriptPlanId = (script) => `script-${slug(script)}`.slice(0, 48);
-
 /**
- * The triggers a single script can be armed with: those of the plans that run it (`rows`: every row
+ * The triggers a single script can run with: those of the plans that run it (`rows`: every row
  * of that plan that runs the script, with its place, count and parameters, the variables' defaults
  * filled in; `row` is the first), then every other one.
  */
@@ -241,7 +281,7 @@ function scriptTriggers(script) {
     let values = null;
     try {
       values = Plans.resolveVariables(plan, {});
-    } catch { /* the plan's own values are checked when it deploys */ }
+    } catch { /* the plan's own values are checked when it runs */ }
     const rows = mine.map((row) => (values ? Plans.substitute(row, values) : row));
     seen.add(plan.trigger.id);
     out.push({ id: plan.trigger.id, plan: plan.id, ask: plan.trigger.ask === true, row: rows[0], rows });
@@ -251,44 +291,29 @@ function scriptTriggers(script) {
 }
 
 /**
- * Arms a single script: a saved automatic plan (`script-<id>`) with the trigger, armed, with a row for
- * each row of the trigger's own plan that runs the script (a row for each Pest Control lander or Last
- * Man Standing mode, a row of 0 left out). { script, trigger, params, count, at, ask }: that plan gives
- * the rows' places, counts and parameters unless given (`at` where none does); `params` apply to
- * every row except the ones the rows set differently (the lander, the mode), and `count` to a script
- * that has one row.
+ * The rows a single script runs with a trigger: a row for each row of the trigger's own plan that runs
+ * the script (a row for each Pest Control lander or Last Man Standing mode, a row of 0 left out). That
+ * plan gives the rows' places, counts and parameters unless given (`at` where none does); `params`
+ * apply to every row except the ones the rows set differently (the lander, the mode), and `count` (when
+ * `countSet`) to a script that has one row.
  */
-function armScript({ script, trigger, params = {}, count, at, ask } = {}) {
-  if (!need().scripts().has(script)) fail(`No script '${script}'`);
-  const choices = scriptTriggers(script);
-  const chosen = trigger ? choices.find((entry) => entry.id === trigger) : choices[0];
-  if (!chosen) fail(trigger ? `No trigger '${trigger}'` : `No trigger to arm ${script} with`);
+function triggerRows({ script, trigger, params = {}, count, at, countSet = false }) {
+  const chosen = scriptTriggers(script).find((entry) => entry.id === trigger);
+  if (!chosen) fail(`No trigger '${trigger}'`);
   const templates = chosen.rows.length ? chosen.rows.filter((row) => row.count !== 0) : [{}];
   if (!templates.length) fail(`${chosen.id}'s plan has no ${script} players to fill: every row is 0`);
   const differing = (key) => new Set(chosen.rows.map((row) => JSON.stringify(row.params?.[key] ?? null))).size > 1;
   const rows = templates.map((template) => {
     const location = template.location ?? at;
-    if (!location) fail(`Arm ${script} from a place: ${chosen.id} has no plan of its own to take one from`);
+    if (!location) fail(`Run ${script} from a place: ${chosen.id} has no plan of its own to take one from`);
     const own = Object.fromEntries(Object.entries(params).filter(([key]) => !differing(key)));
     return {
-      script, count: Number.isInteger(count) && count > 0 && templates.length === 1 ? count : Math.max(1, Number(template.count) || 1),
+      script, count: countSet && Number.isInteger(count) && count > 0 && templates.length === 1 ? count : Math.max(1, Number(template.count) || 1),
       params: { ...(template.params ?? {}), ...own }, location,
       ...(template.prefix ? { prefix: template.prefix } : {}), ...(template.setup ? { setup: template.setup } : {}),
     };
   });
-  const id = scriptPlanId(script);
-  const ownAsk = askOf(ask) ?? chosen.ask;
-  save({ id, name: `${script} (armed)`, description: `${script} armed with ${chosen.id}`, auto: true, trigger: { id: chosen.id, ask: ownAsk }, rows });
-  return arm(id, { ask: ownAsk });
-}
-
-/** Disarms a single script: its automatic plan goes, and the bots its trigger logged in. */
-function disarmScript(script) {
-  const id = scriptPlanId(script);
-  if (!Plans.list().some((plan) => plan.id === id)) fail(`${script} is not armed`);
-  const removed = Triggers.stop(id, { entries: () => need().entries(), removeBot: (name) => need().removeBot(name) });
-  Plans.remove(id);
-  return { script, removed };
+  return { rows, ask: chosen.ask };
 }
 
 const REF = /^\$([a-zA-Z_][a-zA-Z0-9_]{0,31})$/;
@@ -338,7 +363,7 @@ const setup = (username, given) => setUpPlayer({ username, setup: given });
 function triggerDeps(S) {
   return {
     S,
-    armed: () => Plans.armedPlans(),
+    running: () => Plans.triggered(),
     entries: () => need().entries(),
     deployBots,
     removeBot: (name) => need().removeBot(name),
@@ -347,7 +372,7 @@ function triggerDeps(S) {
   };
 }
 
-/** Once the world is up: deployed plans' kept rows stay full, armed plans' triggers run. */
+/** Once the world is up: running plans' kept rows stay full, and each run with a trigger runs it. */
 function start(S) {
   const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name) });
   const stopTriggers = S.every(1, () => Triggers.tick(triggerDeps(S)));
@@ -363,8 +388,7 @@ const forgetBot = (name) => Plans.forget(name);
 module.exports = {
   useHost, configure, hostApi, _host: () => host,
   list, get, save, update, remove, preview, parameters, players, updatedPlan,
-  deploy, stop, run, useDefaults: Plans.useDefaults,
-  arm, disarm, armScript, disarmScript, scriptTriggers, scriptPlanId,
+  deploy, stop, stopAll, run, scriptTriggers,
   triggers: () => Triggers.list(), defineTrigger: Triggers.defineTrigger, registerTrigger: Triggers.registerTrigger,
   isTriggerSource: Triggers.isTriggerSource,
   expandSetup, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,

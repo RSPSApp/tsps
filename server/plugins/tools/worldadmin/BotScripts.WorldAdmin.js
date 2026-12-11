@@ -23,9 +23,10 @@
 //   POST /api/bot-scripts/bot          { username, action: params|assign|hold|release|remove|stop, params, script }
 //   POST /api/bot-scripts/plan/save    { id, name, description, variables, rows }   plan/delete { id }
 //   POST /api/bot-scripts/plan/preview { id, variables, target, location, players } what a run would do
-//   POST /api/bot-scripts/plan/run     the same arguments: deploy it;  plan/stop { id }
+//   POST /api/bot-scripts/plan/run     the same arguments, and trigger? ("now" or a trigger's id), ask?: run it (a copy,
+//                                      castle-wars_1; with a trigger it waits for it);  plan/stop { id } a copy or every copy;  plan/stop-all
 //   POST /api/bot-scripts/plan/parameters { id, variables }  every row's script parameters as the plan sets them
-//   POST /api/bot-scripts/script/triggers|arm|disarm { script, trigger?, params?, ask? }  one script armed on its own
+//   POST /api/bot-scripts/script/triggers { script }  the triggers a script can run with (run it with run's trigger, ask)
 // Every run is a plan's (sdk.plan): a script run here makes an automatic plan, listed with the plans.
 //
 // Item icons and item search stay on /api/bots (they do not depend on a bot framework).
@@ -333,7 +334,7 @@ function overview(api) {
     scripts: control(api, "scripts").map((script) => ({ id: script.id, name: script.name ?? pretty(script.id), group: script.group ?? "other", description: script.description ?? "", params: script.params ?? {} })),
     plans: control(api, "plans").map((plan) => ({
       id: plan.id, name: plan.name, description: plan.description ?? "", source: plan.source, variables: plan.variables ?? {},
-      rows: plan.rows, deployed: plan.deployed, trigger: plan.trigger ?? null, armed: plan.armed ?? null, auto: plan.auto === true,
+      rows: plan.rows, deployed: plan.deployed, instances: plan.instances ?? [], trigger: plan.trigger ?? null, auto: plan.auto === true,
     })),
     triggers: control(api, "triggers"),
     players: onlinePlayers(api), defaultLocation: DEFAULT_LOCATION, maxDeployCount: MAX_DEPLOY_COUNT,
@@ -348,6 +349,11 @@ function runScript(api, body) {
   if (body?.target === "players") {
     const result = control(api, "play-many", { players: playerNames(body), script, params, origin: "panel" });
     return { script, played: result.played, problems: result.problems };
+  }
+  if (body?.trigger && body.trigger !== "now") {
+    // Waiting for a trigger: its plan gives the rows' place, count and parameters (what is typed here goes over them).
+    const result = control(api, "script-run", { script, params, trigger: String(body.trigger), ask: body.ask === undefined ? undefined : body.ask === true, location: where(body), source: "panel" });
+    return { script, waiting: result.waiting, instance: result.instance, spawned: [], problems: result.problems };
   }
   const count = Number(body?.count ?? 1);
   if (!Number.isInteger(count) || count < 1 || count > MAX_DEPLOY_COUNT) throw new HttpError(400, `Enter 1-${MAX_DEPLOY_COUNT} bots.`);
@@ -398,13 +404,16 @@ function planDelete(api, body) {
 function planPreview(api, body) {
   const players = body?.target === "players" ? playerNames(body) : null;
   const rows = players ? control(api, "plan-players", { id: body?.id, players, variables: body?.variables }) : undefined;
-  return control(api, "plan-preview", { id: body?.id, location: where(body), variables: body?.variables, rows });
+  return control(api, "plan-preview", { id: body?.id, location: where(body), variables: body?.variables, rows, trigger: body?.trigger || undefined, ask: body?.ask === undefined ? undefined : body.ask === true });
 }
 
 function planRun(api, body) {
   const players = body?.target === "players" ? playerNames(body) : undefined;
-  const result = control(api, "plan-deploy", { id: body?.id, location: where(body), variables: body?.variables, players, source: "panel" });
-  if (!result.bots.length && !result.players?.length && result.problems.length) throw new HttpError(400, result.problems[0]);
+  const result = control(api, "plan-deploy", {
+    id: body?.id, location: where(body), variables: body?.variables, players, source: "panel",
+    trigger: body?.trigger || undefined, ask: body?.ask === undefined ? undefined : body.ask === true,
+  });
+  if (!result.waiting && !result.bots.length && !result.players?.length && result.problems.length) throw new HttpError(400, result.problems[0]);
   return result;
 }
 
@@ -412,15 +421,8 @@ function planStop(api, body) {
   return control(api, "plan-stop", { id: body?.id });
 }
 
-/** Arms a plan: its bots log in when its trigger fires (asking the waiting player first with `ask`). */
-function planArm(api, body) {
-  control(api, "plan-arm", { id: body?.id, variables: body?.variables, ask: body?.ask === undefined ? undefined : body.ask === true });
-  return overview(api);
-}
-
-function planDisarm(api, body) {
-  control(api, "plan-disarm", { id: body?.id });
-  return overview(api);
+function planStopAll(api) {
+  return control(api, "plan-stop-all", {});
 }
 
 /** Every row's script parameters as the plan sets them (sdk.plan.parameters), with the variables given. */
@@ -428,20 +430,9 @@ function planParameters(api, body) {
   return { rows: control(api, "plan-parameters", { id: body?.id, variables: body?.variables ?? {} }) };
 }
 
-/** One script on its own, armed with a trigger (a saved automatic plan), or disarmed; its triggers. */
+/** The triggers a single script can run with. */
 function scriptTriggers(api, body) {
   return { triggers: control(api, "script-triggers", { script: String(body?.script ?? "") }) };
-}
-
-function scriptArm(api, body) {
-  const params = body?.params && typeof body.params === "object" && !Array.isArray(body.params) ? body.params : {};
-  control(api, "script-arm", { script: String(body?.script ?? ""), trigger: body?.trigger || undefined, params, ask: body?.ask === undefined ? undefined : body.ask === true });
-  return overview(api);
-}
-
-function scriptDisarm(api, body) {
-  control(api, "script-disarm", { script: String(body?.script ?? "") });
-  return overview(api);
 }
 
 // ---- routes ----------------------------------------------------------------------------------
@@ -450,8 +441,8 @@ const GET = { "/api/bot-scripts/overview": overview, "/api/bot-scripts": snapsho
 const POST = {
   "/api/bot-scripts/run": runScript, "/api/bot-scripts/bot": botAction, "/api/bot-scripts/plan/save": planSave, "/api/bot-scripts/plan/delete": planDelete,
   "/api/bot-scripts/plan/preview": planPreview, "/api/bot-scripts/plan/run": planRun, "/api/bot-scripts/plan/stop": planStop,
-  "/api/bot-scripts/plan/arm": planArm, "/api/bot-scripts/plan/disarm": planDisarm, "/api/bot-scripts/plan/parameters": planParameters,
-  "/api/bot-scripts/script/triggers": scriptTriggers, "/api/bot-scripts/script/arm": scriptArm, "/api/bot-scripts/script/disarm": scriptDisarm,
+  "/api/bot-scripts/plan/stop-all": planStopAll, "/api/bot-scripts/plan/parameters": planParameters,
+  "/api/bot-scripts/script/triggers": scriptTriggers,
   "/api/bot-scripts/deploy": deploy, "/api/bot-scripts/despawn": despawn, "/api/bot-scripts/watch": watch, "/api/bot-scripts/unwatch": unwatch,
   "/api/bot-scripts/plans": savePlan, "/api/bot-scripts/plans/deploy": deployPlan, "/api/bot-scripts/activation": setRule,
 };

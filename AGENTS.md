@@ -57,9 +57,9 @@ player; bots that cooperate share data and each acts on its own turn.
 **Deployment lives only in plans and `sdk.plan`** (hard rule): who runs what, where and when is a
 plan (its data and its trigger), carried out by `sdk.plan` (`server/plugins/player-sdk/plan/`); the
 shipped plans and triggers are data in `server/plugins/bots/plans/`. No content plugin logs
-bots in, deploys or arms a plan, asks a player about bots, sets players up for bots or decides when
+bots in, runs a plan, asks a player about bots, sets players up for bots or decides when
 bots should come, and **a script never gets `sdk.plan`** (it throws there). **Trigger logic lives in
-the plan, never in the script**: *when* bots log in is a plan's trigger, armed or not; *what* a
+the plan, never in the script**: *when* bots log in is a plan's trigger, run now or waiting; *what* a
 player does is its script, which therefore runs the same on new bots, on a plan run now and on
 existing players. **Every login is a plan's**: running one script makes an automatic plan. Tests
 enforce all of it: [server/docs/agents/bot-deployment.md](server/docs/agents/bot-deployment.md).

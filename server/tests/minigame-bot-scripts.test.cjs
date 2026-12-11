@@ -33,8 +33,10 @@ const centre = ([x0, y0, x1, y1], z = 0) => ({ x: (x0 + x1) >> 1, y: (y0 + y1) >
  */
 function world({ planId, players = [], ask = false, variables = null, answer = null }) {
   const plan = Plans.DEFAULTS.find((entry) => entry.id === planId);
-  const values = Plans.resolveVariables(plan, variables ?? plan.armed?.variables ?? {});
+  const values = Plans.resolveVariables(plan, variables ?? {});
   const rows = plan.rows.map((row) => Plans.substitute(row, values));
+  // The run of the plan the trigger decides for (Plans.triggered): castle-wars_1, with the bots it logged in.
+  const run = { name: `${planId}_1`, plan: planId, trigger: { id: plan.trigger.id, ask }, rows, record: { bots: [], rowOf: new Map() } };
   const w = { players, entries: [], deployed: [], removed: [], asked: [], pending: new Map(), busy: new Set() };
   const byName = (name) => w.players.find((player) => player.name === name) ?? null;
   const S = {
@@ -51,7 +53,7 @@ function world({ planId, players = [], ask = false, variables = null, answer = n
   };
   w.deps = {
     S,
-    armed: () => [{ plan, rows, arming: { variables: values, ask } }],
+    running: () => [run],
     entries: () => w.entries,
     deployBots: (args) => {
       const name = `${args.prefix}${w.deployed.length + 1}`;
@@ -93,7 +95,7 @@ test("every minigame plan's trigger logs a bot in while a real player waits, and
     // Castle Wars logs up to 5 bots in a tick for each team (a row for each team); the others one a tick.
     const expected = planId === "castle-wars" ? 10 : 1;
     assert.equal(w.deployed.length, expected, `${planId}: its bots a tick while a real player waits`);
-    assert.equal(w.deployed[0].source, `trigger:${planId}`);
+    assert.equal(w.deployed[0].source, `trigger:${planId}_1`);
     assert.match(w.deployed[0].activity, /^activity:/, `${planId}: the world's bot settings know the deploy by its script`);
     assert.equal(w.removed.length, 0);
     w.players.length = 0;
@@ -127,6 +129,22 @@ test("a trigger fills from the plan's rows: script, params, place and team", () 
   const none = world({ planId: "pest-control", players: [{ name: "Real", ...centre(PC.LANDERS.veteran.lander), bot: false }], variables: { veteran: 0 } });
   none.tick();
   assert.equal(none.deployed.length, 0, "a row of 0 leaves its lander alone");
+});
+
+test("two runs of one plan fill side by side, each logging in and noting its own bots", () => {
+  Triggers.reset();
+  const w = world({ planId: "soul-wars", players: [{ name: "Real", ...WAITING_SPOTS["soul-wars"], bot: false }] });
+  const [first] = w.deps.running();
+  const second = { ...first, name: "soul-wars_2", record: { bots: [], rowOf: new Map() } };
+  w.deps.running = () => [first, second];
+  w.tick();
+  assert.deepEqual(w.deployed.map((args) => args.source), ["trigger:soul-wars_1", "trigger:soul-wars_2"], "each run's bots carry the run's own name");
+  assert.equal(first.record.bots.length, 1);
+  assert.equal(second.record.bots.length, 1);
+  assert.notDeepEqual(first.record.bots, second.record.bots);
+  // Stopping one run (its source) logs out only its own bots.
+  assert.deepEqual(Triggers.stop("soul-wars_1", { entries: w.deps.entries, removeBot: w.deps.removeBot }), first.record.bots);
+  assert.equal(w.entries.length, 1);
 });
 
 test("a plan that asks first logs no bot in until a waiting player says yes, and asks once a wait", () => {

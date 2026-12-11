@@ -1,21 +1,25 @@
 "use strict";
 
-// ::bots: the bots window (layout: Layout.BotsWindow.Bots.js). Two tabs, each a searchable list in
-// sections (your favourites first, then what is running, then kinds) and an inspector on the right:
+// ::bots: the bots window (layout: Layout.BotsWindow.Bots.js). Three tabs: two searchable lists in
+// sections (your favourites first, then kinds) with an inspector on the right, and Running:
 //
 //   Bot scripts   every bot script. Pick one, set who runs it (new bots where you stand and how many,
-//                 you, or another player by name) and its parameters, then Deploy (an automatic plan,
-//                 sdk.plan.run: it shows in Bot plans while it runs), Stop (every bot of that script
-//                 and your own run), Arm / Disarm (arm the script on its own with a trigger: a saved
-//                 automatic plan whose bots come when the trigger fires; Ask first asks the waiting
-//                 player), Star (to the top of the list), To plan (save the script, count and
-//                 parameters as a plan of your own).
-//   Bot plans     every plan (sdk.plan): running ones first, minigames, the Living World, each script's
-//                 default setup, your own. Set a plan's variables and, under them, each row: its count and
-//                 every parameter of its script (a "$variable" one edits that variable), who runs it
-//                 (new bots, you, players by name), then Deploy / Stop, Arm / Disarm (a plan with a
-//                 trigger: its bots log in when a real player waits), Star, Save (what you changed into
-//                 the plan), Save as (a copy, or a new plan from the bots in the game), Rename, Delete.
+//                 you, or another player by name) and its parameters, then Run (an automatic plan,
+//                 sdk.plan.run: it shows in Running while it lasts), Stop (every bot of that script
+//                 and your own run), Star (to the top of the list), To plan (save the script, count and
+//                 parameters as a plan of your own). New bots can wait for a Trigger instead of logging
+//                 in at once: the run then waits and its bots come when the trigger fires (Ask first
+//                 asks the waiting player).
+//   Bot plans     every plan (sdk.plan): minigames, the Living World, each script's default setup, your
+//                 own. Set a plan's variables and, under them, each row: its count and every parameter
+//                 of its script (a "$variable" one edits that variable), who runs it (new bots, you,
+//                 players by name) and its Trigger (the plan's own by default; Now logs the bots in
+//                 at once), then Run: a copy of the plan (castle-wars_1) starts, waiting for its trigger
+//                 or running. Run again for another copy. Stop stops every copy of the plan. Star,
+//                 Save (what you changed into the plan), Save as (a copy, or a new plan from the bots in
+//                 the game), Rename, Delete.
+//   Running       every copy that runs, waiting ones too (a plan with a trigger runs, with no bots, until
+//                 the trigger fires): Stop one, or Stop all (press twice).
 //
 // Favourites are the player's own (a saved player attribute, no file). Search narrows both lists (name, id, description) as you type in the box (the client's search socket). The window only asks the bots plugin's control
 // surface (Control.Bots actions); everything it shows is text or a pre-built variant shown or
@@ -35,7 +39,6 @@ const MODAL_BACKGROUND_SCRIPT = 917;
 const EXPANDED_MODAL = -3;
 const BUTTONS_SLOTS = Object.freeze(L.BUTTONS.map((_, slot) => slot));
 const TARGETS = Object.freeze(["New bots", "Me", "A player"]);
-const KIND = Object.freeze({ [TAB.SCRIPTS]: "scripts", [TAB.PLANS]: "plans" });
 
 const valueText = (value) => {
   if (value === undefined || value === null || value === "") return "-";
@@ -101,30 +104,25 @@ function scriptRows({ scripts, favourites = new Set(), running = new Map(), quer
 }
 
 /**
- * The plans in sections: FAVOURITES, RUNNING (each deployed copy by its name, castle-wars_1, and the armed
- * plans), MINIGAMES, LIVING WORLD, SCRIPT DEFAULTS, MY PLANS, the rest. A plan is a template: it can be
- * deployed again and again, each deploy a copy of its own.
+ * The plans in sections: FAVOURITES, MINIGAMES, LIVING WORLD, SCRIPT DEFAULTS, MY PLANS, the rest. A plan is
+ * a template: it can be run again and again, each run a copy of its own (see runningRows).
  */
 function planRows({ plans, favourites = new Set(), query = "" }) {
   const found = plans.filter((plan) => matches(query, plan.name, plan.id, plan.description));
-  const instances = found.flatMap((plan) => (plan.instances ?? []).map((instance) => ({
-    key: `~${instance.name}`, label: instance.name, plan, instance, detail: `${instance.bots.length + instance.players.length} running`,
-  })));
-  // A single script's automatic plan is its one copy: it shows as that copy only.
-  const own = found.filter((plan) => !(plan.auto && plan.deployed)).map((plan) => {
+  // A single script's automatic plan is its one run: it shows under Running only.
+  const own = found.filter((plan) => !plan.auto).map((plan) => {
     const count = plan.rows.reduce((sum, entry) => sum + (typeof entry.count === "number" ? entry.count : entry.players?.length ?? 0), 0);
     const copies = plan.instances?.length ?? 0;
-    return { key: plan.id, label: plan.name, plan, star: favourites.has(plan.id), detail: plan.armed ? "armed" : copies ? `${copies} running` : `${count} bots` };
+    return { key: plan.id, label: plan.name, plan, star: favourites.has(plan.id), detail: copies ? `${copies} running` : plan.trigger ? "trigger" : `${count} bots` };
   });
-  const armed = (row) => !!row.plan.armed;
-  const rest = own.filter((row) => !row.star && !armed(row));
+  const rest = own.filter((row) => !row.star);
   const kinds = [
-    ["MINIGAMES", (row) => !!row.plan.trigger && !row.plan.auto],
+    ["MINIGAMES", (row) => !!row.plan.trigger],
     ["LIVING WORLD", (row) => row.key.startsWith("living")],
     ["SCRIPT DEFAULTS", (row) => row.key.startsWith("default-")],
-    ["MY PLANS", (row) => row.plan.source === "saved" && !row.plan.auto],
+    ["MY PLANS", (row) => row.plan.source === "saved"],
   ];
-  const sections = [["FAVOURITES", own.filter((row) => row.star)], ["RUNNING", [...instances, ...own.filter((row) => !row.star && armed(row))]]];
+  const sections = [["FAVOURITES", own.filter((row) => row.star)]];
   const placed = new Set();
   for (const [title, test] of kinds) {
     const items = rest.filter((row) => !placed.has(row.key) && test(row));
@@ -133,6 +131,18 @@ function planRows({ plans, favourites = new Set(), query = "" }) {
   }
   sections.push(["PLANS", rest.filter((row) => !placed.has(row.key))]);
   return sectioned(sections);
+}
+
+/** Every run of every plan (castle-wars_1, a script's automatic plan...), the ones waiting for a trigger first. */
+function runningRows({ plans, query = "" }) {
+  const runs = plans.flatMap((plan) => (plan.instances ?? []).map((instance) => ({
+    key: `~${instance.name}`, label: instance.name, plan, instance,
+    detail: instance.trigger && !instance.bots.length && !instance.players.length ? "waiting" : `${instance.bots.length + instance.players.length} running`,
+  }))).filter((row) => matches(query, row.label, row.plan.name, row.instance.trigger?.id));
+  return sectioned([
+    ["WAITING FOR A TRIGGER", runs.filter((row) => row.instance.trigger)],
+    ["RUNNING", runs.filter((row) => !row.instance.trigger)],
+  ]);
 }
 
 function makeHandlers(ctx) {
@@ -148,11 +158,15 @@ function makeHandlers(ctx) {
   const selectedRow = (state) => state.rows.find((entry) => entry.key === state.selected[state.tab]) ?? null;
 
   const scriptOf = (id) => control("scripts").find((script) => script.id === id) ?? null;
-  const askOf = (draft, plan) => draft.ask ?? plan.armed?.ask ?? plan.trigger?.ask === true;
-  /** The saved automatic plan that arms `script` on its own, if any. */
-  const scriptArmed = (script) => control("plans").find((plan) => plan.auto && plan.trigger && plan.armed && plan.rows[0]?.script === script) ?? null;
   const scriptTriggers = (script) => control("script-triggers", { script });
   const defaultAsk = (script, trigger) => scriptTriggers(script).find((entry) => entry.id === trigger)?.ask === true;
+  const triggerIds = () => control("triggers").map((entry) => entry.id);
+  /** The trigger a plan run uses: the draft's choice, else the plan's own, else none (now): { id | null, ask }. */
+  function triggerOf(draft, plan) {
+    const id = draft.trigger === undefined ? plan.trigger?.id ?? null : draft.trigger;
+    if (!id) return { id: null, ask: false };
+    return { id, ask: draft.ask ?? (plan.trigger?.id === id && plan.trigger.ask === true) };
+  }
 
   /** A plan's rows with the row counts and script parameters changed in the draft, or null when none is. */
   function rowsOf(plan, draft) {
@@ -208,19 +222,16 @@ function makeHandlers(ctx) {
         for (const [key, spec] of Object.entries(row.script.params ?? {})) {
           fields.push({ kind: "param", key, spec, label: spec.label ?? key, value: draft.params[key] ?? spec.default });
         }
-        // Arm instead of running now: a saved automatic plan of this script with the trigger.
-        const armed = scriptArmed(row.script.id);
-        if (armed || draft.trigger) {
-          fields.push({ kind: "strigger", label: "Trigger", value: armed ? armed.trigger.id : draft.trigger });
-          fields.push({ kind: "sask", label: "Ask first", value: (draft.ask ?? armed?.armed?.ask ?? defaultAsk(row.script.id, draft.trigger)) ? "Yes" : "No" });
-        } else {
-          fields.push({ kind: "strigger", label: "Trigger", value: "None (click)" });
+        // New bots can wait for a trigger instead of logging in at once.
+        if (draft.target === 0) {
+          fields.push({ kind: "strigger", label: "Trigger", value: draft.trigger ?? "Now" });
+          if (draft.trigger) fields.push({ kind: "sask", label: "Ask first", value: (draft.ask ?? defaultAsk(row.script.id, draft.trigger)) ? "Yes" : "No" });
         }
         return { title: row.script.name, subtitle: row.script.description, fields };
       },
       buttons(state, row) {
         if (!row) return [null, null, null, null, null, null, null];
-        return [0, 0, scriptArmed(row.script.id) ? 1 : 0, row.star ? 1 : 0, 0, null, null];
+        return [0, 0, row.star ? 1 : 0, 0, null, null, null];
       },
     },
     [TAB.PLANS]: {
@@ -235,21 +246,19 @@ function makeHandlers(ctx) {
           const bots = control("list").length;
           return { title: "New plan", subtitle: bots ? `Save as makes a plan of the ${bots} bots in the game now (one row per script and place)` : "No bots in the game to save yet", fields: [] };
         }
-        if (row.instance) {
-          const { instance } = row;
-          const values = Object.entries(instance.variables ?? {}).map(([key, value]) => ({ kind: "info", label: row.plan.variables?.[key]?.label ?? key, value }));
-          const who = `${instance.bots.length} bots${instance.players.length ? ` + ${instance.players.length} players` : ""}`;
-          return { title: instance.name, subtitle: `A copy of ${row.plan.name}: ${who} running. Stop logs them out`, fields: [{ kind: "info", label: "Plan", value: row.plan.id }, ...values] };
-        }
         const draft = draftOf(state, { id: `plan:${row.plan.id}` });
         const variables = Object.entries(row.plan.variables ?? {}).map(([key, spec]) => ({ kind: "param", key, spec, label: spec.label ?? key, value: draft.params[key] ?? spec.default }));
-        // What a deployment would log in, with the variables and row changes as set here: nothing starts until Deploy.
+        // What a run would log in, with the variables and row changes as set here: nothing starts until Run.
         const onPlayers = draft.target !== 0;
         const names = draft.target === 1 ? [me(player)] : draft.player.split(",").map((name) => name.trim()).filter(Boolean);
+        const chosen = onPlayers ? { id: null, ask: false } : triggerOf(draft, row.plan);
         const changed = rowsOf(row.plan, draft);
         let preview;
         try {
-          preview = control("plan-preview", { id: row.plan.id, location: here(player), variables: draft.params, rows: changed ?? undefined, players: onPlayers ? names : undefined });
+          preview = control("plan-preview", {
+            id: row.plan.id, location: here(player), variables: draft.params, rows: changed ?? undefined, players: onPlayers ? names : undefined,
+            trigger: chosen.id ?? "now", ask: chosen.ask,
+          });
         } catch (error) {
           preview = { rows: [], bots: 0, players: 0, problems: [error.message] };
         }
@@ -273,25 +282,49 @@ function makeHandlers(ctx) {
         }
         const where = [{ kind: "target", label: "Run on", value: TARGETS[draft.target] }];
         if (draft.target === 2) where.push({ kind: "player", label: "Players", value: draft.player || "(names, comma apart)" });
-        const trigger = row.plan.trigger
-          ? [
-            { kind: "info", label: "Trigger", value: row.plan.trigger.id },
-            { kind: "ask", label: "Ask first", value: askOf(draft, row.plan) ? "Yes" : "No" },
-          ]
-          : [];
+        // The trigger is an argument of the run: the plan's own by default, Now for none (players never wait).
+        const trigger = onPlayers ? [] : [
+          { kind: "trigger", label: "Trigger", value: chosen.id ?? "Now" },
+          ...(chosen.id ? [{ kind: "ask", label: "Ask first", value: chosen.ask ? "Yes" : "No" }] : []),
+        ];
         const fields = [...where, ...trigger, ...variables, ...rows];
         const total = preview.players ? `${preview.bots} bots + ${preview.players} players` : `${preview.bots} bots`;
         const copies = row.plan.instances?.length ?? 0;
-        const subtitle = row.plan.armed ? `Armed${row.plan.armed.ask ? ", asks first" : ""}: its bots come when its trigger fires${row.plan.description ? `. ${row.plan.description}` : ""}`
-          : preview.problems.length ? `Would not deploy: ${preview.problems[0]}`
-            : `${copies ? `${copies} running. ` : ""}Deploy logs in ${total} as ${row.plan.id}_${nextCopy(row.plan)}${row.plan.description ? `. ${row.plan.description}` : ""}`;
+        const action = chosen.id ? `Run starts ${row.plan.id}_${nextCopy(row.plan)}, waiting for ${chosen.id}${chosen.ask ? " (asks first)" : ""}: up to ${total} then` : `Run logs in ${total} as ${row.plan.id}_${nextCopy(row.plan)}`;
+        const subtitle = preview.problems.length ? `Would not run: ${preview.problems[0]}`
+          : `${copies ? `${copies} running. ` : ""}${action}${row.plan.description ? `. ${row.plan.description}` : ""}`;
         return { title: row.plan.name, subtitle, fields };
       },
       buttons(state, row) {
         if (!row) return [null, null, null, null, null, null, null];
         if (row.fresh) return [null, null, null, null, 0, null, null];
-        if (row.instance) return [1, null, null, null, null, null, null];
-        return [0, row.plan.trigger ? (row.plan.armed ? 1 : 0) : null, row.star ? 1 : 0, 0, 0, 0, 0];
+        return [0, row.plan.instances?.length ? 0 : null, row.star ? 1 : 0, 0, 0, 0, 0];
+      },
+    },
+    [TAB.RUNNING]: {
+      head: "Running",
+      rows: (player, state) => runningRows({ plans: control("plans"), query: state.search[TAB.RUNNING] }),
+      inspect(state, row) {
+        const runs = control("plans").reduce((sum, plan) => sum + (plan.instances?.length ?? 0), 0);
+        if (!row) {
+          return {
+            title: runs ? `${runs} running` : "Nothing runs",
+            subtitle: runs ? "Pick a run on the left to stop it, or Stop all" : "Run a plan or a script: every run, waiting ones too, is listed here",
+            fields: [],
+          };
+        }
+        const { instance, plan } = row;
+        const values = Object.entries(instance.variables ?? {}).map(([key, value]) => ({ kind: "info", label: plan.variables?.[key]?.label ?? key, value }));
+        const who = `${instance.bots.length} bots${instance.players.length ? ` + ${instance.players.length} players` : ""}`;
+        const waits = instance.trigger ? `Waits for ${instance.trigger.id}${instance.trigger.ask ? " (asks first)" : ""}: ${who} in now, more as it fires.` : `${who} running.`;
+        return {
+          title: instance.name, subtitle: `A run of ${plan.name}. ${waits} Stop logs them out`,
+          fields: [{ kind: "info", label: "Plan", value: plan.id }, { kind: "info", label: "Trigger", value: instance.trigger?.id ?? "Now" }, ...values],
+        };
+      },
+      buttons(state, row) {
+        const runs = control("plans").reduce((sum, plan) => sum + (plan.instances?.length ?? 0), 0);
+        return [row ? 0 : null, runs ? (state.confirm === "stop-all" ? 1 : 0) : null, null, null, null, null, null];
       },
     },
   };
@@ -551,30 +584,32 @@ function makeHandlers(ctx) {
           return true;
         }
         case "strigger": {
-          if (scriptArmed(row.script.id)) {
-            state.status = "Disarm it first to pick another trigger";
-            break;
-          }
           const draft = draftOf(state, row.script);
           const ids = [null, ...scriptTriggers(row.script.id).map((entry) => entry.id)];
           draft.trigger = reset ? null : ids[(ids.indexOf(draft.trigger ?? null) + 1) % ids.length];
           draft.ask = undefined;
-          state.status = draft.trigger ? `Trigger: ${draft.trigger}. Arm arms ${row.script.id} with it` : "No trigger: Arm picks the first one";
+          state.status = draft.trigger ? `Trigger: ${draft.trigger}. Run waits for it, then logs ${row.script.id} bots in` : "No trigger: Run logs the bots in at once";
           break;
         }
         case "sask": {
           const draft = draftOf(state, row.script);
-          const armed = scriptArmed(row.script.id);
-          const now = draft.ask ?? armed?.armed?.ask ?? defaultAsk(row.script.id, draft.trigger ?? armed?.trigger.id);
+          const now = draft.ask ?? defaultAsk(row.script.id, draft.trigger);
           draft.ask = reset ? undefined : !now;
-          if (armed) control("plan-arm", { id: armed.id, ask: draft.ask ?? defaultAsk(row.script.id, armed.trigger.id) });
+          break;
+        }
+        case "trigger": {
+          // The plan's own trigger by default, then Now (none) and every other trigger.
+          const draft = draftOf(state, subjectOf(state, row));
+          const options = [...new Set([row.plan.trigger?.id ?? null, null, ...triggerIds()])];
+          const now = triggerOf(draft, row.plan).id;
+          draft.trigger = reset ? undefined : options[(options.indexOf(now) + 1) % options.length];
+          draft.ask = undefined;
+          state.status = triggerOf(draft, row.plan).id ? `Trigger: ${triggerOf(draft, row.plan).id}. Run waits for it` : "No trigger: Run logs the bots in at once";
           break;
         }
         case "ask": {
           const draft = draftOf(state, subjectOf(state, row));
-          draft.ask = reset ? undefined : !askOf(draft, row.plan);
-          // Armed already: armed again with the new answer (and the variables it was armed with).
-          if (row.plan.armed) control("plan-arm", { id: row.key, variables: row.plan.armed.variables, ask: askOf(draft, row.plan) });
+          draft.ask = reset ? undefined : !triggerOf(draft, row.plan).ask;
           break;
         }
         case "player":
@@ -607,7 +642,7 @@ function makeHandlers(ctx) {
     const row = selectedRow(state);
     state.prompt = null;
     try {
-      state.status = (state.tab === TAB.SCRIPTS ? pressScript : pressPlan)(player, state, slot, variant, row) ?? state.status;
+      state.status = [pressScript, pressPlan, pressRunning][state.tab](player, state, slot, variant, row) ?? state.status;
     } catch (error) {
       state.status = error.message;
     }
@@ -627,7 +662,7 @@ function makeHandlers(ctx) {
 
   /** A saved plan under a new name, with the rows and variable defaults as set in the draft. */
   function planCopy(plan, draft, name) {
-    const { deployed: _d, armed: _a, source: _s, auto: _auto, ...definition } = plan;
+    const { deployed: _d, instances: _i, source: _s, auto: _auto, ...definition } = plan;
     const changed = rowsOf(plan, draft);
     const variables = variablesWithDraft(plan, draft);
     return {
@@ -650,8 +685,16 @@ function makeHandlers(ctx) {
     switch (slot) {
       case 0: {
         if (draft.target === 0) {
+          if (draft.trigger) {
+            // Waiting for a trigger: its plan gives the place, count and parameters (what is set here goes over them).
+            const result = control("script-run", {
+              script: id, trigger: draft.trigger, ask: draft.ask, params: draft.params, location: here(player), source: "bots",
+              ...(draft.countSet ? { count: draft.count } : {}),
+            });
+            return `${result.instance}: waits for ${draft.trigger}, then logs ${id} bots in`;
+          }
           const result = control("deploy", { script: id, count: draft.count, params: draft.params, location: here(player), source: "bots" });
-          return `Logged in ${result.spawned.length} on ${id} (plan ${result.plan})`;
+          return `Logged in ${result.spawned.length} on ${id} (${result.plan})`;
         }
         const username = draft.target === 1 ? me(player) : draft.player;
         if (!username) return "Type the player's name first (Player row)";
@@ -672,21 +715,9 @@ function makeHandlers(ctx) {
         }
         return stopped ? `Stopped ${stopped} on ${id}` : `Nothing runs ${id}`;
       }
-      case 2: {
-        const armed = scriptArmed(id);
-        if (armed) {
-          const result = control("script-disarm", { script: id });
-          return `${id} disarmed${result.removed.length ? `: ${result.removed.length} bots logged out` : ""}`;
-        }
-        const plan = control("script-arm", {
-          script: id, trigger: draft.trigger ?? undefined, params: draft.params, location: here(player),
-          ask: draft.ask, ...(draft.countSet ? { count: draft.count } : {}),
-        });
-        return `${id} armed with ${plan.trigger.id}${plan.armed?.ask ? " (asks first)" : ""}: its bots come when it fires`;
-      }
-      case 3:
+      case 2:
         return favourites.toggle(player, "scripts", id) ? `Starred ${row.label}` : `Unstarred ${row.label}`;
-      case 4:
+      case 3:
         ask(player, state, "Name for a plan of this script:", (answer) => {
           const plan = {
             id: freshPlanId(answer), name: String(answer).slice(0, 48), description: `${row.script.name}, saved from Bots`,
@@ -701,6 +732,27 @@ function makeHandlers(ctx) {
     }
   }
 
+  /** The Running tab: Stop the selected run, Stop all (asks to press again). */
+  function pressRunning(player, state, slot, variant, row) {
+    if (slot === 0) {
+      if (!row?.instance) return "Select a run first";
+      const stopped = control("plan-stop", { id: row.instance.name });
+      state.selected[TAB.RUNNING] = null;
+      return `Stopped ${row.instance.name}: ${stopped.removed.length} bots logged out${stopped.stopped.length ? `, ${stopped.stopped.length} players stopped` : ""}`;
+    }
+    if (slot === 1) {
+      if (state.confirm !== "stop-all") {
+        state.confirm = "stop-all";
+        return "Press again to stop everything that runs";
+      }
+      state.confirm = null;
+      const stopped = control("plan-stop-all");
+      state.selected[TAB.RUNNING] = null;
+      return `Stopped ${stopped.instances.length} runs: ${stopped.removed.length} bots logged out${stopped.stopped.length ? `, ${stopped.stopped.length} players stopped` : ""}`;
+    }
+    return null;
+  }
+
   function pressPlan(player, state, slot, variant, row) {
     if (row?.fresh) {
       if (slot !== 4) return null;
@@ -713,36 +765,25 @@ function makeHandlers(ctx) {
       return "Type a name for the plan";
     }
     if (!row) return "Select a plan first";
-    if (row.instance) {
-      if (slot !== 0) return null;
-      const stopped = control("plan-stop", { id: row.instance.name });
-      state.selected[TAB.PLANS] = null;
-      return `Stopped ${row.instance.name}: ${stopped.removed.length} bots logged out`;
-    }
     const { plan } = row;
     const draft = draftOf(state, { id: `plan:${row.key}` });
     switch (slot) {
       case 0: {
         const players = draft.target === 0 ? null : draft.target === 1 ? [me(player)] : draft.player.split(",").map((name) => name.trim()).filter(Boolean);
         if (draft.target === 2 && !players.length) return "Type the players' names first (Players row)";
-        const result = control("plan-deploy", { id: row.key, location: here(player), source: "bots", variables: draft.params, players, rows: rowsOf(plan, draft) ?? undefined });
-        const who = result.players.length ? `${result.players.length} players` : `${result.bots.length} bots`;
+        // Players take the bots' places now; new bots wait for the trigger (the plan's own unless changed here).
+        const chosen = players ? { id: null, ask: false } : triggerOf(draft, plan);
+        const result = control("plan-deploy", {
+          id: row.key, location: here(player), source: "bots", variables: draft.params, players, rows: rowsOf(plan, draft) ?? undefined,
+          trigger: chosen.id ?? "now", ask: chosen.ask,
+        });
+        const who = result.waiting ? `waits for ${result.waiting}` : result.players.length ? `${result.players.length} players` : `${result.bots.length} bots`;
         return `${result.instance ?? row.label}: ${who}${result.problems.length ? `; ${result.problems[0]}` : ""}`;
       }
       case 1: {
-        if (plan.armed) {
-          const result = control("plan-disarm", { id: row.key });
-          return `${row.label} disarmed${result.removed.length ? `: ${result.removed.length} bots logged out` : ""}`;
-        }
-        // Arming runs the plan as saved: row changes made here are saved into it first.
-        const changed = rowsOf(plan, draft);
-        if (changed) {
-          control("plan-update", { id: row.key, changes: { rows: changed } });
-          draft.rowCounts = {};
-          draft.rowParams = {};
-        }
-        control("plan-arm", { id: row.key, variables: draft.params, ask: askOf(draft, plan) });
-        return `${row.label} armed${changed ? " (row changes saved)" : ""}: its bots come when a player waits${askOf(draft, plan) ? " (and says yes)" : ""}`;
+        if (!plan.instances?.length) return `${row.label} does not run`;
+        const stopped = control("plan-stop", { id: plan.id });
+        return `Stopped ${stopped.instances.join(", ")}: ${stopped.removed.length} bots logged out${stopped.stopped.length ? `, ${stopped.stopped.length} players stopped` : ""}`;
       }
       case 2:
         return favourites.toggle(player, "plans", row.key) ? `Starred ${row.label}` : `Unstarred ${row.label}`;

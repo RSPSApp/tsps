@@ -8,7 +8,7 @@
 //
 //   +--------------------------------------------------------------------------+
 //   | Bots                                                                   X |
-//   | [Bot scripts][Bot plans] | Skilling                                      |
+//   | [Bot scripts][Bot plans][Running] | Skilling                                 |
 //   | [ Search...            ] | Cut oak trees and bank them (2 lines)         |
 //   | +--------------------+   | +-------------------------------------------+ |
 //   | | FAVOURITES         |   | | Run on                           New bots | |
@@ -17,12 +17,12 @@
 //   | |   Gather     gath..|   | | Bank when full                        [x] | |
 //   | +--------------------+   | +-------------------------------------------+ |
 //   | status line                                                              |
-//   | [Deploy][Stop][Arm][Star][To plan]                                       |
+//   | [Run][Stop][Star][To plan]                                               |
 //   +--------------------------------------------------------------------------+
 //
-// Two tabs, Bot scripts and Bot plans. Each has a searchable list in sections (favourites first,
-// then what is running, then kinds) and an inspector whose rows are what you set before a button
-// acts. Everything that changes is text (sendString) or a pre-built variant shown or hidden
+// Three tabs: Bot scripts, Bot plans and Running (every run of a plan, waiting ones too, with Stop and
+// Stop all). Each has a searchable list (scripts and plans in sections, favourites first, then kinds)
+// and an inspector whose rows are what you set before a button acts. Everything that changes is text (sendString) or a pre-built variant shown or hidden
 // (sendInterfaceDisplayState): no sprite or colour changes at runtime.
 
 const { FLAG_OP1, TYPE_GRAPHIC, TYPE_RECTANGLE, TYPE_TEXT, createWidgetGroup } = require("../../interface/widgetGroup");
@@ -49,8 +49,8 @@ const SPRITE = Object.freeze({
   CHECK_OFF: 2849, CHECK_ON: 2850, STAR: 3222,
 });
 
-const TABS = Object.freeze(["Bot scripts", "Bot plans"]);
-const TAB = Object.freeze({ SCRIPTS: 0, PLANS: 1 });
+const TABS = Object.freeze(["Bot scripts", "Bot plans", "Running"]);
+const TAB = Object.freeze({ SCRIPTS: 0, PLANS: 1, RUNNING: 2 });
 
 // Geometry inside the panel. Content clears the frame's title bar (y 39) and border.
 const TAB_BOX = { x: 12, y: 42, width: 150, height: 26, step: 154 };
@@ -76,8 +76,9 @@ const BUTTONS = Object.freeze(Array.from({ length: 7 }, (_, index) => ({ x: 12 +
 
 // Each tab's footer buttons (slot -> label variants); a slot with two variants shows one of them.
 const PAGE_BUTTONS = Object.freeze({
-  [TAB.SCRIPTS]: [["Deploy"], ["Stop"], ["Arm", "Disarm"], ["Star", "Unstar"], ["To plan"], [], []],
-  [TAB.PLANS]: [["Deploy", "Stop"], ["Arm", "Disarm"], ["Star", "Unstar"], ["Save"], ["Save as"], ["Rename"], ["Delete"]],
+  [TAB.SCRIPTS]: [["Run"], ["Stop"], ["Star", "Unstar"], ["To plan"], [], [], []],
+  [TAB.PLANS]: [["Run"], ["Stop"], ["Star", "Unstar"], ["Save"], ["Save as"], ["Rename"], ["Delete"]],
+  [TAB.RUNNING]: [["Stop"], ["Stop all", "Sure?"], [], [], [], [], []],
 });
 
 // Component ids, ascending in painter order (backgrounds, then text, then what sits on top).

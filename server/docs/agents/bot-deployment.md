@@ -7,8 +7,8 @@ is **sdk.plan**, and it lives in two places only:
 ```text
 server/plugins/player-sdk/plan/        sdk.plan: the deployment engine
   Plan.PlayerSdk.js                    sdk.plan itself: the one API (below); scripts never get it
-  Plans.PlayerSdk.js                   the plan store and engine: load, save, deploy, arm, keep rows full
-  Triggers.PlayerSdk.js                defineTrigger, the trigger registry, the per-tick run of armed plans
+  Plans.PlayerSdk.js                   the plan store and engine: load, save, run, keep rows full
+  Triggers.PlayerSdk.js                defineTrigger, the trigger registry, the per-tick run of the runs waiting for a trigger
   Prompt.PlayerSdk.js                  the question to a waiting player (the game's chatbox options)
 
 server/plugins/bots/plans/     what is deployed, as data
@@ -26,7 +26,7 @@ passes every plan request to sdk.plan.
 
 1. **Deployment lives only in plans and sdk.plan.** A plan (its data and its trigger) says who runs
    what, where and when; sdk.plan carries it out. A content plugin (a minigame, a quest, a skill)
-   never logs bots in, deploys or arms a plan, prompts a player about bots, sets players up for bots
+   never logs bots in, runs a plan, prompts a player about bots, sets players up for bots
    or decides when bots should come. A minigame is the same game with or without bots. Only the
    operator surfaces (the agent MCP in `plugins/agent`, the world-admin panel in
    `plugins/tools/worldadmin`, `::bots` and `::bot`) pass a person's or an agent's request on.
@@ -53,8 +53,8 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 | Area | Calls |
 | --- | --- |
 | plans | `list()`, `get(id)`, `save(plan)`, `update(id, changes)`, `remove(id)`, `preview(id, opts)`, `parameters(id, opts)`, `players(id, names, variables)` |
-| running | `deploy(id, { location, variables, players, rows, source })`, `stop(id)`, `run({ script?, params, count, at, players, setup, ... })` |
-| arming | `arm(id, { variables, ask })`, `disarm(id)`, `armScript({ script, trigger, params, count, at, ask })`, `disarmScript(script)`, `scriptTriggers(script)` |
+| running | `deploy(id, { location, variables, players, rows, source, trigger, ask })`, `stop(id)`, `stopAll()`, `run({ script?, params, count, at, players, setup, ... })` |
+| triggers of a run | `deploy(id, { ..., trigger, ask })` and `run({ script, trigger, ask, ... })` take the trigger as an argument; `stopAll()` stops every run; `scriptTriggers(script)` lists the triggers a script can wait for |
 | triggers | `triggers()`, `defineTrigger(spec)`, `registerTrigger(trigger)`, `start(S)` (the keeper and the trigger tick) |
 | prompt | `ask(username, question, answers)` |
 | setup | `setup(username, setup)`: an online player's account, as plan rows set up their bots |
@@ -67,8 +67,8 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   gone when its bots and players are) deployed at once. New bots (`count`, `at`) or online players
   (`players`, yourself included). `setup` changes the account first; `setup` without a script only
   sets players up.
-- **`armScript`** arms a single script: a saved automatic plan (`script-<id>`) of one row with the
-  trigger, which takes its place, count and parameters from the plan that uses that trigger.
+- **`run` with a `trigger`** makes the same automatic plan wait for that trigger instead (`script-<id>`, one
+  row per row of the trigger's plan that runs the script: its place, count and parameters).
 - **Player setup.** A plan row's `setup` sets its bots up as they log in. A row of named `players`
   with a `setup` sets those players up where they stand, then runs its script, if it has one. A plan
   run on players instead of new bots does *not* copy the bots' setup onto them.
@@ -88,7 +88,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 
 ```text
  content plugin (Castle Wars)          bot-scripts/deploy (data)        player-sdk/plan (sdk.plan)
- knows nothing of bots       ───────>  triggers/: a real player waits ─> Triggers: armed plans each tick
+ knows nothing of bots       ───────>  triggers/: a real player waits ─> Triggers: waiting runs each tick
                                        data/plans.json ────────────────> Plans: rows, counts, params, where
                                                                            │
                                                                            ▼
@@ -105,81 +105,83 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   `lander`, Last Man Standing `mode`).
 - **A plan** is data: rows of `{ script, count | players, params?, location?, keep?, prefix?, setup? }`,
   optional `variables` (a row's count or a param may be `"$name"`), and optionally a `trigger`.
-- **Deploy now** logs the rows in at once, on new bots or, with `players`, on players already online
-  (one per bot, in row order). `rows` replaces the rows for one deploy (row parameters changed in
-  `::bots`). **Stop** logs them out again.
-- **A plan is a template; a deploy is a copy of it.** Each deploy gets a name of its own,
-  `castle-wars_1`, `castle-wars_2`, ..., with the variables it was deployed with, so one plan can run
-  several times side by side. `plan-stop` takes a copy's name (that copy) or the plan's (every copy).
-  Arming is the template's: one trigger per plan. `list` shows a plan's `instances`.
-- **At startup** the `.env` names the templates to arm and deploy (see below).
+- **Run** is the one action. A plan is a template; every run is a copy of it, named `castle-wars_1`,
+  `castle-wars_2`, ..., with the variables it was run with. Identical runs (same plan, same trigger)
+  simply run side by side; `list` shows a plan's `instances`.
+- **The trigger is an argument of the run**, defaulting to the plan's own `trigger`. With no trigger (or
+  `trigger: "now"`) the rows log in at once, on new bots or, with `players`, on players already online (one
+  per bot, in row order); players never wait. With a trigger the run starts with no bots and waits: the
+  trigger fills the rows while a real player waits and takes them out when no one is left. `rows` replaces
+  the rows for one run (row parameters changed in `::bots`).
+- **Stop** takes a copy's name (that run) or the plan's (every copy); `stopAll()` stops everything. Bots log
+  out. There is no armed versus deployed: a run runs, waiting or not. Run state is not saved: after a
+  restart only what the `.env` lists runs.
 
 ## Plans at startup (`.env`)
 
 ```bash
-BOT_PLANS_ARMED=castle-wars,pest-control
-BOT_PLANS_DEPLOYED=living-personas
+BOT_PLANS_RUN=castle-wars,pest-control,living-world:now
 ```
 
 Plan ids (the template names in `::bots`), comma apart; read once at startup, so restart after editing.
-There is no separate plan to define: the id is enough, and the plan runs with its default variables
-(`Plans.Bots.startupPlans`).
+The id is enough: the plan runs with its default variables (`Plans.Bots.startupPlans`). An id runs once
+per listing, so an id twice gives two copies (`_1`, `_2`).
 
-- **`BOT_PLANS_ARMED`** arms each template once (arming is per template: one trigger per plan), with
-  the plan's `trigger.ask` (Castle Wars asks first). Unset: all five minigame plans (`castle-wars`,
-  `soul-wars`, `pest-control`, `last-man-standing`, `bounty-hunter`). Set empty: none. An admin's arm or disarm (`::bots`, the panel,
-  the MCP; saved in `data/saves/bot-plans.json`) wins over the `.env` from then on.
-- **`BOT_PLANS_DEPLOYED`** deploys each id at startup as `<id>_1`. The plan's rows need a `location` of
-  their own (there is no admin tile at startup); a plan without one logs a warning and is skipped. An id
-  listed twice deploys two copies (`_1`, `_2`) with the same default variables; for copies set up
-  differently, save a variant of the plan (`::bots` Save as) and list both. Not deployed when
-  `DISABLE_PLAYER_BOTS=1` (arming still works).
-- An unknown id is skipped with a warning (`[Bots] BOT_PLANS_ARMED: no plan 'x'`).
-- **Arm** (with variables and `ask`) means: nothing logs in until the plan's trigger fires. The
-  trigger fills the rows (a row's count is how many players it fills that place to, real players
-  included) while someone waits, and its bots leave once no one is left. **Disarm** stops it and
-  logs its bots out. Nothing armed, nothing happens.
-- **Ask first** (`trigger.ask`, or `ask` when arming): the waiting player gets the game's own chatbox
+- **`id`** runs the plan with its own trigger: it waits for it (Castle Wars asks first). A plan without a
+  trigger runs at once.
+- **`id:now`** runs it at once, ignoring its trigger. The rows need a `location` of their own (there is no
+  admin tile at startup); a plan without one logs a warning and is skipped. Skipped with
+  `DISABLE_PLAYER_BOTS=1` (waiting runs still start).
+- Unset: the five minigame plans (`castle-wars`, `soul-wars`, `pest-control`, `last-man-standing`,
+  `bounty-hunter`), each waiting for its trigger. Set empty: none.
+- The old `BOT_PLANS_ARMED` (waiting) and `BOT_PLANS_DEPLOYED` (run now) still work and print a warning.
+- An unknown id is skipped with a warning (`[Bots] BOT_PLANS_RUN: no plan 'x'`).
+- **A waiting run** fills the rows (a row's count is how many players it fills that place to, real players
+  included) while someone waits, and its bots leave once no one is left. Nothing waiting, nothing happens.
+- **Ask first** (`trigger.ask`, or `ask` on the run): the waiting player gets the game's own chatbox
   options, "Fill the game with bots? Yes / No" (a question is one chatbox line, 40 characters at most; a test checks it), once per wait, never over another dialogue or
-  interface. Yes fills; No leaves them alone; a player who leaves is asked again next time.
+  interface. Yes fills; No leaves them alone; a player who leaves is asked again next time. Two runs of one
+  trigger each ask.
 
 ## Where plans are stored
 
 | What | Where | Who changes it |
 | --- | --- | --- |
 | Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, the Living World's) | `plugins/bots/plans/data/plans.json` | developers, in a PR |
-| Saved and edited plans, deleted defaults, how each plan is armed, single scripts armed on their own (`script-<id>`) | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `bot_script` |
-| Automatic plans of single script runs (`run-<script>-<n>`) | memory only, while their bots play | `run`: every single script run |
+| Saved and edited plans and deleted defaults | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `bot_script` |
+| Runs (copies of plans, and the automatic plans of single script runs) | memory only, while they run | `run`: every single script run |
 
 No plan is built in code or registered by a plugin. Shipped and saved plans are merged by id, the
-saved one winning. Editing a shipped plan at runtime saves an edited copy (`source: "edited"`) and
-keeps how it was armed; deleting it hides it. The `Bots:population` world config names plans
+saved one winning. Editing a shipped plan at runtime saves an edited copy (`source: "edited"`); deleting it hides it. The `Bots:population` world config names plans
 (and single script groups) to deploy at startup.
 
 ## Changing things
 
 **At runtime** (no code):
 
-- `::bots`: Bot scripts tab (searchable, starred first; run on new bots, you or a player; *Trigger*, *Arm*, *Ask first* to arm the
-  script on its own; *To plan*), Bot plans tab (save, save as, rename, delete; variables, every row's count and script parameters, *Trigger*
-  arm/disarm, *Ask first*, deploy on new bots, you or named players; arming saves row changes).
-- The host panel: Scripts (run, or *Or arm it*), Plans (settings, each row's parameters, *Arm with
-  these settings*, *Edit* for rows, variables and trigger).
-- `::bot <script> [count] [params]`, `::bot plan deploy|arm|disarm|stop|delete <id>`.
-- The agent MCP: `bot_script` (one script: `run` now on new bots or on players, yourself included,
-  with an optional `setup`, which alone is the way to set up a test; `arm`, `disarm`, `triggers`) and
+- `::bots` has three tabs. *Bot scripts* (searchable, starred first): *Run* on new bots, you or a player,
+  with *Trigger* and *Ask first* to make the script wait for a trigger; *Stop*; *To plan*. *Bot plans*:
+  *Run* (the plan's own trigger unless *Trigger* says otherwise; Now for none), *Stop* (every copy), save,
+  save as, rename, delete; variables, every row's count and script parameters. *Running*: every run,
+  waiting ones first, with *Stop* for the selected one and *Stop all* (press twice).
+- The host panel: Scripts (run, with *Trigger*), Plans (settings, each row's parameters, *Run*, *Edit*
+  for rows, variables and trigger, each plan's runs with *Stop*, *Stop all runs*).
+- `::bot <script> [count] [params]`, `::bot plan run <id> [now] [ask|noask] [var value...]`,
+  `::bot plan stop <id>`, `::bot plan stopall`, `::bot plan delete <id>` (`deploy` and `start` are aliases of `run`).
+- The agent MCP: `bot_script` (one script: `run` now on new bots or on players, yourself included, with an
+  optional `setup`, which alone is the way to set up a test, or with `trigger` and `ask` to wait; `triggers`) and
   `bot_plan`:
 
 | op | does |
 | --- | --- |
-| `get` | one plan: rows, variables, trigger, deployed and armed state, and every row's script `parameters` |
+| `get` | one plan: rows, variables, trigger, its runs and every row's script `parameters` |
 | `save` | add or replace a plan |
-| `update` | change part of one: name, description, rows, variables (merged, null removes), trigger (null removes); arming is kept |
+| `update` | change part of one: name, description, rows, variables (merged, null removes), trigger (null removes) |
 | `delete` | delete (a shipped plan is hidden) |
-| `parameters` | every row's script parameters with `variables` and `rows` as a deploy would take them |
-| `preview` | what a deploy would log in, where, and what would stop it; with `players` on named players |
-| `deploy` / `stop` | deploy now (new bots, or `players`; `rows` for this deploy only), log its bots out |
-| `arm` / `disarm` | arm with `variables` and `ask`, or disarm |
+| `parameters` | every row's script parameters with `variables` and `rows` as a run would take them |
+| `preview` | what a run would log in, where, and what would stop it; with `players` on named players; `waits` when a trigger holds it |
+| `deploy` | run it (new bots, or `players`; `rows` for this run only; `trigger` an id or `"now"`, `ask`) |
+| `stop` / `stop_all` | stop a run (its name) or every copy of a plan (its id) / stop every run |
 | `triggers` | the triggers a plan can name |
 
 **Change a shipped plan**: edit `bots/plans/data/plans.json`. `tests/bot-scripts-plans.test.cjs`
@@ -204,7 +206,7 @@ It reads, decides and asks sdk.plan; it never acts as a player. Test it like
 `tests/minigame-bot-scripts.test.cjs` does: a fake world, `Triggers.tick(deps)`, and what it
 deployed, removed and asked.
 
-**Change the engine** (how plans deploy, arm, keep rows full, ask): `player-sdk/plan/`. Add a call
+**Change the engine** (how plans run, keep rows full, ask): `player-sdk/plan/`. Add a call
 to `Plan.PlayerSdk.js`, then to `Control.Bots.js` (an action) and the surfaces that need it.
 
 **Saved bot accounts (persistent rows).** A row with `persistent: true` logs in *saved players*: the
@@ -229,9 +231,10 @@ row for it, then a trigger only if bots should come on their own.
 (`persistent`, a setup `generate`), never the script. **Restrict it per world**: `Bots:allowedActivities` (a trigger's bots
 count as their script's `activity`, e.g. `castle-wars`).
 
-## Arming a single script
+## Running a single script
 
-`script-arm` saves an automatic plan `script-<id>` with one row for each row of the trigger's own plan
-that runs the script (each Pest Control lander, each Last Man Standing mode; a row of 0 is left out).
-Places, counts and parameters come from those rows; your `params` apply to every row except the ones
-the rows set differently (the lander, the mode), and a given `count` applies to a script with one row.
+`run` with a `trigger` (not "now") makes an automatic plan `script-<id>` with one row for each row of the
+trigger's own plan that runs the script (each Pest Control lander, each Last Man Standing mode; a row of 0
+is left out) and waits like any run. Places, counts and parameters come from those rows; your `params`
+apply to every row except the ones the rows set differently (the lander, the mode), and a given `count`
+applies to a script with one row. Without a trigger it logs bots in at once.

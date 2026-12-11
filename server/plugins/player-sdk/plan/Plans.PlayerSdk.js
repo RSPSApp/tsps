@@ -3,7 +3,7 @@
 // The plan store and engine behind sdk.plan (Plan.PlayerSdk): named sets of deployments started and
 // stopped together. A plan is
 //
-//   { id, name, description?, variables?, trigger?, armed?, auto?,
+//   { id, name, description?, variables?, trigger?, auto?,
 //     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent? }
 //          | { script, players: [names], params? }] }
 //
@@ -15,16 +15,17 @@
 //
 // Every plan is data, in one of three places: the shipped plans (the file the BotScripts plugin
 // names, plugins/bots/plans/data/plans.json: the minigames', the Living World's, all of
-// them), the world's saved file (data/saves/bot-plans.json: edits, deletions, arming, and the plans
-// made by arming a single script), and, while their bots play, the automatic plans that running a
-// single script makes (`auto: true`, sdk.plan.run: never saved; gone when their bots are). No plan
-// is built in code or registered by a plugin.
+// them), the world's saved file (data/saves/bot-plans.json: edits and deletions) and, while their
+// bots play, the automatic plans that running a single script makes (`auto: true`, sdk.plan.run:
+// never saved; gone when their runs are). No plan is built in code or registered by a plugin.
 //
-// Deploy now, or arm. A plan may name a trigger, `trigger: { id, ask?, question? }`
-// (Triggers.PlayerSdk): armed, nothing logs in until the trigger sees what it waits for, such as a
-// real player alone in the Castle Wars waiting room, and its bots leave again when no one is left.
-// `ask: true` asks that player first. Arming is saved and outlives a restart; a plan's `armed`
-// ({ variables? }) arms it until an admin disarms it. Nothing armed, nothing happens.
+// One action: run. A plan is a template and every run is a copy of it (castle-wars_1, _2...), running
+// or not, nothing else. A plan may name a trigger, `trigger: { id, ask?, question? }`
+// (Triggers.PlayerSdk), its default way of running: a run with the trigger logs no one in until the
+// trigger sees what it waits for, such as a real player alone in the Castle Wars waiting room, and
+// its bots leave again when no one is left (`ask: true` asks that player first). A run "now" (no
+// trigger, or the trigger set to now) logs its bots in at once. Copies run side by side; stopping a
+// copy logs its bots out. Which plans run when the server starts is the host's setting (the .env).
 //
 // Trigger logic lives here, in plans and their triggers, never in a bot script and never in a content
 // plugin: the same script then runs on new bots, on a plan run now and on existing players.
@@ -77,12 +78,8 @@ const state = {
   file: null,
   saved: new Map(),
   removed: new Set(),
-  /** instance name (castle-wars_1) → { template, bots, players, ... }: a deployed plan, one per deploy. */
+  /** instance name (castle-wars_1) → { template, bots, players, trigger?, ... }: a running plan, one per run. */
   deployed: new Map(),
-  /** Plan ids armed or deployed when the server starts (the host's settings, the .env). */
-  defaults: { armed: new Set() },
-  /** plan id → { variables, ask } (armed) or false (disarmed), as an admin left it; saved. */
-  arming: new Map(),
   /** id → plan: the automatic plans a single script run made (sdk.plan.run), while their bots play. */
   auto: new Map(),
   /** Automatic plans made but not deployed yet: not pruned until their deploy is over. */
@@ -211,11 +208,10 @@ function normalize(given, known = {}) {
     return !!name;
   };
   const trigger = normalizeTrigger(given.trigger, id, known);
-  const armed = given.armed && trigger ? { variables: { ...(given.armed.variables ?? {}) } } : undefined;
   return {
     id, name, description: String(given.description ?? "").slice(0, 200), ...(variables ? { variables } : {}),
     ...(given.auto === true ? { auto: true } : {}),
-    ...(trigger ? { trigger } : {}), ...(armed ? { armed } : {}),
+    ...(trigger ? { trigger } : {}),
     rows: rows.map((row, index) => {
       const where = `Plan ${id} row ${index + 1}`;
       const params = row?.params ?? {};
@@ -270,9 +266,6 @@ function load() {
       }
     }
     for (const id of data.removed ?? []) state.removed.add(String(id));
-    for (const [id, arming] of Object.entries(data.armed ?? {})) {
-      state.arming.set(String(id), arming && typeof arming === "object" ? { variables: { ...(arming.variables ?? {}) }, ask: arming.ask === true } : false);
-    }
   } catch (error) {
     if (error.code !== "ENOENT") console.warn(`[sdk.plan] could not read ${state.file}: ${error.message}`);
   }
@@ -280,11 +273,11 @@ function load() {
 
 function persist() {
   fs.mkdirSync(path.dirname(state.file), { recursive: true });
-  const data = { plans: [...state.saved.values()], removed: [...state.removed], armed: Object.fromEntries(state.arming) };
+  const data = { plans: [...state.saved.values()], removed: [...state.removed] };
   fs.writeFileSync(state.file, `${JSON.stringify(data, null, 2)}\n`);
 }
 
-/** Every plan with where it comes from and whether it is deployed now. */
+/** Every plan with where it comes from and what runs of it now. */
 function list() {
   load();
   const all = new Map();
@@ -295,16 +288,15 @@ function list() {
   for (const plan of state.auto.values()) if (!all.has(plan.id)) all.set(plan.id, { ...plan, source: "auto" });
   return [...all.values()].map((plan) => {
     const instances = instancesOf(plan.id).map(([name, record]) => ({
-      name, bots: [...record.bots], players: [...record.players], variables: { ...record.values },
+      name, bots: [...record.bots], players: [...record.players], variables: { ...record.values }, trigger: record.trigger ? { ...record.trigger } : null,
     }));
     return {
       ...plan,
-      // `deployed` is every instance together (null when none runs); `instances` are the running copies.
+      // `deployed` is every running copy together (null when none runs); `instances` are the copies.
       deployed: instances.length
         ? { bots: instances.flatMap((entry) => entry.bots), players: instances.flatMap((entry) => entry.players), variables: { ...instances[0].variables }, instances: instances.map((entry) => entry.name) }
         : null,
       instances,
-      armed: armingOf(plan),
     };
   });
 }
@@ -333,7 +325,7 @@ function pruneAuto() {
   for (const id of state.auto.keys()) {
     if (state.autoPending.has(id)) continue;
     const record = state.deployed.get(id);
-    if (!record || (!record.bots.length && !record.players.length)) {
+    if (!record || (!record.bots.length && !record.players.length && !record.trigger)) {
       state.auto.delete(id);
       state.deployed.delete(id);
     }
@@ -363,19 +355,6 @@ function dropAuto(id) {
   state.deployed.delete(id);
 }
 
-/** How a plan is armed now ({ variables, ask }), or null: an admin's choice, else the plan's own `armed`. */
-function armingOf(plan) {
-  if (!plan.trigger) return null;
-  // An admin's choice, else the plan's own `armed`, else the host's default (the .env): the plan's defaults, no variables set.
-  const chosen = state.arming.has(plan.id) ? state.arming.get(plan.id)
-    : plan.armed ? { variables: plan.armed.variables ?? {}, ask: plan.trigger.ask === true }
-      : state.defaults.armed.has(plan.id) ? { variables: {}, ask: plan.trigger.ask === true } : false;
-  if (!chosen) return null;
-  // A saved arming that sets a variable the plan no longer has (the plan was edited) keeps the ones it still has.
-  const variables = Object.fromEntries(Object.entries(chosen.variables ?? {}).filter(([name]) => !plan.variables || name in plan.variables));
-  return { variables, ask: chosen.ask === true };
-}
-
 function get(id) {
   const key = String(id ?? "").toLowerCase();
   const plan = list().find((entry) => entry.id === key);
@@ -388,9 +367,6 @@ function save(given, known) {
   load();
   const plan = normalize(given, known);
   if (!state.saved.has(plan.id) && state.saved.size >= MAX_SAVED) fail(`At most ${MAX_SAVED} saved plans`);
-  // An edit keeps how the plan is armed (a default armed by itself stays armed once edited).
-  const before = list().find((entry) => entry.id === plan.id);
-  if (before?.armed && plan.trigger && !state.arming.has(plan.id)) state.arming.set(plan.id, before.armed);
   state.saved.set(plan.id, plan);
   state.removed.delete(plan.id);
   persist();
@@ -407,7 +383,6 @@ function remove(id) {
     return { removed: plan.id };
   }
   state.saved.delete(plan.id);
-  state.arming.delete(plan.id);
   if (plan.source !== "saved") state.removed.add(plan.id);
   persist();
   return { removed: plan.id };
@@ -415,10 +390,11 @@ function remove(id) {
 
 
 /**
- * Deploys a plan through `deploy(args)`. Rows without a location use `location`. A row that could
- * not log its bots in is reported, not fatal.
+ * Runs a plan through `deploy(args)`. Rows without a location use `location`. A row that could
+ * not log its bots in is reported, not fatal. `trigger` ({ id, ask, question? }, from sdk.plan): the
+ * run waits for it and logs nothing in yet (the trigger does, as its game needs bots); none: now.
  */
-function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, source = "plan", rows: given = null, variables = {} }) {
+function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, source = "plan", rows: given = null, variables = {}, trigger = null }) {
   const base = get(id);
   const values = resolveVariables(base, variables);
   const chosen = given ? { ...base, rows: normalize({ id, variables: base.variables, rows: given }).rows } : base;
@@ -430,8 +406,14 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
   const name = nextInstanceName(plan);
   if (state.deployed.has(name)) fail(`Plan ${plan.name} is already deployed; stop it first`);
   // rows, rowOf (bot -> row index), nearAt (bot -> when a player was last near it) and source are the keeper's.
-  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}` };
+  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null };
   const problems = [];
+  // A run with a trigger waits: nothing logs in until the trigger sees what it waits for.
+  if (trigger) {
+    state.deployed.set(name, record);
+    state.autoPending.delete(plan.id);
+    return { plan: plan.id, instance: name, name: plan.name, bots: [], players: [], setUp: [], variables: values, problems, waiting: trigger.id };
+  }
   for (const [index, row] of plan.rows.entries()) {
     if (!row.players && row.count === 0) continue; // a variable set to none: the row has nobody
     if (row.near) continue; // the keeper logs these in where players are
@@ -466,41 +448,11 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
   return { plan: plan.id, instance: name, name: plan.name, bots: record.bots, players: record.players, setUp: record.setUp, variables: values, problems };
 }
 
-/**
- * Arms a plan with a trigger: its bots log in when the trigger fires, with these variables (each
- * checked, defaults otherwise); `ask` asks the waiting player first (the plan's trigger.ask if not given).
- */
-function arm(id, { variables = {}, ask } = {}) {
-  const plan = get(id);
-  if (!plan.trigger) fail(`Plan ${plan.name} has no trigger to arm: deploy it now instead`);
-  const values = resolveVariables(plan, variables);
-  state.arming.set(plan.id, { variables: values, ask: ask === undefined ? plan.trigger.ask === true : ask === true });
-  persist();
-  return get(plan.id);
-}
-
-/** Disarms a plan: its trigger logs no one in (the caller logs out the bots it had). */
-function disarm(id) {
-  const plan = get(id);
-  if (!plan.trigger) fail(`Plan ${plan.name} has no trigger`);
-  state.arming.set(plan.id, false);
-  persist();
-  return get(plan.id);
-}
-
-/** Every armed plan with its rows as the trigger fills them (its variables filled in). */
-function armedPlans() {
-  const out = [];
-  for (const plan of list()) {
-    if (!plan.armed) continue;
-    try {
-      const values = resolveVariables(plan, plan.armed.variables);
-      out.push({ plan, arming: plan.armed, rows: plan.rows.map((row) => substitute(row, values)) });
-    } catch (error) {
-      console.warn(`[sdk.plan] armed plan ${plan.id} skipped: ${error.message}`);
-    }
-  }
-  return out;
+/** Every run that waits for a trigger: { name, plan (its template's id), trigger, rows (variables filled in), record }. */
+function triggered() {
+  return [...state.deployed].filter(([, record]) => record.trigger).map(([name, record]) => ({
+    name, plan: record.template, trigger: record.trigger, rows: record.rows, record,
+  }));
 }
 
 /**
@@ -534,7 +486,7 @@ function onPlayers(id, players, variables = {}, given = null) {
  * many bots log in where, and what would stop it (no location, a count out of range, an unknown
  * script, already deployed). Nothing is spawned and nothing is saved.
  */
-function preview(id, { location, variables = {}, rows: given = null, scripts = null, setupOf = null } = {}) {
+function preview(id, { location, variables = {}, rows: given = null, scripts = null, setupOf = null, trigger = null } = {}) {
   const base = get(id);
   const values = resolveVariables(base, variables);
   const chosen = given ? { ...base, rows: normalize({ id, variables: base.variables, rows: given }).rows } : base;
@@ -562,12 +514,14 @@ function preview(id, { location, variables = {}, rows: given = null, scripts = n
   // A near row logs in as players come, so none at once.
   const login = rows.reduce((sum, row) => sum + (row.players || row.near ? 0 : Number.isInteger(row.count) ? row.count : 0), 0);
   const players = rows.reduce((sum, row) => sum + (row.players ? row.players.length : 0), 0);
-  return { plan: base.id, name: base.name, variables: values, rows, bots: login, players, problems, ok: problems.length === 0 };
+  // With a trigger nothing logs in at once: `bots` is what the trigger can fill up to, `waits` its id.
+  return { plan: base.id, name: base.name, variables: values, rows, bots: login, players, ...(trigger ? { waits: trigger.id } : {}), problems, ok: problems.length === 0 };
 }
 
 /**
- * Stops a deployed plan: its bots log out (`removeBot(name)`). `id` is an instance (castle-wars_1) or a
- * plan, which stops every copy of it.
+ * Stops a running plan: its bots log out (`removeBot(name)`). `id` is an instance (castle-wars_1) or a
+ * plan, which stops every copy of it. (A trigger's own bots the run did not note leave with
+ * Triggers.stop, which sdk.plan runs next.)
  */
 function stop(id, { removeBot, unplay }) {
   const key = String(id ?? "").toLowerCase();
@@ -690,6 +644,7 @@ function keepRow(S, deps, record, index, regions, nowMs) {
 function keepPlans(S, deps, nowMs = Date.now()) {
   const regions = wildernessPlayerRegions(S);
   for (const [id, record] of state.deployed) {
+    if (record.trigger) continue; // a run with a trigger logs in what the trigger says
     for (const [index, row] of (record.rows ?? []).entries()) {
       if (!(row.keep || row.near) || !(row.count > 0)) continue;
       try {
@@ -715,27 +670,18 @@ function startKeeper(S, deps) {
   return S.every(KEEP_EVERY_TICKS, () => keepPlans(S, deps));
 }
 
-/** The plans armed when the server starts, by plan id (the host reads them from its settings); unknown ids are returned. */
-function useDefaults({ armed = [] } = {}) {
-  state.defaults.armed = new Set(armed.map((id) => String(id).trim().toLowerCase()).filter(Boolean));
-  const known = new Set(list().map((plan) => plan.id));
-  return [...state.defaults.armed].filter((id) => !known.has(id));
-}
-
 function reset() {
-  state.defaults.armed = new Set();
   state.saved.clear();
   state.removed.clear();
   state.deployed.clear();
-  state.arming.clear();
   state.auto.clear();
   state.autoPending.clear();
   state.loaded = false;
 }
 
 module.exports = {
-  useShipped, useDefaults, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
+  useShipped, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
-  arm, disarm, armedPlans, armingOf,
+  triggered,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

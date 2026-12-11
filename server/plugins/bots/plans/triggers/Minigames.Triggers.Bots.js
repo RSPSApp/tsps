@@ -1,6 +1,6 @@
 "use strict";
 
-// The minigames' plan triggers (sdk.plan.defineTrigger): when an armed minigame plan logs its bots in.
+// The minigames' plan triggers (sdk.plan.defineTrigger): when a running minigame plan logs its bots in.
 // Each reads the world as anyone could (who stands in which waiting room) and fills its plan's rows
 // while a real player waits; with no real player left, its bots that are not in a game leave.
 // The minigames know nothing of this, and neither do the bot scripts: a castle_wars bot plays

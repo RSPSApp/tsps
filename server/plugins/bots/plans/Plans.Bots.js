@@ -22,19 +22,33 @@ function configureDeployment() {
   return Plan;
 }
 
-// Which plans the server arms or deploys at startup is the host's setting, in the .env: plan ids
-// (the plan templates), comma apart. Each becomes a plan of its own (castle-wars_1) with the plan's
-// default variables; nothing else has to be defined first.
+// Which plans run when the server starts is the host's setting, in the .env: plan ids (the plan
+// templates), comma apart. Each starts as a copy of its own (castle-wars_1) with the plan's default
+// variables and its own trigger; nothing else has to be defined first. `id:now` runs it at once, with no
+// trigger; an id twice runs two copies side by side.
 //
-//   BOT_PLANS_ARMED=castle-wars,pest-control   armed: their bots log in when a player waits
-//   BOT_PLANS_DEPLOYED=living-personas         deployed now, where the plan's rows say
-const DEFAULT_ARMED = Object.freeze(["castle-wars", "soul-wars", "pest-control", "last-man-standing", "bounty-hunter"]);
+//   BOT_PLANS_RUN=castle-wars,pest-control,living-world:now
+//
+// Unset: the five minigame plans, each waiting for its trigger. Empty: none. (BOT_PLANS_ARMED and
+// BOT_PLANS_DEPLOYED, the old names, still work: armed ones wait for their trigger, deployed ones run now.)
+const DEFAULT_RUN = Object.freeze(["castle-wars", "soul-wars", "pest-control", "last-man-standing", "bounty-hunter"]);
 
-const idsOf = (value, fallback) => (value === undefined ? [...fallback] : String(value).split(/[\s,]+/).map((id) => id.trim().toLowerCase()).filter(Boolean));
-
-/** { armed, deployed }: the plan ids the .env names (armed: the four minigame plans unless set). */
-function startupPlans(env = process.env) {
-  return { armed: idsOf(env.BOT_PLANS_ARMED, DEFAULT_ARMED), deployed: idsOf(env.BOT_PLANS_DEPLOYED, []) };
+/** [{ id, now }] from "a,b:now" (ids are plan ids, lower case). */
+function entriesOf(value) {
+  return String(value ?? "").split(/[\s,]+/).map((part) => part.trim().toLowerCase()).filter(Boolean).map((part) => {
+    const [id, mode] = part.split(":");
+    return { id, now: mode === "now" };
+  });
 }
 
-module.exports = { configureDeployment, startupPlans, DEFAULT_ARMED, SHIPPED: path.join(__dirname, "data", "plans.json") };
+/** { run: [{ id, now }], legacy } the plans the .env runs at startup. */
+function startupPlans(env = process.env) {
+  if (env.BOT_PLANS_RUN !== undefined) return { run: entriesOf(env.BOT_PLANS_RUN), legacy: false };
+  if (env.BOT_PLANS_ARMED !== undefined || env.BOT_PLANS_DEPLOYED !== undefined) {
+    const armed = env.BOT_PLANS_ARMED === undefined ? DEFAULT_RUN.map((id) => ({ id, now: false })) : entriesOf(env.BOT_PLANS_ARMED);
+    return { run: [...armed, ...entriesOf(env.BOT_PLANS_DEPLOYED).map((entry) => ({ ...entry, now: true }))], legacy: true };
+  }
+  return { run: DEFAULT_RUN.map((id) => ({ id, now: false })), legacy: false };
+}
+
+module.exports = { configureDeployment, startupPlans, DEFAULT_RUN, SHIPPED: path.join(__dirname, "data", "plans.json") };

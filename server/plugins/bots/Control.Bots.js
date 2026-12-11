@@ -19,24 +19,23 @@
 //   play      username, script, params           a script on any online player (yourself too); a bot's own script changes
 //   unplay    username                             stop what play started (a bot holds still)
 //   playing   username                             what is running on a player now
-//   plans                                          the bot plans (sdk.plan), each with what it has deployed
+//   plans                                          the bot plans (sdk.plan), each with its running copies
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
-//   plan-deploy id, location?, variables?, players?  deploy a plan; rows without a location use this one; variables;
+//   plan-deploy id, location?, variables?, players?, trigger?, ask?  run a plan (a copy, castle-wars_1): with its
+//                                                   trigger it waits and logs bots in as the trigger fires; trigger "now" (or
+//                                                   none) logs them in at once; rows without a location use this one;
 //                                                   players: named players run the plan's bots (one each) instead of new bots
 //   plan-players id, players, variables?            the plan's rows with those players in the bots' places
 //                                                  are values for the plan's declared variables (defaults otherwise)
 //   play-many   players, script, params            one script on several online players (bots or real)
-//   plan-stop   id                                 log a plan's bots out
+//   plan-stop   id                                 stop a run (castle-wars_1) or every run of a plan: its bots log out
+//   plan-stop-all                                  stop everything that runs
 //   triggers                                       the triggers a plan can name (sdk.plan.triggers)
-//   plan-arm    id, variables?, ask?               arm a plan: its trigger logs its bots in when it fires;
-//                                                  ask: ask the waiting player first
-//   plan-disarm id                                 disarm a plan: its trigger's bots log out
 //   plan-update id, changes                        change a plan: name, description, rows, variables (null removes), trigger
 //   plan-parameters id, variables?, rows?          every row's script parameters as the plan sets them (and its own fields)
-//   script-triggers script                         the triggers a single script can be armed with
-//   script-arm  script, trigger?, params?, count?, location?, ask?   arm a single script (a saved automatic plan)
-//   script-disarm script                           disarm it
+//   script-triggers script                         the triggers a single script can run with
+//   script-run  script, trigger?, ask?, ...        one script: now, or waiting for a trigger (see below)
 //
 // Every login is a plan's: deploy and play (one script) make an automatic plan (sdk.plan.run) and
 // deploy it, so the bot shows in plans and plan-stop logs it out. This file is the host and the
@@ -215,22 +214,20 @@ const actions = {
   "plan-update": ({ id, changes }) => Plan.update(id, changes ?? {}),
   "plan-delete": ({ id }) => Plan.remove(id),
   triggers: () => Plan.triggers(),
-  "plan-arm": ({ id, variables, ask }) => Plan.arm(id, { variables, ask }),
-  "plan-disarm": ({ id }) => Plan.disarm(id),
   // The rows of a plan as players run them (one named player per bot), for plan-deploy/-preview `rows`.
   "plan-players": ({ id, players, variables, rows }) => Plan.players(id, players, variables, rows),
-  "plan-deploy": ({ id, location, source = "plan", rows, players, variables }) => Plan.deploy(id, { location, source, rows, players, variables }),
-  "plan-preview": ({ id, location, rows, players, variables }) => Plan.preview(id, { location, rows, players, variables }),
+  "plan-deploy": ({ id, location, source = "plan", rows, players, variables, trigger, ask }) => Plan.deploy(id, { location, source, rows, players, variables, trigger, ask }),
+  "plan-preview": ({ id, location, rows, players, variables, trigger, ask }) => Plan.preview(id, { location, rows, players, variables, trigger, ask }),
   "plan-parameters": ({ id, variables, rows }) => Plan.parameters(id, { variables, rows }),
   // A single script and/or account setup through an automatic plan: new bots (count, location) or
   // online players (players: names, your own too). What the agent MCP's bot_script run calls.
-  "script-run": ({ script, params, count, location, players, setup, names, prefix, source = "control" }) =>
-    Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, source }),
+  // With `trigger` (a trigger's id) the run waits for it: nothing logs in until it fires.
+  "script-run": ({ script, params, count, location, players, setup, names, prefix, trigger, ask, source = "control" }) =>
+    Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, trigger, ask, source }),
   "script-triggers": ({ script }) => Plan.scriptTriggers(script),
-  "script-arm": ({ script, trigger, params, count, location, ask }) => Plan.armScript({ script, trigger, params, count, at: location, ask }),
-  "script-disarm": ({ script }) => Plan.disarmScript(script),
   "play-many": playMany,
   "plan-stop": (args) => stopPlan(args),
+  "plan-stop-all": () => Plan.stopAll(),
 };
 
 /**
@@ -296,7 +293,7 @@ function stopPlan({ id }) {
   return Plan.stop(id);
 }
 
-/** Once the world is up: deployed plans' kept rows stay full, armed plans' triggers run (sdk.plan.start). */
+/** Once the world is up: running plans' kept rows stay full and each run's trigger runs (sdk.plan.start). */
 function startKeeper() {
   const { worldServer } = require("../player-sdk/Server.PlayerSdk");
   return Plan.start(worldServer());
@@ -377,7 +374,7 @@ function command({ player, parts = [] }) {
         }
       // falls through without a window (tests)
       case "help":
-        say(player, "::bot <script> [count] [name value ...] | recruit [kit <id>] | nex [count] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan deploy|stop|arm|disarm <id>");
+        say(player, "::bot <script> [count] [name value ...] | recruit [kit <id>] | nex [count] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan run|stop|stopall <id>");
         break;
       case "list": {
         const bots = list();
@@ -392,31 +389,33 @@ function command({ player, parts = [] }) {
         say(player, `Removed ${botName(rest[0])}`);
         break;
       case "plans":
-        say(player, Plan.list().filter((plan) => !plan.auto).map((plan) => `${plan.id}${plan.variables ? ` [${Object.keys(plan.variables).join(" ")}]` : ""}${plan.deployed ? " (deployed)" : ""}${plan.armed ? " (armed)" : ""}`).join(", ") || "No plans");
+        say(player, Plan.list().filter((plan) => !plan.auto).map((plan) => `${plan.id}${plan.variables ? ` [${Object.keys(plan.variables).join(" ")}]` : ""}${plan.deployed ? ` (${plan.instances.length} running)` : ""}`).join(", ") || "No plans");
         break;
       case "plan": {
         const [op = "", id, ...words] = rest;
-        if (op === "deploy" || op === "start") {
+        if (op === "run" || op === "deploy" || op === "start") {
+          // ::bot plan run <id> [now] [ask|noask] [variable value ...]: with the plan's trigger unless "now"
+          const now = /^now$/i.test(words[0] ?? "") && (words.shift(), true);
+          const askWord = /^(ask|noask)$/i.test(words[0] ?? "") ? words.shift().toLowerCase() : null;
           const at = player.getLocation();
           const variables = parseCommandParams(words.join(" "));
-          const result = actions["plan-deploy"]({ id, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command", variables });
-          say(player, `Plan ${result.name}: ${result.bots.length} bots${result.problems.length ? `; ${result.problems.join("; ")}` : ""}`);
+          const result = actions["plan-deploy"]({
+            id, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command", variables,
+            ...(now ? { trigger: "now" } : {}), ...(askWord === null ? {} : { ask: askWord === "ask" }),
+          });
+          say(player, result.waiting
+            ? `Plan ${result.name} runs as ${result.instance}: its bots come when its trigger (${result.waiting}) fires`
+            : `Plan ${result.name} runs as ${result.instance}: ${result.bots.length} bots${result.problems.length ? `; ${result.problems.join("; ")}` : ""}`);
         } else if (op === "stop") {
           const result = stopPlan({ id });
-          say(player, `Plan ${result.plan} stopped: ${result.removed.length} bots logged out`);
-        } else if (op === "arm") {
-          // ::bot plan arm <id> [ask|noask] [variable value ...]
-          const askWord = /^(ask|noask)$/i.test(words[0] ?? "") ? words.shift().toLowerCase() : null;
-          const variables = parseCommandParams(words.join(" "));
-          const plan = actions["plan-arm"]({ id, variables, ask: askWord === null ? undefined : askWord === "ask" });
-          say(player, `Plan ${plan.name} armed${plan.armed.ask ? ", asking first" : ""}: its bots come when its trigger (${plan.trigger.id}) fires`);
-        } else if (op === "disarm") {
-          const plan = actions["plan-disarm"]({ id });
-          say(player, `Plan ${plan.name} disarmed: ${plan.removed.length} bots logged out`);
+          say(player, `${result.instances.join(", ")} stopped: ${result.removed.length} bots logged out`);
+        } else if (op === "stopall") {
+          const result = actions["plan-stop-all"]();
+          say(player, `Stopped ${result.instances.length} runs: ${result.removed.length} bots logged out`);
         } else if (op === "delete") {
           say(player, `Deleted plan ${actions["plan-delete"]({ id }).removed}`);
         } else {
-          say(player, "::bot plan deploy <id> [variable value ...] | arm <id> [ask|noask] [variable value ...] | disarm <id> | stop <id> | delete <id>; ::bot plans; build plans in ::bots");
+          say(player, "::bot plan run <id> [now] [ask|noask] [variable value ...] | stop <id> | stopall | delete <id>; ::bot plans; build plans in ::bots");
         }
         break;
       }
@@ -489,7 +488,7 @@ function registerControl(pluginApi) {
     api.registerCommand("bots", ({ player }) => {
       openWindow(player);
       return true;
-    }, api.core.PlayerRights.ADMINISTRATOR, "the bots window: bot scripts and bot plans (search, favourites, deploy, arm, save)");
+    }, api.core.PlayerRights.ADMINISTRATOR, "the bots window: bot scripts, bot plans and what runs (search, favourites, run, stop, save)");
   }
   api.registerCommand("bot", command, api.core.PlayerRights.ADMINISTRATOR, "Bots: log in and control bots that run bot scripts");
 }

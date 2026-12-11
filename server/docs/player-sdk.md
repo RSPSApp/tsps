@@ -291,8 +291,9 @@ behind the `bots:control` custom event:
 | `list` | every bot: script and parameters, what runs on it | `list_bots` | `::bot list` |
 | `scripts` | the scripts a bot can run, with their parameters | `list_bot_scripts` | `::sbot scripts` |
 | `deploy` | new bots on a script, with an account setup: an automatic plan (`sdk.plan.run`) | `bot_script` (`op: "run"`) | `::bot <script> [count] [params]` |
-| `script-run` | a script and/or an account setup on new bots or on online players, through an automatic plan | `bot_script` (`op: "run"`) | |
-| `script-arm`, `script-disarm`, `script-triggers` | arm one script on its own (a saved automatic plan with the trigger) | `bot_script` (`op: "arm"`, ...) | `::bots` Bot scripts tab |
+| `script-run` | a script and/or an account setup on new bots or on online players, through an automatic plan; with a `trigger` the plan waits for it | `bot_script` (`op: "run"`) | `::bots` Bot scripts tab |
+| `script-triggers` | the triggers a script can wait for | `bot_script` (`op: "triggers"`) | `::bots` Bot scripts tab |
+| `plan-stop-all` | stop every run | `bot_plan` (`op: "stop_all"`) | `::bot plan stopall`, `::bots` Running tab |
 | `setup` | change an online player's account where they stand (below; `sdk.plan.setup`) | `bot_script` (`op: "run"`, `players`, `setup`) | `::bot setup` |
 | `assign` | a bot's script from now on, with parameters | `set_bot_routine` | `::bot assign` |
 | `params` | change a running script's parameters; it starts again with them at once | `set_bot_params` | `::bot params` |
@@ -335,7 +336,7 @@ players set up and/or running the script). Every login is a plan's: a single scr
 automatic plan (`sdk.plan.run`), and a script itself never gets `sdk.plan`. Every plan is data in one of two
 places: the shipped plans in `plugins/bots/plans/data/plans.json` (`living-world`,
 `varrock-oaks`, `wilderness-pvp`, the minigames' and the rest), and `data/saves/bot-plans.json`, which
-plan-save, plan-delete and arming write (deleting a shipped plan hides it). A deployed plan remembers its bots; plan-stop logs
+plan-save and plan-delete write (deleting a shipped plan hides it). Runs are copies of a plan that remember their bots and are not saved; plan-stop logs
 those out. `Bots:population` can name plans and bot groups to start at startup:
 `["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}]`.
 
@@ -627,7 +628,7 @@ NPCs, objects and portals to enter, reads what the client shows (varbits, widget
 NPCs/objects/ground items, worn items) and clicks. The minigames know nothing about bots: no
 bot checks, no `<game>:bot-turn` hook, no bot-only countdowns or exemptions. Keeping a game
 populated is a plan's business, never the script's: each game has a default plan whose trigger
-(`plugins/bots/plans/triggers/`, run by `sdk.plan`) logs bots in while a real player waits once the plan is armed,
+(`plugins/bots/plans/triggers/`, run by `sdk.plan`) logs bots in while a real player waits in a run of the plan,
 asking that player first if the plan says so ([bot-scripts guide](agents/bot-scripts.md#plans-and-triggers-when-bots-come)).
 The join choice is a param (Castle Wars `team`, Pest Control `lander`, LMS `mode`). Their bots wear no cape, and Castle Wars
 bots no head item, so the team hood and cloak fit.

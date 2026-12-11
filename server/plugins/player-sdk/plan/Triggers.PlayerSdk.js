@@ -1,9 +1,10 @@
 "use strict";
 
-// Plan triggers (sdk.plan.defineTrigger): when an armed plan logs its bots in. A plan (Plans.PlayerSdk) is deployed now, or
-// armed with its trigger: then nothing logs in until the trigger sees what it waits for (a real
+// Plan triggers (sdk.plan.defineTrigger): when a running plan logs its bots in. A plan (Plans.PlayerSdk) is run now,
+// or with a trigger: then nothing logs in until the trigger sees what it waits for (a real
 // player in the Castle Wars waiting room, on a Pest Control lander...), and its bots leave again
-// when no one is left. Nothing armed, nothing happens: the game is the game.
+// when no one is left. Every run is a copy of the plan (castle-wars_1) with a trigger of its own, so
+// two runs of one plan simply both fill their game: nothing runs, nothing happens.
 //
 //   defineTrigger({
 //     id, name, description,
@@ -30,7 +31,7 @@ const YES = "Yes, add bots.";
 const NO = "No, players only.";
 
 const registry = new Map();
-/** Per armed plan id: rowOf (bot -> row index), answers (player -> asked|yes|no), seen this pass. */
+/** Per running copy (castle-wars_1): answers (player -> asked|yes|no), seen this pass. */
 const records = new Map();
 let ticks = 0;
 
@@ -67,16 +68,18 @@ function isTriggerSource(source) {
   return typeof source === "string" && source.startsWith(SOURCE);
 }
 
-function recordOf(planId) {
-  let record = records.get(planId);
-  if (!record) records.set(planId, record = { rowOf: new Map(), answers: new Map(), seen: new Set() });
+function recordOf(name) {
+  let record = records.get(name);
+  if (!record) records.set(name, record = { answers: new Map(), seen: new Set() });
   return record;
 }
 
-/** The decision's view of the world for one armed plan. */
-function context({ S, deps, plan, rows, arming, trigger, record }) {
-  const source = sourceOf(plan.id);
-  const question = plan.trigger?.question || trigger.question;
+/** The decision's view of the world for one running copy: { name, plan, trigger: { id, ask, question? }, rows, record (the run's) }. */
+function context({ S, deps, run, trigger, record }) {
+  const { name: runName, plan: planId, rows, record: planRecord } = run;
+  const arming = run.trigger;
+  const source = sourceOf(runName);
+  const question = arming.question || trigger.question;
   const bots = () => deps.entries()
     .filter((entry) => entry.source === source)
     .map((entry) => {
@@ -85,7 +88,7 @@ function context({ S, deps, plan, rows, arming, trigger, record }) {
       const params = entry.player?.getAttribute?.("bots:params") ?? {};
       return {
         name: entry.username,
-        row: record.rowOf.get(entry.username) ?? null,
+        row: planRecord.rowOf.get(entry.username) ?? null,
         params,
         at: online ? S.location(handle) : null,
         instanced: handle ? S.instance(handle) != null : false,
@@ -94,7 +97,8 @@ function context({ S, deps, plan, rows, arming, trigger, record }) {
     });
   const t = {
     tick: ticks,
-    plan: plan.id,
+    plan: planId,
+    instance: runName,
     rows: rows.map((row, index) => ({ index, script: row.script, count: row.count, params: { ...(row.params ?? {}) }, location: row.location ?? null })),
     /** Real players (not bots, client connected) standing in a box on plane z. */
     realPlayersIn(box, z) {
@@ -137,16 +141,19 @@ function context({ S, deps, plan, rows, arming, trigger, record }) {
           prefix: given.prefix ?? "Bot", source, activity: deps.activityOf(given.script),
         });
         const [name] = spawned ?? [];
-        if (name) record.rowOf.set(name, row);
-        else S.log("bot_scripts_trigger_deploy_empty", { plan: plan.id, trigger: trigger.id, row });
+        if (name) {
+          planRecord.bots.push(name);
+          planRecord.rowOf.set(name, row);
+        } else S.log("bot_scripts_trigger_deploy_empty", { plan: planId, run: runName, trigger: trigger.id, row });
         return name ?? null;
       } catch (error) {
-        S.log("bot_scripts_trigger_deploy_failed", { plan: plan.id, trigger: trigger.id, error: error.message });
+        S.log("bot_scripts_trigger_deploy_failed", { plan: planId, run: runName, trigger: trigger.id, error: error.message });
         return null;
       }
     },
     remove(name) {
-      record.rowOf.delete(name);
+      planRecord.rowOf.delete(name);
+      planRecord.bots = planRecord.bots.filter((bot) => bot.toLowerCase() !== String(name).toLowerCase());
       try {
         deps.removeBot(name);
         return true;
@@ -164,34 +171,35 @@ function context({ S, deps, plan, rows, arming, trigger, record }) {
 }
 
 /**
- * Once a game tick: each armed plan's trigger that is due. `deps.armed()` gives [{ plan, rows,
- * arming }] (rows with the arming's variables filled in); `deps.entries()` the host's bots;
- * `deps.deployBots`, `deps.removeBot`, `deps.ask(name, question, answers)` and `deps.activityOf(script)`.
+ * Once a game tick: each running copy's trigger that is due. `deps.running()` gives [{ name, plan,
+ * trigger, rows, record }] (Plans.triggered: the rows have the run's variables filled in);
+ * `deps.entries()` the host's bots; `deps.deployBots`, `deps.removeBot`, `deps.ask(name, question,
+ * answers)` and `deps.activityOf(script)`.
  */
 function tick(deps) {
   ticks += 1;
   const S = deps.S;
   const live = new Set();
-  for (const { plan, rows, arming } of deps.armed()) {
-    live.add(plan.id);
-    const trigger = triggerById(plan.trigger?.id);
+  for (const run of deps.running()) {
+    live.add(run.name);
+    const trigger = triggerById(run.trigger?.id);
     if (!trigger || ticks % trigger.every !== 0) continue;
-    const record = recordOf(plan.id);
+    const record = recordOf(run.name);
     record.seen.clear();
     try {
-      trigger.run(context({ S, deps, plan, rows, arming, trigger, record }));
+      trigger.run(context({ S, deps, run, trigger, record }));
     } catch (error) {
-      S.log("bot_scripts_trigger_failed", { plan: plan.id, trigger: trigger.id, error: error.message });
+      S.log("bot_scripts_trigger_failed", { plan: run.plan, run: run.name, trigger: trigger.id, error: error.message });
     }
     // Who is no longer waiting is forgotten: their next wait asks again.
     for (const name of record.answers.keys()) if (!record.seen.has(name)) record.answers.delete(name);
   }
-  for (const id of records.keys()) if (!live.has(id)) records.delete(id);
+  for (const name of records.keys()) if (!live.has(name)) records.delete(name);
 }
 
-/** A plan disarmed (or deleted): the bots its trigger logged in log out. */
-function stop(planId, { entries, removeBot }) {
-  const source = sourceOf(planId);
+/** A run stopped (or its plan deleted): the bots its trigger logged in log out. */
+function stop(runName, { entries, removeBot }) {
+  const source = sourceOf(runName);
   const removed = [];
   for (const entry of entries().filter((candidate) => candidate.source === source)) {
     try {
@@ -201,7 +209,7 @@ function stop(planId, { entries, removeBot }) {
       // gone already
     }
   }
-  records.delete(planId);
+  records.delete(runName);
   return removed;
 }
 

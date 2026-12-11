@@ -36,24 +36,14 @@ function fake() {
     "plan-deploy": (event) => ({ plan: event.id, bots: ["p1", "p2"], players: [], problems: [] }),
     "plan-stop": (event) => ({ plan: event.id, removed: ["p1", "p2"] }),
     triggers: () => [{ id: "crowd-waits", name: "A player waits", description: "", question: "Bots?" }],
-    "plan-arm": (event) => {
-      const plan = state.plans.find((entry) => entry.id === event.id);
-      plan.armed = { variables: event.variables ?? {}, ask: event.ask === true };
-      return plan;
-    },
-    "plan-disarm": (event) => {
-      const plan = state.plans.find((entry) => entry.id === event.id);
-      plan.armed = null;
-      return { ...plan, removed: [] };
-    },
+    "plan-stop-all": () => { state.plans.forEach((plan) => { plan.instances = []; }); return { instances: ["mine_1", "mine_2"], removed: ["p1"], stopped: [] }; },
     "plan-parameters": (event) => [{ row: 0, script: "roam", count: 3, params: [{ key: "radius", label: "Radius", value: 6, variable: null, set: false }] }].map((row) => ({ ...row, id: event.id })),
     "script-triggers": () => [{ id: "crowd-waits", plan: "crew", ask: false }],
-    "script-arm": (event) => {
-      const plan = { id: `script-${event.script}`, name: event.script, auto: true, source: "saved", rows: [{ script: event.script, count: 3, params: event.params }], trigger: { id: event.trigger ?? "crowd-waits" }, armed: { variables: {}, ask: event.ask === true }, deployed: null };
+    "script-run": (event) => {
+      const plan = { id: `script-${event.script}`, name: event.script, auto: true, source: "saved", rows: [{ script: event.script, count: 3, params: event.params }], deployed: null, instances: [{ name: `script-${event.script}`, bots: [], players: [], variables: {}, trigger: { id: event.trigger, ask: event.ask === true } }] };
       state.plans.push(plan);
-      return plan;
+      return { ok: true, instance: plan.id, waiting: event.trigger, problems: [] };
     },
-    "script-disarm": (event) => { state.plans = state.plans.filter((plan) => plan.id !== `script-${event.script}`); return { removed: [] }; },
   };
   const api = {
     emitCustomEvent(name, event) {
@@ -221,31 +211,31 @@ test("overview, run on bots or players, plans saved, previewed, run on players a
   assert.ok(saved.plans.some((p) => p.id === "mine"));
   assert.deepEqual(saved.triggers.map((t) => t.id), ["crowd-waits"]);
   assert.deepEqual(state.plans.find((p) => p.id === "mine").trigger, { id: "crowd-waits", ask: true }, "the editor's trigger is saved with the plan");
-  const armed = (await request(api, "POST", "/api/bot-scripts/plan/arm", { id: "mine", variables: { n: 4 }, ask: true })).body;
-  assert.deepEqual(armed.plans.find((p) => p.id === "mine").armed, { variables: { n: 4 }, ask: true });
-  const disarmed = (await request(api, "POST", "/api/bot-scripts/plan/disarm", { id: "mine" })).body;
-  assert.equal(disarmed.plans.find((p) => p.id === "mine").armed, null);
   assert.deepEqual(state.plans.find((p) => p.id === "mine").variables, { n: { type: "number", default: 2 } });
   const preview = (await request(api, "POST", "/api/bot-scripts/plan/preview", { id: "mine", target: "players", players: ["Ann"] })).body;
   assert.equal(preview.players, 1);
   const run = (await request(api, "POST", "/api/bot-scripts/plan/run", { id: "mine", target: "players", players: ["Ann"] })).body;
   assert.deepEqual(run.players, ["Ann"]);
   assert.deepEqual(calls.filter((c) => c.action === "plan-deploy").at(-1).players, ["Ann"]);
+  const waiting = (await request(api, "POST", "/api/bot-scripts/plan/run", { id: "mine", trigger: "crowd-waits", ask: true })).body;
+  const sent = calls.filter((c) => c.action === "plan-deploy").at(-1);
+  assert.deepEqual([sent.trigger, sent.ask], ["crowd-waits", true], "a run takes the trigger as an argument");
+  assert.ok(waiting.plan);
   assert.deepEqual((await request(api, "POST", "/api/bot-scripts/plan/stop", { id: "mine" })).body.removed, ["p1", "p2"]);
+  assert.deepEqual((await request(api, "POST", "/api/bot-scripts/plan/stop-all", {})).body.instances, ["mine_1", "mine_2"]);
   assert.ok(!(await request(api, "POST", "/api/bot-scripts/plan/delete", { id: "mine" })).body.plans.some((p) => p.id === "mine"));
 
   assert.deepEqual((await request(api, "POST", "/api/bot-scripts/bot", { action: "removeall" })).body.removed, ["sb1", "sb2"]);
   await assert.rejects(request(api, "POST", "/api/bot-scripts/bot", { username: "sb1", action: "explode" }), { status: 400 });
 });
 
-test("the panel shows every row's script parameters and arms a single script through a plan", async () => {
+test("the panel shows every row's script parameters and runs a single script with a trigger", async () => {
   const { api, calls } = fake();
   const parameters = (await request(api, "POST", "/api/bot-scripts/plan/parameters", { id: "crew", variables: {} })).body;
   assert.equal(parameters.rows[0].params[0].key, "radius");
   assert.equal((await request(api, "POST", "/api/bot-scripts/script/triggers", { script: "roam" })).body.triggers[0].id, "crowd-waits");
-  const armed = (await request(api, "POST", "/api/bot-scripts/script/arm", { script: "roam", params: { radius: 2 }, ask: true })).body;
-  assert.ok(armed.plans.some((plan) => plan.id === "script-roam" && plan.armed.ask));
-  assert.deepEqual(calls.find((event) => event.action === "script-arm").params, { radius: 2 });
-  const disarmed = (await request(api, "POST", "/api/bot-scripts/script/disarm", { script: "roam" })).body;
-  assert.ok(!disarmed.plans.some((plan) => plan.id === "script-roam"));
+  const waiting = (await request(api, "POST", "/api/bot-scripts/run", { script: "roam", target: "bots", trigger: "crowd-waits", params: { radius: 2 }, ask: true })).body;
+  assert.equal(waiting.waiting, "crowd-waits");
+  const sent = calls.find((event) => event.action === "script-run");
+  assert.deepEqual([sent.params, sent.ask], [{ radius: 2 }, true]);
 });

@@ -139,7 +139,7 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
   player, who needs no trigger at all. A script never has a `fill` or `trigger` field, never
   requires the plan modules, `Host` or `Deploy`, and never uses `sdk.plan` (it throws in a script).
 - **Deployment lives only in plans and `sdk.plan`** ([bot-deployment](bot-deployment.md)). Content
-  plugins never log bots in, deploy or arm a plan, prompt a player about bots, or decide when bots
+  plugins never log bots in, run a plan, prompt a player about bots, or decide when bots
   should come. Only the operator surfaces (`::bots`, the agent MCP, the world-admin panel) pass a
   person's request on to `bots:control`, which hands it to `sdk.plan`.
 - **A script never builds an SDK or a server.** It gets `sdk` and `sdk.server` from the runtime. Of
@@ -235,7 +235,7 @@ merge an existing call before adding a near copy** (two calls that differ by one
 | What a client sees or clicks: a read of the player's own view, one `send*` that builds a client message | `sdk.*` (`Sdk.PlayerSdk.js`) | scripts, the agent MCP | server state, other players |
 | Several clicks and waits that more than one script needs (go to the bank and deposit) | `actions.*` (`PlayerActions.PlayerSdk.js`), built from `sdk.*` calls, returns `{ success, message }` | scripts; the agent MCP reaches them by running a script (`execute_code` / `run_script`), never as a call of their own | a shortcut that skips what a click does |
 | A fact no client could know (where NPCs of a kind are, a Slayer task's monsters, a game rule), or a request on *the script's own player* (supplies while it plays) | `sdk.server.*` (`Server.PlayerSdk.js`) | scripts (actions only on their own player: enforced), the agent MCP | **anything about plans, deployment, other bots, who logs in or when**; that makes `sdk.server` a second plan engine |
-| Who plays what, where and when: logging bots in or out, running a script on players, setting players up, triggers, arming, asking a waiting player, **any orchestration of several bots** | `sdk.plan` (`plugins/player-sdk/plan/`) | plans, triggers and admin tools (`::bots`, the panel, the MCP); a script's `sdk.plan` throws | a script, a content plugin or `sdk.server` |
+| Who plays what, where and when: logging bots in or out, running a script on players, setting players up, triggers, asking a waiting player, **any orchestration of several bots** | `sdk.plan` (`plugins/player-sdk/plan/`) | plans, triggers and admin tools (`::bots`, the panel, the MCP); a script's `sdk.plan` throws | a script, a content plugin or `sdk.server` |
 
 The scripts themselves are **reactive**: each reads what its player sees and does the next thing a
 player would. Anything that needs to know about *other* bots (a team, a queue, a count to reach, a
@@ -281,16 +281,16 @@ Use your own worktree's agent MCP ([testing.md](testing.md)); never another work
 | Try code without a file | `execute_code { player, code, params }` | `interject` runs a step beside the running script |
 | Run a script on one player | `run_script { player, script, params }` | replaces that player's running execution; `then: "hold"` stands still afterwards |
 | Run a script on new bots or on online players (yours too), or set players up | `bot_script { op: "run", script?, params, count+location \| players, setup? }` | an automatic plan of one row (in `list_bot_plans` while it runs; `bot_plan { op: "stop" }` ends it); bots get it as their script, others run it through the SDK; `setup` without a script only sets the players up |
-| Arm one script on its own | `bot_script { op: "arm", script, trigger?, params?, count?, ask? }`, `{ op: "disarm", script }`, `{ op: "triggers", script }` | a saved automatic plan with the trigger, its place and count from the plan that uses it |
+| Run one script when a trigger fires | `bot_script { op: "run", script, trigger, params?, count?, ask? }`, `{ op: "triggers", script }` | waits as an automatic plan `script-<id>` (listed by `list_bot_plans`), its place and count from the plan that uses the trigger |
 | Check a deploy first | `bot_plan { op: "preview", id, location?, variables? }` | the rows with variables filled in, bots per row and where, and what would stop it; starts nothing |
-| Deploy a whole set | `bot_plan { op: "deploy", id, location?, variables?, players? }` | `list_bot_plans` shows plans, rows, variables, trigger and arming; with `players` the named online players (yours too) take the bots' places |
-| Arm a plan (bots come when its trigger fires) | `bot_plan { op: "arm", id, variables?, ask? }`, `{ op: "disarm", id }` | `{ op: "triggers" }` lists the triggers; `ask` asks the waiting player first |
-| Stop | `stop_execution { player }` (a run), `remove_bot { player }` (log a bot out), `bot_plan { op: "stop", id }` (the plan's bots, and scripts it ran on players) | |
+| Run a whole set | `bot_plan { op: "deploy", id, location?, variables?, players?, trigger?, ask? }` | each run is a copy (`<id>_1`, `_2`, side by side); the plan's own trigger unless `trigger` says an id or `"now"`; `list_bot_plans` shows plans, rows, variables, trigger and runs; with `players` the named online players (yours too) take the bots' places |
+| Triggers | `bot_plan { op: "triggers" }` | the triggers a run can wait for; `ask` asks the waiting player first |
+| Stop | `stop_execution { player }` (a run), `remove_bot { player }` (log a bot out), `bot_plan { op: "stop", id }` (a run by its name, or every copy of a plan; its bots, and scripts it ran on players), `{ op: "stop_all" }` | |
 | Watch | `execution_status { player }`, `list_bots { filter? }`, vision tools | status, last result, errors, log lines |
 | Alter a running bot | `set_bot_params` (merges, restarts at once), `set_bot_routine` (another script), `bot_script { op: "run", players, setup }` (levels, items, place) | a setup works on any online player, not only bots: the default way to set up a test account |
 | Pause / resume | `hold_bot`, `release_bot` | release also ends a takeover |
-| Read one plan | `bot_plan { op: "get", id }` | its rows, variables, trigger, deployed and armed state, and every row's script `parameters` |
-| Change part of a plan | `bot_plan { op: "update", id, changes }` | `changes`: name, description, rows, variables (merged, null removes), trigger (null removes); arming is kept |
+| Read one plan | `bot_plan { op: "get", id }` | its rows, variables, trigger, runs and every row's script `parameters` |
+| Change part of a plan | `bot_plan { op: "update", id, changes }` | `changes`: name, description, rows, variables (merged, null removes), trigger (null removes) |
 | Create or replace a plan | `bot_plan { op: "save", plan }` | rows `{ script, count, params?, location?, keep? }`, `{ script, count, near: "wilderness-players", perRegion }` or `{ script, players: [...] }`, 1-12 rows |
 | Delete a plan | `bot_plan { op: "delete", id }` | |
 
@@ -328,9 +328,11 @@ is both: a kept row per PvP hotspot and the roamers around players.
 The full reference (where deployment lives, why it is not in the SDK, where plans are stored, how
 to add a trigger or change a plan) is [bot-deployment.md](bot-deployment.md). In short:
 
-A plan is either **deployed now** (its rows log in at once) or **armed**: then nothing logs in until
-the plan's trigger sees what it waits for, and its bots leave again when no one is left. Nothing
-armed, nothing happens: the game is exactly the game.
+**Run** is the one action. A plan is a template and each run a copy of it (side by side if you like). The
+trigger is an argument of the run, by default the plan's own: with none (or `now`) the rows log in at once;
+with one, the run waits until the trigger sees what it waits for, and its bots leave again when no one is
+left. Nothing running, nothing happens: the game is exactly the game. `::bots` lists every run, waiting
+ones too, on its Running tab, with Stop and Stop all.
 
 ```text
  content plugin (Castle Wars)        plugins/bots
@@ -358,19 +360,19 @@ armed, nothing happens: the game is exactly the game.
   wait and never over another dialogue or interface (`t.wants(players)`, `sdk.plan.ask`).
   Yes logs the plan's bots in; No leaves that player alone; a player who leaves is asked again next
   time.
-- **Arming** is an admin's choice, saved with the plans (`data/saves/bot-plans.json`, `armed`) and
-  kept across restarts: `::bots` (Bot plans tab, *Trigger* and *Ask first*), the host panel (Plans,
-  *Arm with these settings*), `::bot plan arm <id> [ask|noask] [variable value ...]` / `disarm`,
-  the agent MCP's `bot_plan` (`op: "arm" | "disarm" | "triggers"`), or `bots:control`
-  (`plan-arm`, `plan-disarm`, `triggers`). The server arms plans at startup from the `.env`
-  (`BOT_PLANS_ARMED`, plan ids, each with its default variables; unset: all five minigame plans), and `BOT_PLANS_DEPLOYED` deploys plans at startup. Nothing
-  else needs defining first: the id of the plan is enough.
+- **A run** is an admin's choice: `::bots` (Bot plans tab *Run* with *Trigger* and *Ask first*; the
+  Running tab to stop), the host panel (Plans, *Run*), `::bot plan run <id> [now] [ask|noask] [variable value ...]` /
+  `stop <id>` / `stopall`, the agent MCP's `bot_plan` (`op: "deploy" | "stop" | "stop_all" | "triggers"`), or
+  `bots:control` (`plan-deploy`, `plan-stop`, `plan-stop-all`, `triggers`). Runs are not saved: the server
+  starts the ones in the `.env` (`BOT_PLANS_RUN=castle-wars,pest-control,living-world:now`; plan ids, each with its
+  default variables; `:now` logs in at once; unset: all five minigame plans, waiting; the old
+  `BOT_PLANS_ARMED` and `BOT_PLANS_DEPLOYED` still work). Nothing else needs defining first: the id of the plan is enough.
 - **The defaults**: `castle-wars` (a row for each team's portal, 20 a team, so the plan covers the
   whole game), `soul-wars`, `pest-control` (a row for each lander), `last-man-standing` (a row for
-  each mode) and `bounty-hunter`; the `.env` arms all five unless it says otherwise. Each also deploys now, with its counts, from the same window.
+  each mode) and `bounty-hunter`; the `.env` runs all five (each waiting for its trigger) unless it says otherwise. Each also runs now (`trigger: now`) with its counts, from the same window.
 - **A new trigger**: add a `defineTrigger` in `plugins/bots/plans/triggers/` and list it in
   `plans/Plans.Bots.js`; name it in a plan. The shipped plans are `plans/data/plans.json`;
-  runtime edits and arming are saved in `data/saves/bot-plans.json`. Never in a script, never in a content plugin.
+  runtime edits are saved in `data/saves/bot-plans.json`. Never in a script, never in a content plugin.
 
 ## Before you push
 

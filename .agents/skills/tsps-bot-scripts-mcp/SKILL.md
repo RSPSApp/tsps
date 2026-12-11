@@ -50,14 +50,13 @@ Restart the server after every change to a script file or to `plugins/player-sdk
    Every run is a plan's: it makes an automatic plan (in `list_bot_plans`; `bot_plan { op: "stop" }` ends it).
    Change a running bot with `set_bot_params`, `set_bot_routine`, `bot_script { op: "run", players, setup }`;
    `hold_bot` / `release_bot` pause and resume. Online players (yours too): `bot_script { op: "run", players }`.
-   Arm one script on its own: `bot_script { op: "arm", script, trigger?, ask? }` (`op: "triggers"` lists them).
+   Make one script wait for a trigger: `bot_script { op: "run", script, trigger, ask? }` (`op: "triggers"` lists them).
 6. Plans: `bot_plan { op: "save", plan }` (1-12 rows, `$variables`), `bot_plan { op: "preview", id,
-   location, variables }` to see what it would log in, then `deploy`; `stop` logs the plan's bots out;
-   `list_bot_plans` shows what is deployed and armed; `bot_plan { op: "get" }` shows every row's
+   location, variables }` to see what it would log in, then `deploy` (a run: a copy `<id>_1`; several run side by side); `stop` logs a run's bots out (`stop_all`: every run);
+   `list_bot_plans` shows plans and their runs; `bot_plan { op: "get" }` shows every row's
    script parameters.
    When bots should come on their own (a real player waiting for a game), give the plan a
-   `trigger: { id, ask? }` (`bot_plan { op: "triggers" }` lists them) and `bot_plan { op: "arm", id,
-   variables, ask }`; `disarm` stops it. Trigger logic lives in the plan and `plugins/bots/plans/triggers/`,
+   `trigger: { id, ask? }` (`bot_plan { op: "triggers" }` lists them); `deploy` then waits for it (or `trigger: "now"` logs in at once). `stop` ends it. Trigger logic lives in the plan and `plugins/bots/plans/triggers/`,
    **never in the script** (it must run the same on an existing player; a script never gets `sdk.plan`)
    and **never in a content plugin** (deployment lives only in plans and `sdk.plan`). Reference: [bot-deployment.md](../../../server/docs/agents/bot-deployment.md).
 7. Clean up: `remove_bot`, `bot_plan stop`, `logout`, and stop your server.

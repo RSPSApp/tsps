@@ -280,9 +280,12 @@ function render(player, value) {
     return;
   }
   showOverlay(player, step);
-  // A new account designs its character first (MakeOverMage): the experience screen waits for it.
-  const designing = value === T.STEP.PAST_EXPERIENCE && player.getInterfaceId?.() === interfaces.appearance;
-  if (designing) showText(player, T.data.appearanceText[0], T.data.appearanceText[1]);
+  // A new account sets its display name (DisplayName) and designs its character (MakeOverMage)
+  // first, as captured: the experience screen waits for them.
+  const naming = value === T.STEP.PAST_EXPERIENCE && player.getInterfaceId?.() === interfaces.displayName;
+  const designing = naming || (value === T.STEP.PAST_EXPERIENCE && player.getInterfaceId?.() === interfaces.appearance);
+  if (naming) showText(player, T.data.displayNameText[0], T.data.displayNameText[1]);
+  else if (designing) showText(player, T.data.appearanceText[0], T.data.appearanceText[1]);
   else if (step.text === null) hideText(player);
   else if (step.text) showText(player, step.text[0], step.text[1]);
   showArrow(player, step);

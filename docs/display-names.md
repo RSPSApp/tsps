@@ -30,6 +30,35 @@ Both periods are world settings ([World configuration](world-configuration.md#di
 A new account can't be created with a name another account shows or holds: the login screen
 says "That name is not available."
 
+## A new account's name screen (captured)
+
+Before the character design, a new account sets its name on the cache's Set display name screen
+(`tutorial_displayname` 558), as in OSRS (rsprox captures local 1002400 ticks 0-56, local 1002546
+ticks 0-185). `DisplayName:newAccountScreen` (on by default) switches it off; the account then
+shows its login name.
+
+- It opens as the main modal with the input on (script 4139) and `displayname_status` (varbit
+  5605) 1; on Tutorial Island the chatbox reads "Setting your name".
+- **Enter name** turns the input back on (after `trigger_ondialogabort` when it was still on).
+  The client keeps the typed name.
+- **Look up name** sends the name as a string answer and the click: status 2 and script 4144, then
+  2 ticks later status 4 and "Great! The display name *name* is available! You may set this name
+  now, or enter another to look up.", or status 1, "Sorry, the display name *name* is not
+  available. Try clicking one of our suggestions, instead:" and three suggestions.
+- **Set name** (or a suggestion) shows "Requesting..." (status 5); 4 ticks later the name changes
+  (`displayname_changedthissession` 1, sound 2655, script 4145), and the tick after the screen
+  closes (`has_displayname_transmitter` 1) and the character design opens.
+- The rules above decide what is available, apart from the 28-day wait. The first name isn't a
+  change: it starts no wait and the login name isn't held for it.
+- The screen has no close: closed any other way, it opens again. An account that logs out before
+  setting a name keeps its login name and sees the screen again at its next login. A test account
+  (the agent MCP's login) skips it.
+
+**Ours:** the suggestions (OSRS's are different every time, such as "43 Plus 2249" or
+"26melzar2893"; ours are a number, a word and a number that are free), the suggestion buttons
+(cache op "Set name", never clicked in a recording) setting that name, and every name the rules
+refuse counting as not available.
+
 ## Where it shows
 
 The name above the player's head and in right-click menus, public chat, private messages,

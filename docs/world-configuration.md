@@ -399,6 +399,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | --- | --- | --- | --- |
 | `DisplayName:cooldownDays` | number (>= 0) | `28` | **Display name change cooldown (days).** Days a player waits between display name changes. 0 lets them change at any time. |
 | `DisplayName:holdDays` | number (>= 0) | `35` | **Old display name hold (days).** Days a name a player gave up stays held for its old owner. |
+| `DisplayName:newAccountScreen` | boolean | `true` | **New accounts set a display name.** New accounts pick their display name on the Set display name screen before designing their character. Off, they show their login name. |
 | `DisplayName:sessionMinutes` | number (>= 1) | `10` | **Name changer session (minutes).** How long a Name Changer session lasts after Look up names, before it has to be started again. |
 
 #### Plugin area `events` (`pluginConfig`)
@@ -651,7 +652,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Teleother` | Teleother | combat | yes | The standard-spellbook Teleother Lumbridge, Falador and Camelot spells. (members only) |
 | `AdminCommands` | AdminCommands | commands | yes | Staff commands: teleporting, items and spawns, levels, kicks, mutes and bans, reloading data, and logging and debug tools. |
 | `ClickTeleport` | ClickTeleport | commands | yes | Lets staff teleport to a clicked tile with Ctrl+Shift click; for everyone else the click is a plain Ctrl-click walk. |
-| `DisplayName` | DisplayName | commands | yes | The ::displayname command, setting the name other players see within the 12-character, 28-day and 35-day reservation rules. |
+| `DisplayName` | DisplayName | commands | yes | The ::displayname command, setting the name other players see within the 12-character, 28-day and 35-day reservation rules, and a new account's Set display name screen. |
 | `ExactMoveCommand` | ExactMoveCommand | commands | yes | Developer ::exactmove command that makes a spawned NPC glide across tiles, to test exact moves. |
 | `HeadbarColourCommands` | HeadbarColourCommands | commands | yes | Developer commands ::headbar and ::ifcolour, to try NPC headbars and recolour interface components. |
 | `MaxGear` | MaxGear | commands | yes | Developer ::maxgear command that banks worn gear and equips best-in-slot melee, ranged or magic sets for boss testing. |

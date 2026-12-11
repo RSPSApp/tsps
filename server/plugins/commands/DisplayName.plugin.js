@@ -1,5 +1,6 @@
 const { DisplayNames } = require("../../src/main/typescript/elvarg/game/entity/impl/player/DisplayNames");
 const NameChanger = require("./NameChanger.DisplayName");
+const TutorialScreen = require("./TutorialScreen.DisplayName");
 
 /**
  * ::displayname <new name> - the name other players see; the login name stays the account's key
@@ -132,11 +133,16 @@ function displayNameCommand({ player, raw }) {
 }
 
 NameChanger.useRules({ cleanName, problemOf, cooldownLeft, change: changeDisplayName, daysText: daysLeft });
+TutorialScreen.useRules({ cleanName, problemOf });
 
 module.exports = {
   name: "DisplayName",
-  description: "The ::displayname command, setting the name other players see within the 12-character, 28-day and 35-day reservation rules.",
+  description: "The ::displayname command, setting the name other players see within the 12-character, 28-day and 35-day reservation rules, and a new account's Set display name screen.",
   config: {
+    [TutorialScreen.ENABLED_CONFIG]: {
+      type: "boolean", label: "New accounts set a display name", default: true,
+      help: "New accounts pick their display name on the Set display name screen before designing their character. Off, they show their login name.",
+    },
     "DisplayName:cooldownDays": {
       type: "number", label: "Display name change cooldown (days)", default: 28, min: 0,
       help: "Days a player waits between display name changes. 0 lets them change at any time.",
@@ -159,5 +165,16 @@ module.exports = {
     api.onCustomEvent("network:plugin-message", NameChanger.receiveRequest);
     api.onCustomEvent("interface:closed", NameChanger.closed);
     api.onPlayerLogout(NameChanger.loggedOut);
+    TutorialScreen.attach(api);
+    api.persistAttribute(TutorialScreen.PENDING_ATTRIBUTE, false);
+    api.onCustomEvent("account:initial-name", TutorialScreen.initialName);
+    api.onPlayerLogin(TutorialScreen.login);
+    api.onInterfaceActionButton(TutorialScreen.uid(TutorialScreen.COMPONENT.NAME), TutorialScreen.enterName);
+    api.onInterfaceActionButton(TutorialScreen.uid(TutorialScreen.COMPONENT.LOOK_UP), TutorialScreen.lookUp);
+    api.onInterfaceActionButton(TutorialScreen.uid(TutorialScreen.COMPONENT.SET_NAME), TutorialScreen.setName);
+    for (const child of TutorialScreen.COMPONENT.SUGGESTION) api.onInterfaceActionButton(TutorialScreen.uid(child), TutorialScreen.setSuggestion);
+    api.onCustomEvent("interface:closed", TutorialScreen.closed);
+    api.onCustomEvent("account:skip-onboarding", TutorialScreen.skip);
+    api.onPlayerLogout(TutorialScreen.loggedOut);
   },
 };

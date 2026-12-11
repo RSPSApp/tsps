@@ -147,13 +147,20 @@ function confirmDesign(player) {
   resume?.();
 }
 
-/** Modes may put their own welcome before the ordinary first-login designer. */
+/**
+ * Modes may put their own welcome before the ordinary first-login designer. Before it, as captured,
+ * a new account sets its display name: "account:initial-name" { player, then, handled } lets the
+ * name screen (DisplayName) open first and call `then` for the designer.
+ */
 function initialDesign({ player, isNewAccount }) {
   if (!isNewAccount || player.isPlayerBot?.() === true) return;
   queueMicrotask(() => {
     const request = { player, handled: false };
     pluginApi.emitCustomEvent?.("account:initial-design", request);
-    if (!request.handled) openMakeoverInterface(player);
+    if (request.handled) return;
+    const naming = { player, handled: false, then: () => openMakeoverInterface(player) };
+    pluginApi.emitCustomEvent?.("account:initial-name", naming);
+    if (!naming.handled) openMakeoverInterface(player);
   });
 }
 

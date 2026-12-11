@@ -18,7 +18,8 @@ Progress is the OSRS `tutorial` varp (281) itself, saved as the attribute `tutor
 
 ## The first login (captured)
 
-A new account gets no welcome screen ("CLICK HERE TO PLAY"); it goes straight to the character design, as in OSRS.
+A new account gets no welcome screen ("CLICK HERE TO PLAY"); it sets its display name, then designs its character, as in OSRS.
+- **The name:** the Set display name screen (`tutorial_displayname` 558, [Display names](display-names.md#a-new-accounts-name-screen-captured)) opens first. Meanwhile the tutorial shows the captured "Setting your name" text (rsprox captures local 1002400 tick 0, local 1002546 tick 0).
 - **The design:** MakeOverMage opens the design screen (`player_design` 679) at first login. Meanwhile the tutorial shows the captured "Setting your appearance" text.
 - **Then:** once the design is confirmed, the past-experience screen opens.
 
@@ -121,7 +122,6 @@ The tutorial's doors and gates never stay open.
 
 ## Not done yet
 
-- **The display name screen** before the character design.
 - **The returning player's option defaults:** not recorded.
 - **The poll booth's ballot interface** (928). The booth's three boxes are shown.
 - **Music unlocks** on arrival in Lumbridge.

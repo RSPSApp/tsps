@@ -291,7 +291,12 @@ test("the past-experience answer sets its option defaults, saved like a Settings
   assert.equal(returning.varbits.has(13772) || returning.varbits.has(6091) || returning.varbits.has(4180), false);
 });
 
-test("a new account skips the welcome screen, designs its character, then gets the experience screen", async () => {
+test("a new account skips the welcome screen, sets its name, designs its character, then gets the experience screen", async () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const { DisplayNames } = require("../dist/game/entity/impl/player/DisplayNames");
+  process.env[DisplayNames.FILE_ENV] = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-names-")), "display-names.json");
+  DisplayNames.reset();
   const { player, sent } = tutorialPlayer(undefined, 3094, 3104);
   player.setAttribute(PROGRESS, undefined);
   const roots = [];
@@ -319,11 +324,23 @@ test("a new account skips the welcome screen, designs its character, then gets t
   PluginManager.emitPlayerLogin({ player, username: "tutorial", isNewAccount: true });
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(roots, [], "no welcome screen (378)");
+  // As captured (rsprox local 1002400 ticks 0-56): the display name screen comes first.
+  assert.equal(interfaceId, 558, "the Set display name screen opens");
+  PluginManager.emitPlayerProcess({ player });
+  assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Setting your name")));
+  assert.notEqual(interfaceId, 929, "the experience screen waits for the name");
+
+  sent.scripts.length = 0;
+  player.getEnteredSyntaxAction().execute("Tutor Name");
+  click(player, (558 << 16) | 18);
+  ticks(2);
+  click(player, (558 << 16) | 19);
+  ticks(5);
+  assert.equal(player.getDisplayName(), "Tutor Name");
   assert.ok(subs.includes(679), "the character design opens");
   assert.equal(interfaceId, 679);
   assert.ok(!sent.messages.some((text) => text.includes("::mm")), "no ::mm hint");
-
-  PluginManager.emitPlayerProcess({ player });
+  ticks(1);
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Setting your appearance")));
   assert.notEqual(interfaceId, 929, "the experience screen waits for the design");
 

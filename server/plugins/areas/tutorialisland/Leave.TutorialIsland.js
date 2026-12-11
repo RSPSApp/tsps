@@ -1,6 +1,7 @@
 /**
  * Starting and leaving. New accounts start with the past-experience screen, as captured (the
- * display name and appearance screens before it are not part of this tutorial); the answer picks
+ * display name and appearance screens before it are DisplayName's and MakeOverMage's; the island
+ * only shows their text); the answer picks
  * the transcripts' "brand new" or "played before" lines later on. The island ends as captured:
  * the Magic Instructor sends you off with the Home Teleport, and arriving in Lumbridge clears
  * your items, gives the starter kit (`TutorialIsland:starterKit` replaces it) and finishes the tutorial. The Gielinor Guide also offers to
@@ -225,13 +226,15 @@ function onExperience({ player, action }) {
 
 /**
  * The experience screen can't be closed without an answer: it opens again. It also opens once
- * the character design is confirmed, as captured.
+ * the character design is confirmed, as captured. The display name screen gives way to the
+ * design, whose text replaces "Setting your name".
  */
 function onInterfaceClosed({ player, interfaceId }) {
-  const { experience, appearance } = T.data.interfaces;
-  if ((interfaceId !== experience && interfaceId !== appearance) || T.progress(player) !== STEP.PAST_EXPERIENCE) return;
+  const { experience, appearance, displayName } = T.data.interfaces;
+  if (![experience, appearance, displayName].includes(interfaceId) || T.progress(player) !== STEP.PAST_EXPERIENCE) return;
   T.later(1, () => {
-    if (T.progress(player) !== STEP.PAST_EXPERIENCE || player.getInterfaceId?.() === appearance) return;
+    if (T.progress(player) !== STEP.PAST_EXPERIENCE) return;
+    if (player.getInterfaceId?.() === appearance && interfaceId !== displayName) return;
     Interface.render(player, STEP.PAST_EXPERIENCE);
   });
 }

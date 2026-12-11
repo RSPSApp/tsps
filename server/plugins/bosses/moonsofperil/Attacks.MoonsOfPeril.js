@@ -6,10 +6,15 @@
  * - Each accurate hit adds the Moon's curse stacks (2, 4, 10; capture) and the first sends its
  *   spam message ("The Blood Moon pierces your defence and saps your vitality!").
  * - The Blood Moon heals 1x the first hit, 2x the second and 30-50 from the third (Wiki).
- * - Standing off the glyph while the hits land burns 1, doubling (Wiki: up to 16), and adds a
- *   stack. The doubling starts again with each attack (estimate: the Wiki doesn't say).
  * - On the attack's tick and each of the two after it, the Moon loses a hundredth of its health
  *   (at least 1) of its own, with no hitsplat (captured on all three Moons).
+ * - Off the glyph (burn): every 2 ticks, 1, 1, 2, 2, 4, 4, 8, 8, then 16 each time, with the
+ *   curse's stacks (Blue +2 cold), whether or not the Moon is attacking; meanwhile the Moon's hits
+ *   and its own loss of health pass that fighter by. From a local recording (rev 243) of the Blood
+ *   and Blue Moons, stood off the glyph for 12-24 ticks at a time; the Wiki gives "1 damage per
+ *   tick ... double up to 16". The count is the fight's: it does not start again after a Frost
+ *   Storm or a few ticks back on the glyph, and it is 1 at the first burn of every recorded
+ *   fight. When (if ever) it resets within a fight is not recorded.
  */
 const Common = require("./Common.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");
@@ -59,26 +64,77 @@ function attack(arena) {
   const focus = arena.focus();
   for (const fight of arena.fights.values()) {
     if (fight.killed || fight.ended || !Common.alive(fight.player)) continue;
-    Common.varbit(fight.player, "lastFocus", focus);
+    // The attack's glyph is the one the burn watches, once the fighter has one (arm).
+    if (fight.lastFocus != null) setLastFocus(fight, focus);
     series(fight, focus);
   }
+}
+
+function setLastFocus(fight, focus) {
+  fight.lastFocus = focus;
+  Common.varbit(fight.player, "lastFocus", focus);
+}
+
+/**
+ * Three ticks before a glyph's first attack, a fighter without a glyph to stand on (just in, or
+ * out of a special) is given this one: pmoon_boss_last_focus is set then in the recording (rev
+ * 243: ticks 185 and 396 after walking in, 482 after Frost Storm), and the burn starts the tick
+ * after. Before that, nothing burns.
+ */
+function arm(arena, { segment, offset }) {
+  const first = segment.attacks?.[0];
+  if (first == null || offset !== Math.max(0, first - 3)) return;
+  for (const fight of arena.fights.values()) {
+    if (fight.lastFocus == null && !fight.killed && !fight.ended) setLastFocus(fight, segment.focus);
+  }
+}
+
+/** A glyph to stand on (1-3, 5-7); 0 and 4 are the specials' moons. */
+const isGlyph = (focus) => focus != null && focus !== 0 && focus !== 4 && Common.data.glyphs[focus] != null;
+
+/** Whether the fighter stands off the glyph of their last attack (the burn's glyph). */
+function offGlyph(fight, focus = fight.lastFocus) {
+  return isGlyph(focus) && !Common.onGlyph(fight.moon, focus, fight.player.getLocation());
+}
+
+/**
+ * Each tick, before the attacks: a fighter off their glyph burns, then every 2 ticks while they
+ * stay off; back on it, the next step off burns at once. The tick's task runs before players
+ * move, so this reads where the last tick left them (recording: on -2,0 at 505-507, off at 508,
+ * burnt at 509).
+ */
+function burn(fight, { segment }) {
+  if (fight.ended || fight.killed || fight.special || segment.special || !Common.alive(fight.player) || !offGlyph(fight)) {
+    fight.burnWait = 0;
+    return;
+  }
+  if (fight.burnWait > 0) {
+    fight.burnWait--;
+    return;
+  }
+  const { first, max, every, repeats, stacks } = Common.data.attack.offGlyph;
+  const amount = Math.min(max, first * 2 ** Math.floor(fight.burns / repeats));
+  fight.burns++;
+  fight.burnWait = every - 1;
+  const dealt = fight.hurt(amount);
+  Curses.add(fight, stacks[fight.moon] ?? stacks.default);
+  if (fight.moon === "blood" && dealt > 0) fight.heal(dealt);
 }
 
 function series(fight, focus) {
   const { maxHits } = Common.data.attack;
   const state = { landing: true, first: true, thirdHitBlocked: false };
-  fight.offGlyphDamage = 0;
-  chip(fight);
+  chip(fight, focus);
   maxHits.forEach((maxHit, index) => {
     // One chip for each hit, a tick before it lands (the first went with the attack itself).
-    if (index > 0) Common.later(index, () => chip(fight));
+    if (index > 0) Common.later(index, () => chip(fight, focus));
     Common.later(index + 1, () => landHit(fight, focus, index, maxHit, state));
   });
 }
 
-/** The Moon's own loss of health, no hitsplat. */
-function chip(fight) {
-  if (fight.ended || fight.killed) return;
+/** The Moon's own loss of health, no hitsplat; none while the fighter is off the glyph (recording). */
+function chip(fight, focus) {
+  if (fight.ended || fight.killed || offGlyph(fight, focus)) return;
   fight.selfDamage(Math.max(1, Math.floor(fight.hp / Common.data.selfDamage.divisor)));
 }
 
@@ -88,7 +144,12 @@ function landHit(fight, focus, index, maxHit, state) {
   // Wiki strategy: a step under Blood Moon during the combo avoids the final
   // attack as well as its heal. Off-glyph burn remains a separate mechanic.
   if (fight.moon === "blood" && underMoon(fight)) state.thirdHitBlocked = true;
-  burnOffGlyph(fight, focus);
+  // Off the glyph the hits pass by, with no hitsplat: the burn is all the fighter takes
+  // (recording: Blue Moon ticks 397-419, Blood Moon 186-208).
+  if (offGlyph(fight, focus)) {
+    state.landing = false;
+    return;
+  }
   if (!state.landing || (index === 2 && state.thirdHitBlocked)) {
     miss(player);
     return;
@@ -123,17 +184,4 @@ function bloodHeal(fight, index, damage) {
   fight.heal(amount);
 }
 
-/** Off the glyph while the hits land: 1, doubling to 16, and a curse stack (Wiki). */
-function burnOffGlyph(fight, focus) {
-  if (Common.onGlyph(fight.moon, focus, fight.player.getLocation())) {
-    fight.offGlyphDamage = 0;
-    return;
-  }
-  const { first, max } = Common.data.attack.offGlyph;
-  fight.offGlyphDamage = fight.offGlyphDamage > 0 ? Math.min(max, fight.offGlyphDamage * 2) : first;
-  const dealt = fight.hurt(fight.offGlyphDamage);
-  Curses.add(fight, 1);
-  if (fight.moon === "blood" && dealt > 0) fight.heal(dealt);
-}
-
-module.exports = { warn, attack, strike, miss };
+module.exports = { warn, attack, strike, miss, arm, burn, offGlyph };

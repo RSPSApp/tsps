@@ -14,8 +14,8 @@ const { runScript, getScript, resolveParams } = require("./Script.PlayerSdk");
 // such as PvP needs, and it plays exactly as the brain it replaces. Its run is still a Runner
 // execution, so takeovers, new parameters, ::botinfo and the MCP see it like any other.
 
-const PARAMS_ATTRIBUTE = "bot-scripts:params";
-const STATUS_ATTRIBUTE = "bot-scripts:status";
+const PARAMS_ATTRIBUTE = "bots:params";
+const STATUS_ATTRIBUTE = "bots:status";
 const BACKOFF_MS = [5_000, 15_000, 30_000, 60_000];
 const MAX_FAILURES = 6;
 const ROUTINE_PREFIX = "script_";

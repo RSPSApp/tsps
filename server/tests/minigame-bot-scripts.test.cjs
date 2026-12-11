@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/minigame-bot-scripts.test.cjs
-// The five minigame bot scripts (plugins/bot-scripts/scripts/minigames), their plans' triggers, the
+// The five minigame bot scripts (plugins/bots/bot-scripts/minigames), their plans' triggers, the
 // Castle Wars route data, and the rule that the minigames themselves know nothing about bots.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -9,7 +9,7 @@ const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 
 const SERVER = path.join(__dirname, "..");
-const DIR = "../plugins/bot-scripts/scripts/minigames/";
+const DIR = "../plugins/bots/bot-scripts/minigames/";
 const LMS = require(DIR + "LastManStanding.BotScripts");
 const BH = require(DIR + "BountyHunter.BotScripts");
 const SW = require(DIR + "SoulWars.BotScripts");
@@ -20,8 +20,8 @@ const { ROUTES, stepFloor, stepTiles } = require(DIR + "data/CastleWarsRoutes.Bo
 const inside = (tile, [x0, y0, x1, y1], z) =>
   tile.x >= x0 && tile.x <= x1 && tile.y >= y0 && tile.y <= y1 && (z == null || (tile.z ?? 0) === z);
 
-require("../plugins/bot-scripts/deploy/Deploy.BotScripts").configureDeployment(); // the shipped plans and triggers
-require("../plugins/bot-scripts/Control.BotScripts"); // the host sdk.plan asks
+require("../plugins/bots/deploy/Deploy.Bots").configureDeployment(); // the shipped plans and triggers
+require("../plugins/bots/Control.Bots"); // the host sdk.plan asks
 const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
 const Triggers = require("../plugins/player-sdk/plan/Triggers.PlayerSdk");
 
@@ -195,7 +195,7 @@ test("the minigames that bot scripts play know nothing about bots", () => {
   for (const file of files) {
     const source = fs.readFileSync(file, "utf8");
     if (/^Bots\./.test(path.basename(file))) offenders.push(`${path.relative(SERVER, file)}: a bot brain`);
-    for (const pattern of [/isPlayerBot/, /bot-turn/, /bot-scripts:control/, /BotScripts/, /seedBots/, /BOT_KEY/]) {
+    for (const pattern of [/isPlayerBot/, /bot-turn/, /bots:control/, /BotScripts/, /seedBots/, /BOT_KEY/]) {
       if (pattern.test(source)) offenders.push(`${path.relative(SERVER, file)}: ${pattern}`);
     }
   }
@@ -220,7 +220,7 @@ test("plugins freed of bot checks stay free of them", () => {
 });
 
 test("the host's prompt asks with the game's chatbox options, and never over something open", () => {
-  const Host = require("../plugins/bot-scripts/Host.BotScripts");
+  const Host = require("../plugins/bots/Host.Bots");
   const Prompt = require("../plugins/player-sdk/plan/Prompt.PlayerSdk");
   const saved = Host.host.api;
   const shown = [];

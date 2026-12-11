@@ -268,7 +268,7 @@ update from main by fast-forward:
 { "experienceMultiplier": 10, "plugins": { "TutorialIsland": false } }
 ```
 
-The bot population is `pluginConfig` `"BotScripts:population"`: bot plans and bot groups
+The bot population is `pluginConfig` `"Bots:population"`: bot plans and bot groups
 started at startup (docs/player-sdk.md).
 
 ## Conventions
@@ -281,7 +281,7 @@ started at startup (docs/player-sdk.md).
   constant and read/write through it; item `getMetaValue`/`setMetaValue` keys follow the
   same rule.
 - world.json `pluginConfig` keys are `<plugin name>:<camelCaseOption>`, the plugin's `name`
-  as registered (`TutorialIsland:allowSkip`, `BotScripts:population`). Read them with
+  as registered (`TutorialIsland:allowSkip`, `Bots:population`). Read them with
   `api.getPluginConfig(key, defaultValue)`, and give the key one constant. Every new
   `getPluginConfig` read must also be declared in the plugin's `config` export
   (tests/world-config-completeness.test.cjs fails on an undeclared key).

@@ -26,7 +26,7 @@ const {
 const navigation = () => require("./Movement.PlayerSdk");
 
 /** The player attribute naming the player a recruited bot follows and fights for. */
-const ATTR_BOT_OWNER = "bot-scripts:owner-username";
+const ATTR_BOT_OWNER = "bots:owner-username";
 /** The player attribute naming the clan chat channel the player is in. */
 const ATTR_CLAN_CHANNEL = "clan-chat:channel";
 /** The player attribute holding the PvP kit (preset) the player last loaded. */

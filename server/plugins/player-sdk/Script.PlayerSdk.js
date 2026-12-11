@@ -4,7 +4,7 @@ const { ExecutionStopped } = require("./Sdk.PlayerSdk");
 const { asTurn } = require("./Turn.PlayerSdk");
 
 // Bot scripts: plugins that drive one player through the SDK. Each script is a plugin file under
-// plugins/bot-scripts/scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.
+// plugins/bots/bot-scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.
 //
 // A script is written in one of three styles:
 //   run(ctx)      an async function that plays until it returns (or forever);

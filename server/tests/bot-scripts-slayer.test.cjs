@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
-const Slayer = require('../plugins/bot-scripts/scripts/SlayerScript.plugin.js');
+const Slayer = require('../plugins/bots/bot-scripts/SlayerScript.plugin.js');
 
 const script = Scripts.defineBotScript(Slayer.script);
 

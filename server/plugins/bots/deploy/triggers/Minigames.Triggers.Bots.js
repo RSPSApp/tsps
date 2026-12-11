@@ -9,11 +9,11 @@
 // A row's count is how many players (real ones too) the trigger fills that row's waiting place to.
 
 const { defineTrigger } = require("../../../player-sdk/plan/Plan.PlayerSdk");
-const CW = require("../../scripts/minigames/CastleWars.BotScripts");
-const SW = require("../../scripts/minigames/SoulWars.BotScripts");
-const PC = require("../../scripts/minigames/PestControl.BotScripts");
-const LMS = require("../../scripts/minigames/LastManStanding.BotScripts");
-const BH = require("../../scripts/minigames/BountyHunter.BotScripts");
+const CW = require("../../bot-scripts/minigames/CastleWars.BotScripts");
+const SW = require("../../bot-scripts/minigames/SoulWars.BotScripts");
+const PC = require("../../bot-scripts/minigames/PestControl.BotScripts");
+const LMS = require("../../bot-scripts/minigames/LastManStanding.BotScripts");
+const BH = require("../../bot-scripts/minigames/BountyHunter.BotScripts");
 
 const removeIdle = (t, bots) => {
   for (const bot of bots) t.remove(bot.name);

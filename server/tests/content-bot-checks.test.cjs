@@ -1,7 +1,7 @@
 // node --test tests/content-bot-checks.test.cjs
 //
 // Bots are players: content never asks whether a player is a bot. Bot behaviour lives in
-// plugins/bot-scripts on the player SDK (plugins/player-sdk), and the agent MCP is its own tool.
+// plugins/bots on the player SDK (plugins/player-sdk), and the agent MCP is its own tool.
 // What remains below is listed on purpose, each with its reason; anything else fails here.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -9,7 +9,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 const ROOT = path.resolve(__dirname, "../plugins");
-const OWNERS = ["bot-scripts/", "player-sdk/", "agent/"];
+const OWNERS = ["bots/", "player-sdk/", "agent/"];
 const ALLOWED = {
   // Server tooling: admin views count, list or watch bots; staff and player lists show people.
   "tools/WorldAdmin.plugin.js": "admin bot counts",

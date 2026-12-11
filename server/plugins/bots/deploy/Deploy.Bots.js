@@ -17,7 +17,7 @@ function configureDeployment() {
   configured = true;
   Plan.configure({
     shipped: path.join(__dirname, "data", "plans.json"),
-    triggers: require("./triggers/Minigames.Triggers.BotScripts").triggers,
+    triggers: require("./triggers/Minigames.Triggers.Bots").triggers,
   });
   return Plan;
 }

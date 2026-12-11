@@ -12,13 +12,13 @@
 //   setup       setup (an online player's account, as plan rows set up their bots)
 //
 // Who gets it: plans and their triggers, and the admin tools that build, deploy and arm them (::bot
-// and ::bots, the world-admin page and the agent MCP, all through BotScripts' `bot-scripts:control`).
+// and ::bots, the world-admin page and the agent MCP, all through BotScripts' `bots:control`).
 // A script's sdk has no plan (sdk.plan throws there), and no content plugin requires this module:
 // tests enforce both. Deployment lives in plans (their data and triggers) and here, nowhere else.
 //
 // The BotScripts plugin is the host: it logs bots in and out and runs scripts on players
 // (useHost), and hands this module the shipped plans and the triggers there are (configure:
-// plugins/bot-scripts/deploy/). Plans.PlayerSdk is the store and engine behind it.
+// plugins/bots/deploy/). Plans.PlayerSdk is the store and engine behind it.
 
 const Plans = require("./Plans.PlayerSdk");
 const Triggers = require("./Triggers.PlayerSdk");
@@ -41,7 +41,7 @@ function useHost(given) {
 const need = () => host ?? fail("sdk.plan has no host: the BotScripts plugin is not loaded");
 const hostApi = () => host?.api ?? null;
 
-/** The shipped plans' file and the triggers there are (plugins/bot-scripts/deploy). */
+/** The shipped plans' file and the triggers there are (plugins/bots/deploy). */
 function configure({ shipped, triggers = [] } = {}) {
   if (shipped) Plans.useShipped(shipped);
   for (const trigger of triggers) Triggers.registerTrigger(trigger);

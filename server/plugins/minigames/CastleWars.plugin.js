@@ -3,7 +3,7 @@
 /**
  * Castle Wars. The shared match state lives in castlewars/Game.CastleWars.js; each unit file
  * wires one part of the minigame against it. Bots play it as players do: the castle_wars bot
- * script (plugins/bot-scripts) and its fill rule.
+ * script (plugins/bots) and its fill rule.
  */
 
 module.exports = {

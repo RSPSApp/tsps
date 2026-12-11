@@ -6,8 +6,8 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const L = require("../plugins/bot-scripts/interface/Layout.BotsWindow.BotScripts");
-const { makeHandlers, registerBotsWindow, sessions } = require("../plugins/bot-scripts/interface/BotsWindow.BotScripts");
+const L = require("../plugins/bots/interface/Layout.BotsWindow.Bots");
+const { makeHandlers, registerBotsWindow, sessions } = require("../plugins/bots/interface/BotsWindow.Bots");
 
 const K = L.COMPONENT;
 const built = L.buildInterface();

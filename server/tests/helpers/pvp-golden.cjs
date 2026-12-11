@@ -98,7 +98,7 @@ async function play(name) {
   const { AreaManager } = req("dist/game/model/areas/AreaManager");
   const { PrayerHandler } = req("dist/game/content/PrayerHandler");
   const { planSetup, applySetup } = req("plugins/accounts/setup/Setup.AccountSetup");
-  const Effects = req("plugins/bot-scripts/scripts/pvp/PvpEffects.BotScripts");
+  const Effects = req("plugins/bots/bot-scripts/pvp/PvpEffects.BotScripts");
 
   // The clock and the random numbers run from boot, so what the world draws at start-up (a
   // plugin's first event, a timer) is the same every time too.
@@ -125,7 +125,7 @@ async function play(name) {
   // Timers (SecondsTimer) read the monotonic clock: it is the same clock.
   performance.now = () => clock - START_CLOCK;
   // No population: the world is the scenario's.
-  PM.pluginConfigCache = { "BotScripts:allowedActivities": ["developer"] };
+  PM.pluginConfigCache = { "Bots:allowedActivities": ["developer"] };
   const quiet = { log: console.log, info: console.info, warn: console.warn };
   console.log = console.info = console.warn = () => {};
   try {
@@ -191,7 +191,7 @@ async function play(name) {
 
   const usernames = scenario.bots.map(({ at, params }, i) => {
     const event = { action: "deploy", script: "pvp_fighter", params, count: 1, names: [`DevBot${i + 1}`], location: { x: at[0], y: at[1], z: at[2] ?? 0 }, source: "golden" };
-    PM.emitCustomEvent("bot-scripts:control", event);
+    PM.emitCustomEvent("bots:control", event);
     if (event.error) throw new Error(event.error);
     return event.result.spawned[0];
   });
@@ -204,7 +204,7 @@ async function play(name) {
     return player;
   });
 
-  const { pvpRuntime } = req("plugins/bot-scripts/scripts/pvp/PvpFight.BotScripts");
+  const { pvpRuntime } = req("plugins/bots/bot-scripts/pvp/PvpFight.BotScripts");
   const items = (container) => container.getItems()
     .map((item) => (item && item.getId() > 0 ? (item.getAmount() > 1 ? `${item.getId()}x${item.getAmount()}` : `${item.getId()}`) : ""))
     .join(",").replace(/,+$/, "");

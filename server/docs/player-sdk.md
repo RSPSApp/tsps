@@ -2,7 +2,7 @@
 
 > Writing a script? Start with [docs/agents/bot-scripts.md](agents/bot-scripts.md).
 
-Status: **built**. The SDK and the bot script framework (BotScripts) are the server's one bot
+Status: **built**. The SDK and the bot script framework (the `bots` plugin) are the server's one bot
 system: PvP, skilling, the Living World, minigames, companions and stress tests are all bot scripts.
 
 One API for controlling a player, shared by the agent MCP and the server's bots. It
@@ -18,7 +18,7 @@ copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers 
 | **`actions.*`** (the *action layer*) | Whole actions built from the client layer (`walkTo`, `interactLoc`, `openBank`...), each returning `{ success, message }` |
 | **`sdk.server.*`** | Server facts and requests on the same `sdk` object, for scripts (on any player they run on, your own too) and for code the agent MCP runs (`execute_code`, `run_script`, on any player); never a client, the MCP's player tools or a sandboxed run. **One script = one player's brain**: it reads anything but its actions throw on any player but its own (see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Not a numbered layer. Its one account change, `setup(handle, accountSetup)` (the account setup format: skills, items, `ensure`, `remove`, `boosts`, `teleport`, a PvP `kit`...), calls the same account actions the `::commands` and `setup_player` use (`plugins/accounts/setup/Actions.AccountSetup.js`) |
 | **Bot script** | One file that says what a player does; built with `defineBotScript` |
-| **BotScripts** | The plugin (`plugins/bot-scripts`) that hosts bot scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
+| **Bots** | The plugin (`plugins/bots`) that hosts bot scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
 | **Bot** | A player nobody is logged in as, running a bot script |
 
 ## Why
@@ -272,19 +272,19 @@ Without it, sandboxed runs refuse to start; they never fall back to the trusted 
 
 ### One bot framework
 
-**BotScripts** (`plugins/bot-scripts`, on the player SDK in `plugins/player-sdk`) is the server's only bot
+**Bots** (`plugins/bots`, on the player SDK in `plugins/player-sdk`) is the server's only bot
 framework: bots that run bot scripts and nothing else. Everything they do is a client click,
 everything they read comes through the SDK. Beside the scripts it keeps the few rules a bot is
 held to that a player is not: a bot killed in the Wilderness drops its kit only to the real player
-who killed it, with blood money on a PvP world, and nothing otherwise (`DeathLoot.BotScripts.js`),
+who killed it, with blood money on a PvP world, and nothing otherwise (`DeathLoot.Bots.js`),
 and a bot's fired ammunition never lands for players to pick up.
 
-### One system for every BotScripts bot
+### One system for every Bots bot
 
 Every BotScripts bot runs one bot script with parameters, however it came into the world: the
-`"BotScripts:population"` world config at startup, `::bot`, the agent MCP, or Living World. All
-of them are listed and controlled through one place, `plugins/bot-scripts/Control.BotScripts.js`,
-behind the `bot-scripts:control` custom event:
+`"Bots:population"` world config at startup, `::bot`, the agent MCP, or Living World. All
+of them are listed and controlled through one place, `plugins/bots/Control.Bots.js`,
+behind the `bots:control` custom event:
 
 | Action | What it does | MCP tool | In game |
 | --- | --- | --- | --- |
@@ -300,29 +300,29 @@ behind the `bot-scripts:control` custom event:
 | `release` | end a takeover or hold: back to its script | `release_bot` | `::bot release` |
 | `hold` | stop everything and stand still until release | `hold_bot` | `::bot hold` |
 | `remove` | log the bot out | `remove_bot` | `::bot remove`, `removeall` |
-| `removeall` | log every BotScripts bot out | | `::bot removeall` |
+| `removeall` | log every Bots bot out | | `::bot removeall` |
 | `play`, `unplay`, `playing` | a script on any online player (you too), stop it, what runs now | | `::bots` (Me, Scripts) |
 | `plans` | the bot plans, each with what it has deployed | `list_bot_plans` | `::bot plans`, `::bots` |
 | `plan-save`, `plan-delete` | add, replace or delete a plan | `bot_plan` | `::bots` |
 | `plan-preview` | what a deploy would do (rows, bots, where, problems), starting nothing | `bot_plan` (op preview) | `::bots` Plans tab |
 | `plan-deploy`, `plan-stop` | deploy a plan (rows without a location where you stand), stop it | `bot_plan` | `::bot plan deploy <id>`, `::bots` |
 
-The same actions drive the **BotScripts window** (`::bots`, or `::bot` with nothing after it;
-`interface/BotsWindow.BotScripts.js` with its layout in `interface/Layout.BotsWindow.BotScripts.js`). It has
+The same actions drive the **Bots window** (`::bots`, or `::bot` with nothing after it;
+`interface/BotsWindow.Bots.js` with its layout in `interface/Layout.BotsWindow.Bots.js`). It has
 four tabs, each a list on the left and the selected entry's settings on the right:
 
 | Tab | What it shows | What you can do |
 | --- | --- | --- |
-| Bots | every BotScripts bot (a director such as `living_world` with the job it plays now), and you while a script runs on you | change a bot's script or parameters live (a yes/no or choice flips on click, anything else is typed; Reset restores the default), Hold / Release, Log out, All out; Stop for your own script |
+| Bots | every Bots bot (a director such as `living_world` with the job it plays now), and you while a script runs on you | change a bot's script or parameters live (a yes/no or choice flips on click, anything else is typed; Reset restores the default), Hold / Release, Log out, All out; Stop for your own script |
 | Scripts | every bot script with a draft of its parameters | edit the parameters, choose who runs it (new bots where you stand and how many, you, or another player by name), Deploy, Defaults |
 | Plans | every bot plan and what it has deployed | Deploy (rows without a location go where you stand), Stop plan, Delete, Save bots (saves the bots in the game now as a plan) |
 | Me | Auto-skill, after the Living World bots' window: skills, then their jobs nearest first with how far and which way (or the level you still need) | tick a job, pick where (its spot or here) and the pace, Start runs the skilling script on you, Stop |
 
 Running a script on yourself or another real player goes through the `play`, `unplay` and `playing`
-actions: a BotScripts bot is assigned the script, anyone else runs it through the player SDK. The
-world-admin panel's **Bots** section is the bots panel component on BotScripts
+actions: a bots-plugin bot is assigned the script, anyone else runs it through the player SDK. The
+world-admin panel's **Bots** section is the bots panel component on the bots plugin
 (`tools/worldadmin/BotScripts.WorldAdmin.js` answers `/api/bot-scripts` in the shape that component
-reads, asking BotScripts only through `bot-scripts:control`; a script is an activity, and a script's
+reads, asking the bots plugin only through `bots:control`; a script is an activity, and a script's
 `routine` choices are its variants).
 
 **Bot plans** (`sdk.plan`, `player-sdk/plan/`; see [bot-deployment](agents/bot-deployment.md)) are named sets of deployments that start and stop
@@ -331,10 +331,10 @@ rows, each `{ script, count, params, location?, setup?, prefix? }` (bots on a sc
 location they log in where the plan is deployed) or `{ script?, players, params?, setup? }` (online
 players set up and/or running the script). Every login is a plan's: a single script run makes an
 automatic plan (`sdk.plan.run`), and a script itself never gets `sdk.plan`. Every plan is data in one of two
-places: the shipped plans in `plugins/bot-scripts/deploy/data/plans.json` (`living-world`,
+places: the shipped plans in `plugins/bots/deploy/data/plans.json` (`living-world`,
 `varrock-oaks`, `wilderness-pvp`, the minigames' and the rest), and `data/saves/bot-plans.json`, which
 plan-save, plan-delete and arming write (deleting a shipped plan hides it). A deployed plan remembers its bots; plan-stop logs
-those out. `BotScripts:population` can name plans and bot groups to start at startup:
+those out. `Bots:population` can name plans and bot groups to start at startup:
 `["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}]`.
 
 **Director scripts.** A script with `next` in place of `tasks`, `run` or `tick` plays other scripts
@@ -346,7 +346,7 @@ director can also choose who logs in (`accounts({ count, params, at })`: a name,
 place per bot), act each turn (`turn`) and keep what a bot has before it logs out (`leave`). Outside
 a host (a script played on a player) a director's picks run one after another in the SDK's runtime.
 
-A bot's turn, each game tick (`Host.BotScripts.js`): its walking (a pending move, a ditch crossed
+A bot's turn, each game tick (`Host.Bots.js`): its walking (a pending move, a ditch crossed
 with the Cross click), its support (eating when hit, boosts, retreat: the PvP engine's), then its
 script. A bot spawns on the nearest open tile to where it was asked for, with its account setup and
 any script `prepare`/`enter` hooks (the PvP bots draw their profile and put their kit on there).
@@ -401,7 +401,7 @@ Each script is its own plugin file, so it is enabled, disabled, reloaded and mar
 `members: true` (rule 6) like any other content:
 
 ```
-server/plugins/bot-scripts/scripts/
+server/plugins/bots/bot-scripts/
   OakChopper.plugin.js
   VarrockGuardTrainer.plugin.js
   EdgevillePker.plugin.js
@@ -497,7 +497,7 @@ The skilling routines are the `skilling` script's own data (below).
 ## PvP bots
 
 The PvP bots are a bot script, `pvp_fighter`
-(`plugins/bot-scripts/scripts/PvpFighterScript.plugin.js`), deployed and controlled like any other:
+(`plugins/bots/bot-scripts/PvpFighterScript.plugin.js`), deployed and controlled like any other:
 `::bot pvp_fighter`, `bot_script`, `set_bot_routine`, `set_bot_params`, a startup group.
 
 | Parameter | Choices | |
@@ -522,7 +522,7 @@ free-to-play, profiles, fights per hour; how many bots stand in one is a plan ro
 roamers draw from every members kit, minigames by their tier's band. A kit may limit itself to
 some profiles (`minimumProfileIds`).
 
-**How it plays.** The decision code is the PvP engine (`plugins/bot-scripts/scripts/pvp/`): target
+**How it plays.** The decision code is the PvP engine (`plugins/bots/bot-scripts/pvp/`): target
 selection, timing, specs, freeze and kite, prayer review, food, loadouts, the reactions to a kill
 (avenge a killed bot, jump the next target, restock) and the fight chatter. One turn of it is
 `pvpTurn` (`scripts/pvp/PvpFight.BotScripts.js`), which the script's `tick` calls.
@@ -568,7 +568,7 @@ twice from the same start with the same random numbers, once as the old direct c
 
 The `skilling` script plays a skilling routine (`scripts/skilling/data/skilling-routines.json`: chop and bank, mine and smelt, fish and cook, sell at a general
 store), `::bot skilling routine oak_trees pace human`. Its steps are in
-`plugins/bot-scripts/scripts/skilling/`, held to the same rule as the PvP engine: SDK only, and
+`plugins/bots/bot-scripts/skilling/`, held to the same rule as the PvP engine: SDK only, and
 actions are clicks.
 
 - **Gather** (`InteractObject`): the tree's or rock's option (`sendInteractLoc`, "Chop down",
@@ -618,14 +618,14 @@ commands.
 | `sailing` | boards its raft at The Pandemonium, sails to a raised shipwreck its level allows, salvages it with its hook | `range`, `xp` |
 | `nex_teammate` | waits in the Ancient Prison for `owner`, follows them in and fights Nex (phase prayers, the called mage first); `::bot nex [count]` logs up to four in | `owner`, `role` |
 | `pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter`, `soul_wars`, `pest_control` and `castle_wars`
-(`plugins/bot-scripts/scripts/minigames/`, registered by `MinigameScripts.plugin.js`) are
+(`plugins/bots/bot-scripts/minigames/`, registered by `MinigameScripts.plugin.js`) are
 bot scripts like any other: visible in `::bots`, the panel and the MCP, deployable and stoppable.
 Each one plays its minigame the way a player does: it walks to the lobby, clicks the game's own
 NPCs, objects and portals to enter, reads what the client shows (varbits, widgets, chat, nearby
 NPCs/objects/ground items, worn items) and clicks. The minigames know nothing about bots: no
 bot checks, no `<game>:bot-turn` hook, no bot-only countdowns or exemptions. Keeping a game
 populated is a plan's business, never the script's: each game has a default plan whose trigger
-(`plugins/bot-scripts/deploy/triggers/`, run by `sdk.plan`) logs bots in while a real player waits once the plan is armed,
+(`plugins/bots/deploy/triggers/`, run by `sdk.plan`) logs bots in while a real player waits once the plan is armed,
 asking that player first if the plan says so ([bot-scripts guide](agents/bot-scripts.md#plans-and-triggers-when-bots-come)).
 The join choice is a param (Castle Wars `team`, Pest Control `lander`, LMS `mode`). Their bots wear no cape, and Castle Wars
 bots no head item, so the team hood and cloak fit.
@@ -635,7 +635,7 @@ bots no head item, so the team hood and cloak fit.
 A bot plan is a saved list of rows; a row is a script with parameters on either N new bots
 (`count`, `location`) or players already online (`players`). The agent MCP's
 `bot_script { op: "run" }` is the same thing as an automatic plan: both go through `sdk.plan`, whose
-host assigns the script to a BotScripts bot and runs it through the player SDK on anyone else.
+host assigns the script to a bots-plugin bot and runs it through the player SDK on anyone else.
 Stopping a plan logs its new bots out and ends the script on its players. What the MCP adds is
 intervention on top: `execute_code` takes a bot over, `set_bot_params` changes the running
 script, `stop_execution` ends it.

@@ -105,11 +105,11 @@ test("account setup (bot_script run with setup, sdk.plan.setup) works on any onl
   const s = await scenario(t, { at: [3222, 3218] });
   const { core, player } = s;
   const event = { action: "setup", username: player.getUsername(), setup: { location: [3210, 3424, 0], inventory: ["Bronze axe"] } };
-  core.PluginManager.emitCustomEvent("bot-scripts:control", event);
+  core.PluginManager.emitCustomEvent("bots:control", event);
   assert.equal(event.error, undefined);
   assert.match(event.result.applied, /1 inventory items.*location 3210,3424,0/);
   const missing = { action: "setup", username: "nobody-here", setup: {} };
-  core.PluginManager.emitCustomEvent("bot-scripts:control", missing);
+  core.PluginManager.emitCustomEvent("bots:control", missing);
   assert.match(missing.error, /No player named nobody-here/);
 });
 

@@ -16,7 +16,7 @@ module.exports = {
     },
   },
   // Points re-registers the "BOUNTY HUNTER POINTS" shop currency on varp bh_2023_points.
-  // Bots play it as players do: the bounty_hunter bot script (plugins/bot-scripts).
+  // Bots play it as players do: the bounty_hunter bot script (plugins/bots).
   dependsOn: ["Shopkeepers"],
   register(api) {
     const bh = require("./bountyhunter/State.BountyHunter");

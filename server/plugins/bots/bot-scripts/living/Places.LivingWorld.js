@@ -41,7 +41,7 @@ function npcPlace(name, from) {
   if (!name) return null;
   try {
     const at = from ? { x: from[0], y: from[1], z: from[2] } : { x: 3222, y: 3218, z: 0 };
-    const [near] = require("../../player-sdk/Server.PlayerSdk").worldServer().npcClusters("names", [name.toLowerCase()], at);
+    const [near] = require("../../../player-sdk/Server.PlayerSdk").worldServer().npcClusters("names", [name.toLowerCase()], at);
     return near ? [near.x, near.y, near.z] : null;
   } catch {
     return null; // no world loaded (the rules' tests): the job plays on paper

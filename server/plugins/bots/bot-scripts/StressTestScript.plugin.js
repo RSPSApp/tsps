@@ -2,7 +2,7 @@
 
 // Bot script: load for the player-update code. A bot in a PvP kit that now and then steps about
 // near where it logged in, says something and plays an emote; nothing else. The server's
-// `--stressTest[=count]` flag logs `count` of them in at the Grand Exchange (BotScripts.plugin).
+// `--stressTest[=count]` flag logs `count` of them in at the Grand Exchange (Bots.plugin).
 
 
 const LINES = [

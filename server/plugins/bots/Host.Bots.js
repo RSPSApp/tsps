@@ -1,6 +1,6 @@
 "use strict";
 
-// The BotScripts host: the bots it has logged in, each running one bot script, and their turn every
+// The bots host: the bots it has logged in, each running one bot script, and their turn every
 // game tick. A bot's turn, in the order the game's players get theirs:
 //
 //   1. its walking (scripts/movement): the pending movement request, a ditch crossing;
@@ -13,17 +13,17 @@
 //
 // Scripts run through the player SDK's runtime (ScriptRuntime.scriptAction): a script that fails
 // starts again after a back-off, its status and parameters are kept on the bot, and a run started
-// on the bot from outside (the MCP) holds its script meanwhile (Control.BotScripts).
+// on the bot from outside (the MCP) holds its script meanwhile (Control.Bots).
 
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
 const { BotServer, worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require("../player-sdk/Server.PlayerSdk");
 const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
-const { createInitialState, clearAllBehaviorStates } = require("./scripts/BotState.BotScripts");
-const { createPvpRuntime, startPvpWorld } = require("./scripts/pvp/PvpRuntime.BotScripts");
-const { walkTurn } = require("./scripts/movement/Walking.BotScripts");
-const { spawnBot, isScriptedBot } = require("./Spawn.BotScripts");
+const { createInitialState, clearAllBehaviorStates } = require("./bot-scripts/BotState.BotScripts");
+const { createPvpRuntime, startPvpWorld } = require("./bot-scripts/pvp/PvpRuntime.BotScripts");
+const { walkTurn } = require("./bot-scripts/movement/Walking.BotScripts");
+const { spawnBot, isScriptedBot } = require("./Spawn.Bots");
 const { applySetup, planSetup } = require("../accounts/setup/Setup.AccountSetup");
-const { kitAccountSetup } = require("./scripts/pvp/PvpLoadoutPolicy.BotScripts");
+const { kitAccountSetup } = require("./bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
 
 /** The bots' mode names (state.mode), as the PvP engine reads them. */
 const BEHAVIOR_MODE = Object.freeze({ ROAMING: "roaming", PVP: "pvp" });
@@ -143,9 +143,9 @@ function directNext(entry, nowMs) {
   entry.playing = { script: child.id, params, label: pick.label ?? child.name, since: nowMs, until: nowMs + (pick.forMs ?? Infinity) };
 }
 
-// The world's say over which bots may log in: the "BotScripts:allowedActivities" world config
+// The world's say over which bots may log in: the "Bots:allowedActivities" world config
 // (docs/world-configuration.md).
-const ALLOWED_ACTIVITIES_CONFIG = "BotScripts:allowedActivities";
+const ALLOWED_ACTIVITIES_CONFIG = "Bots:allowedActivities";
 
 /** Throws unless the world lets bots log in for `activity` (a minigame's id, "world" or "developer"). */
 function checkActivityAllowed(activity) {
@@ -278,7 +278,7 @@ function entryOf(username) {
   const key = String(username ?? "").toLowerCase();
   const entry = host.entries.get(username) ??
     entryList().find(({ player }) => player.getUsername?.().toLowerCase() === key || player.getDisplayName?.().toLowerCase() === key);
-  if (!entry) throw new Error(`No BotScripts bot named ${username}`);
+  if (!entry) throw new Error(`No bot named ${username}`);
   return entry;
 }
 
@@ -359,7 +359,7 @@ function tickAll() {
   walkRunners(nowMs);
 }
 
-/** A BotScripts bot left the game (a logout from elsewhere, a kick): forget it. */
+/** A bot left the game (a logout from elsewhere, a kick): forget it. */
 function onLogout({ player }) {
   if (!isScriptedBot(player)) return;
   const entry = host.entries.get(player.getUsername());

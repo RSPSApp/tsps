@@ -6,7 +6,7 @@ Server.installProductionPathResolver();
 const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
 const { Skill } = require('../dist/game/model/Skill');
 const { CombatType } = require('../dist/game/content/combat/CombatType');
-const Chatter = require('../plugins/bot-scripts/scripts/pvp/PvpChatter.BotScripts');
+const Chatter = require('../plugins/bots/bot-scripts/pvp/PvpChatter.BotScripts');
 const { asTurn } = require('../plugins/player-sdk/Turn.PlayerSdk');
 
 test('getRandomLine selects from the requested category, including every RNG fallback', t => {
@@ -603,7 +603,7 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const { Player } = require('../dist/game/entity/impl/player/Player');
     const { Location } = require('../dist/game/model/Location');
     const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
-    const { AvengeOpponentPolicy } = require('../plugins/bot-scripts/scripts/pvp/AvengeOpponentPolicy.BotScripts');
+    const { AvengeOpponentPolicy } = require('../plugins/bots/bot-scripts/pvp/AvengeOpponentPolicy.BotScripts');
     const player = (username, bot = false, x = 3200) => {
       const who = new Player(null, new Location(x, 3600, 0));
       who.setUsername(username); who.setPlayerBot(bot); who.setRegistered(true);
@@ -635,7 +635,7 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     // player's brain).
     assert.equal(engage.mock.callCount(), 0, 'nothing happens outside the bot\'s turn');
     const { playerServer } = require('../plugins/player-sdk/Server.PlayerSdk');
-    const { runOwnTurn } = require('../plugins/bot-scripts/scripts/BotState.BotScripts');
+    const { runOwnTurn } = require('../plugins/bots/bot-scripts/BotState.BotScripts');
     asTurn(playerServer(bot), () => runOwnTurn(state, 1000));
     assert.equal(engage.mock.callCount(), 1, 'the same human contribution still triggers the reaction');
     const { BotServer } = require('../plugins/player-sdk/Server.PlayerSdk');

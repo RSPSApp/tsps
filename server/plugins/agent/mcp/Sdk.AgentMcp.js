@@ -63,7 +63,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_scripts",
-    "The bot scripts plugins register (plugins/bot-scripts/scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script. Helper scripts marked hidden are left out unless includeHidden is set (they still run by id).",
+    "The bot scripts plugins register (plugins/bots/bot-scripts): id, name, description and parameters with their types and defaults. Run one with run_script; combine several with the combo script. Helper scripts marked hidden are left out unless includeHidden is set (they still run by id).",
     { includeHidden: z.boolean().default(false) },
     async ({ includeHidden }) => {
       const event = { all: includeHidden };
@@ -91,10 +91,10 @@ module.exports = function registerSdkTools(ctx, { emit }) {
   );
 
   // Every BotScripts bot, however it was deployed (startup, ::bot, here, Living World), through
-  // the BotScripts plugin's one control surface (plugins/bot-scripts/Control.BotScripts.js).
+  // the BotScripts plugin's one control surface (plugins/bots/Control.Bots.js).
   const control = (action, args = {}) => {
     const event = { action, ...args };
-    emit("bot-scripts:control", event);
+    emit("bots:control", event);
     if (event.error) throw new Error(event.error);
     if (event.result === undefined) throw new Error("The BotScripts plugin is not loaded");
     return event.result;
@@ -130,7 +130,8 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       location: tile.optional().describe("run: where new bots log in; arm: where, if the trigger's plan gives no place"),
       players: z.array(z.string()).max(100).optional().describe("run: online players who run it (or are set up) instead of new bots"),
       names: z.array(z.string()).optional().describe("run: usernames for new bots, in order; generated when left out"),
-      setup: accountSetup.optional().describe("run: the account setup applied first"),
+      setup: z.union([accountSetup, z.literal("default"), z.array(z.union([accountSetup, z.literal("default")]))]).optional()
+        .describe("run: the account setup applied first. New bots always get the script's default plan (default-<script>) before it; players only when you say \"default\" (or [\"default\", {...}])"),
       trigger: z.string().optional().describe("arm: the trigger (op triggers lists them; default: the first)"),
       ask: z.boolean().optional().describe("arm: ask the waiting player \"Fill the game up with bots?\" first"),
     },

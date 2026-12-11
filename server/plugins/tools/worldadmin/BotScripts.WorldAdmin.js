@@ -1,8 +1,8 @@
 "use strict";
 
 // The Bots section's API. The section is the legacy Bots panel's own component (panel.js,
-// `botsPanel`), pointed at the BotScripts framework (plugins/bot-scripts): this file answers in the
-// shape that component reads, and asks BotScripts only through its `bot-scripts:control` custom
+// `botsPanel`), pointed at the BotScripts framework (plugins/bots): this file answers in the
+// shape that component reads, and asks BotScripts only through its `bots:control` custom
 // event, so either plugin can be off. A script is an "activity"; a script with a `routine`
 // choice (skilling) is one activity per choice, grouped under the script, as a routine family.
 //
@@ -45,7 +45,7 @@ const watching = new Map(); // viewer (lower case) -> { bot, target, viewer }
 
 function control(api, action, args = {}) {
   const event = { ...args, action };
-  api.emitCustomEvent("bot-scripts:control", event);
+  api.emitCustomEvent("bots:control", event);
   if (event.error) throw new HttpError(400, event.error);
   if (event.result === undefined) throw new HttpError(503, "The BotScripts plugin is not running.");
   return event.result;

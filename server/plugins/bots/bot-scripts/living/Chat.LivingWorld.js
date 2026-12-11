@@ -5,7 +5,7 @@
 // "gz" from those around, a greeting when they log in. Said with the client's public-chat message
 // (sdk.server.client(bot).say), as a player types it.
 
-const { worldServer } = require("../../player-sdk/Server.PlayerSdk");
+const { worldServer } = require("../../../player-sdk/Server.PlayerSdk");
 const D = require("./Data.LivingWorld");
 const { distance } = require("./Places.LivingWorld");
 

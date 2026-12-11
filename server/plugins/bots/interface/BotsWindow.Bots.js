@@ -1,6 +1,6 @@
 "use strict";
 
-// ::bots: the BotScripts control window (layout: Layout.BotsWindow.BotScripts.js). Four tabs:
+// ::bots: the BotScripts control window (layout: Layout.BotsWindow.Bots.js). Four tabs:
 //
 //   Bots      every BotScripts bot (Living World accounts too, with the job they play now), and
 //             you when a script runs on you: a bot's script and its
@@ -23,14 +23,14 @@
 //             (nearest first, with how far and which way), where to do it and at what pace, Start.
 //             It runs the skilling script on you; Stop ends it.
 //
-// The window only asks BotScripts' control surface (Control.BotScripts actions); everything it
+// The window only asks BotScripts' control surface (Control.Bots actions); everything it
 // shows is text or a pre-built variant shown or hidden. Each player's state lives in a WeakMap,
 // every click is checked against the open window, and a typed answer is only taken for the
 // prompt that asked it.
 
 const path = require("node:path");
 const fs = require("node:fs");
-const L = require("./Layout.BotsWindow.BotScripts");
+const L = require("./Layout.BotsWindow.Bots");
 
 const { GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, COMPONENT: K, TAB, TABS, ROW, FIELD, PAGE_BUTTONS, FONT, uid, fit } = L;
 

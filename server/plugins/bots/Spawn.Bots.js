@@ -1,10 +1,10 @@
 "use strict";
 
-// Logs a BotScripts bot into the world: a player with a session that has no client, its save
+// Logs a bot into the world: a player with a session that has no client, its save
 // loaded when it has one, a random look when it has none. Everything goes through api.core.
 
-/** The player attribute that marks a BotScripts bot (the old bots plugin never sets it). */
-const SCRIPT_BOT_ATTRIBUTE = "bot-scripts:bot";
+/** The player attribute that marks a bot (the old bots plugin never sets it). */
+const SCRIPT_BOT_ATTRIBUTE = "bots:bot";
 /** The core's own attribute (World, PlayerPersistence): a player whose save is never written. */
 const SKIP_PERSISTENCE_ATTRIBUTE = "bot-skip-persistence";
 
@@ -68,7 +68,7 @@ function spawnBot(core, username, at, { persistent = true } = {}) {
         loaded = true;
       }
     } catch (error) {
-      console.error(`[BotScripts] could not load ${username}'s save`, error);
+      console.error(`[Bots] could not load ${username}'s save`, error);
     }
   }
   // A bot with no save starts every persisted attribute at its default, as a new account does.
@@ -87,7 +87,7 @@ function spawnBot(core, username, at, { persistent = true } = {}) {
   return bot;
 }
 
-/** Whether a player is a BotScripts bot. */
+/** Whether a player is a bot. */
 function isScriptedBot(player) {
   return player?.isPlayerBot?.() === true && player.getAttribute?.(SCRIPT_BOT_ATTRIBUTE) === true;
 }

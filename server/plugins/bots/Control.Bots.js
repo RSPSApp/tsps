@@ -1,8 +1,8 @@
 "use strict";
 
-// One control surface for every BotScripts bot, however it came into the world: a startup
+// One control surface for every bot, however it came into the world: a startup
 // population, ::bot, the agent MCP or Living World. Everyone asks through the
-// `bot-scripts:control` custom event, `{ action, ...arguments }` in, `result` or `error` filled in:
+// `bots:control` custom event, `{ action, ...arguments }` in, `result` or `error` filled in:
 //
 //   list                       every bot with its script, parameters, run and state
 //   scripts                    the scripts bots can run, with their parameters
@@ -15,7 +15,7 @@
 //   release   username                             end a takeover, back to its script
 //   hold      username                             stop everything, stand still until release
 //   remove    username                             log the bot out
-//   removeall                                      log every BotScripts bot out
+//   removeall                                      log every bot out
 //   play      username, script, params           a script on any online player (yourself too); a bot's own script changes
 //   unplay    username                             stop what play started (a bot holds still)
 //   playing   username                             what is running on a player now
@@ -46,12 +46,12 @@
 // run_script) holds the script while it runs and resumes it when the run ends,
 // unless the run was started with then="hold". Interjections run beside and hold nothing.
 
-const Host = require("./Host.BotScripts");
+const Host = require("./Host.Bots");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
 const { applySetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
-const Plan = require("./deploy/Deploy.BotScripts").configureDeployment();
-const { registerBotsWindow } = require("./interface/BotsWindow.BotScripts");
-const { listRoutines } = require("./scripts/skilling/Routine.BotScripts");
+const Plan = require("./deploy/Deploy.Bots").configureDeployment();
+const { registerBotsWindow } = require("./interface/BotsWindow.Bots");
+const { listRoutines } = require("./bot-scripts/skilling/Routine.BotScripts");
 
 let openWindow = null;
 
@@ -234,7 +234,7 @@ const actions = {
 };
 
 /**
- * A script on any online player: a BotScripts bot is assigned it (its script from now on); anyone
+ * A script on any online player: a bot is assigned it (its script from now on); anyone
  * else, a real player too, runs it through the player SDK until it ends or is stopped.
  */
 function play({ username, script, params = {}, origin = "control" }) {
@@ -310,7 +310,7 @@ function runs(name, script) {
   return event.status?.main?.status === "running" && event.status.main.name === script;
 }
 
-// BotScripts is sdk.plan's host: it logs bots in and out and runs scripts on players.
+// The bots plugin is sdk.plan's host: it logs bots in and out and runs scripts on players.
 Plan.useHost({
   deployBots: hostDeploy,
   removeBot: (name) => Host.remove(name),
@@ -357,7 +357,7 @@ const botName = (word) => String(word ?? "").replace(/_/g, " ");
 const summary = (bot) => `${bot.name}: ${bot.applied ? `set up ${bot.applied}; ` : ""}${bot.state}, ${bot.script.id} ${JSON.stringify(bot.script.params)}`;
 
 /**
- * ::bot, ::bots                             the BotScripts window: bots, scripts, plans, Auto-skill (Me)
+ * ::bot, ::bots                             the bots window: bots, scripts, plans, Auto-skill (Me)
  * ::bot help                                these commands
  * ::bot <script> [count] [name value ...]   log bots in here on a script
  * ::bot recruit [kit <id>]                  a companion in a PvP kit that follows you (follow_player)
@@ -381,7 +381,7 @@ function command({ player, parts = [] }) {
         break;
       case "list": {
         const bots = list();
-        say(player, bots.length ? `${bots.length} BotScripts: ${bots.map((bot) => `${bot.name} (${bot.script.id})`).join(", ")}` : "No BotScripts bots");
+        say(player, bots.length ? `${bots.length} bots: ${bots.map((bot) => `${bot.name} (${bot.script.id})`).join(", ")}` : "No bots");
         break;
       }
       case "scripts":
@@ -472,7 +472,7 @@ function command({ player, parts = [] }) {
 
 function registerControl(pluginApi) {
   api = pluginApi;
-  api.onCustomEvent("bot-scripts:control", answer);
+  api.onCustomEvent("bots:control", answer);
   api.onCustomEvent("sdk:run-started", onRunStarted);
   openWindow = registerBotsWindow(api, (action, args = {}) => {
     const run = actions[action];
@@ -489,9 +489,9 @@ function registerControl(pluginApi) {
     api.registerCommand("bots", ({ player }) => {
       openWindow(player);
       return true;
-    }, api.core.PlayerRights.ADMINISTRATOR, "BotScripts window: bots, scripts, plans and Auto-skill for you");
+    }, api.core.PlayerRights.ADMINISTRATOR, "the bots window: bots, scripts, plans and Auto-skill for you");
   }
-  api.registerCommand("bot", command, api.core.PlayerRights.ADMINISTRATOR, "BotScripts: log in and control bots that run bot scripts");
+  api.registerCommand("bot", command, api.core.PlayerRights.ADMINISTRATOR, "Bots: log in and control bots that run bot scripts");
 }
 
 module.exports = { registerControl, startKeeper, answer, actions, parseCommandParams, describe, triggerDeps: Plan.triggerDeps };

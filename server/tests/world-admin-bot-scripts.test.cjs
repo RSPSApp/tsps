@@ -1,6 +1,6 @@
 // The world-admin Bots section is the legacy bot panel's component on the BotScripts framework:
 // /api/bot-scripts answers in the shape that component reads, asking BotScripts only through
-// bot-scripts:control.
+// bots:control.
 // Run: node --test tests/world-admin-bot-scripts.test.cjs
 
 const assert = require("node:assert/strict");
@@ -12,7 +12,7 @@ const { scriptBotRoutes } = require("../plugins/tools/worldadmin/BotScripts.Worl
 
 const worldAdmin = path.join(__dirname, "../plugins/tools/worldadmin");
 
-/** A fake BotScripts behind bot-scripts:control: two bots, two scripts, one plan. */
+/** A fake BotScripts behind bots:control: two bots, two scripts, one plan. */
 function fake() {
   const calls = [];
   const state = {
@@ -57,7 +57,7 @@ function fake() {
   };
   const api = {
     emitCustomEvent(name, event) {
-      if (name !== "bot-scripts:control") return;
+      if (name !== "bots:control") return;
       calls.push(event);
       const action = results[event.action];
       if (!action) event.error = `No action ${event.action}`;
@@ -200,7 +200,7 @@ test("overview, run on bots or players, plans saved, previewed, run on players a
     removeall: () => ({ removed: ["sb1", "sb2"] }),
   };
   const base = api.emitCustomEvent;
-  api.emitCustomEvent = (name, event) => (extra[event?.action] && name === "bot-scripts:control" ? (calls.push(event), (event.result = extra[event.action](event))) : base(name, event));
+  api.emitCustomEvent = (name, event) => (extra[event?.action] && name === "bots:control" ? (calls.push(event), (event.result = extra[event.action](event))) : base(name, event));
   api.core = { World: { getPlayers: () => [{ getUsername: () => "Ann", getDisplayName: () => "Ann", isPlayerBot: () => false }, { getUsername: () => "sb1", isPlayerBot: () => true }] } };
 
   const overview = (await request(api, "GET", "/api/bot-scripts/overview")).body;

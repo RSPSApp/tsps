@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/scenario-bot-scripts.test.cjs
 //
-// Scenario tests (tests/helpers/scenario.cjs): the bot scripts in plugins/bot-scripts/scripts played in
+// Scenario tests (tests/helpers/scenario.cjs): the bot scripts in plugins/bots/bot-scripts played in
 // a real headless world, judged by what the player ends up with, not by what the code calls.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");

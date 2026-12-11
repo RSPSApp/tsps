@@ -10,7 +10,7 @@
 // - its game over (back at the outpost), it ends, or boards again with `again`.
 // `lander` is the lander (its team for the game) it boards.
 // When bots log in for a game is a plan's business, never this script's: the pest-control plan and its
-// trigger (pest-control-landers, deploy/triggers/Minigames.Triggers.BotScripts). The same script runs on your own player.
+// trigger (pest-control-landers, deploy/triggers/Minigames.Triggers.Bots). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
 

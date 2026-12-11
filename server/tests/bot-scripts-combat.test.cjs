@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
-const { script: raw } = require('../plugins/bot-scripts/scripts/CombatScript.plugin.js');
+const { script: raw } = require('../plugins/bots/bot-scripts/CombatScript.plugin.js');
 
 const script = Scripts.defineBotScript(raw);
 const task = (name) => script.tasks.find((entry) => entry.name === name);
@@ -87,12 +87,12 @@ test('it trains the lowest melee skill with the matching attack style', async ()
 });
 
 test('the script reads only through the SDK', () => {
-  const source = require('node:fs').readFileSync(require.resolve('../plugins/bot-scripts/scripts/CombatScript.plugin.js'), 'utf8');
+  const source = require('node:fs').readFileSync(require.resolve('../plugins/bots/bot-scripts/CombatScript.plugin.js'), 'utf8');
   assert.doesNotMatch(source, /require\((?!["']\.\.?\/)/);
 });
 
 test('every number parameter of the combat, Slayer, boss, quest, make and exchange scripts is a whole number a caller can give', () => {
-  const dir = '../plugins/bot-scripts/scripts/';
+  const dir = '../plugins/bots/bot-scripts/';
   for (const file of ['CombatScript', 'SlayerScript', 'BossScript', 'QuestScript', 'MakeScript', 'GeLifeScript']) {
     const def = Scripts.defineBotScript(require(`${dir}${file}.plugin.js`).script);
     for (const [name, spec] of Object.entries(def.params)) {
@@ -106,7 +106,7 @@ test('every number parameter of the combat, Slayer, boss, quest, make and exchan
 test('a deployed trainer starts with gear for its style and food (its default plan); a magic trainer casts', async () => {
   // The setup is a plan's: the shipped default-train_combat plan, resolved against the style.
   const Plan = require('../plugins/player-sdk/plan/Plan.PlayerSdk');
-  Plan.configure({ shipped: require('node:path').join(__dirname, '../plugins/bot-scripts/deploy/data/plans.json') });
+  Plan.configure({ shipped: require('node:path').join(__dirname, '../plugins/bots/deploy/data/plans.json') });
   Plan.useHost({ scripts: () => new Map([[script.id, script]]) });
   assert.equal(script.setup, undefined, 'a script has no setup of its own');
   const setup = (style) => {

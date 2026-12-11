@@ -73,7 +73,7 @@ test("as a routine's Brain action, a tick script turns on every update; fixed pa
   const seen = [];
   const s = script({ tick: (ctx) => { seen.push([ctx.turn, ctx.params.stopAt]); return undefined; } });
   const action = scriptAction(s, createSdk, { params: { stopAt: 9 } });
-  const attributes = new Map([["bot-scripts:params", { stopAt: 1 }]]);
+  const attributes = new Map([["bots:params", { stopAt: 1 }]]);
   const player = {
     getUsername: () => `routine${n}`, getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getLocation: () => ({ getX: () => 1, getY: () => 1, getZ: () => 0 }), getInventory: () => ({ getItems: () => [] }),

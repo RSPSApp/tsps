@@ -6,7 +6,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { gameData } = require("../../player-sdk/Data.PlayerSdk");
+const { gameData } = require("../../../player-sdk/Data.PlayerSdk");
 
 const DATA = path.join(__dirname, "data");
 

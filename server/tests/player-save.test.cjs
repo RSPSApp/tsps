@@ -288,7 +288,7 @@ test("a new account, with no save to load, starts every persisted attribute at i
 
 test("a new bot, with no save to load, starts every persisted attribute at its default too", (t) => {
   const { GameConstants } = require("../dist/game/GameConstants");
-  const { spawnBot } = require("../plugins/bot-scripts/Spawn.BotScripts");
+  const { spawnBot } = require("../plugins/bots/Spawn.Bots");
   const { PluginManager } = require("../dist/plugins/PluginManager");
   PlayerSave.persistAttribute("test:bot-kills", 0);
   const queue = [];

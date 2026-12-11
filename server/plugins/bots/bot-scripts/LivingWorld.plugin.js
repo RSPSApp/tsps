@@ -22,11 +22,11 @@
 // It reads the game through the player SDK's server view alone and uses nothing of the core API.
 
 const path = require("node:path");
-const D = require("./Data.LivingWorld");
-const Roster = require("./Roster.LivingWorld");
-const World = require("./World.LivingWorld");
-const { place } = require("./Places.LivingWorld");
-const { createChat } = require("./Chat.LivingWorld");
+const D = require("./living/Data.LivingWorld");
+const Roster = require("./living/Roster.LivingWorld");
+const World = require("./living/World.LivingWorld");
+const { place } = require("./living/Places.LivingWorld");
+const { createChat } = require("./living/Chat.LivingWorld");
 const { worldServer, turnServer } = require("../../player-sdk/Server.PlayerSdk");
 
 const PERSONAS = Object.keys(Roster.PERSONAS);
@@ -249,7 +249,7 @@ function registerScript(event) {
 module.exports = {
   name: "LivingWorld",
   description: "Living World accounts as BotScripts bots: the living_world bot script.",
-  dependsOn: ["BotScripts"],
+  dependsOn: ["Bots"],
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);
     api.onServerShutdown?.(() => saveRoster(true));

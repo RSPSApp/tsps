@@ -29,7 +29,7 @@ module.exports = function registerSessionTools(ctx) {
       let applied;
       if (setup) {
         const event = { action: "setup", username: p.getUsername(), setup };
-        core.PluginManager.emitCustomEvent("bot-scripts:control", event);
+        core.PluginManager.emitCustomEvent("bots:control", event);
         if (event.error) throw new Error(`Logged in, but the setup was refused: ${event.error}`);
         applied = event.result?.applied;
         if (setup.location) await sleepTicks(1);

@@ -12,7 +12,7 @@
  * - Rewards: the Nomad's Zeal shop (experience, imbues and the other rewards);
  * - Tutorial: the Nomad's demonstration, needed before a first game;
  * - Scoreboard: the lobby scoreboard's personal and global statistics.
- * Bots play it as players do: the soul_wars bot script (plugins/bot-scripts) and its fill rule.
+ * Bots play it as players do: the soul_wars bot script (plugins/bots) and its fill rule.
  */
 const Common = require("./soulwars/Common.SoulWars");
 const Lobby = require("./soulwars/Lobby.SoulWars");

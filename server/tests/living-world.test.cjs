@@ -1,4 +1,4 @@
-// The Living World on BotScripts (plugins/bot-scripts/living): its roster, its background
+// The Living World on BotScripts (plugins/bots/bot-scripts/living): its roster, its background
 // simulation, where its jobs are and how they are played live, and that it is built on the player
 // SDK alone. Run after `yarn build`: node --test tests/living-world.test.cjs
 
@@ -11,11 +11,14 @@ const path = require("node:path");
 const SERVER = path.join(__dirname, "..");
 require("./helpers/sdk-core.cjs"); // the build's core API, bound for the SDK as PlayerSdk does
 
-const LIVING = path.join(SERVER, "plugins", "bot-scripts", "living");
-const D = require("../plugins/bot-scripts/living/Data.LivingWorld");
-const Roster = require("../plugins/bot-scripts/living/Roster.LivingWorld");
-const W = require("../plugins/bot-scripts/living/World.LivingWorld");
-const { place } = require("../plugins/bot-scripts/living/Places.LivingWorld");
+const LIVING = path.join(SERVER, "plugins", "bots", "bot-scripts", "living");
+const PLUGIN = path.join(SERVER, "plugins", "bots", "bot-scripts", "LivingWorld.plugin.js");
+/** Its files: the folder and the plugin file beside the other scripts. */
+const livingFiles = () => [...fs.readdirSync(LIVING).filter((name) => name.endsWith(".js")).map((name) => path.join(LIVING, name)), PLUGIN];
+const D = require("../plugins/bots/bot-scripts/living/Data.LivingWorld");
+const Roster = require("../plugins/bots/bot-scripts/living/Roster.LivingWorld");
+const W = require("../plugins/bots/bot-scripts/living/World.LivingWorld");
+const { place } = require("../plugins/bots/bot-scripts/living/Places.LivingWorld");
 
 before(async () => {
   const log = console.log;
@@ -42,12 +45,13 @@ const worldOf = (bots) => W.createWorld({ roster: { bots }, place });
 
 test("the Living World requires only itself, the player SDK and Node built-ins", () => {
   const offenders = [];
-  for (const name of fs.readdirSync(LIVING).filter((file) => file.endsWith(".js"))) {
-    const source = fs.readFileSync(path.join(LIVING, name), "utf8");
+  for (const file of livingFiles()) {
+    const name = path.basename(file);
+    const source = fs.readFileSync(file, "utf8");
     for (const [, spec] of source.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g)) {
       if (spec.startsWith("node:")) continue;
-      const target = path.resolve(LIVING, spec);
-      const allowed = [LIVING, path.join(SERVER, "plugins", "player-sdk")].some((root) => target === root || target.startsWith(root + path.sep));
+      const target = path.resolve(path.dirname(file), spec);
+      const allowed = [LIVING, PLUGIN, path.join(SERVER, "plugins", "player-sdk")].some((root) => target === root || target.startsWith(root + path.sep));
       if (!allowed) offenders.push(`${name}: ${spec}`);
     }
     if (/\bapi\.core\.(World|Player|RegionManager|ItemDefinition)\b/.test(source)) offenders.push(`${name}: reaches into the game`);
@@ -182,22 +186,22 @@ test("places: a skilling routine's job plays the skilling script there, a PK tri
 });
 
 test("every routine the Living World plays live is a BotScripts skilling routine", () => {
-  const { listRoutines } = require("../plugins/bot-scripts/scripts/skilling/Routine.BotScripts");
+  const { listRoutines } = require("../plugins/bots/bot-scripts/skilling/Routine.BotScripts");
   const routines = new Set(listRoutines().map((routine) => routine.id));
   for (const [product, entry] of Object.entries(D.file("live-jobs.json").routines)) assert.ok(routines.has(entry.routine), product);
 });
 
 test("the Living World uses nothing of the core API: it is a bot script", () => {
-  for (const file of fs.readdirSync(LIVING).filter((name) => name.endsWith(".js"))) {
-    const code = fs.readFileSync(path.join(LIVING, file), "utf8").replace(/\/\/.*$/gm, "");
+  for (const file of livingFiles()) {
+    const code = fs.readFileSync(file, "utf8").replace(/\/\/.*$/gm, "");
     assert.doesNotMatch(code, /\bapi\.core\b|\.core\./, `${file} reaches the core API`);
-    assert.doesNotMatch(code, /registerCommand|bot-scripts:service/, `${file} has its own command or service`);
+    assert.doesNotMatch(code, /registerCommand|bots:service/, `${file} has its own command or service`);
   }
 });
 
 test("living_world: a director script that logs accounts in, plays their jobs and keeps what they gain", () => {
   const { defineBotScript } = require("../plugins/player-sdk/Script.PlayerSdk");
-  const LivingWorld = require("../plugins/bot-scripts/living/LivingWorld.plugin");
+  const LivingWorld = require("../plugins/bots/bot-scripts/LivingWorld.plugin");
   const registered = [];
   const listeners = new Map();
   const plans = [];
@@ -290,11 +294,11 @@ test("a director outside a host plays its picks in turn, each for its time", asy
 
 test("focus: a kind of job is certain when the account can do it, whatever the persona", () => {
   const { World, profile, flush } = (() => {
-    const LW = require("../plugins/bot-scripts/living/LivingWorld.plugin");
-    return { World: require("../plugins/bot-scripts/living/World.LivingWorld"), profile: null, flush: LW };
+    const LW = require("../plugins/bots/bot-scripts/LivingWorld.plugin");
+    return { World: require("../plugins/bots/bot-scripts/living/World.LivingWorld"), profile: null, flush: LW };
   })();
-  const D = require("../plugins/bot-scripts/living/Data.LivingWorld");
-  const Roster = require("../plugins/bot-scripts/living/Roster.LivingWorld");
+  const D = require("../plugins/bots/bot-scripts/living/Data.LivingWorld");
+  const Roster = require("../plugins/bots/bot-scripts/living/Roster.LivingWorld");
   const taken = new Set();
   const account = Roster.newProfile(taken);
   account.persona = "casual";
@@ -323,7 +327,7 @@ test("work: a fight plays train_combat, a bank skill the make script, every make
   profile.doing = { kind: "work", key: fight.key, trains: "attack", label: fight.activity, left: 10, xp: 0 };
   place(profile);
   assert.equal(profile.doing.live.script, "train_combat");
-  const { METHODS } = require("../plugins/bot-scripts/scripts/make/Methods.BotScripts");
+  const { METHODS } = require("../plugins/bots/bot-scripts/make/Methods.BotScripts");
   const jobs = D.file("live-jobs.json");
   for (const [skill, list] of Object.entries(jobs.make)) for (const [level, id] of list) assert.ok(METHODS.get(id)?.skill === skill && METHODS.get(id).level === level, id);
   const smith = W.methods().find((method) => method.skill === "smithing");
@@ -331,7 +335,7 @@ test("work: a fight plays train_combat, a bank skill the make script, every make
   place(profile);
   assert.equal(profile.doing.live.script, "make");
   assert.ok(METHODS.has(profile.doing.live.params.method));
-  const { QUESTS } = require("../plugins/bot-scripts/scripts/quests/Quests.BotScripts");
+  const { QUESTS } = require("../plugins/bots/bot-scripts/quests/Quests.BotScripts");
   assert.deepEqual([...jobs.quests].sort(), Object.keys(QUESTS).sort());
 });
 

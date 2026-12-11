@@ -1,12 +1,12 @@
-// The BotScripts control surface (plugins/bot-scripts/Control.BotScripts.js): one set of actions
+// The BotScripts control surface (plugins/bots/Control.Bots.js): one set of actions
 // for every BotScripts bot, from ::bot, the agent MCP and Living World.
 // Run after `yarn build`: node --test tests/bot-control.test.cjs
 
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("./helpers/sdk-core.cjs"); // the build's core API, bound for the SDK as PlayerSdk does
-const Control = require("../plugins/bot-scripts/Control.BotScripts");
-const Host = require("../plugins/bot-scripts/Host.BotScripts");
+const Control = require("../plugins/bots/Control.Bots");
+const Host = require("../plugins/bots/Host.Bots");
 const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
 const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
 const Runner = require("../plugins/player-sdk/Runner.PlayerSdk");
@@ -62,7 +62,7 @@ test("new parameters merge, are checked, and restart the script at once", () => 
   assert.deepEqual(woodcutter.player.getAttribute(PARAMS_ATTRIBUTE), { target: "Willow", radius: 8 });
   assert.deepEqual(emitted.find(([name]) => name === "sdk:stop"), ["sdk:stop", { username: "woodcutter", kind: "restart", message: "New parameters" }]);
   assert.throws(() => control.params({ username: "woodcutter", params: { nope: 1 } }), /nope/);
-  assert.throws(() => control.params({ username: "ghost", params: {} }), /No BotScripts bot named ghost/);
+  assert.throws(() => control.params({ username: "ghost", params: {} }), /No bot named ghost/);
 });
 
 test("a takeover holds the script while it runs and gives it back after", async () => {
@@ -144,7 +144,7 @@ test("deploys keep to the world's allowed bot activities", (t) => {
   const saved = { api: Host.host.api, scripts: Host.host.scripts };
   t.after(() => Object.assign(Host.host, saved));
   let allowed = ["developer", "castle-wars", "soul-wars"];
-  Host.host.api = { getPluginConfig: (key) => (key === "BotScripts:allowedActivities" ? allowed : undefined), emitCustomEvent() {} };
+  Host.host.api = { getPluginConfig: (key) => (key === "Bots:allowedActivities" ? allowed : undefined), emitCustomEvent() {} };
   Host.host.scripts = null;
   const deploy = (activity) => Host.deploy({ script: "no_such_script", at: { x: 3200, y: 3200, z: 0 }, activity });
   // Past the world's checks, a deploy fails only on the made-up script.
@@ -187,7 +187,7 @@ test("sandboxed code: player API only, no server, blocked calls refused, limits 
 
 
 test("a director's bot plays its picks in turn, keeps the director as its script, and leaves through it", () => {
-  const { createInitialState } = require("../plugins/bot-scripts/scripts/BotState.BotScripts");
+  const { createInitialState } = require("../plugins/bots/bot-scripts/BotState.BotScripts");
   const entered = [];
   const child = Scripts.defineBotScript({ id: "control_test_child", name: "Child job", tick() {}, enter: ({ player }) => entered.push(player) });
   const asked = [];
@@ -231,7 +231,7 @@ test("a director's bot plays its picks in turn, keeps the director as its script
 });
 
 test("a skilling routine the bot lacks the level for fails with why, instead of clicking forever", () => {
-  const { script } = require("../plugins/bot-scripts/scripts/SkillingScript.plugin");
+  const { script } = require("../plugins/bots/bot-scripts/SkillingScript.plugin");
   const ctx = (woodcutting) => ({
     params: { routine: "willow_trees", pace: "bot" },
     sdk: { server: { self: () => "bot", location: () => ({ x: 3087, y: 3235, z: 0 }), level: (_, skill) => (skill === "woodcutting" ? woodcutting : 99) } },

@@ -4,7 +4,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
-const { script } = require("../plugins/bot-scripts/scripts/PyramidPlunderScript.plugin.js");
+const { script } = require("../plugins/bots/bot-scripts/PyramidPlunderScript.plugin.js");
 const def = Scripts.defineBotScript(script);
 
 test("it is a minigames script with its params", () => {

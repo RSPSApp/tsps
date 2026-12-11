@@ -1,23 +1,23 @@
 "use strict";
 
-// BotScripts: the server's bots. They play through the player SDK alone (docs/player-sdk.md): each
+// Bots: the server's bots. They play through the player SDK alone (docs/player-sdk.md): each
 // bot runs one bot script (PvP, skilling, Living World, minigames, any script a plugin registers);
 // everything it does is a client click and everything it reads comes through the SDK.
 //
 // Bots log in only through a plan (sdk.plan, player-sdk/plan): a plan deployed or armed from ::bot and
-// ::bots, the world-admin page or the agent MCP (all through `bot-scripts:control`), an armed plan's
-// trigger (a real player waiting for a minigame), the "BotScripts:population" world config at
+// ::bots, the world-admin page or the agent MCP (all through `bots:control`), an armed plan's
+// trigger (a real player waiting for a minigame), the "Bots:population" world config at
 // startup, or a single script run, which makes an automatic plan. This plugin is sdk.plan's host (it
 // logs bots in and out) and holds what is deployed as data (deploy/: the shipped plans and the
 // triggers); no content plugin logs bots in, deploys a plan or decides when bots should come. `--stressTest[=count]` logs in stress_test bots instead;
 // `--disablePlayerBots` (DISABLE_PLAYER_BOTS=1) starts with none.
 
-const Host = require("./Host.BotScripts");
-const Control = require("./Control.BotScripts");
-const DeathLoot = require("./DeathLoot.BotScripts");
-const Spawn = require("./Spawn.BotScripts");
+const Host = require("./Host.Bots");
+const Control = require("./Control.Bots");
+const DeathLoot = require("./DeathLoot.Bots");
+const Spawn = require("./Spawn.Bots");
 
-const POPULATION_CONFIG = "BotScripts:population";
+const POPULATION_CONFIG = "Bots:population";
 
 let pluginApi = null;
 
@@ -28,7 +28,7 @@ let pluginApi = null;
 function deployPopulation() {
   const population = pluginApi.getPluginConfig?.(POPULATION_CONFIG, []) ?? [];
   if (!Array.isArray(population)) {
-    console.warn(`[BotScripts] world config "${POPULATION_CONFIG}" must be a list; ignored`);
+    console.warn(`[Bots] world config "${POPULATION_CONFIG}" must be a list; ignored`);
     return;
   }
   const control = (action, args) => Control.answer(Object.assign(args, { action }));
@@ -45,7 +45,7 @@ function deployPopulation() {
       control("deploy", event);
       if (event.error) throw new Error(event.error);
     } catch (error) {
-      console.warn(`[BotScripts] startup population ${JSON.stringify(group).slice(0, 120)}: ${error.message}`);
+      console.warn(`[Bots] startup population ${JSON.stringify(group).slice(0, 120)}: ${error.message}`);
     }
   }
 }
@@ -61,9 +61,9 @@ const GRAND_EXCHANGE = Object.freeze({ x: 3164, y: 3488, z: 0 });
 function deployStressTest(count) {
   try {
     const spawned = Control.actions.deploy({ script: "stress_test", count, location: GRAND_EXCHANGE, prefix: "Stress", source: "stress-test", activity: "developer" }).spawned;
-    console.info(`[BotScripts] --stressTest: ${spawned.length} bots at the Grand Exchange`);
+    console.info(`[Bots] --stressTest: ${spawned.length} bots at the Grand Exchange`);
   } catch (error) {
-    console.warn(`[BotScripts] --stressTest: ${error.message}`);
+    console.warn(`[Bots] --stressTest: ${error.message}`);
   }
 }
 
@@ -77,21 +77,21 @@ function startServer() {
 
 module.exports = {
   saveBotAmmunition,
-  name: "BotScripts",
+  name: "Bots",
   description: "Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, Living World), acting only through client clicks.",
   dependsOn: ["PlayerSdk"],
   config: {
     [POPULATION_CONFIG]: {
-      type: "json", label: "BotScripts at startup", default: [],
+      type: "json", label: "Bots at startup", default: [],
       help: "Started at startup: bot plans by id and bot groups, e.g. [\"living-world\", {\"script\":\"living_world\",\"count\":20,\"params\":{\"persona\":\"skiller\"},\"at\":{\"x\":3222,\"y\":3218,\"z\":0}}, {\"script\":\"skilling\",\"count\":5,\"params\":{\"routine\":\"oak_trees\"},\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
     },
-    "BotScripts:allowedActivities": {
+    "Bots:allowedActivities": {
       type: "json", label: "Bot activities allowed", defaultText: "Every activity",
       help: "A list of the activities bots may log in for; any other is refused, e.g. [\"bounty-hunter\", \"last-man-standing\"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest).",
     },
-    "BotScripts:retreatTeleportChance": {
+    "Bots:retreatTeleportChance": {
       type: "number", label: "PvP bot retreat teleport chance (%)", default: 25, integer: true, min: 0, max: 100,
-      help: "Percentage chance, rolled once when a BotScripts PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot.",
+      help: "Percentage chance, rolled once when a PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot.",
     },
   },
   register(api) {

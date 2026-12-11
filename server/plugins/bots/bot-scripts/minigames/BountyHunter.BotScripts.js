@@ -7,7 +7,7 @@
 //   else goes rogue on the nearest free player it may attack, and fights on the PvP engine;
 // - low on food it may (by its profile's risk) leave through the nearest gate; back in the fort it ends.
 // When bots log in for a game is a plan's business, never this script's: the bounty-hunter plan and its
-// trigger (bounty-hunter-crater, deploy/triggers/Minigames.Triggers.BotScripts). The same script runs on your own player.
+// trigger (bounty-hunter-crater, deploy/triggers/Minigames.Triggers.Bots). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
 const GEAR = require("./data/bounty-hunter-gear.json");

@@ -2,7 +2,7 @@
   "name": "Old School RuneScape",
   "plugins": { "PvpMode": false },
   "pluginConfig": {
-    "BotScripts:allowedActivities": ["bounty-hunter", "last-man-standing", "castle-wars", "soul-wars", "pest-control", "developer"]
+    "Bots:allowedActivities": ["bounty-hunter", "last-man-standing", "castle-wars", "soul-wars", "pest-control", "developer"]
   },
   "description": "",
   "experienceMultiplier": 1,

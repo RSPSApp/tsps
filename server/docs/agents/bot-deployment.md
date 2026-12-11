@@ -11,15 +11,15 @@ server/plugins/player-sdk/plan/        sdk.plan: the deployment engine
   Triggers.PlayerSdk.js                defineTrigger, the trigger registry, the per-tick run of armed plans
   Prompt.PlayerSdk.js                  the question to a waiting player (the game's chatbox options)
 
-server/plugins/bot-scripts/deploy/     what is deployed, as data
+server/plugins/bots/deploy/     what is deployed, as data
   data/plans.json                      every plan the server ships with
-  triggers/                            the triggers a plan can name (Minigames.Triggers.BotScripts.js)
-  Deploy.BotScripts.js                 hands both to sdk.plan (sdk.plan.configure)
+  triggers/                            the triggers a plan can name (Minigames.Triggers.Bots.js)
+  Deploy.Bots.js                 hands both to sdk.plan (sdk.plan.configure)
 ```
 
-Around it, in `server/plugins/bot-scripts/`: `Host.BotScripts.js` logs bots in and out and runs
-their scripts each tick (sdk.plan's host), and `Control.BotScripts.js` is the one control surface
-(`bot-scripts:control`) that `::bots`, `::bot`, the host panel and the agent MCP go through; it
+Around it, in `server/plugins/bots/`: `Host.Bots.js` logs bots in and out and runs
+their scripts each tick (sdk.plan's host), and `Control.Bots.js` is the one control surface
+(`bots:control`) that `::bots`, `::bot`, the host panel and the agent MCP go through; it
 passes every plan request to sdk.plan.
 
 ## The hard rules
@@ -120,13 +120,13 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 
 | What | Where | Who changes it |
 | --- | --- | --- |
-| Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, the Living World's) | `plugins/bot-scripts/deploy/data/plans.json` | developers, in a PR |
+| Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, the Living World's) | `plugins/bots/deploy/data/plans.json` | developers, in a PR |
 | Saved and edited plans, deleted defaults, how each plan is armed, single scripts armed on their own (`script-<id>`) | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `bot_script` |
 | Automatic plans of single script runs (`run-<script>-<n>`) | memory only, while their bots play | `run`: every single script run |
 
 No plan is built in code or registered by a plugin. Shipped and saved plans are merged by id, the
 saved one winning. Editing a shipped plan at runtime saves an edited copy (`source: "edited"`) and
-keeps how it was armed; deleting it hides it. The `BotScripts:population` world config names plans
+keeps how it was armed; deleting it hides it. The `Bots:population` world config names plans
 (and single script groups) to deploy at startup.
 
 ## Changing things
@@ -155,12 +155,12 @@ keeps how it was armed; deleting it hides it. The `BotScripts:population` world 
 | `arm` / `disarm` | arm with `variables` and `ask`, or disarm |
 | `triggers` | the triggers a plan can name |
 
-**Change a shipped plan**: edit `bot-scripts/deploy/data/plans.json`. `tests/bot-scripts-plans.test.cjs`
+**Change a shipped plan**: edit `bots/deploy/data/plans.json`. `tests/bot-scripts-plans.test.cjs`
 checks every shipped plan is valid and names real scripts and triggers.
 
 **Add a trigger**: write it with `defineTrigger` (from `player-sdk/plan/Plan.PlayerSdk`) in
-`bot-scripts/deploy/triggers/` (one file per area of content, like `Minigames.Triggers.BotScripts.js`),
-list it in `bot-scripts/deploy/Deploy.BotScripts.js`, and name it in a plan (`trigger: { id, ask? }`).
+`bots/deploy/triggers/` (one file per area of content, like `Minigames.Triggers.Bots.js`),
+list it in `bots/deploy/Deploy.Bots.js`, and name it in a plan (`trigger: { id, ask? }`).
 A trigger gets only `t`:
 
 | `t.` | |
@@ -178,11 +178,11 @@ It reads, decides and asks sdk.plan; it never acts as a player. Test it like
 deployed, removed and asked.
 
 **Change the engine** (how plans deploy, arm, keep rows full, ask): `player-sdk/plan/`. Add a call
-to `Plan.PlayerSdk.js`, then to `Control.BotScripts.js` (an action) and the surfaces that need it.
+to `Plan.PlayerSdk.js`, then to `Control.Bots.js` (an action) and the surfaces that need it.
 
 **Add a plan for new content**: write the script first (it must run on your own player), then a plan
 row for it, then a trigger only if bots should come on their own.
 
-**Change how bots log in** (names, accounts, where they appear): `Host.BotScripts.js` `deploy` and a
-script's `accounts`. **Restrict it per world**: `BotScripts:allowedActivities` (a trigger's bots
+**Change how bots log in** (names, accounts, where they appear): `Host.Bots.js` `deploy` and a
+script's `accounts`. **Restrict it per world**: `Bots:allowedActivities` (a trigger's bots
 count as their script's `activity`, e.g. `castle-wars`).

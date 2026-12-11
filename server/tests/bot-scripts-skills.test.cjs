@@ -4,11 +4,11 @@
 
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const Agility = require("../plugins/bot-scripts/scripts/AgilityScript.plugin.js");
-const Thieving = require("../plugins/bot-scripts/scripts/ThievingScript.plugin.js");
-const Hunter = require("../plugins/bot-scripts/scripts/HunterScript.plugin.js");
-const Farming = require("../plugins/bot-scripts/scripts/FarmingScript.plugin.js");
-const Mahogany = require("../plugins/bot-scripts/scripts/MahoganyHomesScript.plugin.js");
+const Agility = require("../plugins/bots/bot-scripts/AgilityScript.plugin.js");
+const Thieving = require("../plugins/bots/bot-scripts/ThievingScript.plugin.js");
+const Hunter = require("../plugins/bots/bot-scripts/HunterScript.plugin.js");
+const Farming = require("../plugins/bots/bot-scripts/FarmingScript.plugin.js");
+const Mahogany = require("../plugins/bots/bot-scripts/MahoganyHomesScript.plugin.js");
 
 const COURSES = [
   { key: "gnome", name: "Gnome", level: 1, obstacles: [{ index: 1, objects: [10] }, { index: 2, objects: [20] }, { index: 3, objects: [30, 31] }] },
@@ -85,7 +85,7 @@ test("mahogany homes: the tier its level allows, and the materials a contract ta
 });
 
 test("sailing: the helm heading to a wreck, and the nearest wreck its level allows", () => {
-  const Sailing = require("../plugins/bot-scripts/scripts/SailingScript.plugin.js");
+  const Sailing = require("../plugins/bots/bot-scripts/SailingScript.plugin.js");
   const at = { x: 100, y: 100, z: 0 };
   // Angle 0 is south, 512 west, 1024 north, 1536 east: headings 0, 4, 8, 12.
   assert.equal(Sailing.headingTo(at, { x: 100, y: 90 }), 0);
@@ -103,7 +103,7 @@ test("sailing: the helm heading to a wreck, and the nearest wreck its level allo
 });
 
 test("nex teammate: the phase's protection prayer, and the called mage before Nex", () => {
-  const Nex = require("../plugins/bot-scripts/scripts/NexTeammateScript.plugin.js");
+  const Nex = require("../plugins/bots/bot-scripts/NexTeammateScript.plugin.js");
   assert.equal(Nex.protectionFor("shadow"), "Protect from Missiles");
   assert.equal(Nex.protectionFor("smoke"), "Protect from Magic");
   assert.equal(Nex.protectionFor(null), "Protect from Magic");

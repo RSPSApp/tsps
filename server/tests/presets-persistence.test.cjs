@@ -46,7 +46,7 @@ function playerWithAttributes(attributes = new Map()) {
 function assertBotPresetLoot() {
   const { Location } = require("../dist/game/model/Location");
   const lootKeys = require("../plugins/items/LootKeys.plugin");
-  const botDeathLoot = require("../plugins/bot-scripts/DeathLoot.BotScripts");
+  const botDeathLoot = require("../plugins/bots/DeathLoot.Bots");
   const ground = [];
   const location = new Location(3090, 3600);
   botDeathLoot.initBotDeathLootCoreAccess({

@@ -20,7 +20,7 @@
 //
 // Triggers are part of plans, never a player's brain: they read the world as anyone could and ask
 // sdk.plan to log bots in or out. The bots themselves are plain players running their script. The
-// triggers there are live in plugins/bot-scripts/deploy/triggers/ and are handed to sdk.plan with the
+// triggers there are live in plugins/bots/deploy/triggers/ and are handed to sdk.plan with the
 // shipped plans (sdk.plan.configure); a content plugin never defines one and a script never carries one.
 
 const SOURCE = "trigger:";
@@ -81,7 +81,7 @@ function context({ S, deps, plan, rows, arming, trigger, record }) {
     .map((entry) => {
       const handle = S.player(entry.username);
       const online = !!handle && S.online(handle);
-      const params = entry.player?.getAttribute?.("bot-scripts:params") ?? {};
+      const params = entry.player?.getAttribute?.("bots:params") ?? {};
       return {
         name: entry.username,
         row: record.rowOf.get(entry.username) ?? null,

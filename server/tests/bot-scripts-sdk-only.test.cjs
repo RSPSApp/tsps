@@ -11,7 +11,7 @@ const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 
 const SERVER = path.join(__dirname, "..");
-const SCRIPTS = path.join(SERVER, "plugins", "bot-scripts", "scripts");
+const SCRIPTS = path.join(SERVER, "plugins", "bots", "bot-scripts");
 const SDK = path.join(SERVER, "plugins", "player-sdk");
 
 function filesUnder(dir) {
@@ -50,7 +50,9 @@ const SCRIPT_SDK_MODULES = new Set(["Data.PlayerSdk", "Handles.PlayerSdk", "Move
 
 test("a script imports only the SDK's script surface, never a way to build another player's SDK or server", () => {
   const offenders = [];
-  for (const file of filesUnder(SCRIPTS)) {
+  // The Living World (scripts/living) is a director over the whole world's accounts: it reads the world
+  // through the SDK's world server and has its own test (living-world.test.cjs).
+  for (const file of filesUnder(SCRIPTS).filter((one) => !one.startsWith(path.join(SCRIPTS, "living") + path.sep) && path.basename(one) !== "LivingWorld.plugin.js")) {
     const source = fs.readFileSync(file, "utf8");
     for (const match of source.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g)) {
       if (!match[1].startsWith(".")) continue;
@@ -201,13 +203,13 @@ test("deployment lives only in plans and sdk.plan: content never logs bots in, d
   // sdk.plan itself (player-sdk: plan/, and the script sdk that refuses it), its host and the plans' data and triggers (bot-scripts), and
   // the operator's control surfaces that only pass a person's or an agent's request on (the agent
   // MCP and the world-admin panel). Nothing else may.
-  const allowed = [path.join(root, "player-sdk"), path.join(root, "bot-scripts"), path.join(root, "agent"), path.join(root, "tools", "worldadmin")];
+  const allowed = [path.join(root, "player-sdk"), path.join(root, "bots"), path.join(root, "agent"), path.join(root, "tools", "worldadmin")];
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
     if (allowed.some((prefix) => full === prefix || full.startsWith(prefix + path.sep))) return [];
     return entry.isDirectory() ? walk(full) : /\.(c?js|ts)$/.test(entry.name) ? [full] : [];
   });
-  const patterns = [/bot-scripts:control/, /bot-scripts:plan/, /["'`]plan-(deploy|arm|disarm|stop)["'`]/, /require\([^)]*bot-scripts\//, /require\([^)]*player-sdk\/plan\b/, /require\([^)]*plan\/Plan\.PlayerSdk/, /\bsdk\.plan\b/, /defineTrigger|Triggers\.(BotScripts|PlayerSdk)/, /seedBots/];
+  const patterns = [/bots:control/, /bots:plan/, /["'`]plan-(deploy|arm|disarm|stop)["'`]/, /require\([^)]*\/bots\//, /require\([^)]*player-sdk\/plan\b/, /require\([^)]*plan\/Plan\.PlayerSdk/, /\bsdk\.plan\b/, /defineTrigger|Triggers\.(Bots|BotScripts|PlayerSdk)/, /seedBots/];
   const offenders = [];
   for (const file of walk(root)) {
     const source = fs.readFileSync(file, "utf8");
@@ -219,7 +221,7 @@ test("deployment lives only in plans and sdk.plan: content never logs bots in, d
 test("trigger logic lives in plans and triggers/, never in a bot script, and no script uses sdk.plan", () => {
   const fs = require("node:fs");
   const path = require("node:path");
-  const scriptsDir = path.join(__dirname, "..", "plugins", "bot-scripts", "scripts");
+  const scriptsDir = path.join(__dirname, "..", "plugins", "bots", "bot-scripts");
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
     return entry.isDirectory() ? walk(full) : entry.name.endsWith(".js") ? [full] : [];
@@ -241,5 +243,21 @@ test("a script's sdk refuses sdk.plan: deploying, arming and player setup belong
     const sdk = new PlayerSDK({ core: {}, username: "Bot", allowServer });
     assert.throws(() => sdk.plan, /sdk\.plan is not for scripts/);
     assert.throws(() => sdk.plan.deploy("castle-wars"), /not for scripts/);
+  }
+});
+
+test("every plugin file under plugins/bots sits where the plugin loader looks (PluginManager.MAX_PLUGIN_DEPTH)", () => {
+  const plugins = path.join(SERVER, "plugins");
+  const tooDeep = filesUnder(path.join(plugins, "bots")).filter((file) => file.endsWith(".plugin.js") && path.relative(plugins, file).split(path.sep).length - 1 > 2);
+  assert.deepEqual(tooDeep.map((file) => path.relative(SERVER, file)), []);
+});
+
+test("no plan logic in sdk.* or sdk.server: they never require the plan engine nor deploy, arm or log bots in", () => {
+  for (const name of ["Sdk.PlayerSdk.js", "Server.PlayerSdk.js", "Handles.PlayerSdk.js", "PlayerActions.PlayerSdk.js"]) {
+    const file = path.join(SDK, name);
+    if (!fs.existsSync(file)) continue;
+    const code = fs.readFileSync(file, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(code, /require\([^)]*\/plan\/|Plan\.PlayerSdk|Plans\.PlayerSdk|Triggers\.PlayerSdk/, `${name} requires the plan engine`);
+    assert.doesNotMatch(code, /\b(deployBots|armScript|disarmScript|registerTrigger|defineTrigger)\b/, `${name} has plan logic`);
   }
 });

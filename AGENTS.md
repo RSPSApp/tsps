@@ -49,20 +49,24 @@ Its helpers are in `scripts/agents/`; [docs/bug-loop.md](docs/bug-loop.md) is th
 ## Bot scripts
 
 Anything a player (a bot or a real account) does on its own is a bot script, built on the
-player SDK only, and it lives only in `plugins/bot-scripts`: content (minigames, quests, skills)
+player SDK only, and it lives only in `plugins/bots`: content (minigames, quests, skills)
 never gets bot brains, bot hooks, bot checks or bot spawning; bots play it as players do.
 **One script = one player's brain**: a script reads anything but acts only on the player it runs on
 (enforced: `sdk.server` actions on another player throw), so every script also works on your own
 player; bots that cooperate share data and each acts on its own turn.
 **Deployment lives only in plans and `sdk.plan`** (hard rule): who runs what, where and when is a
 plan (its data and its trigger), carried out by `sdk.plan` (`server/plugins/player-sdk/plan/`); the
-shipped plans and triggers are data in `server/plugins/bot-scripts/deploy/`. No content plugin logs
+shipped plans and triggers are data in `server/plugins/bots/deploy/`. No content plugin logs
 bots in, deploys or arms a plan, asks a player about bots, sets players up for bots or decides when
 bots should come, and **a script never gets `sdk.plan`** (it throws there). **Trigger logic lives in
 the plan, never in the script**: *when* bots log in is a plan's trigger, armed or not; *what* a
 player does is its script, which therefore runs the same on new bots, on a plan run now and on
 existing players. **Every login is a plan's**: running one script makes an automatic plan. Tests
 enforce all of it: [server/docs/agents/bot-deployment.md](server/docs/agents/bot-deployment.md).
+**Where a call belongs**: `sdk.*` is what a client sees and clicks, `sdk.server` is server facts and
+actions on the script's own player, `sdk.plan` is everything about who plays what, where and when
+(bot orchestration included); never plan logic in `sdk.server`, and scripts stay reactive
+([the table](server/docs/agents/bot-scripts.md#when-to-extend-the-sdk-and-which-part)).
 How to write, extend the SDK for, try (over the agent MCP, before it becomes a plugin) and
 deploy them: [server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md).
 Skills: `tsps-bot-scripts-mcp` (create/test/deploy with the agent MCP) and

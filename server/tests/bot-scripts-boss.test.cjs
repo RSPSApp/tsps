@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
-const script = Scripts.defineBotScript(require('../plugins/bot-scripts/scripts/BossScript.plugin.js').script);
+const script = Scripts.defineBotScript(require('../plugins/bots/bot-scripts/BossScript.plugin.js').script);
 
 test('it restocks, walks to the boss, prays, fights and prays off, once per kill', async () => {
   const calls = [];

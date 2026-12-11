@@ -13,7 +13,7 @@
  * - Fog: the safe zone, its markers and the fog's damage;
  * - Loot: keys, chests, crates and the drops of the fallen;
  * - Rewards: Justine's shop (645);
- * Bots play it as players do: the last_man_standing bot script (plugins/bot-scripts) and its fill rule.
+ * Bots play it as players do: the last_man_standing bot script (plugins/bots) and its fill rule.
  */
 const Common = require("./lms/Common.LastManStanding");
 const Profile = require("./lms/Profile.LastManStanding");

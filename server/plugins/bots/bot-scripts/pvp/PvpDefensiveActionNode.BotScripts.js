@@ -7,7 +7,7 @@ const { getEnabledWildernessHotspots, hotspotAnchorTile } = require("./Wildernes
 
 const sameTile = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y && a.z === b.z;
 
-const RETREAT_TELEPORT_CHANCE_CONFIG = "BotScripts:retreatTeleportChance";
+const RETREAT_TELEPORT_CHANCE_CONFIG = "Bots:retreatTeleportChance";
 const DEFAULT_RETREAT_TELEPORT_CHANCE = 25;
 const RETREAT_STEP_TILES = 12;
 const RETREAT_TELEPORT_LEVEL = 20;

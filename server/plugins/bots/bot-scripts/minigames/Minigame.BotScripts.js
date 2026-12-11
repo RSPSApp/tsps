@@ -196,7 +196,7 @@ function assignForcedKit(state, { kitId, tier = null, profileId = null, band = n
  * A minigame's bot script. `play(ctx, nowMs)` is the game's own decision (see the top of this file);
  * `params` its parameters (a team, a role, a tier); `prepare` and `enter` the host's hooks (a kit
  * before the first turn); `defensive`, `adjustKit` the PvP engine's;
- * `activity` the game's id in the world's bot settings (BotScripts:allowedActivities).
+ * `activity` the game's id in the world's bot settings (Bots:allowedActivities).
  */
 function defineMinigameScript({ id, name, description, params = {}, prepare, enter, play, defensive, adjustKit, activity, onStart: start }) {
   const hook = (ctx) => {

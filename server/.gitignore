@@ -32,7 +32,7 @@ caches/
 Function
 Server
 
-# BotScripts' saved plans and the Living World's accounts (plugins/bot-scripts).
+# BotScripts' saved plans and the Living World's accounts (plugins/bots).
 data/saves/bot-plans.json
 data/saves/bot-plans.json.tmp
 data/saves/living-world.json

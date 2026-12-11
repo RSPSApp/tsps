@@ -3,7 +3,7 @@
 /**
  * Castle Wars lobby: the team portals (Guthix balances the teams), the lobby bank chest, and the
  * portals back out of the waiting rooms and the game. Bots join as players do (the castle_wars
- * bot script in plugins/bot-scripts, whose fill rule logs them in).
+ * bot script in plugins/bots, whose fill rule logs them in).
  */
 
 const FoodPlugin = require("../../items/Food.plugin");

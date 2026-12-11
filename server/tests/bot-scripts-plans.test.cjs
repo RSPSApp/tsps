@@ -7,8 +7,8 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 require("./helpers/sdk-core.cjs"); // the build's core API, bound for the SDK as PlayerSdk does
-const Control = require("../plugins/bot-scripts/Control.BotScripts");
-const Host = require("../plugins/bot-scripts/Host.BotScripts");
+const Control = require("../plugins/bots/Control.Bots");
+const Host = require("../plugins/bots/Host.Bots");
 const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
 
 const spawned = [];
@@ -158,7 +158,7 @@ test('the Living World plans are rows of plain scripts that exist, with variable
   // Shipped like every other plan, in deploy/data/plans.json.
   const PLANS = Plans.DEFAULTS.filter((plan) => plan.id.startsWith('living-'));
   assert.equal(PLANS.length, 8);
-  const { PERSONAS } = require('../plugins/bot-scripts/living/Roster.LivingWorld');
+  const { PERSONAS } = require('../plugins/bots/bot-scripts/living/Roster.LivingWorld');
   assert.deepEqual(PLANS.find((plan) => plan.id === 'living-personas').variables.persona.choices, ['any', ...Object.keys(PERSONAS)], 'the persona choices are the roster\'s');
   const known = new Set(['skilling', 'make', 'train_combat', 'slayer', 'boss', 'quest', 'pvp_fighter', 'pest_control', 'castle_wars', 'soul_wars', 'last_man_standing', 'bounty_hunter', 'ge_life', 'living_world']);
   for (const plan of PLANS) {
@@ -274,11 +274,11 @@ test("a plan on players: each player takes one bot's place and runs that row's s
 });
 
 test("the default minigame plans name real scripts and parameters, with the bot count as a variable", () => {
-  const { castleWars } = require("../plugins/bot-scripts/scripts/minigames/CastleWars.BotScripts");
-  const { soulWars } = require("../plugins/bot-scripts/scripts/minigames/SoulWars.BotScripts");
-  const { pestControl } = require("../plugins/bot-scripts/scripts/minigames/PestControl.BotScripts");
-  const { lastManStanding } = require("../plugins/bot-scripts/scripts/minigames/LastManStanding.BotScripts");
-  const { bountyHunter } = require("../plugins/bot-scripts/scripts/minigames/BountyHunter.BotScripts");
+  const { castleWars } = require("../plugins/bots/bot-scripts/minigames/CastleWars.BotScripts");
+  const { soulWars } = require("../plugins/bots/bot-scripts/minigames/SoulWars.BotScripts");
+  const { pestControl } = require("../plugins/bots/bot-scripts/minigames/PestControl.BotScripts");
+  const { lastManStanding } = require("../plugins/bots/bot-scripts/minigames/LastManStanding.BotScripts");
+  const { bountyHunter } = require("../plugins/bots/bot-scripts/minigames/BountyHunter.BotScripts");
   const real = new Map([castleWars, soulWars, pestControl, lastManStanding, bountyHunter].map((script) => [script.id, script]));
   const ids = ["castle-wars", "soul-wars", "pest-control", "last-man-standing", "bounty-hunter"];
   for (const plan of control("plans").filter((entry) => ids.includes(entry.id))) {
@@ -337,7 +337,7 @@ test("the agent MCP's bot_plan does everything with plans: save, get, update, pr
   const tools = new Map();
   const ctx = { tool: (name, _description, _schema, handler) => tools.set(name, handler), z, player: z.string(), find: () => ({}) };
   const emit = (name, event) => {
-    if (name === "bot-scripts:control") Control.answer(event);
+    if (name === "bots:control") Control.answer(event);
   };
   registerSdkTools(ctx, { emit });
   const plan = (args) => tools.get("bot_plan")(args);
@@ -478,7 +478,7 @@ test("the agent MCP's bot_script runs, sets up, arms and disarms one script, thr
   const { z } = require("zod");
   const tools = new Map();
   const ctx = { tool: (name, _description, _schema, handler) => tools.set(name, handler), z, player: z.string(), find: () => ({}) };
-  registerSdkTools(ctx, { emit: (name, event) => name === "bot-scripts:control" && Control.answer(event) });
+  registerSdkTools(ctx, { emit: (name, event) => name === "bots:control" && Control.answer(event) });
   assert.ok(!tools.has("setup_player") && !tools.has("deploy_bots") && !tools.has("run_script_on_players"), "one tool for one script, run or armed");
   const script = (args) => tools.get("bot_script")({ op: "run", params: {}, ...args });
   const ran = await script({ script: "roam", count: 2, location: { x: 1, y: 1, z: 0 } });
@@ -499,7 +499,7 @@ test("a script's account setup is its default plan: default-<script> holds it, t
   const fs = require("node:fs");
   const path = require("node:path");
   const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
-  const root = path.join(__dirname, "../plugins/bot-scripts/scripts");
+  const root = path.join(__dirname, "../plugins/bots/bot-scripts");
   const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]));
   const sources = files(root).filter((f) => f.endsWith(".js"));
   const ids = new Set(sources.flatMap((f) => [...fs.readFileSync(f, "utf8").matchAll(/^\s+id: "([a-z_]+)",/gm)].map((m) => m[1])));

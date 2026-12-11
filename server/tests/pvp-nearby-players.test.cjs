@@ -6,9 +6,9 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
 require("../dist/Server").Server.installProductionPathResolver();
-const { bindServer } = require("../plugins/bot-scripts/scripts/pvp/Game.BotScripts");
-const { ReplenishAfterKillNode } = require("../plugins/bot-scripts/scripts/pvp/ReplenishAfterKillNode.BotScripts");
-const { PvpJumpKilledTargetNode } = require("../plugins/bot-scripts/scripts/pvp/PvpJumpKilledTargetNode.BotScripts");
+const { bindServer } = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts");
+const { ReplenishAfterKillNode } = require("../plugins/bots/bot-scripts/pvp/ReplenishAfterKillNode.BotScripts");
+const { PvpJumpKilledTargetNode } = require("../plugins/bots/bot-scripts/pvp/PvpJumpKilledTargetNode.BotScripts");
 
 const bot = { name: "Pker 1", at: { x: 3100, y: 3530, z: 0 } };
 const human = { name: "human", at: { x: 3103, y: 3531, z: 0 } };

@@ -311,13 +311,13 @@ behind the `bots:control` custom event:
 The same actions drive the **Bots window** (`::bots`, or `::bot` with nothing after it;
 `interface/BotsWindow.Bots.js` with its layout in `interface/Layout.BotsWindow.Bots.js`, built to the
 custom-interface rules). It has two tabs, each a searchable list in sections on the left and the
-selected entry's settings on the right; favourites (the star) sit on top of both lists and are saved
+selected entry's settings on the right; favourites (the star) sit on top of the plan list and are saved
 per player as a persisted player attribute (`Favourites.Bots.js`, no file):
 
 | Tab | List sections | What you can do |
 | --- | --- | --- |
-| Bot scripts | FAVOURITES, then SKILLING, COMBAT, QUESTS, MINIGAMES, WORLD LIFE, TOOLS (with "N running") | set who runs it (new bots where you stand and how many, you, or another player by name) and every parameter (yes/no and choices flip on click, numbers are typed, a tile is where you stand, Reset restores the default); Deploy, Stop (its bots and your own run), Arm / Disarm (with a trigger, optionally asking first), Star, To plan (saves it as a plan of your own) |
-| Bot plans | FAVOURITES, RUNNING, MINIGAMES, LIVING WORLD, SCRIPT DEFAULTS, MY PLANS, PLANS (plus "+ New plan", which saves the bots in the game) | set the variables and each row's count and script parameters (what a deploy would log in is shown); Deploy, Stop, Arm / Disarm, Star, Save (your changes into the plan), Save as (a copy), Rename, Delete (press twice) |
+| Bot plans | FAVOURITES, then the plans' categories (SKILLING, COMBAT, QUESTS, MINIGAMES, WORLD LIFE, TOOLS), MY PLANS, OTHER (plus "+ New plan", which starts a plan from a script or from the bots in the game). Each script has a solo plan, `<script>_solo` | set the variables, each row's count and script parameters, the Category, and (solo plans only) *Run on*: new bots where you stand, you, or one player by name; yes/no and choices flip on click, numbers are typed, a tile is where you stand, Reset restores the default. *Trigger* and *Ask first*, then Run (a copy `<plan>_1`, `_2`: waiting for its trigger or running), Stop (every copy), Star, Save (your changes into the plan), Save as (a copy), Rename, Delete (press twice); "+ Add a script row" adds a row |
+| Running | WAITING FOR A TRIGGER, RUNNING (every run, waiting ones too) | Stop the selected run, or Stop all (press twice) |
 
 Search narrows the list (name, id, description); click the search box to type, right-click to clear.
 

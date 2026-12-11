@@ -110,7 +110,10 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   plays its role. Its params are the choices a player makes (Castle Wars `team`, Pest Control
   `lander`, Last Man Standing `mode`).
 - **A plan** is data: rows of `{ script, count | players, params?, location?, keep?, prefix?, setup? }`,
-  optional `variables` (a row's count or a param may be `"$name"`), and optionally a `trigger`.
+  optional `variables` (a row's count or a param may be `"$name"`), optionally a `trigger` and a `category` (only plans have one).
+- **A solo plan** is a plan of exactly one bot, `<script>_solo` (`woodcutting_solo`): the one-script case. It is the
+  only plan that takes `players` (*Run on*: a new bot, you, or one player); a plan of several bots always logs new
+  bots in. Every script has one, shipped in `plans.json` with its category, or made from the script when missing.
 - **Run** is the one action. A plan is a template; every run is a copy of it, named `castle-wars_1`,
   `castle-wars_2`, ..., with the variables it was run with. Identical runs (same plan, same trigger)
   simply run side by side; `list` shows a plan's `instances`.

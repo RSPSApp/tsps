@@ -1,7 +1,7 @@
 "use strict";
 
 // The host's question to a real player: the chatbox options the game uses everywhere ("Yes / No"),
-// for an armed plan that asks first (Triggers.PlayerSdk; sdk.plan.ask). Plans only: a bot script never asks
+// for a waiting run of a plan that asks first (Triggers.PlayerSdk; sdk.plan.ask). Plans only: a bot script never asks
 // another player anything (one script = one player's brain), and no content plugin asks for bots.
 // A player with a dialogue or a blocking interface open is not interrupted: it is asked later.
 

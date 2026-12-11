@@ -355,10 +355,11 @@ function reset(event) { return collect(event, true, false); }
 
 /**
  * Investigate: one line for the bait, then one for the scent (rsprox captures: box trap rev 227/237
- * recs 1108, local 1000275, local 1000405; net trap rev 227 local 1000412 ticks 3114/3702; deadfall
- * rev 242 local 1002597 tick 602, local 1002600 tick 26). Only unbaited, unsmoked traps were
- * investigated in them, and the unsmoked line differs: a deadfall says its scent lingers, box and
- * net traps say they haven't been smoked.
+ * on Leagues V/VI worlds, local 1000275/1000405; net trap rev 227 Leagues V, local 1000412 ticks
+ * 3114/3702; deadfall rev 242 normal world, local 1002597 tick 602, local 1002600 tick 26). Only
+ * unbaited, unsmoked traps were investigated in them, and the unsmoked line differs: a deadfall says
+ * its scent lingers, box and net traps say they haven't been smoked. Read here as a per-trap split;
+ * it could instead be a Leagues or revision difference.
  */
 const INVESTIGATE_LINES = {
   unbaited: "This trap has been set without any bait.",

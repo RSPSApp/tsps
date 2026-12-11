@@ -21,7 +21,7 @@ before(async () => {
   H.api = { emitCustomEvent(name, request) { if (name === 'eagles-peak:box-traps') request.unlocked = true; } };
   // Isolate placement physics and the world's NPC/sound fan-out; actor, inventory and trap logic are real.
   H.core = { ...core,
-    MapObjects: { getType: () => null }, RegionManager: { blocked: () => false },
+    MapObjects: { exists: () => true, getType: () => null }, RegionManager: { blocked: () => false },
     ObjectManager: { register() {}, deregister() {}, objectsAt: () => [] },
     ItemOnGroundManager: { registerLocation(_player, item, location) {
       return { getItem: () => item, getLocation: () => location, isPendingRemoval: () => false };
@@ -73,14 +73,31 @@ test('an unbaited, unsmoked box trap sends the two captured lines', t => {
     ['This trap has been set without any bait.', "This trap hasn't been smoked."]);
 });
 
-test('net traps take the box trap lines and deadfalls say the scent lingers', t => {
+/** Sets a real trap on a base loc (young tree or boulder) two tiles south of the player and returns it. */
+function buildOn(p, base, item) {
+  const at = new core.Location(3548, 3437, 0);
+  const object = new core.GameObject(base, at, 10, 0, null);
+  p.setLocation(new core.Location(3548, 3435, 0));
+  if (item) p.getInventory().adds(item, 1);
+  p.getInventory().adds(core.ItemIdentifiers.KNIFE, 1).adds(core.ItemIdentifiers.LOGS, 1);
+  assert.equal(Traps.build({ player: p, object, objectId: object.getId() }), true);
+  for (let i = 0; i < 6 && ![...H.traps].some(trap => trap.player === p); i++) { tick(); Traps.process(); }
+  const trap = [...H.traps].find(entry => entry.player === p);
+  assert.ok(trap, 'trap stands');
+  return trap;
+}
+
+test('a net trap takes the box trap lines and a deadfall says the scent lingers', t => {
   const { p, messages } = actor(t);
-  const trap = layBox(p);
-  trap.kind = 'swamp';
-  assert.deepEqual(investigate(p, trap, messages),
+  const net = buildOn(p, core.CacheDefinitions.getLocId('hunting_sapling_up_swamp'), core.ItemIdentifiers.NET_TRAP);
+  assert.equal(net.kind, 'swamp');
+  assert.deepEqual(investigate(p, net, messages),
     ['This trap has been set without any bait.', "This trap hasn't been smoked."]);
-  trap.kind = 'deadfall';
-  assert.deepEqual(investigate(p, trap, messages),
+  H.traps.clear();
+  const { p: other, messages: otherMessages } = actor(t);
+  const deadfall = buildOn(other, core.ObjectIdentifiers.BOULDER_14);
+  assert.equal(deadfall.kind, 'deadfall');
+  assert.deepEqual(investigate(other, deadfall, otherMessages),
     ['This trap has been set without any bait.', 'Your scent lingers around this trap.']);
 });
 

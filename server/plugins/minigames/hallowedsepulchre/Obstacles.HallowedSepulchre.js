@@ -319,6 +319,8 @@ function route(event) {
   const here = run.area.templateOf(event.player.getLocation());
   const to = start(run, tile, here, event.objectId);
   if (!to) return;
+  // No walk: the engine runs the handler on the click's own tick, a tick before the usual A+1.
+  run.clickedInPlace = to[0] === here[0] && to[1] === here[1] && to[2] === here[2] ? run.ticks : null;
   const at = run.area.at(to);
   event.destination = { x: at.getX(), y: at.getY(), z: at.getZ() };
 }

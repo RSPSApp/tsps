@@ -99,6 +99,8 @@ class Run {
     this.transitioning = false;
     this.busyUntil = 0;
     this.ticks = 0;
+    /** `ticks` when an obstacle was last clicked from its own start tile (no walk), else null. */
+    this.clickedInPlace = null;
   }
 
   /**

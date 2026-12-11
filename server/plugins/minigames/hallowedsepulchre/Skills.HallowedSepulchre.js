@@ -136,15 +136,24 @@ function pillar(event) {
   if (!swing) return false;
   const { from, middle, to } = swing;
   // Recorded (1862 twice, 101743 twice): arriving beside the swing tile, the player steps onto it at
-  // A+1, faces the pillar at A+2 and fires at A+3; arriving on it, the line is at A+1.
-  const lead = sameTile(here, swing.approach) && !sameTile(here, from) ? 2 : 0;
+  // A+1, faces the pillar at A+2 and fires at A+3; arriving on it, the line is at A+1. Clicked while
+  // already standing beside it (1862 T19458-T19461), the step is at click+1 and the line at click+3;
+  // that handler runs on the click's own tick, so it waits one more.
+  const stepping = sameTile(here, swing.approach) && !sameTile(here, from);
+  const stepAt = stepping && run.clickedInPlace === run.ticks ? 1 : 0;
+  run.clickedInPlace = null;
+  const lead = stepping ? stepAt + 2 : 0;
   if (!run.act(6 + lead, { agility: true })) return true;
   const facing = Obstacles.facingOf(to[0] - from[0], to[1] - from[1]);
   player.getMovementQueue().reset();
-  if (lead) {
-    const at = run.area.at(from);
-    ObstacleRunner.run({ player, object: event.object }, [{ walk: [[at.getX(), at.getY()]], arrive: true }], { agility: true });
-    run.schedule(1, () => player.forcePositionToFace(run.area.at(tile)));
+  if (stepping) {
+    const step = () => {
+      const at = run.area.at(from);
+      ObstacleRunner.run({ player, object: event.object }, [{ walk: [[at.getX(), at.getY()]], arrive: true }], { agility: true });
+    };
+    if (stepAt) run.schedule(stepAt, step);
+    else step();
+    run.schedule(stepAt + 1, () => player.forcePositionToFace(run.area.at(tile)));
   }
   // The line facing the way across, the swing animation and its sounds the tick after, the two
   // moves 4 and 5 ticks after the line, the landing line at +6.

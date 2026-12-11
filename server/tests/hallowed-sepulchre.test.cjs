@@ -779,6 +779,30 @@ test('a pillar clicked from beside the swing tile: the step onto it at A+1, the 
   run.finish();
 });
 
+test('a pillar clicked while standing beside the swing tile: no walk, so the step at click+1 and the line at click+3 (1862 T19458-T19461)', () => {
+  const p = fakePlayer();
+  const run = startRun(p);
+  onFloor(run, p, 3, 0, [2413, 5869, 2]);
+  p.inventory.adds(24721, 1);
+  const pillar = locOf(run, 39524, [2408, 5869, 2]);
+  // The engine runs an in-place click's handler on the click's own tick, right after the route.
+  const event = { player: p, object: pillar, objectId: 39524, destination: null };
+  hooks.route(event);
+  assert.deepEqual(run.area.templateOf(new Location(event.destination.x, event.destination.y, event.destination.z)), [2413, 5869, 2], 'already there');
+  click(p, 39524, 1, pillar);
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2413, 5869, 2], 'the click tick: nothing yet');
+  ticks(1);
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2413, 5868, 2], 'click+1: onto the swing tile');
+  ticks(1);
+  assert.ok(!p.spam.includes('You fire your grapple at the pillar...'), 'click+2: facing the pillar');
+  ticks(1);
+  assert.ok(p.spam.includes('You fire your grapple at the pillar...'), 'click+3: the line');
+  ticks(1);
+  assert.equal(p.anims.at(-1), Common.seq('grapple'), 'click+4: the swing');
+  assert.equal(run.clickedInPlace, null, 'used up');
+  run.finish();
+});
+
 test('the bridge reproduces the recorded F1 crossing: 5981 -> 5975 at x 2262, after the repair', () => {
   const p = fakePlayer();
   const run = startRun(p, 2);

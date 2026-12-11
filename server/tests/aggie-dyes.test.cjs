@@ -332,3 +332,28 @@ test("a full pack can still make the bottle whose emptied stack frees its slot",
   assert.equal(inv.getAmount(ids.blue), 1);
   assert.equal(inv.getAmount(ids.woad), 0);
 });
+
+test("a huge requested amount with huge stacks is bounded by the inventory, not the stacks", async (t) => {
+  const { click, inv, player } = setUp(t, {});
+  inv.add(new native.Item(ids.woad, 20_000_000), false);
+  inv.add(new native.Item(COINS, 1_000_000_000), false);
+  const logs = CacheDefinitions.getObjId("logs");
+  for (let n = 0; n < 20; n++) inv.add(new native.Item(logs, 1), false);
+  await click("Dyes");
+  const menu = player.getCreationMenu();
+  const started = process.hrtime.bigint();
+  menu.execute(ids.blue, 2147483647);
+  const ms = Number(process.hrtime.bigint() - started) / 1e6;
+  assert.ok(ms < 50, `took ${ms} ms`);
+  assert.equal(inv.getAmount(ids.blue), 6);
+  assert.equal(inv.getAmount(ids.woad), 20_000_000 - 12);
+});
+
+test("red Make-All with only berries in the pack makes all it pays for (each bottle frees three slots)", async (t) => {
+  const { click, pick, inv } = setUp(t, { redberries: 27, coins: 1000 });
+  assert.equal(inv.getFreeSlots(), 0);
+  await click("Dyes");
+  pick(ids.red, 28);
+  assert.equal(inv.getAmount(ids.red), 9);
+  assert.equal(inv.getAmount(ids.redberries), 0);
+});

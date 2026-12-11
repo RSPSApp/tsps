@@ -34,6 +34,8 @@ const MENU_TITLE = "How many bottles would you like?";
 /** skillmulti_setup's first argument for Aggie's menu (recording 3198). */
 const MENU_MODE = 4;
 const PRICE = 5;
+/** The inventory's size, the most unstackable dyes one batch can hand over. */
+const INVENTORY_SLOTS = 28;
 /** Dyes without any ingredients (local recording 1001362, tick 1471). */
 const NO_INGREDIENTS = "You don't have the ingredients I'd need for my dyes, dearie. I can make red, yellow and blue dyes. If you'd like some, just bring me the appropriate ingredients.";
 const NO_INGREDIENTS_SEQ = "chatquiz3";
@@ -100,7 +102,6 @@ function handText(dye) {
   return `You hand the ${dye.noun} and payment to Aggie. Aggie produces a ${dye.key} bottle and hands it to you.`;
 }
 
-/** Makes up to `amount` bottles: the ingredients and coins go, the dyes come into the slots they leave. */
 /** Slots free once `count` bottles' ingredients and coins are taken (a stack frees one only when emptied). */
 function roomAfter(player, dye, count) {
   const inventory = player.getInventory();
@@ -113,11 +114,14 @@ function roomAfter(player, dye, count) {
 
 /** The most bottles (up to `amount`) that can be paid for and still fit in the inventory. */
 function makeable(player, dye, amount) {
-  let count = Math.min(amount, affordable(player, dye));
+  // Dyes don't stack, so no batch holds more than the inventory's 28 slots: that bounds the search
+  // whatever amount a client sends.
+  let count = Math.min(amount, affordable(player, dye), INVENTORY_SLOTS);
   while (count > 0 && roomAfter(player, dye, count) < count) count--;
   return count;
 }
 
+/** Makes up to `amount` bottles: the ingredients and coins go, the dyes come into the slots they leave. */
 function make(player, dye, amount) {
   if (affordable(player, dye) <= 0) return 0;
   const count = makeable(player, dye, amount);

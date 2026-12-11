@@ -32,9 +32,21 @@ Moonlight mead sends "You drink the foul smelling brew." and "It tastes like som
 in your mouth." (spam, rsprox.net rec 365, rev 231) and leaves a beer glass. The mature mead's
 lines are not recorded, so it sends none.
 
-Not added: Guthix rest. Its one recording (rsprox.net 1858, rev 227, Leagues, a (3) cup) sends
-"You drink the herbal tea." and "The tea boosts your hitpoints." with no doses-left line; the last
-cup and a drink at full Hitpoints are not recorded, so it still sends only the doses left.
+## Guthix rest
+
+Guthix rest sends its own lines instead of the doses left (`guthixRestLines` in `Potions.plugin.js`), all
+spam, with no "You have finished your potion." on the last cup (it leaves the empty cup):
+
+1. "You drink the herbal tea.";
+2. "The potion restores some energy.", only when run energy was below 100%;
+3. "The tea boosts your hitpoints.", or "Your hitpoints are already boosted to maximum." when Hitpoints were
+   already 5 above base.
+
+From rsprox local 1002634 (rev 243) ticks 8753, 8756 and 8759: a (3), (2) and (1) drunk at base 69 Hitpoints,
+the first at 98.75% energy (to 74 Hitpoints and 100%), the other two at 74 and 100%. rsprox.net 1858
+(rev 227, Leagues), a (3) at 99/99 and 100%: the drink and boost lines only (Hitpoints went to 105
+there, one over the Wiki's +5, which we take to be the league). Ours: the boost line for a heal below base
+Hitpoints, which no recording has.
 
 ## Potions sipped
 
@@ -53,14 +65,15 @@ Zamorak brew, prayer regeneration), and the Egniol (22/22), rejuvenation (6/6) a
 (20/21) potions. Never counted (0 recorded): food, beers, ales, teas, rum, wines, sailing drinks,
 the Blood Moon potions and congealed blood, the Chambers of Xeric potions, the Tombs of Amascut
 path potions and the Soul Wars potion of power. The misses in the counted rows are drinks the
-next click interrupted.
+next click interrupted. Guthix rest isn't counted either: no varp on any of its four recorded drinks
+(local 1002634, rec 1858).
 
 In `registerPotion`, `sipped` defaults to true unless the potion is kept to one `area` (Chambers
 of Xeric, Blood Moon, Castle Wars); the drinks that are not potions (beers, ales, ciders, spirits,
 teas, wines, cocktails) register through `registerDrink`, which sets it to false. The rejuvenation potion is drunk by `Supplies.Wintertodt.js`, which counts its dose with
 the `potions:sip` event between its two lines (rsprox 233/03262.txt:4957-4960).
 
-Ours: the barbarian mixes, the hunter's mixes, Guthix rest, Relicym's balm, Overload (+), the
+Ours: the barbarian mixes, the hunter's mixes, Relicym's balm, Overload (+), the
 Castle Wars brew and the Last Man Standing copies are not recorded. The Castle Wars brew doesn't
 count (it is area-locked, like the other minigame potions recorded); the rest do, as potions (the
 LMS copies drink as their potion).

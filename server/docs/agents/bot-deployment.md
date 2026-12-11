@@ -39,7 +39,7 @@ passes every plan request to sdk.plan.
 4. **One script = one player's brain.** Triggers and plans are world-level: they read the world and
    ask the host to log players in or out. They never drive a player; scripts do.
 5. **Every login is a plan's.** A single script run (`::bot <script>`, a solo plan in `::bots`, the panel,
-   the MCP's `bot_script`, a startup population group, `--stressTest`) makes an automatic plan of
+   the MCP's `run_script`, a startup population group, `--stressTest`) makes an automatic plan of
    one row and deploys it. So every bot shows in the plans and Stop logs it out.
 
 6. **Naming: plans are the unit, and a plan of one bot is a solo plan** named `<script>_solo` (`woodcutting_solo`).
@@ -157,7 +157,7 @@ per listing, so an id twice gives two copies (`_1`, `_2`).
 | What | Where | Who changes it |
 | --- | --- | --- |
 | Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, the Living World's) | `plugins/bots/plans/data/plans.json` | developers, in a PR |
-| Saved and edited plans and deleted defaults | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `bot_script` |
+| Saved and edited plans and deleted defaults | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `run_script` |
 | Runs (copies of plans, and the automatic plans of single script runs) | memory only, while they run | `run`: every single script run |
 
 No plan is built in code or registered by a plugin. Shipped and saved plans are merged by id, the
@@ -179,7 +179,7 @@ saved one winning. Editing a shipped plan at runtime saves an edited copy (`sour
   a solo plan, *Run*, *Edit* for rows, variables, category and trigger, each plan's runs with *Stop*, *Stop all runs*).
 - `::bot <script> [count] [params]`, `::bot plan run <id> [now] [ask|noask] [var value...]`,
   `::bot plan stop <id>`, `::bot plan stopall`, `::bot plan delete <id>` (`deploy` and `start` are aliases of `run`).
-- The agent MCP: `bot_script` (one script: `run` now on new bots or on players, yourself included, with an
+- The agent MCP: `run_script` (one script: `run` now on new bots or on players, yourself included, with an
   optional `setup`, which alone is the way to set up a test, or with `trigger` and `ask` to wait; `triggers`) and
   `bot_plan`:
 

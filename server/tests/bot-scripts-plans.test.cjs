@@ -531,22 +531,22 @@ test("plan parameters: every row's script parameters next to the plan's own, wit
   assert.deepEqual(changed[0].params.map((p) => p.value), [1, true]);
 });
 
-test("the agent MCP's bot_script runs and sets up one script, now or waiting for a trigger, through plans", async () => {
+test("the agent MCP's run_script runs and sets up one script, now or waiting for a trigger, through plans", async () => {
   setup();
   const registerSdkTools = require("../plugins/agent/mcp/Sdk.AgentMcp");
   const { z } = require("zod");
   const tools = new Map();
   const ctx = { tool: (name, _description, _schema, handler) => tools.set(name, handler), z, player: z.string(), find: () => ({}) };
   registerSdkTools(ctx, { emit: (name, event) => name === "bots:control" && Control.answer(event) });
-  assert.ok(!tools.has("setup_player") && !tools.has("deploy_bots") && !tools.has("run_script_on_players"), "one tool for one script, run or armed");
-  const script = (args) => tools.get("bot_script")({ op: "run", params: {}, ...args });
+  assert.ok(!tools.has("setup_player") && !tools.has("deploy_bots") && !tools.has("run_script_on_players") && !tools.has("bot_script") && !tools.has("set_bot_routine") && !tools.has("list_bot_scripts"), "one tool for one script, run or armed");
+  const script = (args) => tools.get("run_script")({ params: {}, ...args });
   const ran = await script({ script: "roam", count: 2, location: { x: 1, y: 1, z: 0 } });
   assert.equal(ran.bots.length, 2);
   assert.ok((await tools.get("list_bot_plans")({})).some((plan) => plan.id === ran.plan));
   await tools.get("bot_plan")({ op: "stop", id: ran.plan });
-  await assert.rejects(script({ script: "roam" }), /Give players, or count and location/);
+  await assert.rejects(script({ script: "roam" }), /Give player\(s\), or count and location/);
   control("plan-save", { plan: { id: "cw-roam", rows: [{ script: "roam", count: 4, location: { x: 2440, y: 3089, z: 0 } }], trigger: { id: "castle-wars-waiting" } } });
-  assert.equal((await tools.get("bot_script")({ op: "triggers", script: "roam" }))[0].id, "castle-wars-waiting");
+  assert.equal((await tools.get("bot_plan")({ op: "triggers", script: "roam" }))[0].id, "castle-wars-waiting");
   const waiting = await script({ script: "roam", trigger: "castle-wars-waiting", ask: true });
   assert.equal(waiting.waiting, "castle-wars-waiting");
   assert.equal(Plans.triggered().find((entry) => entry.plan === waiting.plan).trigger.ask, true);

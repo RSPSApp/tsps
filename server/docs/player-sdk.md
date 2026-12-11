@@ -289,13 +289,12 @@ behind the `bots:control` custom event:
 | Action | What it does | MCP tool | In game |
 | --- | --- | --- | --- |
 | `list` | every bot: script and parameters, what runs on it | `list_bots` | `::bot list` |
-| `scripts` | the scripts a bot can run, with their parameters | `list_bot_scripts` | `::sbot scripts` |
-| `deploy` | new bots on a script, with an account setup: an automatic plan (`sdk.plan.run`) | `bot_script` (`op: "run"`) | `::bot <script> [count] [params]` |
-| `script-run` | a script and/or an account setup on new bots or on online players, through an automatic plan; with a `trigger` the plan waits for it | `bot_script` (`op: "run"`) | (`::bots` solo plans) |
-| `script-triggers` | the triggers a script can wait for | `bot_script` (`op: "triggers"`) | (`::bots` solo plans) |
+| `scripts` | the scripts a bot can run, with their parameters | `list_scripts` | `::sbot scripts` |
+| `deploy` | new bots on a script, with an account setup: an automatic plan (`sdk.plan.run`) | `run_script` | `::bot <script> [count] [params]` |
+| `script-run` | a script and/or an account setup on new bots or on online players, through an automatic plan; with a `trigger` the plan waits for it | `run_script` | (`::bots` solo plans) |
+| `script-triggers` | the triggers a script can wait for | `bot_plan` (`op: "triggers"`, `script`) | (`::bots` solo plans) |
 | `plan-stop-all` | stop every run | `bot_plan` (`op: "stop_all"`) | `::bot plan stopall`, `::bots` Running tab |
-| `setup` | change an online player's account where they stand (below; `sdk.plan.setup`) | `bot_script` (`op: "run"`, `players`, `setup`) | `::bot setup` |
-| `assign` | a bot's script from now on, with parameters | `set_bot_routine` | `::bot assign` |
+| `setup` | change an online player's account where they stand (below; `sdk.plan.setup`) | `run_script` (`players`, `setup`) | `::bot setup` |
 | `params` | change a running script's parameters; it starts again with them at once | `set_bot_params` | `::bot params` |
 | `run` | a takeover run: code or a script on the bot, instead of its own | `execute_code`, `run_script` | |
 | `release` | end a takeover or hold: back to its script | `release_bot` | `::bot release` |
@@ -356,8 +355,8 @@ any script `prepare`/`enter` hooks (the PvP bots draw their profile and put thei
 
 **Account setup.** What a bot knows, owns and has done is one plain object
 (`plugins/accounts/setup/Setup.AccountSetup.js`), the same wherever it comes from: a
-script's `setup`, a deployment (a plan row's `setup`, `bot_script`'s `setup`, a startup group, a Living World account
-logging in), a change to any online player where they stand (`bot_script { players, setup }` and `login`'s
+script's `setup`, a deployment (a plan row's `setup`, `run_script`'s `setup`, a startup group, a Living World account
+logging in), a change to any online player where they stand (`run_script { players, setup }` and `login`'s
 `setup` over the agent MCP, for a bot, a test account or your own player in a client;
 `::bot setup <bot> <json>`) and a scenario test's player.
 
@@ -490,8 +489,8 @@ So scripts don't each reinvent it:
 
 ### Running scripts from the MCP
 
-The MCP gets `run_script { player, script, args? }`, which runs a registered script on a
-player who logged in. An agent can write or change a script, run it on a test account and
+The MCP gets `run_script { player | players | count+location, script, params?, setup?, trigger? }`, which runs a
+registered script on a player who logged in, on new bots, or when a trigger fires (always an automatic plan). An agent can write or change a script, run it on a test account and
 watch it live in a browser before it is ever deployed to bots. `execute_code` stays for
 one-off code.
 
@@ -501,7 +500,7 @@ The skilling routines are the `skilling` script's own data (below).
 
 The PvP bots are a bot script, `pvp_fighter`
 (`plugins/bots/bot-scripts/PvpFighterScript.plugin.js`), deployed and controlled like any other:
-`::bot pvp_fighter`, `bot_script`, `set_bot_routine`, `set_bot_params`, a startup group.
+`::bot pvp_fighter`, `run_script`, `set_bot_params`, a startup group.
 
 | Parameter | Choices | |
 | --- | --- | --- |
@@ -637,7 +636,7 @@ bots no head item, so the team hood and cloak fit.
 
 A bot plan is a saved list of rows; a row is a script with parameters on either N new bots
 (`count`, `location`) or players already online (`players`). The agent MCP's
-`bot_script { op: "run" }` is the same thing as an automatic plan: both go through `sdk.plan`, whose
+`run_script` is the same thing as an automatic plan: both go through `sdk.plan`, whose
 host assigns the script to a bots-plugin bot and runs it through the player SDK on anyone else.
 Stopping a plan logs its new bots out and ends the script on its players. What the MCP adds is
 intervention on top: `execute_code` takes a bot over, `set_bot_params` changes the running

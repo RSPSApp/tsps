@@ -101,7 +101,7 @@ test("a setup sets boosts, noted items, energy, run, auto-retaliate, skull and p
   ]) assert.throws(() => planSetup(setup, core), error);
 });
 
-test("account setup (bot_script run with setup, sdk.plan.setup) works on any online player, not only bots", async (t) => {
+test("account setup (run_script run with setup, sdk.plan.setup) works on any online player, not only bots", async (t) => {
   const s = await scenario(t, { at: [3222, 3218] });
   const { core, player } = s;
   const event = { action: "setup", username: player.getUsername(), setup: { location: [3210, 3424, 0], inventory: ["Bronze axe"] } };

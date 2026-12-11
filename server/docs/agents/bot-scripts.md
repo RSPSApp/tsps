@@ -91,7 +91,7 @@ Restart the server (a new file is only loaded at startup), then run the real thi
 ```bash
 scripts/agents/mcp list_scripts                          # use_object is there, with its params
 scripts/agents/mcp run_script '{"player":"t1","script":"use_object","params":{"times":3}}'
-scripts/agents/mcp bot_script '{"op":"run","script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
+scripts/agents/mcp run_script '{"script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
 ```
 
 Add its plan to `plans.json`: `{ "id": "use_object_solo", "name": "Use object solo", "category": "tools", "rows": [{ "script": "use_object", "count": 1, "params": {} }] }` (a test checks the shape; without it the script still gets a solo plan, in no category). Or open `::bots`, find `Use object solo` in Bot plans (search, or its category), set the parameters, choose *Run on* (a new bot, you, or a player) and Run. Copy a small
@@ -258,7 +258,7 @@ You do not need to restart the server to develop a script. Everything before the
 2. Fix it from `execution_status`, `observe` and screenshots until it does what a player would.
 3. Move the body into `plugins/bots/bot-scripts/<Name>Script.plugin.js` as above, declare `params`
    (and, if it needs an account, a `default-<id>` plan), restart once, `list_scripts`, then `run_script` on a test account.
-4. `bot_script { op: "run" }` with `count` 1 (an automatic plan), then a plan of your own once it should run many.
+4. `run_script` with `count` 1 (an automatic plan), then a plan of your own once it should run many.
 
 SDK changes also need a restart (the MCP loads them at startup). Rebuild with `yarn build` and
 restart after every script or SDK file change, since the server runs from `dist`.
@@ -280,17 +280,16 @@ Use your own worktree's agent MCP ([testing.md](testing.md)); never another work
 
 | I want to | Tool | Notes |
 | --- | --- | --- |
-| See which scripts exist | `list_scripts` (also `list_bot_scripts`) | id, parameters, types, defaults |
+| See which scripts exist | `list_scripts` | id, parameters, types, defaults |
 | Try code without a file | `execute_code { player, code, params }` | `interject` runs a step beside the running script |
-| Run a script on one player | `run_script { player, script, params }` | replaces that player's running execution; `then: "hold"` stands still afterwards |
-| Run a script on new bots or on online players (yours too), or set players up | `bot_script { op: "run", script?, params, count+location \| players, setup? }` | an automatic plan of one row (in `list_bot_plans` while it runs; `bot_plan { op: "stop" }` ends it); bots get it as their script, others run it through the SDK; `setup` without a script only sets the players up |
-| Run one script when a trigger fires | `bot_script { op: "run", script, trigger, params?, count?, ask? }`, `{ op: "triggers", script }` | waits as an automatic plan `script-<id>` (listed by `list_bot_plans`), its place and count from the plan that uses the trigger |
+| Run a script on a player (yours too), on new bots, or set players up | `run_script { script?, params, player \| players \| count+location, setup? }` | an automatic plan of one row (in `list_bot_plans` while it runs; `bot_plan { op: "stop" }` ends it); bots get it as their script, others run it through the SDK; `setup` without a script only sets the players up |
+| Run one script when a trigger fires | `run_script { script, trigger, params?, count?, ask? }`, `bot_plan { op: "triggers", script }` | waits as an automatic plan `script-<id>` (listed by `list_bot_plans`), its place and count from the plan that uses the trigger |
 | Check a deploy first | `bot_plan { op: "preview", id, location?, variables? }` | the rows with variables filled in, bots per row and where, and what would stop it; starts nothing |
 | Run a whole set | `bot_plan { op: "deploy", id, location?, variables?, players?, trigger?, ask? }` | each run is a copy (`<id>_1`, `_2`, side by side); the plan's own trigger unless `trigger` says an id or `"now"`; `list_bot_plans` shows plans, rows, variables, trigger and runs; with `players` the named online players (yours too) take the bots' places |
 | Triggers | `bot_plan { op: "triggers" }` | the triggers a run can wait for; `ask` asks the waiting player first |
 | Stop | `stop_execution { player }` (a run), `remove_bot { player }` (log a bot out), `bot_plan { op: "stop", id }` (a run by its name, or every copy of a plan; its bots, and scripts it ran on players), `{ op: "stop_all" }` | |
 | Watch | `execution_status { player }`, `list_bots { filter? }`, vision tools | status, last result, errors, log lines |
-| Alter a running bot | `set_bot_params` (merges, restarts at once), `set_bot_routine` (another script), `bot_script { op: "run", players, setup }` (levels, items, place) | a setup works on any online player, not only bots: the default way to set up a test account |
+| Alter a running bot | `set_bot_params` (merges, restarts at once), `run_script { players, setup }` (levels, items, place) | a setup works on any online player, not only bots: the default way to set up a test account |
 | Pause / resume | `hold_bot`, `release_bot` | release also ends a takeover |
 | Read one plan | `bot_plan { op: "get", id }` | its rows, variables, trigger, runs and every row's script `parameters` |
 | Change part of a plan | `bot_plan { op: "update", id, changes }` | `changes`: name, description, rows, variables (merged, null removes), trigger (null removes) |
@@ -299,7 +298,7 @@ Use your own worktree's agent MCP ([testing.md](testing.md)); never another work
 
 A typical loop for a new script: `execute_code` until it works, add the file, restart,
 `list_scripts`, `run_script` on a test account, `execution_status` plus a screenshot to
-check it, then `bot_script { op: "run" }` with `count` 1, and a plan once it should run many.
+check it, then `run_script` with `count` 1, and a plan once it should run many.
 
 ## Plans and variables
 

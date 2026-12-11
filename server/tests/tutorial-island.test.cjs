@@ -343,8 +343,11 @@ test("a new account skips the welcome screen, sets its name, designs its charact
   click(player, (558 << 16) | 18);
   ticks(2);
   click(player, (558 << 16) | 19);
-  ticks(5);
+  ticks(2);
   assert.equal(player.getDisplayName(), "Tutor Name");
+  // Closed in the tick between the name and the design: the design's text still replaces it.
+  sender.sendInterfaceRemoval();
+  ticks(3);
   assert.ok(subs.includes(679), "the character design opens");
   assert.equal(interfaceId, 679);
   assert.ok(!sent.messages.some((text) => text.includes("::mm")), "no ::mm hint");

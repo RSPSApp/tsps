@@ -47,10 +47,9 @@ shows its login name.
   available. Try clicking one of our suggestions, instead:" with three suggestions. The screen
   keeps those three for later not-available answers, which send only the texts.
 - **Set name** (or a suggestion) shows "Requesting..." (status 5). 2 ticks later the name changes
-  (sound 2655, script 4145, `displayname_changedthissession` 1), and on the next tick the screen
-  closes (`has_displayname_transmitter` 1) and the character design opens. The wait is 2 ticks
-  on rev 242 (local 1002546 ticks 231-233) and 4 on rev 241 (local 1002400 ticks 51-55); this
-  uses the newer revision.
+  (sound 2655, script 4145), and on the next tick the screen closes (`has_displayname_transmitter`
+  1) and the character design opens. This follows rev 242 (local 1002546 ticks 231-234). Rev 241
+  (local 1002400 ticks 51-56) waits 4 ticks and also sets `displayname_changedthissession` 1.
 - The rules above decide what is available, apart from the 28-day wait. The first name isn't a
   change: it starts no wait and the login name isn't held for it.
 - The screen has no close button: closed any other way, it opens again. An account that logs out

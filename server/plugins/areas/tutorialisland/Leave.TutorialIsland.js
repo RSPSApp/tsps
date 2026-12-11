@@ -234,10 +234,10 @@ function onExperience({ player, action }) {
 function onInterfaceClosed({ player, interfaceId }) {
   const { experience, appearance, displayName } = T.data.interfaces;
   if (![experience, appearance, displayName].includes(interfaceId) || T.progress(player) !== STEP.PAST_EXPERIENCE) return;
-  // Closed with no name set, DisplayName opens it again: nothing to draw meanwhile.
-  if (interfaceId === displayName && player.getAttribute(DISPLAY_NAME_PENDING_ATTRIBUTE) === true) return;
   T.later(1, () => {
     if (T.progress(player) !== STEP.PAST_EXPERIENCE) return;
+    // Still no name (read now: a name set meanwhile has cleared it), DisplayName opens it again.
+    if (interfaceId === displayName && player.getAttribute(DISPLAY_NAME_PENDING_ATTRIBUTE) === true) return;
     if (player.getInterfaceId?.() === appearance && interfaceId !== displayName) return;
     Interface.render(player, STEP.PAST_EXPERIENCE);
   });

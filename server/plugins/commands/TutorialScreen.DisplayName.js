@@ -16,7 +16,8 @@
  * - "Set name" (558:19, once the looked-up name is available) is status 5 and "Requesting...",
  *   then 2 ticks later (rev 242, 1002546 ticks 231-233; 4 on rev 241, 1002400 ticks 51-55: the
  *   name service's latency) the new name in the appearance, synth sound 2655 and script 4145
- *   (clears the client's typed name), with displayname_changedthissession (5607) 1 on rev 241;
+ *   (clears the client's typed name); rev 241 also sets displayname_changedthissession (5607) 1,
+ *   rev 242 doesn't, and this follows rev 242;
  *   the tick after, has_displayname_transmitter (8119) 1, the screen closes and the character
  *   design opens.
  * Ours: the suggestions' wording (live's differ every time: "43 Plus 2249", "26melzar2893"), the
@@ -35,7 +36,7 @@ const COMPONENT = {
   SUGGESTION: [15, 16, 17], LOOK_UP: 18, SET_NAME: 19,
 };
 const SCRIPT = { ALLOW_INPUT: 4139, PUSH_NAME: 4144, CLEAR_NAME: 4145 };
-const VARBIT = { STATUS: 5605, CHANGED_THIS_SESSION: 5607, HAS_NAME_TRANSMITTER: 8119 };
+const VARBIT = { STATUS: 5605, HAS_NAME_TRANSMITTER: 8119 };
 const STATUS = { IDLE: 1, LOOKING_UP: 2, AVAILABLE: 4, REQUESTING: 5 };
 const LOOKUP_TICKS = 2;
 const REQUEST_TICKS = 2;
@@ -260,7 +261,6 @@ function finishRequest(player, state, name) {
   }
   state.done = true;
   const out = player.getPacketSender();
-  out.sendVarbit(VARBIT.CHANGED_THIS_SESSION, 1);
   out.sendSound(NAME_SET_SOUND, 0, 0);
   out.sendClientScript(SCRIPT.CLEAR_NAME);
   later(CLOSE_TICKS, () => {

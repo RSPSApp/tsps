@@ -617,7 +617,7 @@ test('a new account sets its name on the Set display name screen before the char
   screen.ticks(1);
   assert.equal(f.who.getDisplayName(), 'Queen of Art');
   assert.equal(f.who.getAttribute(FirstName.PENDING_ATTRIBUTE), true, 'pending until the design takes over');
-  assert.equal(lastVarbit(screen, 5607), 1);
+  assert.equal(lastVarbit(screen, 5607), undefined, 'rev 242 sets no displayname_changedthissession');
   assert.deepEqual(screen.of('sound').map(([id]) => id), [2655]);
   assert.ok(screen.of('script').some(([id]) => id === 4145));
   assert.equal(f.who.getInterfaceId(), 558);

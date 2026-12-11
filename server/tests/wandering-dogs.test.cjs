@@ -75,6 +75,7 @@ test('Rescue after the quest plays the transcript and the dog leaves for this pl
   for (let i = 0; i < 3 && f.varbit() === 0; i++) await f.resume();
   assert.equal(f.varbit(), 1);
   assert.equal(f.player.getAttribute(WanderingDogs._test.RESCUED_ATTRIBUTE), 1 << 4);
+  assert.equal(f.player.getPacketSender().getVarp(5734), 1 << 4, 'the Samoyed bit Chase\'s adoption reads (Puppies.Quests.js)');
   assert.equal(f.npc.getCurrentDefinition(f.player), undefined, 'hidden for the rescuer');
   const other = new Player(new PlayerSession({kind:'test',remoteAddress:'127.0.0.1',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}}));
   assert.equal(f.npc.getCurrentDefinition(other)?.getName(), 'Samoyed', 'still there for everyone else');

@@ -13,7 +13,8 @@
  *   "The <Breed> heads to the dog shelter."; that message sets the breed's unlock varbit. Ours: the varbit is set when
  *   the message shows (no capture of a successful rescue).
  *
- * Not here: adopting the unlocked breeds as puppies from Chase (the Dog Shelter's adoption is not implemented).
+ * The unlock bits are the varp 5734 bits Chase's adoption reads (quests/ruff/Puppies.Quests.js), so a rescue unlocks
+ * that breed there. Not here: the rescued dog's copy at the Dog Shelter (unspawned shelter multinpcs).
  */
 const RESCUED_ATTRIBUTE = "wandering-dogs:rescued";
 const QUEST_KEY = "a_ruff_situation";

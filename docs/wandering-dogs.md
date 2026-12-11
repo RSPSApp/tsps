@@ -51,7 +51,14 @@ radius covering the captured roaming range. Husky and Chihuahua come from their 
 | Husky | 1699,3945 | 25 | Wiki map (50x50 rectangle) |
 | Yorkie | 3121,2419 | 8 | 1002456 (3108-3121, 2414-2426) |
 
+## Adoption
+
+The `dog_unlock_N` bits are the varp 5734 bits that Chase's adoption checks
+(`server/plugins/quests/ruff/Puppies.Quests.js`, enum 5845's UNLOCK column). Rescuing a dog
+therefore unlocks its breed for adoption, as the Wiki says.
+
 ## Not implemented
 
-Adopting the unlocked breeds as puppies from Chase is not implemented. The Wiki gives a
-200-coin fee and no second puppy while an adult dog is owned.
+The cache has shelter copies of the rescued dogs: multinpcs 16415-16431 on the same varbits,
+shown at 1 (Leo, Victor, Loot, Wrigley, Artsi, Timber, Keanna, Zoey, Smoky). They are not
+spawned yet, so a rescued dog doesn't appear at the Dog Shelter (Wiki: 3037,3457).

@@ -194,6 +194,10 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   let quest;
   const phileasSpawns = new Map();
   const caveEncounters = new Map();
+  const caveBoulders = require("../Quidamortem.TaleOfTheRighteous").createCaveBoulders(api, {
+    zone: CAVE_ZONE,
+    active: player => quest.getStage(player) >= STAGE_ROPE_ATTACHED && quest.getStage(player) < STAGE_LIZARD_KILLED,
+  });
   /** Players who have just attached the rope and are being asked to enter. */
   const pendingCreviceEntry = new WeakSet();
 
@@ -401,6 +405,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
 
   function enterCave(player) {
     if (quest.getStage(player) < STAGE_ROPE_ATTACHED || quest.isComplete(player)) return;
+    caveBoulders.enter(player);
     moveTo(player, CAVE_LANDING_TILE);
     ensureCaveNpcs(player);
   }
@@ -455,11 +460,13 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   }
 
   function handleCaveZoneEnter({ player }) {
+    caveBoulders.arrive(player);
     ensureCaveNpcs(player);
   }
 
   function handleCaveZoneExit({ player }) {
     clearCaveNpcs(player);
+    caveBoulders.leave(player);
   }
 
   // ==========================================================================
@@ -504,6 +511,8 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   // ==========================================================================
 
   function handleObjectInteraction(event) {
+    caveBoulders.interact(event);
+    if (event.handled) return;
     const { player } = event;
     const locId = event.definition?.id ?? event.objectId;
     switch (locId) {
@@ -660,6 +669,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
 
   function handleLogin({ player }) {
     ensurePhileas(player);
+    caveBoulders.login(player);
     if (inZone(CAVE_ZONE, player.getLocation())) ensureCaveNpcs(player);
     sendRewardVarbit(player);
     refreshQuestList(player);
@@ -673,6 +683,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     pendingCreviceEntry.delete(player);
     removePhileas(player);
     clearCaveNpcs(player);
+    caveBoulders.leave(player);
   }
 
   quest = registerQuest(api, {

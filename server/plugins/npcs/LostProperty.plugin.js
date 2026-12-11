@@ -1,23 +1,30 @@
 /**
  * The Lost Property shop (https://oldschool.runescape.wiki/w/Lost_Property_shop), run by Perdu
  * and Chris: it sells back quest, miniquest, diary and activity rewards, each only to a player
- * who has unlocked it. The stock, prices and traders are shops.json's; this plugin decides what
- * one player sees, from ./data/lost-property.json.
+ * who has unlocked it. Trade opens the cache's lost_property interface (557), as live does
+ * (rsprox 1000372 t5822, 3178): its init script (lost_property_init, 226) draws enum 767's
+ * entries and enum 768's prices, and the server only sends which entries show (two masks) and
+ * which one was just bought. This plugin decides what one player sees, from
+ * ./data/lost-property.json.
  *
- * - A row shows only once its unlock is met, and only while the player owns none of the item
- *   (inventory, worn or bank), except for the Wiki's exceptions list ("multiples"). Hidden
- *   rows take no slot, so they can't be bought.
- * - Only one of a row without multiples goes per purchase.
- * - The diary rows are display items; each sells the highest claimed tier of its diary's reward.
- * - Perdu buys nothing back.
+ * - An entry shows once one of its rows is unlocked, and only while the player owns none of the
+ *   item (inventory, worn or bank), except for the Wiki's exceptions list ("multiples").
+ * - Buy takes the entry's price and hands over one item, then reopens the list with that entry
+ *   picked (rsprox 1000372 t5825-5827). Short of coins: "That costs <n> coins."; no room:
+ *   "You don't have space to take that." (rsprox 3178 t8143, t8310).
+ * - Entries that stand for several items (god capes, imbued god capes, Ava's devices) close the
+ *   list for a "Select an option" menu of the unlocked ones (rsprox 3178 t9651, t11359); the
+ *   god capes then ask "How many would you like?" (t9654).
+ * - A "multiples" item already owned asks "You already own this item." first, with "Buy more,
+ *   and don't ask me again." (rsprox 3178 t11348).
+ * - The diary entries sell the highest claimed tier of their diary's reward.
  *
  * The fee comes out of the inventory first, then the bank, when the inventory is short (Wiki:
- * "taken directly from the player's bank"). No payment line is recorded. Not done: items kept
- * in the player-owned house counting as owned.
+ * "taken directly from the player's bank"). Not done: items kept in the player-owned house
+ * counting as owned.
  */
 const DATA = require("./data/lost-property.json");
 
-const SHOP_NAME = "Lost Property shop";
 const DIARY_TIERS = ["elite", "hard", "medium", "easy"];
 
 let pluginApi;
@@ -37,6 +44,8 @@ function rowsByItem() {
   for (const entry of DATA.items) {
     rows.set(itemId(entry.item), {
       ...entry,
+      id: itemId(entry.item),
+      display: entry.display ? itemId(entry.display) : null,
       owned: (entry.owned ?? [entry.item]).map(itemId),
       tiers: entry.tiers?.map(itemId) ?? null,
       carrying: entry.carrying ? itemId(entry.carrying) : null,
@@ -93,25 +102,149 @@ function available(player, itemId) {
   return unlocked(player, row) && (row.multiples === true || !owns(player, row.owned));
 }
 
-function stockVisible(event) {
-  if (event.shopName !== SHOP_NAME) return;
-  if (!available(event.player, event.itemId)) event.visible = false;
+
+const LIST_SCRIPT = 226; // lost_property_init
+const ITEMS_ENUM = 767;
+const PRICES_ENUM = 768;
+const ENTRY_COUNT = 52; // lost_property_init draws entries 0-51
+const LIST_EVENTS = (1 << 1) | (1 << 10); // OP1 Buy, OP10 Examine (rsprox 1000372 t5822)
+const NO_WARNING_ATTRIBUTE = "lost-property:no-owned-warning";
+const NO_SPACE = "You don't have space to take that.";
+const QUANTITY_MODE = 20; // skillmulti_setup's first argument (rsprox 3178 t9654)
+const QUANTITY_MAX = 28;
+
+let ids = null;
+
+function cache() {
+  if (ids) return ids;
+  const c = core.CacheDefinitions;
+  const group = c.getInterfaceId("lost_property");
+  const list = c.getComponentId("lost_property:list");
+  if (group == null || list == null) throw new Error("lost_property interface missing from the cache");
+  const items = c.getEnumValues(ITEMS_ENUM), prices = c.getEnumValues(PRICES_ENUM);
+  const entries = [];
+  for (let index = 0; index < ENTRY_COUNT; index++) {
+    const display = items.get(index), price = prices.get(index);
+    const members = [...rowsByItem().values()].filter((row) => (row.display ?? row.id) === display);
+    entries.push({ index, display, price: Number(price), rows: members });
+  }
+  ids = { group, list, entries };
+  return ids;
 }
 
-/** A diary row hands over the highest tier claimed. */
-function delivery(event) {
-  if (shopName(event.shopId) !== SHOP_NAME) return;
-  const row = rowsByItem().get(event.itemId);
-  if (row?.diary) event.deliverId = claimedTier(event.player, row) ?? event.deliverId;
+function entryOf(index) {
+  return Number.isInteger(index) ? cache().entries[index] ?? null : null;
 }
 
-function buyLimit(event) {
-  if (shopName(event.shopId) !== SHOP_NAME) return;
-  if (rowsByItem().get(event.itemId)?.multiples !== true) event.limit = Math.min(event.limit, 1);
+/** lost_property_init's two masks: entries 0-31, then 32-51. */
+function masks(player) {
+  const result = [0, 0];
+  for (const entry of cache().entries) {
+    if (!entry.rows.some((row) => available(player, row.id))) continue;
+    result[entry.index >> 5] |= 1 << (entry.index & 31);
+  }
+  return result;
 }
 
-function canSell(event) {
-  if (event.shopName === SHOP_NAME) event.sellable = false;
+function open(player, picked = -1) {
+  if (!player || player.getHitpoints?.() <= 0) return;
+  const { group, list } = cache();
+  const sender = player.getPacketSender();
+  sender.sendInterface(group);
+  sender.sendInterfaceFlagsRange(list, 0, 99, LIST_EVENTS);
+  sender.sendClientScript(LIST_SCRIPT, ...masks(player), picked);
+}
+
+function trade(event) {
+  const { player } = event;
+  if (event.npcId !== core.NpcIdentifiers.PERDU && event.npcId !== core.NpcIdentifiers.CHRIS) return false;
+  open(player);
+  return true;
+}
+
+function listOpen(player) {
+  return player.getInterfaceId() === cache().group && player.getHitpoints?.() > 0;
+}
+
+function click(event) {
+  const { player } = event;
+  const { list } = cache();
+  if (event.buttonId !== list) return;
+  event.handled = true;
+  if (!listOpen(player)) return;
+  const op = event.opId ?? event.action;
+  // The list draws each entry as an item (even child) and its price (odd child).
+  const entry = event.slot % 2 === 0 ? entryOf(event.slot / 2) : null;
+  if (!entry) return;
+  if (op === 10) {
+    player.sendMessage(core.ItemDefinition.forId(entry.display)?.getExamine?.() ?? "");
+    return;
+  }
+  if (op !== 1) return;
+  const rows = entry.rows.filter((row) => available(player, row.id));
+  if (rows.length === 0) return;
+  if (entry.rows.length === 1) {
+    choose(player, entry, rows[0]);
+    return;
+  }
+  player.getPacketSender().sendInterfaceRemoval();
+  pluginApi.sendMultiChatboxPrompt(player, "Select an option",
+    ...rows.flatMap((row) => [row.label ?? itemName(row.id), () => choose(player, entry, row)]),
+    "Cancel", () => {});
+}
+
+function itemName(id) {
+  return core.CacheDefinitions.getItem(id)?.name ?? "null";
+}
+
+function choose(player, entry, row) {
+  if (!available(player, row.id)) return;
+  if (row.multiples === true && owns(player, row.owned) && player.getAttribute(NO_WARNING_ATTRIBUTE) !== true) {
+    player.getPacketSender().sendInterfaceRemoval();
+    pluginApi.sendMultiChatboxPrompt(player, "You already own this item.",
+      `Buy more for ${entry.price.toLocaleString("en-US")} coins.`, () => amount(player, entry, row),
+      "Buy more, and don't ask me again.", () => {
+        player.setAttribute(NO_WARNING_ATTRIBUTE, true);
+        amount(player, entry, row);
+      },
+      "Don't buy any more.", () => {});
+    return;
+  }
+  amount(player, entry, row);
+}
+
+/** The god capes ask how many (rsprox 3178 t9654); everything else sells one. */
+function amount(player, entry, row) {
+  if (row.quantity !== true) {
+    buy(player, entry, row, 1);
+    return;
+  }
+  player.getPacketSender().sendCreationMenu(new core.CreationMenu("How many would you like?", [row.id], {
+    execute: (_item, count) => buy(player, entry, row, count),
+  }, { mode: QUANTITY_MODE, maxAmount: QUANTITY_MAX, labels: [itemName(row.id)] }));
+}
+
+function buy(player, entry, row, count) {
+  const wanted = Math.max(1, Math.min(QUANTITY_MAX, Math.floor(Number(count) || 1)));
+  let bought = 0;
+  for (let n = 0; n < wanted; n++) {
+    if (!available(player, row.id)) break;
+    const deliver = row.diary ? claimedTier(player, row) ?? row.id : row.id;
+    const item = new core.Item(deliver, 1);
+    // Ours: which refusal comes first when both apply isn't recorded; space is checked first.
+    if (player.getInventory().getAddableAmount(item) < 1) {
+      if (bought === 0) player.sendMessage(NO_SPACE);
+      break;
+    }
+    if (!pay(player, entry.price)) {
+      if (bought === 0) player.sendMessage(`That costs ${entry.price.toLocaleString("en-US")} coins.`);
+      break;
+    }
+    player.getInventory().add(item);
+    bought++;
+  }
+  if (bought > 0) open(player, entry.index);
+  else if (!listOpen(player)) open(player);
 }
 
 function bankCoins(player) {
@@ -123,48 +256,35 @@ function bankCoins(player) {
   return total;
 }
 
-/** Inventory coins, then the bank, for this shop only. */
-function payFromBank(event) {
-  if (event.shopName !== SHOP_NAME || event.currency !== "COINS") return;
+/** Inventory coins, then the bank. */
+function pay(player, price) {
   const coins = core.ItemIdentifiers.COINS;
-  const due = Math.max(0, Math.floor(Number(event.amount) || 0));
-  const inventory = event.player.getInventory();
+  const due = Math.max(0, Math.floor(Number(price) || 0));
+  const inventory = player.getInventory();
   const fromInventory = Math.min(due, inventory.getAmount(coins));
   let rest = due - fromInventory;
-  if (rest > bankCoins(event.player)) return;
+  if (rest > bankCoins(player)) return false;
   if (fromInventory > 0) inventory.deleteNumber(coins, fromInventory);
   for (let tab = 0; tab < core.Bank.BANK_SEARCH_TAB_INDEX && rest > 0; tab++) {
-    const bank = event.player.getBank(tab);
+    const bank = player.getBank(tab);
     const taken = Math.min(rest, bank.getAmount(coins));
     if (taken <= 0) continue;
     bank.delete(coins, taken);
     bank.refreshItems?.();
     rest -= taken;
   }
-  event.handled = rest === 0;
-}
-
-function extraFunds(event) {
-  if (event.shopName !== SHOP_NAME || event.currency !== "COINS") return;
-  event.extra = bankCoins(event.player);
-}
-
-function shopName(shopId) {
-  return core.ShopDefinition.forId(shopId)?.getName?.() ?? null;
+  return true;
 }
 
 module.exports = {
   name: "LostProperty",
-  description: "Adds the Lost Property shop of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them.",
+  description: "Adds the Lost Property interface of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them.",
   register(api) {
     pluginApi = api;
     core = api.core;
-    api.onCustomEvent("shop:stock-visible", stockVisible);
-    api.onCustomEvent("shop:delivery", delivery);
-    api.onCustomEvent("shop:buy-limit", buyLimit);
-    api.onCustomEvent("shop:can-sell", canSell);
-    api.onCustomEvent("shop:extra-funds", extraFunds);
-    api.onCustomEvent("shop:pay", payFromBank);
+    api.persistAttribute(NO_WARNING_ATTRIBUTE, false);
+    api.onNpcsInteraction(["Perdu", "Chris"], { Trade: trade });
+    api.onInterfaceActionClick(click);
   },
-  _test: { available, rowsByItem, claimedTier, setApi(value) { pluginApi = value; core = value.core; rows = null; } },
+  _test: { available, rowsByItem, claimedTier, masks, open, trade, setApi(value) { pluginApi = value; core = value.core; rows = null; ids = null; } },
 };

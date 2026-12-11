@@ -464,12 +464,6 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | `ShootingStars:announce` | boolean | `false` | **Announce landings.** Tells everyone online where a star landed. Useful on small worlds; OSRS has no such message. |
 | `ShootingStars:intervalMinutes` | number (> 0) | *90* | **Minutes between shooting stars.** Time between stars; a random 15 minutes either way is added on top. |
 
-#### Plugin area `tools` (`pluginConfig`)
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `WorldAdmin:playerTools` | boolean | `true` | **Player tools.** Show live teleport, item, skill and quest controls in the Players panel. The panel token grants owner access. |
-
 #### Plugin area `world` (`pluginConfig`)
 
 | Key | Type | Default | Description |
@@ -712,7 +706,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `SkillGuide` | SkillGuide | interface | yes | Opens the skill guide (new or old style, as All Settings chooses) when you pick View guide on a Skills tab stat, highlighting what your level-ups since you last looked unlocked (the Skills tab flashes until clicked), and opens a quest's journal from the Quest XP tab. |
 | `SkillLevelUp` | SkillLevelUp | interface | yes | Level-up feedback: chat message, unlock messages, graphic, sound and the level-up pop-up, which pauses skilling until you press Continue. |
 | `SpellbookSublist` | SpellbookSublist | interface | yes | The spellbook's Jewellery Enchantments View and Back buttons, which show the Enchant spells in the Magic tab. |
-| `StaffCrowns` | StaffCrowns | interface | yes | Shows rank crowns or account-mode icons before player names. |
 | `TabFilters` | TabFilters | interface | yes | Prayer and spellbook filter menus that hide prayers or spells, saved per player, with unusable spells hidden for new accounts. |
 | `TeleportInterface` | TeleportInterface | interface | yes | Adds the ::teleports command, a searchable teleport list with tabs, favourites, recent teleports and a Wilderness warning. |
 | `Teleports` | Teleports | interface | yes | Handles the home, training, PvP and boss teleport buttons and their dialogue menus, including boss instance destinations. |
@@ -1015,7 +1008,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Kamil` | Kamil | npcs | yes | Kamil (Desert Treasure I and Nightmare Zone) fights with a sword and an ice spell that freezes the player as he casts it and hits 5, stopping them moving, attacking, eating and teleporting; he teleports beside a player he can't hit. (members only) |
 | `Karim` | Karim | npcs | yes | Karim sells a kebab for one coin through his Talk-to dialogue. |
 | `Killerwatt` | Killerwatt | npcs | yes | Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima. (members only) |
-| `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property shop of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
+| `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property interface of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
 | `LumbridgeGuide` | LumbridgeGuide | npcs | yes | Picks the Lumbridge Guide's dialogue depending on whether the player has lost their Amulet of the Eye. |
 | `MakeOverMage` | MakeOverMage | npcs | yes | Makeover Mage and the ::makeover command: change body kits and colours, pick pronouns, and unlock Halloween skins; new accounts see it at creation. |
 | `Makeover` | Makeover | npcs | yes | Opens the clothes, hair and shoe makeover interface that providers use, with live previews and restore-on-cancel. |
@@ -1143,9 +1136,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `Thieving` | Thieving | skills | yes | Thieving: pickpocketing NPCs (with the Civitas urchins' distractions of the Wealthy citizens), opening coin pouches, stealing from stalls, blackjacking, the ham trapdoor, the H.A.M. Hideout's concussions and jail door, the Ardougne castle doors, Dorgesh-Kaan's rich and average chests, the Isle of Souls Dungeon chest, the Aldarin villa chests, the Sailing pirate chests, the Lizardman Temple chests, the lock-pick doors of the magic axe hut, Pirates' Hideout, East Ardougne and the Chaos Druid Tower, the Ardougne Sewers gate, the Crumbling Tower's Dark Chest and Civitas illa Fortis's house robbery (stealing valuables). (members only) |
 | `Woodcutting` | Woodcutting | skills | yes | Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, and bird's nest and ring drops. |
 | `AdminPanel` | AdminPanel | tools | yes | Native ::admin panel for Admin, Owner and Developer accounts: players, direct teleports, pictured items and NPCs, live player editing, cheats and bot deployment. |
-| `Authoring.CacheEditor` | CacheEditorAuthoring | tools | yes | Opens a loopback-only writable service for the cache editor that saves overlay rows and uploads, imports the Blender add-ons' exports and extracts cache models, animations and graphics, only when explicitly enabled for local development. |
-| `Catalog.CacheEditor` | CacheEditorCatalog | tools | yes | Serves read-only cache data to the cache editor page and applies its saved overlay rows at startup so authored changes are live on the next boot. |
-| `WorldAdmin` | WorldAdmin | tools | yes | Local web page for editing world.json settings and plugin switches. |
 | `BeginnerTreasureTrails` | BeginnerTreasureTrails | treasuretrails | yes | Beginner clue scroll trails: the clue runtime, rewards, collection log count and the minor and major scroll case capacity. |
 | `CasketRewardScreen` | CasketRewardScreen | treasuretrails | yes | Shows the reward screen when opening elite and master clue caskets, then delivers the items to the inventory or ground when it closes, even across logout. |
 | `ClueCapacity` | ClueCapacity | treasuretrails | yes | Limits how many clue scrolls, caskets and vessels a player may hold across all six tiers, including case and Mimic bonuses, and opens nests, bottles and geodes. |
@@ -1162,8 +1152,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `ChristmasDinner` | ChristmasDinner | world | yes | The Christmas 2025 Dinner event: scene, NPC dialogue, serving platters, escort and completion cutscene and rewards, running only in its calendar window. |
 | `CommemorativePlaques` | CommemorativePlaques | world | yes | Reading the Clan Cup Trophy on the Giants' Plateau or the Crack the Clue III noticeboard in Falador opens the cba_plaque winners list with live's text. |
 | `CrossFloor` | CrossFloor | world | no | See nearby players, NPCs, ground items and temporary objects on lower floors. |
-| `CustomAnimations` | CustomAnimations | world | yes | Loads the cache editor's animation and graphic assets as custom animations and graphics, and sends them to players at login. |
-| `CustomSprites` | CustomSprites | world | yes | Serves the world's own sprites (data/sprites) to the browser client over the content API. |
 | `Darkness` | Darkness | world | yes | Makes Lumbridge Swamp Caves, the Mole Hole and Mos Le'Harmless Cave dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there. |
 | `DateMinutes` | DateMinutes | world | yes | Sends the client the current minute since 1970 on login and each new minute, so home and minigame teleport cooldown timers can display. |
 | `DefinitionArchives` | DefinitionArchives | world | yes | Installs bundled item, NPC and object definition changes at runtime, sends them to every client on login and when they change, and serves them at /api/definition-archives for the RuneLite gateway. |

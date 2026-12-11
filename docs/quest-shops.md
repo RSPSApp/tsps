@@ -33,22 +33,33 @@ shops share his Trade with no Default, so his Trade still opens nothing.
 ## Lost Property shop
 
 `server/plugins/npcs/LostProperty.plugin.js`, from `server/plugins/npcs/data/lost-property.json`
-(Wiki: Lost Property shop, Perdu, and each item's page):
+(Wiki: Lost Property shop, Perdu, and each item's page; rsprox captures 1000372 t5822-5827 and
+3178, revisions 227 and 232):
 
-- A row shows only once it is unlocked: its quest or miniquest is complete (Boots of lightness:
-  Temple of Ikov started), a god cape came from the Mage Arena statues, the collection log has the
-  item (Colossal blade, Thread of Elidinis), or, for the diary rows, a tier's reward was claimed.
-  Rows whose quest or miniquest this server doesn't have (Curse of the Empty Lord, Mage Arena II)
-  stay hidden.
-- A row also hides while the player owns one (inventory, worn or bank), unless the item is on the
-  Wiki's exceptions list (diary rewards, god capes and books, Ava's devices, and so on).
-- Rows without multiples sell one per purchase.
-- The diary rows are display items; each sells the highest claimed tier of its diary's reward.
-- Prices are the Wiki's, from `SHOP_PRICES` in `server/scripts/import-osrs-shops.mjs`.
-- Perdu buys nothing back.
+- Trade on Perdu or Chris opens the cache's `lost_property` interface (557), not a shops.json
+  shop: the list gets Buy/Examine (OP1, OP10, children 0-99) and `lost_property_init` (226)
+  gets two masks of the entries the player may buy (bits 0-31, then 32-51) and the entry just
+  bought (-1 on opening). The script draws enum 767's items and enum 768's prices itself.
+- An entry shows once a row on it is unlocked: its quest or miniquest is complete (Boots of
+  lightness: Temple of Ikov started), a god cape came from the Mage Arena statues, the collection
+  log has the item (Colossal blade, Thread of Elidinis), or, for the diary rows, a tier's reward
+  was claimed. Rows whose quest or miniquest this server doesn't have stay hidden.
+- An entry also hides while the player owns one (inventory, worn or bank), unless the item is on
+  the Wiki's exceptions list (diary rewards, god capes and books, Ava's devices, and so on).
+- Buy takes the entry's price (inventory coins, then the bank) and gives one item, then reopens
+  the list with that entry picked. Short of coins: "That costs <n> coins."; no room: "You don't
+  have space to take that."
+- The god cape, imbued god cape and Ava's device entries close the list for a "Select an option"
+  menu of the unlocked items ("Saradomin|Zamorak|Guthix|Cancel", "Ava's Attractor|Ava's
+  Accumulator|Cancel"); the god capes then ask "How many would you like?" (skillmulti mode 20,
+  up to 28).
+- An owned exception item asks "You already own this item." with "Buy more for <n> coins.",
+  "Buy more, and don't ask me again." (remembered) and "Don't buy any more."
+- The diary entries sell the highest claimed tier of their diary's reward.
 
-Not done: paying from the bank when the inventory has too few coins, and items stored in the
-player-owned house counting as owned.
+Ours: which refusal comes first when the player has neither room nor coins (space is checked
+first); the imbued capes' and the assembler's menu labels follow the captured ones. Not done:
+items stored in the player-owned house counting as owned.
 
 ## Events
 

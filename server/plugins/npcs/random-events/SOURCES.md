@@ -426,7 +426,7 @@ Not settled by any recording, so Wiki text or nothing is used:
   The other seven lines are LostCity's (macro_event_maze.rs2), whose three captured ones match.
   Wiki Maze/Chest (Maze): a full inventory banks the item (an Ultimate Ironman's, or one with
   no bank room, drops under the player), and the potential drain doesn't count down while a
-  dialogue is held open (not after walking with it, as live's walk click closes it). A chest's
+  dialogue is held open (a walk click closes it, as live). A chest's
   60-second re-close keeps running, so holding the box lets it be looted again (Wiki Maze). No recording shows these; no message
   is sent for a banked item (Ours). Not done: LostCity's "Awww, it's empty!" for Search on an
   open chest and for a chest at 0% potential.

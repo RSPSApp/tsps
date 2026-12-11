@@ -2730,14 +2730,10 @@ test('Maze chest loot that does not fit goes to the bank, or the floor for an Ul
 });
 
 // Wiki Maze: the reward timer doesn't count down during dialogue, so holding a chest's box until
-// the chest re-closes lets it be looted again. Live's walk click closes the box.
-test('Maze potential waits while a box is held; the chest re-closes on time; walking ends the hold', t => {
+// the chest re-closes lets it be looted again.
+test('Maze potential waits while a box is held; the chest re-closes on time', t => {
   const h = harness(t), p = audited(h), npc = h.spawn(p, 19);
   const session = enterMaze(h, p, npc);
-  const dialogues = p.getDialogueManager();
-  p.getDialogueManager = () => ({ ...dialogues, isActive: () => !!p.dialogue, getCurrent: () => p.dialogue });
-  let walking = false;
-  p.getMovementQueue = () => ({ isMovings: () => walking, size: () => (walking ? 3 : 0) });
   const tick = (n = 1) => { for (let i = 0; i < n; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); } };
   p.dialogue = null;
   tick();
@@ -2748,15 +2744,9 @@ test('Maze potential waits while a box is held; the chest re-closes on time; wal
   tick(110);
   assert.equal(session.data.potential, 99, 'no drain while the box is held');
   assert.equal(session.data.chests.size, 0, 'the chest re-closed on time');
-  walking = true;
-  tick(5);
-  assert.equal(session.data.potential, 98, 'walking with the box up is not holding it');
-  walking = false;
-  tick(5);
-  assert.equal(session.data.potential, 97, 'nor is standing still after that walk');
   p.dialogue = null;
   tick(5);
-  assert.equal(session.data.potential, 96, 'drains once it closes');
+  assert.equal(session.data.potential, 98, 'drains once it closes');
 });
 
 test('Maze gates put the player through, and 14981 refuses from the junction side', t => {

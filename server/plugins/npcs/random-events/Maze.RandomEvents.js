@@ -122,14 +122,9 @@ module.exports = function attach(api, Events) {
     }
     // Wiki Maze: the reward timer doesn't count down during dialogue, so a player holding a box
     // open keeps their potential. A chest's re-close keeps running (LostCity loc_change is on the
-    // world clock): that is the Wiki's re-loot trick. Live closes the chatbox on a walk click and
-    // ours leaves it up, so a box the player walked with no longer counts as held.
-    const dialogues = player.getDialogueManager();
-    const current = dialogues.isActive() ? (dialogues.getCurrent?.() ?? true) : null;
-    const movement = player.getMovementQueue?.();
-    const moving = !!movement && (movement.isMovings?.() || movement.size?.() > 0);
-    if (current && moving) session.data.walkedWithBox = current;
-    const held = current && !moving && session.data.walkedWithBox !== current;
+    // world clock): that is the Wiki's re-loot trick. A walk click closes the box (world input
+    // closes interruptible interfaces), which ends the hold, as live.
+    const held = player.getDialogueManager().isActive();
     const paused = held ? cycle - (session.data.lastCycle ?? cycle) : 0;
     session.data.lastCycle = cycle;
     if (paused > 0) session.data.startedAt += paused;

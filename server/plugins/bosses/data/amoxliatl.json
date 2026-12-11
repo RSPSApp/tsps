@@ -75,10 +75,10 @@
     "hurtSound": 9711
   },
   "spikes": {
-    "about": "Map animations on tiles around the player, as captured: the player's own tile about 3 in 4, the tiles next to it about 2 in 3, the rest out to 6 about 1 in 4. 3 ticks after the attack they come up and hit a player still on one, as her hit: 6-16 (R1140: over 90 spike hits, every value from 6 to 16).",
+    "about": "Map animations on floor tiles around the player's tile, by Chebyshev ring, as captured (R1140, 354 attacks; scripts/rsprox-amoxliatl.mjs --spikes): never on a tile with a pool (0 of 12,775 spikes) or a standing ice block (0 of 110 within reach); on every other tile the player's own always (344 of 344; R1695 9 of 9, R1147 4 of 4, and the Wiki's 'on the player's current tile'), the 8 around it 87%, rings 2-3 25%, rings 4-6 33%. 3 ticks after the attack they come up and hit a player still on one, as her hit: 6-16 (R1140: over 90 spike hits, every value from 6 to 16).",
     "spotanim": 2942,
     "reach": 6,
-    "chance": [0.77, 0.64, 0.28],
+    "chance": [1, 0.87, 0.25, 0.25, 0.33, 0.33, 0.33],
     "damageTicks": 3,
     "damage": [6, 16]
   },
@@ -117,8 +117,10 @@
       "shatterTicks": 14,
       "shatterHealSplat": 6
     },
-    "count": [1, 4],
-    "reach": 5,
+    "layout": "As thrown in R1140 (46 throws, scripts/rsprox-amoxliatl.mjs --ice) and R1695 (1): one connected shape on a 2-tile grid (45 of 46), each block 2 tiles straight across from another (pairs, lines, Ls, squares, S-shapes), its nearest block 1-3 tiles from the player (17, 19 and 10 throws), never on the player, her, the path, a pool or another block. 2, 3 and 4 blocks were thrown 14, 23 and 8 times; the one single block was by the edge of the platform, with no room for a second. The one shape that isn't connected (tick 12177) would be through the player's own tile or off the floor.",
+    "countWeights": { "2": 14, "3": 23, "4": 8 },
+    "anchorReach": 3,
+    "spacing": 2,
     "projectile": { "id": 2936, "start": 50, "end": 90, "startHeight": 112, "endHeight": 0, "angle": 255, "progress": 83 },
     "impactSpotanim": 2935,
     "spawnTicks": 3,

@@ -437,7 +437,10 @@ function eat(event) {
     ? line => player.sendMessage(line)
     : line => sender.sendTypedMessage(core.ChatType.SPAM, line);
   send(message);
-  if (food.say) player.forceChat(food.say);
+  // `sayWhenHealed`: only when the bite restored Hitpoints (Wiki, Ugthanki kebab: "Yum!" "if any hitpoints were
+  // restored when eaten").
+  const healedHitpoints = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS) > hitpointsBefore;
+  if (food.say && (!food.sayWhenHealed || healedHitpoints)) player.forceChat(food.say);
   for (const line of after) send(line);
   // The Halloween 2020 candies leave tracking_food_eaten alone (rsprox 229/00245: three eats, ticks 510,
   // 603 and 607, with no varp change).

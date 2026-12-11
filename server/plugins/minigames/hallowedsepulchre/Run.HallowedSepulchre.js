@@ -133,9 +133,9 @@ class Run {
   // ------------------------------------------------------------------ floors
 
   /**
-   * Down to floor `number`, as live from the fade: +1 minimap off, +3 into the floor at its start
-   * tile (live: the centre at +2), +4 the floor's varbits, line, music and fade in, +6 the timer
-   * HUD, +7 the timer's first tick.
+   * Down to floor `number`, as live from the fade: +1 minimap off, +2 into the floor at its
+   * centre, +3 the start tile, facing the layout's way, +4 the floor's varbits, line, music and
+   * fade in, +6 the timer HUD, +7 the timer's first tick.
    */
   descend(number) {
     const floor = Common.data.floors.find((entry) => entry.floor === number);
@@ -144,12 +144,17 @@ class Run {
     this.running = false;
     this.generation++;
     this.schedule(1, () => Common.minimap(player, true));
-    this.schedule(3, () => {
+    this.schedule(2, () => {
       if (!this.stillHere()) {
         this.finish();
         return;
       }
-      this.move(floor, variant);
+      this.move(floor, variant, variant.centre ?? floor.centre);
+    });
+    this.schedule(3, () => {
+      if (this.ended || this.floor !== floor) return;
+      player.moveTo(this.area.at(variant.start));
+      Common.face(player, variant.face);
     });
     this.schedule(4, () => {
       const first = this.floorNumber === 1;
@@ -196,15 +201,15 @@ class Run {
     return here.getZ() === 0 && Math.abs(here.getX() - x) <= 20 && Math.abs(here.getY() - y) <= 20;
   }
 
-  /** Into a fresh instance of `floor` at its start tile; the last floor's instance goes. */
-  move(floor, variant) {
+  /** Into a fresh instance of `floor` at `tile` (its start tile by default); the last floor's instance goes. */
+  move(floor, variant, tile = variant.start) {
     const previous = this.area;
     Traps.clear(this);
     this.player.getMovementQueue?.().setBlockMovement?.(false);
     const area = new (areaClass())(this, floor);
     this.moving = true;
     area.enter(this.player);
-    this.player.moveTo(area.at(variant.start));
+    this.player.moveTo(area.at(tile));
     this.moving = false;
     this.area = area;
     this.floor = floor;

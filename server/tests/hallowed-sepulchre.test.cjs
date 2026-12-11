@@ -119,6 +119,13 @@ function fakePlayer({ agility = 99, thieving = 99, ring = null, amulet = null, w
     sendMessage: (m) => p.messages.push(m),
     performAnimation: (a) => p.anims.push(a.getId()),
     performGraphic: (g) => p.graphics.push(g.getId()),
+    faces: [],
+    forcePositionToFace(location) {
+      const dx = location.getX() - p.location.getX();
+      const dy = location.getY() - p.location.getY();
+      p.faces.push(dx > 0 ? 'east' : dx < 0 ? 'west' : dy > 0 ? 'north' : 'south');
+      return p;
+    },
     energy: 30, energySent: [],
     setRunEnergy(value) { p.energy = value; },
     hits: [], decrements: [], blocked: false,
@@ -173,7 +180,7 @@ function fakePlayer({ agility = 99, thieving = 99, ring = null, amulet = null, w
         sendSound: () => sender,
         sendSoundEffect: () => sender,
         sendInterfaceScript: () => sender,
-        sendObjectAnimation: (object, anim) => { (p.locAnims ??= []).push([object.getId(), anim.getId()]); return sender; },
+        sendObjectAnimation: (object, anim) => { (p.locAnims ??= []).push([object.getId(), anim.getId(), object]); return sender; },
         sendGraphic: (graphic, location) => { (p.tileGraphics ??= []).push([graphic.id, location]); return sender; },
         sendInterfaceRemoval: () => sender,
         sendRunEnergy: () => { p.energySent.push(p.energy); return sender; },
@@ -470,15 +477,23 @@ test('the timer: one a tick, the recorded warnings, sealed at 1 with the door li
   run.finish();
 });
 
-test('a drop: the jump-down, the landing a plane lower the next tick, 25 Agility XP', () => {
+test('a drop: the jump-down at A+3, the landing a plane lower at A+4, its end and 25 Agility XP at A+5 (1862, 101743)', () => {
   const p = fakePlayer();
   const run = startRun(p, 0);
   const object = locOf(run, 38462, [2281, 5988, 2]);
+  p.moveTo(run.area.at([2282, 5989, 2]));
+  // The handler runs at A+1.
   click(p, 38462, 1, object);
-  assert.equal(p.anims.at(-1), Common.seq('jumpDown'));
   ticks(1);
-  assert.deepEqual(run.area.templateOf(p.getLocation()), [2282, 5985, 1]);
+  assert.notEqual(p.anims.at(-1), Common.seq('jumpDown'), 'A+2: still facing the ledge');
   ticks(1);
+  assert.equal(p.anims.at(-1), Common.seq('jumpDown'), 'A+3: the jump');
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2282, 5989, 2], 'still on the ledge');
+  ticks(1);
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2282, 5985, 1], 'A+4: landed');
+  assert.equal(p.anims.at(-1), Common.seq('jumpDown2'));
+  ticks(1);
+  assert.equal(p.anims.at(-1), -1, 'A+5: the animation ends');
   assert.equal(p.xp.Agility ?? p.xp.AGILITY, 25);
   run.finish();
 });
@@ -492,9 +507,9 @@ test('run energy does not recover while a Sepulchre Agility obstacle plays, and 
     const run = startRun(p, 0);
     const crossing = () => ObstacleRunner.isCrossingAgilityObstacle(p, World.getProcessCycle());
     assert.equal(crossing(), false);
-    // The drop takes 3 ticks (the jump, the landing, the XP).
+    // The drop takes 5 ticks (two facing it, the jump, the landing, the end and the XP).
     click(p, 38462, 1, locOf(run, 38462, [2281, 5988, 2]));
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       assert.equal(crossing(), true, `tick ${i} of the drop`);
       World.processCycle++;
       ticks(1);
@@ -720,11 +735,20 @@ test('the grapple pillars reproduce the recorded F3 swing: 2413 -> 2408 -> 2403 
   onFloor(run, p, 3, 0, [2413, 5868, 2]);
   p.inventory.adds(24721, 1);
   const before = p.forced.length;
+  // Recorded (1862, 101743): the line at A+1 (the handler's tick), facing the way across.
   click(p, 39524, 1, locOf(run, 39524, [2408, 5869, 2]));
-  ticks(3);
   assert.ok(p.spam.includes('You fire your grapple at the pillar...'));
-  ticks(6);
+  assert.equal(p.faces.at(-1), 'west');
+  ticks(1);
+  assert.equal(p.anims.at(-1), Common.seq('grapple'));
+  // The swing plays on hallowed_ranged_grapple at (2404,5868), the way towards it.
+  assert.deepEqual(p.locAnims.at(-1).slice(0, 2), [Common.data.grapple, Common.seq('pillarSwing')]);
+  ticks(3);
+  assert.equal(moves(p, run, before).length, 1, 'the first move 4 ticks after the line');
+  ticks(1);
   assert.deepEqual(moves(p, run, before), [[2413, 5868, 2408, 5868], [2408, 5868, 2403, 5868]]);
+  assert.ok(!p.spam.includes('...and swing safely to the other side.'));
+  ticks(1);
   assert.ok(p.spam.includes('...and swing safely to the other side.'));
   assert.equal(varbit(p, 'hallowed_ranged_xp_earned'), 1);
   run.finish();
@@ -735,22 +759,33 @@ test('the bridge reproduces the recorded F1 crossing: 5981 -> 5975 at x 2262, af
   const run = startRun(p, 2);
   onFloor(run, p, 1, 2, [2262, 5981, 1]);
   click(p, 39527, 1, locOf(run, 39527, [2262, 5980, 1]));
-  assert.match(p.messages.at(-1), /two planks, five nails/);
+  assert.match(boxText(p.boxes.at(-1)), /^To repair the bridge you need a hammer, a saw and either 2 planks and 5 steel nails/);
   p.inventory.adds(960, 2);
-  p.inventory.adds(1539, 5);
+  p.inventory.adds(4822, 5);
   p.inventory.adds(8794, 1);
   p.inventory.adds(2347, 1);
+  const boxes = p.boxes.length;
   click(p, 39527, 1, locOf(run, 39527, [2262, 5980, 1]));
-  ticks(2);
-  assert.ok(p.spam.includes('You repair the broken bridge.'));
+  assert.equal(p.boxes.length, boxes + 1, 'planks take steel nails, not mithril');
+  p.inventory.adds(1539, 5);
+  click(p, 39527, 1, locOf(run, 39527, [2262, 5980, 1]));
+  assert.equal(p.anims.at(-1), Common.seq('smith'), 'A+1: the repair animation');
+  ticks(1);
+  assert.ok(p.spam.includes('You repair the broken bridge.'), 'A+2: repaired');
   assert.equal(varbit(p, 'hallowed_construction_state'), 2);
   assert.equal(p.inventory.getAmount(1539), 0);
+  assert.equal(p.inventory.getAmount(4822), 5);
+  ticks(1);
   const before = p.forced.length;
   click(p, 39527, 1, locOf(run, 39527, [2262, 5980, 1]));
-  assert.deepEqual(moves(p, run, before), [[2262, 5981, 2262, 5975]]);
+  assert.deepEqual(moves(p, run, before), [], 'A+1: facing the bridge');
+  ticks(1);
+  assert.deepEqual(moves(p, run, before), [[2262, 5981, 2262, 5975]], 'A+2: the crossing');
   assert.equal(p.forced.at(-1).getReverseSpeed(), 115);
-  ticks(4);
-  assert.ok(p.spam.includes('You rapidly make your way across the bridge.'));
+  ticks(3);
+  assert.ok(!p.spam.includes('You rapidly make your way across the bridge.'));
+  ticks(1);
+  assert.ok(p.spam.includes('You rapidly make your way across the bridge.'), '4 ticks after it starts');
   run.finish();
 });
 
@@ -779,7 +814,7 @@ test('the bridge takes any saw and hammer, carried or wielded, and the Hallowed 
     ticks(2);
     assert.equal(varbit(p, 'hallowed_construction_state'), repairs ? 2 : 1, name);
     assert.equal(p.inventory.getAmount(1539), repairs ? 0 : 5, name);
-    if (!repairs) assert.match(p.messages.at(-1), /two planks, five nails/, name);
+    if (!repairs) assert.match(boxText(p.boxes.at(-1)), /^To repair the bridge you need a hammer, a saw/, name);
     run.finish();
   }
 });
@@ -850,7 +885,7 @@ test('floor 5: the bridge over the pool (39528) is repaired and crossed like the
   onFloor(run, p, 5, 0, [2244, 5864, 0]);
   const end = locOf(run, 39528, [2244, 5863, 0]);
   click(p, 39528, 1, end);
-  assert.match(p.messages.at(-1), /two planks, five nails/);
+  assert.match(boxText(p.boxes.at(-1)), /^To repair the bridge/);
   p.inventory.adds(960, 2);
   p.inventory.adds(1539, 5);
   p.inventory.adds(8794, 1);
@@ -864,6 +899,7 @@ test('floor 5: the bridge over the pool (39528) is repaired and crossed like the
   assert.deepEqual(run.area.templateOf(new Location(route.destination.x, route.destination.y, route.destination.z)), [2244, 5864, 0]);
   const before = p.forced.length;
   click(p, 39528, 1, end);
+  ticks(1);
   assert.deepEqual(moves(p, run, before), [[2244, 5864, 2244, 5858]]);
   ticks(4);
   assert.ok(p.spam.includes('You rapidly make your way across the bridge.'));
@@ -1134,10 +1170,18 @@ test('fire: standing in a blast on its first tick is a hit; then the death, the 
   Traps.tick(run);
   assert.equal(p.hits.length, 1, 'hit on the blast start tick');
   assert.ok(p.hits[0] >= 1 && p.hits[0] <= 3, 'tier 1 damage');
+  // Standing still: each step a tick sooner than a hit stepped into (all four recordings).
+  ticks(1);
+  assert.equal(p.anims.at(-1), Common.seq('human_death'), '+1: the death');
+  ticks(1);
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2282, 5992, 2]);
+  ticks(1);
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2282, 6000, 2], '+3: the recorded respawn (1862 T19074, hit T19070)');
+  assert.equal(p.graphics.at(-1), -1, 'the spotanim cleared with the move');
   ticks(2);
-  assert.equal(p.anims.at(-1), Common.seq('human_death'));
-  ticks(2);
-  assert.deepEqual(run.area.templateOf(p.getLocation()), [2282, 6000, 2], 'recorded respawn (1862 T19074, hit T19070)');
+  assert.ok(!p.subs.slice(-3).includes(668), 'no HUD yet at +5');
+  ticks(1);
+  assert.equal(p.subs.at(-1), 668, '+6: the HUD back');
   run.finish();
 });
 
@@ -1314,6 +1358,10 @@ test('fire: stepping into a burning blast hits the tick after; a jump onto it do
   assert.equal(p.hits.length, 0, 'not on the tick of the step');
   Traps.tick(run);
   assert.equal(p.hits.length, 1, 'the tick after');
+  ticks(1);
+  assert.notEqual(p.anims.at(-1), Common.seq('human_death'), 'stepped in: no death at +1');
+  ticks(1);
+  assert.equal(p.anims.at(-1), Common.seq('human_death'), '+2: the death');
   run.finish();
 
   const second = trapFloor(1, 0, [2282, 5985, 1]);
@@ -1334,6 +1382,191 @@ test("a trap's hold never carries to the next floor", () => {
   assert.equal(p.blocked, false);
   assert.equal(run.traps, null, "the old floor's traps are gone");
   run.finish();
+});
+
+// ------------------------------------------------------------------ part 3: rsprox 101743 and 104062
+
+const HUD_UID = (161 << 16) | 8;
+const hudClosed = (p, from) => p.subs.slice(from).includes(-HUD_UID);
+
+test('a floor starts on its centre a tick before the start tile, facing the layout\'s way (101743, 104062)', () => {
+  const p = fakePlayer();
+  const run = startRun(p, 0);
+  assert.equal(p.faces.at(-1), 'south', 'floor 1 (2253,6018) faces south');
+  run.pause();
+  Math.random = () => 2.5 / Common.data.floors[1].variants.length;
+  run.completeFloor();
+  ticks(2);
+  Math.random = random;
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2528, 5984, 2], '+2: the centre');
+  ticks(1);
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2528, 5980, 2], '+3: the south layout\'s start');
+  assert.equal(p.faces.at(-1), 'south');
+  ticks(1);
+  assert.equal(varbit(p, 'hallowed_prayer_state'), 1);
+  assert.equal(varbit(p, 'hallowed_ranged_state'), 0);
+  run.finish();
+});
+
+test('floor 4\'s north layout: centre (2528,5856), start (2528,5860) facing north, magic and prayer (101743, 104062)', () => {
+  const p = fakePlayer();
+  const run = startRun(p, 0);
+  Math.random = () => 1.5 / Common.data.floors[3].variants.length;
+  run.descend(4);
+  ticks(2);
+  Math.random = random;
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2528, 5856, 2]);
+  ticks(1);
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2528, 5860, 2]);
+  assert.equal(p.faces.at(-1), 'north');
+  ticks(1);
+  assert.equal(varbit(p, 'hallowed_magic_state'), 1);
+  assert.equal(varbit(p, 'hallowed_prayer_state'), 1);
+  assert.equal(varbit(p, 'hallowed_construction_state'), 0);
+  run.finish();
+});
+
+test('the middle stairs: fade at A+3, the landing facing on at A+5, the fade in at A+7 and the HUD at A+9 (101743, 104062)', () => {
+  const p = fakePlayer();
+  const run = startRun(p, 0);
+  onFloor(run, p, 1, 0, [2259, 5982, 2]);
+  const subs = p.subs.length;
+  click(p, 38464, 1, locOf(run, 38464, [2259, 5983, 2]));
+  ticks(1);
+  assert.equal(hudClosed(p, subs), false, 'A+2: nothing yet');
+  ticks(1);
+  assert.equal(hudClosed(p, subs), true, 'A+3: the HUD closes and the fade');
+  ticks(1);
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2259, 5982, 2]);
+  ticks(1);
+  assert.deepEqual(run.area.templateOf(p.getLocation()), [2261, 5984, 1], 'A+5: landed');
+  assert.equal(p.faces.at(-1), 'east');
+  ticks(4);
+  assert.equal(p.subs.at(-1), 668, 'A+9: the HUD');
+  run.finish();
+});
+
+test('floor 2\'s south and north stairs land as recorded, facing north and west (101743, 104062)', () => {
+  for (const [variant, id, loc, from, to, face] of [
+    [2, 38468, [2511, 5966, 2], [2511, 5965, 2], [2511, 5969, 1], 'north'],
+    [3, 38466, [2549, 6008, 2], [2548, 6008, 2], [2548, 6008, 1], 'west'],
+  ]) {
+    const p = fakePlayer();
+    const run = startRun(p, 0);
+    onFloor(run, p, 2, variant, from);
+    assert.equal(click(p, id, 1, locOf(run, id, loc)), true, `${id} is handled`);
+    ticks(4);
+    assert.deepEqual(run.area.templateOf(p.getLocation()), to, `${id} lands`);
+    assert.equal(p.faces.at(-1), face);
+    run.finish();
+  }
+});
+
+test('floor 2\'s stepping stones: one click crosses the row, a two-tile hop a tick from A+2 (104062)', () => {
+  const p = fakePlayer();
+  const run = startRun(p, 0);
+  onFloor(run, p, 2, 3, [2519, 5998, 2]);
+  const stone = locOf(run, 38470, [2518, 6001, 2]);
+  const route = { player: p, objectId: 38470, object: stone };
+  hooks.route(route);
+  assert.deepEqual(run.area.templateOf(new Location(route.destination.x, route.destination.y, route.destination.z)), [2518, 5999, 2]);
+  p.moveTo(run.area.at([2518, 5999, 2]));
+  const before = p.forced.length;
+  click(p, 38470, 1, stone);
+  assert.equal(p.forced.length, before, 'A+1: facing the stones');
+  ticks(1);
+  assert.equal(p.anims.at(-1), Common.seq('jumpStones'), 'A+2: the first hop');
+  ticks(4);
+  assert.deepEqual(moves(p, run, before), [
+    [2518, 5999, 2518, 6001], [2518, 6001, 2518, 6003], [2518, 6003, 2518, 6005],
+    [2518, 6005, 2518, 6007], [2518, 6007, 2518, 6009],
+  ]);
+  ticks(1);
+  assert.equal(p.xp.AGILITY ?? p.xp.Agility, 40, '10 a stone (Wiki)');
+  run.finish();
+});
+
+test('the floor 4 gate: the squeeze at A+2 and its end at A+4; floor 5 stones from A+2 (1862, 3299)', () => {
+  const p = fakePlayer();
+  const run = startRun(p, 0);
+  onFloor(run, p, 4, 0, [2528, 5844, 1]);
+  const before = p.forced.length;
+  click(p, 38460, 1, locOf(run, 38460, [2528, 5845, 1]));
+  assert.equal(p.forced.length, before, 'A+1: facing the gate');
+  ticks(1);
+  assert.ok(p.spam.includes('You squeeze through the gate.'));
+  assert.deepEqual(moves(p, run, before), [[2528, 5844, 2528, 5846]]);
+  ticks(2);
+  assert.equal(p.anims.at(-1), -1, 'A+4: the squeeze ends');
+  run.finish();
+
+  const q = fakePlayer();
+  const five = startRun(q, 0);
+  onFloor(five, q, 5, 0, [2272, 5865, 0]);
+  const was = q.forced.length;
+  click(q, 38477, 1, locOf(five, 38477, [2272, 5863, 0]));
+  assert.equal(q.forced.length, was, 'A+1: facing the stones');
+  ticks(3);
+  assert.deepEqual(moves(q, five, was), [[2272, 5865, 2272, 5863], [2272, 5863, 2272, 5862], [2272, 5862, 2272, 5860]]);
+  five.finish();
+});
+
+test('floor 5\'s portal crosses three tiles either side, and a pass ends its animation at A+4 (101743)', () => {
+  const p = fakePlayer();
+  const run = startRun(p, 0);
+  onFloor(run, p, 5, 0, [2261, 5835, 1]);
+  run.states.hallowed_magic_state = 2;
+  const before = p.forced.length;
+  click(p, 39533, 1, locOf(run, 39533, [2258, 5833, 1]));
+  ticks(1);
+  assert.deepEqual(moves(p, run, before), [[2261, 5835, 2255, 5835]]);
+  ticks(2);
+  assert.equal(p.anims.at(-1), -1);
+  run.states.hallowed_magic_state = 1;
+  run.expired = true;
+  click(p, 39533, 1, locOf(run, 39533, [2258, 5833, 1]));
+  assert.equal(p.messages.at(-1), 'The magic of the Hallowed Sepulchre prevents you from using this portal.');
+  run.finish();
+});
+
+test('the hits recorded in 101743 and 104062 respawn where they did', () => {
+  for (const [floor, variant, tile, to] of [
+    [2, 2, [2517, 5971, 1], [2511, 5969, 1]],
+    [2, 3, [2528, 6003, 1], [2528, 6011, 1]],
+    [3, 1, [2371, 5874, 2], [2373, 5884, 2]],
+    [4, 1, [2505, 5876, 2], [2506, 5865, 2]],
+    [4, 1, [2531, 5878, 2], [2539, 5878, 2]],
+    [4, 1, [2546, 5869, 2], [2511, 5873, 2]],
+    [4, 1, [2552, 5846, 1], [2550, 5862, 1]],
+    [5, 0, [2245, 5864, 2], [2247, 5880, 2]],
+  ]) {
+    const { run } = trapFloor(floor, variant, Common.data.floors[floor - 1].variants[variant].start);
+    assert.deepEqual(Traps.checkpoint(run, tile), to, `floor ${floor} ${tile}`);
+    run.finish();
+  }
+});
+
+test('statues are sent every tick: a fire statue idles between attacks, a crossbow readies only its fired lanes (104062)', () => {
+  const { p, run } = trapFloor(3, 0, [2413, 5833, 2]);
+  const fire = run.traps.fires.find((f) => f.at.join() === '2413,5835,2');
+  assert.ok(fire);
+  const count = () => (p.locAnims ?? []).filter(([, , object]) => object === fire.statue).length;
+  const sent = count();
+  trapsTo(run, run.traps.tick + 16);
+  assert.equal(count() - sent, 16, 'one a tick for a whole cycle');
+  run.finish();
+
+  const one = trapFloor(1, 0, [2262, 6002, 2]);
+  const statue = one.run.traps.crossbows.find((c) => c.lanes.some((l) => l.tile.join() === '2264,6002,2'));
+  trapsTo(one.run, statue.ready + statue.period - 1);
+  const from = one.p.locAnims.length;
+  Traps.tick(one.run);
+  const ready = Common.core.CacheDefinitions.getSeqId('hallowed_statue_projectile_ready');
+  const lanes = new Set(statue.lanes.map((l) => l.object));
+  const sentNow = one.p.locAnims.slice(from).filter(([, , object]) => lanes.has(object));
+  assert.equal(sentNow.length, statue.lanes.length, 'every lane is sent');
+  assert.equal(sentNow.filter(([, anim]) => anim === ready).length, statue.fired.length, 'only the fired lanes ready');
+  one.run.finish();
 });
 
 test('native environmental recovery is faster with the equipped Hallowed ring', async (t) => {
@@ -1643,4 +1876,3 @@ test('coffin runes go to the rune pouch first, still announced and logged (Wiki:
     api.emitCustomEvent = previous;
   }
 });
-

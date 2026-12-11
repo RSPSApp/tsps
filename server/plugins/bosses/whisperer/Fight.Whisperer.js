@@ -122,12 +122,16 @@ class Fight {
     if (this.shadow === shadow)
       return;
     const offset = Common.data.site.realmOffset * (shadow ? -1 : 1);
-    const move = entity => {
+    const move = (entity, inView = false) => {
       const p = entity.getLocation();
-      entity.moveTo(new Common.core.Location(p.getX() + offset, p.getY(), p.getZ()));
+      const to = new Common.core.Location(p.getX() + offset, p.getY(), p.getZ());
+      if (inView) entity.telejump(to);
+      else entity.moveTo(to);
     };
     move(this.player);
-    move(this.boss);
+    // Capture 3285: the boss telejumps between the realms and stays in view (a plain moveTo
+    // hides it for a tick); the tentacles are removed and added again, as a moveTo does.
+    move(this.boss, true);
     for (const tentacle of this.tentacles) {
       move(tentacle.npc);
       tentacle.x += offset;

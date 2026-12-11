@@ -467,6 +467,37 @@ test('normal seed centre and all eight screech columns occupy the captured cathe
     assert.deepEqual(f.fight.special.columns.map(c => [c.x+256,c.y]), expected);
 });
 
+test('the boss stays in view through its special reposition and both realm swaps, as captured', t => {
+    // Capture 3285: every one of the boss's moves (61) is a telejump: the special's reposition and
+    // each realm swap. A plain moveTo drops it from the player's NPCs for the tick.
+    const f = fixture(); t.mock.method(Math, 'random', () => 0);
+    const { World } = require('../dist/game/World');
+    delete f.boss.isRegistered; // the fixture's stand-in; the view check needs the world's list
+    assert.equal(World.getNpcs().add(f.boss), true);
+    t.after(() => { if (World.getNpcs().get(f.boss.getIndex()) === f.boss) World.getNpcs().remove(f.boss); });
+    const inView = () => {
+        World.updateLocalNpcs(f.player, [f.boss]);
+        const seen = f.player.getLocalNpcs().includes(f.boss);
+        f.boss.resetUpdating();
+        f.boss.setNeedsPlacement(false);
+        return seen;
+    };
+    f.player.setLocation(new core.Location(2655, 6364, 0)); // mid-cathedral, within 15 of both rows
+    f.boss.setNeedsPlacement(false);
+    assert.ok(inView(), 'in view before the special');
+    startSpecial(f.fight, 'screech');
+    assert.deepEqual([f.boss.getLocation().getX(),f.boss.getLocation().getY()], [2655,6356]);
+    World.updateLocalNpcs(f.player, [f.boss]);
+    assert.ok(f.player.getLocalNpcs().includes(f.boss), 'in view after the special reposition');
+    f.boss.resetUpdating(); f.boss.setNeedsPlacement(false);
+    f.fight.setShadow(true);
+    assert.equal(f.boss.getLocation().getX(), 2655 - 256, 'into the Shadow Realm');
+    assert.ok(inView(), 'in view after the swap into the Shadow Realm');
+    f.fight.setShadow(false);
+    assert.equal(f.boss.getLocation().getX(), 2655, 'back to the real world');
+    assert.ok(inView(), 'in view after the swap back');
+});
+
 test('normal souls occupy twelve fixed cathedral tiles with independently shuffled chant roles', t => {
     const expected = [[2650,6375],[2650,6373],[2648,6373],[2660,6375],[2662,6373],[2648,6366],[2650,6364],[2652,6362],[2662,6362],[2662,6364],[2664,6364],[2664,6371]];
     const assignments = [];

@@ -22,6 +22,7 @@ const Items = require("./barbarianassault/Items.BarbarianAssault");
 const Match = require("./barbarianassault/Match.BarbarianAssault");
 const Lobby = require("./barbarianassault/Lobby.BarbarianAssault");
 const Shop = require("./barbarianassault/Shop.BarbarianAssault");
+const Tutorial = require("./barbarianassault/Tutorial.BarbarianAssault");
 
 const HORN_ROLE = new Map();
 for (const role of data.ROLES) for (const itemId of data.HORN_ITEMS[role]) HORN_ROLE.set(itemId, role);
@@ -214,6 +215,7 @@ function attach(pluginApi) {
   Match.attachCombat(pluginApi);
   Lobby.attach(pluginApi);
   Shop.attach(pluginApi);
+  Tutorial.attach(pluginApi);
   pluginApi.onBeforeObjectInteraction?.(handleObjectInteraction);
   pluginApi.onItemAction?.(handleItemAction);
   pluginApi.onItemOnNpc?.(handleItemOnNpc);
@@ -254,7 +256,7 @@ module.exports = {
     attach(pluginApi);
   },
   _test: {
-    data, Points, Items, Lobby, Shop, Match,
+    data, Points, Items, Lobby, Shop, Match, Tutorial,
     inArena, HORN_ROLE,
     ...Points._test,
     PENANCE_PET_ITEM_ID: Points.PENANCE_PET_ITEM_ID,

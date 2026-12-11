@@ -11,7 +11,9 @@ rules (SDK only, when to extend it, the guide's worked example). This skill is t
 **The principle: one script = one player's brain.** A script reads anything but acts only on the
 player it runs on; `sdk.server` actions on another player throw. Coordinate bots through shared
 data and let each act on its own turn. Every script must also work on your own (non-bot) player.
-Read the principle in the guide before writing one.
+Read the principle in the guide before writing one. A script has no `setup` field: a new bot's
+starting account is a `default-<script_id>` plan (see the guide's checklist), and deployment is only
+ever a plan or `sdk.plan`.
 
 The rule, short: a bot script uses only `sdk.*`, `actions.*` and `sdk.server.*`, and it is the only
 place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to

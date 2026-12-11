@@ -18,6 +18,21 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 | **Plan** | A named set of deployments that start and stop together; every deployment is one (`sdk.plan`) | `player-sdk/plan/`, data in `bots/plans/` |
 | **Bot** | A player nobody is logged in as, running a bot script | |
 
+## Creating a new bot: the checklist
+
+1. **Try it** as `execute_code` over the agent MCP (below), no file, no restart.
+2. **Make it a script**: one `<Name>Script.plugin.js` in `plugins/bots/bot-scripts/` (a helper
+   folder under it for big ones; never deeper than `plugins/<a>/<b>/`, the loader will not find it).
+   It uses `sdk.*` / `actions.*` / `sdk.server.*` only and acts only as its own player.
+3. **Starting account** (skills, items, place)? A `default-<script_id>` plan in
+   `plugins/bots/plans/data/plans.json`, never a field in the script.
+4. **When or how many bots come** (a minigame filling up, a population)? A plan or trigger in
+   `plugins/bots/plans/`, never in the script and never in a content plugin.
+5. **Missing SDK call?** Pick the part by the [table](#when-to-extend-the-sdk-and-which-part);
+   modify or merge an existing call before adding a near copy; no plan logic in `sdk.server`.
+6. **Test** (`tests/bot-scripts-*.test.cjs`, on your own player too), run it over the MCP, then
+   [Before you push](#before-you-push). Deploy only through `::bots`, `::bot`, a plan or the MCP.
+
 ## Quick start: one script, end to end
 
 The behaviour is an async function. Try it first as an `execute_code` body, with no file and no
@@ -79,10 +94,15 @@ Or open `::bots`, find it in the Bot scripts tab (search, or its section), set t
 yourself or on new bots. Copy a small
 existing script (`GatherScript`, `WalkToScript`, `BankItemsScript`) rather than starting empty.
 
-Other fields: `setup` (the account a deployed bot starts with: skills, items, bank, quests, place; a
-function of the params works too), `members: true` for members-only content, `hidden: true` for a
-helper that other scripts start by id (`ctx.runScript`) and that should not be offered in `::bots` or
-`list_scripts`, and `progress` (see the reference). `tasks` is a list of `{ name, when, run }` where
+Other fields: `members: true` for members-only content, `hidden: true` for a helper that other
+scripts start by id (`ctx.runScript`) and that should not be offered in `::bots` or `list_scripts`,
+and `progress` (see the reference). **There is no `setup` field** (`defineBotScript` throws): the
+account a new bot starts with (skills, items, bank, quests, place, PvP kit) is a plan, a
+`default-<your_script_id>` plan in `plugins/bots/plans/data/plans.json`, applied automatically to
+every new bot that runs the script, with `when: [{ params: {...}, setup }]` for variants
+([bot-deployment](bot-deployment.md)). A script with no default plan starts bots
+with nothing; an existing player is never set up unless the row says `setup: "default"`. If you
+need a one-off setup, put it on the plan row, not in the script. `tasks` is a list of `{ name, when, run }` where
 the first task whose `when` holds runs each turn; `tick` is a synchronous function per game tick
 (PvP); a director (`next`) plays other scripts in turn (the Living World).
 

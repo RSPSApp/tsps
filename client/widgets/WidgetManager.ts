@@ -11,6 +11,8 @@ import {
     setMobilePortraitLayoutActive,
 } from "../game/plugins/portraitmode/PortraitLayout";
 import { adjustMobileHudWidget } from "../game/widgets/MobileHudLayout";
+import { isMobileWorldMapOpen } from "../game/widgets/MobileWorldMapLayout";
+import { isMobileMainModalOpen } from "../game/widgets/MobileMainModalFit";
 
 export type { WidgetNode };
 
@@ -327,6 +329,8 @@ export class WidgetManager {
 
     private lastMobileChatDisabled = false;
     private lastAllSettingsOpen = false;
+    private lastMobileWorldMapOpen = false;
+    private lastMobileMainModalOpen = false;
 
     /**
      * Lay the All Settings window (group 134) and the mobile main modal that hosts it out again
@@ -334,6 +338,21 @@ export class WidgetManager {
      * gives back the chat's space (MobileHudLayout). Call between frames.
      */
     syncMobileChatToggle(): void {
+        // The world map takes the whole mobile gameframe while it is open (MobileWorldMapLayout).
+        const worldMapOpen = this.rootInterface === 601 && isMobileWorldMapOpen(this);
+        if (worldMapOpen !== this.lastMobileWorldMapOpen) {
+            this.lastMobileWorldMapOpen = worldMapOpen;
+            const gameframe = this.groups.get(601)?.root;
+            if (gameframe) this.invalidateWidget(gameframe, "world-map");
+            this.invalidateAll();
+        }
+        // The main modal's host moves over on a narrow phone while it is in use (MobileMainModalFit).
+        const mainModalOpen = this.rootInterface === 601 && isMobileMainModalOpen(this);
+        if (mainModalOpen !== this.lastMobileMainModalOpen) {
+            this.lastMobileMainModalOpen = mainModalOpen;
+            const host = this.getWidgetByUid((601 << 16) | 26);
+            if (host) this.invalidateWidget(host, "main-modal");
+        }
         const disabled = this.isMobileChatDisabled?.() ?? false;
         const mainModal = (601 << 16) | 27;
         const settingsOpen = this.getSubInterface(mainModal)?.group === 134;

@@ -1,3 +1,4 @@
+import { setHapticGameOption } from "../input/Haptics";
 import type { ConfigManager } from "../../runelite/client/config/ConfigManager";
 import { PerformanceConfig } from "../performance/PerformanceConfig";
 import { refreshPerformancePolicy } from "../performance/PerformancePolicy";
@@ -6,7 +7,7 @@ import { refreshPerformancePolicy } from "../performance/PerformancePolicy";
  * All Settings rows whose cache scripts already store a value the client was not applying.
  *
  * Long-press: script 4618 copies varbit 13835 into game option 6. The row's "0 ms" is an empty
- * value; a new account stays on the 450 ms hold.
+ * value; a new account stays on the 600 ms hold (MinimenuLongPressTime in the mobile client; ours was 450).
  * Framerate: script 2791 writes device option 5 (foreground) or 26 (background) from enum 5926.
  * 999 is Unlimited. Script 3646 uses the same options for the mobile row, including 20. The login
  * mobile_setfps opcode stays a no-op. The login script (876) runs 6554, which fills in 120 / 30
@@ -23,7 +24,7 @@ import { refreshPerformancePolicy } from "../performance/PerformancePolicy";
  */
 
 export const GAME_OPTION_LONG_PRESS = 6;
-export const DEFAULT_LONG_PRESS_MS = 450;
+export const DEFAULT_LONG_PRESS_MS = 600;
 export const MAX_LONG_PRESS_MS = 1023;
 
 export const DEVICE_OPTION_FOREGROUND_FPS = 5;
@@ -95,7 +96,20 @@ function writeStored(key: string, value: number): void {
     }
 }
 
-/** Milliseconds a still finger waits. 0 and anything unusable stay on the 450 ms default. */
+/**
+ * gameoption_set for the options the touch input owns: 2-5 are the haptic switches, 6 the
+ * minimenu long-press time (script 4618 writes all five).
+ */
+export function applyTouchGameOption(
+    input: { setMinimenuLongPressMs(ms: number): void },
+    optionId: number,
+    value: number,
+): void {
+    if (optionId === GAME_OPTION_LONG_PRESS) input.setMinimenuLongPressMs(value);
+    setHapticGameOption(optionId, value);
+}
+
+/** Milliseconds a still finger waits. 0 and anything unusable stay on the 600 ms default. */
 export function minimenuLongPressMs(value: number): number {
     const ms = value | 0;
     if (ms <= 0) return DEFAULT_LONG_PRESS_MS;

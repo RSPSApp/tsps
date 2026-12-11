@@ -8,7 +8,7 @@ import {
     DEVICE_OPTION_FOREGROUND_FPS,
     DEVICE_OPTION_FULLSCREEN,
     DEVICE_OPTION_VIEW_DISTANCE,
-    GAME_OPTION_LONG_PRESS,
+    applyTouchGameOption,
     chooseViewDistance,
     foregroundFpsCap,
     forgetSavedLoginDefaults,
@@ -2471,7 +2471,7 @@ export class OsrsClient {
             },
             setGameOption: (optionId: number, value: number) => {
                 self.gameOptions.set(optionId, value);
-                if (optionId === GAME_OPTION_LONG_PRESS) self.inputManager.setMinimenuLongPressMs(value);
+                applyTouchGameOption(self.inputManager, optionId, value);
 
                 // Modern OSRS: CS2 scripts call gameoption_set with values from enum_981 lookup
                 // enum_981 maps percentage (0-100 varp) → 0-100 output (non-linear curve)
@@ -2718,6 +2718,8 @@ export class OsrsClient {
                 this.mobileChatKeyboard.showFromGesture();
             };
         }
+        this.inputManager.keepsTouchHover = () =>
+            this.menuOpen || !!(this.renderer?.canvas as any)?.__ui?.menu?.open;
         this.inputManager.onCanvasTouchTap = (x, y) => {
             switch (keyboardTapAt(x, y)) {
                 case "button":
@@ -6796,6 +6798,7 @@ export class OsrsClient {
 
             case "open_server_list":
                 this.loginState.serverListOpen = true;
+                this.loginState.serverListPage = 0;
                 this.loginState.serverSwitchConfirm = null;
                 this.loginState.virtualKeyboardVisible = false;
                 this.loginRenderer

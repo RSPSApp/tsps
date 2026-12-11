@@ -52,6 +52,7 @@ export class LoginRenderer implements LoginRendererHost {
     containerHeight = LOGIN_LAYOUT.MAX_BG_HEIGHT;
     xPadding = 0;
     canvasWidth = this.SCENE_WIDTH;
+    safeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
     canvasHeight = this.SCENE_HEIGHT;
     renderScale = 1;
     renderOffsetX = 0;

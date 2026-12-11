@@ -44,13 +44,13 @@ root/server AGENTS.md and [server/docs/agents/bot-scripts.md](../../../server/do
 6. **Try it over the agent MCP before writing the file**: `execute_code` the body on a test
    account set up to match the log's starting state (see the MCP skill). Compare with the log:
    same options clicked, same order, same items gained.
-7. **Promote** it to `plugins/bot-scripts/scripts/<Name>Script.plugin.js`, restart, run it with
+7. **Promote** it to `plugins/bots/bot-scripts/<Name>Script.plugin.js`, restart, run it with
    `run_script`, and say in the PR what you ran and saw.
 
 ## Checks
 
 - The script file uses only the SDK (`tests/bot-scripts-sdk-only.test.cjs`), and nothing outside
-  `plugins/bot-scripts` and `plugins/player-sdk` changed for the bot: no hook, bot check or spawn
+  `plugins/bots` and `plugins/player-sdk` changed for the bot: no hook, bot check or spawn
   in the content it plays.
 - No ids, usernames, IPs or session data from the log remain in the repo.
 - Members content has `members: true`.

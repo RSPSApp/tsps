@@ -42,7 +42,7 @@ Restart the server after every change to a script file or to `plugins/player-sdk
 3. `execute_code { player, code, params }`: the body of a `run` script (`sdk`, `bot`, `log`,
    `params`, `state`). Poll with `execution_status` and `observe` (a second `execute_code` replaces
    the running one), and take screenshots for what the code cannot read.
-4. When it works: move it into `plugins/bot-scripts/scripts/<Name>Script.plugin.js`, restart,
+4. When it works: move it into `plugins/bots/bot-scripts/<Name>Script.plugin.js`, restart,
    `list_scripts`, `run_script { player, script, params }`.
 5. `bot_script { op: "run", script, params, count: 1, location, setup? }`, watch `list_bots { filter }`.
    Every run is a plan's: it makes an automatic plan (in `list_bot_plans`; `bot_plan { op: "stop" }` ends it).
@@ -55,7 +55,7 @@ Restart the server after every change to a script file or to `plugins/player-sdk
    script parameters.
    When bots should come on their own (a real player waiting for a game), give the plan a
    `trigger: { id, ask? }` (`bot_plan { op: "triggers" }` lists them) and `bot_plan { op: "arm", id,
-   variables, ask }`; `disarm` stops it. Trigger logic lives in the plan and `plugins/bot-scripts/deploy/triggers/`,
+   variables, ask }`; `disarm` stops it. Trigger logic lives in the plan and `plugins/bots/deploy/triggers/`,
    **never in the script** (it must run the same on an existing player; a script never gets `sdk.plan`)
    and **never in a content plugin** (deployment lives only in plans and `sdk.plan`). Reference: [bot-deployment.md](../../../server/docs/agents/bot-deployment.md).
 7. Clean up: `remove_bot`, `bot_plan stop`, `logout`, and stop your server.

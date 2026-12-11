@@ -43,7 +43,8 @@
  *   { merge: { start, end, minX, minZ, maxX, maxZ } }
  *                                     send the legacy merge contract in client cycles
  *   { xp: n }                         Agility XP part-way through, on top of the obstacle's own at the
- *                                     end (the Champions' Guild south stones pay on a stone and the shore)
+ *                                     end (the Champions' Guild south stones pay on a stone and the shore);
+ *                                     shortcuts only: it skips a course helper's XP drop
  *   { complete: true }                the obstacle counts as done here (XP, messages, the lap);
  *                                     the steps after it still play (a step off the landing)
  *   { run: (ctx) => void }            escape hatch for one-off behaviour

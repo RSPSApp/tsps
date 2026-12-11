@@ -213,14 +213,17 @@ code:
   hugging the south wall outruns them. The Wiki's "bombard the player's area" is read as the arena the
   player walks in, not the tiles around them.
 
-Two more look like disagreements and are not, so they are worth writing down:
+Two more are not set against the Wiki's wording, and are worth writing down:
 
-- **The meleer's first attack after a rise is 9 ticks** from the tick the rise starts: the Wiki's "6
-  ticks after coming up" counts from the end of the three-tick rise animation, so 6 + 3 = 9, and live's
-  first attack is rise + 9 on 16 of its 24 recorded rises.
-- **The dig clock is re-armed by the meleer's own attacks** past its first 30 ticks rather than by
-  "entering combat": none of the 24 recorded digs caught a digger swinging, and the one swing between
-  two digs pushed the next one out past it.
+- **The meleer's first attack after a rise is 9 ticks** from the tick the rise starts. The Wiki gives "a
+  six game tick delay before the Jal-ImKot attacks after resurfacing" and names no origin for those six:
+  this patch reads them from the end of the three-tick rise animation, so 6 + 3 = 9, and live's first
+  attack is rise + 9 on 16 of its 24 recorded rises. Which end the six count from is the reading, not
+  something the page states.
+- **The dig clock is re-armed by the meleer's own attacks** past its first 30 ticks: the Wiki's "reset
+  whenever the Jal-ImKot enters combat with the player" is read as its own swing, since none of the 24
+  recorded digs caught a digger swinging and the one swing between two digs pushed the next one out past
+  it.
 
 The Jal-MejRah's stat sap is the one number the Wiki does not give: its "chance" is set to one bite in
 ten, which is what the recordings show, and every combat stat drops by one when it fires.

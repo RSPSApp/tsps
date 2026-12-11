@@ -144,9 +144,10 @@ const MELEER_DIG_RESET_GUARD_TICKS = 30;
 const MELEER_DIG_TICKS = 3;
 const MELEER_DIG_ANIM = 7600;
 const MELEER_RISE_ANIM = 7601;
-// Wiki (Jal-ImKot): "it waits 6 ticks after coming up before it attacks". Those six count from the
-// *end* of the three-tick rise animation (7601), so 6 + 3 = 9 ticks from the tick the rise starts -
-// which is what this constant is, and why it is 9 and not 6. Live, measured from the rise tick
+// Wiki (Jal-ImKot): "There is a six game tick delay before the Jal-ImKot attacks after resurfacing".
+// That names no origin, so which end of the rise the six run from is this patch's reading: from the
+// *end* of the three-tick rise animation (7601), which puts 6 + 3 = 9 ticks from the tick the rise
+// starts - what this constant is, and why it is 9 and not 6. Live, measured from the rise tick
 // (inferno1, inferno2, blobs_meleers): first `jalimkot_attack` at rise+9 on 16 of 24 rises, +10 on
 // 2, +12 on 1, +69 on 1 (held up behind the player's pathing), 4 with no attack in the window.
 // tsps played it on rise+6, the last tick of the animation.

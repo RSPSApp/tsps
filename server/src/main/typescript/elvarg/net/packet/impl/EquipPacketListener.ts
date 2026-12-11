@@ -285,17 +285,4 @@ export class EquipPacketListener {
     Sounds.sendSound(player, EquipmentSounds.soundFor(item.getDefinition()));
     return true;
   }
-
-  /**
-   * The player's own Remove on worn equipment, whichever screen it is clicked on (the equipment tab,
-   * the bank's worn-items view, the equipment-stats screen): the item comes off and the attack ends
-   * with it (docs/weapon-switching.md). A Remove that fails, for lack of inventory space, leaves the
-   * fight alone, so the clear follows `unequip`'s answer rather than the click; `unequip` itself stays
-   * combat-free, so a server-side strip (the Chaos Elemental's disarm) never ends an attack.
-   */
-  public static unequipByPlayer(player: any, slot: number): boolean {
-    if (!EquipPacketListener.unequip(player, slot)) return false;
-    player.getCombat().clearInteraction();
-    return true;
-  }
 }

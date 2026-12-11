@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/weapon-switch-combat.test.cjs
 // A gear change mid-fight drops the attack (docs/weapon-switching.md): live stops swinging the
-// moment a Wield/Wear or a Remove on worn equipment lands; only a shot already in flight still
-// hits, and the player must click the target again to fight on. Only the player's own gear
-// clicks drop it: a monster taking gear off (the Chaos Elemental's disarm) keeps the fight.
+// moment a Wield or Wear lands, only a shot already in flight still hits, and the player must click
+// the target again to fight on. Taking gear off never drops it, on any screen and whether or not the
+// removal succeeds, and neither does a monster taking gear off (the Chaos Elemental's disarm).
 // Two real Players in the Wilderness, the real Wield packet through ClientConnection, the real player turn.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -169,14 +169,14 @@ test("a refused Wield ends the fight too, and so does any other inventory action
   assert.equal(targets.dropped, null, "a Drop is still a hard interruption");
 });
 
-test("removing the weapon from the equipment tab ends the attack", async (t) => {
+test("removing the weapon from the equipment tab keeps the attack", async (t) => {
   const attacker = fighter(t, "kounequipper", 3130);
   const victim = fighter(t, "kobowdummy", 3131);
   const bow = CacheDefinitions.getObjId("maple_shortbow");
   wieldNow(attacker.p, "maple_shortbow");
   attacker.p.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(CacheDefinitions.getObjId("adamant_arrow"), 500));
   assert.equal(EquipPacketListener.resolveEquipmentSlot(387, 18), core.Equipment.WEAPON_SLOT, "the equipment tab's weapon child");
-  const attacks = await fight(t, attacker, victim, 6, async (cycle) => {
+  const attacks = await fight(t, attacker, victim, 8, async (cycle) => {
     if (cycle !== 1002) return;
     assert.equal(attacker.p.getCombat().getTarget(), victim.p, "the fight is running before the Remove");
     await attacker.connection.dispatch([{
@@ -186,10 +186,10 @@ test("removing the weapon from the equipment tab ends the attack", async (t) => 
     attacker.connection.processTurnPackets();
     assert.equal(attacker.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(), -1, "the bow came off");
     assert.equal(attacker.p.getInventory().getAmount(bow), 1, "the bow is in the inventory");
-    assert.equal(attacker.p.getCombat().getTarget(), null, "removing gear drops the attack");
+    assert.equal(attacker.p.getCombat().getTarget(), victim.p, "a successful Remove keeps the attack");
   });
-  assert.equal(attacks.length, 1, "only the bow's shot before the Remove");
-  assert.equal(attacks[0]?.weapon, "Maple shortbow");
+  assert.equal(attacks.length >= 2, true, "the player keeps attacking, bare-handed, after the Remove");
+  assert.equal(attacker.p.getCombat().getTarget(), victim.p, "the fight never dropped");
 });
 
 test("a Remove that fails for lack of space keeps the attack", async (t) => {
@@ -211,7 +211,7 @@ test("a Remove that fails for lack of space keeps the attack", async (t) => {
     }]);
     attacker.connection.processTurnPackets();
     assert.equal(attacker.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(), bow, "the bow stayed worn");
-    // Live (rev 243.1 recording): a Remove refused for lack of space leaves the fight alone.
+    // Live (rev 243.1 recording, and 235 rec 03368 for a Remove that succeeds): the fight goes on.
     assert.equal(attacker.p.getCombat().getTarget(), victim.p, "a refused Remove keeps the attack");
   });
   assert.equal(attacks.length >= 2, true, "the player keeps attacking with the bow");

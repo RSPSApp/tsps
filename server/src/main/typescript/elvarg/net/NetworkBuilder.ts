@@ -1105,9 +1105,10 @@ export class ClientConnection {
                 // (rsprox_transcripts/227/00548.txt), and gear taken off could fill the slots an offer freed,
                 // so a decline then dropped the offered items.
                 if (!this.player.isTeleportingReturn() && this.player.getStatus() !== PlayerStatus.TRADING) {
-                  // Taking gear off mid-fight drops the attack, like a Wield from the inventory
-                  // (docs/weapon-switching.md).
-                  EquipPacketListener.unequipByPlayer(this.player, equipmentSlot);
+                  // Taking gear off never ends the attack, unlike a Wield from the inventory: live keeps
+                  // punching through a Remove, and through one refused for lack of space
+                  // (docs/weapon-switching.md), so unequip stays out of combat entirely.
+                  EquipPacketListener.unequip(this.player, equipmentSlot);
                 }
               } else if (!itemActionHandled && item?.getId?.() > 0 && actionPacket.buttonNum === 10) {
                 examineItem(this.player, item.getId(), item.getAmount());

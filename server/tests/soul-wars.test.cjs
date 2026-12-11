@@ -1807,4 +1807,12 @@ test("an explosive potion is not used on a barricade outside the player's game, 
   assert.equal(useOnNpc(outsider, 0, npc).handled, false, "not in this game");
   assert.equal(outsider.inventory.getAmount(25211), 1);
   assert.equal(game.barricades.has(npc), true);
+
+  // A barricade knocked to 0 is dying: the potion is kept, the barricade is left to its death.
+  p.inventory.add(new core.Item(25211, 1));
+  const potionSlot = p.inventory.slots.findIndex((s) => s.id === 25211 && s.amount > 0);
+  npc.setHitpoints(0);
+  assert.equal(useOnNpc(p, potionSlot, npc).handled, false, "no potion on a dying barricade");
+  assert.equal(p.inventory.getAmount(25211), 1);
+  assert.equal(p.globalGraphics, undefined);
 });

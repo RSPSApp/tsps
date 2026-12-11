@@ -72,6 +72,8 @@ function blowUp(event) {
   if (itemId !== Common.data.items.explosive || !target?.__soulWarsBarricade) return;
   const game = Match.gameOf(player);
   if (!game || target.__soulWars !== game || !game.barricades.has(target)) return;
+  // A barricade already knocked to 0 stays in the set until its death task runs: no potion on it (as Castle Wars).
+  if (target.getHitpoints() <= 0 || target.isDying?.()) return;
   event.handled = true;
   player.getInventory().deleteAtSlot(slot, 1);
   const location = target.getLocation();

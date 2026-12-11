@@ -17,7 +17,7 @@ let HOUSE_STAIRS = new Set();
 /**
  * Ferryman npc -> his transcript variant and the tiles he lands you on. Live lands the player on
  * one of two adjacent tiles on the far bank (rsprox captures: local 1000187, 1000363, 1002261;
- * south bank 2837,10143 x5 and 2836,10143 x2, north bank 2863,10134 x4 and 2863,10133 x2, whatever
+ * south bank 2837,10143 x6 and 2836,10143 x2, north bank 2863,10134 x4 and 2863,10133 x2, whatever
  * tile the player set off from). Ours: which of the two is picked at random.
  */
 let FERRYMEN = new Map();

@@ -291,6 +291,9 @@ test("walking toward an unbuilt neighbour keeps drawing; a teleport is held unti
 
     // A teleport inside the drawn square, next to an unbuilt neighbour (5 tiles from the west
     // edge): the own square is drawn, but the jump is held until the neighbour is built.
+    assert.equal(f.manager.isSquareDrawnAt(2949, 3360, 5), false,
+        "WebGL asks before the frame's update: the jump already counts, so that frame is not drawn and kept");
+    assert.equal(f.manager.isSquareDrawnAt(2978, 3361, 5), true, "a step is not a jump");
     at(6, 2949, 3360, 2880, 3304);
     assert.equal(f.manager.isSquareDrawnAt(2949, 3360, 6), false, "a jump waits for its near group");
     f.add(45, 52);

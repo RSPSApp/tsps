@@ -576,7 +576,7 @@ export class MapManager<T extends MapSquare> {
      */
     isSquareDrawnAt(tileX: number, tileZ: number, frameCount: number): boolean {
         if (ClientState.inInstance) return this.isSceneReady(frameCount);
-        if (this.viewJumped) return false;
+        if (this.viewJumped || this.jumpedSinceUpdate(tileX, tileZ)) return false;
         const mapId = getMapSquareId(
             Math.floor(tileX / Scene.MAP_SQUARE_SIZE),
             Math.floor(tileZ / Scene.MAP_SQUARE_SIZE),
@@ -584,6 +584,19 @@ export class MapManager<T extends MapSquare> {
         if (this.invalidMapIds.has(mapId)) return true;
         const map = this.mapSquares.get(mapId);
         return this.activeGridMapIdSet.has(mapId) && !map?.farOnly && map?.canRender(frameCount) === true;
+    }
+
+    /**
+     * WebGL asks about the player's tile before this frame's update(), so on the frame of a
+     * teleport the view is still last frame's: the jump is measured here as well. A tile outside
+     * the streamed scene is left out, since update() keeps such a view at the scene's centre.
+     */
+    private jumpedSinceUpdate(tileX: number, tileZ: number): boolean {
+        if (this.gridRevision <= 0) return false;
+        if (this.usingSceneBaseStreaming && (tileX < this.currentSceneBaseX || tileZ < this.currentSceneBaseY ||
+            tileX >= this.currentSceneBaseX + MapManager.SCENE_STREAM_SIZE_TILES ||
+            tileZ >= this.currentSceneBaseY + MapManager.SCENE_STREAM_SIZE_TILES)) return false;
+        return Math.max(Math.abs(tileX - this.viewX), Math.abs(tileZ - this.viewZ)) > MapManager.VIEW_JUMP_TILES;
     }
 
     private isTargetGridReady(frameCount: number): boolean {

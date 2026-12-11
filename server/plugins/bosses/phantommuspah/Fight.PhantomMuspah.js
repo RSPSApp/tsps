@@ -106,8 +106,6 @@ class Fight {
     muspah.setMaxHitpoints(boss.hitpoints);
     muspah.setHitpoints(boss.hitpoints);
     muspah.setHealthBar(boss.healthBar);
-    // It walks over its own spikes, which hold the player (captured).
-    muspah.setClipOverlay(this.spikes.bossClip());
     muspah.setUntargetable(true);
     this.session.area.add(muspah);
     muspah.setPositionToFace(this.session.tile([...boss.face, 0]));

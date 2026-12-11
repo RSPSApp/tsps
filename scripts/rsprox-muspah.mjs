@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Phantom Muspah capture analyser: does the Muspah walk onto its own spikes?
+ * Phantom Muspah capture analyser: do the Muspah and the recording player cross its spikes?
  *
  * Usage: node scripts/rsprox-muspah.mjs <transcript.txt> [--verbose]
  *
@@ -8,7 +8,8 @@
  * spike loc (muspah_spike_pre 46693, muspah_spike 46695, muspah_spike_follow 46697; sunk by
  * muspah_spike_post 46694, invisible 29733 or loc_del) and the Muspah's 5x5 footprint, and reports
  * for each form how many of its steps took its footprint onto a tile holding a spike, and where
- * muspah_spike_invisible (46698) is placed: under the Muspah or elsewhere.
+ * muspah_spike_invisible (46698) is placed: under the Muspah or elsewhere. It also counts the
+ * recording player's walks and runs in a fight that end on a spike or pass one in a run's middle.
  */
 import fs from "node:fs";
 import readline from "node:readline";
@@ -34,6 +35,10 @@ const stats = {};
 const examples = [];
 let tick = 0;
 let current = null; // the npc entry whose sub-lines we're reading
+/** The recording player's moves during a fight that pass over or land on a standing spike. */
+const playerMoves = { walk: 0, run: 0, walkOnto: 0, runOver: 0, runOnto: 0 };
+const playerExamples = [];
+let localPlayer = null;
 
 const key = (x, y) => `${x},${y}`;
 const npcId = (line) => {
@@ -61,6 +66,31 @@ for await (const line of rl) {
     }
     tick = Number(tickMatch[1]);
     current = null;
+    continue;
+  }
+  const local = line.match(/^local player index: (\d+)/);
+  if (local) localPlayer = Number(local[1]);
+  const player = line.match(/^\s+\[(walk|run)\] player=\(index=(\d+)[^)]*coord=\((\d+), (\d+), \d+\)\), newcoord=\((\d+), (\d+), \d+\)/);
+  if (player && Number(player[2]) === localPlayer && muspahs.size > 0) {
+    const [, kind, , x0, y0, x1, y1] = player.map((v, i) => (i > 1 ? Number(v) : v));
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    // The tile a run passes over: the midpoint, or either corner of an L (2,1) run.
+    const middles = kind === "run"
+      ? Math.abs(dx) === 2 && Math.abs(dy) === 2 || Math.abs(dx) + Math.abs(dy) === 2
+        ? [key(x0 + Math.sign(dx), y0 + Math.sign(dy))]
+        : [key(x0 + Math.sign(dx), y0 + (Math.abs(dy) === 2 ? Math.sign(dy) : 0)), key(x0 + (Math.abs(dx) === 2 ? Math.sign(dx) : 0), y0 + Math.sign(dy))]
+      : [];
+    const over = middles.filter((t) => spikes.has(t));
+    const onto = spikes.has(key(x1, y1));
+    playerMoves[kind]++;
+    if (kind === "walk" && onto) playerMoves.walkOnto++;
+    if (kind === "run" && onto) playerMoves.runOnto++;
+    // An L run counts only when both possible middles hold a spike.
+    const runOver = kind === "run" && over.length > 0 && over.length === middles.length;
+    if (runOver) playerMoves.runOver++;
+    if ((runOver || onto) && playerExamples.length < 40)
+      playerExamples.push({ tick, kind, from: [x0, y0], to: [x1, y1], over: over.map((t) => `${t}:${spikes.get(t)}`), onto: onto ? spikes.get(key(x1, y1)) : null });
     continue;
   }
   const loc = line.match(/\[loc_add_change[_a-z0-9]*\] id=(?:[a-z_0-9]+ \()?(\d+)\)?, coord=\((\d+), (\d+), (\d+)\)/);
@@ -132,5 +162,6 @@ for await (const line of rl) {
   }
 }
 
-console.log(JSON.stringify({ stats, hiddenSpikePlacements: hidden }, null, 2));
+console.log(JSON.stringify({ stats, hiddenSpikePlacements: hidden, playerMoves }, null, 2));
+if (verbose) for (const e of playerExamples) console.log("player", JSON.stringify(e));
 if (verbose || examples.length) for (const e of examples) console.log(JSON.stringify(e));

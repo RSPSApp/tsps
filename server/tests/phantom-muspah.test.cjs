@@ -742,27 +742,19 @@ test("homing spikes sink one a tick and each comes back two ticks after its sink
   assert.deepEqual(followed.map((tick) => tick - start), [3, 4, 5, 6]);
 });
 
-/** The fixture's session on the real map: lair tiles are world tiles, spikes clip the real region. */
+/** The fixture's session on the real map: lair tiles are world tiles. */
 function realSpikes(t, fight) {
-  const { Location, RegionManager } = nativeCore;
+  const { Location } = nativeCore;
   fight.session.tile = ([x, y, z = 0]) => new Location(x, y, z);
   fight.session.lairTile = (location) => [location.getX(), location.getY(), location.getZ()];
   const placed = [];
   t.mock.method(fight.spikes, "place", (tile, locId) => placed.push([key(tile), locId]));
   t.mock.method(Common, "onArena", () => true);
-  const blocked = [];
-  const stand = (tile) => {
-    fight.spikes.spikes.set(key(tile), { tile, state: "up", object: null, rotation: 0 });
-    fight.spikes.block(tile, true);
-    blocked.push(tile);
-  };
-  t.after(() => {
-    for (const [x, y] of blocked) RegionManager.removeClipping(x, y, 0, RegionManager.BLOCKED_TILE, null);
-  });
-  return { placed, stand, blocked };
+  const stand = (tile) => fight.spikes.spikes.set(key(tile), { tile, state: "up", object: null, rotation: 0 });
+  return { placed, stand };
 }
 
-test("the Muspah walks over its own spikes, which still hold the player (recordings 1762, 3282)", t => {
+test("spikes block nothing: the player runs over one and the Muspah walks over it (recordings 1762, 3282)", t => {
   const { fight, npc, player } = nativeFight(t);
   const { Location, RegionManager } = nativeCore;
   const { stand } = realSpikes(t, fight);
@@ -770,19 +762,50 @@ test("the Muspah walks over its own spikes, which still hold the player (recordi
   npc.setNeedsPlacement(false);
   const from = npc.getLocation().clone();
   const next = from.transform(1, 0);
-  assert.ok(npc.getMovementQueue().canWalkTo(next), "an open step east before any spike");
   // A spike in the column it steps into (its footprint is 5x5 from its south-west tile).
   const spike = [from.getX() + 5, from.getY() + 2];
   stand(spike);
   const spikeTile = new Location(spike[0], spike[1], 0);
-  assert.equal(RegionManager.blocked(spikeTile, null), true, "the spike blocks its tile");
-  assert.equal(RegionManager.canMovestart(spikeTile.transform(1, 0), spikeTile, 1, 1, player.getWalkClipArea()), false,
-    "the player can't step onto it");
-  assert.equal(RegionManager.canMovestart(from, next, 5, 5, null), false, "the map alone would stop the Muspah");
-  assert.ok(npc.getMovementQueue().canWalkTo(next), "its own clipping lets it over");
+  assert.equal(RegionManager.blocked(spikeTile, null), false, "no collision on its tile (none in the cache)");
+  assert.equal(RegionManager.canMovestart(spikeTile.transform(-1, 0), spikeTile, 1, 1, player.getWalkClipArea()), true,
+    "a run's first step goes over it");
+  assert.equal(RegionManager.canMovestart(spikeTile, spikeTile.transform(1, 0), 1, 1, player.getWalkClipArea()), true,
+    "and on past it");
+  assert.ok(npc.getMovementQueue().canWalkTo(next), "the Muspah steps onto it");
   npc.getMovementQueue().walkStep(1, 0);
   npc.getMovementQueue().process();
   assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [next.getX(), next.getY()], "it stepped onto the spike's column");
+});
+
+test("a player who ends a move on a spike is knocked off it the next tick, once", t => {
+  const { fight } = nativeFight(t);
+  const { stand } = realSpikes(t, fight);
+  const spikes = fight.spikes;
+  let at = [2847, 4253];
+  t.mock.method(spikes, "playerTile", () => at);
+  t.mock.method(fight, "underBoss", () => false);
+  const knocked = [];
+  t.mock.method(spikes, "knock", (tile) => {
+    knocked.push([fight.tick, key(tile)]);
+    spikes.lastKnock = fight.tick;
+  });
+  stand([2847, 4252]);
+  stand(at);
+  spikes.spikes.set(key([2850, 4250]), { tile: [2850, 4250], state: "warned", object: null, rotation: 0 });
+  const tick = () => {
+    fight.tick++;
+    spikes.process();
+  };
+  tick();
+  assert.deepEqual(knocked, [[fight.tick, key(at)]], "landed on it (1762 tick 9445): knocked the tick after");
+  tick();
+  tick();
+  assert.equal(knocked.length, 1, "not again while still thrown off it");
+  at = [2846, 4252].map((v, i) => v + (i === 0 ? 10 : 0));
+  tick();
+  at = [2850, 4250];
+  tick();
+  assert.equal(knocked.length, 1, "open ground and a spike only warned of are safe");
 });
 
 test("a standing spike under the Muspah is invisible until it moves off", t => {
@@ -811,7 +834,6 @@ test("a wave's spike rises under the Muspah; a knock-back never lands there", t 
   assert.equal(fight.spikes.spikes.get(key(under))?.state, "rising", "captured: 63 rose under it in recordings 1762 and 3282");
   assert.equal(fight.spikes.open(under.map((v, i) => v + (i === 0 ? 1 : 0))), false, "not a knock-back's tile");
   assert.equal(fight.spikes.open([at.getX() + 1, at.getY() + 1], { underBoss: true }), true, "a wave's tile");
-  nativeCore.RegionManager.removeClipping(under[0], under[1], 0, nativeCore.RegionManager.BLOCKED_TILE, null);
 });
 
 test("the shockwave hits and corrupts on its release tick", t => {

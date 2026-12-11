@@ -1,9 +1,9 @@
 /**
  * The Phantom Muspah's spikes (docs/phantom-muspah.md), as captured:
  * - A spike is warned of (spot 2335), rises two ticks later (loc muspah_spike_pre, spot 2324) and
- *   stands a tick after that (muspah_spike), blocking its tile until the fight ends. A player on
- *   the tile as it rises is knocked to a free tile beside it (seq 1114, an exact move), hit, and
- *   the Muspah heals 75% of it (Wiki).
+ *   stands a tick after that (muspah_spike) until the fight ends. A player on the tile as it rises
+ *   is knocked to a free tile beside it (seq 1114, an exact move), hit, and the Muspah heals 75% of
+ *   it (Wiki).
  * - Waves: two near the arena's edge as the Muspah appears; at each form switch one beside each
  *   group and one under the player; after the shield, every fourth attack, one under the player
  *   and more beside the groups, so they spread.
@@ -12,11 +12,13 @@
  *   muspah_spike_follow, stepping a tile every two ticks towards the player, never diagonally and
  *   never through a spike; the tile left clears on the same tick. After 34 ticks, or when the
  *   shield goes up, they harden where they are (Wiki, since 22 July 2026; the captures predate it).
- * - Spikes hold the player but not the Muspah: it walks over them (captured: 36 of its 551 melee
- *   steps in recordings 1762 and 3282 took it onto a spike), and they rise under it too (63 there,
- *   58 in its post-shield form). A standing spike it covers turns into muspah_spike_invisible
- *   (46698) and comes back as it leaves (907 of 999 placements of 46698 were under it).
- *   scripts/rsprox-muspah.mjs counts these.
+ * - Spikes block nothing (none of their locs has collision in the cache). A player runs over one
+ *   untouched (a run's middle tile: 6 times in recordings 1762 and 3282); a player who ends a move
+ *   on one is knocked off it the next tick, as by a rising spike (5 times there, each a tick after
+ *   landing, the Muspah healing). The Muspah walks over them (36 of its 551 melee steps there took
+ *   it onto a spike), and they rise under it too (63 there, 58 in its post-shield form). A
+ *   standing spike it covers turns into muspah_spike_invisible (46698) and comes back as it leaves
+ *   (907 of 999 placements of 46698 were under it). scripts/rsprox-muspah.mjs counts these.
  * Tiles here are the lair's own (the template square); the session turns them into the instance.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
@@ -41,6 +43,8 @@ class SpikeField {
     this.spikes = new Map();
     this.homing = [];
     this.cleared = false;
+    /** The fight tick of the last knock-back: the player is still on the spike while it plays. */
+    this.lastKnock = -Infinity;
   }
 
   get player() {
@@ -86,27 +90,6 @@ class SpikeField {
     Common.core.ObjectManager.deregister(object, true);
   }
 
-  /**
-   * The Muspah's own clipping (Mobile.setClipOverlay): a spike's tile without the spike's block,
-   * so its walks and routes go over them while the player's don't.
-   */
-  bossClip() {
-    const { RegionManager } = Common.core;
-    const { area } = this.session;
-    return {
-      hasClip: (location) => this.has(this.session.lairTile(location)),
-      getClip: (location) =>
-        RegionManager.getClipping(location.getX(), location.getY(), location.getZ(), area) & ~RegionManager.BLOCKED_TILE,
-    };
-  }
-
-  block(tile, blocked) {
-    const { RegionManager } = Common.core;
-    const at = this.location(tile);
-    if (blocked) RegionManager.addClipping(at.getX(), at.getY(), at.getZ(), RegionManager.BLOCKED_TILE, this.session.area);
-    else RegionManager.removeClipping(at.getX(), at.getY(), at.getZ(), RegionManager.BLOCKED_TILE, this.session.area);
-  }
-
   graphic(tile, id) {
     Common.tileGraphic(this.player, this.location(tile), id);
   }
@@ -141,7 +124,6 @@ class SpikeField {
     spike.object = this.place(tile, locs.spikePre, spike.rotation);
     this.graphic(tile, spikes.riseSpot);
     if (key(this.playerTile()) === key(tile) && Common.alive(this.player)) this.knock(tile);
-    this.block(tile, true);
   }
 
   stand(tile) {
@@ -251,6 +233,7 @@ class SpikeField {
   knock(from) {
     const { player } = this;
     const { knock } = this.data.spikes;
+    this.lastKnock = this.fight.tick;
     const { ForceMovement, ForceMovementTask, TaskManager, Location } = Common.core;
     // Already being thrown aside this tick: one knock-back at a time.
     const to = player.getForceMovement() ? null : this.knockTile(from);
@@ -305,7 +288,6 @@ class SpikeField {
     if (!spike) return;
     const { locs, spikes } = this.data;
     this.spikes.delete(key(tile));
-    this.block(tile, false);
     const post = this.place(tile, locs.spikePost, spike.rotation);
     this.graphic(tile, spikes.despawnSpot);
     this.fight.at(1, () => this.remove(post));
@@ -318,7 +300,6 @@ class SpikeField {
     this.spikes.set(key(tile), follower);
     this.homing.push(follower);
     this.showFollower(follower);
-    this.block(tile, true);
   }
 
   showFollower(follower) {
@@ -329,10 +310,14 @@ class SpikeField {
     for (const spec of homing.stepSounds) Common.areaSound(this.player, at, spec, homing.soundRadius);
   }
 
-  /** Every tick: spikes under the Muspah hide, homing spikes step, and harden when their time is up. */
+  /**
+   * Every tick: spikes under the Muspah hide, a player on a spike is knocked off, homing spikes step,
+   * and harden when their time is up.
+   */
   process() {
     if (this.cleared) return;
     this.coverUnderBoss();
+    this.knockStanding();
     if (this.homing.length === 0) return;
     for (const follower of [...this.homing]) {
       if (this.fight.tick >= follower.until) {
@@ -341,6 +326,18 @@ class SpikeField {
       }
       if (this.fight.tick >= follower.nextStep) this.step(follower);
     }
+  }
+
+  /**
+   * A player who ended last tick's move on a spike is knocked off it now (captured: the tick after
+   * landing, 5 times in recordings 1762 and 3282). Passing over one in a run is free: only the tile
+   * a move ends on counts. Tasks run before players move, so this sees where the last tick ended.
+   */
+  knockStanding() {
+    if (!Common.alive(this.player) || this.fight.tick - this.lastKnock < 3) return;
+    const tile = this.playerTile();
+    const spike = this.spikes.get(key(tile));
+    if (spike && spike.state !== "warned") this.knock(tile);
   }
 
   /** One tile towards the player, never diagonally, never through a spike. */
@@ -370,11 +367,9 @@ class SpikeField {
     follower.tile = next;
     this.spikes.set(key(next), follower);
     this.showFollower(follower);
-    this.block(next, true);
     if (onPlayer && Common.alive(this.player)) this.knock(next);
     // The tile it left clears on the same tick (captured: 9,244 of 9,714 steps).
     this.remove(oldObject);
-    if (!this.has(old)) this.block(old, false);
   }
 
   /**
@@ -427,7 +422,6 @@ class SpikeField {
     this.homing = [];
     const { locs, spikes } = this.data;
     for (const spike of this.spikes.values()) {
-      this.block(spike.tile, false);
       if (!spike.object) continue;
       const post = this.place(spike.tile, locs.spikePost, spike.rotation);
       Common.tileGraphic(this.player, this.location(spike.tile), spikes.despawnSpot);

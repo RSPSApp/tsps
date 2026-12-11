@@ -52,7 +52,7 @@ against live OSRS, never against another private server.
     same inputs must match. Resolve conflicts through regeneration and disclose any
     remaining difference; never hide it with a local override.
 17. **Deployment lives only in plans and `sdk.plan`; no bot logic in content.** Content plugins
-    never check for bots, log bots in, deploy or arm a plan, prompt a player about bots, set
+    never check for bots, log bots in, run a plan, prompt a player about bots, set
     players up for bots, or decide when bots should come: a minigame is the same game with or
     without bots. Who runs what, where and when is a plan (data and trigger:
     `plugins/bots/plans/`), carried out by `sdk.plan` (`plugins/player-sdk/plan/`). A bot
@@ -95,7 +95,7 @@ module.exports = {
 | Building something that looks right (verified objects, walls, terrain, screenshots); add what you learn | [docs/agents/map-building-notes.md](docs/agents/map-building-notes.md) |
 | Testing a quest start-to-finish (Quest Helper route, stages/varps, rewards, relog) | [docs/agents/quest-testing.md](docs/agents/quest-testing.md) |
 | Reviewing your own change before opening a PR (what PR review checks) | [docs/agents/self-review.md](docs/agents/self-review.md) |
-| Deploying bots: `sdk.plan`, plans, triggers (when bots come), arming, ask-first, player setup, where plans are stored, adding a trigger (`plugins/player-sdk/plan/`, `plugins/bots/plans/`) | [docs/agents/bot-deployment.md](docs/agents/bot-deployment.md) |
+| Deploying bots: `sdk.plan`, plans, triggers (when bots come), runs, solo plans (`<script>_solo`) and plan categories, ask-first, player setup, where plans are stored, adding a trigger (`plugins/player-sdk/plan/`, `plugins/bots/plans/`) | [docs/agents/bot-deployment.md](docs/agents/bot-deployment.md) |
 | Writing or changing a bot script (one script = one player's brain, SDK-only rules, extending the SDK, trying it with the agent MCP, plans, building from an RSProx log; skills `tsps-bot-scripts-mcp`, `tsps-bot-script-from-rsprox`) | [docs/agents/bot-scripts.md](docs/agents/bot-scripts.md) |
 
 Project layout: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md). Custom items, special

@@ -25,7 +25,10 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 2. **Make it a script**: one `<Name>Script.plugin.js` in `plugins/bots/bot-scripts/` (a helper
    folder under it for big ones; never deeper than `plugins/<a>/<b>/`, the loader will not find it).
    It uses `sdk.*` / `actions.*` / `sdk.server.*` only and acts only as its own player.
-3. **Starting account** (skills, items, place)? A `default-<script_id>` plan in
+3. **Its solo plan**: add `<script_id>_solo` to `plugins/bots/plans/data/plans.json` (one row, count 1, a
+   `category`: skilling, combat, quests, minigames, world or tools). That is how it runs on a new bot, on you or on
+   one player; a script declares no category itself.
+   **Starting account** (skills, items, place)? A `default-<script_id>` plan in
    `plugins/bots/plans/data/plans.json`, never a field in the script.
 4. **When or how many bots come** (a minigame filling up, a population)? A plan or trigger in
    `plugins/bots/plans/`, never in the script and never in a content plugin.

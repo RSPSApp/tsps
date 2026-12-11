@@ -79,7 +79,8 @@ actions on the script's own player, `sdk.plan` is everything about who plays wha
 favourites are saved players and persisted player attributes (a plan row with `persistent: true`, a setup
 `generate`), never a JSON file of their own; the only bot files are the plans (`plans.json`, `bot-plans.json`),
 enforced by `tests/bot-scripts-sdk-only.test.cjs`. Who logs in is the plan's, never a script's.
-How to write, extend the SDK for, try (over the agent MCP, before it becomes a plugin) and
-deploy them: [server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md).
+**Creating a bot starts at the checklist** in [server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md#creating-a-new-bot-the-checklist):
+try it over the agent MCP, write the script, add its `<script>_solo` plan (with a category), then a starting
+account or a trigger only if it needs one. How to write, extend the SDK for, try and deploy them is in the same file.
 Skills: `tsps-bot-scripts-mcp` (create/test/deploy with the agent MCP) and
 `tsps-bot-script-from-rsprox` (build a script from an RSProx log).

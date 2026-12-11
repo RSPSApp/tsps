@@ -21,7 +21,7 @@ export type TouchControlsConfig = {
 };
 
 export const DEFAULT_TOUCH_CONTROLS: TouchControlsConfig = {
-    holdMs: 450,
+    holdMs: 600,
     itemDragHoldMs: 200,
     dragThresholdPx: 12,
     orbitSensitivity: 1,

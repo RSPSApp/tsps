@@ -68,6 +68,16 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
 - **Login text:** the mobile client draws the title scene 1:1 whenever the login box fits at that
   size (every landscape phone from 332 CSS px high). It used to draw it at about 0.85 and enlarge
   the result to the screen's pixels, which left the bitmap fonts soft.
+- **Long-press:** a still finger opens the minimenu after 600 ms (was 450), unless the All Settings
+  long-press row holds another time. Ours: the 600 comes from reading the mobile client, not from
+  a capture.
+- **Haptics** (`game/input/Haptics.ts`): the cache's settings script 4618 writes game options 2-5
+  from varbits 13831-13834 (on op, on drag, on minimenu open: on unless disabled; on minimenu
+  entry hover: off unless enabled). A finger that performs a menu op, starts a widget drag or
+  long-presses gets one pulse. Ours: the pulse is `navigator.vibrate(10)` on Android and, on iOS
+  Safari (no Vibration API), the tick WebKit plays for a switch checkbox toggled through its
+  label; there is one strength. Entry hover has a switch but no pulse yet, and tab stones (click
+  listeners, not ops) do not pulse.
 - **Canvas resolution:** a phone or tablet draws at its own pixel ratio, up to 3 and within the 6
   megapixel budget. It used to stop at 2, so a 3x phone's browser stretched every frame by 1.5 and
   softened the interface text. The Performance plugin's Low preset keeps the 2x cap. On WebGL,

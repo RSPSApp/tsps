@@ -1,3 +1,4 @@
+import { HapticEvent, haptic, setHapticTouchSource } from "./input/Haptics";
 import { vec2 } from "gl-matrix";
 
 import { TouchInputAdapter } from "./input/TouchInputAdapter";
@@ -559,6 +560,7 @@ export class InputManager {
     }
 
     init(element: HTMLElement) {
+        setHapticTouchSource(() => this.isTouch);
         if (this.element) {
             this.cleanUp();
         }
@@ -662,6 +664,8 @@ export class InputManager {
     }
 
     applyTouchLongPress(x: number, y: number): void {
+        // The long-press opens the minimenu on the next UI frame.
+        haptic(HapticEvent.MINIMENU_OPEN);
         this.clickX = x;
         this.clickY = y;
         this.clickTime = Date.now();
@@ -986,7 +990,7 @@ export class InputManager {
         this.idleLogoutMs = afkLogoutMinutes(minutes) * 60_000;
     }
 
-    /** Minimenu long-press. 0 keeps the 450 ms hold. */
+    /** Minimenu long-press. 0 keeps the 600 ms hold. */
     setMinimenuLongPressMs(ms: number): void {
         this.touchAdapter.setConfig({ holdMs: minimenuLongPressMs(ms) });
     }

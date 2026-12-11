@@ -1,4 +1,5 @@
 const { hasKey } = require("../../items/KeyAvailability");
+const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 /**
  * The Tourist Trap (members).
  *
@@ -48,7 +49,7 @@ function handleDriverAgreement(stageOf, advance, driverId, coinsId, event) {
 }
 
 module.exports = function registerTouristTrapQuest(api) {
-  const { Skill, Location, Equipment, ItemIdentifiers, NpcIdentifiers, DialogueChainBuilder, ItemStatementDialogue } = api.core;
+  const { Skill, Location, Equipment, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, DialogueChainBuilder, ItemStatementDialogue } = api.core;
   const CAPTAIN_KEY_LINE = "The mercenary captain drops a metal key on the floor. You quickly grab the key and add it to your inventory.";
   const CAPTAIN_KEY_BOX = "The mercenary captain drops a metal key on the floor.<br>You quickly grab the key and add it to your inventory.";
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
@@ -85,6 +86,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const MERCENARY_GUARD_NPC_IDS = new Set([4656, 4657, 4658, 4659]);
   const CAPTAIN_SIAD_NPC_ID = NpcIdentifiers.CAPTAIN_SIAD;
   const AL_SHABIM_NPC_ID = NpcIdentifiers.AL_SHABIM;
+  const BEDABIN_GUARD_NPC_ID = NpcIdentifiers.BEDABIN_NOMAD_GUARD;
   const MINE_CART_DRIVER_NPC_ID = NpcIdentifiers.MINE_CART_DRIVER;
 
   /**
@@ -105,7 +107,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const STAGE_ENTERED_CAMP = 4;
   const STAGE_SLAVE_CLOTHES = 7;
   const STAGE_GUARD_TALKED = 8;
-  const STAGE_LEFT_CAMP = 9;
+  const STAGE_PINEAPPLE_REQUESTED = 9;
   const STAGE_SHABIM_TASK = 10;
   const STAGE_SEARCHED_BOOKCASE = 11;
   const STAGE_HAS_PLANS = 12;
@@ -128,11 +130,14 @@ module.exports = function registerTouristTrapQuest(api) {
   const STAGE_VERSION = 1;
   const SEARCHED_BOOKCASE_ATTRIBUTE = "the-tourist-trap:searched-bookcase";
   const DISTRACTED_SIAD_ATTRIBUTE = "the-tourist-trap:distracted-siad";
+  const SLAVE_TRADE_OFFERED_ATTRIBUTE = "the-tourist-trap:slave-trade-offered";
+  const TENT_PERMISSION_ATTRIBUTE = "the-tourist-trap:tent-permission";
   const XP_CHOICES_ATTRIBUTE = "the-tourist-trap:xp-choices";
   const CART_ANA_RETRIEVED_ATTRIBUTE = "the-tourist-trap:cart-ana-retrieved";
   /** The escaping slave has been caught and turned back into a male slave. */
   const ESCAPING_SLAVE_ATTRIBUTE = "the-tourist-trap:escaping-slave-turned-back";
 
+  const ANA_BARREL_CHATHEAD = 4630; // cache tourtrap Ana-in-a-barrel NPC; no generated enum for its punctuated name
   const ANA_IN_A_BARREL_ITEM_ID = ItemIdentifiers.ANA_IN_A_BARREL;
   const BARREL_ITEM_ID = ItemIdentifiers.BARREL;
   const METAL_KEY_ITEM_ID = ItemIdentifiers.METAL_KEY;
@@ -163,11 +168,27 @@ module.exports = function registerTouristTrapQuest(api) {
 
   const CAMP_GATE_IDS = new Set([2673, 2674]);
   const MINE_DOOR_IDS = new Set([2675, 2676, 2690, 2691]);
-  const MINE_CAVE_IDS = new Set([2698, 2699]);
+  const MINE_CAVE_ENTRANCE = 2698;
+  const MINE_CAVE_EXIT = 2699;
+  const MINE_CAVE_IDS = new Set([MINE_CAVE_ENTRANCE, MINE_CAVE_EXIT]);
   const MINE_CART_OBJECT_IDS = new Set([2684]);
   const BOOKCASE_OBJECT_ID = 2678;
   const CHEST_OBJECT_ID = 2677;
   const ANVIL_OBJECT_ID = 2672;
+  const TENT_DOOR_OBJECT_ID = ObjectIdentifiers.TENT_DOOR;
+  // Active cache placement: south wall of the experimental-anvil tent.
+  const TENT_DOOR_TILE = { x: 3169, y: 3046, z: 0 };
+  const SHABIM_PERMISSION_LINE = "You have the plans and all the items needed. You should be able to complete the item on your own. Please bring me the item when it is finished.";
+  // These are the seven mutually exclusive missing-material branches of the imported transcript.
+  const MATERIAL_CONDITIONS = new Map([
+    ["if the player is missing the bronze bar, feathers, and hammer:", 7],
+    ["if the player is missing the bronze bar and feathers:", 3],
+    ["if the player is missing the feathers and hammer:", 6],
+    ["if the player is missing the bronze bar and hammer:", 5],
+    ["if the player is missing the feathers:", 2],
+    ["if the player is missing the bronze bar:", 1],
+    ["if the player is missing the hammer:", 4],
+  ]);
   const MINE_BARREL_OBJECT_IDS = new Set([2680, 2681]);
   // Configured QuestHelper target; the transcript heading calls this a full barrel.
   const CART_ANA_BARREL_OBJECT_ID = 2681;
@@ -230,6 +251,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const PINEAPPLE_HANDOVER_VARIANT = "the-quest-for-tenti-s-using-the-tenti-pineapple-on-the-guard-in-the-cave";
   /** First line of the deeper-mine guard conversation. */
   const GUARD_TALKED_MESSAGE_ID = "jZJCvV";
+  const GUARD_PINEAPPLE_REQUEST_MESSAGE_ID = "CxRIlB";
   /** The two skill choice menus offer the same four skills. */
   const XP_CHOICE_SKILLS = new Map([
     ["fletching.", Skill.FLETCHING],
@@ -434,8 +456,10 @@ module.exports = function registerTouristTrapQuest(api) {
     }
     if (MALE_SLAVE_NPC_IDS.has(npcId)) {
       if (hasSlaveClothes(player)) return "inside-the-camp-talking-to-the-male-slave-while-wearing-slave-clothes";
-      if (hasDesertClothes(player)) return "inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade";
-      if (stage >= STAGE_SLAVE_CLOTHES) return "inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes";
+      if (stage >= STAGE_SLAVE_CLOTHES) return hasDesertClothes(player)
+        ? "inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade"
+        : "inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes";
+      if (player.getAttribute(SLAVE_TRADE_OFFERED_ATTRIBUTE)) return "inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade";
       return "inside-the-camp-talking-to-male-slave-by-the-mine-door-entrance";
     }
     if (MINE_GUARD_NPC_IDS.has(npcId)) {
@@ -462,7 +486,7 @@ module.exports = function registerTouristTrapQuest(api) {
       if (stage >= STAGE_SHABIM_TASK && !held(player, BEDABIN_KEY_ITEM_ID) && stage < STAGE_HAS_PLANS) {
         return "the-quest-for-tenti-s-after-losing-the-bedabin-key";
       }
-      if (stage >= STAGE_SHABIM_TASK || stage >= STAGE_LEFT_CAMP) {
+      if (stage >= STAGE_SHABIM_TASK || stage >= STAGE_PINEAPPLE_REQUESTED) {
         return "the-quest-for-tenti-s-talking-to-al-shabim";
       }
       return "getting-into-the-camp-talking-to-al-shabim-after-accepting-to-kill-al-zaba-bhasim";
@@ -492,6 +516,9 @@ module.exports = function registerTouristTrapQuest(api) {
       || [AL_SHABIM_NPC_ID, MERCENARY_CAPTAIN_NPC_ID, CAPTAIN_SIAD_NPC_ID, MINE_CART_DRIVER_NPC_ID].includes(npcId);
     if (!known) return null;
     const value = String(text).toLowerCase();
+    if (npcId === AL_SHABIM_NPC_ID && MATERIAL_CONDITIONS.has(value)) {
+      return missingDartMaterials(player) === MATERIAL_CONDITIONS.get(value);
+    }
     const has = (itemId, amount = 1) => held(player, itemId, amount);
     if (npcId === MINE_CART_DRIVER_NPC_ID && stepId === DRIVER_INSUFFICIENT_COINS_CONDITION_ID) return !has(COINS_ITEM_ID, DRIVER_BRIBE_COINS);
     if (value.includes("does not have 5 coins")) return !has(COINS_ITEM_ID, 5);
@@ -598,6 +625,12 @@ module.exports = function registerTouristTrapQuest(api) {
     if (stepId === GUARD_TALKED_MESSAGE_ID) {
       if (!MINE_GUARD_NPC_IDS.has(npcId)) return;
       if (stageOf(player) >= STAGE_SLAVE_CLOTHES) advance(player, STAGE_GUARD_TALKED);
+      return;
+    }
+    // The wink follows the pineapple request, not the player's later choice of exit route.
+    if (stepId === GUARD_PINEAPPLE_REQUEST_MESSAGE_ID) {
+      if (MINE_GUARD_NPC_IDS.has(npcId) && stageOf(player) >= STAGE_SLAVE_CLOTHES
+        && stageOf(player) < STAGE_PINEAPPLE_REQUESTED) advance(player, STAGE_PINEAPPLE_REQUESTED);
       return;
     }
     if (stepId === PINEAPPLE_HANDOVER_MESSAGE_ID) {
@@ -709,12 +742,6 @@ module.exports = function registerTouristTrapQuest(api) {
     if (!CAMP_GATE_IDS.has(objectId)) return false;
     event.handled = true;
     const stage = stageOf(player);
-    if (stage >= STAGE_GUARD_TALKED && stage < STAGE_SHABIM_TASK) {
-      player.sendMessage("You leave the mining camp.");
-      advance(player, STAGE_LEFT_CAMP);
-      moveTo(player, MINING_CAMP_EXIT_TILE);
-      return;
-    }
     if (stage >= STAGE_HAS_PLANS && stage < STAGE_HAS_PINEAPPLE) {
       player.sendMessage("You leave the mining camp.");
       moveTo(player, MINING_CAMP_EXIT_TILE);
@@ -745,7 +772,6 @@ module.exports = function registerTouristTrapQuest(api) {
     event.handled = true;
     if (objectId === 2690 || objectId === 2691) {
       player.sendMessage("You return to the surface.");
-      if (stageOf(player) >= STAGE_GUARD_TALKED && stageOf(player) < STAGE_HAS_PLANS) advance(player, STAGE_LEFT_CAMP);
       moveTo(player, MINE_SURFACE_TILE);
       return;
     }
@@ -763,8 +789,8 @@ module.exports = function registerTouristTrapQuest(api) {
     if (!MINE_CAVE_IDS.has(objectId)) return false;
     if (stageOf(player) < STAGE_GUARD_DISTRACTED) return;
     event.handled = true;
-    if (stageOf(player) >= STAGE_ANA_SENT_UP) {
-      player.sendMessage("You return to the surface.");
+    if (objectId === MINE_CAVE_EXIT) {
+      player.sendMessage("You walk back through the mine cave.");
       moveTo(player, MINE1_TILE);
       return;
     }
@@ -802,11 +828,123 @@ module.exports = function registerTouristTrapQuest(api) {
     if (grantPlans(player)) player.sendMessage("While the Captain's distracted, you quickly unlock the chest and take the plans.");
   }
 
+  function rememberSlaveOffer(event) {
+    if (!MALE_SLAVE_NPC_IDS.has(event.npcId)
+      || event.text !== "You're either incredibly brave or incredibly stupid. But what would I wear if you take my clothes? Get me some nice desert clothes and I'll think about it?") return;
+    event.after = () => event.player.setAttribute(SLAVE_TRADE_OFFERED_ATTRIBUTE, true);
+  }
+
+  function readTechnicalPlans({ player }) {
+    // Wiki Technical plans: reading is informative and changes no quest milestone or inventory.
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new api.core.StatementDialogue(0, quest.isComplete(player) ? "Some technical looking plans."
+        : "The plans look very technical!<br>You need a bronze bar and at least 10 feathers.")));
+  }
+
+  function lookAtAna({ player }) {
+    startTranscript(api, player, ANA_BARREL_CHATHEAD, "The Tourist Trap",
+      "the-deeper-mine-look-at-ana-in-a-barrel");
+  }
+
+  // The static spawn is a transform parent (4636); the visible seated form is Captain Siad.
+  const SEATED_CAPTAIN_PARENT = 4636;
+  const CHECKPOINT_GUARD_TILE = { x: 3279, y: 9416, z: 0 };
+  function isCheckpointGuard(npc) {
+    return npc?.isNpc?.() === true && MINE_GUARD_NPC_IDS.has(npc.getId())
+      && Location.isSameTile(npc.getSpawnPosition(), CHECKPOINT_GUARD_TILE);
+  }
+  function blockCheckpointAttack(event) {
+    if (!isCheckpointGuard(event.npc)) return;
+    event.handled = true;
+    event.player.sendMessage("You can't attack this guard.");
+  }
+  function configureQuestActor(npc) {
+    if (!npc?.isNpc?.()) return;
+    const at = npc.getSpawnPosition();
+    const seated = [SEATED_CAPTAIN_PARENT, CAPTAIN_SIAD_NPC_ID].includes(npc.getRealId?.() ?? npc.getId())
+      && at.getZ() === 1 && at.getX() >= 3287 && at.getX() <= 3297 && at.getY() >= 3028 && at.getY() <= 3036;
+    if (!seated && !isCheckpointGuard(npc)) return;
+    npc.getMovementCoordinator().setRadius(0);
+    npc.getMovementQueue().reset();
+  }
+  function configureQuestActors() {
+    for (const npc of api.core.World.getNpcs()) configureQuestActor(npc);
+    for (const npc of api.core.World.getAddNPCQueue()) configureQuestActor(npc);
+  }
+  class QuestActorsArea extends api.core.Area {
+    constructor() { super([
+      new api.core.Boundary(3287, 3297, 3028, 3036, 1),
+      new api.core.Boundary(3277, 3282, 9413, 9419, 0),
+    ]); }
+    getName() { return "Tourist Trap quest actors"; }
+    postEnter(actor) { configureQuestActor(actor); }
+    canAttack(attacker, target) {
+      return isCheckpointGuard(attacker) || isCheckpointGuard(target) ? false : null;
+    }
+    npcAggression(player, npc) { return isCheckpointGuard(npc) ? false : null; }
+  }
+
+  function missingDartMaterials(player) {
+    return (held(player, BRONZE_BAR_ITEM_ID, BRONZE_BARS_REQUIRED) ? 0 : 1)
+      | (held(player, FEATHER_ITEM_ID, FEATHERS_REQUIRED) ? 0 : 2)
+      | (held(player, HAMMER_ITEM_ID) ? 0 : 4);
+  }
+
+  function hasTentPermission(player) {
+    const stage = stageOf(player);
+    // Old saves already holding a prototype reached the workbench before this permission was saved.
+    return stage >= STAGE_HAS_PLANS && stage < STAGE_COMPLETE
+      && (player.getAttribute(TENT_PERMISSION_ATTRIBUTE) === true || stage >= STAGE_DART_TIP);
+  }
+
+  function handleShabimPermission(event) {
+    if (event.npcId !== AL_SHABIM_NPC_ID || event.text !== SHABIM_PERMISSION_LINE) return;
+    event.after = () => {
+      const player = event.player;
+      if (stageOf(player) !== STAGE_HAS_PLANS || !held(player, TECHNICAL_PLANS_ITEM_ID)
+        || missingDartMaterials(player) !== 0) return;
+      player.setAttribute(TENT_PERMISSION_ATTRIBUTE, true);
+    };
+  }
+
+  function showPlansToGuard(event) {
+    const { player } = event;
+    event.handled = true;
+    // No recording of the allowed guard reply: this is explanatory server text, not a retail quote.
+    player.sendMessage(hasTentPermission(player) && held(player, TECHNICAL_PLANS_ITEM_ID)
+      ? "The guard checks your plans and permits you to use the experimental anvil."
+      : "You need Al Shabim's permission and the technical plans to use this tent.");
+  }
+
+  function walkThroughTent(event) {
+    const { player, objectId, location } = event;
+    if (objectId !== TENT_DOOR_OBJECT_ID || location?.x !== TENT_DOOR_TILE.x
+      || location?.y !== TENT_DOOR_TILE.y || (location?.z ?? 0) !== TENT_DOOR_TILE.z) return false;
+    event.handled = true;
+    const at = player.getLocation();
+    if (at.getZ() !== TENT_DOOR_TILE.z || Math.max(Math.abs(at.getX() - TENT_DOOR_TILE.x),
+      Math.abs(at.getY() - TENT_DOOR_TILE.y)) > 1 || player.getHitpoints() <= 0
+      || player.getMovementQueue().isMovementBlocked() || ObstacleRunner.isBusy(player)) return;
+    const leaving = at.getY() >= TENT_DOOR_TILE.y;
+    if (!leaving && (!hasTentPermission(player) || !held(player, TECHNICAL_PLANS_ITEM_ID))) {
+      showPlansToGuard(event);
+      return;
+    }
+    const fromY = TENT_DOOR_TILE.y - (leaving ? 0 : 1);
+    const toY = TENT_DOOR_TILE.y - (leaving ? 1 : 0);
+    // Walk over the cache's south boundary. Align on the same side first, never diagonally through a wall.
+    ObstacleRunner.run({ player }, [{ walk: [[TENT_DOOR_TILE.x, fromY], [TENT_DOOR_TILE.x, toY]] }]);
+  }
+
   function useAnvil(event) {
     const { player, objectId } = event;
     if (objectId !== ANVIL_OBJECT_ID) return false;
     event.handled = true;
-    if (stageOf(player) < STAGE_HAS_PLANS) return;
+    if (stageOf(player) < STAGE_HAS_PLANS || stageOf(player) >= STAGE_COMPLETE) return;
+    if (!hasTentPermission(player)) {
+      player.sendMessage("You need Al Shabim's permission to use the experimental anvil.");
+      return;
+    }
     if (held(player, PROTOTYPE_DART_ITEM_ID) || held(player, PROTOTYPE_DART_TIP_ITEM_ID)) {
       player.sendMessage("You have already made the prototype dart.");
       return;
@@ -959,6 +1097,10 @@ module.exports = function registerTouristTrapQuest(api) {
 
   function handleItemOnNpc(event) {
     const { player, npcId, itemId } = event;
+    if (npcId === BEDABIN_GUARD_NPC_ID && itemId === TECHNICAL_PLANS_ITEM_ID) {
+      showPlansToGuard(event);
+      return;
+    }
     if (itemId === BARREL_ITEM_ID && ANA_NPC_IDS.has(npcId) && stageOf(player) >= STAGE_EAST_MINE) {
       event.handled = true;
       player.getInventory().deleteNumber(BARREL_ITEM_ID, 1);
@@ -978,6 +1120,11 @@ module.exports = function registerTouristTrapQuest(api) {
 
   function handleItemOnObject(event) {
     const { player, objectId, itemId } = event;
+    if (objectId === ANVIL_OBJECT_ID && itemId === BRONZE_BAR_ITEM_ID) {
+      event.handled = true;
+      useAnvil(event);
+      return;
+    }
     if (itemId === ANA_IN_A_BARREL_ITEM_ID && CAMP_CART_OBJECT_IDS.has(objectId)
       && stageOf(player) >= STAGE_ANA_SURFACE && stageOf(player) < STAGE_ANA_ON_CAMP_CART) {
       event.handled = true;
@@ -1075,10 +1222,22 @@ module.exports = function registerTouristTrapQuest(api) {
   api.persistAttribute(LEGACY_STAGE_VERSION_ATTRIBUTE, 0);
   api.persistAttribute(SEARCHED_BOOKCASE_ATTRIBUTE, false);
   api.persistAttribute(DISTRACTED_SIAD_ATTRIBUTE, false);
+  api.persistAttribute(SLAVE_TRADE_OFFERED_ATTRIBUTE, false);
+  api.persistAttribute(TENT_PERMISSION_ATTRIBUTE, false);
   api.persistAttribute(XP_CHOICES_ATTRIBUTE, 0);
   api.persistAttribute(CART_ANA_RETRIEVED_ATTRIBUTE, false);
   api.persistAttribute(ESCAPING_SLAVE_ATTRIBUTE, false);
 
+  ObstacleRunner.init(api);
+  api.registerArea(new QuestActorsArea());
+  api.onServerStartup(configureQuestActors);
+  api.onNpcAttackOption(blockCheckpointAttack);
+  api.onCustomEvent("npc-dialogue:line", rememberSlaveOffer);
+  api.onItemAction("Technical plans", { Read: readTechnicalPlans });
+  api.onItemAction("Ana in a barrel", { Look: lookAtAna });
+  api.onNpcInteraction("Bedabin Nomad Guard", { "Talk-to": showPlansToGuard });
+  api.onObjectInteraction("Tent door", { "Walk-through": walkThroughTent });
+  api.onCustomEvent("npc-dialogue:line", handleShabimPermission);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);

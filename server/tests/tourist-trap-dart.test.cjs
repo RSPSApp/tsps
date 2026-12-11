@@ -24,6 +24,9 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3170, 3046);
+  PM.emitServerStartup({ timestamp: Date.now() });
 });
 after(() => PM.emitServerShutdown({}));
 
@@ -94,4 +97,156 @@ test("control: feathers on something else make no dart and move no stage", async
   assert.equal(p.getInventory().getAmount(I.PROTOTYPE_DART), 0);
   assert.equal(p.getInventory().getAmount(I.FEATHER), 10);
   assert.equal(quest().getStage(p), STAGE_DART_TIP);
+});
+
+
+const PERMISSION = "the-tourist-trap:tent-permission";
+const SHABIM = 4637, GUARD = 4639;
+const PERMISSION_LINE = "You have the plans and all the items needed. You should be able to complete the item on your own. Please bring me the item when it is finished.";
+const MISSING = [
+  ["If the player is missing the bronze bar, feathers, and hammer:", 7],
+  ["If the player is missing the bronze bar and feathers:", 3],
+  ["If the player is missing the feathers and hammer:", 6],
+  ["If the player is missing the bronze bar and hammer:", 5],
+  ["If the player is missing the feathers:", 2],
+  ["If the player is missing the bronze bar:", 1],
+  ["If the player is missing the hammer:", 4],
+];
+
+function tentActor(t, stage=12, x=3173, y=3026) {
+  const channel = {kind:'test',remoteAddress:'127.0.0.1',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}};
+  const p = new Player(new PlayerSession(channel));p.setIndex(next++);p.setUsername('tentqa'+next);p.setRegistered(true);
+  p.setLocation(new core.Location(x,y,0));p.needsPlacement=false;
+  p.setAttribute('the-tourist-trap:stage-version',1);quest().setStage(p,stage);
+  const c=new ClientConnection(channel);c.player=p;const messages=[],npcs=[];
+  t.mock.method(p,'sendMessage',m=>messages.push(m));
+  t.after(()=>{npcs.forEach(n=>core.World.getNpcs().remove(n));PM.emitPlayerLogout({player:p});p.setRegistered(false);core.TaskManager.cancelTasks(p);core.TaskManager.cancelTasks(p.getIndex());});
+  return {p,c,messages,npcs};
+}
+function supplies(f, missing=0) {
+  const I=core.ItemIdentifiers,inv=f.p.getInventory();inv.resetItems();
+  inv.adds(I.TECHNICAL_PLANS,1);
+  if(!(missing&1))inv.adds(I.BRONZE_BAR,1);
+  if(!(missing&2))inv.adds(I.FEATHER,10);
+  if(!(missing&4))inv.adds(I.HAMMER,1);
+}
+function tickTent(f,n=1) {
+  while(n--){core.World.processCycle=(core.World.processCycle+1)&0x7fffffff;f.c.processTurnPackets();core.TaskManager.processWalkTo(f.p.getIndex());const q=f.p.getMovementQueue();q.beginCycle();q.processEntityPursuit();if(q.hasPendingWork())q.process();core.TaskManager.process();f.p.needsPlacement=false;}
+}
+async function packet(f,p,n=1) {await f.c.dispatch([p]);tickTent(f,n);}
+function tentNpc(f,id,x,y){const n=core.NPC.create(id,new core.Location(x,y,0));assert.equal(core.World.getNpcs().add(n),true);f.npcs.push(n);return n;}
+async function permissionConversation(f) {
+  const n=tentNpc(f,SHABIM,3173,3025);
+  await packet(f,{type:'npc_option',index:n.getIndex(),clickType:1},2);
+  for(let i=0;i<50;i++){
+    const pending=core.MultiChatboxPrompt.getPending(f.p),current=f.p.getDialogueManager().getCurrent();
+    if(pending){
+      const options=pending.options.map(o=>o.text??o),choice=options.findIndex(s=>/^Yes, I.m (very interested|kind of curious)/.test(s));
+      assert.ok(choice>=0,JSON.stringify(options));
+      await packet(f,{type:'dialogue_continue',widgetId:core.OptionDialogue.OPTIONS_WIDGET_ID,childIndex:choice+1});
+    }else if(current){const group=f.p.getPacketSender().getChatboxGroupId();await packet(f,{type:'dialogue_continue',widgetId:(group<<16)|([217,231].includes(group)?5:group===229?4:0),childIndex:-1});}
+    else break;
+  }
+}
+const doorPacket=()=>({type:'object_option',id:2700,x:3169,y:3046,clickType:1});
+const pos=f=>[f.p.getLocation().getX(),f.p.getLocation().getY()];
+
+for(let mask=0;mask<8;mask++)test('Al Shabim material branches match exact missing mask '+mask,t=>{
+  const f=tentActor(t);supplies(f,mask);
+  for(const [text,expected]of MISSING)assert.equal(PM.emitNpcDialogueCondition({player:f.p,npcId:SHABIM,text}),mask===expected,text);
+  assert.equal(PM.emitNpcDialogueCondition({player:f.p,npcId:SHABIM,text:'Unrelated condition'}),null);
+});
+test('nine feathers are insufficient and another NPC does not acquire Shabim material checks',t=>{
+  const f=tentActor(t);supplies(f);f.p.getInventory().deleteNumber(core.ItemIdentifiers.FEATHER,1);
+  assert.equal(PM.emitNpcDialogueCondition({player:f.p,npcId:SHABIM,text:MISSING[4][0]}),true);
+  assert.equal(PM.emitNpcDialogueCondition({player:f.p,npcId:GUARD,text:MISSING[4][0]}),null);
+});
+test('actual Al Shabim dialogue with supplies grants tent permission without consuming them or changing stage',async t=>{
+  const f=tentActor(t);supplies(f);const before=f.p.getInventory().getItems().map(i=>i?[i.getId(),i.getAmount()]:null);
+  await permissionConversation(f);
+  assert.equal(f.p.getAttribute(PERMISSION),true);assert.equal(quest().getStage(f.p),12);
+  assert.deepEqual(f.p.getInventory().getItems().map(i=>i?[i.getId(),i.getAmount()]:null),before);
+});
+test('missing supplies keep the actual conversation from granting permission',async t=>{
+  const f=tentActor(t);supplies(f,2);await permissionConversation(f);assert.notEqual(f.p.getAttribute(PERMISSION),true);
+});
+test('permission rechecks supplies on continue and ignores other NPCs and quest stages',t=>{
+  const f=tentActor(t);supplies(f);let e={player:f.p,npcId:SHABIM,text:PERMISSION_LINE};PM.emitCustomEvent('npc-dialogue:line',e);assert.equal(typeof e.after,'function');
+  f.p.getInventory().deleteNumber(core.ItemIdentifiers.BRONZE_BAR,1);e.after();assert.notEqual(f.p.getAttribute(PERMISSION),true);
+  supplies(f);quest().setStage(f.p,30);e.after();assert.notEqual(f.p.getAttribute(PERMISSION),true);
+  const unrelated={player:f.p,npcId:GUARD,text:PERMISSION_LINE};PM.emitCustomEvent('npc-dialogue:line',unrelated);assert.equal(unrelated.after,undefined);
+});
+test('the cache tent door walks both ways, the guard accepts plans, and the real anvil makes a tip',async t=>{
+  const f=tentActor(t);supplies(f);await permissionConversation(f);assert.equal(f.p.getAttribute(PERMISSION),true);
+  f.p.setLocation(new core.Location(3169,3045,0));const guard=tentNpc(f,GUARD,3170,3045);
+  await packet(f,{type:'item_on_npc',targetIndex:guard.getIndex(),itemId:core.ItemIdentifiers.TECHNICAL_PLANS,slot:f.p.getInventory().getSlotForItemId(core.ItemIdentifiers.TECHNICAL_PLANS),widgetId:149<<16},2);
+  assert.ok(f.messages.some(m=>m.includes('permits you')));assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.TECHNICAL_PLANS),1);
+  await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3046]);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+  t.mock.method(Math,'random',()=>0);f.p.getSkillManager().setMaxLevels(core.Skill.SMITHING,99,false);f.p.getSkillManager().setCurrentLevels(core.Skill.SMITHING,99,false);
+  await packet(f,{type:'item_on_object',objectId:2672,x:3171,y:3048,itemId:core.ItemIdentifiers.BRONZE_BAR,slot:f.p.getInventory().getSlotForItemId(core.ItemIdentifiers.BRONZE_BAR),widgetId:149<<16},20);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),1);assert.equal(quest().getStage(f.p),13);
+  f.p.setLocation(new core.Location(3169,3046,0));f.p.setAttribute(PERMISSION,false);quest().setStage(f.p,30);
+  await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045],'exit always remains available');
+});
+test('tent and anvil reject a player holding plans without permission',async t=>{
+  const f=tentActor(t,12,3169,3045);supplies(f);await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045]);assert.ok(f.messages.some(m=>m.includes('permission')));
+  f.p.setLocation(new core.Location(3171,3047,0));await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),0);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.BRONZE_BAR),1);
+});
+test('permission does not permit entry without plans or after completion; legacy tip-stage saves can re-enter',async t=>{
+  const f=tentActor(t,12,3169,3045);supplies(f);f.p.setAttribute(PERMISSION,true);f.p.getInventory().deleteNumber(core.ItemIdentifiers.TECHNICAL_PLANS,1);
+  await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
+  supplies(f);quest().setStage(f.p,30);await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
+  quest().setStage(f.p,13);f.p.setAttribute(PERMISSION,false);await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3046]);
+});
+test('remote, wrong-plane and movement-blocked tent uses never force a crossing',t=>{
+  const f=tentActor(t);supplies(f);f.p.setAttribute(PERMISSION,true);
+  const event=()=>({player:f.p,objectId:2700,definition:core.ObjectDefinition.forId(2700),clickType:1,location:{x:3169,y:3046,z:0},handled:false});
+  const start=pos(f);PM.emitObjectInteraction(event());tickTent(f,5);assert.deepEqual(pos(f),start);
+  f.p.setLocation(new core.Location(3169,3045,1));PM.emitObjectInteraction(event());tickTent(f,5);assert.equal(f.p.getLocation().getZ(),1);
+  f.p.setLocation(new core.Location(3169,3045,0));f.p.getMovementQueue().setBlockMovement(true);PM.emitObjectInteraction(event());tickTent(f,5);assert.deepEqual(pos(f),[3169,3045]);assert.equal(f.p.getMovementQueue().isMovementBlocked(),true);
+});
+
+test('the anvil Use option also works with permission, but cannot make tips after completion',async t=>{
+  const f=tentActor(t,12,3171,3047);supplies(f);f.p.setAttribute(PERMISSION,true);t.mock.method(Math,'random',()=>0);
+  f.p.getSkillManager().setMaxLevels(core.Skill.SMITHING,99,false);f.p.getSkillManager().setCurrentLevels(core.Skill.SMITHING,99,false);
+  await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);assert.equal(quest().getStage(f.p),13);
+  supplies(f);quest().setStage(f.p,30);await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),0);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.BRONZE_BAR),1);
+});
+
+test('the male slave introduces himself even when the new player already has desert clothes',async t=>{
+  const f=tentActor(t,4,3300,3021),I=core.ItemIdentifiers;
+  f.p.getEquipment().setItem(core.Equipment.BODY_SLOT,new core.Item(I.DESERT_SHIRT,1));
+  f.p.getEquipment().setItem(core.Equipment.LEG_SLOT,new core.Item(I.DESERT_ROBE,1));
+  f.p.getEquipment().setItem(core.Equipment.FEET_SLOT,new core.Item(I.DESERT_BOOTS,1));
+  const npc=tentNpc(f,6232,3300,3020),lines=[];const emit=PM.emitCustomEvent;
+  t.mock.method(PM,'emitCustomEvent',function(name,e){if(name==='npc-dialogue:line')lines.push(e.text);return emit.call(PM,name,e);});
+  await packet(f,{type:'npc_option',index:npc.getIndex(),clickType:1},3);
+  assert.ok(lines.some(x=>x.includes('new \'recruit\'')),JSON.stringify(lines));
+  assert.equal(quest().getStage(f.p),4);
+});
+test('the slave resumes his trade only after actually offering it, and lost-clothes recovery remains',t=>{
+  const f=tentActor(t,4),id=core.NpcIdentifiers.MALE_SLAVE;
+  const variant=()=>PM.emitNpcDialogueVariant({player:f.p,npcId:id});
+  assert.equal(variant(),'inside-the-camp-talking-to-male-slave-by-the-mine-door-entrance');
+  const line={player:f.p,npcId:id,text:"You're either incredibly brave or incredibly stupid. But what would I wear if you take my clothes? Get me some nice desert clothes and I'll think about it?"};
+  PM.emitCustomEvent('npc-dialogue:line',line);assert.equal(typeof line.after,'function');line.after();
+  assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade');
+  quest().setStage(f.p,7);assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes');
+});
+test('Read technical plans uses the native inventory option, with distinct post-quest text',async t=>{
+  const f=tentActor(t,21),I=core.ItemIdentifiers,strings=[];
+  const sender=f.p.getPacketSender(),send=sender.sendString.bind(sender);t.mock.method(sender,'sendString',(...args)=>{strings.push(args.filter(x=>typeof x==='string').join(' '));return send(...args);});
+  f.p.getInventory().adds(I.TECHNICAL_PLANS,1);
+  const read=()=>packet(f,{type:'inventory_action',widgetId:149<<16,itemId:I.TECHNICAL_PLANS,slot:f.p.getInventory().getSlotForItemId(I.TECHNICAL_PLANS),option:'Read'},2);
+  await read();assert.ok(strings.join(' ').includes('10 feathers'),strings.join(' '));assert.equal(f.p.getInventory().getAmount(I.TECHNICAL_PLANS),1);assert.equal(quest().getStage(f.p),21);
+  f.p.getPacketSender().sendInterfaceRemoval();quest().setStage(f.p,30);strings.length=0;
+  await read();assert.ok(strings.join(' ').includes('Some technical looking plans.'));assert.equal(f.p.getInventory().getAmount(I.TECHNICAL_PLANS),1);
+});
+test('Look at inventory Ana plays her imported barrel reply without consuming her or advancing',async t=>{
+  const f=tentActor(t,21),I=core.ItemIdentifiers,lines=[];
+  const emit=PM.emitCustomEvent;t.mock.method(PM,'emitCustomEvent',function(name,e){if(name==='npc-dialogue:line')lines.push(e.text);return emit.call(PM,name,e);});
+  f.p.getInventory().adds(I.ANA_IN_A_BARREL,1);
+  await packet(f,{type:'inventory_action',widgetId:149<<16,itemId:I.ANA_IN_A_BARREL,slot:f.p.getInventory().getSlotForItemId(I.ANA_IN_A_BARREL),option:'Look'},2);
+  assert.ok(lines.some(x=>x.includes('Get me out of here!')),JSON.stringify(lines));assert.equal(f.p.getInventory().getAmount(I.ANA_IN_A_BARREL),1);assert.equal(quest().getStage(f.p),21);
 });

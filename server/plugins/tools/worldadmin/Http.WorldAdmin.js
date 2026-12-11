@@ -13,6 +13,7 @@ const PAGE_FILE = path.join(PANEL_DIRECTORY, "page.html");
 const PANEL_ASSETS = new Map([
   ["panel.js", "application/javascript; charset=utf-8"],
   ["Players.WorldAdmin.js", "application/javascript; charset=utf-8"],
+  ["Bots.WorldAdmin.js", "application/javascript; charset=utf-8"],
   ["silver-crown.png", "image/png"],
   ["gold-crown.png", "image/png"],
   ["panel.css", "text/css; charset=utf-8"],
@@ -180,7 +181,7 @@ function createRequestHandler(access, actions, worldSettingKeys) {
     }
     if (["/bot-editor", "/bot-workflows", "/bot-graph"].includes(url.pathname)) {
       if (method !== "GET") throw new HttpError(405, "Method not allowed");
-      send(response, 302, "", { Location: "/?view=bots" });
+      send(response, 302, "", { Location: "/?view=bot-scripts" });
       return;
     }
     if (["/api/bot-editor", "/api/bot-editor-validate", "/api/bot-editor-search"].includes(url.pathname)) {

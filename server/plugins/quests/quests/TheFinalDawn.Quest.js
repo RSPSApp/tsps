@@ -937,7 +937,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   function ensureQuestNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     if (quest.isComplete(player)) return;
     const templePhase = stage >= STAGE_TASKED && stage < STAGE_REPORTED;
@@ -1887,7 +1887,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   /** In robes the sermon cutscene plays; without them the transcript's emissary objects. */
   function enterTemple(player, npcId = EMISSARY_TEMPLE_ID) {
-    if (!player || player.isPlayerBot?.() === true || quest.getStage(player) !== STAGE_TASKED) return;
+    if (!player || quest.getStage(player) !== STAGE_TASKED) return;
     if (sermonStarting.has(player) || Scenes.get(player)?.name === SERMON_SCENE) return;
     if (!wearingEmissaryRobes(player)) {
       play(player, npcId, "infiltration-ii-entering-the-twilight-temple");

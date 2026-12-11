@@ -1,0 +1,1095 @@
+"use strict";
+
+const Messages = require("./Messages.PlayerSdk");
+const { toRegex, pickByName, isRegExp } = require("./Sdk.PlayerSdk");
+
+// The player SDK's high layer, shaped like rs-sdk's PlayerActions: whole actions ("walk there",
+// "bank these", "chop a tree") built from `sdk` clicks and waits. Every method resolves to
+// `{ success, message, reason?, ... }` and only throws when its execution is stopped. Timeouts
+// are game ticks (0.6 s). Add new actions here; scripts and the AI use whatever is here.
+
+const GE_GROUP = 465;
+const GE_SIDE_ITEMS = 467 << 16;
+const ge = (child) => (GE_GROUP << 16) | child;
+const GE_OFFER_SLOT_FIRST_CHILD = 7;
+const GE_SETUP_CHILD = 34;
+const GE_CONFIRM_CHILD = 30;
+const GE_OFFER_ACTIONS_CHILD = 23;
+const GE_COLLECT_ALL_CHILD = 6;
+const GE_SETUP_QUANTITY_SLOT = 7;
+const GE_SETUP_PRICE_SLOT = 12;
+const GE_BUY_SLOT = 3;
+const GE_SELL_SLOT = 4;
+const CHARACTER_DESIGN_GROUP = 679;
+const MAX_WALK_LEGS = 60;
+const BANK_NOTE_VARBIT = 3958;
+const DOOR_RETRIES = 3;
+// A transport lands within this of where the route says (boats and stairs place loosely).
+const TRANSPORT_ARRIVE_REACH = 2;
+const TRANSPORT_WAIT_TICKS = 30;
+// A travel leg is walked this many path tiles a click (inside the route finder's window).
+const WALK_STEP = 30;
+const WALK_STEP_TICKS = 40;
+
+const ok = (message, extra = {}) => ({ success: true, message, ...extra });
+const fail = (reason, message, extra = {}) => ({ success: false, reason, message, ...extra });
+const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const sameTile = (a, b) => a.x === b.x && a.y === b.y && a.z === b.z;
+const itemOptions = (core, id) => (core.CacheDefinitions.getItem(id)?.inventoryActions ?? []).filter(Boolean);
+
+class PlayerActions {
+  /** @param {import("./Sdk.PlayerSdk").PlayerSDK} sdk */
+  constructor(sdk) {
+    this.sdk = sdk;
+    this.core = sdk.core;
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Targets: an entry from an sdk read, or a name pattern resolved the rs-sdk way
+  // ---------------------------------------------------------------------------------------
+
+  #npc(target, option) {
+    if (target && typeof target === "object" && !isRegExp(target)) return this.sdk.getNearbyNpc(target.index);
+    return this.sdk.findNearbyNpc(target, { option });
+  }
+
+  #loc(target, option) {
+    if (target && typeof target === "object" && !isRegExp(target)) return this.sdk.getNearbyLoc(target.x, target.y, target.id);
+    return this.sdk.findNearbyLoc(target, { option });
+  }
+
+  #player(target) {
+    if (target && typeof target === "object" && !isRegExp(target)) return this.sdk.getNearbyPlayers({ radius: 64 }).find((p) => p.index === target.index) ?? null;
+    return this.sdk.findNearbyPlayer(target);
+  }
+
+  #inv(target, accept = () => true) {
+    if (target && typeof target === "object" && !isRegExp(target)) {
+      const item = this.sdk.getInventoryItem(target.slot);
+      return item && item.id === target.id ? item : null;
+    }
+    if (typeof target === "number") return this.sdk.getInventory().find((item) => item.id === target && accept(item)) ?? null;
+    const regex = toRegex(target);
+    return this.sdk.getInventory().find((item) => regex.test(item.name) && accept(item)) ?? null;
+  }
+
+  #hasOption(entry, option) {
+    return (entry?.options ?? []).some((label) => label.toLowerCase() === option.toLowerCase());
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Getting about
+  // ---------------------------------------------------------------------------------------
+
+  /**
+   * Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens
+   * closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no
+   * walk gets there, it travels: the route joins the walking by the live game's stairs, ladders,
+   * shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel),
+   * and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one).
+   */
+  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z } = {}) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `walkTo needs numeric coordinates, got (${x}, ${y})`);
+    if (z !== undefined && (!Number.isInteger(z) || z < 0 || z > 3)) return fail("bad_args", `walkTo's z is a floor, 0-3, got ${z}`);
+    const deadline = this.sdk.tick() + timeoutTicks;
+    if (run !== undefined && this.sdk.getPlayer().running !== run) this.sdk.sendSetRun(run);
+    await this.dismissBlockingUI();
+    if (z !== undefined && z !== this.sdk.getPlayer().z) return this.#travel(x, y, z, tolerance, deadline);
+    const walked = await this.#walkOnFloor(x, y, tolerance, deadline);
+    if (walked.success || !["cant_reach", "stuck"].includes(walked.reason)) return walked;
+    return this.#travel(x, y, this.sdk.getPlayer().z, tolerance, deadline);
+  }
+
+  /** walkTo on this floor: the route planner, doors and gates opened on the way. */
+  async #walkOnFloor(x, y, tolerance, deadline) {
+    let doorTries = 0;
+    for (let leg = 0; leg < MAX_WALK_LEGS; leg++) {
+      const here = this.sdk.getPlayer();
+      if (chebyshev(here, { x, y }) <= tolerance) return ok(`Arrived at (${here.x}, ${here.y})`, { x: here.x, y: here.y });
+      if (this.sdk.tick() >= deadline) return fail("timeout", `Walk timed out at (${here.x}, ${here.y}), destination (${x}, ${y})`);
+      const route = this.sdk.findPath(x, y);
+      if (route.result !== "planned" || !route.waypoints.length) return fail("cant_reach", `No route from (${here.x}, ${here.y}) to (${x}, ${y})`);
+      // A route that stops short (the goal is behind a wall) is no way there: travel finds one.
+      if (chebyshev(route.waypoints.at(-1), { x, y }) > Math.max(tolerance, 1)) {
+        return fail("cant_reach", `The walk from (${here.x}, ${here.y}) stops short of (${x}, ${y})`);
+      }
+      // Walk to the first door on the route, or as far as the route goes.
+      const doorAt = route.waypoints.findIndex((point) => point.door);
+      const next = doorAt >= 0 ? route.waypoints[Math.max(0, doorAt - 1)] : route.waypoints.at(-1);
+      if (doorAt === 0 || (doorAt > 0 && chebyshev(here, next) <= 1)) {
+        const door = route.waypoints[doorAt].doors?.[0];
+        if (!door || ++doorTries > DOOR_RETRIES) {
+          if (door) this.sdk.blockDoorTemporarily(door.x, door.y, door.z);
+          doorTries = 0;
+          continue;
+        }
+        this.sdk.sendInteractLoc(door.x, door.y, door.id, door.option);
+        await this.sdk.waitForSettle(20);
+        const beyond = route.waypoints[doorAt + 1] ?? route.waypoints[doorAt];
+        this.sdk.sendWalk(beyond.x, beyond.y);
+        await this.sdk.waitForSettle(30, beyond);
+        continue;
+      }
+      this.sdk.sendWalk(next.x, next.y);
+      const settled = await this.sdk.waitForSettle(Math.min(100, Math.max(1, deadline - this.sdk.tick())), next);
+      if (settled.result === "dialogue" || settled.result === "interface") await this.dismissBlockingUI();
+      const now = this.sdk.getPlayer();
+      if (now.x === here.x && now.y === here.y && settled.result !== "arrived") {
+        return fail("stuck", `Stuck at (${now.x}, ${now.y}) on the way to (${x}, ${y})`);
+      }
+    }
+    return fail("timeout", `Gave up walking to (${x}, ${y}) after ${MAX_WALK_LEGS} legs`);
+  }
+
+  /**
+   * walkTo by travel: sdk.planTravel's route, walked on each floor and its transports clicked. A
+   * transport that does not take the player where the route says is routed around.
+   */
+  async #travel(x, y, z, tolerance, deadline) {
+    const avoid = new Set();
+    const legs = []; // what was taken, for the result
+    const taken = new Set();
+    const done = (result) => ({ ...result, legs });
+    const at = () => this.sdk.getPlayer();
+    for (let leg = 0; leg < MAX_WALK_LEGS; leg++) {
+      const here = at();
+      if (here.z === z && chebyshev(here, { x, y }) <= tolerance) return done(ok(`Arrived at (${here.x}, ${here.y}, ${here.z})`, { x: here.x, y: here.y, z: here.z }));
+      if (this.sdk.tick() >= deadline) return done(fail("timeout", `Travel timed out at (${here.x}, ${here.y}, ${here.z}), destination (${x}, ${y}, ${z})`));
+      const route = this.sdk.planTravel(x, y, z, { avoid: [...avoid], exact: tolerance === 0 });
+      if (route.result === "needs-requirements") {
+        return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) needs: ${route.needs.map((need) => `${need.menu} (${need.unmet.join(", ")})`).join("; ")}`, { needs: route.needs }));
+      }
+      if (route.result !== "planned") return done(fail("cant_reach", `No route from (${here.x}, ${here.y}, ${here.z}) to (${x}, ${y}, ${z})`));
+      // A walk the player is already at the end of is no step.
+      const steps = route.legs.filter((leg) => leg.kind !== "walk" || !sameTile(leg.tiles.at(-1), here));
+      const next = steps[0];
+      if (!steps.some((leg) => leg.kind === "transport")) {
+        // Only walking left: walk the planned tiles to the end, then see where that left us.
+        for (const walk of steps) {
+          const walked = await this.#walkTiles(walk.tiles, deadline);
+          legs.push({ walk: walk.tiles.length - 1, to: walk.tiles.at(-1) });
+          if (!walked.success) return done(walked);
+        }
+        const now = at();
+        if (now.z === z && chebyshev(now, { x, y }) <= Math.max(tolerance, 1)) return done(ok(`Arrived at (${now.x}, ${now.y}, ${now.z})`, { x: now.x, y: now.y, z: now.z }));
+        return done(fail("cant_reach", `Stopped at (${now.x}, ${now.y}, ${now.z}), short of (${x}, ${y}, ${z})`));
+      }
+      if (next.kind === "walk") {
+        const walked = await this.#walkTiles(next.tiles, deadline);
+        legs.push({ walk: next.tiles.length - 1, to: next.tiles.at(-1) });
+        if (!walked.success) return done(walked);
+        continue;
+      }
+      // Planned again after taking it: it didn't get the player past it.
+      if (taken.has(next.key)) {
+        avoid.add(next.key);
+        legs.push({ transport: next.transport.menu, failed: "taken, but the route still starts with it" });
+        continue;
+      }
+      taken.add(next.key);
+      const crossed = await this.#takeTransport(next, deadline);
+      legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
+      if (crossed.reason === "dialogue") return done(crossed);
+      if (!crossed.success) avoid.add(next.key);
+    }
+    return done(fail("timeout", `Gave up travelling to (${x}, ${y}, ${z}) after ${MAX_WALK_LEGS} legs`));
+  }
+
+  /**
+   * Walk a planned path (a travel leg's tiles), a click at most WALK_STEP tiles along it at a time,
+   * picking up from the path tile nearest the player.
+   */
+  async #walkTiles(tiles, deadline) {
+    const last = tiles.length - 1;
+    let stuckAt = null;
+    while (this.sdk.tick() < deadline) {
+      const here = this.sdk.getPlayer();
+      const end = tiles[last];
+      if (here.x === end.x && here.y === end.y && here.z === end.z) return ok(`Walked to (${end.x}, ${end.y}, ${end.z})`);
+      let at = 0;
+      tiles.forEach((tile, index) => {
+        if (tile.z === here.z && chebyshev(tile, here) <= chebyshev(tiles[at], here)) at = index;
+      });
+      const target = tiles[Math.min(last, at + WALK_STEP)];
+      this.sdk.sendWalk(target.x, target.y);
+      const settled = await this.sdk.waitForSettle(Math.max(1, Math.min(WALK_STEP_TICKS, deadline - this.sdk.tick())), target);
+      if (settled.result === "dialogue" || settled.result === "interface") await this.dismissBlockingUI();
+      if (settled.result === "arrived") {
+        stuckAt = null;
+        continue;
+      }
+      const now = this.sdk.getPlayer();
+      // Stuck twice on one tile: something the map says is open isn't.
+      if (stuckAt && stuckAt.x === now.x && stuckAt.y === now.y && stuckAt.z === now.z) {
+        return fail("stuck", `Stuck at (${now.x}, ${now.y}, ${now.z}) walking to (${target.x}, ${target.y}, ${target.z})`);
+      }
+      stuckAt = now;
+    }
+    return fail("timeout", `Ran out of time walking to (${tiles[last].x}, ${tiles[last].y}, ${tiles[last].z})`);
+  }
+
+  /** waitForCondition, false on its timeout; a stop or abort still throws. */
+  async #waitUntil(predicate, ticks) {
+    try {
+      return await this.sdk.waitForCondition(predicate, ticks);
+    } catch (error) {
+      if (/^Condition not met within/.test(error?.message ?? "")) return false;
+      throw error;
+    }
+  }
+
+  /** Click a planned transport and wait to land near where it goes. */
+  async #takeTransport({ transport, arrive }, deadline) {
+    // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
+    const from = { x: transport.from[0], y: transport.from[1], z: transport.from[2] };
+    const reach = from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH ? 0 : TRANSPORT_ARRIVE_REACH;
+    const landed = () => {
+      const now = this.sdk.getPlayer();
+      return now.z === arrive.z && chebyshev(now, arrive) <= reach;
+    };
+    const ride = Math.min(Math.max(1, deadline - this.sdk.tick()), (transport.ticks ?? 1) * 2 + TRANSPORT_WAIT_TICKS);
+    for (let click = 0; click < 2; click++) {
+      const clicked = this.sdk.clickTransport(transport);
+      if (clicked.error) return fail("blocked", clicked.error);
+      await this.#waitUntil(() => landed() || !!this.sdk.getDialog(), ride);
+      if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      const dialog = this.sdk.getDialog();
+      if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });
+      if (dialog) {
+        await this.dismissBlockingUI();
+        if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      }
+      // An opened door leaves the player in front of it: step through.
+      if (arrive.z === from.z && chebyshev(arrive, from) <= 1 && !clicked.opensFirst) {
+        this.sdk.sendWalk(arrive.x, arrive.y);
+        await this.sdk.waitForSettle(5, arrive);
+        if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      }
+      if (!clicked.opensFirst) return fail("blocked", `Nothing happened after ${clicked.option} on ${clicked.name}`, { clicked });
+    }
+    return fail("blocked", `${transport.menu} did not open`);
+  }
+
+  /** Open the nearest closed door or gate (or the one given). */
+  async openDoor(target = /door|gate/i) {
+    const door = this.#loc(target, "Open");
+    if (!door) return fail("not_found", "No closed door or gate nearby");
+    this.sdk.sendInteractLoc(door.x, door.y, door.id, "Open");
+    await this.sdk.waitForSettle(20);
+    const still = this.sdk.getNearbyLoc(door.x, door.y, door.id);
+    return still && this.#hasOption(still, "Open") ? fail("still_closed", `${door.name} did not open`, { door }) : ok(`Opened ${door.name}`, { door });
+  }
+
+  /** Close whatever stands in the way: dialogues are clicked through, modals closed. */
+  async dismissBlockingUI() {
+    for (let i = 0; i < 10; i++) {
+      const dialog = this.sdk.getDialog();
+      if (dialog && dialog.kind !== "options") {
+        this.sdk.sendContinueDialog();
+        await this.sdk.waitForTicks(1);
+        continue;
+      }
+      if (dialog || this.sdk.getPlayer().open === "interface" || this.sdk.getPrompt()) {
+        this.sdk.sendCloseModal();
+        await this.sdk.waitForTicks(1);
+        continue;
+      }
+      return;
+    }
+  }
+
+  /** Close the open interface or dialogue, as its close button or Escape would. */
+  async closeInterface() {
+    this.sdk.sendCloseModal();
+    await this.sdk.waitForTicks(1);
+    return ok("Closed");
+  }
+
+  /** Make a new character's first steps: accept a random design if the designer is open. */
+  async skipTutorial({ randomizeAppearance = true } = {}) {
+    if (this.sdk.isInterfaceOpen(CHARACTER_DESIGN_GROUP)) {
+      if (randomizeAppearance) this.sdk.sendRandomizeCharacterDesign();
+      await this.sdk.waitForTicks(2);
+    }
+    await this.dismissBlockingUI();
+    return ok("Ready to play");
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Clicking things
+  // ---------------------------------------------------------------------------------------
+
+  /** Click an option on a map object and wait until the player settles. */
+  async interactLoc(target, option, { timeoutTicks = 30 } = {}) {
+    const loc = this.#loc(target, option);
+    if (!loc) return fail("not_found", `No ${target} with "${option}" nearby`);
+    this.sdk.sendInteractLoc(loc.x, loc.y, loc.id, option);
+    const settled = await this.sdk.waitForSettle(timeoutTicks);
+    return ok(`${option} ${loc.name}: ${settled.result}`, { loc, result: settled.result });
+  }
+
+  /** Click an option on an NPC and wait until the player settles. */
+  async interactNpc(target, option, { timeoutTicks = 30 } = {}) {
+    const npc = this.#npc(target, option);
+    if (!npc) return fail("not_found", `No ${target} with "${option}" nearby`);
+    this.sdk.sendInteractNpc(npc.index, option);
+    const settled = await this.sdk.waitForSettle(timeoutTicks);
+    return ok(`${option} ${npc.name}: ${settled.result}`, { npc, result: settled.result });
+  }
+
+  /** Talk to an NPC (an sdk NPC entry, a name or a pattern), walking to it; returns once its dialogue opens. */
+  async talkTo(target, { timeoutTicks = 30 } = {}) {
+    const npc = this.#npc(target, "Talk-to");
+    if (!npc) return fail("not_found", `No ${target} to talk to nearby`);
+    this.sdk.sendTalkToNpc(npc.index);
+    try {
+      const dialog = await this.sdk.waitForCondition((sdk) => sdk.getDialog(), timeoutTicks);
+      return ok(`Talking to ${npc.name}`, { npc, dialog });
+    } catch {
+      return fail("timeout", `${npc.name} did not answer`, { npc });
+    }
+  }
+
+  /**
+   * Work through a dialogue: each choice is an option index (0-based) or text to pick when an
+   * options dialogue shows; other dialogues are clicked through in between.
+   */
+  async navigateDialog(choices = [], { timeoutTicks = 30 } = {}) {
+    const queue = [...choices];
+    const deadline = this.sdk.tick() + timeoutTicks * Math.max(1, queue.length + 1);
+    while (this.sdk.tick() < deadline) {
+      const dialog = this.sdk.getDialog();
+      if (!dialog) {
+        if (!queue.length) return ok("Dialogue finished");
+        await this.sdk.waitForTicks(1);
+        continue;
+      }
+      if (dialog.kind === "options") {
+        if (!queue.length) return ok("Waiting at options", { dialog });
+        const choice = queue.shift();
+        if (typeof choice === "number") this.sdk.sendClickDialog(choice);
+        else this.sdk.clickDialogByText(choice);
+      } else {
+        this.sdk.sendContinueDialog();
+      }
+      await this.sdk.waitForTicks(1);
+    }
+    return fail("timeout", "The dialogue did not finish", { dialog: this.sdk.getDialog() });
+  }
+
+  /** Use an inventory item on a map object (a furnace, a range, a door), walking to it. */
+  async useItemOnLoc(item, target, { timeoutTicks = 30 } = {}) {
+    const held = this.#inv(item);
+    if (!held) return fail("no_item", `No ${item} in the inventory`);
+    const loc = this.#loc(target);
+    if (!loc) return fail("not_found", `No ${target} nearby`);
+    this.sdk.sendUseItemOnLoc(held.slot, loc.x, loc.y, loc.id);
+    const settled = await this.sdk.waitForSettle(timeoutTicks);
+    return ok(`Used ${held.name} on ${loc.name}: ${settled.result}`, { result: settled.result });
+  }
+
+  /** Use an inventory item on an NPC, walking to it. */
+  async useItemOnNpc(item, target, { timeoutTicks = 30 } = {}) {
+    const held = this.#inv(item);
+    if (!held) return fail("no_item", `No ${item} in the inventory`);
+    const npc = this.#npc(target);
+    if (!npc) return fail("not_found", `No ${target} nearby`);
+    this.sdk.sendUseItemOnNpc(held.slot, npc.index);
+    const settled = await this.sdk.waitForSettle(timeoutTicks);
+    return ok(`Used ${held.name} on ${npc.name}: ${settled.result}`, { result: settled.result });
+  }
+
+  /** Use one inventory item on another (a knife on logs, a needle on leather). */
+  async useItemOnItem(item, other, { timeoutTicks = 10 } = {}) {
+    const first = this.#inv(item);
+    const second = first && this.#inv(other, (entry) => entry.slot !== first.slot);
+    if (!first || !second) return fail("no_item", `Need ${item} and ${other} in the inventory`);
+    this.sdk.sendUseItemOnItem(first.slot, second.slot);
+    const settled = await this.sdk.waitForSettle(timeoutTicks);
+    return ok(`Used ${first.name} on ${second.name}: ${settled.result}`, { result: settled.result });
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Items
+  // ---------------------------------------------------------------------------------------
+
+  /** Pick up an item from the ground, walking to it; succeeds once it is in the inventory. */
+  async pickupItem(target, { timeoutTicks = 30 } = {}) {
+    const item = target && typeof target === "object" && !isRegExp(target) ? target : this.sdk.findGroundItem(target);
+    if (!item) return fail("not_found", `No ${target} on the ground nearby`);
+    const before = this.sdk.countInventoryItems(new RegExp(`^${item.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
+    this.sdk.sendPickup(item.x, item.y, item.id);
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.countInventoryItems(new RegExp(`^${item.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i")) > before, timeoutTicks);
+      return ok(`Picked up ${item.name}`, { item });
+    } catch {
+      return fail("timeout", `Could not pick up ${item.name}`, { item });
+    }
+  }
+
+  /** Drop matching items: `amount` stacks/slots, or "all". */
+  async dropItem(target, amount = "all") {
+    let dropped = 0;
+    const limit = amount === "all" ? Infinity : amount;
+    while (dropped < limit) {
+      const item = this.#inv(target);
+      if (!item) break;
+      this.sdk.sendDropItem(item.slot);
+      dropped += 1;
+      await this.sdk.waitForTicks(1);
+    }
+    return dropped ? ok(`Dropped ${dropped}`, { dropped }) : fail("no_item", `No ${target} to drop`);
+  }
+
+  /** Wield or wear an inventory item. */
+  async equipItem(target) {
+    const item = this.#inv(target, (entry) => itemOptions(this.core, entry.id).some((o) => /^(wield|wear|equip)$/i.test(o)));
+    if (!item) return fail("no_item", `No wearable ${target} in the inventory`);
+    const option = itemOptions(this.core, item.id).find((o) => /^(wield|wear|equip)$/i.test(o));
+    this.sdk.sendUseItem(item.slot, option);
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getEquipment().some((e) => e.id === item.id), 3);
+      return ok(`Equipped ${item.name}`, { item });
+    } catch {
+      return fail("not_equipped", `${item.name} was not equipped`, { item });
+    }
+  }
+
+  /** Take off a worn item (by slot name, item or pattern). */
+  async unequipItem(target) {
+    const item = typeof target === "object" && !isRegExp(target) ? target : this.sdk.findEquipmentItem(target);
+    if (!item) return fail("not_worn", `Not wearing ${target}`);
+    this.sdk.sendUseEquipmentItem(item.slot);
+    try {
+      await this.sdk.waitForCondition((sdk) => !sdk.getEquipmentItem(item.slot), 3);
+      return ok(`Removed ${item.name}`, { item });
+    } catch {
+      return fail("not_removed", `${item.name} is still worn (full inventory?)`, { item });
+    }
+  }
+
+  /** What the player wears, as sdk.getEquipment. */
+  getEquipment() {
+    return this.sdk.getEquipment();
+  }
+
+  /** The worn item matching a name or pattern, or null. */
+  findEquippedItem(pattern) {
+    return this.sdk.findEquipmentItem(pattern);
+  }
+
+  /** Eat (or drink) the given food, or the first edible item. */
+  async eatFood(target) {
+    const edible = (entry) => itemOptions(this.core, entry.id).some((o) => /^(eat|drink)$/i.test(o));
+    const item = target === undefined ? this.sdk.getInventory().find(edible) : this.#inv(target, edible);
+    if (!item) return fail("no_food", "Nothing to eat", { hpGained: 0 });
+    const before = this.sdk.getPlayer().hitpoints;
+    this.sdk.sendUseItem(item.slot, itemOptions(this.core, item.id).find((o) => /^(eat|drink)$/i.test(o)));
+    await this.sdk.waitForTicks(2);
+    const hpGained = this.sdk.getPlayer().hitpoints - before;
+    return ok(`Ate ${item.name} (+${hpGained})`, { hpGained, item });
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Combat and prayer
+  // ---------------------------------------------------------------------------------------
+
+  /** Attack an NPC (an sdk entry, a name or a pattern); succeeds once the player is fighting it. */
+  async attack(target, { timeoutTicks = 10 } = {}) {
+    const npc = this.#npc(target, "Attack");
+    if (!npc) {
+      const other = this.#player(target);
+      if (other) return this.attackPlayer(other, { timeoutTicks });
+      return fail("npc_not_found", `No ${target} to attack nearby`);
+    }
+    this.sdk.sendInteractNpc(npc.index, "Attack");
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getPlayer().targetIndex === npc.index || sdk.getPlayer().inCombat, timeoutTicks);
+      return ok(`Attacking ${npc.name}`, { targetType: "npc", target: npc });
+    } catch {
+      return fail("out_of_reach", `Could not attack ${npc.name}`, { targetType: "npc", target: npc });
+    }
+  }
+
+  /** Attack a player by name or entry; fails with the reason when the game refuses (level range, area). */
+  async attackPlayer(target, { timeoutTicks = 10 } = {}) {
+    const other = this.#player(target);
+    if (!other) return fail("npc_not_found", `No player ${target} nearby`);
+    this.sdk.sendInteractPlayer(other.index, "Attack");
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getPlayer().targetIndex === other.index, timeoutTicks);
+      return ok(`Attacking ${other.name}`, { targetType: "player", target: other });
+    } catch {
+      return fail("not_attackable", `Could not attack ${other.name}`, { targetType: "player", target: other });
+    }
+  }
+
+  /** Cast a combat spell on an NPC (by name or entry). */
+  async castSpell(target, spell, { timeoutTicks = 5 } = {}) {
+    const npc = this.#npc(target);
+    if (!npc) return fail("not_found", `No ${target} nearby`);
+    const xp = this.sdk.getSkillXp("Magic");
+    this.sdk.sendSpellOnNpc(npc.index, spell);
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getSkillXp("Magic") > xp, timeoutTicks);
+      return ok(`Cast ${spell} on ${npc.name}`, { target: npc });
+    } catch {
+      return fail("not_cast", `${spell} on ${npc.name} did not land`, { target: npc });
+    }
+  }
+
+  /** Cast a combat spell on a player. */
+  async castSpellOnPlayer(target, spell, { timeoutTicks = 5 } = {}) {
+    const other = this.#player(target);
+    if (!other) return fail("not_found", `No player ${target} nearby`);
+    const xp = this.sdk.getSkillXp("Magic");
+    this.sdk.sendSpellOnPlayer(other.index, spell);
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getSkillXp("Magic") > xp, timeoutTicks);
+      return ok(`Cast ${spell} on ${other.name}`, { target: other });
+    } catch {
+      return fail("not_cast", `${spell} on ${other.name} did not land`, { target: other });
+    }
+  }
+
+  /** Cast a spell on an inventory item (alchemy, enchanting). */
+  async enchantItem(target, spell, { timeoutTicks = 5 } = {}) {
+    const item = this.#inv(target);
+    if (!item) return fail("no_item", `No ${target} in the inventory`);
+    const xp = this.sdk.getSkillXp("Magic");
+    this.sdk.sendSpellOnItem(item.slot, spell);
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getSkillXp("Magic") > xp, timeoutTicks);
+      return ok(`Cast ${spell} on ${item.name}`, { item });
+    } catch {
+      return fail("not_cast", `${spell} on ${item.name} did not work`, { item });
+    }
+  }
+
+  /** Switch a prayer on (by name or id), if the player can use it. */
+  async activatePrayer(prayer) {
+    if (this.sdk.isPrayerActive(prayer)) return ok(`${prayer} is already on`);
+    this.sdk.sendTogglePrayer(prayer);
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.isPrayerActive(prayer), 3);
+      return ok(`${prayer} on`);
+    } catch {
+      return fail("not_activated", `${prayer} did not switch on (level or points?)`);
+    }
+  }
+
+  /** Switch a prayer off. */
+  async deactivatePrayer(prayer) {
+    if (!this.sdk.isPrayerActive(prayer)) return ok(`${prayer} is already off`);
+    this.sdk.sendTogglePrayer(prayer);
+    try {
+      await this.sdk.waitForCondition((sdk) => !sdk.isPrayerActive(prayer), 3);
+      return ok(`${prayer} off`);
+    } catch {
+      return fail("not_deactivated", `${prayer} is still on`);
+    }
+  }
+
+  /** Switch every active prayer off. */
+  async deactivateAllPrayers() {
+    for (const name of this.sdk.getActivePrayers()) await this.deactivatePrayer(name);
+    return ok("All prayers off");
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Skilling
+  // ---------------------------------------------------------------------------------------
+
+  /**
+   * Gather from a map object (a tree, rock, fishing spot NPC) until `until` holds, the inventory
+   * is full, or the player stops: `{ gained: [{ name, count }], xp }`.
+   */
+  async gather(target, option, { npc = false, until, timeoutTicks = 200 } = {}) {
+    const entry = npc ? this.#npc(target, option) : this.#loc(target, option);
+    if (!entry) return fail("not_found", `No ${target} with "${option}" nearby`);
+    const before = new Map(this.sdk.getInventory().map((item) => [item.slot, item.count]));
+    const xp = this.sdk.getSkills().reduce((sum, skill) => sum + skill.experience, 0);
+    if (npc) this.sdk.sendInteractNpc(entry.index, option);
+    else this.sdk.sendInteractLoc(entry.x, entry.y, entry.id, option);
+    const deadline = this.sdk.tick() + timeoutTicks;
+    let idle = 0;
+    while (this.sdk.tick() < deadline) {
+      await this.sdk.waitForTicks(1);
+      if (until && await until(this.sdk)) break;
+      if (this.sdk.getInventory().length >= 28) break;
+      if (this.sdk.getPlayer().open) break;
+      idle = this.sdk.getPlayer().busy.length ? 0 : idle + 1;
+      if (idle >= 3) break;
+    }
+    const gained = this.sdk.getInventory().filter((item) => (before.get(item.slot) ?? 0) < item.count)
+      .map((item) => ({ name: item.name, id: item.id, count: item.count - (before.get(item.slot) ?? 0) }));
+    const xpGained = this.sdk.getSkills().reduce((sum, skill) => sum + skill.experience, 0) - xp;
+    return gained.length || xpGained ? ok(`Gathered ${gained.map((g) => `${g.count} ${g.name}`).join(", ") || "xp"}`, { target: entry, gained, xp: xpGained })
+      : fail("nothing_gained", `Nothing from ${entry.name}`, { target: entry });
+  }
+
+  /** Chop a tree (nearest matching), until the logs arrive or the tree falls. */
+  async chopTree(target = /tree/i) {
+    const result = await this.gather(target, "Chop down", { until: (sdk) => sdk.getInventory().length >= 28 });
+    return result.success ? { ...result, logs: result.gained.find((g) => /logs/i.test(g.name)) } : result;
+  }
+
+  /** Mine a rock (nearest matching) until the ore arrives. */
+  async mineRock(target = /rocks?/i, { timeoutTicks = 200 } = {}) {
+    return this.gather(target, "Mine", { timeoutTicks });
+  }
+
+  /** Fish at a fishing spot with an option (Net, Bait, Lure, Harpoon, Cage) until a catch arrives. */
+  async fish(target = /fishing spot/i, option = "Net", { timeoutTicks = 300 } = {}) {
+    return this.gather(target, option, { npc: true, timeoutTicks });
+  }
+
+  /** Pickpocket an NPC; reports the loot or the stun. */
+  async pickpocketNpc(target, { timeoutTicks = 10 } = {}) {
+    const npc = this.#npc(target, "Pickpocket");
+    if (!npc) return fail("not_found", `No ${target} to pickpocket`);
+    const xp = this.sdk.getSkillXp("Thieving");
+    this.sdk.sendInteractNpc(npc.index, "Pickpocket");
+    await this.sdk.waitForSettle(timeoutTicks);
+    const gained = this.sdk.getSkillXp("Thieving") - xp;
+    return gained > 0 ? ok(`Pickpocketed ${npc.name}`, { xp: gained }) : fail("caught", `Failed to pickpocket ${npc.name}`);
+  }
+
+  /** Light logs with a tinderbox and wait for the fire. */
+  async burnLogs(logs = /logs/i, { timeoutTicks = 20 } = {}) {
+    const tinderbox = this.#inv(/^tinderbox$/i);
+    const log = this.#inv(logs);
+    if (!tinderbox || !log) return fail("no_item", "Need a tinderbox and logs");
+    const xp = this.sdk.getSkillXp("Firemaking");
+    this.sdk.sendUseItemOnItem(tinderbox.slot, log.slot);
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getSkillXp("Firemaking") > xp, timeoutTicks);
+      return ok(`Burned ${log.name}`, { xp: this.sdk.getSkillXp("Firemaking") - xp });
+    } catch {
+      return fail("not_lit", `${log.name} did not light (a fire already here?)`);
+    }
+  }
+
+  /**
+   * Choose `product` from the production (make-X) menu once it opens, and wait while the player
+   * makes it: `{ made }`. Used by every "use X on Y, pick from the menu" skill.
+   */
+  async makeFromMenu(product, amount = 28, { timeoutTicks = 120 } = {}) {
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getCreationMenu(), 5);
+    } catch {
+      return fail("no_menu", "No production menu opened");
+    }
+    const before = this.sdk.getInventory().length;
+    const counts = () => this.sdk.getInventory().reduce((sum, item) => sum + item.count, 0);
+    const start = counts();
+    this.sdk.sendMakeItem(product ?? 0, amount);
+    const settled = await this.sdk.waitForSettle(timeoutTicks);
+    return ok(`Made ${product ?? "the first item"}: ${settled.result}`, { made: Math.abs(counts() - start), slotsBefore: before });
+  }
+
+  /** Fletch logs into a product (arrow shafts, a shortbow …) with a knife, through the make menu. */
+  async fletchLogs(product, logs = /logs/i) {
+    const knife = this.#inv(/^knife$/i);
+    const log = this.#inv(logs);
+    if (!knife || !log) return fail("no_item", "Need a knife and logs");
+    this.sdk.sendUseItemOnItem(knife.slot, log.slot);
+    return this.makeFromMenu(product);
+  }
+
+  /** Craft leather into a product (gloves, boots, a body …) with a needle and thread, through the make menu. */
+  async craftLeather(product, leather = /^leather$/i) {
+    const needle = this.#inv(/^needle$/i);
+    const hide = this.#inv(leather);
+    if (!needle || !hide) return fail("no_item", "Need a needle, thread and leather");
+    this.sdk.sendUseItemOnItem(needle.slot, hide.slot);
+    return this.makeFromMenu(product);
+  }
+
+  async stringAmulet(amulet = /amulet \(u\)/i) {
+    const wool = this.#inv(/^ball of wool$/i);
+    const item = this.#inv(amulet);
+    if (!wool || !item) return fail("no_item", "Need a ball of wool and an unstrung amulet");
+    this.sdk.sendUseItemOnItem(wool.slot, item.slot);
+    const settled = await this.sdk.waitForSettle(60);
+    return ok(`Strung amulets: ${settled.result}`);
+  }
+
+  /** Use a bar on a nearby anvil, then pick `product` from its menu. */
+  async smithAtAnvil(product, bar = /bar$/i) {
+    const held = this.#inv(bar);
+    const anvil = this.#loc(/^anvil$/i);
+    if (!held || !anvil) return fail("no_item", "Need a bar and an anvil nearby");
+    this.sdk.sendUseItemOnLoc(held.slot, anvil.x, anvil.y, anvil.id);
+    return this.makeFromMenu(product);
+  }
+
+  /** Use a gold or silver bar on a nearby furnace, then pick `product` from its menu. */
+  async craftJewelry(product, bar = /gold bar|silver bar/i) {
+    const held = this.#inv(bar);
+    const furnace = this.#loc(/furnace/i);
+    if (!held || !furnace) return fail("no_item", "Need a bar and a furnace nearby");
+    this.sdk.sendUseItemOnLoc(held.slot, furnace.x, furnace.y, furnace.id);
+    return this.makeFromMenu(product);
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Banks and shops
+  // ---------------------------------------------------------------------------------------
+
+  /** Open the nearest bank (a booth, chest or banker), walking to it. */
+  async openBank({ timeoutTicks = 30 } = {}) {
+    if (this.sdk.isBankOpen()) return ok("The bank is open");
+    const booth = this.sdk.findNearbyLoc(/bank|chest/i, { option: "Bank" });
+    const banker = booth ? null : this.sdk.findNearbyNpc(/banker/i, { option: "Bank" });
+    if (!booth && !banker) return fail("not_found", "No bank booth, chest or banker nearby");
+    if (booth) this.sdk.sendInteractLoc(booth.x, booth.y, booth.id, "Bank");
+    else this.sdk.sendInteractNpc(banker.index, "Bank");
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.isBankOpen(), timeoutTicks);
+      return ok("Opened the bank");
+    } catch {
+      return fail("timeout", "The bank did not open (a PIN?)");
+    }
+  }
+
+  /** Close the bank. */
+  async closeBank() {
+    if (!this.sdk.isBankOpen()) return ok("The bank is closed");
+    return this.closeInterface();
+  }
+
+  /** Deposit matching items; amount -1 (or "all") deposits every one. */
+  async depositItem(target, amount = -1) {
+    if (!this.sdk.isBankOpen()) return fail("bank_closed", "The bank is not open");
+    const item = this.#inv(target);
+    if (!item) return fail("no_item", `No ${target} in the inventory`);
+    this.sdk.sendBankDeposit(item.slot, amount === -1 ? "all" : amount);
+    await this.sdk.waitForTicks(1);
+    return ok(`Deposited ${item.name}`, { item });
+  }
+
+  /** Deposit the whole inventory into the open bank. */
+  async depositAll() {
+    if (!this.sdk.isBankOpen()) return fail("bank_closed", "The bank is not open");
+    this.sdk.sendBankDepositInventory();
+    await this.sdk.waitForTicks(1);
+    return ok("Deposited the inventory");
+  }
+
+  /** Withdraw an item from the open bank: an amount, or as notes. */
+  async withdrawItem(target, amount = 1, { asNote = false } = {}) {
+    if (!this.sdk.isBankOpen()) return fail("bank_closed", "The bank is not open");
+    const item = typeof target === "number" ? this.sdk.getBankItems().find((entry) => entry.id === target)
+      : typeof target === "object" && !isRegExp(target) ? target : this.sdk.findBankItem(target);
+    if (!item) return fail("not_in_bank", `No ${target} in the bank`);
+    // bankmain:note toggles item/note withdrawal; varbit 3958 is 1 while notes are on.
+    if (asNote !== (this.sdk.getVarbit(BANK_NOTE_VARBIT) === 1)) {
+      this.sdk.sendClickComponent((this.core.Bank.MAIN_INTERFACE_ID << 16) | this.core.Bank.NOTE_CHILD, 1);
+      await this.sdk.waitForTicks(1);
+    }
+    const before = this.sdk.getInventory().length;
+    this.sdk.sendBankWithdraw(item.slot, amount);
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getInventory().length !== before || sdk.countInventoryItems(item.name) > 0, 3);
+      return ok(`Withdrew ${item.name}`, { item });
+    } catch {
+      return fail("not_withdrawn", `Could not withdraw ${item.name} (inventory full?)`, { item });
+    }
+  }
+
+  /** Open a shop by its keeper (name or pattern), walking to them. */
+  async openShop(target = /shop|store|general/i, { timeoutTicks = 30 } = {}) {
+    if (this.sdk.getShop()) return ok("A shop is open", { shop: this.sdk.getShop() });
+    const npc = this.#npc(target, "Trade");
+    if (!npc) return fail("not_found", `No ${target} to trade with nearby`);
+    this.sdk.sendInteractNpc(npc.index, "Trade");
+    try {
+      const shop = await this.sdk.waitForCondition((sdk) => sdk.getShop(), timeoutTicks);
+      return ok(`Opened ${shop.name}`, { shop });
+    } catch {
+      return fail("timeout", `${npc.name}'s shop did not open`);
+    }
+  }
+
+  /** Close the shop. */
+  async closeShop() {
+    if (!this.sdk.getShop()) return ok("No shop is open");
+    return this.closeInterface();
+  }
+
+  /** Buy `amount` of a stock item in 50/10/5/1 clicks. */
+  async buyFromShop(target, amount = 1) {
+    const shop = this.sdk.getShop();
+    if (!shop) return fail("shop_closed", "No shop is open");
+    const stock = typeof target === "object" && !isRegExp(target) ? target : pickByName(shop.items, target);
+    if (!stock) return fail("not_stocked", `The shop has no ${target}`);
+    const before = this.sdk.countInventoryItems(stock.name);
+    for (const clicks of Messages.splitClicks(amount)) {
+      this.sdk.sendShopBuy(stock.slot, clicks);
+      await this.sdk.waitForTicks(1);
+    }
+    const bought = this.sdk.countInventoryItems(stock.name) - before;
+    return bought > 0 ? ok(`Bought ${bought} ${stock.name}`, { bought }) : fail("not_bought", `Could not buy ${stock.name} (coins or space?)`);
+  }
+
+  /** Sell an amount of an inventory item to the open shop. */
+  async sellToShop(target, amount = 1) {
+    if (!this.sdk.getShop()) return fail("shop_closed", "No shop is open");
+    const item = this.#inv(typeof target === "object" && !isRegExp(target) ? target.name : target);
+    if (!item) return fail("no_item", `No ${target} to sell`);
+    const total = amount === "all" ? this.sdk.countInventoryItems(item.name) : amount;
+    const before = this.sdk.countInventoryItems(item.name);
+    for (const clicks of Messages.splitClicks(total)) {
+      const held = this.#inv(item.name);
+      if (!held) break;
+      this.sdk.sendShopSell(held.slot, clicks);
+      await this.sdk.waitForTicks(1);
+    }
+    const sold = before - this.sdk.countInventoryItems(item.name);
+    return sold > 0 ? ok(`Sold ${sold} ${item.name}`, { sold }) : fail("not_sold", `The shop would not buy ${item.name}`);
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Trading with players
+  // ---------------------------------------------------------------------------------------
+
+  /** Ask a player to trade; succeeds once the trade screen opens. */
+  async tradeWith(target, { timeoutTicks = 30 } = {}) {
+    const other = this.#player(target);
+    if (!other) return fail("not_found", `No player ${target} nearby`);
+    this.sdk.sendTradeRequest(other.index);
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getTradeState().isOpen, timeoutTicks);
+      return ok(`Trading with ${other.name}`, { partner: other.name });
+    } catch {
+      return fail("no_answer", `${other.name} did not accept the trade`);
+    }
+  }
+
+  /** Offer items on the open trade screen: `[{ item, amount }]` (amount "all" for every one). */
+  async offerTradeItems(items) {
+    if (!this.sdk.getTradeState().isOpen) return fail("no_trade", "No trade is open");
+    for (const { item, amount = 1 } of items) {
+      const held = this.#inv(item);
+      if (!held) return fail("no_item", `No ${item} to offer`);
+      this.sdk.sendOfferItem(held.slot, amount === "all" ? this.sdk.countInventoryItems(held.name) : amount);
+      await this.sdk.waitForTicks(1);
+    }
+    return ok("Offered", { offer: this.sdk.getTradeState().myOffer });
+  }
+
+  /** Accept both trade screens; succeeds when the trade completes. */
+  async acceptTrade({ timeoutTicks = 50 } = {}) {
+    const { TradeState } = this.core;
+    const deadline = this.sdk.tick() + timeoutTicks;
+    let acceptedFirst = false;
+    while (this.sdk.tick() < deadline) {
+      const state = this.sdk.player().getTrading?.()?.getState?.() ?? 0;
+      if (state === TradeState.NONE) return acceptedFirst ? ok("Trade complete") : fail("no_trade", "No trade is open");
+      if (state === TradeState.TRADE_SCREEN || state === TradeState.CONFIRM_SCREEN) {
+        this.sdk.sendAcceptTrade();
+        acceptedFirst = true;
+      }
+      await this.sdk.waitForTicks(1);
+    }
+    return fail("timeout", "The other player did not accept", { trade: this.sdk.getTradeState() });
+  }
+
+  /** Decline the open trade. */
+  async declineTrade() {
+    if (!this.sdk.getTradeState().isOpen) return ok("No trade is open");
+    this.sdk.sendDeclineTrade();
+    await this.sdk.waitForTicks(1);
+    return ok("Declined the trade");
+  }
+
+  /** Trade a player: give `give` (`[{ item, amount }]`) and accept when `accept(theirOffer)` allows. */
+  async trade(target, { give = [], accept = () => true, timeoutTicks = 100 } = {}) {
+    const opened = await this.tradeWith(target);
+    if (!opened.success) return opened;
+    if (give.length) {
+      const offered = await this.offerTradeItems(give);
+      if (!offered.success) {
+        await this.declineTrade();
+        return offered;
+      }
+    }
+    await this.sdk.waitForTicks(2);
+    if (!await accept(this.sdk.getTradeState().theirOffer, this.sdk)) {
+      await this.declineTrade();
+      return fail("declined", "Their offer was not acceptable");
+    }
+    return this.acceptTrade({ timeoutTicks });
+  }
+
+  /**
+   * Answer trade requests for `forTicks`: open each request, call `handle({ partner, sdk, actions })`
+   * to offer items, then accept if `accept(theirOffer)` allows. Returns the trades done.
+   */
+  async serveTrades({ forTicks = 1000, handle = async () => {}, accept = () => true } = {}) {
+    const deadline = this.sdk.tick() + forTicks;
+    const served = [];
+    while (this.sdk.tick() < deadline) {
+      let request;
+      try {
+        request = await this.sdk.waitForTradeRequest(Math.max(1, deadline - this.sdk.tick()));
+      } catch {
+        break;
+      }
+      const partner = request.from ?? request.text.split(" wishes")[0];
+      const opened = await this.tradeWith(partner);
+      if (!opened.success) continue;
+      await handle({ partner, sdk: this.sdk, actions: this });
+      await this.sdk.waitForTicks(2);
+      if (!await accept(this.sdk.getTradeState().theirOffer, this.sdk)) {
+        await this.declineTrade();
+        continue;
+      }
+      const done = await this.acceptTrade();
+      served.push({ partner, success: done.success });
+    }
+    return ok(`Served ${served.length} trades`, { served });
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // The Grand Exchange
+  // ---------------------------------------------------------------------------------------
+
+  /** Open the Grand Exchange at its clerks or a booth, walking there. */
+  async openGE({ timeoutTicks = 30 } = {}) {
+    if (this.sdk.getGEState()?.isOpen) return ok("The Grand Exchange is open");
+    const clerk = this.sdk.findNearbyNpc(/grand exchange clerk/i, { option: "Exchange" });
+    const booth = clerk ? null : this.sdk.findNearbyLoc(/grand exchange booth/i, { option: "Exchange" });
+    if (!clerk && !booth) return fail("not_found", "No Grand Exchange clerk or booth nearby");
+    if (clerk) this.sdk.sendInteractNpc(clerk.index, "Exchange");
+    else this.sdk.sendInteractLoc(booth.x, booth.y, booth.id, "Exchange");
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getGEState()?.isOpen, timeoutTicks);
+      return ok("Opened the Grand Exchange", { ge: this.sdk.getGEState() });
+    } catch {
+      return fail("timeout", "The Grand Exchange did not open");
+    }
+  }
+
+  /** Items whose name contains `query`, as the exchange's search lists them: `[{ id, name }]`. */
+  searchGE(query) {
+    const id = Messages.itemIdByName(this.core, query);
+    return id === null ? [] : [{ id, name: Messages.itemName(this.core, id) }];
+  }
+
+  /**
+   * Place an offer: `{ type: "buy" | "sell", item, quantity, price, slot? }`. The item is a name
+   * or id for a buy and an inventory item for a sale; price defaults to the guide price.
+   */
+  async placeGEOffer({ type, item, quantity = 1, price, slot } = {}) {
+    const opened = await this.openGE();
+    if (!opened.success) return opened;
+    const state = this.sdk.getGEState();
+    const used = new Set(state.offers.map((offer) => offer.slot));
+    const free = slot ?? Array.from({ length: state.usableSlots }, (_, i) => i).find((i) => !used.has(i));
+    if (free === undefined) return fail("no_slot", "Every offer slot is in use: collect or cancel one first");
+    if (type === "sell") {
+      const held = this.#inv(item);
+      if (!held) return fail("no_item", `No ${item} to sell`);
+      this.sdk.send({ type: "widget_action", widgetId: GE_SIDE_ITEMS, groupId: 467, childId: 0, buttonNum: 1, slot: held.slot, itemId: held.id });
+    } else {
+      const itemId = typeof item === "number" ? item : Messages.itemIdByName(this.core, item);
+      if (itemId === null) return fail("not_found", `No item called ${item}`);
+      this.sdk.sendClickComponentWithOption(ge(GE_OFFER_SLOT_FIRST_CHILD + free), 1, GE_BUY_SLOT);
+      await this.sdk.waitForTicks(1);
+      this.sdk.sendTextDialog(String(itemId));
+    }
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getGEState()?.setup?.itemId > 0, 5);
+    } catch {
+      return fail("not_set_up", "The offer screen did not take the item");
+    }
+    if (quantity !== 1) {
+      this.sdk.sendClickComponentWithOption(ge(GE_SETUP_CHILD), 1, GE_SETUP_QUANTITY_SLOT);
+      await this.sdk.waitForTicks(1);
+      this.sdk.sendCountDialog(quantity);
+    }
+    if (price !== undefined) {
+      await this.sdk.waitForTicks(1);
+      this.sdk.sendClickComponentWithOption(ge(GE_SETUP_CHILD), 1, GE_SETUP_PRICE_SLOT);
+      await this.sdk.waitForTicks(1);
+      this.sdk.sendCountDialog(price);
+    }
+    await this.sdk.waitForTicks(1);
+    const setup = this.sdk.getGEState().setup;
+    this.sdk.sendClickComponent(ge(GE_CONFIRM_CHILD), 1);
+    try {
+      const placed = await this.sdk.waitForCondition((sdk) => sdk.getGEState()?.offers.find((offer) => offer.slot === setup.slot), 5);
+      return ok(`Placed a ${type} offer for ${placed.quantity} ${placed.item} at ${placed.price}`, { offer: placed });
+    } catch {
+      return fail("not_placed", "The offer was not placed (coins, items or a warning?)", { setup });
+    }
+  }
+
+  /** Abort the offer in `slot`. */
+  async cancelGEOffer(slot) {
+    const opened = await this.openGE();
+    if (!opened.success) return opened;
+    this.sdk.sendClickComponent(ge(GE_OFFER_SLOT_FIRST_CHILD + slot), 1);
+    await this.sdk.waitForTicks(1);
+    this.sdk.sendClickComponentWithOption(ge(GE_OFFER_ACTIONS_CHILD), 1, 0);
+    try {
+      await this.sdk.waitForCondition((sdk) => sdk.getGEState()?.offers.find((offer) => offer.slot === slot)?.finished, 5);
+      return ok(`Cancelled the offer in slot ${slot}`);
+    } catch {
+      return fail("not_cancelled", `The offer in slot ${slot} was not cancelled`);
+    }
+  }
+
+  /** Collect one finished offer into the inventory. */
+  async collectGEOffer(slot) {
+    const opened = await this.openGE();
+    if (!opened.success) return opened;
+    const offer = this.sdk.getGEState().offers.find((entry) => entry.slot === slot);
+    if (!offer?.finished) return fail("not_finished", `Slot ${slot} has nothing to collect`);
+    this.sdk.sendClickComponent(ge(GE_OFFER_SLOT_FIRST_CHILD + slot), 1);
+    await this.sdk.waitForTicks(1);
+    for (const part of [2, 3]) {
+      this.sdk.sendClickComponentWithOption(ge(24), 1, part);
+      await this.sdk.waitForTicks(1);
+    }
+    return ok(`Collected slot ${slot}`, { offer });
+  }
+
+  /** Collect every finished offer (to the inventory, or `{ toBank: true }`). */
+  async collectGE({ toBank = false } = {}) {
+    const opened = await this.openGE();
+    if (!opened.success) return opened;
+    this.sdk.sendClickComponentWithOption(ge(GE_COLLECT_ALL_CHILD), toBank ? 2 : 1, 0);
+    await this.sdk.waitForTicks(2);
+    return ok("Collected everything", { ge: this.sdk.getGEState() });
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Waits
+  // ---------------------------------------------------------------------------------------
+
+  /** Wait until the player is doing nothing (not moving, animating or fighting). */
+  async waitForIdle(timeoutTicks = 20) {
+    const settled = await this.sdk.waitForSettle(timeoutTicks);
+    return settled.result === "timeout" ? fail("timeout", "Still busy", settled) : ok(settled.result, settled);
+  }
+
+  /** Wait until a skill reaches a level. */
+  async waitForSkillLevel(skill, level, timeoutTicks = 1000) {
+    return this.sdk.waitForCondition((sdk) => (sdk.getSkill(skill)?.baseLevel ?? 0) >= level && sdk.getSkill(skill), timeoutTicks);
+  }
+
+  /** Wait until an item matching a name or pattern is in the inventory. */
+  async waitForInventoryItem(pattern, timeoutTicks = 50) {
+    return this.sdk.waitForCondition((sdk) => sdk.findInventoryItem(pattern), timeoutTicks);
+  }
+
+  /** Wait until no dialogue is open. */
+  async waitForDialogClose(timeoutTicks = 50) {
+    await this.sdk.waitForCondition((sdk) => !sdk.getDialog(), timeoutTicks);
+  }
+}
+
+module.exports = { PlayerActions };

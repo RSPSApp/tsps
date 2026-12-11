@@ -1,0 +1,2752 @@
+{
+  "_about": "Living World minigames (server custom, kofi, 2026-11-26, Fable watchdog): Pest Control (void, elite void after the Western Provinces hard diary), Barbarian Assault (Fighter torso, role levels), Wintertodt, Tempoross, Zalcano, Mahogany Homes (Construction), and the small activities achievement diary tiers ask for. Background only (living/Minigames.Living.js). Point costs and requirements follow the OSRS Wiki; games an hour, XP an hour and the loot tables are simplified estimates, not captures. 'blockers' says what each blocker text in diary-requirements.json needs before that tier opens ('area:tier|text' overrides the plain text for one tier). 2026-11-26 02:52 (Kofi: 'research osrs and find anything that isnt in the living world for the bots to do, and add it'): 'grinds' are skilling minigames a bot keeps coming back to (XP an hour as [base, per level], points an hour, a reward shop bought in order, loot an hour, a pet as 1 in N hours); shop prices follow the OSRS Wiki where I was sure of them (Tithe Farm, Guardians of the Rift, Giants' Foundry, Hallowed Sepulchre, aerial fishing, Shooting Stars), the rest and every rate are estimates. 2026-11-26 03:16 (Kofi: 'implement construction and sailing ... into both live and living world'): Construction goes to 99 through Mahogany Homes and is steered by quest and diary goals; Sailing is trained through the sailing_* grinds (port tasks, charting, salvaging, Barracuda Trials, sea bounties, deep sea trawling: levels and rates are estimates), so the Lumbridge elite diary's Sailing 62 can be reached.",
+  "chance": 0.18,
+  "minutes": [
+    25,
+    50
+  ],
+  "pest_control": {
+    "name": "Pest Control",
+    "combat": 40,
+    "gamesPerHour": 11,
+    "tiers": [
+      {
+        "id": "novice",
+        "combat": 40,
+        "points": 3
+      },
+      {
+        "id": "intermediate",
+        "combat": 70,
+        "points": 4
+      },
+      {
+        "id": "veteran",
+        "combat": 100,
+        "points": 5
+      }
+    ],
+    "voidLevels": {
+      "attack": 42,
+      "strength": 42,
+      "defence": 42,
+      "hitpoints": 42,
+      "ranged": 42,
+      "magic": 42,
+      "prayer": 22
+    },
+    "shop": [
+      [
+        "Void knight gloves",
+        150
+      ],
+      [
+        "Void knight top",
+        250
+      ],
+      [
+        "Void knight robe",
+        250
+      ]
+    ],
+    "helms": {
+      "melee": "Void melee helm",
+      "ranged": "Void ranger helm",
+      "magic": "Void mage helm"
+    },
+    "helmCost": 200,
+    "elite": [
+      [
+        "Void knight top",
+        "Elite void top",
+        200
+      ],
+      [
+        "Void knight robe",
+        "Elite void robe",
+        200
+      ]
+    ],
+    "eliteDiary": [
+      "western",
+      "hard"
+    ],
+    "xpPerPoint": {
+      "attack": 35,
+      "strength": 35,
+      "defence": 35,
+      "hitpoints": 35,
+      "ranged": 35,
+      "magic": 32,
+      "prayer": 18
+    }
+  },
+  "barbarian_assault": {
+    "name": "Barbarian Assault",
+    "combat": 50,
+    "runsPerHour": 2.2,
+    "pointsPerRun": [
+      70,
+      95
+    ],
+    "teamBonus": 1.25,
+    "roles": [
+      "attacker",
+      "defender",
+      "collector",
+      "healer"
+    ],
+    "torso": "Fighter torso",
+    "torsoCost": 375,
+    "torsoLevels": {
+      "defence": 40
+    },
+    "levelCosts": [
+      200,
+      300,
+      400,
+      500
+    ],
+    "pet": [
+      "Pet penance queen",
+      1000
+    ]
+  },
+  "wintertodt": {
+    "name": "Wintertodt",
+    "levels": {
+      "firemaking": 50
+    },
+    "gamesPerHour": 11,
+    "xpPerGamePerLevel": {
+      "firemaking": 230
+    },
+    "rollsPerGame": [
+      2,
+      4
+    ],
+    "uniques": [
+      [
+        "Warm gloves",
+        150
+      ],
+      [
+        "Bruma torch",
+        150
+      ],
+      [
+        "Pyromancer hood",
+        150
+      ],
+      [
+        "Pyromancer garb",
+        150
+      ],
+      [
+        "Pyromancer robe",
+        150
+      ],
+      [
+        "Pyromancer boots",
+        150
+      ],
+      [
+        "Tome of fire (empty)",
+        1000
+      ],
+      [
+        "Dragon axe",
+        10000
+      ]
+    ],
+    "pet": [
+      "Phoenix",
+      5000
+    ],
+    "loot": [
+      [
+        "Oak logs",
+        10,
+        20,
+        8
+      ],
+      [
+        "Willow logs",
+        10,
+        20,
+        8
+      ],
+      [
+        "Maple logs",
+        10,
+        50,
+        8
+      ],
+      [
+        "Yew logs",
+        10,
+        50,
+        7
+      ],
+      [
+        "Magic logs",
+        10,
+        35,
+        4
+      ],
+      [
+        "Coal",
+        10,
+        14,
+        6
+      ],
+      [
+        "Iron ore",
+        5,
+        30,
+        6
+      ],
+      [
+        "Mithril ore",
+        3,
+        5,
+        5
+      ],
+      [
+        "Adamantite ore",
+        2,
+        3,
+        4
+      ],
+      [
+        "Runite ore",
+        1,
+        2,
+        2
+      ],
+      [
+        "Uncut sapphire",
+        1,
+        3,
+        4
+      ],
+      [
+        "Uncut emerald",
+        1,
+        3,
+        4
+      ],
+      [
+        "Uncut ruby",
+        1,
+        3,
+        3
+      ],
+      [
+        "Uncut diamond",
+        1,
+        3,
+        2
+      ],
+      [
+        "Grimy ranarr weed",
+        1,
+        3,
+        3
+      ],
+      [
+        "Grimy irit leaf",
+        1,
+        3,
+        3
+      ],
+      [
+        "Grimy avantoe",
+        1,
+        3,
+        3
+      ],
+      [
+        "Grimy kwuarm",
+        1,
+        3,
+        3
+      ],
+      [
+        "Grimy cadantine",
+        1,
+        3,
+        2
+      ],
+      [
+        "Grimy torstol",
+        1,
+        3,
+        1
+      ],
+      [
+        "Ranarr seed",
+        1,
+        2,
+        2
+      ],
+      [
+        "Snapdragon seed",
+        1,
+        2,
+        1
+      ],
+      [
+        "Maple seed",
+        1,
+        2,
+        2
+      ],
+      [
+        "Yew seed",
+        1,
+        1,
+        1
+      ],
+      [
+        "Magic seed",
+        1,
+        1,
+        1
+      ],
+      [
+        "Raw tuna",
+        6,
+        22,
+        5
+      ],
+      [
+        "Raw lobster",
+        6,
+        20,
+        5
+      ],
+      [
+        "Raw swordfish",
+        6,
+        20,
+        4
+      ],
+      [
+        "Raw shark",
+        6,
+        16,
+        3
+      ],
+      [
+        "Saltpetre",
+        3,
+        5,
+        3
+      ],
+      [
+        "Pure essence",
+        20,
+        70,
+        5
+      ],
+      [
+        "Coins",
+        2000,
+        5000,
+        6
+      ],
+      [
+        "Burnt page",
+        7,
+        29,
+        6
+      ]
+    ]
+  },
+  "tempoross": {
+    "name": "Tempoross",
+    "levels": {
+      "fishing": 35
+    },
+    "gamesPerHour": 6.5,
+    "xpPerGame": {
+      "fishing": [
+        350,
+        150
+      ]
+    },
+    "rollsPerGame": [
+      4,
+      8
+    ],
+    "uniques": [
+      [
+        "Fish barrel",
+        400
+      ],
+      [
+        "Tackle box",
+        400
+      ],
+      [
+        "Big harpoonfish",
+        1600
+      ],
+      [
+        "Tome of water (empty)",
+        1600
+      ],
+      [
+        "Dragon harpoon",
+        8000
+      ]
+    ],
+    "pet": [
+      "Tiny tempor",
+      8000
+    ],
+    "loot": [
+      [
+        "Raw herring",
+        20,
+        60,
+        5
+      ],
+      [
+        "Raw mackerel",
+        20,
+        50,
+        5
+      ],
+      [
+        "Raw pike",
+        15,
+        40,
+        6
+      ],
+      [
+        "Raw salmon",
+        15,
+        40,
+        7
+      ],
+      [
+        "Raw tuna",
+        15,
+        40,
+        7
+      ],
+      [
+        "Raw lobster",
+        10,
+        36,
+        7
+      ],
+      [
+        "Raw bass",
+        10,
+        36,
+        6
+      ],
+      [
+        "Raw swordfish",
+        10,
+        33,
+        6
+      ],
+      [
+        "Raw shark",
+        8,
+        24,
+        5
+      ],
+      [
+        "Raw sea turtle",
+        6,
+        18,
+        3
+      ],
+      [
+        "Raw manta ray",
+        6,
+        16,
+        2
+      ],
+      [
+        "Plank",
+        20,
+        30,
+        6
+      ],
+      [
+        "Oak plank",
+        10,
+        16,
+        4
+      ],
+      [
+        "Seaweed",
+        20,
+        30,
+        5
+      ],
+      [
+        "Steel nails",
+        300,
+        500,
+        4
+      ],
+      [
+        "Feather",
+        400,
+        800,
+        5
+      ],
+      [
+        "Fishing bait",
+        400,
+        800,
+        5
+      ],
+      [
+        "Spirit flakes",
+        32,
+        64,
+        8
+      ],
+      [
+        "Soaked page",
+        5,
+        9,
+        10
+      ],
+      [
+        "Coins",
+        500,
+        5000,
+        5
+      ]
+    ]
+  },
+  "zalcano": {
+    "name": "Zalcano",
+    "levels": {
+      "mining": 70,
+      "smithing": 70,
+      "runecrafting": 70
+    },
+    "quests": [
+      "Song of the Elves"
+    ],
+    "killsPerHour": 16,
+    "xpPerKill": {
+      "mining": 800,
+      "smithing": 450,
+      "runecrafting": 300
+    },
+    "rollsPerKill": [
+      2,
+      3
+    ],
+    "always": [
+      [
+        "Crystal shard",
+        1,
+        3
+      ]
+    ],
+    "uniques": [
+      [
+        "Crystal tool seed",
+        200
+      ],
+      [
+        "Zalcano shard",
+        1500
+      ],
+      [
+        "Uncut onyx",
+        1750
+      ]
+    ],
+    "pet": [
+      "Smolcano",
+      2250
+    ],
+    "loot": [
+      [
+        "Iron ore",
+        80,
+        200,
+        6
+      ],
+      [
+        "Silver ore",
+        40,
+        100,
+        5
+      ],
+      [
+        "Coal",
+        80,
+        200,
+        6
+      ],
+      [
+        "Gold ore",
+        40,
+        100,
+        5
+      ],
+      [
+        "Mithril ore",
+        40,
+        100,
+        5
+      ],
+      [
+        "Adamantite ore",
+        30,
+        80,
+        4
+      ],
+      [
+        "Runite ore",
+        3,
+        10,
+        3
+      ],
+      [
+        "Steel bar",
+        40,
+        100,
+        5
+      ],
+      [
+        "Mithril bar",
+        30,
+        80,
+        5
+      ],
+      [
+        "Adamantite bar",
+        15,
+        40,
+        4
+      ],
+      [
+        "Runite bar",
+        3,
+        10,
+        2
+      ],
+      [
+        "Blood rune",
+        60,
+        200,
+        5
+      ],
+      [
+        "Cosmic rune",
+        100,
+        300,
+        5
+      ],
+      [
+        "Death rune",
+        60,
+        200,
+        5
+      ],
+      [
+        "Law rune",
+        60,
+        200,
+        5
+      ],
+      [
+        "Nature rune",
+        60,
+        200,
+        5
+      ],
+      [
+        "Soul rune",
+        60,
+        200,
+        4
+      ],
+      [
+        "Uncut diamond",
+        1,
+        3,
+        4
+      ],
+      [
+        "Uncut dragonstone",
+        1,
+        1,
+        2
+      ],
+      [
+        "Pure essence",
+        300,
+        600,
+        6
+      ],
+      [
+        "Coins",
+        5000,
+        15000,
+        5
+      ]
+    ]
+  },
+  "mahogany_homes": {
+    "name": "Mahogany Homes",
+    "target": 99,
+    "tiers": [
+      {
+        "level": 1,
+        "name": "beginner (planks)",
+        "xpPerHour": 22000,
+        "coinsPerXp": 6
+      },
+      {
+        "level": 20,
+        "name": "novice (oak)",
+        "xpPerHour": 65000,
+        "coinsPerXp": 6
+      },
+      {
+        "level": 50,
+        "name": "adept (teak)",
+        "xpPerHour": 100000,
+        "coinsPerXp": 8
+      },
+      {
+        "level": 70,
+        "name": "expert (mahogany)",
+        "xpPerHour": 150000,
+        "coinsPerXp": 12
+      }
+    ],
+    "ironSpeed": 0.5
+  },
+  "activities": {
+    "warriors_guild": {
+      "name": "Warriors' Guild (defenders)",
+      "sum": {
+        "skills": [
+          "attack",
+          "strength"
+        ],
+        "min": 130
+      },
+      "gain": [
+        1,
+        1
+      ],
+      "need": 8,
+      "chain": [
+        "Bronze defender",
+        "Iron defender",
+        "Steel defender",
+        "Black defender",
+        "Mithril defender",
+        "Adamant defender",
+        "Rune defender",
+        "Dragon defender"
+      ],
+      "chainLevels": [
+        1,
+        1,
+        5,
+        10,
+        20,
+        30,
+        40,
+        60
+      ]
+    },
+    "motherlode_mine": {
+      "name": "Motherlode Mine",
+      "levels": {
+        "mining": 30
+      },
+      "gain": [
+        15,
+        30
+      ],
+      "need": 180,
+      "xpPerHour": {
+        "mining": 30000
+      },
+      "rewards": [
+        [
+          40,
+          "Prospector helmet"
+        ],
+        [
+          100,
+          "Prospector jacket"
+        ],
+        [
+          150,
+          "Prospector legs"
+        ],
+        [
+          180,
+          "Prospector boots"
+        ]
+      ]
+    },
+    "tai_bwo_cleanup": {
+      "name": "Tai Bwo Wannai Cleanup",
+      "quests": [
+        "Jungle Potion"
+      ],
+      "levels": {
+        "woodcutting": 10
+      },
+      "gain": [
+        25,
+        45
+      ],
+      "need": 100,
+      "xpPerHour": {
+        "woodcutting": 15000
+      }
+    },
+    "nightmare_zone": {
+      "name": "Nightmare Zone",
+      "combat": 80,
+      "qp": 50,
+      "gain": [
+        120000,
+        260000
+      ],
+      "need": 800000
+    },
+    "white_knights": {
+      "name": "Killing Black Knights for the White Knights",
+      "quests": [
+        "Wanted!"
+      ],
+      "combat": 50,
+      "gain": [
+        150,
+        300
+      ],
+      "need": 1300
+    },
+    "knight_waves": {
+      "name": "Knight Waves Training Grounds",
+      "quests": [
+        "King's Ransom"
+      ],
+      "combat": 90,
+      "gain": [
+        1,
+        1
+      ],
+      "need": 1
+    },
+    "barbarian_training": {
+      "name": "Barbarian Training",
+      "levels": {
+        "fishing": 48,
+        "firemaking": 35,
+        "agility": 15,
+        "strength": 15
+      },
+      "gain": [
+        1,
+        1
+      ],
+      "need": 1,
+      "xpPerHour": {
+        "fishing": 20000
+      }
+    },
+    "pyramid_plunder": {
+      "name": "Pyramid Plunder",
+      "levels": {
+        "thieving": 21
+      },
+      "gain": [
+        4,
+        8
+      ],
+      "need": 40,
+      "xpPerHour": {
+        "thieving": 60000
+      }
+    },
+    "tears_of_guthix": {
+      "name": "Tears of Guthix",
+      "quests": [
+        "Tears of Guthix"
+      ],
+      "gain": [
+        1,
+        1
+      ],
+      "need": 2
+    },
+    "mage_training_arena": {
+      "name": "Mage Training Arena",
+      "levels": {
+        "magic": 33
+      },
+      "gain": [
+        1,
+        1
+      ],
+      "need": 4,
+      "xpPerHour": {
+        "magic": 25000
+      }
+    },
+    "trouble_brewing": {
+      "name": "Trouble Brewing",
+      "levels": {
+        "cooking": 40
+      },
+      "quests": [
+        "Cabin Fever"
+      ],
+      "gain": [
+        1,
+        1
+      ],
+      "need": 1
+    },
+    "temple_trekking": {
+      "name": "Temple Trekking",
+      "quests": [
+        "In Aid of the Myreque"
+      ],
+      "combat": 60,
+      "gain": [
+        1,
+        2
+      ],
+      "need": 3
+    },
+    "varrock_museum": {
+      "name": "Varrock Museum (kudos)",
+      "qp": 20,
+      "gain": [
+        30,
+        50
+      ],
+      "need": 153
+    },
+    "chompy_hunting": {
+      "name": "Chompy bird hunting",
+      "quests": [
+        "Big Chompy Bird Hunting"
+      ],
+      "levels": {
+        "ranged": 30
+      },
+      "gain": [
+        40,
+        90
+      ],
+      "need": 1000,
+      "xpPerHour": {
+        "ranged": 12000
+      }
+    },
+    "mage_arena_1": {
+      "name": "Mage Arena",
+      "levels": {
+        "magic": 60
+      },
+      "combat": 60,
+      "gain": [
+        1,
+        1
+      ],
+      "need": 1,
+      "rewardSets": [
+        [
+          "Saradomin cape",
+          "Saradomin staff"
+        ],
+        [
+          "Guthix cape",
+          "Guthix staff"
+        ],
+        [
+          "Zamorak cape",
+          "Zamorak staff"
+        ]
+      ]
+    },
+    "mage_arena_2": {
+      "name": "Mage Arena II",
+      "levels": {
+        "magic": 75
+      },
+      "combat": 90,
+      "after": {
+        "act": "mage_arena_1",
+        "min": 1
+      },
+      "gain": [
+        1,
+        1
+      ],
+      "need": 1,
+      "rewardSets": [
+        [
+          "Imbued saradomin cape"
+        ],
+        [
+          "Imbued guthix cape"
+        ],
+        [
+          "Imbued zamorak cape"
+        ]
+      ]
+    },
+    "rogues_den": {
+      "name": "Rogues' Den",
+      "levels": {
+        "thieving": 50,
+        "agility": 50
+      },
+      "gain": [
+        1,
+        1
+      ],
+      "need": 5,
+      "xpPerHour": {
+        "thieving": 20000,
+        "agility": 8000
+      },
+      "rewards": [
+        [
+          1,
+          "Rogue mask"
+        ],
+        [
+          2,
+          "Rogue top"
+        ],
+        [
+          3,
+          "Rogue trousers"
+        ],
+        [
+          4,
+          "Rogue gloves"
+        ],
+        [
+          5,
+          "Rogue boots"
+        ]
+      ]
+    }
+  },
+  "blockers": {
+    "Pest Control": {
+      "pc": "novice"
+    },
+    "western:medium|Pest Control": {
+      "pc": "intermediate"
+    },
+    "western:hard|Pest Control": {
+      "pc": "veteran"
+    },
+    "Pest Control (void)": {
+      "void": true
+    },
+    "chompy bird kills": {
+      "act": "chompy_hunting",
+      "min": 30
+    },
+    "western:medium|chompy bird kills": {
+      "act": "chompy_hunting",
+      "min": 125
+    },
+    "western:hard|chompy bird kills": {
+      "act": "chompy_hunting",
+      "min": 300
+    },
+    "western:elite|chompy bird kills": {
+      "act": "chompy_hunting",
+      "min": 1000
+    },
+    "Penance Queen": {
+      "ba": "queen"
+    },
+    "Barbarian Assault": {
+      "ba": "queen"
+    },
+    "kandarin:elite|Barbarian Assault": {
+      "ba": "levels"
+    },
+    "Barbarian Training": {
+      "act": "barbarian_training",
+      "min": 1
+    },
+    "Barbarian Fishing": {
+      "act": "barbarian_training",
+      "min": 1
+    },
+    "Knight Waves Training Grounds": {
+      "act": "knight_waves",
+      "min": 1
+    },
+    "Wintertodt": {
+      "kc": "wintertodt",
+      "min": 1
+    },
+    "Tai Bwo Wannai Cleanup favour": {
+      "act": "tai_bwo_cleanup",
+      "min": 100
+    },
+    "800,000 Nightmare Zone points": {
+      "act": "nightmare_zone",
+      "min": 800000
+    },
+    "Warriors' Guild access": {
+      "act": "warriors_guild",
+      "min": 1
+    },
+    "Motherlode Mine prospector helmet": {
+      "act": "motherlode_mine",
+      "min": 40
+    },
+    "White Knight Master rank": {
+      "act": "white_knights",
+      "min": 1300
+    },
+    "all quests, all music or a 99": {
+      "any99": true
+    },
+    "Pyramid Plunder grand gold chest": {
+      "act": "pyramid_plunder",
+      "min": 40,
+      "levels": {
+        "thieving": 91
+      }
+    },
+    "Tears of Guthix minigame": {
+      "act": "tears_of_guthix",
+      "min": 1
+    },
+    "Mage Training Arena (Bones to Peaches)": {
+      "act": "mage_training_arena",
+      "min": 4
+    },
+    "Trouble Brewing": {
+      "act": "trouble_brewing",
+      "min": 1
+    },
+    "Temple Trek": {
+      "act": "temple_trekking",
+      "min": 3
+    },
+    "Varrock Museum kudos": {
+      "act": "varrock_museum",
+      "min": 50
+    },
+    "varrock:medium|Varrock Museum kudos": {
+      "act": "varrock_museum",
+      "min": 100
+    },
+    "varrock:hard|Varrock Museum kudos": {
+      "act": "varrock_museum",
+      "min": 153
+    },
+    "varrock:elite|Varrock Museum kudos": {
+      "act": "varrock_museum",
+      "min": 153
+    },
+    "every quest": {
+      "allQuests": true
+    },
+    "Sailing 62": {
+      "levels": {
+        "sailing": 62
+      }
+    },
+    "Giant Mole": {
+      "boss": [
+        "giant mole"
+      ],
+      "min": 1
+    },
+    "Dagannoth Kings": {
+      "boss": [
+        "dagannoth rex",
+        "dagannoth prime",
+        "dagannoth supreme"
+      ],
+      "min": 1,
+      "all": true
+    },
+    "God Wars Dungeon generals": {
+      "boss": [
+        "general graardor",
+        "kree'arra",
+        "commander zilyana",
+        "k'ril tsutsaroth"
+      ],
+      "min": 1,
+      "all": true
+    },
+    "Kalphite Queen": {
+      "boss": [
+        "kalphite queen"
+      ],
+      "min": 1
+    },
+    "Zulrah": {
+      "boss": [
+        "zulrah"
+      ],
+      "min": 1
+    },
+    "Thermonuclear smoke devil": {
+      "boss": [
+        "thermonuclear smoke devil"
+      ],
+      "min": 1
+    },
+    "Chambers of Xeric": {
+      "boss": [
+        "chambers of xeric",
+        "great olm"
+      ],
+      "min": 1
+    },
+    "Alchemical Hydra": {
+      "boss": [
+        "alchemical hydra"
+      ],
+      "min": 1
+    },
+    "Skotizo": {
+      "boss": [
+        "skotizo"
+      ],
+      "min": 1
+    },
+    "Barrows (full set)": {
+      "boss": [
+        "barrows"
+      ],
+      "min": 150
+    },
+    "TzHaar Fight Cave (Ket-Zek)": {
+      "combat": 90,
+      "levels": {
+        "ranged": 61
+      }
+    },
+    "TzHaar Fight Cave": {
+      "boss": [
+        "tztok-jad"
+      ],
+      "min": 1
+    },
+    "Lizardman Shaman": {
+      "combat": 85
+    },
+    "Wilderness God Wars Dungeon": {
+      "combat": 70
+    },
+    "Wilderness bosses (Chaos Elemental, Scorpia...)": {
+      "boss": [
+        "chaos elemental",
+        "scorpia",
+        "crazy archaeologist",
+        "chaos fanatic"
+      ],
+      "min": 1
+    },
+    "Wilderness bosses (Callisto, Venenatis, Vet'ion...)": {
+      "boss": [
+        "callisto",
+        "venenatis",
+        "vet'ion",
+        "artio",
+        "spindel",
+        "calvar'ion"
+      ],
+      "min": 1
+    }
+  },
+  "grinds": {
+    "guardians_of_the_rift": {
+      "name": "Guardians of the Rift",
+      "levels": {
+        "runecrafting": 27
+      },
+      "quests": [
+        "Temple of the Eye"
+      ],
+      "xpPerHour": {
+        "runecrafting": [
+          5000,
+          550
+        ],
+        "mining": [
+          2000,
+          60
+        ],
+        "crafting": [
+          1500,
+          40
+        ]
+      },
+      "pointsPerHour": [
+        45,
+        80
+      ],
+      "currency": "abyssal pearls",
+      "shop": [
+        [
+          "Hat of the eye",
+          400
+        ],
+        [
+          "Robe top of the eye",
+          350
+        ],
+        [
+          "Robe bottoms of the eye",
+          350
+        ],
+        [
+          "Boots of the eye",
+          250
+        ],
+        [
+          "Abyssal needle",
+          1250
+        ],
+        [
+          "Abyssal lantern",
+          1500
+        ]
+      ],
+      "petHours": [
+        "Abyssal protector",
+        260
+      ],
+      "lootPerHour": [
+        [
+          "Nature rune",
+          80,
+          200
+        ],
+        [
+          "Cosmic rune",
+          150,
+          400
+        ],
+        [
+          "Law rune",
+          60,
+          150
+        ],
+        [
+          "Death rune",
+          60,
+          150
+        ],
+        [
+          "Blood rune",
+          40,
+          120
+        ]
+      ]
+    },
+    "giants_foundry": {
+      "name": "Giants' Foundry",
+      "levels": {
+        "smithing": 15
+      },
+      "quests": [
+        "Sleeping Giants"
+      ],
+      "coinsPerHour": 60000,
+      "xpPerHour": {
+        "smithing": [
+          5000,
+          1800
+        ]
+      },
+      "pointsPerHour": [
+        4500,
+        9000
+      ],
+      "currency": "reputation",
+      "shop": [
+        [
+          "Smiths tunic",
+          4000
+        ],
+        [
+          "Smiths trousers",
+          4000
+        ],
+        [
+          "Smiths boots",
+          3500
+        ],
+        [
+          "Smiths gloves",
+          3500
+        ],
+        [
+          "Double ammo mould",
+          2000
+        ],
+        [
+          "Colossal blade",
+          5000
+        ]
+      ]
+    },
+    "tithe_farm": {
+      "name": "Tithe Farm",
+      "levels": {
+        "farming": 34
+      },
+      "xpPerHour": {
+        "farming": [
+          0,
+          900
+        ]
+      },
+      "pointsPerHour": [
+        180,
+        300
+      ],
+      "currency": "points",
+      "shop": [
+        [
+          "Farmer's strawhat",
+          75
+        ],
+        [
+          "Farmer's jacket",
+          150
+        ],
+        [
+          "Farmer's boro trousers",
+          125
+        ],
+        [
+          "Farmer's boots",
+          50
+        ],
+        [
+          "Seed box",
+          250
+        ],
+        [
+          "Gricoller's can",
+          200
+        ],
+        [
+          "Herb sack",
+          250
+        ]
+      ]
+    },
+    "fishing_trawler": {
+      "name": "Fishing Trawler",
+      "levels": {
+        "fishing": 15
+      },
+      "xpPerHour": {
+        "fishing": [
+          3000,
+          300
+        ]
+      },
+      "pointsPerHour": [
+        4,
+        6
+      ],
+      "currency": "trips",
+      "shop": [
+        [
+          "Angler hat",
+          8
+        ],
+        [
+          "Angler top",
+          8
+        ],
+        [
+          "Angler waders",
+          8
+        ],
+        [
+          "Angler boots",
+          8
+        ]
+      ],
+      "lootPerHour": [
+        [
+          "Raw shark",
+          10,
+          40
+        ],
+        [
+          "Raw swordfish",
+          30,
+          80
+        ],
+        [
+          "Raw lobster",
+          40,
+          100
+        ],
+        [
+          "Raw tuna",
+          40,
+          100
+        ]
+      ]
+    },
+    "hallowed_sepulchre": {
+      "name": "Hallowed Sepulchre",
+      "levels": {
+        "agility": 52
+      },
+      "quests": [
+        "Sins of the Father"
+      ],
+      "xpPerHour": {
+        "agility": [
+          -50000,
+          1600
+        ]
+      },
+      "pointsPerHour": [
+        150,
+        400
+      ],
+      "currency": "hallowed marks",
+      "shop": [
+        [
+          "Hallowed grapple",
+          100
+        ],
+        [
+          "Hallowed focus",
+          100
+        ],
+        [
+          "Hallowed symbol",
+          100
+        ],
+        [
+          "Hallowed hammer",
+          100
+        ],
+        [
+          "Ring of endurance (uncharged)",
+          200
+        ],
+        [
+          "Dark dye",
+          300
+        ],
+        [
+          "Dark acorn",
+          3000
+        ]
+      ],
+      "lootPerHour": [
+        [
+          "Coins",
+          150000,
+          450000
+        ]
+      ]
+    },
+    "volcanic_mine": {
+      "name": "Volcanic Mine",
+      "levels": {
+        "mining": 50
+      },
+      "quests": [
+        "Bone Voyage"
+      ],
+      "xpPerHour": {
+        "mining": [
+          -10000,
+          900
+        ]
+      },
+      "lootPerHour": [
+        [
+          "Iron ore",
+          40,
+          90
+        ],
+        [
+          "Coal",
+          60,
+          140
+        ],
+        [
+          "Gold ore",
+          20,
+          60
+        ],
+        [
+          "Mithril ore",
+          15,
+          40
+        ],
+        [
+          "Adamantite ore",
+          8,
+          20
+        ],
+        [
+          "Runite ore",
+          1,
+          4
+        ]
+      ]
+    },
+    "blast_furnace": {
+      "name": "Blast Furnace",
+      "levels": {
+        "smithing": 30
+      },
+      "capital": 500000,
+      "notIron": true,
+      "xpPerHour": {
+        "smithing": [
+          60000,
+          800
+        ]
+      },
+      "lootPerHour": [
+        [
+          "Coins",
+          150000,
+          400000
+        ]
+      ]
+    },
+    "aerial_fishing": {
+      "name": "Aerial fishing",
+      "levels": {
+        "fishing": 43,
+        "hunter": 35
+      },
+      "xpPerHour": {
+        "fishing": [
+          -10000,
+          900
+        ],
+        "hunter": [
+          -8000,
+          700
+        ]
+      },
+      "pointsPerHour": [
+        18,
+        30
+      ],
+      "currency": "Molch pearls",
+      "shop": [
+        [
+          "Pearl fishing rod",
+          100
+        ],
+        [
+          "Angler hat",
+          100
+        ],
+        [
+          "Angler top",
+          100
+        ],
+        [
+          "Angler waders",
+          100
+        ],
+        [
+          "Angler boots",
+          100
+        ],
+        [
+          "Fish sack",
+          1000
+        ]
+      ]
+    },
+    "shooting_stars": {
+      "name": "Shooting Stars",
+      "levels": {
+        "mining": 10
+      },
+      "xpPerHour": {
+        "mining": [
+          3000,
+          300
+        ]
+      },
+      "pointsPerHour": [
+        300,
+        700
+      ],
+      "currency": "stardust",
+      "shop": [
+        [
+          "Celestial ring (uncharged)",
+          2000
+        ],
+        [
+          "Star fragment",
+          3000
+        ]
+      ],
+      "lootPerHour": [
+        [
+          "Uncut sapphire",
+          1,
+          4
+        ],
+        [
+          "Uncut emerald",
+          1,
+          3
+        ],
+        [
+          "Coal",
+          20,
+          60
+        ]
+      ]
+    },
+    "soul_wars": {
+      "name": "Soul Wars",
+      "combat": 40,
+      "xpToLowestCombat": [
+        0,
+        1200
+      ],
+      "pointsPerHour": [
+        30,
+        45
+      ],
+      "currency": "zeal",
+      "shop": [
+        [
+          "Ectoplasmator",
+          250
+        ]
+      ],
+      "petHours": [
+        "Lil' creator",
+        400
+      ]
+    },
+    "brimhaven_agility_arena": {
+      "name": "Brimhaven Agility Arena",
+      "levels": {
+        "agility": 20
+      },
+      "maxLevel": {
+        "agility": 52
+      },
+      "xpPerHour": {
+        "agility": [
+          4000,
+          450
+        ]
+      },
+      "pointsPerHour": [
+        25,
+        40
+      ],
+      "currency": "tickets",
+      "shop": [
+        [
+          "Pirate's hook",
+          800
+        ]
+      ]
+    },
+    "stealing_artefacts": {
+      "name": "Stealing artefacts",
+      "levels": {
+        "thieving": 49
+      },
+      "xpPerHour": {
+        "thieving": [
+          0,
+          1600
+        ]
+      }
+    },
+    "hunter_rumours": {
+      "name": "Hunters' Rumours",
+      "levels": {
+        "hunter": 46
+      },
+      "quests": [
+        "Children of the Sun"
+      ],
+      "xpPerHour": {
+        "hunter": [
+          0,
+          1300
+        ]
+      },
+      "pointsPerHour": [
+        10,
+        16
+      ],
+      "currency": "rumours",
+      "shop": [
+        [
+          "Guild hunter headwear",
+          25
+        ],
+        [
+          "Guild hunter top",
+          25
+        ],
+        [
+          "Guild hunter legs",
+          25
+        ],
+        [
+          "Guild hunter boots",
+          25
+        ]
+      ],
+      "petHours": [
+        "Quetzin",
+        75
+      ],
+      "lootPerHour": [
+        [
+          "Coins",
+          100000,
+          300000
+        ]
+      ]
+    },
+    "mastering_mixology": {
+      "name": "Mastering Mixology",
+      "levels": {
+        "herblore": 60
+      },
+      "quests": [
+        "Children of the Sun"
+      ],
+      "notIron": true,
+      "coinsPerHour": 150000,
+      "xpPerHour": {
+        "herblore": [
+          0,
+          1000
+        ]
+      },
+      "pointsPerHour": [
+        500,
+        900
+      ],
+      "currency": "resin",
+      "shop": [
+        [
+          "Prescription goggles",
+          8600
+        ],
+        [
+          "Alchemist labcoat",
+          2250
+        ],
+        [
+          "Alchemist pants",
+          1400
+        ],
+        [
+          "Alchemist gloves",
+          1300
+        ],
+        [
+          "Alchemist's amulet",
+          6900
+        ],
+        [
+          "Reagent pouch",
+          13800
+        ]
+      ]
+    },
+    "forestry": {
+      "name": "Forestry events",
+      "levels": {
+        "woodcutting": 1
+      },
+      "xpPerHour": {
+        "woodcutting": [
+          8000,
+          600
+        ]
+      },
+      "pointsPerHour": [
+        250,
+        600
+      ],
+      "currency": "anima-infused bark",
+      "shop": [
+        [
+          "Forestry hat",
+          1250
+        ],
+        [
+          "Forestry top",
+          1250
+        ],
+        [
+          "Forestry legs",
+          1250
+        ],
+        [
+          "Forestry boots",
+          1250
+        ],
+        [
+          "Log basket",
+          5000
+        ],
+        [
+          "Funky shaped log",
+          15000
+        ]
+      ]
+    },
+    "sailing_courier_tasks": {
+      "sailing": true,
+      "quests": [
+        "Pandemonium"
+      ],
+      "name": "Sailing: courier tasks between ports",
+      "levels": {
+        "sailing": 1
+      },
+      "xpPerHour": {
+        "sailing": [
+          8000,
+          500
+        ]
+      },
+      "lootPerHour": [
+        [
+          "Coins",
+          15000,
+          60000
+        ]
+      ]
+    },
+    "sailing_sea_charting": {
+      "sailing": true,
+      "quests": [
+        "Pandemonium"
+      ],
+      "name": "Sailing: charting the seas",
+      "levels": {
+        "sailing": 1
+      },
+      "maxLevel": {
+        "sailing": 46
+      },
+      "xpPerHour": {
+        "sailing": [
+          6000,
+          350
+        ]
+      }
+    },
+    "sailing_salvaging": {
+      "sailing": true,
+      "quests": [
+        "Pandemonium"
+      ],
+      "name": "Sailing: salvaging shipwrecks",
+      "levels": {
+        "sailing": 15
+      },
+      "boat": "skiff",
+      "facility": "salvaging hook",
+      "xpTiers": {
+        "sailing": [
+          [
+            15,
+            [
+              2000,
+              0
+            ]
+          ],
+          [
+            26,
+            [
+              4500,
+              0
+            ]
+          ],
+          [
+            35,
+            [
+              7500,
+              0
+            ]
+          ],
+          [
+            53,
+            [
+              16000,
+              0
+            ]
+          ],
+          [
+            64,
+            [
+              29000,
+              0
+            ]
+          ],
+          [
+            73,
+            [
+              47000,
+              0
+            ]
+          ],
+          [
+            80,
+            [
+              58000,
+              0
+            ]
+          ],
+          [
+            87,
+            [
+              68000,
+              0
+            ]
+          ]
+        ]
+      },
+      "lootPerHour": [
+        [
+          "Plank",
+          10,
+          40
+        ],
+        [
+          "Steel nails",
+          50,
+          200
+        ],
+        [
+          "Coins",
+          40000,
+          160000
+        ]
+      ]
+    },
+    "sailing_barracuda_trials": {
+      "sailing": true,
+      "quests": [
+        "Pandemonium"
+      ],
+      "name": "Sailing: Barracuda Trials",
+      "levels": {
+        "sailing": 30
+      },
+      "boat": "skiff",
+      "xpTiers": {
+        "sailing": [
+          [
+            30,
+            [
+              0,
+              1500
+            ]
+          ],
+          [
+            55,
+            [
+              10000,
+              1500
+            ]
+          ],
+          [
+            72,
+            [
+              40000,
+              1100
+            ]
+          ]
+        ]
+      }
+    },
+    "sailing_bounty_tasks": {
+      "sailing": true,
+      "quests": [
+        "Pandemonium"
+      ],
+      "name": "Sailing: bounty tasks (sea monsters)",
+      "levels": {
+        "sailing": 40
+      },
+      "combat": 70,
+      "boat": "skiff",
+      "facility": "cannon",
+      "xpPerHour": {
+        "sailing": [
+          0,
+          1000
+        ],
+        "ranged": [
+          0,
+          300
+        ]
+      },
+      "lootPerHour": [
+        [
+          "Coins",
+          80000,
+          260000
+        ]
+      ]
+    },
+    "sailing_deep_sea_trawling": {
+      "sailing": true,
+      "quests": [
+        "Pandemonium"
+      ],
+      "name": "Sailing: deep sea trawling",
+      "levels": {
+        "sailing": 56,
+        "fishing": 50
+      },
+      "boat": "sloop",
+      "facility": "trawling net",
+      "xpPerHour": {
+        "sailing": [
+          0,
+          900
+        ],
+        "fishing": [
+          0,
+          600
+        ]
+      },
+      "lootPerHour": [
+        [
+          "Raw swordfish",
+          20,
+          60
+        ],
+        [
+          "Raw shark",
+          10,
+          40
+        ],
+        [
+          "Raw tuna",
+          30,
+          80
+        ]
+      ]
+    },
+    "sailing_red_crabs": {
+      "sailing": true,
+      "quests": [
+        "Pandemonium"
+      ],
+      "name": "Hunting red crabs (a Sailing island)",
+      "levels": {
+        "sailing": 1,
+        "construction": 10,
+        "hunter": 21
+      },
+      "maxLevel": {
+        "hunter": 40
+      },
+      "xpPerHour": {
+        "hunter": [
+          10000,
+          600
+        ],
+        "sailing": [
+          1500,
+          0
+        ]
+      }
+    },
+    "sailing_port_roberts_stalls": {
+      "sailing": true,
+      "quests": [
+        "Pandemonium"
+      ],
+      "name": "Thieving the Port Roberts stalls",
+      "levels": {
+        "sailing": 50,
+        "thieving": 20
+      },
+      "boat": "sloop",
+      "xpPerHour": {
+        "thieving": [
+          -30000,
+          2800
+        ],
+        "sailing": [
+          2000,
+          0
+        ]
+      },
+      "lootPerHour": [
+        [
+          "Coins",
+          20000,
+          90000
+        ]
+      ]
+    },
+    "sailing_rubium_mining": {
+      "sailing": true,
+      "quests": [
+        "Pandemonium"
+      ],
+      "name": "Mining rubium (a Sailing island)",
+      "levels": {
+        "sailing": 62,
+        "mining": 48
+      },
+      "boat": "sloop",
+      "xpPerHour": {
+        "mining": [
+          0,
+          700
+        ],
+        "sailing": [
+          2000,
+          0
+        ]
+      }
+    },
+    "sailing_grimstone_island": {
+      "sailing": true,
+      "quests": [
+        "Pandemonium"
+      ],
+      "name": "Frost dragons on Grimstone Island",
+      "levels": {
+        "sailing": 87
+      },
+      "combat": 105,
+      "boat": "sloop",
+      "xpToLowestCombat": [
+        20000,
+        900
+      ],
+      "xpPerHour": {
+        "sailing": [
+          3000,
+          0
+        ]
+      },
+      "lootPerHour": [
+        [
+          "Dragon bones",
+          40,
+          90
+        ],
+        [
+          "Coins",
+          60000,
+          200000
+        ]
+      ]
+    },
+    "chinning_mm1": {
+      "name": "Chinning skeletal monkeys (MM1 tunnels)",
+      "levels": {
+        "ranged": 45
+      },
+      "quests": [
+        "Monkey Madness I"
+      ],
+      "chins": {
+        "perHour": 1200,
+        "xp": [
+          [
+            20000,
+            3800
+          ],
+          [
+            0,
+            3500
+          ],
+          [
+            -20000,
+            3200
+          ]
+        ]
+      }
+    },
+    "chinning_mm2": {
+      "name": "Chinning maniacal monkeys (MM2 tunnels)",
+      "levels": {
+        "ranged": 45
+      },
+      "quests": [
+        "Monkey Madness II"
+      ],
+      "chins": {
+        "perHour": 1400,
+        "xp": [
+          [
+            80000,
+            6200
+          ],
+          [
+            50000,
+            5200
+          ],
+          [
+            0,
+            4200
+          ]
+        ]
+      }
+    },
+    "bursting_mm1": {
+      "name": "Bursting skeletal monkeys (MM1 tunnels)",
+      "levels": {
+        "magic": 70
+      },
+      "quests": [
+        "Monkey Madness I",
+        "Desert Treasure I"
+      ],
+      "spell": {
+        "castsPerHour": 1000,
+        "burst": [
+          30000,
+          1700
+        ],
+        "barrage": [
+          60000,
+          2000
+        ],
+        "burstCostPerHour": 550000,
+        "barrageCostPerHour": 1200000
+      }
+    },
+    "bursting_mm2": {
+      "name": "Bursting maniacal monkeys (MM2 tunnels)",
+      "levels": {
+        "magic": 70
+      },
+      "quests": [
+        "Monkey Madness II",
+        "Desert Treasure I"
+      ],
+      "spell": {
+        "castsPerHour": 1100,
+        "burst": [
+          60000,
+          2000
+        ],
+        "barrage": [
+          100000,
+          2400
+        ],
+        "burstCostPerHour": 600000,
+        "barrageCostPerHour": 1300000
+      }
+    },
+    "nightmare_zone_dreams": {
+      "name": "Nightmare Zone (hard rumble dreams)",
+      "combat": 70,
+      "qp": 40,
+      "coinsPerHour": 40000,
+      "xpToLowestCombat": [
+        25000,
+        700
+      ],
+      "pointsPerHour": [
+        350000,
+        650000
+      ],
+      "currency": "Nightmare Zone points",
+      "imbue": [
+        [
+          "*SLAYER_HELMET",
+          "*SLAYER_HELMET_I_",
+          1250000
+        ],
+        [
+          "BLACK_MASK",
+          "BLACK_MASK_I_",
+          1250000
+        ],
+        [
+          "BLACK_MASK_10_",
+          "BLACK_MASK_10_I_",
+          1250000
+        ],
+        [
+          "SALVE_AMULET_E_",
+          "SALVE_AMULET_EI_",
+          800000
+        ],
+        [
+          "SALVE_AMULET",
+          "SALVE_AMULET_I_",
+          800000
+        ],
+        [
+          "RING_OF_SUFFERING",
+          "RING_OF_SUFFERING_I_",
+          725000
+        ],
+        [
+          "BERSERKER_RING",
+          "BERSERKER_RING_I_",
+          650000
+        ],
+        [
+          "ARCHERS_RING",
+          "ARCHERS_RING_I_",
+          650000
+        ],
+        [
+          "SEERS_RING",
+          "SEERS_RING_I_",
+          650000
+        ],
+        [
+          "WARRIOR_RING",
+          "WARRIOR_RING_I_",
+          650000
+        ],
+        [
+          "TREASONOUS_RING",
+          "TREASONOUS_RING_I_",
+          650000
+        ],
+        [
+          "TYRANNICAL_RING",
+          "TYRANNICAL_RING_I_",
+          650000
+        ],
+        [
+          "RING_OF_THE_GODS",
+          "RING_OF_THE_GODS_I_",
+          650000
+        ],
+        [
+          "GRANITE_RING",
+          "GRANITE_RING_I_",
+          500000
+        ]
+      ],
+      "herbBoxes": {
+        "cost": 9500,
+        "perSession": 15,
+        "coins": 9000
+      }
+    }
+  },
+  "runes": {
+    "_about": "Rune stock for ironmen and Group Ironmen (Kofi, 2026-11-26 03:04-03:05: 'they should be doing rune shop runs and runecrafting when needed ... make sure they run all runes, not just barrage runes'). target: what a bot keeps; magic: the Magic level from which it has a use for the rune; price / shop: the rune shops' price and what unlocks a shop that stocks it (nothing: Aubury and Betty; magic 66: the Magic Guild; a quest: Baba Yaga after Lunar Diplomacy); rc / rcQuest / xp: the Runecraft level, quest and XP a rune to craft it. Prices and XP follow the OSRS Wiki as I remember them; runes an hour are estimates.",
+    "reserve": 100000,
+    "lowShare": 0.25,
+    "cooldownMinutes": 120,
+    "shopPerHour": 12000,
+    "craftPerHour": 1500,
+    "list": [
+      {
+        "name": "Air rune",
+        "target": 3000,
+        "magic": 1,
+        "price": 4,
+        "rc": 1,
+        "xp": 5,
+        "multiple": 11
+      },
+      {
+        "name": "Water rune",
+        "target": 6000,
+        "magic": 5,
+        "price": 4,
+        "rc": 5,
+        "xp": 6,
+        "multiple": 19
+      },
+      {
+        "name": "Earth rune",
+        "target": 3000,
+        "magic": 9,
+        "price": 4,
+        "rc": 9,
+        "xp": 6.5,
+        "multiple": 26
+      },
+      {
+        "name": "Fire rune",
+        "target": 4000,
+        "magic": 13,
+        "price": 4,
+        "rc": 14,
+        "xp": 7,
+        "multiple": 35
+      },
+      {
+        "name": "Mind rune",
+        "target": 1500,
+        "magic": 1,
+        "price": 3,
+        "rc": 2,
+        "xp": 5.5,
+        "multiple": 14
+      },
+      {
+        "name": "Body rune",
+        "target": 500,
+        "magic": 3,
+        "price": 3,
+        "rc": 20,
+        "xp": 7.5,
+        "multiple": 46
+      },
+      {
+        "name": "Cosmic rune",
+        "target": 800,
+        "magic": 7,
+        "price": 50,
+        "shop": {
+          "magic": 66
+        },
+        "rc": 27,
+        "rcQuest": "Lost City",
+        "xp": 8,
+        "multiple": 59
+      },
+      {
+        "name": "Chaos rune",
+        "target": 5000,
+        "magic": 17,
+        "price": 90,
+        "rc": 35,
+        "xp": 8.5,
+        "multiple": 74
+      },
+      {
+        "name": "Astral rune",
+        "target": 800,
+        "magic": 65,
+        "price": 50,
+        "shop": {
+          "quest": "Lunar Diplomacy"
+        },
+        "needsQuest": "Lunar Diplomacy",
+        "rc": 40,
+        "rcQuest": "Lunar Diplomacy",
+        "xp": 8.7,
+        "multiple": 82
+      },
+      {
+        "name": "Nature rune",
+        "target": 1500,
+        "magic": 21,
+        "price": 180,
+        "shop": {
+          "magic": 66
+        },
+        "rc": 44,
+        "xp": 9,
+        "multiple": 91
+      },
+      {
+        "name": "Law rune",
+        "target": 800,
+        "magic": 25,
+        "price": 240,
+        "shop": {
+          "magic": 66
+        },
+        "rc": 54,
+        "rcQuest": "Troll Stronghold",
+        "xp": 9.5,
+        "multiple": 95
+      },
+      {
+        "name": "Death rune",
+        "target": 4000,
+        "magic": 41,
+        "price": 180,
+        "rc": 65,
+        "rcQuest": "Mourning's End Part II",
+        "xp": 10,
+        "multiple": 99
+      },
+      {
+        "name": "Blood rune",
+        "target": 2500,
+        "magic": 62,
+        "price": 400,
+        "shop": {
+          "quest": "Lunar Diplomacy"
+        },
+        "rc": 77,
+        "rcQuest": "Sins of the Father",
+        "xp": 10.5,
+        "multiple": 999
+      },
+      {
+        "name": "Soul rune",
+        "target": 500,
+        "magic": 90,
+        "price": 300,
+        "shop": {
+          "quest": "Lunar Diplomacy"
+        },
+        "rc": 90,
+        "xp": 29.7,
+        "multiple": 999
+      }
+    ]
+  },
+  "sailing": {
+    "_about": "Sailing in the Living World (Kofi, 2026-11-26 03:18: 'the bots need to be fully doing sailing ... let the upgrades be used properly ... crews and everything'). From the OSRS Wiki: Pandemonium unlocks the skill and gives the raft; the skiff is 15 Sailing and 15,000 coins with 2 crew slots, the sloop 50 Sailing and 200,000 coins with 5; Barracuda Trials are levels 30 / 55 / 72 and need a skiff; salvaging starts at 15 and is slow on small wrecks (about 2-3k XP an hour) and about 65k at mercenary wrecks (73); courier tasks and charting carry the early levels. Estimates (not from the Wiki): the upgrade tiers' levels, prices and speed bonuses, crew wages, facility prices, and every other XP rate.",
+    "boats": [
+      {
+        "key": "raft",
+        "level": 1,
+        "cost": 0,
+        "crew": 0
+      },
+      {
+        "key": "skiff",
+        "level": 15,
+        "cost": 15000,
+        "crew": 2
+      },
+      {
+        "key": "sloop",
+        "level": 50,
+        "cost": 200000,
+        "crew": 5
+      }
+    ],
+    "upgrades": [
+      {
+        "level": 10,
+        "name": "oak hull and steel helm",
+        "cost": 20000,
+        "bonus": 0.04
+      },
+      {
+        "level": 25,
+        "name": "teak hull, mithril helm and canvas sails",
+        "cost": 60000,
+        "bonus": 0.08
+      },
+      {
+        "level": 40,
+        "name": "mahogany hull and adamant helm",
+        "cost": 150000,
+        "bonus": 0.12
+      },
+      {
+        "level": 56,
+        "name": "camphor hull, rune helm and cotton sails",
+        "cost": 400000,
+        "bonus": 0.18
+      },
+      {
+        "level": 70,
+        "name": "ironwood mast and hull",
+        "cost": 900000,
+        "bonus": 0.24
+      },
+      {
+        "level": 84,
+        "name": "rosewood hull and dragon helm",
+        "cost": 2000000,
+        "bonus": 0.3
+      }
+    ],
+    "facilities": [
+      {
+        "key": "cargo hold",
+        "level": 1,
+        "cost": 3000
+      },
+      {
+        "key": "salvaging hook",
+        "level": 15,
+        "cost": 8000
+      },
+      {
+        "key": "cannon",
+        "level": 40,
+        "cost": 60000
+      },
+      {
+        "key": "trawling net",
+        "level": 56,
+        "cost": 90000
+      },
+      {
+        "key": "wind catcher",
+        "level": 60,
+        "cost": 120000
+      }
+    ],
+    "crewWage": 12000,
+    "crewBonus": 0.03,
+    "reserve": 150000
+  },
+  "monkeys": {
+    "_about": "Chinning and bursting / barraging in the Ape Atoll tunnels (Kofi, 2026-11-26 03:19: 'let them use chins for now as a barraging method for quick range training ... they can barrage and chin mm1 and mm2 tunnels'). Guides put chinning skeletal monkeys (MM1) at about 150-400k Ranged XP an hour and maniacal monkeys (MM2) at about 500-700k with red and more with black chinchompas; bursting maniacal monkeys at about 200-260k Magic XP an hour and barraging at about 280-340k. The [base, per level] numbers here are fitted to those ranges; chinchompas and casts an hour are estimates. Chinchompa levels: grey 45, red 55, black 65 Ranged.",
+    "chins": [
+      {
+        "name": "Black chinchompa",
+        "ranged": 65
+      },
+      {
+        "name": "Red chinchompa",
+        "ranged": 55,
+        "alt": "RED_CHINCHOMPA_2"
+      },
+      {
+        "name": "Chinchompa",
+        "ranged": 45,
+        "alt": "CHINCHOMPA_2"
+      }
+    ],
+    "buyReserve": 1000000,
+    "minChins": 300
+  }
+}

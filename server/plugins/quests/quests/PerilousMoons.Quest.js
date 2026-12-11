@@ -1028,7 +1028,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
    * npc-spawns.json; only the copies the world lacks are owner-only spawns.
    */
   function syncNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = stageOf(player);
     const wanted = new Set();
     if (stage <= STAGE_NAGUA_KILLED) {

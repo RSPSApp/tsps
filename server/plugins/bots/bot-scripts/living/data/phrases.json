@@ -1,0 +1,959 @@
+{
+  "_about": "What the cast say (population/chat.js). Mostly nothing, as in OSRS public chat; what is said comes from somewhere. places: lines by town spot (data/spots.json ids), said by someone there. jobs: by what they're doing (woodcutting, mining, fishing, combat_training, roaming, travelling, and bankstand by bank skill). events: their own level-up (levelUp, level99) and what others near say to it (gz, gzLevel, gz99), and thanks back. exchanges: a question one member asks and another there answers in their own levels ({skill}, {level}; {mine} the asker's), now and then with a word back. ambient.pk and ambient.endgame: PKers' and endgame players' own talk; ambient.pkHomes.<home id>: what only that PK home's PKers say (Edgeville's members, the F2P PKers north of the GE). mentions: rare words to a real player near ({name}). greetings, named, levels, botAnswers (to \"are you a bot\"): answers when a real player talks (the local model answers instead when it's there: voice.js). departing: goodbyes. holidays: lines on their dates. pkFight, pkKill, pkDeath, pkFlee: PKers' words at a fight's start and end, by tone. Lines say nothing a member's job or a fight has to explain unless they're in that group: places are for anyone standing there, ambient for idle talk, events and pk* for what just happened. Write as players type: lowercase, short, abbreviations, no full stops; chat.js types each member's lines in a way of their own (capitals, u or you, their laugh, a typo now and then).",
+  "places": {
+    "lumbridge_castle": [
+      "how do i get out of lumbridge",
+      "where do i train attack",
+      "died to a goblin lol",
+      "where can i cook this",
+      "first day playing",
+      "where is the bank",
+      "how do i make money",
+      "where is the general store",
+      "i keep burning shrimp lol",
+      "how do i get to varrock",
+      "where do i get a pickaxe",
+      "what do i do now",
+      "just finished tutorial island",
+      "can someone give me some gp pls",
+      "how do i turn on run",
+      "whats a good first quest",
+      "anyone wanna be friends",
+      "where can i buy a sword",
+      "is members worth it",
+      "the cows keep running away lol",
+      "how do i fish",
+      "this game is hard lol",
+      "cooks assistant done",
+      "can i sell stuff here"
+    ],
+    "draynor_village": [
+      "watch out for the dark wizards lol",
+      "anyone seen the wise old man",
+      "willows or oaks?",
+      "the willows are packed",
+      "how many willows to 60",
+      "dark wizards almost killed me",
+      "where do i get a net",
+      "nests are rare huh",
+      "anyone selling willow logs",
+      "is there a range here"
+    ],
+    "draynor_bank": [
+      "willows then bank, repeat",
+      "bank is so close here",
+      "dark wizards keep hitting me",
+      "anyone else just chopping willows",
+      "wc is so afk here",
+      "shrimp or willows?",
+      "how long to 60 wc from 45",
+      "draynor is underrated"
+    ],
+    "varrock_square": [
+      "anyone doing demon slayer",
+      "lf someone for shield of arrav",
+      "phoenix or black arm?",
+      "selling lobs 150 ea",
+      "buying feathers",
+      "where is the sword shop",
+      "how do i get to the ge",
+      "free armour trimming lol",
+      "where do i get a staff",
+      "anyone know where aubury is",
+      "brb bank"
+    ],
+    "varrock_west_bank": [
+      "anyone know a good money maker",
+      "where is the ge from here",
+      "selling 100 iron ore",
+      "buying logs",
+      "lf a clan",
+      "my bank is such a mess",
+      "brb",
+      "1 sec",
+      "afk",
+      "bank pin is so annoying"
+    ],
+    "varrock_east_bank": [
+      "east bank is quieter",
+      "the east mine is packed lol",
+      "anyone know where the anvil is",
+      "brb",
+      "need a bigger bank lol"
+    ],
+    "grand_exchange": [
+      "prices are crazy today",
+      "ge tax hurts",
+      "anyone know if tbow went up",
+      "selling my stuff for a bond",
+      "rip my bank value",
+      "what should i spend 10m on",
+      "need 2m for a whip lol",
+      "flipping is so slow",
+      "best money maker rn?",
+      "my offer still hasnt gone through",
+      "buying gf 10k",
+      "selling sharks",
+      "anyone selling cheap runes",
+      "why is everything so expensive",
+      "lol rune prices",
+      "anyone doing clues",
+      "1 more bond and im members",
+      "how do i cancel an offer"
+    ],
+    "edgeville": [
+      "anyone pking later",
+      "who is pking",
+      "dont go past the ditch",
+      "just died at the ditch lol",
+      "pkers everywhere",
+      "edge bank is packed",
+      "is lvl 1 wildy safe",
+      "lost my stuff in the wildy again",
+      "what lvl is safe in the wild",
+      "edge is busy today"
+    ],
+    "barbarian_village": [
+      "fly fishing is so afk",
+      "anyone else doing stronghold",
+      "stronghold was worth it for the boots",
+      "who keeps lighting fires here lol",
+      "how many trout to 50",
+      "barb village is so quiet"
+    ],
+    "falador_square": [
+      "white knights everywhere lol",
+      "anyone doing recruitment drive",
+      "mining guild or motherlode?",
+      "where is the party room",
+      "fally park party?",
+      "how do i get to the mining guild",
+      "anyone know where the hairdresser is"
+    ],
+    "falador_park": [
+      "anyone want to party",
+      "who wants to dance",
+      "chilling in the park",
+      "drop party when",
+      "dance off?",
+      "this is my afk spot",
+      "the gardener is so grumpy lol"
+    ],
+    "port_sarim": [
+      "boat to karamja?",
+      "30 gp to karamja lol",
+      "anyone going to karamja",
+      "lobs on karamja are nice",
+      "where do i buy bait",
+      "where is the fishing shop",
+      "wydin wont let me in the back"
+    ],
+    "al_kharid_bank": [
+      "10 gp toll lol",
+      "scorpions keep hitting me",
+      "the al kharid mine is packed",
+      "need a shantay pass?",
+      "duel arena is gone rip",
+      "how do i get to the desert",
+      "where do i get a camel lol"
+    ],
+    "seers_village": [
+      "doing seers diary",
+      "flax picking is boring lol",
+      "anyone know where the flax field is",
+      "seers or catherby for fishing?",
+      "how far is camelot from here",
+      "cammy tele is so good"
+    ],
+    "seers_bank": [
+      "anyone selling maple logs",
+      "where are the yews here",
+      "cammy tele is so good",
+      "brb",
+      "seers bank best bank"
+    ],
+    "catherby": [
+      "catherby bank is so close",
+      "burnt another one lol",
+      "where is the range here",
+      "anyone selling raw sharks",
+      "harpoon or net?",
+      "lobs or swordies?"
+    ],
+    "east_ardougne": [
+      "cake stall thieving lol",
+      "the guards caught me again",
+      "ardy market is busy",
+      "paladins hit hard",
+      "doing ardy diary",
+      "silk stall anyone",
+      "ardy cloak is so useful",
+      "where is the zoo"
+    ],
+    "prifddinas_bank": [
+      "gauntlet anyone?",
+      "crystal tools are so good",
+      "zalcano mass?",
+      "prif bank is the best bank",
+      "corrupted gauntlet is hard",
+      "song of the elves took forever",
+      "where is zalcano from here"
+    ],
+    "ferox_enclave": [
+      "ferox pool ftw",
+      "anyone pking",
+      "safe in here lol",
+      "restock and go again",
+      "anyone at revs?"
+    ]
+  },
+  "jobs": {
+    "woodcutting": [
+      "trees respawn so slow",
+      "got a nest!",
+      "afk chopping",
+      "someone keeps taking my tree lol",
+      "need a better axe",
+      "wc is so relaxing",
+      "this tree wont fall lol",
+      "almost full",
+      "why is wc so slow",
+      "nest!!",
+      "afk"
+    ],
+    "mining": [
+      "someone took my rock",
+      "mining is so slow",
+      "need a better pick",
+      "got a gem!",
+      "who keeps taking my ore lol",
+      "almost full",
+      "prospector outfit when",
+      "so many miners here lol",
+      "rip my rock"
+    ],
+    "fishing": [
+      "spot moved again",
+      "fishing is so afk",
+      "almost full",
+      "out of bait lol",
+      "this spot is so slow",
+      "come on fish",
+      "afk fishing",
+      "spot moved ffs"
+    ],
+    "combat_training": [
+      "afk training",
+      "need food",
+      "brb low hp",
+      "these respawn so fast",
+      "easy xp",
+      "almost a level",
+      "anyone know a better spot",
+      "need a better weapon",
+      "out of food again"
+    ],
+    "roaming": [
+      "anyone want to do a quest",
+      "what is everyone training",
+      "bored lol",
+      "anyone know a good money maker",
+      "where is a good place to train",
+      "lf friends",
+      "gtg soon",
+      "what quest should i do next",
+      "anyone in a clan",
+      "what time is it for u guys",
+      "lf clan",
+      "whats the best skill to train",
+      "so lost lol"
+    ],
+    "travelling": [
+      "need a teleport",
+      "walking is so slow",
+      "out of runes, walking it is",
+      "omw",
+      "so far lol"
+    ],
+    "bankstand": {
+      "high_alchemy": [
+        "alching till 99 mage",
+        "alch xp is so slow",
+        "high alch zzz",
+        "afk alching",
+        "nature runes are pricey now"
+      ],
+      "fletching": [
+        "fletching longbows",
+        "fletch xp is nice",
+        "string string string",
+        "afk fletching"
+      ],
+      "glassblowing": [
+        "glassblowing for crafting",
+        "orbs for days",
+        "glass is so afk"
+      ],
+      "cutting_sapphires": [
+        "cutting gems",
+        "sapphires zzz",
+        "gem cutting is fast xp"
+      ],
+      "cutting_rubies": [
+        "cutting rubies",
+        "gem cutting is fast xp"
+      ],
+      "cutting_diamonds": [
+        "diamonds :)",
+        "cutting diamonds"
+      ],
+      "crafting_leather": [
+        "making d'hide",
+        "crafting leather zzz",
+        "leather is so slow lol"
+      ],
+      "making_potions": [
+        "making pots",
+        "herb xp is expensive lol",
+        "potions for days",
+        "out of vials again"
+      ]
+    }
+  },
+  "events": {
+    "levelUp": [
+      "{level} {skill}",
+      "{level} {skill}!",
+      "ding {level} {skill}",
+      "finally {level} {skill}",
+      "woo {level} {skill}",
+      "{level} {skill} lets go",
+      "{level} {skill} :)",
+      "lvl {level} {skill}"
+    ],
+    "level99": [
+      "99 {skill}!!!",
+      "99 {skill} finally!",
+      "omg 99 {skill}",
+      "99 {skill} :D",
+      "finally 99 {skill}"
+    ],
+    "gz": [
+      "gz",
+      "gz!",
+      "gzz",
+      "grats",
+      "gratz",
+      "gz man",
+      "nice",
+      "gz :)",
+      "gzzz",
+      "nice one"
+    ],
+    "gzLevel": [
+      "gz on {level}",
+      "gz {level}",
+      "nice {level}",
+      "gz on {level} {skill}"
+    ],
+    "gz99": [
+      "gz!!",
+      "gz on 99!",
+      "gzzzz",
+      "omg gz",
+      "gz on 99 {skill}!",
+      "huge gz",
+      "nice 99"
+    ],
+    "thanks": [
+      "ty",
+      "ty!",
+      "thx",
+      "tyty",
+      "ty :)",
+      "thanks"
+    ]
+  },
+  "exchanges": [
+    {
+      "where": [
+        "any"
+      ],
+      "skill": true,
+      "pairs": [
+        [
+          "{skill} lvl?",
+          [
+            "{level}",
+            "{level} lol",
+            "{level} u?",
+            "only {level}",
+            "{level} atm"
+          ]
+        ],
+        [
+          "what {skill} r u",
+          [
+            "{level}",
+            "{level} hbu",
+            "{level} lol"
+          ]
+        ]
+      ],
+      "back": [
+        "nice",
+        "gl",
+        "same lol",
+        "im {mine}",
+        "ok",
+        "nice gl"
+      ]
+    },
+    {
+      "where": [
+        "lumbridge_castle"
+      ],
+      "pairs": [
+        [
+          "how do i get to varrock",
+          [
+            "go north",
+            "follow the road north",
+            "north past the farms"
+          ]
+        ],
+        [
+          "where is the bank here",
+          [
+            "top floor of the castle",
+            "upstairs",
+            "castle top floor"
+          ]
+        ],
+        [
+          "how do u make money",
+          [
+            "kill cows sell hides",
+            "cowhides at the ge",
+            "fish and sell lol",
+            "pick flax"
+          ]
+        ],
+        [
+          "where do i train attack",
+          [
+            "cows",
+            "chickens then cows",
+            "goblins east of the river"
+          ]
+        ],
+        [
+          "what quest should i do first",
+          [
+            "cooks assistant",
+            "waterfall quest for attack",
+            "sheep shearer lol"
+          ]
+        ]
+      ],
+      "back": [
+        "ty",
+        "thx",
+        "ok ty",
+        "ty!"
+      ]
+    },
+    {
+      "where": [
+        "draynor_bank",
+        "draynor_village",
+        "seers_bank",
+        "catherby"
+      ],
+      "pairs": [
+        [
+          "where are the willows",
+          [
+            "right next to the bank",
+            "south of the bank by the water"
+          ]
+        ],
+        [
+          "where do u bank fish",
+          [
+            "the bank right there lol",
+            "right here",
+            "that bank",
+            "bank is right there"
+          ]
+        ]
+      ],
+      "back": [
+        "ty",
+        "oh lol ty"
+      ]
+    },
+    {
+      "where": [
+        "grand_exchange",
+        "varrock_square",
+        "falador_square",
+        "edgeville",
+        "seers_village"
+      ],
+      "pairs": [
+        [
+          "best money maker rn?",
+          [
+            "birdhouses",
+            "herb runs",
+            "slayer tbh",
+            "vorkath",
+            "zulrah lol",
+            "cannonballs"
+          ]
+        ],
+        [
+          "what should i train next",
+          [
+            "slayer",
+            "whatever is lowest",
+            "prayer if ur rich",
+            "range"
+          ]
+        ],
+        [
+          "anyone know where to train range",
+          [
+            "nmz",
+            "sand crabs",
+            "ammonite crabs",
+            "cannon at ogres"
+          ]
+        ],
+        [
+          "anyone selling sharks",
+          [
+            "ge?",
+            "check the ge lol",
+            "how many"
+          ]
+        ]
+      ],
+      "back": [
+        "ty",
+        "ok",
+        "hmm ty",
+        "will try",
+        "lol ok"
+      ]
+    },
+    {
+      "where": [
+        "edgeville",
+        "ferox_enclave"
+      ],
+      "pairs": [
+        [
+          "anyone pking",
+          [
+            "ya later",
+            "not with my luck lol",
+            "maybe after this",
+            "nah"
+          ]
+        ],
+        [
+          "is lvl 1 wildy safe",
+          [
+            "mostly",
+            "lol no",
+            "pkers come to 1 too",
+            "if u run"
+          ]
+        ]
+      ],
+      "back": [
+        "lol",
+        "ok",
+        "rip",
+        "hmm"
+      ]
+    }
+  ],
+  "ambient": {
+    "pk": [
+      "fight at 4 wild?",
+      "any pures out?",
+      "anyone 1v1 at the ditch?",
+      "out of food brb",
+      "restocking",
+      "pots then back out",
+      "no risk no fun",
+      "ditch diving again",
+      "fight me in the wild",
+      "multi is for scrubs",
+      "brb bank",
+      "back out in a sec",
+      "anyone want to fight at the ditch",
+      "fight at 2 wild",
+      "lost my risk lol",
+      "1v1 me 3 wild",
+      "who wants to fight",
+      "skulled up",
+      "pures only",
+      "mains everywhere today",
+      "ditch is packed",
+      "multi lurers watch out",
+      "last trip then logging",
+      "clan pk tonight?",
+      "who wants to pk",
+      "need to rebuy lol",
+      "this is my last set",
+      "2 deaths in a row ffs",
+      "pking is so fun",
+      "wish me luck",
+      "1 more trip",
+      "time to rebuild",
+      "dont pj me pls",
+      "fair fights only",
+      "lf someone my lvl"
+    ],
+    "endgame": [
+      "anyone up for raids?",
+      "still no pet after 800 kc",
+      "who's doing toa later",
+      "anyone want to cox later",
+      "anyone selling zulrah scales",
+      "just finished a slayer task",
+      "dry streak is real",
+      "inferno attempt 4 tonight",
+      "rng hates me",
+      "finished my diaries",
+      "comp cape grind",
+      "zulrah is easy money",
+      "selling 400 dragon bones",
+      "9 hours of grind for nothing",
+      "sang or shadow?",
+      "bank standing for now",
+      "need a new task",
+      "who wants to learn tob",
+      "my bank is so full",
+      "anyone selling super combats",
+      "what should i grind next"
+    ],
+    "pkHomes": {
+      "edgeville_pk": [
+        "brews or sharks?",
+        "edge is dead today",
+        "edge is busy today",
+        "ferox later?",
+        "rev caves after this",
+        "nh or tribrid?",
+        "out of brews",
+        "restocking brews",
+        "anyone selling sharks",
+        "bridding at 4",
+        "so many zerks today",
+        "edge is popping",
+        "anyone selling brews",
+        "zerk at the ditch?"
+      ],
+      "varrock_east_pk": [
+        "f2p pking is the best",
+        "anyone f2p pking?",
+        "rune pures everywhere",
+        "who wants to fight north of varrock",
+        "out of swordfish",
+        "lobs or swordies?",
+        "strength pots then back out",
+        "rune 2h ftw",
+        "varrock wildy is busy today",
+        "anyone selling swordfish",
+        "33 range pure checking in lol",
+        "maple shortbow is so good"
+      ]
+    }
+  },
+  "mentions": [
+    "hi {name}",
+    "sup {name}",
+    "{name} what u training",
+    "yo {name}",
+    "{name} u new?"
+  ],
+  "greetings": [
+    "hey",
+    "hi",
+    "yo",
+    "sup",
+    "hiya",
+    "hello",
+    "hey :)",
+    "o/",
+    "heya"
+  ],
+  "named": [
+    "?",
+    "ya?",
+    "yes?",
+    "sup",
+    "hm?",
+    "what",
+    "yo",
+    "ye?"
+  ],
+  "levels": [
+    "{level}",
+    "{level} {skill}",
+    "{level} lol",
+    "just {level}",
+    "{level} atm",
+    "{level} u?"
+  ],
+  "botAnswers": [
+    "lol no",
+    "no u",
+    "nah lol",
+    "bro what",
+    "do i look like one lol",
+    "beep boop",
+    "if i was a bot id be 99 by now",
+    "no just bad at the game",
+    "wtf no",
+    "ya im a bot lol",
+    "nah just tired"
+  ],
+  "departing": [
+    "gtg",
+    "cya",
+    "gn",
+    "bye all",
+    "brb dinner",
+    "gtg work",
+    "cya later",
+    "logging",
+    "night all",
+    "bye"
+  ],
+  "holidays": [
+    {
+      "id": "halloween",
+      "from": "10-24",
+      "to": "11-01",
+      "lines": [
+        "happy halloween!",
+        "spooky",
+        "halloween event when?",
+        "where's the pumpkin",
+        "trick or treat",
+        "selling h'ween masks jk",
+        "boo",
+        "spooky scary skeletons"
+      ]
+    },
+    {
+      "id": "christmas",
+      "from": "12-01",
+      "to": "12-26",
+      "lines": [
+        "merry xmas all!",
+        "christmas event when?",
+        "santa hat or bust",
+        "snowball fight!",
+        "happy holidays",
+        "ho ho ho",
+        "selling santa hats jk",
+        "christmas music in rs is the best",
+        "it's snowing irl",
+        "need to buy gifts lol"
+      ]
+    },
+    {
+      "id": "new_year",
+      "from": "12-27",
+      "to": "01-02",
+      "lines": [
+        "happy new year!",
+        "new year new 99",
+        "resolution: max this year",
+        "gl in the new year all",
+        "fireworks irl lol",
+        "last grind of the year",
+        "3..2..1..",
+        "happy new year rs fam"
+      ]
+    },
+    {
+      "id": "valentines",
+      "from": "02-10",
+      "to": "02-14",
+      "lines": [
+        "happy valentines",
+        "anyone want to be my rs valentine lol",
+        "roses are red, rune is blue",
+        "love this game more than ppl",
+        "valentines event?"
+      ]
+    },
+    {
+      "id": "summer",
+      "from": "06-20",
+      "to": "08-31",
+      "lines": [
+        "summer grind",
+        "too hot irl to go outside",
+        "summer = rs time",
+        "anyone else on holiday?",
+        "beach > rs? nah"
+      ]
+    }
+  ],
+  "pkFight": {
+    "toxic": [
+      "sit",
+      "sit kid",
+      "ur dead",
+      "free loot",
+      "come here",
+      "rip u",
+      "ez kill incoming",
+      "u again?",
+      "lol ok"
+    ],
+    "neutral": [
+      "fight?",
+      "1v1?",
+      "fite",
+      "lets go",
+      "u wanna go?",
+      "ok",
+      "go"
+    ],
+    "friendly": [
+      "gl",
+      "fight? :)",
+      "1v1 me",
+      "hf",
+      "good luck",
+      "lets have a good one"
+    ]
+  },
+  "pkKill": {
+    "toxic": [
+      "sit",
+      "ez",
+      "lol",
+      "sit kid",
+      "ty for loot",
+      "rekt",
+      "bye",
+      "get good",
+      "too ez",
+      "lmao",
+      "sit down",
+      "?"
+    ],
+    "neutral": [
+      "gf",
+      "gg",
+      "gf gf",
+      "nice",
+      "close one",
+      "ty"
+    ],
+    "friendly": [
+      "gf",
+      "gf man",
+      "gg wp",
+      "nice fight",
+      "good fight",
+      "unlucky",
+      "close fight",
+      "gf, rematch?"
+    ]
+  },
+  "pkDeath": {
+    "toxic": [
+      "bs",
+      "lag",
+      "pjers",
+      "lucky",
+      "rigged",
+      "ffs",
+      "nice pj",
+      "clicked wrong",
+      "lucky spec"
+    ],
+    "neutral": [
+      "gf",
+      "rip",
+      "dam",
+      "oof",
+      "gg"
+    ],
+    "friendly": [
+      "gf",
+      "gf gf",
+      "nice",
+      "well played",
+      "gg wp",
+      "nice one"
+    ]
+  },
+  "pkFlee": {
+    "toxic": [
+      "cya",
+      "bye",
+      "lol",
+      "nope",
+      "lol no"
+    ],
+    "neutral": [
+      "brb",
+      "gtg",
+      "out of food"
+    ],
+    "friendly": [
+      "gf, im out",
+      "next time",
+      "out of food lol"
+    ]
+  },
+  "pvmFlee": {
+    "neutral": [
+      "ffs",
+      "nope",
+      "not today",
+      "rip trip",
+      "cya",
+      "pls no",
+      "just let me kill drags man",
+      "im out",
+      "bruh",
+      "run",
+      "nope nope nope",
+      "no loot for u"
+    ],
+    "toxic": [
+      "get a life",
+      "ur so bad lol",
+      "cant even let me bank",
+      "im skulled cuz of u",
+      "enjoy nothing",
+      "pathetic",
+      "imagine pking pvmers",
+      "reported"
+    ],
+    "friendly": [
+      "aw man",
+      "gl catching me",
+      "haha not this time",
+      "nice try",
+      "ok ok im going",
+      "fair enough",
+      "oh hi",
+      "close one"
+    ]
+  }
+}

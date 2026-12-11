@@ -1,0 +1,107 @@
+// Run: node --test tests/walkto-travel.test.cjs
+//
+// actions.walkTo's travel mode (plugins/player-sdk/PlayerActions.PlayerSdk.js): another floor, or a goal no walk
+// reaches, goes by sdk.planTravel's route, walked tile by tile with its transports clicked. Run
+// here against a stand-in SDK whose world is a line of tiles with a wall at x = 5.
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
+
+const WALL = { type: "transport", menu: "Climb-over Crumbling wall", from: [4, 0, 0], to: [6, 0, 0], ticks: 1 };
+const key = (t) => `${t.menu}`;
+
+/** A stand-in SDK: the player walks freely on its side of the wall; clicking the wall crosses it. */
+function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 } } = {}) {
+  const me = { ...at };
+  let tick = 0;
+  const clicks = [];
+  const side = (x) => (x <= 4 ? "west" : "east");
+  const sdk = {
+    core: {},
+    tick: () => tick,
+    getPlayer: () => ({ ...me, running: false }),
+    getDialog: () => null,
+    getPrompt: () => null,
+    sendSetRun() {},
+    sendCloseModal() {},
+    sendWalk(x, y) {
+      clicks.push(`walk ${x},${y}`);
+      if (side(x) === side(me.x)) Object.assign(me, { x, y });
+    },
+    async waitForSettle() { tick += 1; return { result: "arrived" }; },
+    async waitForTicks(n = 1) { tick += n; },
+    async waitForCondition(predicate, ticks) {
+      for (let i = 0; i <= ticks; i++) {
+        const value = predicate(sdk);
+        if (value) return value;
+        tick += 1;
+      }
+      throw new Error(`Condition not met within ${ticks} ticks`);
+    },
+    // The floor walker: only on the player's own side of the wall.
+    findPath(x) {
+      return side(x) === side(me.x)
+        ? { result: "planned", waypoints: [{ x, y: 0, z: 0 }] }
+        : { result: "planned", waypoints: [{ x: side(me.x) === "west" ? 4 : 6, y: 0, z: 0 }] };
+    },
+    planTravel(x, y, z, { avoid = [] } = {}) {
+      if (needs) return { result: "needs-requirements", needs };
+      const line = (a, b) => Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => ({ x: a + Math.sign(b - a) * i, y: 0, z: 0 }));
+      if (side(x) === side(me.x)) return { result: "planned", legs: [{ kind: "walk", tiles: line(me.x, x) }] };
+      if (avoid.includes(key(WALL))) return { result: "no-route" };
+      return { result: "planned", legs: [
+        { kind: "walk", tiles: line(me.x, 4) },
+        { kind: "transport", transport: WALL, arrive: { x: 6, y: 0, z: 0 }, key: key(WALL) },
+        { kind: "walk", tiles: line(6, x) },
+      ] };
+    },
+    clickTransport(transport) {
+      clicks.push(transport.menu);
+      if (crossWorks && me.x === 4) me.x = 6;
+      return { kind: "object", name: "Crumbling wall", id: 1, x: 5, y: 0, option: "Climb-over" };
+    },
+  };
+  return { sdk, me, clicks };
+}
+
+test("a goal behind a wall is reached by the shortcut, clicked once, and the legs say so", async () => {
+  const { sdk, me, clicks } = world();
+  const result = await new PlayerActions(sdk).walkTo(8, 0, 0);
+  assert.equal(result.success, true, result.message);
+  assert.deepEqual([me.x, me.y], [8, 0]);
+  assert.equal(clicks.filter((c) => c === WALL.menu).length, 1);
+  assert.deepEqual(result.legs.map((leg) => leg.transport ?? "walk"), ["walk", WALL.menu, "walk"]);
+});
+
+test("a two-tile hop is not 'landed' before the click moves the player", async () => {
+  const { sdk, me, clicks } = world({ at: { x: 4, y: 0, z: 0 } });
+  // From x = 4 the landing tile (6) is two away, the arrival reach: the click must still happen.
+  const result = await new PlayerActions(sdk).walkTo(6, 0, 0);
+  assert.equal(result.success, true, result.message);
+  assert.equal(me.x, 6);
+  assert.ok(clicks.includes(WALL.menu));
+});
+
+test("a transport that does nothing is routed around, and with no other way the walk fails", async () => {
+  const { sdk, clicks } = world({ crossWorks: false });
+  const result = await new PlayerActions(sdk).walkTo(8, 0, 0, { timeoutTicks: 200 });
+  assert.equal(result.success, false);
+  assert.equal(result.reason, "cant_reach");
+  assert.ok(clicks.filter((c) => c === WALL.menu).length <= 2, "not clicked over and over");
+  assert.ok(result.legs.some((leg) => leg.failed), "the failed transport is in the legs");
+});
+
+test("a way only past unmet requirements is refused, naming them", async () => {
+  const needs = [{ menu: WALL.menu, unmet: ["Agility 5"] }];
+  const { sdk } = world({ needs });
+  const result = await new PlayerActions(sdk).walkTo(8, 0, 0, { z: 1 });
+  assert.equal(result.reason, "needs_requirements");
+  assert.match(result.message, /Agility 5/);
+  assert.deepEqual(result.needs, needs);
+});
+
+test("z must be a floor", async () => {
+  const { sdk } = world();
+  assert.equal((await new PlayerActions(sdk).walkTo(1, 0, 0, { z: 7 })).reason, "bad_args");
+});

@@ -1,0 +1,1479 @@
+{
+  "_comment": "Hand-maintained (BotScripts Living World): the background work methods a bot plays live through a BotScripts skilling routine (scripts/skilling/data/skilling-routines.json), by the method's product, and where. Methods not listed are played on paper only; their bots hang around a bank (bank skills) or are not brought into the game.",
+  "routines": {
+    "LOGS": {
+      "routine": "normal_trees",
+      "at": [
+        3184,
+        3231,
+        0
+      ]
+    },
+    "OAK_LOGS": {
+      "routine": "oak_trees",
+      "at": [
+        3167,
+        3419,
+        0
+      ]
+    },
+    "WILLOW_LOGS": {
+      "routine": "willow_trees",
+      "at": [
+        3087,
+        3235,
+        0
+      ]
+    },
+    "YEW_LOGS": {
+      "routine": "yew_trees",
+      "at": [
+        3087,
+        3476,
+        0
+      ]
+    },
+    "COPPER_ORE": {
+      "routine": "copper_tin_rocks",
+      "at": [
+        3287,
+        3364,
+        0
+      ]
+    },
+    "TIN_ORE": {
+      "routine": "copper_tin_rocks",
+      "at": [
+        3287,
+        3364,
+        0
+      ]
+    },
+    "IRON_ORE": {
+      "routine": "iron_rocks",
+      "at": [
+        3286,
+        3368,
+        0
+      ]
+    },
+    "COAL": {
+      "routine": "coal_rocks",
+      "at": [
+        3082,
+        3422,
+        0
+      ]
+    },
+    "MITHRIL_ORE": {
+      "routine": "mithril_rocks",
+      "at": [
+        3302,
+        3313,
+        0
+      ]
+    },
+    "RAW_SHRIMPS": {
+      "routine": "net_fishing",
+      "at": [
+        3087,
+        3228,
+        0
+      ]
+    },
+    "RAW_ANCHOVIES": {
+      "routine": "net_fishing",
+      "at": [
+        3087,
+        3228,
+        0
+      ]
+    },
+    "RAW_TROUT": {
+      "routine": "fly_fishing",
+      "at": [
+        3104,
+        3424,
+        0
+      ]
+    },
+    "RAW_SALMON": {
+      "routine": "fly_fishing",
+      "at": [
+        3104,
+        3424,
+        0
+      ]
+    },
+    "RAW_LOBSTER": {
+      "routine": "lobster_fishing",
+      "at": [
+        2837,
+        3432,
+        0
+      ]
+    },
+    "RAW_TUNA": {
+      "routine": "harpoon_fishing",
+      "at": [
+        2840,
+        3432,
+        0
+      ]
+    },
+    "RAW_SWORDFISH": {
+      "routine": "harpoon_fishing",
+      "at": [
+        2840,
+        3432,
+        0
+      ]
+    }
+  },
+  "bankSkills": [
+    "cooking",
+    "crafting",
+    "fletching",
+    "herblore",
+    "smithing",
+    "magic",
+    "prayer",
+    "firemaking"
+  ],
+  "pk": {
+    "at": [
+      3087,
+      3523,
+      0
+    ],
+    "script": "pvp_fighter"
+  },
+  "minigames": {
+    "_about": "Where a minigame job is played live: its lobby, where bots wait for a game (roam). A minigame not listed is played on paper, and its bot waits at a bank.",
+    "pest_control": {
+      "at": [
+        2657,
+        2639,
+        0
+      ],
+      "radius": 6,
+      "script": "pest_control"
+    },
+    "castle_wars": {
+      "at": [
+        2440,
+        3090,
+        0
+      ],
+      "radius": 5,
+      "script": "castle_wars"
+    },
+    "soul_wars": {
+      "at": [
+        2209,
+        2858,
+        0
+      ],
+      "radius": 5,
+      "script": "soul_wars"
+    },
+    "barbarian_assault": {
+      "at": [
+        2534,
+        3572,
+        0
+      ],
+      "radius": 5
+    },
+    "wintertodt": {
+      "at": [
+        1630,
+        3945,
+        0
+      ],
+      "radius": 6
+    },
+    "tempoross": {
+      "at": [
+        3137,
+        2842,
+        0
+      ],
+      "radius": 6
+    },
+    "last_man_standing": {
+      "at": [
+        3139,
+        3635,
+        0
+      ],
+      "radius": 6,
+      "script": "last_man_standing"
+    },
+    "mahogany_homes": {
+      "at": [
+        2989,
+        3366,
+        0
+      ],
+      "radius": 5,
+      "script": "mahogany_homes"
+    },
+    "sailing": {
+      "at": [
+        3069,
+        2987,
+        0
+      ],
+      "radius": 4,
+      "script": "sailing"
+    }
+  },
+  "combat": {
+    "at": [
+      3258,
+      3272,
+      0
+    ]
+  },
+  "make": {
+    "cooking": [
+      [
+        1,
+        "cook-anchovies-outside"
+      ],
+      [
+        1,
+        "cook-shrimp-outside"
+      ],
+      [
+        1,
+        "cooking-sardine"
+      ],
+      [
+        1,
+        "native-dough-bread-dough"
+      ],
+      [
+        1,
+        "native-dough-bread-dough-pot-of-flour-jug-of-water"
+      ],
+      [
+        1,
+        "native-dough-pastry-dough"
+      ],
+      [
+        1,
+        "native-dough-pastry-dough-pot-of-flour-jug-of-water"
+      ],
+      [
+        5,
+        "cooking-herring"
+      ],
+      [
+        10,
+        "cooking-mackerel"
+      ],
+      [
+        15,
+        "cook-trout"
+      ],
+      [
+        18,
+        "cooking-cod"
+      ],
+      [
+        20,
+        "cooking-pike"
+      ],
+      [
+        25,
+        "cook-salmon"
+      ],
+      [
+        30,
+        "cooking-tuna"
+      ],
+      [
+        35,
+        "native-dough-pizza-base"
+      ],
+      [
+        35,
+        "native-dough-pizza-base-pot-of-flour-jug-of-water"
+      ],
+      [
+        35,
+        "native-mixfood-incomplete-pizza"
+      ],
+      [
+        40,
+        "cooking-lobster"
+      ],
+      [
+        43,
+        "cooking-bass"
+      ],
+      [
+        45,
+        "cooking-swordfish"
+      ],
+      [
+        62,
+        "cook-monkfish"
+      ],
+      [
+        80,
+        "cooking-shark"
+      ],
+      [
+        84,
+        "cooking-anglerfish"
+      ]
+    ],
+    "firemaking": [
+      [
+        1,
+        "bonfire-logs"
+      ],
+      [
+        15,
+        "bonfire-oak-logs"
+      ],
+      [
+        30,
+        "bonfire-willow-logs"
+      ],
+      [
+        45,
+        "bonfire-maple-logs"
+      ],
+      [
+        60,
+        "bonfire-yew-logs"
+      ],
+      [
+        75,
+        "bonfire-magic-logs"
+      ],
+      [
+        120,
+        "burn-logs"
+      ],
+      [
+        120,
+        "burn-oaks"
+      ],
+      [
+        120,
+        "burn-willows"
+      ],
+      [
+        120,
+        "native-burn-magic-logs"
+      ],
+      [
+        120,
+        "native-burn-maple-logs"
+      ],
+      [
+        120,
+        "native-burn-yew-logs"
+      ]
+    ],
+    "fletching": [
+      [
+        1,
+        "fletch-headless"
+      ],
+      [
+        1,
+        "fletch-shafts"
+      ],
+      [
+        1,
+        "native-fletch-bronze-arrow"
+      ],
+      [
+        5,
+        "fletch-bow"
+      ],
+      [
+        5,
+        "native-fletch-shortbow"
+      ],
+      [
+        10,
+        "native-fletch-longbow"
+      ],
+      [
+        10,
+        "native-fletch-longbow-u"
+      ],
+      [
+        15,
+        "native-fletch-arrow-shaft"
+      ],
+      [
+        15,
+        "native-fletch-iron-arrow"
+      ],
+      [
+        20,
+        "fletch-oak-bow"
+      ],
+      [
+        20,
+        "native-fletch-oak-shortbow"
+      ],
+      [
+        25,
+        "native-fletch-oak-longbow"
+      ],
+      [
+        25,
+        "native-fletch-oak-longbow-u"
+      ],
+      [
+        30,
+        "native-fletch-arrow-shaft-willow-logs"
+      ],
+      [
+        30,
+        "native-fletch-steel-arrow"
+      ],
+      [
+        35,
+        "native-fletch-willow-shortbow"
+      ],
+      [
+        35,
+        "native-fletch-willow-shortbow-u"
+      ],
+      [
+        40,
+        "native-fletch-willow-longbow"
+      ],
+      [
+        40,
+        "native-fletch-willow-longbow-u"
+      ],
+      [
+        45,
+        "native-fletch-arrow-shaft-maple-logs"
+      ],
+      [
+        45,
+        "native-fletch-mithril-arrow"
+      ],
+      [
+        50,
+        "native-fletch-maple-shortbow"
+      ],
+      [
+        50,
+        "native-fletch-maple-shortbow-u"
+      ],
+      [
+        55,
+        "native-fletch-maple-longbow"
+      ],
+      [
+        55,
+        "native-fletch-maple-longbow-u"
+      ],
+      [
+        60,
+        "native-fletch-adamant-arrow"
+      ],
+      [
+        60,
+        "native-fletch-arrow-shaft-yew-logs"
+      ],
+      [
+        65,
+        "native-fletch-yew-shortbow"
+      ],
+      [
+        65,
+        "native-fletch-yew-shortbow-u"
+      ],
+      [
+        70,
+        "native-fletch-yew-longbow"
+      ],
+      [
+        70,
+        "native-fletch-yew-longbow-u"
+      ],
+      [
+        75,
+        "native-fletch-arrow-shaft-magic-logs"
+      ],
+      [
+        75,
+        "native-fletch-rune-arrow"
+      ],
+      [
+        80,
+        "native-fletch-magic-shortbow"
+      ],
+      [
+        80,
+        "native-fletch-magic-shortbow-u"
+      ],
+      [
+        85,
+        "native-fletch-magic-longbow"
+      ],
+      [
+        85,
+        "native-fletch-magic-longbow-u"
+      ]
+    ],
+    "prayer": [
+      [
+        1,
+        "bury-big-bones"
+      ],
+      [
+        1,
+        "bury-bones"
+      ],
+      [
+        1,
+        "native-bury-babydragon-bones"
+      ],
+      [
+        1,
+        "native-bury-bat-bones"
+      ],
+      [
+        1,
+        "native-bury-dragon-bones"
+      ],
+      [
+        1,
+        "native-bury-jogre-bones"
+      ],
+      [
+        1,
+        "native-bury-monkey-bones"
+      ],
+      [
+        1,
+        "native-bury-wolf-bones"
+      ],
+      [
+        1,
+        "native-scatter-abyssal-ashes"
+      ],
+      [
+        1,
+        "native-scatter-fiendish-ashes"
+      ],
+      [
+        1,
+        "native-scatter-infernal-ashes"
+      ],
+      [
+        1,
+        "native-scatter-malicious-ashes"
+      ],
+      [
+        1,
+        "native-scatter-vile-ashes"
+      ],
+      [
+        70,
+        "native-bury-superior-dragon-bones"
+      ]
+    ],
+    "smithing": [
+      [
+        1,
+        "smelt-bronze"
+      ],
+      [
+        1,
+        "smith-daggers"
+      ],
+      [
+        3,
+        "smith-bronze-helms"
+      ],
+      [
+        4,
+        "native-smith-bronze-nails"
+      ],
+      [
+        5,
+        "native-smith-bronze-arrowtips"
+      ],
+      [
+        5,
+        "native-smith-bronze-scimitar"
+      ],
+      [
+        7,
+        "native-smith-bronze-full-helm"
+      ],
+      [
+        11,
+        "native-smith-bronze-chainbody"
+      ],
+      [
+        12,
+        "native-smith-bronze-kiteshield"
+      ],
+      [
+        15,
+        "smelt-iron"
+      ],
+      [
+        15,
+        "smith-iron-daggers"
+      ],
+      [
+        16,
+        "native-smith-bronze-platelegs"
+      ],
+      [
+        18,
+        "native-smith-bronze-platebody"
+      ],
+      [
+        18,
+        "smith-iron-helms"
+      ],
+      [
+        19,
+        "native-smith-iron-nails"
+      ],
+      [
+        20,
+        "native-smelt-silver-bar"
+      ],
+      [
+        20,
+        "native-smith-iron-arrowtips"
+      ],
+      [
+        20,
+        "native-smith-iron-scimitar"
+      ],
+      [
+        22,
+        "native-smith-iron-full-helm"
+      ],
+      [
+        26,
+        "native-smith-iron-chainbody"
+      ],
+      [
+        27,
+        "native-smith-iron-kiteshield"
+      ],
+      [
+        30,
+        "smelt-steel"
+      ],
+      [
+        31,
+        "native-smith-iron-platelegs"
+      ],
+      [
+        33,
+        "native-smith-iron-platebody"
+      ],
+      [
+        33,
+        "native-smith-steel-med-helm"
+      ],
+      [
+        34,
+        "native-smith-steel-nails"
+      ],
+      [
+        35,
+        "native-smith-steel-arrowtips"
+      ],
+      [
+        35,
+        "native-smith-steel-scimitar"
+      ],
+      [
+        37,
+        "native-smith-steel-full-helm"
+      ],
+      [
+        40,
+        "native-smelt-gold-bar"
+      ],
+      [
+        41,
+        "native-smith-steel-chainbody"
+      ],
+      [
+        42,
+        "native-smith-steel-kiteshield"
+      ],
+      [
+        46,
+        "native-smith-steel-platelegs"
+      ],
+      [
+        48,
+        "native-smith-steel-platebody"
+      ],
+      [
+        50,
+        "native-smelt-mithril-bar"
+      ],
+      [
+        53,
+        "native-smith-mithril-med-helm"
+      ],
+      [
+        54,
+        "native-smith-mithril-nails"
+      ],
+      [
+        55,
+        "native-smith-mithril-arrowtips"
+      ],
+      [
+        55,
+        "native-smith-mithril-scimitar"
+      ],
+      [
+        57,
+        "native-smith-mithril-full-helm"
+      ],
+      [
+        61,
+        "native-smith-mithril-chainbody"
+      ],
+      [
+        62,
+        "native-smith-mithril-kiteshield"
+      ],
+      [
+        66,
+        "native-smith-mithril-platelegs"
+      ],
+      [
+        68,
+        "native-smith-mithril-platebody"
+      ],
+      [
+        70,
+        "native-smelt-adamantite-bar"
+      ],
+      [
+        73,
+        "native-smith-adamant-med-helm"
+      ],
+      [
+        75,
+        "native-smith-adamant-arrowtips"
+      ],
+      [
+        75,
+        "native-smith-adamant-scimitar"
+      ],
+      [
+        77,
+        "native-smith-adamant-full-helm"
+      ],
+      [
+        81,
+        "native-smith-adamant-chainbody"
+      ],
+      [
+        82,
+        "native-smith-adamant-kiteshield"
+      ],
+      [
+        85,
+        "native-smelt-runite-bar"
+      ],
+      [
+        86,
+        "native-smith-adamant-platelegs"
+      ],
+      [
+        88,
+        "native-smith-adamant-platebody"
+      ],
+      [
+        88,
+        "native-smith-rune-med-helm"
+      ],
+      [
+        89,
+        "native-smith-rune-nails"
+      ],
+      [
+        90,
+        "native-smith-rune-arrowtips"
+      ],
+      [
+        90,
+        "native-smith-rune-scimitar"
+      ],
+      [
+        92,
+        "native-smith-rune-full-helm"
+      ],
+      [
+        96,
+        "native-smith-rune-chainbody"
+      ],
+      [
+        97,
+        "native-smith-rune-kiteshield"
+      ],
+      [
+        99,
+        "native-smith-rune-platebody"
+      ],
+      [
+        99,
+        "native-smith-rune-platelegs"
+      ]
+    ],
+    "crafting": [
+      [
+        1,
+        "make-leather-gloves"
+      ],
+      [
+        1,
+        "native-glass-beer-glass"
+      ],
+      [
+        1,
+        "spin-wool"
+      ],
+      [
+        4,
+        "native-glass-candle-lantern"
+      ],
+      [
+        5,
+        "native-craft-gold-ring"
+      ],
+      [
+        6,
+        "native-craft-gold-necklace"
+      ],
+      [
+        7,
+        "native-craft-leather-boots"
+      ],
+      [
+        8,
+        "native-craft-gold-amulet-u"
+      ],
+      [
+        9,
+        "native-craft-leather-cowl"
+      ],
+      [
+        10,
+        "native-spin-bow-string"
+      ],
+      [
+        11,
+        "native-craft-leather-vambraces"
+      ],
+      [
+        12,
+        "native-glass-oil-lamp"
+      ],
+      [
+        12,
+        "native-spin-linen-yarn"
+      ],
+      [
+        14,
+        "native-craft-leather-body"
+      ],
+      [
+        16,
+        "native-craft-unstrung-symbol"
+      ],
+      [
+        18,
+        "native-craft-leather-chaps"
+      ],
+      [
+        20,
+        "native-craft-sapphire-ring"
+      ],
+      [
+        20,
+        "native-gem-sapphire"
+      ],
+      [
+        22,
+        "native-craft-sapphire-necklace"
+      ],
+      [
+        23,
+        "native-craft-tiara"
+      ],
+      [
+        24,
+        "native-craft-sapphire-amulet-u"
+      ],
+      [
+        27,
+        "native-craft-emerald-ring"
+      ],
+      [
+        27,
+        "native-gem-emerald"
+      ],
+      [
+        28,
+        "native-craft-hardleather-body"
+      ],
+      [
+        29,
+        "native-craft-emerald-necklace"
+      ],
+      [
+        30,
+        "native-craft-emerald-bracelet"
+      ],
+      [
+        31,
+        "native-craft-emerald-amulet-u"
+      ],
+      [
+        33,
+        "native-glass-vial"
+      ],
+      [
+        34,
+        "native-craft-ruby-ring"
+      ],
+      [
+        34,
+        "native-gem-ruby"
+      ],
+      [
+        40,
+        "native-craft-ruby-necklace"
+      ],
+      [
+        42,
+        "native-craft-ruby-bracelet"
+      ],
+      [
+        42,
+        "native-glass-fishbowl"
+      ],
+      [
+        43,
+        "native-craft-diamond-ring"
+      ],
+      [
+        43,
+        "native-gem-diamond"
+      ],
+      [
+        46,
+        "native-glass-orb"
+      ],
+      [
+        49,
+        "native-glass-lantern-lens"
+      ],
+      [
+        50,
+        "native-craft-ruby-amulet-u"
+      ],
+      [
+        56,
+        "native-craft-diamond-necklace"
+      ],
+      [
+        57,
+        "make-green-dhide-vambraces"
+      ],
+      [
+        58,
+        "native-craft-diamond-bracelet"
+      ],
+      [
+        60,
+        "make-green-dhide-chaps"
+      ],
+      [
+        63,
+        "make-green-dhide-body"
+      ],
+      [
+        66,
+        "make-blue-dhide-vambraces"
+      ],
+      [
+        68,
+        "make-blue-dhide-chaps"
+      ],
+      [
+        70,
+        "native-craft-diamond-amulet-u"
+      ],
+      [
+        71,
+        "make-blue-dhide-body"
+      ],
+      [
+        73,
+        "make-red-dhide-vambraces"
+      ],
+      [
+        75,
+        "make-red-dhide-chaps"
+      ],
+      [
+        77,
+        "make-red-dhide-body"
+      ],
+      [
+        79,
+        "make-black-dhide-vambraces"
+      ],
+      [
+        82,
+        "make-black-dhide-chaps"
+      ],
+      [
+        84,
+        "make-black-dhide-body"
+      ]
+    ]
+  },
+  "quests": [
+    "cooks_assistant",
+    "sheep_shearer",
+    "imp_catcher",
+    "dorics_quest",
+    "witchs_potion",
+    "rune_mysteries"
+  ],
+  "scripts": {
+    "_about": "Work methods played live by their own script, by method key: the script and its params, and where (`at`), or the NPC whose nearest spawns are the place (`npc`).",
+    "gnome-laps": {
+      "script": "agility",
+      "params": {
+        "course": "gnome"
+      },
+      "at": [
+        2474,
+        3436,
+        0
+      ]
+    },
+    "draynor-laps": {
+      "script": "agility",
+      "params": {
+        "course": "draynor"
+      },
+      "at": [
+        3103,
+        3279,
+        0
+      ]
+    },
+    "alkharid-laps": {
+      "script": "agility",
+      "params": {
+        "course": "alkharid"
+      },
+      "at": [
+        3273,
+        3195,
+        0
+      ]
+    },
+    "varrock-laps": {
+      "script": "agility",
+      "params": {
+        "course": "varrock"
+      },
+      "at": [
+        3221,
+        3414,
+        0
+      ]
+    },
+    "canifis-laps": {
+      "script": "agility",
+      "params": {
+        "course": "canifis"
+      },
+      "at": [
+        3507,
+        3488,
+        0
+      ]
+    },
+    "falador-laps": {
+      "script": "agility",
+      "params": {
+        "course": "falador"
+      },
+      "at": [
+        3036,
+        3341,
+        0
+      ]
+    },
+    "seers-laps": {
+      "script": "agility",
+      "params": {
+        "course": "seers"
+      },
+      "at": [
+        2729,
+        3488,
+        0
+      ]
+    },
+    "rellekka-laps": {
+      "script": "agility",
+      "params": {
+        "course": "rellekka"
+      },
+      "at": [
+        2625,
+        3677,
+        0
+      ]
+    },
+    "ardougne-laps": {
+      "script": "agility",
+      "params": {
+        "course": "ardougne"
+      },
+      "at": [
+        2673,
+        3298,
+        0
+      ]
+    },
+    "pocket-coins": {
+      "script": "thieving",
+      "params": {
+        "target": "Man"
+      },
+      "npc": "Man"
+    },
+    "pocket-farmers": {
+      "script": "thieving",
+      "params": {
+        "target": "Farmer"
+      },
+      "npc": "Farmer"
+    },
+    "pocket-master-farmers": {
+      "script": "thieving",
+      "params": {
+        "target": "Master Farmer"
+      },
+      "npc": "Master Farmer"
+    },
+    "money-gather-master-farmer-seeds": {
+      "script": "thieving",
+      "params": {
+        "target": "Master Farmer"
+      },
+      "npc": "Master Farmer"
+    },
+    "pocket-guards": {
+      "script": "thieving",
+      "params": {
+        "target": "Guard"
+      },
+      "npc": "Guard"
+    },
+    "pocket-ardougne-knights": {
+      "script": "thieving",
+      "params": {
+        "target": "Knight of Ardougne"
+      },
+      "npc": "Knight of Ardougne"
+    },
+    "money-pocket-paladin": {
+      "script": "thieving",
+      "params": {
+        "target": "Paladin"
+      },
+      "npc": "Paladin"
+    },
+    "stall-bakers": {
+      "script": "gather",
+      "params": {
+        "target": "Baker's stall",
+        "option": "Steal-from",
+        "whenFull": "drop",
+        "area": {
+          "x": 2667,
+          "y": 3310,
+          "z": 0
+        },
+        "radius": 8
+      },
+      "at": [
+        2667,
+        3310,
+        0
+      ]
+    },
+    "stall-silk": {
+      "script": "gather",
+      "params": {
+        "target": "Silk stall",
+        "option": "Steal-from",
+        "whenFull": "drop",
+        "area": {
+          "x": 2662,
+          "y": 3316,
+          "z": 0
+        },
+        "radius": 8
+      },
+      "at": [
+        2662,
+        3316,
+        0
+      ]
+    },
+    "stall-silver": {
+      "script": "gather",
+      "params": {
+        "target": "Silver stall",
+        "option": "Steal-from",
+        "whenFull": "drop",
+        "area": {
+          "x": 2658,
+          "y": 3314,
+          "z": 0
+        },
+        "radius": 8
+      },
+      "at": [
+        2658,
+        3314,
+        0
+      ]
+    },
+    "catch-swifts": {
+      "script": "hunter",
+      "params": {
+        "creature": "Crimson swift"
+      },
+      "npc": "Crimson swift"
+    },
+    "hunt-longtails": {
+      "script": "hunter",
+      "params": {
+        "creature": "Copper longtail"
+      },
+      "npc": "Copper longtail"
+    },
+    "hunt-twitches": {
+      "script": "hunter",
+      "params": {
+        "creature": "Cerulean twitch"
+      },
+      "npc": "Cerulean twitch"
+    },
+    "hunt-wagtails": {
+      "script": "hunter",
+      "params": {
+        "creature": "Tropical wagtail"
+      },
+      "npc": "Tropical wagtail"
+    },
+    "money-hunt-chinchompa": {
+      "script": "hunter",
+      "params": {
+        "creature": "Chinchompa"
+      },
+      "npc": "Chinchompa"
+    },
+    "hunt-chinchompas": {
+      "script": "hunter",
+      "params": {
+        "creature": "Carnivorous chinchompa"
+      },
+      "npc": "Carnivorous chinchompa"
+    },
+    "grow-potatoes": {
+      "script": "farming",
+      "params": {
+        "seed": "Potato seed",
+        "area": {
+          "x": 3055,
+          "y": 3307,
+          "z": 0
+        }
+      },
+      "at": [
+        3055,
+        3307,
+        0
+      ]
+    },
+    "harvest-potatoes": {
+      "script": "farming",
+      "params": {
+        "seed": "Potato seed",
+        "area": {
+          "x": 3055,
+          "y": 3307,
+          "z": 0
+        }
+      },
+      "at": [
+        3055,
+        3307,
+        0
+      ]
+    },
+    "grow-onions": {
+      "script": "farming",
+      "params": {
+        "seed": "Onion seed",
+        "area": {
+          "x": 3055,
+          "y": 3307,
+          "z": 0
+        }
+      },
+      "at": [
+        3055,
+        3307,
+        0
+      ]
+    },
+    "grow-cabbages": {
+      "script": "farming",
+      "params": {
+        "seed": "Cabbage seed",
+        "area": {
+          "x": 3055,
+          "y": 3307,
+          "z": 0
+        }
+      },
+      "at": [
+        3055,
+        3307,
+        0
+      ]
+    },
+    "grow-tomatoes": {
+      "script": "farming",
+      "params": {
+        "seed": "Tomato seed",
+        "area": {
+          "x": 3055,
+          "y": 3307,
+          "z": 0
+        }
+      },
+      "at": [
+        3055,
+        3307,
+        0
+      ]
+    },
+    "grow-sweetcorn": {
+      "script": "farming",
+      "params": {
+        "seed": "Sweetcorn seed",
+        "area": {
+          "x": 3055,
+          "y": 3307,
+          "z": 0
+        }
+      },
+      "at": [
+        3055,
+        3307,
+        0
+      ]
+    },
+    "grow-strawberries": {
+      "script": "farming",
+      "params": {
+        "seed": "Strawberry seed",
+        "area": {
+          "x": 3055,
+          "y": 3307,
+          "z": 0
+        }
+      },
+      "at": [
+        3055,
+        3307,
+        0
+      ]
+    },
+    "grow-watermelons": {
+      "script": "farming",
+      "params": {
+        "seed": "Watermelon seed",
+        "area": {
+          "x": 3055,
+          "y": 3307,
+          "z": 0
+        }
+      },
+      "at": [
+        3055,
+        3307,
+        0
+      ]
+    },
+    "grow-guam": {
+      "script": "farming",
+      "params": {
+        "seed": "Guam seed",
+        "area": {
+          "x": 3055,
+          "y": 3307,
+          "z": 0
+        }
+      },
+      "at": [
+        3055,
+        3307,
+        0
+      ]
+    },
+    "grow-ranarr": {
+      "script": "farming",
+      "params": {
+        "seed": "Ranarr seed",
+        "area": {
+          "x": 3055,
+          "y": 3307,
+          "z": 0
+        }
+      },
+      "at": [
+        3055,
+        3307,
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,377 @@
+// Run after `yarn build`: node --test tests/pvp-sdk-parity.test.cjs
+//
+// Parity harness for the PvP bots' effects (plugins/bots/bot-scripts/pvp/PvpEffects.BotScripts.js).
+// Each scenario is played twice from the same start, with the same random numbers: once with the
+// direct calls the PvP brain made before it clicked (`Direct` below, kept here as the reference),
+// once with the client clicks that replace them. The game state after the effect, and a few ticks
+// later, has to match, and so does the effect trace.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { test, before, after } = require("node:test");
+process.env.DISABLE_PLAYER_BOTS = "1";
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
+const { TaskManager } = require("../dist/game/task/TaskManager");
+const { PrayerHandler } = require("../dist/game/content/PrayerHandler");
+const { MagicSpellbook } = require("../dist/game/model/MagicSpellbook");
+const { CombatSpells } = require("../dist/game/content/combat/magic/CombatSpells");
+const { Equipment } = require("../dist/game/model/container/impl/Equipment");
+const { Inventory } = require("../dist/game/model/container/impl/Inventory");
+const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
+const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponInterfaceManager");
+const { RegionManager } = require("../dist/game/collision/RegionManager");
+const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+const Effects = require("../plugins/bots/bot-scripts/pvp/PvpEffects.BotScripts");
+const { asTurn, playerServer } = require("../plugins/player-sdk/Server.PlayerSdk");
+
+// The reference every click is held to: the PvP brain's effects as it made them before they
+// were clicks (the game's handlers, called directly), recording its own trace.
+const { directEffects } = require("./helpers/pvp-direct-effects.cjs");
+let directTrace = [];
+
+let core;
+let nextIndex = 1900;
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  PM.emitServerStartup({});
+  RegionManager.init();
+  RegionManager.loadMapFiles(AT.x, AT.y);
+});
+after(() => PM.emitServerShutdown({}));
+
+// Level 20 Wilderness, open ground north of the Edgeville ditch.
+const AT = { x: 3094, y: 3660 };
+const I = () => core.ItemIdentifiers;
+
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function fighter(name, dx = 0) {
+  const p = new Player(new BotPlayerSession(), new core.Location(AT.x + dx, AT.y, 0));
+  p.setUsername(`${name}${nextIndex}`);
+  p.setPlayerBot(true);
+  p.setAttribute("bot-skip-persistence", true);
+  for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.HITPOINTS, core.Skill.RANGED, core.Skill.PRAYER, core.Skill.MAGIC]) {
+    p.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
+  }
+  p.setHitpoints?.(99);
+  assert.equal(core.World.getPlayers().add(p), true);
+  for (let tick = 0; tick < 4 && p.isNeedsPlacement(); tick++) core.World.process();
+  p.needsPlacement = false;
+  p.setRegistered(true);
+  WeaponInterfaceManager.assign(p);
+  p.setArea(AreaManager.get(p.getLocation()));
+  const said = [];
+  const send = p.getPacketSender().sendMessage.bind(p.getPacketSender());
+  p.getPacketSender().sendMessage = (message, ...rest) => { said.push(message); return send(message, ...rest); };
+  p.said = said;
+  return p;
+}
+
+function cleanup(players) {
+  for (const p of players) {
+    TaskManager.cancelTasks(p.getIndex());
+    if (core.World.getPlayers().get(p.getIndex()) === p) core.World.getPlayers().remove(p);
+  }
+}
+
+const items = (container) => container.getItems().map((item) => (item && item.getId() > 0 ? `${item.getId()}x${item.getAmount()}` : "")).join(",");
+
+function snapshot(p, target) {
+  const combat = p.getCombat();
+  return {
+    tile: [p.getLocation().getX(), p.getLocation().getY()],
+    hitpoints: p.getHitpoints(),
+    prayer: p.getSkillManager().getCurrentLevel(core.Skill.PRAYER),
+    prayers: [...PrayerHandler.PROTECTION_PRAYERS, PrayerHandler.PIETY, PrayerHandler.PROTECT_ITEM, PrayerHandler.SMITE]
+      .filter((id) => PrayerHandler.isActivated(p, id)),
+    inventory: items(p.getInventory()),
+    equipment: items(p.getEquipment()),
+    combatTarget: combat.getTarget()?.getUsername?.()?.replace(/\d+$/, "") ?? null,
+    castSpell: combat.getCastSpell?.()?.spellId?.() ?? null,
+    autocast: combat.getAutocastSpell?.()?.spellId?.() ?? null,
+    special: [p.isSpecialActivated?.() === true, p.getSpecialPercentage?.() ?? null],
+    autoRetaliate: p.autoRetaliateReturn(),
+    running: p.isRunningReturn(),
+    said: p.said.slice(),
+    target: target ? { hitpoints: target.getHitpoints(), frozen: target.getTimers().has(core.TimerKey.FREEZE) } : null,
+  };
+}
+
+/** Plays `scenario` from a fresh start in one mode; returns the state after the effect and after `ticks`. */
+function play(mode, scenario, { ticks = 0, seed = 7 } = {}) {
+  // The same world each time: the same cycle (bots take turns on a stride keyed to it), no NPCs
+  // drawing random numbers, and the same random numbers.
+  const World = core.World;
+  World.processCycle = 1000;
+  const npcs = World.processNpcMechanics;
+  World.processNpcMechanics = () => {};
+  const realNow = Date.now;
+  let clock = 1_800_000_000_000;
+  Date.now = () => clock;
+  const process_ = World.process;
+  World.process = function (...args) { clock += 600; return process_.apply(this, args); };
+  const random = Math.random;
+  // Ambient world content (hunter traps, storms, catapults) draws on its own timers; the fight
+  // gets its own stream so both modes roll the same dice for the same swings.
+  const fight = seeded(seed);
+  const ambient = seeded(seed + 1);
+  const limit = Error.stackTraceLimit;
+  Error.stackTraceLimit = 200;
+  Math.random = () => (/content[\\/]combat|orderedPlayersForCycle|BarrowsEquipment|PvpEffects|pvp/i.test(new Error().stack) ? fight() : ambient());
+  const players = [];
+  nextIndex += 1;
+  try {
+    const bot = fighter("parity");
+    players.push(bot);
+    const target = scenario.target ? fighter("target", 1) : null;
+    if (target) players.push(target);
+    scenario.setup?.(bot, target);
+    directTrace = [];
+    const fx = mode === "direct" ? directEffects({}, directTrace) : Effects;
+    Effects.startTrace();
+    // The effects are the bot's own: they run as its turn (one script = one player's brain).
+    const returned = asTurn(playerServer(bot), () => scenario.act(bot, target, fx));
+    const clicked = Effects.stopTrace();
+    const trace = (mode === "direct" ? directTrace : clicked).map(({ player, ...rest }) => JSON.parse(JSON.stringify(rest).replace(/(player:[a-z]+)\d+/g, "$1")));
+    const now = snapshot(bot, target);
+    for (let i = 0; i < ticks; i++) core.World.process();
+    return { returned, trace, now, later: snapshot(bot, target) };
+  } finally {
+    Math.random = random;
+    Error.stackTraceLimit = limit;
+    Date.now = realNow;
+    World.process = process_;
+    World.processNpcMechanics = npcs;
+    cleanup(players);
+  }
+}
+
+function withoutDamage({ hitpoints, target, said, ...rest }) {
+  return { ...rest, said: said.filter((line) => !/\d+ damage|You eat|heal/i.test(line)), target: target && {} };
+}
+
+function assertParity(scenario, options) {
+  const direct = play("direct", scenario, options);
+  const sdk = play("sdk", scenario, options);
+  assert.deepEqual(sdk.trace, direct.trace, "the same decisions");
+  assert.deepEqual(sdk.returned, direct.returned, "the same result for the brain");
+  assert.deepEqual(sdk.now, direct.now, "the same state in the deciding tick");
+  // Hit rolls are not reproducible run to run even in one mode (direct against direct differs:
+  // the engine's turn order and timers draw on shared global state), so the later state is
+  // compared without damage: who fights whom, the spell, runes and gear used, prayers. (A freeze lands on the accuracy roll.)
+  assert.deepEqual(withoutDamage(sdk.later), withoutDamage(direct.later), "the same state ticks later");
+  return { direct, sdk };
+}
+
+test("prayers: on and off through the prayer buttons", () => {
+  const { sdk } = assertParity({
+    act(bot, target, fx) {
+      fx.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE);
+      fx.prayerOn(bot, PrayerHandler.PIETY);
+      fx.prayerOn(bot, PrayerHandler.PROTECT_ITEM);
+      fx.prayerOff(bot, PrayerHandler.PIETY);
+    },
+  }, { ticks: 3 });
+  assert.deepEqual(sdk.now.prayers, [PrayerHandler.PROTECT_FROM_MELEE, PrayerHandler.PROTECT_ITEM]);
+});
+
+test("eating and drinking: the first inventory option, read back in the same tick", () => {
+  const { sdk } = assertParity({
+    setup(bot) {
+      bot.getInventory().set(0, new core.Item(I().SHARK, 1));
+      bot.getInventory().set(1, new core.Item(I().SUPER_RESTORE_4_, 1));
+      bot.setHitpoints(40);
+      bot.getSkillManager().setCurrentLevels(core.Skill.PRAYER, 10, false);
+    },
+    act(bot, target, fx) {
+      return [
+        fx.itemAction(bot, I().SHARK, 0),
+        fx.itemAction(bot, I().SUPER_RESTORE_4_, 1),
+      ];
+    },
+  }, { ticks: 2 });
+  assert.equal(sdk.now.hitpoints, 60, "the shark healed 20");
+  assert.ok(sdk.now.prayer > 10, "the restore restored prayer");
+});
+
+test("weapon and ammunition switches through Wield", () => {
+  assertParity({
+    setup(bot) {
+      bot.getInventory().set(0, new core.Item(I().RUNE_SCIMITAR, 1));
+      bot.getInventory().set(1, new core.Item(I().MAGIC_SHORTBOW, 1));
+      bot.getInventory().set(2, new core.Item(I().RUNE_ARROW, 100));
+    },
+    act(bot, target, fx) {
+      fx.equip(bot, I().MAGIC_SHORTBOW, 1);
+      fx.equip(bot, I().RUNE_ARROW, 2);
+      fx.equip(bot, I().RUNE_SCIMITAR, 0);
+      return bot.getEquipment().get(Equipment.WEAPON_SLOT).getId();
+    },
+  });
+});
+
+test("Attack on a player, and the fight that follows", () => {
+  const { sdk } = assertParity({
+    target: true,
+    setup(bot) {
+      bot.getEquipment().setItem(Equipment.WEAPON_SLOT, new core.Item(I().RUNE_SCIMITAR, 1));
+      WeaponInterfaceManager.assign(bot);
+    },
+    act(bot, target, fx) {
+      fx.attack(bot, target);
+    },
+  }, { ticks: 6 });
+  assert.equal(sdk.now.combatTarget, "target");
+});
+
+test("Ice Barrage and Tele Block cast on a player", () => {
+  const barrage = assertParity({
+    target: true,
+    setup(bot) {
+      bot.setSpellbook(MagicSpellbook.ANCIENT);
+      bot.getInventory().set(0, new core.Item(I().WATER_RUNE, 100));
+      bot.getInventory().set(1, new core.Item(I().BLOOD_RUNE, 100));
+      bot.getInventory().set(2, new core.Item(I().DEATH_RUNE, 100));
+    },
+    act(bot, target, fx) {
+      fx.castOn(bot, target, CombatSpells.ICE_BARRAGE.getSpell?.() ?? CombatSpells.ICE_BARRAGE);
+    },
+  }, { ticks: 6 });
+  assert.notEqual(barrage.sdk.later.inventory, barrage.sdk.now.inventory, "the cast went off and used runes");
+  assertParity({
+    target: true,
+    setup(bot) {
+      bot.setSpellbook(MagicSpellbook.NORMAL);
+      bot.getInventory().set(0, new core.Item(I().LAW_RUNE, 100));
+      bot.getInventory().set(1, new core.Item(I().CHAOS_RUNE, 100));
+      bot.getInventory().set(2, new core.Item(I().DEATH_RUNE, 100));
+    },
+    act(bot, target, fx) {
+      fx.castOn(bot, target, CombatSpells.TELEBLOCK.getSpell?.() ?? CombatSpells.TELEBLOCK);
+    },
+  }, { ticks: 6 });
+});
+
+test("special attack through the spec bar", () => {
+  const { sdk } = assertParity({
+    setup(bot) {
+      bot.getEquipment().setItem(Equipment.WEAPON_SLOT, new core.Item(I().DRAGON_DAGGER_P_PLUS_PLUS_ ?? I().DRAGON_DAGGER, 1));
+      WeaponInterfaceManager.assign(bot);
+    },
+    act(bot, target, fx) {
+      return fx.specialAttack(bot);
+    },
+  });
+  assert.equal(sdk.returned, true, "the special attack is on");
+});
+
+test("autocast set through the combat tab's spell selector", () => {
+  const { sdk } = assertParity({
+    setup(bot) {
+      bot.setSpellbook(MagicSpellbook.ANCIENT);
+      bot.getEquipment().setItem(Equipment.WEAPON_SLOT, new core.Item(I().ANCIENT_STAFF, 1));
+      WeaponInterfaceManager.assign(bot);
+    },
+    act(bot, target, fx) {
+      fx.autocast(bot, CombatSpells.ICE_BARRAGE.getSpell?.() ?? CombatSpells.ICE_BARRAGE);
+    },
+  });
+  assert.ok(sdk.now.autocast != null, "autocasting Ice Barrage");
+  assertParity({
+    setup(bot) {
+      bot.setSpellbook(MagicSpellbook.ANCIENT);
+      bot.getEquipment().setItem(Equipment.WEAPON_SLOT, new core.Item(I().ANCIENT_STAFF, 1));
+      WeaponInterfaceManager.assign(bot);
+      asTurn(playerServer(bot), () => Effects.autocast(bot, CombatSpells.ICE_BARRAGE.getSpell?.() ?? CombatSpells.ICE_BARRAGE));
+    },
+    act(bot, target, fx) {
+      fx.autocast(bot, null);
+    },
+  });
+});
+
+test("a pvp_fighter bot clicks through its own SDK, at once", () => {
+  const bot = fighter("bound");
+  try {
+    const sent = [];
+    const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+    const sdk = new PlayerSDK({ core, username: bot.getUsername(), immediate: true, owner: bot });
+    const sendNow = sdk.sendNow.bind(sdk);
+    sdk.sendNow = (message) => { sent.push(message.type); return sendNow(message); };
+    Effects.bindSdk(bot, sdk);
+    assert.equal(Effects.boundSdk(bot), sdk);
+    Effects.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE);
+    assert.equal(PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE), true, "acted in the same tick");
+    assert.deepEqual(sent, ["widget_action"]);
+    Effects.unbindSdk(bot, { other: true });
+    assert.equal(Effects.boundSdk(bot), sdk, "another SDK cannot unbind it");
+    Effects.unbindSdk(bot, sdk);
+    assert.equal(Effects.boundSdk(bot), null);
+    // Unbound (a bot on any routine eating when hit): the click goes through the bot's own client
+    // (sdk.server.client), on its own turn.
+    asTurn(playerServer(bot), () => Effects.prayerOff(bot, PrayerHandler.PROTECT_FROM_MELEE));
+    // Outside any player's turn the engine only reads: acting throws.
+    assert.throws(() => Effects.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE), /one script = one player's brain/);
+    // And on another player's turn too: a script acts only on its own player.
+    const other = fighter("other", 1);
+    try {
+      assert.throws(() => asTurn(playerServer(other), () => Effects.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE)), /one script = one player's brain/);
+    } finally {
+      cleanup([other]);
+    }
+    assert.equal(PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE), false);
+    assert.deepEqual(sent, ["widget_action"], "not through the unbound SDK");
+  } finally {
+    cleanup([bot]);
+  }
+});
+
+test("auto retaliate and run settings", () => {
+  assertParity({
+    act(bot, target, fx) {
+      fx.setAutoRetaliate(bot, false);
+      fx.setRunning(bot, true);
+      fx.setAutoRetaliate(bot, true);
+      fx.setRunning(bot, false);
+    },
+  });
+});
+
+test("a PvP kit's style and free-to-play are read from its gear, and a hotspot draws kits in its band", () => {
+  const { listKits, kitIsF2p, kitStyle, kitCombatLevel, getKit } = require("../plugins/bots/bot-scripts/pvp/PvpKits.BotScripts");
+  const { buildPvpMetadata, getPvpProfile } = require("../plugins/bots/bot-scripts/pvp/PvpAssignment.BotScripts");
+  const { getWildernessHotspot } = require("../plugins/bots/bot-scripts/pvp/WildernessHotspotRegistry.BotScripts");
+  // The free-to-play kits are named so; reading it from the gear keeps members items out of them.
+  for (const kit of listKits()) assert.equal(kitIsF2p(kit), kit.id.startsWith("f2p_"), kit.id);
+  assert.equal(kitStyle(getKit("zerker_whip")), "melee");
+  assert.equal(kitStyle(getKit("karils_venge_ags")), "range");
+  assert.equal(kitStyle(getKit("ancients_hybrid")), "hybrid");
+  for (const id of ["edge_low", "edge_mid", "edge_mains", "varrock_ditch"]) {
+    const hotspot = getWildernessHotspot(id);
+    for (let i = 0; i < 40; i++) {
+      const metadata = buildPvpMetadata({ hotspotId: id });
+      const kit = getKit(metadata.kitId);
+      assert.equal(kitIsF2p(kit), hotspot.f2p, `${id}: ${kit.id}`);
+      assert.equal(metadata.preferredCombatStyle, kitStyle(kit));
+      const band = hotspot.combatLevelRange;
+      const level = kitCombatLevel(kit, getPvpProfile(metadata.profileId));
+      if (band) assert.ok(level >= band.min && level <= band.max, `${id}: ${kit.id} is level ${level}`);
+    }
+  }
+  assert.equal(buildPvpMetadata({ hotspotId: "edge_mid", style: "range" }).preferredCombatStyle, "range");
+});

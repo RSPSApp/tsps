@@ -1214,7 +1214,7 @@ module.exports = function registerDemonSlayerQuest(api) {
   }
 
   function handlePlayerProcess({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const tracked = demonEncounters.get(player);
     if (
       tracked?.weakened &&
@@ -1248,7 +1248,7 @@ module.exports = function registerDemonSlayerQuest(api) {
    * hidden from, and never aggressive to, anyone but its owner.
    */
   function ensureDelrith(player) {
-    if (!player || player.isPlayerBot?.() === true || quest.getStage(player) !== STAGE_SILVERLIGHT) return;
+    if (!player || quest.getStage(player) !== STAGE_SILVERLIGHT) return;
     if (delrithEscaped.has(player)) return;
     const tracked = demonEncounters.get(player);
     if (tracked?.summoning || tracked?.delrith || tracked?.weakened || tracked?.banished) return;
@@ -1482,7 +1482,7 @@ module.exports = function registerDemonSlayerQuest(api) {
   }
 
   function banishWeakenedDelrith({ player, npc }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const tracked = demonEncounters.get(player);
     if (!tracked || tracked.weakened !== npc) return;
     promptIncantation(player, npc, []);

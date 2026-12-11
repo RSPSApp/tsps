@@ -305,10 +305,10 @@ test("retired editor links open the Bots panel behind authentication", async (t)
     assert.equal((await request(port, { path })).status, 401);
     const result = await request(port, { path, headers: auth });
     assert.equal(result.status, 302);
-    assert.equal(result.headers.location, "/?view=bots");
+    assert.equal(result.headers.location, "/?view=bot-scripts");
   }
   const page = await request(port, { path: "/", headers: auth });
-  assert.match(page.text, /id="tab-bots" aria-controls="panel-bots"/);
+  assert.match(page.text, /id="tab-bot-scripts" aria-controls="panel-bot-scripts"/);
   assert.doesNotMatch(page.text, /id="bot-editor-link"/);
 });
 

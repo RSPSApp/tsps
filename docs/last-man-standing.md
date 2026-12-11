@@ -139,7 +139,7 @@ tradeable rewards requires a win. This clarifies the recorded line, which mislea
 ## Bots
 
 PvP bots fill a mode's waiting area while a real player waits for it (world config
-`LastManStanding:seedBots`, on by default). In the arena they fight on the PlayerBots PvP brain,
+`LastManStanding:seedBots`, on by default). In the arena they fight on the BotScripts PvP engine,
 pick the nearest free survivor, walk back into the safe zone when the fog has them, spend a key at
 once on its loot (and wear what fits), and never retreat. They log out when their game is over, and
 a game with only bots left ends. `LastManStanding:minPlayers` lowers the 24 (and Casual's 4) for

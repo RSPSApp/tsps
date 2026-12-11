@@ -417,13 +417,6 @@ assert.equal(
         impact(bot);
         assert.equal(defence, 70, "player Defence drains too");
         assert.ok(AccuracyFormulasDpsCalc.defenseMeleeRoll(bot, BonusManager.ATTACK_CRUSH) < before);
-        const { MaintainCombatBoostsActionNode } = require("../plugins/bots/behaviours/nodes/actions/MaintainCombatBoostsActionNode.PlayerBots");
-        const boosts = new MaintainCombatBoostsActionNode(new Map([[bot.getUsername(), { mode: "pvp", pvp: { profileId: "standard" } }]]));
-        boosts.tick({ player: bot });
-        assert.equal(defence, 70, "PvP maintenance cannot erase the drain mid-fight");
-        inCombat = false;
-        boosts.tick({ player: bot });
-        assert.equal(defence, 111, "PvP boosts still apply outside combat");
     } finally {
         World.getProcessCycle = originalCycle;
         NpcDefinition.forId = originalDefinition;

@@ -190,10 +190,10 @@ function location(request) {
   if (request?.player && !request.location) request.location = locationOf(request.player);
 }
 
-/** A death nothing else placed: the player's own point (bots keep their own respawn). */
+/** A death nothing else placed: the player's own point. */
 function respawn(event) {
   const { player } = event;
-  if (event.handled || !player || player.isPlayerBot?.() === true) return;
+  if (event.handled || !player) return;
   if (pointOf(player) === "lumbridge") return;
   player.moveTo(locationOf(player));
   event.handled = true;

@@ -1,0 +1,1368 @@
+"use strict";
+
+const { track, takeMessages, takeClient, describe } = require("./ClientView.PlayerSdk");
+const { scene, players } = require("./Scene.PlayerSdk");
+const Messages = require("./Messages.PlayerSdk");
+const { planRoute } = require("./LongRoutePlanner.PlayerSdk");
+const Travel = require("./Travel.PlayerSdk");
+const { combatSpellObject, gameData } = require("./Data.PlayerSdk");
+
+// One travel planner per core: it caches which map squares exist.
+const travels = new WeakMap();
+const travelFor = (core) => {
+  if (!travels.has(core)) travels.set(core, Travel.createTravel(core));
+  return travels.get(core);
+};
+
+// The player SDK's low layer, shaped like rs-sdk's PlayerSDK: state reads limited to what this
+// player's client is shown, single clicks sent as the client messages a real client sends, and
+// waits counted in game ticks. Reads are synchronous; only waits return promises. A successful
+// send* means the click was queued for the player's next turn, not that it had its effect.
+
+const DEFAULT_RADIUS = 15;
+const MAX_SCAN_RADIUS = 64;
+const DEFAULT_WAIT_TICKS = 50;
+const MAX_WAIT_TICKS = 6000;
+
+/** Thrown out of a wait when the execution running this SDK was stopped (superseded, cancelled, timed out). */
+class ExecutionStopped extends Error {
+  constructor(kind, message) {
+    super(message);
+    this.name = "ExecutionStopped";
+    this.kind = kind;
+  }
+}
+
+/** A RegExp from any realm (code from execute_code runs in its own vm context). */
+const isRegExp = (value) => Object.prototype.toString.call(value) === "[object RegExp]";
+
+/** A string matches case-insensitively anywhere in the name (as in rs-sdk); a RegExp as written. */
+function toRegex(pattern) {
+  if (isRegExp(pattern)) return new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ""));
+  if (typeof pattern === "string") return new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+  throw new TypeError(
+    `name pattern must be a string or RegExp, got ${pattern === null ? "null" : typeof pattern} (${String(pattern)}). `
+    + "To look up by id, filter a get*() list by .id, e.g. sdk.getNearbyLocs().find((l) => l.id === 1234)",
+  );
+}
+
+/** rs-sdk's choice among name matches: the shortest name wins, then the nearest. */
+function pickByName(list, pattern, accept = () => true) {
+  const regex = toRegex(pattern);
+  let best = null;
+  for (const entry of list) {
+    if (!entry?.name || !regex.test(entry.name) || !accept(entry)) continue;
+    if (!best || entry.name.length < best.name.length
+      || (entry.name.length === best.name.length && (entry.distance ?? 0) < (best.distance ?? 0))) best = entry;
+  }
+  return best;
+}
+
+const hasOption = (entry, option) => !option
+  || (entry.options ?? []).some((label) => (isRegExp(option) ? toRegex(option).test(label) : String(label).toLowerCase() === String(option).toLowerCase()));
+
+class PlayerSDK {
+  /** Test hook: () => Promise resolved after the next world tick. Unset in a running server. */
+  static nextTick = null;
+
+  /**
+   * @param {object} options
+   * @param {object} options.core the plugin core API (`api.core`)
+   * @param {string} options.username the player this SDK drives
+   * @param {object} [options.execution] set by a runner: `{ signal, gate }` stops or holds waits
+   * @param {Function} [options.emit] the plugin api's emitCustomEvent, for reads other plugins answer
+   * @param {boolean} [options.immediate] every click acts at once, inside the caller's tick (sendNow)
+   * @param {object} [options.owner] the player itself, for a server bot's own client (sdk.server.client)
+   * @param {boolean|"any"} [options.allowServer] grants sdk.server: true for the bot-script runtime
+   *   (server bots only), "any" for code the agent MCP runs (execute_code, run_script: any player);
+   *   never the MCP's player tools, a client or a sandbox
+   */
+  constructor({ core, username, execution = null, emit = null, immediate = false, owner = null, allowServer = false }) {
+    this.core = core;
+    this.allowServer = allowServer;
+    this.owner = owner;
+    this.emit = emit;
+    this.username = username;
+    this.execution = execution;
+    // A script that runs inside the bot's turn (a tick script deployed as a routine, such as PvP)
+    // reads the result of a click in the same tick: its clicks act at once rather than queue.
+    this.immediate = immediate;
+    this.sent = 0;
+    this.lastSentTick = -1;
+    this.blockedDoors = new Map();
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // The player
+  // ---------------------------------------------------------------------------------------
+
+  /** The live player object (for the runtime and the MCP; scripts read state through the SDK). */
+  player() {
+    const p = this.owner ?? this.core.World.getPlayerByName(this.username);
+    if (!p) throw new Error(`${this.username} is not online`);
+    track(p, this.core.World);
+    return p;
+  }
+
+  /** Static game data a client also has: items, spells, prayers, slots (sdk.data, Data.PlayerSdk). */
+  get data() {
+    return gameData();
+  }
+
+  /**
+   * Bot-only: server facts and actions (sdk.server, Server.PlayerSdk), for a server bot's script
+   * and for code the agent MCP runs. A player's own client has none: what it knows is what the
+   * client shows.
+   */
+  get server() {
+    if (!this.botServer) {
+      if (!this.allowServer) throw new Error("sdk.server is for bot scripts; this SDK has only what a client has");
+      const { BotServer } = require("./Server.PlayerSdk");
+      // A script's server acts only on its own player; the agent MCP's on anyone.
+      this.botServer = new BotServer(this.core, this.username, this.owner, { actor: this.allowServer === "any" ? "any" : "self" });
+    }
+    return this.botServer;
+  }
+
+  /**
+   * Never here: sdk.plan (deploying, arming, triggers, the waiting-player prompt, setting players up)
+   * belongs to plans, their triggers and the admin tools (player-sdk/plan/Plan.PlayerSdk). A script
+   * is one player's brain: what it does goes in the script, who runs it where and when in a plan.
+   */
+  get plan() {
+    throw new Error("sdk.plan is not for scripts: a script plays one player; deploying, arming, triggers and player setup belong in a plan (docs/agents/bot-deployment.md)");
+  }
+
+  /** Whether the player is online. */
+  isOnline() {
+    if (this.owner) return this.owner.isRegistered?.() === true;
+    return !!this.core.World.getPlayerByName(this.username);
+  }
+
+  /** The game tick now (the world's process cycle). */
+  tick() {
+    return this.core.World.getProcessCycle();
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // State reads
+  // ---------------------------------------------------------------------------------------
+
+  /**
+   * The whole client view in one object, as rs-sdk's getState(). Builds every part, so call the
+   * targeted reads (getInventory, findNearbyNpc, ...) in loops that run every tick.
+   */
+  getState({ radius = DEFAULT_RADIUS } = {}) {
+    const p = this.player();
+    const near = scene(this.core, p, radius);
+    const view = track(p, this.core.World);
+    return {
+      tick: this.tick(),
+      inGame: true,
+      player: this.getPlayer(),
+      skills: this.getSkills(),
+      inventory: this.getInventory(),
+      equipment: this.getEquipment(),
+      nearbyNpcs: this.#withDistance(p, near.npcs),
+      nearbyPlayers: this.#withDistance(p, near.players),
+      nearbyLocs: this.#withDistance(p, near.objects),
+      groundItems: this.#withDistance(p, near.groundItems),
+      worldEntities: this.getWorldEntities(),
+      gameMessages: this.getChat({ types: ["game", "typed"], limit: 50 }),
+      dialog: this.getDialog(),
+      interfaces: this.getInterfaces(),
+      prompt: view.prompt,
+      creationMenu: view.creationMenu,
+      shop: this.getShop(),
+      bank: { isOpen: this.isBankOpen(), items: this.isBankOpen() ? this.getBankItems() : [] },
+      trade: this.getTradeState(),
+      combatStyle: this.getCombatStyle(),
+      prayers: this.getPrayerState(),
+      hintArrow: view.hint,
+      projectiles: this.getProjectiles(),
+      graphics: this.getGraphics(),
+      specialEnergy: this.getPlayer().specialEnergy,
+      specialActive: this.getPlayer().specialActive,
+      isSkulled: this.getPlayer().skulled,
+      autoRetaliateEnabled: this.getPlayer().autoRetaliate,
+      opFeedback: { sent: this.sent, lastSentTick: this.lastSentTick },
+    };
+  }
+
+  /** The state is read live from the server, so it is never stale: always 0 ticks old. */
+  getStateAge() {
+    return 0;
+  }
+
+  /** When the state was read: it is read live, so now (ms since epoch), as rs-sdk's. */
+  getStateReceivedAt() {
+    return Date.now();
+  }
+
+  // rs-sdk's connection checks. There is no connection here: the SDK runs inside the server, so
+  // "connected" means the player is logged in.
+
+  /** Whether the player is logged in. */
+  isConnected() {
+    return this.isOnline();
+  }
+
+  /** Whether the player is logged in (rs-sdk: the gateway accepted the credentials). */
+  isAuthenticated() {
+    return this.isOnline();
+  }
+
+  /** "connected" while the player is logged in, "disconnected" after. */
+  getConnectionState() {
+    return this.isOnline() ? "connected" : "disconnected";
+  }
+
+  /** The state once the player is in the game: at once, as there is nothing to load. */
+  async waitForReady() {
+    await this.checkpoint();
+    return this.getState();
+  }
+
+  /** The state after the next game tick. */
+  async waitForStateUpdate() {
+    await this.waitForTicks(1);
+    return this.getState();
+  }
+
+  /** Wait `ticks` game ticks; rs-sdk's form of waitForTicks. */
+  async sendWait(ticks = 1) {
+    await this.waitForTicks(ticks);
+    return { success: true, message: `Waited ${ticks} ticks` };
+  }
+
+  /** This player: position, hitpoints, run, prayer points, combat flags, what they are busy with. */
+  getPlayer() {
+    const p = this.player();
+    const { Skill } = this.core;
+    const at = p.getLocation();
+    const combat = p.getCombat?.();
+    const skills = p.getSkillManager();
+    return {
+      name: p.getDisplayName?.() ?? p.getUsername(), index: p.getIndex(),
+      x: at.getX(), y: at.getY(), z: at.getZ(),
+      hitpoints: p.getHitpoints(), maxHitpoints: skills.getMaxLevel(Skill.HITPOINTS),
+      prayerPoints: skills.getCurrentLevel(Skill.PRAYER), maxPrayerPoints: skills.getMaxLevel(Skill.PRAYER),
+      combatLevel: skills.getCombatLevel?.() ?? 0,
+      runEnergy: p.getRunEnergy(), running: p.isRunningReturn?.() === true, weightKg: p.getWeightKg?.() ?? 0,
+      specialEnergy: p.getSpecialPercentage?.() ?? null, specialActive: p.isSpecialActivated?.() === true,
+      skulled: p.isSkulled?.() === true, autoRetaliate: p.autoRetaliateReturn?.() === true,
+      inCombat: !!(combat?.getTarget?.() || combat?.getAttacker?.()),
+      targetIndex: combat?.getTarget?.()?.getIndex?.() ?? -1,
+      attackerIndex: combat?.getAttacker?.()?.getIndex?.() ?? -1,
+      animation: p.getAnimation?.()?.getId?.() ?? null,
+      area: this.#area(p),
+      busy: this.#activity(p),
+      open: this.#waitingOn(p),
+      movementBlocked: p.getMovementQueue?.()?.isMovementBlocked?.() === true,
+    };
+  }
+
+  /** Every skill: level, base level and experience. */
+  getSkills() {
+    const p = this.player();
+    const skills = p.getSkillManager();
+    return this.core.Skill.values().map((skill) => ({
+      name: skill.getName(), level: skills.getCurrentLevel(skill), baseLevel: skills.getMaxLevel(skill), experience: skills.getExperience(skill),
+    }));
+  }
+
+  /** One skill by name (case-insensitive), or null. */
+  getSkill(name) {
+    return this.getSkills().find((skill) => skill.name.toLowerCase() === String(name).toLowerCase()) ?? null;
+  }
+
+  /** One skill's experience. */
+  getSkillXp(name) {
+    return this.getSkill(name)?.experience ?? null;
+  }
+
+  /** The inventory: occupied slots with id, name, amount and options. */
+  getInventory() {
+    return this.#items(this.player().getInventory());
+  }
+
+  /** The item in an inventory slot, or null. */
+  getInventoryItem(slot) {
+    return this.getInventory().find((item) => item.slot === slot) ?? null;
+  }
+
+  /** The first inventory slot matching a name or pattern, or null. */
+  findInventoryItem(pattern) {
+    const regex = toRegex(pattern);
+    return this.getInventory().find((item) => regex.test(item.name)) ?? null;
+  }
+
+  /** Total amount of matching items across every inventory slot. */
+  countInventoryItems(pattern) {
+    const regex = toRegex(pattern);
+    return this.getInventory().filter((item) => regex.test(item.name)).reduce((sum, item) => sum + item.count, 0);
+  }
+
+  /** What the player wears, by slot. */
+  getEquipment() {
+    return this.#items(this.player().getEquipment());
+  }
+
+  /** The item worn in a slot, or null. */
+  getEquipmentItem(slot) {
+    return this.getEquipment().find((item) => item.slot === slot) ?? null;
+  }
+
+  /** The worn item matching a name or pattern, or null. */
+  findEquipmentItem(pattern) {
+    const regex = toRegex(pattern);
+    return this.getEquipment().find((item) => regex.test(item.name)) ?? null;
+  }
+
+  /** Whether the bank is open. */
+  isBankOpen() {
+    return this.core.Bank.isOpen(this.player());
+  }
+
+  /** The open bank's items in display order; `slot` is what bank clicks use. Empty when closed. */
+  getBankItems() {
+    const p = this.player();
+    const { Bank } = this.core;
+    if (!Bank.isOpen(p)) return [];
+    return Bank.layout(p).map(({ item, tab }, slot) => ({
+      slot, tab, id: item.getId(), displayId: Bank.displayItemId(item), name: item.getId() >= 0 ? Messages.itemName(this.core, item.getId()) : "",
+      count: item.getAmount(),
+    })).filter((item) => item.id >= 0 && item.count > 0);
+  }
+
+  /** The item in a bank slot, or null. */
+  getBankItem(slot) {
+    return this.getBankItems().find((item) => item.slot === slot) ?? null;
+  }
+
+  /** The first bank slot matching a name or pattern, or null. */
+  findBankItem(pattern) {
+    const regex = toRegex(pattern);
+    return this.getBankItems().find((item) => regex.test(item.name)) ?? null;
+  }
+
+  /** The open shop: name, currency and stock (slot, name, count, price), or null. */
+  getShop() {
+    const shop = this.core.ShopManager.getOpenShop(this.player());
+    if (!shop) return null;
+    return {
+      name: shop.name, currency: shop.currency,
+      items: shop.stock.map((entry, slot) => ({ slot, id: entry.itemId, name: Messages.itemName(this.core, entry.itemId), count: entry.amount, price: entry.price })),
+    };
+  }
+
+  /** NPCs the player can see within `radius` tiles: index, id, name, position, options, health. */
+  getNearbyNpcs({ radius = DEFAULT_RADIUS } = {}) {
+    const p = this.player();
+    return this.#withDistance(p, scene(this.core, p, radius).npcs);
+  }
+
+  /** The visible NPC with this index, or null. */
+  getNearbyNpc(index) {
+    return this.getNearbyNpcs({ radius: MAX_SCAN_RADIUS }).find((npc) => npc.index === index) ?? null;
+  }
+
+  /** The best name match (shortest name, then nearest); `option` keeps only NPCs offering it. */
+  findNearbyNpc(pattern, { radius = DEFAULT_RADIUS, option } = {}) {
+    return pickByName(this.getNearbyNpcs({ radius }), pattern, (npc) => hasOption(npc, option));
+  }
+
+  /** Other players the player can see within `radius` tiles. */
+  getNearbyPlayers({ radius = DEFAULT_RADIUS } = {}) {
+    const p = this.player();
+    return this.#withDistance(p, players(this.core, p, radius));
+  }
+
+  /** The nearest visible player matching a name or pattern, or null. */
+  findNearbyPlayer(pattern, { radius = DEFAULT_RADIUS } = {}) {
+    return pickByName(this.getNearbyPlayers({ radius }), pattern);
+  }
+
+  /** Map objects with options within `radius` tiles: id, name, position, options. */
+  getNearbyLocs({ radius = DEFAULT_RADIUS } = {}) {
+    const p = this.player();
+    return this.#withDistance(p, scene(this.core, p, radius).objects);
+  }
+
+  /** The map object with this id on this tile, or null. */
+  getNearbyLoc(x, y, id) {
+    return this.getNearbyLocs({ radius: MAX_SCAN_RADIUS }).find((loc) => loc.x === x && loc.y === y && (id === undefined || loc.id === id)) ?? null;
+  }
+
+  /** A loc by name; `withOption` (rs-sdk's name) or `option` keeps only locs offering it. */
+  findNearbyLoc(pattern, { radius = DEFAULT_RADIUS, withOption, option } = {}) {
+    return pickByName(this.getNearbyLocs({ radius }), pattern, (loc) => hasOption(loc, withOption ?? option));
+  }
+
+  /** Items on the ground within `radius` tiles that this player can see. */
+  getGroundItems({ radius = DEFAULT_RADIUS } = {}) {
+    const p = this.player();
+    return this.#withDistance(p, scene(this.core, p, radius).groundItems.map((item) => ({ ...item, count: item.amount })));
+  }
+
+  /** The nearest ground item matching a name or pattern, or null. */
+  findGroundItem(pattern, { radius = DEFAULT_RADIUS } = {}) {
+    return pickByName(this.getGroundItems({ radius }), pattern);
+  }
+
+  /** rs-sdk's wider scans: the same reads with a larger radius (at most 64 tiles). */
+  scanNearbyLocs(radius = 32) {
+    return Promise.resolve(this.getNearbyLocs({ radius: Math.min(radius, MAX_SCAN_RADIUS) }));
+  }
+
+  /** Ground items within a wider radius than getGroundItems' default. */
+  scanGroundItems(radius = 32) {
+    return Promise.resolve(this.getGroundItems({ radius: Math.min(radius, MAX_SCAN_RADIUS) }));
+  }
+
+  /** The nearest map object matching a name or pattern within a wider radius. */
+  scanFindNearbyLoc(pattern, radius = 32) {
+    return Promise.resolve(this.findNearbyLoc(pattern, { radius: Math.min(radius, MAX_SCAN_RADIUS) }));
+  }
+
+  /** The nearest ground item matching a name or pattern within a wider radius. */
+  scanFindGroundItem(pattern, radius = 32) {
+    return Promise.resolve(this.findGroundItem(pattern, { radius: Math.min(radius, MAX_SCAN_RADIUS) }));
+  }
+
+  /** Boats and other world entities the client draws. */
+  getWorldEntities() {
+    const p = this.player();
+    const { BoatManager, BOAT_VIEW_DISTANCE } = this.core;
+    if (!BoatManager) return [];
+    const root = BoatManager.rootLocation(p);
+    const aboard = BoatManager.getBoatAboard(p);
+    const distance = (boat) => Math.max(Math.abs(boat.tileX - root.getX()), Math.abs(boat.tileY - root.getY()));
+    return BoatManager.all()
+      .filter((boat) => boat === aboard
+        || (boat.level === root.getZ() && distance(boat) <= BOAT_VIEW_DISTANCE && BoatManager.canSeeBoat(p, boat)))
+      .sort((a, b) => (a === aboard ? -1 : b === aboard ? 1 : distance(a) - distance(b)))
+      .map((boat) => ({
+        entityIndex: boat.entityIndex, configId: boat.configId, x: boat.tileX, y: boat.tileY, z: boat.level,
+        sizeX: boat.sizeX, sizeZ: boat.sizeZ, fineX: boat.fineX, fineY: boat.fineY, angle: boat.angle,
+        heading: boat.heading, moveMode: boat.moveMode, aboard: boat === aboard, owner: boat.ownerPlayerId === p.getIndex(),
+      }));
+  }
+
+  /** The open chatbox dialogue: kind, speaker, text and options, or null. */
+  getDialog() {
+    return readDialogue(this.core, this.player());
+  }
+
+  /** The open input prompt (`{ kind: "amount" | "text", title }`) or null. */
+  getPrompt() {
+    return track(this.player(), this.core.World).prompt;
+  }
+
+  /** The open production (make-X) menu: `{ title, items: [{ index, id, name }] }`, or null. */
+  getCreationMenu() {
+    const menu = this.player().getCreationMenu?.();
+    if (!menu || !this.isInterfaceOpen(270)) return null;
+    const labels = menu.getOptions?.()?.labels ?? [];
+    return {
+      title: menu.getTitle?.() ?? "",
+      items: menu.getItems().map((id, index) => ({ index, id, name: labels[index] ?? Messages.itemName(this.core, id) })),
+    };
+  }
+
+  /** What the trade screens show: state, partner, both offers. */
+  getTradeState() {
+    const p = this.player();
+    const trading = p.getTrading?.();
+    const { TradeState } = this.core;
+    const state = trading?.getState?.() ?? 0;
+    const partner = trading?.getInteract?.() ?? null;
+    const offer = (container) => this.#items(container ?? { getItems: () => [] });
+    return {
+      state: TradeState?.[state] ?? state,
+      isOpen: state >= (TradeState?.TRADE_SCREEN ?? 2),
+      partner: partner ? partner.getDisplayName?.() ?? partner.getUsername() : null,
+      myOffer: partner ? offer(trading.getContainer()) : [],
+      theirOffer: partner ? offer(partner.getTrading?.()?.getContainer?.()) : [],
+    };
+  }
+
+  /** The selected attack style: its combat-tab button (slot) and fight type name. */
+  getCombatStyle() {
+    const p = this.player();
+    const fightType = p.getFightType?.();
+    const name = Object.entries(this.core.FightType ?? {}).find(([, value]) => value === fightType)?.[0] ?? null;
+    return { slot: fightType?.getChildId?.() ?? null, name };
+  }
+
+  /** Prayer points and the prayers switched on, by name. */
+  getPrayerState() {
+    const p = this.player();
+    return {
+      points: p.getSkillManager().getCurrentLevel(this.core.Skill.PRAYER),
+      active: this.getActivePrayers(),
+      quickPrayers: track(p, this.core.World).quickPrayers,
+    };
+  }
+
+  /** The names of the prayers that are on. */
+  getActivePrayers() {
+    const active = this.player().getPrayerActive?.() ?? [];
+    return prayerNames(this.core).filter(({ id }) => active[id]).map(({ name }) => name);
+  }
+
+  /** Whether a prayer (name or id) is on. */
+  isPrayerActive(prayer) {
+    return !!this.player().getPrayerActive?.()?.[Messages.prayerId(this.core, prayer)];
+  }
+
+  /** Every interface mounted right now: `{ groupId, target, type }`, target as "group:child". */
+  getInterfaces() {
+    const sender = this.player().getPacketSender();
+    return (sender.getOpenSubInterfaces?.() ?? []).map(({ targetUid, groupId, type }) => ({
+      groupId, target: `${targetUid >>> 16}:${targetUid & 0xffff}`, targetUid, type,
+    }));
+  }
+
+  /** Whether an interface group is open. */
+  isInterfaceOpen(groupId) {
+    return this.player().getPacketSender().isSubInterfaceOpen(groupId);
+  }
+
+  /** The last text sent to a widget (packed group << 16 | child), or null. */
+  getWidgetText(widgetId) {
+    return this.player().getFrameUpdater?.()?.interfaceTextMap?.get(widgetId)?.currentState ?? null;
+  }
+
+  /** Items shown in a widget (a reward chest, a party list, a shop) or in a numbered inventory. */
+  getWidgetItems(widgetIdOrInventoryId) {
+    const view = track(this.player(), this.core.World);
+    const items = view.widgetItems.get(widgetIdOrInventoryId) ?? view.inventories.get(widgetIdOrInventoryId)?.items ?? [];
+    return items.map((item) => ({ ...item, name: Messages.itemName(this.core, item.id) }));
+  }
+
+  /** Whether a widget (group << 16 | child) is hidden. */
+  isWidgetHidden(widgetId) {
+    return track(this.player(), this.core.World).hidden.get(widgetId) === true;
+  }
+
+  /** A varp's value, as the client was told it. */
+  getVarp(id) {
+    return this.player().getPacketSender().getVarp(id);
+  }
+
+  /** A varbit's value, as the client was told it. */
+  getVarbit(id) {
+    return this.player().getPacketSender().getVarbit(id);
+  }
+
+  /**
+   * The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's
+   * template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.
+   */
+  getTemplateTile(x = this.player().getLocation().getX(), y = this.player().getLocation().getY(), z = this.player().getLocation().getZ()) {
+    const area = this.player().getPrivateArea?.() ?? null;
+    if (!area?.usesTemplateMap?.() || typeof area.getChunk !== "function") return { x, y, z };
+    const localX = x - area.getBaseX();
+    const localY = y - area.getBaseY();
+    const chunk = area.getChunk(z, Math.floor(localX / 8), Math.floor(localY / 8));
+    if (!chunk || (chunk.rotation ?? 0) !== 0) return null;
+    return { x: chunk.sourceChunkX * 8 + (localX & 7), y: chunk.sourceChunkY * 8 + (localY & 7), z: chunk.sourcePlane ?? z };
+  }
+
+  /** The tile of the player's instance that copies a map tile (getTemplateTile's other way), or null. */
+  getInstanceTile(x, y, z = 0) {
+    const area = this.player().getPrivateArea?.() ?? null;
+    if (!area?.usesTemplateMap?.() || typeof area.getChunk !== "function") return { x, y, z };
+    const width = area.widthChunks ?? 0;
+    const height = area.heightChunks ?? 0;
+    for (let plane = 0; plane < 4; plane++) {
+      for (let cx = 0; cx < width; cx++) {
+        for (let cy = 0; cy < height; cy++) {
+          const chunk = area.getChunk(plane, cx, cy);
+          if (!chunk || (chunk.rotation ?? 0) !== 0 || (chunk.sourcePlane ?? plane) !== z) continue;
+          if (chunk.sourceChunkX !== Math.floor(x / 8) || chunk.sourceChunkY !== Math.floor(y / 8)) continue;
+          return { x: area.getBaseX() + cx * 8 + (x & 7), y: area.getBaseY() + cy * 8 + (y & 7), z: plane };
+        }
+      }
+    }
+    return null;
+  }
+
+  /** The hint arrow the client shows, or null. */
+  getHintArrow() {
+    return track(this.player(), this.core.World).hint;
+  }
+
+  /** Projectiles sent to this client, newest last; `sinceTick` keeps the recent ones. */
+  getProjectiles({ sinceTick = this.tick() - 10 } = {}) {
+    return track(this.player(), this.core.World).projectiles.filter((entry) => entry.tick >= sinceTick);
+  }
+
+  /** Spot graphics on tiles (a boss's ground attack), newest last. */
+  getGraphics({ sinceTick = this.tick() - 10 } = {}) {
+    return track(this.player(), this.core.World).graphics.filter((entry) => entry.tick >= sinceTick);
+  }
+
+  /** Everything else the client was told, in order: `{ serial, tick, method, args }`. */
+  getClientEvents({ method, sinceSerial = 0, limit = 100 } = {}) {
+    const events = track(this.player(), this.core.World).events
+      .filter((entry) => entry.serial > sinceSerial && (!method || entry.method === method));
+    return events.slice(-limit);
+  }
+
+  /**
+   * Chat and game messages, oldest first: `{ serial, tick, type, from, text }`. `types` filters
+   * (game, typed, public, private, request, special); `limit` keeps the newest.
+   */
+  getChat({ types, from, limit = 100 } = {}) {
+    const view = track(this.player(), this.core.World);
+    let chat = view.chat;
+    if (types) chat = chat.filter((entry) => types.includes(entry.type));
+    if (from) {
+      const regex = toRegex(from);
+      chat = chat.filter((entry) => entry.from && regex.test(entry.from));
+    }
+    return chat.slice(-limit);
+  }
+
+  /** Messages this SDK has not returned from getNewChat before. */
+  getNewChat(options = {}) {
+    const view = track(this.player(), this.core.World);
+    const fresh = this.getChat({ ...options, limit: Infinity }).filter((entry) => entry.serial > (this.chatSeen ?? 0));
+    this.chatSeen = view.chatSerial;
+    return fresh;
+  }
+
+  /** Recent chat from one player. */
+  getChatFrom(name, limit = 100) {
+    return this.getChat({ from: name, limit });
+  }
+
+  /**
+   * The walking route to a tile on this plane, without walking it: `{ result, from, destination,
+   * tiles, waypoints }` from the long-route planner. A waypoint through a closed door or gate
+   * carries `door: true` and the `doors` there; doors are never opened.
+   */
+  findPath(x, y, { exact = false } = {}) {
+    const p = this.player();
+    const { RegionManager } = this.core;
+    const from = { x: p.getLocation().getX(), y: p.getLocation().getY(), z: p.getLocation().getZ() };
+    const destination = { x, y, z: from.z };
+    const doors = new Map();
+    const doorsAt = (dx, dy, dz) => {
+      const key = `${dx},${dy},${dz}`;
+      if (!doors.has(key)) doors.set(key, this.isDoorTemporarilyBlocked(dx, dy, dz) ? [] : this.#doorsAt(p, dx, dy, dz));
+      return doors.get(key);
+    };
+    const plan = planRoute({
+      from, to: { x, y },
+      ...(exact ? { goalReach: 0, exactOnly: true } : {}),
+      getFlag: (fx, fy, fz) => RegionManager.getClipping(fx, fy, fz, null),
+      isDoor: (dx, dy, dz) => doorsAt(dx, dy, dz).length > 0,
+    });
+    if (!plan) return { result: "no-route", from, destination, waypoints: [] };
+    const waypoints = plan.waypoints.map((point, index, points) => {
+      if (!point.door) return point;
+      const before = points[index - 1] ?? from;
+      return { ...point, doors: [...doorsAt(point.x, point.y, point.z), ...doorsAt(before.x, before.y, before.z)] };
+    });
+    return { result: "planned", from, destination, tiles: plan.tiles, waypoints };
+  }
+
+  /** findPath in rs-sdk's shape: `{ success, waypoints: [{ x, z, level }], reachedDestination }`, z being y. */
+  async sendFindPath(x, y, maxWaypoints = 500) {
+    const route = this.findPath(x, y);
+    if (route.result !== "planned") return { success: false, waypoints: [], error: `No route to (${x}, ${y})` };
+    const last = route.waypoints.at(-1);
+    return {
+      success: true,
+      waypoints: route.waypoints.slice(0, maxWaypoints).map((point) => ({ x: point.x, z: point.y, level: point.z })),
+      reachedDestination: !!last && Math.max(Math.abs(last.x - x), Math.abs(last.y - y)) <= 1,
+    };
+  }
+
+  /**
+   * A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor,
+   * joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports
+   * (plugins/player-sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests,
+   * varbits) this player meets. `{ result: "planned", legs: [{ kind: "walk", tiles } | { kind:
+   * "transport", transport, arrive }], cost }`; `{ result: "needs-requirements", needs }` when only
+   * transports this player can't use lead there; `{ result: "no-route" }`. `avoid` lists transport
+   * keys (from a leg's `key`) to route around.
+   */
+  planTravel(x, y, z, { exact = false, avoid = [] } = {}) {
+    const p = this.player();
+    const { transportKey, describe, itemGroupsOf } = Travel;
+    const travel = travelFor(this.core);
+    const goal = { x, y, z: z ?? p.getLocation().getZ() };
+    const failed = new Set(avoid);
+    const route = travel.plan(p, goal, { exact, failed });
+    const withKeys = (legs) => legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: transportKey(leg.transport) } : leg));
+    if (route) return { result: "planned", legs: withKeys(route.legs), cost: route.cost };
+    const unrestricted = travel.plan(p, goal, { exact, failed, ignoreRequirements: true });
+    if (!unrestricted) return { result: "no-route" };
+    const needs = unrestricted.legs.filter((leg) => leg.kind === "transport")
+      .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
+      .filter((entry) => entry.unmet.length);
+    return { result: "needs-requirements", needs };
+  }
+
+  /**
+   * Click the loc or NPC a planned transport takes (a planTravel leg's `transport`), from near its
+   * origin: `{ kind, name, id, x, y, option, opensFirst? }`, where opensFirst means the click
+   * opened a closed loc and the transport's own click is still to come. `{ error }` when nothing
+   * near offers it.
+   */
+  clickTransport(transport) {
+    const p = this.player();
+    const travel = travelFor(this.core);
+    const click = travel.resolveClick(p, transport);
+    if (click.error) return { error: click.error };
+    this.send(travel.clickPacket(p, click));
+    return { kind: click.kind, name: click.thing.name, id: click.thing.id, x: click.thing.x, y: click.thing.y, option: click.option,
+      ...(click.opensFirst ? { opensFirst: true } : {}) };
+  }
+
+  /** A door `walkTo` gave up on stays out of routes for `ticks` (rs-sdk's temporary door block). */
+  blockDoorTemporarily(x, y, z, ticks = 100) {
+    this.blockedDoors.set(`${x},${y},${z}`, this.tick() + ticks);
+  }
+
+  /** Whether walkTo is avoiding the door on this tile (one that would not open). */
+  isDoorTemporarilyBlocked(x, y, z) {
+    const until = this.blockedDoors.get(`${x},${y},${z}`);
+    return until !== undefined && until > this.tick();
+  }
+
+  /** The Grand Exchange as its client sees it: offer slots from their varps, or null outside it. */
+  getGEState() {
+    const p = this.player();
+    const event = { player: p, state: null };
+    this.emit?.("grand-exchange:read-state", event);
+    return event.state;
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Single clicks
+  // ---------------------------------------------------------------------------------------
+
+  /**
+   * Any player-input client message (see ClientMessage in net/protocol/ClientProtocol.ts), as a
+   * real client sends it. Session messages (login, handshake, ping, raw bytes) are refused.
+   */
+  send(message) {
+    return this.immediate ? this.sendNow(message) : this.#dispatch(message, false);
+  }
+
+  /**
+   * A client message acted on now, inside the caller's tick, through the same handlers a player's
+   * turn uses (animation stalls hold it, the trade lock drops it, interfaces close). For code that
+   * reads the result in the same tick: a server bot's turn script, such as PvP reacting to a hit.
+   * A player's own client cannot do this; their clicks wait for their turn (send).
+   */
+  sendNow(message) {
+    return this.#dispatch(message, true);
+  }
+
+  #dispatch(message, now) {
+    if (!message || typeof message.type !== "string") throw new Error("send needs a client message with a type");
+    if (SESSION_MESSAGES.has(message.type)) throw new Error(`${message.type} is a session message, not player input`);
+    const p = this.player();
+    if (now && p.isPlayerBot?.() !== true) throw new Error("Only a server bot's clicks can act within the tick");
+    // A server bot gets a client input queue the first time the SDK drives it.
+    if (p.isPlayerBot?.() === true) this.core.attachBotInput?.(p);
+    if (!(now ? this.core.dispatchClientMessagesNow : this.core.dispatchClientMessages)(p, [message])) {
+      throw new Error(`${this.username} cannot take input (no connection or bot input)`);
+    }
+    this.sent += 1;
+    this.lastSentTick = this.tick();
+    return { success: true, sent: message };
+  }
+
+  /** Click a tile to walk there (run: force running on or off for this walk). */
+  sendWalk(x, y, run) {
+    return this.send(Messages.walk(x, y, run));
+  }
+
+  /** Click an option (label or 1-based number) on a map object. */
+  sendInteractLoc(x, y, id, option = 1) {
+    return this.send(Messages.objectOption(id, x, y, option));
+  }
+
+  /** Click an option (label or 1-based number) on an NPC by its index. */
+  sendInteractNpc(index, option = 1) {
+    const npc = this.core.World.getNpcs().get(index);
+    if (!npc) throw new Error(`No NPC at index ${index}`);
+    if (typeof option === "number") return this.send({ type: "npc_option", index, clickType: option });
+    return this.send(Messages.npcOption(this.core, this.player(), npc, option));
+  }
+
+  /** Click Talk-to on an NPC by index. */
+  sendTalkToNpc(index) {
+    return this.sendInteractNpc(index, "Talk-to");
+  }
+
+  /** Click Attack, Trade with, Follow (or a 1-based slot) on another player by index. */
+  sendInteractPlayer(index, option = "Attack") {
+    return this.send(Messages.playerOption(index, option));
+  }
+
+  /** Click Take (or another option) on a ground item. */
+  sendPickup(x, y, itemId, option = "Take") {
+    return this.send(Messages.groundItemOption(itemId, x, y, option));
+  }
+
+  /** Click an inventory option (Eat, Wield, Bury, ...; default the first) on the item in `slot`. */
+  sendUseItem(slot, option = 1) {
+    return this.send(Messages.inventoryOption(this.player(), slot, option));
+  }
+
+  /** An inventory option's submenu entry (Rub → a teleport destination). */
+  sendUseItemSubOption(slot, option, subOption) {
+    const item = Messages.inventoryItem(this.player(), slot);
+    return this.send(Messages.inventorySubOption(this.core, item.getId(), slot, option, subOption));
+  }
+
+  /** Click the worn item in equipment `slot` (Remove). */
+  sendUseEquipmentItem(slot) {
+    return this.send(Messages.unequip(this.player(), slot));
+  }
+
+  /** Click Drop on an inventory slot. */
+  sendDropItem(slot) {
+    return this.send(Messages.dropItem(this.player(), slot));
+  }
+
+  /** Use an inventory slot on another. */
+  sendUseItemOnItem(slot, targetSlot) {
+    return this.send(Messages.useItemOn(this.player(), slot, { kind: "inventory", slot: targetSlot }));
+  }
+
+  /** Use an inventory slot on a map object. */
+  sendUseItemOnLoc(slot, x, y, id) {
+    return this.send(Messages.useItemOn(this.player(), slot, { kind: "loc", id, x, y }));
+  }
+
+  /** Use an inventory slot on an NPC. */
+  sendUseItemOnNpc(slot, index) {
+    return this.send(Messages.useItemOn(this.player(), slot, { kind: "npc", index }));
+  }
+
+  /** Use an inventory slot on a player. */
+  sendUseItemOnPlayer(slot, index) {
+    return this.send(Messages.useItemOn(this.player(), slot, { kind: "player", index }));
+  }
+
+  /** Use an inventory slot on a ground item. */
+  sendUseItemOnGroundItem(slot, x, y, itemId) {
+    return this.send(Messages.useItemOn(this.player(), slot, { kind: "ground", id: itemId, x, y }));
+  }
+
+  /** Make `amount` (1-28) of a production menu item, by its index or a name pattern. */
+  sendMakeItem(item, amount = Messages.CREATION_MENU_MAX_QUANTITY) {
+    const menu = this.getCreationMenu();
+    if (!menu) throw new Error("No production menu is open");
+    const entry = typeof item === "number" ? menu.items[item] : pickByName(menu.items, item);
+    if (!entry) throw new Error(`The menu has no ${item}; it offers ${menu.items.map((i) => i.name).join(", ")}`);
+    return this.send(Messages.creationMenuPick(entry.index, amount));
+  }
+
+  /** "Click here to continue" on the open dialogue. */
+  sendContinueDialog() {
+    return this.send(Messages.continueDialogue(this.player()));
+  }
+
+  /** Pick option `index` (0-based) of the open options dialogue; 0 continues a plain dialogue. */
+  sendClickDialog(index = 0) {
+    const dialog = this.getDialog();
+    if (dialog?.kind === "options") return this.send(Messages.chooseDialogueOption(this.core, this.player(), index));
+    return this.sendContinueDialog();
+  }
+
+  /** Pick the open dialogue's option whose text matches (exact first, then partial). */
+  clickDialogByText(pattern) {
+    const dialog = this.getDialog();
+    if (dialog?.kind !== "options") throw new Error(dialog ? "This dialogue has no options" : "No dialogue is open");
+    const regex = toRegex(pattern);
+    const index = dialog.options.findIndex((option) => regex.test(option));
+    if (index < 0) throw new Error(`No option matching ${pattern}; options: ${dialog.options.join(" | ")}`);
+    return this.send(Messages.chooseDialogueOption(this.core, this.player(), index));
+  }
+
+  /** Click a component (packed group << 16 | child) with an option number. */
+  sendClickComponent(widgetId, buttonNum = 1) {
+    return this.send(Messages.clickComponent(widgetId, buttonNum));
+  }
+
+  /** Click a component's option on one of its slots (a bank or reward-chest item). */
+  sendClickComponentWithOption(widgetId, buttonNum, slot = -1, itemId = -1) {
+    return this.send(Messages.clickComponent(widgetId, buttonNum, { slot, itemId }));
+  }
+
+  /** Click a component by the option label its menu shows ("Withdraw-10", "Confirm"). */
+  sendClickInterfaceOption(widgetId, option, slot, itemId) {
+    return this.send(Messages.clickComponent(widgetId, 1, { option, ...(slot === undefined ? {} : { slot, itemId }) }));
+  }
+
+  /** rs-sdk's alias of sendClickInterfaceOption. */
+  clickInterfaceOption(widgetId, option, slot, itemId) {
+    return this.sendClickInterfaceOption(widgetId, option, slot, itemId);
+  }
+
+  /** Close the open interface or dialogue (Escape). */
+  sendCloseModal() {
+    return this.send(Messages.closeModal());
+  }
+
+  /** Close the shop. */
+  sendCloseShop() {
+    return this.sendCloseModal();
+  }
+
+  /** Answer the open enter-amount prompt. */
+  sendCountDialog(amount) {
+    return this.send(Messages.enterAmount(amount));
+  }
+
+  /** Answer the open text prompt (a name, a search). */
+  sendTextDialog(value) {
+    return this.send(Messages.enterText(value));
+  }
+
+  /** One Buy click on shop stock `slot`: 1, 5, 10 or 50. */
+  sendShopBuy(slot, amount = 1) {
+    const entry = this.getShop()?.items.find((item) => item.slot === slot);
+    if (!entry) throw new Error(this.getShop() ? `The shop has no stock slot ${slot}` : "No shop is open");
+    return this.send(Messages.shopBuy(this.core, slot, entry.id, amount));
+  }
+
+  /** One Sell click on inventory `slot`: 1, 5, 10 or 50. */
+  sendShopSell(slot, amount = 1) {
+    const item = Messages.inventoryItem(this.player(), slot);
+    return this.send(Messages.shopSell(this.core, slot, item.getId(), amount));
+  }
+
+  /** Withdraw from a bank slot (amount: 1, 5, 10, a number, or all). */
+  sendBankWithdraw(bankSlot, amount = 1) {
+    const entry = this.getBankItem(bankSlot);
+    if (!entry) throw new Error(this.isBankOpen() ? `The bank has nothing in slot ${bankSlot}` : "The bank is not open");
+    const label = amount === "all" || amount === -1 ? "All" : [1, 5, 10].includes(amount) ? amount : "X";
+    // Withdraw-X opens the amount prompt; the answer is the next message, as a client sends it.
+    const click = this.send(Messages.bankWithdraw(this.core, bankSlot, entry.displayId, label));
+    if (label === "X") this.send(Messages.enterAmount(amount));
+    return click;
+  }
+
+  /** Deposit an inventory slot into the bank. */
+  sendBankDeposit(slot, amount = 1) {
+    if (!this.isBankOpen()) throw new Error("The bank is not open");
+    const item = Messages.inventoryItem(this.player(), slot);
+    const label = amount === "all" || amount === -1 ? "All" : [1, 5, 10].includes(amount) ? amount : "X";
+    const click = this.send(Messages.bankDeposit(this.core, slot, item.getId(), label));
+    if (label === "X") this.send(Messages.enterAmount(amount));
+    return click;
+  }
+
+  /** Click Deposit inventory in the bank. */
+  sendBankDepositInventory() {
+    return this.send(Messages.bankDepositInventory(this.core));
+  }
+
+  /** Click Trade with on a player by index. */
+  sendTradeRequest(index) {
+    return this.sendInteractPlayer(index, "Trade with");
+  }
+
+  /** Offer the item in inventory `slot` on the open trade screen. */
+  sendOfferItem(slot, quantity = 1) {
+    const item = Messages.inventoryItem(this.player(), slot);
+    return this.send(Messages.tradeAction("offer", slot, quantity, item.getId()));
+  }
+
+  /** Take back the item in offer `slot`. */
+  sendRetractItem(slot, quantity = 1) {
+    return this.send(Messages.tradeAction("remove", slot, quantity));
+  }
+
+  /** Accept the trade screen that is open (the first screen or the confirmation). */
+  sendAcceptTrade() {
+    const state = this.player().getTrading?.()?.getState?.();
+    const { TradeState } = this.core;
+    const confirm = state === TradeState?.CONFIRM_SCREEN || state === TradeState?.ACCEPTED_CONFIRM_SCREEN;
+    return this.send(Messages.tradeAction(confirm ? "confirm_accept" : "accept"));
+  }
+
+  /** Click Decline on the trade screen. */
+  sendDeclineTrade() {
+    const state = this.player().getTrading?.()?.getState?.();
+    const { TradeState } = this.core;
+    const confirm = state === TradeState?.CONFIRM_SCREEN || state === TradeState?.ACCEPTED_CONFIRM_SCREEN;
+    return this.send(Messages.tradeAction(confirm ? "confirm_decline" : "decline"));
+  }
+
+  /** Combat style by its slot on the combat tab (0-3). */
+  sendSetCombatStyle(slot) {
+    return this.send(Messages.combatStyle(slot));
+  }
+
+  /** Click the special attack bar (`offhand` for the offhand weapon's bar). */
+  sendSpecialAttack(offhand = false) {
+    return this.send(Messages.specialAttack(offhand));
+  }
+
+  /** Click a prayer by name ("Protect from Melee", "Piety") or id; it toggles. */
+  sendTogglePrayer(prayer) {
+    return this.send(Messages.togglePrayer(this.core, this.player(), prayer));
+  }
+
+  /** Autocast a combat spell, by name, through the combat tab's autocast selector; null turns autocast off. */
+  sendSetAutocast(spell) {
+    if (spell == null) return this.send(Messages.autocastOff());
+    const object = combatSpellObject(spell);
+    if (!object) throw new Error(`No combat spell named ${spell}`);
+    let last = null;
+    for (const message of Messages.autocast(this.core, object)) last = this.send(message);
+    return last;
+  }
+
+  /** Switch running on or off. */
+  sendSetRun(on) {
+    return this.send(Messages.setRun(on));
+  }
+
+  /** Switch auto retaliate on or off. */
+  sendSetAutoRetaliate(on) {
+    return this.send(Messages.setAutoRetaliate(on));
+  }
+
+  /** Cast a spell (by name) on an NPC by index. */
+  sendSpellOnNpc(index, spell) {
+    return this.send(Messages.castSpell(this.core, this.player(), spell, { kind: "npc", index }));
+  }
+
+  /** Cast a spell (by name) on a player by index. */
+  sendSpellOnPlayer(index, spell) {
+    return this.send(Messages.castSpell(this.core, this.player(), spell, { kind: "player", index }));
+  }
+
+  /** Cast a spell (by name) on an inventory slot (alchemy, enchanting). */
+  sendSpellOnItem(slot, spell) {
+    return this.send(Messages.castSpell(this.core, this.player(), spell, { kind: "inventory", slot }));
+  }
+
+  /** Cast a spell (by name) on a map object. */
+  sendSpellOnLoc(x, y, id, spell) {
+    return this.send(Messages.castSpell(this.core, this.player(), spell, { kind: "loc", id, x, y }));
+  }
+
+  /** Cast a spell (by name) on a ground item (Telekinetic Grab). */
+  sendSpellOnGroundItem(x, y, itemId, spell) {
+    return this.send(Messages.castSpell(this.core, this.player(), spell, { kind: "ground", id: itemId, x, y }));
+  }
+
+  /** Cast with no target (teleports, self-casts) or on `{ kind, ... }` as castSpell takes it. */
+  sendSpellOnTarget(spell, target) {
+    return this.send(Messages.castSpell(this.core, this.player(), spell, target));
+  }
+
+  /** Switching side tabs happens in the client alone; nothing reaches the server. Kept for rs-sdk parity. */
+  sendSetTab(tab) {
+    return { success: true, sent: null, message: `Side tab ${tab} is client-side only; nothing to send` };
+  }
+
+  /** Type a search into the Grand Exchange's item search prompt. */
+  sendGESearch(query) {
+    return this.sendTextDialog(query);
+  }
+
+  /** Submit a character design (gender 0/1, 7 kit ids, 5 colours). */
+  sendAcceptCharacterDesign({ gender, kits, colors }) {
+    return this.send({ type: "appearance", gender, kits, colors });
+  }
+
+  /** Randomize the character design screen's choices. */
+  sendRandomizeCharacterDesign() {
+    const random = (max) => Math.floor(Math.random() * max);
+    const gender = random(2);
+    const kits = gender === 0 ? [random(9), 10 + random(8), 18 + random(8), 26 + random(6), 33 + random(2), 36 + random(5), 42 + random(2)]
+      : [45 + random(10), -1, 56 + random(5), 61 + random(5), 67 + random(2), 70 + random(8), 79 + random(2)];
+    return this.sendAcceptCharacterDesign({ gender, kits, colors: [random(12), random(16), random(16), random(6), random(8)] });
+  }
+
+  /** Click an option on a world entity (a ship) by index. */
+  sendWorldEntityOption(index, clickType = 1) {
+    return this.send(Messages.worldEntityOption(index, clickType));
+  }
+
+  /** Steer a boat at the helm: one of the 16 compass headings (0-15). */
+  sendSetHeading(heading) {
+    return this.send(Messages.setHeading(heading));
+  }
+
+  /** Perform an emote by its index in the emote tab. */
+  sendEmote(index, loop = false) {
+    return this.send(Messages.emote(index, loop));
+  }
+
+  /** Public chat. Long text is split into lines the chatbox takes (80 characters). */
+  say(text) {
+    const chunks = chunk(String(text), 80);
+    for (const part of chunks) this.send(Messages.say(part));
+    return { success: true, chunks: chunks.length };
+  }
+
+  /** Say something in public chat. */
+  sendSay(text) {
+    return this.say(text);
+  }
+
+  /** A private message to any online player. */
+  dm(name, text) {
+    const chunks = chunk(String(text), 80);
+    for (const part of chunks) this.send(Messages.privateMessage(name, part));
+    return { success: true, chunks: chunks.length };
+  }
+
+  /** Send a private message to a player. */
+  sendPrivateMessage(name, text) {
+    return this.dm(name, text);
+  }
+
+  /** Click the logout button (refused in combat, as for a player). */
+  logout() {
+    return this.send({ type: "logout" });
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Waits (game ticks)
+  // ---------------------------------------------------------------------------------------
+
+  /** Wait `ticks` game ticks. */
+  async waitForTicks(ticks = 1) {
+    const target = this.tick() + Math.max(0, Math.min(ticks, MAX_WAIT_TICKS));
+    while (this.tick() < target) await this.#pause();
+    await this.checkpoint();
+  }
+
+  /**
+   * Wait until `predicate(sdk)` is truthy, checked once per tick; returns its value. Throws
+   * after `timeoutTicks`.
+   */
+  async waitForCondition(predicate, timeoutTicks = DEFAULT_WAIT_TICKS) {
+    const deadline = this.tick() + Math.min(timeoutTicks, MAX_WAIT_TICKS);
+    for (;;) {
+      await this.checkpoint();
+      const value = await predicate(this);
+      if (value) return value;
+      if (this.tick() >= deadline) throw new Error(`Condition not met within ${timeoutTicks} ticks`);
+      await this.waitForTicks(1);
+    }
+  }
+
+  /** Wait for the next tick on which anything in this player's view changed. */
+  async waitForStateChange(timeoutTicks = DEFAULT_WAIT_TICKS) {
+    const fingerprint = () => JSON.stringify([this.getPlayer(), this.getInventory(), this.getDialog(), track(this.player(), this.core.World).eventSerial]);
+    const before = fingerprint();
+    return this.waitForCondition(() => fingerprint() !== before, timeoutTicks);
+  }
+
+  /** Wait for a chat message: `{ from, matching, types, timeoutTicks }`. */
+  async waitForChat({ from, matching, types, timeoutTicks = DEFAULT_WAIT_TICKS } = {}) {
+    const after = track(this.player(), this.core.World).chatSerial;
+    const regex = matching ? toRegex(matching) : null;
+    return this.waitForCondition(() => this.getChat({ from, types, limit: Infinity })
+      .find((entry) => entry.serial > after && (!regex || regex.test(entry.text))), timeoutTicks);
+  }
+
+  /**
+   * Wait until the player settles: `arrived` (on `target`), `dialogue`/`interface` (input
+   * needed), `idle` (no activity on the same tile for 2 ticks; `stuck` when a target was given)
+   * or `timeout`. Returns `{ result, ticks, player }`.
+   */
+  async waitForSettle(maxTicks = DEFAULT_WAIT_TICKS, target = null) {
+    const at = () => {
+      const location = this.player().getLocation();
+      return { x: location.getX(), y: location.getY(), z: location.getZ() };
+    };
+    let last = at();
+    let idle = 0;
+    for (let ticks = 1; ticks <= maxTicks; ticks++) {
+      await this.waitForTicks(1);
+      const p = this.player();
+      const here = at();
+      if (target && here.x === target.x && here.y === target.y) return { result: "arrived", ticks, player: this.getPlayer() };
+      const open = this.#waitingOn(p);
+      if (open) return { result: open, ticks, player: this.getPlayer() };
+      const moved = here.x !== last.x || here.y !== last.y || here.z !== last.z;
+      idle = moved || this.#activity(p).length ? 0 : idle + 1;
+      last = here;
+      if (idle >= STILL_TICKS) return { result: target ? "stuck" : "idle", ticks, player: this.getPlayer() };
+    }
+    return { result: "timeout", ticks: maxTicks, player: this.getPlayer() };
+  }
+
+  /** Wait until someone asks this player to trade; returns the request. */
+  async waitForTradeRequest(timeoutTicks = DEFAULT_WAIT_TICKS) {
+    return this.waitForChat({ types: ["request"], matching: /trade/i, timeoutTicks });
+  }
+
+  /** Throws when this SDK's execution was stopped; holds while it is paused. */
+  async checkpoint() {
+    const execution = this.execution;
+    if (!execution) return;
+    if (execution.signal?.aborted) throw execution.signal.reason ?? new ExecutionStopped("cancelled", "Stopped");
+    while (execution.gate) {
+      await execution.gate;
+      if (execution.signal?.aborted) throw execution.signal.reason ?? new ExecutionStopped("cancelled", "Stopped");
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // For the agent MCP's per-call reporting
+  // ---------------------------------------------------------------------------------------
+
+  /** Game messages since the last call, each once (the MCP's per-call view). */
+  takeMessages() {
+    return takeMessages(this.player(), this.core.World);
+  }
+
+  /** Client updates since the last call (the MCP's per-call view). */
+  takeClient() {
+    return takeClient(this.player(), this.core.World);
+  }
+
+  // ---------------------------------------------------------------------------------------
+
+  #items(container) {
+    return container.getItems()
+      .map((item, slot) => item && item.getId() >= 0 && item.getAmount() > 0
+        ? { slot, id: item.getId(), name: Messages.itemName(this.core, item.getId()), count: item.getAmount(), amount: item.getAmount() }
+        : null)
+      .filter(Boolean);
+  }
+
+  #withDistance(p, list) {
+    const here = p.getLocation();
+    return list.map((entry) => ({
+      ...entry, distance: Math.max(Math.abs(entry.x - here.getX()), Math.abs(entry.y - here.getY())),
+    })).sort((a, b) => a.distance - b.distance);
+  }
+
+  #area(p) {
+    const current = p.getArea?.();
+    return current ? { name: current.getName(), plugin: current.pluginName ?? null, private: !!p.getPrivateArea?.() } : null;
+  }
+
+  // What the player is in the middle of; empty means idle.
+  #activity(p) {
+    const busy = [];
+    const { World, TaskManager } = this.core;
+    if (p.getMovementQueue?.()?.hasPendingWork()) busy.push("moving");
+    if (TaskManager?.hasActiveTask(p.getIndex(), "MovementTask")) busy.push("walking to interact");
+    if (p.getForceMovement?.() != null || TaskManager?.hasActiveTask(p, "ForceMovementTask")) busy.push("force moving");
+    if (p.getCombat?.()?.hasPendingWork()) busy.push("combat");
+    if (World.getProcessCycle() - track(p, World).animatedAt <= ANIMATION_TICKS) busy.push("animating");
+    return busy;
+  }
+
+  // An open dialogue or interface needs input before anything else happens.
+  #waitingOn(p) {
+    return p.getDialogueManager?.()?.isActive() || this.core.MultiChatboxPrompt?.getPending(p)
+      ? "dialogue" : p.getInterfaceId?.() > 0 ? "interface" : null;
+  }
+
+  // Closed doors and gates on a tile (in one of its walls or across it), as route waypoints list them.
+  #doorsAt(p, x, y, z) {
+    const { MapObjects, ObjectDefinition, RegionManager } = this.core;
+    RegionManager.getClipping(x, y, z, null); // loads the region's map objects
+    const found = [];
+    for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []) {
+      const at = object.getLocation();
+      if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
+      const definition = ObjectDefinition.forPlayer(object.getId(), p);
+      const name = definition?.getName?.() ?? "";
+      const option = definition?.getInteractions?.()?.find((value) => /^(open|release|pay-toll\(\d+gp\))$/i.test(value ?? ""));
+      if (/door|gate/i.test(name) && option) found.push({ id: object.getId(), name, option, x, y, z });
+    }
+    return found;
+  }
+
+  // One poll interval: a twelfth of a tick, so a wait wakes within the tick it ends on. A test
+  // that steps the world itself (tests/helpers/scenario.cjs) sets PlayerSDK.nextTick instead, so
+  // every wait wakes once per stepped tick.
+  #pause() {
+    if (PlayerSDK.nextTick) return PlayerSDK.nextTick();
+    const pollMs = Math.max(1, Math.floor(this.core.GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE / 12));
+    return new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
+}
+
+// Skilling plugins replay their animation every 4-5 ticks, so one this recent means still at it.
+const ANIMATION_TICKS = 5;
+// Ticks without movement or activity before a player counts as idle.
+const STILL_TICKS = 2;
+const SESSION_MESSAGES = new Set([
+  "login", "login_forget", "handshake", "hello", "ping", "raw",
+  "character_select", "character_create", "character_delete",
+]);
+
+let prayerNameCache = null;
+/** Every prayer id PrayerHandler names, as "Protect from Melee"-style names. */
+function prayerNames(core) {
+  if (prayerNameCache) return prayerNameCache;
+  const names = [];
+  for (const [key, value] of Object.entries(core.PrayerHandler)) {
+    if (!/^[A-Z][A-Z_]+$/.test(key) || !Number.isInteger(value) || value < 0 || value > 63) continue;
+    if (/VARBIT|FIRST|COUNT|ATTRIBUTE/.test(key)) continue;
+    const name = key.toLowerCase().split("_").map((word, index) => (index > 0 && ["from", "of"].includes(word) ? word : word[0].toUpperCase() + word.slice(1))).join(" ");
+    names.push({ id: value, key, name });
+  }
+  prayerNameCache = names;
+  return names;
+}
+
+function chunk(text, size) {
+  const out = [];
+  let rest = text.trim();
+  while (rest.length > size) {
+    let cut = rest.lastIndexOf(" ", size);
+    if (cut <= 0) cut = size;
+    out.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+
+// Options come either from a DialogueManager OptionDialogue or a plugin's sendMultiChatboxPrompt.
+function readDialogue(core, p) {
+  const {
+    MultiChatboxPrompt, NpcDefinition, ItemDefinition,
+    NpcDialogue, PlayerDialogue, OptionDialogue, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue,
+  } = core;
+  const prompt = MultiChatboxPrompt.getPending(p);
+  if (prompt) return { kind: "options", title: prompt.title, options: prompt.options };
+  const entry = p.getDialogueManager().getCurrent();
+  if (!entry) return null;
+  if (entry instanceof NpcDialogue) {
+    const speaker = NpcDefinition.forId(entry.getNpcId())?.getName()?.replace(/_/g, " ");
+    return { kind: "npc", speaker, text: entry.getText() };
+  }
+  if (entry instanceof PlayerDialogue) return { kind: "player", speaker: p.getUsername(), text: entry.getText() };
+  if (entry instanceof OptionDialogue) return { kind: "options", title: entry.getTitle() || undefined, options: entry.getOptions() };
+  if (entry instanceof ItemStatementDialogue) {
+    return { kind: "item", item: ItemDefinition.forId(entry.getItemId()).getName(), text: entry.getText() };
+  }
+  if (entry instanceof DoubleItemStatementDialogue) {
+    const [first, second] = entry.getItemIds().map((id) => ItemDefinition.forId(id).getName());
+    return { kind: "item", item: `${first} and ${second}`, text: entry.getText() };
+  }
+  if (entry instanceof StatementDialogue) return { kind: "statement", text: entry.getText() };
+  return { kind: "other" };
+}
+
+module.exports = {
+  PlayerSDK, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
+  DEFAULT_RADIUS, MAX_SCAN_RADIUS, DEFAULT_WAIT_TICKS,
+};

@@ -1,0 +1,207 @@
+{
+ "_about": "Builds for the normal progressive bots (server custom, kofi, 2026-11-25), from Luka's living-world-builds.json. limit: skills capped at the PvP kit's level (scripts/pvp/data/pvp-kits.json, pk); caps: fixed caps (the skiller). peaceful: never fights. interests: planner weight on those skills. A bot that already has a build keeps it; ironmen, GIMs and Zezima have none.",
+ "builds": {
+  "main": {
+   "label": "main",
+   "weight": 65,
+   "combat": 1,
+   "description": "Trains across combat skills and upgrades gear as levels and quests allow.",
+   "targetProfiles": [
+    {
+     "attack": 75,
+     "defence": 70,
+     "strength": 90
+    },
+    {
+     "ranged": 85,
+     "defence": 70,
+     "prayer": 70
+    },
+    {
+     "magic": 82,
+     "ranged": 80,
+     "defence": 70
+    },
+    {
+     "strength": 85,
+     "attack": 70,
+     "prayer": 70
+    }
+   ]
+  },
+  "skiller": {
+   "label": "level 3 skiller",
+   "weight": 20,
+   "peaceful": true,
+   "description": "Stays at combat level 3 and focuses on skilling and trade.",
+   "roles": {
+    "angler": 1.8,
+    "woodcutter": 1.6,
+    "miner": 1.5,
+    "social": 1.8,
+    "fighter": 0.08,
+    "quester": 0.45
+   },
+   "caps": {
+    "attack": 1,
+    "defence": 1,
+    "strength": 1,
+    "hitpoints": 10,
+    "ranged": 1,
+    "prayer": 1,
+    "magic": 1,
+    "slayer": 1
+   },
+   "interests": {
+    "fishing": 1.4,
+    "woodcutting": 1.4,
+    "mining": 1.4,
+    "crafting": 1.4,
+    "cooking": 1.4
+   },
+   "specialties": {
+    "angler": "fishing",
+    "woodcutter": "woodcutting",
+    "miner": "mining",
+    "social": "crafting"
+   },
+   "specialtyPool": [
+    "fishing",
+    "woodcutting",
+    "mining",
+    "crafting",
+    "smithing",
+    "cooking",
+    "agility",
+    "fletching",
+    "farming",
+    "hunter"
+   ],
+   "specialtyTargets": [
+    60,
+    70,
+    85,
+    99
+   ]
+  },
+  "range-pure": {
+   "label": "range pure",
+   "weight": 10,
+   "combat": 1.2,
+   "pk": "range_pure",
+   "description": "Builds around Ranged damage with low melee and Defence levels.",
+   "limit": [
+    "attack",
+    "defence",
+    "strength",
+    "magic",
+    "prayer"
+   ],
+   "train": [
+    "ranged",
+    "prayer"
+   ],
+   "interests": {
+    "ranged": 5,
+    "prayer": 1.4
+   }
+  },
+  "low-prayer-pure": {
+   "label": "low-prayer pure",
+   "weight": 9,
+   "combat": 1.3,
+   "pk": "low_prayer_pure",
+   "description": "Keeps Prayer and Defence low while training Strength and Ranged.",
+   "limit": [
+    "attack",
+    "defence",
+    "prayer",
+    "magic"
+   ],
+   "train": [
+    "attack",
+    "strength",
+    "ranged",
+    "prayer"
+   ],
+   "interests": {
+    "attack": 2,
+    "strength": 2.5,
+    "ranged": 2,
+    "prayer": 1.4
+   }
+  },
+  "g-maul-pure": {
+   "label": "g maul pure",
+   "weight": 7,
+   "combat": 1.3,
+   "pk": "low_level_gmaul_pure",
+   "description": "Trains for a granite maul finisher while keeping Defence low.",
+   "limit": [
+    "attack",
+    "defence",
+    "prayer"
+   ],
+   "train": [
+    "attack",
+    "ranged",
+    "strength",
+    "prayer",
+    "magic"
+   ],
+   "interests": {
+    "attack": 2,
+    "ranged": 3,
+    "strength": 2
+   }
+  },
+  "obby-mauler": {
+   "label": "obby mauler",
+   "weight": 6,
+   "combat": 1.2,
+   "pk": "obby_mauler",
+   "description": "Builds Strength for the obsidian maul while keeping Attack and Defence low.",
+   "limit": [
+    "attack",
+    "defence",
+    "prayer",
+    "magic"
+   ],
+   "train": [
+    "strength",
+    "ranged",
+    "prayer"
+   ],
+   "interests": {
+    "strength": 4,
+    "ranged": 2.5
+   }
+  },
+  "zerker": {
+   "label": "zerker",
+   "weight": 8,
+   "combat": 1.4,
+   "pk": "zerker_venge_ags",
+   "description": "Trains to the Defence limit for a berserker helm and builds high damage for that combat bracket.",
+   "limit": [
+    "attack",
+    "defence",
+    "prayer"
+   ],
+   "train": [
+    "attack",
+    "defence",
+    "strength",
+    "magic",
+    "prayer",
+    "ranged"
+   ],
+   "interests": {
+    "attack": 2.3,
+    "defence": 2.4,
+    "strength": 3,
+    "magic": 1.7
+   }
+  }
+ }
+}

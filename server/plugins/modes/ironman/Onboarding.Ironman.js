@@ -32,7 +32,6 @@ function schedule(player) { queueMicrotask(() => resume(player)); }
 
 function login({ player, isNewAccount }) {
   disconnected.delete(player);
-  if (player.isPlayerBot?.() === true) return;
   if (tutorialAvailable() || Ironman.modeOf(player) !== "none") return finish(player);
   if (isNewAccount === true) player.setAttribute(PENDING_ATTRIBUTE, true);
   // Other login hooks queue the initial character designer. Let those mount first.

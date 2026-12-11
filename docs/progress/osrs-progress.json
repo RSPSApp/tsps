@@ -22328,7 +22328,7 @@
           "implementedIn": [
             "server/plugins/minigames/BountyHunter.plugin.js",
             "server/plugins/minigames/bountyhunter/Area.BountyHunter.js",
-            "server/plugins/minigames/bountyhunter/Bots.BountyHunter.js",
+            "server/plugins/bots/bot-scripts/minigames/BountyHunter.BotScripts.js",
             "server/plugins/minigames/bountyhunter/BountyCrates.BountyHunter.js",
             "server/plugins/minigames/bountyhunter/Coffer.BountyHunter.js",
             "server/plugins/minigames/bountyhunter/CorruptedWarrior.BountyHunter.js",
@@ -22394,7 +22394,7 @@
               "refs": [
                 "server/plugins/minigames/bountyhunter/Targets.BountyHunter.js",
                 "server/plugins/minigames/bountyhunter/State.BountyHunter.js",
-                "server/plugins/minigames/bountyhunter/Bots.BountyHunter.js"
+                "server/plugins/bots/bot-scripts/minigames/BountyHunter.BotScripts.js"
               ]
             },
             {
@@ -22428,7 +22428,7 @@
               "refs": [
                 "server/plugins/minigames/bountyhunter/Area.BountyHunter.js",
                 "server/plugins/minigames/bountyhunter/Hud.BountyHunter.js",
-                "server/plugins/minigames/bountyhunter/Bots.BountyHunter.js",
+                "server/plugins/bots/bot-scripts/minigames/BountyHunter.BotScripts.js",
                 "server/plugins/bots/runtime/DeathLoot.PlayerBots.js"
               ]
             }
@@ -23012,7 +23012,7 @@
           "wiki": "https://oldschool.runescape.wiki/w/Last_Man_Standing",
           "implementedIn": [
             "server/plugins/minigames/LastManStanding.plugin.js",
-            "server/plugins/minigames/lms/Bots.LastManStanding.js",
+            "server/plugins/bots/bot-scripts/minigames/LastManStanding.BotScripts.js",
             "server/plugins/minigames/lms/Coffer.LastManStanding.js",
             "server/plugins/minigames/lms/Common.LastManStanding.js",
             "server/plugins/minigames/lms/Fog.LastManStanding.js",

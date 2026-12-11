@@ -4,8 +4,6 @@
 // fires. Each case is a real packet with the parent's id at the real tile, through the real route. The control
 // is the same event with the child's id, which the handler has always answered. No client ran.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 // The bots rewrite their tracked object index on load, and nothing here needs them.
@@ -18,7 +16,6 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { createTraversalAssist } = require("../plugins/bots/lib/TraversalAssist.PlayerBots");
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [3, 0], [0, 3], [-1, -1], [2, 2]];
 
@@ -204,23 +201,6 @@ test("Enakhra's Lament: the sandstone body on the statue once the base is down",
   quest: "enakhras_lament", stage: 6, stageAfter: 7, item: core.ItemIdentifiers.SANDSTONE_BODY,
   parent: 10952, child: 10955, tile: [3189, 2925, 0], varbits: [[1593, 1]],
 }));
-
-test("report: where the plain locs these quests also rely on stand", (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "multiloc-parent-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const cachePath = path.join(dir, "index.json");
-  const ids = { 33219: "My Arm's fence, Cross", 10805: "Sandy's desk", 6847: "Wizards' Guild bell" };
-  const api = { getRegionManager: () => core.RegionManager, core, log: (name, data) => { if (/failed/.test(name)) t.diagnostic(data?.message); } };
-  createTraversalAssist(api, { objectIds: Object.keys(ids).map(Number), cachePath }).initializePersistentIndex({ forceRescan: true });
-  const placed = {};
-  for (const [region, byId] of Object.entries(JSON.parse(fs.readFileSync(cachePath, "utf8")).r)) {
-    for (const [id, locations] of Object.entries(byId)) {
-      for (const [lx, ly, z] of locations) (placed[id] ??= []).push([(region >> 8) * 64 + lx, (region & 0xff) * 64 + ly, z]);
-    }
-  }
-  for (const [id, name] of Object.entries(ids)) t.diagnostic(`${name} ${id}: ${JSON.stringify(placed[id] ?? "not on the map")}`);
-  assert.ok(Object.keys(placed).length > 0, "the scan found the map");
-});
 
 test("Larry's transformed boat takes the Weiss option to the Weiss coast", async (t) => {
   const tile = [2708, 3732, 0];

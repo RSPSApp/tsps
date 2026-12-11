@@ -1,7 +1,6 @@
 const { FLAG_OP1, FLAG_OP2, TYPE_RECTANGLE, TYPE_TEXT, TYPE_GRAPHIC, TYPE_MODEL, createWidgetGroup } = require("../../interface/widgetGroup");
 
 const ContainerView = require("./Containers.AdminPanel");
-const BotView = require("./BotView.AdminPanel");
 
 const GROUP_ID = 30022, MAIN_MODAL_UID = (161 << 16) | 16;
 const COMPONENT = {
@@ -22,7 +21,7 @@ const COMPONENT = {
   LIST_BACKGROUND: 900, ROW_BACKGROUND_START: 1000, ROW_LABEL_START: 1100, ROW_ICON_START: 1200,
   ROW_BORDER_START: 1300, ROW_DIVIDER_START: 1400, ROW_GUIDE_START: 1500, ROW_TOGGLE_START: 1600, ROW_GLYPH_START: 1700,
 };
-const TAB_LABELS = ["Players", "Teleports", "Items", "Player editor", "Cheats", "Spawn", "Bots"];
+const TAB_LABELS = ["Players", "Teleports", "Items", "Player editor", "Cheats", "Spawn"];
 const SPAWN_LABELS = ["NPCs", "Items"];
 const SECTION_LABELS = ["Skills", "Quests", "Staff", "Inventory", "Equipment", "Bank", "Character"];
 const ROW_SLOTS = 64;
@@ -128,7 +127,6 @@ function buildInterface(skillIcons = new Map(), equipmentIcons = new Map()) {
   const presets = add(C.SKILL_PRESETS, grid, { rawY: 380, rawWidth: 426, rawHeight: 24, width: 426, height: 24 });
   PRESETS.forEach(([, name], i) => button(C.PRESET_START + i, C.PRESET_LABEL_START + i, presets, i * 107, 0, 104, 24, name));
   ContainerView.build(add, root, text, box, equipmentIcons);
-  BotView.build(add, root, text, box, button);
   return { groupId: GROUP_ID, widgets, lifecycle: { persistOnWorldInteraction: true, blocksGameplay: false },
     search: { inputComponent: C.SEARCH_INPUT, backgroundComponent: C.SEARCH_BOX, dataComponent: DATA_COMPONENTS[0],
       extraDataComponents: DATA_COMPONENTS.slice(1), maxLength: 60, placeholder: "<col=8f7f66>Search names...</col>",
@@ -147,9 +145,7 @@ function buildInterface(skillIcons = new Map(), equipmentIcons = new Map()) {
         actionComponents: BUTTONS.map(({ button, label }, i) => ({ field: ["primary", "secondary", "third", "fourth"][i], components: [button, label] })),
         texts: { title: C.PANEL_TITLE, info: C.PANEL_INFO, info2: C.PANEL_INFO2, description: C.PANEL_DESCRIPTION,
           primary: BUTTONS[0].label, secondary: BUTTONS[1].label, third: BUTTONS[2].label, fourth: BUTTONS[3].label } } },
-    scroll: [{ viewComponent: BotView.C.VIEW, scrollbarComponent: BotView.C.SCROLLBAR, contentHeightComponent: BotView.C.HEIGHT, contentHeight: 400,
-        resetOnComponents: [...BotView.categoryComponents, BotView.C.BACK, BotView.C.BACK_LABEL] },
-      { viewComponent: ContainerView.C.VIEW, scrollbarComponent: ContainerView.C.SCROLLBAR, contentHeightComponent: ContainerView.C.HEIGHT, contentHeight: 261 },
+    scroll: [{ viewComponent: ContainerView.C.VIEW, scrollbarComponent: ContainerView.C.SCROLLBAR, contentHeightComponent: ContainerView.C.HEIGHT, contentHeight: 261 },
       { viewComponent: ContainerView.C.BANK_VIEW, scrollbarComponent: ContainerView.C.BANK_SCROLLBAR, contentHeightComponent: ContainerView.C.BANK_HEIGHT, contentHeight: 36 },
       { viewComponent: C.DETAIL_VIEW, scrollbarComponent: C.DETAIL_SCROLLBAR, contentHeight: 330,
       resetOnComponents: [C.TAB_START, C.TAB_LABEL_START].flatMap(start => TAB_LABELS.map((_, i) => start + i)) },
@@ -157,7 +153,7 @@ function buildInterface(skillIcons = new Map(), equipmentIcons = new Map()) {
     tabs: { components: TAB_LABELS.map((_, i) => C.TAB_START + i), labelComponents: TAB_LABELS.map((_, i) => C.TAB_LABEL_START + i),
       labels: TAB_LABELS, activeTemplate: "<col=ffffff>%s</col>", inactiveTemplate: "<col=ffd27f>%s</col>",
       activeLabelIndices: { 2: 3 }, activeColor: 0x59472e, inactiveColor: 0x30291f, layoutComponent: C.LAYOUT, clearQuery: true, visibility: TAB_VISIBILITY,
-      serverDriven: true, pendingComponents: [...BotView.components,C.TARGET_BUTTON,C.SELF_BUTTON,C.SEARCH_BOX,C.SEARCH_INPUT,C.STATUS,C.LIST_VIEW,C.LIST_SCROLLBAR,
+      serverDriven: true, pendingComponents: [C.TARGET_BUTTON,C.SELF_BUTTON,C.SEARCH_BOX,C.SEARCH_INPUT,C.STATUS,C.LIST_VIEW,C.LIST_SCROLLBAR,
         C.PANEL,C.PANEL_BORDER,C.DETAIL_VIEW,C.DETAIL_SCROLLBAR,C.SKILL_VIEW,C.SKILL_SCROLLBAR,
         ContainerView.C.VIEW,ContainerView.C.SCROLLBAR,ContainerView.C.BANK_VIEW,ContainerView.C.BANK_SCROLLBAR,
         ContainerView.C.BANK_TABS,ContainerView.C.BANK_INFO,C.UTILITY,C.UTILITY_LABEL,C.EDITOR_HINT,

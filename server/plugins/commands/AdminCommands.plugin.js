@@ -9,6 +9,7 @@ const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/Plug
 // The owner's noclip flag, the same key the movement code reads (game/model/movement/Noclip.ts).
 const { NOCLIP_ATTRIBUTE } = require("../../src/main/typescript/elvarg/game/model/movement/Noclip");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
+const AccountActions = require("../accounts/setup/Actions.AccountSetup");
 const { MagicSpellbook } = require("../../src/main/typescript/elvarg/game/model/MagicSpellbook");
 const { WeaponInterfaceManager } = require("../../src/main/typescript/elvarg/game/content/combat/WeaponInterfaceManager");
 const { Flag } = require("../../src/main/typescript/elvarg/game/model/Flag");
@@ -529,10 +530,27 @@ function npcSearchCommand({ player }) {
 }
 
 /** ::infrun - run energy stays full until ::infrun again or logging out. */
+function masterCommand({ player }) {
+  AccountActions.setAllLevels(player, true);
+  return true;
+}
+
+function resetSkillsCommand({ player }) {
+  AccountActions.setAllLevels(player, false);
+  return true;
+}
+
+/** ::infhp - the panel's infinite-health testing mode, on or off. */
+function infiniteHealthCommand({ player }) {
+  const invulnerable = !AccountActions.godmode(player, "health");
+  AccountActions.setGodmode(player, "health", invulnerable);
+  player.sendMessage(`Invulnerable: ${invulnerable}`);
+  return true;
+}
+
 function infiniteRunEnergyCommand({ player }) {
-  const infinite = player.getAttribute(INFINITE_RUN_ENERGY_ATTRIBUTE) !== true;
-  player.setAttribute(INFINITE_RUN_ENERGY_ATTRIBUTE, infinite ? true : null);
-  keepRunEnergyFull({ player });
+  const infinite = !AccountActions.godmode(player, "run");
+  AccountActions.setGodmode(player, "run", infinite);
   player.sendMessage(infinite
     ? "Your run energy now stays full. ::infrun again to stop."
     : "Your run energy drains as normal again.");
@@ -551,14 +569,16 @@ function keepRunEnergyFull({ player }) {
 /** Read/set the existing session testing modes without impersonating a command. */
 function testingModes(event) {
   const { actor, player } = event;
-  if (!actor || !player) return;
+  // `system`: set by server code (an account setup), not by a player, so no rights apply.
+  if ((!actor && event.system !== true) || !player) return;
   const { PlayerRights, PluginManager } = pluginApi.core;
-  const owner = actor.getRights().getId() >= PlayerRights.OWNER.getId();
+  const owner = event.system === true || actor.getRights().getId() >= PlayerRights.OWNER.getId();
+  const may = (command) => event.system === true || (owner && PluginManager.playerHasCommandRights(actor, command));
   event.allowed = {
-    health: owner && PluginManager.playerHasCommandRights(actor, "infhp"),
-    run: owner && PluginManager.playerHasCommandRights(actor, "infrun"),
-    noclip: owner && PluginManager.playerHasCommandRights(actor, "noclip"),
-    ...Object.fromEntries(["prayer", "runes", "invisible", "special"].map(key => [key, owner && PluginManager.playerHasCommandRights(actor, "admin")])),
+    health: may("infhp"),
+    run: may("infrun"),
+    noclip: may("noclip"),
+    ...Object.fromEntries(["prayer", "runes", "invisible", "special"].map(key => [key, may("admin")])),
   };
   event.health = player.getAttribute(INFINITE_HEALTH_ATTRIBUTE) === true;
   event.run = player.getAttribute(INFINITE_RUN_ENERGY_ATTRIBUTE) === true;
@@ -726,15 +746,9 @@ function giveItemCommand(core, { player, parts }) {
     player.sendMessage(`Player ${name} is not online.`);
     return true;
   }
-  const inventory = target.getInventory();
   // Only what fits, as ::runes does, so the container never tells the target they
   // "couldn't hold all those items" without saying who sent them.
-  const room = inventory.getAddableAmount(new core.Item(id, amount));
-  const before = inventory.getAmount(id);
-  if (room > 0) {
-    inventory.adds(id, room);
-  }
-  const given = inventory.getAmount(id) - before;
+  const given = AccountActions.giveItem(target, id, amount);
   if (given <= 0) {
     player.sendMessage(`${target.getDisplayName()}'s inventory is full.`);
     return true;
@@ -780,13 +794,8 @@ function setLevelCommand({ player, parts }) {
     return true;
   }
   // What ::master does to every skill, for this one: boosts and drains go too.
-  target
-    .getSkillManager()
-    .setCurrentLevels(skill, level)
-    .setMaxLevel(skill, level)
-    .setExperience(skill, SkillManager.getExperienceForLevel(level));
-  WeaponInterfaceManager.assign(target);
-  target.getUpdateFlag().flag(Flag.APPEARANCE);
+  AccountActions.setLevel(target, skill, level);
+  AccountActions.refreshLook(target);
   if (target !== player) {
     target.sendMessage(`${player.getDisplayName()} set your ${skill.getName()} level to ${level}.`);
   }
@@ -1148,6 +1157,7 @@ module.exports = {
     RegionManager = api.getRegionManager();
     PlayerPunishment = api.getPlayerPunishment();
     pluginApi = api;
+    AccountActions.init(api.core);
     api.registerCommand("tele", ({ player, parts }) => {
       if (parts.length < 3 || parts.length > 4) {
         player.sendMessage("Usage: ::tele x y [z]");
@@ -1160,7 +1170,7 @@ module.exports = {
         player.sendMessage("Usage: ::tele x y [z]");
         return true;
       }
-      player.moveTo(new Location(x, y, z));
+      AccountActions.moveTo(player, x, y, z);
       return true;
     }, PlayerRights.ADMINISTRATOR, "Teleport to coordinates");
 
@@ -1339,32 +1349,8 @@ module.exports = {
     registerSpellbookCommand("ancients", MagicSpellbook.ANCIENT);
     registerSpellbookCommand("arceuus", MagicSpellbook.ARCEUUS);
 
-    api.registerCommand("master", ({ player }) => {
-      for (const skill of Skill.values()) {
-        const level = SkillManager.getMaxAchievingLevel(skill);
-        player
-          .getSkillManager()
-          .setCurrentLevels(skill, level)
-          .setMaxLevel(skill, level)
-          .setExperience(skill, SkillManager.getExperienceForLevel(level));
-      }
-      WeaponInterfaceManager.assign(player);
-      player.getUpdateFlag().flag(Flag.APPEARANCE);
-      return true;
-    }, PlayerRights.OWNER, "Max all skills");
-
-    api.registerCommand("reset", ({ player }) => {
-      for (const skill of Skill.values()) {
-        const level = skill === Skill.HITPOINTS ? 10 : 1;
-        player
-          .getSkillManager()
-          .setCurrentLevels(skill, level)
-          .setMaxLevel(skill, level)
-          .setExperience(skill, SkillManager.getExperienceForLevel(level));
-      }
-      WeaponInterfaceManager.assign(player);
-      return true;
-    }, PlayerRights.OWNER, "Reset skills");
+    api.registerCommand("master", masterCommand, PlayerRights.OWNER, "Max all skills");
+    api.registerCommand("reset", resetSkillsCommand, PlayerRights.OWNER, "Reset skills");
 
     api.registerCommand("setlevel", setLevelCommand, PlayerRights.OWNER, "Set a skill level (skill level [player])");
 
@@ -1591,12 +1577,7 @@ module.exports = {
       return true;
     }, PlayerRights.OWNER, "Show current area");
 
-    api.registerCommand("infhp", ({ player }) => {
-      const invulnerable = player.getAttribute(INFINITE_HEALTH_ATTRIBUTE) !== true;
-      player.setAttribute(INFINITE_HEALTH_ATTRIBUTE, invulnerable);
-      player.sendMessage(`Invulnerable: ${invulnerable}`);
-      return true;
-    }, PlayerRights.OWNER, "Toggle infinite health");
+    api.registerCommand("infhp", infiniteHealthCommand, PlayerRights.OWNER, "Toggle infinite health");
 
     api.registerCommand("infrun", infiniteRunEnergyCommand, PlayerRights.OWNER, "Toggle infinite run energy");
     api.onPlayerProcess(keepRunEnergyFull);
@@ -1626,8 +1607,9 @@ module.exports = {
                   ? 12
                   : 30;
 
-      player.setPoisonDamage(0);
-      CombatFactory.poisonEntity(player, poisonSeverity, typeToken === "venom" || typeToken === "v" ? 2 : 1);
+      AccountActions.poison(player, 0);
+      if (typeToken === "venom" || typeToken === "v") AccountActions.venom(player, true);
+      else AccountActions.poison(player, poisonSeverity);
       player.sendMessage(`Poison test applied: ${typeToken}.`);
       return true;
     }, PlayerRights.OWNER, "Apply poison");
@@ -1812,7 +1794,7 @@ module.exports = {
         return true;
       }
       const cappedAmount = Math.min(amount, Number.MAX_SAFE_INTEGER);
-      player.getInventory().adds(id, cappedAmount);
+      AccountActions.addItem(player, id, cappedAmount);
       player.sendMessage(`Spawned item ${id} x${cappedAmount}.`);
       return true;
     }, PlayerRights.ADMINISTRATOR, "Spawn an item");
@@ -1820,7 +1802,7 @@ module.exports = {
     api.registerCommand("give", giveItemCommand.bind(null, api.core), PlayerRights.ADMINISTRATOR, "Give a player an item (id [amount] player)");
 
     api.registerCommand("clearinv", ({ player }) => {
-      player.getInventory().resetItems().refreshItems();
+      AccountActions.clear(player, "inventory");
       player.sendMessage("Your inventory has been cleared.");
       api.emitCustomEvent("persistence:save", { player, reason: "inventory-clear" });
       return true;

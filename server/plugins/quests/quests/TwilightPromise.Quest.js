@@ -1638,7 +1638,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   }
 
   function syncOnBootstrap({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     migrate(player);
     syncSideVarbits(player);
   }

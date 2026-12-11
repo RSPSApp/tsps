@@ -777,7 +777,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   // ==========================================================================
 
   function ensureCaveNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     if (stage < STAGE_READ_BOOK || stage > STAGE_ACCORD_LOOTED) return;
     const tracked = caveEncounters.get(player) ?? {};

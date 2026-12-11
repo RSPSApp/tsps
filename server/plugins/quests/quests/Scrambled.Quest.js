@@ -1357,7 +1357,7 @@ module.exports = function registerScrambledQuest(api) {
   }
 
   function handleZoneEnter({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     recoverPetEgg(player);
     ensureTools(player);
   }

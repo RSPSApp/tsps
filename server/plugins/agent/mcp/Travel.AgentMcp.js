@@ -7,220 +7,34 @@
 // skipWalks (unwatched runs): the walking between transports is moved over in hops along the
 // planned path instead of walked, except a few tiles either side of every Area change and every
 // wilderness tile. Transports are still clicked. Every hop is listed in the result's legs.
-const path = require("node:path");
-const { planTravel, toLegs, indexTransports, unmetRequirements, skipPlan, key, BLOCKED } = require("./TravelRoutes.AgentMcp");
+const { skipPlan } = require("./TravelRoutes.AgentMcp");
+const { createTravel, describe, describeLeg, transportKey, asTile, chebyshev, itemGroupsOf, CLICK_RADIUS, setTransports } = require("../../player-sdk/Travel.PlayerSdk");
 
-const DATA_FILE = path.join(__dirname, "..", "data", "transports.json");
 // Path tiles walked per click: well inside the route finder's 128-tile window.
 const WALK_STEP = 30;
 // Ticks one walk click may take before it counts as stuck.
 const WALK_TICKS = 40;
-// Transports are clicked from their origin tile; their loc or NPC is this close.
-const CLICK_RADIUS = 10;
 // Landing within this of a transport's destination counts (boats and stairs place loosely).
 const ARRIVE_REACH = 2;
 // Ticks to walk to a closed loc and open it before the transport's own click.
 const OPEN_TICKS = 15;
-// What NPC boats offer before a quest renames the option (Travel -> "Port Sarim").
-const TRAVEL_OPTIONS = ["travel", "pay-fare", "take-boat", "board", "sail"];
 const DEFAULT_BUDGET_TICKS = 100;
 const MAX_BUDGET_TICKS = 300;
 // A call made mid-voyage waits this long for the ride to land.
 const LANDING_TICKS = 30;
 
-// The table's account unlocks the server tracks, and the custom event that answers each.
-// Unlisted ones (MOR_UL_REK, DRAGONTOOTH, ...) count as not unlocked.
-const UNLOCK_QUERIES = {
-  CANOE_AXE: { event: "canoes:stored-axe", request: { stored: false }, answer: "stored" },
-  KARAMJA_ELITE: { event: "diary:is-complete", request: { diary: "karamja", tier: "elite", complete: false }, answer: "complete" },
-};
-
-let transportIndex = null;
-const transports = () => (transportIndex ??= indexTransports(require(DATA_FILE)));
 // username -> { goal, failed: Map(transport key -> reason) }: transports that failed on this
 // trip are routed around on the next call, and reported.
 const trips = new Map();
 
-const transportKey = (t) => `${t.type}:${t.from.join(",")}>${t.to.join(",")}:${t.menu}`;
-const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-const asTile = ([x, y, z]) => ({ x, y, z });
-
-function describe(transport) {
-  const out = { type: transport.type, menu: transport.menu, id: transport.id, from: transport.from, to: transport.to };
-  for (const field of ["skills", "items", "quests", "varbits", "varps", "ticks", "info"]) {
-    if (transport[field] != null) out[field] = transport[field];
-  }
-  return out;
-}
-
-function describeLeg(leg) {
-  if (leg.kind === "walk") return { walk: leg.tiles.length - 1, to: leg.tiles[leg.tiles.length - 1] };
-  return { transport: describe(leg.transport) };
-}
-
 module.exports = function registerTravelTools(ctx, { areas }) {
   const {
     core, tool, z, player, find, send, tile, settle, sleepTicks, takeMessages, takeClient, area,
-    nearby, npcClick, items, activity, waitingOn, movementBlocked,
+    nearby, activity, waitingOn, movementBlocked,
   } = ctx;
-  const { World, Skill, RegionManager, MapObjects, ObjectDefinition, PluginManager, Location, Wilderness, CacheDefinitions, RsmodRouteFinding } = core;
+  const { World, MapObjects, Location, Wilderness } = core;
 
-  const opens = (transport) => /^open /i.test(transport.menu);
-  const family = (baseId, transport) => opens(transport) && transport.id != null
-    && CacheDefinitions.getObject?.(baseId)?.transforms?.includes(transport.id);
-  const descent = (transport, thing) => {
-    if (!family(thing.id, transport)) return undefined;
-    const [, originY, z] = transport.from;
-    const y = transport.object?.y ?? originY;
-    const down = transport.to[2] < z || transport.to[1] - y >= 6400;
-    const up = transport.to[2] > z || y - transport.to[1] >= 6400;
-    if (!down && !up) return undefined;
-    const options = (thing.options ?? []).filter((option) => new RegExp(`^(go|climb)-${down ? "down" : "up"}$`, "i").test(option));
-    return options.length === 1 ? options[0] : undefined;
-  };
-
-  // Missing map squares are off the map, not open floor.
-  const regions = new Map();
-  const getFlag = (x, y, z) => {
-    const region = (x >> 6) * 256 + (y >> 6);
-    if (!regions.has(region)) regions.set(region, RegionManager.getRegion(x, y) !== undefined);
-    return regions.get(region) ? RegionManager.getClipping(x, y, z, null) : BLOCKED;
-  };
-
-  // A closed door or gate on the map, for walls no transport row crosses.
-  const doorAt = (p) => (x, y, z) => {
-    RegionManager.getClipping(x, y, z, null);
-    for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []) {
-      const at = object.getLocation();
-      if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
-      const definition = ObjectDefinition.forPlayer(object.getId(), p);
-      const name = definition?.getName?.() ?? "";
-      const option = definition?.getInteractions?.()?.find((value) => /^(open|release|pay-toll\(\d+gp\))$/i.test(value ?? ""));
-      if (/door|gate/i.test(name) && option) return { type: "map-door", menu: `${option} ${name}`, id: object.getId(), object: { x, y, z } };
-    }
-    return null;
-  };
-
-  // The requirements of a transport this player doesn't meet, as readable reasons.
-  const unmet = (p, transport, itemGroups) => {
-    const carried = [...items(p.getInventory()), ...items(p.getEquipment())];
-    const sender = p.getPacketSender();
-    return unmetRequirements(transport, itemGroups, {
-      level: (name) => {
-        const skill = Skill.values().find((s) => s.getName().toLowerCase() === name.toLowerCase());
-        return skill ? p.getSkillManager().getCurrentLevel(skill) : undefined;
-      },
-      count: (ids) => carried.filter((e) => ids.includes(e.id)).reduce((sum, e) => sum + e.amount, 0),
-      unlocked: (name) => {
-        const ask = UNLOCK_QUERIES[name];
-        if (!ask) return false;
-        const request = { player: p, ...ask.request };
-        PluginManager.emitCustomEvent(ask.event, request);
-        return request[ask.answer] === true;
-      },
-      questComplete: (name) => {
-        const request = { player: p, name, complete: false };
-        PluginManager.emitCustomEvent("quest:is-complete", request);
-        return request.complete === true;
-      },
-      varbit: (id) => sender.getVarbit(id),
-      varp: (id) => sender.getVarp(id),
-    });
-  };
-
-  const plan = (p, goal, { exact, failed, ignoreRequirements }) => {
-    const index = transports();
-    // Some annotations start on the blocked floor loc itself. Offer only a native reachable
-    // approach to an Open-first multiloc, leaving all other routing edges untouched.
-    const approachCache = new Map();
-    let reach;
-    const at = (x, y, z) => {
-      const hash = key(x, y, z);
-      if (approachCache.has(hash)) return approachCache.get(hash);
-      const found = [...(index.get(hash) ?? [])];
-      for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
-        const ox = x + dx, oy = y + dy;
-        const rows = index.get(key(ox, oy, z));
-        if (!rows || !(getFlag(ox, oy, z) & BLOCKED)) continue;
-        for (const row of rows) {
-          if (!opens(row)) continue;
-          for (const object of MapObjects.mapObjects.get(MapObjects.getHash(ox, oy, z)) ?? []) {
-            const pos = object.getLocation();
-            if (object.getType() !== 22 || pos.getX() !== ox || pos.getY() !== oy || pos.getZ() !== z || !family(object.getId(), row)) continue;
-            const def = ObjectDefinition.forPlayer(object.getId(), p);
-            // MovementQueue.buildObjectRouteSpec uses the resolved child's footprint for
-            // type22, rectangle reach shape10, face and resolved access mask.
-            if (!def || !(reach ??= new RsmodRouteFinding()).reachedAbsolute({ level: z, srcX: x, srcY: y, srcSize: Math.max(1, p.getSize()),
-              destX: ox, destY: oy, destWidth: def.getSizeX(), destLength: def.getSizeY(),
-              locAngle: object.getFace(), locShape: 10, blockAccessFlags: def.getBlockingMask(), privateArea: null })) continue;
-            found.push({ ...row, from: [x, y, z], object: { x: ox, y: oy, z } });
-          }
-        }
-      }
-      approachCache.set(hash, found);
-      return found;
-    };
-    const itemGroups = require(DATA_FILE).itemGroups;
-    const reasons = new Map();
-    const usable = (transport) => {
-      if (failed.has(transportKey(transport))) return false;
-      if (ignoreRequirements || transport.type === "map-door") return true;
-      if (!reasons.has(transport)) reasons.set(transport, unmet(p, transport, itemGroups));
-      return reasons.get(transport).length === 0;
-    };
-    const route = planTravel({
-      from: tile(p.getLocation()), to: goal, getFlag,
-      transportsAt: at,
-      doorAt: doorAt(p), usable, goalReach: exact ? 0 : undefined,
-    });
-    return route && { legs: toLegs(route.steps), cost: route.cost };
-  };
-
-  // Finds the loc or NPC a transport clicks, near the player, and the option to click.
-  const resolveClick = (p, transport) => {
-    const { npcs, objects } = nearby(p, CLICK_RADIUS);
-    const menu = transport.menu.toLowerCase();
-    const from = asTile(transport.from);
-    const optionFor = (thing, fallback) => {
-      const name = String(thing.name ?? "").toLowerCase();
-      const options = thing.options ?? [];
-      const exact = options.find((o) => `${o.toLowerCase()} ${name}` === menu);
-      if (exact) return exact;
-      const prefix = options.filter((o) => menu.startsWith(`${o.toLowerCase()} `)).sort((a, b) => b.length - a.length)[0];
-      if (prefix) return prefix;
-      return fallback ? options.find((o) => TRAVEL_OPTIONS.includes(o.toLowerCase())) : undefined;
-    };
-    const named = (thing) => thing.name && menu.endsWith(` ${String(thing.name).toLowerCase()}`);
-    const byDistance = (a, b) => chebyshev(a, from) - chebyshev(b, from);
-    const objectMatches = transport.object
-      ? objects.filter((o) => o.x === transport.object.x && o.y === transport.object.y && (o.id === transport.id || family(o.id, transport)))
-      : objects.filter((o) => transport.id != null && (o.id === transport.id || o.displayId === transport.id || family(o.id, transport)));
-    // By id first; by name when this cache's id differs from the live data's.
-    const candidates = [
-      ...objectMatches.sort(byDistance).map((thing) => ({ kind: "object", thing })),
-      ...npcs.filter((n) => transport.id != null && n.id === transport.id).sort(byDistance).map((thing) => ({ kind: "npc", thing })),
-      ...objects.filter(named).sort(byDistance).map((thing) => ({ kind: "object", thing, byName: true })),
-      ...npcs.filter(named).sort(byDistance).map((thing) => ({ kind: "npc", thing, byName: true })),
-    ];
-    if (!candidates.length) return { error: `no "${transport.menu}" (id ${transport.id}) within ${CLICK_RADIUS} tiles` };
-    for (const candidate of candidates) {
-      const option = optionFor(candidate.thing, candidate.kind === "npc")
-        ?? (candidate.kind === "object" ? descent(transport, candidate.thing) : undefined);
-      if (option) return { ...candidate, option, renamed: `${option} ${candidate.thing.name}`.toLowerCase() !== menu };
-    }
-    // The live data's loc is the open one (a trapdoor's Climb-down): open the closed one first.
-    const closed = !opens(transport) && candidates.find(({ kind, thing }) => kind === "object"
-      && (thing.options ?? []).some((o) => o.toLowerCase() === "open"));
-    if (closed) {
-      return { ...closed, option: closed.thing.options.find((o) => o.toLowerCase() === "open"), opensFirst: true };
-    }
-    const { thing } = candidates[0];
-    return { error: `${thing.name} (id ${thing.id}) has no option for "${transport.menu}"; options: ${(thing.options ?? []).join(", ") || "none"}` };
-  };
-
-  const clickPacket = (p, { kind, thing, option }) => kind === "npc"
-    ? npcClick(p, World.getNpcs().get(thing.index), option)
-    : { type: "object_option", id: thing.id, x: thing.x, y: thing.y, action: option };
+  const { plan, resolveClick, clickPacket, unmet, family, descent } = createTravel(core);
 
   // Waits after a transport click until the player lands near `arrive`, a dialogue or
   // interface opens, they stand still for longer than the transport takes, or the call's
@@ -463,7 +277,7 @@ module.exports = function registerTravelTools(ctx, { areas }) {
           // Would a route exist without the requirements? Then say which ones it needs.
           const unrestricted = plan(here, goal, { exact, failed: trip.failed, ignoreRequirements: true });
           if (!unrestricted) return report("no-route");
-          const itemGroups = require(DATA_FILE).itemGroups;
+          const itemGroups = itemGroupsOf();
           const needs = unrestricted.legs.filter((leg) => leg.kind === "transport")
             .map((leg) => ({ ...describe(leg.transport), unmet: unmet(here, leg.transport, itemGroups) }))
             .filter((entry) => entry.unmet.length);
@@ -505,6 +319,4 @@ module.exports = function registerTravelTools(ctx, { areas }) {
 
 // For tests: plan over these transports (the same shape as transports.json) instead of the
 // imported table; null goes back to it.
-module.exports._test = {
-  setTransports: (data) => { transportIndex = data ? indexTransports(data) : null; },
-};
+module.exports._test = { setTransports };

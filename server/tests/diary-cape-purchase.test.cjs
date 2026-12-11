@@ -9,7 +9,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const Data = require("../plugins/achievements/diaries/Data.AchievementDiaries");
 const Progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
-const { ATTR_SKIP_PERSISTENCE } = require("../plugins/bots/runtime/PersistenceConstants.PlayerBots");
+const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
 
 let core, nextIndex = 1800, hunterStarted = false;
 const actorTasks = new WeakMap();

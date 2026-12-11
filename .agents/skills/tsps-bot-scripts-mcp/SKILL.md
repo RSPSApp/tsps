@@ -1,0 +1,97 @@
+---
+name: tsps-bot-scripts-mcp
+description: Create, test, deploy and stop TSPS bot scripts and bot plans with the agent MCP, without restarting the server for each change. Use when asked to write, try, run, tune or deploy a bot script or plan.
+---
+
+# Bot scripts over the agent MCP
+
+Read [server/docs/agents/bot-scripts.md](../../../server/docs/agents/bot-scripts.md) first for the
+rules (SDK only, when to extend it, the guide's worked example). This skill is the working loop.
+
+**The principle: one script = one player's brain.** A script reads anything but acts only on the
+player it runs on; `sdk.server` actions on another player throw. Coordinate bots through shared
+data and let each act on its own turn. Every script must also work on your own (non-bot) player.
+Read the principle in the guide before writing one. A script has no `setup` field: a new bot's
+starting account is a `default-<script_id>` plan (see the guide's checklist), and deployment is only
+ever a plan or `sdk.plan`.
+
+**The agent MCP can run any plan, not just a solo one** (`bot_plan deploy`: several bots, saved or minigame plans). Several bots often test better than one, so test with the plan that matches the real use.
+
+The rule, short: a bot script uses only `sdk.*`, `actions.*` and `sdk.server.*`, and it is the only
+place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to
+the content the bot plays (minigame, quest, skill); the bot enters and plays it like a player. If
+the SDK cannot see or do what a player can, extend the SDK.
+Use your own worktree's server and ports (`scripts/wt ls`); never another worktree's.
+
+## Start
+
+```bash
+cd server && AGENT_MCP=1 node ../scripts/run-with-env.mjs - ./dist/Server.js > /tmp/server.log 2>&1 &
+# wait for "[world-admin] listening", then ~15 s more; then from the repo root:
+scripts/agents/mcp --list
+scripts/agents/mcp login '{"username":"t1","password":"pw12345"}'
+```
+
+Restart the server after every change to a script file or to `plugins/player-sdk`; code you pass to
+`execute_code` needs no restart.
+
+## The loop
+
+1. `list_scripts` (add `includeHidden` for helpers) to see what exists; reuse before writing.
+2. Put a test account in the scenario with one account setup: `login { username, password, setup }`
+   or `bot_script { op: "run", players: [player], setup }` (any online player: location, skills, boosts, items, worn
+   items, bank, quests, varbits, attributes ...; see testing.md). `command` (`::tele`, `::item`)
+   is fine for what a setup does not cover. To watch, log in to that name in your own client and
+   skip `login`/`logout`: every tool acts on your player.
+3. `execute_code { player, code, params }`: the body of a `run` script (`sdk`, `bot`, `log`,
+   `params`, `state`). Poll with `execution_status` and `observe` (a second `execute_code` replaces
+   the running one), and take screenshots for what the code cannot read.
+4. When it works: move it into `plugins/bots/bot-scripts/<Name>Script.plugin.js`, restart,
+   `list_scripts`, `run_script { player, script, params }`.
+5. `bot_script { op: "run", script, params, count: 1, location, setup? }`, watch `list_bots { filter }`.
+   Every run is a plan's: it makes an automatic plan (in `list_bot_plans`; `bot_plan { op: "stop" }` ends it).
+   Change a running bot with `set_bot_params`, `set_bot_routine`, `bot_script { op: "run", players, setup }`;
+   `hold_bot` / `release_bot` pause and resume. Online players (yours too): `bot_script { op: "run", players }` (one solo run each). Every script has a solo plan
+   `<script>_solo` (a plan of one bot): `bot_plan { op: "deploy", id: "roam_solo", players: ["you"] }` runs it on one player;
+   a plan of several bots refuses `players`. Only plans have a `category`; never call a plan a script.
+   Make one script wait for a trigger: `bot_script { op: "run", script, trigger, ask? }` (`op: "triggers"` lists them).
+6. Plans: `bot_plan { op: "save", plan }` (1-12 rows, `$variables`), `bot_plan { op: "preview", id,
+   location, variables }` to see what it would log in, then `deploy` (a run: a copy `<id>_1`; several run side by side); `stop` logs a run's bots out (`stop_all`: every run);
+   `list_bot_plans` shows plans and their runs; `bot_plan { op: "get" }` shows every row's
+   script parameters.
+   When bots should come on their own (a real player waiting for a game), give the plan a
+   `trigger: { id, ask? }` (`bot_plan { op: "triggers" }` lists them); `deploy` then waits for it (or `trigger: "now"` logs in at once). `stop` ends it. Trigger logic lives in the plan and `plugins/bots/plans/triggers/`,
+   **never in the script** (it must run the same on an existing player; a script never gets `sdk.plan`)
+   and **never in a content plugin** (deployment lives only in plans and `sdk.plan`). Reference: [bot-deployment.md](../../../server/docs/agents/bot-deployment.md).
+7. Clean up: `remove_bot`, `bot_plan stop`, `logout`, and stop your server.
+
+## Tell the person how to watch
+
+Never start a game client: everything works headless. Do tell the person they can watch and steer
+the player live from their own client (`yarn start`, the worktree's client URL). A player you made
+with `login`: give its username and password, `logout` it before they log in (one login per
+account), then keep driving the name without `login`. An existing player: give just the username.
+Bots: the host panel's Bots section, Running, Watch. Details: `docs/agents/testing.md`.
+
+## Pitfalls
+
+- `execute_code` on a bot replaces its running script; poll with `list_bots`/`observe`, not another
+  `execute_code`. A script's log lines disappear when it ends: read `execution_status` before then.
+- `execute_code` and `run_script` have `sdk.server.*` on any player (a sandboxed run does not):
+  `sdk.server.setup(sdk.server.self(), { skills: { fishing: 40 } })` changes the account as
+  a `bot_script` setup does.
+- Searches of nearby objects/NPCs are per plane: a bot upstairs sees nothing on the ground floor.
+- Loc options are not per player: an object you already used still shows its option, so a script
+  must remember what it did.
+- Bank withdraw/deposit X: the click comes first, then the amount (the SDK does this).
+- Number params are whole numbers only. Toll gates and dig lairs make `walkTo` fail: set the route
+  up, or use another entry.
+- Random behaviour makes tests flaky: assert sets of acceptable outcomes.
+
+## Before you push
+
+```bash
+node --test tests/bot-scripts-sdk-only.test.cjs tests/player-sdk-api.test.cjs tests/player-sdk-scripts.test.cjs
+```
+
+and say in the PR which MCP calls you ran and what you saw.

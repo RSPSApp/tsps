@@ -1,0 +1,2756 @@
+{
+ "_about": "The optimal quest guide's order and requirements (client optimalquestguide/quests.json, 205 quests: each comes after the quests it needs), for progressive bots questing in the Living World background (server custom, kofi, 2026-11-25). reqs: skill name, 'Quest points' or 'Combat level', level, boostable.",
+ "quests": [
+  {
+   "name": "Learning the Ropes",
+   "reqs": []
+  },
+  {
+   "name": "Cook's Assistant",
+   "reqs": []
+  },
+  {
+   "name": "Sheep Shearer",
+   "reqs": []
+  },
+  {
+   "name": "Misthalin Mystery",
+   "reqs": []
+  },
+  {
+   "name": "Prince Ali Rescue",
+   "reqs": []
+  },
+  {
+   "name": "The Restless Ghost",
+   "reqs": []
+  },
+  {
+   "name": "Rune Mysteries",
+   "reqs": []
+  },
+  {
+   "name": "Imp Catcher",
+   "reqs": []
+  },
+  {
+   "name": "Witch's Potion",
+   "reqs": []
+  },
+  {
+   "name": "Gertrude's Cat",
+   "reqs": []
+  },
+  {
+   "name": "Children of the Sun",
+   "reqs": []
+  },
+  {
+   "name": "Daddy's Home",
+   "reqs": []
+  },
+  {
+   "name": "Dwarf Cannon",
+   "reqs": []
+  },
+  {
+   "name": "Waterfall Quest",
+   "reqs": []
+  },
+  {
+   "name": "Tree Gnome Village",
+   "reqs": []
+  },
+  {
+   "name": "Doric's Quest",
+   "reqs": []
+  },
+  {
+   "name": "Witch's House",
+   "reqs": []
+  },
+  {
+   "name": "The Knight's Sword",
+   "reqs": [
+    {
+     "skill": "Mining",
+     "level": 10,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "The Tourist Trap",
+   "reqs": [
+    {
+     "skill": "Fletching",
+     "level": 10,
+     "boostable": true
+    },
+    {
+     "skill": "Smithing",
+     "level": 20,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Black Knights' Fortress",
+   "reqs": [
+    {
+     "skill": "Quest points",
+     "level": 12,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Druidic Ritual",
+   "reqs": []
+  },
+  {
+   "name": "Recruitment Drive",
+   "reqs": []
+  },
+  {
+   "name": "Goblin Diplomacy",
+   "reqs": []
+  },
+  {
+   "name": "Sleeping Giants",
+   "reqs": [
+    {
+     "skill": "Smithing",
+     "level": 15,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Fight Arena",
+   "reqs": []
+  },
+  {
+   "name": "Plague City",
+   "reqs": []
+  },
+  {
+   "name": "Monk's Friend",
+   "reqs": []
+  },
+  {
+   "name": "Hazeel Cult",
+   "reqs": []
+  },
+  {
+   "name": "Sheep Herder",
+   "reqs": []
+  },
+  {
+   "name": "Biohazard",
+   "reqs": []
+  },
+  {
+   "name": "Tower of Life",
+   "reqs": [
+    {
+     "skill": "Construction",
+     "level": 10,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Tribal Totem",
+   "reqs": [
+    {
+     "skill": "Thieving",
+     "level": 21,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Death Plateau",
+   "reqs": []
+  },
+  {
+   "name": "Merlin's Crystal",
+   "reqs": []
+  },
+  {
+   "name": "Holy Grail",
+   "reqs": [
+    {
+     "skill": "Attack",
+     "level": 20,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Murder Mystery",
+   "reqs": []
+  },
+  {
+   "name": "The Grand Tree",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 25,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "A Ruff Situation",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 15,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Rag and Bone Man I",
+   "reqs": []
+  },
+  {
+   "name": "Priest in Peril",
+   "reqs": []
+  },
+  {
+   "name": "Nature Spirit",
+   "reqs": []
+  },
+  {
+   "name": "Ghosts Ahoy",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 25,
+     "boostable": true
+    },
+    {
+     "skill": "Cooking",
+     "level": 20,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Making History",
+   "reqs": []
+  },
+  {
+   "name": "The Ides of Milk",
+   "reqs": []
+  },
+  {
+   "name": "The Lost Tribe",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 13,
+     "boostable": true
+    },
+    {
+     "skill": "Mining",
+     "level": 17,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 13,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Death to the Dorgeshuun",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 23,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 23,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Elemental Workshop I",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 20,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Icthlarin's Little Helper",
+   "reqs": []
+  },
+  {
+   "name": "The Golem",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 25,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "The Ribbiting Tale of a Lily Pad Labour Dispute",
+   "reqs": []
+  },
+  {
+   "name": "Lost City",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 31,
+     "boostable": true
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 36,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Fairytale I - Growing Pains",
+   "reqs": []
+  },
+  {
+   "name": "Recipe for Disaster - Another Cook's Quest",
+   "reqs": [
+    {
+     "skill": "Cooking",
+     "level": 10,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Recipe for Disaster - Wartface & Bentnoze",
+   "reqs": []
+  },
+  {
+   "name": "Sea Slug",
+   "reqs": [
+    {
+     "skill": "Firemaking",
+     "level": 30,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Pandemonium",
+   "reqs": []
+  },
+  {
+   "name": "Prying Times",
+   "reqs": [
+    {
+     "skill": "Sailing",
+     "level": 12,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 30,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Current Affairs",
+   "reqs": [
+    {
+     "skill": "Fishing",
+     "level": 10,
+     "boostable": false
+    },
+    {
+     "skill": "Sailing",
+     "level": 22,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Fishing Contest",
+   "reqs": [
+    {
+     "skill": "Fishing",
+     "level": 10,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Recipe for Disaster - Mountain Dwarf",
+   "reqs": []
+  },
+  {
+   "name": "Mountain Daughter",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 20,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Ratcatchers",
+   "reqs": []
+  },
+  {
+   "name": "The Feud",
+   "reqs": [
+    {
+     "skill": "Thieving",
+     "level": 30,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Death on the Isle",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 32,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 34,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Alfred Grimhand's Barcrawl",
+   "reqs": []
+  },
+  {
+   "name": "Scorpion Catcher",
+   "reqs": [
+    {
+     "skill": "Prayer",
+     "level": 31,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Dig Site",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 10,
+     "boostable": true
+    },
+    {
+     "skill": "Herblore",
+     "level": 10,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 25,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Elemental Workshop II",
+   "reqs": [
+    {
+     "skill": "Magic",
+     "level": 20,
+     "boostable": true
+    },
+    {
+     "skill": "Smithing",
+     "level": 30,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "A Soul's Bane",
+   "reqs": []
+  },
+  {
+   "name": "Enter the Abyss",
+   "reqs": []
+  },
+  {
+   "name": "X Marks the Spot",
+   "reqs": []
+  },
+  {
+   "name": "Pirate's Treasure",
+   "reqs": []
+  },
+  {
+   "name": "Client of Kourend",
+   "reqs": []
+  },
+  {
+   "name": "The Queen of Thieves",
+   "reqs": []
+  },
+  {
+   "name": "The Depths of Despair",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 18,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "A Porcine of Interest",
+   "reqs": []
+  },
+  {
+   "name": "Wanted!",
+   "reqs": [
+    {
+     "skill": "Quest points",
+     "level": 32,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Shield of Arrav",
+   "reqs": []
+  },
+  {
+   "name": "Bone Voyage",
+   "reqs": []
+  },
+  {
+   "name": "Watchtower",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 25,
+     "boostable": true
+    },
+    {
+     "skill": "Herblore",
+     "level": 14,
+     "boostable": true
+    },
+    {
+     "skill": "Magic",
+     "level": 14,
+     "boostable": true
+    },
+    {
+     "skill": "Mining",
+     "level": 40,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 15,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Giant Dwarf",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 12,
+     "boostable": false
+    },
+    {
+     "skill": "Firemaking",
+     "level": 16,
+     "boostable": true
+    },
+    {
+     "skill": "Magic",
+     "level": 33,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 14,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Forgettable Tale...",
+   "reqs": [
+    {
+     "skill": "Cooking",
+     "level": 22,
+     "boostable": true
+    },
+    {
+     "skill": "Farming",
+     "level": 17,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Another Slice of H.A.M.",
+   "reqs": [
+    {
+     "skill": "Attack",
+     "level": 15,
+     "boostable": false
+    },
+    {
+     "skill": "Prayer",
+     "level": 25,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Vampyre Slayer",
+   "reqs": []
+  },
+  {
+   "name": "Ernest the Chicken",
+   "reqs": []
+  },
+  {
+   "name": "Demon Slayer",
+   "reqs": []
+  },
+  {
+   "name": "Shadow of the Storm",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 30,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Horror from the Deep",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 35,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Animal Magnetism",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 19,
+     "boostable": false
+    },
+    {
+     "skill": "Ranged",
+     "level": 30,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 18,
+     "boostable": false
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 35,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Creature of Fenkenstrain",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 20,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 25,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Big Chompy Bird Hunting",
+   "reqs": [
+    {
+     "skill": "Cooking",
+     "level": 30,
+     "boostable": true
+    },
+    {
+     "skill": "Fletching",
+     "level": 5,
+     "boostable": true
+    },
+    {
+     "skill": "Ranged",
+     "level": 30,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Jungle Potion",
+   "reqs": [
+    {
+     "skill": "Herblore",
+     "level": 3,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Shilo Village",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 32,
+     "boostable": true
+    },
+    {
+     "skill": "Crafting",
+     "level": 20,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Zogre Flesh Eaters",
+   "reqs": [
+    {
+     "skill": "Herblore",
+     "level": 8,
+     "boostable": false
+    },
+    {
+     "skill": "Ranged",
+     "level": 30,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 4,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Observatory Quest",
+   "reqs": []
+  },
+  {
+   "name": "Spirits of the Elid",
+   "reqs": [
+    {
+     "skill": "Magic",
+     "level": 33,
+     "boostable": true
+    },
+    {
+     "skill": "Mining",
+     "level": 37,
+     "boostable": true
+    },
+    {
+     "skill": "Ranged",
+     "level": 37,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 37,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Garden of Tranquillity",
+   "reqs": [
+    {
+     "skill": "Farming",
+     "level": 25,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Enlightened Journey",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 36,
+     "boostable": false
+    },
+    {
+     "skill": "Farming",
+     "level": 30,
+     "boostable": true
+    },
+    {
+     "skill": "Firemaking",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Quest points",
+     "level": 20,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Romeo & Juliet",
+   "reqs": []
+  },
+  {
+   "name": "Tears of Guthix",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Firemaking",
+     "level": 49,
+     "boostable": true
+    },
+    {
+     "skill": "Mining",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Quest points",
+     "level": 43,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "In Search of the Myreque",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 25,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Shades of Mort'ton",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Firemaking",
+     "level": 5,
+     "boostable": false
+    },
+    {
+     "skill": "Herblore",
+     "level": 15,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "In Aid of the Myreque",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 25,
+     "boostable": false
+    },
+    {
+     "skill": "Magic",
+     "level": 7,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 15,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Skippy and the Mogres",
+   "reqs": []
+  },
+  {
+   "name": "Troll Stronghold",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 15,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Troll Romance",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 28,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Darkness of Hallowvale",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 26,
+     "boostable": true
+    },
+    {
+     "skill": "Construction",
+     "level": 5,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 32,
+     "boostable": false
+    },
+    {
+     "skill": "Magic",
+     "level": 33,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Strength",
+     "level": 40,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 22,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Underground Pass",
+   "reqs": [
+    {
+     "skill": "Ranged",
+     "level": 25,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Regicide",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 56,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Dragon Slayer I",
+   "reqs": [
+    {
+     "skill": "Quest points",
+     "level": 32,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Fremennik Trials",
+   "reqs": []
+  },
+  {
+   "name": "The Fremennik Isles",
+   "reqs": [
+    {
+     "skill": "Construction",
+     "level": 20,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Recipe for Disaster - Evil Dave",
+   "reqs": [
+    {
+     "skill": "Cooking",
+     "level": 25,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Recipe for Disaster - Pirate Pete",
+   "reqs": []
+  },
+  {
+   "name": "Tai Bwo Wannai Trio",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 15,
+     "boostable": false
+    },
+    {
+     "skill": "Fishing",
+     "level": 5,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Contact!",
+   "reqs": []
+  },
+  {
+   "name": "Temple of Ikov",
+   "reqs": [
+    {
+     "skill": "Ranged",
+     "level": 40,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 42,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "The Eyes of Glouphrie",
+   "reqs": [
+    {
+     "skill": "Construction",
+     "level": 5,
+     "boostable": false
+    },
+    {
+     "skill": "Magic",
+     "level": 46,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Temple of the Eye",
+   "reqs": [
+    {
+     "skill": "Runecraft",
+     "level": 10,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "One Small Favour",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 36,
+     "boostable": true
+    },
+    {
+     "skill": "Crafting",
+     "level": 25,
+     "boostable": true
+    },
+    {
+     "skill": "Herblore",
+     "level": 18,
+     "boostable": true
+    },
+    {
+     "skill": "Smithing",
+     "level": 30,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "The Ascent of Arceuus",
+   "reqs": [
+    {
+     "skill": "Hunter",
+     "level": 12,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Tale of the Righteous",
+   "reqs": [
+    {
+     "skill": "Mining",
+     "level": 10,
+     "boostable": false
+    },
+    {
+     "skill": "Strength",
+     "level": 16,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Forsaken Tower",
+   "reqs": []
+  },
+  {
+   "name": "Between a Rock...",
+   "reqs": [
+    {
+     "skill": "Defence",
+     "level": 30,
+     "boostable": true
+    },
+    {
+     "skill": "Mining",
+     "level": 40,
+     "boostable": true
+    },
+    {
+     "skill": "Smithing",
+     "level": 50,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "The Slug Menace",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 30,
+     "boostable": false
+    },
+    {
+     "skill": "Runecraft",
+     "level": 30,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 30,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 30,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Getting Ahead",
+   "reqs": [
+    {
+     "skill": "Construction",
+     "level": 26,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 30,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Cold War",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 30,
+     "boostable": false
+    },
+    {
+     "skill": "Construction",
+     "level": 34,
+     "boostable": true
+    },
+    {
+     "skill": "Crafting",
+     "level": 30,
+     "boostable": false
+    },
+    {
+     "skill": "Hunter",
+     "level": 10,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 15,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Hand in the Sand",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 49,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 17,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Enakhra's Lament",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 50,
+     "boostable": false
+    },
+    {
+     "skill": "Firemaking",
+     "level": 45,
+     "boostable": true
+    },
+    {
+     "skill": "Magic",
+     "level": 39,
+     "boostable": false
+    },
+    {
+     "skill": "Prayer",
+     "level": 43,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Eadgar's Ruse",
+   "reqs": [
+    {
+     "skill": "Herblore",
+     "level": 31,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "My Arm's Big Adventure",
+   "reqs": [
+    {
+     "skill": "Farming",
+     "level": 29,
+     "boostable": true
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 10,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Garden of Death",
+   "reqs": [
+    {
+     "skill": "Farming",
+     "level": 20,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Rag and Bone Man II",
+   "reqs": [
+    {
+     "skill": "Defence",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 40,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Crab Quest",
+   "reqs": [
+    {
+     "skill": "Fishing",
+     "level": 30,
+     "boostable": false
+    },
+    {
+     "skill": "Sailing",
+     "level": 40,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Rum Deal",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 42,
+     "boostable": true
+    },
+    {
+     "skill": "Farming",
+     "level": 40,
+     "boostable": true
+    },
+    {
+     "skill": "Fishing",
+     "level": 50,
+     "boostable": true
+    },
+    {
+     "skill": "Prayer",
+     "level": 47,
+     "boostable": true
+    },
+    {
+     "skill": "Slayer",
+     "level": 42,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Cabin Fever",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 42,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 45,
+     "boostable": false
+    },
+    {
+     "skill": "Ranged",
+     "level": 40,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 50,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Meat and Greet",
+   "reqs": []
+  },
+  {
+   "name": "Recipe for Disaster - Lumbridge Guide",
+   "reqs": [
+    {
+     "skill": "Cooking",
+     "level": 40,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Recipe for Disaster - Skrach Uglogwee",
+   "reqs": [
+    {
+     "skill": "Cooking",
+     "level": 41,
+     "boostable": true
+    },
+    {
+     "skill": "Firemaking",
+     "level": 20,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Heroes' Quest",
+   "reqs": [
+    {
+     "skill": "Cooking",
+     "level": 53,
+     "boostable": true
+    },
+    {
+     "skill": "Fishing",
+     "level": 53,
+     "boostable": true
+    },
+    {
+     "skill": "Herblore",
+     "level": 25,
+     "boostable": true
+    },
+    {
+     "skill": "Mining",
+     "level": 50,
+     "boostable": true
+    },
+    {
+     "skill": "Quest points",
+     "level": 55,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Throne of Miscellania",
+   "reqs": []
+  },
+  {
+   "name": "Royal Trouble",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 40,
+     "boostable": true
+    },
+    {
+     "skill": "Slayer",
+     "level": 40,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Haunted Mine",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 35,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Lair of Tarn Razorlor",
+   "reqs": []
+  },
+  {
+   "name": "Monkey Madness I",
+   "reqs": []
+  },
+  {
+   "name": "Ethically Acquired Antiquities",
+   "reqs": [
+    {
+     "skill": "Thieving",
+     "level": 25,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Twilight's Promise",
+   "reqs": []
+  },
+  {
+   "name": "Roving Elves",
+   "reqs": []
+  },
+  {
+   "name": "Mourning's End Part I",
+   "reqs": [
+    {
+     "skill": "Ranged",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 50,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Mourning's End Part II",
+   "reqs": []
+  },
+  {
+   "name": "Desert Treasure I",
+   "reqs": [
+    {
+     "skill": "Firemaking",
+     "level": 50,
+     "boostable": true
+    },
+    {
+     "skill": "Magic",
+     "level": 50,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 10,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 53,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Family Crest",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 40,
+     "boostable": true
+    },
+    {
+     "skill": "Magic",
+     "level": 59,
+     "boostable": true
+    },
+    {
+     "skill": "Mining",
+     "level": 40,
+     "boostable": true
+    },
+    {
+     "skill": "Smithing",
+     "level": 40,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "What Lies Below",
+   "reqs": [
+    {
+     "skill": "Runecraft",
+     "level": 35,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Eagles' Peak",
+   "reqs": [
+    {
+     "skill": "Hunter",
+     "level": 27,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "A Tail of Two Cats",
+   "reqs": []
+  },
+  {
+   "name": "Legends' Quest",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 50,
+     "boostable": true
+    },
+    {
+     "skill": "Crafting",
+     "level": 50,
+     "boostable": true
+    },
+    {
+     "skill": "Herblore",
+     "level": 45,
+     "boostable": true
+    },
+    {
+     "skill": "Magic",
+     "level": 56,
+     "boostable": true
+    },
+    {
+     "skill": "Mining",
+     "level": 52,
+     "boostable": true
+    },
+    {
+     "skill": "Prayer",
+     "level": 42,
+     "boostable": true
+    },
+    {
+     "skill": "Quest points",
+     "level": 107,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 50,
+     "boostable": true
+    },
+    {
+     "skill": "Strength",
+     "level": 50,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 50,
+     "boostable": true
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 50,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Land of the Goblins",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 38,
+     "boostable": false
+    },
+    {
+     "skill": "Fishing",
+     "level": 40,
+     "boostable": false
+    },
+    {
+     "skill": "Herblore",
+     "level": 48,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 45,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Recipe for Disaster - Sir Amik Varze",
+   "reqs": [
+    {
+     "skill": "Quest points",
+     "level": 107,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Olaf's Quest",
+   "reqs": [
+    {
+     "skill": "Firemaking",
+     "level": 40,
+     "boostable": true
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 50,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "A Kingdom Divided",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 54,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 38,
+     "boostable": false
+    },
+    {
+     "skill": "Herblore",
+     "level": 50,
+     "boostable": false
+    },
+    {
+     "skill": "Magic",
+     "level": 35,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 42,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 52,
+     "boostable": false
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 52,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "A Taste of Hope",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 45,
+     "boostable": false
+    },
+    {
+     "skill": "Attack",
+     "level": 40,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 48,
+     "boostable": false
+    },
+    {
+     "skill": "Herblore",
+     "level": 40,
+     "boostable": true
+    },
+    {
+     "skill": "Slayer",
+     "level": 38,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "At First Light",
+   "reqs": [
+    {
+     "skill": "Construction",
+     "level": 27,
+     "boostable": false
+    },
+    {
+     "skill": "Herblore",
+     "level": 30,
+     "boostable": true
+    },
+    {
+     "skill": "Hunter",
+     "level": 46,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Curse of the Empty Lord",
+   "reqs": []
+  },
+  {
+   "name": "The General's Shadow",
+   "reqs": []
+  },
+  {
+   "name": "His Faithful Servants",
+   "reqs": []
+  },
+  {
+   "name": "The Great Brain Robbery",
+   "reqs": [
+    {
+     "skill": "Construction",
+     "level": 30,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 16,
+     "boostable": false
+    },
+    {
+     "skill": "Prayer",
+     "level": 50,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Scrambled!",
+   "reqs": [
+    {
+     "skill": "Construction",
+     "level": 38,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 35,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Fairytale II - Cure a Queen",
+   "reqs": [
+    {
+     "skill": "Farming",
+     "level": 49,
+     "boostable": true
+    },
+    {
+     "skill": "Herblore",
+     "level": 57,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 40,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Recipe for Disaster - King Awowogei",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 48,
+     "boostable": false
+    },
+    {
+     "skill": "Cooking",
+     "level": 70,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Recipe for Disaster - Culinaromancer",
+   "reqs": [
+    {
+     "skill": "Quest points",
+     "level": 175,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Perilous Moons",
+   "reqs": [
+    {
+     "skill": "Construction",
+     "level": 10,
+     "boostable": false
+    },
+    {
+     "skill": "Fishing",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Hunter",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Runecraft",
+     "level": 20,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 48,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Path of Glouphrie",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 45,
+     "boostable": false
+    },
+    {
+     "skill": "Ranged",
+     "level": 47,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 56,
+     "boostable": false
+    },
+    {
+     "skill": "Strength",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 56,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Heart of Darkness",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 46,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 55,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 48,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 48,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Lunar Diplomacy",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 61,
+     "boostable": false
+    },
+    {
+     "skill": "Defence",
+     "level": 40,
+     "boostable": false
+    },
+    {
+     "skill": "Firemaking",
+     "level": 49,
+     "boostable": false
+    },
+    {
+     "skill": "Herblore",
+     "level": 5,
+     "boostable": false
+    },
+    {
+     "skill": "Magic",
+     "level": 65,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 55,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "King's Ransom",
+   "reqs": [
+    {
+     "skill": "Defence",
+     "level": 65,
+     "boostable": false
+    },
+    {
+     "skill": "Magic",
+     "level": 45,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Knight Waves Training Grounds",
+   "reqs": []
+  },
+  {
+   "name": "Swan Song",
+   "reqs": [
+    {
+     "skill": "Cooking",
+     "level": 62,
+     "boostable": true
+    },
+    {
+     "skill": "Crafting",
+     "level": 40,
+     "boostable": true
+    },
+    {
+     "skill": "Firemaking",
+     "level": 42,
+     "boostable": false
+    },
+    {
+     "skill": "Fishing",
+     "level": 62,
+     "boostable": true
+    },
+    {
+     "skill": "Magic",
+     "level": 66,
+     "boostable": true
+    },
+    {
+     "skill": "Quest points",
+     "level": 100,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 45,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Below Ice Mountain",
+   "reqs": [
+    {
+     "skill": "Quest points",
+     "level": 16,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Defender of Varrock",
+   "reqs": [
+    {
+     "skill": "Hunter",
+     "level": 52,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 55,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Devious Minds",
+   "reqs": [
+    {
+     "skill": "Fletching",
+     "level": 50,
+     "boostable": true
+    },
+    {
+     "skill": "Runecraft",
+     "level": 50,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 65,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Grim Tales",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 59,
+     "boostable": true
+    },
+    {
+     "skill": "Farming",
+     "level": 45,
+     "boostable": true
+    },
+    {
+     "skill": "Herblore",
+     "level": 52,
+     "boostable": true
+    },
+    {
+     "skill": "Thieving",
+     "level": 58,
+     "boostable": true
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 71,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Dream Mentor",
+   "reqs": [
+    {
+     "skill": "Combat level",
+     "level": 85,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Fremennik Exiles",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 65,
+     "boostable": false
+    },
+    {
+     "skill": "Fishing",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Runecraft",
+     "level": 55,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 60,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Sins of the Father",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 52,
+     "boostable": false
+    },
+    {
+     "skill": "Attack",
+     "level": 50,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 56,
+     "boostable": false
+    },
+    {
+     "skill": "Fletching",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Magic",
+     "level": 49,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 50,
+     "boostable": false
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 62,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "In Search of Knowledge",
+   "reqs": []
+  },
+  {
+   "name": "Hopespear's Will",
+   "reqs": []
+  },
+  {
+   "name": "Beneath Cursed Sands",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 62,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 55,
+     "boostable": false
+    },
+    {
+     "skill": "Firemaking",
+     "level": 55,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Shadows of Custodia",
+   "reqs": [
+    {
+     "skill": "Construction",
+     "level": 41,
+     "boostable": false
+    },
+    {
+     "skill": "Fishing",
+     "level": 45,
+     "boostable": false
+    },
+    {
+     "skill": "Hunter",
+     "level": 36,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 54,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Troubled Tortugans",
+   "reqs": [
+    {
+     "skill": "Construction",
+     "level": 48,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 34,
+     "boostable": false
+    },
+    {
+     "skill": "Hunter",
+     "level": 45,
+     "boostable": false
+    },
+    {
+     "skill": "Sailing",
+     "level": 45,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 51,
+     "boostable": false
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 40,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Red Reef",
+   "reqs": [
+    {
+     "skill": "Sailing",
+     "level": 52,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 48,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Fallen From Grace",
+   "reqs": [
+    {
+     "skill": "Crafting",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 53,
+     "boostable": false
+    },
+    {
+     "skill": "Runecraft",
+     "level": 47,
+     "boostable": false
+    },
+    {
+     "skill": "Sailing",
+     "level": 62,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Monkey Madness II",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 55,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 70,
+     "boostable": false
+    },
+    {
+     "skill": "Firemaking",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Hunter",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 69,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 55,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Into the Tombs",
+   "reqs": []
+  },
+  {
+   "name": "A Night at the Theatre",
+   "reqs": []
+  },
+  {
+   "name": "Dragon Slayer II",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Construction",
+     "level": 50,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 62,
+     "boostable": false
+    },
+    {
+     "skill": "Hitpoints",
+     "level": 50,
+     "boostable": false
+    },
+    {
+     "skill": "Magic",
+     "level": 75,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 68,
+     "boostable": false
+    },
+    {
+     "skill": "Quest points",
+     "level": 200,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 70,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 60,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Curse of Arrav",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 61,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 64,
+     "boostable": false
+    },
+    {
+     "skill": "Ranged",
+     "level": 62,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 37,
+     "boostable": false
+    },
+    {
+     "skill": "Strength",
+     "level": 58,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 62,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Making Friends with My Arm",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 68,
+     "boostable": true
+    },
+    {
+     "skill": "Construction",
+     "level": 35,
+     "boostable": true
+    },
+    {
+     "skill": "Firemaking",
+     "level": 66,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 72,
+     "boostable": true
+    }
+   ]
+  },
+  {
+   "name": "Secrets of the North",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 69,
+     "boostable": false
+    },
+    {
+     "skill": "Hunter",
+     "level": 56,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 64,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Final Dawn",
+   "reqs": [
+    {
+     "skill": "Fletching",
+     "level": 52,
+     "boostable": false
+    },
+    {
+     "skill": "Runecraft",
+     "level": 52,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 66,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "While Guthix Sleeps",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 66,
+     "boostable": false
+    },
+    {
+     "skill": "Farming",
+     "level": 65,
+     "boostable": false
+    },
+    {
+     "skill": "Herblore",
+     "level": 65,
+     "boostable": false
+    },
+    {
+     "skill": "Hunter",
+     "level": 62,
+     "boostable": false
+    },
+    {
+     "skill": "Magic",
+     "level": 67,
+     "boostable": false
+    },
+    {
+     "skill": "Quest points",
+     "level": 180,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 72,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Desert Treasure II - The Fallen Empire",
+   "reqs": [
+    {
+     "skill": "Construction",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Firemaking",
+     "level": 75,
+     "boostable": false
+    },
+    {
+     "skill": "Herblore",
+     "level": 62,
+     "boostable": false
+    },
+    {
+     "skill": "Magic",
+     "level": 75,
+     "boostable": false
+    },
+    {
+     "skill": "Runecraft",
+     "level": 60,
+     "boostable": false
+    },
+    {
+     "skill": "Thieving",
+     "level": 70,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Song of the Elves",
+   "reqs": [
+    {
+     "skill": "Agility",
+     "level": 70,
+     "boostable": false
+    },
+    {
+     "skill": "Construction",
+     "level": 70,
+     "boostable": false
+    },
+    {
+     "skill": "Farming",
+     "level": 70,
+     "boostable": false
+    },
+    {
+     "skill": "Herblore",
+     "level": 70,
+     "boostable": false
+    },
+    {
+     "skill": "Hunter",
+     "level": 70,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 70,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 70,
+     "boostable": false
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 70,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "The Blood Moon Rises",
+   "reqs": [
+    {
+     "skill": "Cooking",
+     "level": 72,
+     "boostable": false
+    },
+    {
+     "skill": "Crafting",
+     "level": 64,
+     "boostable": false
+    },
+    {
+     "skill": "Fletching",
+     "level": 70,
+     "boostable": false
+    },
+    {
+     "skill": "Herblore",
+     "level": 64,
+     "boostable": false
+    },
+    {
+     "skill": "Hunter",
+     "level": 65,
+     "boostable": false
+    },
+    {
+     "skill": "Magic",
+     "level": 57,
+     "boostable": false
+    },
+    {
+     "skill": "Mining",
+     "level": 66,
+     "boostable": false
+    },
+    {
+     "skill": "Slayer",
+     "level": 74,
+     "boostable": false
+    },
+    {
+     "skill": "Smithing",
+     "level": 72,
+     "boostable": false
+    },
+    {
+     "skill": "Woodcutting",
+     "level": 74,
+     "boostable": false
+    }
+   ]
+  },
+  {
+   "name": "Clock Tower",
+   "reqs": []
+  },
+  {
+   "name": "The Corsair Curse",
+   "reqs": []
+  }
+ ]
+}

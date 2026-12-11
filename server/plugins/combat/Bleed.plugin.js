@@ -39,21 +39,8 @@ function dead(target) {
   return target.getHitpoints() <= 0;
 }
 
-/** Tiles between two locations on one plane (Infinity across planes). */
-function distance(from, to) {
-  if (from.getZ() !== to.getZ()) return Infinity;
-  return Math.max(Math.abs(from.getX() - to.getX()), Math.abs(from.getY() - to.getY()));
-}
-
-/**
- * Whether the target ran on the tick before this one. The movement queue says so for players (still last
- * tick's value while tasks run); bots don't set it, so for them a two-tile step between checks counts.
- */
-function ranLastTick(target, state) {
-  const at = target.getLocation();
-  const step = distance(state.last, at);
-  state.last = at.clone();
-  if (target.isPlayerBot?.()) return step === 2;
+/** Whether the target ran on the tick before this one (still last tick's value while tasks run). */
+function ranLastTick(target) {
   return target.getMovementQueue?.()?.didRunThisCycle?.() === true;
 }
 
@@ -83,7 +70,7 @@ function startBleed(event) {
   if (bleeds.has(target)) return;
   target.sendMessage(START_MESSAGE);
   target.getPacketSender().sendSound(START_SOUND, 1, 0);
-  const state = { damage: Math.max(0, Math.floor(damage)), onDamage, start: core.World.getProcessCycle(), elapsed: 0, last: target.getLocation().clone(), ran: false, task: null };
+  const state = { damage: Math.max(0, Math.floor(damage)), onDamage, start: core.World.getProcessCycle(), elapsed: 0, ran: false, task: null };
   state.task = new (class extends core.Task {
     constructor() {
       super(1, null, false);
@@ -97,7 +84,7 @@ function startBleed(event) {
       state.elapsed++;
       // A run is seen the tick after it and hits the tick after that.
       const runHit = state.ran;
-      state.ran = ranLastTick(target, state);
+      state.ran = ranLastTick(target);
       if (SCHEDULE.includes(state.elapsed) || runHit) hit(target, state);
       if (state.elapsed >= LAST_TICK) clear(target);
     }

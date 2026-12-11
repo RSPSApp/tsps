@@ -1331,7 +1331,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   // ==========================================================================
 
   function ensureGnome(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     if (stage < STAGE_RECRUIT || stage >= STAGE_COMPLETE) {
       removeGnome(player);

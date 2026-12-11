@@ -1,5 +1,5 @@
 // Looking around, moving, and clicking things in the world or inventory.
-const { planRoute } = require("../../bots/behaviours/navigation/LongRoutePlanner.PlayerBots");
+const { planRoute } = require("../../player-sdk/LongRoutePlanner.PlayerSdk");
 
 /** The inventory widget (149:0) and the widget op of each cache inventory option (Use is op 5). */
 const INVENTORY_GROUP_ID = 149;

@@ -144,7 +144,7 @@ function enterArena(player) {
   bh.lobbyTicks.set(player, ticks);
   Hud.sendLobbyTimer(player, ticks);
   for (const prayer of core.PrayerHandler.PROTECTION_PRAYERS) core.PrayerHandler.deactivatePrayer(player, prayer);
-  if (player.isPlayerBot?.() !== true) player.getPacketSender().sendPlayerOption(ATTACK_OPTION_SLOT, "Attack", true);
+  player.getPacketSender().sendPlayerOption(ATTACK_OPTION_SLOT, "Attack", true);
   Targets.remindPenalty(player);
   api.emitCustomEvent("bounty-hunter:entered-arena", { player });
   Hud.sync(player);
@@ -158,7 +158,7 @@ function leaveArena(player, logout) {
     leftCrater(player, true);
     return;
   }
-  if (player.isPlayerBot?.() !== true) player.getPacketSender().sendPlayerOption(ATTACK_OPTION_SLOT, "", false);
+  player.getPacketSender().sendPlayerOption(ATTACK_OPTION_SLOT, "", false);
   Hud.sendImmunity(player, 0);
   Targets.remindPenalty(player);
   if (!bh.isLobbyTile(player.getLocation())) leftCrater(player, false);
@@ -334,7 +334,7 @@ function allowWeapons(request) {
   if (bh.inArena(request.attacker) && bh.inArena(request.target)) request.allowed = true;
 }
 
-/** Loot keys and the bot-kill world setting both treat an arena fight as a Wilderness one. */
+/** An arena fight counts as a Wilderness fight (loot keys, PvP statistics). */
 function allowArenaKill(request) {
   if (bh.isArenaTile(request.killer?.getLocation?.()) && bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
 }
@@ -342,7 +342,7 @@ function allowArenaKill(request) {
 /** Respawning changes the destination, not the crater's dangerous-death rules. */
 function respawnInLobby(event) {
   const player = event.player;
-  if (event.handled || player.isPlayerBot?.() === true) return;
+  if (event.handled) return;
   const location = player.getLocation();
   if (!bh.isArenaTile(location) && !bh.isLobbyTile(location)) return;
   player.moveTo(new core.Location(bh.CRATER.lobbyArrival.x, bh.CRATER.lobbyArrival.y, 0));
@@ -368,7 +368,7 @@ module.exports = function attachArea(pluginApi, state) {
   api.onCustomEvent("bounty-hunter:weapon-area", allowWeapons);
   api.onCustomEvent("phoenix-necklace:eligible", blockPhoenixNecklace);
   api.onCustomEvent("loot-keys:eligible-kill", allowArenaKill);
-  api.onCustomEvent("pvp:bot-fight-counts", allowArenaKill);
+  api.onCustomEvent("pvp:wilderness-fight", allowArenaKill);
   api.onCustomEvent("player:respawn", respawnInLobby);
 };
 

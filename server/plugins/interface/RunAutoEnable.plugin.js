@@ -60,7 +60,6 @@ function restore({ player }) {
 
 /** Each tick, after energy has been restored. */
 function process({ player }) {
-  if (player.isPlayerBot?.() === true) return;
   const running = player.isRunningReturn();
   const energy = player.getRunEnergy();
   const was = state.get(player) ?? { running, depleted: false };

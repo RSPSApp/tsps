@@ -517,7 +517,7 @@ function remindersOn(player) {
 }
 
 function remindCollection({ player }, now = Date.now()) {
-  if (player.isPlayerBot?.() === true || !remindersOn(player)) return;
+  if (!remindersOn(player)) return;
   const last = Number(player.getAttribute(REMINDED_AT_ATTRIBUTE));
   if (Number.isFinite(last) && now >= last && now - last < REMINDER_COOLDOWN_MS) return;
   const text = collectionReminder(player);
@@ -1504,6 +1504,31 @@ function handleHistoryButton({ player, buttonId, slot, action }) {
   return true;
 }
 
+/**
+ * Answers `grand-exchange:read-state` (the player SDK's getGEState) with what this player's exchange
+ * screens show: whether it is open, the offer being set up, and every placed offer by slot.
+ */
+function readState(event) {
+  const { player } = event;
+  const name = (id) => (id > 0 ? ItemDefinition.forId(id).getName() : null);
+  const setup = offers.get(player);
+  event.state = {
+    isOpen: player.getInterfaceId() === GE,
+    collectionBoxOpen: player.getInterfaceId() === GE_COLLECT,
+    searching: searching.has(player),
+    setup: setup ? {
+      slot: setup.slot, type: setup.sell ? "sell" : "buy", itemId: setup.itemId, item: name(setup.itemId),
+      quantity: setup.quantity, price: setup.itemId > 0 ? offerPrice(setup) : null,
+    } : null,
+    offers: Object.entries(completedOffers(player)).map(([slot, offer]) => ({
+      slot: Number(slot), type: offer.sell ? "sell" : "buy", itemId: offer.itemId, item: name(offer.itemId),
+      quantity: offer.quantity, price: offer.price, finished: offer.finished === true,
+      collectable: collection(offer).slots.map(({ itemId, quantity }) => ({ itemId, item: name(itemId), quantity })),
+    })),
+    usableSlots: usableSlots(),
+  };
+}
+
 const COLLECTION_BUTTONS = Array.from({ length: 10 }, (_, i) => collectUid(i + 3));
 // Child 34 is the offer setup panel; its quantity and price controls are dynamic children (slot 1-13).
 const EXCHANGE_BUTTONS = [SETUP_FEE_INFO, DETAILS_FEE_INFO, uid(3), uid(4), uid(6), uid(23), uid(24), uid(26), uid(30), uid(34), ...Array.from({ length: 8 }, (_, i) => uid(i + 7))];
@@ -1599,6 +1624,7 @@ module.exports = {
     api.onInterfaceActionButton(SIDE_ITEMS, (event) => event.action === 1 && handleInventoryItem(event));
     api.onInterfaceActionButton(EXCHANGE_BUTTONS, handleExchangeButton);
     api.onInterfaceActionButton(HISTORY_BUTTONS, handleHistoryButton);
+    api.onCustomEvent("grand-exchange:read-state", readState);
     api.onCustomEvent("interface:closed", ({ player, interfaceId }) => {
       if (interfaceId === GE_HISTORY) historyOpen.delete(player);
       if (interfaceId === GE) dropModify(player, false);

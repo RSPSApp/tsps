@@ -18,8 +18,7 @@ before(async () => {
   console.error=(...a)=>errors.push(a); console.warn=(...a)=>{if(String(a[0]).includes('[plugins]')) warnings.push(a); else oldWarn(...a);};
   try { PM.loadFromDirectory(path.resolve(__dirname, '../plugins')); PM.emitServerStartup({}); } finally { console.error=oldError; console.warn=oldWarn; }
   assert.deepEqual(errors,[]);
-  // Bots are disabled for this fixture; BountyHunter declares PlayerBots as a dependency.
-  assert.deepEqual(warnings,[["[plugins] skipped BountyHunter: unresolved dependsOn [PlayerBots]"]]);
+  assert.deepEqual(warnings,[]);
   House = require('../plugins/skills/construction/House.Construction');
   Instance = require('../plugins/skills/construction/Instance.Construction');
   portalId = require('../plugins/skills/construction/Estate.Construction').HOUSE_LOCATIONS.find(x => x.id === 6).portal;

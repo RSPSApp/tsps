@@ -154,7 +154,7 @@ test("lighting, tending and expiry move a log from inventory to fire to ashes", 
   assert.ok(hooks.groundItemClick.ids.includes(I.LOGS));
 
   const location = new Location(3200, 3200, 0);
-  const inventory = new Map([[I.LOGS, 5]]);
+  const inventory = new Map([[I.LOGS, 5], [I.TINDERBOX, 1]]);
   let xp = 0;
   const messages = [];
   const player = {
@@ -188,7 +188,7 @@ test("lighting, tending and expiry move a log from inventory to fire to ashes", 
   const realRandom = Math.random;
   Math.random = () => 0;
   try {
-    Firemaking.startBotInventoryFiremaking(player, I.LOGS);
+    Firemaking.startInventoryFiremaking(player, I.LOGS);
     // rsprox captures, recording 1035: the log goes underfoot on the click and the fire catches 4 ticks later.
     assert.equal(inventory.get(I.LOGS), 4, "log leaves the inventory on the click");
     assert.ok(ItemOnGroundManager.getGroundItem("tester", I.LOGS, location, null), "and lies on the ground");
@@ -824,7 +824,7 @@ test("Otto teaches bow firemaking and remembers an owned oak exercise through sa
   const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
   const Firemaking = require("../plugins/skills/Firemaking.plugin");
   const Json = require("../plugins/persistence/JsonPlayerPersistence.plugin");
-  const { ATTR_SKIP_PERSISTENCE } = require("../plugins/bots/runtime/PersistenceConstants.PlayerBots");
+  const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
   const I = core.ItemIdentifiers, K = core.Skill, KEY = "barbarian-training";
   const LESSON = "I'm ready for your firemaking wisdom. Please instruct me.";
   const RETURN = "I've set fire to logs with a bow!";

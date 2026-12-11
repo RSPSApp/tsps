@@ -1,0 +1,49 @@
+// The PvP engine's after-kill nodes find the real players around a bot from the world's nearby players:
+// a bot has no client, so its client-side local player list is always empty.
+// Run: node --test tests/pvp-nearby-players.test.cjs
+
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+
+require("../dist/Server").Server.installProductionPathResolver();
+const { bindServer } = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts");
+const { ReplenishAfterKillNode } = require("../plugins/bots/bot-scripts/pvp/ReplenishAfterKillNode.BotScripts");
+const { PvpJumpKilledTargetNode } = require("../plugins/bots/bot-scripts/pvp/PvpJumpKilledTargetNode.BotScripts");
+
+const bot = { name: "Pker 1", at: { x: 3100, y: 3530, z: 0 } };
+const human = { name: "human", at: { x: 3103, y: 3531, z: 0 } };
+const victim = { name: "Pker 2", at: { x: 3101, y: 3530, z: 0 } };
+const fake = {
+  localPlayers: () => [],
+  nearbyPlayers: (who) => (who === bot ? [bot, human, victim] : []),
+  isBot: (who) => who !== human,
+  online: () => true,
+  hitpoints: () => 50,
+  instance: () => null,
+  inLevelRange: () => true,
+  location: (who) => who.at,
+  target: (who) => (who === human ? victim : null),
+  attacker: () => null,
+  combatFollowing: () => null,
+  damagedBy: () => false,
+};
+
+test("restocking after a kill sees the real player close by", () => {
+  bindServer(fake);
+  try {
+    assert.equal(new ReplenishAfterKillNode(new Map(), {}).findClosestRealLocalPlayer(bot), human);
+  } finally {
+    bindServer(null);
+  }
+});
+
+test("after a kill it jumps the real player who was on its victim", () => {
+  bindServer(fake);
+  try {
+    const node = new PvpJumpKilledTargetNode({ resolveTargetPlayer: () => victim, isValidTarget: () => true });
+    const state = { pvp: { pjVictimUsername: "Pker 2" } };
+    assert.equal(node.tryResolveImmediatePjFromKilledVictim(bot, state, Date.now()), human);
+  } finally {
+    bindServer(null);
+  }
+});

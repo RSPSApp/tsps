@@ -3,6 +3,8 @@
 Start the server with the agent MCP enabled (see [perf.md](perf.md)). These tools let an agent
 run the in-game checklist a PR asks for, without a client.
 
+Bot tests are not limited to one bot: `bot_plan deploy` runs any plan (several bots, minigame plans), and several bots often test better than one.
+
 An agent with MCP support uses the `tsps` server registered for the checkout. In a worktree that
 entry can point at another checkout's server (see
 [docs/worktrees.md](../../../docs/worktrees.md)). `scripts/agents/mcp` calls the same tools from
@@ -10,9 +12,64 @@ any shell, on `AGENT_MCP_PORT` from the checkout's `.env` (49700 in the main che
 
 ```bash
 scripts/agents/mcp --list                                # every tool and its input schema
-scripts/agents/mcp login '{"username":"t1","password":"pw12345"}'
-scripts/agents/mcp command '{"player":"t1","text":"tele 3222 3218 0"}'
+scripts/agents/mcp login '{"username":"t1","password":"pw12345","setup":{"location":[3222,3218,0],"skills":{"attack":70},"inventory":["Bronze axe"]}}'
+scripts/agents/mcp bot_script '{"op":"run","players":["t1"],"setup":{"location":[3093,3493,0],"equipment":["Rune scimitar"],"bank":[["Coins",100000]]}}'
 ```
+
+### Setting up a player: account setup first
+
+The default way to put a player in a scenario is an **account setup**: one object that says where
+they stand and what they have, applied in one call and checked whole (an invalid setup changes
+nothing). Pass it to `login` as `setup`, or apply it any time with `bot_script { op: "run", players, setup }`
+(a setup without a script: like every deployment, it goes through a plan, an automatic one).
+It works on **any online player**: a bot, an account `login` made,
+or your own player in a client. It is the same format bots are deployed with
+(`plugins/accounts/setup/Setup.AccountSetup.js`):
+
+```json
+{ "location": [3222, 3218, 0],
+  "skills": { "attack": 70, "strength": { "xp": 1000000 } }, "boosts": { "strength": 118 },
+  "inventory": ["Bronze axe", ["Coins", 500], { "item": "Lobster", "amount": 50, "noted": true }],
+  "equipment": ["Rune scimitar", "Amulet of glory(4)"], "bank": [["Coins", 100000]],
+  "quests": { "Cook's Assistant": "complete", "Dragon Slayer I": 3 },
+  "spellbook": "ancient", "hitpoints": 50, "prayer": 43, "runEnergy": 100, "specialEnergy": 100,
+  "running": true, "autoRetaliate": false, "skull": "white",
+  "heal": true, "cure": true, "poison": 6, "venom": false, "disease": false, "poisonImmunity": 360,
+  "godmode": { "health": true, "prayer": true, "run": true, "runes": true, "special": true },
+  "varbits": { "soul_wars_finished_tutorial": 1 }, "varps": { "281": 1000 },
+  "attributes": { "warriors-guild:basement-unlocked": true },
+  "replace": "all" }
+```
+
+Items are names or ids; `replace` (`"all"` or a list of `inventory`, `equipment`, `bank`) empties
+those first, otherwise items are added; varps and varbits take ids or cache names; `attributes` sets
+plugin state (`null` clears a key). `heal` puts every level back (hitpoints and prayer too), fills
+run and special energy and cures; `cure` ends poison, venom, disease, freeze and stun; `poison` and
+`disease` start one at that first hit (`false` ends it), `venom` is `true` or `false`, and
+`poisonImmunity` gives seconds of antipoison (0 ends it). `godmode` switches the admin panel's
+session testing modes per name (`health`, `prayer`, `run`, `runes`, `special`, `noclip`,
+`invisible`; `true` or `false`): infinite hitpoints and the like until logout.
+`quests: { "all": "complete" }` sets every quest, and named quests next to it override it. Fields after `heal` still apply, so
+`{"heal":true,"boosts":{"strength":118}}` is a fresh, boosted fighter. `::commands` through `command` (`tele`, `item`, `setlevel`,
+`master`, `cwar` ...) are still fine, for what a setup does not cover or a command does better (a
+minigame's own test command), but prefer one setup over a string of commands. If a test needs
+something a setup cannot say, add it to the setup format rather than working around it.
+
+### Watching it on your own client
+
+Everything works headless: never start a game client for the person. But tell them they can watch
+a player live, and steer it, from their own client (they run it: `yarn start`, then the worktree's
+client URL). The MCP sends this to its clients as its instructions; what to say:
+
+- **A player you made with `login`:** give the username and password (`login` returns a `watch`
+  line with both). One login per account, so the person cannot log in while it is online headless:
+  `logout` it, let them log in, then keep driving the same name **without** `login` again.
+- **An existing player** (theirs, already online): give just the username; never `login` or `logout` it.
+- `bot_script`'s setup, the action tools, `execute_code` and `run_script` act on whatever connection the
+  player has, so their client shows every step as it happens. Their own clicks interrupt the agent;
+  the camera is theirs.
+- To watch a headless player without logging it out: the host panel's Bots section, Running, Watch
+  (read-only, from their own logged-in player).
 
 A new account made by `login` skips the first-login screens and Tutorial Island: it stands at the
 world's spawn (Lumbridge as shipped) with an empty inventory. Pass `"onboarding":"show"` to keep
@@ -26,7 +83,7 @@ links or what references it, see [cache-editor.md](cache-editor.md).
 | Step | Tool |
 | --- | --- |
 | Get players | `login` (any number of accounts), `logout`, `disconnect` (drops the connection without logging out, like a closed tab), `list_players` (who is online, and where) |
-| Set the scene | `command { player, text }` runs a `::command` as a developer for that call: `tele x y z`, `item id amount`, `master`, `cwar`, `toa` ... `set_npc_hitpoints { player, npcIndex, hitpoints }` lowers an NPC's hitpoints once its real fight has started (it never starts combat or raises them) |
+| Set the scene | `bot_script { op: "run", players: [player], setup }` (any online player; or `login { ..., setup }`) puts them in place with their stats, items, quests and state in one call: the default. `command { player, text }` runs a `::command` as a developer for that call: `tele x y z`, `item id amount`, `master`, `cwar`, `toa` ... `set_npc_hitpoints { player, npcIndex, hitpoints }` lowers an NPC's hitpoints once its real fight has started (it never starts combat or raises them) |
 | Ask a rule | `can_attack { attacker, target: { player } or { npc } }`, `can_teleport { player, x?, y?, z? }` run the real checks and return the verdict and message, with no fight or teleport |
 | Travel | `travel_to { player, x, y, z }` walks there like a player, through doors, stairs, shortcuts and boats, one normal click per hop (see [quest-testing.md](quest-testing.md)). `plan_route { player, x, y }` only plans a same-plane walk: waypoints and the closed doors on the way |
 | Act | `walk_to`, `interact`, `npc_option`, `object_option`, `ground_item_option` (Take by default), `inventory_option` (Wear/Wield to equip; `subOption` picks a submenu entry, e.g. Rub → Air Altar), `use_item`, `player_option` (Attack/Trade/Follow), `cast_spell { spell, target? }`, `chat` (public chat), `close_interface` (Esc), `wait_ticks { player, ticks }` |
@@ -52,9 +109,7 @@ A plugin with timed state opts in to `advance_time` by listening for the
 `agent:advance-time` custom event (`{ player, ms, handledBy }`), moving its own deadlines
 `ms` earlier and pushing its name onto `handledBy`.
 
-To watch a run, log in to the account in your own client first and have the agent drive that
-name without calling `login` or `logout`: the tools act on whatever connection the player has,
-so the client shows everything. Your own clicks interrupt the agent; the camera is yours.
+To watch a run, see "Watching it on your own client" above.
 
 What these can't check: how things look on screen, animation timing and feel, and anything
 that depends on the real client's own scripts running.

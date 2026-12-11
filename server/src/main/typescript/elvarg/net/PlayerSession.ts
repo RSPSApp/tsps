@@ -228,13 +228,21 @@ export class PlayerSession {
 
   /** Set by the client connection: acts on the packets received since the player's last turn. */
   private turnPacketProcessor?: () => void;
+  /** Set with it: whether input is waiting for the player's next turn. */
+  private turnInputPending?: () => boolean;
 
   constructor(channel: SessionChannel) {
     this.channel = channel;
   }
 
-  public setTurnPacketProcessor(processor: () => void): void {
+  public setTurnPacketProcessor(processor: () => void, pending?: () => boolean): void {
     this.turnPacketProcessor = processor;
+    this.turnInputPending = pending;
+  }
+
+  /** Input is waiting for this player's next turn (a server bot's SDK clicks, for one). */
+  public hasPendingTurnInput(): boolean {
+    return this.turnInputPending?.() === true;
   }
 
   /** Runs at the start of the player's turn: client input comes first, as in live OSRS. */

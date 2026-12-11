@@ -45,7 +45,7 @@ const names = (items) => items.map((item) => item.getDefinition().getName());
 test('Bounty Hunter bots use normal death drops, including Protect Item', (t) => {
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
-  const botLoot = require('../plugins/bots/runtime/DeathLoot.PlayerBots');
+  const botLoot = require('../plugins/bots/DeathLoot.Bots');
   const at = new Location(3446, 4005);
   const whip = new Item(I.ABYSSAL_WHIP, 1);
   const sword = new Item(I.RUNE_SCIMITAR, 1);
@@ -319,9 +319,9 @@ test('the death preview does not protect unkept untradeables that a PvM grave ta
     ...fakePlayer({ items }),
     setInterfaceId() {}, getInterfaceId: () => 4, getPacketSender: () => sender,
   };
-  for (const exception of ['ultimate', 'bot', 'config-disabled', 'plugin-disabled']) {
+  // A bot makes a grave like any player, so it is no exception.
+  for (const exception of ['ultimate', 'config-disabled', 'plugin-disabled']) {
     player.ironmanMode = exception === 'ultimate' ? 'ultimate' : null;
-    player.isPlayerBot = () => exception === 'bot';
     gravesEnabled = exception !== 'config-disabled';
     if (exception === 'plugin-disabled') custom.delete('gravestones:makes-grave');
     handlers.get((387 << 16) | 5)({ player });

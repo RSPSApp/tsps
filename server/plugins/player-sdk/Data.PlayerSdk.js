@@ -1,0 +1,232 @@
+"use strict";
+
+// sdk.data: the game's static definitions, which a player's client also has: prayer ids, the
+// combat styles, equipment slots, item ids. Reading them is not a server fact, so this is not
+// bot-only; it is a namespace of its own so scripts never reach into game classes for a constant.
+//
+// Combat styles are names: "melee", "ranged", "magic". Prayers are the game's ids (the numbers
+// sdk.server.prayerActive and the SDK's prayer clicks take); `prayers` maps each name to its id.
+
+const Food = require("../items/Food.plugin");
+// Loaded on first use: the potions plugin is large and only a few scripts ask.
+const potions = () => require("../items/Potions.plugin");
+
+const STYLES = Object.freeze(["melee", "ranged", "magic"]);
+
+let built = null;
+let tables = null;
+let interfaceNames = null;
+
+/** "ICE_BARRAGE" → "Ice Barrage": the name the cache's spell list (and the spellbook) uses. */
+function displayName(key) {
+  return key.toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+}
+
+/** A spellbook as its name: "normal", "ancient" or "lunar". */
+function spellbookName(core, book) {
+  const { MagicSpellbook } = core;
+  if (book === MagicSpellbook.ANCIENT) return "ancient";
+  if (book === MagicSpellbook.LUNAR) return "lunar";
+  return "normal";
+}
+
+/** A special attack as data: its style, energy drain and damage multipliers. */
+function specialRecord(core, special) {
+  if (!special) return null;
+  const finisher = Number(special.getMetadata?.()?.finisherDamageMultiplier ?? 1);
+  return Object.freeze({
+    style: styleName(core, special.getCombatMethod?.()?.type?.()),
+    drain: special.getDrainAmount(),
+    strengthMultiplier: special.getStrengthMultiplier(),
+    finisherDamageMultiplier: Number.isFinite(finisher) && finisher > 0 ? finisher : 1,
+  });
+}
+
+/** A CombatType as its name ("melee", "ranged", "magic"), or null. */
+function styleName(core, type) {
+  const { CombatType } = core;
+  if (type === CombatType.MELEE) return "melee";
+  if (type === CombatType.RANGED) return "ranged";
+  if (type === CombatType.MAGIC) return "magic";
+  return null;
+}
+
+/** The game's combat spells by display name, and their names by spell object and by id. */
+function combatSpellTables(core) {
+  const byName = new Map();
+  const nameOf = new Map();
+  const nameById = new Map();
+  for (const [key, value] of Object.entries(core.CombatSpells)) {
+    const spell = typeof value?.spellId === "function" ? value : value?.getSpell?.();
+    if (!spell || typeof spell.spellId !== "function" || nameOf.has(spell)) continue;
+    const name = displayName(key);
+    byName.set(name, spell);
+    nameOf.set(spell, name);
+    nameById.set(spell.spellId(), name);
+  }
+  return { byName, nameOf, nameById };
+}
+
+/** The game's weapon interfaces (attack-style tabs) by object, as their names ("SHORTBOW", "STAFF"). */
+function weaponInterfaceNames(core) {
+  const names = new Map();
+  for (const [key, value] of Object.entries(core.WeaponInterfaces)) {
+    if (value && typeof value === "object" && !names.has(value)) names.set(value, key);
+  }
+  return names;
+}
+
+function build(core) {
+  const { PrayerHandler, Equipment, ItemIdentifiers, SkillManager } = core;
+  const prayers = {};
+  for (const [key, value] of Object.entries(PrayerHandler)) {
+    if (/^[A-Z][A-Z0-9_]*$/.test(key) && Number.isInteger(value)) prayers[key] = value;
+  }
+  const slots = {};
+  for (const [key, value] of Object.entries(Equipment)) {
+    const match = /^([A-Z]+)_SLOT$/.exec(key);
+    if (match && Number.isInteger(value)) slots[match[1].toLowerCase()] = value;
+  }
+  const protecting = Object.freeze({
+    melee: PrayerHandler.PROTECT_FROM_MELEE,
+    ranged: PrayerHandler.PROTECT_FROM_MISSILES,
+    magic: PrayerHandler.PROTECT_FROM_MAGIC,
+  });
+  const spells = combatSpellTables(core);
+  const interfaces = weaponInterfaceNames(core);
+  return Object.freeze({
+    /** How long a game tick is, in milliseconds. */
+    tickMs: Number(core.GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE ?? 600),
+    /** The combat styles, by name. */
+    styles: STYLES,
+    /** Every prayer's id by its name (PROTECT_FROM_MELEE, PIETY...). */
+    prayers: Object.freeze(prayers),
+    /** The overhead prayers (protections, Retribution, Redemption, Smite): only one is on at a time. */
+    overheadPrayers: Object.freeze([...PrayerHandler.OVERHEAD_PRAYERS]),
+    /** The protection prayers a prayer-disable takes away: the three protections and the Dampens. */
+    protectionPrayers: Object.freeze([...PrayerHandler.PROTECTION_PRAYERS]),
+    /** The protection prayer against a combat style ("melee", "ranged", "magic"). */
+    protectingPrayer(style) {
+      const id = protecting[style];
+      if (id === undefined) throw new Error(`Invalid combat style: ${style}`);
+      return id;
+    },
+    /** Equipment slot numbers by name: head, cape, amulet, weapon, body, shield, leg, hands, feet, ring, ammunition. */
+    slots: Object.freeze(slots),
+    /** Item ids by their identifier name (SHARK, SARADOMIN_BREW_4_...). */
+    items: ItemIdentifiers,
+    /**
+     * Ids by their cache name, as a client's cache has them (null when unknown): `varbit("br_saferadius")`,
+     * `varp(name)`, `component("br_overlay:kill_count")` (packed group << 16 | child), `interface(name)`,
+     * `loc(name)`, `npc(name)`, `obj(name)`. For reading what the game shows (getVarbit, getWidgetText)
+     * and finding its locs, NPCs and items.
+     */
+    cache: Object.freeze({
+      varbit: (name) => core.CacheDefinitions.getVarbitId?.(name) ?? null,
+      varp: (name) => core.CacheDefinitions.getVarpId?.(name) ?? null,
+      component: (name) => core.CacheDefinitions.getComponentId?.(name) ?? null,
+      interface: (name) => core.CacheDefinitions.getInterfaceId?.(name) ?? null,
+      loc: (name) => core.CacheDefinitions.getLocId?.(name) ?? null,
+      npc: (name) => core.CacheDefinitions.getNpcId?.(name) ?? null,
+      obj: (name) => core.CacheDefinitions.getObjId?.(name) ?? null,
+    }),
+    /** Map object ids by their identifier name (WILDERNESS_DITCH, ...), from the cache dump. */
+    objects: core.ObjectIdentifiers,
+    /**
+     * The combat level of a stat line `[attack, defence, strength, hitpoints, ranged, prayer, magic]`,
+     * by the game's formula.
+     */
+    combatLevel: (levels) => SkillManager.calculateCombatLevel(levels),
+    /**
+     * An item's definition as a client knows it: `{ id, name, bonuses, twoHanded, equipSlot,
+     * weaponInterface, value, actions, members }`. members is true for a members-only item;
+     * actions are its inventory options ("Wield", "Eat"; null for an empty one); value is its Grand Exchange price; bonuses is the equipment stat line (stab, slash, crush, magic, ranged
+     * attack; their defences; melee, ranged, magic strength; prayer); equipSlot is -1 for an item
+     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null.
+     */
+    item(itemId) {
+      // Read fresh: plugins fill definitions in (weapon interfaces) after the cache loads.
+      if (!Number.isInteger(itemId) || itemId <= 0) return null;
+      const definition = core.ItemDefinition.forId(itemId);
+      return definition ? {
+        id: itemId,
+        name: definition.getName?.() ?? null,
+        bonuses: definition.getBonuses?.() ?? [],
+        twoHanded: definition.isDoubleHanded?.() === true,
+        equipSlot: definition.getEquipmentType?.()?.getSlot?.() ?? -1,
+        weaponInterface: interfaces.get(definition.getWeaponInterface?.()) ?? null,
+        value: Number(definition.getGrandExchangeValue?.() ?? 0),
+        actions: [...(core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [])],
+        members: core.CacheDefinitions.getItem(itemId)?.isMembers === true,
+      } : null;
+    },
+    /** Whether a wearer with these seven combat levels (attack ... magic) meets an item's wear requirements. */
+    canWearWithStats(stats, itemId) {
+      return require("../modes/pvp/Presets.PvpMode").canWearAtStats(stats, itemId);
+    },
+    /**
+     * A combat spell by its name ("Ice Barrage", "Teleblock"): `{ name, id, spellbook, level }`;
+     * null if there is none by that name.
+     */
+    combatSpell(name) {
+      const spell = spells.byName.get(name);
+      return spell ? Object.freeze({
+        name, id: spell.spellId(), spellbook: spellbookName(core, spell.getSpellbook()), level: spell.levelRequired(),
+      }) : null;
+    },
+    /**
+     * The special attack of a weapon: `{ style, drain, strengthMultiplier,
+     * finisherDamageMultiplier }` (drain: special energy it takes, in percent); null if none.
+     */
+    special(weaponId) {
+      return Number.isInteger(weaponId) && weaponId > 0 ? specialRecord(core, core.CombatSpecial.getForWeaponId(weaponId)) : null;
+    },
+    /** A combat spell's name by its id, or null. */
+    combatSpellName(spellId) {
+      return spells.nameById.get(spellId) ?? null;
+    },
+    /** A potion dose item's potion name ("Super restore", "Prayer potion"), or null if not a potion. */
+    potionName: (itemId) => potions().getPotionName(itemId),
+    /** Whether an item is food (eaten from the inventory). */
+    isFood: (itemId) => Food.isFoodItem(itemId),
+    /** Whether an item is a combo food (karambwan): it has a food timer of its own, so it follows a normal bite in the same tick. */
+    isComboFood: (itemId) => Food.isComboFoodItem(itemId),
+    /** An item's next bite: `{ food, bite }`, the food's definition (`food.heal`...) and which bite it is; null if not food. */
+    foodBite: (itemId) => Food.foodBite(itemId),
+    /** The ticks a bite of that food holds the eater (`eatDelay(foodBite(id).food, foodBite(id).bite)`). */
+    eatDelay: (food, bite) => Food.eatDelay(food, bite),
+  });
+}
+
+/** The game's own spell object for a combat spell name (the SDK's use, for casting and autocasting). */
+function combatSpellObject(name) {
+  gameData();
+  return tables.byName.get(name) ?? null;
+}
+
+/** A game combat spell object's name (the SDK's use). */
+function combatSpellNameOf(spell) {
+  gameData();
+  return spell ? tables.nameOf.get(spell) ?? null : null;
+}
+
+/** A game weapon interface object's name (the SDK's use). */
+function weaponInterfaceName(weaponInterface) {
+  gameData();
+  return weaponInterface ? interfaceNames.get(weaponInterface) ?? null : null;
+}
+
+/** The definitions, built on first use from the game's own tables. */
+function gameData() {
+  if (!built) {
+    const core = require("./Server.PlayerSdk").coreApi();
+    tables = combatSpellTables(core);
+    interfaceNames = weaponInterfaceNames(core);
+    built = build(core);
+  }
+  return built;
+}
+
+module.exports = {
+  gameData, STYLES, combatSpellObject, combatSpellNameOf, weaponInterfaceName, spellbookName, specialRecord, styleName,
+};

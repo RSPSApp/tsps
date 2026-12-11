@@ -1,0 +1,290 @@
+"use strict";
+
+// Bot scripts depend on the SDK alone, and sdk.server (server facts, bot-only) is the bot-script
+// runtime's: the MCP (execute_code, the player tools) and sandboxed code get a client's SDK.
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { test } = require("node:test");
+
+require("../dist/Server").Server.installProductionPathResolver();
+
+const SERVER = path.join(__dirname, "..");
+const SCRIPTS = path.join(SERVER, "plugins", "bots", "bot-scripts");
+const SDK = path.join(SERVER, "plugins", "player-sdk");
+
+function filesUnder(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return filesUnder(full);
+    return /\.(c?js|ts)$/.test(entry.name) ? [full] : [];
+  });
+}
+
+test("bot scripts require only other bot scripts, the SDK and Node built-ins", () => {
+  const offenders = [];
+  for (const file of filesUnder(SCRIPTS)) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g)) {
+      const spec = match[1];
+      if (spec.startsWith("node:")) continue;
+      if (!spec.startsWith(".")) {
+        if (require("node:module").builtinModules.includes(spec)) continue;
+        offenders.push(`${path.relative(SERVER, file)}: ${spec}`);
+        continue;
+      }
+      const target = path.resolve(path.dirname(file), spec);
+      const inside = [SCRIPTS, SDK].some((root) => target === root || target.startsWith(root + path.sep));
+      if (!inside) offenders.push(`${path.relative(SERVER, file)}: ${spec}`);
+    }
+    if (/\bapi\.core\b/.test(source)) offenders.push(`${path.relative(SERVER, file)}: api.core`);
+  }
+  assert.deepEqual(offenders, []);
+});
+
+// One script = one player's brain: a script gets its `sdk` and `sdk.server` from the runtime and
+// never builds one, so it cannot act as another player. Of the SDK it may import only what builds
+// scripts and reads (no PlayerSDK or BotServer constructor, no hostServer, no runtime).
+const SCRIPT_SDK_MODULES = new Set(["Data.PlayerSdk", "Handles.PlayerSdk", "Movement.PlayerSdk", "Script.PlayerSdk", "Turn.PlayerSdk"]);
+
+test("a script imports only the SDK's script surface, never a way to build another player's SDK or server", () => {
+  const offenders = [];
+  // The Living World (scripts/living) is a director over the whole world's accounts: it reads the world
+  // through the SDK's world server and has its own test (living-world.test.cjs).
+  for (const file of filesUnder(SCRIPTS).filter((one) => !one.startsWith(path.join(SCRIPTS, "living") + path.sep) && path.basename(one) !== "LivingWorld.plugin.js")) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g)) {
+      if (!match[1].startsWith(".")) continue;
+      const target = path.resolve(path.dirname(file), match[1]);
+      if (!target.startsWith(SDK + path.sep)) continue;
+      const name = path.basename(target).replace(/\.js$/, "");
+      if (!SCRIPT_SDK_MODULES.has(name)) offenders.push(`${path.relative(SERVER, file)}: ${match[1]}`);
+    }
+    for (const forbidden of [/\bnew\s+(PlayerSDK|BotServer)\b/, /\bhostServer\b/, /\bplayerServer\b/, /\bactor\s*:\s*["']any["']/]) {
+      if (forbidden.test(source.replace(/\/\/.*$/gm, ""))) offenders.push(`${path.relative(SERVER, file)}: ${forbidden}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test("the surface scripts import has no constructor and no host server", () => {
+  const surface = require("../plugins/player-sdk/Handles.PlayerSdk");
+  assert.deepEqual(Object.keys(surface).sort(), ["NPC_CLUSTER_KINDS", "handleOf", "turnServer"]);
+  const turn = require("../plugins/player-sdk/Turn.PlayerSdk");
+  assert.deepEqual(Object.keys(turn).sort(), ["asTurn", "currentTurnServer"]);
+});
+
+test("the SDK stands alone: nothing in plugins/player-sdk requires the bots plugin", () => {
+  const BOTS = path.join(SERVER, "plugins", "bots");
+  const offenders = [];
+  for (const file of filesUnder(SDK)) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g)) {
+      if (!match[1].startsWith(".")) continue;
+      const target = path.resolve(path.dirname(file), match[1]);
+      if (target === BOTS || target.startsWith(BOTS + path.sep)) offenders.push(`${path.relative(SERVER, file)}: ${match[1]}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
+function fakeCore(player) {
+  return { World: { getPlayerByName: () => player } };
+}
+const botPlayer = { isPlayerBot: () => true, getUsername: () => "bot", isRegistered: () => true, getPacketSender: () => ({}) };
+
+test("a client SDK has no sdk.server, even on a server bot", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const sdk = new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer });
+  assert.throws(() => sdk.server, /sdk\.server is for bot scripts/);
+});
+
+test("the script runtime's SDK has sdk.server on any player it runs on, a real player's too", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const sdk = new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowServer: true });
+  assert.equal(typeof sdk.server.self, "function");
+  const human = { isPlayerBot: () => false, getUsername: () => "human", getPacketSender: () => ({}) };
+  const humanSdk = new PlayerSDK({ core: fakeCore(human), username: "human", owner: human, allowServer: true });
+  const { BotServer } = require("../plugins/player-sdk/Server.PlayerSdk");
+  assert.equal(BotServer.playerOf(humanSdk.server.self()), human, "a script works the same on your own player");
+});
+
+// One script = one player's brain: a script reads anything, but acts only on its own player.
+test("a script's sdk.server acts on its own player and throws on any other", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const { PLAYER_ACTIONS } = require("../plugins/player-sdk/Server.PlayerSdk");
+  const other = { isPlayerBot: () => true, getUsername: () => "other", isRegistered: () => true, getPacketSender: () => ({}) };
+  const sdk = new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowServer: true });
+  assert.ok(PLAYER_ACTIONS.includes("forceChat") && PLAYER_ACTIONS.includes("setup") && PLAYER_ACTIONS.includes("client"));
+  for (const action of PLAYER_ACTIONS) {
+    assert.throws(() => sdk.server[action](other), /one script = one player's brain/, action);
+  }
+});
+
+test("world-level code reads through worldServer() and never acts; the host and the MCP act on anyone", () => {
+  const { BotServer, PLAYER_ACTIONS } = require("../plugins/player-sdk/Server.PlayerSdk");
+  // worldServer() and hostServer() are these, over the bound core.
+  const world = new BotServer(fakeCore(botPlayer), null, null, { actor: "world" });
+  const host = new BotServer(fakeCore(botPlayer), null, null, { actor: "any" });
+  for (const action of PLAYER_ACTIONS) {
+    assert.throws(() => world[action](botPlayer), /world-level code only reads/, action);
+    assert.equal(Object.hasOwn(host, action), false, `${action}: the host's server is not wrapped`);
+  }
+  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const sdk = new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowServer: "any" });
+  const message = String((() => { try { sdk.server.forceChat({ getUsername: () => "x" }, "hi"); } catch (error) { return error.message; } })());
+  assert.doesNotMatch(message, /one player's brain|only reads/, "the MCP's server is not guarded");
+});
+
+test("the MCP's client SDKs (sdk:create, the player tools) cannot ask for sdk.server", () => {
+  const plugin = require("../plugins/player-sdk/PlayerSdk.plugin");
+  // A stand-in object index: this fake server has no regions or cache to index.
+  require("../plugins/player-sdk/ObjectIndex.PlayerSdk").setObjectIndex({});
+  const handlers = new Map();
+  const api = {
+    core: fakeCore(botPlayer),
+    onCustomEvent: (name, fn) => handlers.set(name, fn),
+    emitCustomEvent: () => {},
+    onServerStartup: () => {},
+    onPlayerLogout: () => {},
+    getAreaManager: () => null,
+    getServerPerf: () => null,
+  };
+  plugin.register?.(api);
+  const create = handlers.get("sdk:create");
+  assert.ok(create, "sdk:create is answered");
+  const event = { username: "bot", allowServer: true };
+  create(event);
+  assert.throws(() => event.sdk.server, /sdk\.server is for bot scripts/);
+
+  // A plain pair (no allowServer), as any other caller of createSdk gets.
+  const { sdk } = plugin.createSdk({ username: "bot", execution: null });
+  assert.throws(() => sdk.server, /sdk\.server is for bot scripts/);
+});
+
+test("code the agent MCP runs (execute_code, run_script) has sdk.server on any player", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const human = { isPlayerBot: () => false, getUsername: () => "human", getPacketSender: () => ({}) };
+  const sdk = new PlayerSDK({ core: fakeCore(human), username: "human", owner: human, allowServer: "any" });
+  assert.equal(typeof sdk.server.setup, "function");
+  assert.equal(typeof sdk.server.provide, "undefined", "account changes go through setup only");
+});
+
+test("sandboxed code sees neither sdk.server nor sdk.data", () => {
+  const { API } = require("../plugins/player-sdk/Sandbox.PlayerSdk");
+  assert.ok(!API.sdk.includes("server"));
+  assert.ok(!API.sdk.includes("data"));
+});
+
+test("sdk.server.ask hands other plugins game entities, and their answers come back to the script", () => {
+  const { BotServer } = require("../plugins/player-sdk/Server.PlayerSdk");
+  const entity = { isPlayer: () => true, getIndex: () => 1, getUsername: () => "bot", getLocation: () => ({ x: 1 }) };
+  const handle = BotServer.handleOf(entity);
+  let seen = null;
+  const core = { PluginManager: { emitCustomEvent: (name, payload) => {
+    seen = payload.player;
+    payload.result = { handled: true };
+    payload.also = payload.player;
+  } } };
+  const request = { player: handle, result: null };
+  const answer = new BotServer(core).ask("some:event", request);
+  assert.equal(seen, entity, "the other plugin gets the game entity");
+  assert.equal(answer, request, "the script's own payload carries the answer");
+  assert.deepEqual(request.result, { handled: true });
+  assert.equal(request.player, handle);
+  assert.equal(request.also, handle, "entities written back are handles again");
+});
+
+test("deployment lives only in plans and sdk.plan: content never logs bots in, deploys or arms a plan, or decides when bots come", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const root = path.join(__dirname, "..", "plugins");
+  // sdk.plan itself (player-sdk: plan/, and the script sdk that refuses it), its host and the plans' data and triggers (bot-scripts), and
+  // the operator's control surfaces that only pass a person's or an agent's request on (the agent
+  // MCP and the world-admin panel). Nothing else may.
+  const allowed = [path.join(root, "player-sdk"), path.join(root, "bots"), path.join(root, "agent"), path.join(root, "tools", "worldadmin")];
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (allowed.some((prefix) => full === prefix || full.startsWith(prefix + path.sep))) return [];
+    return entry.isDirectory() ? walk(full) : /\.(c?js|ts)$/.test(entry.name) ? [full] : [];
+  });
+  const patterns = [/bots:control/, /bots:plan/, /["'`]plan-(deploy|arm|disarm|stop)["'`]/, /require\([^)]*\/bots\//, /require\([^)]*player-sdk\/plan\b/, /require\([^)]*plan\/Plan\.PlayerSdk/, /\bsdk\.plan\b/, /defineTrigger|Triggers\.(Bots|BotScripts|PlayerSdk)/, /seedBots/];
+  const offenders = [];
+  for (const file of walk(root)) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const pattern of patterns) if (pattern.test(source)) offenders.push(`${path.relative(root, file)}: ${pattern}`);
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test("trigger logic lives in plans and triggers/, never in a bot script, and no script uses sdk.plan", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const scriptsDir = path.join(__dirname, "..", "plugins", "bots", "bot-scripts");
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? walk(full) : entry.name.endsWith(".js") ? [full] : [];
+  });
+  const offenders = [];
+  for (const file of walk(scriptsDir)) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const pattern of [/\bfill\s*:\s*\{/, /\btrigger\s*:\s*\{/, /require\([^)]*(Triggers|Plans|Host|Prompt|Deploy)\.BotScripts/,
+      /require\([^)]*player-sdk\/plan\b/, /require\([^)]*(Plan|Plans|Triggers|Prompt)\.PlayerSdk/, /\bsdk\.plan\b/, /\.plan\.(deploy|arm|run|ask|setup)\b/]) {
+      if (pattern.test(source)) offenders.push(`${path.relative(scriptsDir, file)}: ${pattern}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test("a script's sdk refuses sdk.plan: deploying, arming and player setup belong in a plan", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  for (const allowServer of [false, true, "any"]) {
+    const sdk = new PlayerSDK({ core: {}, username: "Bot", allowServer });
+    assert.throws(() => sdk.plan, /sdk\.plan is not for scripts/);
+    assert.throws(() => sdk.plan.deploy("castle-wars"), /not for scripts/);
+  }
+});
+
+test("every plugin file under plugins/bots sits where the plugin loader looks (PluginManager.MAX_PLUGIN_DEPTH)", () => {
+  const plugins = path.join(SERVER, "plugins");
+  const tooDeep = filesUnder(path.join(plugins, "bots")).filter((file) => file.endsWith(".plugin.js") && path.relative(plugins, file).split(path.sep).length - 1 > 2);
+  assert.deepEqual(tooDeep.map((file) => path.relative(SERVER, file)), []);
+});
+
+test("no plan logic in sdk.* or sdk.server: they never require the plan engine nor deploy, arm or log bots in", () => {
+  for (const name of ["Sdk.PlayerSdk.js", "Server.PlayerSdk.js", "Handles.PlayerSdk.js", "PlayerActions.PlayerSdk.js"]) {
+    const file = path.join(SDK, name);
+    if (!fs.existsSync(file)) continue;
+    const code = fs.readFileSync(file, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(code, /require\([^)]*\/plan\/|Plan\.PlayerSdk|Plans\.PlayerSdk|Triggers\.PlayerSdk/, `${name} requires the plan engine`);
+    assert.doesNotMatch(code, /\b(deployBots|armScript|disarmScript|registerTrigger|defineTrigger)\b/, `${name} has plan logic`);
+  }
+});
+
+test("no bot state in JSON files: plans are the only bot files, everything else is a saved player", () => {
+  // Hard rule: a bot's state (its account, its levels, its Living World life, a player's favourites) is a
+  // saved player and a persisted player attribute; deployment is a plan. The only files the bots code writes
+  // are the saved plans (data/saves/bot-plans.json) and the object index's rebuilt cache.
+  const sources = [...filesUnder(path.join(SERVER, "plugins", "bots")), ...filesUnder(SDK)].filter((file) => file.endsWith(".js"));
+  const offenders = [];
+  for (const file of sources) {
+    const name = path.relative(SERVER, file);
+    if (name.endsWith(path.join("plan", "Plans.PlayerSdk.js")) || name.endsWith("ObjectIndex.PlayerSdk.js")) continue;
+    const code = fs.readFileSync(file, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    if (/\b(writeFileSync|writeFile|appendFileSync|createWriteStream|renameSync)\b/.test(code)) offenders.push(`${name} writes a file`);
+    if (/data["',/ ]+saves|"saves"/.test(code)) offenders.push(`${name} names data/saves`);
+  }
+  assert.deepEqual(offenders, []);
+  // The JSON files the bots code ships are read-only reference tables, not state or deployment; a new one is a plan or a saved player's.
+  const REFERENCE = new Set([
+    "plans/data/plans.json", "bot-scripts/living/data/bosses.json", "bot-scripts/living/data/builds.json", "bot-scripts/living/data/live-jobs.json",
+    "bot-scripts/living/data/minigames.json", "bot-scripts/living/data/phrases.json", "bot-scripts/living/data/places.json",
+    "bot-scripts/living/data/quest-guide.json", "bot-scripts/living/data/spots.json", "bot-scripts/living/data/world-methods.json",
+    "bot-scripts/make/data/make-methods.json", "bot-scripts/minigames/data/bounty-hunter-gear.json", "bot-scripts/pvp/data/hotspots.json",
+    "bot-scripts/pvp/data/pvp-kits.json", "bot-scripts/skilling/data/skilling-routines.json",
+  ]);
+  const found = filesUnder(path.join(SERVER, "plugins", "bots")).filter((file) => file.endsWith(".json")).map((file) => path.relative(path.join(SERVER, "plugins", "bots"), file).split(path.sep).join("/"));
+  assert.deepEqual(found.filter((file) => !REFERENCE.has(file)), [], "a new JSON file under plugins/bots: bot state is a saved player, deployment is a plan");
+  assert.ok(!fs.existsSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js")) || !/\.json/.test(fs.readFileSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js"), "utf8").replace(/\/\/.*$/gm, "")));
+});

@@ -168,12 +168,12 @@ test('structured settings normalize before mixed-format layering and editor writ
   const shipped = {
     ...SHIPPED,
     plugins: { Base: true, Prayer: { enabled: false, sequentialBurying: true },
-      Characters: { maxPerAccount: 6 }, PlayerBots: { ai: { enabled: true, count: 3 } },
+      Characters: { maxPerAccount: 6 }, Bots: { population: { count: 3 } },
       LeagueMode: { type: 6 } },
     pluginConfig: { 'Prayer:sequentialBurying': false, 'CrossFloor:visibility': true },
   };
   const local = {
-    plugins: { Prayer: { enabled: true }, PlayerBots: { ai: { enabled: false } } },
+    plugins: { Prayer: { enabled: true }, Bots: { population: { count: 0 } } },
     pluginConfig: { 'Prayer:sequentialBurying': false },
   };
   const effective = mergeWorldConfig(shipped, local);
@@ -182,7 +182,7 @@ test('structured settings normalize before mixed-format layering and editor writ
   assert.deepEqual(effective.pluginConfig, {
     'Prayer:sequentialBurying': false,
     'characters:maxPerAccount': 6,
-    'PlayerBots:ai': { enabled: false },
+    'Bots:population': { count: 0 },
     'league:type': 6,
   });
   const { plan } = run(local, { pluginConfig: { 'Prayer:sequentialBurying': null } }, shipped);

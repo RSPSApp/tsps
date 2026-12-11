@@ -74,33 +74,10 @@ source catalogue. Fairy rings require their source plugin enabled.
 
 ## Current panel integration
 
-The six visible tabs are Players, Teleports, Player editor, Cheats, Spawn and Bots.
+The five visible tabs are Players, Teleports, Player editor, Cheats and Spawn. Bots are controlled from the `::bots` window (BotScripts), not from this panel.
 Players selects a shared target; Edit player enters the combined editor. Its
 sections are Skills, Quests, Staff, Inventory, Equipment, Bank and Character.
-Character owns the four spellbooks and permanent prayer unlocks. Bots uses the
-private `admin:bots` event registered by `runtime/DeploymentService.PlayerBots.js`
-for catalogue and deployment, preserving the existing
-`bots` command permissions and shared bounded deployment functions. `::bots`
-requests `admin:open` with the Bots tab. `::bots browser` always opens the
-standalone browser, which also handles existing search and roster arguments.
-**Routines and plans** requests `admin:bots-open-deployments` to open the
-PlayerBots deployment screens from the Bots tab. Both entry points use the same
-routine presets, saved setups, plans, validation and persistence. Sessions opened
-from AdminPanel recheck both command permissions at widget actions and prompt
-submission. Back to Bots and successful deployments reopen the AdminPanel Bots tab.
-`RegisterBotCommands` contributes built-in launchers through
-`bots:collect-launchers`, sharing the existing spawn/recruit handlers and the
-bounded deployment flow. `admin:bot-controls` describes active bots and invokes the
-existing self-controller, behavior, stats, gear, rename, inspection and manual-control
-handlers with structured arguments. Permissions are rechecked for each original
-command. Active bots is a separate browser and lists up to 200 registered runtime bots.
-`BotView.AdminPanel.js` owns the native Spawn bots / Active bots / My character
-sections, a scrollable setup form, management buttons and fixed Spawn/Back footer.
-No setup or management actions are mixed into the launcher list. Bot details use
-the full preview width; selecting details explicitly hides the empty-panel prompt.
-The runtime registers quick spawning, live controls and the compatibility command
-independently of the deployment screens in `interface/Bots.PlayerBots.js`. AdminPanel
-communicates with PlayerBots through custom events.
+Character owns the four spellbooks and permanent prayer unlocks. 
 No privileged data is sent over a public endpoint. All target
 mutations still use authenticated game actions and existing `api.core` APIs.
 

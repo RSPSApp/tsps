@@ -226,10 +226,9 @@ function handleStake(event) {
     if (quantity === previous) return;
     if (quantity) offer.set(inventorySlot, item.clone().setAmount(quantity));
     else offer.delete(inventorySlot);
-    setRules(session, session.mask, false);
+    setRules(session, session.mask);
     session.snapshots = session.players.map(snapshot);
     for (const viewer of session.players) renderStakes(viewer, session);
-    acceptBots(session, "duelarena:rules-changed");
   };
   if (action === 5) {
     player.setEnteredAmountAction({ execute: change });
@@ -266,15 +265,7 @@ function nearby(a, b) {
 function hasRule(player, rule) {
   return player.getDueling().getRules()[rule.getButtonId()] === true;
 }
-function acceptBots(session, eventName) {
-  for (const player of session.players) {
-    if (!player.isPlayerBot() || session.accepted.has(player)) continue;
-    const event = { player, session, accept: false };
-    pluginApi.emitCustomEvent(eventName, event);
-    if (event.accept) accept(player, session);
-  }
-}
-function setRules(session, mask, notifyBots = true) {
+function setRules(session, mask) {
   session.revision = (session.revision ?? 0) + 1;
   session.mask = mask;
   session.accepted.clear();
@@ -288,7 +279,6 @@ function setRules(session, mask, notifyBots = true) {
       renderAccept(player);
     }
   }
-  if (notifyBots) acceptBots(session, "duelarena:rules-changed");
 }
 function updateMenu({ player }) {
   // An unranked fight's arena sets its own options (Battle.DuelArena.js).
@@ -325,7 +315,6 @@ function legacyBusy(player) {
   return sessions.has(player);
 }
 function syncDuelIcon(player) {
-  if (player.isPlayerBot()) return;
   const visible = inZone(player);
   if (duelIconVisible.get(player) === visible) return;
   const sender = player.getPacketSender();
@@ -423,7 +412,7 @@ function showOptions(session, info = "") {
     for (const player of session.players) session.offers.set(player, new Map());
   }
   session.stage = "options";
-  setRules(session, session.mask, false);
+  setRules(session, session.mask);
   session.snapshots = session.players.map(snapshot);
   if (!stakingEnabled) {
     for (const player of session.players) {
@@ -437,18 +426,16 @@ function showOptions(session, info = "") {
       for (const child of [...CACHE_RULE_BUTTONS.keys(), 86, 87, 89, 90, 92, 94, 96]) player.getPacketSender().sendInterfaceFlags(uid(CACHE_OPTIONS, child), 2);
       updateMenu({ player });
     }
-    return acceptBots(session, "duelarena:accept");
+    return;
   }
   for (const player of session.players) {
     player.setInterfaceId(OPTIONS);
-    if (!player.isPlayerBot()) {
-      player.getPacketSender()
-        .sendSubInterface(MAIN_MODAL_UID, CACHE_OPTIONS, 0, {
-          hiddenUids: CACHE_HIDDEN,
-          postScripts: [{ scriptId: 227, args: [uid(CACHE_OPTIONS, 1), ""] }],
-        })
-        .sendSubInterface(uid(CACHE_OPTIONS, 0), OPTIONS, 1);
-    }
+    player.getPacketSender()
+      .sendSubInterface(MAIN_MODAL_UID, CACHE_OPTIONS, 0, {
+        hiddenUids: CACHE_HIDDEN,
+        postScripts: [{ scriptId: 227, args: [uid(CACHE_OPTIONS, 1), ""] }],
+      })
+      .sendSubInterface(uid(CACHE_OPTIONS, 0), OPTIONS, 1);
     // The duel screens leave the sidebar alone: nothing mounts into the side modal
     // (161:74), so the tabs stay up throughout instead of blinking out here and
     // back on at the start of the fight. Rule enforcement lives in the onCan* hooks.
@@ -461,7 +448,6 @@ function showOptions(session, info = "") {
     renderRules(player, session.mask);
     updateMenu({ player });
   }
-  acceptBots(session, "duelarena:accept");
 }
 function request({ player, target }) {
   // Revalidate both players after walking; zone edits and other requests can race the route.
@@ -489,10 +475,6 @@ function request({ player, target }) {
   } else {
     player.sendMessage(`You've sent a duel challenge to ${target.getDisplayName()}.`);
     target.sendMessage(`${player.getDisplayName()} challenges you to a duel. Right-click them and choose Challenge to accept.`);
-    if (!target.isPlayerBot()) return;
-    const event = { player: target, challenger: player, accept: false };
-    pluginApi.emitCustomEvent("duelarena:request", event);
-    if (event.accept) request({ player: target, target: player });
   }
 }
 function equipmentToRemove(player) {
@@ -506,18 +488,6 @@ function isFunWeapon(item) {
   const bonuses = item?.isValid() ? item.getDefinition().getBonuses() : null;
   return !!bonuses && bonuses.length >= 3 && bonuses.slice(0, 3).every(bonus => bonus < 0);
 }
-function reportBlockedAcceptance(player, message, botMessage) {
-  if (!player.isPlayerBot()) {
-    player.sendMessage(message);
-    return;
-  }
-  player.forceChat(botMessage);
-  for (const opponent of sessions.get(player).players) {
-    if (!opponent.isPlayerBot()) {
-      opponent.getPacketSender().sendPublicChat(botMessage, player.getDisplayName(), player.getIndex());
-    }
-  }
-}
 function canStart(session) {
   for (const player of session.players) {
     const other = session.players.find(p => p !== player);
@@ -530,15 +500,14 @@ function canStart(session) {
       const required = winnings.reduce((n, item) => n + (item.getDefinition().isStackable() ? 1 : item.getAmount()), 0)
         + player.getEquipment().getValidItems().length;
       if (player.getInventory().getFreeSlots() < required) {
-        reportBlockedAcceptance(player, `Leave ${required} inventory slots free for winnings and equipment.`,
-          "I need more inventory space for the winnings.");
+        player.sendMessage(`Leave ${required} inventory slots free for winnings and equipment.`);
         return false;
       }
       for (const item of winnings) {
         const total = player.getInventory().getAmount(item.getId()) + player.getEquipment().getAmount(item.getId())
           + winnings.filter(i => i.getId() === item.getId()).reduce((n, i) => n + i.getAmount(), 0);
         if (total > 2147483647) {
-          reportBlockedAcceptance(player, "Your winnings would exceed the item stack limit.", "I can't hold that stake.");
+          player.sendMessage("Your winnings would exceed the item stack limit.");
           return false;
         }
       }
@@ -547,28 +516,23 @@ function canStart(session) {
     const slots = equipmentToRemove(player);
     // ponytail: conservatively reserve one slot per item; simulate stacking if this becomes restrictive.
     if (player.getInventory().getFreeSlots() < slots.length) {
-      reportBlockedAcceptance(player,
-        `You need ${slots.length} free inventory slots for the disabled equipment.`,
-        `I can't accept: I need ${slots.length} free inventory slot${slots.length === 1 ? "" : "s"} to remove my equipment.`);
+      player.sendMessage(`You need ${slots.length} free inventory slots for the disabled equipment.`);
       return false;
     }
     if (slots.some(slot => {
       const item = player.getEquipment().getItems()[slot];
       return item.getDefinition().isStackable() && player.getInventory().getAmount(item.getId()) + item.getAmount() > 2147483647;
     })) {
-      reportBlockedAcceptance(player, "Your inventory cannot hold the removed equipment stack.",
-        "I can't accept: my inventory can't hold the removed equipment stack.");
+      player.sendMessage("Your inventory cannot hold the removed equipment stack.");
       return false;
     }
     if (hasRule(player, DuelRule.NO_MELEE) && hasRule(player, DuelRule.NO_RANGED) && hasRule(player, DuelRule.NO_MAGIC)) {
-      reportBlockedAcceptance(player, "Enable at least one combat style.",
-        "I can't accept: enable at least one combat style.");
+      player.sendMessage("Enable at least one combat style.");
       return false;
     }
     if (hasRule(player, DuelRule.FUN_WEAPONS) && (slots.includes(Equipment.WEAPON_SLOT)
         || !isFunWeapon(player.getEquipment().getItems()[Equipment.WEAPON_SLOT]))) {
-      reportBlockedAcceptance(player, "Equip a fun weapon and allow the weapon slot, or disable Fun Weapons.",
-        "I can't accept: I need a fun weapon and an allowed weapon slot, or disable Fun Weapons.");
+      player.sendMessage("Equip a fun weapon and allow the weapon slot, or disable Fun Weapons.");
       return false;
     }
   }
@@ -660,7 +624,7 @@ function start(session) {
   session.task = new DuelCountdown(session);
   TaskManager.submit(session.task);
 }
-function accept(player, session, botEvent = "duelarena:accept") {
+function accept(player, session) {
   if (!session.players.every(inZone) || !nearby(...session.players) || session.players.some(p => p.getHitpoints() <= 0 || inCombat(p))) return end(session);
   if (session.players.some((p, i) => snapshot(p) !== session.snapshots[i])) return showOptions(session, "Items changed. Please review the duel again.");
   // Either side's stake commits both: an Ironman refuses a staked duel even when the stake is
@@ -669,7 +633,7 @@ function accept(player, session, botEvent = "duelarena:accept") {
   if ([...session.offers.values()].some(offer => offer.size)
       && !session.players.map(p => allowStake(p, session)).every(Boolean)) return;
   if (!canStart(session)) return;
-  if (session.accepted.has(player)) return acceptBots(session, botEvent);
+  if (session.accepted.has(player)) return;
   session.accepted.add(player);
   const confirm = session.stage === "confirm";
   player.getDueling().setState(confirm ? DuelState.ACCEPTED_CONFIRM_SCREEN : DuelState.ACCEPTED_DUEL_SCREEN);
@@ -682,7 +646,7 @@ function accept(player, session, botEvent = "duelarena:accept") {
   }
   if (session.accepted.size === 2) {
     if (confirm) start(session); else showConfirm(session);
-  } else acceptBots(session, botEvent);
+  }
 }
 function handleInterface(event) {
   const { player, buttonId } = event;
@@ -701,7 +665,7 @@ function handleInterface(event) {
   if (child === (group === CACHE_OPTIONS ? CACHE_DECLINE : group === CONFIRM ? 50 : -1)
       || child === 1) return end(session);
   if (child === (group === CACHE_OPTIONS ? CACHE_ACCEPT : group === CONFIRM ? 51 : -1)) {
-    return accept(player, session, "duelarena:accept-clicked");
+    return accept(player, session);
   }
   if (group !== (stakingEnabled ? OPTIONS : CACHE_OPTIONS)) return;
   const rule = (stakingEnabled ? OPTION_RULE_BUTTONS : CACHE_RULE_BUTTONS).get(child);
@@ -728,8 +692,7 @@ function handleInterface(event) {
 function legacyChallenge(player, target) {
   const session = sessions.get(player);
   const expectedInterface = session?.stage === "options" ? (stakingEnabled ? OPTIONS : CACHE_OPTIONS) : CONFIRM;
-  if (session && session.stage !== "fight" && session.players.some(p => !p.isPlayerBot()
-    && (p.getInterfaceId() !== expectedInterface || p.getStatus() !== PlayerStatus.DUELING))) {
+  if (session && session.stage !== "fight" && session.players.some(p => (p.getInterfaceId() !== expectedInterface || p.getStatus() !== PlayerStatus.DUELING))) {
     end(session);
   }
   if (sessions.has(player)) return;
@@ -751,8 +714,7 @@ function processPlayer({ player }) {
     const expectedInterface = session.stage === "options" ? (stakingEnabled ? OPTIONS : CACHE_OPTIONS) : CONFIRM;
     const outside = session.players.find(p => session.stage === "fight" ? !ARENA.inside(p.getLocation()) : !inZone(p));
     if (outside) end(session, session.stage === "fight" ? outside : undefined);
-    else if (session.stage !== "fight" && session.players.some(p => !p.isPlayerBot()
-      && (p.getInterfaceId() !== expectedInterface || p.getStatus() !== PlayerStatus.DUELING))) end(session);
+    else if (session.stage !== "fight" && session.players.some(p => (p.getInterfaceId() !== expectedInterface || p.getStatus() !== PlayerStatus.DUELING))) end(session);
   }
   if (!inZone(player) && !sessions.has(player)) resetState(player);
   updateMenu({ player });

@@ -1,0 +1,466 @@
+"use strict";
+
+// The Bots section's API. The section is the legacy Bots panel's own component (panel.js,
+// `botsPanel`), pointed at the BotScripts framework (plugins/bots): this file answers in the
+// shape that component reads, and asks BotScripts only through its `bots:control` custom
+// event, so either plugin can be off. A script is an "activity"; a script with a `routine`
+// choice (skilling) is one activity per choice, grouped under the script, as a routine family.
+//
+//   GET  /api/bot-scripts              bots, activities, routineGroups, viewers, limits
+//   GET  /api/bot-scripts/plans        bot plans, rows as { routine, count }
+//   POST /api/bot-scripts/plans        save a plan, or { id, remove: true }
+//   POST /api/bot-scripts/plans/deploy { id, rows: [{ count? }] }
+//   GET  /api/bot-scripts/activation   spawn rules: one per plan (enabled = deployed)
+//   POST /api/bot-scripts/activation   { id, enabled }: deploy or stop the plan
+//   POST /api/bot-scripts/deploy       { activityId, count, overrides }
+//   POST /api/bot-scripts/despawn      { bot }
+//   POST /api/bot-scripts/watch        { bot, viewer }    (read-only game client)
+//   POST /api/bot-scripts/unwatch      { viewer }
+//
+// The Bots section (panel/Bots.WorldAdmin.js) reads and writes through these:
+//   GET  /api/bot-scripts/overview     bots, scripts with parameters, plans with variables, online players
+//   POST /api/bot-scripts/run          { script, params, target: "bots"|"players", count, location, players }
+//   POST /api/bot-scripts/bot          { username, action: params|assign|hold|release|remove|stop, params, script }
+//   POST /api/bot-scripts/plan/save    { id, name, description, variables, rows }   plan/delete { id }
+//   POST /api/bot-scripts/plan/preview { id, variables, target, location, players } what a run would do
+//   POST /api/bot-scripts/plan/run     the same arguments, and trigger? ("now" or a trigger's id), ask?: run it (a copy,
+//                                      castle-wars_1; with a trigger it waits for it);  plan/stop { id } a copy or every copy;  plan/stop-all
+//   POST /api/bot-scripts/plan/parameters { id, variables }  every row's script parameters as the plan sets them
+//   POST /api/bot-scripts/script/triggers { script }  the triggers a script can run with (run it with run's trigger, ask)
+// Every run is a plan's (sdk.plan): a script run here makes an automatic plan, listed with the plans.
+//
+// Item icons and item search stay on /api/bots (they do not depend on a bot framework).
+
+const { HttpError, readJson, send } = require("./Http.WorldAdmin");
+const { originAllowed } = require("./Access.WorldAdmin");
+
+const USERNAME = /^[a-z0-9][a-z0-9 _-]{0,19}$/i;
+const DEFAULT_LOCATION = Object.freeze({ x: 3222, y: 3218, z: 0 });
+const MAX_DEPLOY_COUNT = 50;
+const SETUP = Object.freeze({ location: null, skills: Object.freeze({}), inventory: Object.freeze([]), equipment: Object.freeze([]) });
+const OVERRIDE_LABELS = Object.freeze([
+  ["location", "Override spawn location"], ["skills", "Override / add starting skill levels"],
+  ["inventory", "Replace starting inventory"], ["equipment", "Replace starting equipment"],
+]);
+const watching = new Map(); // viewer (lower case) -> { bot, target, viewer }
+
+function control(api, action, args = {}) {
+  const event = { ...args, action };
+  api.emitCustomEvent("bots:control", event);
+  if (event.error) throw new HttpError(400, event.error);
+  if (event.result === undefined) throw new HttpError(503, "The BotScripts plugin is not running.");
+  return event.result;
+}
+
+const pretty = (id) => String(id ?? "").replace(/_/g, " ").replace(/^./, (ch) => ch.toUpperCase());
+
+// ---- activities: scripts, and a script's routine choices ---------------------------------------
+
+/** The choices of a script's `routine` parameter when it has several: its variants. */
+const variantsOf = (script) => {
+  const spec = script.params?.routine;
+  return spec?.type === "choice" && Array.isArray(spec.choices) && spec.choices.length > 1 ? spec.choices.map(String) : null;
+};
+
+function activities(scripts) {
+  return scripts.flatMap((script) => {
+    const base = { setup: SETUP, repeat: true, deploymentOverrides: OVERRIDE_LABELS.map(([key, label]) => ({ key, label, type: "setup" })) };
+    const variants = variantsOf(script);
+    if (!variants) return [{ id: script.id, name: script.name ?? pretty(script.id), ...base }];
+    return variants.map((choice) => ({ id: `${script.id}:${choice}`, name: `${script.name ?? pretty(script.id)} · ${pretty(choice)}`, ...base }));
+  });
+}
+
+function groups(scripts) {
+  return scripts.map((script) => {
+    const variants = variantsOf(script);
+    const profiles = variants
+      ? variants.map((choice) => ({ id: `${script.id}:${choice}`, label: pretty(choice) }))
+      : [{ id: script.id, label: script.name ?? pretty(script.id) }];
+    const fallback = script.params.routine?.default;
+    return { key: variants ? `family:${script.id}` : script.id, label: script.name ?? pretty(script.id), defaultProfile: variants ? `${script.id}:${fallback ?? variants[0]}` : script.id, profiles };
+  });
+}
+
+/** An activity id back to a script and its routine. */
+function resolveActivity(scripts, id) {
+  const text = String(id ?? "");
+  const script = scripts.find((entry) => entry.id === text) ?? scripts.find((entry) => text.startsWith(`${entry.id}:`) && variantsOf(entry));
+  if (!script) throw new HttpError(404, "That script is not available.");
+  const choice = text.length > script.id.length ? text.slice(script.id.length + 1) : null;
+  if (choice !== null && !variantsOf(script)?.includes(choice)) throw new HttpError(400, "Choose one of the script's routines.");
+  return { script, params: choice === null ? {} : { routine: choice } };
+}
+
+const activityOf = (bot, scripts) => {
+  const script = scripts.find((entry) => entry.id === bot.script.id);
+  const routine = script && variantsOf(script) ? (bot.script.params?.routine ?? script.params.routine.default) : null;
+  return routine ? `${bot.script.id}:${routine}` : bot.script.id;
+};
+
+// ---- bots ------------------------------------------------------------------------------------
+
+function items(container) {
+  return (container?.getItems?.() ?? []).flatMap((item, slot) => {
+    const id = item?.getId?.() ?? 0;
+    if (id <= 0) return [];
+    return [{ slot, id, name: item.getDefinition?.()?.getName?.() ?? `Item ${id}`, amount: item.getAmount?.() ?? 1 }];
+  });
+}
+
+/** One bot as the panel reads it: BotScripts' own description plus the live player's vitals and kit. */
+function legacyBot(api, bot, scripts, viewedBy) {
+  const player = api.core?.World?.getPlayerByName?.(bot.username);
+  const skills = player?.getSkillManager?.();
+  const combat = player?.getCombat?.();
+  const target = combat?.getTarget?.() ?? combat?.getAttacker?.() ?? null;
+  const id = activityOf(bot, scripts);
+  const script = scripts.find((entry) => entry.id === bot.script.id);
+  const label = script?.name ?? pretty(bot.script.id);
+  const status = typeof bot.status === "string" ? bot.status : (bot.status?.text ?? bot.status?.label ?? null);
+  return {
+    username: bot.username, displayName: bot.name, activityId: id, routineId: id,
+    routineName: id === bot.script.id ? label : `${label} · ${pretty(id.slice(bot.script.id.length + 1))}`,
+    watchable: true, managed: true,
+    status: viewedBy ? "watching" : bot.takeover ? "online" : bot.lastError ? "stalled" : "running",
+    watchedBy: viewedBy ?? null,
+    location: bot.at,
+    hitpoints: player?.getHitpoints?.() ?? 0,
+    maxHitpoints: skills?.getMaxLevel?.(api.core.Skill.HITPOINTS) ?? 0,
+    combatLevel: skills?.getCombatLevel?.() ?? 0,
+    totalLevel: skills?.getTotalLevel?.() ?? 0,
+    runEnergy: player?.getRunEnergy?.() ?? 0,
+    mode: bot.state,
+    action: status ? { id: bot.script.id, description: status, index: 1, total: 1, state: "running" } : null,
+    target: target?.getUsername?.() ?? target?.getDefinition?.()?.getName?.() ?? null,
+    lastError: bot.lastError,
+    skills: (api.core?.Skill?.values?.() ?? []).map((skill) => ({
+      name: skill.getName(), level: skills?.getCurrentLevel?.(skill) ?? 1, max: skills?.getMaxLevel?.(skill) ?? 1, xp: skills?.getExperience?.(skill) ?? 0,
+    })),
+    inventory: items(player?.getInventory?.()), equipment: items(player?.getEquipment?.()),
+  };
+}
+
+function viewers(api, botNames) {
+  const out = [];
+  try {
+    api.core.World.getPlayers()?.forEach((player) => {
+      if (!player || player.isPlayerBot?.() || botNames.has(player.getUsername().toLowerCase())) return;
+      out.push({ username: player.getUsername(), displayName: player.getDisplayName?.() ?? player.getUsername(), watching: watching.get(player.getUsername().toLowerCase())?.bot ?? null });
+    });
+  } catch {
+    // no world: nobody can watch
+  }
+  return out.sort((a, b) => a.username.localeCompare(b.username));
+}
+
+function snapshot(api) {
+  const bots = control(api, "list");
+  const scripts = control(api, "scripts");
+  const watchers = new Map([...watching.values()].map((entry) => [entry.bot, entry.viewer]));
+  const list = activities(scripts);
+  return {
+    bots: bots.map((bot) => legacyBot(api, bot, scripts, watchers.get(bot.username) ?? null)),
+    activities: list, routineGroups: groups(scripts),
+    viewers: viewers(api, new Set(bots.map((bot) => bot.username.toLowerCase()))),
+    clientUrl: `http://localhost:${Number(process.env.PORT || 3000)}`,
+    defaultLocation: DEFAULT_LOCATION, maxDeployCount: MAX_DEPLOY_COUNT, maxManagedCount: null, managedCount: bots.length,
+  };
+}
+
+// ---- deploying -------------------------------------------------------------------------------
+
+/** The panel's setup overrides as an account setup. */
+function setupOf(overrides = {}) {
+  const setup = {};
+  const replace = [];
+  if (overrides.skills && typeof overrides.skills === "object") setup.skills = overrides.skills;
+  if (overrides.replaceInventory === true) {
+    setup.inventory = (overrides.inventory ?? []).map((item) => ({ item: item.id, amount: item.amount, slot: item.slot }));
+    replace.push("inventory");
+  }
+  if (overrides.replaceEquipment === true) {
+    setup.equipment = (overrides.equipment ?? []).map((item) => (item.amount > 1 ? [item.id, item.amount] : item.id));
+    replace.push("equipment");
+  }
+  if (replace.length) setup.replace = replace;
+  return Object.keys(setup).length ? setup : undefined;
+}
+
+function deploy(api, body) {
+  const scripts = control(api, "scripts");
+  const { script, params } = resolveActivity(scripts, body?.activityId);
+  const count = Number(body?.count);
+  if (!Number.isInteger(count) || count < 1 || count > MAX_DEPLOY_COUNT) throw new HttpError(400, `Enter 1-${MAX_DEPLOY_COUNT} bots.`);
+  const overrides = body?.overrides ?? {};
+  if (typeof overrides !== "object" || Array.isArray(overrides)) throw new HttpError(400, "Supply overrides as an object.");
+  const location = overrides.location ?? DEFAULT_LOCATION;
+  const result = control(api, "deploy", { script: script.id, params, count, location, setup: setupOf(overrides), source: "panel" });
+  return { activityId: body.activityId, requested: count, spawned: result.spawned, failures: result.spawned.length < count ? [`${count - result.spawned.length} bots could not log in.`] : [] };
+}
+
+// ---- plans -----------------------------------------------------------------------------------
+
+const planRows = (plan) => plan.rows.map((row) => ({ ...row, routine: row.script }));
+
+function plans(api) {
+  const list = control(api, "plans");
+  const scripts = control(api, "scripts");
+  return {
+    plans: list.map((plan) => ({ id: plan.id, name: plan.name, rows: planRows(plan), launchOverrides: plan.rows.map((row) => ({ count: !row.players, routines: [] })) })),
+    routineIds: scripts.map((script) => script.id),
+    routineNames: Object.fromEntries(scripts.map((script) => [script.id, script.name ?? pretty(script.id)])),
+    matchRoutineIds: {}, codePlanIds: [],
+  };
+}
+
+function savePlan(api, body) {
+  if (body?.remove === true) {
+    const result = control(api, "plan-delete", { id: body.id });
+    return { removed: result.removed };
+  }
+  const rows = (body?.rows ?? []).map(({ routine, script, team, ...row }) => ({ ...row, script: routine ?? script }));
+  const trigger = control(api, "plans").find((entry) => entry.id === body?.id)?.trigger;
+  control(api, "plan-save", { plan: { id: body?.id, name: body?.name, description: body?.description, rows, ...(trigger ? { trigger } : {}) } });
+  return plans(api);
+}
+
+function deployPlan(api, body) {
+  const given = Array.isArray(body?.rows) ? body.rows : [];
+  const plan = control(api, "plans").find((entry) => entry.id === body?.id);
+  if (!plan) throw new HttpError(404, "That saved bot plan does not exist.");
+  const changed = given.some((row) => row && Object.keys(row).length);
+  const rows = changed ? plan.rows.map((row, index) => (given[index]?.count !== undefined && !row.players ? { ...row, count: given[index].count } : row)).filter((row) => row.players || row.count > 0) : undefined;
+  const result = control(api, "plan-deploy", { id: plan.id, location: DEFAULT_LOCATION, rows, source: "panel" });
+  if (!result.bots.length && !result.players?.length && result.problems.length) throw new HttpError(400, result.problems[0]);
+  return { ...result, spawnedCount: result.bots.length };
+}
+
+function rules(api) {
+  return {
+    deployments: control(api, "plans").map((plan) => ({
+      id: plan.id, name: plan.name, trigger: "Bot plan", configured: true, count: null,
+      enabled: !!plan.deployed, blocked: false, online: plan.deployed ? plan.deployed.bots : [],
+    })),
+  };
+}
+
+function setRule(api, body) {
+  if (body?.enabled === true) {
+    const result = deployPlan(api, { id: body.id });
+    return { id: body.id, enabled: true, notice: `Deployed ${result.spawnedCount} bots.` };
+  }
+  const result = control(api, "plan-stop", { id: body?.id });
+  return { id: body?.id, enabled: false, notice: `Stopped ${result.removed.length} bots.` };
+}
+
+// ---- watching --------------------------------------------------------------------------------
+
+function watch(api, body) {
+  const bot = String(body?.bot ?? "");
+  const viewerName = String(body?.viewer ?? "");
+  if (!USERNAME.test(bot) || !USERNAME.test(viewerName)) throw new HttpError(400, "Choose a bot and an online game client.");
+  const target = api.core.World.getPlayerByName(bot);
+  const viewer = api.core.World.getPlayerByName(viewerName);
+  if (!target) throw new HttpError(404, "Bot is no longer online.");
+  if (!viewer || viewer.isPlayerBot?.()) throw new HttpError(403, "Log in to the game as a real player before watching a bot.");
+  const key = viewer.getUsername().toLowerCase();
+  if (watching.has(key)) throw new HttpError(409, "This viewer is already watching a bot; stop watching first.");
+  const clear = () => watching.delete(key);
+  if (!api.core.controlPlayer(viewer, target, clear, { readOnly: true })) {
+    throw new HttpError(409, "Could not switch the game client to this bot. Finish any active interaction and try again.");
+  }
+  watching.set(key, { bot: target.getUsername(), target, viewer: viewer.getUsername() });
+  return { watching: target.getUsername(), viewer: viewer.getUsername() };
+}
+
+function unwatch(api, body) {
+  const viewerName = String(body?.viewer ?? "");
+  if (!USERNAME.test(viewerName)) throw new HttpError(400, "Choose an online game client.");
+  const key = viewerName.toLowerCase();
+  const held = watching.get(key);
+  if (!held || !api.core.releasePlayerControl(held.target)) throw new HttpError(409, "That viewer is not watching a bot.");
+  watching.delete(key);
+  return { watching: null, viewer: viewerName };
+}
+
+function despawn(api, body) {
+  const bot = String(body?.bot ?? "");
+  if (!USERNAME.test(bot)) throw new HttpError(400, "Choose a bot to despawn.");
+  for (const [viewer, entry] of watching) if (entry.bot === bot) api.core.releasePlayerControl?.(entry.target), watching.delete(viewer);
+  control(api, "remove", { username: bot });
+  return { despawned: bot };
+}
+
+// ---- the Bots section: scripts and plans, deployed on new bots or on players -------------------
+
+const where = (body) => {
+  const at = body?.location;
+  if (at === undefined || at === null) return DEFAULT_LOCATION;
+  const { x, y, z = 0 } = at;
+  if (![x, y, z].every(Number.isInteger) || x < 0 || x > 16383 || y < 0 || y > 16383 || z < 0 || z > 3) throw new HttpError(400, "A location is { x, y, z } tile numbers.");
+  return { x, y, z };
+};
+
+/** The online players a script or plan can run on (real accounts and bots), by name. */
+function onlinePlayers(api) {
+  const out = [];
+  try {
+    api.core.World.getPlayers()?.forEach((player) => {
+      if (player) out.push({ username: player.getUsername(), name: player.getDisplayName?.() ?? player.getUsername(), bot: player.isPlayerBot?.() === true });
+    });
+  } catch {
+    // no world yet
+  }
+  return out.sort((a, b) => a.bot - b.bot || a.username.localeCompare(b.username));
+}
+
+const playerNames = (body) => {
+  const names = (Array.isArray(body?.players) ? body.players : String(body?.players ?? "").split(",")).map((name) => String(name).trim()).filter(Boolean);
+  if (!names.length || names.some((name) => !USERNAME.test(name))) throw new HttpError(400, "Name the players to run it on.");
+  return names;
+};
+
+/** Everything the section shows: bots, scripts with their parameters, plans with their variables, who is online. */
+function overview(api) {
+  const list = control(api, "list");
+  const viewing = new Map([...watching.values()].map((entry) => [entry.bot, entry.viewer]));
+  return {
+    bots: list.map((bot) => ({
+      watchedBy: viewing.get(bot.username) ?? null,
+      username: bot.username, name: bot.name, at: bot.at, script: bot.script, status: bot.status, state: bot.state,
+      held: !!bot.takeover, playing: bot.playing?.label ?? null, lastError: bot.lastError, deployedVia: bot.deployedVia,
+    })),
+    scripts: control(api, "scripts").map((script) => ({ id: script.id, name: script.name ?? pretty(script.id), description: script.description ?? "", params: script.params ?? {} })),
+    plans: control(api, "plans").map((plan) => ({
+      id: plan.id, name: plan.name, description: plan.description ?? "", category: plan.category ?? null, solo: plan.solo === true, source: plan.source, variables: plan.variables ?? {},
+      rows: plan.rows, deployed: plan.deployed, instances: plan.instances ?? [], trigger: plan.trigger ?? null, auto: plan.auto === true,
+    })),
+    triggers: control(api, "triggers"), categories: control(api, "plan-categories"),
+    players: onlinePlayers(api), defaultLocation: DEFAULT_LOCATION, maxDeployCount: MAX_DEPLOY_COUNT,
+  };
+}
+
+/** A script on new bots (count, at a place) or on named players, with the parameters given. */
+function runScript(api, body) {
+  const script = String(body?.script ?? "");
+  if (!control(api, "scripts").some((entry) => entry.id === script)) throw new HttpError(404, "That script is not available.");
+  const params = body?.params && typeof body.params === "object" && !Array.isArray(body.params) ? body.params : {};
+  if (body?.target === "players") {
+    const result = control(api, "play-many", { players: playerNames(body), script, params, origin: "panel" });
+    return { script, played: result.played, problems: result.problems };
+  }
+  if (body?.trigger && body.trigger !== "now") {
+    // Waiting for a trigger: its plan gives the rows' place, count and parameters (what is typed here goes over them).
+    const result = control(api, "script-run", { script, params, trigger: String(body.trigger), ask: body.ask === undefined ? undefined : body.ask === true, location: where(body), source: "panel" });
+    return { script, waiting: result.waiting, instance: result.instance, spawned: [], problems: result.problems };
+  }
+  const count = Number(body?.count ?? 1);
+  if (!Number.isInteger(count) || count < 1 || count > MAX_DEPLOY_COUNT) throw new HttpError(400, `Enter 1-${MAX_DEPLOY_COUNT} bots.`);
+  const result = control(api, "deploy", { script, params, count, location: where(body), source: "panel" });
+  return { script, spawned: result.spawned, problems: result.spawned.length < count ? [`${count - result.spawned.length} bots could not log in.`] : [] };
+}
+
+/** One bot: change its parameters, give it another script, hold, release or log it out. */
+function botAction(api, body) {
+  if (body?.action === "removeall") return { removed: control(api, "removeall").removed };
+  const username = String(body?.username ?? "");
+  if (!USERNAME.test(username)) throw new HttpError(400, "Choose a bot.");
+  switch (body?.action) {
+    case "params": return { bot: control(api, "params", { username, params: body.params ?? {} }).username };
+    case "assign": return { bot: control(api, "assign", { username, script: body.script, params: body.params }).username };
+    case "hold": control(api, "hold", { username }); return { bot: username };
+    case "release": control(api, "release", { username }); return { bot: username };
+    case "remove": return despawn(api, { bot: username });
+    case "stop": control(api, "unplay", { username }); return { bot: username };
+    default: throw new HttpError(400, "Unknown bot action.");
+  }
+}
+
+/** A plan saved from the panel's editor (rows: script, count or players, parameters, a place). */
+function planSave(api, body) {
+  const rows = (Array.isArray(body?.rows) ? body.rows : []).map((row) => {
+    const out = { script: row.script, params: row.params ?? {} };
+    if (Array.isArray(row.players) && row.players.length) out.players = row.players;
+    else out.count = row.count;
+    if (row.location) out.location = where({ location: row.location });
+    // What the editor does not show is kept as the plan had it: a row's account setup, kept count, prefix.
+    for (const key of ["setup", "keep", "near", "perRegion", "prefix"]) if (row[key] !== undefined) out[key] = row[key];
+    return out;
+  });
+  const plan = { id: body?.id, name: body?.name, description: body?.description, rows, ...(body?.category ? { category: body.category } : {}) };
+  if (body?.variables && Object.keys(body.variables).length) plan.variables = body.variables;
+  if (body?.trigger?.id) plan.trigger = { id: body.trigger.id, ask: body.trigger.ask === true, ...(body.trigger.question ? { question: body.trigger.question } : {}) };
+  control(api, "plan-save", { plan });
+  return overview(api);
+}
+
+function planDelete(api, body) {
+  control(api, "plan-delete", { id: body?.id });
+  return overview(api);
+}
+
+/** A plan's deployment as it would run now (new bots here, or players taking the bots' places). */
+function planPreview(api, body) {
+  const players = body?.target === "players" ? playerNames(body) : null;
+  const rows = players ? control(api, "plan-players", { id: body?.id, players, variables: body?.variables }) : undefined;
+  return control(api, "plan-preview", { id: body?.id, location: where(body), variables: body?.variables, rows, trigger: body?.trigger || undefined, ask: body?.ask === undefined ? undefined : body.ask === true });
+}
+
+function planRun(api, body) {
+  const players = body?.target === "players" ? playerNames(body) : undefined;
+  const result = control(api, "plan-deploy", {
+    id: body?.id, location: where(body), variables: body?.variables, players, source: "panel",
+    trigger: body?.trigger || undefined, ask: body?.ask === undefined ? undefined : body.ask === true,
+  });
+  if (!result.waiting && !result.bots.length && !result.players?.length && result.problems.length) throw new HttpError(400, result.problems[0]);
+  return result;
+}
+
+function planStop(api, body) {
+  return control(api, "plan-stop", { id: body?.id });
+}
+
+function planStopAll(api) {
+  return control(api, "plan-stop-all", {});
+}
+
+/** Every row's script parameters as the plan sets them (sdk.plan.parameters), with the variables given. */
+function planParameters(api, body) {
+  return { rows: control(api, "plan-parameters", { id: body?.id, variables: body?.variables ?? {} }) };
+}
+
+/** The triggers a single script can run with. */
+function scriptTriggers(api, body) {
+  return { triggers: control(api, "script-triggers", { script: String(body?.script ?? "") }) };
+}
+
+// ---- routes ----------------------------------------------------------------------------------
+
+const GET = { "/api/bot-scripts/overview": overview, "/api/bot-scripts": snapshot, "/api/bot-scripts/plans": plans, "/api/bot-scripts/activation": rules };
+const POST = {
+  "/api/bot-scripts/run": runScript, "/api/bot-scripts/bot": botAction, "/api/bot-scripts/plan/save": planSave, "/api/bot-scripts/plan/delete": planDelete,
+  "/api/bot-scripts/plan/preview": planPreview, "/api/bot-scripts/plan/run": planRun, "/api/bot-scripts/plan/stop": planStop,
+  "/api/bot-scripts/plan/stop-all": planStopAll, "/api/bot-scripts/plan/parameters": planParameters,
+  "/api/bot-scripts/script/triggers": scriptTriggers,
+  "/api/bot-scripts/deploy": deploy, "/api/bot-scripts/despawn": despawn, "/api/bot-scripts/watch": watch, "/api/bot-scripts/unwatch": unwatch,
+  "/api/bot-scripts/plans": savePlan, "/api/bot-scripts/plans/deploy": deployPlan, "/api/bot-scripts/activation": setRule,
+};
+
+async function scriptBotRoutes(request, response, url, api) {
+  const read = GET[url.pathname];
+  const write = POST[url.pathname];
+  if (!read && !write) return false;
+  if (request.method === "GET" && read) {
+    send(response, 200, read(api));
+    return true;
+  }
+  if (request.method === "POST" && write) {
+    if (!originAllowed(request)) throw new HttpError(403, "Cross-origin request refused");
+    send(response, 200, write(api, await readJson(request)));
+    return true;
+  }
+  throw new HttpError(405, "Method not allowed");
+}
+
+module.exports = { scriptBotRoutes, snapshot, activities, groups, resolveActivity };

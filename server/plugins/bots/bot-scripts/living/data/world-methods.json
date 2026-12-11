@@ -1,0 +1,6003 @@
+{
+ "_about": "Living World background work (server custom, kofi, 2026-11-25): Luka's methods (tsps-bot-framework living-world*.json) with their XP and ticks per action, for progressive bots working in the background. Construction, Sailing, services, quest pickups and POH methods left out. 2026-11-26 (Fable watchdog): combat money makers added (money-kill-*: dragons for bones and hides, Slayer monsters whose drops are alched; XP is 4 a hitpoint, kill times and coins a kill are estimates from the OSRS Wiki money making guide). 2026-11-26 03:19: red chinchompas are caught as the throwable item (RED_CHINCHOMPA_2), black chinchompas added (73 Hunter); a hunter's catch that isn't a chinchompa is dropped (World.Living.js). 2026-11-27 23:55 (kofi: 'make sure its bonfire firemaking at g.e and not lines'): the bonfire-* methods are firemaking at the Grand Exchange's one shared fire (a log added every 9 ticks, the log's own XP); their place is the Grand Exchange, from the live list's method of the same name.",
+ "methods": {
+  "normal-logs": {
+   "skill": "woodcutting",
+   "level": 1,
+   "xp": 25,
+   "ticks": 16,
+   "activity": "chopping trees",
+   "output": "LOGS",
+   "tool": "BRONZE_AXE"
+  },
+  "oak-logs": {
+   "skill": "woodcutting",
+   "level": 15,
+   "xp": 37.5,
+   "ticks": 20,
+   "activity": "chopping oaks",
+   "output": "OAK_LOGS",
+   "tool": "BRONZE_AXE"
+  },
+  "willow-logs": {
+   "skill": "woodcutting",
+   "level": 30,
+   "xp": 67.5,
+   "ticks": 20,
+   "activity": "chopping willows",
+   "output": "WILLOW_LOGS",
+   "tool": "BRONZE_AXE"
+  },
+  "copper": {
+   "skill": "mining",
+   "level": 1,
+   "xp": 17.5,
+   "ticks": 14,
+   "activity": "mining copper",
+   "output": "COPPER_ORE",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "tin": {
+   "skill": "mining",
+   "level": 1,
+   "xp": 17.5,
+   "ticks": 13,
+   "activity": "mining tin",
+   "output": "TIN_ORE",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "iron": {
+   "skill": "mining",
+   "level": 15,
+   "xp": 35,
+   "ticks": 15,
+   "activity": "mining iron",
+   "output": "IRON_ORE",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "net-fish": {
+   "skill": "fishing",
+   "level": 1,
+   "xp": 10,
+   "ticks": 21,
+   "activity": "net fishing",
+   "output": "RAW_SHRIMPS",
+   "tool": "SMALL_FISHING_NET"
+  },
+  "cook-shrimp": {
+   "skill": "cooking",
+   "level": 1,
+   "xp": 30,
+   "ticks": 4,
+   "activity": "cooking shrimp",
+   "output": "SHRIMPS",
+   "quest": "cooks_assistant",
+   "inputs": {
+    "RAW_SHRIMPS": 1
+   }
+  },
+  "cook-anchovies": {
+   "skill": "cooking",
+   "level": 1,
+   "xp": 30,
+   "ticks": 4,
+   "activity": "cooking anchovies",
+   "output": "ANCHOVIES",
+   "quest": "cooks_assistant",
+   "inputs": {
+    "RAW_ANCHOVIES": 1
+   }
+  },
+  "cook-chicken": {
+   "skill": "cooking",
+   "level": 1,
+   "xp": 30,
+   "ticks": 4,
+   "activity": "cooking chicken",
+   "output": "COOKED_CHICKEN",
+   "quest": "cooks_assistant",
+   "inputs": {
+    "RAW_CHICKEN": 1
+   }
+  },
+  "fight-chicken": {
+   "skill": "attack",
+   "level": 1,
+   "xp": 12,
+   "ticks": 30,
+   "activity": "fighting chickens",
+   "output": "RAW_CHICKEN",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Chicken",
+   "hitpointsXp": 3.99,
+   "loot": {
+    "BONES": 1,
+    "FEATHER": 4
+   }
+  },
+  "fight-goblin": {
+   "skill": "attack",
+   "level": 6,
+   "xp": 20,
+   "ticks": 37,
+   "activity": "fighting goblins",
+   "output": "BONES",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Goblin",
+   "hitpointsXp": 6.65,
+   "loot": {
+    "COINS": 2
+   }
+  },
+  "burn-logs": {
+   "skill": "firemaking",
+   "level": 1,
+   "xp": 40,
+   "ticks": 7,
+   "activity": "lighting fires",
+   "inputs": {
+    "LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "burn-oaks": {
+   "skill": "firemaking",
+   "level": 15,
+   "xp": 60,
+   "ticks": 7,
+   "activity": "burning oak logs",
+   "inputs": {
+    "OAK_LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "burn-willows": {
+   "skill": "firemaking",
+   "level": 30,
+   "xp": 90,
+   "ticks": 7,
+   "activity": "burning willow logs",
+   "inputs": {
+    "WILLOW_LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "bury-bones": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 4.5,
+   "ticks": 3,
+   "activity": "burying bones",
+   "inputs": {
+    "BONES": 1
+   }
+  },
+  "bury-big-bones": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 15,
+   "ticks": 3,
+   "activity": "burying big bones",
+   "inputs": {
+    "BIG_BONES": 1
+   }
+  },
+  "fletch-shafts": {
+   "skill": "fletching",
+   "level": 1,
+   "xp": 5,
+   "ticks": 5,
+   "activity": "cutting arrow shafts",
+   "output": "ARROW_SHAFT",
+   "inputs": {
+    "LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ],
+   "makes": 15
+  },
+  "fletch-headless": {
+   "skill": "fletching",
+   "level": 1,
+   "xp": 15,
+   "ticks": 5,
+   "activity": "putting feathers on arrows",
+   "output": "HEADLESS_ARROW",
+   "inputs": {
+    "ARROW_SHAFT": 15,
+    "FEATHER": 15
+   },
+   "makes": 15
+  },
+  "fletch-bow": {
+   "skill": "fletching",
+   "level": 5,
+   "xp": 5,
+   "ticks": 5,
+   "activity": "carving shortbows",
+   "output": "SHORTBOW_U_",
+   "inputs": {
+    "LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "fletch-oak-bow": {
+   "skill": "fletching",
+   "level": 20,
+   "xp": 16.5,
+   "ticks": 5,
+   "activity": "carving oak shortbows",
+   "output": "OAK_SHORTBOW_U_",
+   "inputs": {
+    "OAK_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "smelt-bronze": {
+   "skill": "smithing",
+   "level": 1,
+   "xp": 6.2,
+   "ticks": 6,
+   "activity": "smelting bronze bars",
+   "output": "BRONZE_BAR",
+   "inputs": {
+    "COPPER_ORE": 1,
+    "TIN_ORE": 1
+   }
+  },
+  "smelt-iron": {
+   "skill": "smithing",
+   "level": 15,
+   "xp": 12.5,
+   "ticks": 6,
+   "activity": "smelting iron bars",
+   "output": "IRON_BAR",
+   "inputs": {
+    "IRON_ORE": 1
+   }
+  },
+  "smelt-steel": {
+   "skill": "smithing",
+   "level": 30,
+   "xp": 17.5,
+   "ticks": 7,
+   "activity": "smelting steel",
+   "output": "STEEL_BAR",
+   "inputs": {
+    "IRON_ORE": 1,
+    "COAL": 2
+   }
+  },
+  "smith-daggers": {
+   "skill": "smithing",
+   "level": 1,
+   "xp": 12.5,
+   "ticks": 6,
+   "activity": "hammering bronze daggers",
+   "output": "BRONZE_DAGGER",
+   "inputs": {
+    "BRONZE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "smith-iron-daggers": {
+   "skill": "smithing",
+   "level": 15,
+   "xp": 25,
+   "ticks": 6,
+   "activity": "hammering iron daggers",
+   "output": "IRON_DAGGER",
+   "inputs": {
+    "IRON_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "smith-bronze-helms": {
+   "skill": "smithing",
+   "level": 3,
+   "xp": 12.5,
+   "ticks": 6,
+   "activity": "making bronze helmets",
+   "output": "BRONZE_MED_HELM",
+   "inputs": {
+    "BRONZE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "smith-iron-helms": {
+   "skill": "smithing",
+   "level": 18,
+   "xp": 25,
+   "ticks": 6,
+   "activity": "making iron helmets",
+   "output": "IRON_MED_HELM",
+   "inputs": {
+    "IRON_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "mine-coal": {
+   "skill": "mining",
+   "level": 30,
+   "xp": 50,
+   "ticks": 32,
+   "activity": "mining coal",
+   "output": "COAL",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "chop-yews": {
+   "skill": "woodcutting",
+   "level": 60,
+   "xp": 175,
+   "ticks": 70,
+   "activity": "chopping yews",
+   "output": "YEW_LOGS",
+   "tool": "BRONZE_AXE"
+  },
+  "fly-fish": {
+   "skill": "fishing",
+   "level": 20,
+   "xp": 50,
+   "ticks": 24,
+   "activity": "fly fishing along the river",
+   "output": "RAW_TROUT",
+   "inputs": {
+    "FEATHER": 1
+   },
+   "tool": "FLY_FISHING_ROD"
+  },
+  "fly-fish-salmon": {
+   "skill": "fishing",
+   "level": 30,
+   "xp": 50,
+   "ticks": 24,
+   "activity": "fly fishing for trout and salmon",
+   "output": "RAW_SALMON",
+   "inputs": {
+    "FEATHER": 1
+   },
+   "tool": "FLY_FISHING_ROD"
+  },
+  "cook-trout": {
+   "skill": "cooking",
+   "level": 15,
+   "xp": 70,
+   "ticks": 4,
+   "activity": "cooking trout",
+   "output": "TROUT",
+   "inputs": {
+    "RAW_TROUT": 1
+   }
+  },
+  "cook-salmon": {
+   "skill": "cooking",
+   "level": 25,
+   "xp": 90,
+   "ticks": 4,
+   "activity": "cooking salmon",
+   "output": "SALMON",
+   "inputs": {
+    "RAW_SALMON": 1
+   }
+  },
+  "spin-wool": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 2.5,
+   "ticks": 5,
+   "activity": "spinning wool",
+   "output": "BALL_OF_WOOL",
+   "inputs": {
+    "WOOL": 1
+   }
+  },
+  "make-leather-gloves": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 13.8,
+   "ticks": 5,
+   "activity": "making leather gloves",
+   "output": "LEATHER_GLOVES",
+   "inputs": {
+    "LEATHER": 1
+   },
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ]
+  },
+  "strength-chickens": {
+   "skill": "strength",
+   "level": 1,
+   "xp": 12,
+   "ticks": 30,
+   "activity": "training Strength on chickens",
+   "output": "RAW_CHICKEN",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Chicken",
+   "hitpointsXp": 3.99,
+   "loot": {
+    "BONES": 1,
+    "FEATHER": 4
+   },
+   "style": "AGGRESSIVE"
+  },
+  "defence-chickens": {
+   "skill": "defence",
+   "level": 1,
+   "xp": 12,
+   "ticks": 30,
+   "activity": "training Defence on chickens",
+   "output": "RAW_CHICKEN",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Chicken",
+   "hitpointsXp": 3.99,
+   "loot": {
+    "BONES": 1,
+    "FEATHER": 4
+   },
+   "style": "DEFENSIVE"
+  },
+  "fight-cows": {
+   "skill": "attack",
+   "level": 9,
+   "xp": 32,
+   "ticks": 42,
+   "activity": "fighting cows for hides",
+   "requires": {
+    "strength": 5
+   },
+   "output": "COWHIDE",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Cow",
+   "hitpointsXp": 10.64,
+   "loot": {
+    "BONES": 1,
+    "RAW_BEEF": 1
+   }
+  },
+  "endurance-cows": {
+   "skill": "hitpoints",
+   "level": 10,
+   "xp": 10.64,
+   "ticks": 42,
+   "activity": "training combat at the cow pen",
+   "requires": {
+    "attack": 9,
+    "strength": 5
+   },
+   "output": "COWHIDE",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Cow",
+   "loot": {
+    "BONES": 1,
+    "RAW_BEEF": 1
+   },
+   "style": "ACCURATE"
+  },
+  "range-chickens": {
+   "skill": "ranged",
+   "level": 1,
+   "xp": 12,
+   "ticks": 28,
+   "activity": "practising archery at the chicken pen",
+   "output": "RAW_CHICKEN",
+   "inputs": {
+    "BRONZE_ARROW": 2
+   },
+   "tool": "SHORTBOW",
+   "npc": "Chicken",
+   "hitpointsXp": 3.99,
+   "loot": {
+    "BONES": 1,
+    "FEATHER": 4
+   }
+  },
+  "cast-wind-strike": {
+   "skill": "magic",
+   "level": 1,
+   "xp": 5.5,
+   "ticks": 22,
+   "activity": "practising Wind Strike",
+   "output": "RAW_CHICKEN",
+   "inputs": {
+    "AIR_RUNE": 1,
+    "MIND_RUNE": 1
+   },
+   "npc": "Chicken",
+   "hitpointsXp": 3.99,
+   "spell": "WIND_STRIKE"
+  },
+  "pocket-coins": {
+   "skill": "thieving",
+   "level": 1,
+   "xp": 8,
+   "ticks": 8,
+   "activity": "pickpocketing around Lumbridge",
+   "output": "COINS"
+  },
+  "gnome-laps": {
+   "skill": "agility",
+   "level": 1,
+   "xp": 110.5,
+   "ticks": 135,
+   "activity": "running the Gnome Stronghold course"
+  },
+  "draynor-laps": {
+   "skill": "agility",
+   "level": 10,
+   "xp": 120,
+   "ticks": 85,
+   "activity": "running Draynor rooftops"
+  },
+  "catch-swifts": {
+   "skill": "hunter",
+   "level": 1,
+   "xp": 34,
+   "ticks": 65,
+   "activity": "checking bird snares in the Feldip Hills",
+   "tools": [
+    "BIRD_SNARE"
+   ]
+  },
+  "grow-potatoes": {
+   "skill": "farming",
+   "level": 1,
+   "xp": 8,
+   "ticks": 45,
+   "activity": "tending the Falador allotments",
+   "inputs": {
+    "POTATO_SEED": 3
+   },
+   "tools": [
+    "RAKE",
+    "SEED_DIBBER",
+    "SPADE"
+   ]
+  },
+  "harvest-potatoes": {
+   "skill": "farming",
+   "level": 2,
+   "xp": 9,
+   "ticks": 30,
+   "activity": "checking on the Falador allotments",
+   "tools": [
+    "SPADE"
+   ]
+  },
+  "slayer-task": {
+   "skill": "slayer",
+   "level": 1,
+   "xp": 10,
+   "ticks": 140,
+   "activity": "working on Turael's Slayer assignment",
+   "requires": {
+    "attack": 10,
+    "strength": 8
+   },
+   "tool": "BRONZE_SHORTSWORD"
+  },
+  "slayer-spria": {
+   "skill": "slayer",
+   "level": 1,
+   "xp": 10,
+   "ticks": 140,
+   "activity": "taking Slayer work from Spria",
+   "requires": {
+    "attack": 10,
+    "strength": 8
+   },
+   "tool": "BRONZE_SHORTSWORD",
+   "quest": "a_porcine_of_interest"
+  },
+  "slayer-mazchna": {
+   "skill": "slayer",
+   "level": 1,
+   "xp": 16,
+   "ticks": 140,
+   "activity": "doing Slayer assignments for Mazchna",
+   "tool": "BRONZE_SHORTSWORD",
+   "quest": "priest_in_peril",
+   "minCombat": 20
+  },
+  "slayer-vannaka": {
+   "skill": "slayer",
+   "level": 1,
+   "xp": 34,
+   "ticks": 160,
+   "activity": "doing Slayer assignments for Vannaka",
+   "tool": "BRONZE_SHORTSWORD",
+   "minCombat": 40
+  },
+  "slayer-chaeldar": {
+   "skill": "slayer",
+   "level": 1,
+   "xp": 45,
+   "ticks": 160,
+   "activity": "doing Slayer assignments out of Zanaris",
+   "tool": "BRONZE_SHORTSWORD",
+   "quest": "lost_city",
+   "minCombat": 70
+  },
+  "slayer-konar": {
+   "skill": "slayer",
+   "level": 1,
+   "xp": 65,
+   "ticks": 180,
+   "activity": "hunting in the area Konar assigned",
+   "tool": "BRONZE_SHORTSWORD",
+   "minCombat": 75
+  },
+  "slayer-nieve": {
+   "skill": "slayer",
+   "level": 1,
+   "xp": 75,
+   "ticks": 180,
+   "activity": "doing Slayer assignments for Nieve",
+   "tool": "BRONZE_SHORTSWORD",
+   "minCombat": 85
+  },
+  "slayer-duradel": {
+   "skill": "slayer",
+   "level": 50,
+   "xp": 85,
+   "ticks": 180,
+   "activity": "taking high-level Slayer assignments in Shilo Village",
+   "tool": "BRONZE_SHORTSWORD",
+   "quest": "shilo_village",
+   "minCombat": 100
+  },
+  "craft-air-runes": {
+   "skill": "runecrafting",
+   "level": 1,
+   "xp": 5,
+   "ticks": 36,
+   "activity": "crafting air runes",
+   "output": "AIR_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "tools": [
+    "AIR_TALISMAN"
+   ]
+  },
+  "clean-guam": {
+   "skill": "herblore",
+   "level": 3,
+   "xp": 2.5,
+   "ticks": 4,
+   "activity": "cleaning guam leaves",
+   "output": "GUAM_LEAF",
+   "inputs": {
+    "GRIMY_GUAM_LEAF": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "mix-attack-potions": {
+   "skill": "herblore",
+   "level": 3,
+   "xp": 25,
+   "ticks": 5,
+   "activity": "mixing attack potions",
+   "output": "ATTACK_POTION_3_",
+   "inputs": {
+    "GUAM_POTION_UNF_": 1,
+    "EYE_OF_NEWT": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "mine-essence": {
+   "skill": "mining",
+   "level": 1,
+   "xp": 5,
+   "ticks": 30,
+   "activity": "mining essence for runes",
+   "output": "RUNE_ESSENCE",
+   "tool": "BRONZE_PICKAXE",
+   "quest": "rune_mysteries"
+  },
+  "mine-pure-essence": {
+   "skill": "mining",
+   "level": 30,
+   "xp": 5,
+   "ticks": 30,
+   "activity": "mining pure essence",
+   "output": "PURE_ESSENCE",
+   "tool": "BRONZE_PICKAXE",
+   "quest": "rune_mysteries"
+  },
+  "craft-rune-essence": {
+   "skill": "runecrafting",
+   "level": 1,
+   "xp": 5,
+   "ticks": 36,
+   "activity": "crafting air runes",
+   "output": "AIR_RUNE",
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "tools": [
+    "AIR_TALISMAN"
+   ]
+  },
+  "bait-coast": {
+   "skill": "fishing",
+   "level": 5,
+   "xp": 20,
+   "ticks": 24,
+   "activity": "bait fishing for sardines and herring",
+   "output": "RAW_SARDINE",
+   "inputs": {
+    "FISHING_BAIT": 1
+   },
+   "tool": "FISHING_ROD"
+  },
+  "bait-pike": {
+   "skill": "fishing",
+   "level": 25,
+   "xp": 60,
+   "ticks": 24,
+   "activity": "fishing for pike",
+   "output": "RAW_PIKE",
+   "inputs": {
+    "FISHING_BAIT": 1
+   },
+   "tool": "FISHING_ROD"
+  },
+  "harpoon-tuna": {
+   "skill": "fishing",
+   "level": 35,
+   "xp": 80,
+   "ticks": 24,
+   "activity": "harpooning tuna and swordfish",
+   "output": "RAW_TUNA",
+   "tool": "HARPOON"
+  },
+  "cage-lobster": {
+   "skill": "fishing",
+   "level": 40,
+   "xp": 90,
+   "ticks": 24,
+   "activity": "filling lobster pots",
+   "output": "RAW_LOBSTER",
+   "tool": "LOBSTER_POT"
+  },
+  "big-net-sea": {
+   "skill": "fishing",
+   "level": 16,
+   "xp": 20,
+   "ticks": 24,
+   "activity": "casting a net for mackerel, cod and bass",
+   "output": "RAW_MACKEREL",
+   "tool": "BIG_FISHING_NET"
+  },
+  "harpoon-shark": {
+   "skill": "fishing",
+   "level": 76,
+   "xp": 110,
+   "ticks": 24,
+   "activity": "harpooning sharks",
+   "output": "RAW_SHARK",
+   "tool": "HARPOON"
+  },
+  "guild-lobster": {
+   "skill": "fishing",
+   "level": 68,
+   "xp": 90,
+   "ticks": 24,
+   "activity": "filling lobster pots at the Fishing Guild",
+   "output": "RAW_LOBSTER",
+   "tool": "LOBSTER_POT"
+  },
+  "shilo-fly-fish": {
+   "skill": "fishing",
+   "level": 20,
+   "xp": 50,
+   "ticks": 24,
+   "activity": "fly fishing in Shilo Village",
+   "output": "RAW_TROUT",
+   "inputs": {
+    "FEATHER": 1
+   },
+   "tool": "FLY_FISHING_ROD",
+   "quest": "shilo_village"
+  },
+  "fish-anglerfish": {
+   "skill": "fishing",
+   "level": 82,
+   "xp": 120,
+   "ticks": 24,
+   "activity": "fishing for anglerfish",
+   "output": "RAW_ANGLERFISH",
+   "inputs": {
+    "SANDWORMS": 1
+   },
+   "tool": "FISHING_ROD"
+  },
+  "fish-monkfish": {
+   "skill": "fishing",
+   "level": 62,
+   "xp": 120,
+   "ticks": 30,
+   "activity": "net fishing for monkfish at Piscatoris",
+   "output": "RAW_MONKFISH",
+   "tool": "SMALL_FISHING_NET",
+   "quest": "swan_song"
+  },
+  "cook-monkfish": {
+   "skill": "cooking",
+   "level": 62,
+   "xp": 150,
+   "ticks": 4,
+   "activity": "cooking monkfish from Piscatoris",
+   "output": "MONKFISH",
+   "inputs": {
+    "RAW_MONKFISH": 1
+   }
+  },
+  "cook-shrimp-outside": {
+   "skill": "cooking",
+   "level": 1,
+   "xp": 30,
+   "ticks": 4,
+   "activity": "cooking shrimps",
+   "output": "SHRIMPS",
+   "inputs": {
+    "RAW_SHRIMPS": 1
+   }
+  },
+  "cook-anchovies-outside": {
+   "skill": "cooking",
+   "level": 1,
+   "xp": 30,
+   "ticks": 4,
+   "activity": "cooking anchovies",
+   "output": "ANCHOVIES",
+   "inputs": {
+    "RAW_ANCHOVIES": 1
+   }
+  },
+  "cooking-herring": {
+   "skill": "cooking",
+   "level": 5,
+   "xp": 50,
+   "ticks": 4,
+   "activity": "cooking herring",
+   "output": "HERRING",
+   "inputs": {
+    "RAW_HERRING": 1
+   }
+  },
+  "cooking-sardine": {
+   "skill": "cooking",
+   "level": 1,
+   "xp": 40,
+   "ticks": 4,
+   "activity": "cooking sardine",
+   "output": "SARDINE",
+   "inputs": {
+    "RAW_SARDINE": 1
+   }
+  },
+  "cooking-pike": {
+   "skill": "cooking",
+   "level": 20,
+   "xp": 80,
+   "ticks": 4,
+   "activity": "cooking pike",
+   "output": "PIKE",
+   "inputs": {
+    "RAW_PIKE": 1
+   }
+  },
+  "cooking-swordfish": {
+   "skill": "cooking",
+   "level": 45,
+   "xp": 140,
+   "ticks": 4,
+   "activity": "cooking swordfish",
+   "output": "SWORDFISH",
+   "inputs": {
+    "RAW_SWORDFISH": 1
+   }
+  },
+  "cooking-tuna": {
+   "skill": "cooking",
+   "level": 30,
+   "xp": 100,
+   "ticks": 4,
+   "activity": "cooking tuna",
+   "output": "TUNA",
+   "inputs": {
+    "RAW_TUNA": 1
+   }
+  },
+  "cooking-lobster": {
+   "skill": "cooking",
+   "level": 40,
+   "xp": 120,
+   "ticks": 4,
+   "activity": "cooking lobster",
+   "output": "LOBSTER",
+   "inputs": {
+    "RAW_LOBSTER": 1
+   }
+  },
+  "cooking-mackerel": {
+   "skill": "cooking",
+   "level": 10,
+   "xp": 60,
+   "ticks": 4,
+   "activity": "cooking mackerel",
+   "output": "MACKEREL",
+   "inputs": {
+    "RAW_MACKEREL": 1
+   }
+  },
+  "cooking-cod": {
+   "skill": "cooking",
+   "level": 18,
+   "xp": 75,
+   "ticks": 4,
+   "activity": "cooking cod",
+   "output": "COD",
+   "inputs": {
+    "RAW_COD": 1
+   }
+  },
+  "cooking-bass": {
+   "skill": "cooking",
+   "level": 43,
+   "xp": 130,
+   "ticks": 4,
+   "activity": "cooking bass",
+   "output": "BASS",
+   "inputs": {
+    "RAW_BASS": 1
+   }
+  },
+  "cooking-shark": {
+   "skill": "cooking",
+   "level": 80,
+   "xp": 210,
+   "ticks": 4,
+   "activity": "cooking shark",
+   "output": "SHARK",
+   "inputs": {
+    "RAW_SHARK": 1
+   }
+  },
+  "cooking-anglerfish": {
+   "skill": "cooking",
+   "level": 84,
+   "xp": 230,
+   "ticks": 4,
+   "activity": "cooking anglerfish",
+   "output": "ANGLERFISH",
+   "inputs": {
+    "RAW_ANGLERFISH": 1
+   }
+  },
+  "maple-logs": {
+   "skill": "woodcutting",
+   "level": 45,
+   "xp": 100,
+   "ticks": 35,
+   "activity": "chopping maple trees",
+   "output": "MAPLE_LOGS",
+   "tool": "BRONZE_AXE"
+  },
+  "yew-logs": {
+   "skill": "woodcutting",
+   "level": 60,
+   "xp": 175,
+   "ticks": 42,
+   "activity": "chopping yew trees",
+   "output": "YEW_LOGS",
+   "tool": "BRONZE_AXE"
+  },
+  "magic-logs": {
+   "skill": "woodcutting",
+   "level": 75,
+   "xp": 250,
+   "ticks": 54,
+   "activity": "chopping magic trees",
+   "output": "MAGIC_LOGS",
+   "tool": "BRONZE_AXE"
+  },
+  "teak-logs": {
+   "skill": "woodcutting",
+   "level": 35,
+   "xp": 85,
+   "ticks": 28,
+   "activity": "cutting teak for planks",
+   "output": "TEAK_LOGS",
+   "tool": "BRONZE_AXE"
+  },
+  "mahogany-logs": {
+   "skill": "woodcutting",
+   "level": 50,
+   "xp": 125,
+   "ticks": 33,
+   "activity": "chopping mahogany in the Kebos Lowlands",
+   "output": "MAHOGANY_LOGS",
+   "tool": "BRONZE_AXE"
+  },
+  "redwood-logs": {
+   "skill": "woodcutting",
+   "level": 90,
+   "xp": 380,
+   "ticks": 56,
+   "activity": "taking it easy at the redwoods",
+   "output": "REDWOOD_LOGS",
+   "tool": "BRONZE_AXE"
+  },
+  "clay": {
+   "skill": "mining",
+   "level": 1,
+   "xp": 5,
+   "ticks": 15,
+   "activity": "mining clay at the Dwarven Mine",
+   "output": "CLAY",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "silver": {
+   "skill": "mining",
+   "level": 20,
+   "xp": 40,
+   "ticks": 28,
+   "activity": "mining silver",
+   "output": "SILVER_ORE",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "coal": {
+   "skill": "mining",
+   "level": 30,
+   "xp": 50,
+   "ticks": 29,
+   "activity": "mining coal",
+   "output": "COAL",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "gold": {
+   "skill": "mining",
+   "level": 40,
+   "xp": 65,
+   "ticks": 34,
+   "activity": "mining gold",
+   "output": "GOLD_ORE",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "mithril": {
+   "skill": "mining",
+   "level": 55,
+   "xp": 80,
+   "ticks": 38,
+   "activity": "mining mithril",
+   "output": "MITHRIL_ORE",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "adamantite": {
+   "skill": "mining",
+   "level": 70,
+   "xp": 95,
+   "ticks": 42,
+   "activity": "mining adamantite",
+   "output": "ADAMANTITE_ORE",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "runite": {
+   "skill": "mining",
+   "level": 85,
+   "xp": 125,
+   "ticks": 54,
+   "activity": "mining runite",
+   "output": "RUNITE_ORE",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "amethyst": {
+   "skill": "mining",
+   "level": 92,
+   "xp": 240,
+   "ticks": 58,
+   "activity": "mining amethyst",
+   "output": "AMETHYST",
+   "tool": "BRONZE_PICKAXE"
+  },
+  "craft-mind-runes": {
+   "skill": "runecrafting",
+   "level": 2,
+   "xp": 5.5,
+   "ticks": 36,
+   "activity": "crafting mind runes",
+   "output": "MIND_RUNE",
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "tools": [
+    "MIND_TALISMAN"
+   ]
+  },
+  "craft-mind-runes-pure": {
+   "skill": "runecrafting",
+   "level": 2,
+   "xp": 5.5,
+   "ticks": 36,
+   "activity": "crafting mind runes",
+   "output": "MIND_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "tools": [
+    "MIND_TALISMAN"
+   ]
+  },
+  "craft-water-runes": {
+   "skill": "runecrafting",
+   "level": 5,
+   "xp": 6,
+   "ticks": 36,
+   "activity": "crafting water runes",
+   "output": "WATER_RUNE",
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "tools": [
+    "WATER_TALISMAN"
+   ]
+  },
+  "craft-water-runes-pure": {
+   "skill": "runecrafting",
+   "level": 5,
+   "xp": 6,
+   "ticks": 36,
+   "activity": "crafting water runes",
+   "output": "WATER_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "tools": [
+    "WATER_TALISMAN"
+   ]
+  },
+  "craft-earth-runes": {
+   "skill": "runecrafting",
+   "level": 9,
+   "xp": 6.5,
+   "ticks": 36,
+   "activity": "crafting earth runes",
+   "output": "EARTH_RUNE",
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "tools": [
+    "EARTH_TALISMAN"
+   ]
+  },
+  "craft-earth-runes-pure": {
+   "skill": "runecrafting",
+   "level": 9,
+   "xp": 6.5,
+   "ticks": 36,
+   "activity": "crafting earth runes",
+   "output": "EARTH_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "tools": [
+    "EARTH_TALISMAN"
+   ]
+  },
+  "craft-fire-runes": {
+   "skill": "runecrafting",
+   "level": 14,
+   "xp": 7,
+   "ticks": 36,
+   "activity": "crafting fire runes",
+   "output": "FIRE_RUNE",
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "tools": [
+    "FIRE_TALISMAN"
+   ]
+  },
+  "craft-fire-runes-pure": {
+   "skill": "runecrafting",
+   "level": 14,
+   "xp": 7,
+   "ticks": 36,
+   "activity": "crafting fire runes",
+   "output": "FIRE_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "tools": [
+    "FIRE_TALISMAN"
+   ]
+  },
+  "craft-body-runes": {
+   "skill": "runecrafting",
+   "level": 20,
+   "xp": 7.5,
+   "ticks": 36,
+   "activity": "crafting body runes",
+   "output": "BODY_RUNE",
+   "inputs": {
+    "RUNE_ESSENCE": 1
+   },
+   "tools": [
+    "BODY_TALISMAN"
+   ]
+  },
+  "craft-body-runes-pure": {
+   "skill": "runecrafting",
+   "level": 20,
+   "xp": 7.5,
+   "ticks": 36,
+   "activity": "crafting body runes",
+   "output": "BODY_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "tools": [
+    "BODY_TALISMAN"
+   ]
+  },
+  "alkharid-laps": {
+   "skill": "agility",
+   "level": 20,
+   "xp": 216,
+   "ticks": 120,
+   "activity": "running al kharid rooftop"
+  },
+  "varrock-laps": {
+   "skill": "agility",
+   "level": 30,
+   "xp": 269.7,
+   "ticks": 120,
+   "activity": "running varrock rooftop"
+  },
+  "falador-laps": {
+   "skill": "agility",
+   "level": 50,
+   "xp": 586,
+   "ticks": 120,
+   "activity": "running falador rooftop"
+  },
+  "seers-laps": {
+   "skill": "agility",
+   "level": 60,
+   "xp": 570,
+   "ticks": 120,
+   "activity": "running seers' village rooftop"
+  },
+  "rellekka-laps": {
+   "skill": "agility",
+   "level": 80,
+   "xp": 780,
+   "ticks": 120,
+   "activity": "running rellekka rooftop"
+  },
+  "canifis-laps": {
+   "skill": "agility",
+   "level": 40,
+   "xp": 240,
+   "ticks": 120,
+   "activity": "running the Canifis rooftops",
+   "quest": "priest_in_peril"
+  },
+  "craft-cosmic-runes": {
+   "skill": "runecrafting",
+   "level": 27,
+   "xp": 8,
+   "ticks": 36,
+   "activity": "crafting cosmic runes in Zanaris",
+   "output": "COSMIC_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "tools": [
+    "COSMIC_TALISMAN"
+   ],
+   "quest": "lost_city"
+  },
+  "ardougne-laps": {
+   "skill": "agility",
+   "level": 90,
+   "xp": 889,
+   "ticks": 120,
+   "activity": "running ardougne rooftop"
+  },
+  "hunt-longtails": {
+   "skill": "hunter",
+   "level": 9,
+   "xp": 61,
+   "ticks": 85,
+   "activity": "setting snares for copper longtails",
+   "tools": [
+    "BIRD_SNARE"
+   ]
+  },
+  "hunt-wagtails": {
+   "skill": "hunter",
+   "level": 19,
+   "xp": 95.2,
+   "ticks": 85,
+   "activity": "hunting tropical wagtails",
+   "tools": [
+    "BIRD_SNARE"
+   ]
+  },
+  "hunt-twitches": {
+   "skill": "hunter",
+   "level": 11,
+   "xp": 64.7,
+   "ticks": 85,
+   "activity": "hunting cerulean twitches",
+   "tools": [
+    "BIRD_SNARE"
+   ]
+  },
+  "hunt-chinchompas": {
+   "skill": "hunter",
+   "level": 63,
+   "xp": 265,
+   "ticks": 85,
+   "activity": "placing box traps for red chinchompas",
+   "output": "RED_CHINCHOMPA_2",
+   "tools": [
+    "BOX_TRAP"
+   ]
+  },
+  "pocket-farmers": {
+   "skill": "thieving",
+   "level": 10,
+   "xp": 14.5,
+   "ticks": 12,
+   "activity": "pickpocketing farmers for coins and seeds",
+   "output": "COINS"
+  },
+  "pocket-guards": {
+   "skill": "thieving",
+   "level": 40,
+   "xp": 46.8,
+   "ticks": 12,
+   "activity": "pickpocketing guards for coins",
+   "output": "COINS"
+  },
+  "pocket-ardougne-knights": {
+   "skill": "thieving",
+   "level": 55,
+   "xp": 84.3,
+   "ticks": 12,
+   "activity": "pickpocketing knights in Ardougne",
+   "output": "COINS"
+  },
+  "pocket-master-farmers": {
+   "skill": "thieving",
+   "level": 38,
+   "xp": 43,
+   "ticks": 12,
+   "activity": "pickpocketing master farmers for seeds",
+   "output": "POTATO_SEED"
+  },
+  "stall-bakers": {
+   "skill": "thieving",
+   "level": 5,
+   "xp": 16,
+   "ticks": 17,
+   "activity": "stealing from the baker's stall",
+   "output": "CAKE"
+  },
+  "stall-silk": {
+   "skill": "thieving",
+   "level": 20,
+   "xp": 24,
+   "ticks": 17,
+   "activity": "stealing from the silk stall",
+   "output": "SILK"
+  },
+  "stall-silver": {
+   "skill": "thieving",
+   "level": 50,
+   "xp": 54,
+   "ticks": 17,
+   "activity": "stealing from the silver stall",
+   "output": "SILVER_ORE"
+  },
+  "grow-onions": {
+   "skill": "farming",
+   "level": 5,
+   "xp": 10.5,
+   "ticks": 70,
+   "activity": "growing onions",
+   "output": "ONION",
+   "inputs": {
+    "ONION_SEED": 3
+   },
+   "tools": [
+    "RAKE",
+    "SEED_DIBBER",
+    "SPADE"
+   ]
+  },
+  "grow-cabbages": {
+   "skill": "farming",
+   "level": 7,
+   "xp": 11.5,
+   "ticks": 70,
+   "activity": "growing cabbages",
+   "output": "CABBAGE",
+   "inputs": {
+    "CABBAGE_SEED": 3
+   },
+   "tools": [
+    "RAKE",
+    "SEED_DIBBER",
+    "SPADE"
+   ]
+  },
+  "grow-tomatoes": {
+   "skill": "farming",
+   "level": 12,
+   "xp": 14,
+   "ticks": 70,
+   "activity": "growing tomatoes",
+   "output": "TOMATO",
+   "inputs": {
+    "TOMATO_SEED": 3
+   },
+   "tools": [
+    "RAKE",
+    "SEED_DIBBER",
+    "SPADE"
+   ]
+  },
+  "grow-sweetcorn": {
+   "skill": "farming",
+   "level": 20,
+   "xp": 19,
+   "ticks": 70,
+   "activity": "growing sweetcorn",
+   "output": "SWEETCORN",
+   "inputs": {
+    "SWEETCORN_SEED": 3
+   },
+   "tools": [
+    "RAKE",
+    "SEED_DIBBER",
+    "SPADE"
+   ]
+  },
+  "grow-strawberries": {
+   "skill": "farming",
+   "level": 31,
+   "xp": 26,
+   "ticks": 70,
+   "activity": "growing strawberries",
+   "output": "STRAWBERRY",
+   "inputs": {
+    "STRAWBERRY_SEED": 3
+   },
+   "tools": [
+    "RAKE",
+    "SEED_DIBBER",
+    "SPADE"
+   ]
+  },
+  "grow-watermelons": {
+   "skill": "farming",
+   "level": 47,
+   "xp": 48.5,
+   "ticks": 70,
+   "activity": "growing watermelons",
+   "output": "WATERMELON",
+   "inputs": {
+    "WATERMELON_SEED": 3
+   },
+   "tools": [
+    "RAKE",
+    "SEED_DIBBER",
+    "SPADE"
+   ]
+  },
+  "grow-guam": {
+   "skill": "farming",
+   "level": 9,
+   "xp": 12.5,
+   "ticks": 70,
+   "activity": "tending guam at the herb patch",
+   "output": "GRIMY_GUAM_LEAF",
+   "inputs": {
+    "GUAM_SEED": 1
+   },
+   "tools": [
+    "RAKE",
+    "SEED_DIBBER",
+    "SPADE",
+    "SECATEURS"
+   ]
+  },
+  "grow-ranarr": {
+   "skill": "farming",
+   "level": 32,
+   "xp": 30.5,
+   "ticks": 70,
+   "activity": "tending ranarr for Prayer potions",
+   "output": "GRIMY_RANARR_WEED",
+   "inputs": {
+    "RANARR_SEED": 1
+   },
+   "tools": [
+    "RAKE",
+    "SEED_DIBBER",
+    "SPADE",
+    "SECATEURS"
+   ]
+  },
+  "fight-lumbridge-rats": {
+   "skill": "attack",
+   "level": 6,
+   "xp": 20,
+   "ticks": 42,
+   "activity": "fighting giant rats in the swamp",
+   "requires": {
+    "strength": 4
+   },
+   "output": "RAW_RAT_MEAT",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Giant rat"
+  },
+  "fight-giant-frogs": {
+   "skill": "strength",
+   "level": 12,
+   "xp": 72,
+   "ticks": 45,
+   "activity": "training strength by the swamp frogs",
+   "requires": {
+    "attack": 10,
+    "defence": 5,
+    "hitpoints": 13
+   },
+   "output": "BIG_BONES",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Giant frog",
+   "style": "AGGRESSIVE"
+  },
+  "fight-al-kharid-warriors": {
+   "skill": "defence",
+   "level": 10,
+   "xp": 76,
+   "ticks": 52,
+   "activity": "training defence against Al Kharid warriors",
+   "requires": {
+    "attack": 12,
+    "strength": 9,
+    "hitpoints": 16
+   },
+   "output": "BONES",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Al-Kharid warrior",
+   "style": "DEFENSIVE"
+  },
+  "fight-barbarians": {
+   "skill": "attack",
+   "level": 19,
+   "xp": 88,
+   "ticks": 60,
+   "activity": "fighting barbarians in the village",
+   "requires": {
+    "strength": 15,
+    "defence": 12,
+    "hitpoints": 21
+   },
+   "output": "BONES",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Barbarian"
+  },
+  "fight-chaos-druids": {
+   "skill": "attack",
+   "level": 25,
+   "xp": 80,
+   "ticks": 58,
+   "activity": "collecting herbs from chaos druids",
+   "requires": {
+    "strength": 20,
+    "defence": 17,
+    "hitpoints": 22
+   },
+   "output": "GRIMY_GUAM_LEAF",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Chaos druid"
+  },
+  "fight-hobgoblins": {
+   "skill": "attack",
+   "level": 30,
+   "xp": 116,
+   "ticks": 65,
+   "activity": "fighting hobgoblins by the coast",
+   "requires": {
+    "strength": 24,
+    "defence": 20,
+    "hitpoints": 27
+   },
+   "output": "BONES",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Hobgoblin"
+  },
+  "range-cows": {
+   "skill": "ranged",
+   "level": 7,
+   "xp": 32,
+   "ticks": 38,
+   "activity": "shooting cows from range",
+   "requires": {
+    "hitpoints": 12
+   },
+   "output": "COWHIDE",
+   "inputs": {
+    "BRONZE_ARROW": 2
+   },
+   "tool": "SHORTBOW",
+   "npc": "Cow"
+  },
+  "range-giant-frogs": {
+   "skill": "ranged",
+   "level": 20,
+   "xp": 72,
+   "ticks": 55,
+   "activity": "ranging giant frogs",
+   "requires": {
+    "defence": 8,
+    "hitpoints": 17
+   },
+   "output": "BIG_BONES",
+   "inputs": {
+    "STEEL_ARROW": 2
+   },
+   "tool": "WILLOW_SHORTBOW",
+   "npc": "Giant frog"
+  },
+  "cast-water-strike": {
+   "skill": "magic",
+   "level": 5,
+   "xp": 12,
+   "ticks": 35,
+   "activity": "practising Water Strike at the cow pen",
+   "requires": {
+    "hitpoints": 10
+   },
+   "output": "COWHIDE",
+   "inputs": {
+    "AIR_RUNE": 1,
+    "WATER_RUNE": 1,
+    "MIND_RUNE": 1
+   },
+   "npc": "Cow",
+   "spell": "WATER_STRIKE"
+  },
+  "cast-fire-strike": {
+   "skill": "magic",
+   "level": 13,
+   "xp": 17,
+   "ticks": 42,
+   "activity": "practising Fire Strike on swamp frogs",
+   "requires": {
+    "hitpoints": 15
+   },
+   "output": "BIG_BONES",
+   "inputs": {
+    "AIR_RUNE": 2,
+    "FIRE_RUNE": 3,
+    "MIND_RUNE": 1
+   },
+   "npc": "Giant frog",
+   "spell": "FIRE_STRIKE"
+  },
+  "fight-tower-wizards": {
+   "skill": "attack",
+   "level": 15,
+   "xp": 52,
+   "ticks": 48,
+   "activity": "hunting talismans at the Wizards' Tower",
+   "requires": {
+    "strength": 12,
+    "defence": 10,
+    "hitpoints": 17
+   },
+   "output": "BONES",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Wizard"
+  },
+  "fight-air-wizard": {
+   "skill": "attack",
+   "level": 20,
+   "xp": 100,
+   "ticks": 62,
+   "activity": "looking for an air talisman",
+   "requires": {
+    "strength": 15,
+    "defence": 13,
+    "hitpoints": 20
+   },
+   "output": "BONES",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Air wizard"
+  },
+  "fight-earth-wizard": {
+   "skill": "attack",
+   "level": 20,
+   "xp": 100,
+   "ticks": 62,
+   "activity": "looking for an earth talisman",
+   "requires": {
+    "strength": 15,
+    "defence": 13,
+    "hitpoints": 20
+   },
+   "output": "BONES",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Earth wizard"
+  },
+  "fight-dark-wizards": {
+   "skill": "attack",
+   "level": 28,
+   "xp": 76,
+   "ticks": 72,
+   "activity": "hunting talismans from dark wizards",
+   "requires": {
+    "strength": 22,
+    "defence": 18,
+    "hitpoints": 23
+   },
+   "output": "BONES",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Dark wizard"
+  },
+  "fight-varrock-guards": {
+   "skill": "attack",
+   "level": 26,
+   "xp": 88,
+   "ticks": 62,
+   "activity": "fighting guards at the north gate",
+   "requires": {
+    "strength": 21,
+    "defence": 18,
+    "hitpoints": 24
+   },
+   "output": "BONES",
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Guard"
+  },
+  "alchemy-steel-platebody": {
+   "skill": "magic",
+   "level": 55,
+   "xp": 65,
+   "ticks": 5,
+   "activity": "high alching steel platebodies",
+   "output": "COINS",
+   "inputs": {
+    "STEEL_PLATEBODY": 1,
+    "NATURE_RUNE": 1,
+    "FIRE_RUNE": 5
+   },
+   "makes": 1200
+  },
+  "alchemy-yew-longbow": {
+   "skill": "magic",
+   "level": 55,
+   "xp": 65,
+   "ticks": 5,
+   "activity": "high alching the yew bows I made",
+   "output": "COINS",
+   "inputs": {
+    "YEW_LONGBOW": 1,
+    "NATURE_RUNE": 1,
+    "FIRE_RUNE": 5
+   },
+   "makes": 768
+  },
+  "alchemy-magic-longbow": {
+   "skill": "magic",
+   "level": 55,
+   "xp": 65,
+   "ticks": 5,
+   "activity": "high alching the magic bows I made",
+   "output": "COINS",
+   "inputs": {
+    "MAGIC_LONGBOW": 1,
+    "NATURE_RUNE": 1,
+    "FIRE_RUNE": 5
+   },
+   "makes": 1536
+  },
+  "native-bury-wolf-bones": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 4.5,
+   "ticks": 2,
+   "activity": "burying wolf bones",
+   "inputs": {
+    "WOLF_BONES": 1
+   }
+  },
+  "native-bury-jogre-bones": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 15,
+   "ticks": 2,
+   "activity": "burying jogre bones",
+   "inputs": {
+    "JOGRE_BONES": 1
+   }
+  },
+  "native-bury-monkey-bones": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 5,
+   "ticks": 2,
+   "activity": "burying monkey bones",
+   "inputs": {
+    "MONKEY_BONES": 1
+   }
+  },
+  "native-bury-bat-bones": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 5.3,
+   "ticks": 2,
+   "activity": "burying bat bones",
+   "inputs": {
+    "BAT_BONES": 1
+   }
+  },
+  "native-bury-babydragon-bones": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 30,
+   "ticks": 2,
+   "activity": "burying babydragon bones",
+   "inputs": {
+    "BABYDRAGON_BONES": 1
+   }
+  },
+  "native-bury-dragon-bones": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 72,
+   "ticks": 2,
+   "activity": "burying dragon bones",
+   "inputs": {
+    "DRAGON_BONES": 1
+   }
+  },
+  "native-fletch-bronze-arrow": {
+   "skill": "fletching",
+   "level": 1,
+   "xp": 19.5,
+   "ticks": 5,
+   "activity": "fletching bronze arrow",
+   "output": "BRONZE_ARROW",
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "BRONZE_ARROWTIPS": 15
+   },
+   "makes": 15
+  },
+  "native-scatter-fiendish-ashes": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 10,
+   "ticks": 2,
+   "activity": "scattering fiendish ashes",
+   "inputs": {
+    "FIENDISH_ASHES": 1
+   }
+  },
+  "native-scatter-vile-ashes": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 25,
+   "ticks": 2,
+   "activity": "scattering vile ashes",
+   "inputs": {
+    "VILE_ASHES": 1
+   }
+  },
+  "native-scatter-malicious-ashes": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 65,
+   "ticks": 2,
+   "activity": "scattering malicious ashes",
+   "inputs": {
+    "MALICIOUS_ASHES": 1
+   }
+  },
+  "native-scatter-abyssal-ashes": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 85,
+   "ticks": 2,
+   "activity": "scattering abyssal ashes",
+   "inputs": {
+    "ABYSSAL_ASHES": 1
+   }
+  },
+  "native-scatter-infernal-ashes": {
+   "skill": "prayer",
+   "level": 1,
+   "xp": 110,
+   "ticks": 2,
+   "activity": "scattering infernal ashes",
+   "inputs": {
+    "INFERNAL_ASHES": 1
+   }
+  },
+  "native-smith-bronze-nails": {
+   "skill": "smithing",
+   "level": 4,
+   "xp": 12.5,
+   "ticks": 6,
+   "activity": "smithing bronze nails",
+   "output": "BRONZE_NAILS",
+   "inputs": {
+    "BRONZE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 15
+  },
+  "native-clean-marrentill": {
+   "skill": "herblore",
+   "level": 5,
+   "xp": 3.8,
+   "ticks": 5,
+   "activity": "cleaning marrentill",
+   "output": "MARRENTILL",
+   "inputs": {
+    "GRIMY_MARRENTILL": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-fletch-shortbow": {
+   "skill": "fletching",
+   "level": 5,
+   "xp": 5,
+   "ticks": 5,
+   "activity": "fletching shortbow",
+   "output": "SHORTBOW",
+   "inputs": {
+    "SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-smith-bronze-scimitar": {
+   "skill": "smithing",
+   "level": 5,
+   "xp": 25,
+   "ticks": 6,
+   "activity": "smithing bronze scimitar",
+   "output": "BRONZE_SCIMITAR",
+   "inputs": {
+    "BRONZE_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-bronze-arrowtips": {
+   "skill": "smithing",
+   "level": 5,
+   "xp": 12.5,
+   "ticks": 6,
+   "activity": "smithing bronze arrowtips",
+   "output": "BRONZE_ARROWTIPS",
+   "inputs": {
+    "BRONZE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 15
+  },
+  "native-smith-bronze-full-helm": {
+   "skill": "smithing",
+   "level": 7,
+   "xp": 25,
+   "ticks": 6,
+   "activity": "smithing bronze full helm",
+   "output": "BRONZE_FULL_HELM",
+   "inputs": {
+    "BRONZE_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-fletch-longbow-u": {
+   "skill": "fletching",
+   "level": 10,
+   "xp": 10,
+   "ticks": 5,
+   "activity": "fletching longbow (u)",
+   "output": "LONGBOW_U_",
+   "inputs": {
+    "LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "native-fletch-longbow": {
+   "skill": "fletching",
+   "level": 10,
+   "xp": 10,
+   "ticks": 5,
+   "activity": "fletching longbow",
+   "output": "LONGBOW",
+   "inputs": {
+    "LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-clean-tarromin": {
+   "skill": "herblore",
+   "level": 11,
+   "xp": 5,
+   "ticks": 5,
+   "activity": "cleaning tarromin",
+   "output": "TARROMIN",
+   "inputs": {
+    "GRIMY_TARROMIN": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-smith-bronze-chainbody": {
+   "skill": "smithing",
+   "level": 11,
+   "xp": 37.5,
+   "ticks": 6,
+   "activity": "smithing bronze chainbody",
+   "output": "BRONZE_CHAINBODY",
+   "inputs": {
+    "BRONZE_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-mix-strength-potion-3": {
+   "skill": "herblore",
+   "level": 12,
+   "xp": 50,
+   "ticks": 5,
+   "activity": "making strength potion",
+   "output": "STRENGTH_POTION_3_",
+   "inputs": {
+    "TARROMIN_POTION_UNF_": 1,
+    "LIMPWURT_ROOT": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-smith-bronze-kiteshield": {
+   "skill": "smithing",
+   "level": 12,
+   "xp": 37.5,
+   "ticks": 6,
+   "activity": "smithing bronze kiteshield",
+   "output": "BRONZE_KITESHIELD",
+   "inputs": {
+    "BRONZE_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-fletch-arrow-shaft": {
+   "skill": "fletching",
+   "level": 15,
+   "xp": 10,
+   "ticks": 5,
+   "activity": "fletching arrow shaft",
+   "output": "ARROW_SHAFT",
+   "inputs": {
+    "OAK_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ],
+   "makes": 30
+  },
+  "native-fletch-iron-arrow": {
+   "skill": "fletching",
+   "level": 15,
+   "xp": 37.5,
+   "ticks": 5,
+   "activity": "fletching iron arrow",
+   "output": "IRON_ARROW",
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "IRON_ARROWTIPS": 15
+   },
+   "makes": 15
+  },
+  "native-smith-bronze-platelegs": {
+   "skill": "smithing",
+   "level": 16,
+   "xp": 37.5,
+   "ticks": 6,
+   "activity": "smithing bronze platelegs",
+   "output": "BRONZE_PLATELEGS",
+   "inputs": {
+    "BRONZE_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-bronze-platebody": {
+   "skill": "smithing",
+   "level": 18,
+   "xp": 62.5,
+   "ticks": 6,
+   "activity": "smithing bronze platebody",
+   "output": "BRONZE_PLATEBODY",
+   "inputs": {
+    "BRONZE_BAR": 5
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-iron-nails": {
+   "skill": "smithing",
+   "level": 19,
+   "xp": 25,
+   "ticks": 6,
+   "activity": "smithing iron nails",
+   "output": "IRON_NAILS",
+   "inputs": {
+    "IRON_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 15
+  },
+  "native-clean-harralander": {
+   "skill": "herblore",
+   "level": 20,
+   "xp": 6.3,
+   "ticks": 5,
+   "activity": "cleaning harralander",
+   "output": "HARRALANDER",
+   "inputs": {
+    "GRIMY_HARRALANDER": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-fletch-oak-shortbow": {
+   "skill": "fletching",
+   "level": 20,
+   "xp": 16.5,
+   "ticks": 5,
+   "activity": "fletching oak shortbow",
+   "output": "OAK_SHORTBOW",
+   "inputs": {
+    "OAK_SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-gem-sapphire": {
+   "skill": "crafting",
+   "level": 20,
+   "xp": 50,
+   "ticks": 5,
+   "activity": "cutting sapphires",
+   "output": "SAPPHIRE",
+   "inputs": {
+    "UNCUT_SAPPHIRE": 1
+   },
+   "tools": [
+    "CHISEL"
+   ]
+  },
+  "native-smelt-silver-bar": {
+   "skill": "smithing",
+   "level": 20,
+   "xp": 13.7,
+   "ticks": 6,
+   "activity": "smelting silver bars",
+   "output": "SILVER_BAR",
+   "inputs": {
+    "SILVER_ORE": 1
+   }
+  },
+  "native-smith-iron-scimitar": {
+   "skill": "smithing",
+   "level": 20,
+   "xp": 50,
+   "ticks": 6,
+   "activity": "smithing iron scimitar",
+   "output": "IRON_SCIMITAR",
+   "inputs": {
+    "IRON_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-iron-arrowtips": {
+   "skill": "smithing",
+   "level": 20,
+   "xp": 25,
+   "ticks": 6,
+   "activity": "smithing iron arrowtips",
+   "output": "IRON_ARROWTIPS",
+   "inputs": {
+    "IRON_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 15
+  },
+  "native-smith-iron-full-helm": {
+   "skill": "smithing",
+   "level": 22,
+   "xp": 50,
+   "ticks": 6,
+   "activity": "smithing iron full helm",
+   "output": "IRON_FULL_HELM",
+   "inputs": {
+    "IRON_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-clean-ranarr-weed": {
+   "skill": "herblore",
+   "level": 25,
+   "xp": 7.5,
+   "ticks": 5,
+   "activity": "cleaning ranarr weed",
+   "output": "RANARR_WEED",
+   "inputs": {
+    "GRIMY_RANARR_WEED": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-fletch-oak-longbow-u": {
+   "skill": "fletching",
+   "level": 25,
+   "xp": 25,
+   "ticks": 5,
+   "activity": "fletching oak longbow (u)",
+   "output": "OAK_LONGBOW_U_",
+   "inputs": {
+    "OAK_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "native-fletch-oak-longbow": {
+   "skill": "fletching",
+   "level": 25,
+   "xp": 25,
+   "ticks": 5,
+   "activity": "fletching oak longbow",
+   "output": "OAK_LONGBOW",
+   "inputs": {
+    "OAK_LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-mix-energy-potion-3": {
+   "skill": "herblore",
+   "level": 26,
+   "xp": 67.5,
+   "ticks": 5,
+   "activity": "making energy potion",
+   "output": "ENERGY_POTION_3_",
+   "inputs": {
+    "HARRALANDER_POTION_UNF_": 1,
+    "CHOCOLATE_DUST": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-smith-iron-chainbody": {
+   "skill": "smithing",
+   "level": 26,
+   "xp": 75,
+   "ticks": 6,
+   "activity": "smithing iron chainbody",
+   "output": "IRON_CHAINBODY",
+   "inputs": {
+    "IRON_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-gem-emerald": {
+   "skill": "crafting",
+   "level": 27,
+   "xp": 67.5,
+   "ticks": 5,
+   "activity": "cutting emeralds",
+   "output": "EMERALD",
+   "inputs": {
+    "UNCUT_EMERALD": 1
+   },
+   "tools": [
+    "CHISEL"
+   ]
+  },
+  "native-smith-iron-kiteshield": {
+   "skill": "smithing",
+   "level": 27,
+   "xp": 75,
+   "ticks": 6,
+   "activity": "smithing iron kiteshield",
+   "output": "IRON_KITESHIELD",
+   "inputs": {
+    "IRON_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-fletch-arrow-shaft-willow-logs": {
+   "skill": "fletching",
+   "level": 30,
+   "xp": 15,
+   "ticks": 5,
+   "activity": "fletching arrow shaft",
+   "output": "ARROW_SHAFT",
+   "inputs": {
+    "WILLOW_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ],
+   "makes": 45
+  },
+  "native-fletch-steel-arrow": {
+   "skill": "fletching",
+   "level": 30,
+   "xp": 75,
+   "ticks": 5,
+   "activity": "fletching steel arrow",
+   "output": "STEEL_ARROW",
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "STEEL_ARROWTIPS": 15
+   },
+   "makes": 15
+  },
+  "native-mix-defence-potion-3": {
+   "skill": "herblore",
+   "level": 30,
+   "xp": 75,
+   "ticks": 5,
+   "activity": "making defence potion",
+   "output": "DEFENCE_POTION_3_",
+   "inputs": {
+    "RANARR_POTION_UNF_": 1,
+    "WHITE_BERRIES": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-smith-iron-platelegs": {
+   "skill": "smithing",
+   "level": 31,
+   "xp": 75,
+   "ticks": 6,
+   "activity": "smithing iron platelegs",
+   "output": "IRON_PLATELEGS",
+   "inputs": {
+    "IRON_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-iron-platebody": {
+   "skill": "smithing",
+   "level": 33,
+   "xp": 125,
+   "ticks": 6,
+   "activity": "smithing iron platebody",
+   "output": "IRON_PLATEBODY",
+   "inputs": {
+    "IRON_BAR": 5
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-steel-med-helm": {
+   "skill": "smithing",
+   "level": 33,
+   "xp": 37.5,
+   "ticks": 6,
+   "activity": "smithing steel med helm",
+   "output": "STEEL_MED_HELM",
+   "inputs": {
+    "STEEL_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-gem-ruby": {
+   "skill": "crafting",
+   "level": 34,
+   "xp": 85,
+   "ticks": 5,
+   "activity": "cutting rubys",
+   "output": "RUBY",
+   "inputs": {
+    "UNCUT_RUBY": 1
+   },
+   "tools": [
+    "CHISEL"
+   ]
+  },
+  "native-smith-steel-nails": {
+   "skill": "smithing",
+   "level": 34,
+   "xp": 37.5,
+   "ticks": 6,
+   "activity": "smithing steel nails",
+   "output": "STEEL_NAILS",
+   "inputs": {
+    "STEEL_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 15
+  },
+  "native-fletch-willow-shortbow-u": {
+   "skill": "fletching",
+   "level": 35,
+   "xp": 33.3,
+   "ticks": 5,
+   "activity": "fletching willow shortbow (u)",
+   "output": "WILLOW_SHORTBOW_U_",
+   "inputs": {
+    "WILLOW_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "native-fletch-willow-shortbow": {
+   "skill": "fletching",
+   "level": 35,
+   "xp": 33.3,
+   "ticks": 5,
+   "activity": "fletching willow shortbow",
+   "output": "WILLOW_SHORTBOW",
+   "inputs": {
+    "WILLOW_SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-smith-steel-scimitar": {
+   "skill": "smithing",
+   "level": 35,
+   "xp": 75,
+   "ticks": 6,
+   "activity": "smithing steel scimitar",
+   "output": "STEEL_SCIMITAR",
+   "inputs": {
+    "STEEL_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-steel-arrowtips": {
+   "skill": "smithing",
+   "level": 35,
+   "xp": 37.5,
+   "ticks": 6,
+   "activity": "smithing steel arrowtips",
+   "output": "STEEL_ARROWTIPS",
+   "inputs": {
+    "STEEL_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 15
+  },
+  "native-smith-steel-full-helm": {
+   "skill": "smithing",
+   "level": 37,
+   "xp": 75,
+   "ticks": 6,
+   "activity": "smithing steel full helm",
+   "output": "STEEL_FULL_HELM",
+   "inputs": {
+    "STEEL_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-mix-prayer-potion-3": {
+   "skill": "herblore",
+   "level": 38,
+   "xp": 87.5,
+   "ticks": 5,
+   "activity": "making prayer potion",
+   "output": "PRAYER_POTION_3_",
+   "inputs": {
+    "RANARR_POTION_UNF_": 1,
+    "SNAPE_GRASS": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-clean-irit-leaf": {
+   "skill": "herblore",
+   "level": 40,
+   "xp": 8.8,
+   "ticks": 5,
+   "activity": "cleaning irit leaf",
+   "output": "IRIT_LEAF",
+   "inputs": {
+    "GRIMY_IRIT_LEAF": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-fletch-willow-longbow-u": {
+   "skill": "fletching",
+   "level": 40,
+   "xp": 41.5,
+   "ticks": 5,
+   "activity": "fletching willow longbow (u)",
+   "output": "WILLOW_LONGBOW_U_",
+   "inputs": {
+    "WILLOW_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "native-fletch-willow-longbow": {
+   "skill": "fletching",
+   "level": 40,
+   "xp": 41.5,
+   "ticks": 5,
+   "activity": "fletching willow longbow",
+   "output": "WILLOW_LONGBOW",
+   "inputs": {
+    "WILLOW_LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-smelt-gold-bar": {
+   "skill": "smithing",
+   "level": 40,
+   "xp": 22.5,
+   "ticks": 6,
+   "activity": "smelting gold bars",
+   "output": "GOLD_BAR",
+   "inputs": {
+    "GOLD_ORE": 1
+   }
+  },
+  "native-smith-steel-chainbody": {
+   "skill": "smithing",
+   "level": 41,
+   "xp": 112.5,
+   "ticks": 6,
+   "activity": "smithing steel chainbody",
+   "output": "STEEL_CHAINBODY",
+   "inputs": {
+    "STEEL_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-steel-kiteshield": {
+   "skill": "smithing",
+   "level": 42,
+   "xp": 112.5,
+   "ticks": 6,
+   "activity": "smithing steel kiteshield",
+   "output": "STEEL_KITESHIELD",
+   "inputs": {
+    "STEEL_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-gem-diamond": {
+   "skill": "crafting",
+   "level": 43,
+   "xp": 107.5,
+   "ticks": 5,
+   "activity": "cutting diamonds",
+   "output": "DIAMOND",
+   "inputs": {
+    "UNCUT_DIAMOND": 1
+   },
+   "tools": [
+    "CHISEL"
+   ]
+  },
+  "native-burn-maple-logs": {
+   "skill": "firemaking",
+   "level": 45,
+   "xp": 135,
+   "ticks": 5,
+   "activity": "burning maple logs",
+   "inputs": {
+    "MAPLE_LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "native-fletch-arrow-shaft-maple-logs": {
+   "skill": "fletching",
+   "level": 45,
+   "xp": 20,
+   "ticks": 5,
+   "activity": "fletching arrow shaft",
+   "output": "ARROW_SHAFT",
+   "inputs": {
+    "MAPLE_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ],
+   "makes": 60
+  },
+  "native-fletch-mithril-arrow": {
+   "skill": "fletching",
+   "level": 45,
+   "xp": 112.5,
+   "ticks": 5,
+   "activity": "fletching mithril arrow",
+   "output": "MITHRIL_ARROW",
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "MITHRIL_ARROWTIPS": 15
+   },
+   "makes": 15
+  },
+  "native-mix-super-attack-3": {
+   "skill": "herblore",
+   "level": 45,
+   "xp": 100,
+   "ticks": 5,
+   "activity": "making super attack",
+   "output": "SUPER_ATTACK_3_",
+   "inputs": {
+    "IRIT_POTION_UNF_": 1,
+    "EYE_OF_NEWT": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-smith-steel-platelegs": {
+   "skill": "smithing",
+   "level": 46,
+   "xp": 112.5,
+   "ticks": 6,
+   "activity": "smithing steel platelegs",
+   "output": "STEEL_PLATELEGS",
+   "inputs": {
+    "STEEL_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-clean-avantoe": {
+   "skill": "herblore",
+   "level": 48,
+   "xp": 10,
+   "ticks": 5,
+   "activity": "cleaning avantoe",
+   "output": "AVANTOE",
+   "inputs": {
+    "GRIMY_AVANTOE": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-smith-steel-platebody": {
+   "skill": "smithing",
+   "level": 48,
+   "xp": 187.5,
+   "ticks": 6,
+   "activity": "smithing steel platebody",
+   "output": "STEEL_PLATEBODY",
+   "inputs": {
+    "STEEL_BAR": 5
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-fletch-maple-shortbow-u": {
+   "skill": "fletching",
+   "level": 50,
+   "xp": 50,
+   "ticks": 5,
+   "activity": "fletching maple shortbow (u)",
+   "output": "MAPLE_SHORTBOW_U_",
+   "inputs": {
+    "MAPLE_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "native-fletch-maple-shortbow": {
+   "skill": "fletching",
+   "level": 50,
+   "xp": 50,
+   "ticks": 5,
+   "activity": "fletching maple shortbow",
+   "output": "MAPLE_SHORTBOW",
+   "inputs": {
+    "MAPLE_SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-smelt-mithril-bar": {
+   "skill": "smithing",
+   "level": 50,
+   "xp": 30,
+   "ticks": 6,
+   "activity": "smelting mithril bars",
+   "output": "MITHRIL_BAR",
+   "inputs": {
+    "MITHRIL_ORE": 1,
+    "COAL": 4
+   }
+  },
+  "native-smith-mithril-med-helm": {
+   "skill": "smithing",
+   "level": 53,
+   "xp": 50,
+   "ticks": 6,
+   "activity": "smithing mithril med helm",
+   "output": "MITHRIL_MED_HELM",
+   "inputs": {
+    "MITHRIL_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-clean-kwuarm": {
+   "skill": "herblore",
+   "level": 54,
+   "xp": 11.3,
+   "ticks": 5,
+   "activity": "cleaning kwuarm",
+   "output": "KWUARM",
+   "inputs": {
+    "GRIMY_KWUARM": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-smith-mithril-nails": {
+   "skill": "smithing",
+   "level": 54,
+   "xp": 50,
+   "ticks": 6,
+   "activity": "smithing mithril nails",
+   "output": "MITHRIL_NAILS",
+   "inputs": {
+    "MITHRIL_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 15
+  },
+  "native-fletch-maple-longbow-u": {
+   "skill": "fletching",
+   "level": 55,
+   "xp": 58.3,
+   "ticks": 5,
+   "activity": "fletching maple longbow (u)",
+   "output": "MAPLE_LONGBOW_U_",
+   "inputs": {
+    "MAPLE_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "native-fletch-maple-longbow": {
+   "skill": "fletching",
+   "level": 55,
+   "xp": 58.3,
+   "ticks": 5,
+   "activity": "fletching maple longbow",
+   "output": "MAPLE_LONGBOW",
+   "inputs": {
+    "MAPLE_LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-mix-super-strength-3": {
+   "skill": "herblore",
+   "level": 55,
+   "xp": 125,
+   "ticks": 5,
+   "activity": "making super strength",
+   "output": "SUPER_STRENGTH_3_",
+   "inputs": {
+    "KWUARM_POTION_UNF_": 1,
+    "LIMPWURT_ROOT": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-smith-mithril-scimitar": {
+   "skill": "smithing",
+   "level": 55,
+   "xp": 100,
+   "ticks": 6,
+   "activity": "smithing mithril scimitar",
+   "output": "MITHRIL_SCIMITAR",
+   "inputs": {
+    "MITHRIL_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-mithril-arrowtips": {
+   "skill": "smithing",
+   "level": 55,
+   "xp": 50,
+   "ticks": 6,
+   "activity": "smithing mithril arrowtips",
+   "output": "MITHRIL_ARROWTIPS",
+   "inputs": {
+    "MITHRIL_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 15
+  },
+  "native-smith-mithril-full-helm": {
+   "skill": "smithing",
+   "level": 57,
+   "xp": 100,
+   "ticks": 6,
+   "activity": "smithing mithril full helm",
+   "output": "MITHRIL_FULL_HELM",
+   "inputs": {
+    "MITHRIL_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-burn-yew-logs": {
+   "skill": "firemaking",
+   "level": 60,
+   "xp": 202.5,
+   "ticks": 5,
+   "activity": "burning yew logs",
+   "inputs": {
+    "YEW_LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "native-fletch-arrow-shaft-yew-logs": {
+   "skill": "fletching",
+   "level": 60,
+   "xp": 25,
+   "ticks": 5,
+   "activity": "fletching arrow shaft",
+   "output": "ARROW_SHAFT",
+   "inputs": {
+    "YEW_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ],
+   "makes": 75
+  },
+  "native-fletch-adamant-arrow": {
+   "skill": "fletching",
+   "level": 60,
+   "xp": 150,
+   "ticks": 5,
+   "activity": "fletching adamant arrow",
+   "output": "ADAMANT_ARROW",
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "ADAMANT_ARROWTIPS": 15
+   },
+   "makes": 15
+  },
+  "native-smith-mithril-chainbody": {
+   "skill": "smithing",
+   "level": 61,
+   "xp": 150,
+   "ticks": 6,
+   "activity": "smithing mithril chainbody",
+   "output": "MITHRIL_CHAINBODY",
+   "inputs": {
+    "MITHRIL_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-mithril-kiteshield": {
+   "skill": "smithing",
+   "level": 62,
+   "xp": 150,
+   "ticks": 6,
+   "activity": "smithing mithril kiteshield",
+   "output": "MITHRIL_KITESHIELD",
+   "inputs": {
+    "MITHRIL_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-clean-cadantine": {
+   "skill": "herblore",
+   "level": 65,
+   "xp": 12.5,
+   "ticks": 5,
+   "activity": "cleaning cadantine",
+   "output": "CADANTINE",
+   "inputs": {
+    "GRIMY_CADANTINE": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-fletch-yew-shortbow-u": {
+   "skill": "fletching",
+   "level": 65,
+   "xp": 67.5,
+   "ticks": 5,
+   "activity": "fletching yew shortbow (u)",
+   "output": "YEW_SHORTBOW_U_",
+   "inputs": {
+    "YEW_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "native-fletch-yew-shortbow": {
+   "skill": "fletching",
+   "level": 65,
+   "xp": 67.5,
+   "ticks": 5,
+   "activity": "fletching yew shortbow",
+   "output": "YEW_SHORTBOW",
+   "inputs": {
+    "YEW_SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-mix-super-defence-3": {
+   "skill": "herblore",
+   "level": 66,
+   "xp": 150,
+   "ticks": 5,
+   "activity": "making super defence",
+   "output": "SUPER_DEFENCE_3_",
+   "inputs": {
+    "CADANTINE_POTION_UNF_": 1,
+    "WHITE_BERRIES": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-smith-mithril-platelegs": {
+   "skill": "smithing",
+   "level": 66,
+   "xp": 150,
+   "ticks": 6,
+   "activity": "smithing mithril platelegs",
+   "output": "MITHRIL_PLATELEGS",
+   "inputs": {
+    "MITHRIL_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-clean-lantadyme": {
+   "skill": "herblore",
+   "level": 67,
+   "xp": 13.1,
+   "ticks": 5,
+   "activity": "cleaning lantadyme",
+   "output": "LANTADYME",
+   "inputs": {
+    "GRIMY_LANTADYME": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-smith-mithril-platebody": {
+   "skill": "smithing",
+   "level": 68,
+   "xp": 250,
+   "ticks": 6,
+   "activity": "smithing mithril platebody",
+   "output": "MITHRIL_PLATEBODY",
+   "inputs": {
+    "MITHRIL_BAR": 5
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-clean-dwarf-weed": {
+   "skill": "herblore",
+   "level": 70,
+   "xp": 13.8,
+   "ticks": 5,
+   "activity": "cleaning dwarf weed",
+   "output": "DWARF_WEED",
+   "inputs": {
+    "GRIMY_DWARF_WEED": 1
+   },
+   "quest": "druidic_ritual"
+  },
+  "native-fletch-yew-longbow-u": {
+   "skill": "fletching",
+   "level": 70,
+   "xp": 75,
+   "ticks": 5,
+   "activity": "fletching yew longbow (u)",
+   "output": "YEW_LONGBOW_U_",
+   "inputs": {
+    "YEW_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "native-fletch-yew-longbow": {
+   "skill": "fletching",
+   "level": 70,
+   "xp": 75,
+   "ticks": 5,
+   "activity": "fletching yew longbow",
+   "output": "YEW_LONGBOW",
+   "inputs": {
+    "YEW_LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-smelt-adamantite-bar": {
+   "skill": "smithing",
+   "level": 70,
+   "xp": 37.5,
+   "ticks": 6,
+   "activity": "smelting adamantite bars",
+   "output": "ADAMANTITE_BAR",
+   "inputs": {
+    "ADAMANTITE_ORE": 1,
+    "COAL": 6
+   }
+  },
+  "native-smith-adamant-med-helm": {
+   "skill": "smithing",
+   "level": 73,
+   "xp": 62.5,
+   "ticks": 6,
+   "activity": "smithing adamant med helm",
+   "output": "ADAMANT_MED_HELM",
+   "inputs": {
+    "ADAMANTITE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-burn-magic-logs": {
+   "skill": "firemaking",
+   "level": 75,
+   "xp": 303.8,
+   "ticks": 5,
+   "activity": "burning magic logs",
+   "inputs": {
+    "MAGIC_LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "bonfire-logs": {
+   "skill": "firemaking",
+   "level": 1,
+   "xp": 40,
+   "ticks": 9,
+   "activity": "tending the Grand Exchange bonfire with logs",
+   "inputs": {
+    "LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "bonfire-oak-logs": {
+   "skill": "firemaking",
+   "level": 15,
+   "xp": 60,
+   "ticks": 9,
+   "activity": "tending the Grand Exchange bonfire with oak logs",
+   "inputs": {
+    "OAK_LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "bonfire-willow-logs": {
+   "skill": "firemaking",
+   "level": 30,
+   "xp": 90,
+   "ticks": 9,
+   "activity": "tending the Grand Exchange bonfire with willow logs",
+   "inputs": {
+    "WILLOW_LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "bonfire-maple-logs": {
+   "skill": "firemaking",
+   "level": 45,
+   "xp": 135,
+   "ticks": 9,
+   "activity": "tending the Grand Exchange bonfire with maple logs",
+   "inputs": {
+    "MAPLE_LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "bonfire-yew-logs": {
+   "skill": "firemaking",
+   "level": 60,
+   "xp": 202.5,
+   "ticks": 9,
+   "activity": "tending the Grand Exchange bonfire with yew logs",
+   "inputs": {
+    "YEW_LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "bonfire-magic-logs": {
+   "skill": "firemaking",
+   "level": 75,
+   "xp": 303.8,
+   "ticks": 9,
+   "activity": "tending the Grand Exchange bonfire with magic logs",
+   "inputs": {
+    "MAGIC_LOGS": 1
+   },
+   "tools": [
+    "TINDERBOX"
+   ]
+  },
+  "native-fletch-arrow-shaft-magic-logs": {
+   "skill": "fletching",
+   "level": 75,
+   "xp": 30,
+   "ticks": 5,
+   "activity": "fletching arrow shaft",
+   "output": "ARROW_SHAFT",
+   "inputs": {
+    "MAGIC_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ],
+   "makes": 90
+  },
+  "native-fletch-rune-arrow": {
+   "skill": "fletching",
+   "level": 75,
+   "xp": 187.5,
+   "ticks": 5,
+   "activity": "fletching rune arrow",
+   "output": "RUNE_ARROW",
+   "inputs": {
+    "HEADLESS_ARROW": 15,
+    "RUNE_ARROWTIPS": 15
+   },
+   "makes": 15
+  },
+  "native-smith-adamant-scimitar": {
+   "skill": "smithing",
+   "level": 75,
+   "xp": 125,
+   "ticks": 6,
+   "activity": "smithing adamant scimitar",
+   "output": "ADAMANT_SCIMITAR",
+   "inputs": {
+    "ADAMANTITE_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-adamant-arrowtips": {
+   "skill": "smithing",
+   "level": 75,
+   "xp": 62.5,
+   "ticks": 6,
+   "activity": "smithing adamant arrowtips",
+   "output": "ADAMANT_ARROWTIPS",
+   "inputs": {
+    "ADAMANTITE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 15
+  },
+  "native-smith-adamant-full-helm": {
+   "skill": "smithing",
+   "level": 77,
+   "xp": 125,
+   "ticks": 6,
+   "activity": "smithing adamant full helm",
+   "output": "ADAMANT_FULL_HELM",
+   "inputs": {
+    "ADAMANTITE_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-fletch-magic-shortbow-u": {
+   "skill": "fletching",
+   "level": 80,
+   "xp": 83.3,
+   "ticks": 5,
+   "activity": "fletching magic shortbow (u)",
+   "output": "MAGIC_SHORTBOW_U_",
+   "inputs": {
+    "MAGIC_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "native-fletch-magic-shortbow": {
+   "skill": "fletching",
+   "level": 80,
+   "xp": 83.3,
+   "ticks": 5,
+   "activity": "fletching magic shortbow",
+   "output": "MAGIC_SHORTBOW",
+   "inputs": {
+    "MAGIC_SHORTBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-smith-adamant-chainbody": {
+   "skill": "smithing",
+   "level": 81,
+   "xp": 187.5,
+   "ticks": 6,
+   "activity": "smithing adamant chainbody",
+   "output": "ADAMANT_CHAINBODY",
+   "inputs": {
+    "ADAMANTITE_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-adamant-kiteshield": {
+   "skill": "smithing",
+   "level": 82,
+   "xp": 187.5,
+   "ticks": 6,
+   "activity": "smithing adamant kiteshield",
+   "output": "ADAMANT_KITESHIELD",
+   "inputs": {
+    "ADAMANTITE_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-fletch-magic-longbow-u": {
+   "skill": "fletching",
+   "level": 85,
+   "xp": 91.5,
+   "ticks": 5,
+   "activity": "fletching magic longbow (u)",
+   "output": "MAGIC_LONGBOW_U_",
+   "inputs": {
+    "MAGIC_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "native-fletch-magic-longbow": {
+   "skill": "fletching",
+   "level": 85,
+   "xp": 91.5,
+   "ticks": 5,
+   "activity": "fletching magic longbow",
+   "output": "MAGIC_LONGBOW",
+   "inputs": {
+    "MAGIC_LONGBOW_U_": 1,
+    "BOW_STRING": 1
+   }
+  },
+  "native-smelt-runite-bar": {
+   "skill": "smithing",
+   "level": 85,
+   "xp": 50,
+   "ticks": 6,
+   "activity": "smelting runite bars",
+   "output": "RUNITE_BAR",
+   "inputs": {
+    "RUNITE_ORE": 1,
+    "COAL": 8
+   }
+  },
+  "native-smith-adamant-platelegs": {
+   "skill": "smithing",
+   "level": 86,
+   "xp": 187.5,
+   "ticks": 6,
+   "activity": "smithing adamant platelegs",
+   "output": "ADAMANT_PLATELEGS",
+   "inputs": {
+    "ADAMANTITE_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-adamant-platebody": {
+   "skill": "smithing",
+   "level": 88,
+   "xp": 312.5,
+   "ticks": 6,
+   "activity": "smithing adamant platebody",
+   "output": "ADAMANT_PLATEBODY",
+   "inputs": {
+    "ADAMANTITE_BAR": 5
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-rune-med-helm": {
+   "skill": "smithing",
+   "level": 88,
+   "xp": 75,
+   "ticks": 6,
+   "activity": "smithing rune med helm",
+   "output": "RUNE_MED_HELM",
+   "inputs": {
+    "RUNITE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-rune-nails": {
+   "skill": "smithing",
+   "level": 89,
+   "xp": 75,
+   "ticks": 6,
+   "activity": "smithing rune nails",
+   "output": "RUNE_NAILS",
+   "inputs": {
+    "RUNITE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 15
+  },
+  "native-smith-rune-scimitar": {
+   "skill": "smithing",
+   "level": 90,
+   "xp": 150,
+   "ticks": 6,
+   "activity": "smithing rune scimitar",
+   "output": "RUNE_SCIMITAR",
+   "inputs": {
+    "RUNITE_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-rune-arrowtips": {
+   "skill": "smithing",
+   "level": 90,
+   "xp": 75,
+   "ticks": 6,
+   "activity": "smithing rune arrowtips",
+   "output": "RUNE_ARROWTIPS",
+   "inputs": {
+    "RUNITE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 15
+  },
+  "native-smith-rune-full-helm": {
+   "skill": "smithing",
+   "level": 92,
+   "xp": 150,
+   "ticks": 6,
+   "activity": "smithing rune full helm",
+   "output": "RUNE_FULL_HELM",
+   "inputs": {
+    "RUNITE_BAR": 2
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-rune-chainbody": {
+   "skill": "smithing",
+   "level": 96,
+   "xp": 225,
+   "ticks": 6,
+   "activity": "smithing rune chainbody",
+   "output": "RUNE_CHAINBODY",
+   "inputs": {
+    "RUNITE_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-rune-kiteshield": {
+   "skill": "smithing",
+   "level": 97,
+   "xp": 225,
+   "ticks": 6,
+   "activity": "smithing rune kiteshield",
+   "output": "RUNE_KITESHIELD",
+   "inputs": {
+    "RUNITE_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-rune-platelegs": {
+   "skill": "smithing",
+   "level": 99,
+   "xp": 225,
+   "ticks": 6,
+   "activity": "smithing rune platelegs",
+   "output": "RUNE_PLATELEGS",
+   "inputs": {
+    "RUNITE_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "native-smith-rune-platebody": {
+   "skill": "smithing",
+   "level": 99,
+   "xp": 375,
+   "ticks": 6,
+   "activity": "smithing rune platebody",
+   "output": "RUNE_PLATEBODY",
+   "inputs": {
+    "RUNITE_BAR": 5
+   },
+   "tools": [
+    "HAMMER"
+   ]
+  },
+  "money-dwarven-iron": {
+   "skill": "mining",
+   "level": 15,
+   "xp": 35,
+   "ticks": 15,
+   "activity": "mining iron at the Dwarven Mine",
+   "requires": {
+    "defence": 20,
+    "hitpoints": 28
+   },
+   "output": "IRON_ORE",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": []
+  },
+  "money-dwarven-coal": {
+   "skill": "mining",
+   "level": 30,
+   "xp": 50,
+   "ticks": 29,
+   "activity": "mining coal at the Dwarven Mine",
+   "requires": {
+    "defence": 20,
+    "hitpoints": 28
+   },
+   "output": "COAL",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": []
+  },
+  "money-dwarven-gold": {
+   "skill": "mining",
+   "level": 40,
+   "xp": 65,
+   "ticks": 34,
+   "activity": "mining gold at the Dwarven Mine",
+   "requires": {
+    "defence": 20,
+    "hitpoints": 28
+   },
+   "output": "GOLD_ORE",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": []
+  },
+  "money-dwarven-adamantite": {
+   "skill": "mining",
+   "level": 70,
+   "xp": 95,
+   "ticks": 42,
+   "activity": "mining adamantite at the Dwarven Mine",
+   "requires": {
+    "defence": 20,
+    "hitpoints": 28
+   },
+   "output": "ADAMANTITE_ORE",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": []
+  },
+  "money-varrock-clay": {
+   "skill": "mining",
+   "level": 1,
+   "xp": 5,
+   "ticks": 15,
+   "activity": "mining clay at the Dwarven Mine at the Varrock south-west mine",
+   "output": "CLAY",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": []
+  },
+  "money-edgeville-yews": {
+   "skill": "woodcutting",
+   "level": 60,
+   "xp": 175,
+   "ticks": 42,
+   "activity": "chopping yew trees at Edgeville",
+   "output": "YEW_LOGS",
+   "inputs": {},
+   "tool": "BRONZE_AXE",
+   "tools": []
+  },
+  "money-musa-point-lobsters": {
+   "skill": "fishing",
+   "level": 40,
+   "xp": 90,
+   "ticks": 24,
+   "activity": "filling lobster pots at Musa Point",
+   "output": "RAW_LOBSTER",
+   "inputs": {},
+   "tool": "LOBSTER_POT",
+   "tools": []
+  },
+  "money-fossil-island-ash": {
+   "skill": "mining",
+   "level": 22,
+   "xp": 10,
+   "ticks": 35,
+   "activity": "mining volcanic ash",
+   "output": "VOLCANIC_ASH",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": [],
+   "quest": "bone_voyage"
+  },
+  "money-shilo-gem-rocks": {
+   "skill": "mining",
+   "level": 40,
+   "xp": 65,
+   "ticks": 35,
+   "activity": "mining gemstones",
+   "output": "UNCUT_OPAL",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": [],
+   "quest": "shilo_village"
+  },
+  "money-weiss-basalt": {
+   "skill": "mining",
+   "level": 72,
+   "xp": 5,
+   "ticks": 35,
+   "activity": "mining basalt",
+   "output": "BASALT",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": [],
+   "quest": "making_friends_with_my_arm"
+  },
+  "money-weiss-efh-salt": {
+   "skill": "mining",
+   "level": 72,
+   "xp": 5,
+   "ticks": 35,
+   "activity": "mining efh salt",
+   "output": "EFH_SALT",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": [],
+   "quest": "making_friends_with_my_arm"
+  },
+  "money-weiss-te-salt": {
+   "skill": "mining",
+   "level": 72,
+   "xp": 5,
+   "ticks": 35,
+   "activity": "mining te salt",
+   "output": "TE_SALT",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": [],
+   "quest": "making_friends_with_my_arm"
+  },
+  "money-weiss-urt-salt": {
+   "skill": "mining",
+   "level": 72,
+   "xp": 5,
+   "ticks": 35,
+   "activity": "mining urt salt",
+   "output": "URT_SALT",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": [],
+   "quest": "making_friends_with_my_arm"
+  },
+  "money-make-rccombo-air-water": {
+   "skill": "runecrafting",
+   "level": 6,
+   "xp": 8,
+   "ticks": 5,
+   "activity": "binding mist runes",
+   "output": "MIST_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1,
+    "WATER_RUNE": 1
+   },
+   "tools": [
+    "AIR_TALISMAN",
+    "WATER_TALISMAN"
+   ],
+   "makes": 1
+  },
+  "money-make-rccombo-earth-water": {
+   "skill": "runecrafting",
+   "level": 13,
+   "xp": 9.5,
+   "ticks": 5,
+   "activity": "binding mud runes",
+   "output": "MUD_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1,
+    "WATER_RUNE": 1
+   },
+   "tools": [
+    "EARTH_TALISMAN",
+    "WATER_TALISMAN"
+   ],
+   "makes": 1
+  },
+  "money-make-rccombo-fire-water": {
+   "skill": "runecrafting",
+   "level": 19,
+   "xp": 10,
+   "ticks": 5,
+   "activity": "binding steam runes",
+   "output": "STEAM_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1,
+    "WATER_RUNE": 1
+   },
+   "tools": [
+    "FIRE_TALISMAN",
+    "WATER_TALISMAN"
+   ],
+   "makes": 1
+  },
+  "money-make-cook-raw-karambwan": {
+   "skill": "cooking",
+   "level": 30,
+   "xp": 190,
+   "ticks": 4,
+   "activity": "making cooked karambwan",
+   "output": "COOKED_KARAMBWAN",
+   "inputs": {
+    "RAW_KARAMBWAN": 1
+   },
+   "tools": [],
+   "quest": "tai_bwo_wannai_trio",
+   "makes": 1
+  },
+  "money-make-cook-uncooked-pizza": {
+   "skill": "cooking",
+   "level": 35,
+   "xp": 143,
+   "ticks": 4,
+   "activity": "making plain pizza",
+   "output": "PLAIN_PIZZA",
+   "inputs": {
+    "UNCOOKED_PIZZA": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-cook-raw-yellowfin": {
+   "skill": "cooking",
+   "level": 79,
+   "xp": 200,
+   "ticks": 4,
+   "activity": "making yellowfin",
+   "output": "YELLOWFIN",
+   "inputs": {
+    "RAW_YELLOWFIN": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-cook-raw-dark-crab": {
+   "skill": "cooking",
+   "level": 90,
+   "xp": 215,
+   "ticks": 4,
+   "activity": "making dark crab",
+   "output": "DARK_CRAB",
+   "inputs": {
+    "RAW_DARK_CRAB": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-cook-raw-marlin": {
+   "skill": "cooking",
+   "level": 91,
+   "xp": 225,
+   "ticks": 4,
+   "activity": "making marlin",
+   "output": "MARLIN",
+   "inputs": {
+    "RAW_MARLIN": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-cook-raw-sunlight-antelope": {
+   "skill": "cooking",
+   "level": 68,
+   "xp": 175,
+   "ticks": 4,
+   "activity": "making cooked sunlight antelope",
+   "output": "COOKED_SUNLIGHT_ANTELOPE",
+   "inputs": {
+    "RAW_SUNLIGHT_ANTELOPE": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-cook-raw-moonlight-antelope": {
+   "skill": "cooking",
+   "level": 92,
+   "xp": 220,
+   "ticks": 4,
+   "activity": "making cooked moonlight antelope",
+   "output": "COOKED_MOONLIGHT_ANTELOPE",
+   "inputs": {
+    "RAW_MOONLIGHT_ANTELOPE": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-cook-potato": {
+   "skill": "cooking",
+   "level": 7,
+   "xp": 15,
+   "ticks": 4,
+   "activity": "making baked potato",
+   "output": "BAKED_POTATO",
+   "inputs": {
+    "POTATO": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-mixfood-anchovy-pizza": {
+   "skill": "cooking",
+   "level": 55,
+   "xp": 39,
+   "ticks": 5,
+   "activity": "making anchovy pizza",
+   "output": "ANCHOVY_PIZZA",
+   "inputs": {
+    "ANCHOVIES": 1,
+    "PLAIN_PIZZA": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-mixfood-pineapple-pizza": {
+   "skill": "cooking",
+   "level": 65,
+   "xp": 45,
+   "ticks": 5,
+   "activity": "making pineapple pizza",
+   "output": "PINEAPPLE_PIZZA",
+   "inputs": {
+    "PINEAPPLE_RING": 1,
+    "PLAIN_PIZZA": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-fletch-ogre-arrow-shaft": {
+   "skill": "fletching",
+   "level": 5,
+   "xp": 6.4,
+   "ticks": 3,
+   "activity": "making ogre arrow shaft",
+   "output": "OGRE_ARROW_SHAFT",
+   "inputs": {
+    "ACHEY_TREE_LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ],
+   "quest": "big_chompy_bird_hunting",
+   "makes": 2
+  },
+  "money-make-fletch-unstrung-comp-bow": {
+   "skill": "fletching",
+   "level": 30,
+   "xp": 45,
+   "ticks": 3,
+   "activity": "making unstrung comp bow",
+   "output": "UNSTRUNG_COMP_BOW",
+   "inputs": {
+    "ACHEY_TREE_LOGS": 1,
+    "WOLF_BONES": 1
+   },
+   "tools": [
+    "KNIFE"
+   ],
+   "quest": "zogre_flesh_eaters",
+   "makes": 1
+  },
+  "money-make-fletch-broad-bolts": {
+   "skill": "fletching",
+   "level": 55,
+   "xp": 30,
+   "ticks": 2,
+   "activity": "making broad bolts",
+   "output": "BROAD_BOLTS",
+   "inputs": {
+    "UNFINISHED_BROAD_BOLTS": 10,
+    "FEATHER": 10
+   },
+   "tools": [],
+   "makes": 10
+  },
+  "money-make-fletch-ruby-bolts": {
+   "skill": "fletching",
+   "level": 63,
+   "xp": 63,
+   "ticks": 2,
+   "activity": "making ruby bolts",
+   "output": "RUBY_BOLTS",
+   "inputs": {
+    "ADAMANT_BOLTS": 10,
+    "RUBY_BOLT_TIPS": 10
+   },
+   "tools": [],
+   "makes": 10
+  },
+  "money-make-fletch-diamond-bolts": {
+   "skill": "fletching",
+   "level": 65,
+   "xp": 70,
+   "ticks": 2,
+   "activity": "making diamond bolts",
+   "output": "DIAMOND_BOLTS",
+   "inputs": {
+    "ADAMANT_BOLTS": 10,
+    "DIAMOND_BOLT_TIPS": 10
+   },
+   "tools": [],
+   "makes": 10
+  },
+  "money-make-fletch-amethyst-broad-bolts": {
+   "skill": "fletching",
+   "level": 76,
+   "xp": 106,
+   "ticks": 2,
+   "activity": "making amethyst broad bolts",
+   "output": "AMETHYST_BROAD_BOLTS",
+   "inputs": {
+    "BROAD_BOLTS": 10,
+    "AMETHYST_BOLT_TIPS": 10
+   },
+   "tools": [],
+   "makes": 10
+  },
+  "money-make-fletch-dragonstone-dragon-bolts": {
+   "skill": "fletching",
+   "level": 84,
+   "xp": 82,
+   "ticks": 2,
+   "activity": "making dragonstone dragon bolts",
+   "output": "DRAGONSTONE_DRAGON_BOLTS",
+   "inputs": {
+    "DRAGON_BOLTS_2": 10,
+    "DRAGONSTONE_BOLT_TIPS": 10
+   },
+   "tools": [],
+   "makes": 10
+  },
+  "money-make-fletch-ruby-bolt-tips": {
+   "skill": "fletching",
+   "level": 63,
+   "xp": 6.3,
+   "ticks": 5,
+   "activity": "making ruby bolt tips",
+   "output": "RUBY_BOLT_TIPS",
+   "inputs": {
+    "RUBY": 1
+   },
+   "tools": [
+    "CHISEL"
+   ],
+   "makes": 12
+  },
+  "money-make-fletch-diamond-bolt-tips": {
+   "skill": "fletching",
+   "level": 65,
+   "xp": 7,
+   "ticks": 5,
+   "activity": "making diamond bolt tips",
+   "output": "DIAMOND_BOLT_TIPS",
+   "inputs": {
+    "DIAMOND": 1
+   },
+   "tools": [
+    "CHISEL"
+   ],
+   "makes": 12
+  },
+  "money-make-fletch-sunlight-antler-bolts": {
+   "skill": "fletching",
+   "level": 62,
+   "xp": 10,
+   "ticks": 3,
+   "activity": "making sunlight antler bolts",
+   "output": "SUNLIGHT_ANTLER_BOLTS",
+   "inputs": {
+    "SUNLIGHT_ANTELOPE_ANTLER": 1
+   },
+   "tools": [
+    "CHISEL"
+   ],
+   "makes": 12
+  },
+  "money-make-fletch-moonlight-antler-bolts": {
+   "skill": "fletching",
+   "level": 72,
+   "xp": 12.1,
+   "ticks": 3,
+   "activity": "making moonlight antler bolts",
+   "output": "MOONLIGHT_ANTLER_BOLTS",
+   "inputs": {
+    "MOONLIGHT_ANTELOPE_ANTLER": 1
+   },
+   "tools": [
+    "CHISEL"
+   ],
+   "makes": 12
+  },
+  "money-make-fletch-flighted-ogre-arrow": {
+   "skill": "fletching",
+   "level": 5,
+   "xp": 5.4,
+   "ticks": 2,
+   "activity": "making flighted ogre arrow",
+   "output": "FLIGHTED_OGRE_ARROW",
+   "inputs": {
+    "OGRE_ARROW_SHAFT": 6,
+    "FEATHER": 24
+   },
+   "tools": [],
+   "quest": "big_chompy_bird_hunting",
+   "makes": 6
+  },
+  "money-make-fletch-adamant-brutal": {
+   "skill": "fletching",
+   "level": 62,
+   "xp": 61.2,
+   "ticks": 2,
+   "activity": "making adamant brutal",
+   "output": "ADAMANT_BRUTAL",
+   "inputs": {
+    "FLIGHTED_OGRE_ARROW": 6,
+    "ADAMANTITE_NAILS": 6
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "quest": "zogre_flesh_eaters",
+   "makes": 6
+  },
+  "money-make-craft-amethyst-bolt-tips": {
+   "skill": "crafting",
+   "level": 83,
+   "xp": 60,
+   "ticks": 5,
+   "activity": "making amethyst bolt tips",
+   "output": "AMETHYST_BOLT_TIPS",
+   "inputs": {
+    "AMETHYST": 1
+   },
+   "tools": [
+    "CHISEL"
+   ],
+   "makes": 15
+  },
+  "money-make-craft-amethyst-arrowtips": {
+   "skill": "crafting",
+   "level": 85,
+   "xp": 60,
+   "ticks": 5,
+   "activity": "making amethyst arrowtips",
+   "output": "AMETHYST_ARROWTIPS",
+   "inputs": {
+    "AMETHYST": 1
+   },
+   "tools": [
+    "CHISEL"
+   ],
+   "makes": 15
+  },
+  "money-make-craft-dragonstone-ring": {
+   "skill": "crafting",
+   "level": 55,
+   "xp": 100,
+   "ticks": 5,
+   "activity": "making dragonstone ring",
+   "output": "DRAGONSTONE_RING",
+   "inputs": {
+    "GOLD_BAR": 1,
+    "DRAGONSTONE": 1
+   },
+   "tools": [
+    "RING_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-dragon-necklace": {
+   "skill": "crafting",
+   "level": 72,
+   "xp": 105,
+   "ticks": 5,
+   "activity": "making dragon necklace",
+   "output": "DRAGON_NECKLACE",
+   "inputs": {
+    "GOLD_BAR": 1,
+    "DRAGONSTONE": 1
+   },
+   "tools": [
+    "NECKLACE_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-dragonstone-amulet-u": {
+   "skill": "crafting",
+   "level": 80,
+   "xp": 150,
+   "ticks": 5,
+   "activity": "making dragonstone amulet u",
+   "output": "DRAGONSTONE_AMULET_U_",
+   "inputs": {
+    "GOLD_BAR": 1,
+    "DRAGONSTONE": 1
+   },
+   "tools": [
+    "AMULET_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-gold-bracelet-2": {
+   "skill": "crafting",
+   "level": 7,
+   "xp": 25,
+   "ticks": 5,
+   "activity": "making gold bracelet 2",
+   "output": "GOLD_BRACELET_2",
+   "inputs": {
+    "GOLD_BAR": 1
+   },
+   "tools": [
+    "BRACELET_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-sapphire-bracelet-2": {
+   "skill": "crafting",
+   "level": 23,
+   "xp": 60,
+   "ticks": 5,
+   "activity": "making sapphire bracelet 2",
+   "output": "SAPPHIRE_BRACELET_2",
+   "inputs": {
+    "GOLD_BAR": 1,
+    "SAPPHIRE": 1
+   },
+   "tools": [
+    "BRACELET_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-dragonstone-bracelet": {
+   "skill": "crafting",
+   "level": 74,
+   "xp": 110,
+   "ticks": 5,
+   "activity": "making dragonstone bracelet",
+   "output": "DRAGONSTONE_BRACELET",
+   "inputs": {
+    "GOLD_BAR": 1,
+    "DRAGONSTONE": 1
+   },
+   "tools": [
+    "BRACELET_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-opal-ring": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 10,
+   "ticks": 5,
+   "activity": "making opal ring",
+   "output": "OPAL_RING",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "OPAL": 1
+   },
+   "tools": [
+    "RING_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-jade-ring": {
+   "skill": "crafting",
+   "level": 13,
+   "xp": 32,
+   "ticks": 5,
+   "activity": "making jade ring",
+   "output": "JADE_RING",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "JADE": 1
+   },
+   "tools": [
+    "RING_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-topaz-ring": {
+   "skill": "crafting",
+   "level": 16,
+   "xp": 35,
+   "ticks": 5,
+   "activity": "making topaz ring",
+   "output": "TOPAZ_RING",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "RED_TOPAZ": 1
+   },
+   "tools": [
+    "RING_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-opal-necklace": {
+   "skill": "crafting",
+   "level": 16,
+   "xp": 35,
+   "ticks": 5,
+   "activity": "making opal necklace",
+   "output": "OPAL_NECKLACE",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "OPAL": 1
+   },
+   "tools": [
+    "NECKLACE_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-jade-necklace": {
+   "skill": "crafting",
+   "level": 25,
+   "xp": 54,
+   "ticks": 5,
+   "activity": "making jade necklace",
+   "output": "JADE_NECKLACE",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "JADE": 1
+   },
+   "tools": [
+    "NECKLACE_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-topaz-necklace": {
+   "skill": "crafting",
+   "level": 32,
+   "xp": 70,
+   "ticks": 5,
+   "activity": "making topaz necklace",
+   "output": "TOPAZ_NECKLACE",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "RED_TOPAZ": 1
+   },
+   "tools": [
+    "NECKLACE_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-opal-amulet-u": {
+   "skill": "crafting",
+   "level": 27,
+   "xp": 55,
+   "ticks": 5,
+   "activity": "making opal amulet u",
+   "output": "OPAL_AMULET_U_",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "OPAL": 1
+   },
+   "tools": [
+    "AMULET_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-jade-amulet-u": {
+   "skill": "crafting",
+   "level": 34,
+   "xp": 70,
+   "ticks": 5,
+   "activity": "making jade amulet u",
+   "output": "JADE_AMULET_U_",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "JADE": 1
+   },
+   "tools": [
+    "AMULET_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-topaz-amulet-u": {
+   "skill": "crafting",
+   "level": 45,
+   "xp": 80,
+   "ticks": 5,
+   "activity": "making topaz amulet u",
+   "output": "TOPAZ_AMULET_U_",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "RED_TOPAZ": 1
+   },
+   "tools": [
+    "AMULET_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-opal-bracelet": {
+   "skill": "crafting",
+   "level": 22,
+   "xp": 45,
+   "ticks": 5,
+   "activity": "making opal bracelet",
+   "output": "OPAL_BRACELET",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "OPAL": 1
+   },
+   "tools": [
+    "BRACELET_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-jade-bracelet": {
+   "skill": "crafting",
+   "level": 29,
+   "xp": 60,
+   "ticks": 5,
+   "activity": "making jade bracelet",
+   "output": "JADE_BRACELET",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "JADE": 1
+   },
+   "tools": [
+    "BRACELET_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-topaz-bracelet": {
+   "skill": "crafting",
+   "level": 38,
+   "xp": 75,
+   "ticks": 5,
+   "activity": "making topaz bracelet",
+   "output": "TOPAZ_BRACELET",
+   "inputs": {
+    "SILVER_BAR": 1,
+    "RED_TOPAZ": 1
+   },
+   "tools": [
+    "BRACELET_MOULD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-gold-amulet": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 4,
+   "ticks": 5,
+   "activity": "making gold amulet",
+   "output": "GOLD_AMULET",
+   "inputs": {
+    "GOLD_AMULET_U_": 1,
+    "BALL_OF_WOOL": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-sapphire-amulet": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 4,
+   "ticks": 5,
+   "activity": "making sapphire amulet",
+   "output": "SAPPHIRE_AMULET",
+   "inputs": {
+    "SAPPHIRE_AMULET_U_": 1,
+    "BALL_OF_WOOL": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-emerald-amulet": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 4,
+   "ticks": 5,
+   "activity": "making emerald amulet",
+   "output": "EMERALD_AMULET",
+   "inputs": {
+    "EMERALD_AMULET_U_": 1,
+    "BALL_OF_WOOL": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-ruby-amulet": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 4,
+   "ticks": 5,
+   "activity": "making ruby amulet",
+   "output": "RUBY_AMULET",
+   "inputs": {
+    "RUBY_AMULET_U_": 1,
+    "BALL_OF_WOOL": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-diamond-amulet": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 4,
+   "ticks": 5,
+   "activity": "making diamond amulet",
+   "output": "DIAMOND_AMULET",
+   "inputs": {
+    "DIAMOND_AMULET_U_": 1,
+    "BALL_OF_WOOL": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-dragonstone-amulet": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 4,
+   "ticks": 5,
+   "activity": "making dragonstone amulet",
+   "output": "DRAGONSTONE_AMULET",
+   "inputs": {
+    "DRAGONSTONE_AMULET_U_": 1,
+    "BALL_OF_WOOL": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-opal-amulet": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 4,
+   "ticks": 5,
+   "activity": "making opal amulet",
+   "output": "OPAL_AMULET",
+   "inputs": {
+    "OPAL_AMULET_U_": 1,
+    "BALL_OF_WOOL": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-jade-amulet": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 4,
+   "ticks": 5,
+   "activity": "making jade amulet",
+   "output": "JADE_AMULET",
+   "inputs": {
+    "JADE_AMULET_U_": 1,
+    "BALL_OF_WOOL": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-topaz-amulet": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 4,
+   "ticks": 5,
+   "activity": "making topaz amulet",
+   "output": "TOPAZ_AMULET",
+   "inputs": {
+    "TOPAZ_AMULET_U_": 1,
+    "BALL_OF_WOOL": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-enchant-sapphire-ring": {
+   "skill": "magic",
+   "level": 7,
+   "xp": 17.5,
+   "ticks": 7,
+   "activity": "enchanting sapphire ring",
+   "output": "RING_OF_RECOIL",
+   "inputs": {
+    "SAPPHIRE_RING": 1,
+    "COSMIC_RUNE": 1,
+    "WATER_RUNE": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-enchant-jade-amulet": {
+   "skill": "magic",
+   "level": 27,
+   "xp": 37,
+   "ticks": 7,
+   "activity": "enchanting jade amulet",
+   "output": "AMULET_OF_CHEMISTRY",
+   "inputs": {
+    "JADE_AMULET": 1,
+    "COSMIC_RUNE": 1,
+    "AIR_RUNE": 3
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-enchant-topaz-amulet": {
+   "skill": "magic",
+   "level": 49,
+   "xp": 59,
+   "ticks": 7,
+   "activity": "enchanting topaz amulet",
+   "output": "BURNING_AMULET_5_",
+   "inputs": {
+    "TOPAZ_AMULET": 1,
+    "COSMIC_RUNE": 1,
+    "FIRE_RUNE": 5
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-enchant-topaz-ring": {
+   "skill": "magic",
+   "level": 49,
+   "xp": 59,
+   "ticks": 7,
+   "activity": "enchanting topaz ring",
+   "output": "EFARITAYS_AID",
+   "inputs": {
+    "TOPAZ_RING": 1,
+    "COSMIC_RUNE": 1,
+    "FIRE_RUNE": 5
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-enchant-topaz-necklace": {
+   "skill": "magic",
+   "level": 49,
+   "xp": 59,
+   "ticks": 7,
+   "activity": "enchanting topaz necklace",
+   "output": "NECKLACE_OF_FAITH",
+   "inputs": {
+    "TOPAZ_NECKLACE": 1,
+    "COSMIC_RUNE": 1,
+    "FIRE_RUNE": 5
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-enchant-topaz-bracelet": {
+   "skill": "magic",
+   "level": 49,
+   "xp": 59,
+   "ticks": 7,
+   "activity": "enchanting topaz bracelet",
+   "output": "BRACELET_OF_SLAUGHTER",
+   "inputs": {
+    "TOPAZ_BRACELET": 1,
+    "COSMIC_RUNE": 1,
+    "FIRE_RUNE": 5
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-enchant-diamond-necklace": {
+   "skill": "magic",
+   "level": 57,
+   "xp": 67,
+   "ticks": 7,
+   "activity": "enchanting diamond necklace",
+   "output": "PHOENIX_NECKLACE",
+   "inputs": {
+    "DIAMOND_NECKLACE": 1,
+    "COSMIC_RUNE": 1,
+    "EARTH_RUNE": 10
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-enchant-dragonstone-amulet": {
+   "skill": "magic",
+   "level": 68,
+   "xp": 78,
+   "ticks": 7,
+   "activity": "enchanting dragonstone amulet",
+   "output": "AMULET_OF_GLORY",
+   "inputs": {
+    "DRAGONSTONE_AMULET": 1,
+    "COSMIC_RUNE": 1,
+    "WATER_RUNE": 15,
+    "EARTH_RUNE": 15
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-enchant-dragonstone-ring": {
+   "skill": "magic",
+   "level": 68,
+   "xp": 78,
+   "ticks": 7,
+   "activity": "enchanting dragonstone ring",
+   "output": "RING_OF_WEALTH",
+   "inputs": {
+    "DRAGONSTONE_RING": 1,
+    "COSMIC_RUNE": 1,
+    "WATER_RUNE": 15,
+    "EARTH_RUNE": 15
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-enchant-dragon-necklace": {
+   "skill": "magic",
+   "level": 68,
+   "xp": 78,
+   "ticks": 7,
+   "activity": "enchanting dragon necklace",
+   "output": "SKILLS_NECKLACE",
+   "inputs": {
+    "DRAGON_NECKLACE": 1,
+    "COSMIC_RUNE": 1,
+    "WATER_RUNE": 15,
+    "EARTH_RUNE": 15
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-enchant-dragonstone-bracelet": {
+   "skill": "magic",
+   "level": 68,
+   "xp": 78,
+   "ticks": 7,
+   "activity": "enchanting dragonstone bracelet",
+   "output": "COMBAT_BRACELET",
+   "inputs": {
+    "DRAGONSTONE_BRACELET": 1,
+    "COSMIC_RUNE": 1,
+    "WATER_RUNE": 15,
+    "EARTH_RUNE": 15
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-drift-net": {
+   "skill": "crafting",
+   "level": 26,
+   "xp": 55,
+   "ticks": 5,
+   "activity": "weaving drift net",
+   "output": "DRIFT_NET",
+   "inputs": {
+    "JUTE_FIBRE": 2
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-bolt-of-canvas": {
+   "skill": "crafting",
+   "level": 39,
+   "xp": 75,
+   "ticks": 5,
+   "activity": "weaving bolt of canvas",
+   "output": "BOLT_OF_CANVAS",
+   "inputs": {
+    "HEMP_YARN": 2
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-clean-grimy-toadflax": {
+   "skill": "herblore",
+   "level": 30,
+   "xp": 8,
+   "ticks": 5,
+   "activity": "making toadflax",
+   "output": "TOADFLAX",
+   "inputs": {
+    "GRIMY_TOADFLAX": 1
+   },
+   "tools": [],
+   "quest": "druidic_ritual",
+   "makes": 1
+  },
+  "money-make-clean-grimy-snapdragon": {
+   "skill": "herblore",
+   "level": 59,
+   "xp": 11.8,
+   "ticks": 5,
+   "activity": "making snapdragon",
+   "output": "SNAPDRAGON",
+   "inputs": {
+    "GRIMY_SNAPDRAGON": 1
+   },
+   "tools": [],
+   "quest": "druidic_ritual",
+   "makes": 1
+  },
+  "money-make-clean-grimy-torstol": {
+   "skill": "herblore",
+   "level": 75,
+   "xp": 15,
+   "ticks": 5,
+   "activity": "making torstol",
+   "output": "TORSTOL",
+   "inputs": {
+    "GRIMY_TORSTOL": 1
+   },
+   "tools": [],
+   "quest": "druidic_ritual",
+   "makes": 1
+  },
+  "money-make-mix-divine-super-attack-potion-4": {
+   "skill": "herblore",
+   "level": 70,
+   "xp": 2,
+   "ticks": 5,
+   "activity": "making divine super attack potion 4",
+   "output": "DIVINE_SUPER_ATTACK_POTION_4_",
+   "inputs": {
+    "SUPER_ATTACK_4_": 1,
+    "CRYSTAL_DUST": 4
+   },
+   "tools": [],
+   "quest": "song_of_the_elves",
+   "makes": 1
+  },
+  "money-make-mix-divine-super-defence-potion-4": {
+   "skill": "herblore",
+   "level": 70,
+   "xp": 2,
+   "ticks": 5,
+   "activity": "making divine super defence potion 4",
+   "output": "DIVINE_SUPER_DEFENCE_POTION_4_",
+   "inputs": {
+    "SUPER_DEFENCE_4_": 1,
+    "CRYSTAL_DUST": 4
+   },
+   "tools": [],
+   "quest": "song_of_the_elves",
+   "makes": 1
+  },
+  "money-make-mix-divine-super-strength-potion-4": {
+   "skill": "herblore",
+   "level": 70,
+   "xp": 2,
+   "ticks": 5,
+   "activity": "making divine super strength potion 4",
+   "output": "DIVINE_SUPER_STRENGTH_POTION_4_",
+   "inputs": {
+    "SUPER_STRENGTH_4_": 1,
+    "CRYSTAL_DUST": 4
+   },
+   "tools": [],
+   "quest": "song_of_the_elves",
+   "makes": 1
+  },
+  "money-make-mix-divine-ranging-potion-4": {
+   "skill": "herblore",
+   "level": 74,
+   "xp": 2,
+   "ticks": 5,
+   "activity": "making divine ranging potion 4",
+   "output": "DIVINE_RANGING_POTION_4_",
+   "inputs": {
+    "RANGING_POTION_4_": 1,
+    "CRYSTAL_DUST": 4
+   },
+   "tools": [],
+   "quest": "song_of_the_elves",
+   "makes": 1
+  },
+  "money-make-mix-divine-magic-potion-4": {
+   "skill": "herblore",
+   "level": 78,
+   "xp": 2,
+   "ticks": 5,
+   "activity": "making divine magic potion 4",
+   "output": "DIVINE_MAGIC_POTION_4_",
+   "inputs": {
+    "MAGIC_POTION_4_": 1,
+    "CRYSTAL_DUST": 4
+   },
+   "tools": [],
+   "quest": "song_of_the_elves",
+   "makes": 1
+  },
+  "money-make-mix-weapon-poison-plus-plus": {
+   "skill": "herblore",
+   "level": 82,
+   "xp": 190,
+   "ticks": 5,
+   "activity": "making weapon poison plus plus",
+   "output": "WEAPON_POISON_PLUS_PLUS_",
+   "inputs": {
+    "WEAPON_POISON_UNF_": 1,
+    "POISON_IVY_BERRIES": 1
+   },
+   "tools": [],
+   "quest": "druidic_ritual",
+   "makes": 1
+  },
+  "money-make-mix-divine-bastion-potion-4": {
+   "skill": "herblore",
+   "level": 86,
+   "xp": 2,
+   "ticks": 5,
+   "activity": "making divine bastion potion 4",
+   "output": "DIVINE_BASTION_POTION_4_",
+   "inputs": {
+    "BASTION_POTION_4_": 1,
+    "CRYSTAL_DUST": 4
+   },
+   "tools": [],
+   "quest": "song_of_the_elves",
+   "makes": 1
+  },
+  "money-make-mix-divine-battlemage-potion-4": {
+   "skill": "herblore",
+   "level": 86,
+   "xp": 2,
+   "ticks": 5,
+   "activity": "making divine battlemage potion 4",
+   "output": "DIVINE_BATTLEMAGE_POTION_4_",
+   "inputs": {
+    "BATTLEMAGE_POTION_4_": 1,
+    "CRYSTAL_DUST": 4
+   },
+   "tools": [],
+   "quest": "song_of_the_elves",
+   "makes": 1
+  },
+  "money-make-mix-super-combat-potion-4": {
+   "skill": "herblore",
+   "level": 90,
+   "xp": 150,
+   "ticks": 5,
+   "activity": "making super combat potion 4",
+   "output": "SUPER_COMBAT_POTION_4_",
+   "inputs": {
+    "SUPER_ATTACK_4_": 1,
+    "SUPER_DEFENCE_4_": 1,
+    "SUPER_STRENGTH_4_": 1,
+    "TORSTOL": 1
+   },
+   "tools": [],
+   "quest": "druidic_ritual",
+   "makes": 1
+  },
+  "money-make-mix-divine-super-combat-potion-4": {
+   "skill": "herblore",
+   "level": 97,
+   "xp": 2,
+   "ticks": 5,
+   "activity": "making divine super combat potion 4",
+   "output": "DIVINE_SUPER_COMBAT_POTION_4_",
+   "inputs": {
+    "SUPER_COMBAT_POTION_4_": 1,
+    "CRYSTAL_DUST": 4
+   },
+   "tools": [],
+   "quest": "song_of_the_elves",
+   "makes": 1
+  },
+  "money-make-cannonball-steel-cannonball": {
+   "skill": "smithing",
+   "level": 35,
+   "xp": 25.6,
+   "ticks": 10,
+   "activity": "making steel cannonball",
+   "output": "STEEL_CANNONBALL",
+   "inputs": {
+    "STEEL_BAR": 1
+   },
+   "tools": [
+    "AMMO_MOULD"
+   ],
+   "quest": "dwarf_cannon",
+   "makes": 4
+  },
+  "money-make-cannonball-adamant-cannonball": {
+   "skill": "smithing",
+   "level": 75,
+   "xp": 42.4,
+   "ticks": 10,
+   "activity": "making adamant cannonball",
+   "output": "ADAMANT_CANNONBALL",
+   "inputs": {
+    "ADAMANTITE_BAR": 1
+   },
+   "tools": [
+    "AMMO_MOULD"
+   ],
+   "quest": "dwarf_cannon",
+   "makes": 4
+  },
+  "money-mining-iron-and-superheating-iron-bars": {
+   "skill": "magic",
+   "level": 43,
+   "xp": 53,
+   "ticks": 3,
+   "activity": "making iron bar",
+   "requires": {
+    "smithing": 15
+   },
+   "output": "IRON_BAR",
+   "inputs": {
+    "IRON_ORE": 1,
+    "NATURE_RUNE": 1,
+    "FIRE_RUNE": 4
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-mining-coal-and-superheating-mithril-bars": {
+   "skill": "magic",
+   "level": 43,
+   "xp": 53,
+   "ticks": 3,
+   "activity": "making mithril bar",
+   "requires": {
+    "smithing": 50
+   },
+   "output": "MITHRIL_BAR",
+   "inputs": {
+    "MITHRIL_ORE": 1,
+    "COAL": 4,
+    "NATURE_RUNE": 1,
+    "FIRE_RUNE": 4
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-smelting-adamantite-bars-superheat-item": {
+   "skill": "magic",
+   "level": 43,
+   "xp": 53,
+   "ticks": 3,
+   "activity": "making adamantite bar",
+   "requires": {
+    "smithing": 70
+   },
+   "output": "ADAMANTITE_BAR",
+   "inputs": {
+    "ADAMANTITE_ORE": 1,
+    "COAL": 6,
+    "NATURE_RUNE": 1,
+    "FIRE_RUNE": 4
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-smelting-runite-bars-superheat-item": {
+   "skill": "magic",
+   "level": 43,
+   "xp": 53,
+   "ticks": 3,
+   "activity": "making runite bar",
+   "requires": {
+    "smithing": 85
+   },
+   "output": "RUNITE_BAR",
+   "inputs": {
+    "RUNITE_ORE": 1,
+    "COAL": 8,
+    "NATURE_RUNE": 1,
+    "FIRE_RUNE": 4
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-smith-bronze-dart-tip": {
+   "skill": "smithing",
+   "level": 4,
+   "xp": 12.5,
+   "ticks": 5,
+   "activity": "making bronze dart tip",
+   "output": "BRONZE_DART_TIP",
+   "inputs": {
+    "BRONZE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "quest": "the_tourist_trap",
+   "makes": 10
+  },
+  "money-make-smith-iron-dart-tip": {
+   "skill": "smithing",
+   "level": 19,
+   "xp": 25,
+   "ticks": 5,
+   "activity": "making iron dart tip",
+   "output": "IRON_DART_TIP",
+   "inputs": {
+    "IRON_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "quest": "the_tourist_trap",
+   "makes": 10
+  },
+  "money-make-smith-steel-dart-tip": {
+   "skill": "smithing",
+   "level": 34,
+   "xp": 37.5,
+   "ticks": 5,
+   "activity": "making steel dart tip",
+   "output": "STEEL_DART_TIP",
+   "inputs": {
+    "STEEL_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "quest": "the_tourist_trap",
+   "makes": 10
+  },
+  "money-make-smith-mithril-dart-tip": {
+   "skill": "smithing",
+   "level": 54,
+   "xp": 50,
+   "ticks": 5,
+   "activity": "making mithril dart tip",
+   "output": "MITHRIL_DART_TIP",
+   "inputs": {
+    "MITHRIL_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "quest": "the_tourist_trap",
+   "makes": 10
+  },
+  "money-make-smith-adamant-dart-tip": {
+   "skill": "smithing",
+   "level": 74,
+   "xp": 62.5,
+   "ticks": 5,
+   "activity": "making adamant dart tip",
+   "output": "ADAMANT_DART_TIP",
+   "inputs": {
+    "ADAMANTITE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "quest": "the_tourist_trap",
+   "makes": 10
+  },
+  "money-make-smith-rune-dart-tip": {
+   "skill": "smithing",
+   "level": 89,
+   "xp": 75,
+   "ticks": 5,
+   "activity": "making rune dart tip",
+   "output": "RUNE_DART_TIP",
+   "inputs": {
+    "RUNITE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "quest": "the_tourist_trap",
+   "makes": 10
+  },
+  "money-make-smith-iron-knife": {
+   "skill": "smithing",
+   "level": 22,
+   "xp": 25,
+   "ticks": 5,
+   "activity": "making iron knife",
+   "output": "IRON_KNIFE",
+   "inputs": {
+    "IRON_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 5
+  },
+  "money-make-smith-mithril-bolts-unf": {
+   "skill": "smithing",
+   "level": 53,
+   "xp": 50,
+   "ticks": 5,
+   "activity": "making mithril bolts unf",
+   "output": "MITHRIL_BOLTS_UNF_",
+   "inputs": {
+    "MITHRIL_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 10
+  },
+  "money-make-smith-adamant-bolts-unf": {
+   "skill": "smithing",
+   "level": 73,
+   "xp": 62.5,
+   "ticks": 5,
+   "activity": "making adamant bolts unf",
+   "output": "ADAMANT_BOLTS_UNF_",
+   "inputs": {
+    "ADAMANTITE_BAR": 1
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 10
+  },
+  "money-make-smith-rune-plateskirt": {
+   "skill": "smithing",
+   "level": 99,
+   "xp": 225,
+   "ticks": 5,
+   "activity": "making rune plateskirt",
+   "output": "RUNE_PLATESKIRT",
+   "inputs": {
+    "RUNITE_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 1
+  },
+  "money-make-smith-rune-2h-sword": {
+   "skill": "smithing",
+   "level": 99,
+   "xp": 225,
+   "ticks": 5,
+   "activity": "making rune 2h sword",
+   "output": "RUNE_2H_SWORD",
+   "inputs": {
+    "RUNITE_BAR": 3
+   },
+   "tools": [
+    "HAMMER"
+   ],
+   "makes": 1
+  },
+  "money-gather-master-farmer-seeds": {
+   "skill": "thieving",
+   "level": 38,
+   "xp": 43,
+   "ticks": 12,
+   "activity": "pickpocketing master farmers for planting seeds",
+   "output": "JUTE_SEED",
+   "inputs": {},
+   "tools": []
+  },
+  "money-pocket-paladin": {
+   "skill": "thieving",
+   "level": 70,
+   "xp": 131.8,
+   "ticks": 15,
+   "activity": "pickpocketing paladin in East Ardougne",
+   "requires": {
+    "hitpoints": 17
+   },
+   "output": "COINS",
+   "inputs": {},
+   "tools": []
+  },
+  "money-pocket-elf-prifddinas": {
+   "skill": "thieving",
+   "level": 85,
+   "xp": 353.3,
+   "ticks": 15,
+   "activity": "pickpocketing elf in Prifddinas",
+   "requires": {
+    "hitpoints": 21
+   },
+   "output": "COINS",
+   "inputs": {},
+   "tools": [],
+   "quest": "song_of_the_elves"
+  },
+  "money-pocket-vyre": {
+   "skill": "thieving",
+   "level": 82,
+   "xp": 306.9,
+   "ticks": 15,
+   "activity": "pickpocketing vyre in Darkmeyer",
+   "requires": {
+    "hitpoints": 20
+   },
+   "output": "COINS",
+   "inputs": {},
+   "tools": [],
+   "quest": "sins_of_the_father"
+  },
+  "money-pocket-ham": {
+   "skill": "thieving",
+   "level": 15,
+   "xp": 22.2,
+   "ticks": 15,
+   "activity": "pickpocketing H.A.M. member in the H.A.M. hideout",
+   "requires": {
+    "hitpoints": 12
+   },
+   "output": "COINS",
+   "inputs": {},
+   "tools": []
+  },
+  "money-make-craft-green-dhide-vambraces": {
+   "skill": "crafting",
+   "level": 57,
+   "xp": 62,
+   "ticks": 5,
+   "activity": "making green dhide vambraces",
+   "output": "GREEN_DHIDE_VAMBRACES",
+   "inputs": {
+    "GREEN_DRAGON_LEATHER": 1
+   },
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-blue-dhide-vambraces": {
+   "skill": "crafting",
+   "level": 66,
+   "xp": 70,
+   "ticks": 5,
+   "activity": "making blue dhide vambraces",
+   "output": "BLUE_DHIDE_VAMBRACES",
+   "inputs": {
+    "BLUE_DRAGON_LEATHER": 1
+   },
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-red-dhide-vambraces": {
+   "skill": "crafting",
+   "level": 73,
+   "xp": 78,
+   "ticks": 5,
+   "activity": "making red dhide vambraces",
+   "output": "RED_DHIDE_VAMBRACES",
+   "inputs": {
+    "RED_DRAGON_LEATHER": 1
+   },
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "makes": 1
+  },
+  "money-make-craft-black-dhide-vambraces": {
+   "skill": "crafting",
+   "level": 79,
+   "xp": 86,
+   "ticks": 5,
+   "activity": "making black dhide vambraces",
+   "output": "BLACK_DHIDE_VAMBRACES",
+   "inputs": {
+    "BLACK_DRAGON_LEATHER": 1
+   },
+   "tools": [
+    "NEEDLE",
+    "THREAD"
+   ],
+   "makes": 1
+  },
+  "money-mine-limestone": {
+   "skill": "mining",
+   "level": 10,
+   "xp": 26.5,
+   "ticks": 22,
+   "activity": "mining limestone in Silvarea",
+   "output": "LIMESTONE",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": []
+  },
+  "money-make-mixfood-potato-with-butter": {
+   "skill": "cooking",
+   "level": 39,
+   "xp": 40,
+   "ticks": 5,
+   "activity": "making potato with butter",
+   "output": "POTATO_WITH_BUTTER",
+   "inputs": {
+    "BAKED_POTATO": 1,
+    "PAT_OF_NOT_GARLIC_BUTTER": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-mixfood-tuna-potato": {
+   "skill": "cooking",
+   "level": 68,
+   "xp": 10,
+   "ticks": 5,
+   "activity": "making tuna potato",
+   "output": "TUNA_POTATO",
+   "inputs": {
+    "TUNA_AND_CORN": 1,
+    "POTATO_WITH_BUTTER": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-cook-sweetcorn": {
+   "skill": "cooking",
+   "level": 28,
+   "xp": 104,
+   "ticks": 5,
+   "activity": "making cooked sweetcorn",
+   "output": "COOKED_SWEETCORN",
+   "inputs": {
+    "SWEETCORN": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-cook-uncooked-cake": {
+   "skill": "cooking",
+   "level": 40,
+   "xp": 180,
+   "ticks": 5,
+   "activity": "making cake",
+   "output": "CAKE",
+   "inputs": {
+    "UNCOOKED_CAKE": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-mix-sanfew-serum-4": {
+   "skill": "herblore",
+   "level": 65,
+   "xp": 72,
+   "ticks": 5,
+   "activity": "making sanfew serum 4",
+   "output": "SANFEW_SERUM_4_",
+   "inputs": {
+    "MIXTURE_STEP_2_4_": 1,
+    "NAIL_BEAST_NAILS": 1
+   },
+   "tools": [],
+   "quest": "zogre_flesh_eaters",
+   "makes": 1
+  },
+  "money-make-mix-mixture-step-1-4": {
+   "skill": "herblore",
+   "level": 65,
+   "xp": 57,
+   "ticks": 5,
+   "activity": "making mixture step 1 4",
+   "output": "MIXTURE_STEP_1_4_",
+   "inputs": {
+    "SUPER_RESTORE_4_": 1,
+    "UNICORN_HORN_DUST": 1
+   },
+   "tools": [],
+   "quest": "zogre_flesh_eaters",
+   "makes": 1
+  },
+  "money-make-mix-mixture-step-2-4": {
+   "skill": "herblore",
+   "level": 65,
+   "xp": 63,
+   "ticks": 5,
+   "activity": "making mixture step 2 4",
+   "output": "MIXTURE_STEP_2_4_",
+   "inputs": {
+    "MIXTURE_STEP_1_4_": 1,
+    "SNAKE_WEED": 1
+   },
+   "tools": [],
+   "quest": "zogre_flesh_eaters",
+   "makes": 1
+  },
+  "money-make-mix-armadyl-brew-3": {
+   "skill": "herblore",
+   "level": 89,
+   "xp": 205,
+   "ticks": 5,
+   "activity": "making armadyl brew 3",
+   "output": "ARMADYL_BREW_3_",
+   "inputs": {
+    "UMBRAL_POTION_UNF_": 1,
+    "RAINBOW_CRAB_PASTE": 1
+   },
+   "tools": [],
+   "quest": "druidic_ritual",
+   "makes": 1
+  },
+  "money-make-craft-water-battlestaff": {
+   "skill": "crafting",
+   "level": 54,
+   "xp": 100,
+   "ticks": 5,
+   "activity": "making water battlestaff",
+   "output": "WATER_BATTLESTAFF",
+   "inputs": {
+    "WATER_ORB": 1,
+    "BATTLESTAFF": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-earth-battlestaff": {
+   "skill": "crafting",
+   "level": 58,
+   "xp": 112.5,
+   "ticks": 5,
+   "activity": "making earth battlestaff",
+   "output": "EARTH_BATTLESTAFF",
+   "inputs": {
+    "EARTH_ORB": 1,
+    "BATTLESTAFF": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-fire-battlestaff": {
+   "skill": "crafting",
+   "level": 62,
+   "xp": 125,
+   "ticks": 5,
+   "activity": "making fire battlestaff",
+   "output": "FIRE_BATTLESTAFF",
+   "inputs": {
+    "FIRE_ORB": 1,
+    "BATTLESTAFF": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-make-craft-air-battlestaff": {
+   "skill": "crafting",
+   "level": 66,
+   "xp": 137.5,
+   "ticks": 5,
+   "activity": "making air battlestaff",
+   "output": "AIR_BATTLESTAFF",
+   "inputs": {
+    "AIR_ORB": 1,
+    "BATTLESTAFF": 1
+   },
+   "tools": [],
+   "makes": 1
+  },
+  "money-chop-rosewood": {
+   "skill": "woodcutting",
+   "level": 92,
+   "xp": 212.5,
+   "ticks": 60,
+   "activity": "chopping rosewood trees",
+   "requires": {
+    "sailing": 79
+   },
+   "output": "ROSEWOOD_LOGS",
+   "inputs": {},
+   "tool": "BRONZE_AXE",
+   "tools": []
+  },
+  "money-chop-camphor": {
+   "skill": "woodcutting",
+   "level": 66,
+   "xp": 143.5,
+   "ticks": 60,
+   "activity": "chopping camphor trees",
+   "requires": {
+    "sailing": 45
+   },
+   "output": "CAMPHOR_LOGS",
+   "inputs": {},
+   "tool": "BRONZE_AXE",
+   "tools": [],
+   "quest": "troubled_tortugans"
+  },
+  "money-pandemonium-lead": {
+   "skill": "mining",
+   "level": 25,
+   "xp": 40.5,
+   "ticks": 35,
+   "activity": "mining lead ore",
+   "requires": {
+    "sailing": 1
+   },
+   "output": "LEAD_ORE",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": [],
+   "quest": "pandemonium"
+  },
+  "money-deepfin-lead": {
+   "skill": "mining",
+   "level": 25,
+   "xp": 40.5,
+   "ticks": 35,
+   "activity": "mining lead ore",
+   "requires": {
+    "sailing": 67
+   },
+   "output": "LEAD_ORE",
+   "inputs": {},
+   "tool": "BRONZE_PICKAXE",
+   "tools": []
+  },
+  "money-hunt-chinchompa": {
+   "skill": "hunter",
+   "level": 53,
+   "xp": 198.4,
+   "ticks": 100,
+   "activity": "hunting chinchompa",
+   "output": "CHINCHOMPA_2",
+   "inputs": {},
+   "tools": [
+    "BOX_TRAP"
+   ],
+   "quest": "eagles_peak"
+  },
+  "money-hunt-snowy-knight": {
+   "skill": "hunter",
+   "level": 35,
+   "xp": 44,
+   "ticks": 100,
+   "activity": "hunting snowy knight",
+   "output": "SNOWY_KNIGHT",
+   "inputs": {
+    "BUTTERFLY_JAR": 1
+   },
+   "tools": [
+    "BUTTERFLY_NET"
+   ]
+  },
+  "money-hunt-pyre-fox": {
+   "skill": "hunter",
+   "level": 57,
+   "xp": 177.6,
+   "ticks": 100,
+   "activity": "hunting pyre fox",
+   "output": "RAW_PYRE_FOX",
+   "inputs": {
+    "LOGS": 1
+   },
+   "tools": [
+    "KNIFE"
+   ]
+  },
+  "money-hunt-sunlight-antelope": {
+   "skill": "hunter",
+   "level": 72,
+   "xp": 380,
+   "ticks": 100,
+   "activity": "hunting sunlight antelope",
+   "output": "RAW_SUNLIGHT_ANTELOPE",
+   "inputs": {
+    "LOGS": 1
+   },
+   "tools": [
+    "KNIFE",
+    "TEASING_STICK"
+   ]
+  },
+  "money-hunt-moonlight-antelope": {
+   "skill": "hunter",
+   "level": 91,
+   "xp": 450,
+   "ticks": 100,
+   "activity": "hunting moonlight antelope",
+   "output": "RAW_MOONLIGHT_ANTELOPE",
+   "inputs": {
+    "LOGS": 1
+   },
+   "tools": [
+    "KNIFE",
+    "TEASING_STICK"
+   ]
+  },
+  "money-holy-lake-karambwanji": {
+   "skill": "fishing",
+   "level": 5,
+   "xp": 5,
+   "ticks": 35,
+   "activity": "fishing for raw karambwanji",
+   "output": "RAW_KARAMBWANJI",
+   "inputs": {},
+   "tool": "SMALL_FISHING_NET",
+   "tools": [],
+   "quest": "tai_bwo_wannai_trio"
+  },
+  "money-karamja-karambwan": {
+   "skill": "fishing",
+   "level": 65,
+   "xp": 50,
+   "ticks": 35,
+   "activity": "fishing for raw karambwan",
+   "output": "RAW_KARAMBWAN",
+   "inputs": {
+    "RAW_KARAMBWANJI": 3
+   },
+   "tool": "KARAMBWAN_VESSEL",
+   "tools": [],
+   "quest": "tai_bwo_wannai_trio"
+  },
+  "money-zul-andra-eels": {
+   "skill": "fishing",
+   "level": 87,
+   "xp": 105,
+   "ticks": 35,
+   "activity": "fishing for sacred eel",
+   "output": "SACRED_EEL",
+   "inputs": {
+    "FISHING_BAIT": 1
+   },
+   "tool": "FISHING_ROD",
+   "tools": [],
+   "quest": "regicide"
+  },
+  "money-make-rc-blood": {
+   "skill": "runecrafting",
+   "level": 77,
+   "xp": 10.5,
+   "ticks": 5,
+   "activity": "binding blood runes",
+   "output": "BLOOD_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "tools": [
+    "BLOOD_TALISMAN"
+   ],
+   "quest": "sins_of_the_father",
+   "makes": 1
+  },
+  "money-make-rc-wrath": {
+   "skill": "runecrafting",
+   "level": 95,
+   "xp": 8,
+   "ticks": 5,
+   "activity": "binding wrath runes",
+   "output": "WRATH_RUNE",
+   "inputs": {
+    "PURE_ESSENCE": 1
+   },
+   "tools": [
+    "WRATH_TALISMAN"
+   ],
+   "quest": "dragon_slayer_ii",
+   "makes": 1
+  },
+  "money-kill-green-dragons": {
+   "skill": "attack",
+   "level": 60,
+   "xp": 300,
+   "hitpointsXp": 100,
+   "ticks": 60,
+   "activity": "killing green dragons for bones and hides",
+   "requires": {
+    "strength": 60,
+    "defence": 55,
+    "hitpoints": 60
+   },
+   "minCombat": 75,
+   "loot": {
+    "DRAGON_BONES": 1,
+    "GREEN_DRAGONHIDE": 1
+   },
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Green dragon"
+  },
+  "money-kill-blue-dragons": {
+   "skill": "attack",
+   "level": 65,
+   "xp": 430,
+   "hitpointsXp": 143,
+   "ticks": 72,
+   "activity": "killing blue dragons in Taverley Dungeon",
+   "requires": {
+    "strength": 65,
+    "defence": 60,
+    "hitpoints": 65,
+    "agility": 70
+   },
+   "minCombat": 85,
+   "loot": {
+    "DRAGON_BONES": 1,
+    "BLUE_DRAGONHIDE": 1
+   },
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Blue dragon"
+  },
+  "money-kill-cave-horrors": {
+   "skill": "attack",
+   "level": 60,
+   "xp": 220,
+   "hitpointsXp": 73,
+   "ticks": 45,
+   "activity": "killing cave horrors on Mos Le'Harmless",
+   "requires": {
+    "strength": 60,
+    "defence": 50,
+    "slayer": 58
+   },
+   "minCombat": 80,
+   "quest": "cabin_fever",
+   "loot": {
+    "BIG_BONES": 1,
+    "COINS": 900
+   },
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Cave horror"
+  },
+  "money-kill-kurask": {
+   "skill": "attack",
+   "level": 65,
+   "xp": 388,
+   "hitpointsXp": 129,
+   "ticks": 60,
+   "activity": "killing kurask for herbs and seeds",
+   "requires": {
+    "strength": 65,
+    "defence": 60,
+    "slayer": 70
+   },
+   "minCombat": 85,
+   "loot": {
+    "BONES": 1,
+    "COINS": 2400
+   },
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Kurask"
+  },
+  "money-kill-gargoyles": {
+   "skill": "attack",
+   "level": 70,
+   "xp": 420,
+   "hitpointsXp": 140,
+   "ticks": 55,
+   "activity": "killing gargoyles and alching their drops",
+   "requires": {
+    "strength": 70,
+    "defence": 65,
+    "slayer": 75,
+    "magic": 55
+   },
+   "minCombat": 90,
+   "quest": "priest_in_peril",
+   "loot": {
+    "COINS": 2600
+   },
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Gargoyle"
+  },
+  "money-kill-fossil-wyverns": {
+   "skill": "attack",
+   "level": 70,
+   "xp": 520,
+   "hitpointsXp": 173,
+   "ticks": 80,
+   "activity": "killing wyverns on Fossil Island",
+   "requires": {
+    "strength": 70,
+    "defence": 70,
+    "slayer": 66
+   },
+   "minCombat": 95,
+   "quest": "bone_voyage",
+   "loot": {
+    "WYVERN_BONES": 1,
+    "COINS": 2800
+   },
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Spitting wyvern"
+  },
+  "money-kill-vyrewatch-sentinels": {
+   "skill": "attack",
+   "level": 80,
+   "xp": 600,
+   "hitpointsXp": 200,
+   "ticks": 70,
+   "activity": "killing Vyrewatch Sentinels in Darkmeyer",
+   "requires": {
+    "strength": 80,
+    "defence": 70,
+    "hitpoints": 75
+   },
+   "minCombat": 100,
+   "quest": "sins_of_the_father",
+   "loot": {
+    "COINS": 4200
+   },
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Vyrewatch Sentinel"
+  },
+  "money-kill-rune-dragons": {
+   "skill": "attack",
+   "level": 85,
+   "xp": 1320,
+   "hitpointsXp": 440,
+   "ticks": 130,
+   "activity": "killing rune dragons in the Lithkren Vault",
+   "requires": {
+    "strength": 85,
+    "defence": 80,
+    "hitpoints": 85,
+    "prayer": 70
+   },
+   "minCombat": 115,
+   "quest": "dragon_slayer_ii",
+   "loot": {
+    "DRAGON_BONES": 1,
+    "RUNITE_BAR": 1,
+    "COINS": 9000
+   },
+   "tool": "BRONZE_SHORTSWORD",
+   "npc": "Rune dragon"
+  },
+  "hunt-black-chinchompas": {
+   "skill": "hunter",
+   "level": 73,
+   "xp": 315,
+   "ticks": 85,
+   "activity": "placing box traps for black chinchompas in the Wilderness",
+   "output": "BLACK_CHINCHOMPA",
+   "tools": [
+    "BOX_TRAP"
+   ]
+  },
+  "native-glass-beer-glass": {
+   "skill": "crafting",
+   "level": 1,
+   "xp": 17.5,
+   "ticks": 5,
+   "activity": "blowing beer glasses",
+   "output": "BEER_GLASS",
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "poor": true,
+   "maxLevel": 54
+  },
+  "native-glass-candle-lantern": {
+   "skill": "crafting",
+   "level": 4,
+   "xp": 19,
+   "ticks": 5,
+   "activity": "blowing candle lanterns",
+   "output": "EMPTY_CANDLE_LANTERN",
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "poor": true,
+   "maxLevel": 54
+  },
+  "native-glass-oil-lamp": {
+   "skill": "crafting",
+   "level": 12,
+   "xp": 25,
+   "ticks": 5,
+   "activity": "blowing oil lamps",
+   "output": "EMPTY_OIL_LAMP",
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "poor": true,
+   "maxLevel": 54
+  },
+  "native-glass-vial": {
+   "skill": "crafting",
+   "level": 33,
+   "xp": 35,
+   "ticks": 5,
+   "activity": "blowing vials",
+   "output": "VIAL",
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "poor": true,
+   "maxLevel": 54
+  },
+  "native-glass-fishbowl": {
+   "skill": "crafting",
+   "level": 42,
+   "xp": 42.5,
+   "ticks": 5,
+   "activity": "blowing fishbowls",
+   "output": "EMPTY_FISHBOWL",
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "poor": true,
+   "maxLevel": 54
+  },
+  "native-glass-orb": {
+   "skill": "crafting",
+   "level": 46,
+   "xp": 52.5,
+   "ticks": 5,
+   "activity": "blowing staff orbs",
+   "output": "UNPOWERED_ORB",
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "poor": true,
+   "maxLevel": 54
+  },
+  "native-glass-lantern-lens": {
+   "skill": "crafting",
+   "level": 49,
+   "xp": 55,
+   "ticks": 5,
+   "activity": "blowing lantern lenses",
+   "output": "LANTERN_LENS",
+   "inputs": {
+    "MOLTEN_GLASS": 1
+   },
+   "tools": [
+    "GLASSBLOWING_PIPE"
+   ],
+   "poor": true,
+   "maxLevel": 54
+  }
+ }
+}

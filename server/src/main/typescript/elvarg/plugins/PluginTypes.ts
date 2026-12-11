@@ -1708,6 +1708,8 @@ export interface PluginCoreApi {
   Item: any;
   Flag: any;
   Appearance: any;
+  BotPlayerSession: any;
+  PlayerSave: any;
   Direction: any;
   Equipment: any;
   Bank: any;
@@ -1765,6 +1767,8 @@ export interface PluginCoreApi {
   PolygonalBoundary: any;
   Area: any;
   ServerPerf: any;
+  /** The world's areas (multi-combat, Wilderness...): what areaManager().inMulti and the rest read. */
+  AreaManager: any;
   /** The ::pluginperf data: per-plugin hook and area timings, collected only while enabled. */
   PluginPerf: {
     snapshot(limit?: number): any[];
@@ -1850,6 +1854,9 @@ export interface PluginCoreApi {
   /** The parked owner left the world: release the controlled player and close the owner's connection. */
   endPlayerControl: (controlled: any) => boolean;
   dispatchClientMessages: (player: any, messages: any[]) => boolean;
+  /** Gives a server bot a client input queue, so client messages can drive it (the player SDK). */
+  attachBotInput: (player: any) => boolean;
+  dispatchClientMessagesNow: (player: any, messages: any[]) => boolean;
   connectHeadlessClient: (username: string, password: string) => Promise<{ player?: any; error?: string }>;
   CachePipeline: typeof import("../game/cache/CachePipeline").CachePipeline;
   CacheIndexDat2: typeof import("../game/cache/codec/rs/cache/CacheIndex").CacheIndexDat2;

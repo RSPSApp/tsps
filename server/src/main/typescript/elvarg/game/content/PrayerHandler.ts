@@ -75,6 +75,23 @@ export class PrayerHandler {
         return this.PRAYER_BY_CHILD.get(childId) ?? null;
     }
 
+    /**
+     * The prayer book child (group 541) a click on `prayerId` uses, the inverse of
+     * prayerIdForChild; null when the player's open book has no slot for it. Zeal sits in
+     * Piety's slot.
+     */
+    public static childForPrayer(prayerId: number, player?: Player): number | null {
+        if (player && this.ruinousBookOpen(player)) {
+            const slot = prayerId - this.RUINOUS_FIRST;
+            return slot >= 0 && slot < this.RUINOUS_COUNT ? 9 + slot : null;
+        }
+        const bookId = prayerId === this.ZEAL ? this.PIETY : prayerId;
+        for (const [childId, id] of this.PRAYER_BY_CHILD) {
+            if (id === bookId) return childId;
+        }
+        return null;
+    }
+
     public static togglePrayer(player: Player, childId: number): boolean {
         let prayerId = this.prayerIdForChild(childId, player);
         if (prayerId === null) return false;

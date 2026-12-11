@@ -1,0 +1,2102 @@
+{
+  "plans": [
+    {
+      "id": "varrock-oaks",
+      "name": "Varrock oak cutters",
+      "description": "Five woodcutters on the oaks west of Varrock.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "skilling",
+          "count": 5,
+          "params": {
+            "routine": "oak_trees"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3416,
+            "z": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "wilderness-pvp",
+      "name": "Wilderness PvP",
+      "description": "PKers kept in each Wilderness hotspot (scripts/pvp/data/hotspots.json), and 16 roaming around every player elsewhere in the Wilderness.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "pvp_fighter",
+          "count": 5,
+          "params": {
+            "hotspot": "edge_low"
+          },
+          "location": {
+            "x": 3073,
+            "y": 3531,
+            "z": 0
+          },
+          "keep": true,
+          "prefix": "Pker"
+        },
+        {
+          "script": "pvp_fighter",
+          "count": 5,
+          "params": {
+            "hotspot": "edge_mid"
+          },
+          "location": {
+            "x": 3090,
+            "y": 3531,
+            "z": 0
+          },
+          "keep": true,
+          "prefix": "Pker"
+        },
+        {
+          "script": "pvp_fighter",
+          "count": 5,
+          "params": {
+            "hotspot": "edge_mains"
+          },
+          "location": {
+            "x": 3108,
+            "y": 3531,
+            "z": 0
+          },
+          "keep": true,
+          "prefix": "Pker"
+        },
+        {
+          "script": "pvp_fighter",
+          "count": 10,
+          "params": {
+            "hotspot": "varrock_ditch"
+          },
+          "location": {
+            "x": 3245,
+            "y": 3533,
+            "z": 0
+          },
+          "keep": true,
+          "prefix": "Pker"
+        },
+        {
+          "script": "pvp_fighter",
+          "count": 845,
+          "params": {
+            "hotspot": "roaming"
+          },
+          "near": "wilderness-players",
+          "perRegion": 16,
+          "prefix": "Pker"
+        }
+      ]
+    },
+    {
+      "id": "castle-wars",
+      "name": "Castle Wars game",
+      "description": "Bots fill both waiting rooms, Saradomin and Zamorak, so a whole game can start: 5 a team starts one, 20 a team fills it.",
+      "category": "minigames",
+      "variables": {
+        "saradomin": {
+          "type": "number",
+          "label": "Saradomin team",
+          "default": 20,
+          "min": 0,
+          "max": 50
+        },
+        "zamorak": {
+          "type": "number",
+          "label": "Zamorak team",
+          "default": 20,
+          "min": 0,
+          "max": 50
+        }
+      },
+      "trigger": {
+        "id": "castle-wars-waiting",
+        "ask": true
+      },
+      "rows": [
+        {
+          "script": "castle_wars",
+          "count": "$saradomin",
+          "params": {
+            "team": "saradomin"
+          },
+          "location": {
+            "x": 2440,
+            "y": 3089,
+            "z": 0
+          },
+          "prefix": "CWBot"
+        },
+        {
+          "script": "castle_wars",
+          "count": "$zamorak",
+          "params": {
+            "team": "zamorak"
+          },
+          "location": {
+            "x": 2440,
+            "y": 3089,
+            "z": 0
+          },
+          "prefix": "CWBot"
+        }
+      ]
+    },
+    {
+      "id": "soul-wars",
+      "name": "Soul Wars game",
+      "description": "Bots wait in the Soul Wars lobby until a game has enough players (20).",
+      "category": "minigames",
+      "variables": {
+        "bots": {
+          "type": "number",
+          "label": "Players in the waiting area",
+          "default": 20,
+          "min": 2,
+          "max": 60
+        }
+      },
+      "trigger": {
+        "id": "soul-wars-waiting",
+        "ask": true
+      },
+      "rows": [
+        {
+          "script": "soul_wars",
+          "count": "$bots",
+          "location": {
+            "x": 2206,
+            "y": 2858,
+            "z": 0
+          },
+          "prefix": "SWBot"
+        }
+      ]
+    },
+    {
+      "id": "pest-control",
+      "name": "Pest Control game",
+      "description": "Bots log in aboard each lander (on its deck, so in its queue), as many as asked a lander. A full lander (25) leaves at once; 5 start the countdown.",
+      "category": "minigames",
+      "variables": {
+        "novice": {
+          "type": "number",
+          "label": "Novice lander bots",
+          "default": 25,
+          "min": 0,
+          "max": 25
+        },
+        "intermediate": {
+          "type": "number",
+          "label": "Intermediate lander bots",
+          "default": 25,
+          "min": 0,
+          "max": 25
+        },
+        "veteran": {
+          "type": "number",
+          "label": "Veteran lander bots",
+          "default": 25,
+          "min": 0,
+          "max": 25
+        }
+      },
+      "trigger": {
+        "id": "pest-control-landers",
+        "ask": false
+      },
+      "rows": [
+        {
+          "script": "pest_control",
+          "count": "$novice",
+          "params": {
+            "lander": "novice"
+          },
+          "location": {
+            "x": 2661,
+            "y": 2639,
+            "z": 0
+          },
+          "prefix": "PCBot"
+        },
+        {
+          "script": "pest_control",
+          "count": "$intermediate",
+          "params": {
+            "lander": "intermediate"
+          },
+          "location": {
+            "x": 2640,
+            "y": 2644,
+            "z": 0
+          },
+          "prefix": "PCBot"
+        },
+        {
+          "script": "pest_control",
+          "count": "$veteran",
+          "params": {
+            "lander": "veteran"
+          },
+          "location": {
+            "x": 2634,
+            "y": 2653,
+            "z": 0
+          },
+          "prefix": "PCBot"
+        }
+      ]
+    },
+    {
+      "id": "last-man-standing",
+      "name": "Last Man Standing game",
+      "description": "Bots queue at Lisa for each mode: casual starts with 4, competitive with 24. Armed, each mode fills up to what it needs while a real player waits in it.",
+      "category": "minigames",
+      "variables": {
+        "casual": {
+          "type": "number",
+          "label": "Casual bots",
+          "default": 4,
+          "min": 0,
+          "max": 60
+        },
+        "competitive": {
+          "type": "number",
+          "label": "Competitive bots",
+          "default": 24,
+          "min": 0,
+          "max": 60
+        }
+      },
+      "trigger": {
+        "id": "lms-waiting",
+        "ask": false
+      },
+      "rows": [
+        {
+          "script": "last_man_standing",
+          "count": "$casual",
+          "params": {
+            "mode": "casual"
+          },
+          "location": {
+            "x": 3141,
+            "y": 3635,
+            "z": 0
+          },
+          "prefix": "LmsBot"
+        },
+        {
+          "script": "last_man_standing",
+          "count": "$competitive",
+          "params": {
+            "mode": "competitive"
+          },
+          "location": {
+            "x": 3141,
+            "y": 3635,
+            "z": 0
+          },
+          "prefix": "LmsBot"
+        }
+      ]
+    },
+    {
+      "id": "bounty-hunter",
+      "name": "Bounty Hunter crater",
+      "description": "Bots enter the Bounty Hunter crater and hunt each other, kitted for random combat bands.",
+      "category": "minigames",
+      "variables": {
+        "bots": {
+          "type": "number",
+          "label": "Bots",
+          "default": 60,
+          "min": 2,
+          "max": 60
+        }
+      },
+      "trigger": {
+        "id": "bounty-hunter-crater",
+        "ask": false
+      },
+      "rows": [
+        {
+          "script": "bounty_hunter",
+          "count": "$bots",
+          "location": {
+            "x": 3423,
+            "y": 4061,
+            "z": 0
+          },
+          "prefix": "BhBot"
+        }
+      ]
+    },
+    {
+      "id": "living-world",
+      "name": "Living World",
+      "description": "The whole world as plain scripts: skilling, smelting, fighting, Slayer, bossing, quests, PK and the Grand Exchange crowd. Set how many of each; each also runs on its own from ::bots.",
+      "category": "world",
+      "variables": {
+        "woodcutters": {
+          "type": "number",
+          "label": "Woodcutters",
+          "default": 4,
+          "min": 0,
+          "max": 50
+        },
+        "fishers": {
+          "type": "number",
+          "label": "Fishers",
+          "default": 3,
+          "min": 0,
+          "max": 50
+        },
+        "miners": {
+          "type": "number",
+          "label": "Miners",
+          "default": 3,
+          "min": 0,
+          "max": 50
+        },
+        "smelters": {
+          "type": "number",
+          "label": "Smelters",
+          "default": 2,
+          "min": 0,
+          "max": 50
+        },
+        "fighters": {
+          "type": "number",
+          "label": "Fighters",
+          "default": 5,
+          "min": 0,
+          "max": 50
+        },
+        "slayers": {
+          "type": "number",
+          "label": "Slayers",
+          "default": 3,
+          "min": 0,
+          "max": 50
+        },
+        "bossers": {
+          "type": "number",
+          "label": "Bossers",
+          "default": 2,
+          "min": 0,
+          "max": 50
+        },
+        "questers": {
+          "type": "number",
+          "label": "Questers",
+          "default": 2,
+          "min": 0,
+          "max": 50
+        },
+        "pkers": {
+          "type": "number",
+          "label": "PKers",
+          "default": 4,
+          "min": 0,
+          "max": 50
+        },
+        "bankstanders": {
+          "type": "number",
+          "label": "Grand Exchange bankstanders",
+          "default": 3,
+          "min": 0,
+          "max": 50
+        },
+        "chatters": {
+          "type": "number",
+          "label": "Grand Exchange chatters",
+          "default": 2,
+          "min": 0,
+          "max": 50
+        }
+      },
+      "rows": [
+        {
+          "script": "skilling",
+          "count": "$woodcutters",
+          "params": {
+            "routine": "oak_trees"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3416,
+            "z": 0
+          },
+          "prefix": "Cutter"
+        },
+        {
+          "script": "skilling",
+          "count": "$fishers",
+          "params": {
+            "routine": "net_fishing"
+          },
+          "location": {
+            "x": 3087,
+            "y": 3230,
+            "z": 0
+          },
+          "prefix": "Fisher"
+        },
+        {
+          "script": "skilling",
+          "count": "$miners",
+          "params": {
+            "routine": "copper_tin_rocks"
+          },
+          "location": {
+            "x": 3285,
+            "y": 3365,
+            "z": 0
+          },
+          "prefix": "Miner"
+        },
+        {
+          "script": "make",
+          "count": "$smelters",
+          "params": {
+            "method": "smelt-bronze"
+          },
+          "location": {
+            "x": 3275,
+            "y": 3186,
+            "z": 0
+          },
+          "prefix": "Smith",
+          "setup": {
+            "bank": [
+              [
+                "Copper ore",
+                2000
+              ],
+              [
+                "Tin ore",
+                2000
+              ]
+            ]
+          }
+        },
+        {
+          "script": "train_combat",
+          "count": "$fighters",
+          "params": {},
+          "location": {
+            "x": 3258,
+            "y": 3272,
+            "z": 0
+          },
+          "prefix": "Fighter",
+          "setup": {
+            "skills": {
+              "attack": 10,
+              "strength": 10,
+              "defence": 10,
+              "hitpoints": 20
+            },
+            "inventory": [
+              [
+                "Trout",
+                12
+              ]
+            ],
+            "equipment": [
+              "Iron scimitar",
+              "Iron full helm",
+              "Iron platebody"
+            ]
+          }
+        },
+        {
+          "script": "slayer",
+          "count": "$slayers",
+          "params": {},
+          "location": {
+            "x": 2931,
+            "y": 3536,
+            "z": 0
+          },
+          "prefix": "Slayer",
+          "setup": {
+            "skills": {
+              "attack": 40,
+              "strength": 40,
+              "defence": 40,
+              "hitpoints": 45,
+              "slayer": 10
+            },
+            "inventory": [
+              [
+                "Lobster",
+                14
+              ]
+            ],
+            "equipment": [
+              "Mithril scimitar",
+              "Mithril full helm",
+              "Mithril platebody"
+            ]
+          }
+        },
+        {
+          "script": "boss",
+          "count": "$bossers",
+          "params": {
+            "boss": "Giant Mole",
+            "food": "lobster",
+            "amount": 14
+          },
+          "location": {
+            "x": 3164,
+            "y": 3487,
+            "z": 0
+          },
+          "prefix": "Bosser",
+          "setup": {
+            "skills": {
+              "attack": 70,
+              "strength": 70,
+              "defence": 60,
+              "hitpoints": 70,
+              "prayer": 43
+            },
+            "bank": [
+              [
+                "Lobster",
+                500
+              ]
+            ],
+            "equipment": [
+              "Rune scimitar",
+              "Rune full helm",
+              "Rune platebody"
+            ]
+          }
+        },
+        {
+          "script": "quest",
+          "count": "$questers",
+          "params": {
+            "quest": "cooks_assistant"
+          },
+          "location": {
+            "x": 3222,
+            "y": 3218,
+            "z": 0
+          },
+          "prefix": "Quester",
+          "setup": {
+            "inventory": [
+              [
+                "Coins",
+                20000
+              ]
+            ]
+          }
+        },
+        {
+          "script": "pvp_fighter",
+          "count": "$pkers",
+          "params": {},
+          "location": {
+            "x": 3094,
+            "y": 3496,
+            "z": 0
+          },
+          "prefix": "Pker"
+        },
+        {
+          "script": "ge_life",
+          "count": "$bankstanders",
+          "params": {
+            "role": "bankstander"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3487,
+            "z": 0
+          },
+          "prefix": "Geb"
+        },
+        {
+          "script": "ge_life",
+          "count": "$chatters",
+          "params": {
+            "role": "social"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3487,
+            "z": 0
+          },
+          "prefix": "Chat"
+        }
+      ]
+    },
+    {
+      "id": "living-skilling",
+      "name": "Living World: skilling",
+      "description": "Woodcutters, fishers, miners and smelters.",
+      "category": "world",
+      "variables": {
+        "woodcutters": {
+          "type": "number",
+          "label": "Woodcutters",
+          "default": 5,
+          "min": 0,
+          "max": 50
+        },
+        "fishers": {
+          "type": "number",
+          "label": "Fishers",
+          "default": 5,
+          "min": 0,
+          "max": 50
+        },
+        "miners": {
+          "type": "number",
+          "label": "Miners",
+          "default": 5,
+          "min": 0,
+          "max": 50
+        },
+        "smelters": {
+          "type": "number",
+          "label": "Smelters",
+          "default": 3,
+          "min": 0,
+          "max": 50
+        }
+      },
+      "rows": [
+        {
+          "script": "skilling",
+          "count": "$woodcutters",
+          "params": {
+            "routine": "oak_trees"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3416,
+            "z": 0
+          },
+          "prefix": "Cutter"
+        },
+        {
+          "script": "skilling",
+          "count": "$fishers",
+          "params": {
+            "routine": "net_fishing"
+          },
+          "location": {
+            "x": 3087,
+            "y": 3230,
+            "z": 0
+          },
+          "prefix": "Fisher"
+        },
+        {
+          "script": "skilling",
+          "count": "$miners",
+          "params": {
+            "routine": "copper_tin_rocks"
+          },
+          "location": {
+            "x": 3285,
+            "y": 3365,
+            "z": 0
+          },
+          "prefix": "Miner"
+        },
+        {
+          "script": "make",
+          "count": "$smelters",
+          "params": {
+            "method": "smelt-bronze"
+          },
+          "location": {
+            "x": 3275,
+            "y": 3186,
+            "z": 0
+          },
+          "prefix": "Smith",
+          "setup": {
+            "bank": [
+              [
+                "Copper ore",
+                2000
+              ],
+              [
+                "Tin ore",
+                2000
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "living-combat",
+      "name": "Living World: combat",
+      "description": "Fighters on the cows (train_combat), Slayer from Turael, bosses (Giant Mole).",
+      "category": "world",
+      "variables": {
+        "fighters": {
+          "type": "number",
+          "label": "Fighters",
+          "default": 8,
+          "min": 0,
+          "max": 50
+        },
+        "slayers": {
+          "type": "number",
+          "label": "Slayers",
+          "default": 4,
+          "min": 0,
+          "max": 50
+        },
+        "bossers": {
+          "type": "number",
+          "label": "Bossers",
+          "default": 2,
+          "min": 0,
+          "max": 50
+        }
+      },
+      "rows": [
+        {
+          "script": "train_combat",
+          "count": "$fighters",
+          "params": {},
+          "location": {
+            "x": 3258,
+            "y": 3272,
+            "z": 0
+          },
+          "prefix": "Fighter",
+          "setup": {
+            "skills": {
+              "attack": 10,
+              "strength": 10,
+              "defence": 10,
+              "hitpoints": 20
+            },
+            "inventory": [
+              [
+                "Trout",
+                12
+              ]
+            ],
+            "equipment": [
+              "Iron scimitar",
+              "Iron full helm",
+              "Iron platebody"
+            ]
+          }
+        },
+        {
+          "script": "slayer",
+          "count": "$slayers",
+          "params": {},
+          "location": {
+            "x": 2931,
+            "y": 3536,
+            "z": 0
+          },
+          "prefix": "Slayer",
+          "setup": {
+            "skills": {
+              "attack": 40,
+              "strength": 40,
+              "defence": 40,
+              "hitpoints": 45,
+              "slayer": 10
+            },
+            "inventory": [
+              [
+                "Lobster",
+                14
+              ]
+            ],
+            "equipment": [
+              "Mithril scimitar",
+              "Mithril full helm",
+              "Mithril platebody"
+            ]
+          }
+        },
+        {
+          "script": "boss",
+          "count": "$bossers",
+          "params": {
+            "boss": "Giant Mole",
+            "food": "lobster",
+            "amount": 14
+          },
+          "location": {
+            "x": 3164,
+            "y": 3487,
+            "z": 0
+          },
+          "prefix": "Bosser",
+          "setup": {
+            "skills": {
+              "attack": 70,
+              "strength": 70,
+              "defence": 60,
+              "hitpoints": 70,
+              "prayer": 43
+            },
+            "bank": [
+              [
+                "Lobster",
+                500
+              ]
+            ],
+            "equipment": [
+              "Rune scimitar",
+              "Rune full helm",
+              "Rune platebody"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "living-quests",
+      "name": "Living World: quests",
+      "description": "Free-to-play questers starting at Lumbridge.",
+      "category": "world",
+      "variables": {
+        "questers": {
+          "type": "number",
+          "label": "Questers",
+          "default": 4,
+          "min": 0,
+          "max": 50
+        }
+      },
+      "rows": [
+        {
+          "script": "quest",
+          "count": "$questers",
+          "params": {
+            "quest": "cooks_assistant"
+          },
+          "location": {
+            "x": 3222,
+            "y": 3218,
+            "z": 0
+          },
+          "prefix": "Quester",
+          "setup": {
+            "inventory": [
+              [
+                "Coins",
+                20000
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "living-minigames",
+      "name": "Living World: minigames",
+      "description": "Players waiting at and playing Pest Control, Castle Wars, Soul Wars, Last Man Standing and Bounty Hunter.",
+      "category": "world",
+      "variables": {
+        "pestControl": {
+          "type": "number",
+          "label": "Pest Control",
+          "default": 6,
+          "min": 0,
+          "max": 50
+        },
+        "castleWars": {
+          "type": "number",
+          "label": "Castle Wars",
+          "default": 6,
+          "min": 0,
+          "max": 50
+        },
+        "soulWars": {
+          "type": "number",
+          "label": "Soul Wars",
+          "default": 6,
+          "min": 0,
+          "max": 50
+        },
+        "lms": {
+          "type": "number",
+          "label": "Last Man Standing",
+          "default": 6,
+          "min": 0,
+          "max": 50
+        },
+        "bountyHunters": {
+          "type": "number",
+          "label": "Bounty Hunter",
+          "default": 4,
+          "min": 0,
+          "max": 50
+        }
+      },
+      "rows": [
+        {
+          "script": "pest_control",
+          "count": "$pestControl",
+          "params": {},
+          "location": {
+            "x": 2657,
+            "y": 2639,
+            "z": 0
+          },
+          "prefix": "Lander"
+        },
+        {
+          "script": "castle_wars",
+          "count": "$castleWars",
+          "params": {},
+          "location": {
+            "x": 2440,
+            "y": 3090,
+            "z": 0
+          },
+          "prefix": "Cwar"
+        },
+        {
+          "script": "soul_wars",
+          "count": "$soulWars",
+          "params": {},
+          "location": {
+            "x": 2209,
+            "y": 2858,
+            "z": 0
+          },
+          "prefix": "Soul"
+        },
+        {
+          "script": "last_man_standing",
+          "count": "$lms",
+          "params": {},
+          "location": {
+            "x": 3139,
+            "y": 3635,
+            "z": 0
+          },
+          "prefix": "Lms"
+        },
+        {
+          "script": "bounty_hunter",
+          "count": "$bountyHunters",
+          "params": {},
+          "location": {
+            "x": 3167,
+            "y": 3677,
+            "z": 0
+          },
+          "prefix": "Hunter"
+        }
+      ]
+    },
+    {
+      "id": "living-pking",
+      "name": "Living World: PKers",
+      "description": "pvp_fighter bots at the Edgeville ditch.",
+      "category": "world",
+      "variables": {
+        "pkers": {
+          "type": "number",
+          "label": "PKers",
+          "default": 8,
+          "min": 0,
+          "max": 50
+        }
+      },
+      "rows": [
+        {
+          "script": "pvp_fighter",
+          "count": "$pkers",
+          "params": {},
+          "location": {
+            "x": 3094,
+            "y": 3496,
+            "z": 0
+          },
+          "prefix": "Pker"
+        }
+      ]
+    },
+    {
+      "id": "living-ge",
+      "name": "Living World: Grand Exchange",
+      "description": "The crowd at the exchange: bankstanders, alchemists, gem cutters, fletchers, bonfire tenders and chatters.",
+      "category": "world",
+      "variables": {
+        "bankstanders": {
+          "type": "number",
+          "label": "Bankstanders",
+          "default": 4,
+          "min": 0,
+          "max": 50
+        },
+        "alchers": {
+          "type": "number",
+          "label": "Alchemists",
+          "default": 2,
+          "min": 0,
+          "max": 50
+        },
+        "gemCutters": {
+          "type": "number",
+          "label": "Gem cutters",
+          "default": 2,
+          "min": 0,
+          "max": 50
+        },
+        "fletchers": {
+          "type": "number",
+          "label": "Fletchers",
+          "default": 2,
+          "min": 0,
+          "max": 50
+        },
+        "bonfires": {
+          "type": "number",
+          "label": "Bonfire tenders",
+          "default": 2,
+          "min": 0,
+          "max": 50
+        },
+        "chatters": {
+          "type": "number",
+          "label": "Chatters",
+          "default": 3,
+          "min": 0,
+          "max": 50
+        }
+      },
+      "rows": [
+        {
+          "script": "ge_life",
+          "count": "$bankstanders",
+          "params": {
+            "role": "bankstander"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3487,
+            "z": 0
+          },
+          "prefix": "Geb"
+        },
+        {
+          "script": "ge_life",
+          "count": "$alchers",
+          "params": {
+            "role": "alcher"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3487,
+            "z": 0
+          },
+          "prefix": "Alch",
+          "setup": {
+            "skills": {
+              "magic": 55
+            },
+            "inventory": [
+              [
+                "Nature rune",
+                500
+              ],
+              [
+                "Fire rune",
+                3000
+              ],
+              [
+                "Rune scimitar",
+                1
+              ]
+            ]
+          }
+        },
+        {
+          "script": "ge_life",
+          "count": "$gemCutters",
+          "params": {
+            "role": "crafter",
+            "item": "^uncut sapphire$",
+            "with": "^chisel$",
+            "product": "sapphire"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3487,
+            "z": 0
+          },
+          "prefix": "Gem",
+          "setup": {
+            "skills": {
+              "crafting": 20
+            },
+            "inventory": [
+              "Chisel",
+              [
+                "Uncut sapphire",
+                27
+              ]
+            ]
+          }
+        },
+        {
+          "script": "ge_life",
+          "count": "$fletchers",
+          "params": {
+            "role": "crafter",
+            "item": "^knife$",
+            "with": "^logs$",
+            "product": "arrow shaft"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3487,
+            "z": 0
+          },
+          "prefix": "Fletch",
+          "setup": {
+            "inventory": [
+              "Knife",
+              [
+                "Logs",
+                27
+              ]
+            ]
+          }
+        },
+        {
+          "script": "ge_life",
+          "count": "$bonfires",
+          "params": {
+            "role": "bonfire"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3487,
+            "z": 0
+          },
+          "prefix": "Fire",
+          "setup": {
+            "inventory": [
+              "Tinderbox",
+              [
+                "Logs",
+                27
+              ]
+            ]
+          }
+        },
+        {
+          "script": "ge_life",
+          "count": "$chatters",
+          "params": {
+            "role": "social"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3487,
+            "z": 0
+          },
+          "prefix": "Chat"
+        }
+      ]
+    },
+    {
+      "id": "living-personas",
+      "name": "Living World: personas",
+      "description": "Saved accounts (players with a name, persona and daily life) who pick their own job and keep what they gain; new ones are made for the rest. `focus` narrows it to one kind.",
+      "category": "world",
+      "variables": {
+        "count": {
+          "type": "number",
+          "label": "How many",
+          "default": 20,
+          "min": 0,
+          "max": 100
+        },
+        "persona": {
+          "type": "choice",
+          "label": "Persona",
+          "choices": [
+            "any",
+            "skiller",
+            "fighter",
+            "pker",
+            "quester",
+            "tryhard",
+            "casual"
+          ],
+          "default": "any"
+        },
+        "focus": {
+          "type": "choice",
+          "label": "What they do",
+          "choices": [
+            "any",
+            "skilling",
+            "questing",
+            "slayer",
+            "bossing",
+            "minigames",
+            "pking",
+            "banking"
+          ],
+          "default": "any"
+        }
+      },
+      "rows": [
+        {
+          "script": "living_world",
+          "count": "$count",
+          "params": {
+            "persona": "$persona",
+            "focus": "$focus"
+          },
+          "location": {
+            "x": 3222,
+            "y": 3218,
+            "z": 0
+          },
+          "persistent": true
+        }
+      ]
+    },
+    {
+      "id": "default-living_world",
+      "name": "Living World account (default setup)",
+      "description": "A new Living World account: a name, persona, levels, bank and quests made per bot. Returning accounts keep their own.",
+      "category": "world",
+      "rows": [
+        {
+          "script": "living_world",
+          "count": 1,
+          "setup": {
+            "generate": {
+              "id": "living",
+              "persona": "$persona"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-hunter",
+      "name": "Hunter (default setup)",
+      "description": "Box traps are taught in Eagles' Peak: bots hunting chinchompas have done it.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "hunter",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "when": [
+              {
+                "params": {
+                  "creature": {
+                    "matches": "chinchompa"
+                  }
+                },
+                "setup": {
+                  "quests": {
+                    "Eagles' Peak": "complete"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-pyramid_plunder",
+      "name": "Pyramid Plunder (default setup)",
+      "description": "50 Thieving and the quest that opens the pyramid.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "pyramid_plunder",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "skills": {
+              "thieving": 50
+            },
+            "quests": {
+              "Icthlarin's Little Helper": "complete"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-train_combat",
+      "name": "Combat (default setup)",
+      "description": "Gear any level can wear and food for each style (the script wears better metal it is given).",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "train_combat",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "inventory": [
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout"
+            ],
+            "when": [
+              {
+                "params": {
+                  "style": "melee"
+                },
+                "setup": {
+                  "equipment": [
+                    "Iron scimitar",
+                    "Iron full helm",
+                    "Iron platebody",
+                    "Iron platelegs",
+                    "Iron kiteshield"
+                  ]
+                }
+              },
+              {
+                "params": {
+                  "style": "ranged"
+                },
+                "setup": {
+                  "equipment": [
+                    "Shortbow",
+                    [
+                      "Iron arrow",
+                      1000
+                    ],
+                    "Coif",
+                    "Leather body",
+                    "Leather chaps",
+                    "Leather vambraces"
+                  ]
+                }
+              },
+              {
+                "params": {
+                  "style": "magic"
+                },
+                "setup": {
+                  "equipment": [
+                    "Staff of air",
+                    "Wizard hat",
+                    "Blue wizard robe"
+                  ],
+                  "inventory": [
+                    [
+                      "Mind rune",
+                      2000
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-sailing",
+      "name": "Sailing (default setup)",
+      "description": "Level 15 Sailing.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "sailing",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "skills": {
+              "sailing": 15
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-stress_test",
+      "name": "Stress test (default setup)",
+      "description": "A random PvP kit's levels and gear for each bot.",
+      "category": "tools",
+      "rows": [
+        {
+          "script": "stress_test",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "pvpKit": "random"
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-follow_player",
+      "name": "Follow player (default setup)",
+      "description": "A companion logs in with a PvP kit's levels and gear (kit \"none\": nothing).",
+      "category": "world",
+      "rows": [
+        {
+          "script": "follow_player",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "when": [
+              {
+                "params": {
+                  "kit": {
+                    "not": "none"
+                  }
+                },
+                "setup": {
+                  "pvpKit": "$kit"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-nex_teammate",
+      "name": "Nex teammate (default setup)",
+      "description": "Level 99 combat stats and a kit, logged in at the safe room by the barrier.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "nex_teammate",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "when": [
+              {
+                "params": {
+                  "role": "melee"
+                },
+                "setup": {
+                  "skills": {
+                    "attack": 99,
+                    "strength": 99,
+                    "defence": 99,
+                    "ranged": 99,
+                    "magic": 99,
+                    "hitpoints": 99,
+                    "prayer": 99
+                  },
+                  "equipment": [
+                    "Torva full helm",
+                    "Torva platebody",
+                    "Torva platelegs",
+                    "Osmumten's fang",
+                    "Avernic defender",
+                    "Amulet of torture",
+                    "Infernal cape",
+                    "Primordial boots",
+                    "Ferocious gloves"
+                  ],
+                  "inventory": [
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super combat potion(4)",
+                    "Super combat potion(4)",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish"
+                  ],
+                  "replace": [
+                    "inventory",
+                    "equipment"
+                  ],
+                  "location": [
+                    2904,
+                    5203,
+                    0
+                  ]
+                }
+              },
+              {
+                "params": {
+                  "role": "ranged"
+                },
+                "setup": {
+                  "skills": {
+                    "attack": 99,
+                    "strength": 99,
+                    "defence": 99,
+                    "ranged": 99,
+                    "magic": 99,
+                    "hitpoints": 99,
+                    "prayer": 99
+                  },
+                  "equipment": [
+                    "Armadyl helmet",
+                    "Armadyl chestplate",
+                    "Armadyl chainskirt",
+                    "Twisted bow",
+                    [
+                      "Dragon arrow",
+                      1000
+                    ],
+                    "Necklace of anguish",
+                    "Ava's assembler",
+                    "Pegasian boots",
+                    "Barrows gloves"
+                  ],
+                  "inventory": [
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Ranging potion(4)",
+                    "Ranging potion(4)",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish"
+                  ],
+                  "replace": [
+                    "inventory",
+                    "equipment"
+                  ],
+                  "location": [
+                    2904,
+                    5203,
+                    0
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-last_man_standing",
+      "name": "Last Man Standing (default setup)",
+      "description": "The ranked modes ask for a total level of 1,500: a bot's account has it.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "last_man_standing",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "when": [
+              {
+                "params": {
+                  "mode": [
+                    "competitive",
+                    "highstakes"
+                  ]
+                },
+                "setup": {
+                  "skills": {
+                    "attack": 70,
+                    "defence": 70,
+                    "strength": 70,
+                    "hitpoints": 70,
+                    "ranged": 70,
+                    "prayer": 70,
+                    "magic": 70,
+                    "cooking": 70,
+                    "woodcutting": 70,
+                    "fletching": 70,
+                    "fishing": 70,
+                    "firemaking": 70,
+                    "crafting": 70,
+                    "smithing": 70,
+                    "mining": 70,
+                    "herblore": 70,
+                    "agility": 70,
+                    "thieving": 70,
+                    "slayer": 70,
+                    "farming": 70,
+                    "runecraft": 70,
+                    "hunter": 70,
+                    "construction": 70
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-soul_wars",
+      "name": "Soul Wars (default setup)",
+      "description": "The account has seen the Nomad's demonstration, as any Soul Wars player has.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "soul_wars",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "varbits": {
+              "soul_wars_finished_tutorial": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-bounty_hunter",
+      "name": "Bounty Hunter (default setup)",
+      "description": "Coins to pay with.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "bounty_hunter",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "inventory": [
+              [
+                "Coins",
+                300000
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "agility_solo",
+      "name": "Agility course solo",
+      "description": "One bot on Agility course: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "agility",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "bank_items_solo",
+      "name": "Bank items solo",
+      "description": "One bot on Bank items: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "bank_items",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "boss_solo",
+      "name": "Boss solo",
+      "description": "One bot on Boss: it runs on a new bot, on you or on another player.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "boss",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "train_combat_solo",
+      "name": "Train combat solo",
+      "description": "One bot on Train combat: it runs on a new bot, on you or on another player.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "train_combat",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "farming_solo",
+      "name": "Farming patches solo",
+      "description": "One bot on Farming patches: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "farming",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "follow_player_solo",
+      "name": "Follow a player solo",
+      "description": "One bot on Follow a player: it runs on a new bot, on you or on another player.",
+      "category": "world",
+      "rows": [
+        {
+          "script": "follow_player",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "gather_solo",
+      "name": "Gather (any skill) solo",
+      "description": "One bot on Gather (any skill): it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "gather",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "ge_life_solo",
+      "name": "Grand Exchange life solo",
+      "description": "One bot on Grand Exchange life: it runs on a new bot, on you or on another player.",
+      "category": "world",
+      "rows": [
+        {
+          "script": "ge_life",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "hunter_solo",
+      "name": "Hunter traps solo",
+      "description": "One bot on Hunter traps: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "hunter",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "mahogany_homes_solo",
+      "name": "Mahogany Homes solo",
+      "description": "One bot on Mahogany Homes: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "mahogany_homes",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "make_solo",
+      "name": "Make (cook, smith, fletch, craft, herblore ...) solo",
+      "description": "One bot on Make (cook, smith, fletch, craft, herblore ...): it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "make",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "nex_teammate_solo",
+      "name": "Nex teammate solo",
+      "description": "One bot on Nex teammate: it runs on a new bot, on you or on another player.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "nex_teammate",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "pyramid_plunder_solo",
+      "name": "Pyramid Plunder solo",
+      "description": "One bot on Pyramid Plunder: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "pyramid_plunder",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "quest_solo",
+      "name": "Quest solo",
+      "description": "One bot on Quest: it runs on a new bot, on you or on another player.",
+      "category": "quests",
+      "rows": [
+        {
+          "script": "quest",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "roam_solo",
+      "name": "Roam a place solo",
+      "description": "One bot on Roam a place: it runs on a new bot, on you or on another player.",
+      "category": "world",
+      "rows": [
+        {
+          "script": "roam",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "sailing_solo",
+      "name": "Sailing: shipwreck salvaging solo",
+      "description": "One bot on Sailing: shipwreck salvaging: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "sailing",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "slayer_solo",
+      "name": "Slayer solo",
+      "description": "One bot on Slayer: it runs on a new bot, on you or on another player.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "slayer",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "stress_test_solo",
+      "name": "Stress test solo",
+      "description": "One bot on Stress test: it runs on a new bot, on you or on another player.",
+      "category": "tools",
+      "rows": [
+        {
+          "script": "stress_test",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "thieving_solo",
+      "name": "Pickpocketing solo",
+      "description": "One bot on Pickpocketing: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "thieving",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "walk_to_solo",
+      "name": "Walk to a tile solo",
+      "description": "One bot on Walk to a tile: it runs on a new bot, on you or on another player.",
+      "category": "world",
+      "rows": [
+        {
+          "script": "walk_to",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "living_world_solo",
+      "name": "Living World account solo",
+      "description": "One bot on Living World account: it runs on a new bot, on you or on another player.",
+      "category": "world",
+      "rows": [
+        {
+          "script": "living_world",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "castle_wars_solo",
+      "name": "Castle Wars solo",
+      "description": "One bot on Castle Wars: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "castle_wars",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "soul_wars_solo",
+      "name": "Soul Wars solo",
+      "description": "One bot on Soul Wars: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "soul_wars",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "pest_control_solo",
+      "name": "Pest Control solo",
+      "description": "One bot on Pest Control: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "pest_control",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "last_man_standing_solo",
+      "name": "Last Man Standing solo",
+      "description": "One bot on Last Man Standing: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "last_man_standing",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "bounty_hunter_solo",
+      "name": "Bounty Hunter solo",
+      "description": "One bot on Bounty Hunter: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "bounty_hunter",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "pvp_fighter_solo",
+      "name": "PvP fighter solo",
+      "description": "One bot on PvP fighter: it runs on a new bot, on you or on another player.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "pvp_fighter",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "skilling_solo",
+      "name": "Skilling solo",
+      "description": "One bot on Skilling: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "skilling",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    }
+  ]
+}

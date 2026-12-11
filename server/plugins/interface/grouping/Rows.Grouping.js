@@ -172,7 +172,7 @@ function candidates(viewer, me) {
   const here = viewer.getLocation();
   const found = [];
   core.World.getPlayers().forEach((other) => {
-    if (!other || other === viewer || other.isPlayerBot?.() === true) return;
+    if (!other || other === viewer) return;
     const them = Members.identify(other);
     if (!them || them.profile !== me.profile || !Store.isPresent(them.profile, them.account)) return;
     if (group?.members.has(them.account) || viewer.getRelations().hasIgnore(them.account)) return;

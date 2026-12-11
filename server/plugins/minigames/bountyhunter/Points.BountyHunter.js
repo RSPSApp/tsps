@@ -78,7 +78,6 @@ function rogueKilled({ killer }) {
 }
 
 function showBalance({ player }) {
-  if (player.isPlayerBot?.() === true) return;
   player.sendMessage(`You currently have ${getPoints(player).toLocaleString()} Bounty Hunter points.`);
 }
 

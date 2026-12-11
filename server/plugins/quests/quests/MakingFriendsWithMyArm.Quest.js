@@ -491,7 +491,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   }
 
   function syncPrisonNpcs(player) {
-    if (!player || typeof player.isPlayerBot === "function" && player.isPlayerBot()) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     const inPrison = stage >= STAGE_PRISON && stage < STAGE_MOTHER_DEAD;
     if (inPrison) {

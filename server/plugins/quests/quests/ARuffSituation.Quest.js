@@ -623,7 +623,7 @@ module.exports = function registerARuffSituationQuest(api) {
   }
 
   function syncNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     spawnTracked(player, "talia", { id: TALIA_NPC_ID, ...TALIA_TILE, z: 0, wanderRadius: 0 });
     spawnTracked(player, "chase", { id: 16487, ...CHASE_TILE, z: 0, wanderRadius: 0 });
 
@@ -1177,7 +1177,7 @@ module.exports = function registerARuffSituationQuest(api) {
     syncNpcs(player);
     // Login bootstrap and desktop Welcome both replace the root, clearing early scene UI.
     // Match WelcomeScreen's bypasses; only resume once the final gameframe is mounted.
-    pendingRecovery.set(player, { waitForWelcome: !(isNewAccount || player.isPlayerBot?.() === true
+    pendingRecovery.set(player, { waitForWelcome: !(isNewAccount
       || api.core.Wilderness.isInLocation(player.getLocation()) || player.getAttribute("mobile-client") === true) });
     refreshQuestList(player);
   }

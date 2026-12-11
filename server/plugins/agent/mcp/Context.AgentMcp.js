@@ -1,9 +1,12 @@
 const { z } = require("zod");
+// What a player's client was told (messages, client updates) and the scene it shows are the
+// player SDK's (plugins/player-sdk); the tools here read them the same way scripts do.
+const { track, takeMessages: takeTrackedMessages, takeClient: takeTrackedClient } = require("../../player-sdk/ClientView.PlayerSdk");
+const { scene, tile } = require("../../player-sdk/Scene.PlayerSdk");
 
 // Shared helpers for the AgentMcp tool files: finding and driving players, waiting for them to
 // finish, and resolving things by name.
 
-const MAX_MESSAGES = 100;
 const MAX_WAIT_TICKS = 50;
 // Idle this many ticks in a row (no activity, same tile) before a wait counts as finished.
 const STILL_TICKS = 2;
@@ -11,115 +14,10 @@ const STILL_TICKS = 2;
 const MAX_CLICKS = 50;
 // Skilling plugins replay their animation every 4-5 ticks, so one this recent means still at it.
 const ANIMATION_TICKS = 5;
-const tracked = new WeakMap();
-const npcAnimations = new WeakMap();
-
-function lastNpcAnimation(npc, World) {
-  let animation = npcAnimations.get(npc);
-  if (!animation) {
-    animation = { id: npc.getAnimation?.()?.getId?.() ?? null, tick: World.getProcessCycle(), chat: npc.forcedChat ?? null, chatTick: World.getProcessCycle() };
-    npcAnimations.set(npc, animation);
-    const perform = npc.performAnimation?.bind(npc);
-    if (perform) npc.performAnimation = (next) => {
-      animation.id = next?.getId?.() ?? null;
-      animation.tick = World.getProcessCycle();
-      return perform(next);
-    };
-    const chat = npc.forceChat?.bind(npc);
-    if (chat) npc.forceChat = (text) => {
-      animation.chat = text;
-      animation.chatTick = World.getProcessCycle();
-      return chat(text);
-    };
-  }
-  return animation;
-}
-
-// Records game messages, animation timing and what the client was told (varbits, varps,
-// interfaces, interaction modes) for players an agent has touched; the client still receives everything.
-function track(player, World) {
-  let state = tracked.get(player);
-  if (state) return state;
-  state = { messages: [], animatedAt: -Infinity, client: emptyClientLog() };
-  tracked.set(player, state);
-  const sender = player.getPacketSender();
-  const send = sender.sendMessage.bind(sender);
-  sender.sendMessage = (message) => {
-    state.messages.push(String(message));
-    if (state.messages.length > MAX_MESSAGES) state.messages.shift();
-    return send(message);
-  };
-  // Messages on another chat channel (spam, an NPC's line) are game messages too.
-  const sendTyped = sender.sendTypedMessage.bind(sender);
-  sender.sendTypedMessage = (chatType, message, from) => {
-    state.messages.push(String(message));
-    if (state.messages.length > MAX_MESSAGES) state.messages.shift();
-    return sendTyped(chatType, message, from);
-  };
-  recordClient(sender, state);
-  const animate = player.performAnimation?.bind(player);
-  if (animate) {
-    player.performAnimation = (animation) => {
-      if (animation) state.animatedAt = World.getProcessCycle?.() ?? 0;
-      return animate(animation);
-    };
-  }
-  return state;
-}
-
-const emptyClientLog = () => ({ varbits: {}, varps: {}, interfaces: [], graphics: [], interactionModes: [] });
-
-// Wraps the PacketSender calls a test asserts on. Varbits and varps keep their latest value;
-// interface and interaction mode events keep their order.
-function recordClient(sender, state) {
-  // Only sendSubInterface delegates immediately to mount; sendInterface first emits player callbacks.
-  const legacyMountCalls = [];
-  const wrap = (name, record, legacyMount = false) => {
-    const original = sender[name]?.bind(sender);
-    if (!original) return;
-    sender[name] = (...args) => {
-      if (legacyMount) legacyMountCalls.push({ pending: true });
-      try {
-        record(...args);
-        while (state.client.interfaces.length > MAX_MESSAGES) state.client.interfaces.shift();
-        if (state.client.interactionModes.length > MAX_MESSAGES) state.client.interactionModes.shift();
-        return original(...args);
-      } finally {
-        if (legacyMount) legacyMountCalls.pop();
-      }
-    };
-  };
-  wrap("sendGraphic", (graphic, at) => {
-    // PacketSender.sendGraphic reads `graphic.id`, so plain `{ id, delay, height }` objects are valid.
-    state.client.graphics.push({ id: graphic.getId?.() ?? graphic.id, x: at.getX(), y: at.getY(), z: at.getZ() });
-    if (state.client.graphics.length > MAX_MESSAGES) state.client.graphics.shift();
-  });
-  wrap("sendVarbit", (id, value) => { state.client.varbits[id] = value; });
-  wrap("sendConfig", (id, value) => { state.client.varps[id] = value; });
-  wrap("sendInterface", (id) => state.client.interfaces.push(`open ${id}`));
-  wrap("sendSubInterface", () => {}, true);
-  wrap("mountSubInterface", (target, group, type = 1) => {
-    const legacy = legacyMountCalls.at(-1);
-    if (legacy?.pending) legacy.pending = false;
-    else if (target === ((161 << 16) | 16) && type === 0) state.client.interfaces.push(`open ${group}`);
-    state.client.interfaces.push(`open ${group} on ${target >>> 16}:${target & 0xffff}`);
-  });
-  wrap("closeSubInterface", (target) => state.client.interfaces.push(`close ${target >>> 16}:${target & 0xffff}`));
-  wrap("sendInterfaceRemoval", () => state.client.interfaces.push("close main"));
-  wrap("sendInterfaceDisplayState", (uid, hide) => state.client.interfaces.push(`${hide ? "hide" : "show"} ${uid >>> 16}:${uid & 0xffff}`));
-  wrap("sendInteractionMode", (world, tile, entity) => state.client.interactionModes.push(`set ${world} tile=${tile} entity=${entity}`));
-  wrap("sendResetInteractionMode", (world) => state.client.interactionModes.push(`reset ${world}`));
-  // The flashing hint arrow (an Agility arena's marked pillar), and its removal.
-  wrap("sendPositionalHint", (at) => { if (at?.getX) state.client.hint = { x: at.getX(), y: at.getY() }; });
-  wrap("clearHintArrow", () => { state.client.hint = { cleared: true }; });
-}
-
-const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 
 function createContext(core, server) {
   const {
-    World, MapObjects, ObjectDefinition, ItemDefinition, GameConstants, TaskManager, MultiChatboxPrompt,
-    RegionManager, BoatManager,
+    World, ItemDefinition, GameConstants, TaskManager, MultiChatboxPrompt,
   } = core;
 
   const find = (username) => {
@@ -156,6 +54,7 @@ function createContext(core, server) {
     const busy = [];
     if (p.getMovementQueue?.()?.hasPendingWork()) busy.push("moving");
     if (TaskManager?.hasActiveTask(p.getIndex(), "MovementTask")) busy.push("walking to interact");
+    if (p.getForceMovement?.() != null || TaskManager?.hasActiveTask(p, "ForceMovementTask")) busy.push("force moving");
     if (p.getCombat?.()?.hasPendingWork()) busy.push("combat");
     const now = World.getProcessCycle?.();
     if (now !== undefined && now - track(p, World).animatedAt <= ANIMATION_TICKS) busy.push("animating");
@@ -165,14 +64,9 @@ function createContext(core, server) {
   const waitingOn = (p) => p.getDialogueManager?.()?.isActive() || MultiChatboxPrompt?.getPending(p)
     ? "dialogue" : p.getInterfaceId?.() > 0 ? "interface" : null;
   // Game messages since the last call; each message is returned once.
-  const takeMessages = (p) => track(p, World).messages.splice(0);
+  const takeMessages = (p) => takeTrackedMessages(p, World);
   // What the client was told since the last call, leaving out empty parts.
-  const takeClient = (p) => {
-    const state = track(p, World);
-    const log = state.client;
-    state.client = emptyClientLog();
-    return Object.fromEntries(Object.entries(log).filter(([, value]) => Object.keys(value).length > 0));
-  };
+  const takeClient = (p) => takeTrackedClient(p, World);
   const area = (p) => {
     const current = p.getArea?.();
     return current ? { name: current.getName(), plugin: current.pluginName ?? null, private: !!p.getPrivateArea?.() } : null;
@@ -210,131 +104,8 @@ function createContext(core, server) {
   };
   // Everything with a menu within `radius` tiles of the player.
   const nearby = (p, radius) => {
-    const here = p.getLocation();
-    const privateArea = p.getPrivateArea?.() ?? null;
-    const isDeck = !!privateArea?.boat && privateArea.countsAsMainWorld?.() === true;
-    const viewedArea = privateArea && !privateArea.countsAsMainWorld() ? privateArea : null;
-    const deckArea = isDeck ? privateArea : null;
-    const root = isDeck ? BoatManager.rootLocation(p) : here;
-    const near = (loc, center) => loc.getZ() === center.getZ()
-      && Math.abs(loc.getX() - center.getX()) <= radius && Math.abs(loc.getY() - center.getY()) <= radius;
-
-    const sceneObjects = new Map();
-    // Scene identity is tile + loc type: a personal/owner overlay replaces the base cache loc.
-    const keyOf = object => {
-      const at = object.getLocation();
-      return `${at.getX()},${at.getY()},${at.getZ()},${object.getType()}`;
-    };
-    const loadRegions = (center) => {
-      const minX = center.getX() - radius;
-      const maxX = center.getX() + radius;
-      const minY = center.getY() - radius;
-      const maxY = center.getY() + radius;
-      for (let regionX = Math.floor(minX / 64); regionX <= Math.floor(maxX / 64); regionX++) {
-        const firstX = Math.max(minX, regionX * 64);
-        for (let regionY = Math.floor(minY / 64); regionY <= Math.floor(maxY / 64); regionY++) {
-          const firstY = Math.max(minY, regionY * 64);
-          RegionManager?.loadMapFiles?.(firstX, firstY, false);
-        }
-      }
-    };
-    const addWorldObjects = (center) => {
-      loadRegions(center);
-      for (let x = center.getX() - radius; x <= center.getX() + radius; x++) {
-        for (let y = center.getY() - radius; y <= center.getY() + radius; y++) {
-          const objects = MapObjects.mapObjects.get(MapObjects.getHash(x, y, center.getZ()));
-          for (const object of objects ?? []) {
-            const at = object.getLocation();
-            if (at.getX() === x && at.getY() === y && at.getZ() === center.getZ()) sceneObjects.set(keyOf(object), object);
-          }
-          if (viewedArea) {
-            const tile = new core.Location(x, y, center.getZ());
-            for (const object of viewedArea.getTemplateObjects?.(tile) ?? []) {
-              const at = object.getLocation();
-              if (at.getX() === x && at.getY() === y && at.getZ() === center.getZ()) sceneObjects.set(keyOf(object), object);
-            }
-          }
-        }
-      }
-      for (const object of MapObjects.ownerObjectsInScene?.(
-        p, center.getX() - radius, center.getY() - radius, radius * 2 + 1,
-      ) ?? []) {
-        if (near(object.getLocation(), center)) sceneObjects.set(keyOf(object), object);
-      }
-    };
-
-    // A boat deck has two coordinate spaces: main-world locs/NPCs around the root tile, and
-    // deck locs/NPCs around the player's local deck tile. Ordinary worlds and templated
-    // instances keep their single here/viewedArea space.
-    addWorldObjects(root);
-    const deckObjects = deckArea?.getObjects?.() ?? [];
-    const deckObjectSet = deckArea ? new Set(deckObjects) : null;
-    const viewedObjectSet = viewedArea ? new Set(viewedArea.getObjects?.() ?? []) : null;
-    if (isDeck) {
-      for (const object of deckObjects) {
-        if (near(object.getLocation(), here)) sceneObjects.set(keyOf(object), object);
-      }
-    } else {
-      for (const object of viewedObjectSet ?? []) {
-        if (near(object.getLocation(), here)) sceneObjects.set(keyOf(object), object);
-      }
-    }
-    for (const removed of World.getRemovedObjects()) {
-      const area = removed.getPrivateArea();
-      if ((area === viewedArea || area === deckArea) && sceneObjects.get(keyOf(removed))?.getId() === removed.getId()) {
-        sceneObjects.delete(keyOf(removed));
-      }
-    }
-    const objects = [];
-    for (const object of sceneObjects.values()) {
-      if (object.getId() < 0) continue;
-      const definition = ObjectDefinition.forPlayer(object.getId(), p);
-      const options = definition?.getInteractions()?.filter(Boolean);
-      const at = object.getLocation();
-      const name = definition?.getName?.();
-      const isDeckObject = deckObjectSet?.has(object) ?? false;
-      const isViewedAreaObject = viewedObjectSet?.has(object) ?? false;
-      if (options?.length || isDeckObject || isViewedAreaObject || (name && name !== "null")) {
-        const spawnedBy = object.getSpawnedBy?.();
-        objects.push({ id: object.getId(), displayId: definition?.id ?? object.getId(), name, options: options ?? [], type: object.getType(), x: at.getX(), y: at.getY(), z: at.getZ(), ...(spawnedBy ? { spawnedBy } : {}) });
-      }
-    }
-
-    const npcsByIndex = new Map();
-    const addNpcs = (center, area) => {
-      for (const npc of World.getNpcsNear(center, radius, area)) {
-        if (npc.isOwnerOnly?.() && npc.getOwner?.() !== p) continue;
-        npcsByIndex.set(npc.getIndex(), npc);
-      }
-    };
-    addNpcs(root, isDeck ? null : viewedArea);
-    if (isDeck) addNpcs(here, deckArea);
-    const npcs = [];
-    for (const npc of npcsByIndex.values()) {
-      const definition = npc.getCurrentDefinition(p);
-      const animation = lastNpcAnimation(npc, World);
-      npcs.push({
-        index: npc.getIndex(), id: npc.getContentId?.(p) ?? definition?.getId?.() ?? npc.getId(), name: definition?.getName(),
-        hitpoints: npc.getHitpoints(), maxHitpoints: npc.getMaxHitpoints(), headIcon: npc.getHeadIcon?.() ?? -1,
-        combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: npc.getInteractingMobile?.()?.getIndex?.() ?? -1,
-        animation: animation.id, animationTick: animation.tick,
-        chat: animation.chat, chatTick: animation.chatTick,
-        options: (definition?.getActions() ?? []).filter(Boolean), ...tile(npc.getLocation()),
-        spawnedBy: npc.getSpawnLineage?.()?.owner ?? null,
-      });
-    }
-
-    const groundByKey = new Map();
-    for (const item of World.getItems()) {
-      const at = item.getPosition();
-      if (!near(at, root) && !(isDeck && near(at, here))) continue;
-      groundByKey.set(`${item.getItem().getId()}@${at.getX()},${at.getY()},${at.getZ()}`, {
-        id: item.getItem().getId(), name: item.getItem().getDefinition().getName(),
-        amount: item.getItem().getAmount(), ...tile(at),
-      });
-    }
-
-    return { npcs, objects, groundItems: Array.from(groundByKey.values()) };
+    const { npcs, objects, groundItems } = scene(core, p, radius);
+    return { npcs, objects, groundItems };
   };
   // Nearest NPC/object/ground item called `target` (that has `option`, when given). Errors name
   // what is nearby so the agent can correct itself.

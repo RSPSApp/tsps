@@ -41,9 +41,9 @@ test('no tip with the setting off, saved or already sent', () => {
   assert.equal(turnedBackOn.messages.length, 1, 'the saved choice wins over a stale varbit');
 });
 
-test('bots get no tip', () => {
+test('bots get a tip like any player', () => {
   const bot = player({});
   bot.isPlayerBot = () => true;
   LoginTips.sendTip({ player: bot });
-  assert.deepEqual(bot.messages, []);
+  assert.equal(bot.messages.length, 1);
 });

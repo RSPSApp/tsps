@@ -1411,3 +1411,13 @@ span.host-template-trigger-icon { display: grid; width: 24px; height: 24px; }
 .local-bot-plan-dialog output:not(:empty) { display: block; margin-top: 8px; }
 :is(.local-bot-plan-dialog, .local-bot-spawn-rules)::backdrop { background: #0009; }
 .local-bot-overrides [hidden] { display: none; }
+/* Bot scripts section (BotScripts.WorldAdmin.js) */
+.bot-scripts { display: grid; gap: 14px; padding: 4px 2px 24px; }
+.bot-scripts h2 { margin: 6px 0 0; font-size: var(--fs-md, 15px); color: #e3ddcf; }
+.bot-scripts-note { margin: 0; color: #aaa59a; font-size: var(--fs-sm); }
+.bot-scripts-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.bot-scripts-deploy { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.bot-scripts-deploy label { display: grid; gap: 4px; font-size: var(--fs-sm); color: #aaa59a; }
+.bot-scripts-deploy input[type=number] { width: 84px; }
+.bot-scripts-params { flex: 1 1 240px; }
+.bot-scripts-heading { display: flex; align-items: center; justify-content: space-between; }

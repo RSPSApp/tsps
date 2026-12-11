@@ -1,7 +1,5 @@
 const Layout = require("./Layout.AdminPanel");
 const Teleports = require("./Teleports.AdminPanel");
-const Bots = require("./Bots.AdminPanel");
-const BotView = require("./BotView.AdminPanel");
 const Testing = require("./Testing.AdminPanel");
 const Spawn = require("./Spawn.AdminPanel");
 const ContainerView = require("./Containers.AdminPanel");
@@ -10,7 +8,7 @@ const Containers = require("../Containers.PlayerTools");
 const { randomUUID } = require("node:crypto");
 const { describePlayer, searchItems, applyPlayerTool } = require("../PlayerTools");
 const { GROUP_ID, MAIN_MODAL_UID, COMPONENT: C, TAB_LABELS, DATA_COMPONENTS, BUTTONS, ROW_SLOTS, PRESETS, QUEST_ACTIONS, SKILL_ORDER, uid } = Layout;
-const TAB = { PLAYERS: 0, TELEPORTS: 1, ITEMS: 2, EDITOR: 3, STATS: 3, QUESTS: 3, STAFF: 3, CHEATS: 4, TESTING: 4, GODMODE: 4, SPAWN: 5, NPCS: 5, BOTS: 6 };
+const TAB = { PLAYERS: 0, TELEPORTS: 1, ITEMS: 2, EDITOR: 3, STATS: 3, QUESTS: 3, STAFF: 3, CHEATS: 4, TESTING: 4, GODMODE: 4, SPAWN: 5, NPCS: 5 };
 const SECTION = { SKILLS: 0, QUESTS: 1, STAFF: 2, INVENTORY: 3, EQUIPMENT: 4, BANK: 5, CHARACTER: 6 };
 const CONTAINERS = ["inventory", "equipment", "bank"];
 const RANKS = [["NONE", "Player"], ["MODERATOR", "Moderator"], ["ADMINISTRATOR", "Admin"], ["OWNER", "Owner"], ["DEVELOPER", "Developer"]];
@@ -70,21 +68,20 @@ function visibility(player, state) {
   const sender = player.getPacketSender();
   const editor = state.tab === TAB.EDITOR || state.tab === TAB.ITEMS, skills = state.tab === TAB.EDITOR && state.section === SECTION.SKILLS;
   const teleport = state.tab === TAB.TELEPORTS;
-  const botForm = state.tab === TAB.BOTS && Bots.config(state).view !== "browse";
   state.visibility=new Map();
   const hide = (components, value) => components.forEach(component => {
     state.visibility.set(component,value); sender.sendInterfaceDisplayState(uid(component), value);
   });
   const container = state.tab === TAB.EDITOR && state.section >= SECTION.INVENTORY && state.section <= SECTION.BANK;
   const bank = container && state.section === SECTION.BANK;
-  hide([C.SEARCH_BOX, C.SEARCH_INPUT, C.STATUS, C.LIST_VIEW, C.LIST_SCROLLBAR], skills || container || botForm);
+  hide([C.SEARCH_BOX, C.SEARCH_INPUT, C.STATUS, C.LIST_VIEW, C.LIST_SCROLLBAR], skills || container);
   hide([V.VIEW, V.SCROLLBAR], !container || bank);
   hide([V.INVENTORY], !container || state.section !== SECTION.INVENTORY);
   hide([V.EQUIPMENT], !container || state.section !== SECTION.EQUIPMENT);
   hide([V.BANK_VIEW, V.BANK_SCROLLBAR, V.BANK_TABS, V.BANK_INFO], !bank);
   hide([C.SKILL_VIEW, C.SKILL_SCROLLBAR], !skills);
   hide(QUEST_BUTTONS, state.tab !== TAB.EDITOR || state.section !== SECTION.QUESTS);
-  hide([C.PANEL, C.PANEL_BORDER, C.DETAIL_VIEW, C.DETAIL_SCROLLBAR], teleport || skills || bank || botForm);
+  hide([C.PANEL, C.PANEL_BORDER, C.DETAIL_VIEW, C.DETAIL_SCROLLBAR], teleport || skills || bank);
   hide([C.UTILITY, C.UTILITY_LABEL, C.MAP_TELEPORT, C.MAP_TELEPORT_LABEL], !teleport);
   hide(Layout.SECTION_LABELS.flatMap((_, i) => [C.SECTION_START + i, C.SECTION_LABEL_START + i]), !editor);
   hide(Layout.SPAWN_LABELS.flatMap((_, i) => [C.SPAWN_START + i, C.SPAWN_LABEL_START + i]), state.tab !== TAB.SPAWN);
@@ -93,19 +90,16 @@ function visibility(player, state) {
   if (state.tab === TAB.NPCS) api.emitCustomEvent("admin:testing-tools", npcTools);
   hide([C.ADD_ITEMS, C.ADD_ITEMS_LABEL], state.tab!==TAB.ITEMS && !(state.tab === TAB.SPAWN && (state.spawnKind??'npc')==='npc' && npcTools.allowed?.npc));
   sender.sendString(state.tab === TAB.NPCS ? "Clear my NPCs" : state.tab === TAB.ITEMS ? "Back to slots" : "Add items", uid(C.ADD_ITEMS_LABEL));
-  hide([C.EDITOR_HINT], editor || teleport || state.tab === TAB.BOTS);
-  hide([C.TARGET_BUTTON, C.SELF_BUTTON], state.tab === TAB.BOTS);
-  hide([C.TARGET], botForm);
-  TAB_LABELS.forEach((_, i) => hide([C.TAB_START + i, C.TAB_LABEL_START + i], botForm || i === TAB.ITEMS));
+  hide([C.EDITOR_HINT], editor || teleport);
+  TAB_LABELS.forEach((_, i) => hide([C.TAB_START + i, C.TAB_LABEL_START + i], i === TAB.ITEMS));
   hide([C.CONTAINER_ADD,C.CONTAINER_ADD_LABEL], !(container && [SECTION.INVENTORY,SECTION.BANK].includes(state.section)));
   sender.sendString('Add item',uid(C.CONTAINER_ADD_LABEL));
   for (let i = 0; i < Layout.SECTION_LABELS.length; i++) sender.sendString(
     `${(i === state.section) ? "<col=ffffff>" : "<col=ffd27f>"}${Layout.SECTION_LABELS[i]}</col>`, uid(C.SECTION_LABEL_START + i));
   sender.sendString(teleport ? "Click a destination to teleport" : state.tab === TAB.ITEMS
     ? `Add to ${state.target.getUsername()}'s ${state.itemDestination ?? "inventory"}`
-    : state.tab === TAB.BOTS ? "Configure and deploy bots as yourself" : state.tab === TAB.SPAWN ? `Spawns under ${safe(player.getUsername())} or nearby` : "", uid(C.EDITOR_HINT));
+    : state.tab === TAB.SPAWN ? `Spawns under ${safe(player.getUsername())} or nearby` : "", uid(C.EDITOR_HINT));
   sender.sendString("Enter coordinates", uid(C.UTILITY_LABEL));
-  BotView.render(api, player, state, uid, hide);
 }
 function activeContainer(state) {
   return state.tab === TAB.EDITOR && state.section >= SECTION.INVENTORY && state.section <= SECTION.BANK ? CONTAINERS[state.section - SECTION.INVENTORY] : null;
@@ -368,15 +362,6 @@ function sendRows(player, state, active) {
     row(tab, entry.name, entry.detail, { testing: entry.key, section }, { description: entry.description,
       ...Object.fromEntries(["primary", "secondary", "third", "fourth"].map((key, i) => [key, entry.actions[i] ?? ""])) }, { parentId: cheatGroups.get(groupKey) });
   }
-  if (state.tab === TAB.BOTS) {
-    const groups = new Map();
-    for (const entry of Bots.rows(api, player, state)) {
-      const id = row(TAB.BOTS, entry.name, entry.detail, entry.group ? { group: entry.key } : { botKey: entry.key },
-        { ...entry.panel, info: entry.info ?? `Spawning as ${safe(player.getUsername())}` },
-        entry.group ? { expandable: true, collapsed: entry.collapsed ?? false } : entry.parent ? { parentId: groups.get(entry.parent) } : {});
-      if (entry.group) groups.set(entry.key, id);
-    }
-  }
   if (exhausted) {
     sessions.delete(player);
     player.getPacketSender().sendInterfaceRemoval();
@@ -394,7 +379,7 @@ function sendRows(player, state, active) {
   state.displayRows = new Map(rows.map(row => [row.id, row]));
   const sender = player.getPacketSender();
   DATA_COMPONENTS.forEach((component, i) => sender.sendString(JSON.stringify(parts[i] ?? []), uid(component)));
-  sender.sendString(state.tab === TAB.BOTS ? `Deploying as: ${safe(player.getUsername())}` : state.tab === TAB.SPAWN ? `Spawning as: ${safe(player.getUsername())}` : `Target: ${safe(state.target.getUsername())}`, uid(C.TARGET));
+  sender.sendString(state.tab === TAB.SPAWN ? `Spawning as: ${safe(player.getUsername())}` : `Target: ${safe(state.target.getUsername())}`, uid(C.TARGET));
   let total = 0;
   for (const skill of metadata.skills) {
     total += skill.level;
@@ -427,7 +412,7 @@ function openAdmin({ player, tab }) {
   if (!eligible(player) || !actorOnline(player)) return true;
   if (sessions.get(player)?.busy) { tell(player, "Wait for the current change to finish saving."); return true; }
   player.getPacketSender().sendInterfaceRemoval();
-  const state = { target: player, tab: tab === "bots" ? TAB.BOTS : TAB.PLAYERS, section: SECTION.SKILLS, itemDestination: "inventory", items: [], npcs: [], undo: null, ids: new Map(), nextRowId: 0, version: 0, selected: null, busy: false,
+  const state = { target: player, tab: TAB.PLAYERS, section: SECTION.SKILLS, itemDestination: "inventory", items: [], npcs: [], undo: null, ids: new Map(), nextRowId: 0, version: 0, selected: null, busy: false,
     searchSession: randomUUID(), searchSequence: 0, itemQuery: "", spawnKind:'npc', spawnItems:[] };
   sessions.set(player, state);
   player.setInterfaceId(GROUP_ID);
@@ -718,58 +703,6 @@ function clickAction({ player, buttonId, opId = 1 }) {
   return true;
 }
 
-function changeBot(player, state, key, value) {
-  const message = Bots.act(api, player, state, key, value);
-  if (state.botConfig?.transferred) { logout({ player }); return; }
-  if (session(player) !== state) return;
-  state.botConfig.feedback = message ?? "";
-  if (message) tell(player, message);
-  state.selected = null;
-  player.getFrameUpdater().clear(uid(C.SEARCH_INPUT));
-  player.getPacketSender().sendString("", uid(C.SEARCH_INPUT));
-  sendRows(player, state, state.tab);
-}
-
-function clickBot({ player, buttonId, opId = 1 }) {
-  const state = ready(player);
-  if (!state || state.tab !== TAB.BOTS || opId !== 1) return true;
-  cancelPrompt(player, state);
-  const B = BotView.C, component = buttonId & 65535, config = Bots.config(state);
-  if ([B.DEPLOYMENTS, B.DEPLOYMENTS_LABEL].includes(component)) {
-    if (config.view !== "browse") return true;
-    const request = { player, handled: false };
-    api.emitCustomEvent("admin:bots-open-deployments", request);
-    if (!request.handled) tell(player, request.error ?? "Bot routines and deployment plans are unavailable.");
-    return true;
-  }
-  const category = component >= B.CATEGORY_LABEL && component < B.CATEGORY_LABEL + Bots.CATEGORIES.length
-    ? component - B.CATEGORY_LABEL : component - B.CATEGORY;
-  if (category >= 0 && category < Bots.CATEGORIES.length) {
-    config.category = Bots.CATEGORIES[category]; config.view = config.category === "self" ? "self" : "browse";
-    config.feedback = ""; state.selected = null; state.botButtons = new Map();
-    player.getFrameUpdater().clear(uid(C.SEARCH_INPUT)); player.getPacketSender().sendString("", uid(C.SEARCH_INPUT));
-    sendRows(player, state, state.tab); return true;
-  }
-  if ([B.BACK, B.BACK_LABEL].includes(component)) {
-    config.view = "browse"; if (config.category === "self") config.category = "spawn";
-    config.feedback = ""; state.selected = null; state.botButtons = new Map();
-    sendRows(player, state, state.tab); return true;
-  }
-  let key = state.botButtons?.get(component);
-  if (config.view === "setup") {
-    if ([B.MINUS, B.MINUS_LABEL].includes(component)) key = "count-down";
-    else if ([B.PLUS, B.PLUS_LABEL].includes(component)) key = "count-up";
-    else if (component === B.COUNT) key = "count";
-    else if ([B.LOCATION, B.LOCATION_LABEL].includes(component)) key = "location";
-    else if ([B.LEVELS, B.LEVELS_LABEL].includes(component)) key = "levels";
-    else if ([B.PRIMARY, B.PRIMARY_LABEL].includes(component)) key = "deploy";
-  } else if (config.view === "self" && [B.PRIMARY, B.PRIMARY_LABEL].includes(component)) key = "control:self";
-  if (key === "count") prompt(player, state, `Bots to spawn (1-${state.botSnapshot?.limit ?? 20})?`, true, amount => changeBot(player, state, key, amount));
-  else if (key === "control:rename") prompt(player, state, "Enter the bot's new display name (up to 12 characters).", false, name => changeBot(player, state, key, name));
-  else if (key) changeBot(player, state, key);
-  return true;
-}
-
 function clickUtility({ player }) {
   const state = ready(player);
   if (!state) return true;
@@ -937,7 +870,6 @@ function attach(pluginApi) {
   pluginApi.registerCustomInterface(Layout.buildInterface(pluginApi.core.CacheDefinitions.getEnumValues(SKILL_ICON_ENUM), pluginApi.core.CacheDefinitions.getEnumValues(EQUIPMENT_EMPTY_ICON_ENUM)));
   pluginApi.registerCommand("admin", openAdmin, pluginApi.core.PlayerRights.ADMINISTRATOR, "Open the in-game admin panel");
   pluginApi.onInterfaceActionButton(TAB_BUTTONS, clickTab);
-  pluginApi.onInterfaceActionButton(BotView.components.map(uid), clickBot);
   pluginApi.onInterfaceActionButton(ROW_BUTTONS, selectRow);
   pluginApi.onInterfaceActionButton(ACTION_BUTTONS, clickAction);
   pluginApi.onInterfaceActionButton(UTILITY_BUTTONS, clickUtility);
@@ -964,4 +896,4 @@ function attach(pluginApi) {
 }
 
 module.exports = attach;
-module.exports._test = { Layout, TAB, SECTION, BotView };
+module.exports._test = { Layout, TAB, SECTION };

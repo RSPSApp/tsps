@@ -1,0 +1,365 @@
+"use strict";
+
+// Builds the decoded client messages (ClientProtocol's ClientMessage) a real client sends for a
+// click, so the server's own input handling runs exactly as it does for a person. Each builder
+// returns a message object and throws a readable error when the click is impossible (no such
+// option, an empty slot), naming what is there instead.
+
+/** The inventory widget (149:0) and the widget op of each cache inventory option (Use is op 5). */
+const INVENTORY_GROUP_ID = 149;
+const INVENTORY_WIDGET_OPS = [2, 3, 4, 6, 7];
+/** The inventory widget id inventory_action carries, as the web client sends it. */
+const INVENTORY_ACTION_WIDGET_ID = 3214;
+/** Prayer book (group 541): its children map onto prayers in PrayerHandler.prayerIdForChild. */
+const PRAYER_GROUP_ID = 541;
+/** Combat tab (593): style buttons, auto retaliate and the special attack bar shown since rev 241. */
+const COMBAT_GROUP_ID = 593;
+// The autocast spell selector (Autocasting.AUTOCAST_INTERFACE) and its spell list.
+const AUTOCAST_GROUP_ID = 201;
+const AUTOCAST_CONTAINER_CHILD = 1;
+const COMBAT_STYLE_CHILDREN = [6, 10, 14, 18];
+const COMBAT_SPECIAL_ATTACK_CHILD = 57;
+const COMBAT_OFFHAND_SPECIAL_ATTACK_CHILD = 67;
+/** Worn equipment tab (387): slot buttons start at child 15, in EquipPacketListener's slot order. */
+const EQUIPMENT_GROUP_ID = 387;
+const EQUIPMENT_FIRST_CHILD = 15;
+const EQUIPMENT_SLOTS = [0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 13];
+/** Varps the client transmits when a setting is clicked (NetworkBuilder's varp_transmit). */
+const VARP_COMBAT_STYLE = 43;
+const VARP_AUTO_RETALIATE = 172;
+const VARP_RUN = 173;
+/** The player right-click menu: slots the server puts Attack, Trade with and Follow in. */
+const PLAYER_OPTIONS = Object.freeze({ attack: 1, trade: 2, "trade with": 2, follow: 3 });
+/** A shop's stock widget child and the fixed Buy/Sell amounts. */
+const SHOP_STOCK_CHILD = 16;
+const SHOP_AMOUNTS = [50, 10, 5, 1];
+
+const lower = (value) => String(value ?? "").toLowerCase();
+const widget = (groupId, childId) => ({ widgetId: (groupId << 16) | childId, groupId, childId });
+
+function itemName(core, id) {
+  return core.ItemDefinition.forId(id)?.getName?.() ?? `item ${id}`;
+}
+
+let itemIndex = null;
+/**
+ * Item ids by lower-case name, first unnoted id for each name (cache order), built once on first use.
+ * For the Grand Exchange search and other "by name" picks of items the player does not hold.
+ */
+function itemIdByName(core, name) {
+  if (!itemIndex) {
+    itemIndex = new Map();
+    // Several items share a name (quest and minigame copies: one "Coins" does not stack). The
+    // first tradeable one is the item players mean; with none tradeable, the first.
+    const { CacheDefinitions } = core;
+    const count = CacheDefinitions.getBaseCounts().items;
+    const tradeable = new Set();
+    for (let id = 0; id < count; id++) {
+      if (!CacheDefinitions.hasItem(id)) continue;
+      const definition = core.ItemDefinition.forId(id);
+      const key = definition?.getName?.()?.toLowerCase();
+      if (!key || key === "null" || definition.isNoted?.() || tradeable.has(key)) continue;
+      const isTradeable = definition.isTradeable?.() === true;
+      if (itemIndex.has(key) && !isTradeable) continue;
+      itemIndex.set(key, id);
+      if (isTradeable) tradeable.add(key);
+    }
+  }
+  return itemIndex.get(String(name).toLowerCase()) ?? null;
+}
+
+/** The option's 1-based click type on an NPC, from its current definition for this player. */
+function npcOption(core, p, npc, option) {
+  const actions = npc.getCurrentDefinition(p)?.getActions() ?? [];
+  const clickType = actions.findIndex((action) => lower(action) === lower(option)) + 1;
+  if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${actions.filter(Boolean).join(", ")}`);
+  return { type: "npc_option", index: npc.getIndex(), clickType };
+}
+
+/** A map object's option, sent by label so the server resolves it against the object's definition. */
+function objectOption(id, x, y, option) {
+  return typeof option === "number"
+    ? { type: "object_option", id, x, y, clickType: option }
+    : { type: "object_option", id, x, y, action: option };
+}
+
+function groundItemOption(itemId, x, y, option = "Take") {
+  return typeof option === "number"
+    ? { type: "ground_item_action", itemId, x, y, optionIndex: option }
+    : { type: "ground_item_action", itemId, x, y, option };
+}
+
+/** A player menu option: by name (Attack, Trade with, Follow) or by its 1-based slot. */
+function playerOption(index, option) {
+  const slot = typeof option === "number" ? option : PLAYER_OPTIONS[lower(option)];
+  if (!slot) throw new Error(`No player option "${option}"; use Attack, Trade with, Follow or a slot 1-8`);
+  return { type: "player_option", index, option: slot };
+}
+
+function inventoryItem(p, slot) {
+  const item = p.getInventory().getItems()[slot];
+  if (!item || item.getId() < 0 || item.getAmount() <= 0) throw new Error(`Inventory slot ${slot} is empty`);
+  return item;
+}
+
+/** An inventory option by its label (Eat, Wield, Drop, Bury, ...). */
+function inventoryOption(p, slot, option) {
+  const item = inventoryItem(p, slot);
+  return typeof option === "number"
+    ? { type: "inventory_action", slot, itemId: item.getId(), widgetId: INVENTORY_ACTION_WIDGET_ID, optionIndex: option }
+    : { type: "inventory_action", slot, itemId: item.getId(), widgetId: INVENTORY_ACTION_WIDGET_ID, option };
+}
+
+/**
+ * The widget action a client sends for an inventory submenu entry (IF_BUTTON_SUB): the
+ * option's inventory widget op and the entry's 1-based index, as ClientProtocol decodes it.
+ */
+function inventorySubOption(core, itemId, slot, option, subOption) {
+  const definition = core.CacheDefinitions.getItem(itemId);
+  const index = definition?.inventoryActions?.findIndex((label) => lower(label) === lower(option)) ?? -1;
+  const widgetOp = INVENTORY_WIDGET_OPS[index];
+  if (widgetOp === undefined) throw new Error(`Item ${itemId} has no inventory option ${option}`);
+  const entries = definition.subops?.[index] ?? [];
+  const sub = entries.findIndex((label) => lower(label) === lower(subOption));
+  if (sub < 0) throw new Error(`${option} has no submenu entry ${subOption} (has: ${entries.filter(Boolean).join(", ")})`);
+  return {
+    type: "widget_action", ...widget(INVENTORY_GROUP_ID, 0), buttonNum: widgetOp, subOpId: sub + 1, slot, itemId,
+  };
+}
+
+/** Use the item in `slot` on a target: another slot, an NPC, a loc, a ground item or a player. */
+function useItemOn(p, slot, target) {
+  const item = inventoryItem(p, slot);
+  if (target.kind === "inventory") {
+    const other = inventoryItem(p, target.slot);
+    return { type: "inventory_use_on", slot, itemId: item.getId(), target: { kind: "inventory", slot: target.slot, itemId: other.getId() } };
+  }
+  const level = p.getLocation().getZ();
+  return {
+    type: "inventory_use_on", slot, itemId: item.getId(),
+    target: target.kind === "npc" || target.kind === "player"
+      ? { kind: target.kind, id: target.index }
+      : { kind: target.kind, id: target.id, x: target.x, y: target.y, level },
+  };
+}
+
+function dropItem(p, slot) {
+  return inventoryOption(p, slot, "Drop");
+}
+
+/** Remove the item worn in equipment `slot` (EquipPacketListener's slot numbers). */
+function unequip(p, equipmentSlot) {
+  const position = EQUIPMENT_SLOTS.indexOf(equipmentSlot);
+  if (position < 0) throw new Error(`No worn-equipment button for slot ${equipmentSlot}`);
+  const item = p.getEquipment().getItems()[equipmentSlot];
+  if (!item || item.getId() < 0) throw new Error(`Nothing is worn in equipment slot ${equipmentSlot}`);
+  return { type: "widget_action", ...widget(EQUIPMENT_GROUP_ID, EQUIPMENT_FIRST_CHILD + position), buttonNum: 1, itemId: item.getId() };
+}
+
+/** The prayer id for a name ("Protect from Melee", "PIETY", "protect_item") or an id. */
+function prayerId(core, prayer) {
+  if (typeof prayer === "number") return prayer;
+  const key = String(prayer).trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  const id = core.PrayerHandler[key];
+  if (!Number.isInteger(id)) throw new Error(`No prayer named "${prayer}"`);
+  return id;
+}
+
+function togglePrayer(core, p, prayer) {
+  const id = prayerId(core, prayer);
+  const child = core.PrayerHandler.childForPrayer(id, p);
+  if (child == null) throw new Error(`"${prayer}" is not in this player's prayer book`);
+  return { type: "widget_action", ...widget(PRAYER_GROUP_ID, child), buttonNum: 1 };
+}
+
+function specialAttack(offhand = false) {
+  return { type: "widget_action", ...widget(COMBAT_GROUP_ID, offhand ? COMBAT_OFFHAND_SPECIAL_ATTACK_CHILD : COMBAT_SPECIAL_ATTACK_CHILD), buttonNum: 1 };
+}
+
+/**
+ * Autocast a combat spell, as a player sets it: the combat tab's autocast button opens the spell
+ * selector (defensive: the defensive one), then the spell's slot in it. Clicks, in order.
+ */
+function autocast(core, spell, { defensive = false } = {}) {
+  const { Autocasting } = core;
+  let slot = -1;
+  for (let index = 1; index < 64 && slot < 0; index++) if (Autocasting.autocastSpell(index) === spell) slot = index;
+  if (slot < 0) throw new Error(`${spell?.spellId?.() ?? spell} cannot be autocast`);
+  return [
+    { type: "widget_action", ...widget(COMBAT_GROUP_ID, defensive ? 23 : 28), buttonNum: 1 },
+    { type: "widget_action", ...widget(AUTOCAST_GROUP_ID, AUTOCAST_CONTAINER_CHILD), slot, buttonNum: 1 },
+  ];
+}
+
+/** Turn autocast off (the combat tab's autocast spell, clicked). */
+function autocastOff() {
+  return { type: "widget_action", ...widget(COMBAT_GROUP_ID, 26), buttonNum: 1 };
+}
+
+/** Combat style by its slot on the combat tab (0-3), as the style buttons transmit it. */
+function combatStyle(slot) {
+  if (!Number.isInteger(slot) || slot < 0 || slot > 3) throw new Error("Combat style slot must be 0-3");
+  return { type: "widget_action", ...widget(COMBAT_GROUP_ID, COMBAT_STYLE_CHILDREN[slot]), buttonNum: 1 };
+}
+
+function setRun(on) {
+  return { type: "varp_transmit", varpId: VARP_RUN, value: on ? 1 : 0 };
+}
+
+/** Auto retaliate: varp 172 is 0 when it is on. */
+function setAutoRetaliate(on) {
+  return { type: "varp_transmit", varpId: VARP_AUTO_RETALIATE, value: on ? 0 : 1 };
+}
+
+function spell(core, name) {
+  const found = core.CacheDefinitions.getSpellByName(name) ?? core.CacheDefinitions.getSpellByLooseName?.(name);
+  if (!found) throw new Error(`No spell named "${name}" in the cache`);
+  return found;
+}
+
+/** Cast a spell: on nothing (a teleport, a self-cast), an NPC, a player, a loc, a ground item or an item. */
+function castSpell(core, p, name, target) {
+  const { widgetId, itemId } = spell(core, name);
+  const base = { spellWidget: widgetId, spellChild: -1, spellItemId: itemId };
+  if (!target) {
+    return { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1, option: "Cast", itemId };
+  }
+  switch (target.kind) {
+    case "npc": return { type: "spell_on_npc", targetIndex: target.index, ...base };
+    case "player": return { type: "spell_on_player", targetIndex: target.index, ...base };
+    case "loc": return { type: "spell_on_object", objectId: target.id, x: target.x, y: target.y, ...base };
+    case "ground": return { type: "spell_on_ground", groundItemId: target.id, x: target.x, y: target.y, ...base };
+    case "inventory": {
+      const item = inventoryItem(p, target.slot);
+      return {
+        type: "widget_target", sourceWidgetId: widgetId, sourceSlot: -1, sourceItemId: itemId ?? -1,
+        targetWidgetId: INVENTORY_GROUP_ID << 16, targetSlot: target.slot, targetItemId: item.getId(),
+      };
+    }
+    default: throw new Error(`Cannot cast on a ${target.kind}`);
+  }
+}
+
+function walk(x, y, run) {
+  return { type: "move", worldX: x, worldY: y, modifierFlags: 0, ...(run === undefined ? {} : { run: run === true }) };
+}
+
+function say(text) {
+  return { type: "chat", text: String(text), messageType: "public" };
+}
+
+function privateMessage(recipient, text) {
+  return { type: "private_message", recipient: String(recipient), text: String(text) };
+}
+
+function closeModal() {
+  return { type: "interface_close" };
+}
+
+/** "Click here to continue" on the chatbox dialogue shown now. */
+function continueDialogue(p) {
+  return { type: "dialogue_continue", widgetId: p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 };
+}
+
+// The skillmulti production list (group 270): item i is child 15 + i, and a click sends the chosen
+// quantity itself (1-28), not an op number (PacketSender.CREATION_MENU_*).
+const CREATION_MENU_GROUP_ID = 270;
+const CREATION_MENU_FIRST_ITEM_COMPONENT = 15;
+const CREATION_MENU_MAX_QUANTITY = 28;
+
+/** Make `amount` of item `index` (0-based) from the open production menu. */
+function creationMenuPick(index, amount) {
+  const quantity = Math.max(1, Math.min(CREATION_MENU_MAX_QUANTITY, Math.floor(amount)));
+  return {
+    type: "dialogue_continue", widgetId: (CREATION_MENU_GROUP_ID << 16) | (CREATION_MENU_FIRST_ITEM_COMPONENT + index), childIndex: quantity,
+  };
+}
+
+/** Pick option `index` (0-based) of the open options dialogue, the way its widget expects. */
+function chooseDialogueOption(core, p, index) {
+  const { MultiChatboxPrompt, OptionDialogue } = core;
+  const prompt = MultiChatboxPrompt.getPending(p);
+  const groupId = p.getPacketSender().getChatboxGroupId();
+  return (prompt || groupId === (OptionDialogue.OPTIONS_WIDGET_ID >>> 16))
+    ? { type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index + 1 }
+    : { type: "widget_action", widgetId: groupId << 16, groupId, childId: 0, buttonNum: index + 1 };
+}
+
+function enterAmount(amount) {
+  return { type: "dialogue_amount", amount };
+}
+
+function enterText(value) {
+  return { type: "dialogue_input", value: String(value) };
+}
+
+/** Click a component: by packed id, or by group and child, with an option number. */
+function clickComponent(widgetId, buttonNum = 1, extra = {}) {
+  return { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum, ...extra };
+}
+
+function bankWithdraw(core, slot, itemId, label) {
+  const { Bank } = core;
+  return {
+    type: "widget_action", ...widget(Bank.MAIN_INTERFACE_ID, Bank.ITEMS_CHILD), slot, itemId, buttonNum: 1, option: `Withdraw-${label}`,
+  };
+}
+
+function bankDeposit(core, slot, itemId, label) {
+  const { Bank } = core;
+  return {
+    type: "widget_action", ...widget(Bank.SIDE_INTERFACE_ID, Bank.SIDE_ITEMS_CHILD), slot, itemId, buttonNum: 1, option: `Deposit-${label}`,
+  };
+}
+
+function bankDepositInventory(core) {
+  const { Bank } = core;
+  return { type: "widget_action", ...widget(Bank.MAIN_INTERFACE_ID, Bank.DEPOSIT_INVENTORY_CHILD), buttonNum: 1 };
+}
+
+/** One Buy click on shop stock entry `slot` (0-based): 1, 5, 10 or 50. */
+function shopBuy(core, slot, itemId, amount) {
+  if (!SHOP_AMOUNTS.includes(amount)) throw new Error(`Shops buy 1, 5, 10 or 50 at a time, not ${amount}`);
+  const groupId = core.ShopManager.MAIN_INTERFACE_ID;
+  return { type: "widget_action", ...widget(groupId, SHOP_STOCK_CHILD), slot: slot + 1, itemId, buttonNum: 1, option: `Buy ${amount}` };
+}
+
+function shopSell(core, slot, itemId, amount) {
+  if (!SHOP_AMOUNTS.includes(amount)) throw new Error(`Shops sell 1, 5, 10 or 50 at a time, not ${amount}`);
+  const groupId = core.ShopManager.SIDE_INTERFACE_ID;
+  return { type: "widget_action", ...widget(groupId, 0), slot, itemId, buttonNum: 1, option: `Sell ${amount}` };
+}
+
+/** Splits `amount` into the fixed click sizes an interface offers, largest first. */
+function splitClicks(amount, sizes = SHOP_AMOUNTS, max = 50) {
+  const out = [];
+  for (const size of sizes) while (amount >= size) { out.push(size); amount -= size; }
+  if (out.length > max) throw new Error(`That needs ${out.length} clicks; use a smaller amount`);
+  return out;
+}
+
+function tradeAction(action, slot = -1, quantity = 0, itemId) {
+  return { type: "trade_action", action, slot, quantity, ...(itemId === undefined ? {} : { itemId }) };
+}
+
+function worldEntityOption(index, clickType) {
+  return { type: "world_entity_option", index, clickType };
+}
+
+function setHeading(heading) {
+  return { type: "set_heading", heading: heading & 15 };
+}
+
+function emote(index, loop = false) {
+  return { type: "emote", index, loop };
+}
+
+module.exports = {
+  INVENTORY_GROUP_ID, INVENTORY_ACTION_WIDGET_ID, PRAYER_GROUP_ID, COMBAT_GROUP_ID, EQUIPMENT_GROUP_ID,
+  EQUIPMENT_SLOTS, VARP_COMBAT_STYLE, VARP_AUTO_RETALIATE, VARP_RUN, PLAYER_OPTIONS, SHOP_AMOUNTS,
+  itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,
+  inventorySubOption, useItemOn, dropItem, unequip, prayerId, togglePrayer, specialAttack, combatStyle,
+  setRun, setAutoRetaliate, spell, castSpell, autocast, autocastOff, walk, say, privateMessage, closeModal, continueDialogue,
+  chooseDialogueOption, creationMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit,
+  bankDepositInventory, shopBuy, shopSell, splitClicks, tradeAction, worldEntityOption, setHeading, emote,
+};

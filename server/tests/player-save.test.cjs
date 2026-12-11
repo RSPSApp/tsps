@@ -288,15 +288,15 @@ test("a new account, with no save to load, starts every persisted attribute at i
 
 test("a new bot, with no save to load, starts every persisted attribute at its default too", (t) => {
   const { GameConstants } = require("../dist/game/GameConstants");
-  const { Location } = require("../dist/game/model/Location");
-  const { createBotPlayer } = require("../plugins/bots/behaviours/spawn/PlayerFactory.PlayerBots");
+  const { spawnBot } = require("../plugins/bots/Spawn.Bots");
+  const { PluginManager } = require("../dist/plugins/PluginManager");
   PlayerSave.persistAttribute("test:bot-kills", 0);
   const queue = [];
-  const api = { getWorld: () => ({ getPlayerByName: () => null, getAddPlayerQueue: () => queue }) };
-  const unsaved = createBotPlayer("defaultsbot1", new Location(3222, 3218), { api, loadPersistence: false, saveRandomizedAppearance: false });
+  const core = Object.create(PluginManager.getCoreApi(), { World: { value: { getPlayerByName: () => null, getAddPlayerQueue: () => queue } } });
+  const unsaved = spawnBot(core, "defaultsbot1", { x: 3222, y: 3218 }, { persistent: false });
   assert.equal(unsaved.getAttribute("test:bot-kills"), 0, "a minigame bot that never loads a save");
   t.mock.method(GameConstants.PLAYER_PERSISTENCE, "load", () => null);
-  const fresh = createBotPlayer("defaultsbot2", new Location(3222, 3218), { api, saveRandomizedAppearance: false });
+  const fresh = spawnBot(core, "defaultsbot2", { x: 3222, y: 3218 });
   assert.equal(fresh.getAttribute("test:bot-kills"), 0, "a world bot with no save yet");
 });
 

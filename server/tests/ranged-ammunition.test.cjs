@@ -145,23 +145,9 @@ function roll(value, fn) {
 const shot = (harness, rollValue, pos = POS) => roll(rollValue, () => Factory.decrementAmmo(harness.player, pos, 1));
 
 test('bot shots cannot create farmable ammunition, including double shots and plugin-owned ammo', (t) => {
-  const { registerBotEvents } = require('../plugins/bots/runtime/RegisterBotEvents.PlayerBots');
+  const { saveBotAmmunition } = require('../plugins/bots/Bots.plugin');
   const { TaskManager } = require('../dist/game/task/TaskManager');
-  const events = new Map();
-  registerBotEvents({
-    api: {
-      getWorld: () => ({}),
-      getItemOnGroundManager: () => ItemOnGroundManager,
-      onCustomEvent: (name, handler) => events.set(name, handler),
-      onPlayerDisconnect() {},
-      onPlayerLogout() {},
-      onPlayerDeathItemDrop() {},
-      onPlayerAttack() {},
-      onObjectInteraction() {},
-      onPlayerProcess() {},
-      onPlayerDefeated() {},
-    },
-  });
+  const events = new Map([['combat:ammo-saving', saveBotAmmunition]]);
   t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => events.get(name)?.(event));
   const scheduled = [];
   t.mock.method(TaskManager, 'submit', task => scheduled.push(task));
@@ -650,7 +636,7 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
   const { PlayerSession } = require('../dist/net/PlayerSession');
   const { AreaManager } = require('../dist/game/model/areas/AreaManager');
   const QuestRuntime = require('../plugins/quests/QuestRuntime');
-  const { ATTR_SKIP_PERSISTENCE } = require('../plugins/bots/runtime/PersistenceConstants.PlayerBots');
+  const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   require('../plugins/items/ItemDefinitionLoader.plugin').register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
   new NpcDefinitionLoader().load();

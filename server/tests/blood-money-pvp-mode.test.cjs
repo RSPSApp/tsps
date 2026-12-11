@@ -11,7 +11,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { Wilderness } = require("../dist/game/content/wilderness/Wilderness");
 const Presets = require("../plugins/modes/pvp/Presets.PvpMode");
-const DeathLoot = require("../plugins/bots/runtime/DeathLoot.PlayerBots");
+const DeathLoot = require("../plugins/bots/DeathLoot.Bots");
 
 let core, real, defeated;
 before(async () => {

@@ -1,0 +1,709 @@
+"use strict";
+
+// The plan store and engine behind sdk.plan (Plan.PlayerSdk): named sets of deployments started and
+// stopped together. A plan is
+//
+//   { id, name, description?, variables?, trigger?, auto?,
+//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent? }
+//          | { script, players: [names], params? }] }
+//
+// A row with `players` runs the script on players already online (real ones too); a row with
+// `count` logs new bots in. 1-12 rows. A plan can declare `variables`, { name: { type, label?,
+// default, choices?, min?, max? } } (type number, string, boolean or choice): a row's `count` or any
+// of its params may be "$name", and a deploy gives each variable its default or the value set. A
+// row without a location logs its bots in where the plan is deployed (the admin's tile in game).
+//
+// Every plan is data, in one of three places: the shipped plans (the file the BotScripts plugin
+// names, plugins/bots/plans/data/plans.json: the minigames', the Living World's, all of
+// them), the world's saved file (data/saves/bot-plans.json: edits and deletions) and, while their
+// bots play, the automatic plans that running a single script makes (`auto: true`, sdk.plan.run:
+// never saved; gone when their runs are). No plan is built in code or registered by a plugin.
+//
+// One action: run. A plan is a template and every run is a copy of it (castle-wars_1, _2...), running
+// or not, nothing else. A plan may name a trigger, `trigger: { id, ask?, question? }`
+// (Triggers.PlayerSdk), its default way of running: a run with the trigger logs no one in until the
+// trigger sees what it waits for, such as a real player alone in the Castle Wars waiting room, and
+// its bots leave again when no one is left (`ask: true` asks that player first). A run "now" (no
+// trigger, or the trigger set to now) logs its bots in at once. Copies run side by side; stopping a
+// copy logs its bots out. Which plans run when the server starts is the host's setting (the .env).
+//
+// Trigger logic lives here, in plans and their triggers, never in a bot script and never in a content
+// plugin: the same script then runs on new bots, on a plan run now and on existing players.
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { choiceKey } = require("../Script.PlayerSdk");
+
+const MAX_ROWS = 12;
+const MAX_SAVED = 50;
+const MAX_COUNT = 100;
+const ID = /^[a-z][a-z0-9_-]{0,47}$/;
+/** What kind of thing a plan does, for listing it (a plan's own `category`; scripts have none). */
+const CATEGORIES = Object.freeze(["skilling", "combat", "quests", "minigames", "world", "tools"]);
+
+// Kept rows (`keep: true`) hold their count while the plan is deployed: a bot that dies or logs out
+// is replaced where the row logs its bots in. A `near: "wilderness-players"` row (kept) has no place
+// of its own: it keeps `perRegion` bots in each 64x64 map square of the Wilderness a real player
+// is in, `count` at most in all, and logs out a bot that has had no player within a square of it
+// for EMPTY_REGION_MS.
+const NEAR_WILDERNESS_PLAYERS = "wilderness-players";
+const MAX_NEAR_COUNT = 1000;
+const KEEP_EVERY_TICKS = 8;
+const EMPTY_REGION_MS = 60_000;
+const maxCount = (row) => (row.near ? MAX_NEAR_COUNT : MAX_COUNT);
+
+// The plans the server ships with: the file the BotScripts plugin names (useShipped), read once.
+let shippedFile = null;
+let shipped = null;
+
+/** The file of shipped plans ({ plans: [...] }): plugins/bots/plans/data/plans.json. */
+function useShipped(file) {
+  if (file === shippedFile) return;
+  shippedFile = file;
+  shipped = null;
+}
+
+function defaults() {
+  if (!shipped) shipped = shippedFile ? deepFreeze(JSON.parse(fs.readFileSync(shippedFile, "utf8")).plans) : [];
+  return shipped;
+}
+
+function deepFreeze(value) {
+  if (value && typeof value === "object") {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+const state = {
+  file: null,
+  saved: new Map(),
+  removed: new Set(),
+  /** instance name (castle-wars_1) → { template, bots, players, trigger?, ... }: a running plan, one per run. */
+  deployed: new Map(),
+  /** id → plan: the automatic plans a single script run made (sdk.plan.run), while their bots play. */
+  auto: new Map(),
+  /** Automatic plans made but not deployed yet: not pruned until their deploy is over. */
+  autoPending: new Set(),
+  loaded: false,
+  /** () → [{ id, name, description, script }]: the host's scripts, each of which has a solo plan. */
+  solo: null,
+};
+
+const fail = (message) => {
+  throw new Error(message);
+};
+
+const VAR_TYPES = new Set(["number", "string", "boolean", "choice"]);
+const REF = /^\$([a-zA-Z_][a-zA-Z0-9_]{0,31})$/;
+
+function normalizeVariables(given, id) {
+  if (given === undefined) return undefined;
+  if (!given || typeof given !== "object" || Array.isArray(given)) fail(`Plan ${id}: variables must be an object`);
+  const out = {};
+  for (const [name, spec] of Object.entries(given)) {
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]{0,31}$/.test(name)) fail(`Plan ${id}: bad variable name '${name}'`);
+    if (!spec || !VAR_TYPES.has(spec.type)) fail(`Plan ${id}: variable ${name} needs a type: ${[...VAR_TYPES].join(", ")}`);
+    if (spec.type === "choice" && (!Array.isArray(spec.choices) || !spec.choices.length)) fail(`Plan ${id}: variable ${name} needs choices`);
+    const clean = { type: spec.type, label: String(spec.label ?? name).slice(0, 60), default: spec.default };
+    if (spec.type === "choice") clean.choices = spec.choices.map(String);
+    if (spec.type === "number") Object.assign(clean, spec.min !== undefined ? { min: Number(spec.min) } : {}, spec.max !== undefined ? { max: Number(spec.max) } : {});
+    checkValue(name, clean, clean.default, id);
+    out[name] = clean;
+  }
+  return out;
+}
+
+function checkValue(name, spec, value, id = "") {
+  const where = `${id ? `Plan ${id}: ` : ""}variable ${name}`;
+  switch (spec.type) {
+    case "number":
+      if (typeof value !== "number" || !Number.isFinite(value)) fail(`${where} must be a number`);
+      if ((spec.min !== undefined && value < spec.min) || (spec.max !== undefined && value > spec.max)) fail(`${where} must be ${spec.min ?? "…"}-${spec.max ?? "…"}`);
+      break;
+    case "boolean":
+      if (typeof value !== "boolean") fail(`${where} must be yes or no`);
+      break;
+    case "choice":
+      if (!spec.choices.includes(String(value))) fail(`${where} must be one of ${spec.choices.join(", ")}`);
+      break;
+    default:
+      if (typeof value !== "string") fail(`${where} must be text`);
+  }
+}
+
+/** A plan's variables with the values a deploy sets over their defaults, each checked. */
+function resolveVariables(plan, given = {}) {
+  const specs = plan.variables ?? {};
+  for (const name of Object.keys(given ?? {})) if (!specs[name]) fail(`Plan ${plan.id} has no variable '${name}'`);
+  const values = {};
+  for (const [name, spec] of Object.entries(specs)) {
+    const value = given?.[name] !== undefined ? given[name] : spec.default;
+    checkValue(name, spec, value, plan.id);
+    values[name] = value;
+  }
+  return values;
+}
+
+/** Typed variable values from text ("12", "yes", "minigames"), as the chat command and the window give them. */
+function coerceVariables(plan, text = {}) {
+  const specs = plan.variables ?? {};
+  const out = {};
+  for (const [name, raw] of Object.entries(text)) {
+    const spec = specs[name];
+    if (!spec) fail(`Plan ${plan.id} has no variable '${name}'`);
+    if (typeof raw !== "string") {
+      out[name] = raw;
+    } else if (spec.type === "number") {
+      out[name] = Number(raw);
+    } else if (spec.type === "boolean") {
+      out[name] = ["yes", "true", "on", "1"].includes(raw.toLowerCase());
+    } else if (spec.type === "choice") {
+      out[name] = spec.choices.find((choice) => choiceKey(choice) === choiceKey(raw)) ?? raw;
+    } else {
+      out[name] = raw;
+    }
+  }
+  return out;
+}
+
+/** A row with its "$name" counts and params replaced by the variables' values. */
+function substitute(row, values) {
+  const pick = (value) => {
+    const name = typeof value === "string" ? REF.exec(value)?.[1] : null;
+    return name !== null && name !== undefined ? values[name] : value;
+  };
+  const out = { ...row, params: Object.fromEntries(Object.entries(row.params ?? {}).map(([key, value]) => [key, pick(value)])) };
+  if (row.count !== undefined) out.count = pick(row.count);
+  return out;
+}
+
+function checkTile(tile, where) {
+  if (tile === undefined || tile === null) return undefined;
+  const { x, y, z = 0 } = tile;
+  if (![x, y, z].every(Number.isInteger) || x < 0 || x > 16383 || y < 0 || y > 16383 || z < 0 || z > 3) fail(`${where}: the location must be { x, y, z }`);
+  return { x, y, z };
+}
+
+/** A plan's trigger: { id, ask, question? }; the trigger must exist when `known.triggers` says which do. */
+function normalizeTrigger(given, id, known = {}) {
+  if (given === undefined || given === null || given === "") return undefined;
+  const spec = typeof given === "string" ? { id: given } : given;
+  const trigger = String(spec?.id ?? "").trim();
+  if (!trigger) fail(`Plan ${id}: the trigger needs an id`);
+  if (known.triggers && !known.triggers.has(trigger)) fail(`Plan ${id}: no trigger '${trigger}'`);
+  const question = String(spec.question ?? "").trim().slice(0, 120);
+  return { id: trigger, ask: spec.ask === true, ...(question ? { question } : {}) };
+}
+
+/** A plan checked and tidied: the scripts it names must exist (`known`). */
+function normalize(given, known = {}) {
+  if (!given || typeof given !== "object") fail("A plan is an object");
+  const id = String(given.id ?? "").trim().toLowerCase();
+  if (!ID.test(id)) fail(`Plan ids are 1-48 lowercase letters, digits, - or _: '${given.id ?? ""}'`);
+  const name = String(given.name ?? id).trim().slice(0, 48) || id;
+  const rows = Array.isArray(given.rows) ? given.rows : fail(`Plan ${id} needs rows`);
+  if (!rows.length || rows.length > MAX_ROWS) fail(`Plan ${id} needs 1-${MAX_ROWS} rows`);
+  const variables = normalizeVariables(given.variables, id);
+  const declared = (value, where) => {
+    const name = typeof value === "string" ? REF.exec(value)?.[1] : null;
+    if (name && !variables?.[name]) fail(`${where}: variable '${name}' is not declared`);
+    return !!name;
+  };
+  const trigger = normalizeTrigger(given.trigger, id, known);
+  if (given.category !== undefined && given.category !== null && !CATEGORIES.includes(given.category)) fail(`Plan ${id}: category must be one of ${CATEGORIES.join(", ")}`);
+  return {
+    id, name, description: String(given.description ?? "").slice(0, 200), ...(given.category ? { category: given.category } : {}), ...(variables ? { variables } : {}),
+    ...(given.auto === true ? { auto: true } : {}),
+    ...(trigger ? { trigger } : {}),
+    rows: rows.map((row, index) => {
+      const where = `Plan ${id} row ${index + 1}`;
+      const params = row?.params ?? {};
+      if (typeof params !== "object" || Array.isArray(params)) fail(`${where}: params must be an object`);
+      for (const value of Object.values(params)) declared(value, where);
+      const script = String(row?.script ?? "");
+      // A row of named players may only set them up (an account setup, no script).
+      if (!script && !(row?.players !== undefined && row.setup)) fail(`${where}: name a script`);
+      if (script && known.scripts && !known.scripts.has(script)) fail(`${where}: no script '${script}'`);
+      if (row.players !== undefined) {
+        const players = Array.isArray(row.players) ? row.players.map((name) => String(name).trim()).filter(Boolean) : fail(`${where}: players must be a list of names`);
+        if (!players.length || players.length > MAX_COUNT) fail(`${where}: players must name 1-${MAX_COUNT} players`);
+        return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}) };
+      }
+      const counted = declared(row.count, where);
+      const count = counted ? row.count : Number(row.count ?? 1);
+      if (row.near !== undefined && row.near !== NEAR_WILDERNESS_PLAYERS) fail(`${where}: near can only be "${NEAR_WILDERNESS_PLAYERS}"`);
+      const max = maxCount(row);
+      if (!counted && (!Number.isInteger(count) || count < 1 || count > max)) fail(`${where}: count must be 1-${max}`);
+      const out = { script, count, params: { ...params } };
+      if (row.keep === true || row.near) out.keep = true;
+      if (row.near) {
+        const perRegion = Number(row.perRegion ?? 16);
+        if (!Number.isInteger(perRegion) || perRegion < 1 || perRegion > 50) fail(`${where}: perRegion must be 1-50`);
+        Object.assign(out, { near: row.near, perRegion });
+      }
+      const location = checkTile(row.location ?? row.at, where);
+      if (location) out.location = location;
+      if (row.setup) out.setup = row.setup;
+      if (row.prefix) out.prefix = String(row.prefix).slice(0, 8);
+      if (Array.isArray(row.names) && row.names.length) out.names = row.names.map(String).slice(0, max);
+      if (row.activity) out.activity = String(row.activity).slice(0, 32);
+      // Saved accounts: the bots are saved players (normal player saving) that come back as themselves.
+      if (row.persistent === true) out.persistent = true;
+      return out;
+    }),
+  };
+}
+
+function load() {
+  if (state.loaded) return;
+  state.loaded = true;
+  state.file ??= path.join(process.cwd(), "data", "saves", "bot-plans.json");
+  try {
+    const data = JSON.parse(fs.readFileSync(state.file, "utf8"));
+    for (const plan of data.plans ?? []) {
+      try {
+        const checked = normalize(plan);
+        state.saved.set(checked.id, checked);
+      } catch (error) {
+        console.warn(`[sdk.plan] saved plan skipped: ${error.message}`);
+      }
+    }
+    for (const id of data.removed ?? []) state.removed.add(String(id));
+  } catch (error) {
+    if (error.code !== "ENOENT") console.warn(`[sdk.plan] could not read ${state.file}: ${error.message}`);
+  }
+}
+
+function persist() {
+  fs.mkdirSync(path.dirname(state.file), { recursive: true });
+  const data = { plans: [...state.saved.values()], removed: [...state.removed] };
+  fs.writeFileSync(state.file, `${JSON.stringify(data, null, 2)}\n`);
+}
+
+/** Every plan with where it comes from and what runs of it now. */
+/** Hands over where the scripts are: every script has a plan of one bot of its own, `<script>_solo`. */
+function useSolo(provider) {
+  state.solo = provider;
+}
+
+/** A plan of exactly one bot (one row, a count of 1, not filled from where players are): the only kind that runs on a player. */
+const isSolo = (plan) => plan.rows.length === 1 && plan.rows[0].count === 1 && !plan.rows[0].near && !plan.rows[0].players;
+
+function list() {
+  load();
+  const all = new Map();
+  for (const plan of defaults()) all.set(plan.id, { ...plan, source: "default" });
+  // Each script's solo plan: one bot on that script, there without being saved (saving one edits it).
+  for (const entry of state.solo?.() ?? []) {
+    if (!all.has(entry.id)) all.set(entry.id, { id: entry.id, name: entry.name, description: entry.description ?? "", rows: [{ script: entry.script, count: 1, params: {} }], category: "tools", source: "solo" });
+  }
+  for (const plan of state.saved.values()) all.set(plan.id, { ...plan, source: all.has(plan.id) ? "edited" : "saved" });
+  for (const id of state.removed) if (!state.saved.has(id)) all.delete(id);
+  pruneAuto();
+  for (const plan of state.auto.values()) if (!all.has(plan.id)) all.set(plan.id, { ...plan, source: "auto" });
+  return [...all.values()].map((plan) => {
+    const instances = instancesOf(plan.id).map(([name, record]) => ({
+      name, bots: [...record.bots], players: [...record.players], variables: { ...record.values }, trigger: record.trigger ? { ...record.trigger } : null,
+    }));
+    return {
+      ...plan,
+      solo: isSolo(plan),
+      // `deployed` is every running copy together (null when none runs); `instances` are the copies.
+      deployed: instances.length
+        ? { bots: instances.flatMap((entry) => entry.bots), players: instances.flatMap((entry) => entry.players), variables: { ...instances[0].variables }, instances: instances.map((entry) => entry.name) }
+        : null,
+      instances,
+    };
+  });
+}
+
+/** [name, record] of every deployed copy of a plan (a template) or of the instance of that name. */
+function instancesOf(key) {
+  const wanted = String(key ?? "").toLowerCase();
+  if (state.deployed.has(wanted)) return [[wanted, state.deployed.get(wanted)]];
+  return [...state.deployed].filter(([, record]) => record.template === wanted);
+}
+
+const MAX_INSTANCES = 20;
+
+/** The name the next deployment of a plan gets: castle-wars_1, castle-wars_2... (an automatic plan keeps its id). */
+function nextInstanceName(plan) {
+  if (plan.auto) return plan.id;
+  for (let n = 1; n <= MAX_INSTANCES; n++) {
+    const name = `${plan.id}_${n}`;
+    if (!state.deployed.has(name)) return name;
+  }
+  return fail(`${plan.name} already runs ${MAX_INSTANCES} times; stop one first`);
+}
+
+/** An automatic plan (a single script run) whose bots and players are all gone is gone too. */
+function pruneAuto() {
+  for (const id of state.auto.keys()) {
+    if (state.autoPending.has(id)) continue;
+    const record = state.deployed.get(id);
+    if (!record || (!record.bots.length && !record.players.length && !record.trigger)) {
+      state.auto.delete(id);
+      state.deployed.delete(id);
+    }
+  }
+}
+
+/** Players an automatic plan ran its script on who no longer run it are no longer its. */
+function pruneAutoPlayers(stillRuns) {
+  for (const plan of state.auto.values()) {
+    const record = state.deployed.get(plan.id);
+    if (record?.players.length) record.players = record.players.filter((name) => stillRuns(name, plan.rows[0]?.script));
+  }
+}
+
+/** Adds an automatic plan (never saved): sdk.plan.run makes one for each single script it runs. */
+function addAuto(given, known) {
+  const plan = normalize({ ...given, auto: true }, known);
+  state.auto.set(plan.id, plan);
+  state.autoPending.add(plan.id);
+  return plan;
+}
+
+/** Drops an automatic plan (a run that logged no one in). */
+function dropAuto(id) {
+  state.auto.delete(id);
+  state.autoPending.delete(id);
+  state.deployed.delete(id);
+}
+
+function get(id) {
+  const key = String(id ?? "").toLowerCase();
+  const plan = list().find((entry) => entry.id === key);
+  if (!plan) fail(`No plan '${id}'`);
+  return plan;
+}
+
+/** Saves (adds or replaces) a plan. */
+function save(given, known) {
+  load();
+  const plan = normalize(given, known);
+  if (!state.saved.has(plan.id) && state.saved.size >= MAX_SAVED) fail(`At most ${MAX_SAVED} saved plans`);
+  state.saved.set(plan.id, plan);
+  state.removed.delete(plan.id);
+  persist();
+  return get(plan.id);
+}
+
+/** Deletes a plan (a shipped plan is hidden). A deployed plan is stopped first by the caller. */
+function remove(id) {
+  load();
+  const plan = get(id);
+  if (plan.source === "auto") {
+    state.auto.delete(plan.id);
+    state.autoPending.delete(plan.id);
+    return { removed: plan.id };
+  }
+  state.saved.delete(plan.id);
+  if (plan.source !== "saved") state.removed.add(plan.id);
+  persist();
+  return { removed: plan.id };
+}
+
+
+/**
+ * Runs a plan through `deploy(args)`. Rows without a location use `location`. A row that could
+ * not log its bots in is reported, not fatal. `trigger` ({ id, ask, question? }, from sdk.plan): the
+ * run waits for it and logs nothing in yet (the trigger does, as its game needs bots); none: now.
+ */
+function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, source = "plan", rows: given = null, variables = {}, trigger = null }) {
+  const base = get(id);
+  const values = resolveVariables(base, variables);
+  const chosen = given ? { ...base, rows: normalize({ id, variables: base.variables, rows: given }).rows } : base;
+  const plan = { ...chosen, rows: chosen.rows.map((row) => substitute(row, values)) };
+  for (const [index, row] of plan.rows.entries()) {
+    if (!row.players && (!Number.isInteger(row.count) || row.count < 0 || row.count > maxCount(row))) fail(`Plan ${plan.id} row ${index + 1}: count must be 0-${maxCount(row)}`);
+  }
+  // Every deploy is a copy of the plan with a name of its own (castle-wars_1, castle-wars_2...).
+  const name = nextInstanceName(plan);
+  if (state.deployed.has(name)) fail(`Plan ${plan.name} is already deployed; stop it first`);
+  // rows, rowOf (bot -> row index), nearAt (bot -> when a player was last near it) and source are the keeper's.
+  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null };
+  const problems = [];
+  // A run with a trigger waits: nothing logs in until the trigger sees what it waits for.
+  if (trigger) {
+    state.deployed.set(name, record);
+    state.autoPending.delete(plan.id);
+    return { plan: plan.id, instance: name, name: plan.name, bots: [], players: [], setUp: [], variables: values, problems, waiting: trigger.id };
+  }
+  for (const [index, row] of plan.rows.entries()) {
+    if (!row.players && row.count === 0) continue; // a variable set to none: the row has nobody
+    if (row.near) continue; // the keeper logs these in where players are
+    try {
+      if (row.players) {
+        for (const username of row.players) {
+          try {
+            // A player row's setup changes that player's account first (bots get theirs as they log in).
+            if (row.setup) {
+              if (!setUp) fail("no one can set players up here");
+              setUp({ username, setup: row.setup, script: row.script, params: row.params });
+              record.setUp.push(username);
+            }
+            if (!row.script) continue;
+            play({ username, script: row.script, params: row.params, origin: `${source}:${name}` });
+            record.players.push(username);
+          } catch (error) {
+            problems.push(`row ${index + 1}: ${username}: ${error.message}`);
+          }
+        }
+        continue;
+      }
+      const at = row.location ?? location;
+      if (!at) fail(`row ${index + 1} has no location: deploy the plan from a place`);
+      spawnRow(record, index, at, row.count, deployBots);
+    } catch (error) {
+      problems.push(`row ${index + 1}: ${error.message}`);
+    }
+  }
+  if (record.bots.length || record.players.length || plan.rows.some((row) => (row.keep || row.near) && row.count > 0)) state.deployed.set(name, record);
+  state.autoPending.delete(plan.id);
+  return { plan: plan.id, instance: name, name: plan.name, bots: record.bots, players: record.players, setUp: record.setUp, variables: values, problems };
+}
+
+/** Every run that waits for a trigger: { name, plan (its template's id), trigger, rows (variables filled in), record }. */
+function triggered() {
+  return [...state.deployed].filter(([, record]) => record.trigger).map(([name, record]) => ({
+    name, plan: record.template, trigger: record.trigger, rows: record.rows, record,
+  }));
+}
+
+/**
+ * The plan's rows run by players instead of new bots: each named player takes one bot's place, in
+ * the order of the rows (a row of 3 takes 3 players), and runs that row's script and parameters on
+ * itself (one script = one player's brain). Rows that fill themselves from where players are
+ * (`near`) have no one to give. Fails when the plan needs more players than were named.
+ */
+function onPlayers(id, players, variables = {}, given = null) {
+  const plan = get(id);
+  const base = given ? { ...plan, rows: normalize({ id, variables: plan.variables, rows: given }).rows } : plan;
+  const values = resolveVariables(base, variables);
+  const names = [...new Set((players ?? []).map((name) => String(name).trim()).filter(Boolean))];
+  if (!names.length) fail("Name the players that take the plan's place");
+  const rows = [];
+  let taken = 0;
+  // Only a plan of one bot runs on a player: a plan with more bots has no such argument.
+  const bots = base.rows.map((entry) => substitute(entry, values)).reduce((sum, row) => sum + (row.near ? 2 : row.players ? row.players.length : row.count), 0);
+  if (bots !== 1) fail(`Plan ${base.name} runs ${bots > 1 ? "several bots" : "no bot"}: only a solo plan (one bot) runs on a player`);
+  if (names.length !== 1) fail(`Plan ${base.name} is solo: name exactly one player`);
+  for (const row of base.rows.map((entry) => substitute(entry, values))) {
+    if (row.near) fail(`Plan ${base.name} fills itself from where players are: deploy it as bots`);
+    const wanted = row.players ? row.players.length : row.count;
+    if (!wanted) continue;
+    if (taken + wanted > names.length) fail(`Plan ${base.name} needs ${taken + wanted}+ players, ${names.length} named`);
+    rows.push({ script: row.script, params: row.params, players: names.slice(taken, taken + wanted) });
+    taken += wanted;
+  }
+  if (!rows.length) fail(`Plan ${base.name} has nobody to run`);
+  return rows;
+}
+
+/**
+ * What deploying a plan would do, without doing it: the rows with their variables filled in, how
+ * many bots log in where, and what would stop it (no location, a count out of range, an unknown
+ * script, already deployed). Nothing is spawned and nothing is saved.
+ */
+function preview(id, { location, variables = {}, rows: given = null, scripts = null, setupOf = null, trigger = null } = {}) {
+  const base = get(id);
+  const values = resolveVariables(base, variables);
+  const chosen = given ? { ...base, rows: normalize({ id, variables: base.variables, rows: given }).rows } : base;
+  const problems = [];
+  if (base.auto && state.deployed.has(base.id)) problems.push(`${base.name} is already deployed; stop it first`);
+  const rows = chosen.rows.map((raw, index) => {
+    const row = substitute(raw, values);
+    const at = row.location ?? location ?? null;
+    const out = { script: row.script, params: row.params ?? {}, where: at, prefix: row.prefix ?? "Bot", setup: setupOf ? setupOf(row) : row.setup ?? null };
+    if (scripts && !scripts.has(row.script)) problems.push(`row ${index + 1}: no script '${row.script}'`);
+    if (row.players) {
+      out.players = [...row.players];
+      out.count = row.players.length;
+      out.where = null;
+      return out;
+    }
+    out.count = row.count;
+    if (row.keep) out.keep = true;
+    if (row.persistent) out.persistent = true;
+    if (row.near) Object.assign(out, { near: row.near, perRegion: row.perRegion, where: null });
+    if (!Number.isInteger(row.count) || row.count < 0 || row.count > maxCount(row)) problems.push(`row ${index + 1}: count must be 0-${maxCount(row)}`);
+    else if (row.count > 0 && !at && !row.near) problems.push(`row ${index + 1} has no location: deploy the plan from a place`);
+    return out;
+  });
+  // A near row logs in as players come, so none at once.
+  const login = rows.reduce((sum, row) => sum + (row.players || row.near ? 0 : Number.isInteger(row.count) ? row.count : 0), 0);
+  const players = rows.reduce((sum, row) => sum + (row.players ? row.players.length : 0), 0);
+  // With a trigger nothing logs in at once: `bots` is what the trigger can fill up to, `waits` its id.
+  return { plan: base.id, name: base.name, variables: values, rows, bots: login, players, ...(trigger ? { waits: trigger.id } : {}), problems, ok: problems.length === 0 };
+}
+
+/**
+ * Stops a running plan: its bots log out (`removeBot(name)`). `id` is an instance (castle-wars_1) or a
+ * plan, which stops every copy of it. (A trigger's own bots the run did not note leave with
+ * Triggers.stop, which sdk.plan runs next.)
+ */
+function stop(id, { removeBot, unplay }) {
+  const key = String(id ?? "").toLowerCase();
+  const found = instancesOf(key);
+  if (!found.length) fail(`Plan '${id}' is not deployed`);
+  const removed = [];
+  const stopped = [];
+  for (const [name, record] of found) {
+    state.deployed.delete(name);
+    for (const bot of record.bots) {
+      try {
+        removeBot(bot);
+        removed.push(bot);
+      } catch {
+        // logged out already
+      }
+    }
+    for (const player of record.players) {
+      try {
+        unplay(player);
+        stopped.push(player);
+      } catch {
+        // gone already
+      }
+    }
+  }
+  return { plan: key, instances: found.map(([name]) => name), removed, stopped };
+}
+
+/** A bot logged out some other way: it is no longer part of its plan. */
+function forget(name) {
+  const lower = String(name).toLowerCase();
+  for (const record of state.deployed.values()) record.bots = record.bots.filter((bot) => bot.toLowerCase() !== lower);
+}
+
+/** Logs `count` bots in on row `index` of a deployed plan at `at`, remembering their row. */
+function spawnRow(record, index, at, count, deployBots) {
+  const row = record.rows[index];
+  const { spawned } = deployBots({
+    script: row.script, count, params: row.params, location: at, setup: row.setup, prefix: row.prefix ?? "Bot", source: record.source,
+    ...(row.names ? { names: row.names } : {}), ...(row.activity ? { activity: row.activity } : {}), ...(row.persistent ? { persistent: true } : {}),
+  });
+  for (const name of spawned) {
+    record.bots.push(name);
+    record.rowOf.set(name, index);
+  }
+  return spawned.length;
+}
+
+const keeper = { died: new Set() };
+const regionKey = (tile) => `${tile.z ?? 0}:${tile.x >> 6}:${tile.y >> 6}`;
+
+/** The map squares (and the squares around them) a real player in the Wilderness is in. */
+function wildernessPlayerRegions(S) {
+  const squares = new Set();
+  const near = new Set();
+  for (const player of S.realPlayersInWilderness()) {
+    const at = S.location(player);
+    if (!at) continue;
+    squares.add(regionKey(at));
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) near.add(`${at.z ?? 0}:${(at.x >> 6) + dx}:${(at.y >> 6) + dy}`);
+  }
+  return { squares, near };
+}
+
+/** An open Wilderness tile in the map square `key`, or null after a few tries. */
+function openWildernessTile(S, key) {
+  const [z, rx, ry] = key.split(":").map(Number);
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const tile = { x: rx * 64 + 2 + Math.floor(Math.random() * 60), y: ry * 64 + 2 + Math.floor(Math.random() * 60), z };
+    if (S.wildernessTile(tile) && !S.tileBlocked(null, tile) && !S.water(tile)) return tile;
+  }
+  return null;
+}
+
+/** One kept row: its dead and stray bots log out, then it logs in what it is short. */
+function keepRow(S, deps, record, index, regions, nowMs) {
+  const row = record.rows[index];
+  const leave = (name) => {
+    try { deps.removeBot(name); } catch { /* gone already */ }
+    forget(name);
+    record.nearAt.delete(name);
+  };
+  let mine = [];
+  for (const name of record.bots.filter((bot) => record.rowOf.get(bot) === index)) {
+    if (keeper.died.has(name.toLowerCase())) leave(name);
+    else mine.push(name);
+  }
+  if (!row.near) {
+    const short = row.count - mine.length;
+    const at = row.location ?? record.at;
+    if (short > 0 && at) spawnRow(record, index, at, short, deps.deployBots);
+    return;
+  }
+  const perSquare = new Map();
+  mine = mine.filter((name) => {
+    const handle = S.player(name);
+    const at = handle ? S.location(handle) : null;
+    const key = at ? regionKey(at) : null;
+    if (key && regions.near.has(key)) record.nearAt.set(name, nowMs);
+    if (nowMs - (record.nearAt.get(name) ?? nowMs) > EMPTY_REGION_MS) {
+      leave(name);
+      return false;
+    }
+    if (key) perSquare.set(key, (perSquare.get(key) ?? 0) + 1);
+    return true;
+  });
+  let total = mine.length;
+  for (const key of regions.squares) {
+    for (let have = perSquare.get(key) ?? 0; have < row.perRegion && total < row.count; have++) {
+      const tile = openWildernessTile(S, key);
+      if (!tile || !spawnRow(record, index, tile, 1, deps.deployBots)) break;
+      total++;
+    }
+  }
+  for (const name of record.bots) if (record.rowOf.get(name) === index && !record.nearAt.has(name)) record.nearAt.set(name, nowMs);
+}
+
+/** One pass over every deployed plan's kept rows. */
+function keepPlans(S, deps, nowMs = Date.now()) {
+  const regions = wildernessPlayerRegions(S);
+  for (const [id, record] of state.deployed) {
+    if (record.trigger) continue; // a run with a trigger logs in what the trigger says
+    for (const [index, row] of (record.rows ?? []).entries()) {
+      if (!(row.keep || row.near) || !(row.count > 0)) continue;
+      try {
+        keepRow(S, deps, record, index, regions, nowMs);
+      } catch (error) {
+        S.log("plan_keep_failed", { plan: id, row: index + 1, error: error.message });
+      }
+    }
+  }
+  keeper.died.clear();
+}
+
+/**
+ * Keeps the deployed plans' kept rows full while the server runs: `deps.deployBots(args)` logs bots
+ * in, `deps.removeBot(name)` logs one out. A bot that dies is replaced rather than walked back
+ * from where it respawns. Returns a function that stops it.
+ */
+function startKeeper(S, deps) {
+  S.on("player:defeated", ({ victim }) => {
+    const name = victim ? S.name(victim) : null;
+    if (name) keeper.died.add(name.toLowerCase());
+  });
+  return S.every(KEEP_EVERY_TICKS, () => keepPlans(S, deps));
+}
+
+function reset() {
+  state.saved.clear();
+  state.removed.clear();
+  state.deployed.clear();
+  state.auto.clear();
+  state.autoPending.clear();
+  state.loaded = false;
+}
+
+module.exports = {
+  useShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
+  coerceVariables, resolveVariables, substitute, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
+  triggered,
+  normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
+};

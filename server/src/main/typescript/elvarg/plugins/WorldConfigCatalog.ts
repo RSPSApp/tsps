@@ -173,8 +173,8 @@ export class WorldConfigCatalog {
             });
         }
 
-        // In the running server, what the loader actually registered: that leaves out the player
-        // bots under --disablePlayerBots and a plugin whose register() threw. Without a loader run
+        // In the running server, what the loader actually registered: that leaves out a plugin
+        // whose register() threw. Without a loader run
         // (the docs script), the loader rule: switched on, not a members plugin on a free-to-play
         // world, and every dependency itself loaded.
         const running = PluginManager.getLoadedPluginFiles(pluginDirectory);

@@ -16,9 +16,10 @@
  *   herb-cleaning sounds 3920-3923 at random and the spam line "You clean the Buchu leaf." (the
  *   clean herb's cache name). Several clicks in one tick each clean one; nothing repeats on its
  *   own. Golpar and noxifer follow the same pattern (no capture of their own).
- * Not on the Wiki, and no capture mixes a potion (the raid potions in them are all boss drops):
- *   mixing is a make-X choice of every potion the inventory allows, one each tick (anim 363,
- *   sound 2608); the mixing messages and the low-level cleaning refusal.
+ * Not on the Wiki: mixing is a make-X choice of every potion the inventory allows, one each tick
+ *   (anim 363, sound 2608), and the low-level cleaning refusal. Recording 1000495 also mixes buchu
+ *   potions (ticks 1986-2002, 2065+), one every 2 ticks with a spam line naming the items in their
+ *   cache case; mixing is not aligned with it yet.
  */
 
 const Shared = require("./Shared.ChambersOfXeric");
@@ -101,6 +102,8 @@ function cleanHerbs(event) {
   const { player, itemId, slot } = event;
   const herb = HERB_BY_GRIMY.get(itemId);
   if (!herb) return true;
+  // An inventory click interrupts what the player was doing (a make-X mix, a patch harvest).
+  Shared.stopAction(player);
   const inventory = player.getInventory();
   if (inventory.getItems()[slot]?.getId() !== itemId) return true;
   if (Shared.level(player, "HERBLORE") < herb.level) {

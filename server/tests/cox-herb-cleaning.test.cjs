@@ -103,3 +103,17 @@ test("golpar names its clean herb too, and a level below 47 cleans nothing", asy
   assert.deepEqual(ids(f.p), [GOLPAR, -1, -1, -1]);
   assert.deepEqual(f.spam, [`You clean the ${core.ItemDefinition.forId(GOLPAR).getName()}.`]);
 });
+
+test("a Clean click stops a running raid action, as any inventory click interrupts", async (t) => {
+  const Shared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
+  const f = actor(t);
+  f.p.getInventory().setItem(0, new core.Item(GRIMY_BUCHU, 1));
+  let steps = 0;
+  Shared.action(f.p, { first: 1, interval: 1, step: () => { steps++; return steps < 10; } });
+  ticks(1);
+  assert.equal(steps, 1, "the action runs before the click");
+  await clean(f, 0);
+  ticks(5);
+  assert.equal(steps, 1, "the click stopped it");
+  assert.deepEqual(ids(f.p), [BUCHU, -1, -1, -1]);
+});

@@ -117,7 +117,7 @@ The tutorial's doors and gates never stay open.
 
 **Ours:** the Gielinor Guide's first talk offers to skip the island. `TutorialIsland:allowSkip` set to false in world.json `pluginConfig` turns this off.
 
-**Ours:** a world can replace the starter kit in step 4 with its own: `TutorialIsland:starterKit` in world.json `pluginConfig`, a list such as `[{ "id": 1351, "amount": 1 }, { "id": "COINS", "amount": 5000 }]`. An id is an item id or an `ItemIdentifiers` name; amount defaults to 1. What doesn't fit the inventory goes to the bank (un-noted), or to the floor where they arrive for an Ultimate Ironman, who can't bank; an empty list gives nothing, and the 25 bank coins are still given. Entries that name no item are skipped with a warning; a value that isn't a list keeps the OSRS kit.
+**Ours:** a world can replace the starter kit in step 4 with its own: `TutorialIsland:starterKit` in world.json `pluginConfig`, a list such as `[{ "id": 1351, "amount": 1 }, { "id": "COINS", "amount": 5000 }]`. An id is an item id or an `ItemIdentifiers` name; amount defaults to 1, up to 2147483647. What doesn't fit the inventory goes to the bank (un-noted), or to the floor where they arrive (as one noted stack where the item has a note) for an Ultimate Ironman, who can't bank; an empty list gives nothing, and the 25 bank coins are still given. Entries that name no item are skipped with a warning; a value that isn't a list keeps the OSRS kit.
 
 ## Not done yet
 

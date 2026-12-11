@@ -44,6 +44,8 @@ function clearItems(player) {
  * ItemIdentifiers name. Unset keeps the captured kit; an empty list gives no items.
  */
 const STARTER_KIT_CONFIG = "TutorialIsland:starterKit";
+/** The largest stack an item container, the floor or the client's obj packets hold. */
+const MAX_STACK_AMOUNT = 0x7fffffff;
 
 /** The starter kit, as captured on arrival in Lumbridge. */
 function capturedStarterKit() {
@@ -95,7 +97,9 @@ function starterKit() {
     const id = starterItemId(entry && typeof entry === "object" ? entry.id : entry);
     const amount = entry && typeof entry === "object" && entry.amount !== undefined ? Number(entry.amount) : 1;
     if (id === null) warnStarterKit(`${JSON.stringify(entry)} names no item; skipped`);
-    else if (!Number.isInteger(amount) || amount < 1) warnStarterKit(`${JSON.stringify(entry)} needs a whole amount of at least 1; skipped`);
+    else if (!Number.isInteger(amount) || amount < 1 || amount > MAX_STACK_AMOUNT) {
+      warnStarterKit(`${JSON.stringify(entry)} needs a whole amount from 1 to ${MAX_STACK_AMOUNT}; skipped`);
+    }
     else kit.push({ id, amount });
   }
   return kit;
@@ -127,12 +131,19 @@ function giveStarterKit(player) {
   return toDrop;
 }
 
-/** Drops kit overflow at the player's feet, owned by them: a stack, or one each when it doesn't stack. */
+/**
+ * Drops kit overflow at the player's feet, owned by them, as one stack: noted when the item
+ * doesn't stack but has a note, so a large amount is one pile rather than one per item. An item
+ * with neither drops one each.
+ */
 function dropStarterItems(player, items) {
   for (const { id, amount } of items) {
-    const stacks = core.ItemDefinition.forId(id).isStackable();
+    const definition = core.ItemDefinition.forId(id);
+    const noteId = definition.getNoteId();
+    const dropId = !definition.isStackable() && noteId >= 0 && core.ItemDefinition.forId(noteId).isNoted() ? noteId : id;
+    const stacks = dropId !== id || definition.isStackable();
     for (let i = 0; i < (stacks ? 1 : amount); i++) {
-      core.ItemOnGroundManager.registers(player, new core.Item(id, stacks ? amount : 1));
+      core.ItemOnGroundManager.registers(player, new core.Item(dropId, stacks ? amount : 1));
     }
   }
 }

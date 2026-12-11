@@ -527,9 +527,20 @@ test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its
   assert.equal(ultimate.getBank(0).getAmount(ABYSSAL_WHIP), 0, "an Ultimate Ironman's overflow isn't banked");
   assert.equal(amount(ultimate, ABYSSAL_WHIP), 28);
   assert.deepEqual(dropped.map((g) => [g.getItem().getId(), g.getItem().getAmount()]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
-    [[COINS, 100], [ABYSSAL_WHIP, 1], [ABYSSAL_WHIP, 1]], "dropped at their feet: one whip each, the coins as a stack");
+    [[COINS, 100], [ABYSSAL_WHIP + 1, 2]], "dropped at their feet as stacks: the whips noted");
   for (const g of dropped) assert.ok(core.Location.isSameTile(g.getPosition(), ultimate.getLocation()), "where they arrived");
   for (const g of dropped) core.ItemOnGroundManager.deregister(g);
+
+  kit = [...Array(28).fill({ id: ABYSSAL_WHIP }), { id: COINS, amount: 3000000000 }, { id: COINS, amount: 2147483647 }];
+  const { player: huge } = tutorialPlayer(680, 3222, 3218);
+  huge.setUsername("tutorial-uim-huge");
+  huge.setAttribute("ironman:mode", "ultimate");
+  console.warn = () => {};
+  try { PluginManager.emitPlayerProcess({ player: huge }); } finally { console.warn = warn; }
+  const hugeDrops = [...core.World.getItems().values()].filter((g) => g && !g.isPendingRemoval() && g.getOwner() === "tutorial-uim-huge");
+  assert.deepEqual(hugeDrops.map((g) => [g.getItem().getId(), g.getItem().getAmount()]), [[COINS, 2147483647]],
+    "an amount above the stack limit is skipped; the limit itself is allowed");
+  for (const g of hugeDrops) core.ItemOnGroundManager.deregister(g);
 
   kit = [];
   const { player: empty } = tutorialPlayer(680, 3222, 3218);

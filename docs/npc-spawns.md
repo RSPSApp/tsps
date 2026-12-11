@@ -247,6 +247,10 @@ Lady Keli, Prince Ali and Joe were spawned as their visible ids (11578, 11579, 1
 - **Prince Ali** `prince_ali_prison` (11644): 11579 at 0-90, then gone once he's freed (100).
 - **Joe** (11642): 11577 at 0-101.
 
+## Aggie (Draynor Village)
+
+Aggie was spawned as `aggie_1op` (120), so she never gained her Dyes option. Live spawns the multinpc `aggie` (4284) on `gobdip_met_aggie`: 0 shows 120 (Talk-to), 1 shows `aggie_2ops` (121, Talk-to and Dyes); every rsprox recording adds 4284 there (3198, local 1001337, 1002277, 1002634), wandering a few tiles around 3086,3259. See [aggie-dyes.md](aggie-dyes.md).
+
 ## Fairy Resistance Hideout (Fairytale II)
 
 Fairy Very Wise and the awake Fairy Queen are nameless multinpc parents on Fairytale II's stage

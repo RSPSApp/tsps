@@ -195,7 +195,12 @@ export class Autocasting {
         // Only a slot the open list places, from the player's own book, can be chosen (a modified client can send any).
         if (spell && (spell.getSpellbook() !== player.getSpellbook()
             || !this.selectorSlots(this.selectorList(player.getSpellbook(), weaponId)).has(slot))) spell = null;
-        if (spell) this.setAutocast(player, spell);
+        if (spell) {
+            // The shield button set the weapon's defensive style when it opened the selector: that is the
+            // variant the player is choosing, and it outlives the style being reset by an equipment change.
+            player.getCombat().setAutocastDefensive(player.getFightType()?.getStyle?.() === FightStyle.DEFENSIVE);
+            this.setAutocast(player, spell);
+        }
         this.openCombatInterface(player);
         return true;
     }
@@ -277,6 +282,14 @@ export class Autocasting {
             ?? (defensive ? FightType.STAFF_FOCUS : FightType.STAFF_POUND);
     }
 
+    /**
+     * The style the wielded weapon casts with: the autocast's own variant, so a staff that comes back keeps
+     * casting defensively (and paying Defence XP) instead of falling back to its melee style.
+     */
+    public static castingFightType(player: Player): FightType {
+        return this.selectorFightType(player, player.getCombat().isAutocastDefensive());
+    }
+
     private static openCombatInterface(player: Player): void {
         player.getPacketSender().sendTabInterface(0, this.COMBAT_INTERFACE);
     }
@@ -291,6 +304,8 @@ export class Autocasting {
             spell = null;
         }
         player.getCombat().setAutocastSpell(spell);
+        // Nothing autocasts, so nothing casts defensively either.
+        if (spell == null) player.getCombat().setAutocastDefensive(false);
         const activeSpell = player.getEquipment().hasStaffEquipped() ? spell : null;
         if (activeSpell == null && spell != null) {
             player.sendMessage("Default spell set. Please equip a staff to use autocast.");
@@ -307,6 +322,8 @@ export class Autocasting {
     public static clearForStyle(player: Player): void {
         if (player.getCombat().getAutocastSpell() == null) return;
         player.getCombat().setAutocastSpell(null);
+        // The variant belongs to the setting it was chosen with, so it goes with the spell rather than outliving it.
+        player.getCombat().setAutocastDefensive(false);
         this.refreshIndicators(player);
     }
 
@@ -325,7 +342,7 @@ export class Autocasting {
 
     public static refreshIndicators(player: Player): void {
         const spell = player.getEquipment().hasStaffEquipped() ? player.getCombat().getAutocastSpell() : null;
-        const defensive = player.getFightType()?.getStyle?.() === FightStyle.DEFENSIVE;
+        const defensive = player.getCombat().isAutocastDefensive();
         const index = spell == null ? 0 : this.resolveAutocastIndex(spell);
         player.getPacketSender()
             .sendVarbit(275, spell == null ? 0 : 1)

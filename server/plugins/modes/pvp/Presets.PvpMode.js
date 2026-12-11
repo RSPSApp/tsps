@@ -524,6 +524,9 @@ function applyPresetAutocastIfDefined(player, preset) {
   try {
     const spell = CombatSpells.getCombatSpell(autocastSpellId);
     if (spell && spell.getSpellbook?.() === player.getSpellbook?.()) {
+      // A preset names a spell, not a casting style: the variant (Combat.autoCastDefensive, the shield
+      // button's defensive casting) stays whatever the player last chose, and a preset without a spell
+      // clears it with the autocast.
       Autocasting.setAutocast(player, spell);
     } else {
       Autocasting.setAutocast(player, null);

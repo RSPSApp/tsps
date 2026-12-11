@@ -52,6 +52,14 @@ Restart the server after every change to a script file or to `plugins/player-sdk
    `list_bot_plans` shows what is deployed.
 7. Clean up: `remove_bot`, `bot_plan stop`, `logout`, and stop your server.
 
+## Tell the person how to watch
+
+Never start a game client: everything works headless. Do tell the person they can watch and steer
+the player live from their own client (`yarn start`, the worktree's client URL). A player you made
+with `login`: give its username and password, `logout` it before they log in (one login per
+account), then keep driving the name without `login`. An existing player: give just the username.
+Bots: the host panel's Bots section, Running, Watch. Details: `docs/agents/testing.md`.
+
 ## Pitfalls
 
 - `execute_code` on a bot replaces its running script; poll with `list_bots`/`observe`, not another

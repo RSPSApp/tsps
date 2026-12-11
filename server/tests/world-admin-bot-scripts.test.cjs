@@ -168,6 +168,7 @@ test("the page has one Bots section: the Bots panel on the BotScripts API", () =
   for (const [, code] of page.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new (require("node:vm").Script)(code));
   const panel = fs.readFileSync(path.join(worldAdmin, "panel/Bots.WorldAdmin.js"), "utf8");
   assert.match(panel, /\/api\/bot-scripts\/overview/);
+  assert.match(panel, /\/api\/bot-scripts\/watch/, "a bot can be watched from the panel");
 });
 
 test("overview, run on bots or players, plans saved, previewed, run on players and stopped", async () => {

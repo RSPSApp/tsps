@@ -34,7 +34,10 @@ module.exports = function registerSessionTools(ctx) {
         applied = event.result?.applied;
         if (setup.location) await sleepTicks(1);
       }
-      return { username: p.getUsername(), ...(applied ? { applied } : {}), ...status(find(p.getUsername())) };
+      // What to tell the person: they can watch and steer this player from their own client, once it is free.
+      const watch = `Tell the person: "${p.getUsername()}" / password "${password}". To watch or steer it in your own client, `
+        + "logout it first (one login per account), then they log in and you keep driving the same name without login.";
+      return { username: p.getUsername(), ...(applied ? { applied } : {}), ...status(find(p.getUsername())), watch };
     }
   );
 

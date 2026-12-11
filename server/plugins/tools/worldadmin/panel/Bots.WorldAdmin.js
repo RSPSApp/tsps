@@ -234,6 +234,7 @@
               var one = {}; one[key] = value === undefined ? script.params[key].default : value;
               call("/api/bot-scripts/bot", { username: bot.username, action: "params", params: one }).then(function () { flash("info", bot.name + ": " + (script.params[key].label || key) + " updated"); }).catch(function (e) { say(e.message, true); });
             }) : null]),
+          watchSection(bot),
           el("div", { class: "bp-actions" }, [
             el("button", { type: "button", onclick: function () { run("/api/bot-scripts/bot", { username: bot.username, action: bot.held ? "release" : "hold" }, function () { say(bot.held ? bot.name + " runs its script again" : bot.name + " holds still"); }); }, text: bot.held ? "Release" : "Hold still" }),
             el("button", { type: "button", class: "danger", onclick: function () { run("/api/bot-scripts/bot", { username: bot.username, action: "remove" }, function () { ui.selected.running = null; say("Logged out " + bot.name); }); }, text: "Log out" }),
@@ -241,6 +242,22 @@
         ]);
       }
       return el("div", { class: "bp-body" }, [list, detail]);
+    }
+
+    /** Watch a bot from your own logged-in player (read-only: your client shows the bot's view). */
+    function watchSection(bot) {
+      var real = ui.data.players.filter(function (p) { return !p.bot; });
+      if (bot.watchedBy) {
+        return el("div", { class: "bp-section" }, [el("h4", { text: "Watch" }), el("div", { class: "bp-row" }, [
+          el("span", { text: bot.watchedBy + " is watching" }),
+          el("button", { type: "button", onclick: function () { run("/api/bot-scripts/unwatch", { viewer: bot.watchedBy }, function () { say("Stopped watching " + bot.name); }); }, text: "Stop watching" })])]);
+      }
+      var select = el("select", { "aria-label": "Watch as" }, real.map(function (p) { return el("option", { value: p.username, text: p.name }); }));
+      return el("div", { class: "bp-section" }, [el("h4", { text: "Watch" }),
+        el("p", { class: "bp-muted", text: real.length ? "Your game client shows this bot, read-only. Log in to the game first if you are not listed." : "Log in to the game with your client to watch a bot." }),
+        el("div", { class: "bp-row" }, [select, el("button", { type: "button", disabled: !real.length, onclick: function () {
+          run("/api/bot-scripts/watch", { bot: bot.username, viewer: select.value }, function () { say(select.value + " is watching " + bot.name); });
+        }, text: "Watch" })])]);
     }
 
     function stopPlayerCard() {

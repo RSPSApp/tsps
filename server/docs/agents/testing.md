@@ -54,10 +54,19 @@ something a setup cannot say, add it to the setup format rather than working aro
 
 ### Watching it on your own client
 
-Log in to the account in your own client (the `yarn start` client, on your worktree's port) and
-have the agent drive that name: **do not** call `login` or `logout` for it. `setup_player`, the
-action tools, `execute_code` and `run_script` all act on whatever connection the player has, so your
-client shows every step as it happens. Your own clicks interrupt the agent; the camera is yours.
+Everything works headless: never start a game client for the person. But tell them they can watch
+a player live, and steer it, from their own client (they run it: `yarn start`, then the worktree's
+client URL). The MCP sends this to its clients as its instructions; what to say:
+
+- **A player you made with `login`:** give the username and password (`login` returns a `watch`
+  line with both). One login per account, so the person cannot log in while it is online headless:
+  `logout` it, let them log in, then keep driving the same name **without** `login` again.
+- **An existing player** (theirs, already online): give just the username; never `login` or `logout` it.
+- `setup_player`, the action tools, `execute_code` and `run_script` act on whatever connection the
+  player has, so their client shows every step as it happens. Their own clicks interrupt the agent;
+  the camera is theirs.
+- To watch a headless player without logging it out: the host panel's Bots section, Running, Watch
+  (read-only, from their own logged-in player).
 
 A new account made by `login` skips the first-login screens and Tutorial Island: it stands at the
 world's spawn (Lumbridge as shipped) with an empty inventory. Pass `"onboarding":"show"` to keep

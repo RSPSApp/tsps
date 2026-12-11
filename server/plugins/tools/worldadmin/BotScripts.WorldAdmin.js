@@ -319,8 +319,10 @@ const playerNames = (body) => {
 /** Everything the section shows: bots, scripts with their parameters, plans with their variables, who is online. */
 function overview(api) {
   const list = control(api, "list");
+  const viewing = new Map([...watching.values()].map((entry) => [entry.bot, entry.viewer]));
   return {
     bots: list.map((bot) => ({
+      watchedBy: viewing.get(bot.username) ?? null,
       username: bot.username, name: bot.name, at: bot.at, script: bot.script, status: bot.status, state: bot.state,
       held: !!bot.takeover, playing: bot.playing?.label ?? null, lastError: bot.lastError, deployedVia: bot.deployedVia,
     })),

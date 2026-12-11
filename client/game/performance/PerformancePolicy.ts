@@ -75,6 +75,8 @@ const handheldCaps = {
     mapSquareCacheLimit: 64,
     sceneChunkMaxSquares: 1,
     sceneChunkMaxBytes: 24 << 20,
+    // Interim until the resource ledger can prove 2x fits at the current canvas size.
+    sceneMsaaSamples: 0,
 };
 
 function readNumber(value: unknown): number | undefined {
@@ -414,6 +416,9 @@ function buildPolicy(
     const sceneChunkMaxBytes = handheld
         ? Math.min(base.sceneChunkMaxBytes, handheldCaps.sceneChunkMaxBytes)
         : base.sceneChunkMaxBytes;
+    const sceneMsaaSamples = handheld
+        ? Math.min(base.sceneMsaaSamples, handheldCaps.sceneMsaaSamples)
+        : base.sceneMsaaSamples;
 
     return {
         mode,
@@ -425,7 +430,7 @@ function buildPolicy(
         drawDistanceCap: explicitDrawDistance ?? base.drawDistanceCap,
         lodThresholdCap: base.lodThresholdCap,
         fpsLimit: explicitFps ?? base.fpsLimit,
-        sceneMsaaSamples: base.sceneMsaaSamples,
+        sceneMsaaSamples,
         workerCount,
         mapSquareCacheLimit,
         sceneChunkMaxSquares,

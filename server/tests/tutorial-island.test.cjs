@@ -491,7 +491,10 @@ test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its
   const readConfig = PluginManager.getPluginConfig.bind(PluginManager);
   t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => key === "TutorialIsland:starterKit" ? kit : readConfig(key, fallback));
 
-  kit = [{ id: ABYSSAL_WHIP }, { id: "coins", amount: 5000 }, { id: 99999999 }, { id: "NOT_AN_ITEM" }, { id: BRONZE_AXE, amount: 0 }];
+  kit = [
+    { id: ABYSSAL_WHIP }, { id: "coins", amount: 5000 }, { id: 99999999 }, { id: "NOT_AN_ITEM" }, { id: BRONZE_AXE, amount: 0 },
+    { id: null }, { id: true }, { amount: 3 }, // not items 0 and 1
+  ];
   const { player: custom } = tutorialPlayer(680, 3222, 3218);
   const warn = console.warn;
   console.warn = () => {};
@@ -507,6 +510,26 @@ test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its
   PluginManager.emitPlayerProcess({ player: overflow });
   assert.equal(amount(overflow, ABYSSAL_WHIP), 28, "a full inventory");
   assert.equal(overflow.getBank(0).getAmount(ABYSSAL_WHIP), 2, "the rest goes to the bank");
+
+  const LOBSTER = 379, NOTED_LOBSTER = 380;
+  kit = [...Array(28).fill({ id: ABYSSAL_WHIP }), { id: NOTED_LOBSTER, amount: 5 }];
+  const { player: noted } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: noted });
+  assert.equal(noted.getBank(0).getAmount(LOBSTER), 5, "noted overflow is banked un-noted");
+  assert.equal(noted.getBank(0).getAmount(NOTED_LOBSTER), 0, "the bank holds no notes");
+
+  kit = [{ id: ABYSSAL_WHIP, amount: 30 }, { id: COINS, amount: 100 }];
+  const { player: ultimate } = tutorialPlayer(680, 3222, 3218);
+  ultimate.setUsername("tutorial-uim");
+  ultimate.setAttribute("ironman:mode", "ultimate");
+  PluginManager.emitPlayerProcess({ player: ultimate });
+  const dropped = [...core.World.getItems().values()].filter((g) => g && !g.isPendingRemoval() && g.getOwner() === "tutorial-uim");
+  assert.equal(ultimate.getBank(0).getAmount(ABYSSAL_WHIP), 0, "an Ultimate Ironman's overflow isn't banked");
+  assert.equal(amount(ultimate, ABYSSAL_WHIP), 28);
+  assert.deepEqual(dropped.map((g) => [g.getItem().getId(), g.getItem().getAmount()]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+    [[COINS, 100], [ABYSSAL_WHIP, 1], [ABYSSAL_WHIP, 1]], "dropped at their feet: one whip each, the coins as a stack");
+  for (const g of dropped) assert.ok(core.Location.isSameTile(g.getPosition(), ultimate.getLocation()), "where they arrived");
+  for (const g of dropped) core.ItemOnGroundManager.deregister(g);
 
   kit = [];
   const { player: empty } = tutorialPlayer(680, 3222, 3218);

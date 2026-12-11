@@ -30,7 +30,7 @@ module.exports = {
     },
     "TutorialIsland:starterKit": {
       type: "json", label: "Starter kit", defaultText: "The OSRS starter kit (bronze tools and weapons, runes, food)",
-      help: "The items new players get on finishing or skipping the island, replacing the OSRS kit, e.g. [{ \"id\": 1351, \"amount\": 1 }, { \"id\": \"COINS\", \"amount\": 5000 }]. An id is an item id or an item name such as BRONZE_AXE; amount defaults to 1. What doesn't fit the inventory goes to the bank. An empty list gives nothing; the 25 bank coins are still given.",
+      help: "The items new players get on finishing or skipping the island, replacing the OSRS kit, e.g. [{ \"id\": 1351, \"amount\": 1 }, { \"id\": \"COINS\", \"amount\": 5000 }]. An id is an item id or an item name such as BRONZE_AXE; amount defaults to 1. What doesn't fit the inventory goes to the bank, or to the floor for an Ultimate Ironman. An empty list gives nothing; the 25 bank coins are still given.",
     },
   },
   register(api) {

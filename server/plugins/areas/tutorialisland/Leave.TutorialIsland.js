@@ -66,6 +66,8 @@ function capturedStarterKit() {
 
 /** An entry's item id, from a number or an ItemIdentifiers name; null when it names no item. */
 function starterItemId(id) {
+  // Number(null) and Number(true) are real items (0 and 1): only numbers and strings name one.
+  if (typeof id !== "number" && typeof id !== "string") return null;
   const resolved = typeof id === "string" && !/^\d+$/.test(id.trim())
     ? Items[id.trim().toUpperCase().replace(/[\s-]+/g, "_")]
     : Number(id);
@@ -99,15 +101,40 @@ function starterKit() {
   return kit;
 }
 
-/** Gives the starter kit; what the inventory can't hold goes to the bank. */
+/** An Ultimate Ironman can't open the bank (Wiki: Tutorial Island), so overflow is dropped for them. */
+function canUseBank(player) {
+  const query = { player };
+  pluginApi.emitCustomEvent("ironman:mode", query);
+  return query.mode !== "ultimate";
+}
+
+/**
+ * Gives the starter kit. What the inventory can't hold goes to the bank, un-noted as the bank
+ * holds it. For a player who can't bank it is returned instead, to drop once they have arrived.
+ */
 function giveStarterKit(player) {
   const inv = player.getInventory();
+  const banks = canUseBank(player);
+  const toDrop = [];
   for (const { id, amount } of starterKit()) {
     const carried = inv.getAddableAmount(new core.Item(id, amount));
     if (carried > 0) inv.adds(id, carried);
-    if (carried < amount) player.getBank(0).adds(id, amount - carried);
+    if (carried >= amount) continue;
+    if (banks) player.getBank(0).adds(core.ItemDefinition.forId(id).unNote(), amount - carried);
+    else toDrop.push({ id, amount: amount - carried });
   }
   T.giveBankCoins(player);
+  return toDrop;
+}
+
+/** Drops kit overflow at the player's feet, owned by them: a stack, or one each when it doesn't stack. */
+function dropStarterItems(player, items) {
+  for (const { id, amount } of items) {
+    const stacks = core.ItemDefinition.forId(id).isStackable();
+    for (let i = 0; i < (stacks ? 1 : amount); i++) {
+      core.ItemOnGroundManager.registers(player, new core.Item(id, stacks ? amount : 1));
+    }
+  }
 }
 
 /**
@@ -124,7 +151,7 @@ const SKIP_PENDING_ATTRIBUTE = "tutorial-island:skip-pending";
 function complete(player) {
   player.setAttribute(SKIP_PENDING_ATTRIBUTE, null);
   clearItems(player);
-  giveStarterKit(player);
+  const toDrop = giveStarterKit(player);
   const destination = { player, location: null, welcome: null };
   pluginApi.emitCustomEvent("tutorial-island:destination", destination);
   const spawn = core.GameConstants.DEFAULT_LOCATION;
@@ -133,6 +160,7 @@ function complete(player) {
     const { x, y, z = 0 } = destination.location;
     player.moveTo(new core.Location(x, y, z));
   } else if (!nearLumbridge || T.atTutorial(player)) player.moveTo(spawn.clone());
+  dropStarterItems(player, toDrop);
   T.setProgress(player, STEP.COMPLETED);
   player.getPacketSender().sendVarbit(T.data.varbits.freeStuffCheck, 1);
   const { welcome, welcomeLumbridge, welcomeLumbridgeItem } = T.data.messages;

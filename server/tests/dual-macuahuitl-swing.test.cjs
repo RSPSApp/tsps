@@ -1,5 +1,5 @@
 // Real Player, item data and the registered DualMacuahuitl plugin: the swing a player sees and hears.
-// rsprox captures 3929 and 3932 (revision 236, 143 attacks on Sarachnis and others): every attack
+// rsprox captures 3929 and 3932 (revision 236, about 1,500 swings, mostly on Sarachnis): every swing
 // plays pmoon_macuahuitl_crush (10989) with synth_sound 7930 on the same tick, and the player
 // blocks with human_unarmedblock (424). Seq 10989 has no frame sounds, so the server sends 7930.
 // See docs/weapon-data.md "Dual macuahuitl".

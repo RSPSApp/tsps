@@ -233,10 +233,12 @@ function spotanims(player) {
 }
 test('a Bloodrager proc shows special_dual_macuahuitl_spotanim in slot 1', t => {
   const { player, npc } = actors(t, true);
-  const shown = spotanims(player);
-  attack(player, npc, [true, true], [99, 0]);
+  const shown = spotanims(player), sounds = [], original = core.Sounds.sendSound;
+  core.Sounds.sendSound = function (who, sound, ...rest) { if (who === player) sounds.push(sound?.getId()); return original.call(this, who, sound, ...rest); };
+  try { attack(player, npc, [true, true], [99, 0]); } finally { core.Sounds.sendSound = original; }
   assert.equal(player.getCombat().getAttackDelay(), 3);
   assert.deepEqual(shown, [[1, 2792]]);
+  assert.equal(sounds.filter(id => id === 7930).length, 1, 'the real swing sends its sound once');
 });
 test('a swing without a proc shows no spotanim', t => {
   const { player, npc } = actors(t, true);

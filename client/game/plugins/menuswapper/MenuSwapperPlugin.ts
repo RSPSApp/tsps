@@ -35,9 +35,13 @@ function withDefaults(
     };
 }
 
-/** Item swaps are kept under the item's base variation, as RuneLite; older saves used the exact id. */
+/**
+ * Item swaps are kept under the item's base variation, as RuneLite; older saves used the exact id.
+ * Ground-item swaps (`obj:` keys) from the old Menu Swapper are dropped: RuneLite has none.
+ */
 function byBaseItem(swaps: MenuSwapperPluginConfig["swaps"] | undefined): MenuSwapperPluginConfig["swaps"] {
-    const entries = Object.entries(swaps ?? {}).map(([key, swap]) => {
+    const kept = Object.entries(swaps ?? {}).filter(([key]) => !key.startsWith("obj:"));
+    const entries = kept.map(([key, swap]) => {
         const item = /^item:(\d+)$/.exec(key);
         return [item ? `item:${mapVariation(Number(item[1]))}` : key, swap, key] as const;
     });

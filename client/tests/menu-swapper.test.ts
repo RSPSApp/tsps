@@ -482,6 +482,13 @@ const migrated = new MenuSwapperPlugin({
 }).getState().config.swaps;
 assert.deepEqual(Object.keys(migrated).sort(), ["item:1704", "npc:1"]);
 assert.equal(migrated["item:1704"].option, "Remove", "a swap already under the base id is kept");
+// Ground-item swaps from the old plugin are dropped: RuneLite has none, so they could not be seen or reset.
+const ground = new MenuSwapperPlugin({
+    load: () => ({ swaps: { "obj:995": { option: "Light", name: "Coins" }, "npc:1": { option: "Bank", name: "Banker" } }, shiftSwaps: { "obj:995": { option: "Take", name: "Coins" } } }) as any,
+    save: () => {},
+}).getState().config;
+assert.deepEqual(Object.keys(ground.swaps), ["npc:1"], "old ground-item swaps are dropped");
+assert.deepEqual(Object.keys(ground.shiftSwaps), [], "old ground-item shift swaps are dropped");
 assert.equal(new MenuSwapperPlugin({ load: () => ({ swaps: { "item:1712": { option: "Rub", name: "Amulet of glory(4)" } } }) as any, save: () => {} }).getState().config.swaps["item:1704"]?.option, "Rub");
 plugin.setSwap("left", `npc:${BANKER}`, "Bank", "Banker");
 assert.deepEqual(persisted?.swaps, { [`npc:${BANKER}`]: { option: "Bank", name: "Banker" } });

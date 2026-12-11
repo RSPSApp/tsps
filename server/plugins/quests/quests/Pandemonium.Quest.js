@@ -301,8 +301,11 @@ module.exports = function registerPandemoniumQuest(api) {
   const RIBS_SPAWN_TILE = { x: 3051, y: 2974, z: 0 };
   const OLD_GROG_SPAWN_TILE = { x: 3049, y: 2968, z: 0 }; // rsprox 242, from the cargo delivery
   const JIM_SHIPYARD_TILE = { x: 2083, y: 2724, z: 0 }; // rsprox 242, the quest's shipyard visit
-  const PORT_SARIM_LEDGER_TILE = { x: 3028, y: 3194 };
-  const PANDEMONIUM_LEDGER_TILE = { x: 3061, y: 2985 };
+  // The table's access mask (27) leaves one side open, south at rotation 0; live uses Port Sarim's
+  // from the east (3029,3194) and the Pandemonium's from the west (3060,2985) (rsprox 242, local
+  // 1002482). At rotation 0 the Pandemonium's open side is a barrel of fish, so it was unreachable.
+  const PORT_SARIM_LEDGER_TILE = { x: 3028, y: 3194, rotation: 3 };
+  const PANDEMONIUM_LEDGER_TILE = { x: 3061, y: 2985, rotation: 1 };
   const PORT_SARIM_LEDGER_BASE = api.core.CacheDefinitions.getLocId("dock_loading_bay_ledger_table_port_sarim");
   const PANDEMONIUM_LEDGER_BASE = api.core.CacheDefinitions.getLocId("dock_loading_bay_ledger_table_pandemonium");
 
@@ -788,27 +791,19 @@ module.exports = function registerPandemoniumQuest(api) {
     const will = StaticShips.addDeckNpc(ship, WILL_BOAT_RAW_NPC_ID, TUTORIAL_WILL_TILE.x, TUTORIAL_WILL_TILE.y, player);
     const anne = StaticShips.addDeckNpc(ship, ANNE_BOAT_RAW_NPC_ID, TUTORIAL_ANNE_TILE.x, TUTORIAL_ANNE_TILE.y, player);
     StaticShips.board(player, ship);
-    const helmTaken = atWreck || (stage >= STAGE_SAIL_ACCEPTED && player.getAttribute(TUTORIAL_HELM_ATTRIBUTE) === true);
+    // A rebuilt ship never starts with the player at the helm, as an owned boat's login doesn't:
+    // the helm taken from a login hook comes before the client's bootstrap and its boat, so the
+    // client never steers, and Navigate then finds the helm already taken. Navigate takes it again
+    // and puts the sails back up if they were raised (handleTutorialHelm).
     const sailsRaised = atWreck || (stage >= STAGE_SAIL_ACCEPTED && player.getAttribute(TUTORIAL_SAILS_ATTRIBUTE) === true);
-    const scene = { boat: ship.boat, deck, will, anne, staticShip: ship, helmTaken, sailsRaised, voyageStarted: false,
+    const scene = { boat: ship.boat, deck, will, anne, staticShip: ship, helmTaken: atWreck, sailsRaised, voyageStarted: false,
       arrived: atWreck, ticks: 0, headingSaidAt: undefined, lullAt: undefined, wind: "calm", toldToStop: false };
     tutorialScenes.set(player, scene);
     api.emitCustomEvent("sailing:board-supplied-panel", { player, boat: scene.boat, stopped: atWreck, accepted: false });
-    if (helmTaken && !atWreck) {
-      const request = { player, boat: scene.boat, accepted: false };
-      api.emitCustomEvent("sailing:take-helm", request);
-      scene.helmTaken = request.accepted === true;
-      // Ours: a restored voyage carries on with the reminders, the first 35 ticks after boarding.
-      if (scene.helmTaken) scene.headingSaidAt = 0;
-    }
     scene.boat.moveMode = sailingContent.MOVE_MODE.STOPPED;
-    if (scene.helmTaken && sailsRaised && !atWreck) api.emitCustomEvent("sailing:set-supplied-sails", {
-      player, boat: scene.boat, mode: "full", accepted: false,
-    });
     if (!atWreck) tutorialFadeIn(player, scene);
     openIntroHud(player);
-    if (stage === STAGE_SAILING) introHint(player, HINT.HELM, deckArrow(scene.boat, ARROW_HELM));
-    else if (stage === STAGE_SAIL_ACCEPTED) introHint(player, scene.helmTaken && sailsRaised ? HINT.STOP : HINT.HEADING);
+    if (stage === STAGE_SAILING || stage === STAGE_SAIL_ACCEPTED) introHint(player, HINT.HELM, deckArrow(scene.boat, ARROW_HELM));
     else if (stage === STAGE_SALVAGE_READY) introHint(player, HINT.HOOK, deckArrow(scene.boat, ARROW_HOOK));
     return true;
   }
@@ -1669,7 +1664,10 @@ module.exports = function registerPandemoniumQuest(api) {
     Scenes.cancel(player);
     Scenes.closeFade(player);
     sayHeading(player, scene);
-    introHint(player, HINT.HEADING);
+    // Ours: back at the helm after a relog, sails raised before it go back up and the voyage resumes.
+    const resumed = stage === STAGE_SAIL_ACCEPTED && scene.sailsRaised;
+    if (resumed) api.emitCustomEvent("sailing:set-supplied-sails", { player, boat: scene.boat, mode: "full", accepted: false });
+    introHint(player, resumed ? HINT.STOP : HINT.HEADING);
     return true;
   }
 
@@ -1804,7 +1802,7 @@ module.exports = function registerPandemoniumQuest(api) {
   }
 
   function registerQuestObject(objectId, tile) {
-    const object = new GameObject(objectId, new Location(tile.x, tile.y, 0), 10, 0, null);
+    const object = new GameObject(objectId, new Location(tile.x, tile.y, 0), 10, tile.rotation ?? 0, null);
     ObjectManager.register(object, true);
     return object;
   }

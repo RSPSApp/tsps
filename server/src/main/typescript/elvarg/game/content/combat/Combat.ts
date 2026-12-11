@@ -977,7 +977,12 @@ export class Combat {
     public getCastSpell(): CombatSpell | null { return this.castSpell; }
     public setCastSpell(spell: CombatSpell | null): void { this.castSpell = spell; }
     public getAutocastSpell(): CombatSpell | null { return this.autoCastSpell; }
-    public setAutocastSpell(spell: CombatSpell | null): void { this.autoCastSpell = spell; }
+    public setAutocastSpell(spell: CombatSpell | null): void {
+        this.autoCastSpell = spell;
+        // The variant belongs to the setting: nothing autocasts, so nothing casts defensively either. Cleared
+        // here rather than in Autocasting, because the minigame loadouts clear the spell on Combat directly.
+        if (spell == null) this.autoCastDefensive = false;
+    }
     /** Whether the autocast was set with the shield button: defensive casting, which pays Defence XP. */
     public isAutocastDefensive(): boolean { return this.autoCastDefensive; }
     public setAutocastDefensive(defensive: boolean): void { this.autoCastDefensive = defensive; }

@@ -102,14 +102,14 @@ test("each weapon category keeps its own style through a weapon switch", (t) => 
   assert.ok(WeaponInterfaceManager.changeCombatStyle(p, 3), "the bow's longrange is slot 3");
 
   wield(p, STAFF());
-  assert.ok(WeaponInterfaceManager.changeCombatStyle(p, 1), "the staff's focus is slot 1");
+  assert.ok(WeaponInterfaceManager.changeCombatStyle(p, 1), "the staff's pound is slot 1");
 
   wield(p, SCIMITAR());
   assert.equal(shownSlot(p), 3, "the scimitar's block comes back");
   wield(p, BOW());
   assert.equal(shownSlot(p), 3, "the bow's longrange comes back");
   wield(p, STAFF());
-  assert.equal(shownSlot(p), 1, "the staff's focus comes back");
+  assert.equal(shownSlot(p), 1, "the staff's pound comes back");
 });
 
 test("the categories' styles come back at login", (t) => {
@@ -130,7 +130,7 @@ test("the categories' styles come back at login", (t) => {
   relogged.onLogin();
 
   assert.equal(relogged.getEquipment().getWeapon().getId(), STAFF());
-  assert.equal(shownSlot(relogged), 1, "the staff logs in on its focus");
+  assert.equal(shownSlot(relogged), 1, "the staff logs in on its pound");
   wield(relogged, SCIMITAR());
   assert.equal(shownSlot(relogged), 3, "and the scimitar on its block");
   wield(relogged, BOW());
@@ -232,7 +232,7 @@ test("every category's style survives the first login after a server start", (t)
   wield(p, BOW());
   WeaponInterfaceManager.changeCombatStyle(p, 3); // longrange, and not the weapon worn at logout
   wield(p, STAFF());
-  WeaponInterfaceManager.changeCombatStyle(p, 1); // focus
+  WeaponInterfaceManager.changeCombatStyle(p, 1); // pound
   const saved = PlayerSave.fromPlayer(p);
   const memory = { [categoryOf(BOW())]: 3, [categoryOf(STAFF())]: 1 };
   assert.deepEqual(saved.attributes[COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE], memory, "the save carries both");
@@ -240,7 +240,7 @@ test("every category's style survives the first login after a server start", (t)
   const relogged = newPlayer(t);
   saved.applyToPlayer(relogged);
   relogged.onLogin();
-  assert.equal(shownSlot(relogged), 1, "the worn staff keeps its focus");
+  assert.equal(shownSlot(relogged), 1, "the worn staff keeps its pound");
   wield(relogged, BOW());
   assert.equal(shownSlot(relogged), 3, "and the bow its longrange");
   assert.deepEqual(PlayerSave.fromPlayer(relogged).attributes[COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE], memory,
@@ -357,4 +357,50 @@ test("a duel stash puts the spell aside with its variant", (t) => {
   assert.equal(Stash.restore(p), true, "the fight ends");
   assert.equal(Autocasting.isActive(p), true, "the spell is back");
   assert.equal(p.getCombat().isAutocastDefensive(), true, "casting defensively again");
+});
+
+// The spell is cleared on Combat directly by the LMS and Emir's Arena loadouts, which never go through
+// Autocasting: the variant has to go with it there too, or a save holds a defensive setting with no spell and the
+// next setting (a PvP preset) starts out defensive unasked.
+test("a spell cleared on Combat takes the variant with it", (t) => {
+  const p = newPlayer(t);
+  wield(p, STAFF());
+  assert.ok(Autocasting.handleWidgetAction(p, 593, 23));
+  assert.ok(Autocasting.handleWidgetAction(p, 201, 1, 16));
+  assert.equal(p.getCombat().isAutocastDefensive(), true);
+
+  p.getCombat().setAutocastSpell(null); // Loadouts.LastManStanding / Stash.DuelArena clear it here
+  assert.equal(p.getCombat().isAutocastDefensive(), false, "the variant goes with the spell");
+  const saved = PlayerSave.fromPlayer(p);
+  assert.equal(saved.autocastSpellId, -1, "no spell");
+  assert.equal(saved.autocastDefensive, false, "and no variant beside it");
+
+  // Nothing claims defensive casting until a shield-button pick asks for it.
+  Autocasting.setAutocast(p, CombatSpells.FIRE_WAVE.getSpell());
+  assert.equal(p.getPacketSender().getVarbit(2668), 0, "the tab does not show defensive casting");
+});
+
+// The variant is the button that opened the selector, not the weapon's current style: an item equipped between the
+// two rewrites that style to the setting's own variant (WeaponInterfaceManager.assign), so reading it back at the
+// pick would take the variant the player is replacing.
+test("the button that opened the selector decides the variant", (t) => {
+  const p = newPlayer(t);
+  wield(p, STAFF());
+  assert.ok(Autocasting.handleWidgetAction(p, 593, 23), "the shield button opens the selector");
+  assert.ok(Autocasting.handleWidgetAction(p, 201, 1, 16));
+  assert.equal(p.getCombat().isAutocastDefensive(), true);
+
+  assert.ok(Autocasting.handleWidgetAction(p, 593, 28), "the plain button opens the selector");
+  equip(p, I.ANCESTRAL_ROBE_TOP); // an equip between the button and the pick
+  assert.ok(Autocasting.handleWidgetAction(p, 201, 1, 16));
+  assert.equal(p.getCombat().isAutocastDefensive(), false, "normal casting, as the plain button asked");
+  assert.equal(p.getPacketSender().getVarbit(2668), 0);
+  assert.equal(p.getFightType().getStyle(), FightStyle.AGGRESSIVE, "and the hit pays Magic alone");
+
+  assert.ok(Autocasting.handleWidgetAction(p, 593, 23));
+  equip(p, I.ANCESTRAL_ROBE_BOTTOM);
+  assert.ok(Autocasting.handleWidgetAction(p, 201, 1, 16));
+  assert.equal(p.getCombat().isAutocastDefensive(), true, "defensive casting, as the shield button asked");
+  assert.equal(p.getPacketSender().getVarbit(2668), 1);
+  assert.equal(p.getFightType().getStyle(), FightStyle.DEFENSIVE, "and the hit pays Defence XP");
 });

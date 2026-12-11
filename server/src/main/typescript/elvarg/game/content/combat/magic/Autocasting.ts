@@ -22,6 +22,12 @@ export class Autocasting {
     private static readonly COM_MODE_VARP = 43;
     private static readonly COM_MODE_AUTOCAST = 4;
     /**
+     * Which autocast button opened the selector: the shield one (593:23) casts defensively, the plain one (593:28)
+     * doesn't. The pick reads this rather than the weapon's fight style, because an equipment change in between
+     * rewrites that style to the setting's own variant (WeaponInterfaceManager.assign).
+     */
+    public static readonly SELECTOR_DEFENSIVE_ATTRIBUTE = "combat:autocast-selector-defensive";
+    /**
      * Varp autocast_spell_obj holds the autocast spell's obj (enum_1986: autocast_spell index -> spell obj), -1 with
      * none (rsprox_transcripts/231/00390.txt: -1 at login, 3321 (75_fire_wave) with autocast_spell 16, back to -1).
      */
@@ -196,9 +202,12 @@ export class Autocasting {
         if (spell && (spell.getSpellbook() !== player.getSpellbook()
             || !this.selectorSlots(this.selectorList(player.getSpellbook(), weaponId)).has(slot))) spell = null;
         if (spell) {
-            // The shield button set the weapon's defensive style when it opened the selector: that is the
-            // variant the player is choosing, and it outlives the style being reset by an equipment change.
-            player.getCombat().setAutocastDefensive(player.getFightType()?.getStyle?.() === FightStyle.DEFENSIVE);
+            // The button that opened the selector is the variant the player is choosing, not whatever style the
+            // weapon has now: an equipment change in between rewrites it to the setting's own variant. The style
+            // goes back to the one that button set, so the tab and the hit's skills agree.
+            const defensive = player.getAttribute(Autocasting.SELECTOR_DEFENSIVE_ATTRIBUTE) === true;
+            player.getCombat().setAutocastDefensive(defensive);
+            player.setFightType(this.selectorFightType(player, defensive));
             this.setAutocast(player, spell);
         }
         this.openCombatInterface(player);
@@ -225,6 +234,8 @@ export class Autocasting {
             return true;
         }
 
+        // The pick reads the button, not the style set below: an equip between the two rewrites the style.
+        player.setAttribute(Autocasting.SELECTOR_DEFENSIVE_ATTRIBUTE, defensive);
         const fightType = this.selectorFightType(player, defensive);
         player.setFightType(fightType);
         player.getPacketSender()
@@ -304,8 +315,6 @@ export class Autocasting {
             spell = null;
         }
         player.getCombat().setAutocastSpell(spell);
-        // Nothing autocasts, so nothing casts defensively either.
-        if (spell == null) player.getCombat().setAutocastDefensive(false);
         const activeSpell = player.getEquipment().hasStaffEquipped() ? spell : null;
         if (activeSpell == null && spell != null) {
             player.sendMessage("Default spell set. Please equip a staff to use autocast.");
@@ -321,9 +330,8 @@ export class Autocasting {
      */
     public static clearForStyle(player: Player): void {
         if (player.getCombat().getAutocastSpell() == null) return;
+        // Combat.setAutocastSpell takes the variant with the spell.
         player.getCombat().setAutocastSpell(null);
-        // The variant belongs to the setting it was chosen with, so it goes with the spell rather than outliving it.
-        player.getCombat().setAutocastDefensive(false);
         this.refreshIndicators(player);
     }
 

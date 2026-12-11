@@ -45,10 +45,14 @@ is how a player stops autocasting.
   `Combat.autoCastDefensive` and saved with the spell, because that style decides the hit's skills and
   so the Defence XP (`PendingHit.getSkills`, `CombatFactory.rewardExp`). `assign` gives a staff that is
   autocasting its casting style instead of the category's melee style, so a bow in between does not turn
-  defensive casting into normal casting. It belongs to the setting: stopping autocast with a style
-  clears it with the spell, and everything that puts the spell aside takes it along (the Emir's Arena
-  stash, a save taken mid-duel). A PvP preset names a spell, not a casting style, so it leaves the
-  variant alone.
+  defensive casting into normal casting.
+- **Whose variant it is.** The button that opened the selector (`Autocasting.SELECTOR_DEFENSIVE_ATTRIBUTE`),
+  not the weapon's style at the pick: an item equipped between the two rewrites that style to the
+  setting's own variant, and the pick would then take the variant the player is replacing.
+- **The variant's lifetime.** It belongs to the setting: clearing the spell anywhere takes it along,
+  including the minigame loadouts that clear it on `Combat` directly (`Combat.setAutocastSpell` does
+  both), and everything that puts the spell aside carries it too (the Emir's Arena stash, a save taken
+  mid-duel). A PvP preset names a spell, not a casting style, so it leaves the variant alone.
 - **What a style click does.** It clears the autocast only while the wielder is autocasting, which
   is what live calls stopping autocast. A style picked with a bow in hand leaves the staff's spell
   alone.
@@ -63,7 +67,9 @@ is how a player stops autocasting.
 - `server/src/main/typescript/elvarg/game/content/combat/WeaponInterfaceManager.ts`:
   `changeCombatStyle`, `assign`.
 - `server/src/main/typescript/elvarg/game/content/combat/magic/Autocasting.ts`: `setAutocast`,
-  `isActive`, `clearForStyle`, `refreshIndicators`, `castingFightType`.
+  `isActive`, `clearForStyle`, `refreshIndicators`, `castingFightType`, `SELECTOR_DEFENSIVE_ATTRIBUTE`.
+- `server/src/main/typescript/elvarg/game/content/combat/Combat.ts`: `setAutocastSpell` clears the
+  variant when the spell goes, so every caller is covered; `autoCastDefensive` and its accessors.
 - `server/src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerSave.ts`: the key
   belongs to `persistentAttributeKeys` and `attributeDefaults`, so a login restores it before any
   save has run in the process; `autocastDefensive` is saved beside `autocastSpellId`.

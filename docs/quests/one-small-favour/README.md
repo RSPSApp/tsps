@@ -89,6 +89,12 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
   fitted; 185 now comes with the third fitting. Cromperty took the oxide before the box that sets
   145. Boosted levels were refused at the start. Paid hand-outs to a full inventory kept the
   coins and lost the item. The quest counted as complete at 280.
+- **fixed** The Slagilith took full damage from any weapon. It now takes a third of the damage of a
+  player not wielding a pickaxe, here and in the Nightmare Zone
+  (`server/plugins/npcs/Slagilith.plugin.js`; Wiki: Slagilith; Mod Ash, 21 January 2020).
+- **fixed** The Slagilith stayed until it died or the player logged out. It now goes five minutes
+  after it rises (Wiki: "The Slagilith will disappear within 5 minutes after it is summoned."; the
+  exact five minutes are ours); another cast brings a new one.
 - **open** The rock pile woken by the first cast is shared by everyone; logging out mid-wake is
   handled in code but has no test and was not probed in game.
 - **open** A herbal tincture dropped and replaced by the Apothecary can be picked up again, so the

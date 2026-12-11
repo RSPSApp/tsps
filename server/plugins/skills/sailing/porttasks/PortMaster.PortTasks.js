@@ -7,6 +7,8 @@ const common = require("./Common.PortTasks");
 const cargo = require("../Cargo.Sailing");
 
 let pluginApi;
+/** Options a chatbox menu holds. */
+const PICKER_SIZE = 5;
 
 function say(player, npc, text) {
   const { DialogueChainBuilder, NpcDialogue } = common.core();
@@ -63,10 +65,21 @@ function cancelTask({ player, npc }) {
     say(player, npc, "I'm afraid you don't have any assigned tasks for me to cancel.");
     return;
   }
-  const options = held.flatMap(([index, task]) => [task.name, () => {
+  pickTask(player, npc, held, 0);
+}
+
+/**
+ * The held tasks, then "Never mind". A chatbox menu holds 5 options and a player can hold 5 tasks, so
+ * past 4 a page ends in "More..." (ours: no recording shows a port master's picker with 5 tasks).
+ */
+function pickTask(player, npc, held, from) {
+  const page = held.length - from > PICKER_SIZE - 1 ? held.slice(from, from + PICKER_SIZE - 1) : held.slice(from);
+  const options = page.flatMap(([index, task]) => [task.name, () => {
     if (cancel(player, index)) say(player, npc, "There you go. That's all sorted for you.");
   }]);
-  pluginApi.sendMultiChatboxPrompt(player, "Select a port task to cancel.", ...options, "Never mind", () => {});
+  if (from + page.length < held.length) options.push("More...", () => pickTask(player, npc, held, from + page.length));
+  else options.push("Never mind", () => {});
+  pluginApi.sendMultiChatboxPrompt(player, "Select a port task to cancel.", ...options);
 }
 
 /** Talk-to's menu options (Transcript:Port master) -> what the menu options of the same name do. */

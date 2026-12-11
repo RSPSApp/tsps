@@ -319,6 +319,23 @@ test("Talk-to's cancel option lists the held tasks and cancels the one picked (W
   assert.equal(said(holder).at(-1), "There you go. That's all sorted for you.");
 });
 
+test("five held tasks: the cancel picker pages with More... (a menu holds 5 options)", () => {
+  const player = createPlayer();
+  const npc = { getId: () => 15471 };
+  const ids = common.DATA.tasks.filter((task) => task.cancellable !== false).slice(0, 5).map((task) => task.id);
+  player.setAttribute(common.SLOTS_ATTRIBUTE, ids.map((id) => ({ id, taken: 0, delivered: 0 })));
+  hooks.prompt = undefined;
+  talkChoose(player, npc, "I'd like to cancel a port task.");
+  said(player);
+  const first = hooks.prompt.pairs.filter((entry) => typeof entry === "string");
+  assert.deepEqual(first, [...ids.slice(0, 4).map((id) => common.taskById(id).name), "More..."]);
+  hooks.prompt.pairs[9]();
+  assert.deepEqual(hooks.prompt.pairs.filter((entry) => typeof entry === "string"), [common.taskById(ids[4]).name, "Never mind"]);
+  hooks.prompt.pairs[1]();
+  assert.equal(common.slots(player)[4], null);
+  assert.equal(common.slots(player)[0]?.id, ids[0]);
+});
+
 test("Talk-to leaves other NPCs' options and the port master's other options to the transcript", () => {
   const player = createPlayer();
   const npc = { getId: () => 15471 };

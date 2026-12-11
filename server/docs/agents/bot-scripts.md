@@ -15,7 +15,7 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 | `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
 | `actions.*` | Whole actions built on `sdk.*`: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }` | `PlayerActions.PlayerSdk.js` |
 | `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot scripts and code the agent MCP runs (`execute_code`, `run_script`), not a client or a sandbox; its one account change is `sdk.server.setup(handle, accountSetup)` (tools via `ensure`, bait back via `remove`, `boosts`, `teleport`, a PvP `kit`), the shared account actions in `plugins/accounts/setup/Actions.AccountSetup.js` | `Server.PlayerSdk.js` |
-| **Plan** | A named set of deployments that start and stop together; every deployment is one (`sdk.plan`) | `player-sdk/plan/`, data in `bots/deploy/` |
+| **Plan** | A named set of deployments that start and stop together; every deployment is one (`sdk.plan`) | `player-sdk/plan/`, data in `bots/plans/` |
 | **Bot** | A player nobody is logged in as, running a bot script | |
 
 ## Quick start: one script, end to end
@@ -314,7 +314,7 @@ armed, nothing happens: the game is exactly the game.
 
 ```text
  content plugin (Castle Wars)        plugins/bots
- knows nothing of bots      ──────>  trigger (deploy/triggers/) reads the world: a real player waits
+ knows nothing of bots      ──────>  trigger (plans/triggers/) reads the world: a real player waits
                                        │                   (and, if the plan asks first, said yes)
                                        ▼
                                      plan (Plans)           which scripts, how many, params, where
@@ -328,7 +328,7 @@ armed, nothing happens: the game is exactly the game.
 ```
 
 - **The trigger** (`sdk.plan.defineTrigger`, `player-sdk/plan/Triggers.PlayerSdk.js`; the minigames' in
-  `bots/deploy/triggers/Minigames.Triggers.Bots.js`) is part of a plan: `run(t)` reads
+  `bots/plans/triggers/Minigames.Triggers.Bots.js`) is part of a plan: `run(t)` reads
   who stands where (`t.realPlayersIn`, `t.playersIn`, `t.bots()`) and fills the plan's rows
   (`t.rows`, each row's `count` is how many players it fills that place to) with `t.deploy({ row,
   params, at })` and `t.remove(name)`. It may only read the world and ask the host; it never drives a
@@ -347,8 +347,8 @@ armed, nothing happens: the game is exactly the game.
 - **The defaults**: `castle-wars` and `soul-wars` (not armed; they ask first once armed),
   `pest-control`, `last-man-standing` and `bounty-hunter` (armed). Each also deploys now, with its
   counts, from the same window.
-- **A new trigger**: add a `defineTrigger` in `plugins/bots/deploy/triggers/` and list it in
-  `deploy/Deploy.Bots.js`; name it in a plan. The shipped plans are `deploy/data/plans.json`;
+- **A new trigger**: add a `defineTrigger` in `plugins/bots/plans/triggers/` and list it in
+  `deploy/Plans.Bots.js`; name it in a plan. The shipped plans are `deploy/data/plans.json`;
   runtime edits and arming are saved in `data/saves/bot-plans.json`. Never in a script, never in a content plugin.
 
 ## Before you push

@@ -9,7 +9,7 @@
 // - its game over (back in the lobby), it ends, or queues again with `again`.
 // `mode` is the mode it queues for.
 // When bots log in for a game is a plan's business, never this script's: the last-man-standing plan and its
-// trigger (lms-waiting, deploy/triggers/Minigames.Triggers.Bots). The same script runs on your own player.
+// trigger (lms-waiting, plans/triggers/Minigames.Triggers.Bots). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
 

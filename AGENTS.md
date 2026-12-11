@@ -56,7 +56,7 @@ never gets bot brains, bot hooks, bot checks or bot spawning; bots play it as pl
 player; bots that cooperate share data and each acts on its own turn.
 **Deployment lives only in plans and `sdk.plan`** (hard rule): who runs what, where and when is a
 plan (its data and its trigger), carried out by `sdk.plan` (`server/plugins/player-sdk/plan/`); the
-shipped plans and triggers are data in `server/plugins/bots/deploy/`. No content plugin logs
+shipped plans and triggers are data in `server/plugins/bots/plans/`. No content plugin logs
 bots in, deploys or arms a plan, asks a player about bots, sets players up for bots or decides when
 bots should come, and **a script never gets `sdk.plan`** (it throws there). **Trigger logic lives in
 the plan, never in the script**: *when* bots log in is a plan's trigger, armed or not; *what* a

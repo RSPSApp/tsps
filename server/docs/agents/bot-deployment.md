@@ -11,10 +11,10 @@ server/plugins/player-sdk/plan/        sdk.plan: the deployment engine
   Triggers.PlayerSdk.js                defineTrigger, the trigger registry, the per-tick run of armed plans
   Prompt.PlayerSdk.js                  the question to a waiting player (the game's chatbox options)
 
-server/plugins/bots/deploy/     what is deployed, as data
+server/plugins/bots/plans/     what is deployed, as data
   data/plans.json                      every plan the server ships with
   triggers/                            the triggers a plan can name (Minigames.Triggers.Bots.js)
-  Deploy.Bots.js                 hands both to sdk.plan (sdk.plan.configure)
+  Plans.Bots.js                 hands both to sdk.plan (sdk.plan.configure)
 ```
 
 Around it, in `server/plugins/bots/`: `Host.Bots.js` logs bots in and out and runs
@@ -120,7 +120,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 
 | What | Where | Who changes it |
 | --- | --- | --- |
-| Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, the Living World's) | `plugins/bots/deploy/data/plans.json` | developers, in a PR |
+| Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, the Living World's) | `plugins/bots/plans/data/plans.json` | developers, in a PR |
 | Saved and edited plans, deleted defaults, how each plan is armed, single scripts armed on their own (`script-<id>`) | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `bot_script` |
 | Automatic plans of single script runs (`run-<script>-<n>`) | memory only, while their bots play | `run`: every single script run |
 
@@ -155,12 +155,12 @@ keeps how it was armed; deleting it hides it. The `Bots:population` world config
 | `arm` / `disarm` | arm with `variables` and `ask`, or disarm |
 | `triggers` | the triggers a plan can name |
 
-**Change a shipped plan**: edit `bots/deploy/data/plans.json`. `tests/bot-scripts-plans.test.cjs`
+**Change a shipped plan**: edit `bots/plans/data/plans.json`. `tests/bot-scripts-plans.test.cjs`
 checks every shipped plan is valid and names real scripts and triggers.
 
 **Add a trigger**: write it with `defineTrigger` (from `player-sdk/plan/Plan.PlayerSdk`) in
-`bots/deploy/triggers/` (one file per area of content, like `Minigames.Triggers.Bots.js`),
-list it in `bots/deploy/Deploy.Bots.js`, and name it in a plan (`trigger: { id, ask? }`).
+`bots/plans/triggers/` (one file per area of content, like `Minigames.Triggers.Bots.js`),
+list it in `bots/plans/Plans.Bots.js`, and name it in a plan (`trigger: { id, ask? }`).
 A trigger gets only `t`:
 
 | `t.` | |

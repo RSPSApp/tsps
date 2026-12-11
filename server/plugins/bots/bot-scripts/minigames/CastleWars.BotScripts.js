@@ -14,7 +14,7 @@
 // - its game over (back in the lobby), it ends, or joins again with `again`.
 // `team` is the portal it joins through: guthix (the game balances the teams), saradomin or zamorak.
 // When bots log in for a game is a plan's business, never this script's: the castle-wars plan and its
-// trigger (castle-wars-waiting, deploy/triggers/Minigames.Triggers.Bots). The same script runs on your own player.
+// trigger (castle-wars-waiting, plans/triggers/Minigames.Triggers.Bots). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
 const { ROUTES, ID, stepFloor, stepTiles } = require("./data/CastleWarsRoutes.BotScripts");

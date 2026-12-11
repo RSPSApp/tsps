@@ -55,7 +55,7 @@ Restart the server after every change to a script file or to `plugins/player-sdk
    script parameters.
    When bots should come on their own (a real player waiting for a game), give the plan a
    `trigger: { id, ask? }` (`bot_plan { op: "triggers" }` lists them) and `bot_plan { op: "arm", id,
-   variables, ask }`; `disarm` stops it. Trigger logic lives in the plan and `plugins/bots/deploy/triggers/`,
+   variables, ask }`; `disarm` stops it. Trigger logic lives in the plan and `plugins/bots/plans/triggers/`,
    **never in the script** (it must run the same on an existing player; a script never gets `sdk.plan`)
    and **never in a content plugin** (deployment lives only in plans and `sdk.plan`). Reference: [bot-deployment.md](../../../server/docs/agents/bot-deployment.md).
 7. Clean up: `remove_bot`, `bot_plan stop`, `logout`, and stop your server.

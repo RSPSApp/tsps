@@ -8,7 +8,7 @@
 // ::bots, the world-admin page or the agent MCP (all through `bots:control`), an armed plan's
 // trigger (a real player waiting for a minigame), the "Bots:population" world config at
 // startup, or a single script run, which makes an automatic plan. This plugin is sdk.plan's host (it
-// logs bots in and out) and holds what is deployed as data (deploy/: the shipped plans and the
+// logs bots in and out) and holds what is deployed as data (plans/: the shipped plans and the
 // triggers); no content plugin logs bots in, deploys a plan or decides when bots should come. `--stressTest[=count]` logs in stress_test bots instead;
 // `--disablePlayerBots` (DISABLE_PLAYER_BOTS=1) starts with none.
 

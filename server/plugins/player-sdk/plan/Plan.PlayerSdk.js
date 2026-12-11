@@ -18,7 +18,7 @@
 //
 // The BotScripts plugin is the host: it logs bots in and out and runs scripts on players
 // (useHost), and hands this module the shipped plans and the triggers there are (configure:
-// plugins/bots/deploy/). Plans.PlayerSdk is the store and engine behind it.
+// plugins/bots/plans/). Plans.PlayerSdk is the store and engine behind it.
 
 const Plans = require("./Plans.PlayerSdk");
 const Triggers = require("./Triggers.PlayerSdk");
@@ -41,7 +41,7 @@ function useHost(given) {
 const need = () => host ?? fail("sdk.plan has no host: the BotScripts plugin is not loaded");
 const hostApi = () => host?.api ?? null;
 
-/** The shipped plans' file and the triggers there are (plugins/bots/deploy). */
+/** The shipped plans' file and the triggers there are (plugins/bots/plans). */
 function configure({ shipped, triggers = [] } = {}) {
   if (shipped) Plans.useShipped(shipped);
   for (const trigger of triggers) Triggers.registerTrigger(trigger);

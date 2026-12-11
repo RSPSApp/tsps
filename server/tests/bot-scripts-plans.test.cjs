@@ -155,7 +155,7 @@ test("plan variables: defaults, set at deploy, checked, and a count of none skip
 });
 
 test('the Living World plans are rows of plain scripts that exist, with variables for the counts', () => {
-  // Shipped like every other plan, in deploy/data/plans.json.
+  // Shipped like every other plan, in plans/data/plans.json.
   const PLANS = Plans.DEFAULTS.filter((plan) => plan.id.startsWith('living-'));
   assert.equal(PLANS.length, 8);
   const { PERSONAS } = require('../plugins/bots/bot-scripts/living/Roster.LivingWorld');
@@ -370,7 +370,7 @@ test("the agent MCP's bot_plan does everything with plans: save, get, update, pr
   await assert.rejects(plan({ op: "get", id: "lms-crew" }), /No plan/);
 });
 
-test("the shipped plans (deploy/data/plans.json) are valid plans and name real triggers", () => {
+test("the shipped plans (plans/data/plans.json) are valid plans and name real triggers", () => {
   const Triggers = require("../plugins/player-sdk/plan/Triggers.PlayerSdk");
   const triggers = new Set(Triggers.list().map((trigger) => trigger.id));
   for (const plan of Plans.DEFAULTS) {

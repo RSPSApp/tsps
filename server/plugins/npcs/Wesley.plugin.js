@@ -79,10 +79,12 @@ function crushFor(usedId) {
   const noted = definition.isNoted();
   const entry = data().crushes.find((crush) => crush.itemId === (noted ? definition.unNote() : usedId));
   if (!entry) return null;
-  // A noted item gives the noted product, as recorded; a stackable product (lava scale shards) has no note.
+  // A noted item gives the noted product, as recorded. A product with no note (lava scale shards stack; ground
+  // ashes, ground charcoal and karambwan paste have none) comes back unnoted, as many as there is room for (ours:
+  // the Wiki says noted items work, and no recording has one of these noted).
   const product = core.ItemDefinition.forId(entry.productId);
-  const outputId = noted && !product.isStackable() ? product.getNoteId() : entry.productId;
-  if (outputId == null || outputId < 0) return null;
+  const noteId = product.getNoteId?.() ?? -1;
+  const outputId = noted && !product.isStackable() && noteId > 0 ? noteId : entry.productId;
   return { entry, usedId, outputId };
 }
 
@@ -96,22 +98,37 @@ function fits(player, crush, count, fee) {
   return plan.getAddableAmount(new Item(crush.outputId, amount)) >= amount;
 }
 
+/** The most of `count` crushes whose output fits (a noted input with an unnoted product needs a slot each). */
+function mostThatFit(player, crushing, count, fee) {
+  if (fits(player, crushing, count, fee)) return count;
+  let low = 0;
+  let high = count - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (fits(player, crushing, mid, fee)) low = mid;
+    else high = mid - 1;
+  }
+  return low;
+}
+
 function line(player, npcId, variant) {
   api.emitCustomEvent("npc-dialogue:start", { player, npc: null, npcId, variant, exact: true, handled: false });
 }
 
 /**
  * Crushes up to `requested` of the used item: as many as are held and paid for (ours: no recording
- * asks for more than the coins cover). Returns the objectbox's text, or a refusal: "coins" or "space".
+ * asks for more than the coins cover), and as many as there is room for. Returns the objectbox's text, or a refusal: "coins" or "space".
  */
 function crush(player, crushing, requested) {
   const { fee } = data();
   const inventory = player.getInventory();
   const { ItemIdentifiers } = core;
-  const count = Math.min(requested, plainAmount(inventory, crushing.usedId), Math.floor(inventory.getAmount(ItemIdentifiers.COINS) / fee));
+  let count = Math.min(requested, plainAmount(inventory, crushing.usedId), Math.floor(inventory.getAmount(ItemIdentifiers.COINS) / fee));
   if (plainAmount(inventory, crushing.usedId) <= 0 || requested <= 0) return { refused: "none" };
   if (count <= 0) return { refused: "coins" };
-  if (!fits(player, crushing, count, fee)) return { refused: "space" };
+  const fitting = mostThatFit(player, crushing, count, fee);
+  if (fitting <= 0) return { refused: "space" };
+  count = fitting;
   takePlain(inventory, crushing.usedId, count);
   inventory.deleteNumber(ItemIdentifiers.COINS, count * fee);
   inventory.adds(crushing.outputId, count * crushing.entry.amount);

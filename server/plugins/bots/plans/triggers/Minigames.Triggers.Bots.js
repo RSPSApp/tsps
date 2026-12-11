@@ -31,7 +31,7 @@ const PER_TICK = 5;
 const castleWars = defineTrigger({
   id: "castle-wars-waiting",
   name: "A player waits for Castle Wars",
-  description: "Each row is a team (its team param): while a real player waits in either waiting room, bots log in at the lobby (up to 5 a tick for each team) until that team's waiting room holds the row's count, so the plan fills the whole game; with no real player waiting or playing, its bots not in a game leave. A row of 0 leaves its team alone.",
+  description: "Each row is a team and a role (its team and role params): while a real player waits in either waiting room, bots log in at the lobby (up to 5 a tick for each team) until that team's waiting room holds its rows' counts together, the row least filled for its count first (a small game still gets its doorman); with no real player waiting or playing, its bots not in a game leave. A row of 0 is left out.",
   question: "Fill Castle Wars with bots?",
   run(t) {
     const teams = Object.values(CW.TEAMS);
@@ -42,14 +42,17 @@ const castleWars = defineTrigger({
     if (![...waiting, ...playing].some((player) => !player.bot)) return removeIdle(t, idle);
     // One question for both teams: a player who waits in either room is asked once.
     if (!t.wants(waiting)) return;
-    for (const row of t.rows) {
-      const team = CW.TEAMS[row.params.team];
-      if (!team || !row.count) continue;
+    for (const [name, team] of Object.entries(CW.TEAMS)) {
+      const rows = t.rows.filter((row) => row.params.team === name && row.count > 0);
+      const mine = (row) => idle.filter((bot) => bot.row === row.index);
       const here = t.playersIn(team.waiting, 0).length;
-      const coming = idle.filter((bot) => bot.row === row.index && !(bot.at && t.inBox(bot.at, team.waiting, 0))).length;
-      const missing = Math.min(PER_TICK, row.count - here - coming);
+      const coming = rows.flatMap(mine).filter((bot) => !(bot.at && t.inBox(bot.at, team.waiting, 0))).length;
+      const filled = new Map(rows.map((row) => [row, mine(row).length]));
+      const missing = Math.min(PER_TICK, rows.reduce((sum, row) => sum + row.count, 0) - here - coming);
       for (let added = 0; added < missing; added++) {
-        if (!t.deploy({ row: row.index, params: { role: CW.ROLE_MIX[(bots.length + added) % CW.ROLE_MIX.length] } })) break;
+        const row = rows.reduce((best, row) => (filled.get(row) / row.count < filled.get(best) / best.count ? row : best));
+        if (!t.deploy({ row: row.index })) break;
+        filled.set(row, filled.get(row) + 1);
       }
     }
   },

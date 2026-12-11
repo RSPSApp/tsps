@@ -290,7 +290,7 @@ test("the default minigame plans name real scripts and parameters, with the bot 
   const real = new Map([castleWars, soulWars, pestControl, lastManStanding, bountyHunter].map((script) => [script.id, script]));
   const ids = ["castle-wars", "soul-wars", "pest-control", "last-man-standing", "bounty-hunter"];
   for (const plan of control("plans").filter((entry) => ids.includes(entry.id))) {
-    const counts = plan.id === "pest-control" ? ["novice", "intermediate", "veteran"] : plan.id === "last-man-standing" ? ["casual", "competitive"] : plan.id === "castle-wars" ? ["saradomin", "zamorak"] : ["bots"];
+    const counts = plan.id === "pest-control" ? ["novice", "intermediate", "veteran"] : plan.id === "last-man-standing" ? ["casual", "competitive"] : plan.id === "castle-wars" ? ["doormen", "guards", "runners", "attackers"] : ["bots"];
     for (const name of counts) assert.ok(plan.variables[name], `${plan.id} has a ${name} variable`);
     for (const row of plan.rows) {
       const script = real.get(row.script);
@@ -301,11 +301,12 @@ test("the default minigame plans name real scripts and parameters, with the bot 
   assert.deepEqual(ids.filter((id) => !control("plans").some((plan) => plan.id === id)), []);
   // Each names its trigger: a run waits for it (the .env runs all five at startup).
   assert.ok(control("plans").filter((plan) => ids.includes(plan.id)).every((plan) => plan.trigger?.id));
-  // Castle Wars covers the whole game: a row for each team's portal, 20 a team unless set.
+  // Castle Wars covers the whole game: a row for each team and role, 20 a team unless set.
   const game = control("plan-preview", { id: "castle-wars" });
-  assert.deepEqual(game.rows.map((row) => [row.params.team, row.count]), [["saradomin", 20], ["zamorak", 20]]);
+  const sara = [["saradomin", "doorman", 1], ["saradomin", "guard", 3], ["saradomin", "flag", 4], ["saradomin", "attacker", 12]];
+  assert.deepEqual(game.rows.map((row) => [row.params.team, row.params.role, row.count]), [...sara, ...sara.map(([, role, count]) => ["zamorak", role, count])]);
   assert.equal(game.bots, 40);
-  const preview = control("plan-preview", { id: "castle-wars", variables: { saradomin: 12, zamorak: 0 } });
+  const preview = control("plan-preview", { id: "castle-wars", variables: { doormen: 0, guards: 1, runners: 1, attackers: 4 } });
   assert.equal(preview.bots, 12);
   // Pest Control bots log in aboard their own lander (its deck), not on the novice jetty.
   const landers = control("plan-preview", { id: "pest-control", variables: { novice: 0, intermediate: 5, veteran: 3 } });
@@ -317,22 +318,22 @@ test("the default minigame plans name real scripts and parameters, with the bot 
 test("a plan with a trigger runs waiting for it: a copy with no bots, side by side, stopped by name or all at once", () => {
   const control = (action, args = {}) => Control.actions[action](args);
   assert.ok(control("triggers").some((trigger) => trigger.id === "castle-wars-waiting"));
-  const first = control("plan-deploy", { id: "castle-wars", variables: { saradomin: "8", zamorak: "6" } });
+  const first = control("plan-deploy", { id: "castle-wars", variables: { attackers: "8", guards: "2" } });
   assert.equal(first.instance, "castle-wars_1");
   assert.equal(first.waiting, "castle-wars-waiting", "the plan's own trigger by default");
   assert.deepEqual(first.bots, [], "nothing logs in until the trigger fires");
   assert.equal(spawned.length, 0);
   const plan = () => control("plans").find((entry) => entry.id === "castle-wars");
-  assert.deepEqual(plan().instances.map((entry) => [entry.name, entry.trigger.id, entry.trigger.ask, entry.variables.saradomin]), [["castle-wars_1", "castle-wars-waiting", true, 8]]);
+  assert.deepEqual(plan().instances.map((entry) => [entry.name, entry.trigger.id, entry.trigger.ask, entry.variables.attackers]), [["castle-wars_1", "castle-wars-waiting", true, 8]]);
   assert.equal(plan().armed, undefined, "there is no armed state: a run is running or not");
   // Two identical runs just run side by side.
   const second = control("plan-deploy", { id: "castle-wars" });
   assert.equal(second.instance, "castle-wars_2");
   assert.deepEqual(Plans.triggered().map((entry) => entry.name), ["castle-wars_1", "castle-wars_2"]);
   // "now" ignores the trigger and logs the bots in at once; ask is the trigger's own unless given.
-  const now = control("plan-deploy", { id: "castle-wars", trigger: "now", location: { x: 2440, y: 3089, z: 0 }, variables: { saradomin: 2, zamorak: 1 } });
+  const now = control("plan-deploy", { id: "castle-wars", trigger: "now", location: { x: 2440, y: 3089, z: 0 }, variables: { doormen: 0, guards: 0, runners: 0, attackers: 1 } });
   assert.equal(now.waiting, undefined);
-  assert.equal(now.bots.length, 3);
+  assert.equal(now.bots.length, 2, "one attacker a team");
   assert.equal(control("plan-deploy", { id: "soul-wars", ask: false }).waiting, "soul-wars-waiting");
   assert.equal(Plans.triggered().find((entry) => entry.name === "soul-wars_1").trigger.ask, false);
   assert.throws(() => control("plan-deploy", { id: "castle-wars", trigger: "nope" }), /No trigger 'nope'/);

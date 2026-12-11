@@ -107,8 +107,10 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 ```
 
 - **A script** (`scripts/`) plays: `castle_wars` joins through the portal its `team` param names and
-  plays its role. Its params are the choices a player makes (Castle Wars `team`, Pest Control
-  `lander`, Last Man Standing `mode`).
+  plays its `role`. Its params are the choices a player makes (Castle Wars `team` and `role`, Pest Control
+  `lander`, Last Man Standing `mode`). Who does what is the plan's: the `castle-wars` plan has a row
+  for each team and role (a doorman, guards, flag runners, attackers), and its trigger fills a team
+  row by row, the least filled for its count first.
 - **A plan** is data: rows of `{ script, count | players, params?, location?, keep?, prefix?, setup? }`,
   optional `variables` (a row's count or a param may be `"$name"`), optionally a `trigger` and a `category` (only plans have one).
 - **A solo plan** is a plan of exactly one bot, `<script>_solo` (`woodcutting_solo`): the one-script case. It is the

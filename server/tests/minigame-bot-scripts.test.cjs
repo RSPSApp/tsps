@@ -104,23 +104,26 @@ test("every minigame plan's trigger logs a bot in while a real player waits, and
   }
 });
 
-test("a trigger fills from the plan's rows: script, params, place and team", () => {
+test("a trigger fills from the plan's rows: script, params, place, team and role", () => {
   Triggers.reset();
-  const w = world({ planId: "castle-wars", players: [{ name: "Real", ...WAITING_SPOTS["castle-wars"], bot: false }], variables: { saradomin: 4, zamorak: 0 } });
+  const one = { doormen: 1, guards: 1, runners: 1, attackers: 1 };
+  const w = world({ planId: "castle-wars", players: [{ name: "Real", ...WAITING_SPOTS["castle-wars"], bot: false }], variables: one });
   for (let i = 0; i < 6; i++) w.tick();
-  assert.equal(w.deployed.length, 3, "fills the waiting room up to the row's count (the real player counts)");
+  const deployed = (team) => w.deployed.filter((args) => args.params.team === team).map((args) => args.params.role);
+  // Each team fills to its rows' counts together (the real player is one of Saradomin's 4), least filled row first.
+  assert.deepEqual(deployed("saradomin"), ["doorman", "guard", "flag"]);
+  assert.deepEqual(deployed("zamorak"), ["doorman", "guard", "flag", "attacker"]);
   for (const args of w.deployed) {
     assert.equal(args.script, "castle_wars");
-    assert.equal(args.params.team, "saradomin", "the row's team reaches the script's team param; a team of 0 is left alone");
-    assert.ok(args.params.role, "the trigger adds a role mix over the row's params");
     assert.deepEqual(args.location, { x: 2440, y: 3089, z: 0 });
   }
-  // The whole game: each team's row fills its own waiting room, whichever room the real player is in.
+  // The rows share a team out by their counts; a row of 0 is left out.
   Triggers.reset();
-  const both = world({ planId: "castle-wars", players: [{ name: "Real", ...WAITING_SPOTS["castle-wars"], bot: false }], variables: { saradomin: 3, zamorak: 3 } });
-  for (let i = 0; i < 10; i++) both.tick();
-  const byTeam = (team) => both.deployed.filter((args) => args.params.team === team).length;
-  assert.deepEqual([byTeam("saradomin"), byTeam("zamorak")], [2, 3], "the real player is one of Saradomin's 3; Zamorak gets 3 bots");
+  const big = world({ planId: "castle-wars", players: [{ name: "Real", ...WAITING_SPOTS["castle-wars"], bot: false }], variables: { doormen: 0, guards: 2, runners: 2, attackers: 6 } });
+  for (let i = 0; i < 6; i++) big.tick();
+  const roles = big.deployed.filter((args) => args.params.team === "zamorak").map((args) => args.params.role);
+  assert.equal(roles.length, 10);
+  assert.deepEqual(["doorman", "guard", "flag", "attacker"].map((role) => roles.filter((entry) => entry === role).length), [0, 2, 2, 6]);
   Triggers.reset();
   const pc = world({ planId: "pest-control", players: [{ name: "Real", ...centre(PC.LANDERS.veteran.lander), bot: false }] });
   pc.tick();

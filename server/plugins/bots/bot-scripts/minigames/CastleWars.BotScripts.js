@@ -3,9 +3,10 @@
 // Castle Wars, played as a player plays it, through the SDK only:
 // - in the lobby it clicks the Guthix portal (or its team's) and answers what the game asks; the
 //   game puts it in a waiting room and, at the start, in its team's spawn room;
-// - its team is the cloak it wears (the game hands it out); in the game it walks its role's route
-//   (data/CastleWarsRoutes: walks, the climbs, its barrier, the doors, the stepping stones);
-//   `doorman` ("hodor", one a team) walks out through its own large door, holds the post outside it,
+// - its team is the cloak it wears (the game hands it out); in the game it walks its `role`'s route
+//   (data/CastleWarsRoutes: walks, the climbs, its barrier, the doors, the stepping stones). The role is
+//   a param, so a plan sets up a team (the castle-wars plan: a row for each team and role):
+//   `doorman` ("hodor") walks out through its own large door, holds the post outside it,
 //   fights whoever comes for the gate and shuts the door once no teammate is in the doorway;
 //   `flag` runs to the enemy standard, takes it and carries it home to score at its own stand;
 //   `attacker` storms the enemy's large door (attacking it while it stands), raids the flag room
@@ -36,7 +37,6 @@ const TEAMS = {
 };
 const ENEMY = { saradomin: "zamorak", zamorak: "saradomin" };
 const ROLES = ["attacker", "flag", "guard", "doorman"];
-const ROLE_MIX = ["attacker", "attacker", "flag", "attacker", "guard", "flag"];
 const ENGAGE = { attacker: 4, flag: 3, guard: 10, doorman: 7 };
 // The doorman chases no further than this from his post, and shuts the door with no teammate this close to it.
 const DOORMAN_LEASH = 10;
@@ -49,50 +49,20 @@ const FREE_SLOTS_FOR_FLAG = 2;
 
 const inBoxZ = (tile, [x0, y0, x1, y1, z]) => M.inBox(tile, [x0, y0, x1, y1], z);
 
-function worn(sdk, slot) {
-  return sdk.server.equipment(sdk.server.self())?.[sdk.data.slots[slot]]?.id ?? -1;
+function worn(sdk, slot, handle = sdk.server.self()) {
+  return sdk.server.equipment(handle)?.[sdk.data.slots[slot]]?.id ?? -1;
 }
 
-/** Its team, from the cloak the game gave it. */
-function teamOf(sdk) {
-  const cloak = worn(sdk, "cape");
-  return Object.keys(TEAMS).find((team) => TEAMS[team].cloak === cloak) ?? null;
-}
-
-function hash(text) {
-  let value = 0;
-  for (const ch of text) value = (value * 31 + ch.charCodeAt(0)) >>> 0;
-  return value;
-}
-
-/** A player's team, from the cloak the game gave it (any player's worn items show). */
-function teamOfPlayer(sdk, handle) {
-  const cloak = sdk.server.equipment(handle)?.[sdk.data.slots.cape]?.id ?? -1;
+/** A player's team (its own by default), from the cloak the game gave it (any player's worn items show). */
+function teamOf(sdk, handle) {
+  const cloak = worn(sdk, "cape", handle);
   return Object.keys(TEAMS).find((team) => TEAMS[team].cloak === cloak) ?? null;
 }
 
 /** Its teammates in view (other players in its team's cloak). */
 function teammates(ctx, team) {
   const S = ctx.sdk.server;
-  return M.playersAround(S, S.self()).filter((other) => teamOfPlayer(ctx.sdk, other) === team);
-}
-
-/**
- * Its role: the one asked for, else one per team is the doorman (the bot whose name hashes lowest
- * among the team's bots it sees, so the team agrees without talking), else by its name. Chosen once a game.
- */
-function roleOf(ctx) {
-  if (ROLES.includes(ctx.params.role)) return ctx.params.role;
-  const S = ctx.sdk.server;
-  const memo = ctx.minigame?.memo ?? {};
-  if (memo.role) return memo.role;
-  const mine = hash(S.name(S.self()));
-  const byName = ROLE_MIX[mine % ROLE_MIX.length];
-  if (!memo.team) return byName;
-  // Decided once it sees its teammates (they spawn together): with none in sight yet, ask again next turn.
-  const bots = teammates(ctx, memo.team).filter((other) => S.isBot(other));
-  if (!bots.length) return byName;
-  return (memo.role = bots.every((other) => mine < hash(S.name(other))) ? "doorman" : byName);
+  return M.playersAround(S, S.self()).filter((other) => teamOf(ctx.sdk, other) === team);
 }
 
 /**
@@ -294,7 +264,7 @@ function game(ctx, here, nowMs) {
     const inEnemyCastle = here.z > 0 && M.tileDistance(here, TEAMS[ENEMY[team]].stand) < 20;
     return followRoute(ctx, inEnemyCastle ? "flagHome" : "carryHome", inEnemyCastle ? routes.flagHome : routes.carryHome, here, nowMs) ?? { do: "wait" };
   }
-  const role = roleOf(ctx);
+  const role = ROLES.includes(ctx.params.role) ? ctx.params.role : "attacker";
   const foe = M.fightingWith(S, self);
   if (foe && S.isPlayer(foe)) return { do: "fight", target: foe, holdMs: HOLD_MS };
   if (role === "doorman") return doorman(ctx, here, nowMs);
@@ -310,9 +280,10 @@ function game(ctx, here, nowMs) {
     return takeStandard(ctx, here, nowMs) ?? { do: "wait" };
   }
   if (role === "flag") return followRoute(ctx, "flagOut", routes.flagOut, here, nowMs) ?? { do: "wait" };
-  // An attacker: out to the enemy's large door, through it (attacking it while it stands), up.
-  const plan = routes.attackers[hash(S.name(self)) % routes.attackers.length];
-  const out = followRoute(ctx, `out${routes.attackers.indexOf(plan)}`, plan.out, here, nowMs);
+  // An attacker: out to the enemy's large door (by one of the ways, picked each game), through it
+  // (attacking it while it stands), up.
+  const plan = routes.attackers[memo.attack % routes.attackers.length];
+  const out = followRoute(ctx, `out${memo.attack % routes.attackers.length}`, plan.out, here, nowMs);
   if (out && !memo.raiding) return out;
   if (!plan.noDoor && !memo.raiding) {
     const door = routes.enemyDoor.leaves.map(([id, x, y, z]) => locOn(sdk, [x, y, z], { id })).find(Boolean);
@@ -347,7 +318,7 @@ function play(ctx, nowMs) {
   const here = S.location(self);
   const team = teamOf(sdk);
   if (team && inGame(here)) {
-    if (!memo.played) Object.assign(memo, { played: true, team, route: null, raiding: false, stones: null, role: null });
+    if (!memo.played) Object.assign(memo, { played: true, team, route: null, raiding: false, stones: null, attack: M.randomInt(0, 99) });
     memo.team = team;
     return game(ctx, here, nowMs);
   }
@@ -373,7 +344,7 @@ const castleWars = M.defineMinigameScript({
     "The kit leaves the head and cape bare for the team's hood and cloak.",
   activity: "castle-wars",
   params: {
-    role: { type: "choice", label: "Role", choices: ["any", ...ROLES], default: "any" },
+    role: { type: "choice", label: "Role", choices: ROLES, default: "attacker" },
     team: { type: "choice", label: "Portal", choices: ["guthix", "saradomin", "zamorak"], default: "guthix" },
     tier: { type: "choice", label: "Kit tier", choices: ["any", ...TIERS], default: "any" },
     again: { type: "boolean", label: "Join again after a game", default: false },
@@ -394,4 +365,4 @@ const castleWars = M.defineMinigameScript({
   play,
 });
 
-module.exports = { castleWars, TEAMS, ARENA, ROLE_MIX, inGame, _test: { play, followRoute, teamOf, roleOf, resume, doorman } };
+module.exports = { castleWars, TEAMS, ARENA, inGame, _test: { play, followRoute, teamOf, resume, doorman } };

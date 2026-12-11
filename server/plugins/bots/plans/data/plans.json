@@ -97,22 +97,36 @@
     {
       "id": "castle-wars",
       "name": "Castle Wars game",
-      "description": "Bots fill both waiting rooms, Saradomin and Zamorak, so a whole game can start: 5 a team starts one, 20 a team fills it.",
+      "description": "Bots fill both waiting rooms so a whole game can start, each team the same: a doorman, guards on the standard, flag runners and attackers. The counts are a team's; 5 a team starts a game.",
       "category": "minigames",
       "variables": {
-        "saradomin": {
+        "doormen": {
           "type": "number",
-          "label": "Saradomin team",
-          "default": 20,
+          "label": "Doormen a team",
+          "default": 1,
           "min": 0,
-          "max": 50
+          "max": 2
         },
-        "zamorak": {
+        "guards": {
           "type": "number",
-          "label": "Zamorak team",
-          "default": 20,
+          "label": "Guards a team",
+          "default": 3,
           "min": 0,
-          "max": 50
+          "max": 20
+        },
+        "runners": {
+          "type": "number",
+          "label": "Flag runners a team",
+          "default": 4,
+          "min": 0,
+          "max": 20
+        },
+        "attackers": {
+          "type": "number",
+          "label": "Attackers a team",
+          "default": 12,
+          "min": 0,
+          "max": 20
         }
       },
       "trigger": {
@@ -122,9 +136,10 @@
       "rows": [
         {
           "script": "castle_wars",
-          "count": "$saradomin",
+          "count": "$doormen",
           "params": {
-            "team": "saradomin"
+            "team": "saradomin",
+            "role": "doorman"
           },
           "location": {
             "x": 2440,
@@ -135,9 +150,94 @@
         },
         {
           "script": "castle_wars",
-          "count": "$zamorak",
+          "count": "$guards",
           "params": {
-            "team": "zamorak"
+            "team": "saradomin",
+            "role": "guard"
+          },
+          "location": {
+            "x": 2440,
+            "y": 3089,
+            "z": 0
+          },
+          "prefix": "CWBot"
+        },
+        {
+          "script": "castle_wars",
+          "count": "$runners",
+          "params": {
+            "team": "saradomin",
+            "role": "flag"
+          },
+          "location": {
+            "x": 2440,
+            "y": 3089,
+            "z": 0
+          },
+          "prefix": "CWBot"
+        },
+        {
+          "script": "castle_wars",
+          "count": "$attackers",
+          "params": {
+            "team": "saradomin",
+            "role": "attacker"
+          },
+          "location": {
+            "x": 2440,
+            "y": 3089,
+            "z": 0
+          },
+          "prefix": "CWBot"
+        },
+        {
+          "script": "castle_wars",
+          "count": "$doormen",
+          "params": {
+            "team": "zamorak",
+            "role": "doorman"
+          },
+          "location": {
+            "x": 2440,
+            "y": 3089,
+            "z": 0
+          },
+          "prefix": "CWBot"
+        },
+        {
+          "script": "castle_wars",
+          "count": "$guards",
+          "params": {
+            "team": "zamorak",
+            "role": "guard"
+          },
+          "location": {
+            "x": 2440,
+            "y": 3089,
+            "z": 0
+          },
+          "prefix": "CWBot"
+        },
+        {
+          "script": "castle_wars",
+          "count": "$runners",
+          "params": {
+            "team": "zamorak",
+            "role": "flag"
+          },
+          "location": {
+            "x": 2440,
+            "y": 3089,
+            "z": 0
+          },
+          "prefix": "CWBot"
+        },
+        {
+          "script": "castle_wars",
+          "count": "$attackers",
+          "params": {
+            "team": "zamorak",
+            "role": "attacker"
           },
           "location": {
             "x": 2440,

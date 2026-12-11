@@ -29,19 +29,85 @@ function removeNpc(fight, npc) {
   if (npc.isRegistered?.()) Common.api.removeNpc(npc);
 }
 
-/** A loc only the fighter sees, at an offset from the Moon, kept for clean-up. */
-function addLoc(fight, id, offset, { shape = 10, rotation = 0, anim = null } = {}) {
+/**
+ * A loc only the fighter sees, at an offset from the Moon, kept for clean-up. A `solid` one also
+ * blocks its tiles while it stands, as its cache definition says (block).
+ */
+function addLoc(fight, id, offset, { shape = 10, rotation = 0, anim = null, solid = false } = {}) {
   const loc = Common.personalLoc(id, Common.tileAt(fight.moon, offset), shape, rotation);
   Common.addLoc(fight.player, loc);
   if (anim != null) Common.locAnim(fight.player, loc, anim);
   (fight.state.locs ??= new Set()).add(loc);
+  if (solid && !fight.preview) block(fight, loc);
   return loc;
 }
 
 function removeLoc(fight, loc) {
   if (!loc || !fight.state.locs?.has(loc)) return;
   fight.state.locs.delete(loc);
+  unblock(fight, loc);
   if (fight.preview || fight.player.isRegistered()) Common.removeLoc(fight.player, loc);
+}
+
+// ------------------------------------------------------------------ solid locs
+
+/**
+ * Each fighter has their own copy of a special's locs, but they all stand on the arena's one map,
+ * and everyone in it runs the same special at the same time. So a tile is blocked while any
+ * fighter's copy stands on it (counted per tile, on the arena), and only the clipping the tile
+ * didn't already have is added, and later taken away.
+ */
+const SOLID = 0x100;
+const BLOCKS_PROJECTILES = 0x20000;
+
+function footprint(loc) {
+  const { ObjectDefinition } = Common.core;
+  const def = ObjectDefinition.forId(loc.getId());
+  if (!def || !def.isSolid()) return null;
+  const turned = loc.getFace() === 1 || loc.getFace() === 3;
+  const width = turned ? def.getSizeY() : def.getSizeX();
+  const length = turned ? def.getSizeX() : def.getSizeY();
+  const flags = SOLID | (def.isImpenetrable() ? BLOCKS_PROJECTILES : 0);
+  const at = loc.getLocation();
+  const tiles = [];
+  for (let dx = 0; dx < width; dx++) {
+    for (let dy = 0; dy < length; dy++) tiles.push([at.getX() + dx, at.getY() + dy, at.getZ()]);
+  }
+  return { tiles, flags };
+}
+
+function block(fight, loc) {
+  const shape = footprint(loc);
+  if (!shape) return;
+  const { RegionManager } = Common.core;
+  const counts = (fight.arena.solidTiles ??= new Map());
+  for (const [x, y, z] of shape.tiles) {
+    const key = `${x},${y},${z}`;
+    let tile = counts.get(key);
+    if (!tile) {
+      const added = shape.flags & ~RegionManager.getClipping(x, y, z, null);
+      if (added) RegionManager.addClipping(x, y, z, added, null);
+      tile = { count: 0, added };
+      counts.set(key, tile);
+    }
+    tile.count++;
+  }
+  (fight.state.solid ??= new Set()).add(loc);
+}
+
+function unblock(fight, loc) {
+  if (!fight.state.solid?.delete(loc)) return;
+  const shape = footprint(loc);
+  const counts = fight.arena.solidTiles;
+  if (!shape || !counts) return;
+  const { RegionManager } = Common.core;
+  for (const [x, y, z] of shape.tiles) {
+    const key = `${x},${y},${z}`;
+    const tile = counts.get(key);
+    if (!tile || --tile.count > 0) continue;
+    counts.delete(key);
+    if (tile.added) RegionManager.removeClipping(x, y, z, tile.added, null);
+  }
 }
 
 /** Everything the special left: its NPCs and locs go. */

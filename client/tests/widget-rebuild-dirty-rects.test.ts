@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { WidgetManager } from "../widgets/WidgetManager";
+import { WidgetManager, rebuiltChildrenRects } from "../widgets/WidgetManager";
 
 // The enhanced client's mouseover box (timer script 4725) is rebuilt at the mouse on every frame
 // the mouse moves. A changed rebuild used to mark the whole root dirty - in the resizable layout
@@ -274,5 +274,36 @@ root.type = 3;
 rebuild([{ x: 44, y: 62, w: 91, h: 19 }]);
 assert.equal(flush().rootDirty, true, "children of a widget that is not a layer redraw the root");
 root.type = 0;
+
+// A layer that isn't at 0,0 under a fractional scale: its own device position is rounded, so a
+// child's box placed from it can be a pixel off. A child that moved one logical pixel must not
+// pass for unmoved because that pixel hid the move (rev. of #7737).
+{
+    const S = 0.8;
+    const at = (logicalX: number, w: number) => ({ x: Math.round(logicalX * S), w: Math.max(1, Math.round((logicalX + w) * S) - Math.round(logicalX * S)) });
+    const layer: any = {
+        type: 0, scrollX: 0, scrollY: 0, _absLogicalX: 3, _absLogicalY: 3, _absScaleX: S, _absScaleY: S,
+        _absX: at(3, 100).x, _absY: at(3, 100).x, _absWidth: at(3, 100).w, _absHeight: at(3, 100).w,
+    };
+    const rect = (x: number): any => ({ type: 3, isIf3: true, x, y: 2, width: 10, height: 10, isLayoutValid: true });
+    const drawn = (child: any): any => Object.assign(child, {
+        _absLogicalX: 3 + child.x, _absLogicalY: 3 + child.y, _absScaleX: S, _absScaleY: S,
+        _absX: at(3 + child.x, 10).x, _absY: at(3 + child.y, 10).x, _absWidth: at(3 + child.x, 10).w, _absHeight: at(3 + child.y, 10).w,
+    });
+    const run = (oldX: number, newX: number) => {
+        const old = drawn(rect(oldX)), next = rect(newX);
+        layer.children = [next];
+        const kept: unknown[] = [];
+        const rects = rebuiltChildrenRects(layer, [old], () => undefined, () => true, (a) => kept.push(a));
+        return { rects: rects ?? [], kept: kept.length, will: drawn(rect(newX)) };
+    };
+    const moved = run(2, 3);
+    assert.equal(at(5, 10).x, 4, "the old child was drawn at device x 4");
+    assert.equal(moved.will._absX, 5, "the renderer draws the moved one at 5");
+    assert.equal(moved.kept, 0, "a child that moved a logical pixel is not kept as unmoved");
+    covers(moved.rects, moved.will, "and is redrawn where the renderer puts it");
+    const still = run(2, 2);
+    assert.deepEqual({ kept: still.kept, rects: still.rects }, { kept: 1, rects: [] }, "one that really stayed is left alone");
+}
 
 console.log("Rebuilt children redraw only where they were and where they go");

@@ -177,6 +177,17 @@ export function rebuiltChildrenRects(
         };
     };
 
+    /**
+     * Whether a new child sits exactly where the one it replaces was drawn, by the unrounded
+     * logical position and size the renderer starts from. The device boxes can't tell: `will` is
+     * placed from the parent's rounded position, so at a fractional scale it can be a pixel off
+     * and land on the old box although the child moved.
+     */
+    const unmoved = (old: any, next: WidgetNode): boolean =>
+        old._absLogicalX === originX + (next.x | 0) && old._absLogicalY === originY + (next.y | 0) &&
+        (old.width | 0) === (next.width | 0) && (old.height | 0) === (next.height | 0) &&
+        old._absScaleX === p._absScaleX && old._absScaleY === p._absScaleY;
+
     const boxes: Box[] = [];
     const after = parent.children ?? [];
     const count = Math.max(before?.length ?? 0, after.length);
@@ -185,11 +196,9 @@ export function rebuiltChildrenRects(
         if ((old && !simple(old)) || (next && !simple(next))) return undefined;
         const was = old ? drawnBox(old) : undefined, will = next ? comingBox(next) : undefined;
         const same = !!old && !!next && sameDrawing(old, next);
-        // Both are rounded from the same numbers the same way: unmoved is exactly where it was.
         // A child that can be clicked is always drawn: deleting the old one dropped its click
         // target, and only drawing registers the new one's.
-        if (same && was && will && !hasWidgetInteraction(next) &&
-            was.x0 === will.x0 && was.y0 === will.y0 && was.x1 === will.x1 && was.y1 === will.y1) {
+        if (same && was && will && !hasWidgetInteraction(next) && unmoved(old, next)) {
             kept?.(old!, next!);
             continue;
         }

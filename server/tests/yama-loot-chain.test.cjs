@@ -148,3 +148,22 @@ test("the world's boss rare multiplier reaches each stage of the order as it doe
     api.getPluginConfig = keep;
   }
 });
+
+test("Monster Examine shows each of the order's items at its per-kill rate, and the standard rows at what the order leaves", () => {
+  const { buildDrops, groupRows } = require("../plugins/interface/monsterexamine/Drops.MonsterExamine");
+  const { rows, note } = buildDrops({ table: table() }, (id) => `Item ${id}`);
+  const rate = (id) => rows.find((row) => row.icon === id && row._rate < 1)._rate;
+  const near = (actual, expected, label) => assert.ok(Math.abs(actual / expected - 1) < 0.002, `${label}: ${actual} vs ${expected}`);
+  near(rate(HORN), 1 / 300, "horn");
+  for (const id of PIECES) near(rate(id), 1 / 600, `piece ${id}`);
+  near(rate(DOSSIER), 1 / 12.1, "dossier");
+  near(rate(LOCKBOX), 1 / 33, "lockbox");
+  near(rate(SHARDS), 1 / 17.07, "shards");
+  near(rate(ItemIdentifiers.LAW_RUNE), 3 / 95.11, "law rune (the Wiki's 3/95.11)");
+  assert.ok(rows.every((row) => !/Progress-based|stored progress/.test(`${row.panel.rate} ${row.panel.source}`)), "the chain keeps no progress");
+  assert.match(rows.find((row) => row.icon === HORN && row._rate < 1).panel.source, /Rolled first/);
+  // A pizza or a pie: four bundles each, one exclusive standard roll, 7.5/95.11 of kills together (Wiki).
+  const pizza = groupRows(rows).find((row) => row.expandable && row.name === "Pineapple pizza");
+  assert.match(pizza.panel.rate, /7\.886%/);
+  assert.match(note, /per kill/);
+});

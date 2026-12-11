@@ -2703,7 +2703,8 @@ test('Maze chest loot that does not fit goes to the bank, or the floor for an Ul
   enterMaze(h, p, npc);
   const banked = [];
   h.api.core.Bank = { getTabForItem: () => 0 };
-  p.getBank = () => ({ getFreeSlots: () => 1, contains: () => false, add: item => banked.push(item.getId()) });
+  let bankRoom = Infinity;
+  p.getBank = () => ({ getAddableAmount: item => Math.min(item.getAmount(), bankRoom), add: item => banked.push(item.getId()) });
   let mode = 'none';
   h.api.onCustomEvent('ironman:mode', e => { e.mode = mode; });
   const chest = x => ({ getId: () => 14986, getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
@@ -2714,8 +2715,14 @@ test('Maze chest loot that does not fit goes to the bank, or the floor for an Ul
   assert.deepEqual(banked, [556], 'banked');
   assert.deepEqual(p.rewards, [], 'not in the inventory');
   assert.equal(p.dialogue.getDialogues().get(0).getItemId(), 556, 'the box still shows it');
+  bankRoom = 5;
+  let before = h.drops.length;
+  h.hooks['object:Chest'].Open({ player: p, handled: false, object: chest(2892) });
+  assert.deepEqual(banked, [556], 'a bank stack that cannot take it all banks nothing');
+  assert.equal(h.drops.length, before + 1, 'the whole stack drops to the floor');
+  bankRoom = Infinity;
   mode = 'ultimate';
-  const before = h.drops.length;
+  before = h.drops.length;
   h.hooks['object:Chest'].Open({ player: p, handled: false, object: chest(2891) });
   t.mock.restoreAll();
   assert.deepEqual(banked, [556], 'an Ultimate Ironman banks nothing');
@@ -2736,9 +2743,13 @@ test('Maze potential and chest re-close wait while a dialogue is open', t => {
   for (let i = 0; i < 20; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); }
   assert.equal(session.data.potential, 99, 'no drain while the box is open');
   assert.equal([...session.data.chests.values()][0].closeAt, closeAt + 20, 're-close moved on');
+  p.getMovementQueue = () => ({ isMovings: () => true, size: () => 3 });
+  for (let i = 0; i < 5; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); }
+  assert.equal(session.data.potential, 98, 'walking with the box up is not holding it');
+  p.getMovementQueue = () => ({ isMovings: () => false, size: () => 0 });
   p.dialogue = null;
   for (let i = 0; i < 5; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); }
-  assert.equal(session.data.potential, 98, 'drains again once it closes');
+  assert.equal(session.data.potential, 97, 'drains again once it closes');
 });
 
 test('Maze gates put the player through, and 14981 refuses from the junction side', t => {

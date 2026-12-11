@@ -122,7 +122,11 @@ module.exports = function attach(api, Events) {
     }
     // Wiki Maze: the reward timer doesn't count down during dialogue; Wiki Chest (Maze): nor does
     // a chest's re-close timer while its box is open. Both deadlines move on by the paused ticks.
-    const paused = player.getDialogueManager().isActive() ? cycle - (session.data.lastCycle ?? cycle) : 0;
+    // Live closes the chatbox on a walk click; ours leaves it up, so a player walking with a box
+    // open is not holding the dialogue and the timers run.
+    const movement = player.getMovementQueue?.();
+    const moving = !!movement && (movement.isMovings?.() || movement.size?.() > 0);
+    const paused = player.getDialogueManager().isActive() && !moving ? cycle - (session.data.lastCycle ?? cycle) : 0;
     session.data.lastCycle = cycle;
     if (paused > 0) {
       session.data.startedAt += paused;
@@ -157,7 +161,7 @@ module.exports = function attach(api, Events) {
     const account = { player, mode: "none" };
     api.emitCustomEvent("ironman:mode", account);
     const bank = account.mode === "ultimate" ? null : player.getBank(api.core.Bank.getTabForItem(player, item.getId()));
-    if (bank && (bank.getFreeSlots() > 0 || bank.contains(item.getId()))) {
+    if (bank && bank.getAddableAmount(item) >= item.getAmount()) {
       bank.add(item, true);
       return;
     }

@@ -231,6 +231,7 @@
   "curses": {
     "decayTicks": 5,
     "decayAmount": 2,
+    "$decay": "wiki: 2 every 5 ticks, for a curse marked decays",
     "max": 127,
     "stacks": [2, 4, 10],
     "$stacks": "condition added by the attack's three hits (capture)",
@@ -239,12 +240,14 @@
         { "at": 3, "message": "<col=00e6e6>The Blue Moon pierces your defence. The cold is starting to get in...</col>" },
         { "at": 9, "message": "<col=00e6e6>The Blue Moon pierces your defence. Your joints are starting to lock up...</col>" }
       ],
+      "decays": false,
+      "$decays": "capture 1693 (rev 226), 3276 (rev 234), 1104 (rev 237): the cold never falls on its own; only the lock (lockRemoves) and the second brazier take it. The Wiki's 2 every 5 ticks (Moons of Peril/Strategies) holds for the Eclipse Moon's blinding",
       "lockAt": 18,
       "lockRemoves": 16,
       "lockMessage": "<col=00e6e6>Your joints lock up as you go to attack. The cold is too much to bear!</col>",
       "lockSpot": { "id": 502, "height": 60, "slot": 2 }
     },
-    "blind": { "glanceMaxHit": 12, "fullAt": 100, "$": "wiki: glancing attacks lose 12 max hit (8 during Clones), certain at 100 stacks" }
+    "blind": { "decays": true, "glanceMaxHit": 12, "fullAt": 100, "$": "wiki: glancing attacks lose 12 max hit (8 during Clones), certain at 100 stacks" }
   },
 
   "kill": {

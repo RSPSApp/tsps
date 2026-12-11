@@ -54,6 +54,10 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
   their own eat lines. The Ugthanki kebab makes the player say "Yum!" "if any hitpoints were
   restored when eaten"; the bad kebab (id 1883, same cache name) has its own row without it.
   Papaya fruit restores 5% run energy (Wiki: Ugthanki kebab, Ugthanki kebab (bad), Papaya fruit).
+- **Kebabs at full Hitpoints (Wiki: Kebab, Varlamorian kebab):** the kebab's "It heals some
+  health." outcome sends no line when eaten at full Hitpoints. The Varlamorian kebab says "You
+  eat the kebab.", and its good and some-health outcomes say "It doesn't seem to do a lot."
+  instead at full Hitpoints; its amazing outcome keeps its line (the Wiki notes none for it).
 - **Refusals:** "You cannot eat here." where a plugin bars food (`onCanEat`), "You're currently
   stunned!", the blighted foods (any item the cache names "Blighted ...") where blighted items are not
   allowed ("The blighted manta ray can be eaten only in the Wilderness."; the rule is
@@ -118,7 +122,7 @@ fields and CountdownTask ticks, covering treatment stages, expiry timing,
 replacement, death, overheal boundaries and existing immunity. Potion intake,
 quest unlocks, broader antidote/anti-venom tiers and orb remedy selection remain
 separate audits; this correction does not establish complete food/potion parity.
-| `outcomes` | A table of results by `weight`, each with its heal, boosts, drains, `drainRandom` (a random skill but Hitpoints) and messages (kebabs). |
+| `outcomes` | A table of results by `weight`, each with its heal, boosts, drains, `drainRandom` (a random skill but Hitpoints) and messages (kebabs); an outcome's `fullHealthMessage` replaces its line when it heals nothing (`null`: no line). |
 | `overheal` | `{ "percent", "max" }`: Hitpoints may rise above the base level by that share of it (rounded down), at most `max` (haddock: 20% or 10, whichever is lower; Wiki: Haddock). Like the anglerfish, not while in combat in a PvP area. |
 | `special` | `anglerfish`: its heal from the eater's Hitpoints level (the level levelled up to, not the health left) and its overheal (not in combat in a PvP area). |
 | `message`, `messages`, `healMessage`, `afterMessage` | The eat line (or one per bite), the heal line (`null` for none), and a line after it. |

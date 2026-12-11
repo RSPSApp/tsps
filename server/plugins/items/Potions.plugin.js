@@ -1263,6 +1263,19 @@ for (const [name, id, lines, effect] of [
     requiresFoodPermission: true, shareable: false, effect });
 }
 
+// Lizardkicker, the Shayzien ale from The Cloak and Stagger (Wiki item page and the Ale table; no
+// capture drinks one): heals 0, Ranged +4, Strength and Magic -(2 + 4%), and the page's one line.
+// Ours: the line is a spam message like the other bar drinks', and nothing is left (the Wiki names no
+// glass; its options are Drink and Drop).
+registerDrink({ name: "Lizardkicker", chains: [[Items.LIZARDKICKER]], emptyItemId: null,
+  drink: { messages: () => ["You drink the Lizardkicker. It tastes like swampwater, but you feel like your eyesight has improved slightly."] },
+  requiresFoodPermission: true, shareable: false,
+  effect: (player) => {
+    boostSkill(player, Skill.RANGED, 4, 0);
+    lowerSkillByCurrent(player, Skill.STRENGTH, 2, 0.04);
+    lowerSkillByCurrent(player, Skill.MAGIC, 2, 0.04);
+  } });
+
 // POH refreshments use the same consumption, cooldown and stat-boost rules as potions, with the
 // cup's own drinking animation and messages (rsprox captures: human_drink_from_teacup_*, "You drink
 // the cup of (milky) tea.", "You feel refreshed and ready for more building.").

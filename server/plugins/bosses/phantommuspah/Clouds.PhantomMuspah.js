@@ -97,7 +97,8 @@ function process(fight) {
       continue;
     }
     cloud.tile = next;
-    cloud.npc.moveTo(fight.session.tile([next[0], next[1], 0]));
+    // Captured (1762, 3282): each step is a teleport with the jump flag clear, in view.
+    cloud.npc.teleportInView(fight.session.tile([next[0], next[1], 0]));
     if (next[0] === player[0] && next[1] === player[1] && Common.alive(fight.player)) {
       Hits.damage(fight.player, Common.randomInt(1, clouds.maxHit));
       dissipate(fight, cloud);

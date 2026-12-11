@@ -1003,3 +1003,41 @@ test("fight durations follow the precise timing setting", () => {
   assert.equal(Loot.formatTicks(108, false), "1:05");
   assert.equal(Loot.formatTicks(108, true), "1:04.80");
 });
+
+test("the teleport special's jumps and its clouds' steps stay in view, as captured", (t) => {
+  // Captures 1762 and 3282: every Muspah jump (the teleporting form's included) is a telejump,
+  // every cloud step a teleport with the jump flag clear; none drops the NPC from view. A plain
+  // moveTo removes it from the player's NPCs for the tick, so it flickers through the special.
+  const { fight, npc, player } = nativeFight(t);
+  const Clouds = require("../plugins/bosses/phantommuspah/Clouds.PhantomMuspah");
+  const [cx, cy] = Common.data.boss.centre;
+  fight.session.tile = ([x, y]) => new nativeCore.Location(3222 + x - cx, 3218 + y - cy, 0);
+  const inView = (target) => {
+    nativeCore.World.updateLocalNpcs(player, [target]);
+    return player.getLocalNpcs().includes(target);
+  };
+  assert.ok(inView(npc), "in view before the special");
+  fight.setForm("teleport");
+  for (const tile of Common.data.clouds.loop) {
+    npc.resetUpdating();
+    npc.setNeedsPlacement(false);
+    fight.moveMuspah(tile);
+    assert.ok(npc.getLocation().equals(fight.session.tile(tile)), "it jumped");
+    assert.ok(inView(npc), `still in view after the jump to ${tile}`);
+    assert.equal(npc.isTelejumping(), true, "a telejump");
+    assert.equal(npc.isTeleportingWithoutJump(), false, "with the jump flag set");
+  }
+
+  const cloud = new nativeCore.NPC(Common.data.npcs.cloud, fight.session.tile([cx, cy]));
+  assert.equal(nativeCore.World.getNpcs().add(cloud), true);
+  t.after(() => { if (cloud.isRegistered()) nativeCore.World.getNpcs().remove(cloud); });
+  cloud.setNeedsPlacement(false);
+  assert.ok(inView(cloud), "the cloud in view before its step");
+  fight.session.lairTile = () => [cx - 10, cy - 10]; // the player is well away from it
+  fight.clouds = [{ npc: cloud, tile: [cx, cy], dir: [1, 0], gone: false }];
+  Clouds.process(fight);
+  assert.ok(cloud.getLocation().equals(fight.session.tile([cx + 1, cy])), "the cloud stepped");
+  assert.ok(inView(cloud), "the cloud stays in view on its step");
+  assert.equal(cloud.isTeleportingWithoutJump(), true, "the step goes out with the jump flag clear");
+  fight.clouds = [];
+});

@@ -253,11 +253,15 @@ class Fight {
     if (form !== "shielded") this.showHitpoints();
   }
 
-  /** A jump to a lair tile (its south-west corner), facing the arena's centre. */
+  /**
+   * A jump to a lair tile (its south-west corner), facing the arena's centre. Captured (1762,
+   * 3282): every jump, the teleporting form's twenty included, is a telejump, so it stays in
+   * view; a plain moveTo drops it from view for the tick and it flickers through the special.
+   */
   moveMuspah(tile) {
     const muspah = this.muspah;
     muspah.getMovementQueue().reset();
-    muspah.moveTo(this.session.tile([tile[0], tile[1], 0]));
+    muspah.telejump(this.session.tile([tile[0], tile[1], 0]));
     // Spikes it covers or leaves by a jump change on their own clock (Spikes.coverUnderBoss).
     this.jumpedTick = this.tick;
     muspah.setPositionToFace(this.session.tile([...this.data.boss.centre, 0]));

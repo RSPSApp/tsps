@@ -109,3 +109,48 @@ test("Dismantle needs a free slot for the jewel", (t) => {
   assert.ok(!f.inv.contains(I.JEWEL_OF_THE_SUN));
   assert.deepEqual(f.messages, ["You don't have enough inventory space."]);
 });
+
+test("the jewelled partisan takes the keris partisan's slot, as captured (227/01864 tick 1148)", (t) => {
+  const f = actor(t);
+  for (let slot = 0; slot < 4; slot++) f.inv.setItem(slot, new core.Item(I.LOBSTER, 1));
+  f.inv.setItem(4, new core.Item(I.BREACH_OF_THE_SCARAB, 1));
+  f.inv.setItem(5, new core.Item(I.KERIS_PARTISAN, 1));
+  click(f, 4, "Attach");
+  assert.equal(f.inv.getItems()[4]?.getId() ?? -1, -1);
+  assert.equal(f.inv.getItems()[5]?.getId(), I.KERIS_PARTISAN_OF_BREACHING);
+
+  const g = actor(t);
+  const items = [];
+  items[2] = new core.Item(I.KERIS_PARTISAN, 1);
+  items[5] = new core.Item(I.EYE_OF_THE_CORRUPTOR, 1);
+  g.inv.setItem(2, items[2]);
+  g.inv.setItem(5, items[5]);
+  PM.emitItemOnItem({ player: g.p, usedItem: items[5], usedItemId: I.EYE_OF_THE_CORRUPTOR, usedItemSlot: 5,
+    usedWithItem: items[2], usedWithItemId: I.KERIS_PARTISAN, usedWithItemSlot: 2, handled: false });
+  assert.equal(g.inv.getItems()[2]?.getId(), I.KERIS_PARTISAN_OF_CORRUPTION);
+  assert.equal(g.inv.getItems()[0]?.getId() ?? -1, -1);
+  assert.equal(g.inv.getItems()[5]?.getId() ?? -1, -1);
+});
+
+function preset(item) {
+  item.setMetaValue(core.Item.UNTRADEABLE_META, true);
+  item.setMetaValue(core.Item.UNBANKABLE_META, true);
+  item.setMetaValue(core.Item.PRESET_META, true);
+  return item;
+}
+
+test("a preset jewel never makes a plain jewelled partisan; a plain copy elsewhere is used instead", (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, preset(new core.Item(I.JEWEL_OF_THE_SUN, 1)));
+  f.inv.setItem(1, new core.Item(I.KERIS_PARTISAN, 1));
+  click(f, 0, "Attach");
+  assert.equal(f.inv.getItems()[0].getId(), I.JEWEL_OF_THE_SUN);
+  assert.equal(f.inv.getItems()[1].getId(), I.KERIS_PARTISAN);
+  assert.deepEqual(f.messages, ["Preset items cannot be used for this."]);
+
+  f.inv.setItem(6, new core.Item(I.JEWEL_OF_THE_SUN, 1));
+  click(f, 0, "Attach");
+  assert.equal(f.inv.getItems()[1].getId(), I.KERIS_PARTISAN_OF_THE_SUN);
+  assert.equal(f.inv.getItems()[0].isPresetItem(), true, "the preset jewel stays");
+  assert.equal(f.inv.getItems()[6]?.getId() ?? -1, -1, "the plain jewel went");
+});

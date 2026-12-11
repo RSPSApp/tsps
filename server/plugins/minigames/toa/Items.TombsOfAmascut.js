@@ -218,14 +218,26 @@ function kerisJewels() {
  * cache does ("You attach the Eye of the Corruptor to your keris partisan."). Ours: with no
  * partisan in the inventory nothing happens (returns false; no capture of it).
  */
-function attachJewel(player, jewel) {
+function attachJewel(player, jewel, jewelSlot) {
   const { Item } = Shared.core();
   const I = ids();
   const inventory = player.getInventory();
-  if (!inventory.contains(jewel.id) || !inventory.contains(I.KERIS_PARTISAN)) return false;
-  inventory.deleteNumber(jewel.id, 1);
-  inventory.deleteNumber(I.KERIS_PARTISAN, 1);
-  inventory.addItem(new Item(jewel.partisan, 1));
+  const items = inventory.getItems();
+  // Only plain copies, as the ward and Masori take them: a preset jewel or partisan never makes a
+  // plain jewelled partisan (which Dismantle would split into plain items).
+  const plain = (slot, id) => slot >= 0 && items[slot]?.getId() === id && !restricted(items[slot]);
+  const jSlot = plain(jewelSlot ?? -1, jewel.id) ? jewelSlot : items.findIndex((item, slot) => plain(slot, jewel.id));
+  const pSlot = items.findIndex((item, slot) => plain(slot, I.KERIS_PARTISAN));
+  if (jSlot < 0 || pSlot < 0) {
+    const held = (id) => items.some((item) => item?.getId() === id);
+    if (!held(jewel.id) || !held(I.KERIS_PARTISAN)) return false;
+    player.sendMessage(PRESET_TEXT);
+    return true;
+  }
+  // Captured: the jewelled partisan takes the keris partisan's slot (227/01864 tick 1148, 227/01751).
+  inventory.setItem(pSlot, new Item(jewel.partisan, 1));
+  inventory.deleteAtSlot(jSlot, 1, false);
+  inventory.refreshItems();
   player.sendMessage(`You attach the ${jewel.name} to your keris partisan.`);
   return true;
 }
@@ -326,13 +338,14 @@ function useChisel(event) {
 function useKerisJewel(event) {
   const jewel = kerisJewels().find((entry) => entry.id === event.usedItemId || entry.id === event.usedWithItemId);
   if (!jewel) return false;
-  attachJewel(event.player, jewel);
+  const jewelSlot = event.usedItemId === jewel.id ? event.usedItemSlot : event.usedWithItemSlot;
+  attachJewel(event.player, jewel, jewelSlot);
   return true;
 }
 
-function attachOption({ player, itemId }) {
+function attachOption({ player, itemId, slot }) {
   const jewel = kerisJewels().find((entry) => entry.id === itemId);
-  return jewel ? attachJewel(player, jewel) : false;
+  return jewel ? attachJewel(player, jewel, slot) : false;
 }
 
 module.exports = function registerTombsItems(api) {

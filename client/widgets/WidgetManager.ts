@@ -109,6 +109,98 @@ function keepDrawnState(
     }
 }
 
+/** A device-pixel rect of the widget canvas. */
+export type WidgetDirtyRect = { x: number; y: number; w: number; h: number };
+
+/** Rounding slack around a rect computed ahead of the draw, plus a text shadow's pixel. */
+const REBUILD_RECT_PAD = 2;
+/** Past this many separate rects, one around them all is cheaper than a tree walk for each. */
+const REBUILD_MAX_RECTS = 16;
+
+/**
+ * Where a rebuilt parent's changed dynamic children were drawn and where the new ones will be,
+ * as device rects inside the parent (which clips its children). A child that comes out the same
+ * in the same place (`sameDrawing`) is left alone. Undefined when that can't be told before
+ * drawing: the parent has not been drawn, or a child is a line or has children of its own.
+ */
+export function rebuiltChildrenRects(
+    parent: WidgetNode,
+    before: readonly (WidgetNode | null | undefined)[] | null | undefined,
+    ensureLayout: (child: WidgetNode) => void,
+    sameDrawing: (before: WidgetNode, after: WidgetNode) => boolean,
+): WidgetDirtyRect[] | undefined {
+    const p = parent as any;
+    const finite = (...values: unknown[]) => values.every((value) => typeof value === "number" && Number.isFinite(value));
+    if (!finite(p._absX, p._absY, p._absWidth, p._absHeight, p._absLogicalX, p._absLogicalY, p._absScaleX, p._absScaleY)) {
+        return undefined;
+    }
+    const simple = (child: any) => child.type !== 9 && !(Array.isArray(child.children) && child.children.length > 0);
+
+    type Box = { x0: number; y0: number; x1: number; y1: number };
+    /** Where a replaced child was drawn; undefined if it never was (hidden, or replaced before a draw). */
+    const drawnBox = (child: any): Box | undefined => finite(child._absX, child._absY, child._absWidth, child._absHeight)
+        ? { x0: child._absX, y0: child._absY, x1: child._absX + child._absWidth, y1: child._absY + child._absHeight }
+        : undefined;
+    // As renderWidgetTree places a child: the parent's logical position less its scroll, plus the
+    // child's laid-out x/y, scaled and offset like the parent itself.
+    const offsetX = p._absX - p._absLogicalX * p._absScaleX, offsetY = p._absY - p._absLogicalY * p._absScaleY;
+    const originX = p._absLogicalX - (parent.scrollX || 0), originY = p._absLogicalY - (parent.scrollY || 0);
+    const comingBox = (child: WidgetNode): Box | undefined => {
+        if (child.hidden || child.isHidden) return undefined;
+        if (!child.isLayoutValid) ensureLayout(child);
+        const x = originX + (child.x | 0), y = originY + (child.y | 0);
+        const x0 = Math.round(x * p._absScaleX + offsetX), y0 = Math.round(y * p._absScaleY + offsetY);
+        return {
+            x0,
+            y0,
+            x1: Math.max(x0 + 1, Math.round((x + Math.max(1, child.width | 0)) * p._absScaleX + offsetX)),
+            y1: Math.max(y0 + 1, Math.round((y + Math.max(1, child.height | 0)) * p._absScaleY + offsetY)),
+        };
+    };
+
+    const boxes: Box[] = [];
+    const after = parent.children ?? [];
+    const count = Math.max(before?.length ?? 0, after.length);
+    for (let i = 0; i < count; i++) {
+        const old = before?.[i] ?? undefined, next = after[i] ?? undefined;
+        if ((old && !simple(old)) || (next && !simple(next))) return undefined;
+        const was = old ? drawnBox(old) : undefined, will = next ? comingBox(next) : undefined;
+        // Rounded from the same numbers, an unmoved child lands within a pixel of where it was.
+        if (old && next && was && will && sameDrawing(old, next) &&
+            Math.abs(was.x0 - will.x0) <= 1 && Math.abs(was.y0 - will.y0) <= 1 &&
+            Math.abs(was.x1 - will.x1) <= 1 && Math.abs(was.y1 - will.y1) <= 1) continue;
+        if (was) boxes.push(was);
+        if (will) boxes.push(will);
+    }
+
+    // Every dirty rect costs a walk of the widget tree, and a box's parts (its border, fill and
+    // text, where they were and where they go) overlap: those share a rect. Parts that are apart,
+    // as a corner label and a box at the mouse are, keep their own.
+    const around = (a: Box, b: Box): Box =>
+        ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });
+    const near = (a: Box, b: Box) => a.x0 <= b.x1 + REBUILD_RECT_PAD && b.x0 <= a.x1 + REBUILD_RECT_PAD &&
+        a.y0 <= b.y1 + REBUILD_RECT_PAD && b.y0 <= a.y1 + REBUILD_RECT_PAD;
+    let merged: Box[] = [];
+    for (let box of boxes) {
+        for (let i = 0; i < merged.length; i++) {
+            if (!near(box, merged[i])) continue;
+            box = around(box, merged[i]);
+            merged.splice(i, 1);
+            i = -1;
+        }
+        merged.push(box);
+    }
+    if (merged.length > REBUILD_MAX_RECTS) merged = [merged.reduce(around)];
+    const rects: WidgetDirtyRect[] = [];
+    for (const box of merged) {
+        const x0 = Math.max(p._absX, Math.floor(box.x0) - REBUILD_RECT_PAD), y0 = Math.max(p._absY, Math.floor(box.y0) - REBUILD_RECT_PAD);
+        const x1 = Math.min(p._absX + p._absWidth, Math.ceil(box.x1) + REBUILD_RECT_PAD);
+        const y1 = Math.min(p._absY + p._absHeight, Math.ceil(box.y1) + REBUILD_RECT_PAD);
+        if (x1 > x0 && y1 > y0) rects.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    }
+    return rects;
+}
+
 /** The invalidation source of a script's layout ops (rs/cs2/handlers/WidgetOps.ts). */
 export const SCRIPT_LAYOUT = "script-layout";
 
@@ -355,6 +447,7 @@ export class WidgetManager {
     /** Set of dirty root indices - O(1) check instead of O(100) scan */
     private dirtyRoots: Set<number> = new Set();
     private preciseDirtyWidgets: Set<WidgetNode> = new Set();
+    private preciseDirtyRects: WidgetDirtyRect[] = [];
 
     // ========== PERF: Batch invalidation during script execution ==========
     /** When > 0, defer cascading invalidations until batch ends */
@@ -460,6 +553,7 @@ export class WidgetManager {
         this.frameLayoutsValidated = false;
         this.dirtyLayoutWidgets.clear();
         this.preciseDirtyWidgets.clear();
+        this.preciseDirtyRects = [];
 
         // NOTE: Viewport (3D scene) is rendered separately by WebGL renderer, not by widget overlay.
         // We do NOT mark it dirty here - only actual 2D UI changes should trigger widget redraws.
@@ -495,14 +589,19 @@ export class WidgetManager {
      */
     private readonly childRebuilds = new Map<
         number,
-        { parent: WidgetNode; before: string; children: WidgetNode["children"] }
+        { parent: WidgetNode; before: string; beforeOwn: string; children: WidgetNode["children"] }
     >();
 
     /** Called before a script clears a widget's dynamic children. */
     beginChildRebuild(parent: WidgetNode): void {
         const uid = (parent.uid ?? -1) | 0;
         if (uid < 0 || this.childRebuilds.has(uid)) return;
-        this.childRebuilds.set(uid, { parent, before: this.rebuildSignature(parent), children: parent.children });
+        this.childRebuilds.set(uid, {
+            parent,
+            before: this.rebuildSignature(parent),
+            beforeOwn: this.rebuildSignature(parent, false),
+            children: parent.children,
+        });
     }
 
     /** Redraws the rebuilt widgets that came out different. Runs before the UI is drawn. */
@@ -510,9 +609,20 @@ export class WidgetManager {
         if (this.childRebuilds.size === 0) return;
         const rebuilds = [...this.childRebuilds.values()];
         this.childRebuilds.clear();
-        for (const { parent, before, children } of rebuilds) {
+        for (const { parent, before, beforeOwn, children } of rebuilds) {
             if (this.rebuildSignature(parent) !== before) {
-                this.invalidateWidgetRender(parent, "dynamic-children");
+                // Only the children changed (a box following the mouse): redraw where they were
+                // and where they will be, not the whole root the parent belongs to.
+                const rects = this.rebuildSignature(parent, false) === beforeOwn
+                    ? rebuiltChildrenRects(
+                        parent,
+                        children,
+                        (child) => this.ensureLayout(child),
+                        (old, next) => this.rebuildSignature(old) === this.rebuildSignature(next),
+                    )
+                    : undefined;
+                if (rects) this.preciseDirtyRects.push(...rects);
+                else this.invalidateWidgetRender(parent, "dynamic-children");
             } else {
                 // Still on screen as drawn; plugins read where (Item Stats avoids the mouseover box).
                 keepDrawnState(children, parent.children, this.onWidgetRebuildKept);
@@ -531,8 +641,11 @@ export class WidgetManager {
         return false;
     }
 
-    /** What a widget and its dynamic children draw: their own settings, not computed layout. */
-    private rebuildSignature(w: WidgetNode): string {
+    /**
+     * What a widget and its dynamic children draw: their own settings, not computed layout.
+     * Without `withChildren`, only the widget's own.
+     */
+    private rebuildSignature(w: WidgetNode, withChildren = true): string {
         const parts: string[] = [];
         const visit = (node: any) => {
             // The transmit pass stamps every widget it visits; a rebuilt child has no stamp yet. That
@@ -551,7 +664,7 @@ export class WidgetManager {
                 }
             }
             parts.push("|");
-            if (Array.isArray(node.children)) {
+            if (withChildren && Array.isArray(node.children)) {
                 for (const child of node.children) {
                     if (child) visit(child);
                     else parts.push("-");
@@ -597,6 +710,11 @@ export class WidgetManager {
     invalidateWidgetRect(w: WidgetNode | null | undefined): void {
         if (!w) return;
         this.preciseDirtyWidgets.add(w);
+    }
+
+    /** Device rects to redraw besides the dirty roots and widgets: rebuilt children, old and new. */
+    getPreciseDirtyRects(): readonly WidgetDirtyRect[] {
+        return this.preciseDirtyRects;
     }
 
     getPreciseDirtyWidgets(): WidgetNode[] {
@@ -1669,6 +1787,7 @@ export class WidgetManager {
         // Reset dirty tracking
         this.dirtyRoots.clear();
         this.preciseDirtyWidgets.clear();
+        this.preciseDirtyRects = [];
         this.batchDepth = 0;
         this.pendingInvalidations.clear();
         this.dirtyLayoutWidgets.clear();

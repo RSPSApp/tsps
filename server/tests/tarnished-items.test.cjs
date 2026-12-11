@@ -60,12 +60,25 @@ function polish(f, slot) {
   return event;
 }
 
+/** One game tick: the polish lands at the end of it (Wiki: 1 tick to polish). */
+const tick = () => core.TaskManager.process();
+
 const crafting = (f) => f.p.getSkillManager().getExperience(core.Skill.CRAFTING);
 
-/** Math.random answers, in order: the first picks the outcome (out of 10), the second the XP. */
+/**
+ * Fractions for the plugin's two draws, in order: the outcome (1-10 roll) and the XP (200-250).
+ * Only those ranges are mocked, so other tasks' randomness inside the tick is left alone.
+ */
 function rolls(t, ...values) {
-  const queue = [...values];
-  t.mock.method(Math, "random", () => (queue.length ? queue.shift() : 0));
+  const picks = values.filter((_, i) => i % 2 === 0);
+  const xps = values.filter((_, i) => i % 2 === 1);
+  const original = core.Misc.randomInclusive;
+  t.mock.method(core.Misc, "randomInclusive", (min, max) => {
+    const queue = min === 1 && max === 10 ? picks : min === 200 && max === 250 ? xps : null;
+    if (!queue) return original.call(core.Misc, min, max);
+    const frac = queue.length ? queue.shift() : 0;
+    return min + Math.floor(frac * (max - min + 1));
+  });
 }
 
 const TABLES = [
@@ -92,6 +105,9 @@ for (const [tarnished, noun, ...outcomes] of TABLES) {
         const before = crafting(f);
         const event = polish(f, 3);
         assert.equal(event.handled, true);
+        assert.equal(f.inv.get(3)?.getId(), I[tarnished], "still tarnished until the tick ends");
+        assert.equal(crafting(f), before);
+        tick();
         assert.equal(f.inv.get(3)?.getId(), I[result], `${noun} roll ${edge} -> ${result}`);
         assert.equal(f.inv.get(3).getAmount(), 1);
         assert.equal(f.inv.contains(I[tarnished]), false);
@@ -122,6 +138,7 @@ test("a boosted 64 Crafting is enough", (t) => {
   rolls(t, 0, 0);
   const before = crafting(f);
   polish(f, 0);
+  tick();
   assert.equal(f.inv.get(0)?.getId(), I.RUBY_RING);
   assert.equal(crafting(f) - before, 200);
 });
@@ -132,6 +149,7 @@ test("only the clicked copy is polished; the rest of the stack of drops stays", 
   f.inv.setItem(1, new core.Item(I.TARNISHED_HALBERD, 1));
   rolls(t, 0, 0);
   polish(f, 1);
+  tick();
   assert.equal(f.inv.get(0)?.getId(), I.TARNISHED_HALBERD);
   assert.equal(f.inv.get(1)?.getId(), I.RUNE_HALBERD);
 });
@@ -147,4 +165,58 @@ test("a stale click on a slot that no longer holds the item does nothing", (t) =
   assert.equal(f.inv.get(0)?.getId(), I.COINS);
   assert.equal(crafting(f), before);
   assert.deepEqual(f.log.messages, []);
+});
+
+test("polishing takes a tick: a second Polish in that tick is ignored, the next tick's runs", (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(I.TARNISHED_LONGSWORD, 1));
+  f.inv.setItem(1, new core.Item(I.TARNISHED_LONGSWORD, 1));
+  rolls(t, 0, 0, 0, 0);
+  const before = crafting(f);
+  polish(f, 0);
+  polish(f, 1);
+  tick();
+  assert.equal(f.inv.get(0)?.getId(), I.RUNE_LONGSWORD);
+  assert.equal(f.inv.get(1)?.getId(), I.TARNISHED_LONGSWORD);
+  assert.equal(crafting(f) - before, 200);
+  assert.equal(f.log.messages.length, 1);
+  polish(f, 1);
+  tick();
+  assert.equal(f.inv.get(1)?.getId(), I.RUNE_LONGSWORD);
+  assert.equal(crafting(f) - before, 400);
+});
+
+test("an item moved or dropped during the tick is not polished", (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(I.TARNISHED_SPEAR, 1));
+  const before = crafting(f);
+  polish(f, 0);
+  f.inv.setItem(0, null);
+  f.inv.setItem(5, new core.Item(I.TARNISHED_SPEAR, 1));
+  tick();
+  assert.equal(f.inv.get(5)?.getId(), I.TARNISHED_SPEAR);
+  assert.equal(f.inv.get(0), null);
+  assert.equal(crafting(f), before);
+  assert.deepEqual(f.log.messages, []);
+});
+
+test("a level drained below 64 during the tick refuses at the end", (t) => {
+  const f = actor(t, { level: 64 });
+  f.inv.setItem(0, new core.Item(I.TARNISHED_RING, 1));
+  polish(f, 0);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.CRAFTING, 63);
+  tick();
+  assert.equal(f.inv.get(0)?.getId(), I.TARNISHED_RING);
+  assert.deepEqual(f.log.messages, ["You need a Crafting level of 64 to polish this."]);
+});
+
+test("logging out during the tick leaves the item tarnished and gives no XP", (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(I.TARNISHED_AMULET, 1));
+  const before = crafting(f);
+  polish(f, 0);
+  f.p.setRegistered(false);
+  tick();
+  assert.equal(f.inv.get(0)?.getId(), I.TARNISHED_AMULET);
+  assert.equal(crafting(f), before);
 });

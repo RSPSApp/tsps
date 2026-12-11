@@ -6,6 +6,7 @@
  * data/tarnished-items.json, and the message "You rub the tarnished <item> on your clothes and
  * are surprised to find a shine underneath the grime." The Wiki quotes it for seven of the nine;
  * the battleaxe and necklace pages don't, and use the same wording here (Ours).
+ * Wiki: one tick per polish (see polish()).
  * Ours: the polished item takes the tarnished item's slot; the XP is a whole number drawn
  * uniformly from 200-250; the level check uses the current (boostable) level and its refusal
  * line; no animation or sound (no capture).
@@ -39,23 +40,48 @@ function rollOutcome(entry) {
   return entry.outcomes[entry.outcomes.length - 1];
 }
 
+/** Players with a polish under way: one at a time, as each takes a tick. */
+const polishing = new WeakSet();
+
+function meetsLevel(player) {
+  return player.getSkillManager().getCurrentLevel(api.core.Skill.CRAFTING) >= CRAFTING_LEVEL;
+}
+
+/**
+ * Wiki (each item's Changes, 15 July 2026): "Tarnished items now take 1 tick to polish". The click
+ * starts it and the item changes a tick later. Ours: a second Polish inside that tick is ignored.
+ */
 function polish({ player, item, slot }) {
   const name = item?.getDefinition?.()?.getName?.();
   const entry = tableFor(name);
   if (!entry) return false;
-  const { Item, Skill, ItemIdentifiers, Misc } = api.core;
-  const inventory = player.getInventory();
-  if (inventory.get(slot)?.getId() !== item.getId()) return true;
-  if (player.getSkillManager().getCurrentLevel(Skill.CRAFTING) < CRAFTING_LEVEL) {
+  if (player.getInventory().get(slot)?.getId() !== item.getId() || polishing.has(player)) return true;
+  if (!meetsLevel(player)) {
     player.sendMessage(LEVEL_TEXT);
     return true;
   }
+  polishing.add(player);
+  const itemId = item.getId();
+  api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => finishPolish(player, entry, slot, itemId)));
+  return true;
+}
+
+/** The swap, XP and message in one step, after the tick; the slot and level are checked again. */
+function finishPolish(player, entry, slot, itemId) {
+  polishing.delete(player);
+  if (!player.isRegistered()) return;
+  const inventory = player.getInventory();
+  if (inventory.get(slot)?.getId() !== itemId) return;
+  if (!meetsLevel(player)) {
+    player.sendMessage(LEVEL_TEXT);
+    return;
+  }
+  const { Item, Skill, ItemIdentifiers, Misc } = api.core;
   const outcome = rollOutcome(entry);
   inventory.setItem(slot, new Item(ItemIdentifiers[outcome.item], 1));
   inventory.refreshItems();
   player.getSkillManager().addExperiences(Skill.CRAFTING, Misc.randomInclusive(MIN_EXPERIENCE, MAX_EXPERIENCE));
-  player.sendMessage(polishText(name));
-  return true;
+  player.sendMessage(polishText(entry.name));
 }
 
 module.exports = {

@@ -1,4 +1,3 @@
-import { setHapticGameOption } from "./input/Haptics";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
 import { toggleDisplayFps } from "./performance/DisplayFps";
 import {
@@ -9,7 +8,7 @@ import {
     DEVICE_OPTION_FOREGROUND_FPS,
     DEVICE_OPTION_FULLSCREEN,
     DEVICE_OPTION_VIEW_DISTANCE,
-    GAME_OPTION_LONG_PRESS,
+    applyTouchGameOption,
     chooseViewDistance,
     foregroundFpsCap,
     forgetSavedLoginDefaults,
@@ -2472,8 +2471,7 @@ export class OsrsClient {
             },
             setGameOption: (optionId: number, value: number) => {
                 self.gameOptions.set(optionId, value);
-                if (optionId === GAME_OPTION_LONG_PRESS) self.inputManager.setMinimenuLongPressMs(value);
-                setHapticGameOption(optionId, value);
+                applyTouchGameOption(self.inputManager, optionId, value);
 
                 // Modern OSRS: CS2 scripts call gameoption_set with values from enum_981 lookup
                 // enum_981 maps percentage (0-100 varp) → 0-100 output (non-linear curve)

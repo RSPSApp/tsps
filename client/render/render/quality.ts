@@ -513,13 +513,14 @@ export function getSceneResolutionScale(host: WebGLOsrsRendererHost, ): number {
             0.5,
             Math.min(1, policy.sceneResolution, host.sceneResolutionScale || 1, pluginScale),
         );
-        // Auto's mobile preset asks for a scene at CSS resolution: half of the 2x canvas a
-        // phone used to have. On a 3x canvas the same scene is a third, so the sharper
-        // interface costs the 3D scene nothing here.
+        // A handheld's scene keeps the pixel count it had on the 2x canvas phones used to stop
+        // at: Auto's half becomes a third of a 3x canvas, Medium and High's whole becomes two
+        // thirds. So the sharper interface costs the 3D scene nothing here. Low still has its
+        // 2x canvas.
         const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
         const canvasScale = Math.min(3, dpr);
-        const mobileBaseline = isHandheldDevice && policy.preset === "auto-mobile" && canvasScale > 2
-            ? baseline * (2 / canvasScale)
+        const mobileBaseline = isHandheldDevice && policy.preset !== "low" && canvasScale > RENDER_CONSTANTS.HANDHELD_LOW_CANVAS_SCALE
+            ? baseline * (RENDER_CONSTANTS.HANDHELD_LOW_CANVAS_SCALE / canvasScale)
             : baseline;
         const resolution = host.osrsClient.clientPlugins.hdSettings?.()?.sceneResolutionScale;
         const scale = resolution === undefined ? mobileBaseline : resolveHdResolutionScale(resolution, mobileBaseline);

@@ -15,6 +15,15 @@ export enum HapticEvent {
     MINIMENU_ENTRY_HOVER = 5,
 }
 
+/**
+ * "Vibrate on interaction" answers "any non-interface interaction (except Walk-here)" (Wiki,
+ * Settings): the ops and targeted uses on a loc, NPC, player or ground item. Interface ops,
+ * Walk here and Cancel do not pulse. Ours: Examine is left out as well.
+ */
+export function isHapticInteractionOpcode(opcode: number): boolean {
+    return (opcode >= 1 && opcode <= 22) || (opcode >= 44 && opcode <= 51) || opcode === 1001;
+}
+
 /** Length of the Android pulse. */
 export const HAPTIC_PULSE_MS = 10;
 

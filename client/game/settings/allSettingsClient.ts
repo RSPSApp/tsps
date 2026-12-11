@@ -1,3 +1,4 @@
+import { setHapticGameOption } from "../input/Haptics";
 import type { ConfigManager } from "../../runelite/client/config/ConfigManager";
 import { PerformanceConfig } from "../performance/PerformanceConfig";
 import { refreshPerformancePolicy } from "../performance/PerformancePolicy";
@@ -93,6 +94,19 @@ function writeStored(key: string, value: number): void {
     } catch {
         // Private mode: the choice lasts for this session.
     }
+}
+
+/**
+ * gameoption_set for the options the touch input owns: 2-5 are the haptic switches, 6 the
+ * minimenu long-press time (script 4618 writes all five).
+ */
+export function applyTouchGameOption(
+    input: { setMinimenuLongPressMs(ms: number): void },
+    optionId: number,
+    value: number,
+): void {
+    if (optionId === GAME_OPTION_LONG_PRESS) input.setMinimenuLongPressMs(value);
+    setHapticGameOption(optionId, value);
 }
 
 /** Milliseconds a still finger waits. 0 and anything unusable stay on the 600 ms default. */

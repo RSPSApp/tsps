@@ -122,6 +122,12 @@ async function main(): Promise<void> {
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.AUTO);
     refreshPerformancePolicy();
     assert.ok(Math.abs(getSceneResolutionScale(sceneHost) * 3 - 1) < 1e-9, "Auto: a third of the 3x canvas");
+    // Medium and High drew the whole 2x canvas; the same pixels are two thirds of a 3x one.
+    for (const mode of [PerformanceMode.MEDIUM, PerformanceMode.HIGH]) {
+        config.setConfigValue(PerformanceConfig, "mode", mode);
+        refreshPerformancePolicy();
+        assert.ok(Math.abs(getSceneResolutionScale(sceneHost) * 3 - 2) < 1e-9, `${mode}: two thirds of the 3x canvas`);
+    }
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.LOW);
     refreshPerformancePolicy();
     assert.equal(getSceneResolutionScale(sceneHost), 0.5, "Low: half of its 2x canvas, as before");

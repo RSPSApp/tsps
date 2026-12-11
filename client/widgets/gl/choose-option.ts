@@ -774,6 +774,7 @@ export function drawChooseOptionMenu(
         rt = createMenuRuntime(rtKey);
         rt.menuScrollMax = computeMenuScrollMax(boxH, hostH, s);
         ui.__menuRt = rt;
+        lastHoveredEntry = "";
     }
     rt.closeMargin = sp(MENU_CLOSE_MARGIN_PX, s);
     rt.mainRect = menuRect;

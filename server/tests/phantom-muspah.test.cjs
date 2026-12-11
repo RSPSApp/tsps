@@ -180,6 +180,7 @@ test("the Muspah's attackable forms hold a freeze for 66% of its base duration",
   fakeApi.registerNpcCombatMethodProvider = () => {};
   fakeApi.onNpcHitModify = () => {};
   fakeApi.onNpcBeforeDeath = () => {};
+  fakeApi.onPlayerProcess = () => {};
   const Fight = require("../plugins/bosses/phantommuspah/Fight.PhantomMuspah");
   Fight.attachFight(fakeApi);
   for (const form of ["ranged", "melee", "shielded", "final"]) {
@@ -808,20 +809,97 @@ test("a player who ends a move on a spike is knocked off it the next tick, once"
   assert.equal(knocked.length, 1, "open ground and a spike only warned of are safe");
 });
 
-test("a standing spike under the Muspah is invisible until it moves off", t => {
+test("a spike the Muspah walks onto hides two ticks after; it shows on the tick it walks off (1762: 8 of 8, 15 of 15)", t => {
   const { fight, npc } = nativeFight(t);
   const { placed, stand } = realSpikes(t, fight);
   const { locs } = Common.data;
   const at = npc.getLocation();
   const under = [at.getX() + 3, at.getY() + 1];
   stand(under);
+  // It walked onto it last tick (the NPC phase); this tick task is the first to see it there.
+  const stepped = fight.tick - 1;
+  const tick = () => {
+    fight.tick++;
+    fight.spikes.process();
+  };
   fight.spikes.process();
-  assert.deepEqual(placed, [[key(under), locs.spikeHidden]]);
-  fight.spikes.process();
+  assert.deepEqual(placed, [], "the tick after the step: still 46695");
+  tick();
+  assert.equal(fight.tick - stepped, 2);
+  assert.deepEqual(placed, [[key(under), locs.spikeHidden]], "two ticks after the step: 46698");
+  tick();
   assert.equal(placed.length, 1, "sent once, not every tick");
+  // It walks off in this tick's NPC phase; the player's process, after it, shows the spike.
   npc.setLocation(at.transform(-10, 0));
+  fight.spikes.uncoverLeft();
+  assert.deepEqual(placed[1], [key(under), locs.spike], "back on the tick it walks off");
+  tick();
+  assert.equal(placed.length, 2);
+});
+
+test("a spike the Muspah jumps onto hides two ticks after; one it jumps off shows the tick after (1762: 14 of 15, 92 of 92)", t => {
+  const { fight, npc } = nativeFight(t);
+  const { placed, stand } = realSpikes(t, fight);
+  const { locs } = Common.data;
+  const at = npc.getLocation();
+  const under = [at.getX() + 3, at.getY() + 1];
+  stand(under);
+  const tick = () => {
+    fight.tick++;
+    fight.spikes.process();
+  };
+  fight.jumpedTick = fight.tick; // moveMuspah, before the spikes' turn this tick
   fight.spikes.process();
-  assert.deepEqual(placed[1], [key(under), locs.spike], "back as it leaves");
+  fight.spikes.uncoverLeft();
+  tick();
+  assert.deepEqual(placed, [], "a tick after the jump: still 46695");
+  tick();
+  assert.deepEqual(placed, [[key(under), locs.spikeHidden]], "two ticks after: 46698");
+  npc.setLocation(at.transform(-10, 0));
+  fight.tick++;
+  fight.jumpedTick = fight.tick;
+  fight.spikes.process();
+  fight.spikes.uncoverLeft();
+  assert.equal(placed.length, 1, "not on the jump's tick");
+  tick();
+  assert.deepEqual(placed[1], [key(under), locs.spike], "the tick after the jump");
+});
+
+test("a spike rising under the Muspah stands visible for a tick before it hides (1762: 47 of 47)", t => {
+  const { fight, npc } = nativeFight(t);
+  const { placed } = realSpikes(t, fight);
+  const { locs } = Common.data;
+  const at = npc.getLocation();
+  const under = [at.getX() + 2, at.getY() + 2];
+  const spikes = fight.spikes;
+  spikes.spikes.set(key(under), { tile: under, state: "warned", object: null, rotation: 0 });
+  spikes.rise(under);
+  fight.tick++;
+  spikes.stand(under);
+  spikes.process();
+  assert.deepEqual(placed.slice(1), [[key(under), locs.spike]], "46695 on its standing tick");
+  fight.tick++;
+  spikes.process();
+  assert.deepEqual(placed.slice(2), [[key(under), locs.spikeHidden]], "46698 the tick after");
+});
+
+test("the player's process uncovers the spikes of that player's fight only while it runs", t => {
+  const hooks = [];
+  const api = { ...fakeApi, core: { ...fakeApi.core, CombatMethod: class {}, CombatType: { RANGED: 0 } },
+    registerNpcCombatMethodProvider() {}, onNpcHitModify() {}, onNpcBeforeDeath() {},
+    onPlayerProcess: (fn) => hooks.push(fn) };
+  const Fight = require("../plugins/bosses/phantommuspah/Fight.PhantomMuspah");
+  Fight.attachFight(api);
+  const { fight, player } = nativeFight(t);
+  const uncovered = [];
+  t.mock.method(fight.spikes, "uncoverLeft", () => uncovered.push(fight.tick));
+  const other = {};
+  for (const hook of hooks) hook({ player: other });
+  for (const hook of hooks) hook({ player });
+  assert.equal(uncovered.length, 1, "its own player's process only");
+  fight.stop();
+  for (const hook of hooks) hook({ player });
+  assert.equal(uncovered.length, 1, "nothing once the fight has stopped");
 });
 
 test("a wave's spike rises under the Muspah; a knock-back never lands there", t => {

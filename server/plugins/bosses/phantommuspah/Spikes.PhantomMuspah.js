@@ -130,6 +130,7 @@ class SpikeField {
     const spike = this.spikes.get(key(tile));
     if (!spike || spike.state !== "rising" || this.cleared) return false;
     spike.state = "up";
+    spike.stoodTick = this.fight.tick;
     spike.object = this.place(tile, this.data.locs.spike, spike.rotation);
     return true;
   }
@@ -373,18 +374,44 @@ class SpikeField {
   }
 
   /**
-   * A standing spike under the Muspah is muspah_spike_invisible until it moves off (captured: a tick
-   * or two after it covers one, and a tick after it leaves, as here from its last tile).
+   * Standing spikes under the Muspah are muspah_spike_invisible, on the captured clock (recording
+   * 1762, `scripts/rsprox-muspah.mjs`):
+   * - covered two ticks after it walks or jumps onto them (22 of 23);
+   * - a spike standing up under it, a tick after it stands (49 of 49);
+   * - shown again a tick after it jumps off (92 of 92), or on the tick it walks off (15 of 15,
+   *   which is uncoverLeft's: NPCs walk after this tick task).
+   * The tick task first sees a walk a tick late and a jump (moveMuspah) on its tick.
    */
   coverUnderBoss() {
-    const { locs } = this.data;
+    const now = this.fight.tick;
+    const jumped = this.fight.jumpedTick === now;
     for (const spike of this.spikes.values()) {
       if (spike.state !== "up") continue;
-      const under = this.fight.underBoss(spike.tile);
-      if (under === Boolean(spike.hidden)) continue;
-      spike.hidden = under;
-      spike.object = this.place(spike.tile, under ? locs.spikeHidden : locs.spike, spike.rotation);
+      if (!this.fight.underBoss(spike.tile)) {
+        spike.underFrom = null;
+        if (spike.hidden && !jumped) this.show(spike, false);
+        continue;
+      }
+      spike.underFrom ??= jumped ? now : now - 1;
+      const due = Math.max(spike.underFrom + 2, (spike.stoodTick ?? -Infinity) + 1);
+      if (!spike.hidden && now >= due) this.show(spike, true);
     }
+  }
+
+  /** After NPCs move (the player's process): a covered spike it has walked off shows again. */
+  uncoverLeft() {
+    if (this.cleared || this.fight.jumpedTick === this.fight.tick) return;
+    for (const spike of this.spikes.values()) {
+      if (spike.state !== "up" || !spike.hidden || this.fight.underBoss(spike.tile)) continue;
+      spike.underFrom = null;
+      this.show(spike, false);
+    }
+  }
+
+  show(spike, hidden) {
+    const { locs } = this.data;
+    spike.hidden = hidden;
+    spike.object = this.place(spike.tile, hidden ? locs.spikeHidden : locs.spike, spike.rotation);
   }
 
   /** A homing spike stops and stands where it is (spot 2324, then a spike a tick later). */

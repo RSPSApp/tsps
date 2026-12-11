@@ -10,6 +10,8 @@
  * for each form how many of its steps took its footprint onto a tile holding a spike, and where
  * muspah_spike_invisible (46698) is placed: under the Muspah or elsewhere. It also counts the
  * recording player's walks and runs in a fight that end on a spike or pass one in a run's middle.
+ * coverTicks: ticks from the Muspah walking or jumping onto a standing spike to 46698, from it
+ * leaving to 46695 again, and from a spike standing up under it to 46698.
  */
 import fs from "node:fs";
 import readline from "node:readline";
@@ -39,6 +41,15 @@ let current = null; // the npc entry whose sub-lines we're reading
 const playerMoves = { walk: 0, run: 0, walkOnto: 0, runOver: 0, runOnto: 0 };
 const playerExamples = [];
 let localPlayer = null;
+let lastMove = null; // the Muspah's last movement line kind, for the cover timing's breakdown
+/**
+ * Cover timing, from each tick's last loc on a spike tile and the Muspah's footprint at the tick's
+ * end: ticks from it covering a standing spike to 46698, from it leaving to 46695, and from a spike
+ * first standing under it to 46698.
+ */
+const timing = { cover: {}, uncover: {}, standUnder: {} };
+const tileState = new Map(); // "x,y" -> { under, underSince, leftAt, stoodAt, hidden }
+const tally = (kind, delta) => (timing[kind][delta] = (timing[kind][delta] ?? 0) + 1);
 
 const key = (x, y) => `${x},${y}`;
 const npcId = (line) => {
@@ -64,6 +75,30 @@ for await (const line of rl) {
     for (const m of muspahs.values()) {
       if (footprint(m.x, m.y).some((t) => spikes.has(t))) bump(m.form, "standingOnSpikeTicks");
     }
+    const covered = new Set([...muspahs.values()].flatMap((m) => footprint(m.x, m.y)));
+    for (const [t, id] of spikes) {
+      const st = tileState.get(t) ?? { under: false, hidden: false };
+      tileState.set(t, st);
+      const under = covered.has(t);
+      const hiddenNow = id === SPIKE_HIDDEN;
+      if (id === 46695 && st.lastId !== 46695 && st.lastId !== SPIKE_HIDDEN && under) st.stoodAt = tick;
+      if (under && !st.under) { st.underSince = tick; st.leftAt = null; }
+      if (!under && st.under) { st.leftAt = tick; st.leftBy = lastMove; }
+      if (under && !st.under) st.cameBy = lastMove;
+      if (hiddenNow && !st.hidden) {
+        if (st.stoodAt != null && st.stoodAt >= (st.underSince ?? Infinity)) tally("standUnder", tick - st.stoodAt);
+        else if (st.underSince != null && under) tally("cover", `${st.cameBy}+${tick - st.underSince}`);
+        st.stoodAt = null;
+      }
+      if (!hiddenNow && st.hidden && st.leftAt != null) {
+        tally("uncover", `${st.leftBy}+${tick - st.leftAt}`);
+        if (verbose && timing.uncover[`${st.leftBy}+${tick - st.leftAt}`] <= 2) console.log("uncover", t, st.leftBy, st.leftAt, tick);
+      }
+      st.under = under;
+      st.hidden = hiddenNow;
+      st.lastId = id;
+    }
+    for (const t of tileState.keys()) if (!spikes.has(t)) tileState.delete(t);
     tick = Number(tickMatch[1]);
     current = null;
     continue;
@@ -130,6 +165,7 @@ for await (const line of rl) {
     const [[x, y], next] = coords(line);
     const m = known ?? { form: FORMS[id] ?? "?", x, y };
     if (!known) muspahs.set(index, m);
+    lastMove = kind;
     if (kind === "del") {
       muspahs.delete(index);
       current = null;
@@ -162,6 +198,6 @@ for await (const line of rl) {
   }
 }
 
-console.log(JSON.stringify({ stats, hiddenSpikePlacements: hidden, playerMoves }, null, 2));
+console.log(JSON.stringify({ stats, hiddenSpikePlacements: hidden, playerMoves, coverTicks: timing }, null, 2));
 if (verbose) for (const e of playerExamples) console.log("player", JSON.stringify(e));
 if (verbose || examples.length) for (const e of examples) console.log(JSON.stringify(e));

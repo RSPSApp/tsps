@@ -52,7 +52,8 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
   your average banana."), Tchiki monkey nuts ("You eat the Tchiki monkey nuts. They taste nutty.")
   and stuffed snake ("You eat the stuffed snake—it's quite a meal! It tastes like chicken.") have
   their own eat lines. The Ugthanki kebab makes the player say "Yum!" "if any hitpoints were
-  restored when eaten"; papaya fruit restores 5% run energy (Wiki: Ugthanki kebab, Papaya fruit).
+  restored when eaten"; the bad kebab (id 1883, same cache name) has its own row without it.
+  Papaya fruit restores 5% run energy (Wiki: Ugthanki kebab, Ugthanki kebab (bad), Papaya fruit).
 - **Refusals:** "You cannot eat here." where a plugin bars food (`onCanEat`), "You're currently
   stunned!", the blighted foods (any item the cache names "Blighted ...") where blighted items are not
   allowed ("The blighted manta ray can be eaten only in the Wilderness."; the rule is

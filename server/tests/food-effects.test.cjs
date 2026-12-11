@@ -708,6 +708,10 @@ test("Papaya fruit restores 5% run energy; Ugthanki kebab says Yum! only when it
   const full = createPlayerEating("UGTHANKI_KEBAB_3", { hp: 99 });
   assert.deepEqual(full.said, [], "no Yum! when nothing was restored");
   assert.deepEqual(full.messages, ["spam: You eat the ugthanki kebab."]);
+
+  // 1883 is the bad kebab (Wiki: Ugthanki kebab (bad)), which shares the name; the Wiki gives it no "Yum!".
+  const bad = createPlayerEating("UGTHANKI_KEBAB");
+  assert.deepEqual(bad.said, [], "the bad kebab says nothing");
 });
 
 function createPlayerEating(name, options) {

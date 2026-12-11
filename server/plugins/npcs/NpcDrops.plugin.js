@@ -47,8 +47,6 @@ const LOOT_TRACKER_SCRIPT = 7192;
  * dueling below (8) trade but are not on the Exchange, and burnt meat drops at despawn=200 too (224/01463.txt tick 2092).
  */
 const TRADEABLE_DROP_DESPAWN_TICKS = 200;
-/** Each kill's loot key (script 7192), counting up as live's do. */
-let lootKey = 1;
 const RING_OF_WEALTH_TABLES = new Set(["rareDrop", "gem", "megaRare"]);
 /** Brimstone key, Larran's key. */
 const SLAYER_KEYS = new Set([23083, 23490]);
@@ -1303,7 +1301,12 @@ function validDrop(drop) {
 function reportLoot(player, npcId, drops) {
   const sender = player.getPacketSender?.();
   if (!sender) return;
-  const key = lootKey++;
+  // The player's one loot tracker count, shared with pickpockets, stalls, laps and Forestry as live's is
+  // (241/1001683.txt: 7192 key 8531, then 7197 key 8536, then 7192 key 8594).
+  const request = { player, key: undefined };
+  pluginApi?.emitCustomEvent("loot-tracker:next-key", request);
+  if (!Number.isInteger(request.key)) return;
+  const key = request.key;
   for (const drop of drops) {
     if (!validDrop(drop)) continue;
     sender.sendClientScript(LOOT_TRACKER_SCRIPT, npcId, key, droppedItemId(drop), drop.amount);

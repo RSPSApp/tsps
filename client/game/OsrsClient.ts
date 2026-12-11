@@ -2137,8 +2137,8 @@ export class OsrsClient {
                 applyWildernessHudLayout(self.widgetManager, self.varManager, scriptId);
                 self.clientPlugins.onScriptFinished(scriptId);
             },
-            onScriptPre: (scriptId: number, vm?: Cs2Vm) => {
-                self.clientPlugins.onScriptPreFired(scriptId, vm);
+            onScriptPre: (scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[], objectArgs?: readonly any[]) => {
+                self.clientPlugins.onScriptPreFired(scriptId, vm, intArgs, objectArgs);
             },
             clientRevision: 235,
             // Canvas dimensions as defined by the renderer's current UI layout space.

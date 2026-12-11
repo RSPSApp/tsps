@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
 import { imageIcon, runeliteImage } from "@runelite/client/ui/runeliteImages";
 import { IndexType } from "../../../rs/cache/IndexType";
@@ -27,13 +27,13 @@ const BAR_BACKGROUND = "rgb(61, 56, 49)";
 const FONT = "var(--rl-font-small)";
 const FONT_SIZE = "var(--rl-font-size)";
 
-type MenuItem = { label: string; run: () => void };
-type MenuState = { x: number; y: number; items: MenuItem[] } | undefined;
+export type MenuItem = { label: string; run: () => void };
+export type MenuState = { x: number; y: number; items: MenuItem[] } | undefined;
 
 const spriteUrls = new Map<number, string>();
 
 /** A cache sprite as a data URL, decoded once. */
-function useSpriteUrl(client: OsrsClient, id: number): string | undefined {
+export function useSpriteUrl(client: OsrsClient, id: number): string | undefined {
     const [url, setUrl] = useState(() => spriteUrls.get(id));
     useEffect(() => {
         if (url || !client?.cacheSystem) return;
@@ -45,7 +45,7 @@ function useSpriteUrl(client: OsrsClient, id: number): string | undefined {
             spriteUrls.set(id, data);
             setUrl(data);
         } catch {}
-    }, [client, id, url]);
+    }, [client, client?.cacheSystem, id, url]);
     return url;
 }
 
@@ -66,7 +66,16 @@ function Label({ name, value }: { name: string; value: string }): JSX.Element {
     );
 }
 
-function PopupMenu({ menu, close }: { menu: MenuState; close: () => void }): JSX.Element | null {
+export function PopupMenu({ menu, close }: { menu: MenuState; close: () => void }): JSX.Element | null {
+    const ref = useRef<HTMLDivElement>(null);
+    // Kept on screen: a menu opened near the right or bottom edge opens left or up of the pointer.
+    useLayoutEffect(() => {
+        const element = ref.current;
+        if (!menu || !element || typeof window === "undefined") return;
+        const { width, height } = element.getBoundingClientRect();
+        element.style.left = `${Math.max(4, Math.min(menu.x, window.innerWidth - width - 4))}px`;
+        element.style.top = `${Math.max(4, Math.min(menu.y, window.innerHeight - height - 4))}px`;
+    }, [menu]);
     useEffect(() => {
         if (!menu) return;
         const onDown = () => close();
@@ -76,6 +85,7 @@ function PopupMenu({ menu, close }: { menu: MenuState; close: () => void }): JSX
     if (!menu) return null;
     return (
         <div
+            ref={ref}
             role="menu"
             style={{
                 position: "fixed", left: menu.x, top: menu.y, zIndex: 1000, background: DARKER_GRAY,

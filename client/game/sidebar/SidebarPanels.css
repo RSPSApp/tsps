@@ -873,3 +873,91 @@
     flex: 0 0 auto;
     image-rendering: pixelated;
 }
+
+/* Loot Tracker (RuneLite's LootTrackerPanel): toolbar, summary, collapsible boxes of 5-wide item grids. */
+.rl-loot-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    background: var(--rl-darker-gray);
+}
+
+.rl-loot-action {
+    width: 30px;
+    height: 22px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+}
+
+.rl-loot-action:hover,
+.rl-loot-action:focus-visible {
+    border-color: #5a5a5a;
+    outline: none;
+}
+
+.rl-loot-action img {
+    image-rendering: pixelated;
+}
+
+/* RuneLite's faded toggle images (ImageUtil.alphaOffset): the view not chosen is dim. */
+.rl-loot-action.off img {
+    opacity: 0.3;
+}
+
+.rl-loot-action.off:hover img {
+    opacity: 0.6;
+}
+
+.rl-loot-header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 7px;
+    background: #151515; /* DARKER_GRAY.darker() */
+    cursor: pointer;
+    font-family: var(--rl-font-small);
+}
+
+.rl-loot-header:hover {
+    background: var(--rl-darker-gray);
+}
+
+.rl-loot-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1px;
+    padding-top: 1px;
+    background: var(--rl-dark-gray);
+}
+
+.rl-loot-cell {
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--rl-darker-gray);
+    overflow: hidden;
+}
+
+.rl-loot-cell img {
+    width: 36px;
+    height: 32px;
+    image-rendering: pixelated;
+}
+
+.rl-loot-cell-fallback {
+    max-width: 100%;
+    overflow: hidden;
+    color: #ffff00;
+    font-family: var(--rl-font-small);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

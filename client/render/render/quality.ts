@@ -99,7 +99,6 @@ import { collectWidgetsAtPoint } from "../../widgets/menu/utils";
 import {
     getCanvasCssSize,
     isHandheldDevice,
-    isIos,
     isMobileMode,
     isWebGL2Supported,
 } from "../../common/utils/DeviceUtil";
@@ -193,7 +192,7 @@ import {
 } from "../shaders/Shaders";
 import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
-import { RENDER_CONSTANTS, BrowserQualityProfile, DESKTOP_QUALITY_PROFILE, MEDIUM_QUALITY_PROFILE, IOS_SAFARI_QUALITY_PROFILE, MOBILE_TOUCH_QUALITY_PROFILE, LOW_END_QUALITY_PROFILE } from "./constants";
+import { RENDER_CONSTANTS, BrowserQualityProfile, DESKTOP_QUALITY_PROFILE, MEDIUM_QUALITY_PROFILE, MOBILE_TOUCH_QUALITY_PROFILE, LOW_END_QUALITY_PROFILE } from "./constants";
 import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
 
 /** OSRS fixed-mode toplevel; its gameframe renders at a fixed 765x503. */
@@ -443,7 +442,9 @@ export function getCanvasResolutionScale(host: Pick<WebGLOsrsRendererHost, "osrs
         // bitmap fonts. The Low preset keeps that 2x cap for phones that need the fill rate and
         // memory back; the pixel budget below still bounds every preset.
         const handheld = isHandheldDevice;
-        const handheldMaxScale = getPerformancePolicy().preset === "low"
+        const lowCanvasPreset = getPerformancePolicy().preset === "low"
+            || getPerformancePolicy().preset === "minimum";
+        const handheldMaxScale = lowCanvasPreset
             ? RENDER_CONSTANTS.HANDHELD_LOW_CANVAS_SCALE
             : 3;
         const maxScale = isLoginLikeState ? 3 : handheld ? handheldMaxScale : 3;
@@ -465,11 +466,11 @@ export function getCanvasResolutionScale(host: Pick<WebGLOsrsRendererHost, "osrs
 export function resolveBrowserQualityProfile(host: WebGLOsrsRendererHost, ): BrowserQualityProfile {
 
         const preset = getPerformancePolicy().preset;
-        if (preset === "low") return LOW_END_QUALITY_PROFILE;
-        if (preset === "medium") return MEDIUM_QUALITY_PROFILE;
-        if (preset === "high") return DESKTOP_QUALITY_PROFILE;
-        // Auto on a handheld keeps today's mobile behavior (iPhone gets its own profile).
-        return isIos ? IOS_SAFARI_QUALITY_PROFILE : MOBILE_TOUCH_QUALITY_PROFILE;
+        if (preset === "minimum" || preset === "low") return LOW_END_QUALITY_PROFILE;
+        if (preset === "medium") {
+            return isHandheldDevice ? MOBILE_TOUCH_QUALITY_PROFILE : MEDIUM_QUALITY_PROFILE;
+        }
+        return DESKTOP_QUALITY_PROFILE;
     
 }
 
@@ -504,22 +505,24 @@ export function getSceneResolutionScale(host: WebGLOsrsRendererHost, ): number {
             host.osrsClient.mobileEffectiveResolutionScale = 1;
             return 1;
         }
-        // The Performance preset owns the base scale (Auto mobile 0.5, Low 0.5,
-        // Medium/High 1.0). Stretched Mode and the debug slider remain explicit reductions,
-        // and an explicit Performance scene-resolution override feeds the base value.
+        // The Performance preset owns the base scale and its allowed range. Stretched Mode and
+        // the debug slider remain explicit reductions; Minimum is allowed below 0.5. The UI is
+        // never scaled by this value.
         const policy = getPerformancePolicy();
         const pluginScale = host.osrsClient.clientPlugins.sceneResolutionScale();
-        const baseline = Math.max(
-            0.5,
-            Math.min(1, policy.sceneResolution, host.sceneResolutionScale || 1, pluginScale),
-        );
+        // An explicit Performance override may raise/lower the preset, but stays inside the
+        // preset's safe range. Stretched Mode and the debug slider are explicit reductions and
+        // may go below the range, as they did before.
+        const requested = policy.explicitSceneResolution
+            ?? clamp(policy.sceneResolution, policy.sceneResolutionMin, policy.sceneResolutionMax);
+        const baseline = Math.min(requested, host.sceneResolutionScale || 1, pluginScale);
         // A handheld's scene keeps the pixel count it had on the 2x canvas phones used to stop
-        // at: Auto's half becomes a third of a 3x canvas, Medium and High's whole becomes two
-        // thirds. So the sharper interface costs the 3D scene nothing here. Low still has its
-        // 2x canvas.
+        // at: Medium and High's whole becomes two thirds of a 3x canvas. So the sharper
+        // interface costs the 3D scene nothing here. Low and Minimum still have their 2x canvas.
         const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
         const canvasScale = Math.min(3, dpr);
-        const mobileBaseline = isHandheldDevice && policy.preset !== "low" && canvasScale > RENDER_CONSTANTS.HANDHELD_LOW_CANVAS_SCALE
+        const lowCanvasPreset = policy.preset === "low" || policy.preset === "minimum";
+        const mobileBaseline = isHandheldDevice && !lowCanvasPreset && canvasScale > RENDER_CONSTANTS.HANDHELD_LOW_CANVAS_SCALE
             ? baseline * (RENDER_CONSTANTS.HANDHELD_LOW_CANVAS_SCALE / canvasScale)
             : baseline;
         const resolution = host.osrsClient.clientPlugins.hdSettings?.()?.sceneResolutionScale;
@@ -532,8 +535,9 @@ export function getSceneResolutionScale(host: WebGLOsrsRendererHost, ): number {
 export function getSceneRenderSize(host: WebGLOsrsRendererHost, ): { width: number; height: number } {
 
         const scale = host.getSceneResolutionScale();
+        const policy = getPerformancePolicy();
         const maxDimension = scale > 1 ? Number(host.gl.getParameter(host.gl.MAX_RENDERBUFFER_SIZE)) || Infinity : Infinity;
-        const maxPixels = scale > 1 ? (isMobileMode ? 6_000_000 : 12_000_000) : Infinity;
+        const maxPixels = Math.max(1, policy.scenePixelCeiling) * 1_000_000;
         return resolveSceneRenderSize(host.app.width, host.app.height, scale, maxDimension, maxPixels);
     
 }

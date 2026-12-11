@@ -22,7 +22,7 @@ async function main(): Promise<void> {
 
     const config = new ConfigManager();
     initPerformancePolicy(config);
-    assert.equal(getPerformancePolicy().preset, "auto-mobile");
+    assert.equal(getPerformancePolicy().preset, "low");
     assert.equal(getPerformancePolicy().fpsLimit, 30, "Auto keeps the mobile 30 FPS preset");
     assert.equal(getPerformancePolicy().sceneMsaaSamples, 0, "Auto mobile has no scene MSAA");
 
@@ -80,7 +80,7 @@ async function main(): Promise<void> {
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);
     refreshPerformancePolicy();
     const handheldHigh = getPerformancePolicy();
-    assert.equal(handheldHigh.fpsLimit, 240);
+    assert.equal(handheldHigh.fpsLimit, 60);
     assert.equal(handheldHigh.sceneMsaaSamples, 0, "High on a phone caps preset MSAA off");
     assert.equal(requestedMsaaSamples(undefined, handheldHigh.sceneMsaaSamples > 0, handheldHigh.sceneMsaaSamples), 0,
         "WebGL resolves the handheld High preset to no MSAA");
@@ -121,16 +121,21 @@ async function main(): Promise<void> {
         "the Low preset keeps a phone at its old 2x DPR cap");
     const large = getCanvasResolutionScale(canvasHost, 2000, 1500);
     assert.ok(large < 2 && large >= 1, `a huge phone canvas is pixel-capped (${large})`);
-    // Every other preset draws a 3x phone at its own resolution, so the browser does not
-    // stretch the frame and soften the interface's text; the pixel budget still applies.
-    for (const mode of [PerformanceMode.AUTO, PerformanceMode.MEDIUM, PerformanceMode.HIGH]) {
+    // Auto on an unknown phone starts at Low: it keeps the 2x cap. Medium/High draw a 3x
+    // phone at its own resolution, so the browser does not stretch the frame and soften text;
+    // the pixel budget still applies.
+    config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.AUTO);
+    refreshPerformancePolicy();
+    assert.equal(getCanvasResolutionScale(canvasHost, 852, 393), 2,
+        "Auto on an unknown phone starts at Low and keeps the 2x cap");
+    for (const mode of [PerformanceMode.MEDIUM, PerformanceMode.HIGH]) {
         config.setConfigValue(PerformanceConfig, "mode", mode);
         refreshPerformancePolicy();
         assert.equal(getCanvasResolutionScale(canvasHost, 852, 393), 3, `a 3x phone draws at 3x on ${mode}`);
         const capped = getCanvasResolutionScale(canvasHost, 2000, 1500);
         assert.ok(capped < 2 && capped >= 1, `the pixel budget still caps a huge canvas on ${mode} (${capped})`);
     }
-    // WebGL: Auto's scene stays at CSS resolution on the larger canvas (a third of 3x).
+    // WebGL: Auto's Low scene stays at CSS resolution on the 2x canvas (a half of 2x).
     const { getSceneResolutionScale } = await import("../render/render/quality");
     const sceneHost: any = {
         sceneResolutionScale: 1,
@@ -138,13 +143,17 @@ async function main(): Promise<void> {
     };
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.AUTO);
     refreshPerformancePolicy();
-    assert.ok(Math.abs(getSceneResolutionScale(sceneHost) * 3 - 1) < 1e-9, "Auto: a third of the 3x canvas");
-    // Medium and High drew the whole 2x canvas; the same pixels are two thirds of a 3x one.
-    for (const mode of [PerformanceMode.MEDIUM, PerformanceMode.HIGH]) {
-        config.setConfigValue(PerformanceConfig, "mode", mode);
-        refreshPerformancePolicy();
-        assert.ok(Math.abs(getSceneResolutionScale(sceneHost) * 3 - 2) < 1e-9, `${mode}: two thirds of the 3x canvas`);
-    }
+    assert.ok(Math.abs(getSceneResolutionScale(sceneHost) * 2 - 1) < 1e-9, "Auto Low: a half of the 2x canvas");
+    // Medium's 0.75 and High's 1.0 are compensated for the 3x canvas, so their scene pixel
+    // counts stay what they were on the old 2x cap.
+    config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.MEDIUM);
+    refreshPerformancePolicy();
+    assert.ok(Math.abs(getSceneResolutionScale(sceneHost) * 3 - 1.5) < 1e-9,
+        "Medium: three quarters of the old 2x scene on a 3x canvas");
+    config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);
+    refreshPerformancePolicy();
+    assert.ok(Math.abs(getSceneResolutionScale(sceneHost) * 3 - 2) < 1e-9,
+        "High: the old 2x scene on a 3x canvas");
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.LOW);
     refreshPerformancePolicy();
     assert.equal(getSceneResolutionScale(sceneHost), 0.5, "Low: half of its 2x canvas, as before");

@@ -27,10 +27,10 @@ assert.equal(PerformancePlugin.descriptor.enabledByDefault, true);
     const config = new ConfigManager();
     const policy = computePerformancePolicy(config, { facts: mobileFacts, probe: false });
     assert.equal(policy.mode, PerformanceMode.AUTO);
-    assert.equal(policy.preset, "auto-mobile");
+    assert.equal(policy.preset, "low");
     assert.equal(policy.sceneResolution, 0.5);
     assert.equal(policy.drawDistanceCap, 12);
-    assert.equal(policy.lodThresholdCap, 6);
+    assert.equal(policy.lodThresholdCap, 8);
     assert.equal(policy.workerCount, 1);
 }
 

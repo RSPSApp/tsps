@@ -6,6 +6,7 @@ import { Renderer } from "./render/Renderer";
 import { clientCycleFraction } from "./ecs/RenderGlide";
 import { getClientCycleFloat } from "../network/ServerConnection";
 import { SceneBuilder } from "../rs/scene/SceneBuilder";
+import { frameCapForRefresh } from "./performance/FramePlan";
 import { getPerformancePolicy } from "./performance/PerformancePolicy";
 import { clamp } from "../common/utils/MathUtil";
 import { ProjectionType } from "./Camera";
@@ -288,9 +289,15 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         const hd = this.osrsClient.clientPlugins.hdSettings?.();
         if (!hd?.powerSaving) this.hdUnfocusedAt = undefined;
         const hdLimit = hd ? (hd.unlockFps ? hd.fpsTarget : 50) : undefined;
+        const presetLimit = policy.fpsLimit ?? super.getEffectiveFpsLimit();
+        // Preset caps must divide the display refresh rate. An explicit user FPS choice keeps
+        // exactly what the user asked for; a GPU/HD plugin cap is likewise its own value.
+        const pacedPresetLimit = policy.explicitFpsLimit === null
+            ? frameCapForRefresh(this.stats?.estimatedRefreshHz ?? 0, presetLimit)
+            : presetLimit;
         let limit = gpu
             ? gpu.fpsLimit
-            : hdLimit ?? policy.fpsLimit ?? super.getEffectiveFpsLimit();
+            : hdLimit ?? pacedPresetLimit;
         const target = Number(this.osrsClient.targetFps) | 0;
         if (target > 0) {
             limit = limit > 0 ? Math.min(limit, target) : target;

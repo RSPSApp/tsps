@@ -1,3 +1,4 @@
+import { resolveSceneDistances } from "../../game/performance/FramePlan";
 import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
@@ -202,6 +203,7 @@ export function resolveEffectiveLodThresholdTiles(host: WebGLOsrsRendererHost, f
         // The GPU plugin's draw distance keeps everything but its last 2 tiles in full detail.
         const gpu = host.osrsClient.clientPlugins.gpuSettings();
         const hd = host.osrsClient.clientPlugins.hdSettings?.();
+        const hdEnabled = host.osrsClient.clientPlugins.hdEnabled();
         const base = clamp(hd?.detailDistance ?? (gpu ? gpu.drawDistance - 2 : host.osrsClient.lodDistance | 0), 0,
             renderDistance);
         if ((host.effectiveLodThresholdFrame | 0) === (frameId | 0)) {
@@ -209,18 +211,17 @@ export function resolveEffectiveLodThresholdTiles(host: WebGLOsrsRendererHost, f
         }
         host.syncBrowserQualityProfile();
         const policy = getPerformancePolicy();
-        if (policy.explicitDrawDistance !== null) {
-            const hdCap = hd?.detailDistance ?? renderDistance;
-            const target = Math.max(0, Math.min(renderDistance, hdCap, policy.explicitDrawDistance - 2));
-            host.effectiveLodThresholdTiles = target | 0;
-            host.effectiveLodThresholdFrame = frameId | 0;
-            return target | 0;
-        }
         const capToProfile = gpu ? gpu.overrideDeviceCaps === false : true;
-        const target = capToProfile
-            ? Math.min(base, Math.max(0, Math.min(renderDistance, policy.lodThresholdCap)))
-            : base;
-        host.effectiveLodThresholdTiles = Math.max(0, target | 0);
+        const distances = resolveSceneDistances({
+            policy,
+            baseDrawDistance: renderDistance,
+            baseLodDistance: base,
+            maxDrawDistance: renderDistance,
+            hd: hdEnabled,
+            capToProfile,
+            hdLodCap: hd?.detailDistance ?? renderDistance,
+        });
+        host.effectiveLodThresholdTiles = Math.max(0, distances.lodDistance | 0);
         host.effectiveLodThresholdFrame = frameId | 0;
         return host.effectiveLodThresholdTiles | 0;
     

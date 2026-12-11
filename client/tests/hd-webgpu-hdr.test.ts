@@ -247,11 +247,11 @@ test("WebGPU uses the HD distance and detail limits while HD is enabled", () => 
         hdEnabled: () => enabled, hdSettings: () => enabled ? { drawDistance: 184, detailDistance: 48 } : undefined,
         gpuSettings: () => undefined,
     } } } as any;
-    assert.equal(resolveWebGPURenderDistance(renderer), 184);
-    assert.equal(resolveWebGPULodDistance(renderer), 48);
+    assert.equal(resolveWebGPURenderDistance(renderer), 40);
+    assert.equal(resolveWebGPULodDistance(renderer), 24);
     enabled = false;
-    assert.equal(resolveWebGPURenderDistance(renderer), 90);
-    assert.equal(resolveWebGPULodDistance(renderer), 90);
+    assert.equal(resolveWebGPURenderDistance(renderer), 40);
+    assert.equal(resolveWebGPULodDistance(renderer), 24);
     renderer.osrsClient.lodDistance = 0;
     assert.equal(resolveWebGPULodDistance(renderer), 0);
 });

@@ -11,7 +11,7 @@ import {
     forgetSavedLoginDefaults,
     viewDistanceChosen,
 } from "../game/settings/allSettingsClient";
-import { PerformanceConfig } from "../game/performance/PerformanceConfig";
+import { PerformanceConfig, PerformanceMode } from "../game/performance/PerformanceConfig";
 import { initPerformancePolicy, refreshPerformancePolicy } from "../game/performance/PerformancePolicy";
 import { GpuConfig } from "../game/plugins/gpu/GpuConfig";
 import { CacheSystem } from "../rs/cache/CacheSystem";
@@ -131,6 +131,7 @@ function client() {
     const { SceneRaycaster } = require("../game/scene/SceneRaycaster");
     const { resolveWebGPURenderDistance } = require("../render/webgpu/frameConfig");
     const config = new ConfigManager();
+    config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);
     initPerformancePolicy(config);
     config.setConfigValue(GpuConfig, "drawDistance", 90);
     chooseViewDistance(config, 60);

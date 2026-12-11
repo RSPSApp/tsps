@@ -4,6 +4,7 @@
  * frame before drawing the scene.
  */
 import { syncSceneryDetail } from "../SceneryPolicy";
+import { resolveSceneDistances } from "../../game/performance/FramePlan";
 import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import { MAX_HD_DRAW_DISTANCE, resolveMapLoadingPadding } from "../RenderDistancePolicy";
 import { clamp } from "../../common/utils/MathUtil";
@@ -61,16 +62,20 @@ export function resolveWebGPURenderDistance(renderer: WebGPURenderer): number {
     if (scenery) return clamp(scenery.drawDistance | 0, 25, 1024);
     const gpu = renderer.osrsClient.clientPlugins.gpuSettings();
     const hd = renderer.osrsClient.clientPlugins.hdSettings?.();
-    const base = clamp((hd?.drawDistance ?? gpu?.drawDistance ?? renderer.osrsClient.renderDistance) | 0, 25,
-        renderer.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
+    const hdEnabled = renderer.osrsClient.clientPlugins.hdEnabled();
+    const maxDrawDistance = hdEnabled ? MAX_HD_DRAW_DISTANCE : 90;
+    const base = clamp((hd?.drawDistance ?? gpu?.drawDistance ?? renderer.osrsClient.renderDistance) | 0, 25, maxDrawDistance);
     const policy = getPerformancePolicy();
-    if (policy.explicitDrawDistance !== null) {
-        return clamp(policy.explicitDrawDistance, 25,
-            renderer.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
-    }
     const capToProfile = gpu ? gpu.overrideDeviceCaps === false : true;
-    const target = capToProfile ? Math.min(base, hd && policy.preset === "high" ? MAX_HD_DRAW_DISTANCE : policy.drawDistanceCap) : base;
-    return Math.max(0, target | 0);
+    return resolveSceneDistances({
+        policy,
+        baseDrawDistance: base,
+        baseLodDistance: 0,
+        maxDrawDistance,
+        hd: hdEnabled,
+        capToProfile,
+        hdLodCap: hd?.detailDistance,
+    }).drawDistance;
 }
 
 /** Same full-detail radius and device caps as WebGL's resolveEffectiveLodThresholdTiles. */
@@ -80,14 +85,19 @@ export function resolveWebGPULodDistance(renderer: WebGPURenderer): number {
     if (scenery) return Math.min(distance, scenery.detailDistance);
     const gpu = renderer.osrsClient.clientPlugins.gpuSettings();
     const hd = renderer.osrsClient.clientPlugins.hdSettings?.();
+    const hdEnabled = renderer.osrsClient.clientPlugins.hdEnabled();
     const base = clamp(hd?.detailDistance ?? (gpu ? gpu.drawDistance - 2 : renderer.osrsClient.lodDistance | 0), 0, distance);
     const policy = getPerformancePolicy();
-    if (policy.explicitDrawDistance !== null) {
-        const hdCap = hd?.detailDistance ?? distance;
-        return Math.max(0, Math.min(distance, hdCap, policy.explicitDrawDistance - 2));
-    }
     const capToProfile = gpu ? gpu.overrideDeviceCaps === false : true;
-    return capToProfile ? Math.min(base, policy.lodThresholdCap) : base;
+    return resolveSceneDistances({
+        policy,
+        baseDrawDistance: distance,
+        baseLodDistance: base,
+        maxDrawDistance: distance,
+        hd: hdEnabled,
+        capToProfile,
+        hdLodCap: hd?.detailDistance ?? distance,
+    }).lodDistance;
 }
 
 /**

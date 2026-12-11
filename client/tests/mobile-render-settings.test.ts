@@ -34,15 +34,15 @@ async function main(): Promise<void> {
     initPerformancePolicy(config);
     assert.equal(resolveBrowserQualityProfile(host).key, "low-end");
     assert.equal(distance(), 12, "Low cap");
-    assert.equal(lod(), 6, "Low detail cap");
+    assert.equal(lod(), 8, "Low detail cap");
     assert.equal(resolveWebGPURenderDistance(host), 12);
-    assert.equal(resolveWebGPULodDistance(host), 6);
+    assert.equal(resolveWebGPULodDistance(host), 8);
 
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.MEDIUM);
     refreshPerformancePolicy();
     assert.equal(resolveBrowserQualityProfile(host).key, "medium");
     assert.equal(distance(), 20, "Medium cap");
-    assert.equal(lod(), 20, "Medium detail cap");
+    assert.equal(lod(), 14, "Medium detail cap");
     assert.equal(resolveWebGPURenderDistance(host), 20);
 
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);

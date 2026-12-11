@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 
 // A coarse-pointer touch device is a handheld for the Performance preset, so Auto keeps the
-// mobile scene scale (0.6). A fine-pointer desktop stays native. This makes the previous hidden
-// 0.6 explicit: the desktop that reported coarse touch now gets the mobile preset by design.
+// mobile scene scale. A fine-pointer desktop with hidden hardware facts starts at Medium and
+// lets the governor move up; it is no longer forced to native on the first frame.
 const cases = [
     {
         name: "coarse-pointer touch device on the desktop layout",
@@ -17,7 +17,7 @@ const cases = [
         agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0",
         touch: 0,
         coarse: false,
-        expectedScale: 1,
+        expectedScale: 0.75,
     },
     {
         name: "Android phone",
@@ -82,7 +82,7 @@ for (const scenario of cases) {
             height: Math.round(982 * scenario.expectedScale),
         }, "the scene framebuffer matches the chosen scale");
 
-        if (scenario.expectedScale === 1) {
+        if (scenario.expectedScale === 0.75) {
             // An explicit user choice still reduces the scene; it is not forced to native.
             host.sceneResolutionScale = 0.75;
             assert.equal(getSceneResolutionScale(host), 0.75, "debug scene resolution setting still applies");

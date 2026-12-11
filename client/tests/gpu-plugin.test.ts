@@ -33,7 +33,7 @@ assert.equal(GpuConfig.items.fpsLimit.default, 240, "desktop FPS default is pres
         fogDepth: GpuConfig.items.fogDepth.default,
     }, "handheld High keeps the desktop distance/fog but takes the preset's no-MSAA cap");
     // Weaker presets keep their own: no anti-aliasing, the client's distance, the preset's fog.
-    for (const preset of ["medium", "low", "auto-mobile"]) {
+    for (const preset of ["medium", "low", "minimum"]) {
         assert.deepEqual(freshGpuDefaults({ preset, sceneMsaaSamples: 0, autoFogDepthFactor: 0.7 }, 25), {
             antiAliasingMode: AntiAliasingMode.DISABLED,
             drawDistance: 25,
@@ -192,20 +192,15 @@ test("fresh and migrated profiles", async () => {
         };
         const events = new EventBus();
         const configManager = new ConfigManager(events, storage);
+        initPerformancePolicy(configManager);
         const manager = new PluginManager(events, configManager);
         manager.getInjector().provide(CLIENT_TOKEN, { renderDistance: 25, getScreenBrightness: () => 40, renderer: undefined });
         manager.loadCorePlugins([GpuPlugin]);
         await manager.setPluginEnabled(GpuPlugin, true);
         return { plugin: manager.getPlugin(GpuPlugin)!, configManager };
     };
-    // The High preset, whatever tier the test machine resolves to.
-    {
-        const configManager = new ConfigManager(new EventBus(), { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 } as any);
-        configManager.setConfiguration("performance", "mode", "high");
-        initPerformancePolicy(configManager);
-        assert.equal(getPerformancePolicy().preset, "high");
-    }
-    const fresh = await make();
+    // Pin High explicitly: Auto on a machine with hidden hardware facts starts at Medium.
+    const fresh = await make({ "rl.config.performance.mode": "High" });
     const settings = fresh.plugin.gpuSettings()!;
     assert.deepEqual(
         [settings.msaaSamples, settings.fxaa, settings.drawDistance, settings.autoFogDepth, settings.fogDepth],
@@ -215,7 +210,7 @@ test("fresh and migrated profiles", async () => {
     assert.equal(fresh.plugin.gpuSettings()!.fogDepth, 30);
 
     // Saved under the older settings: fog from 60% of the view, as before.
-    const older = await make({ "rl.config.gpu.fogStart": "60" });
+    const older = await make({ "rl.config.performance.mode": "High", "rl.config.gpu.fogStart": "60" });
     const kept = older.plugin.gpuSettings()!;
     assert.deepEqual([kept.autoFogDepth, kept.autoFogDepthFactor], [true, 0.6]);
     older.configManager.setConfigValue(GpuConfig, "fogDepth", 0);

@@ -53,7 +53,7 @@ export function freshGpuDefaults(
     policy: { preset: string; sceneMsaaSamples: number; autoFogDepthFactor: number },
     clientDrawDistance: number,
 ): { antiAliasingMode: AntiAliasingMode; drawDistance: number; fogDepth: number | undefined } {
-    if (policy.preset === "high") {
+    if (policy.preset === "high" || policy.preset === "ultra") {
         return {
             antiAliasingMode: policy.sceneMsaaSamples > 0 ? AntiAliasingMode.MSAA_2 : AntiAliasingMode.DISABLED,
             // A distance chosen elsewhere in the client (above its 25 minimum) is a choice.

@@ -41,11 +41,11 @@ assert.equal(low.mode, PerformanceMode.LOW);
 assert.equal(low.preset, "low");
 assert.equal(low.sceneResolution, 0.5);
 assert.equal(low.drawDistanceCap, 12);
-assert.equal(low.lodThresholdCap, 6);
+assert.equal(low.lodThresholdCap, 8);
 assert.equal(low.fpsLimit, 30);
 assert.equal(low.sceneMsaaSamples, 0);
 assert.equal(low.workerCount, 1, "Low allows one scene worker on a two-core PC");
-assert.equal(low.mapSquareCacheLimit, 64);
+assert.equal(low.mapSquareCacheLimit, 48);
 assert.equal(low.sceneChunkMaxSquares, 1);
 assert.equal(low.cacheFullDat2, false);
 assert.equal(low.cacheRestore, false);
@@ -64,9 +64,9 @@ assert.equal(resolveBrowserQualityProfile(host).key, "low-end");
 
 config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);
 refreshPerformancePolicy();
-assert.equal(getPerformancePolicy().fpsLimit, 240);
+assert.equal(getPerformancePolicy().fpsLimit, 60);
 assert.equal(getPerformancePolicy().sceneResolution, 1);
-assert.equal(getPerformancePolicy().drawDistanceCap, 160);
+assert.equal(getPerformancePolicy().drawDistanceCap, 40);
 assert.equal(resolveBrowserQualityProfile(host).key, "desktop");
 assert.equal(getSceneResolutionScale(host), 1, "High keeps the scene at native resolution");
 assert.deepEqual(getSceneRenderSize(host), { width: 1652, height: 982 });
@@ -95,8 +95,10 @@ assert.equal(resolveAutoTier(desktopFacts(2)), "low", "two cores is Low");
 assert.equal(resolveAutoTier(desktopFacts(4)), "medium", "four cores without memory info is Medium");
 assert.equal(resolveAutoTier(desktopFacts(8, 8), 1), "high", "a fast probe on a large desktop is High");
 assert.equal(resolveAutoTier(desktopFacts(8, 8), 12), "low", "a slow probe overrides the nominal hardware");
-assert.equal(resolveAutoTier({ ...desktopFacts(8, 8), handheld: true, signature: "mobile" }), "low",
-    "handhelds stay on the mobile preset");
+assert.equal(resolveAutoTier({ ...desktopFacts(8, 8), handheld: true, signature: "mobile" }), "medium",
+    "an unproven flagship starts at Medium");
+assert.equal(resolveAutoTier({ ...desktopFacts(8, 8), handheld: true, signature: "mobile" }, 2), "high",
+    "a proven fast handheld may reach High");
 
 // Phone/tablet memory caps survive High.
 const handheldFacts = {

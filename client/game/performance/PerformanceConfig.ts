@@ -3,9 +3,11 @@ import { ConfigGroup, ConfigItem } from "@runelite/client/config/ConfigItem";
 /** The saved graphics preset. Auto resolves from the device; the rest are explicit. */
 export enum PerformanceMode {
     AUTO = "auto",
+    MINIMUM = "minimum",
     LOW = "low",
     MEDIUM = "medium",
     HIGH = "high",
+    ULTRA = "ultra",
 }
 
 /** True when the active client renderer is WebGPU; used to mark scene resolution unsupported. */
@@ -26,18 +28,21 @@ export const PerformanceConfig = ConfigGroup("performance", {
     mode: ConfigItem({
         name: "Graphics preset",
         description:
-            "Auto picks a preset from the device and a small startup GPU probe. Low keeps the scene " +
-            "at half resolution, one render worker and 30 FPS, and on a phone draws at no more " +
-            "than twice the CSS resolution (softer text, less GPU work). Medium is a balanced desktop preset. " +
-            "High uses the normal desktop resolution and limits. Phone/tablet cache and pixel limits apply " +
-            "on High. Changing the worker count, cache budgets or map-building mode needs a reload; " +
-            "scene resolution, draw distance, FPS, AA and HUD limits apply immediately.",
+            "Auto picks a profile from the device, its GPU limits, a small startup probe and this " +
+            "device's saved history. Minimum is for the smallest phones; Low keeps half resolution, " +
+            "one render worker and 30 FPS, and on a phone draws at no more than twice the CSS " +
+            "resolution (softer text, less GPU work); Medium is balanced; High is for flagship " +
+            "phones and laptops; Ultra is for discrete-GPU desktops. Phone/tablet memory caps still " +
+            "apply on every preset. Changing the worker count, cache budgets or map-building mode " +
+            "needs a reload; scene resolution, draw distance, FPS, AA and HUD limits apply immediately.",
         position: 1,
         enum: {
             Auto: PerformanceMode.AUTO,
+            Minimum: PerformanceMode.MINIMUM,
             Low: PerformanceMode.LOW,
             Medium: PerformanceMode.MEDIUM,
             High: PerformanceMode.HIGH,
+            Ultra: PerformanceMode.ULTRA,
         },
         default: PerformanceMode.AUTO,
     }),

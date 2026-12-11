@@ -1,4 +1,5 @@
 import { updateGearVisuals } from "../../custom/items/GearVisualRuntime";
+import { resolveSceneDistances } from "../../game/performance/FramePlan";
 import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
@@ -472,22 +473,26 @@ export function resolveEffectiveRenderDistanceTiles(host: WebGLOsrsRendererHost,
 
         const gpu = host.osrsClient.clientPlugins.gpuSettings();
         const hd = host.osrsClient.clientPlugins.hdSettings?.();
+        const hdEnabled = host.osrsClient.clientPlugins.hdEnabled();
+        const maxDrawDistance = hdEnabled ? MAX_HD_DRAW_DISTANCE : 90;
         const base = clamp((hd?.drawDistance ?? gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0,
-            25, host.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
+            25, maxDrawDistance);
         if ((host.effectiveRenderDistanceFrame | 0) === (frameId | 0)) {
             return host.effectiveRenderDistanceTiles | 0;
         }
-        const profile = host.syncBrowserQualityProfile();
+        host.syncBrowserQualityProfile();
         const policy = getPerformancePolicy();
-        if (policy.explicitDrawDistance !== null) {
-            const target = clamp(policy.explicitDrawDistance, 25, host.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
-            host.effectiveRenderDistanceTiles = Math.max(0, target | 0);
-            host.effectiveRenderDistanceFrame = frameId | 0;
-            return host.effectiveRenderDistanceTiles | 0;
-        }
         const capToProfile = gpu ? gpu.overrideDeviceCaps === false : true;
-        const target = capToProfile ? Math.min(base, hd && policy.preset === "high" ? MAX_HD_DRAW_DISTANCE : policy.drawDistanceCap) : base;
-        host.effectiveRenderDistanceTiles = Math.max(0, target | 0);
+        const distances = resolveSceneDistances({
+            policy,
+            baseDrawDistance: base,
+            baseLodDistance: 0,
+            maxDrawDistance,
+            hd: hdEnabled,
+            capToProfile,
+            hdLodCap: hd?.detailDistance,
+        });
+        host.effectiveRenderDistanceTiles = Math.max(0, distances.drawDistance | 0);
         host.effectiveRenderDistanceFrame = frameId | 0;
         return host.effectiveRenderDistanceTiles | 0;
     

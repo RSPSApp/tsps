@@ -28,17 +28,17 @@ const result = spawnSync(process.execPath, ["--import", require.resolve("tsx"), 
 
     const { getPerformancePolicy } = require("./game/performance/PerformancePolicy");
     const policy = getPerformancePolicy();
-    assert.equal(policy.preset, "auto-mobile");
-    assert.equal(policy.sceneResolution, 0.5);
-    assert.equal(policy.drawDistanceCap, 12);
-    assert.equal(policy.lodThresholdCap, 6);
+    assert.equal(policy.preset, "medium");
+    assert.equal(policy.sceneResolution, 0.75);
+    assert.equal(policy.drawDistanceCap, 20);
+    assert.equal(policy.lodThresholdCap, 14);
     assert.equal(policy.workerCount, 1);
     assert.equal(policy.mapSquareCacheLimit, 64);
     assert.equal(policy.sceneChunkMaxSquares, 1);
 
     const { getCanvasResolutionScale } = require("./render/render/quality");
-    assert.equal(getCanvasResolutionScale({ osrsClient: { gameState: 30, isOnLoginScreen: () => false } }, 400, 300), 2,
-        "handheld canvas DPR cap applies");
+    assert.equal(getCanvasResolutionScale({ osrsClient: { gameState: 30, isOnLoginScreen: () => false } }, 400, 300), 3,
+        "Medium keeps a handheld's 3x canvas up to the pixel budget");
 `], { encoding: "utf8" });
 assert.equal(result.status, 0, result.stderr || result.stdout);
 console.log("coarse-pointer handheld: detection, Auto mobile, memory and canvas caps");

@@ -35,8 +35,9 @@ export class PerformancePlugin extends Plugin {
     static descriptor: PluginDescriptor = {
         name: "Performance",
         description:
-            "One graphics preset for low-end PCs: Auto, Low, Medium or High, with scene-resolution, " +
-            "draw-distance and FPS overrides. Mobile memory limits still apply on High.",
+            "One graphics preset from Minimum through Ultra, with Auto for the device, its GPU " +
+            "limits and this device's history. Scene-resolution, draw-distance and FPS overrides " +
+            "remain available. Mobile memory limits still apply on every preset.",
         tags: ["graphics", "performance", "fps", "low detail", "mobile"],
         enabledByDefault: true,
         toggleable: false,

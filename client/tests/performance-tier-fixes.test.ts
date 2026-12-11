@@ -114,7 +114,7 @@ test("3. GpuPlugin re-reads after a Performance policy change", async () => {
     let gpu = clientPlugins.gpuSettings();
     assert.ok(gpu);
     assert.equal(gpu.msaaSamples, 2, "RuneLite's GPU default on the High preset");
-    assert.equal(gpu.fpsLimit, 240);
+    assert.equal(gpu.fpsLimit, 60);
 
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.LOW);
     gpu = clientPlugins.gpuSettings();
@@ -176,8 +176,8 @@ test("6. The renderer/target FPS control and hidden-tab cap are honoured", async
         (GameRenderer.prototype as any).getEffectiveFpsLimit.call(host(targetFps, gpu));
 
     setMode(PerformanceMode.HIGH);
-    assert.equal(limit(30), 30, "a 30 FPS renderer/target cap applies over High's 240");
-    assert.equal(limit(240), 240);
+    assert.equal(limit(30), 30, "a 30 FPS renderer/target cap applies over High's 60");
+    assert.equal(limit(240), 60, "High caps at 60 unless the user raises it");
 
     setMode(PerformanceMode.LOW);
     assert.equal(limit(240), 30, "Low's cap remains");
@@ -211,7 +211,7 @@ test("6b. setTargetFps honours a sub-60 desktop setting", async () => {
 });
 
 test("7. Handhelds get at most one worker on every preset", () => {
-    for (const mode of [PerformanceMode.LOW, PerformanceMode.MEDIUM, PerformanceMode.HIGH]) {
+    for (const mode of [PerformanceMode.MINIMUM, PerformanceMode.LOW, PerformanceMode.MEDIUM, PerformanceMode.HIGH, PerformanceMode.ULTRA]) {
         const config = new ConfigManager();
         config.setConfigValue(PerformanceConfig, "mode", mode);
         const policy = computePerformancePolicy(config, { facts: phoneFacts, probe: false });

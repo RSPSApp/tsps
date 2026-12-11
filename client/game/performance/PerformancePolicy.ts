@@ -5,10 +5,19 @@ import {
     isHandheldDevice,
     isIos,
 } from "../../common/utils/DeviceUtil";
+import { buildDeviceSignature, detectRenderCapabilities, type RenderCapabilities } from "./DeviceProfile";
+import {
+    clearPerformanceHistory,
+    consumeUncleanSession,
+    markSessionStart,
+    readPerformanceHistory,
+    resetPerformanceHistoryForTests,
+    writePerformanceHistory,
+} from "./PerformanceHistory";
 import { PerformanceConfig, PerformanceMode } from "./PerformanceConfig";
 
-export type PerformanceTier = "low" | "medium" | "high";
-export type PerformancePreset = "auto-mobile" | "low" | "medium" | "high";
+export type PerformanceTier = "minimum" | "low" | "medium" | "high" | "ultra";
+export type PerformancePreset = PerformanceTier;
 
 export interface PerformanceFacts {
     /** Phones, tablets and iOS: handheld memory budgets apply. */
@@ -31,16 +40,35 @@ export interface PerformancePolicy {
     tier: PerformanceTier;
     auto: boolean;
     facts: PerformanceFacts;
-    /** Effective WebGL scene scale (1 = native); the UI is unaffected. */
+    /** The GPU limits this policy was built for. */
+    capabilities: RenderCapabilities;
+    /** Effective scene scale (1 = native); the UI is unaffected. */
     sceneResolution: number;
+    /** An explicit user scene-resolution choice, or null when the preset supplies it. */
+    explicitSceneResolution: number | null;
+    /** The preset's allowed scene-scale range. */
+    sceneResolutionMin: number;
+    sceneResolutionMax: number;
+    /** Hard ceiling for the 3D scene, in megapixels. */
+    scenePixelCeiling: number;
     /** Cap applied to the selected/hardware draw distance. */
     drawDistanceCap: number;
+    /** HD-specific cap; defaults to the standard cap. */
+    hdDrawDistanceCap: number;
     /** Cap applied to the full-detail radius. */
     lodThresholdCap: number;
+    /** HD-specific LOD cap; defaults to the standard cap. */
+    hdLodThresholdCap: number;
     /** Effective cap; null means leave the GPU plugin/client cap alone, 0 means uncapped. */
     fpsLimit: number | null;
     /** Default offscreen scene MSAA samples when the GPU plugin has no explicit choice. */
     sceneMsaaSamples: number;
+    /** Upper bound the MSAA resolver may use; stage 0 lowers this for handheld High. */
+    sceneMsaaMaxSamples: number;
+    /** Visual actor distance; never removes the minimap dot or the server's position update. */
+    actorDistance: number;
+    maxAnimatedActors: number;
+    textureLayerLimit: number;
     workerCount: number;
     mapSquareCacheLimit: number;
     sceneChunkMaxSquares: number;
@@ -91,8 +119,7 @@ export function getPerformanceFacts(): PerformanceFacts {
     const memory = typeof navigator !== "undefined"
         ? readNumber((navigator as Navigator & { deviceMemory?: number }).deviceMemory)
         : undefined;
-    const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
-    return {
+    const facts = {
         handheld: isHandheldDevice,
         ios: isIos,
         phone: checkMobile(),
@@ -100,30 +127,68 @@ export function getPerformanceFacts(): PerformanceFacts {
         cores,
         coresKnown,
         deviceMemoryGb: memory,
-        signature: `v3:${isHandheldDevice ? "handheld" : "desktop"}:${isIos ? "ios" : "web"}:${coresKnown ? cores : "?"}:${memory ?? "?"}:${ua}`,
+    };
+    return {
+        ...facts,
+        // Stable and capability-aware, not the full UA: a browser update or a locale change
+        // must not throw away a proven tier.
+        signature: buildDeviceSignature(facts, detectRenderCapabilities()),
     };
 }
 
+export function adjacentLowerTier(tier: PerformanceTier): PerformanceTier {
+    switch (tier) {
+        case "ultra": return "high";
+        case "high": return "medium";
+        case "medium": return "low";
+        case "low": return "minimum";
+        default: return "minimum";
+    }
+}
+
+export interface AutoTierOptions {
+    /** A tier this device has already run successfully. */
+    historyTier?: PerformanceTier;
+    /** The previous session left an unfinished marker; start one step lower. */
+    unclean?: boolean;
+}
+
 /**
- * Auto for a handheld is today's mobile preset. On desktop, weak core counts are capped and
- * the remaining ambiguity is settled by the GPU probe (probeMs), never by the GPU name alone.
+ * Auto picks a tier from coarse, unreliable facts and the probe. `deviceMemory` is bucketed and
+ * absent in Safari/Firefox, so there is deliberately no 6 GB class: below 8 GB is treated as
+ * medium or lower and the probe/history settle the rest.
  */
 export function resolveAutoTier(
     facts: PerformanceFacts,
     probeMs?: number,
+    options: AutoTierOptions = {},
 ): PerformanceTier {
-    if (facts.handheld) return "low";
-    if (facts.coresKnown && facts.cores <= 2) return "low";
-    const lowMemory = facts.deviceMemoryGb !== undefined && facts.deviceMemoryGb <= 4;
-    if (facts.coresKnown && facts.cores <= 4 && (facts.deviceMemoryGb === undefined || lowMemory)) {
+    if (options.historyTier) {
+        return options.unclean ? adjacentLowerTier(options.historyTier) : options.historyTier;
+    }
+
+    const memory = facts.deviceMemoryGb;
+    if (memory !== undefined && memory <= 2) return "minimum";
+    if (memory !== undefined && memory <= 4) {
+        return probeMs !== undefined && probeMs > 8 ? "minimum" : "low";
+    }
+    if (facts.coresKnown && facts.cores <= 2) {
+        return probeMs !== undefined && probeMs > 8 ? "minimum" : "low";
+    }
+    if (memory !== undefined && memory < 8) {
         if (probeMs === undefined) return "medium";
         return probeMs > 8 ? "low" : "medium";
     }
+
     if (probeMs === undefined) {
-        return (facts.coresKnown && facts.cores <= 4) || lowMemory ? "medium" : "high";
+        if (facts.handheld) {
+            return facts.coresKnown && facts.cores >= 8 ? "medium" : "low";
+        }
+        return facts.coresKnown && facts.cores >= 8 ? "high" : "medium";
     }
     if (probeMs > 8) return "low";
     if (probeMs > 3) return "medium";
+    // Auto never selects Ultra on a handheld. A user may still choose it explicitly.
     return "high";
 }
 
@@ -243,7 +308,8 @@ function readAutoCache(): AutoProbeCache | undefined {
         const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(AUTO_KEY);
         if (!raw) return undefined;
         const parsed = JSON.parse(raw) as AutoProbeCache;
-        return typeof parsed?.signature === "string" && ["low", "medium", "high"].includes(parsed.tier)
+        return typeof parsed?.signature === "string"
+            && ["minimum", "low", "medium", "high", "ultra"].includes(parsed.tier)
             ? parsed
             : undefined;
     } catch {
@@ -265,57 +331,136 @@ function clearAutoCache(): void {
 
 export function clearAutoProbeCache(): void {
     clearAutoCache();
+    clearPerformanceHistory();
 }
 
 function resolveAutoTierCached(facts: PerformanceFacts): { tier: PerformanceTier; probeMs?: number } {
+    const unclean = consumeUncleanSession();
+    const history = readPerformanceHistory(facts.signature);
+    if (history) {
+        // An unfinished marker is a hint, not proof: lower this session only. The proven tier
+        // stays in history so a single OS kill does not downgrade the device forever.
+        const tier = resolveAutoTier(facts, history.probeMs, { historyTier: history.tier, unclean });
+        markSessionStart();
+        writePerformanceHistory({
+            signature: facts.signature,
+            tier: history.tier,
+            probeMs: history.probeMs,
+            updatedAt: Date.now(),
+            cleanSessions: (history.cleanSessions ?? 0) + (unclean ? 0 : 1),
+        });
+        return { tier, probeMs: history.probeMs };
+    }
+
     const cached = readAutoCache();
-    if (cached?.signature === facts.signature) return { tier: cached.tier, probeMs: cached.probeMs };
-    const probeMs = runPerformanceProbe();
-    const tier = resolveAutoTier(facts, probeMs);
-    writeAutoCache({ signature: facts.signature, tier, probeMs });
+    let provenTier: PerformanceTier;
+    let probeMs: number | undefined;
+    if (cached?.signature === facts.signature) {
+        provenTier = cached.tier;
+        probeMs = cached.probeMs;
+    } else {
+        probeMs = runPerformanceProbe();
+        provenTier = resolveAutoTier(facts, probeMs);
+        writeAutoCache({ signature: facts.signature, tier: provenTier, probeMs });
+    }
+    const tier = unclean ? adjacentLowerTier(provenTier) : provenTier;
+    markSessionStart();
+    writePerformanceHistory({
+        signature: facts.signature,
+        tier: provenTier,
+        probeMs,
+        updatedAt: Date.now(),
+        cleanSessions: unclean ? 0 : 1,
+    });
     return { tier, probeMs };
 }
 
-function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
+interface PerformancePresetValues {
+    sceneResolution: number;
+    sceneResolutionMin: number;
+    sceneResolutionMax: number;
+    scenePixelCeiling: number;
+    drawDistanceCap: number;
+    hdDrawDistanceCap: number;
+    lodThresholdCap: number;
+    hdLodThresholdCap: number;
+    fpsLimit: number;
+    sceneMsaaSamples: number;
+    sceneMsaaMaxSamples: number;
+    workerCount: number;
+    mapSquareCacheLimit: number;
+    sceneChunkMaxSquares: number;
+    sceneChunkMaxBytes: number;
+    cacheFullDat2: boolean;
+    cacheRestore: boolean;
+    cachePrefetch: boolean;
+    nearbyOnlyMaps: boolean;
+    oneMapSquarePerFrame: boolean;
+    hudMaxHz: number;
+    hudSizeCacheMs: number;
+    unanimatedPlayerCount: number;
+    maxPlayersPerMap: number;
+    reducedOverlayWork: boolean;
+    colorBanding: number;
+    autoFogDepthFactor: number;
+    textureLayerLimit: number;
+    actorDistance: number;
+    maxAnimatedActors: number;
+}
+
+function presetValues(preset: PerformancePreset, facts: PerformanceFacts): PerformancePresetValues {
     const cores = facts.cores;
     const twoCoreSafe = Math.max(1, Math.min(2, cores - 1));
     const desktopHighWorkers = Math.max(2, Math.min(4, cores - 1));
     switch (preset) {
-        case "auto-mobile":
+        case "minimum":
             return {
-                // Main's mobile default: Low-end Device was enabled by default on phones/tablets
-                // and iPhones, so Auto must keep 0.5 / 12 tiles / LOD 6, not the opt-out profile.
-                sceneResolution: 0.5,
-                drawDistanceCap: 12,
+                sceneResolution: 0.4,
+                sceneResolutionMin: 0.35,
+                sceneResolutionMax: 0.5,
+                scenePixelCeiling: 0.7,
+                drawDistanceCap: 8,
+                hdDrawDistanceCap: 8,
                 lodThresholdCap: 6,
+                hdLodThresholdCap: 6,
                 fpsLimit: 30,
                 sceneMsaaSamples: 0,
+                sceneMsaaMaxSamples: 0,
                 workerCount: 1,
-                mapSquareCacheLimit: 64,
+                mapSquareCacheLimit: 32,
                 sceneChunkMaxSquares: 1,
-                sceneChunkMaxBytes: 24 << 20,
+                sceneChunkMaxBytes: 16 << 20,
                 cacheFullDat2: false,
                 cacheRestore: false,
                 cachePrefetch: false,
                 nearbyOnlyMaps: true,
                 oneMapSquarePerFrame: true,
-                hudMaxHz: 25,
+                hudMaxHz: 20,
                 hudSizeCacheMs: 500,
-                unanimatedPlayerCount: 25,
-                maxPlayersPerMap: 32,
+                unanimatedPlayerCount: 16,
+                maxPlayersPerMap: 24,
                 reducedOverlayWork: true,
-                colorBanding: 255,
+                colorBanding: 55,
                 autoFogDepthFactor: 0.7,
+                textureLayerLimit: 128,
+                actorDistance: 8,
+                maxAnimatedActors: 16,
             };
         case "low":
             return {
                 sceneResolution: 0.5,
+                sceneResolutionMin: 0.5,
+                sceneResolutionMax: 0.65,
+                scenePixelCeiling: 1.2,
                 drawDistanceCap: 12,
-                lodThresholdCap: 6,
+                hdDrawDistanceCap: 12,
+                lodThresholdCap: 8,
+                hdLodThresholdCap: 8,
                 fpsLimit: 30,
                 sceneMsaaSamples: 0,
+                sceneMsaaMaxSamples: 0,
                 workerCount: 1,
-                mapSquareCacheLimit: 64,
+                mapSquareCacheLimit: 48,
                 sceneChunkMaxSquares: 1,
                 sceneChunkMaxBytes: 24 << 20,
                 cacheFullDat2: false,
@@ -330,16 +475,25 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
                 reducedOverlayWork: true,
                 colorBanding: 55,
                 autoFogDepthFactor: 0.7,
+                textureLayerLimit: 192,
+                actorDistance: 12,
+                maxAnimatedActors: 25,
             };
         case "medium":
             return {
-                sceneResolution: 1,
+                sceneResolution: 0.75,
+                sceneResolutionMin: 0.65,
+                sceneResolutionMax: 0.85,
+                scenePixelCeiling: 2.2,
                 drawDistanceCap: 20,
-                lodThresholdCap: 20,
+                hdDrawDistanceCap: 20,
+                lodThresholdCap: 14,
+                hdLodThresholdCap: 14,
                 fpsLimit: 60,
                 sceneMsaaSamples: 0,
+                sceneMsaaMaxSamples: 0,
                 workerCount: twoCoreSafe,
-                mapSquareCacheLimit: 128,
+                mapSquareCacheLimit: 96,
                 sceneChunkMaxSquares: 2,
                 sceneChunkMaxBytes: 64 << 20,
                 cacheFullDat2: false,
@@ -347,22 +501,30 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
                 cachePrefetch: true,
                 nearbyOnlyMaps: false,
                 oneMapSquarePerFrame: false,
-                hudMaxHz: 0,
+                hudMaxHz: 30,
                 hudSizeCacheMs: 0,
                 unanimatedPlayerCount: 100,
                 maxPlayersPerMap: 64,
                 reducedOverlayWork: false,
                 colorBanding: 255,
                 autoFogDepthFactor: 0.85,
+                textureLayerLimit: 256,
+                actorDistance: 20,
+                maxAnimatedActors: 100,
             };
-        case "high":
-        default:
+        case "ultra":
             return {
                 sceneResolution: 1,
-                drawDistanceCap: 160,
-                lodThresholdCap: 160,
+                sceneResolutionMin: 1,
+                sceneResolutionMax: 1.25,
+                scenePixelCeiling: 10,
+                drawDistanceCap: 90,
+                hdDrawDistanceCap: 160,
+                lodThresholdCap: 90,
+                hdLodThresholdCap: 160,
                 fpsLimit: 240,
                 sceneMsaaSamples: 4,
+                sceneMsaaMaxSamples: 4,
                 workerCount: desktopHighWorkers,
                 mapSquareCacheLimit: 256,
                 sceneChunkMaxSquares: 4,
@@ -379,6 +541,43 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts) {
                 reducedOverlayWork: false,
                 colorBanding: 255,
                 autoFogDepthFactor: 0.85,
+                textureLayerLimit: 1024,
+                actorDistance: 90,
+                maxAnimatedActors: 200,
+            };
+        case "high":
+        default:
+            return {
+                sceneResolution: 1,
+                sceneResolutionMin: 0.85,
+                sceneResolutionMax: 1,
+                scenePixelCeiling: 4,
+                drawDistanceCap: 40,
+                hdDrawDistanceCap: 40,
+                lodThresholdCap: 24,
+                hdLodThresholdCap: 24,
+                fpsLimit: 60,
+                sceneMsaaSamples: 4,
+                sceneMsaaMaxSamples: 4,
+                workerCount: desktopHighWorkers,
+                mapSquareCacheLimit: 160,
+                sceneChunkMaxSquares: 4,
+                sceneChunkMaxBytes: 128 << 20,
+                cacheFullDat2: true,
+                cacheRestore: true,
+                cachePrefetch: true,
+                nearbyOnlyMaps: false,
+                oneMapSquarePerFrame: false,
+                hudMaxHz: 0,
+                hudSizeCacheMs: 0,
+                unanimatedPlayerCount: 200,
+                maxPlayersPerMap: Number.POSITIVE_INFINITY,
+                reducedOverlayWork: false,
+                colorBanding: 255,
+                autoFogDepthFactor: 0.85,
+                textureLayerLimit: 512,
+                actorDistance: 40,
+                maxAnimatedActors: 200,
             };
     }
 }
@@ -388,12 +587,13 @@ function buildPolicy(
     facts: PerformanceFacts,
     overrides: { sceneResolution: number; drawDistance: number; fpsLimit: number },
     resolvedAutoTier?: PerformanceTier,
+    capabilities: RenderCapabilities = detectRenderCapabilities(),
 ): PerformancePolicy {
     const auto = mode === PerformanceMode.AUTO;
     const tier: PerformanceTier = auto
-        ? facts.handheld ? "low" : (resolvedAutoTier ?? resolveAutoTier(facts))
+        ? (resolvedAutoTier ?? resolveAutoTier(facts))
         : (mode as PerformanceTier);
-    const preset: PerformancePreset = auto && facts.handheld ? "auto-mobile" : tier;
+    const preset: PerformancePreset = tier;
     const base = presetValues(preset, facts);
 
     const explicitDrawDistance = overrides.drawDistance > 0 ? overrides.drawDistance : null;
@@ -426,11 +626,22 @@ function buildPolicy(
         tier,
         auto,
         facts,
+        capabilities,
         sceneResolution: explicitSceneResolution ?? base.sceneResolution,
+        explicitSceneResolution,
+        sceneResolutionMin: base.sceneResolutionMin,
+        sceneResolutionMax: base.sceneResolutionMax,
+        scenePixelCeiling: base.scenePixelCeiling,
         drawDistanceCap: explicitDrawDistance ?? base.drawDistanceCap,
+        hdDrawDistanceCap: explicitDrawDistance ?? base.hdDrawDistanceCap,
         lodThresholdCap: base.lodThresholdCap,
+        hdLodThresholdCap: base.hdLodThresholdCap,
         fpsLimit: explicitFps ?? base.fpsLimit,
         sceneMsaaSamples,
+        sceneMsaaMaxSamples: Math.min(base.sceneMsaaMaxSamples, sceneMsaaSamples),
+        actorDistance: base.actorDistance,
+        maxAnimatedActors: base.maxAnimatedActors,
+        textureLayerLimit: base.textureLayerLimit,
         workerCount,
         mapSquareCacheLimit,
         sceneChunkMaxSquares,
@@ -491,8 +702,9 @@ export function computePerformancePolicy(
     const facts = options.facts ?? getPerformanceFacts();
     const overrides = readConfig(configManager);
     const mode = migrateLowEndPlugin(configManager, facts);
+    const capabilities = detectRenderCapabilities();
     let resolvedAutoTier: PerformanceTier | undefined;
-    if (mode === PerformanceMode.AUTO && !facts.handheld) {
+    if (mode === PerformanceMode.AUTO) {
         if (options.probe === false) {
             resolvedAutoTier = resolveAutoTier(facts);
         } else {
@@ -500,7 +712,7 @@ export function computePerformancePolicy(
             resolvedAutoTier = auto.tier;
         }
     }
-    return buildPolicy(mode, facts, overrides, resolvedAutoTier);
+    return buildPolicy(mode, facts, overrides, resolvedAutoTier, capabilities);
 }
 
 export function initPerformancePolicy(configManager: ConfigManager): PerformancePolicy {
@@ -552,8 +764,8 @@ export function setPerformanceMode(mode: PerformanceMode): void {
     if (!currentConfigManager) return;
     const previous = readConfig(currentConfigManager).mode;
     if (previous === mode) return;
-    // Switching back to Auto is the "re-detect" action: drop the cached probe result.
-    if (mode === PerformanceMode.AUTO) clearAutoCache();
+    // Switching back to Auto is the "re-detect" action: drop the cached probe and history.
+    if (mode === PerformanceMode.AUTO) clearAutoProbeCache();
     currentConfigManager.setConfigValue(PerformanceConfig, "mode", mode);
     refreshPerformancePolicy();
 }
@@ -568,6 +780,7 @@ export function resetPerformancePolicyForTests(): void {
     currentPolicy = undefined;
     currentConfigManager = undefined;
     clearAutoCache();
+    resetPerformanceHistoryForTests();
     listeners.clear();
 }
 

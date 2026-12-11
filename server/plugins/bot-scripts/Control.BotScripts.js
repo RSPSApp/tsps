@@ -458,14 +458,6 @@ function command({ player, parts = [] }) {
 function registerControl(pluginApi) {
   api = pluginApi;
   api.onCustomEvent("bot-scripts:control", answer);
-  api.onCustomEvent("bot-scripts:plan", (event) => {
-    try {
-      event.plan = Plans.registerPluginPlan(event.plan);
-      event.registered = true;
-    } catch (error) {
-      event.error = error.message;
-    }
-  });
   api.onCustomEvent("sdk:run-started", onRunStarted);
   openWindow = registerBotsWindow(api, (action, args = {}) => {
     const run = actions[action];

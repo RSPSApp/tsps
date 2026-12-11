@@ -12,10 +12,11 @@
 // (type number, string, boolean or choice): a row's `count` or any of its params may be "$name", and
 // a deploy gives each variable its default or the value the deployer sets (::bots, the panel, the
 // agent MCP's bot_plan, the `variables` of plan-deploy). A script row without a location logs its bots in where the plan is deployed
-// (the admin's tile in game). Plans come from three places, later ones winning on the same id:
-// the shipped plans (deploy/data/plans.json), bot-scripts' own code (the `bot-scripts:plan` event, `{ plan }`: the Living World's),
-// and the saved file (data/saves/bot-plans.json, written by plan-save and plan-delete;
-// it also lists the default and plugin plans an admin deleted).
+// (the admin's tile in game). Every plan is data in one of two
+// places, the saved one winning on the same id: the shipped plans (deploy/data/plans.json: the
+// minigames', the Living World's, all of them) and the world's saved file (data/saves/bot-plans.json,
+// written by plan-save, plan-delete, plan-arm and plan-disarm; it also lists the shipped plans an
+// admin deleted and how each plan is armed). No plan is built in code or registered by a plugin.
 //
 // Deploying a plan remembers the bots it logged in: plan-stop logs those out. Everyone reaches plans through `bot-scripts:control`: plans, plan-save, plan-delete,
 // plan-deploy, plan-stop, plan-arm, plan-disarm. The "BotScripts:population" world config can name plans to
@@ -70,7 +71,6 @@ const state = {
   file: null,
   saved: new Map(),
   removed: new Set(),
-  plugin: new Map(),
   /** plan id → { bots: [names], at } */
   deployed: new Map(),
   /** plan id → { variables, ask } (armed) or false (disarmed), as an admin left it; saved. */
@@ -271,7 +271,6 @@ function list() {
   load();
   const all = new Map();
   for (const plan of DEFAULTS) all.set(plan.id, { ...plan, source: "default" });
-  for (const plan of state.plugin.values()) all.set(plan.id, { ...plan, source: "plugin" });
   for (const plan of state.saved.values()) all.set(plan.id, { ...plan, source: all.has(plan.id) ? "edited" : "saved" });
   for (const id of state.removed) if (!state.saved.has(id)) all.delete(id);
   return [...all.values()].map((plan) => {
@@ -312,7 +311,7 @@ function save(given, known) {
   return get(plan.id);
 }
 
-/** Deletes a plan (a default or plugin plan is hidden). A deployed plan is stopped first by the caller. */
+/** Deletes a plan (a shipped plan is hidden). A deployed plan is stopped first by the caller. */
 function remove(id) {
   load();
   const plan = get(id);
@@ -323,12 +322,6 @@ function remove(id) {
   return { removed: plan.id };
 }
 
-/** Plugins' plans (the `bot-scripts:plan` event); a saved plan of the same id wins. */
-function registerPluginPlan(given) {
-  const plan = normalize(given);
-  state.plugin.set(plan.id, plan);
-  return plan;
-}
 
 /**
  * Deploys a plan through `deploy(args)`. Rows without a location use `location`. A row that could
@@ -614,7 +607,6 @@ function startKeeper(S, deps) {
 function reset() {
   state.saved.clear();
   state.removed.clear();
-  state.plugin.clear();
   state.deployed.clear();
   state.arming.clear();
   state.loaded = false;
@@ -623,5 +615,5 @@ function reset() {
 module.exports = {
   coerceVariables, resolveVariables, substitute, DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
   arm, disarm, armedPlans, armingOf,
-  registerPluginPlan, normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
+  normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

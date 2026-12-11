@@ -201,8 +201,8 @@ test("living_world: a director script that logs accounts in, plays their jobs an
   const registered = [];
   const listeners = new Map();
   const plans = [];
-  LivingWorld.register({ onCustomEvent: (name, fn) => listeners.set(name, fn), emitCustomEvent: (name, event) => name === "bot-scripts:plan" && plans.push(event.plan), onServerShutdown() {} });
-  assert.ok(plans.some((plan) => plan.id === "living-world") && plans.some((plan) => plan.id === "living-minigames") && plans.some((plan) => plan.id === "living-personas"), "the Living World plans are registered with BotScripts");
+  LivingWorld.register({ onCustomEvent: (name, fn) => listeners.set(name, fn), emitCustomEvent: (name, event) => plans.push([name, event]), onServerShutdown() {} });
+  assert.deepEqual(plans, [], "the Living World registers no plans: they are shipped data like every plan (deploy/data/plans.json)");
   listeners.get("sdk:collect-scripts")({ register: (script) => registered.push(defineBotScript(script)) });
   const [script] = registered;
   assert.equal(script.id, "living_world");

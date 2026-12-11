@@ -79,11 +79,11 @@ operator layer, and a script only ever sees the first.
 
 | What | Where | Who changes it |
 | --- | --- | --- |
-| Shipped plans (Varrock oaks, Wilderness PvP, the five minigames) | `plugins/bot-scripts/deploy/data/plans.json` | developers, in a PR |
-| Code-built plans (the Living World's, built from its roster) | `plugins/bot-scripts/living/Plans.LivingWorld.js`, registered with the `bot-scripts:plan` event | developers, in a PR |
+| Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, the Living World's) | `plugins/bot-scripts/deploy/data/plans.json` | developers, in a PR |
 | Saved and edited plans, deleted defaults, and how each plan is armed | `data/saves/bot-plans.json` (the world's save data, beside the other saves) | admins and agents at runtime: `::bots`, the panel, `bot_plan` |
 
-The three are merged by id, later winning: shipped, then code-built, then saved. Editing a shipped
+There is no third place: no plan is built in code or registered by a plugin. The two are merged by
+id, the saved one winning. Editing a shipped
 plan at runtime saves an edited copy (`source: "edited"`) and keeps how it was armed; deleting it
 hides it. The `BotScripts:population` world config names plans to deploy at startup.
 

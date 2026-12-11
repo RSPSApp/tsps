@@ -326,10 +326,10 @@ reads, asking BotScripts only through `bot-scripts:control`; a script is an acti
 **Bot plans** (`deploy/Plans.BotScripts.js`, see [bot-deployment](agents/bot-deployment.md)) are named sets of deployments that start and stop
 together: `{ id, name, description, rows }` with 1-12
 rows, each `{ script, count, params, location?, setup?, prefix? }` (bots on a script; without a
-location they log in where the plan is deployed). They come from defaults
-(`living-world`, `varrock-oaks`, `wilderness-pvp`), from plugins (the `bot-scripts:plan` event,
-`{ plan }`), and from `data/saves/bot-plans.json`, which plan-save and plan-delete write
-(deleting a default or plugin plan hides it). A deployed plan remembers its bots; plan-stop logs
+location they log in where the plan is deployed). Every plan is data in one of two
+places: the shipped plans in `plugins/bot-scripts/deploy/data/plans.json` (`living-world`,
+`varrock-oaks`, `wilderness-pvp`, the minigames' and the rest), and `data/saves/bot-plans.json`, which
+plan-save, plan-delete and arming write (deleting a shipped plan hides it). A deployed plan remembers its bots; plan-stop logs
 those out. `BotScripts:population` can name plans and bot groups to start at startup:
 `["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}]`.
 

@@ -100,13 +100,6 @@ test("deleting a default plan hides it; saved plans load again from disk", () =>
   assert.ok(ids.includes("kept"));
 });
 
-test("plugins register plans through bot-scripts:plan", () => {
-  const api = setup();
-  const event = { plan: { id: "plugin-crowd", name: "Crowd", rows: [{ script: "roam", count: 2 }] } };
-  api.emitCustomEvent("bot-scripts:plan", event);
-  assert.equal(event.registered, true);
-  assert.equal(control("plans").find((plan) => plan.id === "plugin-crowd").source, "plugin");
-});
 
 test("a row with players runs the script on players already online; stopping ends it there", () => {
   const api = setup();
@@ -162,7 +155,11 @@ test("plan variables: defaults, set at deploy, checked, and a count of none skip
 });
 
 test('the Living World plans are rows of plain scripts that exist, with variables for the counts', () => {
-  const { PLANS } = require('../plugins/bot-scripts/living/Plans.LivingWorld');
+  // Shipped like every other plan, in deploy/data/plans.json.
+  const PLANS = Plans.DEFAULTS.filter((plan) => plan.id.startsWith('living-'));
+  assert.equal(PLANS.length, 8);
+  const { PERSONAS } = require('../plugins/bot-scripts/living/Roster.LivingWorld');
+  assert.deepEqual(PLANS.find((plan) => plan.id === 'living-personas').variables.persona.choices, ['any', ...Object.keys(PERSONAS)], 'the persona choices are the roster\'s');
   const known = new Set(['skilling', 'make', 'train_combat', 'slayer', 'boss', 'quest', 'pvp_fighter', 'pest_control', 'castle_wars', 'soul_wars', 'last_man_standing', 'bounty_hunter', 'ge_life', 'living_world']);
   for (const plan of PLANS) {
     assert.ok(plan.rows.length <= Plans.MAX_ROWS, plan.id);

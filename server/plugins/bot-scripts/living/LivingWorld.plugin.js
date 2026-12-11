@@ -28,7 +28,6 @@ const World = require("./World.LivingWorld");
 const { place } = require("./Places.LivingWorld");
 const { createChat } = require("./Chat.LivingWorld");
 const { worldServer, turnServer } = require("../../player-sdk/Server.PlayerSdk");
-const { PLANS } = require("./Plans.LivingWorld");
 
 const PERSONAS = Object.keys(Roster.PERSONAS);
 const FOCUS = ["any", "skilling", "questing", "slayer", "bossing", "minigames", "pking", "banking"];
@@ -253,7 +252,6 @@ module.exports = {
   dependsOn: ["BotScripts"],
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);
-    for (const plan of PLANS) api.emitCustomEvent("bot-scripts:plan", { plan });
     api.onServerShutdown?.(() => saveRoster(true));
   },
   // For tests and tools.

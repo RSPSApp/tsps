@@ -206,7 +206,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_bot_plans",
-    "Bot plans: named sets of bot deployments (script, count, params, location) that start and stop together (living-world logs sixty Living World accounts in). Each with its rows, where it comes from (default, plugin, saved, edited), what it has deployed now, its `trigger` if it has one and how it is `armed` (null: not armed). Triggers (the minigames': a real player waiting) are what an armed plan waits for; bot_plan op triggers lists them.",
+    "Bot plans: named sets of bot deployments (script, count, params, location) that start and stop together (living-world logs sixty Living World accounts in). Each with its rows, where it comes from (default: shipped in deploy/data/plans.json; saved; edited), what it has deployed now, its `trigger` if it has one and how it is `armed` (null: not armed). Triggers (the minigames': a real player waiting) are what an armed plan waits for; bot_plan op triggers lists them.",
     {},
     async () => control("plans"),
   );

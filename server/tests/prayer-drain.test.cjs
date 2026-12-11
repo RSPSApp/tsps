@@ -190,3 +190,24 @@ test('actual quick-prayer toggles play four activations but one manual group-off
   quick.handleWidgetAction(541,4,1);
   assert.deepEqual(f.sounds,[],'empty-preset refusal adds no activation/off');
 });
+
+test('the quick-prayer orb refuses with the recorded lines: none selected, then 0 Prayer points', t => {
+  t.mock.method(PluginManager,'emitPrayerDisabled',()=>null);
+  const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
+  const orb=CacheDefinitions.getComponentId('orbs:prayerbutton');
+  assert.notEqual(orb,null);
+  const f=fixture(t);const quick=f.player.getQuickPrayers();
+  quick.setPrayers(Array(30).fill(null));
+  // Recordings 227/00084 t1249, 237/01098 t7384 (Prayer 46, nothing selected).
+  assert.equal(quick.handleWidgetAction(orb>>16,orb&0xffff,1),true);
+  assert.deepEqual(f.messages,["You haven't selected any quick-prayers."]);
+  assert.deepEqual(f.sounds,[]);
+  const selected=Array(30).fill(null);selected[PrayerHandler.PROTECT_FROM_MELEE]=PrayerData.PROTECT_FROM_MELEE;
+  quick.setPrayers(selected);
+  f.player.getSkillManager().setCurrentLevel(Skill.PRAYER,0,false);f.messages.length=0;
+  // Recording 243/1002313 t5770-5773: every 0-point orb click sends this line, no sound, no varbit.
+  quick.handleWidgetAction(orb>>16,orb&0xffff,1);quick.handleWidgetAction(orb>>16,orb&0xffff,1);
+  assert.deepEqual(f.messages,["You've run out of prayer points.","You've run out of prayer points."]);
+  assert.deepEqual(f.sounds,[]);
+  assert.equal(f.player.getPrayerActive().some(Boolean),false);
+});

@@ -57,3 +57,6 @@ data/saves/bank-pin-host.key
 
 # Per-world uploads from the host panels
 data/client-artwork/
+
+# Yarn manages server dependencies (yarn.lock); npm lockfiles go stale
+package-lock.json

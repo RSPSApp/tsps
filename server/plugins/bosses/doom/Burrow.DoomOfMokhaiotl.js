@@ -29,21 +29,40 @@
  *   the eye appears, and to the player's tile once, the tick after it stops (face coord).
  * - The next eye comes 9 ticks after it stops; after the second zoom it surfaces 5 ticks later
  *   (12418 with graphic 3372).
- * Guesses: 16 rocks from delve 8; 3 ticks of grace; 5 tiles a tick at delves 6-7 and 8 from 8;
- * the slam's damage (as a shockwave, 26-42); an orb per 5 tiles travelled, 2 ticks apart.
+ * Capture (delves 6-8; rsprox 1164, 1168):
+ * - It moves 4 tiles a tick at delve 6, 6 at delve 7 and 8 at delve 8.
+ * - Its orbs come with no animation: a projectile from the centre it stood on at the tick's start
+ *   (cycles 0 to 90, heights 387 to 100, angle 30, progress 147), every other tick from its
+ *   transform (the 7th, 9th, ...) while it moves and on its slam tick. Two or three a zoom.
+ * - The tick after it stops it slams: anim 12419 with graphic 3373, both delayed 120 cycles.
+ *   6 ticks later the floor ripples out from its centre (graphics 3405-3407 on every floor tile
+ *   in 15 that no rock shelters, delayed a cycle a tile past the second) and the hit lands; the
+ *   rocks it breaks go the tick after (graphic 2699). The next eye comes 10 ticks after the slam;
+ *   after the third it surfaces as the floor ripples.
+ * Guesses: 16 rocks from delve 8; 3 ticks of grace; the slam's damage (as a shockwave, 26-42).
  */
 
 const CameraShake = require("../../interface/CameraShake.plugin");
 const Shared = require("./Shared.DoomOfMokhaiotl");
+const { ORB } = require("./Boss.DoomOfMokhaiotl");
 
 const ANIM = { MOVE: 12417, EMERGE: 12418, SLAM: 12419, BURROW: 12420, IDLE: 12421 };
 const GFX = {
-  MOVE: 3371, EMERGE: 3372, SLAM: 3373, SLAM_AREA: 3374, BURROW: 3375, IDLE: 3376,
+  MOVE: 3371, EMERGE: 3372, SLAM: 3373, BURROW: 3375, IDLE: 3376,
   EYE: 3416, EYE_MOVE: 3415, ROCK_FALL: 2529, RUBBLE: 2699,
+  /** Capture: the slam's ripple, one of the three on each tile (as the shockwave's). */
+  FLOOR_SLAM: [3405, 3406, 3407],
 };
 const BURROW = {
   grace: 3, rocks: [24, 28], fewerRocks: 16, rocksLand: 6, transform: 5, firstEye: 3, eyeTicks: 3,
-  charge: 20, nextEye: 9, surface: 5, slamReach: 15, slamDamage: [26, 42], tilesPerOrb: 5,
+  charge: 20, nextEye: 9, surface: 5, slamReach: 15, slamDamage: [26, 42],
+  /** Capture (delves 6-8): the slam's anim and graphic delay, when it lands, the next eye, and surfacing after the last. */
+  slamDelay: 120, slamLands: 6, nextEyeAfterSlam: 10, surfaceAfterSlam: 6,
+  /** Capture: the ripple's delay on a tile is its distance from the centre less this, in cycles. */
+  rippleFrom: 2,
+  /** Capture: burrowed orbs, every other tick from its transform. */
+  orbEvery: 2,
+  orbFlight: { delay: 0, end: 90, startHeight: 387, endHeight: 100, angle: 30, progress: 147 },
   /** Capture: every falling rock's graphic has delay 20. */
   fallDelay: 20,
   /** Capture: burrowed, graphic 3414 in spotanim slot 2 each tick, except one a hit restarts the charge. */
@@ -53,7 +72,8 @@ const BURROW = {
   shake: 5,
 };
 const TRAMPLE = { 5: 10, 6: 20, 7: 30 };
-const SPEED = { 5: 4, 6: 5, 7: 5 };
+/** Capture: tiles a tick, by delve. */
+const SPEED = { 5: 4, 6: 4, 7: 6 };
 /** Where the Doom's south-west tile may go (delve 1's frame): its 5x5 stays on the arena floor. */
 const BOUNDS = { minX: 1299, maxX: 1319, minY: 9561, maxY: 9581 };
 
@@ -117,6 +137,7 @@ class BurrowPhase {
       sender.sendCameraReset?.();
       boss.setNpcTransformationId(Shared.NPC.DOOM_BURROWED);
       boss.performAnimation(new Animation(ANIM.IDLE));
+      this.transformedAt = run.ticks;
       this.restartCharge();
       this.step = { name: "wait", at: run.ticks + BURROW.firstEye };
       run.updateHud(true);
@@ -186,11 +207,11 @@ class BurrowPhase {
       case "move":
         this.move();
         break;
-      case "orbs":
-        this.orbs();
-        break;
       case "slam":
         if (due) this.slam();
+        break;
+      case "landing":
+        if (due) this.slamLands();
         break;
       case "done":
         if (due) this.surface();
@@ -227,6 +248,8 @@ class BurrowPhase {
     const run = this.run;
     const boss = run.boss;
     const step = this.step;
+    // Capture: an orb from where it stands, before this tick's stretch.
+    this.orb();
     boss.performAnimation(new Animation(ANIM.MOVE));
     boss.performGraphic(Shared.gfx(GFX.MOVE));
     // Tile by tile along this tick's stretch: rocks under it break, and the player is trampled.
@@ -252,7 +275,7 @@ class BurrowPhase {
     run.attacks.after(1, () => boss.faceTile?.(run.player.getLocation()));
     this.shove();
     if (run.level >= 6) {
-      this.step = { name: "orbs", at: run.ticks + 1, left: Math.max(1, Math.min(3, Math.ceil(step.travelled / BURROW.tilesPerOrb))) };
+      this.step = { name: "slam", at: run.ticks + 1 };
     } else {
       this.nextZoom();
     }
@@ -279,42 +302,78 @@ class BurrowPhase {
     run.player.moveTo(Shared.loc(best.tile));
   }
 
-  orbs() {
+  /**
+   * Capture (delves 6-8): burrowed, an orb every other tick from its transform while it moves and
+   * on its slam tick, with no animation, from its centre at the tick's start.
+   */
+  orb() {
     const run = this.run;
-    const step = this.step;
-    if (run.ticks < step.at) return;
-    run.attacks.orb(Shared.randomOf(["ranged", "magic"]));
-    step.left--;
-    if (step.left > 0) step.at = run.ticks + 2;
-    else this.step = { name: "slam", at: run.ticks + 2 };
+    if (run.level < 6 || (run.ticks - this.transformedAt) % BURROW.orbEvery !== 1) return;
+    const style = run.attacks.pickOrbStyle();
+    const lands = Shared.projectile(run.area, Shared.loc({ ...this.centre, z: 0 }), run.player, ORB[style].projectile, BURROW.orbFlight);
+    Shared.sound(run.player, Shared.SOUND.ORB_LAUNCH[style]);
+    run.attacks.after(lands, () => run.attacks.orbLands(style));
   }
 
-  /** Breaks every rock in reach that no nearer rock shelters, and hits a player none shelters. */
+  /** Capture: the tick after it stops, the slam's anim and graphic, both delayed 120 cycles. */
   slam() {
     const { Animation } = Shared.core();
     const run = this.run;
     const boss = run.boss;
+    this.orb();
+    boss.performAnimation(new Animation(ANIM.SLAM, BURROW.slamDelay));
+    boss.performGraphic(Shared.gfx(GFX.SLAM, { delay: BURROW.slamDelay }));
+    this.step = { name: "landing", at: run.ticks + BURROW.slamLands, slamAt: run.ticks };
+  }
+
+  /**
+   * The slam lands: the floor ripples out from its centre to every tile in reach no rock
+   * shelters, a player no rock shelters is hit, and every rock in reach no nearer rock shelters
+   * breaks the tick after. A rock under its centre stops it all (Wiki).
+   */
+  slamLands() {
+    const run = this.run;
     const centre = this.centre;
-    boss.performAnimation(new Animation(ANIM.SLAM));
-    boss.performGraphic(Shared.gfx(GFX.SLAM));
-    Shared.graphicAt(run.player, GFX.SLAM_AREA, { ...centre, z: 0 });
+    const { slamAt } = this.step;
     const block = run.hazards.rockAt(centre.x, centre.y);
     if (block) {
       run.hazards.removeRock(block);
-      this.nextZoom();
+      this.afterSlam(slamAt);
       return;
     }
-    const rocks = run.hazards.rocks.map((rock) => ({ rock, x: rock.getLocation().getX(), y: rock.getLocation().getY() }));
+    const reach = (tile) => Math.max(Math.abs(tile.x - centre.x), Math.abs(tile.y - centre.y));
     const shelters = (tile) => between(centre, tile).some((on) => run.hazards.rockAt(on.x, on.y));
-    const player = Shared.tileOf(run.player);
-    const safe = shelters(player);
-    for (const { rock, x, y } of rocks) {
-      if (Math.max(Math.abs(x - centre.x), Math.abs(y - centre.y)) > BURROW.slamReach) continue;
-      if (!shelters({ x, y })) rock.__doomBreak = true;
+    for (let x = centre.x - BURROW.slamReach; x <= centre.x + BURROW.slamReach; x++) {
+      for (let y = centre.y - BURROW.slamReach; y <= centre.y + BURROW.slamReach; y++) {
+        const tile = { x, y, z: 0 };
+        if (!Shared.onFloor(tile) || !Shared.floorFree(run.area, tile) || run.hazards.rockAt(x, y) || shelters(tile)) continue;
+        Shared.graphicAt(run.player, Shared.randomOf(GFX.FLOOR_SLAM), tile, { delay: Math.max(0, reach(tile) - BURROW.rippleFrom) });
+      }
     }
-    for (const { rock } of rocks) if (rock.__doomBreak) run.hazards.removeRock(rock);
-    if (!safe) run.hurt(Shared.random(...BURROW.slamDamage));
-    this.nextZoom();
+    const broken = run.hazards.rocks.filter((rock) => {
+      const at = Shared.tileOf(rock);
+      return reach(at) <= BURROW.slamReach && !shelters(at);
+    });
+    run.attacks.after(1, () => {
+      for (const rock of broken) {
+        if (!run.hazards.rocks.includes(rock)) continue;
+        Shared.graphicAt(run.player, GFX.RUBBLE, Shared.tileOf(rock));
+        run.hazards.removeRock(rock);
+      }
+    });
+    if (!shelters(Shared.tileOf(run.player))) run.hurt(Shared.random(...BURROW.slamDamage));
+    this.afterSlam(slamAt);
+  }
+
+  /** Capture: the next eye 10 ticks after the slam; after the last, it surfaces as the slam lands. */
+  afterSlam(slamAt) {
+    this.zoomsLeft--;
+    if (this.zoomsLeft > 0) {
+      this.step = { name: "wait", at: slamAt + BURROW.nextEyeAfterSlam };
+      return;
+    }
+    this.step = { name: "done", at: slamAt + BURROW.surfaceAfterSlam };
+    if (this.run.ticks >= this.step.at) this.surface();
   }
 
   nextZoom() {

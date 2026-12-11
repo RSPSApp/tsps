@@ -65,6 +65,9 @@ const EMPTY_CHEST = 48757;
 
 const PLAYER_TILE = [24, 25];
 const KASONDE_TILE = [24, 26];
+const HAMMER_TILE = [20, 26];
+/** Live's ObjAdd timeUntilDespawn: the hammer lies there as long as the copy stands. */
+const HAMMER_DESPAWN = 65534;
 
 const SEARCH_ANIM = 827;
 const BUILD_ANIM = 3676;
@@ -255,10 +258,26 @@ module.exports = function createHideout(api, ctx) {
     });
   }
 
-  /** A hideout entered after the defence: its plain Kasonde and the ladder as the map has it. */
+  /** Every new copy of the hideout: its Kasonde, the ladder as the map has it, and the floor's hammer. */
   function setUp(p, area) {
     area.defence = freshState();
     if (!area.kasonde) spawnKasonde(area, p);
+    placeHammer(p, area);
+  }
+
+  /**
+   * rsprox 1703 [2104]: the instance loads with a hammer (2347) on the floor at 20,26, which never
+   * despawns (65534); picked up at [2128]-[2130]. Wiki: "Pick up the hammer and grab supplies from the
+   * first two open chests". Each copy is a new instance, so each entry has one; it goes with the copy.
+   */
+  function placeHammer(p, area) {
+    const manager = api.getItemOnGroundManager?.();
+    if (!manager?.registerLocation) return;
+    const { Item, Location } = core();
+    const at = tileOf(area, HAMMER_TILE);
+    const location = at instanceof Location ? at : new Location(at.x, at.y, at.z ?? 0);
+    if (manager.getGroundItem?.(p.getUsername(), I.HAMMER, location, area)) return;
+    manager.registerLocation(p, new Item(I.HAMMER, 1), location, area, { goesGlobal: false, despawnDelay: HAMMER_DESPAWN });
   }
 
   // ------------------------------------------------------------------ each tick

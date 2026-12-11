@@ -32,7 +32,8 @@ const fakeApi = {
     // NpcDrops' read-only description of his table, as far as the contracts read it.
     if (name === "npc-drops:describe") {
       payload.source = { table: {
-        entries: [{ item_id: 30803, section: "Unique" }, { item_id: 995, section: "Other" }, { item_id: 565, section: "Runes" }],
+        entries: [{ item_id: 995, section: "Other" }, { item_id: 565, section: "Runes" }],
+        reward_chain: { stages: [{ entries: [{ item_id: 30759 }] }, { entries: [{ item_id: 30803 }] }] },
         tertiary: [{ item_id: 12113 }],
       } };
     }

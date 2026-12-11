@@ -31,7 +31,6 @@ const Strangle = require("./Strangle.Vardorvis");
 const CombatAchievements = require("./CombatAchievements.Vardorvis");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
-const MELEE_PRAYER = "PROTECT_FROM_MELEE";
 const BOSS_NAME = "Vardorvis";
 
 class Fight {
@@ -226,12 +225,11 @@ class Fight {
     const [low, high] = this.stats.maxHit;
     this.boss.performAnimation(new Common.core.Animation(boss.meleeAnim));
     this.boss.setPositionToFace(this.player.getLocation());
-    // Use the same protection snapshot as the damage roll; changing prayer during
-    // its delay cannot turn unprotected damage into chip damage (or the reverse).
-    const protectedMelee = Common.protectedFrom(this.player, MELEE_PRAYER);
+    // Protect from Melee is read in the player's turn on this tick (Common.strike), and the same
+    // read decides the damage and whether it spoils a perfect kill (chip damage through it doesn't).
     const hit = Common.strike(this.boss, this.player, "melee", low + Math.round((high - low) * this.missing()), 1, {
-      prayer: MELEE_PRAYER, prayerShare: boss.prayerShare,
-      onApplied: (amount) => { if (!protectedMelee) this.recordDamage(amount); },
+      prayerShare: boss.prayerShare,
+      onApplied: (amount, prayed) => { if (!prayed) this.recordDamage(amount); },
     });
     hit.__vardorvisLifesteal = true;
   }
@@ -266,7 +264,7 @@ class Fight {
     Common.api.emitCustomEvent("boss-hud:update", { player: this.player, current: hp });
   }
 
-  /** His hitpoints reached 0: the specials stop with him. */
+  /** His hitpoints reached 0: the specials and the player's bleed stop with him. */
   fell() {
     if (this.over) return;
     this.over = true;
@@ -274,6 +272,9 @@ class Fight {
     Axes.clear(this);
     Head.clear(this);
     Strangle.clear(this);
+    // rsprox 3285 and 1156 (seasonal worlds): no bleed hit lands after he reaches 0 in any of 14 kills, while
+    // other sources' bleeds outlive their attacker.
+    Common.api.emitCustomEvent("combat:clear-bleed", { target: this.player });
   }
 
   /** The kill, four ticks into his death: the count, the time, the rocks open, the respawn. */

@@ -467,6 +467,72 @@ test('normal seed centre and all eight screech columns occupy the captured cathe
     assert.deepEqual(f.fight.special.columns.map(c => [c.x+256,c.y]), expected);
 });
 
+test('the boss stays in view through its special reposition and both realm swaps, as captured', t => {
+    // Capture 3285: every one of the boss's moves (61) is a telejump: the special's reposition and
+    // each realm swap. A plain moveTo drops it from the player's NPCs for the tick.
+    const f = fixture(); t.mock.method(Math, 'random', () => 0);
+    const { World } = require('../dist/game/World');
+    delete f.boss.isRegistered; // the fixture's stand-in; the view check needs the world's list
+    assert.equal(World.getNpcs().add(f.boss), true);
+    t.after(() => { if (World.getNpcs().get(f.boss.getIndex()) === f.boss) World.getNpcs().remove(f.boss); });
+    const inView = () => {
+        World.updateLocalNpcs(f.player, [f.boss]);
+        const seen = f.player.getLocalNpcs().includes(f.boss);
+        f.boss.resetUpdating();
+        f.boss.setNeedsPlacement(false);
+        return seen;
+    };
+    f.player.setLocation(new core.Location(2655, 6364, 0)); // mid-cathedral, within 15 of both rows
+    f.boss.setNeedsPlacement(false);
+    assert.ok(inView(), 'in view before the special');
+    startSpecial(f.fight, 'screech');
+    assert.deepEqual([f.boss.getLocation().getX(),f.boss.getLocation().getY()], [2655,6356]);
+    World.updateLocalNpcs(f.player, [f.boss]);
+    assert.ok(f.player.getLocalNpcs().includes(f.boss), 'in view after the special reposition');
+    f.boss.resetUpdating(); f.boss.setNeedsPlacement(false);
+    f.fight.setShadow(true);
+    assert.equal(f.boss.getLocation().getX(), 2655 - 256, 'into the Shadow Realm');
+    assert.ok(inView(), 'in view after the swap into the Shadow Realm');
+    f.fight.setShadow(false);
+    assert.equal(f.boss.getLocation().getX(), 2655, 'back to the real world');
+    assert.ok(inView(), 'in view after the swap back');
+});
+
+test('a swap or reposition on a tick the boss stepped re-adds it instead of sending the step', t => {
+    // Review of #7686: NPC movement runs before the fragment and the fight pass, so the boss can have
+    // stepped this tick. A walk direction left on it went out as a one-tile walk ahead of the
+    // telejump, and clients kept it where it was (in the other realm, 256 tiles away).
+    const { createNpcSyncState, encodeNpcSync } = require('../dist/net/protocol/ClientProtocol');
+    const { PlayerSession } = require('../dist/net/PlayerSession');
+    const direction = dir => PlayerSession.prototype.clientDirection.call(null, dir);
+    const firstEntry = (f, move) => {
+        const boss = f.boss, local = { x:2655, y:6382, level:0 };
+        const view = () => ({ index:9, typeId:boss.getId(), rotation:0, x:boss.getLocation().getX(), y:boss.getLocation().getY(), level:0,
+            walkDirection:direction(boss.getWalkingDirection()), runDirection:direction(boss.getRunningDirection()) });
+        const state = createNpcSyncState();
+        encodeNpcSync(1, local, [view()], state);
+        move();
+        const body = encodeNpcSync(2, local, [view()], state).subarray(3).subarray(11);
+        return { update:(body[1] >> 7) & 1, type:(body[1] >> 5) & 3, at:[boss.getLocation().getX(), boss.getLocation().getY()] };
+    };
+    const step = f => {
+        const from = f.boss.getLocation().clone();
+        f.boss.getMovementQueue().addStep(from.getX(), from.getY() + 1);
+        f.boss.getMovementQueue().process();
+        assert.ok(f.boss.getWalkingDirection().getId() >= 0, 'the boss stepped this tick');
+    };
+    const swap = fixture(); t.mock.method(Math, 'random', () => 0);
+    swap.player.setLocation(new core.Location(2655, 6382, 0));
+    assert.deepEqual(firstEntry(swap, () => { step(swap); swap.fight.setShadow(true); }), { update:1, type:3, at:[2399,6370] },
+        'the swap into the Shadow Realm is a re-add there');
+    const reposition = fixture();
+    reposition.player.setLocation(new core.Location(2655, 6382, 0));
+    step(reposition); reposition.boss.resetUpdating();
+    Specials.start(reposition.fight, 'screech');
+    assert.deepEqual(firstEntry(reposition, () => { step(reposition); Specials.process(reposition.fight); }), { update:1, type:3, at:[2655,6356] },
+        'the screech reposition is a re-add on the row');
+});
+
 test('normal souls occupy twelve fixed cathedral tiles with independently shuffled chant roles', t => {
     const expected = [[2650,6375],[2650,6373],[2648,6373],[2660,6375],[2662,6373],[2648,6366],[2650,6364],[2652,6362],[2662,6362],[2662,6364],[2664,6364],[2664,6371]];
     const assignments = [];
@@ -501,6 +567,34 @@ test('final death cancels queued encounter damage instead of hitting after the k
     f.fight.finish();
     f.apply();
     assert.equal(f.player.getHitpoints(), 99);
+});
+test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm a tick later (rsprox 3281 2759, 1703 16251)', t => {
+    const f = fixture();
+    const scripts = [], sounds = [];
+    const sender = new Proxy({}, { get: (_target, key) => (...args) => {
+        if (key === 'sendClientScript') scripts.push(args);
+        if (key === 'sendSoundEffect') sounds.push(args[0]);
+        return sender;
+    } });
+    f.player.getPacketSender = () => sender;
+    f.fight.setShadow(true);
+    const shadowX = f.player.getLocation().getX();
+    const queued = [];
+    t.mock.method(Common, 'later', (ticks, action) => queued.push([ticks, action]));
+    f.fight.finish();
+    assert.deepEqual(scripts, [], 'no fade on the lethal hit: live fades with the kill count (1703 16244 -> 16251)');
+    const { onDeath } = require('../plugins/bosses/whisperer/Fight.Whisperer');
+    try { onDeath({ npc: f.fight.boss }); } catch { /* the fixture lacks the reward plumbing after the fade */ }
+    assert.deepEqual(scripts[0], [1833, 0, 255, 0, 0, 20]);
+    assert.ok(sounds.includes(3963));
+    assert.equal(f.fight.shadow, true, 'still in the Shadow Realm behind the fade');
+    assert.equal(f.player.getLocation().getX(), shadowX);
+    const [ticks, action] = queued.find(([after]) => after === 1) ?? [];
+    assert.equal(ticks, 1);
+    action();
+    assert.equal(f.fight.shadow, false);
+    assert.equal(f.player.getLocation().getX(), shadowX + Common.data.site.realmOffset);
+    assert.deepEqual(scripts.at(-1), [1833, 0, 0, 0, 255, 20]);
 });
 test('projectile prayer is checked at scheduled impact and correct protection prevents recoil too', t => {
     const f = fixture();
@@ -1832,6 +1926,19 @@ function recordingFixture() {
     f.player.getPacketSender=()=>sender;
     return Object.assign(f,{messages,typed,sounds,graphics,objects,projectiles});
 }
+test('capture 3285: the seeds are sent as centrepiece locs (shape 10) in both realms, the only shape their types draw', () => {
+    const f=fixture(), shapes=[];
+    const sender=new Proxy({}, {get:(_,name)=>(...args)=>{
+        if(name==='sendObject')shapes.push([args[0].getId(),args[0].getType(),args[0].getFace()]);
+        return sender;}});
+    f.player.getPacketSender=()=>sender;
+    startSpecial(f.fight,'seeds');
+    f.fight.setShadow(true);
+    const ids=Common.data.objects;
+    const seeds=shapes.filter(([id])=>[ids.seedReal,ids.seedLight,ids.seedDark].includes(id));
+    assert.ok(seeds.some(([id])=>id===ids.seedReal)&&seeds.some(([id])=>id!==ids.seedReal));
+    assert.deepEqual([...new Set(seeds.map(([,type,face])=>`${type}/${face}`))],['10/0']);
+});
 test('capture 3281: special announcements go with the appearance and the pulse follows at the recorded tick', () => {
     for (const [kind, pulse] of [['seeds',6],['screech',5],['souls',3]]) {
         const f=recordingFixture();

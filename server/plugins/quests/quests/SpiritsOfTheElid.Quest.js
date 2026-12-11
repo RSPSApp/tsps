@@ -1367,6 +1367,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     } else {
       player.sendMessage("You already have full prayer points.");
     }
+    // The diary's and then the league's task lines come straight after the Prayer line (rsprox 1788 t5542).
+    // The Desert Diary's "Pray at the Elidinis statuette in Nardah" needs a prayer to restore (Wiki).
+    if (prayerBefore < skills.getMaxLevel(Skill.PRAYER)) {
+      api.emitCustomEvent("diary:task", { player, diary: "desert", task: "pray-at-the-elidinis-statuette-in-nardah" });
+    }
+    api.emitCustomEvent("spirits-of-the-elid:statuette-prayed", { player });
     // Wiki: Hitpoints restored with a +7 boost (a higher boost is kept), but not on a PvP world (15 May 2014).
     if (!WorldDefinition.hasGlobalWorldTag("pvp")) {
       const boosted = skills.getMaxLevel(Skill.HITPOINTS) + STATUETTE_HITPOINTS_BOOST;
@@ -1374,8 +1380,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       skills.updateSkill(Skill.HITPOINTS);
       sender.sendTypedMessage(ChatType.SPAM, "You feel much healthier after praying in the shrine.");
     }
-    // Wiki: special attack and run energy restored, poison and venom cured. A new special attack restore
-    // replaces any pending one (RestoreSpecialAttackTask).
+    // Wiki: special attack and run energy restored, poison, venom and bleed cured. A new special attack
+    // restore replaces any pending one (RestoreSpecialAttackTask).
     player.setSpecialActivated?.(false);
     player.setRecoveringSpecialAttack?.(false);
     player.setSpecialPercentage(100);
@@ -1385,12 +1391,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     sender.sendRunEnergy();
     player.setPoisonDamage(0);
     player.setVenomed(false);
+    api.emitCustomEvent("combat:clear-bleed", { target: player });
     if (invigorated) sender.sendTypedMessage(ChatType.SPAM, "You feel invigorated.");
-    api.emitCustomEvent("spirits-of-the-elid:statuette-prayed", { player });
-    // The Desert Diary's "Pray at the Elidinis statuette in Nardah" needs a prayer to restore (Wiki).
-    if (prayerBefore < skills.getMaxLevel(Skill.PRAYER)) {
-      api.emitCustomEvent("diary:task", { player, diary: "desert", task: "pray-at-the-elidinis-statuette-in-nardah" });
-    }
   }
 
   // ==========================================================================

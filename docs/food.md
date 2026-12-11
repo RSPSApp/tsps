@@ -45,6 +45,15 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
   say "You eat a baked potato with tuna and sweetcorn." (recs 1001400-1001646, rev 241), "... with
   chilli con carne." (recs 1000381, 1000402) and "... with mushroom and onion." (recs 1863,
   1000233, 1000241), each followed by "It heals some health.".
+- **Wiki eat lines (no recording eats these):** the monkey bar, monkey nuts and banana stew send
+  "You eat the monkey bar." (".. monkey nuts.", ".. banana stew.") as a game message that the
+  game filter doesn't hide, and the same line whether or not it heals, with no heal line (Wiki:
+  Monkey bar, Monkey nuts, Banana stew). The red banana ("You eat the red banana. It's tastier than
+  your average banana."), Tchiki monkey nuts ("You eat the Tchiki monkey nuts. They taste nutty.")
+  and stuffed snake ("You eat the stuffed snake—it's quite a meal! It tastes like chicken.") have
+  their own eat lines. The Ugthanki kebab makes the player say "Yum!" "if any hitpoints were
+  restored when eaten"; the bad kebab (id 1883, same cache name) has its own row without it.
+  Papaya fruit restores 5% run energy (Wiki: Ugthanki kebab, Ugthanki kebab (bad), Papaya fruit).
 - **Refusals:** "You cannot eat here." where a plugin bars food (`onCanEat`), "You're currently
   stunned!", the blighted foods (any item the cache names "Blighted ...") where blighted items are not
   allowed ("The blighted manta ray can be eaten only in the Wilderness."; the rule is
@@ -116,6 +125,7 @@ separate audits; this correction does not establish complete food/potion parity.
 | `fullHealthMessage` | The line sent in place of the heal line when the bite heals nothing (cooked mystery meat). |
 | `messageType` | `"game"`: the eat line and the lines after it are game messages, not spam (the Araxyte venom sac; the Bottle of wine, rec 20261111T225402-5ab63b4 tick 26). |
 | `say` | A line the player says overhead as they eat it, on the same tick as the (spam) eat line (the cup of tea). |
+| `sayWhenHealed` | `true`: say `say` only when the bite restored Hitpoints (the Ugthanki kebab's "Yum!"). |
 | `countsEaten` | `false`: eating it leaves the `tracking_food_eaten` varp alone (the Halloween 2020 candies). |
 | `refuse` | The item can't be eaten; this is the message. |
 

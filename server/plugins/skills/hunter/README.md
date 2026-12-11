@@ -20,6 +20,10 @@ nets, rumours, pursuit charges) is persisted and restored on login.
   the matching creature), smoke from a lit/bruma torch or auto-applied anti-odour salt (2%).
   Ownership, per-kind trap limits (extra in the Wilderness), expiry/collapse and preflighted
   inventory transactions are enforced centrally.
+  Investigate on a laid trap sends a bait line and a scent line: "This trap has been set without
+  any bait." then "This trap hasn't been smoked." (box and net traps, rsprox captures rec 1108,
+  local 1000275/1000405/1000412, rev 227/237, Leagues V/VI worlds only) or "Your scent lingers around this trap." (deadfall,
+  local 1002597/1002600, rev 242). The lines for a baited or smoked trap are not recorded (ours).
 - **Tracking** (`Tracking.Hunter.js`): five pursuit species, noose wand catches, ring of pursuit with
   10 persisted charges, trail varbits sent to the client.
 - **Catching** (`Catching.Hunter.js`, `LuckyLoot.Hunter.js`): falconry, four butterflies, sunlight/moonlight

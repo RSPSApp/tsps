@@ -339,13 +339,36 @@ function applyZamorakBrew(player, hpDamage = (hp) => Math.floor(hp * 0.12)) {
   getSkillManager(player).increaseCurrentLevel(Skill.PRAYER, prayerBoost, maxPrayer);
 }
 
+/**
+ * Guthix rest (Wiki): heals 5, up to 5 above base only from full health; 5% run energy; poison -1.
+ * Returns what the dose did, for its drink lines (guthixRestLines).
+ */
 function applyGuthixRest(player) {
   const current = getCurrentLevel(player, Skill.HITPOINTS);
   const base = getMaxLevel(player, Skill.HITPOINTS);
   const extraCap = current >= base ? 5 : 0;
-  if (current < base + extraCap) heal(player, 5, extraCap);
+  const atMaximum = current >= base + extraCap;
+  if (!atMaximum) heal(player, 5, extraCap);
+  const energyRestored = player.getRunEnergy() < 100;
   restoreRunEnergy(player, 5);
   curePoison(player, 1);
+  return { atMaximum, energyRestored };
+}
+
+/**
+ * rsprox captures: local 1002634 (rev 243) ticks 8753-8759 drinks a (3), (2) and (1) at base 69 Hitpoints:
+ * at 98.75% run energy and below the boost, "You drink the herbal tea.", "The potion restores some energy.",
+ * "The tea boosts your hitpoints." (Hitpoints 74); then twice at 74 and 100% energy, the drink line and
+ * "Your hitpoints are already boosted to maximum.". rsprox.net 1858 (rev 227) drinks a (3) at 99/99 and full
+ * energy: the drink and boost lines only. All spam, with no doses-left or finished line and no
+ * tracking_potions_sipped; the last cup leaves the empty cup. Ours: the boost line for a heal below base
+ * Hitpoints (no recording drinks one there).
+ */
+function guthixRestLines(itemId, outcome) {
+  const lines = ["You drink the herbal tea."];
+  if (outcome?.energyRestored) lines.push("The potion restores some energy.");
+  lines.push(outcome?.atMaximum ? "Your hitpoints are already boosted to maximum." : "The tea boosts your hitpoints.");
+  return lines;
 }
 
 /** Prayer restore that may over-heal by up to `overPercent` above base (ancient/forgotten brew). */
@@ -859,7 +882,7 @@ function registerPotion(definition) {
     eatingDelay: definition.eatingDelay !== false,
     // false: the chugging barrel won't store it (Wiki: Chugging barrel refuses hunter mixes).
     chuggable: definition.chuggable !== false,
-    // Drinks with their own animation and messages: { animation, messages(itemId) } in place of
+    // Drinks with their own animation and messages: { animation, messages(itemId, outcome) } in place of
     // the potion swig and "You have finished your potion.".
     drink: definition.drink ?? null,
     // Whether a dose counts towards tracking_potions_sipped: not for the drinks (registerDrink) or
@@ -1528,6 +1551,9 @@ registerPotion({
   chains: [doseChain("GUTHIX_REST_4_", "GUTHIX_REST_3_", "GUTHIX_REST_2_", "GUTHIX_REST_1_")],
   emptyItemId: Items.EMPTY_CUP,
   requiresFoodPermission: true,
+  // Not a tracking_potions_sipped dose (local 1002634, rec 1858: no varp on any drink).
+  sipped: false,
+  drink: { messages: guthixRestLines },
   effect: applyGuthixRest,
 });
 
@@ -2290,10 +2316,11 @@ function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
   if (!entry.potion.drink?.messages) countSip(player, itemId);
   // "potions:drinking": the dose is going ahead (every refusal is behind it); its effect follows, then "potions:drunk".
   pluginApi.emitCustomEvent("potions:drinking", { player, itemId, name: entry.potion.name });
-  entry.potion.effect(player);
+  // An effect may return what the dose did, for drink lines that depend on it (Guthix rest's).
+  const outcome = entry.potion.effect(player);
 
   if (entry.potion.drink?.messages) {
-    const messages = entry.potion.drink.messages(itemId);
+    const messages = entry.potion.drink.messages(itemId, outcome);
     messages.forEach((message, index) => {
       if (message?.game === true) player.sendMessage(message.text);
       else spam(String(message?.text ?? message));

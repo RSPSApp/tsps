@@ -18,8 +18,10 @@ const { ObjectManager } = require('../dist/game/entity/impl/object/ObjectManager
 const WORLD_INSTALLER_QUESTS = [
   'AKingdomDivided', 'BeneathCursedSands', 'CurseOfArrav', 'DeathToTheDorgeshuun',
   'DesertTreasureI', 'EnakhrasLament', 'GrimTales',
-  'Pandemonium', 'PryingTimes', 'SwanSong',
+  'Pandemonium', 'SwanSong',
 ];
+// PryingTimes installs no world object since #7518: its grog crate is sea charting's drink crate (59283, placed by
+// DrinkCrate.Charting.js, rsprox 3455) and Steve's crate is the cache map's own multiloc.
 // SecretsOfTheNorth installs no world object: its scenery is the cache map's own multilocs on varbit sotn, and its
 // dungeon's extra locs are placed in each visit's copy of the map.
 // WhatLiesBelow installs no world object since 475e73669: its Tunnel of Chaos statue is the cache map's own (the
@@ -77,6 +79,13 @@ for (const quest of WORLD_INSTALLER_QUESTS) {
     assert.equal(countRegistrations(startup), 0, `${quest} installed its world objects twice`);
   });
 }
+
+test('PryingTimes places no crate over sea charting\'s Pry-open drink crate (#7518)', () => {
+  const { api, hooks } = capturingApi();
+  assert.equal(countRegistrations(() => require('../plugins/quests/quests/PryingTimes.Quest')(api)), 0);
+  assert.equal(hooks.onServerStartup?.length ?? 0, 0, 'no startup hook places the old Open crate (58405)');
+  assert.equal(hooks.onBeforeObjectInteraction?.length, 1, 'the quest answers the drink crate before charting does');
+});
 
 test('EyesOfGlouphrie uses the cache map machine and exchanger instead of startup objects', () => {
   const { api, hooks } = capturingApi();

@@ -634,7 +634,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         profiler.endPhase();
 
         // Stream boundaries may move while maps load. Keep the fog range stable.
-        const hd = host.osrsClient.clientPlugins.hdSettings();
+        const hd = host.osrsClient.clientPlugins.hdSettings?.();
         const [playerX, playerZ] = host.playerPosUni;
         const scriptedSky = host.skyboxModel >= 0 && !!hd && !shouldReplaceHdScriptedSky(hd,
             resolveHdSkyArea(host, playerX, playerZ, environmentViewPlane(host), hd));

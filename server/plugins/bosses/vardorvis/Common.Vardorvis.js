@@ -114,18 +114,28 @@ function styleMethod(style) {
 }
 
 /**
- * A styled hit from the boss landing `delay` ticks from now, rolled like any NPC attack. The
- * protection prayer of its style leaves `prayerShare` of the damage; `accurate` skips the roll.
+ * A styled hit from the boss landing `delay` ticks from now, rolled like any NPC attack; `accurate`
+ * skips the roll. With `prayerShare`, the protection prayer of its style lets that share through,
+ * read as every NPC attack's is, in the player's turn on the attack's tick after their clicks
+ * (CombatFactory.applyProtectionPrayer), so a flick on that tick counts; without it, no prayer
+ * helps. `onApplied(amount, prayed)` hears what landed and whether that prayer was up.
  */
-function strike(npc, player, style, maxHit, delay, { prayer = null, prayerShare = 1, accurate = false, onApplied = null } = {}) {
+function strike(npc, player, style, maxHit, delay, { prayerShare = null, accurate = false, onApplied = null } = {}) {
   const { PendingHit, CombatFactory, World } = core;
   const hit = new PendingHit(npc, player, styleMethod(style), { delay, rollAccuracy: !accurate });
-  CombatFactory.applyStyleDamage(hit, Math.max(0, Math.floor(maxHit)), { bypassProtectionPrayer: true });
-  if (prayer && protectedFrom(player, prayer)) {
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * prayerShare));
-    hit.updateTotalDamage();
+  const prayable = prayerShare != null;
+  CombatFactory.applyStyleDamage(hit, Math.max(0, Math.floor(maxHit)), { bypassProtectionPrayer: !prayable });
+  let prayed = false;
+  if (prayable) {
+    hit.setProtectionShare(prayerShare);
+    // The engine reads the prayer and marks the hit in the same step: note what it saw.
+    const mark = hit.markImpactProtectionApplied.bind(hit);
+    hit.markImpactProtectionApplied = () => {
+      prayed = core.PrayerHandler.isProtecting(player, hit.getProtectionType());
+      mark();
+    };
   }
-  if (onApplied) for (const part of hit.getHits()) part.onApplied(onApplied);
+  if (onApplied) for (const part of hit.getHits()) part.onApplied((amount) => onApplied(amount, prayed));
   player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle() + Math.max(0, delay));
   return hit;
 }

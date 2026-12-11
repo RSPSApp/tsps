@@ -22,10 +22,12 @@
  * replays the wiki's "making-a-key-talking-to-thurgo" variant itself; every other time
  * it falls through, so his Knight's Sword/standard dialogue is never stolen.
  *
- * Objects missing from this world's maps are placed at their quest-helper tiles on the
- * first login (the PorcineOfInterest pattern): the floating grog crate north-west of The
- * Pandemonium (3013,2998) and Steve's locked crate behind the bar (3048,2965). The two
- * ledger tables are placed by the Pandemonium quest plugin at their captured tiles.
+ * The floating grog crate north-west of The Pandemonium (3013,2998) is sea charting's
+ * drink crate (59283 "Pry-open", placed by DrinkCrate.Charting.js), as live sends it
+ * (rsprox 3455). From the key test (stage 25) until the quest is complete this plugin
+ * answers its Pry-open first; otherwise charting does. Steve's locked crate behind the
+ * bar (3048,2965) is the cache's multiloc. The two ledger tables are placed by the
+ * Pandemonium quest plugin at their captured tiles.
  * Steve Beanie (14968) is owner-spawned at (3050,2966).
  *
  * Rewards (OSRS Wiki): 1 Quest point, 1,000 Smithing XP, 800 Sailing XP, 25 sawmill
@@ -37,9 +39,8 @@
  * Port Sarim and The Pandemonium take and deposit its crate.
  *
  * Gaps/approximations:
- * - The floating crate sits on the north-west shore so it is reachable on foot; "on
- *   deck" is standing near it, as a boat cannot be boarded there (no Sailing API in
- *   api.core either, so `Sailing.instanceAboard` is out of reach).
+ * - Before the key test (stage 25) the grog crate answers as any locked drink crate
+ *   does (charting's refusal); the Wiki and the captures have nothing for that state.
  * - The drink confirmation is wrapped in an "unavailable" wiki marker in the dump; the
  *   plugin expands that marker before replaying the variant, because the shared runtime
  *   would close the chat on it.
@@ -50,14 +51,11 @@ module.exports = function registerPryingTimesQuest(api) {
   const {
     Equipment,
     DialogueChainBuilder,
-    GameObject,
     Item,
     ItemStatementDialogue,
     ItemIdentifiers,
-    Location,
     NpcIdentifiers,
     ObjectIdentifiers,
-    ObjectManager,
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts, startTranscript } = require("../QuestRuntime");
@@ -88,13 +86,14 @@ module.exports = function registerPryingTimesQuest(api) {
   // Objects (cache ids; ObjectIdentifiers comments).
   const PORT_SARIM_LEDGER_ID = ObjectIdentifiers.LEDGER_TABLE_2; // 60320 Take-cargo
   const PANDEMONIUM_LEDGER_ID = ObjectIdentifiers.LEDGER_TABLE_3; // 60321 Deposit-cargo
-  const GROG_CRATE_ID = ObjectIdentifiers.SEALED_CRATE; // 58405 Open
+  const GROG_CRATE_ID = ObjectIdentifiers.SEALED_CRATE_2; // 59283 Pry-open, sea charting's drink crate
+  const STEVE_SEALED_CRATE_ID = ObjectIdentifiers.SEALED_CRATE; // 58405 Open
   const CROWBAR_CRATE_ID = ObjectIdentifiers.CRATE_OF_CROWBARS; // 58406 Take-from
   const STEVE_CRATE_MULTILOC_ID = 58403; // pry_crate_multi, transformed by VARBIT_STAGE
   const STEVE_CRATE_RESOLVED_IDS = new Set([
     STEVE_CRATE_MULTILOC_ID,
     ObjectIdentifiers.SACKS_26, // 58404, quest stages 0-15
-    GROG_CRATE_ID, // 58405, quest stages 20-30
+    STEVE_SEALED_CRATE_ID, // 58405, quest stages 20-30
     CROWBAR_CRATE_ID, // 58406, quest stage 35
   ]);
 
@@ -164,6 +163,8 @@ module.exports = function registerPryingTimesQuest(api) {
   const ACCEPTED_AGAIN_MESSAGE_ID = "g6tGbJ";
   const THURGO_CROWBAR_ACTION_ID = "e2Ow6O";
   const GROG_TAKE_STOUT_MESSAGE_ID = "Gyue8X";
+  const GROG_NO_SPACE_MESSAGE_ID = "e8ZLus";
+  const GROG_HAS_STOUT_MESSAGE_ID = "XoCD16";
   const GROG_DRINK_MESSAGE_ID = "jR3WLF";
   const GROG_TROLL_MESSAGE_ID = "0OeEX0";
   const GROG_CHARTED_MESSAGE_ID = "IygfmJ";
@@ -178,13 +179,14 @@ module.exports = function registerPryingTimesQuest(api) {
   const ABOUT_CRATE_OPTION = "About that crate...";
   const THURGO_SPECIAL_KEY_OPTION = "I need some help with a 'special key'.";
 
-  // Quest-only scenery tiles (quest-helper positions; objects absent from the maps).
+  // The grog crate's tile (charting.json drink_crate_prying_times; rsprox 3455) and Steve's crate.
   const GROG_CRATE_TILE = { x: 3013, y: 2998 };
   const STEVE_CRATE_TILE = { x: 3048, y: 2965 };
   const STEVE_SPAWN = { x: 3050, y: 2966 };
   const GROG_CRATE_DECK_RANGE = 12; // the deck can use a main-world loc within 12 tiles
   const FINE_UNITS_PER_TILE = 128; // Boat.fineX/fineY are 128ths of a world tile
   const VARBIT_BOARDED_BOAT = 19136;
+  const SOUND_PRY = 67; // rsprox 3455: with the stout, as at every drink crate
 
   const STEVE_LOG_ATTRIBUTE = "prying-times:steve-log";
   const DELIVERY_ASSIGNED_ATTRIBUTE = "prying-times:delivery-assigned";
@@ -196,7 +198,6 @@ module.exports = function registerPryingTimesQuest(api) {
 
   let quest;
   let transcriptPage;
-  let questObjectsInstalled = false;
   const steveByPlayer = new WeakMap();
   const drinkTrollByPlayer = new WeakMap();
 
@@ -482,7 +483,14 @@ module.exports = function registerPryingTimesQuest(api) {
       case GROG_TAKE_STOUT_MESSAGE_ID:
         if (!held(player, STOUT_ITEM_ID) && freeSlots(player) >= 1) {
           player.getInventory().adds(STOUT_ITEM_ID, 1);
+          player.getPacketSender().sendSoundEffect(SOUND_PRY, 1, 0);
         }
+        // rsprox 3455: the crate's lines are shown beside the stout.
+        event.box = { items: [STOUT_ITEM_ID] };
+        return;
+      case GROG_NO_SPACE_MESSAGE_ID:
+      case GROG_HAS_STOUT_MESSAGE_ID:
+        event.box = { items: [STOUT_ITEM_ID] };
         return;
       case GROG_DRINK_MESSAGE_ID:
         if (held(player, STOUT_ITEM_ID)) player.getInventory().deleteNumber(STOUT_ITEM_ID, 1);
@@ -526,23 +534,27 @@ module.exports = function registerPryingTimesQuest(api) {
   // Objects
   // ==========================================================================
 
-  function registerQuestObject(objectId, tile) {
-    const object = new GameObject(objectId, new Location(tile.x, tile.y, 0), 10, 0, null);
-    ObjectManager.register(object, true);
-    return object;
+  /** The grog crate is the quest's from the key test until completion; charting's otherwise. */
+  function questOwnsGrogCrate(player) {
+    return quest.getStage(player) >= STAGE_TEST_KEY && !quest.isComplete(player);
   }
 
-  function installQuestObjects() {
-    if (questObjectsInstalled) return;
-    questObjectsInstalled = true;
-    registerQuestObject(GROG_CRATE_ID, GROG_CRATE_TILE);
-    // Steve's cache multiloc is already placed here; leave it to resolve per player.
+  /**
+   * Runs before every generic object hook, so sea charting's Pry-open (which keeps a crate
+   * shut until Prying Times is complete) never answers the quest's grog crate first.
+   */
+  function grogCrateFirst(event) {
+    if (event.objectId !== GROG_CRATE_ID || event.clickType !== 1) return;
+    if (event.location?.x !== GROG_CRATE_TILE.x || event.location?.y !== GROG_CRATE_TILE.y) return;
+    if (!questOwnsGrogCrate(event.player)) return;
+    openGrogCrate(event);
   }
 
   function openGrogCrate(event) {
     const { player } = event;
     event.handled = true;
-    if (quest.getStage(player) < STAGE_TEST_KEY || quest.isComplete(player)) return;
+    // rsprox 3455: Pry-open lets go of the helm, as at every drink crate.
+    api.emitCustomEvent("sailing:leave-helm", { player, left: false });
     if (!nearGrogCrate(player)) {
       player.sendMessage("You need to be on your boat at the crate to reach it.");
       return;
@@ -614,9 +626,6 @@ module.exports = function registerPryingTimesQuest(api) {
             }
           }));
         }
-        return;
-      case GROG_CRATE_ID:
-        openGrogCrate(event);
         return;
       default:
     }
@@ -792,7 +801,6 @@ module.exports = function registerPryingTimesQuest(api) {
   function handleLogin({ player }) {
     migrateStage(player);
     refreshQuestList(player);
-    installQuestObjects();
     ensureSteve(player);
     const isComplete = quest.isComplete(player);
     player.getPacketSender().sendVarbit(VARBIT_REWARD, isComplete ? 1 : 0);
@@ -963,10 +971,10 @@ module.exports = function registerPryingTimesQuest(api) {
   });
   api.onItemAction("Crowbar", { Inspect: inspectCrowbar });
   api.onItemAction("Bottle of fish bladder stout", { Drink: drinkStout });
+  api.onBeforeObjectInteraction(grogCrateFirst);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("sailing:left", handleSailingLeft);
-  api.onServerStartup(installQuestObjects);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

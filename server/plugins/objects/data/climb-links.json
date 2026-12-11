@@ -104,6 +104,13 @@
       "down": { "id": 54525, "x": 1693, "y": 3230, "z": 0 },
       "landing": { "x": 1692, "y": 3230, "z": 0 },
       "downLanding": { "x": 1693, "y": 9633, "z": 2 }
+    },
+    {
+      "name": "Tutorial Island rat-pen ladder between the combat cave and the bank (cache osrs-242_2026-11-03 places the Climb-up ladder 9727 at 3111,9531 and the Climb-down one 9728 at 3111,3126, so the generic 6400-tile underground offset points at 3111,3131, five tiles past the surface ladder. Landings: up on 3111,3125, south of the ladder, as teleported to in rev 242 recording 1002546 and rev 241 recordings 1001416/1002400; down on 3111,9530, the cave tile beside the ladder where the climber stands (unrecorded). Both verified walkable in game)",
+      "up": { "id": 9727, "x": 3111, "y": 9531, "z": 0 },
+      "down": { "id": 9728, "x": 3111, "y": 3126, "z": 0 },
+      "landing": { "x": 3111, "y": 3125, "z": 0 },
+      "downLanding": { "x": 3111, "y": 9530, "z": 0 }
     }
   ],
   "messages": {

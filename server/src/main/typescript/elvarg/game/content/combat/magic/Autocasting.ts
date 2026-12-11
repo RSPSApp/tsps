@@ -22,6 +22,12 @@ export class Autocasting {
     private static readonly COM_MODE_VARP = 43;
     private static readonly COM_MODE_AUTOCAST = 4;
     /**
+     * Which autocast button opened the selector: the shield one (593:23) casts defensively, the plain one (593:28)
+     * doesn't. The pick reads this rather than the weapon's fight style, because an equipment change in between
+     * rewrites that style to the setting's own variant (WeaponInterfaceManager.assign).
+     */
+    public static readonly SELECTOR_DEFENSIVE_ATTRIBUTE = "combat:autocast-selector-defensive";
+    /**
      * Varp autocast_spell_obj holds the autocast spell's obj (enum_1986: autocast_spell index -> spell obj), -1 with
      * none (rsprox_transcripts/231/00390.txt: -1 at login, 3321 (75_fire_wave) with autocast_spell 16, back to -1).
      */
@@ -195,7 +201,16 @@ export class Autocasting {
         // Only a slot the open list places, from the player's own book, can be chosen (a modified client can send any).
         if (spell && (spell.getSpellbook() !== player.getSpellbook()
             || !this.selectorSlots(this.selectorList(player.getSpellbook(), weaponId)).has(slot))) spell = null;
-        if (spell) this.setAutocast(player, spell);
+        if (spell) {
+            // The button that opened the selector is the variant the player is choosing, not whatever style the
+            // weapon has now: an equipment change in between rewrites it to the setting's own variant.
+            const defensive = player.getAttribute(Autocasting.SELECTOR_DEFENSIVE_ATTRIBUTE) === true;
+            player.getCombat().setAutocastDefensive(defensive);
+            this.setAutocast(player, spell);
+            // Only a spell that is active on a staff has a casting style to set. A pick that lands after the staff
+            // left casts nothing and sends no com_mode, so it leaves the weapon on the style its tab shows.
+            if (this.isActive(player)) player.setFightType(this.selectorFightType(player, defensive));
+        }
         this.openCombatInterface(player);
         return true;
     }
@@ -220,6 +235,8 @@ export class Autocasting {
             return true;
         }
 
+        // The pick reads the button, not the style set below: an equip between the two rewrites the style.
+        player.setAttribute(Autocasting.SELECTOR_DEFENSIVE_ATTRIBUTE, defensive);
         const fightType = this.selectorFightType(player, defensive);
         player.setFightType(fightType);
         player.getPacketSender()
@@ -277,6 +294,14 @@ export class Autocasting {
             ?? (defensive ? FightType.STAFF_FOCUS : FightType.STAFF_POUND);
     }
 
+    /**
+     * The style the wielded weapon casts with: the autocast's own variant, so a staff that comes back keeps
+     * casting defensively (and paying Defence XP) instead of falling back to its melee style.
+     */
+    public static castingFightType(player: Player): FightType {
+        return this.selectorFightType(player, player.getCombat().isAutocastDefensive());
+    }
+
     private static openCombatInterface(player: Player): void {
         player.getPacketSender().sendTabInterface(0, this.COMBAT_INTERFACE);
     }
@@ -306,6 +331,7 @@ export class Autocasting {
      */
     public static clearForStyle(player: Player): void {
         if (player.getCombat().getAutocastSpell() == null) return;
+        // Combat.setAutocastSpell takes the variant with the spell.
         player.getCombat().setAutocastSpell(null);
         this.refreshIndicators(player);
     }
@@ -325,7 +351,7 @@ export class Autocasting {
 
     public static refreshIndicators(player: Player): void {
         const spell = player.getEquipment().hasStaffEquipped() ? player.getCombat().getAutocastSpell() : null;
-        const defensive = player.getFightType()?.getStyle?.() === FightStyle.DEFENSIVE;
+        const defensive = player.getCombat().isAutocastDefensive();
         const index = spell == null ? 0 : this.resolveAutocastIndex(spell);
         player.getPacketSender()
             .sendVarbit(275, spell == null ? 0 : 1)

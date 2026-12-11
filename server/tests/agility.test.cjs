@@ -1130,6 +1130,41 @@ test("the Catherby rocks grapple needs 35 Strength (Wiki: 32 Agility, 35 Strengt
   assert.ok(!strong.state.messages.some((m) => /Strength level/.test(m)), "35 Strength is enough");
 });
 
+test("Rocks (Catherby hilltop) climb both ways at 68 Agility, as local capture 1002301 (rev 243)", () => {
+  const random = Math.random;
+  Math.random = () => 0.5;
+  try {
+    for (const [objectId, at, start, landing] of [
+      [62423, [2867, 3428, 0], [2866, 3428, 0], [2869, 3428, 0]],
+      [62424, [2868, 3428, 0], [2869, 3428, 0], [2866, 3428, 0]],
+    ]) {
+      const short = createPlayer(...start, 67);
+      operate(short, objectId, at);
+      assert.deepEqual(tileOf(short), start, `object ${objectId}: refused at 67 Agility`);
+
+      const player = createPlayer(...start, 68);
+      operate(player, objectId, at);
+      assert.deepEqual(tileOf(player), landing, `object ${objectId} from ${start}`);
+      assert.equal(player.state.blocked, false);
+      assert.ok(player.state.animations.includes(ShortcutAnim.CLIMB_LOOP), `object ${objectId}: human_climbing_loop`);
+      assert.equal(player.state.animations.at(-1), 65535, `object ${objectId}: the animation reset as it ends`);
+      assert.deepEqual(player.state.soundDetails, [[2454, 5, 5]], `object ${objectId}: climbing_loop x5 delay 5`);
+      assert.deepEqual(player.state.varbitLog.filter(([id]) => id === 12393), [[12393, 1], [12393, 0]], `object ${objectId}: BUSY on, then off`);
+      assert.deepEqual(player.state.messages ?? [], [], `object ${objectId}: no message`);
+      assert.equal(player.state.xp, 0, `object ${objectId}: no XP`);
+    }
+  } finally {
+    Math.random = random;
+  }
+});
+
+test("the Catherby grapple rocks (17042) no longer climb barehanded: that is the hilltop rocks beside them", () => {
+  const climber = createPlayer(2869, 3428, 0, 99);
+  operate(climber, 17042, [2869, 3429, 0]);
+  assert.deepEqual(tileOf(climber), [2869, 3428, 0]);
+  assert.ok(climber.state.messages.includes("You need a crossbow equipped to do that."), climber.state.messages.join(" | "));
+});
+
 test("the Strong Tree crosses barehanded at 78 Agility, with no grapple fired (Wiki: Shortcuts)", () => {
   const tree = [2873, 3134, 0];
   const fires = (player) => player.state.animations.includes(4455); // ShortcutAnim.FIRE_GRAPPLE
@@ -2668,6 +2703,33 @@ test("Troll Country rocks match captured message and animation timing (rsprox 3,
   assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(RESET)), [3], "the delayed sequence is reset after the captured move");
   assert.deepEqual(ticksWith(ticks, (entry) => entry.moved), [0], "the captured teleport lands on the click tick");
   assert.deepEqual(tileOf(player), [2909, 3686, 0]);
+});
+
+test("Catacombs of Kourend cracks: the captured line, BUSY and pipe squeeze, out a tick later (rsprox local 1000456, 1001988, 1002223)", () => {
+  for (const [crack, start, end, level] of [
+    [[1706, 10077, 0], [1706, 10078, 0], [1716, 10056, 0], 34],
+    [[1716, 10057, 0], [1716, 10056, 0], [1706, 10078, 0], 34],
+    [[1648, 10008, 0], [1648, 10009, 0], [1646, 10000, 0], 17],
+    [[1646, 10001, 0], [1646, 10000, 0], [1648, 10009, 0], 17],
+  ]) {
+    const player = createPlayer(...start, level);
+    const ticks = timeline(player, 28892, crack);
+    assert.deepEqual(tileOf(player), end, `from ${start}`);
+    assert.deepEqual(ticks[0].messages, ["You squeeze through the narrow tunnel."]);
+    assert.deepEqual(player.state.spam, ["You squeeze through the narrow tunnel."], "a spam line");
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(746)), [0], "human_pipesqueeze on the first tick");
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(748)), [1], "human_pipeunsqueeze with the teleport");
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.moved), [1]);
+    assert.equal(ticks.length - 1, 2, "BUSY clears the tick after the teleport");
+    assert.ok(!ticks.some((entry) => entry.animations.includes(65535)), "no reset cuts the unsqueeze short");
+    assert.deepEqual(player.state.varbitLog.filter(([id]) => id === 12393).map(([, value]) => value), [1, 0]);
+    assert.equal(player.state.xp, 0, "no XP");
+    assert.equal(player.state.blocked, false);
+  }
+  const novice = createPlayer(1706, 10078, 0, 33);
+  timeline(novice, 28892, [1706, 10077, 0]);
+  assert.deepEqual(tileOf(novice), [1706, 10078, 0], "34 Agility for the north crack (Wiki)");
+  assert.deepEqual(novice.state.spam, []);
 });
 
 test("Coal Trucks log: captured feedback and five-tick crossing in both directions", () => {

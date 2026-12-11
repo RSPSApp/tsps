@@ -2409,48 +2409,68 @@
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1706,10077,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 34,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1716,10056,0]}
+        {"tele":[1716,10056,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1716,10057,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 34,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1706,10078,0]}
+        {"tele":[1706,10078,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1648,10008,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 17,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1646,10000,0]}
+        {"tele":[1646,10000,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1646,10001,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 17,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1648,10009,0]}
+        {"tele":[1648,10009,0]},
+        {"wait":1}
       ]
     },
     {
@@ -2839,13 +2859,6 @@
             {"slot":"weapon","name":"crossbow","message":"You need a crossbow equipped to do that."},
             {"slot":"ammunition","ids":[9419],"message":"You need a mithril grapple tipped bolt with a rope to do that."}
           ]
-        },
-        {
-          "skills": {"agility":68},
-          "cross": [
-            {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60],"ticks":2},
-            {"anim":-1}
-          ]
         }
       ],
       "between": {
@@ -2857,6 +2870,23 @@
           {"wait":6},
           {"anim":-1},
           {"tele":"to"}
+        ]
+      }
+    },
+    {
+      "name": "Rocks (Catherby hilltop)",
+      "object": [62423,62424],
+      "at": [[2867,3428,0],[2868,3428,0]],
+      "level": 68,
+      "busy": true,
+      "note": "The barehanded climb beside the grapple rocks (17042), on its own rocks since the 12 August 2026 update. Local capture 1002301 (rev 243) tick 1399: Climb on 62423 from 2866,3428 - BUSY on, exactmove 2866->2869 over 60 cycles facing east, human_climbing_loop, climbing_loop x5 delay 5; BUSY off and the animation reset 3 ticks later; no message, no XP (Wiki: Rocks (Catherby), 0 XP)",
+      "unverified": "the 62424 direction (west) is uncaptured; it mirrors 62423's capture",
+      "between": {
+        "ends": [[2866,3428,0],[2869,3428,0]],
+        "cross": [
+          {"sound":2454,"loops":5,"delay":5},
+          {"move":"to","anim":"CLIMB_LOOP","speed":[0,60],"ticks":3},
+          {"anim":-1}
         ]
       }
     },

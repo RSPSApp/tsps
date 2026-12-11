@@ -471,7 +471,7 @@ export function resolveEffectiveRenderDistanceTiles(host: WebGLOsrsRendererHost,
         }
 
         const gpu = host.osrsClient.clientPlugins.gpuSettings();
-        const hd = host.osrsClient.clientPlugins.hdSettings();
+        const hd = host.osrsClient.clientPlugins.hdSettings?.();
         const base = clamp((hd?.drawDistance ?? gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0,
             25, host.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
         if ((host.effectiveRenderDistanceFrame | 0) === (frameId | 0)) {

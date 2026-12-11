@@ -1,8 +1,9 @@
 /**
- * Flask of Fervour (https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Relics), Demonic Pacts'
+ * Flask of Fervour (https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Relics?oldid=15300249), Demonic Pacts'
  * tier 8 relic. The flask (from the cache's relic struct), Activated: hitpoints, prayer and special
- * attack energy to full and poison cured (237/01164 clears the poison varp), with the recording's
- * line, animation, graphic and sound; for the next 2.4 seconds (four ticks) every hit on the
+ * attack energy to full, poison cured (237/01164 clears the poison varp) and venom and bleed too (Wiki:
+ * Demonic Pacts League, 6 May 2026: "Status effects such as bleed, poison and venom will now get cleared."; 238/04190 stops
+ * a bleed), with the recording's line, animation, graphic and sound; for the next 2.4 seconds (four ticks) every hit on the
  * player is 0 (`combat:damage-apply`), and three explosions (1, 3 and 5 ticks after, 237/01158)
  * each deal 60% of the base Prayer level as a typeless hit to every attackable NPC within three
  * tiles, spared the NPCs the Wiki says take no damage (Yama, the Moons of Peril, the Fragment of Seren, the Nightmare's Sleepwalkers, Parasites and Husks), and 30% of it to every player there the area lets the owner fight (PvP),
@@ -152,6 +153,8 @@ function activate(event) {
   skills.setCurrentLevel(Skill.PRAYER, Math.max(skills.getCurrentLevel(Skill.PRAYER), skills.getMaxLevel(Skill.PRAYER)), true);
   Common.restoreSpecial(player, 100);
   player.setPoisonDamage?.(0);
+  player.setVenomed?.(false);
+  api.emitCustomEvent("combat:clear-bleed", { target: player });
   player.performAnimation(new Animation(core.CacheDefinitions.getSeqId(effect.animation)));
   player.performGraphic(new Graphic(core.CacheDefinitions.getSpotanimId(effect.graphic)));
   player.getPacketSender().sendSound(effect.sound, 1, 0);

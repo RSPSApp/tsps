@@ -728,6 +728,30 @@ test('the reward tables follow the Wiki module', () => {
   assert.equal(Rewards.pyromancerPiece(player), I.PYROMANCER_HOOD);
 });
 
+test('the fourth-torch check counts torches in the magic wardrobe and off-hand ones (Wiki: Bruma torch)', (t) => {
+  const Retrieval = require('../plugins/skills/construction/Retrieval.Construction');
+  const { HOUSE_ATTRIBUTE } = require('../plugins/skills/construction/StorageState.Construction');
+  const handlers = (hooks.custom['construction:costume-retrieve'] ??= []);
+  const handler = Retrieval.retrieve.bind(null, { core: PluginManager.getCoreApi() });
+  handlers.push(handler);
+  t.after(() => handlers.splice(handlers.indexOf(handler), 1));
+  // Phoenix, axe, tome and gloves miss; the torch hits; then 2-3 torstol seeds.
+  const torchRoll = () => { const rolls = [0.5, 0.5, 0.5, 0.5, 0, 0.5]; return () => rolls.shift() ?? 0.5; };
+  const wardrobe = (storage) => ({ rooms: [[[{ roomKey: 'COSTUME_ROOM', furnitureByLocation: { a: { hotspotKey: 'MAGIC_WARDROBE', storage } } }]]] });
+  const player = fakePlayer('Hoarder');
+  player.inventory.adds(I.BRUMA_TORCH);
+  player.setAttribute(HOUSE_ATTRIBUTE, wardrobe({ [I.BRUMA_TORCH]: 1 }));
+  assert.equal(Rewards.ownedTorches(player), 2);
+  assert.equal(Rewards.roll(player, torchRoll(), () => 1).id, I.BRUMA_TORCH, 'two torches: another torch');
+  player.equipment.adds(I.BRUMA_TORCH_OFF_HAND_);
+  assert.equal(Rewards.ownedTorches(player), 3, 'carried, worn off-hand and stored');
+  assert.deepEqual(Rewards.roll(player, torchRoll(), () => 1), { id: I.TORSTOL_SEED, amount: 3 });
+  const stored = fakePlayer('Wardrobe only');
+  stored.setAttribute(HOUSE_ATTRIBUTE, wardrobe({ [I.BRUMA_TORCH]: 2, [I.BRUMA_TORCH_OFF_HAND_]: 1 }));
+  assert.equal(Rewards.roll(stored, torchRoll(), () => 1).id, I.TORSTOL_SEED, 'three in the wardrobe');
+  assert.deepEqual(stored.getAttribute(HOUSE_ATTRIBUTE).rooms[0][0][0].furnitureByLocation.a.storage, { [I.BRUMA_TORCH]: 2, [I.BRUMA_TORCH_OFF_HAND_]: 1 }, 'counted, not taken');
+});
+
 test('the cart sends the loot line before the inventory update that adds it (233/03264 [503]; RuneLite loot tracker)', () => {
   const player = fakePlayer('Tracker');
   Round.setRewardsOwed(player, 1);

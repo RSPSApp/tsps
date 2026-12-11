@@ -1158,7 +1158,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             lodDistance: resolveWebGPULodDistance(this), camera: camera.frustum,
             roofCutaway: this.roofCutaway,
             fillTerrainGaps: world.extensionActive && hdTerrainGapsActive(this, this.playerPosUni[0], this.playerPosUni[1],
-                environmentViewPlane(this), this.osrsClient.clientPlugins.hdSettings()),
+                environmentViewPlane(this), this.osrsClient.clientPlugins.hdSettings?.()),
         };
 
         // The extension's own passes (117 HD: uniforms, lights, shadow map) go in the same
@@ -1371,7 +1371,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
         pass.setBindGroup(WORLD_TEXTURES_GROUP, world.depthTextureBindGroup);
         const cycle = getClientCycle() | 0;
-        const hd = this.osrsClient.clientPlugins.hdSettings();
+        const hd = this.osrsClient.clientPlugins.hdSettings?.();
         const [x, z] = this.playerPosUni;
         const showRoofShadows = hd?.roofShadows && environmentAt(this, x, z).allowRoofShadows !== false;
         const roof = showRoofShadows ? 3 : this.frameRoofPlaneLimit;

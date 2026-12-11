@@ -194,3 +194,18 @@ test('the Elidinis Statuette restores no Hitpoints on a PvP world', () => {
   assert.equal(h.levels.get(Skill.HITPOINTS), 40, 'Wiki changes, 15 May 2014');
   assert.equal(h.messages.includes('You feel much healthier after praying in the shrine.'), false);
 });
+
+test('the Elidinis Statuette cures bleed, with the diary and league lines straight after the Prayer line (rsprox 1788)', () => {
+  const h = setup();
+  const { Skill } = h.core;
+  h.quest.setStage(h.player, 60);
+  h.levels.set(Skill.PRAYER, 10);
+  const cures = [];
+  h.hooks.custom.set('combat:clear-bleed', [(event) => { cures.push(event.target); h.messages.push('[bleed cured]'); }]);
+  h.hooks.custom.set('diary:task', [() => h.messages.push('[diary]')]);
+  h.hooks.custom.set('spirits-of-the-elid:statuette-prayed', [() => h.messages.push('[league]')]);
+  h.pray(10439);
+  assert.deepEqual(cures, [h.player], 'Wiki (Elidinis Statuette): cures bleed');
+  assert.deepEqual(h.messages.slice(0, 4), ['You recharge your prayer points.', '[diary]', '[league]',
+    'You feel much healthier after praying in the shrine.']);
+});

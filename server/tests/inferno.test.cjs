@@ -1092,6 +1092,17 @@ test("a paused run's clock resumes where it stopped, so its duration covers the 
   run.leave(player);
 });
 
+test('the ticks a run spent put away are counted back in, so the pause is still part of its length', () => {
+  // Live's 1:59:05 covers about 21 minutes of play: the time between the save and the next login is
+  // in the run's length, which no process cycle can hold, so the save carries the epoch it paused at.
+  const saved = 100;
+  const pausedAt = Date.now() - 60_000; // a minute out: 100 ticks at 600 ms
+  const { player, session } = startAt(40, { [run.ATTR_ELAPSED_TICKS]: saved, [run.ATTR_PAUSED_AT_MS]: pausedAt });
+  assert.equal(session.startedAt, world.cycle - saved - 100, 'the pause is part of the length');
+  assert.equal(player.getAttribute(run.ATTR_ELAPSED_TICKS), saved + 100, 'and the clock it writes back keeps it');
+  run.leave(player);
+});
+
 test('a fresh run starts its own clock, whatever an abandoned save left behind', () => {
   const player = new FakePlayer({ [run.ATTR_WAVE]: 3, [run.ATTR_ELAPSED_TICKS]: 5000 });
   player.moveTo(new Location(3222, 3218, 0)); // outside the arena: the stale run is dropped

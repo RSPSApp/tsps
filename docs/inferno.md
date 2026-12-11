@@ -109,18 +109,16 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
   the side it is already on, and heals from 2 tiles out. Live's 566 recorded healer tiles put none of
   them inside a Jad's footprint (16 of its 17 healers never came closer than one tile) and its 53 heals
   came 38 times from one tile and 15 from two; a five-healer Jad challenge adds 15 more, 12 from one
-  tile and 3 from two, each with `tzhaar_heal` (444) on the Jad that tick. Routing them at the Jad's own tile, as the Fight Caves
-  copy did, walked them onto it. Their head is the Jad's from the spawn on and stays there - live's
-  166 healer `facing` blocks carry no reset - which takes a held entity facing, since the engine clears
-  a plain interaction once its target stands more than two tiles off.
+  tile and 3 from two, each with `tzhaar_heal` (444) on the Jad that tick. Routing them at the Jad's own
+  tile, which is what the Fight Caves routine here does, walked them onto it. Their head is the Jad's
+  from the spawn on and stays there - live's 166 healer `facing` blocks carry no reset - which takes a
+  held entity facing, since the engine clears a plain interaction once its target stands more than two
+  tiles off.
 - **A healer drawn onto the player never heals its Jad again**, even perched at melee distance of it:
-  what makes "run through Jad to trap the healers behind" work. The Wiki's "can still heal if within
-  the trigger range and in combat with the player" is the Fight Caves healer; the Inferno's own
-  recording ends every healer's healing for good on the tick the player's hit lands - the three that
-  healed stopped at once (healing on 146-174, 148 and 148-168, then hit for 56, 40 and 17), and the
-  other two never healed at all (one hit at 155, one only ever aggroed). Their aggro does not lapse
-  either: a healer keeps attacking the player long after it was last hit (one still swinging 20 ticks
-  later).
+  what makes "run through Jad to trap the healers behind" work. The recording ends every healer's
+  healing for good on the tick the player's hit lands - the three that healed stopped at once (healing
+  on 146-174, 148 and 148-168, then hit for 56, 40 and 17), and the other two never healed at all (one
+  hit at 155, one only ever aggroed).
 - **They die with the body.** A Jad's death animation plays, and 6 ticks later its removal and every
   healer's go out on the same tick; ours used to drop them on the killing blow.
 
@@ -162,13 +160,17 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 
 On Zuk's killing hit, the run's `Duration:` goes out - h:mm:ss over an hour, with centiseconds when
 precise timing is on - against the player's best, then the kill count. `(new personal best)` is only
-said when the run beats the best that is saved: `inferno:best-ticks` and the run's clock
-(`inferno:elapsed-ticks`) are persistent attributes, so a kill after a logout, or a run resumed after a
-pause, is measured against the record and not against nothing. Live's own resumed run reports
-`Duration: 1:59:05` for about 21 minutes of play: its clock spans the pause, and so does ours. What is
-saved is the ticks the run had run for, not the cycle it started on - a process cycle restarts at 0
-with the server, so a saved start from an older process made the duration, and any best cut from it,
-whatever the two counters happened to differ by.
+said when the run beats the best that is saved: `inferno:best-ticks` and the run's clock are persistent
+attributes, so a kill after a logout, or a run resumed after a pause, is measured against the record
+and not against nothing. Live's own resumed run reports `Duration: 1:59:05` for about 21 minutes of
+play: its clock spans the pause, and so does ours.
+
+The clock is saved as two numbers, neither of which is a process cycle (those restart at 0 with the
+server, which made the duration, and any best cut from it, whatever the two counters happened to
+differ by): `inferno:elapsed-ticks`, the ticks the run had run for, written at every wave's end and
+when the run is put away, and `inferno:paused-at-ms`, the epoch millisecond it was put away at. On the
+next login the ticks spent logged out are added to them, 600 ms a tick, so the printed length is the
+whole span from the run's first wave - the 1:59:05 above, not its 21 minutes.
 
 ## The rocky supports
 
@@ -197,13 +199,12 @@ logout never pays TokKul.
 Three rules follow the recordings where the Wiki's wording reads the other way, and say so next to the
 code:
 
-- **The healers' heal reach is 2 tiles** from the Jad's 5x5 footprint, not "melee distance" as the Wiki
-  puts it: 15 of live's 53 heals came from two tiles, and 3 of a five-healer Jad challenge's 15. They
+- **The healers' heal reach is 2 tiles** from the Jad's 5x5 footprint, where the Wiki puts it at melee
+  distance: 15 of live's 53 heals came from two tiles, and 3 of a five-healer Jad challenge's 15. They
   also stand beside the body, never on it.
 - **A healer drawn onto the player never heals its Jad again**, even at melee distance of it, where the
-  Wiki says a healer in melee distance can still heal. The Inferno's own healers stop the tick the
-  player's hit lands, and their aggro does not lapse. That Wiki sentence describes the Fight Caves
-  healer; the two share a name, not a rule.
+  Wiki has a healer in combat with the player still healing: every healer of the five-healer fight stops
+  for good on the tick the player's hit lands.
 - **A Jal-MejJak bombards the band in front of itself**, 5-8 tiles south of the healer and within 4
   tiles of its own column, wherever the player is standing: live's 63 blasts land there, so a player
   hugging the south wall outruns them. The Wiki's "bombard the player's area" is read as the arena the

@@ -21,10 +21,15 @@ const ATTR_START_WAVE = "inferno:start-wave";
 const ATTR_SUPPORTS = "inferno:supports";
 const ATTR_COMPLETIONS = "inferno:completions";
 // The ticks the run has run for, kept over a logout so a resumed run still prints its whole length
-// (live's resumed recording: "Duration: 1:59:05"). Elapsed ticks, never the cycle the run started on:
-// a process cycle restarts at 0 with the server, so a saved start from an older process made the
-// duration - and any "personal best" cut from it - whatever the two counters happened to differ by.
+// (live's resumed recording: "Duration: 1:59:05" for a run of about 21 minutes' play). Elapsed ticks,
+// never the cycle the run started on: a process cycle restarts at 0 with the server, so a saved start
+// from an older process made the duration - and any "personal best" cut from it - whatever the two
+// counters happened to differ by.
 const ATTR_ELAPSED_TICKS = "inferno:elapsed-ticks";
+// The epoch millisecond the run was put away at. Live's clock rides the pause, so the time spent
+// logged out is counted back in on the next login; an epoch needs no process of its own to be read.
+const ATTR_PAUSED_AT_MS = "inferno:paused-at-ms";
+const TICK_MS = 600;
 const WAVE_MESSAGE_COLOUR = "ef1020";
 // rsprox 20261116T222326 (three jumps in): Wave 1 is called 21 ticks after the landing. A run
 // resumed after a logout has no capture; it keeps the old 10.
@@ -124,8 +129,7 @@ const JAD_HEALERS_EACH = 3;
 // Two tiles, counted to the Jad's 5x5 footprint: live's 53 heals across the five Jad kills in
 // inferno2 came 38 times from one tile out and 15 times from two, never from farther, and a
 // five-healer Jad challenge's 15 come 12 from one and 3 from two - a healer heals on the tick it
-// arrives, before it has finished closing in. The Wiki's "melee distance" describes the Fight
-// Caves healer; the Inferno's own healers heal from two tiles out.
+// arrives, before it has finished closing in.
 const HEALER_REACH = 2;
 const HEAL_GRAPHIC = 444; // TZHAAR_HEAL
 // Live carries it at height 256 (quarter units) on a Jad's body and at 150 on the ground where a
@@ -299,9 +303,15 @@ function spawn(session, id, at, { target = null, wave = true } = {}) {
   return npc;
 }
 
-// `savedElapsed` is a run's clock coming back from a pause (resumeRun); a fresh run always starts its
-// own, so whatever an abandoned save left behind cannot stretch it.
-function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DELAY_TICKS, savedElapsed = 0) {
+/** The ticks a run spent put away, from the epoch millisecond it was saved at. */
+function offlineTicks(pausedAtMs) {
+  const saved = Number(pausedAtMs) || 0;
+  return saved > 0 ? Math.floor(Math.max(0, Date.now() - saved) / TICK_MS) : 0;
+}
+
+// `savedElapsed` and `pausedAtMs` are a run's clock coming back from a pause (resumeRun); a fresh run
+// always starts its own, so whatever an abandoned save left behind cannot stretch it.
+function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DELAY_TICKS, savedElapsed = 0, pausedAtMs = 0) {
   const area = createArea();
   area.enter(player);
   player.setNpcViewDistance?.(ARENA_NPC_VIEW_DISTANCE);
@@ -327,8 +337,9 @@ function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DE
     previousPlayerTile: tile(CENTRE),
   };
   // The clock counts this process's cycles back to the run's first one; a resumed run puts its saved
-  // ticks in front of them, so the pause itself is not counted and no other process's counter leaks in.
-  session.startedAt = cycle() - Math.max(0, Number(savedElapsed) || 0);
+  // ticks in front of them, plus the ticks it spent put away, so the length is the whole span from its
+  // first wave - with the pause in it, as live's - and no other process's counter leaks in.
+  session.startedAt = cycle() - (Math.max(0, Number(savedElapsed) || 0) + offlineTicks(pausedAtMs));
   saveClock(player, session);
   sessions.set(player, session);
   player.setAttribute(ATTR_WAVE, wave);
@@ -834,12 +845,10 @@ function addJad(session, jad, firstAttackTicks, healerCount, healerSpots = null)
 // Yt-HurKot come once, when a Jad first drops to half health, and heal it until drawn off. Unlike
 // the Fight Caves, Inferno healers do not respawn when Jad heals to full (Wiki: Yt-HurKot), and a
 // healer drawn onto the player never heals its Jad again - not even standing at melee distance of
-// it, which is what makes running through Jad to trap them work. The Wiki's "can still heal if
-// within the trigger range and in combat with the player" is the Fight Caves healer: the Inferno's
-// own recording of a five-healer Jad fight ends every healer's healing for good on the tick the
-// player's hit lands (healers healing on 146-174, 148 and 148-168, then hit for 56, 40 and 17; the
-// other two, one hit at 155 and one only aggroed, never heal), and rsprox (rev 227, 24 drawn-off
-// healers) has 129 attacks, none with a heal.
+// it, which is what makes running through Jad to trap them work. A five-healer Jad fight ends every
+// healer's healing for good on the tick the player's hit lands (healers healing on 146-174, 148 and
+// 148-168, then hit for 56, 40 and 17; the other two, one hit at 155 and one only aggroed, never
+// heal), and rsprox (rev 227, 24 drawn-off healers) has 129 attacks, none with a heal.
 function tendJads(session) {
   const { Animation, Graphic, NpcIdentifiers: Npcs, PathFinder } = core;
   const now = cycle();
@@ -1102,6 +1111,7 @@ function finishRun(player, wavesCleared, won) {
   player.setAttribute(ATTR_WAVE, null);
   player.setAttribute(ATTR_SUPPORTS, null);
   player.setAttribute(ATTR_ELAPSED_TICKS, null);
+  player.setAttribute(ATTR_PAUSED_AT_MS, null);
   player.setNpcViewDistance?.(null);
   if (session?.zuk) zuk.closeHud(player);
   if (session) {
@@ -1285,6 +1295,7 @@ function saveRun(player, session) {
   player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 0);
   player.setAttribute(ATTR_SUPPORTS, savedSupports(session));
   saveClock(player, session);
+  player.setAttribute(ATTR_PAUSED_AT_MS, Date.now());
   if (session.zuk) zuk.closeHud(player);
   session.area.leave(player, false);
   if (player.getArea() === session.area) player.setArea(null);
@@ -1303,15 +1314,17 @@ function resumeRun({ player }) {
   const wave = Number(player.getAttribute(ATTR_WAVE) ?? 0);
   if (wave >= 1 && wave <= FINAL_WAVE && inArena(player)) {
     // Live's clock rides the pause: its resumed run reports "Duration: 1:59:05" for a run that was
-    // saved mid-way, so the ticks it had run for are put back in front of this login's.
+    // saved mid-way, so the ticks it had run for, and the ones it spent put away, are put back in front
+    // of this login's.
     startRun(player, wave, player.getAttribute(ATTR_SUPPORTS) ?? null, FIRST_WAVE_DELAY_TICKS,
-      Number(player.getAttribute(ATTR_ELAPSED_TICKS)) || 0);
+      Number(player.getAttribute(ATTR_ELAPSED_TICKS)) || 0, Number(player.getAttribute(ATTR_PAUSED_AT_MS)) || 0);
   } else if (inArena(player)) {
     player.moveTo(exitTile());
   } else if (wave !== 0) {
     player.setAttribute(ATTR_WAVE, null);
     player.setAttribute(ATTR_SUPPORTS, null);
     player.setAttribute(ATTR_ELAPSED_TICKS, null);
+    player.setAttribute(ATTR_PAUSED_AT_MS, null);
   }
 }
 
@@ -1354,7 +1367,7 @@ function describeEncounters({ npcIds }) {
 }
 
 module.exports = {
-  ATTR_WAVE, ATTR_SUPPORTS, ATTR_COMPLETIONS, ATTR_ELAPSED_TICKS, TZHAAR_KET_KEH, WAVE_MESSAGE_COLOUR,
+  ATTR_WAVE, ATTR_SUPPORTS, ATTR_COMPLETIONS, ATTR_ELAPSED_TICKS, ATTR_PAUSED_AT_MS, TZHAAR_KET_KEH, WAVE_MESSAGE_COLOUR,
   KEH_INTRO_NAME, KEH_INTRO_LINE, KEH_INTRO_SEQ,
   init, spawn, say, sayHeld, closeChatbox, faceTarget, tile, cycle, addJad, sessionOf, describeEncounters,
   enter, leave, completions, setNextWave, processRun, defeatedLine, runDeath, keepItemsInRun, noTeleportOut, guardPassives, supportsCollapse, resumeRun, runLogout, holdLogout,

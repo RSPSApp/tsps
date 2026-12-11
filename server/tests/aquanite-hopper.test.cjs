@@ -153,9 +153,14 @@ test("an enchanted bolt effect on the first shot is reported, and the second sho
   const npc = giant();
   // Diamond bolts (e) proc at 10% against NPCs (11% with the Kandarin hard diary): 0.01 procs the first
   // shot, and the second shot's chance is then 0.
+  const graphics = [];
+  const perform = npc.performGraphic.bind(npc);
+  npc.performGraphic = (graphic) => { graphics.push(graphic.getId?.() ?? graphic.id); return perform(graphic); };
   const { first, queued } = shoot(t, p, npc, 0.01);
   assert.equal(queued.length, 1);
   assert.ok(Hopper._test.procced.has(first), "the first shot's bolt went off");
+  // Diamond bolts (e)' graphic is 758 (data/enchanted-bolts.json): once, for the first shot only.
+  assert.equal(graphics.filter((id) => id === 758).length, 1, `graphics ${graphics}`);
   assert.ok(!Hopper._test.procced.has(queued[0]), "the second shot's bolt did not");
 });
 

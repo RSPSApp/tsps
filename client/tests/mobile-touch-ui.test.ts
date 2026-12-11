@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { orientSafeAreaInsets } from "../common/utils/DeviceUtil";
-import { InputManager } from "../game/InputManager";
+import { InputManager, TOUCH_HOVER_RELEASE_MS } from "../game/InputManager";
 import { loginSafeInsets } from "../game/login/renderer/layout/config";
 import { loginFormFieldAt, LOGIN_FORM_FIELD_Y } from "../game/login/renderer/layout/geometry";
 import { ellipsis, fitLogoAboveTitlebox } from "../game/login/renderer/render/drawUtils";
@@ -52,6 +52,10 @@ test("an open world map takes the mobile gameframe and the panes over it step as
     for (const pane of [49, 50, 111]) {
         assert.ok(open.layout(pane)[0]! >= 1012, `pane ${pane} is off screen while the map is open`);
     }
+    // A chatbox dialogue (162:568) must be seen: the map gives the screen back while it is up.
+    const talking = gameframe(1012, { 29: 595, 568: 231 });
+    assert.deepEqual(talking.layout(26), [58, 0, 896, 487]);
+    assert.deepEqual(talking.layout(49), [0, 0, 519, 145], "the chatbox is on screen for the dialogue");
     const other = gameframe(1012, { 29: 100 });
     assert.deepEqual(other.layout(26), [58, 0, 896, 487], "another interface on the floater changes nothing");
 });
@@ -72,21 +76,29 @@ test("the main modal's host moves left when a phone is too narrow for it beside 
     }
 });
 
-test("a tap lets go of the hover it left behind, unless a menu is open", () => {
+test("a tap keeps its hover long enough to read a tooltip, then lets go unless a menu is open", () => {
     const frames = (input: InputManager, count: number) => { for (let i = 0; i < count; i++) input.onFrameEnd(); };
+    /** Moves the clock past the release time without waiting for it. */
+    const elapse = (input: InputManager) => {
+        const at = (input as any).touchHoverReleaseAt as number;
+        assert.ok(at >= Date.now() + TOUCH_HOVER_RELEASE_MS - 1000, "the release is a readable time away");
+        (input as any).touchHoverReleaseAt = 1;
+    };
     const input = new InputManager();
     (input as any).isTouch = true;
     input.applyTouchTap(300, 200);
-    input.onFrameEnd();
-    assert.deepEqual([input.mouseX, input.mouseY], [300, 200], "the tap's own frames still see the pointer");
-    frames(input, 6);
+    frames(input, 60);
+    assert.deepEqual([input.mouseX, input.mouseY], [300, 200], "a second later a tap-shown tooltip is still up");
+    elapse(input);
+    frames(input, 1);
     assert.deepEqual([input.mouseX, input.mouseY], [-1, -1], "then the pointer leaves, and so does the tooltip");
 
     const withMenu = new InputManager();
     (withMenu as any).isTouch = true;
     withMenu.keepsTouchHover = () => true;
     withMenu.applyTouchTap(300, 200);
-    frames(withMenu, 8);
+    elapse(withMenu);
+    frames(withMenu, 2);
     assert.deepEqual([withMenu.mouseX, withMenu.mouseY], [300, 200], "an open menu keeps the pointer it follows");
 
     // A tap on a draggable item (the inventory) is a widget press and release, not a tap.
@@ -95,13 +107,15 @@ test("a tap lets go of the hover it left behind, unless a menu is open", () => {
     (item as any).touchAdapter.onFingerDown(300, 200, 0, false, true);
     (item as any).touchAdapter.onFingerUp(300, 200, 60);
     assert.deepEqual([item.mouseX, item.mouseY], [300, 200]);
-    frames(item, 8);
+    elapse(item);
+    frames(item, 2);
     assert.deepEqual([item.mouseX, item.mouseY], [-1, -1], "an item tap lets go as well");
 
     const mouse = new InputManager();
     mouse.applyTouchTap(300, 200);
     (mouse as any).isTouch = false;
-    frames(mouse, 8);
+    elapse(mouse);
+    frames(mouse, 2);
     assert.deepEqual([mouse.mouseX, mouse.mouseY], [300, 200], "a mouse keeps hovering");
 });
 

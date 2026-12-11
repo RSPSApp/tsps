@@ -19,6 +19,8 @@ const ROOT = 601;
 const WORLD_MAP_GROUP = 595;
 const uidOf = (child: number) => ((ROOT << 16) | child) >>> 0;
 
+/** chatbox:chatmodal (162:568), where chatbox dialogues mount. */
+const CHATBOX_MODAL = ((162 << 16) | 568) >>> 0;
 /** toplevel_osm:floater, where the world map mounts. */
 export const MOBILE_FLOATER = uidOf(29);
 /** hud_container_front, the floater's host; the main modal lives in it too. */
@@ -34,8 +36,14 @@ const OFF_SCREEN = 1 << 15;
 
 type WorldMapHost = { getSubInterface?(uid: number): { group: number } | undefined };
 
+/**
+ * Whether the map has the screen. A dialogue the server opens on the chatbox (an NPC's line, a
+ * level-up) must be seen and answered, so while one is up the map goes back to its pane beside
+ * the chat and takes the screen again when the dialogue closes.
+ */
 export function isMobileWorldMapOpen(manager: WorldMapHost): boolean {
-    return manager.getSubInterface?.(MOBILE_FLOATER)?.group === WORLD_MAP_GROUP;
+    if (manager.getSubInterface?.(MOBILE_FLOATER)?.group !== WORLD_MAP_GROUP) return false;
+    return manager.getSubInterface?.(CHATBOX_MODAL) === undefined;
 }
 
 /**

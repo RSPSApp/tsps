@@ -268,10 +268,11 @@ export interface InputMouseHandler {
  * - charQueue: Queue of typed characters
  */
 /**
- * UI frames a tap keeps its pointer position after the finger lifts: long enough for the press,
- * the release and a menu the tap opens to be handled where it landed.
+ * How long a tap keeps its pointer position after the finger lifts. A tap is the only way touch
+ * has to show a mouse-over tooltip (a skill's XP, a spell's runes), so it has to stay long enough
+ * to be read; the next touch ends it sooner.
  */
-const TOUCH_HOVER_RELEASE_FRAMES = 4;
+export const TOUCH_HOVER_RELEASE_MS = 3000;
 
 export class InputManager {
     private static readonly SYNTHETIC_MOUSE_SUPPRESS_MS = 700;
@@ -499,7 +500,8 @@ export class InputManager {
      */
     keepsTouchHover?: () => boolean;
     /** UI frames until a lifted tap stops hovering where it landed; 0 when none is pending. */
-    private touchHoverReleaseAfterFrames = 0;
+    /** When the pointer a touch left behind is let go (ms timestamp), or 0. */
+    private touchHoverReleaseAt = 0;
     /**
      * True when the gesture starting here can open the soft keyboard. Its touch default is kept
      * so the browser delivers the compatibility click that Safari 27 requires for keyboard focus.
@@ -635,7 +637,7 @@ export class InputManager {
         // Hold LEFT for one UI frame so onPointerDown/Up both fire (see onFrameEnd).
         this.clickMode2 = ClickMode.LEFT;
         this.touchTapReleaseAfterFrames = 1;
-        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
+        this.touchHoverReleaseAt = Date.now() + TOUCH_HOVER_RELEASE_MS;
         this.mouseX = x;
         this.mouseY = y;
     }
@@ -656,7 +658,7 @@ export class InputManager {
         if (this.clickMode1 === ClickMode.LEFT) this.touchTapReleaseAfterFrames = 1;
         else this.clickMode2 = ClickMode.NONE;
         // A tap on a draggable item ends here, not in applyTouchTap.
-        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
+        this.touchHoverReleaseAt = Date.now() + TOUCH_HOVER_RELEASE_MS;
     }
 
     applyTouchLongPress(x: number, y: number): void {
@@ -693,7 +695,7 @@ export class InputManager {
     }
 
     endTouchCameraDrag(): void {
-        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
+        this.touchHoverReleaseAt = Date.now() + TOUCH_HOVER_RELEASE_MS;
         this.mouseWheelDown = false;
         this._dragStartX = -1;
         this._dragStartY = -1;
@@ -1369,7 +1371,7 @@ export class InputManager {
         this.lastInputTimeMs = this.nowMs();
         this.lastTouchInputTimeMs = this.lastInputTimeMs;
         this.isTouch = true;
-        this.touchHoverReleaseAfterFrames = 0;
+        this.touchHoverReleaseAt = 0;
 
         const game = this.gameTouches(event);
 
@@ -1790,7 +1792,9 @@ export class InputManager {
 
         // A finger that has lifted is not a resting cursor: without this the tapped button's
         // mouse-over (its tooltip, its highlight) stayed until the next touch somewhere else.
-        if (this.touchHoverReleaseAfterFrames > 0 && --this.touchHoverReleaseAfterFrames === 0) {
+        // It stays for TOUCH_HOVER_RELEASE_MS so a tooltip shown by the tap can be read.
+        if (this.touchHoverReleaseAt > 0 && Date.now() >= this.touchHoverReleaseAt) {
+            this.touchHoverReleaseAt = 0;
             const held = this.clickMode2 !== ClickMode.NONE || this.mouseWheelDown || this.touchWidgetDragging;
             if (this.isTouch && !held && !this.keepsTouchHover?.()) {
                 this.mouseX = -1;

@@ -42,13 +42,15 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
   (601:29) on the mobile gameframe, a pane between the chat buttons and the tab stones that the
   chat and the side panel draw over. While the map is open its host (601:26) takes the whole
   safe zone and the chat, minimap, tab stones and side panel step off screen
-  (`MobileWorldMapLayout.ts`). Closing the map lays everything out again.
+  (`MobileWorldMapLayout.ts`). Closing the map lays everything out again. While a chatbox dialogue
+  is open (162:568) the map goes back to its pane so the dialogue can be seen and answered.
 - **Main modal on narrow phones:** the bank and other 512-wide modals start 58px in and need a
   layout 859 wide to clear the side panel. A phone narrower than that (an iPhone SE is 846) moves
   the modal's host left into the column under the chat buttons while a modal is open
   (`MobileMainModalFit.ts`).
 - **Hover after a tap:** a tap leaves the pointer where the finger was, so a tooltip stayed up
-  until the next tap. The pointer leaves four frames after the tap unless a menu is open or
+  until the next tap. The pointer leaves three seconds after the tap (long enough to read a
+  tooltip the tap itself showed, such as a skill's XP) unless a menu is open or
   something is being held or dragged (`InputManager.keepsTouchHover`).
 - **Choose Option menu:** on the mobile gameframe the entries are at least 13px apart, less when a
   long menu would not fit the screen, since a finger cannot scroll it (the

@@ -301,11 +301,11 @@ test("the default minigame plans name real scripts and parameters, with the bot 
   assert.deepEqual(ids.filter((id) => !control("plans").some((plan) => plan.id === id)), []);
   // Each names its trigger: a run waits for it (the .env runs all five at startup).
   assert.ok(control("plans").filter((plan) => ids.includes(plan.id)).every((plan) => plan.trigger?.id));
-  // Castle Wars covers the whole game: a row for each team and role, 20 a team unless set.
+  // Castle Wars covers the whole game: a row for each team and role, 30 a team (a busy world) unless set.
   const game = control("plan-preview", { id: "castle-wars" });
-  const sara = [["saradomin", "doorman", 1], ["saradomin", "guard", 3], ["saradomin", "flag", 4], ["saradomin", "attacker", 12]];
+  const sara = [["saradomin", "doorman", 1], ["saradomin", "guard", 5], ["saradomin", "flag", 6], ["saradomin", "attacker", 18]];
   assert.deepEqual(game.rows.map((row) => [row.params.team, row.params.role, row.count]), [...sara, ...sara.map(([, role, count]) => ["zamorak", role, count])]);
-  assert.equal(game.bots, 40);
+  assert.equal(game.bots, 60);
   const preview = control("plan-preview", { id: "castle-wars", variables: { doormen: 0, guards: 1, runners: 1, attackers: 4 } });
   assert.equal(preview.bots, 12);
   // Pest Control bots log in aboard their own lander (its deck), not on the novice jetty.

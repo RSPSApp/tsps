@@ -369,7 +369,7 @@ ones too, on its Running tab, with Stop and Stop all.
   starts the ones in the `.env` (`BOT_PLANS_RUN=castle-wars,pest-control,living-world:now`; plan ids, each with its
   default variables; `:now` logs in at once; unset: all five minigame plans, waiting; the old
   `BOT_PLANS_ARMED` and `BOT_PLANS_DEPLOYED` still work). Nothing else needs defining first: the id of the plan is enough.
-- **The defaults**: `castle-wars` (a row for each team's portal, 20 a team, so the plan covers the
+- **The defaults**: `castle-wars` (a row for each team and role, 30 a team, so the plan covers the
   whole game), `soul-wars`, `pest-control` (a row for each lander), `last-man-standing` (a row for
   each mode) and `bounty-hunter`; the `.env` runs all five (each waiting for its trigger) unless it says otherwise. Each also runs now (`trigger: now`) with its counts, from the same window.
 - **A new trigger**: add a `defineTrigger` in `plugins/bots/plans/triggers/` and list it in

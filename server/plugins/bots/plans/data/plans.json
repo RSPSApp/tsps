@@ -110,23 +110,23 @@
         "guards": {
           "type": "number",
           "label": "Guards a team",
-          "default": 3,
+          "default": 5,
           "min": 0,
           "max": 20
         },
         "runners": {
           "type": "number",
           "label": "Flag runners a team",
-          "default": 4,
+          "default": 6,
           "min": 0,
           "max": 20
         },
         "attackers": {
           "type": "number",
           "label": "Attackers a team",
-          "default": 12,
+          "default": 18,
           "min": 0,
-          "max": 20
+          "max": 30
         }
       },
       "trigger": {

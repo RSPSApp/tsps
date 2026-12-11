@@ -2,8 +2,8 @@
 // JalTok-Jad waves and the hand-off to TzKal-Zuk (Zuk.Inferno.js).
 // Rules: https://oldschool.runescape.wiki/w/The_Inferno
 //
-// Arena tiles (spawn points, supports, Jad and revival spots) follow the Near-Reality
-// behaviour reference; this server has no capture of them. They sit in region 9043.
+// Arena tiles (spawn points, supports, Jad and revival spots) are the live ones, read off the
+// recordings. They sit in region 9043.
 const { FINAL_WAVE, JAD_WAVE, TRIPLE_JAD_WAVE, ZUK_WAVE, waveAt } = require("./Waves.Inferno");
 const CombatAchievements = require("./CombatAchievements.Inferno");
 
@@ -20,9 +20,11 @@ const ATTR_WAVE = "inferno:wave";
 const ATTR_START_WAVE = "inferno:start-wave";
 const ATTR_SUPPORTS = "inferno:supports";
 const ATTR_COMPLETIONS = "inferno:completions";
-// The tick the run started at, kept over a logout so a resumed run still prints its whole
-// length (live's resumed recording: "Duration: 1:59:05").
-const ATTR_STARTED_AT = "inferno:started-at";
+// The ticks the run has run for, kept over a logout so a resumed run still prints its whole length
+// (live's resumed recording: "Duration: 1:59:05"). Elapsed ticks, never the cycle the run started on:
+// a process cycle restarts at 0 with the server, so a saved start from an older process made the
+// duration - and any "personal best" cut from it - whatever the two counters happened to differ by.
+const ATTR_ELAPSED_TICKS = "inferno:elapsed-ticks";
 const WAVE_MESSAGE_COLOUR = "ef1020";
 // rsprox 20261116T222326 (three jumps in): Wave 1 is called 21 ticks after the landing. A run
 // resumed after a logout has no capture; it keeps the old 10.
@@ -119,11 +121,11 @@ const JAD_MIN_HEAL = 15;
 const JAD_MAX_HEAL = 24;
 const JAD_HEALERS_SINGLE = 5;
 const JAD_HEALERS_EACH = 3;
-// Wiki (Yt-HurKot): "Inferno healers will restore their Jad's health when in melee distance of
-// them", and "can still heal if within the trigger range and in combat with the player".
 // Two tiles, counted to the Jad's 5x5 footprint: live's 53 heals across the five Jad kills in
-// inferno2 came 38 times from one tile out and 15 times from two, never from farther - a healer
-// heals on the tick it arrives, before it has finished closing in.
+// inferno2 came 38 times from one tile out and 15 times from two, never from farther, and a
+// five-healer Jad challenge's 15 come 12 from one and 3 from two - a healer heals on the tick it
+// arrives, before it has finished closing in. The Wiki's "melee distance" describes the Fight
+// Caves healer; the Inferno's own healers heal from two tiles out.
 const HEALER_REACH = 2;
 const HEAL_GRAPHIC = 444; // TZHAAR_HEAL
 // Live carries it at height 256 (quarter units) on a Jad's body and at 150 on the ground where a
@@ -297,9 +299,9 @@ function spawn(session, id, at, { target = null, wave = true } = {}) {
   return npc;
 }
 
-// `savedStart` is a run's clock coming back from a pause (resumeRun); a fresh run always starts its
+// `savedElapsed` is a run's clock coming back from a pause (resumeRun); a fresh run always starts its
 // own, so whatever an abandoned save left behind cannot stretch it.
-function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DELAY_TICKS, savedStart = 0) {
+function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DELAY_TICKS, savedElapsed = 0) {
   const area = createArea();
   area.enter(player);
   player.setNpcViewDistance?.(ARENA_NPC_VIEW_DISTANCE);
@@ -314,6 +316,7 @@ function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DE
     nibblerTurn: 0,
     jads: [],
     zuk: null,
+    zukDown: false,
     nextWaveAt: cycle() + firstWaveTicks,
     songAt: cycle() + SONG_AFTER_START_TICKS,
     exitAt: -1,
@@ -323,8 +326,10 @@ function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DE
     pausedAt: -1,
     previousPlayerTile: tile(CENTRE),
   };
-  session.startedAt = Number(savedStart) > 0 ? Number(savedStart) : cycle();
-  player.setAttribute(ATTR_STARTED_AT, session.startedAt);
+  // The clock counts this process's cycles back to the run's first one; a resumed run puts its saved
+  // ticks in front of them, so the pause itself is not counted and no other process's counter leaks in.
+  session.startedAt = cycle() - Math.max(0, Number(savedElapsed) || 0);
+  saveClock(player, session);
   sessions.set(player, session);
   player.setAttribute(ATTR_WAVE, wave);
   // A run resumed after a logout is not watched from its start.
@@ -827,11 +832,14 @@ function addJad(session, jad, firstAttackTicks, healerCount, healerSpots = null)
 }
 
 // Yt-HurKot come once, when a Jad first drops to half health, and heal it until drawn off. Unlike
-// the Fight Caves, Inferno healers do not respawn when Jad heals to full (Wiki: Yt-HurKot).
-// One drawn off still heals from melee distance of its Jad, and only there (Wiki); farther out it
-// fights, and once its fight lapses it walks back. rsprox (rev 227, local 1000602, 1000603,
-// 1000557, 1000608): 24 drawn-off healers made 129 attacks, all from 2 or more tiles off a living
-// Jad, and none healed; no recording has one fighting from melee distance, which follows the Wiki.
+// the Fight Caves, Inferno healers do not respawn when Jad heals to full (Wiki: Yt-HurKot), and a
+// healer drawn onto the player never heals its Jad again - not even standing at melee distance of
+// it, which is what makes running through Jad to trap them work. The Wiki's "can still heal if
+// within the trigger range and in combat with the player" is the Fight Caves healer: the Inferno's
+// own recording of a five-healer Jad fight ends every healer's healing for good on the tick the
+// player's hit lands (healers healing on 146-174, 148 and 148-168, then hit for 56, 40 and 17; the
+// other two, one hit at 155 and one only aggroed, never heal), and rsprox (rev 227, 24 drawn-off
+// healers) has 129 attacks, none with a heal.
 function tendJads(session) {
   const { Animation, Graphic, NpcIdentifiers: Npcs, PathFinder } = core;
   const now = cycle();
@@ -989,6 +997,7 @@ function processRun({ player }) {
     session.wave = session.nextWave ?? session.wave + 1;
     session.nextWave = null;
     player.setAttribute(ATTR_WAVE, session.wave);
+    saveClock(player, session);
     // The supports come down before the Jads, however the run got there.
     if (session.wave >= JAD_WAVE) [...session.supports].forEach((support) => collapse(session, support, false));
     player.setAttribute(ATTR_SUPPORTS, savedSupports(session));
@@ -1068,11 +1077,6 @@ const TZKAL_ZUK_TASK_ID = 105;
 /**
  * `slayer:on-task-match` (Tasks.Slayer.js): the arena's creatures count as the TzKal-Zuk task's for the
  * on-task bonuses that ask `slayer:on-task`, which is what the Wiki promises ("a TzKal-Zuk task will
- * affect all monsters inside the Inferno"). It is no counted kill: the task's count is still Zuk's.
- */
-/**
- * `slayer:on-task-match` (Tasks.Slayer.js): the arena's creatures count as the TzKal-Zuk task's for the
- * on-task bonuses that ask `slayer:on-task`, which is what the Wiki promises ("a TzKal-Zuk task will
  * affect all monsters inside the Inferno"). Only inside a run: TzHaar-Ket-Rak's challenges play in
  * this same arena - the six-Jad challenge among them - so the bounds alone are no proof of the
  * Inferno. It is no counted kill: the task's count is still Zuk's.
@@ -1097,7 +1101,7 @@ function finishRun(player, wavesCleared, won) {
   if (session?.logoutRequested) player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 0);
   player.setAttribute(ATTR_WAVE, null);
   player.setAttribute(ATTR_SUPPORTS, null);
-  player.setAttribute(ATTR_STARTED_AT, null);
+  player.setAttribute(ATTR_ELAPSED_TICKS, null);
   player.setNpcViewDistance?.(null);
   if (session?.zuk) zuk.closeHud(player);
   if (session) {
@@ -1191,8 +1195,11 @@ function runDeath(event) {
   const session = sessionOf(event.player);
   if (!session) return;
   event.handled = true;
-  // Falling after TzKal-Zuk is already down still counts as the win.
-  if (session.exitAt !== -1) finishRun(event.player, FINAL_WAVE, true);
+  // Falling after TzKal-Zuk is already down still counts as the win - on the tick his killing hit
+  // lands as on the tick after it, when the death block is shown. His own body is read too, for a
+  // player who dies on that same tick.
+  const zukDown = session.zukDown === true || (session.zuk?.zuk?.getHitpoints() ?? 1) <= 0;
+  if (zukDown || session.exitAt !== -1) finishRun(event.player, FINAL_WAVE, true);
   else finishRun(event.player, session.wave - 1, false);
 }
 
@@ -1267,11 +1274,17 @@ function runLogout({ player }) {
   saveRun(player, session);
 }
 
+/** Writes the ticks this run has run for, the figure resumeRun puts back in front of the next login's. */
+function saveClock(player, session) {
+  player.setAttribute(ATTR_ELAPSED_TICKS, Math.max(0, cycle() - session.startedAt));
+}
+
 /** Keeps the run on the player and takes the arena down, without paying it out. */
 function saveRun(player, session) {
   sessions.delete(player);
   player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 0);
   player.setAttribute(ATTR_SUPPORTS, savedSupports(session));
+  saveClock(player, session);
   if (session.zuk) zuk.closeHud(player);
   session.area.leave(player, false);
   if (player.getArea() === session.area) player.setArea(null);
@@ -1290,15 +1303,15 @@ function resumeRun({ player }) {
   const wave = Number(player.getAttribute(ATTR_WAVE) ?? 0);
   if (wave >= 1 && wave <= FINAL_WAVE && inArena(player)) {
     // Live's clock rides the pause: its resumed run reports "Duration: 1:59:05" for a run that was
-    // saved mid-way, so the start saved with it is the one the run resumes on.
+    // saved mid-way, so the ticks it had run for are put back in front of this login's.
     startRun(player, wave, player.getAttribute(ATTR_SUPPORTS) ?? null, FIRST_WAVE_DELAY_TICKS,
-      Number(player.getAttribute(ATTR_STARTED_AT)) || 0);
+      Number(player.getAttribute(ATTR_ELAPSED_TICKS)) || 0);
   } else if (inArena(player)) {
     player.moveTo(exitTile());
   } else if (wave !== 0) {
     player.setAttribute(ATTR_WAVE, null);
     player.setAttribute(ATTR_SUPPORTS, null);
-    player.setAttribute(ATTR_STARTED_AT, null);
+    player.setAttribute(ATTR_ELAPSED_TICKS, null);
   }
 }
 
@@ -1341,7 +1354,7 @@ function describeEncounters({ npcIds }) {
 }
 
 module.exports = {
-  ATTR_WAVE, ATTR_SUPPORTS, ATTR_COMPLETIONS, ATTR_STARTED_AT, TZHAAR_KET_KEH, WAVE_MESSAGE_COLOUR,
+  ATTR_WAVE, ATTR_SUPPORTS, ATTR_COMPLETIONS, ATTR_ELAPSED_TICKS, TZHAAR_KET_KEH, WAVE_MESSAGE_COLOUR,
   KEH_INTRO_NAME, KEH_INTRO_LINE, KEH_INTRO_SEQ,
   init, spawn, say, sayHeld, closeChatbox, faceTarget, tile, cycle, addJad, sessionOf, describeEncounters,
   enter, leave, completions, setNextWave, processRun, defeatedLine, runDeath, keepItemsInRun, noTeleportOut, guardPassives, supportsCollapse, resumeRun, runLogout, holdLogout,

@@ -72,9 +72,10 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
   animation 7601 and `mole_burrow_up` (1644) land with it; the meleer then holds that tile for the
   three-tick animation before stepping off, and its first attack is rise + 9 (see below).
   `mole_burrow_down` (1641) plays on the dig. Both burrow sounds are area sounds of range 10.
-- **Jal-MejRah** attacks at 4 tiles (the Wiki's "only 4 squares"), its run-energy drain is prevented
-  by Protect from Missiles, and a hit also drains one point of a random combat stat, raising the bat's
-  own by the same. The amount is the Wiki's "slightly"; no recording measures it.
+- **Jal-MejRah** attacks at 4 tiles (the Wiki's "only 4 squares") and its run-energy drain is
+  prevented by Protect from Missiles. A bite that lands drains one point off every combat stat on a
+  chance - the Wiki's "a chance to drain all combat stats by 1 on every successful hit" - and the bat
+  keeps nothing for itself. A missed bite drains no stat; run energy goes either way ("every hit").
 - **Jal-Nib** nest in the 3x3 centred on (2266,5346), at most two per tile, facing south, and walk to
   a support at once. Each wave's nibblers take the standing supports in turn; with every support down
   they go for the player instead. Their attacks on a support are audible (`lavabeast_attack` 595, area,
@@ -91,6 +92,9 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
   (3403); `magma_bite` (291) delay 15 for the bat. Four ids (7693, 7694, 7695, 7698) lose their
   `attack` entry in `npc-combat-sounds.json` so the engine cannot play a second sound beside the
   method's, and 7702, 7703 and 7704 gain death sounds (`magmaquiris_death` 599, `dragon_death` 409).
+  Both come from the table's generator, not from the file: `mine-npc-combat-sounds.mjs` scopes those
+  ids for the three attack sounds it no longer mines (`SCOPED_SOUNDS`), and a re-mine fills the three
+  summoned forms' missing death from the wave monster they are a form of (`SOUNDS_LIKE`).
 
 ## JalTok-Jad
 
@@ -104,13 +108,19 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 - **They stand beside the Jad, never on it.** A healer walks to the tile just outside the 5x5 body on
   the side it is already on, and heals from 2 tiles out. Live's 566 recorded healer tiles put none of
   them inside a Jad's footprint (16 of its 17 healers never came closer than one tile) and its 53 heals
-  came 38 times from one tile and 15 from two. Routing them at the Jad's own tile, as the Fight Caves
+  came 38 times from one tile and 15 from two; a five-healer Jad challenge adds 15 more, 12 from one
+  tile and 3 from two, each with `tzhaar_heal` (444) on the Jad that tick. Routing them at the Jad's own tile, as the Fight Caves
   copy did, walked them onto it. Their head is the Jad's from the spawn on and stays there - live's
   166 healer `facing` blocks carry no reset - which takes a held entity facing, since the engine clears
   a plain interaction once its target stands more than two tiles off.
 - **A healer drawn onto the player never heals its Jad again**, even perched at melee distance of it:
-  what makes "run through Jad to trap the healers behind" work, and what the Wiki's "can still heal if
-  within the trigger range" reads against.
+  what makes "run through Jad to trap the healers behind" work. The Wiki's "can still heal if within
+  the trigger range and in combat with the player" is the Fight Caves healer; the Inferno's own
+  recording ends every healer's healing for good on the tick the player's hit lands - the three that
+  healed stopped at once (healing on 146-174, 148 and 148-168, then hit for 56, 40 and 17), and the
+  other two never healed at all (one hit at 155, one only ever aggroed). Their aggro does not lapse
+  either: a healer keeps attacking the player long after it was last hit (one still swinging 20 ticks
+  later).
 - **They die with the body.** A Jad's death animation plays, and 6 ticks later its removal and every
   healer's go out on the same tick; ours used to drop them on the killing blow.
 
@@ -153,9 +163,12 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 On Zuk's killing hit, the run's `Duration:` goes out - h:mm:ss over an hour, with centiseconds when
 precise timing is on - against the player's best, then the kill count. `(new personal best)` is only
 said when the run beats the best that is saved: `inferno:best-ticks` and the run's clock
-(`inferno:started-at`) are persistent attributes, so a kill after a logout, or a run resumed after a
+(`inferno:elapsed-ticks`) are persistent attributes, so a kill after a logout, or a run resumed after a
 pause, is measured against the record and not against nothing. Live's own resumed run reports
-`Duration: 1:59:05` for about 21 minutes of play: its clock spans the pause, and so does ours.
+`Duration: 1:59:05` for about 21 minutes of play: its clock spans the pause, and so does ours. What is
+saved is the ticks the run had run for, not the cycle it started on - a process cycle restarts at 0
+with the server, so a saved start from an older process made the duration, and any best cut from it,
+whatever the two counters happened to differ by.
 
 ## The rocky supports
 
@@ -179,22 +192,34 @@ You may now log out.", and the run is saved at the wave it would have played nex
 damage, so the next login resumes there. A logout forced with a wave under way repeats that wave. A
 logout never pays TokKul.
 
-## Where this goes with the recordings against the Wiki
+## Where this goes against the Wiki
 
-Four rules follow the recordings and say so next to the code:
+Three rules follow the recordings where the Wiki's wording reads the other way, and say so next to the
+code:
 
-- **The meleer's first attack after a rise is 9 ticks** from the tick the rise starts. The Wiki's "6
-  ticks after coming up" counts from the end of the three-tick rise animation, so 6 + 3 = 9; live's
-  first attack is rise + 9 on 16 of its 24 recorded rises.
 - **The healers' heal reach is 2 tiles** from the Jad's 5x5 footprint, not "melee distance" as the Wiki
-  puts it: 15 of live's 53 heals came from two tiles. They also stand beside the body, never on it.
+  puts it: 15 of live's 53 heals came from two tiles, and 3 of a five-healer Jad challenge's 15. They
+  also stand beside the body, never on it.
 - **A healer drawn onto the player never heals its Jad again**, even at melee distance of it, where the
-  Wiki says a healer in melee distance still heals. No recorded heal contradicts it.
-- **The dig clock is re-armed by the meleer's own attacks** past its first 30 ticks rather than by
-  "entering combat": no recorded dig caught a digger swinging.
+  Wiki says a healer in melee distance can still heal. The Inferno's own healers stop the tick the
+  player's hit lands, and their aggro does not lapse. That Wiki sentence describes the Fight Caves
+  healer; the two share a name, not a rule.
+- **A Jal-MejJak bombards the band in front of itself**, 5-8 tiles south of the healer and within 4
+  tiles of its own column, wherever the player is standing: live's 63 blasts land there, so a player
+  hugging the south wall outruns them. The Wiki's "bombard the player's area" is read as the arena the
+  player walks in, not the tiles around them.
 
-One amount is an estimate rather than a measurement, and says so in the code: the Jal-MejRah's stat
-drain is the Wiki's "slightly".
+Two more look like disagreements and are not, so they are worth writing down:
+
+- **The meleer's first attack after a rise is 9 ticks** from the tick the rise starts: the Wiki's "6
+  ticks after coming up" counts from the end of the three-tick rise animation, so 6 + 3 = 9, and live's
+  first attack is rise + 9 on 16 of its 24 recorded rises.
+- **The dig clock is re-armed by the meleer's own attacks** past its first 30 ticks rather than by
+  "entering combat": none of the 24 recorded digs caught a digger swinging, and the one swing between
+  two digs pushed the next one out past it.
+
+The Jal-MejRah's stat sap is the one number the Wiki does not give: its "chance" is set to one bite in
+ten, which is what the recordings show, and every combat stat drops by one when it fires.
 
 ## Not covered
 

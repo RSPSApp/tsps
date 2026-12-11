@@ -30,8 +30,9 @@ module.exports = {
     api.persistAttribute(entry.ATTR_SACRIFICED);
     // The run's clock and its best length ride the save: live's resumed run reports "1:59:05", the
     // whole span from its first wave with the pause in it, and a best kept in memory alone turned
-    // the first kill after every logout into a "new personal best".
-    api.persistAttribute(run.ATTR_STARTED_AT);
+    // the first kill after every logout into a "new personal best". The clock is saved as the ticks
+    // it has run for, not as the cycle it started on: a process cycle restarts at 0 with the server.
+    api.persistAttribute(run.ATTR_ELAPSED_TICKS);
     api.persistAttribute(combatAchievements.ATTR_BEST_TICKS);
     api.onNpcDialogueCondition(entry.answerCondition);
     api.onCustomEvent("npc-dialogue:action", entry.handOverCape);

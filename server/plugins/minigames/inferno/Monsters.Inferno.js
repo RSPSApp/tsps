@@ -17,9 +17,12 @@ module.exports = function registerInfernoMonsters(api, hooks) {
   // 4 squares" - the live bat reaches one tile further than the old 3.
   const BAT_RANGE = 4;
   const BAT_RUN_DRAIN = 3;
-  // The stats a Jal-MejRah's bite can sap, in the definition's stat-slot order (NPC.getMaxLevel);
-  // its own go up by the same amount.
+  // The stats a Jal-MejRah's successful bite can sap, all five at once (Wiki: "a chance to drain all
+  // combat stats by 1 on every successful hit").
   const BAT_DRAINS = ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC"];
+  // The Wiki gives the chance no number; the recordings put it near one bite in ten (the drain shows
+  // up a handful of times over a run's worth of bites). One in ten of the bites that land.
+  const BAT_SAP_CHANCE = 10;
   const JAD_RANGE = 15;
   const JAD_LAUNCH_TICKS = 3;
   // Wiki (JalTok-Jad): it "can attack with melee every 4 ticks", against its usual 8.
@@ -72,14 +75,18 @@ module.exports = function registerInfernoMonsters(api, hooks) {
     }(Math.max(1, ticks), npc, false));
   }
 
-  /** Lands a hit of `style` after `ticks`, rolled (prayer included) at that moment. */
+  /**
+   * Lands a hit of `style` after `ticks`, rolled (prayer included) at that moment. `onLand` hears the
+   * target and the hit itself, so a creature can read what the hit deals (`onApplied`).
+   */
   function land(npc, target, style, ticks, onLand) {
     TaskManager.submit(new class extends Task {
       execute() {
         this.stop();
         if (target.getHitpoints() <= 0 || !target.isRegistered()) return;
-        CombatFactory.addPendingHit(new PendingHit(npc, target, STYLES[style], 0));
-        onLand?.(target);
+        const hit = new PendingHit(npc, target, STYLES[style], 0);
+        CombatFactory.addPendingHit(hit);
+        onLand?.(target, hit);
       }
     }(Math.max(1, ticks), npc, false));
   }
@@ -182,10 +189,11 @@ module.exports = function registerInfernoMonsters(api, hooks) {
       }
       npc.performAnimation(new Animation(this.far.anim));
       this.playLaunchSound(target, this.far.style);
-      fire(npc, target, this.far.projectile, this.style, (landed) => this.landed(npc, landed));
+      fire(npc, target, this.far.projectile, this.style, (landed, hit) => this.landed(npc, landed, hit));
       return [];
     }
 
+    /** A shot of this creature's has landed: `hit` is what it deals, once the queue rolls it. */
     landed() {}
 
     attackDistance(npc) {
@@ -226,32 +234,31 @@ module.exports = function registerInfernoMonsters(api, hooks) {
     }
   }
 
-  // Jal-MejRah: a short-range ranged bat whose hits sap run energy and combat stats, both prevented by
-  // Protect from Missiles (Wiki: Jal-MejRah, and the update that stopped it draining run energy under
-  // the prayer). A stat point per hit is the Wiki's "slightly"; no recording measures the amount.
+  // Jal-MejRah: a short-range ranged bat whose bites sap run energy and, on a chance of the ones that
+  // land, drain every combat stat by one - both prevented by Protect from Missiles (Wiki: Jal-MejRah,
+  // and the update that stopped it draining run energy under the prayer). The bite takes nothing for
+  // the bat itself: no recording shows its own levels rising.
   class JalMejRahCombat extends InfernoCombat {
     constructor() {
       super({ ranged: { anim: 7578, projectile: 1382 }, range: BAT_RANGE });
     }
 
-    landed(npc, target) {
+    landed(npc, target, hit) {
       if (!target.isPlayer()) return;
       if (praying(target, PrayerHandler.PROTECT_FROM_MISSILES)) return;
       target.setRunEnergy(Math.max(0, target.getRunEnergy() - BAT_RUN_DRAIN));
       target.getPacketSender().sendRunEnergy();
-      // BAT_DRAINS is the definition's stat-slot order, so the roll is also the stat's slot.
-      const roll = Misc.getRandom(BAT_DRAINS.length - 1);
-      const skill = api.core.Skill[BAT_DRAINS[roll]];
-      const player = target.getSkillManager();
-      const drained = Math.max(0, player.getCurrentLevel(skill) - 1);
-      if (drained === player.getCurrentLevel(skill)) return;
-      player.setCurrentLevel(skill, drained, true);
-      // The bat gains the point its bite took: setCurrentLevels clamps to the raised maximum, and
-      // the maximum's boost overwrites rather than adds, so both rise by one with every bite. The
-      // current level is read first - an unscathed stat reads as its maximum, boost included.
-      const current = npc.getCurrentLevel(skill);
-      npc.setMaxLevelBoost(skill, npc.getMaxLevel(skill) - npc.getCurrentDefinition().getStats()[roll] + 1);
-      npc.setCurrentLevels(skill, current + 1);
+      // What the bite lands for is rolled by the hit queue, so the sap is read off the splat: "every
+      // successful hit" is a bite that took hitpoints, and a missed one (a blue 0) takes nothing.
+      for (const part of hit.getHits()) part.onApplied((taken) => {
+        if (taken <= 0 || Misc.getRandom(BAT_SAP_CHANCE - 1) !== 0) return;
+        const skills = target.getSkillManager();
+        for (const name of BAT_DRAINS) {
+          const skill = api.core.Skill[name];
+          const current = skills.getCurrentLevel(skill);
+          if (current > 0) skills.setCurrentLevel(skill, current - 1, true);
+        }
+      });
     }
   }
 

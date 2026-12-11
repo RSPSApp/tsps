@@ -511,6 +511,39 @@ test("content can exclude an exact NPC from both on-task queries and task kill c
   assert.ok(queries >= 2, "query and authoritative death handling both consult content");
 });
 
+test("an encounter can count a monster its task does not list as on task, for the bonuses that ask slayer:on-task", t => {
+  const player = createPlayer();
+  giveTask(player, 3, "TzKal-Zuk", 1);
+  const at = { getX: () => 2270, getY: () => 5340, getZ: () => 0 }; // the arena
+  const creature = npc(7698, at); // Jal-Xil, a wave monster of the Inferno: no part of the TzKal-Zuk task
+  const asked = [];
+  const prior = handlers.events.get("slayer:on-task-match");
+  // The Inferno answers for the creatures of its own run (Run.Inferno.onTaskMatch), so the stand-in
+  // here is that answer: it reads the run memo the real handler checks, and nothing else.
+  const runOf = { player };
+  handlers.events.set("slayer:on-task-match", [(request) => {
+    asked.push(request);
+    if (request.npc?.__infernoRun === runOf) request.onTask = true;
+  }]);
+  t.after(() => (prior ? handlers.events.set("slayer:on-task-match", prior) : handlers.events.delete("slayer:on-task-match")));
+  const onTask = () => {
+    const request = { player, npc: creature, onTask: false };
+    for (const fn of handlers.events.get("slayer:on-task")) fn(request);
+    return request.onTask;
+  };
+  assert.equal(onTask(), false, "outside the encounter's own fight it is not on task");
+  assert.equal(asked.length, 1, "the query reached the encounter, not only the task's own list");
+  creature.__infernoRun = runOf;
+  assert.equal(onTask(), true, "the encounter's answer is the on-task bonus");
+  const request = asked.at(-1);
+  assert.equal(request.task.taskId, 105, "asked with the assignment the content checks");
+  assert.equal(request.task.taskId, taskId("TzKal-Zuk"));
+  assert.equal(request.name, "Jal-Xil");
+  assert.equal(request.location, at, "and where the monster is");
+  assert.equal(request.player, player);
+  delete creature.__infernoRun;
+});
+
 test("a target eligibility veto removes black-mask and imbued helmet accuracy and damage bonuses", t => {
   const player = createPlayer();
   giveTask(player, 3, "Bloodveld", 3);

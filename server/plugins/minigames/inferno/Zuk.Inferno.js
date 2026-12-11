@@ -222,8 +222,11 @@ function tend(session) {
     // Live's death block - the health overlay closing, the duration line, the silence and the jingle
     // - lands on the tick Zuk's death animation is played, which tsps shows a tick after the hit that
     // kills him (inferno2: the last hit [2089], the animation and the block [2090]), and the exit is
-    // five ticks after it. So the block waits for the animation's tick.
+    // five ticks after it. So the block waits for the animation's tick. The win itself does not: it is
+    // his killing hit's, marked here, because the wave's blasts and the summoned Jad outlive him for
+    // that tick and a death they land is still the run's win (runDeath).
     if (state.deathAt === -1) {
+      session.zukDown = true;
       state.deathAt = now + 1;
       return false;
     }

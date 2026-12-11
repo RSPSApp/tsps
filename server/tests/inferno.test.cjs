@@ -227,9 +227,21 @@ function createWorld() {
     PendingHit: class {
       constructor(attacker, target, method, config) {
         Object.assign(this, { attacker, target, style: method.type(), rollAccuracy: config?.rollAccuracy ?? true, delay: typeof config === 'number' ? config : config?.delay ?? 0 });
+        // One splat, as the engine builds it. What it lands for is the engine's own roll, which the
+        // fake engine sets: one hitpoint, or `world.hitDamage` for a hit that missed.
+        const splat = {
+          damage: world.hitDamage ?? 1,
+          observers: [],
+          onApplied(observer) { this.observers.push(observer); return this; },
+        };
+        this.splats = [splat];
       }
+
+      getHits() { return this.splats; }
     },
-    CombatFactory: { addPendingHit: (hit) => world.hits.push(hit) },
+    // The hit queue applies a hit on its landing tick, once the attack that armed it is done - which
+    // is where `onApplied` hears what it took. The fake applies it from `tick`, below.
+    CombatFactory: { addPendingHit: (hit) => { world.hits.push(hit); (world.queued ??= []).push(hit); } },
     PrayerHandler: { PROTECT_FROM_MAGIC: 16, PROTECT_FROM_MISSILES: 17, isActivated: (mob, prayer) => mob.prayers?.has(prayer) === true },
     Projectile: class {
       constructor(from, to, target, id, delay, speed, startHeight, endHeight) {
@@ -349,6 +361,10 @@ function tick(player, ticks = 1) {
       if (--scheduled.remaining > 0) continue;
       world.tasks.splice(world.tasks.indexOf(scheduled), 1);
       scheduled.task.execute();
+    }
+    // What landed this tick takes its hitpoints now, after the run's own tick armed it.
+    for (const hit of world.queued?.splice(0) ?? []) {
+      for (const splat of hit.getHits?.() ?? []) for (const observer of splat.observers) observer(splat.damage);
     }
     run.processRun({ player });
     for (const npc of world.npcs) {
@@ -1032,7 +1048,7 @@ test('TzKal-Zuk: the glyph shields, summons arrive on cue and his death wins the
 });
 
 test('the run clock and the personal best are saved with the player, as every other boss keeps its best', () => {
-  assert.ok(world.persisted.includes(run.ATTR_STARTED_AT), 'the clock rides a logout');
+  assert.ok(world.persisted.includes(run.ATTR_ELAPSED_TICKS), 'the clock rides a logout');
   assert.ok(world.persisted.includes(combatAchievements.ATTR_BEST_TICKS), 'and so does the best');
 });
 
@@ -1069,18 +1085,55 @@ test('a faster kill does replace the saved best', () => {
 
 test("a paused run's clock resumes where it stopped, so its duration covers the whole run", () => {
   // Live's own resumed run reports "Duration: 1:59:05" (inferno2 [2090]): the clock spans the
-  // pause, so the start saved with the wave is the one the run comes back on.
-  const savedStart = world.cycle - 100;
-  const { player, session } = startAt(40, { [run.ATTR_STARTED_AT]: savedStart });
-  assert.equal(session.startedAt, savedStart, 'the clock is the saved one, not the login');
+  // pause, so the ticks saved with the wave are the ones the run comes back on.
+  const saved = 100;
+  const { player, session } = startAt(40, { [run.ATTR_ELAPSED_TICKS]: saved });
+  assert.equal(session.startedAt, world.cycle - saved, 'the clock is the saved elapsed, not the login');
   run.leave(player);
 });
 
 test('a fresh run starts its own clock, whatever an abandoned save left behind', () => {
-  const player = new FakePlayer({ [run.ATTR_WAVE]: 3, [run.ATTR_STARTED_AT]: world.cycle - 5000 });
+  const player = new FakePlayer({ [run.ATTR_WAVE]: 3, [run.ATTR_ELAPSED_TICKS]: 5000 });
   player.moveTo(new Location(3222, 3218, 0)); // outside the arena: the stale run is dropped
   run.resumeRun({ player });
-  assert.equal(player.getAttribute(run.ATTR_STARTED_AT), null, 'the abandoned clock goes with it');
+  assert.equal(player.getAttribute(run.ATTR_ELAPSED_TICKS), null, 'the abandoned clock goes with it');
+});
+
+test("the saved clock is elapsed ticks, so another process's cycle cannot mispay the duration", () => {
+  // A start saved as a cycle, resumed in a process whose counter was shorter than it, printed no
+  // Duration line at all (and stretched one printed in the other direction). Elapsed ticks cannot.
+  const saved = 500000; // far past this process's cycle count
+  const { player, session } = startAt(69, { [run.ATTR_ELAPSED_TICKS]: saved });
+  world.random = 0;
+  tick(player, 10 + 4); // the transition's message box, then Zuk two ticks on
+  kill(session.zuk.zuk);
+  tick(player, 2);
+  assert.ok(player.messages.some((message) => message.startsWith('Duration:')), 'the run prints its duration');
+  const ticks = Number(player.getAttribute(combatAchievements.ATTR_BEST_TICKS));
+  assert.ok(ticks >= saved, `the whole run counts (${ticks} >= ${saved})`);
+  run.leave(player);
+});
+
+test('a death on the tick Zuk falls is still the win, on that tick and on the one his body goes down', () => {
+  // On the killing tick: his body is down, the run's own tick has not read it yet.
+  const first = startAt(69);
+  world.random = 0;
+  tick(first.player, 10 + 4);
+  kill(first.session.zuk.zuk);
+  run.runDeath({ player: first.player, handled: false });
+  assert.equal(run.completions(first.player), 1, 'the killing hit is the win, blasts and all');
+
+  // The tick after: the death block waits for the animation, and a queued hit that lands then - the
+  // wave's blasts and the summoned Jad are deliberately still alive - still finds the win made.
+  const second = startAt(69);
+  tick(second.player, 10 + 4);
+  kill(second.session.zuk.zuk);
+  tick(second.player);
+  assert.equal(second.session.exitAt, -1, 'the death block waits for the animation');
+  second.player.setHitpoints(0);
+  run.runDeath({ player: second.player, handled: false });
+  assert.equal(run.completions(second.player), 1, 'and the death after it still wins');
+  assert.equal(second.player.items.get(Items.INFERNAL_CAPE), 1, 'the cape is paid');
 });
 
 function winZuk(random) {
@@ -1865,7 +1918,7 @@ test('a collapsing pillar is heard: 100_cauldron_explodes, range 10, at the pill
   run.leave(player);
 });
 
-test('a Jal-MejRah saps run energy and a combat stat unless Protect from Missiles is up (Wiki)', () => {
+test('a Jal-MejRah saps run energy every bite and, on a chance of the ones that land, every combat stat (Wiki)', () => {
   const player = new FakePlayer();
   player.prayers = new Set();
   const bat = new FakeNpc(Npcs.JAL_MEJRAH, new Location(2270, 5340, 0));
@@ -1877,20 +1930,33 @@ test('a Jal-MejRah saps run energy and a combat stat unless Protect from Missile
     method.hits(bat, player);
     tick(player, 2);
   };
+  // The five combat stats the Wiki's sentence names, by FakePlayer's Skill ids.
+  const stats = () => [0, 2, 1, 4, 6].map((skill) => player.getSkillManager().getCurrentLevel(skill));
   world.random = 0;
   lands();
-  assert.equal(player.runEnergy, 97, '3 run energy a hit');
-  assert.equal(player.getSkillManager().getCurrentLevel(0), 98, 'and a combat stat point');
-  assert.equal(bat.getCurrentLevel(0), 11, 'the bat gains what the player lost');
+  assert.equal(player.runEnergy, 97, '3 run energy a bite, landed or not');
+  assert.deepEqual(stats(), [98, 98, 98, 98, 98], 'and every combat stat by one, not one of them');
+  assert.equal(bat.getCurrentLevel(0), 10, 'the bat takes nothing for itself');
   lands();
-  assert.equal(player.getSkillManager().getCurrentLevel(0), 97, 'the stat keeps draining');
-  assert.equal(bat.getCurrentLevel(0), 12, 'and the bat keeps gaining it, a point a bite');
+  assert.deepEqual(stats(), [97, 97, 97, 97, 97], 'the stats keep draining');
+
+  // The Wiki's "chance": the roll is one bite in ten, and a bite that misses (a blue 0) takes nothing.
+  world.randoms = [5]; // not the one roll in ten
+  lands();
+  assert.deepEqual(stats(), [97, 97, 97, 97, 97], 'the roll that misses the chance drains nothing');
+  world.hitDamage = 0;
+  world.random = 0;
+  lands();
+  assert.deepEqual(stats(), [97, 97, 97, 97, 97], 'a missed bite drains no stat');
+  assert.equal(player.runEnergy, 88, 'its run energy still goes');
+  delete world.hitDamage;
 
   player.prayers = new Set([17]);
   player.runEnergy = 100;
   const energy = player.runEnergy;
   lands();
   assert.equal(player.runEnergy, energy, 'Protect from Missiles stops the drain');
+  assert.deepEqual(stats(), [97, 97, 97, 97, 97], 'and the stats with it');
 });
 
 test('a Jal-Zek that raises the dead skips an attack cycle, then keeps its cadence', () => {
@@ -1939,6 +2005,9 @@ test("a Jad's melee swing delays only the attack that follows it", () => {
 });
 
 test('a TzKal-Zuk task makes every creature of the run on task, and cast no kill', () => {
+  // The wiring: the plugin answers the Slayer plugin's `slayer:on-task-match`, which is the only way
+  // the helmet's boost reaches the waves (tests/slayer.test.cjs drives the other end).
+  assert.ok(world.hooks.onCustomEvent.includes(run.onTaskMatch), 'the plugin answers slayer:on-task-match');
   const { player, session } = startAt(12);
   const creature = [...session.npcs][0];
   const request = { player, task: { taskId: 105 }, npc: creature, onTask: false };

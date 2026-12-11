@@ -253,6 +253,14 @@ rebuild([{ x: 10, y: 10, w: -30, h: 5, extra: { type: 9 } }]);
 assert.equal(flush().rootDirty, true, "a line child redraws the root");
 rebuild([{ x: 10, y: 10, w: 30, h: 30, extra: { type: 6 } }]);
 assert.equal(flush().rootDirty, true, "a model child redraws the root");
+rebuild([{ x: 300, y: 300, w: 20, h: 60, extra: { type: 5, spriteId: 297, spriteAngle: 9000 } }]);
+assert.equal(flush().rootDirty, true, "a rotated sprite reaches past its box");
+rebuild([{ x: 300, y: 300, w: 20, h: 60, extra: { type: 5, spriteId: 297, isIf3: false } }]);
+assert.equal(flush().rootDirty, true, "a legacy sprite draws at its own size");
+rebuild([{ x: 300, y: 300, w: 20, h: 60, extra: { type: 5, spriteId: 297 } }]);
+flush();
+rebuild([{ x: 304, y: 302, w: 20, h: 60, extra: { type: 5, spriteId: 297 } }]);
+assert.equal(flush().rootDirty, false, "a plain sprite stays in its box");
 // ...and a child that has children of its own, whether it is the new one or the one replaced.
 rebuild([{ x: 10, y: 10, w: 30, h: 30, extra: { type: 0, children: [{ uid: nextUid++, type: 3 }] } }]);
 assert.equal(flush().rootDirty, true, "a nested new child redraws the root");

@@ -123,7 +123,7 @@ const REBUILD_MAX_RECTS = 16;
  * same as the one it replaces (`sameDrawing`, wherever each is put) in the same place is left
  * alone and reported to `kept`, as it is not drawn again. Undefined when the rects can't be told before drawing:
  * - the parent is not a layer or has not been drawn;
- * - a child is not a plain rectangle, sprite or text, or has children of its own;
+ * - a child is not a plain rectangle, unrotated sprite or text, or has children of its own;
  * - a text child is new or says something else: text may run past its box, and only drawing
  *   measures it. One that only moved fits as the one it replaces did.
  */
@@ -141,8 +141,10 @@ export function rebuiltChildrenRects(
     if (!finite(p._absX, p._absY, p._absWidth, p._absHeight, p._absLogicalX, p._absLogicalY, p._absScaleX, p._absScaleY)) {
         return undefined;
     }
-    // Rectangles, text and sprites; a model or a line is not bounded by its box.
+    // Rectangles, text and sprites; a model or a line is not bounded by its box, nor is a
+    // rotated sprite or a legacy component's (drawn at the sprite's own size).
     const simple = (child: any) => (child.type === 3 || child.type === 4 || child.type === 5) &&
+        child.isIf3 !== false && !(child.type === 5 && child.spriteAngle) &&
         !(Array.isArray(child.children) && child.children.length > 0);
 
     type Box = { x0: number; y0: number; x1: number; y1: number };

@@ -35,6 +35,7 @@ const api = {
   persistAttribute() {},
   onObjectInteraction() {},
   onNpcInteraction() {},
+  onItemOnNpc() {},
   onInterfaceActionButton() {},
   onCustomEvent() {},
   onCanAttack() {},

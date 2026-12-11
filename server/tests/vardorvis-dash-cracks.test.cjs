@@ -110,6 +110,7 @@ test("below 130 hitpoints the third dart cracks random spots of the 5x5 at 6, no
     assert.ok(third.length >= 2 && third.length <= 3, `2 or 3 cracks: ${third.length}`);
     for (const [dx, dy, delay] of third) {
       assert.ok(Math.abs(dx) <= 2 && Math.abs(dy) <= 2, `in the 5x5 round the player: ${dx},${dy}`);
+      assert.ok(dx || dy, "never the player's own tile (Wiki: only the first dart cracks under them)");
       assert.equal(delay, 6);
     }
   }

@@ -103,7 +103,7 @@ const STRAIGHT_DELAYS = [3, 3, 6, 9, 12];
 /** Round a corner: the crack outside his start, then the landing column's 3 tiles. */
 const TURN_DELAYS = [3, 6, 6, 9];
 const SIZE = 2;
-/** The third dart: 2 or 3 random tiles of the 5x5 round the player, at 6 cycles. */
+/** The third dart: 2 or 3 random tiles of the 5x5 round the player, never their own tile, at 6 cycles. */
 const SCATTER_TILES = [2, 3];
 const SCATTER_DELAY = 6;
 const SCATTER_REACH = 2;
@@ -112,13 +112,14 @@ const SCATTER_REACH = 2;
  * A dash's third dart cracks random spots instead of a trail (Wiki, Vardorvis/Strategies: "the
  * third fills random spots in a 5x5 AoE centred on the player"), as [dx, dy, delay] from the
  * player's tile. Captured: rsprox 3285 [18805] 2,-1 and 1,0, and 1156 [27496] (the player had
- * stepped) three tiles, all at 6. Two other still third darts (3285 [18326], 1156 [27841]) follow
+ * stepped) three tiles, all at 6, neither cracking the player's tile (Wiki: the crack under the player
+ * "will only appear for the first dart"). Two other still third darts (3285 [18326], 1156 [27841]) follow
  * the trail; the Wiki decides.
  */
 function scatter() {
   const around = [];
   for (let dx = -SCATTER_REACH; dx <= SCATTER_REACH; dx++) {
-    for (let dy = -SCATTER_REACH; dy <= SCATTER_REACH; dy++) around.push([dx, dy]);
+    for (let dy = -SCATTER_REACH; dy <= SCATTER_REACH; dy++) if (dx || dy) around.push([dx, dy]);
   }
   return Common.shuffle(around).slice(0, Common.randomInt(...SCATTER_TILES)).map(([dx, dy]) => [dx, dy, SCATTER_DELAY]);
 }

@@ -242,8 +242,6 @@ const soulWars = M.defineMinigameScript({
     tier: { type: "choice", label: "Kit tier", choices: ["any", ...TIERS], default: "any" },
     again: { type: "boolean", label: "Queue again after a game", default: false },
   },
-  // The account has seen the Nomad's demonstration, as any Soul Wars player has.
-  setup: () => ({ varbits: { soul_wars_finished_tutorial: 1 } }),
   prepare({ state, params }) {
     M.assignTierKit(state, { tier: params.tier in { novice: 1, intermediate: 1, veteran: 1 } ? params.tier : pick(TIERS), excludeF2p: true });
   },

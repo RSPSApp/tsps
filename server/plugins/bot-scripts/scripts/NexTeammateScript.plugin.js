@@ -76,19 +76,6 @@ async function run(ctx) {
   }
 }
 
-const slots = (item, count) => Array.from({ length: count }, () => item);
-
-const KITS = {
-  melee: {
-    equipment: ["Torva full helm", "Torva platebody", "Torva platelegs", "Osmumten's fang", "Avernic defender", "Amulet of torture", "Infernal cape", "Primordial boots", "Ferocious gloves"],
-    potion: "Super combat potion(4)",
-  },
-  ranged: {
-    equipment: ["Armadyl helmet", "Armadyl chestplate", "Armadyl chainskirt", "Twisted bow", ["Dragon arrow", 1000], "Necklace of anguish", "Ava's assembler", "Pegasian boots", "Barrows gloves"],
-    potion: "Ranging potion(4)",
-  },
-};
-
 const nexTeammate = {
   id: "nex_teammate",
   group: "combat",
@@ -98,18 +85,6 @@ const nexTeammate = {
   params: {
     owner: { type: "string", label: "The player it fights for" },
     role: { type: "choice", label: "Role", choices: ["melee", "ranged"], default: "melee" },
-  },
-  // Its kit and levels, logged in at the safe room by the barrier.
-  setup: (params) => {
-    const kit = KITS[params.role] ?? KITS.melee;
-    return {
-      skills: { attack: 99, strength: 99, defence: 99, ranged: 99, magic: 99, hitpoints: 99, prayer: 99 },
-      equipment: kit.equipment,
-      // One slot each (none of them stacks).
-      inventory: [...slots("Saradomin brew(4)", 12), ...slots("Super restore(4)", 8), ...slots(kit.potion, 2), ...slots("Anglerfish", 6)],
-      replace: ["inventory", "equipment"],
-      location: [2904, 5203, 0],
-    };
   },
   progress: () => true,
   run,

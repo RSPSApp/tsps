@@ -40,14 +40,13 @@ function checkParamSpec(name, spec) {
 
 /**
  * Declare a bot script. Returns the frozen definition plugins register.
- * `{ id, name, description, members?, hidden?, params?, setup?, tasks? | run? | tick?, onStart?, onStop?, progress? }`
+ * `{ id, name, description, members?, hidden?, params?, tasks? | run? | tick?, onStart?, onStop?, progress? }`
  * `hidden: true` marks a helper that other scripts or plans start by id (ctx.runScript, a plan row): it is left out of
  * the ::bots Scripts tab and the MCP's list_scripts, but still runs by its id.
  * `progress(server)`, for a script deployed as a routine, given the bot's sdk.server: true when the bot is getting somewhere
  * though it has not moved, gained or lost anything (in a fight, say), so the routine's stall check
- * leaves it running. `setup` is the account a deployed bot starts with (skills, items, bank, quests…), in the format of
- * plugins/accounts/setup/Setup.AccountSetup.js, or a function of the params that returns one (asked per
- * bot); a deployment's own setup is applied after it.
+ * leaves it running. A script has no `setup`: the account a bot starts with (skills, items, quests...) is a plan's,
+ * the script's default plan (`default-<id>` in the shipped plans) and the row that deploys it.
  *
  * A director (`next` in place of tasks, run or tick) plays other scripts one after another:
  * `next({ username, params, state, previous, nowMs })` returns `{ script, params, forMs?, label? }`,
@@ -70,9 +69,7 @@ function defineBotScript(definition) {
     fail(`Script ${id}: tasks are { name, when(ctx), run(ctx) }`);
   }
   if (run !== undefined && typeof run !== "function") fail(`Script ${id}: run must be a function`);
-  if (definition.setup !== undefined && typeof definition.setup !== "function" && (!definition.setup || typeof definition.setup !== "object" || Array.isArray(definition.setup))) {
-    fail(`Script ${id}: setup must be an account setup object, or a function of the params that returns one`);
-  }
+  if (definition.setup !== undefined) fail(`Script ${id}: a script has no setup; the account a bot starts with is its plan's (the default-${id} plan)`);
   if (tick !== undefined && typeof tick !== "function") fail(`Script ${id}: tick must be a function`);
   if (definition.progress !== undefined && typeof definition.progress !== "function") fail(`Script ${id}: progress must be a function`);
   if (definition.hidden !== undefined && typeof definition.hidden !== "boolean") fail(`Script ${id}: hidden must be true or false`);

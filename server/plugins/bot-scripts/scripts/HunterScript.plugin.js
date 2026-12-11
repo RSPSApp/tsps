@@ -111,8 +111,6 @@ const hunter = {
     creature: { type: "string", label: "Creature (Crimson swift, Tropical wagtail, Carnivorous chinchompa ...) or best for its level", default: "best" },
     xp: { type: "number", label: "Hunter XP to gain before it stops (0 = forever)", default: 0, min: 0 },
   },
-  // Box traps are taught in Eagles' Peak.
-  setup: (params) => (/chinchompa/i.test(params.creature ?? "") ? { quests: { "Eagles' Peak": "complete" } } : {}),
   progress: () => true,
   run,
 };

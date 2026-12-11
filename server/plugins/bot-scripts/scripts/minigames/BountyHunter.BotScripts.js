@@ -29,7 +29,6 @@ const CHASE_STEP = 20;
 const WANDER_RADIUS = 8;
 const RETREAT_FOOD_RESERVE = 6;
 const CLICK_EVERY_MS = 2400;
-const COINS = 300_000;
 const PORTAL_ANSWERS = ["Yes, I acknowledge these rules.", "Yes"];
 
 const inArena = (at) => M.inBox(at, ARENA, 0) && !M.inBox(at, FORT, 0);
@@ -210,7 +209,6 @@ const bountyHunter = M.defineMinigameScript({
     profile: { type: "choice", label: "Skill", choices: ["tier", "elite"], default: "tier" },
     index: { type: "number", label: "Build (which of the band's)", default: 0, min: 0, max: 999 },
   },
-  setup: { inventory: [["Coins", COINS]] },
   prepare({ state, params }) {
     const band = params.band === "any" ? pick(Object.keys(BANDS)) : params.band;
     const [min, max] = band.split("-").map(Number);

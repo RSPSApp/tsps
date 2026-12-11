@@ -23,6 +23,7 @@ const { createPvpRuntime, startPvpWorld } = require("./scripts/pvp/PvpRuntime.Bo
 const { walkTurn } = require("./scripts/movement/Walking.BotScripts");
 const { spawnBot, isScriptedBot } = require("./Spawn.BotScripts");
 const { applySetup, planSetup } = require("../accounts/setup/Setup.AccountSetup");
+const { kitAccountSetup } = require("./scripts/pvp/PvpLoadoutPolicy.BotScripts");
 
 /** The bots' mode names (state.mode), as the PvP engine reads them. */
 const BEHAVIOR_MODE = Object.freeze({ ROAMING: "roaming", PVP: "pvp" });
@@ -154,7 +155,7 @@ function checkActivityAllowed(activity) {
 
 /**
  * Logs bots in on a script. `at` is { x, y, z }; `names` the usernames to use (else generated from
- * `prefix`); `setup` an account setup (accounts/setup/Setup.AccountSetup) applied over the script's own;
+ * `prefix`); `setup` account setups (accounts/setup/Setup.AccountSetup, or a list) the plan hands out;
  * `activity` what the world's bot settings know the deploy as: a minigame's id, "world" for the
  * startup population (source "population" or "population:<plan>"), else "developer".
  * Returns the usernames logged in.
@@ -166,10 +167,9 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
   const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
   const resolved = resolveParams(script, params);
   if (!at) throw new Error("Give a tile to log the bots in at");
-  // A setup function is asked once per bot (each PvP kit is rolled afresh); an object is planned once.
-  const plan = (given) => (given ? planSetup(given, host.api.core) : null);
-  const fixed = typeof script.setup === "function" ? null : plan(script.setup);
-  const given = plan(setup);
+  // What the plan hands out (sdk.plan: the script's default plan and the row's own), planned per bot so each
+  // `pvpKit` is rolled afresh; checked once here, before anyone logs in.
+  setupPlans(setup, host.api.core);
   // A script that says who logs in (living_world: its accounts, their levels, banks and places).
   const accounts = script.accounts
     ? script.accounts({ count, params: resolved, at: { x: at.x, y: at.y, z: at.z ?? 0 }, names, taken: (name) => takenName(name) })
@@ -180,13 +180,24 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
     const username = account?.name ?? names?.[i] ?? freeName(prefix);
     const place = account?.at ?? at;
     const own = account?.setup ? [planSetup(account.setup, host.api.core)] : [];
-    const plans = [typeof script.setup === "function" ? plan(script.setup(resolved)) : fixed, given].filter(Boolean);
+    const plans = setupPlans(setup, host.api.core);
     const player = spawnBot(host.api.core, username, openTile(place), { persistent });
     if (!player) continue;
     newEntry(player, script, resolved, { home: { x: place.x, y: place.y, z: place.z ?? 0 }, source, setup: [...plans, ...own] });
     spawned.push(username);
   }
   return spawned;
+}
+
+/**
+ * A setup, or a list of them, as plans for applySetup. `pvpKit` (a kit id, or "random") is a PvP kit's levels,
+ * gear and spellbook, rolled here so each bot gets its own; the rest is the account setup format.
+ */
+function setupPlans(given, core) {
+  return [].concat(given ?? []).filter((part) => part && typeof part === "object").map((part) => {
+    const { pvpKit, ...rest } = part;
+    return planSetup(pvpKit === undefined ? rest : { ...kitAccountSetup(pvpKit === "random" || pvpKit == null ? null : pvpKit), ...rest }, core);
+  });
 }
 
 /** A name a bot cannot take: a bot of ours or anyone online has it. */
@@ -360,6 +371,7 @@ function onLogout({ player }) {
 }
 
 module.exports = {
+  setupPlans,
   host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, onLogout, tickAll, turn, directNext,
   BEHAVIOR_MODE,
 };

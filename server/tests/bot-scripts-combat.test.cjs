@@ -103,13 +103,23 @@ test('every number parameter of the combat, Slayer, boss, quest, make and exchan
   }
 });
 
-test('a deployed trainer starts with gear for its style and food; a magic trainer casts', async () => {
-  const setup = (style) => script.setup(Scripts.resolveParams(script, { style }));
+test('a deployed trainer starts with gear for its style and food (its default plan); a magic trainer casts', async () => {
+  // The setup is a plan's: the shipped default-train_combat plan, resolved against the style.
+  const Plan = require('../plugins/player-sdk/plan/Plan.PlayerSdk');
+  Plan.configure({ shipped: require('node:path').join(__dirname, '../plugins/bot-scripts/deploy/data/plans.json') });
+  Plan.useHost({ scripts: () => new Map([[script.id, script]]) });
+  assert.equal(script.setup, undefined, 'a script has no setup of its own');
+  const setup = (style) => {
+    const parts = Plan.expandSetup({ script: script.id, params: { style } });
+    return { equipment: parts.flatMap((part) => part.equipment ?? []), inventory: parts.flatMap((part) => part.inventory ?? []) };
+  };
   assert.ok(setup('melee').equipment.includes('Iron scimitar'));
   assert.ok(setup('ranged').equipment.includes('Shortbow'));
   assert.ok(setup('magic').equipment.includes('Staff of air'));
-  assert.deepEqual(setup('magic').inventory[0], ['Mind rune', 2000]);
+  assert.deepEqual(setup('magic').inventory.find((item) => Array.isArray(item)), ['Mind rune', 2000]);
   for (const style of ['melee', 'ranged', 'magic']) assert.equal(setup(style).inventory.filter((item) => item === 'Trout').length, 10, style);
+  assert.deepEqual(Plan.expandSetup({ script: script.id, params: { style: 'melee' }, players: true }), [], 'existing players get the default only when asked');
+  assert.ok(Plan.expandSetup({ script: script.id, params: { style: 'melee' }, players: true, setup: 'default' }).length);
   const { ctx, calls } = world({ npcs: [{ index: 3, name: 'Cow', combatLevel: 2, x: 3201, y: 3200, inCombat: false, options: ['Attack'] }] });
   ctx.params = Scripts.resolveParams(script, { style: 'magic' });
   ctx.actions.castSpell = async (target, spell) => { calls.push(['cast', target.index, spell]); return { success: true }; };

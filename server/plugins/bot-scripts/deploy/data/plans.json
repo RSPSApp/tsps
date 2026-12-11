@@ -1284,6 +1284,429 @@
           }
         }
       ]
+    },
+    {
+      "id": "default-hunter",
+      "name": "Hunter (default setup)",
+      "description": "Box traps are taught in Eagles' Peak: bots hunting chinchompas have done it.",
+      "rows": [
+        {
+          "script": "hunter",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "when": [
+              {
+                "params": {
+                  "creature": {
+                    "matches": "chinchompa"
+                  }
+                },
+                "setup": {
+                  "quests": {
+                    "Eagles' Peak": "complete"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-pyramid_plunder",
+      "name": "Pyramid Plunder (default setup)",
+      "description": "50 Thieving and the quest that opens the pyramid.",
+      "rows": [
+        {
+          "script": "pyramid_plunder",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "skills": {
+              "thieving": 50
+            },
+            "quests": {
+              "Icthlarin's Little Helper": "complete"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-train_combat",
+      "name": "Combat (default setup)",
+      "description": "Gear any level can wear and food for each style (the script wears better metal it is given).",
+      "rows": [
+        {
+          "script": "train_combat",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "inventory": [
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout",
+              "Trout"
+            ],
+            "when": [
+              {
+                "params": {
+                  "style": "melee"
+                },
+                "setup": {
+                  "equipment": [
+                    "Iron scimitar",
+                    "Iron full helm",
+                    "Iron platebody",
+                    "Iron platelegs",
+                    "Iron kiteshield"
+                  ]
+                }
+              },
+              {
+                "params": {
+                  "style": "ranged"
+                },
+                "setup": {
+                  "equipment": [
+                    "Shortbow",
+                    [
+                      "Iron arrow",
+                      1000
+                    ],
+                    "Coif",
+                    "Leather body",
+                    "Leather chaps",
+                    "Leather vambraces"
+                  ]
+                }
+              },
+              {
+                "params": {
+                  "style": "magic"
+                },
+                "setup": {
+                  "equipment": [
+                    "Staff of air",
+                    "Wizard hat",
+                    "Blue wizard robe"
+                  ],
+                  "inventory": [
+                    [
+                      "Mind rune",
+                      2000
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-sailing",
+      "name": "Sailing (default setup)",
+      "description": "Level 15 Sailing.",
+      "rows": [
+        {
+          "script": "sailing",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "skills": {
+              "sailing": 15
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-stress_test",
+      "name": "Stress test (default setup)",
+      "description": "A random PvP kit's levels and gear for each bot.",
+      "rows": [
+        {
+          "script": "stress_test",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "pvpKit": "random"
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-follow_player",
+      "name": "Follow player (default setup)",
+      "description": "A companion logs in with a PvP kit's levels and gear (kit \"none\": nothing).",
+      "rows": [
+        {
+          "script": "follow_player",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "when": [
+              {
+                "params": {
+                  "kit": {
+                    "not": "none"
+                  }
+                },
+                "setup": {
+                  "pvpKit": "$kit"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-nex_teammate",
+      "name": "Nex teammate (default setup)",
+      "description": "Level 99 combat stats and a kit, logged in at the safe room by the barrier.",
+      "rows": [
+        {
+          "script": "nex_teammate",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "when": [
+              {
+                "params": {
+                  "role": "melee"
+                },
+                "setup": {
+                  "skills": {
+                    "attack": 99,
+                    "strength": 99,
+                    "defence": 99,
+                    "ranged": 99,
+                    "magic": 99,
+                    "hitpoints": 99,
+                    "prayer": 99
+                  },
+                  "equipment": [
+                    "Torva full helm",
+                    "Torva platebody",
+                    "Torva platelegs",
+                    "Osmumten's fang",
+                    "Avernic defender",
+                    "Amulet of torture",
+                    "Infernal cape",
+                    "Primordial boots",
+                    "Ferocious gloves"
+                  ],
+                  "inventory": [
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super combat potion(4)",
+                    "Super combat potion(4)",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish"
+                  ],
+                  "replace": [
+                    "inventory",
+                    "equipment"
+                  ],
+                  "location": [
+                    2904,
+                    5203,
+                    0
+                  ]
+                }
+              },
+              {
+                "params": {
+                  "role": "ranged"
+                },
+                "setup": {
+                  "skills": {
+                    "attack": 99,
+                    "strength": 99,
+                    "defence": 99,
+                    "ranged": 99,
+                    "magic": 99,
+                    "hitpoints": 99,
+                    "prayer": 99
+                  },
+                  "equipment": [
+                    "Armadyl helmet",
+                    "Armadyl chestplate",
+                    "Armadyl chainskirt",
+                    "Twisted bow",
+                    [
+                      "Dragon arrow",
+                      1000
+                    ],
+                    "Necklace of anguish",
+                    "Ava's assembler",
+                    "Pegasian boots",
+                    "Barrows gloves"
+                  ],
+                  "inventory": [
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Saradomin brew(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Super restore(4)",
+                    "Ranging potion(4)",
+                    "Ranging potion(4)",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish",
+                    "Anglerfish"
+                  ],
+                  "replace": [
+                    "inventory",
+                    "equipment"
+                  ],
+                  "location": [
+                    2904,
+                    5203,
+                    0
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-last_man_standing",
+      "name": "Last Man Standing (default setup)",
+      "description": "The ranked modes ask for a total level of 1,500: a bot's account has it.",
+      "rows": [
+        {
+          "script": "last_man_standing",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "when": [
+              {
+                "params": {
+                  "mode": [
+                    "competitive",
+                    "highstakes"
+                  ]
+                },
+                "setup": {
+                  "skills": {
+                    "attack": 70,
+                    "defence": 70,
+                    "strength": 70,
+                    "hitpoints": 70,
+                    "ranged": 70,
+                    "prayer": 70,
+                    "magic": 70,
+                    "cooking": 70,
+                    "woodcutting": 70,
+                    "fletching": 70,
+                    "fishing": 70,
+                    "firemaking": 70,
+                    "crafting": 70,
+                    "smithing": 70,
+                    "mining": 70,
+                    "herblore": 70,
+                    "agility": 70,
+                    "thieving": 70,
+                    "slayer": 70,
+                    "farming": 70,
+                    "runecraft": 70,
+                    "hunter": 70,
+                    "construction": 70
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-soul_wars",
+      "name": "Soul Wars (default setup)",
+      "description": "The account has seen the Nomad's demonstration, as any Soul Wars player has.",
+      "rows": [
+        {
+          "script": "soul_wars",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "varbits": {
+              "soul_wars_finished_tutorial": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "default-bounty_hunter",
+      "name": "Bounty Hunter (default setup)",
+      "description": "Coins to pay with.",
+      "rows": [
+        {
+          "script": "bounty_hunter",
+          "count": 1,
+          "params": {},
+          "setup": {
+            "inventory": [
+              [
+                "Coins",
+                300000
+              ]
+            ]
+          }
+        }
+      ]
     }
   ]
 }

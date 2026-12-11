@@ -106,9 +106,9 @@ function deploy(id, { location, variables, players: names, rows, source = "plan"
   return Plans.deploy(id, {
     location, source, variables: values,
     rows: names?.length ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
-    deploy: (args) => need().deployBots(args),
+    deploy: deployBots,
     play: (args) => need().play(args),
-    setup: (args) => need().setup(args),
+    setup: setUpPlayer,
   });
 }
 
@@ -116,7 +116,7 @@ function deploy(id, { location, variables, players: names, rows, source = "plan"
 function preview(id, { location, variables, players: names, rows } = {}) {
   const values = coerce(id, variables);
   return Plans.preview(id, {
-    location, variables: values, scripts: known().scripts,
+    location, variables: values, scripts: known().scripts, setupOf: (row) => expandSetup({ script: row.script, params: row.params, setup: row.setup, players: !!row.players }),
     rows: names?.length ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
   });
 }
@@ -137,6 +137,57 @@ function disarm(id) {
   const removed = Triggers.stop(plan.id, { entries: () => need().entries(), removeBot: (name) => need().removeBot(name) });
   return { ...plan, removed };
 }
+
+const defaultPlanId = (script) => `default-${slug(script)}`.slice(0, 48);
+
+/** The plan that sets a script's bots up by default (`default-<script>`), if the script has one. */
+const defaultPlan = (script) => (script ? Plans.list().find((plan) => plan.id === defaultPlanId(script)) ?? null : null);
+
+/** Does one `when` condition hold for the script's parameters? A value, a list of values, { not }, or { matches: "regex" }. */
+function holds(condition, value) {
+  if (condition && typeof condition === "object" && !Array.isArray(condition)) {
+    if ("not" in condition) return !holds(condition.not, value);
+    if ("matches" in condition) return new RegExp(condition.matches, "i").test(String(value ?? ""));
+    return false;
+  }
+  return [].concat(condition).some((one) => String(one) === String(value ?? ""));
+}
+
+/**
+ * The account setups a row hands out, as a list of plain setups for the host: the script's default plan
+ * first (for new bots always; for players only when the row's setup says "default"), then the row's own,
+ * each with its `when` parts resolved against the script's parameters (defaults filled in):
+ *   { when: [{ params: { style: "melee", kit: { not: "none" } }, setup: { ... } }], skills: { ... } }
+ * `pvpKit` (a kit id or "random") is rolled per bot by the host.
+ */
+function expandSetup({ script, params = {}, setup, players = false }) {
+  const given = [].concat(setup ?? []);
+  const wantsDefault = !players || given.includes("default");
+  const specs = (script && need().scripts().get(script)?.params) ?? {};
+  const values = { ...Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, spec.default])), ...params };
+  const parts = [...(wantsDefault ? [].concat(defaultPlan(script)?.rows?.[0]?.setup ?? []) : []), ...given.filter((part) => part !== "default")];
+  const out = [];
+  const take = (part) => {
+    if (!part || typeof part !== "object") return;
+    const { when, ...rest } = part;
+    // "$name" in pvpKit is the script's parameter of that name (empty: a random kit).
+    const ref = typeof rest.pvpKit === "string" ? /^\$(\w+)$/.exec(rest.pvpKit)?.[1] : null;
+    if (ref) rest.pvpKit = values[ref] || "random";
+    if (Object.keys(rest).length) out.push(rest);
+    for (const entry of when ?? []) {
+      if (Object.entries(entry.params ?? {}).every(([key, condition]) => holds(condition, values[key]))) [].concat(entry.setup ?? []).forEach(take);
+    }
+  };
+  parts.forEach(take);
+  return out;
+}
+
+/** New bots log in with their script's default setup and the row's own on top. */
+const deployBots = (args) => need().deployBots({ ...args, setup: expandSetup({ script: args.script, params: args.params, setup: args.setup }) });
+
+/** An online player's setup as a row hands it out (the script's default only when asked for). */
+const setUpPlayer = ({ username, setup: given, script, params }) =>
+  need().setup({ username, setup: expandSetup({ script, params, setup: given, players: true }) });
 
 let runs = 0;
 const ROW_MAX = 100;
@@ -269,7 +320,7 @@ function parameters(id, { variables, rows } = {}) {
 const ask = (username, question, answers) => Prompt.ask(username, question, answers);
 
 /** Sets up an online player's account (skills, items, place...), as a plan row sets up its bots. */
-const setup = (username, given) => need().setup({ username, setup: given });
+const setup = (username, given) => setUpPlayer({ username, setup: given });
 
 /** What a trigger may do, through the host. */
 function triggerDeps(S) {
@@ -277,7 +328,7 @@ function triggerDeps(S) {
     S,
     armed: () => Plans.armedPlans(),
     entries: () => need().entries(),
-    deployBots: (args) => need().deployBots(args),
+    deployBots,
     removeBot: (name) => need().removeBot(name),
     ask,
     activityOf: (script) => need().scripts().get(script)?.activity ?? "developer",
@@ -286,7 +337,7 @@ function triggerDeps(S) {
 
 /** Once the world is up: deployed plans' kept rows stay full, armed plans' triggers run. */
 function start(S) {
-  const stopKeeper = Plans.startKeeper(S, { deployBots: (args) => need().deployBots(args), removeBot: (name) => need().removeBot(name) });
+  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name) });
   const stopTriggers = S.every(1, () => Triggers.tick(triggerDeps(S)));
   return () => {
     stopKeeper?.();
@@ -304,6 +355,6 @@ module.exports = {
   arm, disarm, armScript, disarmScript, scriptTriggers, scriptPlanId,
   triggers: () => Triggers.list(), defineTrigger: Triggers.defineTrigger, registerTrigger: Triggers.registerTrigger,
   isTriggerSource: Triggers.isTriggerSource,
-  ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,
+  expandSetup, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,
   QUESTION: Triggers.QUESTION, YES: Triggers.YES, NO: Triggers.NO,
 };

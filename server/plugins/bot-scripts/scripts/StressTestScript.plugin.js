@@ -4,7 +4,6 @@
 // near where it logged in, says something and plays an emote; nothing else. The server's
 // `--stressTest[=count]` flag logs `count` of them in at the Grand Exchange (BotScripts.plugin).
 
-const { kitAccountSetup } = require("./pvp/PvpLoadoutPolicy.BotScripts");
 
 const LINES = [
   "Anyone want to fight?", "Good luck!", "Nice gear.", "Selling loot!", "Buying supplies.",
@@ -19,7 +18,6 @@ const stressTest = {
   params: {
     radius: { type: "number", label: "How far it wanders from where it logged in", default: 12, min: 1, max: 50 },
   },
-  setup: () => kitAccountSetup(null),
   progress: () => true,
   onStart(ctx) {
     const at = ctx.sdk.getPlayer();

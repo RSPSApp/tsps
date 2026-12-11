@@ -48,7 +48,7 @@
 
 const Host = require("./Host.BotScripts");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
-const { applySetup, planSetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
+const { applySetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
 const Plan = require("./deploy/Deploy.BotScripts").configureDeployment();
 const { registerBotsWindow } = require("./interface/BotsWindow.BotScripts");
 const { listRoutines } = require("./scripts/skilling/Routine.BotScripts");
@@ -134,12 +134,13 @@ function setup({ username, setup: given, restart = true }) {
   try { entry = Host.entryOf(username); } catch { /* not a bot: any online player */ }
   const player = entry?.player ?? api.core.World.getPlayerByName(String(username ?? ""));
   if (!player) throw new Error(`No player named ${username} is online`);
-  const plan = planSetup(given, api.core);
-  applySetup(player, plan, api.core);
+  const plans = Host.setupPlans(given, api.core);
+  for (const plan of plans) applySetup(player, plan, api.core);
+  const applied = plans.map(describeSetup).join("; ");
   const at = player.getLocation();
-  if (!entry) return { username: player.getUsername(), at: { x: at.getX(), y: at.getY(), z: at.getZ() }, applied: describeSetup(plan) };
+  if (!entry) return { username: player.getUsername(), at: { x: at.getX(), y: at.getY(), z: at.getZ() }, applied };
   if (restart) emit("sdk:stop", { username: player.getUsername(), kind: "restart", message: "New account setup" });
-  return { ...describe(entry), applied: describeSetup(plan) };
+  return { ...describe(entry), applied };
 }
 
 function hold(entry, execution, then) {

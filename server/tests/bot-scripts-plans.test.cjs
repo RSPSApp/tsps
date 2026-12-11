@@ -494,3 +494,32 @@ test("the agent MCP's bot_script runs, sets up, arms and disarms one script, thr
   const got = await tools.get("bot_plan")({ op: "get", id: "cw-roam" });
   assert.equal(got.parameters[0].script, "roam", "get includes every row's script parameters");
 });
+
+test("a script's account setup is its default plan: default-<script> holds it, the row's own goes on top, players only ask for it", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
+  const root = path.join(__dirname, "../plugins/bot-scripts/scripts");
+  const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  const sources = files(root).filter((f) => f.endsWith(".js"));
+  const ids = new Set(sources.flatMap((f) => [...fs.readFileSync(f, "utf8").matchAll(/^\s+id: "([a-z_]+)",/gm)].map((m) => m[1])));
+  for (const f of sources) assert.doesNotMatch(fs.readFileSync(f, "utf8"), /^  setup\s*[:(]/m, `${path.basename(f)} has no setup of its own`);
+  const defaults = Plans.list().filter((plan) => plan.id.startsWith("default-"));
+  assert.ok(defaults.length >= 10);
+  for (const plan of defaults) assert.ok(ids.has(plan.rows[0].script), `${plan.id} names a script that exists`);
+  Host.host.scripts = new Map([["follow_player", { params: { kit: { type: "string" } } }], ["nex_teammate", { params: { role: { type: "choice", default: "melee" } } }],
+    ["last_man_standing", { params: { mode: { type: "choice", default: "casual" } } }], ["skilling", {}]]);
+  assert.deepEqual(Plan.expandSetup({ script: "follow_player", params: { kit: "none" } }), []);
+  assert.deepEqual(Plan.expandSetup({ script: "follow_player", params: { kit: "" } }), [{ pvpKit: "random" }]);
+  assert.deepEqual(Plan.expandSetup({ script: "follow_player", params: { kit: "zerker" } }), [{ pvpKit: "zerker" }]);
+  assert.ok(Plan.expandSetup({ script: "nex_teammate", params: {} })[0].equipment.includes("Torva platebody"), "the role's default");
+  assert.ok(Plan.expandSetup({ script: "nex_teammate", params: { role: "ranged" } })[0].equipment.includes("Twisted bow"));
+  assert.deepEqual(Plan.expandSetup({ script: "last_man_standing", params: {} }), []);
+  assert.equal(Plan.expandSetup({ script: "last_man_standing", params: { mode: "highstakes" } })[0].skills.agility, 70);
+  assert.deepEqual(Plan.expandSetup({ script: "skilling", params: {}, setup: { skills: { attack: 5 } } }), [{ skills: { attack: 5 } }], "no default plan: the row's own");
+  assert.deepEqual(Plan.expandSetup({ script: "follow_player", params: { kit: "none" }, setup: { skills: { attack: 5 } } }), [{ skills: { attack: 5 } }], "the row goes on top");
+  assert.deepEqual(Plan.expandSetup({ script: "follow_player", params: { kit: "zerker" }, players: true }), [], "players ask for it");
+  assert.deepEqual(Plan.expandSetup({ script: "follow_player", params: { kit: "zerker" }, players: true, setup: ["default", { skills: { attack: 5 } }] }),
+    [{ pvpKit: "zerker" }, { skills: { attack: 5 } }]);
+  assert.throws(() => require("../plugins/player-sdk/Script.PlayerSdk").defineBotScript({ id: "x", name: "x", setup: {}, run() {} }), /no setup/);
+});

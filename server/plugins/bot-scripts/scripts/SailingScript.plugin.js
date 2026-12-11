@@ -95,7 +95,6 @@ const sailing = {
     range: { type: "number", label: "How far it sails for a wreck (tiles)", default: 150, min: 10, max: 400 },
     xp: { type: "number", label: "Sailing XP to gain before it stops (0 = forever)", default: 0, min: 0 },
   },
-  setup: { skills: { sailing: 15 } },
   progress: () => true,
   run,
 };

@@ -405,7 +405,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
             // A player row's setup changes that player's account first (bots get theirs as they log in).
             if (row.setup) {
               if (!setUp) fail("no one can set players up here");
-              setUp({ username, setup: row.setup });
+              setUp({ username, setup: row.setup, script: row.script, params: row.params });
               record.setUp.push(username);
             }
             if (!row.script) continue;
@@ -497,7 +497,7 @@ function onPlayers(id, players, variables = {}, given = null) {
  * many bots log in where, and what would stop it (no location, a count out of range, an unknown
  * script, already deployed). Nothing is spawned and nothing is saved.
  */
-function preview(id, { location, variables = {}, rows: given = null, scripts = null } = {}) {
+function preview(id, { location, variables = {}, rows: given = null, scripts = null, setupOf = null } = {}) {
   const base = get(id);
   const values = resolveVariables(base, variables);
   const chosen = given ? { ...base, rows: normalize({ id, variables: base.variables, rows: given }).rows } : base;
@@ -506,7 +506,7 @@ function preview(id, { location, variables = {}, rows: given = null, scripts = n
   const rows = chosen.rows.map((raw, index) => {
     const row = substitute(raw, values);
     const at = row.location ?? location ?? null;
-    const out = { script: row.script, params: row.params ?? {}, where: at, prefix: row.prefix ?? "Bot", setup: row.setup ?? null };
+    const out = { script: row.script, params: row.params ?? {}, where: at, prefix: row.prefix ?? "Bot", setup: setupOf ? setupOf(row) : row.setup ?? null };
     if (scripts && !scripts.has(row.script)) problems.push(`row ${index + 1}: no script '${row.script}'`);
     if (row.players) {
       out.players = [...row.players];

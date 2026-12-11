@@ -153,7 +153,6 @@ const pyramidPlunder = {
     runs: { type: "number", label: "Runs before it stops (0 = forever)", default: 0, min: 0 },
     sellAt: { type: "number", label: "Sell to Simon once this many artefacts are in the bag", default: 20, min: 1, max: 28 },
   },
-  setup: { skills: { thieving: 50 }, quests: { "Icthlarin's Little Helper": "complete" } },
   progress: () => true,
   run,
 };

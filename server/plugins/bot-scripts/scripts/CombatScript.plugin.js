@@ -298,15 +298,6 @@ const trainCombat = {
     until: { type: "string", label: "Stop when a game message matches this (a regular expression, e.g. completed your task)" },
     trips: { type: "number", label: "Kills before it stops (0 = forever)", default: 0, min: 0 },
   },
-  // A deployed bot starts with gear any level can wear and food (dress wears better metal it is given).
-  setup: (params) => ({
-    equipment: {
-      melee: ["Iron scimitar", "Iron full helm", "Iron platebody", "Iron platelegs", "Iron kiteshield"],
-      ranged: ["Shortbow", ["Iron arrow", 1000], "Coif", "Leather body", "Leather chaps", "Leather vambraces"],
-      magic: ["Staff of air", "Wizard hat", "Blue wizard robe"],
-    }[params.style] ?? [],
-    inventory: [...(params.style === "magic" ? [["Mind rune", 2000]] : []), ...Array(10).fill("Trout")],
-  }),
   progress: () => true,
   // A script played inside another shares its state: each run starts its own count.
   onStart({ state }) {

@@ -30,10 +30,6 @@ const CHASE_STEP = 20;
 const WANDER_RADIUS = 10;
 const CHEST_RADIUS = 20;
 const TALK_EVERY_MS = 3000;
-// The ranked modes ask for a total level of 1,500 (or 750 and 30 quest points): a bot's account has it.
-const RANKED_SKILLS = ["attack", "defence", "strength", "hitpoints", "ranged", "prayer", "magic", "cooking", "woodcutting", "fletching",
-  "fishing", "firemaking", "crafting", "smithing", "mining", "herblore", "agility", "thieving", "slayer", "farming", "runecraft", "hunter", "construction"];
-
 function inGame(S, self, here) {
   return S.instance(self) != null && !M.inBox(here, LOBBY);
 }
@@ -140,9 +136,6 @@ const lastManStanding = M.defineMinigameScript({
     mode: { type: "choice", label: "Mode", choices: Object.keys(MODES), default: "competitive" },
     again: { type: "boolean", label: "Queue again after a game", default: false },
   },
-  setup: (params) => (MODES[params.mode]?.ranked
-    ? { skills: Object.fromEntries(RANKED_SKILLS.map((skill) => [skill, 70])) }
-    : null),
   play,
   // In the arena there is no way out but the end: the engine never retreats or teleports.
   defensive(ctx, request) {

@@ -3,9 +3,8 @@
 // Bot script: a companion. It follows one player (`owner`), joins its owner's fights in a
 // multi-combat area, eats when hurt, walks back to its owner when it falls behind (a teleport),
 // and logs out once it has died or its owner has been gone a minute. `::bot recruit` logs one in
-// beside you in a PvP kit (kitAccountSetup).
+// beside you in a PvP kit.
 
-const { kitAccountSetup } = require("./pvp/PvpLoadoutPolicy.BotScripts");
 
 const OWNER_GONE_TICKS = 100; // a minute
 const CATCH_UP_TILES = 12;
@@ -103,8 +102,6 @@ const followPlayer = {
     eatAt: { type: "number", label: "Eat below this percent of hitpoints", default: 50, min: 10, max: 90 },
     kit: { type: "string", label: "PvP kit it logs in with (a kit id; empty draws one; none for no kit)" },
   },
-  // A deployed companion logs in with a PvP kit's levels and gear.
-  setup: (params) => (params.kit === "none" ? {} : kitAccountSetup(params.kit || null)),
   progress: () => true,
   tasks,
 };

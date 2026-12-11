@@ -198,7 +198,7 @@ function assignForcedKit(state, { kitId, tier = null, profileId = null, band = n
  * before the first turn); `defensive`, `adjustKit` the PvP engine's;
  * `activity` the game's id in the world's bot settings (BotScripts:allowedActivities).
  */
-function defineMinigameScript({ id, name, description, params = {}, prepare, enter, setup, play, defensive, adjustKit, activity, onStart: start }) {
+function defineMinigameScript({ id, name, description, params = {}, prepare, enter, play, defensive, adjustKit, activity, onStart: start }) {
   const hook = (ctx) => {
     const pvp = ctx.minigame.state.pvp;
     if (!pvp) return;
@@ -206,7 +206,7 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
     if (adjustKit) pvp.adjustKit = (kit) => adjustKit(ctx, kit);
   };
   return {
-    id, name, description, params, setup, prepare, enter,
+    id, name, description, params, prepare, enter,
     activity: activity ?? id,
     group: "minigames",
     style: "tick",

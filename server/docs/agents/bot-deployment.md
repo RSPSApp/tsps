@@ -72,6 +72,14 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 - **Player setup.** A plan row's `setup` sets its bots up as they log in. A row of named `players`
   with a `setup` sets those players up where they stand, then runs its script, if it has one. A plan
   run on players instead of new bots does *not* copy the bots' setup onto them.
+- **A script's default setup is a plan** (`default-<script>`, one row, in the shipped `plans.json`). New
+  bots log in with it, then the row's own `setup` on top; players get it only when their row says
+  `setup: "default"` (or `["default", {...}]`). A script has no `setup` field (`defineBotScript` throws).
+  Setups are data: parts that depend on the script's params use
+  `when: [{ params: { style: "melee", kit: { not: "none" } }, setup: {...} }]` (a value, a list, `{ not }`
+  or `{ matches: "regex" }`, tested on the params with their defaults), and `pvpKit` (`"random"`, a kit id
+  or `"$param"`) rolls a PvP kit per bot. `sdk.plan.expandSetup` shows what a row hands out; the plan
+  preview lists it.
 - **What stays in scripts:** `sdk.server.setup` on a script's own player, for supplies it needs
   while it plays (bait, a tinderbox, the PvP kit and boosts). That is play, not deployment, and it
   only ever acts on the script's own player.

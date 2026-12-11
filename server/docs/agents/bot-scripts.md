@@ -9,7 +9,7 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 
 | Word | What it is | Where |
 | --- | --- | --- |
-| **Bot script** | One file that says what a player does (`defineBotScript` fields: `run`, `tasks` or `tick`, `params`, `setup`, `group`, `hidden`) | `plugins/bot-scripts/scripts/<Name>Script.plugin.js` |
+| **Bot script** | One file that says what a player does (`defineBotScript` fields: `run`, `tasks` or `tick`, `params`, `group`, `hidden`; no `setup`: see below) | `plugins/bot-scripts/scripts/<Name>Script.plugin.js` |
 | **BotScripts** | The plugin that hosts them: logs bots in, runs their scripts, plans, `::bots`, the MCP's bot tools | `plugins/bot-scripts` |
 | **Player SDK** | The only API a script may use. Three groups, below | `plugins/player-sdk`, reference in `plugins/player-sdk/API.md` |
 | `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
@@ -143,7 +143,7 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
 | Walk, click, bank, fight, skill, trade | `actions.*` (check its result) or `sdk.send*` | write to `player` objects, call core handlers |
 | Read the world, inventory, skills, nearby NPCs | `sdk.*` reads | `require` core classes, read `api.core` |
 | Server facts a player cannot see | `sdk.server.*` (reads on anyone, actions on your own player only) | reach into server state yourself, act on another player |
-| Items, levels, a start location a player could not make | the script's `setup` (the framework applies it) | spawn/teleport/give inside the script |
+| Items, levels, a start location a player could not make | the script's **default plan** (`default-<script>` in `deploy/data/plans.json`: its setup, resolved against the params) | a `setup` field on the script, or spawning/teleporting/giving inside it |
 | A capability that is missing | **extend the SDK** (next section) | work around it with core access in the script |
 | Start bots | `::bots`, `::bot`, a plan, or the MCP | a new command, hook or spawn of your own |
 
@@ -161,7 +161,7 @@ The rule cuts both ways. **The content a bot plays is never changed for bots.** 
   does: walks there and clicks its NPC, object or portal. Keeping a game populated is the script's
   own `fill` rule (below), switched by a config of the bot-scripts plugin, never of the game.
 - An account a player would need to have prepared (a finished tutorial, a quest, an unlock) comes
-  from the script's `setup` (`varbits`/`varps` by cache name, `quests`, items), not from a bot
+  from the script's default plan (`varbits`/`varps` by cache name, `quests`, items), not from a bot
   bypass in the content.
 
 Server-only knowledge a bot really needs goes in `sdk.server.*` as a question; it is still answered
@@ -172,7 +172,7 @@ What that means in practice, since every content plugin was cleared of its bot c
 - Bots get what players get: quest login and death hooks, login tips, buff timers, sounds,
   Wilderness overlays, charges draining (serpentine helm, toxic staff), respawn points, graves.
 - Bots meet what players meet: quest and boss gates on gear and shops, prayer unlocks, a tinderbox
-  to light logs, the Wilderness teleport limit, preset rules. A script's `setup` gives the account
+  to light logs, the Wilderness teleport limit, preset rules. A script's default plan gives the account
   what it needs (`quests: { all: "complete" }`, items, varbits).
 - A kit the server hands out is the call's choice, not the player's kind: an account setup's `kit`
   (`sdk.server.setup(handle, { kit })`) loads a PvP kit with `applyPreset(player, preset, { server: true })`, which skips the checks a
@@ -198,7 +198,7 @@ log in for a game is not the script's business: each game has a default plan and
 ([Plans and triggers](#plans-and-triggers-when-bots-come)).
 
 Also: members content sets `members: true` (AGENTS.md rule 6), variants are `params` with defaults
-rather than copies, and a script says what it needs (in `setup`) instead of looping silently without it.
+rather than copies, and a script that needs more than an account has says so (its default plan hands it out) instead of looping silently without it.
 
 ## When to extend the SDK
 
@@ -229,7 +229,7 @@ You do not need to restart the server to develop a script. Everything before the
 1. `execute_code` the behaviour on a test account (`interject` runs a step beside the running script).
 2. Fix it from `execution_status`, `observe` and screenshots until it does what a player would.
 3. Move the body into `plugins/bot-scripts/scripts/<Name>Script.plugin.js` as above, declare `params`
-   and `setup`, restart once, `list_scripts`, then `run_script` on a test account.
+   (and, if it needs an account, a `default-<id>` plan), restart once, `list_scripts`, then `run_script` on a test account.
 4. `bot_script { op: "run" }` with `count` 1 (an automatic plan), then a plan of your own once it should run many.
 
 SDK changes also need a restart (the MCP loads them at startup). Rebuild with `yarn build` and

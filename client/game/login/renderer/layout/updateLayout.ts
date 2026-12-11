@@ -127,6 +127,13 @@ export function updateLayout(
             if (Number.isFinite(titleboxFit) && titleboxFit > contentScale) {
                 contentScale = Math.min(titleboxFit, contentScale * 1.28);
             }
+            // Ours: the scene's own size whenever the box fits at it. The title's bitmap fonts
+            // were drawn at about 0.85 of their size on a phone and then enlarged to the
+            // screen's pixels, which left every line of text soft. At 1:1 each font pixel is a
+            // whole number of screen pixels on a 2x or 3x phone, and the buttons are larger.
+            if (contentScale < 1 && Number.isFinite(titleboxFit) && titleboxFit >= 1) {
+                contentScale = 1;
+            }
         }
 
         host.contentScale = contentScale;
@@ -135,7 +142,7 @@ export function updateLayout(
         // any ratio, so both draw through the sharp-bilinear buffer instead.
         host.contentSmoothing =
             (!!stretch && !stretch.integerScaling && contentScale > 1) ||
-            (isMobileMode && Math.abs(contentScale - Math.round(contentScale)) > 0.01);
+            (isMobileMode && Math.abs(contentScale * renderScale - Math.round(contentScale * renderScale)) > 0.01);
 
         const scaledW = host.SCENE_WIDTH * host.contentScale;
         const scaledH = host.SCENE_HEIGHT * host.contentScale;

@@ -63,6 +63,9 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
   splits into pages when it has more worlds than fit, so its Refresh and Close buttons stay on
   screen (`serverListLayout.ts`). A world name longer than the server button is cut with an
   ellipsis, and a logo that would lose its top on a short phone is drawn smaller above the box.
+- **Login text:** the mobile client draws the title scene 1:1 whenever the login box fits at that
+  size (every landscape phone from 332 CSS px high). It used to draw it at about 0.85 and enlarge
+  the result to the screen's pixels, which left the bitmap fonts soft.
 - **Notch and home indicator:** the login screen keeps the server and music buttons, the logo and
   the server list inside the safe-area insets (`loginSafeInsets`). This matters most when the
   page is opened from the home screen, where there is no browser bar and the canvas reaches every

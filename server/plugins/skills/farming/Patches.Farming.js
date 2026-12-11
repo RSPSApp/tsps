@@ -1228,6 +1228,8 @@ function validateTree(event) {
         event.allow = state.status === "grown" && state.checked && branch >= 0 && !state.redwoodBranches?.[branch];
     }
 }
+const FRUIT_TREE_FELLED = "You chop down the fruit tree.";
+/** Woodcutting depleted a patch tree ("woodcutting:deplete-tree"): the patch shows its stump, or a redwood spot regrows. */
 function depleteTree(event) {
     const pos = event.object.getLocation();
     const patch = findPatch(event.object.getId(), { x: pos.getX(), y: pos.getY(), z: pos.getZ() });
@@ -1242,6 +1244,7 @@ function depleteTree(event) {
         if (state.redwoodBranches[branch]) return;
         state.redwoodBranches[branch] = Date.now() + Redwood.REGROW_TICKS * 600;
         redwoodRegrowth.set(event.player, Redwood.nextDue(state));
+        // A redwood spot is left as before (not `felled`): no capture shows a farmed or wild redwood spot running out.
         syncPatch(event.player, patch);
         return;
     }
@@ -1249,6 +1252,10 @@ function depleteTree(event) {
     // Wiki (Willow tree (Farming)): chopped to a stump, a willow loses its branches.
     if (state.crop === "WILLOW") state.branches = 0;
     state.nextAt = Date.now() + event.respawnTicks * 600;
+    // The chop ends as a wild tree's does: the tree-down sound, then idle (Woodcutting's depleteTree).
+    // A fruit tree also says so (rsprox 1853 tick 616, Leagues V); a willow patch says nothing more (local 1000118 tick 600).
+    event.felled = true;
+    if (patch.type === "FRUIT_TREE") spam(event.player, FRUIT_TREE_FELLED);
     syncPatch(event.player, patch);
 }
 // Each player is grown when their next patch stage or watered seedling is due - the OSRS

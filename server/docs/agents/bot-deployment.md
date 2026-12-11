@@ -112,9 +112,29 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   `castle-wars_1`, `castle-wars_2`, ..., with the variables it was deployed with, so one plan can run
   several times side by side. `plan-stop` takes a copy's name (that copy) or the plan's (every copy).
   Arming is the template's: one trigger per plan. `list` shows a plan's `instances`.
-- **At startup** the `.env` names the templates to arm and deploy: `BOT_PLANS_ARMED`,
-  `BOT_PLANS_DEPLOYED` (plan ids, comma apart). Each uses the plan's default variables; there is no
-  separate plan to define (`Plans.Bots.startupPlans`).
+- **At startup** the `.env` names the templates to arm and deploy (see below).
+
+## Plans at startup (`.env`)
+
+```bash
+BOT_PLANS_ARMED=castle-wars,pest-control
+BOT_PLANS_DEPLOYED=living-personas
+```
+
+Plan ids (the template names in `::bots`), comma apart; read once at startup, so restart after editing.
+There is no separate plan to define: the id is enough, and the plan runs with its default variables
+(`Plans.Bots.startupPlans`).
+
+- **`BOT_PLANS_ARMED`** arms each template once (arming is per template: one trigger per plan), with
+  the plan's `trigger.ask` (Castle Wars asks first). Unset: `castle-wars`, `pest-control`,
+  `last-man-standing`, `bounty-hunter`. Set empty: none. An admin's arm or disarm (`::bots`, the panel,
+  the MCP; saved in `data/saves/bot-plans.json`) wins over the `.env` from then on.
+- **`BOT_PLANS_DEPLOYED`** deploys each id at startup as `<id>_1`. The plan's rows need a `location` of
+  their own (there is no admin tile at startup); a plan without one logs a warning and is skipped. An id
+  listed twice deploys two copies (`_1`, `_2`) with the same default variables; for copies set up
+  differently, save a variant of the plan (`::bots` Save as) and list both. Not deployed when
+  `DISABLE_PLAYER_BOTS=1` (arming still works).
+- An unknown id is skipped with a warning (`[Bots] BOT_PLANS_ARMED: no plan 'x'`).
 - **Arm** (with variables and `ask`) means: nothing logs in until the plan's trigger fires. The
   trigger fills the rows (a row's count is how many players it fills that place to, real players
   included) while someone waits, and its bots leave once no one is left. **Disarm** stops it and

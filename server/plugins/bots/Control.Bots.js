@@ -489,7 +489,7 @@ function registerControl(pluginApi) {
     api.registerCommand("bots", ({ player }) => {
       openWindow(player);
       return true;
-    }, api.core.PlayerRights.ADMINISTRATOR, "the bots window: bots, scripts, plans and Auto-skill for you");
+    }, api.core.PlayerRights.ADMINISTRATOR, "the bots window: bot scripts and bot plans (search, favourites, deploy, arm, save)");
   }
   api.registerCommand("bot", command, api.core.PlayerRights.ADMINISTRATOR, "Bots: log in and control bots that run bot scripts");
 }

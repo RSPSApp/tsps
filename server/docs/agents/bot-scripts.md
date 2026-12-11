@@ -75,8 +75,8 @@ scripts/agents/mcp run_script '{"player":"t1","script":"use_object","params":{"t
 scripts/agents/mcp bot_script '{"op":"run","script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
 ```
 
-Or open `::bots`, pick it under Skilling (the first params become its "Usually set" line, so put the
-ones people change first), set the parameters and run it on yourself or on new bots. Copy a small
+Or open `::bots`, find it in the Bot scripts tab (search, or its section), set the parameters and run it on
+yourself or on new bots. Copy a small
 existing script (`GatherScript`, `WalkToScript`, `BankItemsScript`) rather than starting empty.
 
 Other fields: `setup` (the account a deployed bot starts with: skills, items, bank, quests, place; a
@@ -292,7 +292,7 @@ row's `count` or a param value can use as `"$name"`:
     "tree": { "type": "choice", "label": "Tree", "default": "Oak", "choices": ["Tree", "Oak", "Willow"] } } }
 ```
 
-Set them in `::bots` (Plans tab, which also lists what a deployment would log in, and where, as you change them) or pass `variables` to `bot_plan` deploy; a count of 0 skips
+Set them in `::bots` (Bot plans tab, which also lists what a deployment would log in, and where, as you change them) or pass `variables` to `bot_plan` deploy; a count of 0 skips
 the row. The Living World is a script (`living_world`, a director that picks each account's next
 job) plus plans over it; it has no commands of its own.
 
@@ -339,7 +339,7 @@ armed, nothing happens: the game is exactly the game.
   Yes logs the plan's bots in; No leaves that player alone; a player who leaves is asked again next
   time.
 - **Arming** is an admin's choice, saved with the plans (`data/saves/bot-plans.json`, `armed`) and
-  kept across restarts: `::bots` (Plans tab, *Trigger* and *Ask first*), the host panel (Plans,
+  kept across restarts: `::bots` (Bot plans tab, *Trigger* and *Ask first*), the host panel (Plans,
   *Arm with these settings*), `::bot plan arm <id> [ask|noask] [variable value ...]` / `disarm`,
   the agent MCP's `bot_plan` (`op: "arm" | "disarm" | "triggers"`), or `bots:control`
   (`plan-arm`, `plan-disarm`, `triggers`). A plan's own `armed: { variables }` arms it until someone

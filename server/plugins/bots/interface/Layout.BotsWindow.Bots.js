@@ -3,23 +3,26 @@
 // The ::bots window's layout: one custom IF3 group in the stock Settings style (group 134,
 // "Language B" of the custom interface guide): bare stone inside the steelborder frame (CS2 227),
 // CS2 715 hairline wells, black bands at 200/220, riveted stone buttons (CS2 134: 297 + 913..920),
-// the Settings checkboxes (2849/2850) and the rev-242 fonts 494/495/496.
+// the Settings checkboxes (2849/2850), the star (3222) and the rev-242 fonts 494/495/496. It uses
+// the whole fixed viewport (512x334).
 //
-//   +------------------------------------------------------------------+
-//   | BotScripts                                                     X |
-//   | [  Bots    ] | Bots in the game     | pvp_fighter                |
-//   | [ Scripts  ] | +------------------+ | Pker3: fighting            |
-//   | [  Plans   ] | | Pker3   pvp_fi.. | | +------------------------+ |
-//   |              | | Pker4   pvp_fi.. | | | Script     pvp_fighter | |
-//   | [    Me    ] | | You     skilling | | | Loadout          any   | |
-//   |              | +------------------+ | +------------------------+ |
-//   | status line ...                  [ Hold ] [ Log out ] [ All out ]|
-//   +------------------------------------------------------------------+
+//   +--------------------------------------------------------------------------+
+//   | Bots                                                                   X |
+//   | [Bot scripts][Bot plans] | Skilling                                      |
+//   | [ Search...            ] | Cut oak trees and bank them (2 lines)         |
+//   | +--------------------+   | +-------------------------------------------+ |
+//   | | FAVOURITES         |   | | Run on                           New bots | |
+//   | | * Skilling   skil..|   | | How many                                1 | |
+//   | | SKILLING           |   | | Routine                         oak trees | |
+//   | |   Gather     gath..|   | | Bank when full                        [x] | |
+//   | +--------------------+   | +-------------------------------------------+ |
+//   | status line                                                              |
+//   | [Deploy][Stop][Arm][Star][To plan]                                       |
+//   +--------------------------------------------------------------------------+
 //
-// Tabs on the left; a list in the middle (one row pool every tab shares, scrolled natively); an
-// inspector on the right whose rows are a bot's or a script's parameters, a plan's rows
-// or Me's jobs; three footer buttons whose labels belong to the tab.
-// Everything that changes is text (sendString) or a pre-built variant shown or hidden
+// Two tabs, Bot scripts and Bot plans. Each has a searchable list in sections (favourites first,
+// then what is running, then kinds) and an inspector whose rows are what you set before a button
+// acts. Everything that changes is text (sendString) or a pre-built variant shown or hidden
 // (sendInterfaceDisplayState): no sprite or colour changes at runtime.
 
 const { FLAG_OP1, TYPE_GRAPHIC, TYPE_RECTANGLE, TYPE_TEXT, createWidgetGroup } = require("../../interface/widgetGroup");
@@ -30,7 +33,7 @@ const GROUP_ID = 30127;
 const MAIN_MODAL_UID = (161 << 16) | 16;
 const FRAME_SCRIPT = 227;
 
-const PANEL = { width: 500, height: 320 };
+const PANEL = { width: 512, height: 334 };
 
 // Stock colours and fonts (custom interface guide, Language B).
 const C = Object.freeze({
@@ -41,38 +44,36 @@ const FONT = Object.freeze({ SMALL: 494, BODY: 495, BOLD: 496 });
 const SPRITE = Object.freeze({
   STONE: 297,
   RIVET: { TL: 913, TR: 914, BL: 915, BR: 916, L: 917, T: 918, R: 919, B: 920 },
-  CHECK_OFF: 2849, CHECK_ON: 2850,
+  CHECK_OFF: 2849, CHECK_ON: 2850, STAR: 3222,
 });
 
-const TABS = Object.freeze(["Bots", "Scripts", "Plans", "Me"]);
-const TAB = Object.freeze(Object.fromEntries(TABS.map((name, index) => [name.toUpperCase(), index])));
+const TABS = Object.freeze(["Bot scripts", "Bot plans"]);
+const TAB = Object.freeze({ SCRIPTS: 0, PLANS: 1 });
 
 // Geometry inside the panel. Content clears the frame's title bar (y 39) and border.
-const TAB_BOX = { x: 12, y: 42, width: 100, height: 26, step: 30 };
-const LIST = { x: 120, y: 42, width: 180, headHeight: 16 };
-LIST.wellY = LIST.y + 18;
-LIST.view = { x: LIST.x + 2, y: LIST.wellY + 2, width: 160, height: 200 };
+const TAB_BOX = { x: 12, y: 42, width: 108, height: 24, step: 112 };
+const SEARCH = { x: 12, y: 70, width: 220, height: 20 };
+const LIST = { x: 12, width: 220, wellY: 94 };
+// Whole rows only: the view is a multiple of the row height.
+LIST.view = { x: LIST.x + 2, y: LIST.wellY + 2, width: 200, height: 160 };
 LIST.scrollbar = { x: LIST.view.x + LIST.view.width, y: LIST.view.y, width: 16, height: LIST.view.height };
 LIST.wellHeight = LIST.view.height + 4;
-const ROW = { height: 20, slots: 30 };
-const INSPECT = { x: 308, y: 42, width: 180 };
-INSPECT.wellY = INSPECT.y + 36;
-INSPECT.view = { x: INSPECT.x + 2, y: INSPECT.wellY + 2, width: 160, height: 160 };
+const ROW = { height: 20, slots: 64 };
+const INSPECT = { x: 240, y: 42, width: 260 };
+INSPECT.wellY = LIST.wellY;
+INSPECT.view = { x: INSPECT.x + 2, y: INSPECT.wellY + 2, width: 240, height: 160 };
 INSPECT.scrollbar = { x: INSPECT.view.x + INSPECT.view.width, y: INSPECT.view.y, width: 16, height: INSPECT.view.height };
 INSPECT.wellHeight = INSPECT.view.height + 4;
 // Enough fields for a plan with several rows, each with its script's parameters (the view scrolls).
 const FIELD = { height: 20, slots: 48 };
-const FOOTER = { y: 272, height: 28 };
-const BUTTONS = Object.freeze([
-  { x: 252, width: 76 }, { x: 332, width: 76 }, { x: 412, width: 76 },
-]);
+const STATUS = { x: 12, y: 262, width: 488, height: 16 };
+const FOOTER = { y: 282, height: 30 };
+const BUTTONS = Object.freeze(Array.from({ length: 7 }, (_, index) => ({ x: 12 + index * 70, width: 66 })));
 
 // Each tab's footer buttons (slot -> label variants); a slot with two variants shows one of them.
 const PAGE_BUTTONS = Object.freeze({
-  [TAB.BOTS]: [["Hold", "Release"], ["Log out", "Stop"], ["All out"]],
-  [TAB.SCRIPTS]: [["Deploy"], ["Defaults"], []],
-  [TAB.PLANS]: [["Deploy", "Stop plan"], ["Delete"], ["Save bots"]],
-  [TAB.ME]: [["Start", "Restart"], ["Stop"], []],
+  [TAB.SCRIPTS]: [["Deploy"], ["Stop"], ["Arm", "Disarm"], ["Star", "Unstar"], ["To plan"], [], []],
+  [TAB.PLANS]: [["Deploy", "Stop"], ["Arm", "Disarm"], ["Star", "Unstar"], ["Save"], ["Save as"], ["Rename"], ["Delete"]],
 });
 
 // Component ids, ascending in painter order (backgrounds, then text, then what sits on top).
@@ -91,15 +92,17 @@ const COMPONENT = (() => {
     TAB_ACTIVE_BAND: many(TABS.length),
     TAB_LABEL: many(TABS.length),
     TAB_LABEL_ACTIVE: many(TABS.length),
+    // The search box above the list.
+    SEARCH_WELL: many(2), SEARCH_TEXT: one(),
     // The list.
-    LIST_HEAD: one(), LIST_WELL: many(2), LIST_VIEW: one(), LIST_SCROLLBAR: one(), LIST_HEIGHT: one(),
-    ROW_BAND: many(ROW.slots), ROW_SELECTED: many(ROW.slots), ROW_LABEL: many(ROW.slots), ROW_DETAIL: many(ROW.slots),
+    LIST_WELL: many(2), LIST_VIEW: one(), LIST_SCROLLBAR: one(), LIST_HEIGHT: one(),
+    ROW_BAND: many(ROW.slots), ROW_SELECTED: many(ROW.slots), ROW_HEADER: many(ROW.slots), ROW_STAR: many(ROW.slots),
+    ROW_LABEL: many(ROW.slots), ROW_DETAIL: many(ROW.slots),
     // The inspector.
     TITLE: one(), SUBTITLE: one(), INSPECT_WELL: many(2), INSPECT_VIEW: one(), INSPECT_SCROLLBAR: one(), INSPECT_HEIGHT: one(),
     FIELD_BAND: many(FIELD.slots), FIELD_CHECK_OFF: many(FIELD.slots), FIELD_CHECK_ON: many(FIELD.slots),
     FIELD_LABEL: many(FIELD.slots), FIELD_VALUE: many(FIELD.slots),
-    DESCRIPTION: one(),
-    // The footer: the status line, three riveted buttons and every tab's labels on them.
+    // The footer: the status line, riveted buttons and every tab's labels on them.
     STATUS: one(),
     BUTTON_PIECES: BUTTONS.map(() => many(9)),
   };
@@ -192,30 +195,31 @@ function buildInterface() {
   });
   add(K.FRAME, panel, { rawWidth: PANEL.width, rawHeight: PANEL.height, width: PANEL.width, height: PANEL.height });
 
-  // Tabs.
+  // Tabs, side by side above the list.
   TABS.forEach((name, index) => {
-    const y = TAB_BOX.y + index * TAB_BOX.step;
-    rivetButton(add, panel, K.TAB_PIECES[index], TAB_BOX.x, y, TAB_BOX.width, TAB_BOX.height);
+    rivetButton(add, panel, K.TAB_PIECES[index], TAB_BOX.x + index * TAB_BOX.step, TAB_BOX.y, TAB_BOX.width, TAB_BOX.height);
   });
   TABS.forEach((_, index) => {
-    const y = TAB_BOX.y + index * TAB_BOX.step;
-    add(K.TAB_ACTIVE_BAND[index], panel, rect(TAB_BOX.x + 3, y + 3, TAB_BOX.width - 6, TAB_BOX.height - 6, { opacity: 200, ...(index === 0 ? {} : hidden) }));
+    add(K.TAB_ACTIVE_BAND[index], panel, rect(TAB_BOX.x + index * TAB_BOX.step + 3, TAB_BOX.y + 3, TAB_BOX.width - 6, TAB_BOX.height - 6, { opacity: 200, ...(index === 0 ? {} : hidden) }));
   });
   TABS.forEach((name, index) => {
-    const y = TAB_BOX.y + index * TAB_BOX.step;
-    add(K.TAB_LABEL[index], panel, text(TAB_BOX.x, y, TAB_BOX.width, TAB_BOX.height, {
-      text: name, xTextAlignment: 1, mouseOverColor: C.WHITE, actions: [name], flags: FLAG_OP1, ...(index === 0 ? hidden : {}),
+    add(K.TAB_LABEL[index], panel, text(TAB_BOX.x + index * TAB_BOX.step, TAB_BOX.y, TAB_BOX.width, TAB_BOX.height, {
+      text: name, fontId: FONT.BOLD, xTextAlignment: 1, mouseOverColor: C.WHITE, actions: [name], flags: FLAG_OP1, ...(index === 0 ? hidden : {}),
     }));
   });
   TABS.forEach((name, index) => {
-    const y = TAB_BOX.y + index * TAB_BOX.step;
-    add(K.TAB_LABEL_ACTIVE[index], panel, text(TAB_BOX.x, y, TAB_BOX.width, TAB_BOX.height, {
-      text: name, xTextAlignment: 1, textColor: C.WHITE, ...(index === 0 ? {} : hidden),
+    add(K.TAB_LABEL_ACTIVE[index], panel, text(TAB_BOX.x + index * TAB_BOX.step, TAB_BOX.y, TAB_BOX.width, TAB_BOX.height, {
+      text: name, fontId: FONT.BOLD, xTextAlignment: 1, textColor: C.WHITE, ...(index === 0 ? {} : hidden),
     }));
   });
 
+  // The search box: click to type, Clear to empty it.
+  hairline(add, panel, K.SEARCH_WELL, SEARCH.x, SEARCH.y, SEARCH.width, SEARCH.height);
+  add(K.SEARCH_TEXT, panel, text(SEARCH.x + 6, SEARCH.y, SEARCH.width - 12, SEARCH.height, {
+    text: "", mouseOverColor: C.WHITE, actions: ["Search", "Clear"], flags: FLAG_OP1 | FLAG_OP2,
+  }));
+
   // The list.
-  add(K.LIST_HEAD, panel, text(LIST.x, LIST.y, LIST.width, LIST.headHeight, { fontId: FONT.BOLD, textColor: C.WHITE }));
   hairline(add, panel, K.LIST_WELL, LIST.x, LIST.wellY, LIST.width, LIST.wellHeight);
   const list = add(K.LIST_VIEW, panel, {
     rawX: LIST.view.x, rawY: LIST.view.y, rawWidth: LIST.view.width, rawHeight: LIST.view.height,
@@ -232,15 +236,21 @@ function buildInterface() {
     add(K.ROW_SELECTED[slot], list, rect(0, slot * ROW.height, LIST.view.width, ROW.height, { color: C.WHITE, opacity: 230, ...hidden }));
   }
   for (let slot = 0; slot < ROW.slots; slot++) {
-    add(K.ROW_LABEL[slot], list, text(4, slot * ROW.height, 96, ROW.height, { ...hidden }));
+    add(K.ROW_HEADER[slot], list, text(4, slot * ROW.height, LIST.view.width - 8, ROW.height, { fontId: FONT.BOLD, textColor: C.WHITE, ...hidden }));
   }
   for (let slot = 0; slot < ROW.slots; slot++) {
-    add(K.ROW_DETAIL[slot], list, text(102, slot * ROW.height, 54, ROW.height, { fontId: FONT.SMALL, textColor: C.DESC, xTextAlignment: 2, ...hidden }));
+    add(K.ROW_STAR[slot], list, sprite(4, slot * ROW.height + 3, 13, 13, SPRITE.STAR, hidden));
+  }
+  for (let slot = 0; slot < ROW.slots; slot++) {
+    add(K.ROW_LABEL[slot], list, text(20, slot * ROW.height, 120, ROW.height, { ...hidden }));
+  }
+  for (let slot = 0; slot < ROW.slots; slot++) {
+    add(K.ROW_DETAIL[slot], list, text(142, slot * ROW.height, 54, ROW.height, { fontId: FONT.SMALL, textColor: C.DESC, xTextAlignment: 2, ...hidden }));
   }
 
   // The inspector.
-  add(K.TITLE, panel, text(INSPECT.x, INSPECT.y, INSPECT.width, 16, { fontId: FONT.BOLD, textColor: C.WHITE }));
-  add(K.SUBTITLE, panel, text(INSPECT.x, INSPECT.y + 17, INSPECT.width, 16, { textColor: C.DESC }));
+  add(K.TITLE, panel, text(INSPECT.x, INSPECT.y, INSPECT.width, 18, { fontId: FONT.BOLD, textColor: C.WHITE }));
+  add(K.SUBTITLE, panel, text(INSPECT.x, INSPECT.y + 19, INSPECT.width, 28, { textColor: C.DESC, yTextAlignment: 0, lineHeight: 13 }));
   hairline(add, panel, K.INSPECT_WELL, INSPECT.x, INSPECT.wellY, INSPECT.width, INSPECT.wellHeight);
   const fields = add(K.INSPECT_VIEW, panel, {
     rawX: INSPECT.view.x, rawY: INSPECT.view.y, rawWidth: INSPECT.view.width, rawHeight: INSPECT.view.height,
@@ -254,28 +264,25 @@ function buildInterface() {
     }));
   }
   for (let slot = 0; slot < FIELD.slots; slot++) {
-    add(K.FIELD_CHECK_OFF[slot], fields, sprite(INSPECT.view.width - 20, slot * FIELD.height + 1, 18, 18, SPRITE.CHECK_OFF, hidden));
+    add(K.FIELD_CHECK_OFF[slot], fields, sprite(INSPECT.view.width - 22, slot * FIELD.height + 1, 18, 18, SPRITE.CHECK_OFF, hidden));
   }
   for (let slot = 0; slot < FIELD.slots; slot++) {
-    add(K.FIELD_CHECK_ON[slot], fields, sprite(INSPECT.view.width - 20, slot * FIELD.height + 1, 18, 18, SPRITE.CHECK_ON, hidden));
+    add(K.FIELD_CHECK_ON[slot], fields, sprite(INSPECT.view.width - 22, slot * FIELD.height + 1, 18, 18, SPRITE.CHECK_ON, hidden));
   }
   for (let slot = 0; slot < FIELD.slots; slot++) {
-    add(K.FIELD_LABEL[slot], fields, text(4, slot * FIELD.height, 78, FIELD.height, hidden));
+    add(K.FIELD_LABEL[slot], fields, text(4, slot * FIELD.height, 116, FIELD.height, hidden));
   }
   for (let slot = 0; slot < FIELD.slots; slot++) {
-    add(K.FIELD_VALUE[slot], fields, text(84, slot * FIELD.height, 54, FIELD.height, { textColor: C.WHITE, xTextAlignment: 2, ...hidden }));
+    add(K.FIELD_VALUE[slot], fields, text(122, slot * FIELD.height, 112, FIELD.height, { textColor: C.WHITE, xTextAlignment: 2, ...hidden }));
   }
-  add(K.DESCRIPTION, panel, text(INSPECT.view.x + 2, INSPECT.view.y + 2, INSPECT.view.width - 4, INSPECT.view.height - 4, {
-    textColor: C.DESC, yTextAlignment: 0, lineHeight: 14, ...hidden,
-  }));
 
   // The footer.
-  add(K.STATUS, panel, text(12, FOOTER.y, 234, FOOTER.height, { textColor: C.DESC, yTextAlignment: 1, lineHeight: 13 }));
+  add(K.STATUS, panel, text(STATUS.x, STATUS.y, STATUS.width, STATUS.height, { textColor: C.DESC }));
   BUTTONS.forEach((button, index) => rivetButton(add, panel, K.BUTTON_PIECES[index], button.x, FOOTER.y, button.width, FOOTER.height));
   for (const [page, slots] of Object.entries(PAGE_BUTTONS)) {
     slots.forEach((variants, slot) => variants.forEach((label, variant) => {
       const button = BUTTONS[slot];
-      const shown = Number(page) === TAB.BOTS && variant === 0;
+      const shown = Number(page) === TAB.SCRIPTS && variant === 0;
       add(K.BUTTON_LABEL[page][slot][variant], panel, text(button.x, FOOTER.y, button.width, FOOTER.height, {
         text: label, fontId: FONT.BOLD, xTextAlignment: 1, mouseOverColor: C.WHITE, actions: [label], flags: FLAG_OP1,
         ...(shown ? {} : hidden),
@@ -294,6 +301,6 @@ function buildInterface() {
 }
 
 module.exports = {
-  GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, PANEL, C, FONT, SPRITE, TABS, TAB, TAB_BOX, LIST, ROW, INSPECT, FIELD, FOOTER,
+  GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, PANEL, C, FONT, SPRITE, TABS, TAB, TAB_BOX, SEARCH, LIST, ROW, INSPECT, FIELD, STATUS, FOOTER,
   BUTTONS, PAGE_BUTTONS, COMPONENT, uid, textWidth, lineCount, fit, buildInterface,
 };

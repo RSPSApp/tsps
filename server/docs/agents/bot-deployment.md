@@ -38,7 +38,7 @@ passes every plan request to sdk.plan.
    plan deployed now, and on an existing player (yours), who needs no trigger at all.
 4. **One script = one player's brain.** Triggers and plans are world-level: they read the world and
    ask the host to log players in or out. They never drive a player; scripts do.
-5. **Every login is a plan's.** A single script run (`::bot <script>`, the Scripts tab, the panel,
+5. **Every login is a plan's.** A single script run (`::bot <script>`, the Bot scripts tab, the panel,
    the MCP's `bot_script`, a startup population group, `--stressTest`) makes an automatic plan of
    one row and deploys it. So every bot shows in the plans and Stop logs it out.
 
@@ -133,8 +133,8 @@ keeps how it was armed; deleting it hides it. The `Bots:population` world config
 
 **At runtime** (no code):
 
-- `::bots`: Scripts tab (run on new bots, you or a player; *Trigger*, *Arm*, *Ask first* to arm the
-  script on its own), Plans tab (variables, every row's count and script parameters, *Trigger*
+- `::bots`: Bot scripts tab (searchable, starred first; run on new bots, you or a player; *Trigger*, *Arm*, *Ask first* to arm the
+  script on its own; *To plan*), Bot plans tab (save, save as, rename, delete; variables, every row's count and script parameters, *Trigger*
   arm/disarm, *Ask first*, deploy on new bots, you or named players; arming saves row changes).
 - The host panel: Scripts (run, or *Or arm it*), Plans (settings, each row's parameters, *Arm with
   these settings*, *Edit* for rows, variables and trigger).

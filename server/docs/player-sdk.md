@@ -292,7 +292,7 @@ behind the `bots:control` custom event:
 | `scripts` | the scripts a bot can run, with their parameters | `list_bot_scripts` | `::sbot scripts` |
 | `deploy` | new bots on a script, with an account setup: an automatic plan (`sdk.plan.run`) | `bot_script` (`op: "run"`) | `::bot <script> [count] [params]` |
 | `script-run` | a script and/or an account setup on new bots or on online players, through an automatic plan | `bot_script` (`op: "run"`) | |
-| `script-arm`, `script-disarm`, `script-triggers` | arm one script on its own (a saved automatic plan with the trigger) | `bot_script` (`op: "arm"`, ...) | `::bots` Scripts tab |
+| `script-arm`, `script-disarm`, `script-triggers` | arm one script on its own (a saved automatic plan with the trigger) | `bot_script` (`op: "arm"`, ...) | `::bots` Bot scripts tab |
 | `setup` | change an online player's account where they stand (below; `sdk.plan.setup`) | `bot_script` (`op: "run"`, `players`, `setup`) | `::bot setup` |
 | `assign` | a bot's script from now on, with parameters | `set_bot_routine` | `::bot assign` |
 | `params` | change a running script's parameters; it starts again with them at once | `set_bot_params` | `::bot params` |
@@ -304,19 +304,21 @@ behind the `bots:control` custom event:
 | `play`, `unplay`, `playing` | a script on any online player (you too), stop it, what runs now | | `::bots` (Me, Scripts) |
 | `plans` | the bot plans, each with what it has deployed | `list_bot_plans` | `::bot plans`, `::bots` |
 | `plan-save`, `plan-delete` | add, replace or delete a plan | `bot_plan` | `::bots` |
-| `plan-preview` | what a deploy would do (rows, bots, where, problems), starting nothing | `bot_plan` (op preview) | `::bots` Plans tab |
+| `plan-preview` | what a deploy would do (rows, bots, where, problems), starting nothing | `bot_plan` (op preview) | `::bots` Bot plans tab |
 | `plan-deploy`, `plan-stop` | deploy a plan (rows without a location where you stand), stop it | `bot_plan` | `::bot plan deploy <id>`, `::bots` |
 
 The same actions drive the **Bots window** (`::bots`, or `::bot` with nothing after it;
-`interface/BotsWindow.Bots.js` with its layout in `interface/Layout.BotsWindow.Bots.js`). It has
-four tabs, each a list on the left and the selected entry's settings on the right:
+`interface/BotsWindow.Bots.js` with its layout in `interface/Layout.BotsWindow.Bots.js`, built to the
+custom-interface rules). It has two tabs, each a searchable list in sections on the left and the
+selected entry's settings on the right; favourites (the star) sit on top of both lists and are saved
+per player in `data/saves/bots-favourites.json` (`Favourites.Bots.js`):
 
-| Tab | What it shows | What you can do |
+| Tab | List sections | What you can do |
 | --- | --- | --- |
-| Bots | every Bots bot (a director such as `living_world` with the job it plays now), and you while a script runs on you | change a bot's script or parameters live (a yes/no or choice flips on click, anything else is typed; Reset restores the default), Hold / Release, Log out, All out; Stop for your own script |
-| Scripts | every bot script with a draft of its parameters | edit the parameters, choose who runs it (new bots where you stand and how many, you, or another player by name), Deploy, Defaults |
-| Plans | every bot plan and what it has deployed | Deploy (rows without a location go where you stand), Stop plan, Delete, Save bots (saves the bots in the game now as a plan) |
-| Me | Auto-skill, after the Living World bots' window: skills, then their jobs nearest first with how far and which way (or the level you still need) | tick a job, pick where (its spot or here) and the pace, Start runs the skilling script on you, Stop |
+| Bot scripts | FAVOURITES, then SKILLING, COMBAT, QUESTS, MINIGAMES, WORLD LIFE, TOOLS (with "N running") | set who runs it (new bots where you stand and how many, you, or another player by name) and every parameter (yes/no and choices flip on click, numbers are typed, a tile is where you stand, Reset restores the default); Deploy, Stop (its bots and your own run), Arm / Disarm (with a trigger, optionally asking first), Star, To plan (saves it as a plan of your own) |
+| Bot plans | FAVOURITES, RUNNING, MINIGAMES, LIVING WORLD, SCRIPT DEFAULTS, MY PLANS, PLANS (plus "+ New plan", which saves the bots in the game) | set the variables and each row's count and script parameters (what a deploy would log in is shown); Deploy, Stop, Arm / Disarm, Star, Save (your changes into the plan), Save as (a copy), Rename, Delete (press twice) |
+
+Search narrows the list (name, id, description); click the search box to type, right-click to clear.
 
 Running a script on yourself or another real player goes through the `play`, `unplay` and `playing`
 actions: a bots-plugin bot is assigned the script, anyone else runs it through the player SDK. The

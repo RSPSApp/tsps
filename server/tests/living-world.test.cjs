@@ -277,6 +277,29 @@ test("living_world: a director script that plays saved accounts' jobs and has no
   }
 });
 
+test("living_world: a turn saves only its own account (a script acts on its own player, never on another)", () => {
+  const LivingWorld = require("../plugins/bots/bot-scripts/LivingWorld.plugin");
+  const S = require("../plugins/player-sdk/Server.PlayerSdk").worldServer();
+  const real = { player: S.player, setup: S.setup, self: S.self, name: S.name, client: S.client };
+  const saved = [];
+  Object.assign(LivingWorld._state, { world: null, chat: null, chatAt: 0 });
+  LivingWorld._state.live.clear();
+  for (const name of ["Alpha", "Bravo"]) {
+    LivingWorld._state.live.set(name.toLowerCase(), { profile: { ...Roster.newProfile(new Set([name.toLowerCase()])), name }, since: 0, fresh: false, syncedAt: 0 });
+  }
+  Object.assign(S, { player: (name) => ({ name }), setup: (handle) => { saved.push(handle.name); return { ok: true }; }, self: () => null, name: (handle) => handle.name });
+  try {
+    withTurn(S, () => script().turn({ username: "Alpha", nowMs: Date.now() }));
+    assert.deepEqual(saved, ["Alpha"], "Bravo is saved on Bravo's own turn, not Alpha's");
+    withTurn(S, () => script().turn({ username: "Bravo", nowMs: Date.now() }));
+    assert.deepEqual(saved, ["Alpha", "Bravo"]);
+  } finally {
+    Object.assign(S, real);
+    LivingWorld._state.live.clear();
+  }
+  function script() { return LivingWorld.script; }
+});
+
 test("a director outside a host plays its picks in turn, each for its time", async () => {
   const { defineBotScript, runScript } = require("../plugins/player-sdk/Script.PlayerSdk");
   let ticks = 0;

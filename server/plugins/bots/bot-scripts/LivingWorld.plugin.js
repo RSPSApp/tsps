@@ -82,7 +82,8 @@ function syncExtras(profile, entry, nowMs) {
     const server = turnServer();
     server.setup(server.player(profile.name), { attributes: { [Roster.PROFILE_ATTRIBUTE]: Roster.extrasOf(profile) } });
   } catch (error) {
-    // the account keeps its last saved state
+    // the account keeps its last saved state; a refused action is a bug, never hidden
+    if (/one script = one player/i.test(String(error?.message))) throw error;
   }
 }
 
@@ -133,14 +134,18 @@ function next({ username, isBot = false, params = {}, previous, nowMs }) {
   return { script: job.live.script, params: job.live.params ?? {}, forMs: Math.min(MAX_JOB_MS, Math.max(60_000, job.left * 60_000)), label: job.label };
 }
 
-/** Its level-ups and lines, for all the accounts in the game (at most every few seconds). */
-function turn({ nowMs }) {
+/** Each account's turn: its own line and its own saved profile; the shared chat reads at most every few seconds. */
+function turn({ username, nowMs }) {
   // Its own line, on its own turn (the host runs this as the bot's turn).
   try {
     chat().speak(turnServer());
   } catch (error) {
     // chat is decoration: never a bot's failure
   }
+  // Its own profile, on its own turn: a script acts only on its own player (one script = one player's brain).
+  const own = state.live.get(String(username).toLowerCase());
+  if (own && Date.now() - own.syncedAt > SYNC_EVERY_MS) syncExtras(own.profile, own, Date.now());
+  // The world's reads (level-ups, who is near) are shared and only read: once for all the accounts.
   if (nowMs - state.chatAt < CHAT_EVERY_MS) return;
   state.chatAt = nowMs;
   try {
@@ -148,8 +153,6 @@ function turn({ nowMs }) {
   } catch (error) {
     // chat is decoration: never a bot's failure
   }
-  const now = Date.now();
-  for (const entry of state.live.values()) if (now - entry.syncedAt > SYNC_EVERY_MS) syncExtras(entry.profile, entry, now);
 }
 
 /** An account leaving the game: its levels, bank and quests are the player's own and are saved with it. */

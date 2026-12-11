@@ -186,10 +186,16 @@ test("blue dye takes 2 woad leaves", async (t) => {
   assert.equal(inv.getAmount(ids.woad) + inv.getAmount(COINS), 0);
 });
 
-test("the menu lists only the dyes she can make", async (t) => {
-  const { click, scripts } = setUp(t, { onions: 2, redberries: 2, coins: 5 });
+test("the menu lists all three dyes while any can be made; an unaffordable pick is Aggie's captured want box", async (t) => {
+  const { click, scripts, pick, inv } = setUp(t, { onions: 2, woad: 2, coins: 100 });
   await click("Dyes");
-  assert.equal(menuScript(scripts).args[1], "How many bottles would you like?|Yellow dye");
+  assert.equal(menuScript(scripts).args[1], "How many bottles would you like?|Blue dye|Red dye|Yellow dye");
+  const box = pick(ids.red, 1);
+  assert.equal(text(box), "Aggie wants three redberries and five coins to make red dye.");
+  assert.equal(inv.getAmount(ids.red), 0);
+  assert.equal(inv.getAmount(ids.onion), 2);
+  assert.equal(inv.getAmount(ids.woad), 2);
+  assert.equal(inv.getAmount(COINS), 100);
 });
 
 test("Dyes without the ingredients (or the coins) is Aggie's captured refusal, chatquiz3", async (t) => {
@@ -356,4 +362,39 @@ test("red Make-All with only berries in the pack makes all it pays for (each bot
   pick(ids.red, 28);
   assert.equal(inv.getAmount(ids.red), 9);
   assert.equal(inv.getAmount(ids.redberries), 0);
+});
+
+test("each batch: Aggie faces the cauldron tile, plays aggie_dye_making, and the dye's spotanim plays there (delay 5)", async (t) => {
+  const { click, pick, npc, player, turn } = setUp(t, { redberries: 3, coins: 5 });
+  const anims = [];
+  t.mock.method(npc, "performAnimation", (animation) => { anims.push(animation.getId?.() ?? animation.id); });
+  const graphics = [];
+  const sender = player.getPacketSender();
+  const sendGraphic = sender.sendGraphic.bind(sender);
+  t.mock.method(sender, "sendGraphic", (graphic, location) => {
+    graphics.push({ id: graphic.id, delay: graphic.delay, x: location.getX(), y: location.getY(), z: location.getZ() });
+    return sendGraphic(graphic, location);
+  });
+  const network = native.World.forEachNetworkPlayer;
+  t.mock.method(native.World, "forEachNetworkPlayer", (consumer) => { consumer(player); });
+  await click("Dyes");
+  pick(ids.red, 1);
+  assert.deepEqual(anims, [], "not on the pick's own tick");
+  turn(); turn(); turn();
+  assert.deepEqual(anims, [CacheDefinitions.getSeqId("aggie_dye_making")]);
+  assert.deepEqual(graphics, [{ id: CacheDefinitions.getSpotanimId("redberry_spotanim"), delay: 5, x: 3085, y: 3258, z: 0 }]);
+  const face = npc.getPositionToFace();
+  assert.deepEqual([face.getX(), face.getY(), face.getZ()], [3085, 3258, 0]);
+  assert.ok(network);
+});
+
+test("Talk-to's menu doesn't open once the player has moved away from Aggie", async (t) => {
+  const { player, npc, turn, menu } = setUp(t, { redberries: 3, coins: 5 });
+  const event = { player, npc, npcId: AGGIE, playing: { page: "Aggie", variant: "standard-dialogue" },
+    step: { type: "action", action: "receive", id: "bMfkaS" }, stepId: "bMfkaS", handled: false };
+  PluginManager.emitCustomEvent("npc-dialogue:action", event);
+  assert.equal(event.end, true);
+  player.setLocation(new native.Location(3222, 3218, 0));
+  turn(); turn();
+  assert.equal(menu(), null);
 });

@@ -93,7 +93,7 @@ function container() {
   };
 }
 
-function fakePlayer({ agility = 99, thieving = 99, ring = null, amulet = null } = {}) {
+function fakePlayer({ agility = 99, thieving = 99, ring = null, amulet = null, weapon = null, shield = null } = {}) {
   // A fake can't be snapshotted; a real reward's save request (e.g. a new Collection Log item) skips it, as for bots.
   const attributes = new Map([['bot-skip-persistence', true]]);
   const p = {
@@ -112,7 +112,9 @@ function fakePlayer({ agility = 99, thieving = 99, ring = null, amulet = null } 
       const items = [];
       if (ring) items[Common.core.Equipment.RING_SLOT] = { getId: () => ring };
       if (amulet) items[Common.core.Equipment.AMULET_SLOT] = { getId: () => amulet };
-      return { getItems: () => items };
+      if (weapon) items[Common.core.Equipment.WEAPON_SLOT] = { getId: () => weapon };
+      if (shield) items[Common.core.Equipment.SHIELD_SLOT] = { getId: () => shield };
+      return { getItems: () => items, get: (slot) => items[slot] ?? null };
     },
     sendMessage: (m) => p.messages.push(m),
     performAnimation: (a) => p.anims.push(a.getId()),
@@ -750,6 +752,57 @@ test('the bridge reproduces the recorded F1 crossing: 5981 -> 5975 at x 2262, af
   ticks(4);
   assert.ok(p.spam.includes('You rapidly make your way across the bridge.'));
   run.finish();
+});
+
+// Wiki (Hallowed Sepulchre/Strategies): the bridge takes a saw and a hammer; "Having a Hallowed hammer
+// equipped or in the inventory". Any saw or hammer the shared items/Saws.js and items/Hammers.js accept.
+test('the bridge takes any saw and hammer, carried or wielded, and the Hallowed hammer either way', () => {
+  const I = Common.core.ItemIdentifiers;
+  const cases = [
+    ['hammer and saw carried', {}, [I.HAMMER, I.SAW], true],
+    ['Imcando hammer wielded, Amy\'s saw carried', { weapon: I.IMCANDO_HAMMER }, [I.AMYS_SAW], true],
+    ['Imcando off-hand, crystal saw', { shield: I.IMCANDO_HAMMER_OFF_HAND_ }, [I.CRYSTAL_SAW], true],
+    ['Amy\'s saw wielded, hammer carried', { weapon: I.AMYS_SAW }, [I.HAMMER], true],
+    ['Hallowed hammer wielded', { weapon: Common.data.items.hammer }, [I.SAW], true],
+    ['Hallowed hammer carried', {}, [Common.data.items.hammer, I.SAW], true],
+    ['no hammer', {}, [I.SAW], false],
+    ['no saw', { weapon: Common.data.items.hammer }, [], false],
+  ];
+  for (const [name, worn, tools, repairs] of cases) {
+    const p = fakePlayer(worn);
+    const run = startRun(p, 2);
+    onFloor(run, p, 1, 2, [2262, 5981, 1]);
+    p.inventory.adds(960, 2);
+    p.inventory.adds(1539, 5);
+    for (const id of tools) p.inventory.adds(id, 1);
+    click(p, 39527, 1, locOf(run, 39527, [2262, 5980, 1]));
+    ticks(2);
+    assert.equal(varbit(p, 'hallowed_construction_state'), repairs ? 2 : 1, name);
+    assert.equal(p.inventory.getAmount(1539), repairs ? 0 : 5, name);
+    if (!repairs) assert.match(p.messages.at(-1), /two planks, five nails/, name);
+    run.finish();
+  }
+});
+
+// Wiki (Hallowed Sepulchre/Strategies): the Hallowed focus "causes you to cast the lowest enchantment
+// spell you have the runes and level for"; without it the highest is used (Hallowed Sepulchre).
+test('the portal takes the highest Enchant, or the lowest with the Hallowed focus worn (not carried)', () => {
+  const COSMIC = 564, WATER = 555, BLOOD = 565, SOUL = 566;
+  for (const [name, worn, carried, lowest] of [['no focus', null, false, false], ['focus worn', Common.data.items.focus, false, true], ['focus carried', null, true, false]]) {
+    const p = fakePlayer({ shield: worn });
+    if (carried) p.inventory.adds(Common.data.items.focus, 1);
+    const run = startRun(p);
+    onFloor(run, p, 3, 1, [2386, 5839, 2]);
+    for (const [id, amount] of [[COSMIC, 2], [WATER, 20], [BLOOD, 20], [SOUL, 20]]) p.inventory.adds(id, amount);
+    click(p, 39533, 1, locOf(run, 39533, [2384, 5841, 2]));
+    ticks(4);
+    assert.equal(varbit(p, 'hallowed_magic_state'), 2, name);
+    assert.equal(p.inventory.getAmount(COSMIC), 1, name);
+    assert.equal(p.inventory.getAmount(WATER), lowest ? 19 : 20, name);
+    assert.equal(p.inventory.getAmount(BLOOD), lowest ? 20 : 0, name);
+    assert.equal(p.inventory.getAmount(SOUL), lowest ? 20 : 0, name);
+    run.finish();
+  }
 });
 
 // Floor 5's own loc ids (local 1000598, rev 227): its two extra coffins and its bridge over the pool.

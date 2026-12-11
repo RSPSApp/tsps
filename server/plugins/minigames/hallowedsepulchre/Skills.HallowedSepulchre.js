@@ -20,6 +20,8 @@
 const Common = require("./Common.HallowedSepulchre");
 const Obstacles = require("./Obstacles.HallowedSepulchre");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const Hammers = require("../../items/Hammers");
+const Saws = require("../../items/Saws");
 
 const PILLAR_REACH = 5;
 const NAILS = [4824, 4823, 4822, 4821, 1539, 4820, 4819];
@@ -143,9 +145,19 @@ function bridgeMaterials(player) {
   const inventory = player.getInventory();
   const plank = Common.data.xp.bridgeConstruction.find(([id]) => inventory.getAmount(id) >= BRIDGE_PLANKS);
   const nails = NAILS.find((id) => inventory.getAmount(id) >= BRIDGE_NAILS);
-  const saw = inventory.contains(Common.data.items.saw) || inventory.contains(Common.data.items.crystalSaw);
-  const hammer = inventory.contains(Common.data.items.hammerTool) || inventory.contains(Common.data.items.hammer);
+  const saw = Saws.holdsSaw(Common.core, player);
+  const hammer = Hammers.holdsHammer(Common.core, player) || holdsHallowedHammer(player);
   return plank && nails && saw && hammer ? { plank, nails } : null;
+}
+
+/**
+ * Wiki (Hallowed Sepulchre/Strategies): "Having a Hallowed hammer equipped or in the inventory"; it
+ * wields in the weapon slot and is a hammer only inside the crypt, so it isn't in items/Hammers.js.
+ */
+function holdsHallowedHammer(player) {
+  const id = Common.data.items.hammer;
+  if (player.getInventory().getAmount(id) > 0) return true;
+  return player.getEquipment().getItems()[Common.core.Equipment.WEAPON_SLOT]?.getId?.() === id;
 }
 
 /** The crossing from the bridge end `tile` to its other end: { from, to } or null. */
@@ -216,11 +228,16 @@ function repairBridge(run) {
 
 // ------------------------------------------------------------------ the portal
 
-/** The best enchantment spell the player can cast: [level, runes] or null. */
+/**
+ * The enchantment spell the portal takes: [level, runes] or null. The highest one the player can
+ * cast, or with the Hallowed focus worn the lowest (Wiki, Hallowed Sepulchre/Strategies: it "causes
+ * you to cast the lowest enchantment spell you have the runes and level for").
+ */
 function enchantment(player) {
   const { Item, MagicSpellbook, PluginManager, Spell } = Common.core;
   const magic = Common.level(player, "MAGIC");
-  for (const [level, runes] of Common.data.enchants) {
+  const spells = focusWorn(player) ? [...Common.data.enchants].reverse() : Common.data.enchants;
+  for (const [level, runes] of spells) {
     if (magic < level) continue;
     const paid = runes
       .filter(([id]) => PluginManager.emitSpellRuneBypass(player, MagicSpellbook.NORMAL, -1, id) !== true)
@@ -233,6 +250,10 @@ function enchantment(player) {
     if (missing.length === 0 || PluginManager.checkSpellRuneSource(player, missing)) return costs;
   }
   return null;
+}
+
+function focusWorn(player) {
+  return player.getEquipment().getItems()[Common.core.Equipment.SHIELD_SLOT]?.getId?.() === Common.data.items.focus;
 }
 
 function takeRunes(player, costs) {
@@ -409,4 +430,4 @@ function attachSkills(api) {
   api.onObjectClick(data.barrier, 1, barrier);
 }
 
-module.exports = { attachSkills, stateOf, _test: { enchantment, takeRunes, barrierPass } };
+module.exports = { attachSkills, stateOf, _test: { enchantment, takeRunes, barrierPass, bridgeMaterials } };

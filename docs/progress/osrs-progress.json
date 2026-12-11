@@ -14203,7 +14203,7 @@
           "implementedIn": [
             "server/plugins/quests/quests/TaleOfTheRighteous.Quest.js",
             "server/plugins/quests/QuestRuntime.js",
-            "server/plugins/quests/Quidamortem.TaleOfTheRighteous.js",
+            "server/plugins/quests/quests/Quidamortem.TaleOfTheRighteous.js",
             "server/tests/tale-of-the-righteous-mining-xp.test.cjs",
             "docs/quests/tale-of-the-righteous/README.md"
           ],
@@ -14213,7 +14213,8 @@
             "The 'Tale of the Righteous' page in npc-dialogues.json carries 21 variants ('getting-started-talking-to-phileas'); source ids/slugs from npc-dialogue-index.json.",
             "Kourend (Shayzien, Arceuus Library, Tower of Magic, Mount Quidamortem/Kebos) is not modelled yet; state the Kourend area dependency explicitly.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3201 fix: Tale of the Righteous pays its 1,500 Mining XP.",
-            "2026-12-11, issue #7707: adds both Quidamortem boulders at the Wiki/cache pins, with Mine requiring base Mining 10 and a usable pickaxe and Push requiring base Strength 16. Existing shared-world visit primitives retain cleared access for other occupants; interior login, later quest stages and return for owned loose items or an existing cave grave open both passages rather than trapping players or blocking retrieval. Actual ClientConnection/World checks cover sequential collision, tools/skills and shared lifecycle; see docs/quests/tale-of-the-righteous/README.md. No new instance/death rules, earned flags, XP, animation or retail reset timing are claimed. Existing inventory statuses and unrelated quest limitations are retained."
+            "2026-12-11, issue #7707: adds both Quidamortem boulders at the Wiki/cache pins, with Mine requiring base Mining 10 and a usable pickaxe and Push requiring base Strength 16. Existing shared-world visit primitives retain cleared access for other occupants; interior login, later quest stages and return for owned loose items or an existing cave grave open both passages rather than trapping players or blocking retrieval. Actual ClientConnection/World checks cover sequential collision, tools/skills and shared lifecycle; see docs/quests/tale-of-the-righteous/README.md. No new instance/death rules, earned flags, XP, animation or retail reset timing are claimed. Existing inventory statuses and unrelated quest limitations are retained.",
+            "2026-12-11, PR #7724 feedback repair: supersedes the shared-clearance policy above with an ordinary-map private stage-9 visit, so relog, a landing coin and later-stage visitors cannot bypass Mine 10/pickaxe or Push 16. Stage-9 interior logins resume at the existing surface exit. Shared legacy items/graves remain retrieval-only with no quest progression; normal exit preserves floor items and actual battle deaths use the Wiki outside-crevice grave hook while retaining existing supplies/UIM/Graves-off rules. Real ClientConnection/World regressions and death/default-loot checks are in server/tests/tale-of-the-righteous-mining-xp.test.cjs; behaviour and remaining presentation/relog-parity limits are documented in docs/quests/tale-of-the-righteous/README.md. No generated data, earned flags, new XP, invented animations or generic death policy change. Existing inventory task statuses and unrelated quest limitations remain unchanged."
           ],
           "taskDetails": [
             {

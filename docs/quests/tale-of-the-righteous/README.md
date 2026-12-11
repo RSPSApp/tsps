@@ -37,20 +37,39 @@ Current revision-242 definitions give the Mine object a 4×4 footprint and Push
 3×3. The real collision-map regression verifies both passages, including the route
 from the ordinary roped-crevice entry to the lizard.
 
-This uses a **shared cave visit**, as the existing Uzer eyrie does, rather than
-creating a private instance. Another player may use a cleared passage. Obstacles
-are installed only for a fresh stage-9 rope entry into an otherwise empty cave,
-with both footprints unoccupied by players or NPCs. They stay cleared while
-players remain inside. An interior login, including an old save without tools,
-opens both passages; so does a later-stage visitor. These safety choices do not
-grant quest stages or permanent earned flags. The cave's existing floor items,
-graves, death rules and retrieval remain in the same shared world.
-Returning for owned loose items or an existing grave in the cave also opens both
-passages, so a dropped pickaxe or death cannot lock its owner out of retrieval.
+Stage-9 quest entries now use an ordinary-map **private visit**. Each player must
+clear their own two boulders; another player, including a later-stage visitor,
+cannot clear them. The existing lizard and its loot remain in that visit through
+stage 10 and the altar interaction, until the player leaves or logs out. New
+stage-10-or-later entries continue to use the shared cave.
+
+A stage-9 login saved anywhere inside the cave resumes at the existing surface
+exit. An ordinary crevice entry then starts a fresh visit with both gates. This
+follows the project's existing instance-login convention; it is a safety choice,
+not a claim about retail relog behaviour. No permanent gate-clearance flag is
+saved.
+
+Floor items are preserved at the same world coordinates, with their owner and
+remaining lifetime, before a visit closes. A player returning for shared loose
+items or an existing in-cave grave uses the shared cave **only for retrieval**:
+no quest lizard or stage-9 advancement is available there. After retrieving items,
+leave by the rope and re-enter to start the quest visit. Dropping a coin at the
+landing cannot bypass either required gate. This retains existing shared floor
+item policy; it does not implement a new item-loss rule from the unverified
+in-cave warning.
+
+On death in the private visit, existing supply-pile, Ultimate Ironman and
+Graves-disabled rules still apply. New battle graves use the existing surface
+exit outside the crevice, as the Wiki specifies. Older shared in-cave graves
+remain retrievable where they already exist; that compatibility case does not
+endorse their placement for new battle deaths.
 
 `server/tests/tale-of-the-righteous-mining-xp.test.cjs` covers actual
-ClientConnection/World entry and Mine/Push, base-level and pickaxe refusals, shared
-access, stale replacement identity, cache reload, interior login, later stages and
-occupied footprints. No retail action recording establishes animations, sounds,
-mining duration, rolling distance or reset timing here, so none is invented. This
-is not a new full-quest playthrough or a claim of retail instance parity.
+ClientConnection/World entry and Mine/Push, base-level and pickaxe refusals,
+independent visits, landing and interior login, retrieval-only access, ordinary
+Drop/Take, legacy grave access, actual death modes and the default lizard loot
+pipeline. It retains the quest's existing 1,500 Mining XP completion check.
+Informational skill/tool refusal messages are locally authored, not captured
+retail dialogue. No retail action recording establishes animations, sounds,
+mining duration, rolling distance or reset timing here, so none is invented.
+This is not a new full-quest playthrough or a claim of retail instance parity.

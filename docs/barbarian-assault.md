@@ -145,6 +145,10 @@ From rsprox captures (local recording 1001398, ticks 875-907, a player new to th
   from 0 to 11 as his reply opens. Get-rewards then opens the reward shop (491), and later
   talks use his after-tutorial dialogue.
 
+- Wiki (Transcript:Commander Connad, "Before speaking to Captain Cain"): Talk-to Connad before
+  that plays "Hello?" / "Sorry soldier, you don't have permission to speak with me yet. Go and
+  talk to the Captain." and no menu, so his reward shop can't be reached that way either.
+
 `Tutorial.BarbarianAssault.js` keeps the state in the saved `barbarian-assault:tutorial`
 attribute and sends the varbit on login. Ours: a save from before the gate with Honour Points,
 a role above level 1 or a Queen kill counts as past the tutorial. The tutorial itself is not

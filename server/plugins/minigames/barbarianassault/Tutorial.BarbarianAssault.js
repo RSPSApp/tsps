@@ -25,6 +25,8 @@ const SKIPPED = 11;
 const COMMANDER = "Commander Connad";
 const CAPTAIN = "Captain Cain";
 const CAPTAIN_NPC = "barbassault_barbarian_captain";
+const COMMANDER_NPC = "barbassault_barbarian_commander";
+const VARIANT_COMMANDER_NEW = "before-speaking-to-captain-cain";
 const SKIP_REPLY = "Really? You don't look like one.";
 const VARIANT_NEW = "before-starting-the-tutorial";
 const VARIANT_DONE = "after-completing-the-tutorial";
@@ -88,8 +90,18 @@ function condition({ player, npcId, text }) {
   return text.includes(TUTORIAL_CONDITION) ? false : null;
 }
 
+function isCommander(npcId) {
+  return npcId != null && npcId === api.core.CacheDefinitions?.getNpcId?.(COMMANDER_NPC);
+}
+
+/**
+ * Wiki (Transcript:Commander Connad, "Before speaking to Captain Cain"): Connad won't talk to a
+ * player who hasn't, so his menu (and its reward shop) stays shut until then.
+ */
 function variant({ player, npcId }) {
-  if (!player || !isCaptain(npcId)) return null;
+  if (!player) return null;
+  if (isCommander(npcId)) return state(player) === NEW ? VARIANT_COMMANDER_NEW : null;
+  if (!isCaptain(npcId)) return null;
   return state(player) >= SKIPPED ? VARIANT_DONE : VARIANT_NEW;
 }
 

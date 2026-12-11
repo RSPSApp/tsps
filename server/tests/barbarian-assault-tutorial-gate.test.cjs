@@ -121,3 +121,19 @@ test("saves from before the gate with Honour Points or levels count as past the 
   assert.equal(Tutorial.state(g.player), Tutorial.SKIPPED);
   assert.equal(Tutorial.state(fixture(t).player), Tutorial.NEW);
 });
+
+test("Wiki: Talk-to Commander Connad before Captain Cain refuses, so his menu's shop stays shut", async (t) => {
+  const f = fixture(t);
+  assert.equal(click(f, commander, "Talk-to"), true);
+  assert.match(shown(f), /Hello\?/);
+  await resume(f);
+  assert.match(shown(f), /you don't have permission to speak with me yet\. Go and talk to the Captain\./);
+  assert.equal(MultiChatboxPrompt.getPending(f.player), null);
+  await resume(f);
+  assert.equal(MultiChatboxPrompt.getPending(f.player), null, "no menu after the refusal");
+  assert.equal(shopOpens.includes(f.player), false);
+  const g = fixture(t);
+  g.player.setAttribute(Tutorial.ATTRIBUTE, Tutorial.SKIPPED);
+  assert.equal(click(g, commander, "Talk-to"), true);
+  assert.doesNotMatch(shown(g), /permission to speak with me/);
+});

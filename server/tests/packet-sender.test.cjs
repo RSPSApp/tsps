@@ -370,6 +370,39 @@ test('an NPC moved in view without a jump is re-added with the teleport bit clea
   assert.equal(teleportBit(false), 0, 'teleportInView: clients walk it');
 });
 
+// An NPC that stepped earlier in the tick and is then telejumped (or moved in view) must go out as a
+// re-add at its new tile: the encoder writes a walk direction ahead of a changed tile, so a step left
+// on it sent a one-tile walk and clients kept the NPC where it was.
+test('a telejump after a step in the same tick is re-added, not sent as the step', () => {
+  require('../dist/Server').Server.installProductionPathResolver();
+  const { createNpcSyncState, encodeNpcSync } = require('../dist/net/protocol/ClientProtocol');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+  const { Location } = require('../dist/game/model/Location');
+  const { Direction } = require('../dist/game/model/Direction');
+  const direction = (dir) => PlayerSession.prototype.clientDirection.call(null, dir);
+  const local = { x:2655, y:6382, level:0 };
+  const entryType = (move) => {
+    const npc = new NPC(12204, new Location(2655, 6371, 0));
+    const view = () => ({ index:9, typeId:12204, rotation:0, x:npc.getLocation().getX(), y:npc.getLocation().getY(), level:0,
+      walkDirection:direction(npc.getWalkingDirection()), runDirection:direction(npc.getRunningDirection()) });
+    const state = createNpcSyncState();
+    encodeNpcSync(1, local, [view()], state);
+    // Its step this tick, as MovementQueue.process leaves it.
+    npc.setLocation(new Location(2655, 6370, 0));
+    npc.setWalkingDirection(Direction.SOUTH);
+    move(npc);
+    const body = encodeNpcSync(2, local, [view()], state).subarray(3).subarray(11);
+    // count8, then the entry's update bit and its 2-bit type (1 walk, 3 removal for the re-add).
+    return { update: (body[1] >> 7) & 1, type: (body[1] >> 5) & 3, direction: npc.getWalkingDirection().getId() };
+  };
+  assert.deepEqual(entryType((npc) => npc.telejump(new Location(2399, 6370, 0))), { update:1, type:3, direction:-1 },
+    'a telejump 256 tiles away is re-added there');
+  assert.deepEqual(entryType((npc) => npc.teleportInView(new Location(2655, 6368, 0))), { update:1, type:3, direction:-1 },
+    'an in-view teleport is re-added too');
+  assert.deepEqual(entryType(() => {}), { update:1, type:1, direction:Direction.SOUTH.getId() }, 'the step alone is a walk');
+});
+
 // Live lets the Abyssal Sire be attacked, and hit, on its walks (the rev 243 recording), which are in-view
 // teleports; a telejump still takes its NPC out of reach for the tick.
 test('an NPC moved in view stays a target on that tick; a telejumped one does not', async () => {

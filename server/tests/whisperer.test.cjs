@@ -498,6 +498,41 @@ test('the boss stays in view through its special reposition and both realm swaps
     assert.ok(inView(), 'in view after the swap back');
 });
 
+test('a swap or reposition on a tick the boss stepped re-adds it instead of sending the step', t => {
+    // Review of #7686: NPC movement runs before the fragment and the fight pass, so the boss can have
+    // stepped this tick. A walk direction left on it went out as a one-tile walk ahead of the
+    // telejump, and clients kept it where it was (in the other realm, 256 tiles away).
+    const { createNpcSyncState, encodeNpcSync } = require('../dist/net/protocol/ClientProtocol');
+    const { PlayerSession } = require('../dist/net/PlayerSession');
+    const direction = dir => PlayerSession.prototype.clientDirection.call(null, dir);
+    const firstEntry = (f, move) => {
+        const boss = f.boss, local = { x:2655, y:6382, level:0 };
+        const view = () => ({ index:9, typeId:boss.getId(), rotation:0, x:boss.getLocation().getX(), y:boss.getLocation().getY(), level:0,
+            walkDirection:direction(boss.getWalkingDirection()), runDirection:direction(boss.getRunningDirection()) });
+        const state = createNpcSyncState();
+        encodeNpcSync(1, local, [view()], state);
+        move();
+        const body = encodeNpcSync(2, local, [view()], state).subarray(3).subarray(11);
+        return { update:(body[1] >> 7) & 1, type:(body[1] >> 5) & 3, at:[boss.getLocation().getX(), boss.getLocation().getY()] };
+    };
+    const step = f => {
+        const from = f.boss.getLocation().clone();
+        f.boss.getMovementQueue().addStep(from.getX(), from.getY() + 1);
+        f.boss.getMovementQueue().process();
+        assert.ok(f.boss.getWalkingDirection().getId() >= 0, 'the boss stepped this tick');
+    };
+    const swap = fixture(); t.mock.method(Math, 'random', () => 0);
+    swap.player.setLocation(new core.Location(2655, 6382, 0));
+    assert.deepEqual(firstEntry(swap, () => { step(swap); swap.fight.setShadow(true); }), { update:1, type:3, at:[2399,6370] },
+        'the swap into the Shadow Realm is a re-add there');
+    const reposition = fixture();
+    reposition.player.setLocation(new core.Location(2655, 6382, 0));
+    step(reposition); reposition.boss.resetUpdating();
+    Specials.start(reposition.fight, 'screech');
+    assert.deepEqual(firstEntry(reposition, () => { step(reposition); Specials.process(reposition.fight); }), { update:1, type:3, at:[2655,6356] },
+        'the screech reposition is a re-add on the row');
+});
+
 test('normal souls occupy twelve fixed cathedral tiles with independently shuffled chant roles', t => {
     const expected = [[2650,6375],[2650,6373],[2648,6373],[2660,6375],[2662,6373],[2648,6366],[2650,6364],[2652,6362],[2662,6362],[2662,6364],[2664,6364],[2664,6371]];
     const assignments = [];

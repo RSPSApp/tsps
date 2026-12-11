@@ -472,7 +472,7 @@ function migrateLowEndPlugin(configManager: ConfigManager, facts: PerformanceFac
     }
     if (legacy === "false" && facts.handheld) {
         // A handheld user who explicitly turned the old low-end preset off keeps that opt-out:
-        // the high preset still enforces every handheld worker/cache/canvas cap.
+        // the high preset still enforces every handheld worker/cache cap and the canvas pixel budget.
         configManager.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);
         return PerformanceMode.HIGH;
     }

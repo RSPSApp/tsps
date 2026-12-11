@@ -66,6 +66,11 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
 - **Login text:** the mobile client draws the title scene 1:1 whenever the login box fits at that
   size (every landscape phone from 332 CSS px high). It used to draw it at about 0.85 and enlarge
   the result to the screen's pixels, which left the bitmap fonts soft.
+- **Canvas resolution:** a phone or tablet draws at its own pixel ratio, up to 3 and within the 6
+  megapixel budget. It used to stop at 2, so a 3x phone's browser stretched every frame by 1.5 and
+  softened the interface text. The Performance plugin's Low preset keeps the 2x cap. On WebGL,
+  Auto keeps the 3D scene at CSS resolution on the larger canvas; WebGPU has no scene scaling, so
+  there the scene is drawn at the canvas resolution.
 - **Notch and home indicator:** the login screen keeps the server and music buttons, the logo and
   the server list inside the safe-area insets (`loginSafeInsets`). This matters most when the
   page is opened from the home screen, where there is no browser bar and the canvas reaches every

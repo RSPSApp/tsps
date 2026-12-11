@@ -94,16 +94,37 @@ async function main(): Promise<void> {
     assert.equal(getPerformancePolicy().sceneMsaaSamples, 0,
         "Low uses the preset default until the GPU plugin's AA is changed");
 
-    // Handheld canvas memory caps stay on High.
+    // Handheld canvas caps: 2x on Low, the pixel budget on every preset.
     Object.defineProperty(globalThis, "window", { configurable: true, value: {
         innerWidth: 1200, innerHeight: 800, devicePixelRatio: 3, location: { search: "" },
         addEventListener() {},
     } });
     const canvasHost: any = { osrsClient: { gameState: 30, isOnLoginScreen: () => false } };
     assert.equal(getCanvasResolutionScale(canvasHost, 400, 300), 2,
-        "a small phone keeps its 2x DPR cap");
+        "the Low preset keeps a phone at its old 2x DPR cap");
     const large = getCanvasResolutionScale(canvasHost, 2000, 1500);
     assert.ok(large < 2 && large >= 1, `a huge phone canvas is pixel-capped (${large})`);
+    // Every other preset draws a 3x phone at its own resolution, so the browser does not
+    // stretch the frame and soften the interface's text; the pixel budget still applies.
+    for (const mode of [PerformanceMode.AUTO, PerformanceMode.MEDIUM, PerformanceMode.HIGH]) {
+        config.setConfigValue(PerformanceConfig, "mode", mode);
+        refreshPerformancePolicy();
+        assert.equal(getCanvasResolutionScale(canvasHost, 852, 393), 3, `a 3x phone draws at 3x on ${mode}`);
+        const capped = getCanvasResolutionScale(canvasHost, 2000, 1500);
+        assert.ok(capped < 2 && capped >= 1, `the pixel budget still caps a huge canvas on ${mode} (${capped})`);
+    }
+    // WebGL: Auto's scene stays at CSS resolution on the larger canvas (a third of 3x).
+    const { getSceneResolutionScale } = await import("../render/render/quality");
+    const sceneHost: any = {
+        sceneResolutionScale: 1,
+        osrsClient: { isOnLoginScreen: () => false, clientPlugins: { sceneResolutionScale: () => 1, hdSettings: () => undefined } },
+    };
+    config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.AUTO);
+    refreshPerformancePolicy();
+    assert.ok(Math.abs(getSceneResolutionScale(sceneHost) * 3 - 1) < 1e-9, "Auto: a third of the 3x canvas");
+    config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.LOW);
+    refreshPerformancePolicy();
+    assert.equal(getSceneResolutionScale(sceneHost), 0.5, "Low: half of its 2x canvas, as before");
 
     const { getMobileGameplayUiScale } = await import("../render/render/quality");
     const { setPortraitModeEnabled } = await import("../game/plugins/portraitmode/PortraitLayout");

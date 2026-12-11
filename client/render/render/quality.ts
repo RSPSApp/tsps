@@ -438,14 +438,15 @@ export function getCanvasResolutionScale(host: Pick<WebGLOsrsRendererHost, "osrs
         // so the 3D scene is always native-resolution. computeUiRenderMetrics
         // snaps the widget render scale to an integer device-pixel ratio so
         // NEAREST-sampled sprites and bitmap fonts stay pixel-perfect.
-        // Handhelds cap at 2 for fill-rate/memory; the iOS scene framebuffer is
-        // compensated via its quality profile so 3D cost stays flat. This is a hardware
-        // memory cap, so it stays on every Performance preset, including High.
+        // Handhelds render at their own pixel ratio, up to 3. They used to stop at 2, which
+        // left a 3x phone's browser to stretch every frame by 1.5 and softened the interface's
+        // bitmap fonts. The Low preset keeps that 2x cap for phones that need the fill rate and
+        // memory back; the pixel budget below still bounds every preset.
         const handheld = isHandheldDevice;
-        // TEMPORARY, for testing on a phone only (remove before merge): ?hires=1 lifts the
-        // handheld cap so a 3x phone draws the game at its own resolution.
-        const hiresTest = /[?&]hires=1\b/.test(window.location.search);
-        const maxScale = isLoginLikeState ? 3 : handheld && !hiresTest ? 2 : 3;
+        const handheldMaxScale = getPerformancePolicy().preset === "low"
+            ? RENDER_CONSTANTS.HANDHELD_LOW_CANVAS_SCALE
+            : 3;
+        const maxScale = isLoginLikeState ? 3 : handheld ? handheldMaxScale : 3;
         const targetScale = Math.min(dpr, maxScale);
 
         const safeCssWidth = Number.isFinite(cssWidth) ? Math.max(1, cssWidth) : 1;
@@ -512,8 +513,16 @@ export function getSceneResolutionScale(host: WebGLOsrsRendererHost, ): number {
             0.5,
             Math.min(1, policy.sceneResolution, host.sceneResolutionScale || 1, pluginScale),
         );
+        // Auto's mobile preset asks for a scene at CSS resolution: half of the 2x canvas a
+        // phone used to have. On a 3x canvas the same scene is a third, so the sharper
+        // interface costs the 3D scene nothing here.
+        const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+        const canvasScale = Math.min(3, dpr);
+        const mobileBaseline = isHandheldDevice && policy.preset === "auto-mobile" && canvasScale > 2
+            ? baseline * (2 / canvasScale)
+            : baseline;
         const resolution = host.osrsClient.clientPlugins.hdSettings?.()?.sceneResolutionScale;
-        const scale = resolution === undefined ? baseline : resolveHdResolutionScale(resolution, baseline);
+        const scale = resolution === undefined ? mobileBaseline : resolveHdResolutionScale(resolution, mobileBaseline);
         host.osrsClient.mobileEffectiveResolutionScale = scale;
         return scale;
     

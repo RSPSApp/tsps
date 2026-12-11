@@ -13,8 +13,8 @@ Lumbridge chest at 3192,3273.
 
 | Action | Handler tick | Next tick |
 |---|---|---|
-| Open (closed chest) | BUSY varbit (12393) 1, `human_openchest` (536), synth 52 (`chest_open`) | open loc replaces the closed one, BUSY 0 |
+| Open (closed chest), after the arrive delay (walked up: step S, face S+1, this at S+2) | BUSY varbit (12393) 1, `human_openchest` (536), synth 52 (`chest_open`) | open loc replaces the closed one, BUSY 0 |
 | Search (open chest) | "You search the chest but find nothing." (game message) | - |
 | Shut (open chest) | `human_closechest` (535), synth 51 | closed loc back |
 
-Open sends no chat line on these chests. Two clicks on one chest in the same tick swap it once.
+Open sends no chat line on these chests. Shut was only recorded without a walk, so it acts on the handler tick. Two clicks on one chest in the same tick swap it once.

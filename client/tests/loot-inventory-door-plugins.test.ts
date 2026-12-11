@@ -302,6 +302,18 @@ async function main(): Promise<void> {
     assert.deepEqual(loot.getState().sources.map((source) => [source.name, source.type]), [["Guard", "default"]], "a reset keeps the kills' box");
     loot.clear();
 
+    // A pickpocket that gives nothing sends its line but no 7192: a same-tick kill of another NPC stays a kill.
+    loot.onGameTick();
+    loot.onChatMessage(new ChatMessage(ChatMessageType.GAMEMESSAGE, "", "You pick the student's pocket...", null));
+    fire(7192, [3010, 90, 4151, 1]);
+    // Lines name some NPCs loosely ("the man" for a citizen): their loot is still the pickpocket's.
+    loot.onGameTick();
+    loot.onChatMessage(new ChatMessage(ChatMessageType.SPAM, "", "You pick the man's pocket.", null));
+    fire(7192, [3011, 91, 995, 10]);
+    assert.deepEqual(loot.getState().sources.map((source) => [source.name, source.type]),
+        [["Npc 3011", "pickpocket"], ["Guard", "default"]]);
+    loot.clear();
+
     // A full local storage keeps the newest kills it can, and the panel still updates.
     const warnings: unknown[][] = [];
     const warn = console.warn;

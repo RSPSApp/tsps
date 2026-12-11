@@ -54,6 +54,16 @@ type Listener = () => void;
 
 const recordType = (value: unknown): LootRecordType => value === "pickpocket" ? "pickpocket" : "default";
 
+/**
+ * Whether a pickpocket line's target can be this NPC. Lines name NPCs loosely: "the man" or "the woman" for
+ * citizens, Hengel and some H.A.M. members, "Martin" for Martin the Master Gardener, "Menaphite" for a
+ * Menaphite Thug, so a target that is the whole name or one of its words matches.
+ */
+const pickpocketNames = (target: string, npcName: string) => {
+    const name = npcName.toLowerCase();
+    return target === name || target === "man" || target === "woman" || name.split(" ").includes(target);
+};
+
 const stripTags = (name: unknown) => String(name ?? "").replace(/<[^>]*>/g, "").trim();
 const toInt = (value: unknown, min = 0) => {
     const n = Math.floor(Number(value));
@@ -159,6 +169,8 @@ export class LootTrackerPlugin extends Plugin {
     private pickpocketTick = -1;
     /** The key the pickpocket's 7192 loot came under; any other key that tick (a cannon or thrall kill) is a kill. */
     private pickpocketKey: number | undefined;
+    /** Who the line says was picked ("guard", "martin", "man"), lower case without "the". */
+    private pickpocketTarget = "";
 
     constructor() {
         super();
@@ -208,9 +220,11 @@ export class LootTrackerPlugin extends Plugin {
     onChatMessage(event: ChatMessage): void {
         const type = event.getType();
         if (type !== ChatMessageType.SPAM && type !== ChatMessageType.GAMEMESSAGE) return;
-        if (!PICKPOCKET_REGEX.test(stripTags(event.getMessage()))) return;
+        const match = PICKPOCKET_REGEX.exec(stripTags(event.getMessage()));
+        if (!match) return;
         this.pickpocketTick = this.tickCount;
         this.pickpocketKey = undefined;
+        this.pickpocketTarget = match[2].toLowerCase();
     }
 
     /** RuneLite's ScriptPreFired for the five loot tracker scripts; their arguments are all ints. */
@@ -224,9 +238,11 @@ export class LootTrackerPlugin extends Plugin {
         const [id, key, third, amount] = args.map((v) => Number(v) | 0);
         try {
             switch (scriptId) {
-                case NPC_LOOT_SCRIPT:
-                    this.recordLoot(this.npcName(id), key, third, amount, this.npcLootType(key));
+                case NPC_LOOT_SCRIPT: {
+                    const name = this.npcName(id);
+                    this.recordLoot(name, key, third, amount, this.npcLootType(key, name));
                     break;
+                }
                 case LOC_SOURCE_SCRIPT:
                     this.recordSource(this.locName(id), key);
                     break;
@@ -249,9 +265,11 @@ export class LootTrackerPlugin extends Plugin {
      * A pickpocket's 7192s follow its line at once, all under one key (the server sends them back to back), so
      * the first key after the line is the pickpocket's and every other key that tick is a kill.
      */
-    private npcLootType(key: number): LootRecordType {
+    private npcLootType(key: number, name: string): LootRecordType {
         if (this.pickpocketTick !== this.tickCount) return "default";
-        this.pickpocketKey ??= key;
+        // A pickpocket that gives nothing sends its line but no 7192, so the next key must be for the NPC the
+        // line names, or a same-tick kill of another NPC would be taken as it.
+        if (this.pickpocketKey === undefined && pickpocketNames(this.pickpocketTarget, name)) this.pickpocketKey = key;
         return key === this.pickpocketKey ? "pickpocket" : "default";
     }
 

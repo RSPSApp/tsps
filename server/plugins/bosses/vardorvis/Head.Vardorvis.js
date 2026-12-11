@@ -79,9 +79,28 @@ function launch(fight, style) {
     fight.heads = fight.heads.filter((other) => other !== npc);
     if (!fight.alive() || !player.isRegistered() || player.getHitpoints() <= 0) return;
     Common.sound(player, head.landSound);
-    if (Common.protectedFrom(player, spec.prayer)) return;
-    lockOut(fight);
+    // The fight's tick runs before the player's clicks this tick; the prayer is read in their
+    // turn (landed), so Protect from Missiles switched on as it lands blocks it, as live players
+    // flick it (rsprox 1156 and 3285: on for the landing tick only, and no lock).
+    const due = landing.get(player) ?? [];
+    due.push({ fight, prayer: spec.prayer });
+    landing.set(player, due);
   });
+}
+
+/** Per player: the heads landing this tick, judged in their turn. */
+const landing = new WeakMap();
+
+/** The player's turn, after their clicks: each head that landed this tick, blocked or not. */
+function landed({ player }) {
+  const due = landing.get(player);
+  if (!due) return;
+  landing.delete(player);
+  for (const { fight, prayer } of due) {
+    if (!fight.alive() || player.getHitpoints() <= 0) continue;
+    if (Common.protectedFrom(player, prayer)) continue;
+    lockOut(fight);
+  }
 }
 
 function lockOut(fight) {
@@ -115,6 +134,7 @@ function prayerLocked(event) {
 
 function attachHead(api) {
   api.onPrayerDisabled(prayerLocked);
+  api.onPlayerProcess(landed);
 }
 
-module.exports = { attachHead, gaze, clear };
+module.exports = { attachHead, gaze, clear, landed };

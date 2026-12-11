@@ -70,9 +70,13 @@ function fixture({ awakened = false, quest = false } = {}) {
                 constructor() { this.parts = [new HitDamage(20, HitMask.RED)]; }
                 getHits() { return this.parts; }
                 updateTotalDamage() {}
+                setProtectionShare(share) { this.share = share; }
+                getProtectionShare() { return this.share; }
+                getProtectionType() { return 'melee'; }
+                markImpactProtectionApplied() {}
             },
             CombatFactory: { applyStyleDamage() {} },
-            PrayerHandler: { PROTECT_FROM_MELEE: 0, isActivated: p => p.prayer },
+            PrayerHandler: { PROTECT_FROM_MELEE: 0, isActivated: p => p.prayer, isProtecting: p => p.prayer },
             World: { getProcessCycle: () => 0 },
             Task: class { stop() { this.stopped = true; } },
             TaskManager: { submit: task => tasks.push(task) },
@@ -103,7 +107,21 @@ function fixture({ awakened = false, quest = false } = {}) {
     session.fight = fight;
     boss.__vardorvisFight = fight;
     let cycle = 0;
+    // The player's turn on the attack tick: the engine reads the protection prayer once, scaling a
+    // prayable hit by its share (CombatFactory.applyProtectionPrayer); tests/vardorvis-prayer-flick
+    // drives the real read.
+    const read = () => {
+        for (const hit of pending) {
+            if (hit.read) continue;
+            hit.read = true;
+            if (hit.getProtectionShare() !== undefined && player.prayer) {
+                for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * hit.getProtectionShare()));
+            }
+            hit.markImpactProtectionApplied();
+        }
+    };
     const apply = () => {
+        read();
         for (const hit of pending.splice(0)) queue.addPendingDamage(hit.getHits());
         queue.process(++cycle);
     };
@@ -118,7 +136,7 @@ function fixture({ awakened = false, quest = false } = {}) {
         assert.ok(coal, 'canonical conditional Coal row');
         return Drops.__internals.rollTable({ entries: [{ ...coal, always: true }] }, player, boss)[0].amount;
     };
-    return { player, boss, fight, session, api, hooks, tasks, pending, queue, apply, die, context, loot, sounds, messages };
+    return { player, boss, fight, session, api, hooks, tasks, pending, queue, read, apply, die, context, loot, sounds, messages };
 }
 
 test('real NPC lethal damage freezes the fight before the delayed death event', async t => {
@@ -171,15 +189,17 @@ test('protected melee chip remains perfect; unprotected applied melee loses bonu
     }
 });
 
-test('melee grade uses the prayer that reduced the damage, even if prayer changes before impact', () => {
-    for (const protectedAtRoll of [true, false]) {
+test('melee grade uses the prayer that reduced the damage, read on the attack tick, even if prayer changes before impact', () => {
+    for (const protectedAtRead of [true, false]) {
         const f = fixture();
-        f.player.prayer = protectedAtRoll;
         f.fight.melee();
-        f.player.prayer = !protectedAtRoll;
+        // Switched in the player's turn on the attack tick (after his fight's tick): that counts.
+        f.player.prayer = protectedAtRead;
+        f.read();
+        f.player.prayer = !protectedAtRead;
         f.apply();
         f.die();
-        assert.equal(f.loot(), protectedAtRoll ? 195 : 130);
+        assert.equal(f.loot(), protectedAtRead ? 195 : 130);
     }
 });
 

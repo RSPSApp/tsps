@@ -95,7 +95,8 @@ With one of his slashes a head (12226) rises on a tile within 3 of him, clear of
 
 - It plays scream spotanim 2550 and sound 3539 (a magic head: 277), with the message "<col=ff289d>Vardorvis' head gazes upon you...</col>".
 - Projectile 2521: start 15, end 90, angle 8, heights 124 to 96. The impact spotanim 2552 goes on the player at once (slot 2, delay 90, height 124).
-- Three ticks later the head goes and the projectile lands with sound 4015, blocked or not. Unless the player has Protect from Missiles on (or he's dead), their protection prayers switch off with "<col=ff3045>You've been injured and can't use protection prayers!</col>" (coloured from rev 237, 1156; plain in 1703 and 3285) and 10 Prayer drains (Wiki).
+- Three ticks later the head goes and the projectile lands with sound 4015, blocked or not. Unless the player has Protect from Missiles on as it lands (or he's dead), their protection prayers switch off with "<col=ff3045>You've been injured and can't use protection prayers!</col>" (coloured from rev 237, 1156; plain in 1703 and 3285) and 10 Prayer drains (Wiki).
+- The prayer is read in the player's turn on the landing tick, after their clicks. Live players flick: Protect from Missiles on for the landing tick only, and no lock (1156 and 3285, every such landing). His fight runs on a task, before the players' clicks, so it waits for their turn (`onPlayerProcess`). His slash and the axes are read the same way, by the engine, on their attack tick (Wiki, Prayer flicking).
 - For 3 ticks (Wiki) turning a protection prayer back on is refused: "You've been injured and can't use that prayer!".
 - Awakened, it can be magic instead (2520, scream 2549, impact 2551; Protect from Magic). Below half his hitpoints two come, one of each, a tick apart in either order. Both are captured (recording 3285's awakened attempt).
 
@@ -105,8 +106,12 @@ In place of an attack he darts, one dart a tick: one above 500 hitpoints, two ab
 
 He darts at any hitpoints, not only below 570: 1703 darts at tick 31 with 89% of his hitpoints. It comes at the first attack slot 30 ticks into the fight, then 30 ticks after the last dash started (1703: 31, 62, 93, 125, 157, 189; every 1156 normal kill darts at 31, or 36 when a strangle holds slot 31). Awakened it is 25 (1156: 26, 52, 77).
 
-- Each dart lands him beside the player, on the opposite side each time (west/east or north/south, captured), gliding there with his dash (10341) and area sound 7154.
-- Each dart cracks 3 to 5 tiles round the player (warning spotanim 2510, delays 3/6/9/12 cycles). On the first dart the player's own tile is cracked, at delay 6.
+- Each dart lands him beside the player, on the opposite side each time, gliding there with his dash (10341) and area sound 7154. The first lands north or south of the player: across from him when he stands north or south, either from east or west (22 of the 25 first darts in 1156 and 3285).
+- Each dart cracks a fixed trail (warning spotanim 2510; Wiki: "The layout of the cracks are always consistent"), fitted to every dart of 1156 and 3285 (`node scripts/rsprox-vardorvis.mjs <transcript> --check`), along the axis he travels most (north-south on a tie):
+  - Straight across (his start and landing both in line with the player): 5 rows through the player from his start side, sideways +1, -1, 0, +1, -1 (east or north +), at delays 3, 3, 6, 9, 12 cycles. The player's own tile only on a dash's first dart.
+  - Round a corner (from the east or west to the north or south): one crack just outside his start, on its back row, at 3; then the player's line, the 3 rows from theirs to his landing's front, at 6, 6 and 9.
+  - A dash's third dart (below 130 hitpoints, 260 awakened) cracks random spots instead: 2 or 3 tiles of the 5x5 round the player, never the player's own tile (Wiki: the crack under them "will only appear for the first dart"), at 6 (Wiki: "the third fills random spots in a 5x5 AoE centred on the player"; 3285 [18805] 2,-1 and 1,0, all at 6). Two other still third darts (3285 [18326], 1156 [27841]) follow the trail; the Wiki decides.
+  - Of the 44 captured darts from and to the spots the fight uses, 26 match exactly and 2 more lose only tiles off the arena floor. Most of the rest are later darts with one extra crack (8 of 22, on varying tiles), which isn't modelled. Darts from further off or a corner (the player ran) draw a longer trail from his start, also not modelled.
 - Three ticks later those tiles erupt (2512, sound 7145, area sound 7109 at delay 30). A player on one takes up to 25 (40 awakened, Wiki) and he heals half.
 - He slashes the tick after his last dart.
 

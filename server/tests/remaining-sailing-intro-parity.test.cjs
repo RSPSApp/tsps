@@ -1709,3 +1709,23 @@ test('the supplied intro Sails Set emits its captured down-to-full transition', 
     }
   }
 });
+
+test('Pandemonium places its ledger tables at the captured rotations, open towards live\'s side', () => {
+  const h = setup();
+  const registered = [];
+  h.core.ObjectManager.register = (object) => registered.push(object);
+  load(h, 'Pandemonium.Quest.js');
+  for (const login of h.hooks.login) login({ player: h.player });
+  const at = (x, y) => registered.find((object) => object.getLocation().getX() === x && object.getLocation().getY() === y);
+  // The table's access mask (27) leaves south open at rotation 0. Live uses Port Sarim's from the
+  // east (3029,3194) and the Pandemonium's from the west (3060,2985) (rsprox 242, local 1002482);
+  // at rotation 0 the Pandemonium's south side is a barrel of fish, so the table was unreachable.
+  const sarim = at(3028, 3194);
+  const pandemonium = at(3061, 2985);
+  assert.equal(sarim?.getId(), h.core.CacheDefinitions.getLocId('dock_loading_bay_ledger_table_port_sarim'));
+  assert.equal(pandemonium?.getId(), h.core.CacheDefinitions.getLocId('dock_loading_bay_ledger_table_pandemonium'));
+  assert.equal(h.core.CacheDefinitions.getObject(pandemonium.getId()).clipMask, 27);
+  assert.equal(sarim.getFace(), 3, 'Port Sarim\'s table opens to the east');
+  assert.equal(pandemonium.getFace(), 1, 'the Pandemonium\'s table opens to the west');
+  for (const logout of h.hooks.logout) logout({ player: h.player });
+});

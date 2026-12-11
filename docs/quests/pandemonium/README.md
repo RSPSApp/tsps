@@ -71,6 +71,9 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   under the deck (level 0) the bronze keel 59516 (2,1) and wooden trim 59624 (1,1); the ambient
   sounds 58569 (5,3), 58526 (2,4) and 58568 (5,4) and invisible 32545 at (2,2), (2,3), (5,2), (2,5)
   and (5,5) (all shape 22).
+- **Ledger tables** (not in this world's maps; the quest places them): Port Sarim's 60322 at
+  3028,3194 rotation 3 and the Pandemonium's 60324 at 3061,2985 rotation 1. Their access mask (27)
+  leaves one side open, and live uses them from 3029,3194 (east) and 3060,2985 (west).
 - **Relog on the voyage** (ours; no capture relogs aboard): the ship is rebuilt at the start with the
   player on deck, not at the helm, as an owned boat's login is. The HUD shows the helm step and
   arrow; Navigate takes the helm and, if the sails were up before the relog, raises them again.

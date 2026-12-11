@@ -301,8 +301,11 @@ module.exports = function registerPandemoniumQuest(api) {
   const RIBS_SPAWN_TILE = { x: 3051, y: 2974, z: 0 };
   const OLD_GROG_SPAWN_TILE = { x: 3049, y: 2968, z: 0 }; // rsprox 242, from the cargo delivery
   const JIM_SHIPYARD_TILE = { x: 2083, y: 2724, z: 0 }; // rsprox 242, the quest's shipyard visit
-  const PORT_SARIM_LEDGER_TILE = { x: 3028, y: 3194 };
-  const PANDEMONIUM_LEDGER_TILE = { x: 3061, y: 2985 };
+  // The table's access mask (27) leaves one side open, south at rotation 0; live uses Port Sarim's
+  // from the east (3029,3194) and the Pandemonium's from the west (3060,2985) (rsprox 242, local
+  // 1002482). At rotation 0 the Pandemonium's open side is a barrel of fish, so it was unreachable.
+  const PORT_SARIM_LEDGER_TILE = { x: 3028, y: 3194, rotation: 3 };
+  const PANDEMONIUM_LEDGER_TILE = { x: 3061, y: 2985, rotation: 1 };
   const PORT_SARIM_LEDGER_BASE = api.core.CacheDefinitions.getLocId("dock_loading_bay_ledger_table_port_sarim");
   const PANDEMONIUM_LEDGER_BASE = api.core.CacheDefinitions.getLocId("dock_loading_bay_ledger_table_pandemonium");
 
@@ -1799,7 +1802,7 @@ module.exports = function registerPandemoniumQuest(api) {
   }
 
   function registerQuestObject(objectId, tile) {
-    const object = new GameObject(objectId, new Location(tile.x, tile.y, 0), 10, 0, null);
+    const object = new GameObject(objectId, new Location(tile.x, tile.y, 0), 10, tile.rotation ?? 0, null);
     ObjectManager.register(object, true);
     return object;
   }

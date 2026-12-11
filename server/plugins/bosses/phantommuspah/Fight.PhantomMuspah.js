@@ -435,6 +435,8 @@ function start(session) {
     }
     execute() {
       if (fight.stopped || session.ended) {
+        // Some ends only mark it stopped (the Strange Creature's defeat): let it go here too.
+        fight.forget();
         this.stop();
         return;
       }
@@ -518,4 +520,7 @@ function attachFight(api) {
   api.onCustomEvent("combat:freeze-duration", freezeDuration);
 }
 
-module.exports = { attachFight, start };
+/** The player's fight in progress, as the player's process finds it. */
+const activeFight = (player) => active.get(player) ?? null;
+
+module.exports = { attachFight, start, activeFight };

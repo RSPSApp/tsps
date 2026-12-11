@@ -43,8 +43,8 @@ class SpikeField {
     this.spikes = new Map();
     this.homing = [];
     this.cleared = false;
-    /** The fight tick of the last knock-back: the player is still on the spike while it plays. */
-    this.lastKnock = -Infinity;
+    /** The fight tick of the last knock-back with no free tile to throw the player to. */
+    this.stuckKnock = -Infinity;
   }
 
   get player() {
@@ -234,7 +234,6 @@ class SpikeField {
   knock(from) {
     const { player } = this;
     const { knock } = this.data.spikes;
-    this.lastKnock = this.fight.tick;
     const { ForceMovement, ForceMovementTask, TaskManager, Location } = Common.core;
     // Already being thrown aside this tick: one knock-back at a time.
     const to = player.getForceMovement() ? null : this.knockTile(from);
@@ -248,6 +247,7 @@ class SpikeField {
         new ForceMovement(start, new Location(dx, dy, 0), 0, knock.cycles, direction, knock.anim)));
     } else {
       Common.animate(player, knock.anim);
+      this.stuckKnock = this.fight.tick;
     }
     const dealt = Hits.damage(player, Common.randomInt(knock.minDamage, knock.maxDamage));
     this.fight.spikeHealed(Math.floor(dealt * knock.heal));
@@ -335,7 +335,9 @@ class SpikeField {
    * a move ends on counts. Tasks run before players move, so this sees where the last tick ended.
    */
   knockStanding() {
-    if (!Common.alive(this.player) || this.fight.tick - this.lastKnock < 3) return;
+    // Not while being thrown: the throw's task moves the player after this tick task. Boxed in
+    // (no free tile), it comes every third tick rather than every tick.
+    if (!Common.alive(this.player) || this.player.getForceMovement() || this.fight.tick - this.stuckKnock < 3) return;
     const tile = this.playerTile();
     const spike = this.spikes.get(key(tile));
     if (spike && spike.state !== "warned") this.knock(tile);
@@ -377,7 +379,7 @@ class SpikeField {
    * Standing spikes under the Muspah are muspah_spike_invisible, on the captured clock (recording
    * 1762, `scripts/rsprox-muspah.mjs`):
    * - covered two ticks after it walks or jumps onto them (22 of 23);
-   * - a spike standing up under it, a tick after it stands (49 of 49);
+   * - a spike standing up under it, a tick after it stands (47 of 47);
    * - shown again a tick after it jumps off (92 of 92), or on the tick it walks off (15 of 15,
    *   which is uncoverLeft's: NPCs walk after this tick task).
    * The tick task first sees a walk a tick late and a jump (moveMuspah) on its tick.

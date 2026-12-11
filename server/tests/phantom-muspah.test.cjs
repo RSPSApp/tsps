@@ -287,7 +287,7 @@ function nativeFight(t) {
   assert.equal(npc.isUntargetable(), false);
   t.mock.method(fight, "showHitpoints", () => {});
   t.mock.method(fight, "showShield", () => {});
-  return { fight, npc, player };
+  return { fight, npc, player, tasks };
 }
 
 function queuedSpecial(fixture, id, amount, miss = false) {
@@ -749,7 +749,10 @@ function realSpikes(t, fight) {
   fight.session.tile = ([x, y, z = 0]) => new Location(x, y, z);
   fight.session.lairTile = (location) => [location.getX(), location.getY(), location.getZ()];
   const placed = [];
-  t.mock.method(fight.spikes, "place", (tile, locId) => placed.push([key(tile), locId]));
+  t.mock.method(fight.spikes, "place", (tile, locId) => {
+    placed.push([key(tile), locId]);
+    return null;
+  });
   t.mock.method(Common, "onArena", () => true);
   const stand = (tile) => fight.spikes.spikes.set(key(tile), { tile, state: "up", object: null, rotation: 0 });
   return { placed, stand };
@@ -763,11 +766,25 @@ test("spikes block nothing: the player runs over one and the Muspah walks over i
   npc.setNeedsPlacement(false);
   const from = npc.getLocation().clone();
   const next = from.transform(1, 0);
-  // A spike in the column it steps into (its footprint is 5x5 from its south-west tile).
+  // A spike in the column it steps into (its footprint is 5x5 from its south-west tile), raised as a
+  // wave raises one; and a homing spike coming back and stepping.
+  const spikes = fight.spikes;
+  t.mock.method(fight, "underBoss", () => false);
   const spike = [from.getX() + 5, from.getY() + 2];
-  stand(spike);
+  spikes.spikes.set(key(spike), { tile: spike, state: "warned", object: null, rotation: 0 });
+  spikes.rise(spike);
+  assert.equal(RegionManager.blocked(new Location(spike[0], spike[1], 0), null), false, "rising: no collision");
+  spikes.stand(spike);
+  const homing = [from.getX() + 7, from.getY() + 2];
+  spikes.follow(homing);
+  const follower = spikes.spikes.get(key(homing));
+  const stepped = [homing[0], homing[1] + 1];
+  spikes.moveFollower(follower, stepped, false);
+  for (const tile of [homing, stepped]) {
+    assert.equal(RegionManager.blocked(new Location(tile[0], tile[1], 0), null), false, `homing spike tile ${key(tile)}: no collision`);
+  }
   const spikeTile = new Location(spike[0], spike[1], 0);
-  assert.equal(RegionManager.blocked(spikeTile, null), false, "no collision on its tile (none in the cache)");
+  assert.equal(RegionManager.blocked(spikeTile, null), false, "standing: no collision on its tile (none in the cache)");
   assert.equal(RegionManager.canMovestart(spikeTile.transform(-1, 0), spikeTile, 1, 1, player.getWalkClipArea()), true,
     "a run's first step goes over it");
   assert.equal(RegionManager.canMovestart(spikeTile, spikeTile.transform(1, 0), 1, 1, player.getWalkClipArea()), true,
@@ -778,35 +795,67 @@ test("spikes block nothing: the player runs over one and the Muspah walks over i
   assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [next.getX(), next.getY()], "it stepped onto the spike's column");
 });
 
-test("a player who ends a move on a spike is knocked off it the next tick, once", t => {
-  const { fight } = nativeFight(t);
+test("a player who ends a move on a spike is knocked off it the next tick, even straight after a throw", t => {
+  const { fight, player, tasks } = nativeFight(t);
   const { stand } = realSpikes(t, fight);
+  const { Location } = nativeCore;
   const spikes = fight.spikes;
-  let at = [2847, 4253];
-  t.mock.method(spikes, "playerTile", () => at);
   t.mock.method(fight, "underBoss", () => false);
   const knocked = [];
-  t.mock.method(spikes, "knock", (tile) => {
+  const knock = spikes.knock;
+  t.mock.method(spikes, "knock", function (tile) {
     knocked.push([fight.tick, key(tile)]);
-    spikes.lastKnock = fight.tick;
+    return knock.call(this, tile);
   });
-  stand([2847, 4252]);
-  stand(at);
-  spikes.spikes.set(key([2850, 4250]), { tile: [2850, 4250], state: "warned", object: null, rotation: 0 });
+  const here = () => [player.getLocation().getX(), player.getLocation().getY()];
+  // One tick as the world runs it: the fight's tick task, then the throws submitted on earlier ticks.
   const tick = () => {
+    const earlier = tasks.filter((task) => task.constructor.name === "ForceMovementTask" && task.isRunning());
     fight.tick++;
     spikes.process();
+    for (const task of earlier) task.tick();
   };
+  const first = here();
+  stand(first);
   tick();
-  assert.deepEqual(knocked, [[fight.tick, key(at)]], "landed on it (1762 tick 9445): knocked the tick after");
+  assert.deepEqual(knocked, [[fight.tick, key(first)]], "landed on it (1762 tick 9445): knocked the tick after");
+  const thrownAt = fight.tick;
   tick();
+  assert.equal(knocked.length, 1, "not again while being thrown");
+  assert.notDeepEqual(here(), first, "thrown off on the next tick");
+  // Its own move that tick ends on another spike.
+  const second = [here()[0] + 1, here()[1]];
+  stand(second);
+  player.setLocation(new Location(second[0], second[1], 0));
   tick();
-  assert.equal(knocked.length, 1, "not again while still thrown off it");
-  at = [2846, 4252].map((v, i) => v + (i === 0 ? 10 : 0));
+  assert.deepEqual(knocked[1], [thrownAt + 2, key(second)], "the tick after landing again");
   tick();
-  at = [2850, 4250];
+  player.setLocation(new Location(first[0] + 5, first[1], 0));
   tick();
-  assert.equal(knocked.length, 1, "open ground and a spike only warned of are safe");
+  spikes.spikes.set(key([first[0] + 6, first[1]]), { tile: [first[0] + 6, first[1]], state: "warned", object: null, rotation: 0 });
+  player.setLocation(new Location(first[0] + 6, first[1], 0));
+  tick();
+  assert.equal(knocked.length, 2, "open ground and a spike only warned of are safe");
+});
+
+test("a player boxed in by spikes is knocked every third tick, not every tick", t => {
+  const { fight, player } = nativeFight(t);
+  const { stand } = realSpikes(t, fight);
+  t.mock.method(fight, "underBoss", () => false);
+  t.mock.method(fight.spikes, "knockTile", () => null);
+  const knocked = [];
+  const knock = fight.spikes.knock;
+  t.mock.method(fight.spikes, "knock", function (tile) {
+    knocked.push(fight.tick);
+    return knock.call(this, tile);
+  });
+  stand([player.getLocation().getX(), player.getLocation().getY()]);
+  const start = fight.tick;
+  for (let i = 0; i < 7; i++) {
+    fight.tick++;
+    fight.spikes.process();
+  }
+  assert.deepEqual(knocked.map((tick) => tick - start), [1, 4, 7]);
 });
 
 test("a spike the Muspah walks onto hides two ticks after; it shows on the tick it walks off (1762: 8 of 8, 15 of 15)", t => {
@@ -900,6 +949,17 @@ test("the player's process uncovers the spikes of that player's fight only while
   fight.stop();
   for (const hook of hooks) hook({ player });
   assert.equal(uncovered.length, 1, "nothing once the fight has stopped");
+});
+
+test("a fight only marked stopped (the Strange Creature's defeat) is let go by its tick task", t => {
+  const Fight = require("../plugins/bosses/phantommuspah/Fight.PhantomMuspah");
+  const { fight, player, tasks } = nativeFight(t);
+  assert.equal(Fight.activeFight(player), fight);
+  fight.stopped = true; // as Encounter.beforeDeath does, without stop() or finished()
+  const task = tasks.find((entry) => entry.constructor.name !== "ForceMovementTask" && entry.isRunning());
+  task.execute();
+  assert.equal(Fight.activeFight(player), null);
+  assert.equal(task.isRunning(), false);
 });
 
 test("a wave's spike rises under the Muspah; a knock-back never lands there", t => {

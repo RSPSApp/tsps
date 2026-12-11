@@ -417,8 +417,11 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   or searching it again doesn't extend that (281-290, 291-300). With treasure, "In the chest you
   find N coins!" comes on the click and "<name> has reached the treasure: Coins x N" on the next
   tick (281-282; ours: every occupant reads it); an empty chest's Open or the open chest's Search
-  says "The prize chest is empty." with emote_cry on the next tick (291-296). The owner's Search
-  on an open chest answers as the owner's Open does (ours: not captured).
+  says "The prize chest is empty." with emote_cry on the next tick (291-296). The owner's Open
+  outside challenge mode says the amount and opens the chest for 9 ticks too; in challenge
+  mode it refuses with no loc change (rsprox.net recs 2902 tick 937, 2904 ticks 60 and 2315).
+  The owner's Search on an open chest says the amount (ours: not recorded). The open loc keeps
+  the chest's collision.
 - **Throne room:** thrones sit like chairs; the lever's Pull drops guests on a trapdoor floor
   into the oubliette ("The trapdoor opens!") or cages them for the owner to release, drop or
   expel (captured menus); its second op turns challenge mode on and off: "Challenge mode is

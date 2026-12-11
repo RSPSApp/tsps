@@ -2,7 +2,7 @@
 
 const {
   api, Animation, CountdownTask, GameObject, HitDamage, HitMask, Item, Location, Misc, PluginManager, Skill, ItemIdentifiers,
-  DialogueChainBuilder, StatementDialogue, TaskManager,
+  DialogueChainBuilder, RegionManager, StatementDialogue, TaskManager,
 } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
@@ -342,6 +342,9 @@ function showOpen(house, chest, location) {
   if (state.openChests.has(key) || !closed) return;
   const opened = new GameObject(Ids.loc(OPEN_CHESTS[chest.furniture.buildableKey]), closed.getLocation().clone(), closed.getType(), closed.getFace(), house);
   house.hideFurniture(chest.furniture);
+  // The open loc is as solid as the closed one (hideFurniture took the closed one's clipping away);
+  // removeExtraObject takes this off again.
+  RegionManager.addObjectClipping(opened);
   house.addExtraObject(opened);
   const entry = { opened, chest: { ...chest, object: opened } };
   state.openChests.set(key, entry);
@@ -370,7 +373,7 @@ function openChest(event) {
   if (!chest) return false;
   const { house } = chest;
   const player = event.player;
-  if (!isGuest(house, player)) return ownerOpens(house, player);
+  if (!isGuest(house, player)) return ownerOpens(house, player, () => showOpen(house, chest, event.location));
   if (!guestMayOpen(house, player, chest)) return true;
   return takeTreasure(player, house, () => showOpen(house, chest, event.location));
 }
@@ -379,15 +382,17 @@ function searchChest(event) {
   const chest = openChestAt(event);
   if (!chest) return false;
   const player = event.player;
-  // Ours: the owner's Search on a chest a guest opened answers as the owner's Open does.
+  // Ours: the owner's Search on an open chest answers as the owner's Open does (no Search recorded).
   if (!isGuest(chest.house, player)) return ownerOpens(chest.house, player);
   if (!guestMayOpen(chest.house, player, chest)) return true;
   return takeTreasure(player, chest.house, () => {});
 }
 
-function ownerOpens(house, player) {
-  if (inChallengeMode(house)) player.sendMessage("Only guests can open the chest when the house is in challenge mode.");
-  else say(player, `Amount of treasure: <col=ff0000>${treasureOf(house).coins.toLocaleString("en-US")}</col>`);
+/** The owner's Open outside challenge mode opens the chest too (rsprox.net recs 2902 tick 937, 2904 tick 60). */
+function ownerOpens(house, player, open = () => {}) {
+  if (inChallengeMode(house)) return player.sendMessage("Only guests can open the chest when the house is in challenge mode."), true;
+  say(player, `Amount of treasure: <col=ff0000>${treasureOf(house).coins.toLocaleString("en-US")}</col>`);
+  open();
   return true;
 }
 
@@ -413,7 +418,8 @@ function takeTreasure(player, house, open) {
   player.getPacketSender().sendSound(CHEST_SOUND, 0, 0);
   open();
   const name = player.getDisplayName();
-  TaskManager.submit(new CountdownTask(player, 1, () => {
+  // The broadcast is the house's, so it still goes out when the looter logs out on the take tick.
+  TaskManager.submit(new CountdownTask(coins > 0 ? house : player, 1, () => {
     if (coins > 0) {
       for (const occupant of house.getPlayers?.() ?? [player]) occupant.sendMessage(`${name} has reached the treasure: Coins x ${coins.toLocaleString("en-US")}`);
       return;

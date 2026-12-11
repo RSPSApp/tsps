@@ -116,7 +116,9 @@ test("a guest's Open takes the treasure: message, seq, sound and the open crate,
   const { owner, guest, house, chest } = treasureRoom(t);
   Dungeon.setChallengeMode(house, true);
   const at = chest.getLocation();
+  assert.equal(core.RegionManager.blocked(at, house), true, "the closed chest is solid");
   click(guest, chest);
+  assert.equal(core.RegionManager.blocked(at, house), true, "the open chest is as solid");
   assert.equal(guest.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 5000);
   assert.equal(house.save.treasure.coins, 0);
   assert.deepEqual(guest.sent.filter((e) => e.loc === undefined), [
@@ -132,6 +134,36 @@ test("a guest's Open takes the treasure: message, seq, sound and the open crate,
   assert.deepEqual(drawnAt(house, at), [OPEN_CRATE()], "still open 8 ticks on");
   ticks(1);
   assert.deepEqual(drawnAt(house, at), [chest.getId()], "closed again 9 ticks after opening");
+  assert.equal(core.RegionManager.blocked(at, house), true, "and still solid");
+});
+
+test("the looter logging out on the take tick still leaves the broadcast for the house", (t) => {
+  const { owner, guest, house, chest } = treasureRoom(t);
+  Dungeon.setChallengeMode(house, true);
+  click(guest, chest);
+  const name = guest.p.getDisplayName();
+  core.TaskManager.cancelTasks(guest.p);
+  ticks(1);
+  assert.ok(messages(owner).includes(`${name} has reached the treasure: Coins x 5,000`));
+});
+
+test("the owner's Open outside challenge mode says the amount and opens the chest for 9 ticks; not in challenge mode", (t) => {
+  const { owner, house, chest } = treasureRoom(t, "WOODEN_CRATE", 2500);
+  const at = chest.getLocation();
+  click(owner, chest);
+  assert.deepEqual(drawnAt(house, at), [OPEN_CRATE()], "recs 2902 tick 937, 2904 tick 60");
+  assert.equal(house.save.treasure.coins, 2500, "nothing taken");
+  const open = house.extraObjects.find((object) => object.getId() === OPEN_CRATE());
+  owner.sent.length = 0;
+  click(owner, open);
+  assert.equal(owner.sent.filter((e) => e.seq !== undefined || e.sound !== undefined).length, 0, "the owner's Search only says the amount");
+  ticks(9);
+  assert.deepEqual(drawnAt(house, at), [chest.getId()]);
+  Dungeon.setChallengeMode(house, true);
+  owner.sent.length = 0;
+  click(owner, chest);
+  assert.deepEqual(messages(owner), ["Only guests can open the chest when the house is in challenge mode."]);
+  assert.deepEqual(drawnAt(house, at), [chest.getId()], "rec 2904 tick 2315: no loc change");
 });
 
 test("Open and Search on an empty chest: seq and sound, then the empty line and a cry; Search doesn't extend it", (t) => {

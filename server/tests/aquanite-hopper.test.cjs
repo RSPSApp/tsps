@@ -64,17 +64,18 @@ function giant() {
 }
 
 /**
- * Fires one crossbow shot at `npc` as Combat does (the hit built, then queued) with Math.random fixed
- * at `random`; returns the first shot and the extra hits queued after it.
+ * Fires one crossbow shot at `npc` as Combat does (the hit built and queued, then the swing finished)
+ * with Math.random fixed at `random`; returns the first shot and the extra hits queued after it.
  */
 function shoot(t, p, npc, random) {
   t.mock.method(Math, "random", () => random);
   const first = new core.PendingHit(p, npc, core.CombatFactory.RANGED_COMBAT, 2);
   core.CombatFactory.addPendingHit(first);
+  PM.emitCustomEvent("combat:attack-finished", { attacker: p, target: npc, method: core.CombatFactory.RANGED_COMBAT });
   t.mock.restoreAll();
-  // The second shot is queued from the first's "combat:hit-queued", just before the first itself.
-  assert.ok(npc.queued.includes(first));
-  return { first, queued: npc.queued.filter((hit) => hit !== first) };
+  // The first shot is queued first; the second follows it when the swing finishes.
+  assert.equal(npc.queued[0], first);
+  return { first, queued: npc.queued.slice(1) };
 }
 
 const bolts = (p) => p.getEquipment().get(core.Equipment.AMMUNITION_SLOT).getAmount();
@@ -156,4 +157,45 @@ test("an enchanted bolt effect on the first shot is reported, and the second sho
   assert.equal(queued.length, 1);
   assert.ok(Hopper._test.procced.has(first), "the first shot's bolt went off");
   assert.ok(!Hopper._test.procced.has(queued[0]), "the second shot's bolt did not");
+});
+
+test("bolts in Dizana's quiver count, and arrows in the ammo slot don't", (t) => {
+  const quivered = archer(t, { bolts: 0 });
+  quivered.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(I.BLESSED_DIZANAS_QUIVER));
+  quivered.setAttribute("dizanas-quiver", { id: I.RUNITE_BOLTS, amount: 100 });
+  quivered.getCombat().setAmmunition(core.Ammunition.getFor(quivered));
+  assert.equal(shoot(t, quivered, giant(), 0.1).queued.length, 1, "the quiver's bolts fire the second shot");
+
+  const arrows = archer(t, { boltId: I.RUNE_ARROW, bolts: 50 });
+  arrows.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(I.BLESSED_DIZANAS_QUIVER));
+  arrows.setAttribute("dizanas-quiver", { id: I.RUNITE_BOLTS, amount: 1 });
+  arrows.getCombat().setAmmunition(core.Ammunition.getFor(arrows));
+  assert.equal(shoot(t, arrows, giant(), 0.1).queued.length, 0, "one bolt in the quiver is only the first shot's");
+});
+
+test("the second shot only deals what the first leaves of the target's hitpoints", (t) => {
+  const p = archer(t);
+  const npc = giant();
+  npc.setHitpoints(3);
+  const { first, queued } = shoot(t, p, npc, 0.1);
+  assert.equal(queued.length, 1);
+  assert.ok(first.getTotalDamage() + queued[0].getTotalDamage() <= 3,
+    `first ${first.getTotalDamage()} + second ${queued[0].getTotalDamage()}`);
+});
+
+test("the second shot's bolt drops where ranged:ammo-drop-location says", (t) => {
+  const p = archer(t);
+  const npc = giant();
+  const floor = new core.Location(3201, 3200, 0);
+  const drops = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, payload) => {
+    if (name === "ranged:ammo-drop-location" && payload.attacker === p) payload.location = floor;
+    return emit(name, payload);
+  });
+  t.mock.method(core.CombatFactory, "decrementAmmo", (player, pos) => drops.push(pos));
+  const { queued } = shoot(t, p, npc, 0.1);
+  assert.equal(queued.length, 1);
+  assert.equal(drops.length, 1);
+  assert.ok(drops[0].getX() === 3201 && drops[0].getY() === 3200, `dropped at ${drops[0]}`);
 });

@@ -21,11 +21,16 @@ The second shot rolls its own accuracy, so it can hit when the first shot misses
 
 ## Ours (not on the Wiki)
 
-- The second shot is built when the first is queued (`combat:hit-queued`) and lands on the first
-  shot's tick. No second projectile is sent: no capture shows what live sends.
-- The second shot fires a bolt from the ammunition slot, through `CombatFactory.decrementAmmo`, so
-  Ava's devices can save it as they save any bolt. A third-party guide says it uses a second bolt,
-  and the Wiki's 2 September 2026 change ("looked for the wrong kind of ammunition when its extra
-  hit triggered") also suggests it fires one. With only the first shot's bolt left, there is no
-  second shot.
+- The second shot is built when the first is queued (`combat:hit-queued`), within what the first
+  shot leaves of the target's hitpoints (a shared `damageBudget`, so it can't overkill or pay XP
+  past them). It is queued when the swing finishes (`combat:attack-finished`, same tick), behind
+  the first, and lands on the first shot's tick. No second projectile is sent: no capture shows
+  what live sends.
+- The second shot fires a bolt the way any shot does: from the ammunition slot, or a plugin's
+  ammunition such as Dizana's quiver (`PluginManager.checkRangedAmmo`), through
+  `CombatFactory.decrementAmmo`. Ava's devices can save it, and it drops where
+  `ranged:ammo-drop-location` puts the swing's own bolt. A third-party guide says it uses a
+  second bolt, and the Wiki's 2 September 2026 change ("looked for the wrong kind of ammunition
+  when its extra hit triggered") also suggests it fires one. With only the first shot's bolt
+  left, there is no second shot.
 - Special attacks never get a second shot, and a swing fires at most one.

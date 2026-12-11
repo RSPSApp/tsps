@@ -6,13 +6,16 @@
  *
  * The second shot is built when the first shot is queued (`combat:hit-queued`, on the attack's tick),
  * so the first shot's bolt effect has already been rolled. It rolls its own accuracy (attack roll
- * x2/3) and damage (x1/3), and lands with the first shot. One per attack: a swing's other hits on
- * the same tick (multi-target extras) don't fire more.
+ * x2/3) and damage (x1/3), within what the first shot leaves of the target's hitpoints (a shared
+ * damage budget, so it can't overkill or pay XP past them). It is queued, and its bolt paid, when
+ * the swing finishes (`combat:attack-finished`, same tick), after the first shot: it lands on the
+ * same tick, behind it. One per attack: a swing's other hits on the same tick (multi-target extras)
+ * don't fire more.
  *
  * Ours (the Wiki is silent): no second projectile is sent and the second hitsplat lands on the
- * first shot's tick; it fires a second bolt from the ammunition slot (Ava's devices may save it,
- * as for any shot), so it needs a bolt beyond the one the first shot fired; special attacks don't
- * get one.
+ * first shot's tick; it fires a second bolt the way any shot does (the ammunition slot or a
+ * plugin's ammunition such as Dizana's quiver; Ava's devices may save it), so it needs a bolt
+ * beyond the one the first shot fired; special attacks don't get one.
  */
 const { asPlayer, wornName } = require("./GearChecks.EquipmentEffects");
 
@@ -35,6 +38,8 @@ const procced = new WeakSet();
 let building = null;
 /** Each wearer's last process cycle with a second shot. */
 const lastCycle = new WeakMap();
+/** Each wearer's second shot built this swing, queued when the swing finishes. */
+const pending = new WeakMap();
 
 function hopperWearer(entity) {
   const player = asPlayer(entity);
@@ -42,9 +47,17 @@ function hopperWearer(entity) {
   return core.WeaponProfiles.get(player)?.boltEffects ? player : null;
 }
 
-function boltsWorn(player) {
+/**
+ * Whether there is a bolt beyond the one the first shot fired, asked the way the engine does
+ * (CombatFactory.checkAmmo) but quietly: a plugin's ammunition first (Dizana's quiver), else the
+ * ammunition slot's stack when it is the ammunition the crossbow fires.
+ */
+function hasSpareBolt(player) {
+  const fromPlugin = core.PluginManager.checkRangedAmmo(player, 2, true);
+  if (fromPlugin != null) return fromPlugin;
   const ammo = player.getEquipment().get(core.Equipment.AMMUNITION_SLOT);
-  return ammo && ammo.getId() > 0 ? ammo.getAmount() : 0;
+  const fired = player.getCombat().getAmmunition?.()?.getItemId?.() ?? -1;
+  return !!ammo && fired > 0 && ammo.getId() === fired && ammo.getAmount() >= 2;
 }
 
 /** Whether `hit` is a crossbow shot of a hopper wearer's ordinary attack that may fire a second one. */
@@ -57,7 +70,7 @@ function firstShot(event) {
   if (lastCycle.get(player) === core.World.getProcessCycle()) return null;
   if (hit.getCombatMethod?.() !== core.CombatFactory.RANGED_COMBAT) return null;
   // The first shot's bolt has not been paid yet (RangedCombatMethod.finished), so one more is needed.
-  if (boltsWorn(player) < 2) return null;
+  if (!hasSpareBolt(player)) return null;
   return player;
 }
 
@@ -77,13 +90,29 @@ function fireSecondShot(event) {
         delay: hit.getDelay(),
         ordinary: true,
         damageMultiplier: DAMAGE_SCALE,
+        damageBudget: { remaining: Math.max(0, target.getHitpoints() - hit.getTotalDamage()) },
       }));
   } finally {
     building = previous;
   }
   secondShots.set(second, hit);
-  CombatFactory.addPendingHit(second);
-  CombatFactory.decrementAmmo(player, target.getLocation().clone(), 1, Math.max(1, hit.getDelay()));
+  pending.set(player, { second, target, delay: hit.getDelay(), cycle: core.World.getProcessCycle() });
+}
+
+/** The swing's hits are queued and its first bolt paid: the second shot follows, with its own bolt. */
+function queueSecondShot({ attacker }) {
+  const player = asPlayer(attacker);
+  const shot = player && pending.get(player);
+  if (!shot) return;
+  pending.delete(player);
+  const { second, target, delay, cycle } = shot;
+  // Only the swing that built it (a swing cut short never fires it on a later one).
+  if (cycle !== core.World.getProcessCycle()) return;
+  core.CombatFactory.addPendingHit(second);
+  // Where the swing's own bolt drops (an arena may move it onto reachable floor).
+  const landing = { attacker: player, target, location: target.getLocation().clone() };
+  core.PluginManager.emitCustomEvent("ranged:ammo-drop-location", landing);
+  core.CombatFactory.decrementAmmo(player, landing.location.clone(), 1, Math.max(1, delay));
 }
 
 /** The second shot's bolt chance is a third, and nothing when the first shot's bolt went off. */
@@ -101,6 +130,7 @@ function boltProcced({ hit }) {
 module.exports = function registerAquaniteHopperEffects(api) {
   core = api.core;
   api.onCustomEvent("combat:hit-queued", fireSecondShot);
+  api.onCustomEvent("combat:attack-finished", queueSecondShot);
   api.onCustomEvent("combat:bolt-proc-chance", boltChance);
   api.onCustomEvent("combat:bolt-effect-procced", boltProcced);
 };

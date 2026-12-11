@@ -479,6 +479,75 @@ test("arriving in Lumbridge clears the worn items completely: the weapon interfa
   assert.equal(player.getWeapon(), WeaponInterfaces.UNARMED, "fights unarmed, not with the bow");
 });
 
+test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its own", (t) => {
+  const BRONZE_AXE = 1351, SHORTBOW = 841, COINS = 995, ABYSSAL_WHIP = 4151;
+  const { player: osrs } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: osrs });
+  assert.equal(amount(osrs, BRONZE_AXE), 1, "the captured kit by default");
+  assert.equal(amount(osrs, SHORTBOW), 1);
+  assert.equal(amount(osrs, 882), 25, "25 bronze arrows");
+
+  let kit;
+  const readConfig = PluginManager.getPluginConfig.bind(PluginManager);
+  t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => key === "TutorialIsland:starterKit" ? kit : readConfig(key, fallback));
+
+  kit = [
+    { id: ABYSSAL_WHIP }, { id: "coins", amount: 5000 }, { id: 99999999 }, { id: "NOT_AN_ITEM" }, { id: BRONZE_AXE, amount: 0 },
+    { id: null }, { id: true }, { amount: 3 }, // not items 0 and 1
+  ];
+  const { player: custom } = tutorialPlayer(680, 3222, 3218);
+  const warn = console.warn;
+  console.warn = () => {};
+  try { PluginManager.emitPlayerProcess({ player: custom }); } finally { console.warn = warn; }
+  assert.equal(amount(custom, ABYSSAL_WHIP), 1, "amount defaults to 1");
+  assert.equal(amount(custom, COINS), 5000, "an ItemIdentifiers name works too");
+  assert.equal(amount(custom, BRONZE_AXE), 0, "nothing of the OSRS kit, and bad entries are skipped");
+  assert.equal(custom.getInventory().getValidItems().length, 2);
+  assert.equal(custom.getBank(0).getAmount(COINS), 25, "the bank coins are still given");
+
+  kit = [{ id: ABYSSAL_WHIP, amount: 30 }];
+  const { player: overflow } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: overflow });
+  assert.equal(amount(overflow, ABYSSAL_WHIP), 28, "a full inventory");
+  assert.equal(overflow.getBank(0).getAmount(ABYSSAL_WHIP), 2, "the rest goes to the bank");
+
+  const LOBSTER = 379, NOTED_LOBSTER = 380;
+  kit = [...Array(28).fill({ id: ABYSSAL_WHIP }), { id: NOTED_LOBSTER, amount: 5 }];
+  const { player: noted } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: noted });
+  assert.equal(noted.getBank(0).getAmount(LOBSTER), 5, "noted overflow is banked un-noted");
+  assert.equal(noted.getBank(0).getAmount(NOTED_LOBSTER), 0, "the bank holds no notes");
+
+  kit = [{ id: ABYSSAL_WHIP, amount: 30 }, { id: COINS, amount: 100 }];
+  const { player: ultimate } = tutorialPlayer(680, 3222, 3218);
+  ultimate.setUsername("tutorial-uim");
+  ultimate.setAttribute("ironman:mode", "ultimate");
+  PluginManager.emitPlayerProcess({ player: ultimate });
+  const dropped = [...core.World.getItems().values()].filter((g) => g && !g.isPendingRemoval() && g.getOwner() === "tutorial-uim");
+  assert.equal(ultimate.getBank(0).getAmount(ABYSSAL_WHIP), 0, "an Ultimate Ironman's overflow isn't banked");
+  assert.equal(amount(ultimate, ABYSSAL_WHIP), 28);
+  assert.deepEqual(dropped.map((g) => [g.getItem().getId(), g.getItem().getAmount()]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+    [[COINS, 100], [ABYSSAL_WHIP + 1, 2]], "dropped at their feet as stacks: the whips noted");
+  for (const g of dropped) assert.ok(core.Location.isSameTile(g.getPosition(), ultimate.getLocation()), "where they arrived");
+  for (const g of dropped) core.ItemOnGroundManager.deregister(g);
+
+  kit = [...Array(28).fill({ id: ABYSSAL_WHIP }), { id: COINS, amount: 3000000000 }, { id: COINS, amount: 2147483647 }];
+  const { player: huge } = tutorialPlayer(680, 3222, 3218);
+  huge.setUsername("tutorial-uim-huge");
+  huge.setAttribute("ironman:mode", "ultimate");
+  console.warn = () => {};
+  try { PluginManager.emitPlayerProcess({ player: huge }); } finally { console.warn = warn; }
+  const hugeDrops = [...core.World.getItems().values()].filter((g) => g && !g.isPendingRemoval() && g.getOwner() === "tutorial-uim-huge");
+  assert.deepEqual(hugeDrops.map((g) => [g.getItem().getId(), g.getItem().getAmount()]), [[COINS, 2147483647]],
+    "an amount above the stack limit is skipped; the limit itself is allowed");
+  for (const g of hugeDrops) core.ItemOnGroundManager.deregister(g);
+
+  kit = [];
+  const { player: empty } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: empty });
+  assert.equal(empty.getInventory().getValidItems().length, 0, "an empty list gives nothing");
+});
+
 test("a Group Ironman's rowboat ends the tutorial at The Node, before the Magic Instructor; others stay", () => {
   const { STEP } = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
   const { player } = tutorialPlayer(STEP.MAGIC_TALK, 3133, 3089); // past the Ironman tutor

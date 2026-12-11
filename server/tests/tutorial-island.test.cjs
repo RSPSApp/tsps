@@ -479,6 +479,41 @@ test("arriving in Lumbridge clears the worn items completely: the weapon interfa
   assert.equal(player.getWeapon(), WeaponInterfaces.UNARMED, "fights unarmed, not with the bow");
 });
 
+test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its own", (t) => {
+  const BRONZE_AXE = 1351, SHORTBOW = 841, COINS = 995, ABYSSAL_WHIP = 4151;
+  const { player: osrs } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: osrs });
+  assert.equal(amount(osrs, BRONZE_AXE), 1, "the captured kit by default");
+  assert.equal(amount(osrs, SHORTBOW), 1);
+  assert.equal(amount(osrs, 882), 25, "25 bronze arrows");
+
+  let kit;
+  const readConfig = PluginManager.getPluginConfig.bind(PluginManager);
+  t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => key === "TutorialIsland:starterKit" ? kit : readConfig(key, fallback));
+
+  kit = [{ id: ABYSSAL_WHIP }, { id: "coins", amount: 5000 }, { id: 99999999 }, { id: "NOT_AN_ITEM" }, { id: BRONZE_AXE, amount: 0 }];
+  const { player: custom } = tutorialPlayer(680, 3222, 3218);
+  const warn = console.warn;
+  console.warn = () => {};
+  try { PluginManager.emitPlayerProcess({ player: custom }); } finally { console.warn = warn; }
+  assert.equal(amount(custom, ABYSSAL_WHIP), 1, "amount defaults to 1");
+  assert.equal(amount(custom, COINS), 5000, "an ItemIdentifiers name works too");
+  assert.equal(amount(custom, BRONZE_AXE), 0, "nothing of the OSRS kit, and bad entries are skipped");
+  assert.equal(custom.getInventory().getValidItems().length, 2);
+  assert.equal(custom.getBank(0).getAmount(COINS), 25, "the bank coins are still given");
+
+  kit = [{ id: ABYSSAL_WHIP, amount: 30 }];
+  const { player: overflow } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: overflow });
+  assert.equal(amount(overflow, ABYSSAL_WHIP), 28, "a full inventory");
+  assert.equal(overflow.getBank(0).getAmount(ABYSSAL_WHIP), 2, "the rest goes to the bank");
+
+  kit = [];
+  const { player: empty } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: empty });
+  assert.equal(empty.getInventory().getValidItems().length, 0, "an empty list gives nothing");
+});
+
 test("a Group Ironman's rowboat ends the tutorial at The Node, before the Magic Instructor; others stay", () => {
   const { STEP } = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
   const { player } = tutorialPlayer(STEP.MAGIC_TALK, 3133, 3089); // past the Ironman tutor

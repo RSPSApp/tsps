@@ -3,7 +3,7 @@
  * display name and appearance screens before it are not part of this tutorial); the answer picks
  * the transcripts' "brand new" or "played before" lines later on. The island ends as captured:
  * the Magic Instructor sends you off with the Home Teleport, and arriving in Lumbridge clears
- * your items, gives the starter kit and finishes the tutorial. The Gielinor Guide also offers to
+ * your items, gives the starter kit (`TutorialIsland:starterKit` replaces it) and finishes the tutorial. The Gielinor Guide also offers to
  * skip the island (ours; `TutorialIsland:allowSkip` in world.json turns it off). Skipping misses
  * the Ironman tutor, so it asks whether to become an Ironman first and, if so, opens his setup
  * interface with every mode allowed, as on the island.
@@ -38,22 +38,75 @@ function clearItems(player) {
   player.getUpdateFlag().flag(core.Flag.APPEARANCE);
 }
 
+/**
+ * world.json pluginConfig: a host's own starter kit, replacing the captured one, e.g.
+ * [{ "id": 1351, "amount": 1 }, { "id": "COINS", "amount": 5000 }]. An id is an item id or an
+ * ItemIdentifiers name. Unset keeps the captured kit; an empty list gives no items.
+ */
+const STARTER_KIT_CONFIG = "TutorialIsland:starterKit";
+
 /** The starter kit, as captured on arrival in Lumbridge. */
+function capturedStarterKit() {
+  return [
+    ...[
+      Items.BRONZE_AXE, Items.BRONZE_PICKAXE, Items.TINDERBOX, Items.SMALL_FISHING_NET, Items.SHRIMPS,
+      Items.BRONZE_DAGGER, Items.BRONZE_SHORTSWORD, Items.WOODEN_SHIELD, Items.SHORTBOW,
+    ].map((id) => ({ id, amount: 1 })),
+    { id: Items.BRONZE_ARROW, amount: 25 },
+    { id: Items.AIR_RUNE, amount: 25 },
+    { id: Items.MIND_RUNE, amount: 15 },
+    { id: Items.BUCKET, amount: 1 },
+    { id: Items.POT, amount: 1 },
+    { id: Items.BREAD, amount: 1 },
+    { id: Items.WATER_RUNE, amount: 6 },
+    { id: Items.EARTH_RUNE, amount: 4 },
+    { id: Items.BODY_RUNE, amount: 2 },
+  ];
+}
+
+/** An entry's item id, from a number or an ItemIdentifiers name; null when it names no item. */
+function starterItemId(id) {
+  const resolved = typeof id === "string" && !/^\d+$/.test(id.trim())
+    ? Items[id.trim().toUpperCase().replace(/[\s-]+/g, "_")]
+    : Number(id);
+  if (!Number.isInteger(resolved) || resolved < 0) return null;
+  return core.ItemDefinition.forId(resolved) === core.ItemDefinition.DEFAULT ? null : resolved;
+}
+
+const warnedStarterKit = new Set();
+function warnStarterKit(problem) {
+  if (warnedStarterKit.has(problem)) return;
+  warnedStarterKit.add(problem);
+  console.warn(`[TutorialIsland] world config pluginConfig "${STARTER_KIT_CONFIG}": ${problem}`);
+}
+
+/** The kit to give: the world's own when it sets one, otherwise the captured kit. */
+function starterKit() {
+  const configured = pluginApi.getPluginConfig(STARTER_KIT_CONFIG);
+  if (configured === null || configured === undefined) return capturedStarterKit();
+  if (!Array.isArray(configured)) {
+    warnStarterKit("must be a list of { \"id\", \"amount\" } entries; the default kit is given");
+    return capturedStarterKit();
+  }
+  const kit = [];
+  for (const entry of configured) {
+    const id = starterItemId(entry && typeof entry === "object" ? entry.id : entry);
+    const amount = entry && typeof entry === "object" && entry.amount !== undefined ? Number(entry.amount) : 1;
+    if (id === null) warnStarterKit(`${JSON.stringify(entry)} names no item; skipped`);
+    else if (!Number.isInteger(amount) || amount < 1) warnStarterKit(`${JSON.stringify(entry)} needs a whole amount of at least 1; skipped`);
+    else kit.push({ id, amount });
+  }
+  return kit;
+}
+
+/** Gives the starter kit; what the inventory can't hold goes to the bank. */
 function giveStarterKit(player) {
   const inv = player.getInventory();
-  for (const item of [
-    Items.BRONZE_AXE, Items.BRONZE_PICKAXE, Items.TINDERBOX, Items.SMALL_FISHING_NET, Items.SHRIMPS,
-    Items.BRONZE_DAGGER, Items.BRONZE_SHORTSWORD, Items.WOODEN_SHIELD, Items.SHORTBOW,
-  ]) inv.adds(item, 1);
-  inv.adds(Items.BRONZE_ARROW, 25);
-  inv.adds(Items.AIR_RUNE, 25);
-  inv.adds(Items.MIND_RUNE, 15);
-  inv.adds(Items.BUCKET, 1);
-  inv.adds(Items.POT, 1);
-  inv.adds(Items.BREAD, 1);
-  inv.adds(Items.WATER_RUNE, 6);
-  inv.adds(Items.EARTH_RUNE, 4);
-  inv.adds(Items.BODY_RUNE, 2);
+  for (const { id, amount } of starterKit()) {
+    const carried = inv.getAddableAmount(new core.Item(id, amount));
+    if (carried > 0) inv.adds(id, carried);
+    if (carried < amount) player.getBank(0).adds(id, amount - carried);
+  }
   T.giveBankCoins(player);
 }
 

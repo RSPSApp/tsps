@@ -26,10 +26,11 @@ before(async () => {
 });
 
 function fixture(t, { points = 50 } = {}) {
-  const player = new Player(null), messages = [], sounds = [], strings = [];
+  const player = new Player(null), messages = [], sounds = [], strings = [], varbits = [];
   const sender = new Proxy({
     sendSoundEffect(...args) { sounds.push(args); return sender; },
     sendString(text) { strings.push(text); return sender; },
+    sendVarbit(...args) { varbits.push(args); return sender; },
   }, { get: (target,key) => target[key] ?? (() => sender) });
   t.mock.method(player, 'getPacketSender', () => sender);
   t.mock.method(player, 'sendMessage', (text) => messages.push(text));
@@ -38,7 +39,7 @@ function fixture(t, { points = 50 } = {}) {
   player.getSkillManager().setCurrentLevel(Skill.PRAYER, points, false);
   player.getSkillManager().setMaxLevel(Skill.HITPOINTS, 99);
   player.getSkillManager().setCurrentLevel(Skill.HITPOINTS, 99, false);
-  return { player, messages, sounds, strings, points: () => player.getSkillManager().getCurrentLevel(Skill.PRAYER) };
+  return { player, messages, sounds, strings, varbits, points: () => player.getSkillManager().getCurrentLevel(Skill.PRAYER) };
 }
 
 /** Switches a prayer on and lets the free activation tick pass. */
@@ -198,10 +199,11 @@ test('the quick-prayer orb refuses with the recorded lines: none selected, then 
   assert.notEqual(orb,null);
   const f=fixture(t);const quick=f.player.getQuickPrayers();
   quick.setPrayers(Array(30).fill(null));
-  // Recordings 227/00084 t1249, 237/01098 t7384 (Prayer 46, nothing selected).
+  // Recordings 237/01098 t7384, 227/00084 t1249 (nothing selected): the line, no varbit.
   assert.equal(quick.handleWidgetAction(orb>>16,orb&0xffff,1),true);
   assert.deepEqual(f.messages,["You haven't selected any quick-prayers."]);
   assert.deepEqual(f.sounds,[]);
+  assert.deepEqual(f.varbits,[]);
   const selected=Array(30).fill(null);selected[PrayerHandler.PROTECT_FROM_MELEE]=PrayerData.PROTECT_FROM_MELEE;
   quick.setPrayers(selected);
   f.player.getSkillManager().setCurrentLevel(Skill.PRAYER,0,false);f.messages.length=0;

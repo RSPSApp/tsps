@@ -334,9 +334,9 @@ export class QuickPrayers {
             const blocked = bookIds.map((prayerId) => QuickPrayers.PRAYER_DATA.prayerData.get(prayerId))
                 .find((prayer) => !QuickPrayers.canUse(this.player, prayer, false));
             if (selected.length === 0) {
-                // Recordings 227/00084 t1249, 237/01098 t7384, 241/1001364.
+                // Recordings 237/01098 t7384, 227/00084 t1249, 241/1001364: the line only, no varbit.
                 this.player.sendMessage(QuickPrayers.NONE_SELECTED_MESSAGE);
-                this.enabled = false;
+                return;
             } else if (blocked) {
                 QuickPrayers.canUse(this.player, blocked, true);
                 this.enabled = false;

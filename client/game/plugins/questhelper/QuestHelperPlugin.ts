@@ -440,8 +440,7 @@ export class QuestHelperPlugin extends Plugin {
             else
                 return;
         }
-        if (now - this.lastSent < 1000)
-            return;
+        // Like RuneLite's onGameTick, every tick evaluates; only one evaluation is ever in flight.
         if (!this.getState().selected) {
             // No quest: the session only polls the catalog by tick (QuestHelperSession); the scene isn't read.
             this.events.clear();

@@ -22,8 +22,10 @@ const root: any = {
 manager.registerWidget(root);
 manager.registerRootWidget(root, OFFSET_X, OFFSET_Y, 1200, 900);
 
+type Rect = { x: number; y: number; w: number; h: number };
+
 /** What renderWidgetTree writes onto a widget it draws (see "Refresh absolute bounds"). */
-function draw(w: any, originX: number, originY: number): void {
+function drawOne(w: any, originX: number, originY: number): void {
     const logicalX = originX + (w.x | 0), logicalY = originY + (w.y | 0);
     const x = Math.round(logicalX * SCALE + OFFSET_X), y = Math.round(logicalY * SCALE + OFFSET_Y);
     w._absX = x;
@@ -34,13 +36,35 @@ function draw(w: any, originX: number, originY: number): void {
     w._absHeight = Math.max(1, Math.round((logicalY + Math.max(1, w.height | 0)) * SCALE + OFFSET_Y) - y);
     w._absScaleX = SCALE;
     w._absScaleY = SCALE;
-    for (const child of w.children ?? []) if (child) draw(child, logicalX - (w.scrollX || 0), logicalY - (w.scrollY || 0));
+    // Text lands inside its box unless the test says it runs over (`overflow` device pixels).
+    w._textBounds = w.type === 4 && w.text
+        ? { x: x + 1, y: y + 1, width: w._absWidth - 2 + (w.overflow | 0), height: w._absHeight - 2 }
+        : undefined;
+}
+
+/**
+ * A pass of the widget overlay: a full one draws every child; a partial one walks the tree but
+ * culls what lies outside the dirty rects, so only children inside them are drawn and measured.
+ */
+function draw(rects: Rect[] | "full"): void {
+    drawOne(root, 0, 0);
+    for (const child of root.children ?? []) {
+        if (!child || child.hidden) continue;
+        manager.ensureLayout(child);
+        const before = { ...child };
+        drawOne(child, root._absLogicalX - (root.scrollX || 0), root._absLogicalY - (root.scrollY || 0));
+        const inside = rects === "full" || rects.some((r) => r.x < child._absX + child._absWidth && r.x + r.w > child._absX &&
+            r.y < child._absY + child._absHeight && r.y + r.h > child._absY);
+        if (!inside) for (const key of Object.keys(child)) if (key.startsWith("_abs") || key === "_textBounds") child[key] = before[key];
+    }
 }
 
 let nextUid = (161 << 16) | 0x8000;
 type Box = { x: number; y: number; w: number; h: number; text?: string; extra?: object };
 /** CC_DELETEALL, then CC_CREATE + CC_SETPOSITION/CC_SETSIZE per box, as script 4728 does. */
 function rebuild(boxes: Box[]): void {
+    // The transmit pass stamps every widget it visits (WidgetTransmitProcessor).
+    for (const drawnChild of root.children ?? []) if (drawnChild) drawnChild.lastTransmitCycle = nextUid;
     manager.beginChildRebuild(root);
     for (const child of root.children ?? []) if (child) manager.unregisterWidgetTree(child);
     root.children = null;
@@ -60,18 +84,22 @@ function rebuild(boxes: Box[]): void {
     manager.invalidateWidgetRender(root);
 }
 
-function flush(): { rootDirty: boolean; rects: { x: number; y: number; w: number; h: number }[] } {
+/** The overlay's draw: flush the rebuilds, then a full pass, a partial one, or none at all. */
+function flush(): { rootDirty: boolean; rects: Rect[] } {
     manager.flushChildRebuilds();
     const result = { rootDirty: manager.isAnyRootDirty(), rects: [...manager.getPreciseDirtyRects()] };
     manager.consumeAllRootDirty();
-    draw(root, 0, 0);
+    if (result.rootDirty) draw("full");
+    else if (result.rects.length > 0) draw(result.rects);
     manager.beginFrame();
     return result;
 }
 
-const covers = (rects: { x: number; y: number; w: number; h: number }[], w: any, why: string) =>
+const covers = (rects: Rect[], w: any, why: string) =>
     assert.ok(rects.some((r) => r.x <= w._absX && r.y <= w._absY && r.x + r.w >= w._absX + w._absWidth &&
         r.y + r.h >= w._absY + w._absHeight), why);
+const area = (rects: Rect[]) => rects.reduce((sum, r) => sum + r.w * r.h, 0);
+const CANVAS = 1200 * 900;
 
 const tooltip = (x: number, y: number, text = "Chop down Tree"): Box[] =>
     [{ x, y, w: 91, h: 19 }, { x: x + 3, y: y + 4, w: 85, h: 13, text }];
@@ -83,7 +111,7 @@ assert.equal(pass.rootDirty, true, "before the parent has been drawn the whole r
 assert.deepEqual(pass.rects, []);
 
 // The mouse moved: only the old and the new box.
-const before = root.children.slice();
+let before = root.children.slice();
 rebuild(tooltip(333, 411));
 pass = flush();
 assert.equal(pass.rootDirty, false, "a moved box no longer redraws the whole root");
@@ -91,33 +119,42 @@ assert.equal(pass.rects.length, 2, "far apart: where it was and where it goes");
 assert.deepEqual([root.children[0].x, root.children[0].y, root.children[0].width], [333, 411, 91], "laid out to be placed");
 for (const child of before) covers(pass.rects, child, "the old box is cleared where it was drawn");
 for (const child of root.children) covers(pass.rects, child, "the new box is covered where the renderer puts it");
-const area = pass.rects.reduce((sum, r) => sum + r.w * r.h, 0);
-assert.ok(area < 0.03 * 1200 * 900, `small rects, not the canvas (${area} px)`);
+assert.ok(area(pass.rects) < 0.03 * CANVAS, `small rects, not the canvas (${area(pass.rects)} px)`);
 
 // A small move, as from one frame to the next: the parts overlap, so one rect around them all.
-const near = root.children.slice();
+before = root.children.slice();
 rebuild(tooltip(336, 413));
 pass = flush();
 assert.equal(pass.rootDirty, false);
 assert.equal(pass.rects.length, 1, "one walk of the tree for a box that moved a little");
-for (const child of [...near, ...root.children]) covers(pass.rects, child, "old and new are inside it");
-assert.ok(pass.rects[0].w * pass.rects[0].h < 0.01 * 1200 * 900);
-rebuild(tooltip(333, 411));
-flush();
-
-// Same position, new text: still just the box.
-rebuild(tooltip(333, 411, "Talk-to Man"));
-pass = flush();
-assert.equal(pass.rootDirty, false);
-assert.equal(pass.rects.length, 1, "the background came out the same in the same place");
-covers(pass.rects, root.children[1], "changed text redraws its own box");
+for (const child of [...before, ...root.children]) covers(pass.rects, child, "old and new are inside it");
+assert.ok(area(pass.rects) < 0.01 * CANVAS);
 
 // An identical rebuild still redraws nothing at all.
-rebuild(tooltip(333, 411, "Talk-to Man"));
+rebuild(tooltip(336, 413));
 pass = flush();
 assert.deepEqual(pass, { rootDirty: false, rects: [] }, "an identical rebuild leaves the UI as it was");
 
+// New text may run past its box, and only drawing measures it: the root redraws that once.
+rebuild(tooltip(336, 413, "Talk-to Man"));
+assert.equal(flush().rootDirty, true, "text that says something else is measured by a full draw");
+// It did fit, so moving it afterwards is a small rect again.
+rebuild(tooltip(340, 415, "Talk-to Man"));
+pass = flush();
+assert.equal(pass.rootDirty, false);
+assert.equal(pass.rects.length, 1);
+
+// Text that ran past its box: its glyphs are outside any rect made from the box.
+rebuild([{ x: 50, y: 50, w: 40, h: 13, text: "A long line in a short box", extra: { overflow: 120 } }]);
+assert.equal(flush().rootDirty, true);
+rebuild([{ x: 56, y: 52, w: 40, h: 13, text: "A long line in a short box", extra: { overflow: 120 } }]);
+assert.equal(flush().rootDirty, true, "moving overflowing text redraws the root");
+rebuild([]);
+assert.equal(flush().rootDirty, true, "and so does removing it");
+
 // The box goes away (mouse over nothing): its old place is cleared.
+rebuild(tooltip(40, 60));
+flush();
 const last = root.children.slice();
 rebuild([]);
 pass = flush();
@@ -125,76 +162,109 @@ assert.equal(pass.rootDirty, false);
 assert.equal(pass.rects.length, 1);
 for (const child of last) covers(pass.rects, child, "removed children clear where they were");
 
-// It comes back: the parent has been drawn, so the new box alone is enough.
+// It comes back: its text is new, so the root redraws once.
 rebuild(tooltip(40, 60));
+assert.equal(flush().rootDirty, true, "a new text child is measured by a full draw");
+// A new box without text is placed ahead of the draw.
+rebuild([...tooltip(40, 60), { x: 80, y: 82, w: 50, h: 12 }]);
 pass = flush();
 assert.equal(pass.rootDirty, false);
 assert.equal(pass.rects.length, 1);
-for (const child of root.children) covers(pass.rects, child, "a new box is covered");
+covers(pass.rects, root.children[2], "a new box is covered");
 
 // The script also keeps a label in the top-left corner (4727) beside the box at the mouse (4728).
 // The label stays put while the box moves: one rect around both would span most of the canvas.
 const label: Box = { x: 4, y: 4, w: 700, h: 16, text: "Chop down Tree / 2 more options" };
 rebuild([label, ...tooltip(600, 500)]);
-flush();
+assert.equal(flush().rootDirty, true);
 rebuild([label, ...tooltip(640, 520)]);
 pass = flush();
 assert.equal(pass.rootDirty, false);
-assert.equal(pass.rects.length, 1, "the unchanged label is left alone");
+assert.equal(pass.rects.length, 1, "the unchanged label is left alone: just the box");
 assert.ok(pass.rects.every((r) => r.y > 300), "nothing near the label is redrawn");
-assert.ok(pass.rects.reduce((sum, r) => sum + r.w * r.h, 0) < 0.03 * 1200 * 900);
-
-// The label's text changes with the box far from it: each keeps its own rect.
-rebuild([{ ...label, text: "Talk-to Man / 2 more options" }, ...tooltip(644, 523)]);
+assert.ok(area(pass.rects) < 0.03 * CANVAS);
+// The label was not drawn in that pass, yet it is still on the canvas: it keeps where it was
+// drawn, or taking it away later would clear nothing.
+assert.equal(typeof root.children[0]._absX, "number", "a child left alone keeps its drawn place");
+assert.ok(root.children[0]._textBounds, "and its measured text");
+const keptLabel = root.children[0];
+rebuild([]);
 pass = flush();
-assert.equal(pass.rects.length, 2, "the label's rect and the box's, not one around both");
-assert.ok(pass.rects.reduce((sum, r) => sum + r.w * r.h, 0) < 0.05 * 1200 * 900);
+assert.equal(pass.rootDirty, false);
+covers(pass.rects, keptLabel, "a label that was left alone is cleared when it goes");
 
-// A long list rebuilt with every row changed: one rect around the rows, not hundreds to merge.
-const rows = (text: string): Box[] => Array.from({ length: 40 }, (_, i) => ({ x: 10 + (i % 4) * 190, y: 10 + (i >> 2) * 40, w: 150, h: 12, text: `${text} ${i}` }));
-rebuild(rows("Quest"));
+// A child that can be clicked is drawn again even when it comes out the same: deleting the old
+// one dropped its click target, and only drawing registers the new one's.
+const row: Box = { x: 50, y: 50, w: 100, h: 16, extra: { actions: ["Read journal:"], hasListener: true } };
+rebuild([row]);
 flush();
-rebuild(rows("Task"));
+rebuild([row]);
+pass = flush();
+assert.equal(pass.rootDirty, false);
+assert.equal(pass.rects.length, 1, "an identical rebuild of a clickable child still draws it");
+covers(pass.rects, root.children[0], "inside the rect, so its click target is registered");
+const clickable = root.children[0];
+rebuild([]);
+pass = flush();
+covers(pass.rects, clickable, "and it is cleared when it goes");
+
+// A long list whose rows all moved: one rect around them, not a tree walk for each.
+const rows = (dy: number): Box[] => Array.from({ length: 40 }, (_, i) => ({ x: 10 + (i % 4) * 190, y: dy + (i >> 2) * 40, w: 150, h: 12 }));
+rebuild(rows(10));
+flush();
+rebuild(rows(13));
 pass = flush();
 assert.equal(pass.rootDirty, false);
 assert.equal(pass.rects.length, 1, "many separate changed children share one rect");
 for (const child of root.children) covers(pass.rects, child, "which covers every row");
-rebuild(tooltip(40, 60));
-flush();
 
 // A scrolled parent shifts its children as the renderer does.
+rebuild([{ x: 40, y: 60, w: 91, h: 19 }]);
+flush();
 root.scrollY = 25;
-draw(root, 0, 0);
-rebuild(tooltip(40, 90));
+draw("full");
+rebuild([{ x: 40, y: 90, w: 91, h: 19 }]);
 pass = flush();
-for (const child of root.children) covers(pass.rects, child, "scroll is taken into account");
+assert.equal(pass.rootDirty, false);
+covers(pass.rects, root.children[0], "scroll is taken into account");
 // The script also changed the parent itself during the rebuild: that is not just the children.
 manager.beginChildRebuild(root);
 root.scrollY = 0;
-rebuild(tooltip(40, 60));
+rebuild([{ x: 40, y: 60, w: 91, h: 19 }]);
 assert.equal(flush().rootDirty, true, "a change to the parent itself (its scroll) redraws the root");
 
 // Children are clipped by their parent, so the rects stay inside it.
-rebuild(tooltip(780, 590));
+rebuild([{ x: 780, y: 590, w: 91, h: 19 }]);
 pass = flush();
+assert.equal(pass.rootDirty, false);
 for (const r of pass.rects) {
     assert.ok(r.x >= root._absX && r.y >= root._absY && r.x + r.w <= root._absX + root._absWidth &&
         r.y + r.h <= root._absY + root._absHeight, "rects are clipped to the parent");
 }
-
-// What can't be placed ahead of the draw falls back to the whole root: a line (signed size)...
-rebuild([{ x: 10, y: 10, w: -30, h: 5, extra: { type: 9 } }]);
-assert.equal(flush().rootDirty, true, "a line child redraws the root");
-// ...and a child that has children of its own, whether it is the new one or the one replaced.
-rebuild([{ x: 10, y: 10, w: 30, h: 30, extra: { type: 0, children: [{ uid: nextUid++, type: 3 }] } }]);
-assert.equal(flush().rootDirty, true, "a nested new child redraws the root");
-rebuild(tooltip(40, 60));
-assert.equal(flush().rootDirty, true, "a nested old child redraws the root");
 
 // A hidden new child draws nothing: only the old box is cleared.
 rebuild([{ x: 500, y: 300, w: 91, h: 19, extra: { hidden: true, isHidden: true } }]);
 pass = flush();
 assert.equal(pass.rootDirty, false);
 assert.equal(pass.rects.length, 1, "a hidden child has no rect of its own: just the old box");
+
+// What isn't bounded by its box falls back to the whole root: a line (signed size), a model...
+rebuild([{ x: 10, y: 10, w: -30, h: 5, extra: { type: 9 } }]);
+assert.equal(flush().rootDirty, true, "a line child redraws the root");
+rebuild([{ x: 10, y: 10, w: 30, h: 30, extra: { type: 6 } }]);
+assert.equal(flush().rootDirty, true, "a model child redraws the root");
+// ...and a child that has children of its own, whether it is the new one or the one replaced.
+rebuild([{ x: 10, y: 10, w: 30, h: 30, extra: { type: 0, children: [{ uid: nextUid++, type: 3 }] } }]);
+assert.equal(flush().rootDirty, true, "a nested new child redraws the root");
+rebuild([{ x: 40, y: 60, w: 91, h: 19 }]);
+assert.equal(flush().rootDirty, true, "a nested old child redraws the root");
+
+// Only a layer offsets its children by its scroll and clips them.
+rebuild([{ x: 40, y: 60, w: 91, h: 19 }]);
+flush();
+root.type = 3;
+rebuild([{ x: 44, y: 62, w: 91, h: 19 }]);
+assert.equal(flush().rootDirty, true, "children of a widget that is not a layer redraw the root");
+root.type = 0;
 
 console.log("Rebuilt children redraw only where they were and where they go");

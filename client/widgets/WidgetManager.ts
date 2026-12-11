@@ -119,28 +119,45 @@ const REBUILD_MAX_RECTS = 16;
 
 /**
  * Where a rebuilt parent's changed dynamic children were drawn and where the new ones will be,
- * as device rects inside the parent (which clips its children). A child that comes out the same
- * in the same place (`sameDrawing`) is left alone. Undefined when that can't be told before
- * drawing: the parent has not been drawn, or a child is a line or has children of its own.
+ * as device rects inside the parent (a layer, which clips its children). A child that draws the
+ * same as the one it replaces (`sameDrawing`, wherever each is put) in the same place is left
+ * alone and reported to `kept`, as it is not drawn again. Undefined when the rects can't be told before drawing:
+ * - the parent is not a layer or has not been drawn;
+ * - a child is not a plain rectangle, sprite or text, or has children of its own;
+ * - a text child is new or says something else: text may run past its box, and only drawing
+ *   measures it. One that only moved fits as the one it replaces did.
  */
 export function rebuiltChildrenRects(
     parent: WidgetNode,
     before: readonly (WidgetNode | null | undefined)[] | null | undefined,
     ensureLayout: (child: WidgetNode) => void,
     sameDrawing: (before: WidgetNode, after: WidgetNode) => boolean,
+    kept?: (before: WidgetNode, after: WidgetNode) => void,
 ): WidgetDirtyRect[] | undefined {
     const p = parent as any;
+    // Only a layer offsets its children by its scroll and clips them to itself.
+    if (parent.type !== 0 && parent.type !== 11) return undefined;
     const finite = (...values: unknown[]) => values.every((value) => typeof value === "number" && Number.isFinite(value));
     if (!finite(p._absX, p._absY, p._absWidth, p._absHeight, p._absLogicalX, p._absLogicalY, p._absScaleX, p._absScaleY)) {
         return undefined;
     }
-    const simple = (child: any) => child.type !== 9 && !(Array.isArray(child.children) && child.children.length > 0);
+    // Rectangles, text and sprites; a model or a line is not bounded by its box.
+    const simple = (child: any) => (child.type === 3 || child.type === 4 || child.type === 5) &&
+        !(Array.isArray(child.children) && child.children.length > 0);
 
     type Box = { x0: number; y0: number; x1: number; y1: number };
     /** Where a replaced child was drawn; undefined if it never was (hidden, or replaced before a draw). */
     const drawnBox = (child: any): Box | undefined => finite(child._absX, child._absY, child._absWidth, child._absHeight)
         ? { x0: child._absX, y0: child._absY, x1: child._absX + child._absWidth, y1: child._absY + child._absHeight }
         : undefined;
+    /** Whether the text a drawn child showed stayed inside its box (with the pad the rects get). */
+    const textFitted = (child: any, box: Box): boolean => {
+        const text = child._textBounds;
+        if (!text) return !child.text;
+        return finite(text.x, text.y, text.width, text.height) &&
+            text.x >= box.x0 - REBUILD_RECT_PAD && text.y >= box.y0 - REBUILD_RECT_PAD &&
+            text.x + text.width <= box.x1 + REBUILD_RECT_PAD && text.y + text.height <= box.y1 + REBUILD_RECT_PAD;
+    };
     // As renderWidgetTree places a child: the parent's logical position less its scroll, plus the
     // child's laid-out x/y, scaled and offset like the parent itself.
     const offsetX = p._absX - p._absLogicalX * p._absScaleX, offsetY = p._absY - p._absLogicalY * p._absScaleY;
@@ -165,10 +182,17 @@ export function rebuiltChildrenRects(
         const old = before?.[i] ?? undefined, next = after[i] ?? undefined;
         if ((old && !simple(old)) || (next && !simple(next))) return undefined;
         const was = old ? drawnBox(old) : undefined, will = next ? comingBox(next) : undefined;
-        // Rounded from the same numbers, an unmoved child lands within a pixel of where it was.
-        if (old && next && was && will && sameDrawing(old, next) &&
-            Math.abs(was.x0 - will.x0) <= 1 && Math.abs(was.y0 - will.y0) <= 1 &&
-            Math.abs(was.x1 - will.x1) <= 1 && Math.abs(was.y1 - will.y1) <= 1) continue;
+        const same = !!old && !!next && sameDrawing(old, next);
+        // Both are rounded from the same numbers the same way: unmoved is exactly where it was.
+        // A child that can be clicked is always drawn: deleting the old one dropped its click
+        // target, and only drawing registers the new one's.
+        if (same && was && will && !hasWidgetInteraction(next) &&
+            was.x0 === will.x0 && was.y0 === will.y0 && was.x1 === will.x1 && was.y1 === will.y1) {
+            kept?.(old!, next!);
+            continue;
+        }
+        if (old && was && old.type === 4 && !textFitted(old, was)) return undefined;
+        if (next && will && next.type === 4 && next.text && !(same && was && textFitted(old, was))) return undefined;
         if (was) boxes.push(was);
         if (will) boxes.push(will);
     }
@@ -618,7 +642,9 @@ export class WidgetManager {
                         parent,
                         children,
                         (child) => this.ensureLayout(child),
-                        (old, next) => this.rebuildSignature(old) === this.rebuildSignature(next),
+                        (old, next) => this.rebuildSignature(old, true, false) === this.rebuildSignature(next, true, false),
+                        // Still on screen as drawn, like the children of an identical rebuild.
+                        (old, next) => keepDrawnState([old], [next], this.onWidgetRebuildKept),
                     )
                     : undefined;
                 if (rects) this.preciseDirtyRects.push(...rects);
@@ -643,9 +669,9 @@ export class WidgetManager {
 
     /**
      * What a widget and its dynamic children draw: their own settings, not computed layout.
-     * Without `withChildren`, only the widget's own.
+     * Without `withChildren`, only the widget's own; without `withPosition`, wherever it is put.
      */
-    private rebuildSignature(w: WidgetNode, withChildren = true): string {
+    private rebuildSignature(w: WidgetNode, withChildren = true, withPosition = true): string {
         const parts: string[] = [];
         const visit = (node: any) => {
             // The transmit pass stamps every widget it visits; a rebuilt child has no stamp yet. That
@@ -655,6 +681,7 @@ export class WidgetManager {
             for (const key of Object.keys(node)) {
                 if (key.charCodeAt(0) === 95 /* _ */ || REBUILD_SIGNATURE_SKIP.has(key)) continue;
                 if (skipStamp && key === "lastTransmitCycle") continue;
+                if (!withPosition && (key === "rawX" || key === "rawY")) continue;
                 const value = node[key];
                 const kind = typeof value;
                 if (kind === "number" || kind === "string" || kind === "boolean") {

@@ -17,7 +17,6 @@
  */
 const Common = require("./Common.Vardorvis");
 
-const MELEE_PRAYER = "PROTECT_FROM_MELEE";
 const DIRECTION_NAMES = {
   "0,1": "NORTH", "1,1": "NORTH_EAST", "1,0": "EAST", "1,-1": "SOUTH_EAST",
   "0,-1": "SOUTH", "-1,-1": "SOUTH_WEST", "-1,0": "WEST", "-1,1": "NORTH_WEST",
@@ -89,7 +88,7 @@ function cutPlayer(fight, axe, bleed) {
   axe.struck.add(player);
   const { maxHit } = Common.data.axes;
   Common.strike(fight.boss, player, "melee", maxHit[fight.awakened ? "awakened" : "normal"], 0, {
-    prayer: MELEE_PRAYER, prayerShare: Common.data.axes.prayerShare, accurate: true,
+    prayerShare: Common.data.axes.prayerShare, accurate: true,
     onApplied: (amount) => fight.recordDamage(amount),
   });
   if (bleed) startBleed(player, fight.awakened, fight);

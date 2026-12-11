@@ -608,6 +608,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   function cropTaskReady(player, task) {
     if (stage(player) < STAGE_BUILDING || vget(player, task.varbit) < 1) return false;
     if (flag(player, `${task.key}-grown`)) return true;
+    // Old saves used the delivered onion/cabbage reminder as persistent growth credit.
+    // Elstan has no corresponding reminder state.
+    if (task.key !== "elstan" && vget(player, task.varbit) >= 2) return true;
     // Existing saves recorded sowing attempts, not agreement times. Keep that lower bound
     // for migration, but never treat elapsed time alone as evidence of a successful crop.
     const since = timerOf(player, `${task.key}-accepted`) || timerOf(player, task.key);

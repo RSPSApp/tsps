@@ -94,6 +94,21 @@ function fixture(t, [x, y, z]) {
       core.TaskManager.processWalkTo?.(p.getIndex());
     }
   };
+  const worldStep = (n = 1) => {
+    if (!core.World.getPlayers().search(player => player === p)) {
+      p.setRegistered(false);
+      assert.equal(core.World.getPlayers().add(p), true);
+      p.getSession().setPlayer(p);
+    }
+    for (let i = 0; i < n; i++) {
+      log.tick = tick() + 1;
+      p.needsPlacement = false;
+      const trolley = garden().trolleyOf(p);
+      if (trolley) trolley.needsPlacement = false;
+      core.World.refreshActiveRegions();
+      core.World.process();
+    }
+  };
   const send = async (packet) => { await c.dispatch([packet]); c.processTurnPackets(); };
   const current = () => p.getDialogueManager().getCurrent();
   const cont = async () => send({ type: 'dialogue_continue', widgetId: p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 });
@@ -160,7 +175,7 @@ function fixture(t, [x, y, z]) {
   const text = (group, child) => [...log].reverse().find((e) => e[1] === 'sendString' && e[3] === ((group << 16) | child))?.[2];
   /** Clicks quiz button a/b/c (0-2). */
   const quizClick = (child) => send({ type: 'widget_action', widgetId: (QUIZ << 16) | child, groupId: QUIZ, childId: child, buttonNum: 1, simple: true });
-  return { p, log, tick, step, send, npc, talk, read, cont, choose, clickNpc, clickLoc, useOnLoc, place, slot, itemOption, since, messages, varbit,
+  return { p, log, tick, step, worldStep, send, npc, talk, read, cont, choose, clickNpc, clickLoc, useOnLoc, place, slot, itemOption, since, messages, varbit,
     varbitLog, spam, amount, current, text, quizClick, sender };
 }
 
@@ -595,16 +610,17 @@ test('over the Lum: "Much puffing and panting later..." over the fade, then behi
   const f = atLumbridgeStatue(t);
   await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
   f.step(14);
+  f.worldStep(); // Register the queued trolley through the actual World lifecycle.
   const trolley = trolleyOf(f);
+  assert.equal(trolley.isRegistered(), true);
   trolley.moveTo(new core.Location(3242, 3226, 0)); trolley.needsPlacement = false;
   f.place(3241, 3226);
   await f.clickNpc(trolley, 1);
-  f.step();
-  f.step(); // Walking exits are observed on the following task tick.
+  f.worldStep();
   const crossed = f.tick();
   assert.deepEqual(at(trolley), [3243, 3226]);
   assert.equal(f.text(174, 4), 'Much puffing and panting later...');
-  f.step(5);
+  f.worldStep(5);
   assert.deepEqual(at(f.p), [3213, 3500]);
   assert.deepEqual(at(trolley), [3214, 3500]);
   assert.equal(f.text(174, 4), '');
@@ -1106,16 +1122,17 @@ test('out of Falador\'s north gate: the trolley onto y 3392 fades to behind Varr
   f.p.getInventory().add(new core.Item(6478, 1));
   await f.useOnLoc(6478, 9250, 2965, 3381);
   f.step(15);
+  f.worldStep(); // Register the queued trolley through the actual World lifecycle.
   const trolley = trolleyOf(f);
+  assert.equal(trolley.isRegistered(), true);
   trolley.moveTo(new core.Location(2965, 3391, 0)); trolley.needsPlacement = false;
   f.place(2965, 3390);
   await f.clickNpc(trolley, 4);
-  for (let i = 0; i < 4 && at(trolley)[1] < 3392; i++) f.step();
-  f.step(); // Walking exits are observed on the following task tick.
+  for (let i = 0; i < 4 && at(trolley)[1] < 3392; i++) f.worldStep();
   const crossed = f.tick();
   assert.deepEqual(at(trolley), [2965, 3392]);
   assert.equal(f.text(174, 4), 'Much puffing and panting later...');
-  f.step(5);
+  f.worldStep(5);
   assert.deepEqual(at(f.p), [3213, 3500]);
   assert.deepEqual(at(trolley), [3214, 3500]);
   assert.equal(f.tick() - crossed, 5);
@@ -1248,15 +1265,44 @@ test('Big-push over the Lum: one fade, and the player stays where they land (the
   const f = atLumbridgeStatue(t);
   await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
   f.step(14);
+  f.worldStep();
   const trolley = trolleyOf(f);
   trolley.moveTo(new core.Location(3242, 3226, 0)); trolley.needsPlacement = false;
   f.place(3241, 3226);
   const from = f.tick();
   await f.clickNpc(trolley, 4);
-  f.step(12);
+  f.worldStep();
+  assert.deepEqual(at(trolley), [3243, 3226], "crossing step is not cancelled by the fade");
+  await f.clickNpc(trolley, 4); // A repeated packet cannot replace the active travel scene.
+  f.worldStep();
+  assert.deepEqual(at(trolley), [3243, 3226], "remaining Big-push steps are discarded");
+  f.worldStep(10);
   assert.equal(f.since(from).filter((e) => e[1] === 'sendString' && e[2] === 'Much puffing and panting later...').length, 1, 'one fade');
   assert.deepEqual(at(f.p), [3213, 3500]);
   assert.deepEqual(at(trolley), [3214, 3500]);
+});
+
+test('a held crossing does not fade early, and logout cancels the pending travel', async (t) => {
+  const f = atLumbridgeStatue(t);
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(14); f.worldStep();
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(3242, 3226, 0)); trolley.needsPlacement = false;
+  f.place(3241, 3226);
+  await f.clickNpc(trolley, 4);
+  trolley.getMovementQueue().setBlockMovement(true);
+  f.worldStep(2);
+  assert.deepEqual(at(trolley), [3242, 3226]);
+  assert.notEqual(f.text(174, 4), 'Much puffing and panting later...');
+  trolley.getMovementQueue().setBlockMovement(false);
+  f.worldStep();
+  assert.deepEqual(at(trolley), [3243, 3226]);
+  assert.equal(f.text(174, 4), 'Much puffing and panting later...');
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  assert.equal(trolleyOf(f), undefined, "registered logout removes the quest trolley");
+  f.p.moveTo(new core.Location(3222, 3222, 0));
+  f.worldStep(6);
+  assert.deepEqual(at(f.p), [3222, 3222], 'a stale fade cannot move a departed owner');
 });
 
 test('the trolley gone before it is set down (+5): the load is abandoned, the statue stays where it was', async (t) => {

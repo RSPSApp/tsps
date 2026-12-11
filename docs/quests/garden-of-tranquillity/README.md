@@ -185,3 +185,20 @@ harvest/relog, refusal, spawn-failure and movement regressions plus real Elstan 
 Overgrown producer tests. No XP/growth multiplier, generated data or player saves are part
 of this change. This is a bounded regression fix, not a new whole-quest visual acceptance run;
 the other evidence gaps listed above remain.
+
+### Old-save and crossing follow-up
+
+Onion and cabbage saves with an already delivered crop reminder (varbit 2 or later)
+retain the old growth credit even when their patch is now empty. Elstan has no such
+reminder state and still needs qualifying growth and a carried marigold. This preserves
+the old save contract; it does not retrospectively distinguish timer-era reminders from
+successful harvests.
+
+The travel fade starts on the tick the trolley enters the bridge/gate crossing tile,
+with the backyard arrival five ticks later. The crossing step completes normally; the
+remaining Big-push steps are discarded on the next task pass. Logout invalidates that
+pending travel. The regression uses real World processing, including tasks before NPCs.
+
+**Difference from the recording:** ordinary trolley steps are sent as walking updates;
+the recording uses teleport updates. This follow-up restores the recorded crossing/fade
+timing, not that presentation, and does not claim a new whole-quest visual playthrough.

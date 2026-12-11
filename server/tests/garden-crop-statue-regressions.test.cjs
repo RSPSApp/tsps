@@ -237,6 +237,23 @@ for (const s of scenarios) {
     Object.assign(patch, original); assert.equal(h.answer(p, s.condition), true);
   });
 }
+test('Garden: legacy onion and cabbage reminders survive cleared patches and relog', () => {
+  for (const s of scenarios.slice(1)) {
+    const { h, p } = cropFixture(s);
+    const g = require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test;
+    g.vset(p, s.bit, 2);
+    p.farmingPatches = [];
+    h.logout(p); h.login(p);
+    assert.equal(h.answer(p, s.condition), true, s.key);
+  }
+});
+test('Garden: Elstan has no legacy reminder shortcut', () => {
+  const { h, p } = cropFixture(scenarios[0]);
+  const g = require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test;
+  g.vset(p, 967, 2);
+  p.farmingPatches = [];
+  assert.equal(h.answer(p, scenarios[0].condition), false);
+});
 test('Garden: waiting alone does not prove an unplanted crop grew', () => {
   for (const s of scenarios) {
     const { h, p } = cropFixture(s); p.farmingPatches = [];

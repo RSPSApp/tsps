@@ -202,6 +202,15 @@ module.exports = function createStatues(api, g) {
       const at = npc.getLocation();
       npc.setSpawnPosition?.(at);
       if (site && crossed(site, at)) return puff(player, npc);
+      // Tasks run before NPC movement. Start the fade on the queued crossing
+      // step's tick, leaving that step for the ordinary NPC turn below.
+      const queue = npc.getMovementQueue();
+      const next = queue.pointsReturn?.().find(point => !point.position.equals(at))?.position;
+      if (site && next && crossed(site, next) && queue.getMobility().canMove()
+          && !queue.isStepHeld() && RegionManager.canMovestart(at, next,
+            npc.getSize(), npc.getSize(), npc.getPrivateArea())) {
+        return puff(player, npc, true);
+      }
       const end = tiles[tiles.length - 1];
       if ((at.getX() === end.getX() && at.getY() === end.getY()) || ++checks >= tiles.length + 5) {
         moving.delete(player);
@@ -218,14 +227,21 @@ module.exports = function createStatues(api, g) {
     return at.getY() >= 3392 && at.getX() >= 2960 && at.getX() <= 2970;
   }
 
-  function puff(player, npc) {
+  function puff(player, npc, crossingStep = false) {
     moving.delete(player);
-    busy.set(player, {});
-    npc.getMovementQueue().reset();
+    const token = {};
+    busy.set(player, token);
+    if (crossingStep) {
+      // After the crossing step, discard the remainder of a Big-push.
+      later(player, 1, () => {
+        if (busy.get(player) === token && g.trolleyOf(player) === npc) npc.getMovementQueue().reset();
+      });
+    } else npc.getMovementQueue().reset();
     player.getMovementQueue().reset().setBlockMovement(true);
     player.getPacketSender().sendString(PUFFING, FADE_TEXT);
     Scenes.fade(player, true);
     later(player, FADE_TICKS, () => {
+      if (busy.get(player) !== token || g.trolleyOf(player) !== npc) return;
       player.moveTo(tile(BACKYARD.player));
       if (g.trolleyOf(player) === npc) {
         npc.moveTo(tile(BACKYARD.trolley));

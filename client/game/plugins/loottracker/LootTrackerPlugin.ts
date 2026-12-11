@@ -1,5 +1,6 @@
 import { GameState } from "@runelite/api/GameState";
-import type { GameStateChanged } from "@runelite/api/events";
+import { ChatMessageType } from "@runelite/api/ChatMessageType";
+import type { ChatMessage, GameStateChanged } from "@runelite/api/events";
 import { ConfigGroup, ConfigItem } from "@runelite/client/config/ConfigItem";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { CLIENT_TOKEN, inject } from "@runelite/client/plugins/PluginInjector";
@@ -33,10 +34,14 @@ const MAX_KILLS = 200;
 const MAX_SEEN_KEYS = 1000;
 /** Kills kept when the full save does not fit in storage. */
 const TRIMMED_KILLS = 50;
+/** RuneLite's PICKPOCKET_REGEX: the line a successful pickpocket sends on the tick of its loot. */
+const PICKPOCKET_REGEX = /^You pick (the )?(.+)'s? pocket/;
 
 export type LootTrackerItem = { itemId: number; name: string; quantity: number; unitPrice: number; haPrice: number };
-export type LootTrackerSource = { name: string; count: number; lastAt: number; items: LootTrackerItem[] };
-export type LootTrackerKill = { id: string; key: number; sourceName: string; timestamp: number; items: LootTrackerItem[] };
+/** RuneLite's LootRecordType, as far as it splits boxes here: a pickpocket is its own record, not a kill. */
+export type LootRecordType = "default" | "pickpocket";
+export type LootTrackerSource = { name: string; type: LootRecordType; count: number; lastAt: number; items: LootTrackerItem[] };
+export type LootTrackerKill = { id: string; key: number; sourceName: string; type: LootRecordType; timestamp: number; items: LootTrackerItem[] };
 export type LootTrackerState = {
     sources: readonly LootTrackerSource[];
     kills: readonly LootTrackerKill[];
@@ -46,6 +51,8 @@ export type LootTrackerState = {
 };
 
 type Listener = () => void;
+
+const recordType = (value: unknown): LootRecordType => value === "pickpocket" ? "pickpocket" : "default";
 
 const stripTags = (name: unknown) => String(name ?? "").replace(/<[^>]*>/g, "").trim();
 const toInt = (value: unknown, min = 0) => {
@@ -86,7 +93,7 @@ function parseSources(raw: unknown): LootTrackerSource[] {
         const items = parseItems(row?.items);
         // The old flat format was a list of items with no name: nothing to group, so it is dropped.
         if (!name || (count <= 0 && items.length === 0)) return [];
-        return [{ name, count, lastAt: toInt(row?.lastAt) ?? 0, items }];
+        return [{ name, type: recordType(row?.type), count, lastAt: toInt(row?.lastAt) ?? 0, items }];
     });
 }
 
@@ -97,7 +104,7 @@ function parseKills(raw: unknown): LootTrackerKill[] {
         const sourceName = stripTags(row?.sourceName).slice(0, 100);
         const key = Math.floor(Number(row?.key));
         if (!sourceName || typeof row?.id !== "string" || !Number.isFinite(key)) return [];
-        return [{ id: row.id.slice(0, 64), key, sourceName, timestamp: toInt(row?.timestamp) ?? 0, items: parseItems(row?.items) }];
+        return [{ id: row.id.slice(0, 64), key, sourceName, type: recordType(row?.type), timestamp: toInt(row?.timestamp) ?? 0, items: parseItems(row?.items) }];
     });
 }
 
@@ -109,6 +116,11 @@ function addItem(items: readonly LootTrackerItem[], item: LootTrackerItem): Loot
     next[index] = { ...item, quantity: items[index].quantity + item.quantity };
     return next;
 }
+
+/** A source is its name and record type: a pickpocket and a kill of one NPC are two boxes, as in RuneLite. */
+const isSource = (source: LootTrackerSource, name: string, type: LootRecordType) => source.name === name && source.type === type;
+const isKillOf = (kill: LootTrackerKill, name: string, type: LootRecordType) => kill.sourceName === name && kill.type === type;
+const seenKeyOf = (name: string, type: LootRecordType, key: number) => `${type}|${name}|${key}`;
 
 const sumValue = (items: readonly LootTrackerItem[]) => items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
 
@@ -142,6 +154,9 @@ export class LootTrackerPlugin extends Plugin {
     private navButton?: NavigationButton;
     private priceRevision = getItemPricesRevision();
     private storageWarned = false;
+    private tickCount = 0;
+    /** The tick a "You pick ... pocket" line arrived on: that tick's 7192 loot is a pickpocket (RuneLite's ignorePickpocketLoot). */
+    private pickpocketTick = -1;
 
     constructor() {
         super();
@@ -187,6 +202,13 @@ export class LootTrackerPlugin extends Plugin {
         if (state === GameState.LOGIN_SCREEN || state === GameState.LOGGING_IN) this.seenKeys.clear();
     }
 
+    /** RuneLite's onChatMessage: a pickpocket's line comes on the same tick as its 7192 loot. */
+    onChatMessage(event: ChatMessage): void {
+        const type = event.getType();
+        if (type !== ChatMessageType.SPAM && type !== ChatMessageType.GAMEMESSAGE) return;
+        if (PICKPOCKET_REGEX.test(stripTags(event.getMessage()))) this.pickpocketTick = this.tickCount;
+    }
+
     /** RuneLite's ScriptPreFired for the five loot tracker scripts; their arguments are all ints. */
     onScriptPreFired(scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[]): void {
         if (!this.isStarted()) return;
@@ -199,7 +221,7 @@ export class LootTrackerPlugin extends Plugin {
         try {
             switch (scriptId) {
                 case NPC_LOOT_SCRIPT:
-                    this.recordLoot(this.npcName(id), key, third, amount);
+                    this.recordLoot(this.npcName(id), key, third, amount, this.pickpocketTick === this.tickCount ? "pickpocket" : "default");
                     break;
                 case LOC_SOURCE_SCRIPT:
                     this.recordSource(this.locName(id), key);
@@ -220,10 +242,10 @@ export class LootTrackerPlugin extends Plugin {
     }
 
     /** Forgets one source: its grouped loot and every kill of it. */
-    resetSource(sourceName: string): void {
-        this.sources = this.sources.filter((source) => source.name !== sourceName);
-        this.kills = this.kills.filter((kill) => kill.sourceName !== sourceName);
-        const prefix = `${sourceName}|`;
+    resetSource(sourceName: string, type: LootRecordType = "default"): void {
+        this.sources = this.sources.filter((source) => !isSource(source, sourceName, type));
+        this.kills = this.kills.filter((kill) => !isKillOf(kill, sourceName, type));
+        const prefix = `${type}|${sourceName}|`;
         for (const seenKey of [...this.seenKeys]) if (seenKey.startsWith(prefix)) this.seenKeys.delete(seenKey);
         this.saveAndCommit();
     }
@@ -233,9 +255,9 @@ export class LootTrackerPlugin extends Plugin {
         const kill = this.kills.find((k) => k.id === killId);
         if (!kill) return;
         this.kills = this.kills.filter((k) => k !== kill);
-        this.seenKeys.delete(`${kill.sourceName}|${kill.key}`);
+        this.seenKeys.delete(seenKeyOf(kill.sourceName, kill.type, kill.key));
         this.sources = this.sources.flatMap((source) => {
-            if (source.name !== kill.sourceName) return [source];
+            if (!isSource(source, kill.sourceName, kill.type)) return [source];
             const items = source.items.flatMap((item) => {
                 const taken = kill.items.find((k) => k.itemId === item.itemId)?.quantity ?? 0;
                 const quantity = item.quantity - taken;
@@ -256,6 +278,7 @@ export class LootTrackerPlugin extends Plugin {
 
     /** Re-prices saved loot once a new guide price table has loaded. */
     onGameTick(): void {
+        this.tickCount++;
         const revision = getItemPricesRevision();
         if (revision === this.priceRevision) return;
         // Still loading: keep the saved prices rather than drop them to store values meanwhile.
@@ -285,26 +308,26 @@ export class LootTrackerPlugin extends Plugin {
     /** A new key starts one kill or event of its source; later calls with it add to that one. */
     private recordSource(sourceName: string, key: number): void {
         if (!sourceName) return;
-        this.touch(sourceName, key);
+        this.touch(sourceName, "default", key);
         this.saveAndCommit();
     }
 
-    private recordLoot(sourceName: string, key: number, rawItemId: number, amount: number): void {
+    private recordLoot(sourceName: string, key: number, rawItemId: number, amount: number, type: LootRecordType = "default"): void {
         if (!sourceName || rawItemId < 0 || amount <= 0) return;
-        const kill = this.touch(sourceName, key);
+        const kill = this.touch(sourceName, type, key);
         const item = this.describe(rawItemId, amount);
-        this.sources = this.sources.map((source) => source.name === sourceName ? { ...source, items: addItem(source.items, item) } : source);
+        this.sources = this.sources.map((source) => isSource(source, sourceName, type) ? { ...source, items: addItem(source.items, item) } : source);
         this.kills = this.kills.map((k) => k === kill ? { ...k, items: addItem(k.items, item) } : k);
         this.saveAndCommit();
     }
 
     /** The kill this key belongs to, counting it on its source the first time the key is seen. */
-    private touch(sourceName: string, key: number): LootTrackerKill | undefined {
+    private touch(sourceName: string, type: LootRecordType, key: number): LootTrackerKill | undefined {
         const now = Date.now();
-        const seenKey = `${sourceName}|${key}`;
+        const seenKey = seenKeyOf(sourceName, type, key);
         if (this.seenKeys.has(seenKey)) {
-            const source = this.sources.find((s) => s.name === sourceName);
-            const kill = this.kills.find((k) => k.sourceName === sourceName && k.key === key);
+            const source = this.sources.find((s) => isSource(s, sourceName, type));
+            const kill = this.kills.find((k) => isKillOf(k, sourceName, type) && k.key === key);
             // With neither left (both reset or aged out), the key starts a kill again: loot is never dropped.
             if (source || kill) {
                 if (source) this.sources = [{ ...source, lastAt: now }, ...this.sources.filter((s) => s !== source)];
@@ -315,12 +338,12 @@ export class LootTrackerPlugin extends Plugin {
         }
         this.seenKeys.add(seenKey);
         if (this.seenKeys.size > MAX_SEEN_KEYS) this.seenKeys.delete(this.seenKeys.values().next().value as string);
-        const source = this.sources.find((s) => s.name === sourceName);
+        const source = this.sources.find((s) => isSource(s, sourceName, type));
         const updated = source
             ? { ...source, count: source.count + 1, lastAt: now }
-            : { name: sourceName, count: 1, lastAt: now, items: [] };
+            : { name: sourceName, type, count: 1, lastAt: now, items: [] };
         this.sources = [updated, ...this.sources.filter((s) => s !== source)].slice(0, MAX_SOURCES);
-        const kill: LootTrackerKill = { id: `${now.toString(36)}-${(this.killSerial++).toString(36)}-${key}`, key, sourceName, timestamp: now, items: [] };
+        const kill: LootTrackerKill = { id: `${now.toString(36)}-${(this.killSerial++).toString(36)}-${key}`, key, sourceName, type, timestamp: now, items: [] };
         this.kills = [kill, ...this.kills].slice(0, MAX_KILLS);
         return kill;
     }

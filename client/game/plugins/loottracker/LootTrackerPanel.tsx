@@ -203,11 +203,11 @@ function boxesFor(plugin: LootTrackerPlugin, state: LootTrackerState, grouped: b
         return [...state.sources]
             .sort((a, b) => b.lastAt - a.lastAt)
             .map((source) => ({
-                id: `source:${source.name}`,
+                id: `source:${source.type}:${source.name}`,
                 name: source.name,
                 subtitle: `× ${formatQuantity(source.count)}`,
                 items: source.items,
-                reset: () => plugin.resetSource(source.name),
+                reset: () => plugin.resetSource(source.name, source.type),
             }));
     }
     return [...state.kills]

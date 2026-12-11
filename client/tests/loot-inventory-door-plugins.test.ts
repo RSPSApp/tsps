@@ -13,7 +13,8 @@ import { existsSync } from "node:fs";
 import { LootTrackerPlugin } from "../game/plugins/loottracker/LootTrackerPlugin";
 import { LootTrackerPanel, createLootTrackerNavigationButton, formatQuantity, viewMemory } from "../game/plugins/loottracker/LootTrackerPanel";
 import { GameState } from "../runelite/api/GameState";
-import { GameStateChanged } from "../runelite/api/events";
+import { ChatMessage, GameStateChanged } from "../runelite/api/events";
+import { ChatMessageType } from "../runelite/api/ChatMessageType";
 import { Cs2Vm } from "../rs/cs2/Cs2Vm";
 import { Script } from "../rs/cs2/Script";
 import { InventorySetupsPlugin, InventorySetupsConfig } from "../game/plugins/inventorysetups/InventorySetupsPlugin";
@@ -279,6 +280,21 @@ async function main(): Promise<void> {
     assert.match(markup, /Total value: <span[^>]*>600<\/span>/);
     assert.equal(markup.includes("× "), false, "kills have no count");
     assert.match(markup, /grid-template-rows:1fr 1fr;padding:2px 0 2px 10px;line-height:1/, "two tight rows like RuneLite's GridLayout(2, 1)");
+    loot.clear();
+
+    // A pickpocket (its "You pick ..." line on the same tick as its 7192) is its own box, apart from kills of
+    // that NPC, as RuneLite's LootRecordType.PICKPOCKET; the next tick's 7192 is a kill again.
+    loot.onChatMessage(new ChatMessage(ChatMessageType.SPAM, "", "You pick the guard's pocket.", null));
+    fire(7192, [3010, 70, 995, 30]);
+    loot.onGameTick();
+    fire(7192, [3010, 71, 526, 1]);
+    assert.deepEqual(loot.getState().sources.map((source) => [source.name, source.type, source.count, source.items.map((item) => item.itemId)]),
+        [["Guard", "default", 1, [526]], ["Guard", "pickpocket", 1, [995]]]);
+    assert.deepEqual(loot.getState().kills.map((k) => [k.key, k.type]), [[71, "default"], [70, "pickpocket"]]);
+    viewMemory.grouped = true;
+    assert.equal((renderToStaticMarkup(React.createElement(LootTrackerPanel, { plugin: loot })).match(/class="rl-loot-box"/g) ?? []).length, 2, "two boxes");
+    loot.resetSource("Guard", "pickpocket");
+    assert.deepEqual(loot.getState().sources.map((source) => [source.name, source.type]), [["Guard", "default"]], "a reset keeps the kills' box");
     loot.clear();
 
     // A full local storage keeps the newest kills it can, and the panel still updates.

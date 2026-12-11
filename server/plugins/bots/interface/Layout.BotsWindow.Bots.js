@@ -4,7 +4,7 @@
 // "Language B" of the custom interface guide): bare stone inside the steelborder frame (CS2 227),
 // CS2 715 hairline wells, black bands at 200/220, riveted stone buttons (CS2 134: 297 + 913..920),
 // the Settings checkboxes (2849/2850), the star (3222) and the rev-242 fonts 494/495/496. It uses
-// the whole fixed viewport (512x334).
+// the expanded main modal (script 917 [-1, -3]): 700x444 when the client has room for it.
 //
 //   +--------------------------------------------------------------------------+
 //   | Bots                                                                   X |

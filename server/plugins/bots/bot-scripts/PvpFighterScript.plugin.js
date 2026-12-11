@@ -45,7 +45,6 @@ function assign(state, params) {
 
 const pvpFighter = {
   id: "pvp_fighter",
-  group: "combat",
   name: "PvP fighter",
   description:
     "Fights players in the Wilderness: seeks a target, then prays, eats, switches gear, specs, freezes and kites as its profile plays. " +

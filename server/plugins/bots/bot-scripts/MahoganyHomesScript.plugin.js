@@ -139,7 +139,6 @@ async function run(ctx) {
 
 const mahoganyHomes = {
   id: "mahogany_homes",
-  group: "minigames",
   name: "Mahogany Homes",
   members: true,
   description: "Takes Mahogany Homes contracts from Amy in Falador, gets the planks and steel bars, fixes and furnishes the client's home and collects the reward.",

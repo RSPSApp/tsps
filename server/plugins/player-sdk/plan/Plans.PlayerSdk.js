@@ -38,6 +38,8 @@ const MAX_ROWS = 12;
 const MAX_SAVED = 50;
 const MAX_COUNT = 100;
 const ID = /^[a-z][a-z0-9_-]{0,47}$/;
+/** What kind of thing a plan does, for listing it (a plan's own `category`; scripts have none). */
+const CATEGORIES = Object.freeze(["skilling", "combat", "quests", "minigames", "world", "tools"]);
 
 // Kept rows (`keep: true`) hold their count while the plan is deployed: a bot that dies or logs out
 // is replaced where the row logs its bots in. A `near: "wilderness-players"` row (kept) has no place
@@ -85,6 +87,8 @@ const state = {
   /** Automatic plans made but not deployed yet: not pruned until their deploy is over. */
   autoPending: new Set(),
   loaded: false,
+  /** () → [{ id, name, description, script }]: the host's scripts, each of which has a solo plan. */
+  solo: null,
 };
 
 const fail = (message) => {
@@ -208,8 +212,9 @@ function normalize(given, known = {}) {
     return !!name;
   };
   const trigger = normalizeTrigger(given.trigger, id, known);
+  if (given.category !== undefined && given.category !== null && !CATEGORIES.includes(given.category)) fail(`Plan ${id}: category must be one of ${CATEGORIES.join(", ")}`);
   return {
-    id, name, description: String(given.description ?? "").slice(0, 200), ...(variables ? { variables } : {}),
+    id, name, description: String(given.description ?? "").slice(0, 200), ...(given.category ? { category: given.category } : {}), ...(variables ? { variables } : {}),
     ...(given.auto === true ? { auto: true } : {}),
     ...(trigger ? { trigger } : {}),
     rows: rows.map((row, index) => {
@@ -278,10 +283,22 @@ function persist() {
 }
 
 /** Every plan with where it comes from and what runs of it now. */
+/** Hands over where the scripts are: every script has a plan of one bot of its own, `<script>_solo`. */
+function useSolo(provider) {
+  state.solo = provider;
+}
+
+/** A plan of exactly one bot (one row, a count of 1, not filled from where players are): the only kind that runs on a player. */
+const isSolo = (plan) => plan.rows.length === 1 && plan.rows[0].count === 1 && !plan.rows[0].near && !plan.rows[0].players;
+
 function list() {
   load();
   const all = new Map();
   for (const plan of defaults()) all.set(plan.id, { ...plan, source: "default" });
+  // Each script's solo plan: one bot on that script, there without being saved (saving one edits it).
+  for (const entry of state.solo?.() ?? []) {
+    if (!all.has(entry.id)) all.set(entry.id, { id: entry.id, name: entry.name, description: entry.description ?? "", rows: [{ script: entry.script, count: 1, params: {} }], category: "tools", source: "solo" });
+  }
   for (const plan of state.saved.values()) all.set(plan.id, { ...plan, source: all.has(plan.id) ? "edited" : "saved" });
   for (const id of state.removed) if (!state.saved.has(id)) all.delete(id);
   pruneAuto();
@@ -292,6 +309,7 @@ function list() {
     }));
     return {
       ...plan,
+      solo: isSolo(plan),
       // `deployed` is every running copy together (null when none runs); `instances` are the copies.
       deployed: instances.length
         ? { bots: instances.flatMap((entry) => entry.bots), players: instances.flatMap((entry) => entry.players), variables: { ...instances[0].variables }, instances: instances.map((entry) => entry.name) }
@@ -469,6 +487,10 @@ function onPlayers(id, players, variables = {}, given = null) {
   if (!names.length) fail("Name the players that take the plan's place");
   const rows = [];
   let taken = 0;
+  // Only a plan of one bot runs on a player: a plan with more bots has no such argument.
+  const bots = base.rows.map((entry) => substitute(entry, values)).reduce((sum, row) => sum + (row.near ? 2 : row.players ? row.players.length : row.count), 0);
+  if (bots !== 1) fail(`Plan ${base.name} runs ${bots > 1 ? "several bots" : "no bot"}: only a solo plan (one bot) runs on a player`);
+  if (names.length !== 1) fail(`Plan ${base.name} is solo: name exactly one player`);
   for (const row of base.rows.map((entry) => substitute(entry, values))) {
     if (row.near) fail(`Plan ${base.name} fills itself from where players are: deploy it as bots`);
     const wanted = row.players ? row.players.length : row.count;
@@ -680,7 +702,7 @@ function reset() {
 }
 
 module.exports = {
-  useShipped, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
+  useShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
   triggered,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,

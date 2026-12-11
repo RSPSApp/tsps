@@ -208,7 +208,6 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
   return {
     id, name, description, params, prepare, enter,
     activity: activity ?? id,
-    group: "minigames",
     style: "tick",
     pvpEngine: true,
     // A game has its waits (a waiting area, a countdown): never a stall.

@@ -99,7 +99,6 @@ async function run(ctx) {
 
 const quest = {
   id: "quest",
-  group: "quests",
   name: "Quest",
   description:
     "Plays one quest as a player does: buys what it needs at the Grand Exchange, talks to the people in order, " +

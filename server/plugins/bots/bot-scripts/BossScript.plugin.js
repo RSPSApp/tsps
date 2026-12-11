@@ -74,7 +74,6 @@ async function run(ctx) {
 
 const boss = {
   id: "boss",
-  group: "combat",
   name: "Boss",
   members: true,
   description:

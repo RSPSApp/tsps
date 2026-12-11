@@ -79,7 +79,6 @@ async function run(ctx) {
 
 const agility = {
   id: "agility",
-  group: "skilling",
   name: "Agility course",
   members: true,
   description: "Runs an Agility course lap after lap: the next obstacle in order, back to the start after a fall, marks of grace picked up.",

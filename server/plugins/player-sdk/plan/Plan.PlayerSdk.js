@@ -36,6 +36,8 @@ let host = null;
  */
 function useHost(given) {
   host = given;
+  Plans.useSolo(() => [...(given?.scripts?.().entries() ?? [])].filter(([, script]) => script.hidden !== true)
+    .map(([id, script]) => ({ id: `${id}_solo`, name: `${script.name ?? id} solo`, description: script.description ?? "", script: id })));
 }
 
 const need = () => host ?? fail("sdk.plan has no host: the BotScripts plugin is not loaded");
@@ -59,7 +61,7 @@ const askOf = (ask) => (ask === undefined || ask === null ? undefined : ask === 
 function updatedPlan(current, changes = {}) {
   const { deployed: _deployed, instances: _instances, source: _source, ...definition } = current;
   const plan = { ...definition };
-  for (const key of ["name", "description", "rows"]) if (changes[key] !== undefined) plan[key] = changes[key];
+  for (const key of ["name", "description", "rows", "category"]) if (changes[key] !== undefined) plan[key] = changes[key];
   if (changes.variables !== undefined) {
     const variables = { ...(plan.variables ?? {}) };
     for (const [name, spec] of Object.entries(changes.variables ?? {})) {
@@ -69,6 +71,7 @@ function updatedPlan(current, changes = {}) {
     if (Object.keys(variables).length) plan.variables = variables;
     else delete plan.variables;
   }
+  if (changes.category === null) delete plan.category;
   if (changes.trigger !== undefined) {
     if (changes.trigger === null) delete plan.trigger;
     else plan.trigger = changes.trigger;
@@ -239,6 +242,7 @@ function run({ script, params = {}, count, at, location, players: names, setup, 
   const where = at ?? location;
   const waits = trigger && trigger !== "now" ? String(trigger) : null;
   if (waits && names?.length) fail("A trigger fills with new bots: run on players now");
+  if (script && names?.length > 1) fail("A script runs on one player: run it once per player (a plan of several bots does not run on players)");
   if (!waits && !names?.length && !where) fail("Give a location { x, y, z }");
   runs += 1;
   const id = `run-${slug(script || "setup")}-${runs}`.slice(0, 48);
@@ -390,7 +394,7 @@ module.exports = {
   list, get, save, update, remove, preview, parameters, players, updatedPlan,
   deploy, stop, stopAll, run, scriptTriggers,
   triggers: () => Triggers.list(), defineTrigger: Triggers.defineTrigger, registerTrigger: Triggers.registerTrigger,
-  isTriggerSource: Triggers.isTriggerSource,
+  isTriggerSource: Triggers.isTriggerSource, CATEGORIES: Plans.CATEGORIES,
   expandSetup, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,
   QUESTION: Triggers.QUESTION, YES: Triggers.YES, NO: Triggers.NO,
 };

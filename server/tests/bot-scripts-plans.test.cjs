@@ -247,29 +247,38 @@ test("kept rows replace a bot that dies; near rows keep bots around Wilderness p
   assert.equal(Plans.list().find((plan) => plan.id === "keep-test").deployed.bots.length, 2, "the kept row stays full");
 });
 
-test("a plan on players: each player takes one bot's place and runs that row's script on itself", () => {
+test("a solo plan (one bot) runs on one player; a plan of several bots does not take the argument", () => {
   const api = setup();
   const runs = [];
   api.onCustomEvent("sdk:run-script", (event) => {
     runs.push(event);
     event.execution = { params: event.params, summary: () => ({ status: "running" }) };
   });
+  // Every script has a solo plan of its own, named <script>_solo.
+  const roamSolo = control("plans").find((plan) => plan.id === "roam_solo");
+  assert.equal(roamSolo.solo, true);
+  assert.deepEqual(roamSolo.rows.map((row) => [row.script, row.count]), [["roam", 1]]);
+  const deployed = control("plan-deploy", { id: "roam_solo", players: ["Ann"] });
+  assert.deepEqual(deployed.players, ["Ann"]);
+  assert.deepEqual(deployed.bots, []);
+  assert.deepEqual(runs.map((run) => [run.username, run.id]), [["Ann", "roam"]]);
+  assert.deepEqual(spawned, [], "no new bots are logged in");
+  assert.throws(() => control("plan-deploy", { id: "roam_solo", players: ["Ann", "Bob"] }), /solo: name exactly one player/);
+  control("plan-stop", { id: "roam_solo" });
+  // Several bots (two rows, or a count above 1) or a plan that fills itself have no such argument.
   control("plan-save", { plan: { id: "duo", name: "Duo", rows: [
     { script: "roam", count: 2, params: { radius: 5 } },
     { script: "skilling", count: 1, params: { routine: "oak_trees" } },
   ] } });
-  assert.throws(() => control("plan-players", { id: "duo", players: ["Ann", "Bob"] }), /needs 3\+ players, 2 named/);
-  assert.throws(() => control("plan-players", { id: "duo", players: [] }), /Name the players/);
-  assert.deepEqual(control("plan-players", { id: "duo", players: ["Ann", "Bob", "Cy"] }).map((row) => [row.script, row.players]), [["roam", ["Ann", "Bob"]], ["skilling", ["Cy"]]]);
-  const deployed = control("plan-deploy", { id: "duo", players: ["Ann", "Bob", "Cy"] });
-  assert.deepEqual(deployed.players, ["Ann", "Bob", "Cy"]);
-  assert.deepEqual(deployed.bots, []);
-  assert.deepEqual(runs.map((run) => [run.username, run.id]), [["Ann", "roam"], ["Bob", "roam"], ["Cy", "skilling"]]);
-  assert.deepEqual(spawned, [], "no new bots are logged in");
-  control("plan-stop", { id: "duo" });
-  // A plan that fills itself from where players are has no one to give to players.
+  assert.equal(control("plans").find((plan) => plan.id === "duo").solo, false);
+  assert.throws(() => control("plan-players", { id: "duo", players: ["Ann", "Bob", "Cy"] }), /only a solo plan/);
+  assert.throws(() => control("plan-deploy", { id: "duo", players: ["Ann"] }), /only a solo plan/);
   control("plan-save", { plan: { id: "hunt", name: "Hunt", rows: [{ script: "roam", count: 1, near: "wilderness-players" }] } });
-  assert.throws(() => control("plan-players", { id: "hunt", players: ["Ann"] }), /deploy it as bots/);
+  assert.throws(() => control("plan-players", { id: "hunt", players: ["Ann"] }), /only a solo plan/);
+  assert.equal(control("plans").find((plan) => plan.id === "hunt").solo, false);
+  // A script on several players is one solo plan per player (the script runs on each one, one brain each).
+  assert.equal(control("script-run", { script: "roam", players: ["Ann", "Bob"] }).players.length, 2, "several names: one solo run each");
+  assert.equal(control("play-many", { players: ["Ann", "Bob"], script: "roam" }).played.length, 2);
 });
 
 test("the default minigame plans name real scripts and parameters, with the bot count as a variable", () => {
@@ -384,8 +393,10 @@ test("the agent MCP's bot_plan does everything with plans: save, get, update, pr
   assert.ok(still.variables.n && still.variables.m, "variables merge");
   const removedVar = await plan({ op: "update", id: "lms-crew", changes: { variables: { m: null } } });
   assert.equal(removedVar.variables.m, undefined, "a variable set to null is removed");
-  const onPlayers = await plan({ op: "preview", id: "lms-crew", players: ["Ann", "Bob", "Cy"] });
-  assert.deepEqual(onPlayers.rows[0].players, ["Ann", "Bob", "Cy"], "preview on named players, one per bot");
+  await assert.rejects(plan({ op: "preview", id: "lms-crew", players: ["Ann"] }), /only a solo plan/, "a plan of several bots has no run-on-a-player argument");
+  const solo = (await plan({ op: "get", id: "skilling_solo" }));
+  assert.equal(solo.solo, true, "every script has a solo plan of its own");
+  assert.equal((await plan({ op: "preview", id: "skilling_solo", players: ["Ann"] })).rows[0].players[0], "Ann");
   assert.equal((await plan({ op: "stop", id: "lms-crew" })).instances[0], "lms-crew_1");
   assert.equal((await plan({ op: "deploy", id: "lms-crew", trigger: "now", location: { x: 3141, y: 3635, z: 0 } })).waiting, undefined);
   assert.deepEqual((await plan({ op: "stop_all" })).instances, ["lms-crew_1"]);
@@ -604,4 +615,24 @@ test("the .env runs plans by id with their default variables: BOT_PLANS_RUN, id:
   for (const { id, now } of Bots.startupPlans({ BOT_PLANS_RUN: "castle-wars,castle-wars,soul-wars" }).run) control("plan-deploy", { id, source: "startup", ...(now ? { trigger: "now" } : {}) });
   assert.deepEqual(Plans.triggered().map((entry) => entry.name), ["castle-wars_1", "castle-wars_2", "soul-wars_1"]);
   assert.throws(() => control("plan-deploy", { id: "nope", source: "startup" }), /No plan 'nope'/);
+});
+
+test("only plans have categories; every shipped plan has one; a script's solo plan is named <script>_solo", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, "../plugins/bots/plans/data/plans.json"), "utf8")).plans;
+  for (const plan of shipped) assert.ok(Plans.CATEGORIES.includes(plan.category), `${plan.id} has a category`);
+  const solos = shipped.filter((plan) => plan.id.endsWith("_solo"));
+  assert.ok(solos.length >= 20);
+  for (const plan of solos) {
+    assert.equal(plan.rows.length, 1);
+    assert.equal(plan.rows[0].count, 1);
+    assert.equal(plan.id, `${plan.rows[0].script}_solo`, "named after its script");
+  }
+  // A script file declares no `group`: the category is the plan's.
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
+  for (const file of walk(path.join(__dirname, "../plugins/bots/bot-scripts")).filter((name) => name.endsWith(".js"))) {
+    assert.ok(!/^\s*group: "/m.test(fs.readFileSync(file, "utf8")), `${path.basename(file)} has no group`);
+  }
+  assert.throws(() => Plans.normalize({ id: "x", rows: [{ script: "roam", count: 1 }], category: "nonsense" }), /category must be one of/);
 });

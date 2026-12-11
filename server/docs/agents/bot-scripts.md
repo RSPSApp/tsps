@@ -9,13 +9,14 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 
 | Word | What it is | Where |
 | --- | --- | --- |
-| **Bot script** | One file that says what a player does (`defineBotScript` fields: `run`, `tasks` or `tick`, `params`, `group`, `hidden`; no `setup`: see below) | `plugins/bots/bot-scripts/<Name>Script.plugin.js` |
+| **Bot script** | One file that says what a player does (`defineBotScript` fields: `run`, `tasks` or `tick`, `params`, `hidden`; no `group` and no `setup`: see below) | `plugins/bots/bot-scripts/<Name>Script.plugin.js` |
 | **Bots** | The plugin that hosts them: logs bots in, runs their scripts, plans, `::bots`, the MCP's bot tools | `plugins/bots` |
 | **Player SDK** | The only API a script may use. Three groups, below | `plugins/player-sdk`, reference in `plugins/player-sdk/API.md` |
 | `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
 | `actions.*` | Whole actions built on `sdk.*`: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }` | `PlayerActions.PlayerSdk.js` |
 | `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot scripts and code the agent MCP runs (`execute_code`, `run_script`), not a client or a sandbox; its one account change is `sdk.server.setup(handle, accountSetup)` (tools via `ensure`, bait back via `remove`, `boosts`, `teleport`, a PvP `kit`), the shared account actions in `plugins/accounts/setup/Actions.AccountSetup.js` | `Server.PlayerSdk.js` |
-| **Plan** | A named set of deployments that start and stop together; every deployment is one (`sdk.plan`) | `player-sdk/plan/`, data in `bots/plans/` |
+| **Plan** | A named set of deployments that start and stop together; every deployment is one (`sdk.plan`). The only thing with a `category` (skilling, combat, quests, minigames, world, tools) | `player-sdk/plan/`, data in `bots/plans/` |
+| **Solo plan** | A plan of exactly one bot, named `<script>_solo` (`woodcutting_solo`, "Woodcutting solo"); every script has one. It alone has the `Run on` argument (a new bot, you, or one player). Never call it "a script" | `plans.json`, or made from the script when a plan is missing |
 | **Bot** | A player nobody is logged in as, running a bot script | |
 
 ## Creating a new bot: the checklist
@@ -90,8 +91,7 @@ scripts/agents/mcp run_script '{"player":"t1","script":"use_object","params":{"t
 scripts/agents/mcp bot_script '{"op":"run","script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
 ```
 
-Or open `::bots`, find it in the Bot scripts tab (search, or its section), set the parameters and run it on
-yourself or on new bots. Copy a small
+Add its plan to `plans.json`: `{ "id": "use_object_solo", "name": "Use object solo", "category": "tools", "rows": [{ "script": "use_object", "count": 1, "params": {} }] }` (a test checks the shape; without it the script still gets a solo plan, in no category). Or open `::bots`, find `Use object solo` in Bot plans (search, or its category), set the parameters, choose *Run on* (a new bot, you, or a player) and Run. Copy a small
 existing script (`GatherScript`, `WalkToScript`, `BankItemsScript`) rather than starting empty.
 
 Other fields: `members: true` for members-only content, `hidden: true` for a helper that other

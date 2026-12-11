@@ -143,7 +143,6 @@ async function run(ctx) {
 
 const pyramidPlunder = {
   id: "pyramid_plunder",
-  group: "minigames",
   name: "Pyramid Plunder",
   members: true,
   description:

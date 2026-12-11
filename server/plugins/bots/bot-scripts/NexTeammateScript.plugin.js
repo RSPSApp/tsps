@@ -78,7 +78,6 @@ async function run(ctx) {
 
 const nexTeammate = {
   id: "nex_teammate",
-  group: "combat",
   name: "Nex teammate",
   members: true,
   description: "Waits for its player in the Ancient Prison, follows them into Nex's chamber and fights her: phase prayers, the called mage first, brews and restores.",

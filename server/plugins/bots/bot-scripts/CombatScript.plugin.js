@@ -275,7 +275,6 @@ const tasks = [
 
 const trainCombat = {
   id: "train_combat",
-  group: "combat",
   name: "Train combat",
   description:
     "Fights monsters that suit the bot's level (or one named monster), eats when hurt, rests with no food, buries bones, " +

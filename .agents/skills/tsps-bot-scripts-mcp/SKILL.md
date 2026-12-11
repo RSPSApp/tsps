@@ -49,7 +49,9 @@ Restart the server after every change to a script file or to `plugins/player-sdk
 5. `bot_script { op: "run", script, params, count: 1, location, setup? }`, watch `list_bots { filter }`.
    Every run is a plan's: it makes an automatic plan (in `list_bot_plans`; `bot_plan { op: "stop" }` ends it).
    Change a running bot with `set_bot_params`, `set_bot_routine`, `bot_script { op: "run", players, setup }`;
-   `hold_bot` / `release_bot` pause and resume. Online players (yours too): `bot_script { op: "run", players }`.
+   `hold_bot` / `release_bot` pause and resume. Online players (yours too): `bot_script { op: "run", players }` (one solo run each). Every script has a solo plan
+   `<script>_solo` (a plan of one bot): `bot_plan { op: "deploy", id: "roam_solo", players: ["you"] }` runs it on one player;
+   a plan of several bots refuses `players`. Only plans have a `category`; never call a plan a script.
    Make one script wait for a trigger: `bot_script { op: "run", script, trigger, ask? }` (`op: "triggers"` lists them).
 6. Plans: `bot_plan { op: "save", plan }` (1-12 rows, `$variables`), `bot_plan { op: "preview", id,
    location, variables }` to see what it would log in, then `deploy` (a run: a copy `<id>_1`; several run side by side); `stop` logs a run's bots out (`stop_all`: every run);

@@ -35,6 +35,7 @@ function fake() {
     "plan-delete": (event) => { state.plans = state.plans.filter((plan) => plan.id !== event.id); return { removed: event.id }; },
     "plan-deploy": (event) => ({ plan: event.id, bots: ["p1", "p2"], players: [], problems: [] }),
     "plan-stop": (event) => ({ plan: event.id, removed: ["p1", "p2"] }),
+    "plan-categories": () => ["skilling", "world"],
     triggers: () => [{ id: "crowd-waits", name: "A player waits", description: "", question: "Bots?" }],
     "plan-stop-all": () => { state.plans.forEach((plan) => { plan.instances = []; }); return { instances: ["mine_1", "mine_2"], removed: ["p1"], stopped: [] }; },
     "plan-parameters": (event) => [{ row: 0, script: "roam", count: 3, params: [{ key: "radius", label: "Radius", value: 6, variable: null, set: false }] }].map((row) => ({ ...row, id: event.id })),

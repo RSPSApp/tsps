@@ -77,7 +77,6 @@ async function run(ctx) {
 
 const farming = {
   id: "farming",
-  group: "skilling",
   name: "Farming patches",
   members: true,
   description: "Tends the allotments or herb patch at a farming spot: rakes, plants, harvests and clears them as they need it, notes the crop at the tool leprechaun.",

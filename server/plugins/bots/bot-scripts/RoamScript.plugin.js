@@ -6,7 +6,6 @@
 
 const roam = {
   id: "roam",
-  group: "world",
   name: "Roam a place",
   description: "Hangs around a place: walks to a tile near it now and then, pausing between walks. With no area, where it stands.",
   style: "tick",

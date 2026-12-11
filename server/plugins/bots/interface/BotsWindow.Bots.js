@@ -1,27 +1,24 @@
 "use strict";
 
-// ::bots: the bots window (layout: Layout.BotsWindow.Bots.js). Three tabs: two searchable lists in
-// sections (your favourites first, then kinds) with an inspector on the right, and Running:
+// ::bots: the bots window (layout: Layout.BotsWindow.Bots.js). Two tabs: Bot plans, a searchable list in
+// sections (your favourites first, then kinds) with an inspector on the right, and Running.
 //
-//   Bot scripts   every bot script. Pick one, set who runs it (new bots where you stand and how many,
-//                 you, or another player by name) and its parameters, then Run (an automatic plan,
-//                 sdk.plan.run: it shows in Running while it lasts), Stop (every bot of that script
-//                 and your own run), Star (to the top of the list), To plan (save the script, count and
-//                 parameters as a plan of your own). New bots can wait for a Trigger instead of logging
-//                 in at once: the run then waits and its bots come when the trigger fires (Ask first
-//                 asks the waiting player).
 //   Bot plans     every plan (sdk.plan): minigames, the Living World, each script's default setup, your
-//                 own. Set a plan's variables and, under them, each row: its count and every parameter
-//                 of its script (a "$variable" one edits that variable), who runs it (new bots, you,
-//                 players by name) and its Trigger (the plan's own by default; Now logs the bots in
-//                 at once), then Run: a copy of the plan (castle-wars_1) starts, waiting for its trigger
-//                 or running. Run again for another copy. Stop stops every copy of the plan. Star,
-//                 Save (what you changed into the plan), Save as (a copy, or a new plan from the bots in
-//                 the game), Rename, Delete.
+//                 own, and one solo plan per script (woodcutting_solo: one bot on that script). Set a
+//                 plan's variables and, under them, each row: its count and every parameter of its
+//                 script (a "$variable" one edits that variable). A plan of exactly one bot, a solo plan,
+//                 also has Run on: new bots where you stand, you, or another player by name; a plan of
+//                 several bots has no such argument and always logs new bots in. Then its Trigger (the
+//                 plan's own by default; Now logs the bots in at once) and Run: a copy of the plan
+//                 (castle-wars_1) starts, waiting for its trigger or running. Run again for another copy.
+//                 Stop stops every copy of the plan. Star, Save (what you changed into the plan), Save as
+//                 (a copy, or a new plan from the bots in the game), Rename, Delete. "+ Add a script row"
+//                 adds a row to the plan you edit; the first row of the list, "+ New plan", starts a plan
+//                 from a script or from the bots in the game.
 //   Running       every copy that runs, waiting ones too (a plan with a trigger runs, with no bots, until
 //                 the trigger fires): Stop one, or Stop all (press twice).
 //
-// Favourites are the player's own (a saved player attribute, no file). Search narrows both lists (name, id, description) as you type in the box (the client's search socket). The window only asks the bots plugin's control
+// Favourites are the player's own (a saved player attribute, no file). Search narrows the list (name, id, description) as you type in the box (the client's search socket). The window only asks the bots plugin's control
 // surface (Control.Bots actions); everything it shows is text or a pre-built variant shown or
 // hidden. Each player's state lives in a WeakMap, every click is checked against the open window, and
 // a typed answer is only taken for the prompt that asked it.
@@ -34,7 +31,6 @@ const { GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, COMPONENT: K, TAB, TABS, ROW, FI
 
 const INTERFACE = L.buildInterface();
 const sessions = new WeakMap();
-const MAX_NEW_BOTS = 50;
 const MODAL_BACKGROUND_SCRIPT = 917;
 const EXPANDED_MODAL = -3;
 const BUTTONS_SLOTS = Object.freeze(L.BUTTONS.map((_, slot) => slot));
@@ -68,8 +64,7 @@ const GROUPS = [
   ["minigames", "MINIGAMES"], ["world", "WORLD LIFE"], ["tools", "TOOLS"],
 ];
 
-/** A script's kind: its own `group`, else minigames for minigame scripts, else tools. */
-const groupOf = (script) => (GROUPS.some(([id]) => id === script.group) ? script.group : script.minigame ? "minigames" : "tools");
+const CATEGORY_TITLE = new Map(GROUPS);
 
 /** Whether every word of `query` is in one of `parts` (an empty query matches everything). */
 function matches(query, ...parts) {
@@ -89,48 +84,27 @@ function sectioned(sections) {
   return rows;
 }
 
-/** The scripts in sections: FAVOURITES first, then each kind; `running` counts bots per script id. */
-function scriptRows({ scripts, favourites = new Set(), running = new Map(), query = "" }) {
-  const own = scripts.filter((script) => matches(query, script.name, script.id, script.description, script.group))
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((script) => ({
-      key: script.id, label: script.name, script, star: favourites.has(script.id),
-      detail: running.get(script.id) ? `${running.get(script.id)} running` : "",
-    }));
-  return sectioned([
-    ["FAVOURITES", own.filter((row) => row.star)],
-    ...GROUPS.map(([id, title]) => [title, own.filter((row) => !row.star && groupOf(row.script) === id)]),
-  ]);
-}
-
 /**
  * The plans in sections: FAVOURITES, MINIGAMES, LIVING WORLD, SCRIPT DEFAULTS, MY PLANS, the rest. A plan is
  * a template: it can be run again and again, each run a copy of its own (see runningRows).
  */
 function planRows({ plans, favourites = new Set(), query = "" }) {
-  const found = plans.filter((plan) => matches(query, plan.name, plan.id, plan.description));
+  const found = plans.filter((plan) => matches(query, plan.name, plan.id, plan.description, plan.category));
   // A single script's automatic plan is its one run: it shows under Running only.
   const own = found.filter((plan) => !plan.auto).map((plan) => {
     const count = plan.rows.reduce((sum, entry) => sum + (typeof entry.count === "number" ? entry.count : entry.players?.length ?? 0), 0);
     const copies = plan.instances?.length ?? 0;
     return { key: plan.id, label: plan.name, plan, star: favourites.has(plan.id), detail: copies ? `${copies} running` : plan.trigger ? "trigger" : `${count} bots` };
   });
+  // Only plans have categories (skilling, combat, ...); a plan with none is MY PLANS when saved, else OTHER.
   const rest = own.filter((row) => !row.star);
-  const kinds = [
-    ["MINIGAMES", (row) => !!row.plan.trigger],
-    ["LIVING WORLD", (row) => row.key.startsWith("living")],
-    ["SCRIPT DEFAULTS", (row) => row.key.startsWith("default-")],
-    ["MY PLANS", (row) => row.plan.source === "saved"],
-  ];
-  const sections = [["FAVOURITES", own.filter((row) => row.star)]];
-  const placed = new Set();
-  for (const [title, test] of kinds) {
-    const items = rest.filter((row) => !placed.has(row.key) && test(row));
-    items.forEach((row) => placed.add(row.key));
-    sections.push([title, items]);
-  }
-  sections.push(["PLANS", rest.filter((row) => !placed.has(row.key))]);
-  return sectioned(sections);
+  const placed = (row) => (CATEGORY_TITLE.has(row.plan.category) ? row.plan.category : row.plan.source === "saved" ? "mine" : "other");
+  return sectioned([
+    ["FAVOURITES", own.filter((row) => row.star)],
+    ...GROUPS.map(([id, title]) => [title, rest.filter((row) => placed(row) === id)]),
+    ["MY PLANS", rest.filter((row) => placed(row) === "mine")],
+    ["OTHER", rest.filter((row) => placed(row) === "other")],
+  ]);
 }
 
 /** Every run of every plan (castle-wars_1, a script's automatic plan...), the ones waiting for a trigger first. */
@@ -157,9 +131,6 @@ function makeHandlers(ctx) {
   };
   const selectedRow = (state) => state.rows.find((entry) => entry.key === state.selected[state.tab]) ?? null;
 
-  const scriptOf = (id) => control("scripts").find((script) => script.id === id) ?? null;
-  const scriptTriggers = (script) => control("script-triggers", { script });
-  const defaultAsk = (script, trigger) => scriptTriggers(script).find((entry) => entry.id === trigger)?.ask === true;
   const triggerIds = () => control("triggers").map((entry) => entry.id);
   /** The trigger a plan run uses: the draft's choice, else the plan's own, else none (now): { id | null, ask }. */
   function triggerOf(draft, plan) {
@@ -168,12 +139,16 @@ function makeHandlers(ctx) {
     return { id, ask: draft.ask ?? (plan.trigger?.id === id && plan.trigger.ask === true) };
   }
 
-  /** A plan's rows with the row counts and script parameters changed in the draft, or null when none is. */
+  /** The plan's category: the draft's choice (null for none), else its own. */
+  const categoryOf = (draft, plan) => (draft.category !== undefined ? draft.category : plan.category ?? null);
+
+  /** A plan's rows (and the script rows added in the draft) with the row counts and script parameters changed in the draft, or null when none is. */
   function rowsOf(plan, draft) {
     const counts = draft.rowCounts ?? {};
     const params = draft.rowParams ?? {};
-    if (!Object.keys(counts).length && !Object.keys(params).length) return null;
-    return plan.rows.map((row, index) => {
+    const added = draft.added ?? [];
+    if (!Object.keys(counts).length && !Object.keys(params).length && !added.length) return null;
+    return [...plan.rows, ...added].map((row, index) => {
       const { deployed: _d, ...clean } = row;
       return { ...clean, ...(counts[index] !== undefined ? { count: counts[index] } : {}), params: { ...(row.params ?? {}), ...(params[index] ?? {}) } };
     });
@@ -187,7 +162,7 @@ function makeHandlers(ctx) {
     return n;
   };
 
-  const subjectOf = (state, row) => (state.tab === TAB.PLANS ? { id: `plan:${row.key}` } : row.script);
+  const subjectOf = (state, row) => ({ id: `plan:${row.key}` });
 
   function draftOf(state, subject) {
     let draft = state.drafts.get(subject.id);
@@ -198,42 +173,11 @@ function makeHandlers(ctx) {
     return draft;
   }
 
-  /** The running bots of each script id, for the list's "N running". */
-  function runningScripts() {
-    const counts = new Map();
-    for (const bot of control("list")) counts.set(bot.script.id, (counts.get(bot.script.id) ?? 0) + 1);
-    return counts;
-  }
-
   // ---------------------------------------------------------------------------------------
   // Pages: each builds the list rows, the selected row's fields and the footer.
   // ---------------------------------------------------------------------------------------
 
   const pages = {
-    [TAB.SCRIPTS]: {
-      head: "Bot scripts",
-      rows: (player, state) => scriptRows({ scripts: control("scripts"), favourites: favourites.of(player, "scripts"), running: runningScripts(), query: state.search[TAB.SCRIPTS] }),
-      inspect(state, row) {
-        if (!row) return { title: "No script selected", subtitle: "Pick a script on the left to set it up and deploy it", fields: [] };
-        const draft = draftOf(state, row.script);
-        const fields = [{ kind: "target", label: "Run on", value: TARGETS[draft.target] }];
-        if (draft.target === 0) fields.push({ kind: "count", label: "How many", value: draft.count });
-        if (draft.target === 2) fields.push({ kind: "player", label: "Player", value: draft.player || "(type a name)" });
-        for (const [key, spec] of Object.entries(row.script.params ?? {})) {
-          fields.push({ kind: "param", key, spec, label: spec.label ?? key, value: draft.params[key] ?? spec.default });
-        }
-        // New bots can wait for a trigger instead of logging in at once.
-        if (draft.target === 0) {
-          fields.push({ kind: "strigger", label: "Trigger", value: draft.trigger ?? "Now" });
-          if (draft.trigger) fields.push({ kind: "sask", label: "Ask first", value: (draft.ask ?? defaultAsk(row.script.id, draft.trigger)) ? "Yes" : "No" });
-        }
-        return { title: row.script.name, subtitle: row.script.description, fields };
-      },
-      buttons(state, row) {
-        if (!row) return [null, null, null, null, null, null, null];
-        return [0, 0, row.star ? 1 : 0, 0, null, null, null];
-      },
-    },
     [TAB.PLANS]: {
       head: "Bot plans",
       rows(player, state) {
@@ -241,31 +185,24 @@ function makeHandlers(ctx) {
         return [{ key: "#new", label: "+ New plan", detail: "", fresh: true }, ...rows];
       },
       inspect(state, row, player) {
-        if (!row) return { title: "No plan selected", subtitle: "Pick a plan on the left, or the first row to save the bots in the game", fields: [] };
+        if (!row) return { title: "No plan selected", subtitle: "Pick a plan on the left, or the first row to start a new one", fields: [] };
         if (row.fresh) {
           const bots = control("list").length;
-          return { title: "New plan", subtitle: bots ? `Save as makes a plan of the ${bots} bots in the game now (one row per script and place)` : "No bots in the game to save yet", fields: [] };
+          return {
+            title: "New plan",
+            subtitle: `Start from a script (one row, one bot: add more rows after)${bots ? `, or Save as makes a plan of the ${bots} bots in the game now (one row per script and place)` : ""}`,
+            fields: [{ kind: "newscript", label: "Start from a script", value: "Click to pick" }],
+          };
         }
         const draft = draftOf(state, { id: `plan:${row.plan.id}` });
         const variables = Object.entries(row.plan.variables ?? {}).map(([key, spec]) => ({ kind: "param", key, spec, label: spec.label ?? key, value: draft.params[key] ?? spec.default }));
-        // What a run would log in, with the variables and row changes as set here: nothing starts until Run.
-        const onPlayers = draft.target !== 0;
-        const names = draft.target === 1 ? [me(player)] : draft.player.split(",").map((name) => name.trim()).filter(Boolean);
-        const chosen = onPlayers ? { id: null, ask: false } : triggerOf(draft, row.plan);
         const changed = rowsOf(row.plan, draft);
-        let preview;
-        try {
-          preview = control("plan-preview", {
-            id: row.plan.id, location: here(player), variables: draft.params, rows: changed ?? undefined, players: onPlayers ? names : undefined,
-            trigger: chosen.id ?? "now", ask: chosen.ask,
-          });
-        } catch (error) {
-          preview = { rows: [], bots: 0, players: 0, problems: [error.message] };
-        }
         // Each row: its script and count (or players), then every parameter its script takes, as the plan sets it.
+        let entries = [];
         let rows = [];
         try {
-          rows = control("plan-parameters", { id: row.plan.id, variables: draft.params, rows: changed ?? undefined }).flatMap((entry) => [
+          entries = control("plan-parameters", { id: row.plan.id, variables: draft.params, rows: changed ?? undefined });
+          rows = entries.flatMap((entry) => [
             {
               kind: "rowcount", row: entry.row, label: `${entry.row + 1}. ${entry.name}`,
               value: entry.players ? `${entry.players.length} players` : entry.countVariable ? `${entry.count} (${entry.countVariable})` : `${entry.count} bots`,
@@ -280,14 +217,31 @@ function makeHandlers(ctx) {
         } catch (error) {
           rows = [{ kind: "info", label: "Rows", value: error.message }];
         }
-        const where = [{ kind: "target", label: "Run on", value: TARGETS[draft.target] }];
-        if (draft.target === 2) where.push({ kind: "player", label: "Players", value: draft.player || "(names, comma apart)" });
+        rows.push({ kind: "addrow", label: "+ Add a script row", value: "Click" });
+        // Only a plan of exactly one bot (a solo plan) runs on a player: any other always logs new bots in.
+        const solo = entries.length === 1 && entries[0].count === 1 && !entries[0].players;
+        if (!solo) draft.target = 0;
+        const onPlayers = draft.target !== 0;
+        const names = draft.target === 1 ? [me(player)] : draft.player.split(",").map((name) => name.trim()).filter(Boolean).slice(0, 1);
+        const chosen = onPlayers ? { id: null, ask: false } : triggerOf(draft, row.plan);
+        let preview;
+        try {
+          preview = control("plan-preview", {
+            id: row.plan.id, location: here(player), variables: draft.params, rows: changed ?? undefined, players: onPlayers ? names : undefined,
+            trigger: chosen.id ?? "now", ask: chosen.ask,
+          });
+        } catch (error) {
+          preview = { rows: [], bots: 0, players: 0, problems: [error.message] };
+        }
+        const where = solo ? [{ kind: "target", label: "Run on", value: TARGETS[draft.target] }] : [];
+        if (solo && draft.target === 2) where.push({ kind: "player", label: "Player", value: draft.player || "(a player's name)" });
         // The trigger is an argument of the run: the plan's own by default, Now for none (players never wait).
         const trigger = onPlayers ? [] : [
           { kind: "trigger", label: "Trigger", value: chosen.id ?? "Now" },
           ...(chosen.id ? [{ kind: "ask", label: "Ask first", value: chosen.ask ? "Yes" : "No" }] : []),
         ];
-        const fields = [...where, ...trigger, ...variables, ...rows];
+        const category = { kind: "category", label: "Category", value: CATEGORY_TITLE.get(categoryOf(draft, row.plan)) ?? "None" };
+        const fields = [...where, ...trigger, category, ...variables, ...rows];
         const total = preview.players ? `${preview.bots} bots + ${preview.players} players` : `${preview.bots} bots`;
         const copies = row.plan.instances?.length ?? 0;
         const action = chosen.id ? `Run starts ${row.plan.id}_${nextCopy(row.plan)}, waiting for ${chosen.id}${chosen.ask ? " (asks first)" : ""}: up to ${total} then` : `Run logs in ${total} as ${row.plan.id}_${nextCopy(row.plan)}`;
@@ -298,7 +252,9 @@ function makeHandlers(ctx) {
       buttons(state, row) {
         if (!row) return [null, null, null, null, null, null, null];
         if (row.fresh) return [null, null, null, null, 0, null, null];
-        return [0, row.plan.instances?.length ? 0 : null, row.star ? 1 : 0, 0, 0, 0, 0];
+        // A solo plan nobody saved yet has no name or deletion of its own to change (Save keeps your edits).
+        const fixed = row.plan.source === "solo";
+        return [0, row.plan.instances?.length ? 0 : null, row.star ? 1 : 0, 0, 0, fixed ? null : 0, fixed ? null : 0];
       },
     },
     [TAB.RUNNING]: {
@@ -403,7 +359,7 @@ function makeHandlers(ctx) {
     send(player, K.STATUS, fit(FONT.BODY, `${more}${state.status ?? ""}`, L.STATUS.width));
   }
 
-  function open(player, tab = TAB.SCRIPTS) {
+  function open(player, tab = TAB.PLANS) {
     const state = sessions.get(player) ?? {
       tab, selected: {}, drafts: new Map(), search: {}, rows: [], fields: [], prompt: null, confirm: null, status: "",
     };
@@ -521,6 +477,16 @@ function makeHandlers(ctx) {
     else draft.params[key] = value;
   }
 
+  /** A script by id or by name (as typed). */
+  function findScript(text) {
+    const wanted = String(text ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    const scripts = control("scripts");
+    const found = scripts.find((script) => script.id === wanted) ?? scripts.find((script) => script.name.toLowerCase().replace(/[\s-]+/g, "_") === wanted)
+      ?? scripts.filter((script) => script.id.includes(wanted))[0];
+    if (!wanted || !found) throw new Error(`No script '${text}'`);
+    return found;
+  }
+
   function clickField({ player, buttonId, opId, option }) {
     const state = sessionOf(player);
     if (!state) return false;
@@ -554,17 +520,6 @@ function makeHandlers(ctx) {
           draft.target = reset ? 0 : (draft.target + 1) % TARGETS.length;
           break;
         }
-        case "count":
-          if (reset) draftOf(state, row.script).count = 1;
-          else {
-            ask(player, state, `How many bots (1-${MAX_NEW_BOTS}):`, (answer) => {
-              const count = Number(answer);
-              if (!Number.isInteger(count) || count < 1 || count > MAX_NEW_BOTS) throw new Error(`Enter a whole number from 1 to ${MAX_NEW_BOTS}`);
-              Object.assign(draftOf(state, row.script), { count, countSet: true });
-            });
-            return true;
-          }
-          break;
         case "rowcount": {
           if (field.fixed) break;
           if (field.variable) {
@@ -573,7 +528,13 @@ function makeHandlers(ctx) {
           }
           const draft = draftOf(state, subjectOf(state, row));
           if (reset) {
-            if (draft.rowCounts) delete draft.rowCounts[field.row];
+            // Reset takes an added script row away again; a plan's own row goes back to its count.
+            const added = field.row - row.plan.rows.length;
+            if (added >= 0) {
+              draft.added.splice(added, 1);
+              draft.rowCounts = {};
+              draft.rowParams = {};
+            } else if (draft.rowCounts) delete draft.rowCounts[field.row];
             break;
           }
           ask(player, state, `How many for row ${field.row + 1} (0-100):`, (answer) => {
@@ -582,20 +543,6 @@ function makeHandlers(ctx) {
             (draft.rowCounts ??= {})[field.row] = count;
           });
           return true;
-        }
-        case "strigger": {
-          const draft = draftOf(state, row.script);
-          const ids = [null, ...scriptTriggers(row.script.id).map((entry) => entry.id)];
-          draft.trigger = reset ? null : ids[(ids.indexOf(draft.trigger ?? null) + 1) % ids.length];
-          draft.ask = undefined;
-          state.status = draft.trigger ? `Trigger: ${draft.trigger}. Run waits for it, then logs ${row.script.id} bots in` : "No trigger: Run logs the bots in at once";
-          break;
-        }
-        case "sask": {
-          const draft = draftOf(state, row.script);
-          const now = draft.ask ?? defaultAsk(row.script.id, draft.trigger);
-          draft.ask = reset ? undefined : !now;
-          break;
         }
         case "trigger": {
           // The plan's own trigger by default, then Now (none) and every other trigger.
@@ -613,7 +560,33 @@ function makeHandlers(ctx) {
           break;
         }
         case "player":
-          ask(player, state, state.tab === TAB.PLANS ? "Player names (comma apart):" : "Player name:", (answer) => { draftOf(state, subjectOf(state, row)).player = answer; });
+          ask(player, state, "Player name:", (answer) => { draftOf(state, subjectOf(state, row)).player = answer.split(",")[0].trim(); });
+          return true;
+        case "category": {
+          const draft = draftOf(state, subjectOf(state, row));
+          const ids = [null, ...GROUPS.map(([id]) => id)];
+          const now = categoryOf(draft, row.plan);
+          draft.category = reset ? undefined : ids[(ids.indexOf(now) + 1) % ids.length];
+          state.status = "Category: Save keeps it in the plan";
+          break;
+        }
+        case "addrow":
+          ask(player, state, "Script to add (id or name):", (answer) => {
+            const script = findScript(answer);
+            (draftOf(state, subjectOf(state, row)).added ??= []).push({ script: script.id, count: 1, params: {} });
+            state.status = `Added a row: ${script.name}`;
+          });
+          return true;
+        case "newscript":
+          ask(player, state, "Script to start from (id or name):", (answer) => {
+            const script = findScript(answer);
+            ask(player, state, `Name for the plan of ${script.name}:`, (name) => {
+              const plan = { id: freshPlanId(name), name: String(name).slice(0, 48), description: `${script.name}, one bot`, rows: [{ script: script.id, count: 1, params: {} }] };
+              control("plan-save", { plan });
+              state.selected[TAB.PLANS] = plan.id;
+              state.status = `Saved ${plan.name}: add rows or Run it`;
+            });
+          });
           return true;
         default:
           break;
@@ -642,7 +615,7 @@ function makeHandlers(ctx) {
     const row = selectedRow(state);
     state.prompt = null;
     try {
-      state.status = [pressScript, pressPlan, pressRunning][state.tab](player, state, slot, variant, row) ?? state.status;
+      state.status = [pressPlan, pressRunning][state.tab](player, state, slot, variant, row) ?? state.status;
     } catch (error) {
       state.status = error.message;
     }
@@ -668,6 +641,7 @@ function makeHandlers(ctx) {
     return {
       ...definition, id: freshPlanId(name), name: String(name).slice(0, 48), rows: (changed ?? plan.rows).map(({ deployed: _row, ...entry }) => entry),
       ...(variables ? { variables } : {}),
+      ...(categoryOf(draft, plan) ? { category: categoryOf(draft, plan) } : {}),
     };
   }
 
@@ -676,60 +650,6 @@ function makeHandlers(ctx) {
     const names = Object.keys(plan.variables ?? {});
     if (!names.length) return null;
     return Object.fromEntries(names.map((key) => [key, draft.params[key] !== undefined ? { ...plan.variables[key], default: draft.params[key] } : plan.variables[key]]));
-  }
-
-  function pressScript(player, state, slot, variant, row) {
-    if (!row) return "Select a script first";
-    const draft = draftOf(state, row.script);
-    const id = row.script.id;
-    switch (slot) {
-      case 0: {
-        if (draft.target === 0) {
-          if (draft.trigger) {
-            // Waiting for a trigger: its plan gives the place, count and parameters (what is set here goes over them).
-            const result = control("script-run", {
-              script: id, trigger: draft.trigger, ask: draft.ask, params: draft.params, location: here(player), source: "bots",
-              ...(draft.countSet ? { count: draft.count } : {}),
-            });
-            return `${result.instance}: waits for ${draft.trigger}, then logs ${id} bots in`;
-          }
-          const result = control("deploy", { script: id, count: draft.count, params: draft.params, location: here(player), source: "bots" });
-          return `Logged in ${result.spawned.length} on ${id} (${result.plan})`;
-        }
-        const username = draft.target === 1 ? me(player) : draft.player;
-        if (!username) return "Type the player's name first (Player row)";
-        control("play", { username, script: id, params: draft.params, origin: "bots" });
-        return draft.target === 1 ? `You now run ${id}` : `${username} now runs ${id}`;
-      }
-      case 1: {
-        let stopped = 0;
-        for (const bot of control("list")) {
-          if (bot.script.id !== id) continue;
-          control("remove", { username: bot.username });
-          stopped += 1;
-        }
-        const mine = control("playing", { username: me(player) });
-        if (mine.run?.status === "running" && mine.run.name === id) {
-          control("unplay", { username: me(player) });
-          stopped += 1;
-        }
-        return stopped ? `Stopped ${stopped} on ${id}` : `Nothing runs ${id}`;
-      }
-      case 2:
-        return favourites.toggle(player, "scripts", id) ? `Starred ${row.label}` : `Unstarred ${row.label}`;
-      case 3:
-        ask(player, state, "Name for a plan of this script:", (answer) => {
-          const plan = {
-            id: freshPlanId(answer), name: String(answer).slice(0, 48), description: `${row.script.name}, saved from Bots`,
-            rows: [{ script: id, count: draft.target === 0 ? draft.count : 1, params: { ...draft.params }, location: here(player) }],
-          };
-          control("plan-save", { plan });
-          state.status = `Saved plan ${plan.name}: find it under Bot plans > MY PLANS`;
-        });
-        return "Type a name for the plan";
-      default:
-        return null;
-    }
   }
 
   /** The Running tab: Stop the selected run, Stop all (asks to press again). */
@@ -769,8 +689,8 @@ function makeHandlers(ctx) {
     const draft = draftOf(state, { id: `plan:${row.key}` });
     switch (slot) {
       case 0: {
-        const players = draft.target === 0 ? null : draft.target === 1 ? [me(player)] : draft.player.split(",").map((name) => name.trim()).filter(Boolean);
-        if (draft.target === 2 && !players.length) return "Type the players' names first (Players row)";
+        const players = draft.target === 0 ? null : draft.target === 1 ? [me(player)] : draft.player.split(",").map((name) => name.trim()).filter(Boolean).slice(0, 1);
+        if (draft.target === 2 && !players.length) return "Type the player's name first (Player row)";
         // Players take the bots' places now; new bots wait for the trigger (the plan's own unless changed here).
         const chosen = players ? { id: null, ask: false } : triggerOf(draft, plan);
         const result = control("plan-deploy", {
@@ -793,10 +713,13 @@ function makeHandlers(ctx) {
         if (changed) changes.rows = changed;
         const variables = variablesWithDraft(plan, draft);
         if (variables && Object.keys(draft.params).some((key) => key in (plan.variables ?? {}))) changes.variables = variables;
+        if (draft.category !== undefined) changes.category = draft.category;
         if (!Object.keys(changes).length) return "Nothing changed to save";
         control("plan-update", { id: row.key, changes });
         draft.rowCounts = {};
         draft.rowParams = {};
+        draft.added = [];
+        draft.category = undefined;
         draft.params = {};
         return `Saved ${row.label}`;
       }
@@ -848,4 +771,4 @@ function makeHandlers(ctx) {
   return { open, clickTab, searchRequest, clickRow, clickField, clickButton, render, sessionOf, planOfBots };
 }
 
-module.exports = { scriptRows, planRows, matches, registerBotsWindow, makeHandlers, INTERFACE, sessions, GROUP_ID };
+module.exports = { planRows, matches, registerBotsWindow, makeHandlers, INTERFACE, sessions, GROUP_ID };

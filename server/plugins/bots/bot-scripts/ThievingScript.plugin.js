@@ -69,7 +69,6 @@ async function run(ctx) {
 
 const thieving = {
   id: "thieving",
-  group: "skilling",
   name: "Pickpocketing",
   members: true,
   description: "Pickpockets people for Thieving: a named NPC or the best its level allows, eating when hurt, opening coin pouches.",

@@ -93,7 +93,6 @@ const tasks = [
 
 const followPlayer = {
   id: "follow_player",
-  group: "world",
   name: "Follow a player",
   description: "A companion: follows its owner, joins its owner's fights in multi-combat, eats when hurt, and logs out once it dies or its owner has been gone a minute.",
   params: {

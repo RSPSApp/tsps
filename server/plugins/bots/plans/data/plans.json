@@ -4,6 +4,7 @@
       "id": "varrock-oaks",
       "name": "Varrock oak cutters",
       "description": "Five woodcutters on the oaks west of Varrock.",
+      "category": "skilling",
       "rows": [
         {
           "script": "skilling",
@@ -23,6 +24,7 @@
       "id": "wilderness-pvp",
       "name": "Wilderness PvP",
       "description": "PKers kept in each Wilderness hotspot (scripts/pvp/data/hotspots.json), and 16 roaming around every player elsewhere in the Wilderness.",
+      "category": "combat",
       "rows": [
         {
           "script": "pvp_fighter",
@@ -96,6 +98,7 @@
       "id": "castle-wars",
       "name": "Castle Wars game",
       "description": "Bots fill both waiting rooms, Saradomin and Zamorak, so a whole game can start: 5 a team starts one, 20 a team fills it.",
+      "category": "minigames",
       "variables": {
         "saradomin": {
           "type": "number",
@@ -149,6 +152,7 @@
       "id": "soul-wars",
       "name": "Soul Wars game",
       "description": "Bots wait in the Soul Wars lobby until a game has enough players (20).",
+      "category": "minigames",
       "variables": {
         "bots": {
           "type": "number",
@@ -179,6 +183,7 @@
       "id": "pest-control",
       "name": "Pest Control game",
       "description": "Bots log in aboard each lander (on its deck, so in its queue), as many as asked a lander. A full lander (25) leaves at once; 5 start the countdown.",
+      "category": "minigames",
       "variables": {
         "novice": {
           "type": "number",
@@ -252,6 +257,7 @@
       "id": "last-man-standing",
       "name": "Last Man Standing game",
       "description": "Bots queue at Lisa for each mode: casual starts with 4, competitive with 24. Armed, each mode fills up to what it needs while a real player waits in it.",
+      "category": "minigames",
       "variables": {
         "casual": {
           "type": "number",
@@ -305,6 +311,7 @@
       "id": "bounty-hunter",
       "name": "Bounty Hunter crater",
       "description": "Bots enter the Bounty Hunter crater and hunt each other, kitted for random combat bands.",
+      "category": "minigames",
       "variables": {
         "bots": {
           "type": "number",
@@ -335,6 +342,7 @@
       "id": "living-world",
       "name": "Living World",
       "description": "The whole world as plain scripts: skilling, smelting, fighting, Slayer, bossing, quests, PK and the Grand Exchange crowd. Set how many of each; each also runs on its own from ::bots.",
+      "category": "world",
       "variables": {
         "woodcutters": {
           "type": "number",
@@ -639,6 +647,7 @@
       "id": "living-skilling",
       "name": "Living World: skilling",
       "description": "Woodcutters, fishers, miners and smelters.",
+      "category": "world",
       "variables": {
         "woodcutters": {
           "type": "number",
@@ -740,6 +749,7 @@
       "id": "living-combat",
       "name": "Living World: combat",
       "description": "Fighters on the cows (train_combat), Slayer from Turael, bosses (Giant Mole).",
+      "category": "world",
       "variables": {
         "fighters": {
           "type": "number",
@@ -866,6 +876,7 @@
       "id": "living-quests",
       "name": "Living World: quests",
       "description": "Free-to-play questers starting at Lumbridge.",
+      "category": "world",
       "variables": {
         "questers": {
           "type": "number",
@@ -903,6 +914,7 @@
       "id": "living-minigames",
       "name": "Living World: minigames",
       "description": "Players waiting at and playing Pest Control, Castle Wars, Soul Wars, Last Man Standing and Bounty Hunter.",
+      "category": "world",
       "variables": {
         "pestControl": {
           "type": "number",
@@ -1002,6 +1014,7 @@
       "id": "living-pking",
       "name": "Living World: PKers",
       "description": "pvp_fighter bots at the Edgeville ditch.",
+      "category": "world",
       "variables": {
         "pkers": {
           "type": "number",
@@ -1029,6 +1042,7 @@
       "id": "living-ge",
       "name": "Living World: Grand Exchange",
       "description": "The crowd at the exchange: bankstanders, alchemists, gem cutters, fletchers, bonfire tenders and chatters.",
+      "category": "world",
       "variables": {
         "bankstanders": {
           "type": "number",
@@ -1213,6 +1227,7 @@
       "id": "living-personas",
       "name": "Living World: personas",
       "description": "Saved accounts (players with a name, persona and daily life) who pick their own job and keep what they gain; new ones are made for the rest. `focus` narrows it to one kind.",
+      "category": "world",
       "variables": {
         "count": {
           "type": "number",
@@ -1272,6 +1287,7 @@
       "id": "default-living_world",
       "name": "Living World account (default setup)",
       "description": "A new Living World account: a name, persona, levels, bank and quests made per bot. Returning accounts keep their own.",
+      "category": "world",
       "rows": [
         {
           "script": "living_world",
@@ -1289,6 +1305,7 @@
       "id": "default-hunter",
       "name": "Hunter (default setup)",
       "description": "Box traps are taught in Eagles' Peak: bots hunting chinchompas have done it.",
+      "category": "skilling",
       "rows": [
         {
           "script": "hunter",
@@ -1317,6 +1334,7 @@
       "id": "default-pyramid_plunder",
       "name": "Pyramid Plunder (default setup)",
       "description": "50 Thieving and the quest that opens the pyramid.",
+      "category": "minigames",
       "rows": [
         {
           "script": "pyramid_plunder",
@@ -1337,6 +1355,7 @@
       "id": "default-train_combat",
       "name": "Combat (default setup)",
       "description": "Gear any level can wear and food for each style (the script wears better metal it is given).",
+      "category": "combat",
       "rows": [
         {
           "script": "train_combat",
@@ -1415,6 +1434,7 @@
       "id": "default-sailing",
       "name": "Sailing (default setup)",
       "description": "Level 15 Sailing.",
+      "category": "skilling",
       "rows": [
         {
           "script": "sailing",
@@ -1432,6 +1452,7 @@
       "id": "default-stress_test",
       "name": "Stress test (default setup)",
       "description": "A random PvP kit's levels and gear for each bot.",
+      "category": "tools",
       "rows": [
         {
           "script": "stress_test",
@@ -1447,6 +1468,7 @@
       "id": "default-follow_player",
       "name": "Follow player (default setup)",
       "description": "A companion logs in with a PvP kit's levels and gear (kit \"none\": nothing).",
+      "category": "world",
       "rows": [
         {
           "script": "follow_player",
@@ -1473,6 +1495,7 @@
       "id": "default-nex_teammate",
       "name": "Nex teammate (default setup)",
       "description": "Level 99 combat stats and a kit, logged in at the safe room by the barrier.",
+      "category": "combat",
       "rows": [
         {
           "script": "nex_teammate",
@@ -1624,6 +1647,7 @@
       "id": "default-last_man_standing",
       "name": "Last Man Standing (default setup)",
       "description": "The ranked modes ask for a total level of 1,500: a bot's account has it.",
+      "category": "minigames",
       "rows": [
         {
           "script": "last_man_standing",
@@ -1675,6 +1699,7 @@
       "id": "default-soul_wars",
       "name": "Soul Wars (default setup)",
       "description": "The account has seen the Nomad's demonstration, as any Soul Wars player has.",
+      "category": "minigames",
       "rows": [
         {
           "script": "soul_wars",
@@ -1692,6 +1717,7 @@
       "id": "default-bounty_hunter",
       "name": "Bounty Hunter (default setup)",
       "description": "Coins to pay with.",
+      "category": "minigames",
       "rows": [
         {
           "script": "bounty_hunter",
@@ -1705,6 +1731,370 @@
               ]
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "agility_solo",
+      "name": "Agility course solo",
+      "description": "One bot on Agility course: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "agility",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "bank_items_solo",
+      "name": "Bank items solo",
+      "description": "One bot on Bank items: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "bank_items",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "boss_solo",
+      "name": "Boss solo",
+      "description": "One bot on Boss: it runs on a new bot, on you or on another player.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "boss",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "train_combat_solo",
+      "name": "Train combat solo",
+      "description": "One bot on Train combat: it runs on a new bot, on you or on another player.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "train_combat",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "farming_solo",
+      "name": "Farming patches solo",
+      "description": "One bot on Farming patches: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "farming",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "follow_player_solo",
+      "name": "Follow a player solo",
+      "description": "One bot on Follow a player: it runs on a new bot, on you or on another player.",
+      "category": "world",
+      "rows": [
+        {
+          "script": "follow_player",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "gather_solo",
+      "name": "Gather (any skill) solo",
+      "description": "One bot on Gather (any skill): it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "gather",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "ge_life_solo",
+      "name": "Grand Exchange life solo",
+      "description": "One bot on Grand Exchange life: it runs on a new bot, on you or on another player.",
+      "category": "world",
+      "rows": [
+        {
+          "script": "ge_life",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "hunter_solo",
+      "name": "Hunter traps solo",
+      "description": "One bot on Hunter traps: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "hunter",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "mahogany_homes_solo",
+      "name": "Mahogany Homes solo",
+      "description": "One bot on Mahogany Homes: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "mahogany_homes",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "make_solo",
+      "name": "Make (cook, smith, fletch, craft, herblore ...) solo",
+      "description": "One bot on Make (cook, smith, fletch, craft, herblore ...): it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "make",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "nex_teammate_solo",
+      "name": "Nex teammate solo",
+      "description": "One bot on Nex teammate: it runs on a new bot, on you or on another player.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "nex_teammate",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "pyramid_plunder_solo",
+      "name": "Pyramid Plunder solo",
+      "description": "One bot on Pyramid Plunder: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "pyramid_plunder",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "quest_solo",
+      "name": "Quest solo",
+      "description": "One bot on Quest: it runs on a new bot, on you or on another player.",
+      "category": "quests",
+      "rows": [
+        {
+          "script": "quest",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "roam_solo",
+      "name": "Roam a place solo",
+      "description": "One bot on Roam a place: it runs on a new bot, on you or on another player.",
+      "category": "world",
+      "rows": [
+        {
+          "script": "roam",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "sailing_solo",
+      "name": "Sailing: shipwreck salvaging solo",
+      "description": "One bot on Sailing: shipwreck salvaging: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "sailing",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "slayer_solo",
+      "name": "Slayer solo",
+      "description": "One bot on Slayer: it runs on a new bot, on you or on another player.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "slayer",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "stress_test_solo",
+      "name": "Stress test solo",
+      "description": "One bot on Stress test: it runs on a new bot, on you or on another player.",
+      "category": "tools",
+      "rows": [
+        {
+          "script": "stress_test",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "thieving_solo",
+      "name": "Pickpocketing solo",
+      "description": "One bot on Pickpocketing: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "thieving",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "walk_to_solo",
+      "name": "Walk to a tile solo",
+      "description": "One bot on Walk to a tile: it runs on a new bot, on you or on another player.",
+      "category": "world",
+      "rows": [
+        {
+          "script": "walk_to",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "living_world_solo",
+      "name": "Living World account solo",
+      "description": "One bot on Living World account: it runs on a new bot, on you or on another player.",
+      "category": "world",
+      "rows": [
+        {
+          "script": "living_world",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "castle_wars_solo",
+      "name": "Castle Wars solo",
+      "description": "One bot on Castle Wars: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "castle_wars",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "soul_wars_solo",
+      "name": "Soul Wars solo",
+      "description": "One bot on Soul Wars: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "soul_wars",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "pest_control_solo",
+      "name": "Pest Control solo",
+      "description": "One bot on Pest Control: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "pest_control",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "last_man_standing_solo",
+      "name": "Last Man Standing solo",
+      "description": "One bot on Last Man Standing: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "last_man_standing",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "bounty_hunter_solo",
+      "name": "Bounty Hunter solo",
+      "description": "One bot on Bounty Hunter: it runs on a new bot, on you or on another player.",
+      "category": "minigames",
+      "rows": [
+        {
+          "script": "bounty_hunter",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "pvp_fighter_solo",
+      "name": "PvP fighter solo",
+      "description": "One bot on PvP fighter: it runs on a new bot, on you or on another player.",
+      "category": "combat",
+      "rows": [
+        {
+          "script": "pvp_fighter",
+          "count": 1,
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "skilling_solo",
+      "name": "Skilling solo",
+      "description": "One bot on Skilling: it runs on a new bot, on you or on another player.",
+      "category": "skilling",
+      "rows": [
+        {
+          "script": "skilling",
+          "count": 1,
+          "params": {}
         }
       ]
     }

@@ -38,13 +38,19 @@ passes every plan request to sdk.plan.
    plan deployed now, and on an existing player (yours), who needs no trigger at all.
 4. **One script = one player's brain.** Triggers and plans are world-level: they read the world and
    ask the host to log players in or out. They never drive a player; scripts do.
-5. **Every login is a plan's.** A single script run (`::bot <script>`, the Bot scripts tab, the panel,
+5. **Every login is a plan's.** A single script run (`::bot <script>`, a solo plan in `::bots`, the panel,
    the MCP's `bot_script`, a startup population group, `--stressTest`) makes an automatic plan of
    one row and deploys it. So every bot shows in the plans and Stop logs it out.
 
+6. **Naming: plans are the unit, and a plan of one bot is a solo plan** named `<script>_solo` (`woodcutting_solo`).
+   Only a solo plan has the `Run on` argument (new bot, you, one player): a plan of more than one bot has none and
+   `sdk.plan` refuses `players` for it (`Plans.onPlayers`). Only plans have categories (`category`, one of
+   `Plans.CATEGORIES`: skilling, combat, quests, minigames, world, tools); a script declares none, and a new script
+   ships its `<script>_solo` plan with its category in `plans.json`. The lists in `::bots` and the panel group by it.
+
 `tests/bot-scripts-sdk-only.test.cjs` (rules 1-3, over every plugin and every script, and the
 runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know nothing of bots) and
-`tests/bot-scripts-plans.test.cjs` (rule 5) enforce them.
+`tests/bot-scripts-plans.test.cjs` (rules 5-6) enforce them.
 
 ## sdk.plan
 
@@ -52,7 +58,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 
 | Area | Calls |
 | --- | --- |
-| plans | `list()`, `get(id)`, `save(plan)`, `update(id, changes)`, `remove(id)`, `preview(id, opts)`, `parameters(id, opts)`, `players(id, names, variables)` |
+| plans | `list()`, `get(id)`, `save(plan)`, `update(id, changes)`, `remove(id)`, `preview(id, opts)`, `parameters(id, opts)`, `players(id, names, variables)` (solo plans only) |
 | running | `deploy(id, { location, variables, players, rows, source, trigger, ask })`, `stop(id)`, `stopAll()`, `run({ script?, params, count, at, players, setup, ... })` |
 | triggers of a run | `deploy(id, { ..., trigger, ask })` and `run({ script, trigger, ask, ... })` take the trigger as an argument; `stopAll()` stops every run; `scriptTriggers(script)` lists the triggers a script can wait for |
 | triggers | `triggers()`, `defineTrigger(spec)`, `registerTrigger(trigger)`, `start(S)` (the keeper and the trigger tick) |
@@ -65,7 +71,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   parameters are never hidden behind a plan.
 - **`run`** is a single script: an automatic plan (`run-<script>-<n>`, `auto: true`, never saved,
   gone when its bots and players are) deployed at once. New bots (`count`, `at`) or online players
-  (`players`, yourself included). `setup` changes the account first; `setup` without a script only
+  (`players`, yourself included, one run each: a solo plan per player). `setup` changes the account first; `setup` without a script only
   sets players up.
 - **`run` with a `trigger`** makes the same automatic plan wait for that trigger instead (`script-<id>`, one
   row per row of the trigger's plan that runs the script: its place, count and parameters).
@@ -109,8 +115,8 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   `castle-wars_2`, ..., with the variables it was run with. Identical runs (same plan, same trigger)
   simply run side by side; `list` shows a plan's `instances`.
 - **The trigger is an argument of the run**, defaulting to the plan's own `trigger`. With no trigger (or
-  `trigger: "now"`) the rows log in at once, on new bots or, with `players`, on players already online (one
-  per bot, in row order); players never wait. With a trigger the run starts with no bots and waits: the
+  `trigger: "now"`) the rows log in at once, on new bots or, with `players`, on one player already online (only a solo plan, a plan of exactly one bot,
+  takes `players`; any other refuses it); players never wait. With a trigger the run starts with no bots and waits: the
   trigger fills the rows while a real player waits and takes them out when no one is left. `rows` replaces
   the rows for one run (row parameters changed in `::bots`).
 - **Stop** takes a copy's name (that run) or the plan's (every copy); `stopAll()` stops everything. Bots log
@@ -159,13 +165,15 @@ saved one winning. Editing a shipped plan at runtime saves an edited copy (`sour
 
 **At runtime** (no code):
 
-- `::bots` has three tabs. *Bot scripts* (searchable, starred first): *Run* on new bots, you or a player,
-  with *Trigger* and *Ask first* to make the script wait for a trigger; *Stop*; *To plan*. *Bot plans*:
-  *Run* (the plan's own trigger unless *Trigger* says otherwise; Now for none), *Stop* (every copy), save,
-  save as, rename, delete; variables, every row's count and script parameters. *Running*: every run,
-  waiting ones first, with *Stop* for the selected one and *Stop all* (press twice).
-- The host panel: Scripts (run, with *Trigger*), Plans (settings, each row's parameters, *Run*, *Edit*
-  for rows, variables and trigger, each plan's runs with *Stop*, *Stop all runs*).
+- `::bots` has two tabs. *Bot plans* lists every plan by category (skilling, combat, quests, minigames, world life,
+  tools, then your own), searchable, starred first, with one `<script>_solo` plan per script. Set a plan's
+  variables, each row's count and script parameters, and its *Category*; a solo plan also has *Run on* (new
+  bots, you, a player). *Trigger* and *Ask first*, then *Run* (the plan's own trigger unless *Trigger* says
+  otherwise; Now for none), *Stop* (every copy), save, save as, rename, delete; "+ Add a script row" adds a row,
+  and the first row, "+ New plan", starts a plan from a script or from the bots in the game. *Running* lists every
+  run, waiting ones first, with *Stop* for the selected one and *Stop all* (press twice).
+- The host panel: Plans only (listed by category and searchable; settings, each row's parameters, *Run on* for
+  a solo plan, *Run*, *Edit* for rows, variables, category and trigger, each plan's runs with *Stop*, *Stop all runs*).
 - `::bot <script> [count] [params]`, `::bot plan run <id> [now] [ask|noask] [var value...]`,
   `::bot plan stop <id>`, `::bot plan stopall`, `::bot plan delete <id>` (`deploy` and `start` are aliases of `run`).
 - The agent MCP: `bot_script` (one script: `run` now on new bots or on players, yourself included, with an
@@ -179,7 +187,7 @@ saved one winning. Editing a shipped plan at runtime saves an edited copy (`sour
 | `update` | change part of one: name, description, rows, variables (merged, null removes), trigger (null removes) |
 | `delete` | delete (a shipped plan is hidden) |
 | `parameters` | every row's script parameters with `variables` and `rows` as a run would take them |
-| `preview` | what a run would log in, where, and what would stop it; with `players` on named players; `waits` when a trigger holds it |
+| `preview` | what a run would log in, where, and what would stop it; with `players` on one player (solo plans); `waits` when a trigger holds it |
 | `deploy` | run it (new bots, or `players`; `rows` for this run only; `trigger` an id or `"now"`, `ask`) |
 | `stop` / `stop_all` | stop a run (its name) or every copy of a plan (its id) / stop every run |
 | `triggers` | the triggers a plan can name |

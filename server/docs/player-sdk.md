@@ -291,8 +291,8 @@ behind the `bots:control` custom event:
 | `list` | every bot: script and parameters, what runs on it | `list_bots` | `::bot list` |
 | `scripts` | the scripts a bot can run, with their parameters | `list_bot_scripts` | `::sbot scripts` |
 | `deploy` | new bots on a script, with an account setup: an automatic plan (`sdk.plan.run`) | `bot_script` (`op: "run"`) | `::bot <script> [count] [params]` |
-| `script-run` | a script and/or an account setup on new bots or on online players, through an automatic plan; with a `trigger` the plan waits for it | `bot_script` (`op: "run"`) | `::bots` Bot scripts tab |
-| `script-triggers` | the triggers a script can wait for | `bot_script` (`op: "triggers"`) | `::bots` Bot scripts tab |
+| `script-run` | a script and/or an account setup on new bots or on online players, through an automatic plan; with a `trigger` the plan waits for it | `bot_script` (`op: "run"`) | (`::bots` solo plans) |
+| `script-triggers` | the triggers a script can wait for | `bot_script` (`op: "triggers"`) | (`::bots` solo plans) |
 | `plan-stop-all` | stop every run | `bot_plan` (`op: "stop_all"`) | `::bot plan stopall`, `::bots` Running tab |
 | `setup` | change an online player's account where they stand (below; `sdk.plan.setup`) | `bot_script` (`op: "run"`, `players`, `setup`) | `::bot setup` |
 | `assign` | a bot's script from now on, with parameters | `set_bot_routine` | `::bot assign` |

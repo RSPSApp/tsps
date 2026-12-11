@@ -214,6 +214,7 @@ const actions = {
   "plan-update": ({ id, changes }) => Plan.update(id, changes ?? {}),
   "plan-delete": ({ id }) => Plan.remove(id),
   triggers: () => Plan.triggers(),
+  "plan-categories": () => [...Plan.CATEGORIES],
   // The rows of a plan as players run them (one named player per bot), for plan-deploy/-preview `rows`.
   "plan-players": ({ id, players, variables, rows }) => Plan.players(id, players, variables, rows),
   "plan-deploy": ({ id, location, source = "plan", rows, players, variables, trigger, ask }) => Plan.deploy(id, { location, source, rows, players, variables, trigger, ask }),
@@ -222,8 +223,15 @@ const actions = {
   // A single script and/or account setup through an automatic plan: new bots (count, location) or
   // online players (players: names, your own too). What the agent MCP's bot_script run calls.
   // With `trigger` (a trigger's id) the run waits for it: nothing logs in until it fires.
-  "script-run": ({ script, params, count, location, players, setup, names, prefix, trigger, ask, source = "control" }) =>
-    Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, trigger, ask, source }),
+  "script-run": ({ script, params, count, location, players, setup, names, prefix, trigger, ask, source = "control" }) => {
+    // A script runs on one player: several names are one solo run each.
+    if (script && players?.length > 1) {
+      const results = players.map((name) => Plan.run({ script, params, players: [name], setup, source }));
+      const first = results[0];
+      return { ...first, players: results.flatMap((result) => result.players), setUp: results.flatMap((result) => result.setUp), problems: results.flatMap((result) => result.problems), ok: results.some((result) => result.ok) };
+    }
+    return Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, trigger, ask, source });
+  },
   "script-triggers": ({ script }) => Plan.scriptTriggers(script),
   "play-many": playMany,
   "plan-stop": (args) => stopPlan(args),
@@ -261,8 +269,12 @@ function playMany({ players, script, params = {}, origin = "control" }) {
   if (!Array.isArray(players) || !players.length) throw new Error("Name the players");
   if (players.length > 100) throw new Error("At most 100 players at once");
   const names = [...new Set(players.map((name) => String(name).trim()).filter(Boolean))];
-  const result = Plan.run({ script, params, players: names, source: origin });
-  return { script, plan: result.plan, played: result.players, problems: result.problems.map((problem) => problem.replace(/^row 1: /, "")) };
+  // Each player runs its own solo plan: a plan of several bots does not run on players.
+  const results = names.map((name) => Plan.run({ script, params, players: [name], source: origin }));
+  return {
+    script, plan: results.map((result) => result.plan), played: results.flatMap((result) => result.players),
+    problems: results.flatMap((result) => result.problems).map((problem) => problem.replace(/^row 1: /, "")),
+  };
 }
 
 function unplay(username) {

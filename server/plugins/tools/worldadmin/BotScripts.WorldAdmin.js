@@ -331,12 +331,12 @@ function overview(api) {
       username: bot.username, name: bot.name, at: bot.at, script: bot.script, status: bot.status, state: bot.state,
       held: !!bot.takeover, playing: bot.playing?.label ?? null, lastError: bot.lastError, deployedVia: bot.deployedVia,
     })),
-    scripts: control(api, "scripts").map((script) => ({ id: script.id, name: script.name ?? pretty(script.id), group: script.group ?? "other", description: script.description ?? "", params: script.params ?? {} })),
+    scripts: control(api, "scripts").map((script) => ({ id: script.id, name: script.name ?? pretty(script.id), description: script.description ?? "", params: script.params ?? {} })),
     plans: control(api, "plans").map((plan) => ({
-      id: plan.id, name: plan.name, description: plan.description ?? "", source: plan.source, variables: plan.variables ?? {},
+      id: plan.id, name: plan.name, description: plan.description ?? "", category: plan.category ?? null, solo: plan.solo === true, source: plan.source, variables: plan.variables ?? {},
       rows: plan.rows, deployed: plan.deployed, instances: plan.instances ?? [], trigger: plan.trigger ?? null, auto: plan.auto === true,
     })),
-    triggers: control(api, "triggers"),
+    triggers: control(api, "triggers"), categories: control(api, "plan-categories"),
     players: onlinePlayers(api), defaultLocation: DEFAULT_LOCATION, maxDeployCount: MAX_DEPLOY_COUNT,
   };
 }
@@ -388,7 +388,7 @@ function planSave(api, body) {
     for (const key of ["setup", "keep", "near", "perRegion", "prefix"]) if (row[key] !== undefined) out[key] = row[key];
     return out;
   });
-  const plan = { id: body?.id, name: body?.name, description: body?.description, rows };
+  const plan = { id: body?.id, name: body?.name, description: body?.description, rows, ...(body?.category ? { category: body.category } : {}) };
   if (body?.variables && Object.keys(body.variables).length) plan.variables = body.variables;
   if (body?.trigger?.id) plan.trigger = { id: body.trigger.id, ask: body.trigger.ask === true, ...(body.trigger.question ? { question: body.trigger.question } : {}) };
   control(api, "plan-save", { plan });

@@ -87,7 +87,6 @@ async function run(ctx) {
 
 const sailing = {
   id: "sailing",
-  group: "skilling",
   name: "Sailing: shipwreck salvaging",
   members: true,
   description: "Boards its boat at The Pandemonium, sails to the nearest raised shipwreck its level allows and salvages it with its hook.",

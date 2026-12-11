@@ -84,9 +84,11 @@ function fakeControl() {
   const calls = [];
   const bots = [{ username: "sb1", name: "Sb1", at: { x: 3201, y: 3211, z: 0 }, script: { id: "roam", params: {} } }];
   const plans = [
-    { id: "oaks", name: "Varrock oaks", description: "", source: "shipped", rows: [{ script: "roam", count: 4, params: { radius: 3 } }], trigger: { id: "oaks-wait", ask: true }, deployed: null },
-    { id: "default-roam", name: "Roam setup", description: "", source: "shipped", rows: [{ script: "roam", count: 1 }], deployed: null },
+    { id: "oaks", name: "Varrock oaks", description: "", category: "minigames", source: "shipped", rows: [{ script: "roam", count: 4, params: { radius: 3 } }], trigger: { id: "oaks-wait", ask: true }, deployed: null },
+    { id: "default-roam", name: "Roam setup", description: "", category: "world", source: "shipped", rows: [{ script: "roam", count: 1 }], deployed: null },
     { id: "mine", name: "Mine", description: "", source: "saved", rows: [{ script: "roam", count: 2 }], deployed: null },
+    { id: "roam_solo", name: "Roam solo", description: "Walks around", category: "world", source: "solo", solo: true, rows: [{ script: "roam", count: 1, params: {} }], deployed: null },
+    { id: "chop_solo", name: "Chop trees solo", description: "", category: "skilling", source: "solo", solo: true, rows: [{ script: "chop", count: 1, params: {} }], deployed: null },
   ];
   let mine = null;
   const control = (action, args = {}) => {
@@ -99,38 +101,37 @@ function fakeControl() {
       ];
       case "plans": return plans;
       case "playing": return { run: mine };
-      case "deploy": return { spawned: Array.from({ length: args.count }, (_, i) => `n${i}`), plan: "run-roam-1" };
-      case "play": mine = { status: "running", name: args.script }; return {};
       case "unplay": mine = null; return {};
       case "remove": return {};
-      case "script-triggers": return [{ id: "oaks-wait", ask: true }];
       case "triggers": return [{ id: "oaks-wait", ask: true }, { id: "other-wait", ask: false }];
-      case "script-run": {
-        const id = `script-${args.script}`;
-        const plan = { id, name: args.script, auto: true, source: "saved", rows: [{ script: args.script, count: 4 }], deployed: null, instances: [{ name: id, bots: [], players: [], variables: {}, trigger: { id: args.trigger, ask: args.ask === true } }] };
-        plans.push(plan);
-        return { ok: true, instance: id, waiting: args.trigger };
-      }
       case "plan-stop-all": {
         const stopped = plans.flatMap((p) => (p.instances ?? []).map((entry) => entry.name));
         for (const p of plans) { p.instances = []; p.deployed = null; }
         return { instances: stopped, removed: ["a", "b"], stopped: [] };
       }
-      case "plan-parameters": return plans.find((p) => p.id === args.id).rows.map((r, row) => ({
-        row, script: r.script, name: "Roam", count: (args.rows?.[row] ?? r).count, countVariable: null,
-        params: [{ key: "radius", label: "radius", type: "number", value: (args.rows?.[row] ?? r).params?.radius ?? 6, variable: null }],
-      }));
+      case "plan-parameters": {
+        const rows = args.rows ?? plans.find((p) => p.id === args.id).rows;
+        return rows.map((r, row) => ({
+          row, script: r.script, name: r.script === "roam" ? "Roam" : "Chop trees", count: r.count, countVariable: null,
+          params: r.script === "roam" ? [
+            { key: "radius", label: "radius", type: "number", min: 1, max: 30, default: 6, value: r.params?.radius ?? 6, variable: null },
+            { key: "run", label: "run", type: "boolean", default: false, value: r.params?.run ?? false, variable: null },
+          ] : [],
+        }));
+      }
       case "plan-preview": return { rows: [], bots: 4, players: 0, problems: [] };
       case "plan-deploy": {
         // Every run is a copy with a name of its own: oaks_1, oaks_2...; with a trigger it waits.
         const plan = plans.find((p) => p.id === args.id);
+        const rows = args.rows ?? plan.rows;
+        if (args.players && (rows.length !== 1 || rows[0].count !== 1)) throw new Error("only a solo plan (one bot) runs on a player");
         plan.instances ??= [];
         let n = 1;
         while (plan.instances.some((entry) => entry.name === `${plan.id}_${n}`)) n++;
         const trigger = args.trigger && args.trigger !== "now" ? { id: args.trigger, ask: args.ask === true } : args.trigger === undefined && plan.trigger ? plan.trigger : null;
-        plan.instances.push({ name: `${plan.id}_${n}`, bots: trigger ? [] : ["a", "b"], players: [], variables: {}, trigger });
+        plan.instances.push({ name: `${plan.id}_${n}`, bots: trigger || args.players ? [] : ["a", "b"], players: args.players ?? [], variables: {}, trigger });
         plan.deployed = { bots: plan.instances.flatMap((entry) => entry.bots), players: [] };
-        return { instance: `${plan.id}_${n}`, bots: trigger ? [] : ["a", "b"], players: [], problems: [], ...(trigger ? { waiting: trigger.id } : {}) };
+        return { instance: `${plan.id}_${n}`, bots: trigger || args.players ? [] : ["a", "b"], players: args.players ?? [], problems: [], ...(trigger ? { waiting: trigger.id } : {}) };
       }
       case "plan-stop": {
         const plan = plans.find((p) => p.id === args.id) ?? plans.find((p) => p.instances?.some((entry) => entry.name === args.id));
@@ -178,74 +179,82 @@ const typed = (ui, player, query, { session } = {}) => {
   return event.handled ? undefined : false;
 };
 
-test("Bot scripts tab: sections, search, star moves to the top", () => {
-  const { ui, player, favourites } = setup(L.TAB.SCRIPTS);
-  assert.equal(text(player, K.ROW_HEADER[0]), "SKILLING");
-  assert.equal(text(player, K.ROW_LABEL[1]), "Chop trees");
-  assert.equal(text(player, K.ROW_HEADER[2]), "WORLD LIFE");
-  assert.equal(text(player, K.ROW_DETAIL[3]), "1 running");
-  ui.clickRow({ player, ...click(K.ROW_BAND[3]) });
-  assert.equal(text(player, K.TITLE), "Roam");
-  ui.clickButton({ player, ...button(L.TAB.SCRIPTS, 2) });
-  assert.ok(favourites.sets.scripts.has("roam"));
-  assert.equal(text(player, K.ROW_HEADER[0]), "FAVOURITES");
-  assert.equal(text(player, K.ROW_LABEL[1]), "Roam");
-  assert.ok(shown(player, K.ROW_STAR[1]));
-  // Search: typed in the box itself, the list narrows with every change
-  typed(ui, player, "cho");
-  assert.equal(rowOf(player, "Roam"), undefined);
-  assert.ok(rowOf(player, "Chop trees") !== undefined);
+const fieldOf = (player, label) => Array.from({ length: L.FIELD.slots }, (_, i) => i).find((i) => text(player, K.FIELD_LABEL[i])?.trim() === label && shown(player, K.FIELD_LABEL[i]));
+
+test("every script has a solo plan in the list: grouped by the plan's category, searchable, a star moves it to the top", () => {
+  const { ui, player, favourites } = setup(L.TAB.PLANS);
+  assert.ok(listed(player, "WORLD LIFE") !== undefined && listed(player, "SKILLING") !== undefined, "plans are listed by category");
+  assert.ok(listed(player, "Roam solo") !== undefined && listed(player, "Chop trees solo") !== undefined);
+  ui.clickRow({ player, ...click(K.ROW_BAND[listed(player, "Roam solo")]) });
+  assert.equal(text(player, K.TITLE), "Roam solo");
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 2) });
+  assert.ok(favourites.sets.plans.has("roam_solo"));
+  assert.equal(text(player, K.ROW_HEADER[1]), "FAVOURITES");
+  assert.equal(text(player, K.ROW_LABEL[2]), "Roam solo");
+  typed(ui, player, "chop");
+  assert.equal(listed(player, "Roam solo"), undefined);
+  assert.ok(listed(player, "Chop trees solo") !== undefined);
   typed(ui, player, "");
-  assert.ok(rowOf(player, "Roam") !== undefined);
+  assert.ok(listed(player, "Roam solo") !== undefined);
   assert.equal(typed(ui, player, "chop", { session: "someone else's" }), undefined);
-  assert.ok(rowOf(player, "Roam") !== undefined, "a request for another session is ignored");
+  assert.ok(listed(player, "Roam solo") !== undefined, "a request for another session is ignored");
 });
 
-test("Bot scripts tab: set parameters, deploy new bots, run on me, stop, run with a trigger", () => {
-  const { ui, player, calls, plans } = setup(L.TAB.SCRIPTS);
-  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Roam")]) });
+test("a solo plan has Run on: new bots, you, or a player; more than one bot takes the argument away", () => {
+  const { ui, player, calls, plans } = setup(L.TAB.PLANS);
+  ui.clickRow({ player, ...click(K.ROW_BAND[listed(player, "Roam solo")]) });
   assert.equal(text(player, K.FIELD_LABEL[0]), "Run on");
-  ui.clickField({ player, ...click(K.FIELD_BAND[1]) }); // How many
-  player.input.execute("5");
-  ui.clickField({ player, ...click(K.FIELD_BAND[3]) }); // run: yes/no
-  ui.clickButton({ player, ...button(L.TAB.SCRIPTS, 0) });
-  assert.deepEqual(calls.find(([a]) => a === "deploy")[1], { script: "roam", count: 5, params: { run: true }, location: { x: 3200, y: 3210, z: 0 }, source: "bots" });
-  assert.match(text(player, K.STATUS), /Logged in 5/);
+  assert.equal(text(player, K.FIELD_VALUE[0]), "New bots");
+  ui.clickField({ player, ...click(K.FIELD_BAND[fieldOf(player, "run")]) }); // run: yes
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 0) });
+  const first = calls.filter(([a]) => a === "plan-deploy").at(-1)[1];
+  assert.deepEqual([first.id, first.players ?? null, first.rows[0].params.run], ["roam_solo", null, true]);
   ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Run on: Me
-  ui.clickButton({ player, ...button(L.TAB.SCRIPTS, 0) });
-  assert.deepEqual(calls.find(([a]) => a === "play")[1].username, "Admin");
-  ui.clickButton({ player, ...button(L.TAB.SCRIPTS, 1) }); // Stop
-  assert.ok(calls.some(([a, args]) => a === "remove" && args.username === "sb1"));
-  assert.ok(calls.some(([a]) => a === "unplay"));
-  // A trigger: Run waits for it (listed under Running)
-  const labelOf = (kind) => Array.from({ length: L.FIELD.slots }, (_, i) => i).find((i) => text(player, K.FIELD_LABEL[i]) === kind);
-  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Roam")]) });
-  ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Run on: Player
-  ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Run on: new bots again
-  const trig = labelOf("Trigger");
-  assert.equal(text(player, K.FIELD_VALUE[trig]), "Now");
-  ui.clickField({ player, ...click(K.FIELD_BAND[trig]) });
-  assert.equal(text(player, K.FIELD_VALUE[trig]), "oaks-wait");
-  ui.clickButton({ player, ...button(L.TAB.SCRIPTS, 0) });
-  assert.equal(calls.find(([a]) => a === "script-run")[1].trigger, "oaks-wait");
-  assert.ok(plans.some((p) => p.id === "script-roam"));
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 0) });
+  assert.deepEqual(calls.filter(([a]) => a === "plan-deploy").at(-1)[1].players, ["Admin"]);
+  ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Run on: A player
+  assert.equal(text(player, K.FIELD_LABEL[1]), "Player");
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 0) });
+  assert.match(text(player, K.STATUS), /Type the player's name first/);
+  ui.clickField({ player, ...click(K.FIELD_BAND[1]) });
+  player.input.execute("Ann, Bob");
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 0) });
+  assert.deepEqual(calls.filter(([a]) => a === "plan-deploy").at(-1)[1].players, ["Ann"], "one player");
+  // Five bots: no longer solo, so no Run on and new bots only
+  ui.clickField({ player, ...click(K.FIELD_BAND[fieldOf(player, "1. Roam")]) });
+  player.input.execute("5");
+  assert.equal(fieldOf(player, "Run on"), undefined, "a plan of several bots has no Run on");
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 0) });
+  const five = calls.filter(([a]) => a === "plan-deploy").at(-1)[1];
+  assert.deepEqual([five.players ?? null, five.rows[0].count], [null, 5]);
+  assert.ok(plans.find((p) => p.id === "roam_solo").instances.length >= 4, "every run is a copy");
+  // Plans of several bots never show it
+  ui.clickRow({ player, ...click(K.ROW_BAND[listed(player, "Mine")]) });
+  assert.equal(fieldOf(player, "Run on"), undefined);
 });
 
-test("Bot scripts tab: To plan saves the script as a plan of your own", () => {
-  const { ui, player, calls, plans } = setup(L.TAB.SCRIPTS);
-  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Roam")]) });
-  ui.clickButton({ player, ...button(L.TAB.SCRIPTS, 3) });
-  player.input.execute("My roamers");
-  const saved = calls.find(([a]) => a === "plan-save")[1].plan;
-  assert.equal(saved.id, "my-roamers");
-  assert.equal(saved.rows[0].script, "roam");
-  assert.ok(plans.some((p) => p.id === "my-roamers"));
+test("a plan is built in the window: start from a script, add rows, save", () => {
+  const { ui, player, calls, plans } = setup(L.TAB.PLANS);
+  ui.clickRow({ player, ...click(K.ROW_BAND[0]) }); // + New plan
+  ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Start from a script
+  player.input.execute("chop trees");
+  player.input.execute("Lumber crew");
+  const made = plans.find((p) => p.id === "lumber-crew");
+  assert.deepEqual(made.rows.map((row) => [row.script, row.count]), [["chop", 1]]);
+  assert.equal(text(player, K.TITLE), "Lumber crew");
+  ui.clickField({ player, ...click(K.FIELD_BAND[fieldOf(player, "+ Add a script row")]) });
+  player.input.execute("roam");
+  assert.ok(fieldOf(player, "2. Roam") !== undefined);
+  assert.equal(fieldOf(player, "Run on"), undefined, "two rows: not solo");
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 3) }); // Save
+  assert.deepEqual(plans.find((p) => p.id === "lumber-crew").rows.map((row) => row.script), ["chop", "roam"]);
+  assert.ok(calls.some(([a]) => a === "plan-update"));
 });
 
 test("Bot plans tab: sections, deploy with changed rows, stop, arm, star", () => {
   const { ui, player, calls, plans, favourites } = setup(L.TAB.PLANS);
   assert.equal(text(player, K.ROW_LABEL[0]), "+ New plan");
-  for (const header of ["MINIGAMES", "SCRIPT DEFAULTS", "MY PLANS"]) assert.ok(rowOf(player, header) !== undefined, header);
+  for (const header of ["MINIGAMES", "WORLD LIFE", "SKILLING", "MY PLANS"]) assert.ok(rowOf(player, header) !== undefined, header);
   ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Varrock oaks")]) });
   assert.equal(text(player, K.TITLE), "Varrock oaks");
   const labels = Array.from({ length: L.FIELD.slots }, (_, i) => text(player, K.FIELD_LABEL[i]));
@@ -338,9 +347,9 @@ test("clicks without the window open do nothing; a stale prompt answer is ignore
   const ui = makeHandlers({ control, favourites: fakeFavourites() });
   const player = fakePlayer();
   assert.equal(ui.clickRow({ player, ...click(K.ROW_BAND[0]) }), false);
-  ui.open(player, L.TAB.SCRIPTS);
-  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Roam")]) });
-  ui.clickButton({ player, ...button(L.TAB.SCRIPTS, 3) }); // To plan: asks for a name
+  ui.open(player, L.TAB.PLANS);
+  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Roam solo")]) });
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 4) }); // Save as: asks for a name
   const stale = player.input;
   ui.clickTab({ player, ...click(K.TAB_LABEL[L.TAB.PLANS]) });
   ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
@@ -367,8 +376,8 @@ test("a long description is cut to the lines above the inspector's well, never o
   assert.ok(cut.endsWith("..."));
   assert.equal(L.clampLines(L.FONT.BODY, "Short.", L.INSPECT.width, 3), "Short.");
   assert.ok(L.INSPECT.subtitle.y + L.INSPECT.subtitle.lines * L.INSPECT.subtitle.lineHeight <= L.INSPECT.wellY, "three lines end above the well");
-  const { player, ui } = (() => { const s = setup(L.TAB.SCRIPTS); return s; })();
-  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Roam")]) });
+  const { player, ui } = (() => { const s = setup(L.TAB.PLANS); return s; })();
+  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Roam solo")]) });
   assert.ok(L.lineCount(L.FONT.BODY, text(player, K.SUBTITLE), L.INSPECT.width) <= L.INSPECT.subtitle.lines);
 });
 

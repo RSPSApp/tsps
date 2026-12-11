@@ -118,7 +118,6 @@ async function run(ctx) {
 
 const make = {
   id: "make",
-  group: "skilling",
   name: "Make (cook, smith, fletch, craft, herblore ...)",
   description:
     "Banks for what a method needs, goes where it is made, makes the whole bag (cook, burn, smelt, smith, fletch, craft, " +

@@ -103,7 +103,6 @@ async function run(ctx) {
 
 const hunter = {
   id: "hunter",
-  group: "skilling",
   name: "Hunter traps",
   members: true,
   description: "Lays bird snares or box traps where a creature lives, as many as its Hunter level allows, and resets them as they catch or fail.",

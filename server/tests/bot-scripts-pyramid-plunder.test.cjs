@@ -7,9 +7,9 @@ const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
 const { script } = require("../plugins/bots/bot-scripts/PyramidPlunderScript.plugin.js");
 const def = Scripts.defineBotScript(script);
 
-test("it is a minigames script with its params", () => {
+test("it is a script with its params (categories belong to plans)", () => {
   assert.equal(def.id, "pyramid_plunder");
-  assert.equal(def.group, "minigames");
+  assert.equal(def.group, undefined);
   assert.deepEqual(Object.keys(def.params), ["runs", "sellAt"]);
 });
 

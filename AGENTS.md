@@ -63,6 +63,14 @@ the plan, never in the script**: *when* bots log in is a plan's trigger, run now
 player does is its script, which therefore runs the same on new bots, on a plan run now and on
 existing players. **Every login is a plan's**: running one script makes an automatic plan. Tests
 enforce all of it: [server/docs/agents/bot-deployment.md](server/docs/agents/bot-deployment.md).
+**Plans are the unit, and naming keeps it so (hard rule)**: a thing that runs is a *plan*, never a "script" in the
+UI, docs or messages. A plan of exactly one bot is a **solo plan** and is named `<script>_solo` (`woodcutting_solo`,
+shown as "Woodcutting solo"); every script has one, and it is how you run one script on a new bot, on yourself or on
+another player. **Only a solo plan has the `Run on` argument** (new bot, you, one player); a plan of several bots has
+none and always logs new bots in (enforced in `sdk.plan`: `players` on a plan of more than one bot throws). **Only plans
+have categories** (`category`: skilling, combat, quests, minigames, world, tools): a script file declares none, and the
+lists in `::bots` and the panel group plans by it. A new script ships its `<script>_solo` plan, with its category, in
+`plans.json` (tests check the shape and that no script declares a `group`).
 **Where a call belongs**: `sdk.*` is what a client sees and clicks, `sdk.server` is server facts and
 actions on the script's own player, `sdk.plan` is everything about who plays what, where and when
 (bot orchestration included); never plan logic in `sdk.server`, and scripts stay reactive

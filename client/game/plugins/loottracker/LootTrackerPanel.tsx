@@ -8,7 +8,7 @@ import { getPaletteRevision } from "../../../rs/util/ColorUtil";
 import { ItemIconRenderer } from "../../../ui/item/ItemIconRenderer";
 import type { OsrsClient } from "../../OsrsClient";
 import { PopupMenu, useSpriteUrl, type MenuItem, type MenuState } from "../xptracker/XpPanel";
-import type { LootTrackerItem, LootTrackerPlugin, LootTrackerState } from "./LootTrackerPlugin";
+import type { LootRecordType, LootTrackerItem, LootTrackerPlugin, LootTrackerState } from "./LootTrackerPlugin";
 
 /** RuneLite's ColorScheme. */
 const DARKER_GRAY = "var(--rl-darker-gray)";
@@ -198,13 +198,16 @@ function LootBox({
 /** The view a reopened panel comes back to, as RuneLite keeps its panel for the session. */
 export const viewMemory: { grouped: boolean; collapsed: Set<string> } = { grouped: true, collapsed: new Set() };
 
+/** A pickpocket's box says so, so it can't be mistaken for the kills' box of the same NPC. */
+const boxTitle = (name: string, type: LootRecordType) => type === "pickpocket" ? `${name} (pickpocket)` : name;
+
 function boxesFor(plugin: LootTrackerPlugin, state: LootTrackerState, grouped: boolean): Box[] {
     if (grouped) {
         return [...state.sources]
             .sort((a, b) => b.lastAt - a.lastAt)
             .map((source) => ({
                 id: `source:${source.type}:${source.name}`,
-                name: source.name,
+                name: boxTitle(source.name, source.type),
                 subtitle: `× ${formatQuantity(source.count)}`,
                 items: source.items,
                 reset: () => plugin.resetSource(source.name, source.type),
@@ -212,7 +215,7 @@ function boxesFor(plugin: LootTrackerPlugin, state: LootTrackerState, grouped: b
     }
     return [...state.kills]
         .sort((a, b) => b.timestamp - a.timestamp)
-        .map((kill) => ({ id: `kill:${kill.id}`, name: kill.sourceName, items: kill.items, reset: () => plugin.resetKill(kill.id) }));
+        .map((kill) => ({ id: `kill:${kill.id}`, name: boxTitle(kill.sourceName, kill.type), items: kill.items, reset: () => plugin.resetKill(kill.id) }));
 }
 
 /** RuneLite's LootTrackerPanel, without its ignored-items toggle. */

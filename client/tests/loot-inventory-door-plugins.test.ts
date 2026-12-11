@@ -286,13 +286,18 @@ async function main(): Promise<void> {
     // that NPC, as RuneLite's LootRecordType.PICKPOCKET; the next tick's 7192 is a kill again.
     loot.onChatMessage(new ChatMessage(ChatMessageType.SPAM, "", "You pick the guard's pocket.", null));
     fire(7192, [3010, 70, 995, 30]);
+    fire(7192, [3010, 70, 1704, 1]);
+    // A cannon or thrall kill on the same tick comes under its own key: it stays a kill.
+    fire(7192, [3010, 72, 4151, 1]);
     loot.onGameTick();
     fire(7192, [3010, 71, 526, 1]);
     assert.deepEqual(loot.getState().sources.map((source) => [source.name, source.type, source.count, source.items.map((item) => item.itemId)]),
-        [["Guard", "default", 1, [526]], ["Guard", "pickpocket", 1, [995]]]);
-    assert.deepEqual(loot.getState().kills.map((k) => [k.key, k.type]), [[71, "default"], [70, "pickpocket"]]);
+        [["Guard", "default", 2, [4151, 526]], ["Guard", "pickpocket", 1, [995, 1704]]]);
+    assert.deepEqual(loot.getState().kills.map((k) => [k.key, k.type]), [[71, "default"], [72, "default"], [70, "pickpocket"]]);
     viewMemory.grouped = true;
-    assert.equal((renderToStaticMarkup(React.createElement(LootTrackerPanel, { plugin: loot })).match(/class="rl-loot-box"/g) ?? []).length, 2, "two boxes");
+    const pickpocketMarkup = renderToStaticMarkup(React.createElement(LootTrackerPanel, { plugin: loot }));
+    assert.equal((pickpocketMarkup.match(/class="rl-loot-box"/g) ?? []).length, 2, "two boxes");
+    assert.ok(pickpocketMarkup.includes("Guard (pickpocket)"), "the pickpocket box is titled apart from the kills'");
     loot.resetSource("Guard", "pickpocket");
     assert.deepEqual(loot.getState().sources.map((source) => [source.name, source.type]), [["Guard", "default"]], "a reset keeps the kills' box");
     loot.clear();

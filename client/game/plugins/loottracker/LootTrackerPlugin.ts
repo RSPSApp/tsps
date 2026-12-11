@@ -155,8 +155,10 @@ export class LootTrackerPlugin extends Plugin {
     private priceRevision = getItemPricesRevision();
     private storageWarned = false;
     private tickCount = 0;
-    /** The tick a "You pick ... pocket" line arrived on: that tick's 7192 loot is a pickpocket (RuneLite's ignorePickpocketLoot). */
+    /** The tick a "You pick ... pocket" line arrived on (RuneLite's ignorePickpocketLoot): the next new 7192 key on it is the pickpocket's. */
     private pickpocketTick = -1;
+    /** The key the pickpocket's 7192 loot came under; any other key that tick (a cannon or thrall kill) is a kill. */
+    private pickpocketKey: number | undefined;
 
     constructor() {
         super();
@@ -206,7 +208,9 @@ export class LootTrackerPlugin extends Plugin {
     onChatMessage(event: ChatMessage): void {
         const type = event.getType();
         if (type !== ChatMessageType.SPAM && type !== ChatMessageType.GAMEMESSAGE) return;
-        if (PICKPOCKET_REGEX.test(stripTags(event.getMessage()))) this.pickpocketTick = this.tickCount;
+        if (!PICKPOCKET_REGEX.test(stripTags(event.getMessage()))) return;
+        this.pickpocketTick = this.tickCount;
+        this.pickpocketKey = undefined;
     }
 
     /** RuneLite's ScriptPreFired for the five loot tracker scripts; their arguments are all ints. */
@@ -221,7 +225,7 @@ export class LootTrackerPlugin extends Plugin {
         try {
             switch (scriptId) {
                 case NPC_LOOT_SCRIPT:
-                    this.recordLoot(this.npcName(id), key, third, amount, this.pickpocketTick === this.tickCount ? "pickpocket" : "default");
+                    this.recordLoot(this.npcName(id), key, third, amount, this.npcLootType(key));
                     break;
                 case LOC_SOURCE_SCRIPT:
                     this.recordSource(this.locName(id), key);
@@ -239,6 +243,16 @@ export class LootTrackerPlugin extends Plugin {
         } catch (error) {
             console.warn("[loot-tracker] failed to record loot", error);
         }
+    }
+
+    /**
+     * A pickpocket's 7192s follow its line at once, all under one key (the server sends them back to back), so
+     * the first key after the line is the pickpocket's and every other key that tick is a kill.
+     */
+    private npcLootType(key: number): LootRecordType {
+        if (this.pickpocketTick !== this.tickCount) return "default";
+        this.pickpocketKey ??= key;
+        return key === this.pickpocketKey ? "pickpocket" : "default";
     }
 
     /** Forgets one source: its grouped loot and every kill of it. */

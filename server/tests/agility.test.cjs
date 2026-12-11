@@ -1130,6 +1130,41 @@ test("the Catherby rocks grapple needs 35 Strength (Wiki: 32 Agility, 35 Strengt
   assert.ok(!strong.state.messages.some((m) => /Strength level/.test(m)), "35 Strength is enough");
 });
 
+test("Rocks (Catherby hilltop) climb both ways at 68 Agility, as local capture 1002301 (rev 243)", () => {
+  const random = Math.random;
+  Math.random = () => 0.5;
+  try {
+    for (const [objectId, at, start, landing] of [
+      [62423, [2867, 3428, 0], [2866, 3428, 0], [2869, 3428, 0]],
+      [62424, [2868, 3428, 0], [2869, 3428, 0], [2866, 3428, 0]],
+    ]) {
+      const short = createPlayer(...start, 67);
+      operate(short, objectId, at);
+      assert.deepEqual(tileOf(short), start, `object ${objectId}: refused at 67 Agility`);
+
+      const player = createPlayer(...start, 68);
+      operate(player, objectId, at);
+      assert.deepEqual(tileOf(player), landing, `object ${objectId} from ${start}`);
+      assert.equal(player.state.blocked, false);
+      assert.ok(player.state.animations.includes(ShortcutAnim.CLIMB_LOOP), `object ${objectId}: human_climbing_loop`);
+      assert.equal(player.state.animations.at(-1), 65535, `object ${objectId}: the animation reset as it ends`);
+      assert.deepEqual(player.state.soundDetails, [[2454, 5, 5]], `object ${objectId}: climbing_loop x5 delay 5`);
+      assert.deepEqual(player.state.varbitLog.filter(([id]) => id === 12393), [[12393, 1], [12393, 0]], `object ${objectId}: BUSY on, then off`);
+      assert.deepEqual(player.state.messages ?? [], [], `object ${objectId}: no message`);
+      assert.equal(player.state.xp, 0, `object ${objectId}: no XP`);
+    }
+  } finally {
+    Math.random = random;
+  }
+});
+
+test("the Catherby grapple rocks (17042) no longer climb barehanded: that is the hilltop rocks beside them", () => {
+  const climber = createPlayer(2869, 3428, 0, 99);
+  operate(climber, 17042, [2869, 3429, 0]);
+  assert.deepEqual(tileOf(climber), [2869, 3428, 0]);
+  assert.ok(climber.state.messages.includes("You need a crossbow equipped to do that."), climber.state.messages.join(" | "));
+});
+
 test("the Strong Tree crosses barehanded at 78 Agility, with no grapple fired (Wiki: Shortcuts)", () => {
   const tree = [2873, 3134, 0];
   const fires = (player) => player.state.animations.includes(4455); // ShortcutAnim.FIRE_GRAPPLE

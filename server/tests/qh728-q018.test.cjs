@@ -129,7 +129,7 @@ function player(stage = 0) {
     getEquipment: () => equipment, getPacketSender: () => packet, getDialogueManager: () => manager,
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getMaxLevel: () => 99, getCurrentLevel: () => 99 }),
     getMovementQueue: () => ({ isMovings: () => false, followX: -1, followY: -1, reset() { return this; }, addSteps(to) { location = to; return this; }, setBlockMovement() { return this; } }),
-    getLocation: () => location, moveTo: to => { location = to; }, getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; },
+    getLocation: () => location, getSize: () => 1, moveTo: to => { location = to; }, getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; },
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true, getUsername: () => 'q018', getDisplayName: () => 'q018', getIndex: () => p.index,
     setUntargetable: noop, setPositionToFace: noop, performAnimation: noop, sendMessage: value => messages.push(value),
     getCombat: () => ({ reset: noop }), getHitpoints: () => 99,
@@ -289,11 +289,38 @@ test('q018 listen-at quest doors 15757/15758 advance caught -> jailed', () => {
   assert.equal(early.h.quest.getStage(early.p), 4);
 });
 
+test('q018 a logout during the listen-at chat: the next login finishes the jail move', () => {
+  const { h, p } = dttd(5);
+  p.attrs.set(GUARDS_KEY, 5);
+  h.object(p, O.LARGE_DOOR_51);
+  assert.equal(h.quest.getStage(p), 6);
+  p.isRegistered = () => false;
+  h.clearChat(p); h.tick(3);
+  assert.equal(h.quest.getStage(p), 6, 'the chat\'s end does nothing for a logged-out player');
+  assert.notEqual(p.getLocation().getX(), 3184);
+  p.isRegistered = () => true;
+  h.login(p);
+  assert.equal(h.quest.getStage(p), 7, 'jailed at the login');
+  assert.equal(p.varbits.get(2258), 6);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [3184, 9612, 0]);
+});
+
+test('q018 the hidden trapdoor from stage 6 answers only Pick-lock and Open; a call with no option gets "Nothing interesting happens."', () => {
+  const { h, p } = dttd(7);
+  const start = p.getLocation();
+  const event = h.object(p, O.HIDDEN_TRAPDOOR);
+  assert.equal(event.handled, true);
+  assert.deepEqual(p.messages, ['Nothing interesting happens.']);
+  assert.equal(p.getLocation(), start, 'not picked down');
+});
+
 test('q018 scene objects and the corpse use the cache/Quest Helper tiles', () => {
   const { h, p } = dttd(7);
   h.login(p);
   const at = (id, x, y) => h.objects.some(object => object.getId() === id && object.getLocation().getX() === x && object.getLocation().getY() === y);
-  assert.ok(at(15755, 3166, 9622), 'hidden trapdoor at 3166,9622');
+  // The hidden trapdoor is the cache's multiloc 15766 at 3166,9622, shown per player through dttd_ham_trapdoor_state.
+  assert.equal(h.objects.some(object => object.getId() === 15755), false, 'no runtime hidden trapdoor for everyone');
+  assert.equal(p.varbits.get(2270), 1, 'past the snipe the trapdoor shows');
   assert.ok(at(15753, 3230, 3286), 'mill trapdoor at 3230,3286');
   assert.ok(at(15748, 3217, 9706), 'tunnel object is registered');
   h.npc(p, N.JIMMY_THE_CHISEL, 'Talk-to');
@@ -391,7 +418,7 @@ test('q018 partial earned tour/guard/corpse flags replay using actual cache pare
   const names={dttd_tour_duke:2259,dttd_tour_priest:2260,dttd_tour_goblins:2261,dttd_tour_citizens:2262,
     dttd_tour_sun:2263,dttd_tour_shop:2265,dttd_tour_ham_deacon:2268,dttd_tour_ham_johanhus:2269,
     dttd_guard_1_dead:2275,dttd_guard_2_dead:2277,dttd_guard_3_dead:2278,dttd_guard_4_dead:2280,
-    dttd_guard_5_dead:2282,dttd_zanik_corpse:2271,dttd_mill_guards_dead:2283};
+    dttd_guard_5_dead:2282,dttd_zanik_corpse:2271,dttd_mill_guards_dead:2283,dttd_ham_trapdoor_state:2270};
   for(const[name,id]of Object.entries(names))assert.equal(CacheDefinitions.getVarbitId(name),id);
   h.npc(p,N.DUKE_HORACIO);h.clearChat(p);
   assert.equal(p.varbits.get(2259),1);assert.equal(p.varbits.get(2260),0);
@@ -520,7 +547,7 @@ test('q018 the cellar Zanik (npc 4507 via varbit 2264) shows only until she join
   }
 });
 
-test('q018 store-room cracks and lock-pick doors cross their own wall edge', () => {
+test('q018 store-room cracks cross their own wall edge; the lock-pick doors are left to LockedDoors', () => {
   const { h, p } = dttd(5);
   const at = (x, y) => p.moveTo(new core.Location(x, y, 0));
   const where = () => [p.getLocation().getX(), p.getLocation().getY()];
@@ -529,53 +556,53 @@ test('q018 store-room cracks and lock-pick doors cross their own wall edge', () 
     (h.hooks.onObjectInteraction ?? []).forEach(fn => fn(event));
     return event;
   };
-  // Crack on the south edge of 2569,5190: from the corridor (5189) into 5190, and back.
+  // Crack on the south edge of 2569,5190: from the corridor (5189) into 5190, and back; each a tick after the click.
   at(2569, 5189); use(O.CRACK_8, 2569, 5190, 'squeeze-through');
+  assert.deepEqual(where(), [2569, 5189], 'not across on the click');
+  h.tick(1);
   assert.deepEqual(where(), [2569, 5190]);
-  use(O.CRACK_8, 2569, 5190, 'squeeze-through');
+  use(O.CRACK_8, 2569, 5190, 'squeeze-through'); h.tick(1);
   assert.deepEqual(where(), [2569, 5189]);
   // Crack on the north edge of 2569,5194: 5194 <-> 5195.
-  at(2569, 5194); use(O.CRACK_8, 2569, 5194, 'squeeze-through');
+  at(2569, 5194); use(O.CRACK_8, 2569, 5194, 'squeeze-through'); h.tick(1);
   assert.deepEqual(where(), [2569, 5195]);
-  // Door on the west edge of 2567,5192: Open is locked, Pick-lock crosses 2566 <-> 2567.
+  assert.equal(p.messages.filter(m => m === 'You squeeze through.').length, 3);
+  // The doors (15759) are skills/thieving/LockedDoors.Thieving.js's (tests/ham-storeroom.test.cjs): the quest
+  // answers neither option and moves nobody.
   at(2566, 5192);
-  const open = use(O.DOOR_362, 2567, 5192, 'open');
-  assert.equal(open.handled, true); assert.deepEqual(where(), [2566, 5192]);
-  assert.ok(p.messages.includes('The door is locked.'));
-  use(O.DOOR_362, 2567, 5192, 'pick-lock');
-  assert.deepEqual(where(), [2567, 5192]);
-  // Door on the east edge of 2576,5198: 2576 <-> 2577.
-  at(2577, 5198); use(O.DOOR_362, 2576, 5198, 'pick-lock');
-  assert.deepEqual(where(), [2576, 5198]);
+  for (const option of ['open', 'pick-lock']) {
+    const event = use(O.DOOR_362, 2567, 5192, option);
+    assert.equal(event.handled, false, option); assert.deepEqual(where(), [2566, 5192], option);
+  }
+  const toggle = { player: p, objectId: O.DOOR_362, location: { x: 2567, y: 5192, z: 0 }, handled: false };
+  h.emit('door:toggle', toggle); assert.equal(toggle.handled, false);
 });
 
-test('q018 all declared cracks and lock-pick doors cross in both directions and enforce skill checks', () => {
-  const { h, p } = dttd(5);
+test('q018 both cracks cross in both directions at the snipe and after it, and enforce the Agility check', () => {
   const cases = [
     [O.CRACK_8,2569,5190,2569,5189,'squeeze-through'],
     [O.CRACK_8,2569,5194,2569,5195,'squeeze-through'],
-    [O.DOOR_362,2567,5192,2566,5192,'pick-lock'],
-    [O.DOOR_362,2567,5198,2566,5198,'pick-lock'],
-    [O.DOOR_362,2576,5192,2577,5192,'pick-lock'],
-    [O.DOOR_362,2576,5198,2577,5198,'pick-lock'],
   ];
-  const use = (objectId,x,y,option) => {
-    const event = { player:p,objectId,definition:{id:objectId},location:{x,y,z:0},option,handled:false };
-    (h.hooks.onObjectInteraction ?? []).forEach(fn => fn(event)); return event;
-  };
-  for (const [id,x,y,ox,oy,option] of cases) {
-    p.moveTo(new core.Location(x,y,0)); use(id,x,y,option);
-    assert.deepEqual([p.getLocation().getX(),p.getLocation().getY()],[ox,oy]);
-    use(id,x,y,option);
-    assert.deepEqual([p.getLocation().getX(),p.getLocation().getY()],[x,y]);
+  for (const stage of [5, 6, 14]) {
+    const { h, p } = dttd(stage);
+    const use = (objectId,x,y,option) => {
+      const event = { player:p,objectId,definition:{id:objectId},location:{x,y,z:0},option,handled:false };
+      (h.hooks.onObjectInteraction ?? []).forEach(fn => fn(event)); return event;
+    };
+    for (const [id,x,y,ox,oy,option] of cases) {
+      p.moveTo(new core.Location(x,y,0)); use(id,x,y,option); h.tick(1);
+      assert.deepEqual([p.getLocation().getX(),p.getLocation().getY()],[ox,oy], `stage ${stage}`);
+      use(id,x,y,option); h.tick(1);
+      assert.deepEqual([p.getLocation().getX(),p.getLocation().getY()],[x,y], `stage ${stage}`);
+    }
+    const skills = p.getSkillManager;
+    p.getSkillManager = () => ({ ...skills(), getCurrentLevel: () => 22 });
+    p.moveTo(new core.Location(2569,5189,0)); use(O.CRACK_8,2569,5190,'squeeze-through'); h.tick(1);
+    assert.equal(p.getLocation().getY(),5189, `stage ${stage}: 22 Agility stays`);
   }
-  const skills = p.getSkillManager;
-  p.getSkillManager = () => ({ ...skills(), getCurrentLevel: () => 22 });
-  p.moveTo(new core.Location(2566,5192,0)); use(O.DOOR_362,2567,5192,'pick-lock');
-  assert.equal(p.getLocation().getX(),2566);
-  p.moveTo(new core.Location(2569,5189,0)); use(O.CRACK_8,2569,5190,'squeeze-through');
-  assert.equal(p.getLocation().getY(),5189);
-  p.moveTo(new core.Location(2566,5192,0));
-  const open = {player:p,objectId:O.DOOR_362,location:{x:2567,y:5192,z:0},handled:false};
-  h.emit('door:toggle',open); assert.equal(open.handled,true); assert.equal(p.getLocation().getX(),2566);
+  const early = dttd(4);
+  early.p.moveTo(new core.Location(2569,5189,0));
+  const event = { player:early.p,objectId:O.CRACK_8,definition:{id:O.CRACK_8},location:{x:2569,y:5190,z:0},option:'squeeze-through',handled:false };
+  (early.h.hooks.onObjectInteraction ?? []).forEach(fn => fn(event));
+  assert.equal(event.handled,false); assert.equal(early.p.getLocation().getY(),5189,'before the trapdoor stage the cracks are not the quest\'s');
 });

@@ -1002,6 +1002,19 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     })),
+    // The H.A.M. storerooms' doors (dttd_ham_door 15759, rotations 0 and 2), which have no open loc: a pick (or Open from
+    // the room) swings the door open, the player walks through and it shuts about two ticks later (YouTube, 2023,
+    // 2:44-2:47: https://www.youtube.com/watch?v=m8FpSbzquxo). Ours: inviswall in the doorway, the door's own loc a
+    // quarter turned on the corridor tile and door_open (62), as the captured zombie-pirate door above, since the
+    // video does not show the swing's tiles. The lock is skills/thieving/LockedDoors.Thieving.js's.
+    ...[[2567, 5192, 0], [2567, 5198, 0], [2576, 5192, 2], [2576, 5198, 2]].map(([x, y, face]) => Object.freeze({
+      closed: [[O.DOOR_362, x, y, 0, face]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, face], [O.DOOR_362, face === 0 ? x - 1 : x + 1, y, 0, face + 1]],
+      crossX: face === 0 ? x : x + 1,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    })),
     // Camelot castle's grounds gate (kr_camelot_metalgateclosedl/r), crossed both ways in the user's rsprox captures
     // (local 1001994 ticks 16536-16541, 17415-17419 and 17539-17543, local 1001800 ticks 23184 and 23277; rev 242):
     // Open puts inviswall 38848 on both gate tiles and the nameless open leaves on the tiles north, sound 69

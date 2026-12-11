@@ -132,7 +132,9 @@ A spent node turns into its depleted version (the next id). Rooms are stocked as
 
 XP and shards are the Wiki's, from each node's page, and match the captures. XP is 10 Mining, Woodcutting or Fishing per yield and 1 Farming per linum or grym leaf (the stat deltas in 1001295, and 16 times that on Leagues worlds in 1000629). Each yield has a 1/3 chance of 10-30 shards; the captures found shards on 212 of 571 yields, all between 10 and 30.
 
-Not covered: the `tracking_fish_caught` / `tracking_logs_chopped` varps the captures bump per yield. The response to clicking with a full inventory isn't captured, so it uses the same channel as the mid-gathering stop.
+Each ore, bark and fish bumps `tracking_ore_mined`, `tracking_logs_chopped` or `tracking_fish_caught` by one (local 1000628), through the skills' `mining:count-ore`, `woodcutting:count-log` and `fishing:count-fish` events; linum and grym leaves count towards none.
+
+Not covered: the response to clicking with a full inventory isn't captured, so it uses the same channel as the mid-gathering stop.
 
 **Nodes.** When a room is lit, the nodes on both sides of each passage to a lit neighbour turn to their lit, unclickable versions (id + 2). The symbols (36097, "Inactive Symbol") are left as they are: Near-Reality swaps them to 36096, but the cache's named "Illuminated Symbol" is 36095, and which one the game uses isn't confirmed.
 

@@ -258,6 +258,26 @@ retain their prior behavior: their bottle rules are unverified here, not asserte
 ineligible. Exact drop feedback has not been captured. Spirit-flake extra fish are covered
 separately below; their interaction with clue bottle rolls has not been captured.
 
+## Fish caught tracker
+
+`tracking_fish_caught` (varp 4527) counts every item a catch lands, by its amount, and is sent
+at login like the logs and ore trackers (rsprox captures, revisions 227-243):
+
+- one per fish: shrimps, trout, sharks, sacred and infernal eels, anglerfish, the Gauntlet's
+  paddlefish (local 1000628);
+- karambwanji by the stack a catch lands: +12 to +18 (227/00075, 227/1000407);
+- big net junk too: boots and a mackerel in one catch are two updates, +1 each (227/01718
+  t4253); "You catch some seaweed." is +1;
+- a harpoonfish +1, with the jumping extra +2 (241/1001563, 242/1001799);
+- a catch a Leagues relic cooks on landing still counts (227/01710 t849);
+- clue bottles and scroll boxes never move it (227/00101, 234/00789).
+
+Fishing is the only writer: Tempoross and the Gauntlet add theirs through `fishing:count-fish`
+`{ player, amount }`, and `fishing:fish-caught` answers the running total. Ours: a catch the
+infernal harpoon cooks away counts as well, and the Rada's blessing / spirit flake extra
+counts as the harpoonfish extra does; neither is captured with the varp. Aerial fishing,
+minnows and the Fishing Trawler's reward net don't count yet: no capture shows them with it.
+
 ## Extra fish: Rada's blessing and spirit flakes
 
 Wiki ([Spirit flakes](https://oldschool.runescape.wiki/w/Spirit_flakes),

@@ -24,7 +24,7 @@ const RESOURCES = {
     ids: { regular: 36064, corrupted: 35967 }, size: 1, harvests: 3, item: "ore", tool: "pickaxe",
     skill: "MINING", animation: { regular: 8347, corrupted: 8348 },
     xp: 10, sound: { yield: 3600 },
-    start: "You swing your pick at the rock.", gained: "You manage to mine some ore.",
+    start: "You swing your pick at the rock.", gained: "You manage to mine some ore.", tracker: "mining:count-ore",
     noTool: "You need a pickaxe to mine this rock.", full: "Your inventory is too full to hold any more ore.",
     spent: "You mine the last of the salvageable ore from the rock.",
   },
@@ -32,7 +32,7 @@ const RESOURCES = {
     ids: { regular: 36066, corrupted: 35969 }, size: 1, harvests: 3, item: "bark", tool: "axe",
     skill: "WOODCUTTING", animation: { regular: 8324, corrupted: 8325 },
     xp: 10, sound: { area: 2735, spent: 2734 },
-    start: "You swing your axe at the roots.", gained: "You get some bark.",
+    start: "You swing your axe at the roots.", gained: "You get some bark.", tracker: "woodcutting:count-log",
     noTool: "You need an axe to chop bark from these roots.", full: "Your inventory is too full to hold any more bark.",
     spent: "You chop the last of the salvageable bark from the roots.",
   },
@@ -40,7 +40,7 @@ const RESOURCES = {
     ids: { regular: 36068, corrupted: 35971 }, size: 2, harvests: 4, item: "rawPaddlefish", tool: "harpoon",
     skill: "FISHING", animation: { regular: 8336, corrupted: 8337 },
     xp: 10, sound: {}, fullBox: true,
-    start: "You start harpooning fish.", gained: "You manage to catch a fish.",
+    start: "You start harpooning fish.", gained: "You manage to catch a fish.", tracker: "fishing:count-fish",
     noTool: "You need a harpoon to catch these fish.", full: "You can't carry any more fish.",
     spent: "You catch the last of the fish.",
   },
@@ -323,6 +323,8 @@ function gather(run, player, object, random = run.random) {
     if (!last) player.performAnimation(animation);
     player.getInventory().adds(item, 1);
     player.getInventory().refreshItems();
+    // The ore, logs and fish trackers count each yield, as outside (local 1000628/1000629).
+    if (resource.tracker) Shared.api().emitCustomEvent(resource.tracker, { player, amount: 1 });
     player.sendMessage(resource.gained);
     player.getSkillManager().addExperiences(Skill[resource.skill], resource.xp);
     rollShards(player, items, random);

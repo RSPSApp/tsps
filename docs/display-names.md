@@ -44,14 +44,18 @@ shows its login name.
 - **Look up name** sends the name as a string answer and the click: status 2 and script 4144, then
   2 ticks later status 4 and "Great! The display name *name* is available! You may set this name
   now, or enter another to look up.", or status 1, "Sorry, the display name *name* is not
-  available. Try clicking one of our suggestions, instead:" and three suggestions.
-- **Set name** (or a suggestion) shows "Requesting..." (status 5); 4 ticks later the name changes
-  (`displayname_changedthissession` 1, sound 2655, script 4145), and the tick after the screen
-  closes (`has_displayname_transmitter` 1) and the character design opens.
+  available. Try clicking one of our suggestions, instead:" with three suggestions. The screen
+  keeps those three for later not-available answers, which send only the texts.
+- **Set name** (or a suggestion) shows "Requesting..." (status 5). 2 ticks later the name changes
+  (sound 2655, script 4145, `displayname_changedthissession` 1), and on the next tick the screen
+  closes (`has_displayname_transmitter` 1) and the character design opens. The wait is 2 ticks
+  on rev 242 (local 1002546 ticks 231-233) and 4 on rev 241 (local 1002400 ticks 51-55); this
+  uses the newer revision.
 - The rules above decide what is available, apart from the 28-day wait. The first name isn't a
   change: it starts no wait and the login name isn't held for it.
-- The screen has no close: closed any other way, it opens again. An account that logs out before
-  setting a name keeps its login name and sees the screen again at its next login. A test account
+- The screen has no close button: closed any other way, it opens again. An account that logs out
+  before the design opens sees the screen again at its next login. A name it already claimed
+  stays available to it there. A test account
   (the agent MCP's login) skips it.
 
 **Ours:** the suggestions (OSRS's are different every time, such as "43 Plus 2249" or

@@ -302,12 +302,13 @@ test("a new account skips the welcome screen, sets its name, designs its charact
   const roots = [];
   const subs = [];
   let interfaceId = -1;
+  const opened = [];
   const base = player.getPacketSender();
   const sender = new Proxy({}, {
     get: (_, key) => (...args) => {
       if (key === "sendRootInterface") roots.push(args[0]);
       if (key === "sendSubInterface") subs.push(args[1]);
-      if (key === "sendInterface") interfaceId = args[0];
+      if (key === "sendInterface") { interfaceId = args[0]; opened.push(args[0]); }
       if (key === "sendInterfaceRemoval") {
         const closed = interfaceId;
         interfaceId = -1;
@@ -318,7 +319,7 @@ test("a new account skips the welcome screen, sets its name, designs its charact
     },
   });
   player.getPacketSender = () => sender;
-  player.setInterfaceId = (id) => { interfaceId = id; };
+  player.setInterfaceId = (id) => { interfaceId = id; opened.push(id); };
   player.getInterfaceId = () => interfaceId;
 
   PluginManager.emitPlayerLogin({ player, username: "tutorial", isNewAccount: true });
@@ -329,6 +330,13 @@ test("a new account skips the welcome screen, sets its name, designs its charact
   PluginManager.emitPlayerProcess({ player });
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Setting your name")));
   assert.notEqual(interfaceId, 929, "the experience screen waits for the name");
+
+  // Closed with no name set, it comes back, without the experience screen in between.
+  opened.length = 0;
+  sender.sendInterfaceRemoval();
+  ticks(1);
+  assert.equal(interfaceId, 558);
+  assert.ok(!opened.includes(929), `no experience screen meanwhile: ${opened}`);
 
   sent.scripts.length = 0;
   player.getEnteredSyntaxAction().execute("Tutor Name");

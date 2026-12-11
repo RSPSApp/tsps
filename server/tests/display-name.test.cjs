@@ -577,6 +577,16 @@ test('a new account sets its name on the Set display name screen before the char
     assert.ok(name.length <= 12 && DisplayNames.refusal('Alice', name) === null, `${name}: a free name`);
   }
 
+  // Another taken name: the same three suggestions, only the texts (1002546 lines 1225-1228).
+  screen.sent.length = 0;
+  await screen.lookUp('Bob');
+  screen.ticks(2);
+  assert.deepEqual(screen.of('text').map(([text]) => text), [
+    'Sorry, the display name <col=ffffff>Bob</col> is <col=ff0000>not available</col>.',
+    'Sorry, the display name <col=ffffff>Bob</col> is <col=ff0000>not available</col>.<br>Try clicking one of our suggestions, instead:',
+  ]);
+  assert.deepEqual([...screen.of('hide'), ...screen.of('position')], [], 'the suggestions stay as they are');
+
   // Enter name with the input off (after a look-up): no abort (local 1002546 tick 38).
   screen.sent.length = 0;
   await screen.click(FirstName.COMPONENT.NAME);
@@ -597,15 +607,16 @@ test('a new account sets its name on the Set display name screen before the char
   assert.deepEqual(screen.of('hide'), [[FirstName.uid(14), true]]);
   assert.deepEqual(screen.of('position'), [[FirstName.uid(13), 0, 131]]);
 
-  // Set name: Requesting..., 4 ticks, the name, then the screen gives way to the design (ticks 51-56).
+  // Set name: Requesting..., 2 ticks, the name, then the screen gives way to the design (1002546 ticks 231-234).
   screen.sent.length = 0;
   await screen.click(FirstName.COMPONENT.SET_NAME);
   assert.equal(lastVarbit(screen, STATUS_VARBIT), 5);
   assert.deepEqual(screen.of('text'), [['Requesting...', FirstName.uid(13)]]);
-  screen.ticks(3);
+  screen.ticks(1);
   assert.equal(f.who.getDisplayName(), 'Alice');
   screen.ticks(1);
   assert.equal(f.who.getDisplayName(), 'Queen of Art');
+  assert.equal(f.who.getAttribute(FirstName.PENDING_ATTRIBUTE), true, 'pending until the design takes over');
   assert.equal(lastVarbit(screen, 5607), 1);
   assert.deepEqual(screen.of('sound').map(([id]) => id), [2655]);
   assert.ok(screen.of('script').some(([id]) => id === 4145));
@@ -677,4 +688,20 @@ test('the screen opens again when closed, after a logout, and not for test accou
   const request = firstNameScreen(t, g).start();
   assert.equal(request.handled, false, 'switched off, the design opens at once');
   assert.notEqual(g.who.getInterfaceId(), 558);
+});
+
+test('a name already claimed is still available to its owner when the screen opens again (a crash kept the pending flag)', async t => {
+  const f = nativePlayer(t);
+  DisplayNames.set('Alice', 'Probe Eff', Date.now(), 0, { first: true });
+  f.who.setDisplayName('Probe Eff');
+  const screen = firstNameScreen(t, f);
+  screen.start();
+  await screen.lookUp('Probe Eff');
+  screen.ticks(2);
+  assert.equal(lastVarbit(screen, STATUS_VARBIT), 4, 'available');
+  await screen.click(FirstName.COMPONENT.SET_NAME);
+  screen.ticks(3);
+  assert.equal(f.who.getDisplayName(), 'Probe Eff');
+  assert.equal(screen.designed(), 1);
+  assert.equal(f.who.getAttribute(FirstName.PENDING_ATTRIBUTE), false);
 });

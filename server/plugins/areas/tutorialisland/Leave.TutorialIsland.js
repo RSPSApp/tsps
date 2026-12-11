@@ -13,6 +13,8 @@ const T = require("./Common.TutorialIsland");
 const Interface = require("./Interface.TutorialIsland");
 
 const { STEP } = T;
+/** DisplayName's (TutorialScreen.DisplayName.js): a new account's name screen still waits for a name. */
+const DISPLAY_NAME_PENDING_ATTRIBUTE = "display-names:first-name-pending";
 /** Tutorial Island start tile (the Gielinor Guide's house). */
 const TUTORIAL_SPAWN = Object.freeze({ x: 3094, y: 3104, z: 0 });
 /** The Home Teleport lands here (Lumbridge); worlds that start elsewhere move the player on. */
@@ -232,6 +234,8 @@ function onExperience({ player, action }) {
 function onInterfaceClosed({ player, interfaceId }) {
   const { experience, appearance, displayName } = T.data.interfaces;
   if (![experience, appearance, displayName].includes(interfaceId) || T.progress(player) !== STEP.PAST_EXPERIENCE) return;
+  // Closed with no name set, DisplayName opens it again: nothing to draw meanwhile.
+  if (interfaceId === displayName && player.getAttribute(DISPLAY_NAME_PENDING_ATTRIBUTE) === true) return;
   T.later(1, () => {
     if (T.progress(player) !== STEP.PAST_EXPERIENCE) return;
     if (player.getInterfaceId?.() === appearance && interfaceId !== displayName) return;

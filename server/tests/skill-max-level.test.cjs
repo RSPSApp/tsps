@@ -1650,10 +1650,11 @@ test("native autocast indicators clear on staff removal while remembering the de
   const update = BonusManager.update, assign = CombatSpecial.assign, bar = CombatSpecial.updateBar;
   BonusManager.update = CombatSpecial.assign = CombatSpecial.updateBar = () => {};
   try {
-    let staff = true, selected = null, fightType = null;
+    let staff = true, selected = null, defensive = false, fightType = null;
     const varbits = new Map();
     const sender = new Proxy({ sendVarbit(id, n) { varbits.set(id, n); return sender; } }, { get: (t, key) => t[key] ?? (() => sender) });
-    const p = { getCombat: () => ({ getAutocastSpell: () => selected, setAutocastSpell: s => { selected = s; } }),
+    const p = { getCombat: () => ({ getAutocastSpell: () => selected, setAutocastSpell: s => { selected = s; },
+      isAutocastDefensive: () => defensive, setAutocastDefensive: d => { defensive = d; } }),
       getEquipment: () => ({ hasStaffEquipped: () => staff, getWeapon: () => new Item(staff ? ItemIdentifiers.STAFF_OF_AIR : -1, 1), getItems: () => new Array(14).fill(new Item(-1, 0)) }),
       getPacketSender: () => sender, getFightType: () => fightType, setFightType: type => { fightType = type; },
       setWeapon(weapon) { this.weapon = weapon; }, getWeapon() { return this.weapon; }, autoRetaliateReturn: () => false, sendMessage() {},
@@ -1680,13 +1681,14 @@ test("choosing a style while autocasting turns autocast off, and autocast shows 
   const update = BonusManager.update;
   BonusManager.update = () => {};
   try {
-    let selected = null, fightType = FightType.STAFF_BASH;
+    let selected = null, defensive = false, fightType = FightType.STAFF_BASH;
     const varbits = new Map(), varps = new Map();
     const sender = new Proxy({
       sendVarbit(id, n) { varbits.set(id, n); return sender; },
       sendConfig(id, n) { varps.set(id, n); return sender; },
     }, { get: (t, key) => t[key] ?? (() => sender) });
-    const p = { getCombat: () => ({ getAutocastSpell: () => selected, setAutocastSpell: s => { selected = s; } }),
+    const p = { getCombat: () => ({ getAutocastSpell: () => selected, setAutocastSpell: s => { selected = s; },
+      isAutocastDefensive: () => defensive, setAutocastDefensive: d => { defensive = d; } }),
       getEquipment: () => ({ hasStaffEquipped: () => true, getWeapon: () => new Item(ItemIdentifiers.STAFF_OF_AIR, 1) }),
       getWeapon: () => WeaponInterfaces.STAFF,
       getPacketSender: () => sender, getFightType: () => fightType, setFightType: type => { fightType = type; },

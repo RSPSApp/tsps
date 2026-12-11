@@ -53,9 +53,16 @@ function select(table, player, api, random = Math.random, multiplier = () => 1, 
         }
     }
     const request = { player, tableId: table.table_id, wikiPage: table.wiki_page, domain: chain.state_domain, state: null, handled: false };
-    api?.emitCustomEvent('npc-drops:reward-state', request);
-    if (!request.handled)
-        throw new Error('Missing ordered reward state provider');
+    // A chain whose stages keep nothing between kills (Yama's: each kill's order is its own) has no state to ask for.
+    const stateful = chain.stages.some(stage => stage.eligibility || stage.record_first_received || stage.source_scaling || stage.entries.some(row => row.progression));
+    if (stateful) {
+        api?.emitCustomEvent('npc-drops:reward-state', request);
+        if (!request.handled)
+            throw new Error('Missing ordered reward state provider');
+    }
+    else {
+        request.state = {};
+    }
     validateState(request.state, chain.stages);
     const state = { ...request.state };
     for (const stage of chain.stages) {
@@ -88,6 +95,8 @@ function select(table, player, api, random = Math.random, multiplier = () => 1, 
         if (stage.record_first_received)
             state[stage.record_first_received.state_key] = true;
         return { entry, commit() {
+                if (!stateful)
+                    return;
                 const commit = { ...request, state, committed: false };
                 api.emitCustomEvent('npc-drops:reward-state-commit', commit);
                 if (!commit.committed)

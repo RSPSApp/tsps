@@ -309,7 +309,7 @@
     "petChance": 0
   },
   "contracts": {
-    "about": "Yama's contracts (Wiki: Yama#Contracts and each contract's page; rsprox 799, 3347, 3386, 3389, 3431, 800). Used on Yama they are signed and burn up, and the fight that follows has the baseline's changes and the contract's own. terms and rewardText are the lines its Read shows (captured; the Wiki's for Shard, Worm and Harmony, whose Read no recording has); model is the overlay script's second argument (captured; Worm and Harmony are not, and take the other acquisition contracts'). reward is what a kill gives in place of his standard loot (keepSections: the table sections that still roll, with the tertiary drops; Wiki: uniques can drop from any contracted fight) ([item, amount] rows; oathplate gives the piece chosen at signing); returned: the contract drops again with it (Wiki). name: the item's cache name (title case since the 19 August 2026 rename; the recordings, rev 234-235, have the older lower-case names in the burn and fulfilled lines, which are built from it).",
+    "about": "Yama's contracts (Wiki: Yama#Contracts and each contract's page; rsprox 799, 3347, 3386, 3389, 3431, 800). Used on Yama they are signed and burn up, and the fight that follows has the baseline's changes and the contract's own. terms and rewardText are the lines its Read shows (captured; the Wiki's for Shard, Worm and Harmony, whose Read no recording has); model is the overlay script's second argument (captured; Worm and Harmony are not, and take the other acquisition contracts'). reward is what a kill gives in place of his standard loot (the table's ordered uniques and its tertiary drops still roll; Wiki: uniques can drop from any contracted fight) ([item, amount] rows; oathplate gives the piece chosen at signing); returned: the contract drops again with it (Wiki). name: the item's cache name (title case since the 19 August 2026 rename; the recordings, rev 234-235, have the older lower-case names in the burn and fulfilled lines, which are built from it).",
     "overlay": {
       "interface": 914,
       "script": 7879,
@@ -892,10 +892,7 @@
       "spot": 759,
       "sound": 140
     },
-    "pet": 30888,
-    "keepSections": [
-      "Unique"
-    ]
+    "pet": 30888
   },
   "overheads": {
     "about": "Yama's lines in a fight (Wiki transcript); captured: 'The deal is done.' on a first death, 'Lacking.' after, 'Enough.' at a phase change, a line with every phase 2 special (the rockfall lines with Meteor Strike, the stomp ones with Shadow Stomp) and none with phase 1's.",

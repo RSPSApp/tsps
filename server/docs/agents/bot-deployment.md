@@ -126,8 +126,8 @@ There is no separate plan to define: the id is enough, and the plan runs with it
 (`Plans.Bots.startupPlans`).
 
 - **`BOT_PLANS_ARMED`** arms each template once (arming is per template: one trigger per plan), with
-  the plan's `trigger.ask` (Castle Wars asks first). Unset: `castle-wars`, `pest-control`,
-  `last-man-standing`, `bounty-hunter`. Set empty: none. An admin's arm or disarm (`::bots`, the panel,
+  the plan's `trigger.ask` (Castle Wars asks first). Unset: all five minigame plans (`castle-wars`,
+  `soul-wars`, `pest-control`, `last-man-standing`, `bounty-hunter`). Set empty: none. An admin's arm or disarm (`::bots`, the panel,
   the MCP; saved in `data/saves/bot-plans.json`) wins over the `.env` from then on.
 - **`BOT_PLANS_DEPLOYED`** deploys each id at startup as `<id>_1`. The plan's rows need a `location` of
   their own (there is no admin tile at startup); a plan without one logs a warning and is skipped. An id

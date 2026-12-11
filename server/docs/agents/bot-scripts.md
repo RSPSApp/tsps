@@ -363,13 +363,11 @@ armed, nothing happens: the game is exactly the game.
   *Arm with these settings*), `::bot plan arm <id> [ask|noask] [variable value ...]` / `disarm`,
   the agent MCP's `bot_plan` (`op: "arm" | "disarm" | "triggers"`), or `bots:control`
   (`plan-arm`, `plan-disarm`, `triggers`). The server arms plans at startup from the `.env`
-  (`BOT_PLANS_ARMED`, plan ids, each with its default variables; unset: `castle-wars`, `pest-control`,
-  `last-man-standing`, `bounty-hunter`), and `BOT_PLANS_DEPLOYED` deploys plans at startup. Nothing
+  (`BOT_PLANS_ARMED`, plan ids, each with its default variables; unset: all five minigame plans), and `BOT_PLANS_DEPLOYED` deploys plans at startup. Nothing
   else needs defining first: the id of the plan is enough.
 - **The defaults**: `castle-wars` (a row for each team's portal, 20 a team, so the plan covers the
   whole game), `soul-wars`, `pest-control` (a row for each lander), `last-man-standing` (a row for
-  each mode) and `bounty-hunter`; the `.env` arms the first one, the third, fourth and fifth unless it
-  says otherwise. Each also deploys now, with its counts, from the same window.
+  each mode) and `bounty-hunter`; the `.env` arms all five unless it says otherwise. Each also deploys now, with its counts, from the same window.
 - **A new trigger**: add a `defineTrigger` in `plugins/bots/plans/triggers/` and list it in
   `plans/Plans.Bots.js`; name it in a plan. The shipped plans are `plans/data/plans.json`;
   runtime edits and arming are saved in `data/saves/bot-plans.json`. Never in a script, never in a content plugin.

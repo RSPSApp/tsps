@@ -14,7 +14,7 @@ const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
 const spawned = [];
 const removed = [];
 // What the .env arms at startup unless it says otherwise (Plans.Bots startupPlans).
-const STARTUP_ARMED = ["castle-wars", "pest-control", "last-man-standing", "bounty-hunter"];
+const STARTUP_ARMED = ["castle-wars", "soul-wars", "pest-control", "last-man-standing", "bounty-hunter"];
 
 function setup() {
   Plans.reset();
@@ -294,9 +294,9 @@ test("the default minigame plans name real scripts and parameters, with the bot 
     }
   }
   assert.deepEqual(ids.filter((id) => !control("plans").some((plan) => plan.id === id)), []);
-  // Each names its trigger; the .env arms Castle Wars and the busy ones by default, Soul Wars waits for an admin.
+  // Each names its trigger; the .env arms all five by default.
   const armed = Object.fromEntries(control("plans").filter((plan) => ids.includes(plan.id)).map((plan) => [plan.id, !!plan.armed]));
-  assert.deepEqual(armed, { "castle-wars": true, "soul-wars": false, "pest-control": true, "last-man-standing": true, "bounty-hunter": true });
+  assert.deepEqual(armed, { "castle-wars": true, "soul-wars": true, "pest-control": true, "last-man-standing": true, "bounty-hunter": true });
   assert.ok(control("plans").filter((plan) => ids.includes(plan.id)).every((plan) => plan.trigger?.id));
   // Castle Wars covers the whole game: a row for each team's portal, 20 a team unless set.
   const game = control("plan-preview", { id: "castle-wars" });
@@ -320,14 +320,14 @@ test("plans arm with their trigger and variables, disarm, and the choice outlive
   assert.equal(control("plan-arm", { id: "castle-wars", variables: {}, ask: false }).armed.ask, false);
   control("plan-disarm", { id: "bounty-hunter" });
   const armedPlans = () => Plans.armedPlans().map((entry) => entry.plan.id).sort();
-  assert.deepEqual(armedPlans(), ["castle-wars", "last-man-standing", "pest-control"]);
+  assert.deepEqual(armedPlans(), ["castle-wars", "last-man-standing", "pest-control", "soul-wars"]);
   const saved = JSON.parse(fs.readFileSync(Plans._state.file, "utf8")).armed;
   assert.equal(saved["bounty-hunter"], false, "a default disarmed by an admin stays disarmed");
   const file = Plans._state.file;
   Plans.reset();
   Plans.useDefaults({ armed: STARTUP_ARMED });
   Plans._state.file = file;
-  assert.deepEqual(armedPlans(), ["castle-wars", "last-man-standing", "pest-control"], "arming is read back after a restart");
+  assert.deepEqual(armedPlans(), ["castle-wars", "last-man-standing", "pest-control", "soul-wars"], "arming is read back after a restart");
   assert.throws(() => control("plan-arm", { id: "varrock-oaks" }), /no trigger/, "a plan without a trigger is deployed, not armed");
   assert.throws(() => control("plan-save", { plan: { id: "bad", rows: [{ script: "skilling", count: 1 }], trigger: { id: "nope" } } }), /no trigger 'nope'/);
   const own = control("plan-save", { plan: { id: "cw-mine", rows: [{ script: "skilling", count: 4, location: { x: 2440, y: 3089, z: 0 } }], trigger: { id: "castle-wars-waiting", ask: true, question: "Bots?" } } });

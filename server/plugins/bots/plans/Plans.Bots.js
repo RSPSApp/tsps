@@ -28,7 +28,7 @@ function configureDeployment() {
 //
 //   BOT_PLANS_ARMED=castle-wars,pest-control   armed: their bots log in when a player waits
 //   BOT_PLANS_DEPLOYED=living-personas         deployed now, where the plan's rows say
-const DEFAULT_ARMED = Object.freeze(["castle-wars", "pest-control", "last-man-standing", "bounty-hunter"]);
+const DEFAULT_ARMED = Object.freeze(["castle-wars", "soul-wars", "pest-control", "last-man-standing", "bounty-hunter"]);
 
 const idsOf = (value, fallback) => (value === undefined ? [...fallback] : String(value).split(/[\s,]+/).map((id) => id.trim().toLowerCase()).filter(Boolean));
 

@@ -11,6 +11,11 @@ From RuneLite (https://github.com/runelite/runelite, `runelite-client/src/main/r
 | `star_on.png` | `net/runelite/client/plugins/config/star_on.png` |
 | `switcher_on.png` | `net/runelite/client/plugins/config/switcher_on.png` |
 | `notes_icon.png` | `net/runelite/client/plugins/notes/notes_icon.png` |
+| `loot_tracker_icon.png` | `net/runelite/client/plugins/loottracker/panel_icon.png` |
+| `loot_collapsed.png` | `net/runelite/client/plugins/loottracker/collapsed.png` |
+| `loot_expanded.png` | `net/runelite/client/plugins/loottracker/expanded.png` |
+| `loot_grouped.png` | `net/runelite/client/plugins/loottracker/grouped_loot_icon.png` |
+| `loot_single.png` | `net/runelite/client/plugins/loottracker/single_loot_icon.png` |
 | `search.png` | `net/runelite/client/ui/components/search.png` |
 | `open_rs.png` | `net/runelite/client/ui/open_rs.png` |
 | `xp_overall.png` | `skill_icons/overall.png` |

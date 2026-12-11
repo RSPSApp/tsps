@@ -977,9 +977,10 @@ function checkKudos({ player }) {
 }
 
 /**
- * Study on a museum display case (Digsite floor 528, timeline floor 534). The world object's
- * own model is what the interface shows, as The Golem's case 30 does (rsprox 1723 tick 14869
- * for the sibling Digsite display). Text and display number are the OSRS Wiki's.
+ * Study on a museum display case (Digsite floor 528, timeline floor 534), or the timeline's
+ * King Lathas painting (display 46). The world object's own model is what the interface shows,
+ * as The Golem's case 30 does (rsprox 1723 tick 14869 for the sibling Digsite display); an entry
+ * with `models` (the painting) sends those instead. Text and display number are the OSRS Wiki's.
  */
 function displayText(player, entry) {
   for (const variant of entry.variants ?? []) {
@@ -1010,7 +1011,11 @@ function studyDisplay({ player, objectId, location }) {
   sender.sendString(displayText(player, entry), (group << 16) | DISPLAY_TEXT_COMPONENT);
   sender.sendString(String(entry.number), (group << 16) | numberComponent);
   const modelId = api.core.CacheDefinitions.getObject(objectId)?.models?.[0]?.[0];
-  if (modelId !== undefined) {
+  if (entry.models) {
+    // rsprox local 1002305 tick 936: the king's painting (display 46) fills its own 16 model
+    // components, consecutive from entry.component, and runs no spinner.
+    entry.models.forEach((model, i) => sender.sendInterfaceRawModel(modelUid + i, model));
+  } else if (modelId !== undefined) {
     sender.sendInterfaceRawModel(modelUid, modelId);
     sender.sendClientScript(DISPLAY_SPINNER_SCRIPT, 0, 5, 0, modelUid);
   }
@@ -1081,7 +1086,7 @@ function reshowKudosHud(player) {
 
 module.exports = {
   name: "Museum",
-  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics, the Camdozaal relics, the fossil displays and the wall maps.",
+  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases and the timeline's King Lathas painting, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics, the Camdozaal relics, the fossil displays and the wall maps.",
   members: true,
   register(pluginApi) {
     api = pluginApi;
@@ -1104,6 +1109,7 @@ module.exports = {
     pluginApi.onObjectInteraction("Specimen table", { Clean: cleanTable });
     pluginApi.onObjectInteraction("Information booth", { "Check Kudos": checkKudos });
     pluginApi.onObjectInteraction("Display case", { Study: studyDisplay });
+    pluginApi.onObjectInteraction("Painting", { Study: studyDisplay });
     pluginApi.onItemOnObject(cleanFind);
     pluginApi.onItemOnObject(placeArtefact);
     pluginApi.onItemOnNpc(showArtefact);

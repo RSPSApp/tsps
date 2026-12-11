@@ -159,6 +159,21 @@
     "text": "4th Age - yr 700-800<br><br>Arrav is probably the best known hero from the 4th Age. In his youth, he was found by a tribe that took him to be a good omen and set up a camp that they called Avarrocka. That camp, in later years, became known as our glorious city of Varrock. Many legends are told of Arrav's heroics later in his life.<br><br>The shield of Arrav was lost in year 143 of the 5th Age, when a gang of thieves called the Phoenix Gang broke into Varrock Museum and stole it. King Roald has offered a 1,200gp bounty for the reward of the shield and we keep this display case empty in the hopes it will one day be returned.",
     "variant": "Before Shield of Arrav"
   },
+  "24620": {
+    "component": 66,
+    "interface": 534,
+    "number": 46,
+    "plane": 2,
+    "text": "5th Age - yr 98<br><br>A portrait of King Lathas of Ardougne.",
+    "variant": "Default",
+    "models": [25520,  25532,  25533,  25534,  25535,  25536,  25537,  25538,  25539,  25540,  25541,  25542,  25543,  25544,  25545,  25546],
+    "variants": [
+      {
+        "report": "making_history",
+        "text": "5th Age - yr 98<br><br>One of the survivors of the great battle became king in year 98 of the 5th Age. His goal was to listen to people's views and ensure a fair and equal life for everyone. He was the first of a line of kings in Ardougne that continues to this day. The other survivor of the battle founded the marketplace, allowing people to trade their skills and wares under equal rights and opportunities. More information is available at a small museum north of Ardougne."
+      }
+    ]
+  },
   "24621": {
     "component": 3,
     "interface": 528,

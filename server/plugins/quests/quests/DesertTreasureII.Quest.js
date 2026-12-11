@@ -2341,10 +2341,12 @@ module.exports = function registerDesertTreasureII(api) {
     else if ((inventory.getFreeSlots?.() ?? 1) > 0) inventory.adds(I.RING_OF_SHADOWS_UNCHARGED_, 1);
     else finale.markRingOwed(p); // a full pack: the Mysterious Bandit hands it over (Finale)
     // Wiki (Mysterious Bandit): lamps with no room at completion are claimed from him later
-    // (dt2/Finale.DesertTreasureII.js counts what is neither used nor held as owed).
+    // (dt2/Finale.DesertTreasureII.js keeps the count).
+    let given = 0;
     for (let i = 0; i < 3; i++) {
-      if ((inventory.getFreeSlots?.() ?? 0) > 0) inventory.adds(I.ANCIENT_LAMP, 1);
+      if ((inventory.getFreeSlots?.() ?? 0) > 0) { inventory.adds(I.ANCIENT_LAMP, 1); given++; }
     }
+    finale.setLampsOwed(p, 3 - given);
     quest.complete(p);
   }
 

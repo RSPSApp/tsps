@@ -122,6 +122,41 @@ test("banked lamps are held, not owed, and the lamp can't be banked (Wiki: Banka
   assert.equal(other.allow, true);
 });
 
+test("owed lamps are counted, not inferred: a lamp lost on death isn't owed, a destroyed one is", () => {
+  const f = finale();
+  const p = player();
+  // Completion with room for all three: none owed.
+  p.setAttribute("desert-treasure-ii:reward-lamps-owed", 0);
+  p.setAttribute("desert-treasure-ii:reward-lamps-counted", true);
+  // Three lamps carried into a death and left in the grave (no longer in the pack or bank).
+  assert.equal(f.condition(p, "czT0FW"), false, "lamps in a grave or Death's Office are not owed");
+  f.emit("npc-dialogue:action", { player: p, npcId: BANDIT, stepId: "9A4bvb" });
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.ANCIENT_LAMP), 0);
+  // Wiki (Ancient lamp): "You can get another from the Ancient Vault." after Destroy.
+  f.emit("destroy-item:destroyed", { player: p, itemId: core.ItemIdentifiers.ANCIENT_LAMP, amount: 1 });
+  assert.equal(f.condition(p, "czT0FW"), true);
+  f.emit("npc-dialogue:action", { player: p, npcId: BANDIT, stepId: "9A4bvb" });
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.ANCIENT_LAMP), 1);
+  assert.equal(f.condition(p, "czT0FW"), false, "handed out once");
+  f.emit("destroy-item:destroyed", { player: p, itemId: core.ItemIdentifiers.LOGS, amount: 1 });
+  assert.equal(f.condition(p, "czT0FW"), false, "other items don't count");
+  // Used lamps cap what destroying can owe.
+  p.setAttribute("desert-treasure-ii:reward-lamps-used", 3);
+  f.emit("destroy-item:destroyed", { player: p, itemId: core.ItemIdentifiers.ANCIENT_LAMP, amount: 1 });
+  assert.equal(f.condition(p, "czT0FW"), false);
+});
+
+test("a quiet bank check refuses the lamp without a message", () => {
+  const f = finale();
+  const p = player();
+  const messages = [];
+  p.sendMessage = (text) => messages.push(text);
+  const event = { player: p, item: new core.Item(core.ItemIdentifiers.ANCIENT_LAMP, 1), allow: true, quiet: true };
+  f.hooks.bank.forEach((fn) => fn(event));
+  assert.equal(event.allow, false);
+  assert.deepEqual(messages, []);
+});
+
 test("'Azzanadra offered me a ring...' shows only when completion had no room for the ring, and he hands it over", () => {
   const f = finale();
   const p = player();

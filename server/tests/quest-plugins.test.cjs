@@ -10112,6 +10112,8 @@ test('Desert Treasure II handoff creates the four owned wight stages and grants 
     assert.equal(inventory.getAmount(core.ItemIdentifiers.RING_OF_SHADOWS), 0,
       'an equipped visibility ring yields an equipped reward rather than an inventory duplicate');
     assert.equal(inventory.getAmount(core.ItemIdentifiers.ANCIENT_LAMP), 3);
+    assert.equal(p.getAttribute('desert-treasure-ii:reward-lamps-owed'), 0, 'all three fit: none owed by the bandit');
+    assert.equal(p.getAttribute('desert-treasure-ii:reward-lamps-counted'), true);
     const lamp = { id: core.ItemIdentifiers.ANCIENT_LAMP };
     inventory.get = slot => slot === 0 && inventory.getAmount(core.ItemIdentifiers.ANCIENT_LAMP) > 0 ? lamp : null;
     inventory.deleteAtSlot = (slot, amount) => { assert.equal(slot, 0); inventory.deleteNumber(core.ItemIdentifiers.ANCIENT_LAMP, amount); };

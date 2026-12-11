@@ -101,6 +101,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   // completion, is claimed again from the Mysterious Bandit.
   const REWARD_LAMPS = 3;
   const LAMPS_USED = "desert-treasure-ii:reward-lamps-used";
+  const LAMPS_OWED = "desert-treasure-ii:reward-lamps-owed", LAMPS_COUNTED = "desert-treasure-ii:reward-lamps-counted";
   // The aftermath's blank message boxes and how long each holds (rsprox 1703): the wights' fade
   // (t17912), Sliske leaving (t17937, next line t17952), Enakhra (t17956 -> t17959), Akthanakos (t17960).
   const SLISKE_LEAVES_HOLD = 15, ENAKHRA_LEAVES_HOLD = 3;
@@ -132,6 +133,8 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   api.persistAttribute?.(GATE_OPENED, false);
   api.persistAttribute?.(HORN_REVEALED, false);
   api.persistAttribute?.(LAMPS_USED, 0);
+  api.persistAttribute?.(LAMPS_OWED, 0);
+  api.persistAttribute?.(LAMPS_COUNTED, false);
   api.persistAttribute?.(BANDIT_VISIBLE, false);
   api.persistAttribute?.(BANDIT_MET, false);
   api.persistAttribute?.(RING_OWED, false);
@@ -1020,12 +1023,31 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     const counted = Number(p.getAttribute(LAMPS_USED)) || 0;
     return counted === 0 && p.getAttribute(A.REWARD_LAMP_USED) === true ? REWARD_LAMPS : counted;
   }
-  /** Lamps the bandit still holds for the player: neither used nor in the pack (they can't be banked). */
+  /**
+   * Lamps the bandit still holds for the player. Wiki (Ancient lamp, Mysterious Bandit): only lamps
+   * with no room at completion and destroyed lamps are reclaimed, so those are counted as they
+   * happen and handed out from the count. Where the player's lamps are (a grave, Death's Office,
+   * a storage) never makes one owed.
+   */
   function lampsOwed(p) {
     if (dt2.quest().isComplete?.(p) !== true) return 0;
-    return Math.max(0, REWARD_LAMPS - lampsUsed(p) - p.getInventory().getAmount(I.ANCIENT_LAMP) - bankedLamps(p));
+    if (p.getAttribute(LAMPS_COUNTED) !== true) {
+      // A completion from before the count: seed it once from the lamps neither used nor held.
+      const held = p.getInventory().getAmount(I.ANCIENT_LAMP) + bankedLamps(p);
+      setLampsOwed(p, REWARD_LAMPS - lampsUsed(p) - held);
+    }
+    return Math.max(0, Number(p.getAttribute(LAMPS_OWED)) || 0);
   }
-  /** Lamps banked before banking them was refused (older saves) are held, not owed. */
+  function setLampsOwed(p, owed) {
+    p.setAttribute(LAMPS_OWED, Math.max(0, Math.min(REWARD_LAMPS, owed)));
+    p.setAttribute(LAMPS_COUNTED, true);
+  }
+  function lampDestroyed({ player, itemId, amount }) {
+    if (!player || itemId !== I.ANCIENT_LAMP || dt2.quest().isComplete?.(player) !== true) return;
+    const owed = lampsOwed(player) + Math.max(1, Number(amount) || 1);
+    setLampsOwed(player, Math.min(owed, REWARD_LAMPS - lampsUsed(player)));
+  }
+  /** Lamps banked before banking them was refused (older saves) are held when the count is seeded. */
   function bankedLamps(p) {
     const banks = p.getBanks?.() ?? [];
     let total = 0;
@@ -1038,7 +1060,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   function preventBankingLamps(event) {
     if (event.item?.getId?.() !== I.ANCIENT_LAMP) return;
     event.allow = false;
-    event.player?.sendMessage?.("The lamp cannot be placed in the bank.");
+    if (!event.quiet) event.player?.sendMessage?.("The lamp cannot be placed in the bank.");
   }
   const isBandit = (npcId) => npcId === N.MYSTERIOUS_BANDIT || npcId === BANDIT_MULTINPC;
   /** His first talk until its menu has opened once, then the standard one ("historical" predates his shop). */
@@ -1070,7 +1092,10 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       // An owed ring keeps a slot for itself: his lamps come first in the talk.
       const room = (p.getInventory().getFreeSlots?.() ?? 0) - (p.getAttribute(RING_OWED) === true ? 1 : 0);
       const lamps = Math.min(lampsOwed(p), Math.max(0, room));
-      if (lamps > 0) p.getInventory().adds(I.ANCIENT_LAMP, lamps);
+      if (lamps > 0) {
+        p.getInventory().adds(I.ANCIENT_LAMP, lamps);
+        setLampsOwed(p, lampsOwed(p) - lamps);
+      }
       event.handled = true;
       return;
     }
@@ -1184,13 +1209,14 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   api.onNpcBeforeDeath(figureBeforeDeath);
   api.onGroundItemPickup(medallionPickup);
   api.onCanBankItem(preventBankingLamps);
+  api.onCustomEvent("destroy-item:destroyed", lampDestroyed);
   api.registerArea(new StaticChamberArea([new core.Boundary(3264, 3319, 6400, 6463, 0)]));
 
   /** Completion had no room for the ring of shadows: the Mysterious Bandit hands it over later. */
   function markRingOwed(p) { p.setAttribute(RING_OWED, true); }
 
   return {
-    markRingOwed, startKnockout, startBetrayal, handleObject, handleGateToggle, processCell, leaveCell, figurePrays,
+    markRingOwed, setLampsOwed, startKnockout, startBetrayal, handleObject, handleGateToggle, processCell, leaveCell, figurePrays,
     figureDefeated, wightsDefeated, handleLogin, handleLogout, handleDeath, resumeHornRoom: climbVaultSteps, rubLamp, syncVarbits, leaveHornRoom, inScene, lockpicking, placeFightLocs, clearFightLocs,
   };
 };

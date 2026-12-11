@@ -502,6 +502,34 @@ test('final death cancels queued encounter damage instead of hitting after the k
     f.apply();
     assert.equal(f.player.getHitpoints(), 99);
 });
+test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm a tick later (rsprox 3281 2759, 1703 16251)', t => {
+    const f = fixture();
+    const scripts = [], sounds = [];
+    const sender = new Proxy({}, { get: (_target, key) => (...args) => {
+        if (key === 'sendClientScript') scripts.push(args);
+        if (key === 'sendSoundEffect') sounds.push(args[0]);
+        return sender;
+    } });
+    f.player.getPacketSender = () => sender;
+    f.fight.setShadow(true);
+    const shadowX = f.player.getLocation().getX();
+    const queued = [];
+    t.mock.method(Common, 'later', (ticks, action) => queued.push([ticks, action]));
+    f.fight.finish();
+    assert.deepEqual(scripts, [], 'no fade on the lethal hit: live fades with the kill count (1703 16244 -> 16251)');
+    const { onDeath } = require('../plugins/bosses/whisperer/Fight.Whisperer');
+    try { onDeath({ npc: f.fight.boss }); } catch { /* the fixture lacks the reward plumbing after the fade */ }
+    assert.deepEqual(scripts[0], [1833, 0, 255, 0, 0, 20]);
+    assert.ok(sounds.includes(3963));
+    assert.equal(f.fight.shadow, true, 'still in the Shadow Realm behind the fade');
+    assert.equal(f.player.getLocation().getX(), shadowX);
+    const [ticks, action] = queued.find(([after]) => after === 1) ?? [];
+    assert.equal(ticks, 1);
+    action();
+    assert.equal(f.fight.shadow, false);
+    assert.equal(f.player.getLocation().getX(), shadowX + Common.data.site.realmOffset);
+    assert.deepEqual(scripts.at(-1), [1833, 0, 0, 0, 255, 20]);
+});
 test('projectile prayer is checked at scheduled impact and correct protection prevents recoil too', t => {
     const f = fixture();
     t.mock.method(core.CombatFactory, 'applyStyleDamage', hit => { hit.getHits()[0].setDamage(20); hit.updateTotalDamage(); });

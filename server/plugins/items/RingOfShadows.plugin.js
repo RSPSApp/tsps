@@ -74,9 +74,15 @@ function setCharges(player, ring, count) {
   refresh(player);
 }
 
-function itemBox(player, text) {
-  const { DialogueChainBuilder, ItemStatementDialogue } = core;
+/**
+ * The ring's item box. Its text goes to the chat as the box's own history line (type 115); live sends
+ * no game message besides it (rsprox 2337 t46, 1698 t106). `then` runs once it is continued.
+ */
+function itemBox(player, text, then = null) {
+  const { DialogueChainBuilder, ItemStatementDialogue, ActionDialogue } = core;
   const builder = new DialogueChainBuilder().add(new ItemStatementDialogue(0, core.ItemIdentifiers.RING_OF_SHADOWS, text));
+  // An action only ever ends a chain: anywhere else it stalls the client.
+  if (then) builder.add(new ActionDialogue(1, { execute: () => then() }));
   player.getDialogueManager().startDialogues(builder);
 }
 
@@ -120,8 +126,10 @@ function teleport(player, ring, index) {
     return;
   }
   if (!unlocked(player, index)) {
-    itemBox(player, LOCKED_MESSAGE);
-    player.sendMessage(LOCKED_MESSAGE);
+    // Live asks again once the box is continued (rsprox 2337 t46-49).
+    itemBox(player, LOCKED_MESSAGE, () => {
+      if (held(player, ring) && charges(ring) > 0) teleportMenu(player, ring);
+    });
     return;
   }
   if (destination.label === "Lassar Undercity" && player.getEquipment().getItems().includes(ring) && player.getInventory().getFreeSlots() < 1) {
@@ -151,10 +159,18 @@ function inventoryTeleport({ player, item, subOpId }) {
     player.sendMessage("Your ring of shadows has no charges left.");
     return;
   }
+  teleportMenu(player, item);
+}
+
+/** The chat menu: a destination not yet unlocked is struck through (rsprox 1698 t112, 2337 t49). */
+function teleportMenu(player, ring) {
   api.sendMultiChatboxPrompt(
     player,
     "Where would you like to teleport to?",
-    ...DESTINATIONS.flatMap((destination, index) => [destination.label, () => teleport(player, item, index)])
+    ...DESTINATIONS.flatMap((destination, index) => [
+      unlocked(player, index) ? destination.label : `<str>${destination.label}`,
+      () => teleport(player, ring, index),
+    ])
   );
 }
 
@@ -199,9 +215,7 @@ function addCharges(player, ring, asked) {
   }
   for (const rune of RUNES) player.getInventory().deleteNumber(core.ItemIdentifiers[rune], added);
   setCharges(player, ring, have + added);
-  const message = `You add ${added.toLocaleString("en-US")} charge${added === 1 ? "" : "s"} to the ring of shadows.`;
-  player.sendMessage(message);
-  itemBox(player, message);
+  itemBox(player, `You add ${added.toLocaleString("en-US")} charge${added === 1 ? "" : "s"} to the ring of shadows.`);
 }
 
 /** Using any of the four runes on the ring asks how many charges to add. */
@@ -291,5 +305,5 @@ module.exports = {
   UNLOCKED_ATTRIBUTE,
   MAX_CHARGES,
   DESTINATIONS,
-  _test: { charges, setCharges, teleport, useRune, addCharges, uncharge, useTablet, check },
+  _test: { charges, setCharges, teleport, teleportMenu, useRune, addCharges, uncharge, useTablet, check },
 };

@@ -411,8 +411,8 @@ function teleportIntoHouse(player, buildingMode, landing = null) {
   showHouseLoading(player, { sound: false, jingle: houseFor(player).save });
   loadHouse(player, { 2: () => hideHouseLoading(player) });
   // A teleport into the house is an entry too; no portal, so `location` is null (the Kebos diary's
-  // Hosidius-portal task stays the portal's).
-  api.emitCustomEvent("poh:entered", { player, location: null });
+  // Hosidius-portal task stays the portal's). `buildingMode`: entered in Build mode.
+  api.emitCustomEvent("poh:entered", { player, location: null, buildingMode: Boolean(houseFor(player)?.buildingMode) });
 }
 
 function hasFollower(player) {
@@ -1963,7 +1963,7 @@ function loadOwnHouse(player, buildingMode, location, diaryEntryContext, walked 
   const save = houseStateFor(player);
   const enter = () => {
     enterHouse(player, buildingMode, diaryEntryContext, "portal");
-    if (houseFor(player)) api.emitCustomEvent("poh:entered", { player, location });
+    if (houseFor(player)) api.emitCustomEvent("poh:entered", { player, location, buildingMode: Boolean(houseFor(player)?.buildingMode) });
   };
   if (walked) {
     showHouseLoading(player, { jingle: save });

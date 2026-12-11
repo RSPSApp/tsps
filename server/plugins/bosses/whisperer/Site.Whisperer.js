@@ -126,13 +126,23 @@ class Session {
     this.clearEntrance();
     this.player.setAttribute(Common.INSIDE_ATTRIBUTE, false);
     this.player.getPacketSender().sendVarbit(Common.data.sanity.realmVarbit, 0);
-    this.player.getPacketSender().closeSubInterface(Common.data.sanity.helper);
+    closeSanity(this.player);
     Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
     if (!this.area.isDestroyed())
       this.area.destroy();
   }
 }
 const sessionOf = Common.sessionOf;
+/**
+ * The sanity HUD shares the overlay slot with the fade (every capture: 834 on toplevel component 1), so a session
+ * ending behind a fade leaves the fade alone.
+ */
+function closeSanity(player) {
+  const sender = player.getPacketSender();
+  const mounted = sender.getSubInterfaceAt?.(Common.data.sanity.helper)?.groupId;
+  if (mounted === undefined || mounted === Common.data.sanity.interface)
+    sender.closeSubInterface(Common.data.sanity.helper);
+}
 function complete(player) {
   const request = { player, key: Common.data.quest, complete: false };
   Common.api.emitCustomEvent('quest:is-complete', request);
@@ -338,7 +348,7 @@ function recover({ player }) {
     player.setAttribute(Common.INSIDE_ATTRIBUTE, false);
     player.moveTo(Common.location(Common.data.site.outside));
     player.getPacketSender().sendVarbit(Common.data.sanity.realmVarbit, 0);
-    player.getPacketSender().closeSubInterface(Common.data.sanity.helper);
+    closeSanity(player);
   }
 }
 function grave(request) {

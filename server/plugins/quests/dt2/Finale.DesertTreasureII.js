@@ -97,6 +97,33 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const SMOKE_BOMB_STEP = "lnBBaf";
   const RING_NOT_BROUGHT_STEP = "5SaTEj", RING_BROUGHT_STEP = "ZicU9h";
   const LAMP_SOUND = 2655, LAMP_XP = 100000, LAMP_MIN_LEVEL = 60;
+  // Wiki (Ancient lamp): "Three are given to the player"; a destroyed one, or one that had no room at
+  // completion, is claimed again from the Mysterious Bandit.
+  const REWARD_LAMPS = 3;
+  const LAMPS_USED = "desert-treasure-ii:reward-lamps-used";
+  const LAMPS_OWED = "desert-treasure-ii:reward-lamps-owed", LAMPS_COUNTED = "desert-treasure-ii:reward-lamps-counted";
+  // The aftermath's blank message boxes and how long each holds (rsprox 1703): the wights' fade
+  // (t17912), Sliske leaving (t17937, next line t17952), Enakhra (t17956 -> t17959), Akthanakos (t17960).
+  const SLISKE_LEAVES_HOLD = 15, ENAKHRA_LEAVES_HOLD = 3;
+
+  // ---------------------------------------------------------------- the Mysterious Bandit (post-quest)
+  // The vault's multinpc 12412 (npc-spawns.json, rsprox 3168) shows 12347 while dt2_ring_npc_vis is
+  // 1: live sets it the first time a finished player enters the Ancient Vault (rsprox 2337 t56; 1703
+  // leaves it 0 at completion). dt2_ring_npc_met_before is set as his first talk's menu opens (3168
+  // t12784). "I need another ring." and Trade open his shop: one uncharged ring (3168 t13638, inv
+  // 816) at the Wiki's 75,000 coins.
+  const BANDIT_VISIBLE_VARBIT = 15151, BANDIT_MET_VARBIT = 15143;
+  const BANDIT_VISIBLE = "desert-treasure-ii:bandit-visible", BANDIT_MET = "desert-treasure-ii:bandit-met";
+  const BANDIT_PAGE = "Mysterious Bandit", BANDIT_SHOP_NAME = "Mysterious Bandit";
+  const BANDIT_FIRST_TIME = "first-time-speaking", BANDIT_STANDARD = "standard-dialogue";
+  const BANDIT_MET_LINE = "Indeed.";
+  const BANDIT_LAMP_CONDITIONS = new Set(["UUYlO3", "czT0FW"]), BANDIT_LAMP_HANDOUTS = new Set(["v4Qwiy", "9A4bvb"]);
+  const BANDIT_RING_NOT_GIVEN = "Aq6SKx", BANDIT_RING_HANDOUT = "rD9gb-", BANDIT_SHOP_STEP = "zNvs5S";
+  // Transcript (Mysterious Bandit): a player who "did not receive a ring of shadows after completing
+  // Desert Treasure II" asks him for it. Here that is a completion with no room for the ring.
+  const RING_OWED = "desert-treasure-ii:ring-owed";
+  const BANDIT_SHOP_ID = 1950, RING_PRICE = 75000, RING_SHOP_RESTOCK_TICKS = 1;
+  const BANDIT_MULTINPC = 12412; // dt2_vault_bandit: transforms [-1, 12347, -1] on 15151 (cache)
 
   const FADE_MOUNT = (161 << 16) | 1, FADE_GROUP = 174, FADE_SCRIPT = 948;
   const FADE_OUT = [0, 255, 0, 0, 50], FADE_IN = [0, 0, 0, 255, 50], FADE_BLACK = [0, 0, 0, 0, 0];
@@ -105,6 +132,12 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const HORN_REVEALED = "desert-treasure-ii:final-horn-revealed";
   api.persistAttribute?.(GATE_OPENED, false);
   api.persistAttribute?.(HORN_REVEALED, false);
+  api.persistAttribute?.(LAMPS_USED, 0);
+  api.persistAttribute?.(LAMPS_OWED, 0);
+  api.persistAttribute?.(LAMPS_COUNTED, false);
+  api.persistAttribute?.(BANDIT_VISIBLE, false);
+  api.persistAttribute?.(BANDIT_MET, false);
+  api.persistAttribute?.(RING_OWED, false);
 
   const scenes = new WeakMap(); // player -> the scene playing (knockout, altar, betrayal ...)
   const fightLocs = new WeakMap(); // player -> the owner-only locs of the Figure's fight
@@ -171,6 +204,16 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     return api.spawnNpc({ id, x, y, z, wanderRadius: 0, owner: p, ownerOnly: true });
   }
   const typed = (p, speaker, line) => sender(p).sendTypedMessage?.(116, `${speaker}|${line}`);
+  /** Live's blank message box over a scene, with no "Click here to continue" (229, rsprox 1703). */
+  const blankBox = (p) => core.StatementDialogue?.send?.(p, "", false);
+  /** Holds the aftermath's transcript behind a blank box for `ticks`, then carries on. */
+  function holdAftermath(event, ticks) {
+    const p = event.player;
+    event.wait = (resume) => {
+      blankBox(p);
+      later(p, ticks, resume);
+    };
+  }
 
   // ---------------------------------------------------------------- varbits
   /** The finale's varbits that the main file's progress sync does not send. */
@@ -181,6 +224,8 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     out.sendVarbit(HOLDING_INVENTORY_VARBIT, p.getAttribute(A.FINAL_CELL_GEAR) ? 3 : 0);
     out.sendVarbit(HORN_ROOM_VARBIT, hornRoom.has(p) ? 1 : 0);
     out.sendVarbit(QUEST_FINISHED_VARBIT, complete ? 1 : 0);
+    out.sendVarbit(BANDIT_VISIBLE_VARBIT, complete && p.getAttribute(BANDIT_VISIBLE) === true ? 1 : 0);
+    out.sendVarbit(BANDIT_MET_VARBIT, p.getAttribute(BANDIT_MET) === true ? 1 : 0);
   }
   function leaveHornRoom(p) {
     if (!hornRoom.delete(p)) return;
@@ -783,6 +828,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     sender(p).sendEntityHintRemoval?.(false);
     dt2.syncNativeProgress(p);
     fade(p, FADE_OUT);
+    blankBox(p);
     scene(p, "aftermath", [
       [2, () => {
         const sliske = owned(p).finalSliske;
@@ -814,17 +860,20 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
         later(p, 2, () => removeNpc(brother));
       }
       actors.finalBarrows = [];
+      holdAftermath(event, SLISKE_LEAVES_HOLD);
       return;
     }
     if (stepId === "A-dpq5") {
       depart(p, actors.finalEnakhra, 10127, 2389);
       actors.finalEnakhra = null;
+      holdAftermath(event, ENAKHRA_LEAVES_HOLD);
       return;
     }
     if (stepId === "THImb4") {
       depart(p, actors.finalAkthanakos, 9881, 2391);
       actors.finalAkthanakos = null;
       event.wait = (resume) => scene(p, "static-room", [
+        [0, () => blankBox(p)],
         [4, () => {
           dt2.setFinalAftermath(p, 112);
           fade(p, FADE_OUT);
@@ -906,11 +955,17 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     if (variant === "the-desert-treasure-aftermath" && speaker === "Azzanadra"
       && /^And on that note, I must leave you/.test(event.text ?? "")) event.after = () => azzanadraLeaves(p);
   }
-  /** The aftermath's ring of visibility branch (the transcript leaves it to the server). */
+  /**
+   * The aftermath's ring of visibility branch (the transcript leaves it to the server). Live counts a
+   * banked ring as brought: rsprox 1703 played "Thank you." (t18005) with the ring only in the bank
+   * (inv 95 at t16616, never in the pack or worn after the cell).
+   */
   function resolveRingCondition({ player, stepId }) {
     if (stepId !== RING_NOT_BROUGHT_STEP && stepId !== RING_BROUGHT_STEP) return null;
     const ring = I.RING_OF_VISIBILITY;
-    const brought = player.getInventory().getAmount(ring) > 0 || (player.getEquipment?.()?.getAmount?.(ring) ?? 0) > 0;
+    const banked = (player.getBanks?.() ?? []).some((bank, tab) =>
+      tab !== core.Bank?.BANK_SEARCH_TAB_INDEX && Number(bank?.getAmount?.(ring) ?? 0) > 0);
+    const brought = player.getInventory().getAmount(ring) > 0 || (player.getEquipment?.()?.getAmount?.(ring) ?? 0) > 0 || banked;
     return stepId === RING_BROUGHT_STEP ? brought : !brought;
   }
 
@@ -953,16 +1008,143 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     skills.addExperience(skill, LAMP_XP, true);
     if (skills.getExperience(skill) === before) return;
     inventory.deleteAtSlot(slot, 1);
+    const used = lampsUsed(p);
     // dt2_reward_lamp is set by the first lamp used (rsprox 1703).
     p.setAttribute(A.REWARD_LAMP_USED, true);
+    p.setAttribute(LAMPS_USED, used + 1);
     dt2.syncNativeProgress(p);
     sound(p, LAMP_SOUND);
     dt2.statement(p, `<col=0000ff>Your wish has been granted!</col><br>You have been awarded 100,000 ${name} experience!`);
   }
 
+  // ---------------------------------------------------------------- the Mysterious Bandit
+  /** Lamps used; a save from before the count knows only that one was (treated as all three). */
+  function lampsUsed(p) {
+    const counted = Number(p.getAttribute(LAMPS_USED)) || 0;
+    return counted === 0 && p.getAttribute(A.REWARD_LAMP_USED) === true ? REWARD_LAMPS : counted;
+  }
+  /**
+   * Lamps the bandit still holds for the player. Wiki (Ancient lamp, Mysterious Bandit): only lamps
+   * with no room at completion and destroyed lamps are reclaimed, so those are counted as they
+   * happen and handed out from the count. Where the player's lamps are (a grave, Death's Office,
+   * a storage) never makes one owed.
+   */
+  function lampsOwed(p) {
+    if (dt2.quest().isComplete?.(p) !== true) return 0;
+    if (p.getAttribute(LAMPS_COUNTED) !== true) {
+      // A completion from before the count: seed it once from the lamps neither used nor held.
+      const held = p.getInventory().getAmount(I.ANCIENT_LAMP) + bankedLamps(p);
+      setLampsOwed(p, REWARD_LAMPS - lampsUsed(p) - held);
+    }
+    return Math.max(0, Number(p.getAttribute(LAMPS_OWED)) || 0);
+  }
+  function setLampsOwed(p, owed) {
+    p.setAttribute(LAMPS_OWED, Math.max(0, Math.min(REWARD_LAMPS, owed)));
+    p.setAttribute(LAMPS_COUNTED, true);
+  }
+  function lampDestroyed({ player, itemId, amount }) {
+    if (!player || itemId !== I.ANCIENT_LAMP || dt2.quest().isComplete?.(player) !== true) return;
+    // The event comes after the lamp is gone, so a first count seeded now already owes it.
+    if (player.getAttribute(LAMPS_COUNTED) !== true) { lampsOwed(player); return; }
+    const owed = lampsOwed(player) + Math.max(1, Number(amount) || 1);
+    setLampsOwed(player, Math.min(owed, REWARD_LAMPS - lampsUsed(player)));
+  }
+  /** Lamps banked before banking them was refused (older saves) are held when the count is seeded. */
+  function bankedLamps(p) {
+    const banks = p.getBanks?.() ?? [];
+    let total = 0;
+    banks.forEach((bank, tab) => {
+      if (tab !== core.Bank?.BANK_SEARCH_TAB_INDEX) total += Number(bank?.getAmount?.(I.ANCIENT_LAMP) ?? 0);
+    });
+    return total;
+  }
+  // Wiki (Ancient lamp): "Bankable: No". Banking one would let the bandit count it as owed.
+  function preventBankingLamps(event) {
+    if (event.item?.getId?.() !== I.ANCIENT_LAMP) return;
+    event.allow = false;
+    if (!event.quiet) event.player?.sendMessage?.("The lamp cannot be placed in the bank.");
+  }
+  const isBandit = (npcId) => npcId === N.MYSTERIOUS_BANDIT || npcId === BANDIT_MULTINPC;
+  /** His first talk until its menu has opened once, then the standard one ("historical" predates his shop). */
+  function selectBanditVariant({ player, npcId }) {
+    if (!player || !isBandit(npcId)) return null;
+    // Only his first talk has "Azzanadra offered me a ring..." (transcript): it stays his talk
+    // until an owed ring is handed over.
+    if (player.getAttribute(RING_OWED) === true) return BANDIT_FIRST_TIME;
+    return player.getAttribute(BANDIT_MET) === true ? BANDIT_STANDARD : BANDIT_FIRST_TIME;
+  }
+  function resolveBanditCondition({ player, npcId, stepId }) {
+    if (!player || !isBandit(npcId)) return null;
+    if (BANDIT_LAMP_CONDITIONS.has(stepId)) return lampsOwed(player) > 0;
+    if (stepId === BANDIT_RING_NOT_GIVEN) return player.getAttribute(RING_OWED) === true;
+    return null;
+  }
+  function banditLine(event) {
+    const p = event?.player;
+    if (!p || !isBandit(event.npcId) || event.text !== BANDIT_MET_LINE || p.getAttribute(BANDIT_MET) === true) return;
+    event.after = () => {
+      p.setAttribute(BANDIT_MET, true);
+      syncVarbits(p);
+    };
+  }
+  function banditAction(event) {
+    const p = event?.player;
+    if (!p || !isBandit(event.npcId)) return;
+    if (BANDIT_LAMP_HANDOUTS.has(event.stepId)) {
+      // An owed ring keeps a slot for itself: his lamps come first in the talk.
+      const room = (p.getInventory().getFreeSlots?.() ?? 0) - (p.getAttribute(RING_OWED) === true ? 1 : 0);
+      const lamps = Math.min(lampsOwed(p), Math.max(0, room));
+      if (lamps > 0) {
+        p.getInventory().adds(I.ANCIENT_LAMP, lamps);
+        setLampsOwed(p, lampsOwed(p) - lamps);
+      }
+      event.handled = true;
+      return;
+    }
+    if (event.stepId === BANDIT_RING_HANDOUT) {
+      if (p.getAttribute(RING_OWED) !== true) { event.handled = true; return; }
+      if ((p.getInventory().getFreeSlots?.() ?? 0) < 1) {
+        p.sendMessage("You don't have enough inventory space.");
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      p.getInventory().adds(I.RING_OF_SHADOWS_UNCHARGED_, 1);
+      p.setAttribute(RING_OWED, false);
+      return;
+    }
+    if (event.stepId === BANDIT_SHOP_STEP) {
+      // The chat closes as the shop opens (3168 t13638).
+      event.wait = () => openBanditShop(p);
+    }
+  }
+  function openBanditShop(p) {
+    const { ShopDefinition, ShopManager } = core;
+    if (!ShopManager.hasShop(BANDIT_SHOP_ID)) {
+      const stock = [{ id: I.RING_OF_SHADOWS_UNCHARGED_, amount: 1, restockTicks: RING_SHOP_RESTOCK_TICKS, price: RING_PRICE }];
+      ShopManager.registerShop(new ShopDefinition(BANDIT_SHOP_ID, BANDIT_SHOP_NAME, "COINS", stock, 100, 100, 100,
+        "desert-treasure-ii", { buysNothing: true }));
+    }
+    ShopManager.open(p, BANDIT_SHOP_ID);
+  }
+  function tradeBandit({ player }) {
+    if (dt2.quest().isComplete?.(player) !== true) return false;
+    openBanditShop(player);
+    return true;
+  }
+  /** The first visit after the quest makes him visible for good (rsprox 2337 t56). */
+  function revealBandit(player) {
+    if (player.getAttribute(BANDIT_VISIBLE) === true || dt2.quest().isComplete?.(player) !== true) return;
+    player.setAttribute(BANDIT_VISIBLE, true);
+    syncVarbits(player);
+  }
+
   // ---------------------------------------------------------------- the static vault chamber
   class StaticChamberArea extends core.Area {
     getName() { return "Elder Vault"; }
+    postEnter(actor) {
+      if (actor?.isPlayer?.()) revealBandit(actor.getAsPlayer?.() ?? actor);
+    }
     postLeave(actor) {
       if (actor?.isPlayer?.()) leaveHornRoom(actor.getAsPlayer?.() ?? actor);
     }
@@ -1021,12 +1203,22 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onNpcDialogueCondition(resolveRingCondition);
+  api.onNpcDialogueVariant(selectBanditVariant);
+  api.onNpcDialogueCondition(resolveBanditCondition);
+  api.onCustomEvent("npc-dialogue:line", banditLine);
+  api.onCustomEvent("npc-dialogue:action", banditAction);
+  api.onNpcInteraction(BANDIT_PAGE, { Trade: tradeBandit });
   api.onNpcBeforeDeath(figureBeforeDeath);
   api.onGroundItemPickup(medallionPickup);
+  api.onCanBankItem(preventBankingLamps);
+  api.onCustomEvent("destroy-item:destroyed", lampDestroyed);
   api.registerArea(new StaticChamberArea([new core.Boundary(3264, 3319, 6400, 6463, 0)]));
 
+  /** Completion had no room for the ring of shadows: the Mysterious Bandit hands it over later. */
+  function markRingOwed(p) { p.setAttribute(RING_OWED, true); }
+
   return {
-    startKnockout, startBetrayal, handleObject, handleGateToggle, processCell, leaveCell, figurePrays,
+    markRingOwed, setLampsOwed, startKnockout, startBetrayal, handleObject, handleGateToggle, processCell, leaveCell, figurePrays,
     figureDefeated, wightsDefeated, handleLogin, handleLogout, handleDeath, resumeHornRoom: climbVaultSteps, rubLamp, syncVarbits, leaveHornRoom, inScene, lockpicking, placeFightLocs, clearFightLocs,
   };
 };

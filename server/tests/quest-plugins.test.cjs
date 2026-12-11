@@ -411,21 +411,23 @@ test('a shop version named after a quest opens once its quest state matches (#83
   assert.equal(pick(babaYaga), babaYaga[0]);
 });
 
-test('DT2 medallions cannot be banked while ordinary items remain bankable', () => {
+test('DT2 medallions and reward lamps cannot be banked while ordinary items remain bankable', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
-  assert.equal(handlers.canBankItem.length, 1);
+  // The medallions here, the reward lamps in dt2/Finale (Wiki: Ancient lamp, "Bankable: No").
+  assert.equal(handlers.canBankItem.length, 2);
+  const bank = event => handlers.canBankItem.forEach(handler => handler(event));
   const ids = api.core.ItemIdentifiers;
   const player = { messages: [], sendMessage(message) { this.messages.push(message); } };
-  for (const id of [ids.VARDORVIS_MEDALLION, ids.PERSERIYAS_MEDALLION, ids.SUCELLUS_MEDALLION, ids.WHISPERERS_MEDALLION]) {
+  for (const id of [ids.VARDORVIS_MEDALLION, ids.PERSERIYAS_MEDALLION, ids.SUCELLUS_MEDALLION, ids.WHISPERERS_MEDALLION, ids.ANCIENT_LAMP]) {
     const event = { player, item: new api.core.Item(id), allow: null };
-    handlers.canBankItem[0](event);
-    assert.equal(event.allow, false, `medallion ${id} should remain outside the bank`);
+    bank(event);
+    assert.equal(event.allow, false, `item ${id} should remain outside the bank`);
   }
   const rune = { player, item: new api.core.Item(ids.AIR_RUNE), allow: null };
-  handlers.canBankItem[0](rune);
+  bank(rune);
   assert.equal(rune.allow, null, 'ordinary items keep the normal bank policy');
-  assert.equal(player.messages.length, 4);
+  assert.equal(player.messages.length, 5);
 });
 
 test('completed Desert Treasure I players can ask Rasolo for a replacement Ring of Visibility', () => {
@@ -6879,10 +6881,12 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
         if (name === 'npc-dialogue:action') dialogueActions.push(handler);
         if (name === 'npc-dialogue:choice') dialogueChoices.push(handler);
         if (name === 'interface:closed') closedHooks.push(handler);
+        if (name === 'npc-dialogue:line') lineHooks.push(handler);
       };
       return target[prop];
     },
   });
+  const lineHooks = [];
   const runtime = require('../plugins/quests/QuestRuntime');
   const startTranscript = runtime.startTranscript;
   const transcripts = require('../data/definitions/npc-dialogues.json')['Desert Treasure II - The Fallen Empire'].variants;
@@ -6944,7 +6948,11 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
     assert.equal(counts.get(I.UNCHARGED_CELL_2), 8, 'the cells can be collected before charging the totems');
     crate();
     assert.equal(counts.get(I.UNCHARGED_CELL_2), 8, 'repeating Search does not duplicate cells');
+    assert.equal(lastStatement(), 'The crate is filled with uncharged cells, but you already have plenty.', 'Wiki transcript "taking uncharged cells"');
     counts.set(I.UNCHARGED_CELL_2, 2);
+    crate();
+    assert.equal(counts.get(I.UNCHARGED_CELL_2), 2, 'any cells carried are "plenty" (Wiki transcript)');
+    counts.set(I.UNCHARGED_CELL_2, 0);
     crate();
     assert.equal(counts.get(I.UNCHARGED_CELL_2), 8, 'destroyed cells can be recovered from the crate');
     const altar = { x: 8204, y: 1617, z: 0 };
@@ -7001,7 +7009,15 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
     dialogueActions.forEach((handler) => handler({ player, stepId: 'cI7y6E' }));
     assert.ok(player.syntaxAction, 'the transcript prompt asks for a search term');
     player.syntaxAction.execute('zaros');
+    assert.deepEqual(lastLines(), ['Checking...', 'Error: Access to data denied.', 'Please specify another search term.'],
+      'the Wiki (Golem (Desert Treasure II)) lists Zaros as denied');
+    runLastAction();
+    player.syntaxAction.execute('guthix');
     assert.deepEqual(lastLines(), ['Checking...', 'Error: No data found.', 'Please specify another search term.']);
+    runLastAction();
+    player.syntaxAction.execute('vardorvs');
+    assert.deepEqual(lastLines(), ['Checking...', 'Error: No data found.', 'Please specify another search term.'],
+      'no typo tolerance: the Wiki notes "Thammaron" was only accepted once added');
     runLastAction();
     player.syntaxAction.execute('                      vardorvis');
     assert.deepEqual(lastLines(), ['Checking...', 'Error: No data found.', 'Please specify another search term.'],
@@ -7015,14 +7031,32 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
       assert.equal(attrs.get('desert-treasure-ii:golem-record-open') ?? null, null, `${term} must not open a record`);
     }
     const previousTranscripts = searches.length;
-    for (const term of ['Vardorvis', 'Perseriya', 'Sucellus', 'Whisperer']) {
+    // The Wiki's full names; the reaction's last line (rsprox 1703 [1412], [1433], [1374], [1395]).
+    const reactions = { 'Carnifex Maximus': ['vardorvis', 1, "I suppose there's worse places to start."],
+      Perseriya: ['perseriya', 2, 'Yeah... sounds about right.'], 'duke sucellus': ['sucellus', 4, 'Fascinating...'],
+      'The Whisperer': ['the-whisperer-true-name-classified', 8,
+        'A few of the other archaeologists recently set up a dig in Camdozaal. Perhaps they\'ll have found something of note.'] };
+    for (const term of Object.keys(reactions)) {
+      const [variantKey, bit, lastLine] = reactions[term];
       runLastAction();
       player.syntaxAction.execute(term);
       assert.deepEqual(lastLines(), ['Checking...', 'Data found. Outputting now.']);
       runLastAction();
       assert.ok(packetCalls.some(([name, id]) => name === 'sendInterface' && id === 748), 'the record opens the stoneplaque');
       closedHooks.forEach((handler) => handler({ player, interfaceId: 748 }));
-      if (term === 'Vardorvis') {
+      assert.equal(searches.at(-1), `familiar-faces-powering-up-the-golem-machine-${variantKey}`);
+      const asked = attrs.get('desert-treasure-ii:searched-names') ?? 0;
+      assert.equal(asked & bit, 0, 'the name is not asked as its record closes');
+      const pages = [{ variants: [searches.at(-1)] }];
+      const earlier = { player, text: 'Not the last line.', pages };
+      lineHooks.forEach((handler) => handler(earlier));
+      earlier.before?.();
+      assert.equal((attrs.get('desert-treasure-ii:searched-names') ?? 0) & bit, 0, 'an interrupted reaction leaves it unasked');
+      const line = { player, text: lastLine, pages };
+      lineHooks.forEach((handler) => handler(line));
+      line.before?.();
+      assert.equal(attrs.get('desert-treasure-ii:searched-names') & bit, bit, 'asked on the reaction\'s last line');
+      if (term === 'Carnifex Maximus') {
         // "Do you wish to specify another search term?" Yes. (rsprox 1703 [1375-1377]).
         const other = { player, option: 'No.', pages: [{ variants: [searches.at(-1)] }] };
         dialogueChoices.forEach((handler) => handler(other));
@@ -7046,6 +7080,25 @@ test('Desert Treasure II requires and solves the real eight-cell golem grid', ()
     assert.equal(record.handled, true, 'the Frostenhorn record replaces the transcript message');
     assert.equal(quest.getStage(player), 7, 'the Frostenhorn record moves the quest on (rsprox 1703: 40 -> 42)');
     assert.equal(attrs.get('desert-treasure-ii:golem-record-open'), 'frostenhorn');
+    attrs.set('desert-treasure-ii:golem-record-open', null);
+    // A finished account back in the war room (rsprox 3229 [1931], [2160], [2213]).
+    quest.setStage(player, 12);
+    crate();
+    assert.equal(lastStatement(), 'The crate is filled with uncharged cells, but you have no further need for them.');
+    object(O.ALTAR_93, altar, 'inspect');
+    assert.equal(lastStatement(), "You've already imbued enough cells using this altar.");
+    player.syntaxAction = null;
+    object(O.GOLEM, golem, 'inspect');
+    assert.deepEqual(lastLines(), ['Please specify a search term.']);
+    runLastAction();
+    player.syntaxAction.execute('duke sucellus');
+    runLastAction();
+    closedHooks.forEach((handler) => handler({ player, interfaceId: 748 }));
+    assert.equal(searches.at(-1), 'familiar-faces-powering-up-the-golem-machine', 'no Dr Banikan to react: the golem asks for another term');
+    player.syntaxAction.execute('Frostenhorn');
+    assert.deepEqual(lastLines(), ['Checking...', 'Data found. Outputting now.']);
+    runLastAction();
+    assert.equal(quest.getStage(player), 12, 'Frostenhorn after the quest opens nothing again');
   } finally {
     runtime.startTranscript = startTranscript;
   }
@@ -7066,7 +7119,8 @@ test('Desert Treasure II starts the Vardorvis trail through Elissa, Barus, the b
   });
   const runtime = require('../plugins/quests/QuestRuntime');
   const startTranscript = runtime.startTranscript;
-  runtime.startTranscript = () => true;
+  const played = [];
+  runtime.startTranscript = (_api, _p, _npcId, _page, variant, select) => { played.push({ variant, select }); return true; };
   try {
     require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
     const quest = runtime.getRegisteredQuests().at(-1);
@@ -7102,6 +7156,15 @@ test('Desert Treasure II starts the Vardorvis trail through Elissa, Barus, the b
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), undefined, 'the goodbye is not the lead');
     line(api.core.NpcIdentifiers.ELISSA, "You'll find it in western Lovakengj. It's pretty hard to miss!");
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), 1);
+    // Her repeat's empty "What do you do here?" / "What is this place?" are her own talk (her page's transcript).
+    talkTo('Elissa');
+    const again = played.at(-1);
+    assert.equal(again.variant, 'carnifex-maximus-vardorvis-talking-to-elissa-again');
+    const raw = require('../data/definitions/npc-dialogues.json')['Desert Treasure II - The Fallen Empire'].variants[again.variant];
+    const options = again.select(raw).find((step) => step.type === 'choice').options;
+    assert.equal(options.find((o) => o.text === 'What do you do here?').steps[1].npc, "I'm helping with the dig. I'm an expert on Third Age architecture.");
+    assert.ok(options.find((o) => o.text === 'What is this place?').steps.some((s) => s.type === 'choice'), 'her follow-up menu too');
+    assert.equal(options.find((o) => o.text === 'I hear you visited Lovakengj recently.').steps.length, 3, 'the quest option is unchanged');
     talkTo('Barus');
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), 1);
     line(api.core.NpcIdentifiers.BARUS, "Don't mention it!");
@@ -7139,6 +7202,7 @@ test('Desert Treasure II starts the Vardorvis trail through Elissa, Barus, the b
     assert.deepEqual([player.location.getX(), player.location.getY(), player.location.getZ()], [1194, 3452, 0],
       'the first arrival lands where rsprox 1703 does');
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), 6);
+    assert.equal(counts.get(noteId), 0, "rsprox 1703 [1938]: Kasonde's note leaves as the boat lands");
   } finally {
     runtime.startTranscript = startTranscript;
   }
@@ -7297,7 +7361,11 @@ test('DT2 Stranglewood infection grips, then retreats at 100 to the last ingredi
     assert.deepEqual(rig.fades, ['out']);
     rig.tick(3);
     assert.deepEqual(rig.moves.at(-1), [1159, 3442], 'rsprox 1703 [2674]: back beside the herbs');
-    rig.tick(4);
+    rig.tick(1);
+    assert.deepEqual(rig.fades, ['out'], 'the fade still down six ticks after the hit');
+    rig.tick(1);
+    assert.deepEqual(rig.fades, ['out', 'in'], 'rsprox 1703 [2675]: the fade lifts seven ticks after the hit');
+    rig.tick(2);
     assert.deepEqual(rig.interfaces.at(-1), ['open', (161 << 16) | 8, 836], 'rsprox 1703 [2677]: the HUD returns');
     rig.infection.setCheckpoint(rig.player, 'berries');
     for (let i = 0; i < 20; i++) rig.hit(3);
@@ -7344,6 +7412,40 @@ test('DT2 Stranglewood strange shrines restore run energy while the chapter need
   assert.equal(rig.energy(), 100, 'Wiki: they restore run energy');
   rig.attrs.set('desert-treasure-ii:vardorvis-progress', 2);
   assert.equal(rig.infection.inspectShrine(rig.player), false, 'not before the Stranglewood');
+});
+
+test('DT2 opening stages move on the lines live sends them with, not as the talks start', () => {
+  const { api } = mockApi();
+  const S = { STARTED: 1, VAULT: 2, DIG: 3, ROCKS: 4, GUARDIAN: 5, MACHINE: 6, CHAPTERS: 7 };
+  const attrs = new Map();
+  let current = S.STARTED;
+  const statements = [];
+  const opening = require('../plugins/quests/dt2/Opening.DesertTreasureII')(api, {
+    S, N: api.core.NpcIdentifiers, I: api.core.ItemIdentifiers,
+    stage: () => current, setStage: (_p, v) => { if (current < v) current = v; }, syncNativeProgress() {}, talk() {},
+    enterVault() {}, spawnVaultSmith() {}, ghorrock: { fadeOut() {}, fadeIn() {}, objectbox() {} }, nextTicks() {},
+    keys: {}, statement: (_p, text) => statements.push(text),
+  });
+  const player = { getAttribute: k => attrs.get(k), setAttribute: (k, v) => attrs.set(k, v) };
+  const line = (text) => { const event = { player, text }; opening.dialogueLine(event); return event; };
+  // rsprox 1703 [838], [891], [981], [1000].
+  const smith = line("So we're agreed? Excellent! You'll find Terry at the Digsite Exam Centre. Good luck!");
+  assert.equal(current, S.STARTED, 'nothing as the chain is built');
+  smith.before();
+  assert.equal(current, S.VAULT);
+  line("Great! I'll head over there and see if I can find him.").before();
+  assert.equal(current, S.DIG);
+  line('I think so. I suspect the information you seek can be found in the very place I\'m searching for.').before?.();
+  assert.equal(opening.stepValue(player), 0, 'not one line early');
+  line("Excellent! Where's that?").before();
+  assert.equal(opening.stepValue(player), 16);
+  line('Good idea. What do you need me to do?').before?.();
+  assert.equal(current, S.DIG, 'not one line early');
+  line('Grab yourself a pickaxe and carefully clear away these rocks. There should be a pickaxe in the crate in the corner.').before();
+  assert.equal(current, S.ROCKS);
+  // rsprox 3229 [1750]: the crate with no pickaxe needed.
+  opening.searchCrate(player, false);
+  assert.deepEqual(statements, ['You search the crate, but find nothing of interest.']);
 });
 
 test('DT2 Dr Banikan follows from 28 with varp 447 and leaves behind a fade', () => {
@@ -7394,10 +7496,13 @@ test('DT2 Stranglewood desk, note, potion and ingredients send what rsprox 1703 
       deleteNumber: (id, n) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - n)), adds: (id, n) => counts.set(id, (counts.get(id) ?? 0) + n) }),
     getPacketSender: () => new Proxy({}, { get: (_, name) => name === 'sendVarbit' ? (id, v) => varbits.set(id, v)
       : name === 'sendString' ? (text, uid) => strings.set(uid, text) : name === 'sendSound' ? id => sounds.push(id)
-        : name === 'sendInterface' ? id => { opened = id; } : () => {} }),
+        : name === 'sendSoundEffect' ? (id, _loops, delay) => sounds.push(delay ? `${id}:${delay}` : id)
+          : name === 'sendInterface' ? id => { opened = id; } : () => {} }),
     getDialogueManager: () => ({ startDialogues: chain => boxes.push(chain), reset() {} }),
     performAnimation: anim => anims.push(anim.getId?.() ?? anim.id ?? anim), sendMessage: text => messages.push(text), moveTo() {},
+    isRegistered: () => true, getMovementQueue: () => ({ reset() {} }),
   };
+  const tick = (n = 1) => { for (let i = 0; i < n; i++) api.core.TaskManager.process(); };
   quest.setStage(player, 7);
   attrs.set('desert-treasure-ii:vardorvis-progress', 2);
   handlers.objects.find(h => h.name === 'handleObjectInteraction')({ player, objectId: 49490, location: { x: 1781, y: 3619, z: 0 } });
@@ -7415,10 +7520,21 @@ test('DT2 Stranglewood desk, note, potion and ingredients send what rsprox 1703 
   assert.equal(varbits.get(15125), 10);
   attrs.set('desert-treasure-ii:vardorvis-progress', 11);
   handlers.objects.find(h => h.name === 'handleObjectInteraction')({ player, objectId: 49494, location: { x: 1155, y: 3447, z: 0 } });
+  // rsprox 1703 [2635]-[2637]: anim 10094 on the click's tick, sound 2581 (delay 15) the next, the herb on the third.
+  assert.equal(anims.at(-1), 10094);
+  assert.equal(counts.get(I.KORBAL_HERB) ?? 0, 0, 'nothing picked on the click tick');
+  tick();
+  assert.equal(sounds.at(-1), '2581:15');
+  assert.notEqual(varbits.get(15136), 2, 'the varbit waits for the herb');
+  tick();
+  assert.equal(counts.get(I.KORBAL_HERB), 1);
   assert.equal(varbits.get(15136), 2, 'dt2_stranglewood_ingredient_1');
   assert.equal(varbits.get(15125), 26, 'the herb raises dt2_stranglewood 24 -> 26');
-  assert.equal(sounds.at(-1), 2581);
+  handlers.objects.find(h => h.name === 'handleObjectInteraction')({ player, objectId: 49494, location: { x: 1155, y: 3447, z: 0 } });
+  tick(2);
+  assert.equal(counts.get(I.KORBAL_HERB), 2, 'rsprox 1703 [2686]: a second herb while one is held');
   handlers.objects.find(h => h.name === 'handleObjectInteraction')({ player, objectId: 49493, location: { x: 1155, y: 3447, z: 0 } });
+  tick(2);
   assert.equal(varbits.get(15137), 1, 'dt2_stranglewood_ingredient_2');
   assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), 12);
   assert.equal(varbits.get(15125), 28);
@@ -7856,6 +7972,8 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     interact(49494, 1153, 3443);
     assert.equal(queues.add.slice(queued).some((npc) => npc.id === 12289), false, 'no second boar beside the standing one');
     delete p.getLocalNpcs;
+    // rsprox 1703 [2635]-[2637]: the herb comes on the third tick of the pick.
+    for (let tick = 0; tick < 2; tick++) base.core.TaskManager.process();
     assert.equal(counts.get(I.KORBAL_HERB), 1);
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), 11);
     freeSlots = 0;
@@ -7863,6 +7981,7 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     assert.equal(counts.get(I.ARGIAN_BERRIES), undefined, 'a full bag cannot collect the berries');
     freeSlots = 28;
     interact(49493, 1130, 3319);
+    for (let tick = 0; tick < 2; tick++) base.core.TaskManager.process(); // rsprox 1703 [2894]-[2896]
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'), 12);
     assert.equal(interact(O.ENTRY_21, 1174, 3428), true);
     for (let tick = 0; tick < 3; tick++) base.core.TaskManager.process();
@@ -8305,6 +8424,11 @@ test('Desert Treasure II enters the cache Ancient Vault and requires the four st
     // rsprox 1703 (14846): dt2 4 -> 6 comes with "How about I look around while I think about it?".
     attrs.set('desert-treasure-ii:smith-intro', true);
     interactions.find((entry) => entry.name === 'Asgarnia Smith').options['Talk-to']({ player, npcId: 1 });
+    assert.equal(quest.getStage(player), 1, 'not as the talk starts');
+    // rsprox 1703 [838]: 8 -> 10 with "So we're agreed?..." (the line event fires as the chain is built).
+    const agreed = { player, text: "So we're agreed? Excellent! You'll find Terry at the Digsite Exam Centre. Good luck!" };
+    handlers.custom.get('npc-dialogue:line').forEach((h) => h(agreed));
+    agreed.before();
     assert.equal(quest.getStage(player), 2, 'only the four statues and plaque advance the vault step');
     // rsprox 1827, 3168: a statue holding its medallion says so; one still empty doesn't.
     const statueText = () => {
@@ -8535,10 +8659,12 @@ test('Desert Treasure II meets the Mysterious Figure at the vault door, then in 
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getUsername: () => 'Blurite Rock', getDisplayName: () => 'Blurite Rock', getSkillManager: () => ({ getMaxLevel: () => 99 }),
     getInventory: () => ({ getAmount: (id) => counts.get(id) ?? 0 }),
-    getPacketSender: () => new Proxy({}, { get: (_, name) => name === 'sendVarbit' ? (id, value) => varbits.set(id, value) : () => {} }),
+    getPacketSender: () => new Proxy({}, { get: (_, name) => name === 'sendVarbit' ? (id, value) => varbits.set(id, value)
+      : ['sendTypedMessage', 'sendSong', 'sendSound'].includes(name) ? (...args) => doorPackets.push([name, ...args]) : () => {} }),
     moveTo(location) { this.location = location; }, sendMessage() {},
     getLocation() { return this.location; }, getPrivateArea: () => null, isRegistered: () => true,
   };
+  const doorPackets = [];
   const door = () => objectHooks[0]({ player: p, objectId: O.VAULT_DOOR_2, location: { x: 3511, y: 2970, z: 0 } });
   quest.setStage(p, 7);
   // The Whisperer's medallion placed first, then Sucellus' carried: the second medallion.
@@ -8552,6 +8678,11 @@ test('Desert Treasure II meets the Mysterious Figure at the vault door, then in 
   assert.equal(spawnedNpcs[0].id, N.MYSTERIOUS_FIGURE_4, 'dt2_pursuer_overworld_combat (12300), rsprox 1703');
   assert.deepEqual([spawnedNpcs[0].x, spawnedNpcs[0].y], [3506, 2971]);
   assert.deepEqual(spawnedNpcs[0].said, ['Blurite Rock! Hand over the medallion!']);
+  // rsprox 1703:166592-166604: the line also as a type-116 message, "A Worthy Foe" (747) and sound 201.
+  for (const packet of [['sendTypedMessage', 116, 'Mysterious Figure|Blurite Rock! Hand over the medallion!'],
+    ['sendSong', 747], ['sendSound', 201, 0, 0]]) {
+    assert.ok(doorPackets.some((sent) => JSON.stringify(sent) === JSON.stringify(packet)), `sends ${packet}`);
+  }
   assert.equal(attrs.get('desert-treasure-ii:pursuer-events'), 2);
   assert.equal(door(), true);
   assert.ok(attrs.get('desert-treasure-ii:ancient-vault'), 'the next click enters the vault');
@@ -8568,19 +8699,48 @@ test('Desert Treasure II meets the Mysterious Figure at the vault door, then in 
   p.getPacketSender = () => new Proxy({}, { get: (_, name) => name === 'sendVarbit' ? (id, value) => varbits.set(id, value)
     : name === 'sendTypedMessage' ? (type, text) => typed.push([type, text]) : () => {} });
   p.location = new core.Location(6675, 2005, 1);
-  handlers.custom.get('poh:entered').forEach(handler => handler({ player: p, location: null }));
-  assert.equal(attrs.get('desert-treasure-ii:pursuer-events'), 3);
-  assert.equal(varbits.get(15176), 2);
-  assert.equal(varbits.get(14862), 76, 'dt2 76, as 1703 reads after the Sucellus medallion');
-  for (let i = 0; i < 2; i++) core.TaskManager.process();
-  const figure = spawnedNpcs.at(-1);
-  assert.equal(figure.id, N.MYSTERIOUS_FIGURE_4);
-  assert.deepEqual([figure.x, figure.y, figure.z], [6676, 2009, 1]);
-  assert.deepEqual(figure.said, ['Welcome home, Blurite Rock. Now, give me the medallion!']);
-  assert.deepEqual(typed, [[116, 'Mysterious Figure|Welcome home, Blurite Rock. Now, give me the medallion!']]);
-  handlers.custom.get('poh:entered').forEach(handler => handler({ player: p, location: null }));
-  for (let i = 0; i < 2; i++) core.TaskManager.process();
-  assert.equal(spawnedNpcs.length, 2, 'only once');
+  const house = { enter() {} };
+  p.getPrivateArea = () => house;
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    // Build mode avoids her (Wiki, Mysterious Figure).
+    handlers.custom.get('poh:entered').forEach(handler => handler({ player: p, location: null, buildingMode: true }));
+    for (let i = 0; i < 2; i++) core.TaskManager.process();
+    assert.equal(spawnedNpcs.length, 1, 'not in Build mode');
+    assert.equal(attrs.get('desert-treasure-ii:pursuer-events'), 2);
+
+    handlers.custom.get('poh:entered').forEach(handler => handler({ player: p, location: null, buildingMode: false }));
+    core.TaskManager.process();
+    assert.equal(spawnedNpcs.length, 1, '1703: not on the loading screen tick after');
+    core.TaskManager.process();
+    assert.equal(attrs.get('desert-treasure-ii:pursuer-events'), 3);
+    assert.equal(varbits.get(15176), 2);
+    assert.equal(varbits.get(14862), 76, 'dt2 76, as 1703 reads after the Sucellus medallion');
+    const figure = spawnedNpcs.at(-1);
+    assert.equal(figure.id, N.MYSTERIOUS_FIGURE_4, '1703 11314 -> 11316: two ticks after the house loads');
+    assert.deepEqual([figure.x, figure.y, figure.z], [6676, 2009, 1]);
+    assert.deepEqual(figure.said, ['Welcome home, Blurite Rock. Now, give me the medallion!']);
+    assert.deepEqual(typed, [[116, 'Mysterious Figure|Welcome home, Blurite Rock. Now, give me the medallion!']]);
+
+    // She stays until the medallion is delivered: every later entry meets her again (Wiki).
+    handlers.custom.get('poh:entered').forEach(handler => handler({ player: p, location: null, buildingMode: false }));
+    for (let i = 0; i < 2; i++) core.TaskManager.process();
+    assert.equal(spawnedNpcs.length, 3, 'again on re-entry');
+    assert.deepEqual(spawnedNpcs.at(-1).said, ['Welcome back, Blurite Rock. Now, give me the medallion!']);
+    Math.random = () => 0.9;
+    handlers.custom.get('poh:entered').forEach(handler => handler({ player: p, location: null, buildingMode: false }));
+    for (let i = 0; i < 2; i++) core.TaskManager.process();
+    assert.deepEqual(spawnedNpcs.at(-1).said, ["I'm still here, Blurite Rock. Now, give me the medallion!"]);
+    assert.equal(attrs.get('desert-treasure-ii:pursuer-events'), 3);
+
+    counts.set(I.SUCELLUS_MEDALLION, 0);
+    handlers.custom.get('poh:entered').forEach(handler => handler({ player: p, location: null, buildingMode: false }));
+    for (let i = 0; i < 2; i++) core.TaskManager.process();
+    assert.equal(spawnedNpcs.length, 4, 'not without the medallion');
+  } finally {
+    Math.random = random;
+  }
 });
 
 test('DT2 relog resumes the Scar only from its exit, so another chapter can be in progress', () => {
@@ -9855,13 +10015,16 @@ test('Desert Treasure II handoff creates the four owned wight stages and grants 
       getAmount(id) { return this.counts.get(id) ?? 0; }
       adds(id, amount) { this.counts.set(id, this.getAmount(id) + amount); }
       deleteNumber(id, amount) { this.counts.set(id, Math.max(0, this.getAmount(id) - amount)); }
+      // The reward's lamps go only into free slots (the rest are owed by the Mysterious Bandit).
+      getFreeSlots() { return 28 - [...this.counts.values()].filter((count) => count > 0).length; }
     }
     const inventory = new Container();
     let equipment;
     const p = {
       getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
       getUsername: () => 'dt2-final-room-test', getDisplayName: () => 'dt2-final-room-test', getInventory: () => inventory, getEquipment: () => equipment,
-      getPacketSender: () => new Proxy({}, { get: () => () => {} }),
+      // Chainable like the real PacketSender (the aftermath's blank box sends its packets in one chain).
+      getPacketSender: () => { const packets = new Proxy({}, { get: () => () => packets }); return packets; },
       moveTo(location) { this.location = location; }, sendMessage() {}, isRegistered: () => true,
       getDialogueManager: () => ({ startDialogues(chain) { dialogues.push(chain); }, reset() {}, getCurrent: () => null }),
       onEquipmentChanged() {},
@@ -9949,6 +10112,8 @@ test('Desert Treasure II handoff creates the four owned wight stages and grants 
     assert.equal(inventory.getAmount(core.ItemIdentifiers.RING_OF_SHADOWS), 0,
       'an equipped visibility ring yields an equipped reward rather than an inventory duplicate');
     assert.equal(inventory.getAmount(core.ItemIdentifiers.ANCIENT_LAMP), 3);
+    assert.equal(p.getAttribute('desert-treasure-ii:reward-lamps-owed'), 0, 'all three fit: none owed by the bandit');
+    assert.equal(p.getAttribute('desert-treasure-ii:reward-lamps-counted'), true);
     const lamp = { id: core.ItemIdentifiers.ANCIENT_LAMP };
     inventory.get = slot => slot === 0 && inventory.getAmount(core.ItemIdentifiers.ANCIENT_LAMP) > 0 ? lamp : null;
     inventory.deleteAtSlot = (slot, amount) => { assert.equal(slot, 0); inventory.deleteNumber(core.ItemIdentifiers.ANCIENT_LAMP, amount); };
@@ -10125,7 +10290,16 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     NPC: { create: (id, location) => ({ id, location, owner: null, setOwner(value) { this.owner = value; }, getOwner() { return this.owner; }, moveTo(tile) { this.location = tile; }, setOwnerOnly() {}, setScriptedMovement() {}, getMovementQueue() { return this.movement ??= { steps: [], addSteps(tile) { this.steps.push(tile); }, setBlockMovement(blocked) { this.blocked = blocked; } }; }, getLocation() { return { getX: () => this.location.x, getY: () => this.location.y }; }, isNpc() { return true; }, getAsNpc() { return this; }, isRegistered() { return true; }, getHitpoints() { return 100; } }) },
     PathFinder: { calculateWalkRoute: (npc, x, y) => { routes.push([x, y]); npc.getMovementQueue().addSteps({ x, y }); } },
     World: { getAddNPCQueue: () => queues.add, getRemoveNPCQueue: () => queues.remove, getProcessCycle: () => processCycle++ },
+    // The lair's loc swaps (brain holds, rowboat), recorded rather than put in the real world.
+    ObjectManager: new Proxy(base.core.ObjectManager, { get: (target, prop) => ({
+      objectsAt: (location) => lairLocs.filter((object) => object.getLocation().x === location.x && object.getLocation().y === location.y),
+      register: (object) => lairLocs.push(object),
+      replaceInPlace: (outgoing, incoming) => lairLocs.splice(lairLocs.indexOf(outgoing), 1, incoming),
+    })[prop] ?? target[prop] }),
   };
+  const lairLocs = [];
+  const lairLocAt = (area, x, y) => lairLocs.findLast((object) => object.getLocation().x === area.tile(x - 2056, y - 6336, 0).x
+    && object.getLocation().y === area.tile(x - 2056, y - 6336, 0).y);
   const api = new Proxy(base, {
     get: (target, prop) => prop === 'core' ? core
       : prop === 'getItemOnGroundManager' ? () => ({ registerLocation: (...args) => groundDrops.push(args) })
@@ -10985,8 +11159,18 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     ticks(10);
     assert.ok(queues.remove.includes(dormant) && queues.remove.includes(risen), 'the scene actors go as it ends');
     assert.equal(varbits.get(542), 0);
-    assert.ok(!queues.add.some(n => n.__dt2Leviathan), 'the Leviathan waits for the brain holds');
+    // rsprox 1703:153662: the boss already lies on 2078,6369 as the lair loads, waiting for the brain holds.
+    const restingBoss = queues.add.find(n => n.__dt2Leviathan);
+    assert.equal(restingBoss?.id, core.NpcIdentifiers.THE_LEVIATHAN_2);
+    assert.deepEqual([restingBoss.location.x, restingBoss.location.y], [leviathan.tile(22, 33, 0).x, leviathan.tile(22, 33, 0).y]);
+    assert.equal(restingBoss.__dt2LeviathanResting, true);
+    assert.notEqual(attrs.get('desert-treasure-ii:boss'), restingBoss, 'the fight waits for the brain holds');
     assert.equal(leviathan.getMusicTrack(), 745, 'Scar Tissue before the fight');
+    // rsprox 1703:153488: the island rowboat is the Escape boat (49215) before the kill.
+    assert.equal(lairLocAt(leviathan, 2065, 6371)?.getId(), 49215);
+    prompts.length = 0;
+    assert.equal(objectHooks[0]({ player, objectId: 49215, option: 'Escape', clickType: 1, location: leviathan.tile(9, 35, 0) }), true);
+    assert.equal(prompts.at(-1)?.title, 'Are you sure you want to leave?');
     const brainHoldsRoute = { player, objectId: 47593, clickType: 1, object: { getLocation: () => leviathan.tile(14, 32, 0) } };
     objectRouteHooks[0](brainHoldsRoute);
     assert.deepEqual(brainHoldsRoute.destination, { x: leviathan.tile(13, 32, 0).x, y: leviathan.tile(13, 32, 0).y, z: 0 }, "rsprox 1703 [8362]: from the west of the loc, which is solid");
@@ -10994,8 +11178,15 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     ticks(1);
     assert.deepEqual([player.location.x, player.location.y], [leviathan.tile(15, 32, 0).x, leviathan.tile(15, 32, 0).y]);
     assert.equal(player.messages.at(-1), 'The brain holds fall away as you use them.');
-    assert.ok(queues.add.some(n => n.__dt2Leviathan && n.id === core.NpcIdentifiers.THE_LEVIATHAN_2));
+    assert.equal(lairLocAt(leviathan, 2070, 6368)?.getId(), 49224, 'rsprox 1703:153849: the holds become a wall as they fall');
+    assert.equal(queues.add.filter(n => n.__dt2Leviathan).length, 1, 'the resting boss wakes; no second one');
+    assert.equal(attrs.get('desert-treasure-ii:boss'), restingBoss);
+    assert.equal(restingBoss.__dt2LeviathanResting, false);
     assert.equal(leviathan.getMusicTrack(), 750, 'the fight plays (and so unlocks) Colossus of the Deep');
+    const holdsMessages = player.messages.length;
+    objectHooks[0]({ player, objectId: 47593, location: leviathan.tile(14, 32, 0) });
+    ticks(1);
+    assert.equal(player.messages.length, holdsMessages, 'the holds take one use');
     // The kill and the way out, against rsprox 1703 (155000-165261).
     const leviathanBoss = queues.add.find(n => n.__dt2Leviathan);
     deathHooks[0]({ killer: player, npc: leviathanBoss });
@@ -11003,19 +11194,28 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     assert.equal(attrs.get('leviathan:kills'), 1);
     assert.ok(player.messages.some((message) => /Your Leviathan kill count is: <col=ff0000>1<\/col>\./.test(message)),
       'the quest kill sends the boss kill count');
-    assert.ok(!queues.add.some(n => n.id === core.NpcIdentifiers.WIZARD_PERSTEN_5 && n.location?.x === leviathan.tile(42, 38, 0).x),
-      'Persten only rows out once the stones are crossed');
+    assert.equal(lairLocAt(leviathan, 2065, 6371)?.getId(), 49216, 'rsprox 1703:162740: the rowboat turns inert with the kill');
+    assert.ok(!queues.add.some(n => n.id === 12416), 'Persten only rows out once the stones are crossed');
     assert.equal(objectHooks[0]({ player, objectId: 47594, location: leviathan.tile(35, 44, 0) }), true);
     ticks(1);
     assert.deepEqual([player.location.x, player.location.y], [leviathan.tile(36, 44, 0).x, leviathan.tile(36, 44, 0).y]);
     assert.ok(animations.includes(827));
     sounds.length = 0;
+    const transcriptsBeforeStones = transcripts.length;
     assert.equal(objectHooks[0]({ player, objectId: 49529, location: leviathan.tile(40, 46, 0) }), true);
+    ticks(2);
+    assert.equal(boxes.at(-1), undefined, 'rsprox 1703:163925: the second hop opens the held "Persten rows out" box');
     ticks(4);
     assert.deepEqual([player.location.x, player.location.y], [leviathan.tile(42, 46, 0).x, leviathan.tile(42, 46, 0).y],
       'two hops 2094 -> 2096 -> 2098,6382');
     assert.deepEqual(sounds, [2461, 2461]);
     assert.equal(varbits.get(15128), 44);
+    const islandPersten = queues.add.find(n => n.id === 12416);
+    assert.deepEqual([islandPersten?.location.x, islandPersten?.location.y], [leviathan.tile(42, 38, 0).x, leviathan.tile(42, 38, 0).y],
+      'Persten (Scar Island, 12416) on 2098,6374');
+    assert.equal(boxes.at(-1), 'As you cross the stepping stones, Persten rows out to join you.');
+    assert.equal(transcripts.length, transcriptsBeforeStones, 'the talk waits for a click on Persten');
+    interactions.find((entry) => entry.name === 'Wizard Persten').options['Talk-to']({ player, npcId: core.NpcIdentifiers.WIZARD_PERSTEN_5 });
     assert.equal(transcripts.at(-1), 'praefectus-classis-perseriya-crossing-the-stones-after-defeating-the-leviathan');
     const debris = { player, objectId: 49218, location: leviathan.tile(43, 38, 0) };
     objectHooks[0](debris);
@@ -11023,7 +11223,9 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     actionHooks[0]({ player, stepId: 'nn6KT2' });
     assert.equal(varbits.get(15128), 46, '"Persten departs." is 44 -> 46');
     player.getInventory = ((inventory) => () => ({ ...inventory(), getFreeSlots: () => 20 }))(player.getInventory);
+    sounds.length = 0;
     objectHooks[0](debris);
+    assert.ok(sounds.includes(2582), 'rsprox 1703:165261: the objectbox comes with sound 2582');
     assert.equal(inventoryCounts.get(core.ItemIdentifiers.PERSERIYAS_MEDALLION), 1);
     assert.equal(varbits.get(15128), 48);
     assert.equal(boxes.at(-1), 'You find a medallion in the debris.', 'rsprox 1703:165261');
@@ -11207,8 +11409,8 @@ test('DT2 Lassar: Prescott needs no Ramarno step, and the rope, descent and ring
   assert.deepEqual(h.dialogues.at(-1)[0].args, [I.VERY_LONG_ROPE, 'You attach the rope to the rock.']);
   assert.deepEqual(h.typed.at(-1), [116, 'Strange Voice|Come... Come... Come... Down into the depths... Come...']);
   assert.ok(h.sounds.includes(1774) && h.animations.includes(827));
-  h.object(48197, 2922, 5827, 'climb-rope');
-  assert.equal(h.prompts.at(-1).title, 'Climb down the rope?');
+  h.dialogues.at(-1)[1].args[0].execute();
+  assert.equal(h.prompts.at(-1).title, 'Climb down the rope?', 'asked straight after the rope is attached (1703, 11923)');
   h.equipment[12] = { getId: () => I.RING_OF_VISIBILITY };
   h.answer(h.prompts.at(-1), 'Yes.');
   assert.equal(h.varbits.get(6719), 2, 'the minimap is hidden for the descent');
@@ -11227,6 +11429,20 @@ test('DT2 Lassar: Prescott needs no Ramarno step, and the rope, descent and ring
   for (const handler of h.handlers.canEquip) handler(wear);
   assert.equal(wear.allow, false);
   assert.equal(h.messages.at(-1), 'A strange magic prevents you from putting the ring on.');
+
+  // Back up and down again (1703, 15628-15641): no prompt, no title, the landing at +3.
+  h.object(48198, 2588, 6436, 'climb-up');
+  assert.deepEqual([player.location.getX(), player.location.getY()], [2922, 5826]);
+  const prompts = h.prompts.length;
+  assert.equal(h.object(49477, 2922, 5827, 'climb-rope'), true);
+  assert.equal(h.prompts.length, prompts, 'Climb-rope goes straight to the fade');
+  h.advance(2);
+  assert.equal(player.location.getX(), 2922);
+  h.advance(1);
+  assert.deepEqual([player.location.getX(), player.location.getY()], [2588, 6435]);
+  h.advance(4);
+  assert.deepEqual(h.titles, ['Lassar Undercity'], 'the title only on the first descent');
+  assert.equal(h.varbits.get(6719), 0);
 });
 
 test('DT2 Lassar: puddles and the fragment switch realms on the recorded tiles; sanity waits before it returns', () => {
@@ -11354,7 +11570,8 @@ test('DT2 Lassar: the workbench, placed devices, recall and the idol send the re
   const prompt = h.prompts.at(-1);
   assert.equal(prompt.title, "There's a selection of items on the workbench.");
   assert.deepEqual(prompt.options.filter((option) => typeof option === 'string'),
-    ['Take the Shadow Blocker.', 'Take the Shadow Torch.', 'Take the Revitalising Idol.', 'Take everything.']);
+    ['Take the Shadow Blocker.', 'Take the Shadow Torch.', 'Take the Revitalising Idol.', 'Take everything.', 'Leave the items.'],
+    'rsprox 1703, 292462');
   h.answer(prompt, 'Take the Shadow Torch.');
   assert.equal(h.counts.get(I.SUPERIOR_SHADOW_TORCH), 1);
   assert.equal(h.counts.get(I.BASIC_SHADOW_TORCH), 0, 'the better torch replaces the basic one');
@@ -11393,7 +11610,7 @@ test('DT2 Lassar: the workbench, placed devices, recall and the idol send the re
   h.lassar.handleItemAction({ player, itemId: I.REVITALISING_IDOL, option: 'Place' });
   h.attrs.set('desert-treasure-ii:lassar', { ...h.state(), inShadow: true, sanity: 30 });
   assert.equal(h.object(48216, 2433, 6415, 'use'), true);
-  assert.equal(h.state().sanity, 100);
+  assert.equal(h.state().sanity, 80, '50 back (Wiki; 1703 14423: 35 -> 85)');
   assert.equal(h.messages.at(-1), 'The Revitalising Idol restores some of your sanity.');
   h.lassar.syncScene(player, h.state());
   assert.ok(h.registered.some((object) => object.id === 48217 && object.location.getX() === 2433), 'the used idol');
@@ -11458,7 +11675,10 @@ test('DT2 Lassar: Ketla hand-ins show their item boxes and give the plain fragme
   const N = h.core.NpcIdentifiers;
   h.attrs.set('desert-treasure-ii:lassar', { entered: true, cameTo: true });
   h.give(I.RING_OF_VISIBILITY);
-  assert.deepEqual(h.emit('npc-dialogue:action', { player, npcId: N.KETLA, stepId: 'foYwmu' }).box, { items: [I.RING_OF_VISIBILITY] });
+  const cameTo = h.emit('npc-dialogue:action', { player, npcId: N.KETLA, stepId: 'foYwmu' });
+  assert.equal(cameTo.steps?.[0]?.id, 'sBouA5', 'the came-to talk goes on into the ring talk (1703, 245738-245785)');
+  assert.equal(cameTo.steps[1]?.text, 'Where did you get this?');
+  assert.deepEqual(h.emit('npc-dialogue:action', { player, npcId: N.KETLA, stepId: 'sBouA5' }).box, { items: [I.RING_OF_VISIBILITY] });
   assert.deepEqual(h.emit('npc-dialogue:action', { player, npcId: N.KETLA, stepId: 'JQeeJF' }).box, { items: [28359] });
   assert.equal(h.state().fragmentShown, true, 'the 14 rung');
   assert.deepEqual(h.emit('npc-dialogue:action', { player, npcId: N.KETLA, stepId: 'FLyW0o' }).box, { items: [I.BLACKSTONE_FRAGMENT_2] });
@@ -11503,18 +11723,27 @@ test('DT2 Lassar: the cathedral approach, its blocked doorway and the fight hand
   assert.equal(h.titles.includes('The Whisperer'), false);
   h.advance(1);
   assert.ok(h.titles.includes('The Whisperer'), 'the title follows a tick later');
-  h.advance(16);
-  assert.equal(h.state().cathedralEntered, undefined, 'the cutscene runs 27 ticks');
+  h.advance(14);
+  assert.equal(h.state().cathedralEntered, undefined, 'dt2_lassar 42 comes with the fade out at +25');
   h.advance(1);
+  assert.equal(h.state().cathedralEntered, true, 'rsprox 1703, 15827');
+  h.advance(2);
   assert.equal(figure.registered, false, 'the cutscene figure leaves when the fight starts');
-  assert.deepEqual([player.location.getX(), player.location.getY()], [2656, 6380]);
-  assert.equal(h.state().cathedralEntered, true);
+  assert.deepEqual([player.location.getX(), player.location.getY()], [2656, 6382], '1703 15829, the boss site.arrival');
   assert.equal(h.flags.bossStarted, true);
+  const huds = h.interfaces.filter((id) => id === 834).length;
+  h.advance(4);
+  assert.equal(h.interfaces.filter((id) => id === 834).length, huds + 1, 'the sanity HUD at +31 (1703, 15833)');
   assert.ok(h.titles.includes('The Whisperer'));
   assert.equal(h.emit('whisperer:quest-eligible', { player, allow: false }).allow, true);
   h.emit('whisperer:quest-kill', { player, x: 2652, y: 6364, z: 0 });
   assert.equal(h.state().whispererDefeated, true);
   assert.deepEqual(h.flags.remains, [2652, 6364], 'the entrails go to the death tile');
+  const afterKill = h.interfaces.filter((id) => id === 834).length;
+  h.advance(5);
+  assert.equal(h.interfaces.filter((id) => id === 834).length, afterKill);
+  h.advance(1);
+  assert.equal(h.interfaces.filter((id) => id === 834).length, afterKill + 1, 'the sanity HUD back six ticks after the kill (1703, 16257)');
   assert.equal(h.emit('whisperer:quest-eligible', { player, allow: false }).allow, false);
   assert.equal(h.messages.filter((message) => /Whisperer/.test(message)).length, 0, 'no invented fight messages');
 });
@@ -11842,10 +12071,11 @@ test('Desert Treasure II pathfinder grants only its owner perfect accuracy and t
     return typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop];
   } });
   require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
-  let distance = 3, damage = 0, total = 0;
-  const player = { getLocation: () => ({ getDistance: () => distance }) };
+  // The aura is the boss plugin's: two tiles round the 3x3 pathfinder's centre (its south-west tile +1).
+  let distance = 2, damage = 0, total = 0;
+  const player = { getLocation: () => ({ getX: () => 101 + distance, getY: () => 201 }) };
   const boss = { __dt2Leviathan: true, __dt2LeviathanEnraged: true, getOwner: () => player,
-    __dt2LeviathanPathfinder: { isRegistered: () => true, getLocation: () => ({}) } };
+    __dt2LeviathanPathfinder: { isRegistered: () => true, getLocation: () => ({ getX: () => 100, getY: () => 200 }) } };
   const roll = { attacker: player, target: boss, forceAccurate: false };
   handlers.combatHitRoll.forEach(h => h(roll));
   assert.equal(roll.forceAccurate, true);
@@ -11854,11 +12084,11 @@ test('Desert Treasure II pathfinder grants only its owner perfect accuracy and t
     updateTotalDamage: () => { total = damage; } };
   handlers.npcHitModify.forEach(h => h({ npc: boss, hit }));
   assert.equal(total, 7);
-  distance = 5; roll.forceAccurate = false; damage = 0;
+  distance = 3; roll.forceAccurate = false; damage = 0;
   handlers.combatHitRoll.forEach(h => h(roll));
   handlers.npcHitModify.forEach(h => h({ npc: boss, hit }));
   assert.equal(roll.forceAccurate, false); assert.equal(damage, 0);
-  distance = 3; roll.attacker = { getLocation: player.getLocation };
+  distance = 2; roll.attacker = { getLocation: player.getLocation };
   handlers.combatHitRoll.forEach(h => h(roll));
   assert.equal(roll.forceAccurate, false, 'another player cannot use the owner aura');
   roll.attacker = player; distance = 8; boss.__dt2LeviathanEnraged = false;
@@ -18244,12 +18474,17 @@ test('DT2 aftermath answers the ring branch, speaks with live chatheads and move
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => ({ getAmount: id => (id === I.RING_OF_VISIBILITY ? ringHeld : 0) }),
     getEquipment: () => ({ getAmount: id => (id === I.RING_OF_VISIBILITY ? ringWorn : 0) }),
-    getPacketSender: () => new Proxy({}, { get: (_target, method) => (...args) => {
-      if (method === 'sendVarbit') varbits.set(args[0], args[1]);
-      if (method === 'sendSoundEffect') sounds.push(args[0]);
-    } }),
+    getPacketSender: () => packets,
     isRegistered: () => true, moveTo(location) { this.location = location; }, sendMessage() {},
   };
+  // Chained like the real PacketSender (the blank message box sends several packets in one chain).
+  const blankBoxes = [];
+  const packets = new Proxy({}, { get: (_target, method) => (...args) => {
+    if (method === 'sendVarbit') varbits.set(args[0], args[1]);
+    if (method === 'sendSoundEffect') sounds.push(args[0]);
+    if (method === 'sendChatboxInterface' && args[0] === 229) blankBoxes.push(args[0]);
+    return packets;
+  } });
   quest.setStage(player, 11);
   attrs.set('desert-treasure-ii:final-wights-complete', true);
   const condition = stepId => handlers.condition.map(handler => handler({ player, stepId, text: '' })).find(answer => answer !== null && answer !== undefined);
@@ -18261,6 +18496,11 @@ test('DT2 aftermath answers the ring branch, speaks with live chatheads and move
   assert.equal(condition('ZicU9h'), true, 'live: the player brought the ring, so the line is "Thank you."');
   ringWorn = 0; ringHeld = 1;
   assert.equal(condition('ZicU9h'), true);
+  ringHeld = 0;
+  player.getBanks = () => [{ getAmount: id => (id === I.RING_OF_VISIBILITY ? 1 : 0) }];
+  assert.equal(condition('ZicU9h'), true, 'rsprox 1703 t18005: a banked ring counts as brought ("Thank you.")');
+  assert.equal(condition('5SaTEj'), false);
+  delete player.getBanks;
 
   const line = (speaker, text = 'Line.') => {
     const event = { player, step: { type: 'line', speaker }, text, pages: [{ page: 'Desert Treasure II - The Fallen Empire', variants: ['the-desert-treasure-aftermath'] }] };
@@ -18274,10 +18514,25 @@ test('DT2 aftermath answers the ring branch, speaks with live chatheads and move
   const tick = (count = 1) => { for (let i = 0; i < count; i++) api.core.TaskManager.process(); };
   clearSharedTasks(api.core);
   const action = stepId => { const event = { player, stepId }; handlers.custom.get('npc-dialogue:action').forEach(handler => handler(event)); return event; };
+  // rsprox 1703: a blank box holds the chat as Sliske leaves (t17937 -> t17952) and Enakhra (t17956 -> t17959).
+  for (const [stepId, hold] of [['nMmtg3', 15], ['A-dpq5', 3]]) {
+    const departing = action(stepId);
+    assert.equal(typeof departing.wait, 'function', `${stepId} holds the conversation`);
+    let carriedOn = false;
+    const before = blankBoxes.length;
+    departing.wait(() => { carriedOn = true; });
+    assert.equal(blankBoxes.length, before + 1, `${stepId} shows the blank box`);
+    tick(hold - 1);
+    assert.equal(carriedOn, false);
+    tick(1);
+    assert.equal(carriedOn, true, `${stepId} carries on ${hold} ticks later`);
+  }
   const leaving = action('THImb4');
   assert.equal(typeof leaving.wait, 'function', 'the conversation holds while the scene changes');
   let resumed = false;
+  const boxesBefore = blankBoxes.length;
   leaving.wait(() => { resumed = true; });
+  assert.equal(blankBoxes.length, boxesBefore + 1, 'rsprox 1703 t17960: a blank box as Akthanakos leaves');
   tick(4);
   assert.equal(quest.varbitValue(11, player), 112, 'rsprox 1703 t17964: dt2 112 with the fade');
   tick(2);
@@ -18366,6 +18621,12 @@ test('DT2 excavation uses the cache winch, pickaxe crate and crevice without let
     assert.deepEqual([player.location.getX(),player.location.getY()], [3405,9803], 'rsprox 1703 [957]');
     const talk = handlers.npcInteractions.get('Dr Banikan')['Talk-to'];
     talk({ player,npcId:N.DR_BANIKAN });
+    assert.equal(quest.getStage(player),3, 'not as the talk starts');
+    // rsprox 1703 [981], [1000]: 16 and 18 with his lines (the line event fires as the chain is built).
+    const line = (text) => { const event = { player, text }; handlers.custom.get('npc-dialogue:line').forEach(h => h(event)); event.before?.(); };
+    line("Excellent! Where's that?");
+    assert.equal(attrs.get('desert-treasure-ii:opening-step'), '3:16');
+    line('Grab yourself a pickaxe and carefully clear away these rocks. There should be a pickaxe in the crate in the corner.');
     assert.equal(quest.getStage(player),4);
     talk({ player,npcId:N.DR_BANIKAN });
     assert.equal(quest.getStage(player),4, 'repeating the excavation conversation cannot skip the Guardian');
@@ -18561,15 +18822,23 @@ test('DT2 persists progress and puzzle state without serializing its live boss N
 
 test('DT2 leaves shared Smith and Terry NPC conversations available outside their quest chapters', () => {
   const {api,handlers}=mockApi();
-  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
-  let stage=0;
-  const player={getAttribute:()=>stage,sendMessage(){throw Error('outside-scope DT2 dialogue');}};
-  const smith=handlers.npcInteractions.get('Asgarnia Smith')['Talk-to'];
-  const terry=handlers.npcInteractions.get('Terry Balando')['Talk-to'];
-  for (stage of [0,3,6,12]) {
-    assert.equal(smith({player}),false);
-    assert.equal(terry({player}),false);
-  }
+  const runtime=require('../plugins/quests/QuestRuntime'), original=runtime.startTranscript, played=[];
+  runtime.startTranscript=(_api,_p,_npcId,_page,variant)=>{played.push(variant);return true;};
+  try {
+    require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+    let stage=0;
+    const player={getAttribute:()=>stage,sendMessage(){throw Error('outside-scope DT2 dialogue');}};
+    const smith=handlers.npcInteractions.get('Asgarnia Smith')['Talk-to'];
+    const terry=handlers.npcInteractions.get('Terry Balando')['Talk-to'];
+    for (stage of [0,3,6,12]) assert.equal(smith({player}),false);
+    for (stage of [0,12]) assert.equal(terry({player}),false);
+    assert.deepEqual(played,[]);
+    // During the quest after his first talk, Terry has his quest repeats (Wiki transcript).
+    stage=3; terry({player});
+    assert.equal(played.at(-1),'familiar-faces-talking-to-terry-balando-talking-to-terry-balando-again');
+    stage=6; terry({player});
+    assert.equal(played.at(-1),'familiar-faces-talking-to-terry-balando-talking-to-terry-balando-again-after-talking-to-dr-banikan');
+  } finally { runtime.startTranscript=original; }
 });
 
 test('DT2 shared NPC hooks fall through outside their own chapter and cannot spawn another chapter boss', () => {
@@ -21856,7 +22125,13 @@ test('DT2 Kasonde uses melee/ranged basics, healing, avoidable potions and pilla
   const before=damage.length;cycle=77;area.process(p);assert.equal(damage.length,before,'a pillar blocks the explosion');assert.equal(boss.scripted,false);
   lineOpen=true;area.kasondeFight.nextSpecial=80;area.kasondeFight.special=3;cycle=80;area.process(p);cycle=85;area.process(p);assert.ok(damage.at(-1).getDamage()>=35);
   boss.hp=239;cycle=90;area.process(p);assert.equal(boss.hp,240,'healing is capped at max HP');
-  handlers.npcDeath[0]({killer:p,npc:boss});assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'),20);assert.equal(area.kasondeFight,null);assert.ok(removed.length>=9,'victory removes the potion pools');
+  // rsprox 1703 [4132]-[4133]: at 0 he doesn't die; the next tick he turns into 12264 where he fell, anim 10394.
+  const anims=[];Object.assign(boss,{getOwner:()=>p,setNpcTransformationId(id){this.form=id},performAnimation:a=>anims.push(a.id),setHitpointsLocked(){}});
+  const fell=boss.getLocation();const dying={npc:boss,preventDeath:false};
+  handlers.npcBeforeDeath.find(h=>h.name==='kasondeBeforeDeath')(dying);assert.equal(dying.preventDeath,true,'Kasonde is not killed');
+  base.core.TaskManager.process();assert.equal(boss.form,core.NpcIdentifiers.KASONDE_9);assert.deepEqual(anims,[10394]);assert.equal(boss.getLocation(),fell,'he stays where he fell');
+  assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'),20);assert.equal(area.kasondeFight,null);assert.ok(removed.length>=9,'victory removes the potion pools');
+  const again={npc:boss,preventDeath:false};handlers.npcBeforeDeath.find(h=>h.name==='kasondeBeforeDeath')(again);assert.equal(again.preventDeath,true,'a late hit cannot kill him');
   handlers.objects.find(h => h.name === 'handleObjectInteraction')({player:p,objectId:core.ObjectIdentifiers.STAIRS_254,option:'Climb-up',location:area.tile(7,0,0)});assert.deepEqual([p.location.getX(),p.location.getY()],[1174,3427],'real temple stairs leave the instance (rsprox 1703 [4164])');
   const crossing={player:p,objectId:49492,option:'Climb-over',location:{x:1193,y:3401},definition:{getName:()=> 'Barricade'}};
   p.moveTo(new core.Location(1193,3399,0));handlers.objects.forEach(h=>h(crossing));assert.equal(p.location.getY(),3399,'the arrival scene must unlock the city');

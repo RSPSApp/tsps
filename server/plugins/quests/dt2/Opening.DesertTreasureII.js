@@ -34,6 +34,12 @@ const VAULT_EXIT = [3510, 2971, 0];
 const WINCH_ANIM = 827;
 const WINCH_LANDING = [3405, 9803, 0];
 const CRATE_SOUND = 2582;
+const CRATE_EMPTY = "You search the crate, but find nothing of interest."; // rsprox 3229 [1750]
+/** The lines the opening's stages move on (rsprox 1703 [838], [891], [981], [1000]). */
+const SMITH_AGREED_LINE = "So we're agreed? Excellent! You'll find Terry at the Digsite Exam Centre. Good luck!";
+const TERRY_LAST_LINE = "Great! I'll head over there and see if I can find him.";
+const BANIKAN_WHERE_LINE = "Excellent! Where's that?";
+const BANIKAN_PICKAXE_LINE = "Grab yourself a pickaxe and carefully clear away these rocks. There should be a pickaxe in the crate in the corner.";
 const CREVICE_ANIM = 827;
 const WAR_ROOM_MUSIC = 757; // Unturned Stones
 const BANIKAN_WAR_ROOM_VARBIT = 15110;
@@ -188,8 +194,13 @@ module.exports = function createOpening(api, ctx) {
     later(p, 1, () => p.moveTo(new api.core.Location(...WINCH_LANDING)));
   }
 
-  /** rsprox 1703 [1009]: objectbox (193) with the pickaxe and sound 2582. */
-  function searchCrate(p) {
+  /**
+   * rsprox 1703 [1009]: objectbox (193) with the pickaxe and sound 2582. The pickaxe is for the
+   * rocks: once they are cleared, or with a pickaxe of the player's own, the crate is empty
+   * (rsprox 3229 [1750], a finished account with a dragon pickaxe).
+   */
+  function searchCrate(p, needsPickaxe) {
+    if (!needsPickaxe) return ctx.statement(p, CRATE_EMPTY);
     if (p.getInventory().getFreeSlots() < 1) return p.sendMessage("You don't have enough inventory space.");
     p.getInventory().adds(I.BRONZE_PICKAXE, 1);
     p.getPacketSender().sendSound(CRATE_SOUND, 0, 0);
@@ -207,7 +218,7 @@ module.exports = function createOpening(api, ctx) {
   }
 
   /**
-   * dt2 values sent on dialogue lines (rsprox 1703 [981], [1000], [1029], [1225], [1240], [1329], [1439]).
+   * dt2 values sent on dialogue lines (rsprox 1703 [838], [891], [981], [1000], [1029], [1225], [1240], [1329], [1439]).
    * A line event fires as the chain is built, ahead of the lines before it: `before` runs as the
    * line itself shows.
    */
@@ -221,10 +232,16 @@ module.exports = function createOpening(api, ctx) {
     };
     if (stage(p) === S.STARTED && text === "How about I look around while I think about it?") {
       onShow(() => { p.setAttribute(keys.ATTR_SMITH_INTRO, true); syncNativeProgress(p); }); // 4 -> 6
-    } else if (stage(p) === S.DIG && text === "I think so. I suspect the information you seek can be found in the very place I'm searching for.") {
-      onShow(() => stage(p) === S.DIG && setStep(p, 16));
-    } else if (stage(p) === S.DIG && text === "Good idea. What do you need me to do?") {
-      onShow(() => stage(p) === S.DIG && setStep(p, 18));
+    } else if (stage(p) === S.STARTED && text === SMITH_AGREED_LINE) {
+      onShow(() => setStage(p, S.VAULT)); // rsprox 1703 [838]: 8 -> 10
+    } else if (stage(p) === S.VAULT && text === TERRY_LAST_LINE) {
+      onShow(() => setStage(p, S.DIG)); // rsprox 1703 [891]: 10 -> 12
+    } else if (stage(p) === S.DIG && text === BANIKAN_WHERE_LINE) {
+      onShow(() => stage(p) === S.DIG && stepValue(p) < 16 && setStep(p, 16)); // rsprox 1703 [981]: 14 -> 16
+    } else if (stage(p) === S.DIG && text === BANIKAN_PICKAXE_LINE) {
+      onShow(() => setStage(p, S.ROCKS)); // rsprox 1703 [1000]: 16 -> 18
+    } else if (ctx.golemReactionLine?.(event, onShow)) {
+      // A record's last reaction line counts its name as asked (Quest.js golemReactionLine).
     } else if (stage(p) === S.GUARDIAN && text === "I'll go in first and make sure it's safe. I'll call you down when you're good to join me.") {
       event.after = () => setStep(p, 22);
     } else if (stage(p) === S.MACHINE && text === "And on that note, we should take a look around." && !p.getAttribute(keys.BANIKAN_BRIEFED)) {

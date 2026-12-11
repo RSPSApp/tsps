@@ -57,9 +57,13 @@ Code: `server/plugins/skills/sailing/PortTasks.Sailing.js` and its units in `por
    `noReward`, `questDelivery`) is only its box, "You deliver the crate of ship parts.", with
    the task's 100 XP and no bag or task message (rsprox 235 and 242 recordings of the quest).
 7. **Port master**: Claim-rewards ("Thanks, sailor. Here's your payment." / "According to my
-   records, you don't have any port task rewards to claim."), Cancel-task (a choice of held
-   tasks; "I'm afraid you don't have any assigned tasks for me to cancel."; the task's crates go
-   from the player's hands and their boats' holds). Talk-to is the Wiki dialogue. Thirty port
+   records, you don't have any port task rewards to claim."), Cancel-task ("Select a port task
+   to cancel." with the held tasks, then "There you go. That's all sorted for you." (Wiki
+   transcript); "I'm afraid you don't have any assigned tasks for me to cancel."; the task's crates go
+   from the player's hands and their boats' holds). Talk-to is the Wiki dialogue; its "I'd like to
+   claim my port task rewards." and "I'd like to cancel a port task." options play the player's line
+   and then do the same as Claim-rewards and Cancel-task (rsprox capture 3467 ticks 16-20: menu,
+   player line, "According to my records..."; local 1002313 tick 2164 the same menu at Rellekka). Thirty port
    masters stand where the recordings show them (Mos Le'Harmless, which has no board or dock
    here, isn't spawned).
 8. **Bags**: a port coin bag opens to coins by size (800-1,200 up to 6,400-9,600).

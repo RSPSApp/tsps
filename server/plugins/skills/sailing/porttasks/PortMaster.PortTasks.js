@@ -1,6 +1,7 @@
 // A port master (rsprox.net recordings): Claim-rewards hands in finished bounties (Wiki) and hands
 // over what a full inventory kept back ("Thanks, sailor. Here's your payment."), Cancel-task drops a held task (Wiki: freely, at any
-// port master). Talk-to is the Wiki dialogue in npc-dialogues.json. A cancelled task's crates
+// port master). Talk-to is the Wiki dialogue in npc-dialogues.json; its claim and cancel options run
+// the same hand-in and cancel as the menu options (rsprox 3467 tick 16-20). A cancelled task's crates
 // go too, from the player's hands and their boats' cargo holds.
 const common = require("./Common.PortTasks");
 const cargo = require("../Cargo.Sailing");
@@ -62,15 +63,41 @@ function cancelTask({ player, npc }) {
     say(player, npc, "I'm afraid you don't have any assigned tasks for me to cancel.");
     return;
   }
-  const options = held.flatMap(([index, task]) => [task.name, () => cancel(player, index)]);
-  pluginApi.sendMultiChatboxPrompt(player, "Cancel which task?", ...options, "Never mind", () => {});
+  const options = held.flatMap(([index, task]) => [task.name, () => {
+    if (cancel(player, index)) say(player, npc, "There you go. That's all sorted for you.");
+  }]);
+  pluginApi.sendMultiChatboxPrompt(player, "Select a port task to cancel.", ...options, "Never mind", () => {});
+}
+
+/** Talk-to's menu options (Transcript:Port master) -> what the menu options of the same name do. */
+const TALK_OPTIONS = {
+  "I'd like to claim my port task rewards.": claimRewards,
+  "I'd like to cancel a port task.": cancelTask,
+};
+
+/**
+ * The transcript answers these options with prose conditions ("If the player has a completed port
+ * task:") the generic dialogue can't check, so it said "Here's your payment." without paying. The
+ * player's line plays, then the real claim or cancel answers (rsprox 3467 tick 19-20).
+ */
+function talkChoice(choice) {
+  const action = TALK_OPTIONS[choice.option];
+  if (!action || choice.definition?.getName?.() !== "Port master") return;
+  choice.end = true;
+  const { player, npc } = choice;
+  const { DialogueChainBuilder, PlayerDialogue, ActionDialogue } = common.core();
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+    .add(new PlayerDialogue(0, choice.option))
+    .add(new ActionDialogue(1, { execute: () => action({ player, npc }) })));
 }
 
 function attach(api) {
   common.init(api);
   pluginApi = api;
   api.onNpcInteraction("Port master", { "Claim-rewards": claimRewards, "Cancel-task": cancelTask });
+  api.onCustomEvent("npc-dialogue:choice", talkChoice);
 }
 
 module.exports = attach;
 module.exports.cancel = cancel;
+module.exports.talkChoice = talkChoice;

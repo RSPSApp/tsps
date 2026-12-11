@@ -2705,6 +2705,33 @@ test("Troll Country rocks match captured message and animation timing (rsprox 3,
   assert.deepEqual(tileOf(player), [2909, 3686, 0]);
 });
 
+test("Catacombs of Kourend cracks: the captured line, BUSY and pipe squeeze, out a tick later (rsprox local 1000456, 1001988, 1002223)", () => {
+  for (const [crack, start, end, level] of [
+    [[1706, 10077, 0], [1706, 10078, 0], [1716, 10056, 0], 34],
+    [[1716, 10057, 0], [1716, 10056, 0], [1706, 10078, 0], 34],
+    [[1648, 10008, 0], [1648, 10009, 0], [1646, 10000, 0], 17],
+    [[1646, 10001, 0], [1646, 10000, 0], [1648, 10009, 0], 17],
+  ]) {
+    const player = createPlayer(...start, level);
+    const ticks = timeline(player, 28892, crack);
+    assert.deepEqual(tileOf(player), end, `from ${start}`);
+    assert.deepEqual(ticks[0].messages, ["You squeeze through the narrow tunnel."]);
+    assert.deepEqual(player.state.spam, ["You squeeze through the narrow tunnel."], "a spam line");
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(746)), [0], "human_pipesqueeze on the first tick");
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(748)), [1], "human_pipeunsqueeze with the teleport");
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.moved), [1]);
+    assert.equal(ticks.length - 1, 2, "BUSY clears the tick after the teleport");
+    assert.ok(!ticks.some((entry) => entry.animations.includes(65535)), "no reset cuts the unsqueeze short");
+    assert.deepEqual(player.state.varbitLog.filter(([id]) => id === 12393).map(([, value]) => value), [1, 0]);
+    assert.equal(player.state.xp, 0, "no XP");
+    assert.equal(player.state.blocked, false);
+  }
+  const novice = createPlayer(1706, 10078, 0, 33);
+  timeline(novice, 28892, [1706, 10077, 0]);
+  assert.deepEqual(tileOf(novice), [1706, 10078, 0], "34 Agility for the north crack (Wiki)");
+  assert.deepEqual(novice.state.spam, []);
+});
+
 test("Coal Trucks log: captured feedback and five-tick crossing in both directions", () => {
   for (const [start, end] of [[[2598, 3477, 0], [2603, 3477, 0]], [[2603, 3477, 0], [2598, 3477, 0]]]) {
     const player = createPlayer(...start, 20);

@@ -1024,6 +1024,8 @@ test("the teleport special's jumps and its clouds' steps stay in view, as captur
     fight.moveMuspah(tile);
     assert.ok(npc.getLocation().equals(fight.session.tile(tile)), "it jumped");
     assert.ok(inView(npc), `still in view after the jump to ${tile}`);
+    assert.equal(npc.isTelejumping(), true, "a telejump");
+    assert.equal(npc.isTeleportingWithoutJump(), false, "with the jump flag set");
   }
 
   const cloud = new nativeCore.NPC(Common.data.npcs.cloud, fight.session.tile([cx, cy]));
@@ -1036,5 +1038,6 @@ test("the teleport special's jumps and its clouds' steps stay in view, as captur
   Clouds.process(fight);
   assert.ok(cloud.getLocation().equals(fight.session.tile([cx + 1, cy])), "the cloud stepped");
   assert.ok(inView(cloud), "the cloud stays in view on its step");
+  assert.equal(cloud.isTeleportingWithoutJump(), true, "the step goes out with the jump flag clear");
   fight.clouds = [];
 });

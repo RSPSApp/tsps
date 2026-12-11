@@ -434,6 +434,7 @@ test("her sprint hops stay in view, as the captured jump-less teleports do", (t)
     hops++;
     core.World.updateLocalNpcs(player, [npc]);
     assert.ok(player.getLocalNpcs().includes(npc), `still in view on hop ${hops}`);
+    assert.equal(npc.isTeleportingWithoutJump(), true, `hop ${hops} goes out with the jump flag clear`);
     npc.resetUpdating();
     npc.setNeedsPlacement(false);
   }

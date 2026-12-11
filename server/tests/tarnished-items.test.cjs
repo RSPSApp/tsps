@@ -210,7 +210,7 @@ test("a level drained below 64 during the tick refuses at the end", (t) => {
   assert.deepEqual(f.log.messages, ["You need a Crafting level of 64 to polish this."]);
 });
 
-test("logging out during the tick leaves the item tarnished and gives no XP", (t) => {
+test("a player removed outside the normal tick order before the polish lands gets nothing (a real logout is answered after the tick's tasks)", (t) => {
   const f = actor(t);
   f.inv.setItem(0, new core.Item(I.TARNISHED_AMULET, 1));
   const before = crafting(f);

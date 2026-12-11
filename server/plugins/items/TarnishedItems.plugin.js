@@ -73,6 +73,7 @@ function polish({ player, item, slot }) {
 /** The swap, XP and message in one step, after the tick; the slot and level are checked again. */
 function finishPolish(player, entry, slot, itemId) {
   polishing.delete(player);
+  // A real logout is answered after the tick's tasks, so this only covers removal outside that order.
   if (!player.isRegistered()) return;
   const inventory = player.getInventory();
   if (inventory.get(slot)?.getId() !== itemId) return;

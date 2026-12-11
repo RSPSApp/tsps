@@ -39,7 +39,9 @@ There is no rsprox capture of Polish in the user's recordings or the rsprox.net 
   "You need a Crafting level of 64 to polish this."
 - No animation or sound plays.
 - A second Polish clicked inside the tick is ignored, not queued.
-- Logging out inside the tick cancels the polish, so the item stays tarnished.
+- A logout inside the tick is answered after the tick's tasks, so the polish completes and is
+  saved. The `isRegistered` guard in `finishPolish` only covers a player removed outside the
+  normal tick order.
 
 The weapons are free-to-play items on the Wiki. The jewellery is members-only, so the
 FreeToPlay plugin's members-item rule covers it.

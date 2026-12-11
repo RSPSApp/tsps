@@ -90,9 +90,9 @@ test("every minigame plan's trigger logs a bot in while a real player waits, and
     Triggers.reset();
     const w = world({ planId, players: [{ name: "Real", ...spot, bot: false }] });
     w.tick();
-    // One bot a tick for each row that has to fill: Castle Wars has a row for each team.
-    const rows = planId === "castle-wars" ? 2 : 1;
-    assert.equal(w.deployed.length, rows, `${planId}: one bot a tick (a row) while a real player waits`);
+    // Castle Wars logs up to 5 bots in a tick for each team (a row for each team); the others one a tick.
+    const expected = planId === "castle-wars" ? 10 : 1;
+    assert.equal(w.deployed.length, expected, `${planId}: its bots a tick while a real player waits`);
     assert.equal(w.deployed[0].source, `trigger:${planId}`);
     assert.match(w.deployed[0].activity, /^activity:/, `${planId}: the world's bot settings know the deploy by its script`);
     assert.equal(w.removed.length, 0);
@@ -140,7 +140,7 @@ test("a plan that asks first logs no bot in until a waiting player says yes, and
   assert.equal(w.deployed.length, 0, "nothing logs in before the answer");
   w.answer("Real", Triggers.YES);
   w.tick();
-  assert.equal(w.deployed.length, 2, "yes: bots log in (a bot a tick for each team)");
+  assert.equal(w.deployed.length, 10, "yes: bots log in (up to 5 a tick for each team)");
 
   Triggers.reset();
   const no = world({ planId: "castle-wars", players: [{ ...real }], ask: true, answer: Triggers.NO });

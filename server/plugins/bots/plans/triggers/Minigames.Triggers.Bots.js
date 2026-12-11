@@ -25,10 +25,13 @@ function upTo(row, t, key, gameMin, floor) {
   return Math.min(row.count, Math.max(floor, Math.min(gameMin, configured)));
 }
 
+/** Bots a Castle Wars team's room takes in one tick: a few at once, not forty logins in a single tick. */
+const PER_TICK = 5;
+
 const castleWars = defineTrigger({
   id: "castle-wars-waiting",
   name: "A player waits for Castle Wars",
-  description: "Each row is a team (its team param): while a real player waits in either waiting room, bots log in at the lobby (one a tick for each team) until that team's waiting room holds the row's count, so the plan fills the whole game; with no real player waiting or playing, its bots not in a game leave. A row of 0 leaves its team alone.",
+  description: "Each row is a team (its team param): while a real player waits in either waiting room, bots log in at the lobby (up to 5 a tick for each team) until that team's waiting room holds the row's count, so the plan fills the whole game; with no real player waiting or playing, its bots not in a game leave. A row of 0 leaves its team alone.",
   question: "Fill Castle Wars with bots?",
   run(t) {
     const teams = Object.values(CW.TEAMS);
@@ -44,7 +47,10 @@ const castleWars = defineTrigger({
       if (!team || !row.count) continue;
       const here = t.playersIn(team.waiting, 0).length;
       const coming = idle.filter((bot) => bot.row === row.index && !(bot.at && t.inBox(bot.at, team.waiting, 0))).length;
-      if (here + coming < row.count) t.deploy({ row: row.index, params: { role: CW.ROLE_MIX[bots.length % CW.ROLE_MIX.length] } });
+      const missing = Math.min(PER_TICK, row.count - here - coming);
+      for (let added = 0; added < missing; added++) {
+        if (!t.deploy({ row: row.index, params: { role: CW.ROLE_MIX[(bots.length + added) % CW.ROLE_MIX.length] } })) break;
+      }
     }
   },
 });

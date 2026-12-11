@@ -968,6 +968,25 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 2410,
     }),
+    // Edgeville Dungeon's odd looking wall (oddwall_l 1736 / oddwall_r 1734, west edge) to the rats'
+    // room west of it (rsprox 321, rev 230, ticks 172-177 and 1187-1190): Push puts inviswall on both
+    // wall tiles and the open leaves (openoddwall_l 1737 / _r 1735) on the tiles west, with scrape
+    // (2410) on the tick after the Push; the player is across a tick later and the wall is back two ticks
+    // after it opened (t1187-1190). No requirement and no
+    // message (OSRS Wiki, Odd looking wall (Edgeville Dungeon)).
+    Object.freeze({
+      closed: [[O.ODD_LOOKING_WALL_4, 3094, 9895, 0, 0], [O.ODD_LOOKING_WALL_2, 3094, 9896, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3094, 9895, 0, 0],
+        [O.ODD_LOOKING_WALL_5, 3093, 9895, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3094, 9896, 0, 0],
+        [O.ODD_LOOKING_WALL_3, 3093, 9896, 0, 1],
+      ],
+      crossX: 3094,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 2410,
+    }),
     // Observatory Quest's kitchen gate (keepgate_closed/_left), RSProx 20261110T110141-5ab63b4
     // ticks 856-858, 888-890 and 914-920 (rev 242): Open puts inviswall 38848 on both doorway
     // tiles and the open leaves (inacmetalgateopenr/l) on the tiles north, sound 71, the player
@@ -3093,6 +3112,12 @@ function toggleDoor({ player, object, objectId, definition, location, clickType 
   return handleMappedDoor(player, object, definition?.id ?? objectId, location);
 }
 
+/** Push on a wall that is a PASS_THROUGH_GATES entry; any other pushed wall falls through. */
+function pushPassThroughWall({ player, object, objectId, location }) {
+  if (!player || !object || !location) return false;
+  return handlePassThroughGate(player, objectId, location, object);
+}
+
 /** Key-on-object and other content request an Open, never toggle an open door shut. */
 function requestDoorOpen(event) {
   if (event.handled || !event.player || !event.object) return;
@@ -3196,6 +3221,8 @@ module.exports = {
       // Some gates (e.g. 60760/60763) expose "Release" instead of "Open".
       api.onObjectInteraction(name, { Open: toggleDoor, Close: toggleDoor, Release: toggleDoor });
     }
+    // Pushed walls that are pass-through gates (Edgeville Dungeon's odd looking wall).
+    api.onObjectInteraction("Odd looking wall", { Push: pushPassThroughWall });
     api.onRegionLoaded(({ regionId }) => reapplyOpenDoorsForRegion(regionId));
     api.onServerStartup(registerWallDoorRoutes);
     api.onCustomEvent("door:open", requestDoorOpen);

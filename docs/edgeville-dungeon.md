@@ -10,7 +10,8 @@ The Edgeville Dungeon's monsters, spawns, kill drops and agility shortcuts come 
   - entering the shed with and without the brass key;
   - Obor's gate, his fight and his chest;
   - Bryophyta's gate, her fight (with growthlings and the logs' axe) and three chest opens;
-  - the Bryophyta gate's Check-Count (rsprox.net rec 3275).
+  - the Bryophyta gate's Check-Count (rsprox.net rec 3275);
+  - the odd looking wall pushed both ways (rsprox.net rec 321).
 - **The Wiki:** both bosses' stats and max hits; the chest tables (Chest (Obor's lair), Chest (Bryophyta's lair)); the growthling rules; giant bones' 150 Prayer XP.
 - **The cache's map:** the gates, rocks, chests, exits and logs.
 
@@ -24,6 +25,25 @@ The Edgeville Dungeon's monsters, spawns, kill drops and agility shortcuts come 
 | +3 | The door is shut again |
 
 The key is kept. The capture went in; the way out is assumed to work the same.
+
+## The odd looking wall
+
+North-west of the entrance, the odd looking wall (oddwall_l 1736 at 3094,9895 and oddwall_r 1734 above it, on
+the tiles' west edge) hides a room with two giant rats, coins and some crates. Push works from either side, with
+no requirement and no message (Wiki, Odd looking wall (Edgeville Dungeon)). It is a pass-through gate in
+`objects/Doors.plugin.js` (rsprox.net rec 321, rev 230: from the east at ticks 172-177, from the west at
+1187-1190):
+
+| Tick | What happens |
+| --- | --- |
+| The Push, standing beside the wall | Nothing yet |
+| +1 | Invisible walls (38848) replace both leaves, the open leaves (openoddwall_l 1737, openoddwall_r 1735) appear on the tiles west, and scrape (2410) plays |
+| +2 | The player is across |
+| +3 | The wall is shut again |
+
+Recorded difference: in the first attempt (approached from the east) the scrape came two ticks before the swap;
+the player's own movement is missing from that part of the recording, so its arrival tick is unknown, and the
+sound plays with the swap here, as in the second attempt.
 
 ## The lairs
 

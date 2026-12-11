@@ -67,7 +67,13 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 | 48 | "Old Grog departs." (a message box held 4 ticks without its continue) |
 | 50 | complete |
 
-- **Tutorial ship deck** (rev 242): helm (4,6), mast 29505 (4,4), sails (4,5), hook (3,2) rotation 1.
+- **Tutorial ship deck** (rev 242): helm (4,6), mast 29505 (4,4), sails (4,5), hook (3,2) rotation 1;
+  under the deck (level 0) the bronze keel 59516 (2,1) and wooden trim 59624 (1,1); the ambient
+  sounds 58569 (5,3), 58526 (2,4) and 58568 (5,4) and invisible 32545 at (2,2), (2,3), (5,2), (2,5)
+  and (5,5) (all shape 22).
+- **Relog on the voyage** (ours; no capture relogs aboard): the ship is rebuilt at the start with the
+  player on deck, not at the helm, as an owned boat's login is. The HUD shows the helm step and
+  arrow; Navigate takes the helm and, if the sails were up before the relog, raises them again.
   Rev 231 had the hook at (3,4) and the sails at (4,4); rev 235 the hook at (3,2).
 - **Intro HUD**: interface 345 on overlay_hud, opened on boarding (and at the shipyard), closed at
   Deploy (and at the shipyard portal). Clientscript 627 picks its text: 1 helm, 2 heading, 3 stop

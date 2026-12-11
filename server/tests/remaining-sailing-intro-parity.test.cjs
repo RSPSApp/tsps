@@ -1403,8 +1403,14 @@ test('Pandemonium persists the earned tutorial helm and sails through real save/
     assert.equal(helmSave['pandemonium:tutorial-sails'], false);
     for (const logout of h.hooks.logout) logout({ player: h.player });
     h.relog(helmSave);
-    assert.equal(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex());
+    assert.notEqual(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex(),
+      'login puts the player on deck, not at the helm (the client is not ready for it yet)');
     assert.equal(StaticShips.all()[0].boat.moveMode, 0);
+    clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
+    assert.equal(h.messages.at(-1), 'You need to take the helm before raising the sails.');
+    assert.equal(clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0).handled, true);
+    assert.equal(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex(), 'Navigate takes the helm after a relog');
+    assert.equal(h.varbits.get(sailingContent.VARBIT.SIDEPANEL_PLAYER_AT_HELM), 1);
     clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
     assert.equal(StaticShips.all()[0].boat.moveMode, 2, 'the earned helm permits raising sails after login');
     const sailSave = h.saveState();
@@ -1412,8 +1418,11 @@ test('Pandemonium persists the earned tutorial helm and sails through real save/
     for (const logout of h.hooks.logout) logout({ player: h.player });
     h.relog(sailSave);
     assert.equal(quest.getStage(h.player), 10, 'recovery does not skip the voyage');
+    assert.notEqual(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex());
+    assert.equal(StaticShips.all()[0].boat.moveMode, 0, 'the ship waits for the player to take the helm');
+    assert.equal(clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0).handled, true);
     assert.equal(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex());
-    assert.equal(StaticShips.all()[0].boat.moveMode, 2, 'the already-started voyage resumes');
+    assert.equal(StaticShips.all()[0].boat.moveMode, 2, 'the already-started voyage resumes once back at the helm');
     const legacySave = { ...sailSave };
     delete legacySave['pandemonium:tutorial-helm'];
     delete legacySave['pandemonium:tutorial-sails'];
@@ -1512,7 +1521,9 @@ test('a supplied control releases after physical leave without clearing a newer 
     h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
     const current = StaticShips.all()[0].boat;
     assert.notEqual(current, previous);
-    assert.equal(current.helmPlayerId, h.player.getIndex(), 'earned control is reapplied to the new scene');
+    assert.notEqual(current.helmPlayerId, h.player.getIndex(), 'a new scene starts with the player on deck');
+    clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
+    assert.equal(current.helmPlayerId, h.player.getIndex(), 'earned control is taken again on the new scene');
     const modes = h.modes.length;
     assert.equal(h.emit('sailing:leave-helm', { boat: previous }).left, false, 'old scene cannot release the current boat');
     assert.equal(h.modes.length, modes);
@@ -1614,6 +1625,7 @@ test('a supplied panel refuses foreign, unboarded and retired requests and ignor
   h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
   const current = BoatManager.getBoatAboard(h.player);
   assert.notEqual(current, previous);
+  clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
   const scripts = h.scripts.length;
   h.emit('sailing:leave-supplied-panel', { boat: previous });
   assert.equal(h.scripts.length, scripts, 'an older scene cannot clear a newer panel');

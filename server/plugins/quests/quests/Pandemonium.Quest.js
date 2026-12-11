@@ -788,27 +788,19 @@ module.exports = function registerPandemoniumQuest(api) {
     const will = StaticShips.addDeckNpc(ship, WILL_BOAT_RAW_NPC_ID, TUTORIAL_WILL_TILE.x, TUTORIAL_WILL_TILE.y, player);
     const anne = StaticShips.addDeckNpc(ship, ANNE_BOAT_RAW_NPC_ID, TUTORIAL_ANNE_TILE.x, TUTORIAL_ANNE_TILE.y, player);
     StaticShips.board(player, ship);
-    const helmTaken = atWreck || (stage >= STAGE_SAIL_ACCEPTED && player.getAttribute(TUTORIAL_HELM_ATTRIBUTE) === true);
+    // A rebuilt ship never starts with the player at the helm, as an owned boat's login doesn't:
+    // the helm taken from a login hook comes before the client's bootstrap and its boat, so the
+    // client never steers, and Navigate then finds the helm already taken. Navigate takes it again
+    // and puts the sails back up if they were raised (handleTutorialHelm).
     const sailsRaised = atWreck || (stage >= STAGE_SAIL_ACCEPTED && player.getAttribute(TUTORIAL_SAILS_ATTRIBUTE) === true);
-    const scene = { boat: ship.boat, deck, will, anne, staticShip: ship, helmTaken, sailsRaised, voyageStarted: false,
+    const scene = { boat: ship.boat, deck, will, anne, staticShip: ship, helmTaken: atWreck, sailsRaised, voyageStarted: false,
       arrived: atWreck, ticks: 0, headingSaidAt: undefined, lullAt: undefined, wind: "calm", toldToStop: false };
     tutorialScenes.set(player, scene);
     api.emitCustomEvent("sailing:board-supplied-panel", { player, boat: scene.boat, stopped: atWreck, accepted: false });
-    if (helmTaken && !atWreck) {
-      const request = { player, boat: scene.boat, accepted: false };
-      api.emitCustomEvent("sailing:take-helm", request);
-      scene.helmTaken = request.accepted === true;
-      // Ours: a restored voyage carries on with the reminders, the first 35 ticks after boarding.
-      if (scene.helmTaken) scene.headingSaidAt = 0;
-    }
     scene.boat.moveMode = sailingContent.MOVE_MODE.STOPPED;
-    if (scene.helmTaken && sailsRaised && !atWreck) api.emitCustomEvent("sailing:set-supplied-sails", {
-      player, boat: scene.boat, mode: "full", accepted: false,
-    });
     if (!atWreck) tutorialFadeIn(player, scene);
     openIntroHud(player);
-    if (stage === STAGE_SAILING) introHint(player, HINT.HELM, deckArrow(scene.boat, ARROW_HELM));
-    else if (stage === STAGE_SAIL_ACCEPTED) introHint(player, scene.helmTaken && sailsRaised ? HINT.STOP : HINT.HEADING);
+    if (stage === STAGE_SAILING || stage === STAGE_SAIL_ACCEPTED) introHint(player, HINT.HELM, deckArrow(scene.boat, ARROW_HELM));
     else if (stage === STAGE_SALVAGE_READY) introHint(player, HINT.HOOK, deckArrow(scene.boat, ARROW_HOOK));
     return true;
   }
@@ -1669,7 +1661,10 @@ module.exports = function registerPandemoniumQuest(api) {
     Scenes.cancel(player);
     Scenes.closeFade(player);
     sayHeading(player, scene);
-    introHint(player, HINT.HEADING);
+    // Ours: back at the helm after a relog, sails raised before it go back up and the voyage resumes.
+    const resumed = stage === STAGE_SAIL_ACCEPTED && scene.sailsRaised;
+    if (resumed) api.emitCustomEvent("sailing:set-supplied-sails", { player, boat: scene.boat, mode: "full", accepted: false });
+    introHint(player, resumed ? HINT.STOP : HINT.HEADING);
     return true;
   }
 

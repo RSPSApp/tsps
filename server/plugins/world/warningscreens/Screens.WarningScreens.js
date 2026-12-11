@@ -7,7 +7,7 @@
  *   the showing up to 6. From then on it shows its "Don't ask me this again" checkbox, which toggles
  *   it off (7) and back (6) while it is open;
  * - a question's Yes (17) closes it and runs `proceed()`; No (18), Close (12) or closing it any
- *   other way (walking off) runs `stayOut()`;
+ *   other way (walking off) runs `stayOut(how)`, `how` "no", "close" or "closed";
  * - the two notices (Icy Path Area, Death Plateau) only inform: they open and `proceed()` runs;
  * - `texts` ({ component: text }) rewrites the screen's lines once it is open, as live does with
  *   if_settext where one screen serves several entrances (the mole hill's 568:14/17/18).
@@ -172,14 +172,15 @@ function click(event) {
   player.getPacketSender().sendInterfaceRemoval();
   if (open?.entry !== entry) return;
   if (answer === YES) open.proceed();
-  else open.stayOut();
+  // The answer, for content that answers No and the Close button differently (SophanemBankLadder).
+  else open.stayOut(answer === NO ? "no" : "close");
 }
 
 function closed({ player, interfaceId }) {
   const open = pending.get(player);
   if (!open || (open.entry.interfaceId !== interfaceId && open.entry.pauseInterfaceId !== interfaceId)) return;
   pending.delete(player);
-  open.stayOut();
+  open.stayOut("closed");
 }
 
 /**

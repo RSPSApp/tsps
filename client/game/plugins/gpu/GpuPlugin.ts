@@ -45,9 +45,9 @@ const clamp = (value: number, min: number, max: number) =>
 /**
  * What a profile that never touched the GPU settings gets. On an ordinary desktop (the "high"
  * preset) these are RuneLite's GPU defaults: 50 tiles, MSAA x2, no fog. A handheld High keeps
- * the preset's no-MSAA cap, so it follows the weaker presets: no anti-aliasing, the client's
- * draw distance under the preset's cap, and fog over the last part of a short view (no fog
- * depth: the preset's share of the capped distance).
+ * the 50 tiles and no fog but takes the preset's no-MSAA cap. Weaker presets keep their own:
+ * no anti-aliasing, the client's draw distance under the preset's cap, and fog over the last
+ * part of a short view (no fog depth: the preset's share of the capped distance).
  */
 export function freshGpuDefaults(
     policy: { preset: string; sceneMsaaSamples: number; autoFogDepthFactor: number },

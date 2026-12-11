@@ -27,10 +27,21 @@ const ONE_WAY_GATE = 14981;
 const SHRINE_ANIMATION = 862;
 const SHRINE_JINGLE = 117;
 const SHRINE_LEAVE_TICKS = 7;
-// Wiki Chest (Maze)/Rewards. Attack and defence potions are members items.
+// Wiki Chest (Maze)/Rewards: [item, amount, members only, line]. Each item comes with an
+// objectbox of the item and its line, as rsprox local 1000149 sends for the bolts (tick 1524),
+// water runes (1573) and earth runes (1595). The other lines are not captured; they follow
+// LostCity's macro_event_maze.rs2 (SOURCES.md), whose three captured ones match live.
 const CHEST_LOOT = [
-  [556, 15], [555, 10], [557, 10], [554, 10], [882, 20], [877, 10], [884, 15],
-  [117, 1], [123, 1, true], [135, 1, true],
+  [556, 15, false, "You've found some air runes!"],
+  [555, 10, false, "You've found some water runes!"],
+  [557, 10, false, "You've found some earth runes!"],
+  [554, 10, false, "You've found some fire runes!"],
+  [882, 20, false, "You've found some bronze arrows!"],
+  [877, 10, false, "You've found some bolts!"],
+  [884, 15, false, "You've found some iron arrows!"],
+  [117, 1, false, "You've found a strength potion!"],
+  [123, 1, true, "You've found an attack potion!"],
+  [135, 1, true, "You've found a defence potion!"],
 ];
 // Coins, feather, iron arrow, chaos rune, steel arrow, death rune, noted coal, noted mithril
 // ore, nature rune.
@@ -140,6 +151,7 @@ module.exports = function attach(api, Events) {
     const table = CHEST_LOOT.filter(entry => members || !entry[2]);
     const loot = table[Math.floor(Math.random() * table.length)];
     player.getInventory().addItem(new api.core.Item(loot[0], loot[1]));
+    Flow.itemStatement(api, player, loot[0], loot[3]);
     session.data.chestCost++;
     session.data.potential = Math.max(0, session.data.potential - 1);
     player.getPacketSender().sendConfig(POTENTIAL_VARP, session.data.potential);

@@ -420,7 +420,12 @@ Not settled by any recording, so Wiki text or nothing is used:
 - Surprise Exam's pool holds only the 16 questions seen; live has more on the server.
 - Gravedigger coffin 7587's contents are by elimination, on 7588's layout.
 - Varrock and Seers' pillory cage tiles are inferred; all three recordings are Yanille.
-- Maze chests: no recording, so no dialogue text and no timer pause while one is open.
+- Maze chests: rsprox local 1000149 (rev 227) opens three. Each sends the objectbox (193) with
+  the item and "You've found some bolts!" (tick 1524), "...water runes!" (1573) and "...earth
+  runes!" (1595) in the tick the item is added and the chest turns 14988; no animation or sound.
+  The other seven lines are LostCity's (macro_event_maze.rs2), whose three captured ones match.
+  Not done: the Wiki's pause of the 60-second re-close while the box is open, LostCity's
+  "Awww, it's empty!" for Search on an open chest and for a chest at 0% potential.
 
 Known differences from live, needing engine work:
 

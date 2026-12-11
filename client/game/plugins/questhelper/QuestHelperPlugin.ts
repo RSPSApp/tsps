@@ -30,7 +30,7 @@ import { ASSISTANCE_LEVELS, FILTER_SKILLS, type AssistanceLevel } from "./QuestH
 import { QuestHelperSession } from "./QuestHelperSession";
 import { QuestHelperEvents } from "./QuestHelperEvents";
 import { collectHelperNpc, collectQuestHelperSnapshot } from "./QuestHelperSnapshot";
-import { OwnedTileHighlights, resolveTargetTiles } from "./QuestHelperHighlights";
+import { OwnedTileHighlights, resolveTargetTiles, setQuestLocSizes } from "./QuestHelperHighlights";
 import { createQuestHelperNavigationButton, QuestHelperOverlay } from "./QuestHelperPanel";
 import { collectQuestHelperDefinitions } from "./QuestHelperDefinitions";
 import { collectQuestHelperGeometry, collectQuestHelperTerrain } from "./QuestHelperGeometry";
@@ -205,6 +205,7 @@ export class QuestHelperPlugin extends Plugin {
     }
     protected async startUp(): Promise<void> {
         this.migrateLegacyConfig();
+        setQuestLocSizes(id => { const loc = this.client.locTypeLoader?.load(id); return loc ? [loc.sizeX, loc.sizeY] : [1, 1]; });
         this.session.engineConfig = () => this.engineConfig();
         // The quest bank tab (and its missing items) is evaluated while the bank is open, or by the
         // Grand Exchange for its item search.

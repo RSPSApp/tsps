@@ -130,6 +130,8 @@ export type HelperTarget = {
     y?: number;
     plane?: number;
     label?: string;
+    /** NPC steps: only NPCs closer than this to the step's point count, as upstream's maxRoamRange. */
+    roam?: number;
 };
 export type RequirementCheck = "pass" | "fail" | "partial" | "boost" | "neutral";
 /**
@@ -359,7 +361,7 @@ const overlayLine = (v: unknown): boolean => obj(v) && (v.kind === "title" || v.
 const diagnostic = (v: unknown): boolean => obj(v) && str(v.code) && str(v.message) && optional(v, "helper", str) && optional(v, "method", str);
 const eligibility = (v:unknown):boolean => obj(v)&&typeof v.known==="boolean"&&typeof v.eligible==="boolean"&&list(v.missing,str,128)&&list(v.recommendedMissing,str,128)&&int(v.difficulty)&&int(v.length);
 const progress = (v:unknown):boolean => obj(v)&&str(v.questKey)&&["NOT_STARTED","IN_PROGRESS","FINISHED"].includes(v.status as string)&&int(v.stage)&&optional(v,"eligibility",eligibility);
-const target = (v: unknown): boolean => obj(v) && ["npc", "object", "item", "tile", "widget"].includes(v.kind as string) && optional(v, "id", int) && optional(v, "ids", v => list(v, int)) && optional(v, "x", int) && optional(v, "y", int) && optional(v, "plane", v => int(v) && v >= 0 && v <= 3) && optional(v, "label", str);
+const target = (v: unknown): boolean => obj(v) && ["npc", "object", "item", "tile", "widget"].includes(v.kind as string) && optional(v, "id", int) && optional(v, "ids", v => list(v, int)) && optional(v, "x", int) && optional(v, "y", int) && optional(v, "plane", v => int(v) && v >= 0 && v <= 3) && optional(v, "label", str) && optional(v, "roam", v => int(v) && v > 0);
 const paint = (v: unknown): boolean => typeof v === "string" && (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v) || v === "none");
 const pathPart = (v: unknown): boolean => obj(v) && ["M", "L", "Q", "C", "Z"].includes(v.op as string) && list(v.values, finite, 6) && (v.values as number[]).length === ({ M: 2, L: 2, Q: 4, C: 6, Z: 0 } as Record<string, number>)[v.op as string];
 const overlay = (v: unknown): boolean => {

@@ -17,6 +17,13 @@ class PresentationTest {
       var result = s.export(npc);
       assertEquals(
           80, result.getAsJsonArray("targets").get(0).getAsJsonObject().get("id").getAsInt());
+      // The client only counts NPCs closer than the step's roam range to its point.
+      assertEquals(
+          48, result.getAsJsonArray("targets").get(0).getAsJsonObject().get("roam").getAsInt());
+      npc.setMaxRoamRange(10);
+      assertEquals(
+          10,
+          s.export(npc).getAsJsonArray("targets").get(0).getAsJsonObject().get("roam").getAsInt());
       var item =
           new ItemStep(
               s.helper,

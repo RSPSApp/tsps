@@ -9,6 +9,7 @@ import type { LocOutline, NpcOutline, WidgetOverlay, WidgetOverlayDrawContext } 
 import { tagSpriteRgba } from "../inventorytags/inventoryTags";
 import { convexHull } from "../npcindicators/npcMatching";
 import type { SceneGeometry, SceneLoc } from "../../scene/SceneGeometry";
+import { npcMatchesTarget, objectMatchesTarget } from "./QuestHelperHighlights";
 import type { ChoiceRule, HelperNpc, HelperStep, HelperTarget, OverlayLine, ReadonlyClientSnapshot, WorldTile } from "./QuestHelperProtocol";
 
 type Rgba = [number, number, number, number];
@@ -52,13 +53,13 @@ const matches = (target: HelperTarget, id: number) => target.id === id || !!targ
 /** NPCs of the snapshot an npc target names (NpcStep.npcs). */
 export function targetNpcs(step: HelperStep, snapshot: ReadonlyClientSnapshot): HelperNpc[] {
     const targets = step.targets.filter((t) => t.kind === "npc");
-    return snapshot.npcs.filter((npc) => npc.plane === snapshot.plane && targets.some((t) => matches(t, npc.transformedId ?? npc.id)));
+    return snapshot.npcs.filter((npc) => npc.plane === snapshot.plane && targets.some((t) => npcMatchesTarget(t, npc, snapshot)));
 }
 
 /** Snapshot objects an object target names (ObjectStep.objects). */
 export function targetObjects(step: HelperStep, snapshot: ReadonlyClientSnapshot): HelperObject[] {
     const targets = step.targets.filter((t) => t.kind === "object");
-    return snapshot.objects.filter((object) => object.plane === snapshot.plane && targets.some((t) => matches(t, object.id) && (t.x === undefined || t.x === object.x) && (t.y === undefined || t.y === object.y)));
+    return snapshot.objects.filter((object) => object.plane === snapshot.plane && targets.some((t) => objectMatchesTarget(t, object)));
 }
 
 /** The live scene locs of those objects: a loc that has just gone (an opened door) is gone at once. */

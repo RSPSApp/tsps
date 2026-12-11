@@ -567,6 +567,8 @@ public final class BridgeEngine implements AutoCloseable {
           for (Object value : (Collection<?>) field(step, alternate))
             if ((Integer) value >= 0 && !ids.contains((Integer) value)) ids.add((Integer) value);
           if (!ids.isEmpty()) hasTarget = true;
+          // NpcStep only highlights NPCs closer than this to its point.
+          if (step instanceof NpcStep) target.addProperty("roam", (Integer) field(step, "maxRoamRange"));
         }
         if (step instanceof ItemStep)
           for (Requirement r : d.getRequirements())

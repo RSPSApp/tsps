@@ -224,7 +224,7 @@
     "maxHits": [4, 8, 20],
     "accuracyBonus": 100,
     "$maxHits": "wiki: a series of three typeless hits, each rolled against slash defence; once one misses the rest miss",
-    "offGlyph": { "first": 1, "max": 16, "$": "wiki: standing off the imbued sigil deals 1 a tick, doubling to 16, and adds a curse stack" }
+    "offGlyph": { "first": 1, "max": 16, "every": 2, "repeats": 2, "stacks": { "blue": 2, "default": 1 }, "$": "local recording (rev 243), Blood and Blue Moons: every 2 ticks off the glyph of the fighter's last attack, 1, 1, 2, 2, 4, 4, 8, 8, then 16; Blue +2 cold a burn; the count keeps through the fight. wiki: up to 16, and a curse stack (Eclipse's 1 is the Wiki's)" }
   },
   "selfDamage": { "divisor": 100, "$": "capture 1693 pmoon_boss_hp: max(1, floor(hp / 100)) on each of an attack's first three ticks, all three Moons" },
 
@@ -351,7 +351,7 @@
       "blockHp": 72,
       "healthBar": { "id": 22, "width": 160 },
       "$healthBar": "capture: headbar 22 over the block, 160 wide, down to 0 on the last punch",
-      "punch": 8,
+      "punch": 9, "$punch": "9 a punch in rsprox 1693 (rev 226) and a local recording (rev 243: 72 to 0 in eight); 8 in 3276 (rev 234) and 1104 (rev 237)",
       "punchSplat": 43,
       "punchSound": 8919,
       "blocksAt": 2,
@@ -366,7 +366,7 @@
       "freezeSound": 8918,
       "freezeProjectile": { "id": 2756, "start": 0, "end": 90, "angle": 150, "progress": 10, "startHeight": 17, "endHeight": 25 },
       "glowAnim": 11031,
-      "noWeapon": [3, 15],
+      "noWeapon": [3, 15], "noWeaponMessage": "<col=00e6e6>With no weapon in hand, your hands begin to freeze over!</col>",
       "disappearAt": 6,
       "disappearAnim": 11012,
       "leaveAt": 8,

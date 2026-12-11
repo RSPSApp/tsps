@@ -11,7 +11,7 @@
  *   leaves at 8.
  * - 8, then every 8: an ice floor rises in one of the captured patterns around the blocks and
  *   strikes 3 ticks later, after that tick's movement (light damage; Wiki).
- * - Punching the marked block (8 a punch, 72 to break) gives the weapon back: "You retrieve your
+ * - Punching the marked block (9 a punch, 72 to break; 8 in rev 234-237) gives the weapon back: "You retrieve your
  *   weapon from within the cracked ice.", and that block turns to cracked ice
  *   (pmoon_boss_icicle_state); "You've already retrieved your weapon!" after. Walking in partway
  *   through gives a smaller block, scaled to the time left (iceLeft).
@@ -129,7 +129,7 @@ function freezeStart(fight, offset) {
  * The ice a fighter has to punch through. One who walks in partway through gets less, as the
  * time left from the freeze to the burst allows, in whole punches rounded up (Wiki: a special
  * scales to the time left on entry; rsprox 1104 tick 26923 walks in 21 ticks into the special
- * and the block holds 48 of 72).
+ * and the block takes six punches, 48 of 72 at that revision's 8 a punch).
  */
 function iceLeft(offset) {
   const s = freeze();
@@ -190,6 +190,8 @@ function freezeWeapon(fight) {
   fight.state.frozen = true;
   const block = fight.state.blocks[fight.state.target];
   if (!takeWeapon(fight)) {
+    // Recording (rev 243) tick 522: the message, then a hit (9 there; the Wiki gives 3-15).
+    player.getPacketSender().sendMessage(s.noWeaponMessage);
     fight.hurt(Common.randomInt(s.noWeapon[0], s.noWeapon[1]));
     return;
   }
@@ -275,7 +277,7 @@ function freezeShared(arena, offset) {
   }
 }
 
-/** A punch on a block: the glowing one cracks 8 at a time and gives the weapon back. */
+/** A punch on a block: the glowing one cracks a punch (9) at a time and gives the weapon back. */
 function hitBlock(npc, hit) {
   const marker = npc?.__moonBlock;
   const fight = npc?.__moonFight;
@@ -283,7 +285,7 @@ function hitBlock(npc, hit) {
   const s = freeze();
   const parts = hit.getHits();
   const target = hit.getAttacker?.()?.getAsPlayer?.() === fight.player && !fight.state.retrieved && marker.index === fight.state.target;
-  // A punch on the marked block is always 8 (capture), shown as one hitsplat; anything else does nothing.
+  // A punch on the marked block is always the same (data punch), shown as one hitsplat; anything else does nothing.
   parts.forEach((part, index) => {
     part.setDamage(target && index === 0 ? s.punch : 0);
     if (target && index === 0) part.setSplatTypes?.(s.punchSplat, s.punchSplat);

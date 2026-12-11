@@ -8,7 +8,8 @@
  * - at a segment's start: the focus moves (and is sent to everyone), a special starts;
  * - at `circleAt`: the circle moves to the glyph (a special's moves to the next segment's);
  * - at `attackableAt`: the Moon can be attacked again after a special;
- * - at each of `attacks`: the standard attack, one per fighter (Attacks.MoonsOfPeril).
+ * - at each of `attacks`: the standard attack, one per fighter (Attacks.MoonsOfPeril);
+ * - every tick: a fighter off their glyph burns (Attacks.burn).
  */
 const Common = require("./Common.MoonsOfPeril");
 const Attacks = require("./Attacks.MoonsOfPeril");
@@ -215,6 +216,7 @@ class MoonArena {
     if (attackable && !this.attackable && segment.special) this.faceGlyph(this.next(index).focus);
     this.attackable = attackable;
 
+    for (const fight of [...this.fights.values()]) Attacks.burn(fight, where);
     if (special) {
       special.shared?.(this, offset);
       for (const fight of this.fights.values()) fight.tickSpecial(special, offset);
@@ -223,6 +225,7 @@ class MoonArena {
         if (offset === attackAt - 1) for (const fight of this.fights.values()) Attacks.warn(fight);
         if (offset === attackAt) Attacks.attack(this);
       }
+      Attacks.arm(this, where);
     }
     for (const fight of [...this.fights.values()]) fight.process(where);
     spectators.process(this, special, where.offset);

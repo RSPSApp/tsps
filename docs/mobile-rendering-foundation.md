@@ -1,7 +1,7 @@
 # Mobile rendering foundation — plan
 
 Status: **plan only**. This branch changes documentation; it does not change the client or
-server runtime. Date: 10 December 2026.
+server runtime. Date: 10 December 2026 (revised the same day after review).
 
 The goal is a rendering foundation that scales from a 2 GB Android Go phone to a flagship
 tablet and a discrete-GPU desktop, keeps the UI sharp, and stays inside measured CPU, GPU,
@@ -86,11 +86,11 @@ not for claiming a physical phone's frame rate.
 Current hard limits do not add up to a safe phone:
 
 - **Scene targets.** A 1080×2400 phone at DPR 2 is 2.6 MP. With RGBA8 colour plus a 4-byte
-  depth buffer, native size is ~10 MiB. Four-sample MSAA multiplies the colour and depth
-  attachments by four: 2.6 MP × (4 + 4) × 4 ≈ 89 MiB, before any resolve or HDR target. The
+  depth buffer, native size is ~20 MiB. Four-sample MSAA multiplies the colour and depth
+  attachments by four: 2.6 MP × (4 + 4) bytes × 4 samples ≈ 79 MiB, before any resolve or HDR target. The
   current `High` preset asks for 4 samples even on a handheld.
 - **A 6 MP canvas** (the handheld pixel cap in `getCanvasResolutionScale`) with 4× MSAA is
-  6 MP × 32 ≈ 206 MiB for colour+depth alone, plus a resolve target if one is needed.
+  6 MP × 32 bytes ≈ 183 MiB for colour+depth alone, plus a resolve target if one is needed.
 - **Texture atlas.** 1024 layers × 128×128 × 4 bytes = 64 MiB raw; with the full mip chain
   about 85 MiB on the GPU, plus a 64 MiB `Uint8Array` while it is uploaded. WebGPU writes a
   white 128×128 slab into every layer at startup.
@@ -221,6 +221,12 @@ GPU time, context-loss count, and whether the device survived a 30-minute sessio
 visit, start at the proven tier instead of re-learning from scratch. A "Re-detect" action
 clears both the probe and the history.
 
+History written only at the end of a good session never sees the sessions that were killed.
+Write a "session in progress" marker at startup and on resume, and clear it on clean exit or
+backgrounding (`pagehide`, `visibilitychange` to hidden). A leftover marker is a hint, not proof
+of a crash: start the next session one tier lower. Keep markers per tab so two open tabs do not
+read each other as failures.
+
 ### 3.2 Presets
 
 Keep the existing `Low`, `Medium`, `High` values for migration and add `Minimum` and `Ultra`.
@@ -230,7 +236,7 @@ Rename `Medium` in the UI to **Balanced** if desired, without changing the store
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | Minimum | 2 GB Android Go, old iPhone/tablet, weak WebGL | 0.35–0.50 | 0.7 MP | 1.25 | 0 | 8 / 6 | 30 | 1 | 32 | 16 MiB | 128 | 20 | off |
 | Low | budget phones, older iPads, low-end laptops | 0.50–0.65 | 1.2 MP | 1.5 | 0 | 12 / 8 | 30 | 1 | 48 | 24 MiB | 192 | 25 | off |
-| Medium (Balanced) | mainstream phones, thin laptops | 0.65–0.85 | 2.2 MP | 2 | 0 | 20 / 14 | 45 | 2 | 96 | 48 MiB | 256 | 30 | off |
+| Medium (Balanced) | mainstream phones, thin laptops | 0.65–0.85 | 2.2 MP | 2 | 0 | 20 / 14 | 30 or 60 | 2 | 96 | 48 MiB | 256 | 30 | off |
 | High | flagship phones/tablets, gaming laptops | 0.85–1.00 | 4.0 MP | 2 | 2 | 40 / 24 | 60 | 3 | 160 | 96 MiB | 512 | uncapped | optional |
 | Ultra | discrete-GPU desktop | 1.00–1.25 | 10 MP | 3 | 4 | 90 / 90 (HD 160) | 120/240 | 4 | 256 | 192 MiB | 1024 | uncapped | on |
 
@@ -239,8 +245,10 @@ Notes:
 - The ranges are starting points, not promises. The governor moves inside the range; the
   budget can force the lower end. Telemetry from phase 0 replaces the guesses.
 - `High` on a phone is allowed, but the hard memory budget wins: 2× MSAA at 4 MP is
-  ~76 MiB of colour+depth before other resources, so a 4 GB phone may only be offered
+  ~61 MiB of colour+depth before other resources, so a 4 GB phone may only be offered
   Medium.
+- Frame caps must divide the display refresh rate, or pacing is uneven. Medium uses 30 on a
+  60 Hz screen (60 only with proven headroom) and may use 45 on 90 Hz.
 - `Ultra` is never selected by Auto on a handheld. It may be selected explicitly, still under
   the handheld hard ceilings.
 - Draw/LOD are the caps applied to the plugin/client values, as today. An explicit user value
@@ -262,9 +270,10 @@ Notes:
 **Auto rule**
 
 1. Build the profile from facts and capabilities.
-2. Estimate a class from RAM/cores only as a prior:
-   `<= 2 GB` → Minimum, `<= 4 GB` → Low, `<= 6 GB` → Medium, `<= 8 GB` → High,
-   `> 8 GB` → High/Ultra depending on the probe.
+2. Estimate a class from RAM/cores only as a prior. `deviceMemory` is coarse, bucketed and
+   absent in Safari and Firefox, so do not depend on a 6 GB class: `<= 2 GB` → Minimum,
+   `4 GB` → Low, `>= 8 GB` → Medium or higher as the probe decides. When it is absent, the
+   probe and history carry the decision.
 3. Run the probe if the profile is not known from history.
 4. On handhelds, cap Auto at High unless the probe and history prove sustained High.
 5. If the browser hides memory and cores, start at Low/Medium and let the governor move up
@@ -300,8 +309,12 @@ interface ResourceLedger {
   atlas, no MSAA, skip prefetch, evict an offscreen map).
 - At 85% of a ceiling, mark soft pressure and start eviction; at 100%, mark hard pressure and
   deny optional work.
-- Eviction order: IDB map cache → offscreen map geometry → unused texture layers → HUD text/
-  model caches → audio buffers. Never evict the player's current map square, the HUD's live
+- Each kind of pressure has its own eviction order, because freeing storage does not free GPU
+  or heap memory:
+  - GPU: unused texture layers → offscreen map GPU buffers → HUD text/model textures;
+  - CPU/heap: offscreen decoded geometry → worker scene caches → HUD caches → audio buffers;
+  - storage quota: IDB map cache.
+- Never evict the player's current map square, the HUD's live
   font atlas, or an actor on screen.
 - Charge `sceneChunkMaxBytes` **once** and divide it among workers; do not give every worker
   the full total.
@@ -331,7 +344,9 @@ per-worker/per-map values.
 | Triangles per frame (target) | 250k | 500k | 1M | 2M | 5M |
 | Server sync budget (per client, target) | 16 KiB/s | 24 KiB/s | 40 KiB/s | 64 KiB/s | best effort |
 
-The server budget is a goal for phase 8, not a current measurement. It must be based on the
+The server budget is a goal for phase 8, not a current measurement. Because position updates are
+not culled, the low-tier figures may be unreachable; revise them from the crowd test rather than
+widening what is dropped. It must be based on the
 existing `[network-perf]` counters and a real crowd test before it is enforced.
 
 ### 3.4 FramePlan
@@ -391,7 +406,11 @@ World becomes a consumer, not a separate controller.
 
 **Rules**
 
-- Reduce after ~1 s above the target; recover after ~3 s below 80% of the target.
+- Reduce after ~1 s of frame intervals more than 10% above the target.
+- Recover on **work time** (main-thread render time and GPU time), not frame intervals: vsync
+  and the FPS cap hold intervals at or above the target even when the device is nearly idle.
+  Recover after ~3 s of work time below 80% of the frame budget. Without GPU timing, try one
+  step up, revert if frames are missed, and back off before trying again.
 - One step per 500 ms; hysteresis prevents oscillation.
 - Treat a sustained 30 s window at the target cap as the thermal budget: if p95 rises while
   the scene is unchanged, lower the preset one step even if the instantaneous frame is fast.
@@ -436,6 +455,9 @@ scene scale for the same preset and device; a screenshot/readback comparison at 
 
 - Cap the world texture array by the preset layer ceiling and the device
   `MAX_ARRAY_TEXTURE_LAYERS`/`maxTextureArrayLayers`; log and fall back instead of failing.
+- Before implementing the cap or eviction, check how texture IDs map to array layers. If the ID
+  is the layer index, both need a remap table through geometry packing or the shaders, in both
+  backends. Size that work first; it may need its own PR.
 - Charge the atlas to the ledger before allocation.
 - Do not clear every layer with a full 128×128 write at startup. Use a single white layer plus
   a shader fallback, or a render-pass clear, and upload only layers that exist.
@@ -526,11 +548,13 @@ authority. Unknown clients keep today's behavior.
 
 **Interest management**
 
-- Keep the authoritative 15-tile actor view as the default.
-- For a low-tier client that has asked for a short draw distance, cap **visual** actor interest
-  to the smaller of the draw distance and a safe floor. Critical targets (the player's combat
-  target, nearby attackers, party members, dialogue NPCs) are always sent.
-- Coalesce cosmetic updates for distant actors; keep interaction-relevant updates unchanged.
+- Keep the authoritative 15-tile actor view for **every** client. Existence and position
+  updates are never culled by tier or draw distance: a ranged PvP opponent who has not attacked
+  yet must still be known, and minimap dots must stay.
+- Thin or coalesce only cosmetic updates for distant actors; keep interaction-relevant updates
+  unchanged.
+- The client-side `actorDistance` may reduce animation and 3D detail, but must not remove an
+  actor's minimap dot.
 - Measure the effect on server tick time and on client missing-actor reports before enabling.
 
 **Bandwidth budget**
@@ -603,6 +627,17 @@ UA, URL, account name or world address unless the existing bug-report rules allo
 Each phase is a separate PR (or a small chain) and leaves the game playable. The order is
 chosen so that measurement and safety land before visible quality changes.
 
+### Before phase 0 — Two small fixes (separate PRs)
+
+1. Guard the optional `hdSettings()` call so the focused tests are green (see §9). No behaviour
+   change.
+2. Stop `High` requesting 4× MSAA on handhelds; use 0 until the ledger can check a budget.
+   This is a behaviour change: record the handheld High case before and after. Desktop is
+   unchanged.
+
+Exit: the focused tests in §9 pass; handheld High resolves to 0 samples; before/after figures
+are recorded.
+
 ### Phase 0 — Baseline and guardrails (no behaviour change)
 
 - Wire `PerfSnapshot`/`RenderStats` into a debug export and a `::perf` command.
@@ -629,6 +664,7 @@ matrix.
 
 ### Phase 2 — ResourceLedger and hard ceilings
 
+- First, confirm the texture-ID-to-layer mapping (§3.7) and size any remap work.
 - Implement reservations and accounting for targets, textures, geometry, workers, IDB, audio.
 - Divide worker budgets; cap texture layers; select MSAA by budget; cap map geometry bytes.
 - Add eviction and denial paths with metrics.
@@ -685,7 +721,7 @@ portrait/landscape/keyboard cases pass.
 ### Phase 8 — Server capabilities and interest/bandwidth
 
 - Add the versioned capability message.
-- Add optional per-client visual interest and a non-critical packet queue.
+- Add optional per-client thinning of cosmetic updates and a non-critical packet queue.
 - Add p95 network metrics and a crowd test.
 
 Exit: low-tier sync bytes fall within budget; critical actors never disappear; server tick
@@ -746,7 +782,7 @@ Use the existing benchmark driver and add cases for:
 ### Server tests
 
 - capability handshake unknown/known/malformed;
-- interest distance and critical-target guarantees;
+- full 15-tile position updates at every tier; only cosmetic updates are thinned;
 - packet queue byte cap and cosmetic drop order;
 - sync bandwidth and tick time under a crowd;
 - no increase in per-tick allocations or timers.
@@ -757,8 +793,10 @@ These are gates for the first implementation, to be revised after phase 0:
 
 - Minimum profile: 30 FPS cap with p95 frame ≤ 40 ms in Lumbridge idle at 4× CPU throttle;
   no OOM in a 30-minute soak; scene targets + textures + geometry under 64 MiB.
-- Low: p95 ≤ 33 ms at 30 FPS in a busy scene; HUD under 2 ms at 4×.
-- Medium: 45 FPS stable; no more than one resolution step change per 2 s.
+- Low: at a 30 FPS cap in a busy scene, p95 frame interval ≤ 35 ms and p95 frame work (CPU, and
+  GPU where measurable) ≤ 28 ms; HUD under 2 ms at 4×.
+- Medium: stable at its cap (30 or 60 on 60 Hz, 45 on 90 Hz) with even pacing; no more than one
+  resolution step change per 2 s.
 - High phone: 60 FPS with 2× MSAA only if the ledger stays under 256 MiB.
 - Desktop High/Ultra: no regression versus phase 0 at the same settings.
 - WebGL and WebGPU: identical effective draw/LOD/scale for the same preset.
@@ -794,7 +832,7 @@ These are gates for the first implementation, to be revised after phase 0:
 | UI becomes blurry when the scene scales | Separate UI target at native DPR; screenshot gate |
 | Worker budget division starves map loading | Per-worker floor; prioritise visible squares; one-worker fallback |
 | Texture atlas eviction causes visible pop-in | Evict only offscreen/unused layers; keep current square resident |
-| Server interest changes hide a gameplay target | Critical-target allowlist; default off; measured missing-actor reports |
+| Server interest changes hide a gameplay target | Never cull positions; thin cosmetic updates only; default off; measured missing-actor reports |
 | Static bake grows first-load bandwidth | Content-addressed cache, compressed sizes compared against current cold load; feature flag |
 | More code paths than tests | Phase 0 harness; frame-plan and ledger unit tests; both backends in CI |
 | Device classification feels arbitrary | Probe + history + user override; no UA-only tiering |
@@ -860,5 +898,6 @@ changes land. The passing tests confirm the baseline facts this plan relies on: 
 handheld is `auto-mobile`/Low; High on a handheld still asks for 4× MSAA; WebGPU has no scene
 resolution control; and the worker cache limit is per worker.
 
-The next step after approval is phase 0: measure the current build on the device matrix, then
-land the profile/preset/ledger foundation before changing any visual quality.
+The next step after approval is the two small fixes in §4, then phase 0: measure the build on
+the device matrix, then land the profile/preset/ledger foundation before any further change to
+visual quality.

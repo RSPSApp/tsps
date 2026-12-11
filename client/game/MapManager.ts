@@ -549,8 +549,28 @@ export class MapManager<T extends MapSquare> {
     isSquareReadyAt(tileX: number, tileZ: number, frameCount: number): boolean {
         if (ClientState.inInstance) return this.isSceneReady(frameCount);
         // Walking can bring an unfinished optional neighbor into the required near group.
-        // The loading UI and both frame holds must wait for that group, not only our own map.
+        // The loading UI must wait for that group, not only our own map. The frame holds ask
+        // isSquareDrawnAt.
         if (!this.isTargetGridReady(frameCount)) return false;
+        const mapId = getMapSquareId(
+            Math.floor(tileX / Scene.MAP_SQUARE_SIZE),
+            Math.floor(tileZ / Scene.MAP_SQUARE_SIZE),
+        );
+        if (this.invalidMapIds.has(mapId)) return true;
+        const map = this.mapSquares.get(mapId);
+        return this.activeGridMapIdSet.has(mapId) && !map?.farOnly && map?.canRender(frameCount) === true;
+    }
+
+    /**
+     * Whether the square holding the tile is on screen now: built, and in the grid being drawn.
+     * The frame holds ask this, not {@link isSquareReadyAt}. Walking brings an unbuilt neighbour
+     * into the required near group while the player's own square is still drawn; holding the
+     * last frame for that froze the world on every square edge where neighbours are not built
+     * ahead (a phone's 12 tile view: about half a second each time). A teleport's square is not
+     * in the drawn grid until its near group is built, so it is still held.
+     */
+    isSquareDrawnAt(tileX: number, tileZ: number, frameCount: number): boolean {
+        if (ClientState.inInstance) return this.isSceneReady(frameCount);
         const mapId = getMapSquareId(
             Math.floor(tileX / Scene.MAP_SQUARE_SIZE),
             Math.floor(tileZ / Scene.MAP_SQUARE_SIZE),

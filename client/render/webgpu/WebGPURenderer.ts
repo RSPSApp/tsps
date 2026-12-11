@@ -1134,7 +1134,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // again with the interface over it, as OSRS draws its loading box over its last frame.
         const playerSquareReady =
             loggedIn &&
-            this.mapManager.isSquareReadyAt(this.playerPosUni[0], this.playerPosUni[1], this.stats.frameCount);
+            this.mapManager.isSquareDrawnAt(this.playerPosUni[0], this.playerPosUni[1], this.stats.frameCount);
         const holdScene =
             loggedIn &&
             this.sceneFrameHold.update(

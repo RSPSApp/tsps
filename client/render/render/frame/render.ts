@@ -555,7 +555,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         updateSkyColor(host);
         // While the player's square builds (after a teleport), the frame texture keeps the last
         // scene drawn and is presented again with the interface over it (SceneFrameHold).
-        const playerSquareReady = host.mapManager.isSquareReadyAt(
+        const playerSquareReady = host.mapManager.isSquareDrawnAt(
             host.playerPosUni[0],
             host.playerPosUni[1],
             frameCount,

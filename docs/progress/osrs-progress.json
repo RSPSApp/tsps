@@ -29507,6 +29507,7 @@
             "server/plugins/bosses/doom/Burrow.DoomOfMokhaiotl.js",
             "server/plugins/bosses/doom/Loot.DoomOfMokhaiotl.js",
             "server/tests/doom.test.cjs",
+            "server/tests/doom-engine.test.cjs",
             "docs/doom-of-mokhaiotl.md"
           ],
           "devNotes": [
@@ -29516,7 +29517,8 @@
             "Drops and failure: npc-drops.json table doom_of_mokhaiotl with delve-scaled loot, the burrow hole reward screen (interface 919) and the lobby chest; claiming, dying or teleporting ends the run and resets the delve level, logout returns the player to the lobby, and re-entry starts at form 1. server/tests/doom.test.cjs replays the fight tick by tick.",
             "Main 3b61a15a8 (6 November 2026): #2538 Stop reward chests losing what a stack can't hold. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4234 Settings: camera shake effects follow the combat and atmospheric camera shake settings.",
-            "2026-11-24, main 74609edfe: The run keeps a wider world NPC view distance instead of cutting it to 32/64 (https://github.com/RSPSApp/tsps/pull/5368). Verified by server/tests/doom.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The run keeps a wider world NPC view distance instead of cutting it to 32/64 (https://github.com/RSPSApp/tsps/pull/5368). Verified by server/tests/doom.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-11: The burrowed car phase from delve 6 and the larva crawl follow rsprox 237/1164 and 237/1168: orbs with no anim on odd ticks from the transform while zooming and on the slam tick, the slam's anim and graphic delayed 120 cycles, the floor ripple and hit 6 ticks later, rocks breaking the tick after, the next eye at slam + 10, surfacing at the last slam + 6, speeds 4/4/6/8 at delves 5/6/7/8, and every larva (melee too) crawling a tile every 2 ticks. Verified by server/tests/doom.test.cjs and server/tests/doom-engine.test.cjs, which fail on main's units. Existing task statuses are unchanged. PR https://github.com/RSPSApp/tsps/pull/7690."
           ],
           "taskDetails": [
             {

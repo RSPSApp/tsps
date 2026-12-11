@@ -247,14 +247,20 @@ Crossing a threshold sends a message:
 | ≥9 | "<col=00e6e6>The Blue Moon pierces your defence. Your joints are starting to lock up...</col>" |
 | ≥18, on the next attack | "<col=00e6e6>Your joints lock up as you go to attack. The cold is too much to bear!</col>". The attack is cancelled, spotanim 502 (slot 2, height 60) plays on the player, and stacks drop by 16 (18 to 2 in every capture; the Wiki says 18). |
 
-Stacks fall by 2 every 5 ticks (Wiki), and relighting both braziers clears them.
+The cold never wears off on its own. In rsprox 1693, 3276 and 1104 it holds for 69, 68 and 76
+ticks without changing, while the Eclipse Moon's blinding in the same recordings falls by 2
+every 5 ticks (the Wiki's rate, which the Strategies page gives for every Moon). Only the lock
+and the second brazier take it away. So two attacks whose first two hits land (2 + 4 each) and a
+third hit of 10 reach the lock, as in 3276 ticks 30286-30316 (data `curses.cold.decays`).
+Off the glyph during an attack, the recordings show a single 1 with +2 cold (3276 tick 30293,
+1104 tick 24201), not damage every tick.
 
 ### Weapon Freeze (Full Moon)
 
 | Tick | What happens | Source |
 | ---: | --- | --- |
-| 0 | Focus 4, then the target block's index (1 or 2 seen). `blue_wearprevent` 1. `ad_hp` 72. The Moon is not attackable. | capture (7 freezes) |
-| 2 | `hide_npc` 1. Three ice blocks spawn at the same tiles every time: `pmoon_boss_icicle_1` (13022) at (-4,0), `_2` (13023) at (+5,-2) and `_3` (13024) at (+3,+7). Each has a blocking floor loc (`overlay_new_blocking`, `quarter_waxing_blocking`, `half_waxing_blocking`), and each plays area sound 8914. A stand-in tracking NPC shows spotanim 2785 (`pmoon_boss_fake_blue_magic`). | capture |
+| 0 | Focus 4, then the target block's index (0, 1 or 2; 5 freezes in 1693, 3276 and 1104, each the block later broken). Each block's floor loc is a multiloc on `pmoon_boss_current_focus` (52981: [51042, 51043], 52983: [51043, 51042, 51043], 52985: [51043, 51043, 51042, 51043]), so the glyph under the target block lights up (Wiki: "punch the ice with Eyatlalli's glyph under it"). `blue_wearprevent` 1. `ad_hp` 72. The Moon is not attackable. | capture (7 freezes) |
+| 2 | `hide_npc` 1. Three ice blocks spawn at the same tiles every time: `pmoon_boss_icicle_1` (13022) at (-4,0), `_2` (13023) at (+5,-2) and `_3` (13024) at (+3,+7). Each has a blocking floor loc (`overlay_new_blocking`, `quarter_waxing_blocking`, `half_waxing_blocking`; 2x2, clipType 1, so nobody walks through a block), and each plays area sound 8914. A stand-in tracking NPC shows spotanim 2785 (`pmoon_boss_fake_blue_magic`). | capture |
 | 4 | The weapon leaves the hands: `combat_weapon_category` becomes 0, then "Category: Unarmed". Spam "<col=00e6e6>Your weapon freezes over. You're forced to let go!</col>". Player animation 3170, spotanim 2754. Projectile 2756 (0-90, angle 150) from the player to the target block, and the block plays 11031 after 90 cycles. Sound 8918. Until the weapon is retrieved every block shows as "Frozen weapons" (13025). | capture |
 | 5-8 | The stand-in fades (2787). The Moon disappears (11012) and is removed. | capture |
 | 8, then every 8 | Ice floor waves: map animations `vfx_djinn_ice_floor_spawn_01`, then `_idle_01` (delay 30) and `_attack_01` (delay 90), on 27-132 tiles in crosses around the blocks. Area sounds 8925 and 8909 (delay 70) at each block. A shard hit does light damage, on wave+3, judged after wave+2's movement: captured players step off on wave+2 unharmed, and the one captured hit lands on wave+3. | capture; Wiki |
@@ -273,7 +279,7 @@ damage and still has to break the block. Logging out leaves the weapon with Eyat
 | Tick | What happens | Source |
 | ---: | --- | --- |
 | 0 | Focus 0. Moon not attackable. Area sound 8926 (radius 10, size 15). The Moon loses `floor(hp / 5)` at once, with a heal hitsplat of 0 (59 to 48, 183 to 147). | capture (4 storms) |
-| 1 | `pmoon_boss_blue_fire` (51053) along the north and south edges (32 locs, corner-first fire animations). | capture |
+| 1 | `pmoon_boss_blue_fire` (51053, "Moonfire") along the north and south edges (32 locs, corner-first fire animations). It is clipType 1 in the cache, so it blocks movement: the rows run wall to wall (y=+10 and y=-6), closing the arena's north and south ends. Ours blocks the tiles while any fighter's fire stands (the fighters share the map). | capture; cache |
 | 2- | `pmoon_boss_winter_storm` NPCs (13027) spawn at the north or south edge (y=+10/+11 facing south, y=-6/-7 facing north), each with spawn animation 10970 and area sound 8900. They walk straight across one tile a tick, through each other and the player, and despawn at the far side (10972). Several spawn per tick, at random columns between x=-10 and +14. | capture |
 | 3 | The player is knocked back to (+2, -1). Moon animation 11007, spotanim 2783 (delay 30, height 255). Projectile 2780 from the Moon to (-12, +2) and (+16, +2) (80-150, heights 830 to 50). | capture |
 | 7 | Both braziers out: `brazier_lit_left` and `_right` 1. Sound 8903. | capture |

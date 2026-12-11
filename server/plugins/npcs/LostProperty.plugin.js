@@ -175,8 +175,9 @@ function fromDialogue(request) {
   request.end = true;
   const { player, npc } = request;
   const { Task, TaskManager } = core;
-  // Keyed by the player, so logout (and a walk) drop it; whatever the player started in the
-  // meantime (another interface or conversation, a teleport away) wins over the list.
+  // Keyed by the player's index, so a walk (walkToReset) drops it; logout cancels tasks keyed by
+  // the Player object, not this one. Whatever the player started in the meantime (another
+  // interface or conversation, a teleport away) wins over the list.
   TaskManager.submit(new (class extends Task {
     constructor() { super(1, player.getIndex()); }
     execute() {

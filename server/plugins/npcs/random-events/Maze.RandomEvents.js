@@ -120,6 +120,14 @@ module.exports = function attach(api, Events) {
       session.data.hud = true;
       player.getPacketSender().sendSubInterface(HUD_UID, HUD_INTERFACE);
     }
+    // Wiki Maze: the reward timer doesn't count down during dialogue; Wiki Chest (Maze): nor does
+    // a chest's re-close timer while its box is open. Both deadlines move on by the paused ticks.
+    const paused = player.getDialogueManager().isActive() ? cycle - (session.data.lastCycle ?? cycle) : 0;
+    session.data.lastCycle = cycle;
+    if (paused > 0) {
+      session.data.startedAt += paused;
+      for (const chest of session.data.chests.values()) chest.closeAt += paused;
+    }
     const potential = 100 - session.data.chestCost - Math.floor((cycle - session.data.startedAt) / DRAIN_TICKS);
     if (potential <= 0) {
       // The wiki gives no line for this: the player goes back with no reward.
@@ -138,6 +146,24 @@ module.exports = function attach(api, Events) {
     }
   }
 
+  // Wiki Maze, Chests: with a full inventory the item goes to the bank when it has room there;
+  // an Ultimate Ironman's (or one with no bank room) drops to the floor under the player.
+  function store(player, item) {
+    const inventory = player.getInventory();
+    if (inventory.getAddableAmount(item) >= item.getAmount()) {
+      inventory.addItem(item);
+      return;
+    }
+    const account = { player, mode: "none" };
+    api.emitCustomEvent("ironman:mode", account);
+    const bank = account.mode === "ultimate" ? null : player.getBank(api.core.Bank.getTabForItem(player, item.getId()));
+    if (bank && (bank.getFreeSlots() > 0 || bank.contains(item.getId()))) {
+      bank.add(item, true);
+      return;
+    }
+    api.getItemOnGroundManager().registerLocation(player, item, player.getLocation().clone());
+  }
+
   function openChest(event) {
     const session = Teleports.sessionOf(event.player);
     if (!session || session.kind !== "maze") return false;
@@ -150,7 +176,7 @@ module.exports = function attach(api, Events) {
     const members = api.core.WorldDefinition.isMembersWorld();
     const table = CHEST_LOOT.filter(entry => members || !entry[2]);
     const loot = table[Math.floor(Math.random() * table.length)];
-    player.getInventory().addItem(new api.core.Item(loot[0], loot[1]));
+    store(player, new api.core.Item(loot[0], loot[1]));
     Flow.itemStatement(api, player, loot[0], loot[3]);
     session.data.chestCost++;
     session.data.potential = Math.max(0, session.data.potential - 1);

@@ -424,8 +424,11 @@ Not settled by any recording, so Wiki text or nothing is used:
   the item and "You've found some bolts!" (tick 1524), "...water runes!" (1573) and "...earth
   runes!" (1595) in the tick the item is added and the chest turns 14988; no animation or sound.
   The other seven lines are LostCity's (macro_event_maze.rs2), whose three captured ones match.
-  Not done: the Wiki's pause of the 60-second re-close while the box is open, LostCity's
-  "Awww, it's empty!" for Search on an open chest and for a chest at 0% potential.
+  Wiki Maze/Chest (Maze): a full inventory banks the item (an Ultimate Ironman's, or one with
+  no bank room, drops under the player), and neither the potential drain nor a chest's
+  60-second re-close counts down while a dialogue is open. No recording shows these; no message
+  is sent for a banked item (Ours). Not done: LostCity's "Awww, it's empty!" for Search on an
+  open chest and for a chest at 0% potential.
 
 Known differences from live, needing engine work:
 

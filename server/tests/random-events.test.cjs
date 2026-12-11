@@ -2695,6 +2695,52 @@ test('Maze chests show what they gave in an objectbox', async t => {
   assert.ok(seen.has(877) && seen.has(555) && seen.has(557), 'the captured three are in the table');
 });
 
+// Wiki Maze, Chests: a full inventory banks the item, an Ultimate Ironman's drops to the floor.
+test('Maze chest loot that does not fit goes to the bank, or the floor for an Ultimate Ironman', async t => {
+  const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+  if (!CachePipeline.isInitialized()) await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
+  const h = harness(t), p = audited(h), npc = h.spawn(p, 19);
+  enterMaze(h, p, npc);
+  const banked = [];
+  h.api.core.Bank = { getTabForItem: () => 0 };
+  p.getBank = () => ({ getFreeSlots: () => 1, contains: () => false, add: item => banked.push(item.getId()) });
+  let mode = 'none';
+  h.api.onCustomEvent('ironman:mode', e => { e.mode = mode; });
+  const chest = x => ({ getId: () => 14986, getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
+    getLocation: () => new Location(x, 4599, 0) });
+  p.free = 0;
+  t.mock.method(Math, 'random', () => 0.05); // air runes, none held
+  h.hooks['object:Chest'].Open({ player: p, handled: false, object: chest(2890) });
+  assert.deepEqual(banked, [556], 'banked');
+  assert.deepEqual(p.rewards, [], 'not in the inventory');
+  assert.equal(p.dialogue.getDialogues().get(0).getItemId(), 556, 'the box still shows it');
+  mode = 'ultimate';
+  const before = h.drops.length;
+  h.hooks['object:Chest'].Open({ player: p, handled: false, object: chest(2891) });
+  t.mock.restoreAll();
+  assert.deepEqual(banked, [556], 'an Ultimate Ironman banks nothing');
+  assert.equal(h.drops.length, before + 1, 'it drops to the floor');
+});
+
+// Wiki Maze: the reward timer doesn't count down during dialogue; Chest (Maze): nor does the re-close.
+test('Maze potential and chest re-close wait while a dialogue is open', t => {
+  const h = harness(t), p = audited(h), npc = h.spawn(p, 19);
+  const session = enterMaze(h, p, npc);
+  p.dialogue = null;
+  h.emit('PlayerProcess', { player: p });
+  h.hooks['object:Chest'].Open({ player: p, handled: false,
+    object: { getId: () => 14986, getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
+      getLocation: () => new Location(2890, 4599, 0) } });
+  assert.equal(session.data.potential, 99);
+  const closeAt = [...session.data.chests.values()][0].closeAt;
+  for (let i = 0; i < 20; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); }
+  assert.equal(session.data.potential, 99, 'no drain while the box is open');
+  assert.equal([...session.data.chests.values()][0].closeAt, closeAt + 20, 're-close moved on');
+  p.dialogue = null;
+  for (let i = 0; i < 5; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); }
+  assert.equal(session.data.potential, 98, 'drains again once it closes');
+});
+
 test('Maze gates put the player through, and 14981 refuses from the junction side', t => {
   const h = harness(t), p = audited(h), npc = h.spawn(p, 19);
   enterMaze(h, p, npc);

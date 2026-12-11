@@ -1,7 +1,7 @@
 import { ClientState } from "../../game/ClientState";
 import { MenuTargetType } from "../../rs/MenuEntry";
 import { SHOPSIDE } from "../../runelite/api/gameval/InterfaceID";
-import { asLeftClickEntry, getShiftClickActionIndex } from "../../ui/menu/MenuEngine";
+import { asLeftClickEntry, getShiftClickActionIndex, INVENTORY_OBJ_OP_WIDGET_OPS } from "../../ui/menu/MenuEngine";
 import { applyMenuTransform } from "../../ui/menu/menuTransforms";
 import { isDropTarget, isPauseButton, shouldShowMenuOption } from "../WidgetFlags";
 
@@ -257,9 +257,6 @@ export function isPauseButtonWidget(
 // 2. The widget has an onOp handler
 const INVENTORY_GROUP_ID = 149;
 const SHOP_SELL_OPTION = /^sell(?:\s+\d+)?$/i;
-/** Cache script 7779 (enum 4303) puts inventory ops 1-5 in widget ops 2, 3, 4, 6 and 7. */
-const INVENTORY_OBJ_OP_WIDGET_OPS = [2, 3, 4, 6, 7];
-
 let lookupObjType: ((itemId: number) => any) | undefined;
 
 /** Installed once by the client: item definitions, for each item's shift-click op. */
@@ -291,6 +288,21 @@ function applyShiftClickDrop<T extends { option: string; opIndex?: number }>(ite
 }
 
 /**
+ * From the item's definition: its own shift-click op (0-4, or -1 for none) and RuneLite's default
+ * left-click op (the first of ops 1-3, or -1 for Use). Without a definition only the first is -1.
+ */
+function heldItemOps(itemId: number): { shiftClickOp: number; firstOp?: number } {
+    try {
+        const obj = lookupObjType?.(itemId);
+        const actions: unknown[] | undefined = obj?.inventoryActions;
+        const firstOp = actions ? [0, 1, 2].find((i) => !!actions[i]) ?? -1 : undefined;
+        return { shiftClickOp: getShiftClickActionIndex(obj), firstOp };
+    } catch {
+        return { shiftClickOp: -1 };
+    }
+}
+
+/**
  * An inventory item's menu as the client plugins order it (e.g. a swapped left-click), including
  * Sell menus on the shop's inventory side. `menu` is true for the opened right-click menu, which
  * plugins may extend.
@@ -316,7 +328,12 @@ export function transformWidgetMenuEntries<T extends { option: string; opIndex?:
         surface: "inventory",
         menu,
         widgetId: uid, childIndex: w?.childIndex ?? -1, itemId,
-        target: { type: MenuTargetType.ITEM, id: itemId, name: getWidgetTargetLabel(w) },
+        target: {
+            type: MenuTargetType.ITEM,
+            id: itemId,
+            name: getWidgetTargetLabel(w),
+            ...(inventoryItem ? { held: heldItemOps(itemId) } : {}),
+        },
     }) as unknown as T[];
 }
 

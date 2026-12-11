@@ -15,7 +15,13 @@ export type MenuTransformContext =
     | {
           surface: "inventory";
           menu: boolean;
-          target: { type: MenuTargetType; id: number; name: string };
+          target: {
+              type: MenuTargetType;
+              id: number;
+              name: string;
+              /** Set for a held inventory item, whose entries carry its widget ops (item ops 1-5 and Use). */
+              held?: { shiftClickOp: number; firstOp?: number };
+          };
           widgetId?: number; childIndex?: number; itemId?: number;
       };
 

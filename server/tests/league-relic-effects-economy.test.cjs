@@ -1454,3 +1454,41 @@ test("Overgrown: a Farming Guild contract for a crop with a health check complet
   bush.mature();
   assert.equal(bush.farm.contract.complete, true);
 });
+
+test("Overgrown: crop snapshot queries preserve maturity auto-harvest and replant exactly once", (t) => {
+  mockScenery(t); farmingRandom();
+  const { player, patch, state, seed, herb, farm } = onlineHerb(t, "querymature", OVERGROWN, 2);
+  const crop = Data.CROPS.get("GUAM");
+  Object.assign(state, { stage: crop.stages - 1, nextAt: Date.now() - 1, diseaseFree: true });
+  const before = farm.vault[seed];
+  const event = { player, patches: [] };
+  Patches.queryPatches(event);
+  const banked = bankAmount(player, herb), remaining = farm.vault[seed];
+  assert.ok(banked >= 6, "maturing through the query still banks the herb yield");
+  assert.notEqual(farm.patches[Data.patchKey(patch)], state, "a new crop was planted");
+  assert.equal(farm.patches[Data.patchKey(patch)].status, "growing");
+  assert.ok(remaining <= before && remaining >= before - 1, "at most one vault seed spent");
+  Patches.queryPatches({ player }); Patches.advanceFarm(player);
+  assert.equal(bankAmount(player, herb), banked, "no duplicate harvest on the next growth pass");
+  assert.equal(farm.vault[seed], remaining);
+ });
+
+test("Overgrown: mature quest onions keep their proof through automatic harvest and replant",t=>{
+  mockScenery(t);farmingRandom();
+  const crop=onlineCrop(t,"gardenauto","ALLOTMENT","Onion seed",6,
+    Data.CACHE.patches.find(p=>p.type==="ALLOTMENT"&&p.x>=3594&&p.x<=3609&&p.y>=3523&&p.y<=3538&&p.z===0));
+  const registerGarden=require('../plugins/quests/quests/GardenOfTranquillity.Quest');
+  const gardenApi=PluginManager.createApi('GardenRelicRegression');
+  gardenApi.onCustomEvent('farming:query-patches',Patches.queryPatches);
+  registerGarden(gardenApi);
+  const garden=registerGarden._test;
+  crop.player.setAttribute('quest.garden_of_tranquillity.stage',40);
+  crop.player.setAttribute('quest.garden_of_tranquillity.state',JSON.stringify({v:{968:1},t:{'lyra-accepted':1},f:{}}));
+  garden.vset(crop.player,968,1);
+  t.after(()=>garden.handleLogout({player:crop.player}));
+  const state=crop.now();state.stage=crop.crop.stages-1;state.nextAt=Date.now()-1;state.diseaseFree=true;
+  assert.equal(garden.onionsGrown(crop.player),true,'the query preserves proof before synchronous replant');
+  assert.ok(crop.banked()>0);assert.equal(crop.now().status,'growing');
+  assert.equal(garden.onionsGrown(crop.player),true,'proof survives the replacement crop');
+  assert.deepEqual(harvestEvents.get(crop.player),{},'automatic growth does not synthesize a manual harvest');
+});

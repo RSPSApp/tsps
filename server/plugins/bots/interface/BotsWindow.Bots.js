@@ -31,6 +31,8 @@ const { GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, COMPONENT: K, TAB, TABS, ROW, FI
 const INTERFACE = L.buildInterface();
 const sessions = new WeakMap();
 const MAX_NEW_BOTS = 50;
+const MODAL_BACKGROUND_SCRIPT = 917;
+const EXPANDED_MODAL = -3;
 const BUTTONS_SLOTS = Object.freeze(L.BUTTONS.map((_, slot) => slot));
 const TARGETS = Object.freeze(["New bots", "Me", "A player"]);
 const KIND = Object.freeze({ [TAB.SCRIPTS]: "scripts", [TAB.PLANS]: "plans" });
@@ -327,8 +329,8 @@ function makeHandlers(ctx) {
       if (!row) continue;
       if (row.header) send(player, K.ROW_HEADER[slot], row.label);
       else {
-        send(player, K.ROW_LABEL[slot], fit(FONT.BODY, row.label, 120));
-        send(player, K.ROW_DETAIL[slot], fit(FONT.SMALL, row.detail, 54));
+        send(player, K.ROW_LABEL[slot], fit(FONT.BODY, row.label, ROW.labelWidth));
+        send(player, K.ROW_DETAIL[slot], fit(FONT.SMALL, row.detail, ROW.detailWidth - 4));
       }
     }
     send(player, K.LIST_HEIGHT, Math.max(L.LIST.view.height, state.rows.length * ROW.height));
@@ -341,7 +343,7 @@ function makeHandlers(ctx) {
     }
     state.fields = view.fields.slice(0, FIELD.slots);
     send(player, K.TITLE, fit(FONT.BOLD, view.title, L.INSPECT.width));
-    send(player, K.SUBTITLE, view.subtitle ?? "");
+    send(player, K.SUBTITLE, L.clampLines(FONT.BODY, view.subtitle ?? "", L.INSPECT.width, L.INSPECT.subtitle.lines));
     for (let slot = 0; slot < FIELD.slots; slot++) {
       const field = state.fields[slot];
       const box = !!field && field.kind === "param" && field.spec?.type === "boolean";
@@ -351,8 +353,8 @@ function makeHandlers(ctx) {
       show(player, K.FIELD_CHECK_OFF[slot], box && field.value !== true);
       show(player, K.FIELD_CHECK_ON[slot], box && field.value === true);
       if (!field) continue;
-      send(player, K.FIELD_LABEL[slot], fit(FONT.BODY, field.label, 116));
-      send(player, K.FIELD_VALUE[slot], fit(FONT.BODY, valueText(field.value), 112));
+      send(player, K.FIELD_LABEL[slot], fit(FONT.BODY, field.label, FIELD.labelWidth));
+      send(player, K.FIELD_VALUE[slot], fit(FONT.BODY, valueText(field.value), FIELD.valueWidth - 4));
     }
     send(player, K.INSPECT_HEIGHT, Math.max(L.INSPECT.view.height, state.fields.length * FIELD.height));
 
@@ -376,8 +378,10 @@ function makeHandlers(ctx) {
     state.prompt = null;
     sessions.set(player, state);
     player.setInterfaceId(GROUP_ID);
+    // The expanded main modal (script 917 [-1, -3]), then the frame, as the Bestiary does.
+    player.getPacketSender().sendInterfaceScript?.(MODAL_BACKGROUND_SCRIPT, [-1, EXPANDED_MODAL]);
     player.getPacketSender().sendSubInterface(MAIN_MODAL_UID, GROUP_ID, 0, {
-      postScripts: [{ scriptId: FRAME_SCRIPT, args: [uid(K.FRAME), "Bots"] }],
+      postScripts: [{ scriptId: MODAL_BACKGROUND_SCRIPT, args: [-1, EXPANDED_MODAL] }, { scriptId: FRAME_SCRIPT, args: [uid(K.FRAME), "Bots"] }],
     });
     state.status = "";
     state.session = randomUUID();

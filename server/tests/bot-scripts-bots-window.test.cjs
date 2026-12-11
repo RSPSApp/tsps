@@ -325,3 +325,23 @@ test("clicks without the window open do nothing; a stale prompt answer is ignore
   registered.logout({ player });
   assert.equal(sessions.has(player), false);
 });
+
+test("a long description is cut to the lines above the inspector's well, never over its fields", () => {
+  const long = "Pickpockets people for Thieving: a named NPC or the best its level allows, eating when hurt, opening coin pouches and banking the loot when the pack is full. ".repeat(3);
+  const cut = L.clampLines(L.FONT.BODY, long, L.INSPECT.width, L.INSPECT.subtitle.lines);
+  assert.ok(L.lineCount(L.FONT.BODY, cut, L.INSPECT.width) <= L.INSPECT.subtitle.lines);
+  assert.ok(cut.endsWith("..."));
+  assert.equal(L.clampLines(L.FONT.BODY, "Short.", L.INSPECT.width, 3), "Short.");
+  assert.ok(L.INSPECT.subtitle.y + L.INSPECT.subtitle.lines * L.INSPECT.subtitle.lineHeight <= L.INSPECT.wellY, "three lines end above the well");
+  const { player, ui } = (() => { const s = setup(L.TAB.SCRIPTS); return s; })();
+  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Roam")]) });
+  assert.ok(L.lineCount(L.FONT.BODY, text(player, K.SUBTITLE), L.INSPECT.width) <= L.INSPECT.subtitle.lines);
+});
+
+test("the footer and every list row sit inside the panel", () => {
+  assert.ok(L.FOOTER.y + L.FOOTER.height <= L.PANEL.height - 4);
+  const last = L.BUTTONS[L.BUTTONS.length - 1];
+  assert.ok(last.x + last.width <= L.PANEL.width - 8);
+  assert.ok(L.LIST.wellY + L.LIST.wellHeight < L.STATUS.y && L.STATUS.y + L.STATUS.height < L.FOOTER.y);
+  assert.ok(L.INSPECT.x + L.INSPECT.width <= L.PANEL.width - 8);
+});

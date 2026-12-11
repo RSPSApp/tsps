@@ -33,7 +33,9 @@ const GROUP_ID = 30127;
 const MAIN_MODAL_UID = (161 << 16) | 16;
 const FRAME_SCRIPT = 227;
 
-const PANEL = { width: 512, height: 334 };
+// The expanded main modal (script 917 [-1, -3]) like the Bestiary and the admin panel: the window is
+// this big when the client has room for it, and the root never grows past it.
+const PANEL = { width: 700, height: 444 };
 
 // Stock colours and fonts (custom interface guide, Language B).
 const C = Object.freeze({
@@ -51,24 +53,26 @@ const TABS = Object.freeze(["Bot scripts", "Bot plans"]);
 const TAB = Object.freeze({ SCRIPTS: 0, PLANS: 1 });
 
 // Geometry inside the panel. Content clears the frame's title bar (y 39) and border.
-const TAB_BOX = { x: 12, y: 42, width: 108, height: 24, step: 112 };
-const SEARCH = { x: 12, y: 70, width: 220, height: 20 };
-const LIST = { x: 12, width: 220, wellY: 94 };
+const TAB_BOX = { x: 12, y: 42, width: 150, height: 26, step: 154 };
+const SEARCH = { x: 12, y: 74, width: 300, height: 22 };
 // Whole rows only: the view is a multiple of the row height.
-LIST.view = { x: LIST.x + 2, y: LIST.wellY + 2, width: 200, height: 160 };
+const ROW = { height: 22, slots: 64, visible: 12, labelX: 20, labelWidth: 160, detailX: 184, detailWidth: 90 };
+const LIST = { x: 12, width: 300, wellY: 102 };
+LIST.view = { x: LIST.x + 2, y: LIST.wellY + 2, width: 280, height: ROW.height * ROW.visible };
 LIST.scrollbar = { x: LIST.view.x + LIST.view.width, y: LIST.view.y, width: 16, height: LIST.view.height };
 LIST.wellHeight = LIST.view.height + 4;
-const ROW = { height: 20, slots: 64 };
-const INSPECT = { x: 240, y: 42, width: 260 };
+const INSPECT = { x: 324, y: 42, width: 364 };
 INSPECT.wellY = LIST.wellY;
-INSPECT.view = { x: INSPECT.x + 2, y: INSPECT.wellY + 2, width: 240, height: 160 };
+INSPECT.view = { x: INSPECT.x + 2, y: INSPECT.wellY + 2, width: 344, height: LIST.view.height };
 INSPECT.scrollbar = { x: INSPECT.view.x + INSPECT.view.width, y: INSPECT.view.y, width: 16, height: INSPECT.view.height };
 INSPECT.wellHeight = INSPECT.view.height + 4;
+// The description under the title: three lines fit above the well, never more (the window cuts it).
+INSPECT.subtitle = { y: INSPECT.y + 19, height: 39, lines: 3, lineHeight: 13 };
 // Enough fields for a plan with several rows, each with its script's parameters (the view scrolls).
-const FIELD = { height: 20, slots: 48 };
-const STATUS = { x: 12, y: 262, width: 488, height: 16 };
-const FOOTER = { y: 282, height: 30 };
-const BUTTONS = Object.freeze(Array.from({ length: 7 }, (_, index) => ({ x: 12 + index * 70, width: 66 })));
+const FIELD = { height: 22, slots: 48, labelWidth: 150, valueX: 154, valueWidth: 184 };
+const STATUS = { x: 12, y: LIST.wellY + LIST.wellHeight + 6, width: PANEL.width - 24, height: 16 };
+const FOOTER = { y: STATUS.y + 22, height: 34 };
+const BUTTONS = Object.freeze(Array.from({ length: 7 }, (_, index) => ({ x: 12 + index * 98, width: 92 })));
 
 // Each tab's footer buttons (slot -> label variants); a slot with two variants shows one of them.
 const PAGE_BUTTONS = Object.freeze({
@@ -134,6 +138,15 @@ function fit(fontId, text, width) {
   return `${cut.trimEnd()}...`;
 }
 
+/** `text` cut to at most `lines` lines of `width` in `fontId` (the client wraps at spaces), "..." when cut. */
+function clampLines(fontId, text, width, lines) {
+  const value = String(text ?? "");
+  if (lineCount(fontId, value, width) <= lines) return value;
+  const words = value.split(" ");
+  while (words.length > 1 && lineCount(fontId, `${words.join(" ")}...`, width) > lines) words.pop();
+  return `${words.join(" ").replace(/[,.;:\s]+$/, "")}...`;
+}
+
 function lineCount(fontId, text, width) {
   const space = textWidth(fontId, " ");
   let lines = 1;
@@ -188,10 +201,13 @@ function rivetButton(add, parent, pieces, x, y, width, height) {
 function buildInterface() {
   const { widgets, add } = createWidgetGroup(GROUP_ID);
   const K = COMPONENT;
-  const root = add(K.ROOT, -1, { widthMode: 1, heightMode: 1 });
+  // The expanded modal's root, as the Bestiary has it: the modal minus its border, never bigger than the design.
+  const root = add(K.ROOT, -1, {
+    rawWidth: 18, rawHeight: 18, widthMode: 1, heightMode: 1, width: PANEL.width, height: PANEL.height,
+    maxWidth: PANEL.width, maxHeight: PANEL.height, xPositionMode: 1, yPositionMode: 1, noClickThrough: true, suppressHoverText: true,
+  });
   const panel = add(K.PANEL, root, {
-    rawWidth: PANEL.width, rawHeight: PANEL.height, width: PANEL.width, height: PANEL.height,
-    xPositionMode: 1, yPositionMode: 1, noClickThrough: true,
+    rawWidth: PANEL.width, rawHeight: PANEL.height, width: PANEL.width, height: PANEL.height, noClickThrough: true,
   });
   add(K.FRAME, panel, { rawWidth: PANEL.width, rawHeight: PANEL.height, width: PANEL.width, height: PANEL.height });
 
@@ -247,15 +263,15 @@ function buildInterface() {
     add(K.ROW_STAR[slot], list, sprite(4, slot * ROW.height + 3, 13, 13, SPRITE.STAR, hidden));
   }
   for (let slot = 0; slot < ROW.slots; slot++) {
-    add(K.ROW_LABEL[slot], list, text(20, slot * ROW.height, 120, ROW.height, { ...hidden }));
+    add(K.ROW_LABEL[slot], list, text(ROW.labelX, slot * ROW.height, ROW.labelWidth, ROW.height, { ...hidden }));
   }
   for (let slot = 0; slot < ROW.slots; slot++) {
-    add(K.ROW_DETAIL[slot], list, text(142, slot * ROW.height, 54, ROW.height, { fontId: FONT.SMALL, textColor: C.DESC, xTextAlignment: 2, ...hidden }));
+    add(K.ROW_DETAIL[slot], list, text(ROW.detailX, slot * ROW.height, ROW.detailWidth, ROW.height, { fontId: FONT.SMALL, textColor: C.DESC, xTextAlignment: 2, ...hidden }));
   }
 
   // The inspector.
   add(K.TITLE, panel, text(INSPECT.x, INSPECT.y, INSPECT.width, 18, { fontId: FONT.BOLD, textColor: C.WHITE }));
-  add(K.SUBTITLE, panel, text(INSPECT.x, INSPECT.y + 19, INSPECT.width, 28, { textColor: C.DESC, yTextAlignment: 0, lineHeight: 13 }));
+  add(K.SUBTITLE, panel, text(INSPECT.x, INSPECT.subtitle.y, INSPECT.width, INSPECT.subtitle.height, { textColor: C.DESC, yTextAlignment: 0, lineHeight: INSPECT.subtitle.lineHeight }));
   hairline(add, panel, K.INSPECT_WELL, INSPECT.x, INSPECT.wellY, INSPECT.width, INSPECT.wellHeight);
   const fields = add(K.INSPECT_VIEW, panel, {
     rawX: INSPECT.view.x, rawY: INSPECT.view.y, rawWidth: INSPECT.view.width, rawHeight: INSPECT.view.height,
@@ -269,16 +285,16 @@ function buildInterface() {
     }));
   }
   for (let slot = 0; slot < FIELD.slots; slot++) {
-    add(K.FIELD_CHECK_OFF[slot], fields, sprite(INSPECT.view.width - 22, slot * FIELD.height + 1, 18, 18, SPRITE.CHECK_OFF, hidden));
+    add(K.FIELD_CHECK_OFF[slot], fields, sprite(INSPECT.view.width - 22, slot * FIELD.height + 2, 18, 18, SPRITE.CHECK_OFF, hidden));
   }
   for (let slot = 0; slot < FIELD.slots; slot++) {
-    add(K.FIELD_CHECK_ON[slot], fields, sprite(INSPECT.view.width - 22, slot * FIELD.height + 1, 18, 18, SPRITE.CHECK_ON, hidden));
+    add(K.FIELD_CHECK_ON[slot], fields, sprite(INSPECT.view.width - 22, slot * FIELD.height + 2, 18, 18, SPRITE.CHECK_ON, hidden));
   }
   for (let slot = 0; slot < FIELD.slots; slot++) {
-    add(K.FIELD_LABEL[slot], fields, text(4, slot * FIELD.height, 116, FIELD.height, hidden));
+    add(K.FIELD_LABEL[slot], fields, text(4, slot * FIELD.height, FIELD.labelWidth, FIELD.height, hidden));
   }
   for (let slot = 0; slot < FIELD.slots; slot++) {
-    add(K.FIELD_VALUE[slot], fields, text(122, slot * FIELD.height, 112, FIELD.height, { textColor: C.WHITE, xTextAlignment: 2, ...hidden }));
+    add(K.FIELD_VALUE[slot], fields, text(FIELD.valueX, slot * FIELD.height, FIELD.valueWidth, FIELD.height, { textColor: C.WHITE, xTextAlignment: 2, ...hidden }));
   }
 
   // The footer.
@@ -312,5 +328,5 @@ function buildInterface() {
 
 module.exports = {
   GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, PANEL, C, FONT, SPRITE, TABS, TAB, TAB_BOX, SEARCH, LIST, ROW, INSPECT, FIELD, STATUS, FOOTER,
-  BUTTONS, PAGE_BUTTONS, COMPONENT, uid, textWidth, lineCount, fit, buildInterface,
+  BUTTONS, PAGE_BUTTONS, COMPONENT, uid, textWidth, lineCount, fit, clampLines, buildInterface,
 };

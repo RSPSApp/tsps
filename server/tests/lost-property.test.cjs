@@ -205,6 +205,25 @@ test("Cancel on the choice menu reopens the list with the entry picked", () => {
   assert.equal(p.getInventory().getAmount(I.SARADOMIN_CAPE), 0);
 });
 
+test("a Talk-to open loses to an interface opened or a teleport in the meantime", () => {
+  for (const meantime of [(p) => p.getPacketSender().sendInterface(12), (p) => p.moveTo(new core.Location(3222, 3218, 0))]) {
+    const { p } = createPlayer();
+    p.moveTo(new core.Location(3081, 3513, 1));
+    const npc = { getLocation: () => new core.Location(3080, 3513, 1) };
+    const submitted = [];
+    const submit = core.TaskManager.submit;
+    core.TaskManager.submit = (task) => submitted.push(task);
+    try {
+      PluginManager.emitCustomEvent("npc-dialogue:action", { player: p, npc, action: "open_shop", target: "Lost Property shop", handled: false });
+      meantime(p);
+      submitted[0].execute();
+    } finally {
+      core.TaskManager.submit = submit;
+    }
+    assert.notEqual(p.getInterfaceId(), GROUP);
+  }
+});
+
 test("Talk-to's \"Show me what you've found.\" opens the list once the chatbox has closed", () => {
   for (const npcId of [core.NpcIdentifiers.PERDU, core.NpcIdentifiers.CHRIS]) {
     const { p, log } = createPlayer();

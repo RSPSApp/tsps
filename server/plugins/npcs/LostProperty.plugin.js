@@ -173,11 +173,18 @@ function fromDialogue(request) {
   if (request.action !== "open_shop" || request.target !== "Lost Property shop") return;
   request.handled = true;
   request.end = true;
-  const { player } = request;
+  const { player, npc } = request;
   const { Task, TaskManager } = core;
+  // Keyed by the player, so logout (and a walk) drop it; whatever the player started in the
+  // meantime (another interface or conversation, a teleport away) wins over the list.
   TaskManager.submit(new (class extends Task {
-    constructor() { super(1); }
-    execute() { this.stop(); open(player); }
+    constructor() { super(1, player.getIndex()); }
+    execute() {
+      this.stop();
+      if (player.getInterfaceId() !== -1 || player.getDialogueManager?.()?.isActive?.()) return;
+      if (npc?.getLocation && !player.getLocation().isWithinDistance(npc.getLocation(), 2)) return;
+      open(player);
+    }
   })());
 }
 

@@ -10,7 +10,8 @@ import { QuestHelperPlugin } from "../game/plugins/questhelper/QuestHelperPlugin
 import { QuestHelperPanel, defaultSettings } from "../game/plugins/questhelper/QuestHelperPanel";
 import { parseHelperCatalog, parseHelperResponse, wikiHref } from "../game/plugins/questhelper/QuestHelperProtocol";
 import { normalizeQuestName, passesSkillFilter, questListSections } from "../game/plugins/questhelper/QuestHelperOrdering";
-import { questListMenuEntries } from "../game/plugins/questhelper/QuestHelperMenus";
+import { QUEST_LIST_UID, questListMenuEntries } from "../game/plugins/questhelper/QuestHelperMenus";
+import { applyMenuTransform, setMenuTransform } from "../ui/menu/menuTransforms";
 import { applyChoiceRules, highlightedItems, wrapText } from "../game/plugins/questhelper/QuestHelperOverlays";
 import { setQuestWorldMapPoint } from "../game/plugins/questhelper/QuestHelperWorldMap";
 import { TileHighlightManager } from "../game/highlights/TileHighlightManager";
@@ -78,6 +79,12 @@ menu = questListMenuEntries(read as any, rfd, "recipe_for_disaster", "RECIPE_FOR
 assert.deepEqual(menu.map(e => e.option), ["Read journal:", "Stop Quest Helper", "Cancel"]);
 menu[1].onClick!(); assert.deepEqual(chosen, [""]);
 assert.equal(questListMenuEntries(read as any, rfd.map(q => ({ ...q, status: "FINISHED" })), "", undefined, () => {}).length, 2, "finished quests get no entry");
+// The quest list's right-click menu reaches the plugins, so the entries above are offered in game.
+setMenuTransform((entries, context) => context.surface === "widget" && context.menu ? questListMenuEntries(entries, rfd, "", undefined, () => {}) : entries);
+const row = { surface: "widget" as const, widgetId: QUEST_LIST_UID, childIndex: 3, itemId: -1 };
+assert.deepEqual(applyMenuTransform(read as any, { ...row, menu: true }).map(e => e.option), ["Read journal:", "Start Quest Helper", "Start Quest Helper", "Cancel"], "a quest's right-click menu offers Start Quest Helper");
+assert.deepEqual(applyMenuTransform(read as any, { ...row, menu: false }).map(e => e.option), ["Read journal:", "Cancel"], "its left-click and hover text are unchanged");
+setMenuTransform(undefined);
 
 // WidgetChoiceStep.highlightChoice on live widgets.
 const option = (text: string, childIndex: number): any => ({ text, childIndex, color: 0, textColor: 0, _absX: 0, _absY: childIndex * 20, _absWidth: 100, _absHeight: 20 });

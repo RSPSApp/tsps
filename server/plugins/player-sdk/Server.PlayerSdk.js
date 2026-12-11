@@ -493,6 +493,12 @@ class BotServer {
     return player ? this.core.World.getNearbyPlayersForUpdate(player).map((other) => BotServer.handleOf(other)) : [];
   }
 
+  /** A plugin's state on the player (a persisted attribute, saved with the player), as plain data, or null. Read only. */
+  attribute(handle, key) {
+    const value = BotServer.playerOf(handle)?.getAttribute?.(String(key));
+    return value === undefined || value === null ? null : JSON.parse(JSON.stringify(value));
+  }
+
   /** The username of the player a recruited bot belongs to (it follows and fights for them), or null. */
   owner(handle) {
     return BotServer.playerOf(handle)?.getAttribute?.(ATTR_BOT_OWNER) ?? null;

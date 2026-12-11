@@ -106,8 +106,8 @@ function deploy({ script, params, count = 1, location, setup, names, prefix, sou
 }
 
 /** The host's own login, for sdk.plan: bots log in on a row of a plan. */
-function hostDeploy({ script, params, count = 1, location, setup, names, prefix, source = "plan", activity }) {
-  return { spawned: Host.deploy({ script, params, count, at: location, setup, names, prefix, source, activity }) };
+function hostDeploy({ script, params, count = 1, location, setup, names, prefix, source = "plan", activity, persistent }) {
+  return { spawned: Host.deploy({ script, params, count, at: location, setup, names, prefix, source, activity, persistent }) };
 }
 
 function assign({ username, script, params }) {

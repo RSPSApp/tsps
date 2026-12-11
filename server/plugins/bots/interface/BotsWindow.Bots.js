@@ -17,7 +17,7 @@
 //                 trigger: its bots log in when a real player waits), Star, Save (what you changed into
 //                 the plan), Save as (a copy, or a new plan from the bots in the game), Rename, Delete.
 //
-// Search narrows both lists (name, id, description). The window only asks the bots plugin's control
+// Favourites are the player's own (a saved player attribute, no file). Search narrows both lists (name, id, description). The window only asks the bots plugin's control
 // surface (Control.Bots actions); everything it shows is text or a pre-built variant shown or
 // hidden. Each player's state lives in a WeakMap, every click is checked against the open window, and
 // a typed answer is only taken for the prompt that asked it.
@@ -45,7 +45,7 @@ const valueText = (value) => {
 function registerBotsWindow(api, control, deps = {}) {
   if (typeof api.registerCustomInterface !== "function") return null;
   api.registerCustomInterface(INTERFACE);
-  const ctx = { api, control, favourites: deps.favourites ?? createFavourites(deps.favouritesFile) };
+  const ctx = { api, control, favourites: deps.favourites ?? createFavourites() };
   const handlers = makeHandlers(ctx);
   api.onInterfaceActionButton(K.TAB_LABEL.map(uid), handlers.clickTab);
   api.onInterfaceActionButton([uid(K.SEARCH_TEXT)], handlers.clickSearch);
@@ -178,7 +178,7 @@ function makeHandlers(ctx) {
   const pages = {
     [TAB.SCRIPTS]: {
       head: "Bot scripts",
-      rows: (player, state) => scriptRows({ scripts: control("scripts"), favourites: favourites.of(me(player), "scripts"), running: runningScripts(), query: state.search[TAB.SCRIPTS] }),
+      rows: (player, state) => scriptRows({ scripts: control("scripts"), favourites: favourites.of(player, "scripts"), running: runningScripts(), query: state.search[TAB.SCRIPTS] }),
       inspect(state, row) {
         if (!row) return { title: "No script selected", subtitle: "Pick a script on the left to set it up and deploy it", fields: [] };
         const draft = draftOf(state, row.script);
@@ -206,7 +206,7 @@ function makeHandlers(ctx) {
     [TAB.PLANS]: {
       head: "Bot plans",
       rows(player, state) {
-        const rows = planRows({ plans: control("plans"), favourites: favourites.of(me(player), "plans"), query: state.search[TAB.PLANS] });
+        const rows = planRows({ plans: control("plans"), favourites: favourites.of(player, "plans"), query: state.search[TAB.PLANS] });
         return [{ key: "#new", label: "+ New plan", detail: "", fresh: true }, ...rows];
       },
       inspect(state, row, player) {
@@ -648,7 +648,7 @@ function makeHandlers(ctx) {
         return `${id} armed with ${plan.trigger.id}${plan.armed?.ask ? " (asks first)" : ""}: its bots come when it fires`;
       }
       case 3:
-        return favourites.toggle(me(player), "scripts", id) ? `Starred ${row.label}` : `Unstarred ${row.label}`;
+        return favourites.toggle(player, "scripts", id) ? `Starred ${row.label}` : `Unstarred ${row.label}`;
       case 4:
         ask(player, state, "Name for a plan of this script:", (answer) => {
           const plan = {
@@ -706,7 +706,7 @@ function makeHandlers(ctx) {
         return `${row.label} armed${changed ? " (row changes saved)" : ""}: its bots come when a player waits${askOf(draft, plan) ? " (and says yes)" : ""}`;
       }
       case 2:
-        return favourites.toggle(me(player), "plans", row.key) ? `Starred ${row.label}` : `Unstarred ${row.label}`;
+        return favourites.toggle(player, "plans", row.key) ? `Starred ${row.label}` : `Unstarred ${row.label}`;
       case 3: {
         const changes = {};
         const changed = rowsOf(plan, draft);

@@ -21,7 +21,11 @@ const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
 const { createInitialState, clearAllBehaviorStates } = require("./bot-scripts/BotState.BotScripts");
 const { createPvpRuntime, startPvpWorld } = require("./bot-scripts/pvp/PvpRuntime.BotScripts");
 const { walkTurn } = require("./bot-scripts/movement/Walking.BotScripts");
-const { spawnBot, isScriptedBot } = require("./Spawn.Bots");
+const { spawnBot, isScriptedBot, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
+
+/** Persisted player attributes: the pool a saved bot account belongs to (its script) and its traits (what a plan may pick it by). */
+const POOL_ATTRIBUTE = "bots:pool";
+const TRAITS_ATTRIBUTE = "bots:traits";
 const { applySetup, planSetup } = require("../accounts/setup/Setup.AccountSetup");
 const { kitAccountSetup } = require("./bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
 
@@ -158,6 +162,9 @@ function checkActivityAllowed(activity) {
  * `prefix`); `setup` account setups (accounts/setup/Setup.AccountSetup, or a list) the plan hands out;
  * `activity` what the world's bot settings know the deploy as: a minigame's id, "world" for the
  * startup population (source "population" or "population:<plan>"), else "developer".
+ * `persistent` makes them saved players (normal player saving): the saved accounts of the script's pool
+ * that are offline (and match the script's `traits` in `params`) log back in where they left, with
+ * their own account (no setup), and only the rest are new accounts, which get the setup and the pool.
  * Returns the usernames logged in.
  */
 function deploy({ script: scriptId, params = {}, count = 1, at, names = null, prefix = "Bot", setup = null, source = "control", persistent = false,
@@ -167,38 +174,67 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
   const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
   const resolved = resolveParams(script, params);
   if (!at) throw new Error("Give a tile to log the bots in at");
-  // What the plan hands out (sdk.plan: the script's default plan and the row's own), planned per bot so each
-  // `pvpKit` is rolled afresh; checked once here, before anyone logs in.
+  // What the plan hands out (sdk.plan: the script's default plan and the row's own): checked once here,
+  // before anyone logs in, then rolled per bot so each `pvpKit` and generated account is its own.
   setupPlans(setup, host.api.core);
-  // A script that says who logs in (living_world: its accounts, their levels, banks and places).
-  const accounts = script.accounts
-    ? script.accounts({ count, params: resolved, at: { x: at.x, y: at.y, z: at.z ?? 0 }, names, taken: (name) => takenName(name) })
-    : null;
+  const saved = persistent ? savedAccounts(script, resolved).filter((name) => !takenName(name)) : [];
   const spawned = [];
-  for (let i = 0; i < (accounts ? accounts.length : count); i++) {
-    const account = accounts?.[i] ?? null;
-    const username = account?.name ?? names?.[i] ?? freeName(prefix);
-    const place = account?.at ?? at;
-    const own = account?.setup ? [planSetup(account.setup, host.api.core)] : [];
-    const plans = setupPlans(setup, host.api.core);
-    const player = spawnBot(host.api.core, username, openTile(place), { persistent });
+  for (let i = 0; i < count; i++) {
+    const returning = names?.[i] ? null : saved.shift() ?? null;
+    const rolled = returning ? { plans: [], name: null } : rollSetups(setup, host.api.core);
+    const username = returning ?? names?.[i] ?? rolled.name ?? freeName(prefix);
+    const player = spawnBot(host.api.core, username, openTile(at), { persistent, resume: !!returning });
     if (!player) continue;
-    newEntry(player, script, resolved, { home: { x: place.x, y: place.y, z: place.z ?? 0 }, source, setup: [...plans, ...own] });
-    spawned.push(username);
+    const loaded = player.getAttribute(LOADED_ATTRIBUTE) === true;
+    if (persistent && !loaded) player.setAttribute(POOL_ATTRIBUTE, script.id);
+    newEntry(player, script, resolved, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? [] : rolled.plans });
+    spawned.push(player.getUsername());
   }
   return spawned;
 }
 
-/**
- * A setup, or a list of them, as plans for applySetup. `pvpKit` (a kit id, or "random") is a PvP kit's levels,
- * gear and spellbook, rolled here so each bot gets its own; the rest is the account setup format.
- */
-function setupPlans(given, core) {
-  return [].concat(given ?? []).filter((part) => part && typeof part === "object").map((part) => {
-    const { pvpKit, ...rest } = part;
-    return planSetup(pvpKit === undefined ? rest : { ...kitAccountSetup(pvpKit === "random" || pvpKit == null ? null : pvpKit), ...rest }, core);
-  });
+/** The saved bot accounts of a script's pool, as the script's `traits` ask for them (the account's own, not "any"). */
+function savedAccounts(script, params) {
+  const persistence = host.api.core.GameConstants?.PLAYER_PERSISTENCE;
+  if (typeof persistence?.findByAttribute !== "function") return [];
+  const wanted = Object.fromEntries((script.traits ?? []).filter((key) => params[key] && params[key] !== "any").map((key) => [key, params[key]]));
+  return persistence.findByAttribute(POOL_ATTRIBUTE, script.id).filter((name) => {
+    if (!Object.keys(wanted).length) return true;
+    try {
+      const traits = persistence.load(name)?.attributes?.[TRAITS_ATTRIBUTE] ?? {};
+      return Object.entries(wanted).every(([key, value]) => traits[key] === value);
+    } catch {
+      return false;
+    }
+  }).sort(() => Math.random() - 0.5);
 }
+
+/** Setup generators: `{ generate: { id, ...args } }` in a setup is an account made per new bot. */
+const GENERATORS = { living: (args, context) => require("./plans/Living.Bots").living(args, context) };
+
+/**
+ * A setup, or a list of them, as plans for applySetup, with the name a generated account brings. `pvpKit` (a kit
+ * id, or "random") is a PvP kit's levels, gear and spellbook, rolled here so each bot gets its own; `generate`
+ * makes an account (name, levels, bank...); the rest is the account setup format.
+ */
+function rollSetups(given, core) {
+  let name = null;
+  const plans = [].concat(given ?? []).filter((part) => part && typeof part === "object").map((part) => {
+    const { pvpKit, generate, ...rest } = part;
+    let made = null;
+    if (generate) {
+      const maker = GENERATORS[generate.id];
+      if (!maker) throw new Error(`No account generator '${generate.id}'`);
+      made = maker(generate, { taken: takenName });
+      name ??= made.name;
+    }
+    const kit = pvpKit === undefined ? {} : kitAccountSetup(pvpKit === "random" || pvpKit == null ? null : pvpKit);
+    return planSetup({ ...(made?.setup ?? {}), ...kit, ...rest }, core);
+  });
+  return { plans, name };
+}
+
+const setupPlans = (given, core) => rollSetups(given, core).plans;
 
 /** A name a bot cannot take: a bot of ours or anyone online has it. */
 const takenName = (name) => host.entries.has(name) || !!host.api.core.World.getPlayerByName(name);

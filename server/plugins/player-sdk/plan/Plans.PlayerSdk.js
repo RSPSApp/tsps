@@ -4,7 +4,7 @@
 // stopped together. A plan is
 //
 //   { id, name, description?, variables?, trigger?, armed?, auto?,
-//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near? }
+//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent? }
 //          | { script, players: [names], params? }] }
 //
 // A row with `players` runs the script on players already online (real ones too); a row with
@@ -246,6 +246,8 @@ function normalize(given, known = {}) {
       if (row.prefix) out.prefix = String(row.prefix).slice(0, 8);
       if (Array.isArray(row.names) && row.names.length) out.names = row.names.map(String).slice(0, max);
       if (row.activity) out.activity = String(row.activity).slice(0, 32);
+      // Saved accounts: the bots are saved players (normal player saving) that come back as themselves.
+      if (row.persistent === true) out.persistent = true;
       return out;
     }),
   };
@@ -516,6 +518,7 @@ function preview(id, { location, variables = {}, rows: given = null, scripts = n
     }
     out.count = row.count;
     if (row.keep) out.keep = true;
+    if (row.persistent) out.persistent = true;
     if (row.near) Object.assign(out, { near: row.near, perRegion: row.perRegion, where: null });
     if (!Number.isInteger(row.count) || row.count < 0 || row.count > maxCount(row)) problems.push(`row ${index + 1}: count must be 0-${maxCount(row)}`);
     else if (row.count > 0 && !at && !row.near) problems.push(`row ${index + 1} has no location: deploy the plan from a place`);
@@ -565,7 +568,7 @@ function spawnRow(record, index, at, count, deployBots) {
   const row = record.rows[index];
   const { spawned } = deployBots({
     script: row.script, count, params: row.params, location: at, setup: row.setup, prefix: row.prefix ?? "Bot", source: record.source,
-    ...(row.names ? { names: row.names } : {}), ...(row.activity ? { activity: row.activity } : {}),
+    ...(row.names ? { names: row.names } : {}), ...(row.activity ? { activity: row.activity } : {}), ...(row.persistent ? { persistent: true } : {}),
   });
   for (const name of spawned) {
     record.bots.push(name);

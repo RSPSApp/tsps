@@ -7,6 +7,8 @@
 const SCRIPT_BOT_ATTRIBUTE = "bots:bot";
 /** The core's own attribute (World, PlayerPersistence): a player whose save is never written. */
 const SKIP_PERSISTENCE_ATTRIBUTE = "bot-skip-persistence";
+/** Set on a bot that logged in from a save (a returning account), not a new one. */
+const LOADED_ATTRIBUTE = "bots:loaded";
 
 const COLOUR_RANGES = [[0, 11], [0, 15], [0, 15], [0, 5], [0, 7]];
 const MALE = { head: [0, 8], beard: [10, 17], chest: [18, 25], arms: [26, 31], hands: [33, 34], legs: [36, 40], feet: [42, 43] };
@@ -42,11 +44,11 @@ function nameTaken(core, username) {
 }
 
 /**
- * Logs a bot in at `at` ({ x, y, z }). With `persistent` its save is loaded (a returning bot) and
- * written back on logout, as for any account; otherwise it starts fresh. Returns the player, or
+ * Logs a bot in at `at` ({ x, y, z }). With `persistent` its save is loaded (a returning bot, which with
+ * `resume` logs in where it left) and written back on logout, as for any account; otherwise it starts fresh. Returns the player, or
  * null when the name is taken.
  */
-function spawnBot(core, username, at, { persistent = true } = {}) {
+function spawnBot(core, username, at, { persistent = true, resume = false } = {}) {
   if (nameTaken(core, username)) return null;
   const location = new core.Location(at.x, at.y, at.z ?? 0);
   const bot = new core.Player(new core.BotPlayerSession(), location.clone());
@@ -77,11 +79,17 @@ function spawnBot(core, username, at, { persistent = true } = {}) {
   // A server bot: no client, input through the SDK's client queue (Player.isPlayerBot).
   bot.setPlayerBot(true);
   if (!persistent) bot.setAttribute(SKIP_PERSISTENCE_ATTRIBUTE, true);
+  // A saved bot account has no password anyone knows: a hash no typed password matches, so no one logs in as it.
+  else if (!String(bot.getPasswordHashWithSalt?.() ?? "").includes(":")) bot.setPasswordHashWithSalt(`bot:${require("node:crypto").randomBytes(24).toString("hex")}`);
+  bot.setAttribute(LOADED_ATTRIBUTE, loaded);
   bot.setRunning(true);
   bot.setRunEnergy(100);
   if (!savedLook) bot.getAppearance().setLookArray(randomLook(core.Appearance));
-  bot.setLocation(location.clone());
-  bot.setLastKnownRegion(location.clone());
+  // A returning account (resume) logs in where it left; everything else where it was asked to.
+  if (!(resume && loaded)) {
+    bot.setLocation(location.clone());
+    bot.setLastKnownRegion(location.clone());
+  } else bot.setLastKnownRegion(bot.getLocation().clone());
   bot.getUpdateFlag().flag(core.Flag.APPEARANCE);
   core.World.getAddPlayerQueue().push(bot);
   return bot;
@@ -92,4 +100,4 @@ function isScriptedBot(player) {
   return player?.isPlayerBot?.() === true && player.getAttribute?.(SCRIPT_BOT_ATTRIBUTE) === true;
 }
 
-module.exports = { spawnBot, isScriptedBot, nameTaken, SCRIPT_BOT_ATTRIBUTE };
+module.exports = { LOADED_ATTRIBUTE, spawnBot, isScriptedBot, nameTaken, SCRIPT_BOT_ATTRIBUTE };

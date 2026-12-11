@@ -158,7 +158,7 @@ function holds(condition, value) {
  * first (for new bots always; for players only when the row's setup says "default"), then the row's own,
  * each with its `when` parts resolved against the script's parameters (defaults filled in):
  *   { when: [{ params: { style: "melee", kit: { not: "none" } }, setup: { ... } }], skills: { ... } }
- * `pvpKit` (a kit id or "random") is rolled per bot by the host.
+ * `pvpKit` (a kit id or "random") and `generate` (an account maker, `{ id: "living", persona: "$persona" }`) are rolled per bot by the host.
  */
 function expandSetup({ script, params = {}, setup, players = false }) {
   const given = [].concat(setup ?? []);
@@ -173,6 +173,8 @@ function expandSetup({ script, params = {}, setup, players = false }) {
     // "$name" in pvpKit is the script's parameter of that name (empty: a random kit).
     const ref = typeof rest.pvpKit === "string" ? /^\$(\w+)$/.exec(rest.pvpKit)?.[1] : null;
     if (ref) rest.pvpKit = values[ref] || "random";
+    // "$name" in a generator's arguments is the script's parameter of that name.
+    if (rest.generate) rest.generate = Object.fromEntries(Object.entries(rest.generate).map(([key, value]) => [key, typeof value === "string" && /^\$\w+$/.test(value) ? values[value.slice(1)] ?? "" : value]));
     if (Object.keys(rest).length) out.push(rest);
     for (const entry of when ?? []) {
       if (Object.entries(entry.params ?? {}).every(([key, condition]) => holds(condition, values[key]))) [].concat(entry.setup ?? []).forEach(take);

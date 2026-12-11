@@ -1220,7 +1220,7 @@
     {
       "id": "living-personas",
       "name": "Living World: personas",
-      "description": "Accounts with a roster name, persona and daily life (living_world) who pick their own job; `focus` narrows it to one kind.",
+      "description": "Saved accounts (players with a name, persona and daily life) who pick their own job and keep what they gain; new ones are made for the rest. `focus` narrows it to one kind.",
       "variables": {
         "count": {
           "type": "number",
@@ -1257,15 +1257,6 @@
             "banking"
           ],
           "default": "any"
-        },
-        "where": {
-          "type": "choice",
-          "label": "Where they log in",
-          "choices": [
-            "its job",
-            "here"
-          ],
-          "default": "its job"
         }
       },
       "rows": [
@@ -1273,7 +1264,6 @@
           "script": "living_world",
           "count": "$count",
           "params": {
-            "where": "$where",
             "persona": "$persona",
             "focus": "$focus"
           },
@@ -1281,6 +1271,24 @@
             "x": 3222,
             "y": 3218,
             "z": 0
+          },
+          "persistent": true
+        }
+      ]
+    },
+    {
+      "id": "default-living_world",
+      "name": "Living World account (default setup)",
+      "description": "A new Living World account: a name, persona, levels, bank and quests made per bot. Returning accounts keep their own.",
+      "rows": [
+        {
+          "script": "living_world",
+          "count": 1,
+          "setup": {
+            "generate": {
+              "id": "living",
+              "persona": "$persona"
+            }
           }
         }
       ]

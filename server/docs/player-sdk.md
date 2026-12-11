@@ -311,7 +311,7 @@ The same actions drive the **Bots window** (`::bots`, or `::bot` with nothing af
 `interface/BotsWindow.Bots.js` with its layout in `interface/Layout.BotsWindow.Bots.js`, built to the
 custom-interface rules). It has two tabs, each a searchable list in sections on the left and the
 selected entry's settings on the right; favourites (the star) sit on top of both lists and are saved
-per player in `data/saves/bots-favourites.json` (`Favourites.Bots.js`):
+per player as a persisted player attribute (`Favourites.Bots.js`, no file):
 
 | Tab | List sections | What you can do |
 | --- | --- | --- |
@@ -344,8 +344,8 @@ in turn: `next({ username, isBot, params, state, previous, nowMs })` returns `{ 
 and the host runs that as the bot's action until its time is up or it ends, then asks again
 (`previous` says what it played and for how long). The bot keeps the director as its script, so the
 window, the MCP and plans see one bot on it, with what it plays now (`describe().playing`). A
-director can also choose who logs in (`accounts({ count, params, at })`: a name, account setup and
-place per bot), act each turn (`turn`) and keep what a bot has before it logs out (`leave`). Outside
+director can act each turn (`turn`) and note what a bot has as it logs out (`leave`); who logs in is never
+its own but the plan row's (`persistent`, below). Outside
 a host (a script played on a player) a director's picks run one after another in the SDK's runtime.
 
 A bot's turn, each game tick (`Host.Bots.js`): its walking (a pending move, a ditch crossed

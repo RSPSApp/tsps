@@ -1,18 +1,20 @@
 "use strict";
 
-// The Living World's people: every account it plays, on paper and in the game. A profile is a whole
-// account as the background knows it, its levels (xp by skill), its bank (items by id), its quests,
-// its personality and build, and what it is doing now. Saved as one JSON file under data/saves.
+// The Living World's people. A profile is a whole account as the Living World's jobs know it: its levels
+// (xp by skill), its bank (items by id), its quests, its personality and build, and what it is doing now.
+// It is not a file: a living_world bot is a saved player (its levels, bank and quests are the player's
+// own, saved with it), and what is only the Living World's (persona, build, doing, record, feed...) is
+// one persisted player attribute. `profileOf` reads the profile from the two, `extrasOf` and
+// `accountSetup` write it back.
 //
 //   { name, persona, build, mode, xp: { skill: xp }, items: { id: amount }, quests: [keys], qp,
 //     doing: { kind, key, label, left (minutes), at: [x, y, z], ... } | null, lastAt, lastPlace,
 //     record: { kills, deaths, bossKills: { key: n }, games: { key: n }, quests, jobs }, feed: [lines] }
 
-const fs = require("node:fs");
-const path = require("node:path");
 const D = require("./Data.LivingWorld");
 
-const VERSION = 1;
+/** The player attribute that holds what is only the Living World's about an account. */
+const PROFILE_ATTRIBUTE = "living-world:profile";
 
 /**
  * Personalities: what a profile likes to do. `weights` weigh its skilling choices by skill (melee
@@ -72,8 +74,8 @@ const TIERS = Object.freeze([
   { id: "endgame", weight: 3, levels: [85, 99] },
 ]);
 
-function newProfile(taken) {
-  const persona = D.weighted(Object.entries(PERSONAS), ([, entry]) => entry.weight)[0];
+function newProfile(taken, wanted = "any") {
+  const persona = wanted !== "any" && PERSONAS[wanted] ? wanted : D.weighted(Object.entries(PERSONAS), ([, entry]) => entry.weight)[0];
   const build = persona === "skiller" ? "skiller" : D.weighted(Object.entries(builds()), ([id, entry]) => (id === "skiller" ? 0 : entry.weight ?? 1))[0];
   const tier = D.weighted(TIERS, (entry) => entry.weight);
   const profile = {
@@ -94,34 +96,25 @@ function newProfile(taken) {
   return profile;
 }
 
-function createRoster(size) {
-  const taken = new Set();
-  return { version: VERSION, createdAt: Date.now(), bots: Array.from({ length: size }, () => newProfile(taken)) };
+/** What is only the Living World's about a profile (the rest is the player's own). */
+function extrasOf(profile) {
+  const { name: _name, xp: _xp, items: _items, ...extras } = profile;
+  return JSON.parse(JSON.stringify(extras));
 }
 
-/** Grows (never shrinks) a roster to `size`. */
-function grow(roster, size) {
-  const taken = new Set(roster.bots.map((profile) => profile.name.toLowerCase()));
-  while (roster.bots.length < size) roster.bots.push(newProfile(taken));
-  return roster;
+/** The profile of a logged-in account: its extras with the player's levels and bank/pack as they are now. */
+function profileOf(name, extras, xp, items) {
+  return { ...JSON.parse(JSON.stringify(extras ?? {})), name, xp, items };
 }
 
-function load(file, size) {
-  try {
-    const roster = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (roster?.version === VERSION && Array.isArray(roster.bots)) return grow(roster, size);
-  } catch (error) {
-    if (error.code !== "ENOENT") console.warn(`[LivingWorld] could not read ${file}: ${error.message}; starting a new roster`);
-  }
-  return createRoster(size);
+/** The account setup that gives (or, after a paper catch-up, updates) a profile: levels, bank, quests, its extras. */
+function accountSetup(profile) {
+  const skills = Object.fromEntries(D.SKILLS.map((skill) => [skill, { xp: Math.floor(Number(profile.xp[skill]) || 0) }]));
+  const bank = Object.entries(profile.items).map(([id, amount]) => ({ item: Number(id), amount })).filter((entry) => entry.amount > 0).slice(0, 400);
+  return {
+    skills, bank, quests: Object.fromEntries((profile.quests ?? []).map((key) => [key, "complete"])), runEnergy: 100, replace: ["bank", "inventory"],
+    attributes: { [PROFILE_ATTRIBUTE]: extrasOf(profile), "bots:traits": { persona: profile.persona } },
+  };
 }
 
-/** Written beside, then renamed over: a crash never leaves half a roster. */
-function save(file, roster) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temporary = `${file}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(roster));
-  fs.renameSync(temporary, file);
-}
-
-module.exports = { PERSONAS, TIERS, createRoster, grow, load, save, newProfile, capOf, peaceful, builds, makeName };
+module.exports = { PERSONAS, TIERS, PROFILE_ATTRIBUTE, newProfile, extrasOf, profileOf, accountSetup, capOf, peaceful, builds, makeName };

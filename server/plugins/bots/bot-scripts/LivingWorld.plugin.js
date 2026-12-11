@@ -1,27 +1,25 @@
 "use strict";
 
-// The Living World as BotScripts bots: the `living_world` bot script. Each bot is one account of the
-// Living World's roster (data/saves/living-world.json): a name, a persona (skiller, fighter, PKer,
-// quester, tryhard, casual), a build with level caps, its levels, its bank, its quests and record.
-// It logs in with that account and plays it: it picks a job the way its persona would (World.pickJob)
-// and plays it live on the job's script, skilling on a routine, pvp_fighter at the Edgeville ditch or
-// roam by a bank, a quest's place or a Slayer master, then picks the next. When it leaves the game
-// what it gained (levels, bank) is written back to its account, and the next time it logs in it first
-// plays the time it was away on paper (World.catchUp), so an account keeps growing between visits.
+// The Living World as bot script bots: the `living_world` bot script. Each bot is one account of the Living
+// World: a saved player (a plan row with `persistent: true`; its levels, bank and quests are the player's own,
+// saved with the player like any account) with a name, a persona (skiller, fighter, PKer, quester, tryhard,
+// casual), a build with level caps, its record and what it is doing, which is one persisted player attribute
+// (living-world:profile). The plan makes new accounts (`generate: { id: "living" }` in the default setup) and
+// logs saved ones back in; this script only plays: it picks a job the way its persona would (World.pickJob)
+// and plays it live on the job's script, skilling on a routine, pvp_fighter at the Edgeville ditch or roam by
+// a bank, a quest's place or a Slayer master, then picks the next. When an account logs in, it first plays the
+// time it was away on paper (World.catchUp), so an account keeps growing between visits.
 //
 // It is an ordinary bot script, a director (Script.PlayerSdk): deploy one, ten or sixty from ::bots,
 // ::bot living_world 10, the agent MCP, the panel or a plan (the `living-world` plan logs sixty in),
-// and stop them the same ways. There is no Living World service, command or window of its own.
+// and stop them the same ways. There is no Living World service, command, window or file of its own.
 //
-//   persona   any, or only accounts with this persona
-//   account   one account by name (a new one is made if the roster has none by that name)
-//   where     "its job": each logs in where its job is; "here": all log in where they are deployed
+//   persona   any, or only accounts with this persona (a trait: saved accounts are picked by it)
 //   focus     "any": the persona's own mix; or only skilling, questing, slayer, bossing, minigames, pking
 //             or banking (see World.pickJob)
 //
 // It reads the game through the player SDK's server view alone and uses nothing of the core API.
 
-const path = require("node:path");
 const D = require("./living/Data.LivingWorld");
 const Roster = require("./living/Roster.LivingWorld");
 const World = require("./living/World.LivingWorld");
@@ -33,28 +31,20 @@ const PERSONAS = Object.keys(Roster.PERSONAS);
 const FOCUS = ["any", "skilling", "questing", "slayer", "bossing", "minigames", "pking", "banking"];
 const MAX_JOB_MS = 30 * 60_000;
 const CHAT_EVERY_MS = 6_000;
-const SAVE_EVERY_MS = 5 * 60_000;
-const JITTER = 3;
+const SYNC_EVERY_MS = 5 * 60_000;
 
 const state = {
-  file: null, roster: null, world: null, chat: null,
+  world: null, chat: null,
   /** name (lower case) → { profile, since } for every account in the game now */
   live: new Map(),
-  chatAt: 0, savedAt: 0,
+  chatAt: 0,
 };
 
-function roster() {
-  state.file ??= path.join(process.cwd(), "data", "saves", "living-world.json");
-  state.roster ??= Roster.load(state.file, 0);
-  return state.roster;
-}
-
 function world() {
-  state.world ??= createWorldOver(roster());
+  state.world ??= World.createWorld({ roster: { bots: [] }, place, isLive: (profile) => isLive(profile) });
   return state.world;
 }
 
-const createWorldOver = (list) => World.createWorld({ roster: list, place, isLive: (profile) => isLive(profile) });
 const isLive = (profile) => state.live.has(profile.name.toLowerCase());
 
 function chat() {
@@ -62,38 +52,38 @@ function chat() {
   return state.chat;
 }
 
-function saveRoster(force = false) {
-  const now = Date.now();
-  if (!state.roster || (!force && now - state.savedAt < SAVE_EVERY_MS)) return;
-  state.savedAt = now;
+/** Item id → amount in a player's pack. */
+function packCounts(server, handle) {
+  const counts = {};
+  for (const item of server.inventory(handle) ?? []) if (item?.id > 0) counts[item.id] = (counts[item.id] ?? 0) + (item.amount ?? 1);
+  return counts;
+}
+
+/**
+ * The profile of the account that is logged in: what is only the Living World's (the persisted attribute; a
+ * bot given living_world after it logged in has none and gets a fresh persona) with the player's own levels,
+ * bank and pack. A PK trip's kit is the fight's: what its pack holds then never counts as its bank.
+ */
+function profileOfPlayer(server, handle, name) {
+  const xp = Object.fromEntries(D.SKILLS.map((skill) => [skill, Math.floor(server.experience(handle, skill) || 0)]));
+  const extras = server.attribute(handle, Roster.PROFILE_ATTRIBUTE) ?? Roster.extrasOf(Roster.newProfile(new Set([name.toLowerCase()])));
+  const items = {};
+  const add = (id, amount) => { if (id > 0 && amount > 0) items[id] = (items[id] ?? 0) + amount; };
+  for (const { id, amount } of server.bankItems(handle)) add(id, amount);
+  if (extras.doing?.kind !== "pk") for (const [id, amount] of Object.entries(packCounts(server, handle))) add(Number(id), amount);
+  if (extras.doing?.kind === "pk") items[D.COINS()] ??= 0;
+  return Roster.profileOf(name, extras, xp, items);
+}
+
+/** Saves the account's Living World attribute with the player (its own turn). */
+function syncExtras(profile, entry, nowMs) {
+  entry.syncedAt = nowMs;
   try {
-    Roster.save(state.file, state.roster);
+    const server = turnServer();
+    server.setup(server.player(profile.name), { attributes: { [Roster.PROFILE_ATTRIBUTE]: Roster.extrasOf(profile) } });
   } catch (error) {
-    console.warn(`[LivingWorld] could not save the roster: ${error.message}`);
+    // the account keeps its last saved state
   }
-}
-
-const byName = (name) => roster().bots.find((profile) => profile.name.toLowerCase() === String(name).toLowerCase()) ?? null;
-
-/** A new account, of `persona` when one is asked for, named `name` when given. */
-function newAccount({ persona = "any", name = null } = {}) {
-  const list = roster();
-  const taken = new Set(list.bots.map((profile) => profile.name.toLowerCase()));
-  const profile = Roster.newProfile(taken);
-  if (persona !== "any") {
-    profile.persona = persona;
-    if (persona === "skiller") profile.build = "skiller";
-  }
-  if (name) profile.name = String(name).slice(0, 12);
-  list.bots.push(profile);
-  return profile;
-}
-
-/** The account a profile logs in with: levels, the bank (replacing what a save had), its run energy. */
-function setupOf(profile) {
-  const skills = Object.fromEntries(D.SKILLS.map((skill) => [skill, { xp: Math.floor(Number(profile.xp[skill]) || 0) }]));
-  const bank = Object.entries(profile.items).map(([id, amount]) => ({ item: Number(id), amount })).filter((entry) => entry.amount > 0).slice(0, 400);
-  return { skills, bank, quests: Object.fromEntries(profile.quests.map((key) => [key, "complete"])), runEnergy: 100, replace: ["bank", "inventory"] };
 }
 
 /** Its next job it can play in the game. Jobs only played on paper (bosses, minigames) are passed over. */
@@ -113,55 +103,24 @@ function nextLiveJob(profile, nowMs, focus = "any") {
   return profile.doing.live ? profile.doing : null;
 }
 
-/** Who logs in: `count` accounts (or the one asked for), their setups and where they log in. */
-function accounts({ count, params, at, names, taken }) {
-  const nowMs = Date.now();
-  const wanted = [];
-  const named = params.account ? [params.account] : (names ?? []).filter(Boolean);
-  for (const name of named.slice(0, count)) {
-    if (taken(name)) throw new Error(`${name} is in the game already`);
-    wanted.push(byName(name) ?? newAccount({ persona: params.persona, name }));
-  }
-  if (!named.length) {
-    const free = roster().bots.filter((profile) => !isLive(profile) && !taken(profile.name)
-      && (params.persona === "any" || profile.persona === params.persona));
-    for (let i = free.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [free[i], free[j]] = [free[j], free[i]];
-    }
-    wanted.push(...free.slice(0, count));
-    while (wanted.length < count) wanted.push(newAccount({ persona: params.persona }));
-  }
-  const result = wanted.map((profile) => {
-    world().catchUp(profile, nowMs);
-    const job = nextLiveJob(profile, nowMs, params.focus);
-    const jitter = (value) => value + Math.round((Math.random() * 2 - 1) * JITTER);
-    const there = params.where === "its job" && job?.at ? { x: jitter(job.at[0]), y: jitter(job.at[1]), z: job.at[2] ?? 0 } : at;
-    state.live.set(profile.name.toLowerCase(), { profile, since: nowMs, fresh: true });
-    return { name: profile.name, setup: setupOf(profile), at: there };
-  });
-  saveRoster(true);
-  return result;
-}
-
 /** The job to play now; the time played of the one before counts towards it. */
 function next({ username, isBot = false, params = {}, previous, nowMs }) {
   const key = String(username).toLowerCase();
   let entry = state.live.get(key);
   if (!entry) {
-    // A real player's account never joins the roster: a later deploy would log a bot in under its name.
+    // A real player's account is never an account of the Living World (a bot-only script).
     if (!isBot) return null;
-    // A bot given living_world after it logged in (assign): it plays the account of its name.
-    const profile = byName(username) ?? newAccount({ name: username });
-    entry = { profile, since: nowMs };
+    const server = turnServer();
+    const handle = server.player(username);
+    if (!handle) return null;
+    const profile = profileOfPlayer(server, handle, username);
+    // The time it was away is played on paper first; what it gained is put on the account.
+    world().catchUp(profile, nowMs);
+    server.setup(handle, Roster.accountSetup(profile));
+    entry = { profile, since: nowMs, fresh: true, syncedAt: nowMs };
     state.live.set(key, entry);
   }
   const { profile } = entry;
-  // A PK trip's kit is the fight's: what its pack holds as the trip ends never goes to its bank.
-  if (previous && profile.doing?.kind === "pk") {
-    const handle = worldServer().player(profile.name);
-    entry.kit = handle ? packCounts(worldServer(), handle) : {};
-  }
   if (entry.fresh) {
     entry.fresh = false;
     chat().greet(profile);
@@ -170,6 +129,7 @@ function next({ username, isBot = false, params = {}, previous, nowMs }) {
   const job = nextLiveJob(profile, nowMs, params.focus);
   if (!job) return null;
   world().note(profile, `is ${job.label.toLowerCase()}`);
+  syncExtras(profile, entry, nowMs);
   return { script: job.live.script, params: job.live.params ?? {}, forMs: Math.min(MAX_JOB_MS, Math.max(60_000, job.left * 60_000)), label: job.label };
 }
 
@@ -188,41 +148,17 @@ function turn({ nowMs }) {
   } catch (error) {
     // chat is decoration: never a bot's failure
   }
-  saveRoster();
+  const now = Date.now();
+  for (const entry of state.live.values()) if (now - entry.syncedAt > SYNC_EVERY_MS) syncExtras(entry.profile, entry, now);
 }
 
-/** Item id → amount in a player's pack. */
-function packCounts(server, handle) {
-  const counts = {};
-  for (const item of server.inventory(handle) ?? []) if (item?.id > 0) counts[item.id] = (counts[item.id] ?? 0) + (item.amount ?? 1);
-  return counts;
-}
-
-/** What it has as it leaves (levels, bank) is its account's. */
+/** An account leaving the game: its levels, bank and quests are the player's own and are saved with it. */
 function leave({ username }) {
   const key = String(username).toLowerCase();
   const entry = state.live.get(key);
   if (!entry) return;
   state.live.delete(key);
-  const { profile } = entry;
-  const server = worldServer();
-  const handle = server.player(profile.name);
-  if (handle) {
-    for (const skill of D.SKILLS) {
-      const xp = server.experience(handle, skill);
-      if (xp > (Number(profile.xp[skill]) || 0)) profile.xp[skill] = Math.floor(xp);
-    }
-    // Its bank and what it carries are its bank (a PKer's kit was the fight's, not its own).
-    const items = {};
-    const add = (id, amount) => { if (id > 0 && amount > 0) items[id] = (items[id] ?? 0) + amount; };
-    for (const { id, amount } of server.bankItems(handle)) add(id, amount);
-    if (profile.doing?.kind !== "pk") for (const [id, amount] of Object.entries(packCounts(server, handle))) add(Number(id), amount - (entry.kit?.[id] ?? 0));
-    if (profile.doing?.kind === "pk") items[D.COINS()] ??= Number(profile.items[D.COINS()]) || 0;
-    if (Object.keys(items).length) profile.items = items;
-  }
-  profile.lastAt = Date.now();
-  world().note(profile, "logged out");
-  saveRoster(true);
+  world().note(entry.profile, "logged out");
 }
 
 const script = {
@@ -232,11 +168,9 @@ const script = {
   description: "Plays one Living World account: logs in with its levels and bank and works its persona's jobs (skilling, PKing, questing, banking), keeping what it gains.",
   params: {
     persona: { type: "choice", label: "Persona", choices: ["any", ...PERSONAS], default: "any" },
-    account: { type: "string", label: "Account (empty: any free one)", default: "" },
-    where: { type: "choice", label: "Logs in", choices: ["its job", "here"], default: "its job" },
     focus: { type: "choice", label: "Plays", choices: FOCUS, default: "any" },
   },
-  accounts,
+  traits: ["persona"],
   next,
   turn,
   leave,
@@ -252,8 +186,9 @@ module.exports = {
   dependsOn: ["Bots"],
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", registerScript);
-    api.onServerShutdown?.(() => saveRoster(true));
+    // The account's Living World state is saved with the player.
+    api.persistAttribute(Roster.PROFILE_ATTRIBUTE);
   },
   // For tests and tools.
-  script, _state: state, setupOf, nextLiveJob, roster, world, saveRoster,
+  script, _state: state, nextLiveJob, world,
 };

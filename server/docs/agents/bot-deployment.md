@@ -180,9 +180,24 @@ deployed, removed and asked.
 **Change the engine** (how plans deploy, arm, keep rows full, ask): `player-sdk/plan/`. Add a call
 to `Plan.PlayerSdk.js`, then to `Control.Bots.js` (an action) and the surfaces that need it.
 
+**Saved bot accounts (persistent rows).** A row with `persistent: true` logs in *saved players*: the
+accounts of the script's pool (`bots:pool`, set when an account is made) that are offline and match the
+script's `traits` (`living_world`: `persona`) come back as themselves, where they left, with no setup; only
+the rest are new accounts, which get the setup (`setup: { generate: { id: "living", persona: "$persona" } }`
+makes a Living World account: name, levels, bank, quests, persona, per bot) and join the pool. They are
+saved with the normal player saving (levels, bank, quests, position), and what only a script cares about
+is one persisted player attribute (the Living World's `living-world:profile`; read with
+`sdk.server.attribute`, written with `sdk.server.setup({ attributes })`). Their password is a hash nobody's
+typed one matches, so no one logs in as a bot. Stopping the plan logs them out and saves them.
+
+**No bot JSON files (hard rule).** A bot's state is a saved player and a persisted player attribute (a
+player's starred scripts and plans too: `bots:favourites`), and deployment is a plan (`plans.json` shipped,
+`data/saves/bot-plans.json` saved). Bots code writes no other file and ships no new JSON file (only the
+read-only reference tables of the scripts, listed in `tests/bot-scripts-sdk-only.test.cjs`, which enforces it).
+
 **Add a plan for new content**: write the script first (it must run on your own player), then a plan
 row for it, then a trigger only if bots should come on their own.
 
-**Change how bots log in** (names, accounts, where they appear): `Host.Bots.js` `deploy` and a
-script's `accounts`. **Restrict it per world**: `Bots:allowedActivities` (a trigger's bots
+**Change how bots log in** (names, accounts, where they appear): `Host.Bots.js` `deploy` and the plan row
+(`persistent`, a setup `generate`), never the script. **Restrict it per world**: `Bots:allowedActivities` (a trigger's bots
 count as their script's `activity`, e.g. `castle-wars`).

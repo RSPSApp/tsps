@@ -96,6 +96,8 @@ module.exports = {
   },
   register(api) {
     pluginApi = api;
+    // Saved with the player: a saved bot account's pool and traits, and a player's starred scripts and plans (::bots).
+    for (const key of ["bots:pool", "bots:traits", "bots:favourites"]) api.persistAttribute(key);
     Host.startHost(api);
     Control.registerControl(api);
     DeathLoot.initBotDeathLootCoreAccess(api);

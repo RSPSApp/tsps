@@ -17,6 +17,12 @@ const PLUGIN = path.join(SERVER, "plugins", "bots", "bot-scripts", "LivingWorld.
 const livingFiles = () => [...fs.readdirSync(LIVING).filter((name) => name.endsWith(".js")).map((name) => path.join(LIVING, name)), PLUGIN];
 const D = require("../plugins/bots/bot-scripts/living/Data.LivingWorld");
 const Roster = require("../plugins/bots/bot-scripts/living/Roster.LivingWorld");
+
+/** `size` new accounts, as the plans' generator makes them (no file: they are saved players). */
+const makeRoster = (size) => {
+  const taken = new Set();
+  return { bots: Array.from({ length: size }, () => Roster.newProfile(taken)) };
+};
 const W = require("../plugins/bots/bot-scripts/living/World.LivingWorld");
 const { place } = require("../plugins/bots/bot-scripts/living/Places.LivingWorld");
 
@@ -60,7 +66,7 @@ test("the Living World requires only itself, the player SDK and Node built-ins",
 });
 
 test("a roster: unique names of at most 12 characters, levels within each build's caps", () => {
-  const roster = Roster.createRoster(300);
+  const roster = makeRoster(300);
   const names = new Set(roster.bots.map((profile) => profile.name.toLowerCase()));
   assert.equal(names.size, 300);
   for (const profile of roster.bots) {
@@ -69,16 +75,22 @@ test("a roster: unique names of at most 12 characters, levels within each build'
     if (Roster.peaceful(profile)) assert.equal(D.levelOf(profile.xp, "attack"), 1);
     assert.ok(profile.items[D.COINS()] > 0);
   }
-  const grown = Roster.grow(roster, 310);
-  assert.equal(grown.bots.length, 310);
 });
 
-test("a roster is saved whole and read back", () => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "living-")), "saves", "living-world.json");
-  const roster = Roster.createRoster(20);
-  Roster.save(file, roster);
-  assert.deepEqual(Roster.load(file, 20), roster);
-  assert.equal(Roster.load(file, 25).bots.length, 25, "a bigger population grows the roster");
+test("an account is a player's own levels and bank plus one attribute: setup and profile round-trip", () => {
+  const profile = Roster.newProfile(new Set(), "fighter");
+  assert.equal(profile.persona, "fighter");
+  const setup = Roster.accountSetup(profile);
+  assert.deepEqual(setup.attributes["bots:traits"], { persona: "fighter" });
+  const extras = setup.attributes[Roster.PROFILE_ATTRIBUTE];
+  assert.equal(extras.xp, undefined, "levels are the player's, not the attribute's");
+  assert.equal(extras.items, undefined);
+  const back = Roster.profileOf(profile.name, extras, profile.xp, profile.items);
+  assert.deepEqual(back, profile);
+  // The plans' generator names and sets up a new account.
+  const made = require("../plugins/bots/plans/Living.Bots").living({ persona: "skiller" }, { taken: () => false });
+  assert.ok(made.name.length <= 12);
+  assert.equal(made.setup.attributes["bots:traits"].persona, "skiller");
 });
 
 test("the background methods resolve to this server's items", () => {
@@ -128,13 +140,13 @@ test("job choice: a PKer goes PKing, a quester quests, everyone has a job", () =
   const job = withRandom([0.01], () => W.pickJob(quester, Date.now(), worldOf([quester])));
   assert.equal(job.kind, "quest");
   assert.equal(job.key, "learning_the_ropes");
-  const roster = Roster.createRoster(60);
+  const roster = makeRoster(60);
   const all = worldOf(roster.bots);
   for (const profile of roster.bots) assert.ok(W.pickJob(profile, Date.now(), all).kind);
 });
 
 test("a step plays an hour for the whole population within its budget", () => {
-  const roster = Roster.createRoster(100);
+  const roster = makeRoster(100);
   const world = W.createWorld({ roster, place });
   const totals = roster.bots.map((profile) => D.totalOf(profile.xp));
   let now = Date.now();
@@ -199,78 +211,70 @@ test("the Living World uses nothing of the core API: it is a bot script", () => 
   }
 });
 
-test("living_world: a director script that logs accounts in, plays their jobs and keeps what they gain", () => {
+/** Runs `fn` as the bot's own turn, whose server is `server`. */
+function withTurn(server, fn) {
+  return require("../plugins/player-sdk/Server.PlayerSdk").asTurn(server, fn);
+}
+
+test("living_world: a director script that plays saved accounts' jobs and has no file of its own", () => {
   const { defineBotScript } = require("../plugins/player-sdk/Script.PlayerSdk");
   const LivingWorld = require("../plugins/bots/bot-scripts/LivingWorld.plugin");
   const registered = [];
   const listeners = new Map();
-  const plans = [];
-  LivingWorld.register({ onCustomEvent: (name, fn) => listeners.set(name, fn), emitCustomEvent: (name, event) => plans.push([name, event]), onServerShutdown() {} });
-  assert.deepEqual(plans, [], "the Living World registers no plans: they are shipped data like every plan (plans/data/plans.json)");
+  const persisted = [];
+  LivingWorld.register({ onCustomEvent: (name, fn) => listeners.set(name, fn), persistAttribute: (key) => persisted.push(key) });
+  assert.deepEqual(persisted, [Roster.PROFILE_ATTRIBUTE], "its state is one saved player attribute");
   listeners.get("sdk:collect-scripts")({ register: (script) => registered.push(defineBotScript(script)) });
   const [script] = registered;
   assert.equal(script.id, "living_world");
   assert.equal(script.style, "director");
-  assert.deepEqual(Object.keys(script.params), ["persona", "account", "where", "focus"]);
+  assert.deepEqual(Object.keys(script.params), ["persona", "focus"]);
+  assert.deepEqual(script.traits, ["persona"]);
+  assert.equal(script.accounts, undefined, "who logs in is the plan's (a persistent row, a generated setup)");
+  assert.throws(() => defineBotScript({ ...script, accounts() {} }), /does not say who logs in/);
 
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "living-")), "living-world.json");
-  Object.assign(LivingWorld._state, { file, roster: null, world: null, chat: null });
+  Object.assign(LivingWorld._state, { world: null, chat: null });
   LivingWorld._state.live.clear();
-  const here = { x: 3222, y: 3218, z: 0 };
-  const params = { persona: "skiller", account: "", where: "its job" };
-  const accounts = script.accounts({ count: 3, params, at: here, taken: () => false });
-  assert.equal(accounts.length, 3, "a new roster grows to the accounts asked for");
-  const roster = LivingWorld._state.roster.bots;
-  for (const account of accounts) {
-    const profile = roster.find((entry) => entry.name === account.name);
-    assert.equal(profile.persona, "skiller");
-    assert.ok(account.setup.skills.woodcutting.xp >= 0 && Array.isArray(account.setup.bank));
-    assert.ok(account.at.x > 0, "it logs in where its job is");
-  }
-  assert.equal(LivingWorld._state.live.size, 3);
-  assert.ok(fs.existsSync(file), "the roster is saved as accounts log in");
-  const again = script.accounts({ count: 2, params: { ...params, where: "here" }, at: here, taken: () => false });
-  assert.ok(again.every((account) => !accounts.some((first) => first.name === account.name)), "an account in the game is not taken twice");
-  assert.deepEqual(again.map((account) => account.at), [here, here]);
-  const named = script.accounts({ count: 1, params: { ...params, account: "Zed Living" }, at: here, taken: () => false });
-  assert.equal(named[0].name, "Zed Living");
-  assert.throws(() => script.accounts({ count: 1, params: { ...params, account: "Zed Living" }, at: here, taken: () => true }), /in the game already/);
-
-  const name = accounts[0].name;
-  const pick = script.next({ username: name, isBot: true, previous: null, nowMs: Date.now() });
-  const LIVE = ["skilling", "roam", "pvp_fighter", "train_combat", "make", "quest", "slayer", "boss", "pest_control", "castle_wars", "soul_wars", "last_man_standing",
-    "agility", "thieving", "hunter", "farming", "gather", "mahogany_homes", "sailing"];
-  assert.ok(LIVE.includes(pick.script), pick.script);
-  assert.ok(pick.forMs >= 60_000 && pick.forMs <= 30 * 60_000);
-  assert.ok(pick.label);
-  const profile = roster.find((entry) => entry.name === name);
-  const left = profile.doing.left;
-  script.next({ username: name, isBot: true, previous: { ...pick, playedMs: 60_000 }, nowMs: Date.now() });
-  assert.ok(profile.doing !== null);
-  assert.ok(profile.doing.left <= left, "the minutes played live are the job's");
-
-  const before = roster.length;
-  assert.equal(script.next({ username: "A Real Player", isBot: false, previous: null, nowMs: Date.now() }), null);
-  assert.equal(LivingWorld._state.live.has("a real player"), false, "a real player's account never joins the roster");
-  assert.equal(roster.length, before);
-
-  // A PK trip's kit left in the pack after the trip (a shark here) is not banked; what it gathered after is.
+  // A fake saved account: its levels and bank are the player's own, its Living World state an attribute.
+  const profile = Roster.newProfile(new Set(), "skiller");
+  const name = profile.name;
+  const attributes = { [Roster.PROFILE_ATTRIBUTE]: Roster.extrasOf(profile) };
+  const applied = [];
   const S = require("../plugins/player-sdk/Server.PlayerSdk").worldServer();
-  const real = { player: S.player, inventory: S.inventory, bankItems: S.bankItems, experience: S.experience };
-  let pack = [{ id: 385, amount: 3 }];
-  Object.assign(S, { player: () => ({}), inventory: () => pack, bankItems: () => [{ id: 995, amount: 100 }], experience: () => 0 });
+  const real = { player: S.player, name: S.name, inventory: S.inventory, bankItems: S.bankItems, experience: S.experience, attribute: S.attribute, setup: S.setup };
+  let pack = [];
+  let bank = [{ id: 995, amount: 100 }];
+  Object.assign(S, {
+    player: () => ({}), name: () => name, inventory: () => pack, bankItems: () => bank, experience: (_, skill) => profile.xp[skill] ?? 0,
+    attribute: (_, key) => attributes[key] ?? null,
+    setup: (_, given) => { applied.push(given); Object.assign(attributes, given.attributes ?? {}); return { ok: true }; },
+  });
   try {
-    profile.doing = { kind: "pk", key: "edgeville", label: "PKing", left: 0, xp: 0 };
-    script.next({ username: name, isBot: true, previous: { ...pick, playedMs: 60_000 }, nowMs: Date.now() });
-    profile.doing = { kind: "work", key: "x", label: "Working", left: 10, xp: 0 };
-    pack = [{ id: 385, amount: 3 }, { id: 1511, amount: 5 }];
+    // next() reads the turn's server; here the world's is stand-in for it.
+    const pick = withTurn(S, () => script.next({ username: name, isBot: true, previous: null, nowMs: Date.now() }));
+    const LIVE = ["skilling", "roam", "pvp_fighter", "train_combat", "make", "quest", "slayer", "boss", "pest_control", "castle_wars", "soul_wars", "last_man_standing",
+      "agility", "thieving", "hunter", "farming", "gather", "mahogany_homes", "sailing"];
+    assert.ok(LIVE.includes(pick.script), pick.script);
+    assert.ok(pick.forMs >= 60_000 && pick.forMs <= 30 * 60_000);
+    assert.ok(pick.label);
+    assert.equal(LivingWorld._state.live.size, 1);
+    assert.ok(applied.length >= 2, "the account is brought up to date on login, and its state saved after each pick");
+    assert.equal(attributes[Roster.PROFILE_ATTRIBUTE].persona, "skiller");
+    const live = LivingWorld._state.live.get(name.toLowerCase()).profile;
+    const left = live.doing.left;
+    withTurn(S, () => script.next({ username: name, isBot: true, previous: { ...pick, playedMs: 60_000 }, nowMs: Date.now() }));
+    assert.ok(live.doing !== null);
+    assert.ok(live.doing.left <= left, "the minutes played live are the job's");
+    assert.equal(withTurn(S, () => script.next({ username: "A Real Player", isBot: false, previous: null, nowMs: Date.now() })), null);
+    assert.equal(LivingWorld._state.live.has("a real player"), false, "a real player's account is never the Living World's");
+    // Leaving writes nothing back: levels and bank are the saved player's own.
+    const before = applied.length;
     script.leave({ username: name });
+    assert.equal(applied.length, before);
+    assert.equal(LivingWorld._state.live.has(name.toLowerCase()), false);
   } finally {
     Object.assign(S, real);
   }
-  assert.deepEqual(profile.items, { 995: 100, 1511: 5 });
-  assert.equal(LivingWorld._state.live.has(name.toLowerCase()), false);
-  assert.ok(profile.lastAt > 0);
 });
 
 test("a director outside a host plays its picks in turn, each for its time", async () => {

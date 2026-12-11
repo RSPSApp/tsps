@@ -261,3 +261,30 @@ test("no plan logic in sdk.* or sdk.server: they never require the plan engine n
     assert.doesNotMatch(code, /\b(deployBots|armScript|disarmScript|registerTrigger|defineTrigger)\b/, `${name} has plan logic`);
   }
 });
+
+test("no bot state in JSON files: plans are the only bot files, everything else is a saved player", () => {
+  // Hard rule: a bot's state (its account, its levels, its Living World life, a player's favourites) is a
+  // saved player and a persisted player attribute; deployment is a plan. The only files the bots code writes
+  // are the saved plans (data/saves/bot-plans.json) and the object index's rebuilt cache.
+  const sources = [...filesUnder(path.join(SERVER, "plugins", "bots")), ...filesUnder(SDK)].filter((file) => file.endsWith(".js"));
+  const offenders = [];
+  for (const file of sources) {
+    const name = path.relative(SERVER, file);
+    if (name.endsWith(path.join("plan", "Plans.PlayerSdk.js")) || name.endsWith("ObjectIndex.PlayerSdk.js")) continue;
+    const code = fs.readFileSync(file, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    if (/\b(writeFileSync|writeFile|appendFileSync|createWriteStream|renameSync)\b/.test(code)) offenders.push(`${name} writes a file`);
+    if (/data["',/ ]+saves|"saves"/.test(code)) offenders.push(`${name} names data/saves`);
+  }
+  assert.deepEqual(offenders, []);
+  // The JSON files the bots code ships are read-only reference tables, not state or deployment; a new one is a plan or a saved player's.
+  const REFERENCE = new Set([
+    "plans/data/plans.json", "bot-scripts/living/data/bosses.json", "bot-scripts/living/data/builds.json", "bot-scripts/living/data/live-jobs.json",
+    "bot-scripts/living/data/minigames.json", "bot-scripts/living/data/phrases.json", "bot-scripts/living/data/places.json",
+    "bot-scripts/living/data/quest-guide.json", "bot-scripts/living/data/spots.json", "bot-scripts/living/data/world-methods.json",
+    "bot-scripts/make/data/make-methods.json", "bot-scripts/minigames/data/bounty-hunter-gear.json", "bot-scripts/pvp/data/hotspots.json",
+    "bot-scripts/pvp/data/pvp-kits.json", "bot-scripts/skilling/data/skilling-routines.json",
+  ]);
+  const found = filesUnder(path.join(SERVER, "plugins", "bots")).filter((file) => file.endsWith(".json")).map((file) => path.relative(path.join(SERVER, "plugins", "bots"), file).split(path.sep).join("/"));
+  assert.deepEqual(found.filter((file) => !REFERENCE.has(file)), [], "a new JSON file under plugins/bots: bot state is a saved player, deployment is a plan");
+  assert.ok(!fs.existsSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js")) || !/\.json/.test(fs.readFileSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js"), "utf8").replace(/\/\/.*$/gm, "")));
+});

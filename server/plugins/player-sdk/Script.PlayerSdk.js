@@ -51,9 +51,10 @@ function checkParamSpec(name, spec) {
  * A director (`next` in place of tasks, run or tick) plays other scripts one after another:
  * `next({ username, params, state, previous, nowMs })` returns `{ script, params, forMs?, label? }`,
  * the script to play now and for how long (until it ends, when forMs is left out). A director can
- * also say who logs in (`accounts({ count, params, at })` returns `[{ name, setup?, at? }]`, one per
- * bot), act each turn (`turn({ username, nowMs })`) and keep what a bot has as it leaves
- * (`leave({ username })`, before it logs out).
+ * act each turn (`turn({ username, nowMs })`) and note what a bot has as it leaves (`leave({ username })`,
+ * before it logs out). Who logs in is never a script's: a plan row says `persistent: true` for saved accounts
+ * (normal player saving) and a setup `generate` for new ones; `traits` names the parameters that describe an
+ * account (`["persona"]`), so a plan picks saved accounts by them.
  */
 function defineBotScript(definition) {
   const { id, name, description = "", params = {}, tasks, run, tick, next } = definition ?? {};
@@ -61,7 +62,9 @@ function defineBotScript(definition) {
   if (typeof name !== "string" || !name.trim() || name.length > 48) fail(`Script ${id} needs a name of 1-48 characters`);
   const styles = [tasks, run, tick, next].filter((value) => value !== undefined);
   if (styles.length !== 1) fail(`Script ${id} needs exactly one of tasks, run, tick or next`);
-  for (const hook of ["next", "accounts", "turn", "leave"]) {
+  if (definition.accounts !== undefined) fail(`Script ${id}: a script does not say who logs in; a plan row does (persistent saved accounts, a setup generate)`);
+  if (definition.traits !== undefined && (!Array.isArray(definition.traits) || definition.traits.some((key) => !(key in params)))) fail(`Script ${id}: traits are names of its parameters`);
+  for (const hook of ["next", "turn", "leave"]) {
     if (definition[hook] !== undefined && typeof definition[hook] !== "function") fail(`Script ${id}: ${hook} must be a function`);
   }
   if (tasks !== undefined && (!Array.isArray(tasks) || !tasks.length

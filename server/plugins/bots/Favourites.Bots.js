@@ -1,49 +1,34 @@
 "use strict";
 
-// The scripts and plans a player starred in ::bots: kept per account in data/saves/bots-favourites.json
-// ({ "<username>": { scripts: [id], plans: [id] } }), shown at the top of the window's lists.
+// The scripts and plans a player starred in ::bots, on top of the window's lists. They are the player's own
+// (a persisted player attribute, saved with the player like everything else): no file of their own.
 
-const fs = require("node:fs");
-const path = require("node:path");
-
+const ATTRIBUTE = "bots:favourites";
 const KINDS = Object.freeze(["scripts", "plans"]);
 
-/** A store over `file` (default data/saves/bots-favourites.json), read once and written on every change. */
-function createFavourites(file = path.join(process.cwd(), "data", "saves", "bots-favourites.json")) {
-  let users = null;
-  const load = () => {
-    if (users) return users;
-    try {
-      users = JSON.parse(fs.readFileSync(file, "utf8")) ?? {};
-    } catch {
-      users = {};
-    }
-    return users;
-  };
-  const key = (username) => String(username ?? "").toLowerCase();
+const kindOf = (kind) => {
+  if (!KINDS.includes(kind)) throw new Error(`Unknown favourites kind ${kind}`);
+  return kind;
+};
+
+/** The favourites of players, kept in each player's `bots:favourites` attribute ({ scripts: [id], plans: [id] }). */
+function createFavourites() {
   return {
-    /** The ids `username` starred of `kind` ("scripts" or "plans"). */
-    of(username, kind) {
-      if (!KINDS.includes(kind)) throw new Error(`Unknown favourites kind ${kind}`);
-      return new Set(load()[key(username)]?.[kind] ?? []);
+    /** The ids `player` starred of `kind` ("scripts" or "plans"). */
+    of(player, kind) {
+      return new Set(player.getAttribute?.(ATTRIBUTE)?.[kindOf(kind)] ?? []);
     },
     /** Stars `id` or takes the star off; returns whether it is starred now. */
-    toggle(username, kind, id) {
-      if (!KINDS.includes(kind)) throw new Error(`Unknown favourites kind ${kind}`);
-      const mine = (load()[key(username)] ??= { scripts: [], plans: [] });
-      const ids = new Set(mine[kind] ?? []);
+    toggle(player, kind, id) {
+      const mine = { scripts: [], plans: [], ...(player.getAttribute?.(ATTRIBUTE) ?? {}) };
+      const ids = new Set(mine[kindOf(kind)]);
       const starred = !ids.delete(id);
       if (starred) ids.add(id);
-      mine[kind] = [...ids];
-      try {
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, `${JSON.stringify(users, null, 2)}\n`);
-      } catch (error) {
-        console.warn(`[Bots] could not save favourites: ${error.message}`);
-      }
+      mine[kind] = [...ids].slice(0, 200);
+      player.setAttribute(ATTRIBUTE, mine);
       return starred;
     },
   };
 }
 
-module.exports = { createFavourites };
+module.exports = { createFavourites, FAVOURITES_ATTRIBUTE: ATTRIBUTE };

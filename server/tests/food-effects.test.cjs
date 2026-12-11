@@ -693,6 +693,32 @@ test("Wiki eat lines: monkey bar, monkey nuts and banana stew are game lines wit
   }
 });
 
+test("kebabs at full Hitpoints: no some-health line; the Varlamorian kebab doesn't seem to do a lot (Wiki)", () => {
+  // Wiki (Kebab): "It heals some health." "Message does not appear if you eat at full Hitpoints."
+  const kebab = Food._test.foodBite(id("KEBAB")).food;
+  assert.deepEqual(Food._test.applyFood(createPlayer({ hp: 99 }), kebab, () => 0.5), []);
+  assert.deepEqual(Food._test.applyFood(createPlayer({ hp: 98 }), kebab, () => 0.5), ["It heals some health."],
+    "a bite that heals anything keeps its line");
+  assert.deepEqual(Food._test.applyFood(createPlayer({ hp: 99 }), kebab, () => 0.1), ["That was a good kebab. You feel a lot better."],
+    "the Wiki notes nothing for the good outcome");
+
+  // Wiki (Varlamorian kebab): weights ~3/8/20/1 of 32; "You eat the kebab."; the good and some-health
+  // lines are "instead "It doesn't seem to do a lot." if you eat at full Hitpoints".
+  const { food } = Food._test.foodBite(id("VARLAMORIAN_KEBAB"));
+  assert.deepEqual(food.outcomes.map((outcome) => outcome.weight), [3, 8, 20, 1]);
+  const full = (roll) => Food._test.applyFood(createPlayer({ hp: 99 }), food, () => roll);
+  assert.deepEqual(full(0), ["Wow, that was an amazing kebab! You feel really invigorated."]);
+  assert.deepEqual(full(0.2), ["It doesn't seem to do a lot."], "good outcome at full Hitpoints");
+  assert.deepEqual(full(0.5), ["It doesn't seem to do a lot."], "some-health outcome at full Hitpoints");
+  assert.deepEqual(full(0.99), ["It doesn't seem to do a lot."]);
+  const hungry = createPlayer();
+  assert.deepEqual(Food._test.applyFood(hungry, food, () => 0.2), ["That was a good kebab. You feel a lot better."]);
+  assert.equal(hungry.hp, 50 + 6 + 13, "6 + 14% of 99");
+
+  const eaten = createPlayerEating("VARLAMORIAN_KEBAB");
+  assert.equal(eaten.messages[0], "spam: You eat the kebab.");
+});
+
 test("Papaya fruit restores 5% run energy; Ugthanki kebab says Yum! only when it heals (Wiki)", () => {
   // Wiki (Papaya fruit): "They restore 8 Hitpoints and 5% run energy when eaten."
   const papaya = createPlayerEating("PAPAYA_FRUIT");

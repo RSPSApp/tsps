@@ -275,8 +275,9 @@ at login like the logs and ore trackers (rsprox captures, revisions 227-243):
 Fishing is the only writer: Tempoross and the Gauntlet add theirs through `fishing:count-fish`
 `{ player, amount }`, and `fishing:fish-caught` answers the running total. Ours: a catch the
 infernal harpoon cooks away counts as well, and the Rada's blessing / spirit flake extra
-counts as the harpoonfish extra does; neither is captured with the varp. Aerial fishing,
-minnows and the Fishing Trawler's reward net don't count yet: no capture shows them with it.
+counts as the harpoonfish extra does, and minnows count by the stack landed as karambwanji
+do; none is captured with the varp (the minnow recordings predate it). Aerial fishing and the
+Fishing Trawler's reward net don't count yet: no capture shows them with it.
 
 ## Extra fish: Rada's blessing and spirit flakes
 

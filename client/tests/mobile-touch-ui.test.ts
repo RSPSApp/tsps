@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { orientSafeAreaInsets } from "../common/utils/DeviceUtil";
-import { InputManager, TOUCH_HOVER_RELEASE_MS } from "../game/InputManager";
+import { InputManager, TOUCH_HOVER_RELEASE_FRAMES } from "../game/InputManager";
+import { DEFAULT_TOUCH_CONTROLS } from "../game/input/TouchControlsConfig";
+import { TouchGestureRecognizer } from "../game/input/TouchGestureRecognizer";
 import { loginSafeInsets } from "../game/login/renderer/layout/config";
 import { loginFormFieldAt, LOGIN_FORM_FIELD_Y } from "../game/login/renderer/layout/geometry";
 import { ellipsis, fitLogoAboveTitlebox } from "../game/login/renderer/render/drawUtils";
@@ -76,20 +78,13 @@ test("the main modal's host moves left when a phone is too narrow for it beside 
     }
 });
 
-test("a tap keeps its hover long enough to read a tooltip, then lets go unless a menu is open", () => {
+test("a tap lets go of the hover it left behind, unless a menu is open", () => {
     const frames = (input: InputManager, count: number) => { for (let i = 0; i < count; i++) input.onFrameEnd(); };
-    /** Moves the clock past the release time without waiting for it. */
-    const elapse = (input: InputManager) => {
-        const at = (input as any).touchHoverReleaseAt as number;
-        assert.ok(at >= Date.now() + TOUCH_HOVER_RELEASE_MS - 1000, "the release is a readable time away");
-        (input as any).touchHoverReleaseAt = 1;
-    };
     const input = new InputManager();
     (input as any).isTouch = true;
     input.applyTouchTap(300, 200);
-    frames(input, 60);
-    assert.deepEqual([input.mouseX, input.mouseY], [300, 200], "a second later a tap-shown tooltip is still up");
-    elapse(input);
+    frames(input, TOUCH_HOVER_RELEASE_FRAMES - 1);
+    assert.deepEqual([input.mouseX, input.mouseY], [300, 200], "the tap is handled where it landed");
     frames(input, 1);
     assert.deepEqual([input.mouseX, input.mouseY], [-1, -1], "then the pointer leaves, and so does the tooltip");
 
@@ -97,8 +92,7 @@ test("a tap keeps its hover long enough to read a tooltip, then lets go unless a
     (withMenu as any).isTouch = true;
     withMenu.keepsTouchHover = () => true;
     withMenu.applyTouchTap(300, 200);
-    elapse(withMenu);
-    frames(withMenu, 2);
+    frames(withMenu, 8);
     assert.deepEqual([withMenu.mouseX, withMenu.mouseY], [300, 200], "an open menu keeps the pointer it follows");
 
     // A tap on a draggable item (the inventory) is a widget press and release, not a tap.
@@ -107,16 +101,29 @@ test("a tap keeps its hover long enough to read a tooltip, then lets go unless a
     (item as any).touchAdapter.onFingerDown(300, 200, 0, false, true);
     (item as any).touchAdapter.onFingerUp(300, 200, 60);
     assert.deepEqual([item.mouseX, item.mouseY], [300, 200]);
-    elapse(item);
-    frames(item, 2);
+    frames(item, 8);
     assert.deepEqual([item.mouseX, item.mouseY], [-1, -1], "an item tap lets go as well");
 
     const mouse = new InputManager();
     mouse.applyTouchTap(300, 200);
     (mouse as any).isTouch = false;
-    elapse(mouse);
-    frames(mouse, 2);
+    frames(mouse, 8);
     assert.deepEqual([mouse.mouseX, mouse.mouseY], [300, 200], "a mouse keeps hovering");
+});
+
+test("a tap tolerates 12 interface pixels of movement on each axis, whatever the canvas density", () => {
+    const types = (intents: { type: string }[]) => intents.map((intent) => intent.type);
+    const at3x = new TouchGestureRecognizer({ ...DEFAULT_TOUCH_CONTROLS, pointerScale: 2.345 });
+    at3x.fingerDown(500, 300, 0, false, false);
+    assert.ok(!types(at3x.fingerMove(528, 328, 50)).includes("orbitStart"), "28 canvas px on both axes is still a tap");
+    assert.ok(types(at3x.fingerUp(528, 328, 90)).includes("tap"));
+    at3x.fingerDown(500, 300, 200, false, false);
+    assert.ok(types(at3x.fingerMove(500, 329, 250)).includes("orbitStart"), "one axis past it starts the drag");
+
+    const at1x = new TouchGestureRecognizer();
+    at1x.fingerDown(500, 300, 0, false, false);
+    assert.ok(!types(at1x.fingerMove(512, 312, 50)).includes("orbitStart"), "12 on both axes: inside (a 17 px diagonal)");
+    assert.ok(types(at1x.fingerMove(513, 312, 60)).includes("orbitStart"), "13 on one axis: outside");
 });
 
 test("the mobile gameframe spaces Choose Option entries for a finger", () => {

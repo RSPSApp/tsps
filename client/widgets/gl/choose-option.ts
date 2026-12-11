@@ -1,3 +1,4 @@
+import { HapticEvent, haptic } from "../../game/input/Haptics";
 import { ClickMode } from "../../game/InputManager";
 import { BitmapFont } from "../../rs/font/BitmapFont";
 import { getClientCycle } from "../../network/ServerConnection";
@@ -1049,6 +1050,9 @@ function drawMenuScrollbar(
     glr.drawRect(right - width, thumbY, width, thumbH, COL_SCROLLBAR_THUMB);
 }
 
+/** The entry the pointer was last over, so a resting finger pulses once per entry. */
+let lastHoveredEntry = "";
+
 function drawMenuLevel(
     glr: GLRenderer,
     opts: {
@@ -1192,6 +1196,14 @@ function drawMenuLevel(
             level.mouseX < left + boxW &&
             level.mouseY > baselineY - sHitTop &&
             level.mouseY < baselineY + sHitBot;
+        if (hover && !menu.follow) {
+            // One pulse as a finger arrives on another entry (off unless the player enabled it).
+            const hovered = `${level.targetIdPrefix}:${level.rect.x}:${level.rect.y}:${i}`;
+            if (hovered !== lastHoveredEntry) {
+                lastHoveredEntry = hovered;
+                haptic(HapticEvent.MINIMENU_ENTRY_HOVER);
+            }
+        }
 
         UI_drawTextGL(
             glr,

@@ -49,8 +49,8 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
   the modal's host left into the column under the chat buttons while a modal is open
   (`MobileMainModalFit.ts`).
 - **Hover after a tap:** a tap leaves the pointer where the finger was, so a tooltip stayed up
-  until the next tap. The pointer leaves three seconds after the tap (long enough to read a
-  tooltip the tap itself showed, such as a skill's XP) unless a menu is open or
+  until the next tap. The pointer leaves four frames after the tap, as the mobile client
+  clears its touch position on the input pass after a release, unless a menu is open or
   something is being held or dragged (`InputManager.keepsTouchHover`).
 - **Choose Option menu:** on the mobile gameframe the entries are at least 13px apart, less when a
   long menu would not fit the screen, since a finger cannot scroll it (the
@@ -76,8 +76,11 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
   entry hover: off unless enabled). A finger that performs a menu op, starts a widget drag or
   long-presses gets one pulse. Ours: the pulse is `navigator.vibrate(10)` on Android and, on iOS
   Safari (no Vibration API), the tick WebKit plays for a switch checkbox toggled through its
-  label; there is one strength. Entry hover has a switch but no pulse yet, and tab stones (click
-  listeners, not ops) do not pulse.
+  label; there is one strength. A finger arriving on another minimenu entry pulses when that
+  setting is on. Tab stones (click listeners, not ops) do not pulse.
+- **Tap tolerance:** a touch stays a tap while it moves at most 12 interface pixels on each axis
+  (`dragThresholdPx` × `pointerScale`, the canvas pixels per interface pixel). It was 12 canvas
+  pixels of straight-line distance, which is 4 points on a 3x canvas.
 - **Canvas resolution:** a phone or tablet draws at its own pixel ratio, up to 3 and within the 6
   megapixel budget. It used to stop at 2, so a 3x phone's browser stretched every frame by 1.5 and
   softened the interface text. The Performance plugin's Low preset keeps the 2x cap. On WebGL,

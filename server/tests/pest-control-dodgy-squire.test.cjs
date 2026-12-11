@@ -16,6 +16,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
 const { NpcIdentifiers } = require("../dist/util/NpcIdentifiers");
 const Rewards = require("../plugins/minigames/pestcontrol/Rewards.PestControl");
+const Presets = require("../plugins/modes/pvp/Presets.PvpMode");
 const DodgySquire = require("../plugins/minigames/pestcontrol/DodgySquire.PestControl");
 
 const core = PluginManager.getCoreApi();
@@ -33,6 +34,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   Rewards.initRewards({ core, onButtonClick() {}, onCustomEvent() {}, onInterfaceButton() {} });
   DodgySquire(api, Rewards);
+  Presets.register({ persistAttribute() {}, onCanBankItem() {}, registerCustomInterface() {}, onInterfaceActionButton() {} });
 });
 
 function realPlayer(points = 0) {
@@ -209,4 +211,96 @@ test("Accept after the piece left its slot takes nothing and pays nothing", () =
   choose(player, 1);
   assert.equal(player.getInventory().getItems()[5].getId(), I.COINS);
   assert.equal(Rewards.getPoints(player), 0);
+});
+
+
+function loadedVoidPiece(player, id = I.VOID_KNIGHT_GLOVES) {
+  const preset = Presets.getGlobalPresetByName("Void Ranger");
+  assert.ok(preset, "the real built-in Void Ranger kit exists");
+  assert.equal(Presets.applyPreset(player, preset), true, "normal preset producer succeeds");
+  const equipment = player.getEquipment().getItems();
+  const slot = equipment.findIndex(item => item?.getId() === id);
+  assert.ok(slot >= 0, "the built-in kit equipped this Void piece");
+  const copy = equipment[slot];
+  assert.equal(copy.isPresetItem(), true, "actual producer metadata marks the free copy");
+  // Transfer the actual equipped object unchanged; native verification uses ordinary Remove.
+  player.getEquipment().setItem(slot, new Item(-1, 0));
+  player.getInventory().setItem(27, copy);
+  return copy;
+}
+
+function talkOffer(player) {
+  talk(player);
+  cont(player);
+  choose(player, 1);
+  cont(player);
+  cont(player);
+}
+
+test("real Void preset producer cannot turn free gloves into persistent points through Talk-to", () => {
+  const { player } = realPlayer(58);
+  const copy = loadedVoidPiece(player);
+  talkOffer(player);
+  // Drive only legitimate remaining offer/Accept steps if the old code offered the copy.
+  if (kind(current(player)) === "ItemStatementDialogue") {
+    cont(player);
+    cont(player);
+    if (kind(current(player)) === "OptionDialogue") choose(player, 1);
+  }
+  assert.equal(Rewards.getPoints(player), 58, "free preset copy must not pay permanent points");
+  assert.equal(player.getInventory().getItems()[27], copy, "copy and its metadata remain untouched");
+});
+
+test("item use rejects every refundable piece carried by the real Void Ranger preset", () => {
+  for (const [id, points] of [[I.VOID_KNIGHT_GLOVES,120],[I.VOID_RANGER_HELM,160],[I.ELITE_VOID_TOP,360],[I.ELITE_VOID_ROBE,360]]) {
+    const { player } = realPlayer(10);
+    const copy = loadedVoidPiece(player,id);
+    assert.equal(use(player,27).handled,true);
+    assert.equal(current(player).getText(),LINES.refuse);
+    assert.equal(Rewards.getPoints(player),10);
+    assert.equal(player.getInventory().getItems()[27],copy);
+    assert.equal(DodgySquire._test.refundFor(id),points);
+  }
+});
+
+test("Talk-to skips free bottom-right copies but refunds ordinary earned untradeable Void", () => {
+  const { player } = realPlayer(58);
+  const copy = loadedVoidPiece(player);
+  const earned = new Item(I.VOID_KNIGHT_GLOVES,1);
+  assert.equal(earned.getDefinition().isTradeable(),false,"earned Void is untradeable by definition");
+  earned.setMetaValue(Item.UNTRADEABLE_META,true);
+  player.getInventory().setItem(2,earned);
+  talkOffer(player);
+  assert.equal(current(player).getItemId(),I.VOID_KNIGHT_GLOVES);
+  cont(player);cont(player);choose(player,1);
+  assert.equal(Rewards.getPoints(player),178);
+  assert.equal(player.getInventory().getItems()[2].getId(),-1);
+  assert.equal(player.getInventory().getItems()[27],copy);
+});
+
+test("Accept rechecks a same-ID preset replacement after an earned offer", () => {
+  const { player } = realPlayer(58);
+  const copy = loadedVoidPiece(player);
+  player.getInventory().setItem(2,new Item(I.VOID_KNIGHT_GLOVES,1));
+  use(player,2);cont(player);
+  assert.equal(kind(current(player)),"OptionDialogue");
+  player.getInventory().setItem(27,new Item(-1,0));
+  player.getInventory().setItem(2,copy);
+  choose(player,1);
+  assert.equal(Rewards.getPoints(player),58);
+  assert.equal(player.getInventory().getItems()[2],copy);
+  assert.equal(player.getDialogueManager().isActive(),false);
+});
+
+test("Talk-to rechecks metadata before creating an offer after Show kit", () => {
+  const { player } = realPlayer(10);
+  const copy = loadedVoidPiece(player);
+  player.getInventory().setItem(27,new Item(I.VOID_KNIGHT_GLOVES,1));
+  talkOffer(player);
+  assert.equal(current(player).getText(),LINES.show);
+  player.getInventory().setItem(27,copy);
+  cont(player);
+  assert.equal(player.getDialogueManager().isActive(),false);
+  assert.equal(Rewards.getPoints(player),10);
+  assert.equal(player.getInventory().getItems()[27],copy);
 });

@@ -23314,7 +23314,10 @@
             "server/plugins/minigames/PestControl.plugin.js",
             "server/plugins/bots/behaviours/spawn/PlayerFactory.PlayerBots.js",
             "server/plugins/bots/behaviours/pvp/PvpAssignment.PlayerBots.js",
-            "server/plugins/bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots.js"
+            "server/plugins/bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots.js",
+            "server/plugins/minigames/pestcontrol/DodgySquire.PestControl.js",
+            "server/tests/pest-control-dodgy-squire.test.cjs",
+            "docs/pest-control.md"
           ],
           "devNotes": [
             "Main 4ef42c9ee: #1441 reward XP follows the world and player XP rates, and the interface shows the same XP.",
@@ -23323,7 +23326,8 @@
             "Likely remaining: package.json test:pest-control points at server/scripts/pest-control-smoke.ts, which is absent - restore it or extend a server/tests node:test file against the _test exports. The status array is already correct; the gameplay path is complete.",
             "Main 3b61a15a8 (6 November 2026): #2337 fix: recover stuck wilderness bots (#2241). Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4001 PvP bots: a rare bot wears F2P cosmetic armour.",
-            "2026-11-24, main 74609edfe: Repair plays pest_repair with live's refusal lines and +8 activity (https://github.com/RSPSApp/tsps/pull/5277); ravagers keep breaking gates/barricades when hit (https://github.com/RSPSApp/tsps/pull/6196); the Void seal's Rub hits nearby pests (https://github.com/RSPSApp/tsps/pull/5273); players return to their boat's jetty and the Squire talks (https://github.com/RSPSApp/tsps/pull/4868), with Leave teleporting two ticks after the op (https://github.com/RSPSApp/tsps/pull/5385); the score board shows wins per lander (https://github.com/RSPSApp/tsps/pull/5222); Combat Achievement tiers add 1-3 points a game (https://github.com/RSPSApp/tsps/pull/5665); an XP reward blocked by an XP gate spends no points (https://github.com/RSPSApp/tsps/pull/4778); a stale death mark no longer makes a later death safe (https://github.com/RSPSApp/tsps/pull/4796). All tasks stay done."
+            "2026-11-24, main 74609edfe: Repair plays pest_repair with live's refusal lines and +8 activity (https://github.com/RSPSApp/tsps/pull/5277); ravagers keep breaking gates/barricades when hit (https://github.com/RSPSApp/tsps/pull/6196); the Void seal's Rub hits nearby pests (https://github.com/RSPSApp/tsps/pull/5273); players return to their boat's jetty and the Squire talks (https://github.com/RSPSApp/tsps/pull/4868), with Leave teleporting two ticks after the op (https://github.com/RSPSApp/tsps/pull/5385); the score board shows wins per lander (https://github.com/RSPSApp/tsps/pull/5222); Combat Achievement tiers add 1-3 points a game (https://github.com/RSPSApp/tsps/pull/5665); an XP reward blocked by an XP gate spends no points (https://github.com/RSPSApp/tsps/pull/4778); a stale death mark no longer makes a later death safe (https://github.com/RSPSApp/tsps/pull/4796). All tasks stay done.",
+            "2026-12-11, issue #7742: Dodgy Squire refuses free preset-tagged Void during Talk-to selection and item-use offers, then rechecks the actual slot metadata at Accept, including a same-ID replacement. Ordinary earned untradeable Void, recorded dialogue, rates and the 4,000-point cap remain unchanged. The real Void Ranger preset producer and exchange regression is in server/tests/pest-control-dodgy-squire.test.cjs; public behaviour is documented in docs/pest-control.md. Existing task statuses are preserved; this is a persistent-point conversion guard, not new preset policy or a full Pest Control playthrough."
           ],
           "taskDetails": [
             {

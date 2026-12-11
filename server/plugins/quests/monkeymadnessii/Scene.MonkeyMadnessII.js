@@ -1,9 +1,10 @@
 const Encounter = require("./Encounter.MonkeyMadnessII");
 
-// Representative room centres from cache2757 map32_88 and the Wiki's ordered
-// chambers, approached from the gorilla room to the east. These are not claimed
-// to be a recording's exact NPC tiles. The canonical instance supplies clipping.
-const ROOMS = [[2098, 5677], [2075, 5677], [2075, 5650]];
+// Glough's tile in each chamber, approached from the gorilla room to the east.
+// Rooms one and three are where the recordings place him every time (he stands
+// still in room three); room two's is a representative centre, as he arrives in
+// different places there. The canonical instance supplies clipping.
+const ROOMS = [[2099, 5675], [2075, 5677], [2076, 5648]];
 const ENTRY = [2107, 5677];
 const RETURN = [2130, 5645, 0];
 const FIGHTING_ATTRIBUTE = "monkey-madness-ii:glough-fighting";

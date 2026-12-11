@@ -406,7 +406,16 @@ test('Glough first hallway permits actual Wind Strike damage and rune consumptio
   const costs = spell.itemsRequired(f.p).map(rune => ({ id: rune.getId(), amount: rune.getAmount() }));
   assert.ok(costs.length > 0);
   for (const rune of costs) f.p.getInventory().adds(rune.id, rune.amount * 10);
-  const hallway = f.scene.sourceTile(2109, 5677);
+  // A hallway tile east of the entry with a clear line to his recorded first-room tile.
+  const home = f.p.getLocation().clone();
+  const hallway = [[2109, 5677], [2109, 5676], [2108, 5676], [2108, 5677], [2110, 5676], [2110, 5677]]
+    .map(([x, y]) => f.scene.sourceTile(x, y)).find(at => {
+      if (core.RegionManager.blocked(at, f.scene)) return false;
+      f.p.moveTo(at); settle(f);
+      return core.RegionManager.canProjectileAttackTarget(f.p, f.boss);
+    });
+  assert.ok(hallway, 'the copied hallway has a tile with a line to him');
+  f.p.moveTo(home); settle(f);
   await input(f, { type: 'move', worldX: hallway.getX(), worldY: hallway.getY(), modifierFlags: 0, run: false });
   until(() => f.p.getLocation().equals(hallway), 12, 'ordinary walk reaches the hallway casting tile');
   assert.equal(f.boss.getHitpoints(), 575);
@@ -520,9 +529,9 @@ test('Glough actual phase-two ranged impact honors the bounded protected ceiling
     f.boss.getCombat().reset();
     const ranged = f.swings.slice(swings).filter(hit => hit.type === core.CombatType.RANGED);
     assert.ok(ranged.length > 0, 'actual phase-two provider rolled ranged');
-    assert.equal(ranged[0].damage, 42, 'raw42 is the disclosed inferred policy, not a claimed retail measurement');
-    assert.equal(f.received.slice(from).find(hit => hit.source === f.boss && hit.lost > 0).lost, 21,
-      'matching protection applies approximate half once, not full NPC immunity or double reduction');
+    assert.equal(ranged[0].damage, 44, 'the stamp rolls up to 44 (recorded: 43 unprotected, 22 protected)');
+    assert.equal(f.received.slice(from).find(hit => hit.source === f.boss && hit.lost > 0).lost, 22,
+      'matching protection halves it once, not full NPC immunity or double reduction');
     tick(8); f.p.setHitpoints(99);
     await prayer(f, 21, core.PrayerHandler.PROTECT_FROM_MAGIC);
     assert.equal(core.PrayerHandler.isActivated(f.p, core.PrayerHandler.PROTECT_FROM_MISSILES), false);
@@ -531,7 +540,7 @@ test('Glough actual phase-two ranged impact honors the bounded protected ceiling
     f.boss.getCombat().attack(f.p); // NPC resumes its normal provider/World combat.
     until(() => f.received.slice(wrongFrom).some(hit => hit.source === f.boss && hit.lost > 0), 18,
       'wrong-prayer ranged impact reaches owner health');
-    assert.equal(f.received.slice(wrongFrom).find(hit => hit.source === f.boss && hit.lost > 0).lost, 42);
+    assert.equal(f.received.slice(wrongFrom).find(hit => hit.source === f.boss && hit.lost > 0).lost, 44);
     f.boss.getCombat().reset();
   } finally { Math.random = oldRandom; }
 });
@@ -628,49 +637,131 @@ test('Glough owner death during the actual final delayed boss-death boundary ref
 });
 
 
-test('Glough real recoil health loss arms adjacent magic while zero-loss swings do not, and actual pull obeys the copied scene movement line', async t => {
+/** Records the animations both sides play, with the cycle, while `body` runs. */
+async function watchAnimations(f, body) {
+  const seen = [];
+  const wrap = (who, mob) => {
+    const original = mob.performAnimation;
+    mob.performAnimation = function(animation) {
+      seen.push({ who, id: animation?.getId?.(), delay: animation?.getDelay?.(), cycle: core.World.getProcessCycle() });
+      return original.apply(this, arguments);
+    };
+    return () => { mob.performAnimation = original; };
+  };
+  const undo = [wrap('boss', f.boss), wrap('player', f.p)];
+  try { await body(seen); } finally { undo.forEach(restore => restore()); }
+}
+function gap(f) {
+  const b = f.boss.getLocation(), s = f.boss.getSize(), p = f.p.getLocation();
+  return Math.max(0, b.getX() - p.getX(), p.getX() - (b.getX() + s - 1), b.getY() - p.getY(), p.getY() - (b.getY() + s - 1));
+}
+function bossHitAfter(f, from) {
+  return f.received.slice(from).find(hit => hit.source === f.boss);
+}
+
+test('Glough room-one melee lands a tick after his swing and knocks the player down; the stamp lands two ticks after it', async t => {
+  const f = actor(t); await beginFight(f);
+  f.playerDamage = 0; f.bossDamage = 10;
+  adjacent(f); f.p.getCombat().reset();
+  await watchAnimations(f, async seen => {
+    const from = f.received.length;
+    f.boss.getCombat().attack(f.p);
+    until(() => bossHitAfter(f, from), 12, 'room-one melee reaches the player');
+    const swing = seen.find(a => a.who === 'boss' && a.id === 4666);
+    assert.ok(swing, 'his melee animation (4666) plays');
+    assert.equal(bossHitAfter(f, from).cycle, swing.cycle + 1, 'the melee hit lands the tick after the swing');
+    assert.ok(seen.some(a => a.who === 'player' && a.id === 7210 && a.cycle === swing.cycle + 1), 'the player is knocked down (7210) as it lands');
+    assert.ok(!seen.some(a => a.who === 'boss' && [7183, 7176].includes(a.id)), 'room one is melee only');
+  });
+  f.boss.getCombat().reset(); f.bossDamage = 0; f.playerDamage = 25;
+  await reachSecond(f);
+  f.playerDamage = 0;
+  f.bossDamage = 10; f.boss.getCombat().reset(); tick(8);
+  standAtRange(f, 3); f.p.getCombat().reset();
+  await watchAnimations(f, async seen => {
+    const from = f.received.length;
+    f.boss.getCombat().attack(f.p);
+    until(() => bossHitAfter(f, from), 14, 'the room-two stamp reaches the player');
+    const stamp = seen.find(a => a.who === 'boss' && a.id === 7183);
+    assert.ok(stamp, 'away from him in room two he stamps (7183)');
+    assert.equal(bossHitAfter(f, from).cycle, stamp.cycle + 2, 'the stamp lands two ticks after it');
+    assert.ok(seen.some(a => a.who === 'player' && a.id === 7212 && a.cycle === stamp.cycle + 1),
+      'the rocks reach the player (7212) the tick after the stamp');
+  });
+  f.boss.getCombat().reset();
+});
+
+test('Glough final-room spell throws the player away after melee, pulls them in after ranged, and holds them until it lands', async t => {
   const f = actor(t); await beginFight(f); await reachFinal(f);
-  f.playerDamage = 0; f.bossDamage = 0;
-  f.p.getCombat().reset(); f.boss.getCombat().reset(); tick(8);
+  f.playerDamage = 0; f.bossDamage = 10;
+  f.p.getCombat().reset(); f.boss.getCombat().reset(); tick(10);
+  const oldRandom = Math.random;
+  try {
+    // The highest roll picks the spell from range: stamp 1, spell 2.
+    Math.random = () => 0.999999;
+    // The whip hits that brought him here were melee: the spell throws the player away.
+    standAtRange(f, 3); f.p.getCombat().reset();
+    await watchAnimations(f, async seen => {
+      const from = f.received.length, start = f.p.getLocation().clone();
+      f.boss.getCombat().attack(f.p);
+      until(() => seen.some(a => a.who === 'boss' && a.id === 7176), 12, 'he casts his spell (7176)');
+      const cast = seen.find(a => a.who === 'boss' && a.id === 7176).cycle;
+      assert.equal(require('../plugins/skills/agility/ObstacleRunner.Agility').isBusy(f.p), true, 'the player is held while it plays');
+      until(() => bossHitAfter(f, from), 10, 'the spell reaches the player');
+      assert.equal(bossHitAfter(f, from).cycle, cast + 5, 'the spell lands on the fifth tick');
+      // Recorded from 1 and 2 tiles away: landing 6 from him. Walls stop it short.
+      assert.ok(gap(f) > 3 && gap(f) <= 6, `thrown away from him, to at most 6 tiles (gap ${gap(f)})`);
+      assert.equal(core.RegionManager.canMovestart(start, f.p.getLocation(), 1, 1, f.scene), true, 'thrown along a clear line');
+      assert.ok(seen.some(a => a.who === 'player' && a.id === 7208 && a.cycle === cast), 'the player is lifted (7208)');
+      assert.ok(seen.some(a => a.who === 'player' && a.id === 785 && a.cycle === cast + 3), 'and lands (785) three ticks later');
+    });
+    f.boss.getCombat().reset(); tick(10);
+    // Seven hits that aren't melee (Wind Strikes, zero damage included) turn it into a pull.
+    f.p.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevels(core.Skill.MAGIC, 99, false);
+    const strike = core.CacheDefinitions.getSpellByName('Wind Strike');
+    for (const rune of CombatSpells.getCombatSpellByName('Wind Strike').itemsRequired(f.p)) {
+      f.p.getInventory().adds(rune.getId(), rune.getAmount() * 20);
+    }
+    // Meanwhile the lowest roll has him stamp, which doesn't hold the player.
+    f.bossDamage = 0; f.playerDamage = 1; Math.random = () => 0;
+    const castsFrom = f.bossReceived.length;
+    for (let tries = 0; tries < 30 && f.bossReceived.length - castsFrom < 7; tries++) {
+      if (gap(f) > 8) standAtRange(f, 3);
+      const before = f.bossReceived.length;
+      await input(f, { type: 'spell_on_npc', targetIndex: f.boss.getIndex(),
+        spellWidget: strike.widgetId, spellChild: -1, spellItemId: strike.itemId });
+      for (let i = 0; i < 10 && f.bossReceived.length === before; i++) tick();
+    }
+    assert.ok(f.bossReceived.length - castsFrom >= 7, 'seven ordinary Wind Strikes reach him');
+    f.playerDamage = 0; Math.random = () => 0.999999;
+    f.p.getCombat().reset(); f.boss.getCombat().reset(); tick(10);
+    f.bossDamage = 10; standAtRange(f, 3); f.p.getCombat().reset();
+    await watchAnimations(f, async seen => {
+      const from = f.received.length;
+      f.boss.getCombat().attack(f.p);
+      until(() => bossHitAfter(f, from), 16, 'the pulling spell reaches the player');
+      assert.ok(seen.some(a => a.who === 'boss' && a.id === 7176));
+      assert.equal(gap(f), 1, 'from 3 tiles away the pull brings the player beside him');
+      assert.equal(CombatRange.overlapsEntities(f.p, f.boss), false);
+    });
+    f.boss.getCombat().reset();
+  } finally { Math.random = oldRandom; }
+});
+
+test('Glough the right protection prayer halves his room-one melee', async t => {
+  const f = actor(t); await beginFight(f);
+  f.playerDamage = 0; f.bossDamage = undefined;
   const oldRandom = Math.random;
   try {
     Math.random = () => 0.999999;
-    standAtRange(f, 3); f.p.getCombat().reset();
-    const from = f.p.getLocation().clone(), swingStart = f.swings.length;
+    await prayer(f, 23, core.PrayerHandler.PROTECT_FROM_MELEE);
+    adjacent(f); f.p.getCombat().reset();
+    const from = f.received.length;
     f.boss.getCombat().attack(f.p);
-    until(() => !f.p.getLocation().equals(from), 18, 'ordinary final magic pulls owner to boss perimeter');
-    assert.equal(f.swings.slice(swingStart)[0].type, core.CombatType.MAGIC);
-    const landing = f.p.getLocation().clone();
-    assert.equal(CombatRange.overlapsEntities(f.p, f.boss), false);
-    assert.equal(core.RegionManager.canMovestart(from, landing, 1, 1, f.scene), true,
-      'actual selected pull has a full canonical walking line, not merely projectile LOS');
-    assert.equal((f.scene.getClip(landing) & 0x200100), 0);
-    f.boss.getCombat().reset(); tick(8); adjacent(f);
-    const zeroFrom = f.bossReceived.length, zeroSwings = f.swings.length;
-    f.boss.getCombat().attack(f.p);
-    until(() => f.swings.length > zeroSwings, 16, 'ordinary adjacent provider chooses after zero-health-loss magic');
-    assert.equal(f.swings[zeroSwings].type, core.CombatType.MELEE,
-      'zero-loss prior impacts cannot arm repeated adjacent magic');
-    assert.equal(f.bossReceived.slice(zeroFrom).some(hit => hit.lost > 0), false);
-    f.boss.getCombat().reset(); tick(8);
-    f.p.getInventory().adds(2550, 1);
-    await input(f, { type: 'inventory_action', widgetId: 3214, itemId: 2550,
-      slot: f.p.getInventory().getSlotForItemId(2550), option: 'Wear', optionIndex: 2 }, 4);
-    assert.equal(f.p.getEquipment().get(core.Equipment.RING_SLOT).getId(), 2550);
-    adjacent(f); f.p.getCombat().reset(); f.bossDamage = 10;
-    const recoilFrom = f.bossReceived.length;
-    f.boss.getCombat().attack(f.p);
-    until(() => f.bossReceived.slice(recoilFrom).some(hit => hit.reflected && hit.origin === 'recoil' && hit.lost > 0),
-      20, 'actual equipped recoil producer reaches boss health through direct HitDamage');
-    const recoil = f.bossReceived.slice(recoilFrom).find(hit => hit.origin === 'recoil' && hit.lost > 0);
-    assert.equal(recoil.lost, 2, 'ordinary ten damage produces actual ten-percent-plus-one recoil');
-    // Re-establish adjacency after the actual knockback, before the next six-
-    // tick attack. Thus the next magic cannot be explained by distance alone.
-    f.bossDamage = 0; f.p.getCombat().reset(); adjacent(f);
-    const armedSwings = f.swings.length;
-    assert.equal(CombatRange.overlapsEntities(f.p, f.boss), false);
-    until(() => f.swings.length > armedSwings, 16, 'real recoil HP loss arms the adjacent final magic choice');
-    assert.equal(f.swings[armedSwings].type, core.CombatType.MAGIC);
+    until(() => bossHitAfter(f, from)?.lost > 0, 14, 'his melee reaches the player through the prayer');
+    const melee = f.swings.filter(hit => hit.type === core.CombatType.MELEE).pop();
+    assert.equal(bossHitAfter(f, from).lost, Math.floor(melee.damage / 2), 'Protect from Melee halves his melee, it does not block it');
+    f.boss.getCombat().reset();
   } finally { Math.random = oldRandom; }
 });
 

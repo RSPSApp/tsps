@@ -15,6 +15,7 @@
     "spikePre": 46693,
     "spikePost": 46694,
     "spikeFollow": 46697,
+    "spikeHidden": 46698,
     "invisible": 29733
   },
   "lair": {

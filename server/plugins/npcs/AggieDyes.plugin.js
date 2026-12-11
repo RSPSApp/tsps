@@ -101,9 +101,31 @@ function handText(dye) {
 }
 
 /** Makes up to `amount` bottles: the ingredients and coins go, the dyes come into the slots they leave. */
+/** Slots free once `count` bottles' ingredients and coins are taken (a stack frees one only when emptied). */
+function roomAfter(player, dye, count) {
+  const inventory = player.getInventory();
+  const freed = (itemId, taken) => {
+    if (!core.ItemDefinition.forId(itemId)?.isStackable?.()) return taken;
+    return inventory.getAmount(itemId) === taken ? 1 : 0;
+  };
+  return inventory.getFreeSlots() + freed(dye.ingredientId, dye.amount * count) + freed(ids().coins, PRICE * count);
+}
+
+/** The most bottles (up to `amount`) that can be paid for and still fit in the inventory. */
+function makeable(player, dye, amount) {
+  let count = Math.min(amount, affordable(player, dye));
+  while (count > 0 && roomAfter(player, dye, count) < count) count--;
+  return count;
+}
+
 function make(player, dye, amount) {
-  const count = Math.min(amount, affordable(player, dye));
-  if (count <= 0) return 0;
+  if (affordable(player, dye) <= 0) return 0;
+  const count = makeable(player, dye, amount);
+  if (count <= 0) {
+    // Ours: no recording of a full pack; the engine's usual line, and nothing is taken.
+    player.sendMessage("You don't have enough inventory space.");
+    return 0;
+  }
   const inventory = player.getInventory();
   inventory.deleteNumber(dye.ingredientId, dye.amount * count);
   inventory.deleteNumber(ids().coins, PRICE * count);
@@ -202,5 +224,5 @@ module.exports = {
     api.onCustomEvent("npc-dialogue:line", onLine);
     api.onCustomEvent("npc-dialogue:action", onAction);
   },
-  _test: { DYES, MENU_TITLE, MENU_MODE, PRICE, NO_INGREDIENTS, WHICH_DYE_LINE, MET_AGGIE_ATTRIBUTE, handText, affordable },
+  _test: { makeable, DYES, MENU_TITLE, MENU_MODE, PRICE, NO_INGREDIENTS, WHICH_DYE_LINE, MET_AGGIE_ATTRIBUTE, handText, affordable },
 };

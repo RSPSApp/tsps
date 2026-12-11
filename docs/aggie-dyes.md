@@ -29,6 +29,9 @@ she uses a Make-All menu. Code: `server/plugins/npcs/AggieDyes.plugin.js`; tests
 - The Dyes menu lists only the dyes the player can pay for, and a missing 5 coins counts as missing
   ingredients (the recording had all three, or none).
 - Make-All makes every bottle at once with one box; every recorded pick was a single bottle.
+- Make-All makes only the bottles that fit: stacked woad leaves and coins free a slot only when
+  emptied. With no room for one, nothing is taken and the player is told "You don't have enough
+  inventory space." (no recording of a full pack).
 - Talk-to's menu opens a tick after the chatbox closes (live opens it on the continue's tick).
 - The Talk-to refusals are the transcript's boxes as statement boxes (not recorded).
 - Using an ingredient on Aggie is not handled: the only recordings (90, 549; rev 227, before the

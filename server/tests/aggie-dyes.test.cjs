@@ -292,3 +292,43 @@ test("Prince Ali Rescue's copy of the dye talk (same step ids) is answered the s
     });
   }
 });
+
+test("Make-All stops at the bottles that fit: stacked woad leaves and coins free no slot per bottle", async (t) => {
+  const { click, pick, inv, player } = setUp(t, { woad: 20, coins: 100 });
+  const logs = CacheDefinitions.getObjId("logs");
+  for (let n = 0; n < 25; n++) inv.add(new native.Item(logs, 1), false);
+  assert.equal(inv.getFreeSlots(), 1);
+  await click("Dyes");
+  pick(ids.blue, 28);
+  assert.equal(inv.getAmount(ids.blue), 1, "one free slot holds one bottle");
+  assert.equal(inv.getAmount(ids.woad), 18);
+  assert.equal(inv.getAmount(COINS), 95);
+  assert.equal(inv.getAmount(ids.blue) + inv.getAmount(ids.woad) / 2, 10, "nothing lost");
+  assert.ok(player);
+});
+
+test("with no room for even one bottle nothing is taken", async (t) => {
+  const { click, pick, inv, player } = setUp(t, { woad: 20, coins: 100 });
+  const logs = CacheDefinitions.getObjId("logs");
+  for (let n = 0; n < 26; n++) inv.add(new native.Item(logs, 1), false);
+  assert.equal(inv.getFreeSlots(), 0);
+  const messages = [];
+  t.mock.method(player, "sendMessage", (text) => { messages.push(text); });
+  await click("Dyes");
+  pick(ids.blue, 5);
+  assert.equal(inv.getAmount(ids.blue), 0);
+  assert.equal(inv.getAmount(ids.woad), 20);
+  assert.equal(inv.getAmount(COINS), 100);
+  assert.ok(messages.includes("You don't have enough inventory space."), JSON.stringify(messages));
+});
+
+test("a full pack can still make the bottle whose emptied stack frees its slot", async (t) => {
+  const { click, pick, inv } = setUp(t, { woad: 2, coins: 100 });
+  const logs = CacheDefinitions.getObjId("logs");
+  for (let n = 0; n < 26; n++) inv.add(new native.Item(logs, 1), false);
+  assert.equal(inv.getFreeSlots(), 0);
+  await click("Dyes");
+  pick(ids.blue, 1);
+  assert.equal(inv.getAmount(ids.blue), 1);
+  assert.equal(inv.getAmount(ids.woad), 0);
+});

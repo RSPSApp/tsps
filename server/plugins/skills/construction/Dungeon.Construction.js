@@ -2,7 +2,7 @@
 
 const {
   api, Animation, CountdownTask, GameObject, HitDamage, HitMask, Item, Location, Misc, PluginManager, Skill, ItemIdentifiers,
-  DialogueChainBuilder, RegionManager, StatementDialogue, TaskManager,
+  DialogueChainBuilder, RegionManager, StatementDialogue, TaskManager, World,
 } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
@@ -69,6 +69,11 @@ const OPEN_CHEST_TICKS = 9;
 const CHEST_SEQ = Ids.seq("human_lockedchest");
 const CHEST_SOUND = 2419;
 const CRY_SEQ = Ids.seq("emote_cry");
+// Players waiting on an empty chest's "The prize chest is empty." tick: live drops their clicks
+// on the chest meanwhile (rec 1001168 tick 296: a Search then gets no seq, synth or line).
+// A tick stamp, not a flag, so a cancelled countdown (teleport, logout) can't leave it set.
+const emptyPending = new WeakMap();
+const waitingOnEmpty = player => emptyPending.get(player) === World.getProcessCycle();
 
 /** house -> { monsters: Map(npc -> entry), dead: Set(furniture), openDoors: Map(key -> objects), challenge, trapped: Map(player -> tile) } */
 const states = new WeakMap();
@@ -93,6 +98,8 @@ function isGuest(house, player) {
 function refreshMonsters(house) {
   const state = stateOf(house);
   if (house.buildingMode) {
+    // An open chest is an extra object: shut it, so a removed room doesn't leave it standing.
+    for (const [key, entry] of state.openChests) closeChest(house, key, entry);
     for (const [npc, entry] of state.monsters) despawn(house, npc, entry);
     state.dead.clear();
     return;
@@ -371,6 +378,7 @@ function openChestAt(event) {
 function openChest(event) {
   const chest = isChest(event);
   if (!chest) return false;
+  if (waitingOnEmpty(event.player)) return true;
   const { house } = chest;
   const player = event.player;
   if (!isGuest(house, player)) return ownerOpens(house, player, () => showOpen(house, chest, event.location));
@@ -381,6 +389,7 @@ function openChest(event) {
 function searchChest(event) {
   const chest = openChestAt(event);
   if (!chest) return false;
+  if (waitingOnEmpty(event.player)) return true;
   const player = event.player;
   // Ours: the owner's Search on an open chest answers as the owner's Open does (no Search recorded).
   if (!isGuest(chest.house, player)) return ownerOpens(chest.house, player);
@@ -417,6 +426,7 @@ function takeTreasure(player, house, open) {
   player.performAnimation(new Animation(CHEST_SEQ));
   player.getPacketSender().sendSound(CHEST_SOUND, 0, 0);
   open();
+  if (coins <= 0) emptyPending.set(player, World.getProcessCycle() + 1);
   const name = player.getDisplayName();
   // The broadcast is the house's, so it still goes out when the looter logs out on the take tick.
   TaskManager.submit(new CountdownTask(coins > 0 ? house : player, 1, () => {

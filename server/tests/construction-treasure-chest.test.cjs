@@ -183,7 +183,12 @@ test("Open and Search on an empty chest: seq and sound, then the empty line and 
   assert.deepEqual(guest.sent, [{ seq: LOCKED_CHEST() }, { sound: 2419 }]);
   ticks(1);
   assert.deepEqual(guest.sent.slice(2), [{ message: "The prize chest is empty." }, { seq: CRY() }]);
-  ticks(5); // 8 ticks since the Open
+  // Rec 1001168 tick 296: a Search on the tick the empty line arrives is dropped.
+  click(guest, open);
+  assert.equal(guest.sent.length, 4, "no second seq or synth");
+  ticks(1);
+  assert.equal(guest.sent.length, 4, "no second empty line");
+  ticks(4); // 8 ticks since the Open
   assert.deepEqual(drawnAt(house, at), [OPEN_CRATE()]);
   ticks(1);
   assert.deepEqual(drawnAt(house, at), [chest.getId()], "the first open's 9 ticks still end it");
@@ -196,7 +201,7 @@ test("treasure the owner adds while the crate stands open comes out of a Search"
   const open = house.extraObjects.find((object) => object.getId() === C.getLocId("poh_treasure_oak_openchest"));
   assert.ok(open, "the oak chest's own open loc");
   house.save.treasure.coins = 1200;
-  ticks(1);
+  ticks(2); // past the empty line's tick, as the rec's Search at 293 after the Open at 291
   guest.sent.length = 0;
   click(guest, open);
   assert.equal(guest.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1200);
@@ -209,4 +214,14 @@ test("the lever's challenge mode lines name the treasure", (t) => {
   for (const who of [owner, guest]) assert.deepEqual(messages(who).slice(-2), ["Challenge mode is on.", "Treasure: Coins x 5,000"]);
   click(owner, lever, 2);
   for (const who of [owner, guest]) assert.deepEqual(messages(who).slice(-1), ["Challenge mode has ended."]);
+});
+
+test("a building-mode rebuild shuts an open chest, so a removed room leaves no open loc behind", (t) => {
+  const { owner, house, chest } = treasureRoom(t, "WOODEN_CRATE", 100);
+  click(owner, chest);
+  assert.ok(house.extraObjects.some((object) => object.getId() === OPEN_CRATE()));
+  house.buildingMode = true;
+  t.after(() => { house.buildingMode = false; });
+  Dungeon.refreshMonsters(house);
+  assert.ok(!house.extraObjects.some((object) => object.getId() === OPEN_CRATE()));
 });

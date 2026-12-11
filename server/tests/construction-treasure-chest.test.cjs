@@ -220,8 +220,11 @@ test("a building-mode rebuild shuts an open chest, so a removed room leaves no o
   const { owner, house, chest } = treasureRoom(t, "WOODEN_CRATE", 100);
   click(owner, chest);
   assert.ok(house.extraObjects.some((object) => object.getId() === OPEN_CRATE()));
+  const at = chest.getLocation();
   house.buildingMode = true;
   t.after(() => { house.buildingMode = false; });
-  Dungeon.refreshMonsters(house);
+  house.rebuild(owner.p, true);
   assert.ok(!house.extraObjects.some((object) => object.getId() === OPEN_CRATE()));
+  assert.deepEqual(drawnAt(house, at), [chest.getId()]);
+  assert.equal(core.RegionManager.blocked(at, house), true);
 });

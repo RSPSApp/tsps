@@ -1283,12 +1283,16 @@ function rollRespawnTicks(tree) {
     : tree.respawnTicks;
 }
 
-/** Fells the tree unless content keeps it standing ("woodcutting:deplete-tree", a league relic's endless trees); true when it fell. */
+/**
+ * Fells the tree unless content keeps it standing ("woodcutting:deplete-tree", a league relic's endless trees); true when it fell.
+ * Content that fells the tree its own way (a farming patch turning to its stump) sets `handled` and `felled`: the chop
+ * still ends with the tree-down sound, as live does for a farmed tree (rsprox local 1000118 tick 600, a willow patch).
+ */
 function depleteTree(player, treeObject, tree) {
   const respawnTicks = rollRespawnTicks(tree);
-  const event = { player, object: treeObject, respawnTicks, handled: false };
+  const event = { player, object: treeObject, respawnTicks, handled: false, felled: false };
   pluginApi.emitCustomEvent("woodcutting:deplete-tree", event);
-  if (event.handled) return false;
+  if (event.handled) return event.felled === true;
   const stump = new GameObject(
     resolveStumpId(treeObject.getId(), tree),
     treeObject.getLocation().clone(),

@@ -228,3 +228,10 @@ row for it, then a trigger only if bots should come on their own.
 **Change how bots log in** (names, accounts, where they appear): `Host.Bots.js` `deploy` and the plan row
 (`persistent`, a setup `generate`), never the script. **Restrict it per world**: `Bots:allowedActivities` (a trigger's bots
 count as their script's `activity`, e.g. `castle-wars`).
+
+## Arming a single script
+
+`script-arm` saves an automatic plan `script-<id>` with one row for each row of the trigger's own plan
+that runs the script (each Pest Control lander, each Last Man Standing mode; a row of 0 is left out).
+Places, counts and parameters come from those rows; your `params` apply to every row except the ones
+the rows set differently (the lander, the mode), and a given `count` applies to a script with one row.

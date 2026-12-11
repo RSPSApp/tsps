@@ -464,6 +464,21 @@ test("a single script armed is a saved automatic plan that takes its place from 
   assert.ok(!control("plans").some((plan) => plan.id === "script-roam"));
 });
 
+test("a single script armed copies every row of the trigger's plan that runs it (each lander, each mode)", () => {
+  setup();
+  Host.host.scripts = new Map([["lander", { params: { lander: { type: "string", default: "novice" }, radius: { type: "number", default: 6 } } }]]);
+  const control = (action, args = {}) => Control.actions[action](args);
+  const place = { x: 2660, y: 2640, z: 0 };
+  control("plan-save", { plan: { id: "pest-x", variables: { vet: { type: "number", default: 0, min: 0, max: 10 } }, rows: [
+    { script: "lander", count: 5, location: place, params: { lander: "novice" } },
+    { script: "lander", count: 7, location: place, params: { lander: "intermediate" } },
+    { script: "lander", count: "$vet", location: place, params: { lander: "veteran" } },
+  ], trigger: { id: "castle-wars-waiting", ask: true } } });
+  const armed = control("script-arm", { script: "lander", params: { radius: 3 }, count: 99 });
+  assert.deepEqual(armed.rows.map((row) => [row.params.lander, row.count, row.params.radius]), [["novice", 5, 3], ["intermediate", 7, 3]]);
+  control("script-disarm", { script: "lander" });
+});
+
 test("plan parameters: every row's script parameters next to the plan's own, with where each value comes from", () => {
   setup();
   Host.host.scripts = new Map([["skilling", { params: {} }], ["roam", { name: "Roam", params: { radius: { type: "number", default: 6, label: "Radius" }, run: { type: "boolean", default: false } } }]]);

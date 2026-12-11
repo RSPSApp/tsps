@@ -227,45 +227,55 @@ function run({ script, params = {}, count = 1, at, location, players: names, set
 const scriptPlanId = (script) => `script-${slug(script)}`.slice(0, 48);
 
 /**
- * The triggers a single script can be armed with: those of the plans that run it (with that plan's
- * row: its place, count and parameters, the variables' defaults filled in), then every other one.
+ * The triggers a single script can be armed with: those of the plans that run it (`rows`: every row
+ * of that plan that runs the script, with its place, count and parameters, the variables' defaults
+ * filled in; `row` is the first), then every other one.
  */
 function scriptTriggers(script) {
   const out = [];
   const seen = new Set();
   for (const plan of Plans.list()) {
     if (!plan.trigger || plan.auto) continue;
-    const index = plan.rows.findIndex((row) => row.script === script);
-    if (index < 0 || seen.has(plan.trigger.id)) continue;
-    let row = plan.rows[index];
+    const mine = plan.rows.filter((row) => row.script === script);
+    if (!mine.length || seen.has(plan.trigger.id)) continue;
+    let values = null;
     try {
-      row = Plans.substitute(row, Plans.resolveVariables(plan, {}));
+      values = Plans.resolveVariables(plan, {});
     } catch { /* the plan's own values are checked when it deploys */ }
+    const rows = mine.map((row) => (values ? Plans.substitute(row, values) : row));
     seen.add(plan.trigger.id);
-    out.push({ id: plan.trigger.id, plan: plan.id, ask: plan.trigger.ask === true, row });
+    out.push({ id: plan.trigger.id, plan: plan.id, ask: plan.trigger.ask === true, row: rows[0], rows });
   }
-  for (const trigger of Triggers.list()) if (!seen.has(trigger.id)) out.push({ id: trigger.id, plan: null, ask: false, row: null });
+  for (const trigger of Triggers.list()) if (!seen.has(trigger.id)) out.push({ id: trigger.id, plan: null, ask: false, row: null, rows: [] });
   return out;
 }
 
 /**
- * Arms a single script: a saved automatic plan (`script-<id>`) of one row with the trigger, armed.
- * { script, trigger, params, count, at, ask }: the trigger's own plan gives the row's place, count
- * and parameters unless given (`at` where none does).
+ * Arms a single script: a saved automatic plan (`script-<id>`) with the trigger, armed, with a row for
+ * each row of the trigger's own plan that runs the script (a row for each Pest Control lander or Last
+ * Man Standing mode, a row of 0 left out). { script, trigger, params, count, at, ask }: that plan gives
+ * the rows' places, counts and parameters unless given (`at` where none does); `params` apply to
+ * every row except the ones the rows set differently (the lander, the mode), and `count` to a script
+ * that has one row.
  */
 function armScript({ script, trigger, params = {}, count, at, ask } = {}) {
   if (!need().scripts().has(script)) fail(`No script '${script}'`);
   const choices = scriptTriggers(script);
   const chosen = trigger ? choices.find((entry) => entry.id === trigger) : choices[0];
   if (!chosen) fail(trigger ? `No trigger '${trigger}'` : `No trigger to arm ${script} with`);
-  const template = chosen.row ?? {};
-  const location = template.location ?? at;
-  if (!location) fail(`Arm ${script} from a place: ${chosen.id} has no plan of its own to take one from`);
-  const rows = [{
-    script, count: Number.isInteger(count) && count > 0 ? count : Math.max(1, Number(template.count) || 1),
-    params: { ...(template.params ?? {}), ...params }, location,
-    ...(template.prefix ? { prefix: template.prefix } : {}), ...(template.setup ? { setup: template.setup } : {}),
-  }];
+  const templates = chosen.rows.length ? chosen.rows.filter((row) => row.count !== 0) : [{}];
+  if (!templates.length) fail(`${chosen.id}'s plan has no ${script} players to fill: every row is 0`);
+  const differing = (key) => new Set(chosen.rows.map((row) => JSON.stringify(row.params?.[key] ?? null))).size > 1;
+  const rows = templates.map((template) => {
+    const location = template.location ?? at;
+    if (!location) fail(`Arm ${script} from a place: ${chosen.id} has no plan of its own to take one from`);
+    const own = Object.fromEntries(Object.entries(params).filter(([key]) => !differing(key)));
+    return {
+      script, count: Number.isInteger(count) && count > 0 && templates.length === 1 ? count : Math.max(1, Number(template.count) || 1),
+      params: { ...(template.params ?? {}), ...own }, location,
+      ...(template.prefix ? { prefix: template.prefix } : {}), ...(template.setup ? { setup: template.setup } : {}),
+    };
+  });
   const id = scriptPlanId(script);
   const ownAsk = askOf(ask) ?? chosen.ask;
   save({ id, name: `${script} (armed)`, description: `${script} armed with ${chosen.id}`, auto: true, trigger: { id: chosen.id, ask: ownAsk }, rows });

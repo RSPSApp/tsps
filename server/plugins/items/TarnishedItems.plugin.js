@@ -40,8 +40,11 @@ function rollOutcome(entry) {
   return entry.outcomes[entry.outcomes.length - 1];
 }
 
-/** Players with a polish under way: one at a time, as each takes a tick. */
-const polishing = new WeakSet();
+/**
+ * Each player's polish under way: one at a time, as each takes a tick. Busy means the task still
+ * runs, so a TaskManager.cancelTasks(player) that skips finishPolish leaves no stale mark.
+ */
+const polishing = new WeakMap();
 
 function meetsLevel(player) {
   return player.getSkillManager().getCurrentLevel(api.core.Skill.CRAFTING) >= CRAFTING_LEVEL;
@@ -55,14 +58,15 @@ function polish({ player, item, slot }) {
   const name = item?.getDefinition?.()?.getName?.();
   const entry = tableFor(name);
   if (!entry) return false;
-  if (player.getInventory().get(slot)?.getId() !== item.getId() || polishing.has(player)) return true;
+  if (player.getInventory().get(slot)?.getId() !== item.getId() || polishing.get(player)?.isRunning()) return true;
   if (!meetsLevel(player)) {
     player.sendMessage(LEVEL_TEXT);
     return true;
   }
-  polishing.add(player);
   const itemId = item.getId();
-  api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => finishPolish(player, entry, slot, itemId)));
+  const task = new api.core.CountdownTask(player, 1, () => finishPolish(player, entry, slot, itemId));
+  polishing.set(player, task);
+  api.core.TaskManager.submit(task);
   return true;
 }
 

@@ -191,11 +191,11 @@ test("an item moved or dropped during the tick is not polished", (t) => {
   f.inv.setItem(0, new core.Item(I.TARNISHED_SPEAR, 1));
   const before = crafting(f);
   polish(f, 0);
-  f.inv.setItem(0, null);
+  f.inv.setItem(0, new core.Item(-1, 0));
   f.inv.setItem(5, new core.Item(I.TARNISHED_SPEAR, 1));
   tick();
   assert.equal(f.inv.get(5)?.getId(), I.TARNISHED_SPEAR);
-  assert.equal(f.inv.get(0), null);
+  assert.equal(f.inv.get(0)?.getId(), -1);
   assert.equal(crafting(f), before);
   assert.deepEqual(f.log.messages, []);
 });
@@ -219,4 +219,17 @@ test("logging out during the tick leaves the item tarnished and gives no XP", (t
   tick();
   assert.equal(f.inv.get(0)?.getId(), I.TARNISHED_AMULET);
   assert.equal(crafting(f), before);
+});
+
+test("a polish cancelled with the player's tasks doesn't block the next one", (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(I.TARNISHED_LONGSWORD, 1));
+  rolls(t, 0, 0);
+  polish(f, 0);
+  core.TaskManager.cancelTasks(f.p);
+  tick();
+  assert.equal(f.inv.get(0)?.getId(), I.TARNISHED_LONGSWORD);
+  polish(f, 0);
+  tick();
+  assert.equal(f.inv.get(0)?.getId(), I.RUNE_LONGSWORD);
 });

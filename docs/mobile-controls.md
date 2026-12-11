@@ -31,3 +31,41 @@ the synthetic-mouse window.
 Menu cleanup preserves focus on that input so subsequent frames cannot dismiss the keyboard.
 The bridge initializes an unset chat-keyboard toggle to closed before the tap's script runs and
 clears it on explicit hide, so the first tap and taps after closing both open chat.
+
+## Phone layout
+
+These are ours: no capture of the official mobile client covers them. Each one changes only what
+the client computes after the cache's own layout, so the cache's interfaces and scripts are
+untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
+
+- **World map:** the server opens it on the standard floater, which is `toplevel_osm:floater`
+  (601:29) on the mobile gameframe, a pane between the chat buttons and the tab stones that the
+  chat and the side panel draw over. While the map is open its host (601:26) takes the whole
+  safe zone and the chat, minimap, tab stones and side panel step off screen
+  (`MobileWorldMapLayout.ts`). Closing the map lays everything out again.
+- **Main modal on narrow phones:** the bank and other 512-wide modals start 58px in and need a
+  layout 859 wide to clear the side panel. A phone narrower than that (an iPhone SE is 846) moves
+  the modal's host left into the column under the chat buttons while a modal is open
+  (`MobileMainModalFit.ts`).
+- **Hover after a tap:** a tap leaves the pointer where the finger was, so a tooltip stayed up
+  until the next tap. The pointer leaves four frames after the tap unless a menu is open or
+  something is being held or dragged (`InputManager.keepsTouchHover`).
+- **Choose Option menu:** on the mobile gameframe the entries are at least 13px apart (the
+  Minimenu spacing setting can still raise it), which makes a row 28px instead of 15.
+- **Interface scaling:** the setting's 175% minimum is meant for tablets. On a phone (shortest
+  edge up to 500 CSS px) an interface pixel is never drawn smaller than 0.6 CSS px, so the
+  setting cannot shrink the interface past the point where it can be tapped back
+  (`getMobileGameplayUiScale`). The dropdown still lists the smaller values; they all give that
+  size.
+- **Login screen:** touch reaches the Username and Password lines from the message above them
+  down to the Remember username row. The server list has 36px rows on the mobile client and
+  splits into pages when it has more worlds than fit, so its Refresh and Close buttons stay on
+  screen (`serverListLayout.ts`). A world name longer than the server button is cut with an
+  ellipsis, and a logo that would lose its top on a short phone is drawn smaller above the box.
+- **Notch and home indicator:** the login screen keeps the server and music buttons, the logo and
+  the server list inside the safe-area insets (`loginSafeInsets`). This matters most when the
+  page is opened from the home screen, where there is no browser bar and the canvas reaches every
+  edge. In game the cache's own safe zone already does this. A portrait iPhone draws the app
+  turned a quarter, so the insets are turned with it (`orientSafeAreaInsets`).
+- **iOS install hint:** a small toast at the foot of the login screen for 15 seconds, not shown
+  in game or when opened from the home screen. Its close button keeps it away for good.

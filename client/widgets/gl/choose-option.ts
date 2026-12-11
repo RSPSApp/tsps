@@ -115,6 +115,13 @@ export type ChooseOptionMenuLayout = { startEntry: number; spacing: number; scro
 const GAME_OPTION_MINIMENU_START_ENTRY = 13;
 const GAME_OPTION_MINIMENU_SPACING = 14;
 const MAX_MENU_SPACING_PX = 100;
+/**
+ * Ours: the least spacing on the mobile gameframe (toplevel_osm), where the menu is tapped. The
+ * stock 15px row is about 11 CSS px on a phone, so neighbouring entries could not be told apart
+ * under a finger; this makes the row 28px, about twice that. A larger setting still applies.
+ */
+export const MOBILE_MIN_MENU_SPACING_PX = 13;
+const MOBILE_GAMEFRAME_ROOT = 601;
 const DEFAULT_MENU_LAYOUT: ChooseOptionMenuLayout = { startEntry: 0, spacing: 0, scrollbar: false };
 let menuLayout: ChooseOptionMenuLayout = DEFAULT_MENU_LAYOUT;
 
@@ -126,7 +133,10 @@ export function readChooseOptionMenuLayout(client: any): ChooseOptionMenuLayout 
     };
     return {
         startEntry: Math.max(0, option(GAME_OPTION_MINIMENU_START_ENTRY)),
-        spacing: Math.max(0, Math.min(MAX_MENU_SPACING_PX, option(GAME_OPTION_MINIMENU_SPACING))),
+        spacing: Math.max(
+            client?.widgetManager?.rootInterface === MOBILE_GAMEFRAME_ROOT ? MOBILE_MIN_MENU_SPACING_PX : 0,
+            Math.min(MAX_MENU_SPACING_PX, option(GAME_OPTION_MINIMENU_SPACING)),
+        ),
         scrollbar: client?.minimenuScrollEnabled === true,
     };
 }

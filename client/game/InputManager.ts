@@ -267,6 +267,12 @@ export interface InputMouseHandler {
  * - keyArray[128]: Key states (1=pressed, 0=released)
  * - charQueue: Queue of typed characters
  */
+/**
+ * UI frames a tap keeps its pointer position after the finger lifts: long enough for the press,
+ * the release and a menu the tap opens to be handled where it landed.
+ */
+const TOUCH_HOVER_RELEASE_FRAMES = 4;
+
 export class InputManager {
     private static readonly SYNTHETIC_MOUSE_SUPPRESS_MS = 700;
 
@@ -488,6 +494,13 @@ export class InputManager {
     /** A stationary tap inside the real touchend event, where iOS permits keyboard focus. */
     onCanvasTouchTap?: (x: number, y: number) => void;
     /**
+     * True while something anchored at the pointer still needs it after a tap (an open menu
+     * closes when the pointer leaves it). Set by the client.
+     */
+    keepsTouchHover?: () => boolean;
+    /** UI frames until a lifted tap stops hovering where it landed; 0 when none is pending. */
+    private touchHoverReleaseAfterFrames = 0;
+    /**
      * True when the gesture starting here can open the soft keyboard. Its touch default is kept
      * so the browser delivers the compatibility click that Safari 27 requires for keyboard focus.
      */
@@ -622,6 +635,7 @@ export class InputManager {
         // Hold LEFT for one UI frame so onPointerDown/Up both fire (see onFrameEnd).
         this.clickMode2 = ClickMode.LEFT;
         this.touchTapReleaseAfterFrames = 1;
+        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
         this.mouseX = x;
         this.mouseY = y;
     }
@@ -1352,6 +1366,7 @@ export class InputManager {
         this.lastInputTimeMs = this.nowMs();
         this.lastTouchInputTimeMs = this.lastInputTimeMs;
         this.isTouch = true;
+        this.touchHoverReleaseAfterFrames = 0;
 
         const game = this.gameTouches(event);
 
@@ -1767,6 +1782,16 @@ export class InputManager {
             this.touchTapReleaseAfterFrames--;
             if (this.touchTapReleaseAfterFrames === 0 && this.clickMode2 === ClickMode.LEFT) {
                 this.clickMode2 = ClickMode.NONE;
+            }
+        }
+
+        // A finger that has lifted is not a resting cursor: without this the tapped button's
+        // mouse-over (its tooltip, its highlight) stayed until the next touch somewhere else.
+        if (this.touchHoverReleaseAfterFrames > 0 && --this.touchHoverReleaseAfterFrames === 0) {
+            const held = this.clickMode2 !== ClickMode.NONE || this.mouseWheelDown || this.touchWidgetDragging;
+            if (this.isTouch && !held && !this.keepsTouchHover?.()) {
+                this.mouseX = -1;
+                this.mouseY = -1;
             }
         }
 

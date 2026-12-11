@@ -2718,6 +2718,8 @@ export class OsrsClient {
                 this.mobileChatKeyboard.showFromGesture();
             };
         }
+        this.inputManager.keepsTouchHover = () =>
+            this.menuOpen || !!(this.renderer?.canvas as any)?.__ui?.menu?.open;
         this.inputManager.onCanvasTouchTap = (x, y) => {
             switch (keyboardTapAt(x, y)) {
                 case "button":

@@ -12,7 +12,7 @@ import { drawServerListOverlay } from "./serverListOverlay";
 import { drawWorldSelectGridOnly } from "../world/worldSelectGridDraw";
 import { drawWorldSelectHoverOnly } from "../world/worldSelectHover";
 import { drawTitleMuteButton } from "../controls";
-import { drawLogoToCtx, drawSprite, drawCenteredText } from "./drawUtils";
+import { drawLogoToCtx, drawSprite, drawCenteredText, ellipsis } from "./drawUtils";
 
 export function computeTitleStateHash(
     host: LoginRendererHost,
@@ -29,7 +29,7 @@ export function computeTitleStateHash(
             state.password.length
         }|${state.otp.length}|${state.currentLoginField}|${state.onMobile}|${
             state.virtualKeyboardVisible
-        }|${state.serverListOpen}|${state.hoveredServerIndex}|${state.serverSwitchConfirm?.name ?? ""}|${state.serverName}|${state.serverWorldFlags}|${host.probing}|${
+        }|${state.serverListOpen}|${state.hoveredServerIndex}|${state.serverListPage}|${state.serverSwitchConfirm?.name ?? ""}|${state.serverName}|${state.serverWorldFlags}|${host.probing}|${
             host.probed
         }|${host.serverList.map((s) => s.playerCount).join(",")}|${state.worldSelectOpen}|${
             state.worldSelectPage
@@ -173,7 +173,8 @@ export function drawTitle(host: LoginRendererHost, state: LoginState, gameState:
                             drawCenteredText(host,
                                 ctx,
                                 buttonFont,
-                                state.serverName,
+                                // A long world name ran over both ends of the button.
+                                ellipsis(host, state.serverName, buttonSprite.subWidth - 8, buttonFont),
                                 buttonPos.x + (buttonSprite.subWidth >> 1),
                                 buttonPos.y + 22,
                                 0xffffff,

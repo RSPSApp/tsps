@@ -251,6 +251,23 @@ export function getSafeAreaInsets(): SafeAreaInsets {
     return safeAreaInsetsCache;
 }
 
+/**
+ * The insets as the app sees them. A portrait iPhone draws the app turned a quarter clockwise
+ * (ios-safari-force-landscape-rotated), so the app's left edge is the top of the phone: the
+ * status bar and notch are on its left, the home indicator on its right.
+ */
+export function orientSafeAreaInsets(insets: SafeAreaInsets, rotated: boolean): SafeAreaInsets {
+    if (!rotated) return insets;
+    return { left: insets.top, top: insets.right, right: insets.bottom, bottom: insets.left };
+}
+
+/** Safe-area insets in the app's own orientation, in CSS pixels. */
+export function getAppSafeAreaInsets(): SafeAreaInsets {
+    if (typeof document === "undefined") return ZERO_SAFE_AREA_INSETS;
+    const rotated = !!document.querySelector?.(".ios-safari-force-landscape-rotated");
+    return orientSafeAreaInsets(getSafeAreaInsets(), rotated);
+}
+
 function clamp(value: number, min: number, max: number): number {
     if (value < min) return min;
     if (value > max) return max;

@@ -393,6 +393,10 @@ export const RENDER_CONSTANTS = {
     LOC_RELOAD_FLUSH_DELAY_MS: 25,
     MOBILE_GAMEPLAY_UI_SCALE: 1.25,
     MOBILE_GAMEPLAY_UI_PHONE_EDGE: 390,
+    /** Shortest CSS edge still treated as a phone by the interface-scaling floor below. */
+    MOBILE_GAMEPLAY_UI_PHONE_MAX_EDGE: 500,
+    /** Ours: the smallest an interface pixel is drawn on a phone, in CSS px (the default is ~0.78). */
+    MOBILE_GAMEPLAY_UI_PHONE_MIN_PIXEL: 0.6,
     /** Narrowest portrait mobile gameframe, in layout px (fits the 519px chatbox). */
     MOBILE_PORTRAIT_MIN_LAYOUT_WIDTH: 523,
     /** Shortest portrait mobile gameframe: chat (165) + main modal (334) + bottom HUD (~300). */

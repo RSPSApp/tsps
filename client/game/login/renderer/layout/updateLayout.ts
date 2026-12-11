@@ -1,7 +1,7 @@
 import { isMobileMode } from "../../../../common/utils/DeviceUtil";
 import { LOGIN_LAYOUT } from "../constants";
 import type { LoginRendererHost } from "../host";
-import { computeLayoutConfig, getMobileKeyboardFocusTransform } from "./config";
+import { computeLayoutConfig, getMobileKeyboardFocusTransform, readLoginSafeInsets } from "./config";
 
 export function updateLayout(
     host: LoginRendererHost,
@@ -84,12 +84,13 @@ export function updateLayout(
         // Mode on: with viewports taller than a 1080p screen's, keeping the same share of a
         // large monitor rather than filling it. On mobile, bias upward so the titlebox
         // stays readable (full-scene fit alone leaves the 360px panel too small on short phones).
+        const safe = (host.safeInsets = readLoginSafeInsets(layoutWidth, layoutHeight));
         const padX = 8;
-        const padTop = 8;
+        const padTop = 8 + safe.top;
         // Desktop draws the server/mute controls inside the scene (y 463, as the classic
         // client does), so they need no reserve. Mobile can clip the scene and keeps them
         // pinned above the bottom edge instead.
-        const padBottom = isMobileMode ? host.BOTTOM_CONTROLS_RESERVE : padTop;
+        const padBottom = isMobileMode ? host.BOTTOM_CONTROLS_RESERVE + safe.bottom : padTop;
         const availableW = Math.max(1, layoutWidth - padX * 2);
         const availableH = Math.max(1, layoutHeight - padTop - padBottom);
         const stretch = host.loginStretch();

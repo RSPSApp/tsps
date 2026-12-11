@@ -260,9 +260,17 @@ export function getMobileGameplayUiScale(host: WebGLOsrsRendererHost,
         // lowered to 175% (Easter 2026 update). The layout above is the 400% baseline, so a
         // smaller percentage spreads the same interface over more layout pixels.
         const scalingPercent = getOsrsInterfaceScalingPercent(true);
-        return defaultScale *
+        const scaled = defaultScale *
             (OSRS_INTERFACE_SCALING_DEFAULT_MOBILE_PERCENT /
                 Math.max(OSRS_INTERFACE_SCALING_MIN_MOBILE_PERCENT, scalingPercent));
+        // Ours: the 175% minimum is for tablets. On a phone it spread the interface over a
+        // 2382x1150 layout, with the whole side panel about 60 CSS px wide and nothing left to
+        // tap the setting back with. A phone never draws an interface pixel smaller than this.
+        if (shortestCssEdge > RENDER_CONSTANTS.MOBILE_GAMEPLAY_UI_PHONE_MAX_EDGE) return scaled;
+        return Math.min(
+            scaled,
+            Math.max(defaultScale, 1 / RENDER_CONSTANTS.MOBILE_GAMEPLAY_UI_PHONE_MIN_PIXEL),
+        );
     
 }
 

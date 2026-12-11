@@ -138,6 +138,18 @@ async function main(): Promise<void> {
         assert.equal(Math.round(tabletWidth * atSmall) > Math.round(tabletWidth * atDefault), true,
             "lowering the mobile scale makes the interface smaller, not larger");
         assert.ok(tabletHeight * atDefault >= 503, "the default tablet layout keeps the 503px height");
+        // A phone keeps the interface tappable: 175% may shrink it, but not below 0.6 CSS px
+        // per interface pixel; a tablet still gets the whole range.
+        Object.assign((globalThis as any).window, { innerWidth: 844, innerHeight: 390 });
+        const phoneSmall = getMobileGameplayUiScale({} as never, 808, 390, 808, 390);
+        setMobileInterfaceScalingPercent(400);
+        const phoneDefault = getMobileGameplayUiScale({} as never, 808, 390, 808, 390);
+        assert.ok(phoneSmall > phoneDefault, "a phone can still make the interface smaller than the default");
+        assert.ok(1 / phoneSmall >= 0.6 - 1e-9, `a phone never draws an interface pixel below 0.6 CSS px (${1 / phoneSmall})`);
+        setMobileInterfaceScalingPercent(175);
+        const tabletSmall = getMobileGameplayUiScale(
+            {} as never, tabletWidth, tabletHeight, tabletWidth, tabletHeight);
+        assert.equal(tabletSmall, atSmall, "the phone floor leaves a tablet's 175% alone");
         setMobileInterfaceScalingPercent(400);
     } finally {
         if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);

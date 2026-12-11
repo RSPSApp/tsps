@@ -63,6 +63,11 @@ function refundFor(itemId) {
   return refundTable().get(itemId) ?? 0;
 }
 
+/** Free preset copies never pay persistent points; earned untradeable Void still does. */
+function eligible(item) {
+  return item != null && !item.isPresetItem() && refundFor(item.getId()) > 0;
+}
+
 /** What he pays now: the piece's refund, cut down to what still fits under the points limit. */
 function offerFor(player, itemId) {
   const room = Math.max(0, Rewards.MAX_COMMENDATIONS - Rewards.getPoints(player));
@@ -96,8 +101,8 @@ function close(player) {
 function lastEligible(player) {
   const items = player.getInventory().getItems();
   for (let slot = items.length - 1; slot >= 0; slot--) {
-    const itemId = items[slot]?.getId?.() ?? -1;
-    if (refundFor(itemId) > 0) return { slot, itemId };
+    const item = items[slot];
+    if (eligible(item)) return { slot, itemId: item.getId() };
   }
   return null;
 }
@@ -105,7 +110,8 @@ function lastEligible(player) {
 /** Accept: the piece must still be in its slot; it goes and the offered points are added. */
 function accept(player, npcId, slot, itemId, points) {
   const inventory = player.getInventory();
-  if (inventory.getItems()[slot]?.getId?.() !== itemId) return close(player);
+  const item = inventory.getItems()[slot];
+  if (item?.getId() !== itemId || !eligible(item)) return close(player);
   inventory.deleteAtSlot(slot, 1);
   Rewards.setPoints(player, Rewards.getPoints(player) + points, { sendVarp: false });
   start(player, squireSays(0, npcId, LINES.deal, "chathap1"));
@@ -113,6 +119,8 @@ function accept(player, npcId, slot, itemId, points) {
 
 /** The offer box, then "<item>: Exchange for N points?" with Accept and Decline. */
 function offer(player, npcId, slot, itemId) {
+  const item = player.getInventory().getItems()[slot];
+  if (item?.getId() !== itemId || !eligible(item)) return close(player);
   const { ActionDialogue, ItemStatementDialogue, OptionDialogue } = core;
   const name = itemName(itemId);
   const points = offerFor(player, itemId);
@@ -158,7 +166,8 @@ function useOnSquire(event) {
   const { player, npcId, itemId, slot } = event;
   if (npcId !== core.NpcIdentifiers.DODGY_SQUIRE) return;
   event.handled = true;
-  if (refundFor(itemId) <= 0) return start(player, squireSays(0, npcId, LINES.refuse, "chatcon1"));
+  const item = player.getInventory().getItems()[slot];
+  if (item?.getId() !== itemId || !eligible(item)) return start(player, squireSays(0, npcId, LINES.refuse, "chatcon1"));
   offer(player, npcId, slot, itemId);
 }
 

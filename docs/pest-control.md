@@ -106,6 +106,12 @@ outpost bank, buys Void Knight equipment back for Commendation points.
   my usual rate.", and the offer is only what still fits. Ours: that line's chathead and the
   player's "No, I don't." keep the default chathead (neither is recorded).
 
+Free PvP preset copies are excluded from both Talk-to selection and item-use offers.
+Accept checks the actual inventory slot again, including its preset metadata, so replacing
+an offered earned piece with a same-ID free copy cannot pay permanent points. Ordinary
+earned untradeable Void remains refundable at the existing rates; only the existing preset
+marker is barred. See [issue #7742](https://github.com/RSPSApp/tsps/issues/7742).
+
 ## Score board
 
 The outpost's Score board (`pest_scores`, loc 27780, "View") shows how many games the player

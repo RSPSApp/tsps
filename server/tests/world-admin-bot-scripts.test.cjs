@@ -35,6 +35,17 @@ function fake() {
     "plan-delete": (event) => { state.plans = state.plans.filter((plan) => plan.id !== event.id); return { removed: event.id }; },
     "plan-deploy": (event) => ({ plan: event.id, bots: ["p1", "p2"], players: [], problems: [] }),
     "plan-stop": (event) => ({ plan: event.id, removed: ["p1", "p2"] }),
+    triggers: () => [{ id: "crowd-waits", name: "A player waits", description: "", question: "Bots?" }],
+    "plan-arm": (event) => {
+      const plan = state.plans.find((entry) => entry.id === event.id);
+      plan.armed = { variables: event.variables ?? {}, ask: event.ask === true };
+      return plan;
+    },
+    "plan-disarm": (event) => {
+      const plan = state.plans.find((entry) => entry.id === event.id);
+      plan.armed = null;
+      return { ...plan, removed: [] };
+    },
   };
   const api = {
     emitCustomEvent(name, event) {
@@ -198,8 +209,14 @@ test("overview, run on bots or players, plans saved, previewed, run on players a
   await assert.rejects(request(api, "POST", "/api/bot-scripts/run", { script: "nope", target: "bots" }), { status: 404 });
   await assert.rejects(request(api, "POST", "/api/bot-scripts/run", { script: "roam", target: "bots", count: 999 }), { status: 400 });
 
-  const saved = (await request(api, "POST", "/api/bot-scripts/plan/save", { id: "mine", name: "Mine", variables: { n: { type: "number", default: 2 } }, rows: [{ script: "roam", count: "$n", params: { radius: 4 } }] })).body;
+  const saved = (await request(api, "POST", "/api/bot-scripts/plan/save", { id: "mine", name: "Mine", variables: { n: { type: "number", default: 2 } }, trigger: { id: "crowd-waits", ask: true }, rows: [{ script: "roam", count: "$n", params: { radius: 4 } }] })).body;
   assert.ok(saved.plans.some((p) => p.id === "mine"));
+  assert.deepEqual(saved.triggers.map((t) => t.id), ["crowd-waits"]);
+  assert.deepEqual(state.plans.find((p) => p.id === "mine").trigger, { id: "crowd-waits", ask: true }, "the editor's trigger is saved with the plan");
+  const armed = (await request(api, "POST", "/api/bot-scripts/plan/arm", { id: "mine", variables: { n: 4 }, ask: true })).body;
+  assert.deepEqual(armed.plans.find((p) => p.id === "mine").armed, { variables: { n: 4 }, ask: true });
+  const disarmed = (await request(api, "POST", "/api/bot-scripts/plan/disarm", { id: "mine" })).body;
+  assert.equal(disarmed.plans.find((p) => p.id === "mine").armed, null);
   assert.deepEqual(state.plans.find((p) => p.id === "mine").variables, { n: { type: "number", default: 2 } });
   const preview = (await request(api, "POST", "/api/bot-scripts/plan/preview", { id: "mine", target: "players", players: ["Ann"] })).body;
   assert.equal(preview.players, 1);

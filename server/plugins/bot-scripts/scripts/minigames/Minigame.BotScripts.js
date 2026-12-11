@@ -25,8 +25,8 @@
 //
 // or "stop" (the script ends), or nothing (wait). Players and NPCs in an order are SDK handles.
 // A script may also give the PvP engine its own say: `defensive(ctx, request)` (no teleport out of
-// an arena), `adjustKit(ctx, kit)` (the crater's gear), and the world a `fill` rule (when to log
-// bots in for the game: Fill.BotScripts).
+// an arena), `adjustKit(ctx, kit)` (the crater's gear). When bots log in for a game is never the
+// script's business: that is a plan's trigger (deploy/: Triggers.BotScripts, triggers/).
 
 const { pvpTurn, pvpRuntime } = require("../pvp/PvpFight.BotScripts");
 const { pvpStateFor, releasePvpState } = require("../pvp/PvpRuntime.BotScripts");
@@ -195,10 +195,10 @@ function assignForcedKit(state, { kitId, tier = null, profileId = null, band = n
 /**
  * A minigame's bot script. `play(ctx, nowMs)` is the game's own decision (see the top of this file);
  * `params` its parameters (a team, a role, a tier); `prepare` and `enter` the host's hooks (a kit
- * before the first turn); `defensive`, `adjustKit` the PvP engine's; `fill` when the world logs bots
- * in for it, `activity` the game's id in the world's bot settings.
+ * before the first turn); `defensive`, `adjustKit` the PvP engine's;
+ * `activity` the game's id in the world's bot settings (BotScripts:allowedActivities).
  */
-function defineMinigameScript({ id, name, description, params = {}, prepare, enter, setup, play, defensive, adjustKit, fill, activity, onStart: start }) {
+function defineMinigameScript({ id, name, description, params = {}, prepare, enter, setup, play, defensive, adjustKit, activity, onStart: start }) {
   const hook = (ctx) => {
     const pvp = ctx.minigame.state.pvp;
     if (!pvp) return;
@@ -206,8 +206,8 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
     if (adjustKit) pvp.adjustKit = (kit) => adjustKit(ctx, kit);
   };
   return {
-    id, name, description, params, setup, prepare, enter, fill,
-    fillActivity: activity ?? id,
+    id, name, description, params, setup, prepare, enter,
+    activity: activity ?? id,
     group: "minigames",
     style: "tick",
     pvpEngine: true,

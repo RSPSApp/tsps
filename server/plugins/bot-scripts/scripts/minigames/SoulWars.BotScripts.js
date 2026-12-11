@@ -11,8 +11,9 @@
 //   obelisk, `capture` stands in the first place its team does not hold (the holder varbits),
 //   `attack` goes for the enemy avatar once its strength (the HUD's text) is low, else captures;
 // - its game over (back in the lobby), it ends, or queues again with `again`.
-// Its fill rule (world config SoulWars:seedBots, off by default) logs bots in at the lobby while a
-// real player waits for more. The account it is given has the demonstration done (its varbit).
+// When bots log in for a game is a plan's business, never this script's: the soul-wars plan and its
+// trigger (soul-wars-waiting, deploy/triggers/Minigames.Triggers.BotScripts). The same script runs on your own player.
+// It takes no team: the game balances the teams by combat level for everyone. The account it is given has the demonstration done (its varbit).
 
 const M = require("./Minigame.BotScripts");
 
@@ -223,29 +224,7 @@ function play(ctx, nowMs) {
   return lobby(ctx, here, nowMs);
 }
 
-function minPlayers(f) {
-  const configured = Number(f.config("SoulWars:minPlayers", MIN_PLAYERS)) || MIN_PLAYERS;
-  return Math.max(MIN_PLAYERS_FLOOR, Math.min(MIN_PLAYERS, configured));
-}
 
-/**
- * While a real player waits in the waiting area, bots log in at the lobby (one a tick) until the
- * game has enough waiting or on their way; with no real player waiting, those not in a game leave.
- */
-const fill = {
-  every: 1,
-  run(f) {
-    if (f.config("SoulWars:seedBots", false) !== true) return;
-    const waiting = f.playersIn(WAITING, 0);
-    const mine = f.bots().filter((bot) => !bot.instanced);
-    if (!waiting.some((player) => !player.bot)) {
-      for (const bot of mine) f.remove(bot.name);
-      return;
-    }
-    const coming = mine.filter((bot) => !bot.at || !M.inBox(bot.at, WAITING, 0)).length;
-    if (waiting.length + coming < minPlayers(f)) f.deploy({ at: ARRIVE, params: {}, prefix: "SWBot" });
-  },
-};
 
 const TIERS = ["novice", "intermediate", "veteran"];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -283,7 +262,6 @@ const soulWars = M.defineMinigameScript({
     return { handled: false, status: "running" };
   },
   play,
-  fill,
 });
 
-module.exports = { soulWars, WAITING, ARRIVE, _test: { play, fill, minPlayers, roleOf } };
+module.exports = { soulWars, WAITING, ARRIVE, MIN_PLAYERS, MIN_PLAYERS_FLOOR, _test: { play, roleOf } };

@@ -8,8 +8,9 @@
 //   client shows changes when its shield drops) else its squad's, goes out through the fort's
 //   gates (doors on its walk), kills spinners and pests on the way and hits the portal once open;
 // - its game over (back at the outpost), it ends, or boards again with `again`.
-// Its fill rule (world config PestControl:seedBots, on by default) logs bots in aboard a lander a real
-// player waits on (on its deck, which is in its queue), up to a full lander.
+// `lander` is the lander (its team for the game) it boards.
+// When bots log in for a game is a plan's business, never this script's: the pest-control plan and its
+// trigger (pest-control-landers, deploy/triggers/Minigames.Triggers.BotScripts). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
 
@@ -39,7 +40,6 @@ const DEFENDER_LEASH = 8;
 const PORTAL_SIGHT = 12;
 const DECIDE_MS = 1200;
 const BOARD_EVERY_MS = 3000;
-const FULL_LANDER = 25;
 
 function hash(text) {
   let value = 0;
@@ -156,27 +156,6 @@ function play(ctx, nowMs) {
   return outpost(ctx, here, nowMs);
 }
 
-/**
- * While a real player waits on a lander, bots log in aboard it (one a tick), up to a
- * full lander; with no real player on it, those not in a game leave.
- */
-const fill = {
-  every: 1,
-  run(f) {
-    if (f.config("PestControl:seedBots", true) === false) return;
-    const bots = f.bots();
-    for (const [key, lander] of Object.entries(LANDERS)) {
-      const aboard = f.playersIn(lander.lander, 0);
-      const mine = bots.filter((bot) => bot.params.lander === key && !bot.instanced);
-      if (!aboard.some((player) => !player.bot)) {
-        for (const bot of mine) f.remove(bot.name);
-        continue;
-      }
-      const coming = mine.filter((bot) => !bot.at || !M.inBox(bot.at, lander.lander, 0)).length;
-      if (aboard.length + coming < FULL_LANDER) f.deploy({ at: lander.deck, params: { lander: key }, prefix: "PCBot" });
-    }
-  },
-};
 
 const pestControl = M.defineMinigameScript({
   id: "pest_control",
@@ -195,7 +174,6 @@ const pestControl = M.defineMinigameScript({
     M.assignTierKit(state, { tier: lander.tier, band: lander.band, excludeF2p: true });
   },
   play,
-  fill,
 });
 
-module.exports = { pestControl, LANDERS, PORTALS, _test: { play, fill, choosePortal, roleOf } };
+module.exports = { pestControl, LANDERS, PORTALS, _test: { play, choosePortal, roleOf } };

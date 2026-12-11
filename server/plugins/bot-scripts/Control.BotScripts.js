@@ -27,6 +27,10 @@
 //                                                  are values for the plan's declared variables (defaults otherwise)
 //   play-many   players, script, params            one script on several online players (bots or real)
 //   plan-stop   id                                 log a plan's bots out
+//   triggers                                       the triggers a plan can name (Triggers.BotScripts)
+//   plan-arm    id, variables?, ask?               arm a plan: its trigger logs its bots in when it fires;
+//                                                  ask: ask the waiting player first
+//   plan-disarm id                                 disarm a plan: its trigger's bots log out
 //
 // A takeover: a run started on a bot from outside its script (the MCP's execute_code and
 // run_script) holds the script while it runs and resumes it when the run ends,
@@ -35,7 +39,9 @@
 const Host = require("./Host.BotScripts");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
 const { applySetup, planSetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
-const Plans = require("./Plans.BotScripts");
+const Plans = require("./deploy/Plans.BotScripts");
+const Triggers = require("./deploy/Triggers.BotScripts");
+const Prompt = require("./deploy/Prompt.BotScripts");
 const { registerBotsWindow } = require("./interface/BotsWindow.BotScripts");
 const { listRoutines } = require("./scripts/skilling/Routine.BotScripts");
 
@@ -189,8 +195,17 @@ const actions = {
   plans: () => Plans.list(),
   "plan-save": ({ plan }) => Plans.save(plan, known()),
   "plan-delete": ({ id }) => {
-    if (Plans.list().find((plan) => plan.id === String(id).toLowerCase())?.deployed) stopPlan({ id });
+    const plan = Plans.list().find((entry) => entry.id === String(id).toLowerCase());
+    if (plan?.deployed) stopPlan({ id });
+    if (plan) Triggers.stop(plan.id, { entries: Host.entryList, removeBot: (name) => Host.remove(name) });
     return Plans.remove(id);
+  },
+  triggers: () => Triggers.list(),
+  "plan-arm": ({ id, variables, ask }) => Plans.arm(id, { variables: Plans.coerceVariables(Plans.get(id), variables ?? {}), ask: ask === undefined ? undefined : ask === true || ask === "yes" }),
+  "plan-disarm": ({ id }) => {
+    const plan = Plans.disarm(id);
+    const removed = Triggers.stop(plan.id, { entries: Host.entryList, removeBot: (name) => Host.remove(name) });
+    return { ...plan, removed };
   },
   // The rows of a plan as players run them (one named player per bot), for plan-deploy/-preview `rows`.
   "plan-players": ({ id, players, variables }) => Plans.onPlayers(id, players, Plans.coerceVariables(Plans.get(id), variables ?? {})),
@@ -267,14 +282,33 @@ function stopPlan({ id }) {
   return Plans.stop(id, { removeBot: (name) => Host.remove(name), unplay: (name) => unplay(name) });
 }
 
-/** Once the world is up: deployed plans' kept rows stay full (Plans.startKeeper). */
+/** Once the world is up: deployed plans' kept rows stay full (Plans.startKeeper), armed plans' triggers run. */
 function startKeeper() {
   const { worldServer } = require("../player-sdk/Server.PlayerSdk");
-  return Plans.startKeeper(worldServer(), { deployBots: deploy, removeBot: (name) => Host.remove(name) });
+  const S = worldServer();
+  const stopKeeper = Plans.startKeeper(S, { deployBots: deploy, removeBot: (name) => Host.remove(name) });
+  const stopTriggers = S.every(1, () => Triggers.tick(triggerDeps(S)));
+  return () => {
+    stopKeeper?.();
+    stopTriggers?.();
+  };
 }
 
-/** The scripts there are, for checking a plan before it is saved. */
-const known = () => ({ scripts: new Set(Host.scripts().keys()) });
+/** What a trigger may do: log bots in and out through the host, and ask a real player (Prompt). */
+function triggerDeps(S) {
+  return {
+    S,
+    armed: () => Plans.armedPlans(),
+    entries: () => Host.entryList(),
+    deployBots: (args) => deploy(args),
+    removeBot: (name) => Host.remove(name),
+    ask: (name, question, answers) => Prompt.ask(name, question, answers),
+    activityOf: (script) => Host.scripts().get(script)?.activity ?? "developer",
+  };
+}
+
+/** The scripts and triggers there are, for checking a plan before it is saved. */
+const known = () => ({ scripts: new Set(Host.scripts().keys()), triggers: new Set(Triggers.list().map((trigger) => trigger.id)) });
 
 function answer(event) {
   const action = actions[event.action];
@@ -328,7 +362,7 @@ function command({ player, parts = [] }) {
         }
       // falls through without a window (tests)
       case "help":
-        say(player, "::bot <script> [count] [name value ...] | recruit [kit <id>] | nex [count] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan deploy|stop <id>");
+        say(player, "::bot <script> [count] [name value ...] | recruit [kit <id>] | nex [count] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan deploy|stop|arm|disarm <id>");
         break;
       case "list": {
         const bots = list();
@@ -343,7 +377,7 @@ function command({ player, parts = [] }) {
         say(player, `Removed ${botName(rest[0])}`);
         break;
       case "plans":
-        say(player, Plans.list().map((plan) => `${plan.id}${plan.variables ? ` [${Object.keys(plan.variables).join(" ")}]` : ""}${plan.deployed ? " (deployed)" : ""}`).join(", ") || "No plans");
+        say(player, Plans.list().map((plan) => `${plan.id}${plan.variables ? ` [${Object.keys(plan.variables).join(" ")}]` : ""}${plan.deployed ? " (deployed)" : ""}${plan.armed ? " (armed)" : ""}`).join(", ") || "No plans");
         break;
       case "plan": {
         const [op = "", id, ...words] = rest;
@@ -355,10 +389,19 @@ function command({ player, parts = [] }) {
         } else if (op === "stop") {
           const result = stopPlan({ id });
           say(player, `Plan ${result.plan} stopped: ${result.removed.length} bots logged out`);
+        } else if (op === "arm") {
+          // ::bot plan arm <id> [ask|noask] [variable value ...]
+          const askWord = /^(ask|noask)$/i.test(words[0] ?? "") ? words.shift().toLowerCase() : null;
+          const variables = parseCommandParams(words.join(" "));
+          const plan = actions["plan-arm"]({ id, variables, ask: askWord === null ? undefined : askWord === "ask" });
+          say(player, `Plan ${plan.name} armed${plan.armed.ask ? ", asking first" : ""}: its bots come when its trigger (${plan.trigger.id}) fires`);
+        } else if (op === "disarm") {
+          const plan = actions["plan-disarm"]({ id });
+          say(player, `Plan ${plan.name} disarmed: ${plan.removed.length} bots logged out`);
         } else if (op === "delete") {
           say(player, `Deleted plan ${actions["plan-delete"]({ id }).removed}`);
         } else {
-          say(player, "::bot plan deploy <id> [variable value ...] | stop <id> | delete <id>; ::bot plans; build plans in ::bots");
+          say(player, "::bot plan deploy <id> [variable value ...] | arm <id> [ask|noask] [variable value ...] | disarm <id> | stop <id> | delete <id>; ::bot plans; build plans in ::bots");
         }
         break;
       }
@@ -444,4 +487,4 @@ function registerControl(pluginApi) {
   api.registerCommand("bot", command, api.core.PlayerRights.ADMINISTRATOR, "BotScripts: log in and control bots that run bot scripts");
 }
 
-module.exports = { registerControl, startKeeper, answer, actions, parseCommandParams, describe };
+module.exports = { registerControl, startKeeper, answer, actions, parseCommandParams, describe, triggerDeps };

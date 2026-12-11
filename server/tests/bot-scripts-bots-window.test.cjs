@@ -106,6 +106,16 @@ function fakeControl() {
       case "plan-stop": plans[0].deployed = null; return { removed: ["a", "b"] };
       case "plan-save": plans.push({ ...args.plan, source: "saved", deployed: null }); return args.plan;
       case "plan-delete": return {};
+      case "plan-arm": {
+        const plan = plans.find((entry) => entry.id === args.id);
+        plan.armed = { variables: args.variables ?? {}, ask: args.ask === true };
+        return plan;
+      }
+      case "plan-disarm": {
+        const plan = plans.find((entry) => entry.id === args.id);
+        plan.armed = null;
+        return { ...plan, removed: ["t1"] };
+      }
       default: throw new Error(`unexpected ${action}`);
     }
   };
@@ -242,6 +252,31 @@ test("Plans tab: run a plan on yourself or on named players instead of new bots"
   ui.clickButton({ player, ...click(K.BUTTON_LABEL[L.TAB.PLANS][0][0]) });
   assert.deepEqual(calls.filter(([action]) => action === "plan-deploy").at(-1)[1].players, ["Ann", "Bob"]);
   assert.match(text(player, K.STATUS), /2 players/);
+});
+
+test("Plans tab: arm a plan with a trigger (asking first or not), then disarm it", () => {
+  const { control, calls, plans } = fakeControl();
+  plans[0] = { ...plans[0], variables: { bots: { type: "number", label: "Bots", default: 4 } }, trigger: { id: "oaks-wait", ask: true }, armed: null };
+  const ui = makeHandlers(ctxOf(control));
+  const player = fakePlayer();
+  ui.open(player, L.TAB.PLANS);
+  ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
+  assert.equal(text(player, K.FIELD_LABEL[0]), "Trigger");
+  assert.match(text(player, K.FIELD_VALUE[0]), /Off/);
+  assert.equal(text(player, K.FIELD_LABEL[1]), "Ask first");
+  assert.equal(text(player, K.FIELD_VALUE[1]), "Yes", "the plan's trigger asks first by default");
+  ui.clickField({ player, ...click(K.FIELD_BAND[1]) }); // Ask first: No
+  assert.equal(text(player, K.FIELD_VALUE[1]), "No");
+  ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Arm
+  assert.deepEqual(calls.filter(([action]) => action === "plan-arm").at(-1)[1], { id: "oaks", variables: {}, ask: false });
+  assert.match(text(player, K.FIELD_VALUE[0]), /^Armed/);
+  assert.equal(text(player, K.ROW_DETAIL[0]), "armed");
+  ui.clickField({ player, ...click(K.FIELD_BAND[1]) }); // Ask first again: re-armed asking
+  assert.equal(calls.filter(([action]) => action === "plan-arm").at(-1)[1].ask, true);
+  ui.clickField({ player, ...click(K.FIELD_BAND[0]) }); // Disarm
+  assert.ok(calls.some(([action]) => action === "plan-disarm"));
+  assert.match(text(player, K.STATUS), /disarmed: 1 bots logged out/);
+  assert.match(text(player, K.FIELD_VALUE[0]), /Off/);
 });
 
 test("Me tab (Auto-skill): jobs by skill with levels, tick one, start skilling on yourself, stop", () => {

@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/minigame-bot-scripts.test.cjs
-// The five minigame bot scripts (plugins/bot-scripts/scripts/minigames): their fill rules, the
+// The five minigame bot scripts (plugins/bot-scripts/scripts/minigames), their plans' triggers, the
 // Castle Wars route data, and the rule that the minigames themselves know nothing about bots.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -20,60 +20,156 @@ const { ROUTES, stepFloor, stepTiles } = require(DIR + "data/CastleWarsRoutes.Bo
 const inside = (tile, [x0, y0, x1, y1], z) =>
   tile.x >= x0 && tile.x <= x1 && tile.y >= y0 && tile.y <= y1 && (z == null || (tile.z ?? 0) === z);
 
-/** A fill service over a fixed list of players ({ x, y, z, bot }) and bots ({ name, params, at, instanced }). */
-function fakeFill({ players = [], bots = [], config = {} } = {}) {
-  const f = {
-    deployed: [], removed: [],
-    config: (key, fallback) => (key in config ? config[key] : fallback),
-    playersIn: (box, z) => players.filter((player) => inside(player, box, z)),
-    realPlayersIn: (box, z) => f.playersIn(box, z).filter((player) => !player.bot),
-    bots: () => bots,
-    deploy: (request) => f.deployed.push(request),
-    remove: (name) => f.removed.push(name),
-  };
-  return f;
-}
+const Plans = require("../plugins/bot-scripts/deploy/Plans.BotScripts");
+const Triggers = require("../plugins/bot-scripts/deploy/Triggers.BotScripts");
 
 const centre = ([x0, y0, x1, y1], z = 0) => ({ x: (x0 + x1) >> 1, y: (y0 + y1) >> 1, z });
 
-test("every fill rule deploys while a real player waits, removes its idle bots when none does, and obeys its switch", () => {
-  const cases = [
-    { name: "lms", fill: LMS._test.fill, at: centre(LMS.MODES.casual.waiting, LMS.MODES.casual.plane), switch: "LastManStanding:seedBots", on: true, params: { mode: "casual" } },
-    { name: "bh", fill: BH._test.fill, at: centre(BH.ARENA), switch: "BountyHunter:seedBots", on: true, params: {} },
-    { name: "sw", fill: SW._test.fill, at: centre(SW.WAITING), switch: "SoulWars:seedBots", on: false, params: {} },
-    { name: "pc", fill: PC._test.fill, at: centre(PC.LANDERS.novice.lander), switch: "PestControl:seedBots", on: true, params: { lander: "novice" } },
-    { name: "cw", fill: CW._test.fill, at: centre(CW.TEAMS.saradomin.waiting), switch: "CastleWars:seedBots", on: false, params: {} },
-  ];
-  for (const c of cases) {
-    const enabled = { [c.switch]: true };
-    const real = { ...c.at, bot: false };
+/**
+ * The trigger of a default plan over a fixed world: players ({ name, x, y, z, bot }), the bots the
+ * trigger logged in so far (entries), what it deployed, removed and asked.
+ */
+function world({ planId, players = [], ask = false, variables = null, answer = null }) {
+  const plan = Plans.DEFAULTS.find((entry) => entry.id === planId);
+  const values = Plans.resolveVariables(plan, variables ?? plan.armed?.variables ?? {});
+  const rows = plan.rows.map((row) => Plans.substitute(row, values));
+  const w = { players, entries: [], deployed: [], removed: [], asked: [], pending: new Map(), busy: new Set() };
+  const byName = (name) => w.players.find((player) => player.name === name) ?? null;
+  const S = {
+    realPlayers: () => w.players.filter((player) => !player.bot),
+    allPlayers: () => w.players,
+    location: (player) => ({ x: player.x, y: player.y, z: player.z ?? 0 }),
+    name: (player) => player.name,
+    isBot: (player) => !!player.bot,
+    player: (name) => byName(name),
+    online: (player) => !!player,
+    instance: () => null,
+    config: () => undefined,
+    log: () => {},
+  };
+  w.deps = {
+    S,
+    armed: () => [{ plan, rows, arming: { variables: values, ask } }],
+    entries: () => w.entries,
+    deployBots: (args) => {
+      const name = `${args.prefix}${w.deployed.length + 1}`;
+      w.deployed.push(args);
+      w.entries.push({ username: name, source: args.source, player: { getAttribute: () => args.params } });
+      return { spawned: [name] };
+    },
+    removeBot: (name) => {
+      w.removed.push(name);
+      w.entries = w.entries.filter((entry) => entry.username !== name);
+    },
+    ask: (name, question, answers) => {
+      if (w.busy.has(name)) return false;
+      w.asked.push({ name, question });
+      w.pending.set(name, answers);
+      if (answer) answers.find((option) => option.label === answer)?.then();
+      return true;
+    },
+    activityOf: (script) => `activity:${script}`,
+  };
+  w.tick = () => Triggers.tick(w.deps);
+  w.answer = (name, label) => w.pending.get(name).find((option) => option.label === label).then();
+  return w;
+}
 
-    let f = fakeFill({ players: [real], config: enabled });
-    c.fill.run(f);
-    assert.equal(f.deployed.length, 1, `${c.name}: one bot a tick while a real player waits`);
-    assert.equal(f.removed.length, 0);
+const WAITING_SPOTS = {
+  "castle-wars": centre(CW.TEAMS.saradomin.waiting),
+  "soul-wars": centre(SW.WAITING),
+  "pest-control": centre(PC.LANDERS.novice.lander),
+  "last-man-standing": centre(LMS.MODES.casual.waiting, LMS.MODES.casual.plane),
+  "bounty-hunter": centre(BH.ARENA),
+};
 
-    const idle = { name: `${c.name}-1`, params: c.params, at: { x: 0, y: 0, z: 0 }, instanced: false };
-    f = fakeFill({ players: [], bots: [idle], config: enabled });
-    c.fill.run(f);
-    assert.deepEqual(f.removed, [idle.name], `${c.name}: idle bots leave with no real player`);
-    assert.equal(f.deployed.length, 0);
-
-    f = fakeFill({ players: [real], config: { [c.switch]: false } });
-    c.fill.run(f);
-    assert.equal(f.deployed.length + f.removed.length, 0, `${c.name}: switched off does nothing`);
-
-    f = fakeFill({ players: [real] });
-    c.fill.run(f);
-    assert.equal(f.deployed.length > 0, c.on, `${c.name}: default of ${c.switch} is ${c.on}`);
+test("every minigame plan's trigger logs a bot in while a real player waits, and its idle bots out when none does", () => {
+  for (const [planId, spot] of Object.entries(WAITING_SPOTS)) {
+    Triggers.reset();
+    const w = world({ planId, players: [{ name: "Real", ...spot, bot: false }] });
+    w.tick();
+    assert.equal(w.deployed.length, 1, `${planId}: one bot a tick while a real player waits`);
+    assert.equal(w.deployed[0].source, `trigger:${planId}`);
+    assert.match(w.deployed[0].activity, /^activity:/, `${planId}: the world's bot settings know the deploy by its script`);
+    assert.equal(w.removed.length, 0);
+    w.players.length = 0;
+    w.tick();
+    assert.deepEqual(w.removed, [`${w.deployed[0].prefix}1`], `${planId}: its bots leave with no real player`);
   }
 });
 
-test("a bot does not count as a real player for any fill rule", () => {
-  const bot = { ...centre(PC.LANDERS.novice.lander), bot: true };
-  const f = fakeFill({ players: [bot] });
-  PC._test.fill.run(f);
-  assert.equal(f.deployed.length, 0);
+test("a trigger fills from the plan's rows: script, params, place and team", () => {
+  Triggers.reset();
+  const w = world({ planId: "castle-wars", players: [{ name: "Real", ...WAITING_SPOTS["castle-wars"], bot: false }], variables: { team: "zamorak", bots: 4 } });
+  for (let i = 0; i < 6; i++) w.tick();
+  assert.equal(w.deployed.length, 3, "fills the waiting rooms up to the row's count (the real player counts)");
+  for (const args of w.deployed) {
+    assert.equal(args.script, "castle_wars");
+    assert.equal(args.params.team, "zamorak", "the plan's team variable reaches the script's team param");
+    assert.ok(args.params.role, "the trigger adds a role mix over the row's params");
+    assert.deepEqual(args.location, { x: 2440, y: 3089, z: 0 });
+  }
+  Triggers.reset();
+  const pc = world({ planId: "pest-control", players: [{ name: "Real", ...centre(PC.LANDERS.veteran.lander), bot: false }] });
+  pc.tick();
+  assert.equal(pc.deployed[0].params.lander, "veteran", "the lander a real player waits on is the one filled");
+  Triggers.reset();
+  const none = world({ planId: "pest-control", players: [{ name: "Real", ...centre(PC.LANDERS.veteran.lander), bot: false }], variables: { veteran: 0 } });
+  none.tick();
+  assert.equal(none.deployed.length, 0, "a row of 0 leaves its lander alone");
+});
+
+test("a plan that asks first logs no bot in until a waiting player says yes, and asks once a wait", () => {
+  Triggers.reset();
+  const real = { name: "Real", ...WAITING_SPOTS["castle-wars"], bot: false };
+  const w = world({ planId: "castle-wars", players: [real], ask: true });
+  w.tick();
+  w.tick();
+  assert.equal(w.asked.length, 1, "asked once, not every tick");
+  assert.match(w.asked[0].question, /Castle Wars/);
+  assert.equal(w.deployed.length, 0, "nothing logs in before the answer");
+  w.answer("Real", Triggers.YES);
+  w.tick();
+  assert.equal(w.deployed.length, 1, "yes: bots log in");
+
+  Triggers.reset();
+  const no = world({ planId: "castle-wars", players: [{ ...real }], ask: true, answer: Triggers.NO });
+  for (let i = 0; i < 3; i++) no.tick();
+  assert.equal(no.deployed.length, 0, "no: players only");
+  assert.equal(no.asked.length, 1);
+  no.players.length = 0;
+  no.tick();
+  no.players.push({ ...real });
+  no.tick();
+  assert.equal(no.asked.length, 2, "a new wait asks again");
+
+  Triggers.reset();
+  const busy = world({ planId: "castle-wars", players: [{ ...real }], ask: true });
+  busy.busy.add("Real");
+  busy.tick();
+  assert.equal(busy.asked.length, 0, "a player with something open is not interrupted");
+  busy.busy.clear();
+  busy.tick();
+  assert.equal(busy.asked.length, 1, "asked once their screen is free");
+});
+
+test("a bot does not count as a real player for any trigger, and is never asked", () => {
+  for (const [planId, spot] of Object.entries(WAITING_SPOTS)) {
+    Triggers.reset();
+    const w = world({ planId, players: [{ name: "Bot", ...spot, bot: true }], ask: true });
+    w.tick();
+    assert.equal(w.deployed.length + w.asked.length, 0, planId);
+  }
+});
+
+test("no minigame script carries trigger logic: when bots come is a plan's business", () => {
+  for (const script of [LMS.lastManStanding, BH.bountyHunter, SW.soulWars, PC.pestControl, CW.castleWars]) {
+    assert.equal(script.fill, undefined, `${script.id} has no fill rule`);
+    assert.equal(script.trigger, undefined, `${script.id} has no trigger`);
+  }
+  for (const plan of Plans.DEFAULTS.filter((entry) => entry.trigger)) {
+    assert.ok(Triggers.triggerById(plan.trigger.id), `${plan.id}: trigger ${plan.trigger.id} exists`);
+  }
 });
 
 test("Castle Wars routes lead to the right flag stands", () => {
@@ -119,4 +215,31 @@ test("plugins freed of bot checks stay free of them", () => {
   const files = ["plugins/interface/RunAutoEnable.plugin.js"];
   const offenders = files.filter((file) => /isPlayerBot/.test(fs.readFileSync(path.join(SERVER, file), "utf8")));
   assert.deepEqual(offenders, []);
+});
+
+test("the host's prompt asks with the game's chatbox options, and never over something open", () => {
+  const Host = require("../plugins/bot-scripts/Host.BotScripts");
+  const Prompt = require("../plugins/bot-scripts/deploy/Prompt.BotScripts");
+  const saved = Host.host.api;
+  const shown = [];
+  let blocking = false;
+  const player = { hasBlockingInterface: () => blocking, busy: () => false };
+  Host.host.api = {
+    core: { World: { getPlayerByName: (name) => (name === "Real" ? player : null) }, MultiChatboxPrompt: { getPending: () => null } },
+    sendMultiChatboxPrompt: (target, title, ...pairs) => (shown.push({ target, title, pairs }), true),
+  };
+  try {
+    let answer = null;
+    assert.equal(Prompt.ask("Real", "Bots?", [{ label: Triggers.YES, then: () => (answer = "yes") }, { label: Triggers.NO, then: () => (answer = "no") }]), true);
+    assert.equal(shown[0].title, "Bots?");
+    assert.deepEqual(shown[0].pairs.filter((value) => typeof value === "string"), [Triggers.YES, Triggers.NO]);
+    shown[0].pairs[1]();
+    assert.equal(answer, "yes");
+    blocking = true;
+    assert.equal(Prompt.ask("Real", "Bots?", [{ label: "A", then() {} }, { label: "B", then() {} }]), false, "a dialogue or interface open: asked later");
+    assert.equal(Prompt.ask("Gone", "Bots?", [{ label: "A", then() {} }, { label: "B", then() {} }]), false);
+    assert.equal(shown.length, 1);
+  } finally {
+    Host.host.api = saved;
+  }
 });

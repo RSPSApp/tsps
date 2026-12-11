@@ -49,7 +49,12 @@ Restart the server after every change to a script file or to `plugins/player-sdk
    `hold_bot` / `release_bot` pause and resume. Many online players: `run_script_on_players`.
 6. Plans: `bot_plan { op: "save", plan }` (1-12 rows, `$variables`), `bot_plan { op: "preview", id,
    location, variables }` to see what it would log in, then `deploy`; `stop` logs the plan's bots out;
-   `list_bot_plans` shows what is deployed.
+   `list_bot_plans` shows what is deployed and armed.
+   When bots should come on their own (a real player waiting for a game), give the plan a
+   `trigger: { id, ask? }` (`bot_plan { op: "triggers" }` lists them) and `bot_plan { op: "arm", id,
+   variables, ask }`; `disarm` stops it. Trigger logic lives in the plan and `plugins/bot-scripts/deploy/triggers/`,
+   **never in the script** (it must run the same on an existing player) and **never in a content
+   plugin** (no deployment logic outside `plugins/bot-scripts`). Reference: [bot-deployment.md](../../../server/docs/agents/bot-deployment.md).
 7. Clean up: `remove_bot`, `bot_plan stop`, `logout`, and stop your server.
 
 ## Tell the person how to watch

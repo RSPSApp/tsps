@@ -13,17 +13,27 @@
 // a deploy gives each variable its default or the value the deployer sets (::bots, the panel, the
 // agent MCP's bot_plan, the `variables` of plan-deploy). A script row without a location logs its bots in where the plan is deployed
 // (the admin's tile in game). Plans come from three places, later ones winning on the same id:
-// the defaults here, plugins (the `bot-scripts:plan` event, `{ plan }`, from their register()),
+// the shipped plans (deploy/data/plans.json), bot-scripts' own code (the `bot-scripts:plan` event, `{ plan }`: the Living World's),
 // and the saved file (data/saves/bot-plans.json, written by plan-save and plan-delete;
 // it also lists the default and plugin plans an admin deleted).
 //
 // Deploying a plan remembers the bots it logged in: plan-stop logs those out. Everyone reaches plans through `bot-scripts:control`: plans, plan-save, plan-delete,
-// plan-deploy, plan-stop. The "BotScripts:population" world config can name plans to
+// plan-deploy, plan-stop, plan-arm, plan-disarm. The "BotScripts:population" world config can name plans to
 // deploy at startup.
+//
+// Deploy now, or arm. A plan may name a trigger, `trigger: { id, ask?, question? }` (Triggers.BotScripts,
+// triggers/): armed (plan-arm, with its variables and whether to ask first), nothing logs in until
+// the trigger sees what it waits for, such as a real player alone in the Castle Wars waiting room,
+// and its bots leave again when no one is left. `ask: true` asks that player first ("Fill the game
+// up with bots? Yes / No"). Arming is saved with the plans and outlives a restart; a plan's `armed`
+// ({ variables? }) arms it until an admin disarms it. Nothing armed, nothing happens.
+//
+// Trigger logic lives here, in plans and their triggers, never in a bot script and never in a content
+// plugin: the same script then runs on new bots, on a plan run now and on existing players.
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { choiceKey } = require("../player-sdk/Script.PlayerSdk");
+const { choiceKey } = require("../../player-sdk/Script.PlayerSdk");
 
 const MAX_ROWS = 12;
 const MAX_SAVED = 50;
@@ -41,76 +51,20 @@ const KEEP_EVERY_TICKS = 8;
 const EMPTY_REGION_MS = 60_000;
 const maxCount = (row) => (row.near ? MAX_NEAR_COUNT : MAX_COUNT);
 
-const DEFAULTS = Object.freeze([
-  {
-    id: "varrock-oaks",
-    name: "Varrock oak cutters",
-    description: "Five woodcutters on the oaks west of Varrock.",
-    rows: [{ script: "skilling", count: 5, params: { routine: "oak_trees" }, location: { x: 3164, y: 3416, z: 0 } }],
-  },
-  {
-    id: "wilderness-pvp",
-    name: "Wilderness PvP",
-    description: "PKers kept in each Wilderness hotspot (scripts/pvp/data/hotspots.json), and 16 roaming around every player elsewhere in the Wilderness.",
-    rows: [
-      { script: "pvp_fighter", count: 5, params: { hotspot: "edge_low" }, location: { x: 3073, y: 3531, z: 0 }, keep: true, prefix: "Pker" },
-      { script: "pvp_fighter", count: 5, params: { hotspot: "edge_mid" }, location: { x: 3090, y: 3531, z: 0 }, keep: true, prefix: "Pker" },
-      { script: "pvp_fighter", count: 5, params: { hotspot: "edge_mains" }, location: { x: 3108, y: 3531, z: 0 }, keep: true, prefix: "Pker" },
-      { script: "pvp_fighter", count: 10, params: { hotspot: "varrock_ditch" }, location: { x: 3245, y: 3533, z: 0 }, keep: true, prefix: "Pker" },
-      { script: "pvp_fighter", count: 845, params: { hotspot: "roaming" }, near: NEAR_WILDERNESS_PLAYERS, perRegion: 16, prefix: "Pker" },
-    ],
-  },
-  // Minigames that need a crowd: the bots queue at the lobby like players and the game puts them in a
-  // team or lander. (The scripts' own fill rules also top these up while a real player waits; a plan
-  // is the way to start a game on demand.) The count is a variable.
-  {
-    id: "castle-wars",
-    name: "Castle Wars game",
-    description: "Bots join through the Guthix portal, which balances the teams, so an even count fills both sides. 5 a team starts a game.",
-    variables: { bots: { type: "number", label: "Bots", default: 10, min: 2, max: 60 } },
-    rows: [{ script: "castle_wars", count: "$bots", params: { team: "guthix" }, location: { x: 2440, y: 3089, z: 0 }, prefix: "CWBot" }],
-  },
-  {
-    id: "soul-wars",
-    name: "Soul Wars game",
-    description: "Bots wait in the Soul Wars lobby until a game has enough players (20).",
-    variables: { bots: { type: "number", label: "Bots", default: 20, min: 2, max: 60 } },
-    rows: [{ script: "soul_wars", count: "$bots", location: { x: 2206, y: 2858, z: 0 }, prefix: "SWBot" }],
-  },
-  {
-    id: "pest-control",
-    name: "Pest Control game",
-    description: "Bots log in aboard each lander (on its deck, so in its queue), as many as asked a lander. A full lander (25) leaves at once; 5 start the countdown.",
-    variables: {
-      novice: { type: "number", label: "Novice lander bots", default: 25, min: 0, max: 25 },
-      intermediate: { type: "number", label: "Intermediate lander bots", default: 0, min: 0, max: 25 },
-      veteran: { type: "number", label: "Veteran lander bots", default: 0, min: 0, max: 25 },
-    },
-    // The landers' decks (PestControl.plugin.js BOATS waitingLocation).
-    rows: [
-      { script: "pest_control", count: "$novice", params: { lander: "novice" }, location: { x: 2661, y: 2639, z: 0 }, prefix: "PCBot" },
-      { script: "pest_control", count: "$intermediate", params: { lander: "intermediate" }, location: { x: 2640, y: 2644, z: 0 }, prefix: "PCBot" },
-      { script: "pest_control", count: "$veteran", params: { lander: "veteran" }, location: { x: 2634, y: 2653, z: 0 }, prefix: "PCBot" },
-    ],
-  },
-  {
-    id: "last-man-standing",
-    name: "Last Man Standing game",
-    description: "Bots queue in the chosen mode: casual starts with 4, competitive with 24.",
-    variables: {
-      bots: { type: "number", label: "Bots", default: 6, min: 2, max: 60 },
-      mode: { type: "choice", label: "Mode", choices: ["casual", "competitive"], default: "casual" },
-    },
-    rows: [{ script: "last_man_standing", count: "$bots", params: { mode: "$mode" }, location: { x: 3141, y: 3635, z: 0 }, prefix: "LmsBot" }],
-  },
-  {
-    id: "bounty-hunter",
-    name: "Bounty Hunter crater",
-    description: "Bots enter the Bounty Hunter crater and hunt each other, kitted for random combat bands.",
-    variables: { bots: { type: "number", label: "Bots", default: 20, min: 2, max: 60 } },
-    rows: [{ script: "bounty_hunter", count: "$bots", location: { x: 3423, y: 4061, z: 0 }, prefix: "BhBot" }],
-  },
-]);
+// The plans the server ships with (deploy/data/plans.json): Varrock oaks, Wilderness PvP and each
+// minigame's plan with its trigger. The minigame plans log their bots in at the lobby like players
+// and the game puts them in a team or lander. Deployed now, the counts log in at once; armed, the
+// trigger fills up to them while a real player waits. Castle Wars and Soul Wars are not armed (an
+// admin arms them, asking first by default); Pest Control, Last Man Standing and Bounty Hunter are.
+const DEFAULTS = deepFreeze(JSON.parse(fs.readFileSync(path.join(__dirname, "data", "plans.json"), "utf8")).plans);
+
+function deepFreeze(value) {
+  if (value && typeof value === "object") {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
 
 const state = {
   file: null,
@@ -119,6 +73,8 @@ const state = {
   plugin: new Map(),
   /** plan id → { bots: [names], at } */
   deployed: new Map(),
+  /** plan id → { variables, ask } (armed) or false (disarmed), as an admin left it; saved. */
+  arming: new Map(),
   loaded: false,
 };
 
@@ -217,6 +173,17 @@ function checkTile(tile, where) {
   return { x, y, z };
 }
 
+/** A plan's trigger: { id, ask, question? }; the trigger must exist when `known.triggers` says which do. */
+function normalizeTrigger(given, id, known = {}) {
+  if (given === undefined || given === null || given === "") return undefined;
+  const spec = typeof given === "string" ? { id: given } : given;
+  const trigger = String(spec?.id ?? "").trim();
+  if (!trigger) fail(`Plan ${id}: the trigger needs an id`);
+  if (known.triggers && !known.triggers.has(trigger)) fail(`Plan ${id}: no trigger '${trigger}'`);
+  const question = String(spec.question ?? "").trim().slice(0, 120);
+  return { id: trigger, ask: spec.ask === true, ...(question ? { question } : {}) };
+}
+
 /** A plan checked and tidied: the scripts it names must exist (`known`). */
 function normalize(given, known = {}) {
   if (!given || typeof given !== "object") fail("A plan is an object");
@@ -231,8 +198,11 @@ function normalize(given, known = {}) {
     if (name && !variables?.[name]) fail(`${where}: variable '${name}' is not declared`);
     return !!name;
   };
+  const trigger = normalizeTrigger(given.trigger, id, known);
+  const armed = given.armed && trigger ? { variables: { ...(given.armed.variables ?? {}) } } : undefined;
   return {
     id, name, description: String(given.description ?? "").slice(0, 200), ...(variables ? { variables } : {}),
+    ...(trigger ? { trigger } : {}), ...(armed ? { armed } : {}),
     rows: rows.map((row, index) => {
       const where = `Plan ${id} row ${index + 1}`;
       const params = row?.params ?? {};
@@ -282,6 +252,9 @@ function load() {
       }
     }
     for (const id of data.removed ?? []) state.removed.add(String(id));
+    for (const [id, arming] of Object.entries(data.armed ?? {})) {
+      state.arming.set(String(id), arming && typeof arming === "object" ? { variables: { ...(arming.variables ?? {}) }, ask: arming.ask === true } : false);
+    }
   } catch (error) {
     if (error.code !== "ENOENT") console.warn(`[BotScripts] could not read ${state.file}: ${error.message}`);
   }
@@ -289,7 +262,7 @@ function load() {
 
 function persist() {
   fs.mkdirSync(path.dirname(state.file), { recursive: true });
-  const data = { plans: [...state.saved.values()], removed: [...state.removed] };
+  const data = { plans: [...state.saved.values()], removed: [...state.removed], armed: Object.fromEntries(state.arming) };
   fs.writeFileSync(state.file, `${JSON.stringify(data, null, 2)}\n`);
 }
 
@@ -303,8 +276,19 @@ function list() {
   for (const id of state.removed) if (!state.saved.has(id)) all.delete(id);
   return [...all.values()].map((plan) => {
     const deployed = state.deployed.get(plan.id);
-    return { ...plan, deployed: deployed ? { bots: [...deployed.bots], players: [...deployed.players], variables: { ...deployed.values } } : null };
+    return {
+      ...plan,
+      deployed: deployed ? { bots: [...deployed.bots], players: [...deployed.players], variables: { ...deployed.values } } : null,
+      armed: armingOf(plan),
+    };
   });
+}
+
+/** How a plan is armed now ({ variables, ask }), or null: an admin's choice, else the plan's own `armed`. */
+function armingOf(plan) {
+  if (!plan.trigger) return null;
+  const chosen = state.arming.has(plan.id) ? state.arming.get(plan.id) : plan.armed ? { variables: plan.armed.variables ?? {}, ask: plan.trigger.ask === true } : false;
+  return chosen ? { variables: { ...chosen.variables }, ask: chosen.ask === true } : null;
 }
 
 function get(id) {
@@ -319,6 +303,9 @@ function save(given, known) {
   load();
   const plan = normalize(given, known);
   if (!state.saved.has(plan.id) && state.saved.size >= MAX_SAVED) fail(`At most ${MAX_SAVED} saved plans`);
+  // An edit keeps how the plan is armed (a default armed by itself stays armed once edited).
+  const before = list().find((entry) => entry.id === plan.id);
+  if (before?.armed && plan.trigger && !state.arming.has(plan.id)) state.arming.set(plan.id, before.armed);
   state.saved.set(plan.id, plan);
   state.removed.delete(plan.id);
   persist();
@@ -330,6 +317,7 @@ function remove(id) {
   load();
   const plan = get(id);
   state.saved.delete(plan.id);
+  state.arming.delete(plan.id);
   if (plan.source !== "saved") state.removed.add(plan.id);
   persist();
   return { removed: plan.id };
@@ -382,6 +370,43 @@ function deploy(id, { location, deploy: deployBots, play, source = "plan", rows:
   }
   if (record.bots.length || record.players.length || plan.rows.some((row) => (row.keep || row.near) && row.count > 0)) state.deployed.set(plan.id, record);
   return { plan: plan.id, name: plan.name, bots: record.bots, players: record.players, variables: values, problems };
+}
+
+/**
+ * Arms a plan with a trigger: its bots log in when the trigger fires, with these variables (each
+ * checked, defaults otherwise); `ask` asks the waiting player first (the plan's trigger.ask if not given).
+ */
+function arm(id, { variables = {}, ask } = {}) {
+  const plan = get(id);
+  if (!plan.trigger) fail(`Plan ${plan.name} has no trigger to arm: deploy it now instead`);
+  const values = resolveVariables(plan, variables);
+  state.arming.set(plan.id, { variables: values, ask: ask === undefined ? plan.trigger.ask === true : ask === true });
+  persist();
+  return get(plan.id);
+}
+
+/** Disarms a plan: its trigger logs no one in (the caller logs out the bots it had). */
+function disarm(id) {
+  const plan = get(id);
+  if (!plan.trigger) fail(`Plan ${plan.name} has no trigger`);
+  state.arming.set(plan.id, false);
+  persist();
+  return get(plan.id);
+}
+
+/** Every armed plan with its rows as the trigger fills them (its variables filled in). */
+function armedPlans() {
+  const out = [];
+  for (const plan of list()) {
+    if (!plan.armed) continue;
+    try {
+      const values = resolveVariables(plan, plan.armed.variables);
+      out.push({ plan, arming: plan.armed, rows: plan.rows.map((row) => substitute(row, values)) });
+    } catch (error) {
+      console.warn(`[BotScripts] armed plan ${plan.id} skipped: ${error.message}`);
+    }
+  }
+  return out;
 }
 
 /**
@@ -591,10 +616,12 @@ function reset() {
   state.removed.clear();
   state.plugin.clear();
   state.deployed.clear();
+  state.arming.clear();
   state.loaded = false;
 }
 
 module.exports = {
   coerceVariables, resolveVariables, substitute, DEFAULTS, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
+  arm, disarm, armedPlans, armingOf,
   registerPluginPlan, normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

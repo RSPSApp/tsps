@@ -12,8 +12,9 @@
 //   and takes the standard as a runner does; `guard` holds its own stand and fights intruders;
 // - everyone fights an enemy close by on the PvP engine; after a death it starts its route over;
 // - its game over (back in the lobby), it ends, or joins again with `again`.
-// Its fill rule (world config CastleWars:seedBots, off by default) logs bots in at the lobby while
-// a real player waits in a waiting room, up to CastleWars:botsPerTeam a team.
+// `team` is the portal it joins through: guthix (the game balances the teams), saradomin or zamorak.
+// When bots log in for a game is a plan's business, never this script's: the castle-wars plan and its
+// trigger (castle-wars-waiting, deploy/triggers/Minigames.Triggers.BotScripts). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
 const { ROUTES, ID, stepFloor, stepTiles } = require("./data/CastleWarsRoutes.BotScripts");
@@ -44,7 +45,6 @@ const GUARD_HOLD = 3;
 const CLICK_EVERY_MS = 1200;
 const STUCK_MS = 10000;
 const HOLD_MS = 60 * 1000;
-const PER_TEAM = 5;
 const FREE_SLOTS_FOR_FLAG = 2;
 
 const inBoxZ = (tile, [x0, y0, x1, y1, z]) => M.inBox(tile, [x0, y0, x1, y1], z);
@@ -360,31 +360,6 @@ function play(ctx, nowMs) {
   return lobby(ctx, here, nowMs);
 }
 
-/**
- * While a real player waits in a waiting room, bots log in at the lobby (one a tick) until both
- * rooms hold the bots a team asks for (CastleWars:botsPerTeam); with no real player waiting or
- * playing, the bots not in a game leave.
- */
-const fill = {
-  every: 1,
-  run(f) {
-    if (f.config("CastleWars:seedBots", false) !== true) return;
-    const perTeam = Math.max(1, Number(f.config("CastleWars:botsPerTeam", PER_TEAM)) || PER_TEAM);
-    const waiting = Object.values(TEAMS).flatMap((team) => f.playersIn(team.waiting, 0));
-    const playing = f.playersIn(ARENA);
-    const bots = f.bots();
-    const idle = bots.filter((bot) => !bot.at || !inGame(bot.at));
-    if (![...waiting, ...playing].some((player) => !player.bot)) {
-      for (const bot of idle) f.remove(bot.name);
-      return;
-    }
-    if (!waiting.some((player) => !player.bot)) return;
-    const coming = idle.filter((bot) => !Object.values(TEAMS).some((team) => bot.at && M.inBox(bot.at, team.waiting, 0))).length;
-    if (waiting.length + coming < 2 * perTeam) {
-      f.deploy({ at: LOBBY_TILE, params: { role: ROLE_MIX[bots.length % ROLE_MIX.length] }, prefix: "CWBot" });
-    }
-  },
-};
 
 const TIERS = ["novice", "intermediate", "veteran"];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -417,7 +392,6 @@ const castleWars = M.defineMinigameScript({
     return { handled: false, status: "running" };
   },
   play,
-  fill,
 });
 
-module.exports = { castleWars, TEAMS, _test: { play, fill, followRoute, teamOf, roleOf, resume, doorman } };
+module.exports = { castleWars, TEAMS, ARENA, ROLE_MIX, inGame, _test: { play, followRoute, teamOf, roleOf, resume, doorman } };

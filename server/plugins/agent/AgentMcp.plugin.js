@@ -56,6 +56,7 @@ const INSTRUCTIONS = [
   "- A player you create with `login`: give them its username and password. One login per account: to let them log in, `logout` it first, then keep driving the same name (no `login` again); the tools act on their connection.",
   "- An existing player (theirs, already online): give just the username, and never call `login`/`logout` for it.",
   "- Their own clicks interrupt yours; the camera is theirs. Without logging out they can only watch read-only, from the host panel's Bots section (Watch).",
+  "Bots: a script is one player's brain (it runs the same on new bots and on existing players); a plan says which scripts run on how many players. `bot_plan` does everything with plans: get, save, update, delete, preview, deploy (on new bots or named players), stop, arm/disarm (bots come when the plan's trigger fires, optionally asking the waiting player first) and triggers. When bots come is the plan's trigger, never the script's, and never a content plugin's.",
 ].join("\n");
 
 function buildMcpServer(core) {

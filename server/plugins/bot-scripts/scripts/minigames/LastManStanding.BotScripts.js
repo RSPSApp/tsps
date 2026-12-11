@@ -7,8 +7,9 @@
 //   keeps inside the safe zone the fog leaves (the br_safecoord/br_saferadius varbits), opens a
 //   loot chest with a key it won, and fights the nearest free survivor on the PvP engine;
 // - its game over (back in the lobby), it ends, or queues again with `again`.
-// Its fill rule logs bots in while a real player waits for more (world config
-// LastManStanding:seedBots, on by default).
+// `mode` is the mode it queues for.
+// When bots log in for a game is a plan's business, never this script's: the last-man-standing plan and its
+// trigger (lms-waiting, deploy/triggers/Minigames.Triggers.BotScripts). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
 
@@ -126,42 +127,14 @@ function play(ctx, nowMs) {
   return lobby(ctx, here, nowMs);
 }
 
-function minPlayers(fill, mode) {
-  const configured = Number(fill.config("LastManStanding:minPlayers", mode.min)) || mode.min;
-  return Math.max(MIN_PLAYERS_FLOOR, Math.min(mode.min, configured));
-}
 
-/**
- * While a real player waits in a mode's waiting area, bots log in at Lisa (one a tick) until the
- * mode has enough waiting or on their way; with no real player waiting, the ones not in a game leave.
- * High Stakes is never filled (its entry fee is the players' own).
- */
-const fill = {
-  every: 1,
-  run(f) {
-    if (f.config("LastManStanding:seedBots", true) === false) return;
-    const bots = f.bots();
-    for (const key of ["casual", "competitive"]) {
-      const mode = MODES[key];
-      const waiting = f.playersIn(mode.waiting, mode.plane);
-      const real = waiting.filter((player) => !player.bot);
-      const mine = bots.filter((bot) => bot.params.mode === key && !bot.instanced);
-      if (!real.length) {
-        for (const bot of mine) f.remove(bot.name);
-        continue;
-      }
-      const coming = mine.filter((bot) => !bot.at || !M.inBox(bot.at, mode.waiting, mode.plane)).length;
-      if (waiting.length + coming < minPlayers(f, mode)) f.deploy({ at: LISA_STAND, params: { mode: key }, prefix: "LmsBot" });
-    }
-  },
-};
 
 const lastManStanding = M.defineMinigameScript({
   id: "last_man_standing",
   name: "Last Man Standing",
   description:
     "Plays Last Man Standing: talks to Lisa for its mode, waits in the waiting area, then in the arena wears what it finds, " +
-    "keeps out of the fog, opens chests with its keys and fights the nearest free survivor. The world fills waiting areas with these.",
+    "keeps out of the fog, opens chests with its keys and fights the nearest free survivor. An armed last-man-standing plan fills waiting areas with these.",
   activity: "last-man-standing",
   params: {
     mode: { type: "choice", label: "Mode", choices: Object.keys(MODES), default: "competitive" },
@@ -176,7 +149,6 @@ const lastManStanding = M.defineMinigameScript({
     const S = ctx.sdk.server;
     return inGame(S, request.player, S.location(request.player)) ? { handled: false, status: "running" } : null;
   },
-  fill,
 });
 
-module.exports = { lastManStanding, MODES, LOBBY, LISA_STAND, _test: { play, fill, decideInArena, minPlayers } };
+module.exports = { lastManStanding, MODES, LOBBY, LISA_STAND, MIN_PLAYERS_FLOOR, _test: { play, decideInArena } };

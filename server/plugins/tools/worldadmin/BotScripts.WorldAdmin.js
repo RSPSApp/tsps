@@ -216,7 +216,8 @@ function savePlan(api, body) {
     return { removed: result.removed };
   }
   const rows = (body?.rows ?? []).map(({ routine, script, team, ...row }) => ({ ...row, script: routine ?? script }));
-  control(api, "plan-save", { plan: { id: body?.id, name: body?.name, description: body?.description, rows } });
+  const trigger = control(api, "plans").find((entry) => entry.id === body?.id)?.trigger;
+  control(api, "plan-save", { plan: { id: body?.id, name: body?.name, description: body?.description, rows, ...(trigger ? { trigger } : {}) } });
   return plans(api);
 }
 
@@ -329,8 +330,9 @@ function overview(api) {
     scripts: control(api, "scripts").map((script) => ({ id: script.id, name: script.name ?? pretty(script.id), group: script.group ?? "other", description: script.description ?? "", params: script.params ?? {} })),
     plans: control(api, "plans").map((plan) => ({
       id: plan.id, name: plan.name, description: plan.description ?? "", source: plan.source, variables: plan.variables ?? {},
-      rows: plan.rows, deployed: plan.deployed,
+      rows: plan.rows, deployed: plan.deployed, trigger: plan.trigger ?? null, armed: plan.armed ?? null,
     })),
+    triggers: control(api, "triggers"),
     players: onlinePlayers(api), defaultLocation: DEFAULT_LOCATION, maxDeployCount: MAX_DEPLOY_COUNT,
   };
 }
@@ -377,6 +379,7 @@ function planSave(api, body) {
   });
   const plan = { id: body?.id, name: body?.name, description: body?.description, rows };
   if (body?.variables && Object.keys(body.variables).length) plan.variables = body.variables;
+  if (body?.trigger?.id) plan.trigger = { id: body.trigger.id, ask: body.trigger.ask === true, ...(body.trigger.question ? { question: body.trigger.question } : {}) };
   control(api, "plan-save", { plan });
   return overview(api);
 }
@@ -404,12 +407,24 @@ function planStop(api, body) {
   return control(api, "plan-stop", { id: body?.id });
 }
 
+/** Arms a plan: its bots log in when its trigger fires (asking the waiting player first with `ask`). */
+function planArm(api, body) {
+  control(api, "plan-arm", { id: body?.id, variables: body?.variables, ask: body?.ask === undefined ? undefined : body.ask === true });
+  return overview(api);
+}
+
+function planDisarm(api, body) {
+  control(api, "plan-disarm", { id: body?.id });
+  return overview(api);
+}
+
 // ---- routes ----------------------------------------------------------------------------------
 
 const GET = { "/api/bot-scripts/overview": overview, "/api/bot-scripts": snapshot, "/api/bot-scripts/plans": plans, "/api/bot-scripts/activation": rules };
 const POST = {
   "/api/bot-scripts/run": runScript, "/api/bot-scripts/bot": botAction, "/api/bot-scripts/plan/save": planSave, "/api/bot-scripts/plan/delete": planDelete,
   "/api/bot-scripts/plan/preview": planPreview, "/api/bot-scripts/plan/run": planRun, "/api/bot-scripts/plan/stop": planStop,
+  "/api/bot-scripts/plan/arm": planArm, "/api/bot-scripts/plan/disarm": planDisarm,
   "/api/bot-scripts/deploy": deploy, "/api/bot-scripts/despawn": despawn, "/api/bot-scripts/watch": watch, "/api/bot-scripts/unwatch": unwatch,
   "/api/bot-scripts/plans": savePlan, "/api/bot-scripts/plans/deploy": deployPlan, "/api/bot-scripts/activation": setRule,
 };

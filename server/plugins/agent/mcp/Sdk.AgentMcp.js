@@ -5,6 +5,31 @@
 const DEFAULT_WAIT_SECONDS = 120;
 const MAX_WAIT_SECONDS = 600;
 
+/**
+ * A plan with `changes` over it, as bot_plan update saves it: name, description and rows replace,
+ * variables merge (null removes one), trigger replaces (null removes it). What the plan has deployed
+ * or how it is armed is not part of its definition and is left out (an armed plan stays armed).
+ */
+function updatedPlan(current, changes) {
+  const { deployed: _deployed, armed: _armed, source: _source, ...definition } = current;
+  const plan = { ...definition };
+  for (const key of ["name", "description", "rows"]) if (changes[key] !== undefined) plan[key] = changes[key];
+  if (changes.variables !== undefined) {
+    const variables = { ...(plan.variables ?? {}) };
+    for (const [name, spec] of Object.entries(changes.variables ?? {})) {
+      if (spec === null) delete variables[name];
+      else variables[name] = spec;
+    }
+    if (Object.keys(variables).length) plan.variables = variables;
+    else delete plan.variables;
+  }
+  if (changes.trigger !== undefined) {
+    if (changes.trigger === null) delete plan.trigger;
+    else plan.trigger = changes.trigger;
+  }
+  return plan;
+}
+
 module.exports = function registerSdkTools(ctx, { emit }) {
   const { tool, z, player, find } = ctx;
 
@@ -181,22 +206,44 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_bot_plans",
-    "Bot plans: named sets of bot deployments (script, count, params, location) that start and stop together (living-world logs sixty Living World accounts in). Each with its rows, where it comes from (default, plugin, saved, edited) and what it has deployed now.",
+    "Bot plans: named sets of bot deployments (script, count, params, location) that start and stop together (living-world logs sixty Living World accounts in). Each with its rows, where it comes from (default, plugin, saved, edited), what it has deployed now, its `trigger` if it has one and how it is `armed` (null: not armed). Triggers (the minigames': a real player waiting) are what an armed plan waits for; bot_plan op triggers lists them.",
     {},
     async () => control("plans"),
   );
 
   tool(
     "bot_plan",
-    "Preview, deploy, stop, save or delete a bot plan. preview: what a deploy would do (rows with the variables filled in, bots per row, where, and anything that would stop it) without starting anything; give the same `location` and `variables` as deploy. deploy: rows without a location log in at `location`. stop: logs the plan's bots out. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z } } or { script, players: [names], params? } to run a script on players already online] } with 1-12 rows; it adds or replaces the plan.",
+    "Everything with bot plans: get, save (new or replace), update (change part of one), delete, preview, deploy (on new bots, or with `players` on players already online, one per bot), stop, arm, disarm, and list the triggers. get: one plan's full definition (rows, variables, trigger) and how it is deployed and armed. update: `changes` over the current plan: name, description, rows (the whole list), variables (merged; a variable set to null is removed), trigger ({ id, ask?, question? } or null to remove it); an armed plan stays armed. arm: the plan's bots log in only when its trigger fires (e.g. castle-wars: a real player waiting alone), with `variables`; `ask` asks the waiting player first. disarm: its trigger's bots log out and it waits for nothing. Triggers live with plans, never in a bot script or a content plugin. preview: what a deploy would do (rows with the variables filled in, bots per row, where, and anything that would stop it) without starting anything; give the same `location` and `variables` as deploy. deploy: rows without a location log in at `location`. stop: logs the plan's bots out. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z } } or { script, players: [names], params? } to run a script on players already online] } with 1-12 rows, and optionally `trigger: { id, ask? }`; it adds or replaces the plan.",
     {
-      op: z.enum(["preview", "deploy", "stop", "save", "delete"]),
-      id: z.string().optional().describe("The plan id (deploy, stop, delete)"),
+      op: z.enum(["get", "save", "update", "delete", "preview", "deploy", "stop", "arm", "disarm", "triggers"]),
+      id: z.string().optional().describe("The plan id (every op but save and triggers)"),
+      changes: z.record(z.any()).optional().describe("For update: { name?, description?, rows?, variables?, trigger? } over the current plan"),
+      players: z.array(z.string()).max(100).optional().describe("For preview and deploy: run the plan on these online players instead of new bots, each taking one bot's place in row order (real players too, your own included)"),
       location: z.object({ x: z.number().int(), y: z.number().int(), z: z.number().int().default(0) }).optional().describe("For preview and deploy: where rows without a location log in"),
       plan: z.record(z.any()).optional().describe("For save: the plan. It may declare `variables` ({ name: { type: number|string|boolean|choice, label?, default, choices?, min?, max? } }); a row's count or a param value can then be \"$name\"."),
-      variables: z.record(z.any()).optional().describe("For preview and deploy: values for the plan's variables (bot_plans lists them), e.g. { skillers: 20, where: \"here\" }; the rest keep their defaults"),
+      ask: z.boolean().optional().describe("For arm: ask the waiting player \"Fill the game up with bots?\" first (default: the plan's trigger.ask)"),
+      variables: z.record(z.any()).optional().describe("For preview, deploy and arm: values for the plan's variables (bot_plans lists them), e.g. { skillers: 20, where: \"here\" }; the rest keep their defaults"),
     },
-    async ({ op, id, location, plan, variables }) => (op === "save" ? control("plan-save", { plan }) : control(`plan-${op}`, { id, location, variables, source: "mcp" })),
+    async ({ op, id, location, plan, variables, ask, changes, players }) => {
+      const current = () => {
+        const found = control("plans").find((entry) => entry.id === String(id ?? "").toLowerCase());
+        if (!found) throw new Error(`No plan '${id}'`);
+        return found;
+      };
+      switch (op) {
+        case "save": return control("plan-save", { plan });
+        case "get": return current();
+        case "update": return control("plan-save", { plan: updatedPlan(current(), changes ?? {}) });
+        case "triggers": return control("triggers");
+        case "arm": return control("plan-arm", { id, variables, ask });
+        case "preview": {
+          const rows = players?.length ? control("plan-players", { id, players, variables }) : undefined;
+          return control("plan-preview", { id, location, variables, rows });
+        }
+        case "deploy": return control("plan-deploy", { id, location, variables, players: players?.length ? players : undefined, source: "mcp" });
+        default: return control(`plan-${op}`, { id, location, variables, source: "mcp" });
+      }
+    },
   );
 
   tool(
@@ -220,3 +267,5 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     },
   );
 };
+
+module.exports.updatedPlan = updatedPlan;

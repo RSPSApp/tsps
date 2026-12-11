@@ -323,7 +323,7 @@ world-admin panel's **Bots** section is the bots panel component on BotScripts
 reads, asking BotScripts only through `bot-scripts:control`; a script is an activity, and a script's
 `routine` choices are its variants).
 
-**Bot plans** (`Plans.BotScripts.js`) are named sets of deployments that start and stop
+**Bot plans** (`deploy/Plans.BotScripts.js`, see [bot-deployment](agents/bot-deployment.md)) are named sets of deployments that start and stop
 together: `{ id, name, description, rows }` with 1-12
 rows, each `{ script, count, params, location?, setup?, prefix? }` (bots on a script; without a
 location they log in where the plan is deployed). They come from defaults
@@ -620,8 +620,10 @@ Each one plays its minigame the way a player does: it walks to the lobby, clicks
 NPCs, objects and portals to enter, reads what the client shows (varbits, widgets, chat, nearby
 NPCs/objects/ground items, worn items) and clicks. The minigames know nothing about bots: no
 bot checks, no `<game>:bot-turn` hook, no bot-only countdowns or exemptions. Keeping a game
-populated is the script's own `fill` rule (`Fill.BotScripts.js`), switched by the
-`<Game>:seedBots` configs of the bot-scripts plugin. Their bots wear no cape, and Castle Wars
+populated is a plan's business, never the script's: each game has a default plan whose trigger
+(`plugins/bot-scripts/deploy/triggers/`) logs bots in while a real player waits once the plan is armed,
+asking that player first if the plan says so ([bot-scripts guide](agents/bot-scripts.md#plans-and-triggers-when-bots-come)).
+The join choice is a param (Castle Wars `team`, Pest Control `lander`, LMS `mode`). Their bots wear no cape, and Castle Wars
 bots no head item, so the team hood and cloak fit.
 
 ## One system for runs and plans

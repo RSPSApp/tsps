@@ -312,8 +312,8 @@ function turnHere(entry, nowMs) {
     }
     const result = entry.action.update({ player, nowMs, state: entry.state });
     entry.lastResult = result;
-    // A bot a fill rule logged in for a game leaves once its script is done (its game is over).
-    if (result === "success" && require("./Fill.BotScripts").isFillSource(entry.source)) remove(entry.username);
+    // A bot a plan's trigger logged in for a game leaves once its script is done (its game is over).
+    if (result === "success" && require("./deploy/Triggers.BotScripts").isTriggerSource(entry.source)) remove(entry.username);
   } catch (error) {
     entry.lastError = error.message;
     host.api.log?.("bot_scripts_turn_failed", { username: entry.username, script: entry.script.id, error: error.message });
@@ -346,7 +346,6 @@ function tickAll() {
   const nowMs = Date.now();
   for (const entry of entryList()) turn(entry, nowMs);
   walkRunners(nowMs);
-  require("./Fill.BotScripts").tickFills();
 }
 
 /** A BotScripts bot left the game (a logout from elsewhere, a kick): forget it. */
@@ -356,7 +355,7 @@ function onLogout({ player }) {
   if (entry?.player === player) {
     leaveHook(entry);
     forget(entry.username);
-    require("./Plans.BotScripts").forget(entry.username);
+    require("./deploy/Plans.BotScripts").forget(entry.username);
   }
 }
 

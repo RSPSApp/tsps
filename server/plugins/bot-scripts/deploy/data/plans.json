@@ -1,0 +1,343 @@
+{
+  "plans": [
+    {
+      "id": "varrock-oaks",
+      "name": "Varrock oak cutters",
+      "description": "Five woodcutters on the oaks west of Varrock.",
+      "rows": [
+        {
+          "script": "skilling",
+          "count": 5,
+          "params": {
+            "routine": "oak_trees"
+          },
+          "location": {
+            "x": 3164,
+            "y": 3416,
+            "z": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "wilderness-pvp",
+      "name": "Wilderness PvP",
+      "description": "PKers kept in each Wilderness hotspot (scripts/pvp/data/hotspots.json), and 16 roaming around every player elsewhere in the Wilderness.",
+      "rows": [
+        {
+          "script": "pvp_fighter",
+          "count": 5,
+          "params": {
+            "hotspot": "edge_low"
+          },
+          "location": {
+            "x": 3073,
+            "y": 3531,
+            "z": 0
+          },
+          "keep": true,
+          "prefix": "Pker"
+        },
+        {
+          "script": "pvp_fighter",
+          "count": 5,
+          "params": {
+            "hotspot": "edge_mid"
+          },
+          "location": {
+            "x": 3090,
+            "y": 3531,
+            "z": 0
+          },
+          "keep": true,
+          "prefix": "Pker"
+        },
+        {
+          "script": "pvp_fighter",
+          "count": 5,
+          "params": {
+            "hotspot": "edge_mains"
+          },
+          "location": {
+            "x": 3108,
+            "y": 3531,
+            "z": 0
+          },
+          "keep": true,
+          "prefix": "Pker"
+        },
+        {
+          "script": "pvp_fighter",
+          "count": 10,
+          "params": {
+            "hotspot": "varrock_ditch"
+          },
+          "location": {
+            "x": 3245,
+            "y": 3533,
+            "z": 0
+          },
+          "keep": true,
+          "prefix": "Pker"
+        },
+        {
+          "script": "pvp_fighter",
+          "count": 845,
+          "params": {
+            "hotspot": "roaming"
+          },
+          "near": "wilderness-players",
+          "perRegion": 16,
+          "prefix": "Pker"
+        }
+      ]
+    },
+    {
+      "id": "castle-wars",
+      "name": "Castle Wars game",
+      "description": "Bots join through the Guthix portal, which balances the teams, so an even count fills both sides. 5 a team starts a game.",
+      "variables": {
+        "bots": {
+          "type": "number",
+          "label": "Players in the waiting rooms",
+          "default": 10,
+          "min": 2,
+          "max": 60
+        },
+        "team": {
+          "type": "choice",
+          "label": "Portal",
+          "choices": [
+            "guthix",
+            "saradomin",
+            "zamorak"
+          ],
+          "default": "guthix"
+        }
+      },
+      "trigger": {
+        "id": "castle-wars-waiting",
+        "ask": true
+      },
+      "rows": [
+        {
+          "script": "castle_wars",
+          "count": "$bots",
+          "params": {
+            "team": "$team"
+          },
+          "location": {
+            "x": 2440,
+            "y": 3089,
+            "z": 0
+          },
+          "prefix": "CWBot"
+        }
+      ]
+    },
+    {
+      "id": "soul-wars",
+      "name": "Soul Wars game",
+      "description": "Bots wait in the Soul Wars lobby until a game has enough players (20).",
+      "variables": {
+        "bots": {
+          "type": "number",
+          "label": "Players in the waiting area",
+          "default": 20,
+          "min": 2,
+          "max": 60
+        }
+      },
+      "trigger": {
+        "id": "soul-wars-waiting",
+        "ask": true
+      },
+      "rows": [
+        {
+          "script": "soul_wars",
+          "count": "$bots",
+          "location": {
+            "x": 2206,
+            "y": 2858,
+            "z": 0
+          },
+          "prefix": "SWBot"
+        }
+      ]
+    },
+    {
+      "id": "pest-control",
+      "name": "Pest Control game",
+      "description": "Bots log in aboard each lander (on its deck, so in its queue), as many as asked a lander. A full lander (25) leaves at once; 5 start the countdown.",
+      "variables": {
+        "novice": {
+          "type": "number",
+          "label": "Novice lander bots",
+          "default": 25,
+          "min": 0,
+          "max": 25
+        },
+        "intermediate": {
+          "type": "number",
+          "label": "Intermediate lander bots",
+          "default": 0,
+          "min": 0,
+          "max": 25
+        },
+        "veteran": {
+          "type": "number",
+          "label": "Veteran lander bots",
+          "default": 0,
+          "min": 0,
+          "max": 25
+        }
+      },
+      "trigger": {
+        "id": "pest-control-landers",
+        "ask": false
+      },
+      "armed": {
+        "variables": {
+          "novice": 25,
+          "intermediate": 25,
+          "veteran": 25
+        }
+      },
+      "rows": [
+        {
+          "script": "pest_control",
+          "count": "$novice",
+          "params": {
+            "lander": "novice"
+          },
+          "location": {
+            "x": 2661,
+            "y": 2639,
+            "z": 0
+          },
+          "prefix": "PCBot"
+        },
+        {
+          "script": "pest_control",
+          "count": "$intermediate",
+          "params": {
+            "lander": "intermediate"
+          },
+          "location": {
+            "x": 2640,
+            "y": 2644,
+            "z": 0
+          },
+          "prefix": "PCBot"
+        },
+        {
+          "script": "pest_control",
+          "count": "$veteran",
+          "params": {
+            "lander": "veteran"
+          },
+          "location": {
+            "x": 2634,
+            "y": 2653,
+            "z": 0
+          },
+          "prefix": "PCBot"
+        }
+      ]
+    },
+    {
+      "id": "last-man-standing",
+      "name": "Last Man Standing game",
+      "description": "Bots queue at Lisa for each mode: casual starts with 4, competitive with 24. Armed, each mode fills up to what it needs while a real player waits in it.",
+      "variables": {
+        "casual": {
+          "type": "number",
+          "label": "Casual bots",
+          "default": 6,
+          "min": 0,
+          "max": 60
+        },
+        "competitive": {
+          "type": "number",
+          "label": "Competitive bots",
+          "default": 0,
+          "min": 0,
+          "max": 60
+        }
+      },
+      "trigger": {
+        "id": "lms-waiting",
+        "ask": false
+      },
+      "armed": {
+        "variables": {
+          "casual": 4,
+          "competitive": 24
+        }
+      },
+      "rows": [
+        {
+          "script": "last_man_standing",
+          "count": "$casual",
+          "params": {
+            "mode": "casual"
+          },
+          "location": {
+            "x": 3141,
+            "y": 3635,
+            "z": 0
+          },
+          "prefix": "LmsBot"
+        },
+        {
+          "script": "last_man_standing",
+          "count": "$competitive",
+          "params": {
+            "mode": "competitive"
+          },
+          "location": {
+            "x": 3141,
+            "y": 3635,
+            "z": 0
+          },
+          "prefix": "LmsBot"
+        }
+      ]
+    },
+    {
+      "id": "bounty-hunter",
+      "name": "Bounty Hunter crater",
+      "description": "Bots enter the Bounty Hunter crater and hunt each other, kitted for random combat bands.",
+      "variables": {
+        "bots": {
+          "type": "number",
+          "label": "Bots",
+          "default": 20,
+          "min": 2,
+          "max": 60
+        }
+      },
+      "trigger": {
+        "id": "bounty-hunter-crater",
+        "ask": false
+      },
+      "armed": {
+        "variables": {
+          "bots": 60
+        }
+      },
+      "rows": [
+        {
+          "script": "bounty_hunter",
+          "count": "$bots",
+          "location": {
+            "x": 3423,
+            "y": 4061,
+            "z": 0
+          },
+          "prefix": "BhBot"
+        }
+      ]
+    }
+  ]
+}

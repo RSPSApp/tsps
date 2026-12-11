@@ -400,15 +400,11 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `BountyHunter:levelDifference` | number (integer, >= 0) | `5` | **Rogue combat level difference.** Maximum combat level difference for attacks on players who are not your assigned target. |
-| `CastleWars:legacyBotPrompt` | boolean | `false` | **Show the legacy Castle Wars bot prompt.** Compatibility option for private worlds. Leave off for normal OSRS portal entry; Lanthus practice is still available. |
-| `CastleWars:seedBots` | boolean | `false` | **Seed Castle Wars with bots.** Development aid: fills the lobby with bots. Leave off so production lobbies are players only. |
 | `DuelArena:pvpArenaWorld` | boolean | `false` | **PvP Arena world.** Makes this a PvP Arena world: Challenge in the Emir's Arena always starts an unranked duel, with no Legacy Duel choice. |
 | `HallowedSepulchre:agilityRequirements` | boolean | `true` | **Floors need their Agility level.** As on the Wiki, entering needs 52 Agility and each floor's stairs the next floor's level (62, 72, 77, 87). Turn off to let any level in and down. The Grand Hallowed Coffin's Thieving or Agility requirement stays. |
 | `LastManStanding:highStakes` | boolean | `false` | **High Stakes mode.** Opens the High Stakes mode, which costs 500,000 from the coffer to start. Closed when off. |
 | `LastManStanding:minPlayers` | number (integer, >= 1) | *The mode's own minimum (24 for the competitive modes)* | **Players needed to start.** Lowest number of players a game needs. Cannot go above the mode's own minimum. |
-| `LastManStanding:seedBots` | boolean | `true` | **Seed Last Man Standing with bots.** Fills lobbies with bots that fight on the PvP brain. Turn off for players only. |
 | `SoulWars:minPlayers` | number (integer, >= 2, <= 2048) | *20, as on the Wiki* | **Players needed to start.** Lowest number of players a game needs. Never under 2, since both teams need a player. |
-| `SoulWars:seedBots` | boolean | `false` | **Seed Soul Wars with bots.** Development aid: fills the lobby with bots. Leave off so production lobbies are players only. |
 
 #### Plugin area `modes` (`pluginConfig`)
 
@@ -598,23 +594,30 @@ This table lists bundled plugins that have a description. The world config page 
 | `Yama` | Yama | bosses | yes | Yama at the bottom of the Chasm of Fire: the Voice of Yama, a solo instance, the three-phase fight with the Judge of Yama, the loot, and his contracts. (members only) |
 | `Zalcano` | Zalcano | bosses | yes | Zalcano under Prifddinas: the platforms and barrier, the shared fight, mining, refining, imbuing and throwing tephra, and contribution rewards. (members only) |
 | `Zulrah` | Zulrah | bosses | yes | Zulrah: the sacrificial boat from Zul-Andra, the fight at its shrine and what it leaves behind. (members only) |
+| `AgilityScript` | AgilityScript | bot-scripts | yes | Player script: Agility courses. (members only) |
 | `BankItemsScript` | BankItemsScript | bot-scripts | yes | Bot script that banks a bot's items. |
 | `BossScript` | BossScript | bot-scripts | yes | Bot script: kill a boss, with banking and prayer. (members only) |
 | `BotScripts` | BotScripts | bot-scripts | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, Living World), acting only through client clicks. |
 | `CombatScript` | CombatScript | bot-scripts | yes | Bot script: train combat on the monsters that suit the bot, melee, ranged or magic. |
+| `FarmingScript` | FarmingScript | bot-scripts | yes | Player script: allotment and herb farming. (members only) |
 | `FollowPlayerScript` | FollowPlayerScript | bot-scripts | yes | Bot script: a companion that follows a player and fights beside them. |
 | `GatherScript` | GatherScript | bot-scripts | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
 | `GeLifeScript` | GeLifeScript | bot-scripts | yes | Bot script: life around the Grand Exchange. |
+| `HunterScript` | HunterScript | bot-scripts | yes | Player script: Hunter trapping. (members only) |
 | `LivingWorld` | LivingWorld | bot-scripts | yes | Living World accounts as BotScripts bots: the living_world bot script. |
+| `MahoganyHomesScript` | MahoganyHomesScript | bot-scripts | yes | Player script: Mahogany Homes. (members only) |
 | `MakeScript` | MakeScript | bot-scripts | yes | Bot script: the make methods (cooking to runecrafting) from the bank. |
 | `MinigameScripts` | MinigameScripts | bot-scripts | yes | Bot scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
+| `NexTeammateScript` | NexTeammateScript | bot-scripts | yes | Player script: a Nex teammate. (members only) |
 | `PvpFighterScript` | PvpFighterScript | bot-scripts | yes | Bot script: the PvP bots' fighting, as a configurable script. |
 | `PyramidPlunderScript` | PyramidPlunderScript | bot-scripts | yes | Bot script: Pyramid Plunder. (members only) |
 | `QuestScript` | QuestScript | bot-scripts | yes | Bot script: free-to-play quests played through the player SDK. |
 | `RoamScript` | RoamScript | bot-scripts | yes | Bot script: hang around a place, walking about it now and then. |
+| `SailingScript` | SailingScript | bot-scripts | yes | Player script: Sailing, shipwreck salvaging. (members only) |
 | `SkillingScript` | SkillingScript | bot-scripts | yes | Bot script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
 | `SlayerScript` | SlayerScript | bot-scripts | yes | Bot script: Slayer tasks from a master, hunted with train_combat. (members only) |
 | `StressTestScript` | StressTestScript | bot-scripts | yes | Bot script: bots that load-test player updates. |
+| `ThievingScript` | ThievingScript | bot-scripts | yes | Player script: pickpocketing. (members only) |
 | `WalkToScript` | WalkToScript | bot-scripts | yes | Bot script that walks a bot to a tile. |
 | `AnimationStalls` | AnimationStalls | combat | yes | Holds a place for fully stalling animations, where movement and hits freeze, that the cache cannot express. It has no entries yet. |
 | `ArceuusQuestLock` | ArceuusQuestLock | combat | yes | Blocks the Arceuus combat and utility spells until A Kingdom Divided is done, except Ghostly Grasp, Inferior Demonbane, teleports and reanimation. |

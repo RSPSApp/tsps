@@ -51,6 +51,14 @@ against live OSRS, never against another private server.
     relevant regression check, regenerate, and import the output. Repeat dumps from the
     same inputs must match. Resolve conflicts through regeneration and disclose any
     remaining difference; never hide it with a local override.
+17. **No bot or deployment logic outside `plugins/bot-scripts`.** Content plugins never check
+    for bots, log bots in, deploy or arm a plan, prompt a player about bots, or decide when
+    bots should come: a minigame is the same game with or without bots. When bots come is a
+    plan's trigger (`plugins/bot-scripts/deploy/triggers/`); what a bot does is its script, and the
+    script holds no trigger logic, so it runs the same on existing players. Only the operator
+    surfaces (the agent MCP, the world-admin panel) pass a request on to `bot-scripts:control`.
+    `tests/bot-scripts-sdk-only.test.cjs` and `tests/minigame-bot-scripts.test.cjs` enforce it.
+    Deployment lives in `plugins/bot-scripts/deploy/`: [docs/agents/bot-deployment.md](docs/agents/bot-deployment.md).
 
 ## A plugin that follows them
 
@@ -85,6 +93,7 @@ module.exports = {
 | Building something that looks right (verified objects, walls, terrain, screenshots); add what you learn | [docs/agents/map-building-notes.md](docs/agents/map-building-notes.md) |
 | Testing a quest start-to-finish (Quest Helper route, stages/varps, rewards, relog) | [docs/agents/quest-testing.md](docs/agents/quest-testing.md) |
 | Reviewing your own change before opening a PR (what PR review checks) | [docs/agents/self-review.md](docs/agents/self-review.md) |
+| Deploying bots: plans, triggers (when bots come), arming, ask-first, where plans are stored, adding a trigger (`plugins/bot-scripts/deploy/`) | [docs/agents/bot-deployment.md](docs/agents/bot-deployment.md) |
 | Writing or changing a bot script (one script = one player's brain, SDK-only rules, extending the SDK, trying it with the agent MCP, plans, building from an RSProx log; skills `tsps-bot-scripts-mcp`, `tsps-bot-script-from-rsprox`) | [docs/agents/bot-scripts.md](docs/agents/bot-scripts.md) |
 
 Project layout: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md). Custom items, special

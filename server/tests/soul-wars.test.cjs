@@ -1025,7 +1025,6 @@ test('Soul Wars supplies used on players reach registered handlers', async (t) =
   const savedCycle = World.processCycle, savedBotEnv = process.env.DISABLE_PLAYER_BOTS, actors = [], tasks = new Set();
   const addBefore = new Set(World.getAddNPCQueue()), removeBefore = new Set(World.getRemoveNPCQueue());
   const submit = TaskManager.submit;
-  const savedSeedBots = config['SoulWars:seedBots'];
   let game, otherGame;
   const hookErrors = [], originalError = console.error;
   t.after(() => {
@@ -1064,7 +1063,6 @@ test('Soul Wars supplies used on players reach registered handlers', async (t) =
     TaskManager.submit = submit;
     World.processCycle = savedCycle;
     if (savedBotEnv === undefined) delete process.env.DISABLE_PLAYER_BOTS; else process.env.DISABLE_PLAYER_BOTS = savedBotEnv;
-    if (savedSeedBots === undefined) delete config['SoulWars:seedBots']; else config['SoulWars:seedBots'] = savedSeedBots;
     attempt(() => assert.equal([...tasks].some(task => task.isRunning()), false, 'owned tasks stopped'));
     attempt(() => assert.deepEqual(hookErrors, [], 'plugin hooks did not throw'));
     if (failures.length) throw new AggregateError(failures, 'Soul Wars fixture cleanup failed');
@@ -1075,7 +1073,6 @@ test('Soul Wars supplies used on players reach registered handlers', async (t) =
     if (String(args[0]).startsWith('[plugins]')) hookErrors.push(args);
     originalError(...args);
   });
-  config['SoulWars:seedBots'] = false;
   assert.equal(process.env.DISABLE_PLAYER_BOTS, '1');
   for (let i = 0; i < 4; i++) {
     const channel = { kind:'test', remoteAddress:'127.0.0.1', isOpen:()=>true, send:()=>true,

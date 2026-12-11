@@ -314,7 +314,7 @@
         el("button", { type: "button", class: "primary", onclick: function () { ui.editor = { fresh: true, id: "", name: "", description: "", variables: {}, rows: [{ script: ui.data.scripts[0] && ui.data.scripts[0].id, count: 1, params: {} }] }; draw(); }, text: "+ New plan" }),
       ].concat(ui.data.plans.map(function (p) {
         return el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!plan && p.id === plan.id), onclick: function () { ui.selected.plans = p.id; draw(); } },
-          [el("span", { text: p.name }), el("small", { text: p.deployed ? "running" : p.rows.reduce(function (n, r) { return n + (r.players ? r.players.length : Number(resolved(r.count, p, {})) || 0); }, 0) + " bots" })]);
+          [el("span", { text: p.name }), el("small", { text: p.deployed ? "running" : p.armed ? "armed" : p.rows.reduce(function (n, r) { return n + (r.players ? r.players.length : Number(resolved(r.count, p, {})) || 0); }, 0) + " bots" })]);
       })));
       var detail;
       if (!plan) {
@@ -337,6 +337,8 @@
               el("td", { class: "bp-muted", text: row.players ? row.players.join(", ") : row.location ? row.location.x + ", " + row.location.y : "where you run it" })]);
           }))]),
           Object.keys(plan.variables || {}).length ? el("div", { class: "bp-section" }, [el("h4", { text: "Plan settings" }), paramsForm(plan.variables, vars, draw)]) : null,
+          triggerSection(plan, vars),
+          plan.deployed ? null : el("h4", { text: plan.trigger ? "Or deploy now" : "Deploy" }),
           plan.deployed ? null : targetPicker(target, ui.data, draw, true),
           preview,
           el("div", { class: "bp-actions" }, [
@@ -351,6 +353,31 @@
         ]);
       }
       return el("div", { class: "bp-body" }, [list, detail]);
+    }
+
+    /** A plan with a trigger: armed or not, asking first or not, Arm / Disarm with the plan settings above. */
+    function triggerSection(plan, vars) {
+      if (!plan.trigger) return null;
+      var trigger = (ui.data.triggers || []).filter(function (t) { return t.id === plan.trigger.id; })[0] || { name: plan.trigger.id, description: "" };
+      var askKey = "ask:" + plan.id;
+      if (ui.drafts[askKey] === undefined) ui.drafts[askKey] = plan.armed ? plan.armed.ask : !!plan.trigger.ask;
+      var ask = el("input", { type: "checkbox", onchange: function (e) {
+        ui.drafts[askKey] = e.target.checked;
+        if (plan.armed) run("/api/bot-scripts/plan/arm", { id: plan.id, variables: plan.armed.variables, ask: e.target.checked }, function () { say(plan.name + (e.target.checked ? " asks first" : " no longer asks")); });
+      } });
+      ask.checked = !!ui.drafts[askKey];
+      var state = plan.armed
+        ? "Armed" + (plan.armed.ask ? ", asking the waiting player first" : "") + ". Its bots log in when the trigger fires and leave when no one is left."
+        : "Not armed: nothing logs in on its own.";
+      return el("div", { class: "bp-section" }, [
+        el("h4", { text: "Trigger: " + trigger.name }),
+        trigger.description ? el("p", { class: "bp-muted", text: trigger.description }) : null,
+        el("p", { class: plan.armed ? "bp-note" : "bp-muted", text: state }),
+        el("label", { class: "bp-row" }, [ask, el("span", { text: "Ask the waiting player first (\"" + (plan.trigger.question || trigger.question || "Fill the game up with bots?") + "\")" })]),
+        el("div", { class: "bp-actions" }, [plan.armed
+          ? el("button", { type: "button", class: "primary", onclick: function () { run("/api/bot-scripts/plan/disarm", { id: plan.id }, function () { say("Disarmed " + plan.name); }); }, text: "Disarm" })
+          : el("button", { type: "button", class: "primary", disabled: ui.busy, onclick: function () { run("/api/bot-scripts/plan/arm", { id: plan.id, variables: vars, ask: !!ui.drafts[askKey] }, function () { say("Armed " + plan.name); }); }, text: "Arm with these settings" })]),
+      ]);
     }
 
     function planEditor() {
@@ -395,6 +422,11 @@
         return el("div", { class: "bp-row" }, [el("code", { text: "$" + key }), type, label, def, choices, el("button", { type: "button", class: "small danger", onclick: function () { delete plan.variables[key]; draw(); }, text: "Remove" })]);
       });
       var valid = plan.name.trim() && plan.id && plan.rows.length && plan.rows.every(function (r) { return r.script; });
+      var triggerPick = el("select", { onchange: function (e) { plan.trigger = e.target.value ? { id: e.target.value, ask: !!(plan.trigger && plan.trigger.ask) } : null; draw(); } },
+        [el("option", { value: "", text: "None: deployed by hand only" })].concat((ui.data.triggers || []).map(function (t) { return el("option", { value: t.id, text: t.name }); })));
+      triggerPick.value = plan.trigger ? plan.trigger.id : "";
+      var triggerAsk = el("input", { type: "checkbox", disabled: !plan.trigger, onchange: function (e) { if (plan.trigger) plan.trigger.ask = e.target.checked; } });
+      triggerAsk.checked = !!(plan.trigger && plan.trigger.ask);
       return el("div", { class: "bp-card" }, [
         el("h3", { text: plan.fresh ? "New plan" : "Edit " + plan.name }),
         el("div", { class: "bp-field" }, [el("label", { text: "Name" }), name]),
@@ -405,9 +437,13 @@
           plan.variables["setting" + n] = { type: "number", label: "Setting " + n, default: 1, min: 0, max: 50 };
           draw();
         }, text: "+ Add a setting" }), el("span", { class: "bp-muted", text: "Use it in a row as $name (count or a script setting)." })])])),
+        el("div", { class: "bp-section" }, [el("h4", { text: "Trigger (optional): when an armed plan logs its bots in" }),
+          el("div", { class: "bp-field" }, [el("label", { text: "Trigger" }), triggerPick]),
+          el("label", { class: "bp-row" }, [triggerAsk, el("span", { text: "Ask the waiting player first by default" })]),
+          el("p", { class: "bp-muted", text: "A row's count is how many players the trigger fills that row's place to. Arm the plan after saving." })]),
         el("div", { class: "bp-actions" }, [
           el("button", { type: "button", class: "primary", disabled: ui.busy || !valid, onclick: function () {
-            var body = { id: plan.id, name: plan.name, description: plan.description, variables: plan.variables, rows: plan.rows.map(function (r) { return { script: r.script, count: r.count, players: r.players, params: r.params, location: r.location }; }) };
+            var body = { id: plan.id, name: plan.name, description: plan.description, variables: plan.variables, trigger: plan.trigger || null, rows: plan.rows.map(function (r) { return { script: r.script, count: r.count, players: r.players, params: r.params, location: r.location }; }) };
             run("/api/bot-scripts/plan/save", body, function () { ui.selected.plans = plan.id; ui.editor = null; say("Saved " + plan.name); });
           }, text: "Save plan" }),
           el("button", { type: "button", onclick: function () { ui.editor = null; draw(); }, text: "Cancel" }),

@@ -193,3 +193,42 @@ test("sdk.server.ask hands other plugins game entities, and their answers come b
   assert.equal(request.player, handle);
   assert.equal(request.also, handle, "entities written back are handles again");
 });
+
+test("no deployment logic outside plugins/bot-scripts: content never logs bots in, deploys or arms a plan, or decides when bots come", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const root = path.join(__dirname, "..", "plugins");
+  // The bot plugin itself, and the operator's control surfaces that only pass a person's or an
+  // agent's request on (the agent MCP and the world-admin panel). Nothing else may.
+  const allowed = [path.join(root, "bot-scripts"), path.join(root, "agent"), path.join(root, "tools", "worldadmin")];
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (allowed.some((prefix) => full === prefix || full.startsWith(prefix + path.sep))) return [];
+    return entry.isDirectory() ? walk(full) : /\.(c?js|ts)$/.test(entry.name) ? [full] : [];
+  });
+  const patterns = [/bot-scripts:control/, /bot-scripts:plan/, /["'`]plan-(deploy|arm|disarm|stop)["'`]/, /require\([^)]*bot-scripts\//, /defineTrigger|Triggers\.BotScripts/, /seedBots/];
+  const offenders = [];
+  for (const file of walk(root)) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const pattern of patterns) if (pattern.test(source)) offenders.push(`${path.relative(root, file)}: ${pattern}`);
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test("trigger logic lives in plans and triggers/, never in a bot script", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const scriptsDir = path.join(__dirname, "..", "plugins", "bot-scripts", "scripts");
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? walk(full) : entry.name.endsWith(".js") ? [full] : [];
+  });
+  const offenders = [];
+  for (const file of walk(scriptsDir)) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const pattern of [/\bfill\s*:\s*\{/, /\btrigger\s*:\s*\{/, /require\([^)]*(Triggers|Plans|Host|Prompt)\.BotScripts/]) {
+      if (pattern.test(source)) offenders.push(`${path.relative(scriptsDir, file)}: ${pattern}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});

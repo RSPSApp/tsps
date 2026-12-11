@@ -6,7 +6,8 @@
 // - in the arena it hunts the target its overlay names (pvp_icons' name line, and the hint arrow),
 //   else goes rogue on the nearest free player it may attack, and fights on the PvP engine;
 // - low on food it may (by its profile's risk) leave through the nearest gate; back in the fort it ends.
-// Its fill rule keeps the crater busy while a real player is in it.
+// When bots log in for a game is a plan's business, never this script's: the bounty-hunter plan and its
+// trigger (bounty-hunter-crater, deploy/triggers/Minigames.Triggers.BotScripts). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
 const GEAR = require("./data/bounty-hunter-gear.json");
@@ -17,7 +18,6 @@ const FORT_ARRIVAL = { x: 3423, y: 4061, z: 0 };
 const FEROX_PORTAL_STAND = { x: 3140, y: 3626, z: 0 };
 const EXITS = [{ x: 3413, y: 4063 }, { x: 3423, y: 4053 }, { x: 3423, y: 4074 }, { x: 3434, y: 4063 }];
 const TARGET_NAME = (90 << 16) | 15;
-const MAX_BOTS = 60;
 const BANDS = { "32-80": "novice", "81-100": "intermediate", "101-110": "veteran", "111-120": "veteran", "121-126": "veteran" };
 // ponytail: our estimate of the crater's mix; no published figure exists. Each band keeps it.
 const STYLE_WEIGHTS = { melee: 45, range: 30, hybrid: 25 };
@@ -193,20 +193,6 @@ function nextBot(bots) {
   return { band, style, profile, index: inBand.filter((bot) => bot.params.style === style).length };
 }
 
-/** While a real player is in the crater: up to MAX_BOTS bots (one a tick), logged in in the fort; none after. */
-const fill = {
-  every: 1,
-  run(f) {
-    if (f.config("BountyHunter:seedBots", true) === false) return;
-    const bots = f.bots();
-    const real = [...f.realPlayersIn(ARENA, 0), ...f.realPlayersIn(FORT, 0)];
-    if (!real.length) {
-      for (const bot of bots) f.remove(bot.name);
-      return;
-    }
-    if (bots.length < MAX_BOTS) f.deploy({ at: FORT_ARRIVAL, params: nextBot(bots), prefix: "BhBot" });
-  },
-};
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -236,7 +222,6 @@ const bountyHunter = M.defineMinigameScript({
   play,
   defensive,
   adjustKit,
-  fill,
 });
 
-module.exports = { bountyHunter, ARENA, FORT, _test: { play, fill, nextBot, defensive, adjustKit, overlayTarget } };
+module.exports = { bountyHunter, ARENA, FORT, nextBot, _test: { play, nextBot, defensive, adjustKit, overlayTarget } };

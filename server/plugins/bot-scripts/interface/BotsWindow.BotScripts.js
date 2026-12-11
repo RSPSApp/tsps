@@ -11,7 +11,9 @@
 //   Plans     bot plans (Plans.BotScripts): set a plan's variables (how many of each kind, where,
 //             which persona), pick who runs it (new bots here, you, or players by name: each takes one
 //             bot's place and runs its script on itself), deploy, stop, delete, and Save bots, which saves the bots in the game
-//             now as a plan.
+//             now as a plan. A plan with a trigger (a minigame's: a real player waiting) also has
+//             Trigger (Arm / Disarm: its bots then log in when the trigger fires, with the variables
+//             as set here) and Ask first (the waiting player is asked "Fill the game up with bots?").
 //   Me        Auto-skill, after the Living World bots' window: pick a skill, then one of its jobs
 //             (nearest first, with how far and which way), where to do it and at what pace, Start.
 //             It runs the skilling script on you; Stop ends it.
@@ -174,7 +176,7 @@ function makeHandlers(ctx) {
       head: "Bot plans",
       rows: () => control("plans").map((plan) => ({
         key: plan.id, label: plan.name,
-        detail: plan.deployed ? "deployed" : `${plan.rows.reduce((sum, entry) => sum + (entry.count ?? 0), 0)} bots`, plan,
+        detail: plan.deployed ? "deployed" : plan.armed ? "armed" : `${plan.rows.reduce((sum, entry) => sum + (typeof entry.count === "number" ? entry.count : 0), 0)} bots`, plan,
       })),
       inspect(state, row, player) {
         if (!row) return { title: "No plan selected", subtitle: "Save bots makes one from the game", fields: [] };
@@ -196,7 +198,14 @@ function makeHandlers(ctx) {
         }));
         const where = [{ kind: "target", label: "Run on", value: TARGETS[draft.target] }];
         if (draft.target === 2) where.push({ kind: "player", label: "Players", value: draft.player || "(type names, comma apart)" });
-        const fields = [...where, ...variables, ...rows];
+        // Arm instead of deploying now: the plan's trigger logs its bots in when it fires.
+        const trigger = row.plan.trigger
+          ? [
+            { kind: "arm", label: "Trigger", value: row.plan.armed ? `Armed${row.plan.armed.ask ? ", asks first" : ""} (click: disarm)` : "Off (click: arm)" },
+            { kind: "ask", label: "Ask first", value: askOf(draft, row.plan) ? "Yes" : "No" },
+          ]
+          : [];
+        const fields = [...trigger, ...where, ...variables, ...rows];
         const total = preview.players ? `${preview.bots} bots + ${preview.players} players` : `${preview.bots} bots`;
         const subtitle = row.plan.deployed ? `Deployed: ${row.plan.deployed.bots.length} bots${row.plan.deployed.players?.length ? ` + ${row.plan.deployed.players.length} players` : ""}`
           : preview.problems.length ? `Would not deploy: ${preview.problems[0]}`
@@ -245,6 +254,9 @@ function makeHandlers(ctx) {
   };
 
   const scriptOf = (id) => control("scripts").find((script) => script.id === id) ?? null;
+
+  /** Whether arming a plan asks the waiting player first: the draft's choice, else how it is armed, else the plan's. */
+  const askOf = (draft, plan) => draft.ask ?? plan.armed?.ask ?? plan.trigger?.ask === true;
 
   /** What a draft belongs to: the selected script, or the selected plan. */
   const subjectOf = (state, row) => (state.tab === TAB.PLANS ? { id: `plan:${row.key}` } : row.script);
@@ -461,6 +473,24 @@ function makeHandlers(ctx) {
             return true;
           }
           break;
+        case "arm": {
+          if (row.plan.armed) {
+            const result = control("plan-disarm", { id: row.key });
+            state.status = `${row.label} disarmed${result.removed.length ? `: ${result.removed.length} bots logged out` : ""}`;
+          } else {
+            const draft = draftOf(state, subjectOf(state, row));
+            control("plan-arm", { id: row.key, variables: draft.params, ask: askOf(draft, row.plan) });
+            state.status = `${row.label} armed: its bots come when a player waits${askOf(draft, row.plan) ? " (and says yes)" : ""}`;
+          }
+          break;
+        }
+        case "ask": {
+          const draft = draftOf(state, subjectOf(state, row));
+          draft.ask = reset ? undefined : !askOf(draft, row.plan);
+          // Armed already: armed again with the new answer (and the variables it was armed with).
+          if (row.plan.armed) control("plan-arm", { id: row.key, variables: row.plan.armed.variables, ask: askOf(draft, row.plan) });
+          break;
+        }
         case "player":
           ask(player, state, state.tab === TAB.PLANS ? "Player names (comma apart):" : "Player name:", (answer) => { draftOf(state, subjectOf(state, row)).player = answer; });
           return true;

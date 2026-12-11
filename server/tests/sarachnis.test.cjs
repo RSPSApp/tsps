@@ -185,14 +185,16 @@ test("melee is edge-adjacent on the 5x5 body, ranged beyond it", () => {
 
 test("every fourth attack is the web, with the captured heal, sounds and freeze", () => {
   assert.equal(Common.WEB_EVERY, 4);
+  assert.equal(Common.WEB_INTERVAL_TICKS, 22);
   assert.deepEqual({ ...Common.HEAL }, { melee: 5, ranged: 10 });
   assert.equal(Common.WEB_FREEZE_TICKS, 6);
   assert.equal(Common.WEB_SAY, "Hsss!");
   assert.equal(Common.BOOTS_MESSAGE, "Your Aranea boots let you avoid the spider-based attack.");
   assert.equal(Common.LEECH_MESSAGE, "Sarachnis leeches some health as she damages you.");
   assert.equal(Common.SOUND.ranged, 555);
-  assert.deepEqual([...Common.SOUND.melee], [543, 541]);
-  assert.equal(Common.SOUND.web, 543);
+  assert.deepEqual([...Common.SOUND.melee], [541]);
+  assert.equal(Common.SOUND.web, null);
+  assert.deepEqual([...Common.SOUND.deathSynth], [542]);
   assert.ok(Common.ARANEA_BOOT_IDS.includes(29806));
 });
 

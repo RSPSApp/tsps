@@ -66,8 +66,9 @@ const MAX_HIT = DATA.combat.maxHit;
 const HEAL = Object.freeze({ melee: DATA.combat.healMelee, ranged: DATA.combat.healRanged });
 /** Captured heal hitsplat. */
 const HEAL_SPLAT = Object.freeze({ mine: 6, others: 6 });
-/** Wiki: every fourth attack is the web; the web binds 6 ticks (Aranea boots negate it). */
+/** Wiki: every fourth attack is the web; live rev 243 runs a ~22-tick web cycle; binds 6 ticks. */
 const WEB_EVERY = DATA.combat.webEveryAttacks;
+const WEB_INTERVAL_TICKS = DATA.combat.webIntervalTicks;
 const WEB_FREEZE_TICKS = DATA.combat.webFreezeTicks;
 const WEB_MESSAGE = DATA.combat.webMessage;
 const WEB_SAY = DATA.combat.webSay;
@@ -198,7 +199,7 @@ module.exports = {
   DATA, BOSS_ID, MELEE_SPAWN_ID, MAGE_SPAWN_ID, WEB_ID, ENTRANCE_ID, EXIT_ID, PEEK_WEB_ID, DUNGEON_WEB_ID,
   LAIR, SPAWN_TILE, TELEPORT_TILE, OUTSIDE_TILE, PEEK_WEB_TILE, DUNGEON_WEB_TILES, CORNERS,
   ANIM, PROJECTILE_ID, PROJECTILE_SHAPE, SOUND,
-  MAX_HIT, HEAL, HEAL_SPLAT, HEAL_GFX, WEB_EVERY, WEB_FREEZE_TICKS, WEB_MESSAGE, WEB_SAY,
+  MAX_HIT, HEAL, HEAL_SPLAT, HEAL_GFX, WEB_EVERY, WEB_INTERVAL_TICKS, WEB_FREEZE_TICKS, WEB_MESSAGE, WEB_SAY,
   BOOTS_MESSAGE, LEECH_MESSAGE, ARANEA_BOOT_IDS, SPAWN_THRESHOLDS,
   ATTACK_SPEED, ATTACK_DISTANCE, RESPAWN_TICKS, DEATH_TICKS,
   INSTANCE_FEE, INSTANCE_DISCOUNTED_FEE, HARD_TIER_VARBIT,

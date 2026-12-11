@@ -34,6 +34,7 @@
     "healMelee": 5,
     "healRanged": 10,
     "webEveryAttacks": 4,
+    "webIntervalTicks": 22,
     "webFreezeTicks": 6,
     "webMessage": "Sarachnis has webbed you in place!",
     "webSay": "Hsss!",
@@ -60,11 +61,11 @@
   },
   "sounds": {
     "ranged": 555,
-    "melee": [543, 541],
-    "web": 543,
+    "melee": [541],
+    "web": null,
     "deathArea1": 539,
     "deathArea2": 538,
-    "deathSynth": [542, 537],
+    "deathSynth": [542],
     "minionMageCast": 543,
     "minionMageImpact": 227,
     "minionMageImpactDelay": 116

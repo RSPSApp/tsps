@@ -5,12 +5,14 @@ import { ObjectIdentifiers } from "../../util/ObjectIdentifiers";
 import { Misc } from "../../util/Misc";
 
 /**
- * Examine text by object id: the Wiki's (osrsreboxed-db's `scripts.examines` dump), with the
- * examines captured live over it - they are what the server sent, and cover ids the Wiki's
- * pages do not list. The dump is regenerated; the overrides are kept by hand.
+ * Examine text by object id. The Wiki's dump (osrsreboxed-db's `scripts.examines`) is the
+ * primary source, with the examines captured live over it. The gap file fills named ids
+ * neither describes from the osrs-examines capture (Joshua-F/osrs-examines); it never
+ * replaces an existing text, so the sources may disagree without changing an examine.
  */
 const EXAMINES_FILE = "data/definitions/object-examines.json";
 const EXAMINE_OVERRIDES_FILE = "data/definitions/object-examine-overrides.json";
+const EXAMINE_GAPS_FILE = "data/definitions/object-examine-gaps.json";
 
 export class ObjectDefinition extends ObjectIdentifiers {
     private static readonly definitions = new Map<number, ObjectDefinition>();
@@ -96,9 +98,9 @@ export class ObjectDefinition extends ObjectIdentifiers {
 
     /**
      * OSRS sends loc examine text from the server, so the cache has none of it
-     * (`desc` only ever gets set on older caches). It comes from object-examines.json; a loc
-     * it doesn't cover gets a generic line instead of the bare name the examine packet used
-     * to echo back.
+     * (`desc` only ever gets set on older caches). It comes from object-examines.json,
+     * then the gap file; a loc they do not cover gets a generic line instead of the bare
+     * name the examine packet used to echo back.
      */
     getExamine(): string {
         const examine = ObjectDefinition.examineText(this.id);
@@ -110,8 +112,10 @@ export class ObjectDefinition extends ObjectIdentifiers {
 
     /** The examine text recorded for an object id, or null. */
     static examineText(id: number): string | null {
-        // Read on the first examine, not at boot.
+        // Read on the first examine, not at boot. The gap file is lowest precedence: it only
+        // holds ids the other two sources do not, and a future Wiki dump wins if it catches up.
         ObjectDefinition.examines ??= {
+            ...JSON.parse(fs.readFileSync(path.resolve(EXAMINE_GAPS_FILE), "utf8")),
             ...JSON.parse(fs.readFileSync(path.resolve(EXAMINES_FILE), "utf8")),
             ...JSON.parse(fs.readFileSync(path.resolve(EXAMINE_OVERRIDES_FILE), "utf8")),
         } as Record<string, string>;

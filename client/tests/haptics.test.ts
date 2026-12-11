@@ -129,7 +129,7 @@ test("the cache's gameoption_set reaches the haptic switches and the long-press"
     });
 });
 
-test("vibrate on interaction: world ops pulse; interface ops, Walk here, Examine and Cancel do not", () => {
+test("vibrate on interaction: world ops and examines pulse; interface ops, Walk here and Cancel do not", () => {
     countingPulses((pulses) => {
         applyTouchGameOption({ setMinimenuLongPressMs() {} }, HapticEvent.OP, 1);
         const pulsesFor = (opcode: number) => {
@@ -141,12 +141,15 @@ test("vibrate on interaction: world ops pulse; interface ops, Walk here, Examine
             return pulses.length - before;
         };
         for (const opcode of [MenuOpcode.NpcFirstOption, MenuOpcode.GameObjectFirstOption, MenuOpcode.GameObjectFifthOption,
-            MenuOpcode.GroundItemThirdOption, MenuOpcode.PlayerSecondOption, MenuOpcode.ItemUseOnNpc, MenuOpcode.WidgetTargetOnGameObject]) {
+            MenuOpcode.GroundItemThirdOption, MenuOpcode.PlayerSecondOption, MenuOpcode.ItemUseOnNpc, MenuOpcode.WidgetTargetOnGameObject,
+            // Deprioritized entries: Attack on a stronger NPC or player, picked from the minimenu.
+            MenuOpcode.NpcSecondOption + 2000, MenuOpcode.PlayerFirstOption + 2000, MenuOpcode.GameObjectFifthOption + 2000,
+            MenuOpcode.ExamineObject, MenuOpcode.ExamineNpc, MenuOpcode.ExamineGroundItem]) {
             assert.equal(pulsesFor(opcode), 1, `opcode ${opcode} pulses`);
         }
         for (const opcode of [MenuOpcode.WalkHere, MenuOpcode.CC_OP, MenuOpcode.CC_OP_LowPriority, MenuOpcode.WidgetContinue,
-            MenuOpcode.WidgetTarget, MenuOpcode.ItemFirstOption, MenuOpcode.UseItem, MenuOpcode.ExamineNpc, MenuOpcode.Cancel,
-            MenuOpcode.WorldMap1]) {
+            MenuOpcode.WidgetTarget, MenuOpcode.ItemFirstOption, MenuOpcode.UseItem, MenuOpcode.ExamineInventoryItem, MenuOpcode.Cancel,
+            MenuOpcode.WorldMap1, MenuOpcode.WalkHere + 2000, MenuOpcode.CC_OP + 2000]) {
             assert.equal(pulsesFor(opcode), 0, `opcode ${opcode} stays silent`);
         }
     });

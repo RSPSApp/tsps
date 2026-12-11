@@ -17,11 +17,13 @@ export enum HapticEvent {
 
 /**
  * "Vibrate on interaction" answers "any non-interface interaction (except Walk-here)" (Wiki,
- * Settings): the ops and targeted uses on a loc, NPC, player or ground item. Interface ops,
- * Walk here and Cancel do not pulse. Ours: Examine is left out as well.
+ * Settings): the ops, targeted uses and Examine on a loc, NPC, player or ground item. Interface
+ * ops (an inventory item's Examine among them), Walk here and Cancel do not pulse. A
+ * deprioritized entry (Attack on a stronger NPC) carries its opcode + 2000 until it is performed.
  */
 export function isHapticInteractionOpcode(opcode: number): boolean {
-    return (opcode >= 1 && opcode <= 22) || (opcode >= 44 && opcode <= 51) || opcode === 1001;
+    const op = opcode >= 2000 ? opcode - 2000 : opcode;
+    return (op >= 1 && op <= 22) || (op >= 44 && op <= 51) || (op >= 1001 && op <= 1004);
 }
 
 /** Length of the Android pulse. */

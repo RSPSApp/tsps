@@ -73,10 +73,10 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
   a capture.
 - **Haptics** (`game/input/Haptics.ts`): the cache's settings script 4618 writes game options 2-5
   from varbits 13831-13834 (on op, on drag, on minimenu open: on unless disabled; on minimenu
-  entry hover: off unless enabled). A finger that interacts with the world (an op or a targeted
-  use on a loc, NPC, player or ground item), starts a widget drag or long-presses gets one
+  entry hover: off unless enabled). A finger that interacts with the world (an op, a targeted
+  use or Examine on a loc, NPC, player or ground item, deprioritized entries included), starts a widget drag or long-presses gets one
   pulse. Interface ops and Walk here do not pulse (Wiki, Settings: "any non-interface
-  interaction (except Walk-here)"); ours: nor does Examine. Ours: the pulse is `navigator.vibrate(10)` on Android and, on iOS
+  interaction (except Walk-here)"). Ours: the pulse is `navigator.vibrate(10)` on Android and, on iOS
   Safari (no Vibration API), the tick WebKit plays for a switch checkbox toggled through its
   label; there is one strength. A finger arriving on another minimenu entry pulses when that
   setting is on. Tab stones (click listeners, not ops) do not pulse.

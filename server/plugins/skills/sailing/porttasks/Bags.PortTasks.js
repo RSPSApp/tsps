@@ -8,7 +8,7 @@ const PENDING_ATTRIBUTE = "port-tasks:pending-bag-rewards";
 const COINS = [[800, 1200], [1600, 2400], [2400, 3600], [3600, 5400], [6400, 9600]];
 const SIZES = ["Tiny", "Small", "Medium", "Large", "Huge"];
 const PENDING_COIN_ATTRIBUTE = "port-tasks:pending-coin-bags";
-const FULL_TEXT = "You need at least two free inventory spaces to open this sack.";
+const FULL_TEXT = "You need at least two free inventory spaces to open<br>this sack.";
 
 function openCoinBag({ player, itemId, item, slot, interfaceId }) {
   const size = common.DATA.coinBags.indexOf(itemId);

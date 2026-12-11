@@ -99,7 +99,7 @@
 
   "items": {
     "mark": 24711, "shard": 24709, "token": 24719, "grapple": 24721, "focus": 24723, "symbol": 24725, "hammer": 24727, "ring": 24731,
-    "mithGrapple": 9418, "plank": 960, "nails": 1539, "saw": 8794, "crystalSaw": 9625, "hammerTool": 2347, "vampyreDust": 3325,
+    "mithGrapple": 9418, "plank": 960, "nails": 1539, "vampyreDust": 3325,
     "lockpick": 1523, "strangeLockpick": 24740
   },
 
@@ -181,7 +181,7 @@
   "_quest": "Wiki: the Sepulchre needs Sins of the Father completed. Unrecorded: the refusal's wording.",
   "quest": "sins_of_the_father",
   "requirements": { "ranged": 62, "construction": 56, "prayer": 54, "thieving": 66, "grandThieving": 84, "brazierDust": 2 },
-  "_enchants": "Wiki: the portal takes any of the Lvl-1 to Lvl-7 Enchant spells; the highest one the player can cast is used. [magic level, [[rune, amount]]].",
+  "_enchants": "Wiki: the portal takes any of the Lvl-1 to Lvl-7 Enchant spells; the highest one the player can cast is used, the lowest with the Hallowed focus worn (Hallowed Sepulchre/Strategies). [magic level, [[rune, amount]]].",
   "enchants": [
     [93, [[564, 1], [565, 20], [566, 20]]],
     [87, [[564, 1], [557, 20], [554, 20]]],

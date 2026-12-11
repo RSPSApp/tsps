@@ -58,8 +58,8 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
 - **Drops and middle stairs.** All seven recorded drops land by their face: f0 at +1,-3; f1 at -3,+1; f2 at +1,+3; f3 at +3,+1. The unrecorded floor 4 north drop uses the same rule. The three recorded middle stairs are as recorded. Floor 1's east stairs mirror the west ones about x 2272. Floor 2's north and south stairs can't be derived, and no recorded layout uses them.
 - **Platforms.** Two hops of two tiles, 2 ticks apart, each with `human_jump_stones` and 12/27 cycles. Coming from the far side: "You don't see any reason to go back that way.".
 - **Pillars.** Pairs two tiles apart. The swing crosses them from five tiles out on one side to five on the other, starting from the end the player can walk to (a breadth-first search over the instance's collision). This reproduces the recorded F3 swing, 2413 → 2408 → 2403.
-- **Bridge.** Repair it (Construction 56, 2 planks, 5 nails, a saw and a hammer), then cross from a tile past one end to a tile past the other. Recorded: 5981 → 5975. Floor 5's bridge over the pool is its own loc, `hallowed_construction_pool_multi` (39528), on the same `hallowed_construction_state` (rsprox captures, local 1000598: refused with "The magic of the Hallowed Sepulchre prevents you from building this bridge." once the floor was sealed). Its crossing isn't recorded; ours: the same end-to-end rule, 5864 → 5858 at x 2244.
-- **Portal.** Power it with the best Enchant spell the player can cast, then pass through the middle tile of the five-wide frame. Recorded: x 2386, 5839 → 5843.
+- **Bridge.** Repair it (Construction 56, 2 planks, 5 nails, a saw and a hammer: any saw or hammer the shared `items/Saws.js` and `items/Hammers.js` accept, carried or wielded, or the Hallowed hammer carried or wielded, which counts only here; Wiki, Hallowed Sepulchre/Strategies: "Having a Hallowed hammer equipped or in the inventory"), then cross from a tile past one end to a tile past the other. Recorded: 5981 → 5975. Floor 5's bridge over the pool is its own loc, `hallowed_construction_pool_multi` (39528), on the same `hallowed_construction_state` (rsprox captures, local 1000598: refused with "The magic of the Hallowed Sepulchre prevents you from building this bridge." once the floor was sealed). Its crossing isn't recorded; ours: the same end-to-end rule, 5864 → 5858 at x 2244.
+- **Portal.** Power it with the best Enchant spell the player can cast (the lowest one with the Hallowed focus worn in the shield slot; Wiki, Hallowed Sepulchre/Strategies: "causes you to cast the lowest enchantment spell you have the runes and level for"), then pass through the middle tile of the five-wide frame. Recorded: x 2386, 5839 → 5843.
 - **Brazier.** The Saradomin Brazier on floors 2-4 has two halves, `hallowed_prayer_multi` (39525) and `hallowed_prayer_multi_mirror` (39526). Both are multilocs on `hallowed_prayer_state`, with Sacrifice at 1, and a click on either half does the same thing. Lighting it takes the Wiki's 2 vampyre dust (1 with the Hallowed symbol worn; carried in the pack it saves nothing) and gives 200 Prayer XP. Recorded (rsprox captures, local 1000598): `hallowed_prayer_ashes_offered` 1, the state 2, "You see the flame change as your offerings are accepted." as spam, `human_bone_sacrifice` and sound 958. Without the dust it shows the "You need to bring a suitable offering…" box.
 - **Holy barrier.** `hallowed_treasure_prayer_barrier_multi` (39534) is the tile between the brazier's halves, with Pass-through once the state is 2. Recorded (local 1000598: 2519 → 2521 and 2529 → 2527 at y 5960 on floor 2, 2413 → 2415 at y 5828 on floor 3):
   - the player arrives on the tile beside the barrier, faces it the next tick, and the tick after that walks to the far side, two tiles in one tick;
@@ -107,6 +107,8 @@ Exchange on the Mysterious Stranger opens Hallowed Sepulchre Equipment Storage. 
 - Death handling beyond the run ending (no recording has a death inside).
 - The ambient NPCs.
 - The clue and Mysterious page tertiaries.
+- Failing a portal frame or bending the bridge's nails: the Wiki gives no rates (its Portal frame table says "Unknown"), so neither fails here, and the Hallowed focus's guaranteed success and the Hallowed hammer's unbent nails change nothing yet. The focus's speed-up is not stated as a number either.
+- Casting a chosen Enchant spell on a portal frame by hand (Wiki, Portal frame).
 - The `hallowed_pb_reset_1`-`7` varbits live sets to 1 as the Mausoleum Door fades (rsprox.net 3050); what they gate isn't known.
 
 ## Tests
@@ -116,6 +118,7 @@ Exchange on the Mysterious Stranger opens Hallowed Sepulchre Equipment Storage. 
 - the entry and its menu; the layouts and the timer;
 - every obstacle kind;
 - the recorded pillar, bridge, portal and Holy barrier crossings, the brazier from either half, and the drop face rule;
+- the bridge's tools (any shared saw or hammer, wielded too, and the Hallowed hammer) and the Hallowed focus's lowest Enchant;
 - the pillar start found by walking;
 - the coffins and loot tables;
 - the obelisk, the shard, the token and logout;

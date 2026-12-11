@@ -878,7 +878,6 @@ function rollCatch(player, tool, random = Math.random, bonus = 100) {
   return caught;
 }
 
-/** Fishing's chat lines go on the spam channel, as every recorded one does. */
 /** One more `amount` for tracking_fish_caught. This plugin is its only writer ("fishing:count-fish"). */
 function countFish(player, amount = 1) {
   if (!player || !(amount > 0)) return;
@@ -902,6 +901,7 @@ function sendFishCaught({ player }) {
   if (caught > 0) player.getPacketSender().sendConfig(CacheDefinitions.getVarpId(FISH_CAUGHT_VARP), caught);
 }
 
+/** Fishing's chat lines go on the spam channel, as every recorded one does. */
 function spam(player, text) {
   player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, text);
 }

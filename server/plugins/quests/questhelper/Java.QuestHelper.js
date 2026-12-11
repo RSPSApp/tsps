@@ -1,7 +1,7 @@
 "use strict";
 // Finds a JDK 21 for the Quest Helper bridge. Shared by the server's auto-start and the root
 // `yarn bridge` / `yarn bridge:setup` scripts. QUEST_HELPER_JAVA_HOME wins, then JAVA_HOME, then
-// any installed jdk-21 in the usual places.
+// any installed jdk-21 in the usual places (Homebrew's openjdk@21 included).
 const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
@@ -29,14 +29,19 @@ function findJavaHome({env=process.env,platform=os.platform(),home=os.homedir(),
   const programFiles=env.ProgramFiles??'C:/Program Files';
   const roots=platform==='win32'
     ?[path.join(programFiles,'Eclipse Adoptium'),path.join(programFiles,'Java'),path.join(programFiles,'Microsoft'),path.join(home,'.gradle','jdks')]
-    :[path.join(home,'.gradle','jdks'),'/usr/lib/jvm','/Library/Java/JavaVirtualMachines'];
+    :[path.join(home,'.gradle','jdks'),'/usr/lib/jvm','/Library/Java/JavaVirtualMachines',
+      // Homebrew's openjdk@21 (Apple silicon, then Intel), which macOS's java_home does not list.
+      '/opt/homebrew/opt','/usr/local/opt'];
   for(const dir of roots){
     if(!exists(dir))continue;
     let entries;
     try{entries=list(dir);}catch{continue;}
+    const brew=dir.endsWith('/opt');
     for(const entry of entries){
-      // macOS bundles keep the JDK under Contents/Home.
-      for(const jdk of [path.join(dir,entry),path.join(dir,entry,'Contents','Home')])
+      if(brew&&!entry.startsWith('openjdk'))continue;
+      // macOS bundles keep the JDK under Contents/Home; Homebrew keeps that bundle under libexec.
+      const jdks=brew?[path.join(dir,entry,'libexec','openjdk.jdk','Contents','Home')]:[path.join(dir,entry),path.join(dir,entry,'Contents','Home')];
+      for(const jdk of jdks)
         if(exists(path.join(jdk,'bin',java))&&majorVersion(jdk,{read})===21)return jdk;
     }
   }

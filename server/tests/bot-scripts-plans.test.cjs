@@ -13,9 +13,12 @@ const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
 
 const spawned = [];
 const removed = [];
+// What the .env arms at startup unless it says otherwise (Plans.Bots startupPlans).
+const STARTUP_ARMED = ["castle-wars", "pest-control", "last-man-standing", "bounty-hunter"];
 
 function setup() {
   Plans.reset();
+  Plans.useDefaults({ armed: STARTUP_ARMED });
   Plans._state.file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "plans-")), "bot-plans.json");
   spawned.length = 0;
   removed.length = 0;
@@ -70,7 +73,7 @@ test("save, deploy where the admin stands, stop: bots log out", () => {
   assert.deepEqual(spawned[0].at, { x: 3200, y: 3200, z: 0 }, "rows without a location log in where the plan is deployed");
   assert.deepEqual(spawned[3].at, { x: 3164, y: 3416, z: 0 });
   assert.ok(control("plans").find((entry) => entry.id === "market").deployed);
-  assert.throws(() => control("plan-deploy", { id: "market", location: { x: 1, y: 1, z: 0 } }), /already deployed/);
+  assert.equal(deployed.instance, "market_1", "a deploy is a copy of the plan with a name of its own");
 
   Plans.forget("Shopper1");
   const stopped = control("plan-stop", { id: "market" });
@@ -113,7 +116,7 @@ test("a row with players runs the script on players already online; stopping end
   control("plan-save", { plan: { id: "crew", name: "Crew", rows: [{ script: "roam", players: ["Ann", "Bob", "Ann"], params: { radius: 5 } }] } });
   const deployed = control("plan-deploy", { id: "crew" });
   assert.deepEqual(deployed.players, ["Ann", "Bob"]);
-  assert.deepEqual(runs.map((run) => [run.username, run.id, run.origin]), [["Ann", "roam", "plan:crew"], ["Bob", "roam", "plan:crew"]]);
+  assert.deepEqual(runs.map((run) => [run.username, run.id, run.origin]), [["Ann", "roam", "plan:crew_1"], ["Bob", "roam", "plan:crew_1"]]);
   assert.deepEqual(spawned, [], "no new bots are logged in");
   const stopped = control("plan-stop", { id: "crew" });
   assert.deepEqual(stopped.stopped, ["Ann", "Bob"]);
@@ -186,7 +189,7 @@ test("plan-preview: rows with variables filled in, the bots that would log in, w
   assert.equal(spawned.length, 0, "previewing logs nobody in");
   assert.equal(control("plan-preview", { id: "pv" }).problems.length, 1, "a row with no place to log in");
   control("plan-deploy", { id: "pv", location: { x: 1, y: 1, z: 0 } });
-  assert.match(control("plan-preview", { id: "pv", location: { x: 1, y: 1, z: 0 } }).problems[0], /already deployed/);
+  assert.deepEqual(control("plan-preview", { id: "pv", location: { x: 1, y: 1, z: 0 } }).problems, [], "a deployed plan can be deployed again");
   assert.throws(() => control("plan-preview", { id: "pv", variables: { n: 99 } }), /must be 0-10/);
 });
 
@@ -282,7 +285,7 @@ test("the default minigame plans name real scripts and parameters, with the bot 
   const real = new Map([castleWars, soulWars, pestControl, lastManStanding, bountyHunter].map((script) => [script.id, script]));
   const ids = ["castle-wars", "soul-wars", "pest-control", "last-man-standing", "bounty-hunter"];
   for (const plan of control("plans").filter((entry) => ids.includes(entry.id))) {
-    const counts = plan.id === "pest-control" ? ["novice", "intermediate", "veteran"] : plan.id === "last-man-standing" ? ["casual", "competitive"] : ["bots"];
+    const counts = plan.id === "pest-control" ? ["novice", "intermediate", "veteran"] : plan.id === "last-man-standing" ? ["casual", "competitive"] : plan.id === "castle-wars" ? ["saradomin", "zamorak"] : ["bots"];
     for (const name of counts) assert.ok(plan.variables[name], `${plan.id} has a ${name} variable`);
     for (const row of plan.rows) {
       const script = real.get(row.script);
@@ -291,13 +294,15 @@ test("the default minigame plans name real scripts and parameters, with the bot 
     }
   }
   assert.deepEqual(ids.filter((id) => !control("plans").some((plan) => plan.id === id)), []);
-  // Each names its trigger; the ones that kept their game busy before are armed, Castle Wars and Soul Wars wait for an admin.
+  // Each names its trigger; the .env arms Castle Wars and the busy ones by default, Soul Wars waits for an admin.
   const armed = Object.fromEntries(control("plans").filter((plan) => ids.includes(plan.id)).map((plan) => [plan.id, !!plan.armed]));
-  assert.deepEqual(armed, { "castle-wars": false, "soul-wars": false, "pest-control": true, "last-man-standing": true, "bounty-hunter": true });
+  assert.deepEqual(armed, { "castle-wars": true, "soul-wars": false, "pest-control": true, "last-man-standing": true, "bounty-hunter": true });
   assert.ok(control("plans").filter((plan) => ids.includes(plan.id)).every((plan) => plan.trigger?.id));
-  const team = control("plan-preview", { id: "castle-wars", variables: { team: "zamorak" } });
-  assert.equal(team.rows[0].params.team, "zamorak", "the plan passes the team it joins to the script");
-  const preview = control("plan-preview", { id: "castle-wars", variables: { bots: 12 } });
+  // Castle Wars covers the whole game: a row for each team's portal, 20 a team unless set.
+  const game = control("plan-preview", { id: "castle-wars" });
+  assert.deepEqual(game.rows.map((row) => [row.params.team, row.count]), [["saradomin", 20], ["zamorak", 20]]);
+  assert.equal(game.bots, 40);
+  const preview = control("plan-preview", { id: "castle-wars", variables: { saradomin: 12, zamorak: 0 } });
   assert.equal(preview.bots, 12);
   // Pest Control bots log in aboard their own lander (its deck), not on the novice jetty.
   const landers = control("plan-preview", { id: "pest-control", variables: { novice: 0, intermediate: 5, veteran: 3 } });
@@ -309,8 +314,9 @@ test("the default minigame plans name real scripts and parameters, with the bot 
 test("plans arm with their trigger and variables, disarm, and the choice outlives a restart", () => {
   const control = (action, args = {}) => Control.actions[action](args);
   assert.ok(control("triggers").some((trigger) => trigger.id === "castle-wars-waiting"));
-  const armed = control("plan-arm", { id: "castle-wars", variables: { bots: "8", team: "saradomin" } });
-  assert.deepEqual(armed.armed, { variables: { bots: 8, team: "saradomin" }, ask: true }, "typed variables are coerced; ask defaults to the plan's trigger.ask");
+  assert.deepEqual(control("plans").find((plan) => plan.id === "castle-wars").armed, { variables: {}, ask: true }, "armed by the .env with the plan's own defaults");
+  const armed = control("plan-arm", { id: "castle-wars", variables: { saradomin: "8", zamorak: "6" } });
+  assert.deepEqual(armed.armed, { variables: { saradomin: 8, zamorak: 6 }, ask: true }, "typed variables are coerced; ask defaults to the plan's trigger.ask");
   assert.equal(control("plan-arm", { id: "castle-wars", variables: {}, ask: false }).armed.ask, false);
   control("plan-disarm", { id: "bounty-hunter" });
   const armedPlans = () => Plans.armedPlans().map((entry) => entry.plan.id).sort();
@@ -319,6 +325,7 @@ test("plans arm with their trigger and variables, disarm, and the choice outlive
   assert.equal(saved["bounty-hunter"], false, "a default disarmed by an admin stays disarmed");
   const file = Plans._state.file;
   Plans.reset();
+  Plans.useDefaults({ armed: STARTUP_ARMED });
   Plans._state.file = file;
   assert.deepEqual(armedPlans(), ["castle-wars", "last-man-standing", "pest-control"], "arming is read back after a restart");
   assert.throws(() => control("plan-arm", { id: "varrock-oaks" }), /no trigger/, "a plan without a trigger is deployed, not armed");
@@ -362,7 +369,7 @@ test("the agent MCP's bot_plan does everything with plans: save, get, update, pr
   const onPlayers = await plan({ op: "preview", id: "lms-crew", players: ["Ann", "Bob", "Cy"] });
   assert.deepEqual(onPlayers.rows[0].players, ["Ann", "Bob", "Cy"], "preview on named players, one per bot");
   assert.equal((await plan({ op: "disarm", id: "lms-crew" })).armed, null);
-  // A default plan armed by itself stays armed when edited.
+  // A plan the .env arms stays armed when edited.
   // (Saved without the script check: this test loads no minigame scripts.)
   const pest = Plans.save(registerSdkTools.updatedPlan(await plan({ op: "get", id: "pest-control" }), { description: "busier" }));
   assert.ok(pest.armed, "editing pest-control does not disarm it");
@@ -522,4 +529,35 @@ test("a script's account setup is its default plan: default-<script> holds it, t
   assert.deepEqual(Plan.expandSetup({ script: "follow_player", params: { kit: "zerker" }, players: true, setup: ["default", { skills: { attack: 5 } }] }),
     [{ pvpKit: "zerker" }, { skills: { attack: 5 } }]);
   assert.throws(() => require("../plugins/player-sdk/Script.PlayerSdk").defineBotScript({ id: "x", name: "x", setup: {}, run() {} }), /no setup/);
+});
+
+test("a plan deployed again is a copy of its own: market_1, market_2; stopping a plan stops every copy", () => {
+  control("plan-save", { plan: { id: "market", name: "Market day", rows: [{ script: "roam", count: 2, params: {}, prefix: "M" }] } });
+  const at = { x: 3200, y: 3200, z: 0 };
+  const first = control("plan-deploy", { id: "market", location: at });
+  const second = control("plan-deploy", { id: "market", location: at });
+  assert.deepEqual([first.instance, second.instance], ["market_1", "market_2"]);
+  assert.notDeepEqual(first.bots, second.bots);
+  const plan = control("plans").find((entry) => entry.id === "market");
+  assert.deepEqual(plan.instances.map((entry) => entry.name), ["market_1", "market_2"]);
+  assert.equal(plan.deployed.bots.length, 4, "deployed is every copy together");
+  assert.deepEqual(control("plan-stop", { id: "market_1" }).removed, first.bots, "a copy stops by its own name");
+  assert.deepEqual(control("plans").find((entry) => entry.id === "market").instances.map((entry) => entry.name), ["market_2"]);
+  assert.equal(control("plan-deploy", { id: "market", location: at }).instance, "market_1", "a freed name is used again");
+  const stopped = control("plan-stop", { id: "market" });
+  assert.deepEqual(stopped.instances.sort(), ["market_1", "market_2"], "a plan's name stops all its copies");
+  assert.throws(() => control("plan-stop", { id: "market" }), /not deployed/);
+});
+
+test("the .env arms plans by id with their default variables; unknown ids are reported", () => {
+  const Bots = require("../plugins/bots/plans/Plans.Bots");
+  assert.deepEqual(Bots.startupPlans({}).armed, Bots.DEFAULT_ARMED, "the four minigame plans unless set");
+  assert.deepEqual(Bots.startupPlans({ BOT_PLANS_ARMED: "castle-wars, Soul-Wars", BOT_PLANS_DEPLOYED: "living-personas" }), { armed: ["castle-wars", "soul-wars"], deployed: ["living-personas"] });
+  assert.deepEqual(Bots.startupPlans({ BOT_PLANS_ARMED: "" }).armed, [], "set empty: none");
+  assert.deepEqual(Plans.useDefaults({ armed: ["soul-wars", "nope"] }), ["nope"]);
+  assert.deepEqual(Plans.armedPlans().map((entry) => entry.plan.id), ["soul-wars"]);
+  assert.deepEqual(control("plans").find((plan) => plan.id === "castle-wars").armed, null);
+  // An arming saved before the plan changed keeps the variables the plan still has.
+  Plans._state.arming.set("castle-wars", { variables: { bots: 10, team: "guthix", saradomin: 5 }, ask: true });
+  assert.deepEqual(control("plans").find((plan) => plan.id === "castle-wars").armed, { variables: { saradomin: 5 }, ask: true });
 });

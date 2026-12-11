@@ -17,11 +17,12 @@
 //                 trigger: its bots log in when a real player waits), Star, Save (what you changed into
 //                 the plan), Save as (a copy, or a new plan from the bots in the game), Rename, Delete.
 //
-// Favourites are the player's own (a saved player attribute, no file). Search narrows both lists (name, id, description). The window only asks the bots plugin's control
+// Favourites are the player's own (a saved player attribute, no file). Search narrows both lists (name, id, description) as you type in the box (the client's search socket). The window only asks the bots plugin's control
 // surface (Control.Bots actions); everything it shows is text or a pre-built variant shown or
 // hidden. Each player's state lives in a WeakMap, every click is checked against the open window, and
 // a typed answer is only taken for the prompt that asked it.
 
+const { randomUUID } = require("node:crypto");
 const L = require("./Layout.BotsWindow.Bots");
 const { createFavourites } = require("../Favourites.Bots");
 
@@ -30,6 +31,7 @@ const { GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, COMPONENT: K, TAB, TABS, ROW, FI
 const INTERFACE = L.buildInterface();
 const sessions = new WeakMap();
 const MAX_NEW_BOTS = 50;
+const BUTTONS_SLOTS = Object.freeze(L.BUTTONS.map((_, slot) => slot));
 const TARGETS = Object.freeze(["New bots", "Me", "A player"]);
 const KIND = Object.freeze({ [TAB.SCRIPTS]: "scripts", [TAB.PLANS]: "plans" });
 
@@ -48,7 +50,7 @@ function registerBotsWindow(api, control, deps = {}) {
   const ctx = { api, control, favourites: deps.favourites ?? createFavourites() };
   const handlers = makeHandlers(ctx);
   api.onInterfaceActionButton(K.TAB_LABEL.map(uid), handlers.clickTab);
-  api.onInterfaceActionButton([uid(K.SEARCH_TEXT)], handlers.clickSearch);
+  api.onCustomEvent?.("player:widget-action", handlers.searchRequest);
   api.onInterfaceActionButton(K.ROW_BAND.map(uid), handlers.clickRow);
   api.onInterfaceActionButton(K.FIELD_BAND.map(uid), handlers.clickField);
   api.onInterfaceActionButton(Object.values(K.BUTTON_LABEL).flat(2).map(uid), handlers.clickButton);
@@ -96,26 +98,34 @@ function scriptRows({ scripts, favourites = new Set(), running = new Map(), quer
   ]);
 }
 
-/** The plans in sections: FAVOURITES, RUNNING (deployed or armed), MINIGAMES, LIVING WORLD, SCRIPT DEFAULTS, MY PLANS, the rest. */
+/**
+ * The plans in sections: FAVOURITES, RUNNING (each deployed copy by its name, castle-wars_1, and the armed
+ * plans), MINIGAMES, LIVING WORLD, SCRIPT DEFAULTS, MY PLANS, the rest. A plan is a template: it can be
+ * deployed again and again, each deploy a copy of its own.
+ */
 function planRows({ plans, favourites = new Set(), query = "" }) {
-  const own = plans.filter((plan) => matches(query, plan.name, plan.id, plan.description))
-    .map((plan) => {
-      const count = plan.rows.reduce((sum, entry) => sum + (typeof entry.count === "number" ? entry.count : entry.players?.length ?? 0), 0);
-      return { key: plan.id, label: plan.name, plan, star: favourites.has(plan.id), detail: plan.deployed ? "running" : plan.armed ? "armed" : `${count} bots` };
-    });
-  const running = (row) => !!(row.plan.deployed || row.plan.armed);
-  const rest = own.filter((row) => !row.star && !running(row));
-  const take = (test) => rest.filter(test);
+  const found = plans.filter((plan) => matches(query, plan.name, plan.id, plan.description));
+  const instances = found.flatMap((plan) => (plan.instances ?? []).map((instance) => ({
+    key: `~${instance.name}`, label: instance.name, plan, instance, detail: `${instance.bots.length + instance.players.length} running`,
+  })));
+  // A single script's automatic plan is its one copy: it shows as that copy only.
+  const own = found.filter((plan) => !(plan.auto && plan.deployed)).map((plan) => {
+    const count = plan.rows.reduce((sum, entry) => sum + (typeof entry.count === "number" ? entry.count : entry.players?.length ?? 0), 0);
+    const copies = plan.instances?.length ?? 0;
+    return { key: plan.id, label: plan.name, plan, star: favourites.has(plan.id), detail: plan.armed ? "armed" : copies ? `${copies} running` : `${count} bots` };
+  });
+  const armed = (row) => !!row.plan.armed;
+  const rest = own.filter((row) => !row.star && !armed(row));
   const kinds = [
     ["MINIGAMES", (row) => !!row.plan.trigger && !row.plan.auto],
     ["LIVING WORLD", (row) => row.key.startsWith("living")],
     ["SCRIPT DEFAULTS", (row) => row.key.startsWith("default-")],
     ["MY PLANS", (row) => row.plan.source === "saved" && !row.plan.auto],
   ];
-  const sections = [["FAVOURITES", own.filter((row) => row.star)], ["RUNNING", own.filter((row) => !row.star && running(row))]];
+  const sections = [["FAVOURITES", own.filter((row) => row.star)], ["RUNNING", [...instances, ...own.filter((row) => !row.star && armed(row))]]];
   const placed = new Set();
   for (const [title, test] of kinds) {
-    const items = take((row) => !placed.has(row.key) && test(row));
+    const items = rest.filter((row) => !placed.has(row.key) && test(row));
     items.forEach((row) => placed.add(row.key));
     sections.push([title, items]);
   }
@@ -152,6 +162,14 @@ function makeHandlers(ctx) {
       return { ...clean, ...(counts[index] !== undefined ? { count: counts[index] } : {}), params: { ...(row.params ?? {}), ...(params[index] ?? {}) } };
     });
   }
+
+  /** The number the next deploy of `plan` gets (castle-wars_2 when castle-wars_1 runs). */
+  const nextCopy = (plan) => {
+    const taken = new Set((plan.instances ?? []).map((instance) => instance.name));
+    let n = 1;
+    while (taken.has(`${plan.id}_${n}`)) n++;
+    return n;
+  };
 
   const subjectOf = (state, row) => (state.tab === TAB.PLANS ? { id: `plan:${row.key}` } : row.script);
 
@@ -215,6 +233,12 @@ function makeHandlers(ctx) {
           const bots = control("list").length;
           return { title: "New plan", subtitle: bots ? `Save as makes a plan of the ${bots} bots in the game now (one row per script and place)` : "No bots in the game to save yet", fields: [] };
         }
+        if (row.instance) {
+          const { instance } = row;
+          const values = Object.entries(instance.variables ?? {}).map(([key, value]) => ({ kind: "info", label: row.plan.variables?.[key]?.label ?? key, value }));
+          const who = `${instance.bots.length} bots${instance.players.length ? ` + ${instance.players.length} players` : ""}`;
+          return { title: instance.name, subtitle: `A copy of ${row.plan.name}: ${who} running. Stop logs them out`, fields: [{ kind: "info", label: "Plan", value: row.plan.id }, ...values] };
+        }
         const draft = draftOf(state, { id: `plan:${row.plan.id}` });
         const variables = Object.entries(row.plan.variables ?? {}).map(([key, spec]) => ({ kind: "param", key, spec, label: spec.label ?? key, value: draft.params[key] ?? spec.default }));
         // What a deployment would log in, with the variables and row changes as set here: nothing starts until Deploy.
@@ -255,16 +279,17 @@ function makeHandlers(ctx) {
           : [];
         const fields = [...where, ...trigger, ...variables, ...rows];
         const total = preview.players ? `${preview.bots} bots + ${preview.players} players` : `${preview.bots} bots`;
-        const subtitle = row.plan.deployed ? `Running: ${row.plan.deployed.bots.length} bots${row.plan.deployed.players?.length ? ` + ${row.plan.deployed.players.length} players` : ""}${row.plan.description ? `. ${row.plan.description}` : ""}`
-          : row.plan.armed ? `Armed${row.plan.armed.ask ? ", asks first" : ""}: its bots come when its trigger fires`
-            : preview.problems.length ? `Would not deploy: ${preview.problems[0]}`
-              : `Deploy logs in ${total}${row.plan.description ? `. ${row.plan.description}` : ""}`;
+        const copies = row.plan.instances?.length ?? 0;
+        const subtitle = row.plan.armed ? `Armed${row.plan.armed.ask ? ", asks first" : ""}: its bots come when its trigger fires${row.plan.description ? `. ${row.plan.description}` : ""}`
+          : preview.problems.length ? `Would not deploy: ${preview.problems[0]}`
+            : `${copies ? `${copies} running. ` : ""}Deploy logs in ${total} as ${row.plan.id}_${nextCopy(row.plan)}${row.plan.description ? `. ${row.plan.description}` : ""}`;
         return { title: row.plan.name, subtitle, fields };
       },
       buttons(state, row) {
         if (!row) return [null, null, null, null, null, null, null];
         if (row.fresh) return [null, null, null, null, 0, null, null];
-        return [row.plan.deployed ? 1 : 0, row.plan.trigger ? (row.plan.armed ? 1 : 0) : null, row.star ? 1 : 0, 0, 0, 0, 0];
+        if (row.instance) return [1, null, null, null, null, null, null];
+        return [0, row.plan.trigger ? (row.plan.armed ? 1 : 0) : null, row.star ? 1 : 0, 0, 0, 0, 0];
       },
     },
   };
@@ -280,9 +305,6 @@ function makeHandlers(ctx) {
       show(player, K.TAB_LABEL[index], index !== state.tab);
       show(player, K.TAB_LABEL_ACTIVE[index], index === state.tab);
     });
-    const query = state.search[state.tab];
-    send(player, K.SEARCH_TEXT, query ? `Search: ${fit(FONT.BODY, query, 150)}` : "<col=9f9f9f>Search (click to type)</col>");
-
     let rows;
     try {
       rows = page.rows(player, state);
@@ -335,6 +357,8 @@ function makeHandlers(ctx) {
     send(player, K.INSPECT_HEIGHT, Math.max(L.INSPECT.view.height, state.fields.length * FIELD.height));
 
     const buttons = page.buttons(state, selected, player);
+    // A button with nothing to say on this page is not drawn at all (no empty stone buttons).
+    BUTTONS_SLOTS.forEach((slot) => K.BUTTON_PIECES[slot].forEach((piece) => show(player, piece, buttons[slot] !== null && buttons[slot] !== undefined && PAGE_BUTTONS[state.tab][slot]?.length > 0)));
     for (const [pageIndex, slots] of Object.entries(PAGE_BUTTONS)) {
       slots.forEach((variants, slot) => variants.forEach((_, variant) => {
         show(player, K.BUTTON_LABEL[pageIndex][slot][variant], Number(pageIndex) === state.tab && buttons[slot] === variant);
@@ -356,8 +380,16 @@ function makeHandlers(ctx) {
       postScripts: [{ scriptId: FRAME_SCRIPT, args: [uid(K.FRAME), "Bots"] }],
     });
     state.status = "";
+    state.session = randomUUID();
+    player.getPacketSender().sendString(state.session, uid(K.SEARCH_SESSION));
+    syncSearch(player, state);
     render(player, state);
     return true;
+  }
+
+  /** Puts this tab's search text in the box (the client owns it while typing). */
+  function syncSearch(player, state) {
+    player.getPacketSender().sendString(state.search[state.tab] ?? "", uid(K.SEARCH_TEXT));
   }
 
   /** Asks for typed text; `answer(text)` runs only if this prompt is still the window's latest. */
@@ -392,25 +424,26 @@ function makeHandlers(ctx) {
     state.prompt = null;
     state.confirm = null;
     state.status = "";
+    syncSearch(player, state);
     render(player, state);
     return true;
   }
 
-  function clickSearch({ player, opId, option }) {
-    const state = sessionOf(player);
-    if (!state) return false;
+  /** The search box's text as the client reports it, once per change: the list narrows as you type. */
+  function searchRequest(event) {
+    const packet = event?.packet;
+    if (packet?.groupId !== GROUP_ID || packet.childId !== K.SEARCH_REQUEST || packet.widgetId !== uid(K.SEARCH_REQUEST)) return;
+    event.handled = true;
+    const state = sessionOf(event.player);
+    if (!state || packet.opId !== 1 || typeof packet.target !== "string" || packet.target.length > 300) return;
+    let request;
+    try { request = JSON.parse(packet.target); } catch { return; }
+    if (request?.session !== state.session || typeof request.query !== "string" || request.query.length > 40 || /[^ -~]/.test(request.query)) return;
+    if ((state.search[state.tab] ?? "") === request.query) return;
+    state.search[state.tab] = request.query;
     state.confirm = null;
-    if (opId === 2 || option === "Clear") {
-      state.search[state.tab] = "";
-      state.status = "";
-      render(player, state);
-      return true;
-    }
-    ask(player, state, "Search for:", (answer) => {
-      state.search[state.tab] = answer;
-      state.status = answer ? `Searching for "${answer}"` : "";
-    });
-    return true;
+    state.status = "";
+    render(event.player, state);
   }
 
   function clickRow({ player, buttonId }) {
@@ -676,19 +709,21 @@ function makeHandlers(ctx) {
       return "Type a name for the plan";
     }
     if (!row) return "Select a plan first";
+    if (row.instance) {
+      if (slot !== 0) return null;
+      const stopped = control("plan-stop", { id: row.instance.name });
+      state.selected[TAB.PLANS] = null;
+      return `Stopped ${row.instance.name}: ${stopped.removed.length} bots logged out`;
+    }
     const { plan } = row;
     const draft = draftOf(state, { id: `plan:${row.key}` });
     switch (slot) {
       case 0: {
-        if (variant === 1) {
-          const stopped = control("plan-stop", { id: row.key });
-          return `Stopped ${row.label}: ${stopped.removed.length} bots logged out`;
-        }
         const players = draft.target === 0 ? null : draft.target === 1 ? [me(player)] : draft.player.split(",").map((name) => name.trim()).filter(Boolean);
         if (draft.target === 2 && !players.length) return "Type the players' names first (Players row)";
         const result = control("plan-deploy", { id: row.key, location: here(player), source: "bots", variables: draft.params, players, rows: rowsOf(plan, draft) ?? undefined });
         const who = result.players.length ? `${result.players.length} players` : `${result.bots.length} bots`;
-        return `${row.label}: ${who}${result.problems.length ? `; ${result.problems[0]}` : ""}`;
+        return `${result.instance ?? row.label}: ${who}${result.problems.length ? `; ${result.problems[0]}` : ""}`;
       }
       case 1: {
         if (plan.armed) {
@@ -765,7 +800,7 @@ function makeHandlers(ctx) {
     return { id: freshPlanId(name), name: String(name).slice(0, 48), description: "Saved from Bots", rows };
   }
 
-  return { open, clickTab, clickSearch, clickRow, clickField, clickButton, render, sessionOf, planOfBots };
+  return { open, clickTab, searchRequest, clickRow, clickField, clickButton, render, sessionOf, planOfBots };
 }
 
 module.exports = { scriptRows, planRows, matches, registerBotsWindow, makeHandlers, INTERFACE, sessions, GROUP_ID };

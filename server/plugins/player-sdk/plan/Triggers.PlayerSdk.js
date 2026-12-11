@@ -24,7 +24,8 @@
 // shipped plans (sdk.plan.configure); a content plugin never defines one and a script never carries one.
 
 const SOURCE = "trigger:";
-const QUESTION = "Not enough players are waiting. Fill the game up with bots?";
+// One line of the chatbox: keep a question short (about 40 characters).
+const QUESTION = "Fill the game with bots?";
 const YES = "Yes, add bots.";
 const NO = "No, players only.";
 
@@ -137,6 +138,7 @@ function context({ S, deps, plan, rows, arming, trigger, record }) {
         });
         const [name] = spawned ?? [];
         if (name) record.rowOf.set(name, row);
+        else S.log("bot_scripts_trigger_deploy_empty", { plan: plan.id, trigger: trigger.id, row });
         return name ?? null;
       } catch (error) {
         S.log("bot_scripts_trigger_deploy_failed", { plan: plan.id, trigger: trigger.id, error: error.message });

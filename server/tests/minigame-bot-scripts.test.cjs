@@ -90,27 +90,35 @@ test("every minigame plan's trigger logs a bot in while a real player waits, and
     Triggers.reset();
     const w = world({ planId, players: [{ name: "Real", ...spot, bot: false }] });
     w.tick();
-    assert.equal(w.deployed.length, 1, `${planId}: one bot a tick while a real player waits`);
+    // One bot a tick for each row that has to fill: Castle Wars has a row for each team.
+    const rows = planId === "castle-wars" ? 2 : 1;
+    assert.equal(w.deployed.length, rows, `${planId}: one bot a tick (a row) while a real player waits`);
     assert.equal(w.deployed[0].source, `trigger:${planId}`);
     assert.match(w.deployed[0].activity, /^activity:/, `${planId}: the world's bot settings know the deploy by its script`);
     assert.equal(w.removed.length, 0);
     w.players.length = 0;
     w.tick();
-    assert.deepEqual(w.removed, [`${w.deployed[0].prefix}1`], `${planId}: its bots leave with no real player`);
+    assert.deepEqual(w.removed, w.deployed.map((args, index) => `${args.prefix}${index + 1}`), `${planId}: its bots leave with no real player`);
   }
 });
 
 test("a trigger fills from the plan's rows: script, params, place and team", () => {
   Triggers.reset();
-  const w = world({ planId: "castle-wars", players: [{ name: "Real", ...WAITING_SPOTS["castle-wars"], bot: false }], variables: { team: "zamorak", bots: 4 } });
+  const w = world({ planId: "castle-wars", players: [{ name: "Real", ...WAITING_SPOTS["castle-wars"], bot: false }], variables: { saradomin: 4, zamorak: 0 } });
   for (let i = 0; i < 6; i++) w.tick();
-  assert.equal(w.deployed.length, 3, "fills the waiting rooms up to the row's count (the real player counts)");
+  assert.equal(w.deployed.length, 3, "fills the waiting room up to the row's count (the real player counts)");
   for (const args of w.deployed) {
     assert.equal(args.script, "castle_wars");
-    assert.equal(args.params.team, "zamorak", "the plan's team variable reaches the script's team param");
+    assert.equal(args.params.team, "saradomin", "the row's team reaches the script's team param; a team of 0 is left alone");
     assert.ok(args.params.role, "the trigger adds a role mix over the row's params");
     assert.deepEqual(args.location, { x: 2440, y: 3089, z: 0 });
   }
+  // The whole game: each team's row fills its own waiting room, whichever room the real player is in.
+  Triggers.reset();
+  const both = world({ planId: "castle-wars", players: [{ name: "Real", ...WAITING_SPOTS["castle-wars"], bot: false }], variables: { saradomin: 3, zamorak: 3 } });
+  for (let i = 0; i < 10; i++) both.tick();
+  const byTeam = (team) => both.deployed.filter((args) => args.params.team === team).length;
+  assert.deepEqual([byTeam("saradomin"), byTeam("zamorak")], [2, 3], "the real player is one of Saradomin's 3; Zamorak gets 3 bots");
   Triggers.reset();
   const pc = world({ planId: "pest-control", players: [{ name: "Real", ...centre(PC.LANDERS.veteran.lander), bot: false }] });
   pc.tick();
@@ -132,7 +140,7 @@ test("a plan that asks first logs no bot in until a waiting player says yes, and
   assert.equal(w.deployed.length, 0, "nothing logs in before the answer");
   w.answer("Real", Triggers.YES);
   w.tick();
-  assert.equal(w.deployed.length, 1, "yes: bots log in");
+  assert.equal(w.deployed.length, 2, "yes: bots log in (a bot a tick for each team)");
 
   Triggers.reset();
   const no = world({ planId: "castle-wars", players: [{ ...real }], ask: true, answer: Triggers.NO });
@@ -243,5 +251,11 @@ test("the host's prompt asks with the game's chatbox options, and never over som
     assert.equal(shown.length, 1);
   } finally {
     Host.host.api = saved;
+  }
+});
+
+test("every trigger's question fits one line of the chatbox", () => {
+  for (const trigger of [{ id: "default", question: Triggers.QUESTION }, ...Triggers.list()]) {
+    assert.ok(trigger.question.length <= 40, `${trigger.id}: "${trigger.question}" is ${trigger.question.length} characters (40 at most)`);
   }
 });

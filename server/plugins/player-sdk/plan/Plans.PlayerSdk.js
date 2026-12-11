@@ -77,8 +77,10 @@ const state = {
   file: null,
   saved: new Map(),
   removed: new Set(),
-  /** plan id → { bots: [names], at } */
+  /** instance name (castle-wars_1) → { template, bots, players, ... }: a deployed plan, one per deploy. */
   deployed: new Map(),
+  /** Plan ids armed or deployed when the server starts (the host's settings, the .env). */
+  defaults: { armed: new Set() },
   /** plan id → { variables, ask } (armed) or false (disarmed), as an admin left it; saved. */
   arming: new Map(),
   /** id → plan: the automatic plans a single script run made (sdk.plan.run), while their bots play. */
@@ -292,13 +294,38 @@ function list() {
   pruneAuto();
   for (const plan of state.auto.values()) if (!all.has(plan.id)) all.set(plan.id, { ...plan, source: "auto" });
   return [...all.values()].map((plan) => {
-    const deployed = state.deployed.get(plan.id);
+    const instances = instancesOf(plan.id).map(([name, record]) => ({
+      name, bots: [...record.bots], players: [...record.players], variables: { ...record.values },
+    }));
     return {
       ...plan,
-      deployed: deployed ? { bots: [...deployed.bots], players: [...deployed.players], variables: { ...deployed.values } } : null,
+      // `deployed` is every instance together (null when none runs); `instances` are the running copies.
+      deployed: instances.length
+        ? { bots: instances.flatMap((entry) => entry.bots), players: instances.flatMap((entry) => entry.players), variables: { ...instances[0].variables }, instances: instances.map((entry) => entry.name) }
+        : null,
+      instances,
       armed: armingOf(plan),
     };
   });
+}
+
+/** [name, record] of every deployed copy of a plan (a template) or of the instance of that name. */
+function instancesOf(key) {
+  const wanted = String(key ?? "").toLowerCase();
+  if (state.deployed.has(wanted)) return [[wanted, state.deployed.get(wanted)]];
+  return [...state.deployed].filter(([, record]) => record.template === wanted);
+}
+
+const MAX_INSTANCES = 20;
+
+/** The name the next deployment of a plan gets: castle-wars_1, castle-wars_2... (an automatic plan keeps its id). */
+function nextInstanceName(plan) {
+  if (plan.auto) return plan.id;
+  for (let n = 1; n <= MAX_INSTANCES; n++) {
+    const name = `${plan.id}_${n}`;
+    if (!state.deployed.has(name)) return name;
+  }
+  return fail(`${plan.name} already runs ${MAX_INSTANCES} times; stop one first`);
 }
 
 /** An automatic plan (a single script run) whose bots and players are all gone is gone too. */
@@ -339,8 +366,14 @@ function dropAuto(id) {
 /** How a plan is armed now ({ variables, ask }), or null: an admin's choice, else the plan's own `armed`. */
 function armingOf(plan) {
   if (!plan.trigger) return null;
-  const chosen = state.arming.has(plan.id) ? state.arming.get(plan.id) : plan.armed ? { variables: plan.armed.variables ?? {}, ask: plan.trigger.ask === true } : false;
-  return chosen ? { variables: { ...chosen.variables }, ask: chosen.ask === true } : null;
+  // An admin's choice, else the plan's own `armed`, else the host's default (the .env): the plan's defaults, no variables set.
+  const chosen = state.arming.has(plan.id) ? state.arming.get(plan.id)
+    : plan.armed ? { variables: plan.armed.variables ?? {}, ask: plan.trigger.ask === true }
+      : state.defaults.armed.has(plan.id) ? { variables: {}, ask: plan.trigger.ask === true } : false;
+  if (!chosen) return null;
+  // A saved arming that sets a variable the plan no longer has (the plan was edited) keeps the ones it still has.
+  const variables = Object.fromEntries(Object.entries(chosen.variables ?? {}).filter(([name]) => !plan.variables || name in plan.variables));
+  return { variables, ask: chosen.ask === true };
 }
 
 function get(id) {
@@ -393,9 +426,11 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
   for (const [index, row] of plan.rows.entries()) {
     if (!row.players && (!Number.isInteger(row.count) || row.count < 0 || row.count > maxCount(row))) fail(`Plan ${plan.id} row ${index + 1}: count must be 0-${maxCount(row)}`);
   }
-  if (state.deployed.has(plan.id)) fail(`Plan ${plan.name} is already deployed; stop it first`);
+  // Every deploy is a copy of the plan with a name of its own (castle-wars_1, castle-wars_2...).
+  const name = nextInstanceName(plan);
+  if (state.deployed.has(name)) fail(`Plan ${plan.name} is already deployed; stop it first`);
   // rows, rowOf (bot -> row index), nearAt (bot -> when a player was last near it) and source are the keeper's.
-  const record = { bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${plan.id}` };
+  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}` };
   const problems = [];
   for (const [index, row] of plan.rows.entries()) {
     if (!row.players && row.count === 0) continue; // a variable set to none: the row has nobody
@@ -411,7 +446,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
               record.setUp.push(username);
             }
             if (!row.script) continue;
-            play({ username, script: row.script, params: row.params, origin: `${source}:${plan.id}` });
+            play({ username, script: row.script, params: row.params, origin: `${source}:${name}` });
             record.players.push(username);
           } catch (error) {
             problems.push(`row ${index + 1}: ${username}: ${error.message}`);
@@ -426,9 +461,9 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
       problems.push(`row ${index + 1}: ${error.message}`);
     }
   }
-  if (record.bots.length || record.players.length || plan.rows.some((row) => (row.keep || row.near) && row.count > 0)) state.deployed.set(plan.id, record);
+  if (record.bots.length || record.players.length || plan.rows.some((row) => (row.keep || row.near) && row.count > 0)) state.deployed.set(name, record);
   state.autoPending.delete(plan.id);
-  return { plan: plan.id, name: plan.name, bots: record.bots, players: record.players, setUp: record.setUp, variables: values, problems };
+  return { plan: plan.id, instance: name, name: plan.name, bots: record.bots, players: record.players, setUp: record.setUp, variables: values, problems };
 }
 
 /**
@@ -504,7 +539,7 @@ function preview(id, { location, variables = {}, rows: given = null, scripts = n
   const values = resolveVariables(base, variables);
   const chosen = given ? { ...base, rows: normalize({ id, variables: base.variables, rows: given }).rows } : base;
   const problems = [];
-  if (state.deployed.has(base.id)) problems.push(`${base.name} is already deployed; stop it first`);
+  if (base.auto && state.deployed.has(base.id)) problems.push(`${base.name} is already deployed; stop it first`);
   const rows = chosen.rows.map((raw, index) => {
     const row = substitute(raw, values);
     const at = row.location ?? location ?? null;
@@ -530,31 +565,36 @@ function preview(id, { location, variables = {}, rows: given = null, scripts = n
   return { plan: base.id, name: base.name, variables: values, rows, bots: login, players, problems, ok: problems.length === 0 };
 }
 
-/** Stops a deployed plan: its bots log out (`removeBot(name)`). */
+/**
+ * Stops a deployed plan: its bots log out (`removeBot(name)`). `id` is an instance (castle-wars_1) or a
+ * plan, which stops every copy of it.
+ */
 function stop(id, { removeBot, unplay }) {
   const key = String(id ?? "").toLowerCase();
-  const record = state.deployed.get(key);
-  if (!record) fail(`Plan '${id}' is not deployed`);
-  state.deployed.delete(key);
+  const found = instancesOf(key);
+  if (!found.length) fail(`Plan '${id}' is not deployed`);
   const removed = [];
-  for (const name of record.bots) {
-    try {
-      removeBot(name);
-      removed.push(name);
-    } catch {
-      // logged out already
-    }
-  }
   const stopped = [];
-  for (const name of record.players) {
-    try {
-      unplay(name);
-      stopped.push(name);
-    } catch {
-      // gone already
+  for (const [name, record] of found) {
+    state.deployed.delete(name);
+    for (const bot of record.bots) {
+      try {
+        removeBot(bot);
+        removed.push(bot);
+      } catch {
+        // logged out already
+      }
+    }
+    for (const player of record.players) {
+      try {
+        unplay(player);
+        stopped.push(player);
+      } catch {
+        // gone already
+      }
     }
   }
-  return { plan: key, removed, stopped };
+  return { plan: key, instances: found.map(([name]) => name), removed, stopped };
 }
 
 /** A bot logged out some other way: it is no longer part of its plan. */
@@ -675,7 +715,15 @@ function startKeeper(S, deps) {
   return S.every(KEEP_EVERY_TICKS, () => keepPlans(S, deps));
 }
 
+/** The plans armed when the server starts, by plan id (the host reads them from its settings); unknown ids are returned. */
+function useDefaults({ armed = [] } = {}) {
+  state.defaults.armed = new Set(armed.map((id) => String(id).trim().toLowerCase()).filter(Boolean));
+  const known = new Set(list().map((plan) => plan.id));
+  return [...state.defaults.armed].filter((id) => !known.has(id));
+}
+
 function reset() {
+  state.defaults.armed = new Set();
   state.saved.clear();
   state.removed.clear();
   state.deployed.clear();
@@ -686,7 +734,7 @@ function reset() {
 }
 
 module.exports = {
-  useShipped, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
+  useShipped, useDefaults, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
   arm, disarm, armedPlans, armingOf,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,

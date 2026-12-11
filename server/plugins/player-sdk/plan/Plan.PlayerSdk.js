@@ -121,7 +121,7 @@ function preview(id, { location, variables, players: names, rows } = {}) {
   });
 }
 
-/** Stops a deployed plan: its bots log out, its players stop. */
+/** Stops a deployed plan (an instance such as castle-wars_1, or every copy of a plan): its bots log out, its players stop. */
 function stop(id) {
   return Plans.stop(id, { removeBot: (name) => need().removeBot(name), unplay: (name) => need().unplay(name) });
 }
@@ -353,7 +353,7 @@ const forgetBot = (name) => Plans.forget(name);
 module.exports = {
   useHost, configure, hostApi, _host: () => host,
   list, get, save, update, remove, preview, parameters, players, updatedPlan,
-  deploy, stop, run,
+  deploy, stop, run, useDefaults: Plans.useDefaults,
   arm, disarm, armScript, disarmScript, scriptTriggers, scriptPlanId,
   triggers: () => Triggers.list(), defineTrigger: Triggers.defineTrigger, registerTrigger: Triggers.registerTrigger,
   isTriggerSource: Triggers.isTriggerSource,

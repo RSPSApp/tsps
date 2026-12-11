@@ -418,7 +418,7 @@
         el("h4", { text: "Trigger: " + trigger.name }),
         trigger.description ? el("p", { class: "bp-muted", text: trigger.description }) : null,
         el("p", { class: plan.armed ? "bp-note" : "bp-muted", text: state }),
-        el("label", { class: "bp-row" }, [ask, el("span", { text: "Ask the waiting player first (\"" + (plan.trigger.question || trigger.question || "Fill the game up with bots?") + "\")" })]),
+        el("label", { class: "bp-row" }, [ask, el("span", { text: "Ask the waiting player first (\"" + (plan.trigger.question || trigger.question || "Fill the game with bots?") + "\")" })]),
         el("div", { class: "bp-actions" }, [plan.armed
           ? el("button", { type: "button", class: "primary", onclick: function () { run("/api/bot-scripts/plan/disarm", { id: plan.id }, function () { say("Disarmed " + plan.name); }); }, text: "Disarm" })
           : el("button", { type: "button", class: "primary", disabled: ui.busy, onclick: function () { run("/api/bot-scripts/plan/arm", { id: plan.id, variables: vars, ask: !!ui.drafts[askKey] }, function () { say("Armed " + plan.name); }); }, text: "Arm with these settings" })]),

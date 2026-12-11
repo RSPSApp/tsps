@@ -93,7 +93,7 @@ const COMPONENT = (() => {
     TAB_LABEL: many(TABS.length),
     TAB_LABEL_ACTIVE: many(TABS.length),
     // The search box above the list.
-    SEARCH_WELL: many(2), SEARCH_TEXT: one(),
+    SEARCH_WELL: many(2), SEARCH_TEXT: one(), SEARCH_REQUEST: one(), SEARCH_RESPONSE: one(), SEARCH_SESSION: one(),
     // The list.
     LIST_WELL: many(2), LIST_VIEW: one(), LIST_SCROLLBAR: one(), LIST_HEIGHT: one(),
     ROW_BAND: many(ROW.slots), ROW_SELECTED: many(ROW.slots), ROW_HEADER: many(ROW.slots), ROW_STAR: many(ROW.slots),
@@ -213,11 +213,16 @@ function buildInterface() {
     }));
   });
 
-  // The search box: click to type, Clear to empty it.
+  // The search box: click it and type; the client keeps the text and tells the server as it changes
+  // (the custom interface runtime's search socket), so the list narrows with every key.
   hairline(add, panel, K.SEARCH_WELL, SEARCH.x, SEARCH.y, SEARCH.width, SEARCH.height);
   add(K.SEARCH_TEXT, panel, text(SEARCH.x + 6, SEARCH.y, SEARCH.width - 12, SEARCH.height, {
-    text: "", mouseOverColor: C.WHITE, actions: ["Search", "Clear"], flags: FLAG_OP1 | FLAG_OP2,
+    text: "", mouseOverColor: C.WHITE, actions: ["Search"], flags: FLAG_OP1,
   }));
+  // The socket's three hidden strings: the client's request, the server's reply (unused) and the session.
+  for (const component of [K.SEARCH_REQUEST, K.SEARCH_RESPONSE, K.SEARCH_SESSION]) {
+    add(component, panel, { type: TYPE_TEXT, flags: FLAG_OP1, actions: ["Search"], ...hidden });
+  }
 
   // The list.
   hairline(add, panel, K.LIST_WELL, LIST.x, LIST.wellY, LIST.width, LIST.wellHeight);
@@ -293,6 +298,11 @@ function buildInterface() {
   return {
     groupId: GROUP_ID,
     widgets,
+    search: {
+      inputComponent: K.SEARCH_TEXT, backgroundComponent: K.SEARCH_WELL[1], maxLength: 40, placeholder: "<col=9f9f9f>Type to search</col>",
+      caret: "|", textTemplate: "%s", focusColor: C.ORANGE, blurColor: C.LINE_INNER, focusOnOpen: false,
+      socket: { requestComponent: K.SEARCH_REQUEST, responseComponent: K.SEARCH_RESPONSE, sessionComponent: K.SEARCH_SESSION },
+    },
     scroll: [
       { viewComponent: K.LIST_VIEW, scrollbarComponent: K.LIST_SCROLLBAR, contentHeightComponent: K.LIST_HEIGHT },
       { viewComponent: K.INSPECT_VIEW, scrollbarComponent: K.INSPECT_SCROLLBAR, contentHeightComponent: K.INSPECT_HEIGHT },

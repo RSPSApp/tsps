@@ -133,7 +133,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       setup: z.union([accountSetup, z.literal("default"), z.array(z.union([accountSetup, z.literal("default")]))]).optional()
         .describe("run: the account setup applied first. New bots always get the script's default plan (default-<script>) before it; players only when you say \"default\" (or [\"default\", {...}])"),
       trigger: z.string().optional().describe("arm: the trigger (op triggers lists them; default: the first)"),
-      ask: z.boolean().optional().describe("arm: ask the waiting player \"Fill the game up with bots?\" first"),
+      ask: z.boolean().optional().describe("arm: ask the waiting player \"Fill the game with bots?\" first"),
     },
     async ({ op, script, params, count, location, players, names, setup, trigger, ask }) => {
       switch (op) {
@@ -199,7 +199,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       players: z.array(z.string()).max(100).optional().describe("For preview and deploy: run the plan on these online players instead of new bots, each taking one bot's place in row order (real players too, your own included)"),
       location: z.object({ x: z.number().int(), y: z.number().int(), z: z.number().int().default(0) }).optional().describe("For preview and deploy: where rows without a location log in"),
       plan: z.record(z.any()).optional().describe("For save: the plan. It may declare `variables` ({ name: { type: number|string|boolean|choice, label?, default, choices?, min?, max? } }); a row's count or a param value can then be \"$name\"."),
-      ask: z.boolean().optional().describe("For arm: ask the waiting player \"Fill the game up with bots?\" first (default: the plan's trigger.ask)"),
+      ask: z.boolean().optional().describe("For arm: ask the waiting player \"Fill the game with bots?\" first (default: the plan's trigger.ask)"),
       variables: z.record(z.any()).optional().describe("For preview, parameters, deploy and arm: values for the plan's variables (bot_plans lists them), e.g. { skillers: 20, where: \"here\" }; the rest keep their defaults"),
       rows: z.array(z.record(z.any())).max(12).optional().describe("For preview, parameters and deploy: the plan's rows as this deploy runs them (script parameters changed, say); the plan itself is unchanged"),
     },

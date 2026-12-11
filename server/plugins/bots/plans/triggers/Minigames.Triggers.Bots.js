@@ -28,20 +28,24 @@ function upTo(row, t, key, gameMin, floor) {
 const castleWars = defineTrigger({
   id: "castle-wars-waiting",
   name: "A player waits for Castle Wars",
-  description: "While a real player waits in a Castle Wars waiting room, bots log in at the lobby (one a tick) until the waiting rooms hold the row's count; with no real player waiting or playing, its bots not in a game leave.",
-  question: "Not enough players are waiting for Castle Wars. Fill the game up with bots?",
+  description: "Each row is a team (its team param): while a real player waits in either waiting room, bots log in at the lobby (one a tick for each team) until that team's waiting room holds the row's count, so the plan fills the whole game; with no real player waiting or playing, its bots not in a game leave. A row of 0 leaves its team alone.",
+  question: "Fill Castle Wars with bots?",
   run(t) {
-    const row = t.rows[0];
-    if (!row) return;
     const teams = Object.values(CW.TEAMS);
     const waiting = teams.flatMap((team) => t.playersIn(team.waiting, 0));
     const playing = t.playersIn(CW.ARENA);
     const bots = t.bots();
     const idle = bots.filter((bot) => !bot.at || !CW.inGame(bot.at));
     if (![...waiting, ...playing].some((player) => !player.bot)) return removeIdle(t, idle);
+    // One question for both teams: a player who waits in either room is asked once.
     if (!t.wants(waiting)) return;
-    const coming = idle.filter((bot) => !teams.some((team) => bot.at && t.inBox(bot.at, team.waiting, 0))).length;
-    if (waiting.length + coming < row.count) t.deploy({ row: 0, params: { role: CW.ROLE_MIX[bots.length % CW.ROLE_MIX.length] } });
+    for (const row of t.rows) {
+      const team = CW.TEAMS[row.params.team];
+      if (!team || !row.count) continue;
+      const here = t.playersIn(team.waiting, 0).length;
+      const coming = idle.filter((bot) => bot.row === row.index && !(bot.at && t.inBox(bot.at, team.waiting, 0))).length;
+      if (here + coming < row.count) t.deploy({ row: row.index, params: { role: CW.ROLE_MIX[bots.length % CW.ROLE_MIX.length] } });
+    }
   },
 });
 
@@ -49,7 +53,7 @@ const soulWars = defineTrigger({
   id: "soul-wars-waiting",
   name: "A player waits for Soul Wars",
   description: "While a real player waits in the Soul Wars waiting area, bots log in at the lobby until a game can start (the row's count at most); with no real player waiting, its bots not in a game leave.",
-  question: "Not enough players are waiting for Soul Wars. Fill the game up with bots?",
+  question: "Fill Soul Wars with bots?",
   run(t) {
     const row = t.rows[0];
     if (!row) return;
@@ -66,7 +70,7 @@ const pestControl = defineTrigger({
   id: "pest-control-landers",
   name: "A player waits on a Pest Control lander",
   description: "Each row is a lander (its lander param): while a real player is aboard it, bots log in on its deck until it holds the row's count; with no real player aboard, its bots not in a game leave. A row of 0 leaves its lander alone.",
-  question: "Not enough players are aboard. Fill the lander up with bots?",
+  question: "Fill the lander with bots?",
   run(t) {
     const bots = t.bots();
     for (const row of t.rows) {
@@ -89,7 +93,7 @@ const lastManStanding = defineTrigger({
   id: "lms-waiting",
   name: "A player waits for Last Man Standing",
   description: "Each row is a mode (its mode param): while a real player waits in that mode's area, bots log in at Lisa until the mode can start (the row's count at most); with no real player waiting, its bots not in a game leave. High Stakes is never filled (its entry fee is the players' own).",
-  question: "Not enough players are waiting. Fill Last Man Standing up with bots?",
+  question: "Fill Last Man Standing with bots?",
   run(t) {
     const bots = t.bots();
     for (const row of t.rows) {
@@ -112,7 +116,7 @@ const bountyHunter = defineTrigger({
   id: "bounty-hunter-crater",
   name: "A player is in the Bounty Hunter crater",
   description: "While a real player is in the crater or its fort, bots log in in the fort (one a tick, spread over the combat bands and styles) up to the row's count; with no real player there, its bots leave.",
-  question: "The crater is quiet. Bring in bots to hunt?",
+  question: "Bring in bots to hunt?",
   run(t) {
     const row = t.rows[0];
     if (!row) return;

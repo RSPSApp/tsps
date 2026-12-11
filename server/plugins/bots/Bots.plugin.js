@@ -16,6 +16,7 @@ const Host = require("./Host.Bots");
 const Control = require("./Control.Bots");
 const DeathLoot = require("./DeathLoot.Bots");
 const Spawn = require("./Spawn.Bots");
+const Plans = require("./plans/Plans.Bots");
 
 const POPULATION_CONFIG = "Bots:population";
 
@@ -67,8 +68,26 @@ function deployStressTest(count) {
   }
 }
 
+/** The plans the .env arms (BOT_PLANS_ARMED) and deploys (BOT_PLANS_DEPLOYED) at startup, each with its default variables. */
+function startupPlans() {
+  const { armed, deployed } = Plans.startupPlans();
+  const plan = Plans.configureDeployment();
+  for (const id of plan.useDefaults({ armed })) console.warn(`[Bots] BOT_PLANS_ARMED: no plan '${id}'`);
+  if (process.env.DISABLE_PLAYER_BOTS === "1") return;
+  for (const id of deployed) {
+    try {
+      const event = { id, source: "startup" };
+      Control.answer(Object.assign(event, { action: "plan-deploy" }));
+      if (event.error) throw new Error(event.error);
+    } catch (error) {
+      console.warn(`[Bots] BOT_PLANS_DEPLOYED ${id}: ${error.message}`);
+    }
+  }
+}
+
 function startServer() {
   Host.startWorld();
+  startupPlans();
   Control.startKeeper();
   const stress = Math.floor(Number(process.env.STRESS_TEST_BOT_COUNT ?? 0));
   if (stress > 0) deployStressTest(stress);

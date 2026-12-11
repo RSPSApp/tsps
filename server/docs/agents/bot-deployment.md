@@ -108,12 +108,19 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 - **Deploy now** logs the rows in at once, on new bots or, with `players`, on players already online
   (one per bot, in row order). `rows` replaces the rows for one deploy (row parameters changed in
   `::bots`). **Stop** logs them out again.
+- **A plan is a template; a deploy is a copy of it.** Each deploy gets a name of its own,
+  `castle-wars_1`, `castle-wars_2`, ..., with the variables it was deployed with, so one plan can run
+  several times side by side. `plan-stop` takes a copy's name (that copy) or the plan's (every copy).
+  Arming is the template's: one trigger per plan. `list` shows a plan's `instances`.
+- **At startup** the `.env` names the templates to arm and deploy: `BOT_PLANS_ARMED`,
+  `BOT_PLANS_DEPLOYED` (plan ids, comma apart). Each uses the plan's default variables; there is no
+  separate plan to define (`Plans.Bots.startupPlans`).
 - **Arm** (with variables and `ask`) means: nothing logs in until the plan's trigger fires. The
   trigger fills the rows (a row's count is how many players it fills that place to, real players
   included) while someone waits, and its bots leave once no one is left. **Disarm** stops it and
   logs its bots out. Nothing armed, nothing happens.
 - **Ask first** (`trigger.ask`, or `ask` when arming): the waiting player gets the game's own chatbox
-  options, "Fill the game up with bots? Yes / No", once per wait, never over another dialogue or
+  options, "Fill the game with bots? Yes / No" (a question is one chatbox line, 40 characters at most; a test checks it), once per wait, never over another dialogue or
   interface. Yes fills; No leaves them alone; a player who leaves is asked again next time.
 
 ## Where plans are stored

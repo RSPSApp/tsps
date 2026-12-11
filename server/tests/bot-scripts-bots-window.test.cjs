@@ -115,8 +115,22 @@ function fakeControl() {
         params: [{ key: "radius", label: "radius", type: "number", value: (args.rows?.[row] ?? r).params?.radius ?? 6, variable: null }],
       }));
       case "plan-preview": return { rows: [], bots: 4, players: 0, problems: [] };
-      case "plan-deploy": plans.find((p) => p.id === args.id).deployed = { bots: ["a", "b"], players: [] }; return { bots: ["a", "b"], players: [], problems: [] };
-      case "plan-stop": plans.find((p) => p.id === args.id).deployed = null; return { removed: ["a", "b"] };
+      case "plan-deploy": {
+        // Every deploy is a copy with a name of its own: oaks_1, oaks_2...
+        const plan = plans.find((p) => p.id === args.id);
+        plan.instances ??= [];
+        let n = 1;
+        while (plan.instances.some((entry) => entry.name === `${plan.id}_${n}`)) n++;
+        plan.instances.push({ name: `${plan.id}_${n}`, bots: ["a", "b"], players: [], variables: {} });
+        plan.deployed = { bots: plan.instances.flatMap((entry) => entry.bots), players: [] };
+        return { instance: `${plan.id}_${n}`, bots: ["a", "b"], players: [], problems: [] };
+      }
+      case "plan-stop": {
+        const plan = plans.find((p) => p.id === args.id) ?? plans.find((p) => p.instances?.some((entry) => entry.name === args.id));
+        plan.instances = plan.instances.filter((entry) => entry.name !== args.id && plan.id !== args.id);
+        plan.deployed = plan.instances.length ? { bots: ["a", "b"], players: [] } : null;
+        return { removed: ["a", "b"] };
+      }
       case "plan-save": plans.push({ ...args.plan, source: "saved", deployed: null, armed: null }); return args.plan;
       case "plan-update": Object.assign(plans.find((p) => p.id === args.id), args.changes); return {};
       case "plan-delete": plans.splice(plans.findIndex((p) => p.id === args.id), 1); return { removed: args.id };
@@ -146,6 +160,12 @@ const setup = (tab) => {
 };
 const rowOf = (player, label) => Array.from({ length: L.ROW.slots }, (_, i) => i).find((i) => text(player, K.ROW_LABEL[i]) === label || text(player, K.ROW_HEADER[i]) === label);
 const button = (tab, slot, variant = 0) => click(K.BUTTON_LABEL[tab][slot][variant]);
+/** What the client sends as the search box changes (the runtime's search socket). */
+const typed = (ui, player, query, { session } = {}) => {
+  const event = { player, packet: { groupId: L.GROUP_ID, childId: K.SEARCH_REQUEST, widgetId: L.uid(K.SEARCH_REQUEST), opId: 1, target: JSON.stringify({ session: session ?? sessions.get(player).session, sequence: 1, query }) } };
+  ui.searchRequest(event);
+  return event.handled ? undefined : false;
+};
 
 test("Bot scripts tab: sections, search, star moves to the top", () => {
   const { ui, player, favourites } = setup(L.TAB.SCRIPTS);
@@ -160,13 +180,14 @@ test("Bot scripts tab: sections, search, star moves to the top", () => {
   assert.equal(text(player, K.ROW_HEADER[0]), "FAVOURITES");
   assert.equal(text(player, K.ROW_LABEL[1]), "Roam");
   assert.ok(shown(player, K.ROW_STAR[1]));
-  // Search
-  ui.clickSearch({ player, ...click(K.SEARCH_TEXT) });
-  player.input.execute("chop");
+  // Search: typed in the box itself, the list narrows with every change
+  typed(ui, player, "cho");
   assert.equal(rowOf(player, "Roam"), undefined);
   assert.ok(rowOf(player, "Chop trees") !== undefined);
-  ui.clickSearch({ player, buttonId: L.uid(K.SEARCH_TEXT), opId: 2 });
+  typed(ui, player, "");
   assert.ok(rowOf(player, "Roam") !== undefined);
+  assert.equal(typed(ui, player, "chop", { session: "someone else's" }), undefined);
+  assert.ok(rowOf(player, "Roam") !== undefined, "a request for another session is ignored");
 });
 
 test("Bot scripts tab: set parameters, deploy new bots, run on me, stop, arm and disarm", () => {
@@ -220,9 +241,21 @@ test("Bot plans tab: sections, deploy with changed rows, stop, arm, star", () =>
   const deployed = calls.find(([a]) => a === "plan-deploy")[1];
   assert.deepEqual(deployed.rows, [{ script: "roam", count: 4, params: { radius: 9 } }]);
   assert.equal(plans[0].rows[0].params.radius, 3, "the plan itself is unchanged until Save");
+  // A deploy is a copy of the plan with a name of its own; the plan stays there to deploy again.
   assert.equal(text(player, K.ROW_HEADER[1]), "RUNNING");
-  ui.clickButton({ player, ...button(L.TAB.PLANS, 0, 1) }); // Stop
-  assert.ok(calls.some(([a]) => a === "plan-stop"));
+  assert.equal(text(player, K.ROW_LABEL[2]), "oaks_1");
+  assert.ok(rowOf(player, "Varrock oaks") !== undefined, "the plan is still listed");
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 0) });
+  assert.equal(plans[0].instances.length, 2, "Deploy again: a second copy");
+  assert.ok(rowOf(player, "oaks_2") !== undefined);
+  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "oaks_1")]) });
+  assert.equal(text(player, K.TITLE), "oaks_1");
+  assert.ok(shown(player, K.BUTTON_LABEL[L.TAB.PLANS][0][1]), "Stop shows for a running copy");
+  assert.ok(!shown(player, K.BUTTON_LABEL[L.TAB.PLANS][1][0]) && !shown(player, K.BUTTON_PIECES[1][0]), "buttons with nothing to do are not drawn");
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 0, 1) }); // Stop that copy
+  assert.deepEqual(calls.filter(([a]) => a === "plan-stop").map(([, args]) => args.id), ["oaks_1"]);
+  assert.deepEqual(plans[0].instances.map((entry) => entry.name), ["oaks_2"]);
+  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Varrock oaks")]) });
   ui.clickButton({ player, ...button(L.TAB.PLANS, 1) }); // Arm
   assert.ok(plans[0].armed);
   ui.clickButton({ player, ...button(L.TAB.PLANS, 2) }); // Star
@@ -267,17 +300,19 @@ test("Bot plans tab: new plan from the bots in the game", () => {
 });
 
 test("clicks without the window open do nothing; a stale prompt answer is ignored; logout forgets the window", () => {
-  const { control } = fakeControl();
+  const { control, calls } = fakeControl();
   const ui = makeHandlers({ control, favourites: fakeFavourites() });
   const player = fakePlayer();
   assert.equal(ui.clickRow({ player, ...click(K.ROW_BAND[0]) }), false);
   ui.open(player, L.TAB.SCRIPTS);
-  ui.clickSearch({ player, ...click(K.SEARCH_TEXT) });
+  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Roam")]) });
+  ui.clickButton({ player, ...button(L.TAB.SCRIPTS, 4) }); // To plan: asks for a name
   const stale = player.input;
   ui.clickTab({ player, ...click(K.TAB_LABEL[L.TAB.PLANS]) });
-  ui.clickSearch({ player, ...click(K.SEARCH_TEXT) });
+  ui.clickRow({ player, ...click(K.ROW_BAND[0]) });
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 4) }); // a new prompt
   stale.execute("zzz");
-  assert.equal(sessions.get(player).search[L.TAB.SCRIPTS] ?? "", "");
+  assert.ok(!calls.some(([a]) => a === "plan-save"), "an answer to an old prompt is ignored");
   player.setInterfaceId(-1);
   assert.equal(ui.clickRow({ player, ...click(K.ROW_BAND[0]) }), false);
   const registered = {};

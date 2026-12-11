@@ -233,7 +233,7 @@ merge an existing call before adding a near copy** (two calls that differ by one
 | It is about... | It goes in | Who may call it | Never |
 | --- | --- | --- | --- |
 | What a client sees or clicks: a read of the player's own view, one `send*` that builds a client message | `sdk.*` (`Sdk.PlayerSdk.js`) | scripts, the agent MCP | server state, other players |
-| Several clicks and waits that more than one script needs (go to the bank and deposit) | `actions.*` (`PlayerActions.PlayerSdk.js`), built from `sdk.*` calls, returns `{ success, message }` | scripts | a shortcut that skips what a click does |
+| Several clicks and waits that more than one script needs (go to the bank and deposit) | `actions.*` (`PlayerActions.PlayerSdk.js`), built from `sdk.*` calls, returns `{ success, message }` | scripts; the agent MCP reaches them by running a script (`execute_code` / `run_script`), never as a call of their own | a shortcut that skips what a click does |
 | A fact no client could know (where NPCs of a kind are, a Slayer task's monsters, a game rule), or a request on *the script's own player* (supplies while it plays) | `sdk.server.*` (`Server.PlayerSdk.js`) | scripts (actions only on their own player: enforced), the agent MCP | **anything about plans, deployment, other bots, who logs in or when**; that makes `sdk.server` a second plan engine |
 | Who plays what, where and when: logging bots in or out, running a script on players, setting players up, triggers, arming, asking a waiting player, **any orchestration of several bots** | `sdk.plan` (`plugins/player-sdk/plan/`) | plans, triggers and admin tools (`::bots`, the panel, the MCP); a script's `sdk.plan` throws | a script, a content plugin or `sdk.server` |
 
@@ -354,7 +354,7 @@ armed, nothing happens: the game is exactly the game.
   params, at })` and `t.remove(name)`. It may only read the world and ask the host; it never drives a
   player.
 - **The plan** names it: `trigger: { id, ask?, question? }`. `ask: true` means the waiting player is
-  asked first, with the game's own chatbox options ("Fill the game up with bots? Yes / No"), once per
+  asked first, with the game's own chatbox options ("Fill Castle Wars with bots? Yes / No": one short line, 40 characters at most), once per
   wait and never over another dialogue or interface (`t.wants(players)`, `sdk.plan.ask`).
   Yes logs the plan's bots in; No leaves that player alone; a player who leaves is asked again next
   time.
@@ -362,13 +362,16 @@ armed, nothing happens: the game is exactly the game.
   kept across restarts: `::bots` (Bot plans tab, *Trigger* and *Ask first*), the host panel (Plans,
   *Arm with these settings*), `::bot plan arm <id> [ask|noask] [variable value ...]` / `disarm`,
   the agent MCP's `bot_plan` (`op: "arm" | "disarm" | "triggers"`), or `bots:control`
-  (`plan-arm`, `plan-disarm`, `triggers`). A plan's own `armed: { variables }` arms it until someone
-  disarms it.
-- **The defaults**: `castle-wars` and `soul-wars` (not armed; they ask first once armed),
-  `pest-control`, `last-man-standing` and `bounty-hunter` (armed). Each also deploys now, with its
-  counts, from the same window.
+  (`plan-arm`, `plan-disarm`, `triggers`). The server arms plans at startup from the `.env`
+  (`BOT_PLANS_ARMED`, plan ids, each with its default variables; unset: `castle-wars`, `pest-control`,
+  `last-man-standing`, `bounty-hunter`), and `BOT_PLANS_DEPLOYED` deploys plans at startup. Nothing
+  else needs defining first: the id of the plan is enough.
+- **The defaults**: `castle-wars` (a row for each team's portal, 20 a team, so the plan covers the
+  whole game), `soul-wars`, `pest-control` (a row for each lander), `last-man-standing` (a row for
+  each mode) and `bounty-hunter`; the `.env` arms the first one, the third, fourth and fifth unless it
+  says otherwise. Each also deploys now, with its counts, from the same window.
 - **A new trigger**: add a `defineTrigger` in `plugins/bots/plans/triggers/` and list it in
-  `deploy/Plans.Bots.js`; name it in a plan. The shipped plans are `deploy/data/plans.json`;
+  `plans/Plans.Bots.js`; name it in a plan. The shipped plans are `plans/data/plans.json`;
   runtime edits and arming are saved in `data/saves/bot-plans.json`. Never in a script, never in a content plugin.
 
 ## Before you push

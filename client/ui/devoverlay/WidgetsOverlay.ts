@@ -988,6 +988,7 @@ export class WidgetsOverlay implements Overlay {
             const widgetManager = this.ctx.getWidgetManager?.();
             let anyDirty = true; // Default to dirty if no manager
             let preciseDirtyWidgets: any[] = [];
+            let preciseDirtyRects: readonly DirtyRect[] = [];
 
             if (widgetManager) {
                 // Update compass angle from camera yaw before rendering
@@ -1015,6 +1016,8 @@ export class WidgetsOverlay implements Overlay {
                 if (typeof getPreciseDirtyWidgets === "function") {
                     preciseDirtyWidgets = getPreciseDirtyWidgets.call(widgetManager);
                 }
+                // Rebuilt children (the mouseover box): where they were and where they will be.
+                preciseDirtyRects = (widgetManager as any).getPreciseDirtyRects?.() ?? [];
             }
 
             // Also check if menu is open - Choose Option menu needs to render even if widgets aren't dirty
@@ -1076,7 +1079,7 @@ export class WidgetsOverlay implements Overlay {
                 sceneClipChanged;
             // Before-menu overlays (tooltips, rune pouch) take part in partial passes: they are
             // drawn again inside each dirty rect, scissored to it (drawWidgetOverlaysBeforeMenu).
-            const preciseDirtyCount = preciseDirtyWidgets.length | 0;
+            const preciseDirtyCount = (preciseDirtyWidgets.length + preciseDirtyRects.length) | 0;
             const shouldRedraw =
                 anyDirty ||
                 preciseDirtyCount > 0 ||
@@ -1108,6 +1111,10 @@ export class WidgetsOverlay implements Overlay {
                 if (!renderFull && preciseDirtyCount > 0) {
                     for (const widget of preciseDirtyWidgets) {
                         const rect = this.getWidgetDirtyRect(widget);
+                        if (rect) dirtyRects.push(rect);
+                    }
+                    for (const r of preciseDirtyRects) {
+                        const rect = this.clampRectToCanvas(r.x, r.y, r.w, r.h);
                         if (rect) dirtyRects.push(rect);
                     }
                 }

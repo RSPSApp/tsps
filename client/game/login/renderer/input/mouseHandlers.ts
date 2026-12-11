@@ -46,7 +46,7 @@ export function handleLoginFormClick(host: LoginRendererHost, state: LoginState,
         const isConnecting = gameState === GameState.CONNECTING;
 
         // Field clicks
-        const field = loginFormFieldAt(y, host.layoutConfig.isTouch);
+        const field = loginFormFieldAt(y, host.layoutConfig.isMobile);
         if (field === 0) return LoginActions.FIELD_USERNAME;
         if (field === 1) return LoginActions.FIELD_PASSWORD;
 

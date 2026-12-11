@@ -126,7 +126,11 @@ const DEFAULT_MENU_LAYOUT: ChooseOptionMenuLayout = { startEntry: 0, spacing: 0,
 let menuLayout: ChooseOptionMenuLayout = DEFAULT_MENU_LAYOUT;
 
 /** The minimenu layout the client's settings ask for. Ours: the spacing is in pixels. */
-export function readChooseOptionMenuLayout(client: any): ChooseOptionMenuLayout {
+export function readChooseOptionMenuLayout(
+    client: any,
+    /** The longest list the menu shows and the screen height, both in menu pixels. */
+    fit?: { entries: number; height: number },
+): ChooseOptionMenuLayout {
     const option = (id: number): number => {
         const value = Number(client?.gameOptions?.get?.(id));
         return Number.isFinite(value) ? value | 0 : 0;
@@ -134,11 +138,22 @@ export function readChooseOptionMenuLayout(client: any): ChooseOptionMenuLayout 
     return {
         startEntry: Math.max(0, option(GAME_OPTION_MINIMENU_START_ENTRY)),
         spacing: Math.max(
-            client?.widgetManager?.rootInterface === MOBILE_GAMEFRAME_ROOT ? MOBILE_MIN_MENU_SPACING_PX : 0,
+            mobileMinSpacing(client, fit),
             Math.min(MAX_MENU_SPACING_PX, option(GAME_OPTION_MINIMENU_SPACING)),
         ),
         scrollbar: client?.minimenuScrollEnabled === true,
     };
+}
+
+/**
+ * The touch spacing, less whatever a long menu needs to stay on the screen: a finger cannot
+ * scroll the menu, so a crowd's menu must not push Cancel off the bottom sooner than before.
+ */
+function mobileMinSpacing(client: any, fit?: { entries: number; height: number }): number {
+    if (client?.widgetManager?.rootInterface !== MOBILE_GAMEFRAME_ROOT) return 0;
+    if (!fit || fit.entries <= 0) return MOBILE_MIN_MENU_SPACING_PX;
+    const room = Math.floor((fit.height - MENU_HEIGHT_BASE_PX) / fit.entries) - MENU_ROW_HEIGHT_PX;
+    return Math.max(0, Math.min(MOBILE_MIN_MENU_SPACING_PX, room));
 }
 
 /** Sets the layout every menu is measured and drawn with (the draw pass reads it each frame). */
@@ -722,7 +737,11 @@ export function drawChooseOptionMenu(
         typeof renderScale === "number" && renderScale > 0 ? renderScale : getUiScale(cssW, cssH);
     const hostW = glr.width | 0;
     const hostH = glr.height | 0;
-    setChooseOptionMenuLayout(readChooseOptionMenuLayout(globalClient));
+    const longest = Math.max(
+        menu.entries?.length ?? 0,
+        ...(menu.entries ?? []).map((e: any) => e?.subEntries?.length ?? 0),
+    );
+    setChooseOptionMenuLayout(readChooseOptionMenuLayout(globalClient, { entries: longest, height: hostH / s }));
     const anchor = getMenuAnchorPoint(canvas, menu);
     const menuRect = getChooseOptionMenuRect(
         opts.fontLoader,

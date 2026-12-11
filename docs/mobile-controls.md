@@ -50,7 +50,8 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
 - **Hover after a tap:** a tap leaves the pointer where the finger was, so a tooltip stayed up
   until the next tap. The pointer leaves four frames after the tap unless a menu is open or
   something is being held or dragged (`InputManager.keepsTouchHover`).
-- **Choose Option menu:** on the mobile gameframe the entries are at least 13px apart (the
+- **Choose Option menu:** on the mobile gameframe the entries are at least 13px apart, less when a
+  long menu would not fit the screen, since a finger cannot scroll it (the
   Minimenu spacing setting can still raise it), which makes a row 28px instead of 15.
 - **Interface scaling:** the setting's 175% minimum is meant for tablets. On a phone (shortest
   edge up to 500 CSS px) an interface pixel is never drawn smaller than 0.6 CSS px, so the

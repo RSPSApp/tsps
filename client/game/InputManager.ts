@@ -655,6 +655,8 @@ export class InputManager {
         // A quick tap may begin and end between UI frames; preserve its press for one frame.
         if (this.clickMode1 === ClickMode.LEFT) this.touchTapReleaseAfterFrames = 1;
         else this.clickMode2 = ClickMode.NONE;
+        // A tap on a draggable item ends here, not in applyTouchTap.
+        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
     }
 
     applyTouchLongPress(x: number, y: number): void {
@@ -691,6 +693,7 @@ export class InputManager {
     }
 
     endTouchCameraDrag(): void {
+        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
         this.mouseWheelDown = false;
         this._dragStartX = -1;
         this._dragStartY = -1;

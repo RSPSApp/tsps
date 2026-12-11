@@ -216,10 +216,10 @@ export function resolveLoginFieldAt(host: WebGLOsrsRendererHost, y: number): 0 |
             return input && y >= input.y - 12 && y < input.y + 3 ? 0 : undefined;
         }
 
-        // The wider touch bands only while the form itself is what the finger is on.
+        // Only touches come here. The wider bands apply while the form is what the finger is on.
         const formOnTop = state.loginIndex === LoginIndex.LOGIN_FORM
             && !state.serverListOpen && !state.worldSelectOpen;
-        return loginFormFieldAt(y, isTouchDevice && formOnTop);
+        return loginFormFieldAt(y, formOnTop);
     
 }
 

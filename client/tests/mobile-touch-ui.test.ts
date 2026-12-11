@@ -89,6 +89,15 @@ test("a tap lets go of the hover it left behind, unless a menu is open", () => {
     frames(withMenu, 8);
     assert.deepEqual([withMenu.mouseX, withMenu.mouseY], [300, 200], "an open menu keeps the pointer it follows");
 
+    // A tap on a draggable item (the inventory) is a widget press and release, not a tap.
+    const item = new InputManager();
+    (item as any).isTouch = true;
+    (item as any).touchAdapter.onFingerDown(300, 200, 0, false, true);
+    (item as any).touchAdapter.onFingerUp(300, 200, 60);
+    assert.deepEqual([item.mouseX, item.mouseY], [300, 200]);
+    frames(item, 8);
+    assert.deepEqual([item.mouseX, item.mouseY], [-1, -1], "an item tap lets go as well");
+
     const mouse = new InputManager();
     mouse.applyTouchTap(300, 200);
     (mouse as any).isTouch = false;
@@ -101,6 +110,11 @@ test("the mobile gameframe spaces Choose Option entries for a finger", () => {
     assert.equal(readChooseOptionMenuLayout(client(601, 0)).spacing, MOBILE_MIN_MENU_SPACING_PX);
     assert.equal(readChooseOptionMenuLayout(client(601, 40)).spacing, 40, "a larger setting still applies");
     assert.equal(readChooseOptionMenuLayout(client(161, 0)).spacing, 0, "desktop keeps the 15px rows");
+    // A finger cannot scroll the menu, so a long one gives the spacing back to stay on screen.
+    assert.equal(readChooseOptionMenuLayout(client(601, 0), { entries: 17, height: 503 }).spacing, 13);
+    assert.equal(readChooseOptionMenuLayout(client(601, 0), { entries: 20, height: 503 }).spacing, 9);
+    assert.equal(readChooseOptionMenuLayout(client(601, 0), { entries: 40, height: 503 }).spacing, 0);
+    assert.equal(readChooseOptionMenuLayout(client(601, 5), { entries: 40, height: 503 }).spacing, 5, "never under the setting");
 });
 
 test("a touch reaches the login fields beyond their two 15px lines", () => {

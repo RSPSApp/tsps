@@ -23,6 +23,7 @@ import {
     isIos,
     isStandaloneDisplayMode,
     isTouchDevice,
+    getAppSafeAreaInsets,
 } from "../common/utils/DeviceUtil";
 import { getPerformancePolicy } from "./performance/PerformancePolicy";
 import {
@@ -644,7 +645,8 @@ function OsrsClientApp() {
             style={{
                 position: "absolute",
                 left: "50%",
-                bottom: "calc(8px + env(safe-area-inset-bottom, 0px))",
+                // The app's own bottom edge: a portrait iPhone draws the app turned a quarter.
+                bottom: 8 + getAppSafeAreaInsets().bottom,
                 transform: "translateX(-50%)",
                 zIndex: 1000,
                 boxSizing: "border-box",

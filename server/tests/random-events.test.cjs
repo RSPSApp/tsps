@@ -2729,27 +2729,34 @@ test('Maze chest loot that does not fit goes to the bank, or the floor for an Ul
   assert.equal(h.drops.length, before + 1, 'it drops to the floor');
 });
 
-// Wiki Maze: the reward timer doesn't count down during dialogue; Chest (Maze): nor does the re-close.
-test('Maze potential and chest re-close wait while a dialogue is open', t => {
+// Wiki Maze: the reward timer doesn't count down during dialogue, so holding a chest's box until
+// the chest re-closes lets it be looted again. Live's walk click closes the box.
+test('Maze potential waits while a box is held; the chest re-closes on time; walking ends the hold', t => {
   const h = harness(t), p = audited(h), npc = h.spawn(p, 19);
   const session = enterMaze(h, p, npc);
+  const dialogues = p.getDialogueManager();
+  p.getDialogueManager = () => ({ ...dialogues, isActive: () => !!p.dialogue, getCurrent: () => p.dialogue });
+  let walking = false;
+  p.getMovementQueue = () => ({ isMovings: () => walking, size: () => (walking ? 3 : 0) });
+  const tick = (n = 1) => { for (let i = 0; i < n; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); } };
   p.dialogue = null;
-  h.emit('PlayerProcess', { player: p });
-  h.hooks['object:Chest'].Open({ player: p, handled: false,
-    object: { getId: () => 14986, getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
-      getLocation: () => new Location(2890, 4599, 0) } });
+  tick();
+  const chest = { getId: () => 14986, getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
+    getLocation: () => new Location(2890, 4599, 0) };
+  h.hooks['object:Chest'].Open({ player: p, handled: false, object: chest });
   assert.equal(session.data.potential, 99);
-  const closeAt = [...session.data.chests.values()][0].closeAt;
-  for (let i = 0; i < 20; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); }
-  assert.equal(session.data.potential, 99, 'no drain while the box is open');
-  assert.equal([...session.data.chests.values()][0].closeAt, closeAt + 20, 're-close moved on');
-  p.getMovementQueue = () => ({ isMovings: () => true, size: () => 3 });
-  for (let i = 0; i < 5; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); }
+  tick(110);
+  assert.equal(session.data.potential, 99, 'no drain while the box is held');
+  assert.equal(session.data.chests.size, 0, 'the chest re-closed on time');
+  walking = true;
+  tick(5);
   assert.equal(session.data.potential, 98, 'walking with the box up is not holding it');
-  p.getMovementQueue = () => ({ isMovings: () => false, size: () => 0 });
+  walking = false;
+  tick(5);
+  assert.equal(session.data.potential, 97, 'nor is standing still after that walk');
   p.dialogue = null;
-  for (let i = 0; i < 5; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); }
-  assert.equal(session.data.potential, 97, 'drains again once it closes');
+  tick(5);
+  assert.equal(session.data.potential, 96, 'drains once it closes');
 });
 
 test('Maze gates put the player through, and 14981 refuses from the junction side', t => {

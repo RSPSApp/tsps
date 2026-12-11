@@ -120,18 +120,19 @@ module.exports = function attach(api, Events) {
       session.data.hud = true;
       player.getPacketSender().sendSubInterface(HUD_UID, HUD_INTERFACE);
     }
-    // Wiki Maze: the reward timer doesn't count down during dialogue; Wiki Chest (Maze): nor does
-    // a chest's re-close timer while its box is open. Both deadlines move on by the paused ticks.
-    // Live closes the chatbox on a walk click; ours leaves it up, so a player walking with a box
-    // open is not holding the dialogue and the timers run.
+    // Wiki Maze: the reward timer doesn't count down during dialogue, so a player holding a box
+    // open keeps their potential. A chest's re-close keeps running (LostCity loc_change is on the
+    // world clock): that is the Wiki's re-loot trick. Live closes the chatbox on a walk click and
+    // ours leaves it up, so a box the player walked with no longer counts as held.
+    const dialogues = player.getDialogueManager();
+    const current = dialogues.isActive() ? (dialogues.getCurrent?.() ?? true) : null;
     const movement = player.getMovementQueue?.();
     const moving = !!movement && (movement.isMovings?.() || movement.size?.() > 0);
-    const paused = player.getDialogueManager().isActive() && !moving ? cycle - (session.data.lastCycle ?? cycle) : 0;
+    if (current && moving) session.data.walkedWithBox = current;
+    const held = current && !moving && session.data.walkedWithBox !== current;
+    const paused = held ? cycle - (session.data.lastCycle ?? cycle) : 0;
     session.data.lastCycle = cycle;
-    if (paused > 0) {
-      session.data.startedAt += paused;
-      for (const chest of session.data.chests.values()) chest.closeAt += paused;
-    }
+    if (paused > 0) session.data.startedAt += paused;
     const potential = 100 - session.data.chestCost - Math.floor((cycle - session.data.startedAt) / DRAIN_TICKS);
     if (potential <= 0) {
       // The wiki gives no line for this: the player goes back with no reward.

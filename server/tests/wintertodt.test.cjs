@@ -728,10 +728,13 @@ test('the reward tables follow the Wiki module', () => {
   assert.equal(Rewards.pyromancerPiece(player), I.PYROMANCER_HOOD);
 });
 
-test('the fourth-torch check counts torches in the magic wardrobe and off-hand ones (Wiki: Bruma torch)', () => {
+test('the fourth-torch check counts torches in the magic wardrobe and off-hand ones (Wiki: Bruma torch)', (t) => {
   const Retrieval = require('../plugins/skills/construction/Retrieval.Construction');
   const { HOUSE_ATTRIBUTE } = require('../plugins/skills/construction/StorageState.Construction');
-  (hooks.custom['construction:costume-retrieve'] ??= []).push(Retrieval.retrieve.bind(null, { core: PluginManager.getCoreApi() }));
+  const handlers = (hooks.custom['construction:costume-retrieve'] ??= []);
+  const handler = Retrieval.retrieve.bind(null, { core: PluginManager.getCoreApi() });
+  handlers.push(handler);
+  t.after(() => handlers.splice(handlers.indexOf(handler), 1));
   // Phoenix, axe, tome and gloves miss; the torch hits; then 2-3 torstol seeds.
   const torchRoll = () => { const rolls = [0.5, 0.5, 0.5, 0.5, 0, 0.5]; return () => rolls.shift() ?? 0.5; };
   const wardrobe = (storage) => ({ rooms: [[[{ roomKey: 'COSTUME_ROOM', furnitureByLocation: { a: { hotspotKey: 'MAGIC_WARDROBE', storage } } }]]] });

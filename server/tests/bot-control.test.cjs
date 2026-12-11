@@ -242,14 +242,3 @@ test("a skilling routine the bot lacks the level for fails with why, instead of 
   assert.ok(able.skilling, "at the level it starts the routine");
 });
 
-test("a hidden helper script is left out of what people are offered but is still known by id", () => {
-  const helper = Scripts.defineBotScript({ id: "control_test_helper", name: "Helper", hidden: true, style: "tick", tick() {} });
-  assert.throws(() => Scripts.defineBotScript({ id: "control_test_bad", name: "Bad", hidden: "yes", tick() {} }), /hidden must be true or false/);
-  const { control, handlers } = world();
-  Host.host.scripts = new Map([gatherScript, helper].map((script) => [script.id, script]));
-  assert.deepEqual(control.scripts({}).map((script) => script.id), ["control_test_gather"]);
-  assert.deepEqual(control.scripts({ all: true }).map((script) => script.id).sort(), ["control_test_gather", "control_test_helper"]);
-  assert.ok(Host.scripts().has("control_test_helper"));
-  assert.ok(handlers);
-  Host.host.scripts = null;
-});

@@ -77,10 +77,8 @@ function scripts() {
 }
 
 function answerScripts(event) {
-  // Hidden helper scripts are left out unless the asker wants everything (event.all).
   event.scripts = [...scripts().values()]
-    .filter((script) => event.all === true || script.hidden !== true)
-    .map(({ id, name, description, style, params, members, hidden }) => ({ id, name, description, style, params, members: members === true, hidden: hidden === true }));
+    .map(({ id, name, description, style, params, members }) => ({ id, name, description, style, params, members: members === true }));
 }
 
 function answerRunScript(event) {

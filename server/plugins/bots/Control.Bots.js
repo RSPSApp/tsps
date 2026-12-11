@@ -90,9 +90,9 @@ function list({ filter } = {}) {
     .sort((a, b) => a.username.localeCompare(b.username));
 }
 
-/** The bot scripts offered to people (::bots, ::bot scripts, the panel); hidden helpers only with `all`. */
-function scripts({ all = false } = {}) {
-  return [...Host.scripts().values()].filter((script) => all || script.hidden !== true);
+/** The bot scripts offered to people (::bots, ::bot scripts, the panel). */
+function scripts() {
+  return [...Host.scripts().values()];
 }
 
 /** Logs bots in on a script: an automatic plan of one row, deployed (sdk.plan.run). */
@@ -221,7 +221,7 @@ const actions = {
   "plan-preview": ({ id, location, rows, players, variables, trigger, ask }) => Plan.preview(id, { location, rows, players, variables, trigger, ask }),
   "plan-parameters": ({ id, variables, rows }) => Plan.parameters(id, { variables, rows }),
   // A single script and/or account setup through an automatic plan: new bots (count, location) or
-  // online players (players: names, your own too). What the agent MCP's bot_script run calls.
+  // online players (players: names, your own too). What the agent MCP's run_script run calls.
   // With `trigger` (a trigger's id) the run waits for it: nothing logs in until it fires.
   "script-run": ({ script, params, count, location, players, setup, names, prefix, trigger, ask, source = "control" }) => {
     // A script runs on one player: several names are one solo run each.

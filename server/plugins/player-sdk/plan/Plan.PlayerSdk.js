@@ -36,7 +36,7 @@ let host = null;
  */
 function useHost(given) {
   host = given;
-  Plans.useSolo(() => [...(given?.scripts?.().entries() ?? [])].filter(([, script]) => script.hidden !== true)
+  Plans.useSolo(() => [...(given?.scripts?.().entries() ?? [])]
     .map(([id, script]) => ({ id: `${id}_solo`, name: `${script.name ?? id} solo`, description: script.description ?? "", script: id })));
 }
 

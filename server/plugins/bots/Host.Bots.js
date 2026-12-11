@@ -46,7 +46,7 @@ const entryList = () => [...host.entries.values()];
 /** The SDK's scripts, collected once (sdk:collect-scripts). */
 function scripts() {
   if (!host.scripts) {
-    const event = { all: true }; // hidden helpers too: they run by id
+    const event = {};
     host.api.emitCustomEvent("sdk:scripts", event);
     host.scripts = new Map((event.scripts ?? []).map((script) => [script.id, script]));
   }

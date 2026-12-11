@@ -67,7 +67,8 @@ function replace(object, id) {
 function swap({ player, object, objectId }, map, { animation, sound, busy }) {
   const nextId = map.get(objectId);
   if (nextId == null) return false;
-  if (SWAPPING.has(object)) return true;
+  // Mid-swap, or already swapped by someone else (e.g. during this player's arrive delay): nothing to do.
+  if (SWAPPING.has(object) || !stillStands(object)) return true;
   SWAPPING.add(object);
   const sender = player.getPacketSender();
   if (busy) sender.sendVarbit(BUSY_VARBIT, 1);

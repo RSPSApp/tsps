@@ -174,3 +174,18 @@ test("two players opening one chest on the same tick make one swap", () => {
   const locs = (core.MapObjects.mapObjects.get(core.MapObjects.getHash(...CHEST)) ?? []).map((o) => o.getId());
   assert.deepEqual(locs.filter((id) => id === OPEN || id === CLOSED), [OPEN], `one open chest at ${at}`);
 });
+
+test("a walked-up Open whose chest another player opened during the arrive delay plays nothing", () => {
+  const b = actor(CHEST[0] - 1, CHEST[1]); // already at the chest's west side
+  const a = actor(CHEST[0], CHEST[1] - 2); // walks round to it
+  tick(2); // b settles
+  click(a.player, CLOSED, 1);
+  // b opens the chest on a's arrival tick, so b's swap lands on a's arrive-delay due tick.
+  tick(2);
+  click(b.player, CLOSED, 1);
+  tick(6);
+  assert.ok(hasLoc(OPEN), "b opened it");
+  assert.ok(b.animations.includes(536));
+  assert.ok(!a.animations.includes(536), "a opens nothing: the closed chest is gone");
+  assert.deepEqual(a.varbits.filter(([id]) => id === BUSY_VARBIT), []);
+});

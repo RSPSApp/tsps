@@ -3,6 +3,8 @@
 Start the server with the agent MCP enabled (see [perf.md](perf.md)). These tools let an agent
 run the in-game checklist a PR asks for, without a client.
 
+Bot tests are not limited to one bot: `bot_plan deploy` runs any plan (several bots, minigame plans), and several bots often test better than one.
+
 An agent with MCP support uses the `tsps` server registered for the checkout. In a worktree that
 entry can point at another checkout's server (see
 [docs/worktrees.md](../../../docs/worktrees.md)). `scripts/agents/mcp` calls the same tools from

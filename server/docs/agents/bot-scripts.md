@@ -9,7 +9,7 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 
 | Word | What it is | Where |
 | --- | --- | --- |
-| **Bot script** | One file that says what a player does (`defineBotScript` fields: `run`, `tasks` or `tick`, `params`, `hidden`; no `group` and no `setup`: see below) | `plugins/bots/bot-scripts/<Name>Script.plugin.js` |
+| **Bot script** | One file that says what a player does (`defineBotScript` fields: `run`, `tasks` or `tick`, `params`; no `group` and no `setup`: see below) | `plugins/bots/bot-scripts/<Name>Script.plugin.js` |
 | **Bots** | The plugin that hosts them: logs bots in, runs their scripts, plans, `::bots`, the MCP's bot tools | `plugins/bots` |
 | **Player SDK** | The only API a script may use. Three groups, below | `plugins/player-sdk`, reference in `plugins/player-sdk/API.md` |
 | `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
@@ -97,9 +97,7 @@ scripts/agents/mcp bot_script '{"op":"run","script":"use_object","count":1,"loca
 Add its plan to `plans.json`: `{ "id": "use_object_solo", "name": "Use object solo", "category": "tools", "rows": [{ "script": "use_object", "count": 1, "params": {} }] }` (a test checks the shape; without it the script still gets a solo plan, in no category). Or open `::bots`, find `Use object solo` in Bot plans (search, or its category), set the parameters, choose *Run on* (a new bot, you, or a player) and Run. Copy a small
 existing script (`GatherScript`, `WalkToScript`, `BankItemsScript`) rather than starting empty.
 
-Other fields: `members: true` for members-only content, `hidden: true` for a helper that other
-scripts start by id (`ctx.runScript`) and that should not be offered in `::bots` or `list_scripts`,
-and `progress` (see the reference). **There is no `setup` field** (`defineBotScript` throws): the
+Other fields: `members: true` for members-only content, and `progress` (see the reference). **There is no `setup` field** (`defineBotScript` throws): the
 account a new bot starts with (skills, items, bank, quests, place, PvP kit) is a plan, a
 `default-<your_script_id>` plan in `plugins/bots/plans/data/plans.json`, applied automatically to
 every new bot that runs the script, with `when: [{ params: {...}, setup }]` for variants
@@ -275,6 +273,8 @@ walks it through that. The agent MCP skill [`tsps-bot-scripts-mcp`](../../../.ag
 covers creating, testing and deploying scripts and plans.
 
 ## Using the agent MCP
+
+**The agent MCP is not limited to one bot or a solo plan.** `bot_plan deploy` runs any plan: several bots, a saved plan, a minigame plan. Often several bots test better than one (a team minigame, bots that meet, a trigger with a crowd), so test with the plan that matches the real use, not only a single bot.
 
 Use your own worktree's agent MCP ([testing.md](testing.md)); never another worktree's.
 

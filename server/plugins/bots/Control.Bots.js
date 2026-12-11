@@ -90,9 +90,9 @@ function list({ filter } = {}) {
     .sort((a, b) => a.username.localeCompare(b.username));
 }
 
-/** The bot scripts offered to people (::bots, ::bot scripts, the panel); hidden helpers only with `all`. */
-function scripts({ all = false } = {}) {
-  return [...Host.scripts().values()].filter((script) => all || script.hidden !== true);
+/** The bot scripts offered to people (::bots, ::bot scripts, the panel). */
+function scripts() {
+  return [...Host.scripts().values()];
 }
 
 /** Logs bots in on a script: an automatic plan of one row, deployed (sdk.plan.run). */

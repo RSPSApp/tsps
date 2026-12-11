@@ -15,6 +15,8 @@ Read the principle in the guide before writing one. A script has no `setup` fiel
 starting account is a `default-<script_id>` plan (see the guide's checklist), and deployment is only
 ever a plan or `sdk.plan`.
 
+**The agent MCP can run any plan, not just a solo one** (`bot_plan deploy`: several bots, saved or minigame plans). Several bots often test better than one, so test with the plan that matches the real use.
+
 The rule, short: a bot script uses only `sdk.*`, `actions.*` and `sdk.server.*`, and it is the only
 place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to
 the content the bot plays (minigame, quest, skill); the bot enters and plays it like a player. If

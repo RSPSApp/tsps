@@ -442,7 +442,10 @@ export function getCanvasResolutionScale(host: Pick<WebGLOsrsRendererHost, "osrs
         // compensated via its quality profile so 3D cost stays flat. This is a hardware
         // memory cap, so it stays on every Performance preset, including High.
         const handheld = isHandheldDevice;
-        const maxScale = isLoginLikeState ? 3 : handheld ? 2 : 3;
+        // TEMPORARY, for testing on a phone only (remove before merge): ?hires=1 lifts the
+        // handheld cap so a 3x phone draws the game at its own resolution.
+        const hiresTest = /[?&]hires=1\b/.test(window.location.search);
+        const maxScale = isLoginLikeState ? 3 : handheld && !hiresTest ? 2 : 3;
         const targetScale = Math.min(dpr, maxScale);
 
         const safeCssWidth = Number.isFinite(cssWidth) ? Math.max(1, cssWidth) : 1;

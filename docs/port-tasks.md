@@ -58,7 +58,8 @@ Code: `server/plugins/skills/sailing/PortTasks.Sailing.js` and its units in `por
    the task's 100 XP and no bag or task message (rsprox 235 and 242 recordings of the quest).
 7. **Port master**: Claim-rewards ("Thanks, sailor. Here's your payment." / "According to my
    records, you don't have any port task rewards to claim."), Cancel-task ("Select a port task
-   to cancel." with the held tasks, then "There you go. That's all sorted for you." (Wiki
+   to cancel." with the held tasks (past 4 held tasks a page ends in "More...", ours: no
+   recording), then "There you go. That's all sorted for you." (Wiki
    transcript); "I'm afraid you don't have any assigned tasks for me to cancel."; the task's crates go
    from the player's hands and their boats' holds). Talk-to is the Wiki dialogue; its "I'd like to
    claim my port task rewards." and "I'd like to cancel a port task." options play the player's line

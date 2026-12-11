@@ -353,10 +353,32 @@ function check(event) { return collect(event, false, true); }
 function dismantle(event) { return collect(event, false, false); }
 function reset(event) { return collect(event, true, false); }
 
+/**
+ * Investigate: one line for the bait, then one for the scent (rsprox captures: box trap rev 227/237
+ * recs 1108, local 1000275, local 1000405; net trap rev 227 local 1000412 ticks 3114/3702; deadfall
+ * rev 242 local 1002597 tick 602, local 1002600 tick 26). Only unbaited, unsmoked traps were
+ * investigated in them, and the unsmoked line differs: a deadfall says its scent lingers, box and
+ * net traps say they haven't been smoked.
+ */
+const INVESTIGATE_LINES = {
+  unbaited: "This trap has been set without any bait.",
+  // Ours: no recording or Wiki page has the line for a baited or a smoked trap.
+  baited: "This trap has been baited.",
+  smoked: "This trap has been smoked.",
+  unsmoked: "This trap hasn't been smoked.",
+  lingers: "Your scent lingers around this trap.",
+};
+
+function investigateLines(trap) {
+  const L = INVESTIGATE_LINES;
+  const scent = trap.smoked ? L.smoked : trap.kind === "deadfall" ? L.lingers : L.unsmoked;
+  return [trap.bait ? L.baited : L.unbaited, scent];
+}
+
 function investigate({ player, object }) {
   if (!find(object)) return false;
   const trap = owned(player, object);
-  if (trap) player.sendMessage(`Your trap is ${trap.state}. ${trap.bait ? "It has been baited." : "It has no bait."} ${trap.smoked ? "Its scent is masked." : "Your scent lingers around it."}`);
+  if (trap) for (const line of investigateLines(trap)) player.sendMessage(line);
   return true;
 }
 

@@ -48,7 +48,10 @@ is how a player stops autocasting.
   defensive casting into normal casting.
 - **Whose variant it is.** The button that opened the selector (`Autocasting.SELECTOR_DEFENSIVE_ATTRIBUTE`),
   not the weapon's style at the pick: an item equipped between the two rewrites that style to the
-  setting's own variant, and the pick would then take the variant the player is replacing.
+  setting's own variant, and the pick would then take the variant the player is replacing. The pick moves
+  the weapon onto that casting style only when the spell lands on a staff; a pick arriving after the staff
+  left keeps the spell as a default, casts nothing, sends no `com_mode`, and leaves the weapon on the style
+  its tab shows.
 - **The variant's lifetime.** It belongs to the setting: clearing the spell anywhere takes it along,
   including the minigame loadouts that clear it on `Combat` directly (`Combat.setAutocastSpell` does
   both), and everything that puts the spell aside carries it too (the Emir's Arena stash, a save taken

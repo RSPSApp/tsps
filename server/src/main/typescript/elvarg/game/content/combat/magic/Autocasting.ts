@@ -203,12 +203,13 @@ export class Autocasting {
             || !this.selectorSlots(this.selectorList(player.getSpellbook(), weaponId)).has(slot))) spell = null;
         if (spell) {
             // The button that opened the selector is the variant the player is choosing, not whatever style the
-            // weapon has now: an equipment change in between rewrites it to the setting's own variant. The style
-            // goes back to the one that button set, so the tab and the hit's skills agree.
+            // weapon has now: an equipment change in between rewrites it to the setting's own variant.
             const defensive = player.getAttribute(Autocasting.SELECTOR_DEFENSIVE_ATTRIBUTE) === true;
             player.getCombat().setAutocastDefensive(defensive);
-            player.setFightType(this.selectorFightType(player, defensive));
             this.setAutocast(player, spell);
+            // Only a spell that is active on a staff has a casting style to set. A pick that lands after the staff
+            // left casts nothing and sends no com_mode, so it leaves the weapon on the style its tab shows.
+            if (this.isActive(player)) player.setFightType(this.selectorFightType(player, defensive));
         }
         this.openCombatInterface(player);
         return true;

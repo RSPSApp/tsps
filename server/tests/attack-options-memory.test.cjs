@@ -404,3 +404,26 @@ test("the button that opened the selector decides the variant", (t) => {
   assert.equal(p.getPacketSender().getVarbit(2668), 1);
   assert.equal(p.getFightType().getStyle(), FightStyle.DEFENSIVE, "and the hit pays Defence XP");
 });
+
+// A pick that lands after the staff left the weapon slot casts nothing, so it must not put the weapon that is there
+// now on the button's style: nothing sends com_mode for it, and the tab still shows the category's own slot, which is
+// what the hit's skills have to follow.
+test("a pick after the staff left leaves the weapon on the style its tab shows", (t) => {
+  const p = newPlayer(t);
+  wield(p, SCIMITAR());
+  assert.ok(WeaponInterfaceManager.changeCombatStyle(p, 0), "the scimitar's chop is slot 0");
+  wield(p, STAFF());
+  assert.ok(Autocasting.handleWidgetAction(p, 593, 28), "the plain button opens the selector");
+  wield(p, SCIMITAR()); // the staff is gone before the pick lands
+  assert.ok(Autocasting.handleWidgetAction(p, 201, 1, 16));
+  assert.equal(Autocasting.isActive(p), false, "a scimitar casts nothing");
+  assert.equal(p.getFightType().getChildId(), shownSlot(p), "the style is the one the tab shows");
+
+  const q = newPlayer(t);
+  wield(q, STAFF());
+  assert.ok(Autocasting.handleWidgetAction(q, 593, 23), "the shield button opens the selector");
+  assert.equal(EquipPacketListener.unequip(q, core.Equipment.WEAPON_SLOT), true);
+  assert.ok(Autocasting.handleWidgetAction(q, 201, 1, 16));
+  assert.equal(Autocasting.isActive(q), false, "there is no staff");
+  assert.equal(q.getFightType().getChildId(), shownSlot(q), "and the unarmed tab keeps its own slot");
+});

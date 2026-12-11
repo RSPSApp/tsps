@@ -1,9 +1,53 @@
-/** Gorak's exported Full/Gems tables; Wiki Gorak#Drops. The first Plane kill unlocks Gems. */
+/**
+ * Goraks (Wiki: Gorak).
+ * - Drops: the exported Full/Gems tables (Wiki Gorak#Drops). The first Plane kill unlocks Gems.
+ * - Combat: typeless crush melee with 100% prayer penetration. A protection prayer neither blocks
+ *   nor reduces it. A hit that lands while any protection prayer is up says "Your protective
+ *   prayer doesn't seem to work!", and every successful hit drains a random stat other than
+ *   Hitpoints by 1-4 (Wiki). rsprox recordings 1463 t1206, 2960 t1169, 801 t5138 and 3282 t3366:
+ *   the line comes on the tick of the damage splat, and 2960 drains Crafting on that tick.
+ */
 const GORAKS = new Set([1834, 3141]);
 const PLANE_GORAK = 1834;
 const PLANE_KILL_ATTRIBUTE = "goraks:plane-kill";
+const PRAYER_MESSAGE = "Your protective prayer doesn't seem to work!";
+const DRAIN_MIN = 1;
+const DRAIN_MAX = 4;
 let api = null;
 const gems = new WeakSet();
+
+function isGorak(mob) {
+  return mob?.isNpc?.() === true && GORAKS.has(mob.getId());
+}
+
+/** Wiki: "Crush (100% prayer penetration)". */
+function hitRoll(event) {
+  if (isGorak(event.attacker) && event.target?.isPlayer?.() === true) event.bypassProtectionPrayer = true;
+}
+
+function protectionPrayerUp(player) {
+  const prayers = api.core.PrayerHandler;
+  return [prayers.PROTECT_FROM_MELEE, prayers.PROTECT_FROM_MISSILES, prayers.PROTECT_FROM_MAGIC]
+    .some((prayer) => prayers.isActivated(player, prayer));
+}
+
+/** Wiki: a random stat other than Hitpoints, by 1-4, never below 0. */
+function drainRandomStat(player, random = Math.random) {
+  const core = api.core;
+  const skills = core.Skill.values().filter((skill) => skill !== core.Skill.HITPOINTS);
+  const skill = skills[Math.floor(random() * skills.length)];
+  const amount = DRAIN_MIN + Math.floor(random() * (DRAIN_MAX - DRAIN_MIN + 1));
+  const manager = player.getSkillManager();
+  manager.setCurrentLevel(skill, Math.max(0, manager.getCurrentLevel(skill) - amount), true);
+  return { skill, amount };
+}
+
+function hitResolved({ attacker, target, hit }) {
+  if (!isGorak(attacker) || target?.isPlayer?.() !== true) return;
+  if (!(hit?.getTotalDamage?.() > 0)) return;
+  if (protectionPrayerUp(target)) target.sendMessage(PRAYER_MESSAGE);
+  drainRandomStat(target);
+}
 
 function chooseTable(request) {
   if (!GORAKS.has(request.npcId) || !request.player) return;
@@ -34,7 +78,7 @@ function generated({ player, npc, npcId, drops }) {
 
 module.exports = {
   name: "Goraks",
-  description: "Selects exported Gorak drops from the player's saved Gorak Plane kill and action hold.",
+  description: "Gorak drops from the player's saved Gorak Plane kill and action hold; their melee ignores protection prayers and drains a random stat.",
   members: true,
   register(registry) {
     api = registry;
@@ -42,6 +86,8 @@ module.exports = {
     registry.onCustomEvent("npc-drops:table", chooseTable);
     registry.onCustomEvent("npc-drops:shared-rolled", sharedRolled);
     registry.onCustomEvent("npc-drops:generated", generated);
+    registry.onCombatHitRoll(hitRoll);
+    registry.onCombatHitResolved(hitResolved);
   },
-  _test: { chooseTable, sharedRolled, generated, PLANE_KILL_ATTRIBUTE },
+  _test: { chooseTable, sharedRolled, generated, hitRoll, hitResolved, drainRandomStat, PLANE_KILL_ATTRIBUTE, PRAYER_MESSAGE },
 };

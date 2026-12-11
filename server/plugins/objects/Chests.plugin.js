@@ -9,11 +9,14 @@
  * rsprox captures (`chestclosed`/`chestopen`, Lumbridge and elsewhere: local 1001331 tick 474,
  * local 1001332 ticks 724-740, local 1001397, local 1002612 ticks 26-35, rsprox.net 3231 ticks
  * 4565-5000; revisions 232-243). The Wiki quotes no chest messages.
- * - Open: the client BUSY varbit, human_openchest (536) and chest_open (52) on the handler tick;
- *   the open loc replaces the closed one on the NEXT tick, with BUSY cleared. No chat line.
+ * - Open: the client BUSY varbit, human_openchest (536) and chest_open (52), after live's arrive
+ *   delay (one tick more when the player walked up); the open loc replaces the closed one on the
+ *   NEXT tick, with BUSY cleared. No chat line.
  * - Shut: human_closechest (535) and synth 51, the closed loc back on the next tick.
  * - Search on the open chest: "You search the chest but find nothing." on the handler tick.
  */
+const { afterArrival, ignoreInputWhenDue } = require("./ArriveDelay");
+
 const GENERIC_CLOSED = /^chestclosed(?:_|$)/;
 
 const SEARCH_NOTHING = "You search the chest but find nothing.";
@@ -78,7 +81,17 @@ function swap({ player, object, objectId }, map, { animation, sound, busy }) {
   return true;
 }
 
-const openChest = (event) => swap(event, pairs().openByClosed, { animation: OPEN_ANIMATION, sound: OPEN_SOUND, busy: true });
+/**
+ * Open waits live's arrive delay (ArriveDelay): every walked-up Open in the captures acts a tick
+ * after the face tick (local 1001331 t474-477, 1001332 t724-730, 1002612 t26-29 and t31-35).
+ */
+function openChest(event) {
+  if (pairs().openByClosed.get(event.objectId) == null) return false;
+  afterArrival(core, event.player, () => swap(event, pairs().openByClosed,
+    { animation: OPEN_ANIMATION, sound: OPEN_SOUND, busy: true }));
+  return true;
+}
+/** Shut was only recorded without a walk (1001332 t736-738): it acts on the handler tick. */
 const shutChest = (event) => swap(event, pairs().closedByOpen, { animation: CLOSE_ANIMATION, sound: CLOSE_SOUND, busy: false });
 
 function searchChest(event) {
@@ -94,6 +107,7 @@ module.exports = {
   dependsOn: ["Quests", "Clans", "RandomEvents", "GiantLairs"],
   register(api) {
     core = api.core;
+    ignoreInputWhenDue(api);
     api.onObjectInteraction("Closed chest", { Open: openChest });
     api.onObjectInteraction("Chest", { Open: openChest, Search: searchChest, Shut: shutChest, Close: shutChest });
     api.onObjectInteraction("Open chest", { Search: searchChest, Shut: shutChest, Close: shutChest });

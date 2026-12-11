@@ -220,7 +220,8 @@ test("generic chest Open, Search and Shut use shared object state", () => {
   const at = new Location(3200, 3226, 0);
   const messages = [];
   const sender = { sendVarbit: () => sender, sendSoundEffect: () => sender };
-  const player = { sendMessage: text => messages.push(text), getPacketSender: () => sender, performAnimation() {} };
+  const player = { sendMessage: text => messages.push(text), getPacketSender: () => sender, performAnimation() {},
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }) }; // standing: no arrive delay
   require("../plugins/objects/Chests.plugin").register(PluginManager.createApi("Chests"));
   const interact = (id, option) => {
     const object = MapObjects.get(id, at.clone(), null);

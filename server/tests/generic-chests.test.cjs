@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/generic-chests.test.cjs
 // Generic household chests (chestclosed 375 / chestopen 378) against rsprox captures:
-//   Open:   BUSY varbit, human_openchest 536 and synth 52 on the handler tick, the open loc
-//           a tick later with BUSY cleared (local 1001331 t474, 1001332 t724, 1002612 t26-35, 3231 t5000).
+//   Open:   after live's arrive delay (walked up: step S, face S+1), BUSY varbit, human_openchest 536
+//           and synth 52 at S+2, the open loc at S+3 with BUSY cleared (local 1001331 t474-477,
+//           1001332 t724-730, 1002612 t26-29 and t31-35); standing still, it acts at once.
 //   Search: "You search the chest but find nothing." (6/6 attempts in 5 recordings).
 //   Shut:   human_closechest 535 and synth 51, the closed loc back a tick later (3231, 1001332).
 "use strict";
@@ -53,7 +54,7 @@ afterEach(() => {
   }
 });
 
-function actor() {
+function actor(x = CHEST[0], y = CHEST[1] - 1) {
   const channel = {
     kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
     close() {}, onData() {}, onError() {}, onClose() {},
@@ -62,7 +63,7 @@ function actor() {
   player.setIndex(next++);
   player.setUsername("chest" + player.getIndex());
   player.setRegistered(true);
-  player.setLocation(new core.Location(CHEST[0], CHEST[1] - 1, CHEST[2]));
+  player.setLocation(new core.Location(x, y, CHEST[2]));
   player.needsPlacement = false;
   const messages = [];
   const animations = [];
@@ -87,6 +88,7 @@ function actor() {
 /** One world tick in World.process order: tasks, then movement/walk-to (where clicks resolve). */
 function tick(count = 1) {
   for (let i = 0; i < count; i++) {
+    core.World.processCycle++;
     core.TaskManager.process();
     for (const player of players) {
       player.getMovementQueue().process();
@@ -111,17 +113,38 @@ test("the map has the captured closed chest", () => {
   assert.deepEqual(core.ObjectDefinition.forId(OPEN).getInteractions().slice(1, 3), ["Search", "Shut"]);
 });
 
-test("Open animates and sounds on the handler tick, the open chest appears a tick later", () => {
-  const { player, messages, animations, sounds, varbits } = actor();
+test("a walked-up Open waits the arrive delay: animation two ticks after the step, open loc a tick later", () => {
+  // From 3192,3271 the player walks round to the chest's west side (3191,3273).
+  const { player, messages, animations, sounds, varbits } = actor(CHEST[0], CHEST[1] - 2);
+  click(player, CLOSED, 1);
+  let last = player.getLocation().clone();
+  let stepTick = null; // the arrival: the tick of the last step
+  const timeline = [];
+  for (let t = 1; t <= 6; t++) {
+    tick();
+    if (!player.getLocation().equals(last)) { stepTick = t; last = player.getLocation().clone(); }
+    timeline.push({ t, anim: animations.includes(536), open: hasLoc(OPEN) });
+  }
+  assert.ok(stepTick != null, "the player walks up");
+  const animTick = timeline.find((row) => row.anim)?.t;
+  const openTick = timeline.find((row) => row.open)?.t;
+  assert.equal(animTick, stepTick + 2, "face on S+1, human_openchest on S+2 (arrive delay)");
+  assert.equal(openTick, stepTick + 3, "open loc on S+3");
+  assert.deepEqual(sounds, [[52, 1, 0]], "synth 52");
+  assert.deepEqual(varbits.filter(([id]) => id === BUSY_VARBIT), [[BUSY_VARBIT, 1], [BUSY_VARBIT, 0]]);
+  assert.deepEqual(messages, [], "no chat line on Open");
+});
+
+test("an Open while already standing next to the chest animates on the handler tick, open a tick later", () => {
+  const { player, animations, varbits } = actor();
+  tick(2); // settled: no step last tick
   click(player, CLOSED, 1);
   assert.ok(until(() => animations.includes(536)), "human_openchest 536");
-  assert.deepEqual(sounds, [[52, 1, 0]], "synth 52");
   assert.deepEqual(varbits.filter(([id]) => id === BUSY_VARBIT), [[BUSY_VARBIT, 1]]);
   assert.ok(hasLoc(CLOSED) && !hasLoc(OPEN), "the loc swaps on the next tick, not the handler tick");
   tick();
   assert.ok(hasLoc(OPEN) && !hasLoc(CLOSED), "the open chest a tick later");
   assert.deepEqual(varbits.filter(([id]) => id === BUSY_VARBIT), [[BUSY_VARBIT, 1], [BUSY_VARBIT, 0]]);
-  assert.deepEqual(messages, [], "no chat line on Open");
 });
 
 test("Search on the open chest gives the captured line, Shut closes it a tick after its animation", () => {

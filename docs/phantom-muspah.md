@@ -103,7 +103,8 @@ spot 2334, and a wave of spikes.
 | --- | --- | --- |
 | Warning | Spot 2335 on each tile. | capture |
 | Rising (2 ticks later) | Loc `muspah_spike_pre` (46693), spot 2324; a player on the tile is knocked to a free neighbouring tile (seq 1114, an exact move over 29 cycles), hit, and the Muspah heals 75% of it. | capture (290 knock-backs); Wiki (heal) |
-| Up (3 ticks after the warning) | Loc `muspah_spike` (46695), random rotation, blocks the tile; sounds 1678 and 6780 and a camera shake. | capture |
+| Up (3 ticks after the warning) | Loc `muspah_spike` (46695), random rotation, blocks the tile for the player; sounds 1678 and 6780 and a camera shake. | capture |
+| Under the Muspah | The Muspah walks over spikes and they rise under it (none of the spike locs has collision in the cache). A standing spike it covers is `muspah_spike_invisible` (46698) until it moves off, then `muspah_spike` again. | capture (36 of 551 melee steps onto a spike, 63 rising under it, 907 of 999 placements of 46698 under it: recordings 1762 and 3282, `scripts/rsprox-muspah.mjs`) |
 | Despawn | `invisible_type8_nonblocking` (29733) and `muspah_spike_post` (46694) with spot 2325, then removed. | capture |
 
 Waves:

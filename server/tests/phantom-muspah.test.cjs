@@ -742,6 +742,78 @@ test("homing spikes sink one a tick and each comes back two ticks after its sink
   assert.deepEqual(followed.map((tick) => tick - start), [3, 4, 5, 6]);
 });
 
+/** The fixture's session on the real map: lair tiles are world tiles, spikes clip the real region. */
+function realSpikes(t, fight) {
+  const { Location, RegionManager } = nativeCore;
+  fight.session.tile = ([x, y, z = 0]) => new Location(x, y, z);
+  fight.session.lairTile = (location) => [location.getX(), location.getY(), location.getZ()];
+  const placed = [];
+  t.mock.method(fight.spikes, "place", (tile, locId) => placed.push([key(tile), locId]));
+  t.mock.method(Common, "onArena", () => true);
+  const blocked = [];
+  const stand = (tile) => {
+    fight.spikes.spikes.set(key(tile), { tile, state: "up", object: null, rotation: 0 });
+    fight.spikes.block(tile, true);
+    blocked.push(tile);
+  };
+  t.after(() => {
+    for (const [x, y] of blocked) RegionManager.removeClipping(x, y, 0, RegionManager.BLOCKED_TILE, null);
+  });
+  return { placed, stand, blocked };
+}
+
+test("the Muspah walks over its own spikes, which still hold the player (recordings 1762, 3282)", t => {
+  const { fight, npc, player } = nativeFight(t);
+  const { Location, RegionManager } = nativeCore;
+  const { stand } = realSpikes(t, fight);
+  npc.setLocation(new Location(3232, 3218, 0)); // open ground east of Lumbridge, wide enough for it
+  npc.setNeedsPlacement(false);
+  const from = npc.getLocation().clone();
+  const next = from.transform(1, 0);
+  assert.ok(npc.getMovementQueue().canWalkTo(next), "an open step east before any spike");
+  // A spike in the column it steps into (its footprint is 5x5 from its south-west tile).
+  const spike = [from.getX() + 5, from.getY() + 2];
+  stand(spike);
+  const spikeTile = new Location(spike[0], spike[1], 0);
+  assert.equal(RegionManager.blocked(spikeTile, null), true, "the spike blocks its tile");
+  assert.equal(RegionManager.canMovestart(spikeTile.transform(1, 0), spikeTile, 1, 1, player.getWalkClipArea()), false,
+    "the player can't step onto it");
+  assert.equal(RegionManager.canMovestart(from, next, 5, 5, null), false, "the map alone would stop the Muspah");
+  assert.ok(npc.getMovementQueue().canWalkTo(next), "its own clipping lets it over");
+  npc.getMovementQueue().walkStep(1, 0);
+  npc.getMovementQueue().process();
+  assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [next.getX(), next.getY()], "it stepped onto the spike's column");
+});
+
+test("a standing spike under the Muspah is invisible until it moves off", t => {
+  const { fight, npc } = nativeFight(t);
+  const { placed, stand } = realSpikes(t, fight);
+  const { locs } = Common.data;
+  const at = npc.getLocation();
+  const under = [at.getX() + 3, at.getY() + 1];
+  stand(under);
+  fight.spikes.process();
+  assert.deepEqual(placed, [[key(under), locs.spikeHidden]]);
+  fight.spikes.process();
+  assert.equal(placed.length, 1, "sent once, not every tick");
+  npc.setLocation(at.transform(-10, 0));
+  fight.spikes.process();
+  assert.deepEqual(placed[1], [key(under), locs.spike], "back as it leaves");
+});
+
+test("a wave's spike rises under the Muspah; a knock-back never lands there", t => {
+  const { fight, npc } = nativeFight(t);
+  realSpikes(t, fight);
+  const at = npc.getLocation();
+  const under = [at.getX() + 2, at.getY() + 2];
+  fight.spikes.spikes.set(key(under), { tile: under, state: "warned", object: null, rotation: 0 });
+  fight.spikes.rise(under);
+  assert.equal(fight.spikes.spikes.get(key(under))?.state, "rising", "captured: 63 rose under it in recordings 1762 and 3282");
+  assert.equal(fight.spikes.open(under.map((v, i) => v + (i === 0 ? 1 : 0))), false, "not a knock-back's tile");
+  assert.equal(fight.spikes.open([at.getX() + 1, at.getY() + 1], { underBoss: true }), true, "a wave's tile");
+  nativeCore.RegionManager.removeClipping(under[0], under[1], 0, nativeCore.RegionManager.BLOCKED_TILE, null);
+});
+
 test("the shockwave hits and corrupts on its release tick", t => {
   const { fight, player } = nativeFight(t);
   const Hits = require("../plugins/bosses/phantommuspah/Hits.PhantomMuspah");

@@ -12,6 +12,11 @@
  *   muspah_spike_follow, stepping a tile every two ticks towards the player, never diagonally and
  *   never through a spike; the tile left clears on the same tick. After 34 ticks, or when the
  *   shield goes up, they harden where they are (Wiki, since 22 July 2026; the captures predate it).
+ * - Spikes hold the player but not the Muspah: it walks over them (captured: 36 of its 551 melee
+ *   steps in recordings 1762 and 3282 took it onto a spike), and they rise under it too (63 there,
+ *   58 in its post-shield form). A standing spike it covers turns into muspah_spike_invisible
+ *   (46698) and comes back as it leaves (907 of 999 placements of 46698 were under it).
+ *   scripts/rsprox-muspah.mjs counts these.
  * Tiles here are the lair's own (the template square); the session turns them into the instance.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
@@ -59,9 +64,12 @@ class SpikeField {
     return [...this.spikes.values()].filter((spike) => spike.state === "up");
   }
 
-  /** A tile a spike may take: on the arena's floor, open, and not under the Muspah. */
-  open(tile) {
-    if (!Common.onArena(tile) || this.has(tile) || this.fight.underBoss(tile)) return false;
+  /**
+   * A tile a spike may take: on the arena's floor and open. Under the Muspah only with `underBoss`
+   * (a wave's spike may rise there; a knock-back or a homing spike's step never goes there).
+   */
+  open(tile, { underBoss = false } = {}) {
+    if (!Common.onArena(tile) || this.has(tile) || (!underBoss && this.fight.underBoss(tile))) return false;
     const { RegionManager } = Common.core;
     return !RegionManager.blocked(this.location(tile), this.session.area);
   }
@@ -76,6 +84,20 @@ class SpikeField {
   remove(object) {
     if (!object) return;
     Common.core.ObjectManager.deregister(object, true);
+  }
+
+  /**
+   * The Muspah's own clipping (Mobile.setClipOverlay): a spike's tile without the spike's block,
+   * so its walks and routes go over them while the player's don't.
+   */
+  bossClip() {
+    const { RegionManager } = Common.core;
+    const { area } = this.session;
+    return {
+      hasClip: (location) => this.has(this.session.lairTile(location)),
+      getClip: (location) =>
+        RegionManager.getClipping(location.getX(), location.getY(), location.getZ(), area) & ~RegionManager.BLOCKED_TILE,
+    };
   }
 
   block(tile, blocked) {
@@ -114,11 +136,6 @@ class SpikeField {
   rise(tile) {
     const spike = this.spikes.get(key(tile));
     if (!spike || spike.state !== "warned" || this.cleared) return;
-    // A warned tile isn't solid yet: if the Muspah has walked onto it, the spike doesn't come up.
-    if (this.fight.underBoss(tile)) {
-      this.spikes.delete(key(tile));
-      return;
-    }
     const { locs, spikes } = this.data;
     spike.state = "rising";
     spike.object = this.place(tile, locs.spikePre, spike.rotation);
@@ -209,7 +226,7 @@ class SpikeField {
     for (const tile of group) {
       for (const [dx, dy] of CARDINAL) {
         const next = [tile[0] + dx, tile[1] + dy];
-        if (seen.has(key(next)) || !this.open(next)) continue;
+        if (seen.has(key(next)) || !this.open(next, { underBoss: true })) continue;
         seen.add(key(next));
         out.push(next);
       }
@@ -312,9 +329,11 @@ class SpikeField {
     for (const spec of homing.stepSounds) Common.areaSound(this.player, at, spec, homing.soundRadius);
   }
 
-  /** Every tick: homing spikes step, and harden when their time is up. */
+  /** Every tick: spikes under the Muspah hide, homing spikes step, and harden when their time is up. */
   process() {
-    if (this.cleared || this.homing.length === 0) return;
+    if (this.cleared) return;
+    this.coverUnderBoss();
+    if (this.homing.length === 0) return;
     for (const follower of [...this.homing]) {
       if (this.fight.tick >= follower.until) {
         this.harden(follower);
@@ -356,6 +375,21 @@ class SpikeField {
     // The tile it left clears on the same tick (captured: 9,244 of 9,714 steps).
     this.remove(oldObject);
     if (!this.has(old)) this.block(old, false);
+  }
+
+  /**
+   * A standing spike under the Muspah is muspah_spike_invisible until it moves off (captured: a tick
+   * or two after it covers one, and a tick after it leaves, as here from its last tile).
+   */
+  coverUnderBoss() {
+    const { locs } = this.data;
+    for (const spike of this.spikes.values()) {
+      if (spike.state !== "up") continue;
+      const under = this.fight.underBoss(spike.tile);
+      if (under === Boolean(spike.hidden)) continue;
+      spike.hidden = under;
+      spike.object = this.place(spike.tile, under ? locs.spikeHidden : locs.spike, spike.rotation);
+    }
   }
 
   /** A homing spike stops and stands where it is (spot 2324, then a spike a tick later). */

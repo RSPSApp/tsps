@@ -106,6 +106,8 @@ class Fight {
     muspah.setMaxHitpoints(boss.hitpoints);
     muspah.setHitpoints(boss.hitpoints);
     muspah.setHealthBar(boss.healthBar);
+    // It walks over its own spikes, which hold the player (captured).
+    muspah.setClipOverlay(this.spikes.bossClip());
     muspah.setUntargetable(true);
     this.session.area.add(muspah);
     muspah.setPositionToFace(this.session.tile([...boss.face, 0]));
@@ -142,7 +144,7 @@ class Fight {
     this.trackStillness();
     if (muspah.getInteractingMobile?.() !== this.player) muspah.setMobileInteraction(this.player);
     if (this.held || !Common.alive(this.player)) return;
-    // The engine drops a target it can't reach (a spike in the way, the switch's pause); it never gives up.
+    // The engine drops a target it can't reach (the switch's pause); it never gives up.
     if (muspah.getCombat().getTarget() !== this.player) muspah.getCombat().attack(this.player);
     this.turn();
   }

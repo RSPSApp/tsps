@@ -33,6 +33,7 @@ import {
   creationMenuRemembersLastItem,
 } from "./packet/PacketSender";
 import { Equipment } from "../game/model/container/impl/Equipment";
+import { Inventory } from "../game/model/container/impl/Inventory";
 import { MapRegionReplacementManager } from "../game/collision/MapRegionReplacementManager";
 import {
   decodeClientPackets,
@@ -942,14 +943,8 @@ export class ClientConnection {
             // "player:inventory-move" { player, packet, handled }: a plugin can refuse the move.
             const inventoryMove = { player: this.player, packet, handled: false };
             PluginManager.emitCustomEvent("player:inventory-move", inventoryMove);
-            const widgetId = packet.widgetId ?? 3214;
             if (!inventoryMove.handled) {
-              SwitchItemSlotPacketListener.move(this.player, widgetId, packet.from, packet.to);
-            }
-            if (widgetId === 3214 || widgetId === Bank.INVENTORY_INTERFACE_ID || widgetId === Equipment.INVENTORY_INTERFACE_ID) {
-              PluginManager.emitCustomEvent("inventory:move-processed", {
-                player: this.player, from: packet.from, to: packet.to,
-              });
+              SwitchItemSlotPacketListener.move(this.player, packet.widgetId ?? Inventory.INTERFACE_ID, packet.from, packet.to);
             }
           }
           continue;
@@ -1318,14 +1313,6 @@ export class ClientConnection {
             PluginManager.emitCustomEvent("player:widget-action", widgetDrag);
             if (!widgetDrag.handled && !Bank.handleDrag(this.player, packet)) {
               SwitchItemSlotPacketListener.move(this.player, packet.sourceWidgetId, packet.sourceSlot, packet.targetSlot);
-            }
-            if (packet.sourceWidgetId === packet.targetWidgetId) {
-              const move = { player: this.player, from: packet.sourceSlot, to: packet.targetSlot };
-              if (packet.sourceWidgetId === ((Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_ITEMS_CHILD)) {
-                PluginManager.emitCustomEvent("inventory:move-processed", move);
-              } else if (packet.sourceWidgetId === ((Bank.MAIN_INTERFACE_ID << 16) | Bank.ITEMS_CHILD)) {
-                PluginManager.emitCustomEvent("bank:move-processed", move);
-              }
             }
           }
           continue;

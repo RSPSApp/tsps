@@ -10,6 +10,7 @@ const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 
 const { ItemDefinition } = require("../dist/game/definition/ItemDefinition");
+const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Item } = require("../dist/game/model/Item");
 const { Inventory } = require("../dist/game/model/container/impl/Inventory");
 const { Bank } = require("../dist/game/model/container/impl/Bank");
@@ -32,6 +33,7 @@ const DEFINITIONS = {
   [FAMILY_CHARGED]: { name: "Family item", placeholder: FAMILY_PLACEHOLDER },
   [FAMILY_EMPTY]: { name: "Family item (empty)" },
 };
+CacheDefinitions.getItem = () => ({ inventoryActions: [] });
 ItemDefinition.forId = (id) => {
   const def = DEFINITIONS[id] ?? { name: `Item ${id}` };
   return {
@@ -130,6 +132,58 @@ test("a full bank still takes more of what it holds, and notes of it", () => {
   assert.equal(player.inventory.getAmount(SWORD), 0, "the moved sword leaves the inventory");
   assert.equal(player.inventory.getAmount(SWORD_NOTE), 0, "the moved notes leave the inventory");
   assert.deepEqual(player.messages, []);
+});
+
+test("Deposit-1 into a full bank reports one refusal across duplicate inventory copies", () => {
+  capacity(1);
+  const player = createPlayer();
+  player.setInterfaceId(Bank.MAIN_INTERFACE_ID);
+  player.getBank(0).add(new Item(2000, 1), false);
+  player.inventory.add(new Item(SWORD, 5), false);
+  Bank.deposits(player, SWORD, 0, 1);
+  assert.equal(player.inventory.getAmount(SWORD), 5);
+  assert.deepEqual(player.messages, ["Not enough space in bank."]);
+});
+
+test("bank quantity actions keep the selected copies' transfer key and stack metadata", () => {
+  const player = createPlayer();
+  player.setInterfaceId(Bank.MAIN_INTERFACE_ID);
+  handlers.set("item:transfer-identity", event => { event.key = event.item.getMetaValue("variant"); });
+  const first = { variant: "red", charges: 10 };
+  const second = { variant: "red", charges: 20 };
+  const other = { variant: "blue", charges: 30 };
+  [first, other, second].forEach((meta, slot) => player.inventory.setItem(slot, new Item(SWORD, 1, meta)));
+  Bank.deposits(player, SWORD, 2, 2);
+  assert.deepEqual(player.inventory.getValidItems().map(item => item.meta), [other]);
+  const bank = player.getBank(0);
+  assert.deepEqual(bank.getValidItems().map(item => item.meta), [first, second]);
+  Bank.withdraw(player, SWORD, 1, 1, 0);
+  assert.deepEqual(player.inventory.getValidItems().map(item => item.meta), [second, other]);
+  assert.deepEqual(bank.getValidItems().map(item => item.meta), [first]);
+});
+
+test("bank and side inventory move events report completed drags only", () => {
+  const player = createPlayer();
+  player.setInterfaceId(Bank.MAIN_INTERFACE_ID);
+  player.setAttribute("bot-skip-persistence", true);
+  const moves = [];
+  for (const name of ["bank:move-processed", "inventory:move-processed"]) {
+    handlers.set(name, ({ from, to }) => moves.push([name, from, to]));
+  }
+  for (const [container, widget, name] of [
+    [player.getBank(0), (Bank.MAIN_INTERFACE_ID << 16) | Bank.ITEMS_CHILD, "bank"],
+    [player.inventory, (Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_ITEMS_CHILD, "inventory"],
+  ]) {
+    container.setItem(0, new Item(SWORD, 1));
+    container.setItem(1, new Item(COINS, 300));
+    const drag = { sourceWidgetId: widget, targetWidgetId: widget, sourceSlot: 0, targetSlot: 1, sourceItemId: SWORD };
+    assert.equal(Bank.handleDrag(player, { ...drag, sourceItemId: COINS }), true);
+    assert.equal(Bank.handleDrag(player, { ...drag, targetSlot: 0 }), true);
+    assert.equal(container.getItems()[0].getId(), SWORD);
+    assert.equal(Bank.handleDrag(player, drag), true);
+    assert.equal(container.getItems()[1].getId(), SWORD, name);
+  }
+  assert.deepEqual(moves, [["bank:move-processed", 0, 1], ["inventory:move-processed", 0, 1]]);
 });
 
 test("a full bank accepts another form into a plugin-defined shared placeholder", () => {

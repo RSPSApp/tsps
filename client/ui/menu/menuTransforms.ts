@@ -1,6 +1,6 @@
 import type { MenuTargetType } from "../../rs/MenuEntry";
 import type { SimpleMenuEntry } from "./MenuEngine";
-import { BANKMAIN, CA_TASKS, EQUIPMENT, QUESTLIST, STATS, WORNITEMS } from "../../runelite/api/gameval/InterfaceID";
+import { BANKMAIN, CA_TASKS, QUESTLIST, STATS } from "../../runelite/api/gameval/InterfaceID";
 import type { WidgetNode } from "../../widgets/WidgetNode";
 import { buildPluginMenu, preparePluginMenu } from "./menuEvents";
 
@@ -58,7 +58,7 @@ function reachesPlugins(context: MenuTransformContext): boolean {
     if (context.surface !== "widget") return true;
     const group = context.widgetId >>> 16;
     return context.menu && (context.itemId > 0 || group === STATS || group === CA_TASKS || group === QUESTLIST
-        || group === BANKMAIN || group === WORNITEMS || group === EQUIPMENT);
+        || group === BANKMAIN);
 }
 
 /**

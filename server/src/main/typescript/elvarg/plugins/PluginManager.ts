@@ -33,6 +33,7 @@ import {
   PluginCanEatEvent,
   PluginCanEquipEvent,
   PluginCanUseItemEvent,
+  PluginCustomEventPayload,
   PluginCanGainExperienceEvent,
   PluginCanSpawnNpcEvent,
   PluginCanStockItemEvent,
@@ -1148,9 +1149,9 @@ export class PluginManager {
     }
   }
 
-  public static emitCustomEvent(
-    eventName: PluginCustomEventName,
-    payload: any
+  public static emitCustomEvent<Name extends PluginCustomEventName>(
+    eventName: Name,
+    payload: PluginCustomEventPayload<Name>
   ): void {
     // onCustomEvent only registers well-formed names, so a name with no hooks (malformed or not)
     // is a single map miss; validating the name with a regex on every emit cost more than that.
@@ -1703,8 +1704,21 @@ export class PluginManager {
     context?: Pick<PluginCanUseItemEvent, "items" | "target">,
   ): boolean | null {
     if (PluginManager.canUseItemHooks.length === 0) return null;
-    return PluginManager.firstAnswer(PluginManager.canUseItemHooks,
-      { player, itemId, action, option, item, ...context, allow: null }, "can_use_item", "allow");
+    let preservesInstance: boolean | undefined;
+    const event: PluginCanUseItemEvent = {
+      player, itemId, action, option, item, ...context, allow: null,
+      get preservesInstance() {
+        if (!item || (action !== "action" && action !== "use")) return false;
+        if (preservesInstance === undefined) {
+          const reagent = context?.items?.find(other => other !== item);
+          const query = { player, item, action, option, target: context?.target, reagent, preserves: false };
+          PluginManager.emitCustomEvent("item:preserves-instance", query);
+          preservesInstance = query.preserves;
+        }
+        return preservesInstance;
+      },
+    };
+    return PluginManager.firstAnswer(PluginManager.canUseItemHooks, event, "can_use_item", "allow");
   }
 
   /**

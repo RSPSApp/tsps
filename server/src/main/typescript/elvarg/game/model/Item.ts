@@ -3,6 +3,7 @@ import { MAX_STACK_AMOUNT } from "./container/StackType";
 
 // Lazy load to avoid circular container/definition bootstrap.
 const getItemDefinition = lazyRequire(() => require('../definition/ItemDefinition').ItemDefinition as typeof import('../definition/ItemDefinition').ItemDefinition);
+const getPluginManager = lazyRequire(() => require('../../plugins/PluginManager').PluginManager as typeof import('../../plugins/PluginManager').PluginManager);
 
 export class Item {
 
@@ -95,7 +96,7 @@ export class Item {
         const previousId = this.id;
         this.id = id;
         if (previousId !== id && previousId >= 0 && id >= 0 && this.meta) {
-            require('../../plugins/PluginManager').PluginManager.emitCustomEvent('item:id-changed', {
+            getPluginManager().emitCustomEvent('item:id-changed', {
                 item: this, previousId,
             });
         }
@@ -242,11 +243,19 @@ export class Item {
         return new Item(this.id, this.amount, this.meta);
     }
 
+    /** Resolves the wearable definition of an unnoted item, including repairable forms. */
+    public getWearableFormId(): number {
+        if (this.id <= 0 || this.getDefinition().getEquipmentType().getSlot() >= 0) return this.id;
+        const form = { itemId: this.id, wearableId: null as number | null };
+        getPluginManager().emitCustomEvent('item:wearable-form', form);
+        return form.wearableId ?? this.id;
+    }
+
     /** Plugins can distinguish variants when a quantity action spans several inventory slots. */
     public getTransferKey(): string | undefined {
         if (!this.meta) return undefined;
         const identity: { item: Item; key?: string } = { item: this };
-        require('../../plugins/PluginManager').PluginManager.emitCustomEvent('item:transfer-identity', identity);
+        getPluginManager().emitCustomEvent('item:transfer-identity', identity);
         return identity.key;
     }
 

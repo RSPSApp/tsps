@@ -16,6 +16,7 @@ import {
 import { MenuTargetType } from "../rs/MenuEntry";
 import type { SimpleMenuEntry } from "../ui/menu/MenuEngine";
 import { applyMenuTransform, setMenuTransform, type MenuTransformContext } from "../ui/menu/menuTransforms";
+import { transformWidgetMenuEntries } from "../widgets/menu/utils";
 
 const SHIFT = 81;
 const RED = 0xff0000, GREEN = 0x00ff00, BLUE = 0x0000ff;
@@ -82,6 +83,11 @@ applyMenuTransform(base, widgetMenu(1127, true));
 applyMenuTransform(base, widgetMenu(1127, false));
 applyMenuTransform(base, widgetMenu(-1, true));
 assert.deepEqual(seen.map((c) => c.surface === "widget" && c.itemId), [1127], "only an item's opened menu");
+const wornSlot = { uid: (387 << 16) | 17, itemId: -1, children: [{ itemId: 1127, hidden: true }, { itemId: 4151 }] };
+transformWidgetMenuEntries(wornSlot, base, true);
+transformWidgetMenuEntries({ ...wornSlot, uid: 387 << 16 }, base, true);
+transformWidgetMenuEntries({ ...wornSlot, children: [] }, base, true);
+assert.deepEqual(seen.map((c) => c.surface === "widget" && c.itemId), [1127, 4151], "only occupied worn slots expose the displayed item");
 setMenuTransform(undefined);
 
 const ITEMS: Record<number, number> = { 385: RED, 1127: GREEN };

@@ -9,6 +9,7 @@ CachePipeline.initialize();
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Item } = require("../dist/game/model/Item");
+const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
 
 const Recolour = require("../plugins/items/CrystalRecolour.plugin");
 
@@ -31,6 +32,7 @@ function createPlayer(items) {
     items: [...items],
     boxes: [], sounds: [], animations: [], graphics: [], dialogues: [],
     getInventory: () => ({
+      capacity: () => player.items.length,
       getItems: () => player.items,
       deleteItem: (item, slot) => { if (player.items[slot] === item) player.items[slot] = null; },
       refreshItems() {},
@@ -58,9 +60,6 @@ test("a clan crystal on a crystal helm asks first, then recolours it in place ke
   const helm = new Item(obj("crystal_helmet"), 1);
   helm.setMetaValue("crystal-armour", { charges: 20000 });
   const player = createPlayer([helm, crystal]);
-  const policy = { player, action: "use", item: helm, reagent: crystal, preserves: false };
-  preservesInstance(policy);
-  assert.equal(policy.preserves, true);
   assert.equal(use(player, crystal, helm).handled, true);
   assert.equal(prompts[0].title, "Are you sure you wish to recolour your Crystal helm?");
   assert.deepEqual(prompts[0].options.filter((o) => typeof o === "string"), ["Yes", "No"]);
@@ -80,6 +79,24 @@ test("a clan crystal on a crystal helm asks first, then recolours it in place ke
   const [box] = player.dialogues[0];
   assert.deepEqual(box.getItemIds(), [obj("crystal_helmet_iorwerth"), obj("prif_clan_crystal_iorwerth")]);
   assert.equal(box.getText(), "You use the crystal to colour your Crystal helm.");
+});
+
+test("the item-use gate gets a preservation decision for the exact item and reagent", t => {
+  const api = PluginManager.createApi("CrystalRecolourItemUseTest");
+  api.onCustomEvent("item:preserves-instance", preservesInstance);
+  const crystal = new Item(obj("prif_clan_crystal_iorwerth"), 1);
+  const helm = new Item(obj("crystal_helmet"), 1);
+  const wrongReagent = new Item(core.ItemIdentifiers.COINS, 1);
+  const player = createPlayer([helm, crystal, wrongReagent]);
+  api.onCanUseItem(event => {
+    if (event.player === player && event.item === helm && !event.preservesInstance) event.allow = false;
+  });
+  const used = t.mock.method(PluginManager, "emitItemOnItem", () => {});
+  UseItemPacketListener.itemOnItem(player, 0, 2);
+  assert.equal(used.mock.callCount(), 0);
+  UseItemPacketListener.itemOnItem(player, 0, 1);
+  assert.equal(used.mock.callCount(), 1);
+  assert.equal(used.mock.calls[0].arguments[0].usedWithItem, crystal);
 });
 
 test("No leaves both items alone", () => {

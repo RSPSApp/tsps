@@ -459,7 +459,9 @@ export class Bank extends ItemContainer {
             if (getPluginManager().emitCanBankItem(player, item) === false) continue;
             const before = item.getAmount();
             inventory.switchItem(bank, item.clone(), false, index, false);
-            moved += before - inventory.getItems()[index].getAmount();
+            const transferred = before - inventory.getItems()[index].getAmount();
+            if (transferred <= 0) break;
+            moved += transferred;
         }
     }
 
@@ -684,18 +686,21 @@ export class Bank extends ItemContainer {
             // Both slots inside the backpack, as SwitchItemSlotPacketListener checks: the client's target is a
             // 16-bit slot, and a swap past capacity() left the item outside the inventory and an empty slot behind.
             const capacity = inventory.capacity();
-            if (!Number.isInteger(drag.sourceSlot) || !Number.isInteger(drag.targetSlot)
-                || drag.sourceSlot < 0 || drag.targetSlot < 0 || drag.sourceSlot >= capacity || drag.targetSlot >= capacity) return true;
+            if (!Number.isInteger(drag.sourceSlot) || !Number.isInteger(drag.targetSlot) ||
+                drag.sourceSlot < 0 || drag.targetSlot < 0 || drag.sourceSlot >= capacity || drag.targetSlot >= capacity ||
+                drag.sourceSlot === drag.targetSlot || !inventory.getItems()[drag.sourceSlot]?.isValid()) return true;
             // Legacy slot-only requests omit the ID or use a negative/16-bit sentinel.
             if (drag.sourceItemId != null && drag.sourceItemId >= 0 && drag.sourceItemId !== 0xffff
                 && inventory.getItems()[drag.sourceSlot]?.getId() !== drag.sourceItemId) return true;
             inventory.swap(drag.sourceSlot, drag.targetSlot).refreshItems();
+            getPluginManager().emitCustomEvent("inventory:move-processed", { player, from: drag.sourceSlot, to: drag.targetSlot });
         } else if (fromInventory && targetGroup === Bank.MAIN_INTERFACE_ID) {
             Bank.depositDragged(player, drag.sourceSlot, drag.sourceItemId, tab);
         } else if (fromBank && tab !== undefined) {
             Bank.moveToTab(player, drag.sourceSlot, drag.sourceItemId, tab);
         } else if (fromBank && targetGroup === Bank.MAIN_INTERFACE_ID && targetChild === Bank.ITEMS_CHILD) {
-            Bank.moveItem(player, drag.sourceSlot, drag.sourceItemId, drag.targetSlot);
+            if (!Bank.moveItem(player, drag.sourceSlot, drag.sourceItemId, drag.targetSlot)) return true;
+            getPluginManager().emitCustomEvent("bank:move-processed", { player, from: drag.sourceSlot, to: drag.targetSlot });
         }
         GameConstants.PLAYER_PERSISTENCE.requestSave(player, "container-reorder");
         return true;
@@ -782,23 +787,23 @@ export class Bank extends ItemContainer {
      * tabs, a swap trades the two items' places (each takes the other's tab)
      * and an insert puts the dragged item into the other tab there.
      */
-    private static moveItem(player: Player, fromClientSlot: number, itemId: number, toClientSlot: number) {
+    private static moveItem(player: Player, fromClientSlot: number, itemId: number, toClientSlot: number): boolean {
         const from = Bank.resolveDisplaySlot(player, fromClientSlot);
         const to = Bank.resolveDropSlot(player, toClientSlot);
-        if (!from || !to || Bank.displayItemId(from.item) !== itemId || fromClientSlot === toClientSlot) return;
+        if (!from || !to || Bank.displayItemId(from.item) !== itemId || fromClientSlot === toClientSlot) return false;
         const bank = player.getBank(to.tab);
         if (from.tab !== to.tab && !player.insertModeReturn()) {
             player.getBank(from.tab).setItem(from.slot, to.item);
             bank.setItem(to.slot, from.item);
             bank.refreshItems();
-            return;
+            return true;
         }
         let fromSlot = from.slot;
         if (from.tab !== to.tab) {
             fromSlot = Bank.endSlot(bank);
             if (fromSlot < 0) {
                 bank.full();
-                return;
+                return false;
             }
             bank.setItem(fromSlot, from.item.clone());
             player.getBank(from.tab).removeSlot(from.slot);
@@ -807,6 +812,7 @@ export class Bank extends ItemContainer {
         if (from.tab !== to.tab) {
             player.getBank(from.tab).refreshItems();
         }
+        return true;
     }
 
     /** The bank item at a display slot; an empty slot (a gap) resolves to nothing. */

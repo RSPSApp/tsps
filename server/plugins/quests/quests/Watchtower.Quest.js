@@ -187,8 +187,9 @@ module.exports = function registerWatchtowerQuest(api) {
 
   // ------------------------------------------------------------------ the spell
 
+  const hasReadSpellScroll = (player) => stage(player) >= STAGES.READ_SCROLL;
   const mayCastWatchtower = (player) => api.getPluginConfig?.("quests:equipment-requirements", true) === false
-    || stage(player) >= STAGES.READ_SCROLL;
+    || hasReadSpellScroll(player);
 
   function canCastWatchtowerTeleport(event) {
     if (event.spellName?.trim().toLowerCase() !== "watchtower teleport" || mayCastWatchtower(event.player)) return;

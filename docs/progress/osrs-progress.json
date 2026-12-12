@@ -21537,7 +21537,8 @@
             "PR #558 implements the remaining finales with earned-route/component playthrough evidence; see server/docs/quests-196-playthrough.md. The recorded checks include disclosed fixtures and checkpoints, not seven fresh-account end-to-end runs.",
             "Main 82657e165: #1646 the prison stair leads to its open foot.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4164 Plague City as recorded live (issue #3976). #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates. #3353 Song of the Elves: Alrena's tabard needs the silk and dye handed over. 5 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: Quest saw steps accept Amy's saw and the crystal saw, held or wielded (https://github.com/RSPSApp/tsps/pull/5805). Verified by server/tests/qh728-q083.test.cjs, server/tests/saw-tool-checks.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Quest saw steps accept Amy's saw and the crystal saw, held or wielded (https://github.com/RSPSApp/tsps/pull/5805). Verified by server/tests/qh728-q083.test.cjs, server/tests/saw-tool-checks.test.cjs. Existing task statuses are unchanged.",
+             "2026-12-12, branch fix/fragment-of-seren-instance: the Fragment of Seren fight (quest and Memoriam Device rematch) rebuilt from a local rsprox recording (rev 243, one rematch kill): a copied-chunk instance of the arena alone (dark around it), no quest intro on the rematch, captured attack, special, echo, whirlwind and death animations, projectiles, npc_say lines and timings (tests/sote-fragment-rematch.test.cjs). Not recorded: the melee special landing, echoes or whirlwinds left alive, the boss HP bar and sounds."
           ],
           "taskDetails": [
             {

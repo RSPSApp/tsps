@@ -19,6 +19,7 @@ struct Material {
 };
 
 const int MATERIAL_FLAG_WATER = 1;
+const int MATERIAL_FLAG_ALPHA_MASK = 2;
 
 const int WATER_FLAG_HAS_FOAM = 1;
 const int WATER_FLAG_NORMAL_MAP_2 = 2;

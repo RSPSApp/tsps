@@ -10,6 +10,7 @@
  * `ext` fills the scene-extension slots (declarations, varyings, end of vs_main); see
  * ../sceneExtension.ts. `depth` appends vs_main_depth for the extension's depth pipelines.
  */
+import { VertexBuffer } from "../../buffer/VertexBuffer";
 import type { WebGPUSceneShaders } from "../sceneExtension";
 import { SCENE_UNIFORMS_WGSL } from "./sceneUniforms.wgsl";
 import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
@@ -19,7 +20,18 @@ import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
  * assembled exactly like vs_main (world-entity transform, plane/priority depth biases) and handed
  * to the extension's sceneDepthPosition. Only the varyings a cutout test needs are emitted.
  */
-const depthVertexWgsl = (ext?: WebGPUSceneShaders, compact = false) => `
+function worldVertexLayout(stride: number, ext?: WebGPUSceneShaders): { inputs: string; defaults: string } {
+    const native = stride === VertexBuffer.NATIVE_STRIDE;
+    const authored = stride === VertexBuffer.HD_STRIDE && ext?.world.materialAttribute;
+    return {
+        inputs: native ? "@location(1) a_nativeData: u32, @location(2) a_nativeNormal: u32,"
+            : authored ? "@location(1) a_hdMaterial: u32," : "",
+        defaults: (native ? "" : "let a_nativeData = (a_vertex.y >> 15u) & 0xffffu; let a_nativeNormal = 0u;") +
+            (ext?.world.materialAttribute && !authored ? "let a_hdMaterial = 0u;" : ""),
+    };
+}
+
+const depthVertexWgsl = (ext: WebGPUSceneShaders | undefined, { inputs, defaults }: ReturnType<typeof worldVertexLayout>) => `
 struct DepthVertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) v_color: vec4<f32>,
@@ -32,10 +44,10 @@ ${ext?.world.depthVaryings ?? ""}
 @vertex
 fn vs_main_depth(
     @location(0) a_vertex: vec3<u32>,
-    ${ext?.world.materialAttribute && !compact ? '@location(1) a_hdMaterial: u32,' : ''}
+    ${inputs}
     @builtin(instance_index) instance_index: u32,
 ) -> DepthVertexOutput {
-    ${ext?.world.materialAttribute && compact ? 'let a_hdMaterial = 0u;' : ''}
+    ${defaults}
     let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
     let offset = i32(drawInfo.r);
 
@@ -80,7 +92,7 @@ fn vs_main_depth(
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
 ${ext?.world.deformPosition ?? ""}
 
-    var viewPos = mapU.u_worldEntityTransform * (scene.u_viewMatrix * vec4<f32>(localPos, 1.0));
+    var viewPos = worldViewPosition(localPos);
     viewPos.z += f32(modelInfo.plane) * PLANE_LAYER_EPSILON;
 
     let mp = modelInfo.priority & 0x7u;
@@ -98,7 +110,8 @@ ${ext?.world.depthVertex ?? ""}
 }
 `;
 
-export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth: boolean = false, compact = false): string {
+export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth = false, stride = VertexBuffer.STRIDE): string {
+    const { inputs, defaults } = worldVertexLayout(stride, ext);
     return (ext?.world.declarations ?? "") + `
 // ── Bind groups (frozen layout, see client/render/webgpu/bindings.ts) ─────────────────────────
 
@@ -122,6 +135,13 @@ struct MapUniforms {
 
 @group(2) @binding(0) var<uniform> mapU: MapUniforms;
 
+fn worldViewPosition(localPos: vec3<f32>) -> vec4<f32> {
+    let cameraPos = vec3<f32>(scene.u_cameraPos.x, scene.u_cameraHeight, scene.u_cameraPos.y);
+    let view = scene.u_viewMatrix;
+    let rotation = mat3x3<f32>(view[0].xyz, view[1].xyz, view[2].xyz);
+    return mapU.u_worldEntityTransform * vec4<f32>(rotation * (localPos - cameraPos), 1.0);
+}
+
 @group(3) @binding(0) var u_modelInfoTexture: texture_2d<u32>;
 // The main pass reads the map square's own height map and water mask
 // (group 3), matching WebGLMapSquare's per-map .texture("u_heightMap"/"u_waterMask") bindings.
@@ -141,6 +161,7 @@ const CONTOUR_GROUND_TERRAIN: f32 = 3.0;
 const FOG_CORNER_ROUNDING: f32 = 0.0;
 
 const MATERIAL_FLAG_WATER: i32 = 1;
+const MATERIAL_FLAG_ALPHA_MASK: i32 = 2;
 const WATER_FLAG_HAS_FOAM: u32 = 1u;
 const WATER_FLAG_NORMAL_MAP_2: u32 = 2u;
 
@@ -509,11 +530,11 @@ struct VertexOutput {
 @vertex
 fn vs_main(
     @location(0) a_vertex: vec3<u32>,
-    ${ext?.world.materialAttribute && !compact ? '@location(1) a_hdMaterial: u32,' : ''}
+    ${inputs}
     @builtin(instance_index) instance_index: u32,
     ${ext?.world.vertexIndex ? '@builtin(vertex_index) vertex_index: u32,' : ''}
 ) -> VertexOutput {
-    ${ext?.world.materialAttribute && compact ? 'let a_hdMaterial = 0u;' : ''}
+    ${defaults}
     let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
     let offset = i32(drawInfo.r);
 
@@ -589,7 +610,7 @@ ${ext?.world.deformPosition ?? ""}
 
     // World entity bobbing: applied in view/camera space, matching OSRS where
     // Scene_cameraPitchSine is multiplied after the camera transform in drawInternal.
-    var viewPos = mapU.u_worldEntityTransform * (scene.u_viewMatrix * vec4<f32>(localPos, 1.0));
+    var viewPos = worldViewPosition(localPos);
 
     // If camera looks along -Z, closer = more negative Z.
     viewPos.z += f32(modelInfo.plane) * PLANE_LAYER_EPSILON;
@@ -612,5 +633,5 @@ ${ext?.world.deformPosition ?? ""}
 ${ext?.world.vertex ?? ""}
     return out;
 }
-` + (depth ? depthVertexWgsl(ext, compact) : "");
+` + (depth ? depthVertexWgsl(ext, { inputs, defaults }) : "");
 }

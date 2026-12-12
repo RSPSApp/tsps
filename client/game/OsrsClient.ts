@@ -219,6 +219,9 @@ import { CacheSystem } from "../rs/cache/CacheSystem";
 import { ConfigType } from "../rs/cache/ConfigType";
 import { IndexType } from "../rs/cache/IndexType";
 import { CacheLoaderFactory, getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
+import { LiveCacheLoaderFactory } from "../rs/cache/loader/LiveCacheLoaderFactory";
+import { invalidateVisualAssetRevision } from "../common/cache/VisualAssetRevision";
+import { pluginCacheFileReader } from "../rs/cache/PluginCacheMount";
 import { getPlayerTypeInfo } from "../rs/chat/PlayerType";
 import { BasTypeLoader } from "../rs/config/bastype/BasTypeLoader";
 import { DbRepository } from "../rs/config/db/DbRepository";
@@ -618,6 +621,8 @@ export class OsrsClient {
     private js5SweepTimer?: ReturnType<typeof setInterval>;
     private unsubscribeDat2Chunks?: () => void;
     loaderFactory!: CacheLoaderFactory;
+    private visualLoaders?: LiveCacheLoaderFactory;
+    private visualRefreshTask: Promise<void> = Promise.resolve();
     widgetManager!: WidgetManager;
     widgetSessionManager!: WidgetSessionManager;
 
@@ -6283,6 +6288,7 @@ export class OsrsClient {
             try {
                 // leaving the login/title flow clears title music via clearSongs(0, 100).
                 this.musicSystem?.stopMusic(0, 100);
+                this.musicSystem?.setVolume(this._musicVolume * this.masterVolume);
             } catch {}
         }
 
@@ -6292,6 +6298,7 @@ export class OsrsClient {
             // Exception: LOADING_GAME transitions keep world intact
             this.resetWorld(false);
         }
+        if (newState === GameState.LOADING_GAME) this.renderer?.setTitleSceneryActive(false);
 
         // Setup new state
         if (newState === GameState.LOGIN_SCREEN) {
@@ -6383,6 +6390,7 @@ export class OsrsClient {
                 ) {
                     return;
                 }
+                this.musicSystem.setVolume(this.loginState.titleMusicVolume * this._musicVolume * this.masterVolume);
                 this.musicSystem.playLoginMusic().catch(() => {});
             },
             Math.max(0, delayMs | 0),
@@ -6627,6 +6635,20 @@ export class OsrsClient {
         return handled;
     }
 
+    /** Apply typing and field changes in the order they arrived within the same frame. */
+    handleBufferedLoginInput(): void {
+        for (const event of this.inputManager.keyEvents) {
+            if (event.keyTyped === -1 && event.keyPressed >= 32) {
+                this.handleLoginKeyInput("", String.fromCharCode(event.keyPressed));
+            } else if (event.code === "Tab" || event.code === "Backspace") {
+                this.handleLoginKeyInput(event.code, "");
+            } else if (event.code === "Enter" || event.code === "NumpadEnter") {
+                this.submitLoginFromKeyboard();
+            }
+        }
+        this.inputManager.flushInput();
+    }
+
     /**
      * Handle login screen mouse click.
      * Returns the action to perform or undefined.
@@ -6651,6 +6673,14 @@ export class OsrsClient {
         return this.processLoginAction(action);
     }
 
+    private openLoginForm(preserveUsername = true): "existing_user" {
+        const state = this.loginState;
+        state.promptCredentials(preserveUsername);
+        if (isMobileMode) state.onMobile = true;
+        state.virtualKeyboardVisible = isMobileMode && !state.canAttemptLogin();
+        return "existing_user";
+    }
+
     /**
      * Process a login action from the renderer.
      * Handles state changes and returns action string.
@@ -6665,15 +6695,7 @@ export class OsrsClient {
                 return "new_user";
 
             case "existing_user":
-                this.loginState.promptCredentials();
-                if (isMobileMode) {
-                    this.loginState.onMobile = true;
-                    this.loginState.currentLoginField = this.loginState.username.length > 0 ? 1 : 0;
-                    this.loginState.virtualKeyboardVisible = !this.loginState.canAttemptLogin();
-                } else {
-                    this.loginState.virtualKeyboardVisible = false;
-                }
-                return "existing_user";
+                return this.openLoginForm();
 
             case "login":
                 // Prevent double-clicking login while already connecting
@@ -6709,15 +6731,20 @@ export class OsrsClient {
             }
 
             case "forget_remembered_login": {
-                // "Sign out" on the remembered-account screen: the server drops the token too.
-                const remembered = this.loginState.getRememberedLogin();
-                if (remembered) {
-                    forgetRememberedLogin(remembered.username, remembered.token);
-                    this.loginState.username = remembered.username;
+                const state = this.loginState;
+                const remembered = state.getRememberedLogin();
+                if (remembered) forgetRememberedLogin(remembered.username, remembered.token);
+                state.forgetRememberedLogin();
+                state.displayName = "";
+                if (action.openLoginForm) {
+                    state.loginWithToken = false;
+                    state.clearLegacyRememberedPassword();
+                    const result = this.openLoginForm(false);
+                    state.savePersistedLoginState();
+                    return result;
                 }
-                this.loginState.forgetRememberedLogin();
-                this.loginState.displayName = "";
-                this.loginState.loginIndex = LoginIndex.WELCOME;
+                if (remembered) state.username = remembered.username;
+                state.loginIndex = LoginIndex.WELCOME;
                 return undefined;
             }
 
@@ -6781,20 +6808,30 @@ export class OsrsClient {
                 return undefined;
 
             case "toggle_music":
-                this.loginState.titleMusicDisabled = !this.loginState.titleMusicDisabled;
+            case "set_title_music_volume": {
+                const wasMuted = this.loginState.titleMusicDisabled;
+                if (action.type === "set_title_music_volume") {
+                    const volume = action.volume;
+                    if (!Number.isFinite(volume) || volume < 0 || volume > 1) return undefined;
+                    this.loginState.titleMusicDisabled = volume === 0;
+                    if (volume > 0) this.loginState.titleMusicVolume = volume;
+                } else {
+                    this.loginState.titleMusicDisabled = !wasMuted;
+                }
                 this.loginState.saveTitleMusicSetting(); // Persist to localStorage
                 if (this.musicSystem) {
                     if (this.loginState.titleMusicDisabled) {
                         this.cancelPendingLoginMusicStart();
                         this.musicSystem.stopMusic(0, 0);
                     } else {
-                        this.musicSystem.setVolume(this._musicVolume * this.masterVolume);
-                        if (isLoginMusicState(this.gameState) && !this.musicSystem.playingJingle) {
+                        this.musicSystem.setVolume(this.loginState.titleMusicVolume * this._musicVolume * this.masterVolume);
+                        if (wasMuted && isLoginMusicState(this.gameState) && !this.musicSystem.playingJingle) {
                             this.scheduleLoginMusicStart(0);
                         }
                     }
                 }
                 return undefined;
+            }
 
             case "open_server_list":
                 this.loginState.serverListOpen = true;
@@ -7250,6 +7287,35 @@ export class OsrsClient {
         }
     }
 
+    /** Apply an optional visual selection without resetting the logged-in session. */
+    refreshVisualAssets(): Promise<void> {
+        const refresh = this.visualRefreshTask.catch(() => {}).then(async () => {
+            const cache = this.loadedCache, loaders = this.visualLoaders;
+            if (!cache || !loaders) return;
+            const renderer = this.renderer;
+            renderer.visualAssetsRefreshing = true;
+            try {
+                renderer.invalidateAnimationCaches();
+                renderer.invalidateDefinitionCaches();
+                loaders.replace(getCacheLoaderFactory(cache.info, this.cacheSystem, cache.visualAssets, pluginCacheFileReader(cache.pluginCaches)));
+                this.npcInstances.applyNameOverrides();
+                invalidateVisualAssetRevision();
+                this.objModelLoader?.clearCache();
+                this.playerEcs.cleanupAppearanceCache();
+                for (const index of this.playerEcs.getAllActiveIndices()) this.playerEcs.setBaseModel(index, undefined);
+                this.clearMinimapImageUrls();
+                this.clearWorldMapImages();
+                await this.workerPool.initCache(cache, [...this.npcInstances.instanceMap.values()]);
+                await renderer.refreshVisualAssets();
+                this.widgetManager?.invalidateAll();
+            } finally {
+                renderer.visualAssetsRefreshing = false;
+            }
+        });
+        this.visualRefreshTask = refresh;
+        return refresh;
+    }
+
     initCache(cache: LoadedCache): void {
         // Transition from DOWNLOADING to LOADING state
         if (this.gameState === GameState.DOWNLOADING) {
@@ -7404,7 +7470,8 @@ export class OsrsClient {
             await showPhase(45, "Loading config...");
             // Initialize Huffman and loaders (indices already loaded)
             initPlayerSyncHuffman(this.cacheSystem);
-            this.loaderFactory = getCacheLoaderFactory(cache.info, this.cacheSystem);
+            this.visualLoaders = new LiveCacheLoaderFactory(getCacheLoaderFactory(cache.info, this.cacheSystem, cache.visualAssets, pluginCacheFileReader(cache.pluginCaches)));
+            this.loaderFactory = this.visualLoaders.factory;
 
             this.textureLoader = new GearTextureLoader(this.loaderFactory.getTextureLoader());
             this.modelLoader = this.loaderFactory.getModelLoader();
@@ -7438,6 +7505,8 @@ export class OsrsClient {
                 this.objTypeLoader,
                 this.modelLoader,
                 this.textureLoader,
+                "world",
+                () => this.loadedCache?.pluginCaches?.has("hdps") === true,
             );
             this.groundItems.setMetadataResolver((itemId) => {
                 try {

@@ -25,9 +25,13 @@ export interface ConfigItemDef<T = unknown> {
     warning?: string | ((configManager: ConfigManager) => string | undefined);
     /** Mark value as a colour; serialised as #RRGGBB / #AARRGGBB. */
     color?: boolean;
-    /** Hide/disable an item based on runtime state (e.g. a renderer without support). */
+    /** Disable an item based on runtime state (e.g. a renderer without support). */
     disabled?: () => boolean;
-    disabledReason?: string;
+    disabledReason?: string | (() => string | undefined);
+    /** Boolean settings in this group that must be on for this control to take effect. */
+    requires?: readonly string[];
+    /** Only show this control when another setting has the given value. */
+    visibleWhen?: { property: string; value: string | number | boolean };
     /** Accept an alpha channel in the generated colour picker. */
     alpha?: boolean;
     units?: string;
@@ -38,6 +42,8 @@ export interface ConfigItemDef<T = unknown> {
     enum?: Record<string, unknown>;
     /** What the dropdown shows for each enum name (RuneLite's enum toString), when not the name. */
     enumLabels?: Record<string, string>;
+    /** An unavailable choice stays visible so the picker can explain what is missing. */
+    enumOptionUnavailable?: (name: string) => string | undefined;
     /** A Keybind (RuneLite's Keybind), stored as "keyCode:modifiers". */
     keybind?: boolean;
     /** A FontType (RuneLite's FontType items), edited in its own Font panel. */
@@ -63,13 +69,17 @@ export interface ConfigViewLabels {
 export interface ConfigGroupOptions {
     sections?: Record<string, ConfigSectionDef>;
     viewLabels?: () => ConfigViewLabels;
+    /** The plugin mounts or removes its optional asset pack without reloading the client. */
+    assetsApplyLive?: boolean;
+    /** Restore the plugin defaults after a verified asset installation. */
+    resetOnAssetImport?: boolean;
+    /** Subscribe to changes in any runtime state that controls what the settings view can edit. */
+    subscribeView?: (notify: () => void) => () => void;
 }
 
-export interface ConfigGroupDescriptor {
+export interface ConfigGroupDescriptor extends ConfigGroupOptions {
     group: string;
     items: Record<string, ConfigItemDef<any>>;
-    sections?: Record<string, ConfigSectionDef>;
-    viewLabels?: () => ConfigViewLabels;
 }
 
 export function ConfigGroup(
@@ -77,7 +87,15 @@ export function ConfigGroup(
     items: Record<string, ConfigItemDef<any>>,
     options?: ConfigGroupOptions,
 ): ConfigGroupDescriptor {
-    return { group, items, sections: options?.sections, ...(options?.viewLabels ? { viewLabels: options.viewLabels } : {}) };
+    return {
+        group,
+        items,
+        sections: options?.sections,
+        ...(options?.viewLabels ? { viewLabels: options.viewLabels } : {}),
+        ...(options?.resetOnAssetImport ? { resetOnAssetImport: true } : {}),
+        ...(options?.assetsApplyLive ? { assetsApplyLive: true } : {}),
+        ...(options?.subscribeView ? { subscribeView: options.subscribeView } : {}),
+    };
 }
 
 export function isConfigGroupDescriptor(value: unknown): value is ConfigGroupDescriptor {

@@ -30,7 +30,8 @@ uniform mat4 u_worldEntityTransform;
 uniform highp usampler2D u_modelInfoTexture;
 uniform mediump isampler2DArray u_heightMap;
 
-layout(location = 0) in uvec3 a_vertex;
+layout(location = 0) in uvec4 a_vertex;
+layout(location = 1) in uint a_nativeNormal;
 
 out vec4 v_color;
 // (hsl, 1) * w: dividing the two in the fragment shader gives the HSL interpolated in screen
@@ -148,7 +149,10 @@ void main() {
 
     // World entity bobbing: applied in view/camera space, matching OSRS where
     // Scene_cameraPitchSine is multiplied after the camera transform in drawInternal.
-    vec4 viewPos = u_worldEntityTransform * (u_viewMatrix * vec4(localPos, 1.0));
+    // Subtract the camera before rotating. The matrix translation otherwise
+    // loses depth precision when large map coordinates nearly cancel.
+    vec3 cameraPos = vec3(u_cameraPos.x, u_cameraHeight, u_cameraPos.y);
+    vec4 viewPos = u_worldEntityTransform * vec4(mat3(u_viewMatrix) * (localPos - cameraPos), 1.0);
 
     // Small, view-space epsilons (tune gently if needed)
     const float PLANE_LAYER_EPSILON     = 0.001;   // plane/level separation

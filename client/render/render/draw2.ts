@@ -280,12 +280,14 @@ export function _accumulate(host: WebGLOsrsRendererHost, drawRanges: DrawRange[]
 }
 
 export function configureDrawCall(host: WebGLOsrsRendererHost, drawCall: DrawCall): DrawCall {
+        host.npcPoseRenderer?.bindTextures(drawCall);
         host.osrsClient.clientPlugins.configureSceneDrawCall(host, drawCall);
         return host.drawBackend ? host.drawBackend.configureDrawCall(drawCall) : drawCall;
     
 }
 
 export function draw(host: WebGLOsrsRendererHost, drawCall: DrawCall, drawRanges: DrawRange[], drawIndices?: number[]) {
+        host.npcPoseRenderer?.bindTextures(drawCall);
         host.osrsClient.clientPlugins.configureSceneDrawCall(host, drawCall);
         // Accumulate stats regardless of draw path
         if (drawIndices && drawIndices.length > 0) {
@@ -339,7 +341,7 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
         let fillTerrainGaps: boolean | undefined;
         const hdBlendReady = (slot: number) => host.osrsClient.clientPlugins.hdAuthoredAlphaReady(host, slot);
         let hdActive: boolean | undefined;
-        const hdEnabled = () => hdActive ??= host.osrsClient.clientPlugins.hdEnabled();
+        const hdEnabled = () => hdActive ??= !!host.osrsClient.clientPlugins.hdSettings();
         const view = host.osrsClient.camera?.frustum;
         const light = host.hdShadowFrustum;
         const batchVisibility = map && !moving

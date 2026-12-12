@@ -1,3 +1,4 @@
+import { isLiveLoginScene } from "../../../game/login/LoginScreenPresentation";
 import { GearVisualRegistry } from "../../../custom/items/GearVisualRegistry";
 import { syncSceneryDetail } from "../../SceneryPolicy";
 import { hintArrow } from "../../../game/HintArrow";
@@ -206,6 +207,7 @@ const SCENE_PREVIEW_HALF_TILES = MapManager.SCENE_STREAM_HALF_TILES;
 const WELCOME_SCREEN_GROUP_ID = 378;
 
 export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: number, resized: boolean): void {
+        if (host.visualAssetsRefreshing) return;
         GearVisualRegistry.setTime(time);
 
         host.osrsClient.runeLite?.postBeforeRender();
@@ -328,9 +330,12 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         host.syncMobileLoginInput(false);
         // Dev-only scene preview: render the world logged out instead of the
         // login screen, streaming around the camera (see OsrsClient.scenePreviewEnabled).
+        const liveLogin = isLiveLoginScene(host.osrsClient);
+        host.setTitleSceneryActive(liveLogin);
+        if (liveLogin) host.osrsClient.loginState.presentation?.updateScene?.(time, deltaTime);
         const scenePreview =
-            !loggedIn && host.osrsClient.scenePreviewEnabled === true && !!host.osrsClient.loadedCache;
-        if (!loggedIn && !scenePreview) {
+            !loggedIn && (host.osrsClient.scenePreviewEnabled === true || liveLogin) && !!host.osrsClient.loadedCache;
+        if (!loggedIn && (!scenePreview || liveLogin)) {
             // A held scene is of this session; the next login starts without one.
             host.heldSceneFramebuffer = undefined;
             // Transfer click state for this frame ()
@@ -351,23 +356,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                 // Keep login input mapping in sync with the current canvas dimensions before click handling.
                 // Other non-game states (e.g. cache downloading/loading) still use the title overlay path
                 // but must not drive login-form interaction.
-                let char = inputManager.readChar();
-                while (char !== -1) {
-                    host.osrsClient.handleLoginKeyInput("", String.fromCharCode(char));
-                    char = inputManager.readChar();
-                }
-                // Handle special keys from key events
-                for (const keyEvent of inputManager.keyEvents) {
-                    if (keyEvent.code === "Tab") {
-                        host.osrsClient.handleLoginKeyInput("Tab", "");
-                    } else if (keyEvent.code === "Enter" || keyEvent.code === "NumpadEnter") {
-                        // Enter = Play, the login button, or a field switch
-                        host.osrsClient.submitLoginFromKeyboard();
-                    } else if (keyEvent.code === "Backspace") {
-                        host.osrsClient.handleLoginKeyInput("Backspace", "");
-                    }
-                }
-                inputManager.keyEvents.length = 0; // Clear processed key events
+                host.osrsClient.handleBufferedLoginInput();
 
                 // Handle mouse clicks for login buttons
                 if (
@@ -412,55 +401,57 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             host.widgetsOverlay?.clearAndHide();
             flushPackets();
 
-            // Clear default framebuffer for login screen overlay
-            host.app.defaultDrawFramebuffer();
-            host.app.clearColor(0.0, 0.0, 0.0, 1.0);
-            host.app.clear();
+            if (!liveLogin) {
+                // Clear default framebuffer for login screen overlay
+                host.app.defaultDrawFramebuffer();
+                host.app.clearColor(0.0, 0.0, 0.0, 1.0);
+                host.app.clear();
 
-            // Draw login screen overlay only
-            try {
-                if (!host.uiHidden && host.loginOverlay) {
-                    host.loginOverlay.setGameState(host.osrsClient.gameState);
-                    host.loginOverlay.update({
-                        time,
-                        delta: deltaTime,
-                        resolution: { width: host.app.width, height: host.app.height },
-                        state: {
-                            hoverEnabled: false,
-                            playerLevel: 0,
-                            clientTickPhase: 0,
-                        },
-                        helpers: host.getOverlayHelpers(),
-                    });
-                    host.loginOverlay.draw(RenderPhase.PostPresent);
+                // Draw login screen overlay only
+                try {
+                    if (!host.uiHidden && host.loginOverlay) {
+                        host.loginOverlay.setGameState(host.osrsClient.gameState);
+                        host.loginOverlay.update({
+                            time,
+                            delta: deltaTime,
+                            resolution: { width: host.app.width, height: host.app.height },
+                            state: {
+                                hoverEnabled: false,
+                                playerLevel: 0,
+                                clientTickPhase: 0,
+                            },
+                            helpers: host.getOverlayHelpers(),
+                        });
+                        host.loginOverlay.draw(RenderPhase.PostPresent);
+                    }
+                } catch (e) {
+                    console.warn("[WebGLOsrsRenderer] Login screen render error:", e);
                 }
-            } catch (e) {
-                console.warn("[WebGLOsrsRenderer] Login screen render error:", e);
-            }
 
-            // Also draw loading message overlay during login screen (for testing visibility)
-            // Note: LoadingMessageOverlay subscribes to state machine, so no need to setGameState()
-            try {
-                if (!host.uiHidden && host.loadingMessageOverlay) {
-                    host.loadingMessageOverlay.update({
-                        time,
-                        delta: deltaTime,
-                        resolution: { width: host.app.width, height: host.app.height },
-                        state: {
-                            hoverEnabled: false,
-                            playerLevel: 0,
-                            clientTickPhase: 0,
-                        },
-                        helpers: host.getOverlayHelpers(),
-                    });
-                    host.loadingMessageOverlay.draw(RenderPhase.PostPresent);
+                // Also draw loading message overlay during login screen (for testing visibility)
+                // Note: LoadingMessageOverlay subscribes to state machine, so no need to setGameState()
+                try {
+                    if (!host.uiHidden && host.loadingMessageOverlay) {
+                        host.loadingMessageOverlay.update({
+                            time,
+                            delta: deltaTime,
+                            resolution: { width: host.app.width, height: host.app.height },
+                            state: {
+                                hoverEnabled: false,
+                                playerLevel: 0,
+                                clientTickPhase: 0,
+                            },
+                            helpers: host.getOverlayHelpers(),
+                        });
+                        host.loadingMessageOverlay.draw(RenderPhase.PostPresent);
+                    }
+                } catch (e) {
+                    console.warn("[WebGLOsrsRenderer] Loading message overlay error:", e);
                 }
-            } catch (e) {
-                console.warn("[WebGLOsrsRenderer] Loading message overlay error:", e);
-            }
 
-            profiler.endFrame(deltaTime);
-            return; // Skip rest of render while not logged in
+                profiler.endFrame(deltaTime);
+                return; // Skip rest of render while not logged in
+            }
         }
 
         // ========== Game Resource Checks ==========
@@ -495,7 +486,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         camera.setScenePitchOverride(undefined);
 
         profiler.startPhase("input");
-        host.handleInput(deltaTime);
+        if (!liveLogin) host.handleInput(deltaTime);
         host.osrsClient.updateGroundItemMeshHandoffs();
 
         // Tick mouse cross animation (OSRS-style visual feedback)
@@ -534,7 +525,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
 
         camera.applySmoothing(deltaTime);
         // Now update follow camera and matrices using up-to-date player position
-        if (host.osrsClient.playerEcs.size() > 0) {
+        if (!liveLogin && host.osrsClient.playerEcs.size() > 0) {
             host.updateCameraFollow(deltaTime, timeSec);
         }
         // Ensure camera uses valid dimensions
@@ -671,6 +662,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             .set(14, fogBaseHeight as any)
             // Smooth terrain gives a tile's corners different hues, which only the RGB path can blend.
             .set(15, (host.smoothTerrain || smoothBandingEnabled(host.osrsClient.clientPlugins) ? 1 : 0) as any)
+            .set(16, camera.getPosY() as any)
             .update();
         profiler.endPhase();
 

@@ -2,6 +2,7 @@ import type { ClientPlugin } from "../../../game/plugins/ClientPluginManager";
 import type { ConfigGroupDescriptor } from "../config/ConfigItem";
 import { inject } from "./PluginInjector";
 import { PluginManager } from "./PluginManager";
+import type { PluginAssetOffer } from "../../../common/plugins/PluginAssets";
 
 export interface PluginDescriptor {
     name: string;
@@ -12,6 +13,12 @@ export interface PluginDescriptor {
     toggleable?: boolean;
     hidden?: boolean;
     developerPlugin?: boolean;
+    /** Optional data owned by this plugin, downloaded separately after player opt-in. */
+    assetPackId?: string;
+    assetPack?: PluginAssetOffer;
+    /** The plugin may be enabled only after its data is installed. */
+    requiresAssets?: boolean;
+    assetsReady?: () => boolean;
     conflicts?: string[];
     loadWhenOutdated?: boolean;
     /**

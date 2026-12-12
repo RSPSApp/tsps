@@ -15,6 +15,7 @@ export class BackgroundComponent implements RenderableEntity {
     private backgroundColor: Color = ComponentConstants.STANDARD_BACKGROUND_COLOR;
     private rectangle = new Rectangle();
     private fill = true;
+    private borderColor?: Color;
 
     setBackgroundColor(color: Color): void {
         this.backgroundColor = color;
@@ -27,6 +28,8 @@ export class BackgroundComponent implements RenderableEntity {
     setFill(fill: boolean): void {
         this.fill = fill;
     }
+
+    setBorderColor(color?: Color): void { this.borderColor = color; }
 
     render(graphics: Graphics2D): Dimension {
         const bg = this.backgroundColor;
@@ -49,10 +52,10 @@ export class BackgroundComponent implements RenderableEntity {
             graphics.fill(r);
         }
         const outside = new Rectangle(r.x, r.y, r.width - BORDER_OFFSET / 2, r.height - BORDER_OFFSET / 2);
-        graphics.setColor(outsideStrokeColor);
+        graphics.setColor(this.borderColor ?? outsideStrokeColor);
         graphics.draw(outside);
         const inside = new Rectangle(r.x + BORDER_OFFSET / 2, r.y + BORDER_OFFSET / 2, r.width - BORDER_OFFSET - BORDER_OFFSET / 2, r.height - BORDER_OFFSET - BORDER_OFFSET / 2);
-        graphics.setColor(insideStrokeColor);
+        graphics.setColor(this.borderColor ?? insideStrokeColor);
         graphics.draw(inside);
         return { width: r.width, height: r.height };
     }

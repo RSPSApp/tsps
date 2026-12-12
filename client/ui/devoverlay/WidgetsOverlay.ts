@@ -30,6 +30,8 @@ import { Overlay, OverlayInitArgs, OverlayUpdateArgs, RenderPhase } from "./Over
 import { isCurrentClientType, reportedClientType } from "../../rs/cs2/ClientType";
 import { overlayFontsVersion } from "../../runelite/client/ui/overlay/OverlayFonts";
 import { menuOptionDisplayText } from "../menu/menuOptionDisplayText";
+import { spriteOverrideRevision } from "../../widgets/gl/spriteOverrides";
+import type { WidgetAppearance } from "../../widgets/WidgetAppearance";
 
 /**
  * The enhanced client's mouseover text setting, mouseover_text_disabled from rev 241 (it was
@@ -239,6 +241,8 @@ export class WidgetsOverlay implements Overlay {
     private readonly lastOverlaySignatures = new WeakMap<WidgetOverlay, string>();
     /** overlayFontsVersion() at the last pass. */
     private lastOverlayFontsVersion = -1;
+    private lastSpriteOverrideRevision = -1;
+    private lastWidgetAppearance?: WidgetAppearance;
     private readonly lastOverlayRects = new WeakMap<WidgetOverlay, DirtyRect[]>();
     /** Device rects the above-widget overlays drew last. */
     private widgetOverlayRects: DirtyRect[] = [];
@@ -950,9 +954,11 @@ export class WidgetsOverlay implements Overlay {
             this.rootSetChanged = true;
         }
         const gameFrame = plugins?.activeGameFrame?.();
+        const widgetAppearance = plugins?.widgetAppearance?.();
+        const spriteRevision = spriteOverrideRevision();
         // The click cross goes last: over the interfaces and every plugin overlay, under the menu.
         const allWidgetOverlays: WidgetOverlay[] = overlaysForRootInterface([
-            ...(this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.widgetOverlays?.() ?? []),
+            ...(plugins?.widgetOverlays?.() ?? []),
             clickCrossOverlay,
         ], this.ctx.getWidgetManager?.()?.rootInterface ?? -1);
         // Below-widget overlays draw first in a full pass; the rest draw in or above the tree.
@@ -1078,7 +1084,11 @@ export class WidgetsOverlay implements Overlay {
                 overlaySetChanged ||
                 overlayNeedsFullRedraw ||
                 overlayFontsChanged ||
-                sceneClipChanged;
+                sceneClipChanged ||
+                spriteRevision !== this.lastSpriteOverrideRevision ||
+                widgetAppearance !== this.lastWidgetAppearance;
+            this.lastSpriteOverrideRevision = spriteRevision;
+            this.lastWidgetAppearance = widgetAppearance;
             // Before-menu overlays (tooltips, rune pouch) take part in partial passes: they are
             // drawn again inside each dirty rect, scissored to it (drawWidgetOverlaysBeforeMenu).
             const preciseDirtyCount = (preciseDirtyWidgets.length + preciseDirtyRects.length) | 0;
@@ -1261,8 +1271,10 @@ export class WidgetsOverlay implements Overlay {
         if (!glr) return into ?? this.widgetOverlayRects;
         const cssWidth = getCanvasCssSize(this.app.gl.canvas as HTMLCanvasElement).width;
         const manager = this.ctx.getWidgetManager?.();
+        const plugins = this.ctx.getGameContext?.()?.osrsClient?.clientPlugins;
         const context = {
             renderer: glr,
+            overlayPanelPaint: plugins?.widgetAppearance?.()?.overlayPanel,
             canvasCssWidth: cssWidth,
             hudScale: mobileHudScale(manager?.rootInterface, cssWidth, manager?.canvasWidth),
             fontLoader: this.ctx.getFontLoader?.() || (() => undefined),
@@ -1279,7 +1291,7 @@ export class WidgetsOverlay implements Overlay {
                 };
             },
             place: (overlay: WidgetOverlay, width: number, height: number) =>
-                this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.placeOverlay(overlay, width, height, {
+                plugins?.placeOverlay(overlay, width, height, {
                     w: glr.width,
                     h: glr.height,
                 }),

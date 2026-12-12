@@ -1,4 +1,5 @@
-import { FIRST_PACKED_ACTOR_NORMAL } from "../../../render/buffer/ActorNormals";
+import { ACTOR_NATIVE_LAYOUT, FIRST_PACKED_ACTOR_NORMAL } from "../../../render/buffer/ActorNormals";
+import { VertexBuffer } from "../../../render/buffer/VertexBuffer";
 import type { ProgramSource } from "../../../render/shaders/ShaderUtil";
 import { HD_LOC_HIDDEN, HD_LOC_HIDE_EXCEPT_WINTER } from "./HdFaceOverrides";
 import { HD_WIREFRAME } from "./HdWireframe";
@@ -171,8 +172,8 @@ export function createHdProgram([vertex, fragment]: ProgramSource, lighting: str
     const actorInfo = vertex.includes("struct PlayerInfo") ? "playerInfo" : vertex.includes("struct NpcInfo") ? "npcInfo" : undefined;
     const areaActorInfo = actorInfo ?? "projInfo";
     const worldEntity = vertex.includes("bool isWorldEntityDraw =") ? "int(isWorldEntityDraw)" : "0";
-    vertex = vertex.replace("layout(location = 0) in uvec3 a_vertex;", `$&
-layout(location = 4) in uint a_hdMaterial;`);
+    vertex = vertex.replace(/layout\(location = 0\) in uvec[34] a_vertex;/, `$&
+layout(location = ${VertexBuffer.AUTHORED_MATERIAL_LOCATION}) in uint a_hdMaterial;`);
     if (actorInfo) vertex = vertex.replace("in uvec3 a_vertex;", "in uvec4 a_vertex;");
     const vertexEnd = vertex.lastIndexOf("}");
     vertex = vertex.slice(0, vertexEnd) + `
@@ -198,11 +199,11 @@ layout(location = 4) in uint a_hdMaterial;`);
                 ? hdWinterGroundPalette(color, recipe == ${HdGroundMaterial.SAND}u) : color;
         }
     }` : ""}
-    v_hdNormal = ${terrain ? "u_hdEnabled && !u_hdShadowPass && v_hdTerrain > 0.5 ? hdTerrainNormal(localPos.xz - u_mapPos * 64.0, modelInfo.plane) : vec3(0.0)" : actorInfo ? `u_hdEnabled && !u_hdShadowPass && (a_vertex.w >> 16u) >= ${FIRST_PACKED_ACTOR_NORMAL}u ? mat3(u_hdInverseView * u_worldEntityTransform * u_viewMatrix) * (vec4(${actorInfo === "playerInfo" ? "skinNormal(hdActorNormal(a_vertex.w))" : "hdActorNormal(a_vertex.w)"}, 0.0) * rotationY(float(${actorInfo}.rotation) * RS_TO_RADIANS)).xyz : vec3(0.0)` : "vec3(0.0)"};
+    v_hdNormal = ${terrain ? "u_hdEnabled && !u_hdShadowPass && v_hdTerrain > 0.5 ? hdTerrainNormal(localPos.xz - u_mapPos * 64.0, modelInfo.plane) : vec3(0.0)" : actorInfo ? `u_hdEnabled && !u_hdShadowPass && (a_vertex.w >> 16u) >= ${FIRST_PACKED_ACTOR_NORMAL}u ? mat3(u_hdInverseView * u_worldEntityTransform * u_viewMatrix) * (vec4(skinNormal(hdActorNormal(a_vertex.w)), 0.0) * rotationY(float(${actorInfo}.rotation) * RS_TO_RADIANS)).xyz : vec3(0.0)` : "vec3(0.0)"};
     ${terrain ? `if (u_hdEnabled && !u_hdShadowPass && v_hdTerrain < 0.5) {
-        uint packedColor = hdModelColorData(a_vertex);
-        bool tzHaar = hdHasTzHaarColor(a_vertex, packedColor);
-        if (tzHaar || hdHasModelColor(a_vertex)) {
+        uint packedColor = hdModelColorData(a_vertex.xyz);
+        bool tzHaar = hdHasTzHaarColor(a_vertex.xyz, packedColor);
+        if (tzHaar || hdHasModelColor(a_vertex.xyz)) {
             uint data = tzHaar ? hdTzHaarModelColor(packedColor) : packedColor;
             v_texCoord = vec2(0.0, (data & ${HD_LIGHT_SOURCE_FACE}u) != 0u ? -1.0 : 0.0);
             bool matchGround = u_hdGroundOptions.z > 0.5 && (drawInfo.g & 0x8000u) != 0u &&
@@ -241,7 +242,7 @@ layout(location = 4) in uint a_hdMaterial;`);
     v_hdWorldEntity = ${worldEntity};
     if (u_hdShadowPass) gl_Position = u_hdShadowMatrix * vec4(v_hdPosition, 1.0);
     if (u_hdEnabled && v_hdTerrain < 0.5 &&
-        (${terrain ? "hdHideLoc(drawInfo.g) || " : ""}hdHideModelFace(a_vertex.xyz, ${terrain ? "0u" : "a_positionFraction"}, u_hdShadingMode, u_hdShadowPass))) {
+        (${terrain ? "hdHideLoc(drawInfo.g) || " : ""}hdHideModelFace(a_vertex.xyz, ${terrain ? "0u" : `((a_nativeAmbientFlags & ${ACTOR_NATIVE_LAYOUT}u) != 0u ? a_nativeAmbientFlags : a_positionFraction)`}, u_hdShadingMode, u_hdShadowPass))) {
         gl_Position = vec4(0.0);
     }
     v_hdAreaPlane = -1.0;

@@ -18,6 +18,7 @@ struct SceneUniforms {
     // 0 = per-pixel palette lookup from the interpolated HSL (native, RuneLite GPU);
     // 1 = interpolate the vertices' RGB ("Smooth banding", and 117 HD).
     u_smoothBanding: f32,
+    u_cameraHeight: f32,
 };
 
 @group(0) @binding(0) var<uniform> scene: SceneUniforms;

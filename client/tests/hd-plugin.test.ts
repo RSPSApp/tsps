@@ -38,7 +38,7 @@ for (const kind of ["main", "npc", "projectile", "player"]) {
             "Only terrain draws may replace geometric lighting normals");
         assert.match(result[0], /flat out float v_hdTerrain;/);
         assert.match(result[1], /flat in float v_hdTerrain;/);
-        assert.match(result[0], /layout\(location = 4\) in uint a_hdMaterial;/);
+        assert.match(result[0], new RegExp(`layout\\(location = ${VertexBuffer.AUTHORED_MATERIAL_LOCATION}\\) in uint a_hdMaterial;`));
         assert.match(result[0], /v_hdSurfaceMaterial = [\s\S]*?a_hdMaterial >> 22u/);
         assert.match(result[0], /unpackFloat11\(a_hdMaterial & 2047u\), unpackFloat11\(\(a_hdMaterial >> 11u\) & 2047u\)/);
         assert.ok(result[1].includes(`int hdAuthoredIndex = ${HD_AUTHORED_LOOKUP_OFFSET} + int(hdAuthoredSlot)`));
@@ -110,7 +110,7 @@ checkFragmentInputLimit(actorColor, "ActorVertexOutput", "fs_actor");
 assert.match(actorColor, /if \(authored\.useTexture && textureColor\.a < 0\.5\)/);
 assert.doesNotMatch(captureActorWgsl({ alpha: false }), /a_hdMaterial/);
 const actorDepth = captureActorWgsl({ alpha: false, ext: wireframeShaders, depth: true });
-assert.match(actorDepth, /fn vs_npc_depth\([^\n]*@location\(4\) a_hdMaterial: u32/);
+assert.match(actorDepth, /fn vs_npc_depth\([^\n]*@location\(7\) a_hdMaterial: u32/);
 assert.match(actorDepth, /let hdPreserveShadowAlpha = authored\.useTexture/);
 assert.match(actorDepth, /if \(!hdCastsShadow\(alpha, input\.position\.xy\)\)/);
 for (const source of [
@@ -127,7 +127,7 @@ assert.ok(HD_SCENE_SHADERS.world.declarations.includes(
     `(flags & ${HD_LOC_HIDDEN}u) != 0u && (hd.u_hdExtraOptions.y <= 0.5 || (flags & ${HD_LOC_HIDE_EXCEPT_WINTER}u) == 0u)`));
 assert.match(HD_SCENE_SHADERS.world.vertex, /if \(hd.u_hdEnabled > 0\.5 && out.v_hdTerrain < 0\.5 &&\s*\(hdHideLoc\(drawInfo\.g\) \|\| hdHideModelFace[^\n]*\{\s*out.position = vec4<f32>\(0\.0\);/);
 assert.match(HD_SCENE_SHADERS.world.depthVertex!, /if \(hd.u_hdEnabled > 0\.5 && out.v_terrain == 0u &&\s*\(hdHideLoc\(drawInfo\.g\) \|\| hdHideModelFace[^\n]*\{\s*out.position = vec4<f32>\(0\.0\);/);
-assert.match(createMainVertexWgsl(HD_SCENE_SHADERS, true), /fn vs_main_depth\([\s\S]*?@location\(1\) a_hdMaterial: u32/);
+assert.match(createMainVertexWgsl(HD_SCENE_SHADERS, true, VertexBuffer.HD_STRIDE), /fn vs_main_depth\([\s\S]*?@location\(1\) a_hdMaterial: u32/);
 assert.match(createMainFragmentWgsl(false, HD_SCENE_SHADERS, true), /let hdPreserveShadowAlpha = authored\.useTexture/);
 assert.match(createMainFragmentWgsl(false, HD_SCENE_SHADERS), /if \(authored\.useTexture && textureColor\.a < 0\.5\)/);
 assert.doesNotMatch(createMainVertexWgsl(), /hdHideLoc|a_hdMaterial/);

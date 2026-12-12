@@ -94,7 +94,10 @@ export abstract class OverlayPanel implements WidgetOverlay {
         const metricsSource = new GLGraphics2D(context, { x: 0, y: 0, scaleX: 1, scaleY: 1 }, "interface");
         const recording = new RecordingGraphics2D(metricsSource.getFontMetrics(), (font) => metricsSource.getFontMetrics(font));
         recording.setFont(metricsSource.getFont());
-        const size = this.render(recording);
+        this.panelComponent.setPaint(context.overlayPanelPaint);
+        let size: Dimension | null;
+        try { size = this.render(recording); }
+        finally { this.panelComponent.setPaint(); }
         if (!size || size.width <= 0 || size.height <= 0) return [];
         const at = context.place(this, size.width, size.height);
         if (!at) return [];

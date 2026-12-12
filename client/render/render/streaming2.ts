@@ -1,4 +1,5 @@
 import Denque from "denque";
+import { isLiveLoginScene } from "../../game/login/LoginScreenPresentation";
 import { sceneryBuildOptions } from "../SceneryPolicy";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -243,11 +244,13 @@ export async function queueLoadMap(host: WebGLOsrsRendererHost,
             ...scenery,
             loadNpcs: host.loadNpcs && !scenery.farOnly,
             smoothTerrain: host.smoothTerrain,
+            titleScenery: isLiveLoginScene(host.osrsClient),
+            sceneryDecorations: host.osrsClient.isLoggedIn() && !!host.osrsClient.loadedCache.visualAssets,
             ...host.osrsClient.clientPlugins.objectSettings(),
             minimizeDrawCalls: !host.hasMultiDraw,
             doorOnly,
             locOnly,
-            hdMaterials: host.osrsClient.clientPlugins.hdEnabled(),
+            hdMaterials: !!host.osrsClient.clientPlugins.hdSettings?.(),
             roofCutawayGeometry: host.osrsClient.clientPlugins.roofCutawayEnabled(),
             loadedTextureIds: host.loadedTextureIds,
             locOverrides: host.locOverrides,
@@ -269,7 +272,8 @@ export async function queueLoadMap(host: WebGLOsrsRendererHost,
                 SdMapDataLoader
             >(host.dataLoader, input);
         } catch (error) {
-            if (definitionEpoch !== host.definitionContentEpoch) return;
+            if (definitionEpoch !== host.definitionContentEpoch ||
+                input.titleScenery !== isLiveLoginScene(host.osrsClient)) return;
             console.error(`[WebGLOsrsRenderer] map load failed for (${mapX}, ${mapY})`, error);
             if (typeof locReloadBatchId === "number") {
                 host.resolveLocReloadBatchMap(locReloadBatchId, mapId, undefined);
@@ -285,7 +289,8 @@ export async function queueLoadMap(host: WebGLOsrsRendererHost,
 
         // An obsolete build must not enter a newly rebuilt grid or mutate its
         // loading/error state, even when its map coordinates are the same.
-        if (definitionEpoch !== host.definitionContentEpoch) return;
+        if (definitionEpoch !== host.definitionContentEpoch ||
+            input.titleScenery !== isLiveLoginScene(host.osrsClient)) return;
 
         // Terrain includes neighbouring regions in its border. A replacement
         // arriving during this load invalidates both geometry and height data.

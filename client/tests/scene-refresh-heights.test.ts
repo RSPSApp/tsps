@@ -14,6 +14,7 @@ const map = {
     waterMaskTexture: { data: (data: unknown) => uploaded.push(data) },
     get collisionMaps(): never { throw stop; },
 } as any;
+Object.setPrototypeOf(map, WebGLMapSquare.prototype);
 const data = {
     mapX: 50, mapY: 50,
     heightMapTextureData: heights,
@@ -27,5 +28,6 @@ assert.throws(() => WebGLMapSquare.prototype.refreshSceneGeometry.call(
 ), (error) => error === stop);
 assert.deepEqual(map.heightMapData, heights);
 assert.equal(uploaded[0], heights);
+assert.equal(uploaded[1], data.waterMaskTextureData, "the refreshed mask uses the original water-only data");
 assert.equal(map.terrainPickVertices, vertices);
 console.log("Scene refresh updates GPU and picking heights");

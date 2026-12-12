@@ -8,6 +8,7 @@ import { buildGroundItemGeometry } from "../../ground/GroundItemMeshBuilder";
 import type { SdMapData } from "../../loader/SdMapData";
 import { getMapSquareId } from "../../../rs/map/MapFileIndex";
 import type { DrawRange } from "../../DrawRange";
+import { VertexBuffer } from "../../buffer/VertexBuffer";
 import {
     DRAW_RANGE_INDEX_BYTES,
     GPU_BUFFER_USAGE,
@@ -42,6 +43,7 @@ type MeshBatch = {
 
 type GroundItemMeshMap = {
     mapId: number;
+    vertexStride: number;
     opaque: MeshBatch;
     gearTexturesByOffset?: ReadonlyMap<number, readonly number[]>;
     alpha: MeshBatch;
@@ -258,15 +260,16 @@ export class GroundItemMeshes {
         if (!world || this.maps.size === 0) return;
         this.placeDeckItems();
 
-        let pipelineSet = false;
+        let previousPipeline: GPURenderPipeline | undefined;
         for (const mesh of this.maps.values()) {
             // Opaque batch.
             if (mesh.opaque.ranges.length > 0) {
-                if (!pipelineSet) {
-                    pass.setPipeline(world.opaquePipeline);
+                const pipeline = world.mapPipeline(mesh.vertexStride, false)!;
+                if (previousPipeline !== pipeline) {
+                    pass.setPipeline(pipeline);
                     pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
                     pass.setBindGroup(WORLD_TEXTURES_GROUP, world.mapWorldTextureBindGroup);
-                    pipelineSet = true;
+                    previousPipeline = pipeline;
                 }
                 pass.setBindGroup(MAP_TEXTURES_GROUP, mesh.opaque.bindGroup);
                 pass.setVertexBuffer(0, mesh.opaque.vertexBuffer);
@@ -291,14 +294,15 @@ export class GroundItemMeshes {
 
         // Alpha batch switches pipeline; the main renderer already drew the maps' alpha, and
         // draws the actors' alpha (loot beams, spot animations) after this.
-        let alphaSet = false;
+        previousPipeline = undefined;
         for (const mesh of this.maps.values()) {
             if (mesh.alpha.ranges.length === 0) continue;
-            if (!alphaSet) {
-                pass.setPipeline(world.alphaPipeline);
+            const pipeline = world.mapPipeline(mesh.vertexStride, true)!;
+            if (previousPipeline !== pipeline) {
+                pass.setPipeline(pipeline);
                 pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
                 pass.setBindGroup(WORLD_TEXTURES_GROUP, world.mapWorldTextureBindGroup);
-                alphaSet = true;
+                previousPipeline = pipeline;
             }
             pass.setBindGroup(MAP_TEXTURES_GROUP, mesh.alpha.bindGroup);
             pass.setVertexBuffer(0, mesh.alpha.vertexBuffer);
@@ -352,6 +356,8 @@ export class GroundItemMeshes {
             objModelLoader,
             textureLoader,
             this.getTextureIdIndexMap(),
+            osrsClient.loadedCache?.pluginCaches?.has("hdps") === true,
+            !!osrsClient.clientPlugins.hdSettings?.(),
         );
 
         if (!data) {
@@ -386,6 +392,7 @@ export class GroundItemMeshes {
     ): GroundItemMeshMap {
         const device = this.device;
         const world = getWorldResources(this.renderer);
+        if (!world) throw new Error("webgpu ground items: world resources missing");
         const borderSize = mapData.borderSize | 0;
         const heightMapSize =
             mapData.heightMapSize ?? Scene.MAP_SQUARE_SIZE + borderSize * 2;
@@ -405,8 +412,7 @@ export class GroundItemMeshes {
         const createBatch = (
             modelInfoData: Uint16Array,
             ranges: DrawRange[],
-        ): MeshBatch | undefined => {
-            if (!world) return undefined;
+        ): MeshBatch => {
             const vertexBuffer = createGeometryBuffer(
                 device,
                 data.vertices,
@@ -430,6 +436,8 @@ export class GroundItemMeshes {
                         binding: MAP_TEXTURE_BINDINGS.waterMask,
                         resource: waterTexture.createView({ dimension: "2d-array" }),
                     },
+                    { binding: MAP_TEXTURE_BINDINGS.waterColumns, resource: world.emptyWaterColumns.createView() },
+                    { binding: MAP_TEXTURE_BINDINGS.terrainShadow, resource: world.emptyTerrainShadow.createView() },
                 ],
             });
             return { vertexBuffer, indexBuffer, modelInfoTexture: texture, bindGroup, ranges };
@@ -437,9 +445,6 @@ export class GroundItemMeshes {
 
         const opaque = createBatch(data.modelTextureData, data.drawRanges);
         const alpha = createBatch(data.modelTextureDataAlpha, data.drawRangesAlpha);
-        if (!opaque || !alpha) {
-            throw new Error("webgpu ground items: world resources missing");
-        }
 
         // One uniform entry per draw range: u_drawId selects the range's stack in the model-info
         // texture, as gl_DrawID does for WebGL's multi-draw. Opaque and alpha ranges each count
@@ -451,7 +456,7 @@ export class GroundItemMeshes {
         });
         this.writeMapUniforms(mapUniformBuffer, mapData, borderSize, rangeCount);
         const mapUniformsBindGroup = device.createBindGroup({
-            layout: world!.mapUniformsLayout,
+            layout: world.mapUniformsLayout,
             entries: [
                 {
                     binding: 0,
@@ -464,7 +469,8 @@ export class GroundItemMeshes {
             ],
         });
 
-        return { mapId, opaque, alpha, gearTexturesByOffset: data.gearTexturesByOffset, mapUniformBuffer, mapUniformsBindGroup, rangeCount };
+        return { mapId, vertexStride: data.vertexStride ?? VertexBuffer.STRIDE, opaque, alpha,
+            gearTexturesByOffset: data.gearTexturesByOffset, mapUniformBuffer, mapUniformsBindGroup, rangeCount };
     }
 
     /**

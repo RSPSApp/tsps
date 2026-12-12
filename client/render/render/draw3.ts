@@ -295,6 +295,8 @@ export function rebuildGroundItemsForMap(host: WebGLOsrsRendererHost,
             objModelLoader,
             textureLoader,
             host.textureIdIndexMap,
+            host.osrsClient.loadedCache?.pluginCaches?.has("hdps") === true,
+            !!host.osrsClient.clientPlugins.hdSettings?.(),
         );
 
         if (!data) {

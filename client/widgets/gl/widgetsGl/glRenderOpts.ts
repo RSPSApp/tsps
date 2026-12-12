@@ -85,6 +85,7 @@ export type GLRenderOpts = {
             sequenceId?: number;
             sequenceFrame?: number;
             depthTest?: boolean;
+            chatheadViewport?: { width: number; height: number };
             // Lighting parameters
             ambient?: number;
             contrast?: number;

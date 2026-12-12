@@ -1,3 +1,4 @@
+import { prepareHdpsCache } from "./plugins/hdps/src/HdpsCacheOffer";
 import { subscribeProtocolNotice, type ProtocolNotice } from "../network/serverConnection/protocolCompatibility";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -347,6 +348,8 @@ function OsrsClientApp() {
             console.log(`[renderer] using ${rendererType}`);
 
             // Create OsrsClient without cache - starts in DOWNLOADING state
+            await prepareHdpsCache(cacheInfo);
+            if (disposed) return;
             const client = new OsrsClient(
                 workerPool,
                 cacheList,
@@ -411,6 +414,8 @@ function OsrsClientApp() {
             if (disposed) return;
 
             // ========== Initialize cache and finalize OsrsClient ==========
+            await client.clientPlugins.prepareCache(cache, abortController.signal);
+            if (disposed) return;
             client.initCache(cache);
             client.init();
             client.clientPlugins.clientReady(abortController.signal);

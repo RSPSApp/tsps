@@ -4,6 +4,7 @@ import { Type } from "../Type";
 import { FloorType } from "./FloorType";
 
 export class OverlayFloorType extends Type implements FloorType {
+    visualTexture?: { id: number; size: number };
     primaryRgb: number;
 
     textureId: number;

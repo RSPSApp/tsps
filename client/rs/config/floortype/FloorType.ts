@@ -6,6 +6,8 @@ export interface FloorType extends Type {
     lightness: number;
 
     isOverlay: boolean;
+    /** Optional texture for this floor surface, in world model units per repeat. */
+    visualTexture?: { id: number; size: number };
 
     getHueBlend(): number;
 

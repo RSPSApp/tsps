@@ -4,6 +4,7 @@ import { isGroupMissingError } from "../../rs/cache/js5/GroupMissingError";
 
 export type NpcPoseInput = {
     context: string;
+    hdpsMountIdentity?: string;
     key: string;
     appearance: string;
     request: NpcFrameRequest;
@@ -26,7 +27,8 @@ export class NpcPoseJob {
         // Let queued foreground RPCs enter first. Never hold the scene worker during JS5 waits.
         await new Promise(resolve => setTimeout(resolve, 0));
         const state = this.state;
-        if (this.disposed) return undefined;
+        const hdpsMountIdentity = state.cache.pluginCaches?.get("hdps")?.identity;
+        if (this.disposed || input.hdpsMountIdentity !== hdpsMountIdentity) return undefined;
         if (state.scenePasses > 0) return { busy: true };
         if (this.context !== input.context) {
             this.loader?.clear();
@@ -34,7 +36,7 @@ export class NpcPoseJob {
             const options = { removeVertexSnapping: input.removeVertexSnapping, preserveVanillaNormals: input.preserveVanillaNormals };
             this.loader = new DynamicNpcAnimLoader(state.npcTypeLoader, state.npcModelLoader.modelLoader,
                 state.textureLoader, state.seqTypeLoader, state.seqFrameLoader, state.skeletalSeqLoader,
-                state.varManager, state.npcModelLoader, () => options);
+                state.varManager, state.npcModelLoader, () => options, hdpsMountIdentity);
             this.loader.setTextureIdIndexMap(new Map(input.textures));
             this.context = input.context;
         }

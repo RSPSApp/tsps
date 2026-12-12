@@ -35,6 +35,7 @@ export class LocModelLoader {
         readonly seqTypeLoader: SeqTypeLoader,
         readonly seqFrameLoader: SeqFrameLoader,
         readonly skeletalSeqLoader: SkeletalSeqLoader | undefined,
+        readonly nativeWorldLighting = false,
     ) {
         this.modelDataCache = new Map();
         this.entityCache = new Map();
@@ -42,10 +43,8 @@ export class LocModelLoader {
     }
 
     getModelData(id: number, mirrored: boolean): ModelData | undefined {
-        let key = id;
-        if (mirrored) {
-            key += 0x10000;
-        }
+        // Model ids may exceed 16 bits, including imported visual aliases.
+        const key = id * 2 + Number(mirrored);
         let model = this.modelDataCache.get(key);
         if (!model) {
             model = this.modelLoader.getModel(id);
@@ -233,6 +232,7 @@ export class LocModelLoader {
                     -50,
                     -10,
                     -50,
+                    this.nativeWorldLighting ? "world" : false,
                 );
             } else {
                 let ambient = 64;
@@ -303,6 +303,7 @@ export class LocModelLoader {
                 -50,
                 -10,
                 -50,
+                this.nativeWorldLighting ? "world" : false,
             );
 
             // ModelData.light() aliases vertex buffers. Detach before caching so later

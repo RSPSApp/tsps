@@ -1,3 +1,4 @@
+import { isLiveLoginScene } from "../../../game/login/LoginScreenPresentation";
 import { drawEditModeLoadingScreen, getEditModeSceneLoadingStatus } from "../../../game/plugins/editmode/editModeLoadingScreen";
 import { isMobileMode } from "../../../common/utils/DeviceUtil";
 import { GameState, LoginIndex } from "../../../game/login";
@@ -77,7 +78,8 @@ export class WebgpuUiPresentation {
             else this.hide(this.loginCanvas);
             this.updateHudFx(timeMs, deltaMs, bufW, bufH);
         } else {
-            // Login-like states own the frame: route input, draw the title, black the world out.
+            // The last in-game frame may have left an opaque welcome screen on this layer.
+            this.hide(this.hudFxCanvas);
             osrsClient.loginRenderer.syncMobileViewportState(osrsClient.loginState, this.mobileLoginInput.isKeyboardOpen());
             osrsClient.loginRenderer.updateLayout(metrics.layoutW, metrics.layoutH, metrics.layoutW, metrics.layoutH);
             if (!osrsClient.scenePreviewEnabled && !osrsClient.editorLaunching) this.handleLoginInput(metrics);
@@ -104,21 +106,7 @@ export class WebgpuUiPresentation {
         inputManager.onFrameStart();
 
         if (onLoginScreen) {
-            let char = inputManager.readChar();
-            while (char !== -1) {
-                osrsClient.handleLoginKeyInput("", String.fromCharCode(char));
-                char = inputManager.readChar();
-            }
-            for (const keyEvent of inputManager.keyEvents) {
-                if (keyEvent.code === "Tab") {
-                    osrsClient.handleLoginKeyInput("Tab", "");
-                } else if (keyEvent.code === "Enter" || keyEvent.code === "NumpadEnter") {
-                    osrsClient.submitLoginFromKeyboard();
-                } else if (keyEvent.code === "Backspace") {
-                    osrsClient.handleLoginKeyInput("Backspace", "");
-                }
-            }
-            inputManager.keyEvents.length = 0;
+            osrsClient.handleBufferedLoginInput();
 
             if (
                 inputManager.clickMode3 !== 0 &&
@@ -211,8 +199,11 @@ export class WebgpuUiPresentation {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.imageSmoothingEnabled = false;
         // Opaque black under the surface hides the (skipped) world behind it.
-        ctx.fillStyle = "#000000";
-        ctx.fillRect(0, 0, bufW, bufH);
+        ctx.clearRect(0, 0, bufW, bufH);
+        if (!isLiveLoginScene(osrsClient)) {
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, bufW, bufH);
+        }
         // Clamp the source like the WebGL login quad's UV clamp so each layout pixel maps to
         // exactly `renderScale` device pixels instead of resampling the overshoot.
         const srcW = Math.min(layoutW, bufW / Math.max(1e-6, metrics.renderScaleX));
@@ -260,6 +251,7 @@ export class WebgpuUiPresentation {
         loginState: LoginState,
     ): void {
         if (
+            loginState.presentation?.hideFlames ||
             !loginRenderer.showLoginFlames ||
             this.renderer.osrsClient.gameState < GameState.LOGIN_SCREEN ||
             loginState.serverListOpen ||

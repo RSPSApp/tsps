@@ -1,5 +1,6 @@
 import { DEFAULT_CAMERA_TURN_SETTINGS, type CameraTurnSettings } from "../input/NativeCameraTurn";
 import type { WidgetActionEvent } from "../widgets/widgetActionPayload";
+import type { LoadedCache } from "../Caches";
 import type { Camera } from "../Camera";
 import type { HitsplatEventPayload } from "../GameRenderer";
 import type { InputManager } from "../InputManager";
@@ -15,6 +16,7 @@ import type { FontLoader } from "../../widgets/components/TextRenderer";
 import type { IndexedSprite } from "../../rs/sprite/IndexedSprite";
 import type { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
 import type { Cs2Vm } from "../../rs/cs2/Cs2Vm";
+import type { OverlayPanelPaint, WidgetAppearance } from "../../widgets/WidgetAppearance";
 import type {
     WebGPUSceneExtension,
     WebGPUSceneExtensionContext,
@@ -26,7 +28,7 @@ import type { LoginStretch } from "../login/renderer/types";
 import type { WebGLOsrsRendererHost } from "../../render/render/hostInterface";
 import type { OverheadTextEntry } from "../../ui/devoverlay/Overlay";
 import type { GpuSettings } from "./gpu/GpuPlugin";
-import type { CosmeticNpc, ScenerySettings } from "./ScenePresentation";
+import type { CosmeticNpc, ScenerySettings, ScenerySettingsPolicy } from "./ScenePresentation";
 import type { RoofCutawayContext, RoofTile } from "../roof/RoofVisibility";
 import type { HdOptions } from "./hd/HdConfig";
 import type { HdColorGradeOptions } from "./hd/HdColorGrade";
@@ -83,6 +85,7 @@ export interface GameFrameProvider {
 /** Draw context for a `WidgetOverlay`; coordinates are device pixels on the UI canvas. */
 export type WidgetOverlayDrawContext = {
     renderer: GLRenderer;
+    overlayPanelPaint?: OverlayPanelPaint;
     fontLoader: FontLoader;
     /** A cache sprite as a texture. */
     sprite(id: number): { tex: WebGLTexture; w: number; h: number } | undefined;
@@ -261,9 +264,14 @@ export type ScriptCallbackEvent = { eventName: string; vm: Cs2Vm };
 export type WidgetDragEvent = { source: any; target: any };
 
 export interface ClientPlugin {
+    /** Add optional visual data before loaders and render workers take their cache snapshot. */
+    prepareCache?(cache: LoadedCache, signal: AbortSignal): Promise<void>;
     /** Cache and renderer initialization completed successfully. */
     clientReady?(signal: AbortSignal): void;
     scenerySettings?(): ScenerySettings | undefined;
+    scenerySettingsPolicy?(): ScenerySettingsPolicy | undefined;
+    /** Cosmetic widget styling, selected once per widget pass (first answer wins). */
+    widgetAppearance?(): WidgetAppearance | undefined;
     cosmeticNpcs?(): readonly CosmeticNpc[];
     /** Return true to defer an accepted login's handshake to a plugin. */
     beforeLoginHandshake?(sendHandshake: () => void): boolean;
@@ -272,6 +280,7 @@ export interface ClientPlugin {
     transformSceneProgram?(source: ProgramSource): ProgramSource;
     sceneProgramsReady?(renderer: WebGLOsrsRenderer, programs: Program[]): void;
     beforeSceneRender?(renderer: WebGLOsrsRenderer, drawActors: () => void): void;
+    /** Draws the cleared background before world geometry; true replaces the base cam_skybox. */
     drawSceneBackground?(renderer: WebGLOsrsRenderer): boolean;
     /**
      * A frame is drawn, scene and interface (WebGL and WebGPU). The scene canvas holds it only
@@ -282,6 +291,8 @@ export interface ClientPlugin {
     afterSceneRender?(renderer: WebGLOsrsRenderer): void;
     configureSceneDrawCall?(renderer: WebGLOsrsRenderer, drawCall: DrawCall): void;
     hdAuthoredAlphaReady?(renderer: WebGLOsrsRenderer, slot: number): boolean;
+    /** Depth writes for translucent world colour draws; undefined preserves the base policy. Actors and shadow passes are separate. */
+    transparentWorldDepthWrite?(): boolean | undefined;
     disposeRenderer?(renderer: WebGLOsrsRenderer): void;
     /** WebGPU: extra scene pipelines, resources and passes (see render/webgpu/sceneExtension.ts). */
     createWebGPUSceneExtension?(context: WebGPUSceneExtensionContext): WebGPUSceneExtension | undefined;
@@ -380,8 +391,12 @@ export interface ClientPlugin {
     hdEnabled?(): boolean;
     hdSettings?(): Readonly<HdOptions> | undefined;
     hdColorGrade?(): Readonly<HdColorGradeOptions> | undefined;
+    /** Whether a rendering plugin currently consumes optional native underwater fragments. */
+    underwaterEnabled?(): boolean;
+    /** A rendering plugin's sky tint, independent of the client's default environment table. */
+    sceneSkyColor?(): readonly [number, number, number] | undefined;
     /** How scenery animations are baked when a map square loads (first answer wins). */
-    objectSettings?(): { smoothLocAnimations: boolean; smoothLocAnimationSteps: number };
+    objectSettings?(): { smoothLocAnimations: boolean; smoothLocAnimationSteps: number } | undefined;
     smoothsPlayer?(seqId: number): boolean;
     smoothsNpcs?(): boolean;
     smoothsNpc?(npcTypeId: number, seqId: number, action: boolean): boolean;
@@ -428,12 +443,27 @@ export interface ClientPlugin {
 
 export class ClientPluginManager {
     scenerySettings(): ScenerySettings | undefined {
-        // The legacy GPU plugin owns its rendering policy. HD supports a separate scenery provider.
-        if (this.gpuSettings() && !this.hdEnabled()) return undefined;
+        if (this.scenerySettingsOwner()) return undefined;
+        let fallback: ScenerySettings | undefined;
         for (const plugin of this.implementing("scenerySettings")) {
             const settings = plugin.scenerySettings!();
-            if (settings) return settings;
+            if (!settings) continue;
+            if (!settings.fallback) return settings;
+            fallback ??= settings;
         }
+        return fallback;
+    }
+
+    scenerySettingsOwner(): string | undefined {
+        let graphics: ScenerySettingsPolicy | undefined;
+        for (const plugin of this.implementing("scenerySettingsPolicy")) {
+            const policy = plugin.scenerySettingsPolicy!();
+            if (!policy) continue;
+            if (policy.renderer) return policy.mode === "exclusive" ? policy.owner : undefined;
+            graphics ??= policy;
+        }
+        if (graphics) return graphics.mode === "exclusive" ? graphics.owner : undefined;
+        if (this.gpuSettings() && !this.hdEnabled()) return "GPU";
         return undefined;
     }
 
@@ -454,6 +484,13 @@ export class ClientPluginManager {
     clientReady(signal: AbortSignal): void {
         if (signal.aborted) return;
         for (const plugin of this.implementing("clientReady")) plugin.clientReady!(signal);
+    }
+
+    async prepareCache(cache: LoadedCache, signal: AbortSignal): Promise<void> {
+        for (const plugin of this.implementing("prepareCache")) {
+            if (signal.aborted) return;
+            await plugin.prepareCache!(cache, signal);
+        }
     }
 
     private implementing(hook: keyof ClientPlugin): ClientPlugin[] {
@@ -530,12 +567,29 @@ export class ClientPluginManager {
         for (const plugin of this.implementing("configureSceneDrawCall")) plugin.configureSceneDrawCall!(renderer, drawCall);
     }
 
+    transparentWorldDepthWrite(): boolean {
+        for (const plugin of this.implementing("transparentWorldDepthWrite")) {
+            const write = plugin.transparentWorldDepthWrite!();
+            if (write !== undefined) return write;
+        }
+        return true;
+    }
+
     disposeRenderer(renderer: WebGLOsrsRenderer): void {
         for (const plugin of this.plugins) plugin.disposeRenderer?.(renderer);
     }
 
-    // ponytail: one WebGPU scene extension (the first offered); composing several needs
-    // per-extension binding/location ranges and a pipeline set per active combination.
+    /** Renderer providers keep independent resources; only one draws a given frame. */
+    createWebGPUSceneExtensions(context: WebGPUSceneExtensionContext): WebGPUSceneExtension[] {
+        const extensions: WebGPUSceneExtension[] = [];
+        for (const plugin of this.implementing("createWebGPUSceneExtension")) {
+            const extension = plugin.createWebGPUSceneExtension!(context);
+            if (extension) extensions.push(extension);
+        }
+        return extensions;
+    }
+
+    /** Legacy single-provider lookup. New renderers retain all providers for live switching. */
     createWebGPUSceneExtension(context: WebGPUSceneExtensionContext): WebGPUSceneExtension | undefined {
         for (const plugin of this.plugins) {
             const extension = plugin.createWebGPUSceneExtension?.(context);
@@ -752,6 +806,19 @@ export class ClientPluginManager {
         }
     }
 
+    underwaterEnabled(): boolean {
+        for (const plugin of this.implementing("underwaterEnabled")) if (plugin.underwaterEnabled!()) return true;
+        return false;
+    }
+
+    sceneSkyColor(): readonly [number, number, number] | undefined {
+        for (const plugin of this.implementing("sceneSkyColor")) {
+            const color = plugin.sceneSkyColor!();
+            if (color) return color;
+        }
+        return undefined;
+    }
+
     objectSettings(): { smoothLocAnimations: boolean; smoothLocAnimationSteps: number } | undefined {
         for (const plugin of this.implementing("objectSettings")) {
             const settings = plugin.objectSettings!();
@@ -763,6 +830,14 @@ export class ClientPluginManager {
     smoothsPlayer(seqId: number): boolean {
         for (const plugin of this.implementing("smoothsPlayer")) if (plugin.smoothsPlayer!(seqId)) return true;
         return false;
+    }
+
+    widgetAppearance(): WidgetAppearance | undefined {
+        for (const plugin of this.implementing("widgetAppearance")) {
+            const appearance = plugin.widgetAppearance!();
+            if (appearance) return appearance;
+        }
+        return undefined;
     }
 
     smoothsNpcs(): boolean {

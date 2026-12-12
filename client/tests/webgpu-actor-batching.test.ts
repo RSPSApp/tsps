@@ -10,7 +10,7 @@ for (const ext of [".png", ".jpg", ".webp"]) require.extensions[ext] = (module, 
 const { WebGPUActors } = require("../render/webgpu/actors/WebGPUActors");
 const { createScenePipeline } = require("../render/webgpu/multisample");
 
-const geometry = () => ({ vertices: {}, indices: {}, labels: {}, indexCount: 12 });
+const geometry = () => ({ stride: ACTOR_VERTEX_STRIDE, vertices: {}, indices: {}, labels: {}, indexCount: 12 });
 function state(opaque: any[], alpha: any[] = []) {
     const group = {};
     return { opaque, alpha, uniforms: { bindGroupFor: () => group, offsetFor: (entry: number) => entry * 256 } };
@@ -92,7 +92,7 @@ test("WebGPU batches keep extended, MSAA and depth player pipelines and label bi
 
 test("WebGPU a spot effect shares one actor record between opaque and alpha geometry", () => {
     const f = harness([]);
-    const mesh = { vertices: new Uint8Array(3 * ACTOR_VERTEX_STRIDE), indices: new Int32Array([0, 1, 2]) };
+    const mesh = { stride: ACTOR_VERTEX_STRIDE, vertices: new Uint8Array(3 * ACTOR_VERTEX_STRIDE), indices: new Int32Array([0, 1, 2]) };
     const meshKeys: string[] = [];
     f.actors.gfx = { cache: { ensureFrameGeometry: (_id: number, _frame: number, transparent: boolean) =>
         ({ ...mesh, key: transparent ? "precise-alpha" : "precise-opaque" }) } };
@@ -113,7 +113,7 @@ test("WebGPU a spot effect shares one actor record between opaque and alpha geom
 
 test("WebGPU uses the live graphic scope as part of both uploaded geometry keys", () => {
     const f = harness([]);
-    const mesh = { vertices: new Uint8Array(3 * ACTOR_VERTEX_STRIDE), indices: new Int32Array([0, 1, 2]) };
+    const mesh = { stride: ACTOR_VERTEX_STRIDE, vertices: new Uint8Array(3 * ACTOR_VERTEX_STRIDE), indices: new Int32Array([0, 1, 2]) };
     const keys: string[] = [];
     f.actors.renderer = { instanceActive: false, osrsClient: {} };
     f.actors.gfx = {

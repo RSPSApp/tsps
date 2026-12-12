@@ -19,6 +19,10 @@ export type SdMapLoaderInput = {
     loadNpcs: boolean;
 
     smoothTerrain: boolean;
+    /** Allow authored scenery layouts for the live title backdrop. */
+    titleScenery?: boolean;
+    /** Allow compatible visual floor decorations alongside authoritative scenery. */
+    sceneryDecorations?: boolean;
 
     /** Bake keyframe scenery animations a blended frame per client cycle (Animation Smoothing). */
     smoothLocAnimations?: boolean;

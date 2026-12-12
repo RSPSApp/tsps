@@ -77,6 +77,7 @@ export class Camera {
     private viewPitchOverride: number | undefined;
     private renderPitchOverride: number | undefined;
     private viewZoomScale: number = 1;
+    private viewFovYOverride: number | undefined;
     private scriptedMove?: ScriptedCameraShot;
     private scriptedLook?: ScriptedCameraShot;
     private scriptedCycleMs = 0;
@@ -517,6 +518,18 @@ export class Camera {
         this.updated = true;
     }
 
+    getViewFovYOverride(): number | undefined {
+        return this.viewFovYOverride;
+    }
+
+    /** Set a vertical field of view in radians for scripted presentations. */
+    setViewFovYOverride(radians: number | undefined): void {
+        const next = radians !== undefined && radians > 0 && radians < Math.PI ? radians : undefined;
+        if (next === this.viewFovYOverride) return;
+        this.viewFovYOverride = next;
+        this.updated = true;
+    }
+
     getScenePitchRadians(): number {
         return -this.getScenePitchAngle() * RS_TO_RADIANS;
     }
@@ -717,7 +730,7 @@ export class Camera {
         // Projection
         mat4.identity(this.projectionMatrix);
         if (this.projectionType === ProjectionType.PERSPECTIVE) {
-            const fovY =
+            const fovY = this.viewFovYOverride ??
                 2 * Math.atan(this.viewportHeight / (2 * this.viewportZoom * this.viewZoomScale));
             const aspect = this.viewportAspect;
             mat4.perspective(this.projectionMatrix, fovY, aspect, this.nearClip, 1024.0 * 4);

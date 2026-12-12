@@ -119,6 +119,7 @@ async function main(): Promise<void> {
         createElement(PluginListPanel, { pluginManager, configManager }),
     );
     assert.ok(hub.indexOf("RSPS.app") < hub.indexOf("Ground Items"), "client settings row first");
+    assert.doesNotMatch(hub, /Browser plugins|Plugin release URL|Download assets/, "asset controls stay out of the plugin list");
     assert.ok(!hub.includes(">Configuration<"), "the hidden Configuration plugin isn't listed");
     assert.ok(hub.includes('aria-label="Ground Items settings"'), "a cog where there are settings");
     assert.ok(hub.includes('aria-label="Menu Entry Swapper settings"'), "Menu Entry Swapper's settings are behind its cog");

@@ -14,15 +14,20 @@ export class LabelRig {
     /** Labels whose faces alpha/colour transforms change: those poses need the CPU path. */
     readonly faceLabelled: Uint8Array;
     private readonly vertexLabels: Int32Array;
+    private readonly sourceSlots: Int32Array;
 
-    private constructor(readonly model: Model) {
+    private constructor(readonly model: Model, labelCount: number) {
         const labels = model.vertexLabels;
-        this.labelCount = labels.length;
+        this.labelCount = labelCount;
+        this.sourceSlots = new Int32Array(labels.length).fill(-1);
         this.vertexLabels = new Int32Array(model.verticesCount).fill(-1);
         this.sums = new Float64Array(this.labelCount * 3);
         this.counts = new Int32Array(this.labelCount);
-        for (let label = 0; label < this.labelCount; label++) {
-            const vertices = labels[label];
+        let label = 0;
+        for (let source = 0; source < labels.length; source++) {
+            const vertices = labels[source];
+            if (!vertices?.length) continue;
+            this.sourceSlots[source] = label;
             this.counts[label] = vertices.length;
             for (const v of vertices) {
                 this.vertexLabels[v] = label;
@@ -30,6 +35,7 @@ export class LabelRig {
                 this.sums[label * 3 + 1] += model.verticesY[v];
                 this.sums[label * 3 + 2] += model.verticesZ[v];
             }
+            label++;
         }
         const faceLabels = model.faceLabels;
         this.faceLabelled = new Uint8Array(faceLabels?.length ?? 0);
@@ -40,9 +46,21 @@ export class LabelRig {
 
     /** A rig for a model with vertex labels, or none (an unanimatable model). */
     static of(model: Model): LabelRig | undefined {
-        return model.vertexLabels?.length > 0 && model.vertexLabels.length <= 255
-            ? new LabelRig(model)
-            : undefined;
+        // Source group IDs are sparse. In particular, HDOS models use group 255
+        // alongside far fewer than 255 actual groups. GPU byte zero means no
+        // label, so compact populated groups instead of overflowing 255 + 1.
+        let count = 0;
+        for (const vertices of model.vertexLabels ?? []) {
+            if (vertices?.length && ++count > 255) return undefined;
+        }
+        // Some valid rest meshes have group entries but no grouped vertices.
+        // Keep one unused identity matrix so they retain the existing GPU path.
+        return model.vertexLabels?.length > 0 ? new LabelRig(model, Math.max(1, count)) : undefined;
+    }
+
+    /** Animation instructions retain source group IDs; only GPU matrices use slots. */
+    slotFor(source: number): number {
+        return this.sourceSlots[source] ?? -1;
     }
 
     private readonly heights = new WeakMap<Float32Array, number>();
@@ -116,7 +134,6 @@ export class LabelPose extends Model {
         ty: number,
         tz: number,
     ): void {
-        const count = this.rig.labelCount;
         const m = this.m;
         switch (type) {
             case SeqTransformType.ORIGIN: {
@@ -125,8 +142,9 @@ export class LabelPose extends Model {
                 let sy = 0;
                 let sz = 0;
                 let n = 0;
-                for (const label of labels) {
-                    if (label >= count) continue;
+                for (const source of labels) {
+                    const label = this.rig.slotFor(source);
+                    if (label < 0) continue;
                     const c = this.rig.counts[label];
                     if (c === 0) continue;
                     const o = label * POSE_FLOATS_PER_LABEL;
@@ -143,8 +161,9 @@ export class LabelPose extends Model {
                 break;
             }
             case SeqTransformType.TRANSLATE:
-                for (const label of labels) {
-                    if (label >= count) continue;
+                for (const source of labels) {
+                    const label = this.rig.slotFor(source);
+                    if (label < 0) continue;
                     const o = label * POSE_FLOATS_PER_LABEL;
                     m[o + 3] += tx;
                     m[o + 7] += ty;
@@ -194,11 +213,11 @@ export class LabelPose extends Model {
         l10: number, l11: number, l12: number,
         l20: number, l21: number, l22: number,
     ): void {
-        const count = this.rig.labelCount;
         const m = this.m;
         const ox = Model.animateOriginX, oy = Model.animateOriginY, oz = Model.animateOriginZ;
-        for (const label of labels) {
-            if (label >= count) continue;
+        for (const source of labels) {
+            const label = this.rig.slotFor(source);
+            if (label < 0) continue;
             const o = label * POSE_FLOATS_PER_LABEL;
             for (let col = 0; col < 4; col++) {
                 // Translation column: rotate about the origin.

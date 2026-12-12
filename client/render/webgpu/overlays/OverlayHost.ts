@@ -1056,10 +1056,7 @@ export class OverlayHost {
     }
 
     getInteractLocModelLoader(): LocModelLoader | undefined {
-        if (!this.interactLocModelLoader) {
-            this.interactLocModelLoader = getInteractLocModelLoaderViaHost(this.typedHost);
-        }
-        return this.interactLocModelLoader;
+        return getInteractLocModelLoaderViaHost(this.typedHost);
     }
 
     hasNoVisibleFaces(model: Model): boolean {

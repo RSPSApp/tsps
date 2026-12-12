@@ -22,6 +22,8 @@ import { ORBS, ORBS_NOMAP } from "../runelite/api/gameval/InterfaceID";
 import { OrbComponent } from "../game/plugins/orbWidgets";
 import { BLACK_DEMON, GREEN_DRAGON, MAN } from "@runelite/api/gameval/NpcID";
 import { NpcModelLoader } from "../rs/config/npctype/NpcModelLoader";
+import { NpcType } from "../rs/config/npctype/NpcType";
+import { visualSequenceId } from "../common/cache/VisualAssetBundle";
 
 const spawn: DistantSpawn = { key: "1:3300:3200:0", typeId: 1, x: 3300, y: 3200, plane: 0, name: "Guard" };
 const catalog = (extra = {}) => ({ type: "catalog", request: 7, supported: true, viewDistance: 15, spawns: [spawn], links: [], ...extra });
@@ -167,8 +169,9 @@ test("a walk-only approach reaches the spawn without resolving a real NPC", asyn
     assert.equal(f.statuses.at(-1), "Arrived at the known spawn location.");
 });
 
-test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and clears late replies after disable", async () => {
+test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and clears late replies after disable", async (t) => {
     const { DistantWorldPlugin } = await import("../game/plugins/distantworld/DistantWorldPlugin");
+    const { ClientPluginManager } = await import("../game/plugins/ClientPluginManager");
     const { PluginInjector, CLIENT_TOKEN } = await import("../runelite/client/plugins/PluginInjector");
     const { ConfigManager } = await import("../runelite/client/config/ConfigManager");
     const { ClientToolbar } = await import("../runelite/client/ui/ClientToolbar");
@@ -183,7 +186,17 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
     ClientState.scenePositionReady = true; ClientState.inInstance = false;
     const canvas = new EventTarget(), manager = new ConfigManager(), toolbar = new ClientToolbar();
     let linked = false, deck = -1, playerX = 3200, overWidget = false, stoppedWalking = 0;
-    let gpuDistance: number | undefined, hd = false;
+    let gpuDistance: number | undefined, hd = false, hdps = false;
+    const clientPlugins = new ClientPluginManager();
+    clientPlugins.add({
+        gpuSettings: () => gpuDistance === undefined ? undefined : { drawDistance: gpuDistance } as any,
+        hdEnabled: () => hd || hdps,
+        hdSettings: () => hd ? { detailDistance: 48 } as any : undefined,
+    });
+    clientPlugins.add({
+        scenerySettingsPolicy: () => hdps ? { owner: "HDPS", mode: "shared", renderer: true } : undefined,
+        scenerySettings: () => hdps ? { drawDistance: 64, detailDistance: 48, fallback: true } : undefined,
+    });
     const routed: [number, number, boolean, boolean][] = [];
     const clickCrosses: unknown[][] = [];
     const spawnClickCross = (...args: unknown[]) => { clickCrosses.push(args); };
@@ -191,13 +204,11 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
     const npcEcs = { getEcsIdForServer: (index: number) => linked && index === 42 ? 0 : undefined, isActive: () => linked, isLinked: () => linked,
         getServerLinkedEcsIds: () => linked ? [0] : [], getWorldViewId: () => -1, getNpcTypeId: () => 1,
         getWorldX: () => 3300 * 128, getWorldY: () => 3200 * 128, getLevel: () => 0 };
-    const type = { id: 1, name: 'Guard', combatLevel: 22, size: 1, getIdleSeqId: () => -1, getWalkSeqId: () => -1, actions: ['Talk-to'] };
+    const type = new NpcType(1, { name: 'distant-world test', game: 'oldschool', revision: 242,
+        environment: 'local', timestamp: '', size: 0 });
+    type.name = 'Guard'; type.combatLevel = 22; type.idleSeqId = 1588; type.walkSeqId = 1589; type.actions[0] = 'Talk-to';
     const client: any = { playerEcs, npcEcs, controlledPlayerServerId: 1, isLoggedIn: () => true,
-        clientPlugins: {
-            gpuSettings: () => gpuDistance === undefined ? undefined : { drawDistance: gpuDistance },
-            hdEnabled: () => hd,
-            hdSettings: () => hd ? { detailDistance: 48 } : undefined,
-        },
+        clientPlugins,
         npcTypeLoader: { load: () => type }, renderer: { canvas, spawnClickCross, toGLClickXY: () => ({sx:100,sy:95}), stats: { geometryGpuBytes: 0 },
             resolveEffectiveRenderDistanceTiles: () => gpuDistance ?? 120,
             mapManager: { hasPendingMapLoads: () => false, hasPendingVisibleMapLoads: () => false, visibleMaps: [{ mapX: 51, mapY: 50 }] } },
@@ -207,6 +218,7 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         routePlayerTo: (x: number, y: number, running: boolean, immediate: boolean) => routed.push([x, y, running, immediate]) };
     const injector = new PluginInjector(manager).provide(CLIENT_TOKEN, client).provide(ConfigManager, manager).provide(ClientToolbar, toolbar);
     const plugin = injector.runWith(() => new DistantWorldPlugin());
+    clientPlugins.add(plugin);
     try {
         assert.equal(plugin.isEnabled(), false);
         await plugin.start();
@@ -219,6 +231,7 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         plugin.onPluginMessage(new PluginMessage('distant-world', catalog({ request })));
         (plugin as any).buildActors(plugin.player(), performance.now());
         assert.equal(plugin.cosmeticNpcs().length, 1);
+        assert.equal(plugin.cosmeticNpcs()[0].seqId, type.idleSeqId, 'stock previews use the stock idle sequence');
         assert.equal(npcEcs.getServerLinkedEcsIds().length, 0, 'previews never create an entity');
         const standaloneDistance = plugin.scenerySettings()!.drawDistance;
         assert.equal(standaloneDistance, 154);
@@ -254,6 +267,28 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         assert.equal(plugin.getState().distance, standaloneDistance);
         hd = false; client.renderer.stats.geometryGpuBytes = 0;
         assert.equal(plugin.scenerySettings()!.drawDistance, standaloneDistance);
+        hdps = true;
+        type.visualIdleSequenceId = visualSequenceId(9128);
+        type.visualWalkSequenceId = visualSequenceId(9129);
+        (plugin as any).buildActors(plugin.player(), performance.now());
+        assert.equal(plugin.cosmeticNpcs()[0].seqId, type.visualIdleSequenceId,
+            'a preview animates its native body with the authored idle sequence');
+        const moving = t.mock.method((plugin as any).motion, "advance", () => ({ moving: true }));
+        try {
+            (plugin as any).buildActors(plugin.player(), performance.now());
+            assert.equal(plugin.cosmeticNpcs()[0].seqId, type.visualWalkSequenceId);
+            type.visualIdleSequenceId = undefined; type.visualWalkSequenceId = undefined;
+            (plugin as any).buildActors(plugin.player(), performance.now());
+            assert.equal(plugin.cosmeticNpcs()[0].seqId, type.walkSeqId);
+        } finally { moving.mock.restore(); }
+        (plugin as any).buildActors(plugin.player(), performance.now());
+        assert.equal(plugin.cosmeticNpcs()[0].seqId, type.idleSeqId);
+        assert.equal(clientPlugins.scenerySettings()?.drawDistance, standaloneDistance,
+            "Distant World takes precedence over the HDPS fallback distance");
+        assert.equal(clientPlugins.scenerySettings()?.fogHeight, 16, "Distant World retains its fog height with HDPS on");
+        (plugin as any).publish();
+        assert.equal(plugin.getState().sceneryOwner, undefined);
+        hdps = false;
         const baseMenu = [{ option: 'Walk here', opcode: MenuOpcode.WalkHere }, { option: 'Cancel', opcode: MenuOpcode.Cancel }];
         const menuContext = { surface: 'world', menu: true } as const;
         assert.deepEqual(plugin.transformMenuEntries(baseMenu, menuContext).map(row => row.option),
@@ -1070,7 +1105,7 @@ test("real Varrock and Barbarian Village catalogs keep all NPC types and produce
         const plugin: any = Object.create(DistantWorldPlugin.prototype);
         Object.assign(plugin, { world, catalogAt: 0, performance: new DistantWorldPerformance(), poses: new Map(), motion: new DistantNpcMotion(), poseCursor: 0,
             config: { npcs: () => true, npcLimit: () => 500, distance: () => 128, npcDistance: () => 128, npcDensity: () => "full",
-                performanceMode: () => "off" }, client: { npcEcs: { getEcsIdForServer: () => undefined, getServerLinkedEcsIds: () => [] },
+                performanceMode: () => "off" }, client: { clientPlugins: { scenerySettingsOwner: () => undefined }, npcEcs: { getEcsIdForServer: () => undefined, getServerLinkedEcsIds: () => [] },
                 npcTypeLoader: types, basTypeLoader: factory.getBasTypeLoader(), seqTypeLoader: { load: (id: number) => { poseUpdates++; return seqs.load(id); } }, varManager: vars, renderer } });
         const targets = world.spawns.filter(s => /^(Guard|Barbarian)$/.test(s.name) && s.x >= 3065 && s.x <= 3190 && s.y >= 3400 && s.y <= 3440);
         assert.ok(targets.some(s => s.name === 'Guard') && targets.some(s => s.name === 'Barbarian'));

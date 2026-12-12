@@ -9,7 +9,9 @@ import type { ModelLoader } from "../../rs/model/ModelLoader";
 import type { SeqFrameLoader } from "../../rs/model/seq/SeqFrameLoader";
 import type { SkeletalSeqLoader } from "../../rs/model/skeletal/SkeletalSeqLoader";
 import type { TextureLoader } from "../../rs/texture/TextureLoader";
-import { HSL_RGB_MAP, getPaletteBrightness, getPaletteRevision } from "../../rs/util/ColorUtil";
+import type { TextureMaterial } from "../../rs/texture/TextureMaterial";
+import { buildPalette, HSL_RGB_MAP, getPaletteBrightness, getPaletteRevision } from "../../rs/util/ColorUtil";
+import { getVisualAssetRevision } from "../../common/cache/VisualAssetRevision";
 
 export type Model2DParams = {
     /** Fixed projection centre for model previews with a fitted camera. */
@@ -25,6 +27,8 @@ export type Model2DParams = {
     modelHeightOffset2d?: number;
     /** Centre the complete projected bounds inside a preview, independently of its model origin. */
     fitToWidget?: { width: number; height: number; padding?: number };
+    /** A dialogue head's parent viewport can be larger than its model widget. */
+    chatheadViewport?: { width: number; height: number };
     orthographic?: boolean;
     // UI/item sprites in OSRS do not z-test; default to no depth testing
     depthTest?: boolean;
@@ -51,7 +55,9 @@ export class Model2DRenderer {
     private seqTypeLoader?: SeqTypeLoader;
     private seqFrameLoader?: SeqFrameLoader;
     private skeletalSeqLoader?: SkeletalSeqLoader;
-    private texCache = new Map<number, { size: number; pixels: Int32Array }>();
+    private texCache = new Map<number, { size: number; pixels: Int32Array; material?: TextureMaterial }>();
+    private textureRevision = getVisualAssetRevision();
+    private colorPalettes = new Map<number, Int32Array>();
     private scratchBuf = new Int32Array(0);
     private scratchZbuf = new Float32Array(0);
     private scratchAbuf = new Uint8Array(0);
@@ -66,7 +72,7 @@ export class Model2DRenderer {
         seqFrameLoader?: SeqFrameLoader,
         skeletalSeqLoader?: SkeletalSeqLoader,
     ) {
-        this.objModel = new ObjModelLoader(objLoader, modelLoader, textureLoader);
+        this.objModel = new ObjModelLoader(objLoader, modelLoader, textureLoader, "software");
         this.modelLoader = modelLoader;
         this.textureLoader = textureLoader;
         this.seqTypeLoader = seqTypeLoader;
@@ -171,6 +177,9 @@ export class Model2DRenderer {
         reuseCanvas?: HTMLCanvasElement,
     ): { canvas: HTMLCanvasElement; offsetX: number; offsetY: number } | undefined {
         model = this.applySequence(model, params.sequenceId, params.sequenceFrame);
+        if (params.chatheadViewport && !params.fitToWidget && model.faceDepthPriorities?.some(priority => priority >= 0)) {
+            params = { ...params, fitToWidget: { ...params.chatheadViewport, padding: 0 } };
+        }
         return this.renderModelExtents(model, params, (model as any)?.id, reuseCanvas);
     }
 
@@ -460,18 +469,21 @@ export class Model2DRenderer {
 
     private texPaletteRevision = getPaletteRevision();
 
-    private getTexture(id: number) {
-        if (this.texPaletteRevision !== getPaletteRevision()) {
+    private getTexture(id: number): { size: number; pixels: Int32Array; material?: TextureMaterial } {
+        const revision = getVisualAssetRevision();
+        const paletteRevision = getPaletteRevision();
+        if (revision !== this.textureRevision || paletteRevision !== this.texPaletteRevision) {
             this.texCache.clear();
-            this.texPaletteRevision = getPaletteRevision();
+            this.textureRevision = revision;
+            this.texPaletteRevision = paletteRevision;
         }
         const cached = this.texCache.get(id);
         if (cached) return cached;
         const size = 128;
         try {
-            // Native textures carry the same gamma as the palette.
-            const pixels = this.textureLoader.getPixelsArgb(id, size, true, getPaletteBrightness());
-            const res = { size, pixels } as const;
+            const material = this.textureLoader.getMaterial?.(id);
+            const pixels = this.textureLoader.getPixelsArgb(id, size, true, material?.alphaIsCoverage !== undefined ? 1.0 : getPaletteBrightness());
+            const res = { size, pixels, material } as const;
             this.texCache.set(id, res);
             return res;
         } catch {
@@ -673,8 +685,14 @@ export class Model2DRenderer {
             texSize: number,
             faceAlpha: number,
             priority: number,
+            material?: TextureMaterial,
+            tint = 0xffffff,
         ) {
             if (texSize <= 0 || texPixels.length === 0) return;
+            const color = material?.color;
+            const tintChannel = (shift: number) => color
+                ? (((tint >>> shift) & 255) * (1 - color.grayBlend) + 255 * color.grayBlend) * color.brightness : 255;
+            const tintR = tintChannel(16), tintG = tintChannel(8), tintB = tintChannel(0);
             const minX = Math.max(0, Math.min(sw - 1, Math.ceil(Math.min(x0, x1, x2))));
             const maxX = Math.max(0, Math.min(sw - 1, Math.ceil(Math.max(x0, x1, x2)) - 1));
             const minY = Math.max(0, Math.min(sh - 1, Math.ceil(Math.min(y0, y1, y2))));
@@ -733,16 +751,17 @@ export class Model2DRenderer {
                         Math.min(texSize - 1, Math.floor((((v % 1) + 1) % 1) * texSize)),
                     );
                     const src = texPixels[ty * texSize + tx] >>> 0;
-                    const aT = (src >>> 24) & 255;
-                    // Binary texture alpha (palette 0 transparent, else opaque)
+                    const aT = material?.alphaIsCoverage === false ? 255 : (src >>> 24) & 255;
+                    // Preserve filtered texture coverage, including native hair
+                    // and eyelashes, independently of the whole-face opacity.
                     if (aT < 1) {
                         triSkippedAlpha++;
                         continue;
                     }
-                    const R = (((src >> 16) & 255) * shade) | 0,
-                        G = (((src >> 8) & 255) * shade) | 0,
-                        B = ((src & 255) * shade) | 0;
-                    const ai = Math.max(0, Math.min(255, faceAlpha & 255));
+                    const R = (((src >>> 16) & 255) * Math.max(0, Math.min(255, tintR * shade)) / 255) | 0;
+                    const G = (((src >>> 8) & 255) * Math.max(0, Math.min(255, tintG * shade)) / 255) | 0;
+                    const B = ((src & 255) * Math.max(0, Math.min(255, tintB * shade)) / 255) | 0;
+                    const ai = Math.round(Math.max(0, Math.min(255, faceAlpha & 255)) * aT / 255);
                     // ai == 0 means fully transparent face
                     if (ai > 0) {
                         plot(idx, R, G, B, ai);
@@ -1056,6 +1075,13 @@ export class Model2DRenderer {
                     i2v = i1 > 0 ? i1 : i0;
                 }
                 const tex = this.getTexture(faceTexId);
+                let tint = 0xffffff;
+                if (tex.material?.color && model.faceColors) {
+                    const gamma = tex.material.color.paletteGamma;
+                    let palette = this.colorPalettes.get(gamma);
+                    if (!palette) { palette = buildPalette(gamma, 0, 512); this.colorPalettes.set(gamma, palette); }
+                    tint = palette[model.faceColors[f] & 0xffff] ?? 0xffffff;
+                }
                 const poly = [
                     { x: cxv[a], y: cyv[a], z: zc[a], u: u0, v: v0, i: i0 },
                     { x: cxv[b], y: cyv[b], z: zc[b], u: u1, v: v1, i: i1 },
@@ -1132,6 +1158,8 @@ export class Model2DRenderer {
                             tex.size,
                             faceAlpha,
                             priority,
+                            tex.material,
+                            tint,
                         );
                     }
                 } else {

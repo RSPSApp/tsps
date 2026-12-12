@@ -1,3 +1,4 @@
+import { resolveRenderNpcFrameGeometry } from "../anim/npc2";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -323,7 +324,7 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                         const loader = host.dynamicNpcAnimLoader;
                         const faceProfile = resolveLiveNpcFaceProfile(loader, host, map, id);
                         if (dynamicMeta || faceProfile !== undefined) {
-                            const geometry = loader?.getFrameGeometry(
+                            const geometry = resolveRenderNpcFrameGeometry(host, [
                                 npcTypeId,
                                 renderSeqId | 0,
                                 frameId,
@@ -331,7 +332,7 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                                 overlayFrameId | 0,
                                 undefined,
                                 faceProfile,
-                            ) ?? (faceProfile !== undefined ? loader?.getBaseGeometry(npcTypeId, faceProfile) : undefined);
+                            ]);
                             const hasDynamicGraphics =
                                 !!geometry &&
                                 ((geometry.opaqueVertices.length > 0 &&
@@ -467,11 +468,16 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                 continue;
             }
             const { cosmetic, map } = entry;
-            const loader = host.dynamicNpcAnimLoader;
-            const geometry = cosmetic
-                ? loader?.getFrameGeometry(cosmetic.typeId, cosmetic.seqId, cosmetic.frameId, -1, -1, undefined,
-                    resolveNpcFaceProfile(loader, host, map, cosmetic.typeId, Math.floor(cosmetic.x), Math.floor(cosmetic.y), cosmetic.plane))
-                : host.resolveUnbatchedNpcGeometry(entry.ecsId, map);
+            let geometry: DynamicNpcFrameGeometry | undefined;
+            if (cosmetic) {
+                const faceProfile = resolveNpcFaceProfile(host.dynamicNpcAnimLoader, host, map, cosmetic.typeId,
+                    Math.floor(cosmetic.x), Math.floor(cosmetic.y), cosmetic.plane);
+                geometry = resolveRenderNpcFrameGeometry(host, [
+                    cosmetic.typeId, cosmetic.seqId, cosmetic.frameId, -1, -1, undefined, faceProfile,
+                ], true);
+            } else {
+                geometry = host.resolveUnbatchedNpcGeometry(entry.ecsId, map);
+            }
             if (!geometry) continue;
             dynamicNpcs.push({
                 map: entry.map,

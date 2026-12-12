@@ -478,7 +478,7 @@ function lookAtCertificate({ player, itemId }) {
   if (!name) return false;
   const page = S.shared.core.CacheDefinitions.getInterfaceId(CERTIFICATE_PAGES.get(name));
   // The page's own "<name>" line is the holder's.
-  player.getPacketSender().sendString(player.getUsername(), (page << 16) | CERTIFICATE_NAME_LINE).sendInterface(page);
+  player.getPacketSender().sendString(player.getDisplayName(), (page << 16) | CERTIFICATE_NAME_LINE).sendInterface(page);
   return true;
 }
 

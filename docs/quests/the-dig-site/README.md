@@ -37,8 +37,8 @@ signpost (locs 2366-2370) gives the
 [Wiki's line](https://oldschool.runescape.wiki/w/Signpost_(Digsite)) for that plot. Item 7: the
 curator already takes certificates used on him, after the quest too, and swaps the level 3 one for
 a chocolate cake or a fruit blast; a test now covers it. Checked in a headless client (level 1
-page). Talk-to on the curator does not offer the certificates. No recording of either action is in
-the local corpus.
+page). Talk-to on the curator does not offer the certificates. No recording of a certificate Look-at is in
+the local corpus; the signpost lines match recordings 3229 and 3230 (rev 232) and the Wiki.
 
 ## Level 3 soil loot follow-up · 2026-12-08
 

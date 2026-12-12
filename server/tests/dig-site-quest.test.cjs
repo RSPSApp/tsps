@@ -697,6 +697,7 @@ test("level-3 soil work and rewards belong only to the digging player", async (t
 test("Look-at opens each level's certificate page, after the quest too (#7366)", (t) => {
   const I = core.ItemIdentifiers;
   const f = actor(t, 9);
+  f.player.setDisplayName("Shown Name");
   const sender = f.player.getPacketSender();
   const opened = [];
   const named = [];
@@ -708,7 +709,7 @@ test("Look-at opens each level's certificate page, after the quest too (#7366)",
       interfaceId: 149 << 16, clickType: 1, option: "Look-at", handled: false });
   }
   assert.deepEqual(opened, [440, 441, 444], "qip_digsite_cert_lv1..3");
-  assert.deepEqual(named, [440, 441, 444].map((page) => [f.player.getUsername(), page, 5]), "the holder's name line");
+  assert.deepEqual(named, [440, 441, 444].map((page) => ["Shown Name", page, 5]), "the holder's name line");
 });
 
 test("each Dig Site signpost names the certificate its plot needs (#7366)", (t) => {

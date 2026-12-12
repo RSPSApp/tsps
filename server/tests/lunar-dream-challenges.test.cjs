@@ -165,22 +165,42 @@ function diceToTurn(vars) {
 }
 
 test('every right number of the dice brings up Fluke, with another die already clicked', async (t) => {
-  const { p, turn, stand, click, vars, messages } = await enterDream(t, 'lunar-dice-rounds', { 2411: 27 });
+  const { p, turn, stand, click, vars, messages } = await enterDream(t, 'lunar-dice-rounds', { 2411: 16 }); // the sixth die alone, with the first clicked next
   for (let round = 1; round <= 5; round++) {
     const dice = diceToTurn(vars());
     for (const k of dice) {
       const [x, y] = DICE[k];
       stand(x, y + 1);
       click(x, y, 17019 + k, 'Roll');
-      turn(k === dice.at(-1) ? 4 : 8);
+      turn(k === dice.at(-1) ? 1 : 8); // the far die is clicked while the last one still rolls
     }
-    const far = dice.at(-1) === 1 ? 3 : 1;
+    const far = { 5: 0, 1: 3 }[dice.at(-1)] ?? 1;
     click(...DICE[far], 17019 + far, 'Roll');
     turn(8);
     assert.equal(vars()[2410], round);
     assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? p.getDialogueManager().getCurrent()?.text ?? '', FLUKE_LINE, `round ${round}`);
-    if (round < 5) assert.equal(messages.filter((line) => line.startsWith('The next number is')).length, round);
+    if (round === 5) break;
+    assert.equal(messages.filter((line) => line.startsWith('The next number is')).length, round);
+    assert.equal(vars()[2399 + far] ?? 0, 0, 'the other die was not kicked while Fluke talks');
   }
+});
+
+test('a die kicked between the settle and the read of the right sum does not lose the round', async (t) => {
+  const { p, turn, stand, click, vars } = await enterDream(t, 'lunar-dice-quick-kick', { 2411: 27 });
+  const dice = diceToTurn(vars());
+  for (const k of dice) {
+    const [x, y] = DICE[k];
+    stand(x, y + 1);
+    click(x, y, 17019 + k, 'Roll');
+    turn(k === dice.at(-1) ? 3 : 8);
+  }
+  assert.ok(p.getMovementQueue().isMovementBlocked(), 'held until the sum is read');
+  const next = dice.at(-1) === 1 ? 3 : 1;
+  stand(DICE[next][0], DICE[next][1] + 1);
+  click(...DICE[next], 17019 + next, 'Roll');
+  turn(10);
+  assert.equal(vars()[2410], 1);
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false, 'and let go after it');
 });
 
 test('a false puff drops the player back to the start only after the jump has been drawn', async (t) => {
@@ -264,3 +284,35 @@ test('a failed hurdle leaves the player facing the hurdle', async (t) => {
 function core_emit(player, stepId) {
   PluginManager.emitCustomEvent("npc-dialogue:action", { player, stepId, handled: false });
 }
+
+const npcIn = (area, ...ids) => [...core.World.getNpcs()].find((npc) => ids.includes(npc?.getId?.()) && area.contains(npc.getLocation()));
+
+test('the Expert walks up his lane a tile every four ticks, not facing the player', async (t) => {
+  const { area, p, turn } = await enterDream(t, 'lunar-expert');
+  const expert = npcIn(area, 780);
+  expert.setPositionToFace(p.getLocation());
+  const steps = [];
+  let ticks = 0;
+  const plain = expert.teleportInView.bind(expert);
+  t.mock.method(expert, 'teleportInView', (to) => { steps.push([ticks, area.toSource(to).getY()]); return plain(to); });
+  core_emit(p, 'YcUAR4');
+  turn(11);
+  assert.ok(!expert.getPositionToFace?.(), 'his facing is cleared');
+  for (ticks = 11; ticks < 27; ticks++) turn();
+  assert.deepEqual(steps.slice(0, 3).map(([, y]) => y), [5082, 5083, 5084]);
+  assert.deepEqual([steps[1][0] - steps[0][0], steps[2][0] - steps[1][0]], [4, 4]);
+});
+
+test('Me speaks in the fight, and the player answers', async (t) => {
+  const { p, area, turn, messages } = await enterDream(t, 'lunar-me');
+  stages.set(p, STAGES.FIGHT);
+  t.mock.method(Math, 'random', () => 0);
+  p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, false);
+  const said = [];
+  const say = p.forceChat.bind(p);
+  t.mock.method(p, 'forceChat', (line) => { said.push(line); return say(line); });
+  PluginManager.emitCustomEvent('npc-dialogue:choice', { player: p, npcId: 777, option: "Of course. I'm ready." });
+  turn(20);
+  assert.ok(messages.includes('Me : Are you me? Am I you?'));
+  assert.ok(said.includes('Leave me alone... Me...'));
+});

@@ -2344,14 +2344,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     Scenes.controls(player, true, true);
     Scenes.hideTabs(player);
     for (const [ticks, move, look, rates] of TOWN_SHOTS) Scenes.later(player, ticks, () => Scenes.camera(player, move, look, rates));
-    // The trigger stops the player on its edge; behind the first fade they go to the tile the shots are built on.
+    // The trigger stops the player on its edge; behind the first fade they go to the tile live's player stood on.
     Scenes.later(player, 3, () => {
       player.moveTo(TOWN_ENTRY_TILE);
       Scenes.face(player, [2106, 3915]);
     });
-    Scenes.later(player, 5, () => Scenes.face(player, [2101, 3916]));
     Scenes.later(player, 6, () => Scenes.fade(player, false));
-    Scenes.later(player, 45, () => Scenes.face(player, [2105, 3918]));
     Scenes.later(player, 55, () => Scenes.fade(player, true));
     Scenes.later(player, 58, () => sender.sendCameraReset());
     Scenes.later(player, 61, () => Scenes.fade(player, false));

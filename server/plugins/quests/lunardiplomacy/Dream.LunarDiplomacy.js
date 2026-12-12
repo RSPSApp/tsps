@@ -907,7 +907,7 @@ function createLunarDream(api, ctx) {
 
   function diceState(player) {
     const state = session(player);
-    if (!state.dice) state.dice = { values: DICE_VARBITS.map((varbit) => get(player, varbit)), rolling: new Set() };
+    if (!state.dice) state.dice = { values: DICE_VARBITS.map((varbit) => get(player, varbit)), rolling: false };
     return state.dice;
   }
 
@@ -935,8 +935,10 @@ function createLunarDream(api, ctx) {
       return;
     }
     const dice = diceState(player);
-    if (dice.rolling.has(k)) return;
-    dice.rolling.add(k);
+    if (dice.rolling) return;
+    dice.rolling = true;
+    // Live holds the player from the kick until the sum has been read.
+    block(player, true);
     const object = event.object;
     anim(player, ROLL_ANIMATION);
     sound(player, ROLL_SOUND);
@@ -946,22 +948,22 @@ function createLunarDream(api, ctx) {
       sound(player, DIE_SPIN_SOUND);
     });
     later(player, DIE_SETTLE_TICKS, () => {
-      dice.rolling.delete(k);
       dice.values[k] = dice.values[k] === 0 ? DICE_FLIPPED[k] : 0;
       set(player, DICE_VARBITS[k], dice.values[k]);
       if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(DIE_SETTLE));
-      later(player, DICE_CHECK_TICKS, () => checkDice(player));
+      later(player, DICE_CHECK_TICKS, () => {
+        dice.rolling = false;
+        block(player, false);
+        checkDice(player);
+      });
     });
   }
 
   function checkDice(player) {
     const dice = diceState(player);
-    if (won(player, "dice") || dice.rolling.size > 0 || diceTotal(dice.values) !== get(player, VB.diceCurnum)) return;
+    if (won(player, "dice") || diceTotal(dice.values) !== get(player, VB.diceCurnum)) return;
     const rounds = get(player, VB.diceProg) + 1;
     set(player, VB.diceProg, rounds);
-    // Arriving at a die clicked before the sum was read would close Fluke's line as it opens (Ours).
-    player.getMovementQueue().reset();
-    api.core.TaskManager.cancelWalkToTasks(player.getIndex());
     if (rounds >= DICE_ROUNDS) {
       winTune(player);
       session(player).pendingReturn = "dice";

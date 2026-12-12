@@ -1130,6 +1130,54 @@ test("the Catherby rocks grapple needs 35 Strength (Wiki: 32 Agility, 35 Strengt
   assert.ok(!strong.state.messages.some((m) => /Strength level/.test(m)), "35 Strength is enough");
 });
 
+test("Stepping stone (Champions' Guild south) hops as local captures 1002281/1002550: a stone every 2 ticks, 2.5 XP twice", () => {
+  const JUMP = 741; // human_spot_jump
+  const short = createPlayer(3193, 3346, 0, 51);
+  operate(short, 62412, [3193, 3344, 0]);
+  assert.deepEqual(tileOf(short), [3193, 3346, 0], "refused at 51 Agility");
+  assert.equal(short.state.xp, 0);
+
+  for (const [start, tiles] of [
+    [[3193, 3346, 0], [[3193, 3344, 0], [3193, 3342, 0], [3193, 3340, 0], [3193, 3338, 0]]],
+    [[3193, 3338, 0], [[3193, 3340, 0], [3193, 3342, 0], [3193, 3344, 0], [3193, 3346, 0]]],
+  ]) {
+    const player = createPlayer(...start, 52);
+    const moves = [];
+    const setForceMovement = player.setForceMovement;
+    player.setForceMovement = (value) => {
+      if (value) moves.push([value.getSpeed(), value.getReverseSpeed(), value.getAnimation()]);
+      return setForceMovement(value);
+    };
+    const busy = () => player.state.varbitLog.filter(([id]) => id === 12393).map(([, value]) => value);
+    const ticks = timeline(player, 62412, [3193, 3344, 0]);
+    // Capture tick +6 (the first hop) is test tick 0; a hop every 2 ticks, BUSY off 2 ticks after the last.
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.moved), [0, 2, 4, 6], `from ${start}`);
+    assert.deepEqual(ticks.filter((entry) => entry.moved).map((entry) => entry.tile), tiles, `from ${start}: lands on each tile the tick it jumps`);
+    assert.deepEqual(ticks.map((entry) => entry.animations), [[JUMP], [], [JUMP], [], [JUMP], [], [JUMP], [], []], "no reset at the end (none captured)");
+    assert.deepEqual(ticks.map((entry) => entry.sounds).flat(), [2461, 2461, 2461, 2461]);
+    assert.deepEqual(player.state.soundDetails, Array(4).fill([2461, 1, 20]));
+    // Wiki: 2.5 XP twice, 5 a crossing; the capture pays the first with the third hop, the second as BUSY goes off.
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.xp > 0), [4, ticks.length - 1], `from ${start}`);
+    assert.equal(player.state.xp, 5);
+    assert.equal(ticks.length - 1, 8, "BUSY off 2 ticks after the last hop");
+    assert.deepEqual(busy(), [1, 0]);
+    // Exact move cycles 30-45, the jump on the move.
+    assert.deepEqual(moves, Array(4).fill([30, 45, JUMP]));
+  }
+});
+
+test("logging out on the Champions' Guild south stones lands on the far shore with both XP drops", () => {
+  const player = createPlayer(3193, 3346, 0, 52);
+  const object = gameObject(62412, 3193, 3344, 0);
+  hooks.click.get(62412)({ player, object, objectId: 62412, clickType: 1, location: { x: 3193, y: 3344, z: 0 }, handled: false });
+  tick();
+  assert.equal(player.state.xp, 0, "the first XP comes with the third hop");
+  hooks.logout.forEach((handler) => handler({ player }));
+  assert.deepEqual(tileOf(player), [3193, 3338, 0]);
+  assert.equal(player.getAttribute("agility.obstacle"), null);
+  assert.equal(player.state.xp, 5);
+});
+
 test("Rocks (Catherby hilltop) climb both ways at 68 Agility, as local capture 1002301 (rev 243)", () => {
   const random = Math.random;
   Math.random = () => 0.5;

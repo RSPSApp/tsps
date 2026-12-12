@@ -42,6 +42,9 @@
  *                                     stays open until the run ends, which closes it
  *   { merge: { start, end, minX, minZ, maxX, maxZ } }
  *                                     send the legacy merge contract in client cycles
+ *   { xp: n }                         Agility XP part-way through, on top of the obstacle's own at the
+ *                                     end (the Champions' Guild south stones pay on a stone and the shore);
+ *                                     shortcuts only: it skips a course helper's XP drop
  *   { complete: true }                the obstacle counts as done here (XP, messages, the lap);
  *                                     the steps after it still play (a step off the landing)
  *   { run: (ctx) => void }            escape hatch for one-off behaviour
@@ -93,12 +96,13 @@ let Flag;
 let ForceMovement;
 let HitDamage;
 let HitMask;
+let Skill;
 /** The obstacle task class, made in `init` once `api.core` gives it `Task` to extend. */
 let ObstacleTask = null;
 
 function init(api) {
   TaskManager = api.getTaskManager();
-  ({ Location, Animation, Graphic, Direction, Flag, ForceMovement, HitDamage, HitMask } = api.core);
+  ({ Location, Animation, Graphic, Direction, Flag, ForceMovement, HitDamage, HitMask, Skill } = api.core);
   ({ ChatType, Sounds, StatementDialogue, ItemStatementDialogue, NpcDialogue, ActionDialogue, DialogueChainBuilder } = api.core);
   ObstacleTask = createObstacleTask(api.core.Task);
 }
@@ -340,6 +344,8 @@ function createObstacleTask(Task) {
       } else if (step.areaSound != null) {
         const [x, y, z] = step.at;
         Sounds.playAreaSound({ soundId: step.areaSound, x, y, level: z, radius: step.radius ?? 0 });
+      } else if (step.xp != null) {
+        player.getSkillManager().addExperiences(Skill.AGILITY, step.xp);
       } else if (step.complete) {
         this.complete();
       } else if (step.gfx != null) {
@@ -395,6 +401,8 @@ function createObstacleTask(Task) {
       this.walkPath = null;
       while (this.index < this.steps.length) {
         const step = this.steps[this.index++];
+        // XP still to come is paid, as it would be had the crossing played out.
+        if (step.xp != null) this.player.getSkillManager().addExperiences(Skill.AGILITY, step.xp);
         const tile = step.land ?? step.tele ?? (step.walk ? step.walk[step.walk.length - 1] : null);
         if (tile) {
           this.player.setForceMovement(null);

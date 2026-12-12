@@ -7,12 +7,15 @@ const TRAIL_VARP = "ent_totems_transmit_1";
 const TRANSIENT_MASK = (1 << 11) - 1;
 const XP_ACTIONS = "ent_totems_trail_xp_buff_actions";
 const XP_CHARGES = 4;
+const COMPLETE_PAIR = 0b11;
 const XP_PERCENT = 115;
 const EMPTY_SITE_LIMIT = 3;
 const ACTIVATION_MESSAGE = "You feel closer to the ent! It will leave you more offerings during its next totem visit.";
 const FLOWERS = ["ent_totems_trail_part_0", "ent_totems_trail_part_1"];
 const FLOWER_FACES = [0, 2];
 const FLOWER_SHAPE = 10;
+const ACTIVE_FLOWER_SEQUENCE = "nature_ent01_trail01_active_idle";
+const BLOOM_GRAPHIC = "druidicspirit_bloom_spotanim";
 const bonuses = new WeakMap();
 const visibleFlowers = new Map();
 
@@ -33,7 +36,7 @@ function updateEntIndicators(player) {
   if (active.size === 0) bonuses.delete(player);
 }
 
-/** Record a real step over an existing flower. Each player can complete a pair once. */
+/** Record a new step and return the player's updated flower mask. */
 function step(player, pair, part) {
   if (!pair.parts[part]) return;
   const progress = pair.progress ??= new WeakMap();
@@ -43,7 +46,7 @@ function step(player, pair, part) {
   progress.set(player, current);
   // "vale-totems:ent-trail-stepped" { player }: a step onto an ent's flower.
   Shared.api().emitCustomEvent("vale-totems:ent-trail-stepped", { player });
-  if (current !== 3) return;
+  if (current !== COMPLETE_PAIR) return current;
 
   let active = bonuses.get(player);
   if (!active) bonuses.set(player, active = new Map());
@@ -51,6 +54,7 @@ function step(player, pair, part) {
   updateEntIndicators(player);
   player.getPacketSender().sendVarbit(varbit(XP_ACTIONS), XP_CHARGES);
   player.sendMessage(`<col=229628>${ACTIVATION_MESSAGE}</col>`);
+  return current;
 }
 
 /** The buff follows this individual ent, and a decorated totem consumes it. */
@@ -109,7 +113,19 @@ function removePair(pair) {
 
 function stepAt(player, location) {
   const flower = visibleFlowers.get(tileKey(location));
-  if (flower) step(player, flower.pair, flower.part);
+  if (!flower) return;
+  const progress = step(player, flower.pair, flower.part);
+  if (!progress) return;
+
+  const { Animation, CacheDefinitions, Graphic } = Shared.core();
+  const sender = player.getPacketSender();
+  const sequence = CacheDefinitions.getSeqId(ACTIVE_FLOWER_SEQUENCE);
+  if (sequence != null) sender.sendObjectAnimation(flower.pair.parts[flower.part], new Animation(sequence));
+
+  // Rev 237 recording 1100 sends the active sequence on each step and the bloom on completion.
+  if (progress !== COMPLETE_PAIR) return;
+  const bloom = CacheDefinitions.getSpotanimId(BLOOM_GRAPHIC);
+  if (bloom != null) sender.sendGraphic(new Graphic(bloom), location);
 }
 
 function registerTrailArea() {

@@ -8,8 +8,9 @@ the ordinary NPC text request.
 ## Bestiary companion
 
 After installation, the `Bestiary` server plugin appears under `@ Ghost Plugins @`.
-Open it with the **Back to Bestiary** button on a monster examine page or use the Bestiary entry in
-the native Commands window, `Ctrl+/`. `::bestiary` and `::bestiary goblin` are also available.
+Type `::bestiary` in chat to open it, or `::bestiary goblin` to start with a search.
+It is also available in the Commands window (`Ctrl+/`). When Bestiary is enabled on
+the server, Monster Examine shows **Back to Bestiary**, **Find**, and **Clear pins**.
 The native window fills the available modal space in Fixed and Resizable mode.
 Its responsive grid scrolls continuously, with native inline name/ID search and
 Find/Examine controls. Titles use `Name (Level-XYZ)` with the native green level
@@ -218,10 +219,13 @@ The Monster Examine package includes `Access.MonsterExamine.js`,
 shared `server/plugins/interface/widgetGroup.js` helper. The client build exports
 the Monster Examine layout directly for browser-host/WebRTC clients.
 
-The client's **Monster Examine** plugin is enabled for new profiles. To return to
-text examines, turn it off in the client plugin sidebar. The client saves that
-preference and applies it on the next examine. Re-enabling requests contextual
-examine support again. Close any open examine window through the usual close button.
+The client's **Monster Examine** companion starts off for new profiles. After the
+world owner installs Monster Examine through the Hub, enable the companion in the
+client plugin sidebar to use the examine window. It checks for server support on
+login or when enabled. Stock worlds and worlds with only Bestiary keep native NPC
+text examines. The client saves the preference, and turning the companion off
+restores text on the next examine. Close any open examine window through the usual
+close button.
 
 To disable the server plugin for the whole world, merge
 `"plugins": { "MonsterExamine": false }` into
@@ -284,11 +288,11 @@ server work, drop-state mutation or new public player-data endpoint.
 ## Generic integration
 
 - `NetworkBuilder.ts` accepts the existing authenticated plugin-message envelope on
-  `entity-examine`. It acknowledges capability probes, validates live NPC context,
-  emits `world:npc-examine` and sends typed examine text when no plugin handles the
-  event. The client uses this channel for examines after it receives the capability
-  reply for its session. `MenuAction.ts` sends native examines by default. Both paths use
-  the transformed-type resolver on `OsrsClient`.
+  `entity-examine`. It confirms capability when an examine listener is registered,
+  validates live NPC context, emits `world:npc-examine` and sends typed examine text
+  when no plugin handles the event. The client uses this channel for examines after
+  it receives the capability reply for its session. `MenuAction.ts` sends native
+  examines by default. Both paths use the transformed-type resolver on `OsrsClient`.
 - `AccuracyFormulasDpsCalc.ts` adds an optional preview flag. Normal combat keeps its existing
   default behavior; preview avoids hit-time events rather than triggering equipment procs.
   This class was already exposed through `api.core`; no new core exports were required.

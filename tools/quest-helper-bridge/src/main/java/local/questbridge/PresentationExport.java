@@ -301,6 +301,98 @@ final class PresentationExport {
    * DetailedOwnerStep startUpStep register their current step on the event bus, so each of
    * these receives events (and highlights its dialog choices) at the same time.
    */
+  /**
+   * What the started steps' makeWidgetOverlayHint highlight in interfaces, as rules the client
+   * applies to its live widgets each frame (QuestHelperWidgetOverlay draws every frame):
+   * <ul>
+   *   <li>"widget": a WidgetHighlight (QuestStep.widgetsToHighlight) of a ConditionalStep, or of a
+   *       DetailedQuestStep that shows its requirements;
+   *   <li>"spell": a SpellWidgetHighlight, the spellbook spell with that name;
+   *   <li>"step": WidgetStep's widgets, skipped while hidden;
+   *   <li>"button": PuzzleStep's highlighted buttons, drawn while they exist;
+   *   <li>"emote": EmoteStep's and NpcEmoteStep's emote, by sprite;
+   *   <li>"quest": QuestSyncStep's quest in the quest list, while in view.
+   * </ul>
+   * A quest's own step class that draws its widget hints itself stays on the recorded overlays.
+   */
+  static JsonArray widgetHighlights(List<QuestStep> steps) {
+    JsonArray out = new JsonArray();
+    for (QuestStep step : steps) {
+      if (step instanceof DetailedOwnerStep || drawsItsOwnWidgetHints(step)) continue;
+      if (step instanceof ConditionalStep
+          || (step instanceof DetailedQuestStep d && !d.hideRequirements))
+        for (var h : step.getWidgetsToHighlight()) out.add(widgetHighlight(h));
+      if (step instanceof com.questhelper.steps.WidgetStep)
+        for (var w : (Collection<?>) BridgeEngine.field(step, "widgetDetails"))
+          out.add(details("step", (com.questhelper.steps.widget.WidgetDetails) w));
+      if (step instanceof com.questhelper.steps.PuzzleStep)
+        for (var w : (Collection<?>) BridgeEngine.field(step, "highlightedButtons"))
+          if (w != null) out.add(details("button", (com.questhelper.steps.widget.WidgetDetails) w));
+      if (step instanceof com.questhelper.steps.EmoteStep
+          || step instanceof com.questhelper.steps.NpcEmoteStep) {
+        var emote = (com.questhelper.steps.emote.QuestEmote) BridgeEngine.field(step, "emote");
+        JsonObject r = rule("emote", net.runelite.api.gameval.InterfaceID.Emote.CONTENTS);
+        r.addProperty("window", net.runelite.api.gameval.InterfaceID.Emote.UNIVERSE);
+        r.addProperty("spriteId", emote.getSpriteId());
+        out.add(r);
+      }
+      if (step instanceof com.questhelper.steps.QuestSyncStep) {
+        var quest = (QuestHelperQuest) BridgeEngine.field(step, "quest");
+        JsonObject r = rule("quest", com.questhelper.tools.QuestWidgets.QUEST_CONTAINER.getPackedId());
+        r.addProperty("list", com.questhelper.tools.QuestWidgets.QUESTLIST_CONTAINER.getPackedId());
+        r.addProperty("name", quest.getName());
+        out.add(r);
+      }
+    }
+    return out;
+  }
+
+  /** Whether a quest's own step class overrides makeWidgetOverlayHint (the recorded overlays draw it). */
+  static boolean drawsItsOwnWidgetHints(QuestStep step) {
+    try {
+      return step.getClass()
+          .getMethod("makeWidgetOverlayHint", java.awt.Graphics2D.class, com.questhelper.QuestHelperPlugin.class)
+          .getDeclaringClass()
+          .getName()
+          .startsWith("com.questhelper.helpers.quests.");
+    } catch (NoSuchMethodException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  static JsonObject widgetHighlight(com.questhelper.steps.widget.AbstractWidgetHighlight h) {
+    if (h instanceof com.questhelper.steps.widget.SpellWidgetHighlight) {
+      JsonObject r = rule("spell", net.runelite.api.gameval.InterfaceID.MAGIC_SPELLBOOK << 16 | 3);
+      r.addProperty("name", (String) BridgeEngine.field(h, "spellName"));
+      return r;
+    }
+    if (!(h instanceof com.questhelper.steps.widget.WidgetHighlight w))
+      throw BridgeFailure.unsupported(h.getClass().getName() + ".highlightChoices");
+    JsonObject r = rule("widget", (Integer) BridgeEngine.field(w, "interfaceID"));
+    int childChild = (Integer) BridgeEngine.field(w, "childChildId");
+    if (childChild != -1) r.addProperty("child", childChild);
+    if ((Boolean) BridgeEngine.field(w, "checkChildren")) r.addProperty("children", true);
+    if (w.getItemIdRequirement() != null) r.addProperty("itemId", w.getItemIdRequirement());
+    if (w.getModelIdRequirement() != null) r.addProperty("modelId", w.getModelIdRequirement());
+    if (w.getRequiredText() != null) r.addProperty("text", w.getRequiredText());
+    Object name = BridgeEngine.field(w, "nameToCheckFor");
+    if (name != null) r.addProperty("name", (String) name);
+    return r;
+  }
+
+  static JsonObject details(String kind, com.questhelper.steps.widget.WidgetDetails w) {
+    JsonObject r = rule(kind, w.groupID << 16 | w.childID);
+    if (w.childChildID != -1) r.addProperty("child", w.childChildID);
+    return r;
+  }
+
+  static JsonObject rule(String kind, int id) {
+    JsonObject r = new JsonObject();
+    r.addProperty("kind", kind);
+    r.addProperty("id", id);
+    return r;
+  }
+
   static List<QuestStep> currentSteps(QuestStep root) {
     List<QuestStep> steps = new ArrayList<>();
     Set<QuestStep> seen = Collections.newSetFromMap(new IdentityHashMap<>());

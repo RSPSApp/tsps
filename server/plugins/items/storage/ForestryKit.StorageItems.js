@@ -107,6 +107,13 @@ function isOpen(player) {
   return player.getInterfaceId?.() === MAIN;
 }
 
+function bankLeaves(player) {
+  Storage.emptyToBank(player, family, {
+    bulk: true,
+    filter: (id) => storableIds().has(id) && /\bleaves$/i.test(Storage.itemName(id)),
+  });
+}
+
 function sendContents(player) {
   player.getPacketSender().sendInventory(INVENTORY, storableIds().size, Storage.contents(player, family));
 }
@@ -267,4 +274,4 @@ module.exports = (api) => {
   api.onCustomEvent("destroy-item:destroyed", destroyed);
 };
 
-Object.assign(module.exports, { NAME, MESSAGE, storableIds, family });
+Object.assign(module.exports, { NAME, MESSAGE, storableIds, family, bankLeaves });

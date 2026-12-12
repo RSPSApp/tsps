@@ -1665,6 +1665,7 @@ function attach(api) {
     api.onGroundItemPickup(Guild.seedBoxPickup);
     api.onGroundItemPickup(Guild.pickup);
     api.onCustomEvent(core.Bank.INVENTORY_OP_EVENT, Guild.bankStorageOp);
+    api.onCustomEvent("bank:empty-containers", Guild.bankEmptyContainers);
     api.onSpellOnObject(spellOnObject);
     api.onButtonClick(Spells.farmingButton);
     api.onInterfaceActionClick(Tools.click);

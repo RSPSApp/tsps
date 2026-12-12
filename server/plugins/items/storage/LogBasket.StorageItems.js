@@ -6,6 +6,7 @@
  * sturdy harness (Wiki: Forestry basket), each keeping its contents.
  */
 const Storage = require("./Common.StorageItems");
+const ForestryKit = require("./ForestryKit.StorageItems");
 
 const BASKET = ["Log basket", "Open log basket"];
 const FORESTRY = ["Forestry basket", "Open forestry basket"];
@@ -60,7 +61,16 @@ const family = {
     if (Storage.total(player, family) >= CAPACITY) player.sendMessage(MESSAGE.FULL);
   },
   bankEmpty: emptyToBank,
+  bankBulk: emptyFromBankButton,
 };
+
+function emptyFromBankButton(player, containers) {
+  // Decide before moving anything: leaves are only eligible when the basket already has no logs.
+  if (Storage.total(player, family) > 0) Storage.emptyToBank(player, family, { bulk: true });
+  else if (containers.some((item) => FORESTRY.includes(Storage.nameOf(item)))) {
+    ForestryKit.bankLeaves(player);
+  }
+}
 
 function fill({ player }) {
   if (Storage.total(player, family) >= CAPACITY) {

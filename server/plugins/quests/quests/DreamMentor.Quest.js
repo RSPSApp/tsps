@@ -197,6 +197,9 @@ module.exports = function registerDreamMentorQuest(api) {
   const ONEIROMANCER_TILE = { x: 2149, y: 3867 };
   const BRAZIER_TILE = { x: 2074, y: 3911 };
   const JACK_BANK_TILE = { x: 2099, y: 3919 };
+  /** Jack's own booth in the Lunar Isle bank; the Sirsal Bankers serve the two west of it. */
+  const JACK_BOOTH = { id: 16700, x: 2099, y: 3920 }; // lunar_moonclan_bankbooth
+  const JACK_BOOTH_EMPTY = "There doesn't seem to be anyone working at this booth.";
 
   const RANDOM_CONVO_ACTIONS = new Set(["u0G8_8", "FGAqZp", "m-cazF", "o18slu"]);
 
@@ -717,6 +720,23 @@ module.exports = function registerDreamMentorQuest(api) {
       if (npc?.getId?.() === JACK_NPC_ID && npc.getOwner?.() === player) return npc;
     }
     return null;
+  }
+
+  /** Nobody stands behind Jack's booth until the quest brings him there (rsprox, a Lunar Diplomacy run: the line below). */
+  function jackBoothClosed(player, object) {
+    const location = object?.getLocation?.();
+    return object?.getId?.() === JACK_BOOTH.id && location?.getX() === JACK_BOOTH.x && location?.getY() === JACK_BOOTH.y
+      && !quest.isComplete(player) && stageOf(player) < STAGE_ARMOUR;
+  }
+
+  function answerBoothClosed(request) {
+    if (request.player && jackBoothClosed(request.player, request.object)) request.closed = true;
+  }
+
+  function useJackBooth(event) {
+    if (!jackBoothClosed(event.player, event.object)) return false;
+    event.player.sendMessage(JACK_BOOTH_EMPTY);
+    return true;
   }
 
   function ensureJack(player) {
@@ -1350,6 +1370,8 @@ module.exports = function registerDreamMentorQuest(api) {
   api.onNpcInteraction("Cyrisus", { "Talk-to": talkCyrisus });
   api.onNpcInteraction("Oneiromancer", { "Talk-to": talkOneiromancer });
   api.onNpcInteraction("'Bird's-Eye' Jack", { "Talk-to": talkJack });
+  api.onCustomEvent("bank:booth-closed", answerBoothClosed);
+  api.onObjectInteraction("Bank booth", { Bank: useJackBooth, Use: useJackBooth, Collect: useJackBooth });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);

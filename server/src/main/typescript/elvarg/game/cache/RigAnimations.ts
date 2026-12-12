@@ -14,7 +14,7 @@ export type RigAnimationRow = {
 const KEY = "customRigAnimations";
 const CHANNEL_TYPES = [0, 1, 2, 3, 5, 7];
 let registry = new Map<number, { source: string; row: RigAnimationRow }>();
-let packets = animationPackets(KEY, [] as RigAnimationRow[]);
+let packets: ReturnType<typeof animationPackets<typeof KEY, RigAnimationRow>> = [];
 
 function integer(value: number, min: number, max: number): boolean {
     return Number.isInteger(value) && value >= min && value <= max;
@@ -59,7 +59,7 @@ export function registerRigAnimations(
         if (next.has(row.id) || hasSequence(row.id)) throw new Error(`Rig animation ${row.id} already has a sequence`);
         next.set(row.id, { source, row: structuredClone(row) });
     }
-    const nextPackets = animationPackets(KEY, [...next.values()].map(entry => entry.row));
+    const nextPackets = next.size ? animationPackets(KEY, [...next.values()].map(entry => entry.row)) : [];
     registry = next;
     packets = nextPackets;
 }

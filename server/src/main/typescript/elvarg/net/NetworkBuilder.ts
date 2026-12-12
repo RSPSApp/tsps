@@ -41,6 +41,8 @@ import {
   MOBILE_CLIENT_ATTRIBUTE,
   NATIVE_CLIENT_ATTRIBUTE,
   HANDSHAKE_CAPABILITY_NATIVE_CLIENT,
+  HANDSHAKE_CAPABILITY_RIG_ANIMATIONS,
+  RIG_ANIMATIONS_CLIENT_ATTRIBUTE,
   XPDROPS_ENABLED_ATTRIBUTE,
   dataOrbsHidden,
   encodeDefaultAnimations,
@@ -1786,6 +1788,7 @@ export class ClientConnection {
     // saved from a desktop session; resolveGameframeRoot reads it at boot.
     if (clientType === 1) player.setAttribute(MOBILE_CLIENT_ATTRIBUTE, true);
     if (capabilities & HANDSHAKE_CAPABILITY_NATIVE_CLIENT) player.setAttribute(NATIVE_CLIENT_ATTRIBUTE, true);
+    if (capabilities & HANDSHAKE_CAPABILITY_RIG_ANIMATIONS) player.setAttribute(RIG_ANIMATIONS_CLIENT_ATTRIBUTE, true);
     if (pending.save) pending.save.applyToPlayer(player);
     else PlayerSave.applyAttributeDefaults(player);
     if (isConfiguredDeveloperUsername(player.getUsername())) player.setRights(PlayerRights.DEVELOPER);
@@ -2027,6 +2030,7 @@ export class ClientConnection {
         look[Appearance.LEGS],
         look[Appearance.FEET],
       ].map((value) => value ?? -1),
+      // The login packet seeds the local player's equipment. Actor sync sends display overrides.
       equip: player.getAppearanceEquipmentIds(false),
       equipQty: equipment.map((item) => item?.getAmount?.() ?? 0),
       headIcons: {

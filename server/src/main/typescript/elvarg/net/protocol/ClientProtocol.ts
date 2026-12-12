@@ -1048,7 +1048,7 @@ export function decodeClientPacket(frame: Buffer): ClientMessage {
       }
       // Trailing client mode byte: 1 = mobile, 0 = desktop (absent on old clients).
       const clientType = reader.remaining > 0 ? reader.byte() : 0;
-      // Trailing capability bits (HANDSHAKE_CAPABILITY_*), sent only by the official-client gateway.
+      // Older clients can omit the trailing handshake capability bits.
       const capabilities = reader.remaining > 0 ? reader.byte() : 0;
       return { type: "handshake", name, clientType, capabilities };
     }
@@ -2740,6 +2740,8 @@ export const MOBILE_CLIENT_ATTRIBUTE = "mobile-client";
 // browser wire leaves out. Transient, set from HANDSHAKE_CAPABILITY_NATIVE_CLIENT.
 export const NATIVE_CLIENT_ATTRIBUTE = "native-client";
 export const HANDSHAKE_CAPABILITY_NATIVE_CLIENT = 0x1;
+export const RIG_ANIMATIONS_CLIENT_ATTRIBUTE = "client-rig-animations";
+export const HANDSHAKE_CAPABILITY_RIG_ANIMATIONS = 0x2;
 export const XPDROPS_ENABLED_ATTRIBUTE = "xp-drops:enabled";
 // Mobile clients boot the Stock mobile toplevel (toplevel_osm); the client maps
 // the standard 161 mounts onto it via cache enum 1745.

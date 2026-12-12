@@ -8,7 +8,7 @@ Server.installProductionPathResolver();
 
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
-const { encodeContentData } = require("../dist/net/protocol/ClientProtocol");
+const { encodeContentData, RIG_ANIMATIONS_CLIENT_ATTRIBUTE } = require("../dist/net/protocol/ClientProtocol");
 const ItemDefinitionLoader = require("../plugins/items/ItemDefinitionLoader.plugin");
 
 const id = 51000;
@@ -139,11 +139,16 @@ test("rig poses keep a separate login dataset and share sequence IDs with other 
     }],
   }];
   let login;
-  ItemDefinitionLoader.register({ log() {}, registerContentEndpoint() {}, onPlayerLogin(fn) { login = fn; } });
+  ItemDefinitionLoader.register({
+    core: { RIG_ANIMATIONS_CLIENT_ATTRIBUTE },
+    log() {}, registerContentEndpoint() {}, onPlayerLogin(fn) { login = fn; },
+  });
   const sampled = sampledRows(23);
-  const readLogin = () => {
+  const readLogin = (supportsRig = true) => {
     const sent = new Map();
-    const player = { getPacketSender: () => ({ sendContentData(packetSource, datasets) {
+    const player = {
+      getAttribute: key => key === RIG_ANIMATIONS_CLIENT_ATTRIBUTE && supportsRig,
+      getPacketSender: () => ({ sendContentData(packetSource, datasets) {
       encodeContentData(packetSource, datasets);
       for (const dataset of datasets) {
         if (dataset.key !== key && dataset.key !== rigKey) continue;
@@ -155,6 +160,7 @@ test("rig poses keep a separate login dataset and share sequence IDs with other 
     return sent;
   };
   try {
+    assert.equal(readLogin().has(rigKey), false, "even compatible clients skip an empty registry");
     CacheDefinitions.registerSampledAnimations(sampled, source);
     assert.throws(() => CacheDefinitions.registerRigAnimations([row], source), /already/);
     CacheDefinitions.registerSampledAnimations([], source);
@@ -172,6 +178,7 @@ test("rig poses keep a separate login dataset and share sequence IDs with other 
     assert.equal(CacheDefinitions.getSeq(id).frameStep, 1);
     assert.equal(CacheDefinitions.getSeq(id).priority, 5);
     assert.deepEqual(readLogin().get(rigKey), [row, foreign]);
+    assert.equal(readLogin(false).has(rigKey), false, "stock clients never receive rig data");
 
     CacheDefinitions.registerRigAnimations([], source);
     CacheDefinitions.registerSampledAnimations(sampled, source);

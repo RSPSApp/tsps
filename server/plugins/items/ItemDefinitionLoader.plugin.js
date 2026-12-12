@@ -504,13 +504,15 @@ function customModelsResource(_query, segments) {
   return segments.length ? models.find((model) => String(model.id) === segments[0]) : models;
 }
 
-function sendCustomItems({ player }) {
+function sendCustomItems(rigAnimationsClientAttribute, { player }) {
   const sender = player.getPacketSender();
   for (const datasets of CacheDefinitions.getSampledAnimationPackets()) {
     sender.sendContentData("server", datasets);
   }
-  for (const datasets of CacheDefinitions.getRigAnimationPackets()) {
-    sender.sendContentData("server", datasets);
+  if (rigAnimationsClientAttribute && player.getAttribute(rigAnimationsClientAttribute) === true) {
+    for (const datasets of CacheDefinitions.getRigAnimationPackets()) {
+      sender.sendContentData("server", datasets);
+    }
   }
   sender.sendContentData("server", [{ key: "customModels", rows: [] }]);
   for (const model of CacheDefinitions.getCustomModels()) {
@@ -544,7 +546,7 @@ module.exports = {
     api.registerContentEndpoint("custom-items", customItemsResource);
     api.registerContentEndpoint("custom-models", customModelsResource);
     api.registerContentEndpoint("item-alchemy", itemAlchemyResource);
-    api.onPlayerLogin(sendCustomItems);
+    api.onPlayerLogin(sendCustomItems.bind(null, api.core?.RIG_ANIMATIONS_CLIENT_ATTRIBUTE));
     api.onServerStartup?.(warnMissingSpecials); // Absent in tests that load items with a minimal api.
   },
 };

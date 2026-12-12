@@ -52,7 +52,13 @@ module.exports = {
 Use `api.core.CacheDefinitions.registerRigAnimations(rows, source)` to register a plugin's
 rig sequence rows for login delivery. Each call replaces that source's rows. Pass an empty
 array to remove them. Rig animation ids share the namespace used by cache, archived, and
-other custom sequences.
+other custom sequences. The host sends rig rows only to clients that set handshake
+capability `0x02` and only when rows are registered. Plugins can check support through
+`player.getAttribute(api.core.RIG_ANIMATIONS_CLIENT_ATTRIBUTE)`.
+
+The handshake supplies the local player's worn equipment to initialize their client.
+Player sync sends the displayed equipment in the first appearance copy and the underlying
+worn equipment in the second copy, so compatible clients can render both.
 
 ## Shape: `register` is attach-only
 

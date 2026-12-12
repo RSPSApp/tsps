@@ -19,7 +19,7 @@ type SpriteMarker = {
     fallbackPoints: Point[];
     fallbackFill: Rgba;
 };
-type Frame = { shapes: Shape[]; texts: Text[]; sprites?: SpriteMarker[]; signature: string };
+type Frame = { shapes: Shape[]; texts: Text[]; sprites?: SpriteMarker[]; pulsePhase?: number; signature: string };
 type Rect = { x: number; y: number; w: number; h: number };
 
 /** All 6 upstream Shortest Path v1.23.1 `TileStyle` values. */
@@ -35,6 +35,85 @@ export const TRACER_WINDOW_TILES = 60;
 export const SPRITE_STRIDE = 10;
 /** Upstream `PathTileOverlay.SPRITE_ITEM_ID`: item sprite drawn in SPRITE_MARKERS mode. */
 export const SPRITE_ITEM_ID = GAUNTLET_ESCAPE_CRYSTAL;
+/** Upstream `PathTileOverlay.drawTeleportPulse`: full pulse cycle period in milliseconds. */
+export const TELEPORT_PULSE_PERIOD_MS = 1400;
+/** Upstream `PathTileOverlay.drawTeleportPulse`: number of staggered concentric rings. */
+export const TELEPORT_PULSE_RINGS = 2;
+/** Upstream `PathTileOverlay.drawTeleportPulse`: starting alpha (0..255) at phase 0. */
+export const TELEPORT_PULSE_MAX_ALPHA = 170;
+/** Upstream `PathTileOverlay.drawTeleportPulse`: stroke width in pixels (`new BasicStroke(2.2f)`). */
+export const TELEPORT_PULSE_STROKE_WIDTH = 2.2;
+
+export type TeleportPulseRing = {
+    points: Point[];
+    scale: number;
+    alpha: number;
+    phase: number;
+    stroke: Rgba;
+    width: number;
+};
+
+/**
+ * Upstream `PathTileOverlay.drawTeleportPulseOnce`: finds the origin tile of the first
+ * path edge whose transport has `type.isTeleport === true`.
+ */
+export function findFirstTeleportOrigin(
+    path: readonly { packed: number; transport: number }[],
+    transports: readonly { type?: { isTeleport?: boolean } }[],
+): number | undefined {
+    for (let i = 0; i < path.length - 1; i++) {
+        const transportIndex = path[i + 1].transport;
+        if (transportIndex >= 0 && transports[transportIndex]?.type?.isTeleport) {
+            return path[i].packed;
+        }
+    }
+    return undefined;
+}
+
+/**
+ * Upstream `PathTileOverlay.drawTeleportPulse`: computes the two staggered expanding
+ * diamond rings scaled around the projected tile quad's bounding-box center.
+ */
+export function computeTeleportPulseRings(
+    poly: readonly Point[],
+    nowMs: number,
+    baseArgb: number,
+): TeleportPulseRing[] {
+    if (poly.length === 0) return [];
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const [x, y] of poly) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+    }
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const [red, green, blue] = argbToRgba(baseArgb >>> 0);
+    const t = Math.max(0, nowMs);
+    const rings: TeleportPulseRing[] = [];
+    for (let r = 0; r < TELEPORT_PULSE_RINGS; r++) {
+        const phase = (((t + (r * TELEPORT_PULSE_PERIOD_MS) / TELEPORT_PULSE_RINGS) % TELEPORT_PULSE_PERIOD_MS)
+            + TELEPORT_PULSE_PERIOD_MS) % TELEPORT_PULSE_PERIOD_MS / TELEPORT_PULSE_PERIOD_MS;
+        const scale = 1.0 + phase * 2.6;
+        const alphaByte = Math.round(TELEPORT_PULSE_MAX_ALPHA * (1.0 - phase));
+        if (alphaByte <= 0) continue;
+        const alpha = alphaByte / 255;
+        const points: Point[] = poly.map(([vx, vy]) => [
+            cx + (vx - cx) * scale,
+            cy + (vy - cy) * scale,
+        ]);
+        rings.push({
+            points,
+            scale,
+            alpha,
+            phase,
+            stroke: [red, green, blue, alpha],
+            width: TELEPORT_PULSE_STROKE_WIDTH,
+        });
+    }
+    return rings;
+}
 
 /** An ARGB colour with its alpha halved, as PathTileOverlay draws path tiles. */
 function halfAlpha(argb: number): number {
@@ -209,6 +288,7 @@ function signatureOf(frame: Frame): string {
         frame.shapes.map((s) => [s.points.map(([x, y]) => [Math.round(x), Math.round(y)]), s.fill, s.stroke, s.width]),
         frame.texts.map((t) => [t.text, Math.round(t.x), Math.round(t.y), t.color, t.lift ?? 0]),
         sprites.length > 0 ? sprites.map((sp) => [Math.round(sp.x), Math.round(sp.y), sp.itemId, sp.scale]) : undefined,
+        frame.pulsePhase,
     ]);
 }
 
@@ -504,6 +584,32 @@ export class PathTileOverlay extends FrameOverlay {
                     pushCounter(i, project(tile.x + 0.5, tile.y + 0.5));
                 }
                 pushTransportInfo(i, tiles);
+            }
+        }
+
+        // Upstream drawTeleportPulseOnce: pulsing diamond rings on the origin tile of the first teleport edge.
+        if (plugin.setting("showTeleportPulse") && plugin.isDone() && !plugin.isPathUnreachable()) {
+            const teleportOrigin = findFirstTeleportOrigin(path, plugin.transports);
+            if (teleportOrigin !== undefined) {
+                const nowMs = this.now();
+                const pulseArgb = Number(plugin.setting("colourTeleportPulse") ?? 0xffffaa00) >>> 0;
+                let drewPulse = false;
+                for (const tile of sceneTiles(teleportOrigin)) {
+                    const poly = tilePoly(tile.x, tile.y);
+                    if (!poly) continue;
+                    for (const ring of computeTeleportPulseRings(poly, nowMs, pulseArgb)) {
+                        frame.shapes.push({
+                            points: ring.points,
+                            stroke: ring.stroke,
+                            width: ring.width,
+                            closed: true,
+                        });
+                        drewPulse = true;
+                    }
+                }
+                if (drewPulse) {
+                    frame.pulsePhase = Math.floor(Math.max(0, nowMs)) % TELEPORT_PULSE_PERIOD_MS;
+                }
             }
         }
 

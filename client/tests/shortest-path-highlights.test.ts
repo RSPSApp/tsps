@@ -1,10 +1,12 @@
 import { strict as assert } from "node:assert";
+import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import {
     createEmptyTemplateChunks,
     packTemplateChunk,
     rotateChunkX,
     rotateChunkY,
 } from "../common/instance/InstanceTypes";
+import { ClientState } from "../game/ClientState";
 import {
     isInInstance,
     toInstanceWorldPoints,
@@ -13,13 +15,11 @@ import {
     type InstanceClientLike,
 } from "../game/plugins/shortestpath/InstanceWorldPoint";
 import {
-    BANK_GROUP,
-    BANK_ITEMS_CHILD,
-    computePulseAlpha,
     EQUIPMENT_GROUP,
-    findNextTeleportTransport,
+    findCurrentEdgeTransport,
     INVENTORY_GROUP,
     INVENTORY_ITEMS_CHILD,
+    scanFairyRings,
     SPELL_WIDGET_IDS,
     SPELLBOOK_GROUP,
     TeleportHighlightOverlay,
@@ -28,6 +28,7 @@ import {
     type HighlightWidgetNode,
 } from "../game/plugins/shortestpath/overlay/TeleportHighlightOverlay";
 import type { PathStep } from "../game/plugins/shortestpath/pathfinder/NodeGraph";
+import { ShortestPathPlugin } from "../game/plugins/shortestpath/ShortestPathPlugin";
 import type { Transport } from "../game/plugins/shortestpath/transport/Transport";
 import { TransportItems } from "../game/plugins/shortestpath/transport/TransportItems";
 import { TransportType, type TransportTypeDef } from "../game/plugins/shortestpath/transport/TransportType";
@@ -231,66 +232,87 @@ function testInstanceWorldPoint(): void {
     assert.deepEqual(toRealWorldPoint(emptyInstClient, outOfSceneTile), outOfSceneTile);
 }
 
-// ------------------------------------------------------------------ 2. findNextTeleportTransport tests
+// ------------------------------------------------------------------ 2. Current-edge & fairy-ring scan tests
 
-function testFindNextTeleportTransport(): void {
-    const agilityShortcut = makeTransport(TransportType.AGILITY_SHORTCUT, {
-        displayInfo: "Climb-over Crumbling wall",
+function testCurrentEdgeAndFairyRingScan(): void {
+    const boat = makeTransport(TransportType.BOAT, {
+        displayInfo: "Pay-fare Captain",
     });
     const ringOfDueling = makeTransport(TransportType.TELEPORTATION_ITEM, {
         itemIds: [2552, 2554, 2556],
         displayInfo: "Ring of dueling (Ferox Enclave)",
     });
-    const varrockSpell = makeTransport(TransportType.TELEPORTATION_SPELL, {
-        itemIds: [563],
-        displayInfo: "Varrock Teleport",
+    const fairyRing = makeTransport(TransportType.FAIRY_RING, {
+        itemIds: [772, 9084], // Dramen staff, Lunar staff
+        displayInfo: "DKR",
     });
-    const transports = [agilityShortcut, ringOfDueling, varrockSpell];
+    const transports = [boat, ringOfDueling, fairyRing];
 
     // Walk-only path -> null
     const walkPath: PathStep[] = [
         { packed: p(3200, 3200, 0), transport: -1 },
         { packed: p(3201, 3200, 0), transport: -1 },
-        { packed: p(3202, 3200, 0), transport: -1 },
     ];
-    assert.equal(findNextTeleportTransport(walkPath, transports, p(3200, 3200, 0)), null);
-    assert.equal(findNextTeleportTransport([], transports, p(3200, 3200, 0)), null);
+    assert.equal(findCurrentEdgeTransport(walkPath, transports, p(3200, 3200, 0)), null);
+    assert.equal(findCurrentEdgeTransport([], transports, p(3200, 3200, 0)), null);
 
-    // Mixed path: walk -> agility shortcut -> walk -> ring of dueling -> walk -> varrock spell
+    // [walk, boat transport, teleport item, walk, fairy ring]
     const mixedPath: PathStep[] = [
         { packed: p(3200, 3200, 0), transport: -1 },
-        { packed: p(3202, 3200, 0), transport: 0 }, // agility shortcut (not a teleport)
-        { packed: p(3203, 3200, 0), transport: -1 },
+        { packed: p(3032, 3217, 0), transport: 0 }, // boat
         { packed: p(3151, 3635, 0), transport: 1 }, // ring of dueling
         { packed: p(3152, 3635, 0), transport: -1 },
-        { packed: p(3213, 3428, 0), transport: 2 }, // varrock spell
+        { packed: p(3129, 3496, 0), transport: 2 }, // fairy ring
     ];
 
-    // At start: skips agility shortcut, returns ring of dueling
-    assert.equal(findNextTeleportTransport(mixedPath, transports, p(3200, 3200, 0)), ringOfDueling);
+    // At step 0: current edge is boat (does NOT skip ahead to ring of dueling!)
+    assert.equal(findCurrentEdgeTransport(mixedPath, transports, p(3200, 3200, 0)), boat);
 
-    // Slightly off-path (3 tiles away from start): still finds ring of dueling
-    assert.equal(findNextTeleportTransport(mixedPath, transports, p(3200, 3203, 0)), ringOfDueling);
+    // Slightly off-path (3 tiles from step 0): still matches step 0 -> boat
+    assert.equal(findCurrentEdgeTransport(mixedPath, transports, p(3200, 3203, 0)), boat);
 
-    // Just before ring of dueling: returns ring of dueling
-    assert.equal(findNextTeleportTransport(mixedPath, transports, p(3203, 3200, 0)), ringOfDueling);
+    // Right before ring of dueling (step 1): current edge is ring of dueling
+    assert.equal(findCurrentEdgeTransport(mixedPath, transports, p(3032, 3217, 0)), ringOfDueling);
 
-    // Already landed at ring of dueling destination (index 3): ignores passed teleport, returns varrock spell
-    assert.equal(findNextTeleportTransport(mixedPath, transports, p(3151, 3635, 0)), varrockSpell);
+    // At step 2 (walk next): current edge has no transport -> null
+    assert.equal(findCurrentEdgeTransport(mixedPath, transports, p(3151, 3635, 0)), null);
 
-    // Already landed at varrock spell destination (final step): returns null
-    assert.equal(findNextTeleportTransport(mixedPath, transports, p(3213, 3428, 0)), null);
+    // Final step: no next edge -> null
+    assert.equal(findCurrentEdgeTransport(mixedPath, transports, p(3129, 3496, 0)), null);
 
-    // Far off-path (100 tiles away): returns null
-    assert.equal(findNextTeleportTransport(mixedPath, transports, p(3500, 3500, 0)), null);
+    // Far off-path: null
+    assert.equal(findCurrentEdgeTransport(mixedPath, transports, p(3500, 3500, 0)), null);
+
+    // Fairy ring scan finds staff IDs while fairy ring is ahead, empty once passed
+    assert.deepEqual([...scanFairyRings(mixedPath, transports, 0)], [772, 9084]);
+    assert.deepEqual([...scanFairyRings(mixedPath, transports, 3)], [772, 9084]);
+    assert.deepEqual([...scanFairyRings(mixedPath, transports, 4)], []);
 }
 
 // ------------------------------------------------------------------ 3. TeleportHighlightOverlay tests
 
 function testTeleportHighlightOverlay(): void {
+    const boat = makeTransport(TransportType.BOAT, {
+        displayInfo: "Boat to Entrana",
+    });
     const gamesNecklace = makeTransport(TransportType.TELEPORTATION_ITEM, {
         itemIds: [3853, 3855, 3857],
         displayInfo: "Games necklace (Burthorpe)",
+    });
+    const teleportBoxType: TransportTypeDef = {
+        ...TransportType.TELEPORTATION_ITEM,
+        name: "TELEPORTATION_BOX",
+    };
+    const royalSeedPodBox = makeTransport(teleportBoxType, {
+        itemIds: [19564],
+        displayInfo: "Royal seed pod",
+    });
+    const fairyRingWithStaff = makeTransport(TransportType.FAIRY_RING, {
+        itemIds: [772, 9084], // Dramen / Lunar staff
+        displayInfo: "BJR",
+    });
+    const fairyRingNoStaff = makeTransport(TransportType.FAIRY_RING, {
+        displayInfo: "DKR",
     });
     const varrockSpell = makeTransport(TransportType.TELEPORTATION_SPELL, {
         itemIds: [563],
@@ -302,84 +324,82 @@ function testTeleportHighlightOverlay(): void {
     const customNamedSpell = makeTransport(TransportType.TELEPORTATION_SPELL, {
         displayInfo: "Custom Test Teleport",
     });
-    const transports = [gamesNecklace, varrockSpell, spellbookSwap, customNamedSpell];
+    const transports = [
+        boat,               // 0
+        gamesNecklace,      // 1
+        royalSeedPodBox,    // 2
+        fairyRingWithStaff, // 3
+        fairyRingNoStaff,   // 4
+        varrockSpell,       // 5
+        spellbookSwap,      // 6
+        customNamedSpell,   // 7
+    ];
 
-    let nowMs = 0;
     let options: HighlightOptions = {
         enabled: true,
         color: 0xff00ffff,
-        pulse: true,
-        pulsePeriodMs: 1200,
     };
-    let path: PathStep[] = [
-        { packed: p(3200, 3200, 0), transport: -1 },
-        { packed: p(2898, 3553, 0), transport: 0 }, // games necklace
-    ];
+    let path: PathStep[] = [];
     let playerPacked = p(3200, 3200, 0);
+    let equippedItemIds: Set<number> | undefined = undefined;
 
     const invContainerUid = (INVENTORY_GROUP << 16) | INVENTORY_ITEMS_CHILD;
-    const bankContainerUid = (BANK_GROUP << 16) | BANK_ITEMS_CHILD;
     const varrockUid = SPELL_WIDGET_IDS.get("Varrock Teleport")!;
     const swapUid = SPELL_WIDGET_IDS.get("Spellbook Swap")!;
 
-    let widgetManager = makeWidgetManager({
-        byUid: {
-            [invContainerUid]: {
-                uid: invContainerUid,
-                children: [
-                    { itemId: 995, _absX: 560, _absY: 210, _absWidth: 36, _absHeight: 32 }, // coins (non-match)
-                    { itemId: 3855, _absX: 600, _absY: 210, _absWidth: 36, _absHeight: 32 }, // games necklace(7) MATCH
-                    { itemId: 3853, hidden: true, _absX: 640, _absY: 210, _absWidth: 36, _absHeight: 32 }, // hidden (skip)
-                ],
-            },
-            [bankContainerUid]: {
-                uid: bankContainerUid,
-                _absX: 50,
-                _absY: 80,
-                _absWidth: 400,
-                _absHeight: 200,
-                children: [
-                    { itemId: 3857, _absX: 70, _absY: 100, _absWidth: 36, _absHeight: 32 }, // visible bank MATCH
-                    { itemId: 3857, _absX: 70, _absY: 400, _absWidth: 36, _absHeight: 32 }, // scrolled out of clip (skip)
-                    { itemId: 563, _absX: 110, _absY: 100, _absWidth: 36, _absHeight: 32 }, // law rune
-                ],
-            },
-            [varrockUid]: {
-                uid: varrockUid,
-                _absX: 580,
-                _absY: 260,
-                _absWidth: 24,
-                _absHeight: 24,
-            },
-            [swapUid]: {
-                uid: swapUid,
-                _absX: 610,
-                _absY: 310,
-                _absWidth: 24,
-                _absHeight: 24,
-            },
+    let equipWidgets: HighlightWidgetNode[] = [
+        {
+            uid: (EQUIPMENT_GROUP << 16) | 17,
+            children: [
+                { itemId: 3853, _absX: 620, _absY: 250, _absWidth: 36, _absHeight: 32 }, // worn games necklace
+            ],
         },
-        byGroup: {
-            [EQUIPMENT_GROUP]: [
-                {
-                    uid: (EQUIPMENT_GROUP << 16) | 17,
+    ];
+
+    const makeMgr = () =>
+        makeWidgetManager({
+            byUid: {
+                [invContainerUid]: {
+                    uid: invContainerUid,
                     children: [
-                        { itemId: 3853, _absX: 620, _absY: 250, _absWidth: 36, _absHeight: 32 }, // worn games necklace MATCH
+                        { itemId: 995, _absX: 560, _absY: 210, _absWidth: 36, _absHeight: 32 }, // coins
+                        { itemId: 3855, _absX: 600, _absY: 210, _absWidth: 36, _absHeight: 32 }, // games necklace(7)
+                        { itemId: 3853, hidden: true, _absX: 640, _absY: 210, _absWidth: 36, _absHeight: 32 }, // hidden
+                        { itemId: 19564, _absX: 680, _absY: 210, _absWidth: 36, _absHeight: 32 }, // royal seed pod
+                        { itemId: 772, _absX: 560, _absY: 246, _absWidth: 36, _absHeight: 32 }, // dramen staff
                     ],
                 },
-            ],
-            [SPELLBOOK_GROUP]: [
-                {
-                    uid: (SPELLBOOK_GROUP << 16) | 99,
-                    opBase: "<col=00ff00>Custom Test Teleport</col>",
-                    _absX: 650,
-                    _absY: 340,
+                [varrockUid]: {
+                    uid: varrockUid,
+                    _absX: 580,
+                    _absY: 260,
                     _absWidth: 24,
                     _absHeight: 24,
                 },
-            ],
-        },
-    });
+                [swapUid]: {
+                    uid: swapUid,
+                    _absX: 610,
+                    _absY: 310,
+                    _absWidth: 24,
+                    _absHeight: 24,
+                },
+            },
+            byGroup: {
+                [EQUIPMENT_GROUP]: equipWidgets,
+                [SPELLBOOK_GROUP]: [
+                    {
+                        uid: (SPELLBOOK_GROUP << 16) | 99,
+                        opBase: "<col=00ff00>Custom Test Teleport</col>",
+                        _absX: 650,
+                        _absY: 340,
+                        _absWidth: 24,
+                        _absHeight: 24,
+                    },
+                ],
+            },
+        });
+
+    let widgetManager = makeMgr();
 
     const overlay = new TeleportHighlightOverlay({
         getClient: () => ({ widgetManager }),
@@ -387,92 +407,121 @@ function testTeleportHighlightOverlay(): void {
         getTransports: () => transports,
         getPlayerPacked: () => playerPacked,
         getOptions: () => options,
-        now: () => nowMs,
+        getEquippedItemIds: () => equippedItemIds ?? new Set<number>(),
     });
 
-    // A. Inventory + Equipment + Bank highlight for item teleport, with pulse animation
-    nowMs = 300; // sin(pi/2) = 1 -> peak alpha = 1.0
-    const peakSig = overlay.signature();
-    assert.notEqual(peakSig, "");
-    const peakDraw = makeMockDrawContext();
-    const peakRects = overlay.draw(peakDraw.context);
-    assert.deepEqual(peakRects, [
-        { x: 600, y: 210, w: 36, h: 32 }, // inventory slot
-        { x: 620, y: 250, w: 36, h: 32 }, // equipment slot
-        { x: 70, y: 100, w: 36, h: 32 }, // visible bank slot (scrolled-out slot skipped)
-    ]);
-    const peakStroke = peakDraw.calls.find((c) => c.kind === "polyline");
-    assert.ok(peakStroke && peakStroke.kind === "polyline");
-    assert.ok(Math.abs(peakStroke.color[3] - 1.0) < 1e-6, `expected peak alpha 1.0, got ${peakStroke.color[3]}`);
-
-    // Advance half a period to trough: sin(3*pi/2) = -1 -> alpha = 0.35
-    nowMs = 900;
-    const troughSig = overlay.signature();
-    assert.notEqual(troughSig, peakSig, "pulse should update signature over time");
-    const troughDraw = makeMockDrawContext();
-    overlay.draw(troughDraw.context);
-    const troughStroke = troughDraw.calls.find((c) => c.kind === "polyline");
-    assert.ok(troughStroke && troughStroke.kind === "polyline");
-    assert.ok(
-        Math.abs(troughStroke.color[3] - 0.35) < 1e-6,
-        `expected trough alpha 0.35, got ${troughStroke.color[3]}`,
-    );
-    assert.ok(troughStroke.color[3] < peakStroke.color[3], "alpha must oscillate");
-
-    // Pulse disabled -> constant alpha across time
-    options = { ...options, pulse: false };
-    assert.equal(computePulseAlpha(900, 1, false), 1);
-    const staticDraw = makeMockDrawContext();
-    overlay.draw(staticDraw.context);
-    const staticStroke = staticDraw.calls.find((c) => c.kind === "polyline");
-    assert.ok(staticStroke && staticStroke.kind === "polyline");
-    assert.equal(staticStroke.color[3], 1);
-
-    // B. Spellbook highlight by exact SPELL_WIDGET_IDS (Varrock Teleport) + rune in bank
-    options = { enabled: true, color: 0xff00ff00, pulse: true, pulsePeriodMs: 1200 };
+    // A. [walk, boat transport, teleport item] with player at step 0 -> NO teleport highlight
     path = [
         { packed: p(3200, 3200, 0), transport: -1 },
-        { packed: p(3213, 3428, 0), transport: 1 }, // Varrock Teleport
+        { packed: p(3032, 3217, 0), transport: 0 }, // boat
+        { packed: p(2898, 3553, 0), transport: 1 }, // games necklace
     ];
-    nowMs = 300;
-    options = { enabled: true, color: 0xffff0000, bankColor: 0xff00ffff, pulse: false };
-    const spellDraw = makeMockDrawContext();
-    const spellRects = overlay.draw(spellDraw.context);
-    assert.deepEqual(spellRects, [
-        { x: 580, y: 260, w: 24, h: 24 }, // Varrock Teleport widget
-        { x: 110, y: 100, w: 36, h: 32 }, // Law rune in open bank
-    ]);
-    // Spell uses `color` (red), bank rune uses `bankColor` (cyan)
-    const rectCalls = spellDraw.calls.filter((c) => c.kind === "rect");
-    assert.equal(rectCalls[0].color[0], 1, "spell highlight uses primary red channel");
-    assert.equal(rectCalls[0].color[2], 0, "spell highlight has 0 blue channel");
-    assert.equal(rectCalls[1].color[0], 0, "bank highlight uses bankColor 0 red channel");
-    assert.equal(rectCalls[1].color[1], 1, "bank highlight uses bankColor green channel");
-    assert.equal(rectCalls[1].color[2], 1, "bank highlight uses bankColor blue channel");
+    playerPacked = p(3200, 3200, 0);
+    assert.deepEqual(overlay.resolveTargets(), [], "must not highlight teleport behind a boat");
+    assert.equal(overlay.signature(), "");
+    const boatDraw = makeMockDrawContext();
+    assert.deepEqual(overlay.draw(boatDraw.context), []);
+    assert.equal(boatDraw.calls.length, 0);
 
-    // C. Spellbook Swap ("Spellbook Swap (Arceuus)" -> maps to Spellbook Swap widget)
+    // B. Player right before the teleport item step (step 1) -> highlights inventory + equipment in static cyan
+    playerPacked = p(3032, 3217, 0);
+    const sig1 = overlay.signature();
+    assert.notEqual(sig1, "");
+    assert.equal(overlay.signature(), sig1, "signature is static (no pulse)");
+    const itemDraw = makeMockDrawContext();
+    const itemRects = overlay.draw(itemDraw.context);
+    assert.deepEqual(itemRects, [
+        { x: 600, y: 210, w: 36, h: 32 }, // inventory games necklace
+        { x: 620, y: 250, w: 36, h: 32 }, // equipment games necklace
+    ]);
+    const itemFill = itemDraw.calls.find((c) => c.kind === "rect");
+    const itemStroke = itemDraw.calls.find((c) => c.kind === "polyline");
+    assert.ok(itemFill && itemFill.kind === "rect");
+    assert.ok(itemStroke && itemStroke.kind === "polyline");
+    assert.deepEqual(itemStroke.color, [0, 1, 1, 1], "static cyan stroke");
+    assert.deepEqual(itemFill.color, [0, 1, 1, 0.25], "static cyan subtle fill");
+
+    // C. TELEPORTATION_BOX transport on current edge -> highlights its item
     path = [
         { packed: p(3200, 3200, 0), transport: -1 },
-        { packed: p(3213, 3428, 0), transport: 2 },
+        { packed: p(2465, 3495, 0), transport: 2 }, // TELEPORTATION_BOX
+    ];
+    playerPacked = p(3200, 3200, 0);
+    assert.deepEqual(overlay.resolveTargets(), [
+        { x: 680, y: 210, w: 36, h: 32 }, // royal seed pod in inventory
+    ]);
+
+    // D. Fairy ring ahead on path: Dramen staff in inventory (not worn) -> highlighted in inventory
+    path = [
+        { packed: p(3200, 3200, 0), transport: -1 },
+        { packed: p(3201, 3200, 0), transport: -1 },
+        { packed: p(2650, 4730, 0), transport: 3 }, // fairy ring with Dramen/Lunar staff req
+    ];
+    playerPacked = p(3200, 3200, 0);
+    assert.deepEqual(overlay.resolveTargets(), [
+        { x: 560, y: 246, w: 36, h: 32 }, // Dramen staff in inventory
+    ]);
+
+    // D2. When Dramen staff IS worn in equipment group 387 -> NOT highlighted in inventory or equipment
+    equipWidgets = [
+        {
+            uid: (EQUIPMENT_GROUP << 16) | 18,
+            children: [
+                { itemId: 772, _absX: 600, _absY: 280, _absWidth: 36, _absHeight: 32 }, // worn Dramen staff
+            ],
+        },
+    ];
+    widgetManager = makeMgr();
+    assert.deepEqual(overlay.resolveTargets(), [], "worn Dramen staff suppresses inventory highlight");
+
+    // D3. When equipment tab has no staff widget, but getEquippedItemIds reports 772 -> NOT highlighted
+    equipWidgets = [];
+    widgetManager = makeMgr();
+    equippedItemIds = new Set([772]);
+    assert.deepEqual(overlay.resolveTargets(), [], "getEquippedItemIds suppresses fairy ring staff highlight");
+    equippedItemIds = undefined;
+
+    // D4. Staff-free fairy ring (e.g. Lumbridge Elite / POH) -> no highlight
+    path = [
+        { packed: p(3200, 3200, 0), transport: -1 },
+        { packed: p(3129, 3496, 0), transport: 4 },
+    ];
+    assert.deepEqual(overlay.resolveTargets(), []);
+
+    // E. Spellbook highlight on current edge: Varrock Teleport
+    path = [
+        { packed: p(3200, 3200, 0), transport: -1 },
+        { packed: p(3213, 3428, 0), transport: 5 }, // Varrock Teleport
+    ];
+    playerPacked = p(3200, 3200, 0);
+    const spellDraw = makeMockDrawContext();
+    assert.deepEqual(overlay.draw(spellDraw.context), [
+        { x: 580, y: 260, w: 24, h: 24 },
+    ]);
+
+    // E2. Spellbook Swap ("Spellbook Swap (Arceuus)" -> maps to Spellbook Swap widget)
+    path = [
+        { packed: p(3200, 3200, 0), transport: -1 },
+        { packed: p(3213, 3428, 0), transport: 6 },
     ];
     assert.deepEqual(overlay.resolveTargets(), [{ x: 610, y: 310, w: 24, h: 24 }]);
 
-    // D. Spellbook fallback matching by opBase tag-stripped name
+    // E3. Spellbook fallback matching by opBase tag-stripped name
     path = [
         { packed: p(3200, 3200, 0), transport: -1 },
-        { packed: p(3213, 3428, 0), transport: 3 },
+        { packed: p(3213, 3428, 0), transport: 7 },
     ];
     assert.deepEqual(overlay.resolveTargets(), [{ x: 650, y: 340, w: 24, h: 24 }]);
 
-    // E. Disabled -> draws nothing and signature is empty
-    options = { enabled: false, color: 0xff00ff00, pulse: true };
+    // F. Disabled -> draws nothing and signature is empty
+    options = { enabled: false, color: 0xff00ffff };
     assert.equal(overlay.signature(), "");
     const disabledDraw = makeMockDrawContext();
     assert.deepEqual(overlay.draw(disabledDraw.context), []);
     assert.equal(disabledDraw.calls.length, 0);
 
-    // F. Walk-only path (no upcoming teleport) -> draws nothing and signature is empty
-    options = { enabled: true, color: 0xff00ff00, pulse: true };
+    // G. Walk-only path -> draws nothing and signature is empty
+    options = { enabled: true, color: 0xff00ffff };
     path = [
         { packed: p(3200, 3200, 0), transport: -1 },
         { packed: p(3201, 3200, 0), transport: -1 },
@@ -483,7 +532,104 @@ function testTeleportHighlightOverlay(): void {
     assert.equal(walkDraw.calls.length, 0);
 }
 
-testInstanceWorldPoint();
-testFindNextTeleportTransport();
-testTeleportHighlightOverlay();
-console.log("PASS: shortest-path-highlights.test.ts");
+// ------------------------------------------------------------------ 4. Plugin-level colour test
+
+async function testPluginWidgetHighlightColor(): Promise<void> {
+    ClientState.baseX = 3168;
+    ClientState.baseY = 3168;
+    ClientState.inInstance = false;
+    ClientState.instanceTemplateChunks = null;
+
+    const invContainerUid = (INVENTORY_GROUP << 16) | INVENTORY_ITEMS_CHILD;
+    const widgetManager = makeWidgetManager({
+        byUid: {
+            [invContainerUid]: {
+                uid: invContainerUid,
+                children: [
+                    { itemId: 3855, _absX: 600, _absY: 210, _absWidth: 36, _absHeight: 32 },
+                ],
+            },
+        },
+    });
+    const client: any = {
+        gameState: 30,
+        controlledPlayerServerId: 1,
+        playerEcs: {
+            getIndexForServerId: () => 0,
+            getX: () => 3200 * 128 + 64,
+            getY: () => 3200 * 128 + 64,
+            getLevel: () => 0,
+        },
+        widgetManager: {
+            ...widgetManager,
+            interfaceClosedListeners: new Set(),
+        },
+        varManager: {
+            varpChangeListeners: new Set(),
+            getVarbit: () => 0,
+        },
+        bankInventory: {
+            subscribe: () => () => {},
+        },
+    };
+
+    const configManager = new ConfigManager();
+    const plugin = new ShortestPathPlugin(client, {
+        configManager,
+        readText: async () => "",
+        backend: {
+            ready: Promise.resolve(),
+            search: () => () => {},
+            dispose: () => {},
+        },
+    });
+    await plugin.start();
+
+    const gamesNecklace = makeTransport(TransportType.TELEPORTATION_ITEM, {
+        itemIds: [3855],
+        displayInfo: "Games necklace (Burthorpe)",
+    });
+    plugin.transports = [gamesNecklace];
+    plugin.activeSearch = {
+        start: p(3200, 3200, 0),
+        targets: [p(2898, 3553, 0)],
+        path: [
+            { packed: p(3200, 3200, 0), transport: -1 },
+            { packed: p(2898, 3553, 0), transport: 0 },
+        ],
+        result: null,
+        cancel: () => {},
+    };
+
+    const highlightOverlay = plugin
+        .widgetOverlays()
+        .find((o): o is TeleportHighlightOverlay => o instanceof TeleportHighlightOverlay);
+    assert.ok(highlightOverlay, "ShortestPathPlugin should register TeleportHighlightOverlay");
+
+    const drawCtx = makeMockDrawContext();
+    const drawn = highlightOverlay.draw(drawCtx.context);
+    assert.deepEqual(drawn, [{ x: 600, y: 210, w: 36, h: 32 }]);
+
+    const stroke = drawCtx.calls.find((c) => c.kind === "polyline");
+    assert.ok(stroke && stroke.kind === "polyline", "expected polyline outline draw call");
+    assert.deepEqual(
+        stroke.color,
+        [0, 1, 1, 1],
+        `expected colourBankPickupHighlight cyan [0,1,1,1] (not red colourPath), got [${stroke.color.join(",")}]`,
+    );
+
+    await plugin.stop();
+}
+
+async function main(): Promise<void> {
+    testInstanceWorldPoint();
+    testCurrentEdgeAndFairyRingScan();
+    testTeleportHighlightOverlay();
+    await testPluginWidgetHighlightColor();
+    console.log("PASS: shortest-path-highlights.test.ts");
+}
+
+main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+});

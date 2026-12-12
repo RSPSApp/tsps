@@ -192,23 +192,26 @@ export class ShortestPathPlugin extends Plugin {
                 getPath: () => this.activeSearch?.path ?? [],
                 getTransports: () => this.transports,
                 getPlayerPacked: () => this.playerLocation(),
+                getEquippedItemIds: () => {
+                    const ids = new Set<number>();
+                    const slots = (this.osrsClient as any)?.equipment?.getSlots?.() ?? [];
+                    for (const slot of slots) {
+                        if (slot && typeof slot.itemId === "number" && slot.itemId >= 0) ids.add(slot.itemId);
+                    }
+                    return ids;
+                },
                 getRecalculateDistance: () => {
                     const raw = Number(this.setting("recalculateDistance"));
                     return Number.isFinite(raw) ? raw : 10;
                 },
                 getOptions: () => {
                     const highlightInventory = !!this.setting("highlightInventoryItems");
-                    const highlightBank = !!this.setting("highlightBankPickupItems");
                     const highlightSpellbook = !!this.setting("highlightSpellbookSpells");
-                    const pulse = !!this.setting("showTeleportPulse");
                     return {
-                        enabled: highlightInventory || highlightBank || highlightSpellbook,
-                        color: (pulse ? Number(this.setting("colourTeleportPulse")) : Number(this.setting("colourPath"))) >>> 0,
-                        bankColor: Number(this.setting("colourBankPickupHighlight")) >>> 0,
-                        pulse,
+                        enabled: highlightInventory || highlightSpellbook,
+                        color: Number(this.setting("colourBankPickupHighlight")) >>> 0,
                         highlightInventory,
                         highlightEquipment: highlightInventory,
-                        highlightBank,
                         highlightSpellbook,
                     };
                 },

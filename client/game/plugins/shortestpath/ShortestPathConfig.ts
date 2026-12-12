@@ -47,7 +47,8 @@ export type TileStyle = (typeof TILE_STYLE)[keyof typeof TILE_STYLE];
 /**
  * Shortest Path 1.23.1's config (group "shortestpath"): ShortestPathConfig's display, colour and
  * debug items, and the routing settings upstream keeps in its sidebar panel (settings/ConfigKey,
- * config-items.tsv), with the same keys, names, descriptions and defaults. Colours are ARGB.
+ * config-items.tsv), with the same keys, descriptions and defaults (with `useTeleportationItems`
+ * labelled "Teleportation Items Mode" to disambiguate it from `teleportationItemsEnabled`). Colours are ARGB.
  */
 export const ShortestPathConfig = ConfigGroup(
     CONFIG_GROUP,

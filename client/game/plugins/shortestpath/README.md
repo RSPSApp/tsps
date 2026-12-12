@@ -77,7 +77,7 @@ Lumbridge to Varrock route is identical on both.
 | The pathfinding thread | a Web Worker (`ShortestPathWorker.ts`) that runs the search in slices and posts the partial path, as upstream's render thread polls it |
 | `Transport`, `TransportType` (with v1.23.1's `TELEPORTATION_TABLET`), `TsvParser` and its field parsers, `ResourceLoader.transports`, `ItemVariations` | `transport/`, `resources.ts` |
 | `Requirements` (types, teleport item mode, respawn, unlocks, skills, quests, varbits, varps), `TransportEligibility`, `TransportItems` (OR groups, staffs, offhands, currency threshold) | `requirement/`, `transport/TransportItems.ts` |
-| `PathTileOverlay` (all 6 styles: Tiles, Lines, Arrow line, Turn markers, Tracer, Sprite markers; transport hints, tile counter, unreachable text, transport and collision map debug views), `PathMinimapOverlay` (with off-minimap directional arrow), `PathMapOverlay` (with `marker.png` target marker and arrow path), `InventoryHighlightOverlay` / `BankItemHighlightOverlay` / `SpellbookHighlightOverlay` (with teleport pulse) | `ShortestPathOverlays.ts`, `overlay/TeleportHighlightOverlay.ts` |
+| `PathTileOverlay` (all 6 styles: Tiles, Lines, Arrow line, Turn markers, Tracer, Sprite markers; teleport origin tile pulse, transport hints, tile counter, unreachable text, transport and collision map debug views), `PathMinimapOverlay` (with off-minimap directional arrow), `PathMapOverlay` (with `marker.png` target marker and arrow path), `InventoryHighlightOverlay` / `SpellbookHighlightOverlay` (current-edge teleport items, fairy ring staff scan, and spellbook spells) | `ShortestPathOverlays.ts`, `overlay/TeleportHighlightOverlay.ts` |
 | `MenuVerbs`, `PluginMessageHandler` (`path`, `clear`, instance real-tile conversion), `PathScheduler` / `RefreshCoordinator` (restart, set start, off-route recalculation and its animation/busy wait, finish distance, item re-plans at item panels, spellbook restarts) | `ShortestPathPlugin.ts`, `InstanceWorldPoint.ts` |
 | `ShortestPathConfig`, and the routing settings upstream shows in its sidebar panel (`ConfigKey`, `config-items.tsv`, `useTeleportationTablets`, `teleportationItemsEnabled`, `Inventory (all) and Bank (perm)`) | `ShortestPathConfig.ts`, same group, keys, names and defaults |
 | `RespawnService`, `RespawnPoint`, `respawn-signals.tsv` (the Respawn Point setting, followed from the spawn varbits and the NPCs' confirmation lines, kept per account) | `requirement/RespawnService.ts`, the plugin's `respawnTick` |
@@ -92,11 +92,12 @@ the guard or sacrificed to the Inferno.
 
 ## Not ported
 
-- **The A\* backend, sailing, bank pickup routing and target item requirements.** Upstream's A\* is
+- **The A\* backend, sailing, bank pickup routing (and `BankItemHighlightOverlay`), and target item requirements.** Upstream's A\* is
   opt-in and matches the default backend on legality, so the default is the one ported. Sailing
   routes need the boat state from the Sailing skill. Bank detours (and the `requirements` of a
   plugin-message target, which only add them) are a separate search layer; "Inventory and Bank"
-  teleport modes still count banked items, without routing via a bank.
+  teleport modes still count banked items, without routing via a bank. `BankItemHighlightOverlay`
+  only highlights bank-detour pickups, so it waits for bank routing.
 - **The sidebar panel, `query`, `getTarget`, `transports` messages, the debug panel, the hotkey.** The routing settings are in the plugin's
   config panel instead. Nothing here uses the other messages yet.
 - **POH, jewellery boxes and seasonal (Leagues) transports.** The offline world has no player house

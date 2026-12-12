@@ -8,15 +8,11 @@ import { distanceBetween, UNDEFINED } from "../WorldPointUtil";
 export const INVENTORY_GROUP = 149;
 export const INVENTORY_ITEMS_CHILD = 0;
 export const EQUIPMENT_GROUP = 387;
-export const BANK_GROUP = 12;
-export const BANK_ITEMS_CHILD = 13;
 export const SPELLBOOK_GROUP = 218;
 
 /** Extra grace tiles past recalculateDistance before dropping player-to-path matching. */
 const REPLANNING_MARGIN_TILES = 5;
 const INT_MAX = 2147483647;
-const DEFAULT_PULSE_PERIOD_MS = 1200;
-const MIN_PULSE_FACTOR = 0.35;
 const SPELLBOOK_SWAP_PREFIX = "Spellbook Swap (";
 const SPELLBOOK_SWAP_NAME = "Spellbook Swap";
 
@@ -82,36 +78,31 @@ export const SPELL_WIDGET_IDS: ReadonlyMap<string, number> = new Map<string, num
     ["Barrows Teleport", 14287017],
 ]);
 
+/** Item-based teleport types highlighted on the current edge (matches upstream `InventoryHighlightOverlay`). */
 const ITEM_TELEPORT_TYPE_NAMES = new Set<string>([
     TransportType.TELEPORTATION_ITEM.name,
     TransportType.TELEPORTATION_TABLET.name,
+    "TELEPORTATION_BOX",
     TransportType.QUETZAL_WHISTLE.name,
 ]);
 
+/** Spellbook teleport types highlighted on the current edge (matches upstream `SpellbookHighlightOverlay`). */
 const SPELL_TELEPORT_TYPE_NAMES = new Set<string>([
     TransportType.TELEPORTATION_SPELL.name,
     TransportType.TELEPORTATION_SPELL_HOME.name,
 ]);
 
 export type Rect = { x: number; y: number; w: number; h: number };
-type HighlightTarget = { rect: Rect; bank: boolean };
 
 export type HighlightOptions = {
     /** Master toggle; when false, no highlights are drawn. */
     readonly enabled: boolean;
     /** Highlight colour as 0xAARRGGBB (or 0xRRGGBB, treated as full alpha). */
     readonly color: number;
-    /** Optional bank highlight colour (0xAARRGGBB); defaults to `color` when omitted. */
-    readonly bankColor?: number;
-    /** When true, smoothly pulses the highlight alpha over time. */
-    readonly pulse: boolean;
     /** Optional per-surface toggles (all default to true). */
     readonly highlightInventory?: boolean;
     readonly highlightEquipment?: boolean;
-    readonly highlightBank?: boolean;
     readonly highlightSpellbook?: boolean;
-    /** Pulse cycle duration in milliseconds (default 1200). */
-    readonly pulsePeriodMs?: number;
 };
 
 /** Minimal widget node shape read from `WidgetManager` (compatible with `WidgetNode` & test mocks). */
@@ -133,7 +124,7 @@ export type HighlightWidgetNode = {
     readonly children?: readonly (HighlightWidgetNode | null | undefined)[] | null;
 };
 
-/** Minimal `WidgetManager` surface needed to find inventory, equipment, bank and spell widgets. */
+/** Minimal `WidgetManager` surface needed to find inventory, equipment and spell widgets. */
 export type HighlightWidgetManager = {
     findWidget?(groupId: number, fileId: number): HighlightWidgetNode | undefined;
     getWidgetByUid?(uid: number): HighlightWidgetNode | undefined;
@@ -150,8 +141,8 @@ export type TeleportHighlightSource = {
     getOptions(): HighlightOptions;
     /** Recalculation distance in tiles used for nearest-step fallback (default 10). */
     getRecalculateDistance?(): number;
-    /** Clock in ms for pulse animation (default `performance.now()`). */
-    now?(): number;
+    /** Optional set of currently worn item IDs (used to skip fairy-ring staff highlights when already equipped). */
+    getEquippedItemIds?(): ReadonlySet<number>;
 };
 
 export function isItemTeleportTransport(transport: Transport): boolean {
@@ -199,13 +190,11 @@ export function playerPathIndex(
 }
 
 /**
- * Finds the first upcoming highlightable teleport transport (item, tablet, quetzal whistle,
- * or spell) after the player's current position on `path`.
- *
- * Steps at or before the player's current index are treated as already passed and ignored.
- * Returns `null` for empty/walk-only paths or when the player is not near the path.
+ * Returns the transport on the player's current edge (`path[pathIndex] -> path[pathIndex + 1]`),
+ * matching upstream `annotator.transportsForEdge(path.get(pathIndex), path.get(pathIndex + 1))`.
+ * Does NOT scan ahead past walks or non-teleport transports.
  */
-export function findNextTeleportTransport(
+export function findCurrentEdgeTransport(
     path: readonly PathStep[] | null | undefined,
     transports: readonly Transport[] | null | undefined,
     playerPacked: number,
@@ -218,15 +207,36 @@ export function findNextTeleportTransport(
     if (index < 0 || index + 1 >= path.length) {
         return null;
     }
-    for (let i = index + 1; i < path.length; i++) {
+    const transportIndex = path[index + 1].transport;
+    if (transportIndex < 0 || transportIndex >= transports.length) {
+        return null;
+    }
+    return transports[transportIndex] ?? null;
+}
+
+/**
+ * Matches upstream `InventoryHighlightOverlay.scanFairyRings`: scans ahead from `pathIndex + 1`
+ * for any `FAIRY_RING` transport and returns the union of item requirement IDs (Dramen/Lunar
+ * staff) those rings carry. Staff-free rings (e.g. POH or Lumbridge Elite) contribute nothing.
+ */
+export function scanFairyRings(
+    path: readonly PathStep[] | null | undefined,
+    transports: readonly Transport[] | null | undefined,
+    pathIndex: number,
+): Set<number> {
+    const ids = new Set<number>();
+    if (!path || !transports || pathIndex < 0) return ids;
+    for (let i = pathIndex + 1; i < path.length; i++) {
         const transportIndex = path[i].transport;
         if (transportIndex < 0 || transportIndex >= transports.length) continue;
         const transport = transports[transportIndex];
-        if (transport && isHighlightableTeleport(transport)) {
-            return transport;
+        if (transport && transport.type.name === TransportType.FAIRY_RING.name) {
+            for (const id of collectTransportItemIds(transport)) {
+                ids.add(id);
+            }
         }
     }
-    return null;
+    return ids;
 }
 
 /**
@@ -251,22 +261,6 @@ export function collectTransportItemIds(transport: Transport): Set<number> {
         }
     }
     return ids;
-}
-
-/**
- * Computes the animated highlight alpha in `[0, 1]`. When `pulse` is true, smoothly oscillates
- * between `35%` and `100%` of `baseAlpha` on a sine curve.
- */
-export function computePulseAlpha(
-    nowMs: number,
-    baseAlpha: number,
-    pulse: boolean,
-    periodMs: number = DEFAULT_PULSE_PERIOD_MS,
-): number {
-    const clamped = Math.max(0, Math.min(1, baseAlpha));
-    if (!pulse || !(periodMs > 0)) return clamped;
-    const wave = 0.5 + 0.5 * Math.sin((nowMs / periodMs) * Math.PI * 2);
-    return clamped * (MIN_PULSE_FACTOR + (1 - MIN_PULSE_FACTOR) * wave);
 }
 
 /** Unpacks `0xAARRGGBB` (or `0xRRGGBB`, treated as opaque) into normalized `[r, g, b, a]`. */
@@ -311,15 +305,10 @@ function isWidgetHidden(
     return false;
 }
 
-function rectsOverlap(a: Rect, b: Rect): boolean {
-    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-}
-
 function collectMatchingItemRects(
     roots: readonly HighlightWidgetNode[],
     manager: HighlightWidgetManager,
     itemIds: ReadonlySet<number>,
-    clipBounds: Rect | null,
     out: Rect[],
 ): void {
     const seen = new Set<HighlightWidgetNode>();
@@ -329,7 +318,7 @@ function collectMatchingItemRects(
         if (isWidgetHidden(widget, manager)) return;
         if (typeof widget.itemId === "number" && widget.itemId >= 0 && itemIds.has(widget.itemId)) {
             const rect = widgetRect(widget);
-            if (rect && (!clipBounds || rectsOverlap(rect, clipBounds))) {
+            if (rect) {
                 out.push(rect);
             }
         }
@@ -338,6 +327,35 @@ function collectMatchingItemRects(
         }
     };
     for (const root of roots) visit(root);
+}
+
+function hasEquippedMatch(
+    manager: HighlightWidgetManager,
+    source: TeleportHighlightSource,
+    itemIds: ReadonlySet<number>,
+): boolean {
+    const equipped = source.getEquippedItemIds?.();
+    if (equipped) {
+        for (const id of itemIds) {
+            if (equipped.has(id)) return true;
+        }
+    }
+    const equipGroup = manager.getWidgetsForGroup?.(EQUIPMENT_GROUP) ?? [];
+    const seen = new Set<HighlightWidgetNode>();
+    const stack: (HighlightWidgetNode | null | undefined)[] = [...equipGroup];
+    while (stack.length > 0) {
+        const widget = stack.pop();
+        if (!widget || seen.has(widget)) continue;
+        seen.add(widget);
+        if (widget.hidden === true || widget.isHidden === true) continue;
+        if (typeof widget.itemId === "number" && widget.itemId >= 0 && itemIds.has(widget.itemId)) {
+            return true;
+        }
+        if (widget.children) {
+            for (const child of widget.children) stack.push(child);
+        }
+    }
+    return false;
 }
 
 function lookupContainer(
@@ -402,143 +420,118 @@ function findSpellWidgetRects(
 }
 
 /**
- * WidgetOverlay that highlights the next teleport item (in Inventory, Equipment, and Bank)
- * or teleport spell (in the Spellbook) required by the active Shortest Path route, with
- * an optional smooth pulse animation.
+ * WidgetOverlay that combines upstream `InventoryHighlightOverlay` and `SpellbookHighlightOverlay`:
+ * - Highlights teleport items (`TELEPORTATION_ITEM`, `TELEPORTATION_TABLET`, `TELEPORTATION_BOX`,
+ *   `QUETZAL_WHISTLE`) in Inventory and Equipment when on the current edge (`path[pathIndex + 1]`).
+ * - Highlights teleport spells (`TELEPORTATION_SPELL`, `TELEPORTATION_SPELL_HOME`, including
+ *   `Spellbook Swap (...)`) in the Spellbook when on the current edge.
+ * - Highlights required fairy-ring staves (Dramen / Lunar staff) in Inventory whenever a
+ *   staff-requiring `FAIRY_RING` remains ahead on the path and no matching staff is already worn.
+ *
+ * Draws static crisp outlines + subtle fill in `options.color` (wired to `colourBankPickupHighlight`).
  */
 export class TeleportHighlightOverlay implements WidgetOverlay {
     constructor(private readonly source: TeleportHighlightSource) {}
 
-    private nowMs(): number {
-        if (this.source.now) return this.source.now();
-        return typeof performance !== "undefined" ? performance.now() : Date.now();
-    }
-
     /** Resolves all currently visible widget rects to highlight for the active path. */
     resolveTargets(): Rect[] {
-        return this.resolveHighlightTargets().map((t) => t.rect);
-    }
-
-    private resolveHighlightTargets(): HighlightTarget[] {
         const options = this.source.getOptions();
         if (!options.enabled) return [];
 
         const manager = this.source.getClient()?.widgetManager;
         if (!manager) return [];
 
-        const transport = findNextTeleportTransport(
-            this.source.getPath(),
-            this.source.getTransports(),
+        const path = this.source.getPath();
+        const transports = this.source.getTransports();
+        if (!path || path.length === 0 || !transports || transports.length === 0) {
+            return [];
+        }
+
+        const pathIndex = playerPathIndex(
+            path,
             this.source.getPlayerPacked(),
             this.source.getRecalculateDistance?.() ?? 10,
         );
-        if (!transport) return [];
-
-        const regular: Rect[] = [];
-        const bank: Rect[] = [];
-
-        if (isSpellTeleportTransport(transport)) {
-            if (options.highlightSpellbook !== false) {
-                findSpellWidgetRects(manager, transport.displayInfo, regular);
-            }
-            // If the bank is open, also highlight required runes/staves for the spell.
-            if (options.highlightBank !== false) {
-                const runeIds = collectTransportItemIds(transport);
-                if (runeIds.size > 0) {
-                    this.collectBankRects(manager, runeIds, bank);
-                }
-            }
-            return [
-                ...regular.map((rect) => ({ rect, bank: false })),
-                ...bank.map((rect) => ({ rect, bank: true })),
-            ];
+        if (pathIndex < 0 || pathIndex + 1 >= path.length) {
+            return [];
         }
 
-        if (isItemTeleportTransport(transport)) {
-            const itemIds = collectTransportItemIds(transport);
-            if (itemIds.size === 0) return [];
+        const targets: Rect[] = [];
 
-            if (options.highlightInventory !== false) {
-                const invContainer = lookupContainer(manager, INVENTORY_GROUP, INVENTORY_ITEMS_CHILD);
-                if (invContainer) {
-                    collectMatchingItemRects([invContainer], manager, itemIds, null, regular);
-                } else {
-                    const invGroup = manager.getWidgetsForGroup?.(INVENTORY_GROUP) ?? [];
-                    collectMatchingItemRects(invGroup, manager, itemIds, null, regular);
-                }
-            }
+        const nextTransportIndex = path[pathIndex + 1].transport;
+        const currentTransport =
+            nextTransportIndex >= 0 && nextTransportIndex < transports.length
+                ? transports[nextTransportIndex]
+                : null;
 
-            if (options.highlightEquipment !== false) {
-                const equipGroup = manager.getWidgetsForGroup?.(EQUIPMENT_GROUP) ?? [];
-                collectMatchingItemRects(equipGroup, manager, itemIds, null, regular);
-            }
+        // 1. Spellbook highlight for current-edge spell teleport
+        if (
+            currentTransport &&
+            isSpellTeleportTransport(currentTransport) &&
+            options.highlightSpellbook !== false
+        ) {
+            findSpellWidgetRects(manager, currentTransport.displayInfo, targets);
+        }
 
-            if (options.highlightBank !== false) {
-                this.collectBankRects(manager, itemIds, bank);
+        // 2. Inventory & Equipment highlights for current-edge item teleport
+        const inventoryIds = new Set<number>();
+        const equipmentIds = new Set<number>();
+
+        if (currentTransport && isItemTeleportTransport(currentTransport)) {
+            for (const id of collectTransportItemIds(currentTransport)) {
+                inventoryIds.add(id);
+                equipmentIds.add(id);
             }
         }
 
-        return [
-            ...regular.map((rect) => ({ rect, bank: false })),
-            ...bank.map((rect) => ({ rect, bank: true })),
-        ];
-    }
-
-    private collectBankRects(
-        manager: HighlightWidgetManager,
-        itemIds: ReadonlySet<number>,
-        out: Rect[],
-    ): void {
-        const bankContainer = lookupContainer(manager, BANK_GROUP, BANK_ITEMS_CHILD);
-        if (bankContainer) {
-            if (isWidgetHidden(bankContainer, manager)) return;
-            const clip = widgetRect(bankContainer);
-            collectMatchingItemRects([bankContainer], manager, itemIds, clip, out);
-            return;
+        // 3. Fairy-ring staff scan ahead on path (inventory only, skipped if already worn)
+        const fairyRingItemIds = scanFairyRings(path, transports, pathIndex);
+        if (
+            fairyRingItemIds.size > 0 &&
+            options.highlightInventory !== false &&
+            !hasEquippedMatch(manager, this.source, fairyRingItemIds)
+        ) {
+            for (const id of fairyRingItemIds) {
+                inventoryIds.add(id);
+            }
         }
-        const bankGroup = manager.getWidgetsForGroup?.(BANK_GROUP) ?? [];
-        collectMatchingItemRects(bankGroup, manager, itemIds, null, out);
+
+        if (inventoryIds.size > 0 && options.highlightInventory !== false) {
+            const invContainer = lookupContainer(manager, INVENTORY_GROUP, INVENTORY_ITEMS_CHILD);
+            if (invContainer) {
+                collectMatchingItemRects([invContainer], manager, inventoryIds, targets);
+            } else {
+                const invGroup = manager.getWidgetsForGroup?.(INVENTORY_GROUP) ?? [];
+                collectMatchingItemRects(invGroup, manager, inventoryIds, targets);
+            }
+        }
+
+        if (equipmentIds.size > 0 && options.highlightEquipment !== false) {
+            const equipGroup = manager.getWidgetsForGroup?.(EQUIPMENT_GROUP) ?? [];
+            collectMatchingItemRects(equipGroup, manager, equipmentIds, targets);
+        }
+
+        return targets;
     }
 
     signature(): string {
         const options = this.source.getOptions();
         if (!options.enabled) return "";
-        const targets = this.resolveHighlightTargets();
+        const targets = this.resolveTargets();
         if (targets.length === 0) return "";
-        const now = this.nowMs();
-        const [, , , baseAlpha] = unpackColor(options.color);
-        const alpha = computePulseAlpha(now, baseAlpha, options.pulse, options.pulsePeriodMs);
-        const alphaBucket = Math.round(alpha * 50);
-        const bankColor = options.bankColor ?? options.color;
-        const [, , , bankBaseAlpha] = unpackColor(bankColor);
-        const bankAlpha = computePulseAlpha(now, bankBaseAlpha, options.pulse, options.pulsePeriodMs);
-        const bankAlphaBucket = Math.round(bankAlpha * 50);
-        return JSON.stringify([options.color >>> 0, alphaBucket, bankColor >>> 0, bankAlphaBucket, targets]);
+        return JSON.stringify([options.color >>> 0, targets]);
     }
 
     draw(context: WidgetOverlayDrawContext): Rect[] {
         const options = this.source.getOptions();
         if (!options.enabled) return [];
-        const targets = this.resolveHighlightTargets();
+        const targets = this.resolveTargets();
         if (targets.length === 0) return [];
 
-        const now = this.nowMs();
-        const makeColors = (argb: number): {
-            fill: [number, number, number, number];
-            stroke: [number, number, number, number];
-        } => {
-            const [r, g, b, baseAlpha] = unpackColor(argb);
-            const alpha = computePulseAlpha(now, baseAlpha, options.pulse, options.pulsePeriodMs);
-            return {
-                fill: [r, g, b, alpha * 0.25],
-                stroke: [r, g, b, alpha],
-            };
-        };
-        const defaultColors = makeColors(options.color);
-        const bankColors =
-            options.bankColor !== undefined && options.bankColor !== options.color
-                ? makeColors(options.bankColor)
-                : defaultColors;
+        const [r, g, b, alpha] = unpackColor(options.color);
+        const fillColor: [number, number, number, number] = [r, g, b, alpha * 0.25];
+        const strokeColor: [number, number, number, number] = [r, g, b, alpha];
+
         const renderer = context.renderer as {
             drawRect?(x: number, y: number, w: number, h: number, color: [number, number, number, number]): void;
             drawPolyline?(
@@ -549,8 +542,7 @@ export class TeleportHighlightOverlay implements WidgetOverlay {
             ): void;
         };
 
-        for (const { rect, bank } of targets) {
-            const { fill: fillColor, stroke: strokeColor } = bank ? bankColors : defaultColors;
+        for (const rect of targets) {
             renderer.drawRect?.(rect.x, rect.y, rect.w, rect.h, fillColor);
             if (renderer.drawPolyline) {
                 renderer.drawPolyline(
@@ -573,6 +565,6 @@ export class TeleportHighlightOverlay implements WidgetOverlay {
             }
         }
 
-        return targets.map((t) => t.rect);
+        return targets;
     }
 }

@@ -6026,6 +6026,48 @@ test("Amulet of the Eye worn under the Al Kharid portal, not away from it", asyn
     f.player.getInventory().add(new core.Item(item("Amulet of the Eye")), true);
     await inventoryOption(f, "Amulet of the Eye", "Wear", 2, 2);
     assert.equal(done(f, "equip-the-amulet-of-the-eye-under-the-portal"), expected, `${at}: ${f.messages.join(" | ")}`);
+test("Leagues V: the north Lumbridge staircase, a Varrock cabbage, a Gorak's gem, a gang boss and the Hunters' loot sacks", async (t) => {
+  const at5 = (at) => {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", 5);
+    f.player.setAttribute("league:areas", [1, 2, 3]);
+    f.player.moveTo(new core.Location(...at));
+    f.player.needsPlacement = false;
+    return f;
+  };
+  const climb = async (y) => {
+    core.RegionManager.loadMapFiles(3206, y);
+    const f = at5([3206, y, 0]);
+    await send(f, { type: "object_option", id: 56230, x: 3204, y, action: "Climb-up" }, 12);
+    assert.equal(f.player.getLocation().getZ(), 1, `climbed at ${y} ${f.player.getLocation().toString()} ${f.messages}`);
+    return f;
+  };
+  assert.ok(!done(await climb(3207), "use-the-northern-staircase-in-lumbridge"), "the south staircase");
+  assert.ok(done(await climb(3229), "use-the-northern-staircase-in-lumbridge"));
+
+  core.RegionManager.loadMapFiles(3227, 3386);
+  const picker = at5([3226, 3386, 0]);
+  await send(picker, { type: "object_option", id: 1161, x: 3227, y: 3386, action: "Pick" }, 6);
+  assert.ok(done(picker, "pick-a-cabbage-in-varrock"), `${picker.messages}`);
+
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const roll = (npcId, name) => PM.emitCustomEvent("npc-drops:roll", { player: f.player, npc: null, npcId, drops: [{ itemId: item(name), amount: 1 }], countKill: false });
+  roll(core.NpcIdentifiers.GOBLIN, "Uncut ruby");
+  roll(1834, "Iron halberd");
+  assert.ok(!done(f, "get-a-gem-from-a-gorak"), "a goblin's ruby and a Gorak's halberd");
+  roll(1834, "Uncut ruby");
+  assert.ok(done(f, "get-a-gem-from-a-gorak"));
+  killWith(f, "Gang boss");
+  assert.ok(done(f, "defeat-a-gang-boss"));
+  for (const tier of ["adept", "master"]) {
+    const sack = core.ItemIdentifiers[`HUNTERS_LOOT_SACK_${tier.toUpperCase()}_`];
+    f.player.getInventory().resetItems();
+    f.player.getInventory().adds(sack, 1);
+    const id = `open-${tier === "adept" ? "an-adept" : "a-master"}-hunter-s-loot-sack`;
+    assert.ok(!done(f, id), `${tier} unopened`);
+    assert.ok(PM.emitItemAction({ player: f.player, itemId: sack, item: f.player.getInventory().getItems()[0], slot: 0, clickType: 1, option: "Open", handled: false }));
+    assert.ok(done(f, id), `${tier} opened: ${f.messages}`);
   }
 });
 

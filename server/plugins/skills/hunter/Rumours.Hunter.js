@@ -271,6 +271,7 @@ function open({player,itemId}) {
     if(id===I.TORN_ENHANCED_QUETZAL_WHISTLE_BLUEPRINT)s.tornEnhanced=true;if(id===I.TORN_PERFECTED_QUETZAL_WHISTLE_BLUEPRINT)s.tornPerfected=true;
     if([I.GUILD_HUNTER_HEADWEAR,I.GUILD_HUNTER_TOP,I.GUILD_HUNTER_LEGS,I.GUILD_HUNTER_BOOTS].includes(id))s.outfit++;}
   pending.delete(itemId);
+  H.api.emitCustomEvent("hunter:sack-opened",{player,tier}); // a league's "Open an Adept Hunter's Loot Sack"
   if(['expert','master'].includes(tier))H.api.emitCustomEvent("hunter:success",{player,skill:H.core.Skill.HUNTER,npcId:H.core.NpcIdentifiers.QUETZIN,method:"rumour-sack",petChance:QUETZIN_SACK_CHANCE});
   return true;
 }

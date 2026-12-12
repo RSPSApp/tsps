@@ -776,6 +776,8 @@ const PLACE_DEFS: PlaceDef[] = [
   { key: "farming-guild", names: ["Farming Guild"], page: "Farming_Guild", flood: { cap: 1500 } },
   { key: "cooks-guild", names: ["Cooks' Guild"], page: "Cooks'_Guild", wikiPolygon: true },
   { key: "lumbridge-castle", names: ["Lumbridge Castle"], page: "Lumbridge_Castle", wikiPolygon: true },
+  // "Use the Northern Staircase in Lumbridge Castle": the ground floor round the staircase at 3204,3229 (the other is at 3204,3207).
+  { key: "lumbridge-castle-north-stairs", names: ["Lumbridge Castle north staircase"], page: "Lumbridge_Castle", server: { rects: [[3201, 3224, 3210, 3234]], from: "the ground round the north staircase in the cache's map" } },
   { key: "myths-guild", names: ["Myths' Guild"], page: "Myths'_Guild", flood: { from: [2457, 2848, 0], cap: 800 } },
   { key: "tree-gnome-stronghold", names: ["Tree Gnome Stronghold"], page: "Tree_Gnome_Stronghold", flood: { cap: 12000 } },
   { key: "tree-gnome-village", names: ["Tree Gnome Village"], page: "Tree_Gnome_Village_(location)", flood: { cap: 3000 } },

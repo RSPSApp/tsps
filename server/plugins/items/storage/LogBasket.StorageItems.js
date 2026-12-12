@@ -168,6 +168,86 @@ function useOnBasket(event) {
   fill({ player });
 }
 
+const idsOf = (...names) => Storage.idsOf(names);
+const firstId = (...names) => {
+  for (const id of Storage.idsOf(names)) return id;
+  return -1;
+};
+const amountAny = (inventory, ids) => [...ids].reduce((sum, id) => sum + inventory.getAmount(id), 0);
+const containsAny = (inventory, ids) => [...ids].some((id) => inventory.contains(id));
+function deleteAny(inventory, ids, amount) {
+  let left = amount;
+  for (const id of ids) {
+    const take = Math.min(left, inventory.getAmount(id));
+    if (take > 0) {
+      inventory.deleteNumber(id, take);
+      left -= take;
+    }
+    if (left <= 0) return;
+  }
+}
+
+/** Log brace on an adamantite bar: 45 steel nails, 2 rope and 3 bars make the sturdy harness. */
+function createHarness(event) {
+  const { player, usedItemId, usedWithItemId } = event;
+  const braces = idsOf("Log brace");
+  const bar = Storage.core.ItemIdentifiers.ADAMANTITE_BAR;
+  const pair = [usedItemId, usedWithItemId];
+  if (!pair.some((id) => braces.has(id)) || !pair.includes(bar)) return;
+  event.handled = true;
+  if (!Storage.core.WorldDefinition.isMembersWorld()) {
+    player.sendMessage("You need to be on a members' world to make that.");
+    return;
+  }
+  const inventory = player.getInventory();
+  if (!containsAny(inventory, braces) || inventory.getAmount(bar) < 3
+    || inventory.getAmount(Storage.core.ItemIdentifiers.STEEL_NAILS) < 45
+    || amountAny(inventory, idsOf("Rope")) < 2) {
+    player.sendMessage("You don't have the right materials.");
+    return;
+  }
+  const skills = player.getSkillManager();
+  if (skills.getCurrentLevel(Storage.core.Skill.SMITHING) < 75) {
+    player.sendMessage("You need a Smithing level of 75 to make that.");
+    return;
+  }
+  if (skills.getCurrentLevel(Storage.core.Skill.WOODCUTTING) < 75) {
+    player.sendMessage("You need a Woodcutting level of 75 to make that.");
+    return;
+  }
+  deleteAny(inventory, braces, 1);
+  inventory.deleteNumber(bar, 3);
+  inventory.deleteNumber(Storage.core.ItemIdentifiers.STEEL_NAILS, 45);
+  deleteAny(inventory, idsOf("Rope"), 2);
+  inventory.adds(firstId("Sturdy harness"), 1);
+}
+
+/** Sturdy harness on the log basket or kit, with the other and the third part carried: the forestry basket. */
+function assembleBasket(event) {
+  const { player, usedItemId, usedWithItemId } = event;
+  const harnesses = idsOf("Sturdy harness");
+  const kits = idsOf("Forestry kit");
+  const baskets = idsOf("Log basket", "Open log basket");
+  const pair = [usedItemId, usedWithItemId];
+  if (!pair.some((id) => harnesses.has(id))) return;
+  const other = harnesses.has(pair[0]) ? pair[1] : pair[0];
+  if (!kits.has(other) && !baskets.has(other)) return;
+  event.handled = true;
+  if (!Storage.core.WorldDefinition.isMembersWorld()) {
+    player.sendMessage("You need to be on a members' world to make that.");
+    return;
+  }
+  const inventory = player.getInventory();
+  if (!containsAny(inventory, harnesses) || !containsAny(inventory, kits) || !containsAny(inventory, baskets)) {
+    return;
+  }
+  deleteAny(inventory, harnesses, 1);
+  deleteAny(inventory, kits, 1);
+  deleteAny(inventory, baskets, 1);
+  inventory.adds(firstId("Forestry basket"), 1);
+  player.sendMessage("You combine your log basket, forestry kit and sturdy harness together.");
+}
+
 const BASKET_ACTIONS = { Fill: fill, Check: basketCheck, Empty: empty, Open: toggle, Close: toggle };
 const FORESTRY_ACTIONS = { Fill: forestryFill, View: forestryView, Configure: forestryConfigure, Open: toggle, Close: toggle };
 
@@ -175,7 +255,11 @@ module.exports = (api) => {
   Storage.register(family);
   for (const name of BASKET) api.onItemAction(name, BASKET_ACTIONS);
   for (const name of FORESTRY) api.onItemAction(name, FORESTRY_ACTIONS);
-  api.onItemOnItem(useOnBasket);
+  api.onItemOnItem(useOnBasket, { noted: false });
+  api.onItemOnItem("Log brace", "Adamantite bar", createHarness, { noted: false });
+  for (const other of ["Log basket", "Open log basket", "Forestry kit"]) {
+    api.onItemOnItem("Sturdy harness", other, assembleBasket, { noted: false });
+  }
 };
 
-Object.assign(module.exports, { CAPACITY, MESSAGE });
+Object.assign(module.exports, { CAPACITY, MESSAGE, createHarness, assembleBasket });

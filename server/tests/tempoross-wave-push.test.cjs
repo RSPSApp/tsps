@@ -9,7 +9,7 @@ const { Location } = require("../dist/game/model/Location");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const Shared = require("../plugins/minigames/tempoross/Shared.Tempoross");
 const { Cove } = require("../plugins/minigames/tempoross/Cove.Tempoross");
-const { pushDestination, wavePush, betweenCrates, BETWEEN_CRATES } = require("../plugins/minigames/tempoross/Attacks.Tempoross");
+const { Attacks, pushDestination, wavePush, betweenCrates, BETWEEN_CRATES } = require("../plugins/minigames/tempoross/Attacks.Tempoross");
 
 let cove = null;
 let nextIndex = 1;
@@ -126,4 +126,27 @@ test("a player at the edge stays put but is still knocked down", (t) => {
     [player.faces.at(-1).getX(), player.faces.at(-1).getY()],
     [cove.tile([3043, 2845, 0]).getX(), cove.tile([3043, 2845, 0]).getY()],
   );
+});
+
+test("the knockdown ends when the wave's tethers drop, so the player can walk off (#7131)", (t) => {
+  t.mock.method(RegionManager, "canMoveIsBlocked", () => true);
+  const delayed = [];
+  t.mock.method(Shared, "later", (_fight, _ticks, action) => {
+    delayed.push(action);
+    return { stop() {} };
+  });
+  const player = playerAt(3040, 2849);
+  player.sendMessage = () => {};
+  player.getPacketSender = () => ({ sendVarbit() {}, sendClientScript() {} });
+  const fight = {
+    cove, phase: "surfaced", enraged: false, boss: { performAnimation() {} }, setBoss() {},
+    forEachPlayer: (action) => action(player),
+    tethers: { siteOf: () => null, breakSites() {}, tethered: new Map() },
+  };
+  for (const method of ["sound", "mapGraphic", "placeLoc", "removeLoc"]) t.mock.method(cove, method, () => {});
+  const attacks = new Attacks(fight);
+  attacks.waveHits();
+  assert.equal(player.animations.at(-1).id, 7211);
+  delayed.forEach((action) => action());
+  assert.equal(player.animations.at(-1).id, -1, "the looping knockdown is reset");
 });

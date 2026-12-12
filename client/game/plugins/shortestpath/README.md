@@ -18,6 +18,11 @@ default, as an unenabled plugin hub plugin is; turn it on in the plugin list.
   **Clear Path** too.
 - The path is recalculated when you stray more than `recalculateDistance` tiles from it (or
   cleared, with `cancelInstead`), and ends when you are within `finishDistance` of the target.
+- It waits while you are animating or busy (a shortcut moves you through tiles the route skips),
+  and recalculates from where you stand when you switch spellbook.
+- With a bank, deposit box, shop or Grand Exchange window open, the route is planned again on
+  the next tick: once when the window opens, and after any change to your inventory, equipment,
+  bank or rune pouch while it is open. A teleport item you take out is used straight away.
 
 The path is red when it reaches the target, blue while it is being calculated, and purple when the
 finished path falls short of the target (`unreachableTargetDistanceThreshold`). Where the next step
@@ -73,7 +78,7 @@ Lumbridge to Varrock route is identical on both.
 | `Transport`, `TransportType` (with v1.23.1's `TELEPORTATION_TABLET`), `TsvParser` and its field parsers, `ResourceLoader.transports`, `ItemVariations` | `transport/`, `resources.ts` |
 | `Requirements` (types, teleport item mode, respawn, unlocks, skills, quests, varbits, varps), `TransportEligibility`, `TransportItems` (OR groups, staffs, offhands, currency threshold) | `requirement/`, `transport/TransportItems.ts` |
 | `PathTileOverlay` (Tiles and Lines styles, transport hints, tile counter, unreachable text, the transport and collision map debug views), `PathMinimapOverlay`, `PathMapOverlay` | `ShortestPathOverlays.ts` |
-| `MenuVerbs`, `PluginMessageHandler` (`path`, `clear`), `PathScheduler` / `RefreshCoordinator` (restart, set start, off-route recalculation, finish distance) | `ShortestPathPlugin.ts` |
+| `MenuVerbs`, `PluginMessageHandler` (`path`, `clear`), `PathScheduler` / `RefreshCoordinator` (restart, set start, off-route recalculation and its animation/busy wait, finish distance, item re-plans at item panels, spellbook restarts) | `ShortestPathPlugin.ts` |
 | `ShortestPathConfig`, and the routing settings upstream shows in its sidebar panel (`ConfigKey`, `config-items.tsv`) | `ShortestPathConfig.ts`, same group, keys, names and defaults |
 
 Quest states come from the `QUEST_STATUS_GET` clientscript, as RuneLite's `Quest.getState`; levels,
@@ -98,6 +103,9 @@ varbits, varps and items from the client's own state. The bank counts once it ha
   as "All".
 - **Path styles** other than Tiles and Lines, and the world map target marker image (a diamond is
   drawn instead).
+- **The rest of `RefreshCoordinator`:** its spirit tree, sailing and POH channels (none of those
+  systems are ported), the A\* backend's provisional path, and the post-login and world-hop
+  refresh (every search here reads the settings and the player afresh).
 - **Teleport tablet switch, spellbook swaps, teleport restrictions, music tracks.** v1.23.1 gives
   tablets their own setting (`useTeleportationTablets`); here they follow the teleportation item
   mode, as they did when they were item rows. `teleportation_spells_swapped.tsv`,

@@ -1,5 +1,8 @@
 import { GameState } from "@runelite/api/GameState";
-import type { ConfigChanged, PluginMessage } from "@runelite/api/events";
+import type { ConfigChanged, GameStateChanged, ItemContainerChanged, PluginMessage, WidgetLoaded } from "@runelite/api/events";
+import * as InterfaceID from "@runelite/api/gameval/InterfaceID";
+import * as InventoryID from "@runelite/api/gameval/InventoryID";
+import * as VarbitID from "@runelite/api/gameval/VarbitID";
 import type { ConfigOf } from "@runelite/client/config/ConfigItem";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { Plugin, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
@@ -29,6 +32,18 @@ import { distanceBetween, packWorldPoint, UNDEFINED, unpackWorldPlane, unpackWor
 
 /** JagexColors.MENU_TARGET. */
 const MENU_TARGET = "ff9040";
+/**
+ * RefreshCoordinator.ITEM_PANELS: while one is open, any item change re-plans the route on the
+ * next tick; opening one re-plans too, since that is when its contents become known.
+ */
+const ITEM_PANELS = new Set<number>([InterfaceID.BANKMAIN, InterfaceID.BANK_DEPOSITBOX, InterfaceID.SHARED_BANK,
+    InterfaceID.SHOPMAIN, InterfaceID.GE_OFFERS, InterfaceID.GE_COLLECT]);
+/** ItemStateService.onVarbitChanged: the rune pouch and Lumbridge Elite diary change items without a container event. */
+const ITEM_VARBITS = [VarbitID.LUMBRIDGE_DIARY_ELITE_COMPLETE,
+    VarbitID.RUNE_POUCH_TYPE_1, VarbitID.RUNE_POUCH_TYPE_2, VarbitID.RUNE_POUCH_TYPE_3,
+    VarbitID.RUNE_POUCH_TYPE_4, VarbitID.RUNE_POUCH_TYPE_5, VarbitID.RUNE_POUCH_TYPE_6,
+    VarbitID.RUNE_POUCH_QUANTITY_1, VarbitID.RUNE_POUCH_QUANTITY_2, VarbitID.RUNE_POUCH_QUANTITY_3,
+    VarbitID.RUNE_POUCH_QUANTITY_4, VarbitID.RUNE_POUCH_QUANTITY_5, VarbitID.RUNE_POUCH_QUANTITY_6];
 const colour = (text: string) => `<col=${MENU_TARGET}>${text}</col>`;
 const SET = "Set";
 const CLEAR = "Clear";
@@ -134,6 +149,13 @@ export class ShortestPathPlugin extends Plugin {
     /** Setting overrides from a plugin message, until "clear". */
     private overrides = new Map<string, unknown>();
     private bankSeen = false;
+    /** RefreshCoordinator.openItemPanels and itemReplanPending. */
+    private readonly openItemPanels = new Set<number>();
+    private itemReplanPending = false;
+    /** The varbits watched for RuneLite's VarbitChanged, by id, with the value last seen. */
+    private readonly varbitValues = new Map<number, number>();
+    /** The client sources bound for those events, and how to unbind each. */
+    private readonly bound = new Map<"widgets" | "vars" | "bank", { source: unknown; unbind: () => void }>();
     /** A main-thread copy of the collision map, loaded only for the collision map debug view. */
     debugMap: CollisionMap | undefined;
     private debugMapLoading = false;
@@ -154,10 +176,15 @@ export class ShortestPathPlugin extends Plugin {
     protected async startUp(): Promise<void> {
         this.lifecycle++;
         this.ensureLoaded();
+        this.bindClientEvents();
     }
 
     protected async shutDown(): Promise<void> {
         this.lifecycle++;
+        for (const { unbind } of this.bound.values()) unbind();
+        this.bound.clear();
+        this.openItemPanels.clear();
+        this.itemReplanPending = false;
         this.setTarget(UNDEFINED);
         this.overrides.clear();
         this.backend?.dispose();
@@ -376,14 +403,21 @@ export class ShortestPathPlugin extends Plugin {
         return Number(this.setting("colourPath")) >>> 0;
     }
 
-    /** RefreshCoordinator.offRouteTick: finish near a target, recalculate (or cancel) off the path. */
+    /**
+     * The shell's onGameTick and RefreshCoordinator.offRouteTick: finish near a target, run the item
+     * re-plan queued since the last tick, and recalculate (or cancel) off the path unless the player
+     * is animating or busy (a shortcut moves the player through tiles the route omits).
+     */
     onGameTick(): void {
         if (!this.isStarted()) return;
+        this.bindClientEvents();
         if (this.setting("drawCollisionMap") && !this.debugMap) this.loadDebugMap();
         const search = this.activeSearch;
         if (!search || !this.isLoggedIn()) return;
         const location = this.playerLocation();
         if (location === UNDEFINED) return;
+        const itemReplan = this.itemReplanPending;
+        this.itemReplanPending = false;
         const finishDistance = Number(this.setting("finishDistance"));
         for (const target of search.targets) {
             if (distanceBetween(location, target) < finishDistance) {
@@ -391,13 +425,117 @@ export class ShortestPathPlugin extends Plugin {
                 return;
             }
         }
-        if (!this.startPointSet && !this.isNearPath(location)) {
+        if (itemReplan) {
+            // From where the player stands, like an off-route restart: they walked to the panel after the route was planned.
+            this.restart(this.startPointSet ? search.start : location, search.targets);
+            return;
+        }
+        if (!this.isInAction() && !this.startPointSet && !this.isNearPath(location)) {
             if (this.setting("cancelInstead")) {
                 this.setTarget(UNDEFINED);
                 return;
             }
             this.restart(location, search.targets);
         }
+    }
+
+    /** localPlayer.getAnimation() != -1 || client.getVarbitValue(VarbitID.BUSY) != 0. */
+    private isInAction(): boolean {
+        const client: any = this.osrsClient;
+        const index = client.playerEcs?.getIndexForServerId?.(client.controlledPlayerServerId);
+        const seq = index === undefined ? -1 : (client.playerEcs.getAnimActionSeqId?.(index) ?? -1) | 0;
+        return seq >= 0 || (client.varManager?.getVarbit?.(VarbitID.BUSY) ?? 0) !== 0;
+    }
+
+    // ------------------------------------------------------------------ refresh (RefreshCoordinator)
+
+    /** RefreshCoordinator.itemsChanged: an item change while an item panel is open re-plans next tick. */
+    itemsChanged(): void {
+        if (this.openItemPanels.size > 0 && this.activeSearch) this.itemReplanPending = true;
+    }
+
+    /** RefreshCoordinator.widgetLoaded. */
+    onWidgetLoaded(event: WidgetLoaded): void {
+        if (!this.isStarted() || !ITEM_PANELS.has(event.getGroupId())) return;
+        this.openItemPanels.add(event.getGroupId());
+        this.itemReplanPending ||= this.activeSearch !== null;
+    }
+
+    /** RefreshCoordinator.widgetClosed: a re-plan already queued for the next tick still runs. */
+    widgetClosed(groupId: number): void {
+        this.openItemPanels.delete(groupId);
+    }
+
+    /** The shell's onItemContainerChanged: the bank, inventory and worn equipment are item state. */
+    onItemContainerChanged(event: ItemContainerChanged): void {
+        const id = event.getContainerId();
+        if (this.isStarted() && (id === InventoryID.INV || id === InventoryID.WORN)) this.itemsChanged();
+    }
+
+    /** The shell's onVarbitChanged: item varbits, and the spellbook (which spells the route may cast). */
+    varbitChanged(varbitId: number): void {
+        if (varbitId === VarbitID.SPELLBOOK) this.spellbookChanged(this.playerLocation());
+        else if (ITEM_VARBITS.includes(varbitId)) this.itemsChanged();
+    }
+
+    /** RefreshCoordinator.spellbookChanged: restart from where the player stands, unless they set the start. */
+    spellbookChanged(playerLocation: number): void {
+        const search = this.activeSearch;
+        if (!search) return;
+        const start = this.startPointSet || playerLocation === UNDEFINED ? search.start : playerLocation;
+        this.restart(start, search.targets);
+    }
+
+    /** RefreshCoordinator.gameStateChanged: panels can close without a closed event on logout or a hop. */
+    onGameStateChanged(event: GameStateChanged): void {
+        const state = event.getGameState();
+        if (state === GameState.LOGIN_SCREEN || state === GameState.HOPPING || state === GameState.CONNECTION_LOST) {
+            this.openItemPanels.clear();
+            this.itemReplanPending = false;
+            // Logging out zeroes every varp without a change event, and the next login only sends the non-zero ones.
+            for (const id of this.varbitValues.keys()) this.varbitValues.set(id, 0);
+        }
+    }
+
+    /**
+     * The client has no WidgetClosed or VarbitChanged events and posts no bank ItemContainerChanged,
+     * so the plugin listens to the widget manager, the var manager and the bank store directly. They
+     * are created after the plugins start, and replaced on a cache load, so every tick (and start)
+     * binds whichever are new.
+     */
+    private bindClientEvents(): void {
+        const client: any = this.osrsClient;
+        const bind = (key: "widgets" | "vars" | "bank", source: any, attach: () => () => void) => {
+            const current = this.bound.get(key);
+            if (current?.source === source) return;
+            current?.unbind();
+            this.bound.delete(key);
+            if (source) this.bound.set(key, { source, unbind: attach() });
+        };
+        const widgets = client?.widgetManager;
+        bind("widgets", widgets?.interfaceClosedListeners, () => {
+            const listener = (groupId: number) => this.widgetClosed(groupId);
+            widgets.interfaceClosedListeners.add(listener);
+            return () => widgets.interfaceClosedListeners.delete(listener);
+        });
+        const vars = client?.varManager;
+        bind("vars", vars?.varpChangeListeners ? vars : undefined, () => {
+            for (const id of [VarbitID.SPELLBOOK, ...ITEM_VARBITS]) this.varbitValues.set(id, vars.getVarbit(id) | 0);
+            const listener = () => {
+                for (const [id, last] of this.varbitValues) {
+                    const value = vars.getVarbit(id) | 0;
+                    if (value === last) continue;
+                    this.varbitValues.set(id, value);
+                    this.varbitChanged(id);
+                }
+            };
+            vars.varpChangeListeners.add(listener);
+            return () => vars.varpChangeListeners.delete(listener);
+        });
+        const bank = client?.bankInventory;
+        bind("bank", bank?.subscribe ? bank : undefined, () => bank.subscribe((event: { type: string }) => {
+            if (event.type !== "select") this.itemsChanged();
+        }));
     }
 
     /** PathScheduler.isNearPath. */

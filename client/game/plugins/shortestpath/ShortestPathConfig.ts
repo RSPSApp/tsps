@@ -16,6 +16,19 @@ export const TELEPORTATION_ITEM = {
 } as const;
 export type TeleportationItem = (typeof TELEPORTATION_ITEM)[keyof typeof TELEPORTATION_ITEM];
 
+/** RespawnPoint: where the player respawns (shown by name, as upstream's dropdown). */
+export const RESPAWN_POINT = {
+    Lumbridge: "LUMBRIDGE",
+    Falador: "FALADOR",
+    Camelot: "CAMELOT",
+    Edgeville: "EDGEVILLE",
+    Prifddinas: "PRIFDDINAS",
+    "Ferox Enclave": "FEROX_ENCLAVE",
+    "Kourend Castle": "KOUREND_CASTLE",
+    "Civitas illa Fortis": "CIVITAS_ILLA_FORTIS",
+} as const;
+export type RespawnPoint = (typeof RESPAWN_POINT)[keyof typeof RESPAWN_POINT];
+
 export const TILE_COUNTER = { Disabled: "DISABLED", Travelled: "TRAVELLED", Remaining: "REMAINING" } as const;
 export type TileCounter = (typeof TILE_COUNTER)[keyof typeof TILE_COUNTER];
 
@@ -186,12 +199,13 @@ export const ShortestPathConfig = ConfigGroup(
             section: "sectionSettings",
             default: true,
         }),
-        respawnPrifddinas: ConfigItem({
-            name: "Prifddinas Respawn Point",
-            description: "Enable if your respawn point is Prifddinas. The game does not expose the Prifddinas respawn to the client, so the plugin cannot detect it automatically",
+        respawnPoint: ConfigItem({
+            name: "Respawn Point",
+            description: "Your respawn point. Updates when you change it in game",
             position: 23,
             section: "sectionSettings",
-            default: false,
+            enum: RESPAWN_POINT,
+            default: "LUMBRIDGE" as RespawnPoint,
         }),
         unlockCanoeAxe: ConfigItem({
             name: "Axe Stored At A Canoe Station",
@@ -214,17 +228,10 @@ export const ShortestPathConfig = ConfigGroup(
             section: "sectionSettings",
             default: false,
         }),
-        unlockMorUlRek: ConfigItem({
-            name: "Mor Ul Rek Inner City Unlocked",
-            description: "Enable after showing a fire cape to a TzHaar-Ket guard to permanently unlock the inner city. The plugin cannot currently detect this unlock automatically. Once enabled, you do not need to carry a fire cape to use the hot vent doors",
-            position: 27,
-            section: "sectionSettings",
-            default: false,
-        }),
         unlockBalloonLogBasket: ConfigItem({
             name: "Balloon Log Basket Stocked",
             description: "Enable if you have stored logs in the balloon transport baskets. The game does not expose the stored logs to the client, so the plugin cannot detect them automatically. Enabling this declares the unlock without verification",
-            position: 28,
+            position: 27,
             section: "sectionSettings",
             default: false,
         }),

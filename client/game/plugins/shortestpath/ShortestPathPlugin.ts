@@ -1,5 +1,6 @@
+import { ChatMessageType } from "@runelite/api/ChatMessageType";
 import { GameState } from "@runelite/api/GameState";
-import type { ConfigChanged, PluginMessage } from "@runelite/api/events";
+import type { ChatMessage, ConfigChanged, PluginMessage } from "@runelite/api/events";
 import type { ConfigOf } from "@runelite/client/config/ConfigItem";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { Plugin, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
@@ -20,9 +21,10 @@ import type { PathTransport } from "./pathfinder/PathfinderConfig";
 import type { PathSearchBackend, PathSearchRequest } from "./pathfinder/PathSearch";
 import { capturePlayer } from "./playerState";
 import { Requirements, type PlayerSnapshot, type RoutingSettings } from "./requirement/Requirements";
+import { RespawnService } from "./requirement/RespawnService";
 import { loadTransports, RESOURCE_DIR } from "./resources";
 import { drawWorldMapPath, PathMinimapOverlay, PathTileOverlay } from "./ShortestPathOverlays";
-import { CONFIG_GROUP, ShortestPathConfig, type TeleportationItem } from "./ShortestPathConfig";
+import { CONFIG_GROUP, RESPAWN_POINT, ShortestPathConfig, type TeleportationItem } from "./ShortestPathConfig";
 import type { Transport } from "./transport/Transport";
 import { type Unlock } from "./transport/TransportItems";
 import { distanceBetween, packWorldPoint, UNDEFINED, unpackWorldPlane, unpackWorldX, unpackWorldY } from "./WorldPointUtil";
@@ -43,6 +45,14 @@ const DISPLAY_KEYS = new Set([
     "colourPathUnreachable", "colourTransports", "colourCollisionMap", "colourText", "drawTransports", "drawCollisionMap",
     "unreachableText",
 ]);
+
+/** A respawn point setting (its value, or its name from a plugin message) as the name its rows end with. */
+function respawnPointName(value: unknown): string | undefined {
+    for (const [name, point] of Object.entries(RESPAWN_POINT)) {
+        if (value === point || value === name) return name;
+    }
+    return undefined;
+}
 
 /** The search being shown: upstream's ActiveSearch, as the worker reports it. */
 export type ActiveSearch = {
@@ -124,6 +134,11 @@ export class ShortestPathPlugin extends Plugin {
     /** Every loaded transport; a PathTransport's index points into this. */
     transports: Transport[] = [];
     private transportsLoading: Promise<void> | undefined;
+    private respawnLoading: Promise<void> | undefined;
+    /** Keeps the Respawn Point setting in step with the game (upstream RespawnService). */
+    respawn: RespawnService | undefined;
+    /** The account the respawn point was last loaded for (RuneLite's RS profile). */
+    private respawnAccount: string | null | undefined;
     /** The transports the last refresh found usable, by origin (debug drawing). */
     usableTransports = new Set<number>();
     /** The search on screen (upstream's PathScheduler.pathfinder). */
@@ -153,6 +168,8 @@ export class ShortestPathPlugin extends Plugin {
 
     protected async startUp(): Promise<void> {
         this.lifecycle++;
+        // RuneLite reloads the RS profile's point on every start: the next logged-in tick does.
+        this.respawnAccount = undefined;
         this.ensureLoaded();
     }
 
@@ -172,6 +189,13 @@ export class ShortestPathPlugin extends Plugin {
         }).catch((error) => {
             console.warn("[shortest-path] transports failed to load", error);
         });
+        this.respawnLoading ??= (this.deps.readText ?? fetchText)(`${RESOURCE_DIR}/respawn-signals.tsv`).then((signals) => {
+            this.respawn = new RespawnService(signals, this.configManager, () => this.account());
+            this.respawnAccount = this.account();
+            this.respawn.loadFromProfile();
+        }).catch((error) => {
+            console.warn("[shortest-path] respawn signals failed to load", error);
+        });
         if (!this.backendLoading) {
             const lifecycle = this.lifecycle;
             const loading = (this.deps.backend ? Promise.resolve(this.deps.backend) : createWorkerBackend()).then((backend) => {
@@ -186,7 +210,7 @@ export class ShortestPathPlugin extends Plugin {
             });
             this.backendLoading = loading;
         }
-        return Promise.all([this.transportsLoading, this.backendLoading.then((b) => b.ready)]).then(() => {});
+        return Promise.all([this.transportsLoading, this.respawnLoading, this.backendLoading.then((b) => b.ready)]).then(() => {});
     }
 
     // ------------------------------------------------------------------ settings
@@ -202,20 +226,28 @@ export class ShortestPathPlugin extends Plugin {
         if (this.setting("unlockCanoeAxe")) unlocks.add("CANOE_AXE");
         if (this.setting("unlockXericsHonour")) unlocks.add("XERICS_HONOUR");
         if (this.setting("unlockDragontoothPassage")) unlocks.add("DRAGONTOOTH");
-        if (this.setting("unlockMorUlRek")) unlocks.add("MOR_UL_REK");
         if (this.setting("unlockBalloonLogBasket")) unlocks.add("BALLOON_LOG_BASKET");
         return {
             enabled: (key) => this.setting<boolean>(key as any) !== false,
             cost: (key) => Number(this.setting(key as any)) || 0,
             teleportationItem: this.setting<TeleportationItem>("useTeleportationItems"),
             currencyThreshold: Number(this.setting("currencyThreshold")) || 0,
-            respawnPrifddinas: !!this.setting("respawnPrifddinas"),
+            // A plugin message's point, if it names one (upstream ignores any other value), else this tab's.
+            respawnPoint: respawnPointName(this.overrides.get("respawnPoint"))
+                ?? respawnPointName(this.respawn?.current() ?? this.config.respawnPoint())
+                ?? "Lumbridge",
             declaredUnlocks: unlocks,
         };
     }
 
     onConfigChanged(event: ConfigChanged): void {
-        if (event.getGroup() !== CONFIG_GROUP || DISPLAY_KEYS.has(event.getKey())) return;
+        if (event.getGroup() !== CONFIG_GROUP || !(event.getKey() in ShortestPathConfig.items)) return;
+        if (event.getKey() === "respawnPoint") {
+            // Another tab's respawn point belongs to the account logged in there.
+            if (this.configManager.isFromOtherTab(event)) return;
+            this.respawn?.adopt();
+        }
+        if (DISPLAY_KEYS.has(event.getKey())) return;
         const search = this.activeSearch;
         if (search) this.restart(search.start, search.targets);
     }
@@ -376,9 +408,35 @@ export class ShortestPathPlugin extends Plugin {
         return Number(this.setting("colourPath")) >>> 0;
     }
 
+    /** The logged-in account, standing in for RuneLite's RS profile key; null when logged out. */
+    private account(): string | null {
+        if (!this.isLoggedIn()) return null;
+        const name = String((this.osrsClient as any)?.localPlayerName ?? "").trim().toLowerCase();
+        return name || null;
+    }
+
+    /** RespawnService.onGameTick, after loadFromProfile when the account changed (onRuneScapeProfileChanged). */
+    private respawnTick(): void {
+        const respawn = this.respawn;
+        if (!respawn || !this.isLoggedIn()) return;
+        const account = this.account();
+        if (account !== this.respawnAccount) {
+            this.respawnAccount = account;
+            respawn.loadFromProfile();
+        }
+        const vars = (this.osrsClient as any)?.varManager;
+        respawn.onGameTick((id) => vars?.getVarbit(id) ?? 0);
+    }
+
+    /** NPC confirmations set the respawn points that have no varbit. */
+    onChatMessage(event: ChatMessage): void {
+        if (this.isStarted() && event.getType() === ChatMessageType.DIALOG) this.respawn?.onDialogue(event.getMessage());
+    }
+
     /** RefreshCoordinator.offRouteTick: finish near a target, recalculate (or cancel) off the path. */
     onGameTick(): void {
         if (!this.isStarted()) return;
+        this.respawnTick();
         if (this.setting("drawCollisionMap") && !this.debugMap) this.loadDebugMap();
         const search = this.activeSearch;
         if (!search || !this.isLoggedIn()) return;
@@ -434,6 +492,10 @@ export class ShortestPathPlugin extends Plugin {
             if (overrides && typeof overrides === "object" && !Array.isArray(overrides)) {
                 for (const [key, value] of Object.entries(overrides)) {
                     if (key in ShortestPathConfig.items) this.overrides.set(key, value);
+                }
+                // respawnPoint replaced the respawnPrifddinas toggle
+                if ((overrides as Record<string, unknown>).respawnPrifddinas === true && !("respawnPoint" in overrides)) {
+                    this.overrides.set("respawnPoint", "Prifddinas");
                 }
             }
             if (data.start === undefined && data.target === undefined) return;

@@ -23,6 +23,11 @@
  * set }, which also unlocks it). Merlin's "You have chosen...sensibly." sets it back, and
  * "I have done as you asked. Your presence will be missed here." returns the player to Lumbridge. The Respawn
  * Teleport spell is separate.
+ *
+ * The points with a spawn varbit (falador_spawn, camelot_spawn, edgeville_spawn, kourend_spawn,
+ * civitas_spawn) read 1 while they are the point, from login on; Lumbridge, Prifddinas and Ferox
+ * Enclave have none (wilderness_spawn stays 0 for Ferox, as live), so the client tells them apart
+ * by the NPC's confirming line, as RuneLite's Shortest Path does.
  */
 const fs = require("fs");
 const path = require("path");
@@ -31,6 +36,9 @@ const POINT_ATTRIBUTE = "respawn-point:point";
 const UNLOCKED_ATTRIBUTE = "respawn-point:unlocked";
 const CONDITION = /^If (?:the )?player'?s (?:current )?respawn(?: point| location)? is (not )?(?:in )?(.+?):$/i;
 const CHANGES_TO = /^If the respawn point changes to (.+?):$/i;
+
+// gameval VarbitID: FALADOR_SPAWN, CAMELOT_SPAWN, EDGEVILLE_SPAWN, KOUREND_SPAWN, CIVITAS_SPAWN.
+const SPAWN_VARBITS = { falador: 668, camelot: 3910, edgeville: 621, kourend: 12310, fortis: 9805 };
 
 let api = null;
 let data = null;
@@ -91,7 +99,19 @@ function locationOf(player) {
 function setPoint(player, key) {
   if (key !== "lumbridge" && !allowed(player, key)) return false;
   player.setAttribute(POINT_ATTRIBUTE, key === "lumbridge" ? null : key);
+  sendVarbits(player);
   return true;
+}
+
+/** The chosen point's spawn varbit reads 1, the others 0. */
+function sendVarbits(player) {
+  const sender = player.getPacketSender?.();
+  if (!sender) return;
+  const key = player.getAttribute(POINT_ATTRIBUTE);
+  for (const [point, id] of Object.entries(SPAWN_VARBITS)) {
+    const value = point === key ? 1 : 0;
+    if (sender.getVarbit?.(id) !== value) sender.sendVarbit(id, value);
+  }
 }
 
 /** The one-off fee (Krystilia, Ferox): 5 million coins from the inventory, then the point's unlocked. */
@@ -113,7 +133,10 @@ function grantPoint({ player, key, set } = {}) {
   if (!player || !load().points[key]) return false;
   const value = player.getAttribute(UNLOCKED_ATTRIBUTE);
   player.setAttribute(UNLOCKED_ATTRIBUTE, [...new Set([...(Array.isArray(value) ? value : []), key])]);
-  if (set === true) player.setAttribute(POINT_ATTRIBUTE, key);
+  if (set === true) {
+    player.setAttribute(POINT_ATTRIBUTE, key === "lumbridge" ? null : key);
+    sendVarbits(player);
+  }
   return true;
 }
 
@@ -202,7 +225,7 @@ function respawn(event) {
 module.exports = {
   name: "RespawnPoints",
   description: "Respawn points: Lumbridge, or Falador, Edgeville, Prifddinas, Ferox Enclave, Kourend Castle, Civitas illa Fortis or Camelot as their NPCs or the Knight Waves set them, for deaths and the items that send players to their respawn point.",
-  _test: { pointOf, locationOf, setPoint, allowed, payToUnlock, grantPoint, answerCondition, dialogueLine, dialogueChoice, dialogueAction, dialogueVariant, respawn, location, POINT_ATTRIBUTE, UNLOCKED_ATTRIBUTE },
+  _test: { pointOf, locationOf, setPoint, allowed, payToUnlock, grantPoint, answerCondition, dialogueLine, dialogueChoice, dialogueAction, dialogueVariant, respawn, location, sendVarbits, SPAWN_VARBITS, POINT_ATTRIBUTE, UNLOCKED_ATTRIBUTE },
   register(pluginApi) {
     init(pluginApi);
     pluginApi.persistAttribute(POINT_ATTRIBUTE, null);
@@ -215,5 +238,6 @@ module.exports = {
     pluginApi.onCustomEvent("respawn-point:grant", grantPoint);
     pluginApi.onCustomEvent("respawn-point:location", location);
     pluginApi.onCustomEvent("player:respawn", respawn);
+    pluginApi.onPlayerLogin(({ player }) => sendVarbits(player));
   },
 };

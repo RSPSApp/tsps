@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
-import { PluginMessage } from "@runelite/api/events";
+import { ChatMessageType } from "@runelite/api/ChatMessageType";
+import { ChatMessage, PluginMessage } from "@runelite/api/events";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { inject } from "@runelite/client/plugins/PluginInjector";
@@ -9,7 +10,8 @@ import { CollisionMap } from "../game/plugins/shortestpath/pathfinder/CollisionM
 import { InProcessSearchBackend } from "../game/plugins/shortestpath/pathfinder/PathSearch";
 import { FLAG_EAST, FLAG_NORTH, packRegionPosition, SplitFlagMap } from "../game/plugins/shortestpath/pathfinder/SplitFlagMap";
 import type { PlayerSnapshot } from "../game/plugins/shortestpath/requirement/Requirements";
-import { CONFIG_GROUP } from "../game/plugins/shortestpath/ShortestPathConfig";
+import { accountKey, RespawnService } from "../game/plugins/shortestpath/requirement/RespawnService";
+import { CONFIG_GROUP, ShortestPathConfig } from "../game/plugins/shortestpath/ShortestPathConfig";
 import { ShortestPathPlugin } from "../game/plugins/shortestpath/ShortestPathPlugin";
 import { SKILL_LEVELS_LENGTH } from "../game/plugins/shortestpath/transport/Transport";
 import { packWorldPoint as p, unpackWorldX, unpackWorldY } from "../game/plugins/shortestpath/WorldPointUtil";
@@ -51,7 +53,7 @@ async function main(): Promise<void> {
     const plugin = new ShortestPathPlugin(client, {
         configManager: config,
         backend: new InProcessSearchBackend(async () => map, true),
-        readText: async (path) => (path.endsWith("item-variations.tsv") ? readFileSync(`public/${path}`, "utf8") : ""),
+        readText: async (path) => (/(item-variations|respawn-signals)\.tsv$/.test(path) ? readFileSync(`public/${path}`, "utf8") : ""),
         player: () => player,
     });
     assert.equal(ShortestPathPlugin.descriptor.enabledByDefault, false, "off until enabled, like the plugin hub");
@@ -162,6 +164,7 @@ async function main(): Promise<void> {
     await plugin.stop();
     assert.deepEqual(plugin.worldMapMenuEntries({ x: 3250, y: 3205, plane: 0 }), [], "no entries once stopped");
     await lazyBackendFollowsLifecycle();
+    await respawnPoint();
     console.log("shortest-path-plugin: ok");
 }
 
@@ -201,6 +204,150 @@ async function lazyBackendFollowsLifecycle(): Promise<void> {
         g.Worker = saved.Worker;
         g.location = saved.location;
     }
+}
+
+/** RespawnService (upstream ef03ee10): the Respawn Point setting follows the game, per account. */
+async function respawnPoint(): Promise<void> {
+    const signals = readFileSync("public/shortestpath/respawn-signals.tsv", "utf8");
+    const point = () => config.getConfig(ShortestPathConfig).respawnPoint();
+    const reset = () => {
+        for (const key of config.getConfigurationKeys(`${CONFIG_GROUP}.`)) config.unsetConfiguration(CONFIG_GROUP, key.slice(CONFIG_GROUP.length + 1));
+    };
+    reset();
+    let account: string | null = null;
+    const service = new RespawnService(signals, config, () => account);
+    const varbits = new Map<number, number>();
+    const tick = () => service.onGameTick((id) => varbits.get(id) ?? 0);
+
+    // The old Prifddinas toggle carries over once, and is then gone.
+    config.setConfiguration(CONFIG_GROUP, "respawnPrifddinas", true);
+    service.loadFromProfile();
+    assert.equal(point(), "PRIFDDINAS", "a stored Prifddinas toggle carries over");
+    assert.equal(config.getConfiguration(CONFIG_GROUP, "respawnPrifddinas"), undefined, "the old key is removed");
+
+    // Varbit points: set when the varbit reads 1; left for Lumbridge after it reads 0 for 3 ticks.
+    varbits.set(668, 1);
+    tick();
+    assert.equal(point(), "FALADOR", "Falador's varbit sets Falador");
+    varbits.set(668, 0);
+    tick();
+    tick();
+    assert.equal(point(), "FALADOR", "a varbit still 0 two ticks after a login or hop is not a switch");
+    tick();
+    assert.equal(point(), "LUMBRIDGE", "the third tick at 0 is a switch back to Lumbridge");
+    varbits.set(9805, 1);
+    tick();
+    assert.equal(point(), "CIVITAS_ILLA_FORTIS");
+    varbits.set(9805, 0);
+    varbits.set(621, 1);
+    tick();
+    assert.equal(point(), "EDGEVILLE", "a switch between two varbit points lands in the same tick");
+    varbits.clear();
+    tick(); tick(); tick();
+
+    // Dialogue points: the NPC's confirmation line, tags stripped.
+    service.onDialogue("<col=0000ff>Crefydd|Then it shall be so. From now on, you will respawn in Prifddinas.</col>");
+    assert.equal(point(), "PRIFDDINAS", "Crefydd's confirmation sets Prifddinas");
+    tick(); tick(); tick();
+    assert.equal(point(), "PRIFDDINAS", "a point without a varbit is not reset by the varbits");
+    service.onDialogue("Ferox|Thank you, you'll respawn in the Enclave from here on out.");
+    assert.equal(point(), "FEROX_ENCLAVE");
+    service.onDialogue("Ferox|Hello there.");
+    service.onDialogue("Ferox|Done.");
+    assert.equal(point(), "FEROX_ENCLAVE", "Ferox's \"Done.\" alone is not a switch");
+    service.onDialogue("Qsv1|Yes, switch my respawn to Lumbridge.");
+    service.onDialogue("Ferox|Done.");
+    assert.equal(point(), "LUMBRIDGE", "\"Done.\" right after choosing Lumbridge is");
+
+    // Per account: each account keeps its own point.
+    account = "alice";
+    config.setConfigValue(ShortestPathConfig, "respawnPoint", "FEROX_ENCLAVE");
+    service.adopt();
+    assert.equal(config.getConfiguration(CONFIG_GROUP, accountKey("alice")), "FEROX_ENCLAVE");
+    account = "bob";
+    service.loadFromProfile();
+    assert.equal(point(), "FEROX_ENCLAVE", "an account seen first keeps the current point");
+    config.setConfigValue(ShortestPathConfig, "respawnPoint", "CAMELOT");
+    service.adopt();
+    account = "alice";
+    service.loadFromProfile();
+    assert.equal(point(), "FEROX_ENCLAVE", "alice's point is restored at her login");
+    account = "bob";
+    service.loadFromProfile();
+    assert.equal(point(), "CAMELOT");
+
+    // The plugin: account changes on a tick, dialogue chat, the saved point, and the message override.
+    reset();
+    const vars = new Map<number, number>();
+    const c: any = { ...client, localPlayerName: "Carol", varManager: { getVarbit: (id: number) => vars.get(id) ?? 0, getVarp: () => 0 } };
+    const bus = new EventBus();
+    // This tab's config, over the same storage, hearing other tabs' localStorage writes.
+    const storage = (config as any).storage;
+    let otherTabWrites: ((event: Partial<StorageEvent>) => void) | undefined;
+    (globalThis as any).window = { addEventListener: (_: string, handler: any) => { otherTabWrites = handler; }, removeEventListener() {} };
+    const tabConfig = new ConfigManager(bus, storage);
+    delete (globalThis as any).window;
+    const plugin = new ShortestPathPlugin(c, {
+        configManager: tabConfig,
+        backend: new InProcessSearchBackend(async () => map, true),
+        readText: async (path) => (/(item-variations|respawn-signals)\.tsv$/.test(path) ? readFileSync(`public/${path}`, "utf8") : ""),
+        player: () => player,
+    });
+    await plugin.start();
+    await plugin.ensureLoaded();
+    bus.register(plugin);
+    config.addListener((event) => bus.post(event));
+    const settings = () => (plugin as any).routingSettings();
+    assert.equal(settings().respawnPoint, "Lumbridge");
+    vars.set(3910, 1);
+    plugin.onGameTick();
+    assert.equal(point(), "CAMELOT", "the plugin ticks the service");
+    assert.equal(settings().respawnPoint, "Camelot", "the gates read the point by name");
+    assert.equal(config.getConfiguration(CONFIG_GROUP, accountKey("carol")), "CAMELOT", "and the account keeps it");
+    vars.clear();
+    bus.post(new ChatMessage(ChatMessageType.DIALOG, "", "Crefydd|Then it shall be so. From now on, you will respawn in Prifddinas.", null));
+    assert.equal(point(), "PRIFDDINAS", "dialogue chat reaches the service");
+    bus.post(new ChatMessage(ChatMessageType.GAMEMESSAGE, "", "Ferox|Thank you, you'll respawn in the Enclave from here on out.", null));
+    assert.equal(point(), "PRIFDDINAS", "only dialogue chat counts");
+    c.localPlayerName = "Dave";
+    plugin.onGameTick();
+    assert.equal(point(), "PRIFDDINAS", "a new account starts from the current point");
+    config.setConfigValue(ShortestPathConfig, "respawnPoint", "KOUREND_CASTLE");
+    assert.equal(config.getConfiguration(CONFIG_GROUP, accountKey("dave")), "KOUREND_CASTLE", "a point chosen in the panel is saved too");
+    c.localPlayerName = "Carol";
+    plugin.onGameTick();
+    assert.equal(point(), "PRIFDDINAS", "logging back in restores carol's point");
+
+    // Another tab, logged in as erin, moves the shared setting to Falador: not carol's point.
+    const key = `rl.config.${CONFIG_GROUP}.respawnPoint`;
+    const old = storage.getItem(key);
+    storage.setItem(key, "Falador");
+    otherTabWrites!({ key, oldValue: old, newValue: "Falador" });
+    assert.equal(settings().respawnPoint, "Prifddinas", "another tab's point does not route this one");
+    assert.equal(config.getConfiguration(CONFIG_GROUP, accountKey("carol")), "PRIFDDINAS", "nor is it saved as this account's");
+    plugin.onGameTick(); plugin.onGameTick(); plugin.onGameTick();
+    assert.equal(point(), "FALADOR", "and this tab does not write its own point back over it");
+
+    // RuneLite reloads the profile's point at every start, not only on an account change.
+    await plugin.stop();
+    config.setConfiguration(CONFIG_GROUP, accountKey("carol"), "EDGEVILLE");
+    await plugin.start();
+    plugin.onGameTick();
+    assert.equal(settings().respawnPoint, "Edgeville", "a restart reloads carol's saved point");
+
+    // A plugin sending the old respawnPrifddinas override still gets Prifddinas routes.
+    config.setConfigValue(ShortestPathConfig, "respawnPoint", "LUMBRIDGE");
+    bus.post(new PluginMessage("shortestpath", "path", { config: { respawnPrifddinas: true } }));
+    assert.equal(settings().respawnPoint, "Prifddinas");
+    bus.post(new PluginMessage("shortestpath", "clear", {}));
+    bus.post(new PluginMessage("shortestpath", "path", { config: { respawnPrifddinas: true, respawnPoint: "Ferox Enclave" } }));
+    assert.equal(settings().respawnPoint, "Ferox Enclave", "an explicit respawnPoint wins");
+    bus.post(new PluginMessage("shortestpath", "clear", {}));
+    config.setConfigValue(ShortestPathConfig, "respawnPoint", "CAMELOT");
+    bus.post(new PluginMessage("shortestpath", "path", { config: { respawnPoint: "Nowhere" } }));
+    assert.equal(settings().respawnPoint, "Camelot", "an unknown point in a message leaves this tab's point");
+    await plugin.stop();
+    reset();
 }
 
 main().catch((error) => {

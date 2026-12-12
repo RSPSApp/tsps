@@ -1023,6 +1023,19 @@ test("Culling Spree: the Slayer helmet (i)'s boosts and protection without one (
     assert.deepEqual([modifiers.melee(entity(player), 60), modifiers.magic(entity(player), 40)], [60, 40]);
     assert.equal(Equipment.protectedFrom(player, banshee), false);
   }
+  // The gas checks that name their own headgear: Nex's Smoke virus, Duke Sucellus, the sulphur mine.
+  const Nex = require("../plugins/bosses/nex/Common.Nex");
+  Nex.init({ core: { ...core, ItemDefinition: { forId: () => null } }, emitCustomEvent: emit });
+  const Duke = require("../plugins/bosses/dukesucellus/Common.DukeSucellus");
+  Duke.init({ core, emitCustomEvent: emit });
+  const Sulphur = require("../plugins/areas/SulphurMine.plugin");
+  Sulphur.register({ core: { ...core, Area: class {}, Boundary: class {} }, emitCustomEvent: emit, registerArea() {} });
+  const gas = [require("../plugins/bosses/nex/Specials.Nex").wearsGasProtection, Duke.faceCovered, Sulphur._test.wearsBreathingFilter];
+  const bare = (player) => Object.assign(player, { getEquipment: () => ({ get: () => null, getItems: () => [] }) });
+  for (const covered of gas) {
+    assert.equal(covered(bare(who.relic)), true);
+    for (const player of others(who)) assert.equal(covered(bare(player)), false);
+  }
 });
 
 test("Flow State: catches roll every 2 ticks", () => {

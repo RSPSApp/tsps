@@ -204,7 +204,10 @@ function wearsGasProtection(player) {
   const { ItemDefinition } = Common.core;
   const head = player.getEquipment().getItems()[0];
   const name = String(ItemDefinition.forId(head?.getId?.() ?? -1)?.getName?.() ?? "").toLowerCase();
-  return GAS_PROTECTION.includes(name) || name.includes("slayer helmet");
+  if (GAS_PROTECTION.includes(name) || name.includes("slayer helmet")) return true;
+  const helmet = { player, worn: null }; // a league relic's helmet, unworn
+  Common.api.emitCustomEvent("slayer:helmet", helmet);
+  return helmet.worn !== null;
 }
 
 function magicDefence(player) {

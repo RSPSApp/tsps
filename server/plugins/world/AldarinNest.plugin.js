@@ -61,11 +61,13 @@ function place(player, itemId, slot) {
   show(player, itemId, PLACED);
 }
 
-function useOnNest({ player, objectId, itemId, itemSlot }) {
-  if (objectId !== NEST_LOC) return false;
+function useOnNest(event) {
+  const { player, objectId, itemId, itemSlot } = event;
+  if (objectId !== NEST_LOC) return;
+  event.handled = true;
   if (storedItem(player)) {
     player.sendMessage(OCCUPIED);
-    return true;
+    return;
   }
   const item = definition(itemId);
   const claws = itemId === CLAWS;
@@ -73,7 +75,6 @@ function useOnNest({ player, objectId, itemId, itemSlot }) {
   else if (!claws && Math.max(item.getValue(), item.getGuidePrice()) > MAX_VALUE) show(player, itemId, VALUABLE);
   else if (claws) confirm(player, itemId, itemSlot);
   else place(player, itemId, itemSlot);
-  return true;
 }
 
 function confirm(player, itemId, slot) {

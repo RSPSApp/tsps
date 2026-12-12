@@ -58,7 +58,12 @@ function createPlayer(itemId) {
   };
 }
 
-const use = (player, itemId) => hooks.use({ player, objectId: 55400, itemId, itemSlot: 0 });
+// The function form of onItemOnObject is only "handled" if the event says so.
+const use = (player, itemId) => {
+  const event = { player, objectId: 55400, itemId, itemSlot: 0 };
+  hooks.use(event);
+  return event.handled;
+};
 const search = (player) => hooks.search({ player, objectId: 55400 });
 
 test("a steel dagger left over a logout comes back as an ochre snelm (#7791)", () => {

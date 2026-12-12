@@ -10,6 +10,8 @@
  * is stopped by the Mining loop, which finds no rock there.
  * shortcut: no capture shows the move, so the swap is a plain loc change with no sound or animation.
  */
+const { createMovingRock } = require("./MovingRock.Mining");
+
 const SPOTS = [
   { x: 2908, y: 10311, face: 3 },
   { x: 2915, y: 10311, face: 0 },
@@ -27,79 +29,14 @@ const AMOUNT_BY_LEVEL = [
   { from: 75, min: 1, max: 2 },
 ];
 
-let api;
-let core;
-let active = null;
-let wait = 0;
-
 /** The essence a success gives at this visible Mining level. */
 function essenceAmount(level, random = Math.random) {
   const band = AMOUNT_BY_LEVEL.find(({ from }) => level >= from) ?? AMOUNT_BY_LEVEL.at(-1);
   return band.min + Math.floor(random() * (band.max - band.min + 1));
 }
 
-function locAt(spot, locId) {
-  return core.MapObjects.get(locId, new core.Location(spot.x, spot.y, 0), null);
-}
+const crystals = createMovingRock({
+  spots: SPOTS, activeId: CRYSTALS_ID, idleId: WALL_ID, z: 0, minTicks: MIN_TICKS, maxTicks: MAX_TICKS,
+});
 
-function swap(from, to) {
-  core.MapObjects.remove(from);
-  core.ObjectManager.deregister(from, false);
-  core.ObjectManager.register(to, true);
-}
-
-function showCrystals(spot) {
-  const wall = locAt(spot, WALL_ID);
-  if (!wall) return false;
-  swap(wall, new core.GameObject(CRYSTALS_ID, wall.getLocation().clone(), wall.getType(), wall.getFace(), null));
-  return true;
-}
-
-function hideCrystals(spot) {
-  const crystals = locAt(spot, CRYSTALS_ID);
-  if (!crystals) return;
-  swap(crystals, new core.GameObject(WALL_ID, crystals.getLocation().clone(), crystals.getType(), crystals.getFace(), null));
-}
-
-function nextWait(random = Math.random) {
-  return MIN_TICKS + Math.floor(random() * (MAX_TICKS - MIN_TICKS + 1));
-}
-
-/** Moves the crystals to a random one of the other spots, or starts them at a random spot. */
-function move(random = Math.random) {
-  const others = SPOTS.filter((spot) => spot !== active);
-  const target = others[Math.floor(random() * others.length)];
-  if (!showCrystals(target)) return false;
-  if (active) hideCrystals(active);
-  active = target;
-  wait = nextWait(random);
-  return true;
-}
-
-function tick() {
-  // The map's regions may not be loaded yet at startup: try again next tick.
-  if (!active) {
-    move();
-    return;
-  }
-  if (--wait <= 0) move();
-}
-
-function start() {
-  core.TaskManager.submit(new (class extends core.Task {
-    constructor() {
-      super(1);
-    }
-    execute() {
-      tick();
-    }
-  })());
-}
-
-function attach(pluginApi) {
-  api = pluginApi;
-  core = pluginApi.core;
-  api.onServerStartup(start);
-}
-
-module.exports = { attach, essenceAmount, _test: { move, tick, SPOTS, state: () => ({ active, wait }) } };
+module.exports = { attach: crystals.attach, essenceAmount, _test: crystals._test };

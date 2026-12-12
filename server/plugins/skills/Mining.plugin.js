@@ -16,6 +16,7 @@ const Saltpetre = require("./mining/Saltpetre.Mining");
 const VarrockArmour = require("./mining/VarrockArmour.Mining");
 const ProspectorOutfit = require("./mining/ProspectorOutfit.Mining");
 const AncientEssence = require("./mining/AncientEssence.Mining");
+const DaeyaltEssence = require("./mining/DaeyaltEssence.Mining");
 const DenseRunestone = require("./mining/DenseRunestone.Mining");
 const { pauseForLevelUp, modalPause, actionInterval } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
@@ -328,6 +329,14 @@ const ESSENCE_ROCKS = [
   // Wiki Ancient essence crystals: 75 Mining, 13.5 XP, 1-4 essence by level, never mined out (the active
   // spot moves instead, see AncientEssence.Mining), no pet. No published chart: every roll lands.
   { objectName: "Ancient essence crystals", level: 75, xp: 13.5, oreId: ItemIdentifiers.ANCIENT_ESSENCE, gems: true, respawnTicks: 0, infinite: true, essenceByLevel: true, oreMessage: "You manage to mine some ancient essence." },
+  // Wiki Daeyalt essence mine: 60 Mining, 2-3 shards and 5 XP a success, a gem roll first; the active rock moves
+  // (see DaeyaltEssence.Mining). "Mining level does not" change the rate, so a flat chance: an estimate from the
+  // Wiki's 4,000 shards an hour with a dragon pickaxe. rsprox 1862: sound 3600, no success line.
+  {
+    objectName: "Daeyalt Essence", level: 60, xp: 5, oreId: ItemIdentifiers.DAEYALT_SHARD, chance: [193, 193], gems: true,
+    respawnTicks: 0, infinite: true, silent: true,
+    outcomes: [{ itemId: ItemIdentifiers.DAEYALT_SHARD, min: 2, max: 3, weight: 1, xp: 5 }],
+  },
 ];
 
 /**
@@ -1351,6 +1360,7 @@ module.exports = {
     VarrockArmour.attach(api);
     ProspectorOutfit.attach(api);
     AncientEssence.attach(api);
+    DaeyaltEssence.attach(api);
     DenseRunestone.attach(api, { findBestPickaxe, xpMultiplier: ProspectorOutfit.xpMultiplier });
 
     api.log("registered", {

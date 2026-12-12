@@ -2943,6 +2943,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   achievements plugin's `combat-achievements:completed`, backfilled at login from the plugin's
   `combat-achievements:has-task` ("Defeat Awakened Vardorvis" is "Vardorvis Sleeper", "Defeat Vorkath
   5 Times Without Special Damage" is "Dodging the Dragon").
+  "Convert 2,000 Daeyalt shards into essence" is the deed `daeyalt:converted { amount }` (Noranna, one go).
 - **Experience** (`Triggers.LeagueTasks.js`): `experience { skills, amount, count }`, at least
   `amount` XP in `count` of the skills, on `onExperienceGained` and at login. "Obtain N Million
   <Skill> XP"; "... XP in a combat skill" takes the description's list (Prayer is in the 100

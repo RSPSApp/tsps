@@ -1088,7 +1088,11 @@ module.exports = function attach(api) {
   api.onCustomEvent("drift-net:caught", (event) => obtained("drift-net", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("fishing:junk", (event) => obtained("fishing", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("hunter:impling-loot", implingLoot);
-  api.onCustomEvent("random-events:reward", (event) => obtained("random-event", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
+  api.onCustomEvent("random-events:reward", (event) => {
+    const reward = { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 };
+    obtained("random-event", reward);
+    if (event.source) obtained(event.source, reward);
+  });
   api.onCustomEvent("phantom-muspah:frozen-cache", (event) => obtained("cache-open", { player: event.player, itemId: event.itemId, amount: 1 }));
   api.onCustomEvent("woodcutting:nest-search", nestSearch);
   api.onCustomEvent("motherlode:nuggets", nuggets);

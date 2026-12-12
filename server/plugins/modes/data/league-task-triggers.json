@@ -647,6 +647,7 @@
     "kill-a-creature-in-mount-karuulm": {"kind": "kill-any-with", "without": ["Boots of stone", "Boots of brimstone", "Granite boots"], "place": "karuulm-slayer-dungeon", "count": 1},
     "equip-the-amulet-of-the-eye-under-the-portal": {"kind": "equip", "items": ["Amulet of the Eye"], "inside": {"rects": [[3340, 3290, 3350, 3300]], "z": 0, "from": "the portal north of Al Kharid (loc 44856 at 3343,3295) and the Wiki task's pin 3345,3291"}, "count": 1},
     "have-a-conversation-with-a-cat": {"kind": "npc-op", "npcs": ["Cat", "Hellcat", "Lazy cat", "Lazy hellcat", "Wily cat", "Wily hellcat", "Overgrown cat", "Overgrown hellcat"], "option": "talk-to", "catspeak": true, "count": 1}
+    "convert-2-000-daeyalt-shards-into-essence": {"kind": "deed", "event": "daeyalt:converted", "atLeast": {"amount": 2000}, "count": 1}
   },
   "5": {
     "use-a-hat-stand": {"kind": "deed", "event": "hat-stand:used", "count": 1},

@@ -138,6 +138,47 @@ class PresentationTest {
   }
 
   @Test
+  void bankHighlightsSplitTheEnclosingStepsFromTheStartedStep() {
+    try (var engine = new BridgeEngine()) {
+      var req = BridgeTest.request("lostTribeBank", 1, "the_lost_tribe");
+      var snapshot = req.getAsJsonObject("snapshot");
+      snapshot
+          .getAsJsonObject("varbits")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestVarbits.QUEST_THE_LOST_TRIBE.getId(), 3);
+      snapshot
+          .getAsJsonObject("questStates")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestHelperQuest.THE_LOST_TRIBE.getId(),
+              "IN_PROGRESS");
+      var active = engine.evaluate(req).getAsJsonObject("activeStep");
+      // goMineRubble (a ConditionalStep) holds the pickaxe; ConditionalStep.makeWidgetOverlayHint
+      // calls renderBank with it whether or not the Quest Helper bank tab is open.
+      var bank = active.getAsJsonObject("bankHighlights");
+      assertNotNull(bank, active.toString());
+      var always = new java.util.HashSet<Integer>();
+      bank.getAsJsonArray("always").forEach(e -> always.add(e.getAsInt()));
+      assertTrue(always.contains(1265), "bronze pickaxe in the bank: " + bank);
+    }
+  }
+
+  @Test
+  void bankHighlightsOfTheStartedStepSkipHiddenRequirements() {
+    try (var engine = new BridgeEngine()) {
+      engine.evaluate(BridgeTest.request("bankHidden", 1, "CooksAssistant"));
+      var s = engine.sessions.get("bankHidden");
+      // Unhighlighted and met or not: renderBank draws every item requirement's ids.
+      var step = new DetailedQuestStep(s.helper, "Get the key.", new ItemRequirement("Knife", 946));
+      var bank = s.export(step).getAsJsonObject("bankHighlights");
+      assertEquals(946, bank.getAsJsonArray("outsideQuestTab").get(0).getAsInt());
+      assertEquals(0, bank.getAsJsonArray("always").size());
+      step.hideRequirements = true;
+      assertEquals(
+          0, s.export(step).getAsJsonObject("bankHighlights").getAsJsonArray("outsideQuestTab").size());
+    }
+  }
+
+  @Test
   void dialogChoicesIncludeTheEnclosingConditionalStepsChoices() {
     try (var engine = new BridgeEngine()) {
       var req = BridgeTest.request("lostTribeDuke", 1, "the_lost_tribe");
@@ -170,6 +211,36 @@ class PresentationTest {
       assertTrue(
           texts.contains("Hans says he saw something in the cellar"),
           "Duke choices highlighted: " + active);
+    }
+  }
+
+  @Test
+  void mapPointIsTheStartedStepsDefinedPoint() {
+    try (var engine = new BridgeEngine()) {
+      var req = BridgeTest.request("lostTribeMap", 1, "the_lost_tribe");
+      var snapshot = req.getAsJsonObject("snapshot");
+      snapshot
+          .getAsJsonObject("varbits")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestVarbits.QUEST_THE_LOST_TRIBE.getId(), 2);
+      snapshot
+          .getAsJsonObject("questStates")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestHelperQuest.THE_LOST_TRIBE.getId(),
+              "IN_PROGRESS");
+      var player = snapshot.getAsJsonObject("localPlayer");
+      player.addProperty("x", 3210);
+      player.addProperty("y", 3221);
+      player.addProperty("plane", 1);
+      snapshot.addProperty("plane", 1);
+      var active = engine.evaluate(req).getAsJsonObject("activeStep");
+      // talkToDuke: new NpcStep(..., new WorldPoint(3210, 3222, 1), ...). DetailedQuestStep.startUp
+      // puts its QuestHelperWorldMapPoint there.
+      var point = active.getAsJsonObject("mapPoint");
+      assertNotNull(point, active.toString());
+      assertEquals(3210, point.get("x").getAsInt());
+      assertEquals(3222, point.get("y").getAsInt());
+      assertEquals(1, point.get("plane").getAsInt());
     }
   }
 

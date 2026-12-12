@@ -235,12 +235,15 @@ function catchFish(player, fight, harpoon, special) {
   fight.addPoints(player, DATA.points.fish);
   // The extra jumping fish uses no charge of its own, as Fishing infers for its extra catches.
   useCharge(player, harpoon);
-  if (special && inventory.getFreeSlots() > 0 && Math.random() < DATA.catch.bonusChance) {
+  const extra = special && inventory.getFreeSlots() > 0 && Math.random() < DATA.catch.bonusChance;
+  if (extra) {
     inventory.adds(landRaw(player, harpoon), 1);
     spam(player, "You manage to catch an extra harpoonfish as it jumps out of the water.");
     fight.addPoints(player, DATA.points.fish);
   }
   inventory.refreshItems();
+  // tracking_fish_caught: +1 a harpoonfish, +2 with the extra (241/1001563, 242/1001799).
+  Shared.api().emitCustomEvent("fishing:count-fish", { player, amount: extra ? 2 : 1 });
   // As Fishing's own event: `barehand` lets Barbarian Training finish Otto's harpoon lesson from a cove catch.
   Shared.api().emitCustomEvent("fishing:success", { player, skill: Shared.core().Skill.FISHING, itemId: landed, petBase: null,
     barehand: harpoon.barehand === true, stop: false });

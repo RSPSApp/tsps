@@ -49,6 +49,14 @@ const ANIM = Object.freeze({
 const FULL_INVENTORY_STATEMENT = "You can't carry any more fish.";
 const FULL_INVENTORY_SOUND = 2277;
 
+// tracking_fish_caught: one per item a catch lands, by its amount (rsprox captures 227/00075 and
+// 1000407: karambwanji +12..+18 a catch; 227/01718 t4253: big net boots and mackerel +1 each; 241/1001563
+// and 242/1001799: harpoonfish and its extra +2; 227/01710 t849: a league-relic auto-cooked catch +1).
+// Clue bottles and scroll boxes never move it (227/00101, 234/00789). Sent at login like the logs and
+// ore ones. Ours: a catch the infernal harpoon cooks away counts too, as that cooked catch did.
+const FISH_CAUGHT_VARP = "tracking_fish_caught";
+const FISH_CAUGHT_ATTRIBUTE = "fishing:fish-caught";
+
 // Start lines (rsprox captures): nets 7 recordings, harpoons 12, rods 8, lobster pots 6.
 const CAST_NET = "You cast out your net...";
 const CAST_LINE = "You cast out your line...";
@@ -870,6 +878,29 @@ function rollCatch(player, tool, random = Math.random, bonus = 100) {
   return caught;
 }
 
+/** One more `amount` for tracking_fish_caught. This plugin is its only writer ("fishing:count-fish"). */
+function countFish(player, amount = 1) {
+  if (!player || !(amount > 0)) return;
+  const caught = (Number(player.getAttribute(FISH_CAUGHT_ATTRIBUTE)) || 0) + amount;
+  player.setAttribute(FISH_CAUGHT_ATTRIBUTE, caught);
+  player.getPacketSender().sendConfig(CacheDefinitions.getVarpId(FISH_CAUGHT_VARP), caught);
+}
+
+/** Catches landed outside a fishing spot session (Tempoross, the Gauntlet's ponds) count the same. */
+function countCaughtFish({ player, amount = 1 }) {
+  countFish(player, amount);
+}
+
+/** The counter for whoever shows it ("fishing:fish-caught"). */
+function answerFishCaught(query) {
+  query.count = Number(query.player?.getAttribute(FISH_CAUGHT_ATTRIBUTE)) || 0;
+}
+
+function sendFishCaught({ player }) {
+  const caught = Number(player.getAttribute(FISH_CAUGHT_ATTRIBUTE)) || 0;
+  if (caught > 0) player.getPacketSender().sendConfig(CacheDefinitions.getVarpId(FISH_CAUGHT_VARP), caught);
+}
+
 /** Fishing's chat lines go on the spam channel, as every recorded one does. */
 function spam(player, text) {
   player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, text);
@@ -919,11 +950,13 @@ function landExtra(player, tool, variant, fish, amount, flaked) {
   if (!source || (source === "blessing" && fish.junk && tool !== TOOLS.STRANGLEWOOD_ROD)) return;
   const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : null;
   if (variant.infernal && InfernalHarpoon.tryCookFish(player, fish.id)) {
+    countFish(player, amount);
     if (message) spam(player, message);
     return;
   }
   if (!hasRoom(player, fish)) return;
   giveCatch(player, fish.id, amount, 0, tool);
+  countFish(player, amount);
   if (message) spam(player, message);
 }
 
@@ -945,6 +978,8 @@ function landCatch(player, tool, variant, caught, spotId = null) {
       // `place` names the spot with a table of its own: "stranglewood" or "fortis-park".
       if (fish.junk) pluginApi.emitCustomEvent("fishing:junk", { player, itemId: fish.id, amount, place: tool === TOOLS.STRANGLEWOOD_ROD ? "stranglewood" : tool === TOOLS.PARK_NET ? "fortis-park" : undefined });
     }
+    // Ours: a catch the infernal harpoon cooks away still counts (see FISH_CAUGHT_VARP).
+    countFish(player, amount);
     if (variant.crystal) {
       CrystalHarpoon.tryUseCharge(player);
     }
@@ -1208,9 +1243,13 @@ function endFishingSession({ player }) {
 
 module.exports = {
   name: "Fishing",
-  description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls and catches.",
+  description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",
   register(api) {
     pluginApi = api;
+    api.persistAttribute(FISH_CAUGHT_ATTRIBUTE, 0);
+    api.onPlayerLogin(sendFishCaught);
+    api.onCustomEvent("fishing:count-fish", countCaughtFish);
+    api.onCustomEvent("fishing:fish-caught", answerFishCaught);
     TaskManager = api.getTaskManager();
     World = api.getWorld();
     const activeSessions = new Map();

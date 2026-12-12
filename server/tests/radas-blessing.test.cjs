@@ -280,7 +280,8 @@ async function fishingLoop() {
       getLocation: () => p.at,
       performAnimation: (animation) => p.animations.push(animation.getId()),
       sendMessage: (message) => p.messages.push(message),
-      getPacketSender: () => ({ sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
       getDialogueManager: () => ({ startDialogues: (chain) => p.statements.push(chain) }),
       getEquipment: () => ({ contains: () => false, getItems: () => new Array(14).fill(null) }),
       getSkillManager: () => ({

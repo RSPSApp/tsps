@@ -106,6 +106,11 @@ assert.equal(applyChoiceRules(manager, [{ groupId: 219, childId: 1, number: fals
 const near = highlightedItems(step, { localPlayer: { x: 3210, y: 3215, plane: 0 } } as any);
 assert.deepEqual([...near.inventory], [1944]); assert.deepEqual([...near.bank], [1944]);
 assert.deepEqual([...highlightedItems(step, { localPlayer: { x: 3000, y: 3500, plane: 0 } } as any).inventory], [1944, 8008]);
+const farAway = { localPlayer: { x: 3000, y: 3500, plane: 0 } } as any;
+assert.deepEqual([...highlightedItems({ ...step, hideRequirements: true }, farAway).inventory], [1944], "a step that hides its requirements skips its teleports");
+// The distance is to the step's defined point; a marked tile is not one, so with no defined point no teleport shows.
+const markedOnly = { ...step, targets: [{ kind: "tile" as const, x: 3210, y: 3215, plane: 0, marked: true }] };
+assert.deepEqual([...highlightedItems(markedOnly, farAway).inventory], [1944], "no defined point: no teleports");
 
 assert.deepEqual(wrapText("<col=ff0000>Speak to</col> the Cook in Lumbridge", 60, s => s.length * 6), ["Speak to", "the Cook", "in", "Lumbridge"]);
 

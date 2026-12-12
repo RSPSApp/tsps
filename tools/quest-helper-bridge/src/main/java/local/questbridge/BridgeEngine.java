@@ -203,7 +203,12 @@ public final class BridgeEngine implements AutoCloseable {
                 "INCOMPLETE_LIFECYCLE",
                 "ConditionalStep.startUp",
                 "Conditional step has not completed startup");
-          result.add("activeStep", s.export(step));
+          JsonObject active = s.export(step);
+          // Enclosing ConditionalSteps highlight their own item requirements as well.
+          active.add(
+              "inventoryHighlights",
+              PresentationExport.inventoryHighlights(s.helper.getCurrentStep(), s.snapshot.client));
+          result.add("activeStep", active);
         }
         JsonArray panels = new JsonArray();
         for (var panel : s.helper.getPanels()) {
@@ -604,6 +609,8 @@ public final class BridgeEngine implements AutoCloseable {
             PresentationExport.requirements(
                 PresentationExport.castList(field(d, "teleport")), snapshot.client, services.config));
         o.add("inventoryHighlights", PresentationExport.inventoryHighlights(d, snapshot.client));
+        // DetailedQuestStep.makeWidgetOverlayHint skips its teleports too.
+        if (d.hideRequirements) o.addProperty("hideRequirements", true);
       }
       for (var c : step.getChoices().getChoices()) {
         JsonObject x = new JsonObject();

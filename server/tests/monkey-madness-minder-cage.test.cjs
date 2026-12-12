@@ -285,3 +285,16 @@ test('monkey bank legacy tab/search withdrawals remain possible but cannot be de
   assert.equal(p.getInventory().getAmount(MONKEY), 2);
   assert.equal(storedMonkeys(p), 0, 'no loss or duplication after repeat refusal');
 });
+
+test('a teleport makes the backpack monkey vanish; other items stay (#6614)', t => {
+  const { p } = minderPlayer();
+  t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
+  p.getInventory().setItem(0, new core.Item(MONKEY, 1));
+  p.getInventory().setItem(1, new core.Item(core.ItemIdentifiers.LOBSTER, 1));
+  core.TeleportHandler.teleport(p, new Location(3222, 3218, 0), core.TeleportType.NORMAL, false);
+  assert.equal(p.getInventory().getAmount(MONKEY), 1, 'still carried while the cast plays');
+  for (let i = 0; i < 10; i++) core.TaskManager.process();
+  assert.ok(p.getLocation().equals(new Location(3222, 3218, 0)), 'the teleport landed');
+  assert.equal(p.getInventory().getAmount(MONKEY), 0);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.LOBSTER), 1);
+});

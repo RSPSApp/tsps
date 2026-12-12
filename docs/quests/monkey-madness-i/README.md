@@ -23,6 +23,13 @@ been played in a client.
 
 ## Findings
 
+### 2026-12-12 · partial #6614 teleport correction
+
+Any teleport that lands ("teleport:landed") now removes the zoo monkey from the inventory: the
+[Wiki's Monkey page](https://oldschool.runescape.wiki/w/Monkey_(Monkey_Madness_I)) says "Using any
+form of teleportation will cause the monkey to vanish". A zoo monkey hands out another while the
+quest still needs one. No message is sent: none is recorded. Refs #6614 (item 9).
+
 ### 2026-12-09 · partial #6614 banking correction
 
 The zoo monkey (4033) cannot be newly deposited through the bank or deposit box, as the
@@ -33,7 +40,7 @@ Focused checks use the real Bank and registered deposit-box handlers, including 
 legacy tab/search withdrawal and repeated deposit refusal. The generic refusal text is the repository's
 unbankable-item message, not a recorded Monkey-specific line.
 
-Refs #6614 only: this is the banking boundary for item 9. **Teleporting still does not remove the monkey.**
+Refs #6614 only: this is the banking boundary for item 9. Teleport loss was added later (below).
 The chapter plaques, gorilla patrol, Monkey's Aunt and other reported scenes/map/dialogue gaps remain outside
 this repair. The RFD/Awowogei blocker was addressed separately by [#7122](https://github.com/RSPSApp/tsps/pull/7122).
 

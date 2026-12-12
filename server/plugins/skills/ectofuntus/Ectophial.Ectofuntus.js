@@ -100,7 +100,11 @@ function pour(player, clicked, destination) {
       if (tick === TELEPORT_TICK) {
         refilling.add(player);
         player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+        const from = player.getLocation().clone();
+        const fromInstance = player.getPrivateArea?.() != null;
         player.moveTo(destination);
+        // As the core's teleports do: content that must react to any teleport (the zoo monkey) listens here.
+        Common.api.emitCustomEvent("teleport:landed", { player, from, fromInstance, to: destination });
         Common.api.emitCustomEvent("ectophial:arrived", { player });
         Common.spam(player, "...and the world changes around you.");
       } else if (tick === KNEEL_TICK) {

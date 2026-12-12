@@ -72,7 +72,9 @@
  *    enforced.
  *  - The zoo monkey cannot be newly deposited in a bank (Wiki, Monkey, rev 15381016). Legacy banked
  *    copies may still be withdrawn; this does not migrate or delete saved bank history.
- *  - The wiki's "teleporting loses the monkey" rule is not enforced.
+ *  - A landed teleport ("teleport:landed") removes the zoo monkey (Wiki, Monkey); quest travel (Daero,
+ *    Waydar, Lumdo) is not a teleport. Plugin-owned moves that never emit it (a portal nexus, escape
+ *    crystals) keep the monkey.
  *  - Daero (npc 2020) is an existing Grand Tree first-floor spawn; this plugin
  *    only re-sends its mm_daero transform varbit, it does not spawn a duplicate.
  *  - The quest owns six climbs (the temple trapdoor, the two underground
@@ -1472,6 +1474,14 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     event.player.sendMessage("A magical force prevents you from banking this item!");
   }
 
+  /** Wiki Monkey (Monkey Madness I): "Using any form of teleportation will cause the monkey to
+   * vanish." The zoo monkeys hand out another while the quest still needs one. */
+  function loseMonkeyOnTeleport({ player }) {
+    const inventory = player.getInventory();
+    const carried = inventory.getAmount(MONKEY_ITEM);
+    if (carried > 0) inventory.deleteNumber(MONKEY_ITEM, carried);
+  }
+
   function handleCanEquip(event) {
     const { player, item } = event;
     if (item?.getId?.() !== SQUAD_SIGIL_ITEM) return;
@@ -2098,6 +2108,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   api.onItemAction(handleItemAction);
   api.onCanEquip(handleCanEquip);
   api.onCanBankItem(refuseMonkeyBanking);
+  api.onCustomEvent("teleport:landed", loseMonkeyOnTeleport);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcInteraction(handleNpcInteraction);
   api.onNpcRoute(routeMinderTalk);

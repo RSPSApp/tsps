@@ -157,13 +157,13 @@ function Dropdown({ label, value, values, onChange }: { label: string; value: st
 }
 
 /** QuestSelectPanel: the name in its state colour and, at the end, the start button. Only the button
- *  starts the quest. */
-function QuestRow({ quest, catalog, plugin, settings }: { quest: HelperQuest; catalog: readonly HelperQuest[]; plugin: PanelPlugin; settings: QuestHelperSettings }): JSX.Element {
+ *  starts the quest, and it empties the search bar (emptyBar) so the quest opens. */
+function QuestRow({ quest, catalog, plugin, settings, onStart }: { quest: HelperQuest; catalog: readonly HelperQuest[]; plugin: PanelPlugin; settings: QuestHelperSettings; onStart: () => void }): JSX.Element {
     const color = quest.status === "FINISHED" ? css(settings.passColour) : quest.status === "IN_PROGRESS" ? "#f0cf7b" : "var(--rl-text)";
     const name = questLabel(quest, catalog);
     return <div className="rl-qh-quest" title={quest.supported ? undefined : "Unsupported route"}>
         <span className="rl-qh-quest-name" style={{ color }}>{name}{!quest.supported && <span className="rl-qh-sr"> (unsupported route)</span>}</span>
-        <button type="button" className="rl-qh-start" aria-label={`Start ${name}`} onClick={() => plugin.selectQuest(quest.questKey, quest.helperVariant)}>
+        <button type="button" className="rl-qh-start" aria-label={`Start ${name}`} onClick={() => { plugin.selectQuest(quest.questKey, quest.helperVariant); onStart(); }}>
             <img src={runeliteImage("quest_helper_start.png")} alt="" width={16} height={16}/>
         </button>
     </div>;
@@ -251,7 +251,7 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
         </section> : <>
             <div aria-label="Quest catalog" className="rl-qh-list">{sections.flatMap((section, i) => [
                 section.title ? <div key={`s${i}`} className="rl-qh-section-title">{section.title}</div> : null,
-                ...section.quests.map(quest => <QuestRow key={`${i}:${quest.questKey}:${quest.helperVariant ?? ""}`} quest={quest} catalog={catalog} plugin={plugin} settings={settings}/>),
+                ...section.quests.map(quest => <QuestRow key={`${i}:${quest.questKey}:${quest.helperVariant ?? ""}`} quest={quest} catalog={catalog} plugin={plugin} settings={settings} onStart={() => setSearch("")}/>),
             ])}</div>
         </>}
 

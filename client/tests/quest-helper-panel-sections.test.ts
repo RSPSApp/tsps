@@ -74,5 +74,19 @@ test("sections open, close and lock like QuestStepPanel", async () => {
     await React.act(async () => header(1).click());
     assert.ok(shown("Bring the following items:") && shown("Optionally bring the following items:"), "RuneLite's section item headers");
 
+    // A new step inside the same section re-applies the highlight, undoing what the player opened or closed.
+    const step = (id: string, sections: any[]) => ({ ...result(sections), activeStep: { ...result([]).activeStep, id } });
+    await publish(step("a", [section(0, true), section(1, false), section(2, false)]));
+    await React.act(async () => { header(2).click(); header(0).click(); });
+    assert.ok(!isOpen(0) && isOpen(2));
+    await publish(step("b", [section(0, true), section(1, false), section(2, false)]));
+    assert.ok(isOpen(0) && !isOpen(2), "a new active step reopens the current section and closes the rest");
+
+    // Another quest starts with fresh sections, not the last quest's open ones.
+    await React.act(async () => header(2).click());
+    assert.ok(isOpen(2));
+    await React.act(async () => { state = { ...state, selected: "b", result: { ...step("b", [section(0, false), section(1, true), section(2, false)]), questKey: "b" } }; listeners.forEach(l => l()); });
+    assert.ok(isOpen(1) && !isOpen(2) && !isOpen(0), "a new quest's sections start closed except the current one");
+
     await React.act(async () => root.unmount());
 });

@@ -122,7 +122,8 @@ const isTertiary = (entry) => entry.section === "Tertiary";
 const isMain = (entry) => !isUnique(entry) && !isTertiary(entry) && entry.always !== true;
 
 function scaled(drops, scale) {
-  return drops.map((drop) => ({ ...drop, amount: Math.max(1, Math.floor(drop.amount * scale)) }));
+  for (const drop of drops) drop.amount = Math.max(1, Math.floor(drop.amount * scale));
+  return drops;
 }
 
 /** Main quantities and pet chance use the adjusted share; ordinary uniques use the full share. */
@@ -227,6 +228,7 @@ function killed(session) {
     } finally {
       if (fight.head) rewarding.delete(fight.head);
     }
+    api.emitCustomEvent("npc-drops:finalize", { player, drops });
     placeDrops(player, session, drops, location);
     session.graphic(lootTile, Shared.GFX.LOOT_BEAM, 0, [player]);
     for (const drop of main) player.sendMessage(`<col=${DROP_COLOUR}>The Hueycoatl dropped: ${describe(drop)}</col>`);

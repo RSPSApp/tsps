@@ -1649,6 +1649,8 @@ export interface PluginApi {
  * Typed as `any` on purpose: this is a deliberately thin, evolving surface.
  */
 export interface PluginCoreApi {
+  /** Set on a player's session when the login uses the native client gateway. */
+  NATIVE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE;
   Player: typeof import("../game/entity/impl/player/Player").Player;
   PlayerSession: typeof import("../net/PlayerSession").PlayerSession;
   CrossFloor: typeof import("../game/CrossFloor").CrossFloor;

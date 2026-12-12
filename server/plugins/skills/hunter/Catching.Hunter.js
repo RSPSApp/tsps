@@ -1,6 +1,7 @@
 "use strict";
 
 const C = require("./Context.Hunter");
+const { recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("../SkillActions");
 const { H, ANIM, level, requireLevel, hasTool, nearby, active, available, roll, exchange, catchExchange, xp, begin, hide, chance } = C;
 const tables = require("../data/impling-loot.json");
 const Matthias = require("./Matthias.Hunter");
@@ -222,6 +223,21 @@ function removeFalcon(state) {
   if (hasFalcon(state.player)) gloves(state.player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
 }
 
+function butterflyRecipeKey(creature) {
+  return `hunter:butterfly:${creature.npc}:${creature.jar}`;
+}
+
+function collectGatheringRecipes({ recipes }) {
+  for (const creature of H.data?.butterflies ?? []) {
+    const facts = recipeItemFacts(H.api, creature.jar);
+    if (!facts) continue;
+    recipes.push({
+      ...facts, key: butterflyRecipeKey(creature), itemId: creature.jar, level: creature.level, skill: "hunter",
+      source: "net", members: true, amount: 1, category: "gathering",
+    });
+  }
+}
+
 function catchNpc({ player, npc, npcId }) {
   const butterfly = H.data.butterflies.find(c => c.npc === npcId);
   const impling = H.data.implings.find(c => c.npcs.includes(npcId));
@@ -256,7 +272,9 @@ function catchNetted(player, npc, npcId, def, weapon) {
   const I = H.core.ItemIdentifiers;
   const jarred = player.getInventory().contains(I.BUTTERFLY_JAR);
   const inputs = jarred ? [[I.BUTTERFLY_JAR, 1]] : [];
-  const outputs = jarred ? [[def.jar, 1]] : [];
+  const recipeKey = butterflyRecipeKey(def);
+  const outputId = jarred ? recipeOutput(H.api, player, recipeKey, def.jar, 1) : null;
+  const outputs = jarred ? [[outputId, 1]] : [];
   if (!exchange(player, inputs, outputs, false)) { player.getInventory().full(); return; }
   C.cancel(player);
   player.getSkillManager().stopSkillable();
@@ -278,7 +296,11 @@ function catchNetted(player, npc, npcId, def, weapon) {
     player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, releaseMessage(creatureName(def)));
   } else {
     hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
-    player.sendMessage(creatureName(def).endsWith(" moth") ? JARRED_MOTH_MESSAGE : JARRED_BUTTERFLY_MESSAGE);
+    if (outputId === def.jar) {
+      player.sendMessage(creatureName(def).endsWith(" moth") ? JARRED_MOTH_MESSAGE : JARRED_BUTTERFLY_MESSAGE);
+      giveRecipeBonus(H.api, player, recipeKey, def.jar, 1);
+    }
+    recipeGranted(H.api, player, recipeKey, def.jar, outputId, 1);
   }
 }
 
@@ -621,4 +643,4 @@ function cleanup({ player }) {
   if (hasFalcon(player)) gloves(player, -1);
 }
 
-module.exports = { catchNpc, hire, dialogueLend, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, process, cleanup };
+module.exports = { catchNpc, hire, dialogueLend, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, process, cleanup, collectGatheringRecipes };

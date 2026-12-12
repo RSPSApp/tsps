@@ -29,6 +29,7 @@
  * Demonic sigil, Conductor, Silver bolts (unf)). Recipes are in data/crafting.json.
  */
 const Shared = require("./Shared.Crafting");
+const { recipeItemFacts, recipeOutput, recipeGranted } = require("../SkillActions");
 
 /** Every loc that works as a furnace (data/furnaces.json): Clay forge, Lava forge ... too. */
 const FURNACE_NAMES = new Set(require("../data/furnaces.json").names);
@@ -107,6 +108,22 @@ function hasFurnaceMaterials(player, product) {
     product.extra.every((id) => inventory.contains(id));
 }
 
+function recipeKey(itemId) {
+  return `crafting:gold-jewellery:${itemId}`;
+}
+
+function collectRecipes({ recipes }) {
+  const { goldTypes, goldGems } = data();
+  for (const { mouldId, products } of goldTypes) {
+    for (const [index, [itemId, level]] of products.entries()) {
+      const facts = recipeItemFacts(Shared.getApi(), itemId);
+      if (!facts) continue;
+      recipes.push({ ...facts, key: recipeKey(itemId), itemId, skill: "crafting", level,
+        source: "gold-jewellery", mouldId, gemId: goldGems[index] ?? null, amount: 1 });
+    }
+  }
+}
+
 function craftFurnaceProduct(player, product) {
   const { PluginManager, Item, Inventory } = Shared.getCore();
   if (Shared.craftingLevel(player) < product.level) {
@@ -116,7 +133,8 @@ function craftFurnaceProduct(player, product) {
   if (!hasFurnaceMaterials(player, product) ||
       PluginManager.emitCanUseItem(player, product.itemId, "craft") === false) return false;
   const inventory = player.getInventory();
-  const output = new Item(product.itemId, product.amount);
+  const itemId = recipeOutput(Shared.getApi(), player, recipeKey(product.itemId), product.itemId, product.amount);
+  const output = new Item(itemId, product.amount);
   // Check the whole batch after the inputs have freed their slots.
   const preview = new Inventory(player).setItems(inventory.getCopiedItems());
   preview.deleted(product.bar, 1, false);
@@ -128,10 +146,11 @@ function craftFurnaceProduct(player, product) {
   inventory.deleteNumber(product.bar, 1);
   for (const id of product.extra) inventory.deleteNumber(id, 1);
   inventory.addItem(output);
+  recipeGranted(Shared.getApi(), player, recipeKey(product.itemId), product.itemId, itemId, product.amount);
   Shared.addCraftingXp(player, product.xp);
   // `bar`: the bar's name, "Silver bar" (a league's "Craft 20 Silver items using Silver Bars").
   Shared.getApi().emitCustomEvent("crafting:made", { player, itemId: product.itemId, furnace: true, bar: Shared.getCore().ItemDefinition.forId(product.bar)?.getName?.() ?? null });
-  Shared.produced(player, product.itemId, product.amount, product.xp, "jewellery", [[product.bar, 1], ...product.extra.map((id) => [id, 1])]);
+  Shared.produced(player, itemId, product.amount, product.xp, "jewellery", [[product.bar, 1], ...product.extra.map((id) => [id, 1])]);
   return true;
 }
 
@@ -347,4 +366,5 @@ module.exports = function attach(api) {
   api.onItemOnObject(handleBarOnFurnace, { noted: false });
   api.onInterfaceActionClick(handleJewelleryButton);
   api.onItemOnItem(stringAmulet, { noted: false });
+  api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
 };

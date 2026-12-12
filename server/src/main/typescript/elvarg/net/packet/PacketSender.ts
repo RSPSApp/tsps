@@ -473,12 +473,14 @@ export class PacketSender {
    */
   public abortInputPrompt(): this {
     const amountAction = this.player.getEnteredAmountAction?.();
-    if (this.hasInputPrompt()) {
+    const syntaxAction = this.player.getEnteredSyntaxAction?.();
+    if (amountAction || syntaxAction) {
       this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
     }
     this.player.setEnteredAmountAction?.(null);
     this.player.setEnteredSyntaxAction?.(null);
     amountAction?.cancel?.();
+    syntaxAction?.cancel?.();
     return this;
   }
 

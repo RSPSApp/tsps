@@ -13,6 +13,8 @@ function death(event) {
   const { player, itemsLost } = event;
   if (Common.modeOf(player) !== "hardcore" || itemsLost === false) return;
   player.setAttribute(Common.HARDCORE_DEAD_ATTRIBUTE, Math.floor((Date.now() - DAY_ZERO) / 86400000));
+  // Losing Hardcore status is mandatory even if the account cannot leave Ironman mode.
+  if (Common.lockedModeOf(player)) player.setAttribute(Common.LOCKED_MODE_ATTRIBUTE, "ironman");
   Common.setMode(player, "ironman");
   Common.api.emitCustomEvent("persistence:save", { player, reason: "hardcore-death" });
   player.sendMessage(Common.message("hardcoreDeath"));

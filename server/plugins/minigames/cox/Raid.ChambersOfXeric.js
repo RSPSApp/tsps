@@ -243,6 +243,10 @@ function roomNpcDying(event) {
 }
 
 /** rsprox captures: what the raid's monsters drop is everyone's at once (timeUntilPublic 0). */
+function publicDropContext({ npc, context }) {
+  if (npc?.__coxRoom) context.publicLoot = true;
+}
+
 function publicDrops(where) {
   if (where.npc?.__coxRoom) where.public = true;
 }
@@ -281,6 +285,7 @@ module.exports = function registerCoxRaid(api) {
   api.onNpcBeforeDeath(roomNpcDying);
   api.onNpcHitModify(roomNpcHit);
   api.onCombatHitDamage(roomNpcRolledHit);
+  api.onCustomEvent("npc-drops:context", publicDropContext);
   api.onCustomEvent("npc-drops:location", publicDrops);
 };
 

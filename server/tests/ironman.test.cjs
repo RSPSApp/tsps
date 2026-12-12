@@ -45,7 +45,10 @@ before(async () => {
   const api = new Proxy({
     core,
     persistAttribute() {},
-    registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
+    registerCommand: (name, handler, rank) => {
+      hooks[`command:${name}`] = handler;
+      hooks[`command-rank:${name}`] = rank;
+    },
     onCustomEvent: (name, handler) => (custom[name] = handler),
     emitCustomEvent: (name, payload) => {
       emitted.push([name, payload]);
@@ -89,6 +92,92 @@ test("::ironman sets the mode: the attribute, the ironman varbit (1777) and the 
   hooks["command:ironman"]({ player: admin, parts: ["ironman", "none", "ironwoman"] });
   assert.equal(target.getAttribute("ironman:mode"), null);
   assert.equal(target.varbits.get(1777), 0);
+});
+
+test("an alternate setup can commit a solo mode once and cannot commit after disconnect", (t) => {
+  const player = account("locked");
+  player.isRegistered = () => true;
+  let offer;
+  let disconnect;
+  let closed = 0;
+  const setupApi = Object.create(harnessApi);
+  setupApi.onPlayerDisconnect = (handler) => { disconnect = handler; };
+  require("../plugins/modes/ironman/Setup.Ironman")(setupApi);
+  custom["ironman:setup-options"] = (choice) => {
+    offer = choice;
+    choice.handled = true;
+  };
+  t.after(() => { delete custom["ironman:setup-options"]; });
+  const open = () => custom["ironman:open-setup"]({ player, upgrades: true, initial: true, onClosed: () => closed++ });
+
+  open();
+  assert.deepEqual([offer.mode, offer.initial], ["none", true]);
+  const dismissed = offer;
+  assert.equal(dismissed.cancel(), true);
+  assert.equal(dismissed.cancel(), false);
+  assert.equal(closed, 1);
+  open();
+  assert.notEqual(offer, dismissed, "another offer can open after dismissal");
+  assert.equal(dismissed.commit("ironman"), false);
+  assert.equal(offer.commit("ironman", () => false), false);
+  assert.equal(player.getAttribute("ironman:mode") ?? null, null);
+  const stale = offer;
+  disconnect({ player });
+  open();
+  assert.equal(stale.commit("ironman", () => assert.fail("stale initializer ran")), false);
+  assert.equal(offer.commit("ironman", () => true), true);
+  assert.equal(offer.commit("ironman"), false);
+  offer.openStandard();
+  assert.equal(closed, 2);
+
+  assert.equal(player.getAttribute("ironman:locked-mode"), "ironman");
+  const change = { player, mode: "none", handled: false };
+  custom["ironman:set-mode"](change);
+  assert.equal(change.handled, false);
+  hooks["command:ironman"]({ player, parts: ["ironman", "ultimate"] });
+  assert.match(player.messages.at(-1), /permanently locked/);
+  assert.equal(player.getAttribute("ironman:mode"), "ironman");
+  assert.equal(player.varbits.get(1776), 0);
+});
+
+test("an administrator can unlock an online account without changing its effective mode", (t) => {
+  const admin = account("admin");
+  const target = account("ironwoman");
+  const command = hooks["command:ironman"];
+  const originalLookup = core.World.getPlayerByName;
+  const saves = [];
+  t.mock.method(core.GameConstants.PLAYER_PERSISTENCE, "requestSave", (...args) => saves.push(args));
+  core.World.getPlayerByName = (name) => name === "ironwoman" ? target : undefined;
+  t.after(() => { core.World.getPlayerByName = originalLookup; });
+  target.setAttribute("ironman:locked-mode", "hardcore");
+  require("../plugins/modes/ironman/Common.Ironman").sendVarbits(target);
+  assert.equal(target.varbits.get(1776), 0);
+  assert.equal(hooks["command-rank:ironman"], core.PlayerRights.ADMINISTRATOR);
+  const query = { player: target };
+  custom["ironman:mode"](query);
+  assert.equal(query.mode, "hardcore");
+
+  command({ player: admin, parts: ["ironman", "unlock", "ironwoman"] });
+  assert.equal(target.getAttribute("ironman:locked-mode"), null);
+  assert.equal(target.getAttribute("ironman:mode"), "hardcore");
+  assert.equal(target.varbits.get(1777), 3);
+  assert.equal(target.varbits.get(1776), 1);
+  assert.equal(query.locked, true);
+  custom["ironman:mode"](query);
+  assert.deepEqual([query.mode, query.locked], ["hardcore", false]);
+  assert.deepEqual(saves, [[target, "ironman-unlock"]]);
+  assert.ok(emitted.some(([name, payload]) => name === "account:refresh-chat-icons" && payload.player === target));
+  assert.ok(emitted.some(([name, payload]) => name === "ironman:mode-changed"
+    && payload.player === target && payload.mode === "hardcore" && payload.locked === false));
+  target.varbits.clear();
+  require("../plugins/modes/ironman/Common.Ironman").sendVarbits(target);
+  assert.equal(target.varbits.get(1776), 1, "login also advertises that the mode can be downgraded");
+
+  command({ player: admin, parts: ["ironman", "unlock", "ironwoman"] });
+  assert.match(admin.messages.at(-1), /no Ironman lock/);
+  assert.equal(saves.length, 1);
+  command({ player: admin, parts: ["ironman", "none", "ironwoman"] });
+  assert.equal(target.getAttribute("ironman:mode"), null);
 });
 
 test("no trading either way, with the captured lines", () => {
@@ -329,6 +418,12 @@ test("a Hardcore Ironman's dangerous death makes them a standard Ironman; a safe
   assert.deepEqual([hcim.varbits.get(1777), hcim.varbits.get(5403), hcim.varbits.get(1776)], [1, 1, 1]);
   assert.ok(hcim.varbits.get(5405) > 8000, "the downgrade date in days since 27 Feb 2002");
   assert.deepEqual(hcim.messages, ["You have fallen as a Hardcore Ironman, your Hardcore status has been revoked."]);
+
+  const locked = account("locked_hcim", "hardcore");
+  locked.setAttribute("ironman:locked-mode", "hardcore");
+  hooks.onPlayerDeath({ player: locked, killer: null, itemsLost: true, handled: false });
+  assert.equal(locked.getAttribute("ironman:locked-mode"), "ironman");
+  assert.deepEqual([locked.varbits.get(1777), locked.varbits.get(5403), locked.varbits.get(1776)], [1, 1, 0]);
 });
 
 test("an Ironman gets no combat experience from fighting players", () => {
@@ -839,9 +934,10 @@ test('new mainland characters choose an account type on a world with Tutorial Is
     const f=actor(t);await login(f,true);await appearance(f);assert.equal(f.p.getAttribute(pending),true);
     const saved=JSON.parse(JSON.stringify({[pending]:f.p.getAttribute(pending)}));
     PM.emitPlayerDisconnect({player:f.p,username:f.p.getUsername(),source:'test'});
-    const restored=actor(t);restored.p.setAttribute(pending,saved[pending]);restored.p.getPacketSender().sendInterface(378);
-    await login(restored,false);assert.equal(restored.p.getInterfaceId(),378);
-    restored.p.getPacketSender().sendInterfaceRemoval();await flush();assert.equal(restored.p.getInterfaceId(),890);
+    const restored=actor(t);restored.p.setAttribute(pending,saved[pending]);
+    await login(restored,false);assert.equal(restored.p.getInterfaceId(),-1);
+    await restored.c.dispatch([{type:'widget_action',widgetId:(378<<16)|72,groupId:378,childId:72,buttonNum:1,slot:-1,itemId:-1}]);
+    restored.c.processTurnPackets();await flush();assert.equal(restored.p.getInterfaceId(),890);
     await button(restored,21);assert.notEqual(restored.p.getAttribute(pending),true);
   });
   await t.test('Cancel retains the initial choice; replacement invalidates an old Proceed callback',async t=>{
@@ -854,14 +950,15 @@ test('new mainland characters choose an account type on a world with Tutorial Is
     stale.execute(1);assert.equal(require('../plugins/modes/ironman/Common.Ironman').modeOf(f.p),'none');
   });
   await t.test('ordinary economic input waits for the initial decision, then None permits normal play',async t=>{
-    const f=actor(t);f.p.setAttribute(pending,true);f.p.getPacketSender().sendInterface(378);await login(f,false);
+    const f=actor(t);f.p.setAttribute(pending,true);await login(f,false);
     const at=f.p.getLocation(),coins=core.ItemIdentifiers.COINS;
     const pile=core.ItemOnGroundManager.registerLocation(f.p,new core.Item(coins,123),at.clone(),null,{public:true});
     t.after(()=>core.ItemOnGroundManager.deregister(pile));
     await new Promise(resolve=>setTimeout(resolve,350));
     const take=async()=>{await f.c.dispatch([{type:'ground_item_action',itemId:coins,x:at.getX(),y:at.getY(),option:'Take'}]);f.c.processTurnPackets();await flush();for(let i=0;i<3;i++){core.World.process();await flush();}};
-    await take();assert.equal(f.p.getInventory().getAmount(coins),0,'no ordinary pickup before the initial choice');assert.equal(f.p.getInterfaceId(),378);
-    await f.c.dispatch([{type:'interface_close'}]);f.c.processTurnPackets();await flush();assert.equal(f.p.getInterfaceId(),890);
+    await take();assert.equal(f.p.getInventory().getAmount(coins),0,'no ordinary pickup before the initial choice');assert.equal(f.p.getInterfaceId(),-1);
+    await f.c.dispatch([{type:'widget_action',widgetId:(378<<16)|72,groupId:378,childId:72,buttonNum:1,slot:-1,itemId:-1}]);
+    f.c.processTurnPackets();await flush();assert.equal(f.p.getInterfaceId(),890);
     await button(f,21);assert.notEqual(f.p.getAttribute(pending),true);
     await take();assert.equal(f.p.getInventory().getAmount(coins),123,'normal pickup works after choosing None');
   });

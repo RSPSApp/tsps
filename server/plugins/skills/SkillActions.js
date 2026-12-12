@@ -65,4 +65,55 @@ function delaySkilling(emitter, player, ticks) {
   emitter?.emitCustomEvent("skills:delay", { player, ticks });
 }
 
-module.exports = { pauseForLevelUp, modalPause, actionInterval, delaySkilling };
+/** Cache facts shared by catalogue providers and the output substitution path. */
+function recipeItemFacts(api, itemId) {
+  if (!Number.isSafeInteger(itemId) || itemId <= 0) return null;
+  const item = api.core.ItemDefinition.forId(itemId);
+  if (item.getId() !== itemId) return null;
+  const cached = api.core.CacheDefinitions.getItem(itemId);
+  if (!cached?.name || cached.name === "null" || cached.placeholderTemplate >= 0) return null;
+  return {
+    members: cached.isMembers === true,
+    form: item.isNoted() ? "note" : item.isStackable() ? "stack" : "single",
+    tradeable: cached.isTradable === true,
+  };
+}
+
+/** Resolves a recipe's item before capacity checks or granting its output. */
+function recipeOutput(api, player, recipeKey, itemId, amount, bonus = false) {
+  const request = { player, recipeKey, itemId, amount, bonus };
+  api?.emitCustomEvent?.("skilling:recipe-output", request);
+  if (request.itemId === itemId) return itemId;
+  const original = recipeItemFacts(api, itemId);
+  const output = recipeItemFacts(api, request.itemId);
+  if (!original || !output || original.form !== output.form ||
+      (output.members && !api.core.WorldDefinition.isMembersWorld())) return itemId;
+  const tutorial = { player, active: false };
+  api.emitCustomEvent("tutorial:is-active", tutorial);
+  return tutorial.active ? itemId : request.itemId;
+}
+
+/** Reports a changed output only once it has been granted. */
+function recipeGranted(api, player, recipeKey, originalItemId, itemId, amount, bonus = false) {
+  if (itemId !== originalItemId && amount > 0) {
+    api.emitCustomEvent("skilling:recipe-granted", { player, recipeKey, originalItemId, itemId, amount, bonus });
+  }
+}
+
+/** Gives only the portion of the bonus that fits after the native output. */
+function giveRecipeBonus(api, player, recipeKey, itemId, amount) {
+  if (amount <= 0) return 0;
+  const bonus = recipeOutput(api, player, recipeKey, itemId, amount, true);
+  if (bonus === itemId) return 0;
+  const inventory = player.getInventory();
+  const item = new api.core.Item(bonus, amount);
+  const granted = Math.min(amount, inventory.getAddableAmount(item));
+  if (granted <= 0) return 0;
+  item.setAmount(granted);
+  inventory.addItem(item);
+  recipeGranted(api, player, recipeKey, itemId, bonus, granted, true);
+  api.emitCustomEvent("items:obtained", { player, itemId: bonus, amount: granted, source: "skilling-recipe-bonus" });
+  return granted;
+}
+
+module.exports = { pauseForLevelUp, modalPause, actionInterval, delaySkilling, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus };

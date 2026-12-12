@@ -20,6 +20,8 @@ const Common = require("./tutorialisland/Common.TutorialIsland");
 /** Other plugins query the loaded tutorial, including worlds using legacy plugin switches. */
 function availability(query) { query.available = true; }
 
+function answerActive(query) { query.active = Boolean(query.player && Common.isActive(query.player)); }
+
 module.exports = {
   name: "TutorialIsland",
   description: "The Tutorial Island onboarding for new players: guided steps, starter items and the route to Lumbridge.",
@@ -36,6 +38,7 @@ module.exports = {
   register(api) {
     Common.init(api);
     api.onCustomEvent("tutorial:availability", availability);
+    api.onCustomEvent("tutorial:is-active", answerActive);
     require("./tutorialisland/Interface.TutorialIsland")(api);
     require("./tutorialisland/Instructors.TutorialIsland")(api);
     require("./tutorialisland/Skills.TutorialIsland")(api);

@@ -8,7 +8,7 @@
  * offers Sinew (cooking.json `sinew`, recordings 89 and 1749). See docs/cooking.md.
  */
 const Common = require("./Common.Cooking");
-const { pauseForLevelUp, actionInterval } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, recipeItemFacts, recipeOutput, recipeGranted } = require("../SkillActions");
 
 /** Ticks from the choice (or the arrival) to the first food, then to the second, then each after. */
 const FIRST_COOK_TICKS = 2;
@@ -38,6 +38,7 @@ const SUCCESS_COUNT_VARBIT = "cooking_success_count";
 const SUCCESS_COUNT_ATTRIBUTE = "cooking:success-count";
 /** Set while the cook loop waits for its first food (rsprox captures). */
 const BUSY_VARBIT = "busy";
+/** Food needed for quest hand-ins, bait, or another skill's recipe. */
 
 /**
  * Wiki (Burnt chicken: https://oldschool.runescape.wiki/w/Burnt_chicken): cooked meat and
@@ -672,6 +673,30 @@ function burnNotice(player, cookable) {
     .add(new ItemStatementDialogue(0, cookable.burnt, cookable.burnBox)));
 }
 
+function recipeKey(cookable) {
+  return `cooking:cooker:${cookable.raw}:${cookable.cooked}`;
+}
+
+function canResolveRecipe(cookable) {
+  return !cookable.facility && !cookable.duringQuest && !cookable.rumours && !cookable.gnomeTutorial
+    && !cookable.deliberate && !cookable.failsWithoutBurning && cookable.xp > 0;
+}
+
+function collectRecipes({ recipes }) {
+  const { CacheDefinitions } = Common.core;
+  for (const cookable of Common.cookables().values()) {
+    if (!canResolveRecipe(cookable)) continue;
+    const facts = recipeItemFacts(Common.api, cookable.cooked);
+    if (!facts) continue;
+    recipes.push({
+      ...facts, key: recipeKey(cookable), itemId: cookable.cooked, amount: cookedAmount(cookable),
+      level: cookable.level, skill: "cooking", source: "cooker", label: cookable.name,
+      members: cookable.members === true || CacheDefinitions.getItem(cookable.raw).isMembers || facts.members,
+      usedAsIngredient: Common.isRecipeIngredient(cookable.cooked),
+    });
+  }
+}
+
 function cookOne(player, session) {
   const { Item, Skill } = Common.core;
   const cookable = cookedResult(player, session.cookable);
@@ -725,7 +750,9 @@ function cookOne(player, session) {
     session.selected = null;
   }
   if (!burnRequest.burn && !cookable.alwaysBurns) {
-    const output = new Item(cookable.cooked, cookedAmount(cookable));
+    const itemId = canResolveRecipe(cookable)
+      ? recipeOutput(Common.api, player, recipeKey(cookable), cookable.cooked, cookedAmount(cookable)) : cookable.cooked;
+    const output = new Item(itemId, cookedAmount(cookable));
     const noRoom = typeof inventory.getAddableAmount === "function" && inventory.getAddableAmount(output) === 0;
     // Swamp paste with no room drops to the ground (`spillCooked`): raw paste left in its stack frees no slot.
     const spilled = noRoom && cookable.spillCooked;
@@ -733,23 +760,24 @@ function cookOne(player, session) {
       inventory.addItem(rawRestore);
       return;
     }
-    const before = inventory.getAmount(cookable.cooked);
+    const before = inventory.getAmount(itemId);
     if (spilled) inventory.forceAdd(player, output);
     else inventory.addItem(output);
-    const amount = spilled ? cookedAmount(cookable) : Math.max(0, inventory.getAmount(cookable.cooked) - before);
+    const amount = spilled ? cookedAmount(cookable) : Math.max(0, inventory.getAmount(itemId) - before);
     if (amount === 0) {
       inventory.addItem(rawRestore);
       return;
     }
     if (cookable.returnItem !== undefined) giveBack(player, cookable);
-    Common.spam(player, successMessage(cookable));
+    if (itemId === cookable.cooked) Common.spam(player, successMessage(cookable));
+    recipeGranted(Common.api, player, recipeKey(cookable), cookable.cooked, itemId, amount);
     // Sinew leaves cooking_success_count alone (rsprox captures 89, 1749 send no change).
     if (!cookable.sinew) countCook(player, false);
     if (amount > 0) {
       const location = session.location.clone();
       Common.api.emitCustomEvent("items:obtained", {
         player,
-        itemId: cookable.cooked,
+        itemId,
         rawId: cookable.raw,
         amount,
         source: "cooking",
@@ -767,7 +795,7 @@ function cookOne(player, session) {
       objectLocation: session.location,
     });
     Common.addXp(player, cookable.xp);
-    Common.api.emitCustomEvent("skills:produced", { player, skill: Skill.COOKING, itemId: cookable.cooked, amount, xp: cookable.xp, kind: "cook" });
+    Common.api.emitCustomEvent("skills:produced", { player, skill: Skill.COOKING, itemId, amount, xp: cookable.xp, kind: "cook" });
   } else if (cookable.failsWithoutBurning) {
     // Wiki (Drunk dragon): "sometimes no experience is gained" until 38 Cooking, but "you will always
     // receive a finished drunk dragon": the item, no XP, no burn line (none is recorded for it).
@@ -892,6 +920,7 @@ function attachCookers(api) {
   api.onCustomEvent("player:interaction-cleared", stopOnInteractionCleared);
   api.onCustomEvent("level-up:popup-opened", pauseCooking);
   api.onCustomEvent("cooking:count", countCookEvent);
+  api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
 
   api.onItemOnObject(handleCook, { noted: false });
   api.onItemOnObject(refuseCook, { noted: false, fallback: true });

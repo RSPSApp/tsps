@@ -92,7 +92,10 @@ function pickByShare(list) {
 }
 
 function scaled(drops, scale) {
-  return drops.map((drop) => ({ ...drop, amount: drop.amount > 1 ? Math.max(1, Math.floor(drop.amount * scale)) : drop.amount }));
+  for (const drop of drops) {
+    if (drop.amount > 1) drop.amount = Math.max(1, Math.floor(drop.amount * scale));
+  }
+  return drops;
 }
 
 function itemName(id) {

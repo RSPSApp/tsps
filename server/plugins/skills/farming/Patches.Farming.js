@@ -14,7 +14,7 @@ const Commands = require("./Commands.Farming");
 const Redwood = require("./Redwood.Farming");
 const Tools = require("./Tools.Farming");
 const Gardeners = require("./Gardeners.Farming");
-const { pauseForLevelUp, actionInterval } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("../SkillActions");
 
 const FARM_ATTRIBUTE = "farming:state";
 const GROWTH_MULTIPLIER_CONFIG = "Farming:growthMultiplier";
@@ -44,6 +44,7 @@ const WORK = new Map();
 // They finish even if the player walks off, and run at once on logout so nothing is lost.
 const PENDING = new Map();
 let workTick = 0;
+let pluginApi;
 // How each patch is named in its lines ("You treat the tree patch with compost.").
 const PATCH_NOUNS = { ALLOTMENT: "allotment", HERB: "herb patch", FLOWER: "flower patch", HOPS: "hops patch",
     BUSH: "bush patch", TREE: "tree patch", FRUIT_TREE: "fruit tree patch", HARDWOOD_TREE: "hardwood tree patch",
@@ -802,13 +803,35 @@ function healthCheck(player, patch) {
     Services.cropRewards(player, crop);
     core.PluginManager.emitCustomEvent("farming:check-health", { player, crop: crop.key, type: crop.type, patch, experience: crop.check });
 }
+function gatheringKey(crop) {
+    return `farming:harvest:${crop.key}:${crop.produce}`;
+}
+
+function collectGatheringRecipes({ recipes }) {
+    for (const crop of Data.CROPS.values()) {
+        const facts = recipeItemFacts(pluginApi, crop.produce);
+        if (!facts) continue;
+        recipes.push({
+            ...facts, key: gatheringKey(crop), itemId: crop.produce, level: crop.level, skill: "farming",
+            source: "harvest", label: crop.type, crop: crop.key, members: true, amount: 1, category: "gathering",
+        });
+    }
+}
+
+function harvestOutput(player, crop, itemId, amount) {
+    return itemId > 0 && itemId === crop?.produce
+        ? recipeOutput(pluginApi, player, gatheringKey(crop), itemId, amount) : itemId;
+}
+
 function hasSpaceFor(player, state) {
     const crop = Data.CROPS.get(state.crop);
     const inventory = player.getInventory();
     if (!inventory.isFull()) return true;
     // An open herb sack takes the herbs itself (Guild.storeCrop).
-    if (crop?.type === "HERB" && Guild.openHerbSack(player)) return true;
-    return crop?.produce > 0 && core.CacheDefinitions.getItem(crop.produce).stackability !== 0 && inventory.contains(crop.produce);
+    const outputId = harvestOutput(player, crop, crop?.produce, 1);
+    if (crop?.type === "HERB" && (outputId === crop.produce || core.CacheDefinitions.getItem(outputId)?.name?.startsWith("Grimy "))
+        && Guild.openHerbSack(player)) return true;
+    return outputId > 0 && core.CacheDefinitions.getItem(outputId).stackability !== 0 && inventory.contains(outputId);
 }
 /** Whether a grown patch can be picked now, and how (PICKS); says why not. */
 function canPick(player, patch) {
@@ -862,12 +885,14 @@ function harvest(player, patch) {
     const picked = Number.isInteger(pick.itemId) && pick.itemId > 0 ? pick.itemId : produce;
     const pickedAmount = Number.isSafeInteger(pick.amount) && pick.amount > 0 ? pick.amount : amount;
     const left = pickedAmount - (Number.isSafeInteger(pick.stored) ? Math.min(pickedAmount, Math.max(0, pick.stored)) : 0);
+    const outputId = left > 0 ? harvestOutput(player, crop, picked, left) : picked;
     const sack = crop.type === "HERB" && picked === produce && Guild.openHerbSack(player);
-    if (left > 0 && !(sack && Guild.storeCrop(player, sack, produce, left)) && !give(player, picked, left)) return false;
+    if (left > 0 && !(sack && Guild.storeCrop(player, sack, outputId, left)) && !give(player, outputId, left)) return false;
+    if (picked === crop.produce) recipeGranted(pluginApi, player, gatheringKey(crop), picked, outputId, left);
     // `region`: the patch's map square id (a league's "Harvest a Snapdragon in Weiss").
-    core.PluginManager.emitCustomEvent("farming:harvested", { player, crop: crop.key, patch, itemId: picked, amount: pickedAmount, region: ((patch.x >> 6) << 8) | (patch.y >> 6) });
+    core.PluginManager.emitCustomEvent("farming:harvested", { player, crop: crop.key, patch, itemId: picked, ...(outputId !== picked ? { outputItemId: outputId } : {}), amount: pickedAmount, region: ((patch.x >> 6) << 8) | (patch.y >> 6) });
     if (blessing) player.getInventory().deleteNumber(Data.itemId("Bologa's blessing"), 1);
-    if (pickLine) spam(player, pickLine === true ? `You pick ${article(core.CacheDefinitions.getItem(picked).name.toLowerCase())}.`
+    if (outputId === picked && pickLine) spam(player, pickLine === true ? `You pick ${article(core.CacheDefinitions.getItem(picked).name.toLowerCase())}.`
         : pickLine.startsWith("You ") ? pickLine : `You pick ${pickLine}.`);
     award(player, Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience, patch);
     // Wiki: a worn Farming cape (or max cape) saves herb lives more often.
@@ -881,9 +906,11 @@ function harvest(player, patch) {
         core.PluginManager.emitCustomEvent("farming:harvest", { player, crop: crop.key, patch });
         if (crop.type === "GRAPES") state.status = "dead";
         else if (!crop.regrow && crop.type !== "CELASTRUS") clearPatch(player, patch);
-        return false;
     }
-    return true;
+    if (outputId === picked && picked === crop.produce && picked > 0) {
+        giveRecipeBonus(pluginApi, player, gatheringKey(crop), picked, pickedAmount);
+    }
+    return state.lives > 0;
 }
 
 /** Whether a pick may keep its life (herbs, allotments, bushes...); a mushroom's or fruit's never does. */
@@ -1605,10 +1632,12 @@ function readGrowthMultiplier() {
 }
 
 function attach(api) {
+    pluginApi = api;
     api.persistAttribute(FARM_ATTRIBUTE);
     api.onCustomEvent("farming:query-patches", queryPatches);
     api.onServerStartup(readGrowthMultiplier);
     api.onServerStartup(Data.initializeFarmingData);
+    api.onCustomEvent("skilling:recipe-catalog", collectGatheringRecipes);
     api.onServerStartup(startTicking);
     api.onPlayerLogin(login);
     api.onPlayerLogin(Tithe.titheLogin);

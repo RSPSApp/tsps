@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { ObjType } from "../rs/config/objtype/ObjType";
 import { registerClientOps } from "../rs/cs2/handlers/ClientOps";
 import { Opcodes } from "../rs/cs2/Opcodes";
+import { _51_ARDOUGNE_TELEPORT } from "../runelite/api/gameval/ItemID";
+import { ELENAQUEST } from "../runelite/api/gameval/VarPlayerID";
 
 const spell: any = Object.create(ObjType.prototype);
 Object.defineProperty(spell, "id", { value: 25511 });
 spell.params = new Map([[596, 1], [1189, 81]]);
 spell.post();
-assert.equal(spell.params.has(1189), false);
+assert.equal(spell.params.get(1189), 81, "spells keep the cache's quest requirement");
 
 const item: any = Object.create(ObjType.prototype);
 item.params = new Map([[1189, 81]]);
@@ -59,6 +61,23 @@ assert.equal(bookRequirementCount(9346, 1, 0), 1);
 
 console.log("spell quest gate test passed");
 
+// Run the same cache predicate the spell icon and spellbook filter use.
+{
+    const { createCacheVm } = require("../scripts/cache/cs2-sweep");
+    const { vm } = createCacheVm();
+    const varps = vm.context.varManager;
+    const bypass = 6244;
+    const questRequirement = vm.context.loadScript(4128);
+    for (const [stage, worldBypasses, expected] of [[0, 0, 0], [30, 0, 1], [0, 1, 1], [0, 0, 0]]) {
+        varps.setVarp(ELENAQUEST, stage);
+        varps.setVarp(bypass, worldBypasses);
+        vm.run(questRequirement, [_51_ARDOUGNE_TELEPORT]);
+        assert.equal(vm.lastError, null);
+        assert.equal(vm.intStackSize, 1);
+        assert.equal(vm.intStack[0], expected, `Plague City stage ${stage}, bypass ${worldBypasses}`);
+        assert.equal(varps.getVarp(ELENAQUEST), stage, "spell availability must not rewrite quest progress");
+    }
+}
 
 // Run the cache requirement script itself, as the thrall icon and component tooltip do.
 {

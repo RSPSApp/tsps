@@ -1827,7 +1827,7 @@ export class ClientConnection {
     const layoutRoot = resolveGameframeRoot(player);
     for (const packet of encodeGameframeBootstrap(player.getUsername(), layoutRoot, player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true, GameConstants.WORLD_TYPE.label, !dataOrbsHidden(player), World.getProcessCycle())) this.send(packet);
     player.getPacketSender()
-      // Publish the saved spellbook before the remaining login state and quest recovery.
+      // Publish the saved spellbook before the remaining login state.
       .sendTabInterface(6, player.getSpellbook().getInterfaceId())
       // Cache script 828 sets varc 103 (account is a member), which the GE, collection box
       // and membership panels read; everyone on a members world is a member.
@@ -1839,8 +1839,7 @@ export class ClientConnection {
       .sendSkillsSnapshot()
       .sendRunEnergy();
     player.getQuickPrayers().sync();
-    // Spell-unlock varps can share storage with quest transforms. Recover them at login,
-    // even while a plugin's welcome screen is visible.
+    // Finalize plugin state after the gameframe mounts, even with the welcome screen open.
     PluginManager.emitCustomEvent("player:bootstrap-complete", { player, username: player.getUsername() });
   }
 

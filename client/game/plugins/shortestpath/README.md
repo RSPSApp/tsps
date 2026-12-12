@@ -1,7 +1,9 @@
 # Shortest Path
 
-A port of [Skretzo's Shortest Path](https://github.com/Skretzo/shortest-path) v1.22.5 (commit
-`142e73e2`). It finds the quickest route to a tile, walking and using the transports and teleports
+A port of [Skretzo's Shortest Path](https://github.com/Skretzo/shortest-path). The code is ported
+from commit `142e73e2` (2026-10-20, before v1.22.2). The transport data (`item-variations.tsv` and
+`transports/*.tsv` in `client/public/shortestpath/`) is v1.23.1 (commit `0effba9d`), byte for byte;
+`client/tests/shortest-path-transports.test.ts` checks each file's git blob id. It finds the quickest route to a tile, walking and using the transports and teleports
 the account can use, and draws it on the scene tiles, the minimap and the world map. It is off by
 default, as an unenabled plugin hub plugin is; turn it on in the plugin list.
 
@@ -23,7 +25,7 @@ is a transport, its tile names it: "Varrock Teleport", "Climb-up Staircase", a f
 
 ## Other plugins: `PluginMessage`
 
-As upstream ([Cross-plugin communication](https://github.com/Skretzo/shortest-path/blob/v1.22.5/docs/Cross-plugin-communication.md)),
+As upstream ([Cross-plugin communication](https://github.com/Skretzo/shortest-path/blob/v1.23.1/docs/Cross-plugin-communication.md)),
 namespace `shortestpath`:
 
 ```ts
@@ -68,7 +70,7 @@ Lumbridge to Varrock route is identical on both.
 | `CollisionMap`, `SplitFlagMap` | `pathfinder/CollisionMap.ts`, `SplitFlagMap.ts` |
 | `PathfinderConfig` (refresh, transport pricing, avoid wilderness) | `PathfinderConfig.ts`, the plugin's `buildRequest` |
 | The pathfinding thread | a Web Worker (`ShortestPathWorker.ts`) that runs the search in slices and posts the partial path, as upstream's render thread polls it |
-| `Transport`, `TransportType`, `TsvParser` and its field parsers, `ResourceLoader.transports`, `ItemVariations` | `transport/`, `resources.ts` |
+| `Transport`, `TransportType` (with v1.23.1's `TELEPORTATION_TABLET`), `TsvParser` and its field parsers, `ResourceLoader.transports`, `ItemVariations` | `transport/`, `resources.ts` |
 | `Requirements` (types, teleport item mode, respawn, unlocks, skills, quests, varbits, varps), `TransportEligibility`, `TransportItems` (OR groups, staffs, offhands, currency threshold) | `requirement/`, `transport/TransportItems.ts` |
 | `PathTileOverlay` (Tiles and Lines styles, transport hints, tile counter, unreachable text, the transport and collision map debug views), `PathMinimapOverlay`, `PathMapOverlay` | `ShortestPathOverlays.ts` |
 | `MenuVerbs`, `PluginMessageHandler` (`path`, `clear`), `PathScheduler` / `RefreshCoordinator` (restart, set start, off-route recalculation, finish distance) | `ShortestPathPlugin.ts` |
@@ -96,6 +98,12 @@ varbits, varps and items from the client's own state. The bank counts once it ha
   as "All".
 - **Path styles** other than Tiles and Lines, and the world map target marker image (a diamond is
   drawn instead).
+- **Teleport tablet switch, spellbook swaps, teleport restrictions, music tracks.** v1.23.1 gives
+  tablets their own setting (`useTeleportationTablets`); here they follow the teleportation item
+  mode, as they did when they were item rows. `teleportation_spells_swapped.tsv`,
+  `teleportation_spells_home_swapped.tsv` and `teleport_restrictions.tsv` are not bundled, and the
+  music track requirement (the Music cape's "Max Music") is not read; the cape itself is still
+  required.
 - "Max" quest point requirements never pass: the client doesn't know the maximum quest points.
 
 ## Transports the offline world may lack
@@ -113,6 +121,13 @@ Doors and gates are left out of the check: `Doors.plugin.js` opens them from the
 - **Other transports:** Floor 18124, 18129-18136 and the Trapdoor tunnel 18083, Tunnel entrance
   23609, Statue 22355, Trapdoor 12762, Ice chunks 29869, Strange passage 28918, Passage 26250,
   Ladder 23586, Climb Wall 39541.
+
+v1.23.1 also adds rows for locs this world's cache doesn't have (ids 63570-63885: the Jump Gaps,
+Cross Mast, Dead Fremennik, Cave entrance and exit and Prow crossings around 2720-2805, 3994-4018
+and 2719-2723, 10482-10490), so a route through them will not work.
+Rows new in v1.23.1 whose locs no server code names: Teleport Return Orb 29712, the Mystical
+barriers 34642-34646, Enter Entry 44596, Use Puddle 49478, Enter Passage 49526-49528, Enter Cave
+entrance 61191, Enter Portal 61223.
 
 Teleport spells, items and minigame teleports have no loc to check; whether a teleport works
 offline is up to the server's own spell and item handling.

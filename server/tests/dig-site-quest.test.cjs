@@ -526,14 +526,14 @@ test("a character saved under the old stage layout moves to the matching stage o
 });
 
 /** Level-3 soil through the real item packet, mapped object and full World cycle. */
-function level3Soil(t, stage = 5) {
+function level3Soil(t, stage = 5, [minX, minY, maxX, maxY] = [3350, 3404, 3357, 3412]) {
   const f = actor(t, stage);
   const I = core.ItemIdentifiers;
   core.RegionManager.init();
-  core.RegionManager.loadMapFiles(3354, 3408);
+  core.RegionManager.loadMapFiles(minX, minY);
   let soil, stand;
-  for (let x = 3350; x <= 3357 && !soil; x++) {
-    for (let y = 3404; y <= 3412 && !soil; y++) {
+  for (let x = minX; x <= maxX && !soil; x++) {
+    for (let y = minY; y <= maxY && !soil; y++) {
       const at = new core.Location(x, y, 0);
       const found = core.MapObjects.getObjectsAt(at, null).find(object => [2376, 2377, 2378].includes(object.getId()));
       if (!found) continue;
@@ -544,7 +544,8 @@ function level3Soil(t, stage = 5) {
           const tile = at.transform(dx, dy);
           if (core.RegionManager.blocked(tile, null)) continue;
           f.player.setLocation(tile);
-          if (movement.reachesObject(found, spec)) stand = tile;
+          if (tile.getX() >= minX && tile.getX() <= maxX && tile.getY() >= minY && tile.getY() <= maxY &&
+              movement.reachesObject(found, spec)) stand = tile;
         }
       }
       if (stand) soil = found;
@@ -692,4 +693,35 @@ test("level-3 soil work and rewards belong only to the digging player", async (t
   await second.use(); second.tick();
   assert.equal(count(first, I.BELT_BUCKLE), 1);
   assert.equal(count(second, I.BELT_BUCKLE), 1, "the other player's action is independent");
+});
+
+test("training and level 1-2 soil roll their own tables behind their tool, exam and clothing (#7366 item 4)", async (t) => {
+  const I = core.ItemIdentifiers;
+  const boots = (f, ...ids) => ids.forEach((id, i) => f.player.getEquipment().setItem(i, new core.Item(id, 1)));
+  const dig = async ({ stage, area, tool, wear = [], roll }) => {
+    const f = level3Soil(t, stage, area);
+    f.player.getInventory().adds(I.ROCK_PICK, 1);
+    boots(f, ...wear);
+    t.mock.method(Math, "random", () => roll);
+    const before = f.player.getSkillManager().getExperience(core.Skill.MINING);
+    await f.use(tool);
+    f.tick();
+    return { f, xp: f.player.getSkillManager().getExperience(core.Skill.MINING) - before };
+  };
+  const training = { stage: 1, area: [3352, 3396, 3357, 3401], tool: I.TROWEL, roll: 0.5 / 13 };
+  const level1 = { stage: 3, area: [3367, 3403, 3372, 3414], tool: I.TROWEL, roll: 2.5 / 12,
+    wear: [I.LEATHER_GLOVES, I.LEATHER_BOOTS] };
+  const level2 = { stage: 4, area: [3367, 3423, 3372, 3430], tool: I.ROCK_PICK, roll: 12.5 / 16 };
+  for (const [plot, find, xp] of [[training, I.CHARCOAL, 5], [level1, I.COPPER_ORE, 6], [level2, I.UNCUT_OPAL, 7]]) {
+    const done = await dig(plot);
+    assert.equal(done.xp, xp);
+    assert.equal(count(done.f, find), 1);
+  }
+  for (const refused of [
+    { ...training, tool: I.ROCK_PICK },
+    { ...level1, stage: 2 },
+    { ...level1, wear: [I.LEATHER_GLOVES] },
+    { ...level2, stage: 3 },
+    { ...level2, tool: I.TROWEL },
+  ]) assert.equal((await dig(refused)).xp, 0, JSON.stringify(refused));
 });

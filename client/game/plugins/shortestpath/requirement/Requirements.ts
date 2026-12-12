@@ -10,7 +10,7 @@ import {
     type Transport,
 } from "../transport/Transport";
 import { TransportItems, type Unlock } from "../transport/TransportItems";
-import { TransportType, type TransportTypeDef as TransportTypeT } from "../transport/TransportType";
+import { isItemTeleport, TransportType, type TransportTypeDef as TransportTypeT } from "../transport/TransportType";
 import { packWorldPoint, unpackWorldX, unpackWorldY } from "../WorldPointUtil";
 
 export type QuestState = "NOT_STARTED" | "IN_PROGRESS" | "FINISHED";
@@ -74,7 +74,7 @@ const inSpiritTreePatch = (packed: number) => {
     return SPIRIT_TREE_PATCHES.some(([x1, y1, x2, y2]) => x >= x1 && x <= x2 && y >= y1 && y <= y2);
 };
 
-const isItemTeleportType = (type: TransportTypeT) => type === TransportType.TELEPORTATION_ITEM || type === TransportType.QUETZAL_WHISTLE;
+const isItemTeleportType = (type: TransportTypeT) => isItemTeleport(type) || type === TransportType.QUETZAL_WHISTLE;
 
 /**
  * Shortest Path's requirement gate chain (Requirements.check) and item eligibility
@@ -113,14 +113,14 @@ export class Requirements {
     private isTypeEnabled(type: TransportTypeT): boolean {
         const forced = this.typeEnabled.get(type);
         if (forced !== undefined) return forced;
-        if (type === TransportType.TELEPORTATION_ITEM) return this.settings.teleportationItem !== "NONE";
+        if (isItemTeleport(type)) return this.settings.teleportationItem !== "NONE";
         return type.enabledKey === null || this.settings.enabled(type.enabledKey);
     }
 
     /** PathfinderConfig.getAdditionalTransportCost. */
     additionalCost(transport: Transport): number {
         const typeCost = transport.type.costKey ? this.settings.cost(transport.type.costKey) : 0;
-        if (transport.isConsumable && transport.type === TransportType.TELEPORTATION_ITEM) return this.settings.cost("costConsumableTeleportationItems");
+        if (transport.isConsumable && isItemTeleport(transport.type)) return this.settings.cost("costConsumableTeleportationItems");
         if (transport.isConsumable && transport.type === TransportType.QUETZAL_WHISTLE) return typeCost + this.settings.cost("costConsumableTeleportationItems");
         return typeCost;
     }
@@ -142,7 +142,7 @@ export class Requirements {
             const value = requirement.varType === "VARBIT" ? this.player.varbit(requirement.id) : this.player.varp(requirement.id);
             if (!checkVarValue(requirement, value, this.player.currentTimeMinutes)) return requirement.varType === "VARBIT" ? "VARBIT" : "VARPLAYER";
         }
-        if ((transport.type === TransportType.SPIRIT_TREE || transport.type === TransportType.TELEPORTATION_ITEM)
+        if ((transport.type === TransportType.SPIRIT_TREE || isItemTeleport(transport.type))
             && (inSpiritTreePatch(transport.origin) || inSpiritTreePatch(transport.destination))) {
             return "PLANTED_SPIRIT_TREE";
         }
@@ -197,7 +197,7 @@ export class Requirements {
 
     private itemsUsable(transport: Transport): boolean {
         const type = transport.type;
-        if (type === TransportType.TELEPORTATION_ITEM || type === TransportType.QUETZAL_WHISTLE) {
+        if (isItemTeleportType(type)) {
             // "All" and "Unlocked" don't check items; upstream's "Unlocked" reads collection unlocks this port lacks.
             const mode = this.settings.teleportationItem;
             if (mode === "ALL" || mode === "UNLOCKED" || mode === "ALL_NON_CONSUMABLE" || mode === "UNLOCKED_NON_CONSUMABLE") return true;

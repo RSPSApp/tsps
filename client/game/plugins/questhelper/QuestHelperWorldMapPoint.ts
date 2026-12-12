@@ -135,11 +135,6 @@ function composeMarker(background: HTMLCanvasElement, image: HTMLCanvasElement |
 }
 
 /**
- * DirectionArrow.renderWorldMapArrow: the edge arrow's angle for a marker drawn at `drawPoint`
- * outside the map view (java.awt.Rectangle bounds, right and bottom edges excluded), or null
- * while the marker is inside the view and the arrow keeps its angle.
- */
-/**
  * SpriteManager.getSprite builds the image from SpritePixels.getWidth/getHeight, the sprite's trimmed
  * sub-image, not its full canvas. Cuts a just-loaded sprite down to that sub-image so the canvas made
  * from it is the image upstream composes.
@@ -152,6 +147,11 @@ export function trimToSubImage<T extends { width: number; height: number; subWid
     return sprite;
 }
 
+/**
+ * DirectionArrow.renderWorldMapArrow: the edge arrow's angle for a marker drawn at `drawPoint`
+ * outside the map view (java.awt.Rectangle bounds, right and bottom edges excluded), or null
+ * while the marker is inside the view and the arrow keeps its angle.
+ */
 export function worldMapArrowRotation(view: { x: number; y: number; w: number; h: number }, drawPoint: { x: number; y: number } | undefined): number | null {
     if (!drawPoint) return null;
     const minX = view.x, minY = view.y, maxX = view.x + view.w, maxY = view.y + view.h;

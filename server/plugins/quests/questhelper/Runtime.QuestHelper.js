@@ -2,6 +2,22 @@
 const {randomUUID}=require('node:crypto');
 const {ChunkedPluginMessageAssembler,encodeChunkedPluginMessage}=require('./Chunks.QuestHelper');
 const {tutorialResult}=require('./Tutorial.QuestHelper');
+/**
+ * QuestHelper.startUpStep and QuestManager.handleVarbitChanged for the native helpers, which keep no
+ * state between calls: a quest opened already finished shows "Quest completed!", and one that
+ * finishes while it is being helped shuts down ("closed"), as hasQuestStateBecomeFinished decides.
+ */
+function finishNative(state,response,name){
+ const last=state.nativeStatus?.session===state.engineSession?state.nativeStatus.status:undefined;
+ // lastQuestState follows the quest, not the reply: an unavailable reply leaves it as it was.
+ if(response.status==='active'||response.status==='complete')state.nativeStatus={session:state.engineSession,status:response.status};
+ if(response.status!=='complete')return response;
+ if(last==='active')return {...response,status:'closed',activeStep:null};
+ const text=['Quest completed!'];
+ return {...response,
+  activeStep:response.activeStep??{id:'quest-completed',text,targets:[],requirements:[],dialogueChoices:[],widgets:[],overlays:[]},
+  panels:response.panels?.length?response.panels:[{title:name,text}]};
+}
 const {journalWidgets}=require('../QuestRuntime');
 const validSession=s=>typeof s==='string'&&/^[A-Za-z0-9_.:-]{1,128}$/.test(s);
 const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
@@ -98,10 +114,10 @@ class QuestHelperRuntime {
   return {quest,request:{protocol:1,session:state.engineSession,sequence:data.sequence,questKey:quest.key,helperVariant:data.helperVariant,snapshot,events:data.events,config:helperConfig(data.config),lockSection:lockSection(data.lockSection),...(data.bankTab===true?{bankTab:true}:{})}};
  }
  /** The server's own renderers, or null when only the Java bridge can answer. */
- nativeOf(quest,request,player){return quest.key==='learning_the_ropes'?tutorialResult(request,quest.getStage(player)):(this.nativeResult?.(request,player)??null);}
+ nativeOf(quest,request,player,state){const response=quest.key==='learning_the_ropes'?tutorialResult(request,quest.getStage(player)):(this.nativeResult?.(request,player)??null);return response&&state?finishNative(state,response,quest.name):response;}
  async compute(player,state,data){
   const {quest,request}=this.requestFor(player,state,data);
-  return this.nativeOf(quest,request,player)??await this.bridge.evaluate(request);
+  return this.nativeOf(quest,request,player,state)??await this.bridge.evaluate(request);
  }
  /**
   * Evaluate a quest for an agent with no client attached. `snapshot` is built from server state;
@@ -134,7 +150,7 @@ class QuestHelperRuntime {
     const data={questKey:quest.key,helperVariant:variant,snapshot,events:options.events??[],config:options.config,lockSection:options.lockSection,bankTab:options.bankTab,sequence:state.sequence+1};
     state.sequence=data.sequence;
     // The native routes never touch the bridge, so they must not depend on it having started.
-    response=this.nativeOf(quest,this.requestFor(player,state,data).request,player);
+    response=this.nativeOf(quest,this.requestFor(player,state,data).request,player,state);
     if(response===null){
      const catalogError=await this.catalog().then(()=>null,error=>error);
      this.checkVariant(quest.key,data.helperVariant,true);

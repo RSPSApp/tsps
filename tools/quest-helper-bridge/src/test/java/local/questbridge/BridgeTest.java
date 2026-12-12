@@ -63,6 +63,47 @@ class BridgeTest {
     }
   }
 
+  static void cookAt(JsonObject req, int sequence, int varp, String state) {
+    req.addProperty("sequence", sequence);
+    var snapshot = req.getAsJsonObject("snapshot");
+    snapshot.addProperty("tick", sequence);
+    snapshot.getAsJsonObject("varps").addProperty("29", varp);
+    snapshot
+        .getAsJsonObject("questStates")
+        .addProperty("" + com.questhelper.questinfo.QuestHelperQuest.COOKS_ASSISTANT.getId(), state);
+  }
+
+  @Test
+  void questFinishedWhileHelpingShutsTheHelperDown() {
+    try (var engine = new BridgeEngine()) {
+      var req = request("finish", 1, "CooksAssistant");
+      cookAt(req, 1, 1, "IN_PROGRESS");
+      assertEquals("active", engine.evaluate(req).get("status").getAsString());
+      cookAt(req, 2, 1, "IN_PROGRESS");
+      assertEquals("active", engine.evaluate(req).get("status").getAsString());
+      // QuestManager.handleVarbitChanged: the quest became finished, so shutDownQuest.
+      cookAt(req, 3, 2, "FINISHED");
+      var result = engine.evaluate(req);
+      assertEquals("closed", result.get("status").getAsString(), result.toString());
+      assertTrue(result.get("activeStep").isJsonNull(), result.toString());
+      assertFalse(engine.closeSession("finish"), "the shut down session is dropped");
+    }
+  }
+
+  @Test
+  void openingAnAlreadyFinishedQuestShowsQuestCompleted() {
+    try (var engine = new BridgeEngine()) {
+      var req = request("done", 1, "CooksAssistant");
+      cookAt(req, 1, 2, "FINISHED");
+      // QuestHelper.startUpStep: no step for the finished var, so "Quest completed!".
+      var result = engine.evaluate(req);
+      assertEquals("complete", result.get("status").getAsString(), result.toString());
+      assertEquals("[\"Quest completed!\"]", result.getAsJsonObject("activeStep").get("text").toString());
+      cookAt(req, 2, 2, "FINISHED");
+      assertEquals("complete", engine.evaluate(req).get("status").getAsString(), "stays open");
+    }
+  }
+
   @Test
   void anotherPlayersNpcInteractionKeepsTheGuideActive() {
     try (var engine = new BridgeEngine()) {

@@ -244,7 +244,6 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
                     <img src={runeliteImage("quest_helper_close.png")} alt="" width={14} height={14}/>
                 </button>
             </div>
-            {state.result?.status === "complete" && <p role="alert" className="rl-qh-complete">Quest complete! Choose your next guide below.</p>}
             {state.result?.overview && <Overview overview={state.result.overview} settings={settings}/>}
             {state.result?.sections ? state.result.sections.map(section => <Section key={`${state.result!.questKey}:${state.variant ?? ""}:${section.index}`} section={section} plugin={plugin} settings={settings} step={state.result!.activeStep?.id}/>)
                 : state.result?.panels.map((panel, index) => <details key={index}><summary>{clean(panel.title)}</summary>{panel.text?.map((text, i) => <p key={i}>{clean(text)}</p>)}{panel.requirements && <Requirements items={panel.requirements} settings={settings}/>}</details>)}

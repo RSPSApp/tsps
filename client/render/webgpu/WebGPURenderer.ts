@@ -1227,6 +1227,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             this.msaaTargets.destroy();
             this.msaaTargets = undefined;
         }
+        const keepSceneDepth = world.extensionActive && (!msaa || hdrTarget !== undefined)
+            && (sceneExtension?.needsSceneDepth?.(this, drawScene) ?? true);
         // The HDR target holds linear light, so the display-referred sky clear is linearised;
         // the tonemap pass re-encodes it.
         const toLinear = (value: number) => Math.pow(Math.max(value, 0), 2.2);
@@ -1257,7 +1259,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 depthClearValue: 1.0,
                 depthLoadOp: "clear",
                 // Later passes sample scene depth. Discard it when no pass needs it.
-                depthStoreOp: world.extensionActive && (!msaa || hdrTarget) ? "store" : "discard",
+                depthStoreOp: keepSceneDepth ? "store" : "discard",
             },
         });
 
@@ -1297,8 +1299,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
         pass.end();
 
-        // The HDR post pass reads single-sampled depth.
-        if (msaa && hdrTarget) msaa.resolveDepth(encoder, this.depthView);
+        // Depth readers in the HDR post chain use single-sampled depth.
+        if (msaa && hdrTarget && keepSceneDepth) msaa.resolveDepth(encoder, this.depthView);
         if (shaderFxActive) {
             const mask = shaderFxMask ? this.encodePlayerMask(encoder, width, height) : undefined;
             shaderFx!.encodeTo(encoder, shaderFx!.ensureSource(width, height), fxaa?.ensure(width, height) ?? canvasView, width, height, mask);

@@ -29,6 +29,12 @@ const DOF_STRENGTH_PER_ZOOM = 3.0;
 /** Cap: past this the 12px gather radius already dominates. */
 const DOF_MAX_STRENGTH = 0.9;
 
+export function hdDepthOfFieldStrength(renderer: WebGPURenderer, options: HdOptions): number {
+    if (!options.depthOfField || !renderer.osrsClient.followPlayerCamera) return 0;
+    const strength = Math.min(DOF_MAX_STRENGTH, (DOF_ZOOM_OFF - renderer.followCamZoom) * DOF_STRENGTH_PER_ZOOM);
+    return strength > HD_DOF_STRENGTH_EPSILON ? strength : 0;
+}
+
 export class HdPostProcess {
     private ssao?: HdSsaoPass;
     private bloom?: HdBloomPass;
@@ -60,18 +66,8 @@ export class HdPostProcess {
             this.shaderFx = undefined;
         }
 
-        // Strength ramps in only once the wheel zoomed the follow camera closer than its default
-        // distance multiplier: 0 at DOF_ZOOM_OFF, capped at DOF_MAX_STRENGTH by zoom ~0.7.
-        const strength = options.depthOfField && renderer.osrsClient.followPlayerCamera
-            ? Math.max(
-                  0,
-                  Math.min(
-                      DOF_MAX_STRENGTH,
-                      (DOF_ZOOM_OFF - renderer.followCamZoom) * DOF_STRENGTH_PER_ZOOM,
-                  ),
-              )
-            : 0;
-        const dofActive = strength > HD_DOF_STRENGTH_EPSILON;
+        const strength = hdDepthOfFieldStrength(renderer, options);
+        const dofActive = strength > 0;
         // Depth is non-reverse [0,1] NDC z; the GL-style inverse projection turns it into view space.
         if (options.ambientOcclusion || dofActive) {
             mat4.invert(this.inverseProjection, renderer.osrsClient.camera.projectionMatrix);

@@ -25,10 +25,10 @@ const { EquipmentRequirements } = require("../../src/main/typescript/elvarg/game
  */
 const { Ammunition, RangedWeapon } = require("../../src/main/typescript/elvarg/game/content/combat/ranged/RangedData");
 const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/PluginManager");
-const { TYPE_GRAPHIC, TYPE_RECTANGLE, TYPE_TEXT, createWidgetGroup } = require("../interface/widgetGroup");
 const { takeInto } = require("./TakeInto");
 
 const VARP = { AMOUNT: 4141, ITEM: 4142 };
+const VARBIT_AMMO_SAVE = 9803;
 const PARAM_QUIVER = 1910;
 const SLOT_COMPONENT = { group: 387, child: 28 };
 const OP = { REMOVE: 1, FILL_OR_SWAP: 2, EXAMINE: 10 };
@@ -51,10 +51,11 @@ const COINS = 995;
 /** Settings > Gameplay > "Ammo-picking behaviour" (setting 305, `take_ammo_toggle`). */
 const AMMO_PICKUP_VARBIT = 5697;
 
-const OPEN_GROUP_ID = 30010;
-const OPEN_COMPONENT = { ROOT: 0, FRAME: 1, TITLE: 2, ITEM: 3, CONTENT: 4, CHARGES: 5 };
-const OPEN_UID = (component) => (OPEN_GROUP_ID << 16) | component;
-const MAIN_MODAL_UID = (161 << 16) | 16;
+/** Cache interface 592 (`dizanas_quiver`), opened in the side panel (`toplevel_osrs_stretch:sidemodal`). */
+const QUIVER_INTERFACE = 592;
+const QUIVER_COMPONENT = { CHARGES: 9, AMMO_SLOT: 11 };
+const QUIVER_UID = (component) => (QUIVER_INTERFACE << 16) | component;
+const SIDE_MODAL_UID = (161 << 16) | 74;
 
 const AVA_RECOVERY = [
   ["AVAS_ACCUMULATOR", 72],
@@ -68,6 +69,9 @@ const AVA_RECOVERY = [
   ["AVAS_ASSEMBLER", 80],
   ["AVAS_ASSEMBLER_2", 80],
   ["AVAS_ASSEMBLER_L_", 80],
+  ["MASORI_ASSEMBLER", 80],
+  ["MASORI_ASSEMBLER_2", 80],
+  ["MASORI_ASSEMBLER_L_", 80],
   ["ASSEMBLER_MAX_CAPE", 80],
   ["ASSEMBLER_MAX_CAPE_2", 80],
   ["ASSEMBLER_MAX_CAPE_L_", 80],
@@ -83,6 +87,10 @@ const QUIVER_NAMES = [
   "Dizana's quiver (l)",
   "Blessed Dizana's quiver",
   "Blessed Dizana's quiver (l)",
+];
+const MAX_CAPE_NAMES = [
+  "Dizana's max cape",
+  "Dizana's max cape (l)",
 ];
 
 let pluginApi = null;
@@ -186,7 +194,7 @@ function wornQuiver(player) {
 function isArrowOrBolt(itemId) {
   const name = core().ItemDefinition.forId(itemId)?.getName?.() ?? "";
   if (/javelin|dart/i.test(name)) return false;
-  return /\barrows?\b|\bbolts?\b|bolt rack/i.test(name);
+  return /\barrows?\b|\bbolts?\b|bolt rack|\bbrutal\b/i.test(name);
 }
 
 /**
@@ -310,25 +318,102 @@ function blessAtShrine(event) {
   return true;
 }
 
+function sendAvaVarbit(player) {
+  const tier = Number(player.getAttribute?.(AVA_ATTRIBUTE)) || 0;
+  const value = tier >= 80 ? 2 : tier >= 72 ? 1 : 0;
+  player.getPacketSender?.()?.sendVarbit?.(VARBIT_AMMO_SAVE, value);
+}
+
 function upgradeWithAva(event) {
   const { player } = event;
-  const quiverItem = [event.usedItem, event.usedWithItem].find((item) => stageOf(item?.getId?.()));
+  const quiverItem = [event.usedItem, event.usedWithItem].find((item) => wornStageOf(item?.getId?.()));
   const other = quiverItem === event.usedItem ? event.usedWithItem : event.usedItem;
   if (!quiverItem || !other) return false;
   const tier = AVA_RECOVERY.find(([name]) => itemIdentifiers()[name] === other.getId())?.[1];
   if (!tier) return false;
   const current = Number(player.getAttribute(AVA_ATTRIBUTE)) || 0;
   player.setAttribute(AVA_ATTRIBUTE, Math.max(current, tier));
+  sendAvaVarbit(player);
   player.getInventory().refreshItems();
   player.sendMessage("You apply Ava's ammunition-saving effect to Dizana's quiver.");
   event.handled = true;
   return true;
 }
 
+function fillCharges(event) {
+  const { item } = event;
+  if (stageOf(item?.getId?.()) !== "charged") return;
+  setItemCharges(item, MAX_CHARGES);
+  event.handled = true;
+}
+
+const QUIVER_AMMO_SOUND = 2244;
+
+function fillFromInventory(event) {
+  const { player } = event;
+  const quiverItem = [event.usedItem, event.usedWithItem].find((item) => wornStageOf(item?.getId?.()));
+  const other = quiverItem === event.usedItem ? event.usedWithItem : event.usedItem;
+  if (!quiverItem || !other || !(other.getId() > 0) || !(other.getAmount() > 0)) return false;
+  const { CacheDefinitions, ChatType, Equipment, Item } = core();
+  if (CacheDefinitions.getItem(other.getId())?.wearPos !== Equipment.AMMUNITION_SLOT) return false;
+  if (!isArrowOrBolt(other.getId())) {
+    player.sendMessage("Dizana's quiver can only hold arrows or bolts.");
+    event.handled = true;
+    return true;
+  }
+  if (restrictedAmmo(player, other)) {
+    event.handled = true;
+    return true;
+  }
+  const inventory = player.getInventory();
+  const ammo = stored(player);
+  const id = other.getId();
+  const amount = other.getAmount();
+  if (ammo && ammo.id !== id) {
+    // Swap stored ammo into inventory, then store the used stack.
+    if (inventory.getAddableAmount(new Item(ammo.id, ammo.amount)) < ammo.amount) {
+      player.sendMessage("You don't have enough inventory space to do that.");
+      event.handled = true;
+      return true;
+    }
+    inventory.deleteNumber(id, amount);
+    inventory.adds(ammo.id, ammo.amount);
+    inventory.refreshItems();
+    store(player, { id, amount });
+    player.getPacketSender().sendSound?.(QUIVER_AMMO_SOUND, 1, 0);
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You put the ammo into Dizana's Quiver.");
+    event.handled = true;
+    return true;
+  }
+  const room = MAX_AMOUNT - (ammo?.amount ?? 0);
+  const moved = Math.min(amount, room);
+  if (moved <= 0) {
+    player.sendMessage("Your quiver cannot hold any more of that ammunition.");
+    event.handled = true;
+    return true;
+  }
+  inventory.deleteNumber(id, moved);
+  inventory.refreshItems();
+  store(player, { id, amount: (ammo?.amount ?? 0) + moved }, true);
+  player.getPacketSender().sendSound?.(QUIVER_AMMO_SOUND, 1, 0);
+  player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You put the ammo into Dizana's Quiver.");
+  event.handled = true;
+  return true;
+}
+
 function itemOnItem(event) {
-  if (chargeWithSplinters(event) || upgradeWithAva(event)) {
+  if (chargeWithSplinters(event) || upgradeWithAva(event) || fillFromInventory(event)) {
     event.handled = true;
   }
+}
+
+function checkQuiver({ player, item }) {
+  const quiver = item && stageOf(item.getId?.()) ? item : wornQuiverItem(player);
+  if (!quiver || stageOf(quiver.getId()) !== "charged") return false;
+  const charges = itemCharges(quiver);
+  const pct = Math.floor((blessingProgress(quiver) * 100) / BLESSING_COST);
+  player.sendMessage(`Dizana's quiver has <col=ff0000>${charges.toLocaleString("en-US")} charges</col> remaining. It has made ${pct}% progress towards being blessed.`);
+  return true;
 }
 
 // ------------------------------------------------------------------ the slot's options
@@ -440,8 +525,13 @@ function examine(player) {
 }
 
 function slotClicked(event) {
-  if (event.groupId !== SLOT_COMPONENT.group || event.childId !== SLOT_COMPONENT.child) return;
   const op = Number(event.opId ?? event.action);
+  if (event.groupId === QUIVER_INTERFACE && event.childId === QUIVER_COMPONENT.AMMO_SLOT) {
+    event.handled = true;
+    if (op === OP.REMOVE) removeWorn(event.player);
+    return;
+  }
+  if (event.groupId !== SLOT_COMPONENT.group || event.childId !== SLOT_COMPONENT.child) return;
   event.handled = true;
   if (op === OP.REMOVE) removeWorn(event.player);
   else if (op === OP.FILL_OR_SWAP) (stored(event.player) ? swap : fill)(event.player);
@@ -460,56 +550,33 @@ function emptyQuiver({ player }) {
 
 // ------------------------------------------------------------------ Open
 
-function buildOpenInterface() {
-  const { widgets, add } = createWidgetGroup(OPEN_GROUP_ID);
-  const root = add(OPEN_COMPONENT.ROOT, -1, {
-    rawWidth: 300, rawHeight: 170, width: 300, height: 170,
-    xPositionMode: 1, yPositionMode: 1,
-  });
-  add(OPEN_COMPONENT.FRAME, root, { widthMode: 1, heightMode: 1, width: 300, height: 170, type: TYPE_RECTANGLE, filled: true, color: 0x211b16, opacity: 32 });
-  add(OPEN_COMPONENT.TITLE, root, {
-    type: TYPE_TEXT, rawX: 12, rawY: 10, rawWidth: 276, rawHeight: 22, width: 276, height: 22,
-    text: "Dizana's quiver", fontId: 496, textColor: 0xffd27f, textShadowed: true, xTextAlignment: 1, yTextAlignment: 1,
-  });
-  add(OPEN_COMPONENT.ITEM, root, {
-    type: TYPE_GRAPHIC, rawX: 12, rawY: 42, rawWidth: 64, rawHeight: 64, width: 64, height: 64,
-    itemId: -1, itemQuantity: 0, itemQuantityMode: 2,
-  });
-  add(OPEN_COMPONENT.CONTENT, root, {
-    type: TYPE_TEXT, rawX: 88, rawY: 42, rawWidth: 200, rawHeight: 40, width: 200, height: 40,
-    text: "", fontId: 494, textColor: 0xe8ded0, textShadowed: true,
-  });
-  add(OPEN_COMPONENT.CHARGES, root, {
-    type: TYPE_TEXT, rawX: 12, rawY: 116, rawWidth: 276, rawHeight: 40, width: 276, height: 40,
-    text: "", fontId: 494, textColor: 0xe8ded0, textShadowed: true,
-  });
-  return { groupId: OPEN_GROUP_ID, widgets };
+function chargesText(stage, charges) {
+  if (stage === "blessed") return "";
+  if (stage === "charged" && charges > 0) return `Charges: ${charges.toLocaleString("en-US")}`;
+  return "Charges: None";
 }
 
-function renderOpen(player) {
-  const ammo = stored(player);
-  const quiver = wornQuiverItem(player) ?? [player.getInventory().getItems?.() ?? [], player.getEquipment().getItems?.() ?? []]
-    .flat().find((item) => stageOf(item?.getId?.()));
+function renderOpen(player, clickedItem = null) {
+  const quiver = wornQuiverItem(player)
+    ?? (clickedItem && wornStageOf(clickedItem.getId?.()) ? clickedItem : null)
+    ?? [player.getInventory().getItems?.() ?? [], player.getEquipment().getItems?.() ?? []]
+      .flat().find((item) => stageOf(item?.getId?.()));
   // A worn Dizana's max cape is a blessed quiver (wornStageOf), so a carried quiver's Open shows its permanence.
   const stage = quiver ? wornStageOf(quiver.getId()) : "uncharged";
   const charges = quiver ? itemCharges(quiver) : 0;
-  const blessing = quiver ? blessingProgress(quiver) : 0;
-  const sender = player.getPacketSender();
-  sender.sendString(ammo ? `${name(ammo.id)} x ${ammo.amount.toLocaleString("en-US")}` : "Your quiver is empty.", OPEN_UID(OPEN_COMPONENT.CONTENT));
-  sender.sendString(
-    stage === "blessed"
-      ? "Dizana's Sunfire is permanent."
-      : `Dizana's Sunfire: ${charges.toLocaleString("en-US")} charges (${Math.floor(blessing * 100 / BLESSING_COST)}% blessed).`,
-    OPEN_UID(OPEN_COMPONENT.CHARGES),
-  );
-  sender.sendItemOnInterface(OPEN_UID(OPEN_COMPONENT.ITEM), ammo ? ammo.id : -1, 0, ammo ? ammo.amount : 0);
+  sendSlot(player);
+  player.getPacketSender().sendString(chargesText(stage, charges), QUIVER_UID(QUIVER_COMPONENT.CHARGES));
 }
 
-function openQuiver({ player }) {
+function openQuiver({ player, item = null }) {
   if (!player || typeof player.getPacketSender !== "function") return false;
-  player.setInterfaceId?.(OPEN_GROUP_ID);
-  player.getPacketSender().sendSubInterface(MAIN_MODAL_UID, OPEN_GROUP_ID, 0);
-  renderOpen(player);
+  const sender = player.getPacketSender();
+  sender.sendInterfaceRemoval?.();
+  const target = core().CacheDefinitions.getComponentId?.("toplevel_osrs_stretch:sidemodal") ?? SIDE_MODAL_UID;
+  const group = core().CacheDefinitions.getInterfaceId?.("dizanas_quiver") ?? QUIVER_INTERFACE;
+  player.setInterfaceId?.(group);
+  sender.sendSubInterface(target, group, 0);
+  renderOpen(player, item);
   return true;
 }
 
@@ -596,7 +663,7 @@ function quiverBonuses({ player, bonuses }) {
   bonuses[RANGED_STRENGTH] += Number(ammoBonuses[RANGED_STRENGTH] ?? 0);
 }
 
-/** 1/3 of shots spend a charge; blessed quivers never do (Wiki). */
+/** 1/3 of shots spend a charge; blessed quivers and self-charged bows (e.g. venator bow) never do (Wiki). */
 function spendCharge({ attacker, hit }) {
   if (!attacker?.isPlayer?.()) return;
   const player = attacker.getAsPlayer?.() ?? attacker;
@@ -604,6 +671,9 @@ function spendCharge({ attacker, hit }) {
   const quiver = wornQuiverItem(player);
   if (!quiver || stageOf(quiver.getId()) !== "charged") return;
   if (hit?.getCombatType?.() !== core().CombatType.RANGED) return;
+  const weaponId = player.getEquipment().getItems()[core().Equipment.WEAPON_SLOT]?.getId?.() ?? -1;
+  const I = itemIdentifiers();
+  if (weaponId === I.VENATOR_BOW || weaponId === I.VENATOR_BOW_UNCHARGED_) return;
   if (activeAmmoId(player) <= 0) return;
   if (core().Misc.getRandom(2) !== 0) return;
   const left = itemCharges(quiver) - 1;
@@ -760,6 +830,7 @@ function wieldIntoQuiver(event) {
 
 function login({ player }) {
   sendSlot(player);
+  sendAvaVarbit(player);
 }
 
 module.exports = {
@@ -779,10 +850,13 @@ module.exports = {
     api.onShouldKeepItemOnDeath(shouldKeepQuiver);
     api.onPlayerDeathItemDrop(deathItemDrop);
     api.onCustomEvent("broken-items:pvp-death", maxCapeDeathAmmo);
-    api.registerCustomInterface(buildOpenInterface());
+    api.onCustomEvent("item:fill-charges", fillCharges);
     for (const quiver of QUIVER_NAMES) {
-      api.onItemAction(quiver, { Open: openQuiver, Empty: emptyQuiver, Uncharge: uncharge });
+      api.onItemAction(quiver, { Open: openQuiver, Empty: emptyQuiver, Uncharge: uncharge, Check: checkQuiver });
       api.onItemOnObject(quiver, "Shrine of Ralos", blessAtShrine, { noted: false });
+    }
+    for (const cape of MAX_CAPE_NAMES) {
+      api.onItemAction(cape, { Open: openQuiver, Empty: emptyQuiver });
     }
     api.registerRangedAmmoResolver({ resolve: resolveAmmo });
     api.registerRangedAmmoHandler({ checkAmmo, decrementAmmo });
@@ -793,8 +867,9 @@ module.exports = {
   CHARGE_META,
   AVA_ATTRIBUTE,
   VARP,
+  QUIVER_INTERFACE,
   stored,
   firedAmmunition,
   slotClicked,
-  _test: { stageOf, idFor, itemCharges, blessingProgress, chargeWithSplinters, uncharge, blessAtShrine, upgradeWithAva, avaRecovery, hasSunfire, quiverBonuses, spendCharge, shouldKeepQuiver, deathItemDrop, openQuiver, renderOpen, activeAmmoId, brokenIdFor, pickupIntoQuiver, wieldIntoQuiver },
+  _test: { stageOf, idFor, itemCharges, blessingProgress, chargeWithSplinters, uncharge, blessAtShrine, upgradeWithAva, fillFromInventory, checkQuiver, avaRecovery, hasSunfire, quiverBonuses, spendCharge, shouldKeepQuiver, deathItemDrop, openQuiver, renderOpen, activeAmmoId, brokenIdFor, pickupIntoQuiver, wieldIntoQuiver, isArrowOrBolt, fillCharges },
 };

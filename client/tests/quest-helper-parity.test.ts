@@ -26,7 +26,7 @@ const step: any = { id: "s", text: ["Talk to the cook."], targets: [{ kind: "npc
 const section = (index: number, active: boolean, extra: any = {}): any => ({ index, title: `Section ${index}`, hidden: false, active, lockable: false, requirements: [], recommended: [], steps: [{ text: [`Step ${index}`], active, faded: false }], ...extra });
 const result: any = { protocol: 1, session: "s", sequence: 1, questKey: "cooks_assistant", sourceCommit: "abc", status: "active", activeStep: step, panels: [], diagnostics: [],
     overview: { name: "Cook's Assistant", difficulty: "NOVICE", wikiUrl: "https://oldschool.runescape.wiki/w/Cook%27s_Assistant", itemRequirements: [{ name: "Egg", met: false, state: "fail" }], combatRequirements: [], notes: ["Note one"], rewards: [{ type: "QUEST_POINT", text: "1 Quest Point" }, { type: "EXPERIENCE", text: "300 Cooking Experience" }] },
-    sections: [section(0, true), section(1, false, { lockable: true, locked: false, unlockable: true, children: [section(2, false)] }), section(3, false, { hidden: true })],
+    sections: [section(0, true, { requirements: [{ name: "Egg", met: false, state: "partial" }] }), section(1, false, { lockable: true, locked: false, unlockable: true, children: [section(2, false)] }), section(3, false, { hidden: true })],
     overlayPanel: [{ kind: "line", left: "Cook's Assistant", leftColor: "#ffffff" }] };
 
 // Protocol: the new sidebar parts are optional and validated.

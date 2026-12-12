@@ -132,3 +132,24 @@ floor drop would leave an untracked copy behind.
   defender brings them/the world spawn stays as the cache places it.
 - The tutorial is not a gate. The Wiki lists no requirements; Captain Cain's
   tutorial dialogue is untouched.
+
+## Newcomer gate (Captain Cain)
+
+From rsprox captures (local recording 1001398, ticks 875-907, a player new to the minigame):
+
+- Commander Connad's **Get-rewards** before the tutorial: messagebox "You can't claim any rewards
+  until you have completed the tutorial.<br>Go and see Captain Cain."
+- Captain Cain's **Tutorial** before speaking to him: "You'd best introduce yourself first!"
+- **Talk-to** Captain Cain plays his introduction ("Hello. What's this place?" ...). Choosing
+  "Let's skip the training, I'm an expert already." sets `barbassault_arenanewb` (varbit 3264)
+  from 0 to 11 as his reply opens. Get-rewards then opens the reward shop (491), and later
+  talks use his after-tutorial dialogue.
+
+- Wiki (Transcript:Commander Connad, "Before speaking to Captain Cain"): Talk-to Connad before
+  that plays "Hello?" / "Sorry soldier, you don't have permission to speak with me yet. Go and
+  talk to the Captain." and no menu, so his reward shop can't be reached that way either.
+
+`Tutorial.BarbarianAssault.js` keeps the state in the saved `barbarian-assault:tutorial`
+attribute and sends the varbit on login. Ours: a save from before the gate with Honour Points,
+a role above level 1 or a Queen kill counts as past the tutorial. The tutorial itself is not
+modelled: "Sir, yes sir!" and Tutorial after the introduction keep their previous behaviour.

@@ -61,6 +61,8 @@ the way back in after leaving the dream.
   - Race: the Expert stepped a tile every 4 ticks; stopping after one hurdle lost with "You beat me.".
   - Me: "Are you me? Am I you?" over his head within the first 20 ticks of the fight.
 - **Not checked:** the chathead, facings, animations and town camera on a client's screen.
+- **After the run:** review changed the dice (the player is held from a kick until the sum is read) and the
+  town scene (one facing, as recorded). Covered by tests, not replayed in game.
 
 ### 2026-12-08 · agent · claude-opus-5-5
 

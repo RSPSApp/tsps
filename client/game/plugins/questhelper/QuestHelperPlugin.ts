@@ -29,7 +29,7 @@ import { setQuestWorldMapPoint } from "./QuestHelperWorldMap";
 import { ASSISTANCE_LEVELS, FILTER_SKILLS, type AssistanceLevel } from "./QuestHelperOrdering";
 import { QuestHelperSession } from "./QuestHelperSession";
 import { QuestHelperEvents } from "./QuestHelperEvents";
-import { collectHelperNpc, collectQuestHelperSnapshot } from "./QuestHelperSnapshot";
+import { QuestHelperWait, collectHelperNpc, collectQuestHelperSnapshot } from "./QuestHelperSnapshot";
 import { OwnedTileHighlights, resolveTargetTiles, setQuestLocSizes } from "./QuestHelperHighlights";
 import { createQuestHelperNavigationButton, QuestHelperOverlay } from "./QuestHelperPanel";
 import { collectQuestHelperDefinitions } from "./QuestHelperDefinitions";
@@ -455,7 +455,7 @@ export class QuestHelperPlugin extends Plugin {
                 this.requiredVarbits.add(id);
             const skills = getLatestSkills();
             if (!skills)
-                throw new Error("Waiting for server skill state.");
+                throw new QuestHelperWait("Waiting for server skill state.");
             const snapshot = collectQuestHelperSnapshot(this.client, this.tick, ClientState, skills.skills, this.requiredVarbits);
             for (const item of [...snapshot.inventory, ...snapshot.equipment])
                 this.itemDefinitionIds.add(item.id);
@@ -475,7 +475,8 @@ export class QuestHelperPlugin extends Plugin {
             this.refreshHighlights();
         }
         catch (error) {
-            this.session.fail(error instanceof Error ? error.message : "Quest Helper snapshot is unavailable.");
+            if (error instanceof QuestHelperWait) this.session.wait(error.message);
+            else this.session.fail(error instanceof Error ? error.message : "Quest Helper snapshot is unavailable.");
             this.highlights.clear();
         }
     }

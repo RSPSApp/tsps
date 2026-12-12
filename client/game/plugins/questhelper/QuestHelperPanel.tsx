@@ -129,18 +129,20 @@ function Section({ section, plugin, settings, step }: { section: HelperSection; 
     </section>;
 }
 
-/** AssistLevelPanel: three presets for how much the helper shows. */
+/** AssistLevelPanel: "Choose Assist Level", then Full, Medium and Minimum, each with its button. It replaces
+ *  the search bar and the quest view while it is open, as RuneLite's settings view does. */
 function Assistance({ plugin, onDone }: { plugin: PanelPlugin; onDone?: () => void }): JSX.Element {
     const current = plugin.assistanceLevel?.();
     const levels: [AssistanceLevel, string, string][] = [
-        ["minimum", "Minimum Assistance", "This disables most overlay-based help, and hides puzzle solutions. This is a good option if you just want the sidebar with helpful information, as it will still track where you are in the quest, and show items needed."],
-        ["medium", "Medium Assistance", "This enables most overlay-based help, but hides puzzle solutions. This is a good option if you want to still have guidance, but still solve certain parts for yourself."],
         ["full", "Full Assistance", "Gives you the full helper experience, highlighting objects & dialogue options, puzzler solvers, and with arrows so you know where to go."],
+        ["medium", "Medium Assistance", "This enables most overlay-based help, but hides puzzle solutions. This is a good option if you want to still have guidance, but still solve certain parts for yourself."],
+        ["minimum", "Minimum Assistance", "This disables most overlay-based help, and hides puzzle solutions. This is a good option if you just want the sidebar with helpful information, as it will still track where you are in the quest, and show items needed."],
     ];
-    return <section aria-label="Assistance level" className="rl-qh-assist">
+    return <section aria-label="Choose Assist Level" className="rl-qh-assist">
+        <p className="rl-qh-assist-title">Choose Assist Level</p>
         {levels.map(([level, title, description]) => <div key={level} className="rl-qh-assist-level">
-            <b>{title}</b><p className="rl-sidebar-panel-copy">{description}</p>
-            <button type="button" className={`rl-qh-button${current === level ? " rl-qh-button-active" : ""}`} onClick={() => { plugin.applyAssistance?.(level); onDone?.(); }}>Use {level} assistance</button>
+            <p className="rl-qh-assist-name">{title}</p><p className="rl-qh-assist-text">{description}</p>
+            <button type="button" className={`rl-qh-assist-button${current === level ? " rl-qh-assist-button-active" : ""}`} onClick={() => { plugin.applyAssistance?.(level); onDone?.(); }}>Use {level} assistance</button>
         </div>)}
     </section>;
 }
@@ -178,22 +180,35 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
     const technicalStatus = /(?:\b[A-Za-z_$]\w*\.){2,}|\b[A-Z]\w*\.[A-Za-z_$]\w*/.test(state.status);
     const showQuest = !!state.selected && !search;
     const needsAssist = showQuest && plugin.assistanceChosen && !plugin.assistanceChosen();
+    const settingsView = !!plugin.applyAssistance && (showAssist || !!needsAssist);
+    // RuneLite has no status line: only a grey message under the search bar while there is nothing to list,
+    // and no diagnostics. Ours keep them for when the helper is actually in trouble.
+    const unusable = state.result?.status === "unsupported" || state.result?.status === "unavailable";
+    const waiting = showQuest ? !state.result || unusable : !state.catalog;
+    const noMatches = !showQuest && !!state.catalog && !sections.some(section => section.quests.length);
+    const message = noMatches ? "There are no quests available that match your current filters"
+        : !waiting || technicalStatus ? "" : state.status === "Log in to use Quest Helper." ? "Please log in to see available quests" : state.status;
+    const trouble = technicalStatus || !!state.failed || !!state.result?.diagnostics.length || state.result?.status === "unavailable";
+    // The cog closes the settings view; a quest still waiting for its first level goes back to the list, unstarted.
+    const toggleSettings = () => { if (!settingsView) return setShowAssist(true); if (needsAssist) plugin.selectQuest(""); setShowAssist(false); };
     const set = (key: keyof QuestHelperSettings) => (value: string | boolean) => plugin.setConfig?.(key, value);
 
     return <div className="rl-sidebar-scrollable rl-qh-panel">
         <div className="rl-qh-title">
             <span>Quest Helper</span>
-            {plugin.applyAssistance && <button type="button" className="rl-qh-icon-button" aria-pressed={showAssist} title="Assistance level" onClick={() => setShowAssist(!showAssist)}>
-                <img src={runeliteImage("quest_helper_settings_icon.png")} alt="Assistance level" width={16} height={16}/>
+            {plugin.applyAssistance && <button type="button" className="rl-qh-icon-button rl-qh-settings" aria-pressed={settingsView} title="Change your settings" onClick={toggleSettings}>
+                <img src={runeliteImage("quest_helper_settings_icon.png")} alt="Change your settings" width={16} height={16}/>
             </button>}
         </div>
-        <p role="status" className="rl-qh-status">{technicalStatus ? "Quest Helper needs attention. Open helper diagnostics for details." : state.status}</p>
-        {(showAssist || needsAssist) && <Assistance plugin={plugin} onDone={() => setShowAssist(false)}/>}
-        <label className="rl-plugin-search rl-qh-search">
-            <img className="rl-plugin-search-icon" src={runeliteImage("search.png")} alt="" width={24} height={24}/>
-            <input type="search" value={search} aria-label="Search quests" placeholder="Search quests…" onChange={event => setSearch(event.target.value)}
-                onKeyDown={event => { if (event.key === "Escape" && search) { event.stopPropagation(); setSearch(""); } }}/>
-        </label>
+        {settingsView ? <Assistance plugin={plugin} onDone={() => setShowAssist(false)}/> : <>
+        <div className="rl-qh-search-panel">
+            <label className="rl-plugin-search rl-qh-search">
+                <img className="rl-plugin-search-icon" src={runeliteImage("search.png")} alt="" width={24} height={24}/>
+                <input type="search" value={search} aria-label="Search quests" onChange={event => setSearch(event.target.value)}
+                    onKeyDown={event => { if (event.key === "Escape" && search) { event.stopPropagation(); setSearch(""); } }}/>
+            </label>
+            {message && <p role="status" className="rl-qh-message">{message}</p>}
+        </div>
 
         {showQuest ? <section aria-label="Selected quest" className="rl-qh-overview">
             <div className="rl-qh-quest-header">
@@ -236,17 +251,16 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
                 {section.quests.map(quest => <QuestRow key={`${quest.questKey}:${quest.helperVariant ?? ""}`} quest={quest} catalog={catalog} plugin={plugin} settings={settings}
                     selected={quest.questKey === state.selected && quest.helperVariant === state.variant}/>)}
             </div>)}
-            {state.catalog && !sections.some(section => section.quests.length) && <p className="rl-sidebar-panel-copy">There are no quests available that match your current filters</p>}
-            {!state.catalog && <p className="rl-sidebar-panel-copy">Please log in to see available quests</p>}
             </div>
         </>}
 
-        {(state.catalog || state.result?.diagnostics.length || technicalStatus) && <details aria-label="Helper diagnostics" className="rl-qh-diagnostics"><summary>Helper diagnostics</summary>
+        {trouble && <><details aria-label="Helper diagnostics" className="rl-qh-diagnostics"><summary>Helper diagnostics</summary>
             {technicalStatus && <p className="rl-qh-wrap">{state.status}</p>}
             {state.result?.diagnostics.map((diagnostic, index) => <p key={index} className="rl-qh-warn rl-qh-wrap">{diagnostic.code}: {diagnostic.message}{diagnostic.method ? ` (${diagnostic.method})` : ""}{diagnostic.helper ? ` — ${diagnostic.helper}` : ""}</p>)}
             {state.catalog && <p className="rl-sidebar-panel-copy rl-qh-wrap">Helper source: {state.catalog.sourceCommit}</p>}
-        </details>}
-        <button type="button" className="rl-qh-button" onClick={() => plugin.retry()}>Reconnect helper</button>
+        </details>
+        <button type="button" className="rl-qh-button" onClick={() => plugin.retry()}>Reconnect helper</button></>}
+        </>}
     </div>;
 }
 

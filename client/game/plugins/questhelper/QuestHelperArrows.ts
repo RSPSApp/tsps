@@ -7,6 +7,8 @@ import type { HelperNpc, HelperStep, HelperTarget, ReadonlyClientSnapshot } from
 
 type Rgba = [number, number, number, number];
 type Point = [number, number];
+/** A world arrow's target point and how far above it the tip sits, in game pixels (scaled when drawn). */
+export type ArrowTip = [x: number, y: number, lift: number];
 type Rect = { x: number; y: number; w: number; h: number };
 export type Line = { x1: number; y1: number; x2: number; y2: number };
 export type ArrowPolygon = { points: Point[]; color: Rgba };
@@ -118,22 +120,24 @@ function closestLoc(step: HelperStep, snapshot: ReadonlyClientSnapshot, geom: Sc
     return best;
 }
 
-/** Where the world arrows point, in device pixels (QuestStep.renderArrow and its overrides). */
-export function worldArrowTips(step: HelperStep, snapshot: ReadonlyClientSnapshot, geom: SceneGeometry, client: any): Point[] {
+/** Where the world arrows point, in device pixels, with each tip's lift in game pixels
+ *  (QuestStep.renderArrow and its overrides). RuneLite draws in game pixels and stretches the frame,
+ *  so the lift scales with the arrow. */
+export function worldArrowTips(step: HelperStep, snapshot: ReadonlyClientSnapshot, geom: SceneGeometry, client: any): ArrowTip[] {
     const main = mainTarget(step);
     const plane = snapshot.plane;
     // Perspective.getCanvasTilePoly(client, point, 30): the middle of the tile raised 30 units.
-    const tileCentre = (x: number, y: number): Point | undefined => {
+    const tileCentre = (x: number, y: number): ArrowTip | undefined => {
         const xs: number[] = [], ys: number[] = [];
         for (const [cx, cy] of [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]) {
             const p = geom.worldToScreen(cx, geom.tileHeight(cx, cy, plane, x + 0.5, y + 0.5) - 30 / 128, cy);
             if (!p) return undefined;
             xs.push(p[0]); ys.push(p[1]);
         }
-        return [Math.floor(Math.min(...xs) + (Math.max(...xs) - Math.min(...xs)) / 2), Math.floor(Math.min(...ys) + (Math.max(...ys) - Math.min(...ys)) / 2)];
+        return [Math.floor(Math.min(...xs) + (Math.max(...xs) - Math.min(...xs)) / 2), Math.floor(Math.min(...ys) + (Math.max(...ys) - Math.min(...ys)) / 2), 0];
     };
     // DetailedQuestStep.renderArrow: the defined point, unless the step hides its arrow.
-    const detailed = (): Point[] => {
+    const detailed = (): ArrowTip[] => {
         const point = definedPoint(main);
         if (!point || step.hideWorldArrow || point.plane !== plane) return [];
         const tip = tileCentre(point.x, point.y);
@@ -153,7 +157,7 @@ export function worldArrowTips(step: HelperStep, snapshot: ReadonlyClientSnapsho
             const hull = project(geom.npcModelPoints(npcs[0].ecsIndex, npcs[0].index) ?? []);
             if (hull.length < 3) return [];
             const b = bounds(hull);
-            return [[b.cx, b.minY - ARROW_SHIFT_Y]];
+            return [[b.cx, b.minY, ARROW_SHIFT_Y]];
         }
         case "object": {
             const loc = closestLoc(step, snapshot, geom);
@@ -161,11 +165,11 @@ export function worldArrowTips(step: HelperStep, snapshot: ReadonlyClientSnapsho
             const box = loc.points.length ? clickbox(geom, loc.points) : undefined;
             if (!box) return [];
             const b = bounds(box);
-            return [[b.cx, b.minY - 20]];
+            return [[b.cx, b.minY, 20]];
         }
         case "item":
             // ItemStep.renderArrow: every ground item of the step, whatever hideWorldArrow says.
-            return resolveStepTargets(step, snapshot).items.map((item) => tileCentre(item.x, item.y)).filter((p): p is Point => !!p);
+            return resolveStepTargets(step, snapshot).items.map((item) => tileCentre(item.x, item.y)).filter((p): p is ArrowTip => !!p);
         default:
             return detailed();
     }
@@ -181,10 +185,15 @@ export function minimapArrowLines(step: HelperStep, snapshot: ReadonlyClientSnap
     const player = snapshot.localPlayer;
     const centre = playerCentre(client, snapshot);
     const far = (x: number, y: number, plane: number) => plane !== player.plane || Math.max(Math.abs(x - player.x), Math.abs(y - player.y)) >= MAX_MINIMAP_DRAW_DISTANCE;
+    // QuestPerspective.getMinimapPoint: no ring arrow when only one of the player and the target is on
+    // the world map's surface (say, a dungeon target seen from above ground)...
+    const area = client?.worldMapState?.currentArea ?? client?.worldMapState?.mainArea;
+    const onSurface = (x: number, y: number): boolean | undefined => area?.containsPosition?.(x, y);
     // createMinimapDirectionArrow: on a ring around the player, towards the destination.
     const ring = (x: number, y: number): Line[] => {
+        if (onSurface(player.x, player.y) !== onSurface(x, y)) return [];
         const dx = x - player.x, dy = y - player.y, max = Math.max(Math.abs(dx), Math.abs(dy));
-        // Upstream draws a west-pointing ring arrow here (angle 0); a target straight above/below the player gets none.
+        // ...nor when the target is straight above or below the player (maxDistance == 0).
         if (!max) return [];
         const from = minimap.worldToMinimap(centre[0], centre[1]);
         const toward = minimap.worldToMinimap(centre[0] + (dx / max) * 2, centre[1] + (dy / max) * 2);
@@ -245,11 +254,11 @@ const signatureOf = (values: unknown[], color: number) => (values.length ? JSON.
  */
 export class QuestHelperWorldArrowOverlay implements WidgetOverlay {
     readonly drawBelowWidgets = true;
-    private tips?: Point[];
+    private tips?: ArrowTip[];
 
     constructor(private readonly source: OverlaySource, private readonly settings: () => ArrowSettings, private readonly render: () => number) {}
 
-    private build(): Point[] {
+    private build(): ArrowTip[] {
         const step = this.source.step(), snapshot = this.source.snapshot(), client = this.source.client();
         const geom: SceneGeometry | undefined = client?.sceneGeometry;
         if (!this.source.active() || !step || !snapshot || !geom || !this.settings().showMiniMapArrow) return [];
@@ -259,15 +268,15 @@ export class QuestHelperWorldArrowOverlay implements WidgetOverlay {
 
     signature(): string {
         this.tips = this.build();
-        return signatureOf(this.tips.map(([x, y]) => [Math.round(x), Math.round(y)]), this.settings().targetOverlayColor);
+        return signatureOf(this.tips.map(([x, y, lift]) => [Math.round(x), Math.round(y), lift]), this.settings().targetOverlayColor);
     }
 
     draw(context: WidgetOverlayDrawContext): Rect[] {
         const tips = this.tips ?? this.build();
         this.tips = undefined;
         const color = argbToRgba(this.settings().targetOverlayColor);
-        const scale = sceneScale(context).x;
-        return drawPolygons(context, tips.flatMap(([x, y]) => worldArrow(x, y, color, scale)));
+        const scale = sceneScale(context);
+        return drawPolygons(context, tips.flatMap(([x, y, lift]) => worldArrow(x, y - lift * scale.y, color, scale.x)));
     }
 }
 

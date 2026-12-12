@@ -33,21 +33,21 @@ const snapshot: any = {
     groundItems: [{ id: 1944, quantity: 1, x: 3201, y: 3202, plane: 0 }, { id: 1944, quantity: 1, x: 3202, y: 3203, plane: 0 }],
 };
 const tileStep: any = { targets: [{ kind: "tile", x: 3202, y: 3201, plane: 0 }] };
-const tileTip = [500 + 2.5 * 32, Math.floor(500 - 1.5 * 32 - 30 / 4)];
+const tileTip = [500 + 2.5 * 32, Math.floor(500 - 1.5 * 32 - 30 / 4), 0];
 assert.deepEqual(worldArrowTips(tileStep, snapshot, geom, undefined), [tileTip], "a tile step's arrow points at the tile's middle, 30 units up");
 assert.deepEqual(worldArrowTips({ ...tileStep, hideWorldArrow: true }, snapshot, geom, undefined), [], "unless the step hides it");
 assert.deepEqual(worldArrowTips({ targets: [{ kind: "tile", x: 3200, y: 3200, plane: 0, marked: true }] }, snapshot, geom, undefined), [], "marked tiles get no arrow");
 assert.deepEqual(worldArrowTips({ targets: [{ kind: "tile", x: 3202, y: 3201, plane: 1 }] }, snapshot, geom, undefined), [], "nor does a point on another floor");
 
 const npcStep: any = { targets: [{ kind: "npc", id: 7, x: 3210, y: 3210, plane: 0 }] };
-assert.deepEqual(worldArrowTips(npcStep, snapshot, geom, undefined), [[500 + 3.5 * 32, 500 - 5 * 32 - 2 * 32 - 15]], "an NPC's arrow sits 15px above its hull");
+assert.deepEqual(worldArrowTips(npcStep, snapshot, geom, undefined), [[500 + 3.5 * 32, 500 - 5 * 32 - 2 * 32, 15]], "an NPC's arrow sits 15px above its hull");
 setHintArrowNpc(42);
 assert.deepEqual(worldArrowTips(npcStep, snapshot, geom, undefined), [], "an NPC the game's hint arrow points at gets no second arrow");
 clearHintArrow();
 assert.deepEqual(worldArrowTips({ targets: [{ kind: "npc", id: 8, x: 3202, y: 3201, plane: 0 }] }, snapshot, geom, undefined), [tileTip], "with no NPC loaded it points at the step's tile");
 
 const objectStep: any = { targets: [{ kind: "object", id: 500, x: 3206, y: 3201, plane: 0 }] };
-assert.deepEqual(worldArrowTips(objectStep, snapshot, geom, undefined), [[500 + 6.5 * 32, 500 - 2 * 32 - 32 - 20]], "an object's arrow sits 20px above its clickbox");
+assert.deepEqual(worldArrowTips(objectStep, snapshot, geom, undefined), [[500 + 6.5 * 32, 500 - 2 * 32 - 32, 20]], "an object's arrow sits 20px above its clickbox");
 assert.deepEqual(worldArrowTips({ ...objectStep, hideWorldArrow: true }, snapshot, geom, undefined), [], "unless the step hides it");
 assert.deepEqual(worldArrowTips({ targets: [{ kind: "object", id: 999, x: 3202, y: 3201, plane: 0 }] }, snapshot, geom, undefined), [], "with no object loaded there is no arrow, as ObjectStep has no tile fallback");
 
@@ -70,6 +70,10 @@ clearHintArrow();
 assert.deepEqual(worldArrowTips({ ...npcStep, hideWorldArrow: true }, snapshot, geom, undefined), [], "an NPC step can hide its world arrow");
 assert.equal(minimapArrowLines({ ...npcStep, hideWorldArrow: true }, snapshot, minimap, geom, undefined).length, 1, "but hiding the world arrow keeps the minimap one");
 assert.deepEqual(minimapArrowLines(objectStep, snapshot, minimap, geom, undefined), [{ x1: 624, y1: 78, x2: 624, y2: 88 }], "an object step points at the object's middle on the minimap");
+// QuestPerspective.getMinimapPoint: no ring arrow across the surface/underground split.
+const mapped: any = { worldMapState: { currentArea: { containsPosition: (_x: number, y: number) => y < 6400 } } };
+assert.deepEqual(minimapArrowLines({ targets: [{ kind: "tile", x: 3205, y: 9600, plane: 0 }] }, snapshot, minimap, geom, mapped), [], "a dungeon target seen from the surface gets no ring arrow");
+assert.equal(minimapArrowLines({ targets: [{ kind: "tile", x: 3200, y: 3230, plane: 0 }] }, snapshot, minimap, geom, mapped).length, 1, "a far surface target still does");
 
 // Flashing: the world arrow shows for two game ticks of four; the minimap arrow too, unless its flash is off.
 let render = 0;
@@ -92,4 +96,10 @@ const colours: number[][] = [];
 render = 0; world.signature();
 world.draw({ renderer: { drawPolygon: (_: unknown, rgba: number[]) => colours.push(rgba) } } as any);
 assert.deepEqual(colours, [[0, 0, 0, 1], [0, 0, 0, 1], cyan, cyan], "drawn in the target colour, cyan by default, over black");
+// At UI scale 2 the lift doubles with the arrow, as RuneLite's stretched frame does: 15 game px above the hull.
+const hullTop = 500 - 5 * 32 - 2 * 32;
+const scaled: number[][][] = [];
+source.step = () => npcStep; render = 0; world.signature();
+world.draw({ overlayTextScale: () => ({ x: 2, y: 2 }), renderer: { drawPolygon: (points: number[][]) => scaled.push(points) } } as any);
+assert.equal(Math.max(...scaled.flat().map(([, y]) => y)), hullTop - 10, "the NPC arrow's head ends 10px above the hull at scale 2, not inside it");
 console.log("Quest Helper arrows passed");

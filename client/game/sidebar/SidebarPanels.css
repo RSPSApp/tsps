@@ -690,33 +690,101 @@
 }
 
 /* makeDropdownPanel: DROPDOWN_HEIGHT 26 including the 6px bottom border. */
+/* makeDropdownPanel: label (a JTextArea, so top-aligned) on the left, the combo box at its
+   preferred width on the right; DROPDOWN_HEIGHT 26 = the 20px box + BORDER_OFFSET 6 below. */
 .rl-qh-dropdown {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     height: 20px;
     margin-bottom: 6px;
     color: #fff;
 }
 
-.rl-qh-dropdown select {
-    height: 20px;
-    padding: 0 4px;
-    border: none;
-    background: var(--rl-darker-gray);
-    color: #fff;
+/* FlatLaf JComboBox under RuneLiteLAF: DARKER_GRAY, 1px Component.borderColor, ComboBox.padding
+   2/6, a chevron in ComboBox.buttonArrowColor (lighter on hover). */
+.rl-qh-combo {
+    position: relative;
+    display: grid;
+}
+
+.rl-qh-combo > button,
+.rl-qh-combo-sizer {
+    grid-area: 1 / 1;
+    box-sizing: border-box;
+    padding: 0 22px 0 6px;
     font-family: var(--rl-font);
-    outline: none;
+    font-size: inherit;
 }
 
-.rl-qh-dropdown select:focus {
-    outline: 1px solid var(--rl-orange);
+.rl-qh-combo-sizer {
+    border: 1px solid transparent;
+    display: flex;
+    flex-direction: column;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: nowrap;
 }
 
-/* DropdownRenderer: white on DARK_GRAY. */
-.rl-qh-dropdown option {
-    background: var(--rl-dark-gray);
+.rl-qh-combo > button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 20px;
+    margin: 0;
+    border: 1px solid #171717;
+    background: #1e1e1e;
     color: #fff;
+    text-align: left;
+    white-space: nowrap;
+    cursor: default;
+}
+
+.rl-qh-combo-arrow {
+    position: absolute;
+    right: 7px;
+    top: 7px;
+    color: #a4a4a4;
+}
+
+.rl-qh-combo > button:hover .rl-qh-combo-arrow {
+    color: #bebebe;
+}
+
+/* The combo popup: below the box, at least as wide, PopupMenu.borderColor 1px, rows 20px with
+   the box's padding; DropdownRenderer: white on DARK_GRAY, the selection LIGHT_GRAY on the list
+   background (DARKER_GRAY). Up to ComboBox.maximumRowCount (15) rows. */
+.rl-qh-combo-popup {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    min-width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid #4d4d4d;
+    background: #282828;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    max-height: 302px;
+    overflow-y: auto;
+}
+
+.rl-qh-combo-popup li {
+    height: 20px;
+    line-height: 20px;
+    padding: 0 6px;
+    white-space: nowrap;
+    color: #fff;
+    background: #282828;
+    cursor: default;
+}
+
+.rl-qh-combo-popup li[aria-selected="true"] {
+    color: #a5a5a5;
+    background: #1e1e1e;
 }
 
 .rl-qh-skill-bar {

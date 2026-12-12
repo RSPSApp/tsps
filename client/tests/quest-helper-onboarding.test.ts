@@ -37,7 +37,7 @@ const full:any={...plugin,getConfig:()=>({...defaultSettings(),showCompletedQues
 html=renderToStaticMarkup(createElement(QuestHelperPanel,{plugin:full}));
 const at=(text:string)=>{const k=html.indexOf(text);assert.ok(k>=0,text);return k;};
 assert.ok(at(">Filters<")<at(">Difficulty<")&&at(">Difficulty<")<at(">Ordering<")&&at(">Ordering<")<at(">Skill filtering<")&&at(">Skill filtering<")<at('aria-label="Search quests"'),"filters sit above the search bar, as allDropdownSections does");
-for(const label of ["Show All","Show Meets Reqs","Free To Play","Player Made Quests","Achievement Diary","Grandmaster","A To Z","Optimal Ironman","Quest Points Asc"])at(`>${label}</option>`);
+for(const label of ["Show All","Show Meets Reqs","Free To Play","Player Made Quests","Achievement Diary","Grandmaster","A To Z","Optimal Ironman","Quest Points Asc"])at(`>${label}</span>`);
 assert.ok(!html.includes('type="checkbox"'),"Show completed quests is config only");
 assert.match(html,/quest_helper_collapsed\.png/);
 assert.ok(!html.includes('aria-label="Skill filters"'),"the skill grid starts collapsed");

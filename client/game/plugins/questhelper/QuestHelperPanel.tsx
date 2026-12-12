@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
 import { imageIcon, runeliteImage } from "@runelite/client/ui/runeliteImages";
 import type { QuestHelperPlugin, QuestHelperSettings } from "./QuestHelperPlugin";
@@ -149,11 +149,52 @@ function Assistance({ plugin, onDone }: { plugin: PanelPlugin; onDone?: () => vo
 
 /** QuestHelperPanel.makeDropdownPanel: the white label on the left, the combo box on the right. */
 function Dropdown({ label, value, values, onChange }: { label: string; value: string; values: readonly string[]; onChange: (value: string) => void }): JSX.Element {
-    const title = enumLabel;
-    return <label className="rl-qh-dropdown">
+    return <div className="rl-qh-dropdown">
         <span>{label}</span>
-        <select value={value} onChange={event => onChange(event.target.value)}>{values.map(v => <option key={v} value={v}>{title(v)}</option>)}</select>
-    </label>;
+        <ComboBox label={label} value={value} values={values} onChange={onChange}/>
+    </div>;
+}
+
+/**
+ * makeNewDropdown: a JComboBox in RuneLite's FlatLaf look, with its popup list below it. The
+ * browser's own select menu can't take that look. DropdownRenderer titleCases each value and
+ * draws the row under the mouse (the list's selection) light grey on the list background.
+ */
+function ComboBox({ label, value, values, onChange }: { label: string; value: string; values: readonly string[]; onChange: (value: string) => void }): JSX.Element {
+    const [open, setOpen] = useState(false);
+    const [hover, setHover] = useState(value);
+    const ref = useRef<HTMLDivElement>(null);
+    const id = useId();
+    useEffect(() => {
+        if (!open) return;
+        const outside = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false); };
+        document.addEventListener("mousedown", outside);
+        return () => document.removeEventListener("mousedown", outside);
+    }, [open]);
+    const pick = (v: string) => { setOpen(false); if (v !== value) onChange(v); };
+    // The popup list's keys: Up/Down/Home/End move the selection, Enter takes it, Escape cancels.
+    const keys = (event: React.KeyboardEvent) => {
+        const at = values.indexOf(hover);
+        const move = { ArrowDown: Math.min(at + 1, values.length - 1), ArrowUp: Math.max(at - 1, 0), Home: 0, End: values.length - 1 }[event.key];
+        if (move !== undefined) { event.preventDefault(); if (!open) { setHover(value); setOpen(true); } else setHover(values[move]); }
+        else if (open && event.key === "Enter") { event.preventDefault(); pick(hover); }
+        else if (open && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); }
+    };
+    // Every value stays laid out (hidden) so the box is as wide as its widest value, as a
+    // JComboBox's preferred size is. The popup closes when focus leaves, as Swing's does; a press
+    // on the list keeps focus on the box so the click still lands on its row.
+    return <div className="rl-qh-combo" ref={ref} onBlur={event => { if (!ref.current?.contains(event.relatedTarget as Node)) setOpen(false); }}>
+        <div className="rl-qh-combo-sizer" aria-hidden="true">{values.map(v => <span key={v}>{enumLabel(v)}</span>)}</div>
+        <button type="button" role="combobox" aria-label={label} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? id : undefined}
+            aria-activedescendant={open ? `${id}-${values.indexOf(hover)}` : undefined}
+            onClick={() => { setHover(value); setOpen(!open); }} onKeyDown={keys}>
+            <span className="rl-qh-combo-value">{enumLabel(value)}</span>
+            <svg className="rl-qh-combo-arrow" aria-hidden="true" width="8" height="5" viewBox="0 0 8 5"><path d="M0.5 0.5 L4 4 L7.5 0.5" fill="none" stroke="currentColor"/></svg>
+        </button>
+        {open && <ul role="listbox" id={id} aria-label={label} className="rl-qh-combo-popup" onMouseDown={event => event.preventDefault()}>
+            {values.map((v, i) => <li key={v} id={`${id}-${i}`} role="option" aria-selected={v === hover} onMouseOver={() => setHover(v)} onClick={() => pick(v)}>{enumLabel(v)}</li>)}
+        </ul>}
+    </div>;
 }
 
 /** QuestSelectPanel: the name in its state colour and, at the end, the start button. Only the button

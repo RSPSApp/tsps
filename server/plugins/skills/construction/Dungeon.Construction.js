@@ -1,8 +1,8 @@
 "use strict";
 
 const {
-  api, Animation, GameObject, HitDamage, HitMask, Item, Location, Misc, PluginManager, Skill, ItemIdentifiers,
-  DialogueChainBuilder, StatementDialogue,
+  api, Animation, CountdownTask, GameObject, HitDamage, HitMask, Item, Location, Misc, PluginManager, Skill, ItemIdentifiers,
+  DialogueChainBuilder, RegionManager, StatementDialogue, TaskManager, World,
 } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
@@ -53,13 +53,34 @@ const HAZARD_INTERVAL = 4;
 const CHEST_LIMITS = { WOODEN_CRATE: 10000, OAK_CHEST: 20000, TEAK_CHEST: 50000, MAHOGANY_CHEST: 75000, MAGIC_CHEST: 100000 };
 const TREASURE_COOLDOWN_MS = 5 * 60 * 1000;
 const COINS = ItemIdentifiers.COINS;
+// A guest's Open (closed) or Search (open) on a chest, from the user's rsprox capture (local rec
+// 1001168, rev 230, ticks 281-300): seq human_lockedchest and synth 2419 on the click; a closed chest
+// becomes its open loc for 9 ticks (opening it again or searching doesn't extend that). With treasure
+// "In the chest you find N coins!" comes on the same tick and every occupant reads "<name> has reached
+// the treasure: Coins x N" on the next; an empty chest says "The prize chest is empty." with emote_cry
+// on the next tick.
+const OPEN_CHESTS = {
+  WOODEN_CRATE: "poh_treasure_openwoodencrate", OAK_CHEST: "poh_treasure_oak_openchest", TEAK_CHEST: "poh_treasure_teak_openchest",
+  MAHOGANY_CHEST: "poh_treasure_mag_openchest", MAGIC_CHEST: "poh_treasure_magic_openchest",
+};
+const OPEN_CHEST_IDS = new Set(Object.values(OPEN_CHESTS).map(name => Ids.loc(name)));
+const CHEST_IDS = new Set(["poh_treasure_woodencrate", "poh_treasure_oak_chest", "poh_treasure_teak_chest", "poh_treasure_mag_chest", "poh_treasure_magic_chest"].map(name => Ids.loc(name)));
+const OPEN_CHEST_TICKS = 9;
+const CHEST_SEQ = Ids.seq("human_lockedchest");
+const CHEST_SOUND = 2419;
+const CRY_SEQ = Ids.seq("emote_cry");
+// Players waiting on an empty chest's "The prize chest is empty." tick: live drops their clicks
+// on the chest meanwhile (rec 1001168 tick 296: a Search then gets no seq, synth or line).
+// A tick stamp, not a flag, so a cancelled countdown (teleport, logout) can't leave it set.
+const emptyPending = new WeakMap();
+const waitingOnEmpty = player => emptyPending.get(player) === World.getProcessCycle();
 
 /** house -> { monsters: Map(npc -> entry), dead: Set(furniture), openDoors: Map(key -> objects), challenge, trapped: Map(player -> tile) } */
 const states = new WeakMap();
 
 function stateOf(house) {
   let state = states.get(house);
-  if (!state) states.set(house, state = { monsters: new Map(), dead: new Set(), openDoors: new Map(), challenge: false, lastTile: new WeakMap() });
+  if (!state) states.set(house, state = { monsters: new Map(), dead: new Set(), openDoors: new Map(), openChests: new Map(), challenge: false, lastTile: new WeakMap() });
   return state;
 }
 
@@ -77,6 +98,8 @@ function isGuest(house, player) {
 function refreshMonsters(house) {
   const state = stateOf(house);
   if (house.buildingMode) {
+    // An open chest is an extra object: shut it, so a removed room doesn't leave it standing.
+    for (const [key, entry] of state.openChests) closeChest(house, key, entry);
     for (const [npc, entry] of state.monsters) despawn(house, npc, entry);
     state.dead.clear();
     return;
@@ -298,6 +321,11 @@ function treasureOf(house) {
   return house.save.treasure ??= { coins: 0, addedAt: 0 };
 }
 
+/** The coins in the house's treasure chests (the lever's "Treasure:" line). */
+function treasureCoins(house) {
+  return treasureOf(house).coins;
+}
+
 function chestLimit(house) {
   return Math.max(0, ...house.furnitureEntries().map(entry => CHEST_LIMITS[entry.furniture.buildableKey] ?? 0));
 }
@@ -305,31 +333,110 @@ function chestLimit(house) {
 function isChest(event) {
   const house = House.houseFor(event.player);
   const furniture = house?.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
-  return furniture && CHEST_LIMITS[furniture.buildableKey] !== undefined ? { house, roomPosition: house.getRoomPositionAt(event.location) } : null;
+  return furniture && CHEST_LIMITS[furniture.buildableKey] !== undefined
+    ? { house, furniture, object: event.object, roomPosition: house.getRoomPositionAt(event.location) } : null;
+}
+
+function chestKey(location) {
+  return `${location.x}:${location.y}:${location.z}`;
+}
+
+/** Shows `chest`'s open loc in place of it for OPEN_CHEST_TICKS; a chest that's already open stays as it is. */
+function showOpen(house, chest, location) {
+  const state = stateOf(house);
+  const key = chestKey(location);
+  const closed = chest.object ?? house.furnitureObjects?.find(object => chestKey(plain(object.getLocation())) === key && CHEST_IDS.has(object.getId()));
+  if (state.openChests.has(key) || !closed) return;
+  const opened = new GameObject(Ids.loc(OPEN_CHESTS[chest.furniture.buildableKey]), closed.getLocation().clone(), closed.getType(), closed.getFace(), house);
+  house.hideFurniture(chest.furniture);
+  // The open loc is as solid as the closed one (hideFurniture took the closed one's clipping away);
+  // removeExtraObject takes this off again.
+  RegionManager.addObjectClipping(opened);
+  house.addExtraObject(opened);
+  const entry = { opened, chest: { ...chest, object: opened } };
+  state.openChests.set(key, entry);
+  TaskManager.submit(new CountdownTask(house, OPEN_CHEST_TICKS, () => closeChest(house, key, entry)));
+}
+
+function closeChest(house, key, entry) {
+  const state = states.get(house);
+  if (state?.openChests.get(key) !== entry) return;
+  state.openChests.delete(key);
+  if (house.isDestroyed?.()) return;
+  house.removeExtraObject(entry.opened);
+  house.showFurniture(entry.chest.furniture);
+}
+
+/** The open chest an event's Search is on, as isChest gives a closed one. */
+function openChestAt(event) {
+  if (!OPEN_CHEST_IDS.has(event.objectId)) return null;
+  const house = House.houseFor(event.player);
+  const entry = house && states.get(house)?.openChests.get(chestKey(event.location));
+  return entry && entry.opened.getId() === event.objectId ? entry.chest : null;
 }
 
 function openChest(event) {
   const chest = isChest(event);
   if (!chest) return false;
+  if (waitingOnEmpty(event.player)) return true;
   const { house } = chest;
   const player = event.player;
+  if (!isGuest(house, player)) return ownerOpens(house, player, () => showOpen(house, chest, event.location));
+  if (!guestMayOpen(house, player, chest)) return true;
+  return takeTreasure(player, house, () => showOpen(house, chest, event.location));
+}
+
+function searchChest(event) {
+  const chest = openChestAt(event);
+  if (!chest) return false;
+  if (waitingOnEmpty(event.player)) return true;
+  const player = event.player;
+  // Ours: the owner's Search on an open chest answers as the owner's Open does (no Search recorded).
+  if (!isGuest(chest.house, player)) return ownerOpens(chest.house, player);
+  if (!guestMayOpen(chest.house, player, chest)) return true;
+  return takeTreasure(player, chest.house, () => {});
+}
+
+/** The owner's Open outside challenge mode opens the chest too (rsprox.net recs 2902 tick 937, 2904 tick 60). */
+function ownerOpens(house, player, open = () => {}) {
+  if (inChallengeMode(house)) return player.sendMessage("Only guests can open the chest when the house is in challenge mode."), true;
+  say(player, `Amount of treasure: <col=ff0000>${treasureOf(house).coins.toLocaleString("en-US")}</col>`);
+  open();
+  return true;
+}
+
+function guestMayOpen(house, player, chest) {
+  if (!inChallengeMode(house)) return player.sendMessage("Guests can only open the chest when the house is in challenge mode."), false;
+  if (guardianAlive(house, chest.roomPosition)) return player.sendMessage("You must defeat the guardian before you can open the chest."), false;
+  return true;
+}
+
+function takeTreasure(player, house, open) {
   const treasure = treasureOf(house);
-  if (!isGuest(house, player)) {
-    if (inChallengeMode(house)) player.sendMessage("Only guests can open the chest when the house is in challenge mode.");
-    else say(player, `Amount of treasure: <col=ff0000>${treasure.coins.toLocaleString("en-US")}</col>`);
-    return true;
+  let coins = 0;
+  if (treasure.coins > 0) {
+    // Only what the inventory can hold leaves the chest: the rest stays for the next guest (it was zeroed and lost).
+    coins = player.getInventory().getAddableAmount(new Item(COINS, treasure.coins));
+    if (coins <= 0) return player.getInventory().full(), true;
+    treasure.coins -= coins;
+    player.getInventory().adds(COINS, coins);
+    House.saveHouse(house);
+    player.sendMessage(`In the chest you find ${coins.toLocaleString("en-US")} coins!`);
   }
-  if (!inChallengeMode(house)) return player.sendMessage("The chest is locked."), true;
-  if (guardianAlive(house, chest.roomPosition)) return player.sendMessage("You must defeat the guardian first."), true;
-  if (treasure.coins <= 0) return say(player, "The chest is empty."), true;
-  // Only what the inventory can hold leaves the chest: the rest stays for the next guest (it was zeroed and lost).
-  const coins = player.getInventory().getAddableAmount(new Item(COINS, treasure.coins));
-  if (coins <= 0) return player.getInventory().full(), true;
-  treasure.coins -= coins;
-  player.getInventory().adds(COINS, coins);
-  House.saveHouse(house);
-  player.sendMessage(`You find ${coins.toLocaleString("en-US")} coins in the chest!`);
-  house.owner?.sendMessage(`${player.getDisplayName()} has won ${coins.toLocaleString("en-US")} coins from your treasure chest.`);
+  player.performAnimation(new Animation(CHEST_SEQ));
+  player.getPacketSender().sendSound(CHEST_SOUND, 0, 0);
+  open();
+  if (coins <= 0) emptyPending.set(player, World.getProcessCycle() + 1);
+  const name = player.getDisplayName();
+  // The broadcast is the house's, so it still goes out when the looter logs out on the take tick.
+  TaskManager.submit(new CountdownTask(coins > 0 ? house : player, 1, () => {
+    if (coins > 0) {
+      for (const occupant of house.getPlayers?.() ?? [player]) occupant.sendMessage(`${name} has reached the treasure: Coins x ${coins.toLocaleString("en-US")}`);
+      return;
+    }
+    player.sendMessage("The prize chest is empty.");
+    player.performAnimation(new Animation(CRY_SEQ));
+  }));
   return true;
 }
 
@@ -391,9 +498,9 @@ function buildInCage(event) {
 function attachDungeon(api) {
   api.onObjectInteraction("Door", { Open: useDoor, Close: closeDoor, "Pick-lock": pickLock, Force: force });
   api.onObjectInteraction("Cage", { "Build-in": buildInCage });
-  for (const name of ["Wooden crate", "Oak chest", "Teak chest", "Mahogany chest", "Magic chest"]) api.onObjectInteraction(name, { Open: openChest });
+  for (const name of ["Wooden crate", "Oak chest", "Teak chest", "Mahogany chest", "Magic chest"]) api.onObjectInteraction(name, { Open: openChest, Search: searchChest });
   api.onItemOnObject(coinsOnChest);
   api.onNpcDeath(monsterDied);
 }
 
-Object.assign(module.exports, { attachDungeon, refreshMonsters, processOccupant, setChallengeMode, inChallengeMode, isGuest, openChest });
+Object.assign(module.exports, { attachDungeon, refreshMonsters, processOccupant, setChallengeMode, inChallengeMode, isGuest, openChest, searchChest, treasureCoins });

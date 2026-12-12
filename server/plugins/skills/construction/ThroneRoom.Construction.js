@@ -105,8 +105,12 @@ function challengeMode(event) {
   player.performAnimation(new Animation(PULL_LEVER));
   const on = !Dungeon.inChallengeMode(house);
   Dungeon.setChallengeMode(house, on);
+  // Captured (local rec 1001168, rev 230, ticks 115, 209 and 242; a guest's view). Ours: every
+  // occupant reads them, and an empty treasure has no "Treasure:" line (not recorded).
+  const coins = on ? Dungeon.treasureCoins(house) : 0;
   for (const occupant of house.getPlayers()) {
-    occupant.sendMessage(on ? "The house is now in challenge mode: its dungeon is dangerous." : "The house is no longer in challenge mode.");
+    occupant.sendMessage(on ? "Challenge mode is on." : "Challenge mode has ended.");
+    if (coins > 0) occupant.sendMessage(`Treasure: Coins x ${coins.toLocaleString("en-US")}`);
   }
   return true;
 }

@@ -360,30 +360,27 @@ test("queued stove clicks still perform one action, with the existing bream and 
   }
 });
 
-test("one use of paste on a vial mixes a potion a tick until either runs out (#7050, rec 1104)", async (t) => {
+test("one use of paste on a vial mixes a potion every 2 ticks until either runs out (#7050, Wiki)", async (t) => {
   const f = gatherer(t, 23, [1349, 9579, 0]);
   f.player.getSkillManager().setMaxLevels(core.Skill.HERBLORE, 99, false);
   f.player.getSkillManager().setCurrentLevels(core.Skill.HERBLORE, 99, false);
   t.mock.method(Math, "random", () => 0.99); // Two doses each.
   const inventory = f.player.getInventory();
   const paste = core.ItemIdentifiers.MOONLIGHT_GRUB_PASTE;
-  for (let i = 0; i < 3; i++) inventory.add(new core.Item(paste, 1), true);
-  for (let i = 0; i < 4; i++) inventory.add(new core.Item(ITEMS.VIAL, 1), true);
+  for (let i = 0; i < 2; i++) inventory.add(new core.Item(paste, 1), true);
+  for (let i = 0; i < 3; i++) inventory.add(new core.Item(ITEMS.VIAL, 1), true);
   const potions = () => amount(f, core.ItemIdentifiers.MOONLIGHT_POTION_2_);
-  // The last paste and vial: the slots still hold them after the tick's own potion is mixed.
   const last = (id) => inventory.getItems().findLastIndex((item) => item.getId() === id);
-  const use = () => ({ type: "inventory_use_on", slot: last(paste), itemId: paste,
-    target: { kind: "inventory", slot: last(ITEMS.VIAL), itemId: ITEMS.VIAL } });
-  await f.connection.dispatch([use()]);
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: last(paste), itemId: paste,
+    target: { kind: "inventory", slot: last(ITEMS.VIAL), itemId: ITEMS.VIAL } }]);
   tick(f);
   assert.equal(potions(), 1, "the use mixes at once");
-  await f.connection.dispatch([use()]);
-  tick(f); // TaskManager mixes first; the queued re-use resolves in the actor turn.
-  assert.equal(potions(), 2, "one potion in this cycle, despite the re-use");
   tick(f);
-  assert.equal(potions(), 3, "mixing carries on without a click");
-  ticks(f, 3);
-  assert.equal(potions(), 3);
+  assert.equal(potions(), 1, "nothing on the odd tick");
+  tick(f);
+  assert.equal(potions(), 2, "the next potion 2 ticks on, without a click");
+  ticks(f, 4);
+  assert.equal(potions(), 2, "the paste is gone");
   assert.equal(amount(f, ITEMS.VIAL), 1, "the spare vial is kept");
 });
 

@@ -15,7 +15,7 @@
  * - Pestle and mortar on a grub: paste, sometimes from two grubs ("Your herblore knowledge allows
  *   you to crush an extra grub."). Paste on a vial of water: a moonlight potion of 2-4 doses by
  *   Herblore (38 needed), with the captured lines for the extra doses. One use keeps mixing, a
- *   potion a tick (recording 1104).
+ *   potion every 2 ticks (Wiki; recording 1104 shows one a tick but is a Friendly Forager relic's batching).
  * - Leaving Neypotzli: its foods, grubs, paste and sulphurous essence fizzle away and its
  *   potions turn back into vials of water - "The resources from Neypotzli fizzle to dust as they
  *   are severed from its magic."
@@ -252,7 +252,7 @@ function crushGrub(event) {
   return true;
 }
 
-/** Recording 1104: one use of paste on a vial, then a potion a tick until either runs out. */
+/** One use of paste on a vial, then a potion every 2 ticks until either runs out (Wiki recipe: 2 ticks). */
 function makePotion(event) {
   const { player } = event;
   stopRepeat(player);
@@ -271,7 +271,7 @@ function makePotion(event) {
     mixOne(player, potion, paste, vial);
     potionCycles.set(player, cycle);
     return true;
-  });
+  }, 2);
   return true;
 }
 

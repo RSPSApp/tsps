@@ -11,7 +11,7 @@ import { FILTER_SKILLS, filterTitle, questListSections, type AssistanceLevel } f
 
 /** The plugin surface the panel uses; tests pass a partial one. */
 type PanelPlugin = Pick<QuestHelperPlugin, "getState" | "subscribe" | "selectQuest" | "retry"> & Partial<Pick<QuestHelperPlugin,
-    "getConfig" | "setConfig" | "lockSection" | "getDirection" | "applyAssistance" | "assistanceLevel" | "assistanceChosen" | "filteredSkills" | "setSkillFiltered">>;
+    "getConfig" | "setConfig" | "lockSection" | "applyAssistance" | "assistanceLevel" | "assistanceChosen" | "filteredSkills" | "setSkillFiltered">>;
 
 const clean = (text: string): string => text.replace(/<br\s*\/?\s*>/gi, "\n").replace(/<[^>]+>/g, "");
 const css = (argb: number): string => `#${(argb >>> 0).toString(16).padStart(8, "0").slice(2)}`;
@@ -51,21 +51,6 @@ function Requirements({ items, settings, none = "None" }: { items?: readonly Req
     })}</ul>;
 }
 
-/** A RuneLite collapsible: a bold header that toggles its body, with Quest Helper's arrows. */
-function Collapsible({ title, children, open: initial = true, active = false, extra }: { title: string; children: React.ReactNode; open?: boolean; active?: boolean; extra?: React.ReactNode }): JSX.Element {
-    const [open, setOpen] = useState(initial);
-    return <section className={`rl-qh-collapsible${active ? " rl-qh-active" : ""}`}>
-        <div className="rl-qh-collapsible-header">
-            <button type="button" className="rl-qh-collapsible-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-                <img src={runeliteImage(open ? "quest_helper_expanded.png" : "quest_helper_collapsed.png")} alt="" width={9} height={9}/>
-                <span>{title}</span>
-            </button>
-            {extra}
-        </div>
-        {open && <div className="rl-qh-collapsible-body">{children}</div>}
-    </section>;
-}
-
 /** QuestRequirementsPanel.createHeader / createGenericGroup: a white "Title:" over a list box. */
 function Group({ title, generic = false, children }: { title: string; generic?: boolean; children: React.ReactNode }): JSX.Element {
     return <section className={generic ? "rl-qh-group rl-qh-group-generic" : "rl-qh-group"} aria-label={title.replace(/:$/, "")}>
@@ -101,21 +86,47 @@ function Overview({ overview, settings }: { overview: HelperOverview; settings: 
     </div>;
 }
 
-/** QuestStepPanel: a section's header (orange while current), lock box, requirements and steps. */
+/** A section is current when it holds the current step, or (QuestSectionSection) one of its
+ *  child sections does. */
+const isCurrent = (section: HelperSection): boolean => section.active || !!section.children?.some(child => !child.hidden && isCurrent(child));
+
+/** QuestStepPanel / QuestSectionSection: only the current section is open (collapse() unless it
+ *  holds the current step). Its header is orange with black text; the others are near-black and
+ *  dimmed while collapsed. A header click opens or closes it; the player's lock box collapses it
+ *  and unticking reopens it (lockSection); a lock the game forces collapses it once (updateLock).
+ *  Steps are plain text, not numbered. */
 function Section({ section, plugin, settings }: { section: HelperSection; plugin: PanelPlugin; settings: QuestHelperSettings }): JSX.Element | null {
+    const current = isCurrent(section);
+    const forced = section.unlockable === false;
+    const [open, setOpen] = useState(current);
+    const [seen, setSeen] = useState({ current, forced });
+    // updateHighlight expands the section that becomes current, removeHighlight collapses the one
+    // that stops being current.
+    if (seen.current !== current || seen.forced !== forced) {
+        setSeen({ current, forced });
+        if (seen.current !== current) setOpen(current);
+        else if (forced) setOpen(false);
+    }
     if (section.hidden) return null;
-    const lock = section.lockable && plugin.lockSection ? <input type="checkbox" className="rl-qh-lock" checked={!!section.locked} disabled={section.unlockable === false}
+    const lock = section.lockable && plugin.lockSection ? <input type="checkbox" className="rl-qh-lock" checked={!!section.locked} disabled={forced}
         title={section.locked ? "Mark section as incomplete" : "Mark section as complete"} aria-label={section.locked ? "Mark section as incomplete" : "Mark section as complete"}
-        onChange={event => plugin.lockSection!(section.index, event.target.checked)}/> : null;
-    return <Collapsible key={`${section.index}:${section.active}`} title={clean(section.title)} active={section.active} open={section.active || !section.locked} extra={lock}>
-        {!!section.requirements.length && <><b>Requirements:</b><Requirements items={section.requirements} settings={settings}/></>}
-        {!!section.recommended.length && <><b>Recommended:</b><Requirements items={section.recommended} settings={settings}/></>}
-        <ol className="rl-qh-steps">{section.steps.map((step, i) =>
-            <li key={i} className={step.active ? "rl-qh-step-active" : step.faded ? "rl-qh-step-faded" : undefined} title={step.tooltip} aria-current={step.active ? "step" : undefined}>
-                {step.text.map(clean).join("\n")}
-            </li>)}</ol>
-        {section.children?.map(child => <Section key={child.index} section={child} plugin={plugin} settings={settings}/>)}
-    </Collapsible>;
+        onChange={event => { plugin.lockSection!(section.index, event.target.checked); setOpen(!event.target.checked); }}/> : null;
+    const className = `rl-qh-section${current ? " rl-qh-active" : ""}${open ? "" : " rl-qh-collapsed"}`;
+    return <section className={className}>
+        <div className="rl-qh-section-header">
+            <button type="button" className="rl-qh-section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{clean(section.title)}</button>
+            {lock}
+        </div>
+        {open && <div className="rl-qh-section-body">
+            {!!section.requirements.length && <Group title="Bring the following items:"><Requirements items={section.requirements} settings={settings}/></Group>}
+            {!!section.recommended.length && <Group title="Optionally bring the following items:"><Requirements items={section.recommended} settings={settings}/></Group>}
+            <ul className="rl-qh-steps">{section.steps.map((step, i) =>
+                <li key={i} className={step.active ? "rl-qh-step-active" : step.faded ? "rl-qh-step-faded" : undefined} title={step.tooltip} aria-current={step.active ? "step" : undefined}>
+                    {step.text.map(clean).join("\n")}
+                </li>)}</ul>
+            {section.children?.map(child => <Section key={child.index} section={child} plugin={plugin} settings={settings}/>)}
+        </div>}
+    </section>;
 }
 
 /** AssistLevelPanel: three presets for how much the helper shows. */
@@ -161,11 +172,9 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
     const catalog = state.catalog?.quests ?? [];
     const skills = plugin.filteredSkills?.() ?? new Set<string>();
     const sections = questListSections(catalog, { ...settings, filteredSkills: skills, search, label: q => questLabel(q, catalog) });
-    const step = state.result?.activeStep;
     const selected = catalog.find(quest => quest.questKey === state.selected && (!state.variant || quest.helperVariant === state.variant));
     const recommendations = recommendedQuests(catalog, state.result?.status === "complete" ? "" : state.selected);
     const tutorial = recommendations.find(quest => quest.questKey === "learning_the_ropes");
-    const direction = plugin.getDirection?.();
     const technicalStatus = /(?:\b[A-Za-z_$]\w*\.){2,}|\b[A-Z]\w*\.[A-Za-z_$]\w*/.test(state.status);
     const showQuest = !!state.selected && !search;
     const needsAssist = showQuest && plugin.assistanceChosen && !plugin.assistanceChosen();
@@ -194,17 +203,6 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
                 </button>
             </div>
             {state.result?.status === "complete" && <p role="alert" className="rl-qh-complete">Quest complete! Choose your next guide below.</p>}
-            {direction && <section aria-label="Quest directions" className="rl-qh-direction">
-                <span aria-hidden="true" className="rl-qh-direction-arrow" style={{ transform: `rotate(${direction.bearing}deg)` }}>↑</span>
-                <p>{direction.text}</p><small>Arrow points to the target; follow the step for doors, travel and obstacles.</small>
-            </section>}
-            {state.result?.status === "active" && step && <section aria-label="Current quest step" className="rl-qh-current">
-                {step.text.map((text, index) => <p key={index} className="rl-qh-step-text">{clean(text)}</p>)}
-                {!!step.requirements.length && <><b>Requirements:</b><Requirements items={step.requirements} settings={settings}/></>}
-                {!!step.recommended?.length && <><b>Recommended:</b><Requirements items={step.recommended} settings={settings}/></>}
-                {!!step.teleports?.length && <><b>Teleports:</b><Requirements items={step.teleports} settings={settings}/></>}
-                {!!step.dialogueChoices.length && <><b>Dialogue choices</b><ol>{step.dialogueChoices.map((choice, index) => <li key={index}>{clean(choice.text)}</li>)}</ol></>}
-            </section>}
             {state.result?.overview && <Overview overview={state.result.overview} settings={settings}/>}
             {state.result?.sections ? state.result.sections.map(section => <Section key={section.index} section={section} plugin={plugin} settings={settings}/>)
                 : state.result?.panels.map((panel, index) => <details key={index}><summary>{clean(panel.title)}</summary>{panel.text?.map((text, i) => <p key={i}>{clean(text)}</p>)}{panel.requirements && <Requirements items={panel.requirements} settings={settings}/>}</details>)}

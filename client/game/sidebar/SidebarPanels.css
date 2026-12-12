@@ -731,56 +731,40 @@
     color: #8ade8a;
 }
 
-.rl-qh-direction {
-    padding: 8px;
-    border: 1px solid #6d704b;
+/* QuestStepPanel: 5px above each section; the header is DARKER_GRAY.darker() with white bold
+   text (7 7 3 7 inset), BRAND_ORANGE with black text while current. applyDimmer darkens the
+   header text of a collapsed section. The body is DARKER_GRAY, 10px 5px inset. */
+.rl-qh-section {
+    margin-top: 5px;
 }
 
-.rl-qh-direction-arrow {
-    display: inline-block;
-    font-size: 24px;
-    color: #00ffff;
-}
-
-.rl-qh-current {
-    padding: 6px;
-    background: var(--rl-darker-gray);
-}
-
-.rl-qh-step-text {
-    white-space: pre-line;
-    line-height: 1.4;
-}
-
-.rl-qh-collapsible {
-    background: var(--rl-darker-gray);
-}
-
-.rl-qh-collapsible-header {
+.rl-qh-section-header {
     display: flex;
     align-items: center;
     background: #151515;
 }
 
-.rl-qh-collapsible-toggle {
+.rl-sidebar-panel .rl-qh-section-toggle {
     flex: 1 1 auto;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px;
+    padding: 7px 7px 3px;
     border: none;
     background: transparent;
-    color: var(--rl-text);
+    color: #fff;
     font-family: var(--rl-font-bold);
+    font-size: var(--rl-font-size);
     text-align: left;
     cursor: pointer;
 }
 
-.rl-qh-active > .rl-qh-collapsible-header {
+.rl-qh-collapsed > .rl-qh-section-header .rl-qh-section-toggle {
+    color: #b2b2b2;
+}
+
+.rl-qh-active > .rl-qh-section-header {
     background: var(--rl-orange);
 }
 
-.rl-qh-active > .rl-qh-collapsible-header .rl-qh-collapsible-toggle {
+.rl-qh-active > .rl-qh-section-header .rl-qh-section-toggle {
     color: #000;
 }
 
@@ -789,8 +773,9 @@
     accent-color: var(--rl-orange);
 }
 
-.rl-qh-collapsible-body {
-    padding: 6px 7px;
+.rl-qh-section-body {
+    padding: 10px 5px;
+    background: var(--rl-darker-gray);
 }
 
 .rl-qh-reqs {
@@ -887,16 +872,20 @@
     text-decoration-thickness: 2px;
 }
 
-/* QuestStepPanel: steps LIGHT_GRAY, the current one BRAND_ORANGE, faded ones DARK_GRAY. */
+/* QuestStepPanel's step rows: plain text panes, LIGHT_GRAY, between 1px DARK_GRAY.brighter()
+   lines, inset 5 5 10 0. The current one is BRAND_ORANGE, faded ones DARK_GRAY. */
 .rl-qh-steps {
     margin: 0;
-    padding-left: 18px;
+    padding: 0;
+    list-style: none;
     color: #c0c0c0;
     white-space: pre-line;
 }
 
 .rl-qh-steps li {
-    margin-bottom: 6px;
+    padding: 5px 0 10px 5px;
+    border-top: 1px solid #393939;
+    border-bottom: 1px solid #393939;
 }
 
 .rl-qh-step-active {

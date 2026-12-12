@@ -258,21 +258,32 @@ final class PresentationExport {
    */
   static JsonArray inventoryHighlights(QuestStep root, Client client) {
     Set<Integer> ids = new LinkedHashSet<>();
-    Set<QuestStep> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-    for (QuestStep step = root; step != null && seen.add(step); ) {
-      if (step instanceof DetailedQuestStep d) {
-        if (!d.hideRequirements) highlighted(ids, d.getRequirements(), client);
-        break;
-      }
+    for (QuestStep step : currentSteps(root)) {
+      if (step instanceof DetailedQuestStep d && !d.hideRequirements)
+        highlighted(ids, d.getRequirements(), client);
       if (step instanceof ConditionalStep)
         highlighted(ids, castList(BridgeEngine.field(step, "requirements")), client);
-      else if (!(step instanceof DetailedOwnerStep)) break;
+    }
+    ids.removeIf(id -> id == null || id < 0);
+    return BridgeEngine.GSON.toJsonTree(ids).getAsJsonArray();
+  }
+
+  /**
+   * The quest's step and every step it has started, outermost first: ConditionalStep and
+   * DetailedOwnerStep startUpStep register their current step on the event bus, so each of
+   * these receives events (and highlights its dialog choices) at the same time.
+   */
+  static List<QuestStep> currentSteps(QuestStep root) {
+    List<QuestStep> steps = new ArrayList<>();
+    Set<QuestStep> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (QuestStep step = root; step != null && seen.add(step); ) {
+      steps.add(step);
+      if (!(step instanceof ConditionalStep) && !(step instanceof DetailedOwnerStep)) break;
       // Some puzzle steps declare a currentStep of their own that stays null; the owner
       // classes read their own field, so read it from the class that declares it.
       step = (QuestStep) ownField(step instanceof ConditionalStep ? ConditionalStep.class : DetailedOwnerStep.class, step);
     }
-    ids.removeIf(id -> id == null || id < 0);
-    return BridgeEngine.GSON.toJsonTree(ids).getAsJsonArray();
+    return steps;
   }
 
   private static Object ownField(Class<?> owner, Object o) {
@@ -347,19 +358,24 @@ final class PresentationExport {
    * WidgetChoiceStep.highlightChoice's matching rules, for the client to apply to its own
    * widgets: the option to recolour (and number), or the text a *Change step substitutes.
    * DialogChoiceSteps.checkChoices' previous-line filter and varbit answers are resolved here.
+   * Every step on the event bus highlights its own choices, so pass all of them.
    */
-  static JsonArray choiceRules(QuestStep step, Client client) {
+  static JsonArray choiceRules(List<QuestStep> steps, Client client) {
     JsonArray out = new JsonArray();
-    String lastDialog = Objects.toString(BridgeEngine.field(step, "lastDialogSeen"), "");
-    for (var c : step.getChoices().getChoices()) {
-      String previous = c.getExpectedPreviousLine();
-      if (previous != null && !lastDialog.contains(previous)) continue;
-      JsonObject rule = choiceRule(c, client);
-      if (rule != null) out.add(rule);
-    }
-    for (var c : ((com.questhelper.steps.choice.WidgetChoiceSteps) BridgeEngine.field(step, "widgetChoices")).getChoices()) {
-      JsonObject rule = choiceRule(c, client);
-      if (rule != null) out.add(rule);
+    for (QuestStep step : steps) {
+      String lastDialog = Objects.toString(BridgeEngine.field(step, "lastDialogSeen"), "");
+      for (var c : step.getChoices().getChoices()) {
+        String previous = c.getExpectedPreviousLine();
+        if (previous != null && !lastDialog.contains(previous)) continue;
+        JsonObject rule = choiceRule(c, client);
+        // Two steps can hold the same choice; upstream's second pass no longer matches the
+        // option once the first has numbered it, so one rule does the same.
+        if (rule != null && !out.contains(rule)) out.add(rule);
+      }
+      for (var c : ((com.questhelper.steps.choice.WidgetChoiceSteps) BridgeEngine.field(step, "widgetChoices")).getChoices()) {
+        JsonObject rule = choiceRule(c, client);
+        if (rule != null && !out.contains(rule)) out.add(rule);
+      }
     }
     return out;
   }

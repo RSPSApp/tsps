@@ -137,6 +137,42 @@ class PresentationTest {
     }
   }
 
+  @Test
+  void dialogChoicesIncludeTheEnclosingConditionalStepsChoices() {
+    try (var engine = new BridgeEngine()) {
+      var req = BridgeTest.request("lostTribeDuke", 1, "the_lost_tribe");
+      var snapshot = req.getAsJsonObject("snapshot");
+      snapshot
+          .getAsJsonObject("varbits")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestVarbits.QUEST_THE_LOST_TRIBE.getId(), 2);
+      snapshot
+          .getAsJsonObject("questStates")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestHelperQuest.THE_LOST_TRIBE.getId(),
+              "IN_PROGRESS");
+      // Next to Duke Horacio, on the first floor of Lumbridge Castle.
+      var player = snapshot.getAsJsonObject("localPlayer");
+      player.addProperty("x", 3210);
+      player.addProperty("y", 3221);
+      player.addProperty("plane", 1);
+      snapshot.addProperty("plane", 1);
+      var result = engine.evaluate(req);
+      var active = result.getAsJsonObject("activeStep");
+      assertNotNull(active, result.toString());
+      // TheLostTribe stage 2: goTalkToDukeAfterHans holds the "... says he saw something"
+      // choices; its current step, talkToDuke, has none. Both steps are on the event bus, so
+      // QuestStep.onWidgetLoaded highlights the ConditionalStep's choices as well.
+      var texts = new java.util.ArrayList<String>();
+      active
+          .getAsJsonArray("choiceRules")
+          .forEach(e -> texts.add(e.getAsJsonObject().get("text").getAsString()));
+      assertTrue(
+          texts.contains("Hans says he saw something in the cellar"),
+          "Duke choices highlighted: " + active);
+    }
+  }
+
   /** Like JugPuzzle: a DetailedOwnerStep with its own, never-set currentStep field. */
   static class ShadowingOwner extends DetailedOwnerStep {
     @SuppressWarnings("unused")

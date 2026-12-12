@@ -204,10 +204,15 @@ public final class BridgeEngine implements AutoCloseable {
                 "ConditionalStep.startUp",
                 "Conditional step has not completed startup");
           JsonObject active = s.export(step);
-          // Enclosing ConditionalSteps highlight their own item requirements as well.
+          // Enclosing ConditionalSteps highlight their own item requirements and dialog
+          // choices as well.
           active.add(
               "inventoryHighlights",
               PresentationExport.inventoryHighlights(s.helper.getCurrentStep(), s.snapshot.client));
+          active.add(
+              "choiceRules",
+              PresentationExport.choiceRules(
+                  PresentationExport.currentSteps(s.helper.getCurrentStep()), s.snapshot.client));
           result.add("activeStep", active);
         }
         JsonArray panels = new JsonArray();
@@ -621,7 +626,7 @@ public final class BridgeEngine implements AutoCloseable {
       o.add("targets", targets);
       o.add("requirements", reqs);
       o.add("dialogueChoices", choices);
-      o.add("choiceRules", PresentationExport.choiceRules(step, snapshot.client));
+      o.add("choiceRules", PresentationExport.choiceRules(List.of(step), snapshot.client));
       // QuestStep.getGeInterfaceIcon: the items a Grand Exchange search shows for this step.
       if (field(step, "geInterfaceIcon") instanceof List<?> ge && !ge.isEmpty())
         o.add("geItems", GSON.toJsonTree(ge));

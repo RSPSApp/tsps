@@ -1472,6 +1472,14 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     event.player.sendMessage("A magical force prevents you from banking this item!");
   }
 
+  /** Wiki Monkey (Monkey Madness I): "Using any form of teleportation will cause the monkey to
+   * vanish." The zoo monkeys hand out another while the quest still needs one. */
+  function loseMonkeyOnTeleport({ player }) {
+    const inventory = player.getInventory();
+    const carried = inventory.getAmount(MONKEY_ITEM);
+    if (carried > 0) inventory.deleteNumber(MONKEY_ITEM, carried);
+  }
+
   function handleCanEquip(event) {
     const { player, item } = event;
     if (item?.getId?.() !== SQUAD_SIGIL_ITEM) return;
@@ -2098,6 +2106,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   api.onItemAction(handleItemAction);
   api.onCanEquip(handleCanEquip);
   api.onCanBankItem(refuseMonkeyBanking);
+  api.onCustomEvent("teleport:landed", loseMonkeyOnTeleport);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcInteraction(handleNpcInteraction);
   api.onNpcRoute(routeMinderTalk);

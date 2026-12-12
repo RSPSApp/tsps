@@ -11,11 +11,6 @@ module.exports = function registerSongOfTheElves(api) {
   const { findBestUsableAxe } = require("../../skills/Woodcutting.plugin.js");
   const PAGE = "Song of the Elves";
   const FRAGMENT_BASIC_ATTACK_MAX = 12;
-  const FRAGMENT_BASIC_ATTACK_SPEED = 7;
-  // The cache leaves the Crystal Whirlwind attack speed unset; the server's
-  // default attack interval is four ticks. The Wiki gives heal size, not rate.
-  // shortcut: use that four-tick default for the healing beams' attack cycle.
-  const FRAGMENT_BEAM_HEAL_SPEED = 4;
   const START_HOOK = "quest:song-of-the-elves:start";
   const CHEMICAL_CHOICE = "quest.song_of_the_elves.chemical-choice";
   const TABARD_PAID = "quest.song_of_the_elves.tabard-paid";
@@ -473,10 +468,22 @@ module.exports = function registerSongOfTheElves(api) {
     }
   }
 
-  class FragmentArea extends PrivateArea {
+  // rsprox 20261212T122409 (rematch, ticks 638 and 819): REBUILD_REGION copies only chunks 408-415 x 736-743
+  // of level 1 to level 0 and leaves every other chunk empty, so the client draws black around the arena.
+  const FRAGMENT_SOURCE_CHUNK_X = 408;
+  const FRAGMENT_SOURCE_CHUNK_Y = 736;
+  const FRAGMENT_CHUNKS = 8;
+
+  class FragmentArea extends api.core.TemplatedInstanceArea {
     constructor(owner) {
-      super([new Boundary(3282, 3307, 5906, 5930, 1)]);
+      super(FRAGMENT_CHUNKS, FRAGMENT_CHUNKS);
+      this.copySquare(FRAGMENT_CHUNKS, FRAGMENT_SOURCE_CHUNK_X, FRAGMENT_SOURCE_CHUNK_Y, 1, 0, 0, 0, 0);
       this.owner = owner;
+    }
+
+    /** The instance's copy of a level-1 tile of the real arena. */
+    arenaTile(x, y) {
+      return this.tile(x - FRAGMENT_SOURCE_CHUNK_X * 8, y - FRAGMENT_SOURCE_CHUNK_Y * 8, 0);
     }
 
     isMulti() { return true; }
@@ -527,46 +534,12 @@ module.exports = function registerSongOfTheElves(api) {
       }
       if (!state.introFinished) {
         if (state.player.getDialogueManager?.()?.isActive?.()) {
-          state.nextBasicAttackAt = now + state.basicAttackSpeed;
-          state.nextSpecialAt = now + 12;
+          state.nextAttackAt = now + 4;
           return;
         }
         state.introFinished = true;
       }
-      if (state.beams.size > 0 && state.boss.getHitpoints() > 0) {
-        if (now >= state.nextBeamHealAt) {
-          const livingBeams = [...state.beams].filter(beam => beam.getHitpoints() > 0).length;
-          const heal = livingBeams * (4 + Math.floor(Math.random() * 5));
-          state.boss.setHitpoints(Math.min(state.boss.getMaxHitpoints(), state.boss.getHitpoints() + heal));
-          state.nextBeamHealAt = now + FRAGMENT_BEAM_HEAL_SPEED;
-        }
-      }
-      if (now >= state.nextBasicAttackAt) {
-        state.nextBasicAttackAt = now + state.basicAttackSpeed;
-        const firstDamage = Math.floor(Math.random() * (FRAGMENT_BASIC_ATTACK_MAX + 1));
-        const secondDamage = Math.max(0, firstDamage - (Math.random() < 0.5 ? 0 : 1));
-        // Wiki: Protect from Missiles reduces Seren's 12-damage auto-attack to
-        // at most 3 per projectile. This two-hit ranged attack is separate from
-        // the typeless blast, which intentionally bypasses protection prayers.
-        if (api.core.PrayerHandler.isActivated(state.player, api.core.PrayerHandler.PROTECT_FROM_MISSILES)) {
-          const hits = [firstDamage, secondDamage].map(damage => Math.floor(damage * 0.25));
-          if (hits.some(damage => damage > 0)) {
-            state.player.getCombat().getHitQueue().addPendingDamage(hits.map(damage =>
-              new HitDamage(damage, HitMask.RED).setSource(state.boss)));
-          }
-        } else if (firstDamage > 0 || secondDamage > 0) {
-          state.player.getCombat().getHitQueue().addPendingDamage([
-            new HitDamage(firstDamage, HitMask.RED).setSource(state.boss),
-            new HitDamage(secondDamage, HitMask.RED).setSource(state.boss),
-          ]);
-        }
-      }
-      if (now >= state.nextSpecialAt ||
-        (state.followupAt && now >= state.followupAt) ||
-        (state.meleeHitsRemaining && now >= state.nextMeleeHitAt) ||
-        (state.specialImpactAt && now >= state.specialImpactAt)) {
-        resolveFragmentSpecial(this, state, now);
-      }
+      runFragmentTick(this, state, now);
     }
   }
 
@@ -3396,14 +3369,18 @@ module.exports = function registerSongOfTheElves(api) {
     }
   }
 
-  function startFragmentBattle(player) {
+  /** A rematch skips the quest's intro transcript: OSRS goes straight from the fade to the fight. */
+  function startFragmentBattle(player, rematch = false) {
     const existing = player.getAttribute(FRAGMENT_AREA);
     if (existing && existing.isDestroyed?.() !== true) return true;
     const area = new FragmentArea(player.getUsername?.());
-    const spawn = new Location(3294, 5918, 1);
-    const boss = api.spawnNpc({ id: NpcIdentifiers.FRAGMENT_OF_SEREN, x: 3294, y: 5918, z: 1,
-      wanderRadius: 0, owner: player, ownerOnly: true });
+    // rsprox 20261212T122409 tick 638: the Fragment on 3294,5918 and the player on 3295,5914 (arena copies).
+    const bossTile = area.arenaTile(3294, 5918);
+    const spawn = area.arenaTile(3295, 5914);
+    const boss = api.spawnNpc({ id: NpcIdentifiers.FRAGMENT_OF_SEREN, x: bossTile.getX(), y: bossTile.getY(),
+      z: bossTile.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
     if (!boss) {
+      area.destroy();
       player.sendMessage("The Fragment of Seren could not be reached. Return to Arianwyn and try again.");
       return false;
     }
@@ -3419,15 +3396,12 @@ module.exports = function registerSongOfTheElves(api) {
     player.setAttribute(FRAGMENT_DEFEATED, false);
     player.moveTo(spawn);
     fragmentInstances.set(area, {
-      player, boss, area, lastCycle: -1, nextSpecialAt: World.getProcessCycle() + 12,
-      nextBasicAttackAt: World.getProcessCycle() + FRAGMENT_BASIC_ATTACK_SPEED,
-      basicAttackSpeed: boss.getCurrentDefinition?.()?.getAttackSpeed?.() || FRAGMENT_BASIC_ATTACK_SPEED,
-      nextBeamHealAt: 0,
-      clones: [], realClone: null, introStarted: false, introFinished: false,
-      specialIndex: 0, beams: new Set(), specialImpactAt: 0, followupAt: 0,
-      meleeHitsRemaining: 0, nextMeleeHitAt: 0, finished: false,
+      // Captured: her first cast four ticks after she appears.
+      player, boss, area, lastCycle: -1, nextAttackAt: World.getProcessCycle() + 4, events: [],
+      volleys: 0, specialIndex: 0, lineIndex: 0, echoing: false,
+      clones: [], beams: new Set(), introStarted: rematch, introFinished: rematch, finished: false,
     });
-    player.sendMessage("The Fragment of Seren emerges. Watch for its teleport, true echo, healing whirlwinds, and devastating blast.");
+    if (!rematch) player.sendMessage("The Fragment of Seren emerges. Watch for its teleport, true echo, healing whirlwinds, and devastating blast.");
     return true;
   }
 
@@ -3435,11 +3409,12 @@ module.exports = function registerSongOfTheElves(api) {
 
   // Wiki "Memoriam Device": the Fragment again once the quest is done, a death there being safe.
   const FRAGMENT_REMATCH = "quest.song_of_the_elves.fragment-rematch";
-  const REMATCH_RETURN = new Location(3264, 6076, 2);
+  // rsprox 20261212T122409 ticks 819 and 1229: from and back to 3264,6075 on the Tower of Voices' top floor.
+  const REMATCH_RETURN = new Location(3264, 6075, 2);
 
   function startRematch({ player }) {
     if (!quest.isComplete(player)) return player.sendMessage("The device does nothing you understand.");
-    if (!startFragmentBattle(player)) return;
+    if (!startFragmentBattle(player, true)) return;
     player.setAttribute(FRAGMENT_DEFEATED, true);
     player.setAttribute(FRAGMENT_REMATCH, true);
     player.sendMessage("Your mind becomes consumed by the darkness.");
@@ -3516,58 +3491,274 @@ module.exports = function registerSongOfTheElves(api) {
     return true;
   }
 
-  function spawnFragmentAdds(area, ids, points) {
+  // The Fragment's fight as rsprox 20261212T122409 (rev 243) shows it, one kill over ticks 819-1229. Every
+  // three attack volleys she casts the next special in a fixed order: teleport and melee, echoes, healing
+  // whirlwinds, teleport and blast; each special opens with the next of twelve npc_say lines, in order.
+  const { Animation, Graphic } = api.core;
+  const SEREN_ANIM = {
+    attack: 8377, special: 8376, despawn: 8373, spawn: 8374, whirlwinds: 8378, melee: 8379, blast: 8380,
+  };
+  // Wire heights (the packet's, PacketSender multiplies by 4) and client-cycle timing, as captured.
+  const SEREN_PROJECTILE = {
+    rangedFirst: { id: 1698, delay: 15, end: 80, startHeight: 362, endHeight: 124, angle: 0, progress: 64 },
+    rangedSecond: { id: 1699, delay: 55, end: 120, startHeight: 362, endHeight: 124, angle: 0, progress: 64 },
+    teleport: { id: 1694, delay: 75, end: 150, startHeight: 362, endHeight: 124, angle: 0, progress: 64 },
+    blast: { id: 1700, delay: 255, end: 270, startHeight: 42, endHeight: 124, angle: 32, progress: 64 },
+    heal: { id: 1696, delay: 0, end: 30, startHeight: 220, endHeight: 290, angle: 2, progress: 0 },
+  };
+  const SEREN_TELEPORT_SPOTANIM = 1695;
+  const SEREN_HEAL_SPLAT = 6;
+  const SEREN_ATTACK_TICKS = 7;
+  const SEREN_VOLLEYS_PER_SPECIAL = 3;
+  const SEREN_LINES = [
+    "She acted like I was a monster! Come... look upon her monster!",
+    "She left me, like I wasn't real! But I know what's real, do you?",
+    "Did she think I would rot here? I am eternal, unlike you!",
+    "She feared my power, and she was right to! Let me show you...",
+    "Look at me! Look at what she made me! Do you see?",
+    "She treated me like I was less than her, but I'm so much more!",
+    "I won't let her destroy me! She doesn't get to decide that!",
+    "This power, she gave it to me! It's her power too! Feel it!",
+    "I just wanted her to love me, but she wouldn't even look at me!",
+    "She tried to forget me, but everywhere she looked she saw me!",
+    "I have more power than she ever did! I will survive!",
+    "Do you know pain? I do! She made sure of that! I'll show you...",
+  ];
+  /** Level-1 arena tiles (the instance copies them), by phase: two, three, then four of each. */
+  const SEREN_CENTRE = [3294, 5918];
+  const SEREN_MELEE_TILE = [3295, 5917];
+  const SEREN_BLAST_TILE = [3295, 5915];
+  const SEREN_ECHO_TILES = {
+    2: [[3302, 5918], [3286, 5918]],
+    3: [[3300, 5924], [3288, 5924], [3294, 5910]],
+    4: [[3300, 5924], [3288, 5924], [3288, 5912], [3300, 5912]],
+  };
+  const SEREN_WHIRLWIND_TILES = {
+    2: [[3295, 5924], [3295, 5914]],
+    3: [[3291, 5923], [3291, 5915], [3300, 5919]],
+    4: [[3295, 5924], [3295, 5914], [3290, 5919], [3300, 5919]],
+  };
+
+  /** Wiki: phases at 666 and 333 hitpoints, with more echoes and whirlwinds and a quicker melee. */
+  function fragmentPhase(hitpoints) {
+    // Melee: ticks from the teleport to the swing (captured 3, 2, 1).
+    if (hitpoints > 666) return { adds: 2, meleeDelay: 3 };
+    if (hitpoints > 333) return { adds: 3, meleeDelay: 2 };
+    return { adds: 4, meleeDelay: 1 };
+  }
+
+  const fragmentLater = (state, at, run) => state.events.push({ at, run });
+
+  function fragmentSay(state, npc, line, chat = true) {
+    npc.forceChat(line);
+    if (chat) state.player.getPacketSender().sendTypedMessage(api.core.ChatType.NPC_SAY, line, "Fragment of Seren");
+  }
+
+  function fragmentProjectile(area, from, to, spec) {
+    const { Projectile } = api.core;
+    new Projectile(Projectile.centreOf(from), Projectile.centreOf(to), to, spec.id, spec.delay, spec.end,
+      spec.startHeight / 4, spec.endHeight / 4, area)
+      .withSource(from)
+      .withAngle(spec.angle)
+      .withProgress(spec.progress)
+      .sendProjectile();
+  }
+
+  /** The tick-by-tick driver, run from the boss's own area process once per cycle. */
+  function runFragmentTick(area, state, now) {
+    for (let due = state.events.findIndex(event => event.at <= now); due >= 0;
+      due = state.events.findIndex(event => event.at <= now)) {
+      const [event] = state.events.splice(due, 1);
+      event.run();
+      if (state.finished) return;
+    }
+    if (now < state.nextAttackAt) return;
+    // shortcut: no capture leaves the echoes up past two volleys, so they keep shooting and hold the special back.
+    if (state.volleys >= SEREN_VOLLEYS_PER_SPECIAL && !state.clones.length) {
+      startFragmentSpecial(area, state, now);
+      return;
+    }
+    state.volleys += 1;
+    state.nextAttackAt = now + SEREN_ATTACK_TICKS;
+    for (const npc of [state.boss, ...state.clones]) fragmentVolley(area, state, npc, now);
+  }
+
+  /** Two projectiles two ticks after the cast, landing on the fourth and sixth (0-12, 0-3 under the prayer). */
+  function fragmentVolley(area, state, npc, now) {
+    npc.performAnimation(new Animation(SEREN_ANIM.attack));
+    fragmentLater(state, now + 2, () => {
+      fragmentProjectile(area, npc, state.player, SEREN_PROJECTILE.rangedFirst);
+      fragmentProjectile(area, npc, state.player, SEREN_PROJECTILE.rangedSecond);
+    });
+    fragmentLater(state, now + 4, () => fragmentRangedHit(state));
+    fragmentLater(state, now + 6, () => fragmentRangedHit(state));
+  }
+
+  function fragmentRangedHit(state) {
+    const { player } = state;
+    let damage = Math.floor(Math.random() * (FRAGMENT_BASIC_ATTACK_MAX + 1));
+    // Wiki: Protect from Missiles holds each projectile to 3 at most.
+    if (api.core.PrayerHandler.isActivated(player, api.core.PrayerHandler.PROTECT_FROM_MISSILES)) damage = Math.floor(damage / 4);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).setSource(state.boss)]);
+  }
+
+  function startFragmentSpecial(area, state, now) {
+    const special = state.specialIndex;
+    state.specialIndex = (special + 1) % 4;
+    state.volleys = 0;
+    state.nextAttackAt = Infinity; // the special sets the next volley
+    const line = SEREN_LINES[state.lineIndex++ % SEREN_LINES.length];
+    const phase = fragmentPhase(state.boss.getHitpoints());
+    if (special === 1) return fragmentEchoes(area, state, now, phase, line);
+    fragmentSay(state, state.boss, line);
+    if (special === 2) return fragmentWhirlwinds(area, state, now, phase);
+    return fragmentTeleport(area, state, now, phase, special === 3);
+  }
+
+  /** Cast (8376 and 1694), the player pulled beside her five ticks later, then the melee swing or the blast. */
+  function fragmentTeleport(area, state, now, phase, blast) {
+    const { boss, player } = state;
+    boss.performAnimation(new Animation(SEREN_ANIM.special));
+    fragmentProjectile(area, boss, player, SEREN_PROJECTILE.teleport);
+    fragmentLater(state, now + 5, () => {
+      player.moveTo(area.arenaTile(...(blast ? SEREN_BLAST_TILE : SEREN_MELEE_TILE)));
+      player.performGraphic(new Graphic(SEREN_TELEPORT_SPOTANIM));
+    });
+    if (blast) {
+      // shortcut: whirlwinds the player left standing go with the blast; no capture leaves one up that long.
+      removeFragmentBeams(state);
+      fragmentLater(state, now + 6, () => {
+        boss.performAnimation(new Animation(SEREN_ANIM.blast));
+        fragmentProjectile(area, boss, player, SEREN_PROJECTILE.blast);
+      });
+      fragmentLater(state, now + 15, () => {
+        queueFragmentBlast(state);
+        state.nextAttackAt = now + 22;
+      });
+      return;
+    }
+    const swing = now + 5 + phase.meleeDelay;
+    fragmentLater(state, swing, () => {
+      boss.performAnimation(new Animation(SEREN_ANIM.melee));
+      state.nextAttackAt = swing + SEREN_ATTACK_TICKS;
+      fragmentMelee(state, swing, 5);
+    });
+  }
+
+  /** Wiki: five hits of up to 10 while the player stays beside her (no capture: the player stepped away). */
+  function fragmentMelee(state, at, hitsLeft) {
+    if (!hitsLeft || !fragmentBesideBoss(state)) return;
+    const damage = Math.floor(Math.random() * 11);
+    state.player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).setSource(state.boss)]);
+    fragmentLater(state, at + 1, () => fragmentMelee(state, at + 1, hitsLeft - 1));
+  }
+
+  function fragmentBesideBoss(state) {
+    const player = state.player.getLocation();
+    const boss = state.boss.getLocation();
+    const size = state.boss.getSize?.() ?? 3;
+    const dx = player.getX() - boss.getX();
+    const dy = player.getY() - boss.getY();
+    return player.getZ() === boss.getZ() && dx >= -1 && dx <= size && dy >= -1 && dy <= size &&
+      !(dx >= 0 && dx < size && dy >= 0 && dy < size);
+  }
+
+  /**
+   * She vanishes (8373) and comes back the next tick as one of two to four echoes (8374): herself, 8917, and
+   * phantoms, 8918. A struck phantom vanishes with no hitsplat; she takes no hits meanwhile. Once the last
+   * phantom is gone she vanishes and is back in the middle two ticks later.
+   */
+  function fragmentEchoes(area, state, now, phase, line) {
+    const { boss } = state;
+    fragmentSay(state, boss, line);
+    boss.performAnimation(new Animation(SEREN_ANIM.despawn));
+    state.echoing = true;
+    fragmentLater(state, now + 1, () => {
+      const tiles = SEREN_ECHO_TILES[phase.adds];
+      const real = Math.floor(Math.random() * tiles.length);
+      boss.moveTo(area.arenaTile(...tiles[real]));
+      boss.performAnimation(new Animation(SEREN_ANIM.spawn));
+      fragmentSay(state, boss, line, false);
+      state.clones = spawnFragmentAdds(area, NpcIdentifiers.FRAGMENT_OF_SEREN_2, tiles.filter((_, index) => index !== real));
+      for (const clone of state.clones) {
+        clone.performAnimation(new Animation(SEREN_ANIM.spawn));
+        fragmentSay(state, clone, line, false);
+      }
+      if (!state.clones.length) state.echoing = false; // no phantom could be placed
+      state.nextAttackAt = now + 5;
+    });
+  }
+
+  function vanishFragmentPhantom(state, phantom) {
+    if (phantom.vanishing) return;
+    phantom.vanishing = true;
+    phantom.performAnimation(new Animation(SEREN_ANIM.despawn));
+    const now = World.getProcessCycle();
+    fragmentLater(state, now + 1, () => {
+      state.clones = state.clones.filter(clone => clone !== phantom);
+      api.removeNpc(phantom);
+      if (state.clones.length) return;
+      fragmentLater(state, now + 2, () => state.boss.performAnimation(new Animation(SEREN_ANIM.despawn)));
+      fragmentLater(state, now + 3, () => {
+        state.boss.moveTo(state.area.arenaTile(...SEREN_CENTRE));
+        state.boss.performAnimation(new Animation(SEREN_ANIM.spawn));
+        state.echoing = false;
+        state.nextAttackAt = now + 6;
+      });
+    });
+  }
+
+  /** 8378 and the whirlwinds; each sends a heal (1696) every four ticks, healing 4-8 a tick later. */
+  function fragmentWhirlwinds(area, state, now, phase) {
+    state.boss.performAnimation(new Animation(SEREN_ANIM.whirlwinds));
+    removeFragmentBeams(state);
+    const beams = spawnFragmentAdds(area, NpcIdentifiers.COL_00FFFF_CRYSTAL_WHIRLWIND_COL, SEREN_WHIRLWIND_TILES[phase.adds]);
+    state.beams = new Set(beams);
+    beams.forEach((beam, index) => fragmentHeal(area, state, beam, now + 3 + (index % 2)));
+    state.nextAttackAt = now + SEREN_ATTACK_TICKS;
+  }
+
+  function fragmentHeal(area, state, beam, at) {
+    fragmentLater(state, at, () => {
+      if (!state.beams.has(beam) || beam.getHitpoints() <= 0) return;
+      fragmentProjectile(area, beam, state.boss, SEREN_PROJECTILE.heal);
+      fragmentLater(state, at + 1, () => {
+        const { boss } = state;
+        if (boss.getHitpoints() <= 0) return;
+        const heal = 4 + Math.floor(Math.random() * 5);
+        boss.setHitpoints(Math.min(boss.getMaxHitpoints(), boss.getHitpoints() + heal));
+        boss.showHitsplat?.(heal, { mine: SEREN_HEAL_SPLAT, others: SEREN_HEAL_SPLAT });
+      });
+      fragmentHeal(area, state, beam, at + 4);
+    });
+  }
+
+  function spawnFragmentAdds(area, id, points) {
     const state = fragmentInstances.get(area);
     if (!state) return [];
     const spawned = [];
-    for (const [index, id] of ids.entries()) {
-      const [x, y] = points[index];
-      const npc = api.spawnNpc({ id, x, y, z: 1, wanderRadius: 0, owner: state.player, ownerOnly: true });
+    for (const point of points) {
+      const tile = area.arenaTile(...point);
+      const npc = api.spawnNpc({ id, x: tile.getX(), y: tile.getY(), z: tile.getZ(), wanderRadius: 0,
+        owner: state.player, ownerOnly: true });
       if (!npc) continue;
       npc.setMultiCombat?.(true);
       npc.setScriptedMovement?.(true);
-      npc.setMaxHitpoints(1);
-      npc.setHitpoints(1);
       area.enter(npc);
       spawned.push(npc);
     }
     return spawned;
   }
 
-  function spawnFragmentClones(area, state) {
-    const phase = fragmentPhase(state.boss.getHitpoints());
-    const points = [[3290, 5918], [3298, 5918], [3294, 5912], [3294, 5924]];
-    const realIndex = Math.floor(Math.random() * phase.clones);
-    // Cache 8917/8919/8920 use the lighter lighting; 8918 has the darker ambient.
-    // The actual encounter calls out the lighter shadow as the valid target.
-    const ids = Array.from({ length: phase.clones }, (_, index) => index === realIndex
-      ? NpcIdentifiers.FRAGMENT_OF_SEREN
-      : NpcIdentifiers.FRAGMENT_OF_SEREN_2);
-    state.clones = spawnFragmentAdds(area, ids, points.slice(0, phase.clones));
-    state.realClone = state.clones[realIndex] ?? null;
-    state.boss.sendMessage?.(`The Fragment splits into ${phase.clones} echoes. One is real; strike the true one before they fade.`);
-    state.player.sendMessage(`The Fragment divides into ${phase.clones} echoes. Strike the true echo; the false ones cannot be harmed.`);
-  }
-
-  function fragmentPhase(hitpoints) {
-    if (hitpoints > 666) return { clones: 2, beams: 2, teleportDelay: 4, blastRemainder: 5 };
-    if (hitpoints > 333) return { clones: 3, beams: 3, teleportDelay: 3, blastRemainder: 3 };
-    return { clones: 4, beams: 4, teleportDelay: 2, blastRemainder: 1 };
-  }
-
-  function spawnFragmentBeams(area, state) {
-    const phase = fragmentPhase(state.boss.getHitpoints());
-    const points = [[3289, 5922], [3299, 5922], [3294, 5913], [3294, 5923]];
-    state.beams = new Set(spawnFragmentAdds(area,
-      Array.from({ length: phase.beams }, () => NpcIdentifiers.COL_00FFFF_CRYSTAL_WHIRLWIND_COL),
-      points.slice(0, phase.beams)));
-    state.nextBeamHealAt = World.getProcessCycle() + FRAGMENT_BEAM_HEAL_SPEED;
-    state.player.sendMessage(`${phase.beams} Crystal Whirlwinds surround the Fragment. Attack them to stop its healing.`);
-  }
-
   function removeFragmentBeams(state) {
     for (const beam of state.beams) api.removeNpc(beam);
     state.beams.clear();
+  }
+
+  /** No hitsplat at all (a struck phantom, or her while the echoes are up), as captured. */
+  function dropHit(hit) {
+    hit.getHits?.().splice(0);
+    hit.updateTotalDamage?.();
   }
 
   function zeroHit(hit) {
@@ -3579,8 +3770,7 @@ module.exports = function registerSongOfTheElves(api) {
     const target = event?.target;
     const area = target?.getArea?.();
     const state = area && fragmentInstances.get(area);
-    if (state && !state.finished && event.attacker === state.player &&
-        (state.beams.has(target) || target === state.realClone)) {
+    if (state && !state.finished && event.attacker === state.player && state.beams.has(target)) {
       event.forceAccurate = true;
     }
   }
@@ -3596,38 +3786,28 @@ module.exports = function registerSongOfTheElves(api) {
       return;
     }
     if (state.beams.has(npc)) {
-      const remaining = npc.getHitpoints?.() ?? 1;
+      // Captured: every struck whirlwind takes exactly its 5 hitpoints.
       const parts = hit.getHits?.() ?? [];
       if (parts.length) {
-        parts[0].setDamage(Math.max(remaining, parts[0].getDamage?.() ?? 0));
+        parts[0].setDamage(npc.getHitpoints?.() ?? 5);
         for (const part of parts.slice(1)) part.setDamage(0);
         hit.updateTotalDamage?.();
       }
       return;
     }
     if (state.clones.includes(npc)) {
-      if (npc !== state.realClone) {
-        zeroHit(hit);
-        return;
-      }
-      const remaining = npc.getHitpoints?.() ?? 1;
-      const parts = hit.getHits?.() ?? [];
-      if (parts.length) {
-        parts[0].setDamage(Math.max(remaining, parts[0].getDamage?.() ?? 0));
-        for (const part of parts.slice(1)) part.setDamage(0);
-        hit.updateTotalDamage?.();
-      }
+      dropHit(hit);
+      vanishFragmentPhantom(state, npc);
       return;
     }
     if (npc !== state.boss) return;
-    if (state.realClone) {
-      zeroHit(hit);
-      attacker.sendMessage("Destroy the true echo before attacking the Fragment again.");
+    if (state.echoing) {
+      dropHit(hit);
       return;
     }
-    // Seren's fragment has a hard 24 damage cap per hit, regardless of style.
+    // Wiki: all damage towards her is capped at 24 (captured as a 24 max-hit splat).
     for (const part of hit.getHits?.() ?? []) {
-      if (part.getDamage() > 24) part.setDamage(22 + Math.floor(Math.random() * 3));
+      if (part.getDamage() > 24) part.setDamage(24);
     }
     hit.updateTotalDamage?.();
   }
@@ -3635,85 +3815,11 @@ module.exports = function registerSongOfTheElves(api) {
   function queueFragmentBlast(state) {
     const player = state.player;
     const max = player.getSkillManager().getMaxLevel(Skill.HITPOINTS);
-    const hp = player.getSkillManager().getCurrentLevel(Skill.HITPOINTS);
     const bossHp = state.boss.getHitpoints();
+    // Wiki: max hitpoints less 5, 3 then 1 by phase (captured 96 and 98 on 99 hitpoints).
     const remainder = bossHp <= 333 ? 1 : bossHp <= 666 ? 3 : 5;
     const damage = Math.max(1, max - remainder);
     player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).setSource(state.boss)]);
-    player.sendMessage(hp <= damage
-      ? "The Fragment's blast leaves you barely standing."
-      : "Your overhealed vitality lets you endure the Fragment's blast.");
-  }
-
-  function resolveFragmentSpecial(area, state, now) {
-    if (state.specialImpactAt && now >= state.specialImpactAt) {
-      state.specialImpactAt = 0;
-      queueFragmentBlast(state);
-      state.specialIndex = 0;
-      state.nextSpecialAt = now + 24;
-      return;
-    }
-    if (state.followupAt && now >= state.followupAt) {
-      state.followupAt = 0;
-      if (state.player.getLocation().getDistance(state.boss.getLocation()) <= 1) {
-        const damage = Math.floor(Math.random() * 11);
-        if (damage > 0) state.player.getCombat().getHitQueue().addPendingDamage([
-          new HitDamage(damage, HitMask.RED).setSource(state.boss),
-        ]);
-        state.meleeHitsRemaining = 4;
-        state.nextMeleeHitAt = now + 1;
-        state.player.sendMessage("The Fragment's melee strike catches you before you can escape.");
-      } else {
-        state.player.sendMessage("You dodge the Fragment's follow-up strike.");
-      }
-      return;
-    }
-    if (state.meleeHitsRemaining && now >= state.nextMeleeHitAt) {
-      if (state.player.getLocation().getDistance(state.boss.getLocation()) <= 1) {
-        const damage = Math.floor(Math.random() * 11);
-        if (damage > 0) state.player.getCombat().getHitQueue().addPendingDamage([
-          new HitDamage(damage, HitMask.RED).setSource(state.boss),
-        ]);
-        state.meleeHitsRemaining -= 1;
-        state.nextMeleeHitAt = now + 1;
-      } else {
-        state.meleeHitsRemaining = 0;
-      }
-      return;
-    }
-    if (now < state.nextSpecialAt || state.specialImpactAt) return;
-
-    const phase = fragmentPhase(state.boss.getHitpoints());
-    if (state.specialIndex === 0) {
-      state.player.sendMessage("The Fragment teleports you beside it and winds up a melee strike. Step away before it lands!");
-      state.player.moveTo(new Location(3294, 5918, 1));
-      state.followupAt = now + phase.teleportDelay;
-      state.nextSpecialAt = now + 24;
-      state.specialIndex = 1;
-      return;
-    }
-    if (state.specialIndex === 1) {
-      if (state.clones.length) {
-        for (const clone of state.clones) api.removeNpc(clone);
-        state.clones = [];
-        state.realClone = null;
-      }
-      spawnFragmentClones(area, state);
-      state.specialIndex = 2;
-      state.nextSpecialAt = now + 24;
-      return;
-    }
-    if (state.specialIndex === 2) {
-      spawnFragmentBeams(area, state);
-      state.specialIndex = 3;
-      state.nextSpecialAt = now + 24;
-      return;
-    }
-
-    removeFragmentBeams(state);
-    state.player.sendMessage("The Fragment gathers a devastating burst of magic. Restore your health before it lands!");
-    state.specialImpactAt = now + 3;
-    state.nextSpecialAt = now + 3;
   }
 
   function handleFragmentDeath(event) {
@@ -3721,14 +3827,7 @@ module.exports = function registerSongOfTheElves(api) {
     const state = npc && fragmentInstances.get(npc.getArea?.());
     if (!state || state.finished) return false;
     if (state.beams.delete(npc)) return true;
-    if (state.clones.includes(npc)) {
-      if (npc !== state.realClone) return true;
-      state.realClone = null;
-      for (const clone of state.clones) if (clone !== npc) api.removeNpc(clone);
-      state.clones = [];
-      state.player.sendMessage("The false echoes vanish. The Fragment is vulnerable again.");
-      return true;
-    }
+    if (state.clones.includes(npc)) return true;
     if (npc !== state.boss) return false;
     if (state.player.getAttribute(FRAGMENT_REMATCH)) {
       const { player } = state;

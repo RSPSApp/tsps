@@ -1,3 +1,4 @@
+import { SceneView } from "../game/SceneView";
 import { createServer } from "http";
 import { WebSocketServer } from "ws";
 import { GameConstants } from "../game/GameConstants";
@@ -871,6 +872,7 @@ export class ClientConnection {
           if (this.player) {
             const spellName = CacheDefinitions.getSpellName(packet.spellWidget, packet.spellItemId);
             const target = World.getPlayers().get(packet.targetIndex);
+            if (target && !SceneView.canInteract(this.player, target)) continue;
             if (target) {
               const event = {
                 player: this.player, target, spellName, spellWidget: packet.spellWidget,
@@ -893,6 +895,7 @@ export class ClientConnection {
           if (this.player) {
             const spellName = CacheDefinitions.getSpellName(packet.spellWidget, packet.spellItemId);
             const target = World.getNpcs().get(packet.targetIndex);
+            if (target && !SceneView.canInteract(this.player, target)) continue;
             if (target && LunarSpells.handleNpcTarget(this.player, target, spellName)) {
               continue;
             }
@@ -1484,9 +1487,14 @@ export class ClientConnection {
       if (!player.isRegistered() || !Number.isInteger(index) || index < 0) return;
       npc = World.getNpcs().get(index);
       if (!npc || !player.getLocalNpcs().includes(npc) || !npc.isRegistered() || !npc.isVisible()
-        || BoatManager.syncArea(npc) !== BoatManager.syncArea(player) || npc.getContentId(player) !== id
-        || !CrossFloor.visible(BoatManager.rootLocation(player), BoatManager.rootLocation(npc), player.getNpcViewDistance())
+        || npc.getContentId(player) !== id
         || !BoatManager.canSeeAboard(player, npc) || (npc.isOwnerOnly() && npc.getOwner() !== player)) return;
+      const viewerLocation = BoatManager.rootLocation(player);
+      const targetLocation = BoatManager.rootLocation(npc);
+      const defaultVisible = BoatManager.syncArea(npc) === BoatManager.syncArea(player) &&
+        CrossFloor.visibleOnPlane(viewerLocation.getZ(), targetLocation.getZ());
+      if (!SceneView.actorVisible(player, npc, defaultVisible) ||
+        CrossFloor.distance(viewerLocation, targetLocation) > player.getNpcViewDistance()) return;
     }
     const event = { player, npcId: id, npc, handled: false };
     PluginManager.emitCustomEvent("world:npc-examine", event);

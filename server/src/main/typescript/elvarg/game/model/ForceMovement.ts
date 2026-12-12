@@ -8,7 +8,7 @@ export class ForceMovement {
     public direction: number;
     public animation: number;
 
-    constructor(start: Location, end: Location, speed: number, reverseSpeed: number, direction: number, animation: number) {
+    constructor(start: Location, end: Location, speed: number, reverseSpeed: number, direction: number, animation: number, public readonly animationDelay = 0) {
         this.setStart(start);
         this.setEnd(end);
         this.setSpeed(speed);

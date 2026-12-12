@@ -13,6 +13,9 @@ const { before, test } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { CrossFloor } = require("../dist/game/CrossFloor");
+const { SceneView } = require("../dist/game/SceneView");
+const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { Location } = require("../dist/game/model/Location");
@@ -100,6 +103,37 @@ test("a rebuild for one axis keeps the scene the server judges the other axis by
   const worst = margins.reduce((a, b) => (b.margin < a.margin ? b : a));
   assert.ok(worst.margin >= EDGE_TILES,
     `the player stays ${EDGE_TILES}+ tiles inside the scene the client was sent; at ${worst.at} on tick ${worst.tick} it was ${worst.margin}`);
+});
+
+test("a scene policy sends lower-floor NPCs with the global CrossFloor plugin off", (t) => {
+  t.mock.method(CrossFloor, "enabled", () => false);
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel);
+  const player = new Player(session);
+  session.setPlayer(player);
+  player.setUsername("sceneplanes");
+  player.setAttribute("bot-skip-persistence", true);
+  player.setLocation(new Location(3222, 3218, 1));
+  assert.ok(World.getPlayers().add(player));
+  t.after(() => World.getPlayers().remove(player));
+
+  const npc = new NPC(2790, new Location(3223, 3218, 0)); // Cow
+  assert.ok(World.getNpcs().add(npc));
+  t.after(() => World.getNpcs().remove(npc));
+  player.getLocalNpcs().push(npc);
+  session.flushClient(1);
+  assert.ok(!session.npcSyncState.indices.includes(npc.getIndex()));
+
+  t.after(SceneView.registerPolicy({
+    visiblePlanes: (viewer) => viewer === player ? [1, 0] : undefined,
+    actorVisible: () => undefined,
+    objectVisible: () => undefined,
+    canInteract: () => undefined,
+  }));
+  session.flushClient(2);
+  assert.ok(session.npcSyncState.indices.includes(npc.getIndex()));
+  assert.ok(session.isTileInScene(3223, 3218, 0));
 });
 
 test("Motherlode's runtime veins replay after player sync on initial login, relog and scene reload", t => {

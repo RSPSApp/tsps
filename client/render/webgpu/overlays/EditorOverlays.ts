@@ -1,9 +1,10 @@
+import { applyLocRenderYaw } from "../../loc/LocRenderYaw";
 import { cropMaskedPixels, findOpaqueBounds } from "../../../game/plugins/editmode/ModelImageCaptureOverlay";
 import { mat4 } from "gl-matrix";
 import type { MapIconGroundEntry } from "../../../game/plugins/editmode/MapIconGroundOverlay";
 import { buildMapIconGroundVertices } from "../../../game/plugins/editmode/MapIconGroundOverlay";
 import type { LocPlacementPreview, LocPlacementPreviewClient, LocPlacementPreviewRenderer } from "../../../game/plugins/editmode/LocPlacementPreviewOverlay";
-import { groupLocPreviews } from "../../../game/plugins/editmode/LocPlacementPreviewOverlay";
+import { groupLocPreviews, getLocPreviewModelShape, locPreviewModelKey } from "../../../game/plugins/editmode/LocPlacementPreviewOverlay";
 import { buildZoneGroundGeometry, type ZoneGroundRect } from "../../../game/plugins/editmode/ZoneGroundOverlay";
 import { ContourGroundType, SceneBuffer, type DrawCommand } from "../../buffer/SceneBuffer";
 import { buildLocGeometryData } from "../../loader/SdMapDataLoader";
@@ -183,7 +184,7 @@ class EditorLocPreview {
     setPreviews(_client: LocPlacementPreviewClient, _renderer: LocPlacementPreviewRenderer, previews: readonly LocPlacementPreview[]): void {
         this.previews = previews;
         const next = previews[0];
-        const key = next && `${next.locId}:${next.shape}:${next.rotation}`;
+        const key = next && locPreviewModelKey(next);
         if (key !== this.key) { this.square?.delete(); this.square = undefined; this.key = key; }
     }
     clear(): void { this.previews = []; }
@@ -201,10 +202,11 @@ class EditorLocPreview {
                 type = transformed;
             }
             const diagonal = preview.shape === LocModelType.NORMAL_DIAGIONAL;
-            const model = this.renderer.interactionHost.getInteractLocModelLoader()?.getModelAnimated(type,
-                diagonal ? LocModelType.NORMAL : preview.shape as LocModelType,
+            const baseModel = this.renderer.interactionHost.getInteractLocModelLoader()?.getModelAnimated(type,
+                getLocPreviewModelShape(preview.shape),
                 diagonal ? (preview.rotation + 4) & 7 : preview.rotation, -1, -1);
-            if (!model) return;
+            if (!baseModel) return;
+            const model = applyLocRenderYaw(baseModel, preview.yaw);
             this.sizeX = preview.rotation & 1 ? type.sizeY : type.sizeX;
             this.sizeY = preview.rotation & 1 ? type.sizeX : type.sizeY;
             const textureIds = client.textureLoader.getTextureIds().filter(id => client.textureLoader.isSd(id)).slice(0, 2047);
@@ -245,9 +247,12 @@ class EditorLocPreview {
             mat4.translate(transform, view, [x, height, z]);
             mat4.multiply(transform, transform, this.inverseView);
         });
-        this.square.setWorldEntityTransforms(this.transforms);
-        this.square.drawOpaque(pass, 3, visibility);
-        this.square.drawAlpha(pass, 3, visibility);
+        this.square.setWorldEntityTransforms(this.transforms, this.previews);
+        if ((preview.opacity ?? 1) < 1) this.square.drawTranslucent(pass, 3, visibility);
+        else {
+            this.square.drawOpaque(pass, 3, visibility);
+            this.square.drawAlpha(pass, 3, visibility);
+        }
     }
     dispose(): void { this.square?.delete(); }
 }

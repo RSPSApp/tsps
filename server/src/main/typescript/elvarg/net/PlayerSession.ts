@@ -1,3 +1,4 @@
+import { SceneView } from "../game/SceneView";
 import { CrossFloor } from "../game/CrossFloor";
 import { NpcSpecificEffects } from "./NpcSpecificEffects";
 import type { NPC } from "../game/entity/impl/npc/NPC";
@@ -96,6 +97,11 @@ export function sceneRebuildFor(
   if (area instanceof TemplatedInstanceArea) return "region";
   if (area == null || replayedArea instanceof TemplatedInstanceArea) return "normal";
   return null;
+}
+
+/** An area may change actors and collision while leaving the player's map scene in place. */
+export function sceneryReplayArea(area: PrivateArea | null): PrivateArea | null {
+  return area?.usesWorldSceneDeltas() ? null : area;
 }
 
 /** The world-list type bit of a skill total world (RuneLite `WorldType.SKILL_TOTAL`). */
@@ -274,9 +280,9 @@ export class PlayerSession {
       || y < this.replayedSceneBaseY || y >= this.replayedSceneBaseY + 104) return false;
     if (level === this.replayedSceneLevel) return true;
     const player = this.player;
-    return !!player && CrossFloor.visible(
+    return !!player && (SceneView.visiblePlanes(player)?.includes(level) ?? CrossFloor.visible(
       player.getLocation(), new Location(x, y, level), 52,
-    );
+    ));
   }
 
   private sendRebuildNormal(
@@ -486,6 +492,7 @@ export class PlayerSession {
       if (localY < 16 || localY >= 88) this.sceneBaseY = Math.max(0, (sceneTile.y - 48) & ~7);
     }
     const privateArea = BoatManager.syncArea(player);
+    const replayArea = sceneryReplayArea(privateArea);
     // A templated instance is drawn from its own palette, streamed like the normal map.
     const templated = privateArea instanceof TemplatedInstanceArea ? privateArea : null;
     const sceneVersion = templated?.getSceneVersion() ?? 0;
@@ -493,13 +500,13 @@ export class PlayerSession {
       || this.replayedSceneBaseX !== this.sceneBaseX
       || this.replayedSceneBaseY !== this.sceneBaseY
       || this.replayedSceneLevel !== sceneTile.level
-      || this.replayedPrivateArea !== privateArea
+      || this.replayedPrivateArea !== replayArea
       || this.replayedSceneVersion !== sceneVersion;
-    const rebuild = sceneRebuildFor(privateArea, this.replayedPrivateArea, (
+    const rebuild = sceneRebuildFor(replayArea, this.replayedPrivateArea, (
       !this.hasReplayedScene
       || this.replayedSceneBaseX !== this.sceneBaseX
       || this.replayedSceneBaseY !== this.sceneBaseY
-      || this.replayedPrivateArea !== privateArea
+      || this.replayedPrivateArea !== replayArea
       || this.replayedSceneVersion !== sceneVersion
     ));
     if (rebuild) {
@@ -635,7 +642,7 @@ export class PlayerSession {
           const boat = BoatManager.getBoat(worldView);
           return boat ? { x: boat.deckBaseX, y: boat.deckBaseY, level: 0 } : undefined;
         },
-        CrossFloor.enabled(),
+        SceneView.visiblePlanes(player)?.some(plane => plane !== npcLocal.level) ?? CrossFloor.enabled(),
       )
     );
 
@@ -681,7 +688,7 @@ export class PlayerSession {
       this.replayedSceneBaseX = this.sceneBaseX;
       this.replayedSceneBaseY = this.sceneBaseY;
       this.replayedSceneLevel = sceneTile.level;
-      this.replayedPrivateArea = privateArea;
+      this.replayedPrivateArea = replayArea;
       this.replayedSceneVersion = sceneVersion;
       this.hasReplayedScene = true;
     }
@@ -770,7 +777,7 @@ export class PlayerSession {
     const forceMovement = player.getForceMovement();
     const forceMovementDirty = player.getUpdateFlag().flagged(Flag.FORCED_MOVEMENT);
     if (forceMovementDirty && forceMovement && !updates.animation && forceMovement.getAnimation() > 0) {
-      updates.animation = { id: forceMovement.getAnimation(), delay: 0 };
+      updates.animation = { id: forceMovement.getAnimation(), delay: forceMovement.animationDelay };
     }
     const view: import("./protocol/ClientProtocol").PlayerView = {
       ...updates,

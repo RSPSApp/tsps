@@ -1,4 +1,7 @@
+import type { SquareSceneryVariants } from "../loc/SceneryVariants";
+
 export type SdMapLoaderInput = {
+    sceneryVariants?: SquareSceneryVariants;
     /** Whole overworld square with compact far geometry; ignored for partial/instance/minimap builds. */
     farOnly?: boolean;
     /** Bake 117 HD scenery attributes and terrain metadata. */
@@ -26,16 +29,9 @@ export type SdMapLoaderInput = {
 
     minimizeDrawCalls: boolean;
 
-    /**
-     * Rebuild only door geometry and the scene data required to interact with
-     * it. Used for open/close updates on an already loaded map square.
-     */
+    /** Rebuild door geometry and interaction data on a resident square. Combine with locOnly to update both scenery groups. */
     doorOnly?: boolean;
-
-    /**
-     * Rebuild only non-door location geometry and the scene data required to
-     * interact with it. Used for ordinary LOC_ADD_CHANGE updates.
-     */
+    /** Rebuild non-door geometry and interaction data on a resident square. Combine with doorOnly to update both. */
     locOnly?: boolean;
 
     loadedTextureIds: Set<number>;
@@ -93,6 +89,7 @@ export type SdMapLoaderInput = {
         level: number;
         shape: number;
         rotation: number;
+        renderOffset?: readonly [number, number, number?];
     }>;
 
     /**

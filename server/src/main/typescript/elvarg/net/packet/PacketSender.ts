@@ -1347,6 +1347,7 @@ export class PacketSender {
   }
 
   sendObject(object: any): this {
+    if (object?.isSceneryVariantManaged?.() || object?.getPrivateArea?.()?.usesSceneryVariants?.()) return this;
     if (
       !object ||
       typeof object.getLocation !== "function" ||
@@ -1360,12 +1361,13 @@ export class PacketSender {
     const location = object.getLocation();
     this.player.getSession().sendClientPacket(encodeLocAddChange(
       object.getId(), location.getX(), location.getY(), location.getZ(), object.getType(), object.getFace(),
-      object.getOpFlags?.()
+      object.getOpFlags?.(), object.getRenderOffset?.()
     ));
     return this;
   }
 
   sendObjectRemoval(object: any): this {
+    if (object?.isSceneryVariantManaged?.() || object?.getPrivateArea?.()?.usesSceneryVariants?.()) return this;
     if (
       !object ||
       typeof object.getLocation !== "function" ||

@@ -1,3 +1,5 @@
+import { yawToRs } from "../../loc/LocRenderYaw";
+import { getNpcRenderOffset, getPlayerRenderOffset, isNpcWaitingForScenery } from "../../loc/RenderActorOverrides";
 import { npcInterpolation } from "../../npc/NpcInterpolation";
 import { npcFootprint, packFadeAndFootprint, playerFootprint } from "../../../game/scene/ActorFootprint";
 import { getClientCycle } from "../../../network/ServerConnection";
@@ -77,6 +79,9 @@ export function shouldRenderServerNpc(
     if (!ecs.isActive(ecsId) || !ecs.isLinked(ecsId)) return false;
     if ((ecs.getWorldViewId(ecsId) | 0) >= 0) return false;
     if (!getEffectiveNpcType(client, ecs.getNpcTypeId(ecsId) | 0)) return false;
+    if (isNpcWaitingForScenery(
+        ecs.getServerId(ecsId), ecs.getNpcTypeId(ecsId), ecs.getWorldX(ecsId), ecs.getWorldY(ecsId), ecs.getLevel(ecsId), map,
+    )) return false;
     return (
         (ecs.getMapX(ecsId) | 0) === (map.mapX | 0) && (ecs.getMapY(ecsId) | 0) === (map.mapY | 0)
     );
@@ -340,8 +345,10 @@ export function packNpcActorData(
     const index = writer.alloc();
     const offset = index * 8;
 
-    const npcX = npcLocalForMap(ecs.getWorldX(ecsId), map.getRenderBaseTileX());
-    const npcY = npcLocalForMap(ecs.getWorldY(ecsId), map.getRenderBaseTileY());
+    const worldX = ecs.getWorldX(ecsId);
+    const worldY = ecs.getWorldY(ecsId);
+    const npcX = npcLocalForMap(worldX, map.getRenderBaseTileX());
+    const npcY = npcLocalForMap(worldY, map.getRenderBaseTileY());
     const mapTileSpan = map.getLocalTileSpan();
     const localTileX = clamp((npcX >> 7) | 0, 0, Math.max(0, mapTileSpan - 1));
     const localTileY = clamp((npcY >> 7) | 0, 0, Math.max(0, mapTileSpan - 1));
@@ -352,9 +359,12 @@ export function packNpcActorData(
         localTileY,
     );
 
-    writer.data[offset + 0] = npcX;
-    writer.data[offset + 1] = npcY;
-    writer.data[offset + 2] = renderPlane | (ecs.getRotation(ecsId) << 2);
+    const [dx, dy, yaw] = getNpcRenderOffset(
+        ecs.getServerId(ecsId), ecs.getNpcTypeId(ecsId), worldX, worldY, ecs.getLevel(ecsId),
+    );
+    writer.data[offset + 0] = npcX + dx;
+    writer.data[offset + 1] = npcY + dy;
+    writer.data[offset + 2] = renderPlane | (((ecs.getRotation(ecsId) + yawToRs(yaw)) & 2047) << 2);
     writer.data[offset + 3] = ecs.getServerId(ecsId);
     packActorColorOverride(writer, index, ecs.getColorOverride(ecsId));
     // Its fade (OSRS npc transparency): 0 opaque to 255 invisible.
@@ -397,9 +407,10 @@ export function packPlayerActorData(
     const localY = (py - mapBaseTileY * 128) | 0;
     const rot = pe.getRotation(pid) & 2047;
 
-    writer.data[offset + 0] = localX;
-    writer.data[offset + 1] = localY;
-    writer.data[offset + 2] = renderPlane | (rot << 2);
+    const [dx, dy, yaw] = getPlayerRenderOffset(pe.getServerIdForIndex(pid), px, py, pe.getLevel(pid));
+    writer.data[offset + 0] = localX + dx;
+    writer.data[offset + 1] = localY + dy;
+    writer.data[offset + 2] = renderPlane | (((rot + yawToRs(yaw)) & 2047) << 2);
     writer.data[offset + 3] = PLAYER_INTERACT_BASE + (indexInMap & 0x7fff);
     packActorColorOverride(writer, index, pe.getColorOverride(pid));
     writer.data[offset + 6] = packFadeAndFootprint(0, playerFootprint(pe, pid));

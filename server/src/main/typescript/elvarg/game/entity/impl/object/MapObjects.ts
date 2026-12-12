@@ -1,3 +1,4 @@
+import { SceneView } from "../../../SceneView";
 import { ObjectDefinition } from "../../../definition/ObjectDefinition";
 import { RegionManager } from "../../../collision/RegionManager";
 import { Player } from "../player/Player";
@@ -63,7 +64,7 @@ export class MapObjects {
             // Clients click the placed parent; tools may name its current child. Hidden forms stay absent.
             return definition != null && (entry.getId() === id || definition.id === id);
         }) ?? null;
-        if (owned) return owned;
+        if (owned) return SceneView.canInteract(player, owned) ? owned : null;
         let object = this.get(id, location, player.getPrivateArea());
         if (!object) {
             const candidates = player.getPrivateArea()?.getObjects() ?? [];
@@ -79,7 +80,7 @@ export class MapObjects {
         if (!object && location.getZ() > 0) {
             object = this.get(id, new Location(location.getX(), location.getY(), location.getZ() - 1), player.getPrivateArea());
         }
-        if (object && !ObjectDefinition.forPlayer(object.getId(), player)) return null;
+        if (object && (!ObjectDefinition.forPlayer(object.getId(), player) || !SceneView.canInteract(player, object))) return null;
         return object;
     }
 

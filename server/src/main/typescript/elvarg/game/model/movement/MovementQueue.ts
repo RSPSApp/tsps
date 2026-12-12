@@ -1,5 +1,6 @@
 import { RegionManager } from "../../collision/RegionManager";
 import type { Mobile } from "../../entity/impl/Mobile";
+import { SceneView } from "../../SceneView";
 import { World } from "../../World";
 import { Dueling, DuelRule } from "../../content/Duelling";
 import { ObjectDefinition } from "../../definition/ObjectDefinition";
@@ -1020,7 +1021,8 @@ export class MovementQueue {
             !following.isRegistered() ||
             following.getHitpoints() <= 0 ||
             (following.isPlayer?.() && following.getAsPlayer()?.isDyingReturn?.() === true) ||
-            (following.isNpc?.() && following.getAsNpc?.()?.isDyingFunction?.() === true)
+            (following.isNpc?.() && following.getAsNpc?.()?.isDyingFunction?.() === true) ||
+            (!ownedPet && !SceneView.canInteract(this.character, following))
         ) {
             this.character.setFollowing(null);
             this.character.setMobileInteraction(null);
@@ -1401,13 +1403,15 @@ export class MovementQueue {
      *   closest-tile route is used up without reaching the destination (live: a jug on the
      *   Lumbridge kitchen table, clicked from the corridor behind the wall). Without it the
      *   walk keeps re-routing, which plugin-supplied destinations rely on.
+     * @param options.targetValid cancels the walk if its interaction target becomes unavailable.
      */
     public walkToTile(
         pos: Location,
         action: () => void,
         reached: (entity: Mobile, destination: Location) => boolean = PathFinder.reachedTile,
-        options: { failWhenUnreachable?: boolean; approach?: () => boolean } = {}
+        options: { failWhenUnreachable?: boolean; approach?: () => boolean; targetValid?: () => boolean } = {}
     ) {
+        if (options.targetValid?.() === false) return;
         // Call time, not tick time: only an exact tile match may skip the walk.
         // Anything looser would let an adjacent click resolve without stepping.
         if (PathFinder.reachedTile(this.player, pos)) {
@@ -1437,7 +1441,12 @@ export class MovementQueue {
         let lastRouteCycle = World.getProcessCycle();
         let reachedDestination = false;
 
-        TaskManager.submit(new MovementTask(this.player.getIndex(), (task: MovementTask) => {
+        const task = new MovementTask(this.player.getIndex(), (task: MovementTask) => {
+            if (options.targetValid?.() === false) {
+                task.stop();
+                this.reset();
+                return;
+            }
             if (reachedDestination) {
                 // Stop first, then act, as walkToObject does: an action that moves the player on
                 // (a Barrows door's walk through its doorway) keeps its step.
@@ -1481,7 +1490,19 @@ export class MovementQueue {
             this.player.getMovementQueue().reset();
             lastRouteCycle = cycle;
             PathFinder.calculateGroundItemRoute(this.player, pos);
-        }, false));
+        }, false);
+        if (options.targetValid) {
+            this.entityPursuit = () => {
+                if (!task.isRunning()) {
+                    this.entityPursuit = null;
+                } else if (options.targetValid() === false) {
+                    this.entityPursuit = null;
+                    task.stop();
+                    this.reset();
+                }
+            };
+        }
+        TaskManager.submit(task);
     }
 
     public walkToReset() {
@@ -1496,7 +1517,7 @@ export class MovementQueue {
         this.resetFollow();
     }
 
-    private buildObjectRouteSpec(object: GameObject, blockAccessFlags = 0) {
+    private buildObjectRouteSpec(object: GameObject, blockAccessFlags = 0, ignoreDefinitionAccessSides = false) {
         const objectX = object.getLocation().getX();
         const objectY = object.getLocation().getY();
         const type = object.getType();
@@ -1514,7 +1535,8 @@ export class MovementQueue {
             const footprint = type === 22 ? def : (ObjectDefinition.forId(id) ?? def);
             const xLength = footprint.getSizeX();
             const yLength = footprint.getSizeY();
-            const blockingMask = def.getBlockingMask() | blockAccessFlags;
+            const definitionMask = def.getBlockingMask();
+            const blockingMask = (ignoreDefinitionAccessSides ? definitionMask & ~0xf : definitionMask) | blockAccessFlags;
 
             return {
                 objectX,
@@ -1652,6 +1674,7 @@ export class MovementQueue {
         // (a spell) routes toward the target itself and stops once `range` and sight allow it.
         routeRange = range
     ) {
+        if (!entity || !SceneView.canInteract(this.player, entity)) return;
         let mobility = this.getMobility();
         // Frozen players still interact with what they reach from their tile (see below),
         // unless another lock (a stun) holds them too.
@@ -1802,7 +1825,8 @@ export class MovementQueue {
         this.walkToReset();
         PathFinder.calculateWalkRoute(this.player, tile.getX(), tile.getY());
         const task = new MovementTask(this.player.getIndex(), (task: MovementTask) => {
-            if (!entity.isRegistered() || !this.isProjectedMainWorldNpc(entity)) {
+            if (!entity.isRegistered() || !this.isProjectedMainWorldNpc(entity) ||
+                !SceneView.canInteract(this.player, entity)) {
                 this.reset();
                 task.stop();
                 return;
@@ -1828,12 +1852,6 @@ export class MovementQueue {
     }
 
     /**
-     * Re-checks an interaction target mid-walk. A target can despawn, change plane,
-     * leave the private area, or change type (an npc or loc transform) while the
-     * player is still walking to it; resolving against the stale capture would fire
-     * the interaction on something that is no longer there.
-     */
-    /**
      * Re-checks a loc mid-walk. A loc can be removed or transformed into a different
      * type while the player walks to it (a door opening, a stump replacing a tree),
      * and the captured reference would otherwise still resolve the original action.
@@ -1846,7 +1864,7 @@ export class MovementQueue {
         // map, as the click lookup (MapObjects.getPrivateArea) treats it: the Inferno's exit.
         const area = object.getPrivateArea?.() ?? null;
         if (area !== null && area !== this.player.getPrivateArea()) return false;
-        if (object.getId() !== id || object.getType() !== type) return false;
+        if (object.getId() !== id || object.getType() !== type || !SceneView.canInteract(this.player, object)) return false;
         // Removed or replaced on the way (a tree felled into a stump): live drops the
         // interaction and stops the walk on that tick (upstream's validateTarget). The same
         // check the arrival makes, run every tick for a loc that stood when it was clicked.
@@ -1874,7 +1892,8 @@ export class MovementQueue {
     private isInteractionTargetValid(entity: Mobile): boolean {
         if (!entity || !entity.isRegistered() || MovementQueue.isDeadTarget(entity) ||
             entity.getPrivateArea() !== this.player.getPrivateArea() ||
-            entity.getLocation().getZ() !== this.player.getLocation().getZ()) return false;
+            entity.getLocation().getZ() !== this.player.getLocation().getZ() ||
+            !SceneView.canInteract(this.player, entity)) return false;
         const owner = entity.isNpc?.() ? (entity as NPC).getOwner?.() : null;
         return !owner || owner === this.player;
     }
@@ -1918,6 +1937,7 @@ export class MovementQueue {
     }
 
     public walkToObject(object: GameObject, action: Action, clickType = 0, itemId?: number) {
+        if (!SceneView.canInteract(this.player, object)) return;
         const location = this.player.getLocation();
         const routeEvent: PluginObjectRouteEvent = {
             player: this.player,
@@ -1937,13 +1957,16 @@ export class MovementQueue {
             // With an approach range too, the op also runs once the loc is within it and in sight,
             // checked at the click and after each step, short of the destination (the Ghosts Ahoy
             // rocks: rsprox captures 20261112T092603-5ab63b4 ticks 937-1005).
-            const spec = approachRange > 0 ? this.buildObjectRouteSpec(object, routeEvent.blockAccessFlags) : null;
+            const spec = approachRange > 0 ? this.buildObjectRouteSpec(object, routeEvent.blockAccessFlags, routeEvent.ignoreDefinitionAccessSides) : null;
             const approach = spec ? () => this.withinApproachRange(spec, approachRange) : undefined;
-            this.walkToTile(new Location(x, y, z), () => action.execute(), PathFinder.reachedTile, { approach });
+            this.walkToTile(new Location(x, y, z), () => action.execute(), PathFinder.reachedTile, {
+                approach,
+                targetValid: () => SceneView.canInteract(this.player, object),
+            });
             return;
         }
 
-        const routeSpec = this.buildObjectRouteSpec(object, routeEvent.blockAccessFlags);
+        const routeSpec = this.buildObjectRouteSpec(object, routeEvent.blockAccessFlags, routeEvent.ignoreDefinitionAccessSides);
         const operateBeforeMovement = routeEvent.operateBeforeMovement === true && approachRange === 0;
         const operateBeforeMovementApproachDelay = operateBeforeMovement
             ? Math.max(0, Math.floor(routeEvent.operateBeforeMovementApproachDelay ?? 0)) : 0;

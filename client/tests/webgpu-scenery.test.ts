@@ -5,6 +5,8 @@ import { mat4 } from "gl-matrix";
 import { Frustum } from "../game/Frustum";
 import { newDrawRange, type DrawRange } from "../render/DrawRange";
 import { RoofCutaway } from "../render/RoofCutaway";
+import { clearWorldOverlays, loadFromPayload } from "../common/gamemode/GamemodeContentStore";
+import { SceneryVariantTiles, sceneryVariantsForMap } from "../render/loc/SceneryVariants";
 import { MAP_UNIFORMS_GROUP } from "../render/webgpu/bindings";
 import { WebGPUMapSquare, type SceneryDrawContext } from "../render/webgpu/WebGPUMapSquare";
 
@@ -77,6 +79,28 @@ test("WebGPU editor previews load and draw without collision metadata", () => {
     preview.drawOpaque(f.pass, 3, f.context);
     assert.equal(f.draws.length, 1, "draw-only previews still render their model");
     preview.delete();
+    f.square.delete();
+});
+
+test("WebGPU placement previews upload tint and opacity and blend opaque model faces", () => {
+    const f = fixture([range(0, 6, 0)], []);
+    const writes: Float32Array[] = [];
+    f.device.queue.writeBuffer = ((_buffer: unknown, _offset: number, data: Uint8Array) => {
+        if (data instanceof Uint8Array) writes.push(new Float32Array(data.buffer.slice(0)));
+    }) as any;
+    const identity = Float32Array.from([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+    (f.square.setWorldEntityTransforms as any)([identity], [{tint:0x3388ff,opacity:0.5}]);
+    assert.equal(writes[0][20],0.5,"ghost opacity reaches the map shader");
+    assert.ok(Math.abs(writes[0][24]-0.2)<0.0001);
+    assert.ok(Math.abs(writes[0][25]-0x88/255)<0.0001);
+    assert.equal(writes[0][26],1);
+    assert.ok(Math.abs(writes[0][27]-0.8)<0.0001);
+    const pipelines: unknown[] = [];
+    (f.resources as any).alphaPipeline = {};
+    f.pass.setPipeline = p => {pipelines.push(p);};
+    (f.square as any).drawTranslucent(f.pass,3,f.context);
+    assert.equal(f.draws.length,1);
+    assert.equal(pipelines[0],(f.resources as any).alphaPipeline,"opaque chair faces use alpha blending too");
     f.square.delete();
 });
 
@@ -323,6 +347,57 @@ test("WebGPU wall previews give each placement its own uniform slot", () => {
     f.square.drawOpaque(f.pass, 3, f.context);
     assert.equal(f.draws.length, 0, "clearing previews leaves no phantom copy");
     f.square.delete();
+});
+
+test("WebGPU switches between resident scenery variants in world and depth passes", () => {
+    const base = range(0, 6, 0), alternate = range(24, 12, 0), shared = range(72, 6, 0);
+    base.visibility = { id: "variant", alternate: false };
+    alternate.visibility = { id: "variant", alternate: true };
+    const f = fixture([base, alternate, shared], []);
+    const setModes = (ids: string[]) => loadFromPayload({
+        gamemodeId: "test", datasets: [{ key: "sceneryVariantModes", rows: ids }],
+    });
+    try {
+        loadFromPayload({
+            gamemodeId: "test",
+            datasets: [{
+                key: "sceneryVariantLayout",
+                rows: [{
+                    id: "variant", base: [[0, 0, 0, 100, 10, 0]], alternate: [[0, 0, 0, 101, 11, 2, 32, 0, -15]],
+                    clipping: [[0, 0, 0, 0x100, 0]],
+                }],
+            }],
+        });
+        const prepared = sceneryVariantsForMap(0, 0);
+        const tiles = new SceneryVariantTiles(prepared.signature, prepared.layouts, 0, 0);
+        const locs = () => {
+            const ids: number[] = [];
+            tiles.copyTileLocs(ids, 0, 0, 0, Int32Array.of(100), Uint8Array.of(10), 0, 1, false);
+            return ids;
+        };
+        const draw = (depth = false) => {
+            f.draws.length = 0;
+            if (depth) f.square.drawDepth(f.pass, 3, f.context);
+            else f.square.drawOpaque(f.pass, 3, f.context);
+            return f.draws.map(d => d.first);
+        };
+        assert.deepEqual(draw(), [0, 18]);
+        assert.deepEqual(locs(), [100]);
+        assert.equal(tiles.collision(0, 0, 0, 0x100), 0x100);
+        setModes(["variant"]);
+        assert.deepEqual(draw(), [6, 18]);
+        assert.deepEqual(draw(true), [6, 18]);
+        assert.strictEqual(sceneryVariantsForMap(0, 0), prepared);
+        assert.deepEqual(locs(), [101]);
+        assert.deepEqual(tiles.renderOffset(0, 0, 0, 101, 11, 2), [32, 0, -15]);
+        assert.equal(tiles.collision(0, 0, 0, 0x100), 0);
+        setModes([]);
+        assert.deepEqual(draw(), [0, 18]);
+        assert.deepEqual(locs(), [100]);
+    } finally {
+        clearWorldOverlays();
+        f.square.delete();
+    }
 });
 
 test("WebGPU bundles replay exact draws and invalidate for animation, roofs, pipelines and partial reloads", () => {

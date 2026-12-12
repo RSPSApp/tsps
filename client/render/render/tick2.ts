@@ -1,3 +1,4 @@
+import {isNpcWaitingForScenery} from "../loc/RenderActorOverrides";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -312,6 +313,9 @@ export function shouldRenderNpcOwnershipFromMap(host: WebGLOsrsRendererHost, map
 
         const ecs = host.osrsClient.npcEcs;
         if (!ecs.isActive(ecsId) || !ecs.isLinked(ecsId)) return false;
+        if (isNpcWaitingForScenery(
+            ecs.getServerId(ecsId), ecs.getNpcTypeId(ecsId), ecs.getWorldX(ecsId), ecs.getWorldY(ecsId), ecs.getLevel(ecsId), map,
+        )) return false;
 
         const worldViewId = ecs.getWorldViewId(ecsId) | 0;
         if (worldViewId >= 0) {

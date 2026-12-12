@@ -1,3 +1,4 @@
+import { applyLocRenderYaw } from "../../../render/loc/LocRenderYaw";
 import type {
     App as PicoApp,
     DrawCall,
@@ -25,6 +26,11 @@ export function getLocPlacementShape(type: { types?: number[] }): number {
     return type.types?.includes(LocModelType.NORMAL) ? LocModelType.NORMAL : type.types?.[0] ?? LocModelType.NORMAL;
 }
 
+export function getLocPreviewModelShape(shape: number): LocModelType {
+    if (shape === LocModelType.NORMAL_DIAGIONAL) return LocModelType.NORMAL;
+    return shape >= 4 && shape <= 8 ? LocModelType.WALL_DECORATION_INSIDE : shape as LocModelType;
+}
+
 export type LocPlacementPreview = {
     locId: number;
     x: number;
@@ -32,8 +38,11 @@ export type LocPlacementPreview = {
     plane: number;
     shape: number;
     rotation: number;
+    yaw?: number;
     /** Optional editor-only level for a straight multi-loc preview. */
     height?: number;
+    tint?: number;
+    opacity?: number;
 };
 
 export type LocPlacementPreviewRenderer = {
@@ -53,10 +62,15 @@ export type LocPlacementPreviewClient = {
     varManager: VarManager;
 };
 
+export function locPreviewModelKey(preview: LocPlacementPreview): string {
+    const key = `${preview.locId}:${preview.shape}:${preview.rotation}`;
+    return preview.yaw ? `${key}:${preview.yaw}` : key;
+}
+
 export function groupLocPreviews(previews: readonly LocPlacementPreview[]): Map<string, LocPlacementPreview[]> {
     const groups = new Map<string, LocPlacementPreview[]>();
     for (const entry of previews) {
-        const key = `${entry.locId}:${entry.shape}:${entry.rotation}`;
+        const key = `${locPreviewModelKey(entry)}:${entry.tint ?? ""}:${entry.opacity ?? 1}`;
         let entries = groups.get(key);
         if (!entries) groups.set(key, entries = []);
         entries.push(entry);
@@ -175,7 +189,7 @@ export class LocPlacementPreviewOverlay implements Overlay {
         this.client = client;
         this.renderer = renderer;
         if (!preview || !this.previewVertShader || !this.mainFragShader) return;
-        const key = this.previewKey(preview);
+        const key = locPreviewModelKey(preview);
         if (this.key !== key) {
             this.destroyBatches();
             this.key = key;
@@ -201,6 +215,8 @@ export class LocPlacementPreviewOverlay implements Overlay {
         this.app.depthMask(false);
         this.app.disable(this.gl.CULL_FACE);
         for (const preview of this.previews) {
+            const translucent=(preview.opacity??1)<1;
+            if(translucent){this.app.enable(this.gl.BLEND);this.app.blendFunc(this.gl.SRC_ALPHA,this.gl.ONE_MINUS_SRC_ALPHA);}
             this.setPosition(this.renderer, preview);
             this.opaque?.drawCall.draw();
             if (this.alpha) {
@@ -209,6 +225,7 @@ export class LocPlacementPreviewOverlay implements Overlay {
                 this.alpha.drawCall.draw();
                 this.app.disable(this.gl.BLEND);
             }
+            if(translucent)this.app.disable(this.gl.BLEND);
         }
         this.app.enable(this.gl.CULL_FACE);
         this.app.depthMask(true);
@@ -248,14 +265,15 @@ export class LocPlacementPreviewOverlay implements Overlay {
             locType = transformed;
         }
         const diagonal = preview.shape === LocModelType.NORMAL_DIAGIONAL;
-        const model = locModelLoader.getModelAnimated(
+        const baseModel = locModelLoader.getModelAnimated(
             locType,
-            diagonal ? LocModelType.NORMAL : preview.shape as LocModelType,
+            getLocPreviewModelShape(preview.shape),
             diagonal ? (preview.rotation + 4) & 0x7 : preview.rotation,
             -1,
             -1,
         );
-        if (!model) return;
+        if (!baseModel) return;
+        const model = applyLocRenderYaw(baseModel, preview.yaw);
 
         this.sizeX = preview.rotation & 1 ? locType.sizeY : locType.sizeX;
         this.sizeY = preview.rotation & 1 ? locType.sizeX : locType.sizeY;
@@ -332,6 +350,7 @@ export class LocPlacementPreviewOverlay implements Overlay {
             .uniformBlock("SceneUniforms", this.sceneUniforms)
             .uniform("u_previewPosition", this.position)
             .uniform("u_previewPlane", 0)
+            .uniform("u_previewTint", [0,0,0,0])
             .uniform("u_mapPos", [0, 0])
             .uniform("u_sceneBorderSize", 0)
             .uniform("u_worldEntityOpacity", 1)
@@ -352,7 +371,9 @@ export class LocPlacementPreviewOverlay implements Overlay {
         for (const batch of [this.opaque, this.alpha]) {
             batch?.drawCall
                 .uniform("u_previewPosition", this.position)
-                .uniform("u_previewPlane", preview.plane);
+                .uniform("u_previewPlane", preview.plane)
+                .uniform("u_worldEntityOpacity", preview.opacity??1)
+                .uniform("u_previewTint",preview.tint===undefined?[0,0,0,0]:[(preview.tint>>16&255)/255,(preview.tint>>8&255)/255,(preview.tint&255)/255,.8]);
         }
     }
 
@@ -367,9 +388,5 @@ export class LocPlacementPreviewOverlay implements Overlay {
         this.opaque = undefined;
         this.alpha = undefined;
         this.key = undefined;
-    }
-
-    private previewKey(preview: LocPlacementPreview): string {
-        return `${preview.locId}:${preview.shape}:${preview.rotation}`;
     }
 }

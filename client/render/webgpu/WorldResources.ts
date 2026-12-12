@@ -21,6 +21,7 @@ import {
     GPU_SHADER_STAGE,
     GPU_TEXTURE_USAGE,
     MAP_TEXTURE_BINDINGS,
+    MAP_UNIFORM_USED_BYTES,
     SCENE_DEPTH_FORMAT,
     SCENE_UNIFORM_BYTES,
     SCENE_UNIFORM_FLOATS,
@@ -36,7 +37,6 @@ import {
     createMainShaderModule,
 } from "./shaders";
 
-const MAP_UNIFORM_MIN_BINDING_SIZE = 96;
 const SHADER_STAGES = GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT;
 
 type WaterRgb = [number, number, number];
@@ -223,7 +223,7 @@ export class WorldResources {
                     buffer: {
                         type: "uniform",
                         hasDynamicOffset: true,
-                        minBindingSize: MAP_UNIFORM_MIN_BINDING_SIZE,
+                        minBindingSize: MAP_UNIFORM_USED_BYTES,
                     },
                 },
             ],

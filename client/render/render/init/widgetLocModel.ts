@@ -9,7 +9,7 @@ export const WIDGET_MODEL_TYPE_LOC = 8;
 /** A widget showing an NPC's body model (cc_setnpcmodel): its modelId is the NPC id. */
 export const WIDGET_MODEL_TYPE_NPC = 9;
 
-/** The model a loc shows in a widget: its centrepiece (shape 10), unrotated. */
+/** Use the centrepiece when present, and the native shape for wall or ground decorations. */
 export function widgetLocModel(
     locId: number,
     locTypeLoader: LocTypeLoader | undefined,
@@ -19,7 +19,8 @@ export function widgetLocModel(
     if (locId < 0 || !locTypeLoader || !locModelLoader || !textureLoader) return undefined;
     const locType = locTypeLoader.load(locId);
     if (!locType) return undefined;
-    const model = locModelLoader.getModel(locType, LocModelType.NORMAL, 0);
+    const shape = locType.types?.includes(LocModelType.NORMAL) ? LocModelType.NORMAL : locType.types?.[0] ?? LocModelType.NORMAL;
+    const model = locModelLoader.getModel(locType, shape, 0);
     if (!model || model instanceof Model) return model;
     // Merged-normal locs come back unlit.
     return model.light(textureLoader, model.ambient, model.contrast, -50, -10, -50);

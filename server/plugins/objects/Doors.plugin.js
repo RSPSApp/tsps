@@ -3093,9 +3093,79 @@ function toggleDoor({ player, object, objectId, definition, location, clickType 
   return handleMappedDoor(player, object, definition?.id ?? objectId, location);
 }
 
-/** Key-on-object and other content request an Open, never toggle an open door shut. */
+const FORCED_CROSSING_DOORS = new Set();
+
+function describeDoorCrossing(event) {
+  const {object} = event;
+  const closedId = resolveClosedId(object.getId());
+  const openId = closedId == null ? null : getDoorCatalog().closedToOpen.get(closedId);
+  if (openId == null) return;
+  const face = object.getFace(), type = object.getType();
+  const inPlace = IN_PLACE_DOOR_IDS.has(closedId);
+  const [dx, dy] = inPlace || OWN_TILE_DOOR_IDS.has(closedId) ? [0,0] : COORD_OFFSETS[type===9 ? (face+1)&3 : face];
+  const at = object.getLocation();
+  event.opened = [at.getX()+dx, at.getY()+dy, at.getZ(), openId, type, inPlace ? face : (face+1)&3];
+}
+
+/** The native world leaf opens for one forced step, with the closed collision retained. */
+function requestDoorCross(event) {
+  if (event.handled || !event.player || !event.object || !event.to) return;
+  const { player, object, to } = event;
+  const from = player.getLocation().clone();
+  if (from.getZ() !== to.getZ() || Math.abs(from.getX()-to.getX()) + Math.abs(from.getY()-to.getY()) !== 1) return;
+  const closedId = resolveClosedId(object.getId());
+  const display = {object};
+  describeDoorCrossing(display);
+  if (!display.opened) return;
+  const crossingKey=doorStateKey(`forced:${locationKey(object.getLocation())}`,object.getPrivateArea());
+  if(FORCED_CROSSING_DOORS.has(crossingKey)){
+    event.handled=true;player.sendMessage("Someone is using the doorway. Try again in a moment.");event.onFinish?.(false);return;
+  }
+  FORCED_CROSSING_DOORS.add(crossingKey);
+  const [x,y,z,openId,type,face] = display.opened;
+  const opened = new core.GameObject(openId, cloneLocation(x,y,z), type, face, object.getPrivateArea());
+  if (event.sceneryVariant) {
+    object.setSceneryVariantManaged(true);
+    opened.setSceneryVariantManaged(true);
+  }
+  core.ObjectManager.deregister(object,true);
+  core.ObjectManager.register(opened,true);
+  core.RegionManager.addObjectClipping(object);
+  const crossing = {player, from, to};
+  api.emitCustomEvent("door:cross-state",{object,opened,open:true,crossing});
+  core.Sounds.sendSound(player, doorSound(closedId, true));
+  const delta = new core.Location(to.getX()-from.getX(),to.getY()-from.getY(),0);
+  const direction = delta.getX()>0 ? 1 : delta.getX()<0 ? 3 : delta.getY()>0 ? 0 : 2;
+  // Let the opening leaf reach the client before the step begins, then close at its end.
+  const ticks=Number.isInteger(event.durationTicks)?Math.max(1,Math.min(4,event.durationTicks)):2;
+  const leadCycles = (ticks-1)*30 + (event.sceneryVariant ? 6 : 0);
+  const task = new core.ForceMovementTask(player,ticks,new core.ForceMovement(
+    from,delta,leadCycles,ticks*30,direction,GATE_WALK_ANIMATION,event.sceneryVariant ? 6 : 0));
+  const execute = task.execute.bind(task), stop = task.stop.bind(task);
+  let restored = false;
+  const restore = () => {
+    if(restored)return;restored=true;
+    core.ObjectManager.deregister(opened,true);
+    core.ObjectManager.register(object,true);
+    if (event.sceneryVariant) object.setSceneryVariantManaged(false);
+    FORCED_CROSSING_DOORS.delete(crossingKey);
+    const completed = player.getLocation().equals(to);
+    api.emitCustomEvent("door:cross-state",{object,opened,open:false,crossing,completed});
+    core.Sounds.sendSound(player,doorSound(closedId,false));
+    event.onFinish?.(completed);
+  };
+  task.stop = () => { stop();restore(); };
+  task.execute = () => { execute();restore(); };
+  core.TaskManager.submit(task);
+  event.handled = true;
+  event.onStart?.();
+}
+
 function requestDoorOpen(event) {
   if (event.handled || !event.player || !event.object) return;
+  const policy = {...event,handled:false};
+  api.emitCustomEvent("door:before-open",policy);
+  if(policy.handled){event.handled=true;event.crossingAccepted=policy.crossingAccepted;return;}
   const objectId = event.object.getId();
   const location = event.object.getLocation();
   const definition = core.ObjectDefinition.forPlayer(objectId, event.player) ?? event.object.getDefinition();
@@ -3135,6 +3205,33 @@ function readDoorState(event) {
     for (const snapshot of state.current) current.add(objectFromSnapshot(snapshot));
   }
   event.objects = [...current];
+}
+
+/** Restore requested canonical leaves without moving a player or waiting for a timer. */
+function requestDoorClose(event) {
+  const objects=event.objects??(event.object?[event.object]:[]);
+  for(const [anchor,state]of [...OPEN_OBJECT_STATES]) {
+    if(!objects.some(object=>state.closed.some(snapshot=>object.getId()===snapshot.id&&object.getType()===snapshot.type&&object.getFace()===snapshot.face&&
+      (object.getPrivateArea()??null)===(snapshot.privateArea??null)&&locationKey(object.getLocation())===locationKey(snapshot.location))))continue;
+    core.TaskManager.cancelTasks(anchor);autoCloseDoor(anchor);event.changed=true;
+  }
+  // Cache scenery can start open without having a runtime auto-close snapshot.
+  for(const object of objects) {
+    if(!isOpenLeaf(object.getDefinition()))continue;
+    const actual=core.MapObjects.get(object.getId(),object.getLocation(),object.getPrivateArea());if(!actual)continue;
+    const request={object};canonicalDoor(request);if(request.object===object)continue;
+    core.ObjectManager.deregister(actual,true);core.ObjectManager.register(request.object,true);event.changed=true;
+  }
+}
+
+/** The same untracked-leaf geometry used by handleMappedDoor's close branch. */
+function canonicalDoor(event) {
+  const object=event.object;if(!object||!isOpenLeaf(object.getDefinition()))return;
+  const closedId=resolveClosedId(object.getId());if(closedId==null)return;
+  const rotation=object.getFace(),type=object.getType(),nextRotation=(rotation+1)&3;
+  const inPlace=IN_PLACE_DOOR_IDS.has(closedId),index=type===9?(nextRotation+1)&3:nextRotation;
+  const [dx,dy]=inPlace||OWN_TILE_DOOR_IDS.has(closedId)?[0,0]:COORD_OFFSETS[index]??[0,0],p=object.getLocation();
+  event.object=new core.GameObject(closedId,cloneLocation(p.x+dx,p.y+dy,p.z),type,inPlace?rotation:(rotation+3)&3,object.getPrivateArea());
 }
 
 const DIAGONAL_DOOR_APPROACHES = new WeakMap();
@@ -3199,7 +3296,11 @@ module.exports = {
     api.onRegionLoaded(({ regionId }) => reapplyOpenDoorsForRegion(regionId));
     api.onServerStartup(registerWallDoorRoutes);
     api.onCustomEvent("door:open", requestDoorOpen);
+    api.onCustomEvent("door:cross", requestDoorCross);
+    api.onCustomEvent("door:describe-crossing", describeDoorCrossing);
     api.onCustomEvent("door:state", readDoorState);
+    api.onCustomEvent("door:close", requestDoorClose);
+    api.onCustomEvent("door:canonical", canonicalDoor);
     api.persistAttribute(WALK_OVER_ATTRIBUTE, null);
     api.onPlayerLogout(settleWalkOver);
     api.onPlayerDeath(settleWalkOver);

@@ -6,6 +6,7 @@ import { sendWidgetAction, sendWidgetActionMessage } from "../../network/ServerC
 import { tooltipManager, type Tooltip } from "@runelite/client/ui/overlay/tooltip/TooltipManager";
 import { collectInputWidgetsAtPoint } from "../../game/widgets/interaction/widgetClickProbe";
 import { layoutCards, type CardPlacement, type CardStyle } from './cardLayout';
+import { WIDGET_MODEL_TYPE_LOC } from "../../render/render/init/widgetLocModel";
 import { CardGroupBackdropPool, type CardGroupBackdrop } from './cardGroupBackdrops';
 
 type CardPart = { start: number; x: number; y: number; width: number; height: number;
@@ -51,6 +52,12 @@ export type CustomInterfaceDeclaration = {
         exactNumericTerms?: boolean;
         /** Match section titles and panel.info in local searches. */
         matchSectionAndInfo?: boolean;
+        /** Match every query word across the row's searchable text. */
+        matchWords?: boolean;
+        /** A nonempty query searches the full catalogue regardless of the active tab. */
+        allTabs?: boolean;
+        /** A complete tab whose sectioning and sort order also apply to global search. */
+        allTabsOrder?: number;
         /** Shown when the query is empty and the box is not focused. */
         placeholder?: string;
         /** False leaves the field unfocused (showing its placeholder) until it is clicked. */
@@ -253,6 +260,8 @@ export type CustomInterfaceRow = {
     icon?: number;
     /** Optional cache NPC body preview in the list's icon and selection preview. */
     npc?: number;
+    /** Fallback native object model for a selected row with no item icon. */
+    loc?: number;
     animation?: number;
     /** Override the examine target; -1 means a representative thumbnail, not a single item. */
     examineId?: number;
@@ -277,6 +286,7 @@ function toRow(row: any): CustomInterfaceRow {
         name: String(row.name ?? ""),
         icon: Number.isInteger(row.icon) ? row.icon : undefined,
         npc: Number.isInteger(row.npc) && row.npc >= 0 ? row.npc : undefined,
+        loc: Number.isInteger(row.loc) && row.loc >= 0 ? row.loc : undefined,
         animation: Number.isInteger(row.animation) ? row.animation : undefined,
         examineId: Number.isInteger(row.examineId) ? row.examineId : undefined,
         detail: typeof row.detail === "string" ? row.detail : undefined,
@@ -296,8 +306,9 @@ function toRow(row: any): CustomInterfaceRow {
 
 /** Rows matching the query, with each header kept only while a row under it matches. */
 export function filterRows(rows: CustomInterfaceRow[], query: string, expansion?: ReadonlyMap<number, boolean>,
-    { revealAll = false, expandSearch = true, matchSectionAndInfo = false } = {}): CustomInterfaceRow[] {
+    { revealAll = false, expandSearch = true, matchSectionAndInfo = false, matchWords = false } = {}): CustomInterfaceRow[] {
     const term = query.trim().toLowerCase();
+    const words = matchWords ? term.split(/\s+/) : [term];
     const byId = new Map(rows.map(row => [row.id, row]));
     const parents = new Map<number, CustomInterfaceRow[]>();
     for (const row of rows) {
@@ -328,7 +339,8 @@ export function filterRows(rows: CustomInterfaceRow[], query: string, expansion?
             return matchSectionAndInfo ? `${nameAndTerms} ${item.panel?.info ?? ""}` : nameAndTerms;
         }).join(" ");
         const text = matchSectionAndInfo ? `${section} ${terms}` : terms;
-        if (!text.toLowerCase().includes(term)) continue;
+        const haystack = text.toLowerCase();
+        if (!words.every(word => haystack.includes(word))) continue;
         matching.add(row.id);
         chain.forEach(parent => matching.add(parent.id));
     }
@@ -495,7 +507,7 @@ export class CustomInterfaceRuntime {
                 return { text: String(this.widget(status.tooltipComponent)?.text ?? ''), maxWidth: 420 };
             }
             const list = this.declaration!.list!;
-            const starts = [list.backgroundStart, list.iconStart, list.labelStart,
+            const starts = [list.backgroundStart, list.iconStart, list.labelStart, list.detailStart,
                 list.rowChrome?.toggleStart, list.rowChrome?.toggleGlyphStart,
                 ...(list.textColumns ?? []).map(column => column.start)];
             for (const start of starts) {
@@ -709,7 +721,7 @@ export class CustomInterfaceRuntime {
         if (!list?.clickable || (groupId | 0) !== (declaration!.groupId | 0)) {
             return undefined;
         }
-        for (const start of [list.iconStart, list.labelStart, list.backgroundStart,
+        for (const start of [list.iconStart, list.labelStart, list.detailStart, list.backgroundStart,
             ...(list.textColumns ?? []).map(column => column.start), ...(list.rowActions ?? []).map(action => action.start)]) {
             if (start === undefined) continue;
             const slot = (childId | 0) - start;
@@ -814,9 +826,9 @@ export class CustomInterfaceRuntime {
     }
 
     /** The active tab's rows from the catalog, with its section headers. */
-    private tabRows(): CustomInterfaceRow[] {
+    private tabRows(tab = this.activeTab): CustomInterfaceRow[] {
         const rows: CustomInterfaceRow[] = [];
-        (this.tabLayouts[this.activeTab] ?? []).forEach((entry, index) => {
+        (this.tabLayouts[tab] ?? []).forEach((entry, index) => {
             if (typeof entry === "number") {
                 const row = this.catalog.get(entry);
                 if (row) rows.push(row);
@@ -875,7 +887,7 @@ export class CustomInterfaceRuntime {
         const icon = select.iconComponent === undefined ? undefined : this.widget(select.iconComponent);
         if (icon) {
             this.applyRowPreview(icon, row);
-            if (select.autoHideIcon) icon.hidden = icon.isHidden = row.icon === undefined && row.npc === undefined;
+            if (select.autoHideIcon) icon.hidden = icon.isHidden = row.icon === undefined && row.npc === undefined && row.loc === undefined;
             markWidgetInteractionDirty(icon);
             this.deps.widgetManager.invalidateWidgetRender(icon);
         }
@@ -912,14 +924,17 @@ export class CustomInterfaceRuntime {
 
     private applyRowPreview(widget: any, row?: CustomInterfaceRow): void {
         const npc = row?.npc;
-        if (npc !== undefined) {
+        const loc = row?.icon === undefined ? row?.loc : undefined;
+        if (npc !== undefined || loc !== undefined) {
             if (!this.previewModels.has(widget)) this.previewModels.set(widget, Object.fromEntries(
                 ["type", "isNpcChathead", "isPlayerChathead", "npcTypeId", "modelType", "modelId"].map(key => [key, widget[key]])));
-            if (widget.npcTypeId !== npc || widget.sequenceId !== row?.animation) {
+            const animation = npc === undefined ? -1 : row?.animation ?? -1;
+            if (widget.modelId !== (npc ?? loc) || widget.sequenceId !== animation) {
                 widget.modelFrame = widget.modelFrameCycle = 0;
-                widget.animationId = widget.sequenceId = row?.animation ?? -1;
+                widget.animationId = widget.sequenceId = animation;
             }
-            Object.assign(widget, { type: 6, isNpcChathead: true, isPlayerChathead: false, npcTypeId: npc, modelType: 2, modelId: npc });
+            Object.assign(widget, { type: 6, isNpcChathead: npc !== undefined, isPlayerChathead: false,
+                npcTypeId: npc, modelType: npc === undefined ? WIDGET_MODEL_TYPE_LOC : 2, modelId: npc ?? loc });
         } else {
             const original = this.previewModels.get(widget);
             if (original) {
@@ -959,7 +974,7 @@ export class CustomInterfaceRuntime {
             }
             const list = this.declaration.list;
             if (list?.collapsible || list?.select?.local) {
-                const starts = [list.iconStart, list.labelStart, list.backgroundStart,
+                const starts = [list.iconStart, list.labelStart, list.detailStart, list.backgroundStart,
                     list.rowChrome?.toggleStart, list.rowChrome?.toggleGlyphStart,
                     ...(list.rowActions ?? []).map(action => action.start),
                     ...(list.textColumns ?? []).map(column => column.start)];
@@ -1387,14 +1402,17 @@ export class CustomInterfaceRuntime {
             const list = this.declaration?.list;
             const term = query.trim();
             const exactNumericMatch = search.exactNumericTerms && /^\d+$/.test(term);
-            const { matchSectionAndInfo } = search;
+            const { matchSectionAndInfo, matchWords } = search;
+            const sourceRows = term && search.allTabs && this.declaration?.tabs
+                ? search.allTabsOrder === undefined ? [...this.catalog.values()] : this.tabRows(search.allTabsOrder)
+                : this.sourceRows;
             this.rows = exactNumericMatch
-                ? this.sourceRows.filter(row => row.terms === term)
-                : filterRows(this.sourceRows, query, list?.collapsible ? this.expansion : undefined,
-                    { expandSearch: list?.searchExpandsGroups !== false, matchSectionAndInfo });
+                ? sourceRows.filter(row => row.terms === term)
+                : filterRows(sourceRows, query, list?.collapsible ? this.expansion : undefined,
+                    { expandSearch: list?.searchExpandsGroups !== false, matchSectionAndInfo, matchWords });
             if (list?.headerSpan) this.rows = spanHeaders(this.rows, Math.max(1, list.columns));
             this.total = exactNumericMatch ? this.rows.length
-                : filterRows(this.sourceRows, query, undefined, { revealAll: true, matchSectionAndInfo })
+                : filterRows(sourceRows, query, undefined, { revealAll: true, matchSectionAndInfo, matchWords })
                     .filter(row => !row.header && !row.expandable).length;
             this.version++;
             this.renderRows(resetScroll);

@@ -149,8 +149,9 @@ function configureHouseDestination(player, house, furniture, name) {
     furniture.displayObjectId = destination.portalIds[tier];
     player.getSkillManager().addExperiences(Skill.MAGIC, destination.experience * 5);
   }
-  house.owner.setAttribute(Data.HOUSE_ATTRIBUTE, house.save);
-  for (const occupant of house.getPlayers()) house.rebuild(occupant, house.buildingMode);
+  require("./House.Construction").saveHouse(house);
+  if (house.saveConstruction) house.redrawFurniture();
+  else for (const occupant of house.getPlayers()) house.rebuild(occupant, house.buildingMode);
   player.sendMessage(`Added ${name}.`);
   return true;
 }
@@ -181,7 +182,7 @@ function chooseDestination(player, house, furniture, mode, page = 0) {
       } else api.sendMultiChatboxPrompt(player, "Remove this teleport without refunding runes?", "Yes", () => {
         if (house.owner !== player || !current(player, house, furniture)) return;
         furniture.destinations = furniture.destinations?.filter(name => name !== destination.name);
-        player.setAttribute(Data.HOUSE_ATTRIBUTE, house.save);
+        require("./House.Construction").saveHouse(house);
       }, "No", () => {});
     }
   });
@@ -191,7 +192,7 @@ function chooseDestination(player, house, furniture, mode, page = 0) {
 
 function useHousePortal(event) {
   const house = event.player.getPrivateArea();
-  if (!(house instanceof Instance.PlayerHouseInstance)) return false;
+  if (!(Instance.isHouse(house))) return false;
   const furniture = house.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   if (!furniture) return false;
   const action = event.definition?.getInteractions()?.[event.clickType - 1]?.toLowerCase();

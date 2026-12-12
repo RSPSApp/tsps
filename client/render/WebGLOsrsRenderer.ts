@@ -315,6 +315,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
             level: number;
             shape: number;
             rotation: number;
+            renderOffset?: readonly [number, number, number?];
             /** Cache locs this add replaced, so removing it restores them. */
             replacedIds?: number[];
         }
@@ -2669,8 +2670,9 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         level: number,
         shape: number,
         rotation: number,
+        renderOffset?: readonly [number, number, number?],
     ): void {
-        return render.onLocAddChange(this, locId, tile, level, shape, rotation);
+        return render.onLocAddChange(this, locId, tile, level, shape, rotation, renderOffset);
     }
 
     onLocDel(tile: { x: number; y: number }, level: number, shape: number, rotation: number): void {

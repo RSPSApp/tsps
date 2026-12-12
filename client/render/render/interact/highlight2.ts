@@ -1,4 +1,6 @@
+import { applyLocRenderYaw, yawToRs } from "../../loc/LocRenderYaw";
 import Denque from "denque";
+import { getNpcRenderOffset } from "../../loc/RenderActorOverrides";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
 import { Schema } from "leva/dist/declarations/src/types";
@@ -282,12 +284,15 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
             sizeX = sizeY;
             sizeY = tmp;
         }
-        const baseEntityX = (target.tileX << 7) + (sizeX << 6);
-        const baseEntityZ = (target.tileY << 7) + (sizeY << 6);
+        const added = host.addedLocs?.get(`${target.tileX},${target.tileY},${target.plane},${rawType}`);
+        const heightMap = host.getPreferredMapForWorldTile(target.tileX, target.tileY);
+        const offset = added?.locId === target.locId ? added.renderOffset :
+            heightMap?.sceneryLocOffset(target.plane, target.tileX, target.tileY, target.locId, rawType, rawRotation);
+        const baseEntityX = (target.tileX << 7) + (sizeX << 6) + (offset?.[0] ?? 0);
+        const baseEntityZ = (target.tileY << 7) + (sizeY << 6) + (offset?.[1] ?? 0);
         // For world entity overlay locs, sample overworld height (plane 0) — the GPU
         // renders at the overlay's source plane height which sits at sea level, not a
         // full UNITS_LEVEL_HEIGHT below.
-        const heightMap = host.getPreferredMapForWorldTile(target.tileX, target.tileY);
         const isOverlay = !target.overworldProxy && heightMap && heightMap.interactionPlane >= 0;
         const heightPlane = isOverlay ? 0 : target.plane | 0;
         let baseY = sampleBridgeHeightForWorldTile(
@@ -304,7 +309,7 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
         const key = `${target.locId},${target.tileX},${target.tileY},${target.plane},${rawType},${rawRotation},${!!target.overworldProxy}`;
         const dependencies: unknown[] = [host.osrsClient.locTypeLoader, sourceType, locType,
             locModelLoader, host.mapManager, locMap, heightMap, seqId, seqFrame, baseY,
-            baseEntityX, baseEntityZ, isOverlay,
+            baseEntityX, baseEntityZ, offset?.[2], isOverlay,
             ...(locMap?.tileLocIdsByLevel ?? []), ...(locMap?.tileLocTypeRotByLevel ?? []),
         ];
         // Validate wall placement every call: a wall's form can change independently of the
@@ -351,7 +356,7 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
             }
 
             if (!model || !model.verticesX || !model.verticesY || !model.verticesZ) continue;
-            const m = model;
+            const m = applyLocRenderYaw(model, offset?.[2]);
             const entityX = baseEntityX + part.dx;
             const entityZ = baseEntityZ + part.dz;
             const points = host.buildModelTrianglePoints(m, (i) => ({
@@ -438,13 +443,16 @@ export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost,
         const centerSceneX = (mapX << 13) + (npcEcs.getX(ecsId) | 0);
         const centerSceneZ = (mapY << 13) + (npcEcs.getY(ecsId) | 0);
         const plane = npcEcs.getLevel(ecsId) | 0;
+        const [dx, dz, yaw] = getNpcRenderOffset(
+            target.serverId, npcTypeId, centerSceneX, centerSceneZ, plane,
+        );
         target.plane = plane;
         // Match NPC rendering height: bridge-aware sampling, ground clearance,
         // and deck height for world entities.
         let baseY = sampleActorStandingHeightForWorldTile(
             host.mapManager,
-            centerSceneX / 128.0,
-            centerSceneZ / 128.0,
+            (centerSceneX + dx) / 128.0,
+            (centerSceneZ + dz) / 128.0,
             plane | 0,
             npcFootprint(npcEcs, host.osrsClient.npcTypeLoader, ecsId),
         ).height;
@@ -454,7 +462,7 @@ export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost,
             const deckH = host.getWorldEntityDeckHeight(0, 0);
             baseY += deckH / 128.0;
         }
-        const angle = (npcEcs.getRotation(ecsId) | 0) * RS_TO_RADIANS;
+        const angle = ((npcEcs.getRotation(ecsId) + yawToRs(yaw)) & 2047) * RS_TO_RADIANS;
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
 
@@ -466,9 +474,9 @@ export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost,
             const rx = vx * cos + vz * sin;
             const rz = -vx * sin + vz * cos;
             return {
-                x: (centerSceneX + rx) / 128.0,
+                x: (centerSceneX + dx + rx) / 128.0,
                 y: baseY + modelForTriangles.verticesY[i] / 128.0,
-                z: (centerSceneZ + rz) / 128.0,
+                z: (centerSceneZ + dz + rz) / 128.0,
             };
         });
     

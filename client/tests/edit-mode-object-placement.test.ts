@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { EditModePlugin } from "../game/plugins/editmode/EditModePlugin";
-import { LocPlacementPreviewOverlay } from "../game/plugins/editmode/LocPlacementPreviewOverlay";
+import { LocPlacementPreviewOverlay, groupLocPreviews } from "../game/plugins/editmode/LocPlacementPreviewOverlay";
 
 const plugin = new EditModePlugin();
 plugin.setConfig({ shape: 9, rotation: 3 });
@@ -55,6 +55,17 @@ diagonalPreview.rebuild(
     },
 );
 assert.deepEqual(modelArgs, [10, 7], "diagonal duplicates use the cache's normal model variant");
+diagonalPreview.previews[0].shape = 5;
+diagonalPreview.rebuild(
+    {textureLoader:{},locTypeLoader:{load:()=>({})},varManager:{}} as any,
+    {textureArray:{},textureMaterials:{},waterTextures:{},getInteractLocModelLoader:()=>({getModelAnimated:(_type:unknown,shape:number,rotation:number)=>{modelArgs=[shape,rotation];}})} as any,
+);
+assert.deepEqual(modelArgs, [4, 3], "wall plaques use the cache wall-decoration model");
+const plain = {locId:2,x:0,y:0,plane:0,shape:10,rotation:0};
+assert.equal(groupLocPreviews([plain,{...plain,tint:0x3388ff,opacity:0.5}]).size,2,
+    "different preview appearances cannot share one cached WebGPU mesh group");
+assert.equal(groupLocPreviews([plain,{...plain,yaw:15},{...plain,yaw:0}]).size,2,
+    "only previews with the same yaw can share a cached mesh group");
 
 let cleared = 0;
 const selectionPlugin = new EditModePlugin();

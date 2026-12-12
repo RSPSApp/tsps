@@ -380,7 +380,81 @@ const persistenceBackends = [
   ["IndexedDB", new IndexedDbPlayerPersistence()],
 ];
 
+test("an account checkpoint leaves an in-progress login's saved inventory intact", async () => {
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const username = "checkpoint";
+  const value = player(username);
+  setGold(value, 100);
+  persistence.save(value, "logout");
+  await persistence.flush();
+  const connection = new ClientConnection({ kind: "test", remoteAddress: "127.0.0.1",
+    isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+  // The login has loaded a save but has not entered the world yet.
+  connection.reservePendingName(username);
+  const loginSave = persistence.load(username, "main");
+  const checkpoint = () => persistence.checkpoint(username, "main", save => {
+    save.getInventory()[0].amount -= 50;
+    return true;
+  }, () => assert.fail("the character is offline"), "checkpoint-recovery");
+  try {
+    assert.throws(checkpoint, /login is in progress/);
+    assert.equal(loginSave.getInventory()[0].amount, 100);
+    assert.equal(persistence.load(username, "main").getInventory()[0].amount, 100);
+  } finally {
+    connection.releasePendingName();
+  }
+  assert.equal(checkpoint(), true);
+  assert.equal(persistence.load(username, "main").getInventory()[0].amount, 50);
+});
+
+test("a JSON checkpoint with an uncertain rename cannot be replayed as a durable receipt",
+  { skip: process.platform === "win32" }, async t => {
+    const { World } = require("../dist/game/World");
+    const value = player("JSON fault");
+    const username = value.getUsername();
+    setGold(value, 100);
+    jsonPersistence.save(value, "logout");
+    await jsonPersistence.flush();
+    t.mock.method(World, "getPlayerByName", name => name === username ? value : undefined);
+    const fsync = fs.fsyncSync;
+    const failure = t.mock.method(fs, "fsyncSync", fd => {
+      if (fs.fstatSync(fd).isDirectory()) throw new Error("directory sync failed");
+      return fsync(fd);
+    });
+    const checkpoint = () => jsonPersistence.checkpoint(username, "main", save => {
+      save.getInventory()[0].amount = 60;
+      return true;
+    }, () => assert.fail("the checkpoint has not been made durable"), "checkpoint");
+    assert.throws(checkpoint, /directory sync failed/);
+    assert.equal(value.getInventory().getAmount(995), 100);
+    failure.mock.restore();
+    assert.throws(checkpoint, /durability is uncertain/);
+    assert.throws(() => jsonPersistence.load(username, "main"), /durability is uncertain/);
+  });
+
 for (const [name, backend] of persistenceBackends) {
+  test(name + ": a checkpoint publishes only after the account write commits", async t => {
+    const { World } = require("../dist/game/World");
+    const value = player("Checkpoint " + name);
+    setGold(value, 100);
+    t.mock.method(World, "getPlayerByName", username => username === value.getUsername() ? value : undefined);
+    const change = save => { save.getInventory()[0].amount = 60; return true; };
+    const publish = (save, online) => {
+      assert.equal(backend.load(online.getUsername()).getInventory()[0].amount, 60);
+      online.getInventory().setItems(save.getInventory());
+    };
+    const checkpoint = update => backend.checkpoint(value.getUsername(), "main", update, publish, "checkpoint");
+    backend.save(value, "autosave");
+    assert.throws(() => checkpoint(change), /earlier save/);
+    assert.equal(value.getInventory().getAmount(995), 100);
+    await backend.flush();
+    assert.throws(() => checkpoint(save => { save.setInventory([]); return true; }), /inventory/);
+    assert.equal(value.getInventory().getAmount(995), 100);
+    assert.equal(backend.load(value.getUsername()).getInventory()[0].amount, 100);
+    assert.equal(checkpoint(change), true);
+    assert.equal(value.getInventory().getAmount(995), 60);
+  });
+
   test(`${name}: account creation time survives committed save and login load`, async () => {
     const original = player(`Account Date ${name}`);
     const created = Date.now() - 36_000_001;

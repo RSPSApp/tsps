@@ -170,6 +170,8 @@ export interface PluginObjectRouteEvent {
   itemId?: number;
   /** Additional blocked approach sides, in the object's unrotated local frame. */
   blockAccessFlags?: number;
+  /** Ignore the cache template's four blocked edges. Physical clipping and extra flags still apply. */
+  ignoreDefinitionAccessSides?: boolean;
   /**
    * An approach op: the walk stops and the op runs on the tick the player comes within this many
    * tiles of the loc's footprint with a clear line to it, instead of walking right up to it.
@@ -1488,6 +1490,8 @@ export interface PluginApi {
   emitShouldKeepItemOnDeath(player: any, item: any): boolean | null;
   emitFiremakingBlocked(event: PluginFiremakingBlockedEvent): boolean;
   emitObjectInteraction(event: PluginObjectInteractionEvent): boolean;
+  /** Dispatch only this plugin's object handlers, without unrelated content claiming the object. */
+  dispatchObjectInteraction(event: PluginObjectInteractionEvent): boolean;
   /** Runs the NPC option handlers as a click would (a bot fishing a spot). */
   emitNpcInteraction(event: PluginNpcInteractionEvent): boolean;
   emitWorldEntityInteraction(event: PluginWorldEntityInteractionEvent): boolean;
@@ -1651,6 +1655,7 @@ export interface PluginApi {
 export interface PluginCoreApi {
   Player: typeof import("../game/entity/impl/player/Player").Player;
   PlayerSession: typeof import("../net/PlayerSession").PlayerSession;
+  SceneView: typeof import("../game/SceneView").SceneView;
   CrossFloor: typeof import("../game/CrossFloor").CrossFloor;
   WorldConfigCatalog: typeof import("./WorldConfigCatalog").WorldConfigCatalog;
   WorldConfigStore: typeof import("../game/definition/WorldConfigStore").WorldConfigStore;

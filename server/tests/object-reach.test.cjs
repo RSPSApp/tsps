@@ -12,6 +12,7 @@ const { GameObject } = require('../dist/game/entity/impl/object/GameObject');
 const { Location } = require('../dist/game/model/Location');
 const { TaskManager } = require('../dist/game/task/TaskManager');
 const { World } = require('../dist/game/World');
+const { SceneView } = require('../dist/game/SceneView');
 const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
 const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
 const { Item } = require('../dist/game/model/Item');
@@ -936,4 +937,54 @@ test('an NPC that changes type during the approach ends it where the player stan
   assert.deepEqual(scene.where(), [x, 100]);
   assert.equal(operated, 0);
   assert.deepEqual(scene.messages, []);
+});
+
+test('item-on-NPC use checks the scene before routing and while approaching', (t) => {
+  const { player, tick, where } = parityScene(t, new Location(100, 100, 0), []);
+  const npc = {
+    isNpc: () => true, getId: () => 2693, getContentId: () => 2693, getSize: () => 1,
+    isRegistered: () => true, getPrivateArea: () => null,
+    getLocation: () => new Location(108, 100, 0), getCurrentDefinition: () => null,
+  };
+  const item = new Item(1735, 1);
+  player.getInventory = () => ({ capacity: () => 28, getItems: () => [item] });
+  t.mock.method(World, 'getNpcs', () => ({ get: () => npc }));
+  const route = t.mock.method(PluginManager, 'emitNpcRoute', () => {});
+  const operate = t.mock.method(PluginManager, 'emitItemOnNpc', () => {});
+  let allowed = false;
+  t.after(SceneView.registerPolicy({ canInteract: (_viewer, target) => target === npc ? allowed : undefined }));
+
+  UseItemPacketListener.itemOnNpc(player, 149, 1, item.getId(), 0);
+  assert.equal(route.mock.callCount(), 0);
+  allowed = true;
+  UseItemPacketListener.itemOnNpc(player, 149, 1, item.getId(), 0);
+  assert.equal(route.mock.callCount(), 1);
+  tick();
+  const [x] = where();
+  assert.ok(x > 100 && x < 107);
+
+  allowed = false;
+  for (let i = 0; i < 8; i++) tick();
+  assert.deepEqual(where(), [x, 100]);
+  assert.equal(operate.mock.callCount(), 0);
+});
+
+test('a loc route override stops when its scene no longer permits interaction', (t) => {
+  const { queue, tick, where } = parityScene(t, new Location(100, 100, 0), []);
+  const object = new GameObject(1276, new Location(108, 100, 0), 10, 0, null);
+  t.mock.method(ObjectDefinition, 'forPlayer', () => null);
+  t.mock.method(PluginManager, 'emitObjectRoute', (event) => { event.destination = { x: 107, y: 100, z: 0 }; });
+  let allowed = true;
+  t.after(SceneView.registerPolicy({ canInteract: (_viewer, target) => target === object ? allowed : undefined }));
+  let operated = 0;
+
+  queue.walkToObject(object, { execute: () => { operated++; } });
+  tick();
+  const [x] = where();
+  assert.ok(x > 100 && x < 107);
+
+  allowed = false;
+  for (let i = 0; i < 8; i++) tick();
+  assert.deepEqual(where(), [x, 100]);
+  assert.equal(operated, 0);
 });

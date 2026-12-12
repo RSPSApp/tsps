@@ -292,8 +292,8 @@
     },
     "eternalJeweller": {
       "league": 2, "key": "eternal-jeweller",
-      "_pieces": "The Jewellery plugin's pieces that spend no charge (Wiki, Eternal Jeweller): dueling, returning, games, skills, passage, slayer, glory (and trimmed), Digsite pendant, combat bracelet and the ring of wealth (its teleports are RingOfWealth.plugin.js's, which asks `jewellery:use-charge` with key `wealth`). Burning amulets are not listed.",
-      "pieces": ["dueling", "returning", "games", "skills", "passage", "slayer", "glory", "glory_trimmed", "digsite", "combat", "wealth"]
+      "_pieces": "The Jewellery plugin's pieces that spend no charge (Wiki, Eternal Jeweller): dueling, returning, games, skills, passage, slayer, glory (and trimmed), Digsite pendant, combat bracelet and the ring of wealth (its teleports are RingOfWealth.plugin.js's, which asks `jewellery:use-charge` with key `wealth`) and the Master scroll book's stored scrolls (key `scroll_book`). Burning amulets are not listed.",
+      "pieces": ["dueling", "returning", "games", "skills", "passage", "slayer", "glory", "glory_trimmed", "digsite", "combat", "wealth", "scroll_book"]
     },
     "fairysFlight": { "league": [2, 4, 5, 6], "key": "fairys-flight", "aliases": ["nature-s-accord"], "toolName": "Fairy mushroom",
       "cast": { "tick": 0, "landTick": 3, "animation": "human_fairy_vanish", "graphic": "fairy_flower_ring", "sound": 1098, "source": "rsprox 234/3275: the spirit tree pick" },

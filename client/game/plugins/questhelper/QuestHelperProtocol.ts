@@ -215,6 +215,31 @@ export type HelperStep = {
     mapPoint?: WorldTile;
     /** QuestStep.renderBank: enclosing ConditionalSteps' item ids (always) and the started step's (only while the Quest Helper bank tab is closed). */
     bankHighlights?: { always: number[]; outsideQuestTab: number[] };
+    /** The started steps' makeWidgetOverlayHint widgets, applied to the live widgets each frame. */
+    widgetHighlights?: WidgetHighlightRule[];
+};
+/**
+ * One widget hint of the started steps (packed widget id `id`):
+ * - widget: WidgetHighlight; `child` is childChildId, `children` checkChildren, and the item,
+ *   model, text and name checks apply to each widget it would draw;
+ * - spell: SpellWidgetHighlight, the spellbook list `id`'s static child named `name`;
+ * - step: WidgetStep's widget (or its child `child`), unless hidden;
+ * - button: PuzzleStep's button, whenever it exists;
+ * - emote: EmoteStep's emote in the list `id` by sprite, while `window` exists;
+ * - quest: QuestSyncStep's quest `name` in `id`, while in view of the list `list`.
+ */
+export type WidgetHighlightRule = {
+    kind: "widget" | "spell" | "step" | "button" | "emote" | "quest";
+    id: number;
+    child?: number;
+    children?: boolean;
+    itemId?: number;
+    modelId?: number;
+    text?: string;
+    name?: string;
+    window?: number;
+    spriteId?: number;
+    list?: number;
 };
 /** WidgetChoiceStep.highlightChoice's rule: which option of groupId:childId to recolour. */
 export type ChoiceRule = {
@@ -363,6 +388,7 @@ const optional = (o: Obj, key: string, check: (v: unknown) => boolean): boolean 
 const bounds = (v: unknown): boolean => obj(v) && finite(v.x) && finite(v.y) && finite(v.width) && finite(v.height) && v.width >= 0 && v.height >= 0;
 const requirement = (v: unknown): boolean => obj(v) && str(v.name) && typeof v.met === "boolean" && optional(v, "state", v => ["pass", "fail", "partial", "boost", "neutral"].includes(v as string)) && optional(v, "tooltip", str) && optional(v, "wikiUrl", str) && optional(v, "ids", v => list(v, int)) && optional(v, "quantity", int);
 const requirements = (v: unknown): boolean => list(v, requirement, 512);
+const widgetHighlightRule = (v: unknown): boolean => obj(v) && ["widget", "spell", "step", "button", "emote", "quest"].includes(v.kind as string) && int(v.id) && ["child", "itemId", "modelId", "window", "spriteId", "list"].every(k => optional(v, k, int)) && ["text", "name"].every(k => optional(v, k, str)) && optional(v, "children", x => typeof x === "boolean");
 const choiceRule = (v: unknown): boolean => obj(v) && int(v.groupId) && int(v.childId) && typeof v.number === "boolean" && optional(v, "id", int) && ["text", "pattern", "replace"].every(k => optional(v, k, str)) && optional(v, "whole", x => typeof x === "boolean") && optional(v, "excludeGroupId", int) && optional(v, "excludeChildId", int) && optional(v, "excludes", x => list(x, str, 64));
 const strings = (v: unknown): boolean => list(v, str, 512);
 const overview = (v: unknown): boolean => obj(v) && str(v.name) && ["difficulty", "questType", "wikiUrl"].every(k => optional(v, k, str)) && ["generalRequirements", "generalRecommended", "itemRequirements", "itemRecommended"].every(k => optional(v, k, requirements)) && optional(v, "combatRequirements", strings) && optional(v, "notes", strings) && optional(v, "rewards", r => list(r, x => obj(x) && ["EXPERIENCE", "UNLOCK", "QUEST_POINT", "ITEM"].includes(x.type as string) && str(x.text), 256));
@@ -383,7 +409,7 @@ const overlay = (v: unknown): boolean => {
         return typeof v.dataUrl === "string" && v.dataUrl.length <= 350000 && /^data:image\/png;base64,[A-Za-z0-9+/]*={0,2}$/.test(v.dataUrl) && finite(v.x) && finite(v.y) && finite(v.width) && finite(v.height) && v.width > 0 && v.height > 0;
     return optional(v, "points", v => list(v, p => obj(p) && finite(p.x) && finite(p.y), 512));
 };
-const step = (v: unknown): boolean => obj(v) && str(v.id) && list(v.text, str) && list(v.targets, target) && list(v.requirements, requirement) && list(v.dialogueChoices, v => obj(v) && str(v.text) && optional(v, "index", int)) && list(v.widgets, v => obj(v) && int(v.id) && optional(v, "bounds", bounds) && optional(v, "label", str)) && list(v.overlays, overlay) && optional(v, "recommended", requirements) && optional(v, "teleports", requirements) && optional(v, "inventoryHighlights", x => list(x, int, 512)) && optional(v, "choiceRules", x => list(x, choiceRule, 64)) && optional(v, "geItems", x => list(x, int, 512)) && optional(v, "hideWorldArrow", x => typeof x === "boolean") && optional(v, "hideRequirements", x => typeof x === "boolean") && optional(v, "mapPoint", point) && optional(v, "bankHighlights", x => obj(x) && list(x.always, int, 4096) && list(x.outsideQuestTab, int, 4096));
+const step = (v: unknown): boolean => obj(v) && str(v.id) && list(v.text, str) && list(v.targets, target) && list(v.requirements, requirement) && list(v.dialogueChoices, v => obj(v) && str(v.text) && optional(v, "index", int)) && list(v.widgets, v => obj(v) && int(v.id) && optional(v, "bounds", bounds) && optional(v, "label", str)) && list(v.overlays, overlay) && optional(v, "recommended", requirements) && optional(v, "teleports", requirements) && optional(v, "inventoryHighlights", x => list(x, int, 512)) && optional(v, "choiceRules", x => list(x, choiceRule, 64)) && optional(v, "geItems", x => list(x, int, 512)) && optional(v, "hideWorldArrow", x => typeof x === "boolean") && optional(v, "hideRequirements", x => typeof x === "boolean") && optional(v, "mapPoint", point) && optional(v, "bankHighlights", x => obj(x) && list(x.always, int, 4096) && list(x.outsideQuestTab, int, 4096)) && optional(v, "widgetHighlights", x => list(x, widgetHighlightRule, 256));
 const point = (v: unknown): boolean => obj(v) && int(v.x) && int(v.y) && int(v.plane);
 const pluginMessage = (v: unknown): boolean =>
     obj(v) && v.namespace === "shortestpath" && (v.name === "path" || v.name === "clear") && obj(v.data) && optional(v.data, "start", point) && optional(v.data, "target", point);

@@ -214,6 +214,7 @@ public final class BridgeEngine implements AutoCloseable {
           var mapPoint = PresentationExport.mapPoint(started);
           if (mapPoint != null) active.add("mapPoint", mapPoint);
           active.add("bankHighlights", PresentationExport.bankHighlights(started));
+          active.add("widgetHighlights", PresentationExport.widgetHighlights(started));
           result.add("activeStep", active);
         }
         JsonArray panels = new JsonArray();
@@ -662,19 +663,23 @@ public final class BridgeEngine implements AutoCloseable {
           if (widgetMethod && !services.config.showWidgetHints()) continue;
           if (method.equals("makeWorldLineOverlayHint") && !services.config.showWorldLines())
             continue;
-          boolean widget = widgetMethod && step instanceof WidgetStep;
           boolean lines =
               method.equals("makeWorldLineOverlayHint")
                   && step instanceof DetailedQuestStep
                   && field(step, "linePoints") != null;
-          if (custom || widget || lines) {
+          if (custom || lines) {
             m.setAccessible(true);
             m.invoke(step, graphics, helper.getQuestHelperPlugin());
+          } else if (widgetMethod && step instanceof WidgetStep) {
+            // The client draws the widgets themselves (widgetHighlights); a solver's extra
+            // drawing on a WidgetStep stays recorded.
+            @SuppressWarnings("unchecked")
+            var extras =
+                (List<java.util.function.BiConsumer<java.awt.Graphics2D, com.questhelper.QuestHelperPlugin>>)
+                    field(step, "extraWidgetOverlayHintFunctions");
+            for (var extra : extras) extra.accept(graphics, helper.getQuestHelperPlugin());
           }
         }
-        if (services.config.showWidgetHints())
-          for (var widget : step.getWidgetsToHighlight())
-            widget.highlightChoices(graphics, snapshot.client, helper.getQuestHelperPlugin());
       } catch (InvocationTargetException e) {
         if (e.getCause() instanceof RuntimeException r) throw r;
         throw new RuntimeException(e.getCause());

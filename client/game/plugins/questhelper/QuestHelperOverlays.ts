@@ -10,7 +10,7 @@ import { tagSpriteRgba } from "../inventorytags/inventoryTags";
 import { convexHull } from "../npcindicators/npcMatching";
 import type { SceneGeometry, SceneLoc } from "../../scene/SceneGeometry";
 import { npcMatchesTarget, objectMatchesTarget } from "./QuestHelperHighlights";
-import type { ChoiceRule, HelperNpc, HelperStep, HelperTarget, OverlayLine, ReadonlyClientSnapshot, WorldTile } from "./QuestHelperProtocol";
+import type { ChoiceRule, WidgetHighlightRule, HelperNpc, HelperStep, HelperTarget, OverlayLine, ReadonlyClientSnapshot, WorldTile } from "./QuestHelperProtocol";
 
 type Rgba = [number, number, number, number];
 type HelperObject = ReadonlyClientSnapshot["objects"][number];
@@ -29,6 +29,7 @@ export type OverlaySettings = {
     textHighlightColor: number;
     showTextHighlight: boolean;
     showOverlay: boolean;
+    showWidgetHints: boolean;
 };
 
 /** What the overlays draw from: the active step, the latest snapshot and the live client. */
@@ -465,6 +466,102 @@ export class QuestHelperPanelOverlay implements WidgetOverlay {
             y += h;
         }
         return [r];
+    }
+}
+
+const removeTags = (text: string | undefined) => (text ?? "").replace(/<[^>]*>/g, "");
+
+/**
+ * The rectangles the started steps' makeWidgetOverlayHint fill and outline (QuestHelperWidgetOverlay,
+ * every frame), from the live widgets. A widget drawn twice upstream is listed twice.
+ */
+export function widgetHintRects(manager: WidgetManager | undefined, rules: readonly WidgetHighlightRule[]): Rect[] {
+    if (!manager || !rules.length) return [];
+    const out: Rect[] = [];
+    // Client.getWidget: only widgets of a loaded interface.
+    const get = (packed: number) => manager.findLoadedWidget(packed >>> 16, packed & 0xffff);
+    const hidden = (w: WidgetNode) => manager.isEffectivelyHidden(w.uid);
+    const isDynamic = (c: WidgetNode | null | undefined, p: WidgetNode) => !!c && c.parentUid === p.uid && (((c as any).childIndex ?? -1) >= 0 || c.fileId === -1);
+    // Widget.getChildren: the dynamic children array by index (null without one);
+    // getDynamicChildren: its widgets; getStaticChildren: the interface's own children.
+    const children = (w: WidgetNode): (WidgetNode | null)[] | null => (w.children ? Array.from(w.children, (c) => (isDynamic(c, w) ? c! : null)) : null);
+    const dynamic = (w: WidgetNode) => (children(w) ?? []).filter((c): c is WidgetNode => !!c);
+    // Widget.getText / getName: RuneLite turns non-breaking spaces into spaces.
+    const text = (w: WidgetNode) => (w.text ?? "").replace(/\u00a0/g, " ");
+    const nameOf = (w: WidgetNode) => { const n = (w as any).opBase ?? (w as any).dataText; return typeof n === "string" ? n.replace(/\u00a0/g, " ") : n; };
+    const draw = (w: WidgetNode) => {
+        const { _absX: x, _absY: y, _absWidth: width, _absHeight: height } = w as any;
+        if ([x, y, width, height].every(Number.isFinite)) out.push({ x, y, w: width, h: height });
+    };
+    for (const rule of rules) {
+        const widget = get(rule.id);
+        if (rule.kind === "widget") {
+            if (!widget || hidden(widget)) continue;
+            // WidgetHighlight.highlightChoices(Widget) and highlightWidget's checks.
+            const visit = (w: WidgetNode | null | undefined): void => {
+                if (!w) return;
+                const kids = children(w);
+                if (rule.child !== undefined && kids) return visit(kids[rule.child]);
+                if (rule.children && kids) {
+                    kids.forEach(visit);
+                    manager.getStaticChildrenByParentUid(w.uid).forEach(visit);
+                    dynamic(w).forEach(visit);
+                }
+                const name = nameOf(w);
+                if (rule.itemId !== undefined && w.itemId !== rule.itemId) return;
+                if (rule.modelId !== undefined && (w as any).modelId !== rule.modelId) return;
+                if (rule.text !== undefined && !text(w).includes(rule.text)) return;
+                if (rule.name !== undefined && !(typeof name === "string" && name.length && name.includes(rule.name))) return;
+                draw(w);
+            };
+            visit(widget);
+        } else if (rule.kind === "spell") {
+            if (!widget || hidden(widget)) continue;
+            const spell = manager.getStaticChildrenByParentUid(widget.uid).find((c) => removeTags(nameOf(c)) === rule.name);
+            if (spell && !hidden(spell)) draw(spell);
+        } else if (rule.kind === "step") {
+            if (!widget || hidden(widget)) continue;
+            draw((rule.child !== undefined ? children(widget)?.[rule.child] : undefined) ?? widget);
+        } else if (rule.kind === "button") {
+            if (widget) draw(widget);
+        } else if (rule.kind === "emote") {
+            if (!widget || hidden(widget) || rule.window === undefined || !get(rule.window)) continue;
+            for (const emote of dynamic(widget)) if ((emote as any).spriteId === rule.spriteId) draw(emote);
+        } else if (rule.kind === "quest") {
+            const list = rule.list === undefined ? undefined : get(rule.list);
+            if (!list || hidden(list) || !widget) continue;
+            const top = (list as any)._absY, bottom = top + (list as any)._absHeight;
+            const quest = dynamic(widget).find((q) => text(q) === rule.name && (q as any)._absY > top && (q as any)._absY < bottom);
+            if (quest) draw(quest);
+        }
+    }
+    return out;
+}
+
+/** QuestHelperWidgetOverlay: the widget hints, filled at alpha 65 and outlined, over the interfaces. */
+export class QuestHelperWidgetHintOverlay implements WidgetOverlay {
+    constructor(private readonly source: OverlaySource) {}
+
+    private rects(): Rect[] {
+        const rules = this.source.step()?.widgetHighlights;
+        if (!this.source.active() || !rules?.length || !this.source.settings().showWidgetHints) return [];
+        return widgetHintRects(this.source.client()?.widgetManager, rules);
+    }
+
+    signature(): string {
+        const rects = this.rects();
+        return rects.length ? JSON.stringify([this.source.settings().targetOverlayColor, rects]) : "";
+    }
+
+    draw(context: WidgetOverlayDrawContext): Rect[] {
+        const rects = this.rects();
+        const glr: any = context.renderer;
+        const color = this.source.settings().targetOverlayColor;
+        for (const r of rects) {
+            glr.drawRect(r.x, r.y, r.w, r.h, argbToRgba(color, 65));
+            glr.drawPolyline?.([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]], 1, argbToRgba(color), true);
+        }
+        return rects;
     }
 }
 

@@ -72,7 +72,9 @@
  *    enforced.
  *  - The zoo monkey cannot be newly deposited in a bank (Wiki, Monkey, rev 15381016). Legacy banked
  *    copies may still be withdrawn; this does not migrate or delete saved bank history.
- *  - The wiki's "teleporting loses the monkey" rule is not enforced.
+ *  - A landed teleport ("teleport:landed") removes the zoo monkey (Wiki, Monkey); quest travel (Daero,
+ *    Waydar, Lumdo) is not a teleport. Plugin-owned moves that never emit it (a portal nexus, escape
+ *    crystals) keep the monkey.
  *  - Daero (npc 2020) is an existing Grand Tree first-floor spawn; this plugin
  *    only re-sends its mm_daero transform varbit, it does not spawn a duplicate.
  *  - The quest owns six climbs (the temple trapdoor, the two underground

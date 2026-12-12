@@ -6030,11 +6030,11 @@ test("Amulet of the Eye worn under the Al Kharid portal, not away from it", asyn
 });
 
 test("Have a conversation with a cat: a grown cat understood (catspeak amulet), not a kitten or a purr", async (t) => {
-  const cases = [["Cat", true, true], ["Cat", false, false], ["Kitten", true, false]];
+  const cases = [["Cat", "Catspeak amulet", true], ["Cat", "Catspeak amulet(e)", true], ["Cat", null, false], ["Kitten", "Catspeak amulet", false]];
   for (const [name, amulet, expected] of cases) {
     const f = pactsCharacter(t);
     f.player.setAttribute("league:type", 4);
-    if (amulet) f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(item("Catspeak amulet"), 1));
+    if (amulet) f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(amulet.endsWith("(e)") ? core.ItemIdentifiers.CATSPEAK_AMULET_E_ : core.ItemIdentifiers.CATSPEAK_AMULET, 1));
     let id = core.NpcIdentifiers.CAT_2;
     if (name === "Kitten") for (id = 5591; core.NpcDefinition.forId(id).getName() !== "Kitten"; id++);
     assert.equal(core.NpcDefinition.forId(id).getName(), name);

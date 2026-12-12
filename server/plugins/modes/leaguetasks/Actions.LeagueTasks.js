@@ -127,7 +127,7 @@
 const Common = require("./Common.LeagueTasks");
 const Complete = require("./Complete.LeagueTasks");
 
-const CATSPEAK = ["Catspeak amulet", "Catspeak amulet (e)"];
+const CATSPEAK = ["Catspeak amulet", "Catspeak amulet(e)"];
 
 /** Progress toward open counted tasks: task id -> count. */
 const PROGRESS_ATTRIBUTE = "league:task-progress";

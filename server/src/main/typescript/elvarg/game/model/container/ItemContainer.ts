@@ -316,7 +316,8 @@ export abstract class ItemContainer {
     item: Item,
     sort: boolean,
     slot: number,
-    refresh: boolean
+    refresh: boolean,
+    reportFailure = true
   ): ItemContainer {
     ensureContainersLoaded();
     if (this.getItems()[slot].getId() !== item.getId()) {
@@ -324,7 +325,7 @@ export abstract class ItemContainer {
     }
 
     if (!to.canTake(item)) {
-      to.full();
+      if (reportFailure) to.full();
       return this;
     }
 
@@ -335,9 +336,9 @@ export abstract class ItemContainer {
       const bankItem = item.clone().setId(getItemDefinition().forId(item.getId()).unNote());
       item.setAmount(to.getAddableAmount(bankItem));
       if (item.getAmount() <= 0) {
-        this.getPlayer().sendMessage(
-          "You cannot deposit that entire amount into your bank."
-        );
+        if (reportFailure) {
+          this.getPlayer().sendMessage("You cannot deposit that entire amount into your bank.");
+        }
         return this;
       }
     }

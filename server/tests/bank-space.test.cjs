@@ -145,6 +145,25 @@ test("Deposit-1 into a full bank reports one refusal across duplicate inventory 
   assert.deepEqual(player.messages, ["Not enough space in bank."]);
 });
 
+test("a full bank still accepts matching copies after rejecting a different variant", () => {
+  capacity(1);
+  for (const amount of [-1, 2]) {
+    const player = createPlayer();
+    player.setInterfaceId(Bank.MAIN_INTERFACE_ID);
+    const bank = player.getBank(0);
+    bank.add(new Item(SWORD, 1, { charges: 20 }), false);
+    [10, 20, 30].forEach((charges, slot) =>
+      player.inventory.setItem(slot, new Item(SWORD, 1, { charges })));
+
+    Bank.deposits(player, SWORD, 0, amount);
+
+    assert.equal(bank.getAmount(SWORD), 2);
+    assert.equal(bank.getItems()[0].getMetaValue("charges"), 20);
+    assert.deepEqual(player.inventory.getValidItems().map(item => item.getMetaValue("charges")), [10, 30]);
+    assert.deepEqual(player.messages, ["Not enough space in bank."]);
+  }
+});
+
 test("bank quantity actions keep the selected copies' transfer key and stack metadata", () => {
   const player = createPlayer();
   player.setInterfaceId(Bank.MAIN_INTERFACE_ID);

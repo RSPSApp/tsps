@@ -453,15 +453,17 @@ export class Bank extends ItemContainer {
         }
         const slots = fromClickedSlot ? [slot] : inventory.getTransferSlots(slot);
         let moved = 0;
+        let refused = false;
         for (const index of slots) {
             if (moved >= amount) break;
             const item = inventory.getItems()[index];
             if (getPluginManager().emitCanBankItem(player, item) === false) continue;
             const before = item.getAmount();
-            inventory.switchItem(bank, item.clone(), false, index, false);
+            // A later copy can still fit if its metadata matches an existing stack.
+            inventory.switchItem(bank, item.clone(), false, index, false, !refused);
             const transferred = before - inventory.getItems()[index].getAmount();
-            if (transferred <= 0) break;
-            moved += transferred;
+            if (transferred > 0) moved += transferred;
+            else refused = true;
         }
     }
 

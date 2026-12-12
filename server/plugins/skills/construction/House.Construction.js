@@ -3,6 +3,7 @@
 const { api, World, Animation, ChatType, CountdownTask, EffectSpells, Flag, Location, Skill, ItemIdentifiers,
   ItemDefinition, PlayerRights, Task, TaskManager, DialogueChainBuilder, OptionDialogue } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
+const { actionExperience } = require("../SkillActions");
 const ConstructionCore = require("./Core.Construction");
 const Saws = require("../../items/Saws");
 const Hammers = require("../../items/Hammers");
@@ -1597,7 +1598,8 @@ function hammerNails(player, buildable, { building, rest, complete, lastNail = t
 function completeFurniture(player, house, target, buildable, materials) {
   if (target && isCreative(player)) return placeFurniture(player, house, target, buildable);
   useMaterials(player, buildable, materials);
-  player.getSkillManager().addExperiences(Skill.CONSTRUCTION, CarpenterOutfit.withBonus(player, buildable.experience));
+  player.getSkillManager().addExperiences(Skill.CONSTRUCTION,
+    actionExperience(api, player, "CONSTRUCTION", null, CarpenterOutfit.withBonus(player, buildable.experience)));
   // Wiki (Spirit tree (Construction), Spirit tree & fairy ring): a planted spirit tree gives Farming experience too.
   if (buildable.farmingExperience > 0) player.getSkillManager().addExperiences(Skill.FARMING, buildable.farmingExperience);
   // Wiki (Mithril armour (Construction), Rune case space): 25 experience in the piece's second skill too.

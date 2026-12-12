@@ -17,7 +17,7 @@ const VarrockArmour = require("./mining/VarrockArmour.Mining");
 const ProspectorOutfit = require("./mining/ProspectorOutfit.Mining");
 const AncientEssence = require("./mining/AncientEssence.Mining");
 const DenseRunestone = require("./mining/DenseRunestone.Mining");
-const { pauseForLevelUp, modalPause, actionInterval } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 // rsprox recordings: a mined-out rock becomes "rocks1"/"rocks2" (the digit of the rock's own gameval,
@@ -372,6 +372,7 @@ const ROCK_YIELDS = new WeakMap();
 // Saves belong to the standing rock and are cleared when it is exhausted. Tracking the
 // saves already used also bounds the effect if miners change gloves or share a rock.
 const ROCK_GLOVE_SAVES = new WeakMap();
+const ROCK_DEPLETION_SAVES = new WeakSet();
 const GLOVE_STANDARD_ROCKS = new Set([
   "Copper rocks", "Tin rocks", "Iron rocks", "Silver rocks", "Lead rocks", "Coal rocks", "Gold rocks",
 ]);
@@ -635,12 +636,21 @@ function nextStageId(rockObject, rock) {
 }
 
 /** Depletes the rock unless content keeps it standing ("mining:deplete-rock", a league relic's four ores a rock); true when it went. */
-function depleteRock(player, rockObject, rock, heldByGloves = false) {
+function depleteRock(player, rockObject, rock, heldByGloves = false, mayPreserve = false) {
   // Preserve existing finite-yield/staged behavior until its relic interaction is established.
   const gloveSaveAdditive = heldByGloves && !rock.yield && !rock.stages;
   const event = { player, object: rockObject, rock: rock.objectName, handled: heldByGloves, gloveSaveAdditive };
   pluginApi.emitCustomEvent("mining:deplete-rock", event);
   if (event.handled) return false;
+  if (mayPreserve && !ROCK_DEPLETION_SAVES.has(rockObject)) {
+    const request = { player, object: rockObject, oreId: rock.oreId, preserve: false };
+    pluginApi.emitCustomEvent("mining:rock-preservation", request);
+    if (request.preserve === true) {
+      ROCK_DEPLETION_SAVES.add(rockObject);
+      spam(player, "The rock remains intact.");
+      return false;
+    }
+  }
   // A staged rock grows back whole, from whichever stage it was mined out.
   const whole = rock.stages ? new GameObject(
     pluginApi.core.CacheDefinitions.getLocId(rock.stages[0]),
@@ -677,6 +687,7 @@ function exhaustRock(rockObject, rock, viewers, whole = rockObject) {
   ROCK_TIMERS.delete(rockObject);
   ROCK_YIELDS.delete(rockObject);
   ROCK_GLOVE_SAVES.delete(rockObject);
+  ROCK_DEPLETION_SAVES.delete(rockObject);
   const depleted = replaceRock(rockObject, depletedRockId(rockObject.getId(), rock));
   // `minerDepletionSound` (a sound id) is the miner's own sound as the rock goes (Weiss salt, rsprox recording 1634:
   // synth 2661 with the timer); `depletionSound` ({ id, delay, radius }) is an area sound for everyone near.
@@ -873,6 +884,7 @@ function giveGem(player, { itemId }) {
   player.sendMessage(gemMessage(itemId));
   // The find line is the only message. With no room in the inventory or an open gem bag, the gem is dropped.
   deliverOre(player, prepareOre(player, itemId, 1, 0));
+  pluginApi.emitCustomEvent("mining:gem-delivered", { player, itemId });
 }
 
 /**
@@ -1029,6 +1041,8 @@ class MiningTask extends Task {
       // coal goes to Miner Magnus): no ore, no count and no sound, only the line naming who took it.
       const handOver = { player, object: rockObject, itemId: oreId, amount, taker: null };
       pluginApi.emitCustomEvent("mining:hand-over", handOver);
+      const regularOre = !state.npcRock && !state.rock.outcomes && !state.rock.infinite
+        && !handOver.taker && CacheDefinitions.getItem(oreId)?.isTradable;
       let pendingOre = null;
       let kept = false;
       if (!handOver.taker) {
@@ -1051,7 +1065,9 @@ class MiningTask extends Task {
       // Only a charged crystal pickaxe mining spends a charge: one carried beside the pickaxe in use (a rune pickaxe
       // below the crystal's 50 Agility) is left alone.
       if (state.pickaxe?.id === ItemIds.CRYSTAL_PICKAXE) CrystalPickaxe.tryUseCharge(player);
-      player.getSkillManager().addExperiences(Skill.MINING, (outcome?.xp ?? state.rock.xp) * ProspectorOutfit.xpMultiplier(player));
+      const xp = (outcome?.xp ?? state.rock.xp) * ProspectorOutfit.xpMultiplier(player);
+      player.getSkillManager().addExperiences(Skill.MINING, regularOre
+        ? actionExperience(pluginApi, player, "MINING", oreId, xp) : xp);
       // OSRS gives a winning pet the last backpack slot before the resource.
       // Storage and XP retain their order; ordinary success consumers run after delivery.
       const petRoll = { player, skill: Skill.MINING, petBase: state.rock.petBase, handled: false };
@@ -1060,6 +1076,8 @@ class MiningTask extends Task {
       if (kept && !state.rock.outcomes) mineExtraOre(player, state.rock, outcome, extraOreId);
       const minedNpcRock = state.npcRock;
       pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location });
+      const regularYield = regularOre && kept && amount === 1 && oreId === state.rock.oreId;
+      if (regularYield && giveBonusItem(pluginApi, player, "MINING", oreId)) spam(player, "You mine an extra piece of ore.");
       if (minedNpcRock) {
         stopMining(this.activeSessions, player);
         pluginApi.emitCustomEvent("mining:npc-rock-mined", { player, npc: minedNpcRock.npc });
@@ -1090,7 +1108,8 @@ class MiningTask extends Task {
       // fresh Amethyst yield until the rock really depletes and respawns.
       if (!ROCK_GLOVE_SAVES.get(rockObject)?.baseExhausted && rockHolds(rockObject, state.rock)) continue;
       const heldByGloves = gloveHolds(player, rockObject, state.rock);
-      if (!depleteRock(player, rockObject, state.rock, heldByGloves)) continue;
+      const mayPreserve = regularYield && !state.rock.yield && !state.rock.stages && !state.rock.cascade;
+      if (!depleteRock(player, rockObject, state.rock, heldByGloves, mayPreserve)) continue;
       stopMining(this.activeSessions, player);
     }
   }

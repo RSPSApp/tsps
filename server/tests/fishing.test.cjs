@@ -671,6 +671,14 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
         contains: (id) => slots.some((item) => item?.getId() === id && item.getAmount() > 0),
         getAmount: (id) => slots.filter((item) => item?.getId() === id).reduce((sum, item) => sum + item.getAmount(), 0),
         getFreeSlots: () => slots.filter((item) => !item).length,
+        getAddableAmount(item) {
+          const id = item.getId();
+          const amount = item.getAmount();
+          const held = stackable(id) && slots.find((entry) => entry?.getId() === id);
+          const free = slots.filter((entry) => !entry).length;
+          if (held) return Math.min(amount, 0x7fffffff - held.getAmount());
+          return stackable(id) ? (free > 0 ? amount : 0) : Math.min(amount, free);
+        },
         isFull: () => slots.every(Boolean),
         full() {},
         refreshItems() {},
@@ -721,6 +729,35 @@ async function withRandom(value, body) {
     Math.random = random;
   }
 }
+
+test("Angler can gain a single bonus fish without duplicating a trophy or the catch event", async () => {
+  const { CLASS_ATTRIBUTE } = require("../plugins/accounts/classes/Catalog.CharacterClasses");
+  const hooks = new Map();
+  let catches = 0;
+  const { core, Fishing, fisher, amount } = await fishingLoop({ emitCustomEvent(name, request) {
+    hooks.get(name)?.(request);
+    if (name === "fishing:success") catches++;
+  } });
+  require("../plugins/accounts/classes/Skilling.CharacterClasses")({
+    core, onCustomEvent: (name, handler) => hooks.set(name, handler),
+  });
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  const { FISH, TOOLS, landCatch } = Fishing;
+  function angler() {
+    const player = fisher();
+    player.getAttribute = (key) => key === CLASS_ATTRIBUTE ? "angler" : undefined;
+    return player;
+  }
+  const ordinary = angler(), trophy = angler();
+  const landShark = (player) => landCatch(player, TOOLS.SHARK_HARPOON, {}, [FISH.SHARK], N.FISHING_SPOT_20);
+  await withRandom(0.02, () => landShark(ordinary));
+  assert.equal(amount(ordinary, I.RAW_SHARK), 2);
+  assert.equal(ordinary.xp, FISH.SHARK.experience * 1.1);
+  await withRandom(0.0001, () => landShark(trophy));
+  assert.equal(amount(trophy, I.BIG_SHARK), 1);
+  assert.equal(amount(trophy, I.RAW_SHARK), 0);
+  assert.equal(catches, 2);
+});
 
 test("fishing spots roll on the Wiki's tick lengths after the captured first roll", async () => {
   const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop();

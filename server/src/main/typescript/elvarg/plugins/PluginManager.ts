@@ -2795,6 +2795,7 @@ export class PluginManager {
       encodeClanSettingsDelta: require("../net/protocol/ClientProtocol").encodeClanSettingsDelta,
       encodeClanVar: require("../net/protocol/ClientProtocol").encodeClanVar,
       MOBILE_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").MOBILE_CLIENT_ATTRIBUTE,
+      NATIVE_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE,
       XPDROPS_ENABLED_ATTRIBUTE: require("../net/protocol/ClientProtocol").XPDROPS_ENABLED_ATTRIBUTE,
       encodeGameframeBootstrap: require("../net/protocol/ClientProtocol").encodeGameframeBootstrap,
       resolveGameframeRoot: require("../net/protocol/ClientProtocol").resolveGameframeRoot,
@@ -5158,10 +5159,10 @@ export class PluginManager {
     return null;
   }
 
-  public static decrementRangedAmmo(player: any, pos: any, amount: number, delayTicks = 0): boolean {
+  public static decrementRangedAmmo(player: any, pos: any, amount: number, delayTicks = 0, target?: any): boolean {
     for (const entry of PluginManager.rangedAmmoHandlers) {
       try {
-        if (entry.handler.decrementAmmo(player, pos, amount, delayTicks) === true) {
+        if (entry.handler.decrementAmmo(player, pos, amount, delayTicks, target) === true) {
           return true;
         }
       } catch (err) {

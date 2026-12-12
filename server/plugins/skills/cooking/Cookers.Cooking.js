@@ -8,7 +8,7 @@
  * offers Sinew (cooking.json `sinew`, recordings 89 and 1749). See docs/cooking.md.
  */
 const Common = require("./Common.Cooking");
-const { pauseForLevelUp, actionInterval } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, actionExperience, giveBonusItem } = require("../SkillActions");
 
 /** Ticks from the choice (or the arrival) to the first food, then to the second, then each after. */
 const FIRST_COOK_TICKS = 2;
@@ -277,9 +277,21 @@ function successChance(player, cookable, objectId, cooker, location) {
   return 1 - burnChance / 100;
 }
 
-/** The roll, as before: a roll at or above the burn chance cooks the food (a roll of 0 burns anything that can burn). */
+function isRegularFood(player, cookable) {
+  if (cookable.duringQuest || cookable.gnomeTutorial || cookable.alwaysBurns || cookedAmount(cookable) !== 1
+      || untrainedKarambwan(player, cookable)) return false;
+  const product = Common.core.CacheDefinitions.getItem(cookable.cooked);
+  return product?.isTradable && product.inventoryActions.includes("Eat");
+}
+
+/** A roll at or above the burn chance cooks the food. */
 function isSuccess(player, cookable, objectId, cooker, location, random = Math.random) {
-  return random() >= 1 - successChance(player, cookable, objectId, cooker, location);
+  const burnChance = 1 - successChance(player, cookable, objectId, cooker, location);
+  if (burnChance <= 0 || !isRegularFood(player, cookable)) return random() >= burnChance;
+  const request = { player, burnChance };
+  Common.api.emitCustomEvent("cooking:burn-chance", request);
+  const adjusted = Number.isFinite(request.burnChance) ? Math.max(0, Math.min(1, request.burnChance)) : burnChance;
+  return random() >= adjusted;
 }
 
 const activeSessions = new Map();
@@ -766,8 +778,15 @@ function cookOne(player, session) {
       objectId: session.objectId,
       objectLocation: session.location,
     });
-    Common.addXp(player, cookable.xp);
+    const regularFood = isRegularFood(player, cookable);
+    Common.addXp(player, regularFood ? actionExperience(Common.api, player, "COOKING", cookable.cooked, cookable.xp) : cookable.xp);
     Common.api.emitCustomEvent("skills:produced", { player, skill: Skill.COOKING, itemId: cookable.cooked, amount, xp: cookable.xp, kind: "cook" });
+    if (regularFood && !spilled) {
+      if (session.cooker === "fire" && !rawRestore.isPresetItem() && !rawRestore.isUntradeable() && !rawRestore.isUnbankable()) {
+        Common.api.emitCustomEvent("cooking:recover-ingredient", { player, item: rawRestore });
+      }
+      if (giveBonusItem(Common.api, player, "COOKING", cookable.cooked)) Common.spam(player, "You cook an extra portion.");
+    }
   } else if (cookable.failsWithoutBurning) {
     // Wiki (Drunk dragon): "sometimes no experience is gained" until 38 Cooking, but "you will always
     // receive a finished drunk dragon": the item, no XP, no burn line (none is recorded for it).

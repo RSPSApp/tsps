@@ -11,6 +11,8 @@ const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const Workbench = require("../plugins/skills/sailing/ShipwrightsWorkbench.Sailing");
+const { CLASS_ATTRIBUTE } = require("../plugins/accounts/classes/Catalog.CharacterClasses");
+const attachTrades = require("../plugins/accounts/classes/Trades.CharacterClasses");
 const { start, DATA, makeable, hasRoom, openMenu, TASK_ATTRIBUTE } = Workbench._test;
 
 const core = PluginManager.getCoreApi();
@@ -20,10 +22,13 @@ const tasks = [];
 const sack = new Map();
 /** What the Carpenter's outfit multiplies Construction experience by ("construction:outfit-multiplier"). */
 let outfit = 1;
+const customEvents = new Map();
 const api = {
   core,
+  onCustomEvent: (name, handler) => customEvents.set(name, handler),
   emitCustomEvent: (name, payload) => {
     events.push({ name, ...payload });
+    customEvents.get(name)?.(payload);
     if (name === "storage:amount") payload.amount += sack.get(payload.itemId) ?? 0;
     if (name === "construction:outfit-multiplier") payload.multiplier *= outfit;
     if (name === "storage:take") sack.set(payload.itemId, (sack.get(payload.itemId) ?? 0) - payload.amount);
@@ -35,6 +40,7 @@ const ANCHOR = { getDistance: () => 1 };
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  attachTrades(api);
   start(api);
 });
 
@@ -211,6 +217,27 @@ test("repair kits: the plank sack's planks after the inventory's; a set of two k
   assert.equal(player.getInventory().getAmount(id("nails_adamant")), 90);
   assert.equal(player.getInventory().getAmount(id("swamppaste")), 45);
   assert.deepEqual(player.xp, [255]);
+});
+
+test("Shipwright can keep one paste only when the full recipe is payable and the kits fit", (t) => {
+  t.mock.method(Math, "random", () => 0.05);
+  const paste = id("swamppaste");
+  const kit = id("boat_repair_kit_ironwood");
+  function craftKit(pasteAmount, full) {
+    tasks.length = 0;
+    const slots = { ...tools(), ...planks("plank_ironwood", 1), 3: { id: id("nails_rune"), amount: 10 },
+      4: { id: paste, amount: pasteAmount } };
+    if (full) Object.assign(slots, planks("woodplank", 23, 5));
+    const player = createPlayer(slots);
+    player.setAttribute(CLASS_ATTRIBUTE, "shipwright");
+    openMenu(player, "kits", ANCHOR);
+    player.menu().execute(kit, 1);
+    run(3);
+    return [player.getInventory().getAmount(paste), player.getInventory().getAmount(kit)];
+  }
+  assert.deepEqual(craftKit(5, false), [1, 3]);
+  assert.deepEqual(craftKit(5, true), [0, 3]);
+  assert.deepEqual(craftKit(4, false), [4, 0]);
 });
 
 test("ironwood kits need room for three from inventory planks", () => {

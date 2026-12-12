@@ -35,6 +35,8 @@ const BoatHp = require("../plugins/skills/sailing/seacombat/BoatHp.SeaCombat");
 const Creatures = require("../plugins/skills/sailing/seacombat/Creatures.SeaCombat");
 const Loot = require("../plugins/skills/sailing/seacombat/Loot.SeaCombat");
 const Repairs = require("../plugins/skills/sailing/seacombat/Repairs.SeaCombat");
+const { CLASS_ATTRIBUTE } = require("../plugins/accounts/classes/Catalog.CharacterClasses");
+const attachTrades = require("../plugins/accounts/classes/Trades.CharacterClasses");
 const DeckCombat = require("../plugins/skills/sailing/seacombat/DeckCombat.SeaCombat");
 const ShipCombat = require("../plugins/skills/sailing/ShipCombat.Sailing");
 const Bounty = require("../plugins/skills/sailing/porttasks/Bounty.PortTasks");
@@ -65,6 +67,7 @@ before(() => {
   require("../plugins/skills/sailing/StaticShipHooks.Sailing").register(api);
   require("../plugins/skills/sailing/PortTasks.Sailing").register(api);
   require("../plugins/npcs/NpcDrops.plugin").register(api);
+  attachTrades(api);
 });
 
 let nextIndex = 600;
@@ -610,6 +613,26 @@ test("a repair kit's Apply repairs the boat as captured; its hitpoints by tier",
     assert.deepEqual(Object.values(cargo.REPAIR_KITS), [5, 10, 20, 30, 40, 45, 50], "wooden to rosewood");
     assert.equal(cargo.repairKitUses({ ...owned, cargo: [{ id: 31964, amount: 2 }, { id: 31982, amount: 1 }] }), 60,
       "the side panel counts the hold's kits by what they repair (5 per repair kit, rsprox)");
+  } finally {
+    leave(player);
+  }
+});
+
+test("Shipwright restores extra boat health with a manual kit and respects the health cap", () => {
+  const player = captain();
+  const { owned } = aboardWithCannon(player, { type: "skiff", cannon: "adamant cannon" });
+  const { Item } = api.core;
+  const kit = api.core.ItemIdentifiers.REPAIR_KIT;
+  player.setAttribute(CLASS_ATTRIBUTE, "shipwright");
+  try {
+    owned.damage = 10;
+    player.inventory.add(new Item(kit, 2));
+    applyKit(player, kit);
+    assert.equal(owned.damage, 4);
+    tick(3);
+    applyKit(player, kit);
+    assert.equal(owned.damage, 0);
+    assert.equal(player.inventory.getAmount(kit), 0);
   } finally {
     leave(player);
   }

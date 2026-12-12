@@ -1,6 +1,6 @@
 /** Forester campfire tending and the existing log-lighting loop. Evidence: docs/firemaking.md. */
 let ChatType, Skill, Equipment, Animation, Task, Location, Item, GameObject, MapObjects, RegionManager, Sound, Sounds, ItemIds, ObjectIds;
-const { pauseForLevelUp, actionInterval } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, actionExperience } = require("../SkillActions");
 const Rest = require("./Rest.Firemaking");
 
 const SESSION_MODE = Object.freeze({
@@ -141,12 +141,12 @@ function rollFireLifetimeTicks() {
   return randomIntInclusive(FIRE_MIN_LIFETIME_TICKS, FIRE_MAX_LIFETIME_TICKS);
 }
 
-function createCampfireTicks(log) {
-  return Math.min(CAMPFIRE_MAX_LIFETIME_TICKS, log.campfireDurationTicks);
+function createCampfireTicks(log, extraTicks) {
+  return Math.min(CAMPFIRE_MAX_LIFETIME_TICKS, log.campfireDurationTicks + extraTicks);
 }
 
-function extendCampfireTicks(remainingTicks, log) {
-  return Math.min(CAMPFIRE_MAX_LIFETIME_TICKS, remainingTicks + log.campfireBurnTicks);
+function extendCampfireTicks(remainingTicks, log, extraTicks) {
+  return Math.min(CAMPFIRE_MAX_LIFETIME_TICKS, remainingTicks + log.campfireBurnTicks + extraTicks);
 }
 
 function campfireCheckMessage(remainingTicks) {
@@ -160,7 +160,8 @@ function campfireCheckMessage(remainingTicks) {
 
 function grantFiremakingLogXp(player, log, bow = false) {
   const xp = log.xpReward * firemakingXpMultiplier(player);
-  player.getSkillManager().addExperiences(Skill.FIREMAKING, xp);
+  player.getSkillManager().addExperiences(Skill.FIREMAKING, log.itemId === ItemIds.KINDLING_2
+    ? xp : actionExperience(pluginApi, player, "FIREMAKING", log.itemId, xp));
   pluginApi.emitCustomEvent("firemaking:success", { player, skill: Skill.FIREMAKING, itemId: log.itemId, bow: bow === true });
 }
 
@@ -193,13 +194,16 @@ function stopFiremaking(activeSessions, player, resetAnimation = true) {
   }
 }
 
-function createFireState(object, ownerPlayer) {
+function createFireState(object, ownerPlayer, log) {
+  const ticks = rollFireLifetimeTicks();
+  const duration = { player: ownerPlayer, ticks };
+  if (log && log.itemId !== ItemIds.KINDLING_2) pluginApi.emitCustomEvent("firemaking:fire-duration", duration);
   return {
     object,
     location: object.getLocation(),
     privateArea: object.getPrivateArea(),
     ownerPlayer,
-    remainingTicks: rollFireLifetimeTicks(),
+    remainingTicks: Number.isSafeInteger(duration.ticks) && duration.ticks > 0 ? duration.ticks : ticks,
     campfire: false,
     baseObject: null,
   };
@@ -320,16 +324,16 @@ function stepAwayFromFire(player) {
   }
 }
 
-function spawnFire(player, location, fireId = FIRE_OBJECT_ID) {
+function spawnFire(player, location, log) {
   const fire = new GameObject(
-    fireId,
+    log.fireId ?? FIRE_OBJECT_ID,
     location.clone(),
     FIRE_OBJECT_TYPE,
     FIRE_OBJECT_FACE,
     player.getPrivateArea()
   );
   ObjectManager.register(fire, true);
-  activeFires.set(fire, createFireState(fire, player));
+  activeFires.set(fire, createFireState(fire, player, log));
   // Live turns the player back to the fire a tick after they step off it (face_angle 1536 after a step west).
   player.setPositionToFace(location);
   return fire;
@@ -523,7 +527,7 @@ function completeInventoryOrGroundFire(player, state) {
     logs += extra;
   }
 
-  spawnFire(player, state.location, state.log.fireId);
+  spawnFire(player, state.location, state.log);
   for (let burnt = 0; burnt < logs; burnt++) grantFiremakingLogXp(player, state.log, state.bow === true);
   Sounds.sendSound(player, Sound.FIRE_SUCCESSFUL);
   spam(player, "The fire catches and the logs begin to burn.");
@@ -542,6 +546,9 @@ function convertFireToCampfire(fireObject, state) {
 }
 
 function extendCampfire(player, session, log) {
+  const bonus = { player, itemId: log.itemId, extraTicks: 0 };
+  if (log.itemId !== ItemIds.KINDLING_2) pluginApi.emitCustomEvent("firemaking:campfire-duration", bonus);
+  const extraTicks = Number.isSafeInteger(bonus.extraTicks) && bonus.extraTicks > 0 ? bonus.extraTicks : 0;
   let state = session.fireState;
   if (state) state.ownerPlayer = player;
   if (state && state.object === session.object) {
@@ -549,10 +556,10 @@ function extendCampfire(player, session, log) {
       state = convertFireToCampfire(session.object, state);
       session.fireState = state;
       session.object = state.object;
-      state.remainingTicks = createCampfireTicks(log);
+      state.remainingTicks = createCampfireTicks(log, extraTicks);
       return;
     }
-    state.remainingTicks = extendCampfireTicks(state.remainingTicks, log);
+    state.remainingTicks = extendCampfireTicks(state.remainingTicks, log, extraTicks);
     return;
   }
 
@@ -565,7 +572,7 @@ function extendCampfire(player, session, log) {
   state = createFireState(campfire, player);
   state.campfire = true;
   state.baseObject = baseObject;
-  state.remainingTicks = createCampfireTicks(log);
+  state.remainingTicks = createCampfireTicks(log, extraTicks);
   activeFires.set(campfire, state);
   session.fireState = state;
   session.object = campfire;

@@ -389,6 +389,15 @@ function eatMessage(food, bite, itemId) {
   return food.message ?? `You eat the ${itemName(itemId).toLowerCase()}.`;
 }
 
+/** Ordinary food gives a fixed heal without secondary effects or special consumption rules. */
+function ordinaryFood(food, item, itemId) {
+  return Number.isInteger(food.heal) && food.heal > 0 && (food.option ?? EAT_OPTION) === EAT_OPTION
+    && !food.combo && !food.special && !food.overheal && !food.then && !food.outcomes && !food.area && !food.keeps
+    && !food.boost && !food.drain && !food.restore && !food.runEnergy && !food.stamina
+    && !food.curePoison && !food.cureVenom && !food.poisonImmunity && !food.poisonDose && !food.venomDamage
+    && !item.isPresetItem?.() && !isBlightedItem(core, itemId);
+}
+
 function eat(event) {
   const { player, itemId, slot, clickType } = event;
   const found = foodBite(itemId);
@@ -400,7 +409,9 @@ function eat(event) {
     return;
   }
   const inventory = player.getInventory();
-  if (slot < 0 || slot >= inventory.capacity() || inventory.getItems()[slot]?.getId?.() !== itemId) return;
+  if (slot < 0 || slot >= inventory.capacity()) return;
+  const item = inventory.getItems()[slot];
+  if (item?.getId?.() !== itemId) return;
   if (!mayEat(player, itemId, food)) return;
 
   startTimers(player, food, bite);
@@ -414,7 +425,8 @@ function eat(event) {
   player.performAnimation(new core.Animation(EAT_ANIMATION));
 
   const message = eatMessage(food, bite, itemId);
-  const meta = inventory.getItems()[slot]?.getMeta();
+  const meta = item.getMeta();
+  const ordinary = ordinaryFood(food, item, itemId);
   // `keeps`: a food that is not used up (the corrupted shark).
   if (!food.keeps) inventory.deleteAtSlot(slot, 1, false);
   const next = leftover(food, bite);
@@ -425,7 +437,7 @@ function eat(event) {
   inventory.refreshItems();
 
   const hitpointsBefore = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
-  const foodEvent = { player, itemId, hitpointsBefore, meta };
+  const foodEvent = { player, itemId, hitpointsBefore, meta, ordinary };
   // "food:eating": the bite is going ahead (every refusal is behind it); its effects follow, then "food:eaten".
   pluginApi.emitCustomEvent("food:eating", { player, itemId });
   const after = applyFood(player, food, Math.random, foodEvent);

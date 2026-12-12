@@ -11,6 +11,7 @@ const { ChatType } = require("../dist/net/protocol/ClientProtocol");
 const Smithing = require("../plugins/skills/Smithing.plugin");
 const Anvil = require("../plugins/skills/smithing/Anvil.Smithing");
 const Superheat = require("../plugins/skills/smithing/Superheat.Smithing");
+const { CLASS_ATTRIBUTE } = require("../plugins/accounts/classes/Catalog.CharacterClasses");
 
 const buttons = new Map(), objects = new Map(), itemActions = new Map(), events = new Map(), tasks = [], players = [];
 const successEvents = [];
@@ -45,6 +46,10 @@ before(async () => {
   ({ CacheDefinitions } = require("../dist/game/cache/CacheDefinitions"));
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   registerSmithing();
+  require("../plugins/accounts/classes/Skilling.CharacterClasses")({
+    core: PluginManager.getCoreApi(),
+    onCustomEvent: (name, handler) => events.set(name, [...(events.get(name) ?? []), handler]),
+  });
   for (const startup of startups) startup();
 });
 afterEach(() => { for (const player of players.splice(0)) disconnect({ player }); });
@@ -337,6 +342,38 @@ function furnaceWith(entries) {
   for (const [id, amount] of entries) player.items.set(id, amount);
   return player;
 }
+
+test("Smith can rescue a failed iron smelt and earns XP for one bar", (t) => {
+  const rolls = [0.9, 0.19];
+  t.mock.method(Math, "random", () => rolls.shift() ?? 0.99);
+  const player = furnaceWith([[I.IRON_ORE, 1]]);
+  player.setAttribute(CLASS_ATTRIBUTE, "smith");
+  objects.get("Furnace").Smelt({ player });
+  lastMenu(player).execute(I.IRON_BAR, 1);
+  ticks(6);
+  assert.equal(player.items.get(I.IRON_ORE), 0);
+  assert.equal(player.items.get(I.IRON_BAR), 1);
+  assert.ok(Math.abs(player.xp - 14) < 1e-8);
+});
+
+test("Smith saves one coal only on a fully supplied smelt without a catalyst", (t) => {
+  t.mock.method(Math, "random", () => 0.05);
+  for (const { coal, catalysts, remaining, bars } of [
+    { coal: 2, catalysts: 0, remaining: 1, bars: 1 },
+    { coal: 1, catalysts: 0, remaining: 1, bars: 0 },
+    { coal: 2, catalysts: 1, remaining: 1, bars: 1 },
+  ]) {
+    const player = furnaceWith([[I.IRON_ORE, 1], [I.COAL, coal], [I.SMITHING_CATALYST, catalysts]]);
+    player.setAttribute(CLASS_ATTRIBUTE, "smith");
+    objects.get("Furnace").Smelt({ player });
+    lastMenu(player).execute(I.STEEL_BAR, 1);
+    ticks(6);
+    assert.equal(player.items.get(I.COAL), remaining);
+    assert.equal(player.items.get(I.STEEL_BAR) ?? 0, bars);
+    assert.equal(player.items.get(I.SMITHING_CATALYST) ?? 0, 0);
+    assert.equal(player.items.get(I.IRON_ORE), 1 - bars);
+  }
+});
 const furnace = { getDefinition: () => ({ getName: () => "Furnace" }) };
 
 test("Smelt lists every bar, and smelts on the captured timing", () => {

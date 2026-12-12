@@ -1,3 +1,4 @@
+const { actionExperience } = require("./SkillActions");
 const ObstacleRunner = require("./agility/ObstacleRunner.Agility");
 const { COURSES } = require("./agility/courses/Courses.Agility");
 const Pyramid = require("./agility/courses/AgilityPyramid.Agility");
@@ -265,10 +266,10 @@ function lapClock() {
 }
 
 /** Agility XP; on a course, the helper is told what was actually gained (in tenths, after rates). */
-function addAgilityXp(player, xp, course = null) {
+function addAgilityXp(player, xp, course = null, successful = true) {
   const skills = player.getSkillManager();
   const before = skills.getExperience(core.Skill.AGILITY);
-  skills.addExperiences(core.Skill.AGILITY, xp);
+  skills.addExperiences(core.Skill.AGILITY, course && successful ? actionExperience(pluginApi, player, "AGILITY", null, xp) : xp);
   const gained = Math.round((skills.getExperience(core.Skill.AGILITY) - before) * 10);
   if (course?.helper != null && gained > 0) {
     player.getPacketSender().sendClientScript(ADD_XP_SCRIPT, gained);
@@ -611,7 +612,7 @@ function finishObstacle(player, obstacle, success, completed, fail = obstacle.fa
   const reward = success ? diaryXp ?? obstacle.xp : fail?.xp;
   const xp = typeof reward === "function" ? reward(player) : reward;
   if (xp > 0) {
-    addAgilityXp(player, xp, obstacle.course);
+    addAgilityXp(player, xp, obstacle.course, success);
   }
   const endMessage = success ? obstacle.end : fail?.end;
   if (endMessage) {
@@ -623,10 +624,17 @@ function finishObstacle(player, obstacle, success, completed, fail = obstacle.fa
   // Rooftop obstacles restore 1.5% energy each (rsprox 339 and 3154, main game: 150 of 10,000 on
   // every XP tick); shortcuts and other courses do not. Energy is kept in whole percent, so the
   // half carries over to the next obstacle.
+  let energy = 0;
   if (obstacle.course?.name.includes("Rooftop")) {
     const restored = (player.getAttribute(ROOFTOP_ENERGY_CARRY_ATTRIBUTE) ?? 0) + ROOFTOP_ENERGY_RESTORE;
-    player.setAttribute(ROOFTOP_ENERGY_CARRY_ATTRIBUTE, restored - Math.floor(restored));
-    player.setRunEnergy(player.getRunEnergy() + Math.floor(restored));
+    energy = Math.floor(restored);
+    player.setAttribute(ROOFTOP_ENERGY_CARRY_ATTRIBUTE, restored - energy);
+  }
+  const completion = { player, course: obstacle.course?.key, energyUnits: 0 };
+  if (completion.course && xp > 0) pluginApi.emitCustomEvent("agility:course-obstacle-completed", completion);
+  if (Number.isSafeInteger(completion.energyUnits) && completion.energyUnits > 0) energy += completion.energyUnits / 100;
+  if (energy > 0) {
+    player.setRunEnergy(Math.min(100, player.getRunEnergy() + energy));
     player.getPacketSender().sendRunEnergy();
   }
   obstacle.onSuccess?.(player);
@@ -745,7 +753,7 @@ function attemptObstacle(player, context, entry) {
   // Content may make the roll succeed ("agility:roll", a league relic); a forced failure stays one.
   // `canFail` (a scripted shortcut's) says whether this way across can fail at all (Brimhaven's lava stones: only southwards).
   const safe = !forced && obstacle.canFail?.(context) === false;
-  const roll = { player, objectId, success: !forced && (safe || rollSuccess(player, obstacle, level)) };
+  const roll = { player, objectId, course: obstacle.course?.key, success: !forced && (safe || rollSuccess(player, obstacle, level)) };
   if (!forced) pluginApi.emitCustomEvent("agility:roll", roll);
   const success = roll.success;
   const resolved = resolve(success ? obstacle.steps : fail.steps, context);

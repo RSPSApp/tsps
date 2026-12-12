@@ -11,6 +11,7 @@ const Herblore = require("../plugins/skills/Herblore.plugin");
 const Zahur = require("../plugins/npcs/Zahur.plugin");
 const Potions = require("../plugins/items/Potions.plugin");
 const AmuletOfChemistry = require("../plugins/items/AmuletOfChemistry.plugin");
+const { CLASS_ATTRIBUTE } = require("../plugins/accounts/classes/Catalog.CharacterClasses");
 
 let core;
 const hooks = { firstAction: [], itemOnItem: [], itemActions: new Map(), customEvents: new Map() };
@@ -49,6 +50,8 @@ before(async () => {
   Potions.register(api);
   AmuletOfChemistry.register(api);
   AmuletOfChemistry._test.initialize(api);
+  require("../plugins/accounts/classes/Skilling.CharacterClasses")(api);
+  require("../plugins/accounts/classes/Trades.CharacterClasses")(api);
 });
 
 beforeEach(() => {
@@ -909,6 +912,34 @@ test("a worn amulet of chemistry sometimes gives a potion one dose more and spen
     use(bare, "snape_grass", "ranarrvial");
     assert.equal(bare.inv.count("3doseprayerrestore"), 1, "only a worn amulet works");
   });
+});
+
+test("Field Medic adds a restorative dose only if chemistry did not already add one", (t) => {
+  const random = t.mock.method(Math, "random", () => 0.055);
+  const mix = () => {
+    const who = player([["marrentillvial"], ["unicorn_horn_dust"]], 99, {
+      attributes: { [CLASS_ATTRIBUTE]: "field-medic" }, amulet: "amulet_of_chemistry",
+    });
+    use(who, "unicorn_horn_dust", "marrentillvial");
+    assert.equal(who.inv.count("4doseantipoison"), 1);
+    assert.equal(who.inv.count("3doseantipoison"), 0);
+    assert.equal(who.inv.count("unicorn_horn_dust"), 0);
+    assert.equal(who.sent.xp, 37.5 * 1.10);
+    return who;
+  };
+  assert.equal(mix().getAttribute(CHARGES), undefined);
+  random.mock.mockImplementation(() => 0);
+  assert.equal(mix().getAttribute(CHARGES), 4);
+});
+
+test("Herbalist can retain a secondary when finishing a basic potion", (t) => {
+  t.mock.method(Math, "random", () => 0.05);
+  const who = player([["ranarrvial"], ["snape_grass"]], 38, { attributes: { [CLASS_ATTRIBUTE]: "herbalist" } });
+  use(who, "snape_grass", "ranarrvial");
+  assert.equal(who.inv.count("ranarrvial"), 0);
+  assert.equal(who.inv.count("snape_grass"), 1);
+  assert.equal(who.inv.count("3doseprayerrestore"), 1);
+  assert.ok(Math.abs(who.sent.xp - 98) < 1e-8);
 });
 
 test("the amulet leaves unfinished potions and 4-dose potions alone, and extends variable-dose upgrades", () => {

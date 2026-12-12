@@ -3677,6 +3677,67 @@ test("Deploy reels salvage in from a raised wreck nearby, and nothing without on
   }
 });
 
+test("Navigator recovers a missed manual salvage once, within the backpack's capacity", (t) => {
+  clearTasks();
+  withRandom(0, () => shipwrecks.start());
+  const wreck = shipwrecks.all().find((candidate) => candidate.type === "small" && candidate.raised);
+  const { salvage } = shipwrecks.wreckType(wreck.type);
+  const { CLASS_ATTRIBUTE } = require("../plugins/accounts/classes/Catalog.CharacterClasses");
+  const listeners = new Map();
+  require("../plugins/accounts/classes/Skilling.CharacterClasses")({
+    onCustomEvent: (name, handler) => listeners.set(name, handler),
+  });
+  const misses = [];
+  const salvaging = registerPlugin("Salvaging.Sailing", { emitCustomEvent(name, event) {
+    listeners.get(name)?.(event);
+    if (name === "sailing:salvage-miss") misses.push(event.recovered);
+  } });
+  const hook = { id: 60490, x: 3, y: 4, level: 1, shape: 10, rotation: 1 };
+  const boat = BoatManager.spawn(1, { ...RAFT, locs: [hook] },
+    { fineX: wreck.x * 128 + 64, fineY: wreck.y * 128 + 64 - 3 * 128, level: 0, angle: NORTH });
+  const { player, xp } = salvager(boat);
+  t.after(() => {
+    salvaging.logout({ player });
+    BoatManager.dispose(boat);
+    clearTasks();
+  });
+  player.getAttribute = (key) => key === CLASS_ATTRIBUTE ? "navigator" : undefined;
+  const inventory = player.getInventory();
+  for (let slot = 0; slot < 27; slot++) inventory.addItem(new Item(1351, 1));
+  function deploy() {
+    const event = { player, clickType: 1, handled: false,
+      location: { x: boat.deckBaseX + hook.x, y: boat.deckBaseY + hook.y, z: 0 },
+      definition: { getName: () => "Bronze salvaging hook", getInteractions: () => ["Deploy"] } };
+    for (const handler of salvaging.objectHandlers) handler(event);
+    assert.equal(event.handled, true);
+  }
+  const rolls = [0.99, 0.10, 0.99, 0, 0.99, 0];
+  t.mock.method(Math, "random", () => rolls.shift() ?? 0.99);
+  const tick = (count) => { for (let n = 0; n < count; n++) TaskManager.process(); };
+  deploy();
+  tick(3);
+  assert.deepEqual(misses, [false]);
+  assert.deepEqual(xp, []);
+  assert.equal(inventory.getAmount(salvage), 0);
+  tick(4);
+  assert.deepEqual(misses, [false, true]);
+  assert.equal(inventory.getAmount(salvage), 1);
+  assert.equal(inventory.getFreeSlots(), 0);
+  assert.equal(xp.length, 1);
+  assert.equal(xp[0][0], "Sailing");
+  assert.ok(Math.abs(xp[0][1] - 11.2) < 1e-9);
+  tick(3);
+
+  inventory.delete(salvage, 1);
+  deploy();
+  inventory.addItem(new Item(1351, 1));
+  tick(3);
+  assert.deepEqual(misses, [false, true, true]);
+  assert.equal(inventory.getAmount(salvage), 0, "full by the roll leaves the haul in the wreck");
+  assert.equal(xp.length, 1, "recovery alone grants no experience");
+});
+
+
 test("salvaging stops the tick after the inventory fills, and the hook winds in when salvaging stops", () => {
   clearTasks();
   withRandom(0, () => shipwrecks.start());
@@ -4425,16 +4486,23 @@ test("the sail cloth shows Set or Un-set as the sails are set, re-sent before th
 test("gusts and trimming follow live's timing (rsprox): a gust, Trim, the boost and the lull", () => {
   clearTasks();
   const { World } = require("../dist/game/World");
+  const { PluginManager } = require("../dist/plugins/PluginManager");
   const { BoatMoveMode } = require("../dist/game/content/sailing/Boat");
   const trim = require("../plugins/skills/sailing/Trim.Helm");
+  const { runs } = require("../plugins/skills/sailing/barracudatrials/Common.BarracudaTrials");
+  const attachSkilling = require("../plugins/accounts/classes/Skilling.CharacterClasses");
+  const { CLASS_ATTRIBUTE } = require("../plugins/accounts/classes/Catalog.CharacterClasses");
   const { boatType } = require("../plugins/skills/sailing/SailingContent.Sailing");
   const skiff = boatType("skiff");
   const cloth = skiff.locs.find((loc) => loc.sailCloth);
   const spec = { ...skiff, locs: [{ ...cloth, opFlags: 0b10000 }], stats: { baseSpeed: 320, speedCap: 384, speedBoostDuration: 24 } };
-  const boat = BoatManager.spawn(1, spec, AT_SEA);
+  const boat = BoatManager.spawn(7, spec, AT_SEA);
+  attachSkilling(PluginManager.createApi("NavigatorTrimTest"));
   const log = [];
+  let classId;
   const player = {
     getIndex: () => 7,
+    getAttribute: (key) => key === CLASS_ATTRIBUTE ? classId : undefined,
     getArea: () => null,
     getLocalPlayers: () => [],
     sendMessage: (text) => log.push(`message ${text}`),
@@ -4502,7 +4570,26 @@ test("gusts and trimming follow live's timing (rsprox): a gust, Trim, the boost 
     boat.moveMode = BoatMoveMode.Half;
     tick();
     assert.ok(take().includes("message You feel a gust of wind."), "the timer ran on: the gust comes as the sails go up");
+
+    classId = "navigator";
+    assert.ok(trim.trimSails(player, boat));
+    tick(27);
+    assert.equal(boat.boostSpeed, 64, "the normal 24-tick boost lasts four more ticks");
+    tick();
+    assert.equal(boat.boostSpeed, undefined);
+
+    tick(trim.GUST_DELAY_AFTER_TRIM - 28);
+    assert.ok(trim.trimSails(player, boat));
+    tick(25);
+    trim.clearTrimExtension(boat);
+    assert.equal(boat.boostSpeed, undefined, "an extension cannot carry into a timed trial");
+    tick(trim.GUST_DELAY_AFTER_TRIM - 25);
+    runs.set(player, {});
+    assert.ok(trim.trimSails(player, boat));
+    tick(24);
+    assert.equal(boat.boostSpeed, undefined, "a trim inside a trial uses the base duration");
   } finally {
+    runs.delete(player);
     World.getPlayers = getPlayers;
     BoatManager.dispose(boat);
     clearTasks();

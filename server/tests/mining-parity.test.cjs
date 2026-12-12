@@ -204,6 +204,7 @@ function createPlayer({ pickaxe = ItemIds.RUNE_PICKAXE, level = 99, full = false
       adds: (id, amount) => added.push([id, amount]),
       getAddableAmount: (item) => item.getAmount(),
       add: (item) => added.push([item.getId(), item.getAmount()]),
+      addItem: (item) => added.push([item.getId(), item.getAmount()]),
       getItems: () => [],
     }),
     getEquipment: () => {
@@ -368,6 +369,30 @@ test("the first rock variant is mined out as rocks1", () => {
   } finally {
     restore();
     Math.random = originalRandom;
+  }
+});
+
+test("Miner keeps an iron rock intact at most once and duplicates no experience", (t) => {
+  const { CLASS_ATTRIBUTE } = require("../plugins/accounts/classes/Catalog.CharacterClasses");
+  const hooks = new Map();
+  require("../plugins/accounts/classes/Skilling.CharacterClasses")({
+    core, onCustomEvent: (name, handler) => hooks.set(name, handler),
+  });
+  const h = harness({ emit: (name, event) => hooks.get(name)?.(event) });
+  const player = createPlayer();
+  player.setAttribute(CLASS_ATTRIBUTE, "miner");
+  t.mock.method(Math, "random", () => 0);
+  const { restore } = mineRock(h, player, "Iron rocks", loc("ironrock2"));
+  try {
+    h.tick(2);
+    assert.deepEqual(player.added, [[ItemIds.IRON_ORE, 1], [ItemIds.IRON_ORE, 1]]);
+    assert.equal(h.registered.length, 0);
+    assert.deepEqual(player.xp, [[core.Skill.MINING, 35 * 1.10]]);
+    h.tick(3);
+    assert.equal(h.registered.length, 1);
+    assert.equal(player.xp.length, 2);
+  } finally {
+    restore();
   }
 });
 

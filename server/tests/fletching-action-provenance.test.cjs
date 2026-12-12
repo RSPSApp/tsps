@@ -10,10 +10,12 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const Fletching = require("../plugins/skills/Fletching.plugin");
+const { CLASS_ATTRIBUTE } = require("../plugins/accounts/classes/Catalog.CharacterClasses");
 const core = PluginManager.getCoreApi();
 const tasks = [];
 const made = [];
 const produced = [];
+const classHooks = new Map();
 let shared;
 let taskManager = { submit: (task) => tasks.push(task) };
 
@@ -23,12 +25,16 @@ const api = new Proxy({
   emitCustomEvent(name, event) {
     if (name === "fletching:made") made.push(event);
     if (name === "skills:produced") produced.push(event);
+    classHooks.get(name)?.(event);
   },
 }, { get: (target, key) => target[key] ?? (() => {}) });
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   Fletching.register(api);
+  require("../plugins/accounts/classes/Gathering.CharacterClasses")({
+    core, onCustomEvent: (name, handler) => classHooks.set(name, handler),
+  });
   shared = require("../plugins/skills/fletching/Shared.Fletching");
 });
 
@@ -141,6 +147,23 @@ function liveFletchingPlayer(index) {
   }));
   return player;
 }
+
+test("Bowyer saves the bow string and reports only the item consumed", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const player = liveFletchingPlayer(61003);
+  player.setAttribute(CLASS_ATTRIBUTE, "bowyer");
+  const inventory = player.getInventory();
+  inventory.setItems(Array.from({ length: 28 }, (_, slot) => new core.Item(
+    slot === 0 ? I.OAK_SHORTBOW_U_ : slot === 1 ? I.BOW_STRING : I.BRONZE_BAR, 1,
+  )));
+
+  assert.equal(shared.handlePair(player, I.OAK_SHORTBOW_U_, I.BOW_STRING), true);
+  tasks.at(-1).execute();
+  assert.equal(inventory.getAmount(I.OAK_SHORTBOW), 1);
+  assert.equal(inventory.getAmount(I.OAK_SHORTBOW_U_), 0);
+  assert.equal(inventory.getAmount(I.BOW_STRING), 1);
+  assert.deepEqual(made.find((event) => event.player === player).inputs, [{ itemId: I.OAK_SHORTBOW_U_, amount: 1 }]);
+});
 
 test("the real scheduler uses production location after teleport and cancels queued walking", () => {
   const oldTaskManager = taskManager;

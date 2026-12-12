@@ -7,6 +7,7 @@
 //   1 ocean, 2 bonus group, 3 the Miscellaneous groups' "ocean"), ocean, required_level, xp_level,
 //   has_charting_rapids. Per spot, data/charting.json adds what the cache leaves out.
 const DATA = require("../data/charting.json");
+const { actionExperience } = require("../../SkillActions");
 
 const CORE_TABLE = 154;
 const SEA_TABLE = 201;
@@ -249,7 +250,7 @@ function complete(player, spot, { lines = spot.flavour ?? [], xp = xpFor(spot) }
   const before = chartedSet(player);
   if (before.has(spot.uid)) {
     for (const line of lines) player.sendMessage(line);
-    if (spot.repeatXp) addXp(player, xp);
+    if (spot.repeatXp) addXp(player, actionExperience(pluginApi, player, "SAILING", null, xp));
     return false;
   }
   updateProgress(player, (saved) => { saved.charted = [...saved.charted, spot.uid].sort((a, b) => a - b); });
@@ -312,7 +313,7 @@ function complete(player, spot, { lines = spot.flavour ?? [], xp = xpFor(spot) }
     }
   }
   sender.sendSoundEffect(SOUND_CHARTED, 1, 0);
-  addXp(player, xp + bonus);
+  addXp(player, actionExperience(pluginApi, player, "SAILING", null, xp) + bonus);
   pluginApi.emitCustomEvent("charting:complete", { player, spot: spot.key, uid: spot.uid, type: spot.type });
   return true;
 }

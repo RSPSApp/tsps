@@ -65,4 +65,23 @@ function delaySkilling(emitter, player, ticks) {
   emitter?.emitCustomEvent("skills:delay", { player, ticks });
 }
 
-module.exports = { pauseForLevelUp, modalPause, actionInterval, delaySkilling };
+/** Experience for a completed action, before the skill manager applies world rates. */
+function actionExperience(api, player, skill, itemId, xp) {
+  const request = { player, skill, itemId, multiplier: 1 };
+  api?.emitCustomEvent?.("skills:action-experience", request);
+  return Number.isFinite(request.multiplier) && request.multiplier >= 0 ? xp * request.multiplier : xp;
+}
+
+/** Rolls for one extra backpack item after the normal output has been awarded. */
+function giveBonusItem(api, player, skill, itemId) {
+  const request = { player, skill, itemId, chance: 0 };
+  api?.emitCustomEvent?.("skills:bonus-item", request);
+  if (!Number.isFinite(request.chance) || request.chance <= 0) return false;
+  const inventory = player.getInventory();
+  const item = new api.core.Item(itemId, 1);
+  if (inventory.getAddableAmount(item) < 1 || Math.random() >= request.chance) return false;
+  inventory.addItem(item);
+  return true;
+}
+
+module.exports = { pauseForLevelUp, modalPause, actionInterval, delaySkilling, actionExperience, giveBonusItem };

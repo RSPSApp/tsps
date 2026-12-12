@@ -415,6 +415,7 @@ export class PendingHit {
         // Utility-only specials (e.g. stat boosts that resolve outside the hit
         // pipeline) declare skipAttack and produce no hitsplat.
         const traits = fixedDamage === undefined && !this.ordinary ? CombatSpecial.activeTraitsFor(this.attacker) : null;
+        const standard = fixedDamage === undefined && !this.attacker.isSpecialActivated?.();
         // Keep the special identity paired with these traits before prepare hooks can change the attacker.
         const specialId = traits ? this.attacker.getAsPlayer().getCombatSpecial()?.getId() : undefined;
         if (traits?.skipAttack === true) {
@@ -458,7 +459,7 @@ export class PendingHit {
             // Final per-splat roll adjustments precede HP/budget caps and swing-time XP.
             // `hits` is still being built: consumers edit `damage`, not getHits().
             PluginManager.emitCustomEvent("combat:hit-finalize", {
-                attacker: this.attacker, target: this.target, hit: this, damage,
+                attacker: this.attacker, target: this.target, hit: this, damage, standard,
             });
             damage.capTo(remaining);
             remaining -= damage.getDamage();

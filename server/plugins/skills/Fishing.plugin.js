@@ -17,7 +17,7 @@ const SpiritFlakes = require("./fishing/SpiritFlakes.Fishing");
 const KarambwanVessel = require("./fishing/Karambwan.Fishing");
 const ClueBottles = require("./fishing/ClueBottles.Fishing");
 const Relocation = require("./fishing/Relocation.Fishing");
-const { pauseForLevelUp, modalPause } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, actionExperience, giveBonusItem } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 // Ticks per resource roll (Wiki: Game tick/Action lengths): rods 5, net, cage and harpoon
@@ -724,7 +724,15 @@ function storedAmount(player, itemId) {
   return request.amount;
 }
 
-function useBait(player, bait) {
+function useBait(player, bait, regularCatch) {
+  if (regularCatch && (bait === ItemIds.FISHING_BAIT || bait === ItemIds.FEATHER)) {
+    const request = { player, itemId: bait, consume: true };
+    pluginApi.emitCustomEvent("fishing:bait-consumption", request);
+    if (request.consume === false) {
+      spam(player, "You save some bait.");
+      return;
+    }
+  }
   if (player.getInventory().contains(bait)) {
     player.getInventory().deleteNumber(bait, 1);
     return;
@@ -744,9 +752,13 @@ function storageRoom(player, itemId) {
 function giveCatch(player, itemId, amount, xp = 0, tool = null) {
   const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool };
   pluginApi?.emitCustomEvent("storage:gather", request);
-  if (amount > request.stored) {
-    player.getInventory().addItem(new Item(itemId, amount - request.stored));
-  }
+  const stored = Math.max(0, Math.min(amount, request.stored));
+  if (amount === stored) return stored;
+  const inventory = player.getInventory();
+  const item = new Item(itemId, amount - stored);
+  const accepted = inventory.getAddableAmount?.(item) ?? item.getAmount();
+  inventory.addItem(item);
+  return stored + accepted;
 }
 
 /** Messages and returns null when the player can't fish with this tool, else the variant. */
@@ -936,19 +948,24 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     const fish = bigOrFish(kind);
     if (!hasRoom(player, fish)) break;
     const amount = fish.amount(player);
-    landed.push({ fish, kind, amount, flaked: tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player) });
+    const flaked = tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player);
+    const regularCatch = !fish.junk && spotId !== NpcIds.FISHING_SPOT_43;
+    const xp = fish.experience * xpMultiplier;
+    let credited = 0;
     if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
-      giveCatch(player, fish.id, amount, fish.experience * xpMultiplier, tool);
+      credited = giveCatch(player, fish.id, amount, xp, tool);
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
       // `place` names the spot with a table of its own: "stranglewood" or "fortis-park".
       if (fish.junk) pluginApi.emitCustomEvent("fishing:junk", { player, itemId: fish.id, amount, place: tool === TOOLS.STRANGLEWOOD_ROD ? "stranglewood" : tool === TOOLS.PARK_NET ? "fortis-park" : undefined });
     }
+    landed.push({ fish, kind, amount, flaked, credited, regularCatch });
     if (variant.crystal) {
       CrystalHarpoon.tryUseCharge(player);
     }
-    player.getSkillManager().addExperiences(Skill.FISHING, fish.experience * xpMultiplier);
+    player.getSkillManager().addExperiences(Skill.FISHING, regularCatch
+      ? actionExperience(pluginApi, player, "FISHING", fish.id, xp) : xp);
     for (const [skill, xp] of fish.extraXp) {
       player.getSkillManager().addExperiences(skill, xp);
     }
@@ -979,7 +996,13 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   // Bait and feathers are only used up by a catch, one per cast.
   const bait = variant.baitless ? undefined : findBait(player, tool);
   if (bait !== undefined) {
-    useBait(player, bait);
+    useBait(player, bait, landed.some(({ regularCatch }) => regularCatch));
+  }
+  for (const { fish, kind, amount, credited, regularCatch } of landed) {
+    if (regularCatch && fish === kind && amount === 1 && credited === 1
+        && CacheDefinitions.getItem(fish.id)?.isTradable && giveBonusItem(pluginApi, player, "FISHING", fish.id)) {
+      spam(player, "You catch an extra fish.");
+    }
   }
   return stop;
 }

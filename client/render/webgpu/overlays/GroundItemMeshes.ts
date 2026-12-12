@@ -16,6 +16,7 @@ import {
     MAP_TEXTURES_GROUP,
     MAP_UNIFORMS_GROUP,
     MAP_UNIFORM_STRIDE,
+    MAP_UNIFORM_USED_BYTES,
     SCENE_GROUP,
     WORLD_TEXTURES_GROUP,
 } from "../bindings";
@@ -27,7 +28,6 @@ import { getWorldResources } from "./rendererAccess";
 const MODEL_INFO_WIDTH = 16;
 const MODEL_INFO_COMPONENTS = 4;
 const MODEL_INFO_BYTES_PER_ROW = MODEL_INFO_WIDTH * MODEL_INFO_COMPONENTS * 2;
-const MAP_UNIFORM_USED_BYTES = 96;
 /** Where a map uniform entry's placement flag sits (see WebGPUMapSquare). */
 const MAP_UNIFORM_TRANSFORM_OFFSET = 92;
 const WORLD_ENTITY_ENABLED = new Uint32Array([1]);

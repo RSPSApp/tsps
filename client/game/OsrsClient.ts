@@ -8214,6 +8214,7 @@ export class OsrsClient {
         shape: number,
         rotation: number,
         opFlags?: number,
+        renderOffset?: readonly [number, number, number?],
     ): void {
         const prefix = `${tile.x | 0}|${tile.y | 0}|`;
         for (const key of this.locOpFlags.keys()) {
@@ -8226,7 +8227,7 @@ export class OsrsClient {
                 `[OsrsClient] Loc add: ${locId} at (${tile.x}, ${tile.y}, ${level}) shape=${shape} rot=${rotation}`,
             );
             if (this.renderer) {
-                this.renderer.onLocAddChange(locId, tile, level, shape, rotation);
+                this.renderer.onLocAddChange(locId, tile, level, shape, rotation, renderOffset);
             }
         } catch (err) {
             console.warn("onLocAddChange error", err);

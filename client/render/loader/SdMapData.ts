@@ -3,6 +3,7 @@ import { DrawRange } from "../DrawRange";
 import { LocAnimatedData } from "../loc/LocAnimatedData";
 import { NpcData } from "../npc/NpcData";
 import type { SdMapLoaderInput } from "./SdMapLoaderInput";
+import type { SquareSceneryVariants, VariantItemSurface } from "../loc/SceneryVariants";
 
 /**
  * Minimap icon entry: position + sprite ID for dynamic rendering
@@ -65,6 +66,8 @@ export type LocGeometryData = {
 };
 
 export type SdMapData = {
+    sceneryVariants?: SquareSceneryVariants;
+    sceneryItemSurfaces?: VariantItemSurface[];
     farOnly?: boolean;
     mapX: number;
     mapY: number;
@@ -85,10 +88,10 @@ export type SdMapData = {
 
     smoothTerrain: boolean;
 
-    /** True when this payload only contains replacement door geometry. */
+    /** True when this partial payload replaces door geometry. */
     doorOnly?: boolean;
 
-    /** True when this payload only contains replacement non-door loc geometry. */
+    /** True when this partial payload replaces non-door loc geometry. */
     locOnly?: boolean;
 
     borderSize: number;

@@ -148,7 +148,7 @@ const scryMode = (player) => player.getAttribute(SCRY_ATTRIBUTE) === 1;
 function scryTo(player, house, id) {
   player.getPacketSender().sendInterfaceRemoval();
   if (house.buildingMode) return player.sendMessage("You cannot use the scrying function while in building mode.");
-  if (id === null) return Scrying.look(player, house, Scrying.entranceName(house), Estate.houseExit(house.save));
+  if (id === null) return Scrying.look(player, house, Scrying.entranceName(house), house.getExitLocation?.() ?? Estate.houseExit(house.save));
   const destination = destinations().get(id);
   if (!destination?.tile) return player.sendMessage("That destination isn't available yet.");
   if (Wilderness.isInLocation(destination.tile)) return player.sendMessage(Scrying.adventurers(player, destination.tile));

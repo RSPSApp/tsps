@@ -1,5 +1,6 @@
 import { HEIGHT_MAP_LAYERS, TILE_SURFACE_NONE, TILE_SURFACE_PLAIN, TILE_SURFACE_SHAPED } from "../../game/scene/TileSurface";
 import { resolveInstanceSourceTile } from "../../common/instance/InstanceTypes";
+import { applyLocRenderYaw } from "../loc/LocRenderYaw";
 import { BuildSteps } from "../../common/utils/BuildSteps";
 import { customMapElement } from "../../custom/sprites/CustomMapElement";
 import { nextSequenceFrame } from "../../rs/model/seq/FrameInterpolation";
@@ -13,13 +14,14 @@ import { LocTypeLoader } from "../../rs/config/loctype/LocTypeLoader";
 import { ArchiveMapElementTypeLoader } from "../../rs/config/meltype/MapElementTypeLoader";
 import { NpcModelLoader } from "../../rs/config/npctype/NpcModelLoader";
 import { NpcType } from "../../rs/config/npctype/NpcType";
+import { ObjModelLoader } from "../../rs/config/objtype/ObjModelLoader";
 import type { SeqType } from "../../rs/config/seqtype/SeqType";
 import { SeqTypeLoader } from "../../rs/config/seqtype/SeqTypeLoader";
 import { VarManager } from "../../rs/config/vartype/VarManager";
 import { getMapIndexFromTile, getMapSquareId } from "../../rs/map/MapFileIndex";
 import { Model } from "../../rs/model/Model";
 import { Scene } from "../../rs/scene/Scene";
-import { collectObjSurfaceHeights } from "../../rs/scene/ObjSurfaceHeights";
+import { collectObjSurfaceHeights, locItemSurfaceHeight } from "../../rs/scene/ObjSurfaceHeights";
 import { LocLoadType } from "../../rs/scene/SceneBuilder";
 import { preparedLocSequence } from "../../rs/scene/LocPacketAnimation";
 import { SceneTile } from "../../rs/scene/SceneTile";
@@ -57,7 +59,10 @@ import {
     isModelFaceTransparent,
 } from "../buffer/SceneBuffer";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
+import { sceneryDisplayModels } from "../loc/SceneryDisplayItems";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
+import { type SceneryVisibility, type SquareSceneryVariants, type VariantItemSurface, variantLocKey } from "../loc/SceneryVariants";
+import type { SceneLoc } from "../../rs/scene/SceneLoc";
 import { getSceneLocs, isDoorLoc, isDoorLocType, isLowDetail, isRoofLocModelType } from "../loc/SceneLocs";
 import { createNpcDatas } from "../npc/NpcData";
 import {
@@ -1027,6 +1032,98 @@ export function buildLocGeometryData(sceneBuf: SceneBuffer): LocGeometryData {
     };
 }
 
+/** Native ground-item supports, with the same visibility as their models. */
+function sceneryItemSurfaces(scene: Scene, border: number, size: number,
+    visibilityOf: (loc: SceneLoc, level: number) => SceneryVisibility | undefined): VariantItemSurface[] {
+    const surfaces: VariantItemSurface[] = [];
+    for (let plane = 0; plane < scene.levels; plane++) {
+        for (let x = 0; x < size; x++) for (let y = 0; y < size; y++) {
+            const tile = scene.tiles[plane][x + border][y + border];
+            if (!tile) continue;
+            for (const loc of tile.locs) {
+                const height = locItemSurfaceHeight(loc);
+                if (height > 0) surfaces.push({ x, y, plane, height, visibility: visibilityOf(loc, tile.originalLevel) });
+            }
+        }
+    }
+    return surfaces;
+}
+
+const sceneryObjLoaders = new WeakMap<WorkerState, ObjModelLoader>();
+
+/** Compile alternate scenery against the square's existing terrain. */
+function alternateSceneLocs(
+    state: WorkerState, ground: Scene, layouts: SquareSceneryVariants["layouts"],
+    baseX: number, baseY: number, border: number, size: number, maxLevel: number,
+): ReturnType<typeof getSceneLocs> & { surfaces: VariantItemSurface[] } {
+    const locs: SceneModel[] = [], locEntities: SceneLocEntity[] = [];
+    const surfaces: VariantItemSurface[] = [];
+    for (const layout of layouts) {
+        const rows = layout.alternate.filter(([x, y]) =>
+            x >= baseX + border && x < baseX + border + size &&
+            y >= baseY + border && y < baseY + border + size);
+        if (rows.length === 0) continue;
+        const scene = new Scene(ground.levels, ground.sizeX, ground.sizeY);
+        scene.tileHeights = ground.tileHeights;
+        scene.tileRenderFlags = ground.tileRenderFlags;
+        scene.tileUnderlays = ground.tileUnderlays;
+        scene.tileOverlays = ground.tileOverlays;
+        for (const [x, y, level, id, shape, rotation, offsetX, offsetY, yaw] of rows) {
+            state.sceneBuilder.addLocToBuiltScene(scene, level, x - baseX, y - baseY, id,
+                shape, rotation, LocLoadType.MODELS, undefined, undefined,
+                offsetX === undefined ? undefined : [offsetX, offsetY ?? 0, yaw], ground);
+        }
+        scene.light(state.textureLoader, -50, -10, -50);
+        scene.applyBridgeLinks();
+        const visibility = { id: layout.id, alternate: true };
+        const group = getSceneLocs(state.locTypeLoader, scene, border, maxLevel, size, border, undefined, false, ground);
+        for (const model of group.locs) { model.visibility = visibility; locs.push(model); }
+        for (const entity of group.locEntities) { entity.visibility = visibility; locEntities.push(entity); }
+        if (layout.displayItems?.length) {
+            let loader = sceneryObjLoaders.get(state);
+            if (!loader) {
+                loader = new ObjModelLoader(state.objTypeLoader, state.locModelLoader.modelLoader, state.textureLoader);
+                sceneryObjLoaders.set(state, loader);
+            }
+            locs.push(...sceneryDisplayModels(layout.displayItems, group.locs, loader, baseX, baseY));
+        }
+        if (rows.some(row => row[4] >= 9 && row[4] < 22)) {
+            surfaces.push(...sceneryItemSurfaces(scene, border, size, () => visibility));
+        }
+    }
+    return { locs, locEntities, surfaces };
+}
+
+function baseLocVisibility(
+    variants: SquareSceneryVariants | undefined, baseX: number, baseY: number,
+): (loc: SceneLoc | undefined, level: number) => SceneryVisibility | undefined {
+    if (!variants) return () => undefined;
+    const byLoc = new Map<string, SceneryVisibility>();
+    for (const layout of variants.layouts) {
+        const visibility = { id: layout.id, alternate: false };
+        for (const [x, y, level, id, shape, rotation] of layout.base) {
+            byLoc.set(variantLocKey(x, y, level, id, shape, rotation), visibility);
+        }
+    }
+    return (loc, level) => {
+        if (!loc) return undefined;
+        const tile = Number(loc.tag & 0x3fffn);
+        return byLoc.get(variantLocKey(baseX + (tile & 127), baseY + (tile >> 7), level,
+            getIdFromTag(loc.tag), loc.flags & 63, (loc.flags >> 6) & 3));
+    };
+}
+
+function partitionSceneryModels(models: SceneModel[]): { shared: SceneModel[]; variants: SceneModel[][] } {
+    const shared: SceneModel[] = [], groups = new Map<SceneryVisibility, SceneModel[]>();
+    for (const model of models) {
+        if (!model.visibility) { shared.push(model); continue; }
+        const group = groups.get(model.visibility);
+        if (group) group.push(model);
+        else groups.set(model.visibility, [model]);
+    }
+    return { shared, variants: [...groups.values()] };
+}
+
 /**
  * Blended frames baked per keyframe at most. One per client cycle grows a busy square's
  * geometry by about half (Varrock's pigeons and signs); 4 keeps it near a sixth, and a
@@ -1079,6 +1176,7 @@ function addLocAnimationFrames(
     locType: LocType,
     smoothAnimations: boolean,
     maxSteps: number,
+    yaw: number,
     hdGroundColor?: HdGroundObjectColor,
     hdFaceProfile?: number,
 ): AnimationFrames | undefined {
@@ -1123,8 +1221,9 @@ function addLocAnimationFrames(
             frameStarts !== undefined,
         );
         if (model) {
-            frames[i] = sceneBuf.addModelAnimFrame(model, false, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile);
-            framesAlpha[i] = sceneBuf.addModelAnimFrame(model, true, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile);
+            const oriented = applyLocRenderYaw(model, yaw);
+            frames[i] = sceneBuf.addModelAnimFrame(oriented, false, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile);
+            framesAlpha[i] = sceneBuf.addModelAnimFrame(oriented, true, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile);
             if (framesAlpha[i][1] > 0) {
                 alphaFrameCount++;
             }
@@ -1138,9 +1237,10 @@ function addLocAnimationFrames(
     if (seqType.frameStep <= 0) {
         const model = locModelLoader.getModelAnimated(locType, entity.type, entity.rotation, -1, 0);
         if (model) {
+            const oriented = applyLocRenderYaw(model, yaw);
             baseFrame = frames.length;
-            frames.push(sceneBuf.addModelAnimFrame(model, false, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile));
-            const alpha = sceneBuf.addModelAnimFrame(model, true, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile);
+            frames.push(sceneBuf.addModelAnimFrame(oriented, false, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile));
+            const alpha = sceneBuf.addModelAnimFrame(oriented, true, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile);
             framesAlpha.push(alpha);
             if (alpha[1] > 0) alphaFrameCount++;
         }
@@ -1233,7 +1333,8 @@ export function addLocEntities(
                 entity.seqOverride, entity.seqRandomStartOverride);
         }
 
-        const isDoor = isDoorLocType(locType);
+        const yaw = sceneLocEntity.sceneLoc.renderOffset?.[2] ?? 0;
+        const isDoor = !sceneLocEntity.visibility && isDoorLocType(locType);
         const ground = groundColorAt?.(locType.id, tileX, tileY, entity.level);
 
         let startX = (sizeX >> 1) + tileX;
@@ -1308,7 +1409,7 @@ export function addLocEntities(
                     ...sceneLocEntity,
                     hdGroundColor: ground,
                     hdFaceProfile: faceProfile,
-                    model,
+                    model: applyLocRenderYaw(model, yaw),
                     groundConforming: locType.contourGroundType > 0,
                     sceneHeight: centerHeight,
                     lowDetail,
@@ -1333,7 +1434,7 @@ export function addLocEntities(
             };
 
             // A shared model can use a different sequence, ground color or authored face rule.
-            const key = `${locType.id},${type},${rotation},${animatedEntity.seqId},${ground?.rule ?? -1},${faceProfile ?? ""}`;
+            const key = `${locType.id},${type},${rotation},${animatedEntity.seqId},${yaw},${ground?.rule ?? -1},${faceProfile ?? ""}`;
             const group = locAnimatedGroupMap.get(key);
             if (group) {
                 group.locs.push(loc);
@@ -1345,6 +1446,7 @@ export function addLocEntities(
                     locType,
                     smoothAnimations,
                     maxSteps,
+                    yaw,
                     ground,
                     faceProfile,
                 );
@@ -1374,7 +1476,7 @@ export function addLocEntities(
                 ...sceneLocEntity,
                 hdGroundColor: ground,
                 hdFaceProfile: faceProfile,
-                model,
+                model: applyLocRenderYaw(model, yaw),
                 groundConforming: locType.contourGroundType > 0,
                 sceneHeight: centerHeight,
                 lowDetail,
@@ -1613,6 +1715,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             minimizeDrawCalls,
             doorOnly = false,
             locOnly = false,
+            sceneryVariants,
             minimapLevel,
             minimapOnly = false,
             loadedTextureIds,
@@ -1646,9 +1749,9 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         const isInstance = !!instanceInput;
         // Partial loc updates apply to a map square (or instance scene) already
         // on screen. They only need one loc group, collision, and interaction data.
-        const shouldLoadDoorOnly = doorOnly;
-        const shouldLoadLocOnly = locOnly && !shouldLoadDoorOnly;
-        const shouldLoadPartial = shouldLoadDoorOnly || shouldLoadLocOnly;
+        const shouldLoadDoorOnly = doorOnly && !locOnly;
+        const shouldLoadLocOnly = locOnly && !doorOnly;
+        const shouldLoadPartial = doorOnly || locOnly;
         // Partial updates must preserve interaction metadata on an existing full square.
         const farOnly = requestedFarOnly && !shouldLoadPartial && !minimapOnly && !isInstance && !overrideRenderPos;
         const roofCutawayGeometry = requestedRoofCutawayGeometry && !farOnly && !minimapOnly && !overrideRenderPos;
@@ -1878,6 +1981,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                         locLoadType,
                         typeof animated?.seqId === "number" ? animated.seqId : undefined,
                         animated?.seqRandomStart,
+                        loc.renderOffset,
                     );
                 }
             }
@@ -1942,23 +2046,38 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         );
         const sceneModels: SceneModel[] = [];
         const doorSceneModels: SceneModel[] = [];
+        const visibilityOf = baseLocVisibility(sceneryVariants, baseX, baseY);
+        let itemSurfaces: VariantItemSurface[] | undefined;
         if (!shouldLoadDoorOnly) {
             for (const locModel of sceneLocs.locs) {
                 if (locModel.hdGroundTile) {
                     const [x, y] = locModel.hdGroundTile;
                     locModel.hdGroundColor = groundColorAt?.(locModel.interactId, x, y, locModel.level);
                 }
+                locModel.visibility = visibilityOf(locModel.sourceLoc, locModel.level);
                 const locType = locTypeLoader.load(locModel.interactId);
-                if (isDoorLocType(locType)) {
+                if (!locModel.visibility && isDoorLocType(locType)) {
                     doorSceneModels.push(locModel);
                 } else {
                     sceneModels.push(locModel);
                 }
             }
         }
+        for (const loc of sceneLocs.locEntities) loc.visibility = visibilityOf(loc.sceneLoc, loc.entity.level);
+        if (sceneryVariants && !shouldLoadDoorOnly) {
+            const alternate = alternateSceneLocs(state, scene, sceneryVariants.layouts, baseX, baseY,
+                usedBorderSize, coreSize, maxLevel);
+            sceneModels.push(...alternate.locs);
+            sceneLocs.locEntities.push(...alternate.locEntities);
+            const baseSurfaces = sceneryItemSurfaces(scene, usedBorderSize, coreSize, visibilityOf);
+            const affected = new Set([...baseSurfaces.filter(row => row.visibility), ...alternate.surfaces]
+                .map(({x, y, plane}) => (plane << 12) | (y << 6) | x));
+            itemSurfaces = baseSurfaces.filter(({x, y, plane}) => affected.has((plane << 12) | (y << 6) | x));
+            itemSurfaces.push(...alternate.surfaces);
+        }
         // Split as addLocEntities draws them: a multiloc by the variant it shows.
         const isDoorEntity = (loc: SceneLocEntity) =>
-            isDoorLoc(locTypeLoader.load(loc.interactId), varManager, locTypeLoader);
+            !loc.visibility && isDoorLoc(locTypeLoader.load(loc.interactId), varManager, locTypeLoader);
         const locEntities = shouldLoadDoorOnly
             ? sceneLocs.locEntities.filter(isDoorEntity)
             : shouldLoadLocOnly
@@ -2025,6 +2144,8 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         }
 
         if (!shouldLoadDoorOnly) {
+            const groups = sceneryVariants ? partitionSceneryModels(sceneModels) : undefined;
+            const sharedModels = groups?.shared ?? sceneModels;
             // Seed the initial square too: its first tree/stall change must already find chunks.
             const chunkCache = getSceneChunkCache(state);
             await build.run(!isInstance && !farOnly && !minimapOnly && !overrideRenderPos
@@ -2032,7 +2153,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                     this.modelHashBuf!,
                     textureLoader,
                     locSceneBuf,
-                    sceneModels,
+                    sharedModels,
                     minimizeDrawCalls,
                     chunkCache,
                     getMapSquareId(mapX, mapY),
@@ -2041,11 +2162,16 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                     this.modelHashBuf!,
                     textureLoader,
                     locSceneBuf,
-                    sceneModels,
+                    sharedModels,
                     minimizeDrawCalls,
                     false,
                     farOnly,
                 ));
+            for (const models of groups?.variants ?? []) {
+                await build.run(locSceneBuf.addSceneryVariant(models[0].visibility!, addSceneModels(
+                    this.modelHashBuf!, textureLoader, locSceneBuf, models, minimizeDrawCalls,
+                )));
+            }
         }
         if (!shouldLoadLocOnly && !farOnly) {
             await build.run(addSceneModels(
@@ -2582,8 +2708,10 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 loadNpcs,
 
                 smoothTerrain,
-                doorOnly: shouldLoadDoorOnly,
-                locOnly: shouldLoadLocOnly,
+                doorOnly,
+                locOnly,
+                sceneryVariants,
+                sceneryItemSurfaces: itemSurfaces,
 
                 borderSize: usedBorderSize,
                 heightMapSize: mapSize,

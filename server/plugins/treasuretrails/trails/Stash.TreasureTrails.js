@@ -284,6 +284,11 @@ function viewChart(event) {
   return true;
 }
 
+function viewPortableChart(event) {
+  if (!event.handled && event.objectId === core.CacheDefinitions.getLocId("poh_wallchart_4") &&
+      event.option?.toLowerCase() === "view") event.handled = viewChart(event);
+}
+
 function restore({ player }) {
   for (const locId of built(player)) {
     const unit = stashes().get(locId);
@@ -300,6 +305,7 @@ module.exports = function attachStash(pluginApi) {
   api.onCustomEvent("treasure-trails:stash-contains-any", containsAnyItem);
   api.onBeforeObjectInteraction(interact);
   api.onObjectInteraction("S.T.A.S.H chart", { View: viewChart });
+  api.onCustomEvent("construction:portable-furniture-action", viewPortableChart);
   api.onPlayerLogin(restore);
   // "treasure-trails:stashes" { list }: every STASH unit, built or not, as { tier, location } (a league relic's clue compass).
   api.onCustomEvent("treasure-trails:stashes", (request) => {

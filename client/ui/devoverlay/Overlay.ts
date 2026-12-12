@@ -199,6 +199,8 @@ export interface OverlayUpdateArgs {
 }
 
 export interface Overlay {
+    /** Interactive world tools still need their scene geometry on low-performance devices. */
+    sceneEssential?: boolean;
     init(args: OverlayInitArgs): void;
     update(args: OverlayUpdateArgs): void;
     /** `clip` is the scissor box (x, y, w, h) already applied for a viewport-clipped overlay. */

@@ -368,7 +368,7 @@ async function main(): Promise<void> {
     setCustomInterface({
         groupId: TAB_GROUP,
         widgets: [{ uid: tabUid(0), parentUid: -1 }],
-        search: { inputComponent: 1, dataComponent: 2 },
+        search: { inputComponent: 1, dataComponent: 2, allTabs: true, matchWords: true },
         list: {
             viewComponent: 3, slotCount: 3, columns: 1, rowHeight: 20,
             iconStart: 10, labelStart: 20, backgroundStart: 30, itemLabel: "%name", clickable: true,
@@ -385,7 +385,7 @@ async function main(): Promise<void> {
     }
     runtime.onInterfaceOpened(TAB_GROUP);
     runtime.handleSetText(tabUid(2), JSON.stringify([
-        { id: 1, name: "Nex", panel: { title: "Nex" } },
+        { id: 1, name: "Nex", terms: "ancient zarosian boss", panel: { title: "Nex" } },
         { id: 2, name: "Zulrah", panel: { title: "Zulrah" } },
         { id: 3, name: "Vorkath", panel: { title: "Vorkath" } },
     ]));
@@ -396,13 +396,17 @@ async function main(): Promise<void> {
     assert.equal(widgets.get(tabUid(21)).text, "Nex", "rows come from the catalog");
     assert.equal(runtime.rowIdAt(TAB_GROUP, 20), null, "a layout header is not clickable");
     runtime.handleSetText(tabUid(1), "zul");
-    assert.equal(widgets.get(tabUid(21)).text, "Zulrah");
+    assert.equal(widgets.get(tabUid(20)).text, "Zulrah", "a global search uses flat rows across the catalogue");
     runtime.handleWidgetOp(TAB_GROUP, 51);
     assert.equal(widgets.get(tabUid(61)).text, "<col=ffffff>Saved</col>", "a tab click switches at once");
     assert.equal(widgets.get(tabUid(60)).text, "<col=ffd27f>Bosses</col>");
     assert.equal(widgets.get(tabUid(1)).text, "", "and clears the search");
     assert.equal(widgets.get(tabUid(20)).text, "Zulrah");
     assert.equal(widgets.get(tabUid(21)).hidden, true, "only that tab's rows show");
+    runtime.handleSetText(tabUid(1), "ancient boss");
+    assert.equal(widgets.get(tabUid(20)).text, "Nex", "search can find non-adjacent words beyond the active tab");
+    runtime.handleSetText(tabUid(1), "");
+    assert.equal(widgets.get(tabUid(20)).text, "Zulrah", "clearing the query restores the current tab");
     runtime.handleRowOp(2, 1);
     assert.equal(widgets.get(tabUid(40)).text, "Zulrah");
     runtime.handleSetText(tabUid(4), JSON.stringify({ tabs: [[1, 2, 3], [2, 3]] }));
@@ -415,6 +419,29 @@ async function main(): Promise<void> {
     runtime.handleSetText(tabUid(2), JSON.stringify([{ id: 2, name: "Zulrah", panel: { title: "Zulrah (favourite)" } }]));
     assert.equal(widgets.get(tabUid(40)).text, "Zulrah (favourite)", "the selection redraws from a new catalog");
     runtime.onInterfaceClosed(TAB_GROUP);
+
+    // A catalogue can use the full tab's order for search, including after a sort-only packet.
+    const ordered=(component:number)=>(30024<<16)|component;
+    setCustomInterface({
+        groupId:30024,widgets:[{uid:ordered(0),parentUid:-1}],
+        search:{inputComponent:1,dataComponent:2,allTabs:true,allTabsOrder:0},
+        list:{viewComponent:3,slotCount:3,columns:1,rowHeight:20,iconStart:10,labelStart:20,backgroundStart:30,itemLabel:"%name"},
+        tabs:{components:[50,51],labelComponents:[60,61],labels:["All","Utility"],layoutComponent:4},
+    });
+    for(const id of [1,2,3,4,10,11,12,20,21,22,30,31,32,50,51,60,61]) {
+        widgets.set(ordered(id),{uid:ordered(id),width:200,height:60,scrollY:0});
+    }
+    runtime.onInterfaceOpened(30024);
+    runtime.handleSetText(ordered(2),JSON.stringify([{id:1,name:"Oak chair"},{id:2,name:"Oak altar"}]));
+    runtime.handleSetText(ordered(4),JSON.stringify({active:1,tabs:[[1,2],[2]]}));
+    runtime.handleSetText(ordered(1),"oak");
+    assert.equal(widgets.get(ordered(20)).text,"Oak chair");
+    runtime.handleSetText(ordered(4),JSON.stringify({active:1,tabs:[[{header:"Chapel"},2,1],[2]]}));
+    assert.equal(widgets.get(ordered(20)).text,"Chapel");
+    assert.equal(widgets.get(ordered(21)).text,"Oak altar");
+    assert.equal(widgets.get(ordered(1)).text,"oak","sorting keeps the current search");
+    runtime.onInterfaceClosed(30024);
+
 
     // A long list arrives in parts, joined in their declared order.
     const PART_GROUP = 30011;

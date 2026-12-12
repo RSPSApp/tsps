@@ -63,7 +63,7 @@ function open(event) {
   const { house } = found;
   const player = event.player;
   const prize = prizeOf(house);
-  const owner = house.owner === player && house.buildingMode;
+  const owner = house.owner === player && (house.isBuildingFor?.(player) ?? house.buildingMode);
   const keyed = !owner && player.getInventory().contains(PRIZE_KEY);
   if (!owner && !keyed) {
     const game = offeredTo.get(house)?.game;

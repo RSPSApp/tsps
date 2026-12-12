@@ -1,3 +1,4 @@
+import { SceneView } from "../../../game/SceneView";
 import { BoatManager } from "../../../game/content/sailing/BoatManager";
 import { World } from "../../../game/World";
 import type { Player } from "../../../game/entity/impl/player/Player";
@@ -18,7 +19,7 @@ export class PlayerOptionPacketListener {
     if (!Number.isInteger(option) || option < 1 || option > 8) return;
     if (!player || player.getHitpoints() <= 0 || player.busy()) return;
     const target = World.getPlayers().get(index) as Player;
-    if (!target || target === player || target.getHitpoints() <= 0) return;
+    if (!target || target === player || target.getHitpoints() <= 0 || !SceneView.canInteract(player, target)) return;
     if (option === 1) {
       // A plugin that gave slot 1 its own label ("Challenge" in the Emir's Arena) handles it.
       if (PlayerOptionPacketListener.routed(player, target, option)) return;

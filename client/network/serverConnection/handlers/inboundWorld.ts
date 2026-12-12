@@ -254,6 +254,7 @@ export function handleInboundWorld(msg: any): boolean {
                     payload.shape,
                     payload.rotation,
                     payload.opFlags,
+                    payload.renderOffset,
                 );
             }
         } catch (err) {

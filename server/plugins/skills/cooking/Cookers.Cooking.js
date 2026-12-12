@@ -113,7 +113,7 @@ function burnMessage(cookable) {
 // ranges (rsprox captures 269: "Firepit with hook" and "Small oven"). Every other range and
 // oven, such as the main-game "Range" and "Oven", cooks with human_cooking.
 const FIRE_OBJECT_NAMES = new Set(["Fire", "Forester's Campfire", "Firepit", "Firepit with hook", "Firepit with pot"]);
-const HOUSE_RANGE_NAMES = new Set(["Small oven", "Large oven", "Steel range", "Fancy range"]);
+const HOUSE_RANGE_NAMES = new Set(["Small oven", "Small Oven", "Large oven", "Steel range", "Fancy range"]);
 // The cache spells the clay ovens two ways: "Clay oven" in Hosidius (the kitchen and the mess) and
 // on Neitiznot, "Clay Oven" in Nardah. A "Cooking pot" with Cook is a range too (Wiki: the Sailing
 // islands' amenity, The Pandemonium's pot), as is Fossil Island's built one (fossil_range_built).
@@ -796,7 +796,7 @@ function isCookingActive(player) {
 function isCooker(definition) {
   const actions = definition.getInteractions() ?? [];
   const name = definition.getName();
-  if (isFireLoc(definition.id)) return true;
+  if (isFireLoc(definition.id) || HOUSE_RANGE_NAMES.has(name)) return true;
   if (COOK_OPTION_ONLY_NAMES.has(name)) return actions.includes("Cook");
   // A Forester's Campfire has no Cook action; food is used on it directly.
   return COOKABLE_OBJECT_NAMES.has(name)
@@ -840,6 +840,13 @@ function handleCookClick(event) {
     return;
   }
   offerCook(event.player, event.object, cookables, true);
+}
+
+function cookPortableFurniture(event) {
+  if (event.handled || event.option?.toLowerCase() !== "cook" ||
+      !HOUSE_RANGE_NAMES.has(event.definition?.getName())) return;
+  handleCookClick(event);
+  event.handled = true;
 }
 
 /** "cooking:cooked": what request.rawId cooks into and the XP, for content that cooks as it gathers (a league relic). */
@@ -908,6 +915,7 @@ function attachCookers(api) {
   api.onObjectInteraction("Large oven", { Cook: handleCookClick });
   api.onObjectInteraction("Steel range", { Cook: handleCookClick });
   api.onObjectInteraction("Fancy range", { Cook: handleCookClick });
+  api.onCustomEvent("construction:portable-furniture-action", cookPortableFurniture);
   api.onCustomEvent("cooking:raw-xp", answerRawXp);
   api.onCustomEvent("cooking:cooked", answerCooked);
 }

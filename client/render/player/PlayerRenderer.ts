@@ -1,3 +1,4 @@
+import { yawToRs } from "../loc/LocRenderYaw";
 import { getModelGearTextures, updateGearVisuals } from "../../custom/items/GearVisualRuntime";
 import { packFadeAndFootprint, playerFootprint } from "../../game/scene/ActorFootprint";
 import { isGearTextureId } from "../../custom/items/GearVisualRegistry";
@@ -15,6 +16,7 @@ import { clamp } from "../../common/utils/MathUtil";
 import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import { ActorAnimationClip } from "../../game/actor/ActorAnimation";
 import type { PlayerAnimKey } from "../../game/ecs/PlayerEcs";
+import { getPlayerRenderOffset } from "../loc/RenderActorOverrides";
 import { resolveHeightSamplePlaneForLocal } from "../../game/scene/PlaneResolver";
 import { DrawRange, NULL_DRAW_RANGE, newDrawRange } from "../DrawRange";
 import { HD_WIREFRAME } from "../../game/plugins/hd/HdWireframe";
@@ -2205,9 +2207,10 @@ export class PlayerRenderer {
             if (r.unifiedActorData) {
                 const offset = r.actorRenderCount * 8;
                 // Texel 0: position, plane|rotation, interactionId
-                r.actorRenderData[offset + 0] = localX;
-                r.actorRenderData[offset + 1] = localY;
-                r.actorRenderData[offset + 2] = renderPlane | (rot << 2);
+                const [dx, dy, yaw] = getPlayerRenderOffset(playerEcs.getServerIdForIndex(i), px, py, playerEcs.getLevel(i));
+                r.actorRenderData[offset + 0] = localX + dx;
+                r.actorRenderData[offset + 1] = localY + dy;
+                r.actorRenderData[offset + 2] = renderPlane | (((rot + yawToRs(yaw)) & 2047) << 2);
                 r.actorRenderData[offset + 3] = PLAYER_INTERACT_BASE + (indexInMap & 0x7fff);
                 // Texel 1: per-actor HSL override
                 // Pack: R = hue(7) | sat(7) << 7, G = lum(7) | amount(8) << 7

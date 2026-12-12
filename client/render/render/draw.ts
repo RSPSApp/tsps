@@ -1,5 +1,7 @@
+import { yawToRs } from "../loc/LocRenderYaw";
 import Denque from "denque";
 import { npcFootprint, packFadeAndFootprint } from "../../game/scene/ActorFootprint";
+import { getNpcRenderOffset } from "../loc/RenderActorOverrides";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
 import { Schema } from "leva/dist/declarations/src/types";
@@ -246,19 +248,21 @@ export function addNpcRenderData(host: WebGLOsrsRendererHost, map: WebGLMapSquar
                     continue;
                 }
                 const npcWorldViewId = ecs.getWorldViewId(id) | 0;
+                const worldX = ecs.getWorldX(id);
+                const worldY = ecs.getWorldY(id);
                 let npcX: number;
                 let npcY: number;
                 if (overlayView && (npcWorldViewId | 0) === (overlayView.id | 0)) {
-                    npcX = (ecs.getWorldX(id) - renderBaseTileX * 128) | 0;
-                    npcY = (ecs.getWorldY(id) - renderBaseTileY * 128) | 0;
+                    npcX = (worldX - renderBaseTileX * 128) | 0;
+                    npcY = (worldY - renderBaseTileY * 128) | 0;
                 } else {
                     // NPC geometry ownership can lag one map refresh behind ECS ownership while an NPC
                     // crosses a 64x64 map-square boundary. Convert from world space back into the
                     // currently drawn map so the existing draw batch remains stable until refresh.
                     // Relative to where the map is drawn: its corner for a normal map, the scene
                     // base for an instance (whose NPCs can stand west or south of its corner).
-                    npcX = npcLocalForMap(ecs.getWorldX(id), renderBaseTileX);
-                    npcY = npcLocalForMap(ecs.getWorldY(id), renderBaseTileY);
+                    npcX = npcLocalForMap(worldX, renderBaseTileX);
+                    npcY = npcLocalForMap(worldY, renderBaseTileY);
                 }
                 const localTileX = clamp((npcX >> 7) | 0, 0, Math.max(0, mapTileSpan - 1));
                 const localTileY = clamp((npcY >> 7) | 0, 0, Math.max(0, mapTileSpan - 1));
@@ -269,9 +273,12 @@ export function addNpcRenderData(host: WebGLOsrsRendererHost, map: WebGLMapSquar
                     localTileY,
                 );
                 // Texel 0: position, plane|rotation, interactionId
-                host.actorRenderData[offset + 0] = npcX;
-                host.actorRenderData[offset + 1] = npcY;
-                host.actorRenderData[offset + 2] = renderPlane | (ecs.getRotation(id) << 2);
+                const [dx, dy, yaw] = getNpcRenderOffset(
+                    ecs.getServerId(id), ecs.getNpcTypeId(id), worldX, worldY, ecs.getLevel(id),
+                );
+                host.actorRenderData[offset + 0] = npcX + dx;
+                host.actorRenderData[offset + 1] = npcY + dy;
+                host.actorRenderData[offset + 2] = renderPlane | (((ecs.getRotation(id) + yawToRs(yaw)) & 2047) << 2);
                 host.actorRenderData[offset + 3] = ecs.getServerId(id);
                 // Texel 1: per-actor HSL override
                 const npcOverride = ecs.getColorOverride(id);
@@ -349,8 +356,10 @@ export function addUnbatchedNpcRenderData(host: WebGLOsrsRendererHost): void {
             }
 
             const offset = dataOffset * 8;
-            const npcX = npcLocalForMap(ecs.getWorldX(ecsId), map.getRenderBaseTileX());
-            const npcY = npcLocalForMap(ecs.getWorldY(ecsId), map.getRenderBaseTileY());
+            const worldX = ecs.getWorldX(ecsId);
+            const worldY = ecs.getWorldY(ecsId);
+            const npcX = npcLocalForMap(worldX, map.getRenderBaseTileX());
+            const npcY = npcLocalForMap(worldY, map.getRenderBaseTileY());
             const mapTileSpan = map.getLocalTileSpan();
             const localTileX = clamp((npcX >> 7) | 0, 0, Math.max(0, mapTileSpan - 1));
             const localTileY = clamp((npcY >> 7) | 0, 0, Math.max(0, mapTileSpan - 1));
@@ -361,9 +370,12 @@ export function addUnbatchedNpcRenderData(host: WebGLOsrsRendererHost): void {
                 localTileY,
             );
 
-            host.actorRenderData[offset + 0] = npcX;
-            host.actorRenderData[offset + 1] = npcY;
-            host.actorRenderData[offset + 2] = renderPlane | (ecs.getRotation(ecsId) << 2);
+            const [dx, dy, yaw] = getNpcRenderOffset(
+                ecs.getServerId(ecsId), ecs.getNpcTypeId(ecsId), worldX, worldY, ecs.getLevel(ecsId),
+            );
+            host.actorRenderData[offset + 0] = npcX + dx;
+            host.actorRenderData[offset + 1] = npcY + dy;
+            host.actorRenderData[offset + 2] = renderPlane | (((ecs.getRotation(ecsId) + yawToRs(yaw)) & 2047) << 2);
             host.actorRenderData[offset + 3] = ecs.getServerId(ecsId);
 
             const npcOverride = ecs.getColorOverride(ecsId);

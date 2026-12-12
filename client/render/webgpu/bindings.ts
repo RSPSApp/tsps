@@ -28,9 +28,10 @@ export const SCENE_UNIFORM_BYTES = Math.ceil((SCENE_UNIFORM_FLOATS * 4) / 16) * 
  */
 export const SCENE_DEPTH_FORMAT: GPUTextureFormat = "depth32float";
 
-/** MapUniforms: mat4 + vec2 + 2 f32/i32 + 4 f32/u32 = 96 bytes, padded to one alignment. */
+/** MapUniforms: 96 bytes of scene placement plus a vec4 preview tint, aligned to 256. */
 export const MAP_UNIFORM_STRIDE = 256;
-export const MAP_UNIFORM_FLOATS = 24;
+export const MAP_UNIFORM_FLOATS = 28;
+export const MAP_UNIFORM_USED_BYTES = MAP_UNIFORM_FLOATS * 4;
 
 export const WORLD_TEXTURE_BINDINGS = {
     textures: 0,

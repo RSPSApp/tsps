@@ -15,6 +15,9 @@ export class GameObject extends Entity {
     private face: number;
     private privateArea: PrivateArea;
     private owner: Player | null = null;
+    private renderOffset?: readonly [number, number, number?];
+    private clippingFootprint?: readonly (readonly [number, number])[];
+    private sceneryVariantManaged = false;
     /**
      * Stands for an object of the cache's map (loaded with the region, or put back in place of
      * one). Only these are remembered once removed, so a reloaded scene keeps them hidden.
@@ -35,6 +38,26 @@ export class GameObject extends Entity {
         }
         this.privateArea = privateArea;
     }
+
+    /** Fine model displacement in world units and additional clockwise yaw in degrees. */
+    public setRenderOffset(x: number, y: number, yaw = 0): void {
+        this.renderOffset = yaw ? [x, y, yaw] : x || y ? [x, y] : undefined;
+    }
+
+    public getRenderOffset(): readonly [number, number, number?] | undefined {
+        return this.renderOffset;
+    }
+
+    public setClippingFootprint(tiles: readonly (readonly [number, number])[] | undefined): void {
+        this.clippingFootprint = tiles;
+    }
+
+    public getClippingFootprint(): readonly (readonly [number, number])[] | undefined {
+        return this.clippingFootprint;
+    }
+
+    public setSceneryVariantManaged(value: boolean): void { this.sceneryVariantManaged = value; }
+    public isSceneryVariantManaged(): boolean { return this.sceneryVariantManaged; }
 
     public getId(): number {
         return this.id;

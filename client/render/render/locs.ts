@@ -334,25 +334,7 @@ export function onLocChange(host: WebGLOsrsRendererHost,
                 const [mxRaw, myRaw] = mapKey.split(":");
                 const mx = Number(mxRaw) | 0;
                 const my = Number(myRaw) | 0;
-                const mapId = getMapSquareId(mx, my);
-                if (
-                    isDoorOnlyUpdate &&
-                    !host.pendingLocUpdates.has(mapId) &&
-                    !host.pendingLocGeometryUpdates.has(mapId)
-                ) {
-                    host.pendingDoorLocUpdates.add(mapId);
-                } else if (
-                    isLocOnlyUpdate &&
-                    !host.pendingLocUpdates.has(mapId) &&
-                    !host.pendingDoorLocUpdates.has(mapId)
-                ) {
-                    host.pendingLocGeometryUpdates.add(mapId);
-                } else {
-                    host.pendingLocUpdates.add(mapId);
-                    host.pendingLocGeometryUpdates.delete(mapId);
-                    host.pendingDoorLocUpdates.delete(mapId);
-                }
-                host.scheduleLocReload(mx, my);
+                host.scheduleLocGeometryUpdate(mx, my, isDoorOnlyUpdate ? "door" : isLocOnlyUpdate ? "loc" : "full");
             }
 
             const mapSummary = [...mapKeys]
@@ -379,6 +361,7 @@ export function getExtraLocsForMap(host: WebGLOsrsRendererHost,
         level: number;
         shape: number;
         rotation: number;
+        renderOffset?: readonly [number, number, number?];
     }>
         | undefined {
 
@@ -394,6 +377,7 @@ export function getExtraLocsForMap(host: WebGLOsrsRendererHost,
             level: number;
             shape: number;
             rotation: number;
+            renderOffset?: readonly [number, number, number?];
         }> = [];
         for (const loc of host.addedLocs.values()) {
             if (loc.x >= minX && loc.x < maxX && loc.y >= minY && loc.y < maxY) {
@@ -404,6 +388,7 @@ export function getExtraLocsForMap(host: WebGLOsrsRendererHost,
                     level: loc.level,
                     shape: loc.shape,
                     rotation: loc.rotation,
+                    ...(loc.renderOffset && { renderOffset: loc.renderOffset }),
                 });
             }
         }
@@ -438,22 +423,13 @@ export function scheduleLocGeometryUpdate(host: WebGLOsrsRendererHost,
     ): void {
 
         const mapId = getMapSquareId(mapX, mapY);
-        if (
-            group === "door" &&
-            !host.pendingLocUpdates.has(mapId) &&
-            !host.pendingLocGeometryUpdates.has(mapId)
-        ) {
-            host.pendingDoorLocUpdates.add(mapId);
-        } else if (
-            group === "loc" &&
-            !host.pendingLocUpdates.has(mapId) &&
-            !host.pendingDoorLocUpdates.has(mapId)
-        ) {
-            host.pendingLocGeometryUpdates.add(mapId);
-        } else {
+        if (group === "full") {
             host.pendingLocUpdates.add(mapId);
             host.pendingLocGeometryUpdates.delete(mapId);
             host.pendingDoorLocUpdates.delete(mapId);
+        } else if (!host.pendingLocUpdates.has(mapId)) {
+            if (group === "door") host.pendingDoorLocUpdates.add(mapId);
+            else host.pendingLocGeometryUpdates.add(mapId);
         }
         host.scheduleLocReload(mapX, mapY);
     
@@ -528,6 +504,7 @@ export function onLocAddChange(host: WebGLOsrsRendererHost,
         level: number,
         shape: number,
         rotation: number,
+        renderOffset?: readonly [number, number, number?],
     ): void {
 
         try {
@@ -561,7 +538,8 @@ export function onLocAddChange(host: WebGLOsrsRendererHost,
                 existing.y === tile.y &&
                 existing.level === level &&
                 existing.shape === shape &&
-                existing.rotation === rotation
+                existing.rotation === rotation &&
+                existing.renderOffset?.[0] === renderOffset?.[0] && existing.renderOffset?.[1] === renderOffset?.[1] && existing.renderOffset?.[2] === renderOffset?.[2]
             ) {
                 if (reconcileAdded(host, existing, tile, level, shape, rotation)) rebuild();
                 return;
@@ -578,7 +556,7 @@ export function onLocAddChange(host: WebGLOsrsRendererHost,
                 : addChangeSlotIds(host, tile, level, shape, rotation).filter((id) => host.locOverrides.get(`${tile.x},${tile.y},${level},${id}`)?.newId !== LOC_OVERRIDE_REMOVED);
             // A different object taking over the same slot inherits what its predecessor replaced.
             const replaced = Array.from(new Set([...(existing?.replacedIds ?? []), ...derived]));
-            host.addedLocs.set(key, { locId, x: tile.x, y: tile.y, level, shape, rotation, replacedIds: replaced });
+            host.addedLocs.set(key, { locId, x: tile.x, y: tile.y, level, shape, rotation, ...(renderOffset && { renderOffset }), replacedIds: replaced });
 
             if (host.instanceActive) {
                 suppressShapeSlotAt(host.locOverrides, tile.x, tile.y, level, shape);

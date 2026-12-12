@@ -1,3 +1,4 @@
+import { SceneView } from "../../../SceneView";
 import { World } from "../../../World";
 import { RegionManager } from "../../../collision/RegionManager";
 import { Player } from "../player/Player";
@@ -29,6 +30,7 @@ export class ObjectManager {
 
     /** Map objects a quest hides from one player only; the loc stays in the world for everyone else. */
     private static readonly hiddenFor = new WeakMap<Player, Map<string, GameObject>>();
+    private static readonly hideSources = new WeakMap<Player, Map<string, Set<string>>>();
 
     private static tileKey(location: Location): string {
         return `${location.getX()},${location.getY()},${location.getZ()}`;
@@ -56,23 +58,33 @@ export class ObjectManager {
     }
 
     /** Hide the map object `id` at `location` for this player alone (idempotent). */
-    public static hideMapObjectFor(player: Player, id: number, location: Location): boolean {
+    public static hideMapObjectFor(player: Player, id: number, location: Location, source = "default"): boolean {
         const base = MapObjects.get(id, location.clone(), null);
         if (!base) return false;
         const hidden = ObjectManager.playerMap(ObjectManager.hiddenFor, player);
         const key = ObjectManager.shownKey(base);
+        let sources = this.hideSources.get(player);
+        if (!sources) this.hideSources.set(player, sources = new Map());
+        let owners = sources.get(key);
+        if (!owners) sources.set(key, owners = new Set());
+        owners.add(source);
         hidden.set(key, base);
         player.getPacketSender().sendObjectRemoval(base);
         return true;
     }
 
     /** Undo hideMapObjectFor: the player sees the map object again. */
-    public static showMapObjectFor(player: Player, id: number, location: Location): void {
+    public static showMapObjectFor(player: Player, id: number, location: Location, source = "default"): void {
         const hidden = ObjectManager.hiddenFor.get(player);
         if (!hidden) return;
         const base = MapObjects.get(id, location.clone(), null);
         if (!base) return;
-        if (hidden.delete(ObjectManager.shownKey(base))) {
+        const key = ObjectManager.shownKey(base);
+        const owners = this.hideSources.get(player)?.get(key);
+        owners?.delete(source);
+        if (owners?.size) return;
+        this.hideSources.get(player)?.delete(key);
+        if (hidden.delete(key)) {
             player.getPacketSender().sendObject(base);
         }
     }
@@ -197,7 +209,7 @@ export class ObjectManager {
             if (!object) {
                 continue;
             }
-            if (viewedArea !== object.getPrivateArea()) {
+            if (!SceneView.objectVisible(player, object, viewedArea === object.getPrivateArea())) {
                 continue;
             }
             const location = object.getLocation();
@@ -224,7 +236,7 @@ export class ObjectManager {
                     if (object.getOwner() && object.getOwner() !== player) {
                         continue;
                     }
-                    if (viewedArea !== object.getPrivateArea()) {
+                    if (!SceneView.objectVisible(player, object, viewedArea === object.getPrivateArea())) {
                         continue;
                     }
                     if (this.matchesBaseMapObject(object)) {
@@ -240,7 +252,7 @@ export class ObjectManager {
             }
         }
         for (const object of MapObjects.ownerObjectsInScene(player, baseX, baseY, this.SCENE_SIZE)) {
-            player.getPacketSender().sendObject(object);
+            if (SceneView.objectVisible(player, object, true)) player.getPacketSender().sendObject(object);
         }
     }
 
@@ -387,7 +399,7 @@ export class ObjectManager {
             case OperationType.DESPAWN:
                 World.forEachNetworkPlayer((player) => {
                     if (object.getOwner() && object.getOwner() !== player) return;
-                    if (this.viewedArea(player) != object.getPrivateArea()) {
+                    if (!SceneView.objectVisible(player, object, this.viewedArea(player) === object.getPrivateArea())) {
                         // Inside a private area when a main-world loc it was shown goes: put right on return.
                         if (type == OperationType.DESPAWN && !object.getPrivateArea()) this.recordMissedRemoval(player, object);
                         return;

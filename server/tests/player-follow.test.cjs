@@ -245,3 +245,27 @@ for (const frontFirst of [true, false]) {
     }
   });
 }
+
+// A leader who re-clicks mid-walk has no trail tile that tick; the follower's fallback must still read where
+// the leader stood before its step, so both processing orders agree (PR review of #7796).
+test('a leader redirected mid-walk is followed the same in either processing order', async (t) => {
+  const run = (leaderFirst, running) => {
+    const follower = actor(t, 3241, 3218);
+    const leader = actor(t, 3240, 3218);
+    for (const e of [leader, follower]) e.p.setRunning(running);
+    follow(follower, leader);
+    const cycle = t.mock.method(core.World, 'getProcessCycle', () => 0);
+    leader.p.getMovementQueue().requestWalk(new core.Location(3230, 3218, 0));
+    const trace = [];
+    for (let i = 1; i <= 6; i++) {
+      cycle.mock.mockImplementation(() => i);
+      if (i === 3) leader.p.getMovementQueue().requestWalk(new core.Location(3236, 3226, 0));
+      for (const e of leaderFirst ? [leader, follower] : [follower, leader]) e.p.getMovementQueue().process();
+      trace.push(follower.p.getLocation().toString());
+    }
+    cycle.mock.restore();
+    for (const e of [leader, follower]) core.World.getPlayers().remove(e.p);
+    return trace;
+  };
+  for (const running of [false, true]) assert.deepEqual(run(true, running), run(false, running), `running=${running}`);
+});

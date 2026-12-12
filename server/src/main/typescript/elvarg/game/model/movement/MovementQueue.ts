@@ -1148,7 +1148,7 @@ export class MovementQueue {
             destination.equals(this.character.getLocation()) ||
             (followerDistance > 1 && !trailsLeader)
         ) {
-            destination = this.getClosestFollowTile(following) ?? destination;
+            destination = this.getClosestFollowTile(following, leaderAt) ?? destination;
         }
 
         if (
@@ -1192,12 +1192,18 @@ export class MovementQueue {
         PluginManager.emitCustomEvent("movement:follow-blocked", { entity: this.character, following, reason });
     }
 
-    private getClosestFollowTile(leader: Mobile): Location | null {
+    /** The free tile closest to the follower round the leader as it stood at `at` (this tick's start for a trailing follower). */
+    private getClosestFollowTile(leader: Mobile, at: Location = leader.getLocation()): Location | null {
         const privateArea = this.character.getPrivateArea();
         const current = this.character.getLocation();
         let bestTile: Location | null = null;
         let bestDistance = Number.POSITIVE_INFINITY;
-        for (const tile of leader.outterTiles()) {
+        const size = leader.getSize();
+        const ring: Location[] = [];
+        for (let i = 0; i < size; i++) {
+            ring.push(at.transform(i, -1), at.transform(i, size), at.transform(-1, i), at.transform(size, i));
+        }
+        for (const tile of ring) {
             if (RegionManager.blocked(tile, privateArea)) {
                 continue;
             }

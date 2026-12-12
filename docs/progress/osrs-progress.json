@@ -52141,7 +52141,7 @@
             "Main 281766303 (2 November 2026): #1925 preserves following across movement and handles stop conditions consistently.",
             "Main 3b61a15a8 (6 November 2026): #2308 fix: restore Pandemonium scenes, cargo and boat destruction; #2356 Add configurable cross-floor visibility and combat; #2431 Items: Implement Mithril seed planting. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3945 Credit a League's thorns damage with the NPC kill it lands on. #3676 Add bot takeover, return and manual behaviour commands. #3228 fix: the phoenix necklace heals the wearer at 20% Hitpoints. 6 merged PRs changed recorded implementation files for this entry.",
-            "Refs #7459 (12 December 2026): a player following a player reads the leader as of the previous tick, so it trails a tick behind whichever is processed first (rsprox 1596, 1710, 1837: a running follower stays three tiles back)."
+            "Refs #7459 (12 December 2026): a player following a player reads the leader as of the previous tick, so it trails a tick behind whichever is processed first (rsprox 1596, 1710, 1837: a running follower stays three tiles back). PR #7796; player-follow tests (both processing orders, a three-player chain, a mid-walk re-click). Not checked with two clients."
           ],
           "taskDetails": [
             {

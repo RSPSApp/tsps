@@ -88,6 +88,8 @@ export class ConfigManager {
     private readonly accessors = new Map<ConfigGroupDescriptor, ConfigOf<ConfigGroupDescriptor>>();
     private readonly listeners = new Set<(event: ConfigChanged) => void>();
     private readonly storageEventHandler?: (event: StorageEvent) => void;
+    /** Changes another tab made (localStorage `storage` events), which RuneLite's one-client config never sees. */
+    private readonly fromOtherTabs = new WeakSet<ConfigChanged>();
 
     constructor(
         private readonly events?: EventBus,
@@ -97,10 +99,17 @@ export class ConfigManager {
             this.storageEventHandler = (event) => {
                 if (!event.key || !event.key.startsWith(CONFIG_PREFIX)) return;
                 const [group, ...rest] = event.key.slice(CONFIG_PREFIX.length).split(".");
-                this.emit(new ConfigChanged(group, rest.join("."), event.oldValue ?? undefined, event.newValue ?? undefined));
+                const changed = new ConfigChanged(group, rest.join("."), event.oldValue ?? undefined, event.newValue ?? undefined);
+                this.fromOtherTabs.add(changed);
+                this.emit(changed);
             };
             window.addEventListener("storage", this.storageEventHandler);
         }
+    }
+
+    /** Whether another browser tab made this change. */
+    isFromOtherTab(event: ConfigChanged): boolean {
+        return this.fromOtherTabs.has(event);
     }
 
     registerConfig(descriptor: ConfigGroupDescriptor): void {

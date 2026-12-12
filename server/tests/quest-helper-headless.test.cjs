@@ -175,6 +175,27 @@ test('targets resolve against the cache, the scene and the containers',()=>{
  ]);
 });
 
+test('an object target is on-tile anywhere on the loc footprint, as the client matches it',()=>{
+ const objects=[
+  {id:1,x:10,y:10,plane:0,type:10,orientation:0},
+  {id:2,x:20,y:20,plane:0,type:10,orientation:1},
+  {id:3,x:30,y:30,plane:0,type:0,orientation:0},
+  {id:4,x:40,y:40,plane:1,type:11,orientation:0},
+  {id:5,x:50,y:50,plane:0,type:10,orientation:3},
+ ];
+ const sizes={1:[3,3],2:[1,2],3:[3,3],4:[2,2],5:[1,2]};
+ const scene=targets=>resolveTargets(targets,{localPlayer:{x:10,y:10,plane:0},objects},()=>true,id=>sizes[id]).map(t=>t.scene);
+ assert.deepEqual(scene([
+  {kind:'object',id:1,x:12,y:12,plane:0},
+  {kind:'object',id:1,x:13,y:12,plane:0},
+  {kind:'object',id:2,x:21,y:20,plane:0},
+  {kind:'object',id:2,x:20,y:21,plane:0},
+  {kind:'object',id:3,x:31,y:30,plane:0},
+  {kind:'object',id:4,x:41,y:41,plane:0},
+  {kind:'object',id:5,x:51,y:50,plane:0},
+ ]),['on-tile','nearby','on-tile','nearby','nearby','nearby','on-tile']);
+});
+
 const {contractFor,contractState}=require('../plugins/quests/questhelper/Contract.QuestHelper');
 
 function questCache(rows) {

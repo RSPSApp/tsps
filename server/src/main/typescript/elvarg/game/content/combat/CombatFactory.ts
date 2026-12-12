@@ -1332,7 +1332,7 @@ export class CombatFactory {
             // must read castSpell or it would award no Magic XP at all.
             if ((player.getCombat().getCastSpell() ?? player.getCombat().getPreviousCast()) != null) {
                 if (hit.isAccurate() && !defensiveMagicSplit) {
-                    player.getSkillManager().addExperience(Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2, true);
+                    CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2);
                 }
             }
         }
@@ -1343,7 +1343,7 @@ export class CombatFactory {
         }
 
         // Add hp xp (1.33/damage)
-        player.getSkillManager().addExperience(Skill.HITPOINTS, (hitDamage * OSRS_DAMAGE_XP) / 3, true);
+        CombatFactory.awardCombatExperience(player, target, Skill.HITPOINTS, (hitDamage * OSRS_DAMAGE_XP) / 3);
 
         // Magic xp was already added
         if (hit.getCombatType() === CombatType.MAGIC) {
@@ -1351,8 +1351,8 @@ export class CombatFactory {
                 return;
             }
             // Defensive casting is not an even split: 1.33 magic / 1.0 defence.
-            player.getSkillManager().addExperience(Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 3, true);
-            player.getSkillManager().addExperience(Skill.DEFENCE, hitDamage, true);
+            CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 3);
+            CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, hitDamage);
             return;
         }
 
@@ -1363,8 +1363,15 @@ export class CombatFactory {
             if (!skill) {
                 continue;
             }
-            player.getSkillManager().addExperience(skill, (hitDamage * OSRS_DAMAGE_XP) / exp.length, true);
+            CombatFactory.awardCombatExperience(player, target, skill, (hitDamage * OSRS_DAMAGE_XP) / exp.length);
         }
+    }
+
+    public static awardCombatExperience(player: Player, target: Mobile, skill: Skill, experience: number): void {
+        const award = { player, target, skill, experience, multiplier: 1 };
+        PluginManager.emitCustomEvent("combat:experience", award);
+        const multiplier = Number.isFinite(award.multiplier) && award.multiplier >= 0 ? award.multiplier : 1;
+        player.getSkillManager().addExperience(skill, experience * multiplier, true);
     }
 
     public static isAttacking(character: Mobile): boolean {
@@ -2041,7 +2048,7 @@ export class CombatFactory {
      * @param delayTicks the shot's flight time in ticks. The shot is rolled and paid now, as the
      *   worn count drops on the firing tick; only the floor drop waits until the projectile lands.
      */
-    public static decrementAmmo(player: Player, pos: Location, amount: number, delayTicks = 0) {
+    public static decrementAmmo(player: Player, pos: Location, amount: number, delayTicks = 0, target?: Mobile) {
         // Get the ranged weapon data
         const rangedWeapon = player.getCombat().getRangedWeapon();
 
@@ -2054,7 +2061,7 @@ export class CombatFactory {
         }
 
         // Plugin-owned ammunition (toxic blowpipe scales, the Gauntlet's bows) consumes itself.
-        if (PluginManager.decrementRangedAmmo(player, pos, amount, delayTicks)) {
+        if (PluginManager.decrementRangedAmmo(player, pos, amount, delayTicks, target)) {
             return;
         }
 
@@ -2137,7 +2144,7 @@ export class CombatFactory {
         // Content may keep some shots out of the roll altogether (a league relic): `saved` of
         // `amount` are neither broken nor dropped. The device's recovery applies to the rest.
         // `extra`: shots the content gives back on top (Demonic Pacts' Regenerate above 100%), added to the same stack.
-        const saving = { player, itemId: ammoItem.getId(), amount, saved: 0, extra: 0 };
+        const saving = { player, target, itemId: ammoItem.getId(), amount, saved: 0, extra: 0 };
         PluginManager.emitCustomEvent("ranged:ammo-saving", saving);
         const rolled = amount - Math.min(amount, Math.max(0, saving.saved | 0));
         const extra = Math.max(0, saving.extra | 0);

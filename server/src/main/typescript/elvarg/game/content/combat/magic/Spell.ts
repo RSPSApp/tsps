@@ -199,7 +199,7 @@ export abstract class Spell {
         return true;
     }
 
-    canCast(player: Player, del: boolean): boolean {
+    canCast(player: Player, del: boolean, target?: Mobile): boolean {
         if (player.getSkillManager().getCurrentLevel(Skill.MAGIC) < this.levelRequired()) {
             player.sendMessage(`You need a Magic level of ${this.levelRequired()} to cast this spell.`);
             player.getCombat().reset();
@@ -253,7 +253,7 @@ export abstract class Spell {
         }
 
         // Plugins (staff of the dead, Kodai wand) may negate the rune cost of a combat spell.
-        const runeSaving = { player, offensive: typeof (this as any).maximumHit === "function", saved: false, message: null as string | null };
+        const runeSaving = { player, target, offensive: typeof (this as any).maximumHit === "function", saved: false, message: null as string | null };
         PluginManager.emitCustomEvent("magic:rune-saving", runeSaving);
         if (runeSaving.saved) {
             if (runeSaving.message) {

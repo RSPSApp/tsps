@@ -422,6 +422,19 @@ function formatMessage(message, amount) {
   return message.replace("{amount}", String(amount));
 }
 
+function afterBowstringSaving(player, recipe, plan) {
+  if (recipe.group !== "stringing") return plan;
+  const string = plan.find(({ itemId, amount }) => itemId === core.ItemIdentifiers.BOW_STRING && amount === 1);
+  if (!string) return plan;
+  const request = { player, consume: true };
+  api.emitCustomEvent("fletching:bowstring-consumption", request);
+  if (request.consume !== false) return plan;
+  const reduced = plan.filter((input) => input !== string);
+  if (!canGrantAfterConsumption(player, recipe.outputId, recipe.amountMax, reduced)) return plan;
+  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You save a bow string.");
+  return reduced;
+}
+
 /** One batch: checks, materials out, product in, XP, animation, sound and message. */
 function makeBatch(player, wholeRecipe, via, provenance = null) {
   if (fletchingLevel(player) < wholeRecipe.level) {
@@ -441,13 +454,16 @@ function makeBatch(player, wholeRecipe, via, provenance = null) {
     player.sendMessage("You don't have enough inventory space.");
     return false;
   }
-  const inputs = consumePlan(player, plan.inputs);
+  const inputs = consumePlan(player, afterBowstringSaving(player, recipe, plan.inputs));
   player.getInventory().addItem(new core.Item(recipe.outputId, amount));
   animate(player, recipe);
   if (recipe.sound) core.Sounds.sendSound(player, recipe.sound);
   if (recipe.message) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, formatMessage(recipe.message, amount));
   const xp = recipe.xpEach != null ? recipe.xpEach * amount : recipe.xp;
-  if (xp > 0) player.getSkillManager().addExperiences(core.Skill.FLETCHING, xp);
+  if (xp > 0) {
+    player.getSkillManager().addExperiences(core.Skill.FLETCHING,
+      SkillActions.actionExperience(api, player, "FLETCHING", recipe.outputId, xp));
+  }
   const action = {
     inputItemIds: [...new Set(inputs.map((input) => input.itemId))],
     inputs,
@@ -456,7 +472,7 @@ function makeBatch(player, wholeRecipe, via, provenance = null) {
     location: locationSnapshot(player.getLocation()),
     ...(provenance?.startLocation ? { startLocation: provenance.startLocation } : {}),
   };
-  api.emitCustomEvent("fletching:made", { player, itemId: recipe.outputId, amount, ...action });
+  api.emitCustomEvent("fletching:made", { player, itemId: recipe.outputId, group: recipe.group, amount, ...action });
   api.emitCustomEvent("skills:produced", { player, skill: core.Skill.FLETCHING, itemId: recipe.outputId, amount, xp, kind: recipe.group, ...action });
   return true;
 }

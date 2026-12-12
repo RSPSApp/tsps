@@ -27,6 +27,56 @@ The factory and authentication/packet handlers fail closed; name locks and socke
 Only one extension can register, to prevent competing authentication flows. See the disabled-by-default
 `plugins/accounts/Characters.plugin.js` and its units.
 
+## Account onboarding and gameplay extensions
+
+Use these hooks for account-wide onboarding, progression modifiers, seasonal rules, or accessibility
+features. Register listeners with `api.onCustomEvent`. Mutable request fields carry an answer
+back to the caller. Leave a request alone when your plugin does not own the action.
+
+- `onPlayerLogin` supplies the primary `accountName` even when an alternate character is selected.
+  `isNewLoginAccount` reports missing account credentials. `isNewAccount` still reports a missing
+  save for the selected character and profile.
+- `api.core.Accounts.getAttribute(accountName, key)` reads a namespaced string shared across that
+  account's characters. `compareAndSetAttribute(accountName, key, expected, value)` writes it
+  durably if the current value matches, returns false if it differs, and throws on a write failure.
+  Use this for immutable mode selections, account-wide consent, or completion markers. In a
+  Browser Host, use it only when the host has durable account-file storage.
+- Answer `account:creation-pending` with `{ player, pending: true }` while your setup owns
+  onboarding. Emit `account:creation-complete` with `{ player }` after releasing your modal.
+  Tutorial Island, the welcome screen, and tutorial-off Ironman setup then resume normally.
+  Honor `account:skip-onboarding` for clients such as the headless agent.
+- Use `player:before-movement-input` to intercept keyboard movement before other controllers see
+  it. The request contains `player`, `packet`, and `handled`. Set `handled` to true to suppress
+  downstream dispatch. `api.core.NATIVE_CLIENT_ATTRIBUTE` identifies clients that need stock
+  chatbox menus for custom onboarding.
+- `combat:experience` exposes the player, skill, source XP, target, and a multiplier before
+  world rates. `combat:hit-finalize` runs after rerolls and now distinguishes ordinary rolled hits
+  from fixed or special hits with `standard`. Ammo and rune consumption requests carry the target
+  where there is one. These allow PvE-only bonuses and rules that leave PvP or special attacks alone.
+- `skills:action-experience` supplies `{ player, skill, itemId, xp, multiplier }` for supported
+  ordinary actions before world rates. `skills:bonus-item` supplies
+  `{ player, skill, itemId, chance }` for eligible one-item yields. The host checks backpack
+  capacity and awards an extra item after the normal output. A perk, event, or difficulty plugin
+  can change those fields without reimplementing a skill or modifying quest reward XP.
+
+Skill-specific events cover narrower mechanics:
+
+| Mechanic | Events |
+| --- | --- |
+| Production and ingredient use | `cooking:burn-chance`, `cooking:recover-ingredient`, `crafting:thread-wear`, `fletching:bowstring-consumption`, `herblore:adjust-consumption`, `herblore:adjust-output`, `smithing:coal-consumption`, `smithing:smelt-failure` |
+| Gathering and treatment | `fishing:bait-consumption`, `mining:rock-preservation`, `mining:gem-delivered`, `woodcutting:ration-consumption`, `farming:treatment-item`, `farming:herb-harvest-life`, `hunter:trap-duration`, `hunter:recover-bait` |
+| Duration and recovery | `firemaking:fire-duration`, `firemaking:campfire-duration`, `agility:course-obstacle-completed`, `sailing:salvage-miss`, `sailing:trim-boost`, `sailing:workbench-paste`, `sailing:manual-repair` |
+| Consumption and credit | `prayer:scatter-consumption`, `slayer:kill-credit`, `thieving:stun-outcome`, `food:eaten` |
+
+For example, an equipment plugin can preserve bait, a world event can extend campfires, or a
+challenge mode can adjust salvage odds with the existing skill checks and output paths still
+in charge. `food:eaten` reports whether a bite was an ordinary heal, whether standard Cooking
+makes the product, and whether the location allows blighted supplies. Read `heal` for the
+actual Hitpoints restored. The event producer is the source for each request's fields and limits.
+
+`agility:course-obstacle-completed` allows bonus energy after a successful course obstacle
+that grants XP. XP from a failed attempt does not trigger that event.
+
 ## Core access
 
 Core classes and helpers are exposed on the shared, frozen `api.core` object (built once by

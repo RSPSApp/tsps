@@ -1,11 +1,12 @@
 // Run after `yarn build`: node --test tests/accounts.test.cjs
 const assert = require('node:assert/strict');
-const { test, beforeEach } = require('node:test');
+const { test, beforeEach, after } = require('node:test');
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tsps-accounts-')), 'accounts.json');
 process.env.TSPS_ACCOUNTS_FILE = file;
 const { Accounts } = require('../dist/game/entity/impl/player/Accounts');
 beforeEach(() => { fs.rmSync(file, { force: true }); Accounts.reset(); });
+after(() => { Accounts.reset(); fs.rmSync(path.dirname(file), { recursive: true, force: true }); });
 
 test('ensure creates an account whose first character is the login name', () => {
   const entry = Accounts.ensure('Zezima', 1000);
@@ -34,6 +35,25 @@ test('the file round-trips through a restart', () => {
   Accounts.reset();
   assert.deepEqual(Accounts.charactersOf('zezima').map((c) => c.name), ['Zezima', 'Second']);
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).accounts.zezima.characters.length, 2);
+});
+
+test('account attributes compare, persist atomically, and roll back a failed update', () => {
+  const key = 'example:setup';
+  assert.equal(Accounts.compareAndSetAttribute('Zezima', key, undefined, 'pending'), true);
+  Accounts.addCharacter('zezima', 'Alt');
+  assert.equal(Accounts.compareAndSetAttribute('Alt', key, undefined, 'chosen'), false);
+  assert.equal(Accounts.compareAndSetAttribute('zezima', key, undefined, 'chosen'), false);
+  const temporary = `${file}.tmp`;
+  fs.mkdirSync(temporary);
+  try {
+    assert.throws(() => Accounts.compareAndSetAttribute('zezima', key, 'pending', 'chosen'));
+    assert.equal(Accounts.getAttribute('zezima', key), 'pending');
+  } finally {
+    fs.rmdirSync(temporary);
+  }
+  assert.equal(Accounts.compareAndSetAttribute('zezima', key, 'pending', 'chosen'), true);
+  Accounts.reset();
+  assert.equal(Accounts.getAttribute(Accounts.accountOf('alt'), key), 'chosen');
 });
 
 test('a deleted name is tombstoned for good and survives a restart', () => {

@@ -826,6 +826,25 @@ test('new mainland characters choose an account type on a world with Tutorial Is
     assert.notEqual(f.p.getInterfaceId(),679,'designer closed');assert.notEqual(f.p.getInterfaceId(),890,'no Ironman setup after it');
     assert.notEqual(f.p.getAttribute(pending),true);assert.equal(require('../plugins/modes/ironman/Common.Ironman').modeOf(f.p),'none');
   });
+  await t.test('Ironman setup resumes after the account setup provider releases its hold', async t => {
+    const f = actor(t);
+    const emit = PM.emitCustomEvent;
+    let held = true;
+    t.mock.method(PM, 'emitCustomEvent', (name, event) => {
+      if (name === 'account:creation-pending' && event.player === f.p && held) event.pending = true;
+      return emit.call(PM, name, event);
+    });
+    await login(f, true);
+    await appearance(f);
+    assert.notEqual(f.p.getInterfaceId(), 890);
+    assert.equal(f.p.getAttribute(pending), true);
+    held = false;
+    PM.emitCustomEvent('account:creation-complete', { player: f.p });
+    await flush();
+    assert.equal(f.p.getInterfaceId(), 890);
+    await button(f, 21);
+    assert.notEqual(f.p.getAttribute(pending), true);
+  });
   await t.test('chat commands wait for the initial decision too: ::teleports cannot replace the designer or the setup',async t=>{
     const f=actor(t);await login(f,true);assert.equal(f.p.getInterfaceId(),679,'PRE: the designer is up');
     const teleports=async()=>{await f.c.dispatch([{type:'chat',messageType:'public',text:'::teleports'}]);f.c.processTurnPackets();await flush();};

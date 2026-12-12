@@ -17,6 +17,7 @@ const Cooking = require("../plugins/skills/Cooking.plugin");
 const Common = require("../plugins/skills/cooking/Common.Cooking");
 const DATA = require("../plugins/skills/data/cooking.json");
 
+
 before(() => CachePipeline.initialize());
 
 // Answers the diary and rumour questions the cookers ask; each test sets what they answer.
@@ -24,6 +25,7 @@ const answers = { eliteKourend: false, rumours: 0, trio: "none" };
 Cooking._test.setApi({
   core: PluginManager.getCoreApi(),
   emitCustomEvent(name, request) {
+    if (name === "cooking:burn-chance" && request.player.burnModifier) request.burnChance *= request.player.burnModifier;
     if (name === "diary:is-complete" && request.diary === "kourend" && request.tier === "elite") request.complete = answers.eliteKourend;
     if (name === "hunter:rumours-completed") request.completed = answers.rumours;
     if (request.key === "tai_bwo_wannai_trio" && name === "quest:is-started") request.started = answers.trio !== "none";
@@ -121,6 +123,21 @@ test("foods without a Wiki chart keep their stop-burn level", () => {
   assert.equal(guppy.chance, undefined);
   assert.equal(Cooking._test.successChance(player(guppy.stopBurn), guppy, RANGE, "range"), 1);
   assert.ok(Cooking._test.successChance(player(guppy.level), guppy, RANGE, "range") < 1);
+});
+
+test("a burn modifier can affect ordinary food without affecting seaweed", () => {
+  const ordinary = player(60);
+  const cook = { ...ordinary, burnModifier: 0.8 };
+  const lobster = food("raw_lobster");
+  const burnChance = 1 - Cooking._test.successChance(cook, lobster, RANGE, "range");
+  assert.equal(Cooking._test.isSuccess(ordinary, lobster, RANGE, "range", undefined, () => burnChance * 0.9), false);
+  assert.equal(Cooking._test.isSuccess(cook, lobster, RANGE, "range", undefined, () => burnChance * 0.9), true);
+  assert.equal(Cooking._test.isSuccess(cook, lobster, RANGE, "range", undefined, () => burnChance * 0.75), false);
+
+  const seaweed = food("giant_seaweed");
+  const novice = { ...player(1), burnModifier: cook.burnModifier };
+  const seaweedBurnChance = 1 - Cooking._test.successChance(novice, seaweed, RANGE, "range");
+  assert.equal(Cooking._test.isSuccess(novice, seaweed, RANGE, "range", undefined, () => seaweedBurnChance * 0.9), false);
 });
 
 test("every food: real items, and Wiki values for each cooker it is cooked on", () => {

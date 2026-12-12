@@ -55,12 +55,24 @@ function login({ player, isNewAccount }) {
   api.emitCustomEvent("welcome-screen:skip", request);
   if (request.skip) return;
   pending.add(player);
+  resumeWelcomeScreen({ player });
+}
+
+function resumeWelcomeScreen({ player }) {
+  if (!pending.has(player)) return;
   // The synchronous login bootstrap initializes camera, chat and account varcs first.
   queueMicrotask(() => showWelcomeScreen(player));
 }
 
 function showWelcomeScreen(player) {
-  if (!pending.delete(player) || inWilderness(player)) return;
+  if (!pending.has(player)) return;
+  if (inWilderness(player)) {
+    pending.delete(player);
+    return;
+  }
+  const creation = { player, pending: false };
+  api.emitCustomEvent("account:creation-pending", creation);
+  if (creation.pending || !pending.delete(player)) return;
   visible.add(player);
   const sender = player.getPacketSender();
   sender.sendRootInterface(WELCOME_SCREEN_GROUP_ID);
@@ -128,6 +140,7 @@ module.exports = {
     api.onInterfaceActionButton(PLAY_BUTTON_UID, play);
     api.onInterfaceActionButton(BANNER_UID, openBanner);
     api.onCustomEvent("player:widget-action", escape);
+    api.onCustomEvent("account:creation-complete", resumeWelcomeScreen);
     api.onPlayerDisconnect(clear);
     api.onPlayerLogout(clear);
     api.log("registered");

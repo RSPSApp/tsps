@@ -57,7 +57,10 @@ function apply(event) {
   }
   for (const delay of SOUND_DELAYS) playSound(player, SOUND_REPAIR, delay);
   common.spam(player, REPAIRED);
-  BoatHp.heal(aboard.owner, aboard.owned, heals);
+  const repair = { player, boat: aboard.boat, itemId: event.itemId, hitpoints: heals };
+  common.api().emitCustomEvent("sailing:manual-repair", repair);
+  const restored = Number.isSafeInteger(repair.hitpoints) && repair.hitpoints > 0 ? repair.hitpoints : heals;
+  BoatHp.heal(aboard.owner, aboard.owned, restored);
   const hitpoints = BoatHp.hitpointsOf(aboard.owned);
   for (const guest of common.core().Sailing.guestsOf(aboard.boat)) {
     guest.getPacketSender().sendVarbit(VARBIT.SIDEPANEL_BOAT_HP, hitpoints);

@@ -12,6 +12,7 @@ import type { PlayerRights } from "../game/model/rights/PlayerRights";
 export interface PluginLoginPending {
   username: string;
   credentialName: string;
+  isNewLoginAccount: boolean;
   profile: import("../game/entity/impl/player/persistence/PlayerProfile").PlayerProfile;
   passwordHash: string;
   save: any | null;
@@ -57,8 +58,12 @@ export interface PluginPlayerLocationChangeEvent {
 export interface PluginPlayerLoginEvent {
   player: any;
   username: string;
-  /** True only when login created a player because no saved account exists (or no save for this profile). */
+  /** True when the selected character has no playable save for this profile. */
   isNewAccount?: boolean;
+  /** Primary credential name, even when the selected character is an alternate. */
+  accountName?: string;
+  /** No existing profile for the primary supplied credentials. */
+  isNewLoginAccount?: boolean;
   /** "main", or the world's own character chosen at login, such as "league" or "hardcore" (persistence/PlayerProfile). */
   profile?: string;
 }
@@ -1057,7 +1062,7 @@ export interface PluginRangedAmmoResolver {
 export interface PluginRangedAmmoHandler {
   checkAmmo(player: any, amountRequired: number, silent?: boolean): boolean | null;
   /** `delayTicks`: the shot's flight time; floor drops and the count apply as it lands. */
-  decrementAmmo(player: any, pos: any, amount: number, delayTicks?: number): boolean;
+  decrementAmmo(player: any, pos: any, amount: number, delayTicks?: number, target?: any): boolean;
 }
 
 /** A container that can supply runes the inventory cannot, e.g. a rune pouch. */
@@ -1755,6 +1760,7 @@ export interface PluginCoreApi {
   encodeClanSettingsDelta: typeof import("../net/protocol/ClientProtocol").encodeClanSettingsDelta;
   encodeClanVar: typeof import("../net/protocol/ClientProtocol").encodeClanVar;
   MOBILE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").MOBILE_CLIENT_ATTRIBUTE;
+  NATIVE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE;
   XPDROPS_ENABLED_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").XPDROPS_ENABLED_ATTRIBUTE;
   encodeGameframeBootstrap: typeof import("../net/protocol/ClientProtocol").encodeGameframeBootstrap;
   resolveGameframeRoot: typeof import("../net/protocol/ClientProtocol").resolveGameframeRoot;

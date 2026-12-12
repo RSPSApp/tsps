@@ -8,6 +8,7 @@
  * The messages and the food-eaten counter (varp tracking_food_eaten) follow rsprox recordings.
  */
 const DATA = require("./data/food.json");
+const { cookables } = require("../skills/data/cooking.json");
 const SkillActions = require("../skills/SkillActions");
 const {
   restoreRunEnergy,
@@ -34,6 +35,7 @@ const FOOD_EATEN_ATTRIBUTE = "food:eaten";
 /** Each eatable name -> its food and which bite it is (0 for the first). */
 const FOODS_BY_NAME = new Map();
 const FOODS_BY_ID = new Map();
+let cookedFoodIds;
 for (const food of DATA.foods) {
   if (Number.isInteger(food.itemId)) {
     FOODS_BY_ID.set(food.itemId, { food, bite: 0 });
@@ -53,6 +55,7 @@ const pendingSecondHeals = new WeakMap();
 function init(api) {
   pluginApi = api;
   core = api.core;
+  cookedFoodIds = undefined;
 }
 
 /** An item's name, or undefined for a note, a placeholder or no item at all. */
@@ -389,6 +392,26 @@ function eatMessage(food, bite, itemId) {
   return food.message ?? `You eat the ${itemName(itemId).toLowerCase()}.`;
 }
 
+/** Products of standard, experience-awarding fire and range recipes. */
+function cookedFoods(cache) {
+  const products = new Set();
+  for (const { xp, gnomeTutorial, duringQuest, cooked } of cookables) {
+    if (!(xp > 0) || gnomeTutorial || duringQuest) continue;
+    const id = typeof cooked === "number" ? cooked : cache.getObjId(cooked);
+    if (Number.isInteger(id) && id > 0) products.add(id);
+  }
+  return products;
+}
+
+/** Ordinary food gives a fixed heal without secondary effects or special consumption rules. */
+function ordinaryFood(food, item, itemId) {
+  return Number.isInteger(food.heal) && food.heal > 0 && (food.option ?? EAT_OPTION) === EAT_OPTION
+    && !food.combo && !food.special && !food.overheal && !food.then && !food.outcomes && !food.area && !food.keeps
+    && !food.boost && !food.drain && !food.restore && !food.runEnergy && !food.stamina
+    && !food.curePoison && !food.cureVenom && !food.poisonImmunity && !food.poisonDose && !food.venomDamage
+    && !item.isPresetItem?.() && !isBlightedItem(core, itemId);
+}
+
 function eat(event) {
   const { player, itemId, slot, clickType } = event;
   const found = foodBite(itemId);
@@ -400,7 +423,9 @@ function eat(event) {
     return;
   }
   const inventory = player.getInventory();
-  if (slot < 0 || slot >= inventory.capacity() || inventory.getItems()[slot]?.getId?.() !== itemId) return;
+  if (slot < 0 || slot >= inventory.capacity()) return;
+  const item = inventory.getItems()[slot];
+  if (item?.getId?.() !== itemId) return;
   if (!mayEat(player, itemId, food)) return;
 
   startTimers(player, food, bite);
@@ -414,7 +439,8 @@ function eat(event) {
   player.performAnimation(new core.Animation(EAT_ANIMATION));
 
   const message = eatMessage(food, bite, itemId);
-  const meta = inventory.getItems()[slot]?.getMeta();
+  const meta = item.getMeta();
+  const ordinary = ordinaryFood(food, item, itemId);
   // `keeps`: a food that is not used up (the corrupted shark).
   if (!food.keeps) inventory.deleteAtSlot(slot, 1, false);
   const next = leftover(food, bite);
@@ -425,7 +451,7 @@ function eat(event) {
   inventory.refreshItems();
 
   const hitpointsBefore = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
-  const foodEvent = { player, itemId, hitpointsBefore, meta };
+  const foodEvent = { player, itemId, hitpointsBefore, meta, ordinary };
   // "food:eating": the bite is going ahead (every refusal is behind it); its effects follow, then "food:eaten".
   pluginApi.emitCustomEvent("food:eating", { player, itemId });
   const after = applyFood(player, food, Math.random, foodEvent);
@@ -453,6 +479,11 @@ function eat(event) {
   const heal = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS) - hitpointsBefore;
   // `heal` is what it healed (nothing at full health); `restores` what the food restores.
   const maxHp = player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS);
+  if (ordinary) {
+    cookedFoodIds ??= cookedFoods(core.CacheDefinitions);
+    foodEvent.cooked = cookedFoodIds.has(itemId);
+    foodEvent.blightedAllowed = allowsBlightedItems(core, player);
+  }
   foodEvent.heal = heal;
   foodEvent.restores ??= healAmount(food.heal?.max ?? food.heal, maxHp, () => 0, baseLevels(player));
   pluginApi.emitCustomEvent("food:eaten", foodEvent);

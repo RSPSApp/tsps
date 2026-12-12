@@ -6,6 +6,7 @@ const Data = require("./Data.Construction");
 const House = require("./House.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
 const Menu = require("./Menu.Construction");
+const { recipeOutput, recipeGranted } = require("../SkillActions");
 const WORKBENCH = require("./data/workbench.json");
 
 // rsprox captures: Work-at opens poh_furniture_creation_menu, laid out by its own script from the
@@ -66,6 +67,19 @@ function openCategory(player, bench, index) {
     .sendInterfaceFlagsRange(FURNITURE_LIST, 1, bench.choices.length, PAUSE_BUTTON_EVENTS);
 }
 
+function recipeKey(buildable, itemId) {
+  return `construction:flatpack:${buildable.key}:${itemId}`;
+}
+
+function collectRecipes({ recipes }) {
+  for (const [key, itemId] of FLATPACK_OF) {
+    const buildable = Data.BUILDABLE_BY_KEY.get(key);
+    if (!buildable || buildable.hidden || buildable.invalidLevels || buildable.secondaryLevels?.length) continue;
+    recipes.push({ key: recipeKey(buildable, itemId), itemId, skill: "construction",
+      level: buildable.level, members: true, amount: 1 });
+  }
+}
+
 /**
  * Makes a flatpack. rsprox captures (poh_furniture_creation in flatpack mode): a piece without nails
  * takes its materials and XP on the pick, and the player sits down at the bench (workAtStool), with no
@@ -95,8 +109,12 @@ function makeFlatpack(player, bench, buildable) {
 function finishFlatpack(player, bench, buildable, materials, ticks) {
   House.useMaterials(player, buildable, materials);
   workAtStool(player, bench);
-  player.getSkillManager().addExperiences(Skill.CONSTRUCTION, CarpenterOutfit.withBonus(player, buildable.experience));
-  pending.set(player, [...(pending.get(player) ?? []), FLATPACK_OF.get(buildable.key)]);
+  const itemId = FLATPACK_OF.get(buildable.key);
+  const key = recipeKey(buildable, itemId);
+  const outputId = recipeOutput(api, player, key, itemId, 1);
+  const xp = CarpenterOutfit.withBonus(player, buildable.experience);
+  player.getSkillManager().addExperiences(Skill.CONSTRUCTION, xp);
+  pending.set(player, [...(pending.get(player) ?? []), { key, itemId, outputId }]);
   // Keyed to its own object: nothing that cancels the player's tasks may lose a flatpack already paid for.
   TaskManager.submit(new CountdownTask({}, ticks, () => deliverFlatpacks(player, 1)));
 }
@@ -104,7 +122,10 @@ function finishFlatpack(player, bench, buildable, materials, ticks) {
 /** Kept materials (a league fragment's planks) may leave no slot free: the flatpack then falls to the floor. */
 function deliverFlatpacks(player, count = Infinity) {
   const queue = pending.get(player) ?? [];
-  for (const flatpack of queue.splice(0, count)) player.getInventory().forceAdd(player, new Item(flatpack, 1));
+  for (const { key, itemId, outputId } of queue.splice(0, count)) {
+    player.getInventory().forceAdd(player, new Item(outputId, 1));
+    recipeGranted(api, player, key, itemId, outputId, 1);
+  }
   if (queue.length === 0) pending.delete(player);
 }
 
@@ -247,6 +268,7 @@ function attachWorkbench(api) {
   api.onObjectInteraction("Workbench", { "Work-at": workAt });
   api.onInterfaceActionClick(interfaceClick);
   api.onCustomEvent("interface:close", closeBench);
+  api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
   api.onItemOnObject(installFlatpack, { noted: false });
   api.onPlayerLogout(deliverOnLogout);
 }

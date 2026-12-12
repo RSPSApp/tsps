@@ -7,6 +7,8 @@
  * "an uncut emerald", "a silver bar", "a banana"; a few have their own line (bread, silver ore,
  * silk, tea). Items not seen in a capture follow the same rule ("some" for a plural name).
  */
+const { collectReward, rewardOutput, rewardGranted, rewardPool } = require("../SkillRewards");
+
 let core;
 const THEFT_ATTRIBUTE = "thieving:stall-thefts";
 const theftTimers = new WeakMap();
@@ -198,18 +200,40 @@ const MOR_UL_REK_STALLS = new Map([
 /** Stalls that share a name with others, keyed by their cache loc name. */
 const LOC_STALLS = new Map([...PORT_ROBERTS_STALLS, ...MOR_UL_REK_STALLS]);
 const ALL_STALLS = [...new Set([...STALLS.values(), ...LOC_STALLS.values()])];
+const STALL_NAME = new Map([...LOC_STALLS, ...STALLS].reverse().map(([name, stall]) => [stall, name.toLowerCase()]));
+const PROTECTED_STALL_ITEM = /(?:mould|chisel|tinderbox|silk|golovanova_fruit_top|(?:^|_)hammer|^(?:pot|jug|tiara)$)/i;
 
-function randomReward(rewards) {
+function rewardSource(stall) {
+  return `stall:${STALL_NAME.get(stall)}`;
+}
+
+function collectRewards({ recipes }) {
+  for (const stall of ALL_STALLS) {
+    const total = stall.rewards.reduce((sum, [, , weight]) => sum + weight, 0);
+    for (const [name, amount, weight] of stall.rewards) {
+      if (PROTECTED_STALL_ITEM.test(name)) continue;
+      collectReward(pluginApi, recipes, {
+        skill: "thieving", source: rewardSource(stall), level: stall.level,
+        itemId: core.ItemIds[name], amount, pool: rewardPool(weight / total),
+      });
+    }
+  }
+}
+
+function randomReward(rewards, player, stall) {
   const totalWeight = rewards.reduce((sum, [, , weight]) => sum + weight, 0);
   let roll = Math.floor(Math.random() * totalWeight);
   for (const reward of rewards) {
     roll -= reward[2];
-    if (roll < 0) {
-      return { item: new core.Item(core.ItemIds[reward[0]], reward[1]), message: reward[3] };
-    }
+    if (roll < 0) return resolveReward(reward, player, stall);
   }
-  const [itemId, amount, , message] = rewards[rewards.length - 1];
-  return { item: new core.Item(core.ItemIds[itemId], amount), message };
+  return resolveReward(rewards.at(-1), player, stall);
+}
+
+function resolveReward([name, amount, , message], player, stall) {
+  const originalId = core.ItemIds[name];
+  const id = stall && !PROTECTED_STALL_ITEM.test(name) ? rewardOutput(pluginApi, player, "thieving", rewardSource(stall), originalId, amount) : originalId;
+  return { item: new core.Item(id, amount), message: id === originalId ? message : undefined, originalId };
 }
 
 let pluginApi;
@@ -382,9 +406,9 @@ function stallFor(object, name) {
 }
 
 /** The gem counter's onyx comes before its gem table (Mod Ash, Wiki: Shop Counter (gems)). */
-function rollStall(stall) {
+function rollStall(stall, player) {
   if (stall.rare && Math.floor(Math.random() * stall.rare.chance) === 0) return randomReward(stall.rare.rewards);
-  return randomReward(stall.rewards);
+  return randomReward(stall.rewards, player, stall);
 }
 
 /** Wiki (Module:Skilling success chart): low/high interpolated by level, out of 256. */
@@ -416,7 +440,7 @@ function finishTheft(event, stall) {
       return;
     }
   }
-  const { item: reward, message } = rollStall(stall);
+  const { item: reward, message, originalId } = rollStall(stall, player);
   const request = { player, itemId: reward.getId(), amount: reward.getAmount(), stored: 0 };
   pluginApi.emitCustomEvent("storage:gather", request);
   const inventory = player.getInventory();
@@ -433,9 +457,10 @@ function finishTheft(event, stall) {
   }
   player.getSkillManager().addExperiences(core.Skill.THIEVING, stall.xp);
   spam(player, message ?? stealLine(reward));
+  rewardGranted(pluginApi, player, "thieving", rewardSource(stall), originalId, reward.getId(), amount + request.stored);
   if (stall.marksMerchant !== false) rememberTheft(player, stall, theftVarbitKey(object, stall));
   pluginApi.emitCustomEvent("thieving:success", { player, skill: core.Skill.THIEVING, petBase: stall.petBase, method: "stall",
-    stall: event.definition.getName(), itemId: reward.getId(), amount, location: object.getLocation(), objectId: object.getId() });
+    stall: event.definition.getName(), itemId: originalId, ...(reward.getId() !== originalId ? { outputItemId: reward.getId() } : {}), amount, location: object.getLocation(), objectId: object.getId() });
   const ticks = object.getId() === core.ObjectIdentifiers.BAKERY_STALL_2 ? 16 : stall.respawnTicks;
   // Content may keep the stall stocked ("thieving:deplete-stall", a league relic) and ask for another go ("thieving:done").
   const depletion = { player, object, handled: false };
@@ -501,6 +526,7 @@ function attach(api) {
   core = api.core;
   pluginApi = api;
   api.persistAttribute(THEFT_ATTRIBUTE, null);
+  api.onCustomEvent("skilling:recipe-catalog", collectRewards);
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);
   api.onNpcsInteraction([...new Set(ALL_STALLS.filter((stall) => stall.marksMerchant !== false).flatMap((stall) => stall.owners))], { "Talk-to": merchantInteraction, Trade: merchantInteraction });

@@ -102,3 +102,17 @@ test('closing the jewellery box gives the chat its typing back', async t => {
   assert.deepEqual(f.log.slice(-2), ['closesub', `script ${RESTORE_INPUT}`]);
   assert.equal(f.restores(), 1);
 });
+
+test('closing a raw text prompt calls its cancel handler once without submitting', async t => {
+  const { p, conn } = actor(t);
+  const cancel = t.mock.fn(() => assert.equal(p.getEnteredSyntaxAction(), null));
+  const execute = t.mock.fn();
+  p.setEnteredSyntaxAction({ execute, cancel });
+  p.getPacketSender().sendEnterInputPrompt('Enter a value:');
+  await conn.dispatch([{ type: 'interface_close' }]);
+  conn.processTurnPackets();
+  await conn.dispatch([{ type: 'interface_close' }]);
+  conn.processTurnPackets();
+  assert.equal(cancel.mock.callCount(), 1);
+  assert.equal(execute.mock.callCount(), 0);
+});

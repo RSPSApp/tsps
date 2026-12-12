@@ -2813,6 +2813,7 @@ export class PluginManager {
       }),
       World: require("../game/World").World,
       DisplayNames: require("../game/entity/impl/player/DisplayNames").DisplayNames,
+      NATIVE_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE,
       encodeCharacterList: require("../net/protocol/ClientProtocol").encodeCharacterList,
       encodeCharacterResult: require("../net/protocol/ClientProtocol").encodeCharacterResult,
       LOGIN_FLAG_CHARACTER_SELECT: require("../net/login/LoginTokens").LOGIN_FLAG_CHARACTER_SELECT,

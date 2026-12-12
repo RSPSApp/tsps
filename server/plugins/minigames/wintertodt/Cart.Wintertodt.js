@@ -63,8 +63,11 @@ function takeOne(player) {
   Round.setRewardsOwed(player, Round.rewardsOwed(player) - 1);
   Round.claimReward(player);
   Shared.spam(player, `You found some loot: ${lootText(reward)}`);
-  player.getInventory().adds(reward.id, reward.amount);
-  player.getInventory().refreshItems();
+  const inventory = player.getInventory();
+  const before = reward.originalId !== undefined ? inventory.getAmount(reward.id) : 0;
+  inventory.adds(reward.id, reward.amount);
+  if (reward.originalId !== undefined) Rewards.granted(player, reward, inventory.getAmount(reward.id) - before);
+  inventory.refreshItems();
   Shared.api()?.emitCustomEvent("collection-log:obtain", { player, itemId: reward.id, amount: reward.amount });
   return true;
 }

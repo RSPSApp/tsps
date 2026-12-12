@@ -27,6 +27,7 @@ const Raiments = require("./runecrafting/Raiments.Runecrafting");
 const BloodEssence = require("./runecrafting/BloodEssence.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
+const { recipeOutput, recipeGranted } = require("./SkillActions");
 let RUINS;
 /** The exit portal's sound (synth 200). */
 const EXIT_PORTAL_SOUND = 200;
@@ -548,6 +549,33 @@ function takeEssence(inventory, essenceId, count, refresh = false) {
   }
 }
 
+function runeRecipeKey(altarId, runeId) {
+  return `runecrafting:altar:${altarId}:${runeId}`;
+}
+
+function tiaraRecipeKey(talismanId, tiaraId) {
+  return `runecrafting:tiara:${talismanId}:${tiaraId}`;
+}
+
+function eligibleRune(runeId) {
+  return runeId !== ItemIdentifiers.ASTRAL_RUNE && runeId !== ItemIdentifiers.DEATH_RUNE && runeId !== ItemIdentifiers.WRATH_RUNE;
+}
+
+function collectRecipes({ recipes }) {
+  const { CacheDefinitions } = pluginApi.core;
+  for (const [altarId, { runeId, level }] of RUNES_BY_ALTAR_ID) {
+    if (!eligibleRune(runeId)) continue;
+    recipes.push({ key: runeRecipeKey(altarId, runeId), itemId: runeId, skill: "runecrafting",
+      level, members: CacheDefinitions.getItem(runeId).isMembers, amount: 1, form: "stack" });
+  }
+  const altarRunes = new Set([...RUNES_BY_ALTAR_ID.values()].map(({ runeId }) => runeId));
+  for (const [talismanId, { runeId, tiaraId }] of TIARAS_BY_TALISMAN) {
+    if (!altarRunes.has(runeId) || !eligibleRune(runeId)) continue;
+    recipes.push({ key: tiaraRecipeKey(talismanId, tiaraId), itemId: tiaraId,
+      skill: "runecrafting", level: 1, members: CacheDefinitions.getItem(tiaraId).isMembers, amount: 1 });
+  }
+}
+
 function handleCraftRunes(event) {
   if (event.objectId === OURANIA_ALTAR) {
     craftOurania(event.player);
@@ -608,12 +636,15 @@ function handleCraftRunes(event) {
   const blood = BloodEssence.roll(player, runeData.runeId, essences);
   let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + blood.amount;
   const bonusRunes = bonus;
+  const key = runeRecipeKey(event.objectId, runeData.runeId);
+  const outputId = !player.__gotrTrip && eligibleRune(runeData.runeId)
+    ? recipeOutput(pluginApi, player, key, runeData.runeId, essences * amountPerEssence + bonusRunes) : runeData.runeId;
   for (const essenceId of essenceIds) {
     // Simulate each complete input stack in order: its freed slot can hold the runes.
     const count = essenceCount(preview, essenceId);
     if (count <= 0) continue;
     takeEssence(preview, essenceId, count);
-    const output = new Item(runeData.runeId, count * amountPerEssence + bonus);
+    const output = new Item(outputId, count * amountPerEssence + bonus);
     bonus = 0;
     if (preview.getAddableAmount(output) < output.getAmount()) {
       inventory.full();
@@ -640,9 +671,9 @@ function handleCraftRunes(event) {
     player.performGraphic(CRAFT_RUNES_GRAPHIC);
     player.performAnimation(CRAFT_RUNES_ANIMATION);
     Sounds.sendSound(player, Sound.CRAFT_RUNES);
-    player
-      .getSkillManager()
-      .addExperiences(Skill.RUNECRAFTING, craftedXp);
+    player.getSkillManager().addExperiences(Skill.RUNECRAFTING, craftedXp);
+    recipeGranted(pluginApi, player, key, runeData.runeId, outputId,
+      craftedEssence * amountPerEssence + bonusRunes);
     // The rift guardian rolls per essence (Wiki).
     pluginApi.emitCustomEvent("runecrafting:success", {
       player,
@@ -650,6 +681,7 @@ function handleCraftRunes(event) {
       petBase: riftGuardianBase(event.objectId),
       rolls: craftedEssence,
       runeId: runeData.runeId,
+      ...(outputId !== runeData.runeId ? { outputItemId: outputId } : {}),
       amountPerEssence,
       runeAmount: craftedEssence * amountPerEssence + bonusRunes,
       bonusRunes,
@@ -832,11 +864,15 @@ function handleBindTiara(event) {
   const tiara = TIARAS_BY_TALISMAN.get(talismanId);
   if (!tiara || tiara.runeId !== runeData.runeId || !inventory.contains(ItemIdentifiers.TIARA) || !inventory.contains(talismanId)) return;
   event.handled = true;
+  const key = tiaraRecipeKey(talismanId, tiara.tiaraId);
+  const outputId = eligibleRune(tiara.runeId) ? recipeOutput(pluginApi, player, key, tiara.tiaraId, 1) : tiara.tiaraId;
   inventory.delete(talismanId, 1);
   inventory.delete(ItemIdentifiers.TIARA, 1);
-  inventory.addItem(new Item(tiara.tiaraId, 1));
+  const output = new Item(outputId, 1);
+  inventory.addItem(output);
   player.getSkillManager().addExperiences(Skill.RUNECRAFTING, tiara.xp);
-  spam(player, "You bind the power of the talisman into your Tiara.");
+  if (outputId === tiara.tiaraId) spam(player, "You bind the power of the talisman into your Tiara.");
+  recipeGranted(pluginApi, player, key, tiara.tiaraId, outputId, 1);
   pluginApi.emitCustomEvent("runecrafting:tiara", { player, tiaraId: tiara.tiaraId });
 }
 
@@ -1293,6 +1329,7 @@ module.exports = {
     DarkEssence.attach(api);
     BarkArmour.attach(api);
     api.onCustomEvent("runecrafting:altar-rune", answerAltarRune);
+    api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
 
     for (const talisman of TALISMANS.values()) {
       api.onItemAction(talisman.name, { Locate: handleTalismanLocate });

@@ -21,6 +21,7 @@ const Sessions = require("./Sessions.Smithing");
 const Godswords = require("./Godswords.Smithing");
 const DragonShields = require("./DragonShields.Smithing");
 const Common = require("./Common.Smithing");
+const { recipeOutput, recipeGranted } = require("../SkillActions");
 const { hasHammer, messageBox, spam, varbit, varp, hammering, smithsUniformChance } = Common;
 
 const MAIN_MODAL = "toplevel_osrs_stretch:mainmodal";
@@ -37,6 +38,12 @@ const FIRST_PRODUCT_COMPONENT = 9;
 const LAST_PRODUCT_COMPONENT = 38;
 // The rusted anvil in Lumbridge can only be used to smith bronze.
 const RUSTED_ANVIL_BRONZE_ONLY_MESSAGE = "You can only use bronze bars to smith on this anvil.";
+/** Weapons and armour from the standard metal bars. Tools and components feed other skills. */
+const RANDOMIZABLE_PRODUCTS = new Set([
+  "Dagger", "Sword", "Scimitar", "Longsword", "2h sword", "Mace", "Warhammer", "Battleaxe",
+  "Chainbody", "Platelegs", "Plateskirt", "Platebody", "Med helm", "Full helm", "Sq shield", "Kiteshield",
+  "Knives",
+]);
 // Wiki (Rusted anvil): selecting Smith without any bronze bars.
 const RUSTED_ANVIL_NO_BRONZE_MESSAGE = "You need a bronze bar to smith equipment on this anvil.";
 
@@ -84,13 +91,40 @@ function remainsAtStation(player, context) {
     && location.z === context.startLocation.z;
 }
 
-function canGrantAfterConsumption(player, product) {
+function canGrantAfterConsumption(player, product, itemId) {
   const inventory = player.getInventory();
   if (typeof inventory.getCopiedItems !== "function" || typeof Core.Inventory !== "function") return true;
   const preview = new Core.Inventory(player).setItems(inventory.getCopiedItems());
   preview.deleted(product.barId, product.bars, false);
-  const output = new Core.Item(product.itemId, product.amount);
+  const output = new Core.Item(itemId, product.amount);
   return preview.getAddableAmount(output) >= product.amount;
+}
+
+function recipeKey(product) {
+  return `smithing:anvil:${product.barId}:${product.itemId}`;
+}
+
+function collectRecipes({ recipes, chaos }) {
+  const I = Core.ItemIdentifiers;
+  // Preserve the tutorial dagger and equipment requested by quests.
+  const protectedItems = new Set([
+    I.BRONZE_DAGGER, I.BRONZE_MED_HELM, I.IRON_CHAINBODY, I.BRONZE_BATTLEAXE, I.IRON_LONGSWORD,
+    I.BRONZE_PLATEBODY, I.IRON_PLATEBODY, I.STEEL_LONGSWORD, I.STEEL_DAGGER, I.STEEL_MACE,
+    I.STEEL_WARHAMMER, I.STEEL_FULL_HELM, I.STEEL_PLATEBODY, I.STEEL_PLATELEGS, I.STEEL_BATTLEAXE,
+    I.STEEL_MED_HELM, I.STEEL_CHAINBODY, I.ADAMANT_CHAINBODY, I.ADAMANT_SCIMITAR,
+  ]);
+  // A Porcine of Interest supplies its own scimitar. Keep the ordinary catalogue stable.
+  if (!chaos) protectedItems.add(I.BRONZE_SCIMITAR);
+  for (const barId of Data.anvilBars()) {
+    for (const product of Data.productsFor(barId)) {
+      if (product.quest || protectedItems.has(product.itemId) || !RANDOMIZABLE_PRODUCTS.has(product.label)) continue;
+      recipes.push({
+        key: recipeKey(product), itemId: product.itemId, amount: product.amount, level: product.level,
+        skill: "smithing", members: product.members || Core.CacheDefinitions.getItem(product.itemId).isMembers,
+        form: Core.ItemDefinition.forId(product.itemId).isStackable() ? "stack" : "single",
+      });
+    }
+  }
 }
 
 /** Members products on a free world, and products behind a quest the client greys out. */
@@ -130,13 +164,18 @@ function titleCase(name) {
 }
 
 function smithOnce(player, product, provenance) {
-  if (!remainsAtStation(player, provenance) || !canSmith(player, product) || !canGrantAfterConsumption(player, product)) return false;
+  if (!remainsAtStation(player, provenance) || !canSmith(player, product)) return false;
+  const itemId = recipeOutput(Core.api, player, recipeKey(product), product.itemId, product.amount);
+  if (!canGrantAfterConsumption(player, product, itemId)) return false;
   const inventory = player.getInventory();
   inventory.deleteNumber(product.barId, product.bars);
-  inventory.addItem(new Core.Item(product.itemId, product.amount));
+  inventory.addItem(new Core.Item(itemId, product.amount));
   player.performAnimation(hammering(ITEM_ANIMATION_DELAY));
   player.getSkillManager().addExperiences(Core.Skill.SMITHING, product.xp);
-  spam(player, `You hammer the ${product.metal} and make ${product.phrase}.`);
+  if (itemId === product.itemId) {
+    spam(player, `You hammer the ${product.metal} and make ${product.phrase}.`);
+  }
+  recipeGranted(Core.api, player, recipeKey(product), product.itemId, itemId, product.amount);
   const action = {
     inputItemIds: [product.barId],
     inputs: [{ itemId: product.barId, amount: product.bars }],
@@ -148,7 +187,7 @@ function smithOnce(player, product, provenance) {
     player, skill: Core.Skill.SMITHING, itemId: product.itemId, amount: product.amount, metal: product.metal, label: product.label, ...action,
     ...(provenance ? { source: "anvil", objectId: provenance.stationObjectId } : {}),
   });
-  Core.api.emitCustomEvent("skills:produced", { player, skill: Core.Skill.SMITHING, itemId: product.itemId, amount: product.amount, xp: product.xp, kind: "smith", ...action });
+  Core.api.emitCustomEvent("skills:produced", { player, skill: Core.Skill.SMITHING, itemId, amount: product.amount, xp: product.xp, kind: "smith", ...action, outputItemId: itemId });
   return true;
 }
 
@@ -344,6 +383,7 @@ function watchMenus() {
 
 module.exports = function attach(api) {
   api.onServerStartup(watchMenus);
+  api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
   api.onObjectInteraction("Anvil", { Smith: smith });
   api.onObjectInteraction("An experimental anvil", { Use: smith });
   api.onObjectInteraction("Rusted anvil", { Smith: smithRustedAnvil });

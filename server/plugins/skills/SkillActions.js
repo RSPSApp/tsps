@@ -65,4 +65,37 @@ function delaySkilling(emitter, player, ticks) {
   emitter?.emitCustomEvent("skills:delay", { player, ticks });
 }
 
-module.exports = { pauseForLevelUp, modalPause, actionInterval, delaySkilling };
+/** Resolves a recipe's item before capacity checks or granting its output. */
+function recipeOutput(api, player, recipeKey, itemId, amount, bonus = false) {
+  const request = { player, recipeKey, itemId, amount, bonus };
+  api?.emitCustomEvent?.("skilling:recipe-output", request);
+  if (!Number.isSafeInteger(request.itemId) || request.itemId <= 0 || request.itemId === itemId) return itemId;
+  const tutorial = { player, active: false };
+  api.emitCustomEvent("tutorial:is-active", tutorial);
+  return tutorial.active ? itemId : request.itemId;
+}
+
+/** Reports a changed output only once it has been granted. */
+function recipeGranted(api, player, recipeKey, originalItemId, itemId, amount, bonus = false) {
+  if (itemId !== originalItemId && amount > 0) {
+    api.emitCustomEvent("skilling:recipe-granted", { player, recipeKey, originalItemId, itemId, amount, bonus });
+  }
+}
+
+/** Gives only the portion of the bonus that fits after the native output. */
+function giveRecipeBonus(api, player, recipeKey, itemId, amount) {
+  if (amount <= 0) return 0;
+  const bonus = recipeOutput(api, player, recipeKey, itemId, amount, true);
+  if (bonus === itemId) return 0;
+  const inventory = player.getInventory();
+  const item = new api.core.Item(bonus, amount);
+  const granted = Math.min(amount, inventory.getAddableAmount(item));
+  if (granted <= 0) return 0;
+  item.setAmount(granted);
+  inventory.addItem(item);
+  recipeGranted(api, player, recipeKey, itemId, bonus, granted, true);
+  api.emitCustomEvent("items:obtained", { player, itemId: bonus, amount: granted, source: "skilling-recipe-bonus" });
+  return granted;
+}
+
+module.exports = { pauseForLevelUp, modalPause, actionInterval, delaySkilling, recipeOutput, recipeGranted, giveRecipeBonus };

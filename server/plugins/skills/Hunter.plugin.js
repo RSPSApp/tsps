@@ -44,6 +44,8 @@ module.exports = {
     api.persistAttribute(Matthias.ATTRIBUTE, false);
     api.persistAttribute(ImplingTracker.TOTALS_ATTRIBUTE, {});
     api.onCustomEvent("hunter:success", Rumours.success);
+    api.onCustomEvent("skilling:recipe-catalog", Traps.collectGatheringRecipes);
+    api.onCustomEvent("skilling:recipe-catalog", Catching.collectGatheringRecipes);
     api.onCustomEvent("equipment:effects", Context.addOutfitSetText);
     api.onCustomEvent("hunter:impling-caught", Overworld.caught);
     api.onCustomEvent("hunter:impling-caught", ImplingTracker.caught);

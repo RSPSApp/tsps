@@ -17,7 +17,7 @@ const SpiritFlakes = require("./fishing/SpiritFlakes.Fishing");
 const KarambwanVessel = require("./fishing/Karambwan.Fishing");
 const ClueBottles = require("./fishing/ClueBottles.Fishing");
 const Relocation = require("./fishing/Relocation.Fishing");
-const { pauseForLevelUp, modalPause } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 // Ticks per resource roll (Wiki: Game tick/Action lengths): rods 5, net, cage and harpoon
@@ -744,9 +744,13 @@ function storageRoom(player, itemId) {
 function giveCatch(player, itemId, amount, xp = 0, tool = null) {
   const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool };
   pluginApi?.emitCustomEvent("storage:gather", request);
-  if (amount > request.stored) {
-    player.getInventory().addItem(new Item(itemId, amount - request.stored));
-  }
+  const stored = Math.max(0, Math.min(amount, request.stored));
+  if (amount === stored) return stored;
+  const inventory = player.getInventory();
+  const item = new Item(itemId, amount - stored);
+  const accepted = inventory.getAddableAmount?.(item) ?? item.getAmount();
+  inventory.addItem(item);
+  return stored + accepted;
 }
 
 /** Messages and returns null when the player can't fish with this tool, else the variant. */
@@ -888,19 +892,49 @@ function statement(player, text) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text), new EndDialogue(1)));
 }
 
-/** Whether this fish has somewhere to go: a free slot, its own stack, or an open fish barrel. */
-function hasRoom(player, fish) {
+// These catches are repeatable outside quests and activities. Trophy fish, bait and specialist spots keep their own loot.
+const GATHERABLE_FISH = new Set([
+  FISH.SHRIMP, FISH.ANCHOVY, FISH.SARDINE, FISH.HERRING, FISH.TROUT, FISH.PIKE, FISH.SALMON,
+  FISH.TUNA, FISH.LOBSTER, FISH.SWORDFISH, FISH.SHARK, FISH.MACKEREL, FISH.COD, FISH.BASS,
+  FISH.CAVE_EEL, FISH.SLIMY_EEL, FISH.SWAMP_SLIMY_EEL, FISH.ANGLERFISH,
+]);
+
+function gatheringKey(fish) {
+  return `fishing:catch:${fish.id}`;
+}
+
+function collectGatheringRecipes({ recipes }) {
+  const seen = new Set();
+  for (const fish of GATHERABLE_FISH) {
+    if (seen.has(fish.id)) continue;
+    seen.add(fish.id);
+    const item = CacheDefinitions.getItem(fish.id);
+    recipes.push({
+      key: gatheringKey(fish), itemId: fish.id, level: fish.level, skill: "fishing",
+      members: item.isMembers === true, amount: 1, category: "gathering", form: "single",
+    });
+  }
+}
+
+function eligibleCatch(tool, fish, spotId) {
+  return spotId !== NpcIds.FISHING_SPOT_43 && tool !== TOOLS.KARAMBWANJI_NET && GATHERABLE_FISH.has(fish);
+}
+
+function catchOutput(player, tool, fish, spotId) {
+  return eligibleCatch(tool, fish, spotId) ? recipeOutput(pluginApi, player, gatheringKey(fish), fish.id, 1) : fish.id;
+}
+
+/** Whether the catch has somewhere to go: a free slot, its own stack, or an open fish barrel. */
+function hasRoom(player, itemId) {
   const inventory = player.getInventory();
-  return inventory.getFreeSlots() > 0 || storageRoom(player, fish.id) ||
-    (inventory.contains(fish.id) && pluginApi.core.ItemDefinition.forId(fish.id).isStackable());
+  return inventory.getFreeSlots() > 0 || storageRoom(player, itemId) ||
+    (inventory.contains(itemId) && pluginApi.core.ItemDefinition.forId(itemId).isStackable());
 }
 
 /** A full inventory only stops fishing when the catch has nowhere to stack. */
-function inventoryBlocks(player, tool) {
+function inventoryBlocks(player, tool, spotId) {
   const inventory = player.getInventory();
-  return inventory.isFull() &&
-    !tool.fish.some((fish) => inventory.contains(fish.id) && pluginApi.core.ItemDefinition.forId(fish.id).isStackable()) &&
-    !tool.fish.some((fish) => storageRoom(player, fish.id));
+  return inventory.isFull() && !tool.fish.some((fish) => hasRoom(player, catchOutput(player, tool, fish, spotId)));
 }
 
 /**
@@ -914,7 +948,7 @@ function inventoryBlocks(player, tool) {
  * catch, so big net junk doubles. Rada's blessing stays fish-only except at Stranglewood,
  * whose Wiki page explicitly includes non-fish items.
  */
-function landExtra(player, tool, variant, fish, amount, flaked) {
+function landExtra(player, tool, variant, fish, outputId, amount, flaked) {
   const source = RadasBlessing.rollExtraFish(player, flaked ? SpiritFlakes.EXTRA_FISH_CHANCE : 0);
   if (!source || (source === "blessing" && fish.junk && tool !== TOOLS.STRANGLEWOOD_ROD)) return;
   const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : null;
@@ -922,8 +956,8 @@ function landExtra(player, tool, variant, fish, amount, flaked) {
     if (message) spam(player, message);
     return;
   }
-  if (!hasRoom(player, fish)) return;
-  giveCatch(player, fish.id, amount, 0, tool);
+  if (!hasRoom(player, outputId)) return;
+  giveCatch(player, outputId, amount, 0, tool);
   if (message) spam(player, message);
 }
 
@@ -934,28 +968,33 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   const landed = [];
   for (const kind of caught) {
     const fish = bigOrFish(kind);
-    if (!hasRoom(player, fish)) break;
+    const outputId = catchOutput(player, tool, fish, spotId);
+    if (!hasRoom(player, outputId)) break;
     const amount = fish.amount(player);
-    landed.push({ fish, kind, amount, flaked: tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player) });
+    const flaked = tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player);
+    const xp = fish.experience * xpMultiplier;
+    let credited = 0;
     if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
-      giveCatch(player, fish.id, amount, fish.experience * xpMultiplier, tool);
-      spam(player, fish.message(amount));
+      credited = giveCatch(player, outputId, amount, xp, tool);
+      if (outputId === fish.id) spam(player, fish.message(amount));
+      recipeGranted(pluginApi, player, gatheringKey(fish), fish.id, outputId, credited);
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
       // `place` names the spot with a table of its own: "stranglewood" or "fortis-park".
       if (fish.junk) pluginApi.emitCustomEvent("fishing:junk", { player, itemId: fish.id, amount, place: tool === TOOLS.STRANGLEWOOD_ROD ? "stranglewood" : tool === TOOLS.PARK_NET ? "fortis-park" : undefined });
     }
+    landed.push({ fish, kind, outputId, amount, credited, flaked });
     if (variant.crystal) {
       CrystalHarpoon.tryUseCharge(player);
     }
-    player.getSkillManager().addExperiences(Skill.FISHING, fish.experience * xpMultiplier);
+    player.getSkillManager().addExperiences(Skill.FISHING, xp);
     for (const [skill, xp] of fish.extraXp) {
       player.getSkillManager().addExperiences(skill, xp);
     }
   }
   // Rada's blessing and the flakes roll once for each fish, after the whole catch has its slots.
-  for (const { fish, amount, flaked } of landed) {
-    landExtra(player, tool, variant, fish, amount, flaked);
+  for (const { fish, outputId, amount, flaked } of landed) {
+    landExtra(player, tool, variant, fish, outputId, amount, flaked);
   }
   // One bottle roll set per natural catch batch; Rada's extra is not another action.
   // The tutorial pond is outside the supported scope; no retail exclusion is inferred.
@@ -981,6 +1020,11 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   if (bait !== undefined) {
     useBait(player, bait);
   }
+  for (const { fish, outputId, credited } of landed) {
+    if (credited > 0 && outputId === fish.id && eligibleCatch(tool, fish, spotId)) {
+      giveRecipeBonus(pluginApi, player, gatheringKey(fish), fish.id, credited);
+    }
+  }
   return stop;
 }
 
@@ -989,7 +1033,7 @@ function startFishing(player, npc, tool, activeSessions) {
     return true;
   }
 
-  if (inventoryBlocks(player, tool)) {
+  if (inventoryBlocks(player, tool, npc.getId())) {
     inventoryFull(player);
     return true;
   }
@@ -1105,7 +1149,7 @@ class FishingTask extends Task {
         continue;
       }
 
-      if (inventoryBlocks(player, session.tool)) {
+      if (inventoryBlocks(player, session.tool, session.npcId)) {
         stopFishing(this.activeSessions, player, false);
         inventoryFull(player);
         continue;
@@ -1232,6 +1276,7 @@ module.exports = {
     api.onCustomEvent("level-up:popup-opened", pauseFishing);
     api.onCustomEvent("player:interaction-cleared", interruptFishingForInteraction);
     api.onCustomEvent("player:emote", interruptFishingForEmote);
+    api.onCustomEvent("skilling:recipe-catalog", collectGatheringRecipes);
 
     // Returning false leaves spots this plugin doesn't fish (aerial...) to others.
     function startFishingInteraction(event) {

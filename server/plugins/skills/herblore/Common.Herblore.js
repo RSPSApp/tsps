@@ -20,6 +20,7 @@ let api = null;
 let core = null;
 let herbsByGrimy = null;
 let recipesByIngredient = null;
+let recipes = null;
 let unfinishedByHerb = null;
 let grindsByItem = null;
 
@@ -44,6 +45,7 @@ function index() {
     herbsByGrimy.set(gameval("obj", herb.grimy), { ...herb, grimyId: gameval("obj", herb.grimy), cleanId: gameval("obj", herb.clean) });
   }
   recipesByIngredient = new Map();
+  recipes = [];
   unfinishedByHerb = new Map();
   grindsByItem = new Map();
   for (const row of DATA.grinding) {
@@ -53,6 +55,7 @@ function index() {
   const bases = new Set([gameval("obj", "vial_water"), gameval("obj", "vial_blood")]);
   for (const row of DATA.recipes) {
     const recipe = { ...row, productId: gameval("obj", row.product), ingredients: items(row.ingredients), returns: items(row.returns) };
+    recipes.push(recipe);
     for (const { id } of recipe.ingredients) {
       if (!recipesByIngredient.has(id)) recipesByIngredient.set(id, []);
       recipesByIngredient.get(id).push(recipe);
@@ -84,6 +87,11 @@ function recipesWith(firstId, secondId) {
   return (recipesByIngredient.get(firstId) ?? []).filter((recipe) =>
     recipe.ingredients.some(({ id }) => id === secondId) && (firstId !== secondId
       || recipe.ingredients.find(({ id }) => id === firstId).count >= 2));
+}
+
+function allRecipes() {
+  index();
+  return recipes;
 }
 
 /** A recipe can refuse its last (secondary) ingredient used again on its product. */
@@ -248,7 +256,7 @@ function takePlain(inventory, id, count) {
 
 module.exports = {
   MIX_ANIMATION, MIX_SOUND, PRESET_REFUSAL, restricted, plainAmount, takePlain,
-  init, gameval, herbFor, grindFor, recipesWith, repeatMessage, answerClean, answerUnfinished, answerHerbs, level, actionsPerCycle, questDone, unlocked, questStage, canUseHerblore,
+  init, gameval, herbFor, grindFor, recipesWith, allRecipes, repeatMessage, answerClean, answerUnfinished, answerHerbs, level, actionsPerCycle, questDone, unlocked, questStage, canUseHerblore,
   wearsHerbloreCape, spam, mesbox, animate, sound, addXp, run,
   get api() { return api; },
   get core() { return core; },

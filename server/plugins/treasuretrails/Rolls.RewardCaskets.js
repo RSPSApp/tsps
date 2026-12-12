@@ -13,7 +13,7 @@ function randomValue(random) {
  * weight grows and the pool grows by the same, so the other rows keep their weights (a league's
  * boosted casket uniques).
  */
-function rollTable(table, count, random = Math.random, multiplier = () => 1) {
+function rollTable(table, count, random = Math.random, multiplier = () => 1, onDrop) {
   if (!table || !Number.isSafeInteger(table.out_of) || table.out_of < 1 ||
       !Array.isArray(table.entries) || !table.entries.length) throw new Error("Invalid casket reward table");
   if (!Number.isInteger(count) || count < 0 || !Array.isArray(table.rolls) ||
@@ -40,7 +40,9 @@ function rollTable(table, count, random = Math.random, multiplier = () => 1) {
     for (const item of Array.isArray(row.items) ? row.items : [row]) {
       const [minimum, maximum] = item.quantity;
       const amount = minimum === maximum ? minimum : minimum + Math.floor(randomValue(random) * (maximum - minimum + 1));
-      drops.push({ itemId: item.item_id, amount, noted: item.noted });
+      const drop = { itemId: item.item_id, amount, noted: item.noted };
+      onDrop?.(row, item, drop);
+      drops.push(drop);
     }
   }
   return drops;
@@ -52,9 +54,39 @@ function validItem(item) {
     item.quantity.every(value => Number.isSafeInteger(value) && value > 0) && item.quantity[0] <= item.quantity[1];
 }
 
-function roll(tier, count, random = Math.random, multiplier = () => 1) {
+function roll(tier, count, random = Math.random, multiplier = () => 1, onDrop) {
   if (!Object.prototype.hasOwnProperty.call(TABLES, tier)) throw new Error("Unsupported casket reward tier");
-  return rollTable(TABLES[tier], count, random, multiplier);
+  return rollTable(TABLES[tier], count, random, multiplier, onDrop);
+}
+
+function rewardRow(tier, table, row, item) {
+  const chance = row.weight / table.out_of;
+  return {
+    source: "clue",
+    tier,
+    kind: row.section ?? (row.unique ? "unique" : "main"),
+    itemId: item.item_id,
+    noted: item.noted,
+    maxAmount: item.quantity[1],
+    odds: chance >= 0.1 ? "common" : chance >= 0.01 ? "uncommon" : chance >= 0.001 ? "rare" : "very-rare",
+  };
+}
+
+function collectRewards(request, tables = TABLES) {
+  for (const [tier, table] of Object.entries(tables)) {
+    for (const row of table.entries) {
+      for (const item of row.items ?? [row]) request.rows.push(rewardRow(tier, table, row, item));
+    }
+  }
+}
+
+function resolveReward(api, player, tier, table = TABLES[tier]) {
+  if (!api || !player || !table) return undefined;
+  return (row, item, drop) => {
+    const request = { player, row: rewardRow(tier, table, row, item), itemId: drop.itemId };
+    api.emitCustomEvent("rewards:loot-output", request);
+    if (Number.isSafeInteger(request.itemId) && request.itemId > 0) drop.itemId = request.itemId;
+  };
 }
 
 /** The source casket rolls name on "drops:chance" { player, source, rules }. */
@@ -76,4 +108,4 @@ function uniqueMultiplier(api, player) {
     : 1);
 }
 
-module.exports = { roll, rollTable, uniqueMultiplier, UNIQUES_SOURCE, UNIQUES_SECTION };
+module.exports = { roll, rollTable, collectRewards, resolveReward, uniqueMultiplier, UNIQUES_SOURCE, UNIQUES_SECTION };

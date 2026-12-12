@@ -2,6 +2,7 @@
 
 const SkillingTimer = require("../SkillingTimer");
 const C = require("./Context.Hunter");
+const { recipeOutput, recipeGranted, giveRecipeBonus } = require("../SkillActions");
 const { H, ANIM, level, requireLevel, hasTool, distance, nearby, active, available, roll, rewardItems,
   exchange, catchExchange, catchRefusal, drop, xp, chance, begin, hide, removeObject, questComplete } = C;
 
@@ -317,12 +318,24 @@ function collect(event, reset = false, check = true) {
   if (["luring", "closing"].includes(trap.state)) { player.sendMessage("Wait until the creature has finished investigating your trap."); return true; }
   if (check && trap.state !== "caught") return true;
   const rewards = trap.state === "caught" ? (trap.rewards ??= rewardsFor(player, trap)) : [];
-  const items = returnedItems(trap).concat(rewards);
+  const outputs = rewards.map(([originalId, amount]) => {
+    const key = trapRecipe(trap.creature, originalId) ? gatheringKey(trap.creature, originalId) : null;
+    const itemId = key ? recipeOutput(H.api, player, key, originalId, amount) : originalId;
+    return { key, originalId, itemId, amount };
+  });
+  const items = returnedItems(trap).concat(outputs.map(({ itemId, amount }) => [itemId, amount]));
   if (!catchExchange(player, [], items, false)) { catchRefusal(player, [], items); return true; }
   const def = H.data.traps[trap.kind];
   if (!begin(player, def.dismantleTicks ?? 2, def.dismantle ?? ANIM.TAKE, () => {
     if (!H.traps.has(trap) || !owned(player, object) || !catchExchange(player, [], items)) return;
-    if (trap.state === "caught") xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc);
+    if (trap.state === "caught") {
+      xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc);
+      for (const { key, originalId, itemId, amount } of outputs) {
+        if (!key) continue;
+        recipeGranted(H.api, player, key, originalId, itemId, amount);
+        if (itemId === originalId) giveRecipeBonus(H.api, player, key, itemId, amount);
+      }
+    }
     const { kind, location, base } = trap;
     const caught = trap.state === "caught";
     remove(trap);
@@ -576,6 +589,35 @@ function process() {
   }
 }
 
+const GATHERABLE_TRAP_TYPES = new Set(["bird", "box", "deadfall", "pit", "swamp", "orange", "red", "black"]);
+
+function gatheringKey(creature, itemId) {
+  return `hunter:trap:${creature.npc}:${itemId}`;
+}
+
+function trapRecipe(creature, itemId) {
+  const I = H.core.ItemIdentifiers;
+  if (!GATHERABLE_TRAP_TYPES.has(creature.trap) || [I.BONES, I.BIG_BONES, I.BLACK_CHINCHOMPA,
+    I.JERBOA_TAIL, I.BARB_TAIL_HARPOON, I.SUNFIRE_SPLINTERS].includes(itemId)) return;
+  const quantity = creature.loot.find(([id, min, max]) => id === itemId && (max == null || min === max))?.[1];
+  if (!quantity || !H.core.CacheDefinitions.getItem(itemId).isTradable) return;
+  return quantity;
+}
+
+function collectGatheringRecipes({ recipes }) {
+  for (const creature of H.data?.creatures ?? []) {
+    for (const [itemId] of creature.loot) {
+      const amount = trapRecipe(creature, itemId);
+      if (!amount) continue;
+      recipes.push({
+        key: gatheringKey(creature, itemId), itemId, level: Math.max(creature.level, H.data.traps[creature.trap].level),
+        skill: "hunter", members: true, amount, category: "gathering",
+        form: H.core.ItemDefinition.forId(itemId).isStackable() ? "stack" : "single",
+      });
+    }
+  }
+}
+
 /** The catch's loot and XP, as content may change them ("hunter:rewards", a league relic's doubled box traps). */
 function rewardsFor(player, trap) {
   const request = { player, kind: trap.kind, npcId: trap.creature.npc, rewards: catchRewards(trap), xp: trap.creature.xp };
@@ -622,4 +664,4 @@ function cleanup({ player }) {
 }
 
 module.exports = { activate, groundActivate, build, useNet, combineNet, check, dismantle, reset, investigate, bait, process, cleanup,
-  find, owned, limit, materials, remove, lay, setState, setPitState, returnedItems, catchRewards };
+  find, owned, limit, materials, remove, lay, setState, setPitState, returnedItems, catchRewards, collectGatheringRecipes };

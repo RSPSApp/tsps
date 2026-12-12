@@ -184,6 +184,28 @@ const EQUIPMENT = [
   Items.TORAGS_HELM, Items.TORAGS_HAMMERS, Items.TORAGS_PLATEBODY, Items.TORAGS_PLATELEGS,
   Items.VERACS_HELM, Items.VERACS_FLAIL, Items.VERACS_BRASSARD, Items.VERACS_PLATESKIRT,
 ];
+
+function equipmentReward(itemId, index) {
+  return { source: "barrows", tier: Math.floor(index / 4), kind: "equipment", itemId, noted: false, maxAmount: 1 };
+}
+
+function collectRewards({ rows }) {
+  for (const [index, itemId] of EQUIPMENT.entries()) rows.push(equipmentReward(itemId, index));
+}
+
+function resolveEquipmentRewards(player, rewards) {
+  return rewards.map(item => {
+    const itemId = item.getId();
+    const index = EQUIPMENT.indexOf(itemId);
+    if (index === -1) return item;
+    const request = { player, row: equipmentReward(itemId, index), itemId };
+    pluginApi.emitCustomEvent("rewards:loot-output", request);
+    return Number.isSafeInteger(request.itemId) && request.itemId > 0 && request.itemId !== itemId
+      ? new Item(request.itemId, item.getAmount())
+      : item;
+  });
+}
+
 const CREATURES = new Set([Npcs.BLOODWORM, Npcs.CRYPT_RAT, Npcs.GIANT_CRYPT_RAT, Npcs.GIANT_CRYPT_RAT_2, Npcs.GIANT_CRYPT_RAT_3, Npcs.CRYPT_SPIDER, Npcs.GIANT_CRYPT_SPIDER,
   Npcs.SKELETON_17, Npcs.SKELETON_18, Npcs.SKELETON_19, Npcs.SKELETON_20]);
 const sessions = new WeakMap();
@@ -926,7 +948,8 @@ function searchChest(player, clickType) {
   }
   const diary = { player, diary: "morytania", tier: "hard", complete: false };
   pluginApi.emitCustomEvent("diary:is-complete", diary);
-  const rewards = eliteClueForm(player, rollRewards(run, diary.complete === true, chestBoost(player)));
+  const rolled = eliteClueForm(player, rollRewards(run, diary.complete === true, chestBoost(player)));
+  const rewards = resolveEquipmentRewards(player, rolled);
   // Other plugins' items join the loot, in its window (His Faithful Servants' strange icon comes
   // first: BarrowsMiniQuest.bin tick 885, trail_rewardinv's slot 0).
   pluginApi.emitCustomEvent("barrows:chest-rewards", { player, run, rewards });
@@ -1332,6 +1355,7 @@ module.exports = {
   members: true,
   register(api) {
     api.onCustomEvent("bestiary:encounters", describeEncounters);
+    api.onCustomEvent("rewards:loot-catalog", collectRewards);
     World = api.getWorld();
     RegionManager = api.getRegionManager();
     TaskManager = api.getTaskManager();

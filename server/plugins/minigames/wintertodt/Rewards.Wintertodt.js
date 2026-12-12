@@ -19,6 +19,7 @@
  */
 
 const Shared = require("./Shared.Wintertodt");
+const { collectReward, rewardOutput, rewardGranted } = require("../../skills/SkillRewards");
 
 function ids() {
   return Shared.core().ItemIdentifiers;
@@ -129,12 +130,39 @@ function noted(id) {
   return note > 0 ? note : id;
 }
 
+function collectRewards({ recipes }) {
+  const api = Shared.api();
+  for (const [skill, table] of Object.entries(SKILL_TABLES)) {
+    const source = `wintertodt:${skill.toLowerCase()}`;
+    for (const [name, , max, low, high] of table) {
+      const id = ids()[name];
+      // Preserve the supporting skill's effect. A low-level supply cannot become a
+      // resource that would only start appearing many levels later.
+      let minimum = 1;
+      while (minimum < 99 && interpolate(minimum, low, high) === 0) minimum++;
+      collectReward(api, recipes, {
+        skill: "firemaking", source, level: Shared.FIREMAKING_REQUIRED,
+        itemId: UNNOTED_TABLES.has(skill) ? id : noted(id), amount: max,
+        pool: `${source}:${Math.floor((minimum - 1) / 20)}`,
+      });
+    }
+  }
+}
+
+function attach(api) {
+  api.onCustomEvent("skilling:recipe-catalog", collectRewards);
+}
+
 function rollSkillTable(player, skill, random) {
   const level = Shared.level(player, skill);
   for (const [name, min, max, low, high] of SKILL_TABLES[skill]) {
     if (random() * 256 >= interpolate(level, low, high)) continue;
-    const id = ids()[name];
-    return { id: UNNOTED_TABLES.has(skill) ? id : noted(id), amount: between(random, min, max) };
+    const baseId = ids()[name];
+    const id = UNNOTED_TABLES.has(skill) ? baseId : noted(baseId);
+    const amount = between(random, min, max);
+    const source = `wintertodt:${skill.toLowerCase()}`;
+    const outputId = rewardOutput(Shared.api(), player, "firemaking", source, id, amount);
+    return { id: outputId, amount, ...(outputId !== id ? { originalId: id, source } : {}) };
   }
   return null;
 }
@@ -193,4 +221,9 @@ function rollCrate(player, random = Math.random, boost = dropBoost(player)) {
   return rollMain(player, random);
 }
 
-module.exports = { SKILL_TABLES, interpolate, dropBoost, roll, rollCrate, owned, ownedTorches, pyromancerPiece, rollSkillTable };
+function granted(player, reward, amount = reward.amount) {
+  const { id, originalId, source } = reward;
+  if (originalId !== undefined) rewardGranted(Shared.api(), player, "firemaking", source, originalId, id, amount);
+}
+
+module.exports = { attach, granted, SKILL_TABLES, interpolate, dropBoost, roll, rollCrate, owned, ownedTorches, pyromancerPiece, rollSkillTable };

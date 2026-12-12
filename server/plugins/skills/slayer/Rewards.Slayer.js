@@ -27,6 +27,7 @@ const Data = require("./Data.Slayer");
 const State = require("./State.Slayer");
 const Tasks = require("./Tasks.Slayer");
 const Storage = require("./Storage.Slayer");
+const { recipeOutput, recipeGranted } = require("../SkillActions");
 
 const REWARDS = 426;
 const TASK_LIST = 924;
@@ -351,6 +352,25 @@ function viewTasks({ player, slot }) {
   return true;
 }
 
+function rewardKey(itemId) {
+  return `slayer:points:${itemId}`;
+}
+
+function eligibleAmmunition(itemId) {
+  return itemId === core.ItemIdentifiers.BROAD_ARROWS_2 || itemId === core.ItemIdentifiers.BROAD_BOLTS;
+}
+
+function collectRecipes({ recipes }) {
+  const cache = core.CacheDefinitions;
+  for (const itemId of cache.getEnumValues(BUY_ITEMS_ENUM).values()) {
+    if (!eligibleAmmunition(itemId)) continue;
+    const amount = Number(cache.getEnumValues(BUY_AMOUNTS_ENUM).get(itemId)) || 1;
+    // Buying ammunition costs reward points and has no Slayer level requirement.
+    recipes.push({ key: rewardKey(itemId), itemId, skill: "slayer", category: "rewards", level: 1,
+      amount, form: "stack", members: true });
+  }
+}
+
 function buy({ player, slot, opId, action }) {
   const count = BUY_COUNTS[Number(opId ?? action)];
   if (!count || !Number.isInteger(slot)) return true;
@@ -359,15 +379,17 @@ function buy({ player, slot, opId, action }) {
   const each = Number(core.CacheDefinitions.getEnumValues(BUY_AMOUNTS_ENUM).get(item)) || 1;
   const price = costOf(player, "buy", Number(core.CacheDefinitions.getEnumValues(BUY_PRICES_ENUM).get(item)) || 0, { itemId: item });
   const inventory = player.getInventory();
-  const stackable = core.ItemDefinition.forId(item)?.isStackable?.() === true;
+  const result = eligibleAmmunition(item) ? recipeOutput(api, player, rewardKey(item), item, each) : item;
+  const stackable = core.ItemDefinition.forId(result)?.isStackable?.() === true;
   let bought = 0;
   for (; bought < count; bought++) {
     if (points(player) < price) break;
-    const room = stackable ? inventory.getFreeSlots() > 0 || inventory.contains(item) : inventory.getFreeSlots() > 0;
-    if (!room) break;
+    const room = stackable ? inventory.getFreeSlots() > 0 || inventory.contains(result) : inventory.getFreeSlots() > 0;
+    if (!room || (result !== item && inventory.getAddableAmount(new core.Item(result, each)) < each)) break;
     State.setVarbit(player, "slayer_points", points(player) - price);
-    inventory.adds(item, each);
+    inventory.adds(result, each);
   }
+  recipeGranted(api, player, rewardKey(item), item, result, bought * each);
   if (bought === 0) {
     player.sendMessage(points(player) < price ? `You need ${price} points to buy that.` : "You don't have enough inventory space.");
   }
@@ -375,6 +397,7 @@ function buy({ player, slot, opId, action }) {
 }
 
 function attach(pluginApi) {
+  pluginApi.onCustomEvent("skilling:recipe-catalog", collectRecipes);
   pluginApi.onCustomEvent("slayer:open-rewards", open);
   pluginApi.onCustomEvent("slayer:cancel-task", cancelEvent);
   pluginApi.onInterfaceActionButton(CONFIRM_BUTTON, whileOpen(confirmClick));

@@ -66,11 +66,12 @@ function give(player, drops, location) {
     const overflow = drop.amount - accepted;
     if (overflow <= 0) continue;
     if (!location) continue;
+    const options = { ...drop.ground, despawnDelay: OVERFLOW_TICKS };
     if (stackable) {
-      manager.registerLocation(player, new core.Item(itemId, overflow), location, area, { despawnDelay: OVERFLOW_TICKS });
+      manager.registerLocation(player, new core.Item(itemId, overflow), location, area, options);
     } else {
       for (let index = 0; index < overflow; index++) {
-        manager.registerLocation(player, new core.Item(itemId, 1), location, area, { despawnDelay: OVERFLOW_TICKS });
+        manager.registerLocation(player, new core.Item(itemId, 1), location, area, options);
       }
     }
   }
@@ -92,6 +93,7 @@ function claim(event, npcKey, boss, { emptyLine = null } = {}) {
   // The harvest is this roll, so pets, clue capacity, ironman rules and the collection log read it
   // here; the kill itself was already counted by Combat Achievements (countKill: false).
   api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: core.NpcIdentifiers.MAGGOT_KING, drops, countKill: false });
+  api.emitCustomEvent("npc-drops:finalize", { player, drops });
   give(player, drops, location);
   if (emptyLine && drops.length === 0) player.sendMessage(emptyLine);
   finish(session);

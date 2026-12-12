@@ -17,6 +17,7 @@ const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/
 const { content, setVarbit, playSound, spam, animateDeckLoc, later } = require("./SailingContent.Sailing");
 const facilities = require("./BoatFacilities.Sailing");
 const shipwrecks = require("./Shipwrecks.Salvaging");
+const { collectReward, rewardOutput, rewardGranted, rewardPool } = require("../SkillRewards");
 
 let pluginApi = null;
 
@@ -82,12 +83,29 @@ const CLUE_TIERS = {
   medium: { scroll: "CLUE_SCROLL_MEDIUM_", achievements: true },
   hard: { scroll: "CLUE_SCROLL_HARD_", achievements: true },
 };
+const PROTECTED_SALVAGE_ITEM = /\b(?:coins?|platinum token|repair kit|schematic|chart|key|clue|bottle|frag|doll|ensouled)\b/i;
 
 /** Per player: what they're doing (salvaging or sorting), so a new action replaces the old. */
 const sessions = new Map();
 
 function salvageData() {
   return content().salvage;
+}
+
+function eligibleReward(row) {
+  return row.item && !row.collectionLog && !PROTECTED_SALVAGE_ITEM.test(row.name);
+}
+
+function collectRewards({ recipes }) {
+  for (const [id, salvage] of Object.entries(salvageData().salvage)) {
+    for (const row of salvage.table) {
+      if (!eligibleReward(row)) continue;
+      collectReward(pluginApi, recipes, {
+        skill: "sailing", source: `salvage:${id}`, level: salvage.level, itemId: row.item,
+        amount: row.max, pool: rewardPool(row.weight / salvage.total),
+      });
+    }
+  }
 }
 
 /** A hook's tier (0 bronze … 6 dragon) from its name, or -1. */
@@ -316,7 +334,7 @@ function salvageTick(player, session) {
  * (one in `clueOneIn`, 0 for none) is rolled first and comes back as { clue: true }. A find the
  * salvage's collection log holds comes back with `collectionLog: true`.
  */
-function rollLoot(salvage, random = Math.random, owns = () => false, clueOneIn = 0) {
+function rollLoot(salvage, random = Math.random, owns = () => false, clueOneIn = 0, resolveReward) {
   const find = (line) => {
     const loot = { item: line.item, amount: line.min + Math.floor(random() * (line.max - line.min + 1)) };
     if (line.collectionLog) loot.collectionLog = true;
@@ -329,7 +347,15 @@ function rollLoot(salvage, random = Math.random, owns = () => false, clueOneIn =
   }
   let roll = Math.floor(random() * salvage.total);
   for (const line of salvage.table) {
-    if (roll < line.weight) return line.table ? { table: line.table, empty: line.empty } : find(line);
+    if (roll < line.weight) {
+      if (line.table) return { table: line.table, empty: line.empty };
+      const loot = find(line);
+      if (resolveReward && eligibleReward(line)) {
+        const item = resolveReward(loot.item, loot.amount);
+        if (item !== loot.item) return { ...loot, originalItemId: loot.item, item };
+      }
+      return loot;
+    }
     roll -= line.weight;
   }
   return undefined;
@@ -448,9 +474,11 @@ function sortTick(player, session) {
   // A pre-roll clue replaces the sort's loot; it isn't rolled while the player can't hold one.
   const clue = next.data.clue;
   const preRollClue = clue?.preRoll && canReceiveClue(player, clue) ? clueOneIn(player, clue) : 0;
-  let loot = rollLoot(next.data, Math.random, (ids) => ownsAny(player, ids), preRollClue);
+  const source = `salvage:${next.id}`;
+  let loot = rollLoot(next.data, Math.random, (ids) => ownsAny(player, ids), preRollClue,
+    (item, amount) => rewardOutput(pluginApi, player, "sailing", source, item, amount));
   if (loot?.clue) loot = { item: clueItem(player, clue), amount: 1 };
-  if (loot?.table) loot = rollShared(player, loot);
+  else if (loot?.table) loot = rollShared(player, loot);
   const salvageName = next.data.name.toLowerCase();
   if (loot) {
     const inventory = player.getInventory();
@@ -458,6 +486,7 @@ function sortTick(player, session) {
     inventory.addItem(new Item(loot.item, loot.amount));
     const credited = Math.max(0, inventory.getAmount(loot.item) - before);
     if (credited > 0) pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: loot.item, amount: credited });
+    if (loot.originalItemId !== undefined) rewardGranted(pluginApi, player, "sailing", source, loot.originalItemId, loot.item, credited);
   }
   // A collection log find is a game message; every other find, and nothing, is spam (rsprox captures).
   if (loot?.collectionLog) player.sendMessage(findLine(salvageName, loot));
@@ -504,6 +533,7 @@ module.exports = {
   register(api) {
     pluginApi = api;
     api.onServerStartup(startShipwrecks);
+    api.onCustomEvent("skilling:recipe-catalog", collectRewards);
     api.onObjectInteraction(deployHook);
     api.onObjectInteraction(inspectWreck);
     // Raised wrecks are inspected from the boat's deck, the helm included, as far off as they

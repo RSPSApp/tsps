@@ -64,6 +64,23 @@ function getRecipes() {
   return recipes;
 }
 
+function recipeKey(recipe) {
+  return `fletching:${recipe.group}:${recipe.materials.map(({ ids }) => ids[0]).join(",")}:${recipe.outputId}`;
+}
+
+function collectRecipes({ recipes: catalog }) {
+  const ingredients = new Set(recipes.flatMap((recipe) => recipe.materials.flatMap((material) => material.ids)));
+  const protectedItems = new Set([core.ItemIdentifiers.WILLOW_LONGBOW, core.ItemIdentifiers.YEW_LONGBOW]);
+  for (const recipe of recipes) {
+    if (recipe.quest || recipe.unlock || recipe.level < 1 || ingredients.has(recipe.outputId)
+        || protectedItems.has(recipe.outputId) || recipe.amount !== recipe.amountMax) continue;
+    if (!core.CacheDefinitions.getItem(recipe.outputId).isTradable) continue;
+    const item = core.ItemDefinition.forId(recipe.outputId);
+    catalog.push({ key: recipeKey(recipe), itemId: recipe.outputId, skill: "fletching",
+      level: recipe.level, members: true, amount: recipe.amount, form: item.isStackable() ? "stack" : "single" });
+  }
+}
+
 function itemId(name) {
   const id = core.ItemIdentifiers[name];
   if (!Number.isInteger(id)) throw new Error(`Fletching: no item named ${name}`);
@@ -435,17 +452,21 @@ function makeBatch(player, wholeRecipe, via, provenance = null) {
   const amount = recipe.amountMax > recipe.amount
     ? recipe.amount + Math.floor(Math.random() * (recipe.amountMax - recipe.amount + 1))
     : recipe.amount;
+  const outputId = SkillActions.recipeOutput(api, player, recipeKey(wholeRecipe), recipe.outputId, amount);
   // The batch must fit at its largest roll, or nothing is taken: a batch has fixed inputs, so it
   // refuses rather than making part and losing the rest of the output.
-  if (!canGrantAfterConsumption(player, recipe.outputId, recipe.amountMax, plan.inputs)) {
+  if (!canGrantAfterConsumption(player, outputId, recipe.amountMax, plan.inputs)) {
     player.sendMessage("You don't have enough inventory space.");
     return false;
   }
   const inputs = consumePlan(player, plan.inputs);
-  player.getInventory().addItem(new core.Item(recipe.outputId, amount));
+  player.getInventory().addItem(new core.Item(outputId, amount));
   animate(player, recipe);
   if (recipe.sound) core.Sounds.sendSound(player, recipe.sound);
-  if (recipe.message) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, formatMessage(recipe.message, amount));
+  if (outputId === recipe.outputId && recipe.message) {
+    player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, formatMessage(recipe.message, amount));
+  }
+  SkillActions.recipeGranted(api, player, recipeKey(wholeRecipe), recipe.outputId, outputId, amount);
   const xp = recipe.xpEach != null ? recipe.xpEach * amount : recipe.xp;
   if (xp > 0) player.getSkillManager().addExperiences(core.Skill.FLETCHING, xp);
   const action = {
@@ -457,7 +478,7 @@ function makeBatch(player, wholeRecipe, via, provenance = null) {
     ...(provenance?.startLocation ? { startLocation: provenance.startLocation } : {}),
   };
   api.emitCustomEvent("fletching:made", { player, itemId: recipe.outputId, amount, ...action });
-  api.emitCustomEvent("skills:produced", { player, skill: core.Skill.FLETCHING, itemId: recipe.outputId, amount, xp, kind: recipe.group, ...action });
+  api.emitCustomEvent("skills:produced", { player, skill: core.Skill.FLETCHING, amount, xp, kind: recipe.group, ...action, itemId: outputId, outputItemId: outputId });
   return true;
 }
 
@@ -672,6 +693,7 @@ module.exports = {
   getApi,
   getCore,
   getRecipes,
+  collectRecipes,
   itemId,
   varbitId,
   animationOf,

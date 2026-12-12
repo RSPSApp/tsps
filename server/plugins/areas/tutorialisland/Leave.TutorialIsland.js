@@ -148,11 +148,11 @@ function dropStarterItems(player, items) {
   }
 }
 
-/**
- * Set while a skip waits on the Ironman setup. A player who logs out (or drops) with the setup
- * open, whose skip would otherwise be lost mid-island, finishes it on the next login.
- */
+/** Save whether a skip is waiting for setup or has a choice and is waiting for the chatbox. */
 const SKIP_PENDING_ATTRIBUTE = "tutorial-island:skip-pending";
+const SKIP_SETUP_DONE = "setup-done";
+const welcome = new WeakSet();
+const scheduledSkips = new WeakSet();
 
 /**
  * Ends the tutorial where the player stands (or at the world's spawn when that isn't Lumbridge).
@@ -191,12 +191,21 @@ function onLogin(event) {
   } else if (!T.isActive(player)) {
     // Done with the island (or from before it existed): the quest list reads the varp.
     player.getPacketSender().sendConfig(T.data.varps.progress, STEP.COMPLETED);
-  } else if (player.getAttribute(SKIP_PENDING_ATTRIBUTE) === true) {
-    // Left with the Ironman setup open: the skip was chosen, so finish it, once the gameframe is up.
-    T.later(1, () => {
-      if (T.isActive(player)) complete(player);
-    });
+  } else if (player.getAttribute(SKIP_PENDING_ATTRIBUTE)) {
+    scheduleSkip(player);
   }
+}
+
+function welcomeShown({ player }) {
+  if (player.getAttribute(SKIP_PENDING_ATTRIBUTE)) welcome.add(player);
+}
+
+function gameframeReady({ player }) {
+  if (welcome.delete(player)) scheduleSkip(player);
+}
+
+function clearWelcome({ player }) {
+  welcome.delete(player);
 }
 
 /**
@@ -316,17 +325,43 @@ function finishSkip(player, ironman) {
     return;
   }
   player.setAttribute(SKIP_PENDING_ATTRIBUTE, true);
+  scheduleSkip(player);
+}
+
+function scheduleSkip(player) {
+  if (scheduledSkips.has(player)) return;
+  scheduledSkips.add(player);
   T.later(1, () => {
-    const request = { player, upgrades: true, handled: false, onClosed: () => completeAfterChatbox(player) };
-    pluginApi.emitCustomEvent("ironman:open-setup", request);
-    if (!request.handled) complete(player);
+    scheduledSkips.delete(player);
+    resumeSkip(player);
   });
+}
+
+function resumeSkip(player) {
+  if (welcome.has(player) || player.isRegistered?.() === false || !T.isActive(player)) return;
+  const pending = player.getAttribute(SKIP_PENDING_ATTRIBUTE);
+  if (pending === SKIP_SETUP_DONE) {
+    completeAfterChatbox(player);
+    return;
+  }
+  if (pending !== true) return;
+  const request = {
+    player, upgrades: true, handled: false,
+    onClosed() {
+      if (player.getAttribute(SKIP_PENDING_ATTRIBUTE) !== true) return;
+      player.setAttribute(SKIP_PENDING_ATTRIBUTE, SKIP_SETUP_DONE);
+      completeAfterChatbox(player);
+    },
+  };
+  pluginApi.emitCustomEvent("ironman:open-setup", request);
+  if (!request.handled) complete(player);
 }
 
 /** complete() once no dialogue is up (the setup's "mode updated" statement, say), a tick at a time. */
 function completeAfterChatbox(player) {
   T.later(1, () => {
-    if (player.isRegistered?.() === false || !T.isActive(player)) return;
+    if (player.isRegistered?.() === false || !T.isActive(player) ||
+      player.getAttribute(SKIP_PENDING_ATTRIBUTE) !== SKIP_SETUP_DONE) return;
     if (player.getDialogueManager?.()?.isActive?.() === true) {
       completeAfterChatbox(player);
       return;
@@ -384,6 +419,10 @@ module.exports = function attach(api) {
   api.registerCommand("tutlast", ({ player }) => stepBy(player, -1), core.PlayerRights.ADMINISTRATOR, "Return to the previous tutorial step");
   api.onNpcInteraction("Gielinor Guide", { "Talk-to": talkToGielinorGuide });
   api.onPlayerLogin(onLogin);
+  api.onPlayerLogout(clearWelcome);
+  api.onPlayerDisconnect(clearWelcome);
+  api.onCustomEvent("welcome-screen:shown", welcomeShown);
+  api.onCustomEvent("gameframe:ready", gameframeReady);
   api.onCustomEvent("account:skip-onboarding", skipOnboarding);
   api.onCanTeleport(onCanTeleport);
   api.onPlayerProcess(onProcess);

@@ -269,7 +269,10 @@ function scaleDrops(drops, share, keepAlways, contributed = share > 0) {
       continue;
     }
     const scaled = share >= MIN_SHARE_PERCENT ? Math.max(1, Math.round(drop.amount * share)) : 1;
-    if (scaled > 0) out.push({ ...drop, amount: scaled });
+    if (scaled <= 0) continue;
+    const portion = { ...drop, amount: scaled };
+    api?.emitCustomEvent("npc-drops:copy-source", { from: drop, to: portion });
+    out.push(portion);
   }
   return out;
 }
@@ -356,6 +359,7 @@ function loot(player, session, npc, share) {
   later(Shared.CLAIM_LOOT_TICKS, () => {
     if (!player.isRegistered()) return;
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: id, drops, claim: true });
+    api.emitCustomEvent("npc-drops:finalize", { player, drops });
     spawnDrops(player, session, npc, drops);
     player.getPacketSender().sendSoundEffect(Shared.CLAIM_SOUND[id], 1, 0);
   });

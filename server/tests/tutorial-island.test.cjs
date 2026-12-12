@@ -592,16 +592,30 @@ test("skipping the island as an Ironman opens the setup with every mode, then en
   // Learning the Ropes completes at 671 on the same varp: it must not leave it there.
   assert.equal(closedSent.varps.get(PROGRESS_VARP), STEP.COMPLETED, "the tutorial varp ends at 1000");
 
-  // Logging out with the setup open (no close event) leaves the skip pending: the next login
-  // finishes it rather than leaving the player mid-island.
+  // A reconnect keeps the unanswered choice and waits for the welcome screen's Play button.
   const { player: dropped } = tutorialPlayer(STEP.GIELINOR_TALK, 3094, 3104);
   Leave.finishSkip(dropped, true);
   ticks(2);
-  assert.equal(dropped.getAttribute(Leave.SKIP_PENDING_ATTRIBUTE), true);
-  Leave.onLogin({ player: dropped, isNewAccount: false });
+  const { player: resumed, sent: resumedSent } = tutorialPlayer(STEP.GIELINOR_TALK, 3094, 3104);
+  resumed.setAttribute(Leave.SKIP_PENDING_ATTRIBUTE, dropped.getAttribute(Leave.SKIP_PENDING_ATTRIBUTE));
+  Leave.onLogin({ player: resumed, isNewAccount: false });
+  PluginManager.emitCustomEvent("welcome-screen:shown", { player: resumed });
   ticks(2);
-  assert.equal(progress(dropped), STEP.COMPLETED, "the next login finishes the skip");
-  assert.equal(dropped.getAttribute(Leave.SKIP_PENDING_ATTRIBUTE), null);
+  assert.equal(resumedSent.varps.has(263), false, "setup waits for the gameframe");
+  PluginManager.emitCustomEvent("gameframe:ready", { player: resumed });
+  ticks(2);
+  assert.equal(resumedSent.varps.has(263), true, "the next login recovers the setup");
+  assert.equal(progress(resumed), STEP.GIELINOR_TALK);
+  click(resumed, IRONMAN_SETUP_HARDCORE);
+  resumed.getEnteredAmountAction().execute(1);
+  const { player: finished, sent: finishedSent } = tutorialPlayer(STEP.GIELINOR_TALK, 3094, 3104);
+  finished.setAttribute(Leave.SKIP_PENDING_ATTRIBUTE, resumed.getAttribute(Leave.SKIP_PENDING_ATTRIBUTE));
+  finished.setAttribute("ironman:mode", resumed.getAttribute("ironman:mode"));
+  Leave.onLogin({ player: finished, isNewAccount: false });
+  ticks(3);
+  assert.equal(finishedSent.varps.has(263), false, "a confirmed choice never opens the setup again");
+  assert.equal(progress(finished), STEP.COMPLETED);
+  assert.equal(finished.getAttribute(Leave.SKIP_PENDING_ATTRIBUTE), null);
 
   const { player: declined } = tutorialPlayer(STEP.GIELINOR_TALK, 3094, 3104);
   Leave.finishSkip(declined, false);

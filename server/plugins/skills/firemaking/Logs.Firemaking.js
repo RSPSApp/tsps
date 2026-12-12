@@ -1,6 +1,7 @@
 /** Forester campfire tending and the existing log-lighting loop. Evidence: docs/firemaking.md. */
 let ChatType, Skill, Equipment, Animation, Task, Location, Item, GameObject, MapObjects, RegionManager, Sound, Sounds, ItemIds, ObjectIds;
 const { pauseForLevelUp, actionInterval } = require("../SkillActions");
+const { collectReward, rewardOutput, rewardGranted } = require("../SkillRewards");
 const Rest = require("./Rest.Firemaking");
 
 const SESSION_MODE = Object.freeze({
@@ -754,9 +755,11 @@ function handleItemOnItem(event, activeSessions) {
       item.isPresetItem() || item.getMetaValue(Item.UNTRADEABLE_META) === true ||
       item.getMetaValue(Item.UNBANKABLE_META) === true)) return;
     for (const [slot] of inputs) inventory.deleteAtSlot(slot, 1, false);
-    inventory.add(new Item(coloured.itemId, 1), true);
+    const itemId = rewardOutput(pluginApi, player, "firemaking", "firelighter", coloured.itemId);
+    inventory.add(new Item(itemId, 1), true);
     // A spam (filterable) line, as live sends it (rsprox 227/00091.txt tick 24172).
-    spam(player, `You coat the logs with the ${coloured.colour} chemicals.`);
+    if (itemId === coloured.itemId) spam(player, `You coat the logs with the ${coloured.colour} chemicals.`);
+    rewardGranted(pluginApi, player, "firemaking", "firelighter", coloured.itemId, itemId, 1);
     return;
   }
 
@@ -1099,6 +1102,15 @@ module.exports = {
   attach,
 };
 
+function collectRewards({ recipes }) {
+  for (const log of COLOURED_LOGS) {
+    collectReward(pluginApi, recipes, {
+      skill: "firemaking", source: "firelighter", level: log.requiredLevel, itemId: log.itemId,
+      pool: "coloured logs", allowUntradeable: true,
+    });
+  }
+}
+
 function attach(api) {
   ({ ChatType, Skill, Equipment, Animation, Task, Location, Item, GameObject, MapObjects, RegionManager,
      Sound, Sounds, CreationMenu, Graphic, DialogueChainBuilder, StatementDialogue, ItemIdentifiers: ItemIds, ObjectIdentifiers: ObjectIds } = api.core);
@@ -1184,6 +1196,7 @@ function attach(api) {
   sessionTick = 0;
   TaskManager.submit(createFiremakingTask(activeSessionsRef));
   api.onCustomEvent("firemaking:log-xp", answerLogXp);
+  api.onCustomEvent("skilling:recipe-catalog", collectRewards);
   api.onCustomEvent("firemaking:xp-multiplier", answerXpMultiplier);
   api.onCustomEvent("equipment:effects", addPyromancerSetText);
   api.onPlayerDisconnect(handlePlayerDisconnect);

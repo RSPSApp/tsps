@@ -72,8 +72,8 @@ function ironmanKeeps(request) {
 }
 
 /** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
-function lootOptions(player, itemId, area) {
-  const request = { player, itemId, area, options: {} };
+function lootOptions(player, itemId, area, options = {}) {
+  const request = { player, itemId, area, options };
   Common.api.emitCustomEvent("npc-drops:ground-options", request);
   return request.options;
 }
@@ -134,14 +134,16 @@ function reward(fight, players) {
     // Each player's loot lands where they stand (rsprox 3389: three kills, three tiles, each the
     // player's last walked tile; 3346 686), not on a fixed tile.
     const where = player.getLocation().clone();
+    Common.api.emitCustomEvent("npc-drops:finalize", { player, drops });
     for (const drop of drops) {
       if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
       const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
       const itemId = drop.noted && noteId >= 0 && ItemDefinition.forId(noteId).isNoted() ? noteId : drop.itemId;
+      const options = lootOptions(player, itemId, fight.dream.area, drop.ground);
       if (ItemDefinition.forId(itemId).isStackable()) {
-        manager.registerLocation(player, new Item(itemId, drop.amount), where, fight.dream.area, lootOptions(player, itemId, fight.dream.area));
+        manager.registerLocation(player, new Item(itemId, drop.amount), where, fight.dream.area, options);
       } else {
-        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), where, fight.dream.area, lootOptions(player, itemId, fight.dream.area));
+        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), where, fight.dream.area, options);
       }
     }
   }

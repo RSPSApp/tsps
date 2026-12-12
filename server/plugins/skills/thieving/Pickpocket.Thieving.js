@@ -19,6 +19,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { collectReward, rewardOutput, rewardGranted, rewardPool } = require("../SkillRewards");
 
 const THIEVING_ANIMATION = 881;
 const PICKPOCKET_COOLDOWN_MS = 1200;
@@ -50,6 +51,7 @@ const ROGUE_SET_TEXT = 22;
 const ROGUE_SLOTS = ["HEAD_SLOT", "BODY_SLOT", "LEG_SLOT", "HANDS_SLOT", "FEET_SLOT"];
 const ROGUE_CHANCE_PER_PIECE = 0.15;
 const FIRE_CAPES = new Set(["fire cape", "fire max cape", "infernal cape", "infernal max cape"]);
+const PROTECTED_PICKPOCKET_ITEM = /\b(?:coins?|tokkul|lockpick|clue|keys?|frag|wire|skull|axe|pickaxe|tinderbox|helmet|lantern|torch|spade|rope|bucket|gloves|h\.?a\.?m|blood pint)\b/i;
 function clueItems() { return {
   easy: [core.ItemIdentifiers.CLUE_SCROLL_EASY_, core.ItemIdentifiers.SCROLL_BOX_EASY_],
   medium: [core.ItemIdentifiers.CLUE_SCROLL_MEDIUM_, core.ItemIdentifiers.SCROLL_BOX_MEDIUM_],
@@ -286,6 +288,24 @@ function storedGems(player, id, amount) {
   return request.stored;
 }
 
+function eligibleReward(target, entry) {
+  return !target.single && !target.lootQuest && !entry.farmingRate && !entry.rateAfterQuest
+    && !PROTECTED_PICKPOCKET_ITEM.test(entry.name) && rateOf(entry.rate) >= 0.01;
+}
+
+function collectRewards({ recipes }) {
+  for (const target of TARGETS) {
+    for (const entry of target.table ?? []) {
+      if (!eligibleReward(target, entry)) continue;
+      collectReward(pluginApi, recipes, {
+        skill: "thieving", source: `pickpocket:${target.key}`, level: target.level, itemId: entry.id,
+        amount: Array.isArray(entry.amount) ? entry.amount[1] : entry.amount,
+        pool: rewardPool(rateOf(entry.rate)),
+      });
+    }
+  }
+}
+
 /**
  * Hands the loot over: coins as the target's coin pouch; the rogue outfit may double it, and
  * content's `multiplier` (a league fragment's double loot) multiplies it again. Clues are never more.
@@ -298,8 +318,8 @@ function giveLoot(player, target, loot, random = Math.random, multiplier = 1) {
   const inventory = player.getInventory();
   const given = [];
   for (const item of loot) {
-    const { id, amount, clue } = item;
-    if (id === core.ItemIdentifiers.COINS && target.coinPouch) {
+    const { id: originalId, amount, clue } = item;
+    if (originalId === core.ItemIdentifiers.COINS && target.coinPouch) {
       // The full-inventory check ran at the click; worn gear taken off before this resolves can fill the last slot.
       inventory.forceAdd(player, new core.Item(target.coinPouch.id, 1));
       // Wiki (Coin pouch): a doubled pouch gives one pouch plus its coins directly - "the normal amount", so a ranged
@@ -313,6 +333,8 @@ function giveLoot(player, target, loot, random = Math.random, multiplier = 1) {
       continue;
     }
     const total = clue ? amount : amount * times;
+    const eligible = !clue && target.table?.some(entry => entry.id === originalId && eligibleReward(target, entry));
+    const id = eligible ? rewardOutput(pluginApi, player, "thieving", `pickpocket:${target.key}`, originalId, total) : originalId;
     const left = total - storedGems(player, id, total);
     // Wiki (Seed box): "Seeds pickpocketed from Master Farmers will now be directly placed into an open seed box."
     const request = { player, itemId: id, amount: left, stored: 0 };
@@ -320,7 +342,9 @@ function giveLoot(player, target, loot, random = Math.random, multiplier = 1) {
     // Wiki (Rune pouch), 25 February 2026: stolen runes go into the pouch when it already holds them and has room.
     else pluginApi.emitCustomEvent("rune-pouch:gather", request);
     if (left > request.stored) inventory.forceAdd(player, new core.Item(id, left - request.stored));
-    given.push({ ...item, amount: total });
+    rewardGranted(pluginApi, player, "thieving", `pickpocket:${target.key}`, originalId, id, total);
+    given.push(id === originalId ? { ...item, amount: total }
+      : { id, amount: total, name: core.ItemDefinition.forId(id).getName() });
   }
   return given;
 }
@@ -762,6 +786,7 @@ function register(api) {
   pluginApi = api;
   api.onCustomEvent("retribution:trigger", stunDeathSkipsRetribution);
   api.onCustomEvent("equipment:effects", addRogueSetText);
+  api.onCustomEvent("skilling:recipe-catalog", collectRewards);
   // The gloves' wear and the necklace's charges outlast a relog (Wiki: both wear out on use, not per session).
   api.persistAttribute(GLOVES_OF_SILENCE_ATTRIBUTE, 0);
   api.persistAttribute(DODGY_NECKLACE_ATTRIBUTE, DODGY_NECKLACE_CHARGES);

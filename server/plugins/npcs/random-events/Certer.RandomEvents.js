@@ -70,7 +70,7 @@ function choose(api, active, event, { valid, serve, leave }) {
     return;
   }
   active.gift ??= Gift.roll(api);
-  if (serve(active, [active.gift])) {
+  if (serve(active, [active.gift], null, { source: "certer" })) {
     Flow.chat(api, { player, npcId, lines: [{ text: THANKS, expression: THANKS_EXPRESSION }] });
   }
 }

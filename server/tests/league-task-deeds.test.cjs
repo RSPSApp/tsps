@@ -6046,3 +6046,25 @@ test("Have a conversation with a cat: a grown cat understood (catspeak amulet), 
     assert.equal(done(f, "have-a-conversation-with-a-cat"), expected, `${name} ${amulet}: ${f.messages.join(" | ")} active=${f.player.getDialogueManager().isActive()}`);
   }
 });
+
+test("deed (Raging Echoes): the Certer kebab, Shayzien (5) smithing and the Charos rum line (Wiki: Certer, Shayzien armour, Transcript:Customs officer)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const kebab = core.ItemIdentifiers.KEBAB;
+  PM.emitCustomEvent("random-events:reward", { player: f.player, itemId: kebab, amount: 1, source: null });
+  assert.ok(!done(f, "obtain-a-kebab-from-the-certer-brothers"), "another event's kebab");
+  PM.emitCustomEvent("random-events:reward", { player: f.player, itemId: kebab, amount: 1, source: "certer" });
+  assert.ok(done(f, "obtain-a-kebab-from-the-certer-brothers"));
+  PM.emitCustomEvent("skills:produced", { player: f.player, itemId: 13357, amount: 1 });
+  assert.ok(!done(f, "smith-shayzien-5"), "a (1) piece");
+  PM.emitCustomEvent("skills:produced", { player: f.player, itemId: 13381, amount: 1 });
+  assert.ok(done(f, "smith-shayzien-5"));
+  const line = (npcId) => { const e = { player: f.player, step: { player: f.player }, npcId, text: "This is not the Karamja rum we are looking for." }; PM.emitCustomEvent("npc-dialogue:line", e); e.after?.(); };
+  line(1);
+  assert.ok(!done(f, "smuggle-some-rum"));
+  line(14984);
+  assert.ok(done(f, "smuggle-some-rum"));
+  assert.ok(!done(f, "stun-a-monster"));
+  PM.emitCustomEvent("thieving:blackjack-knockout", { player: f.player, npcId: 3549 });
+  assert.ok(done(f, "stun-a-monster"), "a blackjack knock-out (RSProx 1757 t21601-21614)");
+});

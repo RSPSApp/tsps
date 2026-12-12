@@ -1,5 +1,5 @@
 const fs = require("fs");
-const { isWorldFile, commitWorldFiles } = require("../../world/MapEditFiles");
+const { effectiveFile, isWorldFile, commitWorldFiles, readLayers } = require("../../world/MapEditFiles");
 const path = require("path");
 const geometry = require("./EditGeometry.AgentMcp");
 const { nativeTerrainHeight } = require("../../world/TerrainHeight");
@@ -8,9 +8,8 @@ const { nativeTerrainHeight } = require("../../world/TerrainHeight");
 // underlays, raise/lower/flatten height, and clear tiles back to base. Changes apply per
 // region through the server's region replacement manager, so online players see them when
 // their scene rebuilds (walk, teleport, relog; Refresh map in the ?edit editor), and they
-// persist as region packs in data/map-edits, which the server loads on startup.
-// Visual only: server collision still comes from objects and the base map, exactly as with
-// ?edit editor exports.
+// persist as a map layer with region packs, as in the visual editor. The live server
+// keeps its existing clipping until the saved region is reloaded.
 const MAP_SIZE = 64;
 const PLANE_COUNT = 4;
 const MAX_RECT_TILES = 4096;
@@ -112,7 +111,7 @@ module.exports = function registerEditTerrainTools(ctx) {
             continue;
           }
           for (const part of tileParts) output.push(...part);
-          if (overlay?.kind === "terrain") {
+          if (overlay?.kind === "terrain" && overlay.locId > 0) {
             writeTerrainValue(2 + overlay.shape * 4 + (overlay.rotation & 3));
             writeTerrainValue(overlay.locId);
           }
@@ -228,15 +227,16 @@ module.exports = function registerEditTerrainTools(ctx) {
   };
 
   const normalizeRect = ({ x1, y1, x2, y2, z = 0 }) => {
-    const minX = Math.min(x1, x2);
-    const maxX = Math.max(x1, x2);
-    const minY = Math.min(y1, y2);
-    const maxY = Math.max(y1, y2);
-    for (const [name, value] of [["x1", minX], ["x2", maxX], ["y1", minY], ["y2", maxY]]) {
+    for (const [name, value] of [["x1", x1], ["x2", x2], ["y1", y1], ["y2", y2]]) {
       if (!Number.isInteger(value) || value < 0 || value > 16383) {
         throw new Error(`Tile ${name}=${value} is outside the world (0-16383)`);
       }
     }
+    if (!Number.isInteger(z) || z < 0 || z >= PLANE_COUNT) throw new Error("Plane z must be between 0 and 3");
+    const minX = Math.min(x1, x2);
+    const maxX = Math.max(x1, x2);
+    const minY = Math.min(y1, y2);
+    const maxY = Math.max(y1, y2);
     const tiles = (maxX - minX + 1) * (maxY - minY + 1);
     if (tiles > MAX_RECT_TILES) {
       throw new Error(`Rectangle covers ${tiles} tiles; split it under ${MAX_RECT_TILES}`);
@@ -248,99 +248,129 @@ module.exports = function registerEditTerrainTools(ctx) {
 
   const toU8 = (data) => (data instanceof Uint8Array ? data : Uint8Array.from(data));
 
-  const sameBytes = (a, b) => a.length === b.length && a.every((value, index) => value === b[index]);
+  const sameBytes = (a, b) => a != null && b != null && a.length === b.length && a.every((value, index) => value === b[index]);
+  const dryRunSchema = z.boolean().default(false).describe("Inspect candidate terrain sizes without saving or changing the live world");
 
-  // A REGION_REPLACEMENT packet carries 7 + terrain +
-  // objects bytes against a 65,533-byte ceiling, and dense regions are over it from the cache
-  // alone; encodeRegionReplacement deflates those, so they still stream whole (Falador 12084:
-  // 82,242 raw, ~13,400 deflated). The terrain-only fallback below remains for objects so large
-  // that even the deflated payload will not fit - the client then keeps the cache's objects -
-  // while the .pack on disk still carries them.
-  const replaceRegion = (regionId, terrain, tiles, prior) => {
-    const mapX = regionId >> 8;
-    const mapY = regionId & 0xff;
-    const cacheObjects = CacheMaps.getRegion(regionId)?.objectData ?? null;
-    // An existing replacement may carry objects from an editor .pack; keep those in
-    // preference to the cache's, so an export's object edits are not thrown away.
-    const objects = prior?.objectData ? toU8(prior.objectData) : (cacheObjects ? toU8(cacheObjects) : null);
-
-    let result;
-    let streamed = "pack";
-    try {
-      result = MapRegionReplacementManager.replaceMapRegionData(regionId, terrain, objects, "agent-mcp");
-    } catch (error) {
-      // Dense region: the packet with objects is too large. Stream the terrain alone; the
-      // client keeps the cache's objects, and the .pack on disk still carries them.
-      if (!objects || !/too large/i.test(String(error?.message ?? error))) {
-        throw new Error(`Region ${regionId}: ${error?.message ?? error}`);
-      }
-      streamed = "terrain";
-      result = MapRegionReplacementManager.replaceMapRegionData(regionId, terrain, null, "agent-mcp");
-    }
-
-    // Back to the cache's own terrain and its own objects: nothing to persist, so the
-    // region stops loading as a replacement on restart. The live replacement stays for
-    // this session, so clients still holding the edited terrain get the cache's on their
-    // next scene rebuild.
-    const cacheTerrain = CacheMaps.getRegion(regionId)?.terrainData;
-    const objectsAreCache = !objects || !cacheObjects || sameBytes(objects, toU8(cacheObjects));
-    const matchesCache = Boolean(objectsAreCache && cacheTerrain && sameBytes(terrain, toU8(cacheTerrain)));
-    const pack = matchesCache ? null : MapRegionReplacementManager.getRegionPack(regionId, objects ?? undefined);
-    // Fall back to raw terrain when there is no object archive to put in a pack.
-    const rawTerrain = matchesCache || pack ? null : Buffer.from(terrain);
-    return {
-      result: { regionId, mapX, mapY, tiles, ...result, persisted: !matchesCache,
-        ...(matchesCache && { matchesCache }), streamed },
-      pack,
-      rawTerrain,
-    };
+  const persistedPaths = (regionId) => {
+    const dir = regionsDir();
+    return [path.join(dir, `${regionId}.pack`), path.join(dir, `${regionId}.terrain.dat`)];
   };
 
-  const commitRegions = (prepared) => {
-    if (prepared.length === 0) return [];
-    const dir = regionsDir();
-    const layered = isWorldFile(path.join(dir, "0.pack"));
-    const files = new Map();
-    const prior = new Map();
+  // A browser save only becomes live after the pack is loaded or the server restarts.
+  // Patching the older live bytes would silently overwrite that save.
+  const assertSavedBase = (regionId, base, cache, layers) => {
+    if (!layers) return;
+    const [packPath, terrainPath] = persistedPaths(regionId);
+    const packFile = effectiveFile(packPath, layers);
+    const terrainFile = effectiveFile(terrainPath, layers);
+    const instructions = `Region ${regionId} has a newer saved edit. Load it with reload_saved_region or restart before editing it.`;
+    if (packFile && fs.existsSync(packFile)) {
+      const saved = MapRegionReplacementManager.readRegionPack(regionId, packFile);
+      const liveObjects = base.objectData ?? cache?.objectData;
+      if (!sameBytes(saved.terrainData, base.terrainData) || !liveObjects || !sameBytes(saved.objectData, liveObjects)) {
+        throw new Error(instructions);
+      }
+    } else if (terrainFile && fs.existsSync(terrainFile)) {
+      if (!sameBytes(fs.readFileSync(terrainFile), base.terrainData)) throw new Error(instructions);
+    } else if (packFile === null || terrainFile === null) {
+      if (!cache || !sameBytes(cache.terrainData, base.terrainData) ||
+          (base.objectData && (!cache.objectData || !sameBytes(base.objectData, cache.objectData)))) {
+        throw new Error(`Region ${regionId} has a saved removal. Restart before editing it.`);
+      }
+    }
+  };
+
+  const persistLoose = (files) => {
+    const originals = new Map([...files.keys()].map((file) =>
+      [file, fs.existsSync(file) ? fs.readFileSync(file) : null]));
+    const write = (file, bytes) => {
+      if (bytes) fs.writeFileSync(file, bytes);
+      else fs.rmSync(file, { force: true });
+    };
+    const changed = [];
     try {
-      const replacements = prepared.map(({ regionId, terrain, tiles }) => {
-        const replacement = MapRegionReplacementManager.getReplacementMapData(regionId);
-        prior.set(regionId, { replacement, source: MapRegionReplacementManager.getSource(regionId) });
-        const { result, pack, rawTerrain } = replaceRegion(regionId, terrain, tiles, replacement);
-        files.set(path.join(dir, `${regionId}.pack`), pack);
-        files.set(path.join(dir, `${regionId}.terrain.dat`), rawTerrain);
-        return { result, pack, rawTerrain };
-      });
-      let savedDir = dir;
-      if (layered) {
-        savedDir = path.join(commitWorldFiles(files), "regions");
-      } else {
-        fs.mkdirSync(dir, { recursive: true });
-        for (const [file, bytes] of files) {
-          if (bytes) fs.writeFileSync(file, bytes);
-          else fs.rmSync(file, { force: true });
-        }
+      for (const [file, bytes] of files) {
+        changed.push(file);
+        write(file, bytes);
       }
-      return replacements.map(({ result, pack, rawTerrain }) => ({
-        ...result,
-        packFile: pack ? path.join(savedDir, `${result.regionId}.pack`) : null,
-        terrainFile: rawTerrain ? path.join(savedDir, `${result.regionId}.terrain.dat`) : null,
-      }));
     } catch (error) {
-      for (const [id, { replacement, source }] of prior) {
-        if (replacement) {
-          MapRegionReplacementManager.replaceMapRegionData(id, replacement.terrainData, replacement.objectData, source);
-        } else {
-          MapRegionReplacementManager.removeMapRegion(id);
-        }
-      }
+      for (const file of changed.reverse()) write(file, originals.get(file));
       throw error;
     }
   };
 
-  // Patches every touched region, streams it to players, and persists the pack so the
-  // server loads it on startup.
-  const applyEdits = (edits, label) => {
+  const commitRegions = (prepared, change, dryRun, latest) => {
+    const results = prepared.map(({ regionId, terrain, tiles }) => ({
+      regionId, mapX: regionId >> 8, mapY: regionId & 0xff, tiles, terrainBytes: terrain.length,
+    }));
+    if (dryRun) return { change, dryRun: true, regions: results };
+    if (!prepared.length) return { change, regions: [] };
+    const files = new Map();
+    const installed = [];
+    const manager = MapRegionReplacementManager;
+    let directory;
+    try {
+      for (const [index, region] of prepared.entries()) {
+        const { regionId, terrain, base, cache } = region;
+        const prior = manager.getReplacementMapData(regionId);
+        const priorSource = manager.getSource?.(regionId);
+        const cacheObjects = cache?.objectData;
+        const objects = base.objectData ?? cacheObjects ?? null;
+        const objectsAreCache = !objects || (cacheObjects && sameBytes(objects, cacheObjects));
+        let result;
+        let streamed = "pack";
+        try {
+          result = manager.replaceMapRegionData(regionId, terrain, objects, "agent-mcp");
+        } catch (error) {
+          // Falling back to cache objects is only valid when they already match the pack.
+          if (!objects || !objectsAreCache || !/too large/i.test(String(error?.message ?? error))) {
+            throw new Error(`Region ${regionId}: ${error?.message ?? error}`);
+          }
+          result = manager.replaceMapRegionData(regionId, terrain, null, "agent-mcp");
+          streamed = "terrain";
+        }
+        installed.push({ regionId, prior, priorSource });
+
+        const matchesCache = Boolean(objectsAreCache && cache && sameBytes(terrain, cache.terrainData));
+        const pack = matchesCache ? null : manager.getRegionPack(regionId, objects ?? undefined);
+        const [packPath, terrainPath] = persistedPaths(regionId);
+        files.set(packPath, pack);
+        files.set(terrainPath, pack || matchesCache ? null : Buffer.from(terrain));
+        Object.assign(results[index], result, {
+          persisted: !matchesCache, ...(matchesCache ? { matchesCache } : {}), streamed,
+        });
+      }
+      if (latest !== undefined) {
+        directory = path.join(commitWorldFiles(files, latest), "regions");
+      } else {
+        fs.mkdirSync(regionsDir(), { recursive: true });
+        persistLoose(files);
+        directory = regionsDir();
+      }
+    } catch (error) {
+      for (const { regionId, prior, priorSource } of installed.reverse()) {
+        if (prior) manager.replaceMapRegionData(regionId, prior.terrainData, prior.objectData, priorSource);
+        else manager.removeMapRegion(regionId);
+      }
+      throw error;
+    }
+    for (const result of results) {
+      const [packPath, terrainPath] = persistedPaths(result.regionId);
+      result.packFile = files.get(packPath) ? path.join(directory, path.basename(packPath)) : null;
+      result.terrainFile = files.get(terrainPath) ? path.join(directory, path.basename(terrainPath)) : null;
+    }
+    return { change, regions: results, ...(latest !== undefined ? { layer: path.basename(path.dirname(directory)) } : {}) };
+  };
+
+  const savedState = () => isWorldFile(persistedPaths(0)[0]) ? readLayers() : null;
+  const prepareRegion = (regionId, saved, transform, tiles) => {
+    const base = baseBytes(regionId);
+    const cache = CacheMaps.getRegion(regionId);
+    assertSavedBase(regionId, base, cache, saved?.effective);
+    return { regionId, base, cache, terrain: transform(base.terrainData, cache?.terrainData), tiles };
+  };
+
+  const applyEdits = (edits, label, dryRun = false) => {
     const wide = wideTerrain();
     const byRegion = new Map();
     for (const edit of edits) {
@@ -348,16 +378,10 @@ module.exports = function registerEditTerrainTools(ctx) {
       if (!byRegion.has(regionId)) byRegion.set(regionId, []);
       byRegion.get(regionId).push(edit);
     }
-    const prepared = Array.from(byRegion, ([regionId, regionEdits]) => {
-      const base = baseBytes(regionId);
-      return {
-        regionId,
-        terrain: patchTerrain(toU8(base.terrainData), regionEdits, regionId >> 8, regionId & 0xff, wide),
-        tiles: regionEdits.length,
-      };
-    });
-    const regions = commitRegions(prepared);
-    return { change: label, regions };
+    const saved = savedState();
+    const prepared = Array.from(byRegion, ([regionId, regionEdits]) => prepareRegion(regionId, saved,
+      (data) => patchTerrain(toU8(data), regionEdits, regionId >> 8, regionId & 0xff, wide), regionEdits.length));
+    return commitRegions(prepared, label, dryRun, saved ? saved.latest ?? null : undefined);
   };
 
   tool(
@@ -372,6 +396,7 @@ module.exports = function registerEditTerrainTools(ctx) {
       if (!Number.isInteger(x) || x < 0 || x > 16383 || !Number.isInteger(y) || y < 0 || y > 16383) {
         throw new Error(`Tile ${x},${y} is outside the world (0-16383)`);
       }
+      if (!Number.isInteger(z) || z < 0 || z >= PLANE_COUNT) throw new Error("Plane z must be between 0 and 3");
       const base = baseBytes(regionIdFor(x, y));
       const terrain = base.terrainData instanceof Uint8Array
         ? base.terrainData : Uint8Array.from(base.terrainData);
@@ -381,18 +406,28 @@ module.exports = function registerEditTerrainTools(ctx) {
 
   tool(
     "paint_ground",
-    "Paint ground tiles with an overlay (paths, floors) and/or an underlay (grass, sand, rock), or clear tiles back to base. Overlay ids are cache-specific: overlay 1 is the dirt path the ?edit editor uses as its default (DEFAULT_PATH_OVERLAY_ID), and ids seen in the world can be read back with describe_tile before painting with them. Applies per region; players see it on scene rebuild (walk, teleport, relog; Refresh map in ?edit). Visual only: collision is unchanged.",
+    "Paint an overlay (paths, floors) and/or an underlay (grass, sand, rock). Use 0 to erase that layer on the selected plane or describe_tile to sample a texture ID. Changes do not affect collision. Players see them on scene rebuild.",
     {
       ...rectSchema,
-      overlay: z.number().int().min(1).optional().describe("Overlay texture id (omit to keep)"),
-      overlayShape: z.number().int().min(0).default(0),
+      overlay: z.number().int().min(0).max(65535).optional().describe("Overlay texture ID. Omit to keep it or use 0 to erase it on z."),
+      overlayShape: z.number().int().min(0).max(11).default(0),
       overlayRotation: z.number().int().min(0).max(3).default(0),
-      underlay: z.number().int().min(1).optional().describe("Underlay texture id (omit to keep)"),
-      clear: z.boolean().default(false).describe("Clear painted overlays back to base first"),
+      underlay: z.number().int().min(0).max(65454).optional().describe("Underlay texture ID. Omit to keep it or use 0 to erase it."),
+      clear: z.boolean().default(false).describe("Erase overlays on all planes before applying the new paint"),
+      dryRun: dryRunSchema,
     },
-    ({ overlay, overlayShape = 0, overlayRotation = 0, underlay, clear = false, ...rect }) => {
+    ({ overlay, overlayShape = 0, overlayRotation = 0, underlay, clear = false, dryRun = false, ...rect }) => {
       if (overlay === undefined && underlay === undefined && !clear) {
         throw new Error("Give overlay and/or underlay, or clear:true");
+      }
+      const maxValue = wideTerrain() ? 65535 : 255;
+      for (const [name, value, max] of [
+        ["overlay", overlay, maxValue], ["underlay", underlay, maxValue - 81],
+        ["overlayShape", overlayShape, 11], ["overlayRotation", overlayRotation, 3],
+      ]) {
+        if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > max)) {
+          throw new Error(`${name} must be between 0 and ${max} for the active cache`);
+        }
       }
       const { minX, maxX, minY, maxY, z } = normalizeRect(rect);
       const edits = [];
@@ -410,19 +445,20 @@ module.exports = function registerEditTerrainTools(ctx) {
           }
         }
       }
-      return applyEdits(edits, `paint ${edits.length} edits`);
+      return applyEdits(edits, `paint ${edits.length} edits`, dryRun);
     }
   );
 
   tool(
     "set_height",
-    "Raise, lower or flatten ground height (0-255) over a rectangle on one plane; flatten_area sets every plane. Players see it on scene rebuild. Visual only: it does not move objects or change collision, so pair it with object edits.",
+    "Set the encoded terrain height (0-255) over a rectangle. On upper planes the value is the gap from the previous plane. Pass allPlanes:true to set the same byte on all four planes. Players see the change on scene rebuild.",
     {
       ...rectSchema,
       height: z.number().int().min(0).max(255).describe("Height value"),
       allPlanes: z.boolean().default(false).describe("Apply to planes 0-3 (flatten)"),
+      dryRun: dryRunSchema,
     },
-    ({ height, allPlanes = false, ...rect }) => {
+    ({ height, allPlanes = false, dryRun = false, ...rect }) => {
       if (!Number.isInteger(height) || height < 0 || height > 255) {
         throw new Error(`Height ${height} is outside 0-255`);
       }
@@ -436,7 +472,7 @@ module.exports = function registerEditTerrainTools(ctx) {
           }
         }
       }
-      return applyEdits(edits, `height ${height} over ${edits.length} tiles`);
+      return applyEdits(edits, `height ${height} over ${edits.length} tiles`, dryRun);
     }
   );
 
@@ -445,8 +481,9 @@ module.exports = function registerEditTerrainTools(ctx) {
     "Restore a rectangle to the base map on every plane: painted overlays, heights, flags and underlays all go back to the cached originals. Other tiles in the touched regions keep their edits.",
     {
       x1: rectSchema.x1, y1: rectSchema.y1, x2: rectSchema.x2, y2: rectSchema.y2,
+      dryRun: dryRunSchema,
     },
-    (rect) => {
+    ({ dryRun = false, ...rect }) => {
       const { minX, maxX, minY, maxY } = normalizeRect({ ...rect, z: 0 });
       const wide = wideTerrain();
       const byRegion = new Map();
@@ -460,19 +497,14 @@ module.exports = function registerEditTerrainTools(ctx) {
           }
         }
       }
-      const prepared = Array.from(byRegion, ([regionId, tiles]) => {
-        const current = toU8(baseBytes(regionId).terrainData);
-        const cache = CacheMaps.getRegion(regionId);
-        if (!cache?.terrainData) throw new Error(`Region ${regionId} is not in the cache`);
-        // `tiles` holds one key per plane; report world tiles, as the rectangle has them.
-        return {
-          regionId,
-          terrain: restoreTiles(current, toU8(cache.terrainData), tiles, wide),
-          tiles: tiles.size / PLANE_COUNT,
-        };
-      });
-      const regions = commitRegions(prepared);
-      return { change: `clear ${regions.reduce((n, r) => n + r.tiles, 0)} tiles on every plane`, regions };
+      const saved = savedState();
+      const prepared = Array.from(byRegion, ([regionId, tiles]) => prepareRegion(regionId, saved,
+        (data, cache) => {
+          if (!cache) throw new Error(`Region ${regionId} is not in the cache`);
+          return restoreTiles(toU8(data), toU8(cache), tiles, wide);
+        }, tiles.size / PLANE_COUNT));
+      const count = prepared.reduce((sum, region) => sum + region.tiles, 0);
+      return commitRegions(prepared, `clear ${count} tiles on every plane`, dryRun, saved ? saved.latest ?? null : undefined);
     }
   );
 
@@ -509,7 +541,8 @@ module.exports = function registerEditTerrainTools(ctx) {
   tool("set_walkability", "Set the terrain blocking flag in a rectangle and preserve the other tile flags. Reload the saved pack to update live clipping.", {
     ...rectSchema,
     blocked: z.boolean(),
-  }, ({ blocked, ...rect }) => {
+    dryRun: dryRunSchema,
+  }, ({ blocked, dryRun = false, ...rect }) => {
     if (typeof blocked !== "boolean") throw new Error("Choose whether the tiles should be blocked");
     const { minX, maxX, minY, maxY, z } = normalizeRect(rect);
     const edits = [];
@@ -521,7 +554,7 @@ module.exports = function registerEditTerrainTools(ctx) {
         if (before !== after) edits.push({ kind: "flag", tileX: x, tileY: y, plane: z, locId: after });
       }
     }
-    return applyEdits(edits, `updated walkability on ${edits.length} tiles`);
+    return applyEdits(edits, `updated walkability on ${edits.length} tiles`, dryRun);
   });
   /**
    * Height edits that level a building's footprint and blend its edge (levelPlan), read from

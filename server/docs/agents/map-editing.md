@@ -4,6 +4,7 @@ The agent MCP can read the object/NPC cache, place and remove things in the live
 repaint or re-level terrain — all from tool calls, all persisted, all visible in the `?edit`
 map editor. This is how an agent builds a structure (or a city) without a human clicking tiles.
 
+Start with `map_guide` for the map workflow and `map_list_layers` to inspect retained saves.
 Everything here is development-only: the tools register on the agent MCP server
 (`AGENT_MCP=1`), which already only listens on `127.0.0.1`.
 
@@ -19,7 +20,7 @@ Three separate stores, and it matters which one you are touching:
 
 A placement tool does the first two together: it registers the object immediately *and*
 writes the updated spawn list in a new map layer. Terrain tools register a region replacement and save the pack in a layer.
-Nothing needs a manual restart.
+World settings, custom ground items, and rollbacks require a restart. Saved region packs can also be loaded by the existing owner reload command.
 
 ## Tools
 
@@ -244,6 +245,11 @@ wandered.
 | `clear_terrain` | Restore a rectangle to the cache's own terrain |
 | `list_region_packs` | Regions with active replacements; `matchesCache` marks one cleared back to the cache |
 
+Terrain painting, height, clearing and walkability accept `dryRun: true` to report
+affected squares and candidate terrain sizes. Applying the edit saves all affected
+squares in one layer. If a region has newer saved bytes, load that saved map or
+restart before editing it. An overlay or underlay of 0 erases it on the selected plane.
+
 A region cleared back to the cache's own bytes (and holding no replaced objects) has its file
 deleted, so it no longer loads as a replacement after a restart. It stays registered for the
 rest of the session, so clients still holding the edited terrain get the cache's on their next
@@ -284,12 +290,10 @@ What still matters:
    over the base packs. One terrain tool call saves all touched regions in one layer.
    A pack contains the header, object archive, and terrain archive. `/regions/<id>.pack` serves
    the active replacement.
-2. **Stream terrain-only when the objects are the problem** — if even the deflated payload will
-   not fit, the *packet* drops the objects (`replaceMapRegionData(regionId, terrain, null)`)
-   while the *file* keeps the region's objects (the cache's, or a previously loaded pack's).
-   The client then falls back to the cache's objects, and because the pack holds those same
-   objects, the reloaded world matches what players were shown. `streamed` on the tool result
-   says which happened (`pack` | `terrain`). In practice compression fits both sections.
+2. **Stream terrain-only when the cache objects are the problem.** If the compressed
+   packet still exceeds the limit, clients can keep their own cache objects only when
+   those objects match the saved pack. A non-cache object archive must fit alongside
+   the terrain. The result's `streamed` value is `pack` or `terrain`.
 3. **Clear first** — `clear_terrain` restores the cache encoding, the smallest form, freeing
    everything the previous edits added.
 4. **Use more regions** — each region has its own packet. Spreading a city across regions
@@ -337,8 +341,11 @@ generate_landscape { "x": 4736, "y": 5056, "landform": "island", "biome": "tropi
 ```
 
 The default dry run returns a shaded elevation overview, scenery count, region
-IDs and occupied squares. Set `dryRun: false` to write and load the new
-region packs. Creation requires empty map squares for the entire footprint.
+IDs and occupied squares. Use `previewFormat: "image"` for an inline north-up PNG;
+the default JSON pixel format remains available. `find_landscape_site` finds empty
+contiguous squares without generating terrain, and `inspect_map_squares` checks the
+occupancy of selected squares. Reuse the preview's coordinates or square IDs and
+options with `dryRun: false` to write and load the new region packs. Creation requires empty map squares for the entire footprint.
 Align the origin to a multiple of 64 to use the fewest squares for large maps.
 Open an example at `/?edit=1&at=x,y,plane` or enter its coordinates in the editor.
 
@@ -347,6 +354,22 @@ biomes. The planner uses compatible materials and models from existing
 `::dumpterrain` captures. The staff command streams one square of rolling
 hills. Use the editor or MCP for shaped shores and saved multi-square maps.
 `::genterrain` also supports custom captures by name.
+
+## Save history and editor validation
+
+Connect the server's data folder in Map Files. The layer list shows the files saved
+or removed by each layer. Roll back a layer to append a new save with the previous
+retained versions of its files, after confirmation. An exact browser backup takes
+precedence when available. Automatic layers may have compacted earlier versions.
+If newer layers touched the same file or map square, choose a later layer or restore
+a backup. Restart
+the server and reopen the editor after restoring a layer.
+
+The connected editor checks loaded object and NPC spawns against the selected
+folder before writing. A stale file stops the whole save. On FreeToPlay worlds,
+zone changes must retain a zone tagged `f2p` covering the existing spawn. Failed
+region reloads restore the previous replacement and rebuild its clipping before
+reporting the failure.
 
 ## Editor integration
 

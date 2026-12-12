@@ -5,6 +5,8 @@ type DirectoryEntries = FileSystemDirectoryHandle & { values(): AsyncIterable<Fi
 type Destination = { folder: "definitions" | "regions"; name: string };
 type BackupFile = { path: string; existed: boolean };
 type LayerFile = { path: string; exists: boolean };
+type MapLayer = { id: string; entries: LayerFile[]; automatic: boolean };
+type SaveOptions = { expectedLatest?: string; dependencies?: readonly string[] };
 
 const editableDefinitions = new Set(["object-spawns.json", "npc-spawns-custom.json", "map-warps.json", "ground-items-custom.json", "world.local.json", "map-zones.json", "map-spawn.json"]);
 const regionName = /^\d{1,5}\.(?:pack|terrain\.dat|objects\.dat)$/;
@@ -97,10 +99,11 @@ export class EditorMapFiles {
         return editor;
     }
 
-    private async readLayers(): Promise<{ latest?: string; files: Map<string, FileSystemDirectoryHandle | null> }> {
+    private async readLayers(): Promise<{ latest?: string; files: Map<string, FileSystemDirectoryHandle | null>; layers: MapLayer[] }> {
         const files = new Map<string, FileSystemDirectoryHandle | null>();
+        const layers: MapLayer[] = [];
         const directory = await directoryAt(this.root, "map-edits") as DirectoryEntries | undefined;
-        if (!directory) return { files };
+        if (!directory) return { files, layers };
         const names: string[] = [];
         for await (const entry of directory.values()) {
             if (entry.kind === "directory" && snapshotName.test(entry.name)) names.push(entry.name);
@@ -117,9 +120,10 @@ export class EditorMapFiles {
                 if (typeof entry.exists !== "boolean") throw new Error(`Invalid map edit manifest: ${id}`);
                 files.set(entry.path, entry.exists ? await layer.getDirectoryHandle(folder) : null);
             }
+            layers.push({ id, entries, automatic: !!await fileAt(layer, ".automatic") });
             latest = id;
         }
-        return { latest, files };
+        return { latest, files, layers };
     }
 
     private async effectiveFile(path: string, files: ReadonlyMap<string, FileSystemDirectoryHandle | null>): Promise<File | undefined> {
@@ -129,6 +133,48 @@ export class EditorMapFiles {
         const file = await fileAt(layer ?? this[folder], name);
         if (layer && !file) throw new Error(`Map edit file is missing: ${path}`);
         return file;
+    }
+
+    async listLayers(): Promise<{ latest?: string; layers: MapLayer[] }> {
+        const { latest, layers } = await this.readLayers();
+        return { latest, layers: layers.reverse() };
+    }
+
+    /** Append a layer restoring the previous retained version of every affected file. */
+    async rollbackLayer(id: string, expectedLatest: string): Promise<string> {
+        const { latest, layers } = await this.readLayers();
+        if (latest !== expectedLatest) throw new Error("Map history changed. Refresh the layer list and try again.");
+        const index = layers.findIndex((layer) => layer.id === id);
+        if (index < 0) throw new Error("Choose a committed map layer");
+        const target = layers[index];
+        const affected = new Set(target.entries.map(({ path }) => path));
+        const regionKey = (path: string) => path.replace(/\.(?:terrain|objects)\.dat$/, ".pack");
+        const keys = new Set([...affected].map(regionKey));
+        if (layers.slice(index + 1).some((layer) => layer.entries.some(({ path }) => keys.has(regionKey(path))))) {
+            throw new Error("Newer layers changed these files. Choose a later layer or restore a backup.");
+        }
+        const backupRoot = await directoryAt(this.root, "map-editor-backups");
+        const backup = backupRoot && await directoryAt(backupRoot, id);
+        if (backup && await fileAt(backup, "manifest.json")) {
+            const files = await this.readBackupFiles(backup);
+            if (files.size !== affected.size || [...files.keys()].some((path) => !affected.has(path))) {
+                throw new Error("Map backup does not match the selected layer");
+            }
+            return this.save(files, new Set(), { expectedLatest });
+        }
+        const previous = new Map<string, FileSystemDirectoryHandle | null>();
+        const root = await this.root.getDirectoryHandle("map-edits");
+        for (const layer of layers.slice(0, index)) {
+            const directory = await root.getDirectoryHandle(layer.id);
+            for (const entry of layer.entries) {
+                if (!affected.has(entry.path)) continue;
+                const { folder } = destination(entry.path);
+                previous.set(entry.path, entry.exists ? await directory.getDirectoryHandle(folder) : null);
+            }
+        }
+        const files = new Map<string, Blob | null>();
+        for (const path of affected) files.set(path, await this.effectiveFile(path, previous) ?? null);
+        return this.save(files, new Set(), { expectedLatest });
     }
 
     async listBackups(): Promise<string[]> {
@@ -204,17 +250,18 @@ export class EditorMapFiles {
         }
     }
 
-    async save(files: ReadonlyMap<string, Blob | null>, newFiles: ReadonlySet<string> = new Set()): Promise<string> {
+    async save(files: ReadonlyMap<string, Blob | null>, newFiles: ReadonlySet<string> = new Set(), options: SaveOptions = {}): Promise<string> {
         return navigator.locks
-            ? navigator.locks.request("ghostscape-map-editor-save", () => this.saveExclusive(files, newFiles))
-            : this.saveExclusive(files, newFiles);
+            ? navigator.locks.request("ghostscape-map-editor-save", () => this.saveExclusive(files, newFiles, options))
+            : this.saveExclusive(files, newFiles, options);
     }
 
-    private async saveExclusive(files: ReadonlyMap<string, Blob | null>, newFiles: ReadonlySet<string>): Promise<string> {
+    private async saveExclusive(files: ReadonlyMap<string, Blob | null>, newFiles: ReadonlySet<string>, { expectedLatest, dependencies = [] }: SaveOptions): Promise<string> {
         if (!files.size) throw new Error("No files to save");
         const layers = await this.readLayers();
+        if (expectedLatest !== undefined && layers.latest !== expectedLatest) throw new Error("Map history changed. Refresh the layer list and try again.");
         const current = new Map<string, File | undefined>();
-        const checked = new Set(files.keys());
+        const checked = new Set([...files.keys(), ...dependencies]);
         for (const path of files.keys()) {
             if (path.startsWith("regions/") && path.endsWith(".pack")) {
                 checked.add(path.replace(/\.pack$/, ".terrain.dat"));
@@ -265,7 +312,7 @@ export class EditorMapFiles {
                     throw new Error(`${path} changed while saving. Reopen the editor to load those changes.`);
                 }
             }
-            if (latest.latest && latest.latest >= id) throw new Error("Another edit saved while you were saving. Try again.");
+            if (latest.latest !== layers.latest || (latest.latest && latest.latest >= id)) throw new Error("Another edit saved while you were saving. Try again.");
             await write(layer, "manifest.json", new Blob([JSON.stringify(layerManifest)]));
         } catch (error) {
             await layerRoot.removeEntry(id, { recursive: true }).catch(() => undefined);
@@ -290,8 +337,16 @@ export class EditorMapFiles {
         if (!snapshotName.test(id)) throw new Error("Choose a map backup");
         const root = await this.root.getDirectoryHandle("map-editor-backups");
         const snapshot = await root.getDirectoryHandle(id);
+        await this.save(await this.readBackupFiles(snapshot));
+    }
+
+    private async readBackupFiles(snapshot: FileSystemDirectoryHandle): Promise<Map<string, Blob | null>> {
         const manifest = await fileAt(snapshot, "manifest.json");
-        const entries: BackupFile[] = JSON.parse(await manifest!.text());
+        if (!manifest) throw new Error("Map backup manifest is missing");
+        const entries: BackupFile[] = JSON.parse(await manifest.text());
+        if (!Array.isArray(entries) || entries.some((entry) => typeof entry?.existed !== "boolean")) {
+            throw new Error("Invalid map backup manifest");
+        }
         const files = new Map<string, Blob | null>();
         for (const entry of entries) {
             const { folder, name } = destination(entry.path);
@@ -299,7 +354,7 @@ export class EditorMapFiles {
             if (file === undefined) throw new Error(`Backup file ${entry.path} is missing`);
             files.set(entry.path, file);
         }
-        await this.save(files);
+        return files;
     }
 
     async restoreOriginal(path: string): Promise<void> {

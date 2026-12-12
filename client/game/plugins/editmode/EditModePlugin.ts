@@ -310,6 +310,16 @@ export class EditModePlugin {
         return Object.keys(this.worldOverridesForSave()).length ? this.world.definition : undefined;
     }
 
+    worldDefinitionSaveError(): string | undefined {
+        const world = this.getWorldDefinitionForSave();
+        if (world?.membersWorld !== false) return;
+        const { x, y } = world.spawn;
+        if (!world.zones.some((zone) => zone.tags.includes("f2p") &&
+            (zone.minX === undefined || (x >= zone.minX && x <= zone.maxX && y >= zone.minY && y <= zone.maxY)))) {
+            return "The spawn must be inside a Free-to-play zone.";
+        }
+    }
+
     markWorldDefinitionSaved(): void {
         this.savedWorldDefinition = this.world.definition;
         this.worldDefinitionDirty = false;
@@ -365,6 +375,10 @@ export class EditModePlugin {
 
     getLoadedMapData(id: number): { terrainData: Uint8Array; objectData?: Uint8Array } | undefined {
         return this.host?.getLoadedMapData?.(id);
+    }
+
+    getLoadedObjectSpawns(): ObjectSpawn[] | undefined {
+        return this.host?.getLoadedObjectSpawns?.();
     }
 
     markMapEditsSaved(packs: readonly EditModeRegionPack[], spawns?: ObjectSpawn[]): void {
@@ -565,23 +579,44 @@ export class EditModePlugin {
         return this.host?.describeDefinition?.(kind, id);
     }
 
-    loadPersistedNpcSpawnEdits(): Promise<EditModeEdit[]> {
-        return this.host?.loadPersistedNpcSpawnEdits?.() ?? Promise.resolve([]);
+    loadPersistedNpcSpawnEdits(): Promise<{ edits: EditModeEdit[]; contents: string } | undefined> {
+        return this.host?.loadPersistedNpcSpawnEdits?.() ?? Promise.resolve(undefined);
     }
 
     /** Merges imported spawn edits once, replaying them into the preview. */
     importNpcSpawnEdits(edits: readonly EditModeEdit[]): boolean {
-        const seen = new Set(this.config.edits.map(editKey));
+        const seen = new Map<string, number>();
+        for (const edit of this.config.edits) {
+            const key = editKey(edit);
+            seen.set(key, (seen.get(key) ?? 0) + 1);
+        }
         const fresh = edits.filter((edit) => {
             const key = editKey(edit);
-            if (seen.has(key)) return false;
-            seen.add(key);
+            const count = seen.get(key) ?? 0;
+            if (count > 0) {
+                seen.set(key, count - 1);
+                return false;
+            }
             return true;
         });
         if (fresh.length === 0) return false;
-        this.commitEdits(fresh);
-        // Loaded from the host, not something the user did.
-        this.undoStack.pop();
+        // Imported edits precede the user's draft. Preserve undo and redo spans
+        // against their new positions, without recording the import as an action.
+        this.finishActiveBrush();
+        const draft = this.config.edits;
+        this.undoRestoring = true;
+        try {
+            this.commitEdits(fresh, true, 0);
+        } finally {
+            this.undoRestoring = false;
+        }
+        // A saved spawn can replace the already rendered draft spawn at the same key.
+        // Replay the affected draft placements in their saved order.
+        const importedNpcKeys = new Set(fresh.filter(edit => edit.kind === "npc").map(npcKey));
+        for (const edit of draft) {
+            if (edit.kind === "npc" && importedNpcKeys.has(npcKey(edit))) this.dispatch(edit);
+        }
+        for (const entry of [...this.undoStack, ...this.redoStack]) entry.start += fresh.length;
         return true;
     }
 

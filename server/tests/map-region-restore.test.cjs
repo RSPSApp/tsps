@@ -113,7 +113,14 @@ test('loads a saved synthetic square and rebuilds clipping even when a client di
   const disconnected = client(() => { throw new Error('socket closed'); });
   const active = client(() => true);
   connected(t, [null, disconnected.player, active.player]);
-  const result = reloadSavedMap({ MapRegionReplacementManager, RegionManager, World }, regionId);
+  const core = { MapRegionReplacementManager, RegionManager, World };
+  t.mock.method(RegionManager, 'reloadRegion', () => false, { times: 1 });
+  assert.throws(() => reloadSavedMap(core, regionId), /Could not load clipping/);
+  assert.equal(MapRegionReplacementManager.getReplacementMapData(regionId), null);
+  assert.equal(RegionManager.getRegionid(regionId), undefined);
+  assert.equal(active.sent.length, 0);
+
+  const result = reloadSavedMap(core, regionId);
   assert.equal(result.clientsUpdated, 1);
   assert.equal(result.clientsFailed, 1);
   assert.equal(RegionManager.getRegionid(regionId).isLoaded(), true);
@@ -123,7 +130,14 @@ test('loads a saved synthetic square and rebuilds clipping even when a client di
   const restored = commitMapEdit(new Map([[relative, pack]]), data);
   assert.equal(effectiveFile(saved), path.join(restored, relative));
   assert.deepEqual(fs.readFileSync(path.join(layer, relative)), edited);
-  reloadSavedMap({ MapRegionReplacementManager, RegionManager, World }, regionId);
+  const previousSource = MapRegionReplacementManager.getSource(regionId);
+  t.mock.method(RegionManager, 'reloadRegion', () => false, { times: 1 });
+  assert.throws(() => reloadSavedMap(core, regionId), /Could not load clipping/);
+  assert.deepEqual(MapRegionReplacementManager.getRegionPack(regionId), edited);
+  assert.equal(MapRegionReplacementManager.getSource(regionId), previousSource);
+  assert.equal(RegionManager.getRegionid(regionId).isLoaded(), true);
+  assert.equal(active.sent.length, 1);
+  reloadSavedMap(core, regionId);
   assert.deepEqual(MapRegionReplacementManager.getRegionPack(regionId), pack);
 
   commitMapEdit(new Map([[relative, null]]), data);

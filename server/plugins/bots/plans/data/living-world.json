@@ -1,0 +1,317 @@
+{
+  "id": "living-world",
+  "name": "Living World",
+  "description": "The whole world as plain scripts: skilling, smelting, fighting, Slayer, bossing, quests, PK and the Grand Exchange crowd. Set how many of each; each also runs on its own from ::bots.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "boss",
+      "ge_life",
+      "make",
+      "pvp_fighter",
+      "quest",
+      "skilling",
+      "slayer",
+      "train_combat"
+    ]
+  },
+  "variables": {
+    "woodcutters": {
+      "type": "number",
+      "label": "Woodcutters",
+      "default": 4,
+      "min": 0,
+      "max": 50
+    },
+    "fishers": {
+      "type": "number",
+      "label": "Fishers",
+      "default": 3,
+      "min": 0,
+      "max": 50
+    },
+    "miners": {
+      "type": "number",
+      "label": "Miners",
+      "default": 3,
+      "min": 0,
+      "max": 50
+    },
+    "smelters": {
+      "type": "number",
+      "label": "Smelters",
+      "default": 2,
+      "min": 0,
+      "max": 50
+    },
+    "fighters": {
+      "type": "number",
+      "label": "Fighters",
+      "default": 5,
+      "min": 0,
+      "max": 50
+    },
+    "slayers": {
+      "type": "number",
+      "label": "Slayers",
+      "default": 3,
+      "min": 0,
+      "max": 50
+    },
+    "bossers": {
+      "type": "number",
+      "label": "Bossers",
+      "default": 2,
+      "min": 0,
+      "max": 50
+    },
+    "questers": {
+      "type": "number",
+      "label": "Questers",
+      "default": 2,
+      "min": 0,
+      "max": 50
+    },
+    "pkers": {
+      "type": "number",
+      "label": "PKers",
+      "default": 4,
+      "min": 0,
+      "max": 50
+    },
+    "bankstanders": {
+      "type": "number",
+      "label": "Grand Exchange bankstanders",
+      "default": 3,
+      "min": 0,
+      "max": 50
+    },
+    "chatters": {
+      "type": "number",
+      "label": "Grand Exchange chatters",
+      "default": 2,
+      "min": 0,
+      "max": 50
+    }
+  },
+  "rows": [
+    {
+      "script": "skilling",
+      "count": "$woodcutters",
+      "params": {
+        "routine": "oak_trees"
+      },
+      "location": {
+        "x": 3164,
+        "y": 3416,
+        "z": 0
+      },
+      "prefix": "Cutter"
+    },
+    {
+      "script": "skilling",
+      "count": "$fishers",
+      "params": {
+        "routine": "net_fishing"
+      },
+      "location": {
+        "x": 3087,
+        "y": 3230,
+        "z": 0
+      },
+      "prefix": "Fisher"
+    },
+    {
+      "script": "skilling",
+      "count": "$miners",
+      "params": {
+        "routine": "copper_tin_rocks"
+      },
+      "location": {
+        "x": 3285,
+        "y": 3365,
+        "z": 0
+      },
+      "prefix": "Miner"
+    },
+    {
+      "script": "make",
+      "count": "$smelters",
+      "params": {
+        "method": "smelt-bronze"
+      },
+      "location": {
+        "x": 3275,
+        "y": 3186,
+        "z": 0
+      },
+      "prefix": "Smith",
+      "setup": {
+        "bank": [
+          [
+            "Copper ore",
+            2000
+          ],
+          [
+            "Tin ore",
+            2000
+          ]
+        ]
+      }
+    },
+    {
+      "script": "train_combat",
+      "count": "$fighters",
+      "params": {},
+      "location": {
+        "x": 3258,
+        "y": 3272,
+        "z": 0
+      },
+      "prefix": "Fighter",
+      "setup": {
+        "skills": {
+          "attack": 10,
+          "strength": 10,
+          "defence": 10,
+          "hitpoints": 20
+        },
+        "inventory": [
+          [
+            "Trout",
+            12
+          ]
+        ],
+        "equipment": [
+          "Iron scimitar",
+          "Iron full helm",
+          "Iron platebody"
+        ]
+      }
+    },
+    {
+      "script": "slayer",
+      "count": "$slayers",
+      "params": {},
+      "location": {
+        "x": 2931,
+        "y": 3536,
+        "z": 0
+      },
+      "prefix": "Slayer",
+      "setup": {
+        "skills": {
+          "attack": 40,
+          "strength": 40,
+          "defence": 40,
+          "hitpoints": 45,
+          "slayer": 10
+        },
+        "inventory": [
+          [
+            "Lobster",
+            14
+          ]
+        ],
+        "equipment": [
+          "Mithril scimitar",
+          "Mithril full helm",
+          "Mithril platebody"
+        ]
+      }
+    },
+    {
+      "script": "boss",
+      "count": "$bossers",
+      "params": {
+        "boss": "Giant Mole",
+        "food": "lobster",
+        "amount": 14
+      },
+      "location": {
+        "x": 3164,
+        "y": 3487,
+        "z": 0
+      },
+      "prefix": "Bosser",
+      "setup": {
+        "skills": {
+          "attack": 70,
+          "strength": 70,
+          "defence": 60,
+          "hitpoints": 70,
+          "prayer": 43
+        },
+        "bank": [
+          [
+            "Lobster",
+            500
+          ]
+        ],
+        "equipment": [
+          "Rune scimitar",
+          "Rune full helm",
+          "Rune platebody"
+        ]
+      }
+    },
+    {
+      "script": "quest",
+      "count": "$questers",
+      "params": {
+        "quest": "cooks_assistant"
+      },
+      "location": {
+        "x": 3222,
+        "y": 3218,
+        "z": 0
+      },
+      "prefix": "Quester",
+      "setup": {
+        "inventory": [
+          [
+            "Coins",
+            20000
+          ]
+        ]
+      }
+    },
+    {
+      "script": "pvp_fighter",
+      "count": "$pkers",
+      "params": {},
+      "location": {
+        "x": 3094,
+        "y": 3496,
+        "z": 0
+      },
+      "prefix": "Pker"
+    },
+    {
+      "script": "ge_life",
+      "count": "$bankstanders",
+      "params": {
+        "role": "bankstander"
+      },
+      "location": {
+        "x": 3164,
+        "y": 3487,
+        "z": 0
+      },
+      "prefix": "Geb"
+    },
+    {
+      "script": "ge_life",
+      "count": "$chatters",
+      "params": {
+        "role": "social"
+      },
+      "location": {
+        "x": 3164,
+        "y": 3487,
+        "z": 0
+      },
+      "prefix": "Chat"
+    }
+  ]
+}

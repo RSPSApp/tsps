@@ -1,0 +1,26 @@
+{
+  "id": "default-living_world",
+  "name": "Living World account (default setup)",
+  "description": "A new Living World account: a name, persona, levels, bank and quests made per bot. Returning accounts keep their own.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "living_world"
+    ],
+    "generators": [
+      "living"
+    ]
+  },
+  "rows": [
+    {
+      "script": "living_world",
+      "count": 1,
+      "setup": {
+        "generate": {
+          "id": "living",
+          "persona": "$persona"
+        }
+      }
+    }
+  ]
+}

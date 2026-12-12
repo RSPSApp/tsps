@@ -1,0 +1,39 @@
+{
+  "id": "bounty-hunter",
+  "name": "Bounty Hunter crater",
+  "description": "Bots enter the Bounty Hunter crater and hunt each other, kitted for random combat bands.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "bounty_hunter"
+    ],
+    "triggers": [
+      "bounty-hunter-crater"
+    ]
+  },
+  "trigger": {
+    "id": "bounty-hunter-crater",
+    "ask": false
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Bots",
+      "default": 60,
+      "min": 2,
+      "max": 60
+    }
+  },
+  "rows": [
+    {
+      "script": "bounty_hunter",
+      "count": "$bots",
+      "location": {
+        "x": 3423,
+        "y": 4061,
+        "z": 0
+      },
+      "prefix": "BhBot"
+    }
+  ]
+}

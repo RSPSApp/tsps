@@ -1,0 +1,26 @@
+{
+  "id": "default-bounty_hunter",
+  "name": "Bounty Hunter (default setup)",
+  "description": "Coins to pay with.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "bounty_hunter"
+    ]
+  },
+  "rows": [
+    {
+      "script": "bounty_hunter",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "inventory": [
+          [
+            "Coins",
+            300000
+          ]
+        ]
+      }
+    }
+  ]
+}

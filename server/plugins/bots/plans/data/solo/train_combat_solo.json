@@ -1,0 +1,18 @@
+{
+  "id": "train_combat_solo",
+  "name": "Train combat solo",
+  "description": "One bot on Train combat: it runs on a new bot, on you or on another player.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "train_combat"
+    ]
+  },
+  "rows": [
+    {
+      "script": "train_combat",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

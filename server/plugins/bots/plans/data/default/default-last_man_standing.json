@@ -1,0 +1,57 @@
+{
+  "id": "default-last_man_standing",
+  "name": "Last Man Standing (default setup)",
+  "description": "The ranked modes ask for a total level of 1,500: a bot's account has it.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "last_man_standing"
+    ]
+  },
+  "rows": [
+    {
+      "script": "last_man_standing",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "when": [
+          {
+            "params": {
+              "mode": [
+                "competitive",
+                "highstakes"
+              ]
+            },
+            "setup": {
+              "skills": {
+                "attack": 70,
+                "defence": 70,
+                "strength": 70,
+                "hitpoints": 70,
+                "ranged": 70,
+                "prayer": 70,
+                "magic": 70,
+                "cooking": 70,
+                "woodcutting": 70,
+                "fletching": 70,
+                "fishing": 70,
+                "firemaking": 70,
+                "crafting": 70,
+                "smithing": 70,
+                "mining": 70,
+                "herblore": 70,
+                "agility": 70,
+                "thieving": 70,
+                "slayer": 70,
+                "farming": 70,
+                "runecraft": 70,
+                "hunter": 70,
+                "construction": 70
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

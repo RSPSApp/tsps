@@ -1,0 +1,62 @@
+{
+  "id": "last-man-standing",
+  "name": "Last Man Standing game",
+  "description": "Bots queue at Lisa for each mode: casual starts with 4, competitive with 24. Armed, each mode fills up to what it needs while a real player waits in it.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "last_man_standing"
+    ],
+    "triggers": [
+      "lms-waiting"
+    ]
+  },
+  "trigger": {
+    "id": "lms-waiting",
+    "ask": false
+  },
+  "variables": {
+    "casual": {
+      "type": "number",
+      "label": "Casual bots",
+      "default": 4,
+      "min": 0,
+      "max": 60
+    },
+    "competitive": {
+      "type": "number",
+      "label": "Competitive bots",
+      "default": 24,
+      "min": 0,
+      "max": 60
+    }
+  },
+  "rows": [
+    {
+      "script": "last_man_standing",
+      "count": "$casual",
+      "params": {
+        "mode": "casual"
+      },
+      "location": {
+        "x": 3141,
+        "y": 3635,
+        "z": 0
+      },
+      "prefix": "LmsBot"
+    },
+    {
+      "script": "last_man_standing",
+      "count": "$competitive",
+      "params": {
+        "mode": "competitive"
+      },
+      "location": {
+        "x": 3141,
+        "y": 3635,
+        "z": 0
+      },
+      "prefix": "LmsBot"
+    }
+  ]
+}

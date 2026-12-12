@@ -1,0 +1,43 @@
+{
+  "id": "living-quests",
+  "name": "Living World: quests",
+  "description": "Free-to-play questers starting at Lumbridge.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "quest"
+    ]
+  },
+  "variables": {
+    "questers": {
+      "type": "number",
+      "label": "Questers",
+      "default": 4,
+      "min": 0,
+      "max": 50
+    }
+  },
+  "rows": [
+    {
+      "script": "quest",
+      "count": "$questers",
+      "params": {
+        "quest": "cooks_assistant"
+      },
+      "location": {
+        "x": 3222,
+        "y": 3218,
+        "z": 0
+      },
+      "prefix": "Quester",
+      "setup": {
+        "inventory": [
+          [
+            "Coins",
+            20000
+          ]
+        ]
+      }
+    }
+  ]
+}

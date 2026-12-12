@@ -88,7 +88,7 @@ test("an account is a player's own levels and bank plus one attribute: setup and
   const back = Roster.profileOf(profile.name, extras, profile.xp, profile.items);
   assert.deepEqual(back, profile);
   // The plans' generator names and sets up a new account.
-  const made = require("../plugins/bots/plans/Living.Bots").living({ persona: "skiller" }, { taken: () => false });
+  const made = require("../plugins/bots/bot-scripts/living/Account.LivingWorld").living({ persona: "skiller" }, { taken: () => false });
   assert.ok(made.name.length <= 12);
   assert.equal(made.setup.attributes["bots:traits"].persona, "skiller");
 });

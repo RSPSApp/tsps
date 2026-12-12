@@ -1,0 +1,18 @@
+{
+  "id": "nex_teammate_solo",
+  "name": "Nex teammate solo",
+  "description": "One bot on Nex teammate: it runs on a new bot, on you or on another player.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "nex_teammate"
+    ]
+  },
+  "rows": [
+    {
+      "script": "nex_teammate",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

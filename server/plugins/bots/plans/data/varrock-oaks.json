@@ -1,0 +1,25 @@
+{
+  "id": "varrock-oaks",
+  "name": "Varrock oak cutters",
+  "description": "Five woodcutters on the oaks west of Varrock.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "skilling"
+    ]
+  },
+  "rows": [
+    {
+      "script": "skilling",
+      "count": 5,
+      "params": {
+        "routine": "oak_trees"
+      },
+      "location": {
+        "x": 3164,
+        "y": 3416,
+        "z": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "living_world_solo",
+  "name": "Living World account solo",
+  "description": "One bot on Living World account: it runs on a new bot, on you or on another player.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "living_world"
+    ]
+  },
+  "rows": [
+    {
+      "script": "living_world",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

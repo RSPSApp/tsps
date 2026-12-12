@@ -13,8 +13,8 @@
 // of its params may be "$name", and a deploy gives each variable its default or the value set. A
 // row without a location logs its bots in where the plan is deployed (the admin's tile in game).
 //
-// Every plan is data, in one of three places: the shipped plans (the file the BotScripts plugin
-// names, plugins/bots/plans/data/plans.json: the minigames', the Living World's, all of
+// Every plan is data, in one of three places: the shipped plans (the folder the BotScripts plugin
+// names, plugins/bots/plans/data, one file each: the minigames', the Living World's, all of
 // them), the world's saved file (data/saves/bot-plans.json: edits and deletions) and, while their
 // bots play, the automatic plans that running a single script makes (`auto: true`, sdk.plan.run:
 // never saved; gone when their runs are). No plan is built in code or registered by a plugin.
@@ -52,19 +52,36 @@ const KEEP_EVERY_TICKS = 8;
 const EMPTY_REGION_MS = 60_000;
 const maxCount = (row) => (row.near ? MAX_NEAR_COUNT : MAX_COUNT);
 
-// The plans the server ships with: the file the BotScripts plugin names (useShipped), read once.
+// The plans the server ships with: the folder the BotScripts plugin names (useShipped), read once. Each plan is
+// one JSON file (a plan object, `requires` listing the scripts, triggers and generators it needs), so a plan
+// can be packaged, added or removed on its own.
 let shippedFile = null;
 let shipped = null;
 
-/** The file of shipped plans ({ plans: [...] }): plugins/bots/plans/data/plans.json. */
-function useShipped(file) {
-  if (file === shippedFile) return;
-  shippedFile = file;
+/** The folder of shipped plans, one plan per .json file (any depth): plugins/bots/plans/data. */
+function useShipped(folder) {
+  if (folder === shippedFile) return;
+  shippedFile = folder;
   shipped = null;
 }
 
+function planFiles(folder) {
+  return fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((entry) => entry.isDirectory() ? planFiles(path.join(folder, entry.name)) : entry.name.endsWith(".json") ? [path.join(folder, entry.name)] : []);
+}
+
 function defaults() {
-  if (!shipped) shipped = shippedFile ? deepFreeze(JSON.parse(fs.readFileSync(shippedFile, "utf8")).plans) : [];
+  if (!shipped) {
+    const plans = [];
+    if (shippedFile) {
+      for (const file of planFiles(shippedFile)) {
+        const plan = JSON.parse(fs.readFileSync(file, "utf8"));
+        if (plans.some((other) => other.id === plan.id)) fail(`Shipped plan ${plan.id} is in two files (${path.basename(file)})`);
+        plans.push(plan);
+      }
+    }
+    shipped = deepFreeze(plans);
+  }
   return shipped;
 }
 

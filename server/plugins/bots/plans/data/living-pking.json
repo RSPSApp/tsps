@@ -1,0 +1,33 @@
+{
+  "id": "living-pking",
+  "name": "Living World: PKers",
+  "description": "pvp_fighter bots at the Edgeville ditch.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "pvp_fighter"
+    ]
+  },
+  "variables": {
+    "pkers": {
+      "type": "number",
+      "label": "PKers",
+      "default": 8,
+      "min": 0,
+      "max": 50
+    }
+  },
+  "rows": [
+    {
+      "script": "pvp_fighter",
+      "count": "$pkers",
+      "params": {},
+      "location": {
+        "x": 3094,
+        "y": 3496,
+        "z": 0
+      },
+      "prefix": "Pker"
+    }
+  ]
+}

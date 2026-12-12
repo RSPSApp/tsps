@@ -154,7 +154,7 @@ test("plan variables: defaults, set at deploy, checked, and a count of none skip
 });
 
 test('the Living World plans are rows of plain scripts that exist, with variables for the counts', () => {
-  // Shipped like every other plan, in plans/data/plans.json.
+  // Shipped like every other plan, in plans/data.
   const PLANS = Plans.DEFAULTS.filter((plan) => plan.id.startsWith('living-'));
   assert.equal(PLANS.length, 8);
   const { PERSONAS } = require('../plugins/bots/bot-scripts/living/Roster.LivingWorld');
@@ -408,13 +408,36 @@ test("the agent MCP's bot_plan does everything with plans: save, get, update, pr
   await assert.rejects(plan({ op: "get", id: "lms-crew" }), /No plan/);
 });
 
-test("the shipped plans (plans/data/plans.json) are valid plans and name real triggers", () => {
+test("the shipped plans (plans/data, one file each) are valid plans and name real triggers", () => {
   const Triggers = require("../plugins/player-sdk/plan/Triggers.PlayerSdk");
   const triggers = new Set(Triggers.list().map((trigger) => trigger.id));
   for (const plan of Plans.DEFAULTS) {
     const checked = Plans.normalize(plan, { triggers });
     assert.equal(checked.id, plan.id);
     if (plan.armed) assert.ok(plan.trigger, `${plan.id}: armed by itself needs a trigger`);
+  }
+});
+
+test("a shipped plan is one self-describing file: named after its id, `requires` lists exactly its scripts, triggers and generators", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const folder = path.join(__dirname, "../plugins/bots/plans/data");
+  const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? files(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
+  const all = files(folder);
+  assert.ok(all.every((file) => file.endsWith(".json")), "only plan files in plans/data");
+  assert.equal(all.length, Plans.DEFAULTS.length, "one plan per file, no duplicate ids");
+  const generators = (value, out = new Set()) => {
+    if (Array.isArray(value)) value.forEach((entry) => generators(entry, out));
+    else if (value && typeof value === "object") for (const [key, entry] of Object.entries(value)) { if (key === "generate" && entry?.id) out.add(entry.id); generators(entry, out); }
+    return out;
+  };
+  for (const file of all) {
+    const plan = JSON.parse(fs.readFileSync(file, "utf8"));
+    assert.equal(path.basename(file), `${plan.id}.json`, `${file} is named after its plan`);
+    const expected = { scripts: [...new Set(plan.rows.map((row) => row.script).filter(Boolean))].sort() };
+    if (plan.trigger) expected.triggers = [plan.trigger.id];
+    if (generators(plan.rows).size) expected.generators = [...generators(plan.rows)].sort();
+    assert.deepEqual(plan.requires, expected, `${plan.id}: requires`);
   }
 });
 
@@ -621,7 +644,7 @@ test("the .env runs plans by id with their default variables: BOT_PLANS_RUN, id:
 test("only plans have categories; every shipped plan has one; a script's solo plan is named <script>_solo", () => {
   const fs = require("node:fs");
   const path = require("node:path");
-  const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, "../plugins/bots/plans/data/plans.json"), "utf8")).plans;
+  const shipped = Plans.DEFAULTS;
   for (const plan of shipped) assert.ok(Plans.CATEGORIES.includes(plan.category), `${plan.id} has a category`);
   const solos = shipped.filter((plan) => plan.id.endsWith("_solo"));
   assert.ok(solos.length >= 20);

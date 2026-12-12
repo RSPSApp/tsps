@@ -1,0 +1,18 @@
+{
+  "id": "bounty_hunter_solo",
+  "name": "Bounty Hunter solo",
+  "description": "One bot on Bounty Hunter: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "bounty_hunter"
+    ]
+  },
+  "rows": [
+    {
+      "script": "bounty_hunter",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

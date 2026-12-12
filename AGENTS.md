@@ -70,7 +70,7 @@ another player. **Only a solo plan has the `Run on` argument** (new bot, you, on
 none and always logs new bots in (enforced in `sdk.plan`: `players` on a plan of more than one bot throws). **Only plans
 have categories** (`category`: skilling, combat, quests, minigames, world, tools): a script file declares none, and the
 lists in `::bots` and the panel group plans by it. A new script ships its `<script>_solo` plan, with its category, in
-`plans.json` (tests check the shape and that no script declares a `group`).
+`plans/data/solo/` (one plan per file; tests check the shape and that no script declares a `group`).
 **Where a call belongs**: `sdk.*` is what a client sees and clicks, `sdk.server` is server facts and
 actions on the script's own player, `sdk.plan` is everything about who plays what, where and when
 (bot orchestration included); never plan logic in `sdk.server`, and scripts stay reactive

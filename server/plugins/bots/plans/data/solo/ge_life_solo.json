@@ -1,0 +1,18 @@
+{
+  "id": "ge_life_solo",
+  "name": "Grand Exchange life solo",
+  "description": "One bot on Grand Exchange life: it runs on a new bot, on you or on another player.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "ge_life"
+    ]
+  },
+  "rows": [
+    {
+      "script": "ge_life",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "slayer_solo",
+  "name": "Slayer solo",
+  "description": "One bot on Slayer: it runs on a new bot, on you or on another player.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "slayer"
+    ]
+  },
+  "rows": [
+    {
+      "script": "slayer",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

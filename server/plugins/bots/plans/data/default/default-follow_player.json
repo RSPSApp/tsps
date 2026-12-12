@@ -1,0 +1,32 @@
+{
+  "id": "default-follow_player",
+  "name": "Follow player (default setup)",
+  "description": "A companion logs in with a PvP kit's levels and gear (kit \"none\": nothing).",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "follow_player"
+    ]
+  },
+  "rows": [
+    {
+      "script": "follow_player",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "when": [
+          {
+            "params": {
+              "kit": {
+                "not": "none"
+              }
+            },
+            "setup": {
+              "pvpKit": "$kit"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

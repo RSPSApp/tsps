@@ -1,0 +1,109 @@
+{
+  "id": "living-minigames",
+  "name": "Living World: minigames",
+  "description": "Players waiting at and playing Pest Control, Castle Wars, Soul Wars, Last Man Standing and Bounty Hunter.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "bounty_hunter",
+      "castle_wars",
+      "last_man_standing",
+      "pest_control",
+      "soul_wars"
+    ]
+  },
+  "variables": {
+    "pestControl": {
+      "type": "number",
+      "label": "Pest Control",
+      "default": 6,
+      "min": 0,
+      "max": 50
+    },
+    "castleWars": {
+      "type": "number",
+      "label": "Castle Wars",
+      "default": 6,
+      "min": 0,
+      "max": 50
+    },
+    "soulWars": {
+      "type": "number",
+      "label": "Soul Wars",
+      "default": 6,
+      "min": 0,
+      "max": 50
+    },
+    "lms": {
+      "type": "number",
+      "label": "Last Man Standing",
+      "default": 6,
+      "min": 0,
+      "max": 50
+    },
+    "bountyHunters": {
+      "type": "number",
+      "label": "Bounty Hunter",
+      "default": 4,
+      "min": 0,
+      "max": 50
+    }
+  },
+  "rows": [
+    {
+      "script": "pest_control",
+      "count": "$pestControl",
+      "params": {},
+      "location": {
+        "x": 2657,
+        "y": 2639,
+        "z": 0
+      },
+      "prefix": "Lander"
+    },
+    {
+      "script": "castle_wars",
+      "count": "$castleWars",
+      "params": {},
+      "location": {
+        "x": 2440,
+        "y": 3090,
+        "z": 0
+      },
+      "prefix": "Cwar"
+    },
+    {
+      "script": "soul_wars",
+      "count": "$soulWars",
+      "params": {},
+      "location": {
+        "x": 2209,
+        "y": 2858,
+        "z": 0
+      },
+      "prefix": "Soul"
+    },
+    {
+      "script": "last_man_standing",
+      "count": "$lms",
+      "params": {},
+      "location": {
+        "x": 3139,
+        "y": 3635,
+        "z": 0
+      },
+      "prefix": "Lms"
+    },
+    {
+      "script": "bounty_hunter",
+      "count": "$bountyHunters",
+      "params": {},
+      "location": {
+        "x": 3167,
+        "y": 3677,
+        "z": 0
+      },
+      "prefix": "Hunter"
+    }
+  ]
+}

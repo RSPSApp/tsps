@@ -5,7 +5,7 @@
 // quests, persona and build. A plan row with `persistent: true` logs saved accounts back in and
 // makes new ones only for the rest; the account then lives as a saved player (see Host.Bots).
 
-const Roster = require("../bot-scripts/living/Roster.LivingWorld");
+const Roster = require("./Roster.LivingWorld");
 
 /** { name, setup } of a new account, `persona` ("any": a random one), its name not in `taken` (a predicate). */
 function living({ persona = "any" } = {}, { taken = () => false } = {}) {

@@ -1,0 +1,18 @@
+{
+  "id": "bank_items_solo",
+  "name": "Bank items solo",
+  "description": "One bot on Bank items: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "bank_items"
+    ]
+  },
+  "rows": [
+    {
+      "script": "bank_items",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

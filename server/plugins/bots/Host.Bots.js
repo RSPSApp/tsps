@@ -210,7 +210,7 @@ function savedAccounts(script, params) {
 }
 
 /** Setup generators: `{ generate: { id, ...args } }` in a setup is an account made per new bot. */
-const GENERATORS = { living: (args, context) => require("./plans/Living.Bots").living(args, context) };
+const GENERATORS = { living: (args, context) => require("./bot-scripts/living/Account.LivingWorld").living(args, context) };
 
 /**
  * A setup, or a list of them, as plans for applySetup, with the name a generated account brings. `pvpKit` (a kit

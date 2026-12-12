@@ -1,0 +1,190 @@
+{
+  "id": "living-ge",
+  "name": "Living World: Grand Exchange",
+  "description": "The crowd at the exchange: bankstanders, alchemists, gem cutters, fletchers, bonfire tenders and chatters.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "ge_life"
+    ]
+  },
+  "variables": {
+    "bankstanders": {
+      "type": "number",
+      "label": "Bankstanders",
+      "default": 4,
+      "min": 0,
+      "max": 50
+    },
+    "alchers": {
+      "type": "number",
+      "label": "Alchemists",
+      "default": 2,
+      "min": 0,
+      "max": 50
+    },
+    "gemCutters": {
+      "type": "number",
+      "label": "Gem cutters",
+      "default": 2,
+      "min": 0,
+      "max": 50
+    },
+    "fletchers": {
+      "type": "number",
+      "label": "Fletchers",
+      "default": 2,
+      "min": 0,
+      "max": 50
+    },
+    "bonfires": {
+      "type": "number",
+      "label": "Bonfire tenders",
+      "default": 2,
+      "min": 0,
+      "max": 50
+    },
+    "chatters": {
+      "type": "number",
+      "label": "Chatters",
+      "default": 3,
+      "min": 0,
+      "max": 50
+    }
+  },
+  "rows": [
+    {
+      "script": "ge_life",
+      "count": "$bankstanders",
+      "params": {
+        "role": "bankstander"
+      },
+      "location": {
+        "x": 3164,
+        "y": 3487,
+        "z": 0
+      },
+      "prefix": "Geb"
+    },
+    {
+      "script": "ge_life",
+      "count": "$alchers",
+      "params": {
+        "role": "alcher"
+      },
+      "location": {
+        "x": 3164,
+        "y": 3487,
+        "z": 0
+      },
+      "prefix": "Alch",
+      "setup": {
+        "skills": {
+          "magic": 55
+        },
+        "inventory": [
+          [
+            "Nature rune",
+            500
+          ],
+          [
+            "Fire rune",
+            3000
+          ],
+          [
+            "Rune scimitar",
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "script": "ge_life",
+      "count": "$gemCutters",
+      "params": {
+        "role": "crafter",
+        "item": "^uncut sapphire$",
+        "with": "^chisel$",
+        "product": "sapphire"
+      },
+      "location": {
+        "x": 3164,
+        "y": 3487,
+        "z": 0
+      },
+      "prefix": "Gem",
+      "setup": {
+        "skills": {
+          "crafting": 20
+        },
+        "inventory": [
+          "Chisel",
+          [
+            "Uncut sapphire",
+            27
+          ]
+        ]
+      }
+    },
+    {
+      "script": "ge_life",
+      "count": "$fletchers",
+      "params": {
+        "role": "crafter",
+        "item": "^knife$",
+        "with": "^logs$",
+        "product": "arrow shaft"
+      },
+      "location": {
+        "x": 3164,
+        "y": 3487,
+        "z": 0
+      },
+      "prefix": "Fletch",
+      "setup": {
+        "inventory": [
+          "Knife",
+          [
+            "Logs",
+            27
+          ]
+        ]
+      }
+    },
+    {
+      "script": "ge_life",
+      "count": "$bonfires",
+      "params": {
+        "role": "bonfire"
+      },
+      "location": {
+        "x": 3164,
+        "y": 3487,
+        "z": 0
+      },
+      "prefix": "Fire",
+      "setup": {
+        "inventory": [
+          "Tinderbox",
+          [
+            "Logs",
+            27
+          ]
+        ]
+      }
+    },
+    {
+      "script": "ge_life",
+      "count": "$chatters",
+      "params": {
+        "role": "social"
+      },
+      "location": {
+        "x": 3164,
+        "y": 3487,
+        "z": 0
+      },
+      "prefix": "Chat"
+    }
+  ]
+}

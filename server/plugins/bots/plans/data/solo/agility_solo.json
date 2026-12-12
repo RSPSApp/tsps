@@ -1,0 +1,18 @@
+{
+  "id": "agility_solo",
+  "name": "Agility course solo",
+  "description": "One bot on Agility course: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "agility"
+    ]
+  },
+  "rows": [
+    {
+      "script": "agility",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

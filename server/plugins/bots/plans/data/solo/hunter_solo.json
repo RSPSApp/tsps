@@ -1,0 +1,18 @@
+{
+  "id": "hunter_solo",
+  "name": "Hunter traps solo",
+  "description": "One bot on Hunter traps: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "hunter"
+    ]
+  },
+  "rows": [
+    {
+      "script": "hunter",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

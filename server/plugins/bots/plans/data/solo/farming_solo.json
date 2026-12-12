@@ -1,0 +1,18 @@
+{
+  "id": "farming_solo",
+  "name": "Farming patches solo",
+  "description": "One bot on Farming patches: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "farming"
+    ]
+  },
+  "rows": [
+    {
+      "script": "farming",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

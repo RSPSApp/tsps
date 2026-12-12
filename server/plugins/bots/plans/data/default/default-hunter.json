@@ -1,0 +1,34 @@
+{
+  "id": "default-hunter",
+  "name": "Hunter (default setup)",
+  "description": "Box traps are taught in Eagles' Peak: bots hunting chinchompas have done it.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "hunter"
+    ]
+  },
+  "rows": [
+    {
+      "script": "hunter",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "when": [
+          {
+            "params": {
+              "creature": {
+                "matches": "chinchompa"
+              }
+            },
+            "setup": {
+              "quests": {
+                "Eagles' Peak": "complete"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

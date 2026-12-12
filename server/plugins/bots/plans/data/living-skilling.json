@@ -1,0 +1,108 @@
+{
+  "id": "living-skilling",
+  "name": "Living World: skilling",
+  "description": "Woodcutters, fishers, miners and smelters.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "make",
+      "skilling"
+    ]
+  },
+  "variables": {
+    "woodcutters": {
+      "type": "number",
+      "label": "Woodcutters",
+      "default": 5,
+      "min": 0,
+      "max": 50
+    },
+    "fishers": {
+      "type": "number",
+      "label": "Fishers",
+      "default": 5,
+      "min": 0,
+      "max": 50
+    },
+    "miners": {
+      "type": "number",
+      "label": "Miners",
+      "default": 5,
+      "min": 0,
+      "max": 50
+    },
+    "smelters": {
+      "type": "number",
+      "label": "Smelters",
+      "default": 3,
+      "min": 0,
+      "max": 50
+    }
+  },
+  "rows": [
+    {
+      "script": "skilling",
+      "count": "$woodcutters",
+      "params": {
+        "routine": "oak_trees"
+      },
+      "location": {
+        "x": 3164,
+        "y": 3416,
+        "z": 0
+      },
+      "prefix": "Cutter"
+    },
+    {
+      "script": "skilling",
+      "count": "$fishers",
+      "params": {
+        "routine": "net_fishing"
+      },
+      "location": {
+        "x": 3087,
+        "y": 3230,
+        "z": 0
+      },
+      "prefix": "Fisher"
+    },
+    {
+      "script": "skilling",
+      "count": "$miners",
+      "params": {
+        "routine": "copper_tin_rocks"
+      },
+      "location": {
+        "x": 3285,
+        "y": 3365,
+        "z": 0
+      },
+      "prefix": "Miner"
+    },
+    {
+      "script": "make",
+      "count": "$smelters",
+      "params": {
+        "method": "smelt-bronze"
+      },
+      "location": {
+        "x": 3275,
+        "y": 3186,
+        "z": 0
+      },
+      "prefix": "Smith",
+      "setup": {
+        "bank": [
+          [
+            "Copper ore",
+            2000
+          ],
+          [
+            "Tin ore",
+            2000
+          ]
+        ]
+      }
+    }
+  ]
+}

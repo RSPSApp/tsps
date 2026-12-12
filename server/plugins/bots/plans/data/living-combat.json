@@ -1,0 +1,134 @@
+{
+  "id": "living-combat",
+  "name": "Living World: combat",
+  "description": "Fighters on the cows (train_combat), Slayer from Turael, bosses (Giant Mole).",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "boss",
+      "slayer",
+      "train_combat"
+    ]
+  },
+  "variables": {
+    "fighters": {
+      "type": "number",
+      "label": "Fighters",
+      "default": 8,
+      "min": 0,
+      "max": 50
+    },
+    "slayers": {
+      "type": "number",
+      "label": "Slayers",
+      "default": 4,
+      "min": 0,
+      "max": 50
+    },
+    "bossers": {
+      "type": "number",
+      "label": "Bossers",
+      "default": 2,
+      "min": 0,
+      "max": 50
+    }
+  },
+  "rows": [
+    {
+      "script": "train_combat",
+      "count": "$fighters",
+      "params": {},
+      "location": {
+        "x": 3258,
+        "y": 3272,
+        "z": 0
+      },
+      "prefix": "Fighter",
+      "setup": {
+        "skills": {
+          "attack": 10,
+          "strength": 10,
+          "defence": 10,
+          "hitpoints": 20
+        },
+        "inventory": [
+          [
+            "Trout",
+            12
+          ]
+        ],
+        "equipment": [
+          "Iron scimitar",
+          "Iron full helm",
+          "Iron platebody"
+        ]
+      }
+    },
+    {
+      "script": "slayer",
+      "count": "$slayers",
+      "params": {},
+      "location": {
+        "x": 2931,
+        "y": 3536,
+        "z": 0
+      },
+      "prefix": "Slayer",
+      "setup": {
+        "skills": {
+          "attack": 40,
+          "strength": 40,
+          "defence": 40,
+          "hitpoints": 45,
+          "slayer": 10
+        },
+        "inventory": [
+          [
+            "Lobster",
+            14
+          ]
+        ],
+        "equipment": [
+          "Mithril scimitar",
+          "Mithril full helm",
+          "Mithril platebody"
+        ]
+      }
+    },
+    {
+      "script": "boss",
+      "count": "$bossers",
+      "params": {
+        "boss": "Giant Mole",
+        "food": "lobster",
+        "amount": 14
+      },
+      "location": {
+        "x": 3164,
+        "y": 3487,
+        "z": 0
+      },
+      "prefix": "Bosser",
+      "setup": {
+        "skills": {
+          "attack": 70,
+          "strength": 70,
+          "defence": 60,
+          "hitpoints": 70,
+          "prayer": 43
+        },
+        "bank": [
+          [
+            "Lobster",
+            500
+          ]
+        ],
+        "equipment": [
+          "Rune scimitar",
+          "Rune full helm",
+          "Rune platebody"
+        ]
+      }
+    }
+  ]
+}

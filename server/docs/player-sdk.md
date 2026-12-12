@@ -333,7 +333,7 @@ rows, each `{ script, count, params, location?, setup?, prefix? }` (bots on a sc
 location they log in where the plan is deployed) or `{ script?, players, params?, setup? }` (online
 players set up and/or running the script). Every login is a plan's: a single script run makes an
 automatic plan (`sdk.plan.run`), and a script itself never gets `sdk.plan`. Every plan is data in one of two
-places: the shipped plans in `plugins/bots/plans/data/plans.json` (`living-world`,
+places: the shipped plans in `plugins/bots/plans/data/` (`living-world`,
 `varrock-oaks`, `wilderness-pvp`, the minigames' and the rest), and `data/saves/bot-plans.json`, which
 plan-save and plan-delete write (deleting a shipped plan hides it). Runs are copies of a plan that remember their bots and are not saved; plan-stop logs
 those out. `Bots:population` can name plans and bot groups to start at startup:

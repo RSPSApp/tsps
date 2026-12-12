@@ -1,8 +1,7 @@
 "use strict";
 
 // What the server deploys, as data for sdk.plan (player-sdk/plan/Plan.PlayerSdk): the shipped plans
-// (data/plans.json: every plan the server ships with, the minigames' and the Living World's among
-// them) and the triggers a plan can name (triggers/). The deployment engine itself is sdk.plan's;
+// (data/: one JSON file per plan, the minigames' and the Living World's among them) and the triggers a plan can name (triggers/). The deployment engine itself is sdk.plan's;
 // this folder holds only plans and their triggers. Nothing else in BotScripts or any content plugin
 // decides who logs in, where or when.
 
@@ -16,7 +15,7 @@ function configureDeployment() {
   if (configured) return Plan;
   configured = true;
   Plan.configure({
-    shipped: path.join(__dirname, "data", "plans.json"),
+    shipped: path.join(__dirname, "data"),
     triggers: require("./triggers/Minigames.Triggers.Bots").triggers,
   });
   return Plan;
@@ -51,4 +50,4 @@ function startupPlans(env = process.env) {
   return { run: DEFAULT_RUN.map((id) => ({ id, now: false })), legacy: false };
 }
 
-module.exports = { configureDeployment, startupPlans, DEFAULT_RUN, SHIPPED: path.join(__dirname, "data", "plans.json") };
+module.exports = { configureDeployment, startupPlans, DEFAULT_RUN, SHIPPED: path.join(__dirname, "data") };

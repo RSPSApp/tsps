@@ -1,0 +1,23 @@
+{
+  "id": "default-sailing",
+  "name": "Sailing (default setup)",
+  "description": "Level 15 Sailing.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "sailing"
+    ]
+  },
+  "rows": [
+    {
+      "script": "sailing",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "sailing": 15
+        }
+      }
+    }
+  ]
+}

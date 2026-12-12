@@ -1,0 +1,18 @@
+{
+  "id": "sailing_solo",
+  "name": "Sailing: shipwreck salvaging solo",
+  "description": "One bot on Sailing: shipwreck salvaging: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "sailing"
+    ]
+  },
+  "rows": [
+    {
+      "script": "sailing",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

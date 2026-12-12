@@ -1,0 +1,18 @@
+{
+  "id": "boss_solo",
+  "name": "Boss solo",
+  "description": "One bot on Boss: it runs on a new bot, on you or on another player.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "boss"
+    ]
+  },
+  "rows": [
+    {
+      "script": "boss",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

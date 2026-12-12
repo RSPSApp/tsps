@@ -1,0 +1,18 @@
+{
+  "id": "make_solo",
+  "name": "Make (cook, smith, fletch, craft, herblore ...) solo",
+  "description": "One bot on Make (cook, smith, fletch, craft, herblore ...): it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "make"
+    ]
+  },
+  "rows": [
+    {
+      "script": "make",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

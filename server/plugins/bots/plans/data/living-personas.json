@@ -1,0 +1,65 @@
+{
+  "id": "living-personas",
+  "name": "Living World: personas",
+  "description": "Saved accounts (players with a name, persona and daily life) who pick their own job and keep what they gain; new ones are made for the rest. `focus` narrows it to one kind.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "living_world"
+    ]
+  },
+  "variables": {
+    "count": {
+      "type": "number",
+      "label": "How many",
+      "default": 20,
+      "min": 0,
+      "max": 100
+    },
+    "persona": {
+      "type": "choice",
+      "label": "Persona",
+      "choices": [
+        "any",
+        "skiller",
+        "fighter",
+        "pker",
+        "quester",
+        "tryhard",
+        "casual"
+      ],
+      "default": "any"
+    },
+    "focus": {
+      "type": "choice",
+      "label": "What they do",
+      "choices": [
+        "any",
+        "skilling",
+        "questing",
+        "slayer",
+        "bossing",
+        "minigames",
+        "pking",
+        "banking"
+      ],
+      "default": "any"
+    }
+  },
+  "rows": [
+    {
+      "script": "living_world",
+      "count": "$count",
+      "params": {
+        "persona": "$persona",
+        "focus": "$focus"
+      },
+      "location": {
+        "x": 3222,
+        "y": 3218,
+        "z": 0
+      },
+      "persistent": true
+    }
+  ]
+}

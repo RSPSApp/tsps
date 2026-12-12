@@ -278,13 +278,13 @@ test("no bot state in JSON files: plans are the only bot files, everything else 
   assert.deepEqual(offenders, []);
   // The JSON files the bots code ships are read-only reference tables, not state or deployment; a new one is a plan or a saved player's.
   const REFERENCE = new Set([
-    "plans/data/plans.json", "bot-scripts/living/data/bosses.json", "bot-scripts/living/data/builds.json", "bot-scripts/living/data/live-jobs.json",
+    "bot-scripts/living/data/bosses.json", "bot-scripts/living/data/builds.json", "bot-scripts/living/data/live-jobs.json",
     "bot-scripts/living/data/minigames.json", "bot-scripts/living/data/phrases.json", "bot-scripts/living/data/places.json",
     "bot-scripts/living/data/quest-guide.json", "bot-scripts/living/data/spots.json", "bot-scripts/living/data/world-methods.json",
     "bot-scripts/make/data/make-methods.json", "bot-scripts/minigames/data/bounty-hunter-gear.json", "bot-scripts/pvp/data/hotspots.json",
     "bot-scripts/pvp/data/pvp-kits.json", "bot-scripts/skilling/data/skilling-routines.json",
   ]);
   const found = filesUnder(path.join(SERVER, "plugins", "bots")).filter((file) => file.endsWith(".json")).map((file) => path.relative(path.join(SERVER, "plugins", "bots"), file).split(path.sep).join("/"));
-  assert.deepEqual(found.filter((file) => !REFERENCE.has(file)), [], "a new JSON file under plugins/bots: bot state is a saved player, deployment is a plan");
+  assert.deepEqual(found.filter((file) => !REFERENCE.has(file) && !file.startsWith("plans/data/")), [], "a new JSON file under plugins/bots: bot state is a saved player, deployment is a plan");
   assert.ok(!fs.existsSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js")) || !/\.json/.test(fs.readFileSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js"), "utf8").replace(/\/\/.*$/gm, "")));
 });

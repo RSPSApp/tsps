@@ -3093,6 +3093,8 @@ it does not establish client audio rendering or a natural end-to-end World login
 
 `talk-to-hans` (a new `hans:age-told` event, emitted when Hans's age line is shown, from Talk-to's question or the Age option; Talk-to's greeting alone does not count), `teleport-to-the-fortis-colosseum` (the ring of dueling's `jewellery:teleport-arrival`) and `stroke-your-cat` (a new `cat:stroked` event from the cat Interact menu, `CatInteract.Pets.js`) are overlay rows in `league-task-triggers.json` `"5"`. No rsprox needed: the events are existing content's.
 
+`use-the-northern-staircase-in-lumbridge` (Climb-up on loc 56230 in the hand-placed `lumbridge-castle-north-stairs` box), `pick-a-cabbage-in-varrock` (`world:picked` in map square 50,52), `get-a-gem-from-a-gorak` (an awarded uncut gem from a Gorak), `defeat-a-gang-boss` and the two Hunters' loot sack tasks (`hunter:sack-opened` { player, tier }) are overlay rows too.
+
 ### Trailblazer League 2020 small tasks
 
 `earn-some-slayer-points` (the new `slayer:points-earned`, emitted by `Tasks.Slayer.js` when a task's points are granted: not Turael's, the free tasks', or another plugin's grant), `unlock-bigger-and-badder` (`slayer:unlocked`, the shop entry's cache name), both Dorgesh-Kaan diamond tasks (`thieving:dorgesh-chest-looted`) and `have-zahur-make-1-000-unfinished-potions-at-once` (`zahur:unfinished-made` with `atLeast: { amount: 1000 }`: one batch, "in one go") are overlay rows in `league-task-triggers.json` `"2"`, from the same events the other leagues' rows use.

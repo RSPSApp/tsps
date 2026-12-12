@@ -278,14 +278,14 @@ test("server-owned items inherit gameplay and deliver external models before def
     },
   }) } });
   assert.deepEqual(delivered.map((payload) => payload.datasets[0].key),
-    ["customSampledAnimations", "customModels", "customModels", "customModels", "customItems"]);
-  assert.deepEqual(delivered[1].datasets[0].rows, []);
-  for (const payload of delivered.slice(2, 4)) {
+    ["customSampledAnimations", "customRigAnimations", "customModels", "customModels", "customModels", "customItems"]);
+  assert.deepEqual(delivered[2].datasets[0].rows, []);
+  for (const payload of delivered.slice(3, 5)) {
     const model = payload.datasets[0].rows[0];
     assert.deepEqual(Buffer.from(model.data, "base64"),
       fs.readFileSync(`data/models/${custom.models[model.id]}`));
   }
-  assert.equal(delivered[4].datasets[0].rows[0].objType.model, 1000000);
+  assert.equal(delivered[5].datasets[0].rows[0].objType.model, 1000000);
   assert.equal(ContentApi.resolve("GET", `/api/custom-models/1000000`).status, 200);
   assert.throws(() => CacheDefinitions.registerCustomItems([{ ...custom, id: 70000 }]), /id must/);
   assert.throws(() => CacheDefinitions.registerCustomItems([custom, custom]), /duplicate item/);

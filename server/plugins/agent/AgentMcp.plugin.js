@@ -76,6 +76,7 @@ function buildMcpServer(core) {
   require("./mcp/Load.AgentMcp")(ctx);
   require("./mcp/Perf.AgentMcp")(ctx);
   require("./mcp/Vision.AgentMcp")(ctx);
+  pluginApi.emitCustomEvent("agent-mcp:register", { server, ctx });
   return server;
 }
 

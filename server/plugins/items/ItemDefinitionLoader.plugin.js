@@ -509,6 +509,9 @@ function sendCustomItems({ player }) {
   for (const datasets of CacheDefinitions.getSampledAnimationPackets()) {
     sender.sendContentData("server", datasets);
   }
+  for (const datasets of CacheDefinitions.getRigAnimationPackets()) {
+    sender.sendContentData("server", datasets);
+  }
   sender.sendContentData("server", [{ key: "customModels", rows: [] }]);
   for (const model of CacheDefinitions.getCustomModels()) {
     sender.sendContentData("server", [{ key: "customModels", rows: [model] }]);

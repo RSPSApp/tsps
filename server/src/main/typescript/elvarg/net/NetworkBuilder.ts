@@ -714,6 +714,17 @@ export class ClientConnection {
     });
   }
 
+  private canDispatchMoveImmediately(player: Player, packet: ClientMessages[number]): boolean {
+    if (packet.type !== "move" || packet.modifierFlags > 1 || this.turnPackets.length > 0 || this.stalledInput != null ||
+        player.getCombat().isAnimationStalled() || player.getStatus() === PlayerStatus.TRADING ||
+        player.isNeedsPlacement() || player.isTeleportingReturn() || player.getForceMovement() ||
+        !player.getMovementQueue().getMobility().canMove()) return false;
+    // A real-time movement controller can opt in without overtaking queued input.
+    const request = { player, packet, immediate: false };
+    PluginManager.emitCustomEvent("player:immediate-move", request);
+    return request.immediate;
+  }
+
   private async dispatch(packets: ClientMessages, turn = false): Promise<void> {
     // Frames already queued on the input chain can outlive the socket (a handshake
     // buffered before a disconnect, for example). A closed connection must not act
@@ -727,7 +738,7 @@ export class ClientConnection {
       const inventoryTarget = packet.type === "widget_target" && (packet.targetWidgetId >>> 16) === MAIN_INVENTORY_GROUP_ID;
       const worldInteraction = inventoryTarget || WORLD_INTERACTIONS.has(packet.type);
       if (this.player && inventoryTarget && !canTargetInventory(this.player)) continue;
-      if (!turn && this.player && !IMMEDIATE_PACKETS.has(packet.type)) {
+      if (!turn && this.player && !IMMEDIATE_PACKETS.has(packet.type) && !this.canDispatchMoveImmediately(this.player, packet)) {
         if (this.turnPackets.length >= NetworkConstants.PACKET_QUEUE_LIMIT) {
           console.warn("[network] client turn packet limit exceeded", { queued: this.turnPackets.length });
           this.cleanup("input_limit");
@@ -813,7 +824,9 @@ export class ClientConnection {
         }
         case "movement_input":
           if (this.player && this.player.getStatus() !== PlayerStatus.TRADING) {
-            PluginManager.emitCustomEvent("player:movement-input", { player: this.player, packet });
+            const input = { player: this.player, packet, handled: false };
+            PluginManager.emitCustomEvent("player:before-movement-input", input);
+            if (!input.handled) PluginManager.emitCustomEvent("player:movement-input", input);
           }
           continue;
         case "move":
@@ -1993,7 +2006,7 @@ export class ClientConnection {
 
   private getPlayerAppearance(player: Player): PlayerAppearance {
     const look = player.getAppearanceLook();
-    const displayEquipment = player.getEquipment().getItems();
+    const equipment = player.getEquipment().getItems();
     return {
       gender: look[Appearance.GENDER] ?? 0,
       hidden: player.isAppearanceHidden(),
@@ -2014,8 +2027,8 @@ export class ClientConnection {
         look[Appearance.LEGS],
         look[Appearance.FEET],
       ].map((value) => value ?? -1),
-      equip: player.getAppearanceEquipmentIds(),
-      equipQty: displayEquipment.map((item) => item?.getAmount?.() ?? 0),
+      equip: player.getAppearanceEquipmentIds(false),
+      equipQty: equipment.map((item) => item?.getAmount?.() ?? 0),
       headIcons: {
         skull: player.getHeadSkullIcon(),
         prayer: player.getAppearance().getHeadHint(),

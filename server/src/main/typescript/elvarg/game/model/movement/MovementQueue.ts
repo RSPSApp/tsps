@@ -107,6 +107,7 @@ export class MovementQueue {
     /** True when the current cycle was spent running, so energy must not restore on it. */
     private ranThisCycle = false;
     private externalMovementUntil = 0;
+    private externalDestination?: { owner: object; x: number; y: number };
     /** The last world cycle a step hold (holdStepsFor) keeps this mobile in place; -1 for none. */
     private stepHoldUntilCycle = -1;
     private lastMoveCycle = -2;
@@ -475,8 +476,8 @@ export class MovementQueue {
             return;
         }
         const destination = this.points.peekLast()?.position;
-        const x = destination?.getX() ?? 0;
-        const y = destination?.getY() ?? 0;
+        const x = destination?.getX() ?? this.externalDestination?.x ?? 0;
+        const y = destination?.getY() ?? this.externalDestination?.y ?? 0;
         // Combat re-affirms the route every cycle; only tell the client when the
         // flag actually moves, otherwise this is two packets per fighter per tick.
         if (this.lastSentDestX === x && this.lastSentDestY === y) {
@@ -585,6 +586,13 @@ export class MovementQueue {
             this.handleRegionChange();
             this.syncWildernessStateForMovedPlayer();
         }
+    }
+
+    /** Shows an external controller's destination when there is no queued route. */
+    public setExternalDestination(owner: object, destination?: { x: number; y: number }): void {
+        if (!destination && this.externalDestination?.owner !== owner) return;
+        this.externalDestination = destination && { owner, x: destination.x, y: destination.y };
+        this.syncDestinationFlagToRoute();
     }
 
     public hasPendingWork(): boolean {
@@ -970,6 +978,7 @@ export class MovementQueue {
     public reset(clearDestination = true): MovementQueue {
         this.forceOneStepThroughFreeze = false;
         this.externalMovementUntil = 0;
+        this.externalDestination = undefined;
         this.runOverride = null;
         // clickRunOverride outlives a reset: interactions reset the queue on every re-path. A
         // click's walk starts with a reset, which is where its run choice takes over.

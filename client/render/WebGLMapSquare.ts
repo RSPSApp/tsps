@@ -445,6 +445,7 @@ export class WebGLMapSquare {
     drawCallNpc?: DrawCallRange;
 
     objSurfaceHeights?: Int16Array[][];
+    weatherObjectTops?: SdMapData["weatherObjectTops"];
 
     npcEntityIds: number[] = [];
     npcIdleFrames: AnimationFrames[] = [];
@@ -1069,6 +1070,7 @@ export class WebGLMapSquare {
         );
         mapSquare.roofLocPlanes = mapData.roofLocPlanes;
         mapSquare.objSurfaceHeights = mapData.objSurfaceHeights;
+        mapSquare.weatherObjectTops = mapData.weatherObjectTops;
         mapSquare.tileOverlays = mapData.tileOverlays;
         mapSquare.tileGroundMaterials = mapData.groundMaterials;
         // Initialize occupancy counters to match initial flags
@@ -1954,6 +1956,7 @@ export class WebGLMapSquare {
 
         this.refreshLocSceneMetadata(mapData);
         this.objSurfaceHeights = mapData.objSurfaceHeights;
+        this.weatherObjectTops = mapData.weatherObjectTops;
         this.clearLocGeometry();
 
         const loadTime = time ?? this.timeLoaded;
@@ -2247,7 +2250,7 @@ export class WebGLMapSquare {
         this.waterMaskTexture.data(mapData.waterMaskTextureData);
         this.tileOverlays = mapData.tileOverlays;
         this.tileGroundMaterials = mapData.groundMaterials;
-        this.tileOverlays = mapData.tileOverlays;
+        this.weatherObjectTops = mapData.weatherObjectTops;
         this.terrainPickTileOffsets = mapData.terrainPickTileOffsets;
         this.terrainPickVertices = mapData.terrainPickVertices;
         this.terrainPickPlanes = mapData.terrainPickPlanes;

@@ -59,10 +59,11 @@ function candidatesAt(x: number, z: number): readonly SkyZone[] {
 }
 
 /** Look up the authored sky at a world tile or at the copied source tile of an instance. */
-export function resolveHdSkyArea(host: HdSkyAreaHost, worldX: number, worldZ: number, worldPlane: number,
+export function resolveHdSkyArea(host: Partial<HdSkyAreaHost>, worldX: number, worldZ: number, worldPlane: number,
     options?: HdSkyAreaOptions): HdResolvedSkyArea {
     let x = Math.floor(worldX), z = Math.floor(worldZ), plane = worldPlane;
     if (host.instanceActive) {
+        if (host.instanceRegionX === undefined || host.instanceRegionY === undefined) return indoorSky;
         const cx = (x >> 3) - (host.instanceRegionX - 6);
         const cz = (z >> 3) - (host.instanceRegionY - 6);
         // Match the renderable top/bridge plane first, then fall back to a populated lower plane.

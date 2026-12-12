@@ -1,3 +1,5 @@
+import { WeatherMapRefresh } from "./loader/WeatherMapRefresh";
+import { recordNpcSnowContact, type NpcGroundContact, type SnowActorSubmissions } from "./npc/NpcGroundContact";
 import { sceneTileHeight } from "../game/scene/SceneGeometry";
 import { LocAnimated } from "./loc/LocAnimated";
 import type { MultiLocReloadGroup } from "./loc/MultiLocVarps";
@@ -427,6 +429,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     textureFramebuffer?: Framebuffer;
     /** Presents the last scene while the player's square builds (SceneFrameHold). */
     sceneFrameHold = new SceneFrameHold();
+    readonly weatherMapRefresh = new WeatherMapRefresh();
     /** The frame texture holding the last scene drawn over a ready square, and its size. */
     heldSceneFramebuffer?: Framebuffer;
     heldSceneWidth = 0;
@@ -616,6 +619,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     // Values: [hue (-1=no override, 0-63), sat (-1=no override, 0-7),
     //          lum (-1=no override, 0-127), amount (0-255, 0=disabled)]
     sceneHslOverride: vec4 = vec4.fromValues(-1, -1, -1, 0);
+    readonly weatherWind = new Float32Array(4);
 
     colorBanding: number = 255;
 
@@ -709,6 +713,24 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     // ECS is authoritative for actors (NPCs and Players migrated)
     actorRenderCount: number = 0;
     actorRenderData: Uint16Array = new Uint16Array(16 * 8);
+    private readonly submittedSnowActors: SnowActorSubmissions = { players: new Set(), npcs: new Map() };
+    frameSnowActors: typeof this.submittedSnowActors | null = null;
+
+    collectSnowActors(enabled: boolean): void {
+        this.frameSnowActors = enabled ? this.submittedSnowActors : null;
+        if (!this.frameSnowActors) return;
+        this.frameSnowActors.players.clear();
+        this.frameSnowActors.npcs.clear();
+    }
+
+    submitSnowNpc(id: number, actorDataIndex: number, contact: NpcGroundContact | undefined): void {
+        const submitted = this.frameSnowActors?.npcs;
+        const offset = actorDataIndex * 8;
+        // Cosmetic models have no ECS actor index, and a full fade has no visible model.
+        if (!submitted || id < 0 || submitted.has(id) || !(this.actorRenderData[offset + 6] < 255)) return;
+        const elevation = (this.actorRenderData[offset + 7] << 16) >> 16;
+        recordNpcSnowContact(submitted, id, contact, this.getNpcModelYOffset() + elevation);
+    }
     public readonly unbatchedNpcRenderEntries: Array<{
         map: WebGLMapSquare;
         ecsId: number;
@@ -1986,8 +2008,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         y: number;
         width: number;
         height: number;
-    }): void {
-        return render.clearSceneFramebuffer(this, viewportRect);
+    }, skyColor?: ArrayLike<number>): void {
+        return render.clearSceneFramebuffer(this, viewportRect, skyColor);
     }
 
     public updateHoveredTile(): void {

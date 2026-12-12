@@ -8,6 +8,7 @@ import { HdPostProcess } from "../game/plugins/hd/webgpu/hdPostProcess";
 import { HdTonemapPass } from "../game/plugins/hd/webgpu/hd-tonemap";
 import { HdColorGrade } from "../game/plugins/hd/HdColorGrade";
 import type { HdOptions } from "../game/plugins/hd/HdConfig";
+import { RoofCutaway } from "../render/RoofCutaway";
 import type { WebGPURenderer } from "../render/webgpu/WebGPURenderer";
 import type { WebGPUSceneFrameTargets } from "../render/webgpu/sceneExtension";
 import { resolveWebGPULodDistance, resolveWebGPURenderDistance } from "../render/webgpu/frameConfig";
@@ -301,6 +302,7 @@ test("WebGPU HD uploads its static fog range, then applies the Distant World ran
             hdSettings: () => options, scenerySettings: () => scenery },
             camera: { viewMatrix: mat4.create() } },
         playerPosUni: [3222, 3218], getPlayerRawPlane: () => 0, getRoofPlaneLimit: () => 3,
+        roofCutaway: new RoofCutaway(),
         sampleHeightAtExactPlane: () => -1, getSceneSkyColor: () => [0.6, 0.7, 1],
         shouldDrawScriptedSkybox: () => scriptedSkybox,
         followCamZoom: 1,

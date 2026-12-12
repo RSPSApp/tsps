@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { hdWindFlags } from "../game/plugins/hd/HdWindProfiles";
+import { WEATHER_MERGED_CANOPY } from "../game/plugins/realweather/WeatherCanopy";
 import { finishBuild } from "../common/utils/BuildSteps";
 import { ModelHashBuffer } from "../render/buffer/ModelHashBuffer";
 import { InteractType } from "../render/InteractType";
@@ -323,4 +325,64 @@ test("squares are cached apart and the oldest are dropped past the limit", () =>
     const tiny = new SceneChunkCache(4, 1);
     byChunk(tiny, scene, 1);
     assert.ok(countPacking(() => byChunk(tiny, scene, 1)).packed > 0, "a square over the byte limit is not kept");
+});
+
+test("weather-off trees keep normal batching and weather toggles invalidate chunk fragments", () => {
+    const trees = Array.from({ length: 30 }, (_, i) => sceneModel(makeModel(60), i * 16, 0, {
+        interactId: 1276, weatherCanopy: true, level: 0, priority: 0, lowDetail: false, forceMerge: false,
+    }));
+    const build = (weather: boolean, minimize: boolean, cache?: SceneChunkCache, hd = false) => {
+        const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, hd);
+        finishBuild(cache
+            ? addSceneModelsByChunk(hashBuf, textureLoader, buffer, trees, minimize, cache, 1, weather)
+            : addSceneModels(hashBuf, textureLoader, buffer, trees, minimize, false, false, weather));
+        return buffer;
+    };
+    assert.equal(build(false, false).drawCommands.length, 1);
+    assert.equal(build(false, true).drawCommands.length, 1);
+    assert.equal(build(true, false).drawCommands.length, 30);
+    for (const hd of [false, true]) {
+        const buffer = build(true, true, undefined, hd);
+        assert.equal(buffer.vertexBuf.stride, hd ? 16 : 12);
+        assert.equal(buffer.drawCommands.length, 1, "the low draw-call preset keeps batching");
+        const texture = buffer.createModelInfoTextureData(buffer.drawCommands);
+        assert.equal(texture[1], WEATHER_MERGED_CANOPY | (hd ? hdWindFlags(1276) : 0));
+        assert.ok(texture[2] > 0, "the merged canopy height reaches the shader in both layouts");
+    }
+    const cache = new SceneChunkCache(2, 1 << 30);
+    assert.equal(build(false, false, cache).drawCommands.length, 1);
+    assert.equal(build(true, false, cache).drawCommands.length, 30);
+    assert.equal(build(false, false, cache).drawCommands.length, 1);
+});
+
+test("weather wind and merged canopies retain each upper-plane cutaway tile in reused chunks", () => {
+    const model = makeModel(60);
+    const trees = Array.from({ length: 4 }, (_, i) => sceneModel(model, (i >> 1) * 128 + 64, 64, {
+        interactId: 1276, weatherCanopy: true, level: 1, planeCullLevel: 1, priority: 0,
+        lowDetail: false, forceMerge: false, sceneHeight: 0, roofTile: [i >> 1, 0],
+    }));
+    for (const hd of [false, true]) {
+        for (const minimize of [false, true]) {
+            const cache = new SceneChunkCache();
+            const build = (weather: boolean, cutaway: boolean) => countPacking(() => {
+                const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, hd, cutaway);
+                finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, buffer, trees, minimize, cache, 1, weather));
+                return buffer;
+            });
+            build(true, false);
+            const { result: both, chunks } = build(true, true);
+            assert.equal(chunks, 1, "enabling cutaway repacks weather geometry");
+            assert.equal(both.drawCommands.length, 2);
+            assert.deepEqual(both.drawCommands.map(command => both.createDrawRange(command).roofTile), [[0, 0], [1, 0]]);
+            assert.ok(both.drawCommands.every(command => command.wind?.flags));
+            if (minimize) {
+                assert.ok(both.drawCommands.every(command => command.wind!.flags & WEATHER_MERGED_CANOPY));
+            }
+            const reused = build(true, true);
+            assert.equal(reused.chunks, 0);
+            assert.deepEqual(reused.result.drawCommands.map(command => reused.result.createDrawRange(command).roofTile), [[0, 0], [1, 0]]);
+            assert.equal(build(false, true).chunks, 1, "disabling weather repacks cutaway geometry");
+            assert.equal(build(false, false).chunks, 1, "disabling cutaway restores ordinary geometry");
+        }
+    }
 });

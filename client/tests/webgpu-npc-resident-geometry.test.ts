@@ -65,7 +65,7 @@ function fixture(alpha = true, capacity = 8) {
         },
     };
     const actors: any = Object.create(WebGPUActors.prototype);
-    Object.assign(actors, { stats: { npcCandidates: 0, npcBoundsTests: 0, npcsCulled: 0 }, npcBounds: new Map(), renderer: { osrsClient: client }, dynamicNpcLoader: loader,
+    Object.assign(actors, { stats: { npcCandidates: 0, npcBoundsTests: 0, npcsCulled: 0 }, npcPoseMetrics: new Map(), renderer: { osrsClient: client }, dynamicNpcLoader: loader,
         geometry: cache,
         writer: new ActorDataWriter(), pipelines: new Map([["npc", [{}, {}]]]),
         actorEntry: () => 0 });

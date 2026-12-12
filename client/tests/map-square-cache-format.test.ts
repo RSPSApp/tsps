@@ -50,7 +50,7 @@ const db = {
 };
 
 async function main(): Promise<void> {
-    assert.ok(CACHE_FORMAT >= 29, "squares cached before shared HD blending and shoreline repair use a different format");
+    assert.ok(CACHE_FORMAT >= 35, "squares cached before the combined loc chunk and weather layout use a different format");
     const key = cacheKey(info, watchtower, "");
     assert.notEqual(cacheKey(info, { ...watchtower, hdMaterials: true }, ""), key,
         "compact and 117 HD geometry occupy different cache entries");
@@ -59,7 +59,14 @@ async function main(): Promise<void> {
     assert.equal(cacheKey(info, { ...watchtower, roofCutawayGeometry: false }, ""), key);
     assert.equal(cacheKey(info, { ...watchtower, farOnly: true, roofCutawayGeometry: true }, ""),
         cacheKey(info, { ...watchtower, farOnly: true }, ""), "far geometry stays shared across plugin settings");
-    const staleKeys = [5, 6, 7, 8, 20, 21, 22, 23, 25, 26, 27, 28].map((format) => key.replace(`/v${CACHE_FORMAT}|`, `/v${format}|`));
+    const weatherKey = cacheKey(info, { ...watchtower, weatherGround: true }, "");
+    const bothKey = cacheKey(info, { ...watchtower, roofCutawayGeometry: true, weatherGround: true }, "");
+    assert.equal(new Set([key, cutawayKey, weatherKey, bothKey]).size, 4,
+        "weather coverage and roof cutaway geometry use independent cache entries");
+    assert.equal(cacheKey(info, { ...watchtower, weatherGround: false }, ""), key);
+    assert.equal(cacheKey(info, { ...watchtower, farOnly: true, roofCutawayGeometry: true, weatherGround: true }, ""),
+        cacheKey(info, { ...watchtower, farOnly: true }, ""));
+    const staleKeys = [5, 6, 7, 8, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34].map((format) => key.replace(`/v${CACHE_FORMAT}|`, `/v${format}|`));
     for (const staleKey of staleKeys) {
         assert.notEqual(staleKey, key);
         assert.notEqual(cachePrefix(staleKey), cachePrefix(key));

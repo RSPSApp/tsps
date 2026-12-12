@@ -16,9 +16,13 @@ import type { SceneChunkCache } from "../../render/loader/SceneChunkCache";
  * 25: 117 HD texture slots, projected UVs, face routing, wind and terrain gap metadata.
  * 29: shared 117 HD ground metadata and repaired shoreline geometry.
  * 30: the height map carries each tile's surface kind, which actors are grounded by.
- * 32: foreground squares seed reusable loc chunks, with offsets past any animation geometry.
+ * 31: optional Real Weather ground coverage and foliage wind with compact stock and HD geometry.
+ * 32: Real Weather roof, overhang and wall coverage masks, and NPC snow contact.
+ * 33: combine the shared HD ground and shoreline layout with Real Weather coverage and wind.
+ * 34: combine native actor tile surface metadata with Real Weather coverage and wind.
+ * 35: combine foreground loc chunk seeding and animation offsets with weather geometry.
  */
-export const CACHE_FORMAT = 32;
+export const CACHE_FORMAT = 35;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -114,6 +118,7 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         // The opt-in geometry has its own cache entry. Stock and far geometry keep their keys.
         ...(input.roofCutawayGeometry && !input.farOnly ? ["roofCutawayGeometry:v1"] : []),
         ...(input.farOnly ? ["farOnly:v2"] : []),
+        ...(input.weatherGround && !input.farOnly ? ["weatherGround"] : []),
         input.loadNpcs ? npcsHash : "",
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),
         ...(definitionArchiveKey ? [`definitionArchives:${definitionArchiveKey}`] : []),

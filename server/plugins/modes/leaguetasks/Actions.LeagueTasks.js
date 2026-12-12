@@ -127,6 +127,8 @@
 const Common = require("./Common.LeagueTasks");
 const Complete = require("./Complete.LeagueTasks");
 
+const CATSPEAK = ["Catspeak amulet", "Catspeak amulet (e)"];
+
 /** Progress toward open counted tasks: task id -> count. */
 const PROGRESS_ATTRIBUTE = "league:task-progress";
 /** The items worn over time toward open `equip-each` / `equip-count` tasks: task id -> { unit index: 1 }. */
@@ -237,6 +239,14 @@ function inArea(player, type, task, location) {
   return query.area === task.trigger.area;
 }
 
+/** `catspeak: true`: a catspeak amulet worn, or Dragon Slayer II's lasting cat speech. */
+function understandsCats(player) {
+  if (CATSPEAK.some((unit) => wornUnit(wornIndexOf(player), unit))) return true;
+  const ability = { player, understands: false };
+  Common.api.emitCustomEvent("catspeak:can-understand", ability);
+  return ability.understands;
+}
+
 /**
  * A trigger's own conditions on the player as the deed happens:
  * - `wearing: [items]` (or `{ items }`): one of the items worn (by name), "Cook something with an apron
@@ -254,6 +264,7 @@ function conditionsMet(player, task) {
   const { wearingAll } = task.trigger;
   if (wearingAll && !wearingAll.every((unit) => wornUnit(wornIndexOf(player), unit))) return false;
   if (near && !isNear(player, near)) return false;
+  if (task.trigger.catspeak && !understandsCats(player)) return false;
   // `outside { rects, z? }`: not inside those boxes (a server area restated: "outside of the Mage Arena").
   const boxed = (box) => {
     const at = player.getLocation?.();

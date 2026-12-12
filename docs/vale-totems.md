@@ -145,8 +145,9 @@ Not captured: the wrong-animal warning, the "still working on it" reminders and 
   [237/1098](https://rsprox.net/download/1098) also shows the completing effect at tick 22657.
   Starting another pair closes the prior half-open flower for that player on the same step, as in
   237/1100 tick 529 and 237/1098 tick 22655. The captures establish the visual reset. The server
-  keeps the existing per-pair progress. The native movement regression checks the reset, both
-  flower animations and one bloom at completion.
+  clears that pair's unfinished progress so the closed flower must be stepped on again.
+  Completed pairs and their earned perks persist under the usual rules. The native movement
+  regression checks the visual reset, the restarted pair and one bloom at completion.
 
 - The [Vale Totems Wiki revision 15369725](https://oldschool.runescape.wiki/w/Special:PermanentLink/15369725) specifies +15% Fletching XP for the next four successful build or carve actions and resetting the count on another pair. The server applies the percentage before its normal tenths-of-XP handling. Decoration leaves the count alone. In [237/1100](https://rsprox.net/download/1100) ticks 514–557, the player reaches both flowers, gets four charges, builds and carves three times. Ticks 683–756 show another pair, another activation, and common removal 73 ticks after the first flower and 71 after the second.
 - Boosted builds and carves send the filterable line “Your connection to the ents inspires your carving.” before the action feedback. The last charge also sends “Your connection to the ents fades.” between those lines. [237/1100](https://rsprox.net/download/1100) ticks 544, 547, 552 and 557 and [237/1098](https://rsprox.net/download/1098) ticks 22798, 22807, 22813 and 22820 show the same order.

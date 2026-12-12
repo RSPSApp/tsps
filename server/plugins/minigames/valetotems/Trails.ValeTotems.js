@@ -123,6 +123,8 @@ function stepAt(player, location) {
   const sender = player.getPacketSender();
   const opened = openedFlowers.get(player);
   if (opened && opened.pair !== flower.pair) {
+    // Only unfinished pairs are tracked in openedFlowers.
+    opened.pair.progress.delete(player);
     const previous = opened.pair.parts[opened.part];
     // Only reset the same live flower. A new trail may have occupied this tile since it opened.
     if (visibleFlowers.get(tileKey(previous.getLocation())) === opened) {

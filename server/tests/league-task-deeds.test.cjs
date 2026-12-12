@@ -5851,15 +5851,25 @@ test("7455 Ent trail: walking over the reported pair grants task credit and acti
 
   await walk(second);
   assert.equal(flowerAnimations(0, otherFirst, inactive), 1, "returning to the first trail closes the other half-open flower");
-  assert.equal(sender.getVarbit(charges), 4, "both distinct flowers activate the perk");
+  assert.equal(sender.getVarbit(charges), 0, "the reset flower no longer counts toward completion");
+  assert.equal(flowerAnimations(1, second), 1, "the second flower opens as a new first step");
+  assert.equal(bloomsAt(second), 0, "the restarted pair has not bloomed yet");
+
+  await walk([1368, 3343]);
+  await walk(first);
+  assert.equal(sender.getVarbit(charges), 4, "stepping both flowers again activates the perk");
   assert.ok(f.messages.some((message) => message.includes("You feel closer to the ent!")));
-  assert.equal(flowerAnimations(0, first), 1, "completing the pair does not replay the first animation");
-  assert.equal(flowerAnimations(1, second), 1, "the completing flower plays the active sequence");
-  assert.equal(bloomsAt(second), 1, "the bloom is at the completing flower");
-  await walk([1367, 3343]);
+  assert.equal(flowerAnimations(0, first), 2, "stepping the reset flower reopens it");
+  assert.equal(bloomsAt(first), 1, "the bloom is at the completing flower");
+
+  await walk([1368, 3343]);
+  await walk(otherFirst);
+  assert.equal(flowerAnimations(0, otherFirst), 2, "the other unfinished pair also restarts");
+  assert.equal(sender.getVarbit(charges), 4, "starting a new pair preserves earned charges");
   await walk(second);
-  assert.equal(flowerAnimations(1, second), 1, "revisiting a completed flower does not replay the animation");
-  assert.equal(bloomsAt(second), 1, "revisiting a completed flower does not replay the bloom");
+  assert.equal(flowerAnimations(1, second), 1, "a completed pair stays complete after switching");
+  assert.equal(bloomsAt(second), 0, "a completed pair does not bloom again");
+  assert.equal(bloomsAt(first), 1, "the original pair blooms once");
 });
 
 test("Civitas workshop: both cache ovens count only after a piece is fired there", async (t) => {

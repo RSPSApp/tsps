@@ -188,7 +188,7 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
     const noMatches = !showQuest && !!state.catalog && !sections.some(section => section.quests.length);
     const message = noMatches ? "There are no quests available that match your current filters"
         : !waiting || technicalStatus ? "" : state.status === "Log in to use Quest Helper." ? "Please log in to see available quests" : state.status;
-    const trouble = technicalStatus || !!state.result?.diagnostics.length || state.result?.status === "unavailable";
+    const trouble = technicalStatus || !!state.failed || !!state.result?.diagnostics.length || state.result?.status === "unavailable";
     // The cog closes the settings view; a quest still waiting for its first level goes back to the list, unstarted.
     const toggleSettings = () => { if (!settingsView) return setShowAssist(true); if (needsAssist) plugin.selectQuest(""); setShowAssist(false); };
     const set = (key: keyof QuestHelperSettings) => (value: string | boolean) => plugin.setConfig?.(key, value);

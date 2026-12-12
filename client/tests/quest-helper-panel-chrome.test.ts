@@ -73,6 +73,12 @@ test("panel chrome matches QuestHelperPanel", async () => {
     assert.equal(doc.querySelector(".rl-qh-search-panel .rl-qh-message")?.textContent, "Waiting for a fresh game snapshot…");
     assert.ok(!text().includes("Reconnect helper") && !text().includes("Helper diagnostics"));
 
+    // A server error frame or failed request is not a wait: the player gets diagnostics and Reconnect.
+    await publish({ result: null, status: "Select a quest before evaluating", failed: true });
+    assert.equal(doc.querySelector(".rl-qh-search-panel .rl-qh-message")?.textContent, "Select a quest before evaluating");
+    assert.ok(text().includes("Reconnect helper"), "a failed session can be restarted from the panel");
+    await publish({ failed: false });
+
     // A route the helper can't guide says so in plain words.
     await publish({ result: { ...active, status: "unsupported" }, status: "This route is unsupported" });
     assert.equal(doc.querySelector(".rl-qh-search-panel .rl-qh-message")?.textContent, "This route is unsupported");
@@ -100,6 +106,20 @@ test("panel chrome matches QuestHelperPanel", async () => {
     assert.equal(text().split("Please log in to see available quests").length, 2);
     assert.ok(!text().includes("Log in to use Quest Helper."));
     await React.act(async () => root.unmount());
+});
+
+test("the session marks errors apart from waits", async () => {
+    const { QuestHelperSession } = await import("../game/plugins/questhelper/QuestHelperSession");
+    const session = new QuestHelperSession(() => {}, () => "s");
+    session.select("cooks_assistant");
+    assert.equal(session.getState().failed, false, "selecting is a wait");
+    session.fail("Quest Helper engine returned 503");
+    assert.equal(session.getState().failed, true, "fail() is an error");
+    session.restart("Reconnecting to Quest Helper…");
+    assert.equal(session.getState().failed, false, "restarting clears it");
+    session.fail("Unknown quest");
+    session.select("");
+    assert.equal(session.getState().failed, false, "choosing another quest clears it");
 });
 
 test("fonts and colours match QuestHelperPanel", () => {

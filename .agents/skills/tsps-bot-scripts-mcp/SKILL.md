@@ -26,6 +26,13 @@ one; extend the SDK only when composing existing calls cannot do it, and only ba
 nothing and runs as `run-<id>-<n>`; change its script parameters live with `bot_plan { op: "params", id: "run-<id>-<n>", params }`,
 `interject` on any of its bots, stop it with `bot_plan { op: "stop" }`; when it is right, `save_plan { run: "run-<id>-<n>", id }` keeps it.
 
+**Try a script without a file or a restart: draft scripts.** `define_script { id, name?, params?, code }` registers an in-memory `run`
+script (an async function body like `execute_code`'s: `sdk, actions, log, params, state`), which a plan row, inline or `rows`, can name like any
+script. Define the same id again to change it live: the bots running it start again with the new code, and `bot_plan { op: "params" }` changes the
+plan live as before. It shows in `list_scripts` with `draft: true`, is gone after a restart, and `save_plan` refuses a plan that uses one. When it
+works, write it as a script file in `plugins/bots/bot-scripts` (a draft is a test vehicle, not a way to ship); `remove_script { id }` drops it.
+`execute_code` stays the direct probe on one player.
+
 The rule, short: a bot script uses only `sdk.*`, `actions.*` and `sdk.server.*`, and it is the only
 place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to
 the content the bot plays (minigame, quest, skill); the bot enters and plays it like a player. If

@@ -274,6 +274,27 @@ function getScript(id) {
   return registry?.get(id) ?? null;
 }
 
+/**
+ * A draft script: a `run` script from code, in memory only (the agent MCP's define_script). It lives in
+ * the registry like any script (plans use it, bots run it) but is gone after a restart and no saved plan
+ * may use it. Redefining a draft replaces it; a script a plugin registered is never replaced.
+ */
+function defineDraft(definition, ensure = () => registry) {
+  const scripts = ensure();
+  const existing = scripts.get(definition?.id);
+  if (existing && !existing.draft) fail(`'${definition.id}' is a script file, not a draft: pick another id`);
+  const script = Object.freeze({ ...defineBotScript(definition), draft: true });
+  scripts.set(script.id, script);
+  return script;
+}
+
+function removeDraft(id) {
+  const existing = registry?.get(id);
+  if (!existing) fail(`No script '${id}'`);
+  if (!existing.draft) fail(`'${id}' is a script file, not a draft`);
+  registry.delete(id);
+}
+
 /** Tests replace the registry. */
 function resetScripts(scripts = null) {
   registry = scripts ? new Map(scripts.map((script) => [script.id, script])) : null;
@@ -318,5 +339,5 @@ const BUILTIN_SCRIPTS = [combo];
 
 module.exports = {
   defineBotScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
-  collectScripts, listScripts, getScript, resetScripts, COLLECT_EVENT, ExecutionStopped,
+  collectScripts, listScripts, getScript, resetScripts, defineDraft, removeDraft, COLLECT_EVENT, ExecutionStopped,
 };

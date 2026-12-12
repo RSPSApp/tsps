@@ -90,7 +90,11 @@ function list() {
   return Plans.list();
 }
 const get = (id) => Plans.get(id);
-const save = (plan) => Plans.save(plan, known());
+const save = (plan) => {
+  const drafts = (plan?.rows ?? []).map((row) => row?.script).filter((id) => id && need().scripts().get(id)?.draft);
+  if (drafts.length) fail(`${[...new Set(drafts)].join(", ")} ${drafts.length > 1 ? "are draft scripts" : "is a draft script"} (in memory only): make it a script file in plugins/bots/bot-scripts first`);
+  return Plans.save(plan, known());
+};
 const update = (id, changes) => save(updatedPlan(Plans.get(id), changes));
 
 /** Deletes a plan: every copy of it running is stopped first. */

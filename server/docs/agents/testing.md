@@ -3,7 +3,7 @@
 Start the server with the agent MCP enabled (see [perf.md](perf.md)). These tools let an agent
 run the in-game checklist a PR asks for, without a client.
 
-Bot tests are not limited to one bot: `run_plan` runs any plan (several bots, minigame plans), and several bots often test better than one.
+Bot tests are not limited to one bot: `run_plan` runs any plan (several bots, minigame plans), and several bots often test better than one. A script not yet written as a file can be tried as a draft (`define_script`, then a plan row naming it; redefine it live); drafts live in memory only and cannot be saved in a plan.
 
 An agent with MCP support uses the `tsps` server registered for the checkout. In a worktree that
 entry can point at another checkout's server (see

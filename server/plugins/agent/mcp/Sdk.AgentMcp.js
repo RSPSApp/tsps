@@ -83,6 +83,25 @@ module.exports = function registerSdkTools(ctx, { emit }) {
   };
 
   tool(
+    "define_script",
+    "A draft script, in memory only: try a bot script as a plan row without a server restart or a file. `code` is an async function body like execute_code's (sdk, actions, log, params, state; it runs on one player). `params` (optional) are the script's parameters like a script file's: { name: { type: number|string|boolean|choice, label?, default?, choices?, min?, max? } }. Use it as a row's `script` in run_plan (inline plan or rows); define it again with the same id to change it live (the bots running it start again with the new code). It shows in list_scripts with draft: true, is gone after a restart and cannot be in a saved plan (save_plan refuses it): when it works, write it as a script file in plugins/bots/bot-scripts.",
+    {
+      id: z.string().describe("1-48 lowercase letters, digits or _, starting with a letter"),
+      name: z.string().optional(), description: z.string().optional(),
+      params: z.record(z.any()).optional(),
+      code: z.string().min(1),
+    },
+    async ({ id, name, description, params, code }) => control("draft-define", { id, name, description, params, code }),
+  );
+
+  tool(
+    "remove_script",
+    "Remove a draft script (define_script). Refused while bots run it (stop their plan first) and for script files.",
+    { id: z.string() },
+    async ({ id }) => control("draft-remove", { id }),
+  );
+
+  tool(
     "list_bots",
     "Every BotScripts bot in the world: its script and parameters, what is running on it (a takeover by execute_code/run_plan). filter matches any text in a row.",
     { filter: z.string().optional() },

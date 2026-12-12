@@ -232,6 +232,9 @@ const actions = {
     }
     return Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, trigger, ask, source });
   },
+  // Draft scripts: in-memory run scripts (the agent MCP's define_script). A redefined draft restarts its bots.
+  "draft-define": (args) => defineDraft(args),
+  "draft-remove": ({ id }) => removeDraft(id),
   "script-triggers": ({ script }) => Plan.scriptTriggers(script),
   "play-many": playMany,
   "plan-run": ({ plan, location, variables, trigger, ask, source = "control" }) => Plan.runPlan(plan, { location, variables, trigger, ask, source }),
@@ -240,6 +243,30 @@ const actions = {
   "plan-params": ({ id, params, rows, bots, replace }) => Plan.setParams(id, { params, rows, bots, replace }),
   "plan-stop-all": () => Plan.stopAll(),
 };
+
+function defineDraft({ id, name, description, params, code }) {
+  const event = { id, name, description, params, code };
+  api.emitCustomEvent("sdk:define-draft", event);
+  if (event.error) throw new Error(event.error);
+  Host.refreshScripts();
+  const restarted = [];
+  for (const entry of Host.entryList().filter((each) => each.script?.id === id)) {
+    let kept = entry.player.getAttribute(PARAMS_ATTRIBUTE) ?? {};
+    try { Host.assign(entry.username, id, kept); } catch { Host.assign(entry.username, id, {}); kept = {}; }
+    restarted.push(entry.username);
+  }
+  return { ...event.script, draft: true, restarted };
+}
+
+function removeDraft(id) {
+  const running = Host.entryList().filter((entry) => entry.script?.id === id).map((entry) => entry.username);
+  if (running.length) throw new Error(`${running.join(", ")} still run '${id}': stop their plan first`);
+  const event = { id };
+  api.emitCustomEvent("sdk:remove-draft", event);
+  if (event.error) throw new Error(event.error);
+  Host.refreshScripts();
+  return { removed: id };
+}
 
 /**
  * A script on any online player: a bot is assigned it (its script from now on); anyone

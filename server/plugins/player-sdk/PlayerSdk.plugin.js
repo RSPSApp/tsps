@@ -78,7 +78,32 @@ function scripts() {
 
 function answerScripts(event) {
   event.scripts = [...scripts().values()]
-    .map(({ id, name, description, style, params, members }) => ({ id, name, description, style, params, members: members === true }));
+    .map(({ id, name, description, style, params, members, draft }) => ({ id, name, description, style, params, members: members === true, draft: draft === true }));
+}
+
+/** `{ id, name?, description?, params?, code }`: a draft `run` script (async function body, like execute_code's). */
+function answerDefineDraft(event) {
+  try {
+    const { id, name, description, params, code } = event;
+    if (typeof code !== "string" || !code.trim()) throw new Error("Give the script's code");
+    const body = Runner.compile(code);
+    const script = Scripts.defineDraft({
+      id, name: name ?? id, description: description ?? "A draft script (in memory)", params: params ?? {},
+      run: (ctx) => body(ctx.sdk, ctx.actions, ctx.log, ctx.params, ctx.state),
+    }, scripts);
+    event.script = { id: script.id, name: script.name };
+  } catch (error) {
+    event.error = error.message;
+  }
+}
+
+function answerRemoveDraft(event) {
+  try {
+    scripts();
+    Scripts.removeDraft(event.id);
+  } catch (error) {
+    event.error = error.message;
+  }
 }
 
 function answerRunScript(event) {
@@ -122,6 +147,8 @@ module.exports = {
     api.onCustomEvent("sdk:stop", answerStop);
     api.onCustomEvent("sdk:scripts", answerScripts);
     api.onCustomEvent("sdk:run-script", answerRunScript);
+    api.onCustomEvent("sdk:define-draft", answerDefineDraft);
+    api.onCustomEvent("sdk:remove-draft", answerRemoveDraft);
     api.onCustomEvent("sdk:script-action", answerScriptAction);
     api.onPlayerLogout(forgetPlayer);
   },

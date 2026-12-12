@@ -53,6 +53,11 @@ function scripts() {
   return host.scripts;
 }
 
+/** The listing is built again (a draft script came or went). */
+function refreshScripts() {
+  host.scripts = null;
+}
+
 /** The script by id, as the SDK's runtime runs it. */
 function scriptById(id) {
   const { getScript } = require("../player-sdk/Script.PlayerSdk");
@@ -408,6 +413,6 @@ function onLogout({ player }) {
 
 module.exports = {
   setupPlans,
-  host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, onLogout, tickAll, turn, directNext,
+  host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, refreshScripts, onLogout, tickAll, turn, directNext,
   BEHAVIOR_MODE,
 };

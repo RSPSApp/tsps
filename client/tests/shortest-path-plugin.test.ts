@@ -1,6 +1,10 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
-import { PluginMessage } from "@runelite/api/events";
+import { GameStateChanged, ItemContainerChanged, PluginMessage, WidgetLoaded } from "@runelite/api/events";
+import { GameState } from "@runelite/api/GameState";
+import * as InterfaceID from "@runelite/api/gameval/InterfaceID";
+import * as InventoryID from "@runelite/api/gameval/InventoryID";
+import * as VarbitID from "@runelite/api/gameval/VarbitID";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { inject } from "@runelite/client/plugins/PluginInjector";
@@ -28,10 +32,26 @@ for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
 const map = new CollisionMap(new SplitFlagMap(new Map([[packRegionPosition(50, 50), bits]])));
 
 const tile = { x: 3222, y: 3218, plane: 0 };
+const anim = { seq: -1 };
+const varbits = new Map<number, number>();
+const bankListeners = new Set<(event: { type: string }) => void>();
 const client: any = {
     gameState: 30,
     controlledPlayerServerId: 1,
-    playerEcs: { getIndexForServerId: () => 0, getX: () => tile.x * 128 + 64, getY: () => tile.y * 128 + 64, getLevel: () => tile.plane },
+    playerEcs: {
+        getIndexForServerId: () => 0, getX: () => tile.x * 128 + 64, getY: () => tile.y * 128 + 64, getLevel: () => tile.plane,
+        getAnimActionSeqId: () => anim.seq,
+    },
+    widgetManager: { interfaceClosedListeners: new Set<(groupId: number) => void>() },
+    varManager: { varpChangeListeners: new Set<() => void>(), getVarbit: (id: number) => varbits.get(id) ?? 0 },
+    bankInventory: { subscribe: (listener: (event: { type: string }) => void) => { bankListeners.add(listener); return () => bankListeners.delete(listener); } },
+};
+const setVarbit = (id: number, value: number) => {
+    varbits.set(id, value);
+    for (const listener of client.varManager.varpChangeListeners) listener();
+};
+const closeWidget = (groupId: number) => {
+    for (const listener of client.widgetManager.interfaceClosedListeners) listener(groupId, 0, true);
 };
 const player: PlayerSnapshot = {
     levels: new Array(SKILL_LEVELS_LENGTH).fill(1), questState: () => "NOT_STARTED", varbit: () => 0, varp: () => 0,
@@ -159,10 +179,188 @@ async function main(): Promise<void> {
     assert.equal(plugin.activeSearch, null);
     config.unsetConfiguration(CONFIG_GROUP, "cancelInstead");
 
+    await refreshCoordinator(plugin, bus);
+
     await plugin.stop();
+    assert.equal(client.widgetManager.interfaceClosedListeners.size + client.varManager.varpChangeListeners.size + bankListeners.size, 0,
+        "stopping unbinds the client listeners");
     assert.deepEqual(plugin.worldMapMenuEntries({ x: 3250, y: 3205, plane: 0 }), [], "no entries once stopped");
+    await lateClientSources();
     await lazyBackendFollowsLifecycle();
     console.log("shortest-path-plugin: ok");
+}
+
+/** RefreshCoordinator: the animation gate, item re-plans at banks, shops and the GE, the spellbook. */
+async function refreshCoordinator(plugin: ShortestPathPlugin, bus: EventBus): Promise<void> {
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const route = async () => {
+        tile.x = 3222; tile.y = 3218;
+        plugin.setTarget(p(3250, 3205, 0));
+        await settle();
+        plugin.onGameTick();
+        return plugin.activeSearch!;
+    };
+
+    // Animating or busy: straying waits (a shortcut moves the player through tiles the route omits).
+    let search = await route();
+    tile.x = 3205; tile.y = 3260;
+    anim.seq = 828;
+    plugin.onGameTick();
+    assert.equal(plugin.activeSearch, search, "no recalculation mid-animation");
+    anim.seq = -1;
+    setVarbit(VarbitID.BUSY, 1);
+    plugin.onGameTick();
+    assert.equal(plugin.activeSearch, search, "nor while busy");
+    setVarbit(VarbitID.BUSY, 0);
+    plugin.onGameTick();
+    await settle();
+    assert.equal(plugin.activeSearch!.start, p(3205, 3260, 0), "then it recalculates from where the player is");
+
+    // Opening a bank re-plans on the next tick, from the player, even on the route.
+    search = await route();
+    bus.post(new WidgetLoaded(InterfaceID.BANKMAIN));
+    assert.equal(plugin.activeSearch, search, "not at once: on the next tick");
+    tile.x = 3223;
+    plugin.onGameTick();
+    assert.notEqual(plugin.activeSearch, search, "opening the bank re-plans");
+    assert.equal(plugin.activeSearch!.start, p(3223, 3218, 0), "from where the player stands");
+    await settle();
+    // While it is open, an inventory, worn or bank change re-plans; several in one tick re-plan once.
+    for (const change of [() => bus.post(new ItemContainerChanged(InventoryID.INV, null as any)),
+        () => bus.post(new ItemContainerChanged(InventoryID.WORN, null as any)),
+        () => { for (const listener of bankListeners) listener({ type: "slot" }); },
+        () => setVarbit(VarbitID.RUNE_POUCH_QUANTITY_1, 5)]) {
+        search = plugin.activeSearch!;
+        change();
+        change();
+        plugin.onGameTick();
+        assert.notEqual(plugin.activeSearch, search, "an item change with the bank open re-plans");
+        await settle();
+        search = plugin.activeSearch!;
+        plugin.onGameTick();
+        assert.equal(plugin.activeSearch, search, "once");
+    }
+    bus.post(new ItemContainerChanged(InventoryID.BANK, null as any));
+    search = plugin.activeSearch!;
+    plugin.onGameTick();
+    assert.equal(plugin.activeSearch, search, "other containers aren't item state");
+    // A change queued before closing still runs; after closing, changes don't re-plan.
+    bus.post(new ItemContainerChanged(InventoryID.INV, null as any));
+    closeWidget(InterfaceID.BANKMAIN);
+    plugin.onGameTick();
+    assert.notEqual(plugin.activeSearch, search, "a queued re-plan survives the close");
+    await settle();
+    search = plugin.activeSearch!;
+    bus.post(new ItemContainerChanged(InventoryID.INV, null as any));
+    plugin.onGameTick();
+    assert.equal(plugin.activeSearch, search, "no panel open, no re-plan");
+
+    // Shops and the Grand Exchange count; other interfaces don't.
+    for (const group of [InterfaceID.SHOPMAIN, InterfaceID.GE_OFFERS, InterfaceID.GE_COLLECT, InterfaceID.BANK_DEPOSITBOX, InterfaceID.SHARED_BANK]) {
+        search = plugin.activeSearch!;
+        bus.post(new WidgetLoaded(group));
+        plugin.onGameTick();
+        assert.notEqual(plugin.activeSearch, search, `group ${group} re-plans`);
+        await settle();
+        closeWidget(group);
+    }
+    search = plugin.activeSearch!;
+    bus.post(new WidgetLoaded(InterfaceID.STATS));
+    plugin.onGameTick();
+    assert.equal(plugin.activeSearch, search, "the skills tab (STATS) doesn't");
+
+    // Logging out forgets open panels and a queued re-plan (panels close without a closed event).
+    bus.post(new WidgetLoaded(InterfaceID.BANKMAIN));
+    bus.post(new GameStateChanged(GameState.LOGIN_SCREEN));
+    plugin.onGameTick();
+    assert.equal(plugin.activeSearch, search, "the queued re-plan is dropped");
+    bus.post(new ItemContainerChanged(InventoryID.INV, null as any));
+    plugin.onGameTick();
+    assert.equal(plugin.activeSearch, search, "and the bank no longer counts as open");
+
+    // A set start is kept by an item re-plan.
+    plugin.setStart(p(3210, 3240, 0));
+    await settle();
+    bus.post(new WidgetLoaded(InterfaceID.BANKMAIN));
+    plugin.onGameTick();
+    assert.equal(plugin.activeSearch!.start, p(3210, 3240, 0), "a set start stays");
+    closeWidget(InterfaceID.BANKMAIN);
+    plugin.setTarget(-1);
+
+    // Switching spellbook restarts at once from the player.
+    search = await route();
+    tile.x = 3224;
+    setVarbit(VarbitID.SPELLBOOK, 1);
+    assert.notEqual(plugin.activeSearch, search, "a spellbook switch restarts");
+    assert.equal(plugin.activeSearch!.start, p(3224, 3218, 0), "from the player");
+    await settle();
+    search = plugin.activeSearch!;
+    setVarbit(VarbitID.SPELLBOOK, 1);
+    assert.equal(plugin.activeSearch, search, "the same value is no change");
+    setVarbit(VarbitID.SPELLBOOK, 0);
+    plugin.setTarget(-1);
+}
+
+/**
+ * Enabled at boot, the plugin starts before the client creates its widget and var managers (and a
+ * cache load replaces them): the next tick binds them. Logging out zeroes the varps silently.
+ */
+async function lateClientSources(): Promise<void> {
+    const late: any = { ...client, widgetManager: undefined, varManager: undefined, bankInventory: undefined };
+    const plugin = new ShortestPathPlugin(late, {
+        configManager: config, backend: new InProcessSearchBackend(async () => map, true),
+        readText: async (path) => (path.endsWith("item-variations.tsv") ? readFileSync(`public/${path}`, "utf8") : ""),
+        player: () => player,
+    });
+    await plugin.start();
+    await plugin.ensureLoaded();
+    const bus = new EventBus();
+    bus.register(plugin);
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const vars = new Map<number, number>();
+    const makeVars = () => ({ varpChangeListeners: new Set<() => void>(), getVarbit: (id: number) => vars.get(id) ?? 0 });
+    const set = (id: number, value: number) => {
+        vars.set(id, value);
+        for (const listener of late.varManager.varpChangeListeners) listener();
+    };
+    late.widgetManager = { interfaceClosedListeners: new Set() };
+    late.varManager = makeVars();
+    tile.x = 3222; tile.y = 3218;
+    plugin.setTarget(p(3250, 3205, 0));
+    await settle();
+    plugin.onGameTick();
+    assert.equal(late.widgetManager.interfaceClosedListeners.size, 1, "the first tick binds the widget manager");
+    assert.equal(late.varManager.varpChangeListeners.size, 1, "and the var manager");
+
+    // Closing the bank is seen: afterwards an inventory change doesn't re-plan.
+    bus.post(new WidgetLoaded(InterfaceID.BANKMAIN));
+    plugin.onGameTick();
+    await settle();
+    for (const listener of late.widgetManager.interfaceClosedListeners) listener(InterfaceID.BANKMAIN, 0, true);
+    let search = plugin.activeSearch!;
+    bus.post(new ItemContainerChanged(InventoryID.INV, null as any));
+    plugin.onGameTick();
+    assert.equal(plugin.activeSearch, search, "the close was seen");
+
+    // A cache load replaces the var manager: the next tick moves the listener over.
+    const old = late.varManager;
+    late.varManager = makeVars();
+    plugin.onGameTick();
+    assert.equal(old.varpChangeListeners.size, 0, "unbound from the old one");
+    assert.equal(late.varManager.varpChangeListeners.size, 1, "bound to the new one");
+    set(VarbitID.SPELLBOOK, 2);
+    assert.notEqual(plugin.activeSearch, search, "a spellbook switch is seen on the new one");
+    await settle();
+
+    // Log out on Lunar (varps zeroed with no event), log back in on Lunar: that is a change.
+    bus.post(new GameStateChanged(GameState.LOGIN_SCREEN));
+    vars.clear();
+    search = plugin.activeSearch!;
+    set(VarbitID.SPELLBOOK, 2);
+    assert.notEqual(plugin.activeSearch, search, "the login's spellbook counts");
+
+    await plugin.stop();
+    assert.equal(late.widgetManager.interfaceClosedListeners.size + late.varManager.varpChangeListeners.size, 0, "stop unbinds");
 }
 
 /** Enabling then disabling before the lazy worker import settles must not leave a live worker behind. */

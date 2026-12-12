@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const path = require("path");
+const fs = require("fs");
 const { resolveAccess } = require("./worldadmin/Access.WorldAdmin");
 const { createPageServer, reloadCertificate, watchCertificate } = require("./worldadmin/Tls.WorldAdmin");
 const { createRequestHandler, HttpError, send } = require("./worldadmin/Http.WorldAdmin");
@@ -242,6 +243,20 @@ function deferredWrite(id, nextLocal, expectedHash) {
   };
 }
 
+// Written by a dev-mode restart after the saves: nodemon only starts the server again when a file it
+// watches changes (a clean exit on its own leaves it waiting), and a restart has no config to write.
+const RESTART_MARKER = "world-admin.restart.json";
+
+/** The afterPersist hook of a dev-mode restart: touches the marker so nodemon restarts. */
+function restartMarker(id) {
+  return function writeRestartMarker() {
+    const file = path.join(DEFINITIONS_DIRECTORY(), RESTART_MARKER);
+    fs.writeFileSync(file, JSON.stringify({ restartedAt: new Date().toISOString() }) + "\n");
+    if (pendingApply?.id === id) pendingApply = null;
+    console.info(`[world-admin] ${RESTART_MARKER} written; nodemon restarts the server`);
+  };
+}
+
 /** Server.shutdown's onCancelled: the restart did not happen and the server keeps running. */
 function restartCancelled(id) {
   return function onRestartCancelled(reason) {
@@ -252,24 +267,54 @@ function restartCancelled(id) {
   };
 }
 
-function restartNow(id, shutdownOptions) {
+function restartNow(id, shutdownOptions, reason = "worldConfig") {
   pendingApply = { id, kind: "now" };
   return {
     status: 202,
     body: { applied: "restarting" },
     // Only once the 202 has been sent: the shutdown may exit the process.
-    afterResponse: () => pluginApi.core.Server.shutdown("worldConfig", shutdownOptions),
+    afterResponse: () => pluginApi.core.Server.shutdown(reason, shutdownOptions),
   };
 }
 
-function applyAction({ changes, localHash, seconds = DEFAULT_COUNTDOWN_SECONDS }) {
-  if (!Number.isInteger(seconds) || seconds <= 0 || seconds > MAX_COUNTDOWN_SECONDS) {
-    return { status: 400, body: { error: `seconds must be a whole number from 1 to ${MAX_COUNTDOWN_SECONDS}` } };
-  }
+/** `seconds` isn't a countdown the page accepts: the 400, else null. */
+function badSeconds(seconds) {
+  if (Number.isInteger(seconds) && seconds > 0 && seconds <= MAX_COUNTDOWN_SECONDS) return null;
+  return { status: 400, body: { error: `seconds must be a whole number from 1 to ${MAX_COUNTDOWN_SECONDS}` } };
+}
+
+/** A restart (a page's, a countdown, a shutdown) is already on its way: the 409, else null. */
+function restartAlreadyPending() {
   const status = gameUpdateStatus();
   if (pendingApplyNow(status) || status.scheduled === true || status.remainingSeconds > 0 || shuttingDown()) {
     return { status: 409, body: { error: "A restart is already pending; cancel it first" } };
   }
+  return null;
+}
+
+/**
+ * With players online, the GameUpdate countdown of `seconds`, then the shutdown with
+ * `shutdownOptions`; with nobody online (or GameUpdate off), the shutdown now.
+ */
+function scheduleRestart(id, seconds, shutdownOptions, reason) {
+  if (onlinePlayers() > 0) {
+    const start = { seconds, id, ...shutdownOptions };
+    pluginApi.emitCustomEvent("GameUpdate:start", start);
+    if (start.error) return { status: 409, body: { error: start.error } };
+    if (start.accepted === true) {
+      lastFailure = null;
+      pendingApply = { id, kind: "countdown", seconds };
+      return { status: 202, body: { applied: "countdown", seconds } };
+    }
+    // Nothing answered: GameUpdate is switched off, so there is no countdown.
+  }
+  lastFailure = null;
+  return restartNow(id, shutdownOptions, reason);
+}
+
+function applyAction({ changes, localHash, seconds = DEFAULT_COUNTDOWN_SECONDS }) {
+  const refused = badSeconds(seconds) ?? restartAlreadyPending();
+  if (refused) return refused;
   const layers = readLayers();
   if (layers.localError) {
     return { status: 409, body: { error: `world.local.json does not parse (${layers.localError}); fix it by hand first` } };
@@ -299,19 +344,31 @@ function applyAction({ changes, localHash, seconds = DEFAULT_COUNTDOWN_SECONDS }
     onCancelled: restartCancelled(id),
     exitCode: mode === "supervised" ? SUPERVISED_EXIT_CODE : DEV_EXIT_CODE,
   };
-  if (onlinePlayers() > 0) {
-    const start = { seconds, id, ...shutdownOptions };
-    pluginApi.emitCustomEvent("GameUpdate:start", start);
-    if (start.error) return { status: 409, body: { error: start.error } };
-    if (start.accepted === true) {
-      lastFailure = null;
-      pendingApply = { id, kind: "countdown", seconds };
-      return { status: 202, body: { applied: "countdown", seconds } };
-    }
-    // Nothing answered: GameUpdate is switched off, so there is no countdown.
+  return scheduleRestart(id, seconds, shutdownOptions, "worldConfig");
+}
+
+/**
+ * Restarts without a config change, e.g. to run a new build: the update countdown for online
+ * players first, as Apply does. Only where something brings the server back (nodemon, or a
+ * supervisor with TSPS_SUPERVISED=1); without one a restart would only stop the world.
+ */
+function restartAction({ seconds = DEFAULT_COUNTDOWN_SECONDS }) {
+  const refused = badSeconds(seconds) ?? restartAlreadyPending();
+  if (refused) return refused;
+  const mode = restartMode();
+  if (mode === "manual") {
+    return {
+      status: 409,
+      body: { error: "Nothing would start the server again: run it under a supervisor with TSPS_SUPERVISED=1, or under nodemon" },
+    };
   }
-  lastFailure = null;
-  return restartNow(id, shutdownOptions);
+  const id = crypto.randomUUID();
+  const shutdownOptions = {
+    onCancelled: restartCancelled(id),
+    exitCode: mode === "supervised" ? SUPERVISED_EXIT_CODE : DEV_EXIT_CODE,
+  };
+  if (mode === "dev") shutdownOptions.afterPersist = restartMarker(id);
+  return scheduleRestart(id, seconds, shutdownOptions, "restart");
 }
 
 function cancelAction() {
@@ -348,6 +405,7 @@ const actions = {
   catalog: catalogAction,
   preview: previewAction,
   apply: applyAction,
+  restart: restartAction,
   cancel: cancelAction,
 };
 

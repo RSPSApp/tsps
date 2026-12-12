@@ -940,6 +940,71 @@ test("nobody online, or GameUpdate not loaded: shuts down immediately with the w
   assert.equal(state.writes.length, 1);
 });
 
+const restart = (port, body = {}, headers = {}) =>
+  request(port, { method: "POST", path: "/api/restart", headers: { ...auth, ...headers }, body });
+
+test("restart with players online runs the countdown, writes nothing, and can be cancelled", async (t) => {
+  const { port, state } = await start(t, { TSPS_SUPERVISED: "1" }, { online: 2 });
+  const first = await restart(port, { seconds: 300 });
+  assert.equal(first.status, 202);
+  assert.deepEqual(first.json, { applied: "countdown", seconds: 300 });
+  const starts = state.events.filter((e) => e.name === "GameUpdate:start");
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0].payload.seconds, 300);
+  assert.equal(starts[0].payload.exitCode, 75);
+  assert.equal(starts[0].payload.afterPersist, undefined, "a restart has no config to write");
+  assert.equal(typeof starts[0].payload.onCancelled, "function");
+
+  assert.equal((await restart(port, { seconds: 60 })).status, 409, "one restart at a time");
+  assert.equal((await apply(port, { changes: {}, localHash: "hash-1" })).status, 409);
+  const cat = await request(port, { path: "/api/catalog", headers: auth });
+  assert.deepEqual(cat.json.pending, { kind: "countdown", seconds: 300 });
+
+  const cancel = await request(port, { method: "POST", path: "/api/cancel", headers: auth, body: {} });
+  assert.equal(cancel.json.cancelled, true);
+  assert.equal((await restart(port, {})).status, 202, "the default countdown once the first is cancelled");
+  assert.equal(state.events.filter((e) => e.name === "GameUpdate:start").at(-1).payload.seconds, 60);
+  assert.deepEqual(state.writes, []);
+});
+
+test("restart with nobody online shuts down at once as a restart, not a config save", async (t) => {
+  const { port, state } = await start(t, { npm_lifecycle_event: "dev" }, { online: 0 });
+  assert.equal((await restart(port, { seconds: 300 })).status, 202);
+  await tick();
+  assert.equal(state.shutdowns.length, 1);
+  assert.equal(state.shutdowns[0].reason, "restart");
+  assert.equal(state.shutdowns[0].options.exitCode, 0);
+  assert.equal(state.events.filter((e) => e.name === "GameUpdate:start").length, 0);
+
+  // nodemon waits after a clean exit unless a file it watches changed: the hook writes one.
+  const { dir } = tempServerDir(t);
+  const savedCwd = process.cwd();
+  process.chdir(dir);
+  try {
+    state.shutdowns[0].options.afterPersist();
+  } finally {
+    process.chdir(savedCwd);
+  }
+  const marker = JSON.parse(fs.readFileSync(path.join(dir, "data", "definitions", "world-admin.restart.json"), "utf8"));
+  assert.ok(!Number.isNaN(Date.parse(marker.restartedAt)));
+});
+
+test("restart is refused where nothing would start the server again, and checks its input and access", async (t) => {
+  const { port, state } = await start(t, {}, { online: 1 });
+  const manual = await restart(port, { seconds: 30 });
+  assert.equal(manual.status, 409);
+  assert.match(manual.json.error, /TSPS_SUPERVISED=1/);
+  assert.equal(state.events.filter((e) => e.name === "GameUpdate:start").length, 0);
+  assert.equal(state.shutdowns.length, 0);
+
+  for (const seconds of [0, -5, 1.5, "60", 24 * 60 * 60 + 1]) {
+    assert.equal((await restart(port, { seconds })).status, 400, `seconds ${JSON.stringify(seconds)}`);
+  }
+  assert.equal((await request(port, { method: "POST", path: "/api/restart", body: {} })).status, 401);
+  assert.equal((await restart(port, {}, { Origin: "https://evil.example" })).status, 403);
+  assert.equal((await request(port, { path: "/api/restart", headers: auth })).status, 405);
+});
+
 test("GameUpdate not loaded with players online: immediate shutdown", async (t) => {
   const { port, state } = await start(t, { TSPS_SUPERVISED: "1" }, { online: 4, gameUpdateLoaded: false });
   assert.equal((await apply(port, { changes: {}, localHash: "hash-1" })).status, 202);

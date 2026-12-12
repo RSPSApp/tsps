@@ -231,12 +231,14 @@ function createRequestHandler(access, actions, worldSettingKeys) {
       send(response, result.status, result.body);
       return;
     }
-    const post = { "/api/preview": "preview", "/api/apply": "apply", "/api/cancel": "cancel" }[url.pathname];
+    const post = {
+      "/api/preview": "preview", "/api/apply": "apply", "/api/restart": "restart", "/api/cancel": "cancel",
+    }[url.pathname];
     if (!post) throw new HttpError(404, "Not found");
     if (method !== "POST") throw new HttpError(405, "Method not allowed");
     if (!originAllowed(request)) throw new HttpError(403, "Cross-origin request refused");
     const body = await readJson(request);
-    if (post !== "cancel") {
+    if (post === "preview" || post === "apply") {
       checkChanges(body.changes, allowedWorldKeys);
       if (typeof body.localHash !== "string") throw new HttpError(400, "localHash must be a string");
     }

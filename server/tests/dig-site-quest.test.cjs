@@ -725,3 +725,21 @@ test("training and level 1-2 soil roll their own tables behind their tool, exam 
     { ...level2, tool: I.TROWEL },
   ]) assert.equal((await dig(refused)).xp, 0, JSON.stringify(refused));
 });
+
+test("from a tile outside the digging region the tools only say to try another (#7366, Wiki Soil trivia)", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = level3Soil(t, 5);
+  f.player.getInventory().adds(I.ROCK_PICK, 1);
+  f.player.setLocation(new core.Location(3349, 3408, 0));
+  const before = f.player.getSkillManager().getExperience(core.Skill.MINING);
+  f.messages.length = 0;
+  // The route would carry the player onto the patch; the interaction as it runs from the outside tile.
+  for (const itemId of [I.TROWEL, I.ROCK_PICK]) {
+    PM.emitItemOnObject({ player: f.player, object: f.soil, objectId: f.soil.getId(), itemId,
+      itemSlot: f.player.getInventory().getSlotForItemId(itemId), location: f.soil.getLocation(), handled: false });
+  }
+  f.tick(2);
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING), before, "nothing dug");
+  assert.ok(!f.messages.includes("Nothing interesting happens."), f.messages.join(" | "));
+  assert.equal(f.messages.filter((m) => m.startsWith("Maybe I should try my")).length, 2, f.messages.join(" | "));
+});

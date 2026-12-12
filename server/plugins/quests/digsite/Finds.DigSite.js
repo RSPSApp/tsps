@@ -381,8 +381,15 @@ function handleItemOnObject(event) {
   // Wiki: the plot is the one the player stands in, not the soil's.
   const at = player.getLocation();
   const dig = digAt({ x: at.getX(), y: at.getY() });
-  if (!dig) return;
   event.handled = true;
+  if (!dig) {
+    // Wiki, Soil trivia: from outside the digging region the player "will only state that they should try
+    // using a different tool". The Wiki transcript has these two lines commented out: unconfirmed.
+    player.sendMessage(itemId === I.ROCK_PICK
+      ? "Maybe I should try my trowel here. Then I can clean the specimens with my brush."
+      : "Maybe I should try my rock pick here. Then I can clean the specimens with my brush.");
+    return;
+  }
   if (!busy.has(player) && !refusedDig(player, itemId, dig)) digSoil(player, dig);
 }
 

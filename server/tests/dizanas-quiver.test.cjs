@@ -48,10 +48,12 @@ function fakePlayer({ cape = I.DIZANAS_QUIVER, weapon = I.TWISTED_BOW, ammo = nu
   };
   const sentStrings = [];
   const sentItems = [];
+  const subInterfaces = [];
+  const varbits = new Map();
   let interfaceId = -1;
   const location = { getX: () => 3000, getY: () => 3500 };
   const player = {
-    worn, varps, messages, carried, sentStrings, sentItems,
+    worn, varps, varbits, messages, carried, sentStrings, sentItems, subInterfaces,
     getInterfaceId: () => interfaceId,
     setInterfaceId: (id) => { interfaceId = id; },
     getLocation: () => location,
@@ -65,7 +67,9 @@ function fakePlayer({ cape = I.DIZANAS_QUIVER, weapon = I.TWISTED_BOW, ammo = nu
     getPacketSender() {
       const sender = {
         sendConfig: (id, value) => { varps.set(id, value); return sender; },
-        sendSubInterface: (target, group) => { interfaceId = group; return sender; },
+        sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
+        sendInterfaceRemoval: () => sender,
+        sendSubInterface: (target, group) => { interfaceId = group; subInterfaces.push([target, group]); return sender; },
         sendString: (text, uid) => { sentStrings.push([uid, text]); return sender; },
         sendItemOnInterfaces: (uid, itemId, amount) => { sentItems.push([uid, itemId, amount]); return sender; },
         sendItemOnInterface: (uid, itemId, slot, amount) => { sentItems.push([uid, itemId, amount]); return sender; },
@@ -408,25 +412,117 @@ test("Ava's device applies its recovery without being consumed", () => {
   assert.equal(Quiver._test.avaRecovery(noQuiver), null);
 });
 
-test('Open shows the stored ammo without moving or duplicating it', () => {
-  const player = fakePlayer({ ammo: [I.DRAGON_ARROW, 100] });
+test('Open opens cache interface 592 in the side panel, syncs ammo varps, and shows charges', () => {
+  const player = fakePlayer({ cape: I.DIZANAS_QUIVER_UNCHARGED_, ammo: [I.DRAGON_ARROW, 100] });
   click(player, 2);
   assert.equal(Quiver._test.openQuiver({ player }), true);
-  assert.equal(player.getInterfaceId(), 30010);
-  assert.ok(player.sentItems.some(([, itemId, amount]) => itemId === I.DRAGON_ARROW && amount === 100));
-  assert.ok(player.sentStrings.some(([, text]) => /Dragon arrow x 100/.test(text)));
+  assert.equal(player.getInterfaceId(), 592);
+  assert.deepEqual(player.subInterfaces.at(-1), [(161 << 16) | 74, 592]);
+  assert.equal(player.varps.get(Quiver.VARP.ITEM), I.DRAGON_ARROW);
+  assert.equal(player.varps.get(Quiver.VARP.AMOUNT), 100);
+  assert.deepEqual(player.sentStrings.at(-1), [(592 << 16) | 9, 'Charges: None']);
   assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 100 });
   assert.equal(player.carried.size, 0);
+
+  // Clicking Remove on 592:11 moves the stored ammo to inventory and clears the varps.
+  const removeEvent = { player, groupId: 592, childId: 11, opId: 1, handled: false };
+  Quiver.slotClicked(removeEvent);
+  assert.equal(removeEvent.handled, true);
+  assert.equal(Quiver.stored(player), null);
+  assert.equal(player.carried.get(I.DRAGON_ARROW), 100);
+  assert.equal(player.varps.get(Quiver.VARP.ITEM), -1);
+  assert.equal(player.varps.get(Quiver.VARP.AMOUNT), 0);
 });
 
-test("Open on a carried quiver with Dizana's max cape worn shows Sunfire as permanent, as the cape gives it", () => {
-  for (const cape of [I.DIZANAS_MAX_CAPE, I.DIZANAS_MAX_CAPE_L_]) {
+test('Open shows formatted charges for a charged quiver and Unlimited for a blessed quiver or max cape', () => {
+  const charged = fakePlayer({ cape: I.DIZANAS_QUIVER });
+  charged.worn[Equipment.CAPE_SLOT].setMetaValue(Quiver.CHARGE_META, 12345);
+  assert.equal(Quiver._test.openQuiver({ player: charged }), true);
+  assert.deepEqual(charged.sentStrings.at(-1), [(592 << 16) | 9, 'Charges: 12,345']);
+
+  for (const cape of [I.BLESSED_DIZANAS_QUIVER, I.DIZANAS_MAX_CAPE, I.DIZANAS_MAX_CAPE_L_]) {
     const player = fakePlayer({ cape });
     player.carried.set(I.DIZANAS_QUIVER_UNCHARGED_, 1);
     assert.equal(Quiver._test.openQuiver({ player }), true);
-    assert.ok(player.sentStrings.some(([, text]) => text === "Dizana's Sunfire is permanent."), `item ${cape}`);
-    assert.ok(!player.sentStrings.some(([, text]) => /Dizana's Sunfire: \d/.test(text)));
+    assert.deepEqual(player.sentStrings.at(-1), [(592 << 16) | 9, 'Charges: Unlimited'], `item ${cape}`);
   }
+});
+
+test('brutal arrows and seeking dragon arrows work with Dizana\'s quiver, and Masori assembler grants 80% saving', () => {
+  assert.equal(Quiver._test.isArrowOrBolt(I.RUNE_BRUTAL), true);
+  assert.equal(Quiver._test.isArrowOrBolt(I.SEEKING_DRAGON_ARROW), true);
+
+  const player = fakePlayer({ cape: I.DIZANAS_QUIVER, ammo: [I.SEEKING_DRAGON_ARROW, 250] });
+  const upgradeEvent = {
+    player,
+    usedItem: new Item(I.MASORI_ASSEMBLER, 1),
+    usedWithItem: player.worn[Equipment.CAPE_SLOT],
+    handled: false,
+  };
+  assert.equal(Quiver._test.upgradeWithAva(upgradeEvent), true);
+  assert.equal(Quiver._test.avaRecovery(player), 80);
+  assert.equal(player.varbits.get(9803), 2);
+
+  click(player, 2);
+  assert.deepEqual(Quiver.stored(player), { id: I.SEEKING_DRAGON_ARROW, amount: 250 });
+  assert.equal(Quiver.firedAmmunition(player), Ammunition.SEEKING_DRAGON_ARROW);
+
+  const fillEvent = { player, item: new Item(I.DIZANAS_QUIVER, 1), handled: false };
+  Quiver._test.fillCharges(fillEvent);
+  assert.equal(fillEvent.handled, true);
+  assert.equal(Quiver._test.itemCharges(fillEvent.item), 20000);
+});
+
+test('using arrows/bolts on Dizana\'s quiver fills, tops up, swaps, and rejects non-arrow/bolt items', () => {
+  const player = fakePlayer({ cape: null });
+  const quiver = new Item(I.DIZANAS_QUIVER, 1);
+  player.carried.set(I.DIZANAS_QUIVER, 1);
+  player.carried.set(I.SEEKING_DRAGON_ARROW, 120);
+
+  // Fill empty quiver directly from inventory
+  const e1 = { player, usedItem: new Item(I.SEEKING_DRAGON_ARROW, 120), usedWithItem: quiver, handled: false };
+  assert.equal(Quiver._test.fillFromInventory(e1), true);
+  assert.deepEqual(Quiver.stored(player), { id: I.SEEKING_DRAGON_ARROW, amount: 120 });
+  assert.equal(player.carried.has(I.SEEKING_DRAGON_ARROW), false);
+
+  // Top up matching ammo
+  player.carried.set(I.SEEKING_DRAGON_ARROW, 30);
+  const e2 = { player, usedItem: quiver, usedWithItem: new Item(I.SEEKING_DRAGON_ARROW, 30), handled: false };
+  assert.equal(Quiver._test.fillFromInventory(e2), true);
+  assert.deepEqual(Quiver.stored(player), { id: I.SEEKING_DRAGON_ARROW, amount: 150 });
+
+  // Swap with different ammo
+  player.carried.set(I.DRAGON_BOLTS_2, 80);
+  const e3 = { player, usedItem: new Item(I.DRAGON_BOLTS_2, 80), usedWithItem: quiver, handled: false };
+  assert.equal(Quiver._test.fillFromInventory(e3), true);
+  assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_BOLTS_2, amount: 80 });
+  assert.equal(player.carried.get(I.SEEKING_DRAGON_ARROW), 150);
+
+  // Reject javelins
+  const e4 = { player, usedItem: new Item(I.DRAGON_JAVELIN, 10), usedWithItem: quiver, handled: false };
+  assert.equal(Quiver._test.fillFromInventory(e4), true);
+  assert.match(player.messages.at(-1), /only hold arrows or bolts/);
+  assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_BOLTS_2, amount: 80 });
+});
+
+test('Check reports charges and blessing progress; Venator bow does not spend quiver charges', () => {
+  const player = fakePlayer({ cape: I.DIZANAS_QUIVER, weapon: I.VENATOR_BOW, ammo: [I.SEEKING_DRAGON_ARROW, 50] });
+  const quiver = player.worn[Equipment.CAPE_SLOT];
+  quiver.setMetaValue(Quiver.CHARGE_META, 3000);
+  quiver.setMetaValue('dizanas-quiver:blessing', 3000);
+
+  assert.equal(Quiver._test.checkQuiver({ player, item: quiver }), true);
+  assert.equal(player.messages.at(-1), "Your Dizana's quiver has 3,000 charges remaining (2% towards blessing).");
+
+  // Venator bow gets Sunfire bonuses without spending quiver charges
+  const origRandom = Misc.getRandom;
+  Misc.getRandom = () => 0;
+  try {
+    Quiver._test.spendCharge({ attacker: player, hit: { getCombatType: () => core.CombatType.RANGED } });
+  } finally {
+    Misc.getRandom = origRandom;
+  }
+  assert.equal(Quiver._test.itemCharges(quiver), 3000);
 });
 
 test('blessing costs the remaining 150,000 splinters and makes Sunfire permanent', () => {

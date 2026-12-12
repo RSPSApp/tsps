@@ -115,6 +115,9 @@ test("the session marks errors apart from waits", async () => {
     assert.equal(session.getState().failed, false, "selecting is a wait");
     session.fail("Quest Helper engine returned 503");
     assert.equal(session.getState().failed, true, "fail() is an error");
+    session.wait("Waiting for server skill state.");
+    assert.equal(session.getState().failed, false, "wait() is not");
+    session.fail("Quest Helper engine returned 503");
     session.restart("Reconnecting to Quest Helper…");
     assert.equal(session.getState().failed, false, "restarting clears it");
     session.fail("Unknown quest");

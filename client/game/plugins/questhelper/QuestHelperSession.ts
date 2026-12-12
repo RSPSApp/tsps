@@ -146,6 +146,8 @@ export class QuestHelperSession {
         }
     }
     fail(message: string): void { this.inFlight = false; this.patch({ result: null, status: message, failed: true }); }
+    /** Like fail(), but the helper is only waiting, so the panel offers no Reconnect. */
+    wait(message: string): void { this.inFlight = false; this.patch({ result: null, status: message, failed: false }); }
     close(): void { this.endSession(); this.account = null; this.lastTick = -1; this.patch({ result: null, catalog: null, status: "Quest Helper is stopped.", failed: false }); }
     private endSession(): void { if (this.session)
         this.send({ type: "close", protocol: 1, session: this.session }); this.session = ""; this.sequence = 0; this.inFlight = false; }

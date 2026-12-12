@@ -1,5 +1,5 @@
 const { TYPE_MODEL, TYPE_TEXT, TYPE_RECTANGLE, TYPE_GRAPHIC, FLAG_OP1, FLAG_OP2, FLAG_OP3, createWidgetGroup } = require('../widgetGroup');
-const GROUP_ID = 30021;
+const { EXAMINE_GROUP_ID: GROUP_ID } = require('./Access.MonsterExamine');
 const MAIN_MODAL_UID = (161 << 16) | 16;
 // Static widgets paint in component order, not declaration order. Keep every
 // background below the icons and text it belongs to, including pooled list rows.
@@ -11,6 +11,12 @@ const C = { ROOT: 0, FRAME: 1, PREVIEW: 2, PREVIEW_BACKGROUND: 3, MODEL: 4, SUMM
   GROUP_BACKGROUND: 50, GROUP_BORDER: 90,
   BACKGROUND: 140, BORDER: 180, GUIDE: 220, ICON: 260, TOGGLE: 300, TOGGLE_GLYPH: 340,
   LABEL: 400, QUANTITY: 500, RATE: 600, SOURCE: 700, DIVIDER: 740 };
+const BESTIARY_BUTTONS = [
+  [C.BACK, C.BACK_TEXT, 'Back to Bestiary', 10, 128, false],
+  [C.FIND, C.FIND_TEXT, 'Find', 116, 52, true],
+  [C.CLEAR, C.CLEAR_TEXT, 'Clear pins', 32, 80, true],
+];
+const BESTIARY_COMPONENTS = BESTIARY_BUTTONS.flatMap(([button, label]) => [button, label]);
 const DATA_COMPONENTS = [C.DATA, 41, 42, 43];
 const SLOTS = 40;
 const ROW_HEIGHT = 64;
@@ -24,15 +30,13 @@ function buildInterface() {
   const root = add(C.ROOT, -1, { rawWidth: 18, rawHeight: 18, widthMode: 1, heightMode: 1,
     width: 494, height: 316, maxWidth: 920, maxHeight: 900, xPositionMode: 1, yPositionMode: 1, noClickThrough: true });
   add(C.FRAME, root, { widthMode: 1, heightMode: 1 });
-  for (const [component, label, caption, x, width, right] of [
-    [C.BACK, C.BACK_TEXT, 'Back to Bestiary', 10, 128, false],
-    [C.FIND, C.FIND_TEXT, 'Find', 116, 52, true], [C.CLEAR, C.CLEAR_TEXT, 'Clear pins', 32, 80, true]]) {
+  for (const [component, label, caption, x, width, right] of BESTIARY_BUTTONS) {
     add(component, root, { type: TYPE_RECTANGLE, rawX: x, rawY: 7, rawWidth: width, rawHeight: 20,
       xPositionMode: right ? 2 : 0, filled: true, color: COLOR.inset, mouseOverColor: 0x493d2b,
-      flags: FLAG_OP1, actions: [caption] });
+      flags: FLAG_OP1, actions: [caption], hidden: true, isHidden: true });
     add(label, root, { ...text, rawX: x, rawY: 7, rawWidth: width, rawHeight: 20,
       xPositionMode: right ? 2 : 0, text: caption, textColor: COLOR.gold, xTextAlignment: 1,
-      yTextAlignment: 1, flags: FLAG_OP1, actions: [caption] });
+      yTextAlignment: 1, flags: FLAG_OP1, actions: [caption], hidden: true, isHidden: true });
   }
   const preview = add(C.PREVIEW, root, { rawX: 14, rawY: 38, rawWidth: 218, rawHeight: 154 });
   add(C.PREVIEW_BACKGROUND, preview, { type: TYPE_RECTANGLE, widthMode: 1, heightMode: 1,
@@ -114,4 +118,4 @@ function buildInterface() {
     status: { component: C.STATUS, matches: '%total drop entries / thumbnails', empty: 'No matching known drops.', tooltipComponent: C.NOTE },
     scroll: [{ viewComponent: C.LEFT, scrollbarComponent: C.LEFT_BAR, contentHeightComponent: C.HEIGHT, contentHeight: 700 }] };
 }
-module.exports = { GROUP_ID, MAIN_MODAL_UID, C, DATA_COMPONENTS, ROW_HEIGHT, SLOTS, uid, DEFINITION: buildInterface() };
+module.exports = { GROUP_ID, MAIN_MODAL_UID, C, DATA_COMPONENTS, BESTIARY_COMPONENTS, ROW_HEIGHT, SLOTS, uid, DEFINITION: buildInterface() };

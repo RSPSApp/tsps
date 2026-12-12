@@ -409,8 +409,9 @@ export function processWidgetClickInput(
                     // OSRS opens the menu instead of running the top entry when that entry is a
                     // low-priority op, or in one-button mode when there is a choice to make.
                     if (primaryAction.opensMenu && deps.openWidgetMenuAt) {
-                        const menuX = input.leftClickX;
-                        const menuY = input.leftClickY;
+                        // The press was consumed above, so input.leftClickX/Y already read -1.
+                        const menuX = widgetInteraction.dragClickX;
+                        const menuY = widgetInteraction.dragClickY;
                         widgetInteraction.clickedWidget = null;
                         widgetInteraction.clickedWidgetParent = null;
                         input.clickMode3 = ClickMode.NONE;

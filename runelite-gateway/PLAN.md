@@ -67,7 +67,7 @@ Made during planning:
   - **Logout:** the logout button becomes `LOGOUT(203)`, and `LOGOUT_RESPONSE` becomes `LOGOUT` or a game message.
   - **Trade** is a custom protocol (`TRADE_OPEN`/`UPDATE`, `TRADE_ACTION(180)`). The gateway translates the 335/334 interfaces and buttons.
   - **Player options:** baseline Trade with/Follow are client-local in the browser. The gateway sends `SET_PLAYER_OP` at login, and Attack when the wilderness/PvP varbit is on.
-- **Browser-local behaviour that would break silently** (all handled above): the varp-transmit settings, equipment from appearance, combat level varbit 13027, weight (never sent), player options, notifications (group 660 + script 3349 mounted locally) and the quest list.
+- **Browser-local behaviour that would break silently** (all handled above): the varp-transmit settings, equipment from appearance, combat level varbit 13027, weight (in RUN_ENERGY), player options, notifications (group 660 + script 3349 mounted locally) and the quest list.
 
 ## Architecture
 

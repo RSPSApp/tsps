@@ -506,6 +506,8 @@ test('Getting Ahead mounts the bloody head and completes once with the canonical
   p.inventory.adds(I.HAMMER, 1);
   p.inventory.adds(I.SAW, 1);
   h.build(p);
+  assert.equal(p.prompt?.title, 'Mount the bloody head?');
+  h.choose(p, 'Yes.');
   h.tick(40);
   assert.equal(h.quest.getStage(p), STAGE.mounted);
   assert.equal(p.varbits.get(VARBIT), STAGE.mounted);

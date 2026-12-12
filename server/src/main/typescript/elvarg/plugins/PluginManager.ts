@@ -2707,6 +2707,8 @@ export class PluginManager {
     const combat = "../game/content/combat";
     const model = "../game/model";
     PluginManager.pluginCoreApi = Object.freeze({
+      Player: require("../game/entity/impl/player/Player").Player,
+      PlayerSession: require("../net/PlayerSession").PlayerSession,
       CrossFloor: require("../game/CrossFloor").CrossFloor,
       WorldConfigCatalog: require("./WorldConfigCatalog").WorldConfigCatalog,
       WorldConfigStore: require("../game/definition/WorldConfigStore").WorldConfigStore,
@@ -2772,12 +2774,14 @@ export class PluginManager {
       Inventory: require(`${model}/container/impl/Inventory`).Inventory,
       PlayerStatus: require(`${model}/PlayerStatus`).PlayerStatus,
       Task: require("../game/task/Task").Task,
+      TaskType: require("../game/task/TaskType").TaskType,
       CountdownTask: require("../game/task/impl/CountdownTask").CountdownTask,
       ForceMovement: require(`${model}/ForceMovement`).ForceMovement,
       ForceMovementTask: require("../game/task/impl/ForceMovementTask").ForceMovementTask,
       TimedObjectReplacementTask: require("../game/task/impl/TimedObjectReplacementTask").TimedObjectReplacementTask,
       TaskManager: require("../game/task/TaskManager").TaskManager,
       NPCRespawnTask: require("../game/task/impl/NPCRespawnTask").NPCRespawnTask,
+      NPCDeathTask: require("../game/task/impl/NPCDeathTask").NPCDeathTask,
       ItemIdentifiers: require("../util/ItemIdentifiers").ItemIdentifiers,
       ItemIds: require("../util/IdEnums").ItemIds,
       NpcIdentifiers: require("../util/NpcIdentifiers").NpcIdentifiers,
@@ -2888,6 +2892,7 @@ export class PluginManager {
       EndDialogue: require(`${model}/dialogues/entries/impl/EndDialogue`).EndDialogue,
       CreationMenu: require(`${model}/menu/CreationMenu`).CreationMenu,
       PlayerRights: require("../game/model/rights/PlayerRights").PlayerRights,
+      PlayerRanks: require("../game/model/rights/PlayerRanks").PlayerRanks,
       Server: require("../Server").Server,
       PluginManager: require("./PluginManager").PluginManager,
       CustomInterfaceRegistry,

@@ -60,7 +60,7 @@ test("the generated files hold no hand edits: each override changes something th
 test("Yama's normal kill leaves out what his contracts reward", () => {
   const yama = _test.tablesByNpc.get(14176)[0];
   assert.ok(!yama.entries.some((entry) => entry.section === "Contract"));
-  assert.ok(yama.entries.some((entry) => entry.item_id === 30803), "the dossier");
+  assert.ok(yama.reward_chain.stages.some((stage) => stage.entries.some((entry) => entry.item_id === 30803)), "the dossier, in his ordered uniques");
 });
 
 test("the Ents drop nothing themselves (their trunk does), and the Sire keeps its pet", () => {

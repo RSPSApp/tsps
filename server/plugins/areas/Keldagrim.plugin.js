@@ -14,7 +14,12 @@ let PASSAGES = new Map();
 /** The city's house stairs: each has its pair on the floor above or below. */
 let HOUSE_STAIRS = new Set();
 
-/** Ferryman npc -> his transcript variant and where he lands you (landing tiles: Offline_Scape). */
+/**
+ * Ferryman npc -> his transcript variant and the tiles he lands you on. Live lands the player on
+ * one of two adjacent tiles on the far bank (rsprox captures: local 1000187, 1000363, 1002261;
+ * south bank 2837,10143 x6 and 2836,10143 x2, north bank 2863,10134 x4 and 2863,10133 x2, whatever
+ * tile the player set off from). Ours: which of the two is picked at random.
+ */
 let FERRYMEN = new Map();
 const FERRY_FARE = 2;
 const FERRY_MESSAGE = "The dwarf ferries you across the river.";
@@ -40,8 +45,8 @@ function init(api) {
   ]);
   const Npcs = core.NpcIdentifiers;
   FERRYMEN = new Map([
-    [Npcs.DWARVEN_FERRYMAN, { variant: "standard-dialogue-south-ferryman", to: [2836, 10140] }],
-    [Npcs.DWARVEN_FERRYMAN_2, { variant: "standard-dialogue-north-ferryman", to: [2857, 10133] }],
+    [Npcs.DWARVEN_FERRYMAN, { variant: "standard-dialogue-south-ferryman", to: [[2837, 10143], [2836, 10143]] }],
+    [Npcs.DWARVEN_FERRYMAN_2, { variant: "standard-dialogue-north-ferryman", to: [[2863, 10134], [2863, 10133]] }],
   ]);
   HOUSE_STAIRS = new Set([Objects.STAIRS_32, Objects.STAIRS_33, Objects.STAIRS_34, Objects.STAIRS_35, Objects.STAIRS_36]);
 }
@@ -91,7 +96,8 @@ function ferrymanCondition({ player, npcId, text }) {
 
 /** Takes the fare, or whatever is short of it ("I suppose I could make an exception"), and crosses. */
 function ferry(player, npcId, fare = Math.min(FERRY_FARE, coins(player))) {
-  const [x, y] = FERRYMEN.get(npcId).to;
+  const landings = FERRYMEN.get(npcId).to;
+  const [x, y] = landings[Math.floor(Math.random() * landings.length)];
   if (fare > 0) player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, fare);
   player.moveTo(new core.Location(x, y, 0));
 }

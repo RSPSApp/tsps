@@ -14,10 +14,14 @@ const Mould = require('../plugins/minigames/giantsfoundry/Mould.GiantsFoundry');
 const Tools = require('../plugins/minigames/giantsfoundry/Tools.GiantsFoundry');
 const Kovac = require('../plugins/minigames/giantsfoundry/Kovac.GiantsFoundry');
 const Preform = require('../plugins/minigames/giantsfoundry/Preform.GiantsFoundry');
+const Temperature = require('../plugins/minigames/giantsfoundry/Temperature.GiantsFoundry');
+
+const temperatureOptions = new Map();
 
 before(() => {
   CachePipeline.initialize();
   Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent() {} });
+  Temperature({ onObjectInteraction: (name, options) => temperatureOptions.set(name, options) });
 });
 
 /** Crucible counts, bronze to rune. */
@@ -131,4 +135,318 @@ test('the worn preform is held in the giant two-handed stance', () => {
     ['HUMAN_ELDER_MAUL_READY', 'HUMAN_ELDER_MAUL_WALK', 'HUMAN_ELDER_MAUL_RUN'],
   );
   assert.equal(Preform.STANCE.length, 7);
+});
+
+const fastSteps = [27, 30, 33, 37, 41, 45, 49, 53, 57, 62, 67, 72, 77, 83, 89, 95];
+
+function temperatureRun(t, initial, firstCycle = 1) {
+  const { Equipment, Location } = Shared.core();
+  const attributes = new Map();
+  const varbits = new Map();
+  const temperatures = [];
+  const sequences = [];
+  const sounds = [];
+  const temp = Shared.VARBIT.TEMPERATURE;
+  let location = new Location(3370, 11497, 0);
+  let cycle = firstCycle;
+  const packets = {
+    getVarbit: (id) => varbits.get(id) ?? 0,
+    sendVarbit: (id, value) => {
+      varbits.set(id, value);
+      if (id === temp) temperatures.push(value);
+    },
+    sendSound: (id) => sounds.push(id),
+  };
+  const player = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getEquipment: () => ({ get: (slot) => slot === Equipment.WEAPON_SLOT ? { getId: () => Shared.ITEM.PREFORM } : null }),
+    getLocation: () => location,
+    getPacketSender: () => packets,
+    performAnimation: (animation) => sequences.push(animation.getId()),
+  };
+  t.mock.method(Shared, 'questComplete', () => true);
+  t.after(() => Shared.stopWork(player));
+  const temperature = () => Shared.get(player, temp);
+  const setTemperature = (value) => Shared.set(player, temp, value);
+  setTemperature(initial);
+  return {
+    lava: (option) => assert.equal(temperatureOptions.get(Shared.OBJECT.LAVA_POOL)[option]({ player }), true),
+    waterfall: (option) => assert.equal(temperatureOptions.get(Shared.OBJECT.WATERFALL)[option]({ player }), true),
+    stop: () => Shared.stopWork(player),
+    move: () => { location = new Location(3370, 11498, 0); },
+    temperature,
+    setTemperature,
+    tick() {
+      const before = temperature();
+      const passive = cycle % 2 === 0 && before > 0 ? 1 : 0;
+      temperatures.length = sequences.length = sounds.length = 0;
+      Shared.runTick(player, cycle++);
+      return {
+        step: temperature() - before + passive,
+        temperatures: [...temperatures],
+        sequences: [...sequences],
+        sounds: [...sounds],
+      };
+    },
+  };
+}
+
+test('the fast temperature table includes the recorded sixteenth step', () => {
+  assert.deepEqual(Temperature.FAST_STEPS, fastSteps);
+});
+
+test('Dunk-preform follows the recorded steps and repeats the last step', (t) => {
+  const run = temperatureRun(t, 0);
+  run.lava('Dunk-preform');
+  for (const [i, step] of fastSteps.entries()) {
+    const dip = run.tick();
+    // The first fast dip has no recorded sequence; leave its existing animation unconstrained.
+    if (i > 0) assert.deepEqual(dip.sequences, [827]);
+    assert.deepEqual(dip.sounds, [1019]);
+    assert.equal(dip.step, step, `dip ${i + 1}`);
+  }
+  // Give the estimated 17th step room to fit below the cap without starting another run.
+  run.setTemperature(900);
+  assert.equal(run.tick().step, 95);
+});
+
+test('Quench-preform follows the same fast steps with the opposite sign', (t) => {
+  const run = temperatureRun(t, 1000);
+  run.waterfall('Quench-preform');
+  for (const [i, step] of fastSteps.entries()) {
+    const dip = run.tick();
+    if (i > 0) assert.deepEqual(dip.sequences, [832]);
+    assert.deepEqual(dip.sounds, [1006]);
+    assert.equal(dip.step, -step, `dip ${i + 1}`);
+  }
+});
+
+const recordedSlowSteps = [0, 7, 8, 9, 11, 13, 15, 17, 19, 21, 24, 27, 30, 33, 37, 41, 45, 49, 53, 57, 62, 67, 72, 77, 83, 89];
+
+for (const [option, station, direction] of [['Heat-preform', 'lava', 1], ['Cool-preform', 'waterfall', -1]]) {
+  test(`${option} follows the shared ramp through 89 (Heat recorded; Cool parity after 41)`, (t) => {
+    const run = temperatureRun(t, direction > 0 ? 0 : 1000);
+    run[station](option);
+    for (const [i, step] of recordedSlowSteps.entries()) {
+      assert.equal(run.tick().step, step === 0 ? 0 : direction * step, `dip ${i + 1}`);
+    }
+    // Make room to check the inferred slow continuation from the matching fast ramp.
+    run.setTemperature(500);
+    assert.equal(run.tick().step, direction * 95);
+    assert.equal(run.tick().step, direction * 95);
+  });
+
+  test(`${option} restarts at seven on a same-option re-click`, (t) => {
+    const run = temperatureRun(t, 500);
+    run[station](option);
+    for (const step of [0, 7, 8, 9, 11]) assert.equal(run.tick().step, step === 0 ? 0 : direction * step);
+    run[station](option);
+    for (const step of [7, 8, 9, 11, 13]) assert.equal(run.tick().step, step === 0 ? 0 : direction * step);
+  });
+
+  test(`${option} re-click before the first dip retains the zero dip`, (t) => {
+    const run = temperatureRun(t, 500);
+    run[station](option);
+    run[station](option);
+    assert.equal(run.tick().step, 0);
+    assert.equal(run.tick().step, direction * 7);
+  });
+}
+
+for (const [option, station, direction] of [['Dunk-preform', 'lava', 1], ['Quench-preform', 'waterfall', -1]]) {
+  test(`${option} restarts at 27 on a same-option re-click`, (t) => {
+    const run = temperatureRun(t, 500);
+    run[station](option);
+    for (const step of [27, 30, 33, 37]) assert.equal(run.tick().step, step === 0 ? 0 : direction * step);
+    run[station](option);
+    assert.equal(run.tick().step, direction * 27);
+  });
+}
+
+test('Dunk-preform starts at 27 after the previous run has stopped', (t) => {
+  const run = temperatureRun(t, 500);
+  run.lava('Dunk-preform');
+  for (const step of [27, 30, 33]) assert.equal(run.tick().step, step);
+  run.stop();
+  run.lava('Dunk-preform');
+  assert.equal(run.tick().step, 27);
+});
+
+test('Heat-preform starts at its first dip after movement stops a run', (t) => {
+  const run = temperatureRun(t, 500);
+  run.lava('Heat-preform');
+  const initial = [run.tick(), run.tick()];
+  assert.deepEqual(initial.map(({ sounds }) => sounds), [[1019], [1019]]);
+  run.move();
+  assert.deepEqual(run.tick().sounds, []);
+  run.lava('Heat-preform');
+  assert.deepEqual([run.tick().step, run.tick().step], initial.map(({ step }) => step));
+});
+
+test('Dunk-preform starts at 27 after two Heat-preform dips', (t) => {
+  const run = temperatureRun(t, 500);
+  run.lava('Heat-preform');
+  assert.deepEqual(run.tick().sounds, [1019]);
+  assert.deepEqual(run.tick().sounds, [1019]);
+  run.lava('Dunk-preform');
+  assert.equal(run.tick().step, 27);
+});
+
+test('the run ends after clamping to 1000, even if the next tick cools the preform', (t) => {
+  const run = temperatureRun(t, 776);
+  run.lava('Dunk-preform');
+  for (const step of [27, 30, 33, 37, 41, 45]) assert.equal(run.tick().step, step);
+  assert.equal(run.temperature(), 986);
+  assert.equal(run.tick().step, 14);
+  assert.equal(run.temperature(), 1000);
+  assert.deepEqual(run.tick().sounds, []);
+  assert.equal(run.temperature(), 999);
+});
+
+test('a same-option click on the clamp tick does not extend the run', (t) => {
+  const run = temperatureRun(t, 808, 2);
+  run.lava('Dunk-preform');
+  for (const step of [27, 30, 33, 37, 41]) assert.equal(run.tick().step, step);
+  assert.equal(run.temperature(), 973);
+
+  run.lava('Dunk-preform');
+  assert.equal(run.tick().step, 27);
+  assert.equal(run.temperature(), 1000);
+  assert.deepEqual(run.tick().sounds, []);
+  assert.equal(run.temperature(), 999);
+  run.lava('Dunk-preform');
+  assert.equal(run.tick().step, 1);
+  assert.equal(run.temperature(), 1000);
+});
+
+test('passive cooling is sent before a fast dip on an even tick', (t) => {
+  const run = temperatureRun(t, 500, 2);
+  run.lava('Dunk-preform');
+  assert.deepEqual(run.tick(), { step: 27, temperatures: [499, 526], sequences: [827], sounds: [1019] });
+});
+
+// A prepared tools-repaired checkpoint, followed by real canonical dialogue and
+// registered crate/crucible/widget handlers. Native evidence separately checks
+// physical reach and the actual map's parent/child options; this is not a full quest run.
+test('Sleeping Giants recovers the tutorial commission after taking the crate before the commission talk', async (t) => {
+  const path = require('node:path');
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  PluginManager.loadFromDirectory(path.resolve(__dirname, '../plugins'));
+  const core = PluginManager.getCoreApi();
+  core.ObjectDefinition.init();
+  PluginManager.emitServerStartup({});
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
+  const runtime = require('../plugins/quests/QuestRuntime');
+  const quest = runtime.getRegisteredQuests().find((q) => q.key === 'sleeping_giants');
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setUsername('mould-retry'); p.setIndex(9448); p.setRegistered(true);
+  p.setAttribute('bot-skip-persistence', true);
+  p.setLocation(new core.Location(3369, 11485, 0)); p.needsPlacement = false;
+  p.getSkillManager().setMaxLevels(core.Skill.SMITHING, 99);
+  p.getSkillManager().setCurrentLevels(core.Skill.SMITHING, 99);
+  const npc = core.NPC.create(core.NpcIdentifiers.KOVAC_3, new core.Location(3369, 11486, 0));
+  assert.equal(core.World.getNpcs().add(npc), true);
+  t.after(() => {
+    p.closeInterruptibleInterfaces(); p.setRegistered(false);
+    core.World.getNpcs().remove(npc); core.TaskManager.cancelTasks(p);
+    PluginManager.emitServerShutdown({});
+  });
+  const widget = (child, slot = -1) => PluginManager.emitInterfaceActionClick({ player: p,
+    buttonId: (718 << 16) | child, groupId: 718, childId: child, slot, action: 1, handled: false });
+  const choose = (text) => {
+    const menu = MultiChatboxPrompt.getPending(p);
+    assert.ok(menu, `expected menu for ${text}`);
+    const slot = menu.options.indexOf(text) + 1;
+    assert.ok(slot > 0, `${text} in ${menu.options}`);
+    PluginManager.emitInterfaceActionClick({ player: p, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID,
+      groupId: 219, childId: 1, slot, action: slot, handled: false });
+  };
+  const continueAll = () => {
+    for (let i = 0; i < 100 && (p.getDialogueManager().isActive() || MultiChatboxPrompt.getPending(p)); i++) {
+      if (MultiChatboxPrompt.getPending(p)) choose('Yes.');
+      else p.getDialogueManager().advance();
+    }
+    assert.equal(p.getDialogueManager().isActive(), false);
+  };
+  const talk = () => {
+    assert.equal(PluginManager.emitNpcInteraction({ player: p, npc, npcId: npc.getContentId(p),
+      clickType: 1, action: 'Talk-to', handled: false }), true);
+    continueAll();
+  };
+  const object = (id, child, x, y) => ({ object: new core.GameObject(id, new core.Location(x, y, 0), 10, 0),
+    objectId: id, location: { x, y, z: 0 }, definition: core.ObjectDefinition.forId(child), clickType: 1, handled: false, player: p });
+  quest.setStage(p, 2); // setup only: every later stage is earned through registered handlers
+  talk();
+  assert.equal(quest.getStage(p), 3);
+  assert.equal(Shared.get(p, Shared.VARBIT.COMMISSION_WORD_1), 0, 'between the two ordinary talks');
+  // Skip the separate commission talk. The native crate's tutorial=0 child has Search.
+  assert.equal(PluginManager.emitObjectInteraction(object(44779, 44637, 3370, 11483)), true);
+  continueAll();
+  assert.equal(quest.getStage(p), 4);
+  assert.equal(p.getInventory().getItems().filter((item) => item.getId() > 0).length, 20);
+  assert.equal(Shared.get(p, Shared.VARBIT.COMMISSION_WORD_1), 0, 'crate alone did not award a commission');
+  for (const itemId of [I.BRONZE_BAR, I.IRON_BAR, I.BRONZE_BATTLEAXE, I.IRON_LONGSWORD, I.BRONZE_PLATEBODY, I.IRON_PLATEBODY]) {
+    p.getDialogueManager().reset();
+    const event = { ...object(44776, 44622, 3373, 11488), itemId };
+    PluginManager.emitItemOnObject(event);
+    if (MultiChatboxPrompt.getPending(p)) choose('All');
+    for (let i = 0; i < 5; i++) core.TaskManager.process();
+    continueAll();
+  }
+  assert.equal(quest.getStage(p), 5);
+  assert.deepEqual(Crucible.counts(p), [16, 12, 0, 0, 0, 0]);
+  const before = structuredClone(p.getAttribute(Shared.STATE_ATTRIBUTE));
+  PluginManager.emitNpcInteraction({ player: p, npc, npcId: npc.getContentId(p),
+    clickType: 1, action: 'Talk-to', handled: false });
+  p.closeInterruptibleInterfaces();
+  assert.deepEqual(Kovac.words(p), [0, 0], 'cancelling before the reminder does not award it early');
+  talk(); // canonical mould briefing must supply its own Flat/Broad commission
+  assert.deepEqual(Kovac.words(p), [3, 4]);
+  assert.deepEqual(Crucible.counts(p), [16, 12, 0, 0, 0, 0], 'recovery preserves the earned metal');
+  assert.equal(quest.getStage(p), 5, 'recovery never rewinds progress');
+  assert.equal(Shared.reputation(p), 0, 'no currency grant');
+  assert.equal(PluginManager.emitObjectInteraction(object(44777, 44625, 3370, 11488)), true, JSON.stringify([core.ObjectDefinition.forId(44625).getName(), core.ObjectDefinition.forId(44625).getInteractions()]));
+  for (let tab = 0; tab < 3; tab++) {
+    widget(12, tab * 9); widget(9, 0);
+    assert.equal(Mould.selectionOf(p)[tab], 0, 'first paid mould stays locked');
+    widget(9, 5 * 17);
+  }
+  assert.deepEqual(Mould.selectionOf(p), [6, 6, 6], 'all three cache-backed default pieces work');
+  const after = structuredClone(p.getAttribute(Shared.STATE_ATTRIBUTE));
+  p.getPacketSender().sendInterfaceRemoval();
+  widget(9, 6 * 17);
+  assert.deepEqual(Mould.selectionOf(p), [6, 6, 6], 'a stale closed widget cannot change the selection');
+  talk(); // repeat instructions preserve a valid commission and selected moulds
+  assert.deepEqual(p.getAttribute(Shared.STATE_ATTRIBUTE), after);
+  assert.equal(PluginManager.emitObjectInteraction(object(44777, 44625, 3370, 11488)), true, JSON.stringify([core.ObjectDefinition.forId(44625).getName(), core.ObjectDefinition.forId(44625).getInteractions()]));
+  widget(6);
+  assert.equal(Shared.get(p, Shared.VARBIT.MOULD_STATE), 1);
+  assert.equal(quest.getStage(p), 6, 'real Set button advances the quest, not a synthetic mould-set event');
+  assert.equal(before.vars[Shared.VARBIT.MOULD_STATE] || 0, 0);
+
+  // Guard controls use supplied lifecycle states, separately from the ordinary producer route above.
+  const reminder = (npcId = npc.getContentId(p), page = 'Sleeping Giants') => {
+    const text = 'Look for ones that match Flat and Broad.';
+    const event = { player: p, npc, npcId, definition: core.NpcDefinition.forId(npcId),
+      pages: [{ page }], step: { type: 'line', speaker: 'Kovac', text }, text };
+    PluginManager.emitCustomEvent('npc-dialogue:line', event);
+    event.before?.();
+  };
+  Kovac.clearCommission(p);
+  for (const stage of [6, 9, 12, 13]) {
+    quest.setStage(p, stage); reminder();
+    assert.deepEqual(Kovac.words(p), [0, 0], `no replacement commission during later stage ${stage}`);
+  }
+  quest.setStage(p, 5);
+  reminder(core.NpcIdentifiers.HANS); reminder(npc.getContentId(p), 'Transcript:Kovac');
+  assert.deepEqual(Kovac.words(p), [0, 0], 'wrong actor or source page cannot grant a commission');
+  Kovac.giveCommission(p, [2, 6]);
+  const existing = structuredClone(p.getAttribute(Shared.STATE_ATTRIBUTE));
+  reminder();
+  assert.deepEqual(p.getAttribute(Shared.STATE_ATTRIBUTE), existing, 'a valid existing commission is not replaced');
 });

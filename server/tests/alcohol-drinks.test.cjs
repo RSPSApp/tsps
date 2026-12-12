@@ -154,6 +154,32 @@ test("Asgarnian ale: heals 1, Strength +2, Attack -2 - 5%, leaves a beer glass",
   assert.deepEqual(f.animations, [829]);
 });
 
+test("Beer tankard (issue 7096): heals 4, Strength +2 + 4%, Attack -2 - 10%, leaves a Tankard", async t => {
+  // rsprox local 1001364 tick 3056 at 49 Attack / 63 Strength: human_eat, sound 2401, two spam lines,
+  // Attack 43, Strength 67, viking_tankard_empty in the slot. Healing 4 and the "slightly" in the first
+  // line are the Wiki's (the recording was at full hitpoints and its line has no "slightly").
+  assert.equal(I.BEER_TANKARD, 3803);
+  assert.equal(I.TANKARD, 3805);
+  assert.equal(drinkOp(I.BEER_TANKARD), 2);
+  const f = actor(t, { attack: 49, strength: 63, hitpoints: 55, hitpointsCurrent: 40 });
+  const sounds = [];
+  const send = core.Sounds.sendSound.bind(core.Sounds);
+  t.mock.method(core.Sounds, "sendSound", (player, sound) => {
+    sounds.push(sound.getId?.() ?? sound.id);
+    return send(player, sound);
+  });
+  f.inv.setItem(16, new core.Item(I.BEER_TANKARD, 1));
+  await drink(f, 16);
+  assert.equal(slotId(f, 16), I.TANKARD);
+  assert.equal(level(f, "ATTACK"), 43);
+  assert.equal(level(f, "STRENGTH"), 67);
+  assert.equal(f.p.getHitpoints(), 44);
+  assert.deepEqual(f.spam, ["You quaff the beer. You feel slightly reinvigorated...", "...but very dizzy too."]);
+  assert.deepEqual(f.game, []);
+  assert.deepEqual(f.animations, [829]);
+  assert.deepEqual(sounds, [2401]);
+});
+
 test("a second drink waits for the drink delay, as beer does", async t => {
   const f = actor(t);
   f.inv.setItem(0, new core.Item(I.KARAMJAN_RUM, 1));

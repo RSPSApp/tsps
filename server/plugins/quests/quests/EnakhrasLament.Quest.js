@@ -45,7 +45,9 @@
  *   - The transcript dump has no refusal lines for locked doors or an unsolved
  *     barrier; short system messages are used. It also marks the Lazim/Zamorak/
  *     Icthlarin granite-chisel results and the "after choosing a head" variant as
- *     missing, so those carvings are silent item swaps and the head menu repeats.
+ *     missing. Lazim's carving message comes from capture 105537 and the camel's
+ *     from the transcript; the Zamorak and Icthlarin carvings have no message, and
+ *     the head menu repeats.
  *   - The cache door names pin each limb to its door (11066 right arm, 11068
  *     left leg, 11064 left arm, 11070 right leg); the transcript names the four
  *     cutscenes by compass direction. Lazim's lost-limb conditions only re-grant
@@ -54,7 +56,7 @@
  *     boulder varbits (N/E/S/W, 1598-1601). The cache does not link tunnel ends;
  *     each pairing follows the room and surface coordinates and the ladder tile.
  *   - The temple Lazim stays in the starting room instead of following the
- *     player; the boneguard's five big bones drop is skipped; the magic barrier
+ *     player; the magic barrier
  *     is gated only by its Pass-through handler, not by collision.
  */
 module.exports = function registerEnakhrasLamentQuest(api) {
@@ -67,9 +69,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     ObjectIdentifiers,
     ObjectManager,
     PrayerHandler,
+    Animation,
+    Item,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, startDialogue, loadTranscripts } = require("../QuestRuntime");
 
   const PAGE = "Enakhra's Lament";
 
@@ -266,6 +270,24 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     [4, HEAD_CAMEL],
   ]);
   const ALL_LIMBS = new Set([LEFT_ARM, RIGHT_ARM, LEFT_LEG, RIGHT_LEG]);
+  const LIMB_NAMES = new Map([
+    [LEFT_ARM, "left arm"],
+    [RIGHT_ARM, "right arm"],
+    [LEFT_LEG, "left leg"],
+    [RIGHT_LEG, "right leg"],
+  ]);
+  // Capture 105537 (rev 241): limb removal plays 3102, the carving 1248; both play sound 1553.
+  const LIMB_REMOVE_ANIMATION = 3102;
+  const CARVE_HEAD_ANIMATION = 1248;
+  const CHISEL_STONE_SOUND = 1553;
+  // Lazim's carving line is from capture 105537, the camel's from the Wiki transcript.
+  // Neither source has the Zamorak or Icthlarin message, so those carve without one.
+  const CARVE_MESSAGES = new Map([
+    [1, "You carefully chisel the granite block into the likeness of Lazim the sculptor."],
+    [4, "You carefully chisel the granite block into the likeness of a camel."],
+  ]);
+  const BIG_BONES = ItemIdentifiers.BIG_BONES; // 532
+  const FREED_SPIRIT_BONES = 5; // Wiki: five big bones; capture 105537 drops five single stacks.
   const PIZZA_IDS = new Set([2289, 2293, 2297, 2301]);
   const CAKE_IDS = new Set([1891, 1897]);
   const POTATO_TOPPING_IDS = new Set([6703, 6705, 7054, 7056, 7058, 7060]);
@@ -849,13 +871,16 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       // Head menus: what the player said they would carve vs what they carved.
       if (stepId === "6IDCcx") return giantDwarfComplete(player);
       if (stepId === "KYhF8k" || stepId === "jkM8AT") return headChoice(player) === 1;
-      if (stepId === "pggC4K" || stepId === "_TJLa8") return headChoice(player) !== 1;
+      if (stepId === "pggC4K") return headChoice(player) !== 1;
       if (stepId === "LzHrQ-" || stepId === "GT2oyz") return headChoice(player) === 2;
-      if (stepId === "-HBeT_" || stepId === "WCddst") return headChoice(player) !== 2;
+      if (stepId === "-HBeT_") return headChoice(player) !== 2;
       if (stepId === "-td9Ge" || stepId === "-FLSdZ") return headChoice(player) === 3;
-      if (stepId === "29YIki" || stepId === "TrsTIB") return headChoice(player) !== 3;
+      if (stepId === "29YIki") return headChoice(player) !== 3;
       if (stepId === "FG2oTI" || stepId === "WhFQwT") return headChoice(player) === 4;
-      if (stepId === "uY2sZo" || stepId === "JhuK2G") return headChoice(player) !== 4;
+      if (stepId === "uY2sZo") return headChoice(player) !== 4;
+      // "If the player made something else", nested under what they said: the carved head decides.
+      const madeOther = { _TJLa8: 1, WCddst: 2, TrsTIB: 3, JhuK2G: 4 }[stepId];
+      if (madeOther !== undefined) return headMade(player) !== madeOther;
       const madePick = { Oxb3xp: 1, "9uAFYa": 2, BT5NXM: 3, QU2D8a: 4 }[stepId];
       if (madePick !== undefined) {
         if (headMade(player) !== madePick) return false;
@@ -1074,7 +1099,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   function handleChoice(event) {
     const { player, stepId, option } = event;
     if (event.npcId === LAZIM_NPC_ID) {
-      handleLazimChoice(player, stepId, String(option ?? ""));
+      // A started player line must not be replaced by the option's (emptied) remaining steps.
+      if (handleLazimChoice(player, stepId, String(option ?? "")) === true) event.end = true;
       return;
     }
     if (event.npcId === BONEGUARD2_NPC_ID) {
@@ -1147,14 +1173,20 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     ]);
     const pick = headPicks.get(option);
     if (pick !== undefined) {
-      setAttrNumber(player, ATTR_HEAD_CHOICE, pick);
+      // The carving menu picks what gets carved; only Lazim's question records the head
+      // the player said they would make, which Lazim checks the carving against later.
+      if (!option.startsWith("The head of ")) setAttrNumber(player, ATTR_HEAD_CHOICE, pick);
       if (option.startsWith("The head of ")) {
         // Carving from the granite reminder menu: consume the block and make it.
         if (!has(player, GRANITE_5KG)) return;
+        // Carved before Lazim asked: the carving is the choice, as on main.
+        if (!headChoice(player)) setAttrNumber(player, ATTR_HEAD_CHOICE, pick);
+        const said = headChoice(player);
         take(player, GRANITE_5KG, 1);
         if (give(player, HEAD_ITEM_BY_CHOICE.get(pick), 1)) {
           setAttrNumber(player, ATTR_HEAD_MADE, pick);
           advanceTo(player, STAGE_HEAD_MADE);
+          return carveHeadFeedback(player, pick, said);
         }
       }
       return;
@@ -1176,6 +1208,21 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         player.sendMessage("Lazim mutters a spell over the Camulet.");
       }
     }
+  }
+
+  /** Capture 105537: message, then the player's line, with anim 1248 and sound 1553. */
+  function carveHeadFeedback(player, pick, said) {
+    player.performAnimation(new Animation(CARVE_HEAD_ANIMATION));
+    player.getPacketSender().sendSound(CHISEL_STONE_SOUND, 1, 0);
+    const message = CARVE_MESSAGES.get(pick);
+    if (message) player.sendMessage(message);
+    // Wiki transcript: the matching head gets "There, that looks good."; the camel
+    // branch gives the mismatch line. Other mismatches are not in the transcript.
+    const line = said === pick ? "There, that looks good."
+      : pick === 4 ? "Was it supposed to look like that?" : null;
+    if (!line) return false;
+    startDialogue(api, player, { npcId: LAZIM_NPC_ID }, [{ player: [line] }]);
+    return true;
   }
 
   function itemForBaseChoice(stepId) {
@@ -1220,6 +1267,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (hasBit(player, bit) || has(player, limbId)) return;
     if (!give(player, limbId, 1)) return;
     setBit(player, bit);
+    // Capture 105537: the message and anim 3102 arrive on the menu pick.
+    player.sendMessage(`You carefully remove the statue's ${LIMB_NAMES.get(limbId)}. It's very heavy.`);
+    player.performAnimation(new Animation(LIMB_REMOVE_ANIMATION));
+    player.getPacketSender().sendSound(CHISEL_STONE_SOUND, 1, 0);
     if ((bits(player) & ALL_LIMB_BITS) === ALL_LIMB_BITS) advanceTo(player, STAGE_LIMBS_TAKEN);
   }
 
@@ -1576,6 +1627,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       if (action === "boneguard") {
         removeQuestNpc(player, BONEGUARD_NPC_ID);
         advanceTo(player, STAGE_BONEGUARD1);
+        dropFreedSpiritBones(player);
         startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-casting-crumble-undead-on-the-boneguard");
       } else if (action === "furnace") {
         setBit(player, BIT_SMOKE);
@@ -1823,6 +1875,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     // The surface Lazim is shared; every other temple NPC is owner-scoped.
     if (!npcNear(LAZIM_NPC_ID, LAZIM_SURFACE_TILE)) {
       api.spawnNpc({ id: LAZIM_NPC_ID, x: LAZIM_SURFACE_TILE.x, y: LAZIM_SURFACE_TILE.y, z: 0 });
+    }
+  }
+
+  /** Capture 105537: five single big bones at the boneguard's tile, the player's drop. */
+  function dropFreedSpiritBones(player) {
+    const at = new Location(BONEGUARD1_TILE.x, BONEGUARD1_TILE.y, BONEGUARD1_TILE.z);
+    for (let i = 0; i < FREED_SPIRIT_BONES; i++) {
+      api.getItemOnGroundManager().registerLocation(player, new Item(BIG_BONES, 1), at);
     }
   }
 

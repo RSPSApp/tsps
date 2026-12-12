@@ -57,9 +57,10 @@ test("praying at an altar and drinking from a Rejuvenation pool clear the prayer
 
   // The pools, through the registered handlers.
   const handlers = {};
+  const bleedCures = [];
   Pool.register({
     getTaskManager: () => ({}),
-    emitCustomEvent() {},
+    emitCustomEvent(name, event) { if (name === "combat:clear-bleed") bleedCures.push(event.target); },
     onObjectInteraction: (name, h) => { handlers[name] = h.Drink; },
     onNpcInteraction() {},
     onItemOnObject() {},
@@ -84,8 +85,15 @@ test("praying at an altar and drinking from a Rejuvenation pool clear the prayer
   ]) {
     const player = actor();
     player.setPrayerPointDrain(40);
+    // Wiki (Ornate rejuvenation pool): the ornate pools cure bleed, but not for a player who drinks while already
+    // standing next to the pool; one who stepped there (the walk that reached it) is cured.
     drink(name, player);
     assert.equal(player.getPrayerPointDrain(), cleared ? 0 : 40, name);
+    assert.deepEqual(bleedCures.splice(0), [], `${name}: no bleed cure without a step`);
+    const walker = actor();
+    walker.getMovementQueue().getLastMoveCycle = () => core.World.getProcessCycle() - 1;
+    drink(name, walker);
+    assert.deepEqual(bleedCures.splice(0), /ornate/i.test(name) ? [walker] : [], `${name} bleed cure after a step`);
   }
 
   // The Ancient Prison altar restores Prayer by its own code.

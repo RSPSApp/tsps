@@ -145,6 +145,18 @@ test('every mapped widget survives the bridge protocol shape',()=>{
  assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),noUpdater).widgets,[]);
 });
 
+test('an open text-less modal lists its root component (Dwarf Cannon repair, 409:0)',()=>{
+ const player=scenePlayer();
+ player.getFrameUpdater=()=>({interfaceTextMap:new Map()});
+ player.getInterfaceId=()=>409;
+ assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),player).widgets,[{id:409<<16}]);
+ player.getInterfaceId=()=>-1;
+ assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),player).widgets,[]);
+ const texted=scenePlayer();
+ texted.getInterfaceId=()=>1;
+ assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),texted).widgets,[{id:65536,text:'Hello'}]);
+});
+
 test('targets resolve against the cache, the scene and the containers',()=>{
  const snapshot={localPlayer:{x:10,y:10},inventory:[{id:100}],equipment:[],npcs:[{id:2,x:10,y:11,plane:0}],objects:[{id:9,x:5,y:5,plane:0}],groundItems:[{id:200,x:10,y:10,plane:0}]};
  const known=new Set([2,9,100]);
@@ -161,6 +173,27 @@ test('targets resolve against the cache, the scene and the containers',()=>{
   ['npc','on-tile','known'],['object','on-tile','known'],['object','absent','known'],
   ['item','carried','known'],['item','on-ground','missing'],['item','absent','missing'],['tile','n/a','n/a'],
  ]);
+});
+
+test('an object target is on-tile anywhere on the loc footprint, as the client matches it',()=>{
+ const objects=[
+  {id:1,x:10,y:10,plane:0,type:10,orientation:0},
+  {id:2,x:20,y:20,plane:0,type:10,orientation:1},
+  {id:3,x:30,y:30,plane:0,type:0,orientation:0},
+  {id:4,x:40,y:40,plane:1,type:11,orientation:0},
+  {id:5,x:50,y:50,plane:0,type:10,orientation:3},
+ ];
+ const sizes={1:[3,3],2:[1,2],3:[3,3],4:[2,2],5:[1,2]};
+ const scene=targets=>resolveTargets(targets,{localPlayer:{x:10,y:10,plane:0},objects},()=>true,id=>sizes[id]).map(t=>t.scene);
+ assert.deepEqual(scene([
+  {kind:'object',id:1,x:12,y:12,plane:0},
+  {kind:'object',id:1,x:13,y:12,plane:0},
+  {kind:'object',id:2,x:21,y:20,plane:0},
+  {kind:'object',id:2,x:20,y:21,plane:0},
+  {kind:'object',id:3,x:31,y:30,plane:0},
+  {kind:'object',id:4,x:41,y:41,plane:0},
+  {kind:'object',id:5,x:51,y:50,plane:0},
+ ]),['on-tile','nearby','on-tile','nearby','nearby','nearby','on-tile']);
 });
 
 const {contractFor,contractState}=require('../plugins/quests/questhelper/Contract.QuestHelper');

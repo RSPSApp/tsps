@@ -39,6 +39,9 @@ const HUD_HIDE_DELAY_TICKS = 4;
 /** The overlay lifts this long after the Homing spikes' darkness (captured: 5 ticks). */
 const HOMING_DARK_TICKS = 5;
 
+/** Each player's fight in progress, for the player's process (which runs after NPCs move). */
+const active = new Map();
+
 class Fight {
   constructor(session) {
     this.session = session;
@@ -52,6 +55,7 @@ class Fight {
     this.held = false;
     this.nextAttackTick = Infinity;
     this.lastActionTick = -Infinity;
+    this.jumpedTick = -Infinity;
     this.specialsDone = 0;
     this.specialReadyTick = 0;
     this.switchDamage = 0;
@@ -142,7 +146,7 @@ class Fight {
     this.trackStillness();
     if (muspah.getInteractingMobile?.() !== this.player) muspah.setMobileInteraction(this.player);
     if (this.held || !Common.alive(this.player)) return;
-    // The engine drops a target it can't reach (a spike in the way, the switch's pause); it never gives up.
+    // The engine drops a target it can't reach (the switch's pause); it never gives up.
     if (muspah.getCombat().getTarget() !== this.player) muspah.getCombat().attack(this.player);
     this.turn();
   }
@@ -249,11 +253,17 @@ class Fight {
     if (form !== "shielded") this.showHitpoints();
   }
 
-  /** A jump to a lair tile (its south-west corner), facing the arena's centre. */
+  /**
+   * A jump to a lair tile (its south-west corner), facing the arena's centre. Captured (1762,
+   * 3282): every jump, the teleporting form's twenty included, is a telejump, so it stays in
+   * view; a plain moveTo drops it from view for the tick and it flickers through the special.
+   */
   moveMuspah(tile) {
     const muspah = this.muspah;
     muspah.getMovementQueue().reset();
-    muspah.moveTo(this.session.tile([tile[0], tile[1], 0]));
+    muspah.telejump(this.session.tile([tile[0], tile[1], 0]));
+    // Spikes it covers or leaves by a jump change on their own clock (Spikes.coverUnderBoss).
+    this.jumpedTick = this.tick;
     muspah.setPositionToFace(this.session.tile([...this.data.boss.centre, 0]));
     this.lastTile = muspah.getLocation().clone();
   }
@@ -386,6 +396,7 @@ class Fight {
     }
     Common.overlayFade(this.player, this.data.overlay.clear);
     this.stopped = true;
+    this.forget();
     if (this.session.fight === this) this.session.fight = null;
     const { respawnTicks } = this.data.lair;
     const { kill } = this.data;
@@ -396,12 +407,23 @@ class Fight {
   stop() {
     if (this.stopped) return;
     this.stopped = true;
+    this.forget();
     this.events = [];
     Clouds.clear(this);
     if (this.player.isRegistered?.()) this.hideHud(false);
     if (this.muspah?.isRegistered?.()) Common.api.removeNpc(this.muspah);
     this.muspah = null;
   }
+
+  forget() {
+    if (active.get(this.player) === this) active.delete(this.player);
+  }
+}
+
+/** After NPCs move this tick: a covered spike the Muspah has just left shows again. */
+function afterNpcsMoved({ player }) {
+  const fight = active.get(player);
+  if (fight && !fight.stopped) fight.spikes.uncoverLeft();
 }
 
 /** Starts the session's fight and runs it on its own tick task. */
@@ -409,6 +431,7 @@ function start(session) {
   if (session.fight || session.ended) return;
   const fight = new Fight(session);
   session.fight = fight;
+  active.set(session.player, fight);
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
     constructor() {
@@ -416,6 +439,8 @@ function start(session) {
     }
     execute() {
       if (fight.stopped || session.ended) {
+        // Some ends only mark it stopped (the Strange Creature's defeat): let it go here too.
+        fight.forget();
         this.stop();
         return;
       }
@@ -494,8 +519,12 @@ function attachFight(api) {
   }
   api.onNpcHitModify(onMuspahHit);
   api.onNpcBeforeDeath(beforeDeath);
+  api.onPlayerProcess(afterNpcsMoved);
   api.onCustomEvent("combat:clear-mind", onClearMind);
   api.onCustomEvent("combat:freeze-duration", freezeDuration);
 }
 
-module.exports = { attachFight, start };
+/** The player's fight in progress, as the player's process finds it. */
+const activeFight = (player) => active.get(player) ?? null;
+
+module.exports = { attachFight, start, activeFight };

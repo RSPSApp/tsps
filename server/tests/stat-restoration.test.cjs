@@ -119,6 +119,34 @@ test('Hitpoints above base drop a point a minute, and Rapid Heal restarts that t
   assert.equal(f.level('HITPOINTS'), 106, 'still a point a minute with Rapid Heal on');
 });
 
+test('Hitpoints above base do not drop while "stats:boost-decay" holds boosts (a relic, an area)', (t) => {
+  const f = fixture(t, { HITPOINTS: 115 });
+  const prior = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, payload) => (name === 'stats:boost-decay' ? (payload.allowed = false) : prior(name, payload)));
+  f.run(0, 1000);
+  assert.equal(f.level('HITPOINTS'), 115, 'held');
+});
+
+test("Rogues' Den's hold leaves Hitpoints above base draining in the maze (Wiki)", (t) => {
+  const f = fixture(t, { HITPOINTS: 115 });
+  const Run = require('../plugins/minigames/roguesden/Run.RoguesDen');
+  const handlers = {};
+  const base = { core: PluginManager.getCoreApi(), onCustomEvent: (name, handler) => (handlers[name] = handler) };
+  const own = new Proxy(base, { get: (target, key) => (key in target ? target[key] : () => {}) });
+  Run.attach(own);
+  const Common = require('../plugins/minigames/roguesden/Common.RoguesDen');
+  Common.init(own);
+  t.mock.method(Common, 'scan', () => {});
+  Run.start(f.player);
+  const potion = { player: f.player, allowed: true };
+  handlers['stats:boost-decay'](potion);
+  assert.equal(potion.allowed, false, 'potion boosts are held in the maze');
+  const prior = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, payload) => (name === 'stats:boost-decay' ? handlers[name](payload) : prior(name, payload)));
+  f.run(0, 1000);
+  assert.equal(f.level('HITPOINTS'), 105, 'overheal still drains');
+});
+
 test('a Hitpoints cape heals every 30 seconds and does not stack with Rapid Heal', (t) => {
   const capeOnly = (regen) => Passive._test.hitpointsRegen(regen);
   t.mock.method(require('../plugins/items/skillcapes/Common.SkillCapes'), 'hasPerk', (_, skill) => skill === 'HITPOINTS');
@@ -201,6 +229,44 @@ test('a relog resumes the restore timer from the segment it was saved in', (t) =
     'a full minute is the default and is not saved');
 });
 
+test('the hitpoints orb is told the countdown the restore uses', (t) => {
+  const minute = fixture(t, { HITPOINTS: 50 });
+  minute.player.setSession({});
+  minute.run(0, 0);
+  assert.deepEqual(minute.scripts.filter((args) => args[0] === 4716), [[4716, 100, 0]]);
+  minute.scripts.length = 0;
+  minute.run(1, 99);
+  assert.deepEqual(minute.scripts.filter((args) => args[0] === 4716), [], 'the ring is not resent every tick');
+  minute.run(100, 100);
+  assert.deepEqual(minute.scripts.filter((args) => args[0] === 4716), [[4716, 100, 100]], 'the next period starts on the heal');
+
+  const fast = fixture(t, { HITPOINTS: 50 });
+  fast.player.setSession({});
+  fast.player.setPrayerActive(PrayerHandler.RAPID_HEAL, true);
+  fast.run(0, 0);
+  assert.deepEqual(fast.scripts.filter((args) => args[0] === 4716), [[4716, 50, 0]]);
+
+  const over = fixture(t, { HITPOINTS: 115 });
+  over.player.setSession({});
+  over.player.setPrayerActive(PrayerHandler.RAPID_HEAL, true);
+  over.run(0, 0);
+  assert.deepEqual(over.scripts.filter((args) => args[0] === 4716), [[4716, 100, 0]], 'overheal still takes a minute');
+
+  let cape = false;
+  const switched = fixture(t, { HITPOINTS: 50 }, (regen) => { if (cape) regen.fast = true; });
+  switched.player.setSession({});
+  switched.run(0, 0);
+  cape = true;
+  switched.player.onEquipmentChanged();
+  switched.run(20, 20);
+  assert.deepEqual(switched.scripts.filter((args) => args[0] === 4716), [[4716, 100, 0], [4716, 50, 0]],
+    'a cape put on keeps the same start and shortens the period');
+
+  const quiet = fixture(t, { HITPOINTS: 50 });
+  quiet.run(0, 0);
+  assert.equal(quiet.scripts.some((args) => args[0] === 4716), false, 'no client, no ring');
+});
+
 test("Rapid Restore's own overlay timer starts, restarts on its restore and stops", (t) => {
   const f = fixture(t);
   f.run(0, 0);
@@ -210,4 +276,24 @@ test("Rapid Restore's own overlay timer starts, restarts on its restore and stop
   f.run(102, 102);
   assert.deepEqual(f.scripts.filter((args) => args[1] === 1), [[4517, 1, 100, 100], [4517, 1, 100, 100], [4517, 1, 0, 0]],
     'switched on at 1, its restore at 101, switched off at 102');
+});
+
+
+test('switching Rejuvenation resets the countdown and discards cached triple healing', (t) => {
+  const f = fixture(t, { HITPOINTS: 50 }, regen => {
+    if (PrayerHandler.isActivated(regen.player, PrayerHandler.REJUVENATION)) regen.amount *= 3;
+  });
+  f.player.setPrayerActive(PrayerHandler.REJUVENATION, true);
+  f.run(0, 50); // The cached answer is now three.
+  f.player.setPrayerActive(PrayerHandler.REJUVENATION, false);
+  f.run(51, 150);
+  assert.equal(f.level('HITPOINTS'), 50, 'turning it off restarts a full countdown');
+  f.run(151, 151);
+  assert.equal(f.level('HITPOINTS'), 51, 'cached triple heal is discarded');
+  f.run(152, 201);
+  f.player.setPrayerActive(PrayerHandler.REJUVENATION, true);
+  f.run(202, 301);
+  assert.equal(f.level('HITPOINTS'), 51, 'switching on after the old cache tick also restarts it');
+  f.run(302, 302);
+  assert.equal(f.level('HITPOINTS'), 54, 'the new countdown uses Rejuvenation');
 });

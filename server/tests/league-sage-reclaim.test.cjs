@@ -116,9 +116,9 @@ test("the other choice plays the Sage's own transcript", (t) => {
   assert.match(String(p.getDialogueManager().getCurrent()?.getText?.() ?? ""), /Can you hear me up there/);
 });
 
-test("off league 5 the Sage is not touched: no menu, no hand-out", (t) => {
-  const { p } = leaguer(t, 4);
-  assert.equal(Common.leagueOf(p), 4);
+test("off leagues 4 and 5 the Sage is not touched: no menu, no hand-out", (t) => {
+  const { p } = leaguer(t, 6);
+  assert.equal(Common.leagueOf(p), 6);
   const npc = new core.NPC(SAGE, new core.Location(3223, 3214, 0));
   const event = { player: p, npc, npcId: SAGE, action: "Talk-to", clickType: 1, handled: false };
   PM.emitNpcInteraction(event);
@@ -127,14 +127,97 @@ test("off league 5 the Sage is not touched: no menu, no hand-out", (t) => {
   assert.match(String(current?.getText?.() ?? ""), /Can you hear me up there/);
 });
 
-test("the Sage spawns only on a world running league 5, at the Wiki's tile", () => {
+test("the Sage spawns only on a world running league 4 or 5, at the Wiki's tile", () => {
   const spawned = [];
   const real = { spawnNpc: Common.api.spawnNpc, getPluginConfig: Common.api.getPluginConfig };
   try {
     Common.api.spawnNpc = (npc) => spawned.push(npc);
-    for (const world of [0, 4, 6]) { Common.api.getPluginConfig = () => world; SageRelics.spawn(); }
+    for (const world of [0, 3, 6]) { Common.api.getPluginConfig = () => world; SageRelics.spawn(); }
     assert.deepEqual(spawned, []);
     Common.api.getPluginConfig = () => 5; SageRelics.spawn();
     assert.deepEqual(spawned, [{ id: 14144, x: 3223, y: 3214, z: 0, wanderRadius: 0 }]);
+    Common.api.getPluginConfig = () => 4; SageRelics.spawn();
+    assert.deepEqual(spawned[1], { id: 14144, x: 3223, y: 3214, z: 0, wanderRadius: 0 });
   } finally { Object.assign(Common.api, real); }
+});
+
+const L4 = data.leagues["4"];
+const CRYSTAL = 50006;
+const unlockL4 = (p, key) => {
+  L4.tiers.forEach((tier, ti) => tier.relics.forEach((relic, si) => {
+    if (relic.key === key) assert.equal(Unlock.unlock(p, ti, si + 1, { bankOpen: true }), true, `unlock ${key}`);
+  }));
+};
+
+test("Trailblazer Reloaded: the tier 3 relic hands out the crystal of memories whichever is chosen; the Sage gives it back with a Dramen staff", (t) => {
+  const { p } = leaguer(t, 4);
+  unlockL4(p, "fire-sale");
+  assert.equal(count(p, CRYSTAL), 1, "the pick delivered the crystal");
+  p.getInventory().delete(CRYSTAL, 1);
+  assert.equal(talk(p).handled, true);
+  choose(p, 1);
+  assert.equal(count(p, CRYSTAL), 1, "handed back");
+  assert.equal(count(p, 772), 1, "and the Dramen staff");
+  talk(p); choose(p, 1);
+  assert.deepEqual([count(p, CRYSTAL), count(p, 772)], [1, 1], "nothing twice");
+});
+
+test("Trailblazer Reloaded: the Sage gives a lost Infernal Gathering tool back, once", (t) => {
+  const { p } = leaguer(t, 4);
+  unlockL4(p, "infernal-gathering");
+  const tools = [50003, 50004, 50005];
+  assert.deepEqual(tools.map((id) => count(p, id)), [1, 1, 1], "the pick delivered the tools");
+  p.getInventory().delete(50004, 1);
+  assert.equal(talk(p).handled, true);
+  choose(p, 1);
+  assert.deepEqual(tools.map((id) => count(p, id)), [1, 1, 1], "the lost pickaxe is back");
+  talk(p); choose(p, 1);
+  assert.deepEqual(tools.map((id) => count(p, id)), [1, 1, 1], "nothing twice");
+});
+
+test("Trailblazer Reloaded: the Sage gives no crystal before the tier 3 relic (the Dramen staff only)", (t) => {
+  const { p } = leaguer(t, 4);
+  talk(p); choose(p, 1);
+  assert.equal(count(p, CRYSTAL), 0);
+  assert.equal(count(p, 772), 1);
+});
+
+test("the crystal of memories: the last teleport's origin, not from an instance, a cooldown by total level", (t) => {
+  const { p, messages } = leaguer(t, 4);
+  const Crystal = require("../plugins/modes/leaguerelics/CrystalOfMemories.LeagueRelics");
+  assert.deepEqual([0, 299, 300, 1500, 1799, 1800].map((level) => Crystal.cooldownMs(level) / 60000), [6, 6, 5, 1, 1, 0]);
+  const rub = () => PM.emitItemAction({ player: p, item: new core.Item(CRYSTAL, 1), itemId: CRYSTAL, slot: 0, clickType: 1, option: "Teleport-back", action: "Teleport-back", handled: false });
+  rub();
+  assert.match(messages.at(-1), /no memory of a teleport/);
+  PM.emitCustomEvent("teleport:landed", { player: p, from: new core.Location(3100, 3200, 0), fromInstance: true, to: new core.Location(3200, 3200, 0) });
+  assert.equal(p.getAttribute("league:memories") ?? null, null, "an instance is not remembered");
+  PM.emitCustomEvent("teleport:landed", { player: p, from: new core.Location(3100, 3200, 0), fromInstance: false, to: new core.Location(3200, 3200, 0) });
+  assert.deepEqual(p.getAttribute("league:memories"), { x: 3100, y: 3200, z: 0 });
+  p.setAttribute("league:memories-ready", Date.now() + 90_000);
+  rub();
+  assert.match(messages.at(-1), /2 minutes left/);
+  // Entrana (the monks' check), like Shattered's crystal: never remembered.
+  p.setAttribute("league:memories", null);
+  PM.emitCustomEvent("teleport:landed", { player: p, from: new core.Location(2834, 3335, 0), fromInstance: false, to: new core.Location(3200, 3200, 0) });
+  assert.equal(p.getAttribute("league:memories") ?? null, null, "Entrana is not remembered");
+});
+
+test("Trailblazer League 2020: Last Recall hands out the crystal at a bank, and its Teleport-back returns with no cooldown, not from Entrana", (t) => {
+  const { p, messages } = leaguer(t, 2);
+  const tiers = data.leagues["2"].tiers;
+  const tier = tiers.findIndex((each) => each.relics.some((relic) => relic.key === "last-recall"));
+  const slot = tiers[tier].relics.findIndex((relic) => relic.key === "last-recall") + 1;
+  assert.equal(Unlock.unlock(p, tier, slot, { bankOpen: true }), true);
+  assert.equal(count(p, CRYSTAL), 1, "the pick delivered the crystal");
+  p.setAttribute("league:areas", Object.keys(require("../plugins/modes/data/league-areas.json").areas).map(Number)); // every area open
+  const land = (x, y) => PM.emitCustomEvent("teleport:landed", { player: p, from: new core.Location(x, y, 0), fromInstance: false, to: new core.Location(3200, 3200, 0) });
+  land(3213, 3428);
+  assert.deepEqual(p.getAttribute("league:memories"), { x: 3213, y: 3428, z: 0 });
+  land(2834, 3335); // Entrana: refused for 2020 too (Wiki: Last Recall (Trailblazer))
+  assert.deepEqual(p.getAttribute("league:memories"), { x: 3213, y: 3428, z: 0 }, "Entrana is not remembered");
+  const rub = () => PM.emitItemAction({ player: p, item: new core.Item(CRYSTAL, 1), itemId: CRYSTAL, slot: 0, clickType: 1, option: "Teleport-back", action: "Teleport-back", handled: false });
+  rub();
+  for (let i = 0; i < 12; i++) core.World.process();
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3213, 3428], `a real Teleport-back put the player on the remembered tile: ${JSON.stringify(messages.slice(-3))}`);
+  assert.ok((p.getAttribute("league:memories-ready") ?? 0) <= Date.now(), "and set no cooldown");
 });

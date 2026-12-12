@@ -15,12 +15,15 @@
  * shows it, so its menu, animation, "You make ..." line and thread use are ours, as leather's.
  */
 const Shared = require("./Shared.Crafting");
+const SkillActions = require("../SkillActions");
 // A combine takes its pieces by id and gives a fresh product: only plain copies count, so a preset piece (PvP
 // presets) can't come out as a plain, tradeable one.
 const { plainAmount, takePlain, PRESET_TEXT } = require("../../items/PoweredStaff");
 
 const THREAD_USES_ATTRIBUTE = "crafting:thread-uses";
 const CRAFTS_PER_THREAD = 5;
+const NEEDLE_DELAY_TICKS = 4;
+const KEBBIT_CLAWS_DELAY_TICKS = 3;
 const LEATHER_MENU_TITLE = "How many do you wish to make?";
 // skillmulti_setup's first argument for leather menus, as captured.
 const LEATHER_MENU_MODE = 0;
@@ -110,6 +113,12 @@ function useThread(player, needleId) {
   Shared.spam(player, "You use up one of your reels of thread.");
 }
 
+/** `crafting:use-thread` { player, needleId? }: a sewing step another plugin owns uses the reel the same way. */
+function useThreadRequest(request) {
+  if (!request?.player) return;
+  useThread(request.player, request.needleId ?? Shared.getCore().ItemIds.NEEDLE);
+}
+
 function craftLeatherItem(player, recipe, needleId) {
   if (!hasLeatherMaterials(player, recipe, needleId)) return false;
   const inventory = player.getInventory();
@@ -123,18 +132,13 @@ function craftLeatherItem(player, recipe, needleId) {
   return true;
 }
 
-/** The captured message box for an item above the player's level. */
-function tooLowStatement(player, level, made) {
-  const { DialogueChainBuilder, StatementDialogue } = Shared.getCore();
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new StatementDialogue(0, `You need a Crafting level of ${level} to make ${made}.`)));
-}
-
 function startLeatherCrafting(player, recipe, amount, needleId) {
   if (Shared.craftingLevel(player) < recipe.level) {
-    tooLowStatement(player, recipe.level, recipe.made);
+    Shared.tooLowStatement(player, recipe.level, recipe.made);
     return;
   }
+  // Wiki Tick_manipulation: a needle on leather with thread delays the skilling timer by 4 ticks (Make-X cleared).
+  SkillActions.delaySkilling(Shared.getApi(), player, NEEDLE_DELAY_TICKS);
   // Items on ticks 2, 5, 8 ... after the choice; the animation restarts with each one.
   Shared.startMaking(player, {
     amount, startTick: 0, firstTick: 2, interval: 3, animation: data().animation, resetAnimation: true, kind: "leather",
@@ -260,7 +264,7 @@ function handleNeedleOnFur(event) {
     return;
   }
   if (Shared.craftingLevel(player) < recipe.level) {
-    tooLowStatement(player, recipe.level, Shared.withArticle(made));
+    Shared.tooLowStatement(player, recipe.level, Shared.withArticle(made));
     return;
   }
   if (inventory.getAmount(furId) < recipe.amount) {
@@ -365,9 +369,11 @@ function maxCombines(player, recipe) {
 function startCombining(player, recipe, amount) {
   const name = Shared.itemName(recipe.itemId).toLowerCase();
   if (Shared.craftingLevel(player) < recipe.level) {
-    tooLowStatement(player, recipe.level, `a ${name}`);
+    Shared.tooLowStatement(player, recipe.level, `a ${name}`);
     return;
   }
+  // Wiki Tick_manipulation: kebbit claws on vambraces delay the skilling timer by 3 ticks.
+  if (recipe.pair.includes(Shared.getCore().ItemIdentifiers.KEBBIT_CLAWS)) SkillActions.delaySkilling(Shared.getApi(), player, KEBBIT_CLAWS_DELAY_TICKS);
   Shared.startMaking(player, {
     amount, startTick: 0, firstTick: recipe.ticks - 1, interval: recipe.ticks,
     animation: recipe.animation, resetAnimation: true, kind: "leather",
@@ -409,5 +415,6 @@ module.exports = function attach(api) {
   api.onItemOnItem(handleNeedleOnLeather, { noted: false });
   api.onItemOnItem(handleNeedleOnFur, { noted: false });
   api.onCustomEvent("crafting:sew-pouch", answerSewPouch);
+  api.onCustomEvent("crafting:use-thread", useThreadRequest);
   api.onItemOnItem(handleCombine, { noted: false });
 };

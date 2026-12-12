@@ -8,6 +8,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const C = require('../plugins/skills/hunter/Context.Hunter');
+const SkillingTimer = require('../plugins/skills/SkillingTimer');
 const { H } = C;
 const Traps = require('../plugins/skills/hunter/Traps.Hunter');
 const Runtime = require('../plugins/skills/hunter/Runtime.Hunter');
@@ -51,7 +52,7 @@ function actor(t, level = 99) {
   return { p, messages, spam, sounds };
 }
 
-function tick() { H.tick++; C.processActions(); }
+function tick() { H.tick++; SkillingTimer.step('hunter'); C.processActions(); }
 
 /** Lays a trap from the inventory where the player stands, then steps off it; returns the trap and the tick it stood. */
 function layTrap(p, kind, item) {

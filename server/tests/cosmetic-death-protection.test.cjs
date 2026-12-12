@@ -45,7 +45,10 @@ function container(items) {
 function fakePlayer({ items, waived = false, skulled = false, location = EDGEVILLE, sender = {} }) {
   const inventory = container(items);
   const equipment = container([]);
+  const attributes = new Map();
   return {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
     getEquipment: () => equipment,
     getSkullTimer: () => (skulled ? 100 : 0),

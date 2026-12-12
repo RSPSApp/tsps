@@ -69,7 +69,7 @@ Object.assign(renderer, {
         mapSquares: new Map(), cleanUp: () => geometryReloads++,
         setStreamingPolicy: noop,
         visibleMaps: [], worldEntityMapIds: new Set(), update: noop, getGridTileBounds: () => undefined,
-        isSquareReadyAt: () => squareReady,
+        isSquareDrawnAt: () => squareReady,
         getMap: () => undefined, getMapForWorldTile: () => undefined,
     },
     stats: { frameCount: 1 },
@@ -94,6 +94,7 @@ Object.assign(renderer, {
     applyReadyMaps: noop,
     updateSkyColor: noop,
     writeSceneUniforms: noop,
+    scenePipelinesReady: true,
 });
 
 const fills: number[][] = [];
@@ -122,6 +123,11 @@ function render() {
     if (loggedIn) presentation.updateHudFx(1000, 16, renderer.canvas.width, renderer.canvas.height);
 }
 
+// The world waits for its pipelines' background compile; the frame still draws the interface.
+renderer.scenePipelinesReady = false;
+render();
+assert.deepEqual(scissors, [], "No world pass while the scene pipelines compile");
+renderer.scenePipelinesReady = true;
 render();
 assert.deepEqual(scissors, [[354, 4, 512, 334]], "World geometry stays inside the fixed viewport");
 assert.equal(renderer.osrsClient.camera.viewportWidth, 512);
@@ -153,13 +159,15 @@ const fullResolutionSelectExtension = renderer.world.selectExtension;
 let hdFrameSize: number[] | undefined;
 let hdSkyDraws = 0;
 let hdActive = false;
+let hdWorldDrawn: boolean | undefined;
 renderer.world.extension = {
     isActive: () => hdActive,
     shaders: {},
     sceneColorFormat: "rgba16float",
     drawBackground: () => { hdSkyDraws++; },
-    afterScene: (_host: unknown, _encoder: unknown, frame: { colorTexture: GPUTexture; depthTexture: GPUTexture }) => {
+    afterScene: (_host: unknown, _encoder: unknown, frame: { colorTexture: GPUTexture; depthTexture: GPUTexture; worldDrawn: boolean }) => {
         hdFrameSize = [frame.colorTexture.width, frame.colorTexture.height, frame.depthTexture.width, frame.depthTexture.height];
+        hdWorldDrawn = frame.worldDrawn;
     },
 };
 renderer.world.selectExtension = (active: boolean) => { renderer.world.extensionActive = active; };
@@ -169,6 +177,17 @@ assert.equal(renderer.sceneColorTexture, undefined, "Resizing with HD disabled d
 hdActive = true;
 render();
 assert.deepEqual(hdFrameSize, [733, 382, 733, 382], "WebGPU HD renders color and depth at the selected scale");
+assert.equal(hdWorldDrawn, true);
+// While the scene pipelines compile the extension still composites the frame, and is told that
+// the world is not in it.
+const skyDrawsSoFar = hdSkyDraws;
+renderer.scenePipelinesReady = false;
+render();
+assert.equal(hdWorldDrawn, false, "the extension must not draw onto a world that was not drawn");
+renderer.scenePipelinesReady = true;
+render();
+assert.equal(hdWorldDrawn, true);
+hdSkyDraws = skyDrawsSoFar;
 assert.deepEqual(scissors, [[177, 2, 256, 168]], "World clipping follows the scaled render target");
 assert.equal(renderer.osrsClient.camera.viewportWidth, 512, "Input and UI retain the native viewport");
 assert.equal(canvasTexture.width, 1466);
@@ -454,6 +473,13 @@ renderer.stats.frameCount = 17;
 copies.length = 0;
 render();
 assert.deepEqual(copies, [], "but not every frame");
+// A frame without the world (its pipelines still compile) is not a world to hold.
+renderer.scenePipelinesReady = false;
+renderer.stats.frameCount = 32;
+render();
+assert.deepEqual(copies, [], "the empty frame is not copied out as the last world drawn");
+renderer.scenePipelinesReady = true;
+renderer.stats.frameCount = 17;
 copies.length = 0;
 scissors.length = 0;
 squareReady = false;

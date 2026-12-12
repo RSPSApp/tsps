@@ -168,6 +168,8 @@ export interface PluginObjectRouteEvent {
   clickType: number;
   sourceLocation: { x: number; y: number; z: number };
   destination: { x: number; y: number; z: number } | null;
+  /** The inventory item used on the loc, when the walk is for an item use. */
+  itemId?: number;
   /** Additional blocked approach sides, in the object's unrotated local frame. */
   blockAccessFlags?: number;
   /**
@@ -297,6 +299,11 @@ export interface PluginNpcDeathEvent {
 export interface PluginNpcBeforeDeathEvent {
   npc: any;
   preventDeath: boolean;
+  /**
+   * Set by a plugin that plays the death itself from here: the death task then animates on its first run, the
+   * tick after, even if the NPC was walking (NPCDeathTask otherwise waits for it to stand still).
+   */
+  animateAtOnce?: boolean;
 }
 
 /**
@@ -909,6 +916,8 @@ export interface PluginItemActionEvent {
   slot: number;
   clickType: number;
   option?: string;
+  /** A consumable action selected inside an open bank or deposit box. */
+  preserveInterface?: boolean;
   /** The submenu entry's index, 1-based (the wire index plus one). */
   subOpId?: number;
   /** The submenu entry's cache label ("Xeric's Glade" under Rub), set by emitItemAction. */
@@ -1642,6 +1651,8 @@ export interface PluginApi {
  * Typed as `any` on purpose: this is a deliberately thin, evolving surface.
  */
 export interface PluginCoreApi {
+  Player: typeof import("../game/entity/impl/player/Player").Player;
+  PlayerSession: typeof import("../net/PlayerSession").PlayerSession;
   CrossFloor: typeof import("../game/CrossFloor").CrossFloor;
   WorldConfigCatalog: typeof import("./WorldConfigCatalog").WorldConfigCatalog;
   WorldConfigStore: typeof import("../game/definition/WorldConfigStore").WorldConfigStore;
@@ -1705,12 +1716,15 @@ export interface PluginCoreApi {
   Inventory: any;
   PlayerStatus: any;
   Task: any;
+  /** `TaskType.WALK_TO` tasks tick after movement (TaskManager.processWalkTo). */
+  TaskType: any;
   CountdownTask: any;
   ForceMovement: any;
   ForceMovementTask: any;
   TimedObjectReplacementTask: any;
   TaskManager: any;
   NPCRespawnTask: any;
+  NPCDeathTask: any;
   ItemIdentifiers: any;
   ItemIds: any;
   NpcIdentifiers: any;
@@ -1824,6 +1838,7 @@ export interface PluginCoreApi {
   EndDialogue: any;
   CreationMenu: any;
   PlayerRights: any;
+  PlayerRanks: any;
   Server: any;
   PluginManager: any;
   CustomInterfaceRegistry: any;

@@ -69,6 +69,8 @@ type CombatAnimation = {
     huntRange?: number;
     /** Tiles its ranged or magic attack reaches; the combat method's 6 or 10 when absent. */
     attackRange?: number;
+    /** Entity-collision flags it holds: "none" or "all"; the NPC flag alone when absent. */
+    blockWalk?: string;
     /** Manager-authored combat values, applied only to cloned custom NPC IDs. */
     maxHit?: number;
     attackType?: string;
@@ -573,6 +575,9 @@ export class NpcDefinitionLoader extends DefinitionLoader {
 
             const huntRange = animationFile.npcs?.[key]?.huntRange;
             if (Number.isInteger(huntRange) && huntRange >= 1) definition.setHuntRange(huntRange);
+
+            const blockWalk = animationFile.npcs?.[key]?.blockWalk;
+            if (blockWalk === "none" || blockWalk === "all") definition.setBlockWalk(blockWalk);
 
             const attackRange = animationFile.npcs?.[key]?.attackRange;
             if (Number.isInteger(attackRange) && attackRange >= 1) definition.setAttackRange(attackRange);

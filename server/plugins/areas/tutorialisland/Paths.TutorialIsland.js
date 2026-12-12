@@ -131,7 +131,7 @@ function ladder(player, event) {
       break;
     case Objects.LADDER_89: // combat area ladder up to the bank
       if (current < STEP.COMBAT_LADDER) T.showBoxes(player, [{ npc: T.IDS.COMBAT_INSTRUCTOR[0], text: NOT_READY_FOR_COMBAT }]);
-      else climb(player, CLIMB_UP_ANIMATION, new Location(3111, 3127, 0), () => T.advance(player, STEP.OPEN_BANK));
+      else climb(player, CLIMB_UP_ANIMATION, new Location(3111, 3125, 0), () => T.advance(player, STEP.OPEN_BANK));
       break;
     case Objects.LADDER_90: // surface ladder down to the combat area
       climb(player, CLIMB_DOWN_ANIMATION, new Location(3111, 9527, 0));

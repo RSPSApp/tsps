@@ -160,7 +160,7 @@ import { profiler } from "../PerformanceProfiler";
 import { PlayerChatheadFactory } from "../PlayerChatheadFactory";
 import { MAX_HD_DRAW_DISTANCE, resolveTerrainCutoff } from "../RenderDistancePolicy";
 import { WebGLMapSquare } from "../WebGLMapSquare";
-import { sceneryRangeVisible } from "../SceneryVisibility";
+import { sceneryBatchVisibility, sceneryRangeVisible } from "../SceneryVisibility";
 import { hdTerrainGapsActive } from "../../game/plugins/hd/HdSceneArea";
 import { environmentViewPlane } from "./environment";
 import { WorldEntityAnimator } from "../WorldEntityAnimator";
@@ -340,7 +340,15 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
         const hdBlendReady = (slot: number) => host.osrsClient.clientPlugins.hdAuthoredAlphaReady(host, slot);
         let hdActive: boolean | undefined;
         const hdEnabled = () => hdActive ??= host.osrsClient.clientPlugins.hdEnabled();
-
+        const view = host.osrsClient.camera?.frustum;
+        const light = host.hdShadowFrustum;
+        const batchVisibility = map && !moving
+            ? sceneryBatchVisibility(drawRanges, baseX, baseZ, point!.x, point!.y, distance, lodDistance, lod, view, light) : 0;
+        if (batchVisibility < 0) {
+            host.frameRoofFilteredRangeCount += totalRanges;
+            return;
+        }
+        const contained = batchVisibility === 1;
         for (let i = 0; i < totalRanges; i++) {
             // An empty range (an animated loc on an empty frame) is still a draw call where
             // multi-draw is emulated (ANGLE on D3D11).
@@ -353,7 +361,7 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
             // accidentally dropping geometry.
             const plane = cullPlanes && i < drawRangePlanes!.length ? drawRangePlanes![i] : 0;
             if (roofRangeVisible(drawRanges[i], plane, cullLimit, roofMask) && (!map || moving || sceneryRangeVisible(drawRanges[i], baseX, baseZ,
-                point!.x, point!.y, distance, lodDistance, lod, host.osrsClient.camera.frustum, host.hdShadowFrustum))) {
+                point!.x, point!.y, distance, lodDistance, lod, view, light, contained))) {
                 filtered.push(i);
             }
         }
@@ -463,7 +471,7 @@ export function resolveEffectiveRenderDistanceTiles(host: WebGLOsrsRendererHost,
         }
 
         const gpu = host.osrsClient.clientPlugins.gpuSettings();
-        const hd = host.osrsClient.clientPlugins.hdSettings();
+        const hd = host.osrsClient.clientPlugins.hdSettings?.();
         const base = clamp((hd?.drawDistance ?? gpu?.drawDistance ?? host.osrsClient.renderDistance) | 0,
             25, host.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
         if ((host.effectiveRenderDistanceFrame | 0) === (frameId | 0)) {

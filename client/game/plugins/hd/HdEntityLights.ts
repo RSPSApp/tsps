@@ -19,7 +19,8 @@ interface EntityLight extends HdObjectLightDefinition {
 }
 
 export type HdLightOptions = Readonly<Pick<HdOptions,
-    "objectLights" | "npcLights" | "petLights" | "thrallLights" | "spotanimLights" | "projectileLights">>;
+    "objectLights" | "npcLights" | "petLights" | "thrallLights" | "spotanimLights" | "projectileLights"> &
+    Partial<Pick<HdOptions, "objectLightStrength" | "objectLightRange">>>;
 
 const registry = data as unknown as {
     lights: readonly EntityLight[];
@@ -43,7 +44,7 @@ export interface HdEntityLightHost {
 }
 
 export interface HdLightCandidate {
-    x: number; y: number; z: number; light: HdObjectLightDefinition; seed: number; distance: number; fade?: number;
+    x: number; y: number; z: number; light: HdObjectLightDefinition; seed: number; distance: number; fade?: number; object?: true;
 }
 
 interface LightOrigin {

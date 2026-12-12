@@ -11,11 +11,12 @@ before(async () => require('../dist/game/cache/CachePipeline').CachePipeline.ini
 let index = 300;
 
 function setup(module) {
-  const custom = new Map(), named = new Map(), objects = [], items = [], itemActions = [], logout = [], routes = [], variants = [], conditions = [], tasks = [], spawned = [], removed = [], worldNpcs = [];
+  const custom = new Map(), named = new Map(), objects = [], items = [], itemActions = [], logout = [], routes = [], variants = [], conditions = [], tasks = [], spawned = [], removed = [], worldNpcs = [], grounds = [];
   const core = { ...actualCore,
     CountdownTask: class { constructor(key, ticks, run) { Object.assign(this, { key, ticks, run }); } },
     TaskManager: { submit(task) { tasks.push(task); } }, World: { getNpcs: () => worldNpcs },
     ObjectManager: { deregister() {}, register() {} },
+    ItemOnGroundManager: { registerLocation(owner, item, at, area, options) { grounds.push({ id: item.getId(), x: at.getX(), y: at.getY(), z: at.getZ(), ...options }); } },
   };
   const api = new Proxy({ core, persistAttribute() {},
     onCustomEvent(name, fn) { const handlers = custom.get(name) ?? []; handlers.push(fn); custom.set(name, handlers); },
@@ -58,7 +59,7 @@ function setup(module) {
   const action = (npcId, stepId) => { const e = { player, npcId, stepId }; api.emitCustomEvent('npc-dialogue:action', e); return e; };
   const line = (npcId, text, speaker) => { const e = { player, npcId, text, step: { speaker } }; api.emitCustomEvent('npc-dialogue:line', e); return e; };
   function runAt(ticks) { const matched = tasks.filter(task => task.ticks === ticks); for (const task of matched) tasks.splice(tasks.indexOf(task), 1); for (const task of matched) task.run(); }
-  return { api, core, quest, player, attrs, inventory, equipment, varbits, configs, xp, messages, animations, graphics, packets, spawned, removed, tasks, named, objects, items, itemActions, worldNpcs, routes,
+  return { api, core, quest, player, attrs, inventory, equipment, varbits, configs, xp, messages, animations, graphics, packets, grounds, spawned, removed, tasks, named, objects, items, itemActions, worldNpcs, routes,
     emit, action, line, runAt, current: () => current, variant: npcId => variants[0]({ player, npcId }),
     condition: (npcId, text) => conditions[0]({ player, npcId, text }), setMining(value) { mining = value; }, setCombat(value) { combat = value; }, setFull(value) { full = value; },
     logout() { for (const fn of logout) fn({ player }); },
@@ -135,6 +136,64 @@ test('Doric starts with the request line and completes only after the native cop
   h.action(N.DORIC, 'M4gVPX'); assert.equal(h.inventory.get(I.CLAY), 1); assert.equal(h.inventory.get(I.COINS), 180);
 });
 
+test('Doric starts on a full pack and drops the pickaxe owner-only for 200 ticks (rsprox 105413 tick 631)', () => {
+  const h = setup('DoricsQuest'); h.setFull(true); h.player.moveTo(new h.core.Location(2950, 3450, 0));
+  h.line(N.DORIC, 'Clay is what I use more than anything, to make casts.').before();
+  assert.equal(h.quest.getStage(h.player), 10);
+  assert.equal(h.inventory.get(I.BRONZE_PICKAXE), undefined);
+  assert.deepEqual(h.grounds, [{ id: I.BRONZE_PICKAXE, x: 2950, y: 3450, z: 0, goesGlobal: false, despawnDelay: 200 }]);
+});
+
+test('Doric journal: missing items say how many are needed, carried ones are struck, completion is live text', () => {
+  const h = setup('DoricsQuest'); h.quest.setStage(h.player, 10);
+  const journal = () => h.quest.buildJournal(h.player, h.quest, {});
+  // Local 1001441 tick 669: nothing carried.
+  assert.deepEqual(journal().slice(3), [
+    '<col=800000>6 Clay<col=000080> - I need 6 more.',
+    '<col=800000>4 Copper Ore<col=000080> - I need 4 more.',
+    '<col=800000>2 Iron Ore<col=000080> - I need 2 more.',
+  ]);
+  // Local 1001441 tick 817: clay and copper carried, no iron.
+  h.inventory.set(I.CLAY, 6); h.inventory.set(I.COPPER_ORE, 4);
+  assert.deepEqual(journal(), [
+    '<str>I have spoken to <col=800000>Doric.', '',
+    '<col=000080>I need to collect some items and bring them to <col=800000>Doric.',
+    '<str>6 Clay.', '<str>4 Copper Ore.', '<col=800000>2 Iron Ore<col=000080> - I need 2 more.',
+  ]);
+  h.quest.setStage(h.player, 100);
+  // rsprox 105413 tick 969.
+  assert.deepEqual(journal(), [
+    '<str>I have spoken to <col=800000>Doric.', '', '<str>I have collected some Clay, Copper Ore, and Iron Ore.', '',
+    '<str>Doric rewarded me for all my hard work.', "<str>I can now use Doric's Anvils whenever I want.", '<col=ff0000>QUEST COMPLETE!',
+  ]);
+});
+
+test('Doric scroll is the live one (rsprox 105413 tick 959)', () => {
+  const h = setup('DoricsQuest');
+  assert.equal(h.quest.scrollItemId, I.STEEL_PICKAXE);
+  assert.deepEqual(h.quest.scrollItemPosition, [78, 128]);
+  assert.deepEqual(runtime.rewardLines(h.quest), ['You are awarded:', '1 Quest Point', '1,300 Mining XP', '180 Coins', "Use of Doric's Anvils"]);
+});
+
+test("Smith on Doric's anvil opens the refusal before the quest and his in-progress chat after the start", () => {
+  const h = setup('DoricsQuest');
+  const manager = new DialogueManager(h.player);
+  h.player.getDialogueManager = () => manager;
+  const smith = () => {
+    manager.reset?.();
+    const event = { player: h.player, object: { getId: () => 2031 }, denied: false };
+    h.api.emitCustomEvent('smithing:anvil-access', event);
+    assert.equal(event.denied, true);
+    return manager.getCurrent().getText();
+  };
+  assert.match(smith(), /^Hey, who said you could use that\?/);
+  h.quest.setStage(h.player, 10);
+  assert.equal(smith(), 'Have you got my materials yet, traveller?');
+  for (const [id, amount] of [[I.CLAY, 6], [I.COPPER_ORE, 4], [I.IRON_ORE, 2]]) h.inventory.set(id, amount);
+  assert.equal(smith(), 'Have you got my materials yet, traveller?');
+  assert.equal(h.variant(N.DORIC).variant, 'starting-off-returning-with-all-the-materials');
+});
+
 test('Doric protects his anvils and whetstone before completion without blocking other anvils', () => {
   const h = setup('DoricsQuest');
   const denied = { player: h.player, object: { getId: () => 2031 }, denied: false };
@@ -179,9 +238,57 @@ test('Sir Vyvin stops a watched cupboard search; prior Giant Dwarf contact skips
   const h = setup('KnightsSword'); h.attrs.set('quest.giant_dwarf.pie', 1);
   h.emit('npc-dialogue:hook', { npcId: N.SQUIRE_14, hook: 'quest:the-knight-s-sword:start' }); assert.equal(h.quest.getStage(h.player), 2);
   h.quest.setStage(h.player, 5); h.player.moveTo(new h.core.Location(2985, 3336, 2));
-  h.worldNpcs.push({ getId: () => N.SIR_VYVIN, getLocation: () => new h.core.Location(2984, 3336, 2), getPositionToFace: () => h.player.getLocation() });
+  const faced = [];
+  h.player.setPositionToFace = (at) => faced.push(['player', at.getX(), at.getY()]);
+  let vyvinAt = new h.core.Location(2984, 3336, 2), vyvinFace = h.player.getLocation(), vyvinDir = null;
+  const vyvin = { getId: () => N.SIR_VYVIN, getLocation: () => vyvinAt, getPositionToFace: () => vyvinFace, getFace: () => ({ getDirection: () => vyvinDir }),
+    setPositionToFace: (at) => { vyvinFace = at; if (at) faced.push(['vyvin', at.getX(), at.getY()]); } };
+  h.worldNpcs.push(vyvin);
   h.objects.find(o => o.name === 'Cupboard').actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
-  assert.equal(h.inventory.get(I.PORTRAIT), undefined); assert.match(h.messages.at(-1), /Sir Vyvin is watching/);
+  assert.equal(h.inventory.get(I.PORTRAIT), undefined);
+  const caught = h.current().getDialogues();
+  assert.equal(caught.get(0).getNpcId(), N.SIR_VYVIN); assert.match(caught.get(0).getText(), /STAY OUT of MY cupboard!/);
+  assert.match(caught.get(1).text ?? caught.get(1).getText?.() ?? '', /further away from his cupboard/);
+  assert.deepEqual(h.packets.filter(row => row.key === 'sendSound'), [], 'the catch has no sound (2739 in the capture was a drop)');
+  assert.deepEqual(faced, [['player', 2984, 3336], ['vyvin', 2985, 3336]]);
+  h.tasks.at(-1).run(); assert.equal(vyvinFace, null, 'the catch face clears next tick');
+  h.player.getDialogueManager().reset();
+  vyvinAt = new h.core.Location(2988, 3333, 2); vyvinDir = { getX: () => 1, getY: () => 0 };
+  h.objects.find(o => o.name === 'Cupboard').actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
+  assert.match(h.current().getDialogues().get(0).text ?? h.current().getDialogues().get(0).getText?.() ?? '', /small portrait/, 'facing away elsewhere in the room no longer catches');
+});
+
+test('Knight portrait drops on the player tile with a full inventory; Thurgo takes every copy', () => {
+  const h = setup('KnightsSword'); h.quest.setStage(h.player, 5); h.player.moveTo(new h.core.Location(2984, 3335, 2)); h.setFull(true);
+  h.objects.find(o => o.name === 'Cupboard').actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
+  assert.equal(h.messages.length, 0); h.current().getDialogues().get(1).send(h.player);
+  assert.deepEqual(h.grounds, [{ id: I.PORTRAIT, x: 2984, y: 3335, z: 2, goesGlobal: false, despawnDelay: 200 }]); assert.equal(h.inventory.get(I.PORTRAIT), undefined);
+  h.setFull(false); h.inventory.set(I.PORTRAIT, 2); h.action(N.THURGO, '3_D_pF');
+  assert.equal(h.inventory.get(I.PORTRAIT), 0); assert.equal(h.quest.getStage(h.player), 6);
+});
+
+test('Knight cupboard junk is a statement box; open and shut play the captured anims and sounds', () => {
+  const h = setup('KnightsSword'); h.player.moveTo(new h.core.Location(2985, 3336, 2));
+  const cupboard = h.objects.find(o => o.name === 'Cupboard');
+  for (const stage of [1, 6, 7]) {
+    h.quest.setStage(h.player, stage); cupboard.actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
+    assert.ok(h.current(), `stage ${stage} opens a statement`); assert.equal(h.messages.some(m => /junk/.test(m)), false);
+  }
+  h.quest.setStage(h.player, 5); h.inventory.set(I.PORTRAIT, 1); cupboard.actions.Search({ player: h.player, objectId: O.CUPBOARD_9 });
+  assert.equal(h.inventory.get(I.PORTRAIT), 1, 'holding the portrait gives junk, not a second one');
+  const fake = { getLocation: () => new h.core.Location(2984, 3336, 2), getType: () => 10, getFace: () => 1, getPrivateArea: () => null };
+  cupboard.actions.Open({ player: h.player, objectId: O.CUPBOARD_8, object: fake });
+  cupboard.actions.Shut({ player: h.player, objectId: O.CUPBOARD_9, object: fake });
+  assert.deepEqual(h.packets.filter(row => row.key === 'sendSound').map(row => row.args), [[58, 1, 0], [57, 1, 0]]);
+});
+
+test('Knight journal uses the captured stage text', () => {
+  const h = setup('KnightsSword');
+  const journal = () => h.quest.buildJournal ? h.quest.buildJournal(h.player, h.quest) : h.quest.getJournal(h.player);
+  h.quest.setStage(h.player, 1); assert.match(journal().join(' '), /suggests I speak to <col=800000>Reldo/);
+  h.quest.setStage(h.player, 4); assert.match(journal().join(' '), /needs a <col=800000>picture of the sword/);
+  h.quest.setStage(h.player, 6); h.inventory.set(I.BLURITE_SWORD, 1); assert.match(journal().join(' '), /smithed me a replica/);
+  h.quest.setStage(h.player, 7); assert.deepEqual(journal().slice(-1), ['<col=ff0000>QUEST COMPLETE!']);
 });
 
 test('Black Knights dossier runs its eight-cycle native countdown without starting or advancing early', () => {

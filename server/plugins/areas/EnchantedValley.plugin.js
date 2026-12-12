@@ -13,8 +13,9 @@
  *   41-60 -> 79, 61-90 -> 120, 91+ -> 159. These are cache NPCs 1861-1866.
  * - It despawns when the player is more than three tiles away.
  * - Each tree has one spirit: repeated attempts do not stack another.
- * Not built here: the guardians' reduced combat experience and fire-spell weakness, which belong
- * to the shared combat XP/weakness paths rather than this spawn.
+ * Fighting one pays 2.5% of the usual combat experience (Wiki: Enchanted Valley). A spell's base
+ * experience is unchanged, because that payment does not use this multiplier. The 35% fire
+ * weakness is already on the monster stats. Fishing spots and rocks do not wake a guardian.
  *
  * The Wiki does not say which tile it appears on. The recordings (rsprox_transcripts/227/00075.txt,
  * 227/01704.txt, 227/01705.txt) show the chop's "You swing your axe at the tree." and the axe's
@@ -27,6 +28,8 @@ const Woodcutting = require("../skills/Woodcutting.plugin");
 const DESPAWN_DISTANCE = 3;
 const SPAWN_LINE = "Leave these woods and never return!";
 const SPIRIT_ALREADY_OUT = "That tree spirit won't get any happier with you if you keep chopping trees!";
+/** Wiki: guardians give 2.5% of normal combat experience. */
+const COMBAT_XP = 0.025;
 
 let api = null;
 let core = null;
@@ -116,6 +119,7 @@ function wakeSpirit(player, key, tree) {
         owner: player, wanderRadius: 0,
     });
     if (!npc) return false;
+    npc.setCombatXpMultiplier(COMBAT_XP);
     const entry = { npc, player };
     guardedTrees.set(key, entry);
     spiritTrees.set(npc, key);

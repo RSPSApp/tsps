@@ -127,7 +127,19 @@ test("warm complete square builds preserve every geometry byte and scene metadat
     const castleInput = { ...input, mapX: 37, mapY: 48,
         extraLocs: [{ id: 4444, x: 2411, y: 3080, level: 0, shape: 4, rotation: 0 }] };
     const castle = await loader.load(state, castleInput, immediate);
-    const ropeReload = await loader.load(state, { ...castleInput, locOnly: true }, immediate);
+    let packedModels = 0;
+    const addModel = SceneBuffer.prototype.addModel;
+    SceneBuffer.prototype.addModel = function (...args) {
+        packedModels++;
+        return addModel.apply(this, args);
+    };
+    let ropeReload;
+    try {
+        ropeReload = await loader.load(state, { ...castleInput, locOnly: true }, immediate);
+    } finally {
+        SceneBuffer.prototype.addModel = addModel;
+    }
+    const firstPacked = packedModels;
     // A loc-only reload packs the scenery chunk by chunk, so its vertices are numbered and
     // ordered differently from a whole build's: compare the lit triangles they draw.
     const litTriangles = (loc: { vertices: Uint8Array; indices: Int32Array }) => {
@@ -146,7 +158,18 @@ test("warm complete square builds preserve every geometry byte and scene metadat
     assert.deepEqual(litTriangles(ropeReload.data!.loc), castleTriangles,
         "a rope's loc-only reload keeps the castle's merged wall lighting");
     // Reloading again reuses the chunks the first reload packed, and draws the same.
-    const secondReload = await loader.load(state, { ...castleInput, locOnly: true }, immediate);
+    packedModels = 0;
+    SceneBuffer.prototype.addModel = function (...args) {
+        packedModels++;
+        return addModel.apply(this, args);
+    };
+    let secondReload;
+    try {
+        secondReload = await loader.load(state, { ...castleInput, locOnly: true }, immediate);
+    } finally {
+        SceneBuffer.prototype.addModel = addModel;
+    }
+    assert.equal(firstPacked, packedModels, "the first loc reload packs no more models than a warm reload (animated models still rebuild)");
     assert.deepEqual(litTriangles(secondReload.data!.loc), castleTriangles, "reused chunks draw what packed ones did");
     const farRequestedPartial = await loader.load(state, { ...castleInput, locOnly: true, farOnly: true }, immediate);
     assert.equal(farRequestedPartial.data?.farOnly, undefined, "partial updates cannot turn detailed locs into an unpickable horizon");
@@ -179,7 +202,7 @@ test("pool skips cancelled queued jobs and forwards cancellation to a running wo
     assert.equal(cancelId, requestId, "only the dispatched job is cancelled");
 });
 
-test("loc-only rebuilds of the world all run on the first worker, one at a time and after its builds", async () => {
+test("full and first loc rebuilds share a worker, serialize, and retain parallel map streaming", async () => {
     const { RenderDataWorkerPool } = await import("../game/worker/RenderDataWorkerPool");
     let queued = 0, scheduled = 0;
     const pool = { queue: () => { queued++; return {}; }, scheduleWork: () => { scheduled++; } };
@@ -191,6 +214,8 @@ test("loc-only rebuilds of the world all run on the first worker, one at a time 
     const first = worker("first"), second = worker("second");
     const workers = [first, second] as any;
     const pooled = new RenderDataWorkerPool(pool as any, workers, 2);
+    const loader = { __type: "sdMapDataLoader" } as any;
+    const square = { mapX: 26, mapY: 48 };
 
     // A build already running on the first worker: the loc-only one waits for it.
     let finishRunning!: () => void;
@@ -198,8 +223,10 @@ test("loc-only rebuilds of the world all run on the first worker, one at a time 
     // The pool takes a build off its worker's running tasks when it ends; so does this.
     void running.then(() => { first.runningTasks = first.runningTasks.filter((task) => task !== running); });
     first.runningTasks.push(running);
-    const a = pooled.queueLoad({} as any, { locOnly: true, tag: "a" } as any) as unknown as Promise<string>;
-    const b = pooled.queueLoad({} as any, { locOnly: true, tag: "b" } as any) as unknown as Promise<string>;
+    const a = pooled.queueLoad(loader, { ...square, tag: "a" } as any) as unknown as Promise<string>;
+    const b = pooled.queueLoad(loader, { ...square, locOnly: true, tag: "b" } as any) as unknown as Promise<string>;
+    assert.equal(await pooled.queueLoad(loader, { mapX: 27, mapY: 48, tag: "parallel" } as any) as unknown, "parallel");
+    assert.deepEqual(log.splice(0), ["second parallel"], "another square starts while the first worker is busy");
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.deepEqual(log, [], "nothing starts while the worker is busy");
     assert.equal(first.runningTasks.length, 3, "the reservations keep the pool from handing the worker anything else");
@@ -210,20 +237,22 @@ test("loc-only rebuilds of the world all run on the first worker, one at a time 
     assert.ok(scheduled >= 2, "the pool is told the worker is free again");
     assert.equal(queued, 0, "loc-only rebuilds do not go through the pool's own queue");
 
-    // Anything else keeps going through the pool: whole squares, instances, and boat decks.
+    // Unrelated jobs retain the ordinary pool (including far squares and minimaps).
     pooled.queueLoad({} as any, { tag: "full" } as any);
     pooled.queueLoad({} as any, { locOnly: true, instance: { templateChunks: [] }, tag: "instance" } as any);
     pooled.queueLoad({} as any, { locOnly: true, overrideRenderPos: { x: 0, y: 0 }, tag: "deck" } as any);
-    assert.equal(queued, 3);
+    pooled.queueLoad(loader, { ...square, farOnly: true } as any);
+    pooled.queueLoad(loader, { ...square, minimapOnly: true } as any);
+    assert.equal(queued, 5);
 
     // A single worker is the pool already.
     const single = new RenderDataWorkerPool(pool as any, [first] as any, 1);
     single.queueLoad({} as any, { locOnly: true, tag: "single" } as any);
-    assert.equal(queued, 4);
+    assert.equal(queued, 6);
 
     // A failed or cancelled build still releases its reservation.
     const cancelled = new AbortController();
     cancelled.abort();
-    await assert.rejects(pooled.queueLoad({} as any, { locOnly: true, tag: "x" } as any, cancelled.signal) as unknown as Promise<unknown>, { name: "AbortError" });
+    await assert.rejects(pooled.queueLoad(loader, { ...square, locOnly: true, tag: "x" } as any, cancelled.signal) as unknown as Promise<unknown>, { name: "AbortError" });
     assert.equal(first.runningTasks.length, 0);
 });

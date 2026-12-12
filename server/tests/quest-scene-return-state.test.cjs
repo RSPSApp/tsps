@@ -738,8 +738,8 @@ test("Yarlo: a forced death uses the real grave exit and cannot leave lecture ta
 
 // #4403: real NPC inputs for the free repeat service; checkpoint fixtures, not quest traversal.
 const GIANT_DWARF_DOCKS = {
-  mines: { root: 2432, transformed: 7726, npc: [2842, 10129, 0], start: [2841, 10129, 0], arrival: [2888, 10226, 0], greeting: "Want to go back to Keldagrim?" },
-  city: { root: 2433, transformed: 2433, npc: [2888, 10227, 0], start: [2888, 10226, 0], arrival: [2841, 10129, 0], greeting: "Want me to take you back to the mines?" },
+  mines: { root: 2432, transformed: 7726, npc: [2842, 10129, 0], start: [2841, 10129, 0], arrival: [2892, 10225, 0], message: "The dwarf ferries you to Keldagrim.", greeting: "Want to go back to Keldagrim?" },
+  city: { root: 2433, transformed: 2433, npc: [2888, 10227, 0], start: [2888, 10226, 0], arrival: [2838, 10127, 0], message: "The dwarf ferries you to the Mines.", greeting: "Want me to take you back to the mines?" },
 };
 const giantDwarfPosition = f => {
   const at = f.player.getLocation();
@@ -793,6 +793,13 @@ for (const [name, dock] of Object.entries(GIANT_DWARF_DOCKS)) {
       test(`Giant Dwarf: ${name} ${route} at stage ${stage} makes a free repeat journey without replay`, async t => {
         const { f, npc } = giantDwarfBoatman(t, dock, stage);
         const before = giantDwarfState(f);
+        const messages = [], fadeScripts = [], sender = f.player.getPacketSender();
+        const send = f.player.sendMessage.bind(f.player), sub = sender.sendSubInterface;
+        t.mock.method(f.player, "sendMessage", message => { messages.push(message); return send(message); });
+        sender.sendSubInterface = function (...args) {
+          if (args[1] === 174) fadeScripts.push(args[3]?.postScripts?.[0]?.args);
+          return sub.apply(this, args);
+        };
         if (route === "Travel") {
           await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 3 }]);
         } else {
@@ -800,7 +807,7 @@ for (const [name, dock] of Object.entries(GIANT_DWARF_DOCKS)) {
           assert.deepEqual(giantDwarfPosition(f), dock.start, "choosing Yes shows the player reply before departure");
           await clickThrough(f, () => giantDwarfPosition(f).join() === dock.arrival.join(), 30);
         }
-        ticks(f, 8);
+        ticks(f, 10);
         assert.deepEqual(giantDwarfPosition(f), dock.arrival, "ordinary input reaches the opposite dock");
         assert.deepEqual(giantDwarfState(f), before, "free travel preserves stage, all packed quest flags and inventory");
         assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
@@ -813,10 +820,26 @@ for (const [name, dock] of Object.entries(GIANT_DWARF_DOCKS)) {
           if (call.name === "sendInterface") return presentationGroups.has(call.args[0]);
           return false;
         });
-        assert.deepEqual(presentationOpens, [], "repeat service opens none of the story/title/crash/fade presentation groups");
+        // Live (local 1002261, 1002271, 1001613): the ride fades out and back in through overlay 174, nothing else.
+        assert.deepEqual(presentationOpens.map(call => call.args[1]), [174, 174], "repeat service fades out and in, no story/title/crash groups");
+        assert.deepEqual(fadeScripts, [[0, 255, 0, 0, 50], [0, 0, 0, 255, 50]]);
+        assert.ok(messages.includes(dock.message), `the ride says "${dock.message}"`);
+        assert.equal(f.player.getPacketSender().getVarbit(12393), 0, "busy is cleared when the ride ends");
       });
     }
   }
+  test(`Giant Dwarf: ${name} death during the ride is not ferried`, async t => {
+    const { f, npc } = giantDwarfBoatman(t, dock, 50);
+    const messages = [], send = f.player.sendMessage.bind(f.player);
+    t.mock.method(f.player, "sendMessage", message => { messages.push(message); return send(message); });
+    await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 3 }]);
+    tick(f);
+    f.player.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0, false);
+    f.player.appendDeath();
+    ticks(f, 10);
+    assert.ok(!messages.includes(dock.message), "a death mid-ride takes no ferry");
+    assert.notDeepEqual(giantDwarfPosition(f), dock.arrival);
+  });
   test(`Giant Dwarf: ${name} declined return stays at its dock`, async t => {
     const { f, npc } = giantDwarfBoatman(t, dock, 5);
     const before = giantDwarfState(f);

@@ -1327,10 +1327,11 @@ test('Rantz ownership: OSF stages win, including after Skrach starts, and RFD re
     const event = () => ({ player: p, npc: { getId: () => 1470 }, npcId: 1470, clickType: 1,
       definition: { getId: () => 1470, getName: () => 'Rantz', getActions: () => ['Talk-to'] }, handled: false });
     const cases = [
-      [17, 'the-various-favours-are-asked-asking-rantz-the-ogre-for-a-mattress'],
-      [18, 'the-various-favours-are-asked-asking-rantz-the-ogre-for-a-mattress-returning-to-rantz-without-completing-the-favour'],
-      [20, 'heading-back-to-complete-the-favours-rantz-after-helping-with-the-gnome-glider'],
-      [21, 'heading-back-to-complete-the-favours-rantz-after-losing-the-comfy-mattress'],
+      // Live varp 416: Tindel's ask (110), Rantz's (115), the lights switched on (130), the comfy mattress (135).
+      [110, 'the-various-favours-are-asked-asking-rantz-the-ogre-for-a-mattress'],
+      [115, 'the-various-favours-are-asked-asking-rantz-the-ogre-for-a-mattress-returning-to-rantz-without-completing-the-favour'],
+      [130, 'heading-back-to-complete-the-favours-rantz-after-helping-with-the-gnome-glider'],
+      [135, 'heading-back-to-complete-the-favours-rantz-after-losing-the-comfy-mattress'],
     ];
 
     // Big Chompy is incomplete; the canonical One Small Favour Rantz transcript
@@ -1347,7 +1348,7 @@ test('Rantz ownership: OSF stages win, including after Skrach starts, and RFD re
 
     // When OSF leaves its Rantz stages while Big Chompy is still incomplete, no
     // named hook claims Rantz and Big Chompy's generic variant remains selectable.
-    osf.setStage(p, 19);
+    osf.setStage(p, 140);
     const left = event();
     h.transcriptCalls.length = 0;
     assert.equal(PluginManager.emitNpcInteraction(left), false);
@@ -1362,15 +1363,15 @@ test('Rantz ownership: OSF stages win, including after Skrach starts, and RFD re
     completeQuest(h, p, 'big_chompy_bird_hunting');
 
     // After Skrach is accepted, OSF still owns its mandatory Rantz stages.
-    osf.setStage(p, 17);
+    osf.setStage(p, 110);
     p.attrs.set('recipe-for-disaster:skrach-state', 1);
     h.transcriptCalls.length = 0;
     assert.equal(PluginManager.emitNpcInteraction(event()), true);
     assert.deepEqual(h.transcriptCalls.at(-1).slice(3, 5), [osfPage, cases[0][1]],
-      'OSF wins at stage 17 even with RFD Skrach started');
+      'OSF wins at stage 110 even with RFD Skrach started');
 
     // OSF leaves the stage: RFD resumes its own Skrach dialogue.
-    osf.setStage(p, 19);
+    osf.setStage(p, 140);
     h.transcriptCalls.length = 0;
     assert.equal(PluginManager.emitNpcInteraction(event()), true);
     assert.deepEqual(h.transcriptCalls.at(-1).slice(3, 5),

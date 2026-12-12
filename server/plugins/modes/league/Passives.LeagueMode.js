@@ -57,6 +57,29 @@ function minigamePoints(request) {
   if (multiplier) request.points = Math.floor(request.points * multiplier);
 }
 
+/**
+ * `minigame:chance` { player, minigame, kind, multiplier }: a find the passive lists (`chances`, minigame:kind: the
+ * Mining Guild's minerals, Motherlode Mine's nuggets, the Rogues' Den lobby safe, Fossil Island's fossils) is that
+ * many times as likely, at the points' rate (the Wiki's "Boosted minigame points" lists them with the others).
+ */
+function minigameChance(request) {
+  if (!request?.player) return;
+  const type = Common.leagueOf(request.player);
+  const rules = type === null ? null : Common.passives(type).minigamePoints;
+  if (!rules?.chances?.includes(`${request.minigame}:${request.kind}`)) return;
+  const multiplier = tierValue(request.player, "minigamePoints");
+  if (multiplier) request.multiplier = (Number(request.multiplier) || 1) * multiplier;
+}
+
+/** `big-chompy-bird-hunting:kill-credit` { player, kills }: a chompy kill counts as many as the points' rate (the Wiki's "Chompy bird killcount"). */
+function chompyKills(request) {
+  if (!request?.player) return;
+  const type = Common.leagueOf(request.player);
+  if (type === null || !Common.passives(type).minigamePoints?.chompyKills) return;
+  const multiplier = tierValue(request.player, "minigamePoints");
+  if (multiplier) request.kills = Math.max(request.kills, multiplier);
+}
+
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
 function slayerMasterAccess(request) {
   if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
@@ -85,10 +108,39 @@ function scrollBoxes(request) {
   request.capacity = Number.POSITIVE_INFINITY;
 }
 
+const REFUNDED_ATTRIBUTE = "league:bigger-and-badder-refunded";
+
+/**
+ * Wiki (Trailblazer Reloaded League/Relics, tier 4): "If already purchased, 150 slayer reward points
+ * are refunded." Once, when the tier is reached (or at the next login) by a character that bought the
+ * unlock before the passive gave it.
+ */
+function refundBiggerAndBadder({ player }) {
+  const slayer = player ? passive(player, "slayer") : null;
+  if (!slayer?.refundPoints || player.getAttribute(REFUNDED_ATTRIBUTE)) return;
+  const unlock = { player, name: "Bigger and Badder", unlocked: false };
+  Common.api.emitCustomEvent("slayer:has-unlock", unlock);
+  // Settled at the first check with the passive on: buying it after the tier is not "already purchased".
+  player.setAttribute(REFUNDED_ATTRIBUTE, true);
+  if (!unlock.unlocked) return;
+  Common.api.emitCustomEvent("slayer:grant-points", { player, points: slayer.refundPoints });
+  player.sendMessage(`You are refunded ${slayer.refundPoints} Slayer reward points for Bigger and Badder.`);
+}
+
+function refundBiggerAndBadderLater({ player }) {
+  Common.later(player, 1, () => refundBiggerAndBadder({ player }));
+}
+
 module.exports = function attach(api) {
+  api.persistAttribute(REFUNDED_ATTRIBUTE, false);
+  // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
+  api.onCustomEvent("league:login", refundBiggerAndBadderLater);
+  api.onCustomEvent("league:relic-unlocked", refundBiggerAndBadder);
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);
   api.onCustomEvent("minigame:points", minigamePoints);
+  api.onCustomEvent("minigame:chance", minigameChance);
+  api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);
   api.onCustomEvent("slayer:master-access", slayerMasterAccess);
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);

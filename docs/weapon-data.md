@@ -85,8 +85,10 @@ From the most specific source to the least:
 4. the attack style's animation.
 
 - **Per attack type:** `attackAnim` is one animation for every style, or one per attack type: the Soulreaper axe has `{"slash": 10171, "crush": 10172}` (`ancient_axe_slash` / `ancient_axe_crush`).
+- **Tzhaar-ket-om:** the plain maul (6528) and its ornamented copy (23235) carry `"attackAnim": 2661` (`dragon_pickaxe_anim`, the maul swing). Their `WARHAMMER` type keeps the Wiki's Pound/Pummel/Block styles, but its own 401 (`human_blunt_pound`) is a one-handed hammer swing. The plain maul used that 2661 when it was on `MAUL` before the weapon types were synced, and the (t) copy follows it; RSProx 1102 (revision 237, Leagues VI) attacks with 2661 at ticks 19930 and 20038.
 - **Against NPCs:** the cache has separate animations for some ranged attacks on NPCs, named `..._pvn`. A style's `npcAnimation`, or a profile's `npcAttackAnimation`, is used when the target is an NPC; the plain one when it's a player. The captures (all on NPCs) show the `_pvn` ones. There's no capture of these attacks on players, so the plain ones stay there.
 - **Twin weapons swing both weapons** (#6812): rsprox captures show `barrow_torag_crush` (2068) on every attack with Torag's hammers (rsprox.net 2600 and 2601, revision 229), Sulphur blades (local 1001301 in the Slash style, 1001302 in Block; revision 237) and the Glacial temotli (local 1001302, in Pound). Every style recorded agrees, so it's used for all of them; Chop and Lunge with the blades, Pummel and Block with the temotli, weren't recorded. Their `item-gameplay.json` rows carry `"attackAnim": 2068`; their types' single-weapon swings (390/386 for the slash sword, 401 for the warhammer) showed one blade. The blades and the temotli block with `human_sword_def` (388) in the same recordings, the hammers with `human_unarmedblock` (424). The cache's `sulphur_blade_slash` (10990) is never sent there. The Infernal tecpatl isn't changed here. The Earthbound tecpatl has no capture and keeps its type's stab-sword swings.
+- **Dual macuahuitl** (28997, and 29850 in Last Man Standing): rsprox captures 3929 and 3932 (revision 236, about 1,500 swings, mostly on Sarachnis) show `pmoon_macuahuitl_crush` (10989) with `synth_sound 7930` on every swing, and `human_unarmedblock` (424) as its block. Both rows carry `"attackAnim": 10989` for every style, in place of the mace type's 401/400. The recordings don't say which style was used, but 10989 is the cache's only macuahuitl swing. The sequence has no frame sounds, so `DualMacuahuitl.SpecialAttack.js` registers 7930 as the weapon's attack sound. A Bloodrager proc shows `special_dual_macuahuitl_spotanim` (2792) in slot 1 on the swing that procs, and the next swing comes 3 ticks later instead of 4.
 
 Every weapon's resolved animation, and every type's style animations, were reviewed against the
 Wiki's combat styles and the cache's sequence names in [audits/weapons.md](audits/weapons.md).
@@ -112,7 +114,7 @@ The weapon view of the capture index (attacks with each weapon equipped, special
 | Blisterwood flail | `ivandis_flail_attack` 8010 | the staff's | 21 of 21 |
 | Wolfbane | `stab_wolbanedagger` 6095 | the sword's | 4 of 4 |
 | Soulreaper axe | `ancient_axe_crush` 10172 (slash styles: `ancient_axe_slash` 10171) | the battleaxe's | 9 of 11 |
-| Zombie axe | `godwars_godsword_zamorak_player` 7004 | the battleaxe's | 22 of 26 |
+| Zombie axe | slash `godwars_godsword_zamorak_player` 7004; crush `battleaxe_crush` 3852 | scalar 7004 overrode Smash | slash 22 of 26; Smash rec 3227 (rev 232) |
 | Sunlight spear | `league_5_spear_shield_stab` 11931 (slash: `_slash` 11932) | the sword's | 3 of 3 |
 | Hallowed flail | `human_weapons_hallowed_flail01_attack01` 14244, sound 1713 | none (no type) | 2 of 2 |
 | Infernal tecpatl | `human_infernal_tecpatl_attack` 13763, sound 11456 | none (no type) | 1 (Leagues world) |
@@ -121,6 +123,13 @@ The weapon view of the capture index (attacks with each weapon equipped, special
 | Ballistas (type, on NPCs) | `ballista_attack_pvn` 7555 | 7218 | heavy ballista, 2 |
 | Chinchompas (type) | `human_chinchompa_attack_pvn` 7618 on NPCs; `human_chinchompa_attack` 2779 on players | 288 / 282 / 281: `unicorn_walk`, `spider_death`, `spider_block` | 4 |
 | Axes (type) | `human_axe_hack` 395 for chop, hack and block | `human_blunt_pound` 401 for every style | dragon axe, 4 of 6 |
+
+Recording [3227](https://rsprox.net/download/3227), revision 232: the same player equips
+`zombie_axe` at tick 3552 (equipment update), selects Chop at 3679, and attacks
+with 7004 at 3688; after `com_mode` changes 1 -> 2 at 3763, the attack at 3765 uses
+`battleaxe_crush` 3852. The subsequent Block attacks return to 7004. The item now stores
+per-attack-type animations, as the Soulreaper axe already does; no battleaxe-wide style
+or accuracy changes are needed. Cache revision 242 confirms both sequence names.
 
 The captures also confirm, unchanged: the Abyssal whip, the two-handed swords' slash, the Elder maul, the Dragon dagger, Arkan blade, Thunder khopesh and Emberlight's slash, the Noxious halberd, the shortbows' and longbows' 426, and the Toxic blowpipe.
 

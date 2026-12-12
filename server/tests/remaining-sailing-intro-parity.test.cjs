@@ -364,6 +364,8 @@ test('Pandemonium shows the live intro HUD steps, crew lines and stop-to-arrive 
   const quest = load(h, 'Pandemonium.Quest.js');
   const steps = () => h.scripts.filter((entry) => entry.script === 627).map((entry) => entry.args[0]);
   const says = () => h.messages.filter((entry) => entry?.type === h.core.ChatType.NPC_SAY).map((entry) => `${entry.from}|${entry.text}`);
+  const random = Math.random;
+  Math.random = () => 0; // Anne, and each kind's first captured line
   try {
     h.emit('npc-dialogue:hook', { npcId: h.core.NpcIdentifiers.WILL, hook: 'quest:pandemonium:start' });
     h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
@@ -384,7 +386,7 @@ test('Pandemonium shows the live intro HUD steps, crew lines and stop-to-arrive 
     h.api.emitCustomEvent('sailing:trimmed', { player: h.player, boat: ship.boat, crew: false });
     h.api.emitCustomEvent('sailing:lull', { player: h.player, boat: ship.boat, trimmed: true });
     assert.deepEqual(steps().slice(3), [5, 6, 3], 'trim, boost, then stop again (rsprox 242 ticks 3257-3279)');
-    assert.deepEqual(says().slice(1), ['Will|parity! The sails need trimming! Don\'t miss out on that wind!', 'Anne|Very good!']);
+    assert.deepEqual(says().slice(1), ['Anne|parity! The sails need trimming! Don\'t miss out on that wind!', 'Anne|Very good!']);
     ship.boat.fineX = 3033 * 128 + 64; ship.boat.fineY = 3042 * 128 + 64;
     BoatManager.tick();
     assert.equal(says().at(-1), 'Anne|Stop here, parity! This is where we want to be!');
@@ -398,6 +400,165 @@ test('Pandemonium shows the live intro HUD steps, crew lines and stop-to-arrive 
     assert.equal(steps().at(-1), 7, 'the hook step');
     assert.deepEqual(h.hints.at(-1), [new h.core.Location(ship.boat.deckBaseX + 3, ship.boat.deckBaseY + 2, 0), 3, 90, 0]);
   } finally {
+    Math.random = random;
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+/** Boards the tutorial ship, takes the helm and sets the sails, as the voyage tests need. */
+function underWay(h, quest) {
+  const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
+  h.emit('npc-dialogue:hook', { npcId: h.core.NpcIdentifiers.WILL, hook: 'quest:pandemonium:start' });
+  h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+  const ship = StaticShips.all()[0];
+  const briefing = h.emit('npc-dialogue:line', { npcId: h.core.NpcIdentifiers.WILL, text: 'Over to you, [player name]! Take the helm when ready.',
+    step: { speaker: 'Anne' }, pages: [{ page: 'Pandemonium', variants: ['at-the-boat-talking-to-anne-or-will'] }] });
+  briefing.before(); briefing.after();
+  clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
+  clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
+  assert.equal(quest.getStage(h.player), 10);
+  return ship;
+}
+
+/** Puts the boat on a tile and runs the after-move watchers, without the move itself. */
+function sailTo(ship, x, y, ticks = 1) {
+  const { BoatManager } = require('../dist/game/content/sailing/BoatManager');
+  ship.boat.fineX = x * 128 + 64; ship.boat.fineY = y * 128 + 64;
+  for (let i = 0; i < ticks; i++) for (const listener of BoatManager.afterTickListeners) listener();
+}
+
+function voyageHarness() {
+  const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
+  for (const stale of StaticShips.all()) StaticShips.dispose(stale);
+  const h = setup();
+  const quest = load(h, 'Pandemonium.Quest.js');
+  const says = () => h.messages.filter((entry) => entry?.type === h.core.ChatType.NPC_SAY).map((entry) => `${entry.from}|${entry.text}`);
+  const steps = () => h.scripts.filter((entry) => entry.script === 627).map((entry) => entry.args[0]);
+  return { h, quest, says, steps };
+}
+
+test('Pandemonium crew call the stop from the east, as rsprox 235 3651 does, and the stop there arrives', () => {
+  const { h, quest, says, steps } = voyageHarness();
+  const random = Math.random;
+  Math.random = () => 0.99; // Will, and each kind's last captured line
+  try {
+    const ship = underWay(h, quest);
+    // 3651 ticks 576-577: 3046,3030 is 15 tiles from the wreck at 3031,3035; 3044,3031 is 13.
+    sailTo(ship, 3046, 3030);
+    assert.notEqual(steps().at(-1), 12, 'fifteen tiles east is not there yet');
+    sailTo(ship, 3044, 3031);
+    assert.equal(says().at(-1), 'Will|We\'re here, parity! Bring us to a stop!');
+    assert.equal(steps().at(-1), 12);
+    h.api.emitCustomEvent('sailing:set-supplied-sails', { player: h.player, boat: ship.boat, mode: 'stop', accepted: false });
+    assert.equal(quest.getStage(h.player), 12, 'stopping east of the wreck arrives (3651 tick 581, 3039,3033)');
+  } finally {
+    Math.random = random;
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+test('Pandemonium stop-here range is 14 tiles square round the wreck, with the HUD put back on leaving', () => {
+  const { h, quest, says, steps } = voyageHarness();
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    const ship = underWay(h, quest);
+    // Every rev 242 approach from the north: called at y 3049, not at 3050 (e.g. 1002482 ticks 3292-3293).
+    sailTo(ship, 3034, 3050);
+    assert.notEqual(steps().at(-1), 12);
+    sailTo(ship, 3021, 3049);
+    assert.equal(says().at(-1), 'Anne|Stop here, parity! This is where we want to be!', '1001955 tick 1880 at 3021,3048');
+    assert.equal(steps().at(-1), 12);
+    // 3651 ticks 509-512: trimmed, clipped the corner at 3045,3048 and left at 3046,3047.
+    h.api.emitCustomEvent('sailing:gust', { player: h.player, boat: ship.boat });
+    h.api.emitCustomEvent('sailing:trimmed', { player: h.player, boat: ship.boat, crew: false });
+    sailTo(ship, 3046, 3047);
+    assert.equal(steps().at(-1), 6, 'out of range again: back to the boost step');
+    const before = says().length;
+    sailTo(ship, 3045, 3048);
+    assert.equal(steps().at(-1), 12, 'back in range');
+    assert.equal(says().length, before + 1, 'the call again on the return');
+    h.api.emitCustomEvent('sailing:set-supplied-sails', { player: h.player, boat: ship.boat, mode: 'stop', accepted: false });
+    assert.equal(quest.getStage(h.player), 12);
+  } finally {
+    Math.random = random;
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+test('Pandemonium stopping out of range only restarts the step', () => {
+  const { h, quest, steps } = voyageHarness();
+  try {
+    const ship = underWay(h, quest);
+    sailTo(ship, 3046, 3031);
+    h.api.emitCustomEvent('sailing:set-supplied-sails', { player: h.player, boat: ship.boat, mode: 'stop', accepted: false });
+    assert.equal(quest.getStage(h.player), 10);
+    assert.equal(steps().at(-1), 4);
+  } finally {
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+test('Pandemonium crew point the way to the wreck from wherever the boat is, every 35 ticks outside gusts', () => {
+  const { h, quest, says } = voyageHarness();
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    const ship = underWay(h, quest);
+    assert.deepEqual(says(), ['Anne|We need to be going south.'], 'on taking the helm');
+    // Captured (tile, word) pairs: 1001910 t1607, 3651 t532 and t563, 1001993 t3457, overshot south.
+    const cases = [[3046, 3072, 'south west'], [3073, 3018, 'north west'], [3064, 3022, 'west'], [3038, 3068, 'south'], [3031, 3015, 'north']];
+    for (const [x, y, word] of cases) {
+      sailTo(ship, x, y, 34);
+      const count = says().length;
+      sailTo(ship, x, y);
+      assert.equal(says().length, count + 1, `a reminder 35 ticks after the last at ${x},${y}`);
+      assert.equal(says().at(-1), `Anne|We need to be going ${word}.`);
+    }
+    // A gust holds the reminder until just after the lull (rev 242: 1-4 ticks after it).
+    sailTo(ship, 3054, 3145, 30);
+    h.api.emitCustomEvent('sailing:gust', { player: h.player, boat: ship.boat });
+    const count = says().length;
+    sailTo(ship, 3054, 3145, 20);
+    assert.equal(says().length, count, 'nothing during the gust');
+    h.api.emitCustomEvent('sailing:lull', { player: h.player, boat: ship.boat, trimmed: false });
+    sailTo(ship, 3054, 3145);
+    assert.equal(says().length, count);
+    sailTo(ship, 3054, 3145);
+    assert.equal(says().at(-1), 'Anne|We need to be going south.');
+    // The reply to a trim restarts the wait (1002482: reply 3260, none before the stop call at 3293).
+    sailTo(ship, 3054, 3145, 20);
+    h.api.emitCustomEvent('sailing:gust', { player: h.player, boat: ship.boat });
+    h.api.emitCustomEvent('sailing:trimmed', { player: h.player, boat: ship.boat, crew: false });
+    h.api.emitCustomEvent('sailing:lull', { player: h.player, boat: ship.boat, trimmed: true });
+    const afterReply = says().length;
+    sailTo(ship, 3054, 3145, 34);
+    assert.equal(says().length, afterReply);
+    sailTo(ship, 3054, 3145);
+    assert.equal(says().length, afterReply + 1);
+  } finally {
+    Math.random = random;
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+test('Pandemonium crew lines come from every captured variant, from Will or Anne', () => {
+  const { h, quest, says } = voyageHarness();
+  const random = Math.random;
+  const draws = [0.4, 0.7]; // second line of the kind, by Will
+  Math.random = () => draws[0];
+  try {
+    const ship = underWay(h, quest);
+    assert.equal(says().at(-1), 'Anne|You need to head south.');
+    Math.random = (() => { let i = 0; return () => draws[i++ % 2]; })();
+    h.api.emitCustomEvent('sailing:gust', { player: h.player, boat: ship.boat });
+    assert.equal(says().at(-1), 'Will|The wind\'s picked up, parity! You\'ll need to trim the sails!');
+    h.api.emitCustomEvent('sailing:trimmed', { player: h.player, boat: ship.boat, crew: false });
+    assert.equal(says().at(-1), 'Will|Good work!');
+    sailTo(ship, 3030, 3049);
+    assert.equal(says().at(-1), 'Will|I think this is it! Let\'s stop here!');
+  } finally {
+    Math.random = random;
     for (const logout of h.hooks.logout) logout({ player: h.player });
   }
 });
@@ -741,7 +902,7 @@ test('Pandemonium uses the actual static-ship blueprint and its lifecycle hooks'
   // These are the recorder's actual heading inputs, driven by this helper actor rather than
   // replayed by production on a timer. The native regression separately decodes real packets.
   const headings = new Map([[0, 0], [25, 2], [31, 1], [61, 0]]);
-  const atWreck = () => ship.boat.tileX >= 3018 && ship.boat.tileX <= 3040 && ship.boat.tileY >= 3030 && ship.boat.tileY <= 3050;
+  const atWreck = () => Math.max(Math.abs(ship.boat.tileX - 3031), Math.abs(ship.boat.tileY - 3035)) <= 14;
   for (let tick = 0; tick < 300 && !atWreck(); tick++) {
     if (headings.has(tick)) BoatManager.setHelmHeading(h.player, headings.get(tick));
     BoatManager.tick();
@@ -1050,12 +1211,12 @@ test('Pandemonium completion extras survive stack, full and one-slot inventories
   assert.equal(quest.complete(h.player), true);
   assert.equal(inventory.getAmount(32083), 26, 'existing stack gains all 25 coupons with no free slot');
   assert.equal(countGround(31964).length, 2, 'both repair kits drop rather than being lost');
-  assert.equal(countGround(31803).length, 1, 'the Wiki spyglass drops rather than being lost (Ours: until Charles hands it out)');
+  assert.equal(countGround(31803).length, 0, 'no spyglass: Chartin\' Charles hands it out on live');
   assert.equal(quest.complete(h.player), false, 'completion reward is once');
   h.relog();
   assert.equal(quest.complete(h.player), false, 'relog completion is not rewarded again');
   assert.equal(inventory.getAmount(32083), 26);
-  assert.equal(ground().length, 3);
+  assert.equal(ground().length, 2);
 
   ({ h, inventory, quest } = make(1));
   assert.equal(quest.complete(h.player), true);
@@ -1066,7 +1227,7 @@ test('Pandemonium completion extras survive stack, full and one-slot inventories
   assert.equal(quest.complete(h.player), true);
   assert.equal(inventory.getAmount(32083), 25);
   assert.equal(inventory.getAmount(31964), 2, 'repair kits are granted one at a time');
-  assert.equal(inventory.getAmount(31803), 1, 'the spyglass is granted on completion');
+  assert.equal(inventory.getAmount(31803), 0, 'the completion grants no spyglass');
   assert.equal(ground().length, 0);
 
   ({ h, inventory, quest } = make(0));
@@ -1242,8 +1403,14 @@ test('Pandemonium persists the earned tutorial helm and sails through real save/
     assert.equal(helmSave['pandemonium:tutorial-sails'], false);
     for (const logout of h.hooks.logout) logout({ player: h.player });
     h.relog(helmSave);
-    assert.equal(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex());
+    assert.notEqual(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex(),
+      'login puts the player on deck, not at the helm (the client is not ready for it yet)');
     assert.equal(StaticShips.all()[0].boat.moveMode, 0);
+    clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
+    assert.equal(h.messages.at(-1), 'You need to take the helm before raising the sails.');
+    assert.equal(clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0).handled, true);
+    assert.equal(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex(), 'Navigate takes the helm after a relog');
+    assert.equal(h.varbits.get(sailingContent.VARBIT.SIDEPANEL_PLAYER_AT_HELM), 1);
     clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
     assert.equal(StaticShips.all()[0].boat.moveMode, 2, 'the earned helm permits raising sails after login');
     const sailSave = h.saveState();
@@ -1251,8 +1418,11 @@ test('Pandemonium persists the earned tutorial helm and sails through real save/
     for (const logout of h.hooks.logout) logout({ player: h.player });
     h.relog(sailSave);
     assert.equal(quest.getStage(h.player), 10, 'recovery does not skip the voyage');
+    assert.notEqual(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex());
+    assert.equal(StaticShips.all()[0].boat.moveMode, 0, 'the ship waits for the player to take the helm');
+    assert.equal(clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0).handled, true);
     assert.equal(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex());
-    assert.equal(StaticShips.all()[0].boat.moveMode, 2, 'the already-started voyage resumes');
+    assert.equal(StaticShips.all()[0].boat.moveMode, 2, 'the already-started voyage resumes once back at the helm');
     const legacySave = { ...sailSave };
     delete legacySave['pandemonium:tutorial-helm'];
     delete legacySave['pandemonium:tutorial-sails'];
@@ -1351,7 +1521,9 @@ test('a supplied control releases after physical leave without clearing a newer 
     h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
     const current = StaticShips.all()[0].boat;
     assert.notEqual(current, previous);
-    assert.equal(current.helmPlayerId, h.player.getIndex(), 'earned control is reapplied to the new scene');
+    assert.notEqual(current.helmPlayerId, h.player.getIndex(), 'a new scene starts with the player on deck');
+    clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
+    assert.equal(current.helmPlayerId, h.player.getIndex(), 'earned control is taken again on the new scene');
     const modes = h.modes.length;
     assert.equal(h.emit('sailing:leave-helm', { boat: previous }).left, false, 'old scene cannot release the current boat');
     assert.equal(h.modes.length, modes);
@@ -1453,6 +1625,7 @@ test('a supplied panel refuses foreign, unboarded and retired requests and ignor
   h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
   const current = BoatManager.getBoatAboard(h.player);
   assert.notEqual(current, previous);
+  clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
   const scripts = h.scripts.length;
   h.emit('sailing:leave-supplied-panel', { boat: previous });
   assert.equal(h.scripts.length, scripts, 'an older scene cannot clear a newer panel');
@@ -1535,4 +1708,24 @@ test('the supplied intro Sails Set emits its captured down-to-full transition', 
       else delete sender.sendObjectAnimation;
     }
   }
+});
+
+test('Pandemonium places its ledger tables at the captured rotations, open towards live\'s side', () => {
+  const h = setup();
+  const registered = [];
+  h.core.ObjectManager.register = (object) => registered.push(object);
+  load(h, 'Pandemonium.Quest.js');
+  for (const login of h.hooks.login) login({ player: h.player });
+  const at = (x, y) => registered.find((object) => object.getLocation().getX() === x && object.getLocation().getY() === y);
+  // The table's access mask (27) leaves south open at rotation 0. Live uses Port Sarim's from the
+  // east (3029,3194) and the Pandemonium's from the west (3060,2985) (rsprox 242, local 1002482);
+  // at rotation 0 the Pandemonium's south side is a barrel of fish, so the table was unreachable.
+  const sarim = at(3028, 3194);
+  const pandemonium = at(3061, 2985);
+  assert.equal(sarim?.getId(), h.core.CacheDefinitions.getLocId('dock_loading_bay_ledger_table_port_sarim'));
+  assert.equal(pandemonium?.getId(), h.core.CacheDefinitions.getLocId('dock_loading_bay_ledger_table_pandemonium'));
+  assert.equal(h.core.CacheDefinitions.getObject(pandemonium.getId()).clipMask, 27);
+  assert.equal(sarim.getFace(), 3, 'Port Sarim\'s table opens to the east');
+  assert.equal(pandemonium.getFace(), 1, 'the Pandemonium\'s table opens to the west');
+  for (const logout of h.hooks.logout) logout({ player: h.player });
 });

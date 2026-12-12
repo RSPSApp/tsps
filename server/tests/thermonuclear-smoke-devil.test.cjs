@@ -263,7 +263,9 @@ test("the dungeon lets a smoke devil task through and gives no Western diary exc
   diaryStarted = () => true;
   diaryDone = () => false;
   assert.equal(areas[0].canAttack(fightingPlayer({ target: boss }), boss), null, "the room keeps the diary kill");
+  assert.equal(areas[0].refusesOffTask(fightingPlayer({ target: boss }), boss), false, "slayer:task-only agrees in the room");
   assert.equal(areas[1].canAttack(fightingPlayer({ target: boss }), boss), false, "the diary kill is the room's only");
+  assert.equal(areas[1].refusesOffTask(fightingPlayer({ target: boss }), boss), true, "slayer:task-only agrees in the dungeon");
   diaryStarted = () => false;
 });
 

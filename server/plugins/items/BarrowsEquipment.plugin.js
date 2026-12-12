@@ -316,10 +316,11 @@ function chance(probability = 0.25) {
   return Math.random() < probability;
 }
 
+/** Scales each splat's roll from before the hitpoints cap, so a rule cutting from that roll (the Slagilith) still has it. */
 function applyAhrimDamage(hit, target) {
   let remaining = target.getHitpoints();
   for (const damage of hit.getHits()) {
-    damage.setDamage(Math.min(remaining, Math.floor(damage.getDamage() * 1.3)));
+    damage.multiplyDamage(1.3, remaining);
     remaining -= damage.getDamage();
   }
   hit.updateTotalDamage();
@@ -511,7 +512,7 @@ module.exports = {
       if (!hit.getHandleAfterHitEffects() || !hit.isAccurate()) return;
       const damage = hit.getTotalDamage();
       if (target.isPlayer?.() && damage > 0 && Barrows.hasDamnedSet(target.getAsPlayer(), "dharoks") && chance(0.25 * Barrows.damnedMultiplier(target.getAsPlayer()))) {
-        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.floor(damage * 0.15), HitMask.RED).setSource(target)]);
+        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.floor(damage * 0.15), HitMask.RED).markReflected().setSource(target)]);
       }
       if (!chance((attacker.isNpc() && CombatFactory.fullAhrims(attacker) ? 0.2 : 0.25) * Barrows.damnedMultiplier(attacker))) return;
       const player = attacker.isPlayer() ? attacker.getAsPlayer() : null;

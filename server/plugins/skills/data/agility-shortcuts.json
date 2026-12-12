@@ -1884,8 +1884,12 @@
       "name": "Broken bridge (Rellekka)",
       "object": [4615,4616],
       "level": 1,
+      "xp": 1,
+      "fail": {"baseChance": 50, "neverFailLevel": 100, "fromLevel": 1, "xp": 0.7},
       "script": "rellekkaBrokenBridge",
-      "params": {"eastEnd":[2598,3608]}
+      "params": {"westEnd":[2596,3608],"eastEnd":[2598,3608]},
+      "unverified": "the dive's success chance (one capture, a failure at level 73; the Wiki gives the XP and damage only)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 326-398"
     },
     {
       "name": "Rope bridge (Neitiznot)",
@@ -1924,20 +1928,50 @@
     },
     {
       "name": "Basalt rocks (Lighthouse)",
-      "object": [4550,4551,4552,4553,4554,4555,4556,4557,4558,4559],
+      "object": [4550,4551],
       "level": 1,
       "script": "basaltRocks",
-      "params": {
-        "jumps": [
-          [[2522,3597],[2522,3595]],
-          [[2522,3600],[2522,3602]],
-          [[2518,3611],[2516,3611]],
-          [[2514,3613],[2514,3615]],
-          [[2514,3617],[2514,3619]]
-        ],
-        "beach": {"object":4550,"y":3595},
-        "shore": {"object":4559,"y":3619}
-      }
+      "params": {"pair": [[2522,3595],[2522,3597]], "beach": {"object": 4550, "y": 3595}},
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4552,4553],
+      "level": 1,
+      "xp": 2,
+      "fail": {"low": 5, "high": 255, "xp": 0.5},
+      "script": "basaltRocks",
+      "params": {"pair": [[2522,3600],[2522,3602]], "fall": {"dx": -1, "washY": 3595}},
+      "unverified": "a slip going south (the capture's slip is northwards)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4554,4555],
+      "level": 1,
+      "xp": 2,
+      "script": "basaltRocks",
+      "params": {"pair": [[2518,3611],[2516,3611]]},
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4556,4557],
+      "level": 1,
+      "xp": 2,
+      "fail": {"low": 5, "high": 255, "xp": 0.5},
+      "script": "basaltRocks",
+      "params": {"pair": [[2514,3613],[2514,3615]], "fall": {"dx": -1, "washY": 3619}},
+      "unverified": "the slip here and where it washes the player (no capture slips on this pair; the shore to the north is nearer than the beach)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4558,4559],
+      "level": 1,
+      "script": "basaltRocks",
+      "params": {"pair": [[2514,3617],[2514,3619]], "shore": {"object": 4559, "y": 3619}},
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
     },
     {
       "name": "Crevice (Fremennik Slayer Dungeon)",
@@ -2375,48 +2409,68 @@
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1706,10077,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 34,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1716,10056,0]}
+        {"tele":[1716,10056,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1716,10057,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 34,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1706,10078,0]}
+        {"tele":[1706,10078,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1648,10008,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 17,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1646,10000,0]}
+        {"tele":[1646,10000,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1646,10001,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 17,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1648,10009,0]}
+        {"tele":[1648,10009,0]},
+        {"wait":1}
       ]
     },
     {
@@ -2805,13 +2859,6 @@
             {"slot":"weapon","name":"crossbow","message":"You need a crossbow equipped to do that."},
             {"slot":"ammunition","ids":[9419],"message":"You need a mithril grapple tipped bolt with a rope to do that."}
           ]
-        },
-        {
-          "skills": {"agility":68},
-          "cross": [
-            {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60],"ticks":2},
-            {"anim":-1}
-          ]
         }
       ],
       "between": {
@@ -2823,6 +2870,23 @@
           {"wait":6},
           {"anim":-1},
           {"tele":"to"}
+        ]
+      }
+    },
+    {
+      "name": "Rocks (Catherby hilltop)",
+      "object": [62423,62424],
+      "at": [[2867,3428,0],[2868,3428,0]],
+      "level": 68,
+      "busy": true,
+      "note": "The barehanded climb beside the grapple rocks (17042), on its own rocks since the 12 August 2026 update. Local capture 1002301 (rev 243) tick 1399: Climb on 62423 from 2866,3428 - BUSY on, exactmove 2866->2869 over 60 cycles facing east, human_climbing_loop, climbing_loop x5 delay 5; BUSY off and the animation reset 3 ticks later; no message, no XP (Wiki: Rocks (Catherby), 0 XP)",
+      "unverified": "the 62424 direction (west) is uncaptured; it mirrors 62423's capture",
+      "between": {
+        "ends": [[2866,3428,0],[2869,3428,0]],
+        "cross": [
+          {"sound":2454,"loops":5,"delay":5},
+          {"move":"to","anim":"CLIMB_LOOP","speed":[0,60],"ticks":3},
+          {"anim":-1}
         ]
       }
     },

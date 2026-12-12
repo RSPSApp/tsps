@@ -176,6 +176,9 @@ function appear(session) {
     const [ex, ey] = arena.def.entry;
     const npc = Common.api.spawnNpc({ id: Common.ids.npcs.attacking, x: ex + dx, y: ey + dy, z: 0, wanderRadius: 0, owner: player });
     if (!npc) throw new Error("Echo Cerberus could not spawn");
+    // Radius zero stops wandering, not combat's overlap step-out. Her fight owns attacks
+    // from this anchor through every form; each respawn takes its own lifetime hold too.
+    npc.getMovementQueue().setBlockMovement(true).reset();
     npc.__skipDefaultRespawn = true; npc.__echoCerberus = session; npc.setFlag?.("combat:no-regen");
     session.area.add(npc);
     const configure = { player, boss: BOSS, role: "boss", npc, token: session.token, configured: false };

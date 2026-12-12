@@ -5,6 +5,7 @@
 // their sources; this file only resolves cache names and plays them.
 const toys = require("./data/holiday-toys.json");
 // Options whose words are Wiki transcripts (Zombie head Question, Eek Talk-to...).
+const Snow = require("./holidaytoys/Snow.HolidayToys");
 const Dialogue = require("./holidaytoys/Dialogue.HolidayToys");
 // PluginManager's worn option convention: worn ops are obj params 451.. from click 2.
 const WORN_OPTION_PARAM = 451, FIRST_WORN_OPTION_CLICK = 2;
@@ -45,7 +46,7 @@ function build() {
     ids.forEach((id, index) => add(id, swap.option, { kind: "swap", to: ids[(index + 1) % ids.length] }));
   }
   for (const entry of toys.mapanims) {
-    const action = { kind: "mapanim", spotanim: resolve(entry.spotanim, "getSpotanimId", "spotanim"), height: entry.height, delays: entry.delays };
+    const action = { kind: "mapanim", spotanim: resolve(entry.spotanim, "getSpotanimId", "spotanim"), height: entry.height, delays: entry.delays, snow: entry.snow === true };
     for (const item of entry.items) add(resolve(item, "getObjId", "item"), entry.option, action);
   }
   for (const chase of toys.chases) {
@@ -56,6 +57,10 @@ function build() {
   const rank = { kind: "rank", varbit: resolve(toys.ranks.varbit, "getVarbitId", "varbit") };
   for (const item of toys.ranks.items) for (const option of toys.ranks.options) add(resolve(item, "getObjId", "item"), option, rank);
   for (const item of toys.santasList.items) add(resolve(item, "getObjId", "item"), toys.santasList.option, { kind: "list" });
+  // Wiki (Reindeer hat): the worn Prance makes snow; gub_reindeer_emote is the cache's emote, not captured.
+  for (const id of [core.ItemIdentifiers.REINDEER_HAT, core.ItemIdentifiers.REINDEER_HAT_2]) {
+    add(id, "Prance", { kind: "snowhat", seq: core.CacheDefinitions.getSeqId("gub_reindeer_emote") });
+  }
   actions = built;
   return actions;
 }
@@ -164,7 +169,13 @@ function useToy(api, event) {
     // Rev 232 recording 3200: the first Play-with of a held toy unlocks it at Diango.
     if (action.unlocks) api.emitCustomEvent("holiday-rewards:used", { player, itemId: event.itemId });
   } else if (action.kind === "swap") swap(player, container, item, action.to);
-  else if (action.kind === "mapanim") mapAnim(player, action);
+  else if (action.kind === "mapanim") {
+    mapAnim(player, action);
+    if (action.snow) Snow.conjure(player);
+  } else if (action.kind === "snowhat") {
+    if (!Snow.conjure(player, true)) return;
+    player.performAnimation(new core.Animation(action.seq));
+  }
   else if (action.kind === "chase") {
     if (hellRatNearby(player, action)) swap(player, container, item, action.to);
   } else {
@@ -188,6 +199,7 @@ module.exports = {
   register(api) {
     core = api.core;
     Dialogue.init(api, swap);
+    Snow.register(api);
     api.persistAttribute(SANTAS_LIST_ATTRIBUTE, null);
     api.persistAttribute(Dialogue.BOTTLE_TALKS_ATTRIBUTE, 0);
     api.persistAttribute(Dialogue.SANTA_COLOURS_ATTRIBUTE, 0);

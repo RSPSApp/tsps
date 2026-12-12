@@ -676,3 +676,19 @@ Refusals, each with sound 2277:
 - Buying a boat: the refusals (Sailing level too low, no free slot, too few coins).
 - Shipwrights' workbench: large hull parts, Craft-hull-parts / Craft-repair-kits, and the level and
   missing-planks refusals for hull parts.
+
+## Missing charting tools: cargo hold reclamation
+
+The Wiki's [Sea charting tools](https://oldschool.runescape.wiki/w/Sea_charting#Tools)
+can be reclaimed from the hold when lost, without an earlier deposit. The new reclaim
+path checks inventory, every bank tab and equipment; both captain's-log versions count
+as owned, and diving gear is checked per part. Existing withdrawals of explicitly stored
+copies retain their behavior. A full inventory and the existing current-duck-at-sea veto
+still refuse without consuming stored state. This change does not add the separate
+right-click Take all operation.
+
+Active revision-242 script 9138 confirms the unlocks: captain's log always; spyglass needs
+varbit 18314 >= 50; duck also 18282 >= 40; crowbar also 18317 >= 20; diving gear also
+1895 >= 40. These predicates live with the authored tool rows in sailing-cargo.json.
+The crowbar threshold deliberately permits its quest's testing step before completion.
+No new rendered-client or full quest-route validation is claimed for this correction.

@@ -43,8 +43,10 @@
  * - crate building consumes fixed materials (6 parts + 20 nails; false bottom
  *   4 planks + 8 nails) instead of the wiki's bend rolls;
  * - Sorebones drops are deterministic (clamp, tongs, 3 bell jars, 30 staples);
- * - the Barrelchest fight is a normal owner-only spawn and the anchor drops where
- *   it dies;
+ * - the Barrelchest fight is a normal owner-only spawn in the monastery's nave, not
+ *   the Wiki's instance, and the anchor drops where it dies (its attacks are
+ *   Barrelchest.GreatBrainRobbery.js); the nave's Sorebones spawns are still there
+ *   at stage 18, where the Wiki has only Mi-Gor;
  * - the cache maps the Harmony spawn 1955 (Dr Fenkenstrain) to a visible NPC only
  *   while varp 980 is 70-130, which this stage map does not use, so a visible
  *   Fenkenstrain (1269) is spawned per player at the mill basement from stage 15;
@@ -53,6 +55,8 @@
  *   stages, so a visible 550 is spawned per player beside each;
  * - the holy symbol (1718) stands in for the wiki's "blessed symbol of Saradomin".
  */
+const attachBarrelchestCombat = require("./Barrelchest.GreatBrainRobbery");
+
 module.exports = function registerGreatBrainRobberyQuest(api) {
   const {
     Equipment,
@@ -67,6 +71,9 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  ObstacleRunner.init(api);
+  const doorWalks = new WeakMap();
 
   const PAGE = "The Great Brain Robbery";
   const START_HOOK = "quest:the-great-brain-robbery:start";
@@ -205,9 +212,14 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const SECRET_ROOM_TILE = new Location(3818, 2844, 0);
   const HARMONY_TILE = new Location(3788, 2830, 0);
   const MOS_TILE = new Location(3681, 2963, 0);
-  const MIGOR_TILE = new Location(3819, 2844, 0);
+  // Mi-Gor waits in the nave, in the aisle between the pews, and the Barrelchest rises behind him
+  // ("When you enter the monastery, only Mi-Gor will be there"). The 3x3 boss needs open floor:
+  // east of the nave wall it stood on the study's bookcases (3820, 2843-2845) and never moved.
+  const MIGOR_TILE = new Location(3813, 2844, 0);
+  const BARRELCHEST_TILE = new Location(3814, 2843, 0);
 
-  const MONASTERY_ZONE = { minX: 3808, maxX: 3832, minY: 2828, maxY: 2856, levels: [0] };
+  // From outside the west door, so Mi-Gor stands in the nave before the player steps in.
+  const MONASTERY_ZONE = { minX: 3800, maxX: 3832, minY: 2828, maxY: 2856, levels: [0] };
   const HARMONY_BASEMENT_ZONE = { minX: 3776, maxX: 3794, minY: 9218, maxY: 9232, levels: [0] };
 
   // The cache hides spawn 1955 (Harmony Dr Fenkenstrain) unless varp 980 is 70-130,
@@ -631,9 +643,9 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     if (!entry.barrelchest) {
       entry.barrelchest = api.spawnNpc({
         id: BARRELCHEST_NPC_ID,
-        x: MIGOR_TILE.getX() + 1,
-        y: MIGOR_TILE.getY(),
-        z: MIGOR_TILE.getZ(),
+        x: BARRELCHEST_TILE.getX(),
+        y: BARRELCHEST_TILE.getY(),
+        z: BARRELCHEST_TILE.getZ(),
         owner: player,
         ownerOnly: true,
         wanderRadius: 0,
@@ -1164,9 +1176,27 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     );
   }
 
+  /** Whether a lectern (any, a player-owned house's too) stands within this many tiles of the player. */
+  const LECTERN_RADIUS = 5;
+  function nearLectern(player) {
+    const { MapObjects, ObjectDefinition, Location } = api.core;
+    const at = player.getLocation();
+    for (let dx = -LECTERN_RADIUS; dx <= LECTERN_RADIUS; dx++) {
+      for (let dy = -LECTERN_RADIUS; dy <= LECTERN_RADIUS; dy++) {
+        const tile = new Location(at.getX() + dx, at.getY() + dy, at.getZ());
+        for (const object of MapObjects.getObjectsAt(tile, player.getPrivateArea?.() ?? null)) {
+          if (/lectern/i.test(ObjectDefinition.forId(object.getId())?.getName?.() ?? "")) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   function readPrayerBook(event) {
     const player = event.player;
     if (event.itemId !== PRAYER_BOOK_ITEM_ID) return false;
+    // `prayer-book:read` { player, nearLectern }: Leagues' "Read a prayer book near a lectern" (ours: within 5 tiles).
+    api.emitCustomEvent("prayer-book:read", { player, nearLectern: nearLectern(player) });
     bookAction.set(player, "read");
     setFlag(player, BOOK_READ_ATTRIBUTE);
     startTranscript(
@@ -1269,10 +1299,31 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     if (request.objectId !== MONASTERY_ENTRANCE_OBJECT_ID) return;
     if (!nearLocation(request.location, MONASTERY_ENTRANCE_TILE, 1)) return;
     const player = request.player;
-    if (!player || !quest.isStarted(player) || quest.isComplete(player)) return;
-    if (quest.getStage(player) >= STAGE_DOOR_BLOWN) return;
+    if (!player || !quest.isStarted(player)) return;
     request.handled = true;
-    player.sendMessage("You cannot go in there now; it would probably give away the monks' plan.");
+    if (quest.getStage(player) < STAGE_DOOR_BLOWN) {
+      player.sendMessage("You cannot go in there now; it would probably give away the monks' plan.");
+      return;
+    }
+    const at = player.getLocation();
+    if (at.getY() !== MONASTERY_ENTRANCE_TILE.getY() || at.getZ() !== 0
+      || ![3804, 3806].includes(at.getX()) || doorWalks.has(player)
+      || ObstacleRunner.isBusy(player) || !player.getMovementQueue().getMobility().canMove()) return;
+    // rsprox 3032: a pause facing the unchanged blown door, then two walked tiles, silently.
+    const toX = at.getX() === 3804 ? 3806 : 3804;
+    const task = ObstacleRunner.run({ player }, [
+      { face: [3805, 2844] }, { wait: 2 },
+      { walk: [[3805, 2844], [toX, 2844]], arrive: true },
+    ], { onFinish: () => doorWalks.delete(player) });
+    doorWalks.set(player, task);
+  }
+
+  function stopDoorWalk({ player }) {
+    doorWalks.get(player)?.stop();
+  }
+
+  function interruptDoorWalk(mobile) {
+    stopDoorWalk({ player: mobile });
   }
 
   // ==========================================================================
@@ -1640,6 +1691,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   }
 
   function handleLogout({ player }) {
+    stopDoorWalk({ player });
     const ownedQuestObjects = [
       [STATUE_TILE, new Set([STATUE_OBJECT_ID, STATUE_PULLED_OBJECT_ID])],
       [PEEPHOLE_TILE, new Set([PEEPHOLE_OBJECT_ID])],
@@ -1803,6 +1855,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   api.onNpcInteraction(handleNpcInteraction);
   api.onNpcDeath(handleNpcDeath);
+  attachBarrelchestCombat(api);
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectRoute(routeLocker);
   api.onItemOnObject(handleItemOnObject);
@@ -1824,4 +1877,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.onZoneEnter(HARMONY_BASEMENT_ZONE, handleZoneEnter);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  api.onPlayerDeath(stopDoorWalk);
+  api.core.Mobile.onBeforeTeleport(interruptDoorWalk);
 };

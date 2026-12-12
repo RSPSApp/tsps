@@ -18,6 +18,7 @@ const KarambwanVessel = require("./fishing/Karambwan.Fishing");
 const ClueBottles = require("./fishing/ClueBottles.Fishing");
 const Relocation = require("./fishing/Relocation.Fishing");
 const { pauseForLevelUp, modalPause } = require("./SkillActions");
+const SkillingTimer = require("./SkillingTimer");
 
 // Ticks per resource roll (Wiki: Game tick/Action lengths): rods 5, net, cage and harpoon
 // spots 6, karambwan vessels 4. Spots the table leaves out keep the rods' 5.
@@ -35,10 +36,6 @@ const FISHING_ANIMATION_INTERVAL_TICKS = 5;
 // miss, and the loop is back the tick after.
 const BAREHAND_MISS_SEQ = "brut_player_hand_fishing_end_blank";
 let fishingTick = 0;
-// The tick each player's skilling timer next allows a roll, while it runs (see firstCatchTick).
-const ROLL_READY_TICKS = new Map();
-// The tick of each player's last roll, when a skilling delay may still replace the interval it left (delaySkillingTimer).
-const LAST_ROLL_TICKS = new Map();
 
 // Rods cast once (human_fishing_casting), then wait on the spot (human_fish_onspot) on every
 // roll; the barbarian rod has its own pair (rsprox captures 75, 1098, 1102, 1149).
@@ -191,6 +188,8 @@ function rollInterval(tool) {
 const HARPOONS = Object.freeze([
   // The league's Echo harpoon (Wiki): a crystal harpoon with no requirement and no charges.
   { ids: [ItemIds.ECHO_HARPOON], level: 1, bonus: 135 },
+  // Trailblazer Reloaded's Infernal Gathering harpoon (custom item 50005, Wiki): the same.
+  { ids: [50005], level: 1, bonus: 135 },
   // Charged crystal harpoons consume one charge per fish (./fishing/CrystalHarpoon.Fishing.js).
   { ids: [ItemIds.CRYSTAL_HARPOON, ItemIds.CRYSTAL_HARPOON_3], level: 71, agility: 50, bonus: 135, crystal: true },
   // Charged infernal harpoons can cook what they catch (./fishing/InfernalHarpoon.Fishing.js).
@@ -237,6 +236,8 @@ const FISH = Object.freeze({
   TROUT: new Fish({ id: ItemIds.RAW_TROUT, level: 20, rolls: [[32, 192]], xp: 50, caught: "a raw trout", petBase: 923616, message: () => "You catch a raw trout" }),
   PIKE: new Fish({ id: ItemIds.RAW_PIKE, level: 25, rolls: [[16, 96]], xp: 60, caught: "a pike", petBase: 305792 }),
   SALMON: new Fish({ id: ItemIds.RAW_SALMON, level: 30, rolls: [[16, 96]], xp: 70, caught: "a raw salmon", petBase: 923616, message: () => "You catch a raw salmon" }),
+  // No OSRS source has the catch line; only RSPS code does (OpenRune-Server builds "You catch a rainbow fish.").
+  RAINBOW_FISH: new Fish({ id: ItemIds.RAW_RAINBOW_FISH, level: 38, rolls: [[8, 64]], xp: 80, caught: "a rainbow fish", petBase: 137739 }),
   TUNA: new Fish({ id: ItemIds.RAW_TUNA, level: 35, rolls: [[8, 64]], xp: 80, caught: "a raw tuna", petBase: 257770 }),
   LOBSTER: new Fish({ id: ItemIds.RAW_LOBSTER, level: 40, rolls: [[6, 95]], xp: 90, caught: "a lobster", petBase: 116129 }),
   SWORDFISH: new Fish({ id: ItemIds.RAW_SWORDFISH, level: 50, rolls: [[4, 48]], xp: 100, caught: "a raw swordfish", petBase: 257770,
@@ -320,6 +321,17 @@ const FISH = Object.freeze({
   // The moon key's loop half: a tertiary, on top of the catch and its experience.
   PARK_LOOP_HALF: new Fish({ id: ItemIds.LOOP_HALF_OF_KEY_4, ...parkFind("a loop half of a key"), xp: 0 }),
 
+  // The Stranglewood's dock (Wiki: Fishing spot (The Stranglewood)): 7.5 XP a catch, whatever it lands.
+  // "You find <what>." is the park pond's wording, ours here (no capture of the Stranglewood).
+  STRANGLE_NEWSPAPER: new Fish({ id: ItemIds.NEWSPAPER, ...parkFind("a newspaper") }),
+  STRANGLE_PIKE: new Fish({ id: ItemIds.RAW_PIKE, ...parkFind("a raw pike"), junk: false, message: () => "You catch a pike." }),
+  STRANGLE_LOBSTER_POT: new Fish({ id: ItemIds.LOBSTER_POT, ...parkFind("a lobster pot") }),
+  STRANGLE_OLD_BOOT: new Fish({ id: ItemIds.OLD_BOOT, ...parkFind("an old boot") }),
+  STRANGLE_CASKET: new Fish({ id: ItemIds.CASKET, ...parkFind("a casket") }),
+  STRANGLE_ACORN: new Fish({ id: ItemIds.ACORN, ...parkFind("an acorn"), message: () => "You find an acorn. How noteworthy." }),
+  STRANGLE_RED_TOPAZ: new Fish({ id: ItemIds.RED_TOPAZ, ...parkFind("a red topaz") }),
+  STRANGLE_CHROMIUM_INGOT: new Fish({ id: ItemIds.CHROMIUM_INGOT, ...parkFind("a chromium ingot") }),
+
   LEAPING_TROUT: new Fish({ id: ItemIds.LEAPING_TROUT, level: 48, rolls: [[32, 192]], xp: 50, caught: "a leaping trout", petBase: 1280862, ...barbarian(15, 5) }),
   LEAPING_SALMON: new Fish({ id: ItemIds.LEAPING_SALMON, level: 58, rolls: [[16, 96]], xp: 70, caught: "a leaping salmon", petBase: 1280862, ...barbarian(30, 6) }),
   LEAPING_STURGEON: new Fish({ id: ItemIds.LEAPING_STURGEON, level: 70, rolls: [[8, 64]], xp: 80, caught: "a leaping sturgeon", petBase: 1280862, ...barbarian(45, 7) }),
@@ -356,6 +368,12 @@ const TOOLS = Object.freeze({
   FLY_FISHING_ROD: new FishingTool({
     id: ItemIds.FLY_FISHING_ROD, level: 20, fish: [FISH.SALMON, FISH.TROUT],
     variants: FLY_FISHING_RODS, bait: [ItemIds.FEATHER], ...ROD, startMessage: CAST_AND_ATTEMPT, noBaitStatement: NO_FEATHERS,
+  }),
+  // Wiki (Fishing): stripy feathers "work the same as normal feathers, but players will only be able to fish
+  // rainbow fish". The spot's Lure becomes this rod when luresRainbowFish says so.
+  RAINBOW_FLY_ROD: new FishingTool({
+    id: ItemIds.FLY_FISHING_ROD, level: 38, fish: [FISH.RAINBOW_FISH],
+    variants: FLY_FISHING_RODS, bait: [ItemIds.STRIPY_FEATHER], ...ROD, startMessage: CAST_AND_ATTEMPT, noBaitStatement: NO_FEATHERS,
   }),
   HARPOON: new FishingTool({
     id: ItemIds.HARPOON, level: 35, animation: ANIM.HARPOON, fish: [FISH.SWORDFISH, FISH.TUNA], variants: HARPOONS,
@@ -465,6 +483,20 @@ const TOOLS = Object.freeze({
     startMessage: CAST_NET,
     noToolMessage: "This is the wrong size net for fishing here.",
   }),
+  // The Stranglewood's dock (Wiki: Fishing spot (The Stranglewood)): a fishing rod and bait at level 1, a
+  // spot that never moves, one item off its table a catch. The 21/256 roll every 5 ticks models
+  // ~98 catches/hour, approximating Wiki Money making guide/Stranglewood fishing's 100; not captured.
+  STRANGLEWOOD_ROD: new FishingTool({
+    id: ItemIds.FISHING_ROD, level: 1, variants: FISHING_RODS, bait: [ItemIds.FISHING_BAIT], stationary: true, clueBase: 99000, ...BAIT_ROD,
+    fish: [FISH.STRANGLE_NEWSPAPER, FISH.STRANGLE_PIKE, FISH.STRANGLE_LOBSTER_POT, FISH.STRANGLE_OLD_BOOT, FISH.STRANGLE_CASKET,
+      FISH.STRANGLE_ACORN, FISH.STRANGLE_RED_TOPAZ, FISH.STRANGLE_CHROMIUM_INGOT, FISH.PARK_LOOP_HALF],
+    table: {
+      rolls: [[20, 20]],
+      preRoll: [[FISH.STRANGLE_ACORN, 1 / 500], [FISH.STRANGLE_RED_TOPAZ, 1 / 5000], [FISH.STRANGLE_CHROMIUM_INGOT, 1 / 500000]],
+      weighted: [[FISH.STRANGLE_NEWSPAPER, 3], [FISH.STRANGLE_PIKE, 2], [FISH.STRANGLE_LOBSTER_POT, 2], [FISH.STRANGLE_OLD_BOOT, 2], [FISH.STRANGLE_CASKET, 1]],
+      tertiary: [[FISH.PARK_LOOP_HALF, 1 / 660]],
+    },
+  }),
   // Wiki (Fishing): the spots never move. Captures 75, 83, 96, 792 and 1779 for the messages.
   KARAMBWAN_VESSEL: new FishingTool({
     id: ItemIds.KARAMBWAN_VESSEL, level: 65, animation: ANIM.VESSEL, fish: [FISH.KARAMBWAN],
@@ -539,12 +571,14 @@ const SPOT_TOOLS_BY_NPC = new Map([
   [NpcIds.FISHING_SPOT_62, { Fish: TOOLS.KARAMBWAN_VESSEL }],
   // Civitas illa Fortis's park pond (civitas_park_fishingspot_hmm), its lone "Cast".
   [NpcIds.FISHING_SPOT_101, { Cast: TOOLS.PARK_NET }],
+  // The Stranglewood's dock (Desert Treasure II's Fishing spot, "Cast").
+  [NpcIds.FISHING_SPOT_96, { Cast: TOOLS.STRANGLEWOOD_ROD }],
 ]);
 
 // Clue bottle bases are the documented heron bases for these catches. Other catches with no
 // sourced base remain unsupported here; this is not a claim that they cannot yield bottles.
 const CLUE_BOTTLE_FISH = new Set([
-  FISH.SHRIMP, FISH.ANCHOVY, FISH.SARDINE, FISH.HERRING, FISH.TROUT, FISH.SALMON,
+  FISH.SHRIMP, FISH.ANCHOVY, FISH.SARDINE, FISH.HERRING, FISH.TROUT, FISH.SALMON, FISH.RAINBOW_FISH,
   FISH.PIKE, FISH.TUNA, FISH.LOBSTER, FISH.SWORDFISH, FISH.SHARK, FISH.SHARK_BAREHAND, FISH.TUNA_BAREHAND, FISH.SWORDFISH_BAREHAND,
   FISH.MACKEREL, FISH.COD, FISH.BASS, FISH.MONKFISH, FISH.CAVE_EEL, FISH.INFERNAL_EEL,
   FISH.SACRED_EEL, FISH.ANGLERFISH, FISH.DARK_CRAB, FISH.KARAMBWANJI, FISH.KARAMBWAN,
@@ -590,7 +624,22 @@ function getSpotTool(npcId, definition, clickType, player = null) {
   // Otto has taught it (otherwise the harpoon's own "no harpoon" refusal).
   if (tool === TOOLS.SHARK_HARPOON && player && !hasHarpoon(player) && barehandTaught(player)) return TOOLS.BAREHAND_SHARK;
   if (tool === TOOLS.HARPOON && player && !hasHarpoon(player) && barehandTaught(player)) return TOOLS.BAREHAND_HARPOON;
+  if (tool === TOOLS.FLY_FISHING_ROD && player && luresRainbowFish(player)) return TOOLS.RAINBOW_FLY_ROD;
   return tool;
+}
+
+/**
+ * Whether Lure fishes rainbow fish: stripy feathers are carried (inventory or tackle box). With plain
+ * feathers too, the stripy ones come first from 38 Fishing (no OSRS source; only RSPS code, OpenRune-Server,
+ * tries rainbow fish first); below that the plain ones fish trout and salmon, as does a plain rod that needs
+ * no bait (a league relic's bare hands). Stripy feathers are a members item, unusable on a free world.
+ */
+function luresRainbowFish(player) {
+  const holds = (id) => player.getInventory().contains(id) || storedAmount(player, id) > 0;
+  const usableHere = WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(ItemIds.STRIPY_FEATHER)?.isMembers !== true;
+  if (!usableHere || !holds(ItemIds.STRIPY_FEATHER)) return false;
+  if (getFishingLevel(player) >= TOOLS.RAINBOW_FLY_ROD.level) return true;
+  return !holds(ItemIds.FEATHER) && !findTool(player, TOOLS.FLY_FISHING_ROD)?.baitless;
 }
 
 /**
@@ -651,7 +700,7 @@ function findTool(player, tool) {
 
 /** Ticks to the next catch roll: the tool's, as content adjusts it ("fishing:interval", a league relic's faster harpoon). */
 function catchInterval(player, tool) {
-  const request = { player, ticks: rollInterval(tool) };
+  const request = { player, ticks: rollInterval(tool), tool };
   pluginApi?.emitCustomEvent("fishing:interval", request);
   return Math.max(1, request.ticks | 0);
 }
@@ -692,8 +741,8 @@ function storageRoom(player, itemId) {
 }
 
 /** An open container takes the catch first ("storage:gather"); the rest goes to the inventory. */
-function giveCatch(player, itemId, amount, xp = 0) {
-  const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp };
+function giveCatch(player, itemId, amount, xp = 0, tool = null) {
+  const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool };
   pluginApi?.emitCustomEvent("storage:gather", request);
   if (amount > request.stored) {
     player.getInventory().addItem(new Item(itemId, amount - request.stored));
@@ -862,18 +911,19 @@ function inventoryBlocks(player, tool) {
  * its own chance to be cooked (Wiki: Infernal harpoon), which gives Cooking XP and uses an infernal
  * charge. That the extra uses no crystal harpoon charge is inferred, not Wiki.
  * Wiki (Spirit flakes): non-fish catches and tertiary items are eligible for the flakes' double
- * catch, so big net junk doubles; Rada's blessing text is silent on junk, so it stays fish-only.
+ * catch, so big net junk doubles. Rada's blessing stays fish-only except at Stranglewood,
+ * whose Wiki page explicitly includes non-fish items.
  */
-function landExtra(player, variant, fish, amount, flaked) {
+function landExtra(player, tool, variant, fish, amount, flaked) {
   const source = RadasBlessing.rollExtraFish(player, flaked ? SpiritFlakes.EXTRA_FISH_CHANCE : 0);
-  if (!source || (source === "blessing" && fish.junk)) return;
+  if (!source || (source === "blessing" && fish.junk && tool !== TOOLS.STRANGLEWOOD_ROD)) return;
   const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : null;
   if (variant.infernal && InfernalHarpoon.tryCookFish(player, fish.id)) {
     if (message) spam(player, message);
     return;
   }
   if (!hasRoom(player, fish)) return;
-  giveCatch(player, fish.id, amount);
+  giveCatch(player, fish.id, amount, 0, tool);
   if (message) spam(player, message);
 }
 
@@ -888,11 +938,12 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     const amount = fish.amount(player);
     landed.push({ fish, kind, amount, flaked: tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player) });
     if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
-      giveCatch(player, fish.id, amount, fish.experience * xpMultiplier);
+      giveCatch(player, fish.id, amount, fish.experience * xpMultiplier, tool);
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
-      if (fish.junk) pluginApi.emitCustomEvent("fishing:junk", { player, itemId: fish.id, amount });
+      // `place` names the spot with a table of its own: "stranglewood" or "fortis-park".
+      if (fish.junk) pluginApi.emitCustomEvent("fishing:junk", { player, itemId: fish.id, amount, place: tool === TOOLS.STRANGLEWOOD_ROD ? "stranglewood" : tool === TOOLS.PARK_NET ? "fortis-park" : undefined });
     }
     if (variant.crystal) {
       CrystalHarpoon.tryUseCharge(player);
@@ -904,7 +955,7 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   }
   // Rada's blessing and the flakes roll once for each fish, after the whole catch has its slots.
   for (const { fish, amount, flaked } of landed) {
-    landExtra(player, variant, fish, amount, flaked);
+    landExtra(player, tool, variant, fish, amount, flaked);
   }
   // One bottle roll set per natural catch batch; Rada's extra is not another action.
   // The tutorial pond is outside the supported scope; no retail exclusion is inferred.
@@ -974,7 +1025,7 @@ function startFishing(player, npc, tool, activeSessions) {
  * after the start line, as recorded with the timer clear.
  */
 function firstCatchTick(player, tool) {
-  const ready = ROLL_READY_TICKS.get(player);
+  const ready = SkillingTimer.readyAt(player, fishingTick);
   if (ready !== undefined && ready >= fishingTick) return Math.max(ready, fishingTick + 1);
   return fishingTick + Math.min(tool.firstRoll ?? Infinity, catchInterval(player, tool));
 }
@@ -996,6 +1047,7 @@ class FishingTask extends Task {
   execute() {
     this.cycle++;
     fishingTick = this.cycle;
+    SkillingTimer.step("fishing");
 
     // A session restarted this tick is re-added to the map, which the loop would visit again.
     const restarted = new Set();
@@ -1085,8 +1137,7 @@ class FishingTask extends Task {
         continue;
       }
       session.nextCatchTick = this.cycle + catchInterval(player, session.tool);
-      ROLL_READY_TICKS.set(player, session.nextCatchTick);
-      LAST_ROLL_TICKS.set(player, this.cycle);
+      SkillingTimer.roll(player, session.nextCatchTick, this.cycle);
       if (animateOnRoll && !barehand) player.performAnimation(new Animation(session.tool.loopAnimationId));
 
       let caught = rollCatch(player, session.tool, Math.random, variant.bonus);
@@ -1152,22 +1203,7 @@ function pauseFishing(event) {
 
 function endFishingSession({ player }) {
   stopFishing(activeSessionsRef, player, false);
-  ROLL_READY_TICKS.delete(player);
-  LAST_ROLL_TICKS.delete(player);
-}
-
-/**
- * A skilling delay (SkillActions.delaySkilling) sets the timer to `ticks` from now, clearing the interval the last
- * roll left; a spot clicked meanwhile rolls when it runs out (Wiki Tick_manipulation, 3-tick fishing: on the tick of
- * an XP drop, set the timer to three and fish again, turning a rod's 5 ticks into 3).
- * While the timer is positive a delay does nothing (Wiki: it is set "if the timer is not positive"), so a delay used
- * mid-interval doesn't push the roll back and a delay already running is not extended. A roll's own tick counts as
- * run out: the Wiki's timer is 0 there, though the task has already set the next interval.
- */
-function delaySkillingTimer({ player, ticks }) {
-  const ready = ROLL_READY_TICKS.get(player);
-  if (ready !== undefined && ready > fishingTick && LAST_ROLL_TICKS.get(player) !== fishingTick) return;
-  ROLL_READY_TICKS.set(player, fishingTick + ticks);
+  SkillingTimer.clear(player);
 }
 
 module.exports = {
@@ -1192,7 +1228,7 @@ module.exports = {
     Relocation.attach(api, { spotTools: npcSpotTools, names: FISHING_SPOT_NAMES });
 
     api.onPlayerDisconnect(endFishingSession);
-    api.onCustomEvent("skills:delay", delaySkillingTimer);
+    api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseFishing);
     api.onCustomEvent("player:interaction-cleared", interruptFishingForInteraction);
     api.onCustomEvent("player:emote", interruptFishingForEmote);
@@ -1221,6 +1257,8 @@ module.exports = {
   rollCatch,
   rollTable,
   findTool,
+  catchInterval,
+  giveCatch,
   getSpotTool,
   hasHarpoon,
   spotTools,

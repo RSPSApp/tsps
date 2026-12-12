@@ -23,8 +23,6 @@ const FILTERS: Readonly<Record<string, { title: string; test: (q: HelperQuest) =
     PLAYER_MADE_QUESTS: { title: "Player-made quests", test: (q) => typeOf(q) === "PLAYER_QUEST" },
 };
 
-export const filterTitle = (filter: string): string => FILTERS[filter]?.title ?? filter;
-
 const byName = (a: HelperQuest, b: HelperQuest) => normalizeQuestName(a.name).localeCompare(normalizeQuestName(b.name));
 /** Comparator.comparing(indexOf): an unlisted quest (-1) sorts first, as upstream's does. */
 const byIndex = (key: "optimalOrder" | "ironmanOrder" | "releaseOrder") => (a: HelperQuest, b: HelperQuest) => (a[key] ?? -1) - (b[key] ?? -1);
@@ -115,6 +113,6 @@ export type AssistanceLevel = keyof typeof ASSISTANCE_LEVELS;
 
 /** Skill.values() as the skill filter lists them, by RuneLite Skill name. */
 export const FILTER_SKILLS = [
-    "Attack", "Strength", "Defence", "Ranged", "Prayer", "Magic", "Runecraft", "Construction", "Hitpoints", "Agility", "Herblore", "Thieving",
-    "Crafting", "Fletching", "Slayer", "Hunter", "Mining", "Smithing", "Fishing", "Cooking", "Firemaking", "Woodcutting", "Farming", "Sailing",
+    "Attack", "Defence", "Strength", "Hitpoints", "Ranged", "Prayer", "Magic", "Cooking", "Woodcutting", "Fletching", "Fishing", "Firemaking",
+    "Crafting", "Smithing", "Mining", "Herblore", "Agility", "Thieving", "Slayer", "Farming", "Runecraft", "Hunter", "Construction", "Sailing",
 ] as const;

@@ -41,9 +41,10 @@
  *  - The world's Jack at 2099,3921 stands on the unwalkable bank counter, so the
  *    quest spawns its own owner-only Jack on the bank floor at 2099,3919 while
  *    stages 16-29 run (same pattern as Lunar Diplomacy's Baba Yaga/Jack).
- *  - Astral Contact is not implemented, so "gearing-up-astral-contacting-cyrisus"
- *    and "gearing-up-showing-him-gear-through-astral-contact" never play; the
- *    in-person variant carries both beats of the gear check.
+ *  - NPC Contact during the armour errand, before the player has the chest, plays
+ *    "gearing-up-astral-contacting-cyrisus". Showing the chest through the spell
+ *    is one recorded example of varying lines, so that talk is not played. The
+ *    in-person gear check still carries that beat.
  *  - The fight is one owner-only boss at a time in the Dream World arena
  *    (1824,5144-5152,2). A Doubt is not summoned, the overhead dialogue
  *    variants are not played, and the arena's one static Inadequacy
@@ -611,6 +612,15 @@ module.exports = function registerDreamMentorQuest(api) {
       return;
     }
     recoveryChat(player, npcId);
+  }
+
+  /** Cyrisus on NPC Contact, before the chest: his "visit the bank" lines. */
+  function contactCyrisus(event) {
+    if (event.contactId !== 13 || event.handled) return;
+    const { player } = event;
+    if (stageOf(player) !== STAGE_ARMOUR || held(player, CHEST_ITEM_ID)) return;
+    event.handled = true;
+    startTranscript(api, player, CYRISUS_SITTING_NPC_ID, PAGE, "gearing-up-astral-contacting-cyrisus");
   }
 
   function talkCaveNpcAtArmour(player, npcId) {
@@ -1346,6 +1356,7 @@ module.exports = function registerDreamMentorQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("magic:npc-contact-selected", contactCyrisus);
   api.onItemOnNpc(handleItemOnNpc, { noted: false });
   api.onItemOnItem(handleItemOnItem, { noted: false });
   api.onItemOnObject(handleItemOnObject, { noted: false });

@@ -22,7 +22,8 @@
  * anywhere on a free-to-play world; what is already inside still comes out, as only using it is members-only.
  *
  * Not done: the clothes and cape pouches (the Lumberjack and Forestry outfits and the
- * Woodcutting cape the cache also lists need one installed), and the rations' run-energy effect with felling axes.
+ * Woodcutting cape the cache also lists need one installed). A successful chop already spends a
+ * ration for run energy (Woodcutting.plugin.js): under 90% energy, a 30% chance restores 20%.
  */
 const Storage = require("./Common.StorageItems");
 const FreeToPlay = require("../../modes/FreeToPlay.plugin");

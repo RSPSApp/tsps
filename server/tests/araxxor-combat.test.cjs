@@ -1094,3 +1094,88 @@ test("the fight duration is m:ss without precise timing and m:ss.cc with it", ()
   assert.equal(Corpse.formatTicks(176, true), "1:45.60");
   assert.equal(Corpse.formatTicks(176), "1:45.60");
 });
+
+test("her brood, the bar's fade and the kill's start follow her death animation, later when she was walking", () => {
+  const { World } = require("../dist/game/World");
+  const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
+  const Corpse = require("../plugins/bosses/araxxor/Corpse.Araxxor");
+  const Hud = require("../plugins/bosses/araxxor/Hud.Araxxor");
+  let tasks = [];
+  class Task {
+    constructor(delay) { this.delay = delay; this.left = delay; this.running = true; }
+    stop() { this.running = false; }
+  }
+  // A world tick as the server runs it: the cycle goes up, then the tasks.
+  const tick = () => {
+    World.processCycle += 1;
+    for (const task of tasks.slice()) {
+      if (task.running && --task.left <= 0) {
+        task.left = task.delay;
+        task.execute();
+      }
+    }
+    tasks = tasks.filter((task) => task.running);
+  };
+  const now = () => World.getProcessCycle();
+  const events = [];
+  const core = {
+    Animation: class {},
+    Task,
+    TaskManager: { submit: (task) => tasks.push(task) },
+    World: { getProcessCycle: now, getRemoveNPCQueue: () => ({ push() {} }) },
+    NPCDeathTask,
+    CombatMethod: class {},
+    CombatType: {},
+    NpcIdentifiers: {},
+  };
+  const api = new Proxy({
+    core,
+    getBonusManager: () => null,
+    emitCustomEvent: (name) => events.push([name, now()]),
+  }, { get: (target, key) => (key in target ? target[key] : () => {}) });
+  Corpse.attach(api);
+  Minions.attach(api);
+  Hud.attach(api);
+  const savedCycle = World.getProcessCycle();
+  /** She dies on T, with her last step `stepped` ticks before (null: she never stepped). */
+  const kill = (stepped) => {
+    tasks = [];
+    events.length = 0;
+    World.processCycle = 1000;
+    const T = now();
+    const seen = {};
+    const spawn = (name, id) => ({
+      getId: () => id,
+      isRegistered: () => true,
+      getHitpoints: () => 10,
+      setAttribute() {},
+      getCombat: () => ({ reset() {} }),
+      setMobileInteraction() {},
+      getMovementQueue: () => ({ setBlockMovement() {} }),
+      performAnimation: () => { seen[name] = now() - T; },
+    });
+    const session = { minions: [spawn("brood", Shared.MINION_ID.acidic)], eggs: [{ npc: spawn("egg", Shared.EGG_ID.acidic) }] };
+    const attributes = new Map([[Shared.ATTR_ENCOUNTER, session]]);
+    const boss = {
+      getId: () => Shared.BOSS_ID,
+      getAttribute: (key) => attributes.get(key),
+      setAttribute: (key, value) => attributes.set(key, value),
+      // Her step on T comes after the killing hit, in her turn: read from T+1, as NPCDeathTask does.
+      getMovementQueue: () => ({ getLastMoveCycle: () => (stepped === null ? -1 : T - stepped) }),
+    };
+    Hud.bars.set(boss, { player: {}, current: 0 });
+    Corpse.bossDying({ npc: boss });
+    for (let i = 0; i < 14; i++) tick();
+    const fade = events.find(([name]) => name === "boss-hud:hide");
+    return { deathAt: session.deathAt - T, brood: seen.brood, egg: seen.egg, fade: fade && fade[1] - T };
+  };
+  try {
+    // Captured from her death animation: the brood +0, the eggs +1, the bar's fade +9.
+    assert.deepEqual(kill(null), { deathAt: 1, brood: 1, egg: 2, fade: 10 }, "standing: her animation on T+1");
+    assert.deepEqual(kill(3), { deathAt: 1, brood: 1, egg: 2, fade: 10 }, "last step on T-3: T+1");
+    assert.deepEqual(kill(1), { deathAt: 2, brood: 2, egg: 3, fade: 11 }, "last step on T-1: T+2");
+    assert.deepEqual(kill(0), { deathAt: 3, brood: 3, egg: 4, fade: 12 }, "stepped on T: T+3");
+  } finally {
+    World.processCycle = savedCycle;
+  }
+});

@@ -18,13 +18,14 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
-const { deflateSync } = require("node:zlib");
+const { deflateSync, inflateSync } = require("node:zlib");
 const Document = require("./Document.CacheEditor.cjs");
+const { PNG } = require("pngjs");
 const Files = require("../../world/CustomAnimationFiles.cjs");
 
 const ASSET_KINDS = {
     model: { index: 7, start: 1000000, label: "Model", extension: ".dat", maxBytes: 1024 * 1024, magic: true },
-    sprite: { index: 8, start: 2000000, label: "Sprite", extension: ".dat", maxBytes: 1024 * 1024, magic: false },
+    sprite: { index: 8, start: 2000000, label: "Sprite", extension: ".png", maxBytes: 1024 * 1024, magic: false },
     texture: { index: 9, start: 3000000, label: "Texture", extension: ".dat", maxBytes: 1024 * 1024, magic: false },
     // Sequence and spot animation ids: above the cache's, below the 16-bit limit an animation id has.
     animation: { index: null, start: 50000, end: 65534, label: "Animation", folder: true, maxBytes: 1024 * 1024 },
@@ -231,6 +232,90 @@ function addModel(root, { name, data, library, replace }) {
     }, replace);
 }
 
+/** Decode before storing or sending pixels; bound allocations from the PNG header first. */
+function decodeSprite(bytes) {
+    if (!Buffer.isBuffer(bytes) || bytes.length < 33 || bytes.length > ASSET_KINDS.sprite.maxBytes
+        || !bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))
+        || bytes.toString("ascii", 12, 16) !== "IHDR") throw error("Select a valid PNG sprite");
+    const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
+    if (!width || !height || width > 512 || height > 512) throw error("Sprites must be between 1 and 512 pixels on each side");
+    try {
+        // pngjs accepts repeated IHDR chunks and inflates Adam7 data without a size limit.
+        // Check the entire chunk directory and bound inflation before calling its decoder.
+        const compressed = [];
+        let ended = false;
+        for (let offset = 8; offset < bytes.length;) {
+            if (offset + 12 > bytes.length) throw new Error("Truncated PNG chunk");
+            const length = bytes.readUInt32BE(offset);
+            const end = offset + length + 12;
+            const type = bytes.toString("ascii", offset + 4, offset + 8);
+            if (end > bytes.length || (offset === 8 && length !== 13)
+                || (type === "IHDR" && offset !== 8)) throw new Error("Invalid PNG chunk directory");
+            if (type === "IDAT") compressed.push(bytes.subarray(offset + 8, end - 4));
+            if (type === "IEND") {
+                if (length !== 0 || end !== bytes.length) throw new Error("Invalid PNG ending");
+                ended = true;
+            }
+            offset = end;
+        }
+        if (!ended || !compressed.length) throw new Error("Incomplete PNG");
+        // RGBA16 plus Adam7's extra row filters and sub-byte row padding.
+        inflateSync(Buffer.concat(compressed), { maxOutputLength: (width * 8 + 8) * (height + 8) });
+        const decoded = PNG.sync.read(bytes, { checkCRC: true });
+        if (decoded.width !== width || decoded.height !== height) throw new Error("PNG dimensions changed");
+        return { width, height, rgba: decoded.data.toString("base64") };
+    } catch { throw error("The PNG sprite could not be decoded"); }
+}
+
+function addSprite(root, { name, data, replace }) {
+    if (typeof data !== "string" || data.length > Math.ceil(ASSET_KINDS.sprite.maxBytes / 3) * 4) throw error("Missing or oversized PNG data");
+    const bytes = Buffer.from(data, "base64");
+    if (bytes.toString("base64") !== data) throw error("Invalid PNG data");
+    const { width, height } = decodeSprite(bytes);
+    const document = Document.read(root);
+    const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 32);
+    if (replace === undefined) {
+        const existing = (document.assets ?? []).find(row => row.kind === "sprite" && row.hash === hash);
+        if (existing) return { asset: existing, reused: true, revision: Document.revision(document), document };
+    }
+    const id = replace === undefined ? nextId(document, "sprite", root) : Number(replace);
+    const file = path.join(assetRoot(root), "sprite", `${hash}.png`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    if (!fs.existsSync(file)) fs.writeFileSync(file, bytes, { flag: "wx" });
+    return commit(root, document, { kind: "sprite", id, name: String(name ?? "").trim().slice(0, 64) || `sprite-${id}`,
+        file: `sprite/${hash}.png`, hash, size: bytes.length, width, height }, replace);
+}
+
+function sprite(root, id) {
+    const row = assetsOf(root).find(asset => asset.kind === "sprite" && asset.id === id);
+    if (!row) return undefined;
+    const bytes = readAsset(root, row);
+    if (!bytes) throw error(`Sprite ${id}'s PNG is missing`, 404);
+    return { id, png: bytes.toString("base64"), ...decodeSprite(bytes) };
+}
+
+function crownIds(ranks) {
+    const ids = [...new Set(ranks.filter(rank => rank.crown?.kind === "sprite").map(rank => rank.crown.id))].sort((a, b) => a - b);
+    if (ids.length > 128) throw error("At most 128 custom crown sprites are supported");
+    return ids;
+}
+
+function crownFrame(ranks, id) {
+    const index = crownIds(ranks).indexOf(id);
+    if (index < 0) throw error(`Sprite ${id} is not a rank crown`);
+    return 128 + index;
+}
+
+function customModIcons(root, ranks) {
+    return crownIds(ranks).map((id, index) => {
+        const image = sprite(root, id);
+        if (!image) throw error(`Rank crown sprite ${id} does not exist`);
+        const { width, height, rgba } = image;
+        if (width > 32 || height > 32) throw error(`Rank crown sprite ${id} must be at most 32 by 32 pixels`);
+        return { frame: 128 + index, width, height, rgba };
+    });
+}
+
 /** The files of an animation or graphic upload: `files` (base64 by path) or a folder under data/models. */
 function folderFilesOf(root, { files, library }) {
     if (library !== undefined) {
@@ -383,9 +468,10 @@ function addAsset(root, payload, core) {
     if (payload.replace !== undefined && !Number.isInteger(Number(payload.replace))) throw error("replace is an asset id");
     let result;
     if (kind === "model") result = addModel(root, payload);
+    else if (kind === "sprite") result = addSprite(root, payload);
     else if (kind === "animation") result = addAnimation(root, payload, core ?? {});
     else if (kind === "graphic") result = addGraphic(root, payload, core ?? {});
-    else throw error("Only model, animation and graphic uploads are supported; sprites and textures can be browsed");
+    else throw error("Only model, sprite, animation and graphic uploads are supported; textures can be browsed");
     const { document, ...answer } = result;
     return answer;
 }
@@ -523,5 +609,5 @@ function exportAsset(root, { kind, id, folder, overwrite = false }) {
 
 module.exports = {
     isCacheModel, ASSET_KINDS, FOLDER_KINDS, kindOf, assetRoot, assetsPath, libraryRoot, assetsOf, addAsset, renameAsset, readAsset,
-    customModels, assetNames, library, exportAsset, folderHash,
+    customModels, assetNames, library, exportAsset, folderHash, decodeSprite, sprite, crownFrame, customModIcons,
 };

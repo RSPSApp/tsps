@@ -10,6 +10,9 @@
  *   api.emitCustomEvent("prayer:bone", { itemId, bone: null })
  *     -> sets `bone` to the bone's row ({ xp, level, ... }) when `itemId` is a bone, for content
  *        that gives its own experience (altars).
+ *   api.emitCustomEvent("prayer:ash", { itemId, ash: null })
+ *     -> sets `ash` to the demonic-ash row ({ xp }) when `itemId` is one, for an offering that
+ *        is not a scatter (the sacred bone burner).
  *   api.onCustomEvent("prayer:bone-restore", (event) => { event.restore = event.points; })
  *     -> asked after every burial; `points` is the bone's restore, and Prayer gives back
  *        `restore` once, so two sources (the Catacombs, a dragonbone necklace) never stack.
@@ -34,6 +37,23 @@ let ashes = null;
 const burials = new WeakMap();
 const BURY_CONFIRMATION = "Bury the bones? (This grants Prayer XP)";
 const BURY_OPTIONS = ["Yes", "No", "Yes, don't ask me again"];
+// Live option dialogue (chisel.weirdgloop.org/dialogue/content/603): the line the 11 December 2017
+// update added for burying inside the level-38 church. Cancel leaves the bone. The upstairs floor
+// and the other chaos temples are outside this outline (Wiki map polygon, Chaos Temple (church)).
+const CHURCH_BURY_QUESTION = "Are you sure you want to do that?";
+const CHURCH_BURY_YES = "Bury the bone";
+const CHURCH_BURY_NO = "Cancel";
+const CHAOS_TEMPLE_CHURCH = [
+  [2950, 3816, 2950, 3816], [2949, 3817, 2952, 3817], [2948, 3818, 2952, 3818],
+  [2947, 3819, 2957, 3819], [2946, 3820, 2957, 3821], [2947, 3822, 2957, 3822],
+  [2948, 3823, 2952, 3823], [2949, 3824, 2952, 3824], [2950, 3825, 2950, 3825],
+];
+
+function inChaosTempleChurch(location) {
+  if (!location || location.getZ() !== 0) return false;
+  const x = location.getX(), y = location.getY();
+  return CHAOS_TEMPLE_CHURCH.some(([x1, y1, x2, y2]) => x >= x1 && x <= x2 && y >= y1 && y <= y2);
+}
 
 /**
  * world.json `pluginConfig` `"Prayer:sequentialBurying": true` (overridable in world.local.json)
@@ -105,13 +125,25 @@ function buryRequest(request) {
     : boneFor(request?.itemId) ?? (request?.crushed ? null : ashFor(request?.itemId));
   if (!bone || !request.player) return;
   if (request.crushed && bone.crush === false) return;
-  award(request.player, request.itemId, bone, request.scale ?? 1);
+  let scale = request.scale ?? 1;
+  // Pyre charges apply to a buried bone, including one the bonecrusher crushes. Ashes do not.
+  if (request.ashes !== true && boneFor(request.itemId) && !bone.groundOnly) {
+    const bonus = { player: request.player, scale: 1 };
+    api.emitCustomEvent("barbarian-pyre:burial-bonus", bonus);
+    if (bonus.scale === 3) scale *= 3;
+  }
+  award(request.player, request.itemId, bone, scale);
   request.handled = true;
 }
 
 /** "prayer:bone": the bone's row for `itemId`. */
 function boneRequest(request) {
   if (request) request.bone = inventoryBoneFor(request.itemId);
+}
+
+/** "prayer:ash": the demonic-ash row for `itemId`. */
+function ashRequest(request) {
+  if (request) request.ash = ashFor(request.itemId);
 }
 
 function groundBoneFor(event) {
@@ -190,6 +222,16 @@ function buryBone({ player, itemId, slot }) {
     player.sendMessage(`You need a Prayer level of ${bone.level} to bury these bones.`);
     return true;
   }
+  if (inChaosTempleChurch(player.getLocation())) {
+    player.getClickDelay().reset();
+    api.sendMultiChatboxPrompt(player, CHURCH_BURY_QUESTION,
+      CHURCH_BURY_YES, () => {
+        if (sequentialBurying()) burySequence(player, itemId, slot, bone);
+        else buryOnce(player, itemId, slot, bone);
+      },
+      CHURCH_BURY_NO, () => player.getPacketSender().sendInterfaceRemoval());
+    return true;
+  }
   if (sequentialBurying()) burySequence(player, itemId, slot, bone);
   else buryOnce(player, itemId, slot, bone);
   return true;
@@ -208,7 +250,9 @@ function consumeBone(player, itemId, slot, bone) {
   if (inventory.get(slot)?.getId() !== itemId) return false;
   inventory.deleteAtSlot(slot, 1);
   spam(player, DIG_MESSAGE);
-  award(player, itemId, bone, 1);
+  const bonus = { player, scale: 1 };
+  api.emitCustomEvent("barbarian-pyre:burial-bonus", bonus);
+  award(player, itemId, bone, bonus.scale === 3 ? 3 : 1);
   // "prayer:buried" { player, itemId }: a bone buried by hand (a league's "Bury 6 bones").
   api.emitCustomEvent("prayer:buried", { player, itemId });
   return true;
@@ -349,6 +393,7 @@ module.exports = {
     api.onCustomEvent("magic:can-telekinetic-grab", preventGroundOnlyBoneTelegrab);
     api.onCustomEvent("prayer:bury", buryRequest);
     api.onCustomEvent("prayer:bone", boneRequest);
+    api.onCustomEvent("prayer:ash", ashRequest);
     api.onCanUseItem(interruptBurialForItem);
     api.onPlayerLogout(stopBurial);
     api.onPlayerDisconnect(stopBurial);

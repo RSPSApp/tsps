@@ -52,6 +52,14 @@ const CARD_SETS = [
   { hint: "There are many ways to hide one's face; much like the way that this pattern is hidden.",
     related: [41191, 41195, 27101],
     others: [41201, 41225, 41176, 41163, 41218, 41198, 41192, 41229, 41149, 41153, 41226, 41155] },
+  // 100725 tick 13019, passed with these three selected (varp 1037 = 20496).
+  { hint: "Wear one of these when you don't want to be recognised.",
+    related: [41191, 41195, 27101],
+    others: [41201, 41225, 41218, 41198, 41176, 41153, 41155, 41226, 41163, 41149, 41192, 41229] },
+  // 100725 tick 13057, passed with these three selected (varp 1037 = 16404).
+  { hint: "This pattern is igniting my brain.",
+    related: [41229, 41154, 41232],
+    others: [41183, 41150, 41163, 41151, 41194, 41164, 29232, 41175, 41209, 41213, 41162, 41158] },
   { hint: "I'm feeling dehydrated.",
     related: [41152, 41162, 27097],
     others: [41217, 41197, 41181, 41208, 41170, 41158, 41163, 41154, 41232, 41171, 41151, 41150] },

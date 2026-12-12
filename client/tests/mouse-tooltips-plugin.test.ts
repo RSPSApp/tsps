@@ -208,3 +208,68 @@ const boundedRects = boundedOverlay.draw({ renderer: { canvas: { width: 220, hei
 assert.equal(boundedRects.length, 1);
 assert.ok(boundedRects[0].w <= 180 && boundedRects[0].x + boundedRects[0].w <= 220);
 assert.ok(boundedRects[0].h > 20, 'a long explanation wraps onto multiple lines');
+
+// A tooltip following the mouse changes its signature every frame the mouse moves. Without
+// coverage() that redrew the whole widget UI each time; with it, only its old and new boxes.
+{
+    const { planWidgetOverlayRedraw } = require("../ui/devoverlay/WidgetsOverlay");
+    let at = { x: 100, y: 100 };
+    const tips = new TooltipManager();
+    tips.add(() => ({ text: "Chop down Tree" }));
+    tips.add(() => ({ text: "Run energy: 100%<br>Weight: 12 kg" }));
+    const following = new TooltipOverlay(tips, () => at);
+    let font: { measure(text: string): number } | undefined;
+    // The stub renderer has no glyph atlas: a draw gets the font to lay its boxes out (the first
+    // lookup) and then draws its text as if it had none.
+    let lookups = -1;
+    const context = {
+        renderer: { canvas: { width: 800, height: 600 }, drawRect() {} },
+        fontLoader: () => (lookups >= 0 && lookups++ > 0 ? undefined : font),
+        overlayTextScale: () => ({ x: 1.5, y: 1.5 }),
+        inputScale: () => ({ x: 1.5, y: 1.5 }),
+    } as any;
+    const draw = (o: TooltipOverlay) => {
+        lookups = 0;
+        try { return o.draw(context); } finally { lookups = -1; }
+    };
+    type R = { x: number; y: number; w: number; h: number };
+    const clamp = (x: number, y: number, w: number, h: number): R => ({ x, y, w, h });
+    const signatures = new WeakMap<object, string>(), rects = new WeakMap<object, R[]>();
+    const plan = () => planWidgetOverlayRedraw([following], [following], signatures as any, rects as any, clamp);
+
+    assert.equal(following.coverage(), undefined, "before a draw the scales and font are unknown");
+    assert.equal(plan().needsFullRedraw, true, "so the first tooltip redraws everything");
+    draw(following);
+    at = { x: 110, y: 104 };
+    assert.equal(following.coverage(), undefined, "boxes sized without the font are a guess");
+
+    font = { measure: (text) => text.length * 6 };
+    const first = draw(following);
+    rects.set(following, first);
+    signatures.set(following, following.signature());
+
+    at = { x: 300, y: 250 };
+    const coming = following.coverage();
+    assert.ok(coming, "after a draw the next boxes are known");
+    const moved = plan();
+    assert.equal(moved.needsFullRedraw, false, "a moved tooltip no longer redraws the whole UI");
+    assert.equal(moved.dirtyRects.length, 4, "two tooltips: where they were and where they go");
+    const drawn = draw(following);
+    assert.deepEqual(coming, drawn, "coverage is exactly where the draw then puts the boxes");
+    assert.equal(drawn[0].x, 450, "at the mouse, in device pixels");
+    assert.notDeepEqual(drawn, first);
+
+    // Kept on the canvas near the edge, the same in both.
+    at = { x: 530, y: 398 };
+    assert.deepEqual(following.coverage(), draw(following));
+    const edge = draw(following);
+    assert.ok(edge.every((r) => r.x + r.w <= 800 && r.y + r.h <= 600));
+
+    // No tooltip (menu open, mouse off the canvas): nothing new to cover, the old boxes clear.
+    rects.set(following, edge);
+    signatures.set(following, following.signature());
+    const none = new TooltipOverlay(new TooltipManager(), () => at);
+    draw(none);
+    assert.deepEqual(none.coverage(), [], "an overlay with nothing to show covers nothing");
+}
+console.log("Tooltip overlay coverage tests passed");

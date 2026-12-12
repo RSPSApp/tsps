@@ -1867,6 +1867,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     ZaSvlD: (player) => flag(player, MAGE_POSTQUEST_ATTRIBUTE),
     // The Mage of Zamorak page's "About that incantation..." (offered after Enter the Abyss).
     wTIyaP: (player) => stageOf(player) >= STAGE_COMPLETE,
+    // "After Temple of the Eye:" (the Z.M.I. rifts line), on both the Mage of Zamorak and quest pages.
+    MVDEyi: (player) => stageOf(player) >= STAGE_COMPLETE,
   };
 
   function answerCondition({ player, stepId }) {

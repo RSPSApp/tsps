@@ -25,6 +25,8 @@ const Common = require("./Common.MoonsOfPeril");
 
 const supplies = () => Common.data.supplies;
 const itemId = (name) => Common.core.ItemIdentifiers[name];
+/** Replacing an immediate cooking task must not cook twice in one world cycle. */
+const cookedCycles = new WeakMap();
 
 /** The quest is past its gathering (from the ritual on, Moons done included), or done. */
 function afterGathering(player) {
@@ -97,7 +99,10 @@ function cook({ player, objectId }) {
   repeat(player, () => {
     const entry = food();
     if (!entry) return false;
+    const cycle = Common.core.World.getProcessCycle();
+    if (cookedCycles.get(player) === cycle) return true;
     cookOne(player, entry, spec);
+    cookedCycles.set(player, cycle);
     return true;
   });
   return true;

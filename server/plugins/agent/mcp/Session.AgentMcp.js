@@ -5,20 +5,25 @@ module.exports = function registerSessionTools(ctx) {
 
   tool(
     "login",
-    "Log a player in with no client attached, through the normal login (a new name creates the account with this password). They stay online until logout; drive them with the other tools. A new account's first-login screens (the character designer, the Ironman setup, an unstarted league tutorial) are skipped unless onboarding is \"show\": they hold every world click until answered.",
+    "Log a player in with no client attached, through the normal login (a new name creates the account with this password). They stay online until logout; drive them with the other tools. A new account's first-login screens (the character designer, Tutorial Island, the Ironman setup, an unstarted league tutorial) are skipped unless onboarding is \"show\": they hold every world click until answered.",
     {
       username: z.string().min(1).max(12),
       password: z.string().min(1).max(64),
       onboarding: z.enum(["skip", "show"]).default("skip")
-        .describe("skip: default look/no Ironman setup; skip only a league tutorial at initial stage 0 without rewards or unlocks; progressed tutorials and other UI remain; show: retain onboarding"),
+        .describe("skip: default look/no Ironman setup; an unstarted Tutorial Island ends at the world spawn with no starter kit; skip only a league tutorial at initial stage 0 without rewards or unlocks; progressed tutorials and other UI remain; show: retain onboarding"),
     },
     async ({ username, password, onboarding }) => {
       const { player: p, error } = await core.connectHeadlessClient(username, password);
       if (!p) throw new Error(error);
       await sleepTicks(1);
       core.PluginManager.emitCustomEvent("agent-mcp:normal-player", { player: p });
-      // "account:skip-onboarding" { player }: the first-login screens step aside (MakeOverMage, Ironman).
-      if (onboarding === "skip") core.PluginManager.emitCustomEvent("account:skip-onboarding", { player: p });
+      // "account:skip-onboarding" { player }: the first-login screens step aside (MakeOverMage, Tutorial Island, Ironman).
+      if (onboarding === "skip") {
+        const before = p.getLocation().clone();
+        core.PluginManager.emitCustomEvent("account:skip-onboarding", { player: p });
+        // Taken off Tutorial Island: the move is placed on the next tick, and a walk sent before it is dropped.
+        if (!p.getLocation().equals(before)) await sleepTicks(1);
+      }
       return { username: p.getUsername(), ...status(find(p.getUsername())) };
     }
   );

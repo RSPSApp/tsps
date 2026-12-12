@@ -126,6 +126,14 @@ export class MovementQueue {
      */
     private stepBlocked = false;
     private stepBlockedByEntity = false;
+    /** Ticks in a row a follower's step was refused by who stands ahead (MovementQueue.FOLLOW_HELD_TICKS). */
+    private followHeldTicks = 0;
+    /**
+     * Ours: how long a follower pet stands held behind an NPC or player before it is reported as
+     * blocked (`movement:follow-blocked`), which Pets answers by bringing it beside its owner
+     * (Wiki Pet: a stuck pet teleports close to the player). No recording times it.
+     */
+    private static readonly FOLLOW_HELD_TICKS = 5;
     private lastSentDestX = Number.MIN_SAFE_INTEGER;
     private lastSentDestY = Number.MIN_SAFE_INTEGER;
     /** Ctrl-click run choice for the current path only; null follows the run setting. */
@@ -539,6 +547,11 @@ export class MovementQueue {
         return this.lastMoveCycle === World.getProcessCycle() - 1;
     }
 
+    /** The world cycle of this mobile's last step; negative before its first. */
+    public getLastMoveCycle(): number {
+        return this.lastMoveCycle;
+    }
+
     public wasBlockedByDynamicOccupancy(): boolean {
         return this.blockedByDynamicOccupancy;
     }
@@ -652,6 +665,7 @@ export class MovementQueue {
             if (!checkpoint) {
                 break;
             }
+            if (this.character.isNpc()) World.raiseNpcFlags(this.character as NPC);
             const next = ServerPerf.measurePhase(
                 "movement.process.step_check",
                 () => this.validatedStep(current, checkpoint.position)
@@ -660,8 +674,10 @@ export class MovementQueue {
                 MovementQueue.log(`[movement.process] ${ownerLabel} blocked toward ${checkpoint.position.toString()} (checkpoint retained)`);
                 this.stepBlocked = true;
                 this.stepBlockedByEntity = this.blockedByDynamicOccupancy;
+                this.reportHeldFollower();
                 break;
             }
+            this.followHeldTicks = 0;
 
             // An area may veto the resolved NPC step, including an explicitly
             // clipping-ignoring walk. It never permits a candidate that failed
@@ -789,20 +805,22 @@ export class MovementQueue {
      * (NPC.BLOCKS_PLAYERS_FLAG: the Agility Pyramid's blocks) blocks players; they keep
      * their path and step on once it moves.
      *
-     * Upstream splits the two opt-outs (walk-through-NPCs and walk-through-players
-     * are separate NPC properties). Pets are this server's only walk-through NPC
-     * and need both, so one flag covers it; split canWalkThroughNPCs() if an NPC
-     * ever needs to pass NPCs but not players.
+     * An NPC outside entity collision passes other NPCs and players (NPC.canWalkThroughNPCs,
+     * NPC.canWalkThroughPlayers); one with NPC.WALK_THROUGH_NPCS_FLAG passes NPCs only; a
+     * follower pet holds no flag but passes neither (docs/entity-collision.md).
      */
     private isDynamicallyOccupied(next: Location, source: Location | null = null): boolean {
         const size = this.character.getSize();
         const privateArea = this.character.getPrivateArea();
-        if (this.character.isNpc() && !(this.character as NPC).canWalkThroughNPCs()) {
+        if (this.character.isNpc()) {
+            const npc = this.character as NPC;
             // Only the tiles the step enters: a large NPC's next footprint overlaps its current one,
             // and whatever stands under that overlap doesn't stop it (World.coversTile, issue 6116).
-            if (World.isNpcOccupyingTile(next, this.character as NPC, size, privateArea, true, source)) {
+            // An NPC outside entity collision reads neither the NPC flag nor the full one.
+            if (!npc.canWalkThroughNPCs() && World.isNpcOccupyingTile(next, npc, size, privateArea, true, source)) {
                 return true;
             }
+            if (npc.canWalkThroughPlayers()) return false;
             const ignored = this.ignoredOccupant?.isPlayer() ? this.ignoredOccupant.getAsPlayer() : null;
             if (World.isPlayerOccupyingTile(next, ignored, size, privateArea, true, source)) {
                 return true;
@@ -888,6 +906,8 @@ export class MovementQueue {
         const weight = Math.max(0, Math.min(64, p.getWeightKg()));
         const agility = p.getSkillManager().getCurrentLevel(Skill.AGILITY);
         const base = Math.floor((60 + Math.floor((67 * weight) / 64)) * (1 - agility / 300));
+        // The step's own cost, before any modifier (stamina, the endurance ring, a league): Ruinous Grace pays prayer for it.
+        PluginManager.emitCustomEvent("movement:run-step", { player: p, units: base });
         return Math.max(0, Math.floor(applyRunEnergyDrainModifiers(p, base)));
     }
 
@@ -920,6 +940,11 @@ export class MovementQueue {
         }
     }
 
+    /**
+     * The multi-combat icon is not set here: AreaManager.process owns it, later this cycle. Clearing
+     * it on every step outside the Wilderness flipped varbit 4605 off and on each tick in any
+     * multi-combat area, and its varp (1021) makes the client redraw the whole gameframe (script 902).
+     */
     private syncWildernessStateForMovedPlayer() {
         const player = this.character as Player;
         if ((player.isUnwatchedBot?.() ?? player.isPlayerBot?.()) === true) {
@@ -932,16 +957,13 @@ export class MovementQueue {
 
         if (inWilderness) {
             const wildernessLevel = Wilderness.levelAt(location.getX(), location.getY());
-            const multiIcon = Wilderness.isMulti(location.getX(), location.getY(), location.getZ()) ? 1 : 0;
             player.setWildernessLevel(wildernessLevel);
-            player.setMultiIcon(multiIcon);
             // The pvp_icons overlay (and its level text) is owned by the Wilderness plugin.
             packetSender.sendInteractionOption("Attack", 2, true);
             return;
         }
 
         player.setWildernessLevel(0);
-        player.setMultiIcon(0);
         packetSender.sendInteractionOption("null", 2, true);
     }
 
@@ -1134,6 +1156,22 @@ export class MovementQueue {
         // An alternative route can succeed with zero checkpoints while the
         // follower is still separated. It will never reach emitPathBlocked.
         if (checkpoints === 0 && followerDistance > 1) this.notifyFollowBlocked(following, "empty-route");
+    }
+
+    /** A follower pet held by who stands ahead of it for FOLLOW_HELD_TICKS is reported as blocked. */
+    private reportHeldFollower(): void {
+        const following = this.character.getFollowing?.();
+        const pet = following != null && this.character.isNpc()
+            && this.character.getAsNpc().isPet() && this.character.getAsNpc().getOwner() === following;
+        if (!pet || !this.stepBlockedByEntity) {
+            this.followHeldTicks = 0;
+            return;
+        }
+        if (++this.followHeldTicks < MovementQueue.FOLLOW_HELD_TICKS) return;
+        this.followHeldTicks = 0;
+        if (this.character.getLocation().getDistance(following.getLocation()) > 1) {
+            this.notifyFollowBlocked(following, "held-by-entity");
+        }
     }
 
     private notifyFollowBlocked(following: Mobile, reason: string): void {
@@ -1658,7 +1696,7 @@ export class MovementQueue {
                 ? PathFinder.reachedEntity(this.player, entity)
                 : targetValid() &&
                   this.player.getLocation().isWithinDistance(entity.getLocation(), range) &&
-                  (ignoreProjectileClip || RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation()))
+                  (ignoreProjectileClip || RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity))
         );
         if (reached()) {
             this.player.setMobileInteraction(entity);
@@ -1879,7 +1917,7 @@ export class MovementQueue {
         );
     }
 
-    public walkToObject(object: GameObject, action: Action, clickType = 0) {
+    public walkToObject(object: GameObject, action: Action, clickType = 0, itemId?: number) {
         const location = this.player.getLocation();
         const routeEvent: PluginObjectRouteEvent = {
             player: this.player,
@@ -1889,6 +1927,7 @@ export class MovementQueue {
             clickType,
             sourceLocation: { x: location.getX(), y: location.getY(), z: location.getZ() },
             destination: null,
+            ...(itemId === undefined ? {} : { itemId }),
         };
         // All object users share route overrides and reach restrictions, including items and bots.
         PluginManager.emitObjectRoute(routeEvent);
@@ -2116,7 +2155,7 @@ export class MovementQueue {
         // has been walked, on the arrival tick like a normal reach.
         return entity.isNpc() && this.points.length === 0 &&
             this.isWithinEntityInteractionDistance(entity.getLocation()) &&
-            RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation());
+            RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity);
     }
 
     canMove(): boolean {

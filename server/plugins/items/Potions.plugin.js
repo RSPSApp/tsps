@@ -339,13 +339,36 @@ function applyZamorakBrew(player, hpDamage = (hp) => Math.floor(hp * 0.12)) {
   getSkillManager(player).increaseCurrentLevel(Skill.PRAYER, prayerBoost, maxPrayer);
 }
 
+/**
+ * Guthix rest (Wiki): heals 5, up to 5 above base only from full health; 5% run energy; poison -1.
+ * Returns what the dose did, for its drink lines (guthixRestLines).
+ */
 function applyGuthixRest(player) {
   const current = getCurrentLevel(player, Skill.HITPOINTS);
   const base = getMaxLevel(player, Skill.HITPOINTS);
   const extraCap = current >= base ? 5 : 0;
-  if (current < base + extraCap) heal(player, 5, extraCap);
+  const atMaximum = current >= base + extraCap;
+  if (!atMaximum) heal(player, 5, extraCap);
+  const energyRestored = player.getRunEnergy() < 100;
   restoreRunEnergy(player, 5);
   curePoison(player, 1);
+  return { atMaximum, energyRestored };
+}
+
+/**
+ * rsprox captures: local 1002634 (rev 243) ticks 8753-8759 drinks a (3), (2) and (1) at base 69 Hitpoints:
+ * at 98.75% run energy and below the boost, "You drink the herbal tea.", "The potion restores some energy.",
+ * "The tea boosts your hitpoints." (Hitpoints 74); then twice at 74 and 100% energy, the drink line and
+ * "Your hitpoints are already boosted to maximum.". rsprox.net 1858 (rev 227) drinks a (3) at 99/99 and full
+ * energy: the drink and boost lines only. All spam, with no doses-left or finished line and no
+ * tracking_potions_sipped; the last cup leaves the empty cup. Ours: the boost line for a heal below base
+ * Hitpoints (no recording drinks one there).
+ */
+function guthixRestLines(itemId, outcome) {
+  const lines = ["You drink the herbal tea."];
+  if (outcome?.energyRestored) lines.push("The potion restores some energy.");
+  lines.push(outcome?.atMaximum ? "Your hitpoints are already boosted to maximum." : "The tea boosts your hitpoints.");
+  return lines;
 }
 
 /** Prayer restore that may over-heal by up to `overPercent` above base (ancient/forgotten brew). */
@@ -589,7 +612,7 @@ function boostClock() {
 function sendBoostDrainTimer({ player, remaining: restoreLeft }) {
   if (player?.isPlayerBot?.()) return;
   const { PrayerHandler } = pluginApi.core;
-  const preserve = PrayerHandler.isActivated(player, PrayerHandler.PRESERVE);
+  const preserve = preserving(player);
   const stretched = Boolean(player.getAttribute(ATTR_BOOST_CYCLE_PRESERVED));
   const now = boostClock();
   // Not running yet: after a login it resumes from the segment saved at logout, on the same tick
@@ -654,10 +677,16 @@ function hasDecayingBoost(player) {
   return false;
 }
 
+/** Preserve, or Ruinous Powers' Berserker (Wiki: boosted combat stats last 50% longer), is on. */
+function preserving(player) {
+  const { PrayerHandler } = pluginApi.core;
+  return PrayerHandler.isActivated(player, PrayerHandler.PRESERVE) === true || PrayerHandler.isActivated(player, PrayerHandler.BERSERKER) === true;
+}
+
 /** Whether Preserve is on and has been for 15 seconds. */
 function preserveWarm(player, now) {
   const { PrayerHandler } = pluginApi.core;
-  if (!PrayerHandler.isActivated(player, PrayerHandler.PRESERVE)) return false;
+  if (!preserving(player)) return false;
   return now - Number(player.getAttribute(ATTR_PRESERVE_SINCE)) >= PRESERVE_WARMUP_MS;
 }
 
@@ -670,6 +699,7 @@ function notePreserveWarm(player, now) {
  * turned off (after its warm-up) under 13 seconds before. The 13 seconds run to the cycle's end
  * `cycleEnd`, as the drain timer counts them, though the tick processing it may come a little after;
  * a Preserve warm after that end (a cycle held by an area) counts from now.
+ * Berserker uses the same stretch: `preserving` already counts it.
  */
 function preserveStretchesCycle(player, now, cycleEnd) {
   if (player.getAttribute(ATTR_BOOST_CYCLE_PRESERVED)) return false;
@@ -681,7 +711,8 @@ function preserveStretchesCycle(player, now, cycleEnd) {
 }
 
 function notePreserveActivated({ player, prayerId }) {
-  if (prayerId === pluginApi.core.PrayerHandler.PRESERVE) player.setAttribute(ATTR_PRESERVE_SINCE, boostClock());
+  const { PRESERVE, BERSERKER } = pluginApi.core.PrayerHandler;
+  if (prayerId === PRESERVE || prayerId === BERSERKER) player.setAttribute(ATTR_PRESERVE_SINCE, boostClock());
 }
 
 /**
@@ -852,7 +883,7 @@ function registerPotion(definition) {
     eatingDelay: definition.eatingDelay !== false,
     // false: the chugging barrel won't store it (Wiki: Chugging barrel refuses hunter mixes).
     chuggable: definition.chuggable !== false,
-    // Drinks with their own animation and messages: { animation, messages(itemId) } in place of
+    // Drinks with their own animation and messages: { animation, messages(itemId, outcome) } in place of
     // the potion swig and "You have finished your potion.".
     drink: definition.drink ?? null,
     // Whether a dose counts towards tracking_potions_sipped: not for the drinks (registerDrink) or
@@ -943,6 +974,19 @@ registerDrink({ name: "Beer", chains: [[Items.BEER]], emptyItemId: Items.BEER_GL
     heal(player, 1);
     boostSkill(player, Skill.STRENGTH, 1, 0.02);
     lowerSkillByCurrent(player, Skill.ATTACK, 1, 0.06);
+  } });
+
+// Beer tankard (Wiki): heals 4, Strength +(2 + 4% of base), Attack -(2 + 10% of current), the empty
+// Tankard left. rsprox captures (local 1001364 tick 3056, at 49 Attack / 63 Strength): human_eat, sound
+// 2401, two spam lines, Attack 43, Strength 67. The lines are the Wiki's ("You quaff the beer. You feel
+// slightly reinvigorated... but very dizzy too"), split as the recording splits them. Recorded difference:
+// that recording has no "slightly" ("You quaff the beer. You feel reinvigorated...").
+registerDrink({ name: "Beer tankard", chains: [[Items.BEER_TANKARD]], emptyItemId: Items.TANKARD,
+  drink: { messages: () => ["You quaff the beer. You feel slightly reinvigorated...", "...but very dizzy too."] },
+  requiresFoodPermission: true, shareable: false, effect: (player) => {
+    heal(player, 4);
+    boostSkill(player, Skill.STRENGTH, 2, 0.04);
+    lowerSkillByCurrent(player, Skill.ATTACK, 2, 0.1);
   } });
 
 // https://oldschool.runescape.wiki/w/Cider and /w/Brewing
@@ -1218,6 +1262,19 @@ for (const [name, id, lines, effect] of [
   registerDrink({ name, chains: [[id]], emptyItemId: null, drink: { messages: () => lines },
     requiresFoodPermission: true, shareable: false, effect });
 }
+
+// Lizardkicker, the Shayzien ale from The Cloak and Stagger (Wiki item page and the Ale table; no
+// capture drinks one): heals 0, Ranged +4, Strength and Magic -(2 + 4%), and the page's one line.
+// Ours: the line is a spam message like the other bar drinks', and nothing is left (the Wiki names no
+// glass; its options are Drink and Drop).
+registerDrink({ name: "Lizardkicker", chains: [[Items.LIZARDKICKER]], emptyItemId: null,
+  drink: { messages: () => ["You drink the Lizardkicker. It tastes like swampwater, but you feel like your eyesight has improved slightly."] },
+  requiresFoodPermission: true, shareable: false,
+  effect: (player) => {
+    boostSkill(player, Skill.RANGED, 4, 0);
+    lowerSkillByCurrent(player, Skill.STRENGTH, 2, 0.04);
+    lowerSkillByCurrent(player, Skill.MAGIC, 2, 0.04);
+  } });
 
 // POH refreshments use the same consumption, cooldown and stat-boost rules as potions, with the
 // cup's own drinking animation and messages (rsprox captures: human_drink_from_teacup_*, "You drink
@@ -1508,6 +1565,9 @@ registerPotion({
   chains: [doseChain("GUTHIX_REST_4_", "GUTHIX_REST_3_", "GUTHIX_REST_2_", "GUTHIX_REST_1_")],
   emptyItemId: Items.EMPTY_CUP,
   requiresFoodPermission: true,
+  // Not a tracking_potions_sipped dose (local 1002634, rec 1858: no varp on any drink).
+  sipped: false,
+  drink: { messages: guthixRestLines },
   effect: applyGuthixRest,
 });
 
@@ -1891,7 +1951,8 @@ registerPotion({
 
 // ---------------------------------------------------------------- barbarian mixes of the potions above
 // Wiki (Barbarian Training's mix table): a mix drinks as its potion and heals 3 or 6 per dose.
-// Relicym's and magic essence mixes are left out; their mix effects are not implemented.
+// Relicym's mix drinks as the balm and heals 3. Magic essence has no drink of its own; the mix
+// page says Magic +3, and the same table says that mix heals 6.
 
 /** A mix drinking as the registered potion `potionName` (or `effect`), healing `healAmount` per dose. */
 function registerMix(name, potionName, healAmount, twoDose, oneDose, effect) {
@@ -1912,6 +1973,7 @@ function registerMix(name, potionName, healAmount, twoDose, oneDose, effect) {
 const zamorakMix = (player) => applyZamorakBrew(player, (hp) => Math.floor((hp - 1) / 8));
 
 for (const [name, potionName, healAmount, key, effect] of [
+  ["Relicym's mix", "Relicym's balm", 3, "RELICYMS_MIX"],
   ["Attack mix", "Attack potion", 3, "ATTACK_MIX"],
   ["Strength mix", "Strength potion", 3, "STRENGTH_MIX"],
   ["Energy mix", "Energy potion", 3, "ENERGY_MIX"],
@@ -1929,6 +1991,14 @@ for (const [name, potionName, healAmount, key, effect] of [
   ["Zamorak mix", "Zamorak brew", 6, "ZAMORAK_MIX", zamorakMix],
   ["Ancient mix", "Ancient brew", 6, "ANCIENT_MIX"],
 ]) registerMix(name, potionName, healAmount, `${key}_2_`, `${key}_1_`, effect);
+
+// Wiki (Magic essence mix): Magic +3. The mix table's heal for it is 6.
+registerPotion({
+  name: "Magic essence mix",
+  chains: [doseChain("MAGIC_ESSENCE_MIX_2_", "MAGIC_ESSENCE_MIX_1_")],
+  requiresFoodPermission: true,
+  effect: applyMix((player) => boostSkill(player, Skill.MAGIC, 3, 0), 6),
+});
 
 // ---------------------------------------------------------------- Chambers of Xeric gourd potions
 // Not on the Wiki (to check against a capture): the boosts by strength (weak / normal / strong). Wiki:
@@ -2191,7 +2261,7 @@ function processOverload(player) {
   player.setAttribute(ATTR_OVERLOAD_STATE, state);
 }
 
-function handlePotionDrink(player, itemId, slot) {
+function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
   const entry = POTION_BY_ITEM_ID.get(itemId);
   if (!entry || !player) {
     return false;
@@ -2229,7 +2299,7 @@ function handlePotionDrink(player, itemId, slot) {
   timers.extendOrRegister(TimerKey.POTION, 3);
   if (entry.potion.eatingDelay) timers.extendOrRegister(TimerKey.FOOD, 3);
 
-  player.getPacketSender().sendInterfaceRemoval();
+  if (!preserveInterface) player.getPacketSender().sendInterfaceRemoval();
   player.performAnimation(entry.potion.drink?.animation ? new Animation(entry.potion.drink.animation) : DRINK_ANIMATION);
   Sounds.sendSound(player, Sound.DRINK);
 
@@ -2258,10 +2328,13 @@ function handlePotionDrink(player, itemId, slot) {
   if (line) spam(line);
   // Every dose counts, with or without a drink line of its own in potion-drink-lines.json.
   if (!entry.potion.drink?.messages) countSip(player, itemId);
-  entry.potion.effect(player);
+  // "potions:drinking": the dose is going ahead (every refusal is behind it); its effect follows, then "potions:drunk".
+  pluginApi.emitCustomEvent("potions:drinking", { player, itemId, name: entry.potion.name });
+  // An effect may return what the dose did, for drink lines that depend on it (Guthix rest's).
+  const outcome = entry.potion.effect(player);
 
   if (entry.potion.drink?.messages) {
-    const messages = entry.potion.drink.messages(itemId);
+    const messages = entry.potion.drink.messages(itemId, outcome);
     messages.forEach((message, index) => {
       if (message?.game === true) player.sendMessage(message.text);
       else spam(String(message?.text ?? message));
@@ -2494,7 +2567,10 @@ function emptyVessel(event) {
   const { CacheDefinitions, Item } = pluginApi.core;
   if (CacheDefinitions.getItem(itemId)?.inventoryActions?.[clickType - 1] !== "Empty") return;
   const family = doseFamily(itemId);
+  const mix = POTION_BY_ITEM_ID.get(itemId);
+  // A two-dose barbarian mix is not in the four-dose enum, so Empty uses the vial the drink already leaves.
   const empty = family && family.doses >= 1 ? family.byDose[0]
+    : mix && mix.doses >= 1 && mix.potion.emptyItemId > 0 ? mix.potion.emptyItemId
     : EMPTYABLE_VIALS.some((name) => CacheDefinitions.getObjId(name) === itemId) ? CacheDefinitions.getObjId("vial_empty") : -1;
   const inventory = player.getInventory();
   if (empty <= 0 || inventory.getItems()[slot]?.getId() !== itemId) return;
@@ -2636,6 +2712,16 @@ function dosesOf(itemId) {
   return match ? Number(match[1]) : 0;
 }
 
+/** Apply an existing potion's gameplay effect without consuming a dose or counting a sip.
+ * Drinks and environmental rewards use the same restoration/immunity rules as potion items. */
+function applyContentEffect(request) {
+  if (!request.player || typeof request.name !== "string" || request.applied) return;
+  const potion = REGISTERED_POTIONS.find(p => p.name === request.name);
+  if (!potion || typeof potion.effect !== "function") return;
+  potion.effect(request.player);
+  request.applied = true;
+}
+
 module.exports = {
   name: "Potions",
   drinkLine,
@@ -2680,6 +2766,7 @@ module.exports = {
     api.registerRunEnergyDrainModifier(staminaDrainModifier);
     api.registerRunEnergyStatusModifier(staminaStatus);
     api.onCustomEvent("potions:apply-stamina", applyStaminaRequest);
+    api.onCustomEvent("potions:apply-effect", applyContentEffect);
     api.onCustomEvent("potions:dose-family", answerDoseFamily);
     api.onCustomEvent("potions:register-copy", registerCopy);
     api.onCustomEvent("potions:register", registerContentPotion);
@@ -2708,8 +2795,8 @@ module.exports = {
     api.onItemAction(drinkFromLaterOp);
     api.onItemAction(emptyVessel);
     api.onItemFirstAction((event) => {
-      const { player, itemId, slot } = event;
-      return handlePotionDrink(player, itemId, slot);
+      const { player, itemId, slot, preserveInterface } = event;
+      return handlePotionDrink(player, itemId, slot, preserveInterface);
     });
     api.onInterfaceActionButton(componentIds(api, HEALTH_ORB_CURE_COMPONENTS), cureFromHealthOrb);
     api.onCustomEvent("skills:current-level-changed", noteDivineDrain);

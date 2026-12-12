@@ -27,6 +27,7 @@ const { ATTR_SKIP_PERSISTENCE } = require("../bots/runtime/PersistenceConstants.
 const Bots = require("./pestcontrol/Bots.PestControl");
 const Rewards = require("./pestcontrol/Rewards.PestControl");
 const VoidSeal = require("./pestcontrol/VoidSeal.PestControl");
+const DodgySquire = require("./pestcontrol/DodgySquire.PestControl");
 const Scores = require("./pestcontrol/Scores.PestControl");
 
 const { getPoints, setPoints } = Rewards;
@@ -699,6 +700,7 @@ class PestControlMatch {
     if (cycle === this.lastCycle) return;
     this.lastCycle = cycle;
     this.elapsedTicks++;
+    this.knightLowest = Math.min(this.knightLowest ?? Infinity, this.knight.getHitpoints());
 
     if (this.knight.getHitpoints() <= 0) {
       this.finish(false, "The Void Knight was killed. The island is lost.");
@@ -752,7 +754,7 @@ class PestControlMatch {
       npc.__pcPortal = portal.key;
       npc.__pcNextAction = this.elapsedTicks;
       // Pests move as a horde: other mobiles must not make their static route stall.
-      npc.canWalkThroughNPCs = () => true;
+      npc.setFlag("movement:walk-through-entities");
       // These pests have a fixed objective. Radius zero disables the generic
       // random-wander coordinator without disabling their explicit routes.
       npc.getMovementCoordinator().setRadius(
@@ -875,6 +877,8 @@ class PestControlMatch {
     if (portal && !portal.dead) {
       portal.dead = true;
       portal.shielded = false;
+      // The heal must not hide a dip below the sampled lowest (a league's "without letting the Void Knight fall below 150").
+      this.knightLowest = Math.min(this.knightLowest ?? Infinity, this.knight.getHitpoints());
       this.knight.heal(50);
       this.burstSpinners(portal.key);
       return;
@@ -1008,8 +1012,8 @@ class PestControlMatch {
       const state = this.players.get(player);
       if (won && state.rewardEligible && state.activity >= MIN_REWARD_ACTIVITY) {
         const commendations = commendationsFor(player, this.boat.points);
-        // "pest-control:won" { player, boat }: a game won and rewarded (a league's "Complete a game of Novice Pest Control").
-        pluginApi.emitCustomEvent("pest-control:won", { player, boat: this.boat.key });
+        // "pest-control:won" { player, boat }: a game won and rewarded (a league's "Complete a game of Novice Pest Control"; `knightLowest`, the Void Knight's lowest hitpoints in it, for "without letting the Void Knight fall below 150").
+        pluginApi.emitCustomEvent("pest-control:won", { player, boat: this.boat.key, knightLowest: this.knightLowest ?? Infinity });
         setPoints(player, getPoints(player) + commendations);
         const coins = player.getSkillManager().getCombatLevel() * 10;
         player.getInventory().adds(ItemIdentifiers.COINS, coins);
@@ -1379,7 +1383,7 @@ function describeEncounters({ npcIds }) {
 
 module.exports = {
   name: "PestControl",
-  description: "Adds Pest Control: novice, intermediate and veteran boats, portals, void knight defence, commendation points, the Squire's shop, the outpost's score board of wins per lander and the Void seal's Rub.",
+  description: "Adds Pest Control: novice, intermediate and veteran boats, portals, void knight defence, commendation points, the Squire's shop, the Dodgy Squire's Void kit buy-back, the outpost's score board of wins per lander and the Void seal's Rub.",
   members: true,
   register(api) {
     api.onCustomEvent("bestiary:encounters", describeEncounters);
@@ -1395,6 +1399,7 @@ module.exports = {
     api.onServerStartup(announceToGrouping);
     createPestControl(api);
     VoidSeal(api);
+    DodgySquire(api, Rewards);
   },
   _test: {
     BOATS,

@@ -8,7 +8,7 @@ let pluginApi;
 const DEPOSIT_BOX_SOURCE = "deposit-box";
 
 // RuneLite/OpenRune: interface.bank_depositbox and its cache-native components.
-const IFACE = 192;
+const IFACE = Bank.DEPOSIT_BOX_INTERFACE_ID;
 const MAIN_MODAL = (161 << 16) | 16;
 const uid = (child) => (IFACE << 16) | child;
 const CONTAINER = uid(24);
@@ -28,7 +28,7 @@ const QUANTITY_ATTRIBUTE = "bank-deposit-box:quantity";
 /** bank_depositbox_oplocu_askquantity: All Settings "Bank Deposit Box item quantity check" off. */
 const DEPOSIT_ALL_ON_USE_VARBIT = 15958;
 const DEPOSIT_ANIMATION = new Animation(834); // seq.human_leverdown
-const CONTAINER_FLAGS = 0x2047e; // Op1-6, Op10, Depth1
+const CONTAINER_FLAGS = 0x2047e | (1 << Bank.SIDE_ITEM_OP); // Op1-6, Op9-10, Depth1
 
 function refresh(player) {
   const sender = player?.getPacketSender?.();
@@ -57,6 +57,7 @@ function open(player) {
   const sender = player?.getPacketSender?.();
   if (!sender) return;
   player.setInterfaceId(IFACE);
+  Bank.sendSideOps(player);
   sender.sendSubInterface(MAIN_MODAL, IFACE, 0);
   sender.sendInterfaceFlagsRange(CONTAINER, 0, 27, CONTAINER_FLAGS);
   setQuantity(player, getQuantity(player));
@@ -76,7 +77,12 @@ function deposit(player, slot, itemId, amount, source = sources.get(player)) {
   const finalAmount = Math.max(0, Math.min(amount, before));
   if (finalAmount <= 0) return false;
 
-  Bank.deposit(player, itemId, slot, finalAmount, true);
+  // "bank:deposit-box-item" { player, slot, itemId, amount, handled }: potion storage takes a
+  // storable potion when its deposit setting is on. The box's Deposit inventory button is a bulk
+  // deposit and goes through the bank's own item check instead.
+  const request = { player, slot, itemId, amount: finalAmount, handled: false };
+  pluginApi.emitCustomEvent("bank:deposit-box-item", request);
+  if (!request.handled) Bank.deposit(player, itemId, slot, finalAmount, true);
   if (inv.getAmount(itemId) >= before) return false;
   player.performAnimation?.(DEPOSIT_ANIMATION);
   refresh(player);
@@ -99,6 +105,11 @@ function promptAmount(player, callback) {
 
 function handleDepositContainerAction(player, interfaceId, itemId, slot, clickType) {
   if (interfaceId !== CONTAINER || player.getInterfaceId?.() !== IFACE) return false;
+  if (clickType === Bank.SIDE_ITEM_OP) {
+    const item = player.getInventory().forSlot(slot);
+    if (item && item.getId() === itemId) Bank.consumeFromSide(player, itemId, slot);
+    return true;
+  }
   if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return true;
 
   // cache script bank_depositbox_drawslot: op1 is selected quantity,

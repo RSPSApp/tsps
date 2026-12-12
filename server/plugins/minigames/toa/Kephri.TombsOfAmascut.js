@@ -703,7 +703,7 @@ class KephriRoom extends Raid.Room {
     if (!swarm) return;
     swarm.__toaScripted = true;
     swarm.__toaSwarm = { medic, delay: SWARM_MOVE_DELAY, fading: false, wait: false };
-    swarm.canWalkThroughNPCs = () => true;
+    swarm.setFlag("movement:walk-through-entities");
     swarm.performAnimation(new Animation(ANIMATION.SWARM_SPAWN));
     this.swarms.add(swarm);
   }

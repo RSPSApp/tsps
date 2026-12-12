@@ -41,6 +41,7 @@ function state(query) {
   const held = Storage.grave(player);
   query.grave = held
     ? {
+      location: { x: held.x, y: held.y, z: held.z },
       items: held.items.map((entry) => ({ ...entry })),
       fee: Grave.fee(player, held),
       officeFee: held.items.reduce((sum, { id, amount }) => sum + Fees.officeFee(id, iron) * amount, 0),

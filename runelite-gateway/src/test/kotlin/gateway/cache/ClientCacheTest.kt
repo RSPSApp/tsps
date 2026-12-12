@@ -69,6 +69,24 @@ class ClientCacheTest {
     }
 
     @Test
+    fun `the served spell quest predicate reads the world bypass before the stock instructions`() {
+        val original = cache.files(12, 4128).getValue(0)
+        val patched = servedFiles(12, 4128).getValue(0)
+        val prefix = ByteBuffer.wrap(patched).position(1)
+        assertEquals(0.toByte(), patched[0])
+        for ((opcode, operand) in listOf(1 to 6244, 0 to 0, 8 to 2, 0 to 1)) {
+            assertEquals(opcode, prefix.getShort().toInt())
+            assertEquals(operand, prefix.getInt())
+        }
+        assertEquals(21, prefix.getShort().toInt())
+        assertEquals(0.toByte(), prefix.get())
+        val footer = original.size - 18 - (ByteBuffer.wrap(original).getShort(original.size - 2).toInt() and 0xffff)
+        assertArrayEquals(original.copyOfRange(1, footer), patched.copyOfRange(prefix.position(), footer + 27))
+        assertEquals(ByteBuffer.wrap(original).getInt(footer) + 5, prefix.getInt(footer + 27))
+        assertTrue(6244 < VarTypes(cache).varpCount)
+    }
+
+    @Test
     fun `an added sprite is served under its id, listed in the sprite index and the master index`() {
         val sprite = Sprites.encode(BufferedImage(4, 2, BufferedImage.TYPE_INT_RGB).apply { setRGB(1, 1, 0x3366CC) })
         val withSprite = ClientCache(cache, additions = listOf(NewGroup(SPRITES_ARCHIVE, ADDED_SPRITE, "test-banner", sprite)))

@@ -14,7 +14,7 @@ const AmuletOfChemistry = require("../plugins/items/AmuletOfChemistry.plugin");
 
 let core;
 const hooks = { firstAction: [], itemOnItem: [], itemActions: new Map(), customEvents: new Map() };
-const world = { quests: new Map(), cape: false, diaries: new Set(), unlocks: new Map() };
+const world = { quests: new Map(), cape: false, diaries: new Set(), unlocks: new Map(), pouch: new Map() };
 
 const api = new Proxy({
   onItemFirstAction(handler) { hooks.firstAction.push(handler); },
@@ -29,6 +29,13 @@ const api = new Proxy({
     if (name === "skillcape:has-perk") request.result = world.cape;
     if (name === "diary:is-complete") request.complete = world.diaries.has(`${request.diary}:${request.tier}`);
     if (name === "herblore:unlocked" && world.unlocks.has(request.unlock)) request.allowed = world.unlocks.get(request.unlock);
+    if (name === "reagent-pouch:supply") request.amount = world.pouch.get(request.id) ?? 0;
+    if (name === "reagent-pouch:take") {
+      const held = world.pouch.get(request.id) ?? 0;
+      const taken = Math.min(held, Math.max(0, request.count | 0));
+      world.pouch.set(request.id, held - taken);
+      request.taken = taken;
+    }
   },
 }, { get: (target, key) => (key === "core" ? core : key in target ? target[key] : () => {}) });
 
@@ -49,6 +56,7 @@ beforeEach(() => {
   world.cape = false;
   world.diaries.clear();
   world.unlocks.clear();
+  world.pouch.clear();
 });
 
 const obj = (name) => core.CacheDefinitions.getObjId(name);
@@ -78,6 +86,11 @@ function inventory(contents) {
       if (existing) existing.setAmount(Math.min(2 ** 31 - 1, existing.getAmount() + item.getAmount()));
       else if (stack && slots.includes(null)) slots[slots.indexOf(null)] = new core.Item(item.getId(), Math.min(item.getAmount(), 2 ** 31 - 1));
       else for (let n = 0; n < item.getAmount() && slots.includes(null); n++) slots[slots.indexOf(null)] = new core.Item(item.getId(), 1);
+      return self;
+    },
+    deleteAtSlot(slot, amount = 1) {
+      const item = slots[slot];
+      if (item) { if (item.getAmount() <= amount) slots[slot] = null; else item.setAmount(item.getAmount() - amount); }
       return self;
     },
     deleteNumber(id, amount) {
@@ -330,6 +343,18 @@ test("unfinished potions come a tick after the menu closes, then one a tick", ()
   assert.equal(who.sent.spam.length, 14);
   ticks(2);
   assert.equal(who.sent.sounds.length, 15);
+});
+
+test("an open pouch is used before the last inventory secondary", () => {
+  const grass = obj("snape_grass");
+  world.pouch.set(grass, 26);
+  const who = player([["snape_grass", 1], ["ranarrvial", 25]], 38);
+  use(who, "snape_grass", "ranarrvial");
+  choose(who, 25);
+  ticks(49);
+  assert.equal(who.inv.count("3doseprayerrestore"), 25);
+  assert.equal(who.inv.count("snape_grass"), 1);
+  assert.equal(world.pouch.get(grass), 1);
 });
 
 test("finished potions come every two ticks, and stop at the amount chosen", () => {
@@ -823,6 +848,16 @@ test("Zahur cleans every grimy herb for 200 coins each, with no XP", () => {
   assert.match(nothing.sent.dialogue, /I didn't find anything that I could clean\./);
 });
 
+test("Zahur does not clean a preset grimy herb into a plain one", () => {
+  const who = player([["unidentified_ranarr"], ["unidentified_ranarr"], ["unidentified_ranarr"], ["coins", 1000]], 1);
+  const grimy = obj("unidentified_ranarr");
+  who.inv.getItems().slice(0, 2).forEach((item) => item.setMetaValue(core.Item.PRESET_META, true));
+  Zahur._test.cleanAll(who, 4753);
+  assert.equal(who.inv.count("ranarr_weed"), 1, "only the plain copy is cleaned");
+  assert.equal(who.inv.getItems().filter((item) => item?.getId() === grimy && item.isPresetItem()).length, 2, "both preset copies stay grimy");
+  assert.equal(who.inv.count("coins"), 800, "and are not charged for");
+});
+
 test("Zahur's unfinished potions tell the league how many he made (Have Zahur make 1,000 Unfinished Potions)", () => {
   world.diaries.add("desert:hard");
   const made = [];
@@ -980,4 +1015,35 @@ test("Break shatters the amulet and the next one starts afresh from 5 charges", 
   assert.equal(who.getAttribute(CHARGES), 5);
   assert.match(who.sent.dialogue, new RegExp(`"itemId":${obj("amulet_of_chemistry")}\\b`), "the object box shows the amulet");
   assert.match(who.sent.dialogue, /The amulet shatters\. Your next amulet of chemistry will<br>start afresh from 5 charges\./);
+});
+
+test("15 swamp tar and a herb make 15 herb tar after 3 ticks, and set the skilling timer 3 ticks for 3-tick mining", () => {
+  const ids = core.ItemIdentifiers;
+  const delays = [];
+  hooks.customEvents.set("skills:delay", [...(hooks.customEvents.get("skills:delay") ?? []), (event) => delays.push(event.ticks)]);
+  const swampTar = (extra) => [["swamp_tar", 15], ...extra];
+  const make = (who, herb) => {
+    assert.equal(use(who, "swamp_tar", herb), true);
+    ticks(2);
+    assert.equal(who.inv.getAmount(ids.GUAM_TAR) + who.inv.getAmount(ids.HARRALANDER_TAR), 0, "not before the third tick");
+    ticks(2);
+  };
+  const guam = player(swampTar([["guam_leaf"], ["pestle_and_mortar"]]));
+  make(guam, "guam_leaf");
+  assert.equal(guam.inv.getAmount(ids.GUAM_TAR), 15);
+  assert.deepEqual([guam.inv.count("swamp_tar"), guam.inv.count("guam_leaf"), guam.sent.xp], [0, 0, 30]);
+  assert.deepEqual(delays, [3]);
+  const low = player(swampTar([["harralander"], ["pestle_and_mortar"]]), 43);
+  use(low, "swamp_tar", "harralander");
+  ticks(4);
+  assert.equal(low.inv.getAmount(ids.HARRALANDER_TAR), 0);
+  const noPestle = player(swampTar([["harralander"]]));
+  use(noPestle, "swamp_tar", "harralander");
+  ticks(4);
+  assert.equal(noPestle.inv.getAmount(ids.HARRALANDER_TAR), 0, "no pestle and mortar, rsprox 2348 tick 93");
+  const few = player([["swamp_tar", 14], ["guam_leaf"], ["pestle_and_mortar"]]);
+  use(few, "swamp_tar", "guam_leaf");
+  ticks(4);
+  assert.equal(few.inv.getAmount(ids.GUAM_TAR), 0);
+  assert.deepEqual(delays, [3], "a refused make does not touch the timer");
 });

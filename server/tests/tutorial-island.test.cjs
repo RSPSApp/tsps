@@ -24,7 +24,7 @@ let PluginManager, core, Player, NPCClass, TaskManager;
 before(async () => {
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(ROOT);
   ({ PluginManager } = require("../dist/plugins/PluginManager"));
-  // world.json ships the tutorial off; drop its switches so every default-on plugin loads.
+  // A checkout's world.local.json may switch plugins off; drop the switches so every default-on plugin loads.
   PluginManager.loadPluginSwitches = () => ({ switches: new Map() });
   const quiet = [console.log, console.info, console.debug, console.warn];
   console.log = console.info = console.debug = console.warn = () => {};
@@ -479,6 +479,75 @@ test("arriving in Lumbridge clears the worn items completely: the weapon interfa
   assert.equal(player.getWeapon(), WeaponInterfaces.UNARMED, "fights unarmed, not with the bow");
 });
 
+test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its own", (t) => {
+  const BRONZE_AXE = 1351, SHORTBOW = 841, COINS = 995, ABYSSAL_WHIP = 4151;
+  const { player: osrs } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: osrs });
+  assert.equal(amount(osrs, BRONZE_AXE), 1, "the captured kit by default");
+  assert.equal(amount(osrs, SHORTBOW), 1);
+  assert.equal(amount(osrs, 882), 25, "25 bronze arrows");
+
+  let kit;
+  const readConfig = PluginManager.getPluginConfig.bind(PluginManager);
+  t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => key === "TutorialIsland:starterKit" ? kit : readConfig(key, fallback));
+
+  kit = [
+    { id: ABYSSAL_WHIP }, { id: "coins", amount: 5000 }, { id: 99999999 }, { id: "NOT_AN_ITEM" }, { id: BRONZE_AXE, amount: 0 },
+    { id: null }, { id: true }, { amount: 3 }, // not items 0 and 1
+  ];
+  const { player: custom } = tutorialPlayer(680, 3222, 3218);
+  const warn = console.warn;
+  console.warn = () => {};
+  try { PluginManager.emitPlayerProcess({ player: custom }); } finally { console.warn = warn; }
+  assert.equal(amount(custom, ABYSSAL_WHIP), 1, "amount defaults to 1");
+  assert.equal(amount(custom, COINS), 5000, "an ItemIdentifiers name works too");
+  assert.equal(amount(custom, BRONZE_AXE), 0, "nothing of the OSRS kit, and bad entries are skipped");
+  assert.equal(custom.getInventory().getValidItems().length, 2);
+  assert.equal(custom.getBank(0).getAmount(COINS), 25, "the bank coins are still given");
+
+  kit = [{ id: ABYSSAL_WHIP, amount: 30 }];
+  const { player: overflow } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: overflow });
+  assert.equal(amount(overflow, ABYSSAL_WHIP), 28, "a full inventory");
+  assert.equal(overflow.getBank(0).getAmount(ABYSSAL_WHIP), 2, "the rest goes to the bank");
+
+  const LOBSTER = 379, NOTED_LOBSTER = 380;
+  kit = [...Array(28).fill({ id: ABYSSAL_WHIP }), { id: NOTED_LOBSTER, amount: 5 }];
+  const { player: noted } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: noted });
+  assert.equal(noted.getBank(0).getAmount(LOBSTER), 5, "noted overflow is banked un-noted");
+  assert.equal(noted.getBank(0).getAmount(NOTED_LOBSTER), 0, "the bank holds no notes");
+
+  kit = [{ id: ABYSSAL_WHIP, amount: 30 }, { id: COINS, amount: 100 }];
+  const { player: ultimate } = tutorialPlayer(680, 3222, 3218);
+  ultimate.setUsername("tutorial-uim");
+  ultimate.setAttribute("ironman:mode", "ultimate");
+  PluginManager.emitPlayerProcess({ player: ultimate });
+  const dropped = [...core.World.getItems().values()].filter((g) => g && !g.isPendingRemoval() && g.getOwner() === "tutorial-uim");
+  assert.equal(ultimate.getBank(0).getAmount(ABYSSAL_WHIP), 0, "an Ultimate Ironman's overflow isn't banked");
+  assert.equal(amount(ultimate, ABYSSAL_WHIP), 28);
+  assert.deepEqual(dropped.map((g) => [g.getItem().getId(), g.getItem().getAmount()]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+    [[COINS, 100], [ABYSSAL_WHIP + 1, 2]], "dropped at their feet as stacks: the whips noted");
+  for (const g of dropped) assert.ok(core.Location.isSameTile(g.getPosition(), ultimate.getLocation()), "where they arrived");
+  for (const g of dropped) core.ItemOnGroundManager.deregister(g);
+
+  kit = [...Array(28).fill({ id: ABYSSAL_WHIP }), { id: COINS, amount: 3000000000 }, { id: COINS, amount: 2147483647 }];
+  const { player: huge } = tutorialPlayer(680, 3222, 3218);
+  huge.setUsername("tutorial-uim-huge");
+  huge.setAttribute("ironman:mode", "ultimate");
+  console.warn = () => {};
+  try { PluginManager.emitPlayerProcess({ player: huge }); } finally { console.warn = warn; }
+  const hugeDrops = [...core.World.getItems().values()].filter((g) => g && !g.isPendingRemoval() && g.getOwner() === "tutorial-uim-huge");
+  assert.deepEqual(hugeDrops.map((g) => [g.getItem().getId(), g.getItem().getAmount()]), [[COINS, 2147483647]],
+    "an amount above the stack limit is skipped; the limit itself is allowed");
+  for (const g of hugeDrops) core.ItemOnGroundManager.deregister(g);
+
+  kit = [];
+  const { player: empty } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: empty });
+  assert.equal(empty.getInventory().getValidItems().length, 0, "an empty list gives nothing");
+});
+
 test("a Group Ironman's rowboat ends the tutorial at The Node, before the Magic Instructor; others stay", () => {
   const { STEP } = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
   const { player } = tutorialPlayer(STEP.MAGIC_TALK, 3133, 3089); // past the Ironman tutor
@@ -586,4 +655,113 @@ test("a new league or Grid Master character never starts the tutorial", () => {
     const at = player.getLocation();
     assert.ok(!(at.getX() >= 3072 && at.getX() <= 3135 && at.getY() >= 3064 && at.getY() <= 3135), `${profile} is not moved to the island`);
   }
+});
+
+// OSRS starts every new account on Tutorial Island and has Lumbridge as the first respawn point.
+test("the shipped world.json runs Tutorial Island and spawns in Lumbridge", () => {
+  const { resolvePluginEnabled } = require("../dist/plugins/PluginManager");
+  const shipped = JSON.parse(require("node:fs").readFileSync(path.join(ROOT, "data/definitions/world.json"), "utf8"));
+  const { switches, defaultEnabled } = PluginManager.parsePluginSwitches(shipped);
+  const plugin = require("../plugins/areas/TutorialIsland.plugin");
+  assert.equal(resolvePluginEnabled(switches, defaultEnabled, plugin.name, "TutorialIsland", plugin.enabled), true, "the island is on");
+  assert.deepEqual(shipped.spawn, { x: 3222, y: 3218, z: 0 }, "Lumbridge, where the tutorial's Home Teleport lands");
+});
+
+test("a test account's onboarding skip ends an unstarted tutorial at the world's spawn, with nothing", () => {
+  const T = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
+  const { STEP } = T;
+  const spawn = core.GameConstants.DEFAULT_LOCATION;
+  const completed = [];
+  T.api.onCustomEvent("tutorial:completed", ({ player: who }) => completed.push(who));
+  const items = (player) => player.getInventory().getItems().filter((item) => item && item.getId() > 0).length;
+
+  // A new account, as the login leaves it: on the island at the past-experience screen.
+  const { player, sent } = tutorialPlayer(undefined, spawn.getX(), spawn.getY());
+  PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: true });
+  assert.equal(progress(player), STEP.PAST_EXPERIENCE);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3094, 3104], "the login starts on the island");
+  PluginManager.emitCustomEvent("account:skip-onboarding", { player });
+  assert.equal(T.isActive(player), false, "not doing the island");
+  assert.equal(progress(player) ?? null, null, "no progress, as on a world without the island");
+  assert.equal(sent.varps.get(PROGRESS_VARP), 0, "the client's tutorial varp is back to unstarted");
+  assert.equal(Number(player.getAttribute("quest.points")) || 0, 0, "Learning the Ropes is not completed: no quest point");
+  assert.ok(!sent.messages.some((line) => /completed a quest/i.test(String(line))), "nor announced");
+  assert.equal(completed.includes(player), true, "tutorial:completed is heard (the spellbook filter, a Hardcore world's arrival)");
+  assert.ok(player.getLocation().equals(spawn), `at the world's spawn: ${player.getLocation()}`);
+  assert.equal(items(player), 0, "no starter kit");
+  assert.equal(player.getDialogueManager().isActive(), false, "no welcome box");
+  sent.messages.length = 0;
+  PluginManager.emitCanTeleport(player);
+  assert.ok(!sent.messages.includes("You can't leave Tutorial Island yet."), "teleports are theirs again");
+
+  // The Gielinor Guide's first talk not had yet: still unstarted.
+  const { player: answered } = tutorialPlayer(STEP.GIELINOR_TALK, 3094, 3104);
+  PluginManager.emitCustomEvent("account:skip-onboarding", { player: answered });
+  assert.equal(T.isActive(answered), false);
+  assert.ok(answered.getLocation().equals(spawn));
+
+  // Past it, the account is doing the island: a later test login leaves it where it is.
+  const { player: started } = tutorialPlayer(30);
+  started.getInventory().adds(ITEM.NET, 1);
+  PluginManager.emitCustomEvent("account:skip-onboarding", { player: started });
+  assert.equal(progress(started), 30);
+  assert.deepEqual([started.getLocation().getX(), started.getLocation().getY()], [3102, 3095]);
+  assert.equal(amount(started, ITEM.NET), 1);
+
+  // A finished account is not moved.
+  const { player: done } = tutorialPlayer(STEP.COMPLETED, 3200, 3200);
+  PluginManager.emitCustomEvent("account:skip-onboarding", { player: done });
+  assert.deepEqual([done.getLocation().getX(), done.getLocation().getY()], [3200, 3200]);
+});
+
+test("the Magic Instructor's leaving talk shows the captured Adventurer Jon box and moves on to 680 on its last line", () => {
+  const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+  const { player } = tutorialPlayer(671, 3141, 3088);
+  player.setAttribute("tutorial-island:experience", "new");
+  const npc = new NPCClass(NPC.MAGIC_INSTRUCTOR, player.getLocation().clone());
+  const at = npc.getLocation();
+  assert.ok(PluginManager.emitNpcInteraction({ player, npc, npcId: NPC.MAGIC_INSTRUCTOR, npcIndex: 1, clickType: 1, location: { x: at.getX(), y: at.getY(), z: 0 }, handled: false }));
+  const dialogues = player.getDialogueManager();
+  const seen = [];
+  let chose = false;
+  for (let i = 0; i < 20; i++) {
+    if (!dialogues.isActive()) {
+      if (chose) break;
+      // "Do you want to go to the mainland?": Yes.
+      assert.ok(MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1 }));
+      assert.equal(progress(player), 671, "choosing Yes. alone doesn't move the step on");
+      chose = true;
+      continue;
+    }
+    seen.push(dialogueTexts(player));
+    if (/Excellent, I think that covers everything/.test(dialogueTexts(player))) assert.equal(progress(player), 671);
+    dialogues.advance();
+  }
+  assert.ok(seen.some((text) => /look out for Adventurer Jon, he can be found outside of the Sheared Ram pub/.test(text)), seen.join(" | "));
+  assert.equal(progress(player), 680);
+});
+
+test("a returning player who already chose an Ironman mode moves on to 680 at the Magic Instructor's Yes.", () => {
+  const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+  const { player } = tutorialPlayer(671, 3141, 3088);
+  player.setAttribute("tutorial-island:experience", "experienced");
+  player.setAttribute("ironman:mode", "ironman");
+  const npc = new NPCClass(NPC.MAGIC_INSTRUCTOR, player.getLocation().clone());
+  const at = npc.getLocation();
+  assert.ok(PluginManager.emitNpcInteraction({ player, npc, npcId: NPC.MAGIC_INSTRUCTOR, npcIndex: 1, clickType: 1, location: { x: at.getX(), y: at.getY(), z: 0 }, handled: false }));
+  const dialogues = player.getDialogueManager();
+  const seen = [];
+  let chose = false;
+  for (let i = 0; i < 20; i++) {
+    if (!dialogues.isActive()) {
+      if (chose) break;
+      assert.ok(MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1 }));
+      chose = true;
+      continue;
+    }
+    seen.push(dialogueTexts(player));
+    dialogues.advance();
+  }
+  assert.ok(!seen.some((text) => /Were you planning to become an Ironman/.test(text)), "the Paul clause skips the Ironman question");
+  assert.equal(progress(player), 680);
 });

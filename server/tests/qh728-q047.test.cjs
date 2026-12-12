@@ -48,12 +48,13 @@ function harness() {
       let location = new core.Location(definition.x, definition.y, definition.z);
       const npc = { ...definition, getId: () => definition.id, index: nextIndex++, getLocation: () => location,
         moveTo: to => { location = to; }, getMovementQueue: () => ({ reset() { return this; }, addSteps(to) { location = to; return this; } }),
-        getArea: () => null, setArea: noop, isRegistered: () => true,
+        setFlag: noop, getArea: () => null, setArea: noop, isRegistered: () => true,
         getOwner: () => definition.owner };
       npcs.push(npc); return npc;
     },
     removeNpc: npc => { npc.removed = true; removed.push(npc); },
   }, { get: (target, key) => target[key] ?? ((...args) => (hooks[key] ??= []).push(args.find(x => typeof x === 'function'))) });
+  events['farming:query-patches'] = [event => { event.patches = event.player.farmingPatches ?? []; }];
   require('../plugins/quests/quests/GardenOfTranquillity.Quest')(api);
   const h = {
     api, hooks, events, tasks, npcs, removed,
@@ -233,7 +234,7 @@ function plantRoute(h, p) {
   h.choice(p, N.ELSTAN, 'Okay, I\'ll grow you some marigolds.');
   assert.equal(p.varbits.get(967), 1, 'Elstan requested marigolds');
   h.itemOnObject(p, I.MARIGOLD_SEED, 7847, 3055, 3308);
-  h.advance(p, 21 * 60 * 1000);
+  p.farmingPatches = [{ crop: 'MARIGOLD', x: 3054, y: 3307, z: 0, status: 'grown', plantedAt: Date.now() }];
   p.inventory.adds(I.MARIGOLDS, 1);
   assert.equal(h.answer(p, 'SMBSOR'), true, 'marigolds grown in Elstan\'s patch');
   h.action(p, N.ELSTAN, 'jkEsoU');
@@ -244,7 +245,7 @@ function plantRoute(h, p) {
   p.inventory.adds(I.ONION_SEED, 1);
   h.choice(p, N.LYRA, 'That\'s a deal - I\'ll grow a patch of onions for you.');
   h.itemOnObject(p, I.ONION_SEED, 8556, 3601, 3529);
-  h.advance(p, 41 * 60 * 1000);
+  p.farmingPatches = [{ crop: 'ONION', x: 3601, y: 3529, z: 0, status: 'grown', plantedAt: Date.now() }];
   assert.equal(h.answer(p, 'gwlRoy'), true, 'onions grown');
   h.action(p, N.LYRA, '_FjB0S');
   assert.equal(p.varbits.get(968), 3);
@@ -255,7 +256,7 @@ function plantRoute(h, p) {
   p.inventory.adds(I.CABBAGE_SEED, 1);
   h.choice(p, N.KRAGEN, 'That\'s a deal - I\'ll let you know when your cabbages are ready.');
   h.itemOnObject(p, I.CABBAGE_SEED, 8554, 2669, 3378);
-  h.advance(p, 41 * 60 * 1000);
+  p.farmingPatches = [{ crop: 'CABBAGE', x: 2669, y: 3378, z: 0, status: 'grown', plantedAt: Date.now() }];
   assert.equal(h.answer(p, 'jGaiJa'), true, 'cabbages grown');
   h.action(p, N.KRAGEN, 'b3RCCp');
   assert.equal(p.varbits.get(971), 3);

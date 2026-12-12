@@ -50,6 +50,11 @@ function login({ player, isNewAccount, isTransient }) {
   // Mobile, new accounts and Wilderness logins enter the world directly.
   if (isNewAccount || player.isPlayerBot?.() === true || inWilderness(player)
       || player.getAttribute(api.core.MOBILE_CLIENT_ATTRIBUTE) === true) return;
+  // So does a login a plugin answers without it (`welcome-screen:skip` { player, skip }), such as a Fight Cave run
+  // resumed: live greets it with the cave's own line.
+  const request = { player, skip: false };
+  api.emitCustomEvent("welcome-screen:skip", request);
+  if (request.skip) return;
   pending.add(player);
   // The synchronous login bootstrap initializes camera, chat and account varcs first.
   queueMicrotask(() => showWelcomeScreen(player));
@@ -82,6 +87,9 @@ function play({ player }) {
     player.getSession().sendClientPacket(packet);
   }
   // The saved spellbook selector and quest varps were sent at login and survive a root swap.
+  // The bootstrap replaces chat group 162, including a dialogue opened while welcome was up.
+  // Redraw before other ready listeners can install a newer pane; never restart scene actions.
+  player.getDialogueManager().refreshCurrent();
   api.emitCustomEvent("gameframe:ready", { player });
   return false;
 }

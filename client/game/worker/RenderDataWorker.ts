@@ -61,12 +61,13 @@ import { TextureLoader } from "../../rs/texture/TextureLoader";
 import { Hasher } from "../../common/utils/Hasher";
 import { LoadedCache } from "../Caches";
 import { NpcGeometryData } from "../../render/loader/NpcGeometryData";
-import { SdMapDataLoader } from "../../render/loader/SdMapDataLoader";
+import { SdMapDataLoader, getSceneChunkCache } from "../../render/loader/SdMapDataLoader";
 import type { NpcInstance } from "../../render/npc/NpcRenderTemplate";
 import { registerNpcModelOverrideWithId } from "../../custom/npcs/NpcModelOverrideRegistry";
 import { createNpcData } from "../../render/npc/NpcData";
 import { squareNpcInstances } from "../../render/loader/SdMapDataLoader";
 import { Scene } from "../../rs/scene/Scene";
+import { getMapSquareId } from "../../rs/map/MapFileIndex";
 import { RenderDataLoader, renderDataLoaderSerializer } from "./RenderDataLoader";
 import { runWithSparseRetry } from "./SparseRetry";
 import type { MinimapData } from "./MinimapData";
@@ -454,6 +455,7 @@ const worker = {
                 const varsMatch = !!hit && varReadsMatch(workerState.varManager, hit.reads);
                 if (sdInput.mapProfileEnabled) console.info(`[map-profile] ${sdInput.mapX},${sdInput.mapY} stored square: ${!hit ? "none" : varsMatch ? "hit" : "vars differ"} key=${key.split("|")[1]} npcs=${npcsHash || "-"}`);
                 if (hit && varsMatch) {
+                    if (hit.chunks) getSceneChunkCache(workerState).store(getMapSquareId(sdInput.mapX, sdInput.mapY), hit.chunks);
                     // Geometry is shared across planes. Return it immediately; missing
                     // minimap floors use the renderer's deduplicated on-demand requests.
                     build.check();
@@ -490,7 +492,10 @@ const worker = {
             build.check();
             const { data, transferables } = built;
             if (cacheable && shouldStore(outcome.complete, data)) {
-                await writeSquare(key, { data: data as unknown as SdMapData, reads });
+                const square = data as unknown as SdMapData;
+                const chunks = sdInput.farOnly ? undefined : getSceneChunkCache(workerState).geometryView(
+                    getMapSquareId(sdInput.mapX, sdInput.mapY), square.loc.vertices, square.loc.indices);
+                await writeSquare(key, { data: square, reads, chunks });
             }
             if (cacheable && sdInput.mapProfileEnabled) {
                 console.info(`[map-profile] ${sdInput.mapX},${sdInput.mapY} store: ${shouldStore(outcome.complete, data) ? "written" : `skipped (complete=${outcome.complete}${BaseTypeLoader.decodeFailures.size > 0 ? `, ${BaseTypeLoader.decodeFailureSummary()}` : ""})`} reads=${reads.length}`);

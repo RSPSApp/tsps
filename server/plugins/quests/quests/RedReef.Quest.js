@@ -48,7 +48,9 @@
  * - Black Eye Bethel's attack rolls are the Wiki's description, not a decoded script.
  * - The underwater tint fades (interface 940, script 7057) around Spencer's two repairs are
  *   not sent; the boxes are held for the recorded ticks without them.
- * - The camphor-tree shout in the grove is not implemented.
+ * The grove's eight camphor trees stay uncut until the quest is finished (Wiki: The Sacred Grove).
+ * A chop before then plays Elder Katt's captured line, "Excuse me! You don't have permission to
+ * touch those trees!" The trees outside the grove are not those eight tiles.
  */
 module.exports = function registerRedReefQuest(api) {
   const { Equipment, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
@@ -242,6 +244,12 @@ module.exports = function registerRedReefQuest(api) {
   const SMITHING_XP = 5000;
 
   const PAGE = "The Red Reef";
+  const GROVE_CHOP_VARIANT = "the-search-for-floopa-attempting-to-chop-down-a-camphor-tree-in-the-grove";
+  /** Wiki object table for Camphor tree, Sacred Grove only. */
+  const GROVE_CAMPHOR = new Set([
+    "3189,2481", "3205,2484", "3201,2488", "3200,2474",
+    "3196,2480", "3194,2484", "3193,2473", "3191,2488",
+  ]);
   const START_HOOK = "quest:the-red-reef:start";
 
   // Condition step ids (research pack).
@@ -1617,4 +1625,20 @@ module.exports = function registerRedReefQuest(api) {
   api.registerArea(new BethelArea([new api.core.Boundary(BETHEL_ZONE.minX, BETHEL_ZONE.maxX, BETHEL_ZONE.minY, BETHEL_ZONE.maxY, BETHEL_ZONE.level)]));
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  api.onCustomEvent("woodcutting:validate-tree", refuseGroveCamphor);
+
+  /** A grove camphor tree cannot be cut until The Red Reef is finished. */
+  function refuseGroveCamphor(request) {
+    const player = request?.player;
+    const location = request?.object?.getLocation?.();
+    if (!player || !location || (location.getZ?.() ?? 0) !== 0) return;
+    if (!GROVE_CAMPHOR.has(`${location.getX()},${location.getY()}`)) return;
+    if (quest?.isComplete?.(player)) return;
+    request.allow = false;
+    let katt = null;
+    api.core.World.getNpcs().forEach((npc) => {
+      if (!katt && npc.getId?.() === ELDER_KATT_NPC_ID && npc.isRegistered?.()) katt = npc;
+    });
+    startTranscript(api, player, ELDER_KATT_NPC_ID, PAGE, GROVE_CHOP_VARIANT, undefined, katt);
+  }
 };

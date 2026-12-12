@@ -21,10 +21,10 @@ const on = (plugin: { descriptor: { name: string; enabledByDefault?: boolean } }
 
 // On in RuneLite; these started off here.
 for (const plugin of [
-    GroundItemsPlugin, XpTrackerPlugin, LootTrackerPlugin, ItemStatsPlugin, NpcIndicatorsPlugin, PlayerIndicatorsPlugin,
+    XpTrackerPlugin, LootTrackerPlugin, ItemStatsPlugin, NpcIndicatorsPlugin, PlayerIndicatorsPlugin,
     ClueScrollPlugin, FairyRingPlugin, ImplingsPlugin, PuzzleSolverPlugin, NotesPlugin,
 ]) on(plugin);
 
-
+assert.equal(GroundItemsPlugin.descriptor.enabledByDefault, false, "Ground Items is opt-in on TSPS");
 
 console.log("runelite-plugin-defaults: ok");

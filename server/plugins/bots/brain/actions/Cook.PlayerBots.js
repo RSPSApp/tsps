@@ -61,7 +61,7 @@ function createCookAction(spec, world) {
   function rawToCook(player) {
     for (const [slot, item] of player.getInventory().getItems().entries()) {
       const cookable = item ? Cooking.COOKABLE_BY_RAW?.get(item.getId()) : null;
-      if (cookable && !cookable.rangeOnly && Cooking.canCookFood(player, cookable)) return { item, slot };
+      if (cookable && !cookable.rangeOnly && !cookable.fireOnly && Cooking.canCookFood(player, cookable)) return { item, slot };
     }
     return null;
   }

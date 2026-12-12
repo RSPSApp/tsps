@@ -224,6 +224,98 @@ test('nearby-player lookup includes other floors only when enabled and keeps pri
   assert.deepEqual(World.getBucketNearbyPlayersForUpdate(viewer), [viewer, lower]);
 });
 
+test('NPC candidates keep boat-adjusted same-floor priority and index order', t => {
+  const { World } = require('../dist/game/World');
+  const { BoatManager } = require('../dist/game/content/sailing/BoatManager');
+  const viewer = { root: new Location(3200, 3200, 1) };
+  const npc = (index, plane) => ({ root: new Location(3201, 3200, plane), getIndex: () => index });
+  const [lower, localLate, upper, deckNpc] = [npc(1, 0), npc(8, 1), npc(2, 2), npc(6, 1)];
+  deckNpc.getLocation = () => new Location(6400, 6400, 0);
+  const originalBuckets = World.npcUpdateBuckets;
+  t.after(() => { World.npcUpdateBuckets = originalBuckets; });
+  World.npcUpdateBuckets = new Map();
+  t.mock.method(BoatManager, 'rootLocation', entity => entity.root);
+  for (const candidate of [lower, localLate, upper, deckNpc]) {
+    World.addToUpdateBucket(World.npcUpdateBuckets, candidate);
+  }
+
+  const crossFloor = t.mock.method(CrossFloor, 'includesOtherPlanes', () => false);
+  assert.deepEqual(World.getNearbyNpcsForUpdate(viewer), [deckNpc, localLate]);
+  crossFloor.mock.mockImplementation(() => true);
+  assert.deepEqual(World.getNearbyNpcsForUpdate(viewer), [deckNpc, localLate, lower, upper]);
+
+  // Hunter can read the last tick's buckets before the next rebuild.
+  deckNpc.root = new Location(3201, 3200, 2);
+  assert.deepEqual(World.getNearbyNpcsForUpdate(viewer), [localLate, lower, upper, deckNpc]);
+});
+
+test('multi-destination combat routing installs the winning search and preserves ties', t => {
+  const { PathFinder } = require('../dist/game/model/movement/path/PathFinder');
+  const { RsmodRouteFinding } = require('../dist/game/model/movement/path/RsmodRouteFinding');
+  const router = new RsmodRouteFinding(() => 0);
+  const find = t.mock.method(router, 'findRoute');
+  t.mock.method(PathFinder, 'routeFinder', () => router);
+  const checkpoints = [];
+  const queue = {
+    reset(clearDestination) { assert.equal(clearDestination, false); checkpoints.length = 0; },
+    setRoute(success, alternative) { assert.equal(success, true); assert.equal(alternative, false); },
+    setPathX() { return this; },
+    setPathY() { return this; },
+    addCheckpoint(tile) { checkpoints.push(tile); },
+    syncDestinationFlagToRoute() {},
+  };
+  const archer = actor(3200, 3200, 1);
+  archer.getMovementQueue = () => queue;
+  const winner = new Location(3200, 3202, 1);
+  const candidates = [new Location(3200, 3205, 1), winner, new Location(3202, 3200, 1), new Location(3201, 3200, 2)];
+
+  assert.equal(PathFinder.calculateRouteToAny(archer, candidates), 1);
+  assert.deepEqual(checkpoints, [winner]);
+  assert.deepEqual([queue.lastDestX, queue.lastDestY], [3200, 3202]);
+  assert.equal(find.mock.callCount(), 3);
+});
+
+test('multi-destination combat routing rechecks the winner when a later search loads clipping', t => {
+  const { CacheMaps } = require('../dist/game/cache/CacheMaps');
+  const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+  const { MapRegionReplacementManager } = require('../dist/game/collision/MapRegionReplacementManager');
+  const { Region } = require('../dist/game/collision/Region');
+  const { PathFinder } = require('../dist/game/model/movement/path/PathFinder');
+  const { RsmodRouteFinding } = require('../dist/game/model/movement/path/RsmodRouteFinding');
+  const westId = RegionManager.regionIdForTile(3199, 3210);
+  const eastId = RegionManager.regionIdForTile(3200, 3210);
+  const west = new Region(westId, 0, 0);
+  const east = new Region(eastId, 0, 0);
+  east.setLoaded(true);
+  const regions = new Map([[westId, west], [eastId, east]]);
+  t.mock.method(RegionManager, 'getRegionid', id => regions.get(id));
+  t.mock.method(CachePipeline, 'getActive', () => ({ revision: 242 }));
+  const terrainData = Buffer.alloc(4 * 64 * 64 * 2);
+  t.mock.method(CacheMaps, 'getRegion', id => id === westId ? { terrainData } : undefined);
+  t.mock.method(MapRegionReplacementManager, 'getReplacementMapData', () => undefined);
+  t.mock.method(RegionManager, 'replayWorldObjects', () => {});
+  t.mock.method(PluginManager, 'emitRegionLoaded', ({ regionId }) => {
+    if (regionId === westId) east.addClip(3200, 3210, 1, 0x100);
+  });
+
+  const router = new RsmodRouteFinding();
+  const find = t.mock.method(router, 'findRoute');
+  t.mock.method(PathFinder, 'routeFinder', () => router);
+  const blocked = t.mock.method(PathFinder, 'emitNoPath', () => {});
+  const archer = actor(3201, 3210, 1);
+  const queue = {
+    reset(clearDestination) { assert.equal(clearDestination, false); },
+    setRoute(success) { assert.equal(success, false); },
+    syncDestinationFlagToRoute() {},
+  };
+  archer.getMovementQueue = () => queue;
+  const winner = new Location(3200, 3210, 1);
+  assert.equal(PathFinder.calculateRouteToAny(archer, [winner, new Location(3203, 3210, 1)]), 0);
+  assert.ok(west.isLoaded());
+  assert.deepEqual(find.mock.calls.map(call => call.result.success), [true, true, false]);
+  assert.equal(blocked.mock.callCount(), 1);
+});
+
 test('world plugin settings override legacy flags and combat requires visibility', t => {
   const previous = Object.fromEntries(['CROSS_FLOOR_VISIBILITY_AND_COMBAT', 'CROSS_FLOOR_VISIBILITY', 'CROSS_FLOOR_COMBAT'].map(key => [key, process.env[key]]));
   t.after(() => { for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });

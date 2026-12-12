@@ -41,10 +41,14 @@ processor.processWidgetTimers();
 assert.deepEqual(queued.sort(), [40, 4725], "the tick still queues every timer");
 
 processor.runMouseFollowingTimers(10, 10);
-assert.deepEqual(ranNow, [4725], "the first frame after a tick re-runs the mouse box timer only");
+assert.deepEqual(ranNow, [], "with the mouse still, the tick's own run is enough");
 
-processor.runMouseFollowingTimers(10, 10);
-assert.deepEqual(ranNow, [4725], "a frame without mouse movement doesn't re-run it");
+processor.runMouseFollowingTimers(11, 10);
+assert.deepEqual(ranNow, [4725], "a frame after the mouse moved re-runs the mouse box timer only");
+
+processor.processWidgetTimers();
+processor.runMouseFollowingTimers(11, 10);
+assert.deepEqual(ranNow, [4725], "another tick without mouse movement doesn't re-run it");
 
 processor.runMouseFollowingTimers(12, 10);
 assert.deepEqual(ranNow, [4725, 4725], "a frame after the mouse moved re-runs it");

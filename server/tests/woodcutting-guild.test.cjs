@@ -345,7 +345,7 @@ test("core: an npc whose death handler leaves remains stays, then goes and respa
   const submit = TaskManager.submit;
   const killer = createPlayer(1590, 9890);
   const npc = {
-    getMovementQueue: () => ({ setBlockMovement() { return { reset() {} }; } }),
+    getMovementQueue: () => ({ setBlockMovement() { return { reset() {} }; }, getLastMoveCycle: () => -1 }),
     getCombat: () => ({ getKiller: () => killer, getRecentDamagers: () => [killer], reset() {}, setUnderAttack() {} }),
     performAnimation() {},
     getCurrentDefinition: () => ({ getDeathAnim: () => 12508, getDeathSound: () => 0, getDeathTicks: () => 2 }),

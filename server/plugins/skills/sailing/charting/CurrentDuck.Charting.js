@@ -44,6 +44,9 @@ const RESET_ATTRIBUTE = "charting:duck-reset-at";
 
 const RELEASED = "<col=3366ff>You release your current duck and he begins tracking the currents...</col>";
 const STOPPED = "<col=3366ff>Your current duck comes to a stop.</col>";
+// Arhein's duck during Current Affairs is "the" current duck (rsprox 3467), not yet the player's.
+const RELEASED_QUEST = "<col=3366ff>You release the current duck and he begins tracking the currents...</col>";
+const STOPPED_QUEST = "<col=3366ff>The current duck comes to a stop.</col>";
 const NOTHING = "You don't spot any currents worth tracking.";
 const COLLECTED = "The duck recognises your boat and climbs aboard. He shares the secrets of the currents he travelled on with you.";
 const NOT_ABOARD = "You need to be on your boat to release the duck.";
@@ -167,7 +170,7 @@ function release(player, spot) {
   npc.setFlag?.(IGNORE_CLIPPING_FLAG, true);
   player.getInventory().delete(ITEM_DUCK, 1);
   const sender = player.getPacketSender();
-  player.sendMessage(RELEASED);
+  player.sendMessage(questComplete(player, "current_affairs") ? RELEASED : RELEASED_QUEST);
   if (sender.getVarbit(VARBIT_DUCK_ARROW_DISABLED) !== 1) {
     sender.sendVarbit(VARBIT_HINT_ARROW, HINT_ARROW_DUCK);
     sender.sendEntityHint(npc);
@@ -223,7 +226,7 @@ function swim(duck) {
 function stop(duck) {
   duck.stopped = true;
   duck.npc.setNpcTransformationId(NPC_STOPPED);
-  duck.player.sendMessage(STOPPED);
+  duck.player.sendMessage(questComplete(duck.player, "current_affairs") ? STOPPED : STOPPED_QUEST);
   quack(duck, "Quack! Quack! Quack!", 2);
   duck.player.setAttribute(RESET_ATTRIBUTE, Date.now() + STOPPED_LIFETIME_MS);
   sendReset(duck.player);

@@ -18,8 +18,7 @@
  * door to the west, with no door swing.
  *
  * Ours: which of the jail or outside the player wakes in (three in four the jail, the recorded share; the Wiki gives
- * no odds), the outside tile (the one recorded), and Open and Pick-lock from outside the cell answering as Open
- * does inside, and a Pick-lock after the try is up starting a new try from the chart reached. Not done: H.A.M. robes making the boot less likely (the Wiki's "about 4%" a piece doesn't say of
+ * no odds), the outside tile (the one recorded), Open from outside the cell answering as Open does inside, and a Pick-lock after the try is up starting a new try from the chart reached. Not done: H.A.M. robes making the boot less likely (the Wiki's "about 4%" a piece doesn't say of
  * what).
  */
 const { fumbled } = require("./HamTrapdoor.Thieving");
@@ -50,6 +49,7 @@ const MESSAGE = Object.freeze({
   BUNDLED: "You're beaten unconscious and bundled out of the HAM Camp.",
   WAKE: "You slowly wake up in an unknown place.",
   SECURE: "This door seems very secure.",
+  UNPICKABLE: "The gate seems unpickable from this side.", // Pick-lock from outside the cell (RSProx One Small Favour capture, ticks 1471 and 7965)
   ATTEMPT: "You attempt to pick the lock on the door.",
   PICKED: "You pick the lock on the prison door.",
 });
@@ -240,7 +240,7 @@ function pickJailLock({ player, object }) {
   if (!isJailDoor(object)) return false;
   player.setPositionToFace(object.getLocation());
   if (!inCell(player)) {
-    player.sendMessage(MESSAGE.SECURE);
+    player.sendMessage(MESSAGE.UNPICKABLE);
     return true;
   }
   spam(player, MESSAGE.ATTEMPT);

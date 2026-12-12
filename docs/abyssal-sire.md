@@ -1,6 +1,6 @@
 # Abyssal Sire
 
-The Abyssal Sire in the Abyssal Nexus, built from the [OSRS Wiki](https://oldschool.runescape.wiki/w/Abyssal_Sire) ([Strategies](https://oldschool.runescape.wiki/w/Abyssal_Sire/Strategies)) and checked against live rsprox captures (<https://rsprox.net/database>). The fights are recordings 572 and 1762 (148 kills between them, rev 227), with 2188 (rev 228) and 100, 241, 2121-2136 for single actions and the Nexus. All are Leagues V worlds, and all are older than Poll 84 (30 April 2025), which reworked the fight. Animations, graphics, sounds, messages and timings come from the captures. The numbers Poll 84 changed come from the Wiki: walking speed, the 50% transition reduction, the phase floors, lung minimum hits, and spawn and scion defence.
+The Abyssal Sire in the Abyssal Nexus, built from the [OSRS Wiki](https://oldschool.runescape.wiki/w/Abyssal_Sire) ([Strategies](https://oldschool.runescape.wiki/w/Abyssal_Sire/Strategies)) and checked against live rsprox captures (<https://rsprox.net/database>). The fights are recordings 572 and 1762 (148 kills between them, rev 227), with 2188 (rev 228) and 100, 241, 2121-2136 for single actions and the Nexus. All are Leagues V worlds, and all are older than Poll 84 (30 April 2025), which reworked the fight. Animations, graphics, sounds, messages and timings come from the captures. The numbers Poll 84 changed come from the Wiki: walking speed, the 50% transition reduction, the phase floors, lung minimum hits, and spawn and scion defence. Two later live recordings (rev 243, December 2026, with a scorching bow and Shadow Barrage: three kills, then two more) set the walks, the transitions' ticks, the lungs' deaths, the tentacles' reach and the pools in phase 2 melee reach; they are called "the rev 243 recording" below. Figures given without a number of kills come from the first one.
 
 The plugin is `server/plugins/bosses/AbyssalSire.plugin.js`, its data `server/plugins/bosses/data/abyssal-sire.json`, and one unit per part in `server/plugins/bosses/abyssalsire/`.
 
@@ -69,26 +69,30 @@ Ticks below count from the action named. Captured gamevals are in brackets.
 - **Its hitpoints:** damage to it only counts towards the stun. It can't drop below 1, and it is whole again when the phase ends (Wiki).
 - **Lungs (Wiki, Poll 84):**
   - With the tentacles awake, a hit does 0-3 and "You can't deal much damage with those tentacles getting in the way." (captured).
-  - With the Sire stunned, a hit does at least half the player's maximum hit. A demonbane hit that lands (holy water aside) destroys one outright.
+  - With the Sire stunned, a hit does at least half the player's maximum hit. A demonbane hit that lands (holy water aside) destroys one outright. The rev 243 recording shows that hit as a max hit (hitsplat 43, 50, all 11 lungs).
   - They regain 1 hitpoint every 5 seconds (8 ticks).
-- **A lung dies:**
+- **A lung dies (the rev 243 recording, 11 lungs):**
 
-  | Tick | Captured |
+  | Tick | |
   | --- | --- |
-  | +0 | 50 Slayer experience (Wiki); the lung NPC goes. |
-  | +1 | The dying vent NPC (5915) with 7102 (`nexus_lung_death`), and the invisible blocker 26209 on the tile. |
-  | +7 | The dead vent (26954). |
+  | +0 | The killing hit: its hitsplat and empty health bar. The lung stays this tick, so they are seen. |
+  | +1 | 50 Slayer experience (Wiki); the lung NPC goes. |
+  | +2 | The dying vent NPC (5915) with 7102 (`nexus_lung_death`), and the invisible blocker 26209 on the tile. |
+  | +9 | The dead vent (26954). |
 
 ## Into phase 2
 
-| Tick | |
+| Tick (the rev 243 recording, 5 kills) | |
 | --- | --- |
-| +0 | The last lung dies: 5889 (`abyssalsire_sire_puppet`), 4532 (`sire_mobilising`); its hitpoints are full again. |
-| +7 | It walks to its phase 2 tile. Captured at 1 tile a tick; 2 here, the player's running pace (Wiki, Poll 84). |
-| arrival +1 | 5890 (`abyssalsire_sire_wandering`); it attacks at once. |
+| +0 | The last lung's killing hit. |
+| +3 | 5889 (`abyssalsire_sire_puppet`), 4532 (`sire_mobilising`); its hitpoints are full again. |
+| +14 | It sets off for its phase 2 tile, 2 tiles a tick (Wiki, Poll 84: the player's running pace): five moves. |
+| last move +2 | 5890 (`abyssalsire_sire_wandering`); it attacks at once. |
+
+- **How it moves:** each tick's 2 tiles are a teleport without the jump flag (rsprox prints `teleport`, not `run`), `NPC.teleportInView`. The client walks it over at its walking pace, so it trails behind its tile; a run would show it running out of the alcove.
 
 - It starts phase 2 with at least 40% of its hitpoints (Wiki, June 2025).
-- Hits on it while it walks are halved (Wiki, Poll 84), and can't kill it.
+- It can be attacked while it walks (the rev 243 recording: hits landed on it during 9 of its 10 walks); hits on it then are halved (Wiki, Poll 84), and can't kill it. Its moves are in-view teleports, which combat keeps as a target (`CombatFactory.beingPlaced`).
 
 ## Phase 2
 
@@ -104,6 +108,7 @@ Ticks below count from the action named. Captured gamevals are in brackets.
   - The 66 is the Wiki's.
   - The 15s are an assumption: no source gives the swipe's and flick's unprayed maxima. They are the prayed 6 scaled by the double flick's 66/26.
   - Hits land a tick after the swing (captured).
+- **In reach it pools the player now and then** instead of swinging: 5367 (`sire_attack_miasma_two`), the pool a tick later (Wiki, Strategies: "In all phases of the fight ... the Sire can summon a pool of miasma under the player's position"). The rev 243 recording has 2 pools in 14 attacks in reach; 14% here.
 - **Further off,** it throws spawns (7095, `sire_attack_spawns_two`) or a pool (5367, `sire_attack_miasma_two`), 1 to 3.
 - **Pull:** attacked with ranged or magic from more than 2 tiles away, it pulls the player in.
 
@@ -114,17 +119,20 @@ Ticks below count from the action named. Captured gamevals are in brackets.
   | +6 | Its double hook (5751, `sire_attack_double_hook`), up to 60 (Wiki). Up to 26 through Protect from Melee, as its double flick; captured prayed hits were 3-16. |
 
   Arrows already in the air when it pulls don't pull again.
-- **Below half its hitpoints (Wiki: 212):** it walks to its phase 3 tile (puppet form, 2 tiles a tick).
+- **Below half its hitpoints (Wiki: 212):** it walks to its phase 3 tile, as it left its alcove.
 
 ## Phase 3
 
-| Tick | |
+| Tick (the rev 243 recording, 5 kills) | |
 | --- | --- |
-| arrival +1 | 7096 (`sire_panic_mode`) (captured). |
-| +7 | 5891 (`abyssalsire_sire_panicking`), four spawns (Wiki), its tentacles awake. It has at least 20% of its hitpoints (Wiki, June 2025). |
+| +0 | The hit that takes it below half. |
+| +1 | 5889 (`abyssalsire_sire_puppet`), and it lets go of the player (rsprox `facing type=reset`, sent again with each move), so it looks where it walks. |
+| +2 to +5 | Four moves of 2 tiles, teleports without the jump flag. |
+| +6 | 7096 (`sire_panic_mode`), the tick after its last move. |
+| +12 | 5891 (`abyssalsire_sire_panicking`), turned to a tile south of it, (3111, 4763) in the south-east lair, and never to the player again (5 of 5 kills). It keeps that tile after its death: the sleeping Sire comes into each client's view facing it (6 of 6), until it wakes (`NPC.holdFaceTile`, sent with each add); four spawns (Wiki), its tentacles awake. It has at least 20% of its hitpoints (Wiki, June 2025). |
 
 - It no longer melees. It pools the player every 6-11 ticks (captured), starting a tick later.
-- **Below 35% (Wiki: about 148), the explosion:**
+- **Below 35% (Wiki: about 148), the explosion,** from the tick after the hit (the rev 243 recording, 5 of 5):
 
   | Tick | Captured, all 93 kills that reached it |
   | --- | --- |
@@ -154,8 +162,8 @@ Ticks below count from the action named. Captured gamevals are in brackets.
 
 ## Tentacles
 
-- Awake, each strikes a player within a tile of its 9x9 footprint every 4 ticks (Wiki), with 7109 (`abyssal_tentacle_attack`).
-- The hit lands a tick later. Captured attacks were on the footprint's edges, as here.
+- Awake, each strikes a player standing in its 9x9 footprint every 4 ticks (Wiki), with 7109 (`abyssal_tentacle_attack`).
+- The hit lands a tick later. Captured attacks were on the footprint's edges. In the rev 243 recording all 3 strikes were on a player inside the footprint, and none came in 81 ticks a player spent a tile outside an awake one.
 - Up to 30 (Wiki: Strategies), rolled with the tentacle's own stats: about half the captured ones missed.
 - Protect from Melee takes a little off (Wiki). A fifth here: the Wiki doesn't say how much.
 

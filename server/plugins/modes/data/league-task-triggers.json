@@ -649,6 +649,9 @@
     "have-a-conversation-with-a-cat": {"kind": "npc-op", "npcs": ["Cat", "Hellcat", "Lazy cat", "Lazy hellcat", "Wily cat", "Wily hellcat", "Overgrown cat", "Overgrown hellcat"], "option": "talk-to", "catspeak": true, "count": 1}
   },
   "5": {
+    "obtain-a-kebab-from-the-certer-brothers": {"kind": "obtain", "items": ["Kebab"], "source": "certer", "count": 1},
+    "smith-shayzien-5": {"kind": "deed", "event": "skills:produced", "where": {"itemId": [13377, 13378, 13379, 13380, 13381]}, "count": 1},
+    "smuggle-some-rum": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": [14984, 14985], "text": "This is not the Karamja rum we are looking for."}, "count": 1},
     "use-a-hat-stand": {"kind": "deed", "event": "hat-stand:used", "count": 1},
     "drink-a-beer-in-the-longhall": {"kind": "deed", "event": "potions:drunk", "where": {"name": "Beer"}, "inside": {"rects": [[3075, 3436, 3082, 3445]], "z": 0}, "count": 1},
     "equip-a-rat-bone-weapon": {"kind": "equip", "items": ["Bone mace", "Bone shortbow", "Bone staff"], "count": 1},

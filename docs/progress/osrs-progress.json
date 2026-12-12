@@ -35660,6 +35660,7 @@
             "server/plugins/modes/data/league-task-triggers.json"
           ],
           "devNotes": [
+            "2026-12-12 (branch pr/l5-overgrown-trees): Overgrown now auto-farms wood, hardwood and redwood trees (health-check XP, no logs or roots) and replants any tree from the vault's sapling once no seed is left (Wiki: Overgrown). Verified by server/tests/league-relic-effects-economy.test.cjs; no capture. Task statuses unchanged.",
             "2026-12-07: inventory entry added. Relics (24), combat masteries and areas are delivered (docs/leagues.md). Combat XP: leagues.json gives league 5 a 2x multiplier and combatExperience applies it after the tier gate, so the Wiki's 2x at tier 3 is in place (1.5 is league 6's). Echo encounters: main enables league types 5 and 6 for orb production and session eligibility, and the Raging Echoes mastery Points module (Points.LeagueCombatMasteries.js) awards the one, two and three distinct Echo boss points from committed encounter progress, with saved-state catch-up at login; eight shared encounters are in place (docs/echo-bosses.md). Tasks: 1,589 in the catalog; the untriggered ones are the ids in league-tasks.json leagues.5 with no generated or league-task-triggers.json \"5\" trigger. Not delivered: Sol Heredit's Echo and the league-specific encounter stats and models (docs/leagues.md, Not yet), and the tier 1 passives for farming ticks every minute and clue-step progress saved between clues (Tier passives)."
           ],
           "taskDetails": [

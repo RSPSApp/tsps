@@ -1347,10 +1347,13 @@ function placeDrops(player, drops, location, placement = {}) {
       ? item.getDefinition().isStackable()
       : false;
     if (stackable) {
+      pluginApi.emitCustomEvent("npc-drops:item", { player, item, drop, location });
       itemOnGroundManager.registerLocation(player, item, location, undefined, lifetime);
     } else {
       for (let i = 0; i < amount; i++) {
-        itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, undefined, lifetime);
+        const single = new Item(itemId, 1);
+        pluginApi.emitCustomEvent("npc-drops:item", { player, item: single, drop, location });
+        itemOnGroundManager.registerLocation(player, single, location, undefined, lifetime);
       }
     }
   }

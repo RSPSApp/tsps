@@ -97,7 +97,12 @@ export class WeaponProfiles {
 
     public static get(player: Player): WeaponCombatProfile | undefined {
         const itemId = player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId();
-        const weaponProfile = this.byWeapon.get(player.getWeapon());
+        return this.forItem(itemId, player.getWeapon());
+    }
+
+    /** The combined profile for an item, including when it is not equipped. */
+    public static forItem(itemId: number, weapon: WeaponInterfaces): WeaponCombatProfile | undefined {
+        const weaponProfile = this.byWeapon.get(weapon);
         const itemProfile = ItemAliases.lookup(this.byItem, itemId);
         return itemProfile ? { ...weaponProfile, ...itemProfile } : weaponProfile;
     }

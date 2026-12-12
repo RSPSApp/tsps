@@ -127,11 +127,11 @@ function craftFurnaceProduct(player, product) {
   }
   inventory.deleteNumber(product.bar, 1);
   for (const id of product.extra) inventory.deleteNumber(id, 1);
-  inventory.addItem(output);
+  const items = inventory.addWithReceipt(output);
   Shared.addCraftingXp(player, product.xp);
   // `bar`: the bar's name, "Silver bar" (a league's "Craft 20 Silver items using Silver Bars").
   Shared.getApi().emitCustomEvent("crafting:made", { player, itemId: product.itemId, furnace: true, bar: Shared.getCore().ItemDefinition.forId(product.bar)?.getName?.() ?? null });
-  Shared.produced(player, product.itemId, product.amount, product.xp, "jewellery", [[product.bar, 1], ...product.extra.map((id) => [id, 1])]);
+  Shared.produced(player, product.itemId, product.amount, product.xp, "jewellery", [[product.bar, 1], ...product.extra.map((id) => [id, 1])], items);
   return true;
 }
 
@@ -321,10 +321,10 @@ function stringAmulet(event) {
     if (!has()) return false;
     inventory.deleteNumber(materialId, 1);
     inventory.deleteNumber(unstrungId, 1);
-    inventory.addItem(new Item(strung.itemId, 1));
+    const items = inventory.addWithReceipt(new Item(strung.itemId, 1));
     Shared.addCraftingXp(player, strung.xp);
     Shared.spam(player, strung.message);
-    Shared.produced(player, strung.itemId, 1, strung.xp, "string", [[unstrungId, 1], [materialId, 1]]);
+    Shared.produced(player, strung.itemId, 1, strung.xp, "string", [[unstrungId, 1], [materialId, 1]], items);
     return true;
   };
   const pairs = Math.min(inventory.getAmount(materialId), inventory.getAmount(unstrungId));

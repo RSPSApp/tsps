@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
 import { test } from "node:test";
 
 import { Opcodes } from "../rs/cs2/Opcodes";
@@ -138,6 +139,60 @@ test("db row overrides stand in for a table's rows in the db ops, typed by the t
     bare.pushInt(340000); bare.pushInt(field(1)); bare.pushInt(0);
     run(Opcodes.DB_GETFIELD, bare);
     assert.equal(bare.popString(), "Defeat a Goblin.");
+});
+
+test("native quest list scripts rebuild an appended row with its stage and requirements", async () => {
+    const { CachePipeline } = require("../../server/src/main/typescript/elvarg/game/cache/CachePipeline");
+    const { CacheDefinitions } = require("../../server/src/main/typescript/elvarg/game/cache/CacheDefinitions");
+    const { appendQuestRow } = require("../../server/plugins/quests/QuestList.QuestRuntime");
+    const { createCacheVm } = require("../scripts/cache/cs2-sweep");
+    await CachePipeline.initialize(resolve(__dirname, "../../server"));
+    const row = appendQuestRow({
+        name: "The Cartographer's Trial", questPoints: 1, completionValue: 8,
+        list: { members: [0], difficulty: [0], length: [1], requirement_stats: [13, 19] },
+    }, CacheDefinitions);
+    const slot = row.columns[CacheDefinitions.getDbColumn(0, "id")][0];
+    const { vm } = createCacheVm();
+    const { widgetManager: wm, varManager: vars } = vm.context;
+    let smithing = 18;
+    vm.context.getStatBase = () => smithing;
+    vars.setVarcInt(52, 3); // The client's combat level, used by the requirement script.
+    wm.rootInterface = 161;
+    wm.getGroup(399);
+    const root = wm.getWidgetByUid(399 << 16);
+    const entry = () => wm.getWidgetByUid((399 << 16) | 7).children[slot];
+    const publish = (questStage: number) => loadFromPayload({
+        gamemodeId: "quest-runtime",
+        datasets: [{ key: "dbRowAppends", rows: [{ ...row, questStage }] }],
+    });
+    try {
+        publish(0);
+        loadFromPayload({ gamemodeId: "server", datasets: [{ key: "dbRowOverrides", rows: [] }] });
+        vm.runScriptEvent({ args: root.onLoad, widget: root });
+        assert.equal(vm.lastError, null);
+        assert.equal(entry().text, "The Cartographer's Trial");
+        assert.equal(entry().textColor, 0xff0000);
+        const [script, ...args] = wm.getWidgetByUid((399 << 16) | 2).onVarTransmit;
+        const rebuild = () => {
+            vm.run(vm.context.loadScript(script), args);
+            assert.equal(vm.lastError, null);
+        };
+        vars.setVarbit(13778, 2); // Hide quests whose requirements are unmet.
+        rebuild();
+        assert.equal(entry().isHidden, true);
+        smithing = 19;
+        rebuild();
+        assert.equal(entry().isHidden, false);
+        for (const [stage, color] of [[1, 0xffff00], [8, 0x0dc10d]]) {
+            publish(stage);
+            rebuild();
+            assert.equal(entry().childIndex, slot);
+            assert.equal(entry().textColor, color);
+        }
+    } finally {
+        clearWorldOverlays();
+    }
+    assert.equal(vm.context.dbRepository.getRowById(row.rowId), undefined);
 });
 
 test("each override dataset sent replaces the whole set: the server sends one complete payload", () => {

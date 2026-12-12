@@ -1,6 +1,6 @@
 import { ActorPresentation } from '../../../model/ActorPresentation';
 import { CombatFactory } from "../CombatFactory";
-import { HitDamage } from "./HitDamage";
+import { HitDamage, type HitDamageOrigin } from "./HitDamage";
 import { CombatType } from "../CombatType";
 import { CombatMethod } from "../method/CombatMethod";
 import { Mobile } from "../../../entity/impl/Mobile";
@@ -60,6 +60,10 @@ type PendingHitConfig = {
     damage?: number;
     /** Fixed status damage for direct application: no attack rolls, bonuses or roll-time procs. */
     statusDamage?: boolean;
+    /** A follow-up with explicit damage that uses combat defences and kill credit, without triggering attack effects or XP. */
+    derivedDamage?: boolean;
+    /** Origin of an explicit follow-up, available to the final damage modifiers. */
+    origin?: HitDamageOrigin;
     /** Already-mitigated scripted damage may bypass ordinary protection prayers. */
     bypassProtectionPrayer?: boolean;
     /** Shared across one attack's hits on the same victim; applied after queue-time modifiers. */
@@ -96,6 +100,7 @@ export class PendingHit {
     private failedAccuracyChecks = 0;
     private handleAfterHitEffects: boolean;
     private experience = true;
+    private readonly derivedDamage: boolean;
     /** Whether the hit sets off the target's Vengeance (an attack the Wiki says doesn't: the Echo Thermonuclear smoke devil's shots). */
     private vengeance = true;
     /** The skills the usual combat XP is split across, when not the attacker's fight style. */
@@ -136,7 +141,8 @@ export class PendingHit {
         this.method = method;
         this.combatType = method.type();
         this.protectionType = this.combatType;
-        if (this.combatType === CombatType.RANGED && attacker?.isPlayer?.()) {
+        this.derivedDamage = typeof delayOrConfig === "object" && delayOrConfig?.derivedDamage === true;
+        if (!this.derivedDamage && this.combatType === CombatType.RANGED && attacker?.isPlayer?.()) {
             const player = attacker.getAsPlayer();
             const equipment = player.getEquipment?.();
             const copy = (slot: number): Item | null => {
@@ -197,7 +203,8 @@ export class PendingHit {
             }
         }
 
-        this.handleAfterHitEffects = resolvedHandleAfterHitEffects;
+        this.handleAfterHitEffects = resolvedHandleAfterHitEffects && !this.derivedDamage;
+        if (this.derivedDamage) this.experience = false;
 
         // An ordinary hit is rolled as if no special were armed: every formula reads the armed
         // special through isSpecialActivated (CombatSpecial.activeTraitsFor, the accuracy and damage
@@ -218,9 +225,10 @@ export class PendingHit {
             } else {
                 this.hits = Spell.withCastContext(attacker, this.spellContext, () =>
                     CombatFactory.duringHitRoll(() =>
-                        this.prepareHits(resolvedHitAmount, resolvedRollAccuracy,
-                            typeof delayOrConfig === "object" ? delayOrConfig?.damage : undefined,
-                            typeof delayOrConfig === "object" && delayOrConfig?.bypassProtectionPrayer === true)));
+                        this.prepareHits(this.derivedDamage ? 1 : resolvedHitAmount, !this.derivedDamage && resolvedRollAccuracy,
+                            typeof delayOrConfig === "object" ? delayOrConfig?.damage ?? (this.derivedDamage ? 0 : undefined) : undefined,
+                            typeof delayOrConfig === "object" && delayOrConfig?.bypassProtectionPrayer === true,
+                            typeof delayOrConfig === "object" ? delayOrConfig?.origin : undefined)));
             }
         } finally {
             if (armed) {
@@ -282,6 +290,10 @@ export class PendingHit {
     /** Whether the attacker gets the usual combat XP for this hit. */
     public rewardsExperience(): boolean {
         return this.experience;
+    }
+
+    public isDerivedDamage(): boolean {
+        return this.derivedDamage;
     }
 
     /** Whether the hit sets off the target's Vengeance; true unless content says otherwise. */
@@ -398,7 +410,10 @@ export class PendingHit {
         return this.hitDelays;
     }
 
-    private prepareHits(hitAmount: number, rollAccuracy: boolean, fixedDamage?: number, bypassProtectionPrayer = false): HitDamage[] {
+    private prepareHits(
+        hitAmount: number, rollAccuracy: boolean, fixedDamage?: number, bypassProtectionPrayer = false,
+        origin?: HitDamageOrigin,
+    ): HitDamage[] {
         // Check the hit amounts.
         if (hitAmount > 4) {
             throw new Error(
@@ -422,9 +437,8 @@ export class PendingHit {
             return [];
         }
 
-        // All real hit paths share this boundary, including first-successful claw rolls.
-        // Status damage bypasses prepareHits; utility specials returned above.
-        if (hitAmount > 0) {
+        // Attack rolls share this boundary, including first-successful claw rolls.
+        if (hitAmount > 0 && !this.derivedDamage) {
             PluginManager.emitCombatHitPrepare({ attacker: this.attacker, target: this.target, combatType: this.combatType });
         }
 
@@ -467,10 +481,11 @@ export class PendingHit {
 
         // Scripted follow-up/cannon rolls are authoritative, not another roll of the worn weapon.
         // Player attackers only: an NPC's fixed roll (Duke Sucellus) still meets Ward of Arceuus in rollHitDamage.
-        if (hitAmount === 1 && fixedDamage !== undefined && !rollAccuracy && !this.handleAfterHitEffects && this.attacker.isPlayer()) {
+        if (fixedDamage !== undefined && (this.derivedDamage ||
+            (hitAmount === 1 && !rollAccuracy && !this.handleAfterHitEffects && this.attacker.isPlayer()))) {
             const value = Math.floor(Math.max(0, Math.floor(fixedDamage)) * this.damageMultiplier);
-            const damage = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE);
-            this.accurate = damage.getDamage() > 0;
+            const damage = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).setOrigin(origin ?? null);
+            this.accurate = this.derivedDamage || damage.getDamage() > 0;
             capToRemaining(damage);
             this.totalDamage = damage.getDamage();
             return [damage];

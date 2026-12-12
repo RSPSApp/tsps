@@ -61,6 +61,7 @@ function playerWith(entries = []) {
     deleteNumber: (id, n) => amounts.set(id, Math.max(0, (amounts.get(id) ?? 0) - n)),
     deletes: item => inventory.deleteNumber(item.id, item.getAmount()),
     addItem: item => amounts.set(item.id, (amounts.get(item.id) ?? 0) + item.getAmount()),
+    addWithReceipt(item) { this.addItem(item); return [item]; },
     setItem: (slot, item) => { inventory.deleteNumber(inventory.getItems()[slot].id, 1); inventory.addItem(item); return inventory; },
     refreshItems: () => inventory,
   };

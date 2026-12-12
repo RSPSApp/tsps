@@ -10,7 +10,7 @@ import { WeaponInterfaceManager } from "./WeaponInterfaceManager";
 import { AccuracyFormulasDpsCalc } from "./formula/AccuracyFormulasDpsCalc";
 import { DamageFormulas } from "./formula/DamageFormulas";
 import { withHitVictim } from "./EquipmentEffects";
-import { HitDamage } from "./hit/HitDamage";
+import { HitDamage, type BonusHitsplat } from "./hit/HitDamage";
 import { HitMask } from "./hit/HitMask";
 import { PendingHit } from "./hit/PendingHit";
 import { CombatSpells } from "./magic/CombatSpells";
@@ -245,9 +245,11 @@ export class CombatFactory {
             : { minimum: 0, maximum: 0 };
         let damage = rolls ? CombatFactory.rollSpecialDamage(entity, maxHit, boundsOverride, applySpecialTraits, minimumFloor) : 0;
 
-        // The roll itself, before any defence (protection prayers, shields, incoming-damage
-        // modifiers) reduces it: plugins may change `damage` against the roll's own range.
-        const rolled = { attacker: entity, target: victim, combatType: type, damage, minimum: range.minimum, maximum: range.maximum };
+        // The roll itself before protection prayers, shields and other incoming-damage modifiers.
+        const rolled = {
+            attacker: entity, target: victim, combatType: type, damage, minimum: range.minimum, maximum: range.maximum,
+            bonusHitsplat: undefined as BonusHitsplat | undefined,
+        };
         PluginManager.emitCustomEvent("combat:hit-rolled", rolled);
         if (rolled.damage !== damage && Number.isFinite(rolled.damage)) damage = Math.max(0, Math.floor(rolled.damage));
 
@@ -263,6 +265,7 @@ export class CombatFactory {
         // We've got our damage. We can now create a HitDamage
         // instance.
         let hitDamage = new HitDamage(damage, damage == 0 ? HitMask.BLUE : HitMask.RED);
+        if (rolled.bonusHitsplat) hitDamage.setBonusHitsplat(rolled.bonusHitsplat);
         if (rolls && entity.isPlayer()) hitDamage.setRolledMaximum(range.maximum);
 
         /**
@@ -1045,6 +1048,7 @@ export class CombatFactory {
     public static addPendingHit(qHit: PendingHit) {
         const attacker = qHit.getAttacker();
         const target = qHit.getTarget();
+        const derivedDamage = qHit.isDerivedDamage();
         if (target.getHitpoints() <= 0) {
             return;
         }
@@ -1054,7 +1058,7 @@ export class CombatFactory {
             return;
         }
 
-        if (attacker.isPlayer()) {
+        if (attacker.isPlayer() && !derivedDamage) {
             PluginManager.emitPlayerDealtDamage({
                 player: attacker.getAsPlayer(),
                 target,
@@ -1071,12 +1075,14 @@ export class CombatFactory {
         qHit.capDamageToBudget();
 
         if (attacker.isPlayer()) {
-            // "combat:hit-queued" { player, target, hit }: a player's hit, final damage, on the attack's
-            // tick (before the target's hit delay). Effects that live shows with the swing use it.
-            PluginManager.emitCustomEvent("combat:hit-queued", { player: attacker.getAsPlayer(), target, hit: qHit });
+            if (!derivedDamage) {
+                // "combat:hit-queued" { player, target, hit }: a player's hit, final damage, on the attack's
+                // tick (before the target's hit delay). Effects that live shows with the swing use it.
+                PluginManager.emitCustomEvent("combat:hit-queued", { player: attacker.getAsPlayer(), target, hit: qHit });
 
-            // Reward the player experience after plugins have finalized this hit.
-            if (qHit.rewardsExperience()) CombatFactory.rewardExp(attacker.getAsPlayer(), qHit);
+                // Reward the player experience after plugins have finalized this hit.
+                if (qHit.rewardsExperience()) CombatFactory.rewardExp(attacker.getAsPlayer(), qHit);
+            }
 
             // Java parity: apply skull at hit-queue time, before executeHit mutates
             // attacker/retaliation state (which can otherwise suppress skulling).
@@ -1160,6 +1166,7 @@ export class CombatFactory {
         const method = resolvedHit.getCombatMethod();
         const combatType = resolvedHit.getCombatType();
         const damage = resolvedHit.getTotalDamage();
+        const derivedDamage = qHit.isDerivedDamage() || resolvedHit.isDerivedDamage();
 
         // Melee blocks play when the attack is launched; projectiles block on a non-fatal impact.
         if (
@@ -1198,16 +1205,16 @@ export class CombatFactory {
         }
 
         // Make sure to let the combat method know we finished the attack.
-        if (resolvedHit.getHandleAfterHitEffects() && method != null) {
+        if (!derivedDamage && resolvedHit.getHandleAfterHitEffects() && method != null) {
             method.handleAfterHitEffects(resolvedHit);
         }
 
-        PluginManager.emitCombatHitResolved({ attacker, target, hit: resolvedHit });
+        if (!derivedDamage) PluginManager.emitCombatHitResolved({ attacker, target, hit: resolvedHit });
         // Live plays no hit sound on a splash (rsprox 226/01696: no hitsplat, no sound).
         if (target.isNpc() && attacker.isPlayer() && !magicSplash) NpcCombatSounds.hit(target.getAsNpc(), attacker.getAsPlayer());
 
         // Attacker-side effects.
-        if (attacker.isPlayer()) {
+        if (attacker.isPlayer() && !derivedDamage) {
             const playerAttacker = attacker.getAsPlayer();
 
             // Apply poison using OSRS-style odds and severity.

@@ -1046,11 +1046,18 @@ function confirm(player, offer, warned = null) {
     }
   } else {
     // An offer's input comes from one stack; a delete by id would run on into the next.
-    const plain = (item) => matchesInput(item) && item.getAmount() > 0 && !restricted(item);
+    let restrictionMessage = PRESET_TEXT;
+    const plain = (item) => {
+      if (!matchesInput(item) || item.getAmount() <= 0 || restricted(item)) return false;
+      const eligibility = { player, item, allow: true };
+      if (offer.sell) pluginApi.emitCustomEvent("ge:can-sell-item", eligibility);
+      if (eligibility.allow === false && eligibility.message) restrictionMessage = eligibility.message;
+      return eligibility.allow !== false;
+    };
     const firstStack = inventory.getItems().find(plain);
     const plainTotal = inventory.getItems().filter(plain).reduce((sum, item) => sum + item.getAmount(), 0);
     if (!firstStack || plainTotal < inputAmount && !ItemDefinition.forId(inputId).isStackable()) {
-      sender.sendMessage(PRESET_TEXT);
+      sender.sendMessage(restrictionMessage);
       return;
     }
     // Keep the one-stack restriction for each stackable form, while accepting notes and items together.

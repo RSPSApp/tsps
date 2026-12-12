@@ -41,7 +41,9 @@ export class ItemActionPacketListener {
     // A teleport ignores every other inventory and worn option until it lands (Wiki, Animation stall:
     // teleportation stalls the player, who cannot perform actions), not only the first one.
     if (player?.isTeleportingReturn?.()) return true;
-    if (PluginManager.emitCanUseItem(player, itemId, "action", option) === false) return true;
+    const clicked = this.itemContainer(player, interfaceId)?.getItems?.()[slot];
+    if (!clicked || clicked.getId() !== itemId) return false;
+    if (PluginManager.emitCanUseItem(player, itemId, "action", option, clicked) === false) return true;
     // OSRS: an item action inside the inventory is a hard interruption. It clears the
     // current interaction (a queued walk-to op or a combat target) but leaves the walk
     // queue, so the player keeps walking without completing the clicked action. The

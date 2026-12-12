@@ -33,6 +33,7 @@ import {
   PluginCanEatEvent,
   PluginCanEquipEvent,
   PluginCanUseItemEvent,
+  PluginCustomEventPayload,
   PluginCanGainExperienceEvent,
   PluginCanSpawnNpcEvent,
   PluginCanStockItemEvent,
@@ -1152,9 +1153,9 @@ export class PluginManager {
     return PluginManager.customEventHooks.has(eventName);
   }
 
-  public static emitCustomEvent(
-    eventName: PluginCustomEventName,
-    payload: any
+  public static emitCustomEvent<Name extends PluginCustomEventName>(
+    eventName: Name,
+    payload: PluginCustomEventPayload<Name>
   ): void {
     // onCustomEvent only registers well-formed names, so a name with no hooks (malformed or not)
     // is a single map miss; validating the name with a regex on every emit cost more than that.
@@ -1702,10 +1703,26 @@ export class PluginManager {
     return null;
   }
 
-  public static emitCanUseItem(player: any, itemId: number, action: string, option?: string): boolean | null {
+  public static emitCanUseItem(
+    player: any, itemId: number, action: string, option?: string, item?: PluginCanUseItemEvent["item"],
+    context?: Pick<PluginCanUseItemEvent, "items" | "target">,
+  ): boolean | null {
     if (PluginManager.canUseItemHooks.length === 0) return null;
-    return PluginManager.firstAnswer(PluginManager.canUseItemHooks,
-      { player, itemId, action, option, allow: null }, "can_use_item", "allow");
+    let preservesInstance: boolean | undefined;
+    const event: PluginCanUseItemEvent = {
+      player, itemId, action, option, item, ...context, allow: null,
+      get preservesInstance() {
+        if (!item || (action !== "action" && action !== "use")) return false;
+        if (preservesInstance === undefined) {
+          const reagent = context?.items?.find(other => other !== item);
+          const query = { player, item, action, option, target: context?.target, reagent, preserves: false };
+          PluginManager.emitCustomEvent("item:preserves-instance", query);
+          preservesInstance = query.preserves;
+        }
+        return preservesInstance;
+      },
+    };
+    return PluginManager.firstAnswer(PluginManager.canUseItemHooks, event, "can_use_item", "allow");
   }
 
   /**
@@ -2027,8 +2044,9 @@ export class PluginManager {
   }
 
   public static emitSpellOnItem(event: PluginSpellOnItemEvent): boolean {
-    if (event.player.getInventory().getItems()[event.slot]?.getId() !== event.itemId ||
-        PluginManager.emitCanUseItem(event.player, event.itemId, "magic") === false) {
+    const item = event.player.getInventory().getItems()[event.slot];
+    if (item?.getId() !== event.itemId ||
+        PluginManager.emitCanUseItem(event.player, event.itemId, "magic", undefined, item) === false) {
       return true;
     }
     for (const hook of PluginManager.spellOnItemHooks) {
@@ -2719,6 +2737,7 @@ export class PluginManager {
       EquipmentRequirements: require(`${model}/equipment/EquipmentRequirements`).EquipmentRequirements,
       WeaponInterfaces: require(`${combat}/WeaponInterfaces`).WeaponInterfaces,
       Barrows: require(`${combat}/Barrows`).Barrows,
+      CrystalBow: require(`${combat}/ranged/CrystalBow`),
       applyPrayerDrainModifiers: require(`${combat}/EquipmentEffects`).applyPrayerDrainModifiers,
       hitTargetOf: require(`${combat}/EquipmentEffects`).hitTargetOf,
       CombatEquipment: require(`${combat}/CombatEquipment`).CombatEquipment,

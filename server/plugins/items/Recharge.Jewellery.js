@@ -168,8 +168,15 @@ function totemBox(core, player, last) {
   }));
 }
 
+function preservesInstance(api, event) {
+  if (event.action !== "use" || event.target?.kind !== "object") return;
+  const site = chargingSite(api.core, { player: event.player, objectId: event.target.id });
+  if (site && rechargeableEntry(api.core, rechargeTable(api.core), event.item, site)) event.preserves = true;
+}
+
 module.exports = function registerRecharge(api) {
   api.onItemOnObject(rechargeAtFountain.bind(null, api));
+  api.onCustomEvent("item:preserves-instance", preservesInstance.bind(null, api));
 };
 
 module.exports._test = { rechargeAtFountain, chargingSite, rechargeableEntry, ARDOUGNE_HARD_TASK };

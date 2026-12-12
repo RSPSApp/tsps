@@ -133,7 +133,7 @@ function smithOnce(player, product, provenance, more) {
   if (!remainsAtStation(player, provenance) || !canSmith(player, product) || !canGrantAfterConsumption(player, product)) return false;
   const inventory = player.getInventory();
   inventory.deleteNumber(product.barId, product.bars);
-  inventory.addItem(new Core.Item(product.itemId, product.amount));
+  const items = inventory.addWithReceipt(new Core.Item(product.itemId, product.amount));
   // The replay is the next item's hammering: none after the last (recs 1098, 1102, 3461).
   if (more) player.performAnimation(hammering(ITEM_ANIMATION_DELAY));
   player.getSkillManager().addExperiences(Core.Skill.SMITHING, product.xp);
@@ -149,7 +149,7 @@ function smithOnce(player, product, provenance, more) {
     player, skill: Core.Skill.SMITHING, itemId: product.itemId, amount: product.amount, metal: product.metal, label: product.label, ...action,
     ...(provenance ? { source: "anvil", objectId: provenance.stationObjectId } : {}),
   });
-  Core.api.emitCustomEvent("skills:produced", { player, skill: Core.Skill.SMITHING, itemId: product.itemId, amount: product.amount, xp: product.xp, kind: "smith", ...action });
+  Core.api.emitCustomEvent("skills:produced", { player, skill: Core.Skill.SMITHING, itemId: product.itemId, amount: product.amount, xp: product.xp, kind: "smith", ...action, items });
   return true;
 }
 

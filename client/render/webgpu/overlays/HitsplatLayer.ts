@@ -18,6 +18,8 @@ type BgParts = {
     right: ScreenTexture;
 };
 
+type SplatText = { texture: ScreenTexture; w: number; h: number; ascent: number };
+
 /**
  * Port of client/ui/devoverlay/HitsplatOverlay.ts to the WebGPU screen layer. Definition
  * loading, animation timing and the left/middle/right box layout are unchanged; only texture
@@ -173,6 +175,14 @@ export class HitsplatLayer {
                 : primarySprite
                   ? primarySprite.width
                   : this.width;
+            const secondaryBgParts = this.getDefinitionBackgroundParts(type2Def);
+            const secondarySprite = secondaryBgParts
+                ? undefined
+                : this.getDefinitionSingleSprite(type2Def);
+            const secondaryText =
+                this.digits && type2Def && numberText2 !== undefined
+                    ? this.buildTextTexture(numberText2, type2Def.textColor ?? 0xffffff)
+                    : undefined;
 
             for (let i = 0; i < count; i++) {
                 const pIdx = this.drawOrder[(variant + i) % this.drawOrder.length];
@@ -182,6 +192,7 @@ export class HitsplatLayer {
                     anchorScreenY +
                     (((this.stackDyBase[pIdx] * resolvedScale) | 0) + baseTop + animYOffset);
 
+                let primaryWidth: number;
                 if (primaryBgParts) {
                     const lw = (primaryBgParts.left.width * resolvedScale) | 0;
                     const lh = (primaryBgParts.left.height * resolvedScale) | 0;
@@ -191,6 +202,7 @@ export class HitsplatLayer {
                             resolvedScale) |
                         0;
                     const totalWidth = lw + middleWidth + rw;
+                    primaryWidth = totalWidth;
                     const lx = cx - (totalWidth >> 1);
                     const ly = topY;
                     this.screen.queueTexture(
@@ -255,79 +267,34 @@ export class HitsplatLayer {
                 } else {
                     const sprite = primarySprite;
                     if (!sprite) continue;
-                    const w = (sprite.width * resolvedScale) | 0;
-                    const hq = (sprite.height * resolvedScale) | 0;
-                    const x = cx - (w >> 1);
-                    const y = topY;
-                    this.screen.queueTexture(sprite, x, y, w, hq, 0, 0, 1, 1, 1, 1, 1, animAlpha);
+                    primaryWidth = (sprite.width * resolvedScale) | 0;
+                    this.drawSingleSprite(sprite, cx, topY, primaryWidth, resolvedScale, animAlpha);
                 }
 
-                if (this.digits && textInfo) {
-                    const tw = textInfo.w * resolvedScale;
-                    const th = textInfo.h * resolvedScale;
-                    const gx = cx - (tw >> 1);
-                    const gy = topY + (15 + textOffsetY - textInfo.ascent) * resolvedScale;
-                    this.screen.queueTexture(
-                        textInfo.texture,
-                        gx,
-                        gy,
-                        tw,
-                        th,
-                        0,
-                        0,
-                        1,
-                        1,
-                        1,
-                        1,
-                        1,
-                        animAlpha,
-                    );
+                if (textInfo) {
+                    this.drawSplatText(textInfo, cx, topY, textOffsetY, resolvedScale, animAlpha);
                 }
 
-                if (type2Def && numberText2 !== undefined) {
-                    const primaryWidth = primaryBgParts
-                        ? ((primaryBgParts.left.width +
-                              (primaryBaseWidth -
-                                  primaryBgParts.left.width -
-                                  primaryBgParts.right.width) +
-                              primaryBgParts.right.width) *
-                              resolvedScale) |
-                          0
-                        : primarySprite
-                          ? (primarySprite.width * resolvedScale) | 0
-                          : this.width * resolvedScale;
-                    const secondaryXOffset = ((primaryWidth >> 1) + 2) | 0;
-                    const scx = cx + secondaryXOffset;
+                if (type2Def) {
+                    const primaryTextWidth = (textInfo?.w ?? 0) * resolvedScale;
+                    const secondaryLeft =
+                        cx + Math.ceil(Math.max(primaryWidth, primaryTextWidth) / 2) + 2;
+                    const secondaryTextWidth = (secondaryText?.w ?? 0) * resolvedScale;
+                    let secondaryWidth: number;
 
-                    const sec2LeftSprite =
-                        type2Def.leftSpriteId >= 0
-                            ? this.textureFromSpriteId(type2Def.leftSpriteId)
-                            : undefined;
-                    const sec2MidSprite =
-                        type2Def.middleSpriteId >= 0
-                            ? this.textureFromSpriteId(type2Def.middleSpriteId)
-                            : undefined;
-                    const sec2RightSprite =
-                        type2Def.rightSpriteId >= 0
-                            ? this.textureFromSpriteId(type2Def.rightSpriteId)
-                            : undefined;
-
-                    if (sec2LeftSprite && sec2MidSprite && sec2RightSprite) {
+                    if (secondaryBgParts) {
+                        const { left: sec2LeftSprite, mid: sec2MidSprite, right: sec2RightSprite } =
+                            secondaryBgParts;
                         const slw = (sec2LeftSprite.width * resolvedScale) | 0;
                         const slh = (sec2LeftSprite.height * resolvedScale) | 0;
                         const srw = (sec2RightSprite.width * resolvedScale) | 0;
-                        const sec2TextInfo = this.digits
-                            ? this.buildTextTexture(numberText2, type2Def.textColor ?? 0xffffff)
-                            : undefined;
-                        const sec2TextWidth = sec2TextInfo
-                            ? (sec2TextInfo.w * resolvedScale) | 0
-                            : 20;
+                        const sec2TextWidth = secondaryText ? secondaryTextWidth | 0 : 20;
                         const sec2MiddleWidth =
                             (Math.max(sec2MidSprite.width, sec2TextWidth - slw - srw + 8) *
                                 resolvedScale) |
                             0;
-                        const sec2TotalWidth = slw + sec2MiddleWidth + srw;
-                        const slx = scx;
+                        secondaryWidth = slw + sec2MiddleWidth + srw;
+                        const slx = secondaryLeft;
                         const sly = topY;
 
                         this.screen.queueTexture(
@@ -345,7 +312,6 @@ export class HitsplatLayer {
                             1,
                             animAlpha,
                         );
-
                         const smh = (sec2MidSprite.height * resolvedScale) | 0;
                         const smx0 = slx + slw;
                         const midStep = sec2MidSprite.width * resolvedScale;
@@ -387,33 +353,63 @@ export class HitsplatLayer {
                             animAlpha,
                         );
 
-                        if (sec2TextInfo) {
-                            const stw = sec2TextInfo.w * resolvedScale;
-                            const sth = sec2TextInfo.h * resolvedScale;
-                            const sec2TextOffsetY = (type2Def.textOffsetY ?? 0) | 0;
-                            const stx = slx + (sec2TotalWidth >> 1) - (stw >> 1);
-                            const sty =
-                                topY + (15 + sec2TextOffsetY - sec2TextInfo.ascent) * resolvedScale;
-                            this.screen.queueTexture(
-                                sec2TextInfo.texture,
-                                stx,
-                                sty,
-                                stw,
-                                sth,
-                                0,
-                                0,
-                                1,
-                                1,
-                                1,
-                                1,
-                                1,
+                    } else {
+                        const spriteWidth = ((secondarySprite?.width ?? 0) * resolvedScale) | 0;
+                        secondaryWidth = Math.ceil(Math.max(spriteWidth, secondaryTextWidth));
+                        if (secondarySprite) {
+                            this.drawSingleSprite(
+                                secondarySprite,
+                                secondaryLeft + (secondaryWidth >> 1),
+                                topY,
+                                spriteWidth,
+                                resolvedScale,
                                 animAlpha,
                             );
                         }
                     }
+                    if (secondaryText) {
+                        this.drawSplatText(
+                            secondaryText,
+                            secondaryLeft + (secondaryWidth >> 1),
+                            topY,
+                            type2Def.textOffsetY | 0,
+                            resolvedScale,
+                            animAlpha,
+                        );
+                    }
                 }
             }
         }
+    }
+
+    private drawSingleSprite(
+        sprite: ScreenTexture,
+        centerX: number,
+        topY: number,
+        width: number,
+        scale: number,
+        alpha: number,
+    ): void {
+        const height = (sprite.height * scale) | 0;
+        this.screen.queueTexture(
+            sprite, centerX - (width >> 1), topY, width, height, 0, 0, 1, 1, 1, 1, 1, alpha,
+        );
+    }
+
+    private drawSplatText(
+        text: SplatText,
+        centerX: number,
+        topY: number,
+        offsetY: number,
+        scale: number,
+        alpha: number,
+    ): void {
+        const width = text.w * scale;
+        const x = centerX - (width >> 1);
+        const y = topY + (15 + offsetY - text.ascent) * scale;
+        this.screen.queueTexture(
+            text.texture, x, y, width, text.h * scale, 0, 0, 1, 1, 1, 1, 1, alpha,
+        );
     }
 
     dispose(): void {
@@ -688,7 +684,7 @@ export class HitsplatLayer {
     private buildTextTexture(
         text: string,
         color: number,
-    ): { texture: ScreenTexture; w: number; h: number; ascent: number } | undefined {
+    ): SplatText | undefined {
         const bmp = this.fontBmp;
         if (!bmp) return undefined;
         const activeFontId = (this.type?.fontId ?? -1) >= 0 ? this.type!.fontId | 0 : this.fontId | 0;

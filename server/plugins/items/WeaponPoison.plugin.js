@@ -14,18 +14,33 @@ function initialize(apiCore) {
   }
 }
 
+function poisonPotions() {
+  const I = core.ItemIdentifiers;
+  return [I.WEAPON_POISON, I.WEAPON_POISON_PLUS_, I.WEAPON_POISON_PLUS_PLUS_];
+}
+
+function coatingResult(weaponId, reagentId) {
+  if (reagentId === core.ItemIdentifiers.CLEANING_CLOTH) return byPoisoned.get(weaponId);
+  const tier = poisonPotions().indexOf(reagentId);
+  return tier < 0 ? undefined : byClean.get(weaponId)?.[tier + 1];
+}
+
+function preservesInstance(event) {
+  if (event.action === 'use' && core && event.reagent
+    && coatingResult(event.item.getId(), event.reagent.getId()) !== undefined) event.preserves = true;
+}
+
 function useCoating(event) {
   const I = core.ItemIdentifiers;
-  const potions = [I.WEAPON_POISON, I.WEAPON_POISON_PLUS_, I.WEAPON_POISON_PLUS_PLUS_];
+  const potions = poisonPotions();
   const left = potions.includes(event.usedItemId) || event.usedItemId === I.CLEANING_CLOTH;
   const reagent = left ? event.usedItem : event.usedWithItem;
   const weapon = left ? event.usedWithItem : event.usedItem;
   const reagentSlot = left ? event.usedItemSlot : event.usedWithItemSlot;
   const weaponSlot = left ? event.usedWithItemSlot : event.usedItemSlot;
   const clean = reagent?.getId() === I.CLEANING_CLOTH;
-  const tier = potions.indexOf(reagent?.getId());
-  const result = clean ? byPoisoned.get(weapon?.getId()) : byClean.get(weapon?.getId())?.[tier + 1];
-  if ((!clean && tier < 0) || result === undefined) return;
+  const result = coatingResult(weapon?.getId(), reagent?.getId());
+  if (result === undefined) return;
   const inventory = event.player.getInventory();
   if (inventory.getItems()[reagentSlot] !== reagent || inventory.getItems()[weaponSlot] !== weapon ||
     reagentSlot === weaponSlot || reagent.getAmount() !== 1 || !Number.isInteger(weapon.getAmount()) || weapon.getAmount() < 1) return;
@@ -62,5 +77,6 @@ module.exports = {
   register(api) {
     api.onServerStartup(initialize.bind(null, api.core));
     api.onItemOnItem(useCoating, { noted: false });
+    api.onCustomEvent('item:preserves-instance', preservesInstance);
   },
 };

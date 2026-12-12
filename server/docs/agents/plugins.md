@@ -202,6 +202,30 @@ api.onCustomEvent("slayer:assignment", (request) => {
 - The emitter owns the event name and payload shape; the listener owns the handler. Adding
   a new cross-plugin interaction means a new event name, not new `PluginManager` surface.
 
+### Item instances and quest extensions
+
+`onCanUseItem` exposes `preservesInstance` for inventory actions and item uses. Reading it
+asks recipe owners via `item:preserves-instance` with the exact item, optional reagent,
+menu option and resolved object or NPC target. Set `preserves` only if the native recipe
+retains that item. `Item.getWearableFormId()` asks `item:wearable-form` for repairable
+unnoted items whose current definition has no equipment slot. A listener sets `wearableId`.
+
+- `item:transfer-identity` can set a stable `key` for items with metadata. Quantity
+  actions use the clicked item's key to select copies. Stack equality still uses full
+  metadata. `item:id-changed` supplies the item and `previousId` after a transformation.
+- `inventory:move-processed` and `bank:move-processed` report `{ player, from, to }`
+  after a successful move, with the bank's displayed slot indices for bank drags.
+- `shop:prepare-delivery`, `npc-drops:item`, `ground-item:created` and `trade:overflow-drop`
+  expose the actual item before it enters a container or a floor stack. Change its metadata
+  in place when a rule needs to mark that copy.
+- `ge:can-sell-item` and `item:can-consume` let a listener set `allow: false` and a
+  refusal `message`. The latter includes the consuming system's `source` and may omit `player`.
+  `equipment:attack-speed` lets a listener adjust the speed displayed by Equipment Stats.
+- Ask `quest:runtime` with an empty request object after the Quests plugin registers. The
+  returned `services` expose quest registration, scene construction, a start message and
+  the indexed book. A quest with a `list` definition appends a native list row that the
+  client receives after the login bootstrap.
+
 ## Turning plugins on and off
 
 Every plugin is on unless it exports `enabled: false` (VoiceChat does). world.json

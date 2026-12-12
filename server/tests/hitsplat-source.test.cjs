@@ -38,3 +38,17 @@ test('hits on me are mine whoever dealt them, and sourceless hits elsewhere are 
     assert.equal(view(me, new HitDamage(7, HitMask.RED).setSource(someoneElse), true).type, DAMAGE_ME);
     assert.equal(view(me, new HitDamage(7, HitMask.RED)).type, DAMAGE_OTHER, 'poison or a hazard on someone else');
 });
+
+test('a paired hit preserves the base and bonus through defence scaling and overkill caps', () => {
+    const hit = new HitDamage(24, HitMask.RED).setSource(me);
+    hit.setBonusHitsplat({ damage: 6, mine: 73, others: 74 });
+    hit.capTo(11);
+    hit.multiplyDamage(0.5);
+    hit.setHealthLost(11);
+    assert.deepEqual(view(me, hit), { type: DAMAGE_ME, damage: 9, type2: 73, damage2: 2 });
+    assert.deepEqual(view(someoneElse, hit), { type: DAMAGE_OTHER, damage: 9, type2: 74, damage2: 2 });
+
+    hit.capTo(7);
+    hit.setHealthLost(7);
+    assert.deepEqual(view(me, hit), { type: DAMAGE_ME, damage: 7 });
+});

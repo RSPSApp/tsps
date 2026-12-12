@@ -736,6 +736,12 @@ test("what the client changed by itself is sent back during the drink", async (t
   t.mock.method(sender, "sendConfig", (id, value) => { configs.push(`${id}=${value}`); return sendConfig(id, value); });
   const runs = t.mock.method(sender, "sendRunStatus", () => sender);
   const refreshes = t.mock.method(f.p.getInventory(), "refreshItems", () => f.p.getInventory());
+  const moves = [];
+  const emit = PM.emitCustomEvent;
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    if (name === "inventory:move-processed" && event.player === f.p) moves.push([event.from, event.to]);
+    return emit.call(PM, name, event);
+  });
   const send = async (packet) => {
     await f.connection.dispatch([packet]);
     f.connection.processTurnPackets();
@@ -770,9 +776,13 @@ test("what the client changed by itself is sent back during the drink", async (t
   await send({ type: "inventory_move", from: 0, to: 9, widgetId: 3214 });
   assert.equal(refreshes.mock.callCount(), refreshed + 2, "the web client's move is put back too");
   assert.equal(f.p.getInventory().getItems()[0]?.getId?.(), CARD, "and the card stays in its slot");
+  assert.deepEqual(moves, [], "an intercepted move has no completion event");
   for (let i = 0; i < 12; i++) tick(f);
+  await send({ type: "inventory_move", from: 0, to: 28, widgetId: 3214 });
+  assert.deepEqual(moves, [], "an invalid inventory slot has no completion event");
   await send({ type: "inventory_move", from: 0, to: 9, widgetId: 3214 });
   assert.equal(f.p.getInventory().getItems()[9]?.getId?.(), CARD, "after the drink the move goes through");
+  assert.deepEqual(moves, [[0, 9]]);
 });
 
 test("the offhand's special and the special attack orb's second option do nothing during the drink", async (t) => {

@@ -305,3 +305,44 @@ test('6848: the max hit splat marks the top of the range after flat armour, in b
   assert.deepEqual(maxHitsOn('elite_black_knight_1', 7, [7]), [[0, 12]], 'a max of the armour or less is a 0, never a max');
   assert.deepEqual(maxHitsOn('man', 30, [30]), [[30, 43]], 'no flat armour: the max is the roll top');
 });
+
+test('derived attacks retain the source damage rules before the HP cap', t => {
+  const { player, npc } = actors(t, 'frost_nagua');
+  const method = new core.MeleeCombatMethod();
+  const weapon = new core.PendingHit(player, npc, method, { derivedDamage: true, damage: 2 });
+  const thrall = new core.PendingHit(player, npc, method, { derivedDamage: true, origin: 'thrall', damage: 2 });
+  assert.deepEqual(splats(weapon), [6]);
+  assert.deepEqual(splats(thrall), [2]);
+  assert.equal(thrall.getHits()[0].getOrigin(), 'thrall');
+});
+
+test('a lethal derived attack credits the attacker without XP or another attacker effect', t => {
+  const { player, npc } = actors(t, 'man');
+  npc.setHitpoints(3);
+  const skills = player.getSkillManager();
+  const xp = () => [skills.getExperience(core.Skill.ATTACK), skills.getExperience(core.Skill.HITPOINTS)];
+  const before = xp();
+  const method = new core.MeleeCombatMethod();
+  const afterHit = t.mock.method(method, 'handleAfterHitEffects', () => {});
+  const resolved = t.mock.method(PluginManager, 'emitCombatHitResolved', () => {});
+  const dealt = t.mock.method(PluginManager, 'emitPlayerDealtDamage', () => {});
+  const queued = [];
+  const emit = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => {
+    if (name === 'combat:hit-queued') queued.push(event);
+    return emit.call(PluginManager, name, event);
+  });
+  const hit = new core.PendingHit(player, npc, method, {
+    derivedDamage: true, damage: 3, rollAccuracy: false, handleAfterHitEffects: true,
+    experienceSkills: [core.Skill.ATTACK.getIndex()],
+  });
+  core.CombatFactory.addPendingHit(hit);
+  npc.getCombat().getHitQueue().process(core.World.getProcessCycle() + 10);
+  assert.equal(npc.getHitpoints(), 0);
+  assert.deepEqual(npc.getCombat().getRecentDamagerEntries(), [{ player, damage: 3 }]);
+  assert.deepEqual(xp(), before);
+  assert.deepEqual(queued, []);
+  assert.equal(dealt.mock.callCount(), 0);
+  assert.equal(resolved.mock.callCount(), 0);
+  assert.equal(afterHit.mock.callCount(), 0);
+});

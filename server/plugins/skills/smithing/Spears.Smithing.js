@@ -84,13 +84,13 @@ function makeOne(player, recipe, itemId, station) {
   const { inventory, barSlot, logSlot } = ready;
   inventory.deleteAtSlot(barSlot, 1, false);
   inventory.deleteAtSlot(logSlot, 1, false);
-  inventory.addItem(new Core.Item(itemId, 1));
+  const items = inventory.addWithReceipt(new Core.Item(itemId, 1));
   player.performAnimation(barbarianHammering(player));
   player.sendMessage(`You make ${/^[aeiou]/i.test(Core.ItemDefinition.forId(itemId).getName()) ? "an" : "a"} ${Core.ItemDefinition.forId(itemId).getName()}.`);
   player.getSkillManager().addExperiences(Core.Skill.SMITHING, recipe.xp);
   // `metal` as the anvil's: the bar's name without " bar", lower-cased ("runite").
   const metal = String(Core.ItemDefinition.forId(recipe.barId).getName() ?? "").replace(/ bar$/i, "").toLowerCase();
-  Core.api.emitCustomEvent("smithing:success", { player, skill: Core.Skill.SMITHING, itemId, metal, source: "barbarian-anvil",
+  Core.api.emitCustomEvent("smithing:success", { player, skill: Core.Skill.SMITHING, itemId, metal, items, source: "barbarian-anvil",
     objectId: station.objectId, location: { x: station.location.getX(), y: station.location.getY(), z: station.location.getZ() } });
   return true;
 }

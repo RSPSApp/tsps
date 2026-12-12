@@ -107,10 +107,10 @@ function finish(player, pair) {
   const inventory = player.getInventory();
   if (!pair.from.every((id) => plainSlot(player, id) >= 0)) return false;
   for (const id of pair.from) inventory.deleteAtSlot(plainSlot(player, id), 1);
-  inventory.addItem(new Core.Item(pair.into, 1));
+  const items = inventory.addWithReceipt(new Core.Item(pair.into, 1));
   player.getSkillManager().addExperiences(Core.Skill.SMITHING, XP);
   itemBox(player, pair.into, DONE_MESSAGE);
-  Core.api.emitCustomEvent("smithing:success", { player, skill: Core.Skill.SMITHING, itemId: pair.into });
+  Core.api.emitCustomEvent("smithing:success", { player, skill: Core.Skill.SMITHING, itemId: pair.into, items });
   return true;
 }
 
@@ -144,7 +144,8 @@ function joinByHand(event) {
     const inventory = player.getInventory();
     inventory.deleteAtSlot(bladeSlot, 1);
     inventory.deleteAtSlot(hiltSlot, 1);
-    inventory.addItem(new Core.Item(godsword, 1));
+    const items = inventory.addWithReceipt(new Core.Item(godsword, 1));
+    Core.api.emitCustomEvent("smithing:success", { player, skill: Core.Skill.SMITHING, itemId: godsword, items, source: "assembly" });
     event.handled = true;
     return;
   }

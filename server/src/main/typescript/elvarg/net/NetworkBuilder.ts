@@ -33,6 +33,7 @@ import {
   creationMenuRemembersLastItem,
 } from "./packet/PacketSender";
 import { Equipment } from "../game/model/container/impl/Equipment";
+import { Inventory } from "../game/model/container/impl/Inventory";
 import { MapRegionReplacementManager } from "../game/collision/MapRegionReplacementManager";
 import {
   decodeClientPackets,
@@ -945,11 +946,10 @@ export class ClientConnection {
             // "player:inventory-move" { player, packet, handled }: a plugin can refuse the move.
             const inventoryMove = { player: this.player, packet, handled: false };
             PluginManager.emitCustomEvent("player:inventory-move", inventoryMove);
-            if (inventoryMove.handled) continue;
+            if (!inventoryMove.handled) {
+              SwitchItemSlotPacketListener.move(this.player, packet.widgetId ?? Inventory.INTERFACE_ID, packet.from, packet.to);
+            }
           }
-          if (this.player) SwitchItemSlotPacketListener.move(
-            this.player, packet.widgetId ?? 3214, packet.from, packet.to
-          );
           continue;
         case "bank_deposit_inventory":
           if (this.player) Bank.depositItems(this.player, this.player.getInventory(), false);
@@ -1314,11 +1314,10 @@ export class ClientConnection {
           if (this.player) {
             const widgetDrag = { player: this.player, packet, handled: false };
             PluginManager.emitCustomEvent("player:widget-action", widgetDrag);
-            if (widgetDrag.handled) continue;
+            if (!widgetDrag.handled && !Bank.handleDrag(this.player, packet)) {
+              SwitchItemSlotPacketListener.move(this.player, packet.sourceWidgetId, packet.sourceSlot, packet.targetSlot);
+            }
           }
-          if (this.player && !Bank.handleDrag(this.player, packet)) SwitchItemSlotPacketListener.move(
-            this.player, packet.sourceWidgetId, packet.sourceSlot, packet.targetSlot
-          );
           continue;
         case "interface_close":
           if (this.player) {

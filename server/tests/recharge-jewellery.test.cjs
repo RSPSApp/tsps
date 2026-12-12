@@ -70,6 +70,9 @@ function setup({ questStage = 70, usedId = ItemIdentifiers.SKILLS_NECKLACE_3_, e
   const api = {
     core,
     onItemOnObject(handler) { this.handler = handler; },
+    onCustomEvent(name, handler) {
+      if (name === "item:preserves-instance") this.preservesInstance = handler;
+    },
     emitCustomEvent(name, event) { if (name === "diary:task") { taskEvents.push(event); AchievementDiaries._test.onTask(event); } },
     getBonusManager: () => ({ update: () => sent.updates++ }),
   };
@@ -85,6 +88,10 @@ function setup({ questStage = 70, usedId = ItemIdentifiers.SKILLS_NECKLACE_3_, e
 test("Legends' Guild totem recharges jewellery and records the hard diary task", () => {
   const state = setup({ equipment: [ItemIdentifiers.COMBAT_BRACELET_2_] });
   try {
+    const policy = { player: state.player, action: "use", item: state.event.item,
+      target: { kind: "object", id: state.event.objectId }, preserves: false };
+    state.api.preservesInstance(policy);
+    assert.equal(policy.preserves, true);
     state.api.handler(state.event);
     assert.equal(state.event.handled, true);
     assert.equal(state.inventoryItems[0].id(), ItemIdentifiers.SKILLS_NECKLACE_4_);

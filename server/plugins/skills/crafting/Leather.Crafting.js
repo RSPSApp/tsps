@@ -123,12 +123,12 @@ function craftLeatherItem(player, recipe, needleId) {
   if (!hasLeatherMaterials(player, recipe, needleId)) return false;
   const inventory = player.getInventory();
   for (const [id, amount] of recipe.needs) inventory.deleteNumber(id, amount);
-  inventory.addItem(new (Shared.getCore().Item)(recipe.itemId, 1));
+  const items = inventory.addWithReceipt(new (Shared.getCore().Item)(recipe.itemId, 1));
   Shared.addCraftingXp(player, recipe.xp);
   Shared.spam(player, `You make ${recipe.made}.`);
   useThread(player, needleId);
   Shared.getApi().emitCustomEvent("crafting:made", { player, itemId: recipe.itemId });
-  Shared.produced(player, recipe.itemId, 1, recipe.xp, "leather", recipe.needs);
+  Shared.produced(player, recipe.itemId, 1, recipe.xp, "leather", recipe.needs, items);
   return true;
 }
 
@@ -223,13 +223,13 @@ function sewPouch(player, recipe, needleId) {
   const inventory = player.getInventory();
   inventory.deleteNumber(recipe.furId, recipe.amount);
   if (recipe.fromId !== null) inventory.deleteNumber(recipe.fromId, 1);
-  inventory.addItem(new (Shared.getCore().Item)(recipe.itemId, 1));
+  const items = inventory.addWithReceipt(new (Shared.getCore().Item)(recipe.itemId, 1));
   Shared.addCraftingXp(player, recipe.xp);
   Shared.spam(player, `You make ${Shared.withArticle(pouchName(recipe.itemId))}.`);
   useThread(player, needleId);
   Shared.getApi().emitCustomEvent("crafting:made", { player, itemId: recipe.itemId });
   const used = [[recipe.furId, recipe.amount], ...(recipe.fromId !== null ? [[recipe.fromId, 1]] : [])];
-  Shared.produced(player, recipe.itemId, 1, recipe.xp, "leather", used);
+  Shared.produced(player, recipe.itemId, 1, recipe.xp, "leather", used, items);
   return true;
 }
 
@@ -331,9 +331,9 @@ function combine(player, recipe) {
   takePlain(inventory, recipe.pair[0], first);
   takePlain(inventory, recipe.pair[1], second);
   for (const [id, amount] of recipe.materials ?? []) takePlain(inventory, id, amount);
-  inventory.addItem(new (Shared.getCore().Item)(recipe.itemId, 1));
+  const items = inventory.addWithReceipt(new (Shared.getCore().Item)(recipe.itemId, 1));
   Shared.addCraftingXp(player, recipe.xp);
-  Shared.produced(player, recipe.itemId, 1, recipe.xp, "leather", [[recipe.pair[0], first], [recipe.pair[1], second], ...(recipe.materials ?? [])]);
+  Shared.produced(player, recipe.itemId, 1, recipe.xp, "leather", [[recipe.pair[0], first], [recipe.pair[1], second], ...(recipe.materials ?? [])], items);
   return true;
 }
 

@@ -7,6 +7,9 @@ import type { ActiveRegionSnapshot } from "../game/ActiveRegionIndex";
 import type { DefinitionSource } from "../game/definition/loader/DefinitionLoader";
 import type { FriendsChatAction } from "../net/protocol/ClientProtocol";
 import type { PlayerRights } from "../game/model/rights/PlayerRights";
+import type { Player } from "../game/entity/impl/player/Player";
+import type { ItemOnGround } from "../game/entity/impl/grounditem/ItemOnGround";
+import type { Location } from "../game/model/Location";
 
 /** Mutable login state after core credential checks, before a player is created. */
 export interface PluginLoginPending {
@@ -116,6 +119,48 @@ export interface PluginExperienceGainedEvent {
 }
 
 export type PluginCustomEventName = `${string}:${string}`;
+
+interface ItemMoveEvent {
+  player: Player;
+  from: number;
+  to: number;
+}
+
+export interface ItemPreservesInstanceEvent {
+  player: Player;
+  item: Item;
+  action: string;
+  option?: string;
+  reagent?: Item;
+  target?: PluginCanUseItemEvent["target"];
+  preserves: boolean;
+}
+
+/** Named host events shared by equipment, item production and external quest plugins. */
+interface HostCustomEvents {
+  "item:preserves-instance": ItemPreservesInstanceEvent;
+  "item:wearable-form": { itemId: number; wearableId: number | null };
+  "item:id-changed": { item: Item; previousId: number };
+  "item:transfer-identity": { item: Item; key?: string };
+  "inventory:move-processed": ItemMoveEvent;
+  "bank:move-processed": ItemMoveEvent;
+  "trade:overflow-drop": { player: Player; item: Item };
+  "ground-item:created": { groundItem: ItemOnGround; item: Item };
+  "shop:prepare-delivery": { player: Player; item: Item; shopId: number };
+  "npc-drops:item": { player: Player; item: Item; drop: { itemId: number; amount: number }; location: Location };
+  "ge:can-sell-item": { player: Player; item: Item; allow: boolean; message?: string };
+  "item:can-consume": { player?: Player; item: Item; source: string; allow: boolean; message?: string };
+  "equipment:attack-speed": { player: Player; speed: number };
+  "quest:runtime": { services?: {
+    registerQuest(api: PluginApi, definition: { key: string; name: string; [field: string]: unknown }): any;
+    createQuestScenes(api: PluginApi, options: object): any;
+    questStartMessage(player: Player, name: string, kind?: string): string;
+    openIndexedBook(player: Player, definition: object): void;
+  } };
+}
+
+export type PluginCustomEventPayload<Name extends PluginCustomEventName> =
+  Name extends keyof HostCustomEvents ? HostCustomEvents[Name] : any;
 
 export interface PluginRegionLoadedEvent {
   regionId: number;
@@ -394,6 +439,14 @@ export interface PluginCanUseItemEvent {
   action: string;
   /** The clicked menu option for "action" (e.g. "Drop", "Examine"). */
   option?: string;
+  /** The exact slot contents, when the caller resolved an item instance. */
+  item?: import("../game/model/Item").Item;
+  /** All the inventory items involved in an item-on-item use. */
+  items?: import("../game/model/Item").Item[];
+  /** The resolved world target of an item use. */
+  target?: { kind: "object" | "npc"; id: number; name?: string };
+  /** Whether a native recipe will retain this exact item through the change. */
+  readonly preservesInstance?: boolean;
   allow: boolean | null;
 }
 
@@ -1111,9 +1164,9 @@ export interface PluginApi {
   /** After XP lands in a skill (onCanGainExperience is the check before it). */
   onExperienceGained(handler: (event: PluginExperienceGainedEvent) => void): void;
   /** Subscribes to an exact namespaced plugin event, such as `mining:success`. */
-  onCustomEvent(
-    eventName: PluginCustomEventName,
-    handler: (payload: any) => void
+  onCustomEvent<Name extends PluginCustomEventName>(
+    eventName: Name,
+    handler: (payload: PluginCustomEventPayload<Name>) => void
   ): void;
   onRegionLoaded(handler: (event: PluginRegionLoadedEvent) => void): void;
   onActiveRegionsUpdated(handler: (event: PluginActiveRegionsEvent) => void): void;
@@ -1496,9 +1549,9 @@ export interface PluginApi {
   emitItemOnObject(event: PluginItemOnObjectEvent): boolean;
   emitPlayerLogin(event: PluginPlayerLoginEvent): void;
   /** Dispatches synchronously; payloads are not queued or retained by the manager. */
-  emitCustomEvent(
-    eventName: PluginCustomEventName,
-    payload: any
+  emitCustomEvent<Name extends PluginCustomEventName>(
+    eventName: Name,
+    payload: PluginCustomEventPayload<Name>
   ): void;
   getPluginPerformanceSnapshot(limit?: number): any[];
   resetPluginPerformanceStats(): void;
@@ -1665,6 +1718,7 @@ export interface PluginCoreApi {
   EquipmentRequirements: typeof import("../game/model/equipment/EquipmentRequirements").EquipmentRequirements;
   WeaponInterfaces: any;
   Barrows: any;
+  CrystalBow: typeof import("../game/content/combat/ranged/CrystalBow");
   applyPrayerDrainModifiers(entity: any, amount: number, context?: any): number;
   /** Who an attacker's hit is judged against: an area hit's own victim while it is rolled, else the combat target. */
   hitTargetOf(attacker: any): any;

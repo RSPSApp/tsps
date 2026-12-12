@@ -1,9 +1,10 @@
 import { ClientState } from "../../game/ClientState";
 import { MenuTargetType } from "../../rs/MenuEntry";
-import { SHOPSIDE } from "../../runelite/api/gameval/InterfaceID";
+import { EQUIPMENT, SHOPSIDE, WORNITEMS } from "../../runelite/api/gameval/InterfaceID";
 import { asLeftClickEntry, getShiftClickActionIndex, INVENTORY_OBJ_OP_WIDGET_OPS } from "../../ui/menu/MenuEngine";
 import { applyMenuTransform } from "../../ui/menu/menuTransforms";
 import { isDropTarget, isPauseButton, shouldShowMenuOption } from "../WidgetFlags";
+import type { WidgetNode } from "../WidgetNode";
 
 export type SimpleMenuEntry = {
     option: string;
@@ -302,6 +303,16 @@ function heldItemOps(itemId: number): { shiftClickOp: number; firstOp?: number }
     }
 }
 
+function wornMenuItemId(widget: WidgetNode | undefined, uid: number): number {
+    const group = uid >>> 16;
+    const component = uid & 0xffff;
+    // The static slot owns Remove/Examine. Its visible dynamic sprite carries the item.
+    const wornSlot = (group === WORNITEMS && component >= 15 && component <= 25) ||
+        (group === EQUIPMENT && component >= 10 && component <= 20);
+    if (!wornSlot) return -1;
+    return widget?.children?.find(child => child && !child.hidden && !child.isHidden && (child.itemId ?? -1) > 0)?.itemId ?? -1;
+}
+
 /**
  * An inventory item's menu as the client plugins order it (e.g. a swapped left-click), including
  * Sell menus on the shop's inventory side. `menu` is true for the opened right-click menu, which
@@ -312,8 +323,8 @@ export function transformWidgetMenuEntries<T extends { option: string; opIndex?:
     entries: T[],
     menu: boolean = false,
 ): T[] {
-    const itemId = typeof w?.itemId === "number" ? w.itemId | 0 : -1;
     const uid = typeof w?.uid === "number" ? w.uid | 0 : 0;
+    const itemId = typeof w?.itemId === "number" && w.itemId >= 0 ? w.itemId | 0 : wornMenuItemId(w, uid);
     const inventoryItem = itemId >= 0 && (uid >>> 16) === INVENTORY_GROUP_ID;
     const shopSellItem =
         itemId >= 0 &&
@@ -321,13 +332,13 @@ export function transformWidgetMenuEntries<T extends { option: string; opIndex?:
         entries.some((entry) => SHOP_SELL_OPTION.test(entry.option.trim()));
     if (!inventoryItem && !shopSellItem) {
         return applyMenuTransform(entries as any, { surface: "widget", menu, widgetId: uid,
-            childIndex: w?.childIndex ?? -1, itemId }) as unknown as T[];
+            childIndex: w?.childIndex ?? -1, itemId, widget: w }) as unknown as T[];
     }
     if (inventoryItem) entries = applyShiftClickDrop(itemId, entries);
     return applyMenuTransform(entries as any, {
         surface: "inventory",
         menu,
-        widgetId: uid, childIndex: w?.childIndex ?? -1, itemId,
+        widgetId: uid, childIndex: w?.childIndex ?? -1, itemId, widget: w,
         target: {
             type: MenuTargetType.ITEM,
             id: itemId,
@@ -358,7 +369,9 @@ export function getSelectionTargetEntries(w: any): SimpleMenuEntry[] | undefined
     if (!plainTarget) return undefined;
     const action = sanitizeText(ClientState.selectedSpellActionName) ?? "Cast";
     const selected = ClientState.selectedSpellName || "";
-    const itemTarget = `${colorStartTag(ITEM_MENU_TARGET_RGB)}${plainTarget}`;
+    const formattedTarget = getWidgetTargetLabelForMenu(w);
+    const itemTarget = formattedTarget !== plainTarget
+        ? formattedTarget : `${colorStartTag(ITEM_MENU_TARGET_RGB)}${plainTarget}`;
     return [
         { option: action, target: selected ? `${selected} -> ${itemTarget}` : itemTarget, opIndex: 0 },
         { option: "Cancel" },
@@ -429,7 +442,7 @@ export function deriveRawMenuEntriesForWidget(
     const hasItem = typeof w?.itemId === "number" && w.itemId >= 0;
     const itemTarget =
         hasItem && plainTarget
-            ? `${colorStartTag(ITEM_MENU_TARGET_RGB)}${plainTarget}`
+            ? (target !== plainTarget ? target : `${colorStartTag(ITEM_MENU_TARGET_RGB)}${plainTarget}`)
             : plainTarget;
 
     if (hasItem) {

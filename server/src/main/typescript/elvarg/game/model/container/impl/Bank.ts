@@ -358,89 +358,35 @@ export class Bank extends ItemContainer {
     }
 
     public static withdraw(player: Player, item: number, slot: number, amount: number, fromBankTab: number) {
-        if (Bank.isOpen(player)) {
+        if (!Bank.isOpen(player)) return;
 
-            // The client names the exact tab and slot; a search result can come
-            // from any tab.
-            const itemTab = player.isSearchingBank() ? Bank.getTabForItem(player, item) : fromBankTab;
-
-            // Make sure we're only withdrawing what we have.
-            let maxAmount = player.getBank(itemTab).getAmount(item);
-            if (amount === -1 || amount > maxAmount) {
-                amount = maxAmount;
-            }
-
-            if (player.isSearchingBank()) {
-                if (!player.getBank(itemTab).contains(item) || !player.getBank(Bank.BANK_SEARCH_TAB_INDEX).contains(item)
-                        || amount <= 0) {
-                    return;
-                }
-                if (fromBankTab !== Bank.BANK_SEARCH_TAB_INDEX) {
-                    return;
-                }
-
-                slot = player.getBank(itemTab).getSlotForItemId(item);
-                // The aggregate count can include other charge/metadata states.
-                // Only clone the amount held by this exact source stack.
-                amount = Math.min(amount, player.getBank(itemTab).getItems()[slot].getAmount());
-
-                player.getBank(itemTab).switchsItem(
-                    player.getInventory(),
-                    player.getBank(itemTab).getItems()[slot].clone().setAmount(amount),
-                    slot,
-                    false,
-                    false
-                );
-
-                if (slot === 0) {
-                    Bank.reconfigureTabs(player);
-                }
-
-                player.getBank(Bank.BANK_SEARCH_TAB_INDEX).refreshItems();
-
-            } else {
-
-                // Make sure the item is in the slot we've found.
-                const stack = player.getBank(itemTab).getItems()[slot];
-                if (!stack || stack.getId() !== item) {
-                    return;
-                }
-
-                // Another stack of the same item (different metadata) may share
-                // the tab, so take no more than this one holds.
-                amount = Math.min(amount, stack.getAmount());
-
-                // Delete placeholder.
-                if (amount <= 0) {
-                    player.getBank(itemTab).getItems()[slot].setId(-1);
-                    player.getBank(itemTab).sortItems().refreshItems();
-                    return;
-                }
-
-                // Perform the switch.
-                player.getBank(itemTab).switchsItem(
-                    player.getInventory(),
-                    player.getBank(itemTab).getItems()[slot].clone().setAmount(amount),
-                    slot,
-                    false,
-                    false
-                );
-
-                // Update all tabs if we removed an item from the first item slot.
-                if (slot === 0) {
-                    Bank.reconfigureTabs(player);
-                }
-
-                // Refresh items in our current tab.
-                player.getBank(player.getCurrentBankTab()).refreshItems();
-
-            }
-
-            Sounds.sendSound(player, Sound.PICK_UP_ITEM);
-
-            // Refresh inventory.
-            player.getInventory().refreshItems();
+        // The legacy search container holds copies. Resolve its displayed stack
+        // by metadata. Native search sends the original bank slot directly.
+        if (fromBankTab === Bank.BANK_SEARCH_TAB_INDEX) {
+            if (!player.isSearchingBank()) return;
+            const searched = player.getBank(fromBankTab).getItems()[slot];
+            if (!searched?.isValid() || searched.getId() !== item) return;
+            const source = Bank.layout(player).find(entry => entry.item.isValid() && entry.item.hasSameStackIdentity(searched));
+            if (!source) return;
+            fromBankTab = source.tab;
+            slot = source.slot;
         }
+
+        const bank = player.getBank(fromBankTab);
+        const stack = bank?.getItems()[slot];
+        if (!stack || stack.getId() !== item) return;
+        if (stack.getAmount() === 0) {
+            Bank.releasePlaceholder(player, fromBankTab, slot);
+            return;
+        }
+
+        const requested = amount === -1 ? stack.getAmount() : Math.min(amount, stack.getAmount());
+        if (requested <= 0) return;
+        bank.switchsItem(player.getInventory(), stack.clone().setAmount(requested), slot, false, false);
+        if (slot === 0) Bank.reconfigureTabs(player);
+        if (!player.isSearchingBank()) player.getBank(player.getCurrentBankTab()).refreshItems();
+        Sounds.sendSound(player, Sound.PICK_UP_ITEM);
+        player.getInventory().refreshItems();
     }
 
     public static deposits(player: Player, item: number, slot: number, amount: number) {
@@ -467,9 +413,8 @@ export class Bank extends ItemContainer {
                 return;
             }
 
-            if (amount === -1 || amount > player.getInventory().getAmount(item)) {
-                amount = player.getInventory().getAmount(item);
-            }
+            const available = player.getInventory().getTransferAmount(slot);
+            amount = amount === -1 ? available : Math.min(amount, available);
 
             if (amount <= 0) {
                 return;
@@ -496,9 +441,8 @@ export class Bank extends ItemContainer {
      * Moves up to `amount` of the inventory item in `slot` into `bank`, each
      * item as itself so it keeps its metadata (charges, contents). A stack
      * moves from the clicked slot only. Unstackable items go from the first
-     * (top-left) bankable slot holding the same item onward, wherever the
-     * click landed, as in OSRS; a dragged item (`fromClickedSlot`) starts at
-     * the slot it was dragged from.
+     * (top-left) bankable slot matching the clicked item's transfer identity.
+     * A dragged item moves only from its original slot.
      */
     private static depositFromSlots(player: Player, bank: Bank, slot: number, amount: number, fromClickedSlot = false) {
         const inventory = player.getInventory();
@@ -507,16 +451,19 @@ export class Bank extends ItemContainer {
             inventory.switchItem(bank, clicked.clone().setAmount(Math.min(amount, clicked.getAmount())), false, slot, false);
             return;
         }
-        const id = clicked.getId();
-        const indexes = inventory.getItems().map((_, index) => index);
-        const slots = fromClickedSlot ? [slot, ...indexes.filter((index) => index !== slot)] : indexes;
+        const slots = fromClickedSlot ? [slot] : inventory.getTransferSlots(slot);
         let moved = 0;
+        let refused = false;
         for (const index of slots) {
             if (moved >= amount) break;
             const item = inventory.getItems()[index];
-            if (item.getId() !== id || getPluginManager().emitCanBankItem(player, item) === false) continue;
-            inventory.switchItem(bank, item.clone(), false, index, false);
-            moved++;
+            if (getPluginManager().emitCanBankItem(player, item) === false) continue;
+            const before = item.getAmount();
+            // A later copy can still fit if its metadata matches an existing stack.
+            inventory.switchItem(bank, item.clone(), false, index, false, !refused);
+            const transferred = before - inventory.getItems()[index].getAmount();
+            if (transferred > 0) moved += transferred;
+            else refused = true;
         }
     }
 
@@ -741,18 +688,21 @@ export class Bank extends ItemContainer {
             // Both slots inside the backpack, as SwitchItemSlotPacketListener checks: the client's target is a
             // 16-bit slot, and a swap past capacity() left the item outside the inventory and an empty slot behind.
             const capacity = inventory.capacity();
-            if (!Number.isInteger(drag.sourceSlot) || !Number.isInteger(drag.targetSlot)
-                || drag.sourceSlot < 0 || drag.targetSlot < 0 || drag.sourceSlot >= capacity || drag.targetSlot >= capacity) return true;
+            if (!Number.isInteger(drag.sourceSlot) || !Number.isInteger(drag.targetSlot) ||
+                drag.sourceSlot < 0 || drag.targetSlot < 0 || drag.sourceSlot >= capacity || drag.targetSlot >= capacity ||
+                drag.sourceSlot === drag.targetSlot || !inventory.getItems()[drag.sourceSlot]?.isValid()) return true;
             // Legacy slot-only requests omit the ID or use a negative/16-bit sentinel.
             if (drag.sourceItemId != null && drag.sourceItemId >= 0 && drag.sourceItemId !== 0xffff
                 && inventory.getItems()[drag.sourceSlot]?.getId() !== drag.sourceItemId) return true;
             inventory.swap(drag.sourceSlot, drag.targetSlot).refreshItems();
+            getPluginManager().emitCustomEvent("inventory:move-processed", { player, from: drag.sourceSlot, to: drag.targetSlot });
         } else if (fromInventory && targetGroup === Bank.MAIN_INTERFACE_ID) {
             Bank.depositDragged(player, drag.sourceSlot, drag.sourceItemId, tab);
         } else if (fromBank && tab !== undefined) {
             Bank.moveToTab(player, drag.sourceSlot, drag.sourceItemId, tab);
         } else if (fromBank && targetGroup === Bank.MAIN_INTERFACE_ID && targetChild === Bank.ITEMS_CHILD) {
-            Bank.moveItem(player, drag.sourceSlot, drag.sourceItemId, drag.targetSlot);
+            if (!Bank.moveItem(player, drag.sourceSlot, drag.sourceItemId, drag.targetSlot)) return true;
+            getPluginManager().emitCustomEvent("bank:move-processed", { player, from: drag.sourceSlot, to: drag.targetSlot });
         }
         GameConstants.PLAYER_PERSISTENCE.requestSave(player, "container-reorder");
         return true;
@@ -839,23 +789,23 @@ export class Bank extends ItemContainer {
      * tabs, a swap trades the two items' places (each takes the other's tab)
      * and an insert puts the dragged item into the other tab there.
      */
-    private static moveItem(player: Player, fromClientSlot: number, itemId: number, toClientSlot: number) {
+    private static moveItem(player: Player, fromClientSlot: number, itemId: number, toClientSlot: number): boolean {
         const from = Bank.resolveDisplaySlot(player, fromClientSlot);
         const to = Bank.resolveDropSlot(player, toClientSlot);
-        if (!from || !to || Bank.displayItemId(from.item) !== itemId || fromClientSlot === toClientSlot) return;
+        if (!from || !to || Bank.displayItemId(from.item) !== itemId || fromClientSlot === toClientSlot) return false;
         const bank = player.getBank(to.tab);
         if (from.tab !== to.tab && !player.insertModeReturn()) {
             player.getBank(from.tab).setItem(from.slot, to.item);
             bank.setItem(to.slot, from.item);
             bank.refreshItems();
-            return;
+            return true;
         }
         let fromSlot = from.slot;
         if (from.tab !== to.tab) {
             fromSlot = Bank.endSlot(bank);
             if (fromSlot < 0) {
                 bank.full();
-                return;
+                return false;
             }
             bank.setItem(fromSlot, from.item.clone());
             player.getBank(from.tab).removeSlot(from.slot);
@@ -864,6 +814,7 @@ export class Bank extends ItemContainer {
         if (from.tab !== to.tab) {
             player.getBank(from.tab).refreshItems();
         }
+        return true;
     }
 
     /** The bank item at a display slot; an empty slot (a gap) resolves to nothing. */
@@ -1044,7 +995,9 @@ export class Bank extends ItemContainer {
                 Bank.promptAmount(player, (amount) => {
                     // The bank may have changed while the prompt was open.
                     const item = player.getBank(entry.tab).getItems()[entry.slot];
-                    if (item?.getId() === itemId && item.getAmount() > 0) Bank.withdraw(player, itemId, entry.slot, amount, entry.tab);
+                    if (item === entry.item && item.getId() === itemId && item.getAmount() > 0) {
+                        Bank.withdraw(player, itemId, entry.slot, amount, entry.tab);
+                    }
                 });
                 return true;
             }
@@ -1086,13 +1039,17 @@ export class Bank extends ItemContainer {
             if (Bank.asksAmount("deposit", packet.buttonNum, packet.option, player.getBankCustomQuantity(), player.getBankQuantityMode())) {
                 const itemId = item.getId();
                 const slot = packet.slot;
+                const key = item.getTransferKey();
                 Bank.promptAmount(player, (amount) => {
-                    if (player.getInventory().getItems()[slot]?.getId() === itemId) Bank.deposits(player, itemId, slot, amount);
+                    const selected = player.getInventory().getItems()[slot];
+                    if (selected === item && selected.getId() === itemId && selected.getTransferKey() === key) {
+                        Bank.deposits(player, itemId, slot, amount);
+                    }
                 });
                 return true;
             }
             const amount = Bank.actionAmount(
-                "deposit", packet.buttonNum, packet.option, player.getInventory().getAmount(item.getId()),
+                "deposit", packet.buttonNum, packet.option, player.getInventory().getTransferAmount(packet.slot),
                 player.getBankCustomQuantity(), player.getBankQuantityMode(),
             );
             if (amount > 0) Bank.deposits(player, item.getId(), packet.slot, amount);
@@ -1175,7 +1132,9 @@ export class Bank extends ItemContainer {
             item.setId(item.getDefinition().unNote());
         }
 
-        player.getBank(this.BANK_SEARCH_TAB_INDEX).deleteBoolean(item, refresh);
+        const bank = player.getBank(this.BANK_SEARCH_TAB_INDEX);
+        const slot = bank.getItems().findIndex(held => held.isValid() && held.hasSameStackIdentity(item));
+        if (slot >= 0) bank.deleteAtSlot(slot, item.getAmount(), refresh);
     }
 
     /**
@@ -1590,7 +1549,7 @@ export class Bank extends ItemContainer {
     return this;
     }
         // Make sure we have the item!
-        if (this.getItems()[slot].getId() != item.getId() || !this.contains(item.getId())) {
+        if (!this.getItems()[slot]?.isValid() || !this.getItems()[slot].hasSameStackIdentity(item)) {
             return this;
         }
 

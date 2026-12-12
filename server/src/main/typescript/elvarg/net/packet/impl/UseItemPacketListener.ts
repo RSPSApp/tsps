@@ -6,8 +6,8 @@ import { PluginManager } from "../../../plugins/PluginManager";
 
 export class UseItemPacketListener {
   /** Plugins can veto any item-on-X use (e.g. members items on a free-to-play world). */
-  private static canUse(player: any, ...itemIds: number[]): boolean {
-    return itemIds.every((itemId) => PluginManager.emitCanUseItem(player, itemId, "use") !== false);
+  private static canUse(player: any, ...items: any[]): boolean {
+    return items.every((item) => PluginManager.emitCanUseItem(player, item.getId(), "use", undefined, item, { items }) !== false);
   }
 
   public static itemOnItem(player: any, usedItemSlot: number, usedWithSlot: number): void {
@@ -22,7 +22,7 @@ export class UseItemPacketListener {
 
     const usedItem = player.getInventory().getItems()[usedItemSlot];
     const usedWithItem = player.getInventory().getItems()[usedWithSlot];
-    if (!usedItem || !usedWithItem || !this.canUse(player, usedItem.getId(), usedWithItem.getId())) {
+    if (!usedItem || !usedWithItem || !this.canUse(player, usedItem, usedWithItem)) {
       return;
     }
 
@@ -60,7 +60,7 @@ export class UseItemPacketListener {
     }
 
     const item = player.getInventory().getItems()[itemSlot];
-    if (!item || item.getId() !== itemId || !this.canUse(player, itemId)) {
+    if (!item || item.getId() !== itemId) {
       return;
     }
 
@@ -69,11 +69,14 @@ export class UseItemPacketListener {
     if (!object) {
       return;
     }
+    const definition = ObjectDefinition.forPlayer(object.getId(), player) ?? undefined;
+    const target = { kind: "object" as const, id: definition?.id ?? object.getId(), name: definition?.getName() };
+    if (PluginManager.emitCanUseItem(player, itemId, "use", undefined, item, { items: [item], target }) === false) return;
 
     const useItem = () => {
       if (!MapObjects.stillStands(player, objectId, objectLocation, object)) return;
       // The item was checked at the click; dropped, banked or moved during the walk, the use is gone.
-      if (player.getInventory().getItems()[itemSlot]?.getId() !== itemId) return;
+      if (player.getInventory().getItems()[itemSlot] !== item || item.getId() !== itemId || item.getAmount() <= 0) return;
       player.getMovementQueue().reset();
       player.getMovementQueue().walkToReset();
       player.setPositionToFace(object.getLocation());
@@ -111,7 +114,7 @@ export class UseItemPacketListener {
     const inventoryItem = Number.isInteger(inventorySlot)
       ? player.getInventory().getItems()[inventorySlot!]
       : player.getInventory().getItems().find((it: any) => it && it.getId() === inventoryItemId);
-    if (!inventoryItem || inventoryItem.getId() !== inventoryItemId || !this.canUse(player, inventoryItemId)) {
+    if (!inventoryItem || inventoryItem.getId() !== inventoryItemId || !this.canUse(player, inventoryItem)) {
       return;
     }
 
@@ -136,7 +139,7 @@ export class UseItemPacketListener {
     }
 
     const item = player.getInventory().getItems()[slot];
-    if (!item || item.getId() !== itemId || !this.canUse(player, itemId)) {
+    if (!item || item.getId() !== itemId || !this.canUse(player, item)) {
       return;
     }
 
@@ -161,10 +164,14 @@ export class UseItemPacketListener {
     }
     const target = World.getNpcs().get(targetIndex);
     const item = player.getInventory().getItems()[slot];
-    if (!target || !item || item.getId() !== itemId || !this.canUse(player, itemId)) {
+    if (!target || !item || item.getId() !== itemId) {
       return;
     }
     const definition = target.getCurrentDefinition(player);
+    const npcId = target.getContentId(player);
+    if (PluginManager.emitCanUseItem(player, itemId, "use", undefined, item, {
+      items: [item], target: { kind: "npc", id: npcId, name: definition?.getName() },
+    }) === false) return;
     // Item use has no option click, so clickType 0 marks item routes for onNpcRoute
     // handlers. Every such handler sees these (Death's desk, graves); like the NPC
     // options they already extend, item use is the same physical reach, so a handler
@@ -173,7 +180,7 @@ export class UseItemPacketListener {
       player,
       npc: target,
       definition,
-      npcId: target.getContentId(player),
+      npcId,
       npcIndex: targetIndex,
       clickType: 0,
       itemId,

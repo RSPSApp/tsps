@@ -241,7 +241,9 @@ export class Trading {
                 this.container.switchItem(inventory, item.clone(), false, slot, false);
             } else {
                 // resetAttributes clears the container below.
-                ItemOnGroundManager.registers(this.player, item.clone());
+                const returned = item.clone();
+                PluginManager.emitCustomEvent("trade:overflow-drop", { player: this.player, item: returned });
+                ItemOnGroundManager.registers(this.player, returned);
                 dropped = true;
             }
         });
@@ -408,7 +410,7 @@ export class Trading {
 
                 // Check if the item is in the right place
                 const offered = from.getItems()[slot];
-                if (offered.getId() === id) {
+                if (offered?.getId() === id && offered.getAmount() > 0) {
 
                     if (!Trading.canOffer(offered)) {
                         this.player.sendMessage("You cannot trade that item.");
@@ -453,21 +455,20 @@ export class Trading {
      * Moves up to `amount` of the item in `slot`, slot by slot, so each item
      * keeps its own metadata (charges, contents). A stack moves only from the
      * clicked slot; unstackable items start there and continue through the
-     * other tradeable slots holding the same item.
+     * other tradeable slots holding the same transfer identity.
      */
     private static moveItems(from: ItemContainer, to: ItemContainer, slot: number, amount: number): void {
         const clicked = from.getItems()[slot];
-        const id = clicked.getId();
         if (clicked.getDefinition().isStackable()) {
             const moving = clicked.clone().setAmount(Math.min(amount, clicked.getAmount()));
             from.switchItem(to, moving, false, slot, false);
         } else {
-            const slots = [slot, ...from.getItems().map((_, index) => index).filter((index) => index !== slot)];
+            const slots = [slot, ...from.getTransferSlots(slot).filter((index) => index !== slot)];
             let moved = 0;
             for (const index of slots) {
                 if (moved >= amount || to.getFreeSlots() <= 0) break;
                 const item = from.getItems()[index];
-                if (item.getId() !== id || !Trading.canOffer(item)) continue;
+                if (!Trading.canOffer(item)) continue;
                 from.switchItem(to, item.clone(), false, index, false);
                 moved++;
             }

@@ -5,6 +5,8 @@ import type { Mobile } from '../../../entity/impl/Mobile';
 /** A hit queued past the NPC hit-modify hooks: see `HitDamage.setOrigin`. */
 export type HitDamageOrigin = "thrall" | "recoil" | "vengeance";
 
+export type BonusHitsplat = { damage: number; mine: number; others: number };
+
 export class HitDamage {
     private damage: number;
     private hitmask: HitMask;
@@ -52,15 +54,24 @@ export class HitDamage {
     }
 
     public setDamage(damage: number): void {
+        const previousDamage = this.damage;
+        const previousBonus = this.visibleBonusDamage();
         this.damage = damage;
         this.uncapped = undefined;
         this.update();
+        if (this.bonusHitsplat) {
+            const bonus = previousDamage > 0 ? Math.round(previousBonus * this.damage / previousDamage) : 0;
+            this.setBonusHitsplat({ ...this.bonusHitsplat, damage: bonus });
+        }
     }
 
     public incrementDamage(damage: number): void {
+        const bonus = this.bonusHitsplat;
+        const previousBonus = this.visibleBonusDamage();
         this.damage += damage;
         this.uncapped = undefined;
         this.update();
+        if (bonus) this.setBonusHitsplat({ ...bonus, damage: previousBonus });
     }
 
     /**
@@ -96,11 +107,15 @@ export class HitDamage {
      * health a multi-splat hit has left for this splat), else to what it was cut to.
      */
     public multiplyDamage(mod: number, limit?: number): void {
-        const scaled = (this.uncapped ?? this.damage) * mod;
+        const rolled = this.getUncappedDamage();
+        const scaled = rolled * mod;
+        const bonus = this.bonusHitsplat;
+        const scaledBase = bonus ? Math.floor((rolled - bonus.damage) * mod) : 0;
         const cap = limit ?? (this.uncapped !== undefined ? this.damage : undefined);
         this.uncapped = undefined;
         this.damage = scaled;
         this.update();
+        if (bonus) this.setBonusHitsplat({ ...bonus, damage: this.damage - scaledBase });
         if (cap !== undefined) this.capTo(cap);
     }
 
@@ -131,6 +146,26 @@ export class HitDamage {
         return this;
     }
 
+    /** The bonus is part of the damage roll. Capping spends the base component first. */
+    private bonusHitsplat?: BonusHitsplat;
+
+    public setBonusHitsplat(bonus: BonusHitsplat): void {
+        const damage = Math.min(this.getUncappedDamage(), Math.max(0, Math.floor(bonus.damage)));
+        this.bonusHitsplat = damage > 0 ? { ...bonus, damage } : undefined;
+    }
+
+    private visibleBonusDamage(): number {
+        if (!this.bonusHitsplat) return 0;
+        return Math.max(0, this.damage - (this.getUncappedDamage() - this.bonusHitsplat.damage));
+    }
+
+    public getBonusHitsplat(mine: boolean): { type: number; damage: number } | undefined {
+        const bonus = this.bonusHitsplat;
+        const damage = this.visibleBonusDamage();
+        if (!bonus || damage === 0 || this.healthLost <= 0) return;
+        return { type: mine ? bonus.mine : bonus.others, damage };
+    }
+
     /**
      * The top of the roll this hit came from, set when a weapon or spell rolled it (not for fixed,
      * reflected, poison or thrall damage). The hit counts as a max hit while it still equals this.
@@ -146,8 +181,8 @@ export class HitDamage {
         return this.rolledMaximum;
     }
 
-    public isMaxHit(): boolean {
-        return this.rolledMaximum > 0 && this.damage === this.rolledMaximum;
+    public isMaxHit(damage = this.damage): boolean {
+        return this.rolledMaximum > 0 && damage === this.rolledMaximum;
     }
 
     /**

@@ -38,7 +38,7 @@ function note(id) {
   return noteId > 0 ? noteId : id;
 }
 
-function harness({ members = true, ultimate = false } = {}) {
+function harness({ members = true, ultimate = false, canConsume } = {}) {
   const npcs = new Map(), objects = new Map(), buttons = new Map(), emitted = [], events = new Map();
   require('../plugins/interface/grandexchange/Sets.GrandExchange')({
     core: { ...core, WorldDefinition: { ...core.WorldDefinition, isMembersWorld: () => members } },
@@ -50,6 +50,7 @@ function harness({ members = true, ultimate = false } = {}) {
     },
     emitCustomEvent: (name, payload) => {
       emitted.push([name, payload]);
+      if (name === "item:can-consume") canConsume?.(payload);
       if (ultimate && name === 'item-sets:can-pack') {
         payload.allow = false;
         payload.player.sendMessage('Ultimate Ironmen cannot pack item sets.');
@@ -323,4 +324,27 @@ test('the Ultimate Ironman permission event can block packing without blocking v
   give(box, [recipe.setId]);
   h.unpack(box, recipe.setId);
   assert.deepEqual(counts(box), expected(recipe.components));
+});
+
+test('a plugin may protect an exact recipe input while ordinary copies stay usable', () => {
+  const h = harness({ canConsume: request => {
+    if (request.item.getMetaValue('test:keep')) {
+      request.allow = false;
+      request.message = 'That copy is protected.';
+    }
+  } }), p = h.player();
+  const recipe = recipes().find(value => value.components.length > 1 &&
+    value.components.every(id => !core.ItemDefinition.forId(id).isStackable()));
+  const [first, ...other] = recipe.components;
+  const protectedCopy = new Item(first, 1).setMetaValue('test:keep', true);
+  p.getInventory().add(protectedCopy, false);
+  h.open(p);
+  give(p, other);
+  h.pack(p, recipe);
+  assert.deepEqual(counts(p), expected(recipe.components));
+  assert.equal(p.messages.at(-1), 'That copy is protected.');
+  give(p, [first]);
+  h.pack(p, recipe);
+  assert.deepEqual(counts(p), expected([first, recipe.setId]));
+  assert.equal(p.getInventory().getValidItems().find(item => item.getId() === first).getMetaValue('test:keep'), true);
 });

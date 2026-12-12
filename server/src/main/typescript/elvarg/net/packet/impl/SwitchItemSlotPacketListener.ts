@@ -7,6 +7,8 @@ const getInventoryCtor = () =>
 const getEquipmentCtor = () =>
   require("../../../game/model/container/impl/Equipment")
     .Equipment as typeof import("../../../game/model/container/impl/Equipment").Equipment;
+const getPluginManager = () =>
+  require("../../../plugins/PluginManager").PluginManager as typeof import("../../../plugins/PluginManager").PluginManager;
 
 export class SwitchItemSlotPacketListener {
   public static move(player: any, interfaceId: number, fromSlot: number, toSlot: number): void {
@@ -46,9 +48,11 @@ export class SwitchItemSlotPacketListener {
           fromSlot < player.getInventory().capacity() &&
           toSlot >= 0 &&
           toSlot < player.getInventory().capacity() &&
-          toSlot !== fromSlot
+          toSlot !== fromSlot &&
+          player.getInventory().getItems()[fromSlot]?.isValid()
         ) {
           player.getInventory().swap(fromSlot, toSlot).refreshItems();
+          getPluginManager().emitCustomEvent("inventory:move-processed", { player, from: fromSlot, to: toSlot });
         }
         break;
     }

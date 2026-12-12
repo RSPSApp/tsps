@@ -61,16 +61,24 @@ function message(key, values = {}) {
 /** The varbits the client reads for the account type (and a fallen Hardcore's record). */
 function sendVarbits(player) {
   const sender = player.getPacketSender();
-  const { varbit, chests } = data.modes[modeOf(player)];
+  const mode = modeOf(player);
+  const { varbit, chests } = data.modes[mode];
   sender.sendVarbit(data.varbits.mode, varbit);
   sender.sendVarbit(data.varbits.bankChestAccess, chests ?? 0);
   const locked = lockedModeOf(player);
-  if (locked) sender.sendVarbit(data.varbits.downgradePermitted, 0);
-  if (player.getAttribute(HARDCORE_DEAD_ATTRIBUTE)) {
+  const hardcoreDead = player.getAttribute(HARDCORE_DEAD_ATTRIBUTE);
+  const solo = mode !== "none" && !data.groupModes.includes(mode);
+  if (locked || solo || hardcoreDead) sender.sendVarbit(data.varbits.downgradePermitted, locked ? 0 : 1);
+  if (hardcoreDead) {
     sender.sendVarbit(data.varbits.hardcoreDead, 1);
-    if (!locked) sender.sendVarbit(data.varbits.downgradePermitted, 1);
-    sender.sendVarbit(data.varbits.hardcoreDowngradeDate, Number(player.getAttribute(HARDCORE_DEAD_ATTRIBUTE)) || 0);
+    sender.sendVarbit(data.varbits.hardcoreDowngradeDate, Number(hardcoreDead) || 0);
   }
+}
+
+function publishMode(player) {
+  sendVarbits(player);
+  api.emitCustomEvent("account:refresh-chat-icons", { player });
+  api.emitCustomEvent("ironman:mode-changed", { player, mode: modeOf(player), locked: Boolean(lockedModeOf(player)) });
 }
 
 function setMode(player, mode, { lock = false, initialize } = {}) {
@@ -82,15 +90,22 @@ function setMode(player, mode, { lock = false, initialize } = {}) {
   if (initialize != null && initialize() !== true) return false;
   player.setAttribute(MODE_ATTRIBUTE, mode === "none" ? null : mode);
   if (lock) player.setAttribute(LOCKED_MODE_ATTRIBUTE, mode);
-  sendVarbits(player);
-  api.emitCustomEvent("account:refresh-chat-icons", { player });
-  api.emitCustomEvent("ironman:mode-changed", { player, mode: modeOf(player) });
+  publishMode(player);
+  return true;
+}
+
+function unlockMode(player) {
+  const mode = lockedModeOf(player);
+  if (!mode) return false;
+  player.setAttribute(MODE_ATTRIBUTE, mode);
+  player.setAttribute(LOCKED_MODE_ATTRIBUTE, null);
+  publishMode(player);
   return true;
 }
 
 module.exports = {
   init, modeOf, isIron, isGroup, groupMate, message, sendVarbits, setMode, MODE_ATTRIBUTE, HARDCORE_DEAD_ATTRIBUTE,
-  lockedModeOf, LOCKED_MODE_ATTRIBUTE, LOCKED_MODE_MESSAGE,
+  lockedModeOf, unlockMode, LOCKED_MODE_ATTRIBUTE, LOCKED_MODE_MESSAGE,
   get data() { return data; },
   get api() { return api; },
   get core() { return core; },

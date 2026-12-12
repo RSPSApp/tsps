@@ -211,6 +211,11 @@ or `cancel()` when its UI dismisses the offer. Closing an offer releases the bui
 onboarding callback once. A provider may also contribute a chat badge through
 `account:custom-chat-icons` and `account:chat-icon`.
 
+Use `ironman:mode` with `{ player }` to read `mode`, `label`, and the boolean `locked`.
+`ironman:mode-changed` publishes `{ player, mode, locked }` when a mode is set or an
+administrator clears a lock. Providers can use the lock status to gate features tied
+to a locked account.
+
 `skilling:recipe-catalog` is a synchronous request with a `recipes` array. Providers
 publish supported award sources with a stable `key`, original `itemId`, lowercase
 `skill`, `level`, `amount`, `members`, `form` (`single`, `stack`, or `note`), and

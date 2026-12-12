@@ -6,7 +6,7 @@
  * set a bank PIN there; this server has none, so the confirmation leaves it out. Adam's "Armour"
  * option hands out the mode's armour.
  *
- * Other plugins ask a player's mode with `ironman:mode` ({ player } -> mode, label), and may lock
+ * Other plugins ask a player's mode with `ironman:mode` ({ player } -> mode, label, locked), and may lock
  * it: every choice first asks `ironman:change-mode` ({ player, from, to, upgrades, allowed, reason }:
  * `upgrades` is true on Tutorial Island), and
  * one answered `allowed: false` is refused with its reason. Opening the setup at all first asks
@@ -263,6 +263,7 @@ function answerMode(query) {
   if (!query?.player) return;
   query.mode = Ironman.modeOf(query.player);
   query.label = Ironman.data.modes[query.mode].label;
+  query.locked = Boolean(Ironman.lockedModeOf(query.player));
 }
 
 function cancelOffer({ player }) { setupOffers.delete(player); }

@@ -788,7 +788,6 @@ function startMining(player, rockObject, rock, activeSessions, npcRock = null) {
     pickaxe,
     npcRock,
     itemKey,
-    outputId,
     objectId: rockObject.getId(),
     location: rockObject.getLocation().clone(),
     privateArea: rockObject.getPrivateArea(),
@@ -991,8 +990,13 @@ class MiningTask extends Task {
 
       state.pickaxe = pickaxe;
 
-      if (inventoryBlocks(player, state.outputId)) {
-        inventoryFull(player, state.outputId, state.rock);
+      // An active mining session can outlast a change to the player's reward rules.
+      const rollDue = this.cycle >= state.nextRollTick;
+      const ore = state.rock.oreId;
+      const currentOutput = state.itemKey && (rollDue || player.getInventory().isFull())
+        ? recipeOutput(pluginApi, player, state.itemKey, ore, 1) : ore;
+      if (inventoryBlocks(player, currentOutput)) {
+        inventoryFull(player, currentOutput, state.rock);
         stopMining(this.activeSessions, player);
         continue;
       }
@@ -1012,7 +1016,7 @@ class MiningTask extends Task {
         }
       }
 
-      if (this.cycle < state.nextRollTick) {
+      if (!rollDue) {
         continue;
       }
       // Content may mine faster ("skills:action-interval", a league relic's 2-tick pace).
@@ -1054,7 +1058,7 @@ class MiningTask extends Task {
       // coal goes to Miner Magnus): no ore, no count and no sound, only the line naming who took it.
       const handOver = { player, object: rockObject, itemId: oreId, amount, taker: null };
       pluginApi.emitCustomEvent("mining:hand-over", handOver);
-      const outputId = oreId === state.rock.oreId ? state.outputId : oreId;
+      const outputId = oreId === ore ? currentOutput : oreId;
       let pendingOre = null;
       let kept = false;
       if (!handOver.taker) {
@@ -1084,7 +1088,7 @@ class MiningTask extends Task {
       pluginApi.emitCustomEvent("pets:skilling-roll", petRoll);
       deliverOre(player, pendingOre);
       if (kept && !state.rock.outcomes) {
-        mineExtraOre(player, state.rock, outcome, extraOreId === state.rock.oreId ? state.outputId : extraOreId);
+        mineExtraOre(player, state.rock, outcome, extraOreId === ore ? currentOutput : extraOreId);
       }
       const minedNpcRock = state.npcRock;
       pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, ...(kept && outputId !== oreId ? { outputItemId: outputId } : {}), petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location });
@@ -1105,8 +1109,8 @@ class MiningTask extends Task {
         }
       }
       if (state.rock.infinite || state.rock.depletionTicks) {
-        if (inventoryBlocks(player, state.outputId)) {
-          inventoryFull(player, state.outputId, state.rock);
+        if (inventoryBlocks(player, currentOutput)) {
+          inventoryFull(player, currentOutput, state.rock);
           stopMining(this.activeSessions, player);
           continue;
         }

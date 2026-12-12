@@ -45,7 +45,10 @@ before(async () => {
   const api = new Proxy({
     core,
     persistAttribute() {},
-    registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
+    registerCommand: (name, handler, rank) => {
+      hooks[`command:${name}`] = handler;
+      hooks[`command-rank:${name}`] = rank;
+    },
     onCustomEvent: (name, handler) => (custom[name] = handler),
     emitCustomEvent: (name, payload) => {
       emitted.push([name, payload]);
@@ -135,6 +138,46 @@ test("an alternate setup can commit a solo mode once and cannot commit after dis
   assert.match(player.messages.at(-1), /permanently locked/);
   assert.equal(player.getAttribute("ironman:mode"), "ironman");
   assert.equal(player.varbits.get(1776), 0);
+});
+
+test("an administrator can unlock an online account without changing its effective mode", (t) => {
+  const admin = account("admin");
+  const target = account("ironwoman");
+  const command = hooks["command:ironman"];
+  const originalLookup = core.World.getPlayerByName;
+  const saves = [];
+  t.mock.method(core.GameConstants.PLAYER_PERSISTENCE, "requestSave", (...args) => saves.push(args));
+  core.World.getPlayerByName = (name) => name === "ironwoman" ? target : undefined;
+  t.after(() => { core.World.getPlayerByName = originalLookup; });
+  target.setAttribute("ironman:locked-mode", "hardcore");
+  require("../plugins/modes/ironman/Common.Ironman").sendVarbits(target);
+  assert.equal(target.varbits.get(1776), 0);
+  assert.equal(hooks["command-rank:ironman"], core.PlayerRights.ADMINISTRATOR);
+  const query = { player: target };
+  custom["ironman:mode"](query);
+  assert.equal(query.mode, "hardcore");
+
+  command({ player: admin, parts: ["ironman", "unlock", "ironwoman"] });
+  assert.equal(target.getAttribute("ironman:locked-mode"), null);
+  assert.equal(target.getAttribute("ironman:mode"), "hardcore");
+  assert.equal(target.varbits.get(1777), 3);
+  assert.equal(target.varbits.get(1776), 1);
+  assert.equal(query.locked, true);
+  custom["ironman:mode"](query);
+  assert.deepEqual([query.mode, query.locked], ["hardcore", false]);
+  assert.deepEqual(saves, [[target, "ironman-unlock"]]);
+  assert.ok(emitted.some(([name, payload]) => name === "account:refresh-chat-icons" && payload.player === target));
+  assert.ok(emitted.some(([name, payload]) => name === "ironman:mode-changed"
+    && payload.player === target && payload.mode === "hardcore" && payload.locked === false));
+  target.varbits.clear();
+  require("../plugins/modes/ironman/Common.Ironman").sendVarbits(target);
+  assert.equal(target.varbits.get(1776), 1, "login also advertises that the mode can be downgraded");
+
+  command({ player: admin, parts: ["ironman", "unlock", "ironwoman"] });
+  assert.match(admin.messages.at(-1), /no Ironman lock/);
+  assert.equal(saves.length, 1);
+  command({ player: admin, parts: ["ironman", "none", "ironwoman"] });
+  assert.equal(target.getAttribute("ironman:mode"), null);
 });
 
 test("no trading either way, with the captured lines", () => {

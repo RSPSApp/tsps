@@ -26,9 +26,16 @@ Newest first. All are on the change for issue #6215.
 - **fixed** The exams marked every answer wrong, students handed out the certificates, the trowel,
   specimen jar and rock pick could not be had, and Terry Balando advanced the quest on Talk-to. #6215
 - **fixed** The students in the purple skirt and orange shirt were swapped (NPC 3633 and 3634). #6215
-- **open** The training, level 1 and level 2 digs are not built.
+- **fixed** The training, level 1 and level 2 digs could not be dug. #7366 item 4
 - **open** The curator's reward for the level 3 certificate is not built.
 - **open** The blast has no camera shake or sound, and the trowel dig animation is a stand-in.
+
+## Training and level 1-2 digs · 2026-12-12
+
+Issue #7366, item 4. Tables, XP and tools from the OSRS Wiki Soil page. Training needs no exam;
+level 1 needs the first exam, leather gloves and boots; level 2 the second exam and a rock pick.
+The player's tile picks the dig. Plot bounds are the soil placed in the cache. No capture of a
+dig: timing and animation are the level 3 stand-ins.
 
 ## Level 3 soil loot follow-up · 2026-12-08
 

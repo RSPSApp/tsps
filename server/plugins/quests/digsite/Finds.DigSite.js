@@ -1,9 +1,7 @@
 /**
  * Everything the Digsite is searched, panned, sifted or dug for: the students' lost items, the
  * panning point and trays, the Exam Centre cupboards, the sacks, the specimen trays and the soil
- * the ancient talisman is dug from.
- *
- * Only the level 3 digs are dug: the training, level 1 and level 2 digs are not built.
+ * of the training and level 1-3 digs.
  */
 const S = require("./State.DigSite");
 const Exams = require("./Exams.DigSite");
@@ -24,8 +22,18 @@ const CUPBOARDS = [
 const WORKMAN_NPC_ID = 3628;
 const WORKMAN_PAGE = "Digsite workman";
 
-/** The level 3 digs, from the soil beside their signs: [minX, minY, maxX, maxY]. */
-const LEVEL_3_DIGS = [[3350, 3404, 3357, 3412], [3368, 3437, 3377, 3443]];
+/**
+ * The digs (OSRS Wiki, Soil), bounded by the soil placed in the cache: [minX, minY, maxX, maxY].
+ * `stage` is the exam the dig needs; the player's tile decides which dig it is, not the soil's.
+ */
+const DIGS = [
+  { level: 0, stage: 0, xp: 5, areas: [[3352, 3396, 3357, 3401], [3367, 3397, 3372, 3400]] },
+  { level: 1, stage: STAGE.EXAM_2, xp: 6, areas: [[3360, 3402, 3363, 3414], [3367, 3403, 3372, 3414]] },
+  { level: 2, stage: STAGE.EXAM_3, xp: 7, areas: [[3350, 3415, 3357, 3418], [3350, 3424, 3363, 3430],
+    [3367, 3423, 3372, 3430]] },
+  { level: 3, stage: STAGE.TALISMAN, xp: 8, areas: [[3350, 3404, 3357, 3412], [3368, 3437, 3377, 3443]] },
+];
+const NO_CERTIFICATE = "You can only use a site you have the appropriate exam level for.";
 
 const PANNING_TRAY_ANIMATION = 4593; // RSProx 232/03231, tick 2625
 const SEARCH_ANIMATION = 832; // RSProx 232/03228, tick 1081
@@ -41,7 +49,6 @@ const DIG_ANIMATION = 2272;
 const EMPTY_TRAY_CHAT_EXPRESSION = 554; // chatquiz1, rsprox 232/03231 tick 3074
 const FULL_TRAY_CHAT_EXPRESSION = 576; // chatcon2, rsprox 232/03231 tick 3463
 
-const DIG_XP = 8;
 const SIFT_XP = 0.5;
 
 const busy = new WeakSet();
@@ -281,9 +288,22 @@ function siftSpecimenTray({ player, objectId }) {
   return true;
 }
 
-function inLevel3Dig(location) {
-  return LEVEL_3_DIGS.some(([minX, minY, maxX, maxY]) =>
-    location.x >= minX && location.x <= maxX && location.y >= minY && location.y <= maxY);
+function digAt(location) {
+  return DIGS.find((dig) => dig.areas.some(([minX, minY, maxX, maxY]) =>
+    location.x >= minX && location.x <= maxX && location.y >= minY && location.y <= maxY));
+}
+
+/** Soil, training and level 1-2 digs (OSRS Wiki): equal slots, the rest of each table is nothing. */
+function lowDigRewards(level) {
+  const I = items();
+  const [slots, finds] = [
+    [13, [I.CHARCOAL, I.COINS, I.BROKEN_ARROW, I.CRACKED_SAMPLE, I.VASE]],
+    [12, [I.BUTTONS, I.VASE, I.COPPER_ORE, I.LEATHER_BOOTS, I.OPAL, I.OLD_TOOTH, I.ROTTEN_APPLE,
+      I.BROKEN_GLASS_2, I.RUSTY_SWORD, I.BONES]],
+    [16, [I.BONES, I.BONES, I.DAMAGED_ARMOUR, I.LEATHER_BOOTS, I.BOWL, I.BROKEN_STAFF, I.BROKEN_ARMOUR,
+      I.UNCUT_JADE, I.BROKEN_GLASS_2, I.JUG, I.POT, I.CLAY, I.UNCUT_OPAL]],
+  ][level];
+  return Array.from({ length: slots }, (_, slot) => (finds[slot] ? [finds[slot], 1] : null));
 }
 
 /** Soil, level 3 digs (OSRS Wiki revision 15201241): twenty equal slots, coins twice. */
@@ -298,13 +318,13 @@ function soilRewards() {
   ];
 }
 
-function digSoil(player) {
+function digSoil(player, dig) {
   const I = items();
   const { Animation, Skill } = S.shared.core;
   player.performAnimation(new Animation(DIG_ANIMATION));
   stayAndWork(player, 4, () => {
-    player.getSkillManager().addExperiences(Skill.MINING, DIG_XP);
-    const rewards = soilRewards();
+    player.getSkillManager().addExperiences(Skill.MINING, dig.xp);
+    const rewards = dig.level === 3 ? soilRewards() : lowDigRewards(dig.level);
     let reward = rewards[Math.floor(Math.random() * rewards.length)];
     if (!reward) return void player.sendMessage("You find nothing of interest.");
     const dueTalisman = S.stageOf(player) === STAGE.TALISMAN &&
@@ -320,39 +340,57 @@ function digSoil(player) {
   });
 }
 
-function trowelOnSoil(player, location) {
+/** Why the tool cannot be used on this dig; true once a line has been said. */
+function refusedDig(player, itemId, dig) {
   const I = items();
-  if (busy.has(player)) return true;
-  if (!inLevel3Dig(location)) return false;
-  if (S.stageOf(player) < STAGE.TALISMAN) {
-    S.dialogue(player, S.npcSays(WORKMAN_NPC_ID, "You can only use a site you have the appropriate exam level for."));
-  } else if (!S.held(player, I.SPECIMEN_JAR) || !S.held(player, I.SPECIMEN_BRUSH)) {
+  const worn = (id) => player.getEquipment().getItems().some((item) => item.getId() === id);
+  if ((itemId === I.ROCK_PICK) !== (dig.level === 2)) {
+    workmanSays(player, itemId === I.ROCK_PICK ? "standard-dialogue-using-a-rock-pick-on-a-level-1-or-3-site"
+      : "standard-dialogue-using-a-trowel-on-soil-in-a-level-2-site");
+  } else if (S.stageOf(player) < dig.stage) {
+    S.dialogue(player, S.npcSays(WORKMAN_NPC_ID, NO_CERTIFICATE));
+  } else if (dig.level === 1 && !worn(I.LEATHER_GLOVES)) {
+    workmanSays(player, "standard-dialogue-using-a-trowel-on-soil-in-a-level-1-site-without-wearing-leather-gloves");
+  } else if (dig.level === 1 && !worn(I.LEATHER_BOOTS)) {
+    workmanSays(player,
+      "standard-dialogue-using-a-trowel-on-soil-in-a-level-1-site-while-wearing-leather-gloves-but-not-leather-boots");
+  } else if (dig.level === 3 && (!S.held(player, I.SPECIMEN_JAR) || !S.held(player, I.SPECIMEN_BRUSH))) {
     // The Wiki gives the requirement but no line: the wording is ours.
     player.sendMessage("You need a specimen jar and a specimen brush to dig here.");
   } else {
-    digSoil(player);
+    return false;
   }
   return true;
 }
 
 /** Tools used on the soil and the specimen trays; the wrong ones get a workman's word. */
 function handleItemOnObject(event) {
-  const { player, itemId, objectId, location } = event;
+  const { player, itemId, objectId } = event;
   const I = items();
   if (objectId === SPECIMEN_TRAY_ID && itemId === I.TROWEL) {
     event.handled = true;
     return workmanSays(player, "standard-dialogue-using-a-trowel-on-the-specimen-tray");
   }
   if (!SOIL_IDS.has(objectId)) return;
-  if (itemId === I.TROWEL) {
-    event.handled = trowelOnSoil(player, location);
-  } else if (itemId === I.SPECIMEN_BRUSH) {
+  if (itemId === I.SPECIMEN_BRUSH) {
     event.handled = true;
     workmanSays(player, "standard-dialogue-using-a-specimen-brush-on-soil");
-  } else if (itemId === I.ROCK_PICK && inLevel3Dig(location)) {
-    event.handled = true;
-    workmanSays(player, "standard-dialogue-using-a-rock-pick-on-a-level-1-or-3-site");
+    return;
   }
+  if (itemId !== I.TROWEL && itemId !== I.ROCK_PICK) return;
+  // Wiki: the plot is the one the player stands in, not the soil's.
+  const at = player.getLocation();
+  const dig = digAt({ x: at.getX(), y: at.getY() });
+  event.handled = true;
+  if (!dig) {
+    // Wiki, Soil trivia: from outside the digging region the player "will only state that they should try
+    // using a different tool". The Wiki transcript has these two lines commented out: unconfirmed.
+    player.sendMessage(itemId === I.ROCK_PICK
+      ? "Maybe I should try my trowel here. Then I can clean the specimens with my brush."
+      : "Maybe I should try my rock pick here. Then I can clean the specimens with my brush.");
+    return;
+  }
+  if (!busy.has(player) && !refusedDig(player, itemId, dig)) digSoil(player, dig);
 }
 
 function attach(api) {

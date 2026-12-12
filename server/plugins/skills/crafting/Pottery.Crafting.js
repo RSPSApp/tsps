@@ -109,9 +109,10 @@ function makePottery(player, recipe, firing, station = null) {
   inventory.addItem(new Item(firing ? recipe.firedId : recipe.unfiredId, firing ? 1 : recipe.shaped ?? 1));
   Shared.addCraftingXp(player, firing ? recipe.firingXp : recipe.shapingXp);
   Shared.produced(player, firing ? recipe.firedId : recipe.unfiredId, firing ? 1 : recipe.shaped ?? 1, firing ? recipe.firingXp : recipe.shapingXp, "pottery");
-  // "pottery:fired" { player, objectId, itemId }: an oven really fired a piece (a cracked one returns above,
-  // and a refused menu never starts), so a league's "Use the pottery oven in Civitas" is a success, not a click.
-  if (firing) Shared.getApi().emitCustomEvent("pottery:fired", { player, objectId: station?.getId?.() ?? null, itemId: recipe.firedId });
+  // Report the station tile so location-specific tasks can distinguish identical ovens.
+  if (firing) Shared.getApi().emitCustomEvent("pottery:fired", {
+    player, objectId: station?.getId?.() ?? null, itemId: recipe.firedId, stationLocation: station?.getLocation?.(),
+  });
   const message = firing ? recipe.removeMessage : recipe.shapeMessage;
   if (message) spam(player, message);
   return true;

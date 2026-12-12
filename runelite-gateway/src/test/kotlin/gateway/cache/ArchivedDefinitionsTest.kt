@@ -63,6 +63,51 @@ class ArchivedDefinitionsTest {
         assertEquals(listOf("archived definition varbit 5: not a loc, NPC, item or animation"), result.skipped)
     }
 
+    @Test
+    fun `legacy NPC body and head models use revision 242 int opcodes in actual served JS5`() {
+        val old = byteArrayOf(1, 2, 0, 69, 0xff.toByte(), 0xfe.toByte(), 2, 65, 1, 60, 0, 60, 1, 0x31, 0xc5.toByte(), 0)
+        val expected = byteArrayOf(61, 2, 0, 0, 0, 69, 0, 0, 0xff.toByte(), 0xfe.toByte(), 2, 65, 1, 60, 0, 62, 1, 0, 0, 0x31, 0xc5.toByte(), 0)
+        val served = ServedCache(cache, archives = { body("npc" to nextNpc to old) }) { "" }.refresh()
+        assertArrayEquals(expected, files(served, NPC_GROUP)[nextNpc])
+        assertArrayEquals(expected, NpcTypes.forCurrentClient(expected), "current format is byte-stable")
+    }
+
+    @Test
+    fun `malformed archived NPC model lists fail before publishing cache bytes`() {
+        for (bytes in listOf(byteArrayOf(1, 2, 0, 1, 0), byteArrayOf(60, 1, 0), byteArrayOf(254.toByte(), 0))) {
+            org.junit.jupiter.api.Assertions.assertThrows(RuntimeException::class.java) {
+                ArchivedDefinitions.of(body("npc" to nextNpc to bytes))
+            }
+        }
+    }
+
+    @Test
+    fun `Christmas Doris 69-byte crash definition is converted without changing model IDs`() {
+        val old = Base64.getDecoder().decode("DAERAzMDNAM1AzYNAygeVGFsay10bwBfAABjKAIiJZ03qEARxgJEb3JpcwABCAGYNCEB0SKOAWE0IjQbAbU8AjHFM/oA")
+        assertEquals(69, old.size)
+        val converted = NpcTypes.forCurrentClient(old)
+        assertEquals(89, converted.size, "eight body and two head models widen by two bytes")
+        assertArrayEquals(Base64.getDecoder().decode("DAERAzMDNAM1AzYNAygeVGFsay10bwBfAABjKAIiJZ03qEARxgJEb3JpcwA9CAAAAZgAADQhAAAB0QAAIo4AAAFhAAA0IgAANBsAAAG1PgIAADHFAAAz+gA="), converted, "body and head model IDs and all other fields are preserved")
+        assertArrayEquals(converted, NpcTypes.forCurrentClient(converted))
+        val served = ServedCache(cache, archives = { body("npc" to nextNpc to old) }) { "" }.refresh()
+        assertArrayEquals(converted, files(served, NPC_GROUP)[nextNpc])
+    }
+
+    @Test
+    fun `a malformed NPC refresh keeps the last successfully served cache`() {
+        var archived = body("npc" to nextNpc to NPC)
+        val served = ServedCache(cache, archives = { archived }) { "" }
+        val good = served.refresh()
+        for (invalid in listOf(
+            byteArrayOf(2, 'N'.code.toByte(), 0), // missing config terminator
+            byteArrayOf(0, 42), // bytes after the terminator
+            byteArrayOf(1, 2, 0, 1, 0), // truncated legacy body models
+        )) {
+            archived = body("npc" to nextNpc to invalid)
+            assertSame(good, served.refresh(), "failed conversion cannot replace the served cache")
+            assertArrayEquals(NPC, files(served.current, NPC_GROUP)[nextNpc])
+        }
+    }
     private fun body(vararg files: Pair<Pair<String, Int>, ByteArray>): String =
         files.joinToString(",", """{"files":[""", "]}") { (key, data) ->
             """{"kind":"${key.first}","id":${key.second},"dataBase64":"${Base64.getEncoder().encodeToString(data)}"}"""

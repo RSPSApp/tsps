@@ -54,6 +54,7 @@ import path = require("path");
 import { createHash } from "crypto";
 import { CachePipeline } from "../src/main/typescript/elvarg/game/cache/CachePipeline";
 import { CacheDefinitions } from "../src/main/typescript/elvarg/game/cache/CacheDefinitions";
+import { ObjectIdentifiers } from "../src/main/typescript/elvarg/util/ObjectIdentifiers";
 import { EraCache, EraLeague, EraTask, eraLeague } from "./league-era-cache";
 
 const OUTPUT = path.resolve(__dirname, "../plugins/modes/data/league-tasks.json");
@@ -738,6 +739,9 @@ interface Place { name: string; page: string; source: string; rects: Rect[] }
 const MAX_PLACE_RECTS = 192;
 
 const PLACE_DEFS: PlaceDef[] = [
+  // Both Pottery Ovens in the east Civitas workshop share a cache ID with other stations.
+  { key: "civitas-pottery-ovens", names: ["Civitas pottery ovens"], page: "Civitas_illa_Fortis", unpinned: true,
+    server: { rects: [[1764, 3094, 1764, 3094], [1767, 3094, 1767, 3094]], from: "rev 242 cache placement of the east Civitas workshop ovens" } },
   // Demonic Pacts places only the overlay names. Auburn Valley is the Wiki's outline; the dungeons and
   // Ungael are their map squares; Hosidius and the castle (its south-west tower anvil too) are boxes of ours.
   { key: "auburn-valley", names: ["Auburn Valley"], page: "Auburn_Valley", server: { polygon: [[1384, 3169], [1379, 3174], [1379, 3175], [1378, 3175], [1378, 3177], [1375, 3180], [1353, 3180], [1348, 3185], [1348, 3196], [1344, 3200], [1344, 3297], [1333, 3312], [1333, 3322], [1325, 3330], [1325, 3333], [1330, 3338], [1330, 3348], [1340, 3348], [1348, 3356], [1348, 3380], [1380, 3412], [1400, 3412], [1418, 3394], [1480, 3364], [1513, 3364], [1529, 3348], [1529, 3326], [1525, 3326], [1511, 3319], [1504, 3312], [1484, 3312], [1468, 3304], [1460, 3296], [1460, 3292], [1448, 3286], [1421, 3286], [1421, 3286], [1421, 3275], [1411, 3270], [1402, 3270], [1402, 3268], [1401, 3267], [1401, 3266], [1400, 3266], [1400, 3263], [1399, 3262], [1399, 3259], [1411, 3253], [1411, 3250], [1402, 3241], [1402, 3226], [1413, 3215], [1413, 3198]], except: [[1336, 3330, 1452, 3400]], from: "the Wiki's highlighted area, less Auburnvale (a box round its location pins)" } },
@@ -844,7 +848,12 @@ const PLACE_DEFS: PlaceDef[] = [
   // "Mine 5 gem rocks in a row without failing in Shilo Village": the Gem rocks page's Shilo Village mine pins (surface and underground); the Wiki also lists gem rocks in Lunar Isle's mine and on The Onyx Crest.
   { key: "shilo-village-gem-rocks", names: ["Shilo Village gem rocks"], page: "Gem_rocks", locLines: { pages: ["Gem_rocks"], location: "Shilo Village mine", pad: 3 } },
   { key: "stonecutter-outpost-rocks", names: ["Stonecutter Outpost rocks"], page: "Coal_rocks", locLines: { pages: ["Coal_rocks", "Mithril_rocks"], location: "Stonecutter Outpost", pad: 3 } },
-  { key: "tlati-rainforest-trees", names: ["Tlati Rainforest trees"], page: "Teak_tree", locLines: { pages: ["Teak_tree", "Mahogany_tree"], location: "Tlati Rainforest", pad: 3 } },
+  // Approximate the peninsula around the Wiki's rainforest, Tal Teklan and Kastori pins.
+  // Keep the cut across the channel north of Aldarin, east of the mainland's lowest trees.
+  { key: "tlati-rainforest-trees", names: ["Tlati Rainforest trees"], page: "Tlati_Rainforest",
+    server: { rects: [[1216, 3000, 1399, 3167], [1248, 2960, 1383, 2999], [1248, 3168, 1383, 3199]],
+      except: [[1308, 2960, 1399, 3007], [1344, 3180, 1383, 3199], [1375, 3168, 1383, 3179]],
+      from: "approximate surface peninsula around the Wiki map pins for Tlati Rainforest, Tal Teklan and Kastori, trimmed at the Aldarin channel and Auburn Valley" } },
   { key: "shayzien-yew-trees", names: ["Shayzien yew trees"], page: "Yew_tree", locLines: { pages: ["Yew_tree"], location: "Shayzien", pad: 3 } },
   { key: "forsaken-tower-magic-trees", names: ["Forsaken Tower magic trees"], page: "Magic_tree", locLines: { pages: ["Magic_tree"], location: "The Forsaken Tower (location)", pad: 3 } },
   { key: "rellekka-sand-pit", names: ["Rellekka sand pit"], page: "Sand_pit", locLines: { pages: ["Sand_pit"], location: "Rellekka", pad: 3 } },
@@ -1545,7 +1554,7 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
     if (/^Use the pottery oven in Civitas illa Fortis to make something out of soft clay\.?$/i.test(description)) {
       // Credited by the oven's own success event ("pottery:fired"), not the click, so an empty oven or
       // a cracked piece is no deed.
-      return { trigger: { kind: "object-op", objectIds: [58655], option: "fire", event: "pottery:fired", count: 1 } };
+      return { trigger: { kind: "object-op", objectIds: [ObjectIdentifiers.POTTERY_OVEN_2], place: "civitas-pottery-ovens", option: "fire", event: "pottery:fired", count: 1 } };
     }
     // "Open 28 Coin Pouches at once": one Open-all covering that many ("Open-all" is the option).
     if ((match = /^Open (\d+) Coin Pouches at once\.?$/i.exec(description)) && /^Open \d+ Coin Pouches At Once$/i.test(name)) {

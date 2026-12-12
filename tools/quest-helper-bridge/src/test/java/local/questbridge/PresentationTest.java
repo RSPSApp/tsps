@@ -179,6 +179,66 @@ class PresentationTest {
   }
 
   @Test
+  void widgetHighlightsAreTheStartedStepsWidgetHintsAsRules() {
+    try (var engine = new BridgeEngine()) {
+      engine.evaluate(BridgeTest.request("widgetHints", 1, "CooksAssistant"));
+      var s = engine.sessions.get("widgetHints");
+      var widgetStep = new com.questhelper.steps.WidgetStep(s.helper, "Play the D key.", 554, 20);
+      var withHint = new DetailedQuestStep(s.helper, "Buy a knife.");
+      withHint.addWidgetHighlight(
+          com.questhelper.steps.widget.WidgetHighlight.createShopItemHighlight(946));
+      withHint.addSpellHighlight(com.questhelper.steps.widget.NormalSpells.VARROCK_TELEPORT);
+      var emote =
+          new com.questhelper.steps.EmoteStep(
+              s.helper, com.questhelper.steps.emote.QuestEmote.CLAP, "Clap.");
+      var sync =
+          new com.questhelper.steps.QuestSyncStep(
+              s.helper, com.questhelper.questinfo.QuestHelperQuest.COOKS_ASSISTANT, "Open the quest list.");
+      var buttons = new java.util.HashSet<com.questhelper.steps.widget.WidgetDetails>();
+      buttons.add(new com.questhelper.steps.widget.WidgetDetails(369, 12));
+      var puzzle = new com.questhelper.steps.PuzzleStep(s.helper, () -> buttons);
+      puzzle.startUp();
+      var rules =
+          PresentationExport.widgetHighlights(java.util.List.of(widgetStep, withHint, emote, sync, puzzle));
+      assertEquals(
+          "[{\"kind\":\"step\",\"id\":"
+              + (554 << 16 | 20)
+              + "},{\"kind\":\"widget\",\"id\":"
+              + net.runelite.api.gameval.InterfaceID.Shopmain.ITEMS
+              + ",\"children\":true,\"itemId\":946},{\"kind\":\"spell\",\"id\":"
+              + (net.runelite.api.gameval.InterfaceID.MAGIC_SPELLBOOK << 16 | 3)
+              + ",\"name\":\"Varrock Teleport\"},{\"kind\":\"emote\",\"id\":"
+              + net.runelite.api.gameval.InterfaceID.Emote.CONTENTS
+              + ",\"window\":"
+              + net.runelite.api.gameval.InterfaceID.Emote.UNIVERSE
+              + ",\"spriteId\":"
+              + com.questhelper.steps.emote.QuestEmote.CLAP.getSpriteId()
+              + "},{\"kind\":\"quest\",\"id\":"
+              + (399 << 16 | 7)
+              + ",\"list\":"
+              + (399 << 16 | 6)
+              + ",\"name\":\"Cook's Assistant\"},{\"kind\":\"button\",\"id\":"
+              + (369 << 16 | 12)
+              + "}]",
+          rules.toString());
+      // DetailedQuestStep.makeWidgetOverlayHint returns before its highlights when it hides
+      // its requirements; DetailedOwnerStep only passes the call on to its current step.
+      withHint.hideRequirements = true;
+      assertEquals("[]", PresentationExport.widgetHighlights(java.util.List.of(withHint)).toString());
+    }
+  }
+
+  @Test
+  void activeStepCarriesWidgetHighlights() {
+    try (var engine = new BridgeEngine()) {
+      var result = engine.evaluate(BridgeTest.request("widgetHintsActive", 1, "CooksAssistant"));
+      var active = result.getAsJsonObject("activeStep");
+      assertNotNull(active, result.toString());
+      assertNotNull(active.getAsJsonArray("widgetHighlights"), active.toString());
+    }
+  }
+
+  @Test
   void dialogChoicesIncludeTheEnclosingConditionalStepsChoices() {
     try (var engine = new BridgeEngine()) {
       var req = BridgeTest.request("lostTribeDuke", 1, "the_lost_tribe");
@@ -291,7 +351,7 @@ class PresentationTest {
   }
 
   @Test
-  void standardWidgetStepRetainsActualHighlightDrawing() {
+  void standardWidgetStepIsARuleNotARecordedDrawing() {
     try (var engine = new BridgeEngine()) {
       var req = BridgeTest.request("widget", 1, "CooksAssistant");
       req.getAsJsonObject("snapshot")
@@ -303,7 +363,12 @@ class PresentationTest {
       var s = engine.sessions.get("widget");
       var step = new WidgetStep(s.helper, "Press this", 1, 2);
       s.services.inject(step);
-      assertEquals(2, s.export(step).getAsJsonArray("overlays").size());
+      // The client draws WidgetStep's widget on its live widgets (widgetHighlights), so the
+      // recorded overlays no longer hold it.
+      assertEquals(0, s.export(step).getAsJsonArray("overlays").size());
+      assertEquals(
+          "[{\"kind\":\"step\",\"id\":65538}]",
+          PresentationExport.widgetHighlights(java.util.List.of(step)).toString());
     }
   }
 }

@@ -23,7 +23,8 @@ import { retainedInventory } from "../game/sync/InventoryStopTransmit";
 
 const step: any = { id: "s", text: ["Talk to the cook."], targets: [{ kind: "npc", id: 4626, x: 3209, y: 3215, plane: 0 }], requirements: [{ name: "Egg", met: false, state: "partial", ids: [1944], quantity: 1 }],
     dialogueChoices: [], widgets: [], overlays: [], recommended: [], teleports: [{ name: "Lumbridge teleport", met: true, ids: [8008] }], inventoryHighlights: [1944],
-    choiceRules: [{ groupId: 219, childId: 1, number: true, text: "What's wrong?" }], mapPoint: { x: 3208, y: 3213, plane: 0 } };
+    choiceRules: [{ groupId: 219, childId: 1, number: true, text: "What's wrong?" }], mapPoint: { x: 3208, y: 3213, plane: 0 },
+    bankHighlights: { always: [1925], outsideQuestTab: [1944] } };
 const section = (index: number, active: boolean, extra: any = {}): any => ({ index, title: `Section ${index}`, hidden: false, active, lockable: false, requirements: [], recommended: [], steps: [{ text: [`Step ${index}`], active, faded: false }], ...extra });
 const result: any = { protocol: 1, session: "s", sequence: 1, questKey: "cooks_assistant", sourceCommit: "abc", status: "active", activeStep: step, panels: [], diagnostics: [],
     overview: { name: "Cook's Assistant", difficulty: "NOVICE", wikiUrl: "https://oldschool.runescape.wiki/w/Cook%27s_Assistant", itemRequirements: [{ name: "Egg", met: false, state: "fail" }], combatRequirements: [], notes: ["Note one"], rewards: [{ type: "QUEST_POINT", text: "1 Quest Point" }, { type: "EXPERIENCE", text: "300 Cooking Experience" }] },
@@ -105,7 +106,10 @@ assert.equal(applyChoiceRules(manager, [{ groupId: 219, childId: 1, number: fals
 
 // DetailedQuestStep.makeWidgetOverlayHint's item ids: teleports only far from the step.
 const near = highlightedItems(step, { localPlayer: { x: 3210, y: 3215, plane: 0 } } as any);
-assert.deepEqual([...near.inventory], [1944]); assert.deepEqual([...near.bank], [1944]);
+assert.deepEqual([...near.inventory], [1944]);
+// renderBank: the enclosing ConditionalSteps' items always, the started step's only while the Quest Helper bank tab is closed.
+assert.deepEqual([...near.bank].sort(), [1925, 1944]);
+assert.deepEqual([...highlightedItems(step, { localPlayer: { x: 3210, y: 3215, plane: 0 } } as any, true).bank], [1925], "the quest bank tab hides the started step's bank highlights");
 assert.deepEqual([...highlightedItems(step, { localPlayer: { x: 3000, y: 3500, plane: 0 } } as any).inventory], [1944, 8008]);
 const farAway = { localPlayer: { x: 3000, y: 3500, plane: 0 } } as any;
 assert.deepEqual([...highlightedItems({ ...step, hideRequirements: true }, farAway).inventory], [1944], "a step that hides its requirements skips its teleports");
@@ -181,6 +185,12 @@ async function main(): Promise<void> {
 
     // DetailedQuestStep.startUp: the step's defined point goes on the world map whenever "Display world map point" is on,
     // with the minimap arrow on or off.
+    // QuestHelperPlugin.isBankTabOpen: the overlay reads the bank tab's state.
+    const source = (plugin as any).overlaySource;
+    assert.equal(source.questBankTabOpen(), false);
+    (plugin as any).bankTab.questTabActive = true;
+    assert.equal(source.questBankTabOpen(), true, "the item overlay sees the Quest Helper bank tab open");
+    (plugin as any).bankTab.questTabActive = false;
     config.setConfiguration("questhelper", "showTextHighlight", "false");
     config.setConfiguration("questhelper", "showMiniMapArrow", "false");
     plugin.onPostClientTick();

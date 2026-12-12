@@ -269,6 +269,34 @@ final class PresentationExport {
   }
 
   /**
+   * QuestStep.renderBank's item ids for the started steps: every ConditionalStep's own item
+   * requirements ("always"), and the started DetailedQuestStep's ("outsideQuestTab"), which
+   * makeWidgetOverlayHint skips when it hides its requirements and draws only while the
+   * Quest Helper bank tab is closed. All of each requirement's ids, met or not.
+   */
+  static JsonObject bankHighlights(List<QuestStep> steps) {
+    Set<Integer> always = new LinkedHashSet<>();
+    Set<Integer> outsideQuestTab = new LinkedHashSet<>();
+    for (QuestStep step : steps) {
+      if (step instanceof DetailedQuestStep d && !d.hideRequirements)
+        bankIds(outsideQuestTab, d.getRequirements());
+      if (step instanceof ConditionalStep)
+        bankIds(always, castList(BridgeEngine.field(step, "requirements")));
+    }
+    JsonObject o = new JsonObject();
+    o.add("always", BridgeEngine.GSON.toJsonTree(always));
+    o.add("outsideQuestTab", BridgeEngine.GSON.toJsonTree(outsideQuestTab));
+    return o;
+  }
+
+  /** isValidRenderRequirementInBank: item widgets with an id above 0 in getAllIds. */
+  private static void bankIds(Set<Integer> ids, List<Requirement> requirements) {
+    for (Requirement r : requirements)
+      if (r instanceof ItemRequirement item)
+        for (Integer id : item.getAllIds()) if (id != null && id > 0) ids.add(id);
+  }
+
+  /**
    * The quest's step and every step it has started, outermost first: ConditionalStep and
    * DetailedOwnerStep startUpStep register their current step on the event bus, so each of
    * these receives events (and highlights its dialog choices) at the same time.

@@ -39,6 +39,8 @@ export type OverlaySource = {
     settings(): OverlaySettings;
     client(): any;
     overlayPanel(): readonly OverlayLine[] | undefined;
+    /** QuestHelperPlugin.isBankTabOpen: whether the Quest Helper bank tab is showing. */
+    questBankTabOpen?(): boolean;
 };
 
 export const argbToRgba = (argb: number, alpha?: number): Rgba => [
@@ -292,8 +294,8 @@ export function itemSlots(manager: WidgetManager | undefined, group: number): It
     return out;
 }
 
-/** Item ids DetailedQuestStep.makeWidgetOverlayHint highlights in the inventory and in the bank. */
-export function highlightedItems(step: HelperStep, snapshot: ReadonlyClientSnapshot | undefined): { inventory: Set<number>; bank: Set<number> } {
+/** Item ids the started steps' makeWidgetOverlayHint highlight in the inventory and in the bank. */
+export function highlightedItems(step: HelperStep, snapshot: ReadonlyClientSnapshot | undefined, questBankTabOpen = false): { inventory: Set<number>; bank: Set<number> } {
     const inventory = new Set(step.inventoryHighlights ?? []);
     // renderInventory(teleports, distanceLimit): teleports show only 100+ tiles from the step's
     // defined point (the bridge exports it first; marked tiles are not it), and not at all when
@@ -302,8 +304,10 @@ export function highlightedItems(step: HelperStep, snapshot: ReadonlyClientSnaps
     const player = snapshot?.localPlayer;
     const far = !point || !player || point.plane !== player.plane || Math.max(Math.abs(point.x! - player.x), Math.abs(point.y! - player.y)) > 100;
     if (point && far && !step.hideRequirements) for (const r of step.teleports ?? []) for (const id of r.ids ?? []) inventory.add(id);
-    const bank = new Set<number>();
-    for (const r of step.requirements) for (const id of r.ids ?? []) if (id > 0) bank.add(id);
+    // renderBank: the enclosing ConditionalSteps' items always; the started step's only while the
+    // Quest Helper bank tab is closed (DetailedQuestStep.makeWidgetOverlayHint).
+    const bank = new Set(step.bankHighlights?.always ?? []);
+    if (!questBankTabOpen) for (const id of step.bankHighlights?.outsideQuestTab ?? []) bank.add(id);
     return { inventory, bank };
 }
 
@@ -322,7 +326,7 @@ export class QuestHelperItemOverlay implements WidgetOverlay {
         const s = this.source.settings();
         if (!this.source.active() || !step || s.highlightStyleInventoryItems === "NONE") return [];
         const manager = this.source.client()?.widgetManager;
-        const { inventory, bank } = highlightedItems(step, this.source.snapshot());
+        const { inventory, bank } = highlightedItems(step, this.source.snapshot(), this.source.questBankTabOpen?.() ?? false);
         return [
             ...itemSlots(manager, INVENTORY).filter((slot) => inventory.has(slot.itemId)),
             ...itemSlots(manager, BANKMAIN).filter((slot) => bank.has(slot.itemId)),

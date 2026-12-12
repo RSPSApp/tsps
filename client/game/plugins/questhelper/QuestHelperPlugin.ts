@@ -118,6 +118,7 @@ export class QuestHelperPlugin extends Plugin {
         settings: () => this.getConfig(),
         client: () => this.client,
         overlayPanel: () => this.getState().result?.overlayPanel,
+        questBankTabOpen: () => this.bankTab.questTabActive,
     };
     private readonly overlays: WidgetOverlay[] = [new QuestHelperSceneOverlay(this.overlaySource), new QuestHelperItemOverlay(this.overlaySource), new QuestHelperPanelOverlay(this.overlaySource), new QuestHelperWorldArrowOverlay(this.overlaySource, () => this.getConfig(), () => this.arrowRender), new QuestHelperMinimapArrowOverlay(this.overlaySource, () => this.getConfig(), () => this.arrowRender)];
     subscribe = this.session.subscribe;

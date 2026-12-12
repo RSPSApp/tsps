@@ -213,6 +213,7 @@ public final class BridgeEngine implements AutoCloseable {
           active.add("choiceRules", PresentationExport.choiceRules(started, s.snapshot.client));
           var mapPoint = PresentationExport.mapPoint(started);
           if (mapPoint != null) active.add("mapPoint", mapPoint);
+          active.add("bankHighlights", PresentationExport.bankHighlights(started));
           result.add("activeStep", active);
         }
         JsonArray panels = new JsonArray();
@@ -614,6 +615,7 @@ public final class BridgeEngine implements AutoCloseable {
             PresentationExport.requirements(
                 PresentationExport.castList(field(d, "teleport")), snapshot.client, services.config));
         o.add("inventoryHighlights", PresentationExport.inventoryHighlights(d, snapshot.client));
+        o.add("bankHighlights", PresentationExport.bankHighlights(List.of(d)));
         // DetailedQuestStep.makeWidgetOverlayHint skips its teleports too.
         if (d.hideRequirements) o.addProperty("hideRequirements", true);
       }

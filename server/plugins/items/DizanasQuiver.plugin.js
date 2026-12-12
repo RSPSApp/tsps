@@ -166,11 +166,9 @@ function store(player, ammo, keepStack = false) {
 /** The equipment tab draws the slot from these; an empty quiver is -1, not item 0. */
 function sendSlot(player) {
   const ammo = stored(player);
-  const sender = player.getPacketSender();
-  sender
+  player.getPacketSender()
     .sendConfig(VARP.AMOUNT, ammo ? ammo.amount : 0)
     .sendConfig(VARP.ITEM, ammo ? ammo.id : -1);
-  sender.sendInterfaceFlagsRange?.((SLOT_COMPONENT.group << 16) | SLOT_COMPONENT.child, -1, -1, (1 << OP.REMOVE) | (1 << OP.FILL_OR_SWAP) | (1 << OP.EXAMINE));
 }
 
 // ------------------------------------------------------------------ what counts
@@ -349,11 +347,15 @@ function fillCharges(event) {
   event.handled = true;
 }
 
+const QUIVER_AMMO_SOUND = 2244;
+
 function fillFromInventory(event) {
   const { player } = event;
   const quiverItem = [event.usedItem, event.usedWithItem].find((item) => wornStageOf(item?.getId?.()));
   const other = quiverItem === event.usedItem ? event.usedWithItem : event.usedItem;
   if (!quiverItem || !other || !(other.getId() > 0) || !(other.getAmount() > 0)) return false;
+  const { CacheDefinitions, ChatType, Equipment, Item } = core();
+  if (CacheDefinitions.getItem(other.getId())?.wearPos !== Equipment.AMMUNITION_SLOT) return false;
   if (!isArrowOrBolt(other.getId())) {
     player.sendMessage("Dizana's quiver can only hold arrows or bolts.");
     event.handled = true;
@@ -369,9 +371,7 @@ function fillFromInventory(event) {
   const amount = other.getAmount();
   if (ammo && ammo.id !== id) {
     // Swap stored ammo into inventory, then store the used stack.
-    const hasExistingStack = inventory.contains(ammo.id);
-    const willFreeSlot = inventory.getAmount(id) === amount;
-    if (!hasExistingStack && !willFreeSlot && inventory.getFreeSlots() <= 0) {
+    if (inventory.getAddableAmount(new Item(ammo.id, ammo.amount)) < ammo.amount) {
       player.sendMessage("You don't have enough inventory space to do that.");
       event.handled = true;
       return true;
@@ -380,6 +380,8 @@ function fillFromInventory(event) {
     inventory.adds(ammo.id, ammo.amount);
     inventory.refreshItems();
     store(player, { id, amount });
+    player.getPacketSender().sendSound?.(QUIVER_AMMO_SOUND, 1, 0);
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You put the ammo into Dizana's Quiver.");
     event.handled = true;
     return true;
   }
@@ -393,6 +395,8 @@ function fillFromInventory(event) {
   inventory.deleteNumber(id, moved);
   inventory.refreshItems();
   store(player, { id, amount: (ammo?.amount ?? 0) + moved }, true);
+  player.getPacketSender().sendSound?.(QUIVER_AMMO_SOUND, 1, 0);
+  player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You put the ammo into Dizana's Quiver.");
   event.handled = true;
   return true;
 }
@@ -404,20 +408,11 @@ function itemOnItem(event) {
 }
 
 function checkQuiver({ player, item }) {
-  const quiver = item && wornStageOf(item.getId?.()) ? item : wornQuiverItem(player);
-  if (!quiver) return false;
-  const stage = wornStageOf(quiver.getId());
-  if (stage === "blessed") {
-    player.sendMessage("Your Dizana's quiver is blessed and does not require charges.");
-    return true;
-  }
+  const quiver = item && stageOf(item.getId?.()) ? item : wornQuiverItem(player);
+  if (!quiver || stageOf(quiver.getId()) !== "charged") return false;
   const charges = itemCharges(quiver);
   const pct = Math.floor((blessingProgress(quiver) * 100) / BLESSING_COST);
-  if (charges > 0) {
-    player.sendMessage(`Your Dizana's quiver has ${charges.toLocaleString("en-US")} charge${charges === 1 ? "" : "s"} remaining (${pct}% towards blessing).`);
-  } else {
-    player.sendMessage(`Your Dizana's quiver has no charges remaining (${pct}% towards blessing).`);
-  }
+  player.sendMessage(`Dizana's quiver has <col=ff0000>${charges.toLocaleString("en-US")} charges</col> remaining. It has made ${pct}% progress towards being blessed.`);
   return true;
 }
 
@@ -556,7 +551,7 @@ function emptyQuiver({ player }) {
 // ------------------------------------------------------------------ Open
 
 function chargesText(stage, charges) {
-  if (stage === "blessed") return "Charges: Unlimited";
+  if (stage === "blessed") return "";
   if (stage === "charged" && charges > 0) return `Charges: ${charges.toLocaleString("en-US")}`;
   return "Charges: None";
 }
@@ -861,7 +856,7 @@ module.exports = {
       api.onItemOnObject(quiver, "Shrine of Ralos", blessAtShrine, { noted: false });
     }
     for (const cape of MAX_CAPE_NAMES) {
-      api.onItemAction(cape, { Open: openQuiver, Empty: emptyQuiver, Check: checkQuiver });
+      api.onItemAction(cape, { Open: openQuiver, Empty: emptyQuiver });
     }
     api.registerRangedAmmoResolver({ resolve: resolveAmmo });
     api.registerRangedAmmoHandler({ checkAmmo, decrementAmmo });

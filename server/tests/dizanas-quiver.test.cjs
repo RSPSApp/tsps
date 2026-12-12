@@ -434,7 +434,7 @@ test('Open opens cache interface 592 in the side panel, syncs ammo varps, and sh
   assert.equal(player.varps.get(Quiver.VARP.AMOUNT), 0);
 });
 
-test('Open shows formatted charges for a charged quiver and Unlimited for a blessed quiver or max cape', () => {
+test('Open shows formatted charges for a charged quiver and blank text for a blessed quiver or max cape', () => {
   const charged = fakePlayer({ cape: I.DIZANAS_QUIVER });
   charged.worn[Equipment.CAPE_SLOT].setMetaValue(Quiver.CHARGE_META, 12345);
   assert.equal(Quiver._test.openQuiver({ player: charged }), true);
@@ -444,7 +444,7 @@ test('Open shows formatted charges for a charged quiver and Unlimited for a bles
     const player = fakePlayer({ cape });
     player.carried.set(I.DIZANAS_QUIVER_UNCHARGED_, 1);
     assert.equal(Quiver._test.openQuiver({ player }), true);
-    assert.deepEqual(player.sentStrings.at(-1), [(592 << 16) | 9, 'Charges: Unlimited'], `item ${cape}`);
+    assert.deepEqual(player.sentStrings.at(-1), [(592 << 16) | 9, ''], `item ${cape}`);
   }
 });
 
@@ -473,7 +473,7 @@ test('brutal arrows and seeking dragon arrows work with Dizana\'s quiver, and Ma
   assert.equal(Quiver._test.itemCharges(fillEvent.item), 20000);
 });
 
-test('using arrows/bolts on Dizana\'s quiver fills, tops up, swaps, and rejects non-arrow/bolt items', () => {
+test('using arrows/bolts on Dizana\'s quiver fills, tops up, swaps, and ignores non-ammo items', () => {
   const player = fakePlayer({ cape: null });
   const quiver = new Item(I.DIZANAS_QUIVER, 1);
   player.carried.set(I.DIZANAS_QUIVER, 1);
@@ -484,12 +484,14 @@ test('using arrows/bolts on Dizana\'s quiver fills, tops up, swaps, and rejects 
   assert.equal(Quiver._test.fillFromInventory(e1), true);
   assert.deepEqual(Quiver.stored(player), { id: I.SEEKING_DRAGON_ARROW, amount: 120 });
   assert.equal(player.carried.has(I.SEEKING_DRAGON_ARROW), false);
+  assert.equal(player.messages.at(-1), "spam: You put the ammo into Dizana's Quiver.");
 
   // Top up matching ammo
   player.carried.set(I.SEEKING_DRAGON_ARROW, 30);
   const e2 = { player, usedItem: quiver, usedWithItem: new Item(I.SEEKING_DRAGON_ARROW, 30), handled: false };
   assert.equal(Quiver._test.fillFromInventory(e2), true);
   assert.deepEqual(Quiver.stored(player), { id: I.SEEKING_DRAGON_ARROW, amount: 150 });
+  assert.equal(player.messages.at(-1), "spam: You put the ammo into Dizana's Quiver.");
 
   // Swap with different ammo
   player.carried.set(I.DRAGON_BOLTS_2, 80);
@@ -497,12 +499,34 @@ test('using arrows/bolts on Dizana\'s quiver fills, tops up, swaps, and rejects 
   assert.equal(Quiver._test.fillFromInventory(e3), true);
   assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_BOLTS_2, amount: 80 });
   assert.equal(player.carried.get(I.SEEKING_DRAGON_ARROW), 150);
+  assert.equal(player.messages.at(-1), "spam: You put the ammo into Dizana's Quiver.");
 
-  // Reject javelins
+  // Swap refused when inventory cannot accept the full stored stack (e.g. near-max stack)
+  const origAddable = player.getInventory().getAddableAmount;
+  player.getInventory().getAddableAmount = () => 10;
+  try {
+    const eCap = { player, usedItem: new Item(I.SEEKING_DRAGON_ARROW, 50), usedWithItem: quiver, handled: false };
+    assert.equal(Quiver._test.fillFromInventory(eCap), true);
+    assert.equal(player.messages.at(-1), "You don't have enough inventory space to do that.");
+    assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_BOLTS_2, amount: 80 });
+  } finally {
+    player.getInventory().getAddableAmount = origAddable;
+  }
+
+  // Reject non-arrow/bolt ammo-slot items (javelins)
   const e4 = { player, usedItem: new Item(I.DRAGON_JAVELIN, 10), usedWithItem: quiver, handled: false };
   assert.equal(Quiver._test.fillFromInventory(e4), true);
   assert.match(player.messages.at(-1), /only hold arrows or bolts/);
   assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_BOLTS_2, amount: 80 });
+
+  // Non-ammo-slot items (e.g. arrow shafts, knife) fall through untouched
+  const msgCount = player.messages.length;
+  for (const id of [52, I.KNIFE]) {
+    const eSkip = { player, usedItem: new Item(id, 10), usedWithItem: quiver, handled: false };
+    assert.equal(Quiver._test.fillFromInventory(eSkip), false);
+    assert.equal(eSkip.handled, false);
+  }
+  assert.equal(player.messages.length, msgCount);
 });
 
 test('Check reports charges and blessing progress; Venator bow does not spend quiver charges', () => {
@@ -512,7 +536,7 @@ test('Check reports charges and blessing progress; Venator bow does not spend qu
   quiver.setMetaValue('dizanas-quiver:blessing', 3000);
 
   assert.equal(Quiver._test.checkQuiver({ player, item: quiver }), true);
-  assert.equal(player.messages.at(-1), "Your Dizana's quiver has 3,000 charges remaining (2% towards blessing).");
+  assert.equal(player.messages.at(-1), "Dizana's quiver has <col=ff0000>3,000 charges</col> remaining. It has made 2% progress towards being blessed.");
 
   // Venator bow gets Sunfire bonuses without spending quiver charges
   const origRandom = Misc.getRandom;

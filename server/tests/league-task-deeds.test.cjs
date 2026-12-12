@@ -5797,10 +5797,12 @@ test("7455 Ent trail: walking over the reported pair grants task credit and acti
   const bloom = core.CacheDefinitions.getSpotanimId("druidicspirit_bloom_spotanim");
   assert.equal(animation, 12346, "cache sequence named in the recording");
   assert.equal(bloom, 263, "cache bloom graphic named in the recording");
-  const flowerAnimations = (part, tile) => {
+  const inactive = core.CacheDefinitions.getSeqId("nature_ent01_trail01_inactive_idle");
+  assert.equal(inactive, 12344, "cache sequence used when another trail opens");
+  const flowerAnimations = (part, tile, sequence = animation) => {
     const id = core.CacheDefinitions.getLocId(`ent_totems_trail_part_${part}`);
     const flower = core.ObjectManager.objectsAt(new core.Location(...tile, 0)).find((object) => object.getId() === id);
-    const expected = encodeLocAnim(id, ...tile, 0, flower.getType(), flower.getFace(), animation);
+    const expected = encodeLocAnim(id, ...tile, 0, flower.getType(), flower.getFace(), sequence);
     return outgoing.mock.calls.filter(({ arguments: [packet] }) => packet.equals(expected)).length;
   };
   const bloomsAt = (tile) => {
@@ -5834,8 +5836,21 @@ test("7455 Ent trail: walking over the reported pair grants task credit and acti
   assert.equal(flowerAnimations(1, second), 0, "the other flower waits for its own step");
   assert.equal(bloomsAt(first), 0, "one flower does not play the activation bloom");
   assert.equal(bloomsAt(second), 0, "the bloom waits for the completing step");
-  await walk([1367, 3343]);
+
+  const Trails = require("../plugins/minigames/valetotems/Trails.ValeTotems");
+  const otherPair = { parts: [] };
+  const otherFirst = [1367, 3343];
+  Trails.placeFlower(otherPair, 0, new core.Location(...otherFirst, 0));
+  Trails.placeFlower(otherPair, 1, new core.Location(1366, 3343, 0));
+  t.after(() => Trails.removePair(otherPair));
+
+  await walk(otherFirst);
+  assert.equal(flowerAnimations(0, first, inactive), 1, "switching trails closes the first flower");
+  assert.equal(flowerAnimations(0, otherFirst), 1, "the newly stepped flower opens on the same tick");
+  assert.equal(sender.getVarbit(charges), 0, "steps on different trails do not grant the perk");
+
   await walk(second);
+  assert.equal(flowerAnimations(0, otherFirst, inactive), 1, "returning to the first trail closes the other half-open flower");
   assert.equal(sender.getVarbit(charges), 4, "both distinct flowers activate the perk");
   assert.ok(f.messages.some((message) => message.includes("You feel closer to the ent!")));
   assert.equal(flowerAnimations(0, first), 1, "completing the pair does not replay the first animation");
@@ -5903,6 +5918,28 @@ test("7455 Tlati: chopping the rainforest's actual ordinary tree counts outside 
   const outside = pactsCharacter(t, [1399, 3100, 0], [1, 21]);
   assert.ok(await chop(t, outside, 1399, 3100) > 0, "a successful chop at the outer edge");
   assert.equal(done(outside, task), false, "the outside tree does not count even when the player is inside");
+
+  const valley = pactsCharacter(t, [1357, 3184, 0], [1, 21]);
+  valley.player.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, 99);
+  valley.player.getInventory().add(new core.Item(item("Rune axe")), true);
+  core.RegionManager.loadMapFiles(1358, 3184);
+  await send(valley, { type: "object_option", id: core.ObjectIdentifiers.DEAD_TREE, x: 1358, y: 3184, action: "Chop down" }, 12);
+  assert.ok(valley.player.getInventory().getAmount(item("Logs")) > 0, "the cache-placed Auburn Valley dead tree yields logs");
+  assert.equal(done(valley, task), false, "an Auburn Valley chop does not count as a Tlati Rainforest chop");
+
+  // Cache trees on opposite sides of the southern cut. Both are in the old task area.
+  for (const [x, y, id, expected] of [
+    [1274, 2989, treeId, true],
+    [1383, 2980, core.ObjectIdentifiers.TREE_3, false],
+  ]) {
+    const coast = pactsCharacter(t, [x - 1, y, 0], [1, 21]);
+    coast.player.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, 99);
+    coast.player.getInventory().add(new core.Item(item("Rune axe")), true);
+    assert.ok(core.MapObjects.get(id, new core.Location(x, y, 0), null), `cache tree at ${x}, ${y}`);
+    await send(coast, { type: "object_option", id, x, y, action: "Chop down" }, 12);
+    assert.ok(coast.player.getInventory().getAmount(item("Logs")) > 0, `successful chop at ${x}, ${y}`);
+    assert.equal(done(coast, task), expected, `Tlati task credit at ${x}, ${y}`);
+  }
 });
 
 

@@ -15,9 +15,11 @@ const FLOWERS = ["ent_totems_trail_part_0", "ent_totems_trail_part_1"];
 const FLOWER_FACES = [0, 2];
 const FLOWER_SHAPE = 10;
 const ACTIVE_FLOWER_SEQUENCE = "nature_ent01_trail01_active_idle";
+const INACTIVE_FLOWER_SEQUENCE = "nature_ent01_trail01_inactive_idle";
 const BLOOM_GRAPHIC = "druidicspirit_bloom_spotanim";
 const bonuses = new WeakMap();
 const visibleFlowers = new Map();
+const openedFlowers = new WeakMap();
 
 function varbit(name) {
   return Shared.core().CacheDefinitions.getVarbitId(name);
@@ -119,11 +121,24 @@ function stepAt(player, location) {
 
   const { Animation, CacheDefinitions, Graphic } = Shared.core();
   const sender = player.getPacketSender();
+  const opened = openedFlowers.get(player);
+  if (opened && opened.pair !== flower.pair) {
+    const previous = opened.pair.parts[opened.part];
+    // Only reset the same live flower. A new trail may have occupied this tile since it opened.
+    if (visibleFlowers.get(tileKey(previous.getLocation())) === opened) {
+      const inactive = CacheDefinitions.getSeqId(INACTIVE_FLOWER_SEQUENCE);
+      if (inactive != null) sender.sendObjectAnimation(previous, new Animation(inactive));
+    }
+  }
   const sequence = CacheDefinitions.getSeqId(ACTIVE_FLOWER_SEQUENCE);
   if (sequence != null) sender.sendObjectAnimation(flower.pair.parts[flower.part], new Animation(sequence));
 
-  // Rev 237 recording 1100 sends the active sequence on each step and the bloom on completion.
-  if (progress !== COMPLETE_PAIR) return;
+  // Recording 237/1100 shows the visual reset when changing pairs and the bloom on completion.
+  if (progress !== COMPLETE_PAIR) {
+    openedFlowers.set(player, flower);
+    return;
+  }
+  openedFlowers.delete(player);
   const bloom = CacheDefinitions.getSpotanimId(BLOOM_GRAPHIC);
   if (bloom != null) sender.sendGraphic(new Graphic(bloom), location);
 }

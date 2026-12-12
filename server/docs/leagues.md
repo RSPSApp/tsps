@@ -2084,8 +2084,11 @@ A `chop-logs` task checks Woodcutting's actual tree tile. The Tlati task accepts
 chop on the approximate surface peninsula, including normal trees outside the old hardwood
 groves. The bounds use the [Tlati Rainforest](https://oldschool.runescape.wiki/w/Tlati_Rainforest),
 [Tal Teklan](https://oldschool.runescape.wiki/w/Tal_Teklan) and
-[Kastori](https://oldschool.runescape.wiki/w/Kastori) map pins and nearby landmarks. The exact
-retail task boundary is unknown.
+[Kastori](https://oldschool.runescape.wiki/w/Kastori) map pins and nearby landmarks. The northern
+edge excludes [Auburn Valley](https://oldschool.runescape.wiki/w/Auburn_Valley). The southeastern
+edge stops in the channel north of [Aldarin](https://oldschool.runescape.wiki/w/Aldarin). Tests
+chop a tree on each side of the southern cut and check which one counts. The exact retail task
+boundary is unknown.
 
 The Civitas pottery task credits a successfully fired piece at either oven in the east workshop
 (1764, 3094) or (1767, 3094). Both placements use rev 242 object 11601. The event identifies the

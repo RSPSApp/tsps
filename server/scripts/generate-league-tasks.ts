@@ -849,10 +849,11 @@ const PLACE_DEFS: PlaceDef[] = [
   { key: "shilo-village-gem-rocks", names: ["Shilo Village gem rocks"], page: "Gem_rocks", locLines: { pages: ["Gem_rocks"], location: "Shilo Village mine", pad: 3 } },
   { key: "stonecutter-outpost-rocks", names: ["Stonecutter Outpost rocks"], page: "Coal_rocks", locLines: { pages: ["Coal_rocks", "Mithril_rocks"], location: "Stonecutter Outpost", pad: 3 } },
   // Approximate the peninsula around the Wiki's rainforest, Tal Teklan and Kastori pins.
-  // Taper the southern and northern ends away from Aldarin and Tempestus, and stop west of Ralos' Rise.
+  // Keep the cut across the channel north of Aldarin, east of the mainland's lowest trees.
   { key: "tlati-rainforest-trees", names: ["Tlati Rainforest trees"], page: "Tlati_Rainforest",
     server: { rects: [[1216, 3000, 1399, 3167], [1248, 2960, 1383, 2999], [1248, 3168, 1383, 3199]],
-      from: "approximate surface peninsula around the Wiki map pins for Tlati Rainforest, Tal Teklan and Kastori" } },
+      except: [[1308, 2960, 1399, 3007], [1344, 3180, 1383, 3199], [1375, 3168, 1383, 3179]],
+      from: "approximate surface peninsula around the Wiki map pins for Tlati Rainforest, Tal Teklan and Kastori, trimmed at the Aldarin channel and Auburn Valley" } },
   { key: "shayzien-yew-trees", names: ["Shayzien yew trees"], page: "Yew_tree", locLines: { pages: ["Yew_tree"], location: "Shayzien", pad: 3 } },
   { key: "forsaken-tower-magic-trees", names: ["Forsaken Tower magic trees"], page: "Magic_tree", locLines: { pages: ["Magic_tree"], location: "The Forsaken Tower (location)", pad: 3 } },
   { key: "rellekka-sand-pit", names: ["Rellekka sand pit"], page: "Sand_pit", locLines: { pages: ["Sand_pit"], location: "Rellekka", pad: 3 } },

@@ -36,12 +36,14 @@ function requirementColor(requirement: RequirementState, settings: QuestHelperSe
 
 function Requirements({ items, settings, none = "None" }: { items?: readonly RequirementState[]; settings: QuestHelperSettings; none?: string }): JSX.Element {
     if (!items?.length) return <p className="rl-qh-none">{none}</p>;
+    // QuestRequirementsPanel.update: the label's colour is the only visible met/not-met sign; a
+    // screen reader still hears it.
     return <ul className="rl-qh-reqs">{items.map((requirement, index) => {
         // QuestRequirementsPanel's "Go to wiki..": an item link lands on its Item sources. Only the
         // wiki is ever linked, so a payload cannot turn a requirement into a link elsewhere.
         const href = wikiHref(requirement.wikiUrl);
         return <li key={index} style={{ color: requirementColor(requirement, settings) }} title={requirement.tooltip}>
-            <span aria-label={requirement.met ? "Met" : "Not met"} className="rl-qh-check">{requirement.met ? "✓" : "○"}</span>
+            <span className="rl-qh-sr">{requirement.met ? "Met: " : "Not met: "}</span>
             {href
                 ? <a className="rl-qh-req-link" href={href} target="_blank" rel="noopener noreferrer" title={requirement.tooltip ?? "Open this item's sources on the wiki."}>{clean(requirement.name)}</a>
                 : clean(requirement.name)}
@@ -64,27 +66,39 @@ function Collapsible({ title, children, open: initial = true, active = false, ex
     </section>;
 }
 
-/** QuestOverviewPanel's requirement, notes, rewards and wiki sections. */
+/** QuestRequirementsPanel.createHeader / createGenericGroup: a white "Title:" over a list box. */
+function Group({ title, generic = false, children }: { title: string; generic?: boolean; children: React.ReactNode }): JSX.Element {
+    return <section className={generic ? "rl-qh-group rl-qh-group-generic" : "rl-qh-group"} aria-label={title.replace(/:$/, "")}>
+        <h4 className="rl-qh-group-header">{title}</h4>
+        <div className="rl-qh-group-list">{children}</div>
+    </section>;
+}
+
+/** QuestOverviewPanel's intro panel: always shown above the steps, never collapsed. A requirement
+ *  group with nothing to show is hidden (QuestRequirementsPanel.update); the rest say "None". */
 function Overview({ overview, settings }: { overview: HelperOverview; settings: QuestHelperSettings }): JSX.Element {
     const rewards = overview.rewards ?? [];
-    const group = (type: string) => rewards.filter(r => r.type === type).map(r => clean(r.text));
     // Same rule as a requirement link: only the wiki is ever linked.
     const wiki = wikiHref(overview.wikiUrl);
-    return <Collapsible title="Quest overview" open={false}>
-        <h4>Requirements</h4><Requirements items={overview.generalRequirements} settings={settings}/>
-        <h4>Recommended</h4><Requirements items={overview.generalRecommended} settings={settings}/>
-        <h4>Items required</h4><Requirements items={overview.itemRequirements} settings={settings}/>
-        <h4>Items recommended</h4><Requirements items={overview.itemRecommended} settings={settings}/>
-        <h4>Combat requirements</h4>
-        {overview.combatRequirements?.length ? <p>{overview.combatRequirements.map(clean).join(", ")}</p> : <p className="rl-qh-none">None</p>}
-        {!!overview.notes?.length && <><h4>Notes</h4>{overview.notes.map((note, i) => <p key={i} className="rl-qh-note">{clean(note)}</p>)}</>}
-        <h4>Rewards</h4>
-        {settings.hideQuestRewards ? <p className="rl-qh-none">Hidden by the "Hide quest rewards" config</p> : !rewards.length ? <p className="rl-qh-none">None</p> : <>
-            {[["QUEST_POINT", "Quest points"], ["EXPERIENCE", "Experience"], ["ITEM", "Items"], ["UNLOCK", "Unlocks"]].map(([type, title]) => group(type).length ?
-                <div key={type}><b>{title}</b><ul className="rl-qh-plain">{group(type).map((text, i) => <li key={i}>{text}</li>)}</ul></div> : null)}
-        </>}
-        {wiki && <><h4>External resources</h4><a className="rl-qh-link" href={wiki} target="_blank" rel="noopener noreferrer" title="Open the official wiki in your browser.">Open RuneScape Wiki</a></>}
-    </Collapsible>;
+    const requirements = (title: string, items?: readonly RequirementState[]) => items?.length
+        ? <Group title={title}><Requirements items={items} settings={settings}/></Group> : null;
+    return <div className="rl-qh-intro">
+        {requirements("General requirements:", overview.generalRequirements)}
+        {requirements("Recommended:", overview.generalRecommended)}
+        {requirements("Item requirements:", overview.itemRequirements)}
+        {requirements("Recommended items:", overview.itemRecommended)}
+        <Group title="Enemies to defeat:" generic>
+            <p className="rl-qh-none rl-qh-text">{overview.combatRequirements?.length ? overview.combatRequirements.map(clean).join("\n") : "None"}</p>
+        </Group>
+        {!!overview.notes?.length && <Group title="Notes:" generic><p className="rl-qh-note rl-qh-text">{overview.notes.map(clean).join("\n\n")}</p></Group>}
+        {/* QuestRewardsPanel.setRewards: one reward a line, a blank line between reward types. */}
+        <Group title="Rewards:">
+            {settings.hideQuestRewards ? <p className="rl-qh-none">Hidden by the "Hide quest rewards" config</p>
+                : !rewards.length ? <p className="rl-qh-none">None</p>
+                : <p className="rl-qh-text">{rewards.map((reward, i) => (i === 0 ? "" : reward.type === rewards[i - 1].type ? "\n" : "\n\n") + clean(reward.text)).join("")}</p>}
+        </Group>
+        {wiki && <Group title="External Resources:" generic><a className="rl-qh-wiki" href={wiki} target="_blank" rel="noopener noreferrer" title="Open the official wiki in your browser.">Open RuneScape Wiki</a></Group>}
+    </div>;
 }
 
 /** QuestStepPanel: a section's header (orange while current), lock box, requirements and steps. */

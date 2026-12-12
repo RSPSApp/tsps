@@ -20,7 +20,7 @@ const { ROUTES, stepFloor, stepTiles } = require(DIR + "data/CastleWarsRoutes.Bo
 const inside = (tile, [x0, y0, x1, y1], z) =>
   tile.x >= x0 && tile.x <= x1 && tile.y >= y0 && tile.y <= y1 && (z == null || (tile.z ?? 0) === z);
 
-require("../plugins/bots/plans/Plans.Bots").configureDeployment(); // the shipped plans and triggers
+require("../plugins/bots/Startup.Bots").configureDeployment(); // the shipped plans and triggers
 require("../plugins/bots/Control.Bots"); // the host sdk.plan asks
 const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
 const Triggers = require("../plugins/player-sdk/plan/Triggers.PlayerSdk");

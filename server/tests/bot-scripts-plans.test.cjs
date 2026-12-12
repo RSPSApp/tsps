@@ -627,7 +627,7 @@ test("a plan deployed again is a copy of its own: market_1, market_2; stopping a
 });
 
 test("the .env runs plans by id with their default variables: BOT_PLANS_RUN, id:now, twice for two copies", () => {
-  const Bots = require("../plugins/bots/plans/Plans.Bots");
+  const Bots = require("../plugins/bots/Startup.Bots");
   const ids = (run) => run.map((entry) => entry.now ? `${entry.id}:now` : entry.id);
   assert.deepEqual(ids(Bots.startupPlans({}).run), Bots.DEFAULT_RUN, "the five minigame plans unless set");
   assert.deepEqual(ids(Bots.startupPlans({ BOT_PLANS_RUN: "castle-wars, Soul-Wars, living-personas:now, castle-wars" }).run), ["castle-wars", "soul-wars", "living-personas:now", "castle-wars"]);

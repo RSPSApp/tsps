@@ -71,6 +71,15 @@ none and always logs new bots in (enforced in `sdk.plan`: `players` on a plan of
 have categories** (`category`: skilling, combat, quests, minigames, world, tools): a script file declares none, and the
 lists in `::bots` and the panel group plans by it. A new script ships its `<script>_solo` plan, with its category, in
 `plans/data/solo/` (one plan per file; tests check the shape and that no script declares a `group`).
+**The boundary (hard rule; full version and the "make me a skilling bot" recipe in
+[bot-scripts.md](server/docs/agents/bot-scripts.md#where-does-it-go-the-boundary-read-this-before-you-write-anything))**: a
+*script* (JS, `plugins/bots/bot-scripts`) is what one player does, reactively; a *plan* is **JSON only**, one file per plan in
+`plugins/bots/plans/data` (who plays what, how many, where, with what setup, when: rows, variables, a `trigger` that uses the built-in
+`fill-areas` with its `args`); *`sdk.plan`* is the machinery that runs plans; `sdk.*`/`actions.*`/`sdk.server` is what a script may call.
+No `.js` beside a plan, no plan logic in a script, no bot-playing logic in a trigger. Most new bots are data or parameters of an
+existing script, not new code. **Extend the SDK only when nothing existing can be composed to do it, once, in the one right part, by
+extending an existing call before adding a near copy, and always backward compatible** (every existing script, plan and saved plan keeps
+working), with a test and a regenerated `API.md`.
 **Where a call belongs**: `sdk.*` is what a client sees and clicks, `sdk.server` is server facts and
 actions on the script's own player, `sdk.plan` is everything about who plays what, where and when
 (bot orchestration included); never plan logic in `sdk.server`, and scripts stay reactive

@@ -10,6 +10,7 @@
 //     id, name, description,
 //     question,                        what an "ask first" plan asks the waiting player
 //     every: 1,                        run every N game ticks
+//     check(args) { ... },             throws unless a plan's `args` for it are good (optional)
 //     run(t) { ... },                  decide: t.deploy({ row, params, at }), t.remove(name)
 //   })
 //
@@ -35,11 +36,11 @@ const registry = new Map();
 const records = new Map();
 let ticks = 0;
 
-function defineTrigger({ id, name, description = "", question = QUESTION, every = 1, run }) {
+function defineTrigger({ id, name, description = "", question = QUESTION, every = 1, check = null, args = null, run }) {
   if (!/^[a-z][a-z0-9-]{0,47}$/.test(String(id ?? ""))) throw new Error(`Trigger ids are lowercase letters, digits and -: '${id}'`);
   if (typeof run !== "function") throw new Error(`Trigger ${id} needs run(t)`);
   const ticksEvery = Math.max(1, Math.floor(Number(every) || 1));
-  return Object.freeze({ id, name: String(name ?? id), description: String(description), question: String(question), every: ticksEvery, run });
+  return Object.freeze({ id, name: String(name ?? id), description: String(description), question: String(question), every: ticksEvery, check: typeof check === "function" ? check : null, args: args ? JSON.parse(JSON.stringify(args)) : null, run });
 }
 
 function registerTrigger(trigger) {
@@ -97,6 +98,8 @@ function context({ S, deps, run, trigger, record }) {
     });
   const t = {
     tick: ticks,
+    /** The plan's own arguments for its trigger (its JSON `args`). */
+    args: arming.args ?? trigger.args ?? {},
     plan: planId,
     instance: runName,
     rows: rows.map((row, index) => ({ index, script: row.script, count: row.count, params: { ...(row.params ?? {}) }, location: row.location ?? null })),

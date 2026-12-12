@@ -16,7 +16,7 @@ const Host = require("./Host.Bots");
 const Control = require("./Control.Bots");
 const DeathLoot = require("./DeathLoot.Bots");
 const Spawn = require("./Spawn.Bots");
-const Plans = require("./plans/Plans.Bots");
+const Plans = require("./Startup.Bots");
 
 const POPULATION_CONFIG = "Bots:population";
 

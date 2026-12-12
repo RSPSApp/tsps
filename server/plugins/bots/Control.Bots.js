@@ -48,7 +48,7 @@
 const Host = require("./Host.Bots");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
 const { applySetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
-const Plan = require("./plans/Plans.Bots").configureDeployment();
+const Plan = require("./Startup.Bots").configureDeployment();
 const { registerBotsWindow } = require("./interface/BotsWindow.Bots");
 const { listRoutines } = require("./bot-scripts/skilling/Routine.BotScripts");
 

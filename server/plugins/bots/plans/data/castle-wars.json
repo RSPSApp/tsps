@@ -13,7 +13,80 @@
   },
   "trigger": {
     "id": "castle-wars-waiting",
-    "ask": true
+    "name": "A player waits for Castle Wars",
+    "description": "Each row is a team and a role (its team and role params): while a real player waits in either waiting room, bots log in at the lobby (up to 5 a tick for each team) until that team's waiting room holds its rows' counts together, the row least filled for its count first (a small game still gets its doorman); with no real player waiting or playing, its bots not in a game leave. A row of 0 is left out.",
+    "uses": "fill-areas",
+    "ask": true,
+    "question": "Fill Castle Wars with bots?",
+    "args": {
+      "scope": "plan",
+      "areas": [
+        {
+          "match": {
+            "team": "saradomin"
+          },
+          "box": [
+            2368,
+            9481,
+            2392,
+            9497
+          ],
+          "plane": 0,
+          "perTick": 5,
+          "playing": [
+            {
+              "box": [
+                2368,
+                3072,
+                2431,
+                3135
+              ]
+            },
+            {
+              "box": [
+                2368,
+                9472,
+                2431,
+                9535
+              ],
+              "plane": 0
+            }
+          ]
+        },
+        {
+          "match": {
+            "team": "zamorak"
+          },
+          "box": [
+            2408,
+            9512,
+            2432,
+            9535
+          ],
+          "plane": 0,
+          "perTick": 5,
+          "playing": [
+            {
+              "box": [
+                2368,
+                3072,
+                2431,
+                3135
+              ]
+            },
+            {
+              "box": [
+                2368,
+                9472,
+                2431,
+                9535
+              ],
+              "plane": 0
+            }
+          ]
+        }
+      ]
+    }
   },
   "variables": {
     "doormen": {

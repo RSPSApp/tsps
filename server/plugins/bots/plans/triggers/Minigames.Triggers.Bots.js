@@ -25,102 +25,6 @@ function upTo(row, t, key, gameMin, floor) {
   return Math.min(row.count, Math.max(floor, Math.min(gameMin, configured)));
 }
 
-/** Bots a Castle Wars team's room takes in one tick: a few at once, not forty logins in a single tick. */
-const PER_TICK = 5;
-
-const castleWars = defineTrigger({
-  id: "castle-wars-waiting",
-  name: "A player waits for Castle Wars",
-  description: "Each row is a team and a role (its team and role params): while a real player waits in either waiting room, bots log in at the lobby (up to 5 a tick for each team) until that team's waiting room holds its rows' counts together, the row least filled for its count first (a small game still gets its doorman); with no real player waiting or playing, its bots not in a game leave. A row of 0 is left out.",
-  question: "Fill Castle Wars with bots?",
-  run(t) {
-    const teams = Object.values(CW.TEAMS);
-    const waiting = teams.flatMap((team) => t.playersIn(team.waiting, 0));
-    const playing = t.playersIn(CW.ARENA);
-    const bots = t.bots();
-    const idle = bots.filter((bot) => !bot.at || !CW.inGame(bot.at));
-    if (![...waiting, ...playing].some((player) => !player.bot)) return removeIdle(t, idle);
-    // One question for both teams: a player who waits in either room is asked once.
-    if (!t.wants(waiting)) return;
-    for (const [name, team] of Object.entries(CW.TEAMS)) {
-      const rows = t.rows.filter((row) => row.params.team === name && row.count > 0);
-      const mine = (row) => idle.filter((bot) => bot.row === row.index);
-      const here = t.playersIn(team.waiting, 0).length;
-      const coming = rows.flatMap(mine).filter((bot) => !(bot.at && t.inBox(bot.at, team.waiting, 0))).length;
-      const filled = new Map(rows.map((row) => [row, mine(row).length]));
-      const missing = Math.min(PER_TICK, rows.reduce((sum, row) => sum + row.count, 0) - here - coming);
-      for (let added = 0; added < missing; added++) {
-        const row = rows.reduce((best, row) => (filled.get(row) / row.count < filled.get(best) / best.count ? row : best));
-        if (!t.deploy({ row: row.index })) break;
-        filled.set(row, filled.get(row) + 1);
-      }
-    }
-  },
-});
-
-const soulWars = defineTrigger({
-  id: "soul-wars-waiting",
-  name: "A player waits for Soul Wars",
-  description: "While a real player waits in the Soul Wars waiting area, bots log in at the lobby until a game can start (the row's count at most); with no real player waiting, its bots not in a game leave.",
-  question: "Fill Soul Wars with bots?",
-  run(t) {
-    const row = t.rows[0];
-    if (!row) return;
-    const waiting = t.playersIn(SW.WAITING, 0);
-    const mine = t.bots().filter((bot) => !bot.instanced);
-    if (!waiting.some((player) => !player.bot)) return removeIdle(t, mine);
-    if (!t.wants(waiting)) return;
-    const coming = mine.filter((bot) => !bot.at || !t.inBox(bot.at, SW.WAITING, 0)).length;
-    if (waiting.length + coming < upTo(row, t, "SoulWars:minPlayers", SW.MIN_PLAYERS, SW.MIN_PLAYERS_FLOOR)) t.deploy({ row: 0 });
-  },
-});
-
-const pestControl = defineTrigger({
-  id: "pest-control-landers",
-  name: "A player waits on a Pest Control lander",
-  description: "Each row is a lander (its lander param): while a real player is aboard it, bots log in on its deck until it holds the row's count; with no real player aboard, its bots not in a game leave. A row of 0 leaves its lander alone.",
-  question: "Fill the lander with bots?",
-  run(t) {
-    const bots = t.bots();
-    for (const row of t.rows) {
-      const lander = PC.LANDERS[row.params.lander];
-      if (!lander) continue;
-      const aboard = t.playersIn(lander.lander, 0);
-      const mine = bots.filter((bot) => (bot.row ?? -1) === row.index && !bot.instanced);
-      if (!aboard.some((player) => !player.bot)) {
-        removeIdle(t, mine);
-        continue;
-      }
-      if (!row.count || !t.wants(aboard)) continue;
-      const coming = mine.filter((bot) => !bot.at || !t.inBox(bot.at, lander.lander, 0)).length;
-      if (aboard.length + coming < row.count) t.deploy({ row: row.index, at: lander.deck });
-    }
-  },
-});
-
-const lastManStanding = defineTrigger({
-  id: "lms-waiting",
-  name: "A player waits for Last Man Standing",
-  description: "Each row is a mode (its mode param): while a real player waits in that mode's area, bots log in at Lisa until the mode can start (the row's count at most); with no real player waiting, its bots not in a game leave. High Stakes is never filled (its entry fee is the players' own).",
-  question: "Fill Last Man Standing with bots?",
-  run(t) {
-    const bots = t.bots();
-    for (const row of t.rows) {
-      const mode = LMS.MODES[row.params.mode];
-      if (!mode || row.params.mode === "highstakes") continue;
-      const waiting = t.playersIn(mode.waiting, mode.plane);
-      const mine = bots.filter((bot) => (bot.row ?? -1) === row.index && !bot.instanced);
-      if (!waiting.some((player) => !player.bot)) {
-        removeIdle(t, mine);
-        continue;
-      }
-      if (!row.count || !t.wants(waiting)) continue;
-      const coming = mine.filter((bot) => !bot.at || !t.inBox(bot.at, mode.waiting, mode.plane)).length;
-      if (waiting.length + coming < upTo(row, t, "LastManStanding:minPlayers", mode.min, LMS.MIN_PLAYERS_FLOOR)) t.deploy({ row: row.index });
-    }
-  },
-});
-
 const bountyHunter = defineTrigger({
   id: "bounty-hunter-crater",
   name: "A player is in the Bounty Hunter crater",
@@ -137,6 +41,6 @@ const bountyHunter = defineTrigger({
   },
 });
 
-const triggers = [castleWars, soulWars, pestControl, lastManStanding, bountyHunter];
+const triggers = [bountyHunter];
 
-module.exports = { triggers, castleWars, soulWars, pestControl, lastManStanding, bountyHunter };
+module.exports = { triggers, bountyHunter };

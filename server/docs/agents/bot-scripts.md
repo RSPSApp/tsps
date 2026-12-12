@@ -19,6 +19,80 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 | **Solo plan** | A plan of exactly one bot, named `<script>_solo` (`woodcutting_solo`, "Woodcutting solo"); every script has one. It alone has the `Run on` argument (a new bot, you, or one player). Never call it "a script" | `plans.json`, or made from the script when a plan is missing |
 | **Bot** | A player nobody is logged in as, running a bot script | |
 
+## Where does it go? The boundary (read this before you write anything)
+
+Four things, each with one home. Almost every mistake is code in the wrong one.
+
+| Thing | Is | Written as | Lives in |
+| --- | --- | --- | --- |
+| **Script** | What *one player* does, reactively: read the screen, do the next thing a player would | JavaScript, `defineBotScript` | `plugins/bots/bot-scripts/` |
+| **Plan** | Who plays what, how many, where, when: rows, variables, a trigger, a category | **JSON only, one file per plan** | `plugins/bots/plans/data/` |
+| **`sdk.plan`** | The machinery that runs plans: runs, triggers, logging bots in and out, asking a waiting player | JavaScript, in the SDK | `plugins/player-sdk/plan/` |
+| **`sdk.*` / `actions.*` / `sdk.server.*`** | What a script may call: what a client sees and clicks, whole actions built from that, facts a client cannot know | JavaScript, in the SDK | `plugins/player-sdk/` |
+
+**Decide with these questions, in order:**
+
+1. *Does it say what one player does?* A script. If it needs to know about other bots (a team, a queue, a count, starting a second script) it is not script logic: it is a plan row, a plan variable or a trigger.
+2. *Does it say how many bots, which script, where, with what setup, or when they come?* A **plan, as JSON**. Never code, never in a script, never in a content plugin.
+3. *Is it "when do bots log in" (a real player waits in a room, stands in an area)?* The plan's `trigger`, built from `fill-areas` with arguments in the plan's own JSON (below). No new JS.
+4. *Does a script need something no existing call gives?* First try composing existing calls. Only then extend the SDK (rules below).
+
+**A plan is JSON only.** No `.js` file sits next to a plan; if you think it needs one, you are putting a
+script's or the SDK's job in the plan. A plan file (`plans/data/<id>.json`, solo plans in `solo/`, a script's
+starting account in `default/`):
+
+```json
+{
+  "id": "woodcutting_solo", "name": "Woodcutting solo", "category": "skilling",
+  "requires": { "scripts": ["gather"] },
+  "rows": [ { "script": "gather", "count": 1, "params": { "target": "Oak", "option": "Chop down" } } ]
+}
+```
+
+A multi-bot plan that waits for a player adds `variables` (`"$name"` in a count or a param) and a `trigger`:
+
+```json
+"trigger": { "id": "soul-wars-waiting", "name": "A player waits for Soul Wars", "uses": "fill-areas", "ask": false,
+  "question": "Fill Soul Wars with bots?",
+  "args": { "areas": [ { "box": [2190, 2838, 2199, 2846], "plane": 0,
+                         "minimum": { "config": "SoulWars:minPlayers", "game": 20, "floor": 2 } } ] } }
+```
+
+`fill-areas` (`player-sdk/plan/FillAreas.PlayerSdk.js`) is the one trigger that fills a place: while a real
+player stands in an area, bots log in until it holds the rows' count; with nobody there, the bots not in a
+game leave. Its arguments are `areas` (`box`, `plane`, `match` of row params, `at`, `perTick`, `playing`,
+`minimum`) and `scope`. A new minigame plan is therefore a JSON file plus the script that plays it. What a
+bot plays (its role, band or style) is the **script's** choice when it starts: a trigger never hands out
+how to play. `requires` lists the plan's scripts, triggers and generators, and a test keeps it true, so a
+plan is one self-describing file.
+
+**What a plan must never contain, and a script must never contain:**
+
+| Never in a script | Never in a plan (JSON) |
+| --- | --- |
+| logging bots in or out, `sdk.plan`, counts of other bots, "when to come", a trigger | JavaScript, a loop, a condition, how a bot plays |
+| reading or writing a JSON file of its own state (state is the saved player) | bot state (levels, position): a setup says what a *new* account starts with |
+| a `group` or a category (a plan has the category) | anything the script should decide itself |
+
+**"Please make me a skilling bot", step by step** (no architecture knowledge needed):
+
+1. `list_scripts` and `rg` the skilling data (`bot-scripts/skilling/data/skilling-routines.json`, the `gather`, `make` and `skilling` scripts). Most skills are **a new routine or parameters of an existing script, not a new script.** Add data to the existing one first.
+2. Only if nothing fits, write a new script (the checklist below), SDK calls only.
+3. Add its plan `plans/data/solo/<script>_solo.json` with a `category` (skilling) and `requires`. A starting account (levels, items) is `plans/data/default/default-<script>.json`.
+4. Try it over the agent MCP (`execute_code`, then `run_script`, then `bot_plan deploy`; several bots when the real use has several), then restart once so it is registered.
+5. Never touch a content plugin, `Sdk.*`, `plans/triggers/` or `plugins/player-sdk/plan/` for this.
+
+**Extending the SDK is the exception, never the way.** Add or change an SDK call only when *all* of these hold:
+(1) you searched `plugins/player-sdk/API.md` and `rg` and nothing does it; (2) you tried composing existing
+`sdk.*`/`actions.*` calls and cannot; (3) it belongs to exactly one part (table in *When to extend the SDK*);
+(4) you extend an existing call with an option before you add a second one that does nearly the same; (5) it is **backward compatible**: every existing script, plan file and saved plan keeps working unchanged (a new option has a default that means
+the old behaviour; you never rename, remove or change the meaning of a call, a plan field or a trigger argument; a real break needs the user's say-so and a
+migration of every shipped plan and script in the same change); (6)
+you add a unit test, regenerate `API.md` (`node scripts/player-sdk-api.cjs`), run the bot, plan and minigame tests (they load every shipped plan and script, so a break shows) and say in the PR why composing
+failed. A new trigger *machine* (code in `plans/triggers/`) is the same kind of exception: first see whether
+`fill-areas` can take one more argument that other plans would use too, and only then write a code trigger.
+Never add a call "for this one script", and never copy a call with a different name.
+
 ## Creating a new bot: the checklist
 
 1. **Try it** as `execute_code` over the agent MCP (below), no file, no restart.
@@ -351,12 +425,12 @@ ones too, on its Running tab, with Stop and Stop all.
                                                             through the player SDK, like a client
 ```
 
-- **The trigger** (`sdk.plan.defineTrigger`, `player-sdk/plan/Triggers.PlayerSdk.js`; the minigames' in
-  `bots/plans/triggers/Minigames.Triggers.Bots.js`) is part of a plan: `run(t)` reads
-  who stands where (`t.realPlayersIn`, `t.playersIn`, `t.bots()`) and fills the plan's rows
-  (`t.rows`, each row's `count` is how many players it fills that place to) with `t.deploy({ row,
-  params, at })` and `t.remove(name)`. It may only read the world and ask the host; it never drives a
-  player.
+- **The trigger** is part of a plan and is mostly JSON: a plan's `trigger` says `"uses": "fill-areas"` with its
+  `args` (the areas to fill), and `sdk.plan` does the reading and the logging in (`player-sdk/plan/FillAreas.PlayerSdk.js`).
+  A trigger written as code (`sdk.plan.defineTrigger`, `player-sdk/plan/Triggers.PlayerSdk.js`; today only Bounty Hunter's in
+  `bots/plans/triggers/Minigames.Triggers.Bots.js`) reads who stands where (`t.realPlayersIn`, `t.playersIn`, `t.bots()`) and fills
+  the plan's rows with `t.deploy({ row, params, at })` and `t.remove(name)`. It may only read the world and ask the host; it never
+  drives a player.
 - **The plan** names it: `trigger: { id, ask?, question? }`. `ask: true` means the waiting player is
   asked first, with the game's own chatbox options ("Fill Castle Wars with bots? Yes / No": one short line, 40 characters at most), once per
   wait and never over another dialogue or interface (`t.wants(players)`, `sdk.plan.ask`).
@@ -372,9 +446,10 @@ ones too, on its Running tab, with Stop and Stop all.
 - **The defaults**: `castle-wars` (a row for each team and role, 30 a team, so the plan covers the
   whole game), `soul-wars`, `pest-control` (a row for each lander), `last-man-standing` (a row for
   each mode) and `bounty-hunter`; the `.env` runs all five (each waiting for its trigger) unless it says otherwise. Each also runs now (`trigger: now`) with its counts, from the same window.
-- **A new trigger**: add a `defineTrigger` in `plugins/bots/plans/triggers/` and list it in
-  `plans/Plans.Bots.js`; name it in a plan. The shipped plans are the files in `plans/data/`;
-  runtime edits are saved in `data/saves/bot-plans.json`. Never in a script, never in a content plugin.
+- **A new trigger**: write it in the plan's JSON (`"uses": "fill-areas"` and `args`). Only when `fill-areas` cannot say it, and
+  one more argument would not serve other plans, a code trigger in `plugins/bots/plans/triggers/` listed in `Startup.Bots.js`.
+  The shipped plans are the files in `plans/data/`; runtime edits are saved in `data/saves/bot-plans.json`. Never in a script,
+  never in a content plugin.
 
 ## Before you push
 

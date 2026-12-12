@@ -13,7 +13,29 @@
   },
   "trigger": {
     "id": "soul-wars-waiting",
-    "ask": true
+    "name": "A player waits for Soul Wars",
+    "description": "While a real player waits in the Soul Wars waiting area, bots log in at the lobby until a game can start (the row's count at most); with no real player waiting, its bots not in a game leave.",
+    "uses": "fill-areas",
+    "ask": false,
+    "question": "Fill Soul Wars with bots?",
+    "args": {
+      "areas": [
+        {
+          "box": [
+            2190,
+            2838,
+            2199,
+            2846
+          ],
+          "plane": 0,
+          "minimum": {
+            "config": "SoulWars:minPlayers",
+            "game": 20,
+            "floor": 2
+          }
+        }
+      ]
+    }
   },
   "variables": {
     "bots": {

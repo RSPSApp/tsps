@@ -22,6 +22,7 @@
 
 const Plans = require("./Plans.PlayerSdk");
 const Triggers = require("./Triggers.PlayerSdk");
+const FillAreas = require("./FillAreas.PlayerSdk"); // the built-in fill-areas trigger
 const Prompt = require("./Prompt.PlayerSdk");
 
 const fail = (message) => {
@@ -45,13 +46,17 @@ const hostApi = () => host?.api ?? null;
 
 /** The shipped plans' file and the triggers there are (plugins/bots/plans). */
 function configure({ shipped, triggers = [] } = {}) {
-  if (shipped) Plans.useShipped(shipped);
+  if (shipped) {
+    Plans.useShipped(shipped);
+    // A shipped plan may define its own trigger in its JSON (`uses` a built-in one, with `args`).
+    for (const plan of Plans.DEFAULTS) if (plan.trigger?.uses === FillAreas.fillAreas.id) FillAreas.derive(plan.trigger);
+  }
   for (const trigger of triggers) Triggers.registerTrigger(trigger);
 }
 
 /** The scripts and triggers there are, for checking a plan before it is saved. */
 function known() {
-  return { scripts: new Set(need().scripts().keys()), triggers: new Set(Triggers.list().map((trigger) => trigger.id)) };
+  return { scripts: new Set(need().scripts().keys()), triggers: new Set(Triggers.list().map((trigger) => trigger.id)), checkArgs: (id, args) => Triggers.triggerById(id)?.check?.(args) };
 }
 
 const coerce = (id, variables) => Plans.coerceVariables(Plans.get(id), variables ?? {});

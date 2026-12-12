@@ -13,7 +13,49 @@
   },
   "trigger": {
     "id": "lms-waiting",
-    "ask": false
+    "name": "A player waits for Last Man Standing",
+    "description": "Each row is a mode (its mode param): while a real player waits in that mode's area, bots log in at Lisa until the mode can start (the row's count at most); with no real player waiting, its bots not in a game leave. High Stakes is never filled (its entry fee is the players' own).",
+    "uses": "fill-areas",
+    "ask": false,
+    "question": "Fill Last Man Standing with bots?",
+    "args": {
+      "areas": [
+        {
+          "match": {
+            "mode": "casual"
+          },
+          "box": [
+            3139,
+            3639,
+            3144,
+            3644
+          ],
+          "plane": 1,
+          "minimum": {
+            "config": "LastManStanding:minPlayers",
+            "game": 4,
+            "floor": 1
+          }
+        },
+        {
+          "match": {
+            "mode": "competitive"
+          },
+          "box": [
+            3138,
+            3639,
+            3145,
+            3645
+          ],
+          "plane": 0,
+          "minimum": {
+            "config": "LastManStanding:minPlayers",
+            "game": 24,
+            "floor": 1
+          }
+        }
+      ]
+    }
   },
   "variables": {
     "casual": {

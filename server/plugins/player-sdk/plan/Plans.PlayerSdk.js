@@ -211,7 +211,17 @@ function normalizeTrigger(given, id, known = {}) {
   if (!trigger) fail(`Plan ${id}: the trigger needs an id`);
   if (known.triggers && !known.triggers.has(trigger)) fail(`Plan ${id}: no trigger '${trigger}'`);
   const question = String(spec.question ?? "").trim().slice(0, 120);
-  return { id: trigger, ask: spec.ask === true, ...(question ? { question } : {}) };
+  let args;
+  if (spec.args !== undefined) {
+    if (!spec.args || typeof spec.args !== "object" || Array.isArray(spec.args)) fail(`Plan ${id}: the trigger's args are an object`);
+    try {
+      known.checkArgs?.(trigger, spec.args);
+    } catch (error) {
+      fail(`Plan ${id}: ${error.message}`);
+    }
+    args = JSON.parse(JSON.stringify(spec.args));
+  }
+  return { id: trigger, ask: spec.ask === true, ...(question ? { question } : {}), ...(args ? { args } : {}) };
 }
 
 /** A plan checked and tidied: the scripts it names must exist (`known`). */

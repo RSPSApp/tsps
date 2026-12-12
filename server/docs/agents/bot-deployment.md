@@ -14,8 +14,8 @@ server/plugins/player-sdk/plan/        sdk.plan: the deployment engine
 server/plugins/bots/plans/     what is deployed, as data
   data/<id>.json                       every plan the server ships with, one file each (solo/ and default/ hold those plans);
                                        `requires` lists its scripts, triggers and generators (a test checks it)
-  triggers/                            the triggers a plan can name (Minigames.Triggers.Bots.js)
-  Plans.Bots.js                 hands both to sdk.plan (sdk.plan.configure)
+  triggers/                            the one trigger still written as code (Minigames.Triggers.Bots.js: Bounty Hunter's)
+server/plugins/bots/Startup.Bots.js    hands sdk.plan the folder and that trigger (sdk.plan.configure); the .env's startup plans
 ```
 
 Around it, in `server/plugins/bots/`: `Host.Bots.js` logs bots in and out and runs
@@ -136,7 +136,7 @@ BOT_PLANS_RUN=castle-wars,pest-control,living-world:now
 ```
 
 Plan ids (the template names in `::bots`), comma apart; read once at startup, so restart after editing.
-The id is enough: the plan runs with its default variables (`Plans.Bots.startupPlans`). An id runs once
+The id is enough: the plan runs with its default variables (`Startup.Bots.startupPlans`). An id runs once
 per listing, so an id twice gives two copies (`_1`, `_2`).
 
 - **`id`** runs the plan with its own trigger: it waits for it (Castle Wars asks first). A plan without a
@@ -201,10 +201,12 @@ saved one winning. Editing a shipped plan at runtime saves an edited copy (`sour
 **Change a shipped plan**: edit its file in `bots/plans/data/`. `tests/bot-scripts-plans.test.cjs`
 checks every shipped plan is valid and names real scripts and triggers.
 
-**Add a trigger**: write it with `defineTrigger` (from `player-sdk/plan/Plan.PlayerSdk`) in
-`bots/plans/triggers/` (one file per area of content, like `Minigames.Triggers.Bots.js`),
-list it in `bots/plans/Plans.Bots.js`, and name it in a plan (`trigger: { id, ask? }`).
-A trigger gets only `t`:
+**Add a trigger**: in the plan's JSON, `"trigger": { "id", "name", "uses": "fill-areas", "ask", "question", "args": { "areas": [...] } }`
+(the arguments are in [bot-scripts.md](bot-scripts.md#where-does-it-go-the-boundary-read-this-before-you-write-anything)); `sdk.plan`
+registers it under its `id` when the shipped plans load. A saved plan can use `fill-areas` with its own `args` the same way. Only when
+`fill-areas` cannot say what you need (and one more argument would not serve other plans) write a trigger as code with `defineTrigger`
+(from `player-sdk/plan/Plan.PlayerSdk`) in `bots/plans/triggers/`, list it in `bots/plans/../Startup.Bots.js`, and name it in a plan.
+A code trigger gets only `t`:
 
 | `t.` | |
 | --- | --- |

@@ -95,6 +95,80 @@ class PresentationTest {
   }
 
   @Test
+  void inventoryHighlightsSkipAStepThatHidesItsRequirements() {
+    try (var engine = new BridgeEngine()) {
+      engine.evaluate(BridgeTest.request("hidden", 1, "CooksAssistant"));
+      var s = engine.sessions.get("hidden");
+      var step =
+          new DetailedQuestStep(
+              s.helper, "Get the key.", new ItemRequirement("Knife", 946).highlighted());
+      // DetailedQuestStep.makeWidgetOverlayHint returns first when hideRequirements is set.
+      step.hideRequirements = true;
+      var o = s.export(step);
+      assertEquals(0, o.getAsJsonArray("inventoryHighlights").size());
+      // Its teleports are skipped too; the client reads this to leave them unhighlighted.
+      assertTrue(o.get("hideRequirements").getAsBoolean());
+    }
+  }
+
+  @Test
+  void inventoryHighlightsIncludeTheEnclosingConditionalStepsRequirements() {
+    try (var engine = new BridgeEngine()) {
+      var req = BridgeTest.request("lostTribe", 1, "the_lost_tribe");
+      var snapshot = req.getAsJsonObject("snapshot");
+      snapshot
+          .getAsJsonObject("varbits")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestVarbits.QUEST_THE_LOST_TRIBE.getId(), 3);
+      snapshot
+          .getAsJsonObject("questStates")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestHelperQuest.THE_LOST_TRIBE.getId(),
+              "IN_PROGRESS");
+      var result = engine.evaluate(req);
+      var active = result.getAsJsonObject("activeStep");
+      assertNotNull(active, result.toString());
+      // TheLostTribe stage 3: goMineRubble holds pickaxe.highlighted() itself, and its current
+      // step (goDownToBasement, another ConditionalStep) leads to a step without the pickaxe.
+      // ConditionalStep.makeWidgetOverlayHint highlights its own item requirements as well.
+      var ids = new java.util.HashSet<Integer>();
+      active.getAsJsonArray("inventoryHighlights").forEach(e -> ids.add(e.getAsInt()));
+      assertTrue(ids.contains(1265), "bronze pickaxe highlighted: " + active);
+    }
+  }
+
+  /** Like JugPuzzle: a DetailedOwnerStep with its own, never-set currentStep field. */
+  static class ShadowingOwner extends DetailedOwnerStep {
+    @SuppressWarnings("unused")
+    protected QuestStep currentStep;
+
+    ShadowingOwner(com.questhelper.questhelpers.QuestHelper helper, QuestStep child)
+        throws ReflectiveOperationException {
+      super(helper, "Solve the puzzle.");
+      // What startUpStep does to the field, without starting the child on an event bus.
+      var f = DetailedOwnerStep.class.getDeclaredField("currentStep");
+      f.setAccessible(true);
+      f.set(this, child);
+    }
+  }
+
+  @Test
+  void inventoryHighlightsReachPastAnOwnerStepThatShadowsCurrentStep() throws Exception {
+    try (var engine = new BridgeEngine()) {
+      engine.evaluate(BridgeTest.request("owner", 1, "CooksAssistant"));
+      var s = engine.sessions.get("owner");
+      var child =
+          new DetailedQuestStep(
+              s.helper, "Light the furnace.", new ItemRequirement("Knife", 946).highlighted());
+      var ids =
+          PresentationExport.inventoryHighlights(new ShadowingOwner(s.helper, child), s.snapshot.client);
+      // DetailedOwnerStep.makeWidgetOverlayHint reads DetailedOwnerStep's own currentStep.
+      assertEquals(1, ids.size(), ids.toString());
+      assertEquals(946, ids.get(0).getAsInt());
+    }
+  }
+
+  @Test
   void requirementCarriesItsWikiUrlForTheItemSourcesLink() {
     try (var engine = new BridgeEngine()) {
       engine.evaluate(BridgeTest.request("wiki", 1, "CooksAssistant"));

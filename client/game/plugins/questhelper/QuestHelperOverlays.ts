@@ -295,11 +295,13 @@ export function itemSlots(manager: WidgetManager | undefined, group: number): It
 /** Item ids DetailedQuestStep.makeWidgetOverlayHint highlights in the inventory and in the bank. */
 export function highlightedItems(step: HelperStep, snapshot: ReadonlyClientSnapshot | undefined): { inventory: Set<number>; bank: Set<number> } {
     const inventory = new Set(step.inventoryHighlights ?? []);
-    // renderInventory(teleports, distanceLimit): teleports show only 100+ tiles from the step.
-    const point = step.targets.find((t) => t.x !== undefined && t.y !== undefined);
+    // renderInventory(teleports, distanceLimit): teleports show only 100+ tiles from the step's
+    // defined point (the bridge exports it first; marked tiles are not it), and not at all when
+    // the step hides its requirements.
+    const point = step.targets.find((t) => !t.marked && t.x !== undefined && t.y !== undefined);
     const player = snapshot?.localPlayer;
     const far = !point || !player || point.plane !== player.plane || Math.max(Math.abs(point.x! - player.x), Math.abs(point.y! - player.y)) > 100;
-    if (point && far) for (const r of step.teleports ?? []) for (const id of r.ids ?? []) inventory.add(id);
+    if (point && far && !step.hideRequirements) for (const r of step.teleports ?? []) for (const id of r.ids ?? []) inventory.add(id);
     const bank = new Set<number>();
     for (const r of step.requirements) for (const id of r.ids ?? []) if (id > 0) bank.add(id);
     return { inventory, bank };

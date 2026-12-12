@@ -14,6 +14,8 @@ import com.questhelper.requirements.Requirement;
 import com.questhelper.requirements.item.ItemRequirement;
 import com.questhelper.requirements.quest.QuestRequirement;
 import com.questhelper.rewards.Reward;
+import com.questhelper.steps.ConditionalStep;
+import com.questhelper.steps.DetailedOwnerStep;
 import com.questhelper.steps.DetailedQuestStep;
 import com.questhelper.steps.QuestStep;
 import java.awt.Color;
@@ -248,16 +250,46 @@ final class PresentationExport {
   }
 
   /**
-   * Requirement item ids DetailedQuestStep.isValidRenderRequirementInInventory highlights;
-   * teleports are highlighted too, but only far from the step (the client has their ids).
+   * Item ids QuestHelperWidgetOverlay highlights in the inventory, following
+   * quest.getCurrentStep().makeWidgetOverlayHint down the current steps: a ConditionalStep
+   * highlights its own item requirements after its current step's, a DetailedOwnerStep only
+   * passes on, and the DetailedQuestStep at the end highlights its requirements unless it hides
+   * them. Teleports are highlighted too, but only far from the step (the client has their ids).
    */
-  static JsonArray inventoryHighlights(DetailedQuestStep step, Client client) {
+  static JsonArray inventoryHighlights(QuestStep root, Client client) {
     Set<Integer> ids = new LinkedHashSet<>();
-    for (Requirement r : step.getRequirements())
-      if (r instanceof ItemRequirement item && item.shouldHighlightInInventory(client))
-        ids.addAll(item.getAllIds());
+    Set<QuestStep> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (QuestStep step = root; step != null && seen.add(step); ) {
+      if (step instanceof DetailedQuestStep d) {
+        if (!d.hideRequirements) highlighted(ids, d.getRequirements(), client);
+        break;
+      }
+      if (step instanceof ConditionalStep)
+        highlighted(ids, castList(BridgeEngine.field(step, "requirements")), client);
+      else if (!(step instanceof DetailedOwnerStep)) break;
+      // Some puzzle steps declare a currentStep of their own that stays null; the owner
+      // classes read their own field, so read it from the class that declares it.
+      step = (QuestStep) ownField(step instanceof ConditionalStep ? ConditionalStep.class : DetailedOwnerStep.class, step);
+    }
     ids.removeIf(id -> id == null || id < 0);
     return BridgeEngine.GSON.toJsonTree(ids).getAsJsonArray();
+  }
+
+  private static Object ownField(Class<?> owner, Object o) {
+    try {
+      var f = owner.getDeclaredField("currentStep");
+      f.setAccessible(true);
+      return f.get(o);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** QuestStep.isValidRenderRequirementInInventory for each item requirement. */
+  private static void highlighted(Set<Integer> ids, List<Requirement> requirements, Client client) {
+    for (Requirement r : requirements)
+      if (r instanceof ItemRequirement item && item.shouldHighlightInInventory(client))
+        ids.addAll(item.getAllIds());
   }
 
   @SuppressWarnings("unchecked")

@@ -204,7 +204,9 @@ export type HelperStep = {
     overlays: OverlayCommand[];
     recommended?: RequirementState[];
     teleports?: RequirementState[];
-    /** Item ids the step highlights in the inventory (teleports and highlightInInventory items). */
+    /** DetailedQuestStep.hideRequirements: no inventory highlights, teleports included. */
+    hideRequirements?: boolean;
+    /** Item ids the step and its enclosing ConditionalSteps highlight in the inventory. */
     inventoryHighlights?: number[];
     /** QuestStep.getGeInterfaceIcon: items a Grand Exchange search shows for this step. */
     geItems?: number[];
@@ -377,7 +379,7 @@ const overlay = (v: unknown): boolean => {
         return typeof v.dataUrl === "string" && v.dataUrl.length <= 350000 && /^data:image\/png;base64,[A-Za-z0-9+/]*={0,2}$/.test(v.dataUrl) && finite(v.x) && finite(v.y) && finite(v.width) && finite(v.height) && v.width > 0 && v.height > 0;
     return optional(v, "points", v => list(v, p => obj(p) && finite(p.x) && finite(p.y), 512));
 };
-const step = (v: unknown): boolean => obj(v) && str(v.id) && list(v.text, str) && list(v.targets, target) && list(v.requirements, requirement) && list(v.dialogueChoices, v => obj(v) && str(v.text) && optional(v, "index", int)) && list(v.widgets, v => obj(v) && int(v.id) && optional(v, "bounds", bounds) && optional(v, "label", str)) && list(v.overlays, overlay) && optional(v, "recommended", requirements) && optional(v, "teleports", requirements) && optional(v, "inventoryHighlights", x => list(x, int, 512)) && optional(v, "choiceRules", x => list(x, choiceRule, 64)) && optional(v, "geItems", x => list(x, int, 512)) && optional(v, "hideWorldArrow", x => typeof x === "boolean");
+const step = (v: unknown): boolean => obj(v) && str(v.id) && list(v.text, str) && list(v.targets, target) && list(v.requirements, requirement) && list(v.dialogueChoices, v => obj(v) && str(v.text) && optional(v, "index", int)) && list(v.widgets, v => obj(v) && int(v.id) && optional(v, "bounds", bounds) && optional(v, "label", str)) && list(v.overlays, overlay) && optional(v, "recommended", requirements) && optional(v, "teleports", requirements) && optional(v, "inventoryHighlights", x => list(x, int, 512)) && optional(v, "choiceRules", x => list(x, choiceRule, 64)) && optional(v, "geItems", x => list(x, int, 512)) && optional(v, "hideWorldArrow", x => typeof x === "boolean") && optional(v, "hideRequirements", x => typeof x === "boolean");
 const point = (v: unknown): boolean => obj(v) && int(v.x) && int(v.y) && int(v.plane);
 const pluginMessage = (v: unknown): boolean =>
     obj(v) && v.namespace === "shortestpath" && (v.name === "path" || v.name === "clear") && obj(v.data) && optional(v.data, "start", point) && optional(v.data, "target", point);

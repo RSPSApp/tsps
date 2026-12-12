@@ -747,6 +747,7 @@ export class PlayerSession {
             look[Appearance.FEET],
           ].map((value) => value ?? -1),
           equip: player.getAppearanceEquipmentIds(),
+          wornEquip: player.getDisplayedEquipment() ? player.getAppearanceEquipmentIds(false) : undefined,
           npcTransformationId,
           equipQty: equipment.map((item) => item?.getAmount?.() ?? 0),
           headIcons: {

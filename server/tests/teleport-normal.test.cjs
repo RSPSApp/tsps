@@ -15,12 +15,15 @@ const { TeleportType } = require('../dist/game/model/teleportation/TeleportType'
 function recordingPlayer() {
     const ticks = [[]];
     const log = (entry) => ticks[ticks.length - 1].push(entry);
+    let movementGeneration = 0;
     const player = {
         getMovementQueue: () => ({
             setBlockMovement: (blocked) => {
+                movementGeneration++;
                 log(blocked ? 'locked' : 'free');
                 return { reset: () => {} };
             },
+            getBlockMovementGeneration: () => movementGeneration,
             reset: () => {},
         }),
         getSkillManager: () => ({ stopSkillable: () => {} }),
@@ -77,4 +80,26 @@ test('NORMAL casts teleport_casting at height 92 with the arms, and nothing mid-
     assert.equal(casting.getHeight(), 92);
     assert.equal(TeleportType.NORMAL.getMiddleGraphic(), null, 'no middle graphic');
     assert.equal(TeleportType.NORMAL.getEndGraphic(), null, 'no landing burst');
+});
+
+test('a combat-interruptible teleport leaves the caster targetable and can be stopped before arrival', (t) => {
+    t.mock.method(Sounds, 'sendSound', () => {});
+    const { player, ticks, log, nextTick } = recordingPlayer();
+    player.setUntargetable = value => log(`untargetable ${value}`);
+    player.setTeleporting = value => log(`teleporting ${value}`);
+    const type = new TeleportType(1, TeleportType.NORMAL.getStartAnimation(), null,
+        TeleportType.NORMAL.getEndAnimation(), null, null, null, { combatInterruptible: true, busy: true });
+    const destination = new Location(3213, 3424, 0);
+    const task = TeleportHandler.teleport(player, destination, type, false, () => log('arrived'));
+    task.stop();
+    nextTick();
+    TaskManager.process();
+    assert.deepEqual(ticks[0], ['locked', 'anim 714', 'varbit 12393=1', 'free', 'varbit 12393=0']);
+    assert.deepEqual(ticks[1], []);
+
+    TeleportHandler.teleport(player, destination, type, false, () => log('arrived'));
+    player.getMovementQueue().setBlockMovement(true);
+    nextTick();
+    TaskManager.process();
+    assert.deepEqual(ticks[2], ['varbit 12393=0'], 'a replaced movement lock survives and the interrupted teleport clears only its busy indicator');
 });

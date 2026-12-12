@@ -1496,10 +1496,11 @@ export class Player extends Mobile {
         return shown;
     }
 
-    /** The item id each equipment slot shows in the appearance. */
-    public getAppearanceEquipmentIds(): number[] {
+    /** The displayed equipment ids, or the worn ids when display overrides are excluded. */
+    public getAppearanceEquipmentIds(includeDisplayed = true): number[] {
+        const overrides = includeDisplayed ? this.displayedEquipment : null;
         return this.getEquipment().getItems().map((item, slot) =>
-            this.displayedEquipment?.get(slot) ?? item?.getId?.() ?? -1);
+            overrides?.get(slot) ?? item?.getId?.() ?? -1);
     }
 
     /** Run energy as a percentage (0-100), for content that works in whole or fractional percent. */

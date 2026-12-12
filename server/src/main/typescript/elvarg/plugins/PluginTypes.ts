@@ -1748,6 +1748,7 @@ export interface PluginCoreApi {
   Skills: any;
   ActorVisuals: typeof import("../game/model/ActorVisuals").ActorVisuals;
   encodePluginMessage: typeof import("../net/protocol/ClientProtocol").encodePluginMessage;
+  RIG_ANIMATIONS_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").RIG_ANIMATIONS_CLIENT_ATTRIBUTE;
   encodeChatMessage: typeof import("../net/protocol/ClientProtocol").encodeChatMessage;
   encodeClanSettingsFull: typeof import("../net/protocol/ClientProtocol").encodeClanSettingsFull;
   encodeClanChannelFull: typeof import("../net/protocol/ClientProtocol").encodeClanChannelFull;

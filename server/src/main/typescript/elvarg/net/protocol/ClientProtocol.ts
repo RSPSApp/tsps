@@ -60,6 +60,7 @@ export type PlayerAppearance = {
   colors: number[];
   kits: number[];
   equip: number[];
+  wornEquip?: number[];
   npcTransformationId?: number;
   equipQty?: number[];
   headIcons?: { skull: number; prayer: number };
@@ -1047,7 +1048,7 @@ export function decodeClientPacket(frame: Buffer): ClientMessage {
       }
       // Trailing client mode byte: 1 = mobile, 0 = desktop (absent on old clients).
       const clientType = reader.remaining > 0 ? reader.byte() : 0;
-      // Trailing capability bits (HANDSHAKE_CAPABILITY_*), sent only by the official-client gateway.
+      // Older clients can omit the trailing handshake capability bits.
       const capabilities = reader.remaining > 0 ? reader.byte() : 0;
       return { type: "handshake", name, clientType, capabilities };
     }
@@ -2739,6 +2740,8 @@ export const MOBILE_CLIENT_ATTRIBUTE = "mobile-client";
 // browser wire leaves out. Transient, set from HANDSHAKE_CAPABILITY_NATIVE_CLIENT.
 export const NATIVE_CLIENT_ATTRIBUTE = "native-client";
 export const HANDSHAKE_CAPABILITY_NATIVE_CLIENT = 0x1;
+export const RIG_ANIMATIONS_CLIENT_ATTRIBUTE = "client-rig-animations";
+export const HANDSHAKE_CAPABILITY_RIG_ANIMATIONS = 0x2;
 export const XPDROPS_ENABLED_ATTRIBUTE = "xp-drops:enabled";
 // Mobile clients boot the Stock mobile toplevel (toplevel_osm); the client maps
 // the standard 161 mounts onto it via cache enum 1745.
@@ -3109,9 +3112,10 @@ export function encodePlayerAppearance(
   const kitSlots: Record<number, number> = {
     4: 2, 6: 3, 7: 5, 8: 0, 9: 4, 10: 6, 11: 1,
   };
-  const equipmentSlot = (wireSlot: number): number => {
+  const wornEquipment = appearance.wornEquip ?? appearance.equip;
+  const equipmentSlot = (wireSlot: number, equipment: number[]): number => {
     const itemSlot = itemSlots[wireSlot];
-    const itemId = itemSlot === undefined ? -1 : appearance.equip[itemSlot] ?? -1;
+    const itemId = itemSlot === undefined ? -1 : equipment[itemSlot] ?? -1;
     if (itemId >= 0) return itemId + 2048;
     const kitSlot = kitSlots[wireSlot];
     const kitId = kitSlot === undefined ? -1 : appearance.kits[kitSlot] ?? -1;
@@ -3125,9 +3129,9 @@ export function encodePlayerAppearance(
     short(0xffff);
     short(appearance.npcTransformationId!);
   } else {
-    for (let copy = 0; copy < 2; copy++) {
+    for (const equipment of [appearance.equip, wornEquipment]) {
       for (let slot = 0; slot < 12; slot++) {
-        const value = equipmentSlot(slot);
+        const value = equipmentSlot(slot, equipment);
         if (value === 0) byte(0);
         else short(value);
       }
@@ -3145,8 +3149,8 @@ export function encodePlayerAppearance(
   text("");
   byte(appearance.pronouns ?? appearance.gender);
   int(appearance.equipQty?.[13] ?? 0);
-  int(appearance.equip[13] ?? -1);
-  int(appearance.equip[12] ?? -1);
+  int(wornEquipment[13] ?? -1);
+  int(wornEquipment[12] ?? -1);
   int(appearance.equipQty?.[3] ?? 0);
   return Buffer.from(bytes);
 }

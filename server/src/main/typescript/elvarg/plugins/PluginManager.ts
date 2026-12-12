@@ -2788,6 +2788,7 @@ export class PluginManager {
       Mobile: require("../game/entity/impl/Mobile").Mobile,
       ActorVisuals: require("../game/model/ActorVisuals").ActorVisuals,
       encodePluginMessage: require("../net/protocol/ClientProtocol").encodePluginMessage,
+      RIG_ANIMATIONS_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").RIG_ANIMATIONS_CLIENT_ATTRIBUTE,
       encodeChatMessage: require("../net/protocol/ClientProtocol").encodeChatMessage,
       encodeClanSettingsFull: require("../net/protocol/ClientProtocol").encodeClanSettingsFull,
       encodeClanChannelFull: require("../net/protocol/ClientProtocol").encodeClanChannelFull,

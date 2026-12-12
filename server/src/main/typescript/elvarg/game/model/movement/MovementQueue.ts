@@ -489,6 +489,8 @@ export class MovementQueue {
 
     public followX = -1;
     public followY = -1;
+    /** Where this player stood and trailed before this cycle's steps: what a follower reads. */
+    private beforeStep: { cycle: number; at: Location; followX: number; followY: number; moving: boolean } | null = null;
 
     /**
      * @return true if the character is moving.
@@ -656,6 +658,11 @@ export class MovementQueue {
         let stepsMoved = 0;
         this.stepBlocked = false;
         this.stepBlockedByEntity = false;
+
+        if (this.player) {
+            this.beforeStep = { cycle: World.getProcessCycle(), at: start,
+                followX: this.followX, followY: this.followY, moving: this.isMoving };
+        }
 
         while (steps-- > 0) {
             while (this.points.peekFirst()?.position.equals(current)) {
@@ -1100,16 +1107,24 @@ export class MovementQueue {
             return;
         }
 
-        const followerDistance = this.character.calculateDistance(following);
         const leaderQueue = following.getMovementQueue();
-        const leaderMoving = leaderQueue.isMovings();
-        const destX = leaderQueue.followX;
-        const destY = leaderQueue.followY;
+        const trails = playerFollowingPlayer && this.character.getCombatFollowing() == null;
+        // OSRS follow is a tick behind whoever is processed first: rsprox recordings 1596, 1710 and 1837
+        // keep a running follower three tiles back (one tile, plus the leader's tick).
+        const before = trails && leaderQueue.beforeStep?.cycle === World.getProcessCycle()
+            ? leaderQueue.beforeStep : null;
+        const leaderAt = before?.at ?? following.getLocation();
+        const followerDistance = before
+            ? this.character.getLocation().getDistance(leaderAt)
+            : this.character.calculateDistance(following);
+        const leaderMoving = before?.moving ?? leaderQueue.isMovings();
+        const destX = before?.followX ?? leaderQueue.followX;
+        const destY = before?.followY ?? leaderQueue.followY;
 
         // When not overlapping and already adjacent to a stationary leader,
         // do not re-route; this avoids jittering too close/too far while idle.
         if (followerDistance <= 1 && !leaderMoving && followerDistance !== 0) {
-            if (!RegionManager.canMovestart(this.character.getLocation(), following.getLocation(),
+            if (!RegionManager.canMovestart(this.character.getLocation(), leaderAt,
                 this.character.getSize(), this.character.getSize(), this.character.getWalkClipArea())) {
                 this.notifyFollowBlocked(following, "blocked-adjacent");
             }
@@ -1123,8 +1138,7 @@ export class MovementQueue {
 
         // OSRS: a player following a player (not a combat chase) walks onto the tile the
         // leader just left, so it trails directly behind instead of stepping to its side.
-        const trailsLeader = playerFollowingPlayer && this.character.getCombatFollowing() == null &&
-            destination != null && destination.getDistance(following.getLocation()) === 1;
+        const trailsLeader = trails && destination != null && destination.getDistance(leaderAt) === 1;
         if (trailsLeader && destination.equals(this.character.getLocation())) {
             return;
         }

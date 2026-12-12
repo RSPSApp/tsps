@@ -89,23 +89,29 @@ test('a follower keeps up with a moving leader and settles one tile behind', asy
   assert.equal(follower.p.getFollowing(), leader.p);
 });
 
-test('a follower trails onto the tile the leader just left, even on diagonals (#2823)', async (t) => {
-  const follower = actor(t, 3241, 3219);
-  const leader = actor(t, 3240, 3218);
-  leader.p.setRunning(false);
-  follower.p.setRunning(false);
-  follow(follower, leader);
+// Live follow reads the leader as of the previous tick (rsprox 1596 ticks 681-693, 1710 ticks 284-307),
+// so it makes no difference which of the two is processed first.
+for (const leaderFirst of [true, false]) {
+  test(`a follower trails a tick behind, on the leader's tiles (#2823, #7459; ${leaderFirst ? 'leader' : 'follower'} processed first)`, async (t) => {
+    const follower = actor(t, 3241, 3219);
+    const leader = actor(t, 3240, 3218);
+    leader.p.setRunning(false);
+    follower.p.setRunning(false);
+    follow(follower, leader);
+    const cycle = t.mock.method(core.World, 'getProcessCycle', () => 0);
 
-  leader.p.getMovementQueue().requestWalk(new core.Location(3235, 3213, 0));
-  for (let i = 0; i < 4; i++) {
-    const left = leader.p.getLocation().clone();
-    leader.p.getMovementQueue().process();
-    follower.p.getMovementQueue().process();
-    assert.ok(!leader.p.getLocation().equals(left), `tick ${i}: the leader should step`);
-    assert.ok(follower.p.getLocation().equals(left),
-      `tick ${i}: follower at ${follower.p.getLocation()} should be on the leader's last tile ${left}`);
-  }
-});
+    leader.p.getMovementQueue().requestWalk(new core.Location(3235, 3213, 0));
+    const walked = [leader.p.getLocation().clone()];
+    for (let i = 1; i <= 4; i++) {
+      cycle.mock.mockImplementation(() => i);
+      for (const e of leaderFirst ? [leader, follower] : [follower, leader]) e.p.getMovementQueue().process();
+      walked.push(leader.p.getLocation().clone());
+      const expected = i === 1 ? new core.Location(3241, 3219, 0) : walked[i - 2];
+      assert.ok(follower.p.getLocation().equals(expected),
+        `tick ${i}: follower at ${follower.p.getLocation()} should be at ${expected}`);
+    }
+  });
+}
 
 test('follow does not end when the leader outruns the 15-tile player view', async (t) => {
   const follower = actor(t, 3240, 3218);

@@ -27,6 +27,8 @@ import { Requirements, type PlayerSnapshot, type RoutingSettings } from "./requi
 import { RespawnService } from "./requirement/RespawnService";
 import { loadTransports, RESOURCE_DIR } from "./resources";
 import { drawWorldMapPath, PathMinimapOverlay, PathTileOverlay } from "./ShortestPathOverlays";
+import { TeleportHighlightOverlay } from "./overlay/TeleportHighlightOverlay";
+import { toRealPackedPoint } from "./InstanceWorldPoint";
 import { CONFIG_GROUP, RESPAWN_POINT, ShortestPathConfig, type TeleportationItem } from "./ShortestPathConfig";
 import type { Transport } from "./transport/Transport";
 import { type Unlock } from "./transport/TransportItems";
@@ -58,7 +60,8 @@ const DISPLAY_KEYS = new Set([
     "cancelInstead", "recalculateDistance", "finishDistance", "showUnreachableText", "showTileCounter", "tileCounterStep",
     "showTransportInfo", "drawMap", "drawMinimap", "drawTiles", "pathStyle", "colourPath", "colourPathCalculating",
     "colourPathUnreachable", "colourTransports", "colourCollisionMap", "colourText", "drawTransports", "drawCollisionMap",
-    "unreachableText",
+    "unreachableText", "showTeleportPulse", "highlightSpellbookSpells", "highlightInventoryItems",
+    "highlightBankPickupItems", "colourTeleportPulse", "colourBankPickupHighlight",
 ]);
 
 /** A respawn point setting (its value, or its name from a plugin message) as the name its rows end with. */
@@ -121,7 +124,7 @@ function decodePoint(value: unknown): number {
 }
 
 /**
- * Skretzo's Shortest Path 1.22.5: Shift + right-click a tile's "Walk here", or right-click the
+ * Skretzo's Shortest Path 1.23.1: Shift + right-click a tile's "Walk here", or right-click the
  * world map, to set a target; the shortest route, with the transports the account can use, is
  * drawn on the tiles, the minimap and the world map, and recalculated when the player strays.
  * Other plugins drive it with PluginMessage("shortestpath", "path" | "clear", ...).
@@ -181,7 +184,39 @@ export class ShortestPathPlugin extends Plugin {
         this.configManager = deps.configManager ?? inject(ConfigManager);
         this.deps = deps;
         this.config = this.configManager.getConfig(ShortestPathConfig);
-        this.overlays = [new PathTileOverlay(this), new PathMinimapOverlay(this)];
+        this.overlays = [
+            new PathTileOverlay(this),
+            new PathMinimapOverlay(this),
+            new TeleportHighlightOverlay({
+                getClient: () => this.osrsClient,
+                getPath: () => this.activeSearch?.path ?? [],
+                getTransports: () => this.transports,
+                getPlayerPacked: () => this.playerLocation(),
+                getEquippedItemIds: () => {
+                    const ids = new Set<number>();
+                    const slots = (this.osrsClient as any)?.equipment?.getSlots?.() ?? [];
+                    for (const slot of slots) {
+                        if (slot && typeof slot.itemId === "number" && slot.itemId >= 0) ids.add(slot.itemId);
+                    }
+                    return ids;
+                },
+                getRecalculateDistance: () => {
+                    const raw = Number(this.setting("recalculateDistance"));
+                    return Number.isFinite(raw) ? raw : 10;
+                },
+                getOptions: () => {
+                    const highlightInventory = !!this.setting("highlightInventoryItems");
+                    const highlightSpellbook = !!this.setting("highlightSpellbookSpells");
+                    return {
+                        enabled: highlightInventory || highlightSpellbook,
+                        color: Number(this.setting("colourBankPickupHighlight")) >>> 0,
+                        highlightInventory,
+                        highlightEquipment: highlightInventory,
+                        highlightSpellbook,
+                    };
+                },
+            }),
+        ];
     }
 
     widgetOverlays(): WidgetOverlay[] {
@@ -638,6 +673,7 @@ export class ShortestPathPlugin extends Plugin {
             }
             if (data.start === undefined && data.target === undefined) return;
             let start = decodePoint(data.start);
+            if (start !== UNDEFINED) start = toRealPackedPoint(this.osrsClient as any, start);
             if (start === UNDEFINED) start = this.playerLocation();
             const targets = this.decodeTargets(data.target);
             if (start === UNDEFINED || targets === null) return;
@@ -656,11 +692,12 @@ export class ShortestPathPlugin extends Plugin {
         const items = value instanceof Set ? [...value] : Array.isArray(value) ? value : [value];
         const targets: number[] = [];
         for (const item of items) {
-            const point = decodePoint(item);
-            if (point === UNDEFINED) {
+            const rawPoint = decodePoint(item);
+            if (rawPoint === UNDEFINED) {
                 console.warn("[shortest-path] ignoring plugin message with invalid target", item);
                 return null;
             }
+            const point = toRealPackedPoint(this.osrsClient as any, rawPoint);
             if (!targets.includes(point)) targets.push(point);
         }
         return targets;

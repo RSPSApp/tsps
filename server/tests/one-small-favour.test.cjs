@@ -199,7 +199,7 @@ test("every condition and action of the page is answered here or played where it
   const elsewhere = new Map([
     ...["F7ULNK", "NaGkyt", "bc12Bc"].map((id) => [id, "named shop: NpcDialogues opens it"]),
     ...["4kcivD", "bMfkaS", "WsCsbT", "83sE3M", "Ga-EA_", "WUXHEJ", "_-vloh", "b-i7IK", "2FpbvQ", "N62aqF"]
-      .map((id) => [id, "Aggie's dyes and insults: handed to her own page (Prince Ali Rescue, DialogueHandouts)"]),
+      .map((id) => [id, "Aggie's dyes and insults: handed to her own page (AggieDyes, DialogueHandouts)"]),
     ...["oQuAx0", "Y5kbOg", "wnm-1i"].map((id) => [id, "Cromperty's essence claim: handed to his own page"]),
     ...["i0LfuV", "iH7IEM", "T_EyeN"].map((id) => [id, "the landing lights' boxes: played by the Lights unit"]),
   ]);

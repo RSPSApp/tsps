@@ -1851,7 +1851,7 @@
   {"level":0,"name":"Dark wizard","x":3085,"y":3238,"id":512,"wanderRadius":3},
   {"level":0,"name":"Fortunato","x":3085,"y":3251,"id":1260,"wanderRadius":2},
   {"level":0,"name":"Fishing spot","wanderRadius":0,"x":3086,"y":3227,"id":1525},
-  {"level":0,"name":"Aggie","x":3086,"y":3259,"id":120},
+  {"level":0,"name":"Aggie","x":3086,"y":3259,"id":4284},
   {"level":0,"name":"Banker","x":3088,"y":3242,"id":1613,"wanderRadius":0},
   {"level":0,"name":"Bank guard","x":3088,"y":3247,"id":2123,"wanderRadius":1},
   {"level":0,"name":"Wise Old Man","x":3088,"y":3255,"id":2109,"wanderRadius":0},

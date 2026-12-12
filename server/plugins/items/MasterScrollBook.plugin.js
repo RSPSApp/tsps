@@ -189,6 +189,9 @@ function storedSource(player, entry) {
     spend: () => {
       const count = countOf(player, entry.key);
       if (count <= 0) return false;
+      const use = { player, key: "scroll_book", free: false };
+      api.emitCustomEvent("jewellery:use-charge", use);
+      if (use.free) return true;
       setCount(player, entry.key, count - 1);
       return true;
     },

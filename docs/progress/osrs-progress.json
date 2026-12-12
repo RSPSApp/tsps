@@ -35418,6 +35418,7 @@
           ],
           "devNotes": [
             "2026-12-12 (branch pr/l2-trader-stan-granite): Trader Stan's Trading Post sells 2kg granite at Port Khazard and Catherby in Trailblazer League (Wiki; the amount, 5, is ours). Verified by server/tests/league-shop-stock.test.cjs; no capture. Task statuses unchanged.",
+            "2026-12-12 (branch pr/l2-scroll-relics): Treasure Seeker (2020) now drops clues as scroll boxes without a limit, and Eternal Jeweller reads the Master scroll book's stored scrolls without spending them (Wiki). Verified by server/tests/league-eternal-jeweller.test.cjs and master-scroll-book.test.cjs; no capture. Task statuses unchanged.",
             "2026-12-07: inventory entry added. league-tasks.json carries 963 Trailblazer (2020) tasks, mapped by the generator and the shared overlay (league-task-triggers.json, \"2\"). league-relics.json and league-areas.json have type 2 (six relic tiers with 17 relics; defaults and the 60/140/300-task area picks) and the shared selection consumers accept it. Relic effects with a Trailblazer 2020 variant exist (Treasure Seeker, run energy, boosted drops from tier 3 on its own sources). Remaining work is behaviour, not catalogs: per-area automatic quests and starter-house support, plus tasks without a trigger (ids in league-tasks.json leagues.2.tasks that neither the generator's derived triggers nor league-task-triggers.json \"2\" award)."
           ],
           "taskDetails": [

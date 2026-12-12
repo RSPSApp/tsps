@@ -3,8 +3,8 @@
  * tier 2 relic: it grants a ring of dueling, ring of returning, ring of wealth, games necklace, skills
  * necklace and necklace of passage at a bank (the data's `grants`), and those and several other
  * teleport items no longer use charges. The Jewellery plugin asks "jewellery:use-charge" before it
- * spends one; here the pieces the Wiki lists answer free. Not here: the master scroll book (not a
- * Jewellery piece in this server).
+ * spends one; here the pieces the Wiki lists answer free. The Master scroll book asks the same before
+ * it spends a stored scroll.
  */
 const Common = require("./Common.LeagueRelics");
 

@@ -681,89 +681,146 @@
     flex: 0 0 auto;
 }
 
+/* filterStackPanel: an 8px strut, the three dropdown rows, then the skill filter; 10 below the lot. */
 .rl-qh-filters {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    padding-top: 8px;
+    margin-bottom: 10px;
 }
 
+/* makeDropdownPanel: DROPDOWN_HEIGHT 26 including the 6px bottom border. */
 .rl-qh-dropdown {
-    flex-direction: row;
+    display: flex;
     align-items: center;
     justify-content: space-between;
+    height: 20px;
+    margin-bottom: 6px;
+    color: #fff;
 }
 
 .rl-qh-dropdown select {
-    width: 140px;
+    height: 20px;
+    padding: 0 4px;
+    border: none;
+    background: var(--rl-darker-gray);
+    color: #fff;
+    font-family: var(--rl-font);
+    outline: none;
 }
 
+.rl-qh-dropdown select:focus {
+    outline: 1px solid var(--rl-orange);
+}
+
+/* DropdownRenderer: white on DARK_GRAY. */
+.rl-qh-dropdown option {
+    background: var(--rl-dark-gray);
+    color: #fff;
+}
+
+.rl-qh-skill-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 2px 4px 2px 0;
+    border: none;
+    background: transparent;
+    color: #fff;
+    font-family: var(--rl-font);
+    text-align: left;
+    cursor: pointer;
+}
+
+/* SkillFilterPanel: inset 10, 6 per row, 7 apart. */
 .rl-qh-skills {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
-    gap: 2px;
+    gap: 7px;
+    padding: 10px;
 }
 
+/* SkillIconButton: 5/10 padding, DARKER_GRAY, Color.RED.darker() once filtered, .brighter() on hover. */
 .rl-qh-skill {
     display: flex;
     justify-content: center;
-    padding: 3px 0;
+    padding: 5px 0;
     border: none;
     background: var(--rl-darker-gray);
     cursor: pointer;
+}
+
+.rl-qh-skill:hover {
+    background: #2a2a2a;
+}
+
+.rl-qh-skill-off {
+    background: #b20000;
+}
+
+.rl-qh-skill-off:hover {
+    background: #fe0000;
 }
 
 .rl-qh-skill img {
     image-rendering: pixelated;
 }
 
-/* SkillIconButton: a filtered-out skill is dimmed. */
-.rl-qh-skill-off img {
-    opacity: 0.3;
+/* questListPanel: inset 8 at the top, 5 between rows. */
+.rl-qh-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 8px;
 }
 
+/* QuestSelectPanel(text): a 30px DARKER_GRAY header. */
 .rl-qh-section-title {
-    margin: 6px 0 2px;
-    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    height: 30px;
     background: var(--rl-darker-gray);
-    font-family: var(--rl-font-bold);
+    color: #fff;
 }
 
-/* QuestSelectPanel: the name in its state colour beside the start button. */
+/* QuestSelectPanel: a 20px row, the name in its state colour, the start button at the end. */
 .rl-qh-quest {
-    display: grid;
-    grid-template-columns: 1fr auto;
+    display: flex;
     align-items: center;
-    gap: 0 6px;
-    width: 100%;
-    margin-bottom: 2px;
-    padding: 4px 6px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--rl-text);
-    font-family: var(--rl-font);
-    text-align: left;
+    flex: 0 0 auto;
+    gap: 3px;
+    height: 20px;
+}
+
+.rl-qh-quest-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.rl-qh-start {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 27px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--rl-medium-gray);
+    background: var(--rl-darker-gray);
     cursor: pointer;
 }
 
-.rl-qh-quest:hover {
-    background: var(--rl-darker-gray);
-}
-
-.rl-qh-quest[aria-pressed="true"] {
-    border-color: var(--rl-orange);
-}
-
-.rl-qh-quest-detail {
-    grid-column: 1 / -1;
-    color: var(--rl-light-gray);
+.rl-qh-start:hover {
+    background: var(--rl-dark-gray-hover);
 }
 
 .rl-qh-warn {
     color: #edb86d;
-}
-
-.rl-qh-accent {
-    color: #e4c27a;
 }
 
 .rl-qh-wrap {

@@ -4,10 +4,9 @@ import { imageIcon, runeliteImage } from "@runelite/client/ui/runeliteImages";
 import type { QuestHelperPlugin, QuestHelperSettings } from "./QuestHelperPlugin";
 import type { HelperOverview, HelperQuest, HelperSection, HelperWidget, PixelBounds, RequirementState } from "./QuestHelperProtocol";
 import { wikiHref } from "./QuestHelperProtocol";
-import { recommendedQuests } from "./QuestHelperRecommendations";
 import { questLabel } from "./QuestHelperMenus";
 import { Difficulty, QuestFilter, QuestHelperConfig, QuestOrdering } from "./QuestHelperConfig";
-import { FILTER_SKILLS, filterTitle, questListSections, type AssistanceLevel } from "./QuestHelperOrdering";
+import { FILTER_SKILLS, questListSections, type AssistanceLevel } from "./QuestHelperOrdering";
 
 /** The plugin surface the panel uses; tests pass a partial one. */
 type PanelPlugin = Pick<QuestHelperPlugin, "getState" | "subscribe" | "selectQuest" | "retry"> & Partial<Pick<QuestHelperPlugin,
@@ -15,7 +14,8 @@ type PanelPlugin = Pick<QuestHelperPlugin, "getState" | "subscribe" | "selectQue
 
 const clean = (text: string): string => text.replace(/<br\s*\/?\s*>/gi, "\n").replace(/<[^>]+>/g, "");
 const css = (argb: number): string => `#${(argb >>> 0).toString(16).padStart(8, "0").slice(2)}`;
-const enumLabel = (value: string): string => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
+/** DropdownRenderer: Text.titleCase(enum), so SHOW_MEETS_REQS reads "Show Meets Reqs". */
+export const enumLabel = (value: string): string => value.toLowerCase().split("_").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 
 /** The config defaults, for a plugin that can't read config (and for the first render). */
 export function defaultSettings(): QuestHelperSettings {
@@ -147,22 +147,45 @@ function Assistance({ plugin, onDone }: { plugin: PanelPlugin; onDone?: () => vo
     </section>;
 }
 
-function Dropdown({ label, value, values, onChange, title = enumLabel }: { label: string; value: string; values: readonly string[]; onChange: (value: string) => void; title?: (value: string) => string }): JSX.Element {
-    return <label className="rl-sidebar-field rl-qh-dropdown">
+/** QuestHelperPanel.makeDropdownPanel: the white label on the left, the combo box on the right. */
+function Dropdown({ label, value, values, onChange }: { label: string; value: string; values: readonly string[]; onChange: (value: string) => void }): JSX.Element {
+    const title = enumLabel;
+    return <label className="rl-qh-dropdown">
         <span>{label}</span>
         <select value={value} onChange={event => onChange(event.target.value)}>{values.map(v => <option key={v} value={v}>{title(v)}</option>)}</select>
     </label>;
 }
 
-/** QuestSelectPanel row: name in its state colour and the start button. */
-function QuestRow({ quest, catalog, plugin, settings, selected }: { quest: HelperQuest; catalog: readonly HelperQuest[]; plugin: PanelPlugin; settings: QuestHelperSettings; selected: boolean }): JSX.Element {
+/** QuestSelectPanel: the name in its state colour and, at the end, the start button. Only the button
+ *  starts the quest. */
+function QuestRow({ quest, catalog, plugin, settings }: { quest: HelperQuest; catalog: readonly HelperQuest[]; plugin: PanelPlugin; settings: QuestHelperSettings }): JSX.Element {
     const color = quest.status === "FINISHED" ? css(settings.passColour) : quest.status === "IN_PROGRESS" ? "#f0cf7b" : "var(--rl-text)";
-    const detail = quest.status === "FINISHED" ? "Complete" : !quest.supported ? "Unsupported route" : quest.eligibility?.eligible ? "Requirements met" : quest.eligibility?.missing.join("; ") || "Requirements not checked";
-    return <button type="button" className="rl-qh-quest" aria-pressed={selected} onClick={() => plugin.selectQuest(quest.questKey, quest.helperVariant)}>
-        <span className="rl-qh-quest-name" style={{ color }}>{questLabel(quest, catalog)}</span>
-        <img src={runeliteImage("quest_helper_start.png")} alt="" width={16} height={16}/>
-        <small className={quest.supported ? "rl-qh-quest-detail" : "rl-qh-quest-detail rl-qh-warn"}>{detail}</small>
-    </button>;
+    const name = questLabel(quest, catalog);
+    return <div className="rl-qh-quest" title={quest.supported ? undefined : "Unsupported route"}>
+        <span className="rl-qh-quest-name" style={{ color }}>{name}{!quest.supported && <span className="rl-qh-sr"> (unsupported route)</span>}</span>
+        <button type="button" className="rl-qh-start" aria-label={`Start ${name}`} onClick={() => plugin.selectQuest(quest.questKey, quest.helperVariant)}>
+            <img src={runeliteImage("quest_helper_start.png")} alt="" width={16} height={16}/>
+        </button>
+    </div>;
+}
+
+/** SkillFilterPanel: a "Skill filtering" bar whose button opens a 6-wide grid of SkillIconButtons. */
+function SkillFilters({ plugin, skills }: { plugin: PanelPlugin; skills: ReadonlySet<string> }): JSX.Element {
+    const [open, setOpen] = useState(false);
+    return <div className="rl-qh-skill-filter">
+        {/* skillExpandBar: the whole bar toggles the grid and carries the tooltip. */}
+        <button type="button" className="rl-qh-skill-bar" aria-expanded={open} title="Choose skills to hide quests which would require them or reward experience in them" onClick={() => setOpen(!open)}>
+            <span>Skill filtering</span>
+            <img src={runeliteImage(open ? "quest_helper_expanded.png" : "quest_helper_collapsed.png")} alt=""/>
+        </button>
+        {open && <div className="rl-qh-skills" aria-label="Skill filters">{FILTER_SKILLS.map(skill => {
+            const off = skills.has(skill);
+            return <button type="button" key={skill} className={`rl-qh-skill${off ? " rl-qh-skill-off" : ""}`} aria-pressed={off}
+                title={`${off ? "Show" : "Hide"} quests that'd require or reward experience in ${skill}`} onClick={() => plugin.setSkillFiltered!(skill, !off)}>
+                <img src={runeliteImage(`skill_icons_small/${skill.toLowerCase()}.png`)} alt={skill} width={17} height={17}/>
+            </button>;
+        })}</div>}
+    </div>;
 }
 
 export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Element {
@@ -170,13 +193,10 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
     const settings = plugin.getConfig?.() ?? defaultSettings();
     const [search, setSearch] = useState("");
     const [showAssist, setShowAssist] = useState(false);
-    const [showSkills, setShowSkills] = useState(false);
     const catalog = state.catalog?.quests ?? [];
     const skills = plugin.filteredSkills?.() ?? new Set<string>();
     const sections = questListSections(catalog, { ...settings, filteredSkills: skills, search, label: q => questLabel(q, catalog) });
     const selected = catalog.find(quest => quest.questKey === state.selected && (!state.variant || quest.helperVariant === state.variant));
-    const recommendations = recommendedQuests(catalog, state.result?.status === "complete" ? "" : state.selected);
-    const tutorial = recommendations.find(quest => quest.questKey === "learning_the_ropes");
     const technicalStatus = /(?:\b[A-Za-z_$]\w*\.){2,}|\b[A-Z]\w*\.[A-Za-z_$]\w*/.test(state.status);
     const showQuest = !!state.selected && !search;
     const needsAssist = showQuest && plugin.assistanceChosen && !plugin.assistanceChosen();
@@ -202,6 +222,13 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
         </div>
         {settingsView ? <Assistance plugin={plugin} onDone={() => setShowAssist(false)}/> : <>
         <div className="rl-qh-search-panel">
+            {/* allDropdownSections: above the search bar, hidden while a quest is shown. */}
+            {!showQuest && plugin.setConfig && <div className="rl-qh-filters">
+                <Dropdown label="Filters" value={settings.filterListBy} values={Object.keys(QuestFilter)} onChange={set("filterListBy")}/>
+                <Dropdown label="Difficulty" value={settings.difficulty} values={Object.keys(Difficulty)} onChange={set("difficulty")}/>
+                <Dropdown label="Ordering" value={settings.orderListBy} values={Object.keys(QuestOrdering)} onChange={set("orderListBy")}/>
+                {plugin.setSkillFiltered && <SkillFilters plugin={plugin} skills={skills}/>}
+            </div>}
             <label className="rl-plugin-search rl-qh-search">
                 <img className="rl-plugin-search-icon" src={runeliteImage("search.png")} alt="" width={24} height={24}/>
                 <input type="search" value={search} aria-label="Search quests" onChange={event => setSearch(event.target.value)}
@@ -222,36 +249,10 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
             {state.result?.sections ? state.result.sections.map(section => <Section key={`${state.result!.questKey}:${state.variant ?? ""}:${section.index}`} section={section} plugin={plugin} settings={settings} step={state.result!.activeStep?.id}/>)
                 : state.result?.panels.map((panel, index) => <details key={index}><summary>{clean(panel.title)}</summary>{panel.text?.map((text, i) => <p key={i}>{clean(text)}</p>)}{panel.requirements && <Requirements items={panel.requirements} settings={settings}/>}</details>)}
         </section> : <>
-            {plugin.setConfig && <div className="rl-qh-filters">
-                <Dropdown label="Filters" value={settings.filterListBy} values={Object.keys(QuestFilter)} onChange={set("filterListBy")} title={filterTitle}/>
-                <Dropdown label="Difficulty" value={settings.difficulty} values={Object.keys(Difficulty)} onChange={set("difficulty")}/>
-                <Dropdown label="Ordering" value={settings.orderListBy} values={Object.keys(QuestOrdering)} onChange={set("orderListBy")}/>
-                <label className="rl-sidebar-check"><input type="checkbox" checked={settings.showCompletedQuests} onChange={event => set("showCompletedQuests")(event.target.checked)}/>Show completed quests</label>
-                {plugin.setSkillFiltered && <>
-                    <button type="button" className="rl-qh-button" aria-expanded={showSkills} onClick={() => setShowSkills(!showSkills)}>{skills.size ? `Skill filters (${skills.size})` : "Skill filters"}</button>
-                    {showSkills && <div className="rl-qh-skills" aria-label="Skill filters">{FILTER_SKILLS.map(skill =>
-                        <button type="button" key={skill} className={`rl-qh-skill${skills.has(skill) ? " rl-qh-skill-off" : ""}`} aria-pressed={skills.has(skill)}
-                            title={skills.has(skill) ? `Show quests involving ${skill}` : `Hide quests involving ${skill}`} onClick={() => plugin.setSkillFiltered!(skill, !skills.has(skill))}>
-                            <img src={runeliteImage(`skill_icons_small/${skill.toLowerCase()}.png`)} alt={skill} width={17} height={17}/>
-                        </button>)}</div>}
-                </>}
-            </div>}
-            {!search && !!recommendations.length && <section aria-label="Recommended quests">
-                <h3>Recommended next</h3>
-                <p className="rl-sidebar-panel-copy">{tutorial ? "Finish Tutorial Island first. The guide follows your progress through each lesson." : "Based on your base levels, completed quests, quest points and combat level. These quests meet the cache's start requirements."}</p>
-                {recommendations.map(quest => <button type="button" key={quest.questKey} className="rl-qh-quest" onClick={() => plugin.selectQuest(quest.questKey, quest.helperVariant)}>
-                    <span className="rl-qh-quest-name">{questLabel(quest, catalog)}</span>
-                    <small className="rl-qh-quest-detail rl-qh-accent">{quest.status === "IN_PROGRESS" ? "Continue guide" : "Start guide"}</small>
-                    {!!quest.eligibility?.recommendedMissing.length && <small className="rl-qh-quest-detail rl-qh-warn">Suggested preparation: {quest.eligibility.recommendedMissing.join("; ")}</small>}
-                </button>)}
-            </section>}
-            {!search && state.catalog && !recommendations.length && <p className="rl-sidebar-panel-copy">No other eligible quests found yet. Check the quest list below for missing requirements.</p>}
-            <div aria-label="Quest catalog">{sections.map((section, i) => <div key={i}>
-                {section.title && <div className="rl-qh-section-title">{section.title}</div>}
-                {section.quests.map(quest => <QuestRow key={`${quest.questKey}:${quest.helperVariant ?? ""}`} quest={quest} catalog={catalog} plugin={plugin} settings={settings}
-                    selected={quest.questKey === state.selected && quest.helperVariant === state.variant}/>)}
-            </div>)}
-            </div>
+            <div aria-label="Quest catalog" className="rl-qh-list">{sections.flatMap((section, i) => [
+                section.title ? <div key={`s${i}`} className="rl-qh-section-title">{section.title}</div> : null,
+                ...section.quests.map(quest => <QuestRow key={`${i}:${quest.questKey}:${quest.helperVariant ?? ""}`} quest={quest} catalog={catalog} plugin={plugin} settings={settings}/>),
+            ])}</div>
         </>}
 
         {trouble && <><details aria-label="Helper diagnostics" className="rl-qh-diagnostics"><summary>Helper diagnostics</summary>

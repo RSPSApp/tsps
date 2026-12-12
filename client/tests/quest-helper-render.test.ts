@@ -12,7 +12,7 @@ const state:any={selected:'cook',status:'Guided route active',result,catalog:{so
 const plugin:any={getState:()=>state,subscribe:()=>()=>{},selectQuest(){},retry(){}};
 const html=renderToStaticMarkup(createElement(QuestHelperPanel,{plugin}));
 assert.ok(html.includes('Not met'));assert.ok(html.includes('Talk to the cook.'),'the step text is drawn, with its markup stripped');assert.ok(html.includes('Egg'));assert.ok(!html.includes('onerror'));
-assert.ok(!html.includes('Unsupported route'),'the selected quest replaces the quest list, as in QuestHelperPanel');
+assert.ok(!html.includes('aria-label="Quest catalog"'),'the selected quest replaces the quest list, as in QuestHelperPanel');
 state.selected='';
-assert.ok(renderToStaticMarkup(createElement(QuestHelperPanel,{plugin})).includes('Unsupported route'));
+assert.ok(renderToStaticMarkup(createElement(QuestHelperPanel,{plugin})).includes('aria-label="Quest catalog"'));
 console.log('quest helper rendering boundaries and portable overlays passed');

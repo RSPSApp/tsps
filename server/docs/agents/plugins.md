@@ -74,6 +74,9 @@ in charge. `food:eaten` reports whether a bite was an ordinary heal, whether sta
 makes the product, and whether the location allows blighted supplies. Read `heal` for the
 actual Hitpoints restored. The event producer is the source for each request's fields and limits.
 
+`agility:course-obstacle-completed` allows bonus energy after a successful course obstacle
+that grants XP. XP from a failed attempt does not trigger that event.
+
 ## Core access
 
 Core classes and helpers are exposed on the shared, frozen `api.core` object (built once by

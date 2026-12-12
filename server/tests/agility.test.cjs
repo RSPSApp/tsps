@@ -1464,6 +1464,36 @@ test("failures roll the OSRS low/high success chance the Wiki charts", () => {
   }
 });
 
+test("Werewolf deathslide failure pays XP without reporting obstacle completion", (t) => {
+  const course = COURSES.find(entry => entry.key === "werewolf");
+  const deathslide = course.obstacles.find(obstacle => obstacle.index === 11);
+  const start = [3528, 9910, 0];
+  const completions = [];
+  hooks.answers["agility:course-obstacle-completed"] = event => {
+    completions.push(event);
+    event.energyUnits = 300;
+  };
+  t.after(() => {
+    delete hooks.answers["agility:roll"];
+    delete hooks.answers["agility:course-obstacle-completed"];
+  });
+
+  hooks.answers["agility:roll"] = event => { event.success = false; };
+  const fallen = createPlayer(...start, 60);
+  operate(fallen, deathslide.object, start);
+  assert.equal(fallen.state.xp, 160);
+  assert.equal(fallen.state.hits, 1);
+  assert.equal(fallen.getRunEnergy(), 50);
+  assert.deepEqual(completions, []);
+
+  hooks.answers["agility:roll"] = event => { event.success = true; };
+  const landed = createPlayer(...start, 60);
+  operate(landed, deathslide.object, start);
+  assert.equal(landed.state.xp, 200);
+  assert.equal(landed.getRunEnergy(), 53);
+  assert.deepEqual(completions.map(({ player, course }) => [player, course]), [[landed, "werewolf"]]);
+});
+
 test("a failure that still crosses moves the player and hurts them (Wiki: Jutting wall)", () => {
   const random = Math.random;
   try {

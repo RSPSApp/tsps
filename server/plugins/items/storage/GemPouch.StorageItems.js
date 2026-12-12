@@ -49,6 +49,7 @@ const family = {
   room: (player, id, held) => holds(player) - (held.find((entry) => entry.id === id)?.amount ?? 0),
   gathers: (player, event) => event?.skill === Storage.core.Skill.MINING && Storage.hasOpen(player, family),
   bankEmpty: (player) => Storage.emptyToBank(player, family),
+  bankBulk: true,
 };
 
 function fill({ player }) {

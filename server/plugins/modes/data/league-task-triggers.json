@@ -649,6 +649,8 @@
     "have-a-conversation-with-a-cat": {"kind": "npc-op", "npcs": ["Cat", "Hellcat", "Lazy cat", "Lazy hellcat", "Wily cat", "Wily hellcat", "Overgrown cat", "Overgrown hellcat"], "option": "talk-to", "catspeak": true, "count": 1}
   },
   "5": {
+    "obtain-jack-s-legendary-rod": {"kind": "deed", "event": "fishing-contest:rod-bought", "count": 1},
+    "investigate-meztlan": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 13922, "text": "I used to work downstairs... but I started using the lab after hours for my own projects and the supervisor found out. Now I've been assigned to rooftop duty to look after the plants."}, "count": 1},
     "use-a-hat-stand": {"kind": "deed", "event": "hat-stand:used", "count": 1},
     "drink-a-beer-in-the-longhall": {"kind": "deed", "event": "potions:drunk", "where": {"name": "Beer"}, "inside": {"rects": [[3075, 3436, 3082, 3445]], "z": 0}, "count": 1},
     "equip-a-rat-bone-weapon": {"kind": "equip", "items": ["Bone mace", "Bone shortbow", "Bone staff"], "count": 1},

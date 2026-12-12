@@ -1553,6 +1553,7 @@ module.exports = {
     // { player, npcId, drops, npc? } rolls that NPC's own table instead, for a boss that rewards
     // several players without dying to each (the Nightmare); `npc` places it (looting bags), and
     // `entryFilter(entry)` keeps only some of its entries (a shared kill rolling its parts apart);
+    // `shared: true` keeps the canonical rewards when the recipient is decided after the roll;
     // `source` names the roll for npc-drops:chance when there is no NPC to name it (a chest).
     api.onCustomEvent("npc-drops:roll-table", (request) => {
       ensureDrops();
@@ -1574,9 +1575,10 @@ module.exports = {
       const canonical = request.table == null || encounterTables().some(
         (entry) => entry.npcId === npcId && entry.table === request.table);
       const context = killContext(request.player, npc);
-      const drops = canonical && typeof request.entryFilter !== "function"
+      const personal = canonical && request.shared !== true;
+      const drops = personal && typeof request.entryFilter !== "function"
         ? rollNpcTable(table, request.player, npc, npcId, context, source)
-        : rollTable(table, request.player, npc, context, source, canonical ? npcId : null);
+        : rollTable(table, request.player, npc, context, source, personal ? npcId : null);
       request.drops.push(...drops);
     });
     api.onCustomEvent("npc-drops:place", placeRolled);

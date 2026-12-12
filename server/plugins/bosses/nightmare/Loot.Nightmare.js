@@ -91,8 +91,8 @@ function reward(fight, players) {
   const { Item, ItemDefinition, ItemIdentifiers } = Common.core;
   const uniques = new Set(UNIQUE_NAMES.map((name) => ItemIdentifiers[name]));
   const manager = Common.api.getItemOnGroundManager();
-  const rollTable = (player) => {
-    const request = { player, npcId, drops: [] };
+  const rollTable = (player, shared = false) => {
+    const request = { player, npcId, drops: [], shared };
     Common.api.emitCustomEvent("npc-drops:roll-table", request);
     return request.drops;
   };
@@ -105,7 +105,7 @@ function reward(fight, players) {
     const secondChance = Math.max(0, Math.min(SECOND_ROLL_MAX_PERCENT, partySize - SECOND_ROLL_FROM_PARTY));
     const rolls = 1 + (Math.random() * 100 < secondChance ? 1 : 0);
     for (let roll = 0; roll < rolls; roll++) {
-      for (const drop of rollTable(mvp).filter((entry) => uniques.has(entry.itemId))) {
+      for (const drop of rollTable(mvp, true).filter((entry) => uniques.has(entry.itemId))) {
         let pick = Math.random() * eligible.reduce((sum, player) => sum + total(player), 0);
         const winner = eligible.find((player) => (pick -= total(player)) < 0) ?? mvp;
         awarded.set(winner, [...(awarded.get(winner) ?? []), drop]);

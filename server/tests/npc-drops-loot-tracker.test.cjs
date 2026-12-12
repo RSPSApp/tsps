@@ -163,6 +163,11 @@ test("personal NPC table overrides retain source rewards and keep imported loot 
   assert.deepEqual(drops.map(({ itemId }) => itemId), [BONES, replacementId]);
   assert.equal(drops[1].ground.goesGlobal, false);
   assert.equal(drops[1].ground.public, false);
+  const shared = roll(player, { shared: true });
+  assert.deepEqual(shared, normal);
+  handlers.set("npc-drops:resolve-items", () => assert.fail("shared rewards have no personal provenance"));
+  t.after(() => handlers.delete("npc-drops:resolve-items"));
+  listeners.get("npc-drops:finalize")({ player, drops: shared });
   assert.deepEqual(roll(player, { entryFilter: (entry) => entry === sourceOnly }), [normal.find(({ itemId }) => itemId === BONES)]);
   publicLoot = true;
   assert.deepEqual(roll(player), normal);

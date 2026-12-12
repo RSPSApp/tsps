@@ -159,6 +159,12 @@
       "_xp": "Wiki Leagues: 5x rising to 16x at relic tier 6; the 8x and 12x steps are Trailblazer Reloaded's (same passives, Wiki Trailblazer_League_(2020)/Guide).",
       "xpMultiplier": { "base": 5, "fromTier": { "2": 8, "4": 12, "6": 16 } },
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5, "AGILITY": 10 },
+      "shopStock": {
+        "_additions": "Wiki Trader Stan's Trading Post (trivia): granite (2kg) at Port Khazard and Catherby in Trailblazer League, for King's Ransom without the Desert. The amount, 5, is ours.",
+        "additions": {
+          "Trader Stan's Trading Post": { "GRANITE_2KG_": { "amount": 5, "near": [[2674, 3144], [2795, 3414]] } }
+        }
+      },
       "passives": { "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 } }
     },
     "3": {

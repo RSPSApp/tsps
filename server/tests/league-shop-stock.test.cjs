@@ -146,6 +146,9 @@ test("Leagues IV to VI add their shop stock; the charter ship crossbow only at S
     return rows.some(({ itemId }) => itemId === I.HUNTERS_CROSSBOW);
   };
   assert.deepEqual([2, 3].map(crossbowRow), [false, true]);
+  // Trailblazer League's granite: Port Khazard and Catherby's traders only (Wiki).
+  assert.deepEqual([[2674, 3144], [2795, 3414], [1514, 2973]].map(([x, y]) => stocked(2, trader, x, y)(I.GRANITE_2KG_)), [5, 5, 0]);
+  assert.equal(stocked(5, trader, 2674, 3144)(I.GRANITE_2KG_), 0);
 });
 
 test("the hook is the league's: a character of no league keeps nothing", (t) => {

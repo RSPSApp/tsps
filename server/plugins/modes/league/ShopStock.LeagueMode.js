@@ -9,7 +9,7 @@
  * the store doesn't stock, so a sale to a general store adds nothing either.
  * The league can also expand a shop's normal stock at load time. An addition is an amount, priced by the shop's
  * rates, or `{ amount, price, sellPrice, near }`: `price` and `sellPrice` where the item has its own (what it
- * costs, and what a league character is paid for one), `near: [x, y]` for one branch of a shop many places share
+ * costs, and what a league character is paid for one), `near: [x, y]` (or a list of them) for the branches of a shop many places share
  * (the charter ships', hidden from a player more than 16 tiles away while the stock is no more than the addition's
  * amount: what a player sold in on top of it shows everywhere, but a crossbow sold once the league's own are bought
  * out stays hidden there, as the stock keeps no record of who sold it). `shopStock.generalStores` is the same kind of additions for every
@@ -49,7 +49,8 @@ function stockVisible(request) {
   for (const [item, { amount, near }] of Object.entries(additions ?? {})) {
     if (!near || Common.core.ItemIdentifiers[item] !== request.itemId || request.amount > amount) continue;
     const at = request.player.getLocation();
-    if (Math.max(Math.abs(at.getX() - near[0]), Math.abs(at.getY() - near[1])) > 16) request.visible = false;
+    const branches = Array.isArray(near[0]) ? near : [near];
+    if (!branches.some(([x, y]) => Math.max(Math.abs(at.getX() - x), Math.abs(at.getY() - y)) <= 16)) request.visible = false;
   }
 }
 

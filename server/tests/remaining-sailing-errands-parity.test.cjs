@@ -211,7 +211,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
 // Current Affairs
 // ---------------------------------------------------------------------------
 
-test('Current Affairs follows the Quest Helper stage ladder and gates its start', () => {
+test('Current Affairs moves its stages and flags where rsprox 3467 does, and gates its start', () => {
   const h = makeHarness('../plugins/quests/quests/CurrentAffairs.Quest', { Sailing: 22, Fishing: 10 });
   const N = h.core.NpcIdentifiers, I = h.core.ItemIdentifiers;
   const isComplete = h.hooks.custom.get('quest:is-complete') ?? [];
@@ -220,6 +220,7 @@ test('Current Affairs follows the Quest Helper stage ladder and gates its start'
   h.emit('quest:is-complete', {});
   assert.equal(h.hooks.variants[0]({ player: h.player, npcId: N.ARHEIN }), 'starting-off-talking-to-arhein');
   assert.equal(h.quest.getStage(h.player), 0);
+  const shown = (event) => { event.before?.(); return event; };
 
   // Quest Helper requires two free inventory slots at the hand-in stage.
   for (let slot = 0; slot < 27; slot++) h.inventory.set(1000 + slot, 1);
@@ -230,43 +231,60 @@ test('Current Affairs follows the Quest Helper stage ladder and gates its start'
   h.emit('npc-dialogue:hook', { npcId: N.ARHEIN, hook: 'quest:current-affairs:start' });
   assert.equal(h.quest.getStage(h.player), 5);
 
-  h.action(N.COUNCILLOR_CATHERINE, 'Xu9bQv');
+  shown(h.line(N.COUNCILLOR_CATHERINE, 'Wait... What?'));
+  assert.equal(h.varbits.get(18284), 1, 'form dialogue flag at "Wait... What?"');
+  const formBox = h.action(N.COUNCILLOR_CATHERINE, 'Xu9bQv', { kind: 'message' });
+  assert.deepEqual(formBox.box, { items: [I.FORM_CR_4P] }, 'the form is handed over in an item box');
   assert.equal(h.quest.getStage(h.player), 10);
   assert.equal(h.inventory.get(I.FORM_CR_4P), 1);
-  assert.equal(h.varbits.get(18285), 1);
+  assert.notEqual(h.varbits.get(18285), 1, '18285 waits for the hand-in');
 
-  h.action(N.COUNCILLOR_CATHERINE, '-1ABR0');
-  assert.equal(h.quest.getStage(h.player), 15);
+  h.action(N.COUNCILLOR_CATHERINE, '-1ABR0', { kind: 'message' });
+  assert.equal(h.varbits.get(18285), 1, '18285 as Catherine takes the form');
   assert.equal(h.inventory.get(I.FORM_CR_4P), 0);
+  assert.equal(h.quest.getStage(h.player), 10, 'the stage waits for her closing line');
+  shown(h.line(N.COUNCILLOR_CATHERINE, 'Then I wish you a very good day.'));
+  assert.equal(h.quest.getStage(h.player), 15);
 
-  h.line(N.ARHEIN, "I'll help you replace the fish.");
+  shown(h.line(N.ARHEIN, "I'll help you replace the fish."));
+  assert.equal(h.quest.getStage(h.player), 15, 'the player\'s offer is not the move');
+  shown(h.line(N.ARHEIN, 'A wise choice. Go and see Harry at the fishing shop. He should be able to help.'));
   assert.equal(h.quest.getStage(h.player), 20);
 
+  shown(h.line(N.HARRY, 'I can sell you the whole kit for 50 coins.'));
+  assert.equal(h.varbits.get(18286), 1, 'Harry chat flag at his price');
   h.inventory.set(I.COINS, 50);
-  h.action(N.HARRY, 'z2S7Yd');
+  const kit = h.action(N.HARRY, 'z2S7Yd', { kind: 'message' });
+  assert.deepEqual(kit.box, { items: [I.TINY_NET, I.MAYORAL_FISHBOWL] });
   assert.equal(h.inventory.get(I.COINS), 0);
   assert.equal(h.inventory.get(I.MAYORAL_FISHBOWL), 1);
   assert.equal(h.inventory.get(I.TINY_NET), 1);
   assert.equal(h.varbits.get(18287), 1);
 
   h.inventory.set(I.MAYOR_OF_CATHERBY, 1);
-  h.action(N.ARHEIN, 'N4WcCZ');
-  assert.equal(h.quest.getStage(h.player), 25);
+  h.action(N.ARHEIN, 'N4WcCZ', { kind: 'message' });
   assert.equal(h.attrs.get('current-affairs:mayor-chained'), true);
+  assert.equal(h.quest.getStage(h.player), 20, 'the stage waits for the player\'s reply');
+  shown(h.line(N.ARHEIN, "I'll head over there right away."));
+  assert.equal(h.quest.getStage(h.player), 25);
 
-  h.action(N.COUNCILLOR_CATHERINE, 'gAbCv_');
+  const form2 = h.action(N.COUNCILLOR_CATHERINE, 'gAbCv_', { kind: 'message' });
+  assert.deepEqual(form2.box, { items: [I.FORM_7R4_5H] });
   assert.equal(h.quest.getStage(h.player), 30);
   assert.equal(h.inventory.get(I.FORM_7R4_5H), 1);
   assert.equal(h.varbits.get(18289), 1);
 
   h.inventory.set(I.FORM_7R4_5H_2, 1);
-  h.action(N.COUNCILLOR_CATHERINE, 'Z8S0Nw');
+  const stamped = h.action(N.COUNCILLOR_CATHERINE, 'Z8S0Nw', { kind: 'message' });
+  assert.deepEqual(stamped.box, { items: [I.FORM_CR_4P] }, '3467 shows form cr-4p for the stamp');
   assert.equal(h.quest.getStage(h.player), 35);
 
-  h.action(N.ARHEIN, 'P6m_pN');
+  const duck = h.action(N.ARHEIN, 'P6m_pN', { kind: 'message' });
+  assert.deepEqual(duck.box, { items: [I.CURRENT_DUCK] });
   assert.equal(h.quest.getStage(h.player), 40);
   assert.equal(h.inventory.get(I.CURRENT_DUCK), 1);
 
+  assert.deepEqual(h.action(N.ARHEIN, 'ME41zW', { kind: 'message' }).box, { statement: true });
   h.action(N.ARHEIN, 'Qgq1vn');
   assert.equal(h.quest.getStage(h.player), 40, 'completion waits for the charted currents');
 
@@ -278,31 +296,59 @@ test('Current Affairs follows the Quest Helper stage ladder and gates its start'
   assert.equal(h.inventory.get(I.SAWMILL_COUPON_OAK_PLANK_), 25);
 });
 
-test('Current Affairs audit passes matching answers and re-asks only misses', () => {
+/** Walks a built audit conversation: answers each menu with `pick(question)`, returns the verdict action. */
+function walkAudit(h, steps, pick) {
+  const N = h.core.NpcIdentifiers;
+  let verdict = null;
+  for (const step of steps) {
+    if (step.type === 'line') h.line(N.COUNCILLOR_CATHERINE, step.text).before?.();
+    if (step.type === 'choice') {
+      const answer = step.options[pick(step.options[0].steps[0].question)].steps[0];
+      h.emit('npc-dialogue:action', { npcId: N.COUNCILLOR_CATHERINE, action: answer.action, step: answer });
+    }
+    if (step.type === 'action' && step.action === 'current-affairs:audit-finish') {
+      verdict = { player: h.player, npcId: N.COUNCILLOR_CATHERINE, action: step.action, step };
+      h.api.emitCustomEvent('npc-dialogue:action', verdict);
+    }
+  }
+  return verdict;
+}
+
+test('Current Affairs audit is one conversation: per-answer correct bits, misses re-asked, stage 30 on passing', () => {
   const h = makeHarness('../plugins/quests/quests/CurrentAffairs.Quest', { Sailing: 22, Fishing: 10 });
   const N = h.core.NpcIdentifiers, I = h.core.ItemIdentifiers;
   h.quest.setStage(h.player, 25);
   h.attrs.set('current-affairs:mayor-chained', true);
   h.inventory.set(I.MAYOR_OF_CATHERBY, 1);
-  h.attrs.set('current-affairs:form-answers', '11111111');
+  // 3467's answers, 0-based: 1,1,3,1,1,3,1,2.
+  h.attrs.set('current-affairs:form-answers', '00200201');
+  const expected = [0, 0, 2, 0, 0, 2, 0, 1];
 
-  h.setPick(() => 0);
   h.hooks.namedNpcs.get('Councillor Catherine')['Talk-to']({ player: h.player, npcId: N.COUNCILLOR_CATHERINE });
+  const steps = h.playedDialogues.at(-1);
+  assert.equal(steps[0].text, 'Welcome to the Catherby Council Office. Your views are important to us. How can I help you today?');
+  assert.ok(steps.some((step) => step.id === 'jRHmfO'), 'the mayor is shown first');
+  assert.equal(steps.filter((step) => step.type === 'choice').length, 8);
+  const lineBefore = steps[steps.findIndex((step) => step.type === 'choice') - 1];
+  assert.equal(lineBefore.text, 'What is your main reason for making port at Catherby?', 'she reads each question out first');
+
+  // Two wrong answers (q3 and q8).
+  const wrongFirst = walkAudit(h, steps, (q) => (q === 2 || q === 7 ? (expected[q] + 1) % 3 : expected[q]));
+  assert.equal(h.varbits.get(18288), 1, 'audit start at "Very good. In that case, let us begin."');
+  assert.equal(h.varbits.get(18298), 1, 'q1 correct bit set as it is answered');
+  assert.equal(h.varbits.get(18300), 0, 'q3 wrong');
+  assert.equal(h.varbits.get(18305), 0, 'q8 wrong');
   assert.equal(h.quest.getStage(h.player), 25, 'wrong answers cannot finish the audit');
-  const retry = h.playedDialogues.at(-1).find((step) => step.action === 'current-affairs:audit-retry');
-  assert.ok(retry, 'the failed audit offers a retry');
+  assert.equal(wrongFirst.steps[0].text, "I'm afraid that one of your answers didn't match the original form. We will have to go through the incorrect questions again.");
+  assert.equal(wrongFirst.steps.filter((step) => step.type === 'choice').length, 2, 'only the misses are re-asked');
+  assert.equal(wrongFirst.steps.some((step) => step.id === 'ZlQdx9'), false);
 
-  h.emit('npc-dialogue:action', { npcId: N.COUNCILLOR_CATHERINE, action: retry.action });
-  assert.equal(h.tasks.at(-1)?.ticks, 1, 'retry reopens after the transcript closes');
-
-  h.attrs.set('current-affairs:form-answers', '00000000');
-  h.quest.setStage(h.player, 25);
-  h.hooks.namedNpcs.get('Councillor Catherine')['Talk-to']({ player: h.player, npcId: N.COUNCILLOR_CATHERINE });
+  const passed = walkAudit(h, wrongFirst.steps, (q) => expected[q]);
   assert.equal(h.quest.getStage(h.player), 30);
-  assert.equal(h.varbits.get(18288), 1, 'audit-start varbit mirrors the quiz');
-  assert.equal(h.attrs.get('current-affairs:form-answers'), '00000000', 'the completed form stays saved for relog');
-  assert.equal(h.varbits.get(18290), 1, 'answer q1 stays published after the audit');
-  assert.equal(h.varbits.get(18298), 1, 'correctness c1 is published on the passing audit');
+  assert.ok(passed.steps.some((step) => step.id === 'gAbCv_'), 'her passed branch hands over form 7r4-5h');
+  assert.deepEqual([...Array(8)].map((_, i) => h.varbits.get(18298 + i)), [1, 1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual([...Array(8)].map((_, i) => h.varbits.get(18290 + i)), [1, 1, 3, 1, 1, 3, 1, 2]);
+  assert.equal(h.attrs.get('current-affairs:form-answers'), '00200201', 'the completed form stays saved for relog');
 });
 
 test('Current Affairs login restores the completed form answers, correctness and dialogue flags', () => {
@@ -314,8 +360,146 @@ test('Current Affairs login restores the completed form answers, correctness and
   h.hooks.logins[0]({ player: h.player });
   assert.deepEqual([...Array(8)].map((_, i) => h.varbits.get(18290 + i)), [1, 1, 3, 1, 1, 3, 1, 2]);
   assert.deepEqual([...Array(8)].map((_, i) => h.varbits.get(18298 + i)), [1, 1, 1, 1, 1, 1, 1, 1]);
-  assert.equal(h.varbits.get(18284), 1, 'form-dialogue flag survives login');
-  assert.equal(h.varbits.get(18286), 1, 'Harry chat flag survives login');
+  // 3467 ends with varp 4956 = 16301: stage 45 and every flag 18283-18289 set.
+  assert.deepEqual([...Array(7)].map((_, i) => h.varbits.get(18283 + i)), [1, 1, 1, 1, 1, 1, 1]);
+});
+
+test('Current Affairs login mid-quest sends only the flags already set, and catches up a walked-away stage', () => {
+  const h = makeHarness('../plugins/quests/quests/CurrentAffairs.Quest', { Sailing: 22, Fishing: 10 });
+  h.attrs.set('current-affairs:stage-v2', true); // a save already on the captured ladder
+  h.quest.setStage(h.player, 10);
+  h.attrs.set('current-affairs:form-handed-in', true);
+  h.hooks.logins[0]({ player: h.player });
+  assert.equal(h.quest.getStage(h.player), 15, 'the form was taken before the player walked off');
+  assert.equal(h.varbits.get(18285), 1);
+  assert.equal(h.varbits.get(18286), 0, 'Harry not spoken to yet');
+  assert.equal(h.varbits.get(18288), 0);
+
+  h.quest.setStage(h.player, 20);
+  h.attrs.set('current-affairs:mayor-chained', true);
+  h.hooks.logins[0]({ player: h.player });
+  assert.equal(h.quest.getStage(h.player), 25, 'the mayor was chained before the player walked off');
+  assert.equal(h.varbits.get(18288), 0, 'the audit has not begun');
+  assert.equal(h.varbits.get(18289), 0);
+});
+
+test('Current Affairs first talk to Arhein introduces him and sets arhein_met (rsprox 3467)', () => {
+  const h = makeHarness('../plugins/quests/quests/CurrentAffairs.Quest', { Sailing: 22, Fishing: 10 });
+  const N = h.core.NpcIdentifiers;
+  const talk = () => h.hooks.namedNpcs.get('Arhein')['Talk-to']({ player: h.player, npcId: N.ARHEIN });
+  assert.notEqual(talk(), false);
+  const steps = h.playedDialogues.at(-1);
+  assert.deepEqual(steps.slice(0, 3).map((step) => step.npc ?? step.player), [
+    'Hello there!', 'Hello! Who are you?',
+    "The name's Arhein. I'm a local merchant. I have a variety of useful goods to sell here, and I also use my ship to deliver various items further afield.",
+  ]);
+  assert.equal(steps[3].type, 'choice', 'then the quest page\'s menu, without its "Hello again!"');
+  assert.ok(steps[3].options.some((option) => option.text === "What's with the duck?"));
+
+  h.line(N.ARHEIN, steps[2].npc).before?.();
+  assert.equal(h.varbits.get(18283), 1);
+  assert.equal(talk(), false, 'met: the page\'s "Hello again!" variant plays');
+});
+
+test("Current Affairs: after the quest Arhein plays his own page, without the quest's menus", () => {
+  const h = makeHarness('../plugins/quests/quests/CurrentAffairs.Quest', { Sailing: 22, Fishing: 10 });
+  const N = h.core.NpcIdentifiers, I = h.core.ItemIdentifiers;
+  h.quest.setStage(h.player, 45);
+  h.inventory.set(I.CURRENT_DUCK, 1);
+  h.inventory.set(I.MAYOR_OF_CATHERBY, 1);
+  assert.equal(h.hooks.namedNpcs.get('Arhein')['Talk-to']({ player: h.player, npcId: N.ARHEIN }), true);
+  const steps = h.playedDialogues.at(-1);
+  assert.equal(steps[0].npc, 'Hello again!');
+  assert.deepEqual(steps[1].options.map((option) => option.text), [
+    'What do you have for sale?', "I'm sorry, but I've lost the mayor.", 'Where abouts do you make deliveries to?', "I'd best be off.",
+  ], 'neither the duck option nor "Where can I find the Council Office?"');
+
+  const lost = () => h.hooks.conditions.map((fn) => fn({ player: h.player, npcId: N.ARHEIN, stepId: 'xUxvjw' })).find((v) => v != null);
+  assert.equal(lost(), false, 'the mayor held: the option stays hidden');
+  h.inventory.set(I.MAYOR_OF_CATHERBY, 0);
+  assert.equal(lost(), true);
+  let bankedMayors = 1;
+  h.player.getBanks = () => [{ getAmount: (id) => (id === I.MAYOR_OF_CATHERBY ? bankedMayors : 0) }];
+  assert.equal(lost(), false, 'a banked mayor is not lost');
+  bankedMayors = 0;
+  assert.equal(lost(), true);
+  const given = h.action(N.ARHEIN, 'QgVqry', { kind: 'message' });
+  assert.deepEqual(given.box, { items: [I.MAYOR_OF_CATHERBY] });
+  assert.equal(h.inventory.get(I.MAYOR_OF_CATHERBY), 1);
+  assert.equal(h.line(N.ARHEIN, 'I believe that puts us at mayor [# of replaced mayors + 27] now. Long live the mayor.').text,
+    'I believe that puts us at mayor 28 now. Long live the mayor.');
+
+  // Without the duck, Quest Helper's replacement branch from the quest page.
+  h.inventory.set(I.CURRENT_DUCK, 0);
+  assert.equal(h.hooks.namedNpcs.get('Arhein')['Talk-to']({ player: h.player, npcId: N.ARHEIN }), false);
+});
+
+test('Current Affairs boxes, the charcoal refusal, the catch and the consult follow rsprox 3467', () => {
+  const h = makeHarness('../plugins/quests/quests/CurrentAffairs.Quest', { Sailing: 22, Fishing: 10 });
+  const N = h.core.NpcIdentifiers, I = h.core.ItemIdentifiers;
+  h.quest.setStage(h.player, 10);
+  h.inventory.set(I.FORM_CR_4P, 1);
+  h.hooks.itemActions.get('Form cr-4p')['Fill-in']({ player: h.player });
+  assert.deepEqual(h.itemBoxes.at(-1), { itemId: I.FORM_CR_4P, text: "You'll need some charcoal to fill in the form with." });
+  assert.equal(h.messages.length, 0);
+
+  // Each answer is published as it is chosen.
+  h.inventory.set(I.CHARCOAL, 1);
+  h.hooks.itemActions.get('Form cr-4p')['Fill-in']({ player: h.player });
+  h.option(N.COUNCILLOR_CATHERINE, 'Trade.');
+  assert.equal(h.varbits.get(18290), 2);
+
+  // A filled form goes straight to being taken: no "looks over" box, no second "Yes, I have it here."
+  h.attrs.set('current-affairs:form-answers', '00200201');
+  const lookedOver = h.action(N.COUNCILLOR_CATHERINE, 'Gsxlse', { kind: 'message' });
+  assert.equal(lookedOver.handled, true);
+  assert.equal(lookedOver.box, undefined);
+  assert.equal(h.line(N.COUNCILLOR_CATHERINE, 'Yes, I have it here.').skip, true);
+  assert.notEqual(h.line(N.COUNCILLOR_CATHERINE, 'Yes, I have it here.').skip, true, 'only the repeat is dropped');
+
+  h.quest.setStage(h.player, 20);
+  h.inventory.set(I.TINY_NET, 1);
+  h.inventory.set(I.MAYORAL_FISHBOWL, 1);
+  h.hooks.genericObjects[0]({ player: h.player, objectId: h.core.ObjectIdentifiers.AQUARIUM, clickType: 1 });
+  assert.equal(h.inventory.get(I.MAYOR_OF_CATHERBY) ?? 0, 0, 'the net goes in a tick later');
+  h.tick();
+  assert.equal(h.inventory.get(I.MAYOR_OF_CATHERBY), 1);
+  assert.equal(h.inventory.get(I.MAYORAL_FISHBOWL), 0);
+  assert.equal(h.player.animation.getId(), 827);
+  assert.ok(h.xp.some((entry) => entry.skill === h.core.Skill.FISHING && entry.amount === 1), '1 Fishing XP for the catch');
+  assert.equal(h.transcripts.at(-1).variant, 'long-live-the-mayor-catching-the-mayor');
+  assert.deepEqual(h.action(N.HARRY, '4Mni36', { kind: 'message' }).box, { items: [I.MAYOR_OF_CATHERBY] });
+
+  h.hooks.itemActions.get('Mayor of Catherby').Consult({ player: h.player });
+  assert.equal(h.player.animation.getId(), 13081);
+  assert.deepEqual(h.action(N.MAYOR_OF_CATHERBY, 'EPiJLX', { kind: 'message' }).box, { items: [I.MAYOR_OF_CATHERBY] });
+
+  h.quest.setStage(h.player, 30);
+  h.inventory.set(I.FORM_7R4_5H, 1);
+  h.hooks.itemOnItem.find((entry) => entry.first === 'Form 7r4-5h').fn({ player: h.player,
+    usedItemId: I.FORM_7R4_5H, usedWithItemId: I.MAYOR_OF_CATHERBY });
+  assert.equal(h.inventory.get(I.FORM_7R4_5H_2), 1);
+  assert.equal(h.transcripts.at(-1).variant, 'long-live-the-mayor-having-the-mayor-sign-form-7r4-5h');
+  assert.deepEqual(h.action(N.MAYOR_OF_CATHERBY, '6m_HE-', { kind: 'message' }).box,
+    { items: [I.FORM_7R4_5H_2, I.MAYOR_OF_CATHERBY] });
+});
+
+test("Current Affairs: Arhein's mayor boxes stay item boxes beside Merlin's Crystal", () => {
+  // Arhein is on Merlin's Crystal's page too; its message handler made every Arhein box a statement.
+  const h = makeHarness('../plugins/quests/quests/CurrentAffairs.Quest', { Sailing: 22, Fishing: 10 },
+    ['../plugins/quests/quests/MerlinsCrystal.Quest']);
+  const N = h.core.NpcIdentifiers, I = h.core.ItemIdentifiers;
+  const pages = [{ page: "Merlin's Crystal" }, { page: 'Current Affairs' }];
+  for (const stepId of ['-eMfrk', 'N4WcCZ']) {
+    const event = h.action(N.ARHEIN, stepId, { kind: 'message', step: { type: 'message', id: stepId },
+      text: 'You show Arhein the mayor.', pages, playing: { page: 'Current Affairs' } });
+    assert.deepEqual(event.box, { items: [I.MAYOR_OF_CATHERBY] }, stepId);
+  }
+  // Other quests' message steps with Merlin's Crystal NPCs keep its statement box (King's Ransom knights).
+  const knight = h.action(3521, 'UWmusj', { kind: 'message', step: { type: 'message', id: 'UWmusj' },
+    text: 'The knight empties his pockets and hands you everything that might be useful.',
+    pages: [{ page: "Merlin's Crystal" }, { page: "King's Ransom" }], playing: { page: "King's Ransom" } });
+  assert.deepEqual(knight.box, { statement: true });
 });
 
 // ---------------------------------------------------------------------------
@@ -398,9 +582,15 @@ test('Prying Times crowbar, key and crate need the real materials and stages', (
   assert.ok(h.xp.some((entry) => entry.amount === 800));
 });
 
+// rsprox 3455: the grog crate is sea charting's drink crate (59283 "Pry-open") at (3013,2998).
+const pryGrogCrate = (h, extra = {}) => {
+  const event = { player: h.player, objectId: 59283, clickType: 1, option: 'Pry-open', location: { x: 3013, y: 2998, z: 0 }, handled: false, ...extra };
+  for (const fn of h.hooks.beforeObject) fn(event);
+  return event;
+};
+
 test('Prying Times does not give a second stout after the player has sampled it', () => {
   const h = makeHarness('../plugins/quests/quests/PryingTimes.Quest');
-  const O = h.core.ObjectIdentifiers;
   h.quest.setStage(h.player, 25);
   h.attrs.set('prying-times:drank-stout', true);
   h.varbits.set(19136, 1);
@@ -410,7 +600,7 @@ test('Prying Times does not give a second stout after the player has sampled it'
     location: { kind: 'at_sea', fineX: 3013 * 128, fineY: 2998 * 128 },
   }];
 
-  h.hooks.genericObjects[0]({ player: h.player, objectId: O.SEALED_CRATE });
+  pryGrogCrate(h);
 
   const line = "The crate contains a bottle of fish bladder stout, but you don't take it as you've already sampled it before.";
   assert.ok(h.boxes.includes(line));
@@ -935,15 +1125,14 @@ test('Current Affairs recovers a lost duck and a revoked form through the real v
 
 test('Prying Times needs the boat deck at the crate and blocks when task slots are full', () => {
   const h = makeHarness('../plugins/quests/quests/PryingTimes.Quest');
-  const use = h.hooks.genericObjects[0];
   h.quest.setStage(h.player, 25);
-  use({ player: h.player, objectId: 58405 });
+  assert.equal(pryGrogCrate(h).handled, true);
   assert.match(h.messages.at(-1), /on your boat at the crate/);
 
   h.varbits.set(19136, 1);
   h.sailing.activeBoatSlot = 0;
   h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 3013 * 128, fineY: 2998 * 128 } }];
-  use({ player: h.player, objectId: 58405 });
+  pryGrogCrate(h);
   assert.equal(h.transcripts.at(-1).variant, 'the-grog-reaching-the-sealed-crate');
 
   h.quest.setStage(h.player, 5);
@@ -951,6 +1140,48 @@ test('Prying Times needs the boat deck at the crate and blocks when task slots a
   h.action(h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, 'nbTB-L');
   assert.equal(h.quest.getStage(h.player), 5, 'a full board cannot accept task 600');
   assert.match(h.messages.at(-1), /more port tasks/);
+});
+
+test('Prying Times answers the Pry-open of the real drink crate from the deck at stage 25 (#7518)', () => {
+  const h = makeHarness('../plugins/quests/quests/PryingTimes.Quest');
+  const I = h.core.ItemIdentifiers, N = h.core.NpcIdentifiers;
+  const helm = [];
+  h.hooks.custom.set('sailing:leave-helm', [(event) => helm.push(event.player)]);
+  const sounds = [];
+  const sender = h.player.getPacketSender();
+  h.player.getPacketSender = () => new Proxy(sender, {
+    get: (target, key) => key === 'sendSoundEffect' ? (id) => { sounds.push(id); return target; } : target[key],
+  });
+  h.varbits.set(19136, 1);
+  h.sailing.activeBoatSlot = 0;
+  h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 3010 * 128, fineY: 2995 * 128 } }];
+
+  assert.equal(h.worldObjects.length, 0, 'no quest-only 58405 crate is placed over the drink crate');
+  assert.ok(!h.worldObjects.some((object) => object.getId?.() === 58405));
+
+  // Before the key test, and once the quest is done, sea charting answers it.
+  h.quest.setStage(h.player, 20);
+  h.inventory.set(I.CROWBAR, 1);
+  assert.equal(pryGrogCrate(h).handled, false);
+  assert.equal(h.transcripts.length, 0);
+
+  h.quest.setStage(h.player, 25);
+  assert.equal(pryGrogCrate(h, { location: { x: 2994, y: 3134, z: 0 } }).handled, false, 'another drink crate is charting\'s');
+  assert.equal(pryGrogCrate(h, { objectId: 58405 }).handled, false, "Steve's crate id is not the grog crate");
+  const event = pryGrogCrate(h);
+  assert.equal(event.handled, true);
+  assert.deepEqual(helm, [h.player], 'Pry-open lets go of the helm');
+  assert.equal(h.transcripts.at(-1).variant, 'the-grog-reaching-the-sealed-crate');
+
+  const take = h.action(N.DRINK_TROLL, 'Gyue8X', { kind: 'message' });
+  assert.equal(h.inventory.get(I.BOTTLE_OF_FISH_BLADDER_STOUT), 1);
+  assert.deepEqual(take.box, { items: [I.BOTTLE_OF_FISH_BLADDER_STOUT] }, 'the pry line sits beside the stout');
+  assert.deepEqual(sounds, [67]);
+  assert.deepEqual(h.action(N.DRINK_TROLL, 'XoCD16', { kind: 'message' }).box, { items: [I.BOTTLE_OF_FISH_BLADDER_STOUT] });
+  assert.deepEqual(h.action(N.DRINK_TROLL, 'e8ZLus', { kind: 'message' }).box, { items: [I.BOTTLE_OF_FISH_BLADDER_STOUT] });
+
+  h.quest.setStage(h.player, 35);
+  assert.equal(pryGrogCrate(h).handled, false, 'after the quest it is an ordinary drink crate');
 });
 
 test('Prying Times start gate requires both quests, both skills and an open task slot', () => {
@@ -1189,6 +1420,6 @@ test('completed Current Affairs Arhein still replaces a lost duck', () => {
   h.action(N.ARHEIN, 'VTzqPC');
   assert.equal(h.inventory.get(I.CURRENT_DUCK), 1);
   h.inventory.set(I.CURRENT_DUCK, 1);
-  assert.equal(h.hooks.variants[0]({ player: h.player, npcId: N.ARHEIN }),
-    'starting-off-talking-to-arhein-again');
+  assert.equal(h.hooks.variants[0]({ player: h.player, npcId: N.ARHEIN }), null,
+    "with the duck back, the Arhein page; Talk-to plays it without the quest duck option");
 });

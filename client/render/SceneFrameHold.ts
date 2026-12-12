@@ -4,6 +4,8 @@
  * could be drawn, and the game showed the bare sky colour for a second or more (issue #2017). While
  * the player's own square can't be drawn, the renderers present the last scene they drew instead,
  * with the interface and the loading box drawn over it as usual.
+ * The hold lasts only while the player's own square is not drawn: walking keeps it drawn while a
+ * neighbour builds (MapManager.isSquareDrawnAt).
  */
 export class SceneFrameHold {
     /** A square that never builds shouldn't freeze the view: past this, the live scene is drawn. */

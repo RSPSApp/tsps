@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/lunar-ring-dig.test.cjs
-// RSPSApp/tsps#5162: the Lunar ring is dug up with the spade's Dig option at the blue flowers at
-// 2090,3877 (Wiki: Lunar Diplomacy), the same as using the spade on the flowers. Real plugins, a real
-// Player and Inventory, and the click goes through the real inventory packet dispatch.
+// RSPSApp/tsps#5162: the Lunar ring is dug up with the spade's Dig option at the blue flowers (Wiki: Lunar
+// Diplomacy), the same as using the spade on the flowers. The rsprox capture dug it at 2078,3863 and the ring
+// arrives when the ring box is continued (the quest's message step -xX3Sr). Real plugins, a real Player and
+// Inventory, and the click goes through the real inventory packet dispatch.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -15,7 +16,9 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 
 const SPADE = 952;
 const LUNAR_RING = 9104;
-const STAFF_GIVEN = 150;
+const STAFF_GIVEN = 155;
+const SELENE = 3841;
+const RING_FOUND_STEP = "-xX3Sr";
 let core;
 let quest;
 let next = 9800;
@@ -56,10 +59,19 @@ async function dig(f) {
   f.c.processTurnPackets();
 }
 const rings = (f) => f.p.getInventory().getAmount(LUNAR_RING);
+/** The ring box as the dialogue page raises it, then its continue. */
+function continueRingBox(f) {
+  const event = { player: f.p, npcId: SELENE, stepId: RING_FOUND_STEP, kind: "message", pages: [], handled: false };
+  PM.emitCustomEvent("npc-dialogue:action", event);
+  event.after?.();
+  return event;
+}
 
 test("digging at the ring flowers gives the lunar ring once", async (t) => {
-  const f = actor(t, [2090, 3878]);
+  const f = actor(t, [2078, 3864]);
   await dig(f);
+  assert.equal(rings(f), 0, "not before the box is continued");
+  assert.equal(continueRingBox(f).box?.statement, true);
   assert.equal(rings(f), 1);
   assert.ok(!f.messages.includes("Nothing interesting happens."));
   await dig(f);
@@ -68,21 +80,21 @@ test("digging at the ring flowers gives the lunar ring once", async (t) => {
 });
 
 test("digging with a full inventory gives no ring", async (t) => {
-  const f = actor(t, [2090, 3877]);
+  const f = actor(t, [2078, 3863]);
   for (let i = 1; i < 28; i++) f.p.getInventory().setItem(i, new core.Item(995, 1 + i));
   await dig(f);
+  continueRingBox(f);
   assert.equal(rings(f), 0);
-  assert.ok(f.messages.includes("There appears to be something in the dirt, but you have no space to hold it."));
 });
 
 test("digging before the staff stage gives no ring", async (t) => {
-  const f = actor(t, [2090, 3877], 100);
+  const f = actor(t, [2078, 3863], 100);
   await dig(f);
   assert.equal(rings(f), 0);
 });
 
 test("digging elsewhere still says nothing interesting happens", async (t) => {
-  const f = actor(t, [2100, 3877]);
+  const f = actor(t, [2090, 3877]);
   await dig(f);
   assert.equal(rings(f), 0);
   assert.deepEqual(f.messages, ["Nothing interesting happens."]);

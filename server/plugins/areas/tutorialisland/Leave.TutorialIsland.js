@@ -3,7 +3,7 @@
  * display name and appearance screens before it are not part of this tutorial); the answer picks
  * the transcripts' "brand new" or "played before" lines later on. The island ends as captured:
  * the Magic Instructor sends you off with the Home Teleport, and arriving in Lumbridge clears
- * your items, gives the starter kit and finishes the tutorial. The Gielinor Guide also offers to
+ * your items, gives the starter kit (`TutorialIsland:starterKit` replaces it) and finishes the tutorial. The Gielinor Guide also offers to
  * skip the island (ours; `TutorialIsland:allowSkip` in world.json turns it off). Skipping misses
  * the Ironman tutor, so it asks whether to become an Ironman first and, if so, opens his setup
  * interface with every mode allowed, as on the island.
@@ -16,6 +16,8 @@ const { STEP } = T;
 const TUTORIAL_SPAWN = Object.freeze({ x: 3094, y: 3104, z: 0 });
 /** The Home Teleport lands here (Lumbridge); worlds that start elsewhere move the player on. */
 const LUMBRIDGE = Object.freeze({ x: 3222, y: 3218 });
+/** The progress of an account that never did the island (below the first step). */
+const NOT_STARTED = 0;
 
 let core, Items, pluginApi;
 
@@ -36,23 +38,114 @@ function clearItems(player) {
   player.getUpdateFlag().flag(core.Flag.APPEARANCE);
 }
 
+/**
+ * world.json pluginConfig: a host's own starter kit, replacing the captured one, e.g.
+ * [{ "id": 1351, "amount": 1 }, { "id": "COINS", "amount": 5000 }]. An id is an item id or an
+ * ItemIdentifiers name. Unset keeps the captured kit; an empty list gives no items.
+ */
+const STARTER_KIT_CONFIG = "TutorialIsland:starterKit";
+/** The largest stack an item container, the floor or the client's obj packets hold. */
+const MAX_STACK_AMOUNT = 0x7fffffff;
+
 /** The starter kit, as captured on arrival in Lumbridge. */
+function capturedStarterKit() {
+  return [
+    ...[
+      Items.BRONZE_AXE, Items.BRONZE_PICKAXE, Items.TINDERBOX, Items.SMALL_FISHING_NET, Items.SHRIMPS,
+      Items.BRONZE_DAGGER, Items.BRONZE_SHORTSWORD, Items.WOODEN_SHIELD, Items.SHORTBOW,
+    ].map((id) => ({ id, amount: 1 })),
+    { id: Items.BRONZE_ARROW, amount: 25 },
+    { id: Items.AIR_RUNE, amount: 25 },
+    { id: Items.MIND_RUNE, amount: 15 },
+    { id: Items.BUCKET, amount: 1 },
+    { id: Items.POT, amount: 1 },
+    { id: Items.BREAD, amount: 1 },
+    { id: Items.WATER_RUNE, amount: 6 },
+    { id: Items.EARTH_RUNE, amount: 4 },
+    { id: Items.BODY_RUNE, amount: 2 },
+  ];
+}
+
+/** An entry's item id, from a number or an ItemIdentifiers name; null when it names no item. */
+function starterItemId(id) {
+  // Number(null) and Number(true) are real items (0 and 1): only numbers and strings name one.
+  if (typeof id !== "number" && typeof id !== "string") return null;
+  const resolved = typeof id === "string" && !/^\d+$/.test(id.trim())
+    ? Items[id.trim().toUpperCase().replace(/[\s-]+/g, "_")]
+    : Number(id);
+  if (!Number.isInteger(resolved) || resolved < 0) return null;
+  return core.ItemDefinition.forId(resolved) === core.ItemDefinition.DEFAULT ? null : resolved;
+}
+
+const warnedStarterKit = new Set();
+function warnStarterKit(problem) {
+  if (warnedStarterKit.has(problem)) return;
+  warnedStarterKit.add(problem);
+  console.warn(`[TutorialIsland] world config pluginConfig "${STARTER_KIT_CONFIG}": ${problem}`);
+}
+
+/** The kit to give: the world's own when it sets one, otherwise the captured kit. */
+function starterKit() {
+  const configured = pluginApi.getPluginConfig(STARTER_KIT_CONFIG);
+  if (configured === null || configured === undefined) return capturedStarterKit();
+  if (!Array.isArray(configured)) {
+    warnStarterKit("must be a list of { \"id\", \"amount\" } entries; the default kit is given");
+    return capturedStarterKit();
+  }
+  const kit = [];
+  for (const entry of configured) {
+    const id = starterItemId(entry && typeof entry === "object" ? entry.id : entry);
+    const amount = entry && typeof entry === "object" && entry.amount !== undefined ? Number(entry.amount) : 1;
+    if (id === null) warnStarterKit(`${JSON.stringify(entry)} names no item; skipped`);
+    else if (!Number.isInteger(amount) || amount < 1 || amount > MAX_STACK_AMOUNT) {
+      warnStarterKit(`${JSON.stringify(entry)} needs a whole amount from 1 to ${MAX_STACK_AMOUNT}; skipped`);
+    }
+    else kit.push({ id, amount });
+  }
+  return kit;
+}
+
+/** An Ultimate Ironman can't open the bank (Wiki: Tutorial Island), so overflow is dropped for them. */
+function canUseBank(player) {
+  const query = { player };
+  pluginApi.emitCustomEvent("ironman:mode", query);
+  return query.mode !== "ultimate";
+}
+
+/**
+ * Gives the starter kit. What the inventory can't hold goes to the bank, un-noted as the bank
+ * holds it. For a player who can't bank it is returned instead, to drop once they have arrived.
+ */
 function giveStarterKit(player) {
   const inv = player.getInventory();
-  for (const item of [
-    Items.BRONZE_AXE, Items.BRONZE_PICKAXE, Items.TINDERBOX, Items.SMALL_FISHING_NET, Items.SHRIMPS,
-    Items.BRONZE_DAGGER, Items.BRONZE_SHORTSWORD, Items.WOODEN_SHIELD, Items.SHORTBOW,
-  ]) inv.adds(item, 1);
-  inv.adds(Items.BRONZE_ARROW, 25);
-  inv.adds(Items.AIR_RUNE, 25);
-  inv.adds(Items.MIND_RUNE, 15);
-  inv.adds(Items.BUCKET, 1);
-  inv.adds(Items.POT, 1);
-  inv.adds(Items.BREAD, 1);
-  inv.adds(Items.WATER_RUNE, 6);
-  inv.adds(Items.EARTH_RUNE, 4);
-  inv.adds(Items.BODY_RUNE, 2);
+  const banks = canUseBank(player);
+  const toDrop = [];
+  for (const { id, amount } of starterKit()) {
+    const carried = inv.getAddableAmount(new core.Item(id, amount));
+    if (carried > 0) inv.adds(id, carried);
+    if (carried >= amount) continue;
+    if (banks) player.getBank(0).adds(core.ItemDefinition.forId(id).unNote(), amount - carried);
+    else toDrop.push({ id, amount: amount - carried });
+  }
   T.giveBankCoins(player);
+  return toDrop;
+}
+
+/**
+ * Drops kit overflow at the player's feet, owned by them, as one stack: noted when the item
+ * doesn't stack but has a note, so a large amount is one pile rather than one per item. An item
+ * with neither drops one each.
+ */
+function dropStarterItems(player, items) {
+  for (const { id, amount } of items) {
+    const definition = core.ItemDefinition.forId(id);
+    const noteId = definition.getNoteId();
+    const dropId = !definition.isStackable() && noteId >= 0 && core.ItemDefinition.forId(noteId).isNoted() ? noteId : id;
+    const stacks = dropId !== id || definition.isStackable();
+    for (let i = 0; i < (stacks ? 1 : amount); i++) {
+      core.ItemOnGroundManager.registers(player, new core.Item(dropId, stacks ? amount : 1));
+    }
+  }
 }
 
 /**
@@ -69,7 +162,7 @@ const SKIP_PENDING_ATTRIBUTE = "tutorial-island:skip-pending";
 function complete(player) {
   player.setAttribute(SKIP_PENDING_ATTRIBUTE, null);
   clearItems(player);
-  giveStarterKit(player);
+  const toDrop = giveStarterKit(player);
   const destination = { player, location: null, welcome: null };
   pluginApi.emitCustomEvent("tutorial-island:destination", destination);
   const spawn = core.GameConstants.DEFAULT_LOCATION;
@@ -78,6 +171,7 @@ function complete(player) {
     const { x, y, z = 0 } = destination.location;
     player.moveTo(new core.Location(x, y, z));
   } else if (!nearLumbridge || T.atTutorial(player)) player.moveTo(spawn.clone());
+  dropStarterItems(player, toDrop);
   T.setProgress(player, STEP.COMPLETED);
   player.getPacketSender().sendVarbit(T.data.varbits.freeStuffCheck, 1);
   const { welcome, welcomeLumbridge, welcomeLumbridgeItem } = T.data.messages;
@@ -166,6 +260,24 @@ function onLeave(request) {
   if (request.handled || !request.player || !T.isActive(request.player)) return;
   request.handled = true;
   complete(request.player);
+}
+
+/**
+ * "account:skip-onboarding": a test account (the agent MCP's login) that hasn't started the island
+ * never does it, and stands at the world's spawn as a new account does on a world without the
+ * tutorial (ours): no starter kit, no welcome box, and Learning the Ropes not completed (no scroll
+ * to close, no quest point). One that has talked to the Gielinor Guide keeps its progress.
+ */
+function skipOnboarding({ player }) {
+  if (!player || !T.isActive(player) || T.progress(player) > STEP.GIELINOR_TALK) return;
+  if (player.getInterfaceId?.() === T.data.interfaces.experience) player.getPacketSender().sendInterfaceRemoval();
+  player.setAttribute(SKIP_PENDING_ATTRIBUTE, null);
+  player.moveTo(core.GameConstants.DEFAULT_LOCATION.clone());
+  // Back to no progress: the step listeners take the island's interface down and put the tutorial
+  // varp and the quest back to unstarted, and other plugins undo what they set up for the island.
+  T.setProgress(player, NOT_STARTED);
+  player.setAttribute(T.PROGRESS_ATTRIBUTE, null);
+  pluginApi.emitCustomEvent("tutorial:completed", { player });
 }
 
 // The first Talk-to with the Gielinor Guide offers to skip the island.
@@ -272,9 +384,10 @@ module.exports = function attach(api) {
   api.registerCommand("tutlast", ({ player }) => stepBy(player, -1), core.PlayerRights.ADMINISTRATOR, "Return to the previous tutorial step");
   api.onNpcInteraction("Gielinor Guide", { "Talk-to": talkToGielinorGuide });
   api.onPlayerLogin(onLogin);
+  api.onCustomEvent("account:skip-onboarding", skipOnboarding);
   api.onCanTeleport(onCanTeleport);
   api.onPlayerProcess(onProcess);
   api.onCustomEvent("tutorial-island:leave", onLeave);
 };
 
-Object.assign(module.exports, { complete, skipTutorial, finishSkip, onLogin, SKIP_PENDING_ATTRIBUTE });
+Object.assign(module.exports, { complete, skipTutorial, finishSkip, onLogin, skipOnboarding, SKIP_PENDING_ATTRIBUTE });

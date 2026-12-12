@@ -9,6 +9,13 @@ import { hintArrow } from "../../game/HintArrow";
  */
 export const MINIMAP_REFRESH_MS = 200;
 
+/**
+ * Shortest time between redraws caused only by other players' and NPCs' dots. A dot crosses about
+ * a pixel in this time, and among NPCs one is nearly always moving, so without it a player standing
+ * still redraws the minimap every frame.
+ */
+export const MINIMAP_DOTS_MS = 100;
+
 /** The parts of the client the minimap signature reads (OsrsClient fits it). */
 export type MinimapSignatureSource = {
     controlledPlayerServerId: number;
@@ -38,8 +45,8 @@ export type MinimapSignatureSource = {
 const mix = (hash: number, value: number): number => Math.imul(hash ^ (value | 0), 0x01000193);
 
 /**
- * A hash of everything the minimap draws from frame to frame: the player's position, plane and
- * camera yaw, zoom, the destination flag, and every player, NPC and ground item dot. NaN (never
+ * A hash of what must redraw the minimap at once: the player's position, plane and camera yaw,
+ * zoom, the destination flag and ground item dots (minimapDotsSignature has the moving dots). NaN (never
  * equal) while it cannot tell, so the minimap redraws: on a boat (the deck moves under the
  * player), or with a hint arrow up (it blinks and follows its target).
  */
@@ -62,6 +69,15 @@ export function minimapSignature(client: MinimapSignatureSource): number {
     h = mix(h, Math.round((client.minimapZoom ?? 4) * 1024));
     h = mix(h, ClientState.destinationWorldX);
     h = mix(h, ClientState.destinationWorldY);
+    h = mix(h, client.groundItems?.getVersion?.() ?? 0);
+    return h >>> 0;
+}
+
+/** A hash of every other player's and NPC's dot (see MINIMAP_DOTS_MS). */
+export function minimapDotsSignature(client: MinimapSignatureSource): number {
+    const players = client.playerEcs;
+    const localId = client.controlledPlayerServerId | 0;
+    let h = 0x811c9dc5;
     if (players?.getAllServerIds) {
         for (const id of players.getAllServerIds()) {
             if (id === localId) continue;
@@ -85,6 +101,5 @@ export function minimapSignature(client: MinimapSignatureSource): number {
             h = mix(h, npcs.getNpcTypeId?.(id) ?? -1);
         }
     }
-    h = mix(h, client.groundItems?.getVersion?.() ?? 0);
     return h >>> 0;
 }

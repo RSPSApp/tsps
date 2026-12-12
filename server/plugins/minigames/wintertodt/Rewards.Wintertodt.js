@@ -11,7 +11,8 @@
  * 5/25 coins and 1/25 each saltpetre and dynamite. A skill table tries its items best first,
  * each at interpolate(level, low, high) / 256. Materials come noted. A fourth pair of warm
  * gloves becomes a magic seed and a fourth bruma torch 2-3 torstol seeds; the pyromancer piece
- * is the one owned least (ties: garb, hood, robe, boots).
+ * is the one owned least (ties: garb, hood, robe, boots). Wiki ("Bruma torch"): the torches
+ * counted are those in the bank, inventory and the POH magic wardrobe.
  *
  * A league's boosted drops ("drops:chance" { player, source: "Wintertodt", rules }) make a
  * unique that many times as likely: 1/150 at 5x is 5/150 (the Wiki's 1/30).
@@ -110,6 +111,19 @@ function owned(player, id) {
   return count;
 }
 
+/**
+ * Bruma torches for the cart's fourth-torch check: carried, worn, banked and stored in the
+ * house's magic wardrobe (Wiki "Bruma torch"). Ours: the off-hand form counts as a torch too;
+ * the Wiki calls it the same torch ("functions identically") but doesn't name it here.
+ */
+function ownedTorches(player) {
+  const I = ids();
+  const torches = [I.BRUMA_TORCH, I.BRUMA_TORCH_OFF_HAND_];
+  const stored = { player, itemIds: torches, count: 0 };
+  Shared.api()?.emitCustomEvent?.("construction:costume-retrieve", stored);
+  return torches.reduce((sum, id) => sum + owned(player, id), 0) + (Number.isSafeInteger(stored.count) ? stored.count : 0);
+}
+
 function noted(id) {
   const note = Shared.core().ItemDefinition.forId(id)?.getNoteId?.() ?? -1;
   return note > 0 ? note : id;
@@ -161,7 +175,7 @@ function roll(player, random = Math.random, boost = dropBoost(player)) {
     return owned(player, I.WARM_GLOVES) >= EXTRA_COPIES ? { id: I.MAGIC_SEED, amount: 1 } : { id: I.WARM_GLOVES, amount: 1 };
   }
   if (oneIn(random, UNIQUE_CHANCE.BRUMA_TORCH, boostOf(boost, I.BRUMA_TORCH))) {
-    return owned(player, I.BRUMA_TORCH) >= EXTRA_COPIES
+    return ownedTorches(player) >= EXTRA_COPIES
       ? { id: I.TORSTOL_SEED, amount: between(random, 2, 3) }
       : { id: I.BRUMA_TORCH, amount: 1 };
   }
@@ -179,4 +193,4 @@ function rollCrate(player, random = Math.random, boost = dropBoost(player)) {
   return rollMain(player, random);
 }
 
-module.exports = { SKILL_TABLES, interpolate, dropBoost, roll, rollCrate, owned, pyromancerPiece, rollSkillTable };
+module.exports = { SKILL_TABLES, interpolate, dropBoost, roll, rollCrate, owned, ownedTorches, pyromancerPiece, rollSkillTable };

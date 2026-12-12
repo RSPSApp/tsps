@@ -1,0 +1,191 @@
+// Run after `yarn build`: node --test tests/generic-chests.test.cjs
+// Generic household chests (chestclosed 375 / chestopen 378) against rsprox captures:
+//   Open:   after live's arrive delay (walked up: step S, face S+1), BUSY varbit, human_openchest 536
+//           and synth 52 at S+2, the open loc at S+3 with BUSY cleared (local 1001331 t474-477,
+//           1001332 t724-730, 1002612 t26-29 and t31-35); standing still, it acts at once.
+//   Search: "You search the chest but find nothing." (6/6 attempts in 5 recordings).
+//   Shut:   human_closechest 535 and synth 51, the closed loc back a tick later (3231, 1001332).
+"use strict";
+
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, afterEach, test } = require("node:test");
+
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+
+const CLOSED = 375; // chestclosed
+const OPEN = 378; // chestopen
+// The Lumbridge chest the captures used (local 1001331: loc_add_change chestopen at 3192,3273, rotation 3).
+const CHEST = [3192, 3273, 0];
+const BUSY_VARBIT = 12393;
+
+let core;
+let next = 6400;
+const players = [];
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PluginManager.getCoreApi();
+  core.ObjectDefinition.init();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(CHEST[0], CHEST[1]);
+  PluginManager.emitServerStartup({});
+});
+after(() => PluginManager.emitServerShutdown({}));
+afterEach(() => {
+  tick(4);
+  for (const player of players.splice(0)) {
+    player.setRegistered(false);
+    core.TaskManager.cancelTasks(player.getIndex());
+  }
+  // Put the map's closed chest back for the next test.
+  for (const id of [OPEN, CLOSED]) {
+    const object = core.MapObjects.get(id, new core.Location(...CHEST), null);
+    if (object && id === OPEN) {
+      core.ObjectManager.replaceInPlace(object, new core.GameObject(CLOSED, object.getLocation().clone(),
+        object.getType(), object.getFace(), null));
+    }
+  }
+});
+
+function actor(x = CHEST[0], y = CHEST[1] - 1) {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const player = new Player(new PlayerSession(channel));
+  player.setIndex(next++);
+  player.setUsername("chest" + player.getIndex());
+  player.setRegistered(true);
+  player.setLocation(new core.Location(x, y, CHEST[2]));
+  player.needsPlacement = false;
+  const messages = [];
+  const animations = [];
+  const sounds = [];
+  const varbits = [];
+  const sender = player.getPacketSender();
+  const sendMessage = sender.sendMessage.bind(sender);
+  sender.sendMessage = (message) => { messages.push(message); return sendMessage(message); };
+  const sendSound = sender.sendSoundEffect.bind(sender);
+  sender.sendSoundEffect = (id, loops, delay) => { sounds.push([id, loops, delay]); return sendSound(id, loops, delay); };
+  const sendVarbit = sender.sendVarbit.bind(sender);
+  sender.sendVarbit = (id, value) => { varbits.push([id, value]); return sendVarbit(id, value); };
+  const perform = player.performAnimation.bind(player);
+  player.performAnimation = (animation) => {
+    animations.push(animation.getId?.() ?? animation.id);
+    return perform(animation);
+  };
+  players.push(player);
+  return { player, messages, animations, sounds, varbits };
+}
+
+/** One world tick in World.process order: tasks, then movement/walk-to (where clicks resolve). */
+function tick(count = 1) {
+  for (let i = 0; i < count; i++) {
+    core.World.processCycle++;
+    core.TaskManager.process();
+    for (const player of players) {
+      player.getMovementQueue().process();
+      core.TaskManager.processWalkTo(player.getIndex());
+    }
+  }
+}
+
+function click(player, id, option) {
+  new ObjectActionPacketListener().executeAction(player, id, CHEST[0], CHEST[1], option);
+}
+
+const hasLoc = (id) => core.MapObjects.get(id, new core.Location(...CHEST), null) != null;
+
+function until(condition, limit = 10) {
+  for (let i = 0; i < limit && !condition(); i++) tick();
+  return condition();
+}
+
+test("the map has the captured closed chest", () => {
+  assert.ok(hasLoc(CLOSED), "chestclosed at 3192,3273");
+  assert.deepEqual(core.ObjectDefinition.forId(OPEN).getInteractions().slice(1, 3), ["Search", "Shut"]);
+});
+
+test("a walked-up Open waits the arrive delay: animation two ticks after the step, open loc a tick later", () => {
+  // From 3192,3271 the player walks round to the chest's west side (3191,3273).
+  const { player, messages, animations, sounds, varbits } = actor(CHEST[0], CHEST[1] - 2);
+  click(player, CLOSED, 1);
+  let last = player.getLocation().clone();
+  let stepTick = null; // the arrival: the tick of the last step
+  const timeline = [];
+  for (let t = 1; t <= 6; t++) {
+    tick();
+    if (!player.getLocation().equals(last)) { stepTick = t; last = player.getLocation().clone(); }
+    timeline.push({ t, anim: animations.includes(536), open: hasLoc(OPEN) });
+  }
+  assert.ok(stepTick != null, "the player walks up");
+  const animTick = timeline.find((row) => row.anim)?.t;
+  const openTick = timeline.find((row) => row.open)?.t;
+  assert.equal(animTick, stepTick + 2, "face on S+1, human_openchest on S+2 (arrive delay)");
+  assert.equal(openTick, stepTick + 3, "open loc on S+3");
+  assert.deepEqual(sounds, [[52, 1, 0]], "synth 52");
+  assert.deepEqual(varbits.filter(([id]) => id === BUSY_VARBIT), [[BUSY_VARBIT, 1], [BUSY_VARBIT, 0]]);
+  assert.deepEqual(messages, [], "no chat line on Open");
+});
+
+test("an Open while already standing next to the chest animates on the handler tick, open a tick later", () => {
+  const { player, animations, varbits } = actor();
+  tick(2); // settled: no step last tick
+  click(player, CLOSED, 1);
+  assert.ok(until(() => animations.includes(536)), "human_openchest 536");
+  assert.deepEqual(varbits.filter(([id]) => id === BUSY_VARBIT), [[BUSY_VARBIT, 1]]);
+  assert.ok(hasLoc(CLOSED) && !hasLoc(OPEN), "the loc swaps on the next tick, not the handler tick");
+  tick();
+  assert.ok(hasLoc(OPEN) && !hasLoc(CLOSED), "the open chest a tick later");
+  assert.deepEqual(varbits.filter(([id]) => id === BUSY_VARBIT), [[BUSY_VARBIT, 1], [BUSY_VARBIT, 0]]);
+});
+
+test("Search on the open chest gives the captured line, Shut closes it a tick after its animation", () => {
+  const { player, messages, animations, sounds } = actor();
+  click(player, CLOSED, 1);
+  assert.ok(until(() => hasLoc(OPEN)));
+  click(player, OPEN, 2);
+  assert.ok(until(() => messages.length > 0));
+  assert.deepEqual(messages, ["You search the chest but find nothing."]);
+
+  click(player, OPEN, 3);
+  assert.ok(until(() => animations.includes(535)), "human_closechest 535");
+  assert.ok(sounds.some(([id]) => id === 51), "synth 51");
+  assert.ok(hasLoc(OPEN), "still open on the animation tick");
+  tick();
+  assert.ok(hasLoc(CLOSED) && !hasLoc(OPEN), "closed a tick later");
+});
+
+test("two players opening one chest on the same tick make one swap", () => {
+  const first = actor();
+  const second = actor();
+  click(first.player, CLOSED, 1);
+  click(second.player, CLOSED, 1);
+  assert.ok(until(() => hasLoc(OPEN)));
+  tick(2);
+  const at = new core.Location(...CHEST);
+  const locs = (core.MapObjects.mapObjects.get(core.MapObjects.getHash(...CHEST)) ?? []).map((o) => o.getId());
+  assert.deepEqual(locs.filter((id) => id === OPEN || id === CLOSED), [OPEN], `one open chest at ${at}`);
+});
+
+test("a walked-up Open whose chest another player opened during the arrive delay plays nothing", () => {
+  const b = actor(CHEST[0] - 1, CHEST[1]); // already at the chest's west side
+  const a = actor(CHEST[0], CHEST[1] - 2); // walks round to it
+  tick(2); // b settles
+  click(a.player, CLOSED, 1);
+  // b opens the chest on a's arrival tick, so b's swap lands on a's arrive-delay due tick.
+  tick(2);
+  click(b.player, CLOSED, 1);
+  tick(6);
+  assert.ok(hasLoc(OPEN), "b opened it");
+  assert.ok(b.animations.includes(536));
+  assert.ok(!a.animations.includes(536), "a opens nothing: the closed chest is gone");
+  assert.deepEqual(a.varbits.filter(([id]) => id === BUSY_VARBIT), []);
+});

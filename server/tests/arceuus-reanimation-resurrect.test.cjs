@@ -15,6 +15,7 @@ const { Spell } = require("../dist/game/content/combat/magic/Spell");
 const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 const { World } = require("../dist/game/World");
 const { TaskManager } = require("../dist/game/task/TaskManager");
+const { Location } = require("../dist/game/model/Location");
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -77,19 +78,35 @@ test("each Resurrect casts human_spellcast_resurrect with its kind's graphic, an
   }
 });
 
-test("a summoned thrall plays its rising animation and graphic", () => {
-  const thrall = recorder({ setOwner() {}, setPet() {}, setUntargetable() {}, setFollowing() {} });
+test("a summoned thrall plays its rising animation and graphic on its first live tick", () => {
+  const thrall = recorder({
+    setOwner() {}, setFlag() {}, setUntargetable() {},
+    isRegistered: () => true,
+    getAttribute: () => null, setAttribute() {},
+    getInteractingMobile: () => null, setMobileInteraction() {},
+    getMovementQueue: () => ({ reset() {} }),
+    calculateDistance: () => 1, getAttackAnim: () => 0,
+  });
   const attributes = new Map();
   const player = {
     getAttribute: (key) => attributes.get(key) ?? null,
     setAttribute: (key, value) => attributes.set(key, value),
     getSkillManager: () => ({ decreaseCurrentLevel() {}, getCurrentLevel: () => 99 }),
-    getLocation: () => ({ clone: () => ({}) }),
+    getLocation: () => new Location(3200, 3200, 0),
+    getPacketSender: () => ({ sendVarbit() {}, sendSoundEffect() {}, getVarbit: () => 0 }),
+    getCombat: () => ({ getTarget: () => null }),
+    isRegistered: () => true,
   };
+  const tasks = [];
   withStub(NPC, "create", () => thrall, () =>
     withStub(World, "getAddNPCQueue", () => ({ push() {} }), () =>
-      withStub(TaskManager, "submit", () => {}, () =>
+      withStub(TaskManager, "submit", (task) => { task.setRunning(true); tasks.push(task); }, () =>
         ArceuusThralls.summon(player, 10886, 6, 3, 1, { rise: 13685, impact: 1905 }))));
+  // Live rides them on the add itself; the add packet drops what was performed before the
+  // thrall is live, so they ride its first registered tick instead.
+  assert.deepEqual(thrall.animations, []);
+  assert.deepEqual(thrall.graphics, []);
+  for (const task of tasks) if (task.isRunning()) task.tick();
   assert.deepEqual(thrall.animations, [13685]);
   assert.deepEqual(thrall.graphics, [1905]);
 });

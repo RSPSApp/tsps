@@ -39,6 +39,147 @@ PluginManager.createApi("LocQuestState").onCustomEvent("quest:is-complete", (que
 /** Quests the loc gates read as started (`quest:is-started`). */
 const questsStarted = new Set();
 PluginManager.createApi("LocQuestStarted").onCustomEvent("quest:is-started", (query) => { if (questsStarted.has(query.key)) query.started = true; });
+
+/** A registered actor using the real object packet and World tick order. */
+function elevatorActor(t, from = [1311, 3806, 0]) {
+  const channel = { kind: "test", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel);
+  const player = new Player(session, new core.Location(...from));
+  const name = `elevator${Math.floor(Math.random() * 1000000)}`;
+  player.setUsername(name).setLongUsername(core.Misc.stringToLongBigInt(name));
+  player.setAttribute("bot-skip-persistence", true);
+  assert.equal(core.World.getPlayers().add(player), true);
+  session.setPlayer(player);
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const connection = new ClientConnection(channel);
+  connection.player = player;
+  session.setTurnPacketProcessor(() => connection.processTurnPackets());
+  for (let i = 0; i < 3; i++) core.World.process();
+  const events = [];
+  const record = (kind, value) => events.push({ tick: core.World.getProcessCycle(), kind, value });
+  const animate = player.performAnimation.bind(player);
+  t.mock.method(player, "performAnimation", (animation) => {
+    record("animation", animation.getId()); return animate(animation);
+  });
+  const sender = player.getPacketSender();
+  const sound = sender.sendSound.bind(sender);
+  t.mock.method(sender, "sendSound", (id, loops, delay) => {
+    record("sound", [id, loops, delay]); return sound(id, loops, delay);
+  });
+  const face = player.setPositionToFace.bind(player);
+  t.mock.method(player, "setPositionToFace", (where) => {
+    if (where) record("face", [where.getX(), where.getY(), where.getZ()]);
+    return face(where);
+  });
+  t.after(() => {
+    core.TaskManager.cancelTasks(player);
+    core.TaskManager.cancelTasks(player.getIndex());
+    if (player.isRegistered()) core.World.getPlayers().remove(player);
+  });
+  return { player, connection, events };
+}
+
+async function activateElevator(actor) {
+  return actor.connection.dispatch([{ type: "object_option", id: 34359, x: 1311, y: 3807, clickType: 1 }]);
+}
+
+function elevatorTurns(actor, count) {
+  const positions = [];
+  for (let i = 0; i < count; i++) {
+    core.World.process();
+    const at = actor.player.getLocation();
+    positions.push({ tick: core.World.getProcessCycle(), at: [at.getX(), at.getY(), at.getZ()] });
+  }
+  return positions;
+}
+
+function reachLever(actor) {
+  for (let i = 0; i < 20 && !actor.events.some((event) => event.kind === "animation" && event.value === 798); i++) {
+    elevatorTurns(actor, 1);
+  }
+  assert.ok(actor.events.some((event) => event.kind === "animation" && event.value === 798));
+}
+
+test("Karuulm elevator routes a distant click and does not duplicate a running crossing", async (t) => {
+  locAt(34359, 1311, 3807, 0);
+  const actor = elevatorActor(t, [1311, 3802, 0]);
+  await activateElevator(actor);
+  reachLever(actor);
+  await activateElevator(actor);
+  const positions = elevatorTurns(actor, 8);
+  assert.equal(actor.events.filter((event) => event.kind === "animation" && event.value === 798).length, 1);
+  assert.equal(actor.events.filter((event) => event.kind === "sound" && event.value[0] === 2400).length, 1);
+  assert.deepEqual(positions.at(-1).at, [1311, 10188, 0]);
+  assert.equal(actor.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+for (const change of ["death", "logout", "displacement", "replacement hold"]) {
+  test(`Karuulm elevator cancels after the lever on ${change} without a delayed landing`, async (t) => {
+    locAt(34359, 1311, 3807, 0);
+    const actor = elevatorActor(t);
+    await activateElevator(actor);
+    reachLever(actor);
+    const movement = actor.player.getMovementQueue();
+    assert.equal(movement.isMovementBlocked(), true);
+    if (change === "death") actor.player.setHitpoints(0);
+    if (change === "logout") core.World.queueLogoutRequest(actor.player);
+    if (change === "displacement") actor.player.moveTo(new core.Location(1312, 3806, 0));
+    if (change === "replacement hold") movement.setBlockMovement(true);
+    const positions = elevatorTurns(actor, 8);
+    assert.ok(positions.every((entry) => entry.at[1] !== 10188), "cancelled crossing never lands below");
+    assert.equal(movement.isMovementBlocked(), change === "replacement hold",
+      "releases only its own hold, preserving another owner's replacement");
+    if (change === "logout") assert.equal(actor.player.isRegistered(), false);
+    if (change === "replacement hold") movement.setBlockMovement(false);
+  });
+}
+
+test("Karuulm elevator refuses an existing movement hold and cancels a replacement walk before stepping", async (t) => {
+  locAt(34359, 1311, 3807, 0);
+  const held = elevatorActor(t);
+  held.player.getMovementQueue().setBlockMovement(true);
+  await activateElevator(held);
+  elevatorTurns(held, 10);
+  assert.equal(held.events.some((event) => event.kind === "animation" && event.value === 798), false);
+  assert.equal(held.player.getMovementQueue().isMovementBlocked(), true);
+  held.player.getMovementQueue().setBlockMovement(false);
+
+  const actor = elevatorActor(t);
+  await activateElevator(actor);
+  // Run the ordinary click's arrival callback, but replace its queued northward step
+  // with the player's real walk packet before the following movement pass.
+  for (let i = 0; i < 4 && actor.player.getMovementQueue().isAtDestination(); i++) elevatorTurns(actor, 1);
+  await actor.connection.dispatch([{ type: "move", worldX: 1312, worldY: 3806, modifierFlags: 0, run: false }]);
+  const positions = elevatorTurns(actor, 10);
+  assert.equal(actor.events.some((event) => event.kind === "animation" && event.value === 798), false);
+  assert.ok(positions.every((entry) => entry.at[1] !== 10188));
+  assert.equal(actor.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("Karuulm elevator follows the two captured lever sequences through the real object click and World", async (t) => {
+  // Public RSProx3014 ticks164–171 and3013 ticks648–655, both revision231.1.
+  locAt(34359, 1311, 3807, 0);
+  const actor = elevatorActor(t);
+  await activateElevator(actor);
+  const positions = elevatorTurns(actor, 10);
+  t.diagnostic(JSON.stringify({ positions, events: actor.events }));
+  const lever = actor.events.find((event) => event.kind === "animation" && event.value === 798);
+  assert.ok(lever, "Activate plays captured human_boxlever798, not a bare teleport");
+  const onto = positions.find((entry) => entry.at.join() === "1311,3807,0");
+  const landing = positions.find((entry) => entry.at.join() === "1311,10188,0");
+  assert.ok(onto, "the player walks onto the actual elevator tile");
+  assert.equal(lever.tick, onto.tick + 3);
+  assert.equal(landing.tick, onto.tick + 5);
+  assert.deepEqual(actor.events.filter((event) => event.kind === "sound").map((event) =>
+    [event.tick - onto.tick, ...event.value]), [[3, 2400, 1, 0], [4, 1541, 1, 20]]);
+  assert.ok(actor.events.some((event) => event.kind === "face" && event.tick === onto.tick + 2
+    && event.value.join() === "1310,3807,0"), "faces west toward the lever before pulling");
+  assert.ok(actor.events.some((event) => event.kind === "face" && event.tick === landing.tick
+    && event.value.join() === "1311,10189,0"), "faces north after landing");
+  assert.ok(actor.player.getForceMovement() == null, "the captured step is ordinary walking");
+  assert.equal(actor.player.getMovementQueue().isMovementBlocked(), false);
+});
 const prompts = [];
 const emitted = [];
 
@@ -2032,6 +2173,32 @@ test("the 2026-11-15 run's locs land where the captures show, from the tile each
   // "id=tightrope (2495)"; local 1002067 tick 34936).
   for (const name of ["slayer_cave_exit_left", "slayer_cave_exit_right"]) {
     assert.equal(data.locs.find((loc) => loc.name === name).sound, 2495, name);
+  }
+});
+
+test("all three Taverley Dungeon caves crawl into the Key Master's hall with the squeeze message (#7463)", () => {
+  for (const [id, y] of [[26567, 9846], [26569, 9847], [26568, 9848]]) {
+    const entry = data.locs.find((loc) => loc.id === id);
+    assert.ok(entry, `cave ${id} has an entry`);
+    assert.deepEqual([entry.x, entry.y, entry.z], [2874, y, 0], `cave ${id}`);
+    const visit = explorer([2873, y, 0]);
+    const said = [];
+    const sender = visit.player.getPacketSender();
+    visit.player.getPacketSender = () => new Proxy(sender, {
+      get: (target, key) => key === "sendTypedMessage" ? (_type, text) => (said.push([visit.ticks.length - 1, String(text)]), target) : target[key],
+    });
+    const request = { player: visit.player, object: locAt(id, 2874, y, 0), objectId: id, clickType: 1, handled: false };
+    hooks.object(request);
+    assert.equal(request.handled, true, `cave ${id} is taken`);
+    runTicks(visit, entry.tick + 2);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], [1310, 1237, 0], `cave ${id}`);
+    // Recorded (rsprox 1702, 3250, local 1000286): crawl, squeeze line and fade on one tick, the move two ticks later.
+    const tickOf = (line) => visit.ticks.findIndex((entries) => entries.includes(line));
+    const crawl = tickOf("anim 2796");
+    assert.ok(crawl >= 0, `cave ${id} plays the crawl`);
+    assert.equal(tickOf("move 1310,1237,0") - crawl, 2, `cave ${id}: move two ticks after the crawl`);
+    assert.deepEqual(said, [[crawl, "You squeeze carefully through the narrow passage."]], `cave ${id}: the line with the crawl`);
   }
 });
 

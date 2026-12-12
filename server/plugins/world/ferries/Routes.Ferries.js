@@ -12,8 +12,6 @@
 const Common = require("./Common.Ferries");
 const Voyages = require("./Voyages.Ferries");
 
-/** Worn or carried, these slots' items with any combat bonus count as weapons or armour. */
-const COMBAT_SLOTS = ["HEAD_SLOT", "CAPE_SLOT", "WEAPON_SLOT", "BODY_SLOT", "SHIELD_SLOT", "LEG_SLOT", "HANDS_SLOT", "FEET_SLOT", "AMMUNITION_SLOT"];
 const ENTRANA_ROUTE = "entrana";
 
 /** Players who sailed to Entrana this login (the transcript searches only the first time). */
@@ -25,33 +23,21 @@ function definitionName(event) {
   return event.definition?.getName?.() ?? "";
 }
 
-function itemsOf(player) {
-  return [...player.getInventory().getItems(), ...player.getEquipment().getItems()]
-    .filter((item) => item && item.getId?.() > 0);
-}
-
-function isWeaponOrArmour(definition) {
-  const { Equipment } = Common.core;
-  const slot = definition?.getEquipmentType?.()?.getSlot?.() ?? -1;
-  if (!COMBAT_SLOTS.some((name) => Equipment[name] === slot)) return false;
-  return (definition.getBonuses?.() ?? []).some((bonus) => Number(bonus) !== 0);
-}
-
-/** What the monks object to, by the transcript's conditions. */
+/**
+ * What the monks object to, by the transcript's conditions: the Entrana plugin's item rule
+ * ("entrana:check-items"), which the balloon and the monks' dialogue use too, with the Wiki's exceptions such as
+ * ice gloves. Nobody answering refuses, as the balloon does.
+ */
 function contraband(player) {
-  const { ItemDefinition } = Common.core;
-  const found = { forbidden: false, saradomin: false, implingJar: false, supplyCrate: false };
-  for (const item of itemsOf(player)) {
-    const definition = ItemDefinition.forId(item.getId());
-    const name = definition?.getName?.() ?? "";
-    if (/impling jar$/i.test(name)) found.implingJar = true;
-    if (/^supply crate$/i.test(name)) found.supplyCrate = true;
-    if (isWeaponOrArmour(definition)) {
-      found.forbidden = true;
-      if (/saradomin/i.test(name)) found.saradomin = true;
-    }
-  }
-  return found;
+  const request = { player, allowed: false, reason: null, handled: false };
+  Common.api.emitCustomEvent("entrana:check-items", request);
+  const reason = request.handled && request.allowed ? null : (request.reason ?? "gear");
+  return {
+    forbidden: reason === "gear" || reason === "saradomin",
+    saradomin: reason === "saradomin",
+    implingJar: reason === "jar",
+    supplyCrate: reason === "supply",
+  };
 }
 
 function refused(found) {

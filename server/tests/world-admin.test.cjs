@@ -331,6 +331,8 @@ test("the editor links show only where the page is open on this machine, not on 
   // The server only ever sends http://localhost links for the flag asked for.
   assert.equal(localToolHref("https://evil.example/?edit=1", "edit", "localhost"), null);
   assert.equal(localToolHref("http://localhost:3000/?cache=1", "edit", "localhost"), null);
+  assert.equal(localToolHref("http://user:pw@localhost:3000/?cache=1", "cache", "localhost"), null);
+  assert.equal(localToolHref("http://localhost:3000/other?cache=1", "cache", "localhost"), null);
   assert.throws(() => localToolHref("not a url", "edit", "localhost"));
   // With neither link usable the whole Tools group is hidden, not just its links.
   assert.match(page, /document\.getElementById\("tool-group"\)\.hidden = !mapEditorShown && !cacheEditorShown && !pluginToolsShown;/);
@@ -520,7 +522,7 @@ test("the Players panel reads saved characters and keeps login credentials priva
   assert.equal((await request(port, { path: "/api/players" })).status, 401);
   const list = await request(port, { path: "/api/players", headers: auth });
   assert.deepEqual(list.json.players, [
-    { username: "Test Player", id: "test player", online: false, rights: 1, banned: false, muted: false, combat: 3, total: 16 },
+    { username: "Test Player", id: "test player", online: false, rights: 1, rankId: 1, banned: false, muted: false, combat: 3, total: 16 },
   ]);
   const details = await request(port, { path: "/api/players/save?name=test%20player", headers: auth });
   assert.equal(details.status, 200);
@@ -1224,4 +1226,38 @@ test("active plugins contribute local editor shortcuts without hard-coded Creato
     { id: "npc-editor", label: "NPC editor", url: "http://localhost:3101/?cache=1&tool=content-builders&tool-view=npc" },
     { id: "gear-editor", label: "Gear editor", url: "http://localhost:3101/?cache=1&tool=content-builders&tool-view=gear" },
   ]);
+});
+
+
+test("stopped host resolves saved ranks and permission levels from its JSON catalog", async t => {
+  const { DatabaseSync } = require("node:sqlite");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "world-admin-offline-ranks-"));
+  const original = process.env.PLAYER_SAVE_DATABASE_PATH;
+  process.env.PLAYER_SAVE_DATABASE_PATH = path.join(directory, "players.sqlite");
+  t.after(() => {
+    if (original === undefined) delete process.env.PLAYER_SAVE_DATABASE_PATH;
+    else process.env.PLAYER_SAVE_DATABASE_PATH = original;
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  const db = new DatabaseSync(process.env.PLAYER_SAVE_DATABASE_PATH);
+  db.exec("CREATE TABLE player_saves (username TEXT PRIMARY KEY, save_json TEXT)");
+  const insert = db.prepare("INSERT INTO player_saves VALUES (?, ?)");
+  insert.run("supporter", JSON.stringify({ rankId: 50, rights: { id: 4 } }));
+  insert.run("deleted", JSON.stringify({ rankId: 999, rights: { id: 4 } }));
+  insert.run("legacy", JSON.stringify({ rights: { id: 1 } }));
+  db.close();
+  const ranks = [{ id: 0, name: "Player", permissionLevel: 0 }, { id: 1, name: "Moderator", permissionLevel: 1 },
+    { id: 50, name: "Supporter", permissionLevel: 0, crown: { kind: "sprite", id: 2000000 } }];
+  let result;
+  const response = { writeHead() {}, end(json) { result = JSON.parse(json); } };
+  const { playerRoutes } = require("../plugins/tools/worldadmin/Players.WorldAdmin");
+  assert.equal(await playerRoutes({ method: "GET" }, response, new URL("http://localhost/api/players"), undefined, { ranks }), true);
+  assert.deepEqual(result.ranks, ranks);
+  const rows = new Map(result.players.map(player => [player.id, player]));
+  assert.equal(rows.get("supporter").rankId, 50);
+  assert.equal(rows.get("supporter").rights, 0);
+  assert.equal(rows.get("deleted").rankId, 0);
+  assert.equal(rows.get("deleted").rights, 0);
+  assert.equal(rows.get("legacy").rankId, 1);
+  assert.equal(rows.get("legacy").rights, 1);
 });

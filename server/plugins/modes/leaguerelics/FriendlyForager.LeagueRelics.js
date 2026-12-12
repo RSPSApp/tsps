@@ -206,6 +206,34 @@ function emptyPouch(player) {
   player.getInventory().refreshItems();
 }
 
+/** The last herb and amount each player withdrew, for the worn Withdraw-last. */
+const lastWithdrawn = new WeakMap();
+
+/** The worn Withdraw-all (cache param 456, the equipment tab): every herb out, as the menu's Empty Pouch. Ours: not captured. */
+function withdrawAll(event) {
+  if (clicked(event)) emptyPouch(event.player);
+}
+
+/** The worn Withdraw-last (param 457): the last herb and amount again; with none yet (a new session), the Withdraw menu so a pick makes it the last. Ours: not captured. */
+function withdrawLast(event) {
+  const { player } = event;
+  if (!clicked(event)) return;
+  const last = lastWithdrawn.get(player);
+  if (last) withdrawHerb(player, last.herb, last.amount);
+  else withdraw(event);
+}
+
+function withdrawHerb(player, herb, entered) {
+  const name = herbName(herb.id);
+  const taken = takeOut(player, herb.id, Math.floor(entered));
+  if (taken === 0) player.sendMessage(Common.message("foragerNoneOf", { herb: name }));
+  else if (taken < 0) player.sendMessage(Common.message("foragerNoRoom"));
+  else {
+    player.getInventory().refreshItems();
+    player.sendMessage(Common.message("foragerWithdrew", { amount: taken, herb: name }));
+  }
+}
+
 /** One herb: how many (a count dialog), then that many as notes, at most what the pouch holds. */
 function askAmount(player, herb) {
   player.setEnteredAmountAction({
@@ -213,14 +241,8 @@ function askAmount(player, herb) {
       // The pouch carried or worn when the amount comes in.
       const pouch = pouchOf(player);
       if (!Number.isFinite(entered) || entered <= 0 || !pouch) return;
-      const name = herbName(herb.id);
-      const taken = takeOut(player, herb.id, Math.floor(entered));
-      if (taken === 0) player.sendMessage(Common.message("foragerNoneOf", { herb: name }));
-      else if (taken < 0) player.sendMessage(Common.message("foragerNoRoom"));
-      else {
-        player.getInventory().refreshItems();
-        player.sendMessage(Common.message("foragerWithdrew", { amount: taken, herb: name }));
-      }
+      lastWithdrawn.set(player, { herb, amount: entered });
+      withdrawHerb(player, herb, entered);
     },
   });
   player.getPacketSender().sendEnterAmountPrompt(Common.message("foragerHowMany"));
@@ -348,8 +370,8 @@ function fourDoseOf(product) {
  * potion being made: a haemostatic poultice, an unfinished potion) that is not a potion or a vial,
  * or the Wiki's torstol potion (unf) in an upgrade; a 3-dose potion comes as a 4-dose one.
  */
-function mix(request) {
-  if (!active(request.player)) return;
+function mix(request, relic = effect) {
+  if (!Common.effectActive(request.player, relic)) return;
   if (!alsoSaved) {
     alsoSaved = gamevals(effect.alsoSaved);
     neverSaved = gamevals(effect.neverSaved);
@@ -357,11 +379,15 @@ function mix(request) {
   const name = (id) => core.ItemDefinition.forId(id)?.getName?.() ?? "";
   const unfinished = /\(unf\)$/i.test(name(request.productId));
   if (!unfinished) {
+    // Other sources add to the relic's chance (Wiki: "this stacks additively with other sources").
+    const bonus = { player: request.player, chance: 0 };
+    api.emitCustomEvent("herblore:secondary-save-chance", bonus);
+    const chance = relic.secondarySaveChance + bonus.chance;
     request.consume.forEach((item, index) => {
-      // Already kept by another listener (Prescription goggles): no second roll, and no second vial back.
+      // Already kept by another listener (Prescription goggles' own roll): no second vial back.
       if (item.count <= 0) return;
       const secondary = index > 0 && (alsoSaved.has(item.id) || !Common.isPotion(item.id));
-      if (!secondary || neverSaved.has(item.id) || Math.random() >= effect.secondarySaveChance) return;
+      if (!secondary || neverSaved.has(item.id) || Math.random() >= chance) return;
       item.count = 0;
       // A kept ingredient that came in a vial (the torstol potion (unf)) keeps its vial too.
       if (Common.isPotion(item.id)) {
@@ -394,13 +420,14 @@ module.exports = function attach(pluginApi) {
   api.persistAttribute(POUCH_STORE_ATTRIBUTE, {});
   api.onPlayerLogin(({ player }) => migrateItemMeta(player));
   for (const name of effect.triggers) api.onCustomEvent(name, find);
-  api.onItemAction(effect.toolName, { Check: check, Fill: fill, Withdraw: withdraw });
+  api.onItemAction(effect.toolName, { Check: check, Fill: fill, Withdraw: withdraw, "Withdraw-all": withdrawAll, "Withdraw-last": withdrawLast });
   api.onInterfaceActionClick(chooseMenu);
   api.onCustomEvent("interface:closed", menuClosed);
   api.onCustomEvent(core.Bank.INVENTORY_OP_EVENT, bankEmpty);
-  api.onCustomEvent("herblore:mix", mix);
+  api.onCustomEvent("herblore:mix", (request) => mix(request));
   api.onCustomEvent("skills:actions-per-cycle", allAtOnce);
 };
 
 module.exports.POUCH_STORE_ATTRIBUTE = POUCH_STORE_ATTRIBUTE;
 module.exports.migrateItemMeta = migrateItemMeta;
+module.exports.mix = mix;

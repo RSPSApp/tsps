@@ -46,7 +46,7 @@ class ChargeSpell extends Spell {
         // plugin answers "mage-arena:cape-received"). Refused before the runes; TSPS wording for the line.
         const arena = { player, received: null as boolean | null };
         PluginManager.emitCustomEvent("mage-arena:cape-received", arena);
-        if (arena.received !== true) {
+        if (arena.received !== true && PluginManager.getPluginConfig<boolean>("quests:equipment-requirements", true) !== false) {
             // A league relic may lift every spell's quest requirement (Wiki: Grimoire), as for Dream Mentor's spells.
             const unlock = { player, name: "charge", unlocked: false };
             PluginManager.emitCustomEvent("magic:spell-unlocked", unlock);

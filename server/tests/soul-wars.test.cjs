@@ -52,6 +52,7 @@ before(() => {
     onItemOnPlayer: (fn) => PluginManager.createApi("SoulWarsBandageNative").onItemOnPlayer(fn),
     onNpcHitModify: (fn) => { hooks.hit = fn; },
     onNpcDeath: (fn) => { (hooks.npcDeath ??= []).push(fn); },
+    onItemOnNpc: (fn) => { (hooks.itemOnNpc ??= []).push(fn); },
     onPlayerDeath: (fn) => hooks.death.push(fn),
     onPlayerBeforeDeath: (fn) => { hooks.beforeDeath = fn; },
     registerArea: (area) => { hooks.lobbyArea = area; },
@@ -104,6 +105,7 @@ function container(capacity = 28) {
   return {
     slots,
     add(item) { const slot = slots.find((s) => s.id === item.getId() && core.ItemDefinition.forId(item.getId()).isStackable()); if (slot) slot.amount += item.getAmount(); else slots.push({ id: item.getId(), amount: item.getAmount() }); },
+    deleteAtSlot(slot, amount = 1) { if (slots[slot]) slots[slot].amount -= Math.min(amount, slots[slot].amount); },
     delete(id, amount = 1) { for (const s of slots) { if (s.id !== id || amount <= 0) continue; const n = Math.min(s.amount, amount); s.amount -= n; amount -= n; } },
     contains: (id) => slots.some((s) => s.id === id && s.amount > 0),
     getAmount: (id) => slots.filter((s) => s.id === id).reduce((sum, s) => sum + s.amount, 0),
@@ -168,6 +170,7 @@ function fakePlayer({ combat = 100, total = 1500, at = new Location(2192, 2842, 
         sendPositionalHint: (tile) => { p.hint = { tile }; return sender; },
         sendEntityHint: (npc) => { p.hint = { npc }; return sender; },
         sendMultiIcon: () => sender, sendInterfaceRemoval: () => sender,
+        sendGlobalGraphic: (graphic, tile) => { (p.globalGraphics ??= []).push({ id: graphic.getId(), tile }); return sender; },
       };
       return sender;
     },
@@ -1744,4 +1747,72 @@ test("the lobby's Nomad is found by a region query over the lobby and takes his 
   assert.equal(found, false, 'found: the task stops');
   assert.equal(lobby.transform, 10555);
   assert.equal(away.transform, -1);
+});
+
+/** Uses inventory slot `slot` on `npc` through every item-on-NPC hook, as the packet listener does. */
+function useOnNpc(player, slot, npc) {
+  const itemId = player.inventory.slots[slot].id;
+  const event = { player, target: npc, npcId: npc.getId(), itemId, slot, handled: false };
+  for (const handler of hooks.itemOnNpc ?? []) handler(event);
+  return event;
+}
+
+test("the Explosive potion table gives explosive potions; one used on a barricade blows it up", () => {
+  const { game, players } = startGame(4);
+  const [p] = players;
+  const enemy = players.find((other) => game.teamOf(other) !== game.teamOf(p));
+  const team = game.teamOf(enemy);
+  const barricade = Common.data.barricades.items[team];
+  enemy.inventory.add(new core.Item(barricade, 1));
+  assert.equal(hooks.items.get("Barricade:Set-up")({ player: enemy, itemId: barricade }), true);
+  const [npc] = [...game.barricades];
+  const at = npc.getLocation();
+
+  // soul_wars_counter_potions_blue (40466), "Explosive potion table".
+  hooks.objects.get("Explosive potion table:Take-5")({ player: p, object: { getId: () => 40466 } });
+  assert.equal(p.inventory.getAmount(25211), 5, "five explosive potions, one a slot");
+  const slot = p.inventory.slots.findIndex((s) => s.id === 25211);
+
+  const used = useOnNpc(p, slot, npc);
+  assert.equal(used.handled, true);
+  assert.equal(p.inventory.getAmount(25211), 4, "the potion is spent");
+  assert.equal(game.barricades.has(npc), false, "the barricade is gone");
+  assert.equal(game.teamBarricadeCount(team), 0, "and its team's slot is free");
+  assert.ok(core.World.getRemoveNPCQueue().includes(npc), "the NPC leaves the world");
+  assert.deepEqual(p.globalGraphics, [{ id: core.CacheDefinitions.getSpotanimId("explode"), tile: at }]);
+
+  // A second use on the same (already removed) barricade does nothing and spends nothing.
+  assert.equal(useOnNpc(p, slot, npc).handled, false);
+  assert.equal(p.inventory.getAmount(25211), 4);
+
+  // The game's end takes the rest with the other Soul Wars items.
+  game.finish(null);
+  assert.equal(p.inventory.getAmount(25211), 0, "explosive potions don't leave the game");
+});
+
+test("an explosive potion is not used on a barricade outside the player's game, nor another item on one", () => {
+  const { game, players } = startGame(2);
+  const [p, other] = players;
+  const team = game.teamOf(other);
+  const barricade = Common.data.barricades.items[team];
+  other.inventory.add(new core.Item(barricade, 1));
+  hooks.items.get("Barricade:Set-up")({ player: other, itemId: barricade });
+  const [npc] = [...game.barricades];
+
+  p.inventory.add(new core.Item(Common.data.items.bandages, 1));
+  assert.equal(useOnNpc(p, 0, npc).handled, false, "a bandage is not an explosive");
+
+  const outsider = fakePlayer();
+  outsider.inventory.add(new core.Item(25211, 1));
+  assert.equal(useOnNpc(outsider, 0, npc).handled, false, "not in this game");
+  assert.equal(outsider.inventory.getAmount(25211), 1);
+  assert.equal(game.barricades.has(npc), true);
+
+  // A barricade knocked to 0 is dying: the potion is kept, the barricade is left to its death.
+  p.inventory.add(new core.Item(25211, 1));
+  const potionSlot = p.inventory.slots.findIndex((s) => s.id === 25211 && s.amount > 0);
+  npc.setHitpoints(0);
+  assert.equal(useOnNpc(p, potionSlot, npc).handled, false, "no potion on a dying barricade");
+  assert.equal(p.inventory.getAmount(25211), 1);
+  assert.equal(p.globalGraphics, undefined);
 });

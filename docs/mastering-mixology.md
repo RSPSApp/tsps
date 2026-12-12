@@ -14,7 +14,7 @@ Most Mixology recordings come from Leagues VI worlds, whose relics speed station
 | `State.Mixology.js` | Persistence and the login sync of every lab varbit, the resin and the orders count. |
 | `Area.Mixology.js` | The lab (y 9319 and up) as an Area: the HUD, the stations' idle loops, per-tick work, leaving. |
 | `Stairs.Mixology.js` | The staircase both ways, with Clanila's first-time gate (60 Herblore). |
-| `Supervisor.Mixology.js` | Supervisor Lalo's transcript variants, the lines the Wiki transcript lacks, the shop. |
+| `Supervisor.Mixology.js` | Supervisor Lalo's transcript variants, the varbit on his "Right, that covers the basics..." line, the shop. |
 | `Refiner.Mixology.js` | The refiner (herbs to paste) and the hopper (paste into the mixer). |
 | `Mixer.Mixology.js` | The three levers, their mixers and the mixing vessel. |
 | `Stations.Mixology.js` | The retort, agitator and alembic: progress, clicks, skillshots, Check. |
@@ -56,7 +56,7 @@ Most Mixology recordings come from Leagues VI worlds, whose relics speed station
 ## Captured behaviour
 
 - **Entrance:** Climb-down the first time plays Clanila's entering variant. With 60 base Herblore, her last line sets 11335 and the player goes down as it closes. Climbing either way fades out (fade_overlay, script 948), moves the player two ticks later (to 1388, 9313 or 1388, 2918), fades back in a tick after that, and closes the overlay two ticks later.
-- **Supervisor:** the first-time transcript plays until the run-through choice. The Wiki transcript leaves out two lines there ("Now, as you produce these potions..." and "Right, that covers the basics..."). Live sends them (recording 4184) and sets 11336 on the first. Before then, every machine answers "Hey! I haven't given you permission to do that!".
+- **Supervisor:** the first-time transcript plays until the run-through choice. The Wiki transcript leaves out two lines there ("Now, as you produce these potions..." and "Right, that covers the basics..."). Live sends them (recording 4184) and sets 11336 on the second, after the Continue on the first (recordings 821, 1107). The dumper takes both from the recording. Before then, every machine answers "Hey! I haven't given you permission to do that!".
 - **Refiner:** each click refines one herb straight away, then the refiner keeps going every second tick. Each herb gives `human_alchemy01_mill01_interact01`, its paste (Lantadyme +40 Aga, Harralander +20 Mox) and 6 XP.
 - **Hopper:** puts all carried paste in at once. The message box reads "You deposit the following into the mixer:<br>410 Mox paste<br>...", with `human_alchemy01_hopper01_interact01` and synth 2739.
 - **Levers:** a pull plays `human_alchemy01_lever01_interact01`, synth 2400 (delay 2), the lever's interact loop, and a colour change on each changed mixer (mox blue, aga green, lye red: `machinery_alchemy01_mixer_clear_to_blue01` and so on). With three slots set, the vessel takes that potion and plays `vessel01_filling01`. Taking from the vessel plays `human_pickuptable_walkmerge`, then a tick later synth 2582 and `vessel01_emptying01`. The mixers go back to clear and 10 paste per letter comes out of the hopper. When paste is short, a message box lists what is missing.
@@ -86,7 +86,7 @@ These aren't in the captures, so they are reasoned from what is:
 
 ## Rewards
 
-The shop sells everything at the cache's prices. Buying potion storage sets 11295. The [alchemist's amulet](alchemists-amulet.md) grants 50 initial charges and supports charging, extra doses and uncharging. Other reward follow-ups remain: the potion packs' Open, Herblore using the reagent pouch's contents (its storage is in docs/storage-items.md), and the potion storage bank section.
+The shop sells everything at the cache's prices. Buying potion storage sets 11295. The [alchemist's amulet](alchemists-amulet.md) grants 50 initial charges and supports charging, extra doses and uncharging. Potion storage is the bank section. An open reagent pouch supplies secondaries while mixing next to a bank. The apprentice, adept and expert packs open into noted 3-dose potions; the weights are the wiki's Drop Rate Project estimates.
 
 ## Chugging barrel Drink
 

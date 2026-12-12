@@ -22,6 +22,8 @@ const hooks = {};
 const custom = {};
 const modifiers = {};
 const realRandom = Math.random;
+const laterTasks = [];
+const runLater = () => laterTasks.splice(0).forEach((task) => task.execute());
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -39,14 +41,20 @@ before(async () => {
       return result;
     };
   };
+  const drains = [];
   const api = new Proxy({
     core,
     persistAttribute() {},
+    getTaskManager: () => ({ submit: (task) => laterTasks.push(task) }),
     getPluginConfig: (key, fallback) => (key === "league:type" ? 4 : fallback), // a Trailblazer Reloaded world
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
-    registerRunEnergyDrainModifier: (modifier) => (modifiers.runEnergyDrain = modifier),
+    registerRunEnergyDrainModifier: (modifier) => {
+      // As EquipmentEffects.applyRunEnergyDrainModifiers: every modifier, in registration order.
+      drains.push(modifier);
+      modifiers.runEnergyDrain = (entity, units) => drains.reduce((value, each) => { const next = each(entity, value); return Number.isFinite(next) && next >= 0 ? next : value; }, units);
+    },
     onInterfaceActionButton: (ids, handler) => {
       for (const id of [].concat(ids)) on(`button:${id}`)(handler);
     },
@@ -423,6 +431,25 @@ test("minigame points: only the minigames the passive lists are multiplied; the 
   const tr2 = character("tr2m", "league", 2);
   for (const minigame of ["pest-control", "hallowed-sepulchre", "barbarian-assault"]) assert.equal(points(tr2, minigame), 30, minigame);
   for (const minigame of ["wintertodt", "tempoross", "forestry", "last-man-standing", "motherlode-mine"]) assert.equal(points(tr2, minigame), 10, minigame);
+});
+
+test("minigame boosts beyond the points: chances, molch pearls, queen kills, favour, Trouble Brewing and the chompy count", () => {
+  const tr2 = character("tr2c", "league", 2);
+  const points = (player, minigame) => ask("minigame:points", { player, minigame, points: 10 }).points;
+  for (const minigame of ["aerial-fishing", "barbarian-assault-queen-kills", "guardians-of-the-rift-pearls", "tai-bwo-wannai-cleanup-favour", "trouble-brewing"]) {
+    assert.equal(points(tr2, minigame), 30, minigame);
+  }
+  assert.equal(points(character("re4v", "league", 4, ECHOES), "vale-totems"), 10, "the Vale offerings are Demonic Pacts' alone");
+  const chance = (player, minigame, kind) => ask("minigame:chance", { player, minigame, kind, multiplier: 1 }).multiplier;
+  for (const [minigame, kind] of [["motherlode-mine", "golden-nugget"], ["fossil-island", "fossil"], ["mining-guild", "unidentified-minerals"], ["rogues-den", "lobby-safe"]]) {
+    assert.equal(chance(tr2, minigame, kind), 3, `${minigame}:${kind}`);
+    assert.equal(chance(character("tr7c", "league", 7), minigame, kind), 8);
+    assert.equal(chance(character("tr1c", "league", 1), minigame, kind), 1, "below the first boost");
+    assert.equal(chance(character("mainc", "main"), minigame, kind), 1);
+  }
+  assert.equal(chance(tr2, "motherlode-mine", "other"), 1, "only the listed finds");
+  const kills = (player) => ask("big-chompy-bird-hunting:kill-credit", { player, kills: 1 }).kills;
+  assert.deepEqual([kills(tr2), kills(character("tr5k", "league", 5)), kills(character("tr1k", "league", 1)), kills(character("mainK", "main"))], [3, 5, 1, 1]);
 });
 
 test("boosted drops: a revenant kill's uniques and Raging Echoes' ancient artefacts, by the revenant's name", () => {
@@ -872,4 +899,54 @@ test("combo boss drops through the rollers: the Theatre of Blood's avernic defen
   assert.ok(cox(main()).includes(I.KODAI_INSIGNIA), "a main character: the insignia");
   const wand = cox(dp());
   assert.ok(wand.includes(I.KODAI_WAND) && !wand.includes(I.KODAI_INSIGNIA), "Demonic Pacts: the kodai wand");
+});
+
+test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refunds 150 points once (Wiki, TR relics, tier 4)", () => {
+  let bought = true;
+  const granted = [];
+  const has = (request) => { if (request.name === "Bigger and Badder") request.unlocked = bought; };
+  const grant = (request) => granted.push([request.player.getUsername(), request.points]);
+  custom["slayer:has-unlock"] = [has];
+  custom["slayer:grant-points"] = [grant];
+  try {
+    // Login fires before Slayer restores the saved purchase: nothing is bought yet, then it is restored.
+    laterTasks.length = 0; // other tests' logins
+    bought = false;
+    const saved = character("refundsaved", "league", 4);
+    ask("league:login", { player: saved });
+    bought = true;
+    runLater();
+    assert.deepEqual(granted, [["refundsaved", 150]], "the login refund waits for the restored unlock");
+    granted.length = 0;
+    const tr4 = character("refund4", "league", 4);
+    ask("league:login", { player: tr4 });
+    ask("league:login", { player: tr4 });
+    ask("league:relic-unlocked", { player: tr4 });
+    runLater();
+    assert.deepEqual(granted, [["refund4", 150]], "once");
+    const tr3 = character("refund3", "league", 3);
+    ask("league:login", { player: tr3 });
+    runLater();
+    assert.equal(granted.length, 1, "tier 3 is below the passive");
+    ask("league:login", { player: character("refundre", "league", 4, ECHOES) });
+    runLater();
+    ask("league:login", { player: character("refundmain", "main") });
+    runLater();
+    assert.equal(granted.length, 1, "Raging Echoes gets it free with no refund; a main character none");
+    bought = false;
+    const late = character("refundlate", "league", 4);
+    ask("league:relic-unlocked", { player: late });
+    bought = true; // bought after the tier
+    ask("league:relic-unlocked", { player: late });
+    ask("league:login", { player: late });
+    runLater();
+    assert.equal(granted.length, 1, "bought after the tier: no refund");
+    bought = false;
+    ask("league:login", { player: character("refundnone", "league", 4) });
+    runLater();
+    assert.equal(granted.length, 1, "nothing bought, nothing refunded");
+  } finally {
+    delete custom["slayer:has-unlock"];
+    delete custom["slayer:grant-points"];
+  }
 });

@@ -56,6 +56,28 @@ Like OSRS, it is free-to-play, with half experience on free-to-play worlds, wher
   - **Buy-back price:** [80% of the purchase price](https://oldschool.runescape.wiki/w/Dusuri%27s_Star_Shop#Stock): 1,600 / 2,400 / 240 / 120 stardust. The rate comes from her shop's generated data (the Wiki's "Buys at" 80%), which the shared shop applies to the displayed refund, Value message and sale payment, as for the other reward-currency shops.
   - The shared shop accepts her stocked untradeable rewards, as any shop buying its stock back for its own currency does. Per-item metadata locks still prevent a sale, and other shops keep their existing sale policy.
 
+## Star fragment
+
+`plugins/skills/shootingstars/StarFragment.ShootingStars.js`, from the Wiki's
+[Star fragment](https://oldschool.runescape.wiki/w/Star_fragment) and its
+[transcript](https://oldschool.runescape.wiki/w/Transcript:Star_fragment).
+
+- **Recolour:** a Star fragment used on any piece of the Prospector kit opens the transcript's two-item box:
+  "Combining a Star fragment with a piece of Prospector equipment will recolour that piece gold. The Star fragment
+  will be destroyed, and the process will not be reversable.", then "Proceed with the recolour?" with "Yes." and
+  "No.".
+  - **Yes** destroys the fragment and turns the piece into its golden variant, with the item box "You use a Star
+    fragment to recolour a piece of your Prospector equipment gold.". The recolour cannot be reversed.
+  - **No** changes nothing. A fragment used on a piece that is already golden also does nothing: the
+    [Star fragment](https://oldschool.runescape.wiki/w/Star_fragment) page calls it "a one time use per prospector
+    item" and lists only the plain pieces as inputs.
+- **Ids:** each plain piece has two cache ids, the Motherlode Mine one and the Volcanic Mine reward-shop one
+  (helmet 12013/29472, jacket 12014/29474, legs 12015/29476, boots 12016/29478). Both recolour to the same golden
+  piece (25549, 25551, 25553, 25555). The golden pieces count for the outfit's XP bonus, as the outfit matches
+  pieces by name with the `golden ` prefix removed.
+- **Source:** no recording of the use exists; the Wiki transcript and creation table are the only sources. The
+  transcription's "reversable" is kept as written.
+
 ## Celestial ring
 
 - **Boost:** worn, charged or not (and the celestial signet), it gives an invisible +4 Mining boost to success rolls. That covers crashed stars, and rocks through the Mining plugin's `mining:level-boost` request.

@@ -33,7 +33,7 @@ let effect;
 /** Ores smelted into a bar other than their own (iron into steel): ore id -> bar id. */
 let oreBars;
 
-/** Gathers being processed: request -> the raw item it replaced. */
+/** Gathers being processed, with the cooked output held before any storage/doubling listeners. */
 const processing = new WeakMap();
 
 function active(player) {
@@ -64,19 +64,34 @@ function process(request) {
   if (request.stored >= amount || !wearsBoots(player)) return;
   const result = processed(request.skill, request.itemId);
   if (!result) return;
-  processing.set(request, request.itemId);
+  const inventory = player.getInventory();
+  const bank = player.getBank(core.Bank.getTabForItem(player, result.itemId));
+  processing.set(request, { ...result, inventory, bank, stored: request.stored, bankBefore: bank.getAmount(result.itemId), before: inventory.getAmount(result.itemId) + bank.getAmount(result.itemId) });
   request.itemId = result.itemId;
   if (result.xp > 0) player.getSkillManager().addExperiences(result.skill, result.xp * (amount - request.stored));
 }
 
 /** What nobody stored goes to the inventory as the processed item, in the raw item's place. */
 function deliver(request) {
-  if (!processing.has(request)) return;
+  const product = processing.get(request);
+  if (!product) return;
   processing.delete(request);
+  const stored = Math.max(0, request.stored - product.stored);
   const left = request.amount - request.stored;
-  if (left <= 0) return;
-  request.player.getInventory().adds(request.itemId, left);
-  request.stored = request.amount;
+  if (left > 0) {
+    product.inventory.adds(request.itemId, left);
+    request.stored = request.amount;
+  }
+  // stored counts accepted base output (including a Knapsack), before our inventory add.
+  // Endless Harvest either banks all remaining base + extras, or none: subtract that
+  // bank delta from stored so its base is not counted twice; its extras still count.
+  // Pre-conversion raw storage and rejected inventory adds never count.
+  const banked = product.bank.getAmount(product.itemId) - product.bankBefore;
+  const amount = product.inventory.getAmount(product.itemId) + product.bank.getAmount(product.itemId) - product.before
+    + Math.max(0, stored - banked);
+  if (product.skill === core.Skill.COOKING && amount > 0) {
+    api.emitCustomEvent("skills:produced", { player: request.player, skill: product.skill, itemId: product.itemId, amount, xp: product.xp, kind: "hotfoot" });
+  }
 }
 
 function succeeds(request) {

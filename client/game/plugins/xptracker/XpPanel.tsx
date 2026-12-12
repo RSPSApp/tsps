@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
 import { imageIcon, runeliteImage } from "@runelite/client/ui/runeliteImages";
 import { IndexType } from "../../../rs/cache/IndexType";
@@ -26,14 +26,16 @@ const BAR_BACKGROUND = "rgb(61, 56, 49)";
 /** FontManager.getRunescapeSmallFont(): RuneScape Small at 16 (Sidebar.css's variables). */
 const FONT = "var(--rl-font-small)";
 const FONT_SIZE = "var(--rl-font-size)";
+/** A JLabel in that font is 12px tall: RuneLite's rows sit 12px apart. */
+const LINE_HEIGHT = "12px";
 
-type MenuItem = { label: string; run: () => void };
-type MenuState = { x: number; y: number; items: MenuItem[] } | undefined;
+export type MenuItem = { label: string; run: () => void };
+export type MenuState = { x: number; y: number; items: MenuItem[] } | undefined;
 
 const spriteUrls = new Map<number, string>();
 
 /** A cache sprite as a data URL, decoded once. */
-function useSpriteUrl(client: OsrsClient, id: number): string | undefined {
+export function useSpriteUrl(client: OsrsClient, id: number): string | undefined {
     const [url, setUrl] = useState(() => spriteUrls.get(id));
     useEffect(() => {
         if (url || !client?.cacheSystem) return;
@@ -45,7 +47,7 @@ function useSpriteUrl(client: OsrsClient, id: number): string | undefined {
             spriteUrls.set(id, data);
             setUrl(data);
         } catch {}
-    }, [client, id, url]);
+    }, [client, client?.cacheSystem, id, url]);
     return url;
 }
 
@@ -66,7 +68,16 @@ function Label({ name, value }: { name: string; value: string }): JSX.Element {
     );
 }
 
-function PopupMenu({ menu, close }: { menu: MenuState; close: () => void }): JSX.Element | null {
+export function PopupMenu({ menu, close }: { menu: MenuState; close: () => void }): JSX.Element | null {
+    const ref = useRef<HTMLDivElement>(null);
+    // Kept on screen: a menu opened near the right or bottom edge opens left or up of the pointer.
+    useLayoutEffect(() => {
+        const element = ref.current;
+        if (!menu || !element || typeof window === "undefined") return;
+        const { width, height } = element.getBoundingClientRect();
+        element.style.left = `${Math.max(4, Math.min(menu.x, window.innerWidth - width - 4))}px`;
+        element.style.top = `${Math.max(4, Math.min(menu.y, window.innerHeight - height - 4))}px`;
+    }, [menu]);
     useEffect(() => {
         if (!menu) return;
         const onDown = () => close();
@@ -76,6 +87,7 @@ function PopupMenu({ menu, close }: { menu: MenuState; close: () => void }): JSX
     if (!menu) return null;
     return (
         <div
+            ref={ref}
             role="menu"
             style={{
                 position: "fixed", left: menu.x, top: menu.y, zIndex: 1000, background: DARKER_GRAY,
@@ -182,22 +194,44 @@ function InfoBox({
             onClick={() => plugin.toggleCompactView(skill)}
             onContextMenu={(e) => openMenu(e, items)}
             style={{
-                background: DARKER_GRAY, marginTop: 7, padding: compact ? "1px 5px 5px 5px" : "7px 7px 7px 0",
-                fontFamily: FONT, fontSize: FONT_SIZE, cursor: "default",
+                // XpInfoBox: EmptyBorder(5, 0, 0, 0) above each box.
+                background: DARKER_GRAY, marginTop: 5,
+                fontFamily: FONT, fontSize: FONT_SIZE, lineHeight: LINE_HEIGHT, cursor: "default",
             }}
         >
             {!compact && (
-                <div style={{ display: "flex", alignItems: "center", marginBottom: 7 }}>
-                    <div style={{ width: 35, height: 35, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                // headerPanel: the 35px icon WEST, centred; statsPanel CENTER with EmptyBorder(9, 2, 9, 2).
+                <div style={{ display: "flex", alignItems: "center" }}>
+                    <div style={{ width: 35, height: 35, flex: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>
                         {icon && <img src={icon} alt={SKILL_NAME[skill]} />}
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", rowGap: 2, columnGap: 4, flex: 1 }}>
-                        {labels.map((label, i) => <Label key={i} name={label.name} value={label.value} />)}
+                    {/* DynamicGridLayout(2, 2): columns as wide as their text, spare width shared in
+                        proportion, which is what an auto table layout does. */}
+                    <div style={{ flex: 1, padding: "9px 2px" }}>
+                        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                            <tbody>
+                                {[0, 2].map((row) => (
+                                    <tr key={row}>
+                                        {[row, row + 1].map((i) => (
+                                            <td key={i} style={{ padding: 0, lineHeight: LINE_HEIGHT, verticalAlign: "top" }}>
+                                                <Label name={labels[i].name} value={labels[i].value} />
+                                            </td>
+                                        ))}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             )}
-            <div style={{ display: "flex", alignItems: "center", gap: 4, paddingLeft: compact ? 0 : 7 }}>
-                {compact && icon && <img src={icon} alt={SKILL_NAME[skill]} style={{ width: 16, height: 16 }} />}
+            {/* progressWrapper: EmptyBorder(0, 7, 7, 7), or EmptyBorder(5, 1, 5, 5) when compact. */}
+            <div style={{ display: "flex", alignItems: "center", padding: compact ? "5px 5px 5px 1px" : "0 7px 7px 7px" }}>
+                {compact && (
+                    // RuneLite's small skill icon, centred in a 25x16 box WEST of the bar.
+                    <div style={{ width: 25, height: 16, flex: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <img src={runeliteImage(`skill_icons_small/${SKILL_NAME[skill].toLowerCase()}.png`)} alt={SKILL_NAME[skill]} />
+                    </div>
+                )}
                 <div style={{ flex: 1 }}>
                     <ProgressBar plugin={plugin} view={view} />
                 </div>
@@ -233,19 +267,22 @@ export function XpPanel({ plugin }: { plugin: XpTrackerPlugin }): JSX.Element {
     };
 
     return (
-        <div className="rl-sidebar-panel-content" style={{ background: DARK_GRAY, padding: 10, fontFamily: FONT }}>
+        // XpPanel: EmptyBorder(6, 6, 6, 6); boxes space themselves with their own top border.
+        <div className="rl-sidebar-panel-content" style={{ background: DARK_GRAY, padding: 6, gap: 0, fontFamily: FONT }}>
             {view.overall.gained === 0 ? (
-                <div style={{ textAlign: "center", padding: "20px 0", color: LIGHT_GRAY }}>
-                    <div style={{ color: "white", fontFamily: "var(--rl-font)", marginBottom: 6 }}>Exp trackers</div>
+                // PluginErrorPanel: EmptyBorder(50, 10, 0, 10), JShadowedLabels: white title over a Color.GRAY description.
+                <div style={{ textAlign: "center", padding: "50px 10px 0", color: "rgb(128, 128, 128)", textShadow: "1px 1px 0 black" }}>
+                    <div style={{ color: "white", fontFamily: "var(--rl-font)" }}>Exp trackers</div>
                     <div>You have not gained experience yet.</div>
                 </div>
             ) : (
                 <div
                     onContextMenu={(e) => openMenu(e, overallItems)}
-                    style={{ display: "flex", alignItems: "center", gap: 10, background: DARKER_GRAY, padding: 10 }}
+                    // overallPanel: EmptyBorder(10, 10, 10, 10); overallInfo: EmptyBorder(0, 10, 0, 0).
+                    style={{ display: "flex", alignItems: "center", background: DARKER_GRAY, padding: 10, lineHeight: LINE_HEIGHT }}
                 >
                     {overallIcon && <img src={overallIcon} alt="Overall" />}
-                    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                    <div style={{ display: "flex", flexDirection: "column", paddingLeft: 10 }}>
                         <Label name="Gained: " value={quantityToRSDecimalStack(view.overall.gained)} />
                         <Label name="Per hour: " value={quantityToRSDecimalStack(view.overall.perHour)} />
                     </div>

@@ -7,6 +7,11 @@
  * attackable forms, as Castle Wars does with its own barricade NPCs.
  *
  * The cap and placement refusals are our wording; the Wiki gives the mechanic, not the lines.
+ *
+ * An explosive potion used on a barricade blows it up outright (Wiki: Barricade (Soul Wars), and
+ * Explosive potion (Soul Wars): "identical in function" with Castle Wars' ones). Unrecorded, so the
+ * effect is Castle Wars': the potion is spent and the cache's explode spotanim plays on the
+ * barricade's tile, with no line.
  */
 const Common = require("./Common.SoulWars");
 const Match = require("./Match.SoulWars");
@@ -61,6 +66,22 @@ function setup(event) {
   return true;
 }
 
+/** An explosive potion on a barricade in the player's own game: the potion goes, and so does it. */
+function blowUp(event) {
+  const { player, target, itemId, slot } = event;
+  if (itemId !== Common.data.items.explosive || !target?.__soulWarsBarricade) return;
+  const game = Match.gameOf(player);
+  if (!game || target.__soulWars !== game || !game.barricades.has(target)) return;
+  // A barricade already knocked to 0 stays in the set until its death task runs: no potion on it (as Castle Wars).
+  if (target.getHitpoints() <= 0 || target.isDying?.()) return;
+  event.handled = true;
+  player.getInventory().deleteAtSlot(slot, 1);
+  const location = target.getLocation();
+  game.despawn(target);
+  player.getPacketSender().sendGlobalGraphic(new core.Graphic(core.CacheDefinitions.getSpotanimId("explode")), location);
+  game.active?.(player);
+}
+
 /** A destroyed barricade leaves the team's count; the engine removes the NPC itself. */
 function died(event) {
   const npc = event.npc;
@@ -74,6 +95,7 @@ function attachBarricades(api) {
   world = api.getWorld?.() ?? null;
   api.onItemAction("Barricade", { "Set-up": setup });
   api.onNpcDeath(died);
+  api.onItemOnNpc(blowUp);
 }
 
 module.exports = { attachBarricades };

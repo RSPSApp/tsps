@@ -9,20 +9,18 @@
  * - Each tick, before it moves, an axe cuts whoever stands under it, once per axe: up to 35 (96
  *   awakened, Wiki), half through Protect from Melee, and the cut starts the player bleeding.
  *   Awakened, the throw also cuts whoever stands on the tendril's own quadrant (no bleed, Wiki).
- * - The bleed (captured): "You have started bleeding!", then 3 (5 awakened) every 5 ticks while
- *   standing still - the first 6 ticks after the cut - and a tick after any step, for 16 ticks.
- *   It keeps going wherever the player goes (Wiki).
+ * - The cut starts the shared bleed (Bleed.plugin.js, "combat:bleed") at 3 a hit (5 awakened, 2 in
+ *   Desert Treasure II's own fight: Wiki "residual damage hits of 2", rsprox 1703), its
+ *   damage counted against the fight; a cut while one runs starts nothing new. Every cut plays
+ *   synth 7083, after the bleed's own start sound (rsprox 3285 t19533, 1703 t3598; 1156 t27026,
+ *   t28212 without a bleed; two cuts in a tick play it twice, 1156 t27906).
  */
 const Common = require("./Common.Vardorvis");
 
-const MELEE_PRAYER = "PROTECT_FROM_MELEE";
 const DIRECTION_NAMES = {
   "0,1": "NORTH", "1,1": "NORTH_EAST", "1,0": "EAST", "1,-1": "SOUTH_EAST",
   "0,-1": "SOUTH", "-1,-1": "SOUTH_WEST", "-1,0": "WEST", "-1,1": "NORTH_WEST",
 };
-
-/** Per player: their bleed, which outlives the fight. */
-const bleeds = new WeakMap();
 
 function axeCount(fight) {
   const { count } = Common.data.axes;
@@ -90,10 +88,11 @@ function cutPlayer(fight, axe, bleed) {
   axe.struck.add(player);
   const { maxHit } = Common.data.axes;
   Common.strike(fight.boss, player, "melee", maxHit[fight.awakened ? "awakened" : "normal"], 0, {
-    prayer: MELEE_PRAYER, prayerShare: Common.data.axes.prayerShare, accurate: true,
+    prayerShare: Common.data.axes.prayerShare, accurate: true,
     onApplied: (amount) => fight.recordDamage(amount),
   });
   if (bleed) startBleed(player, fight.awakened, fight);
+  Common.sound(player, Common.data.axes.cutSound);
 }
 
 /** Each tick: every axe cuts under it, then moves on (or goes, after its last step). */
@@ -127,49 +126,15 @@ function clear(fight) {
 
 // ------------------------------------------------------------------ the bleed
 
+/** The cut's bleed: the shared one, ended by his death (Fight.fell), with this fight's damage credit. */
 function startBleed(player, awakened, fight) {
   const { bleed } = Common.data.axes;
-  const existing = bleeds.get(player);
-  if (existing) {
-    existing.left = bleed.durationTicks;
-    existing.fight = fight;
-    return;
-  }
-  player.sendMessage(bleed.message);
-  for (const id of bleed.sounds) Common.sound(player, id);
-  const state = {
-    fight,
-    damage: bleed.damage[awakened ? "awakened" : "normal"],
-    left: bleed.durationTicks,
-    next: bleed.firstTicks,
-    since: 0,
-    last: player.getLocation().clone(),
+  const request = {
+    target: player,
+    damage: bleed.damage[fight?.quest ? "quest" : awakened ? "awakened" : "normal"],
+    onDamage: (amount) => fight?.recordDamage(amount),
   };
-  bleeds.set(player, state);
-  const { Task, TaskManager } = Common.core;
-  TaskManager.submit(new (class extends Task {
-    constructor() {
-      super(1, null, false);
-    }
-    execute() {
-      if (!player.isRegistered() || player.getHitpoints() <= 0 || state.left <= 0) {
-        bleeds.delete(player);
-        this.stop();
-        return;
-      }
-      state.left--;
-      state.since++;
-      state.next--;
-      const moved = !player.getLocation().equals(state.last);
-      state.last = player.getLocation().clone();
-      if (state.next <= 0 || (moved && state.since > 1)) {
-        const owner = state.fight;
-        Common.damage(player, state.damage, bleed.splat, (amount) => owner?.recordDamage(amount));
-        state.since = 0;
-        state.next = bleed.intervalTicks;
-      }
-    }
-  })());
+  Common.api.emitCustomEvent("combat:bleed", request);
 }
 
 module.exports = { throwSet, process, clear, startBleed };

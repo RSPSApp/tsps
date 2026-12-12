@@ -828,6 +828,66 @@ test("Yanille's real Greenman's Ale dialogue charges ten coins and supplies one 
   }
 });
 
+test("Brimhaven's Dead Man's Chest bartender sells Grog for three coins and refuses safely", () => {
+  const { cleanup } = registerBartendersDispatch();
+  registerRealDialogues();
+  try {
+    const I = core.ItemIdentifiers;
+    const player = realPlayer();
+    const NPC_ID = core.NpcIdentifiers.BARTENDER_6;
+    assert.equal(core.CacheDefinitions.getItem(I.GROG).name, "Grog");
+    assert.equal(core.CacheDefinitions.getItem(I.KARAMJAN_RUM).name, "Karamjan rum");
+    const grog = () => player.items.get(I.GROG) ?? 0;
+
+    player.items.set(I.COINS, 10);
+    buyAt(player, NPC_ID, 'A pint of Grog please.', "Dead Man's Chest first");
+    assert.equal(grog(), 1);
+    assert.equal(player.items.get(I.COINS), 7);
+
+    buyAt(player, NPC_ID, 'A pint of Grog please.', "Dead Man's Chest repeat");
+    assert.equal(grog(), 2);
+    assert.equal(player.items.get(I.COINS), 4);
+
+    // 2 coins is not enough: the transcript's player refusal plays and nothing moves.
+    player.items.set(I.COINS, 2);
+    const before = player.dialogueTexts.length;
+    buyAt(player, NPC_ID, 'A pint of Grog please.', "Dead Man's Chest without coins");
+    assert.equal(grog(), 2);
+    assert.equal(player.items.get(I.COINS), 2);
+    assert.ok(player.dialogueTexts.slice(before).some((text) => /don't seem to have enough money/.test(text)),
+      'the transcript refusal line plays');
+
+    // Exactly 3 coins frees the coin slot in a full bag; more than 3 cannot.
+    player.full = true;
+    player.items.set(I.COINS, 3);
+    buyAt(player, NPC_ID, 'A pint of Grog please.', "Dead Man's Chest full bag exact coins");
+    assert.equal(grog(), 3);
+    assert.equal(player.items.get(I.COINS), 0);
+    player.items.set(I.COINS, 5);
+    buyAt(player, NPC_ID, 'A pint of Grog please.', "Dead Man's Chest full bag extra coins");
+    assert.equal(grog(), 3);
+    assert.equal(player.items.get(I.COINS), 5);
+    assert.match(player.messages.at(-1), /free inventory slot for the grog/);
+    player.full = false;
+
+    // The page's other bare coin condition is Karamjan rum (27 coins).
+    player.items.set(I.COINS, 30);
+    buyAt(player, NPC_ID, 'A bottle of rum please.', "Dead Man's Chest rum");
+    assert.equal(player.items.get(I.KARAMJAN_RUM), 1);
+    assert.equal(player.items.get(I.COINS), 3);
+
+    // The same condition id from another same-named Bartender must not purchase.
+    const event = { player, npcId: core.NpcIdentifiers.BARTENDER_4, stepId: 'ruDy4d', kind: 'condition', handled: false };
+    for (const hook of PluginManager.customEventHooks.get('npc-dialogue:condition') ?? []) {
+      if (hook.pluginName === 'BartendersTest') hook.handler(event);
+    }
+    assert.equal(event.handled, false);
+    assert.equal(player.items.get(I.COINS), 3);
+  } finally {
+    cleanup();
+  }
+});
+
 // rsprox 226/01663.txt:8340: "Baraek sells you a fur." gives fur (948), the bear fur. Wiki (Transcript:Baraek):
 // with a full inventory the fur "Drops to the ground".
 test('Baraek sells bear fur for 20 coins or the 18-coin fallback, dropping it with a full inventory', () => {
@@ -913,15 +973,17 @@ test('Romeo defers the Apothecary outside its window so A Tail of Two Cats answe
     PluginManager.emitNpcInteraction(apothecaryEvent(player));
     assert.match(currentText(player) ?? '', /I am the Apothecary\. I brew potions/);
 
-    // Romeo still owns its real windows: stage 40, and stage 50 only while the potion is missing.
+    // Romeo owns stage 40, and 50 and 60 whatever the player carries: the user's revision 243 recording plays
+    // the quest talk with the potion held (tick 1143) and after Juliet has it (tick 1762).
     player.attributes.set('quest.romeo_and_juliet.stage', 40);
     assert.deepEqual(variant(), { page: 'Romeo & Juliet', variant: 'making-the-cadava-potion-talking-to-the-apothecary' });
+    const again = { page: 'Romeo & Juliet', variant: 'making-the-cadava-potion-talking-to-the-apothecary-again' };
     player.attributes.set('quest.romeo_and_juliet.stage', 50);
-    assert.deepEqual(variant(), { page: 'Romeo & Juliet', variant: 'making-the-cadava-potion-talking-to-the-apothecary-again' });
+    assert.deepEqual(variant(), again);
     player.items.set(I.CADAVA_POTION, 1);
-    assert.equal(variant(), null);
+    assert.deepEqual(variant(), again);
     player.attributes.set('quest.romeo_and_juliet.stage', 60);
-    assert.equal(variant(), null);
+    assert.deepEqual(variant(), again);
   } finally {
     tail.cleanup();
     romeo.cleanup();

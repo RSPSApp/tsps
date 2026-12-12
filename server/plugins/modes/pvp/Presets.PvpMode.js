@@ -271,6 +271,26 @@ function cloneItem(item) {
     : new Item(item.getId(), item.getAmount());
 }
 
+/** A preset's free copy stays out of the bank, on a world that has since turned PvP mode off too. */
+function refusePresetItemBanking(event) {
+  if (!event.item?.isUnbankable?.()) return;
+  event.player.sendMessage("Preset items cannot be banked.");
+  event.allow = false;
+}
+
+/**
+ * What players keep from PvP mode whether or not it is on (PresetItems.plugin.js): their saved
+ * presets and choices, which a save only carries for registered keys, and the bank refusal for
+ * the preset copies they still hold. Registering twice is harmless: the keys are a set, and the
+ * first bank refusal ends the check.
+ */
+function registerPlayerData(api) {
+  api.persistAttribute(CUSTOM_PRESETS_ATTRIBUTE);
+  api.persistAttribute(OPEN_ON_DEATH_ATTRIBUTE, true);
+  api.persistAttribute(CUSTOM_PRESET_SLOT_ATTRIBUTE, -1);
+  api.onCanBankItem(refusePresetItemBanking);
+}
+
 function spawnPresetItem(item, preset, player) {
   const next = cloneItem(item);
   if (next && !isPlayerBot(player) && presetsEnabled && (PLAYER_PRESETS.list.includes(preset) || (!preset.getIsGlobal?.() && isSpawnable(next.getId())))) {
@@ -504,6 +524,9 @@ function applyPresetAutocastIfDefined(player, preset) {
   try {
     const spell = CombatSpells.getCombatSpell(autocastSpellId);
     if (spell && spell.getSpellbook?.() === player.getSpellbook?.()) {
+      // A preset names a spell, not a casting style: the variant (Combat.autoCastDefensive, the shield
+      // button's defensive casting) stays whatever the player last chose, and a preset without a spell
+      // clears it with the autocast.
       Autocasting.setAutocast(player, spell);
     } else {
       Autocasting.setAutocast(player, null);
@@ -1020,19 +1043,13 @@ module.exports = {
   canUsePresets,
   accountMayUsePresets,
   _test: { spawnPresetItem, bankCarriedItems, bankRefusal, presetCombatLevel },
+  registerPlayerData,
   register(api) {
     pluginApi = api;
     presetsEnabled = true;
     setPresetShopPricesEnabled(true);
-    api.persistAttribute(CUSTOM_PRESETS_ATTRIBUTE);
-    api.persistAttribute(OPEN_ON_DEATH_ATTRIBUTE, true);
-    api.persistAttribute(CUSTOM_PRESET_SLOT_ATTRIBUTE, -1);
+    registerPlayerData(api);
     api.registerCustomInterface(INTERFACE_DEFINITION);
-    api.onCanBankItem((event) => {
-      if (!event.item?.isUnbankable?.()) return;
-      event.player.sendMessage("Preset items cannot be banked.");
-      event.allow = false;
-    });
 
     api.onInterfaceActionButton(PRESET_BUTTON_UIDS, ({ player, buttonId }) =>
       handlePresetActionButton(player, buttonId)

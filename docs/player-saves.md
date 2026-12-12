@@ -15,7 +15,7 @@ Every save records why it happened (`PlayerPersistence.save(player, reason)`):
 | `autosave` | Every 5–10 minutes while online (below) |
 | `logout` | Logging out (`Player.onLogout`) |
 | `disconnect` | A closed connection, including x-logs; a later logout saves the final state again after combat |
-| `shutdown` | A graceful stop or restart: SIGINT (Ctrl+C), SIGTERM, SIGHUP (closing the terminal), SIGUSR2 (nodemon), `::gameUpdate` |
+| `shutdown` | A successful graceful stop or restart: Ctrl+C, online local-panel Stop/Restart, `::gameUpdate`, or POSIX SIGTERM/SIGHUP/SIGUSR2 (nodemon). Windows watch restarts are excluded; see below. |
 | `tick-error` | Everyone, after a game tick throws |
 | `trade` | Both players, after a completed trade |
 | `grand-exchange` | A Grand Exchange offer changing |
@@ -57,9 +57,34 @@ No web-store receiver, high-value gambling/dicing system, bank PIN system, gener
 opener, jail system or collection reward-tier claim system exists in this checkout. When those
 features are added, request saving after their successful mutation; use a 10m threshold for gambling.
 
-A hard kill (`kill -9`, a power cut, `wsl --shutdown`) saves nothing; the autosave limits what it loses.
+A hard kill (`kill -9`, a power cut, `wsl --shutdown`) runs no shutdown save. It loses online changes since the latest completed save, plus any snapshots still queued for the writer.
 
 A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. Content inside an instance must put a player right at their next login.
+
+## Development restarts on Windows
+
+A nodemon restart caused by editing a watched file or requesting a nodemon restart on Windows does
+**not** run the server's `SIGUSR2` shutdown handler. The locked nodemon 3.1.11
+[Windows restart path](https://github.com/remy/nodemon/blob/v3.1.11/lib/monitor/run.js#L321-L345)
+forcibly terminates the child process tree. This applies to `dev`, `dev:stress`, and automatic
+file-watch restarts while the local panel is running. No shutdown snapshot or writer flush occurs.
+
+The loss window is progress since the latest completed save, not necessarily since login. With the
+default autosave policy and normal 600 ms ticks, a player's scheduled interval is **500–1000 ticks
+(5–10 minutes)**. Other save events can shorten the window; slow ticks, the per-tick autosave budget,
+failed writes or queued snapshots can extend it. This is not a guaranteed maximum loss bound.
+
+For an intentional restart, use **Stop/Restart in the online local panel** and wait for it to finish.
+Those buttons already ask the backend to save and exit through its local HTTP endpoint, then the
+runner starts it again only after the child exits. They do not use the forced file-watch restart
+path. If saving or flushing fails, shutdown is cancelled: fix the error and retry. A real terminal
+Ctrl+C can also reach the shutdown handler; wait for shutdown to finish. Closing a Windows console
+or programmatically killing its process is not equivalent: see [Node's platform-specific signal
+behavior](https://nodejs.org/api/process.html#signal-events).
+
+To reduce the window on a local development machine, set `AUTOSAVE_INTERVAL_TICKS=100` in the root
+`.env` before starting the server: 100 normal ticks are about one minute. This uses the existing
+autosaver, increases write frequency, and does not make forced termination graceful.
 
 ## The writer thread
 
@@ -70,13 +95,13 @@ The SQLite backend writes on its own thread (`plugins/persistence/SaveWorker.Sql
 - **Saves not yet written** are kept on the game thread; `load()` and `exists()` read them first, so a quick re-login can't load an older save.
 - **`flush()`** waits for the writer; shutdown awaits it. It reports a save the writer refused (failed validation) until that player's next save succeeds; the refused save writes nothing, so their previous save stays.
 - **If the writer dies,** a new one is started and gets every unanswered save again. After three consecutive startup failures, `flush()` reports failure and queued snapshots stay in memory. The next save retries the worker. Disk writes never fall back to the game thread.
-- **A hard kill** loses only what's still queued for the writer: a few milliseconds of saves.
+- **A hard kill** loses queued snapshots and online changes that have not yet triggered a save; a fast writer does not protect progress between autosaves.
 - **Saves are stored without indentation** (loading doesn't care), about half the size.
 
 ## The autosave
 
 `plugins/persistence/Autosave.plugin.js` gives each player an interval between 500 and 1000 ticks
-(5–10 minutes), distributed deterministically by username. This is the server's save policy.
+(5–10 minutes at the normal 600 ms tick rate), distributed deterministically by username. This is the server's save policy, not a guarantee that every write has completed within that time.
 
 - **Staggered:** the first autosave is due after 5–10 minutes, with subsequent saves following that player's interval, so a mass login doesn't save everyone on one tick.
 - **A budget:** at most 10 autosaves a tick; the rest follow on the next ticks.

@@ -395,7 +395,12 @@ async function route() {
     report.cannonSteps = [];
     let selected = null;
     for (let click = 0; click < 8; click += 1) {
-      const h = await call("quest_helper", { player, quest: QUEST });
+      let h = await call("quest_helper", { player, quest: QUEST });
+      const missing = (h.diagnostics ?? []).find((d) => d.code === "MISSING_STATE");
+      if (h.helperStatus === "unavailable" && missing) {
+        finding(`quest_helper unavailable once (${missing.method}: ${missing.message}); retried`);
+        h = await call("quest_helper", { player, quest: QUEST });
+      }
       if (h.stage >= 8) break;
       const text = (h.step?.text ?? []).join(" ");
       report.cannonSteps.push(text);

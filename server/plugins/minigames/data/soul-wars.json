@@ -1359,11 +1359,12 @@
   },
   "ghostTicks": 17,
   "immuneTicks": 6,
-  "_supplies": "Recorded: the tables' Take-1/5/10 and Take-from (X); a potion boosts Attack, Strength, Defence, Ranged and Magic by 5 + 15%; a bandage heals about 15% (Wiki: 1 + 15% of max HP, and all run energy, curing poison).",
+  "_supplies": "Recorded: the tables' Take-1/5/10 and Take-from (X); a potion boosts Attack, Strength, Defence, Ranged and Magic by 5 + 15%; a bandage heals about 15% (Wiki: 1 + 15% of max HP, and all run energy, curing poison). Wiki (Explosive potion (Soul Wars)): the Explosive potion table's potions blow up barricades, identical in function with Castle Wars' explosive potions, and go when the game ends.",
   "items": {
     "fragment": 25201,
     "bones": 25199,
     "bandages": 25202,
+    "explosive": 25211,
     "potions": [
       25203,
       25204,

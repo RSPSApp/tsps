@@ -2,22 +2,22 @@
 quest: Desert Treasure II - The Fallen Empire
 key: desert_treasure_ii
 status: in-progress
-tested: 2026-11-01
+tested: 2026-12-10
 tester: agent
 model: claude-opus-5-5
-commit: ff35e7634
+commit: 32bd675608
 cache: osrs-241_2026-10-20
-start: fresh
+start: checkpoint
 travel: travel_to
 ---
 
 # Desert Treasure II - The Fallen Empire
 
-A watched progression run reached the Leviathan chapter (stage 8, wire 54) on 2026-10-31. A
-second pass (2026-11-01, no in-game run) compared the code with rsprox capture 1703 step by step
-and fixed what differed, including the four chapters' free order. The Scar route to the first
-shipwreck chamber is still blocked at runtime, and the Leviathan, Sucellus, Whisperer and finale
-chapters have still never been played on this server.
+On 2026-12-07 each part of the quest was played on its own account from a checkpoint (the
+opening, Stranglewood, Ghorrock, Scar, Lassar and the finale) against rsprox capture 1703, and
+what differed was fixed. The opening, Stranglewood, Ghorrock and the finale reached their
+medallion or completion. The Scar stopped at the Leviathan's brain holds and the Lassar run at
+the Whisperer fight, so those two bosses' kills and medallions weren't played on this server.
 
 Live evidence: rsprox capture [1703](https://rsprox.net/database) (rev 226) is a full playthrough;
 [3229](https://rsprox.net/database) (rev 232) covers the Digsite steps; 3276, 3285 and 3344 are
@@ -58,6 +58,121 @@ From 1703 and Quest Helper (`DesertTreasureII.java:518-521`). Ids are rev 241's.
 
 Newest first.
 
+- **fixed** (2026-12-11, review of #7681) Reward lamps could be banked, and banked ones counted
+  as owed, so the Mysterious Bandit handed out more lamps with each talk. The lamp is now refused
+  by the bank (Wiki, Ancient lamp: "Bankable: No"). The bandit's lamps are now a saved count, not
+  inferred from where lamps are (a grave or Death's Office made them owed again): the lamps with no
+  room at completion, plus each destroyed lamp, less each handout. Older completions seed it once
+  from the lamps neither used nor held (pack and bank).
+- **fixed** (2026-12-10) Opening: the war room opens again after the opening and the quest
+  (3229 [1796-2213]) with the crate's and altar's post-quest lines; Smith 10, Terry 12 and
+  Banikan 16/18 move on the lines live sends them with, not as the talk starts; a golem name
+  counts as asked on Banikan's last reaction line; Smith, Banikan and Terry play their repeat
+  talks; transcript lines replace invented golem, crate and altar lines; the excavation crate
+  gives a pickaxe only while one is needed (3229 [1750]); the Wiki's other golem terms and denied
+  terms (matching stays exact: the Wiki records a misspelt term finding nothing); Elissa's two
+  regular options continue into her own talk.
+- **fixed** (2026-12-10) Stranglewood: the boat takes Kasonde's note on the first landing
+  ([1938]); the climb out takes the detonator ([2519]); the hideout hammer (2347) spawns; the
+  stink bomb chest (49550, 1196,3404) and Set-off (Wiki; 5 bombs a search is ours); DT2 fades at
+  255, Ghorrock Prison's at live's 200; the infection retreat fades in at +7; herb and berry
+  picks take three ticks and a held herb still gives a second; the medallion chest's sound 2582;
+  Kasonde turns into 12264 where he falls (anim 10394, sound 512); the Figure's exit delays.
+- **fixed** (2026-12-10) Scar: the enrage spawns 12220 north-west (2074,6377) and walks
+  clockwise, its aura the safe spot (1703 [8572-8599]); the Leviathan rests on 2078,6369 from the
+  lair's load; the brain holds turn to 49224 and work once; the debris medallion objectbox and
+  sound; Persten rows out on the second hop (fade, 12416) and talks on click; varp 3968 on the
+  kill; the vault-door meeting's 715/504/201, A Worthy Foe and type-116 line; the lair rowboat is
+  49215 (Escape/Quick-escape) until the kill, then 49216.
+- **fixed** (2026-12-10) Ghorrock: the house ambush returns on every entry outside Build mode
+  until the medallion is placed, 2 ticks after the house loads, with the Wiki's return lines and A
+  Worthy Foe; the unblocked crevice goes on to "Squeeze through the crevice?"; chests show 49117
+  while their box is up; gates leave inviswall 38848; the Assassin's departure box holds through
+  the fade; the clue items open their interfaces (826, 827, 840, 841) and the letters the long
+  scroll with the Wiki's texts; the prison's fades at 200 and the knockout's white-to-black.
+- **fixed** (2026-12-10) Lassar: the idol gives back 50 sanity ([14423] 35 -> 85); only the
+  first descent asks and shows the title, re-entry is a 3-tick fade ([15634-15641]); "Leave the
+  items."; the cathedral lands on 2656,6382 with 42 at +25; the kill fades out of the Shadow Realm
+  (script 1833) in both fights; HUD 834 on 161:1 everywhere; Ketla's "came to" talk runs on into
+  the ring talk.
+- **fixed** (2026-12-10) Finale and after: the Mysterious Bandit (12412, shown as 12347 with
+  15151) in the vault after completion, with owed lamps and the ring for 75,000 coins (Wiki; his
+  shop isn't in the generated shops, so the plugin registers it); lamps that don't fit are owed,
+  not dropped; a banked ring of visibility counts for Azzanadra ([18005]); the ring of shadows
+  strikes locked destinations, sends no extra chat line and reopens its menu; the aftermath's
+  blank boxes and holds.
+- **open** (2026-12-10) Not fixed: the Whisperer fight's realm switches have no 1833 fade; the
+  Ghorrock clue pick-up lines and the lantern's ground markers have no source; the Ghorrock
+  crevice fade-in (+2, live +3), firecrackers (2 ticks, live 11) and defence end (one fade, live
+  two); Scar passage 49410 and the notebook's Read (interface 392); the Figure's vault-door trigger
+  (click or nearness, one run can't say); Smith restarting the wights after a death (uncaptured).
+- **fixed** (2026-12-10, in-game check) Four faults found by playing the fixes: the beaten
+  Kasonde kept attacking once turned (12264), closing his talk; the Whisperer's kill fade came on
+  the lethal hit, not with the kill count (1703 [16244] -> [16251]); the Sucellus cell door was
+  looked up among runtime locs only, so the escape never opened it and the Assassin's chat left
+  the player in the cell ([9101]-[9104]); and a full pack at completion lost the ring of shadows.
+  It is now owed: the Mysterious Bandit keeps his first talk ("Azzanadra offered me a ring...")
+  until he hands it over, his lamps leave it a slot, and a full pack ends the chat.
+- **open** (2026-12-10, in-game check) Not fixed: the cell escape crosses the door at run speed
+  (live walks, two ticks); ground items on solid scenery in Lassar (blocker schematic on barrel
+  47966, red key on crate 48159, green key at 2581,6387) can't be taken ("I can't reach that!",
+  core `MovementQueue.reachedGroundItem` since a8352cfbef); the Stranglewood temple guard at local
+  5,29 can't be reached, and the temple has no way out after the serum; the ruins cutscene
+  stopped after "Ah..." twice with a Strangled and a random event nearby; vault door 49507 answers
+  "I can't reach that!" (the capture clicks 49508); aftermath lines show speaker "null" after the
+  scene changes; the quest Leviathan kill counts for Leviathan combat achievements.
+- **open** (2026-12-10) Transcript data, for osrsreboxed-db: Elissa's "Sorry I need to go." (live
+  "Sorry, I need to go."); Azzanadra's ring line (live "Allow me to grant you an upgraded
+  version..."); a Smith line in the finale reads differently in 1703; the Mysterious Bandit's
+  shop (816) is missing from the shops export.
+- **fixed** (2026-12-07, review of #7496) A death before the Figure's fight is undone by the
+  quarry portal (Wiki): the cell until its chest is searched, then the altar (the cell is
+  inferred). The chest returns the stored gear around anything brought back through the portal,
+  as Ghorrock's chest does, with the excess banked unnoted and within the stack limit (an
+  Ultimate Ironman must make room instead), and never a two-hander with a shield. A death closes the altar chat, and a teleport
+  or death after the vault door's fade stops the vault scene with the interface back.
+- **fixed** (2026-12-07, review of #7496) A Temple key lost or not picked up comes back from the
+  rocks (Wiki) instead of a second Vardorvis, and the hand-over to Kasonde is saved; the Ghorrock
+  chest keys come with their step and need a free slot, and a lost one is in its chest until the
+  gear chest; a schematic's hand-in is saved with its deletion; Escape or a world click can't end a
+  scene's chat; the infection retreat doesn't pull back a player who teleported out; the quest
+  Vardorvis uses the Wiki's Defence 180-130 and max hit 30-37.
+- **fixed** (2026-12-07) Ghorrock: the key gates open without keys once the gear chest takes
+  them (sound 71, 1703 9779-10222); the arena gate turns into Leave (49139) at the Duke's kill and
+  leads to 3039,6432; the west gate opens again in a new instance; the west-room Assassin (12414,
+  shown as 12349) gives the asylum-office talk (66) instead of the cell line; the diamond-gate
+  talk plays one Hazeel Cult branch, and Persten one While Guthix Sleeps branch.
+- **fixed** (2026-12-07) Scar: the brain holds walk to 2069,6368 (the loc's west side) instead of
+  the solid loc tile, which never arrived; Repair (op1) on a damaged growth and the lure's live
+  line; one Hit carries an axon to its next bend; a full bag stops searches with "You don't have
+  enough inventory space.".
+- **fixed** (2026-12-07) Stranglewood: `dt2_stranglewood_spawn` 15160 as a sticky checkpoint
+  (temple 1, ruins 2, landing 3); idle Strangled attack a moving player (the tendril line, sound
+  1183); ambushes reuse a nearby Strangled; Kasonde's orange pools send live's prayer line; death
+  clears the infection and Kasonde's fight.
+- **fixed** (2026-12-07) Lassar: sanity pauses during dialogue; the workbench gives a lost
+  blackstone fragment; Ketla keeps the fragment on a full bag; attaching the rope asks "Climb
+  down the rope?"; barrier 2349,6343 is tier 1; "an Anima Portal".
+- **fixed** (2026-12-07) Finale: only the pink smoke hurts; "You have been poisoned!" only when
+  newly poisoned; a new Ketla clone batch removes the old one; the vault door opens after
+  completion; the finished journal lists the three placed medallions; dying leaves the horn room.
+- **fixed** (2026-12-07) Opening: a new war room gets a new Guardian; the opening step persists
+  over a relog; golem 30/34/36/38 at live's lines; the totems no longer need the altar inspected;
+  the golem search keeps leading spaces; "Yes." asks for another search term.
+- **open** (2026-12-07) Scar: the Catalyst picks a hidden order where live names the rune it
+  wants (6 ritualists 12358); passage 49410 has no handler; the notebook has no Read; brain
+  pillar room and varbit timings. (The lair rowboat is 49215/49216, fixed 2026-12-10; the smoke
+  warning exists.)
+- **open** (2026-12-07) Lassar: the pillar vision is boxes instead of overhead lines; a
+  fake-schematic line is missing. (Ketla is 12399 already; the "came to" talk and 161:1 were
+  fixed 2026-12-10.)
+- **open** (2026-12-07) Ghorrock: Duke message colours come from the boss data; the Jhallan
+  pursuer hits much harder than live; the defence copies do no damage.
+- **open** (2026-12-07) Finale: the Assassin wight doesn't move (code exists, needs an in-game
+  check); Smith restarts the wights after a death. Stranglewood: Vardorvis colours come from the
+  boss data. (Aftermath boxes fixed 2026-12-10; the Kasonde ids are live's.)
+- **open** (2026-12-07) Transcript data, not fixed here: "beleve" in Ketla's line and a few
+  Stranglewood dialogue lines.
 - **fixed** (2026-11-01) The chapters can be done in any order, together: one open-chapters
   stage, each chapter's own varbit, `dt2` derived from the milestones above, the medallion slots,
   pursuer meetings by medallion count, and the last-medallion trial for whichever chapter is
@@ -90,23 +205,27 @@ Newest first.
   instance) connects the growth-room door, the x=2237 corridor, the 49413 teleporter and 49418
   as live walks them, and no quest loc sits on that strip. The block happens at runtime and needs
   a live check of the instance's clipping around 2227-2237, 6417-6442.
-- **open** (from 1703) Scar: burning a ship (op1 on 49423, then ejected to camp with 15258-15261
+- **partly fixed** (2026-12-10 recheck: ship burning, the 748 tablets, the "disturb" messages
+  and passage 3 are in `Scar.DesertTreasureII.js`; the rest needs a play-check) (from 1703) Scar: burning a ship (op1 on 49423, then ejected to camp with 15258-15261
   reset), the tablets (`stoneplaque` 748, `dt2_scar` 18/26/34), the "disturb this level" puzzle
   messages, nerve endings and rifts, the shipwreck mesboxes, the electric room's safespots and
   knock-out, Persten's 10 -> 12, the entry's 2 -> 4 and landing, the passage-3 smoke overlay
   (839), and `15261` on entering 49418.
-- **open** (from 1703) Ghorrock: the key chests open without the clue steps in live; the lock
+- **partly fixed** (2026-12-10 recheck: the chests open without the clue steps, the three lock
+  interfaces, 15177/15178, the cell note and the POH meeting are done; vats, the Duke's
+  messages, the Odd key and Malleta 2 -> 4 not rechecked) (from 1703) Ghorrock: the key chests open without the clue steps in live; the lock
   interfaces (`lockpicking` 811, `combination_lock` 809, `directional_lock` 810) and their
   messages; Malleta's 2 -> 4 and the entry on the second 49513 click; the cell hole by op1; the
   Jhallan defence (12354, five copies, timing); 15177-15179 and 15161; the vats' op1/op3/op4 and
   fermentation; the Duke's wake/kill messages, kill count and the Odd key at 3039,6451; the
   medallion objectbox; the cell note (`longscroll` 625); the third meeting in the POH.
-- **open** (from 1703) The last-medallion cell lock is `lockpicking` (811) with 15124; the Figure
+- **fixed** (2026-12-10 recheck: all in the code) (from 1703) The last-medallion cell lock is `lockpicking` (811) with 15124; the Figure
   fight starts when the altar dialogue ends (92), with the barriers 48781/48782 placed at
   3099,9260 and the exit 3104,9266 swapped to its noop; escape lands at 3175,2888. The wights
   start from the vault staircase 48797 (15158, 15174) and spawn together. The lamp's ring-charge
   message box.
-- **open** The Stranglewood infection (HUD 836, `dt2_infection` 15099), the Strangled in the ruins
+- **fixed** (2026-12-10 recheck: `Infection` and `Hideout` units, 15102-15104 packed as 1703's
+  varp 3951) The Stranglewood infection (HUD 836, `dt2_infection` 15099), the Strangled in the ruins
   and the hideout defence (15100-15104: timer, chests, barriers, traps).
 
 - **open** The Scar north-west passage: from the damaged growth room only a dead-end pocket south of
@@ -159,6 +278,54 @@ Newest first.
 - **fixed** The Ancient Vault rendered as void in the middle (only plane 1 of its map was copied). Fixed in #1666.
 
 ## Runs
+
+### 2026-12-10 · agent · claude-opus-5-5 · in-game check of the parity fixes
+
+- **Start:** one set of accounts per part, each after `::master`, the prerequisite quests by
+  `::quest ... complete` and `::quest desert treasure ii 7` (finale accounts from 11, post-quest
+  accounts from `complete`). No save edits. Aids: `::tele` for long trips, `::infhp`,
+  `set_npc_hitpoints`, `::item` for medallions, keys and the fragment, `::noclip` once at the
+  temple guard.
+- **Result:** opening, Stranglewood, Scar, Ghorrock, Lassar, Whisperer and finale fixes play as
+  described, after the four faults above were fixed and replayed. House ambush played for real:
+  two medallions placed (dt2 54, 66), the second vault-door meeting, a bought house; Build mode
+  entry shows nothing, home entry gives "Welcome home, ..." 2 ticks in (dt2 66 -> 68, 15176 2),
+  re-entry "I'm still here, ...". Owed ring: full pack refused and chat ends, one free slot with
+  lamps owed gives 28329 and keeps the slot.
+- **Checks:** `quest-plugins.test.cjs` DT2 tests 71/71; `dt2-*`, `whisperer` (111) and
+  `ring-of-shadows` (14) pass.
+- **Not checked:** the safe-spot accuracy effect at the Scar, letter text, music and animation
+  effects by eye (no client).
+
+### 2026-12-10 · agent · claude-opus-5-5 · source review, no run
+
+- **Method:** each chapter's code on main (4236233891) compared with 1703 packet by packet and
+  with the Wiki; 3229 for the war room after completion, 2337/1698/3168 for the vault and the
+  ring of shadows. rsprox.net and the local imports still hold no other DT2 playthrough.
+- **Checks:** `quest-plugins.test.cjs` DT2 tests 71/71; `dt2-*`, `ring-of-shadows`,
+  `whisperer`, `vardorvis-scoreboard-dispatch` and `house-advertisement-ironman` all pass. New
+  tests: `dt2-stranglewood`, `dt2-leviathan-lair`, `dt2-finale-bandit`.
+- **Not checked in game:** everything in the 2026-12-10 entries above. Most wanted: the
+  Leviathan's pathfinder lap and the lair boat, the house ambush on portal entry, Ghorrock's gate
+  inviswall and chest swap, Lassar re-entry and the kill fade, the Mysterious Bandit's shop, the
+  war room on a finished account, and the stink bomb drawing a Strangled.
+
+### 2026-12-07 · agent · claude-opus-5-5
+
+- **Start:** checkpoints, one account per part, each after `::master`, the prerequisite quests by
+  `::quest ... complete` (also Making Friends with My Arm for Weiss) and
+  `::quest desert treasure ii 7` (dt2 42, chapter varbits 2). The finale account had its four
+  medallions set in its save. Baseline per account: dt2 42, chapter varbits 2.
+- **Route:** travel_to and objects inside each chapter. Declared aids: `::tele` for the long
+  overland trips and after deaths, `::noclip` once past the Stranglewood temple doors,
+  `set_npc_hitpoints` and `::infhp` in boss fights, `::item` keys past the Ghorrock gate bug
+  (since fixed), and a save edit past the finale's lockpick.
+- **Result:** Stranglewood 15125 2 -> 54 with the medallion; Ghorrock 15127 to 66 on the
+  Assassin talk and the medallion from chest 49116 (rechecked after the fixes); Scar 15128 to 40,
+  stopped at the brain holds (fixed after, covered by a test, not replayed); Lassar 15126 to 42,
+  Whisperer not beaten; finale dt2 86 -> 118, ring of shadows and lamps, quest points +5.
+- **Repeat and relog:** after completion the relog keeps 56/48/70/50 and the vault door opens.
+- **Not checked:** the Leviathan and Whisperer kills and their medallions, the POH ambush.
 
 ### 2026-10-31 · agent · claude-opus-5-5
 

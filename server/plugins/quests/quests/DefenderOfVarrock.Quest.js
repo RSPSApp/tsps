@@ -4,88 +4,65 @@
  * The words come from the "Defender of Varrock" transcript page; this plugin
  * supplies the Elias White variant selector, the start (the transcript's own
  * offer choice, since it has no hook step), the prose-condition answers for the
- * tracking trail and the red-mist gates, the descendant roll and its five
- * candidate conversations, the Sacred Forge imbuing/Dream Theatre and the
- * Dimintheis cutscene that completes the quest.
+ * tracking trail and the red-mist gates, the descendant roll and its candidate
+ * conversations, the cutscenes and the moves between them.
  *
- * Route cross-check: RuneLite Quest Helper "Defender of Varrock"
- * (Zoinkwiz/quest-helper pinned 06da90f982518a093f2fe1c9cfac5547fa7053d3).
+ * Source: the user's revision 243 RSProx recording of a full run (DefenderOfVarrock.bin),
+ * the OSRS Wiki (Defender of Varrock, its Quick guide and Transcript:Defender of Varrock)
+ * and RuneLite Quest Helper for the route; ids from the cache gameval dump.
  *
- * Stage (varbit 9655 "dov", in varp 4093 "dov_primary"), cross-checked against
- * the RSProx capture of quest 1636 and Quest Helper's mapping: 2 accepted,
- * 4 Elias follows the player, 6/8/10 tracking trail (the per-clue progress also
- * lives in varbits 9659-9664 "dov_hunting_trail_1-6"), 12 the trapdoor is
- * unlocked only once all six clues are inspected, 14 entered
- * Zemouregal's Base, 16 first balcony watched, 18 bottles available, 20 first
- * gate opened, 22 Arrav cutscene, 24 Arrav conversation over and second bottles
- * available, 26 second gate opened, 28 back at Varrock Palace, 30 Rovin
- * briefed (go to Ramarno), 32 Ramarno asked about the shield, 34 imbued
- * barronite used on the forge, 36 forge dream ended, 38 Varrock invasion vision
- * (captured, non-interactive), 40 Captain Rovin handed over the Shield of
- * Arrav, 42 Reldo points at the scrolls, 44 list of elders found, 46 census
- * read (the candidate conversations can be tried once the list is found),
- * 48 the true descendant found, 50 the shield responds (cutscene), 52 zombie
- * army defeated, 54 Elias departs, 56 complete.
- * The cache's own multilocs agree (the hunting locs gain Inspect at 4/6).
- * The client sends their shadow loc ids 50082-50097; both those and the base
- * 50662-50670 ids are dispatched, with the initial-plant tile disambiguating
- * the shared 50094/50095 pair. The owner-only Elias follows the player at the
- * base landing (3560,4551) until the palace. Schema v3 migrates old stage-12
- * saves that had skipped the last two clues.
+ * Stage (varbit 9655 "dov", varp 4093 bits 0-8), where the recording sets each value:
+ * 2 "Yes.", 4 Elias follows, 6/8/10 after the first, fourth and sixth clue (the clues
+ * also live in varbits 9659-9664), 12 the trapdoor is clicked, 14 the base is entered,
+ * 16 Elias's "Then let's look around and find out!", 18 the end of the first balcony's
+ * cutscene (the trail varbits clear and Elias leaves), 20 the first gate absorbs the
+ * mist, 22/24 Arrav's scene and its end, 26 the second gate, 28 the end of the second
+ * balcony's cutscene, 30 "You head upstairs with Elias." (a fade to 3203,3495,2), 32 the
+ * player's "Not quite..." in Rovin's briefing, 34 Ramarno's "Head to the mines...",
+ * 36 the end of the Dream Theatre, 38 the first arrival in the invaded palace, 40 Rovin
+ * hands over the shield, 42 "That's perfect! Thanks, Reldo.", 44 the list of elders,
+ * 46 the census, 48 the rolled candidate's Fitzharmon line, 50 the shield passed to
+ * Dimintheis, 52 the army's end, 54 "Elias departs.", 56 complete.
  *
- * Source: OSRS Wiki (Defender of Varrock, its Quick guide and
- * Transcript:Defender of Varrock); ids from the cache gameval dump: items
- * 25684/25700/28803-28808, NPCs 12610/12611/12612/12614/12617/5085/4242/
- * 10684-10685/4984/5083/3774/5215/2882/5214/5037/12720-12734, objects
- * 41411/41412 (Sacred Forge), 50082-50097 & 50662-50690 (tracking/base
- * multilocs), 50116/50118 (library), 50140-50142 (trapdoor), 50143 (ladder),
- * 50690 (red mist), 50149/50150 (gates), 50154-50162 (balconies), varbits
- * 9655/9658-9664/9667-9676 in varp 4093.
+ * Elias is the cache's multi-NPCs on varbit 9658 (see ELIAS_FOLLOWER); the follower
+ * (12754, varp 447) is the player's own spawn and stops on "I need to do something
+ * else." or when the trail is left. The invaded palace is a second copy of central
+ * Varrock in the map (Invasion.DefenderOfVarrock.js), its people spawned in
+ * data/definitions/npc-spawns.json; the journal is the recording's text
+ * (Journal.DefenderOfVarrock.js).
  *
  * Gaps / approximations:
- * - Elias does not physically follow the player: varbit 9658 is held at 1 while
- *   the trail is followed, and his "while following" conversation is played from
- *   his Jolly Boar spawn;
- * - the red mist is captured object 50690, spawned where an armoured zombie
- *   dies; using an empty bottle on it consumes the object and fills the bottle.
- *   The captured base bottle spawn at 3537,4572 is a normal reusable ground
- *   pickup. Both gates return the three empty bottles on use (capture 1636);
- *   the spawn is re-established after death/relog/base re-entry if missing;
- * - the base is the real (non-instanced) map, so the captured balcony/Arrav
- *   views use their recorded camera positions. The final invasion is chatbox
- *   dialogue but replays all four captured camera cuts at their dialogue
- *   boundaries (capture 1636 ticks 3808/3821/3835/3846), not a full instance;
- * - Curse of Arrav replaces the trapdoor multiloc 50689 with a permanently open
- *   50141 on first login and owns the 50141/50142 interactions (it registered
- *   first), so a DoV player's descent is usually its teleport: handleBaseEnter
- *   (a base-zone hook) then runs the stage transition, and the trapdoor's own
- *   key dialogue (and the grubby-key hand-over) can be skipped. The trapdoor
- *   handler still runs when CoA is absent; pre-quest clicks are refused;
- * - the post-quest Elias variant is his Curse of Arrav desert-camp conversation
- *   and his post-quest NPC lives in that quest, so no DoV Elias is spawned after
- *   completion;
- * - the Dimintheis branches that depend on Family Pest read that quest's own state
- *   (plugins/quests/quests/FamilyPest.Quest.js);
- * - prerequisites are enforced: 55 Smithing, 52 Hunter, Shield of Arrav with
- *   the Black Arm Gang, Temple of Ikov, Below Ice Mountain, Family Crest,
- *   Garden of Tranquillity, What Lies Below, Romeo & Juliet and Demon Slayer.
- *   Members gating is the quest list's job.
+ * - until the second balcony's cutscene the base is the player's own copy, and the cutscenes
+ *   play in copies with the recording's choreography (Scenes.DefenderOfVarrock.js);
+ * - the red mist is captured object 50690, spawned where an armoured zombie dies; using an
+ *   empty bottle on it consumes the object and fills the bottle. The captured base bottle
+ *   spawns are normal reusable ground pickups. Both gates return the three empty bottles;
+ * - the monk of Zamorak's overhead chatter (a random "upon arrival" line) is not shouted;
+ * - Curse of Arrav replaces the trapdoor multiloc 50689 with a permanently open 50141 and
+ *   owns its clicks, so a Defender of Varrock descent can be its teleport: handleBaseEnter
+ *   (a base-zone hook) then runs the stage transition;
+ * - the post-quest Elias lives in Curse of Arrav, so varbit 9658 is 5 after completion;
+ * - the Dimintheis branches that depend on Family Pest read that quest's own state;
+ * - prerequisites are enforced: 55 Smithing, 52 Hunter, Shield of Arrav (either gang),
+ *   Temple of Ikov, Below Ice Mountain, Family Crest, Garden of Tranquillity, What Lies
+ *   Below, Romeo & Juliet and Demon Slayer. Members gating is the quest list's job.
  */
 module.exports = function registerDefenderOfVarrockQuest(api) {
   const {
-    GameObject,
-    Item,
+    Animation,
+    Graphic,
     ItemIdentifiers,
     Location,
-    MapObjects,
     NpcIdentifiers,
     ObjectDefinition,
     ObjectIdentifiers,
     ObjectManager,
-    RegionManager,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { loadTranscripts, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { createScenes } = require("./Scenes.DefenderOfVarrock");
+  const invasion = require("./Invasion.DefenderOfVarrock");
+  const journal = require("./Journal.DefenderOfVarrock");
 
   const PAGE = "Defender of Varrock";
 
@@ -102,29 +79,31 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const VARBIT_CENSUS_PAGE = 9667; // "dov_censuspage", bits 19-21
   const CENSUS_INTERFACE = 245; // Cache group 245: Citizen's Name / Profession
   const CENSUS_NEXT_PAGE_BUTTON = (CENSUS_INTERFACE << 16) | 9; // "Next page"
+  const CENSUS_PREVIOUS_PAGE_BUTTON = (CENSUS_INTERFACE << 16) | 8; // "Previous page"
   const CENSUS_PAGES = 5;
   const CENSUS_PAGE_ATTRIBUTE = "quest.defender_of_varrock.census-page";
 
+  // Every value is where the user's revision 243 recording sets it (see the header).
   const STAGE_STARTED = 2;
   const STAGE_FOLLOWING = 4;
-  const STAGE_TRACK_MAX = 12;
+  const STAGE_TRACK_MAX = 12; // the trapdoor is opened
   const STAGE_ENTERED_BASE = 14;
-  const STAGE_BALCONY_1 = 16;
-  const STAGE_FIRST_BOTTLES = 18;
+  const STAGE_EXPLORING = 16; // "Then let's look around and find out!"
+  const STAGE_FIRST_BOTTLES = 18; // the first balcony's cutscene is over, Elias has left
   const STAGE_GATE_1 = 20; // the first gate absorbed the mist
   const STAGE_ARRAV = 22;
   const STAGE_SECOND_BOTTLES = 24;
-  const STAGE_BALCONY_2 = 26;
-  const STAGE_PALACE = 28;
-  const STAGE_BRIEFED = 30;
-  const STAGE_RAMARNO = 32;
-  const STAGE_FORGE = 34;
-  const STAGE_DREAM = 36; // the forge dream has ended
-  const STAGE_INVASION = 38; // the captured invasion vision has played
+  const STAGE_GATE_2 = 26;
+  const STAGE_PALACE = 28; // the second balcony's cutscene is over: off to Varrock
+  const STAGE_UPSTAIRS = 30; // "You head upstairs with Elias."
+  const STAGE_BRIEFED = 32; // Rovin sends the player to Ramarno
+  const STAGE_RAMARNO = 34; // Ramarno explains the imbued barronite
+  const STAGE_DREAM = 36; // the Dream Theatre has ended
+  const STAGE_INVASION = 38; // first arrival in the invaded palace
   const STAGE_SHIELD = 40;
   const STAGE_RELDO = 42; // Reldo points you at the scrolls
   const STAGE_LIST = 44; // the elder list is in hand
-  const STAGE_CANDIDATES = 46;
+  const STAGE_CANDIDATES = 46; // the census is read
   const STAGE_DIMINTHEIS = 48;
   const STAGE_CUTSCENE = 50;
   const STAGE_VICTORY = 52;
@@ -135,10 +114,10 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const KEY_ATTRIBUTE = "quest.defender_of_varrock.key";
   const DESCENDANT_ATTRIBUTE = "quest.defender_of_varrock.descendant";
   const SCHEMA_ATTRIBUTE = "defender-of-varrock:schema";
-  const SCHEMA_VERSION = 3;
+  const FOLLOWING_ATTRIBUTE = "defender-of-varrock:elias-following";
+  const SCHEMA_VERSION = 4;
 
-  // Quest Helper's prerequisite quests for Defender of Varrock. Shield of Arrav
-  // counts only for the Black Arm Gang route, which is what its own quest stores.
+  // The Wiki requires Shield of Arrav completion, regardless of the gang joined.
   const REQUIRED_QUESTS = [
     "temple_of_ikov",
     "below_ice_mountain",
@@ -150,8 +129,6 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   ];
   const SHIELD_OF_ARRAV_KEY = "shield_of_arrav";
   const FAMILY_PEST_KEY = "family_pest";
-  const SHIELD_GANG_ATTRIBUTE = "shield-of-arrav.gang";
-  const BLACK_ARM_GANG = 2;
 
   const BIT_ENTERED_BASE = 1 << 0;
   const BIT_TRAPDOOR_UNLOCKED = 1 << 7;
@@ -160,6 +137,15 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const BIT_BALCONY_1 = 1 << 3;
   const BIT_BALCONY_2 = 1 << 4;
   const BIT_BOTTLES_1 = 1 << 5;
+  // The shield passed to a candidate, for the journal's checklist (bits 8-13).
+  const CANDIDATE_GIVEN_BIT = {
+    roald: 1 << 8,
+    aeonisig: 1 << 9,
+    prysin: 1 << 10,
+    horvik: 1 << 11,
+    romeo: 1 << 12,
+    haig: 1 << 13,
+  };
 
   // ==========================================================================
   // Ids
@@ -169,13 +155,34 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   // 12611 shares the chathead; playing our transcripts on it keeps the shared
   // 12610-scoped Curse of Arrav dialogue handlers out of Defender of Varrock.
   const ELIAS_CHATHEAD = NpcIdentifiers.ELIAS_WHITE_2; // 12611
+  // Elias is five world multi-NPCs on varbit 9658 "elias_white_vis" (data/definitions/
+  // npc-spawns.json): 6958 at the Jolly Boar Inn (0), 12750 at the base landing (2), 12751 in the
+  // palace (3), 12752 upstairs and 12753 in the invaded palace (4). 12754 is his follower (1),
+  // spawned for the player as live does. Each resolves to 12610 while it is shown.
+  const ELIAS_FOLLOWER = 12754; // dov_elias_white_follower
+  const VIS_INN = 0;
+  const VIS_FOLLOWING = 1;
+  const VIS_BASE = 2;
+  const VIS_PALACE = 3;
+  const VIS_UPSTAIRS = 4;
+  const VIS_GONE = 5;
+  const VIS_DEPARTED = 7;
+  const VARP_FOLLOWER = 447; // follower_npc = id << 16 | index, -1 for none
+  const FOLLOWER_LEASH = 12;
+  // The invaded palace's own people (spawned in npc-spawns.json at the copy's tiles).
+  const DOV_ROVIN = 12627;
+  const DOV_RELDO = 12626;
+  const DOV_ELLAMARIA = 12624;
+  const DOV_FERRNOOK = 12623;
+  const DOV_ROALD = 12621;
+  const DOV_AEONISIG = 12620;
+  const DOV_PRYSIN = 12622;
   const ROVIN = NpcIdentifiers.CAPTAIN_ROVIN; // 5085 (upstairs, 3204,3496,2)
   const RELDO = NpcIdentifiers.RELDO; // 4242 (library, 3209,3495)
   const RAMARNO = NpcIdentifiers.RAMARNO_2; // 10684 (Talk-to + Exchange)
   const RAMARNO_ENTRANCE = NpcIdentifiers.RAMARNO_3; // 10685 (Talk-to)
   const DIMINTHEIS = NpcIdentifiers.DIMINTHEIS; // 4984
   const DIMINTHEIS_CUTSCENE = NpcIdentifiers.DIMINTHEIS_2; // 12629 (chathead)
-  const ARRAV_CUTSCENE = NpcIdentifiers.ARRAV; // 12612 (chathead)
   const ZEMOUREGAL_CUTSCENE = NpcIdentifiers.ZEMOUREGAL; // 12614 (chathead)
   const ARMOURED_ZOMBIE = NpcIdentifiers.ARMOURED_ZOMBIE; // 12720 (chathead)
 
@@ -245,8 +252,11 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const HUNTING_CHILD_IDS = new Set(HUNTING_CHILD_TO_BASE.keys());
   const HUNTING_PLANT_INITIAL_TILE = { x: 3280, y: 3516 };
   const HUNTING_DECOY_IDS = new Set([HUNTING_SIGN, HUNTING_BOULDER_2, HUNTING_TREE_STUMP]);
-  // The correct order (QuestHelper's walkthrough): plant, rocks, plant (key),
-  // bush, bush by the gate, small bush.
+  // The correct order (QuestHelper's walkthrough): plant, rocks, plant, plant (key),
+  // bush by the gate, small bush.
+  const V_CLUE_PLANT = "organised-zombies-inspecting-the-plant-north-of-the-jolly-boar-inn";
+  const V_CLUE_KEY = "organised-zombies-inspecting-the-plant-with-the-grubby-key";
+  // The correct order is the recording's (ticks 260-381): the key is in the fourth clue.
   const CLUE_SEQUENCE = [
     HUNTING_PLANT_INITIAL,
     HUNTING_BOULDER_1,
@@ -268,8 +278,9 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const BALCONY_1_IDS = new Set([ObjectIdentifiers.BALCONY, ObjectIdentifiers.BALCONY_2]); // 50154/50155
   const BALCONY_2_IDS = new Set([ObjectIdentifiers.BALCONY_5, ObjectIdentifiers.BALCONY_6]); // 50159/50160
   const LADDER_EXIT = ObjectIdentifiers.LADDER_445; // 50143 at 3559,4552
-  const CENSUS_OBJECT = ObjectIdentifiers.VARROCK_CENSUS; // 50116 at 3214,3497
-  const SCROLLS_OBJECT = ObjectIdentifiers.SCROLLS_5; // 50118, registered in the library
+  const CENSUS_OBJECT = ObjectIdentifiers.VARROCK_CENSUS; // 50116, also in the invaded library
+  const SCROLLS_OBJECT = ObjectIdentifiers.SCROLLS_5; // 50118, the invaded library (3920,4968)
+  const LOCKED_DOOR = 50152; // the base's north-east door (3576,4604)
   const SACRED_FORGE_MULTI = 41411; // bim_ruins_wallkit_sacred_forge_multi
   const SACRED_FORGE_OBJECT = ObjectIdentifiers.SACRED_FORGE; // 41412 Fuel/Check/Empty
   const RED_MIST_OBJECT = 50690; // spawned where an armoured zombie dies (capture 1636)
@@ -286,51 +297,44 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     ...BALCONY_2_IDS,
     CENSUS_OBJECT,
     SCROLLS_OBJECT,
+    LOCKED_DOOR,
     ...RED_MIST_OBJECT_IDS,
   ]);
 
   const TRAPDOOR_TILE = { x: 3343, y: 3515 };
-  // Capture 1636: gate 1 is crossed east -> west (3539,4571 -> 3535,4571),
-  // gate 2 is crossed west -> east (3535,4597 -> 3544,4598). A later return
-  // uses the opposite landing; never force one side.
-  const GATE_1_TILE = { x: 3536, y: 4571 };
-  const GATE_2_TILE = { x: 3540, y: 4597 };
-  const GATE_1_WEST_LANDING = { x: 3535, y: 4571 };
-  const GATE_1_EAST_LANDING = { x: 3539, y: 4571 };
-  const GATE_2_WEST_LANDING = { x: 3535, y: 4597 };
-  const GATE_2_EAST_LANDING = { x: 3544, y: 4598 };
-  const BASE_ENTRY_LANDING = { x: 3560, y: 4551 };
-  const BASE_EXIT_LANDING = { x: 3345, y: 3514 };
+  const BASE_ENTRY_LANDING = { x: 3560, y: 4552 };
+  const BASE_EXIT_LANDING = { x: 3342, y: 3515 }; // recording: the ladder jumps to (3342,3515)
   const BASE_ELIAS_TILE = { x: 3560, y: 4551 };
-  // Capture 1636 lines 29589-29596: eight individual Bottle (28804) floor spawns.
-  const BOTTLE_SPAWN_TILES = [
-    { x: 3534, y: 4595 }, { x: 3531, y: 4600 }, { x: 3542, y: 4569 }, { x: 3540, y: 4569 },
-    { x: 3537, y: 4572 }, { x: 3536, y: 4600 }, { x: 3547, y: 4568 }, { x: 3544, y: 4573 },
-  ];
+  const PALACE_UPSTAIRS_STAND = { x: 3203, y: 3495, z: 2 };
+  const DREAM_THEATRE_STAND = { x: 2081, y: 5344, z: 1 };
+  const DREAM_RETURN_STAND = { x: 2958, y: 5809, z: 0 };
+  /** Ticks from a fade out to the move behind it (recording ticks 2102-2105, 4297-4300). */
+  const FADE_TICKS = 3;
+  // Recording ticks 258-260 and 276-278: the player bends over a clue (seq 5216,
+  // hunting_searching_bushes) and its answer comes two ticks later.
+  const INSPECT_SEQ = 5216;
+  const INSPECT_TICKS = 2;
+  // Recording tick 1612: the gate takes the mist with sound 2419 (unlock).
+  const GATE_UNLOCK_SOUND = 2419;
+  // Recording tick 4208: spotanim 2656 (dov_dimintheis_receive_shield_spotanim) on Dimintheis
+  // and sound 6847 with "You pass the shield to Dimintheis...".
+  const SHIELD_RESPONDS_SPOTANIM = 2656;
+  const SHIELD_RESPONDS_SOUND = 6847;
+  // Recording tick 3751: Read opens interface 203 (trail_cluetext) with the list on component 2.
+  const LIST_INTERFACE = 203;
+  const LIST_TEXT = "... and so, the Council of Avarrocka gathered to discuss the matter of Arrav. There was Tarrlo Remanis, "
+    + "Khom Prysin, Dathero Raispher, Marv Halen, Ramone Ravitz and Laris Gontamue. It was clear to all that the dream "
+    + "was the most dire of signs. Something had to be done about it...";
   const BASE_ZONE = { minX: 3490, maxX: 3620, minY: 4530, maxY: 4630, levels: [0] };
-  const JOLLY_BOAR_ELIAS_TILE = { x: 3283, y: 3501 };
-  const PALACE_ELIAS_TILE = { x: 3208, y: 3475 };
-  const LIBRARY_SCROLLS_TILE = { x: 3216, y: 3497 };
-  const SACRED_FORGE_TILE = { x: 2957, y: 5811 }; // Ruins of Camdozaal
-
-  // Camera positions captured in 1636 for the four scripted views.
-  const CAMERA_OPTIONS = { rate: 232, rate2: 100, heightRelative: false };
-  const CAMERA_BALCONY_1 = { move: { x: 3563, y: 4570, h: 820 }, look: { x: 3569, y: 4572, h: 100 } };
-  const CAMERA_ARRAV = { move: { x: 3526, y: 4566, h: 530 }, look: { x: 3534, y: 4572, h: 330 } };
-  const CAMERA_BALCONY_2 = { move: { x: 3561, y: 4592, h: 850 }, look: { x: 3565, y: 4584, h: 170 } };
-  const CAMERA_DREAM = { move: { x: 2081, y: 5344, h: 670 }, look: { x: 2081, y: 5358, h: 660 } };
-  const CAMERA_INVASION = { move: { x: 3925, y: 4938, h: 490 }, look: { x: 3914, y: 4928, h: 190 } };
-  const CAMERA_INVASION_2 = { move: { x: 3924, y: 4946, h: 425 }, look: { x: 3919, y: 4946, h: 300 } };
-  const CAMERA_INVASION_3 = { move: { x: 3937, y: 4953, h: 320 }, look: { x: 3933, y: 4950, h: 220 } };
-  const CAMERA_INVASION_4 = { move: { x: 3915, y: 4996, h: 520 }, look: { x: 3915, y: 4985, h: 500 } };
-  // The four captured cuts play at these dialogue boundaries (capture 1636,
-  // ticks 3808/3821/3835/3846; reset at 3858).
-  const INVASION_CUTS = [
-    { text: "Die, zombie scum!", view: CAMERA_INVASION },
-    { text: "Hurrah! Free at last.", view: CAMERA_INVASION_2 },
-    { text: "Stay back! I won't let you eat me!", view: CAMERA_INVASION_3 },
-    { text: "Zemouregal... The forces... What do we do?", view: CAMERA_INVASION_4 },
-  ];
+  const JOLLY_BOAR_ELIAS_TILE = { x: 3283, y: 3501, z: 0 };
+  const PALACE_ELIAS_TILE = { x: 3209, y: 3476, z: 0 };
+  const UPSTAIRS_ELIAS_TILE = { x: 3203, y: 3496, z: 2 };
+  const INVADED_ELIAS_TILE = { x: 3905, y: 4968, z: 2 };
+  // The trail between the inn and the trapdoor; leaving it while Elias follows sends him back.
+  // Recording: the clues run from (3260,3514) to (3349,3495) and the bush south of the statue is at
+  // (3293,3463); the player walked as far as (3261,3510) and (3292,3464) with Elias following.
+  // The box keeps a few tiles of margin around every clue and the trapdoor.
+  const TRACKING_ZONE = { minX: 3250, maxX: 3360, minY: 3452, maxY: 3540, levels: [0] };
 
   // ==========================================================================
   // Transcript variants
@@ -340,7 +344,18 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const V_STARTED_AGAIN = "organised-zombies-talking-to-elias-white-after-starting-the-quest-talking-to-elias-again";
   const V_FOLLOWING = "organised-zombies-talking-to-elias-white-while-he-is-following-the-player";
   const V_FOLLOWING_KEY = "organised-zombies-talking-to-elias-white-while-he-is-following-the-player-after-finding-the-key";
+  const V_FOOTPRINTS = "organised-zombies-talking-to-elias-white-after-discovering-the-footprints";
+  const V_LEAVING = "organised-zombies-talking-to-elias-white-after-starting-the-quest-leaving-the-tracking-area";
   const V_TRAPDOOR = "organised-zombies-opening-the-trapdoor";
+  const V_TRAPDOOR_ELIAS = "organised-zombies-opening-the-trapdoor-talking-to-elias-after-opening-the-trapdoor";
+  const V_TRAPDOOR_ALONE = "organised-zombies-attempting-to-enter-the-trapdoor-without-elias";
+  const V_TRAPDOOR_INN = "organised-zombies-talking-to-elias-white-in-the-jolly-boar-inn-after-opening-the-trapdoor";
+  const V_TRAPDOOR_OPEN = "organised-zombies-entering-the-open-trapdoor-while-elias-is-following";
+  const V_DOOR = "the-infamous-necromancer-opening-the-door";
+  const V_UPSTAIRS = "the-sacred-forge-talking-to-elias-white-or-captain-rovin-after-moving-upstairs";
+  const V_ARRIVAL = "the-true-descendant-talking-to-npcs-upon-arrival-";
+  const V_AFTER_RELDO = "the-true-descendant-talking-to-elias-or-rovin-after-talking-to-reldo";
+  const V_ROVIN_DEPARTED = "the-true-descendant-talking-to-captain-rovin-after-elias-departs";
   const V_BASE_ENTER = "the-infamous-necromancer-upon-entering-zemouregal-s-base";
   const V_BASE_ELIAS = "the-infamous-necromancer-talking-to-elias-after-entering-the-dungeon";
   const V_BALCONY_1 = "the-infamous-necromancer-looking-over-the-first-balcony";
@@ -412,13 +427,21 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const ACTION_TRAPDOOR_UNLOCKED_ELIAS = "_VAC2e";
   const ACTION_PALACE_UPSTAIRS = "BebI-p";
   const ACTION_DREAM_END = "f7q7yU";
+  // "You pass the shield to <candidate>, but nothing happens."
+  const CANDIDATE_PASS = new Map([
+    ["jNknxY", "roald"],
+    ["xupRMh", "aeonisig"],
+    ["goeMTX", "prysin"],
+    ["p35LxS", "horvik"],
+    ["mwgnSZ", "romeo"],
+    ["27pTh7", "haig"],
+  ]);
   const ACTION_SHIELD_GIVEN_1 = "dC8HMf";
   const ACTION_SHIELD_GIVEN_2 = "FwITlv";
   const ACTION_SHIELD_GIVEN_3 = "N-7VVK";
   const ACTION_SHIELD_GIVEN_4 = "btrLbe";
   const ACTION_CUTSCENE_1 = "eUroT0";
   const ACTION_CUTSCENE_2 = "8eNIJz"; // "talking to Dimintheis before completing the cutscene"
-  const ACTION_ARMY_END = "5CmvoK";
   const ACTION_COMPLETE = "_NZz-1"; // "Congratulations! Quest complete!"
   const ACTION_SCROLLS_FOUND = "jiqhlV";
   const ACTION_SHIELD_PASSED = "eRxQvK";
@@ -432,13 +455,13 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     ACTION_TRAPDOOR_UNLOCKED_ELIAS,
     ACTION_PALACE_UPSTAIRS,
     ACTION_DREAM_END,
+    ...CANDIDATE_PASS.keys(),
     ACTION_SHIELD_GIVEN_1,
     ACTION_SHIELD_GIVEN_2,
     ACTION_SHIELD_GIVEN_3,
     ACTION_SHIELD_GIVEN_4,
     ACTION_CUTSCENE_1,
     ACTION_CUTSCENE_2,
-    ACTION_ARMY_END,
     ACTION_COMPLETE,
     ACTION_SCROLLS_FOUND,
     ACTION_SHIELD_PASSED,
@@ -447,20 +470,32 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
 
   // Dialogue lines whose follow-up the transcript does not spell out as an
   // action step (bottle hand-outs and the Reldo lead).
-  const LINE_BALCONY_DONE = "Very well. I'll meet you in the palace";
-  const LINE_ARRAV_DONE = "I'm sorry, he calls to me";
+  const LINE_EXPLORING = "Then let's look around and find out!";
+  const LINE_BRIEFED = "Not quite. There are still a few out there";
+  const LINE_BRIEFING_START = "About time, adventurer.";
+  const LINE_RAMARNO = "Head to the mines and mine yourself a barronite deposit.";
   const LINE_RELDO_DONE = "That's perfect! Thanks, Reldo.";
+  const LINE_MEET_AT_INN = "I'll meet you back at the Jolly Boar Inn";
+  const LINE_FITZHARMON = "Fitzharmon";
+  const CHOICE_STOP_FOLLOWING = "I need to do something else.";
+  const FOLLOWER_VARIANTS = new Set([V_FOLLOWING, V_FOOTPRINTS, V_FOLLOWING_KEY, V_TRAPDOOR_ELIAS, V_BASE_ELIAS]);
+  const CANDIDATE_VARIANT_OF = { roald: ROALD_VARIANT, ...Object.fromEntries(Object.entries(CANDIDATES).map(([key, entry]) => [key, entry.variant])) };
+  const CANDIDATE_VARIANTS = new Set(Object.values(CANDIDATE_VARIANT_OF));
 
   // ==========================================================================
   // State helpers
   // ==========================================================================
 
   let quest;
-  const eliasByPlayer = new Map();
+  /** The base's copy and the cutscenes (Scenes.DefenderOfVarrock.js), made at registration. */
+  let scenes;
+  const followerByPlayer = new Map();
   const dialogueContext = new WeakMap();
-  const mistObjects = new WeakMap();
-  const bottleRespawnPending = new WeakSet();
-  let worldInstalled = false;
+  /** Players bent over a clue of the trail (the two ticks before its answer). */
+  const inspecting = new WeakSet();
+  // Climbing the exit ladder: the ticks in which the base's zone hook must not open a new copy.
+  const climbingOut = new WeakSet();
+  const CLIMB_OUT_TICKS = 4;
 
   function stageOf(player) {
     return quest.getStage(player);
@@ -508,8 +543,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     const missing = [];
     if (skills.getMaxLevel(Skill.SMITHING) < 55) missing.push("55 Smithing");
     if (skills.getMaxLevel(Skill.HUNTER) < 52) missing.push("52 Hunter");
-    if (!questComplete(player, SHIELD_OF_ARRAV_KEY) || Number(player.getAttribute(SHIELD_GANG_ATTRIBUTE)) !== BLACK_ARM_GANG) {
-      missing.push("Shield of Arrav (Black Arm Gang)");
+    if (!questComplete(player, SHIELD_OF_ARRAV_KEY)) {
+      missing.push("Shield of Arrav");
     }
     for (const key of REQUIRED_QUESTS) {
       if (!questComplete(player, key)) missing.push(questName(key));
@@ -523,18 +558,6 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
 
   function meetsRequirements(player) {
     return missingRequirements(player).length === 0;
-  }
-
-  function sendCamera(player, view) {
-    const sender = player.getPacketSender();
-    sender.sendCameraMoveTo(view.move.x, view.move.y, view.move.h, CAMERA_OPTIONS);
-    sender.sendCameraLookAt(view.look.x, view.look.y, view.look.h, CAMERA_OPTIONS);
-  }
-
-  function playScene(player, view, variant, npcId) {
-    sendCamera(player, view);
-    play(player, npcId, variant);
-    afterDialogue(player, () => player.getPacketSender().sendCameraReset());
   }
 
   function keyHolder(player) {
@@ -588,7 +611,19 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     }
   }
 
+  /** Live clears all six trail varbits as the first balcony's cutscene ends (stage 18). */
+  function clearTrail(player) {
+    for (const bit of VARBIT_TRAIL) player.setAttribute(`quest.defender_of_varrock.trail.${bit}`, 0);
+    sendTrailVarbits(player);
+  }
+
+  /** In the base: the player's own copy of it, or the real map's (after the second balcony). */
   function inBase(player) {
+    if (scenes.inBase(player)) return true;
+    return inRealBase(player);
+  }
+
+  function inRealBase(player) {
     const location = player.getLocation();
     return (
       location.getX() >= BASE_ZONE.minX &&
@@ -596,6 +631,11 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       location.getY() >= BASE_ZONE.minY &&
       location.getY() <= BASE_ZONE.maxY
     );
+  }
+
+  /** The base is the player's own copy from the first descent until the second balcony's cutscene. */
+  function baseIsCopy(player) {
+    return questActive(player) && stageOf(player) < STAGE_PALACE;
   }
 
   function nearTile(location, tile, radius = 8) {
@@ -607,33 +647,6 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (typeof event.definition?.getId === "function") return event.definition.getId();
     const resolved = ObjectDefinition.forPlayer(event.objectId, event.player);
     return resolved?.getId?.() ?? event.objectId;
-  }
-
-  /** Mirror the player to the first free tile on the far side of an object. */
-  function stepAcross(player, location) {
-    const current = player.getLocation();
-    const dx = current.getX() - location.x;
-    const dy = current.getY() - location.y;
-    if (Math.abs(dx) >= Math.abs(dy)) {
-      const step = dx >= 0 ? -1 : 1;
-      for (let n = 1; n <= 3; n++) {
-        const tile = new Location(location.x + step * n, current.getY(), current.getZ());
-        if (!RegionManager.blocked(tile, null)) {
-          player.moveTo(tile);
-          return true;
-        }
-      }
-      return false;
-    }
-    const step = dy >= 0 ? -1 : 1;
-    for (let n = 1; n <= 3; n++) {
-      const tile = new Location(current.getX(), location.y + step * n, current.getZ());
-      if (!RegionManager.blocked(tile, null)) {
-        player.moveTo(tile);
-        return true;
-      }
-    }
-    return false;
   }
 
   /** Runs `action` once the current chatbox has closed (a tick later). */
@@ -655,96 +668,209 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     );
   }
 
-  function play(player, npcId, variant, select) {
+  function loadedVariant(variant) {
+    return loadTranscripts(api)?.[PAGE]?.variants?.[variant] ?? null;
+  }
+
+  /** `npc`, the NPC talked to, reaches the dialogue's action events (Dimintheis's spotanim). */
+  function play(player, npcId, variant, select, npc = null) {
     dialogueContext.set(player, { npcId, variant });
-    return startTranscript(api, player, npcId, PAGE, variant, select);
+    return startTranscript(api, player, npcId, PAGE, variant, select, npc);
   }
 
   // ==========================================================================
-  // World install / Elias spawn
+  // World install, Elias and the scenes
   // ==========================================================================
 
-  /** The library scrolls and the Sacred Forge only exist in quest-scoped cache maps,
-   * so place a copy of each in the real world: the scrolls by the desks in the
-   * Varrock Palace library, the forge at its wiki tile in the Ruins of Camdozaal. */
-  function installWorld() {
-    if (worldInstalled) return;
-    worldInstalled = true;
-    installQuestObject(SCROLLS_OBJECT, LIBRARY_SCROLLS_TILE);
-    installQuestObject(SACRED_FORGE_OBJECT, SACRED_FORGE_TILE);
+  function following(player) {
+    return Number(player.getAttribute(FOLLOWING_ATTRIBUTE)) === 1;
   }
 
-  function installQuestObject(objectId, tile) {
-    const location = new Location(tile.x, tile.y, 0);
-    if (MapObjects.get(objectId, location.clone(), null)) return;
-    ObjectManager.register(new GameObject(objectId, location, 10, 0, null), true);
-  }
-
-  function desiredEliasTile(stage) {
-    if (stage < STAGE_ENTERED_BASE) return JOLLY_BOAR_ELIAS_TILE;
-    if (stage < STAGE_PALACE) return BASE_ELIAS_TILE;
-    if (stage < STAGE_COMPLETE) return PALACE_ELIAS_TILE;
-    return null;
-  }
-
-  /** One owner-only Elias, moved between the inn, the palace and nowhere. */
-  function syncElias(player) {
-    const wanted = desiredEliasTile(stageOf(player));
-    const existing = eliasByPlayer.get(player);
-    if (existing && (!wanted || !nearTile(existing.getLocation?.(), wanted, 0))) {
-      api.removeNpc(existing);
-      eliasByPlayer.delete(player);
+  function setFollowing(player, value) {
+    if (value && !ownsFollowerSlot(player)) {
+      player.sendMessage("Please pick up your pet before asking Elias to follow you.");
+      return false;
     }
-    if (!wanted || eliasByPlayer.has(player)) return;
-    const npc = api.spawnNpc({
-      id: ELIAS,
-      x: wanted.x,
-      y: wanted.y,
-      z: 0,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) eliasByPlayer.set(player, npc);
+    player.setAttribute(FOLLOWING_ATTRIBUTE, value ? 1 : 0);
+    syncElias(player);
+  }
+
+  /** Which of Elias's multi-NPCs the player sees (varbit 9658), as the recording sets it. */
+  function eliasVis(player) {
+    if (quest.isComplete(player)) return VIS_GONE;
+    const stage = stageOf(player);
+    if (stage < STAGE_FOLLOWING) return VIS_INN;
+    if (stage < STAGE_ENTERED_BASE) return following(player) ? VIS_FOLLOWING : VIS_INN;
+    if (stage < STAGE_EXPLORING) return VIS_BASE;
+    if (stage < STAGE_FIRST_BOTTLES) return following(player) ? VIS_FOLLOWING : VIS_BASE;
+    if (stage < STAGE_PALACE) return VIS_DEPARTED;
+    if (stage < STAGE_UPSTAIRS) return VIS_PALACE;
+    if (stage < STAGE_ELIAS_DEPARTS) return VIS_UPSTAIRS;
+    return VIS_GONE;
+  }
+
+  function syncElias(player) {
+    const vis = eliasVis(player);
+    player.getPacketSender().sendVarbit(VARBIT_ELIAS_VIS, vis);
+    if (vis === VIS_FOLLOWING && !scenes.inCutscene(player)) placeFollower(player);
+    else removeFollower(player);
+  }
+
+  function ownsFollowerSlot(player) {
+    const current = player.getPacketSender().getVarp?.(VARP_FOLLOWER);
+    const id = (current ?? -1) >>> 16;
+    return current === undefined || current === -1 || current === 0 || id === ELIAS_FOLLOWER || id === 65535;
   }
 
   /**
-   * The earlier stage map used 42 for "list found" and stopped at 34 for the
-   * finished dream. Saves without the schema marker are migrated once; values
-   * at or above completion are left alone.
+   * The follower is spawned beside the player (the recording spawns it at the inn Elias's tile)
+   * and runs to keep up, as the recording's does (its steps are run steps whenever the player's are).
+   */
+  function placeFollower(player) {
+    if (!ownsFollowerSlot(player)) {
+      player.setAttribute(FOLLOWING_ATTRIBUTE, 0);
+      removeFollower(player);
+      player.getPacketSender().sendVarbit(VARBIT_ELIAS_VIS, eliasVis(player));
+      return;
+    }
+    let npc = followerByPlayer.get(player);
+    const at = player.getLocation();
+    // One left behind by a ladder, a teleport or the base's copy is replaced, not dragged across.
+    if (npc?.isRegistered?.() &&
+        (!nearTile(npc.getLocation(), { x: at.getX(), y: at.getY() }, FOLLOWER_LEASH) || npc.getLocation().getZ() !== at.getZ())) {
+      npc.setFollowing(null);
+      api.removeNpc(npc);
+      npc = null;
+    }
+    if (!npc?.isRegistered?.()) {
+      npc = api.spawnNpc({ id: ELIAS_FOLLOWER, x: at.getX() + 1, y: at.getY(), z: at.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
+      if (!npc) return;
+      npc.setMovementSteps?.(2);
+      scenes.adopt(player, npc);
+      followerByPlayer.set(player, npc);
+      watchFollower(player, npc);
+    }
+    if (!ownsFollowerSlot(player)) return;
+    npc.setFollowing(player);
+    npc.setMobileInteraction(player);
+    player.getPacketSender().sendConfig(VARP_FOLLOWER, (ELIAS_FOLLOWER << 16) | (npc.getIndex() & 0xffff));
+  }
+
+  function removeFollower(player) {
+    const npc = followerByPlayer.get(player);
+    if (!npc) return;
+    followerByPlayer.delete(player);
+    npc.setFollowing(null);
+    api.removeNpc(npc);
+    const current = player.getPacketSender().getVarp?.(VARP_FOLLOWER);
+    if (current === undefined || (current >>> 16) === ELIAS_FOLLOWER) player.getPacketSender().sendConfig(VARP_FOLLOWER, -1);
+  }
+
+  /** Keeps the follower at the player's side across stairs and teleports while it exists. */
+  function watchFollower(player, npc) {
+    later(player, 1, () => {
+      if (followerByPlayer.get(player) !== npc || !npc.isRegistered()) return;
+      if (!ownsFollowerSlot(player)) {
+        setFollowing(player, false);
+        return;
+      }
+      if (eliasVis(player) !== VIS_FOLLOWING) {
+        removeFollower(player);
+        return;
+      }
+      const at = player.getLocation();
+      const here = npc.getLocation();
+      if (npc.getFollowing() !== player || here.getZ() !== at.getZ() ||
+          Math.max(Math.abs(here.getX() - at.getX()), Math.abs(here.getY() - at.getY())) > FOLLOWER_LEASH) {
+        placeFollower(player);
+      }
+      watchFollower(player, npc);
+    });
+  }
+
+  function later(player, ticks, action) {
+    const { CountdownTask, TaskManager } = api.core;
+    if (!CountdownTask || !TaskManager) return;
+    TaskManager.submit(new CountdownTask(player, ticks, () => {
+      if (player.isRegistered?.() === false) return;
+      action();
+    }));
+  }
+
+  function moveTo(player, tile) {
+    player.moveTo(new Location(tile.x, tile.y, tile.z ?? 0));
+  }
+
+  function inDreamTheatre(player) {
+    const at = player.getLocation();
+    return at.getZ() === DREAM_THEATRE_STAND.z && nearTile(at, DREAM_THEATRE_STAND, 16);
+  }
+
+  function inCutscene(player) {
+    return scenes.inCutscene(player);
+  }
+
+  /**
+   * Saves before schema 4 used the earlier stage map: 16 for the first balcony, 30 briefed,
+   * 32 Ramarno, 34 the forge in use (schema 3 and older). Each old value is mapped once from
+   * what it was; values at or above completion are left alone.
    */
   function migrate(player) {
-    if (Number(player.getAttribute(SCHEMA_ATTRIBUTE)) >= SCHEMA_VERSION) return;
+    const schema = Number(player.getAttribute(SCHEMA_ATTRIBUTE)) || 0;
+    if (schema >= SCHEMA_VERSION) return;
     if (!quest.isComplete(player)) {
       const stage = quest.getStage(player);
-      if (stage === STAGE_FORGE) quest.setStage(player, STAGE_DREAM);
-      else if (stage === 42) quest.setStage(player, STAGE_LIST);
+      const remap = { 16: STAGE_FIRST_BOTTLES, 30: STAGE_BRIEFED, 32: STAGE_RAMARNO, 34: STAGE_DREAM };
+      if (schema < 3 && stage === 42) quest.setStage(player, STAGE_LIST);
+      else if (remap[stage] !== undefined) quest.setStage(player, remap[stage]);
+      // The old second balcony set 26 and its bit, and the exit ladder 28; the ladder no longer
+      // moves the quest, so a save between the two is past the balcony already.
+      else if (stage === STAGE_GATE_2 && hasBit(player, BIT_BALCONY_2)) quest.setStage(player, STAGE_PALACE);
       // Saves from the early stage-12 gate had not necessarily inspected the
       // last two clues; keep them moving rather than trapping them on the surface.
       if (stage === STAGE_TRACK_MAX && trailCount(player) < CLUE_SEQUENCE.length) {
         for (let index = 0; index < CLUE_SEQUENCE.length; index++) setTrailBit(player, index);
       }
+      if (quest.getStage(player) >= STAGE_FIRST_BOTTLES) clearTrail(player);
     }
     player.setAttribute(SCHEMA_ATTRIBUTE, SCHEMA_VERSION);
   }
 
+  function sendCandidateVarbits(player) {
+    const sender = player.getPacketSender();
+    for (const [key, bit] of Object.entries(CANDIDATE_GIVEN_BIT)) sender.sendVarbit(CANDIDATE_VARBIT[key], hasBit(player, bit) ? 1 : 0);
+  }
+
   function handleLogin({ player }) {
-    installWorld();
     migrate(player);
-    ensureBottleSource(player);
+    // A scene cut short by a logout ends where its tile is (it is replayed from its object).
+    player.getPacketSender().sendCameraReset();
+    if (stageOf(player) === STAGE_CUTSCENE || stageOf(player) === STAGE_VICTORY) {
+      // An old save left in the invaded palace's copy: upstairs. A finale cut short comes back at
+      // Dimintheis, who plays it again; Rovin also finishes the quest from here.
+      if (invasion.inCopy(player)) moveTo(player, PALACE_UPSTAIRS_STAND);
+    }
+    // A dream cut short by a logout: back to the forge, where the barronite starts it again.
+    if (stageOf(player) < STAGE_DREAM && inDreamTheatre(player)) moveTo(player, DREAM_RETURN_STAND);
+    invasion.placeOnLogin(player);
+    // A save from the end of the dream that logged out in the palace has not arrived yet (38).
+    if (stageOf(player) === STAGE_DREAM && invasion.inCopy(player)) later(player, 1, () => invasion.arrive(player));
+    // Elias follows in the base only inside its copy, which a logout leaves by the trapdoor.
+    if (following(player) && stageOf(player) >= STAGE_ENTERED_BASE) player.setAttribute(FOLLOWING_ATTRIBUTE, 0);
+    // A save from before the base was a copy, logged out on the real map's base.
+    if (baseIsCopy(player) && stageOf(player) >= STAGE_ENTERED_BASE && inRealBase(player)) {
+      const at = player.getLocation();
+      scenes.enterBase(player, [at.getX(), at.getY(), 0]);
+    }
     syncElias(player);
     sendTrailVarbits(player);
+    sendCandidateVarbits(player);
     syncCensusPage(player);
     refreshQuestList(player);
   }
 
   function handleLogout({ player }) {
-    const npc = eliasByPlayer.get(player);
-    if (npc) {
-      api.removeNpc(npc);
-      eliasByPlayer.delete(player);
-    }
-    clearMistObjects(player);
+    removeFollower(player);
     player.getPacketSender().sendCameraReset();
   }
 
@@ -754,101 +880,32 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     syncElias(event.player);
   }
 
+  /**
+   * In the base Elias follows only until the first balcony (18); leaving the copy before then
+   * (the ladder, a teleport, a death) leaves him at his spot by the ladder, where he joins the
+   * player again.
+   */
+  function leftBase(player, logout) {
+    removeFollower(player);
+    if (following(player) && stageOf(player) >= STAGE_ENTERED_BASE) player.setAttribute(FOLLOWING_ATTRIBUTE, 0);
+    if (!logout) syncElias(player);
+  }
+
+  /** Leaving the trail while Elias follows sends him back to the inn (not the trapdoor's drop). */
+  function handleTrackingExit({ player }) {
+    if (!player || !following(player) || stageOf(player) >= STAGE_ENTERED_BASE || inBase(player)) return;
+    setFollowing(player, false);
+    play(player, ELIAS_CHATHEAD, V_LEAVING);
+  }
+
   // ==========================================================================
   // Journal and rewards
   // ==========================================================================
 
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>Elias White and I tracked organised zombies from the Jolly Boar</str>",
-        "<str>Inn to Zemouregal's Base, where Zemouregal plans to send Arrav</str>",
-        "<str>and an undead army against Varrock.</str>",
-        "<str>The Sacred Forge showed that only a descendant of Avarrocka's</str>",
-        "<str>founder can use Arrav's shield. That descendant was Dimintheis</str>",
-        "<str>Fitzharmon, and the shield destroyed the invasion.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_SHIELD) {
-      return [
-        "<str>Elias and I spied on Zemouregal's Base and learnt of the coming</str>",
-        "<str>invasion. At the Sacred Forge we saw that only a descendant of</str>",
-        "<str>Avarrocka's founder can use Arrav's shield.</str>",
-        "",
-        "I should search the palace <col=800000>library</col> for the <col=800000>list of elders</col>",
-        "and the <col=800000>Varrock Census</col> to find a living descendant.",
-      ];
-    }
-    if (stage >= STAGE_DREAM) {
-      return [
-        "<str>The Sacred Forge showed me how Arrav's shield was made and the</str>",
-        "<str>invasion Zemouregal is preparing. I should report back to</str>",
-        "<col=800000>Captain Rovin</col> in Varrock Palace.",
-      ];
-    }
-    if (stage >= STAGE_RAMARNO) {
-      return [
-        "<str>Elias and I spied on Zemouregal's Base and reported the coming</str>",
-        "<str>invasion to Captain Rovin. He sent me to Ramarno in Camdozaal</str>",
-        "<str>to ask how Arrav's shield can be used.</str>",
-        "",
-        "I should make some <col=800000>imbued barronite</col> (a barronite deposit and a",
-        "chaos core) and use it on the <col=800000>Sacred Forge</col>.",
-      ];
-    }
-    if (stage >= STAGE_PALACE) {
-      return [
-        "<str>Elias and I tracked the zombies to Zemouregal's Base and</str>",
-        "<str>discovered his invasion plans. I should report back to</str>",
-        "<col=800000>Elias White</col> at <col=800000>Varrock Palace</col>.",
-      ];
-    }
-    if (stage >= STAGE_BALCONY_2) {
-      return [
-        "<str>At Zemouregal's Base I saw Arrav, enslaved against his will, and</str>",
-        "<str>Zemouregal's army preparing to march on Varrock.</str>",
-        "",
-        "I should leave the base and get to <col=800000>Varrock</col> at once.",
-      ];
-    }
-    if (stage >= STAGE_ARRAV) {
-      return [
-        "<str>At Zemouregal's Base I found Arrav, enslaved against his will,</str>",
-        "<str>and learnt that Zemouregal holds his heart.</str>",
-        "",
-        "I should fill more <col=800000>bottles of mist</col> and go deeper into the base.",
-      ];
-    }
-    if (stage >= STAGE_ENTERED_BASE) {
-      return [
-        "<str>Elias and I followed the zombie trail to a trapdoor and entered</str>",
-        "<str>Zemouregal's Base.</str>",
-        "",
-        "I should look over the balcony and find out what is going on here.",
-      ];
-    }
-    if (stage >= STAGE_FOLLOWING) {
-      return [
-        "<str>I agreed to help Elias White investigate sightings of organised</str>",
-        "<str>zombies near the Jolly Boar Inn.</str>",
-        "",
-        "I should inspect the <col=800000>trail</col> the zombies left behind.",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "I spoke to <col=800000>Elias White</col> at the <col=800000>Jolly Boar Inn</col>. He asked",
-        "for my help investigating sightings of organised zombies.",
-        "I should speak to him again when I am ready.",
-      ];
-    }
-    return [
-      "I can start this quest by talking to <col=800000>Elias White</col> in the",
-      "<col=800000>Jolly Boar Inn</col>, north-east of Varrock.",
-    ];
+    const complete = stage >= STAGE_COMPLETE;
+    return journal.buildJournal(stage, complete, (key) => hasBit(player, CANDIDATE_GIVEN_BIT[key]));
   }
 
   function grantReward(player) {
@@ -861,89 +918,133 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   // Dialogue variants
   // ==========================================================================
 
-  function selectEliasVariant(player, location) {
-    const stage = stageOf(player);
-    if (nearTile(location, PALACE_ELIAS_TILE, 8)) {
-      if (stage >= STAGE_VICTORY) return V_FINISH;
-      if (stage >= STAGE_SHIELD) return V_SHIELD_AGAIN;
-      if (stage >= STAGE_BRIEFED) return V_PALACE_ELIAS_AGAIN;
-      if (stage >= STAGE_PALACE) return V_PALACE_ELIAS;
-      return V_FINISH;
-    }
-    if (stage < STAGE_STARTED) return V_START;
-    if (stage < STAGE_FOLLOWING) return V_STARTED_AGAIN;
-    if (stage < STAGE_ENTERED_BASE) {
-      return keyHolder(player) === "" ? V_FOLLOWING : V_FOLLOWING_KEY;
-    }
-    if (stage < STAGE_PALACE) return V_BASE_ELIAS;
-    return V_FINISH;
+  /** Which Elias was clicked: all of his multi-NPCs resolve to 12610, so his tile tells. */
+  function eliasAt(event, player) {
+    const npc = event.npc;
+    if (npc && followerByPlayer.get(player) === npc) return "follower";
+    // In the base's copy his tile is read as the real map's.
+    const location = npc?.getLocation?.() ? scenes.source(player, npc.getLocation()) : null;
+    if (!location) return null;
+    const on = (tile) => location.getZ() === (tile.z ?? 0) && nearTile(location, tile, 2);
+    if (on(JOLLY_BOAR_ELIAS_TILE)) return "inn";
+    if (on(BASE_ELIAS_TILE)) return "base";
+    if (on(PALACE_ELIAS_TILE)) return "palace";
+    if (on(UPSTAIRS_ELIAS_TILE)) return "upstairs";
+    if (on(INVADED_ELIAS_TILE)) return "invaded";
+    return null;
   }
 
-  /** Elias at the Jolly Boar Inn or the palace (never the Curse of Arrav camp). */
+  function selectEliasVariant(player, where) {
+    const stage = stageOf(player);
+    if (where === "inn") {
+      if (stage < STAGE_STARTED) return V_START;
+      if (stage < STAGE_TRACK_MAX) return V_STARTED_AGAIN;
+      return V_TRAPDOOR_INN;
+    }
+    if (where === "follower") {
+      if (stage === STAGE_ENTERED_BASE) return V_BASE_ENTER;
+      if (stage > STAGE_ENTERED_BASE) return V_BASE_ELIAS;
+      if (stage >= STAGE_TRACK_MAX) return V_TRAPDOOR_ELIAS;
+      if (keyHolder(player) !== "" || trailCount(player) >= 3) return V_FOLLOWING_KEY;
+      return trailCount(player) > 0 ? V_FOOTPRINTS : V_FOLLOWING;
+    }
+    // An entry cut short (a hit closes the chat) left the stage at 14: his entry lines finish it.
+    if (where === "base") return stage === STAGE_ENTERED_BASE ? V_BASE_ENTER : V_BASE_ELIAS;
+    if (where === "palace") return V_PALACE_ELIAS;
+    return palaceVariant(player, false);
+  }
+
+  /** Elias upstairs (or in the invaded palace) and Captain Rovin share their conversations. */
+  function palaceVariant(player, rovin) {
+    const stage = stageOf(player);
+    if (stage >= STAGE_ELIAS_DEPARTS) return rovin ? V_ROVIN_DEPARTED : null;
+    if (stage >= STAGE_CUTSCENE) return V_FINISH;
+    if (stage >= STAGE_LIST) return V_ROVIN_LIST;
+    if (stage >= STAGE_RELDO) return V_AFTER_RELDO;
+    if (stage >= STAGE_SHIELD) return V_SHIELD_AGAIN;
+    if (stage >= STAGE_INVASION) return V_SHIELD;
+    if (stage >= STAGE_BRIEFED) return rovin ? V_ROVIN_AGAIN : V_PALACE_ELIAS_AGAIN;
+    if (stage >= STAGE_UPSTAIRS) return V_UPSTAIRS;
+    return null;
+  }
+
+  /** Elias at the inn, on the trail, in the base, in the palace or the invaded palace. */
   function talkToElias(event) {
     const { player } = event;
-    if (event.npcId !== ELIAS && event.npcId !== ELIAS_CHATHEAD) return false;
+    if (event.npcId !== ELIAS && event.npcId !== ELIAS_CHATHEAD && event.npcId !== ELIAS_FOLLOWER) return false;
     if (!player || quest.isComplete(player)) return false;
-    const location = event.npc?.getLocation?.();
-    const mine = nearTile(location, JOLLY_BOAR_ELIAS_TILE, 8) || nearTile(location, PALACE_ELIAS_TILE, 8);
-    if (!mine) return false;
-    play(player, ELIAS_CHATHEAD, selectEliasVariant(player, location));
+    const where = eliasAt(event, player);
+    if (!where) return false;
+    const variant = selectEliasVariant(player, where);
+    if (!variant) return false;
+    playPalace(player, ELIAS_CHATHEAD, variant);
     return true;
+  }
+
+  /**
+   * The transcript's "after moving upstairs" is only Rovin's first line. A briefing cut short
+   * at 30 plays the whole briefing again from that line, so its "Not quite..." reaches 32.
+   */
+  function playPalace(player, npcId, variant) {
+    if (variant !== V_UPSTAIRS) return play(player, npcId, variant);
+    return play(player, npcId, V_PALACE_ELIAS, (steps) => {
+      const from = steps.findIndex((step) => String(step.text ?? "").startsWith(LINE_BRIEFING_START));
+      return from >= 0 ? steps.slice(from) : steps;
+    });
   }
 
   function talkToRovin(event) {
     const { player } = event;
-    if (event.npcId !== ROVIN || !player) return false;
+    if ((event.npcId !== ROVIN && event.npcId !== DOV_ROVIN) || !player) return false;
     if (quest.isComplete(player)) {
+      if (event.npcId !== ROVIN) return false;
       play(player, ROVIN, V_POST_ROVIN);
       return true;
     }
     if (!questActive(player)) return false;
+    const variant = palaceVariant(player, true);
+    if (!variant) return false;
+    playPalace(player, ROVIN, variant);
+    return true;
+  }
+
+  /** The invaded palace's people before the shield hunt (the transcript's "upon arrival"). */
+  function playArrival(event, name) {
+    const { player } = event;
+    if (!player || !questActive(player)) return false;
     const stage = stageOf(player);
-    if (stage >= STAGE_VICTORY) {
-      play(player, ROVIN, V_FINISH);
-      return true;
-    }
-    if (stage >= STAGE_LIST) {
-      play(player, ROVIN, V_ROVIN_LIST);
-      return true;
-    }
-    if (stage >= STAGE_SHIELD) {
-      play(player, ROVIN, V_SHIELD_AGAIN);
-      return true;
-    }
-    if (stage >= STAGE_FORGE) {
-      // The captured route plays its non-interactive invasion vision before
-      // Rovin hands the shield over.
-      if (held(player, SHIELD_OF_ARRAV_ITEM)) ensureStage(player, STAGE_SHIELD);
-      else ensureStage(player, STAGE_INVASION);
-      play(player, ROVIN, V_SHIELD);
-      return true;
-    }
-    if (stage >= STAGE_PALACE) {
-      play(player, ROVIN, V_ROVIN_AGAIN);
-      return true;
-    }
-    return false;
+    if (stage < STAGE_INVASION || stage >= STAGE_CUTSCENE) return false;
+    play(player, event.npcId, `${V_ARRIVAL}${name}`);
+    return true;
+  }
+
+  function talkToEllamaria(event) {
+    return event.npcId === DOV_ELLAMARIA && playArrival(event, "queen-ellamaria");
+  }
+
+  function talkToFerrnook(event) {
+    return event.npcId === DOV_FERRNOOK && playArrival(event, "ambassador-ferrnook");
   }
 
   function talkToReldo(event) {
     const { player } = event;
-    if ((event.npcId !== RELDO && event.npcId !== NpcIdentifiers.RELDO_3) || !player) return false;
+    if ((event.npcId !== RELDO && event.npcId !== NpcIdentifiers.RELDO_3 && event.npcId !== DOV_RELDO) || !player) return false;
     if (!questActive(player)) return false;
     const stage = stageOf(player);
-    if (stage >= STAGE_LIST && stage < STAGE_CANDIDATES) {
-      play(player, event.npcId, V_RELDO_AGAIN);
+    if (stage >= STAGE_CUTSCENE) return false;
+    if (stage >= STAGE_LIST) {
+      play(player, event.npcId, V_RELDO_LIST);
       return true;
     }
-    if (stage >= STAGE_CANDIDATES && stage < STAGE_COMPLETE) {
-      play(player, event.npcId, V_RELDO_LIST);
+    if (stage >= STAGE_RELDO) {
+      play(player, event.npcId, V_RELDO_AGAIN);
       return true;
     }
     if (stage >= STAGE_SHIELD) {
       play(player, event.npcId, V_RELDO);
       return true;
     }
+    if (stage >= STAGE_INVASION) return playArrival(event, "reldo");
     return false;
   }
 
@@ -952,19 +1053,15 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if ((event.npcId !== RAMARNO && event.npcId !== RAMARNO_ENTRANCE) || !player) return false;
     if (!questActive(player)) return false;
     const stage = stageOf(player);
-    if (stage >= STAGE_FORGE && stage < STAGE_SHIELD) {
+    if (stage >= STAGE_DREAM && stage < STAGE_SHIELD) {
       play(player, event.npcId, V_RAMARNO_DONE);
       return true;
     }
-    if (stage >= STAGE_RAMARNO) {
-      if (held(player, IMBUED_BARRONITE_ITEM)) {
-        play(player, event.npcId, V_RAMARNO_IMBUED);
-        return true;
-      }
-      play(player, event.npcId, V_RAMARNO_AGAIN);
+    if (stage >= STAGE_RAMARNO && stage < STAGE_DREAM) {
+      play(player, event.npcId, held(player, IMBUED_BARRONITE_ITEM) ? V_RAMARNO_IMBUED : V_RAMARNO_AGAIN);
       return true;
     }
-    if (stage >= STAGE_BRIEFED) {
+    if (stage >= STAGE_BRIEFED && stage < STAGE_RAMARNO) {
       play(player, event.npcId, V_RAMARNO);
       return true;
     }
@@ -977,45 +1074,84 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (!questActive(player)) return false;
     const stage = stageOf(player);
     if (stage >= STAGE_CUTSCENE && stage < STAGE_COMPLETE) {
-      play(player, event.npcId, V_DIMINTHEIS_CUTSCENE);
+      play(player, event.npcId, V_DIMINTHEIS_CUTSCENE, undefined, event.npc);
       return true;
     }
     if (stage >= STAGE_DIMINTHEIS) {
-      play(player, event.npcId, V_DIMINTHEIS);
+      play(player, event.npcId, V_DIMINTHEIS, undefined, event.npc);
       return true;
     }
     return false;
   }
 
-  /** The descendant candidates share one handler; only the rolled one advances. */
-  function talkToCandidate(event, key) {
+  /**
+   * The descendant candidates share one handler. Each is marked asked on the last line of
+   * their shield conversation, and the rolled one's "Fitzharmon" line is stage 48
+   * (handleDialogueLine).
+   */
+  function talkToCandidate(event, key, arrival) {
     const { player } = event;
     if (!player || !questActive(player)) return false;
     const stage = stageOf(player);
-    if (stage < STAGE_LIST || stage >= STAGE_DIMINTHEIS) return false;
-    const candidate = CANDIDATES[key];
-    player.getPacketSender().sendVarbit(CANDIDATE_VARBIT[key], 1);
-    if (descendant(player) === key) ensureStage(player, STAGE_DIMINTHEIS);
-    play(player, event.npcId, candidate.variant);
+    if (arrival && stage >= STAGE_INVASION && stage < STAGE_LIST) return playArrival(event, arrival);
+    // Recording: Prysin's Fitzharmon line sets 48 (tick 3918), and Romeo, Horvik and Haig still
+    // take the shield after it (ticks 4021, 4097, 4136); the cutscene at 50 ends the search.
+    if (stage < STAGE_LIST || stage >= STAGE_CUTSCENE) return false;
+    // Asked already: live has no shield conversation for them any more (ticks 3921-4139). Romeo,
+    // Horvik and Haig talk as usual; the palace's three get their invasion talk.
+    if (hasBit(player, CANDIDATE_GIVEN_BIT[key])) return arrival ? playArrival(event, arrival) : false;
+    play(player, event.npcId, CANDIDATE_VARIANT_OF[key]);
     return true;
+  }
+
+  /**
+   * The last line of each candidate's shield conversation (either answer), where the recording
+   * raises their varbit (ticks 3868, 3882, 3918, 4021, 4097, 4136).
+   */
+  let candidateLastLines = null;
+  function candidateLastLine(variant, text) {
+    if (!candidateLastLines) {
+      candidateLastLines = new Map();
+      const passIds = new Set(CANDIDATE_PASS.keys());
+      const textOf = (step) => step?.text ?? step?.player ?? null;
+      const lastOf = (steps) => [...steps].reverse().map(textOf).find((value) => value);
+      const visit = (steps, key) => {
+        const at = steps.findIndex((step) => passIds.has(step.id));
+        if (at >= 0) {
+          const rest = steps.slice(at + 1);
+          const branches = rest.filter((step) => step.type === "condition" && Array.isArray(step.steps));
+          for (const branch of branches.length ? branches.map((step) => step.steps) : [rest]) {
+            const last = lastOf(branch);
+            if (last) candidateLastLines.set(`${key}|${last}`, key);
+          }
+          return;
+        }
+        for (const step of steps) {
+          if (Array.isArray(step.steps)) visit(step.steps, key);
+          for (const option of step.options ?? []) if (Array.isArray(option.steps)) visit(option.steps, key);
+        }
+      };
+      for (const [key, variant] of Object.entries(CANDIDATE_VARIANT_OF)) visit(loadedVariant(variant) ?? [], key);
+    }
+    const key = Object.keys(CANDIDATE_VARIANT_OF).find((name) => CANDIDATE_VARIANT_OF[name] === variant);
+    return key ? candidateLastLines.get(`${key}|${text}`) ?? null : null;
+  }
+
+  function markCandidateAsked(player, key) {
+    setBit(player, CANDIDATE_GIVEN_BIT[key]);
+    player.getPacketSender().sendVarbit(CANDIDATE_VARBIT[key], 1);
   }
 
   function talkToRoald(event) {
-    const { player } = event;
-    if (!player || !questActive(player)) return false;
-    const stage = stageOf(player);
-    if (stage < STAGE_LIST || stage >= STAGE_DIMINTHEIS) return false;
-    player.getPacketSender().sendVarbit(CANDIDATE_VARBIT.roald, 1);
-    play(player, event.npcId, ROALD_VARIANT);
-    return true;
+    return talkToCandidate(event, "roald", event.npcId === DOV_ROALD ? "king-roald" : null);
   }
 
   function talkToPrysin(event) {
-    return talkToCandidate(event, "prysin");
+    return talkToCandidate(event, "prysin", event.npcId === DOV_PRYSIN ? "sir-prysin" : null);
   }
 
   function talkToAeonisig(event) {
-    return talkToCandidate(event, "aeonisig");
+    return talkToCandidate(event, "aeonisig", event.npcId === DOV_AEONISIG ? "aeonisig-raispher" : null);
   }
 
   function talkToHorvik(event) {
@@ -1124,9 +1260,10 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     const { player, option } = event;
     const context = player ? dialogueContext.get(player) : null;
     if (!context) return;
+    const choice = String(option);
     // The transcript has no hook step for the start, so its offer menu is the
     // acceptance point. Roll the hidden descendant here, as the hook would.
-    if (context.variant === V_START && String(option) === "Yes." && stageOf(player) === 0) {
+    if (context.variant === V_START && choice === "Yes." && stageOf(player) === 0) {
       const missing = missingRequirements(player);
       if (missing.length > 0) {
         player.sendMessage(`You need ${missing.join(", ")} to start Defender of Varrock.`);
@@ -1135,65 +1272,142 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       descendant(player);
       player.setAttribute(SCHEMA_ATTRIBUTE, SCHEMA_VERSION);
       quest.setStage(player, STAGE_STARTED);
+      return;
     }
-    if (context.variant === V_TRAPDOOR) {
+    if (context.variant === V_TRAPDOOR || context.variant === V_TRAPDOOR_OPEN) {
+      if (!choice.startsWith("Let's do it")) return;
       dialogueContext.delete(player);
-      if (!String(option).startsWith("Let's do it")) return;
       if (!canEnterBase(player)) {
         player.sendMessage("You need the grubby key before you can enter the trapdoor.");
         return;
       }
-      descendToBase(player);
+      afterDialogue(player, () => {
+        if (questActive(player)) descendToBase(player);
+      });
       return;
     }
     // The stage-2 re-talk has no action step of its own; its "Let's get going."
     // choice is the same as accepting the quest's initial follow action.
-    if (context.variant === V_STARTED_AGAIN && String(option).startsWith("Let's get going")) {
+    if (context.variant === V_STARTED_AGAIN && choice.startsWith("Let's get going")) {
       handleDialogueAction({ player, stepId: ACTION_FOLLOW });
       return;
     }
-    // Ramarno's shield branch has no action step; accept it when chosen.
-    if (context.variant === V_RAMARNO && String(option) === "I need your help with a shield.") {
-      ensureStage(player, STAGE_RAMARNO);
+    // Elias waiting at the base landing joins the player again.
+    if (context.variant === V_BASE_ELIAS && choice.startsWith("Let's get going") && !following(player)) {
+      afterDialogue(player, () => setFollowing(player, true));
+      return;
+    }
+    // Recording: "I need to do something else." ends the follow; Elias walks back.
+    if (FOLLOWER_VARIANTS.has(context.variant) && choice === CHOICE_STOP_FOLLOWING && following(player)) {
+      afterDialogue(player, () => setFollowing(player, false));
     }
   }
 
+  /**
+   * Lines are emitted while a conversation is built, so the recording's line-timed changes
+   * go in `before` (as the line shows) or `after` (once it is continued).
+   */
   function handleDialogueLine(event) {
     const { player, text } = event;
     if (!player) return;
     const value = String(text ?? "");
-    if (dialogueContext.get(player)?.variant === V_ARMY) {
-      const cut = INVASION_CUTS.find((entry) => value.startsWith(entry.text));
-      if (cut) event.before = () => sendCamera(player, cut.view);
-    }
-    if (value.startsWith(LINE_BALCONY_DONE)) {
-      if (stageOf(player) < STAGE_FIRST_BOTTLES) {
-        ensureStage(player, STAGE_FIRST_BOTTLES);
-        giveBottles(player, BIT_BOTTLES_1);
-        player.getPacketSender().sendVarbit(VARBIT_ELIAS_VIS, 3);
-      }
+    const variant = dialogueContext.get(player)?.variant;
+    if (value.startsWith(LINE_EXPLORING)) {
+      event.after = () => {
+        ensureStage(player, STAGE_EXPLORING);
+        setFollowing(player, true);
+      };
       return;
     }
-    if (value.startsWith(LINE_ARRAV_DONE)) {
-      if (stageOf(player) >= STAGE_ARRAV && stageOf(player) < STAGE_SECOND_BOTTLES) {
-        ensureStage(player, STAGE_SECOND_BOTTLES);
-        ensureBottleSource(player);
-      }
+    if (value.startsWith(LINE_BRIEFED)) {
+      event.after = () => ensureStage(player, STAGE_BRIEFED);
+      return;
+    }
+    if (value.startsWith(LINE_RAMARNO)) {
+      event.after = () => ensureStage(player, STAGE_RAMARNO);
       return;
     }
     if (value.startsWith(LINE_RELDO_DONE)) {
-      ensureStage(player, STAGE_RELDO);
+      event.after = () => ensureStage(player, STAGE_RELDO);
       return;
     }
+    if (value.includes(LINE_MEET_AT_INN) && stageOf(player) < STAGE_ENTERED_BASE) {
+      event.after = () => setFollowing(player, false);
+      return;
+    }
+    if (CANDIDATE_VARIANTS.has(variant)) {
+      const asked = candidateLastLine(variant, value);
+      const fitzharmon = value.includes(LINE_FITZHARMON);
+      if (!asked && !fitzharmon) return;
+      event.after = () => {
+        if (fitzharmon) ensureStage(player, STAGE_DIMINTHEIS);
+        if (asked) markCandidateAsked(player, asked);
+      };
+    }
+  }
+
+  /** The first balcony's cutscene ends: stage 18, the trail varbits clear and Elias has gone. */
+  function finishFirstBalcony(player) {
+    setBit(player, BIT_BALCONY_1);
+    ensureStage(player, STAGE_FIRST_BOTTLES);
+    clearTrail(player);
+    player.setAttribute(FOLLOWING_ATTRIBUTE, 0);
+    setBit(player, BIT_BOTTLES_1);
+  }
+
+  /** What follows a cutscene once its fade has gone: Ramarno's question, Rovin's report. */
+  function afterScene(player, kind) {
+    syncElias(player);
+    if (kind === "dream") {
+      play(player, RAMARNO, V_DREAM, (steps) => steps.slice(steps.findIndex((step) => step.id === ACTION_DREAM_END) + 1));
+    } else if (kind === "finale") {
+      play(player, ROVIN, V_FINISH);
+    }
+  }
+
+  /**
+   * "You head upstairs with Elias." and "Elias departs." (recording ticks 2102-2106 and
+   * 4297-4301): the box shows without its continue as the screen fades out, `behind` happens
+   * three ticks later and the box gains its continue as the screen fades back in, so the next
+   * line cannot be reached while the screen is dark (issue 7614 point 10).
+   */
+  function fadeBehindBox(event, behind) {
+    const { player } = event;
+    event.box = { statement: true, holdTicks: FADE_TICKS + 1 };
+    scenes.fade(player, true);
+    later(player, FADE_TICKS, () => behind());
+    later(player, FADE_TICKS + 1, () => scenes.fade(player, false));
+  }
+
+  /**
+   * Hand-outs the recording shows as item boxes (interface 193 with the item), not chat:
+   * the key (ticks 322, 402), Rovin's shield (3607, 3695), the list (3746) and every
+   * "You pass the shield to ..." (3863-4208).
+   */
+  const ITEM_BOXES = [
+    ["While inspecting the plant, you find a key.", GRUBBY_KEY_ITEM],
+    ["You unlock the trapdoor using the key", GRUBBY_KEY_ITEM],
+    ["Captain Rovin gives you the Shield of Arrav.", SHIELD_OF_ARRAV_ITEM],
+    ["You find a fragment of a document", LIST_OF_ELDERS_ITEM],
+    ["You pass the shield to ", SHIELD_OF_ARRAV_ITEM],
+  ];
+
+  function showItemBox(event) {
+    if (event.kind !== "message" || event.box || !event.player || !questActive(event.player)) return;
+    const text = String(event.text ?? "");
+    const match = ITEM_BOXES.find(([start]) => text.startsWith(start));
+    if (match) event.box = { items: [match[1]] };
   }
 
   function handleDialogueAction(event) {
     const { player, stepId } = event;
     if (!player || !stepId || !ACTION_IDS.has(stepId)) return;
+    // "You pass the shield to ...": the candidate is marked asked on their last line.
+    if (CANDIDATE_PASS.has(stepId)) return;
     switch (stepId) {
       case ACTION_FOLLOW:
         ensureStage(player, STAGE_FOLLOWING);
-        player.getPacketSender().sendVarbit(VARBIT_ELIAS_VIS, 1);
+        setFollowing(player, true);
         return;
       case ACTION_KEY_FOUND:
         if (!held(player, GRUBBY_KEY_ITEM) && keyHolder(player) !== "elias") {
@@ -1206,17 +1420,19 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
         return;
       case ACTION_TRAPDOOR_UNLOCKED_PLAYER:
       case ACTION_TRAPDOOR_UNLOCKED_ELIAS:
+        // Recording: 12 comes with the "You unlock the trapdoor" box (tick 402), not the click (393).
         setBit(player, BIT_TRAPDOOR_UNLOCKED);
+        ensureStage(player, STAGE_TRACK_MAX);
         if (keyHolder(player) === "player" && held(player, GRUBBY_KEY_ITEM)) {
           player.getInventory().deleteNumber(GRUBBY_KEY_ITEM, 1);
         }
         return;
       case ACTION_PALACE_UPSTAIRS:
-        ensureStage(player, STAGE_BRIEFED);
-        return;
-      case ACTION_DREAM_END:
-        ensureStage(player, STAGE_DREAM);
-        player.getPacketSender().sendCameraReset();
+        // Recording: the message shows, the screen fades and Elias and the player stand upstairs.
+        fadeBehindBox(event, () => {
+          moveTo(player, PALACE_UPSTAIRS_STAND);
+          ensureStage(player, STAGE_UPSTAIRS);
+        });
         return;
       case ACTION_SHIELD_GIVEN_1:
       case ACTION_SHIELD_GIVEN_2:
@@ -1225,23 +1441,19 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
         if (!held(player, SHIELD_OF_ARRAV_ITEM)) player.getInventory().adds(SHIELD_OF_ARRAV_ITEM, 1);
         ensureStage(player, STAGE_SHIELD);
         return;
+      case ACTION_SHIELD_PASSED:
+        if (held(player, SHIELD_OF_ARRAV_ITEM)) player.getInventory().deleteNumber(SHIELD_OF_ARRAV_ITEM, 1);
+        ensureStage(player, STAGE_CUTSCENE);
+        event.npc?.performGraphic?.(new Graphic(SHIELD_RESPONDS_SPOTANIM));
+        player.getPacketSender().sendSound(SHIELD_RESPONDS_SOUND, 1, 0);
+        return;
       case ACTION_CUTSCENE_1:
       case ACTION_CUTSCENE_2:
         ensureStage(player, STAGE_CUTSCENE);
-        afterDialogue(player, () => {
-          if (player.isRegistered?.() === false || !questActive(player)) return;
-          play(player, ZEMOUREGAL_CUTSCENE, V_ARMY);
-        });
-        return;
-      case ACTION_ARMY_END:
-        ensureStage(player, STAGE_VICTORY);
-        player.getPacketSender().sendCameraReset();
-        return;
-      case ACTION_SHIELD_PASSED:
-        if (held(player, SHIELD_OF_ARRAV_ITEM)) player.getInventory().deleteNumber(SHIELD_OF_ARRAV_ITEM, 1);
+        afterDialogue(player, () => { if (questActive(player)) scenes.playFinale(player); });
         return;
       case ACTION_ELIAS_DEPARTS:
-        ensureStage(player, STAGE_ELIAS_DEPARTS);
+        fadeBehindBox(event, () => ensureStage(player, STAGE_ELIAS_DEPARTS));
         return;
       case ACTION_COMPLETE:
         event.handled = true;
@@ -1253,7 +1465,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
         if (!held(player, LIST_OF_ELDERS_ITEM) && freeSlots(player) >= 1) {
           player.getInventory().adds(LIST_OF_ELDERS_ITEM, 1);
         }
-        ensureStage(player, STAGE_LIST);
+        // Recording ticks 3746-3751: the quest moves on when the list is read, not when it is found.
         return;
       default:
         return;
@@ -1279,14 +1491,29 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     const { player } = event;
     if (!questActive(player)) return;
     event.handled = true;
-    if (stageOf(player) < STAGE_FOLLOWING) return;
+    // The trail is followed from 4 until the base is entered (the key plant can be searched
+    // again before then); live clears it at 18.
+    if (stageOf(player) < STAGE_FOLLOWING || stageOf(player) >= STAGE_ENTERED_BASE) return;
+    if (inspecting.has(player)) return;
     const clue = huntingBaseId(event);
+    inspecting.add(player);
+    player.performAnimation(new Animation(INSPECT_SEQ));
+    // Keyed on its own object: a cancel of the player's tasks must not leave the guard set.
+    const { CountdownTask, TaskManager } = api.core;
+    TaskManager.submit(new CountdownTask({}, INSPECT_TICKS, () => {
+      inspecting.delete(player);
+      if (player.isRegistered?.() === false) return;
+      if (questActive(player) && stageOf(player) >= STAGE_FOLLOWING && stageOf(player) < STAGE_ENTERED_BASE) inspectClue(player, clue);
+    }));
+  }
+
+  function inspectClue(player, clue) {
     const index = trailCount(player);
     // Recovery: the key plant can be searched again if the key was dropped or a
     // migrated stage-12 save never kept it. This hands over the key, not a stage.
-    if (clue === HUNTING_PLANT_1 && index >= 3 && !trapdoorUnlocked(player) &&
+    if (clue === HUNTING_PLANT_2 && index >= 4 && !trapdoorUnlocked(player) &&
         keyHolder(player) !== "elias" && !held(player, GRUBBY_KEY_ITEM)) {
-      play(player, ELIAS_CHATHEAD, "organised-zombies-inspecting-the-plant-with-the-grubby-key");
+      playKeyPlant(player);
       return;
     }
     if (HUNTING_DECOY_IDS.has(clue)) {
@@ -1311,31 +1538,57 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       play(player, ELIAS_CHATHEAD, "organised-zombies-inspecting-correct-rocks");
       return;
     }
-    if (index === 2) {
-      play(player, ELIAS_CHATHEAD, "organised-zombies-inspecting-the-plant-with-the-grubby-key");
+    if (index === 2 || (index === 3 && keyHolder(player) !== "")) {
+      playPlantMessage(player);
+      return;
+    }
+    if (index === 3) {
+      playKeyPlant(player);
       return;
     }
     play(player, ELIAS_CHATHEAD, "organised-zombies-inspecting-the-correct-bush");
+  }
+
+  /**
+   * Both recordings (ticks 302 and 322) show only the plant's "disturbed" message at the third
+   * clue; the transcript keeps it with Elias's footprints line, so the message is played alone.
+   */
+  function playPlantMessage(player) {
+    play(player, ELIAS_CHATHEAD, V_CLUE_PLANT, (steps) => steps.slice(0, 1));
+  }
+
+  /** The fourth clue: the plant's message, then the key box and Elias's line (recording tick 322). */
+  function playKeyPlant(player) {
+    const plant = loadedVariant(V_CLUE_PLANT)?.[0];
+    play(player, ELIAS_CHATHEAD, V_CLUE_KEY, (steps) => (plant ? [plant, ...steps] : steps));
   }
 
   // ==========================================================================
   // Trapdoor and the base
   // ==========================================================================
 
+  /**
+   * Recording: the trapdoor drops the player on (3560,4552) beside Elias's base spot; on the
+   * first visit Elias (varbit 9658 at 2) says his lines, and at their end he follows again.
+   */
   function descendToBase(player) {
-    player.moveTo(new Location(BASE_ENTRY_LANDING.x, BASE_ENTRY_LANDING.y, 0));
-    player.getPacketSender().sendVarbit(VARBIT_ELIAS_VIS, 2);
-    if (!hasBit(player, BIT_ENTERED_BASE)) {
-      setBit(player, BIT_ENTERED_BASE);
-      setBit(player, BIT_TRAPDOOR_UNLOCKED);
-      ensureStage(player, STAGE_ENTERED_BASE);
-      afterDialogue(player, () => {
-        if (player.isRegistered?.() === false || !questActive(player)) return;
-        play(player, ELIAS_CHATHEAD, V_BASE_ENTER);
-      });
-      return;
+    if (baseIsCopy(player)) {
+      // The follower joins the copy when syncElias places him again below.
+      removeFollower(player);
+      scenes.enterBase(player);
+    } else {
+      player.moveTo(new Location(BASE_ENTRY_LANDING.x, BASE_ENTRY_LANDING.y, 0));
     }
+    const first = !hasBit(player, BIT_ENTERED_BASE);
+    setBit(player, BIT_ENTERED_BASE);
+    setBit(player, BIT_TRAPDOOR_UNLOCKED);
     ensureStage(player, STAGE_ENTERED_BASE);
+    syncElias(player);
+    if (!first && stageOf(player) !== STAGE_ENTERED_BASE) return;
+    afterDialogue(player, () => {
+      if (player.isRegistered?.() === false || !questActive(player)) return;
+      play(player, ELIAS_CHATHEAD, V_BASE_ENTER);
+    });
   }
 
   function handleTrapdoor(event) {
@@ -1352,9 +1605,14 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       player.sendMessage("You don't have any reason to go down there yet.");
       return;
     }
-    ensureStage(player, STAGE_TRACK_MAX);
+    // Elias has to be there to go down, whether the trapdoor is opened yet or not.
+    if (!following(player)) {
+      play(player, ELIAS_CHATHEAD, V_TRAPDOOR_ALONE);
+      return;
+    }
     if (trapdoorUnlocked(player)) {
-      descendToBase(player);
+      ensureStage(player, STAGE_TRACK_MAX);
+      play(player, ELIAS_CHATHEAD, V_TRAPDOOR_OPEN);
       return;
     }
     if (!hasTrapdoorKey(player)) {
@@ -1370,9 +1628,18 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
    * Varrock player's first descent can land here instead of in handleTrapdoor.
    */
   function handleBaseEnter({ player }) {
-    if (!player) return;
-    ensureBottleSource(player);
-    if (!questActive(player) || hasBit(player, BIT_ENTERED_BASE)) return;
+    if (!player || scenes.inBase(player) || climbingOut.has(player)) return;
+    if (!questActive(player)) return;
+    if (hasBit(player, BIT_ENTERED_BASE)) {
+      // Back down by a way that is not ours (Curse of Arrav's trapdoor): into the copy, on the same tile.
+      if (baseIsCopy(player)) {
+        const at = player.getLocation();
+        removeFollower(player);
+        scenes.enterBase(player, [at.getX(), at.getY(), 0]);
+        syncElias(player);
+      }
+      return;
+    }
     // Curse of Arrav owns the placed trapdoor and can teleport first. Validate the
     // Defender trail and the real key here too, so a lost key cannot bypass entry.
     if (stageOf(player) < STAGE_TRACK_MAX) {
@@ -1383,33 +1650,27 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     descendToBase(player);
   }
 
-  function crossGate(player, gate2) {
-    const gate = gate2 ? GATE_2_TILE : GATE_1_TILE;
-    const west = player.getLocation().getX() < gate.x;
-    const landing = gate2
-      ? (west ? GATE_2_EAST_LANDING : GATE_2_WEST_LANDING)
-      : (west ? GATE_1_EAST_LANDING : GATE_1_WEST_LANDING);
-    player.moveTo(new Location(landing.x, landing.y, 0));
-  }
-
-  function handleGate(event) {
-    const { player, objectId } = event;
-    if (!player) return;
-    const location = event.location;
-    if (objectId !== GATE_1 && objectId !== GATE_2) return;
-    event.handled = true;
-    if (!questActive(player)) return;
-    const gate2 = objectId === GATE_2;
+  /**
+   * The mist gates (recording ticks 1612-1615 and 1938-1940). A gate is locked until its three
+   * bottles of mist are carried up to it: it takes the mist (the stage, the message, sound 2419)
+   * and opens. Opening is Doors.plugin.js's walk-through (inviswall on the gate's tile, the open
+   * leaf 50147 on the tile west, sound 71, shut two ticks later), so this only says whether the
+   * gate stays shut. Two ticks after the first gate first opens the screen fades for Arrav's scene.
+   */
+  function gateStaysShut(player, gate2) {
+    // Wiki: after the quest the gates are passed without more mist.
+    if (quest.isComplete(player)) return false;
+    if (!questActive(player) || inCutscene(player)) return true;
     const stage = stageOf(player);
     if (gate2 ? stage < STAGE_SECOND_BOTTLES : stage < STAGE_FIRST_BOTTLES) {
       play(player, ELIAS_CHATHEAD, V_GATE);
-      return;
+      return true;
     }
     const passedBit = gate2 ? BIT_GATE_2 : BIT_GATE_1;
     if (!hasBit(player, passedBit)) {
       if (player.getInventory().getAmount(BOTTLE_OF_MIST_ITEM) < 3) {
         play(player, ELIAS_CHATHEAD, V_GATE);
-        return;
+        return true;
       }
       setBit(player, passedBit);
       // Play first: the transcript's mist conditions read the bottles synchronously.
@@ -1417,149 +1678,79 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       player.getInventory().deleteNumber(BOTTLE_OF_MIST_ITEM, 3);
       // Capture 1636: both gates return the three empty bottles to the inventory.
       player.getInventory().adds(BOTTLE_ITEM, 3);
-      afterDialogue(player, () => {
-        if (player.isRegistered?.() === false || !questActive(player)) return;
-        crossGate(player, gate2);
-        if (gate2) {
-          ensureStage(player, STAGE_BALCONY_2);
-          ensureBottleSource(player);
-          return;
-        }
-        ensureStage(player, STAGE_GATE_1);
-        // The transcript emits its lines while it is built, so Arrav must be the
-        // current stage before V_ARRAV plays or the second-bottle line is missed.
-        ensureStage(player, STAGE_ARRAV);
-        playScene(player, CAMERA_ARRAV, V_ARRAV, ARRAV_CUTSCENE);
-      });
-      return;
+      // Recording: the stage moves as the gate absorbs the mist (tick 1612), before the crossing.
+      ensureStage(player, gate2 ? STAGE_GATE_2 : STAGE_GATE_1);
+      player.getPacketSender().sendSound(GATE_UNLOCK_SOUND, 1, 0);
     }
-    crossGate(player, gate2);
+    // Arrav's scene follows the first gate, and plays again from it if it was cut short (a logout).
+    if (!gate2 && stageOf(player) < STAGE_SECOND_BOTTLES) {
+      later(player, 2, () => {
+        if (questActive(player) && stageOf(player) < STAGE_SECOND_BOTTLES && !inCutscene(player)) scenes.playArrav(player);
+      });
+    }
+    return false;
   }
 
   /**
-   * Doors.plugin.js matches the gates by name ("Gate"/Open) and asks via door:toggle
-   * before toggling, so the mist cost and cutscene have to run from here. The object
-   * hook above stays as a fallback for when the Doors plugin is absent.
+   * Doors.plugin.js owns the gates' Open and asks here first (door:toggle): a request left
+   * unhandled opens the gate.
    */
   function claimGateToggle(request) {
     if (request.handled) return;
     const { objectId } = request;
-    if (objectId !== GATE_1 && objectId !== GATE_2) return;
-    request.handled = true;
-    handleGate(request);
-  }
-
-  function handleBalcony(event) {
-    const { player, objectId } = event;
-    if (!player || !inBase(player)) return;
-    if (BALCONY_1_IDS.has(objectId)) {
-      event.handled = true;
-      if (!questActive(player) || stageOf(player) < STAGE_ENTERED_BASE) return;
-      if (hasBit(player, BIT_BALCONY_1)) {
-        play(player, ZEMOUREGAL_CUTSCENE, V_BALCONY_1_DONE);
-        return;
-      }
-      setBit(player, BIT_BALCONY_1);
-      ensureStage(player, STAGE_BALCONY_1);
-      playScene(player, CAMERA_BALCONY_1, V_BALCONY_1, ZEMOUREGAL_CUTSCENE);
+    if (objectId === LOCKED_DOOR) {
+      request.handled = true;
+      if (request.player) play(request.player, ELIAS_CHATHEAD, V_DOOR);
       return;
     }
-    if (BALCONY_2_IDS.has(objectId)) {
-      event.handled = true;
-      // The second balcony is past the second gate; the first balcony must not
-      // stand in for it.
-      if (!questActive(player) || stageOf(player) < STAGE_SECOND_BOTTLES) return;
-      setBit(player, BIT_BALCONY_2);
-      ensureStage(player, STAGE_BALCONY_2);
-      playScene(player, CAMERA_BALCONY_2, V_BALCONY_2, ZEMOUREGAL_CUTSCENE);
-    }
-  }
-
-  /** The captured base bottle pickups are normal reusable floor spawns. */
-  function bottleRecoveryActive(player) {
-    return questActive(player) && stageOf(player) >= STAGE_FIRST_BOTTLES &&
-      !hasBit(player, BIT_GATE_2) && stageOf(player) < STAGE_BALCONY_2;
-  }
-
-  function ownBottleSources(player) {
-    return (api.getWorld?.()?.getItems?.() ?? []).filter((item) =>
-      !item.isPendingRemoval?.() && item.getOwner?.() === player.getUsername() && item.getItem?.()?.getId?.() === BOTTLE_ITEM);
+    if (objectId !== GATE_1 && objectId !== GATE_2) return;
+    if (!request.player || gateStaysShut(request.player, objectId === GATE_2)) request.handled = true;
   }
 
   /**
-   * Capture 1636 spawns eight normal single Bottle (28804) floor items. Keep any
-   * missing ones present while a gate still needs bottles; they are static,
-   * owner-only pickups, not an inventory grant or a total-owned cap.
+   * Each balcony plays its cutscene once, from the tile the recording stands the player on;
+   * the scene's last line moves the quest on (handleDialogueLine). Afterwards, and for anyone
+   * without the quest, the view is the transcript's "not a lot going on down there".
    */
-  function ensureBottleSource(player) {
-    if (!bottleRecoveryActive(player) || bottleRespawnPending.has(player)) return;
-    const manager = api.getItemOnGroundManager?.();
-    if (!manager) return;
-    const present = new Set(ownBottleSources(player).map((item) => {
-      const at = item.getPosition?.();
-      return `${at?.getX?.()},${at?.getY?.()}`;
-    }));
-    if (present.size > 0) return; // respawning missing ones is the 4-tick task's job
-    for (const spawn of BOTTLE_SPAWN_TILES) {
-      const ground = manager.registerLocation(player, new Item(BOTTLE_ITEM, 1), new Location(spawn.x, spawn.y, 0));
-      if (ground) {
-        ground.staticSpawn = true;
-        ground.respawnTimer = 4; // capture 1636: picked bottle returns after four ticks
-      }
+  function handleBalcony(event) {
+    const { player, objectId } = event;
+    if (!player || !inBase(player)) return;
+    if (!BALCONY_1_IDS.has(objectId) && !BALCONY_2_IDS.has(objectId)) return;
+    event.handled = true;
+    if (inCutscene(player)) return;
+    const stage = stageOf(player);
+    const first = BALCONY_1_IDS.has(objectId);
+    const ready = questActive(player) && scenes.inBase(player) && (first
+      ? stage >= STAGE_ENTERED_BASE && !hasBit(player, BIT_BALCONY_1)
+      : stage >= STAGE_GATE_2 && !hasBit(player, BIT_BALCONY_2));
+    if (!ready) {
+      play(player, ZEMOUREGAL_CUTSCENE, V_BALCONY_1_DONE);
+      return;
     }
-  }
-
-  /** Lifecycle only seeds missing sources; the 4-tick ground respawn handles pickups. */
-  function handleBottlePickup(event) {
-    const { player, groundItemId, location } = event;
-    if (!player || groundItemId !== BOTTLE_ITEM) return;
-    if (!BOTTLE_SPAWN_TILES.some((spawn) => spawn.x === location?.x && spawn.y === location?.y)) return;
-    bottleRespawnPending.add(player);
-    const { CountdownTask, TaskManager } = api.core;
-    if (CountdownTask && TaskManager) {
-      TaskManager.submit(new CountdownTask(player, 4, () => bottleRespawnPending.delete(player)));
-    } else {
-      setTimeout(() => bottleRespawnPending.delete(player), 2400);
+    if (first) {
+      ensureStage(player, STAGE_EXPLORING);
+      scenes.playBalcony1(player);
+      return;
     }
-  }
-
-  function giveBottles(player, bit) {
-    if (hasBit(player, bit)) return;
-    setBit(player, bit);
-    ensureBottleSource(player);
+    scenes.playBalcony2(player);
   }
 
   function handleNpcDeath(event) {
     const { npcId, killer, npc } = event;
     if (!ARMOURED_ZOMBIE_IDS.has(npcId)) return;
+    scenes.zombieDied(npc);
     const player = killer?.isPlayer?.() ? killer : null;
-    if (!player || !questActive(player) || !inBase(player)) return;
+    if (!player || !questActive(player) || !scenes.inBase(player)) return;
     const stage = stageOf(player);
-    if (stage < STAGE_FIRST_BOTTLES || stage >= STAGE_BALCONY_2) return;
-    const at = npc?.getLocation?.() ?? player.getLocation();
-    const object = new GameObject(RED_MIST_OBJECT, new Location(at.getX(), at.getY(), at.getZ()), 10, 3, null);
-    ObjectManager.register(object, true);
-    const spawned = mistObjects.get(player) ?? [];
-    spawned.push(object);
-    mistObjects.set(player, spawned);
+    if (stage < STAGE_FIRST_BOTTLES || stage >= STAGE_GATE_2) return;
+    scenes.mist(player, npc?.getLocation?.() ?? player.getLocation(), RED_MIST_OBJECT);
     player.sendMessage("A strange red mist rises from the dying zombie.");
-  }
-
-  function clearMistObjects(player) {
-    for (const object of mistObjects.get(player) ?? []) ObjectManager.deregister(object, true);
-    mistObjects.delete(player);
-  }
-
-  function takeMistObject(player, object) {
-    const spawned = mistObjects.get(player) ?? [];
-    const index = spawned.indexOf(object);
-    if (index >= 0) spawned.splice(index, 1);
   }
 
   function fillBottleFromMist(player, object) {
     if (!questActive(player)) return false;
     const stage = stageOf(player);
-    if (stage < STAGE_FIRST_BOTTLES || stage >= STAGE_BALCONY_2) return false;
+    if (stage < STAGE_FIRST_BOTTLES || stage >= STAGE_GATE_2) return false;
     if (!held(player, BOTTLE_ITEM)) {
       player.sendMessage("You need an empty bottle to collect the mist.");
       return true;
@@ -1570,8 +1761,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     }
     player.getInventory().deleteNumber(BOTTLE_ITEM, 1);
     player.getInventory().adds(BOTTLE_OF_MIST_ITEM, 1);
-    ObjectManager.deregister(object, true);
-    takeMistObject(player, object);
+    if (!scenes.takeMist(player, object) && object) ObjectManager.deregister(object, true);
     player.sendMessage("You fill the bottle with mist.");
     return true;
   }
@@ -1581,15 +1771,16 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (request.objectId !== LADDER_EXIT) return;
     request.handled = true;
     if (!request.player) return;
+    // Out of the copy first: the climb starts from the real map's ladder. That tile is in the
+    // base's zone, so the zone hook is told not to open a new copy under the climb.
+    const climber = request.player;
+    climbingOut.add(climber);
+    later(climber, CLIMB_OUT_TICKS, () => climbingOut.delete(climber));
+    scenes.leaveBase(climber);
     api.emitCustomEvent("ladders:climbUp", {
       player: request.player,
       destination: new Location(BASE_EXIT_LANDING.x, BASE_EXIT_LANDING.y, 0),
     });
-    // Only the second-balcony look-over moves the quest on; an early exit just
-    // returns the player to the surface, where the trapdoor lets them back in.
-    if (questActive(request.player) && stageOf(request.player) >= STAGE_BALCONY_2) {
-      ensureStage(request.player, STAGE_PALACE);
-    }
   }
 
   // ==========================================================================
@@ -1617,16 +1808,20 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_CENSUS_PAGE, censusPage(player));
   }
 
-  /** Capture 1636: each "Next page" advances dov_censuspage 1-5. */
+  /**
+   * Capture 1636: each "Next page" advances dov_censuspage 1-5; the revision 243 run turns back
+   * with "Previous page" (ticks 3776, 3784-3790), down to page 1.
+   */
   function handleCensusPage(event) {
     const { player } = event;
     if (!player || (event.buttonId >> 16) !== CENSUS_INTERFACE) return;
     event.handled = true;
     if (!questActive(player)) return;
     const page = censusPage(player);
-    if (page >= CENSUS_PAGES) return;
-    player.setAttribute(CENSUS_PAGE_ATTRIBUTE, page + 1);
-    player.getPacketSender().sendVarbit(VARBIT_CENSUS_PAGE, page + 1);
+    const next = event.buttonId === CENSUS_PREVIOUS_PAGE_BUTTON ? (page > 1 ? page - 1 : page) : Math.min(CENSUS_PAGES, page + 1);
+    if (next === page) return;
+    player.setAttribute(CENSUS_PAGE_ATTRIBUTE, next);
+    player.getPacketSender().sendVarbit(VARBIT_CENSUS_PAGE, next);
   }
 
   function handleScrolls(event) {
@@ -1642,10 +1837,14 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (!player || !DOV_OBJECT_IDS.has(objectId)) return;
     if (HUNTING_BASE_IDS.has(objectId) || HUNTING_CHILD_IDS.has(objectId)) return handleHunting(event);
     if (TRAPDOOR_OP_IDS.has(objectId)) return handleTrapdoor(event);
-    if (objectId === GATE_1 || objectId === GATE_2) return handleGate(event);
     if (BALCONY_1_IDS.has(objectId) || BALCONY_2_IDS.has(objectId)) return handleBalcony(event);
     if (objectId === CENSUS_OBJECT) return handleCensus(event);
     if (objectId === SCROLLS_OBJECT) return handleScrolls(event);
+    if (objectId === LOCKED_DOOR) {
+      event.handled = true;
+      play(player, ELIAS_CHATHEAD, V_DOOR);
+      return;
+    }
     if (RED_MIST_OBJECT_IDS.has(objectId)) {
       event.handled = true;
       fillBottleFromMist(player, event.object ?? null);
@@ -1666,10 +1865,22 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     const resolved = objectResolvedId(event);
     if (resolved !== SACRED_FORGE_OBJECT && event.objectId !== SACRED_FORGE_MULTI) return;
     event.handled = true;
-    if (!questActive(player) || stageOf(player) < STAGE_RAMARNO) return;
-    player.getInventory().deleteNumber(IMBUED_BARRONITE_ITEM, 1);
-    ensureStage(player, STAGE_FORGE);
-    playScene(player, CAMERA_DREAM, V_DREAM, ARRAV_CUTSCENE);
+    if (!questActive(player) || stageOf(player) < STAGE_RAMARNO || stageOf(player) >= STAGE_DREAM) return;
+    if (inCutscene(player)) return;
+    // The barronite is spent when the dream ends (36), so a dream cut short keeps it.
+    scenes.playDream(player);
+  }
+
+  /**
+   * Reading the list (recording ticks 3750-3751): the page opens and, the first time, the
+   * quest moves to 44.
+   */
+  function readList(event) {
+    const { player } = event;
+    if (!player) return false;
+    if (questActive(player) && stageOf(player) >= STAGE_SHIELD) ensureStage(player, STAGE_LIST);
+    player.getPacketSender().sendInterface(LIST_INTERFACE).sendString(LIST_TEXT, (LIST_INTERFACE << 16) | 2);
+    return true;
   }
 
   function handleItemOnItem(event) {
@@ -1694,6 +1905,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   api.persistAttribute(DESCENDANT_ATTRIBUTE);
   api.persistAttribute(SCHEMA_ATTRIBUTE, 0);
   api.persistAttribute(CENSUS_PAGE_ATTRIBUTE, 0);
+  api.persistAttribute(FOLLOWING_ATTRIBUTE, 0);
   for (const bit of VARBIT_TRAIL) api.persistAttribute(`quest.defender_of_varrock.trail.${bit}`);
 
   quest = registerQuest(api, {
@@ -1715,13 +1927,51 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     buildJournal,
     onReward: grantReward,
   });
+  invasion.init(api, {
+    quest,
+    STAGE_DREAM,
+    STAGE_INVASION,
+    STAGE_CUTSCENE,
+    ensureStage,
+    play,
+    ELIAS_CHATHEAD,
+    inCutscene,
+  });
+  scenes = createScenes(api, {
+    PAGE,
+    V_BALCONY_1,
+    V_ARRAV,
+    V_BALCONY_2,
+    V_DREAM,
+    V_ARMY,
+    STAGE_FIRST_BOTTLES,
+    STAGE_SECOND_BOTTLES,
+    STAGE_PALACE,
+    BOTTLE_ITEM,
+    stageOf,
+    leftBase,
+    beforeScene: removeFollower,
+    afterScene,
+    finishBalcony1: finishFirstBalcony,
+    startArrav: (player) => ensureStage(player, STAGE_ARRAV),
+    finishArrav: (player) => ensureStage(player, STAGE_SECOND_BOTTLES),
+    finishBalcony2: (player) => {
+      setBit(player, BIT_BALCONY_2);
+      ensureStage(player, STAGE_PALACE);
+    },
+    // The barronite is spent when the dream ends (36), so a dream cut short keeps it.
+    finishDream: (player) => {
+      if (stageOf(player) < STAGE_DREAM && held(player, IMBUED_BARRONITE_ITEM)) player.getInventory().deleteNumber(IMBUED_BARRONITE_ITEM, 1);
+      ensureStage(player, STAGE_DREAM);
+    },
+    finishFinale: (player) => ensureStage(player, STAGE_VICTORY),
+  });
 
-  api.onServerStartup(installWorld);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onGroundItemPickup(handleBottlePickup);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  api.onCustomEvent("npc-dialogue:action", showItemBox);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("ladders:climb", handleClimbRequest);
@@ -1737,11 +1987,16 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   api.onNpcInteraction("Horvik", { "Talk-to": talkToHorvik });
   api.onNpcInteraction("Romeo", { "Talk-to": talkToRomeo });
   api.onNpcInteraction("Curator Haig Halen", { "Talk-to": talkToHaig });
+  api.onNpcInteraction("Queen Ellamaria", { "Talk-to": talkToEllamaria });
+  api.onNpcInteraction("Ambassador Ferrnook", { "Talk-to": talkToFerrnook });
   api.onObjectInteraction(handleObjectInteraction);
-  api.onInterfaceActionButton(CENSUS_NEXT_PAGE_BUTTON, handleCensusPage);
+  api.onInterfaceActionButton([CENSUS_NEXT_PAGE_BUTTON, CENSUS_PREVIOUS_PAGE_BUTTON], handleCensusPage);
   api.onCustomEvent("door:toggle", claimGateToggle);
+  api.onItemAction("List of elders", { Read: readList });
   api.onItemOnObject(handleItemOnObject);
   api.onItemOnItem(handleItemOnItem);
   api.onNpcDeath(handleNpcDeath);
   api.onZoneEnter(BASE_ZONE, handleBaseEnter);
+  api.onZoneExit(TRACKING_ZONE, handleTrackingExit);
+  invasion.attach(api);
 };

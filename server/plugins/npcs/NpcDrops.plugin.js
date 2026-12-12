@@ -47,8 +47,6 @@ const LOOT_TRACKER_SCRIPT = 7192;
  * dueling below (8) trade but are not on the Exchange, and burnt meat drops at despawn=200 too (224/01463.txt tick 2092).
  */
 const TRADEABLE_DROP_DESPAWN_TICKS = 200;
-/** Each kill's loot key (script 7192), counting up as live's do. */
-let lootKey = 1;
 const RING_OF_WEALTH_TABLES = new Set(["rareDrop", "gem", "megaRare"]);
 /** Brimstone key, Larran's key. */
 const SLAYER_KEYS = new Set([23083, 23490]);
@@ -70,6 +68,8 @@ const LOOTING_BAG_EXCLUDED = new Set(["Aviansie", "Abyssal demon", "Black chinch
  * answers `npc-drops:quest-item` for it by item id and hands the token out itself).
  */
 const QUEST_REQUIREMENT_BY_ITEM = new Map([
+  // Gorak claws: Fairytale II owns its guaranteed quest-specific death drop.
+  [9016, { key: "fairytale_ii_cure_a_queen", mode: "RequiresDuring" }],
   [7478, { key: "quest_recipefordisasterfreeingsiramikvarze", mode: "RequiresDuring" }],
   // Frozen key pieces: "only dropped during The Frozen Door miniquest" (its plugin answers the verdict).
   ...[26358, 26360, 26362, 26364].map((id) => [id, { key: "the_frozen_door", mode: "RequiresDuring" }]),
@@ -928,6 +928,9 @@ function resolveEntry(entry, player, context = null) {
     for (let roll = RollCounts.pick(entry.roll_count_weights, randomInt); roll > 0; roll--) {
       drops.push(...rollSharedTable(entry.shared_table, player, 0, { combatLevel: context?.combatLevel ?? null, sourceEntity: context?.sourceEntity ?? null }));
     }
+    pluginApi?.emitCustomEvent("npc-drops:shared-rolled", {
+      player, npc: context?.sourceEntity ?? null, table: entry.shared_table, drops,
+    });
     return drops;
   }
   if (!Number.isInteger(entry.item_id)) {
@@ -1298,7 +1301,12 @@ function validDrop(drop) {
 function reportLoot(player, npcId, drops) {
   const sender = player.getPacketSender?.();
   if (!sender) return;
-  const key = lootKey++;
+  // The player's one loot tracker count, shared with pickpockets, stalls, laps and Forestry as live's is
+  // (241/1001683.txt: 7192 key 8531, then 7197 key 8536, then 7192 key 8594).
+  const request = { player, key: undefined };
+  pluginApi?.emitCustomEvent("loot-tracker:next-key", request);
+  if (!Number.isInteger(request.key)) return;
+  const key = request.key;
   for (const drop of drops) {
     if (!validDrop(drop)) continue;
     sender.sendClientScript(LOOT_TRACKER_SCRIPT, npcId, key, droppedItemId(drop), drop.amount);
@@ -1426,7 +1434,7 @@ module.exports = {
     api.onCustomEvent("npc-drops:roll-table", (request) => {
       ensureDrops();
       const npcId = Number.isInteger(request.npcId) ? request.npcId : request.npc?.getId?.() ?? null;
-      let table = request.table ?? tableForNpc(npcId, request.player, request.npc);
+      let table = request.table ?? (request.tableId ? tablesByNpc.get(npcId)?.find(candidate => candidate.table_id === request.tableId) : tableForNpc(npcId, request.player, request.npc));
       if (table && typeof request.entryFilter === "function") {
         table = {
           ...table,

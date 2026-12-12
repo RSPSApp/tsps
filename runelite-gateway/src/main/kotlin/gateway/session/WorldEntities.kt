@@ -77,7 +77,7 @@ class WorldEntities(private val world: EntityWorld) {
      * u16 zoneZ, u16 zoneZ, u8 reload, u16 zoneX, u16 keyCount, u8 0`, then the scene's zones as
      * REBUILD_REGION has them.
      */
-    fun onRebuild(packet: TspsPacket) {
+    fun onRebuild(packet: TspsPacket): Int {
         val reader = packet.reader()
         val index = reader.u16()
         val configId = reader.u16()
@@ -88,7 +88,9 @@ class WorldEntities(private val world: EntityWorld) {
         reader.offset += 2 + 1 + 2 + 2 + 1
         val bits = BitReader(packet.payload, reader.offset)
         val scene = Array(LEVELS * SCENE_ZONES * SCENE_ZONES) { if (bits.read(1) == 1) bits.read(26) else null }
-        decks[index] = Deck(index, worldId(index), configId, sizeX, sizeZ, zoneX, zoneZ, scene)
+        val deck = Deck(index, worldId(index), configId, sizeX, sizeZ, zoneX, zoneZ, scene)
+        decks[index] = deck
+        return deck.worldId
     }
 
     /**
@@ -97,9 +99,10 @@ class WorldEntities(private val world: EntityWorld) {
      * then new boats to the end: `u16 index, u8 sizeX, u8 sizeZ, u16 config`, a position,
      * `u8 draw mode, u8 mask`. [level] is the level boats are drawn on: the player's.
      */
-    fun onInfo(packet: TspsPacket, level: Int) {
+    fun onInfo(packet: TspsPacket, level: Int): List<Int> {
         val reader = packet.reader()
         val count = reader.u8()
+        val removedWorlds = ArrayList<Int>()
         val kept = ArrayList<Int>()
         for (index in order.take(count)) {
             val type = reader.u8()
@@ -107,7 +110,7 @@ class WorldEntities(private val world: EntityWorld) {
             if (type == GONE) {
                 boats.remove(index)?.let { world.releaseWorldEntity(it.avatar) }
                 decks.remove(index)
-                worldIds.remove(index)
+                worldIds.remove(index)?.let(removedWorlds::add)
                 continue
             }
             kept += index
@@ -149,6 +152,7 @@ class WorldEntities(private val world: EntityWorld) {
             kept += index
         }
         order = kept
+        return removedWorlds
     }
 
     fun release() {

@@ -326,6 +326,8 @@ function materialSetup(world: boolean, shadow = false): string {
     if (hdUseAuthoredUv) {
         hdSourceUv = hdProjectAuthoredUv(authored, input.v_hdAuthoredUv, input.${shadow ? "v_hdAuthoredPosition" : world ? "v_worldPos" : "v_hdPosition"});
     }
+    // The cache texture keeps the native U clamp unless the UVs are authored.
+    let hdCacheUv = select(nativeTextureUv(input.v_texId, input.v_texCoord), hdSourceUv, hdUseAuthoredUv);
     let hdTextureId = select(select(input.v_texId, authored.stockLayer, authored.stockLayer != 0u), 0u, authored.noTexture);
     let hdLayer = hdMetadata.x;
     var hdScale = hdMaterial.zw;
@@ -362,7 +364,7 @@ ${shadow ? "" : `
         if (hdLayer != 0.0) {
             textureColor = hdSampleTexture(hdLayer, hdUv, hdUvDx, hdUvDy);
         } else {
-            textureColor = sampleModelTexture(hdTextureId, hdSourceUv);
+            textureColor = sampleModelTexture(hdTextureId, hdCacheUv);
         }
     }
     ${shadow ? "" : `
@@ -386,7 +388,7 @@ const PALETTE = `
 const AUTHORED_TEXTURE_SLOTS = {
     materialAttribute: true,
     textureId: "hdTextureId",
-    textureUv: "hdSourceUv",
+    textureUv: "hdCacheUv",
     textureAlpha: "hdAuthoredAlpha(authored, textureColor.a, input.v_color.a)",
     // The cache cutoff would erase most of the opacity in authored droplets.
     transparentAlphaTest: "select((hdTextureId == 0u && alpha < 0.01) || textureColor.a < input.v_alphaCutOff, " +
@@ -496,8 +498,8 @@ ${materialSetup(false, true)}
         let frame0 = floor(frameT);
         let frame1 = glslMod(frame0 + 1.0, f32(frameCount));
         let tMix = fract(frameT);
-        let tex0 = textureSampleLevel(u_textures, u_sampler, hdSourceUv, i32(f32(hdTextureId) + frame0), 0.0).bgra;
-        let tex1 = textureSampleLevel(u_textures, u_sampler, hdSourceUv, i32(f32(hdTextureId) + frame1), 0.0).bgra;
+        let tex0 = textureSampleLevel(u_textures, u_sampler, hdCacheUv, i32(f32(hdTextureId) + frame0), 0.0).bgra;
+        let tex1 = textureSampleLevel(u_textures, u_sampler, hdCacheUv, i32(f32(hdTextureId) + frame1), 0.0).bgra;
         textureColor = mix(tex0, tex1, tMix);
         alpha = ${AUTHORED_TEXTURE_SLOTS.textureAlpha};
     }

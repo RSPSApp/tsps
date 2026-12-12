@@ -48,7 +48,7 @@ function scoreboard(h) {
   h.api.onObjectInteraction = (name, handlers) => bindings.set(name, handlers);
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
   const sender = new Proxy({}, { get: (_, name) => name === 'sendInterface' ? id => packets.push(id)
-    : name === 'sendString' ? (text, uid) => strings.set(uid & 65535, text) : () => sender });
+    : name === 'sendString' ? (text, uid) => (strings.set(uid & 65535, text), sender) : () => sender });
   h.p.getPacketSender = () => sender;
   const Site = require('../plugins/bosses/leviathan/Site.Leviathan');
   Site.attach(h.api);
@@ -108,7 +108,9 @@ test('a real active-fight death updates recorded personal/global deaths once, wi
   board.read({ player: h.p, objectId: 47588 });
   const before = Number(board.strings.get(17).replace(/[^\d]/g, ''));
   board.Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
   board.Site.climb({ player: h.p, objectId: 47593 });
+  h.step(h.Common.data.site.climb.spawnTicks);
   h.dispatch('onPlayerDeath', { player: h.p });
   h.dispatch('onPlayerDeath', { player: h.p });
   assert.equal(board.Site.sessionOf(h.p), null);
@@ -116,6 +118,7 @@ test('a real active-fight death updates recorded personal/global deaths once, wi
   assert.equal(board.strings.get(11), '1 (recorded)');
   assert.equal(Number(board.strings.get(17).replace(/[^\d]/g, '')), before + 1);
   board.Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
   board.Site.leave(h.p);
   board.read({ player: h.p, objectId: 47588 });
   assert.equal(board.strings.get(11), '1 (recorded)');
@@ -125,8 +128,10 @@ test('normal death records exclude staging, completed fights and disabled awaken
   const h = H.harness(t), board = scoreboard(h);
   for (const state of ['staging', 'completed', 'awakened']) {
     board.Site.travel({ player: h.p, objectId: 49212 });
+    h.step(h.Common.data.site.rowOut.closeTicks);
     if (state !== 'staging') {
       board.Site.climb({ player: h.p, objectId: 47593 });
+      h.step(h.Common.data.site.climb.spawnTicks);
       const fight = board.Site.sessionOf(h.p).fight;
       if (state === 'completed') fight.fell();
       else fight.awakened = true;
@@ -141,6 +146,7 @@ test('island view includes all five distant tails through native NPC visibility 
   h.p.setNpcViewDistance(17);
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
   Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
   const session = Site.sessionOf(h.p);
   t.after(() => session.end());
   const byIndex = new Map();
@@ -161,6 +167,7 @@ test('the five recorded tail actors belong to the island and survive fight repla
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
   Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
   const session = Site.sessionOf(h.p);
   t.after(() => session.end());
   assert.equal(session.tails?.length, 5);
@@ -176,6 +183,7 @@ test('the five recorded tail actors belong to the island and survive fight repla
   }
   const tails = [...session.tails];
   Site.climb({ player: h.p, objectId: 47593 });
+  h.step(h.Common.data.site.climb.spawnTicks);
   session.fight.fell(); session.start();
   assert.deepEqual(session.tails, tails);
   assert.ok(tails.every(n => n.isRegistered()));
@@ -187,11 +195,13 @@ test('boss bites animate every native tail using its recorded variant', t => {
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan'), animations = [];
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
   Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
   const session = Site.sessionOf(h.p);
   t.after(() => session.end());
   assert.equal(session.tails?.length, 5);
   for (const tail of session.tails) t.mock.method(tail, 'performAnimation', animation => animations.push(animation.getId()));
   Site.climb({ player: h.p, objectId: 47593 });
+  h.step(h.Common.data.site.climb.spawnTicks);
   h.p.setLocation(session.tile([2076,6372]));
   session.fight.nextAttack = 0;
   session.fight.process();
@@ -221,9 +231,11 @@ test('quest-complete player reaches island, climbs into private fight and leaves
   assert.equal(Site.travel({ player: h.p, objectId: 49212 }), true);
   const session = Site.sessionOf(h.p);
   assert.ok(session);
+  h.step(h.Common.data.site.rowOut.closeTicks);
   assert.equal(session.fight, null);
   assert.deepEqual(session.sourceTile(h.p.getLocation()), h.Common.data.site.islandArrival);
   assert.equal(Site.climb({ player: h.p, objectId: 47593 }), true);
+  h.step(h.Common.data.site.climb.spawnTicks);
   assert.equal(session.fight.boss.getHitpoints(), 900);
   assert.equal(h.p.getAttribute(h.Common.INSIDE_ATTRIBUTE), true);
   const grave = { player: h.p };
@@ -237,6 +249,29 @@ test('quest-complete player reaches island, climbs into private fight and leaves
   assert.equal(h.p.getPrivateArea(), null);
   assert.equal(Site.sessionOf(h.p), null);
   assert.deepEqual([h.p.getLocation().getX(), h.p.getLocation().getY()], [2063, 6435]);
+});
+test("an awakener's orb at the handholds asks, and Yes spends it on the awakened fight", t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  Site.attach(h.api);
+  let yes;
+  h.api.sendMultiChatboxPrompt = (player, question, first, accept) => { yes = accept; };
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
+  Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
+  h.p.getInventory().adds(h.Common.ids.awakenerOrb, 1);
+  Site.climb({ player: h.p, objectId: 47593 });
+  const session = Site.sessionOf(h.p);
+  t.after(() => session.end());
+  assert.ok(session.fight === null, 'nothing starts before the answer');
+  yes();
+  h.step(h.Common.data.site.climb.spawnTicks);
+  assert.equal(h.p.getInventory().getAmount(h.Common.ids.awakenerOrb), 0);
+  assert.equal(session.fight.awakened, true);
+  assert.equal(session.fight.boss.getHitpoints(), 2700);
+  assert.equal(session.fight.stats.orbMax.melee, 86);
+  assert.equal(session.awakened, false, 'the fight spent the orb: a respawn is normal');
+  Site.leave(h.p);
 });
 test('incomplete quests do not create sessions; persisted inside flags recover outside', t => {
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
@@ -256,9 +291,11 @@ test('actual kill respawns a fresh normal fight in the same instance and logout 
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
   t.mock.method(Math, 'random', () => 0);
   Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
   const session = Site.sessionOf(h.p);
   t.after(() => session.end());
   Site.climb({ player: h.p, objectId: 47593 });
+  h.step(h.Common.data.site.climb.spawnTicks);
   const first = session.fight;
   first.boss.getCombat().addDamage(h.p, 1); first.boss.setHitpoints(0);
   // Original ordinary-world footage: loot at 6:28.6, next spawn at 6:46.8.
@@ -286,12 +323,14 @@ test('the island plays Scar Tissue, Colossus of the Deep from the fight until th
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
   t.mock.method(Math, 'random', () => 0);
   Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
   const session = Site.sessionOf(h.p);
   t.after(() => session.end());
   const [x, y, z] = h.Common.data.site.islandArrival;
   assert.deepEqual(h.core.Music.tracksAt(x, y, z, false), [750], "the copied map's own track, which the island would play");
   assert.equal(session.area.getMusicTrack(h.p), 745, 'Scar Tissue on arrival');
   Site.climb({ player: h.p, objectId: 47593 });
+  h.step(h.Common.data.site.climb.spawnTicks);
   assert.ok(session.fight?.alive());
   assert.equal(session.area.getMusicTrack(h.p), 750, 'Colossus of the Deep during the fight');
   const fight = session.fight;
@@ -303,4 +342,96 @@ test('the island plays Scar Tissue, Colossus of the Deep from the fight until th
   for (let tick = 0; tick < 8 && !fight.rewarded; tick++) h.step();
   assert.equal(fight.rewarded, true);
   assert.equal(session.area.getMusicTrack(h.p), 745, 'Scar Tissue with the kill count');
+});
+
+test('the rowboat and handholds keep the recorded timing (rsprox 20261209T073937 ticks 124-142)', t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  Site.attach(h.api);
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
+  Site.travel({ player: h.p, objectId: 49212 });
+  const session = Site.sessionOf(h.p);
+  t.after(() => session.end());
+  const { site } = h.Common.data, at = () => session.sourceTile(h.p.getLocation());
+  h.step(1);
+  assert.notEqual(h.p.getPrivateArea(), session.area, 'still rowing at tick 1');
+  h.step(1);
+  assert.deepEqual(at(), [2067, 6370, 0], 'lands beside the island boat at tick 2');
+  h.step(6);
+  Site.climb({ player: h.p, objectId: 47593 });
+  assert.deepEqual(at(), [2067, 6370, 0], 'the climb animation plays where the player stands');
+  h.step(1);
+  assert.deepEqual(at(), [2071, 6368, 0], 'on the arena floor a tick later');
+  assert.equal(Site.climb({ player: h.p, objectId: 47593 }), true);
+  h.step(site.climb.spawnTicks - site.climb.moveTicks - 1);
+  assert.equal(session.fight, null, 'no Leviathan yet');
+  h.step(1);
+  assert.equal(session.fight?.boss?.getHitpoints(), 900, 'rises six ticks after the climb');
+});
+
+test('the row-out lets the player act from the continue box at +4, as recordings 550 and 1750 do', t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  Site.attach(h.api);
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
+  Site.travel({ player: h.p, objectId: 49212 });
+  const session = Site.sessionOf(h.p);
+  t.after(() => session.end());
+  h.step(3);
+  assert.equal(h.p.getMovementQueue().isMovementBlocked(), true, 'held while rowing');
+  h.step(1);
+  assert.equal(h.p.getMovementQueue().isMovementBlocked(), false, 'free with the continue box');
+});
+
+test('a death on the way out still brings the minimap back and clears busy', t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan'), varbits = [];
+  Site.attach(h.api);
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  const sender = new Proxy({}, { get: (_, name) => name === 'sendVarbit' ? (id, value) => (varbits.push([id, value]), sender)
+    : name === 'getVarbit' || name === 'getVarp' ? () => 0 : () => sender });
+  h.p.getPacketSender = () => sender;
+  h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
+  Site.travel({ player: h.p, objectId: 49212 });
+  h.step(3);
+  h.dispatch('onPlayerDeath', { player: h.p });
+  assert.equal(Site.sessionOf(h.p), null);
+  h.step(4);
+  const last = id => varbits.filter(([v]) => v === id).at(-1)?.[1];
+  assert.equal(last(6719), 0, 'minimap back on');
+  const busy = h.core.CacheDefinitions.getVarbitId('busy');
+  if (busy != null) assert.equal(last(busy), 0, 'busy cleared');
+});
+
+test('a death on the climb tick still clears busy', t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  Site.attach(h.api);
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
+  Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
+  Site.climb({ player: h.p, objectId: 47593 });
+  assert.equal(h.p.getMovementQueue().isMovementBlocked(), true);
+  h.dispatch('onPlayerDeath', { player: h.p });
+  h.step(1);
+  assert.equal(h.p.getMovementQueue().isMovementBlocked(), false);
+});
+
+test('a real death during the row-out or the climb stays held through its animation', t => {
+  for (const at of ['row', 'climb']) {
+    const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+    Site.attach(h.api);
+    h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+    h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
+    Site.travel({ player: h.p, objectId: 49212 });
+    const session = Site.sessionOf(h.p);
+    t.after(() => session.end());
+    if (at === 'climb') {
+      h.step(h.Common.data.site.rowOut.closeTicks);
+      Site.climb({ player: h.p, objectId: 47593 });
+    } else h.step(1);
+    h.p.appendDeath();
+    h.step(3);
+    assert.equal(h.p.isDyingReturn(), true, at);
+    assert.equal(h.p.getMovementQueue().isMovementBlocked(), true, `${at}: the death's hold survives the site's release`);
+  }
 });

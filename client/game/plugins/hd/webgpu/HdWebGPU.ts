@@ -26,7 +26,7 @@ import {
 } from "../../../../render/webgpu/sceneExtension";
 import type { WebGPURenderer } from "../../../../render/webgpu/WebGPURenderer";
 import { environmentAt, environmentViewPlane } from "../../../../render/render/environment";
-import { HdLights, hdLightSourceMask } from "../HdLights";
+import { HdLights, hdLightSourceMask, writeHdPlayerLight } from "../HdLights";
 import { HdLightGrid, hdLightBudgets, hdLightGridEnabled, HD_FALLBACK_LIGHTS, HD_LIGHT_GRID_HEIGHT,
     HD_LIGHT_GRID_RADIUS, HD_LIGHT_GRID_WIDTH, HD_MAX_SCENE_LIGHTS } from "../HdLightGrid";
 import { HD_DETAIL_TEXTURES } from "../HdMaterialData";
@@ -41,7 +41,7 @@ import { isOutdoorEnvironment } from "../../realweather/WeatherAtmosphere";
 import { weatherFogColor, weatherOwnsSurfaceFog } from "../../realweather/WeatherFogOptics";
 import { WeatherSceneLighting } from "../../realweather/WeatherSceneLighting";
 import { HD_FILMIC_EXPOSURE } from "./hd-tonemap";
-import { HdPostProcess } from "./hdPostProcess";
+import { HdPostProcess, hdDepthOfFieldStrength } from "./hdPostProcess";
 import { HdSky, HD_SKY_FLOATS } from "../HdSky";
 import { writeWeatherSkyReflections } from "../HdWeatherSky";
 import { resolveHdSkyArea } from "../HdSkyAreas";
@@ -77,7 +77,8 @@ const OFF_AREA = OFF_WIND + HD_WIND_UNIFORM_FLOATS;
 const OFF_GROUND_OPTIONS = OFF_AREA + HD_AREA_UNIFORM_FLOATS;
 const OFF_SURFACE_ENVIRONMENT = OFF_GROUND_OPTIONS + 4;
 const OFF_VOID = OFF_SURFACE_ENVIRONMENT + HD_SURFACE_ENVIRONMENT_FLOATS;
-const HD_UNIFORM_FLOATS = OFF_VOID + 4;
+const OFF_PLAYER_LIGHT = OFF_VOID + 4;
+const HD_UNIFORM_FLOATS = OFF_PLAYER_LIGHT + 8;
 const HD_UNIFORM_BYTES = HD_UNIFORM_FLOATS * 4;
 const LIGHT_INTERVAL_MS = 1000 / 30;
 const SHADOW_INTERVAL_MS = 1000 / 15;
@@ -238,6 +239,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     private samplerAnisotropy: number;
     private readonly uniformBuffer: GPUBuffer;
     private readonly uniforms = new Float32Array(HD_UNIFORM_FLOATS);
+    private readonly playerLight = this.uniforms.subarray(OFF_PLAYER_LIGHT, OFF_PLAYER_LIGHT + 8);
     private readonly mist = new HdMist();
     private readonly weatherLighting = new WeatherSceneLighting();
     private readonly weatherReflections = new Float32Array(HD_SKY_FLOATS);
@@ -272,7 +274,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     readonly depthBindGroupEntries: GPUBindGroupEntry[];
     private readonly shadowPlaceholder: GPUTexture;
     private lightCount = 0;
-    private lastLights?: { time: number; x: number; z: number; plane: number; revision: number; limit: number; sources: number };
+    private lastLights?: { time: number; x: number; z: number; plane: number; revision: number; limit: number; sources: number; options: Readonly<HdOptions> };
     private post?: HdPostProcess;
     private clutter?: HdClutterLayer;
     private destroyed = false;
@@ -473,6 +475,16 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         this.skyPass.draw(pass, renderer.osrsClient.camera, this.sky.uniforms, sampleCount);
     }
 
+    needsSceneDepth(renderer: WebGPURenderer, worldDrawn: boolean): boolean {
+        const options = this.options();
+        return options.ambientOcclusion || this.drawsClutter(renderer, worldDrawn, options)
+            || hdDepthOfFieldStrength(renderer, options) > 0;
+    }
+
+    private drawsClutter(renderer: WebGPURenderer, worldDrawn: boolean, options: HdOptions): boolean {
+        return options.grass && worldDrawn && renderer.osrsClient.isLoggedIn();
+    }
+
     /**
      * HdPlugin's grade, finally done on the assembled frame: SSAO, bloom and the ACES tonemap
      * (hd-tonemap) replace the display-referred per-surface grade that clipped highlights.
@@ -480,11 +492,12 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     afterScene(renderer: WebGPURenderer, encoder: GPUCommandEncoder, frame: WebGPUSceneFrameTargets): void {
         if (this.destroyed) return;
         const post = (this.post ??= new HdPostProcess(this.device, renderer.format));
-        // Ground clutter draws into the HDR scene before it is tonemapped. Only in game: the
-        // world pass has nothing to stand the blades on at the login screen.
+        // Ground clutter draws into the HDR scene before it is tonemapped. Only onto a drawn
+        // world: at the login screen, and in game while the scene pipelines compile, the world
+        // pass has nothing to stand the blades on and beforeScene has not set their light.
         this.clutter ??= new HdClutterLayer(this.device);
         const options = this.options();
-        if (options.grass && renderer.osrsClient.isLoggedIn()) {
+        if (this.drawsClutter(renderer, frame.worldDrawn, options)) {
             try {
                 const u = this.uniforms;
                 this.clutter.setLight(
@@ -556,6 +569,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
             area, position: [x, z], season,
         });
         const direction = weather ? this.weatherLighting.lightDirection : this.sky.lightDirection;
+        writeHdPlayerLight(renderer, options, plane, options.playerLight && renderer.osrsClient.isLoggedIn(), this.playerLight);
         this.surfaceEnvironment.update(environment, { now, x, z, useLighting: !options.disableEnvironmentalLighting ||
             area.forceLighting === true, instantTransition: area.instantTransition,
             fixedSun: weather ? false : options.daylightCycle === "off" ? undefined : this.sky.fixedSun });
@@ -642,7 +656,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         const lastLights = this.lastLights;
         if (!lastLights || now - lastLights.time >= LIGHT_INTERVAL_MS ||
             Math.abs(x - lastLights.x) >= 1 || Math.abs(z - lastLights.z) >= 1 || plane !== lastLights.plane ||
-            revision !== lastLights.revision || lightLimit !== lastLights.limit || sources !== lastLights.sources) {
+            revision !== lastLights.revision || lightLimit !== lastLights.limit || sources !== lastLights.sources || options !== lastLights.options) {
             this.lightCount = lightLimit === 0 || sources === 0 ? 0 : this.lights.collect(renderer, this.lightPositions,
                 this.lightColors, Date.now(), revision, options, now, lightLimit, this.lightGrid ? HD_LIGHT_GRID_RADIUS : 16, plane);
             if (this.lightGrid) {
@@ -651,7 +665,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
                 if (this.lightCount > 0) this.device.queue.writeTexture({ texture }, data.pixels,
                     { bytesPerRow: HD_LIGHT_GRID_WIDTH * 4 * 4 }, [HD_LIGHT_GRID_WIDTH, HD_LIGHT_GRID_HEIGHT]);
             }
-            this.lastLights = { time: now, x, z, plane, revision, limit: lightLimit, sources };
+            this.lastLights = { time: now, x, z, plane, revision, limit: lightLimit, sources, options };
         }
         if (this.lightGrid) this.uniforms.set(this.lightGrid.data.info, OFF_LIGHT_GRID);
         else this.uniforms.fill(0, OFF_LIGHT_GRID, OFF_LIGHT_GRID + 4);

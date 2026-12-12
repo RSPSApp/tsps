@@ -96,6 +96,8 @@ function sell(api, player) {
   }
   inventory.adds(api.core.ItemIdentifiers.DEATH_RUNE, price);
   if (receipt != null) player.sendMessage(receipt);
+  // "civilian-cats:sold" { player, itemId, price }: the sale went through (Leagues' "Trade in a cat for death runes").
+  api.emitCustomEvent("civilian-cats:sold", { player, itemId: catItemId, price });
   return true;
 }
 

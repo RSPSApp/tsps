@@ -5,6 +5,7 @@ import type { SdMapLoaderInput } from "../../render/loader/SdMapLoaderInput";
 import type { VarManager } from "../../rs/config/vartype/VarManager";
 import { Scene } from "../../rs/scene/Scene";
 import { BaseTypeLoader } from "../../rs/config/TypeLoader";
+import type { SceneChunkCache } from "../../render/loader/SceneChunkCache";
 
 /**
  * Bump when SdMapData or the geometry the loader emits changes, so old entries stop matching.
@@ -19,8 +20,9 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  * 32: Real Weather roof, overhang and wall coverage masks, and NPC snow contact.
  * 33: combine the shared HD ground and shoreline layout with Real Weather coverage and wind.
  * 34: combine native actor tile surface metadata with Real Weather coverage and wind.
+ * 35: combine foreground loc chunk seeding and animation offsets with weather geometry.
  */
-export const CACHE_FORMAT = 34;
+export const CACHE_FORMAT = 35;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -168,7 +170,7 @@ export function varReadsMatch(vm: VarManager, reads: VarRead[]): boolean {
     return reads.every(([kind, id, value]) => (kind === 0 ? vm.getVarbit(id) : vm.getVarp(id)) === value);
 }
 
-type Entry = { data: SdMapData; reads: VarRead[] };
+type Entry = { data: SdMapData; reads: VarRead[]; chunks?: ReturnType<SceneChunkCache["geometryView"]> };
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
     return new Promise((resolve, reject) => {

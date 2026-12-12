@@ -211,14 +211,6 @@ function refreshQuestRequirements({ player }) {
   refreshQuestList(player);
 }
 
-/**
- * The login bootstrap's sendTabInterface(6) sends the all-spells-unlocked varps
- * after the player-login hooks, clobbering cache NPC transform varps that share
- * storage with quest varps (e.g. Drezel's varp 302). sendQuestVarps (below) is
- * bound to player:bootstrap-complete to re-send the real stages.
- */
-
-
 function journalLines(quest, player, row) {
   return typeof quest.buildJournal === "function" ? quest.buildJournal(player, quest, { row }) : [];
 }
@@ -428,8 +420,21 @@ function rewardLines(quest, player) {
   return lines.slice(0, COMPLETED_LINE_COUNT);
 }
 
+/** The key of the quest whose completion scroll each player last opened (completionScrollKey). */
+const completionScrolls = new WeakMap();
+
+/**
+ * Which quest's completion scroll the player has (or last had) open: a quest that acts once its
+ * scroll closes checks this, so another quest's scroll, or a completion without one, is not taken
+ * for its own.
+ */
+function completionScrollKey(player) {
+  return completionScrolls.get(player) ?? null;
+}
+
 function openCompletedScroll(player, quest, questPoints) {
   const packet = player.getPacketSender();
+  completionScrolls.set(player, quest.key);
   const updater = player.getFrameUpdater?.();
   const setText = (uid, text) => {
     updater?.clear?.(uid);
@@ -597,7 +602,7 @@ function registerQuestWidgets(api) {
   // Shauna's last line) listens for quest:completed-scroll-closed.
   api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], (event) => {
     event.player.getPacketSender().sendInterfaceRemoval();
-    api.emitCustomEvent("quest:completed-scroll-closed", { player: event.player });
+    api.emitCustomEvent("quest:completed-scroll-closed", { player: event.player, key: completionScrollKey(event.player) });
   });
   // SideJournalDefaults asks for the list when it mounts the quest tab.
   api.onCustomEvent("quest:list-refresh", ({ player }) => refreshQuestList(player, true));
@@ -812,8 +817,7 @@ function turnBookPage(event) {
  * Sends each quest's saved stage in its varp on login. The client reads them for more than the
  * quest list: the cache shows locs and NPCs by quest progress (the Grand Exchange spirit tree
  * only has Travel once Tree Gnome Village's varp says complete). setStage sends a varp only
- * when it changes, so without this a relog left them all at 0. Stage 0 is sent too: the login
- * bootstrap clobbers shared varps, so unstarted quests must be reset to 0 as well.
+ * when it changes, so a relog needs to publish every stage, including stage 0.
  */
 function sendQuestVarps({ player }) {
   const sender = player.getPacketSender();
@@ -1120,4 +1124,5 @@ module.exports = {
   startDialogue,
   startTranscript,
   loadTranscripts,
+  completionScrollKey,
 };

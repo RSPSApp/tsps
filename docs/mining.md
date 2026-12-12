@@ -348,7 +348,8 @@ sapphire (32), emerald (16), ruby (8) or diamond (2), never the ore, no XP, and 
 Recording 403 (rev 231): the roll after `You swing your pick at the rock.` gave `You just found a Sapphire!`
 and `+uncut_sapphire`, with no mining sound or experience and the mining animation carrying on. Recording 90 (a
 Leagues world) has `You just found a Sapphire!` while mining coal rocks, and the Leagues recordings have
-`You just found an Emerald!`, `a Ruby!` and `a Diamond!` too.
+`You just found an Emerald!`, `a Ruby!` and `a Diamond!` too. That find line is the only message. When neither
+the inventory nor an open gem bag has room, the gem is dropped.
 
 ## Mining Guild members' area
 
@@ -375,10 +376,14 @@ The area is the tiles reachable from the cave with the inner doors shut, in the 
   members' area shortens a respawn so far.
 - The live respawn timers read one tick less than the Wiki times for the long rocks (mithril 199, recording 3285);
   ours send the Wiki's tick count.
-- Of the Wiki's skilling-timer delays only the knife on teak or mahogany logs sets Mining's timer; herb tar, food,
-  kebbit claws, the antelope antler and celastrus bark don't send `skills:delay` yet. Woodcutting and Fishing keep
-  their own timers and honour it too (docs/woodcutting.md, docs/fishing.md); the three timers are not one shared timer,
-  so mining a rock doesn't delay a tree clicked next.
+- One skilling timer for Mining, Woodcutting and Fishing (`plugins/skills/SkillingTimer.js`, as the Wiki's Tick
+  manipulation describes it): a roll in any of them, or a delay from `SkillActions.delaySkilling`, sets when the next
+  gathering roll is allowed, so a roll while fishing makes a rock clicked next wait, as in the game. Delays sent
+  (Wiki Tick manipulation): a herb on swamp tar, teak or mahogany logs on a knife, eating (3; a cooked karambwan 2),
+  kebbit claws on vambraces (3), a moonlight antler on a chisel (3), raw hunter meat on a jarred butterfly (3, which
+  also makes the mix), celastrus bark on a knife (4), a needle on leather (4), collecting snow at the Christmas
+  dinner or from a pile a reindeer hat's Prance or a snow globe's Snow makes (3; `holidaytoys/Snow.HolidayToys.js`), and a player flinching (the retaliation delay, half the weapon's speed). A laid Hunter trap waits out the
+  timer and sets it for 4.
 - The first roll after the swing: main-game captures with dragon and infernal pickaxes have it the tick after the
   swing, but slower pickaxes were recorded later (bronze on gold, recording 468: seven ticks after the swing; steel
   and iron on Leagues worlds: interval minus one). Not enough to model; every pickaxe rolls the tick after, except on

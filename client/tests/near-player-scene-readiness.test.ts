@@ -196,8 +196,8 @@ test("an optional failed square becomes required as the player walks toward it",
         const f=fixture();f.update(0);for(const n of f.near)f.add(n>>8,n&255);f.update(1);
         const far=id(49,50);f.manager.deferFailedMapLoad(49,50);
         f.update(2,3210,3240);assert.equal(f.manager.isSceneReady(2),false,"a failed square entering the near view cannot be ready");
-        assert.equal(f.manager.isViewSquareReady(2),false,"the actual loading UI and frame hold must wait for a newly required neighbor");
-        assert.equal(f.manager.isSquareReadyAt(3199,3240,2),false,"frame hold must reject the unbuilt optional square");
+        assert.equal(f.manager.isViewSquareReady(2),false,"the actual loading UI must wait for a newly required neighbor");
+        assert.equal(f.manager.isSquareReadyAt(3199,3240,2),false,"the unbuilt optional square is not ready");assert.equal(f.manager.isSquareDrawnAt(3199,3240,2),false,"and the frame hold rejects it once the player stands in it");
         const calls=f.queued.filter(n=>n===far).length;now=1249;f.update(3,3210,3240);
         assert.equal(f.queued.filter(n=>n===far).length,calls,"required retries retain backoff");
         now=1250;f.update(4,3210,3240);assert.equal(f.queued.filter(n=>n===far).length,calls+1);
@@ -258,4 +258,48 @@ test("an unspecified view range keeps the entire target scene required",()=>{
     update(0);for(const n of f.near)f.add(n>>8,n&255);update(1);assert.equal(f.manager.isViewSquareReady(1),false);
     for(const n of f.manager.getGridMapIdsSnapshot())if(!f.near.includes(n))f.manager.addInvalidMap(n>>8,n&255);
     update(2);assert.equal(f.manager.isViewSquareReady(2),true,"known absent cache regions do not block readiness");
+});
+
+test("walking toward an unbuilt neighbour keeps drawing; a teleport is held until its near group is built", () => {
+    const f = fixture();
+    // A phone: 12 tiles of view, so a neighbour is asked for only as it comes into view.
+    const at = (frame: number, x: number, y: number, baseX = 3152, baseY = 3152) => f.update(frame, x, y, baseX, baseY, 12);
+    at(0, 3232, 3232);
+    f.add(50, 50);
+    at(1, 3232, 3232);
+    assert.equal(f.manager.isViewSquareReady(1), true);
+    assert.equal(f.manager.isSquareDrawnAt(3232, 3232, 1), true);
+
+    // 10 tiles from the east edge: square 51,50 is now required and not built.
+    for (let x = 3236; x < 3254; x += 4) at(2, x, 3232);
+    at(2, 3254, 3232);
+    assert.ok(f.queued.includes(id(51, 50)), "the neighbour starts building");
+    assert.equal(f.manager.isViewSquareReady(2), false, "the loading box still waits for the near group");
+    assert.equal(f.manager.isSquareDrawnAt(3254, 3232, 2), true, "but the player's square is drawn: no frame hold");
+    assert.ok(f.manager.visibleMaps.some(m => id(m.mapX, m.mapY) === id(50, 50)), "and it is what the frame draws");
+    f.add(51, 50);
+    at(3, 3254, 3232);
+    assert.equal(f.manager.isViewSquareReady(3), true);
+    assert.ok(f.manager.visibleMaps.some(m => id(m.mapX, m.mapY) === id(51, 50)), "the neighbour joins when built");
+
+    // A teleport to an unbuilt square: nothing of it can be drawn, so the last frame is held.
+    at(4, 2976, 3360, 2880, 3304);
+    assert.equal(f.manager.isSquareDrawnAt(2976, 3360, 4), false, "the destination is not drawn yet");
+    f.add(46, 52);
+    at(5, 2976, 3360, 2880, 3304);
+    assert.equal(f.manager.isSquareDrawnAt(2976, 3360, 5), true, "drawn once its near group is built");
+
+    // A teleport inside the drawn square, next to an unbuilt neighbour (5 tiles from the west
+    // edge): the own square is drawn, but the jump is held until the neighbour is built.
+    assert.equal(f.manager.isSquareDrawnAt(2949, 3360, 5), false,
+        "WebGL asks before the frame's update: the jump already counts, so that frame is not drawn and kept");
+    assert.equal(f.manager.isSquareDrawnAt(2978, 3361, 5), true, "a step is not a jump");
+    at(6, 2949, 3360, 2880, 3304);
+    assert.equal(f.manager.isSquareDrawnAt(2949, 3360, 6), false, "a jump waits for its near group");
+    f.add(45, 52);
+    at(7, 2949, 3360, 2880, 3304);
+    assert.equal(f.manager.isSquareDrawnAt(2949, 3360, 7), true);
+    // A short teleport whose near group is already built is not held at all.
+    at(8, 2976, 3360, 2880, 3304);
+    assert.equal(f.manager.isSquareDrawnAt(2976, 3360, 8), true, "nothing to wait for");
 });

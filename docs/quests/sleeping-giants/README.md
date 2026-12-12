@@ -15,6 +15,14 @@ travel: walk_to
 
 The first run of 2026-11-30 played the whole quest on a fresh account from the strike to the completion scroll, then the post-quest talk, exit, relog and journal. A second account replayed it with the new dialogue export. Behaviour was compared with RSProx captures 105403, 105410, 105407, 106220, 106222 (local recordings, revisions 241-242) and 96.
 
+## Missing tutorial commission recovery
+
+For [#7582](https://github.com/RSPSApp/tsps/issues/7582), the crate can be searched after the repairs briefing but before the separate commission conversation. Taking its contents and filling the crucible advances the quest past that conversation, leaving the commission words unset. Selecting free moulds then ends with "You need a commission before you can set up the mould." The normal route, which hears Kovac's commission first, already works.
+
+Kovac's existing Flat/Broad reminder lines now recover that missing commission during the unfinished sword's mould setup. The recovery uses the existing commission event, keeps the metal, mould choices and tutorial progress, and grants neither Foundry Reputation nor paid mould unlocks. Later sword stages and completed quests are excluded.
+
+The original failure and the ordinary successful route were checked through actual NPC dialogue, the map's crate and crucible, and interface 718 on cache revision 242. Those checks started from a supplied tools-repaired checkpoint with supplied levels and placement; they do not verify the whole quest or the reporter's unavailable image/video. The focused regression plays the canonical dialogue and registered crate/crucible/widget handlers; its guard controls include cancellation, repeated instructions, paid moulds and later quest stages.
+
 ## Findings
 
 - **fixed** (2026-11-30, capture pass) Start refusal, surface Kovac (multi 11494, walks, waits until followed), start message, intro and cave fades, cutscene and workshop locs, hidden interface, cutscene replay after a relog.

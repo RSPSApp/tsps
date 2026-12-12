@@ -119,33 +119,39 @@ export class DamageFormulas {
     }
 
     private static meleeStrengthPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "strength");
+        if (ruinous !== 100) return ruinous;
+        let percent = 100;
         if (PrayerHandler.isActivated(player, PrayerHandler.BURST_OF_STRENGTH)) {
-            return 105;
+            percent = 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.SUPERHUMAN_STRENGTH)) {
-            return 110;
+            percent = 110;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.ULTIMATE_STRENGTH)) {
-            return 115;
+            percent = 115;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.CHIVALRY)) {
-            return 118;
+            percent = 118;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.PIETY)) {
-            return 123;
+            percent = 123;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.ZEAL)) {
-            return 128; // Wiki: Zeal
+            percent = 128; // Wiki: Zeal
         }
-        return 100;
+        return percent;
     }
 
     private static rangedStrengthPrayerPercent(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "rangedStrength");
+        if (ruinous !== 100) return ruinous;
+        let percent = 100;
         if (PrayerHandler.isActivated(player, PrayerHandler.SHARP_EYE)) {
-            return 105;
+            percent = 105;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.HAWK_EYE)) {
-            return 110;
+            percent = 110;
         } else if (PrayerHandler.isActivated(player, PrayerHandler.EAGLE_EYE)) {
-            return PrayerHandler.deadeyeActive(player) ? 118 : 115; // Wiki: Deadeye
+            percent = PrayerHandler.deadeyeActive(player) ? 118 : 115; // Wiki: Deadeye
         } else if (PrayerHandler.isActivated(player, PrayerHandler.RIGOUR)) {
-            return 123;
+            percent = 123;
         }
-        return 100;
+        return percent;
     }
 
     private static effectiveStrengthLevel(player: Player, visibleLevelMultiplier?: number): number {
@@ -173,7 +179,10 @@ export class DamageFormulas {
         let maxHit: number;
         if (entity.isPlayer()) {
             let player = entity.getAsPlayer();
-            const traits = CombatSpecial.activeTraitsFor(entity);
+            const special = getPlayerCombatSpecial(player);
+            const previewTraits = includeSpecial === true && special?.getCombatMethod().type() === CombatType.MELEE
+                ? special.getTraitsFor(player) : null;
+            const traits = includeSpecial === false ? null : previewTraits ?? CombatSpecial.activeTraitsFor(entity);
             const strengthBonus = applyMeleeStrengthBonusModifiers(player, player.getBonusManager().getOtherBonus()[BonusManager.STRENGTH]);
             maxHit = DamageFormulas.scaleRatio(
                 DamageFormulas.effectiveStrengthLevel(player, traits?.strengthLevelMultiplier) * (strengthBonus + 64) + 320,
@@ -181,7 +190,6 @@ export class DamageFormulas {
                 640
             );
 
-            const special = getPlayerCombatSpecial(player);
             const specialApplies =
                 traits != null ||
                 ((includeSpecial ?? player.isSpecialActivated()) &&
@@ -409,16 +417,17 @@ export class DamageFormulas {
     }
 
     private static magicDamagePrayerPermille(player: Player): number {
+        const ruinous = PrayerHandler.ruinousBoost(player, "magicDamage");
+        if (ruinous !== 0) return ruinous;
+        let permille = 0;
         if (PrayerHandler.isActivated(player, PrayerHandler.AUGURY)) {
-            return 40;
+            permille = 40;
+        } else if (PrayerHandler.isActivated(player, PrayerHandler.MYSTIC_MIGHT)) {
+            permille = PrayerHandler.mysticVigourActive(player) ? 30 : 20; // Wiki: Mystic Vigour +3%
+        } else if (PrayerHandler.isActivated(player, PrayerHandler.MYSTIC_LORE)) {
+            permille = 10;
         }
-        if (PrayerHandler.isActivated(player, PrayerHandler.MYSTIC_MIGHT)) {
-            return PrayerHandler.mysticVigourActive(player) ? 30 : 20; // Wiki: Mystic Vigour +3%
-        }
-        if (PrayerHandler.isActivated(player, PrayerHandler.MYSTIC_LORE)) {
-            return 10;
-        }
-        return 0;
+        return permille;
     }
 
 }

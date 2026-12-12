@@ -647,6 +647,10 @@ function hansFixture(t) {
   f.current = () => f.player.getDialogueManager().getCurrent();
   f.text = () => f.current()?.getText()?.replace(/\s+/g, ' ');
   f.done = () => f.player.getAttribute('achievement-diaries:tasks')?.lumbridge ?? [];
+  // `hans:age-told`: a league's "Talk to Hans and have him tell you how old you are" listens for it.
+  f.told = 0;
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, 'emitCustomEvent', (name, event) => { if (name === 'hans:age-told' && event.player === f.player) f.told++; return emit(name, event); });
   return f;
 }
 async function hansOp(f, action) {
@@ -905,6 +909,7 @@ test('Hans native Age reads actual online time and account age, credits only the
   await nextLine(f);
   assert.equal(f.text(), "You've spent 1 days, 2 hours, 8 minutes in the world since you arrived 30 days ago.");
   assert.deepEqual(f.done(), [AGE_TASK]);
+  assert.equal(f.told, 1, 'the Age option reaching the age line tells it once');
   await nextLine(f);
   await hansOp(f, 'Age');
   await nextLine(f);
@@ -928,6 +933,7 @@ test('Hans normal Talk-to native choice uses the same filled source line and doe
   await choose(f, 1);
   assert.equal(f.text(), "I'm looking for whoever is in charge of this place.");
   assert.deepEqual(f.done(), []);
+  assert.equal(f.told, 0, 'the greeting and an unrelated answer tell no age');
   f.player.closeInterruptibleInterfaces();
 
   await hansOp(f, 'Talk-to');
@@ -937,9 +943,11 @@ test('Hans normal Talk-to native choice uses the same filled source line and doe
   await nextLine(f);
   assert.equal(f.text(), AGE_INTRO);
   assert.deepEqual(f.done(), []);
+  assert.equal(f.told, 0, 'the question and the introduction are not the age');
   await nextLine(f);
   assert.equal(f.text(), "You've spent 0 days, 0 hours, 0 minutes in the world since you arrived 2 days ago.");
   assert.deepEqual(f.done(), [AGE_TASK]);
+  assert.equal(f.told, 1, 'Talk-to telling the age tells it once');
 });
 
 test('Hans can tell an age outside Lumbridge or in an instance without awarding the location-specific task', async t => {
@@ -957,6 +965,7 @@ test('Hans can tell an age outside Lumbridge or in an instance without awarding 
     await nextLine(f);
     assert.match(f.text() ?? '', /^You've spent 0 days, 0 hours, 0 minutes /);
     assert.deepEqual(f.done(), []);
+    assert.equal(f.told, 1, 'the league task does not depend on the Lumbridge diary region');
   }
 });
 
@@ -4609,10 +4618,15 @@ test('Tourist Trap driver: exactly 100 coins reaches the bribe acceptance branch
 // Temple of Ikov issue4834 original10: retained Wiki transcript distinguishes
 // the introduction from "again"; guide permits the first-talk 20-root shortcut.
 // Supplied stage/resources/local registered NPC, not a natural quest/account run.
-const WINELDA_MET = 'temple-of-ikov:met-winelda';
+// Live stages (the user's rev 243 capture TempleOfIkov): 40 once the Fire Warrior is dead (tick 1444), 50 as
+// Winelda's introduction ends (tick 1493), 60 when she takes the roots (tick 1896; rsprox 1002171 goes 40 -> 60
+// when the roots come at the first talk).
+const IKOV_STAGE = 'quest.temple_of_ikov.stage';
+const wineldaMet = player => (player.getAttribute(IKOV_STAGE) ?? 0) >= 50 ? 1 : 0;
 const WINELDA_INTRO = "Hehe! We see you're in a pickle!";
 const WINELDA_AGAIN = 'Have you got roots for poor Winelda?';
-function wineldaFixture(t, { stage = 10, roots = 0 } = {}) {
+function wineldaFixture(t, { stage = 40, roots = 0, npc: spec } = {}) {
+  const who = spec ?? { id: core.NpcIdentifiers.WINELDA, at: [2655, 9876], stand: [2654, 9876], name: 'Winelda', ownerOnly: true };
   const f = fixture(t), { player } = f;
   let npcIndex;
   t.after(() => {
@@ -4646,16 +4660,16 @@ function wineldaFixture(t, { stage = 10, roots = 0 } = {}) {
   assert.ok(player.getIndex() > 0 && player.getIndex() < core.World.MAX_PLAYERS);
   player.getSession().setPlayer(player);
   if (core.RegionManager.regions.size === 0) core.RegionManager.init();
-  core.RegionManager.loadMapFiles(2655, 9876);
-  player.setLocation(new core.Location(2654, 9876, 0)); player.setNeedsPlacement(false);
-  assert.equal(core.RegionManager.canMovestart(player.getLocation(), new core.Location(2655, 9876, 0),
+  core.RegionManager.loadMapFiles(who.at[0], who.at[1]);
+  player.setLocation(new core.Location(who.stand[0], who.stand[1], 0)); player.setNeedsPlacement(false);
+  assert.equal(core.RegionManager.canMovestart(player.getLocation(), new core.Location(who.at[0], who.at[1], 0),
     1, 1, null), true, 'supplied adjacent stand really reaches the NPC tile');
-  f.npc = PM.spawnNpc({ id: core.NpcIdentifiers.WINELDA, x: 2655, y: 9876, z: 0,
-    wanderRadius: 0, owner: player, ownerOnly: true }, 'WineldaMeetingFixture');
+  f.npc = PM.spawnNpc({ id: who.id, x: who.at[0], y: who.at[1], z: 0,
+    wanderRadius: 0, ...(who.ownerOnly ? { owner: player, ownerOnly: true } : {}) }, 'WineldaMeetingFixture');
   npcIndex = f.npc?.getIndex();
   assert.ok(f.npc?.isRegistered()); assert.equal(core.World.getNpcs().get(f.npc.getIndex()), f.npc);
   f.npc.setNeedsPlacement(false); player.getLocalNpcs().push(f.npc);
-  assert.equal(f.npc.getCurrentDefinition(player).getName(), 'Winelda');
+  assert.equal(f.npc.getCurrentDefinition(player)?.getName(), who.name);
   player.getInventory().add(new core.Item(core.ItemIdentifiers.COINS, 123));
   if (roots) player.getInventory().add(new core.Item(core.ItemIdentifiers.LIMPWURT_ROOT, roots));
   assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.LIMPWURT_ROOT), roots);
@@ -4681,7 +4695,7 @@ function wineldaFixture(t, { stage = 10, roots = 0 } = {}) {
     f.connection.processTurnPackets();
     for (let turn = 0; turn < 4 && !player.getDialogueManager().getCurrent(); turn++) f.tick();
     assert.equal(f.operated.length, before + 1, 'one actual ordinary operation reaches the registered NPC producer');
-    assert.equal(f.operated.at(-1).npc, f.npc); assert.equal(f.operated.at(-1).npcId, core.NpcIdentifiers.WINELDA);
+    assert.equal(f.operated.at(-1).npc, f.npc); assert.equal(f.operated.at(-1).npcId, who.talkId ?? who.id);
     assert.equal(f.operated.at(-1).result, true);
     assert.ok(player.getDialogueManager().getCurrent(), 'ordinary NPC packet opens a real dialogue');
     return f.text();
@@ -4710,7 +4724,7 @@ test('Winelda keeps the first-talk twenty-root shortcut and debits only the actu
   });
   assert.equal(await f.talk(), "I've got you the limpwurt roots!");
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.LIMPWURT_ROOT), 20);
-  assert.equal(f.quest.getStage(f.player), 10, 'opening the conversation does not grant the teleport');
+  assert.equal(f.quest.getStage(f.player), 40, 'opening the conversation does not grant the teleport');
   await wineldaFinish(f);
   assert.deepEqual(casts, [[111, 92]], 'capture 106174: she casts on the last continue');
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.LIMPWURT_ROOT), 0);
@@ -4718,7 +4732,7 @@ test('Winelda keeps the first-talk twenty-root shortcut and debits only the actu
   for (let slot = 0; slot < expected[0].length; slot++)
     if (expected[0][slot]?.id === core.ItemIdentifiers.LIMPWURT_ROOT) expected[0][slot] = null;
   assert.deepEqual(wineldaItems(f.player), expected);
-  assert.equal(f.quest.getStage(f.player), 50); assert.equal(f.quest.isComplete(f.player), false);
+  assert.equal(f.quest.getStage(f.player), 60); assert.equal(f.quest.isComplete(f.player), false);
   assert.equal(f.player.getAttribute('quest.points') ?? 0, points);
   // rsprox capture 106174: she keeps them for the scene, 8 ticks after the last continue they land
   // across the lava, and the camera and controls come back 3 ticks later.
@@ -4734,52 +4748,51 @@ test('Winelda keeps the first-talk twenty-root shortcut and debits only the actu
     1, 1, null), true, 'the landing is walkable ground they can leave northwards, as recorded');
 });
 
-test('Winelda preserves an already-paid legacy stage without charging another twenty roots', async t => {
-  const f = wineldaFixture(t, { stage: 50 }), before = wineldaItems(f.player);
-  assert.equal(f.player.getAttribute(WINELDA_MET) ?? 0, 0, 'legacy paid save has no meeting marker');
+test('Winelda teleports a player who has paid again without charging another twenty roots', async t => {
+  const f = wineldaFixture(t, { stage: 60 }), before = wineldaItems(f.player);
   assert.equal(await f.talk(), 'Hi again. Could you do the honours again please?');
   await wineldaFinish(f);
-  assert.deepEqual(wineldaItems(f.player), before); assert.equal(f.quest.getStage(f.player), 50);
+  assert.deepEqual(wineldaItems(f.player), before); assert.equal(f.quest.getStage(f.player), 60);
   for (let tick = 0; tick < 11; tick++) core.TaskManager.process();
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2664, 9876]);
 });
 
 test('Winelda introduces herself on the first unpaid talk and remembers it through PlayerSave', async t => {
   const f = wineldaFixture(t), before = wineldaItems(f.player);
-  assert.equal(f.player.getAttribute(WINELDA_MET) ?? 0, 0);
+  assert.equal(wineldaMet(f.player), 0);
   PM.emitNpcDialogueVariant({ player: f.player, npc: f.npc, npcId: core.NpcIdentifiers.WINELDA,
     definition: f.npc.getCurrentDefinition(f.player), pages: [] });
-  assert.equal(f.player.getAttribute(WINELDA_MET) ?? 0, 0, 'a variant query alone is not a meeting');
+  assert.equal(wineldaMet(f.player), 0, 'a variant query alone is not a meeting');
   assert.equal(await f.talk(), WINELDA_INTRO, 'quest-start stage alone must not select the repeat root request');
-  assert.equal(f.player.getAttribute(WINELDA_MET) ?? 0, 0, 'opening is not a completed introduction');
+  assert.equal(wineldaMet(f.player), 0, 'opening is not a completed introduction');
   assert.equal(PM.emitNpcInteraction({ player: f.player, npc: f.npc,
     npcId: core.NpcIdentifiers.WINELDA, definition: f.npc.getCurrentDefinition(f.player),
     clickType: f.npc.getCurrentDefinition(f.player).getActions().indexOf('Talk-to') + 1, handled: false }), true);
   assert.equal(f.text(), WINELDA_INTRO, 'an immediate second producer call cannot replace the introduction with again');
   assert.equal(await f.talk(), WINELDA_INTRO, 'a repeated ordinary NPC packet still opens the introduction');
-  assert.equal(f.player.getAttribute(WINELDA_MET) ?? 0, 0);
+  assert.equal(wineldaMet(f.player), 0);
   await nextLine(f); await nextLine(f);
   const options = MultiChatboxPrompt.getPending(f.player)?.options;
   assert.ok(options?.includes('Yes I do!'));
   await choose(f, options.indexOf('Yes I do!') + 1);
   assert.equal(f.text(), 'Yes I do!', 'the selected branch is still on its first preterminal line');
-  assert.equal(f.player.getAttribute(WINELDA_MET) ?? 0, 0, 'compiling the accepting branch cannot mark its unreached final line');
+  assert.equal(wineldaMet(f.player), 0, 'compiling the accepting branch cannot mark its unreached final line');
   const introduced = await wineldaFinish(f);
   assert.ok(introduced.includes('Get Winelda 20 limpwurt roots for my pot.'), 'ordinary introduction reaches the first root request');
   assert.ok(introduced.includes('Then we shows them some magic!'));
-  assert.equal(f.player.getAttribute(WINELDA_MET), 1, 'the actual final introduction line records the meeting');
-  assert.deepEqual(wineldaItems(f.player), before); assert.equal(f.quest.getStage(f.player), 10);
+  assert.equal(wineldaMet(f.player), 1, 'the actual final introduction line records the meeting');
+  assert.deepEqual(wineldaItems(f.player), before); assert.equal(f.quest.getStage(f.player), 50);
   const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
   const { JsonPlayerPersistence } = require('../plugins/persistence/JsonPlayerPersistence.plugin');
   const codec = new JsonPlayerPersistence(), saved = PlayerSave.fromPlayer(f.player);
   const restoredSave = codec.hydratePlayerSave(JSON.parse(
     JSON.stringify(saved, codec.replacer.bind(codec)), codec.reviver.bind(codec)));
-  assert.equal(restoredSave.attributes[WINELDA_MET], 1);
+  assert.equal(restoredSave.attributes[IKOV_STAGE], 50);
   const restored = wineldaFixture(t); restoredSave.applyToPlayer(restored.player);
   restored.player.setAttribute('bot-skip-persistence', true);
   assert.equal(await restored.talk(), WINELDA_AGAIN);
   await wineldaFinish(restored);
-  assert.deepEqual(wineldaItems(restored.player), before); assert.equal(restored.quest.getStage(restored.player), 10);
+  assert.deepEqual(wineldaItems(restored.player), before); assert.equal(restored.quest.getStage(restored.player), 50);
   const other = wineldaFixture(t);
   assert.equal(await other.talk(), WINELDA_INTRO, 'another actor has not inherited the first meeting');
   await nextLine(other); await nextLine(other);
@@ -4787,28 +4800,67 @@ test('Winelda introduces herself on the first unpaid talk and remembers it throu
   assert.ok(declined?.includes('Nah, not bothered!'));
   await choose(other, declined.indexOf('Nah, not bothered!') + 1);
   assert.equal(other.text(), 'Nah, not bothered!', 'the decline branch is still on its first preterminal line');
-  assert.equal(other.player.getAttribute(WINELDA_MET) ?? 0, 0, 'compiling the decline branch cannot mark its unreached final line');
+  assert.equal(wineldaMet(other.player), 0, 'compiling the decline branch cannot mark its unreached final line');
   const farewell = await wineldaFinish(other);
   assert.ok(farewell.includes("Hehe! Ye'll come back! They always come back!"));
-  assert.equal(other.player.getAttribute(WINELDA_MET), 1, 'the completed decline branch also records its own meeting');
+  assert.equal(wineldaMet(other.player), 1, 'the completed decline branch also records its own meeting');
 });
 
 test('Winelda introduces an unpaid partial-root visitor before the later shortage dialogue', async t => {
   const f = wineldaFixture(t, { roots: 19 }), before = wineldaItems(f.player);
   assert.equal(await f.talk(), WINELDA_INTRO);
   f.player.closeInterruptibleInterfaces();
-  assert.equal(f.player.getAttribute(WINELDA_MET) ?? 0, 0, 'cancellation before the final line leaves the introduction available');
+  assert.equal(wineldaMet(f.player), 0, 'cancellation before the final line leaves the introduction available');
   assert.equal(await f.talk(), WINELDA_INTRO);
   await nextLine(f); await nextLine(f);
   const options = MultiChatboxPrompt.getPending(f.player)?.options;
   assert.ok(options?.includes('Yes I do!'));
   await choose(f, options.indexOf('Yes I do!') + 1);
   await wineldaFinish(f);
-  assert.equal(f.player.getAttribute(WINELDA_MET), 1);
+  assert.equal(wineldaMet(f.player), 1);
   assert.equal(await f.talk(), WINELDA_AGAIN);
   await wineldaFinish(f);
   assert.deepEqual(wineldaItems(f.player), before);
-  assert.equal(f.quest.getStage(f.player), 10, 'a shortage cannot charge or advance the quest');
+  assert.equal(f.quest.getStage(f.player), 50, 'a shortage cannot charge or advance the quest');
+});
+
+// The user's rev 243 capture TempleOfIkov ticks 212-276: the inn Lucien is ikov_lucien1 (13645) showing as 13609
+// at ikov_lucien_vis 0; his lines carry his base head 13645; Yes starts the quest (varp 26 = 10), gives the
+// Pendant of Lucien and sends the quest-start message; from 20 he has gone home.
+test('Ikov the inn Lucien starts the quest with his own chathead and hands over his pendant', async t => {
+  const f = wineldaFixture(t, { stage: 0, npc: { id: 13645, talkId: 13609, at: [2574, 3322], stand: [2574, 3321], name: 'Lucien' } });
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false, profile: core.GameConstants.WORLD_PROFILE });
+  assert.equal(f.player.getPacketSender().getVarbit(10753), 0);
+  const heads = [], said = [], sender = f.player.getPacketSender(), head = sender.sendNpcHeadOnInterface, send = f.player.sendMessage.bind(f.player);
+  t.mock.method(sender, 'sendNpcHeadOnInterface', function(...args) { heads.push(args[0]); return Reflect.apply(head, this, args); });
+  t.mock.method(f.player, 'sendMessage', text => { said.push(String(text)); return send(text); });
+  assert.equal(await f.talk(), 'I seek a hero to go on an important mission!');
+  assert.deepEqual([...new Set(heads)], [13645], 'his base id, as live sends it');
+  for (let turn = 0; turn < 8 && !MultiChatboxPrompt.getPending(f.player); turn++) await nextLine(f);
+  const first = MultiChatboxPrompt.getPending(f.player)?.options;
+  assert.deepEqual(first, ["Why can't you get it yourself?", "What's the reward?!", 'Oh no! Sounds far too dangerous!']);
+  await choose(f, 1);
+  const seen = [];
+  for (let turn = 0; turn < 8 && !MultiChatboxPrompt.getPending(f.player); turn++) { seen.push(f.text()); await nextLine(f); }
+  // Wiki transcript: a player below 42 Thieving or 40 Ranged is warned, and can still start.
+  assert.ok(seen.some(text => /^Before starting this quest, be aware/.test(text ?? '')), JSON.stringify(seen));
+  assert.deepEqual(MultiChatboxPrompt.getPending(f.player)?.options, ['Yes.', 'No.']);
+  await choose(f, 1);
+  assert.equal(f.quest.getStage(f.player), 0, 'choosing Yes is not yet the start');
+  for (let turn = 0; turn < 8 && !/^I shall give you a pendant/.test(f.text() ?? ''); turn++) await nextLine(f);
+  assert.equal(f.quest.getStage(f.player), 0, 'nor the line before the pendant');
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.PENDANT_OF_LUCIEN), 0);
+  await nextLine(f);
+  assert.match(f.text(), /^Here is my pendant\./);
+  assert.equal(f.quest.getStage(f.player), 10, 'started as his pendant line opens (tick 276)');
+  await wineldaFinish(f);
+  assert.equal(f.quest.getStage(f.player), 10);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.PENDANT_OF_LUCIEN), 1);
+  assert.ok(said.some(text => /started a new quest/.test(text) && /Temple of Ikov/.test(text)));
+  assert.equal(f.player.getPacketSender().getVarbit(10753), 0, 'still at the inn at 10');
+  f.quest.setStage(f.player, 20);
+  assert.equal(f.player.getPacketSender().getVarbit(10753), 1);
+  assert.equal(f.npc.getCurrentDefinition(f.player), undefined, 'gone from the inn once the trap is found');
 });
 
 // Temple of Ikov #4834 original12: actual Guardian Talk-to and imported choices.
@@ -4883,7 +4935,7 @@ function ikovGuardianFixture(t, { side = 0, worn = false, shared = false, world 
   player.setIndex(player.getIndex() % 2000); player.getSession().setPlayer(player);
   const matches = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
     .filter(quest => quest.key === 'temple_of_ikov');
-  assert.equal(matches.length, 1); f.quest = matches[0]; f.quest.setStage(player, 50);
+  assert.equal(matches.length, 1); f.quest = matches[0]; f.quest.setStage(player, 60);
   player.setAttribute('quest.temple_of_ikov.side', side);
   if (world) {
     player.setUsername(`ikovguardian${nextIndex}`);
@@ -4951,11 +5003,15 @@ async function ikovGuardianChoose(f, label) {
   assert.fail(`bounded native continuation did not reach ${label}`);
 }
 async function ikovGuardianFinish(f) {
+  const seen = [];
   for (let n = 0; n < 32 && f.player.getDialogueManager().getCurrent(); n++) {
     assert.equal(MultiChatboxPrompt.getPending(f.player), null, 'no invented choice while finishing the selected branch');
+    const current = f.player.getDialogueManager().getCurrent();
+    seen.push({ text: f.text(), kind: current?.constructor?.name });
     await nextLine(f); f.tick();
   }
   assert.equal(f.player.getDialogueManager().getCurrent(), undefined);
+  return seen;
 }
 const ikovGuardianItems = player => [player.getInventory(), player.getEquipment()].map(container =>
   container.getItems().map(item => item && item.getId() >= 0 ? { id: item.getId(), amount: item.getAmount(), meta: structuredClone(item.getMeta()) } : null));
@@ -4966,26 +5022,43 @@ test('Ikov Guardian worn Lucien pendant selects the hostile transcript and start
   assert.equal(await f.talk(), 'Thou is a foul agent of Lucien! Such an agent must die!');
   await ikovGuardianFinish(f);
   assert.equal(f.npc.getCombat().getTarget() === f.player, true, 'actual attack action reaches the actual NPC combat producer');
-  assert.deepEqual(ikovGuardianItems(f.player), before); assert.equal(f.quest.getStage(f.player), 50);
+  assert.deepEqual(ikovGuardianItems(f.player), before); assert.equal(f.quest.getStage(f.player), 60);
   assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 0, 'hostility alone does not choose a permanent quest branch');
 });
 
 test('Ikov Guardian carried pendant leaves the ordinary help branch and physical Armadyl pendant available', async t => {
   const f = ikovGuardianFixture(t), points = f.player.getAttribute('quest.points') ?? 0;
+  const chat = [], packets = f.player.getPacketSender(), box = packets.sendChatboxInterface, str = packets.sendString;
+  t.mock.method(packets, 'sendChatboxInterface', function(...args) { chat.push(['box', args[0]]); return Reflect.apply(box, this, args); });
+  t.mock.method(packets, 'sendString', function(...args) { chat.push(['text', args[0]]); return Reflect.apply(str, this, args); });
   assert.match(await f.talk(), /^Thou hast ventured deep into the tunnels/);
   for (const choice of ['I seek the Staff of Armadyl.', 'Lucien will give me a grand reward for it!',
     "You're right, it's time for my yearly bath.", "Ok! I'll help!"]) await ikovGuardianChoose(f, choice);
   assert.equal(f.text(), "Ok! I'll help!", 'accepting choice is still before the actual handover line');
-  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 0);
+  // The user's rev 243 capture TempleOfIkov tick 2506: stage 70 and Lucien's attackable form on the option.
+  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 1);
+  assert.equal(f.quest.getStage(f.player), 70);
+  assert.equal(f.player.getPacketSender().getVarbit(10753), 2, 'ikov_lucien_vis 2');
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ARMADYL_PENDANT), 0,
-    'compiling the selected branch cannot grant its unreached pendant');
+    'the pendant comes with its objectbox, not with the option');
+  const shownItems = [], sendItem = f.player.getPacketSender().sendItemOnInterfaces;
+  t.mock.method(f.player.getPacketSender(), 'sendItemOnInterfaces', function(...args) {
+    shownItems.push(args); return Reflect.apply(sendItem, this, args);
+  });
   await ikovGuardianFinish(f);
+  // Tick 2496: "The guardian splashes holy water over you." is a mesbox (229).
+  const holy = chat.findIndex(row => row[0] === 'text' && String(row[1]).replace(/<br>/g, ' ') === 'The guardian splashes holy water over you.');
+  assert.ok(holy >= 0, 'holy water shown');
+  assert.equal(chat.slice(0, holy).reverse().find(row => row[0] === 'box')?.[1], 229, 'as a mesbox');
+  // Tick 2519: "The guardian has given you a pendant." as an objectbox showing the pendant.
+  assert.ok(shownItems.some(args => args[0] === ((193 << 16) | 1) && args[1] === core.ItemIdentifiers.ARMADYL_PENDANT),
+    'the objectbox shows the Armadyl pendant');
   assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 1);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ARMADYL_PENDANT), 1);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.PENDANT_OF_LUCIEN), 1);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS), 123);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.STAFF_OF_ARMADYL), 0);
-  assert.equal(f.npc.getCombat().getTarget(), null); assert.equal(f.quest.getStage(f.player), 50);
+  assert.equal(f.npc.getCombat().getTarget(), null); assert.equal(f.quest.getStage(f.player), 70);
   assert.equal(f.player.getAttribute('quest.points') ?? 0, points);
   assert.equal(await f.talk(), 'Have you killed Lucien?', 'saved help choice retains its existing branch');
 });
@@ -4996,10 +5069,10 @@ test('Ikov Guardian legacy Lucien-side hostile dialogue attacks instead of manuf
   assert.equal(f.npc.getCombat().getTarget() === f.player, true);
   assert.deepEqual(ikovGuardianItems(f.player), before);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.STAFF_OF_ARMADYL), 0);
-  assert.equal(f.quest.getStage(f.player), 50, 'dialogue action is not the world staff pickup producer');
+  assert.equal(f.quest.getStage(f.player), 60, 'dialogue action is not the world staff pickup producer');
 });
 
-test('Ikov Guardian cancelling before the pendant handover preserves the unchosen branch and all items', async t => {
+test('Ikov Guardian cancelled before the pendant: the choice stands and a guardian gives the pendant later', async t => {
   const f = ikovGuardianFixture(t), before = ikovGuardianItems(f.player);
   await f.talk();
   for (const choice of ['I seek the Staff of Armadyl.', 'Lucien will give me a grand reward for it!',
@@ -5007,12 +5080,22 @@ test('Ikov Guardian cancelling before the pendant handover preserves the unchose
   assert.equal(f.text(), "Ok! I'll help!");
   f.player.closeInterruptibleInterfaces(); f.tick();
   assert.deepEqual(ikovGuardianItems(f.player), before);
-  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 0);
-  assert.equal(f.quest.getStage(f.player), 50);
-  assert.match(await f.talk(), /^Thou hast ventured deep into the tunnels/);
+  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 1, 'live commits on the option (tick 2506)');
+  assert.equal(f.quest.getStage(f.player), 70);
+  // Wiki (Armadyl pendant): a guardian gives another to a player helping them.
+  const said = [], send = f.player.sendMessage.bind(f.player);
+  t.mock.method(f.player, 'sendMessage', text => { said.push(text); return send(text); });
+  assert.equal(await f.talk(), 'Have you killed Lucien?');
+  await ikovGuardianFinish(f);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ARMADYL_PENDANT), 1);
+  assert.deepEqual(said, ['The guardian has given you a pendant.']);
+  assert.equal(await f.talk(), 'Have you killed Lucien?');
+  await ikovGuardianFinish(f);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ARMADYL_PENDANT), 1, 'only one');
 });
 
-test('Ikov Guardian full inventory refuses the reached pendant handover without committing the branch', async t => {
+// Wiki transcript, on "The guardian has given you a pendant.": "Drops to floor on full inventory".
+test('Ikov Guardian full inventory drops the pendant on the floor and still shows its box', async t => {
   const f = ikovGuardianFixture(t);
   for (let slot = 0; slot < 28 && !f.player.getInventory().isFull(); slot++)
     f.player.getInventory().adds(core.ItemIdentifiers.BRONZE_DAGGER, 1);
@@ -5022,12 +5105,79 @@ test('Ikov Guardian full inventory refuses the reached pendant handover without 
   for (const choice of ['I seek the Staff of Armadyl.', 'Lucien will give me a grand reward for it!',
     "You're right, it's time for my yearly bath.", "Ok! I'll help!"]) await ikovGuardianChoose(f, choice);
   assert.equal(f.text(), "Ok! I'll help!");
-  await ikovGuardianFinish(f);
+  const dropped = [], register = core.ItemOnGroundManager.registerLocation;
+  t.mock.method(core.ItemOnGroundManager, 'registerLocation', function(player, item, at, ...rest) {
+    dropped.push([player === f.player, item.getId(), item.getAmount(), at.equals(f.player.getLocation())]);
+    const entry = Reflect.apply(register, this, [player, item, at, ...rest]);
+    if (entry) t.after(() => core.ItemOnGroundManager.deregister(entry));
+    return entry;
+  });
+  const seen = await ikovGuardianFinish(f), pendant = core.ItemIdentifiers.ARMADYL_PENDANT;
+  assert.ok(seen.some(row => row.text === 'The guardian has given you a pendant.'), JSON.stringify(seen));
   assert.deepEqual(ikovGuardianItems(f.player), before);
-  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 0);
-  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ARMADYL_PENDANT), 0);
-  assert.equal(f.quest.getStage(f.player), 50);
-  assert.match(await f.talk(), /^Thou hast ventured deep into the tunnels/, 'ordinary help route stays available for a retry');
+  assert.deepEqual(dropped, [[true, pendant, 1, true]], 'one pendant at the player\'s feet');
+  assert.equal(f.quest.getStage(f.player), 70);
+  assert.equal(await f.talk(), 'Have you killed Lucien?');
+  await ikovGuardianFinish(f);
+  assert.deepEqual(dropped.at(-1), [true, pendant, 1, true], 'the lost-pendant branch drops it too');
+});
+
+// Wiki (Armadyl pendant; Transcript:Guardian of Armadyl): after the quest a Guardian replaces a helper's lost pendant
+// and attacks a player who sided with Lucien.
+test('Ikov Guardian after the quest thanks a helper and replaces a lost Armadyl pendant once', async t => {
+  const f = ikovGuardianFixture(t, { side: 1 }), pendant = core.ItemIdentifiers.ARMADYL_PENDANT;
+  f.quest.setStage(f.player, 80);
+  assert.equal(await f.talk(), 'I have defeated Lucien!');
+  await ikovGuardianChoose(f, 'Can I have another pendant?');
+  const seen = (await ikovGuardianFinish(f)).map(row => row.text);
+  assert.ok(seen.includes('The guardian gives you another pendant.') && seen.includes('Cheers. Catch you later.'), JSON.stringify(seen));
+  assert.equal(f.player.getInventory().getAmount(pendant), 1);
+  for (const worn of [false, true]) {
+    if (worn) {
+      f.player.getInventory().deleteNumber(pendant, 1);
+      f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(pendant, 1));
+    }
+    await f.talk();
+    assert.ok((await ikovGuardianFinish(f)).some(row => row.text === 'Great. Thanks for the pendant.'));
+  }
+  assert.equal(f.player.getInventory().getAmount(pendant), 0, 'no second while one is worn');
+  f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(-1, 0));
+  f.player.getBank(0).add(new core.Item(pendant, 1), false);
+  await f.talk(); await ikovGuardianChoose(f, 'Can I have another pendant?');
+  assert.ok((await ikovGuardianFinish(f)).some(row => row.text === "I'm sure you've got one stored somewhere."));
+  assert.equal(f.player.getInventory().getAmount(pendant), 0);
+  assert.equal(f.npc.getCombat().getTarget(), null);
+});
+
+test('Ikov Guardian after the quest attacks a player who sided with Lucien', async t => {
+  const f = ikovGuardianFixture(t, { side: 2 });
+  f.quest.setStage(f.player, 80);
+  assert.equal(await f.talk(), 'Thou is a foul agent of Lucien! Such an agent must die!');
+  await ikovGuardianFinish(f);
+  assert.equal(f.npc.getCombat().getTarget() === f.player, true);
+});
+
+// Wiki transcript: warned "without the required skills or recommended combat level" (45).
+test('Ikov start warning names the skills, the combat level or both, and is absent when neither is low', async t => {
+  const start = 'Before starting this quest, be aware that ';
+  const skillText = 'one or more of your skill levels are lower than what is required to fully complete it.';
+  for (const [skills, combat, expected] of [
+    [1, 3, start + skillText + ' Your combat level is also lower than the recommended level of 45.'],
+    [1, 45, start + skillText],
+    [50, 44, start + 'your combat level is lower than the recommended level of 45.'],
+    [50, 45, undefined],
+  ]) {
+    const f = wineldaFixture(t, { stage: 0, npc: { id: 13645, talkId: 13609, at: [2574, 3322], stand: [2574, 3321], name: 'Lucien' } });
+    const manager = f.player.getSkillManager();
+    for (const skill of [core.Skill.THIEVING, core.Skill.RANGED]) manager.setMaxLevel(skill, skills);
+    t.mock.method(manager, 'getCombatLevel', () => combat);
+    await f.talk();
+    for (let turn = 0; turn < 8 && !MultiChatboxPrompt.getPending(f.player); turn++) await nextLine(f);
+    await choose(f, 1);
+    const seen = [];
+    for (let turn = 0; turn < 8 && !MultiChatboxPrompt.getPending(f.player); turn++) { seen.push(f.text()); await nextLine(f); }
+    assert.equal(seen.find(text => text?.startsWith(start)), expected);
+  }
 });
 
 async function ikovGuardianAcceptHelp(f) {
@@ -5035,7 +5185,7 @@ async function ikovGuardianAcceptHelp(f) {
   for (const choice of ['I seek the Staff of Armadyl.', 'Lucien will give me a grand reward for it!',
     "You're right, it's time for my yearly bath.", "Ok! I'll help!"]) await ikovGuardianChoose(f, choice);
   assert.equal(f.text(), "Ok! I'll help!", 'real selected branch is still before its handover');
-  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 0);
+  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 1);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ARMADYL_PENDANT), 0);
 }
 
@@ -5048,7 +5198,7 @@ test('Ikov Guardian removed before native handover cannot grant a pendant or tou
   assert.notEqual(core.World.getNpcs().get(f.npc.getIndex()), f.npc);
   await ikovGuardianFinish(f);
   assert.deepEqual(ikovGuardianItems(f.player), before);
-  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 0);
+  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 1);
   assert.equal(core.World.getNpcs().get(otherIndex), other.npc);
   assert.equal(other.npc.getLocation().equals(otherPose), true);
   assert.deepEqual(ikovGuardianItems(other.player), otherItems);
@@ -5060,8 +5210,8 @@ test('Ikov Guardian no longer beside the speaker cannot complete a deferred pend
   f.npc.setLocation(f.npc.getLocation().transform(0, 3)); // Supplied counterfactual context invalidation.
   await ikovGuardianFinish(f);
   assert.deepEqual(ikovGuardianItems(f.player), before);
-  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 0);
-  assert.equal(f.quest.getStage(f.player), 50);
+  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 1);
+  assert.equal(f.quest.getStage(f.player), 70);
 });
 
 test('Ikov Guardian stale Continue after a real bank replacement cannot grant or close the replacement', async t => {
@@ -5076,7 +5226,7 @@ test('Ikov Guardian stale Continue after a real bank replacement cannot grant or
   f.connection.processTurnPackets(); f.tick();
   assert.equal(f.player.getInterfaceId(), replacement);
   assert.deepEqual(ikovGuardianItems(f.player), before);
-  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 0);
+  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 1);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ARMADYL_PENDANT), 0);
 });
 
@@ -5218,7 +5368,7 @@ test('Ikov staff ordinary Take challenges a real Guardian before any physical st
   for (let turn = 0; turn < 16 && f.npc.getCombat().getTarget() !== f.player; turn++) f.tick();
   assert.equal(f.npc.getCombat().getTarget() === f.player, true, 'native actor must genuinely fight back; no stats seeded');
   assert.deepEqual(ikovGuardianItems(f.player), before);
-  assert.equal(f.quest.getStage(f.player), 50);
+  assert.equal(f.quest.getStage(f.player), 60);
   assert.equal(f.stock.getItem().getAmount(), 1); assert.equal(f.stock.isPendingRemoval(), false);
   assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 0);
 });
@@ -5230,11 +5380,12 @@ test('Ikov actual challenged Guardian native death permits a later real staff Ta
   assert.equal(f.npc.getCombat().getTarget() === f.player, true);
   await ikovKillChallengedGuardian(t, f);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.STAFF_OF_ARMADYL), 0);
-  assert.equal(f.quest.getStage(f.player), 50, 'real death alone cannot manufacture staff or stage70');
+  assert.equal(f.quest.getStage(f.player), 60, 'real death alone does not move the quest');
   const beforeTake = ikovGuardianItems(f.player), points = f.player.getAttribute('quest.points') ?? 0;
   await f.take();
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.STAFF_OF_ARMADYL), 1);
-  assert.equal(f.quest.getStage(f.player), 70); assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 2);
+  // Quest Helper keeps the Lucien side at 60 with the staff (no live recording of this branch).
+  assert.equal(f.quest.getStage(f.player), 60); assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 2);
   const expected = structuredClone(beforeTake), slot = expected[0].findIndex(item => item === null);
   assert.ok(slot >= 0);
   const actualStaff = ikovGuardianItems(f.player)[0][slot];
@@ -5283,7 +5434,7 @@ test('Ikov staff native Telekinetic Grab is refused before runes, stock or quest
   assert.equal(permissions[0].item, f.stock); assert.equal(permissions[0].allow, false);
   assert.deepEqual(ikovGuardianItems(f.player), before);
   assert.equal(f.stock.getItem().getAmount(), 1); assert.equal(f.stock.isPendingRemoval(), false);
-  assert.equal(f.quest.getStage(f.player), 50); assert.equal(f.npc.getCombat().getTarget(), null);
+  assert.equal(f.quest.getStage(f.player), 60); assert.equal(f.npc.getCombat().getTarget(), null);
 });
 
 test('Ikov full bag before challenge and a legacy stage70 without staff cannot bypass actual Guardian permission', async t => {
@@ -5316,12 +5467,12 @@ test('Ikov full bag after real Guardian death retains permission for an ordinary
   assert.equal(f.player.getInventory().isFull(), true);
   const before = ikovGuardianItems(f.player);
   await f.take();
-  assert.deepEqual(ikovGuardianItems(f.player), before); assert.equal(f.quest.getStage(f.player), 50);
+  assert.deepEqual(ikovGuardianItems(f.player), before); assert.equal(f.quest.getStage(f.player), 60);
   assert.equal(f.stock.isPendingRemoval(), false);
   f.player.getInventory().deleteNumber(core.ItemIdentifiers.BRONZE_DAGGER, 1);
   await f.take();
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.STAFF_OF_ARMADYL), 1);
-  assert.equal(f.quest.getStage(f.player), 70);
+  assert.equal(f.quest.getStage(f.player), 60);
 });
 
 test('Ikov another actor cannot inherit Guardian death permission or have their fight retargeted by the owner pickup', async t => {
@@ -5347,7 +5498,7 @@ test('Ikov another actor cannot inherit Guardian death permission or have their 
   assert.deepEqual(observed, [f.stock], 'the second actor actually reaches that same stack');
   for (let turn = 0; turn < 16 && other.npc.getCombat().getTarget() !== other.player; turn++) f.tick();
   assert.equal(other.npc.getCombat().getTarget() === other.player, true);
-  assert.deepEqual(ikovGuardianItems(other.player), before); assert.equal(other.quest.getStage(other.player), 50);
+  assert.deepEqual(ikovGuardianItems(other.player), before); assert.equal(other.quest.getStage(other.player), 60);
   assert.equal(f.stock.isPendingRemoval(), false);
   await f.take();
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.STAFF_OF_ARMADYL), 1);
@@ -5366,7 +5517,7 @@ test('Ikov real teleport serial invalidates an earned Guardian permission instea
   assert.notEqual(f.player.getTeleportSerial(), serial);
   for (let turn = 0; turn < 4; turn++) f.tick();
   await f.take();
-  assert.deepEqual(ikovGuardianItems(f.player), before); assert.equal(f.quest.getStage(f.player), 50);
+  assert.deepEqual(ikovGuardianItems(f.player), before); assert.equal(f.quest.getStage(f.player), 60);
   assert.equal(f.stock.isPendingRemoval(), false, 'stale permission cannot redeem a new stock transfer');
 });
 
@@ -5390,7 +5541,7 @@ test('Ikov shared Guardian fighting another World actor refuses an ordinary staf
   assert.deepEqual(ikovGuardianItems(other.player), otherBefore);
   assert.equal(f.quest.getStage(f.player), stage);
   assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), side);
-  assert.equal(other.quest.getStage(other.player), 50);
+  assert.equal(other.quest.getStage(other.player), 60);
   assert.equal(f.stock.getItem().getAmount(), 1);
   assert.equal(f.stock.isPendingRemoval(), false);
   assert.ok(core.World.getItems().includes(f.stock));
@@ -5407,7 +5558,7 @@ test('Ikov production member staff loader restores one shared stock at its actua
   await ikovKillChallengedGuardian(t, f); // Controlled actual native queued death, not a naturally won fight.
   await f.take();
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.STAFF_OF_ARMADYL), 1);
-  assert.equal(f.quest.getStage(f.player), 70);
+  assert.equal(f.quest.getStage(f.player), 60);
   assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), 2);
   for (let turn = 0; turn < 4 && f.stockRespawns.length === 0; turn++) f.tick();
   assert.equal(f.stockRespawns.length, 1, 'ordinary ground processing scheduled exactly the original stock task');
@@ -5432,7 +5583,7 @@ test('Ikov production member staff loader restores one shared stock at its actua
   assert.equal(restored[0].getOwner() == null, true); assert.equal(restored[0].getPrivateArea(), null);
   assert.equal(restored[0].getState(), core.GroundItemState.SEEN_BY_EVERYONE);
   await f.take(restored[0]); // A fresh real stack operation still cannot duplicate this actor's staff.
-  assert.deepEqual(ikovGuardianItems(f.player), items); assert.equal(f.quest.getStage(f.player), 70);
+  assert.deepEqual(ikovGuardianItems(f.player), items); assert.equal(f.quest.getStage(f.player), 60);
   assert.equal(f.player.getAttribute('quest.points') ?? 0, points);
   assert.equal(activeStock().length, 1); assert.equal(restored[0].isPendingRemoval(), false);
 });
@@ -5445,67 +5596,28 @@ async function ikovAcquireStaffForEnding(t) {
   await ikovKillChallengedGuardian(t, f);
   await f.take();
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.STAFF_OF_ARMADYL), 1);
-  assert.equal(f.quest.getStage(f.player), 70);
+  assert.equal(f.quest.getStage(f.player), 60);
   return f;
 }
 
+// Lucien is the world NPC ikov_lucien2 (13644) at his house; each player sees the form ikov_lucien_vis gives
+// (the user's rev 243 capture TempleOfIkov ticks 3141-3173). Supplied house checkpoint, not natural travel.
 async function ikovApproachProducedLucien(t, f) {
-  const ownedHouse = npc => npc.getId() === core.NpcIdentifiers.LUCIEN_4
-    && npc.getOwner() === f.player && npc.isOwnerOnly();
-  assert.equal(f.player.isRegistered(), true);
-  assert.equal(core.World.getPlayers().get(f.player.getIndex()), f.player);
-  assert.equal([...core.World.getNpcs()].filter(ownedHouse).length, 0,
-    'World registration alone is not the plugin login lifecycle');
-  const items = ikovGuardianItems(f.player), stage = f.quest.getStage(f.player);
-  const side = f.player.getAttribute('quest.temple_of_ikov.side');
-  const points = f.player.getAttribute('quest.points') ?? 0;
-  const xp = f.player.getSkillManager().getSkills().getExperiences().slice();
-  // Supplied post-login lifecycle checkpoint, through the existing public hook.
-  // World MobileList.add only calls Player.onLogin; NetworkBuilder.enterWorld
-  // separately emits this hook. This is NOT network authentication/save proof.
-  // The already-registered exact World player's early cleanup calls onLogout,
-  // which retires the quest's private actors even if this hook/setup fails.
-  const beforeNpcs = new Set(core.World.getNpcs()), produced = [];
-  // The fixture's earlier exact World-player removal runs first and dispatches
-  // Player.onLogout -> the matching quest cleanup. Verify its owned results,
-  // including spawns made before a later login/setup hook fails.
-  t.after(() => {
-    const errors = [], clean = fn => { try { fn(); } catch (error) { errors.push(error); } };
-    for (const { npc, index } of produced) {
-      clean(() => assert.equal(npc.isRegistered(), false, 'matching logout retired the exact login-produced NPC'));
-      clean(() => assert.notEqual(core.World.getNpcs().get(index), npc));
-      clean(() => assert.equal(core.World.getAddNPCQueue().includes(npc), false));
-    }
-    if (errors.length) throw new AggregateError(errors, 'login-produced Lucien lifecycle cleanup failed');
-  });
-  try {
-    PM.emitPlayerLogin({ player:f.player, username:f.player.getUsername(), isNewAccount:false,
-      profile:core.GameConstants.WORLD_PROFILE });
-  } finally {
-    for (const npc of core.World.getNpcs())
-      if (!beforeNpcs.has(npc) && npc.getOwner() === f.player && npc.isOwnerOnly()
-        && [core.NpcIdentifiers.LUCIEN_4,core.NpcIdentifiers.LUCIEN_5].includes(npc.getId()))
-        produced.push({ npc, index:npc.getIndex() });
-  }
-  assert.deepEqual(ikovGuardianItems(f.player), items);
-  assert.equal(f.quest.getStage(f.player), stage);
-  assert.equal(f.player.getAttribute('quest.temple_of_ikov.side'), side);
-  assert.equal(f.player.getAttribute('quest.points') ?? 0, points);
-  assert.deepEqual(f.player.getSkillManager().getSkills().getExperiences(), xp);
-  const houses = [...core.World.getNpcs()].filter(ownedHouse);
-  assert.equal(houses.length, 1, 'supplied login hook produced exactly this actor\'s working house Lucien');
-  const house = houses[0], at = house.getLocation();
-  assert.ok(house.isRegistered()); assert.equal(core.World.getNpcs().get(house.getIndex()), house);
-  assert.ok(house.getHitpoints() > 0, 'actual working NPC, no seeded NPC statistics');
+  f.player.setAttribute('temple-of-ikov:stage-layout', 2);
+  PM.emitPlayerLogin({ player:f.player, username:f.player.getUsername(), isNewAccount:false,
+    profile:core.GameConstants.WORLD_PROFILE });
+  const house = PM.spawnNpc({ id:13644, x:3122, y:3484, z:0 });
+  assert.ok(house); t.after(() => { if (house.isRegistered()) PM.removeNpc(house); });
+  for (let n = 0; n < 2; n++) f.tick();
+  house.getMovementQueue?.().reset?.();
+  const at = house.getLocation();
   core.RegionManager.loadMapFiles(at.getX(), at.getY());
-  const approaches = [[0,-1],[1,0],[0,1],[-1,0]].map(([x,y]) => at.transform(x,y));
-  const approach = approaches.find(location => core.RegionManager.canMovestart(location, at, 1, 1, null));
+  const approach = [[0,-1],[1,0],[0,1],[-1,0]].map(([x,y]) => at.transform(x,y))
+    .find(location => core.RegionManager.canMovestart(location, at, 1, 1, null));
   assert.ok(approach, 'actual map has a reachable adjacent stand');
-  // Supplied house-approach checkpoint, preserving the actually acquired item.
-  // This is not proof of ordinary travel from the Guardian room to the house.
   f.player.moveTo(approach);
-  for (let n = 0; n < 4; n++) f.tick();
-  assert.ok(f.player.getLocalNpcs().includes(house), 'actual World visibility includes the produced private NPC');
+  for (let n = 0; n < 2; n++) f.tick();
+  assert.ok(f.player.getLocalNpcs().includes(house));
   f.house = house;
   f.houseTalk = async () => {
     f.player.closeInterruptibleInterfaces();
@@ -5543,7 +5655,8 @@ test('Ikov actually acquired staff completes the produced Lucien hand-in once th
   });
   await ikovAcceptStaffHandIn(f);
   const oldGroup = f.player.getPacketSender().getChatboxGroupId();
-  await ikovGuardianFinish(f);
+  const handIn = await ikovGuardianFinish(f);
+  assert.equal(handIn.find(row => row.text === 'You give Lucien the Staff of Armadyl.')?.kind, 'ItemStatementDialogue', 'an item box (Wiki transcript)');
   assert.equal(f.quest.isComplete(f.player), true);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.STAFF_OF_ARMADYL), 0);
   assert.equal(f.player.getAttribute('quest.points'), points + 1);
@@ -5579,10 +5692,10 @@ test('Ikov removed originating Lucien cannot consume staff or complete through t
   assert.equal(f.quest.isComplete(f.player), false, 'removed originating Lucien cannot complete the quest');
   assert.equal(attempts[0].npc === f.house, true, 'terminal event retains its actual originating NPC');
   assert.equal(attempts[0].end, true);
-  assert.deepEqual(ikovGuardianItems(f.player), items); assert.equal(f.quest.getStage(f.player), 70);
+  assert.deepEqual(ikovGuardianItems(f.player), items); assert.equal(f.quest.getStage(f.player), 60);
   assert.equal(f.player.getAttribute('quest.points') ?? 0, points);
   assert.deepEqual(f.player.getSkillManager().getSkills().getExperiences(), xp);
-  assert.deepEqual(ikovGuardianItems(other.player), foreign); assert.equal(other.quest.getStage(other.player), 50);
+  assert.deepEqual(ikovGuardianItems(other.player), foreign); assert.equal(other.quest.getStage(other.player), 60);
   assert.equal(core.World.getNpcs().get(other.npc.getIndex()), other.npc);
 });
 
@@ -5596,9 +5709,83 @@ test('Ikov a real bank replacement keeps its UI and staff when the old hand-in C
   await f.connection.dispatch([{ type:'dialogue_continue', widgetId:(oldGroup << 16) | 5, childIndex:-1 }]);
   f.connection.processTurnPackets(); f.tick();
   assert.equal(f.player.getInterfaceId(), replacement); assert.deepEqual(ikovGuardianItems(f.player), items);
-  assert.equal(f.quest.getStage(f.player), 70); assert.equal(f.quest.isComplete(f.player), false);
+  assert.equal(f.quest.getStage(f.player), 60); assert.equal(f.quest.isComplete(f.player), false);
   assert.equal(f.player.getAttribute('quest.points') ?? 0, points);
   assert.deepEqual(f.player.getSkillManager().getSkills().getExperiences(), xp);
+});
+
+// Wiki transcript (not recorded): a player who lost the Pendant of Lucien gets another from the inn Lucien, in an
+// item box, on the floor if the bag is full; one wearing it is only reminded of the mission.
+test('Ikov the inn Lucien replaces a lost Pendant of Lucien but not a worn one', async t => {
+  const spec = { id: 13645, talkId: 13609, at: [2574, 3322], stand: [2574, 3321], name: 'Lucien' };
+  const f = wineldaFixture(t, { stage: 10, npc: spec });
+  const pendant = core.ItemIdentifiers.PENDANT_OF_LUCIEN;
+  assert.match(await f.talk(), /^I told you not to meet me here again!/);
+  const lost = await wineldaFinish(f);
+  assert.ok(lost.includes("I've lost the pendant you gave me."), JSON.stringify(lost));
+  assert.ok(lost.includes('Lucien has given you another pendant!'));
+  assert.equal(f.player.getInventory().getAmount(pendant), 1);
+  f.player.getInventory().deleteNumber(pendant, 1);
+  f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(pendant, 1));
+  await f.talk();
+  const worn = await wineldaFinish(f);
+  assert.ok(worn.includes('Sorry! Can you remind me of my mission?'), JSON.stringify(worn));
+  assert.equal(f.player.getInventory().getAmount(pendant), 0, 'no second pendant');
+});
+
+// Wiki transcript (not recorded): with a full inventory Lucien asks for room and the quest does not start.
+test('Ikov the inn Lucien will not start the quest into a full inventory', async t => {
+  const f = wineldaFixture(t, { stage: 0, npc: { id: 13645, talkId: 13609, at: [2574, 3322], stand: [2574, 3321], name: 'Lucien' } });
+  while (!f.player.getInventory().isFull()) f.player.getInventory().adds(core.ItemIdentifiers.BRONZE_DAGGER, 1);
+  assert.equal(await f.talk(), 'I seek a hero to go on an important mission!');
+  const lines = await wineldaFinish(f);
+  assert.ok(lines.some(text => /free up some inventory space/.test(text ?? '')), JSON.stringify(lines));
+  assert.equal(f.quest.getStage(f.player), 0);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.PENDANT_OF_LUCIEN), 0);
+});
+
+// The user's rev 243 capture TempleOfIkov ticks 3139-3146: at ikov 70 the house Lucien shows as 13607 (Talk-to, Attack),
+// sends his base head 13644 and answers Talk-to with "Yes?" and the short reminder.
+test('Ikov the house Lucien answers a Guardians helper with the captured reminder under his base chathead', async t => {
+  const f = ikovGuardianFixture(t, { world:true });
+  f.tick = () => { core.World.process(); f.connection.processTurnPackets(); };
+  f.quest.setStage(f.player, 70); f.player.setAttribute('quest.temple_of_ikov.side', 1);
+  const house = await ikovApproachProducedLucien(t, f);
+  assert.equal(f.player.getPacketSender().getVarbit(10753), 2);
+  assert.equal(house.getCurrentDefinition(f.player).getId(), 13607);
+  assert.ok(house.getCurrentDefinition(f.player).getActions().includes('Attack'));
+  const heads = [], sender = f.player.getPacketSender(), head = sender.sendNpcHeadOnInterface;
+  t.mock.method(sender, 'sendNpcHeadOnInterface', function(...args) { heads.push(args[0]); return Reflect.apply(head, this, args); });
+  assert.equal(await f.houseTalk(), 'Yes?');
+  const lines = ['Yes?'];
+  for (let n = 0; n < 6 && f.player.getDialogueManager().getCurrent(); n++) { await nextLine(f); const text = f.text(); if (text) lines.push(text); }
+  assert.deepEqual(lines, ['Yes?', 'Sorry! Can you remind me of my mission?', 'My patience grows thin hero!',
+    "I need the Staff of Armadyl. It's in the Temple of Ikov, near Hemenster."]);
+  assert.deepEqual([...new Set(heads)], [13644]);
+  assert.equal(f.quest.getStage(f.player), 70);
+});
+
+// Wiki (Pendant of Lucien): once Lucien has moved to his house he replaces the pendant for a player still on his
+// errand; from stage 20 the inn Lucien is hidden and the door of fear needs it worn. The transcript's lost-pendant
+// branch (recorded only at the inn) plays at the house; one who still owns a pendant gets no second.
+test('Ikov the house Lucien replaces a lost Pendant of Lucien before the Guardians are met', async t => {
+  const f = ikovGuardianFixture(t, { world:true });
+  f.tick = () => { core.World.process(); f.connection.processTurnPackets(); };
+  f.quest.setStage(f.player, 40);
+  const pendant = core.ItemIdentifiers.PENDANT_OF_LUCIEN;
+  for (const container of [f.player.getInventory(), f.player.getEquipment()])
+    for (let slot = 0; slot < container.capacity(); slot++) if (container.get(slot)?.getId() === pendant) container.setItem(slot, new core.Item(-1, 0));
+  f.player.getInventory().refreshItems?.();
+  const house = await ikovApproachProducedLucien(t, f);
+  assert.equal(house.getCurrentDefinition(f.player).getId(), 13608);
+  const lines = [await f.houseTalk()];
+  for (let n = 0; n < 6 && f.player.getDialogueManager().getCurrent(); n++) { await nextLine(f); const text = f.text(); if (text) lines.push(text); }
+  assert.deepEqual(lines.slice(0, 3), ["I've lost the pendant you gave me.", 'Imbecile!', 'Lucien has given you another pendant!']);
+  assert.equal(f.player.getInventory().getAmount(pendant), 1);
+  await f.houseTalk();
+  for (let n = 0; n < 8 && f.player.getDialogueManager().getCurrent(); n++) await nextLine(f);
+  assert.equal(f.player.getInventory().getAmount(pendant), 1, 'no second pendant');
+  assert.equal(f.quest.getStage(f.player), 40);
 });
 
 test('Ikov earned Armadyl pendant reaches the produced Lucien native attack and death ending with rewards once', async t => {
@@ -5627,6 +5814,7 @@ test('Ikov earned Armadyl pendant reaches the produced Lucien native attack and 
     return Reflect.apply(submit, this, [task]);
   });
   f = ikovGuardianFixture(t, { world:true });
+  assert.equal(scopedCombatDefinitionLoader(t).load(), true); // his npc-combat-defs row: no death animation, 6 ticks
   f.player.getSkillManager().setMaxLevel(core.Skill.HITPOINTS,99);
   f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS,99,false); f.player.setHitpoints(99);
   f.tick = () => { core.World.process(); f.connection.processTurnPackets(); };
@@ -5653,39 +5841,55 @@ test('Ikov earned Armadyl pendant reaches the produced Lucien native attack and 
   f.connection.processTurnPackets();
   for(let n=0;n<4 && f.player.getCombat().getTarget()!==house;n++) f.tick();
   assert.equal(f.player.getCombat().getTarget(),house,'ordinary attack is actually admitted with the earned worn pendant');
-  const deaths=[], emit=PM.emitNpcDeath;
-  t.mock.method(PM,'emitNpcDeath',function(event){
-    const aliveSlot = event.npc===house && house.isRegistered() && core.World.getNpcs().get(house.getIndex())===house;
-    const result=Reflect.apply(emit,this,[event]);
-    if(event.npc===house) deaths.push({npc:event.npc,killer:event.killer,aliveSlot});
-    return result;
-  });
-  core.CombatFactory.addPendingHit(new core.PendingHit(f.player,house,core.CombatFactory.getMethod(f.player),
-    {statusDamage:true,damage:house.getHitpoints(),handleAfterHitEffects:false})); // Controlled native lethal hit, not natural combat accuracy.
-  for(let n=0;n<24 && deaths.length===0;n++) f.tick();
-  assert.equal(deaths.length,1); assert.equal(deaths[0].npc,house); assert.equal(deaths[0].killer,f.player);
-  assert.equal(deaths[0].aliveSlot,true,'native death reaches the actual producing NPC before its retirement');
-  assert.equal(f.text(),'You have defeated me for now! I shall reappear in the North!');
-  assert.equal(f.quest.isComplete(f.player),false,'existing completion remains after its actual ending line');
   const points=f.player.getAttribute('quest.points')??0, boots=f.player.getInventory().getAmount(core.ItemIdentifiers.BOOTS_OF_LIGHTNESS);
   const coins=f.player.getInventory().getAmount(core.ItemIdentifiers.COINS), skill=f.player.getSkillManager();
   const ranged=skill.getExperience(core.Skill.RANGED), fletching=skill.getExperience(core.Skill.FLETCHING), rewards=[], add=skill.addExperiences;
   t.mock.method(skill,'addExperiences',function(id,amount){rewards.push([id,amount]);return Reflect.apply(add,this,[id,amount]);});
-  const oldGroup=f.player.getPacketSender().getChatboxGroupId();
-  await ikovGuardianFinish(f);
-  assert.equal(f.quest.isComplete(f.player),true); assert.equal(f.player.getAttribute('quest.points'),points+1);
+  const anims=[], perform=house.performAnimation;
+  t.mock.method(house,'performAnimation',function(anim){anims.push([anim.getId(),f.now]);return Reflect.apply(perform,this,[anim]);});
+  const puffs=[], areaSounds=[], ps=f.player.getPacketSender(), graphic=ps.sendGraphic, areaSound=ps.sendAreaSound;
+  t.mock.method(ps,'sendGraphic',function(g,loc){puffs.push([g.getId(),loc?.getX?.(),loc?.getY?.(),f.now]);return Reflect.apply(graphic,this,[g,loc]);});
+  t.mock.method(ps,'sendAreaSound',function(id,...rest){areaSounds.push([id,rest[5],f.now]);return Reflect.apply(areaSound,this,[id,...rest]);});
+  const heads=[], strings=[], sender=f.player.getPacketSender(), npcHead=sender.sendNpcHeadOnInterface, sendString=sender.sendString;
+  t.mock.method(sender,'sendString',function(...args){strings.push(args[0]);return Reflect.apply(sendString,this,args);});
+  t.mock.method(sender,'sendNpcHeadOnInterface',function(...args){heads.push(args[0]);return Reflect.apply(npcHead,this,args);});
+  f.now=0;
+  core.CombatFactory.addPendingHit(new core.PendingHit(f.player,house,core.CombatFactory.getMethod(f.player),
+    {statusDamage:true,damage:house.getHitpoints(),handleAfterHitEffects:false})); // Controlled native lethal hit, not natural combat accuracy.
+  let zero=-1;
+  for(let n=1;n<24 && zero<0;n++){ f.now=n; f.tick(); if(house.getHitpoints()<=0) zero=n; }
+  assert.ok(zero>0,'the hit takes him to 0');
+  // The user's rev 243 capture TempleOfIkov ticks 3164-3173, from T = 0 hitpoints: his line at T+1 with no
+  // continue, smokepuff (804) at T+3, he is gone and the line can be continued at T+7, the quest completes at
+  // T+9 with no continue.
+  const line='You have defeated me for now! I shall reappear in the North!';
+  const at=n=>{ while(f.now<zero+n){ f.now++; f.tick(); } };
+  at(1);
+  assert.ok(strings.some(text => String(text).replace(/<br>/g,' ').includes(line)),'his line is shown');
+  assert.equal(f.text(),undefined,'with no Click here to continue yet');
+  assert.ok(heads.includes(13644),'his chathead is the base ikov_lucien2');
+  assert.equal(f.quest.isComplete(f.player),false);
+  at(3); assert.deepEqual(anims.filter(([id])=>id===804).map(([,n])=>n-zero),[3],'smokepuff at T+3');
+  const tile=house.getLocation();
+  // Capture tick 3167: a smokepuff map_anim (86) on his tile and the smokepuff area sound (1930, range 10).
+  assert.deepEqual(puffs.filter(([id])=>id===86).map(([,x,y,n])=>[x,y,n-zero]),[[tile.getX(),tile.getY(),3]],'smoke on his tile');
+  assert.deepEqual(areaSounds.filter(([id])=>id===1930).map(([,range,n])=>[range,n-zero]),[[10,3]],'smokepuff sound');
+  assert.deepEqual(anims.filter(([id])=>id!==804 && id>=0),[],'no death animation');
+  at(7); assert.equal(house.isRegistered(),false,'gone at T+7');
+  assert.equal(f.text(),line,'the line can be continued at T+7');
+  at(8); assert.equal(f.quest.isComplete(f.player),false);
+  at(9); assert.equal(f.quest.isComplete(f.player),true,'completes at T+9 without a continue');
+  assert.equal(f.player.getDialogueManager().getCurrent(),undefined);
+  assert.equal(f.player.getAttribute('quest.points'),points+1);
   assert.deepEqual(rewards,[[core.Skill.RANGED,10500],[core.Skill.FLETCHING,8000]]);
   assert.ok(skill.getExperience(core.Skill.RANGED)>ranged); assert.ok(skill.getExperience(core.Skill.FLETCHING)>fletching);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.STAFF_OF_ARMADYL),0);
   assert.equal(f.player.getEquipment().get(core.Equipment.AMULET_SLOT).getId(),pendant);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.BOOTS_OF_LIGHTNESS),boots);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS),coins);
-  assert.equal([...core.World.getNpcs()].some(npc=>npc.getOwner()===f.player
-    && [core.NpcIdentifiers.LUCIEN_4,core.NpcIdentifiers.LUCIEN_5].includes(npc.getId())),false);
-  assert.equal(ownedTasks.some(task=>task instanceof NPCRespawnTask && task.isRunning()),false);
+  assert.equal(f.player.getPacketSender().getVarbit(10753),3,'ikov_lucien_vis 3 hides him');
   const xp=skill.getSkills().getExperiences().slice();
-  await f.connection.dispatch([{type:'dialogue_continue',widgetId:(oldGroup<<16)|5,childIndex:-1}]);
-  f.connection.processTurnPackets(); f.tick();
+  for(let n=0;n<4;n++) f.tick();
   assert.deepEqual(skill.getSkills().getExperiences(),xp); assert.equal(f.player.getAttribute('quest.points'),points+1);
   assert.equal(rewards.length,2);
 });
@@ -6003,4 +6207,114 @@ test('an unnamed observed candidate still fills a missing role in a mixed list',
   const warrior=core.NpcDefinition.forId(3448);
   assert.equal(warrior.getAttackAnim(),711);assert.equal(warrior.getDeathAnim(),836);
   assert.equal(warrior.getDefenceAnim(),unnamed,'an unknown name is still eligible; a named entrance does not become a block');
+});
+
+// #7492: actual cached item/NPC options, both death consumers, and the real scene input path.
+test('What Lies Below reads Rat\'s letter using its existing cache interface', async t => {
+  const f = fixture(t), id = core.ItemIdentifiers.LETTER_TO_SUROK;
+  f.player.getInventory().add(new core.Item(id));
+  assert.ok(core.CacheDefinitions.getItem(id).inventoryActions.includes('Read'));
+  await f.connection.dispatch([{ type: 'inventory_action', widgetId: 149 << 16, itemId: id,
+    slot: f.player.getInventory().getSlotForItemId(id), option: 'Read' }]);
+  f.connection.processTurnPackets();
+  assert.equal(f.player.getInterfaceId(), 249, 'cache surok_letter1 retains its own text and script font');
+  assert.equal(f.player.getInventory().getAmount(id), 1);
+  assert.notEqual(f.player.getAttribute('what-lies-below:read-letter'), 1, 'this is not Surok\'s other letter');
+});
+
+async function cachedNpcTalk(f, id, t, at) {
+  const npc = core.NPC.create(id, at);
+  core.World.getNpcs().add(npc);
+  t.after(() => { if (npc.isRegistered()) core.World.getNpcs().remove(npc); });
+  f.player.setLocation(at.transform(-1, 0));
+  const clickType = npc.getCurrentDefinition(f.player).getActions().indexOf('Talk-To') + 1;
+  assert.ok(clickType > 0, 'control: actual cache spelling Talk-To');
+  await f.connection.dispatch([{ type: 'npc_option', index: npc.getIndex(), clickType }]);
+  f.connection.processTurnPackets();
+  core.TaskManager.processWalkTo(f.player.getIndex());
+  return npc;
+}
+
+test('Tunnel of Chaos mages play existing indexed transcripts through cached Talk-To', async t => {
+  core.RegionManager.init(); core.RegionManager.loadMapFiles(3179, 5191);
+  for (const id of [4164, 4165, 4166]) {
+    const f = fixture(t);
+    const npc = await cachedNpcTalk(f, id, t, new core.Location(3178, 5191));
+    const dialogue = f.player.getDialogueManager().getCurrent();
+    assert.ok(dialogue, `mage ${id} answers the real NPC option`);
+    assert.ok(dialogue.getText?.() || dialogue.getOptions?.());
+    assert.notEqual(dialogue.getText?.(), "Sorry, i've nothing interesting to talk about yet",
+      'the existing transcript is used, not the generic placeholder');
+    f.player.closeInterruptibleInterfaces();
+    await f.connection.dispatch([{ type: 'npc_option', index: npc.getIndex(), clickType: 2 }]);
+    f.connection.processTurnPackets();
+    core.TaskManager.processWalkTo(f.player.getIndex());
+    assert.equal(f.player.getDialogueManager().getCurrent(), undefined, 'an absent second option is not Talk-To');
+  }
+});
+
+test('post-quest Anna gives her promised pickaxe when the statue was bypassed', async t => {
+  const f = fixture(t);
+  core.RegionManager.init(); core.RegionManager.loadMapFiles(3283, 3468);
+  const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'what_lies_below');
+  quest.setStage(f.player, 150);
+  await cachedNpcTalk(f, 4162, t, new core.Location(3283, 3468));
+  assert.match(f.player.getDialogueManager().getCurrent().getText(), /I have a bronze pickaxe here for you!/);
+  await nextLine(f);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.BRONZE_PICKAXE), 1);
+  assert.notEqual(f.player.getAttribute('what-lies-below:tunnel'), 1);
+});
+
+test('an actual Outlaw death creates one quest page and preserves ordinary loot', t => {
+  new (require('../dist/game/definition/loader/impl/NpcDefinitionLoader').NpcDefinitionLoader)().load();
+  const f = fixture(t);
+  const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'what_lies_below');
+  quest.setStage(f.player, 10);
+  const oldItems = new Set(core.World.getItems());
+  const npc = core.NPC.create(core.NpcIdentifiers.OUTLAW, new core.Location(3118, 3474));
+  core.World.getNpcs().add(npc);
+  t.after(() => {
+    const removals = core.World.getRemoveNPCQueue();
+    for (let i = removals.length - 1; i >= 0; i--) if (removals[i] === npc) removals.splice(i, 1);
+    if (npc.isRegistered()) core.World.getNpcs().remove(npc);
+    const items = core.World.getItems();
+    for (let i = items.length - 1; i >= 0; i--) if (!oldItems.has(items[i])) items.splice(i, 1);
+  });
+  npc.getCombat().addDamage(f.player, npc.getHitpoints());
+  npc.setHitpoints(0); npc.process();
+  for (let i = 0; i < 15; i++) { core.World.processCycle++; core.TaskManager.process(); }
+  const drops = core.World.getItems().filter(item => !oldItems.has(item));
+  const amount = id => drops.filter(drop => drop.getItem().getId() === id)
+    .reduce((sum, drop) => sum + drop.getItem().getAmount(), 0);
+  assert.equal(amount(core.ItemIdentifiers.RATS_PAPER), 1, 'quest and table must not both give a page');
+  assert.equal(amount(core.ItemIdentifiers.BONES), 1, 'ordinary guaranteed loot still drops');
+});
+
+test('What Lies Below protects the scripted cure walk from native click and stop packets', async t => {
+  const f = kingFight(t);
+  f.player.setRunning(false); // leave a queued step during the legitimate script-owned walk
+  f.king.setHitpoints(4);
+  await f.operateRing();
+  await f.playUntil(() => String(f.player.getDialogueManager().getCurrent()?.getText?.() ?? '').replace(/<br>/g, ' ')
+    === 'You will not escape justice this time, Surok!');
+  await nextLine(f);
+  f.tick();
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, 'control: vulnerable window');
+  const target = f.player.getMovementQueue().getDestination();
+  assert.ok(target, 'the scene owns a queued path');
+  const expected = [target.getX(), target.getY()];
+  await f.connection.dispatch([{ type: 'interaction_stop' },
+    { type: 'move', worldX: f.start.getX(), worldY: f.start.getY(), modifierFlags: 0 }]);
+  f.connection.processTurnPackets();
+  const after = f.player.getMovementQueue().getDestination();
+  assert.deepEqual(after && [after.getX(), after.getY()], expected, 'click and stop preserve script path');
+  const keyboard = { type: 'movement_input', seq: 1, dx: 1, dy: 0, rotation: 0,
+    duration: 100, active: true, running: false };
+  await f.connection.dispatch([keyboard]);
+  f.connection.processTurnPackets();
+  assert.equal(keyboard.active, false, 'keyboard control cannot take over the scene walk');
+  f.tick(6);
+  assert.deepEqual(f.at(), expected, 'arrival uses the mapped scene tile');
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+  await f.playUntil(() => f.quest.getStage(f.player) === 140);
 });

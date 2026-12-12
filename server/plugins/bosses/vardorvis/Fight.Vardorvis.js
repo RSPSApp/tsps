@@ -31,7 +31,6 @@ const Strangle = require("./Strangle.Vardorvis");
 const CombatAchievements = require("./CombatAchievements.Vardorvis");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
-const MELEE_PRAYER = "PROTECT_FROM_MELEE";
 const BOSS_NAME = "Vardorvis";
 
 class Fight {
@@ -40,7 +39,9 @@ class Fight {
     this.player = session.player;
     this.boss = boss;
     this.awakened = session.awakened;
-    this.stats = Common.data.boss[this.awakened ? "awakened" : "normal"];
+    // Desert Treasure II's own kill (12224) runs this fight with the quest's levels.
+    this.quest = !!session.quest;
+    this.stats = Common.data.boss[this.quest ? "quest" : this.awakened ? "awakened" : "normal"];
     // Wiki: the awakened encounter is immune to stat drains.
     boss.setStatDrainImmune?.(this.awakened);
     this.tick = 0;
@@ -224,12 +225,11 @@ class Fight {
     const [low, high] = this.stats.maxHit;
     this.boss.performAnimation(new Common.core.Animation(boss.meleeAnim));
     this.boss.setPositionToFace(this.player.getLocation());
-    // Use the same protection snapshot as the damage roll; changing prayer during
-    // its delay cannot turn unprotected damage into chip damage (or the reverse).
-    const protectedMelee = Common.protectedFrom(this.player, MELEE_PRAYER);
+    // Protect from Melee is read in the player's turn on this tick (Common.strike), and the same
+    // read decides the damage and whether it spoils a perfect kill (chip damage through it doesn't).
     const hit = Common.strike(this.boss, this.player, "melee", low + Math.round((high - low) * this.missing()), 1, {
-      prayer: MELEE_PRAYER, prayerShare: boss.prayerShare,
-      onApplied: (amount) => { if (!protectedMelee) this.recordDamage(amount); },
+      prayerShare: boss.prayerShare,
+      onApplied: (amount, prayed) => { if (!prayed) this.recordDamage(amount); },
     });
     hit.__vardorvisLifesteal = true;
   }
@@ -252,7 +252,7 @@ class Fight {
     this.hudShown = true;
     this.shownHp = this.boss.getHitpoints();
     Common.api.emitCustomEvent("boss-hud:show", {
-      player: this.player, npcId: Common.data.npcs.boss, current: this.shownHp, maximum: this.boss.getMaxHitpoints(),
+      player: this.player, npcId: Common.data.npcs[this.quest ? "questBoss" : "boss"], current: this.shownHp, maximum: this.boss.getMaxHitpoints(),
     });
   }
 
@@ -264,7 +264,7 @@ class Fight {
     Common.api.emitCustomEvent("boss-hud:update", { player: this.player, current: hp });
   }
 
-  /** His hitpoints reached 0: the specials stop with him. */
+  /** His hitpoints reached 0: the specials and the player's bleed stop with him. */
   fell() {
     if (this.over) return;
     this.over = true;
@@ -272,6 +272,9 @@ class Fight {
     Axes.clear(this);
     Head.clear(this);
     Strangle.clear(this);
+    // rsprox 3285 and 1156 (seasonal worlds): no bleed hit lands after he reaches 0 in any of 14 kills, while
+    // other sources' bleeds outlive their attacker.
+    Common.api.emitCustomEvent("combat:clear-bleed", { target: this.player });
   }
 
   /** The kill, four ticks into his death: the count, the time, the rocks open, the respawn. */
@@ -280,6 +283,20 @@ class Fight {
     const { player, session } = this;
     const ticks = Common.core.World.getProcessCycle() - this.startCycle;
     const awakened = this.awakened;
+    if (this.quest) {
+      // rsprox 1703 [3759]: the quest kill counts, with no fight duration; the quest takes it from here.
+      const own = Common.count(player, Common.KILLS_ATTRIBUTE) + 1;
+      const total = CombatAchievements.killed(player, own, (kills) => sendBossKillCount(player, kill.message.replace("%d", kills)));
+      player.setAttribute(Common.KILLS_ATTRIBUTE, Math.max(own, total ?? 0));
+      if (total == null) player.getPacketSender().sendConfig(kill.killCountVarp, own);
+      session.setExit(false);
+      Common.later(Common.data.barrier.fallTicks, () => Barrier.fall(session));
+      Common.later(boss.hudHideTicks - boss.killTicks, () => {
+        if (session.fight === this && !session.ended) this.hideHud();
+      });
+      Common.api.emitCustomEvent("vardorvis:quest-killed", { player, npc: this.boss, session });
+      return;
+    }
     if (awakened) {
       const kills = Common.count(player, Common.AWAKENED_KILLS_ATTRIBUTE) + 1;
       player.setAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, kills);
@@ -339,9 +356,9 @@ class Fight {
 function spawnBoss(session) {
   if (session.ended) return;
   const { npcs, boss } = Common.data;
-  const npc = session.spawn(npcs.boss, boss.tile, boss.face);
+  const npc = session.spawn(session.quest ? npcs.questBoss : npcs.boss, boss.tile, boss.face);
   if (!npc) return;
-  const stats = boss[session.awakened ? "awakened" : "normal"];
+  const stats = boss[session.quest ? "quest" : session.awakened ? "awakened" : "normal"];
   npc.setMaxHitpoints(stats.hitpoints);
   npc.setHitpoints(stats.hitpoints);
   npc.setMovementSteps(2);
@@ -450,6 +467,7 @@ function attachFight(api) {
   api.persistAttribute(Common.BEST_TICKS_ATTRIBUTE, 0);
   api.persistAttribute(Common.AWAKENED_BEST_TICKS_ATTRIBUTE, 0);
   api.registerNpcCombatMethodProvider(Common.data.npcs.boss, combatClass());
+  api.registerNpcCombatMethodProvider(Common.data.npcs.questBoss, combatClass());
   api.onCombatHitResolved(hitResolved);
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(onDeath);

@@ -85,8 +85,7 @@
       "ge_keldagrim_trapdoor": "The Keldagrim minecarts ride it (KeldagrimMinecarts.plugin.js), as recorded.",
       "viking_warrior_ladder": "Only the way down is captured; its exit ladder (4188 at 2672,10099,2) has no handler, so an entry would strand the player.",
       "ardougne_prison_entry": "Song of the Elves owns it (enterPrison); the one capture is the quest's prison-entry scene.",
-      "brimhaven_slayer_dragon_tunnel": "Into the Brimhaven Dungeon's Slayer-only metal dragon area (Wiki): only the way in is captured (local 1001569 left by teleport each time), and the area needs a Slayer task gate.",
-      "hellhound_cave_entrance_c_03": "Into Cerberus's lair, a boss area tsps has no plugin for; the one capture is a Leagues world's."
+      "brimhaven_slayer_dragon_tunnel": "Into the Brimhaven Dungeon's Slayer-only metal dragon area (Wiki): only the way in is captured (local 1001569 left by teleport each time), and the area needs a Slayer task gate."
     },
     "patterns": [
       {"pattern": "^sailing_", "why": "Sailing content (boats, docks, the shipyard)."},
@@ -144,6 +143,10 @@
     {"name": "dorgesh_city_entrance_right", "source": "https://oldschool.runescape.wiki/w/Dorgesh-Kaan (It can only be accessed after completion of the Death to the Dorgeshuun quest); TSPS wording for the refusal",
       "requires": [
         {"quest": "death_to_the_dorgeshuun", "refuse": {"message": "You need to complete Death to the Dorgeshuun to enter Dorgesh-Kaan."}}
+      ]},
+    {"name": "lotr_entrance_door", "source": "https://oldschool.runescape.wiki/w/Lair_of_Tarn_Razorlor (requirement: completion of Haunted Mine); TSPS wording for the refusal",
+      "requires": [
+        {"quest": "haunted_mine", "refuse": {"message": "You need to complete Haunted Mine to enter Tarn's Lair."}}
       ]},
     {"name": "kalphite_hive_wall_update_entrance", "source": "https://oldschool.runescape.wiki/w/Tunnel_(Kalphite_Lair) (Completion of Death to the Dorgeshuun is required to be able to use the tunnel); refusal captured, rsprox local 1001685 t8528",
       "requires": [

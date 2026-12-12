@@ -121,41 +121,16 @@ const TAB_SWITCH_SCRIPT = 915; // toplevel_sidebutton_switch
 /** PluginManager, loaded on first use (it imports this module, so not at load time). */
 let pluginManager: typeof import("../../plugins/PluginManager").PluginManager | null = null;
 const VARBIT_MULTICOMBAT_AREA = 4605;
-// Quest completion states consulted by spellbook CS2 scripts. Keep these client
-// flags separate from server-side spell casting so quests can be enforced later.
-// These are the state variables used by this cache's spell definitions. Values
-// are deliberately at their completed state: the server does not enforce quest
-// requirements yet, but the client must still render the spell as available.
-const SPELL_UNLOCK_VARPS: ReadonlyArray<readonly [number, number]> = [
-  [68, 0x7fffffff],   // Plague City (West Ardougne Teleport)
-  [139, 180],
-  [161, 0x7fffffff],  // Underground Pass (Iban Blast)
-  [165, 0x7fffffff],  // Plague City (Ardougne Teleport)
-  [212, 0x7fffffff],  // Watchtower
-  [267, 0x7fffffff],  // Mage Arena (god spells and Charge)
-  [302, 0x7fffffff],  // Priest in Peril (Arceuus Morytania teleports)
-  [335, 0x7fffffff],  // Eadgar's Ruse (Trollheim Teleport)
-  [365, 0x7fffffff],  // Monkey Madness I (Ape Atoll Dungeon Teleport)
-  [440, 15],
-  [823, 190],         // Lunar Diplomacy's direct spellbook state
-  [980, 0x7fffffff],  // The Great Brain Robbery (Harmony Island Teleport)
-  [1003, 0x7fffffff], // Mage Arena spellbook refresh dependency
-];
-const SPELL_UNLOCK_VARBITS: ReadonlyArray<readonly [number, number]> = [
-  [358, 0x7fffffff],   // Desert Treasure (Ancient spellbook)
-  [2448, 0x7fffffff],  // Lunar Diplomacy (Lunar spells)
-  [3618, 0x7fffffff],  // Dream Mentor
-  [1914, 50],           // Recipe for Disaster (Ape Atoll Teleport)
-  [4533, 1],           // Fremennik hard diary (Tan Leather / Recharge Dragonstone)
-  [1505, 1],           // Bones to Peaches client unlock
-  [4896, 1000],
-  [6067, 6],
-  [5619, 9],           // Client of Kourend
-  [9133, 1],
-  [9631, 1],
-  [9649, 127],         // Twilight's Promise (Civitas illa Fortis Teleport)
-  [12296, 0x7fffffff], // Arceuus spell requirements
-  [18314, 6],          // Sailing spell teleports
+// Revision 242's unused varp 6244 carries the world setting to the spell-only
+// CS2 requirement check. Keep it in sync with the browser and gateway patches.
+export const VARP_BYPASS_SPELL_QUEST_REQUIREMENTS = 6244;
+
+// Preserve the existing non-quest spell unlocks while the quest scripts
+// publish their own stages through the normal login and progression hooks.
+const NON_QUEST_SPELL_UNLOCKS: ReadonlyArray<readonly [number, number]> = [
+  [4533, 1],    // Fremennik hard diary
+  [1505, 1],    // Bones to Peaches
+  [4896, 1000], // legacy Arceuus favour
 ];
 // The native OSRS "skillmulti" production list (clientscript 2046, group 270) mounted into
 // the chatbox modal slot - same interface smelting/smithing use. Exported so NetworkBuilder
@@ -580,21 +555,13 @@ export class PacketSender {
     }
     if (tabId === 6) {
       const spellbook = interfaceId === 12855 ? 1 : interfaceId === 29999 ? 2 : interfaceId === 39999 ? 3 : 0;
-      // Several unlock states are real quest varps (365 is Monkey Madness I's mm_main), which
-      // the quests re-send after the login bootstrap. The client keeps varps across re-mounts,
-      // so a later mount (a spellbook change, a ferry or carpet ride, a greegree) must not
-      // overwrite those stages with the unlocked value again.
       if (!this.spellUnlocksSent) {
         this.spellUnlocksSent = true;
-        // A varbit can share storage with a quest varp. Send all varbits first,
-        // then the canonical quest varps so their exact completion stages win.
-        for (const [id, value] of SPELL_UNLOCK_VARBITS) {
-          this.sendVarbit(id, value);
-        }
-        for (const [id, value] of SPELL_UNLOCK_VARPS) {
-          this.sendConfig(id, value);
-        }
+        for (const [id, value] of NON_QUEST_SPELL_UNLOCKS) this.sendVarbit(id, value);
       }
+      pluginManager ??= (require("../../plugins/PluginManager") as typeof import("../../plugins/PluginManager")).PluginManager;
+      const bypass = pluginManager.getPluginConfig<boolean>("quests:equipment-requirements", true) === false;
+      this.sendConfig(VARP_BYPASS_SPELL_QUEST_REQUIREMENTS, Number(bypass));
       this.sendVarbit(4070, spellbook);
       this.rememberSubInterface((161 << 16) | 82, 218, 1);
       this.player.getSession().sendClientPacket(encodeWidgetOpenSub((161 << 16) | 82, 218));

@@ -209,7 +209,7 @@ Every plugin is on unless it exports `enabled: false` (VoiceChat does). world.js
 is logged as a warning:
 
 ```json
-"plugins": { "TutorialIsland": false, "VoiceChat": true }
+"plugins": { "PvpMode": false, "VoiceChat": true }
 ```
 
 The older `disabledPlugins` array still loads but is deprecated: when present, it alone
@@ -265,7 +265,7 @@ merge key by key. A live world can then change its XP rate or turn plugins on an
 update from main by fast-forward:
 
 ```json
-{ "experienceMultiplier": 10, "plugins": { "TutorialIsland": true } }
+{ "experienceMultiplier": 10, "plugins": { "TutorialIsland": false } }
 ```
 
 The bot population follows the same layering: `pluginConfig` `"PlayerBots:sites"` overrides

@@ -247,3 +247,15 @@ test('record-completion imports a claim idempotently, outside the window, and bl
   t.mock.method(Date,'now',()=>START+1);command('forceevent fixture auto');
   assert.equal(grant(p).reason,'already-complete');assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.SANTA_HAT),0);
 });
+test('a newly recorded completion announces itself to consumers',(t)=>{
+  t.mock.method(Date,'now',()=>START+1);start();const p=rewardPlayer();
+  const seen=[];
+  PM.createApi('CompletionAnnounceTest').onCustomEvent('events:completion-recorded',e=>seen.push({player:e.player,completion:e.completion}));
+  assert.equal(grant(p).granted,true);
+  assert.deepEqual(seen,[{player:p,completion:'fixture-2026'}]);
+  const imported={player:p,completion:'fixture-2027'};
+  PM.emitCustomEvent('events:record-completion',imported);
+  assert.deepEqual(seen.at(-1),{player:p,completion:'fixture-2027'},'an import announces its completion too');
+  PM.emitCustomEvent('events:record-completion',{player:p,completion:'fixture-2027'});
+  assert.equal(seen.length,2,'an already-recorded completion does not announce again');
+});

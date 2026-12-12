@@ -27,12 +27,14 @@ module.exports = function registerTestingTools(ctx) {
     async ({ player: username, text, ticks: wait }) => {
       const p = find(username);
       const rights = p.getRights();
+      const rankId = p.getRankId?.();
       p.setRights(PlayerRights.DEVELOPER);
       try {
         send(p, { type: "chat", text: `::${text.replace(/^::/, "")}`, messageType: "public" });
         await sleepTicks(Math.max(1, wait));
       } finally {
-        p.setRights(rights);
+        if (rankId !== undefined) p.setRankId(rankId);
+        else p.setRights(rights);
       }
       return status(find(username));
     }

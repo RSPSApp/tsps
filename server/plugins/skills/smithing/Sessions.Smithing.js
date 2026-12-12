@@ -28,12 +28,14 @@ function start(player, { type, skill = null, remaining, interval, firstDelay = 0
 
 /**
  * A one-off timed action (godsword or shield repairs): `steps` run at their tick offsets from
- * now (offset 0 is this tick); walking off cancels the rest.
+ * now (offset 0 is this tick); walking off cancels the rest. Optional onStop releases
+ * resources owned by the action on both completion and interruption.
  */
-function timeline(player, type, steps) {
+function timeline(player, type, steps, onStop) {
   const ordered = [...steps].sort((a, b) => a.at - b.at);
   start(player, {
     type,
+    onStop,
     remaining: 1,
     interval: 1,
     begin: () => true,

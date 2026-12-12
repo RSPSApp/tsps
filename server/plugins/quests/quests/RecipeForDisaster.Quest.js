@@ -3,7 +3,7 @@
  * Culinaromancer finale. Dialogue and action ids are the OSRS Wiki transcripts.
  */
 module.exports = function registerRecipeForDisasterQuest(api) {
-  const { CombatSpells, CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
+  const { CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts } = require("../QuestRuntime");
 
   const PAGE = "Recipe for Disaster/Another Cook's Quest";
@@ -47,8 +47,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const AMIK_WOM_BRIEFED_ATTRIBUTE = "recipe-for-disaster:amik-wom-briefed";
   const AMIK_WOM_ACTIVE = new WeakSet();
   const AMIK_WOM_PENDING_BRIEFING = new WeakSet();
-  // One Small Favour's mandatory Rantz stages (OneSmallFavour.Quest.js).
-  const OSF_RANTZ_STAGES = new Set([17, 18, 20, 21]);
+  // One Small Favour's Rantz stages, Tindel's ask to the comfy mattress (110-135 on varp 416).
+  const OSF_RANTZ_STAGES = new Set([110, 115, 120, 125, 130, 135]);
   const TCHIKI_COURSE_SWUNG = 256;
   const TCHIKI_CAVE_ENTERED = 512;
   const SKRACH_TREE_PUSHED = 128;
@@ -91,6 +91,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     { name: "King Awowogei", page: "Recipe for Disaster/Freeing King Awowogei", ids: [NpcIdentifiers.AWOWOGEI], item: ItemIdentifiers.STUFFED_SNAKE, flag: 128, variant: "starting-out-inspecting-king-awowogei", finish: "finishing-up-feeding-king-awowogei" },
   ];
   const COUNCIL_IDS = new Set(RESCUES.flatMap(({ ids }) => ids));
+  // The frozen guests are locs, not the seated NPCs used while the feast plays. Read their
+  // exact type/face/seat from the same cached room as its time bubble (+24 tiles below).
+  const COUNCIL_LOC_FLAGS = new Map([
+    [ObjectIdentifiers.DWARF_2, 1],
+    [ObjectIdentifiers.GENERAL_WARTFACE_2, 2], [ObjectIdentifiers.GENERAL_BENTNOZE_2, 2],
+    [ObjectIdentifiers.PIRATE_PETE_2, 4], [ObjectIdentifiers.LUMBRIDGE_GUIDE_2, 8],
+    [ObjectIdentifiers.EVIL_DAVE_2, 16], [ObjectIdentifiers.SKRACH_UGLOGWEE_2, 32],
+    [ObjectIdentifiers.SIR_AMIK_VARZE_2, 64], [ObjectIdentifiers.AWOWOGEI_3, 128],
+  ]);
+
   const STAGE_STARTED = 1;
   const STAGE_OPENING_COMPLETE = 4;
   const STAGE_COMPLETE = 5;
@@ -106,7 +116,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const JUBBLY_BY_PLAYER = new WeakMap();
   const LAMP_PENDING = new WeakMap();
   const FINALE_NPCS = new WeakMap();
-  const MOTHER_PHASES = new WeakMap();
   const FINAL_AREA_BY_PLAYER = new WeakMap();
   const COUNCIL_BY_PLAYER = new WeakMap();
   let pirateRockPilesInstalled = false;
@@ -203,12 +212,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   ]);
   const { createQuestScenes } = require("../QuestScenes");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
-  function ensureCouncilTalkActions() {
-    for (const { id } of COUNCIL_SPAWNS) {
-      const actions = api.core.NpcDefinition.forId(id)?.getActions?.();
-      if (Array.isArray(actions) && !actions.includes("Talk-to")) actions[0] = "Talk-to";
-    }
-  }
   function ensureOgreBoatTalkActions() {
     try {
       for (const id of [4858, 4859, 6260, 6261]) {
@@ -266,7 +269,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     NpcIdentifiers.EVIL_DAVE_3, NpcIdentifiers.EVIL_DAVE_4, NpcIdentifiers.EVIL_DAVE_5]);
   const UNDERWATER_ZONE = { minX: 2938, maxX: 3002, minY: 9470, maxY: 9540, z: 1 };
   const MUDSKIPPER_CAVE = { minX: 2943, maxX: 2957, minY: 9518, maxY: 9535, z: 1 };
-  const CRAB_PEN = { minX: 2970, maxX: 2988, minY: 9513, maxY: 9526, z: 1 };
+  const CRAB_PEN = { minX: 2970, maxX: 2988, minY: 9515, maxY: 9526, z: 1 };
   /** Shadow of the Storm's Uzer ruins: its Evil Dave is the same cache id 902, not the Edgeville rescue. */
   const SHADOW_UZER_DAVE_AREA = { minX: 2700, maxX: 2745, minY: 4875, maxY: 4925, levels: [0, 2] };
   const DAVE_SPICES = [
@@ -587,7 +590,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function frozenRoomFromCache() {
     if (frozenRoomLayout) return frozenRoomLayout;
     const { CacheDefinitions, Location, MapObjects } = api.core;
-    const ids = new Set(FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)));
+    const ids = new Set([...FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)), ...COUNCIL_LOC_FLAGS.keys()]);
     const { minX, maxX, minY, maxY, z } = FROZEN_ROOM_SOURCE;
     const layout = [];
     for (let x = minX; x <= maxX; x++) {
@@ -601,13 +604,23 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return frozenRoomLayout = layout;
   }
   function showFrozenRoom(player) {
-    if (FROZEN_ROOM_BY_PLAYER.has(player)) return;
     const { GameObject, Location, ObjectManager } = api.core;
-    FROZEN_ROOM_BY_PLAYER.set(player, frozenRoomFromCache().map(({ id, x, y, z, type, face }) => {
-      const object = new GameObject(id, new Location(x, y, z), type, face, null).setOwner(player);
+    const wanted = frozenRoomFromCache().filter(({ id }) => !hasFlag(player, COUNCIL_LOC_FLAGS.get(id) ?? 0));
+    const previous = FROZEN_ROOM_BY_PLAYER.get(player) ?? [];
+    const current = previous.filter(object => {
+      if (wanted.some(({ id, x, y, z }) => object.getId() === id
+        && object.getLocation().equals(new Location(x, y, z)))) return true;
+      ObjectManager.deregister(object, true);
+      return false;
+    });
+    for (const { id, x, y, z, type, face } of wanted) {
+      const location = new Location(x, y, z);
+      if (current.some(object => object.getId() === id && object.getLocation().equals(location))) continue;
+      const object = new GameObject(id, location, type, face, null).setOwner(player);
       ObjectManager.register(object, true);
-      return object;
-    }));
+      current.push(object);
+    }
+    FROZEN_ROOM_BY_PLAYER.set(player, current);
   }
   function hideFrozenRoom(player) {
     for (const object of FROZEN_ROOM_BY_PLAYER.get(player) ?? []) api.core.ObjectManager.deregister(object, true);
@@ -619,12 +632,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       hideFrozenRoom(player);
       return;
     }
-    ensureCouncilTalkActions();
     if (inZone(player, DINING_DIMENSION)) showFrozenRoom(player);
     else hideFrozenRoom(player);
     const spawns = [...COUNCIL_SPAWNS, { id: NpcIdentifiers.CULINAROMANCER_2, x: FEAST_HEAD[0], y: FEAST_HEAD[1] }].filter(({ id }) => {
       const rescue = RESCUES.find((entry) => entry.ids.includes(id));
-      return !rescue || !hasFlag(player, rescue.flag);
+      return !rescue;
     });
     const existing = COUNCIL_BY_PLAYER.get(player);
     if (existing?.length === spawns.length && existing.every((npc) => npc?.isRegistered?.() !== false)) return;
@@ -744,9 +756,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const ids = [ObjectIdentifiers.PILE_OF_ROCK_5, ObjectIdentifiers.PILE_OF_ROCK_6,
       ObjectIdentifiers.PILE_OF_ROCK_7, ObjectIdentifiers.PILE_OF_ROCK_8];
     // The underwater entrance is in cache, but its quest rock piles are absent
-    // from the loaded region data. Place them around the entrance's west lip.
-    const tiles = [{ x: 2946, y: 9515 }, { x: 2947, y: 9515 },
-      { x: 2946, y: 9517 }, { x: 2947, y: 9517 }];
+    // from the loaded region data. The cache cliff occupies x2946/2947; place the
+    // piles on its accessible east edge, beside the cave entrance.
+    const tiles = [{ x: 2948, y: 9514 }, { x: 2948, y: 9513 },
+      { x: 2948, y: 9512 }, { x: 2948, y: 9511 }];
     for (let index = 0; index < tiles.length; index++) {
       const tile = tiles[index];
       ObjectManager.register(new GameObject(ids[index], new Location(tile.x, tile.y, 1), 10, 0, null), true);
@@ -1384,7 +1397,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       setPirateState(player, pirateState(player) | 4);
       player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
-      moveTo(player, 2960, 9512, 1);
+      moveTo(player, 2963, 9477, 1);
       setPirateStage(player, 40);
       return;
     }
@@ -1610,25 +1623,41 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.sendMessage(`You have freed ${rescue.name}.`);
   }
 
-  function handleCouncilInteraction(event) {
-    const { player, npcId } = event;
-    if (!inZone(player, DINING_DIMENSION) || stage(player) < STAGE_OPENING_COMPLETE) return false;
-    const option = event.definition?.getActions?.()?.[event.clickType - 1];
-    if (option !== "Talk-to" && option !== "Inspect") return false;
-    const rescue = RESCUES.find((entry) => entry.ids.includes(npcId));
-    if (!rescue) return false;
+  function councilObjectRescue(event) {
+    const { player, object } = event;
+    if (!player || !object || !inZone(player, DINING_DIMENSION)
+      || stage(player) < STAGE_OPENING_COMPLETE || quest.isComplete(player)
+      || player.getAttribute(FEAST_PENDING_ATTRIBUTE) || Feast.get(player)
+      || object.getOwner() !== player || object.getPrivateArea() !== player.getPrivateArea()
+      || !FROZEN_ROOM_BY_PLAYER.get(player)?.includes(object)) return null;
+    const flag = COUNCIL_LOC_FLAGS.get(event.definition?.id);
+    return RESCUES.find(entry => entry.flag === flag && !hasFlag(player, flag)) ?? null;
+  }
+
+  function inspectCouncil(event) {
+    const rescue = councilObjectRescue(event);
+    if (!rescue || event.definition.getActions()?.[event.clickType - 1] !== "Inspect") return;
     event.handled = true;
+    const { player } = event;
     if (!rescueRequirement(player, rescue.flag)) {
       player.sendMessage(rescueRequirementText(rescue.flag));
-      return true;
+      return;
     }
-    if (hasFlag(player, rescue.flag)) return true;
-    if (has(player, rescue.item)) {
-      player.sendMessage(`Use the prepared item on ${rescue.name} to free them.`);
-      return true;
-    }
-    player.sendMessage(`Speak to Aris about freeing ${rescue.name} to learn the next step.`);
-    return true;
+    startRescue(player, rescue);
+  }
+
+  function feedCouncil(event) {
+    const rescue = councilObjectRescue(event);
+    if (!rescue || event.itemId !== rescue.item) return;
+    const handover = { ...event, npcId: rescue.ids[0] };
+    rescueByItem(handover);
+    event.handled = handover.handled;
+  }
+
+  function startRescue(player, rescue) {
+    if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
+    if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
+    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, rescue.variant);
   }
 
   function handleArisInteraction(event) {
@@ -1644,18 +1673,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage(rescueRequirementText(pending[0].flag));
       return true;
     }
-    const startRescue = (rescue) => {
-      if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
-      if (rescue.flag === 64) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
-      require("../QuestRuntime").startTranscript(api, player, npcId, rescue.page, rescue.variant);
-    };
     if (available.length === 1) {
-      startRescue(available[0]);
+      startRescue(player, available[0]);
       return true;
     }
     const showRescueChoices = (offset = 0) => {
       const page = available.slice(offset, offset + 4);
-      const choices = page.flatMap((rescue) => [`Free ${rescue.name}`, () => startRescue(rescue)]);
+      const choices = page.flatMap((rescue) => [`Free ${rescue.name}`, () => startRescue(player, rescue)]);
       if (offset + page.length < available.length) {
         choices.push("More rescues…", () => showRescueChoices(offset + page.length));
       }
@@ -1978,28 +2002,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     NpcIdentifiers.AGRITH_NA_NA, NpcIdentifiers.FLAMBEED, NpcIdentifiers.KARAMEL,
     NpcIdentifiers.DESSOURT, NpcIdentifiers.GELATINNOTH_MOTHER, NpcIdentifiers.CULINAROMANCER_9,
   ];
-  // These cache variants are white/air, blue/water, orange/melee, brown/earth,
-  // red/fire, and green/ranged. The OSRS Wiki documents an 18-second cycle.
-  const MOTHER_COLOURS = [
-    { id: 4884, colour: "white", style: "air" },
-    { id: 4885, colour: "blue", style: "water" },
-    { id: 4886, colour: "orange", style: "melee" },
-    { id: 4887, colour: "brown", style: "earth" },
-    { id: 4888, colour: "red", style: "fire" },
-    { id: 4889, colour: "green", style: "ranged" },
+  // The Gelatinnoth Mother cycles through six cache forms (plugins/npcs/GelatinnothMother.plugin.js,
+  // which owns her colours, weakness and attack). Death reports the form she wears, so every
+  // form must advance the same wave.
+  const MOTHER_FORMS = [
+    NpcIdentifiers.GELATINNOTH_MOTHER, NpcIdentifiers.GELATINNOTH_MOTHER_2, NpcIdentifiers.GELATINNOTH_MOTHER_3,
+    NpcIdentifiers.GELATINNOTH_MOTHER_4, NpcIdentifiers.GELATINNOTH_MOTHER_5, NpcIdentifiers.GELATINNOTH_MOTHER_6,
   ];
-  const MOTHER_ELEMENTAL_SPELL_KEYS = {
-    air: ["WIND_STRIKE", "WIND_BOLT", "WIND_BLAST", "WIND_WAVE", "WIND_SURGE"],
-    water: ["WATER_STRIKE", "WATER_BOLT", "WATER_BLAST", "WATER_WAVE", "WATER_SURGE"],
-    earth: ["EARTH_STRIKE", "EARTH_BOLT", "EARTH_BLAST", "EARTH_WAVE", "EARTH_SURGE"],
-    fire: ["FIRE_STRIKE", "FIRE_BOLT", "FIRE_BLAST", "FIRE_WAVE", "FIRE_SURGE"],
-  };
-  const MOTHER_ELEMENTAL_SPELLS = Object.fromEntries(Object.entries(MOTHER_ELEMENTAL_SPELL_KEYS).map(([element, keys]) => [
-    element, new Set(keys.map((key) => Number(CombatSpells[key]?.spellId?.())).filter(Number.isFinite)),
-  ]));
-  // The Mother changes to six cache NPC variants as its weakness cycles. Death
-  // reports the transformed id, so every variant must advance the same wave.
-  const FINAL_NPCS = new Set([...FINAL_WAVES, ...MOTHER_COLOURS.map(({ id }) => id)]);
+  const FINAL_NPCS = new Set([...FINAL_WAVES, ...MOTHER_FORMS]);
 
   function createFinalRoomArea(player) {
     const { Boundary, PrivateArea } = api.core;
@@ -2017,17 +2027,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         // Keep the NPC's combat stopwatch fresh only for the owner in this
         // encounter. Incoming hits stay on the ordinary combat path.
         npc.getCombat?.()?.getLastAttack?.()?.reset?.();
-        const mother = MOTHER_PHASES.get(npc);
-        if (mother) {
-          mother.ticks++;
-          if (mother.ticks >= 30) {
-            mother.ticks = 0;
-            mother.index = (mother.index + 1) % MOTHER_COLOURS.length;
-            const phase = MOTHER_COLOURS[mother.index];
-            npc.setNpcTransformationId?.(phase.id);
-            this.owner.sendMessage(`The Gelatinnoth Mother turns ${phase.colour}.`);
-          }
-        }
       }
     }
     return new RecipeForDisasterFinalRoom();
@@ -2083,35 +2082,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
   }
 
-  function motherPhaseFor(target) {
-    if (!target?.isNpc?.()) return null;
-    const state = MOTHER_PHASES.get(target);
-    if (!state) return null;
-    return MOTHER_COLOURS[state.index];
-  }
-
-  function enforceMotherWeakness({ npc, hit }) {
-    const attacker = hit?.getAttacker?.();
-    const phase = motherPhaseFor(npc);
-    if (!phase || !attacker?.isPlayer?.() || Number(attacker.getAttribute(FINAL_FIGHT_ATTRIBUTE)) !== 5
-      || !hit || typeof hit.getHits !== "function" || hit.isAccurate?.() !== true) return;
-    let matches = false;
-    if (phase.style === "melee" || phase.style === "ranged") {
-      matches = hit.getCombatType?.() === CombatType?.[phase.style.toUpperCase()];
-    } else if (hit.getCombatType?.() === CombatType?.MAGIC) {
-      const spellId = Number(hit.getSpell?.()?.spellId?.());
-      matches = MOTHER_ELEMENTAL_SPELLS[phase.style]?.has(spellId) === true;
-    }
-    if (matches) return;
-    if (typeof hit.setTotalDamage === "function") hit.setTotalDamage(0);
-    else for (const damage of hit.getHits()) damage.setDamage(0);
-    const message = `The ${phase.colour} Gelatinnoth Mother can only be hurt by ${phase.style} attacks.`;
-    if (attacker.getAttribute("recipe-for-disaster:mother-style-message") !== message) {
-      attacker.setAttribute("recipe-for-disaster:mother-style-message", message);
-      attacker.sendMessage(message);
-    }
-  }
-
   function applyKaramelMagicEffects({ attacker, target, hit }) {
     if (!attacker?.isNpc?.() || attacker.getId?.() !== NpcIdentifiers.KARAMEL
       || !target?.isPlayer?.() || !FINAL_AREA_BY_PLAYER.has(target)
@@ -2158,10 +2128,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (npc && typeof npc === "object") {
       area.enter(npc);
       FINALE_NPCS.set(npc, { player, wave });
-      if (wave === 5) {
-        npc.setNpcTransformationId?.(MOTHER_COLOURS[0].id);
-        MOTHER_PHASES.set(npc, { index: 0, ticks: 0 });
-      }
       ACTIVE_FINAL_NPC_BY_PLAYER.set(player, npc);
     }
     player.setAttribute(FINAL_FIGHT_ATTRIBUTE, wave);
@@ -2496,13 +2462,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       setSkrachStage(player, 140);
       return;
     }
-    if (isItemPair(event, ItemIdentifiers.RAW_CHOMPY, ItemIdentifiers.IRON_SPIT)) {
-      event.handled = true;
-      if (!hasSpace(player)) return;
-      player.getInventory().deleteNumber(ItemIdentifiers.RAW_CHOMPY, 1);
-      player.getInventory().adds(ItemIdentifiers.SKEWERED_CHOMPY, 1);
-      return;
-    }
   }
 
   function handleSkrachObjectInteraction(event) {
@@ -2599,6 +2558,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.getInventory().deleteNumber(ItemIdentifiers.SKEWERED_CHOMPY, 1);
       player.getInventory().adds(Math.random() < Math.max(0, (41 - level(player, Skill.COOKING)) * 0.02)
         ? ItemIdentifiers.BURNT_CHOMPY : ItemIdentifiers.COOKED_CHOMPY, 1);
+      player.getInventory().forceAdd(player, new api.core.Item(ItemIdentifiers.IRON_SPIT, 1));
       return;
     }
     if (spitRoasts.includes(objectId) && itemId === ItemIdentifiers.RAW_JUBBLY) {
@@ -2610,22 +2570,20 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       setSkrachStage(player, result === ItemIdentifiers.COOKED_JUBBLY ? 160 : 150);
       return;
     }
-    if ([ObjectIdentifiers.FIRE, ObjectIdentifiers.FIRE_2, ObjectIdentifiers.FIRE_3,
-      ObjectIdentifiers.FIRE_4, ObjectIdentifiers.FIRE_5, ObjectIdentifiers.FIRE_6,
-      ObjectIdentifiers.FIRE_7].includes(objectId) && itemId === ItemIdentifiers.SKEWERED_CHOMPY) {
-      event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.SKEWERED_CHOMPY, 1);
-      const cooked = Math.random() < Math.max(0, (41 - level(player, Skill.COOKING)) * 0.02)
-        ? ItemIdentifiers.BURNT_CHOMPY : ItemIdentifiers.COOKED_CHOMPY;
-      player.getInventory().adds(cooked, 1);
-      if (cooked === ItemIdentifiers.COOKED_CHOMPY && player.getLocation().getX() >= 2700
-        && player.getLocation().getY() < 3300) {
-        setSkrachBit(player, 16);
-        setSkrachStage(player, 80);
-        require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.OGRE_BOAT,
-          "Recipe for Disaster/Freeing Skrach Uglogwee", "ranting-with-rantz-after-cooking-the-chompy-on-the-beach");
-      }
-    }
+  }
+
+  /** The skewered chompy is cooked on a fire as any spit roast is; cooked on the Karamja side, it brings the boat. */
+  function handleSkrachChompyCooked({ player, itemId }) {
+    if (itemId !== ItemIdentifiers.COOKED_CHOMPY
+      || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 32) || !(skrachState(player) & 1)
+      || player.getLocation().getX() < 2700 || player.getLocation().getY() >= 3300) return;
+    setSkrachBit(player, 16);
+    setSkrachStage(player, 80);
+    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.OGRE_BOAT,
+      "Recipe for Disaster/Freeing Skrach Uglogwee", "ranting-with-rantz-after-cooking-the-chompy-on-the-beach");
+    // The scene interrupts the cooking: left running, each skewered chompy of a cook-menu batch would cook
+    // under the open scene and restart it. Cooking the next one is a new use, as it was before the cooking rewrite.
+    api.emitCustomEvent("player:interaction-cleared", { player, reason: "interface" });
   }
 
   function locationNearFeldip(player) {
@@ -3002,6 +2960,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { player, objectId } = event;
     const { ObjectIdentifiers } = api.core;
     if (![ObjectIdentifiers.AWOWOGEI, ObjectIdentifiers.AWOWOGEI_2, ObjectIdentifiers.AWOWOGEI_3].includes(objectId)
+      || inZone(player, DINING_DIMENSION)
       || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)
       || !completedQuest(player, "monkey_madness_i")) return;
     const option = event.definition?.getActions?.()?.[event.clickType - 1];
@@ -3944,6 +3903,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnItem(handleGuideCakeItems, { noted: false });
   api.onItemOnItem(handleDaveStewMix, { noted: false });
   api.onItemOnNpc(rescueByItem);
+  api.onItemOnObject(feedCouncil, { noted: false });
   api.onItemOnNpc(handleDaveStewTaste);
   api.onItemOnNpc(refuseHotCake);
   api.onItemOnNpc(handleNungItem);
@@ -3951,6 +3911,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnNpc(handleAwowogeiOffer);
   api.onItemOnObject(handleGoblinIngredients, { noted: false });
   api.onItemOnObject(handleSkrachItemOnObject, { noted: false });
+  api.onCustomEvent("cooking:success", handleSkrachChompyCooked);
   api.onCustomEvent("swamp-bubbles:gas-collected", handleSkrachGasCollected);
   api.onItemOnObject(handleEvilChickenShrine, { noted: false });
   api.onItemOnObject(handleAwowogeiObjects, { noted: false });
@@ -3966,7 +3927,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcDeath(handleBigSnakeDeath);
   api.onCanAttack(requireOgreHuntingGear);
   api.onCanAttack(enforceFlambeedIceGloves);
-  api.onNpcHitModify(enforceMotherWeakness);
   api.onCombatHitResolved(applyKaramelMagicEffects);
   api.onPrayerDisabled(disableFinalRoomPrayers);
   api.onPlayerDeath(handleFinalRoomDeath);
@@ -4019,7 +3979,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onPlayerLogin(syncQuestState);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", syncQuestState);
-  api.onNpcInteraction(handleCouncilInteraction);
+  api.onObjectInteraction(inspectCouncil);
   installPirateRockPiles();
   ensureOgreBoatTalkActions();
 };

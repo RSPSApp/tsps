@@ -46,6 +46,9 @@ const SCRIPT_JOURNAL_RESET = 6844;
 const SCRIPT_MAINMODAL_OPEN = 2524;
 const SCRIPT_JOURNAL_SHOW = 6845;
 const MAGIC_TAB = 6;
+/** 218:199 and 218:200's tenth cache op. */
+const SPELL_BUTTONS = [(218 << 16) | 199, (218 << 16) | 200];
+const SWAP_EFFECT_OP = 10;
 
 let core;
 let effect;
@@ -218,6 +221,13 @@ function spellOnItem(event) {
   cast(player, event.spellName, slot, itemId, true);
 }
 
+/** The two spells' "Swap-Effect" menu op: the same flip as the relic interface's alchemy toggle. */
+function swapEffect(event) {
+  if (event.action !== SWAP_EFFECT_OP || !active(event.player)) return false;
+  Toggles.flip(event.player, core.CacheDefinitions.getDbRowId(effect.alchemyToggle));
+  return true;
+}
+
 function holdsLedger(player) {
   const id = core.ItemIdentifiers[effect.ledger];
   return player.getInventory().contains(id) || player.getEquipment().get(core.Equipment.SHIELD_SLOT)?.getId?.() === id;
@@ -275,6 +285,7 @@ module.exports = function attach(api) {
   core = api.core;
   effect = Common.data.effects.transmute;
   api.onSpellOnItem(spellOnItem);
+  api.onInterfaceActionButton(SPELL_BUTTONS, swapEffect);
   api.onSpellRuneBypass(natureRunes);
   api.onItemOnItem(itemOnLedger);
   api.onItemAction("Transmutation ledger", { Read: ({ player }) => readLedger(player) });

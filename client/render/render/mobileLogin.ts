@@ -187,6 +187,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS } from "./constants";
+import { loginFormFieldAt } from "../../game/login/renderer/layout/geometry";
 
 export function shouldUseMobileLoginInput(host: WebGLOsrsRendererHost, ): boolean {
 
@@ -215,13 +216,10 @@ export function resolveLoginFieldAt(host: WebGLOsrsRendererHost, y: number): 0 |
             return input && y >= input.y - 12 && y < input.y + 3 ? 0 : undefined;
         }
 
-        if (y >= host.LOGIN_FIELD_BASE_Y - 12 && y < host.LOGIN_FIELD_BASE_Y + 3) {
-            return 0;
-        }
-        if (y >= host.LOGIN_FIELD_BASE_Y + 3 && y < host.LOGIN_FIELD_BASE_Y + 18) {
-            return 1;
-        }
-        return undefined;
+        // Only touches come here. The wider bands apply while the form is what the finger is on.
+        const formOnTop = state.loginIndex === LoginIndex.LOGIN_FORM
+            && !state.serverListOpen && !state.worldSelectOpen;
+        return loginFormFieldAt(y, formOnTop);
     
 }
 

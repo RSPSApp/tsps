@@ -26,10 +26,11 @@ before(async () => {
 });
 
 function fixture(t, { points = 50 } = {}) {
-  const player = new Player(null), messages = [], sounds = [], strings = [];
+  const player = new Player(null), messages = [], sounds = [], strings = [], varbits = [];
   const sender = new Proxy({
     sendSoundEffect(...args) { sounds.push(args); return sender; },
     sendString(text) { strings.push(text); return sender; },
+    sendVarbit(...args) { varbits.push(args); return sender; },
   }, { get: (target,key) => target[key] ?? (() => sender) });
   t.mock.method(player, 'getPacketSender', () => sender);
   t.mock.method(player, 'sendMessage', (text) => messages.push(text));
@@ -38,7 +39,7 @@ function fixture(t, { points = 50 } = {}) {
   player.getSkillManager().setCurrentLevel(Skill.PRAYER, points, false);
   player.getSkillManager().setMaxLevel(Skill.HITPOINTS, 99);
   player.getSkillManager().setCurrentLevel(Skill.HITPOINTS, 99, false);
-  return { player, messages, sounds, strings, points: () => player.getSkillManager().getCurrentLevel(Skill.PRAYER) };
+  return { player, messages, sounds, strings, varbits, points: () => player.getSkillManager().getCurrentLevel(Skill.PRAYER) };
 }
 
 /** Switches a prayer on and lets the free activation tick pass. */
@@ -65,7 +66,8 @@ test('locked prayers report their own name and exact Prayer requirement in a mes
   f.player.getSkillManager().setMaxLevel(Skill.PRAYER, 1);
   for (const [name, prayer] of Object.entries(PrayerData)) {
     if (!(prayer instanceof PrayerData)) continue;
-    const formatted = name.toLowerCase().split('_').map(word => ['of', 'from'].includes(word) ? word : word[0].toUpperCase() + word.slice(1)).join(' ');
+    // Ruinous Powers names are written out (Fumus' Vow, Protect Item), not read off the field.
+    const formatted = prayer.ruinousBit >= 0 ? prayer.getPrayerName() : name.toLowerCase().split('_').map(word => ['of', 'from'].includes(word) ? word : word[0].toUpperCase() + word.slice(1)).join(' ');
     assert.equal(prayer.getPrayerName(), formatted);
     if (prayer.requirement === 1) continue;
     assert.equal(PrayerHandler.canUse(f.player, prayer, true), false);
@@ -85,6 +87,21 @@ test('Chivalry also needs 65 Defence, not the 60 the old check used', (t) => {
   assert.equal(f.messages.at(-1), 'You need a Defence level of at least 65 to use Chivalry.');
   f.player.getSkillManager().setMaxLevel(Skill.DEFENCE, 65);
   assert.equal(PrayerHandler.canUse(f.player, PrayerData.CHIVALRY, true), true);
+});
+
+test('Piety, Rigour and Augury name themselves when Defence is under 70', (t) => {
+  t.mock.method(PluginManager, 'emitPrayerDisabled', () => null);
+  const f = fixture(t);
+  f.player.getSkillManager().setMaxLevel(Skill.PRAYER, 99);
+  f.player.getSkillManager().setMaxLevel(Skill.DEFENCE, 69);
+  for (const prayer of [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY]) {
+    assert.equal(PrayerHandler.canUse(f.player, prayer, true), false);
+    assert.equal(f.messages.at(-1), `You need a Defence level of at least 70 to use ${prayer.getPrayerName()}.`);
+  }
+  f.player.getSkillManager().setMaxLevel(Skill.DEFENCE, 70);
+  for (const prayer of [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY]) {
+    assert.equal(PrayerHandler.canUse(f.player, prayer, true), true);
+  }
 });
 
 test('a prayer costs a point every 60 / drain effect ticks at 0 prayer bonus', (t) => {
@@ -173,4 +190,26 @@ test('actual quick-prayer toggles play four activations but one manual group-off
   quick.handleWidgetAction(541,4,1);quick.setPrayers(Array(30).fill(null));f.sounds.length=0;
   quick.handleWidgetAction(541,4,1);
   assert.deepEqual(f.sounds,[],'empty-preset refusal adds no activation/off');
+});
+
+test('the quick-prayer orb refuses with the recorded lines: none selected, then 0 Prayer points', t => {
+  t.mock.method(PluginManager,'emitPrayerDisabled',()=>null);
+  const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
+  const orb=CacheDefinitions.getComponentId('orbs:prayerbutton');
+  assert.notEqual(orb,null);
+  const f=fixture(t);const quick=f.player.getQuickPrayers();
+  quick.setPrayers(Array(30).fill(null));
+  // Recordings 237/01098 t7384, 241/1001364 t1364 (nothing selected): the line, no varbit.
+  assert.equal(quick.handleWidgetAction(orb>>16,orb&0xffff,1),true);
+  assert.deepEqual(f.messages,["You haven't selected any quick-prayers."]);
+  assert.deepEqual(f.sounds,[]);
+  assert.deepEqual(f.varbits,[]);
+  const selected=Array(30).fill(null);selected[PrayerHandler.PROTECT_FROM_MELEE]=PrayerData.PROTECT_FROM_MELEE;
+  quick.setPrayers(selected);
+  f.player.getSkillManager().setCurrentLevel(Skill.PRAYER,0,false);f.messages.length=0;
+  // Recording 243/1002313 t5770-5773: every 0-point orb click sends this line, no sound, no varbit.
+  quick.handleWidgetAction(orb>>16,orb&0xffff,1);quick.handleWidgetAction(orb>>16,orb&0xffff,1);
+  assert.deepEqual(f.messages,["You've run out of prayer points.","You've run out of prayer points."]);
+  assert.deepEqual(f.sounds,[]);
+  assert.equal(f.player.getPrayerActive().some(Boolean),false);
 });

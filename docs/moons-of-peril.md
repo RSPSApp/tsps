@@ -51,6 +51,14 @@ so that part is a choice, not a capture. When a special takes the Moon away, it 
 The Moons' own NPC ids have no name in the cache, so the stat loader skips them; they take
 their visible forms' stats (13011-13013).
 
+### Lobby observation
+
+Players near a Moon's statue see its special-attack NPCs and scenery, including when the arena
+is empty. The preview has no gameplay rewards or effects on spectators. It forwards visual
+packets only: neither personal synth sounds nor area sounds are forwarded to lobby viewers
+(recordings 1104/1135).
+
+
 ## Sources
 
 | Recording | Revision | World | What it has |
@@ -180,6 +188,21 @@ special's tile:
 
 ## Blood Moon
 
+### Blood Moon step-under
+
+Stepping under Blood Moon during its normal three-hit combo avoids the third attack as well as
+its healing: no third accuracy/damage roll, curse stack or siphon. Earlier attacks and the separate
+off-glyph burn still apply (OSRS Wiki, Moons of Peril/Strategies).
+
+
+
+### Blood special damage timing
+
+Rain pools hurt only on their explosion cue, not while forming or fading. Jaguar cleaves resolve
+on the strike tick after player movement, and no seventh cleave fires after retreat. Entering an
+otherwise empty arena immediately shows its current normal-attack circle.
+
+
 ### Blood Jaguar (New Moon)
 
 | Tick | What happens | Source |
@@ -190,7 +213,7 @@ special's tile:
 | 3 | "<col=e00a19>You suddenly feel drained. A blood jaguar is shaping from your blood!</col>". The player takes up to 15 damage, which heals the Moon. Moon animation 11000 (`npc_djinn_01_magic`, delay 30) every 6 ticks from here. Projectile 2227 from the Moon to the jaguar by the safe glyph. | capture; Wiki |
 | 7, then every 6 | 24 `pmoon_boss_blood_pool` locs (51046, shape 10) on the ring next to the Moon (every tile at x=-1 or +5, y=-1..+5, and at y=-1 or +5, x=-1..+5). Sounds 8783, 8729. Despawn animation after 3 ticks, removed after 5. Seven waves. | capture |
 | 10, then every 6 | Jaguars attack (animation 10959, sounds 8819 and 7878). Each cleaves the two tiles in front for up to 9, and pools hit for up to 6. Jaguar damage heals the Moon 3x and pool damage 2x. A hit shows loc animation `vfx_djinn_blood_pool_attack_01` on the pool tile and projectile 2227 to the Moon. | capture; Wiki |
-| - | Hitting the jaguar by the safe glyph gives back the sapped hitpoints: a heal hitsplat equal to the damage dealt, capped by `pmoon_boss_ad_hp`, which counts down to 0. At 0: "This jaguar doesn't possess any of your blood!" | capture; Wiki (up to 25) |
+| - | Hitting the jaguar by the safe glyph gives back the sapped hitpoints: a heal hitsplat of `floor(damage / 5)`, capped by remaining `pmoon_boss_ad_hp` and missing player HP (recording 1693: 32→6, 10→2, 36→3 capped). `pmoon_boss_ad_hp` counts down to 0. At 0: "This jaguar doesn't possess any of your blood!" | capture; Wiki (up to 25) |
 | ~43 | The floor locs despawn (animation 10980). Jaguars play 10960 and lose their ops. | capture |
 | ~45 | Moon attackable again. The next circle spawns at glyph 1, and the focus becomes 1 eight ticks later. Jaguars are removed two ticks later. | capture |
 
@@ -237,6 +260,7 @@ Stacks fall by 2 every 5 ticks (Wiki), and relighting both braziers clears them.
 | 8, then every 8 | Ice floor waves: map animations `vfx_djinn_ice_floor_spawn_01`, then `_idle_01` (delay 30) and `_attack_01` (delay 90), on 27-132 tiles in crosses around the blocks. Area sounds 8925 and 8909 (delay 70) at each block. A shard hit does light damage, on wave+3, judged after wave+2's movement: captured players step off on wave+2 unharmed, and the one captured hit lands on wave+3. | capture; Wiki |
 | - | The block's bar is headbar 22, 160 wide, empty after the last punch; the cracked block stays. | capture |
 | - | Punching the target block (unarmed, animation 422) does 8 per hit (9 at rev 226, hitsplat 43) off `ad_hp` (sound 8919). At 0: `icicle_state` set to that block, `wearprevent` 0, "You retrieve your weapon from within the cracked ice.", the weapon category comes back, the block cracks (11032), sounds 8921 and 3284. Clicking again: "You've already retrieved your weapon!" | capture |
+| - | A player who walks in partway through gets a smaller block: rsprox 1104 enters at tick 21 (the weapon freezes at 22) and gets `ad_hp` 48, six punches. Ours scales the 72 to the time left between the freeze (4) and the burst (51), rounded up to whole punches; one capture, so the exact formula is a fit. In after the burst, nothing freezes. | capture 1104; Wiki (specials scale to the time left on entry) |
 | 9-51 | The Moon loses about 7-8 hitpoints every 8 ticks while away. | capture |
 | 51 | All blocks explode (11035, sound 8924) and are removed a tick later. The circle returns at glyph 5. | capture |
 | 55 | The Moon comes back (`jump=true`, 11011). Focus 4, then 5. | capture |
@@ -363,6 +387,12 @@ and the moss lizard traps (below) are the Hunter plugin's.
 | Moonlight potion (`Potions.plugin.js`) | Prayer: the greater of 7 + 25% Prayer and 7 + 30% Herblore (none below 38 Herblore). Attack, Strength, Defence: 3 + 10% from 33 Herblore, 5 + 15% from 45 / 55 / 66; Defence 7 + 20% from 70, held like a divine potion's for five minutes without its damage. | Wiki |
 | Leaving Neypotzli | Bream, moss lizards, grubs, paste and sulphurous essence go and moonlight potions turn into vials of water: "The resources from Neypotzli fizzle to dust as they are severed from its magic." Checked on every map square crossed and at login; a copy of Neypotzli counts as Neypotzli. Neypotzli is the caverns (x 1344-1535, y 9536-9727, plane 0) and the antechamber (x 1408-1471, y 9600-9663, plane 1). | capture (essence: local 1001301 tick 2048, rev 237); Wiki |
 
+Cooking commits at most one action per player per world tick, including a stove re-click after
+the automatic cook on that tick. Re-clicking keeps automatic cooking going. The existing
+Cooking-level chances still determine a second bream or extra lizard meat; two fish are not
+guaranteed. This addresses #7050 item 1 only; potion batching and river timing/lanes remain open.
+The packet/repeater regression is in `server/tests/perilous-moons-camp-instance.test.cjs`.
+
 ## Moss lizard traps
 
 `plugins/skills/hunter/Dungeon.Hunter.js`, at the two spots in the Earthbound Cavern: four rocks in a
@@ -445,6 +475,18 @@ Where neither a capture nor the Wiki gives the value, the data marks it `estimat
   only client-side; the server lets the player walk through them.
 - Blinding's glance takes 12 (8 in Clones) off the hit's damage rather than its max hit.
 
+### Late entry during Blood Jaguars
+
+An entrant joining at special offsets 3–41 schedules their initial drain for entry +3 ticks,
+with the message and projectile, once only. The raise sound plays at entry +1.
+Entries at offsets 42–44 have no drain because it could not land before retreat. Leaving or stopping the special cancels
+it. This implementation retains the existing 1–15 damage roll and matching Moon heal.
+**Parity limit:** recording 1104's offset-39 entry shows the delayed effect but a zero hitsplat;
+the retained late-entry damage roll is not established by that recording. Scaling across late
+entry offsets remains unresolved.
+
+
+
 ## Status
 
 Built and checked with the agent MCP:
@@ -456,7 +498,7 @@ Built and checked with the agent MCP:
 - **The reward room:** claiming, the loot, withdrawing and banking, the kill count, Eyatlalli's
   sacrifice and essence.
 
-Bloodrager: the dual macuahuitl rolls two splats with the maximum divided between them; a missed first ordinary splat makes the second miss. Each accurate splat with the full Blood Moon set (including broken armour) has a 33% chance to bring the next attack one tick earlier, capped at one tick per attack. Blood Infusion rolls each splat independently with 25% more accuracy and maximum hit and guarantees that effect if either is accurate. The engine uses one tick between splats for both NPC and player targets; player-target spacing follows the general equipment description and is not capture-verified. The effect is evaluated when the attack is launched; exact retail proc timing has not been captured here.
+Bloodrager: the dual macuahuitl rolls two splats with the maximum divided between them; a missed first ordinary splat makes the second miss. Each accurate splat with the full Blood Moon set (including broken armour) has a 33% chance to bring the next attack one tick earlier, capped at one tick per attack. Blood Infusion rolls each splat independently with 25% more accuracy and maximum hit and guarantees that effect if either is accurate. The engine uses one tick between splats for both NPC and player targets; player-target spacing follows the general equipment description and is not capture-verified. The effect is evaluated when the attack is launched. rsprox captures 3929 and 3932 match that: a proc shows `special_dual_macuahuitl_spotanim` (2792) in slot 1 on the swing that procs, before its hits land, and the next swing comes 3 ticks later (see weapon-data.md, "Dual macuahuitl").
 
 Frostweaver (Blue Moon set effect) is documented in `blue-moon-spear.md`.
 
@@ -535,3 +577,4 @@ Not done: the Neypotzli HUD (interface 869) and the glyph action.
 - How a special's pieces look to a second player in the same arena (no recording has one).
 - River fishing in rev 241: how often fish come and how lanes are chosen (the captures are rev 237's click zones).
 - Weapon-freeze punch damage: 9 at rev 226, 8 at 234-237.
+- Late-drain scaling for Blood Jaguar entry offsets 3–44.

@@ -11,7 +11,7 @@
     "y": 3219,
     "z": 0
   },
-  "_starterKit": "Wiki: Tutorial Island's completion items and a Dramen staff. A new Grid Master character's login (rsprox 3275) confirms it: these 19 items, same ids and amounts, an empty inventory before them. The same login gives the start tile, Herblore 3 (174 XP; its only skill XP besides Hitpoints' 1,154) and the auto-complete line (type 0).",
+  "_starterKit": "Wiki: Tutorial Island's completion items and a Dramen staff. A new Grid Master character's login (rsprox 3275) confirms it: these 19 items, same ids and amounts, an empty inventory before the first orb/grid opening. The same login gives the start tile, Herblore 3 (174 XP; its only skill XP besides Hitpoints' 1,154) and the auto-complete line (type 0).",
   "startingLevels": {
     "HERBLORE": 3
   },

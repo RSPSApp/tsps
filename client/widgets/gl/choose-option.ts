@@ -1,3 +1,4 @@
+import { HapticEvent, haptic } from "../../game/input/Haptics";
 import { ClickMode } from "../../game/InputManager";
 import { BitmapFont } from "../../rs/font/BitmapFont";
 import { getClientCycle } from "../../network/ServerConnection";
@@ -115,20 +116,45 @@ export type ChooseOptionMenuLayout = { startEntry: number; spacing: number; scro
 const GAME_OPTION_MINIMENU_START_ENTRY = 13;
 const GAME_OPTION_MINIMENU_SPACING = 14;
 const MAX_MENU_SPACING_PX = 100;
+/**
+ * Ours: the least spacing on the mobile gameframe (toplevel_osm), where the menu is tapped. The
+ * stock 15px row is about 11 CSS px on a phone, so neighbouring entries could not be told apart
+ * under a finger; this makes the row 28px, about twice that. A larger setting still applies.
+ */
+export const MOBILE_MIN_MENU_SPACING_PX = 13;
+const MOBILE_GAMEFRAME_ROOT = 601;
 const DEFAULT_MENU_LAYOUT: ChooseOptionMenuLayout = { startEntry: 0, spacing: 0, scrollbar: false };
 let menuLayout: ChooseOptionMenuLayout = DEFAULT_MENU_LAYOUT;
 
 /** The minimenu layout the client's settings ask for. Ours: the spacing is in pixels. */
-export function readChooseOptionMenuLayout(client: any): ChooseOptionMenuLayout {
+export function readChooseOptionMenuLayout(
+    client: any,
+    /** The longest list the menu shows and the screen height, both in menu pixels. */
+    fit?: { entries: number; height: number },
+): ChooseOptionMenuLayout {
     const option = (id: number): number => {
         const value = Number(client?.gameOptions?.get?.(id));
         return Number.isFinite(value) ? value | 0 : 0;
     };
     return {
         startEntry: Math.max(0, option(GAME_OPTION_MINIMENU_START_ENTRY)),
-        spacing: Math.max(0, Math.min(MAX_MENU_SPACING_PX, option(GAME_OPTION_MINIMENU_SPACING))),
+        spacing: Math.max(
+            mobileMinSpacing(client, fit),
+            Math.min(MAX_MENU_SPACING_PX, option(GAME_OPTION_MINIMENU_SPACING)),
+        ),
         scrollbar: client?.minimenuScrollEnabled === true,
     };
+}
+
+/**
+ * The touch spacing, less whatever a long menu needs to stay on the screen: a finger cannot
+ * scroll the menu, so a crowd's menu must not push Cancel off the bottom sooner than before.
+ */
+function mobileMinSpacing(client: any, fit?: { entries: number; height: number }): number {
+    if (client?.widgetManager?.rootInterface !== MOBILE_GAMEFRAME_ROOT) return 0;
+    if (!fit || fit.entries <= 0) return MOBILE_MIN_MENU_SPACING_PX;
+    const room = Math.floor((fit.height - MENU_HEIGHT_BASE_PX) / fit.entries) - MENU_ROW_HEIGHT_PX;
+    return Math.max(0, Math.min(MOBILE_MIN_MENU_SPACING_PX, room));
 }
 
 /** Sets the layout every menu is measured and drawn with (the draw pass reads it each frame). */
@@ -712,7 +738,11 @@ export function drawChooseOptionMenu(
         typeof renderScale === "number" && renderScale > 0 ? renderScale : getUiScale(cssW, cssH);
     const hostW = glr.width | 0;
     const hostH = glr.height | 0;
-    setChooseOptionMenuLayout(readChooseOptionMenuLayout(globalClient));
+    const longest = Math.max(
+        menu.entries?.length ?? 0,
+        ...(menu.entries ?? []).map((e: any) => e?.subEntries?.length ?? 0),
+    );
+    setChooseOptionMenuLayout(readChooseOptionMenuLayout(globalClient, { entries: longest, height: hostH / s }));
     const anchor = getMenuAnchorPoint(canvas, menu);
     const menuRect = getChooseOptionMenuRect(
         opts.fontLoader,
@@ -744,6 +774,7 @@ export function drawChooseOptionMenu(
         rt = createMenuRuntime(rtKey);
         rt.menuScrollMax = computeMenuScrollMax(boxH, hostH, s);
         ui.__menuRt = rt;
+        lastHoveredEntry = "";
     }
     rt.closeMargin = sp(MENU_CLOSE_MARGIN_PX, s);
     rt.mainRect = menuRect;
@@ -1020,6 +1051,9 @@ function drawMenuScrollbar(
     glr.drawRect(right - width, thumbY, width, thumbH, COL_SCROLLBAR_THUMB);
 }
 
+/** The entry the pointer was last over, so a resting finger pulses once per entry. */
+let lastHoveredEntry = "";
+
 function drawMenuLevel(
     glr: GLRenderer,
     opts: {
@@ -1163,6 +1197,14 @@ function drawMenuLevel(
             level.mouseX < left + boxW &&
             level.mouseY > baselineY - sHitTop &&
             level.mouseY < baselineY + sHitBot;
+        if (hover && !menu.follow) {
+            // One pulse as a finger arrives on another entry (off unless the player enabled it).
+            const hovered = `${level.targetIdPrefix}:${level.rect.x}:${level.rect.y}:${i}`;
+            if (hovered !== lastHoveredEntry) {
+                lastHoveredEntry = hovered;
+                haptic(HapticEvent.MINIMENU_ENTRY_HOVER);
+            }
+        }
 
         UI_drawTextGL(
             glr,

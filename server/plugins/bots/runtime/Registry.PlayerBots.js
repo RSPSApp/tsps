@@ -384,45 +384,18 @@ function createBotRegistry(options) {
     if (activeRegions.length === 0) {
       return [];
     }
-    const desiredCountsByRegion = new Map();
-    let totalDesired = 0;
-    for (const region of activeRegions) {
-      const hotspotCount = hotspotCountsByRegion?.get?.(region.key) ?? 0;
-      // One target for every PvP region, levelled Wilderness or not, so the setting means what it says.
-      const target = regionalTargets[region.key] ?? wildernessActiveRegionBotsPerRegion;
-      const desiredCount = Math.max(0, target - hotspotCount);
-      desiredCountsByRegion.set(region.key, desiredCount);
-      totalDesired += desiredCount;
-    }
-    const desiredTotal = Math.min(
-      wildernessRoamerBotCount,
-      totalDesired
-    );
-    if (desiredTotal <= 0) {
-      return [];
-    }
-
+    // Keep requests per region: an unspawnable early square must not reserve the pool's
+    // names before a later square has even been tried. The factory/name pool is the cap.
     const plans = [];
     for (const region of activeRegions) {
-      if (plans.length >= desiredTotal) {
-        break;
-      }
+      const hotspotCount = hotspotCountsByRegion?.get?.(region.key) ?? 0;
+      const target = regionalTargets[region.key] ?? wildernessActiveRegionBotsPerRegion;
+      const count = Math.min(wildernessRoamerBotCount, Math.max(0, target - hotspotCount));
       const regionBounds = createRegionBounds(region);
-      if (!regionBounds) {
-        continue;
-      }
-      const desiredCount = desiredCountsByRegion.get(region.key) ?? 0;
-      for (let slot = 0; slot < desiredCount; slot += 1) {
-        if (plans.length >= desiredTotal) {
-          break;
-        }
-        plans.push({
-          regionKey: region.key,
-          regionBounds,
-          hotspotId: null,
-        });
-      }
+      if (!count || !regionBounds) continue;
+      plans.push({ regionKey: region.key, regionBounds, hotspotId: null, count });
     }
+
     return plans;
   }
 
@@ -763,7 +736,7 @@ function createBotRegistry(options) {
     for (const plan of plans) {
       desiredCountsByRegion.set(
         plan.regionKey,
-        (desiredCountsByRegion.get(plan.regionKey) ?? 0) + 1
+        plan.count
       );
     }
 
@@ -812,7 +785,7 @@ function createBotRegistry(options) {
         for (const plan of livePlans) {
           desiredCountsByRegion.set(
             plan.regionKey,
-            (desiredCountsByRegion.get(plan.regionKey) ?? 0) + 1
+            (desiredCountsByRegion.get(plan.regionKey) ?? 0) + plan.count
           );
         }
         const liveRegionKey = getRegionKeyForLocation(entriesByUsername.get(username)?.player?.getLocation?.());
@@ -912,22 +885,22 @@ function createBotRegistry(options) {
     let budget = SPAWNS_PER_BATCH;
     let spawnedAny = false;
     for (const plan of plans) {
-      const filled = filledCountsByRegion.get(plan.regionKey) ?? 0;
+      let filled = filledCountsByRegion.get(plan.regionKey) ?? 0;
       const desired = desiredCountsByRegion.get(plan.regionKey) ?? 0;
-      if (filled >= desired) {
-        continue;
+      while (filled < desired) {
+        // Only come back if this batch made progress (a full name pool would loop forever).
+        if (budget <= 0) {
+          if (spawnedAny) scheduleTopUp("regional", () => reconcileRegionalWildernessBots());
+          return;
+        }
+        // Try a rejected region once this pass, then let later regions use the remaining
+        // successful-spawn budget. An all-rejected pass terminates without a busy retry.
+        if (!spawnRegionalWildernessBot(plan)) break;
+        budget--;
+        spawnedAny = true;
+        filled++;
+        filledCountsByRegion.set(plan.regionKey, filled);
       }
-      // Only come back if this batch made progress (a full name pool would loop forever).
-      if (budget <= 0) {
-        if (spawnedAny) scheduleTopUp("regional", () => reconcileRegionalWildernessBots());
-        return;
-      }
-      budget--;
-      if (!spawnRegionalWildernessBot(plan)) {
-        continue;
-      }
-      spawnedAny = true;
-      filledCountsByRegion.set(plan.regionKey, filled + 1);
     }
   }
 

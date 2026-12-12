@@ -29,7 +29,7 @@ sessions, so the browser wire format doesn't change.
 | 52 / 53 BANK_SNAPSHOT / SLOT | UPDATE_INV_FULL / PARTIAL (95) | mapped | 5 | tab/placeholder bits dropped (tabs are varbits; placeholders are their own obj ids) |
 | 54 / 55 GROUND_ITEMS / DELTA | OBJ_ADD / DEL / COUNT _SPECIFIC | mapped | 5 | stack-id state, scene-filtered and re-sent after each rebuild; tick timers become ticks until public/despawn |
 | 70 / 71 SKILLS_SNAPSHOT / DELTA | UPDATE_STAT_V2 per skill | mapped | 4 | the combat level goes to varbit 13027, which the browser sets itself |
-| 81 RUN_ENERGY | UPDATE_RUNENERGY, UPDATE_RUNWEIGHT, varp 173 | mapped | 4–5 | energy in 1% steps; weight is worked out from cache obj weights over inventory and worn items, since tsps never sends it |
+| 81 RUN_ENERGY | UPDATE_RUNENERGY, UPDATE_RUNWEIGHT, varp 173 | mapped | 4–5 | energy in 1% steps; weight in kg is tsps's own total (negative with worn graceful), sent when it changes |
 | 83 SPOT_ANIM | MAP_ANIM_SPECIFIC | mapped | 7 | tile spot anims (actor ones are in the sync blocks) |
 | 84 PROJECTILES | PROJANIM_SPECIFIC_V4 | mapped | 8 | heights pass through (tsps already ×4); actors locked as rsprot expects (player -(i+1), NPC i+1) |
 | 87 DESTINATION | SET_MAP_FLAG_V2 | mapped | 2 | 0,0 clears the flag |
@@ -67,7 +67,7 @@ sessions, so the browser wire format doesn't change.
 | 154 TRADE_REQUEST | — | dropped | 9 | the type-101 game message carries it |
 | 155 / 156 / 157 TRADE_OPEN / UPDATE / CLOSE | UPDATE_INV_FULL (90, 90 \| 0x8000), MESSAGE_GAME | mapped | 9 | tsps opens 335/334/336 and writes their text itself; only the offers needed translating |
 | 190 COLLECTION_LOG_SNAPSHOT | UPDATE_INV_FULL (620) | mapped | 5 | |
-| 210 GAMEMODE_DATA | — | dropped | 4 | custom items/models, league overrides; custom items fall back to `baseItemId`. A league world's struct, enum and DB row overrides (tasks, relics, areas, ranks, tutorial) are served over JS5 instead, read from tsps's `/api/league-content` (`ServedCache`, `ContentPatches`); other senders' overrides (custom items, the Easter lock on a plain world) aren't |
+| 210 GAMEMODE_DATA | — | dropped | 4 | custom items/models, league overrides; custom items fall back to `baseItemId`. A league world's struct, enum and DB row overrides (tasks, relics, areas, ranks, tutorial) are served over JS5 instead, read from tsps's `/api/league-content` (`ServedCache`, `ContentPatches`); the definitions a seasonal event installs from an older cache (`definitionArchives`) are served there too, read from `/api/definition-archives` (`ArchivedDefinitions`); other senders' overrides (custom items, the Easter lock on a plain world) aren't |
 | 220 SYSTEM_UPDATE | UPDATE_REBOOT_TIMER_V2 | mapped | 7 | centiseconds → ticks |
 | 221 URL_OPEN | URL_OPEN | mapped | — | the page opens in the player's browser (the welcome screen's banner) |
 | (equipment) | UPDATE_INV_FULL (94) | mapped | 5 | native bit: tsps sends inventory 94 on WIDGET_RUN_SCRIPT at login and on every change, with quantities; otherwise built from the local appearance |

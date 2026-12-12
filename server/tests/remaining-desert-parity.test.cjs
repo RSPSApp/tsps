@@ -72,6 +72,15 @@ function harness(questFile) {
   };
 }
 
+/** Every login (or logout) hook the quest registered: its scenes add their own recovery hook first. */
+function login(h, event) {
+  for (const handler of h.hooks.onPlayerLogin ?? []) handler(event);
+}
+
+function logout(h, event) {
+  for (const handler of h.hooks.onPlayerLogout ?? []) handler(event);
+}
+
 function player() {
   const attributes = new Map(), items = new Map(), varbits = new Map(), messages = [], slots = [], xpBySkill = new Map();
   let lastBuilder = null, blockXp = false;
@@ -123,6 +132,7 @@ function player() {
     getArea: () => area,
     setUntargetable: noop,
     performGraphic: noop,
+    performAnimation: (animation) => (p.animations ??= []).push(animation.getId?.() ?? animation.id),
     setArea: value => { area = value; },
     getHitpoints: () => 100,
     isRegistered: () => true,
@@ -179,35 +189,33 @@ test('Contact: the captured Osman stage-70 choice does not reference a sent-bit'
 test('Contact: dungeon Osman uses the 11568 cache parent and is cleaned up on logout', () => {
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
-  h.quest.setStage(p, 90);
-  h.action(p, core.NpcIdentifiers.GIANT_SCARAB, '_dkntA');
-  assert.equal(h.quest.getStage(p), 100);
-  const boss = h.npcs.find(n => n.getId() === core.NpcIdentifiers.GIANT_SCARAB);
-  assert.ok(boss, 'the scarab is spawned for the fight');
-  h.hooks.onNpcDeath[0]({ killer: p, npc: boss, npcId: boss.getId() });
-  assert.equal(h.quest.getStage(p), 110);
+  h.quest.setStage(p, 110); // the scarab is dead but Osman has not been heard: back down the chasm
+  h.emit('ladders:climb', { player: p, objectId: 20287, handled: false });
+  h.tick(1);
   const osman = h.npcs.find(n => n.getId() === 11568);
   assert.ok(osman, 'dungeon Osman spawns as the primary cache parent');
   assert.equal(osman.getOwner(), p);
-  assert.deepEqual([osman.getLocation().getX(), osman.getLocation().getY(), osman.getLocation().getZ()], [2274, 4315, 0]);
-  h.hooks.onPlayerLogout[0]({ player: p });
+  assert.deepEqual([osman.getLocation().getX(), osman.getLocation().getY(), osman.getLocation().getZ()], [2278, 4314, 0],
+    'capture 106029 tick 2542');
+  logout(h, { player: p });
   assert.equal(osman.removed, true, 'logout removes the parent-id dungeon Osman');
 });
 
 test('Contact: Maisa stays hidden from the boss through Osman leaving and every login hook', () => {
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
-  h.quest.setStage(p, 90);
-  h.action(p, core.NpcIdentifiers.GIANT_SCARAB, '_dkntA');
-  assert.equal(p.varbits.get(3284), 1, 'the scarab attack hides Maisa');
-  const boss = h.npcs.find(n => n.getId() === core.NpcIdentifiers.GIANT_SCARAB);
-  h.hooks.onNpcDeath[0]({ killer: p, npc: boss, npcId: boss.getId() });
-  h.action(p, 11568, '1Ipn6a');
+  h.quest.setStage(p, 100);
+  login(h, { player: p });
+  assert.equal(p.varbits.get(3284), 1, 'the scarab fight hides Maisa');
+  assert.equal(p.varbits.get(3280), 1, 'the cave Osman shows from contact 90 (capture tick 2120)');
+  h.quest.setStage(p, 110);
+  h.action(p, 11568, '1Ipn6a'); // outside the fight's copy: Osman leaves at once
   assert.equal(h.quest.getStage(p), 120);
-  const progressed = p.varbits.get(3284);
-  assert.equal(progressed, 1, 'Osman leaving keeps the captured hidden state');
-  for (const handler of h.hooks.onPlayerLogin ?? []) handler({ player: p });
-  assert.equal(p.varbits.get(3284), progressed, 'login agrees with the progression send');
+  assert.equal(p.varbits.get(3284), 1, 'Osman leaving keeps the captured hidden state');
+  assert.equal(p.varbits.get(3280), 0, 'and hides him (capture tick 2606)');
+  assert.equal(p.varbits.get(3275), 1, 'the city opens as he goes');
+  login(h, { player: p });
+  assert.equal(p.varbits.get(3284), 1, 'login agrees with the progression send');
 });
 
 test('Contact: Maisa stops replaying the quiz once Osman has been sent for', () => {
@@ -239,15 +247,19 @@ test('Contact: the chasm boss ladder is a real route into the Giant Scarab lair'
   const open = { player: p, objectId: 20287, handled: false };
   h.emit('ladders:climb', open);
   assert.equal(open.handled, true);
-  assert.equal(p.getLocation().getX(), 2297);
-  assert.equal(p.getLocation().getY(), 4298);
+  assert.deepEqual(p.animations, [827], 'the climb plays first (capture tick 2402)');
+  assert.notEqual(p.getLocation().getY(), 4298, 'and the move waits a tick');
+  h.tick(1);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2297, 4298]);
   assert.equal(h.transcripts.length, 0, 'the ordinary chasm descent does not replay cut scene 3');
 
+  const before = p.getLocation();
   h.quest.setStage(p, 90);
   const prepared = { player: p, objectId: 20287, handled: false };
   h.emit('ladders:climb', prepared);
-  h.tick(1);
-  assert.equal(h.transcripts.at(-1)[4], 'beetle-battle-cut-scene-3-osman-and-maisa-speak-below-sophanem');
+  assert.equal(prepared.handled, true);
+  assert.deepEqual(p.animations, [827], 'cut scene 3 starts with no climb (capture tick 2403)');
+  assert.equal(p.getLocation(), before, 'the cut scene moves the player into its copy, not to the landing');
 });
 
 test('Beneath Cursed Sands: Maisa falls back to her generic dialogue after completion', () => {
@@ -292,21 +304,40 @@ test('Contact: captured varbit milestones use 10/20 for the opening', () => {
   const p = player();
   h.action(p, 4206, 'DFAYNr');
   assert.equal(h.quest.getStage(p), 10);
+  assert.ok(p.lastBuilder, 'the bridge scene holds the chat behind its fade (capture tick 951)');
   h.action(p, 4206, 'tEWAER');
-  assert.equal(h.quest.getStage(p), 20);
+  assert.equal(h.quest.getStage(p), 10, 'inside the scene contact 20 waits for eight ticks after Fire! (tests/contact-scenes.test.cjs)');
+
+  const outside = player();
+  h.quest.setStage(outside, 10);
+  h.action(outside, 4206, 'tEWAER');
+  assert.equal(h.quest.getStage(outside), 20, 'with no scene playing the end of its transcript still moves it on');
 });
 
 test('Contact: the recorded temple ladder and trapdoor landings are preserved', () => {
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
   h.quest.setStage(p, 40);
-  const ladder = { player: p, objectId: 20275, handled: false };
-  h.emit('ladders:climb', ladder);
+  h.emit('ladders:climb', { player: p, objectId: 20275, handled: false });
+  h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2765, 5131]);
-  const trapdoor = { player: p, objectId: 20340, handled: false };
-  h.emit('ladders:climb', trapdoor);
+  h.emit('ladders:climb', { player: p, objectId: 20340, handled: false });
+  const warning = h.transcripts.at(-1);
+  assert.equal(warning[4], 'the-sect-of-scabaras-talking-to-sophanem-guard-when-entering-the-tunnels',
+    'the bank guard warns the player before the descent (capture tick 1162)');
+  const steps = warning[5](['Be careful down there!', 'I will, I will.', 'Good luck!']);
+  assert.deepEqual(steps.slice(0, -1), ['Be careful down there!', 'I will, I will.', 'Good luck!'], 'the whole warning the first time');
+  assert.equal(steps.at(-1).id, 'contact:trapdoor-descent');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2765, 5131], 'still in the cellar while he talks');
+  const descent = h.action(p, 3881, 'contact:trapdoor-descent');
+  assert.equal(descent.end, true);
+  h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2166, 4409, 2]);
-  assert.equal(p.varbits.get(3279), 1);
+  assert.equal(p.varbits.get(3279), 1, 'been_downstairs on the descent (capture tick 1268)');
+
+  h.emit('ladders:climb', { player: p, objectId: 20340, handled: false });
+  assert.deepEqual(h.transcripts.at(-1)[5](['Be careful down there!', 'I will, I will.']).slice(0, -1), ['Be careful down there!'],
+    'later visits: his first line only (capture tick 1932)');
 });
 
 test('Contact: the chasm traps are the Traps.Contact module\'s (tests/contact-traps.test.cjs)', () => {
@@ -356,7 +387,7 @@ test('Contact: login restores the captured city, dungeon and Maisa visibility bi
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
   h.quest.setStage(p, 130);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  login(h, { player: p });
   assert.equal(p.varbits.get(3275), 1, 'people visibility is set');
   assert.equal(p.varbits.get(3276), 1, 'bankers appear after completion');
   assert.equal(p.varbits.get(3279), 1, 'dungeon entry flag survives login');
@@ -370,7 +401,7 @@ test('Contact: login restores the captured city, dungeon and Maisa visibility bi
 
   const sentBack = player();
   h.quest.setStage(sentBack, 120);
-  h.hooks.onPlayerLogin[0]({ player: sentBack });
+  login(h, { player: sentBack });
   assert.equal(sentBack.varbits.get(3275), 1, 'Osman sending the player back opens the city before completion');
   assert.equal(sentBack.varbits.get(3276), 0, 'the bankers wait for completion');
 });
@@ -555,13 +586,60 @@ test('Beneath Cursed Sands: the necropolis arrival sends the captured camera pai
   assert.deepEqual(p.camera.find((entry) => entry[0] === 'move'), ['move', 3322, 2743, 480]);
   assert.deepEqual(p.camera.find((entry) => entry[0] === 'look'), ['look', 3332, 2735, 290]);
 });
-test('Contact: cut scene 1 sends the captured camera pair and resets', () => {
+test('Contact: the body gives the parchment in an item box; reading it is contact 50', () => {
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
-  h.action(p, 4206, 'DFAYNr');
-  h.tick(2);
-  assert.ok(p.camera.some((entry) => entry[0] === 'move' && entry[1] === 3278 && entry[2] === 2786 && entry[3] === 480));
-  assert.ok(p.camera.some((entry) => entry[0] === 'look' && entry[1] === 3261 && entry[2] === 2783 && entry[3] === 320));
+  h.quest.setStage(p, 40);
+  const search = h.object(p, 44597);
+  assert.equal(search.handled, true);
+  assert.equal(p.items.get(I.PARCHMENT), 1);
+  assert.equal(h.quest.getStage(p), 40, 'searching leaves contact at 40 (capture tick 1472)');
+  assert.equal(p.varbits.get(13867), 1, 'found_kaleef');
+  const box = [...p.lastBuilder.getDialogues().values()][0];
+  assert.equal(box.constructor.name, 'ItemStatementDialogue');
+  h.itemAction(p, I.PARCHMENT, 'Read');
+  assert.deepEqual(p.interfaces, [498], 'contact_scroll_blood');
+  assert.equal(h.quest.getStage(p), 50, 'reading it is contact 50 (capture tick 1478)');
+});
+
+test('Contact: the opening "Yes." does not skip the after-the-cut-scene talk', () => {
+  const h = harness('../plugins/quests/quests/Contact.Quest');
+  const p = player();
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  h.emit('npc-dialogue:choice', { player: p, npcId: 4206, option: 'Yes.' });
+  h.quest.setStage(p, 20);
+  assert.equal(h.variant({ player: p, npcId: 4206 }), 'starting-out-talking-to-high-priest-after-the-cutscene');
+  h.emit('npc-dialogue:choice', { player: p, npcId: 4206, option: 'Is there any way into Menaphos from below?' });
+  assert.match(h.variant({ player: p, npcId: 4206 }), /talking-to-the-high-priest-again-before-asking/, 'the menu was seen');
+});
+
+test('Contact: stages 30 and 40 and the progress varbits move on the lines live moves them on', () => {
+  const h = harness('../plugins/quests/quests/Contact.Quest');
+  const p = player();
+  const line = (npcId, text, key = 'before') => {
+    const request = { player: p, npcId, step: { type: 'line', text } };
+    h.emit('npc-dialogue:line', request);
+    request[key]?.();
+    return request;
+  };
+  h.quest.setStage(p, 20);
+  h.emit('npc-dialogue:choice', { player: p, npcId: 4206, option: 'Is there any way into Menaphos from below?' });
+  assert.equal(h.quest.getStage(p), 20, 'the menu option alone moves nothing');
+  line(4206, "Well... I don't know. I'm open to any ideas you have.");
+  assert.equal(p.varbits.get(13866), 1, 'discussed_menaphos (capture tick 1037)');
+  line(4206, 'In fact, now that I think about it, I recall a rumour that the temple was actually once home to the sect.');
+  assert.equal(h.quest.getStage(p), 30, 'capture tick 1106');
+  line(3875, "Oh, it's also very dark down there. You should take some sort of light source and a tinderbox with you.");
+  assert.equal(h.quest.getStage(p), 40, 'on Jex\'s line, before his menu (capture tick 1194)');
+  line(3876, "That's right... I'm Maisa. You know Osman?", 'after');
+  assert.equal(p.varbits.get(13868), 1, 'met_maisa as her line is continued (capture tick 1574)');
+  line(4286, 'Give me two hours. If I\'m not back by then, come and look for me.');
+  assert.equal(p.varbits.get(13870), 1, 'osman_met (capture tick 2082)');
+  line(4206, "Disguised among the dead? That's quite ingenious. I'm glad to hear they're home safe.");
+  assert.equal(p.varbits.get(13871), 1, 'told_priest (capture tick 2939)');
+  h.quest.setStage(p, 40);
+  line(4206, 'In fact, now that I think about it, I recall a rumour that the temple was actually once home to the sect.');
+  assert.equal(h.quest.getStage(p), 40, 'a replayed line moves nothing back');
 });
 
 function lampMenu(p) {
@@ -629,7 +707,7 @@ test('Contact: Combat lamp menus keep the lamp without XP (nothing, relog, moved
   // Relog syncs the persisted wish count to varbit 3287.
   p.attributes.set('contact:lamp-wishes', 1);
   p.varbits.delete(3287);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  login(h, { player: p });
   assert.equal(p.varbits.get(3287), 1);
 
   // Moved after the menu opened: no XP, nothing consumed.

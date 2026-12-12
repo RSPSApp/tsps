@@ -74,6 +74,8 @@ function rise(state) {
   const { npc, owner } = state;
   const definition = pluginApi.core.NpcDefinition.forId(state.golemId);
   npc.setNpcTransformationId(state.golemId);
+  // The capture resets the rubble's awaken sequence with the type change (tick 2730).
+  npc.performAnimation(pluginApi.core.Animation.DEFAULT_RESET_ANIMATION);
   npc.setMaxHitpoints(definition.getHitpoints());
   npc.setHitpoints(definition.getHitpoints());
   npc.getMovementQueue().setBlockMovement(false);

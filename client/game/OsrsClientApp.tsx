@@ -23,6 +23,7 @@ import {
     isIos,
     isStandaloneDisplayMode,
     isTouchDevice,
+    getAppSafeAreaInsets,
 } from "../common/utils/DeviceUtil";
 import { getPerformancePolicy } from "./performance/PerformancePolicy";
 import {
@@ -35,6 +36,7 @@ import { fetchCacheList, loadCacheFilesAuto } from "./Caches";
 import { GameContainer } from "./GameContainer";
 import { pickRendererType } from "./GameRenderers";
 import { OsrsClient } from "./OsrsClient";
+import { GameState } from "./login/GameState";
 import {
     getClientPreference,
     setClientPreference,
@@ -98,6 +100,11 @@ if (typeof module !== "undefined" && module.hot) {
 }
 
 // Worker pool is created inside the component so we can tune thread count
+
+
+/** How long the iOS install hint stays on the login screen before it leaves by itself. */
+const IOS_INSTALL_HINT_MS = 15000;
+const IOS_INSTALL_HINT_POLL_MS = 500;
 
 function OsrsClientApp() {
     const [errorMessage, setErrorMessage] = useState<string>();
@@ -195,6 +202,29 @@ function OsrsClientApp() {
         setShowIosInstallHint(false);
         setClientPreference("iosInstallHintDismissed", true);
     }, []);
+
+    // The hint is for the login screen only and never needs an answer. It waits for the login
+    // screen (a first visit downloads the cache first), leaves by itself after a while, and is
+    // gone once the player is past that screen. Only its close button keeps it away for good.
+    const [iosHintOnScreen, setIosHintOnScreen] = useState(false);
+    useEffect(() => {
+        if (!showIosInstallHint || !osrsClient) return;
+        let shownFor = 0;
+        const timer = window.setInterval(() => {
+            const state = osrsClient.gameState;
+            if (state === GameState.LOGIN_SCREEN) {
+                shownFor += IOS_INSTALL_HINT_POLL_MS;
+                setIosHintOnScreen(shownFor <= IOS_INSTALL_HINT_MS);
+            } else if (state !== GameState.DOWNLOADING && state !== GameState.LOADING) {
+                setIosHintOnScreen(false);
+            }
+            if (shownFor > IOS_INSTALL_HINT_MS || state >= GameState.LOADING_GAME) {
+                window.clearInterval(timer);
+                setIosHintOnScreen(false);
+            }
+        }, IOS_INSTALL_HINT_POLL_MS);
+        return () => window.clearInterval(timer);
+    }, [showIosInstallHint, osrsClient]);
 
     const dismissStorageWarnings = useCallback(() => {
         setStorageWarnings([]);
@@ -603,47 +633,58 @@ function OsrsClientApp() {
                 ))}
             </div>
         );
-    } else if (showIosInstallHint) {
-        bannerContent = (
-            <div
+    }
+
+    // The iOS "Add to Home Screen" hint: a small toast at the foot of the login screen, between
+    // the server and music buttons. It was a full-width bar across the top, which on a phone in
+    // landscape hid the logo and, once logged in, the chat buttons and the top of the minimap,
+    // until the player found its close button.
+    const iosInstallToast = showIosInstallHint && iosHintOnScreen && !bannerContent ? (
+        <div
+            role="status"
+            style={{
+                position: "absolute",
+                left: "50%",
+                // The app's own bottom edge: a portrait iPhone draws the app turned a quarter.
+                bottom: 8 + getAppSafeAreaInsets().bottom,
+                transform: "translateX(-50%)",
+                zIndex: 1000,
+                boxSizing: "border-box",
+                width: "max-content",
+                maxWidth: "min(340px, 60%)",
+                background: "rgba(15, 13, 37, 0.92)",
+                color: "#f8f9ff",
+                padding: "6px 34px 6px 12px",
+                borderRadius: 8,
+                fontSize: "0.78rem",
+                lineHeight: 1.35,
+                boxShadow: "0 4px 14px rgba(0,0,0,0.45)",
+            }}
+        >
+            Install: tap the share icon, then <strong>Add to Home Screen</strong>.
+            <button
+                type="button"
+                aria-label="Close"
+                onClick={dismissIosHint}
                 style={{
-                    background: "#0f0d25",
+                    position: "absolute",
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                    width: 34,
+                    background: "transparent",
+                    border: "none",
                     color: "#f8f9ff",
-                    padding: "18px 24px",
-                    fontSize: "0.95rem",
-                    lineHeight: 1.5,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    position: "relative",
+                    fontSize: "1.1rem",
+                    lineHeight: 1,
+                    padding: 0,
+                    cursor: "pointer",
                 }}
             >
-                <span style={{ paddingRight: 28 }}>
-                    Add OSRS Client to your home screen: tap the share icon, then choose
-                    <strong> Add to Home Screen</strong>.
-                </span>
-                <button
-                    type="button"
-                    aria-label="Close"
-                    onClick={dismissIosHint}
-                    style={{
-                        position: "absolute",
-                        top: 10,
-                        right: 12,
-                        background: "transparent",
-                        border: "none",
-                        color: "#f8f9ff",
-                        fontSize: "1.25rem",
-                        lineHeight: 1,
-                        padding: "4px 8px",
-                        cursor: "pointer",
-                    }}
-                >
-                    ×
-                </button>
-            </div>
-        );
-    }
+                ×
+            </button>
+        </div>
+    ) : null;
 
     const bannerWrapper = bannerContent ? (
         <div
@@ -680,6 +721,7 @@ function OsrsClientApp() {
     return (
         <div className={appClassName}>
             {bannerWrapper}
+            {iosInstallToast}
             {content}
             {cacheEditor ? (
                 <Suspense fallback={null}>

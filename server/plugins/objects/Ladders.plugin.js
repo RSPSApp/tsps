@@ -95,10 +95,11 @@ function climbAnimation(event, animation) {
 
 /**
  * Moves the player a cycle after the op (after `animation`, when there is one), with the loc's
- * `message` on the same tick when it has one. `onArrival`, when given, runs right after the move;
- * a refused or cancelled climb never calls it.
+ * `message` on the same tick when it has one and the caller's captured `sound` after the move
+ * (`soundDelay` in client cycles). `onArrival`, when given, runs right after the move; a refused
+ * or cancelled climb never calls it.
  */
-function climb({ player, destination, onArrival, message }, animation) {
+function climb({ player, destination, onArrival, message, sound, soundDelay }, animation) {
   const movement = player.getMovementQueue();
   if (movement.isMovementBlocked()) return false;
   const start = player.getLocation().clone();
@@ -117,8 +118,9 @@ function climb({ player, destination, onArrival, message }, animation) {
           animated = true;
           return;
         }
-        player.moveTo(target);
         if (message) player.sendMessage(message);
+        player.moveTo(target);
+        if (sound != null) player.getPacketSender().sendSoundEffect(sound, 1, soundDelay ?? 0);
         onArrival?.();
       }
       this.stop();
@@ -168,24 +170,28 @@ function climbUp(event, toEnd = false) {
   // then the same object straight above.
   const mapped = event.destination ? null : mapDestination(event, 1, toEnd);
   const animation = climbAnimation(event, CLIMB_UP);
-  const message = climbMessage(event);
-  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, message }, animation);
+  const message = event.message ?? climbMessage(event);
+  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, message,
+    sound: event.sound, soundDelay: event.soundDelay }, animation);
   const destination = resolveDestination(event, 1);
   if (!destination) return false;
   if (!event.destination && !hasObjectAbove(event.location, interactObjectName(event))) return false;
-  return climb({ player: event.player, destination, onArrival: event.onArrival, message }, animation);
+  return climb({ player: event.player, destination, onArrival: event.onArrival, message,
+    sound: event.sound, soundDelay: event.soundDelay }, animation);
 }
 
 function climbDown(event, toEnd = false) {
   // Mirror of climbUp.
   const mapped = event.destination ? null : mapDestination(event, -1, toEnd);
   const animation = climbAnimation(event, CLIMB_DOWN);
-  const message = climbMessage(event);
-  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, message }, animation);
+  const message = event.message ?? climbMessage(event);
+  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, message,
+    sound: event.sound, soundDelay: event.soundDelay }, animation);
   const destination = resolveDestination(event, -1);
   if (!destination) return false;
   if (!event.destination && !hasObjectBelow(event.location, interactObjectName(event))) return false;
-  return climb({ player: event.player, destination, onArrival: event.onArrival, message }, animation);
+  return climb({ player: event.player, destination, onArrival: event.onArrival, message,
+    sound: event.sound, soundDelay: event.soundDelay }, animation);
 }
 
 /**

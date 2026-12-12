@@ -7,8 +7,44 @@ const STUMBLE_SOUND = 2493; // stumble_loop
 const POOL_PLOP_SOUND = 1658;
 const WATERSPLASH = 68;
 
+/** The Lighthouse causeway's jump and slip (capture HorrorFromTheDeep, rev 243). */
+const BASALT_JUMP_SOUND = 2461; // jump
+const BASALT_SLIP_MESSAGE = "You slip on the slimy causeway.";
+const BASALT_WASHED_MESSAGE = "The tide sweeps you back to shore.";
+/** horrorbridgeleft (36) and horrorbridgeright (37): Horror from the Deep's planks on the broken bridge. */
+const BRIDGE_PLANK_VARBITS = [36, 37];
+const BRIDGE_BALANCE_SOUND = 2451; // balancing_ledge
+
 function tileDistance(a, x, y) {
   return Math.max(Math.abs(a[0] - x), Math.abs(a[1] - y));
+}
+
+/** A slip off a basalt rock pair (see basaltRocks): into the water beside the take-off and back to `washY`. */
+function basaltSlip({ pos, core }, [from, to], { dx, washY }) {
+  const [x, y] = [from[0] + dx, from[1]];
+  const splashAt = new core.Location(x, y, pos.z);
+  return [
+    { msg: BASALT_SLIP_MESSAGE },
+    { move: [x, y], anim: ShortcutAnim.WOBBLE_FALL_LEFT, delay: 10, speed: [33, 53], dir: to[1] >= from[1] ? "north" : "south", ticks: 0 },
+    // The exactmove and the teleport into the water share a tick.
+    { run: ({ player }) => player.moveTo(new core.Location(x, y, pos.z)) },
+    { wait: 1 },
+    { sound: BASALT_JUMP_SOUND },
+    { wait: 1 },
+    { run: ({ player }) => player.setForceMovement(null) },
+    { run: ({ player }) => player.getPacketSender().sendGlobalGraphic(new core.Graphic(WATERSPLASH, 3), splashAt) },
+    { sound: POOL_PLOP_SOUND },
+    // The tide carries the player swimming (#7645: they walked on the water). Ours: the swim render
+    // `human_swim`; the capture's appearance updates on the splash tick and the last tile carry no ids.
+    { render: ShortcutAnim.SWIM },
+    { wait: 1 },
+    { walk: [[x, washY]], arrive: true },
+    { render: null },
+    { msg: BASALT_WASHED_MESSAGE },
+    { anim: -1 },
+    { wait: 1 },
+    { hit: [1, 10] },
+  ];
 }
 
 /** Fremennik shortcut scripts (agility-shortcuts.json). */
@@ -18,23 +54,49 @@ module.exports = {
     precondition: ({ pos }) => (pos.x >= westOfX ? "You can't climb the fence from this side." : null),
   }),
 
-  /** Rellekka: the broken bridge to the Fremennik Slayer Dungeon side, from `eastEnd` or the west. */
-  rellekkaBrokenBridge: ({ eastEnd }) => ({
-    route: ({ obj }) => [obj.x, obj.y, obj.z],
-    steps: ({ pos }) => {
-      const fromEast = pos.x === eastEnd[0] && pos.y === eastEnd[1];
-      const dx = fromEast ? -1 : 1;
+  /**
+   * The broken bridge on the Lighthouse path, between `westEnd` and `eastEnd` (its two spots, 4615
+   * and 4616). Capture HorrorFromTheDeep (rev 243): the player goes from the spot on their side.
+   * Once Horror from the Deep's planks are on both halves (varbits 36 and 37), it is a sidestep
+   * walk to the tile past the far spot, with the balancing sound (ticks 351 and 362). Before that
+   * the player dives the gap spot to spot (tick 328: exactmove cycles 30-49,
+   * `agilityarena_dive_player` delay 20) and lands on the same tick, with the jump sound a tick
+   * later. A failed dive still lands, and the hit comes 3 ticks after the dive.
+   */
+  rellekkaBrokenBridge: ({ westEnd, eastEnd }) => {
+    const repaired = ({ player }) => BRIDGE_PLANK_VARBITS.every((id) => player.getPacketSender().getVarbit(id) === 1);
+    const fromEast = ({ pos }) => pos.x >= eastEnd[0];
+    const dive = (context) => {
+      const landing = fromEast(context) ? westEnd : eastEnd;
       return [
-        fromEast ? null : { anim: Anim.LEDGE_TURN, delay: 10 },
+        { move: landing, anim: ShortcutAnim.BRIDGE_DIVE, delay: 20, speed: [30, 49], ticks: 0 },
+        { tele: landing, preserveForceMovement: true },
         { wait: 1 },
-        { render: fromEast ? Anim.LEDGE_WALK_BACK : Anim.LEDGE_WALK },
-        { walk: [[pos.x + dx * 2, pos.y]] },
-        { render: null },
-        fromEast ? { anim: ShortcutAnim.LEDGE_FINISH } : null,
-        { walk: [[pos.x + dx * 3, pos.y]] },
+        { sound: BASALT_JUMP_SOUND },
       ];
-    },
-  }),
+    };
+    return {
+      route: (context) => [...(fromEast(context) ? eastEnd : westEnd), context.obj.z],
+      canFail: (context) => !repaired(context),
+      steps: (context) => {
+        if (!repaired(context)) return dive(context);
+        const { pos } = context;
+        const east = fromEast(context);
+        const dx = east ? -1 : 1;
+        return [
+          east ? null : { anim: Anim.LEDGE_TURN, delay: 10 },
+          { sound: BRIDGE_BALANCE_SOUND, loops: 3, delay: 10 },
+          { wait: 1 },
+          { render: east ? Anim.LEDGE_WALK_BACK : Anim.LEDGE_WALK },
+          { walk: [[pos.x + dx * 2, pos.y]] },
+          { render: null },
+          east ? { anim: ShortcutAnim.LEDGE_FINISH } : null,
+          { walk: [[pos.x + dx * 3, pos.y]] },
+        ];
+      },
+      fail: { steps: (context) => [...dive(context), { wait: 2 }, { hit: [1, 5] }] },
+    };
+  },
 
   /** Neitiznot: the rope bridges, `length` tiles to the far side. */
   neitiznotRopeBridge: ({ length }) => ({
@@ -42,22 +104,39 @@ module.exports = {
   }),
 
   /**
-   * Lighthouse basalt rocks: each take-off tile jumps to its pair across the water, the pair
-   * whose landing is nearest the clicked rock. The beach and shore are where the jumps end.
+   * One pair of the Lighthouse basalt rocks: the player jumps from the end of `pair` nearest them to
+   * the other end. Capture HorrorFromTheDeep (rev 243) ticks 81-578: the jump (exactmove cycles
+   * 47-59, `human_steppingstonejump` delay 19) lands on the same tick, and the jump sound plays
+   * 2 ticks later, with the entry's XP. `beach` and `shore` are the two ends of the causeway.
+   *
+   * `fall` (the pairs that can fail): capture tick 88 slips northwards from 2522,3600. "You slip on
+   * the slimy causeway.", an exactmove `dx` tiles to the side (cycles 33-53,
+   * `human_wobbleandfall_l` delay 10) with the jump sound a tick later. A tick after that the water
+   * splashes on the fall tile, and from the next tick the tide carries the player a tile a tick to
+   * `washY`. There "The tide sweeps you back to shore.", and the hit comes a tick later (3 in the
+   * capture, up to 10 on the Wiki).
    */
-  basaltRocks: ({ jumps, beach, shore }) => {
-    const pairs = jumps.flatMap(([a, b]) => [[a, b], [b, a]]);
-    const jumpFor = ({ obj, pos }) => [...pairs].sort((left, right) =>
-      tileDistance(left[1], obj.x, obj.y) + tileDistance(left[0], pos.x, pos.y) * 0.1
-      - (tileDistance(right[1], obj.x, obj.y) + tileDistance(right[0], pos.x, pos.y) * 0.1))[0];
+  basaltRocks: ({ pair, beach, shore, fall }) => {
+    const ends = ({ pos }) => (tileDistance(pair[0], pos.x, pos.y) <= tileDistance(pair[1], pos.x, pos.y)
+      ? pair
+      : [pair[1], pair[0]]);
     return {
       precondition: ({ obj, pos }) => {
-        if (obj.id === beach.object && pos.y <= beach.y) return "You're already at the beach.";
-        if (obj.id === shore.object && pos.y >= shore.y) return "You're already at the shore.";
+        if (obj.id === beach?.object && pos.y <= beach.y) return "You're already at the beach.";
+        if (obj.id === shore?.object && pos.y >= shore.y) return "You're already at the shore.";
         return null;
       },
-      route: (context) => [...jumpFor(context)[0], 0],
-      steps: (context) => [{ move: jumpFor(context)[1], anim: Anim.FAIL_JUMP, speed: [15, 35] }],
+      route: (context) => [...ends(context)[0], 0],
+      steps: (context) => {
+        const landing = ends(context)[1];
+        return [
+          { move: landing, anim: ShortcutAnim.STEPPING_STONE_JUMP, delay: 19, speed: [47, 59], ticks: 0 },
+          { tele: landing, preserveForceMovement: true },
+          { wait: 2 },
+          { sound: BASALT_JUMP_SOUND },
+        ];
+      },
+      ...(fall ? { fail: { steps: (context) => basaltSlip(context, ends(context), fall) } } : {}),
     };
   },
 

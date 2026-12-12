@@ -5,7 +5,7 @@ import { ClientState } from "../game/ClientState";
 import { GroundItemStore } from "../game/data/ground/GroundItemStore";
 import { GroundItemsConfig } from "../game/plugins/grounditems/GroundItemsConfig";
 import { GroundItemsPlugin, collapse } from "../game/plugins/grounditems/GroundItemsPlugin";
-import { STRING_GAP } from "../game/plugins/grounditems/GroundItemsOverlay";
+import { RECTANGLE_SIZE, STRING_GAP, TIMER_OVERLAY_DIAMETER } from "../game/plugins/grounditems/GroundItemsOverlay";
 import { FontType } from "@runelite/client/config/FontType";
 import { RuneLiteConfig } from "@runelite/client/config/RuneLiteConfig";
 import { bindOverlayFonts } from "@runelite/client/ui/overlay/OverlayFonts";
@@ -81,7 +81,7 @@ async function main(): Promise<void> {
     const config = inject(ConfigManager);
     const set = (key: string, value: unknown) => config.setConfigValue(GroundItemsConfig, key as any, value);
     const plugin = new GroundItemsPlugin(client);
-    assert.equal(plugin.isEnabled(), true, "ground items are on for a fresh profile, as RuneLite");
+    assert.equal(plugin.isEnabled(), false, "Ground Items starts disabled on a fresh profile");
     plugin.setEnabledState(true);
     plugin.guidePrice = (id) => prices[id] ?? 0;
     const changed = () => plugin.onConfigChanged({ getGroup: () => "grounditems" } as any);
@@ -90,7 +90,6 @@ async function main(): Promise<void> {
     set("highlightedItems", "Rune scimitar");
     await plugin.start();
     changed();
-    assert.equal(GroundItemsPlugin.descriptor.enabledByDefault, true, "on by default, as RuneLite");
 
     // --- Merging and prices ------------------------------------------------------------------
     store.update({ kind: "snapshot", serial: 1, stacks: [
@@ -168,6 +167,60 @@ async function main(): Promise<void> {
     assert.equal(messages.length, 1);
     assert.equal(messages[0], "<col=ff0000>You received a highlighted drop: Rune scimitar</col>");
 
+    // --- Interface scale: Stretched Mode, Interface scaling or a 2x screen ---------------------
+    // RuneLite draws on the stretched game canvas, so the labels and every pixel distance around
+    // them grow with it. The draw's context carries the scale; it lays out the next frame.
+    const layOutAt = (ui: number) => {
+        const loader = overlay.fontLoader;
+        overlay.draw({ renderer: {}, fontLoader: () => undefined, overlayTextScale: () => ({ x: ui, y: ui }) });
+        overlay.fontLoader = loader;
+        return JSON.parse(plugin.widgetOverlay.signature());
+    };
+    const label = (f: any, name: string) => (f[1] as any[]).find((t) => String(t[0]).startsWith(name))!;
+    const at1 = layOutAt(1);
+    assert.deepEqual(at1, frame = JSON.parse(plugin.widgetOverlay.signature()), "scale 1 is stable");
+    assert.equal(label(at1, "Coins")[2] - label(at1, "Rune")[2], STRING_GAP);
+    const at2 = layOutAt(2);
+    assert.equal(label(at2, "Coins")[2] - label(at2, "Rune")[2], 2 * STRING_GAP, "scale 2: stacked labels are 30 device px apart");
+    const coinsText: string = label(at1, "Coins")[0];
+    assert.equal(label(at1, "Coins")[1] - label(at2, "Coins")[1], (coinsText.length * 6) / 2, "a label twice as wide stays centred on its item");
+    assert.deepEqual(
+        overlay.coverage().find((r: any) => r.y === label(at2, "Coins")[2] - 32),
+        { x: label(at2, "Coins")[1] - 4, y: label(at2, "Coins")[2] - 32, w: coinsText.length * 12 + 12, h: 44 },
+        "the label's redraw rect is twice the size too",
+    );
+    assert.notEqual(JSON.stringify(at1), JSON.stringify(at2), "a new scale redraws");
+    // The timer pie and the hotkey mode's boxes are RuneLite pixels as well.
+    set("groundItemTimers", "PIE");
+    const pieAt = (ui: number) => (layOutAt(ui), overlay.frame.pies.find((p: any) => p.color === 0xffffff00));
+    const pie1 = pieAt(1), pie2 = pieAt(2);
+    assert.ok(pie1 && pie2, "the Coins' despawn pie");
+    assert.deepEqual([pie1.rx, pie1.ry], [TIMER_OVERLAY_DIAMETER / 2, TIMER_OVERLAY_DIAMETER / 2]);
+    assert.deepEqual([pie2.rx, pie2.ry], [TIMER_OVERLAY_DIAMETER, TIMER_OVERLAY_DIAMETER], "scale 2: a 20 px pie");
+    const coins2 = label(layOutAt(2), "Coins");
+    assert.equal(coins2[1] - pie2.x, 2 * TIMER_OVERLAY_DIAMETER, "its own width left of the label");
+    set("groundItemTimers", "OFF");
+    plugin.hotKeyPressed = true;
+    const boxesAt = (ui: number) => (layOutAt(ui), overlay.frame.boxes.map((b: any) => b.rect));
+    const [hidden1, highlight1] = boxesAt(1);
+    assert.deepEqual([hidden1.w, hidden1.h, highlight1.x - hidden1.x], [RECTANGLE_SIZE, RECTANGLE_SIZE, RECTANGLE_SIZE + 2]);
+    const [hidden2, highlight2] = boxesAt(2);
+    assert.deepEqual([hidden2.w, hidden2.h, highlight2.x - hidden2.x], [2 * RECTANGLE_SIZE, 2 * RECTANGLE_SIZE, 2 * (RECTANGLE_SIZE + 2)],
+        "scale 2: 16 px boxes, 4 px apart");
+    // The far corner of the larger box is still the box: clicks land where it is drawn.
+    plugin.input.mouse = [hidden2.x + 2 * RECTANGLE_SIZE - 1, hidden2.y + 2 * RECTANGLE_SIZE - 1];
+    plugin.widgetOverlay.signature();
+    assert.ok(plugin.hiddenBox, "the whole 16 px box takes the hover");
+    plugin.input.mouse = [-1, -1];
+    plugin.hotKeyPressed = false;
+    // Stretched without Keep aspect ratio: each axis by its own factor.
+    overlay.draw({ renderer: {}, fontLoader: () => undefined, overlayTextScale: () => ({ x: 3, y: 2 }) });
+    overlay.fontLoader = () => ({ measure: (text: string) => text.length * 6, maxAscent: 10, maxDescent: 3 });
+    const uneven = JSON.parse(plugin.widgetOverlay.signature());
+    assert.equal(label(uneven, "Coins")[2] - label(uneven, "Rune")[2], 2 * STRING_GAP, "the gap follows the vertical scale");
+    assert.equal(label(at1, "Coins")[1] - label(uneven, "Coins")[1], coinsText.length * 6, "the width the horizontal one");
+    layOutAt(1);
+
     // Timers: TICKS in green while private.
     set("groundItemTimers", "TICKS");
     store.update({ kind: "delta", serial: 3, upserts: [stack(SCIM, 1, 3205, 3205, { expiresTick: 1_000_000, isPrivate: true })], removes: [] } as any);
@@ -207,6 +260,31 @@ async function main(): Promise<void> {
     const [bx, by] = boxes[bonesIndex * 2];
     assert.equal(boxes[bonesIndex * 2][3], true, "the hidden box is filled for a hidden item");
     plugin.input.mouse = [bx + 1, by + 1];
+    // Outside the scene viewport (fixed mode's frame, the pillarboxes) the labels are clipped
+    // away, so the mouse there picks none of them: no hover box or background, clicks pass.
+    // The renderer's clip rect (the camera's bounds) wins over the viewport widget's rect.
+    const hiddenBefore = config.getConfiguration("grounditems", "hiddenItems");
+    client.renderer.getSceneViewportWidgetRect = () => ({ x: 0, y: 0, width: 1e6, height: 1e6 });
+    client.renderer.getSceneViewportClipRect = () => ({ x: bx + 50, y: 0, width: 1e6, height: 1e6 });
+    frame = JSON.parse(plugin.widgetOverlay.signature());
+    assert.equal(plugin.textBox ?? plugin.hiddenBox ?? plugin.highlightBox, undefined, "nothing hovered off the viewport");
+    assert.deepEqual(frame[4], [], "no hover background off the viewport");
+    assert.ok(!(frame[2] as any[]).some((b) => b[2] === 0xffff0000), "no hover colour off the viewport");
+    assert.equal(plugin.input.mousePressed({ button: 0 }), false, "the click reaches the game");
+    assert.equal(config.getConfiguration("grounditems", "hiddenItems"), hiddenBefore);
+    // A box straddling the viewport's edge keeps only its part inside: its clipped-off part
+    // never takes a click, even a frame after the box moved.
+    client.renderer.getSceneViewportClipRect = () => ({ x: bx + 1, y: by + 1, width: 1e6, height: 1e6 });
+    plugin.widgetOverlay.signature();
+    const straddling = plugin.hiddenBox!;
+    assert.deepEqual([straddling.x, straddling.y, straddling.w, straddling.h], [bx + 1, by + 1, RECTANGLE_SIZE - 1, RECTANGLE_SIZE - 1],
+        "the stored box is clamped to the viewport");
+    delete client.renderer.getSceneViewportClipRect;
+    plugin.widgetOverlay.signature();
+    assert.ok(plugin.hiddenBox, "inside the viewport the box is hovered");
+    frame = JSON.parse(plugin.widgetOverlay.signature());
+    assert.ok((frame[2] as any[]).some((b) => b[2] === 0xffff0000), "and, from the next frame, in the hover colour");
+    delete client.renderer.getSceneViewportWidgetRect;
     plugin.widgetOverlay.signature();
     assert.ok(plugin.hiddenBox, "hovered box remembered");
     assert.equal(plugin.input.mousePressed({ button: 0 }), true, "consumed");
@@ -223,6 +301,24 @@ async function main(): Promise<void> {
     filter!("keyReleased", { keyCode: 18 });
     assert.equal(plugin.hotKeyPressed, false);
     assert.equal(plugin.input.mousePressed({ button: 0 }), false, "no hotkey: clicks pass");
+    changed();
+
+    // Firefox's punctuation codes must release saved and newly configured hotkeys alike.
+    const doubleTapDelay = plugin.config.doubleTapDelay();
+    set("doubleTapDelay", 0);
+    for (const [key, firefoxCode, commonCode] of [[";", 59, 186], ["=", 61, 187], ["-", 173, 189]] as const) {
+        for (const savedCode of [firefoxCode, commonCode]) {
+            config.setConfiguration("grounditems", "hotkey", `${savedCode}:0`);
+            changed();
+            filter!("keyPressed", { key, keyCode: firefoxCode, repeat: false });
+            assert.equal(plugin.hotKeyPressed, true, `${key} activates the hotkey`);
+            filter!("keyReleased", { key, keyCode: firefoxCode });
+            assert.equal(plugin.hotKeyPressed, false, `${key} releases the hotkey saved as ${savedCode}`);
+            assert.equal(plugin.input.mousePressed({ button: 0 }), false, "released hotkey lets clicks reach the game");
+        }
+    }
+    config.setConfiguration("grounditems", "hotkey", "0:512");
+    set("doubleTapDelay", doubleTapDelay);
     changed();
 
     // Double tap hides everything until the next press.

@@ -277,7 +277,7 @@ class BarbarianAssaultMatch {
     npc.__baPoison = null;
     npc.__baStunUntil = 0;
     npc.__baLastAttacker = null;
-    npc.canWalkThroughNPCs = () => true;
+    npc.setFlag("movement:walk-through-entities");
     npc.getMovementCoordinator?.().setRadius?.(0);
     if (type === "runner") {
       npc.setFlag?.("combat:no-retaliate");
@@ -840,24 +840,29 @@ class BarbarianAssaultMatch {
     }
     const call = data.EGG_CALL[event.groundItemId];
     const wanted = this.calls[data.ROLE.COLLECTOR]?.heard;
-    try { this.core.ItemOnGroundManager.deregister(event.groundItem); } catch { /* gone */ }
-    this.groundItems.delete(event.groundItem);
+    const removeEgg = () => {
+      try { this.core.ItemOnGroundManager.deregister(event.groundItem); } catch { /* gone */ }
+      this.groundItems.delete(event.groundItem);
+    };
     if (call !== wanted) {
+      removeEgg();
       state.stats.eggsExploded++;
       event.player.getCombat().getHitQueue().addPendingDamage([new this.core.HitDamage(5, this.core.HitMask.RED)]);
       event.player.sendMessage("The egg explodes in your hands! You were told to collect a different colour.");
       event.handled = true;
       return true;
     }
-    state.stats.eggsCollected++;
     const bag = state.bag;
     const bagTotal = bag.red + bag.green + bag.blue;
     if (bagTotal < Items.collectorCapacity(event.player)) bag[call]++;
     else if (!Items.give(event.player, event.groundItemId, 1)) {
+      // No room: the egg stays on the ground.
       event.player.sendMessage("You have no room for that egg.");
       event.handled = true;
       return true;
     }
+    removeEgg();
+    state.stats.eggsCollected++;
     event.player.sendMessage(`You collect a ${call} egg.`);
     event.handled = true;
     return true;

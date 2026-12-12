@@ -34,6 +34,27 @@ Limit: like the trapdoor rows, Open always uses the walked timing. Live plays it
 
 Treasure Trails clue steps in drawers come first (its `onBeforeObjectInteraction`), and live opens those to the `*open_inactive` loc with sound 58 instead. Left out: `drawers1`, which rec 1048 (2611,3324,1) answers with "The drawers are locked.", and `drawers3`, `kr_sin_drawers*` and other drawers no capture shows being opened.
 
+### Mount Karuulm elevator (#5158, item 6)
+
+`Elevator` 34359 at (1311,3807,0), option `Activate`, has an authored sequence in
+`LocTeleports.plugin.js`; its capture-sync catalog row remains unchanged. Public
+[recording 3014](https://rsprox.net/download/3014) ticks 164–171 and
+[recording 3013](https://rsprox.net/download/3013) ticks 648–655, both revision 231.1,
+show the same crossing. From the adjacent southern tile (1311,3806), the player
+faces north, walks onto the platform, faces west two ticks after that step, then
+plays `human_boxlever` 798 with sound 2400 on the next tick. Sound 1541 follows one
+tick later with client delay 20. Five ticks after stepping onto the platform, the
+player arrives at (1311,10188,0), facing north. The current revision 242 cache
+still identifies 798 as `human_boxlever` and the surface object as `Activate`.
+
+The platform step uses ordinary collision-checked walking. The remaining sequence
+holds movement and cancels on death, logout, displacement or a replacement walk;
+cleanup preserves a newer movement hold. The recordings both approach on foot:
+they do not establish a separate faster timing for an already adjacent click.
+This repairs only the missing elevator playback in [#5158](https://github.com/RSPSApp/tsps/issues/5158),
+not the other six reports or the descending shortcuts' facing direction. No
+complete Ascent of Arceuus playthrough or external RuneLite rendering is claimed.
+
 ## The captures
 
 The capture index lists every loc option that moved the player, per loc and clicked tile:

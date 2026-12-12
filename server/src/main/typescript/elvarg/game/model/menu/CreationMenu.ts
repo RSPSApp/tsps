@@ -8,6 +8,12 @@ export interface CreationMenuOptions {
     maxAmount?: number;
     lastAmount?: number;
     mode?: number;
+    /**
+     * Called once, as the menu stops being the player's open one: answered, closed by any route (a walk
+     * click, Esc, another action's stop) or replaced. Runs before whatever replaced it, so the owner can
+     * undo what it set up (a busy varbit) without undoing the next owner's.
+     */
+    onClose?: () => void;
 }
 
 export class CreationMenu {
@@ -43,6 +49,15 @@ export class CreationMenu {
 
     public getOptions(): CreationMenuOptions {
         return this.options;
+    }
+
+    private closed = false;
+
+    /** The player's open menu is no longer this one (Player.setCreationMenu): runs onClose once. */
+    public close(): void {
+        if (this.closed) return;
+        this.closed = true;
+        this.options.onClose?.();
     }
 
     /**

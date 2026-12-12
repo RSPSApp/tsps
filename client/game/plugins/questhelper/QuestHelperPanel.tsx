@@ -95,16 +95,16 @@ const isCurrent = (section: HelperSection): boolean => section.active || !!secti
  *  dimmed while collapsed. A header click opens or closes it; the player's lock box collapses it
  *  and unticking reopens it (lockSection); a lock the game forces collapses it once (updateLock).
  *  Steps are plain text, not numbered. */
-function Section({ section, plugin, settings }: { section: HelperSection; plugin: PanelPlugin; settings: QuestHelperSettings }): JSX.Element | null {
+function Section({ section, plugin, settings, step }: { section: HelperSection; plugin: PanelPlugin; settings: QuestHelperSettings; step?: string }): JSX.Element | null {
     const current = isCurrent(section);
     const forced = section.unlockable === false;
     const [open, setOpen] = useState(current);
-    const [seen, setSeen] = useState({ current, forced });
-    // updateHighlight expands the section that becomes current, removeHighlight collapses the one
-    // that stops being current.
-    if (seen.current !== current || seen.forced !== forced) {
-        setSeen({ current, forced });
-        if (seen.current !== current) setOpen(current);
+    const [seen, setSeen] = useState({ current, forced, step });
+    // On every new active step (QuestManager's lastStep check) updateHighlight expands the section
+    // holding it and removeHighlight collapses all the others, undoing what the player opened or closed.
+    if (seen.current !== current || seen.forced !== forced || seen.step !== step) {
+        setSeen({ current, forced, step });
+        if (seen.current !== current || seen.step !== step) setOpen(current);
         else if (forced) setOpen(false);
     }
     if (section.hidden) return null;
@@ -124,7 +124,7 @@ function Section({ section, plugin, settings }: { section: HelperSection; plugin
                 <li key={i} className={step.active ? "rl-qh-step-active" : step.faded ? "rl-qh-step-faded" : undefined} title={step.tooltip} aria-current={step.active ? "step" : undefined}>
                     {step.text.map(clean).join("\n")}
                 </li>)}</ul>
-            {section.children?.map(child => <Section key={child.index} section={child} plugin={plugin} settings={settings}/>)}
+            {section.children?.map(child => <Section key={child.index} section={child} plugin={plugin} settings={settings} step={step}/>)}
         </div>}
     </section>;
 }
@@ -219,7 +219,7 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
             </div>
             {state.result?.status === "complete" && <p role="alert" className="rl-qh-complete">Quest complete! Choose your next guide below.</p>}
             {state.result?.overview && <Overview overview={state.result.overview} settings={settings}/>}
-            {state.result?.sections ? state.result.sections.map(section => <Section key={section.index} section={section} plugin={plugin} settings={settings}/>)
+            {state.result?.sections ? state.result.sections.map(section => <Section key={`${state.result!.questKey}:${state.variant ?? ""}:${section.index}`} section={section} plugin={plugin} settings={settings} step={state.result!.activeStep?.id}/>)
                 : state.result?.panels.map((panel, index) => <details key={index}><summary>{clean(panel.title)}</summary>{panel.text?.map((text, i) => <p key={i}>{clean(text)}</p>)}{panel.requirements && <Requirements items={panel.requirements} settings={settings}/>}</details>)}
         </section> : <>
             {plugin.setConfig && <div className="rl-qh-filters">

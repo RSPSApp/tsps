@@ -380,7 +380,7 @@ function checkWorn(player) {
   const done = new Set(Common.completedIds(player));
   let store = null;
   for (const task of tasks) {
-    if (done.has(task.id) || !inArea(player, type, task)) continue;
+    if (done.has(task.id) || !inArea(player, type, task) || !conditionsMet(player, task)) continue;
     const { kind, items, sets, count } = task.trigger;
     if (kind === "prayer-bonus") {
       // "Equip enough items to reach a Prayer bonus of 15": the worn items' prayer bonus, as the

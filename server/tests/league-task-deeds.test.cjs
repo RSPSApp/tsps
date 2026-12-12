@@ -6015,3 +6015,16 @@ test('7455 Hotfoot Knapsack: accepted cooked output counts once; partial/full/ki
     assert.equal(done(refused,task),false);
   }
 });
+
+test("Amulet of the Eye worn under the Al Kharid portal, not away from it", async (t) => {
+  for (const [at, expected] of [[[3345, 3292, 0], true], [[3345, 3270, 0], false]]) {
+    const f = pactsCharacter(t, at, [1, 6]);
+    f.player.setAttribute("league:type", 4);
+    f.player.setAttribute("league:areas", [1, 6]);
+    f.player.moveTo(new core.Location(...at));
+    assert.equal(f.player.getLocation().getY(), at[1], "stands where the test puts it");
+    f.player.getInventory().add(new core.Item(item("Amulet of the Eye")), true);
+    await inventoryOption(f, "Amulet of the Eye", "Wear", 2, 2);
+    assert.equal(done(f, "equip-the-amulet-of-the-eye-under-the-portal"), expected, `${at}: ${f.messages.join(" | ")}`);
+  }
+});

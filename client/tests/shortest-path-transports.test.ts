@@ -24,6 +24,7 @@ const variations = parseItemVariations(readFileSync("public/shortestpath/item-va
 // Git blob ids from `git ls-tree 0effba9d src/main/resources`; re-sync the files and this list together.
 {
     const upstream: Record<string, string> = {
+        "respawn-signals.tsv": "258576d984b8dd26fc64e3222bb9b2759648eaaf",
         "item-variations.tsv": "a686288b9f7601938c52c733adc87ecc0e109c6a",
         "transports/agility_shortcuts.tsv": "2c81b866b9da70018817e5f8afdae6d8c7013788",
         "transports/boats.tsv": "33fa652b1bdb654c7fc629472b83b796cfbd2302",
@@ -131,7 +132,7 @@ async function main(): Promise<void> {
     };
     const settings: { -readonly [K in keyof RoutingSettings]: RoutingSettings[K] } = {
         enabled: () => true, cost: (key) => (key === "costTeleportationSpells" ? 7 : 0), teleportationItem: "INVENTORY_NON_CONSUMABLE",
-        currencyThreshold: 100000, respawnPrifddinas: false, declaredUnlocks: new Set(),
+        currencyThreshold: 100000, respawnPoint: "Lumbridge", declaredUnlocks: new Set(),
     };
     const check = (t: Transport) => new Requirements(player, settings).check(t);
 
@@ -210,6 +211,25 @@ async function main(): Promise<void> {
     const toVillage = all.find((t) => t.type === TransportType.SPIRIT_TREE && t.displayInfo?.endsWith("Tree Gnome Village")
         && t.skillLevels.every((l) => l === 0) && t.varRequirements.length === 0)!;
     assert.equal(check(toVillage), null, "the gnome trees still work");
+
+    // Respawn rows land at the respawn point in config: Lumbridge, Prifddinas and Ferox Enclave all
+    // read 0 on the respawn varbits, so only the row ending with the chosen point is usable.
+    {
+        const respawnRows = all.filter((t) => t.displayInfo?.startsWith("Respawn Teleport: ") || t.displayInfo?.startsWith("Ring of returning: "));
+        assert.equal(respawnRows.length, 16, "8 Respawn Teleport and 8 Ring of returning rows");
+        player.varbit = (id) => (id === 4070 ? 3 : 0); // Lunar
+        player.carried = new Map([[563, 1], [566, 1], [21129, 1]]); // law and soul runes, Ring of returning
+        player.questState = () => "FINISHED";
+        levels[6] = 99;
+        const usable = (point: string) => {
+            settings.respawnPoint = point;
+            return respawnRows.filter((t) => check(t) === null).map((t) => t.displayInfo).sort();
+        };
+        assert.deepEqual(usable("Lumbridge"), ["Respawn Teleport: Lumbridge", "Ring of returning: Lumbridge"]);
+        assert.deepEqual(usable("Ferox Enclave"), ["Respawn Teleport: Ferox Enclave", "Ring of returning: Ferox Enclave"]);
+        settings.respawnPoint = "Lumbridge";
+        assert.equal(check(find("Respawn Teleport: Falador")), "RESPAWN_DECLARED");
+    }
 
     console.log("shortest-path-transports: ok");
 }

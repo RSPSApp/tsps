@@ -80,9 +80,15 @@ Lumbridge to Varrock route is identical on both.
 | `PathTileOverlay` (Tiles and Lines styles, transport hints, tile counter, unreachable text, the transport and collision map debug views), `PathMinimapOverlay`, `PathMapOverlay` | `ShortestPathOverlays.ts` |
 | `MenuVerbs`, `PluginMessageHandler` (`path`, `clear`), `PathScheduler` / `RefreshCoordinator` (restart, set start, off-route recalculation and its animation/busy wait, finish distance, item re-plans at item panels, spellbook restarts) | `ShortestPathPlugin.ts` |
 | `ShortestPathConfig`, and the routing settings upstream shows in its sidebar panel (`ConfigKey`, `config-items.tsv`) | `ShortestPathConfig.ts`, same group, keys, names and defaults |
+| `RespawnService`, `RespawnPoint`, `respawn-signals.tsv` (the Respawn Point setting, followed from the spawn varbits and the NPCs' confirmation lines, kept per account) | `requirement/RespawnService.ts`, the plugin's `respawnTick` |
 
 Quest states come from the `QUEST_STATUS_GET` clientscript, as RuneLite's `Quest.getState`; levels,
 varbits, varps and items from the client's own state. The bank counts once it has been opened.
+
+The settings are shared by every browser tab (RuneLite has one client per profile), so the Respawn
+Point is also kept per tab: a tab logged in to another account does not take its point. Mor Ul
+Rek's doors open from varbit 5646, as upstream; the server sets it when the fire cape is shown to
+the guard or sacrificed to the Inferno.
 
 ## Not ported
 
@@ -103,6 +109,8 @@ varbits, varps and items from the client's own state. The bank counts once it ha
   as "All".
 - **Path styles** other than Tiles and Lines, and the world map target marker image (a diamond is
   drawn instead).
+- **The "Inventory and permanent bank" teleport mode, the teleport items on/off checkbox and the
+  move of the debug views into a separate plugin** (v1.23.1 settings changes) are not synced yet.
 - **The rest of `RefreshCoordinator`:** its spirit tree, sailing and POH channels (none of those
   systems are ported), the A\* backend's provisional path, and the post-login and world-hop
   refresh (every search here reads the settings and the player afresh).

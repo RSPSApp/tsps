@@ -11,7 +11,7 @@ import {
 } from "../transport/Transport";
 import { TransportItems, type Unlock } from "../transport/TransportItems";
 import { isItemTeleport, TransportType, type TransportTypeDef as TransportTypeT } from "../transport/TransportType";
-import { packWorldPoint, unpackWorldX, unpackWorldY } from "../WorldPointUtil";
+import { unpackWorldX, unpackWorldY } from "../WorldPointUtil";
 
 export type QuestState = "NOT_STARTED" | "IN_PROGRESS" | "FINISHED";
 
@@ -37,12 +37,11 @@ export type RoutingSettings = {
     readonly cost: (key: string) => number;
     readonly teleportationItem: TeleportationItem;
     readonly currencyThreshold: number;
-    readonly respawnPrifddinas: boolean;
+    /** The respawn point's name, as the respawn rows end with it ("Ferox Enclave"). */
+    readonly respawnPoint: string;
     readonly declaredUnlocks: ReadonlySet<Unlock>;
 };
 
-const LUMBRIDGE_RESPAWN = packWorldPoint(3221, 3218, 0);
-const PRIFDDINAS_RESPAWN = packWorldPoint(3265, 6077, 0);
 // Varbits PathfinderConfig and TransportEligibility read (gameval VarbitID).
 const FAIRY2_QUEENCURE_QUEST = 2326;
 const LUMBRIDGE_DIARY_ELITE_COMPLETE = 4498;
@@ -167,12 +166,12 @@ export class Requirements {
         }
     }
 
-    // Respawn rows: Prifddinas reads like the Lumbridge default, so the config decides both.
+    // Respawn rows are gated on the respawn point in config: not every respawn point has a varbit
+    // (Lumbridge, Prifddinas and Ferox Enclave all read 0), so each row names the point it lands at.
     private respawnGate(transport: Transport): boolean {
-        if (!transport.displayInfo?.includes("Respawn")) return true;
-        if (transport.destination === PRIFDDINAS_RESPAWN) return this.settings.respawnPrifddinas;
-        if (transport.destination === LUMBRIDGE_RESPAWN) return !this.settings.respawnPrifddinas;
-        return true;
+        const info = transport.displayInfo;
+        if (!info || !(info.includes("Respawn") || info.includes("Ring of returning:"))) return true;
+        return info.endsWith(`: ${this.settings.respawnPoint}`);
     }
 
     private unlockGates(transport: Transport): boolean {

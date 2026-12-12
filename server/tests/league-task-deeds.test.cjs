@@ -6026,6 +6026,9 @@ test("Amulet of the Eye worn under the Al Kharid portal, not away from it", asyn
     f.player.getInventory().add(new core.Item(item("Amulet of the Eye")), true);
     await inventoryOption(f, "Amulet of the Eye", "Wear", 2, 2);
     assert.equal(done(f, "equip-the-amulet-of-the-eye-under-the-portal"), expected, `${at}: ${f.messages.join(" | ")}`);
+  }
+});
+
 test("Leagues V: the north Lumbridge staircase, a Varrock cabbage, a Gorak's gem, a gang boss and the Hunters' loot sacks", async (t) => {
   const at5 = (at) => {
     const f = pactsCharacter(t);

@@ -187,6 +187,10 @@ async function main(): Promise<void> {
     // with the minimap arrow on or off.
     // QuestHelperPlugin.isBankTabOpen: the overlay reads the bank tab's state.
     const source = (plugin as any).overlaySource;
+    // QuestHelperWidgetOverlay: the widget hints overlay is one of the plugin's overlays, reading
+    // "Display widget hints" from the plugin's own settings.
+    assert.ok(plugin.widgetOverlays().some(o => o.constructor.name === "QuestHelperWidgetHintOverlay"), "the widget hints overlay is registered");
+    assert.equal(source.settings().showWidgetHints, true);
     assert.equal(source.questBankTabOpen(), false);
     (plugin as any).bankTab.questTabActive = true;
     assert.equal(source.questBankTabOpen(), true, "the item overlay sees the Quest Helper bank tab open");

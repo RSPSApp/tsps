@@ -801,7 +801,10 @@ export class ClientConnection {
           if (packet.channel === "entity-examine") {
             const { type, probeId, kind, id, index } = packet.data;
             if (type === "probe" && Number.isSafeInteger(probeId)) {
-              this.player.getSession().sendClientPacket(encodePluginMessage(packet.channel, { type: "supported", probeId }));
+              const supported = PluginManager.hasCustomEventListeners("world:npc-examine");
+              this.player.getSession().sendClientPacket(encodePluginMessage(packet.channel, {
+                type: supported ? "supported" : "unavailable", probeId,
+              }));
             } else if (kind === "npc" && Number.isInteger(id) && Number.isInteger(index)) {
               this.examineNpc(Number(id), Number(index));
             }

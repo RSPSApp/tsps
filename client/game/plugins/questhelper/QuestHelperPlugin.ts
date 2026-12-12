@@ -23,7 +23,7 @@ import { QuestHelperGrandExchange, SEARCHBOX_LOADED } from "./QuestHelperGrandEx
 import { MESLAYERINPUT } from "@runelite/api/gameval/VarClientID";
 import type { SimpleMenuEntry } from "../../../ui/menu/MenuEngine";
 import type { MenuTransformContext } from "../../../ui/menu/menuTransforms";
-import { applyChoiceRules, QuestHelperItemOverlay, QuestHelperPanelOverlay, QuestHelperSceneOverlay, questLocOutlines, questNpcOutlines, type OverlaySettings, type OverlaySource } from "./QuestHelperOverlays";
+import { applyChoiceRules, QuestHelperItemOverlay, QuestHelperPanelOverlay, QuestHelperSceneOverlay, questLocOutlines, questNpcOutlines, type OverlaySettings, type OverlaySource, QuestHelperWidgetHintOverlay } from "./QuestHelperOverlays";
 import { questListMenuEntries, QUEST_LIST_GROUP } from "./QuestHelperMenus";
 import { QuestHelperMapImages, QuestHelperWorldMapPoint, worldMapArrowRotation, trimToSubImage } from "./QuestHelperWorldMapPoint";
 import { WorldMapPointManager } from "@runelite/client/ui/overlay/worldmap/WorldMapPointManager";
@@ -120,7 +120,7 @@ export class QuestHelperPlugin extends Plugin {
         overlayPanel: () => this.getState().result?.overlayPanel,
         questBankTabOpen: () => this.bankTab.questTabActive,
     };
-    private readonly overlays: WidgetOverlay[] = [new QuestHelperSceneOverlay(this.overlaySource), new QuestHelperItemOverlay(this.overlaySource), new QuestHelperPanelOverlay(this.overlaySource), new QuestHelperWorldArrowOverlay(this.overlaySource, () => this.getConfig(), () => this.arrowRender), new QuestHelperMinimapArrowOverlay(this.overlaySource, () => this.getConfig(), () => this.arrowRender)];
+    private readonly overlays: WidgetOverlay[] = [new QuestHelperSceneOverlay(this.overlaySource), new QuestHelperItemOverlay(this.overlaySource), new QuestHelperWidgetHintOverlay(this.overlaySource), new QuestHelperPanelOverlay(this.overlaySource), new QuestHelperWorldArrowOverlay(this.overlaySource, () => this.getConfig(), () => this.arrowRender), new QuestHelperMinimapArrowOverlay(this.overlaySource, () => this.getConfig(), () => this.arrowRender)];
     subscribe = this.session.subscribe;
     getState = this.session.getState;
     getSnapshot(): ReadonlyClientSnapshot | undefined { return this.snapshot; }

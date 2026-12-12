@@ -1149,6 +1149,10 @@ export class PluginManager {
     }
   }
 
+  public static hasCustomEventListeners(eventName: PluginCustomEventName): boolean {
+    return PluginManager.customEventHooks.has(eventName);
+  }
+
   public static emitCustomEvent<Name extends PluginCustomEventName>(
     eventName: Name,
     payload: PluginCustomEventPayload<Name>

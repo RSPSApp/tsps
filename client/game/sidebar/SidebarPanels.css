@@ -793,20 +793,76 @@
     padding: 6px 7px;
 }
 
-.rl-qh-collapsible-body h4 {
-    margin: 6px 0 2px;
-}
-
-.rl-qh-reqs,
-.rl-qh-plain {
+.rl-qh-reqs {
     margin: 0 0 6px;
     padding-left: 0;
     list-style: none;
 }
 
-.rl-qh-check {
-    display: inline-block;
-    width: 14px;
+/* QuestOverviewPanel's intro panel: DARKER_GRAY under a 5px DARK_GRAY top border, 5px inset. */
+.rl-qh-intro {
+    padding: 5px;
+    border-top: 5px solid var(--rl-dark-gray);
+    background: var(--rl-darker-gray);
+}
+
+/* QuestRequirementsPanel: a white header (5px inset) over a DARK_GRAY list box, 10px apart. */
+.rl-qh-group {
+    margin-bottom: 10px;
+}
+
+/* Plain like a list line, not the panel's bold heading font. */
+.rl-sidebar-panel .rl-qh-group-header {
+    margin: 0;
+    padding: 5px;
+    color: #fff;
+    font-family: inherit;
+    font-size: inherit;
+}
+
+.rl-qh-group-list {
+    padding: 5px;
+    background: var(--rl-dark-gray);
+}
+
+.rl-qh-group-list > .rl-qh-reqs,
+.rl-qh-group-list > p {
+    margin: 0;
+}
+
+/* Read out to a screen reader, never drawn. */
+.rl-qh-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.rl-qh-text {
+    white-space: pre-line;
+}
+
+/* createGenericGroup (Enemies, Notes, External Resources) pads its list 10px top and bottom. */
+.rl-qh-group-generic > .rl-qh-group-list {
+    padding: 10px 5px;
+}
+
+/* The wiki button: DARK_GRAY, at the right edge (BorderLayout.EAST), cyan and underlined on hover. */
+.rl-qh-group-list > .rl-qh-wiki {
+    display: block;
+    width: fit-content;
+    margin-left: auto;
+    padding: 2px 4px;
+    color: #fff;
+    background: var(--rl-dark-gray);
+    text-decoration: none;
+}
+
+.rl-qh-group-list > .rl-qh-wiki:hover {
+    color: #00b3b3;
+    text-decoration: underline;
 }
 
 .rl-qh-none {
@@ -815,15 +871,6 @@
 
 .rl-qh-note {
     color: var(--rl-light-gray);
-}
-
-.rl-qh-link {
-    color: var(--rl-text);
-}
-
-.rl-qh-link:hover {
-    color: #00b3b3;
-    text-decoration: underline;
 }
 
 /* A requirement that links to its item sources keeps the met/not-met colour its row sets, and stays

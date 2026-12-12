@@ -45,7 +45,7 @@ root/server AGENTS.md and [server/docs/agents/bot-scripts.md](../../../server/do
    account set up to match the log's starting state (see the MCP skill). Compare with the log:
    same options clicked, same order, same items gained.
 7. **Promote** it to `plugins/bots/bot-scripts/<Name>Script.plugin.js`, restart, run it with
-   `run_script`, and say in the PR what you ran and saw.
+   `run_plan`, and say in the PR what you ran and saw.
 
 ## Checks
 

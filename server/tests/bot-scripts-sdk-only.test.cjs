@@ -163,7 +163,7 @@ test("the MCP's client SDKs (sdk:create, the player tools) cannot ask for sdk.se
   assert.throws(() => sdk.server, /sdk\.server is for bot scripts/);
 });
 
-test("code the agent MCP runs (execute_code, run_script) has sdk.server on any player", () => {
+test("code the agent MCP runs (execute_code, run_plan) has sdk.server on any player", () => {
   const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
   const human = { isPlayerBot: () => false, getUsername: () => "human", getPacketSender: () => ({}) };
   const sdk = new PlayerSDK({ core: fakeCore(human), username: "human", owner: human, allowServer: "any" });

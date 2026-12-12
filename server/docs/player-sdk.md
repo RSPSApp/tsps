@@ -16,7 +16,7 @@ copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers 
 | **Player SDK** | The package, `plugins/player-sdk`: the one API for controlling a player. Reference: `plugins/player-sdk/API.md` (generated) |
 | **`sdk.*`** (the *client layer*) | What a client has: reads of the player's view, single clicks (`send*`), waits |
 | **`actions.*`** (the *action layer*) | Whole actions built from the client layer (`walkTo`, `interactLoc`, `openBank`...), each returning `{ success, message }` |
-| **`sdk.server.*`** | Server facts and requests on the same `sdk` object, for scripts (on any player they run on, your own too) and for code the agent MCP runs (`execute_code`, `run_script`, on any player); never a client, the MCP's player tools or a sandboxed run. **One script = one player's brain**: it reads anything but its actions throw on any player but its own (see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Not a numbered layer. Its one account change, `setup(handle, accountSetup)` (the account setup format: skills, items, `ensure`, `remove`, `boosts`, `teleport`, a PvP `kit`...), calls the same account actions the `::commands` and `setup_player` use (`plugins/accounts/setup/Actions.AccountSetup.js`) |
+| **`sdk.server.*`** | Server facts and requests on the same `sdk` object, for scripts (on any player they run on, your own too) and for code the agent MCP runs (`execute_code`, `run_plan`, on any player); never a client, the MCP's player tools or a sandboxed run. **One script = one player's brain**: it reads anything but its actions throw on any player but its own (see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Not a numbered layer. Its one account change, `setup(handle, accountSetup)` (the account setup format: skills, items, `ensure`, `remove`, `boosts`, `teleport`, a PvP `kit`...), calls the same account actions the `::commands` and `setup_player` use (`plugins/accounts/setup/Actions.AccountSetup.js`) |
 | **Bot script** | One file that says what a player does; built with `defineBotScript` |
 | **Bots** | The plugin (`plugins/bots`) that hosts bot scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
 | **Bot** | A player nobody is logged in as, running a bot script |
@@ -290,13 +290,13 @@ behind the `bots:control` custom event:
 | --- | --- | --- | --- |
 | `list` | every bot: script and parameters, what runs on it | `list_bots` | `::bot list` |
 | `scripts` | the scripts a bot can run, with their parameters | `list_scripts` | `::sbot scripts` |
-| `deploy` | new bots on a script, with an account setup: an automatic plan (`sdk.plan.run`) | `run_script` | `::bot <script> [count] [params]` |
-| `script-run` | a script and/or an account setup on new bots or on online players, through an automatic plan; with a `trigger` the plan waits for it | `run_script` | (`::bots` solo plans) |
+| `deploy` | new bots on a script, with an account setup: an automatic plan (`sdk.plan.run`) | `run_plan` | `::bot <script> [count] [params]` |
+| `script-run` | a script and/or an account setup on new bots or on online players, through an automatic plan; with a `trigger` the plan waits for it | `run_plan` | (`::bots` solo plans) |
 | `script-triggers` | the triggers a script can wait for | `bot_plan` (`op: "triggers"`, `script`) | (`::bots` solo plans) |
 | `plan-stop-all` | stop every run | `bot_plan` (`op: "stop_all"`) | `::bot plan stopall`, `::bots` Running tab |
-| `setup` | change an online player's account where they stand (below; `sdk.plan.setup`) | `run_script` (`players`, `setup`) | `::bot setup` |
+| `setup` | change an online player's account where they stand (below; `sdk.plan.setup`) | `run_plan` (`players`, `setup`) | `::bot setup` |
 | `params` | change a running script's parameters; it starts again with them at once | `bot_plan` (`op: "params"`) | `::bot params` |
-| `run` | a takeover run: code or a script on the bot, instead of its own | `execute_code`, `run_script` | |
+| `run` | a takeover run: code or a script on the bot, instead of its own | `execute_code`, `run_plan` | |
 | `release` | end a takeover or hold: back to its script | `release_bot` | `::bot release` |
 | `hold` | stop everything and stand still until release | `hold_bot` | `::bot hold` |
 | `remove` | log the bot out | `remove_bot` | `::bot remove`, `removeall` |
@@ -355,8 +355,8 @@ any script `prepare`/`enter` hooks (the PvP bots draw their profile and put thei
 
 **Account setup.** What a bot knows, owns and has done is one plain object
 (`plugins/accounts/setup/Setup.AccountSetup.js`), the same wherever it comes from: a
-script's `setup`, a deployment (a plan row's `setup`, `run_script`'s `setup`, a startup group, a Living World account
-logging in), a change to any online player where they stand (`run_script { players, setup }` and `login`'s
+script's `setup`, a deployment (a plan row's `setup`, `run_plan`'s `setup`, a startup group, a Living World account
+logging in), a change to any online player where they stand (`run_plan { players, setup }` and `login`'s
 `setup` over the agent MCP, for a bot, a test account or your own player in a client;
 `::bot setup <bot> <json>`) and a scenario test's player.
 
@@ -388,7 +388,7 @@ script's setup first, then its own; a bot running a script starts it again after
 it reads its new account.
 
 **Takeovers.** Any run started on a bot from outside its own script (the MCP's
-`execute_code` or `run_script`) holds the script while it runs and resumes
+`execute_code` or `run_plan`) holds the script while it runs and resumes
 it when the run ends. With `then: "hold"` the bot stands still afterwards until it is
 released. Interjections run beside the script and hold nothing.
 
@@ -489,7 +489,7 @@ So scripts don't each reinvent it:
 
 ### Running scripts from the MCP
 
-The MCP gets `run_script { player | players | count+location, script, params?, setup?, trigger? }`, which runs a
+The MCP gets `run_plan { player | players | count+location, script, params?, setup?, trigger? }`, which runs a
 registered script on a player who logged in, on new bots, or when a trigger fires (always an automatic plan). An agent can write or change a script, run it on a test account and
 watch it live in a browser before it is ever deployed to bots. `execute_code` stays for
 one-off code.
@@ -500,7 +500,7 @@ The skilling routines are the `skilling` script's own data (below).
 
 The PvP bots are a bot script, `pvp_fighter`
 (`plugins/bots/bot-scripts/PvpFighterScript.plugin.js`), deployed and controlled like any other:
-`::bot pvp_fighter`, `run_script`, `bot_plan` (`params`), a startup group.
+`::bot pvp_fighter`, `run_plan`, `bot_plan` (`params`), a startup group.
 
 | Parameter | Choices | |
 | --- | --- | --- |
@@ -636,7 +636,7 @@ bots no head item, so the team hood and cloak fit.
 
 A bot plan is a saved list of rows; a row is a script with parameters on either N new bots
 (`count`, `location`) or players already online (`players`). The agent MCP's
-`run_script` is the same thing as an automatic plan: both go through `sdk.plan`, whose
+`run_plan` is the same thing as an automatic plan: both go through `sdk.plan`, whose
 host assigns the script to a bots-plugin bot and runs it through the player SDK on anyone else.
 Stopping a plan logs its new bots out and ends the script on its players. What the MCP adds is
 intervention on top: `execute_code` takes a bot over, `bot_plan` `params` changes the running
@@ -645,7 +645,7 @@ script, `stop_execution` ends it.
 ## Decisions
 
 1. `getNearby*` default to 15 tiles, with a `radius` option, as the MCP's `observe` does.
-2. `execute_code` and `run_script` drive any player or bot; a bot's run is a takeover of its
+2. `execute_code` and `run_plan` drive any player or bot; a bot's run is a takeover of its
    routine, through bot control (above), until it ends or is released.
 3. Movement in a PvP fight is `sdk.server`'s bot-only movement, not walk clicks: a walk click
    resets the player's combat, so clicking would change how the bots fight (see PvP bots).

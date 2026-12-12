@@ -14,7 +14,7 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 | **Player SDK** | The only API a script may use. Three groups, below | `plugins/player-sdk`, reference in `plugins/player-sdk/API.md` |
 | `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
 | `actions.*` | Whole actions built on `sdk.*`: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }` | `PlayerActions.PlayerSdk.js` |
-| `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot scripts and code the agent MCP runs (`execute_code`, `run_script`), not a client or a sandbox; its one account change is `sdk.server.setup(handle, accountSetup)` (tools via `ensure`, bait back via `remove`, `boosts`, `teleport`, a PvP `kit`), the shared account actions in `plugins/accounts/setup/Actions.AccountSetup.js` | `Server.PlayerSdk.js` |
+| `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot scripts and code the agent MCP runs (`execute_code`, `run_plan`), not a client or a sandbox; its one account change is `sdk.server.setup(handle, accountSetup)` (tools via `ensure`, bait back via `remove`, `boosts`, `teleport`, a PvP `kit`), the shared account actions in `plugins/accounts/setup/Actions.AccountSetup.js` | `Server.PlayerSdk.js` |
 | **Plan** | A named set of deployments that start and stop together; every deployment is one (`sdk.plan`). The only thing with a `category` (skilling, combat, quests, minigames, world, tools) | `player-sdk/plan/`, data in `bots/plans/` |
 | **Solo plan** | A plan of exactly one bot, named `<script>_solo` (`woodcutting_solo`, "Woodcutting solo"); every script has one. It alone has the `Run on` argument (a new bot, you, or one player). Never call it "a script" | `plans.json`, or made from the script when a plan is missing |
 | **Bot** | A player nobody is logged in as, running a bot script | |
@@ -79,7 +79,7 @@ plan is one self-describing file.
 1. `list_scripts` and `rg` the skilling data (`bot-scripts/skilling/data/skilling-routines.json`, the `gather`, `make` and `skilling` scripts). Most skills are **a new routine or parameters of an existing script, not a new script.** Add data to the existing one first.
 2. Only if nothing fits, write a new script (the checklist below), SDK calls only.
 3. Add its plan `plans/solo/<script>_solo.json` with a `category` (skilling) and `requires`. A starting account (levels, items) is `plans/default/default-<script>.json`.
-4. Try it over the agent MCP (`execute_code`, then `run_script`, then `bot_plan deploy`; several bots when the real use has several), then restart once so it is registered.
+4. Try it over the agent MCP (`execute_code`, then `run_plan`; several bots when the real use has several), then restart once so it is registered.
 5. Never touch a content plugin, `Sdk.*`, or `plugins/player-sdk/plan/` for this.
 
 **Extending the SDK is the exception, never the way.** Add or change an SDK call only when *all* of these hold:
@@ -178,8 +178,8 @@ Restart the server (a new file is only loaded at startup), then run the real thi
 
 ```bash
 scripts/agents/mcp list_scripts                          # use_object is there, with its params
-scripts/agents/mcp run_script '{"player":"t1","script":"use_object","params":{"times":3}}'
-scripts/agents/mcp run_script '{"script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
+scripts/agents/mcp run_plan '{"player":"t1","script":"use_object","params":{"times":3}}'
+scripts/agents/mcp run_plan '{"script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
 ```
 
 Add its plan as `plans/solo/use_object_solo.json` (with `"requires": { "scripts": ["use_object"] }`): `{ "id": "use_object_solo", "name": "Use object solo", "category": "tools", "rows": [{ "script": "use_object", "count": 1, "params": {} }] }` (a test checks the shape; without it the script still gets a solo plan, in no category). Or open `::bots`, find `Use object solo` in Bot plans (search, or its category), set the parameters, choose *Run on* (a new bot, you, or a player) and Run. Copy a small
@@ -322,7 +322,7 @@ merge an existing call before adding a near copy** (two calls that differ by one
 | It is about... | It goes in | Who may call it | Never |
 | --- | --- | --- | --- |
 | What a client sees or clicks: a read of the player's own view, one `send*` that builds a client message | `sdk.*` (`Sdk.PlayerSdk.js`) | scripts, the agent MCP | server state, other players |
-| Several clicks and waits that more than one script needs (go to the bank and deposit) | `actions.*` (`PlayerActions.PlayerSdk.js`), built from `sdk.*` calls, returns `{ success, message }` | scripts; the agent MCP reaches them by running a script (`execute_code` / `run_script`), never as a call of their own | a shortcut that skips what a click does |
+| Several clicks and waits that more than one script needs (go to the bank and deposit) | `actions.*` (`PlayerActions.PlayerSdk.js`), built from `sdk.*` calls, returns `{ success, message }` | scripts; the agent MCP reaches them by running a script (`execute_code` / `run_plan`), never as a call of their own | a shortcut that skips what a click does |
 | A fact no client could know (where NPCs of a kind are, a Slayer task's monsters, a game rule), or a request on *the script's own player* (supplies while it plays) | `sdk.server.*` (`Server.PlayerSdk.js`) | every script, for its own player (reads on anyone; actions only on the player it runs on: enforced), and the agent MCP when it runs code as a player | **anything about plans, deployment, other bots, who logs in or when**; that makes `sdk.server` a second plan engine |
 | Who plays what, where and when: logging bots in or out, running a script on players, setting players up, triggers, asking a waiting player, **any orchestration of several bots** | `sdk.plan` (`plugins/player-sdk/plan/`) | plans, triggers and admin tools (`::bots`, the panel, the MCP); a script's `sdk.plan` throws | a script, a content plugin or `sdk.server` |
 
@@ -345,8 +345,8 @@ You do not need to restart the server to develop a script. Everything before the
 1. `execute_code` the behaviour on a test account (`interject` runs a step beside the running script).
 2. Fix it from `execution_status`, `observe` and screenshots until it does what a player would.
 3. Move the body into `plugins/bots/bot-scripts/<Name>Script.plugin.js` as above, declare `params`
-   (and, if it needs an account, a `default-<id>` plan), restart once, `list_scripts`, then `run_script` on a test account.
-4. `run_script` with `count` 1 (an automatic plan), then a plan of your own once it should run many.
+   (and, if it needs an account, a `default-<id>` plan), restart once, `list_scripts`, then `run_plan` on a test account.
+4. `run_plan` with `count` 1 (an automatic plan), then a plan of your own once it should run many.
 
 SDK changes also need a restart (the MCP loads them at startup). Rebuild with `yarn build` and
 restart after every script or SDK file change, since the server runs from `dist`.
@@ -362,7 +362,7 @@ covers creating, testing and deploying scripts and plans.
 
 ## Using the agent MCP
 
-**The agent MCP is not limited to one bot or a solo plan.** `bot_plan deploy` runs any plan: several bots, a saved plan, a minigame plan. Often several bots test better than one (a team minigame, bots that meet, a trigger with a crowd), so test with the plan that matches the real use, not only a single bot.
+**The agent MCP is not limited to one bot or a solo plan.** `run_plan` runs any plan: several bots, a saved plan, an inline one you give it (nothing saved), a minigame plan. Often several bots test better than one (a team minigame, bots that meet, a trigger with a crowd), so test with the plan that matches the real use, not only a single bot.
 
 Use your own worktree's agent MCP ([testing.md](testing.md)); never another worktree's.
 
@@ -370,23 +370,24 @@ Use your own worktree's agent MCP ([testing.md](testing.md)); never another work
 | --- | --- | --- |
 | See which scripts exist | `list_scripts` | id, parameters, types, defaults |
 | Try code without a file | `execute_code { player, code, params }` | `interject` runs a step beside the running script |
-| Run a script on a player (yours too), on new bots, or set players up | `run_script { script?, params, player \| players \| count+location, setup? }` | an automatic plan of one row (in `list_bot_plans` while it runs; `bot_plan { op: "stop" }` ends it); bots get it as their script, others run it through the SDK; `setup` without a script only sets the players up |
-| Run one script when a trigger fires | `run_script { script, trigger, params?, count?, ask? }`, `bot_plan { op: "triggers", script }` | waits as an automatic plan `script-<id>` (listed by `list_bot_plans`), its place and count from the plan that uses the trigger |
+| Run a script on a player (yours too), on new bots, or set players up | `run_plan { script?, params, player \| players \| count+location, setup? }` | an automatic plan of one row (in `list_bot_plans` while it runs; `bot_plan { op: "stop" }` ends it); bots get it as their script, others run it through the SDK; `setup` without a script only sets the players up |
+| Run one script when a trigger fires | `run_plan { script, trigger, params?, count?, ask? }`, `bot_plan { op: "triggers", script }` | waits as an automatic plan `script-<id>` (listed by `list_bot_plans`), its place and count from the plan that uses the trigger |
 | Check a deploy first | `bot_plan { op: "preview", id, location?, variables? }` | the rows with variables filled in, bots per row and where, and what would stop it; starts nothing |
-| Run a whole set | `bot_plan { op: "deploy", id, location?, variables?, players?, trigger?, ask? }` | each run is a copy (`<id>_1`, `_2`, side by side); the plan's own trigger unless `trigger` says an id or `"now"`; `list_bot_plans` shows plans, rows, variables, trigger and runs; with `players` the named online players (yours too) take the bots' places |
+| Test a whole setup you have not saved | `run_plan { plan: { id, rows, variables?, trigger? } }` | nothing is saved; it runs as `run-<id>-<n>`. Tune it live (`bot_plan { op: "params" }`, `interject`), stop it, run again; when it is right: `save_plan { run: "run-<id>-<n>", id: "<name>" }` keeps it with its live-changed rows |
+| Run a whole set | `run_plan { id, location?, variables?, players?, trigger?, ask? }` (or `plan`, an inline plan, unsaved) | each run is a copy (`<id>_1`, `_2`, side by side); the plan's own trigger unless `trigger` says an id or `"now"`; `list_bot_plans` shows plans, rows, variables, trigger and runs; with `players` the named online players (yours too) take the bots' places |
 | Triggers | `bot_plan { op: "triggers" }` | the triggers a run can wait for; `ask` asks the waiting player first |
 | Stop | `stop_execution { player }` (a run), `remove_bot { player }` (log a bot out), `bot_plan { op: "stop", id }` (a run by its name, or every copy of a plan; its bots, and scripts it ran on players), `{ op: "stop_all" }` | |
 | Watch | `execution_status { player }`, `list_bots { filter? }`, vision tools | status, last result, errors, log lines |
-| Alter a running bot | `bot_plan { op: "params", id: <run>, params, rowIndexes?, bots? }` (a run's script parameters, live: merges, restarts its scripts at once, and a trigger's later bots get them too; the saved plan is unchanged), `run_script { players, setup }` (levels, items, place) | a setup works on any online player, not only bots: the default way to set up a test account |
+| Alter a running bot | `bot_plan { op: "params", id: <run>, params, rowIndexes?, bots? }` (a run's script parameters, live: merges, restarts its scripts at once, and a trigger's later bots get them too; the saved plan is unchanged), `run_plan { players, setup }` (levels, items, place) | a setup works on any online player, not only bots: the default way to set up a test account |
 | Pause / resume | `hold_bot`, `release_bot` | release also ends a takeover |
 | Read one plan | `bot_plan { op: "get", id }` | its rows, variables, trigger, runs and every row's script `parameters` |
 | Change part of a plan | `bot_plan { op: "update", id, changes }` | `changes`: name, description, rows, variables (merged, null removes), trigger (null removes) |
-| Create or replace a plan | `bot_plan { op: "save", plan }` | rows `{ script, count, params?, location?, keep? }`, `{ script, count, near: "wilderness-players", perRegion }` or `{ script, players: [...] }`, 1-12 rows |
+| Create or replace a plan | `save_plan { plan }` (or `save_plan { run, id }`: a run, with its live-changed rows, kept as a plan) | rows `{ script, count, params?, location?, keep? }`, `{ script, count, near: "wilderness-players", perRegion }` or `{ script, players: [...] }`, 1-12 rows |
 | Delete a plan | `bot_plan { op: "delete", id }` | |
 
 A typical loop for a new script: `execute_code` until it works, add the file, restart,
-`list_scripts`, `run_script` on a test account, `execution_status` plus a screenshot to
-check it, then `run_script` with `count` 1, and a plan once it should run many.
+`list_scripts`, `run_plan` on a test account, `execution_status` plus a screenshot to
+check it, then `run_plan` with `count` 1, and a plan once it should run many.
 
 ## Plans and variables
 
@@ -451,7 +452,7 @@ ones too, on its Running tab, with Stop and Stop all.
   time.
 - **A run** is an admin's choice: `::bots` (Bot plans tab *Run* with *Trigger* and *Ask first*; the
   Running tab to stop), the host panel (Plans, *Run*), `::bot plan run <id> [now] [ask|noask] [variable value ...]` /
-  `stop <id>` / `stopall`, the agent MCP's `bot_plan` (`op: "deploy" | "stop" | "stop_all" | "triggers"`), or
+  `stop <id>` / `stopall`, the agent MCP's `run_plan`, `bot_plan` (`op: "stop" | "stop_all" | "triggers" | "params"`), or
   `bots:control` (`plan-deploy`, `plan-stop`, `plan-stop-all`, `triggers`). Runs are not saved: the server
   starts the ones in the `.env` (`BOT_PLANS_RUN=castle-wars,pest-control,living-world:now`; plan ids, each with its
   default variables; `:now` logs in at once; unset: all five minigame plans, waiting; the old

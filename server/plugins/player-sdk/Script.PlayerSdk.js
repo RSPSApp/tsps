@@ -17,7 +17,7 @@ const { asTurn } = require("./Turn.PlayerSdk");
 //
 // Parameters are declared once, `params: { name: { type, default, label, choices, min, max } }`,
 // with type string, number, boolean, choice, tile ("x y z") or list (comma separated). The
-// ::bots setup screen, MCP run_script and AI bots all fill them the same way.
+// ::bots setup screen, MCP run_plan and AI bots all fill them the same way.
 
 const SCRIPT_ID = /^[a-z][a-z0-9_]{0,47}$/;
 const PARAM_TYPES = new Set(["string", "number", "boolean", "choice", "tile", "list"]);

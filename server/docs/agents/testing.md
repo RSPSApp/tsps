@@ -3,7 +3,7 @@
 Start the server with the agent MCP enabled (see [perf.md](perf.md)). These tools let an agent
 run the in-game checklist a PR asks for, without a client.
 
-Bot tests are not limited to one bot: `bot_plan deploy` runs any plan (several bots, minigame plans), and several bots often test better than one.
+Bot tests are not limited to one bot: `run_plan` runs any plan (several bots, minigame plans), and several bots often test better than one.
 
 An agent with MCP support uses the `tsps` server registered for the checkout. In a worktree that
 entry can point at another checkout's server (see
@@ -13,14 +13,14 @@ any shell, on `AGENT_MCP_PORT` from the checkout's `.env` (49700 in the main che
 ```bash
 scripts/agents/mcp --list                                # every tool and its input schema
 scripts/agents/mcp login '{"username":"t1","password":"pw12345","setup":{"location":[3222,3218,0],"skills":{"attack":70},"inventory":["Bronze axe"]}}'
-scripts/agents/mcp run_script '{"players":["t1"],"setup":{"location":[3093,3493,0],"equipment":["Rune scimitar"],"bank":[["Coins",100000]]}}'
+scripts/agents/mcp run_plan '{"players":["t1"],"setup":{"location":[3093,3493,0],"equipment":["Rune scimitar"],"bank":[["Coins",100000]]}}'
 ```
 
 ### Setting up a player: account setup first
 
 The default way to put a player in a scenario is an **account setup**: one object that says where
 they stand and what they have, applied in one call and checked whole (an invalid setup changes
-nothing). Pass it to `login` as `setup`, or apply it any time with `run_script { players, setup }`
+nothing). Pass it to `login` as `setup`, or apply it any time with `run_plan { players, setup }`
 (a setup without a script: like every deployment, it goes through a plan, an automatic one).
 It works on **any online player**: a bot, an account `login` made,
 or your own player in a client. It is the same format bots are deployed with
@@ -65,7 +65,7 @@ client URL). The MCP sends this to its clients as its instructions; what to say:
   line with both). One login per account, so the person cannot log in while it is online headless:
   `logout` it, let them log in, then keep driving the same name **without** `login` again.
 - **An existing player** (theirs, already online): give just the username; never `login` or `logout` it.
-- `run_script`'s setup, the action tools, `execute_code` and `run_script` act on whatever connection the
+- `run_plan`'s setup, the action tools, `execute_code` and `run_plan` act on whatever connection the
   player has, so their client shows every step as it happens. Their own clicks interrupt the agent;
   the camera is theirs.
 - To watch a headless player without logging it out: the host panel's Bots section, Running, Watch
@@ -83,7 +83,7 @@ links or what references it, see [cache-editor.md](cache-editor.md).
 | Step | Tool |
 | --- | --- |
 | Get players | `login` (any number of accounts), `logout`, `disconnect` (drops the connection without logging out, like a closed tab), `list_players` (who is online, and where) |
-| Set the scene | `run_script { players: [player], setup }` (any online player; or `login { ..., setup }`) puts them in place with their stats, items, quests and state in one call: the default. `command { player, text }` runs a `::command` as a developer for that call: `tele x y z`, `item id amount`, `master`, `cwar`, `toa` ... `set_npc_hitpoints { player, npcIndex, hitpoints }` lowers an NPC's hitpoints once its real fight has started (it never starts combat or raises them) |
+| Set the scene | `run_plan { players: [player], setup }` (any online player; or `login { ..., setup }`) puts them in place with their stats, items, quests and state in one call: the default. `command { player, text }` runs a `::command` as a developer for that call: `tele x y z`, `item id amount`, `master`, `cwar`, `toa` ... `set_npc_hitpoints { player, npcIndex, hitpoints }` lowers an NPC's hitpoints once its real fight has started (it never starts combat or raises them) |
 | Ask a rule | `can_attack { attacker, target: { player } or { npc } }`, `can_teleport { player, x?, y?, z? }` run the real checks and return the verdict and message, with no fight or teleport |
 | Travel | `travel_to { player, x, y, z }` walks there like a player, through doors, stairs, shortcuts and boats, one normal click per hop (see [quest-testing.md](quest-testing.md)). `plan_route { player, x, y }` only plans a same-plane walk: waypoints and the closed doors on the way |
 | Act | `walk_to`, `interact`, `npc_option`, `object_option`, `ground_item_option` (Take by default), `inventory_option` (Wear/Wield to equip; `subOption` picks a submenu entry, e.g. Rub → Air Altar), `use_item`, `player_option` (Attack/Trade/Follow), `cast_spell { spell, target? }`, `chat` (public chat), `close_interface` (Esc), `wait_ticks { player, ticks }` |

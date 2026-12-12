@@ -149,6 +149,44 @@ function preview(id, { location, variables, players: names, rows, trigger, ask }
 }
 
 /**
+ * Runs a plan you give, without saving it (an automatic plan, like a single script's run): `plan` is a plan as `save` takes it (rows, variables,
+ * a trigger, a category), `variables`, `location`, `trigger` ("now" or an id) and `ask` as `deploy` takes them. The run is named after
+ * the plan's id (`run-<id>-<n>`) and is gone when its bots are; `saveRun` keeps it under a name once it is right.
+ */
+function runPlan(given, { location, variables, trigger, ask, source = "run" } = {}) {
+  if (!given || typeof given !== "object") fail("runPlan takes a plan");
+  runs += 1;
+  const id = `run-${slug(given.id || "plan")}-${runs}`.slice(0, 48);
+  const plan = Plans.addAuto({ ...given, id, name: given.name ?? `${given.id ?? "plan"} (${source})`, description: given.description ?? `An unsaved plan run from ${source}` }, known());
+  try {
+    const result = deploy(plan.id, { location, variables, trigger, ask, source });
+    if (!result.waiting && !result.bots.length && !result.players.length) Plans.dropAuto(plan.id);
+    return { ...result, spawned: result.bots, ok: !!result.waiting || result.bots.length + result.players.length + result.setUp.length > 0 };
+  } catch (error) {
+    Plans.dropAuto(plan.id);
+    throw error;
+  }
+}
+
+/**
+ * Saves a run as a plan under `id` (a name of its own), with its rows as they are now (parameters you changed live included); the
+ * trigger and category come from the plan it was a copy of. Its variables are not kept: the rows already hold their values.
+ */
+function saveRun(run, { id, name, description, category } = {}) {
+  const [found] = Plans.instancesOf(run);
+  if (!found) fail(`No run '${run}' (bot_plan get lists them)`);
+  const [, record] = found;
+  const base = Plans.get(record.template);
+  const rowOf = (row) => { const { names: _names, ...rest } = row; return rest; };
+  const plan = {
+    id, name: name ?? id, description: description ?? (base.auto ? "" : base.description ?? ""),
+    ...((category ?? base.category) ? { category: category ?? base.category } : {}),
+    ...(base.trigger ? { trigger: base.trigger } : {}), rows: record.rows.map(rowOf),
+  };
+  return save(plan);
+}
+
+/**
  * New script parameters for a run (`castle-wars_1`) or every copy of a plan, live: its bots' scripts start again with them,
  * and the run's rows carry them so the bots a trigger logs in later get them too. `rows` (indexes) limits it to those rows,
  * `bots` (names) to those bots (then the run's rows stay as they are); they merge with the current ones unless `replace`.
@@ -431,7 +469,7 @@ const forgetBot = (name) => Plans.forget(name);
 module.exports = {
   useHost, configure, hostApi, _host: () => host,
   list, get, save, update, remove, preview, parameters, players, updatedPlan,
-  deploy, stop, stopAll, run, setParams, scriptTriggers,
+  deploy, stop, stopAll, run, runPlan, saveRun, setParams, scriptTriggers,
   triggers: () => Triggers.list(), defineTrigger: Triggers.defineTrigger, registerTrigger: Triggers.registerTrigger,
   isTriggerSource: Triggers.isTriggerSource, CATEGORIES: Plans.CATEGORIES,
   expandSetup, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,

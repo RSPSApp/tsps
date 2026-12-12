@@ -12,7 +12,7 @@ module.exports = function registerSessionTools(ctx) {
       onboarding: z.enum(["skip", "show"]).default("skip")
         .describe("skip: default look/no Ironman setup; an unstarted Tutorial Island ends at the world spawn with no starter kit; skip only a league tutorial at initial stage 0 without rewards or unlocks; progressed tutorials and other UI remain; show: retain onboarding"),
       setup: z.record(z.any()).optional()
-        .describe("An account setup applied once logged in (the same format as run_script's setup): location, skills, items, worn items, bank, quests, varbits, attributes ..."),
+        .describe("An account setup applied once logged in (the same format as run_plan's setup): location, skills, items, worn items, bank, quests, varbits, attributes ..."),
     },
     async ({ username, password, onboarding, setup }) => {
       const { player: p, error } = await core.connectHeadlessClient(username, password);

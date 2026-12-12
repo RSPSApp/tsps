@@ -451,7 +451,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 
 | Signature | Description |
 |---|---|
-| `setup(handle, setup)` | Bot-only: changes the player's account with an account setup (skills, items, quests, hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js, the agent MCP's run_script setup). The whole setup is checked first; one that can't be applied whole changes nothing. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`. |
+| `setup(handle, setup)` | Bot-only: changes the player's account with an account setup (skills, items, quests, hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js, the agent MCP's run_plan setup). The whole setup is checked first; one that can't be applied whole changes nothing. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`. |
 | `worldCycle()` | The world's tick counter (its process cycle). |
 
 ### Events and timers (bot-only: world-level bot code that reacts to the game)

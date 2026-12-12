@@ -364,7 +364,7 @@ test("a plan with a trigger runs waiting for it: a copy with no bots, side by si
   assert.deepEqual(Plans.triggered(), []);
 });
 
-test("the agent MCP's bot_plan does everything with plans: save, get, update, preview, run, stop, delete, triggers", async () => {
+test("the agent MCP's bot_plan, run_plan and save_plan do everything with plans: save, get, update, preview, run, stop, delete, triggers", async () => {
   const registerSdkTools = require("../plugins/agent/mcp/Sdk.AgentMcp");
   const { z } = require("zod");
   const tools = new Map();
@@ -376,7 +376,7 @@ test("the agent MCP's bot_plan does everything with plans: save, get, update, pr
   const plan = (args) => tools.get("bot_plan")(args);
 
   assert.ok((await plan({ op: "triggers" })).some((trigger) => trigger.id === "lms-waiting"));
-  await plan({ op: "save", plan: { id: "lms-crew", name: "LMS crew", rows: [{ script: "skilling", count: 2, location: { x: 3141, y: 3635, z: 0 } }] } });
+  await tools.get("save_plan")({ plan: { id: "lms-crew", name: "LMS crew", rows: [{ script: "skilling", count: 2, location: { x: 3141, y: 3635, z: 0 } }] } });
   const updated = await plan({ op: "update", id: "lms-crew", changes: {
     name: "LMS crowd", variables: { n: { type: "number", default: 3, min: 0, max: 9 } },
     rows: [{ script: "skilling", count: "$n", location: { x: 3141, y: 3635, z: 0 } }], trigger: { id: "lms-waiting", ask: true },
@@ -386,7 +386,7 @@ test("the agent MCP's bot_plan does everything with plans: save, get, update, pr
   const got = await plan({ op: "get", id: "lms-crew" });
   assert.equal(got.rows[0].count, "$n");
   assert.deepEqual(got.instances, []);
-  const run = await plan({ op: "deploy", id: "lms-crew", variables: { n: 5 } });
+  const run = await tools.get("run_plan")({ id: "lms-crew", variables: { n: 5 } });
   assert.equal(run.waiting, "lms-waiting", "the plan's trigger: the run waits");
   assert.equal(run.variables.n, 5);
   const still = await plan({ op: "update", id: "lms-crew", changes: { description: "tuned", variables: { m: { type: "number", default: 1 } } } });
@@ -399,7 +399,7 @@ test("the agent MCP's bot_plan does everything with plans: save, get, update, pr
   assert.equal(solo.solo, true, "every script has a solo plan of its own");
   assert.equal((await plan({ op: "preview", id: "skilling_solo", players: ["Ann"] })).rows[0].players[0], "Ann");
   assert.equal((await plan({ op: "stop", id: "lms-crew" })).instances[0], "lms-crew_1");
-  assert.equal((await plan({ op: "deploy", id: "lms-crew", trigger: "now", location: { x: 3141, y: 3635, z: 0 } })).waiting, undefined);
+  assert.equal((await tools.get("run_plan")({ id: "lms-crew", trigger: "now", location: { x: 3141, y: 3635, z: 0 } })).waiting, undefined);
   assert.deepEqual((await plan({ op: "stop_all" })).instances, ["lms-crew_1"]);
   // (Saved without the script check: this test loads no minigame scripts.)
   const pest = Plans.save(registerSdkTools.updatedPlan(await plan({ op: "get", id: "pest-control" }), { description: "busier" }));
@@ -555,15 +555,15 @@ test("plan parameters: every row's script parameters next to the plan's own, wit
   assert.deepEqual(changed[0].params.map((p) => p.value), [1, true]);
 });
 
-test("the agent MCP's run_script runs and sets up one script, now or waiting for a trigger, through plans", async () => {
+test("the agent MCP's run_plan runs and sets up one script, now or waiting for a trigger, through plans", async () => {
   setup();
   const registerSdkTools = require("../plugins/agent/mcp/Sdk.AgentMcp");
   const { z } = require("zod");
   const tools = new Map();
   const ctx = { tool: (name, _description, _schema, handler) => tools.set(name, handler), z, player: z.string(), find: () => ({}) };
   registerSdkTools(ctx, { emit: (name, event) => name === "bots:control" && Control.answer(event) });
-  assert.ok(!tools.has("setup_player") && !tools.has("deploy_bots") && !tools.has("run_script_on_players") && !tools.has("bot_script") && !tools.has("set_bot_routine") && !tools.has("list_bot_scripts"), "one tool for one script, run or armed");
-  const script = (args) => tools.get("run_script")({ params: {}, ...args });
+  assert.ok(!tools.has("setup_player") && !tools.has("deploy_bots") && !tools.has("run_script_on_players") && !tools.has("run_script") && !tools.has("bot_script") && !tools.has("set_bot_routine") && !tools.has("list_bot_scripts"), "one tool for one script, run or armed");
+  const script = (args) => tools.get("run_plan")({ params: {}, ...args });
   const ran = await script({ script: "roam", count: 2, location: { x: 1, y: 1, z: 0 } });
   assert.equal(ran.bots.length, 2);
   assert.ok((await tools.get("list_bot_plans")({})).some((plan) => plan.id === ran.plan));
@@ -690,4 +690,31 @@ test("plan-params changes a run's script parameters live: its bots, and the rows
   const waiting = control("script-run", { script: "roam", params: { radius: 2 }, trigger: "castle-wars-waiting", location: { x: 2440, y: 3089, z: 0 }, source: "test" });
   control("plan-params", { id: waiting.plan, params: { radius: 6 } });
   assert.equal(Plans.triggered().find((entry) => entry.name === waiting.instance || entry.plan === waiting.plan).rows[0].params.radius, 6);
+});
+
+test("run_plan runs a plan you give without saving it, and save_plan keeps a run (its live-changed rows included) under a name", async () => {
+  setup();
+  const registerSdkTools = require("../plugins/agent/mcp/Sdk.AgentMcp");
+  const { z } = require("zod");
+  const tools = new Map();
+  registerSdkTools({ tool: (name, _d, _s, handler) => tools.set(name, handler), z, player: z.string(), find: () => ({}) }, { emit: (name, event) => name === "bots:control" && Control.answer(event) });
+  const roamRow = (count, radius) => ({ script: "roam", count, params: { radius }, location: { x: 3200, y: 3200, z: 0 } });
+  const ran = await tools.get("run_plan")({ plan: { id: "swarm", rows: [roamRow(2, 3), roamRow(1, 5)], category: "tools" }, params: {} });
+  assert.equal(ran.bots.length, 3, "all rows log in");
+  assert.match(ran.instance, /^run-swarm-\d+$/);
+  const listed = await tools.get("list_bot_plans")({});
+  assert.ok(listed.some((entry) => entry.id === ran.plan && entry.source === "auto"), "listed while it runs");
+  assert.ok(!(await tools.get("list_bot_plans")({})).some((entry) => entry.id === "swarm"), "nothing is saved by running");
+  await assert.rejects(tools.get("save_plan")({ run: ran.instance }), /new plan's id/);
+  await assert.rejects(tools.get("save_plan")({}), /plan \(to save\) or run/);
+  await assert.rejects(tools.get("run_plan")({ plan: { id: "x", rows: [roamRow(1, 1)] }, id: "lms-crew" }), /one of id/);
+  // saved from the run, with the rows as they are now
+  const saved = await tools.get("save_plan")({ run: ran.instance, id: "swarm-v1", name: "Swarm v1" });
+  assert.equal(saved.id, "swarm-v1");
+  assert.equal(saved.category, "tools");
+  assert.equal(saved.rows.length, 2);
+  assert.equal(saved.rows[1].params.radius, 5);
+  assert.ok((await tools.get("list_bot_plans")({})).some((entry) => entry.id === "swarm-v1"), "now it is saved");
+  await tools.get("bot_plan")({ op: "stop", id: ran.instance });
+  await assert.rejects(tools.get("run_plan")({ plan: { id: "bad", rows: [{ script: "no_such_script", count: 1, location: { x: 1, y: 1, z: 0 } }] } }), /no script/);
 });

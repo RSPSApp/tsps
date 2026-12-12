@@ -20,11 +20,11 @@ const BACKOFF_MS = [5_000, 15_000, 30_000, 60_000];
 const MAX_FAILURES = 6;
 const ROUTINE_PREFIX = "script_";
 
-/** Start `script` for a player through the Runner (the MCP's run_script and the routine both use it). */
+/** Start `script` for a player through the Runner (the MCP's run_plan and the routine both use it). */
 function startScript({ username, script, params = {}, createSdk, kind = "script", origin = null, timeoutMs }) {
   const resolved = resolveParams(script, params);
   return Runner.start({
-    // The MCP's run_script may use sdk.server on any player, as its execute_code does.
+    // The MCP's run_plan may use sdk.server on any player, as its execute_code does.
     username, createSdk: (options) => createSdk({ ...options, allowServer: origin === "mcp" ? "any" : true }), kind, name: script.id, params: resolved, origin, timeoutMs,
     run: (sdk, actions, log, runParams, state) => runScript(script, { sdk, actions, log, state, params: runParams, lookup: getScript, username }),
   });

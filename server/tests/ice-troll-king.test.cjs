@@ -36,23 +36,18 @@ test("Protect from Magic or Missiles negates the knockback", () => {
   assert.equal(specialNegated(false, false), false);
 });
 
-test("a Neitiznot shield cuts thrower and female ice troll rocks from 0-6 to 0-2 (#6715 item 6)", () => {
-  const core = { CombatType: { RANGED: 1, MELEE: 0 }, ItemIdentifiers: { NEITIZNOT_SHIELD } };
-  const hook = _test.shieldTrollRocks(core);
-  const landed = (name, damage, type = 1, shield = NEITIZNOT_SHIELD) => {
-    const hits = [{ damage, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } }];
-    hook({
-      player: { getEquipment: () => ({ get: () => ({ getId: () => shield }) }) },
-      hit: {
-        getAttacker: () => ({ isNpc: () => true, getAsNpc: () => ({ getDefinition: () => ({ getName: () => name }) }) }),
-        getCombatType: () => type, getHits: () => hits, updateTotalDamage: () => {},
-      },
-    });
-    return hits[0].damage;
-  };
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((d) => landed("Ice troll female", d)), [0, 0, 0, 1, 1, 2, 2]);
-  assert.equal(landed("Thrower troll", 6), 2);
-  assert.equal(landed("Thrower troll", 6, 1, -1), 6, "no shield");
-  assert.equal(landed("Ice troll female", 6, 0), 6, "melee is untouched");
-  assert.equal(landed("Mountain troll", 6), 6, "other trolls");
+test("a Neitiznot shield caps thrower and female ice troll rocks at 2, at the roll (#6715 item 6)", () => {
+  const core = { ItemIdentifiers: { NEITIZNOT_SHIELD } };
+  const modify = _test.shieldedRockMaxHit(core);
+  const maxHit = (name, max, shield = NEITIZNOT_SHIELD, isNpc = true) => modify(
+    { isNpc: () => isNpc, getAsNpc: () => ({ getDefinition: () => ({ getName: () => name }) }) },
+    { isPlayer: () => true, getEquipment: () => ({ get: () => ({ getId: () => shield }) }) },
+    max);
+  for (const name of ["Ice troll female", "Frenzied ice troll female", "Thrower troll", "Thrower Troll"]) {
+    assert.equal(maxHit(name, 6), 2, name);
+  }
+  assert.equal(maxHit("Thrower troll", 10), 2, "Trollheim's 0-10 roll");
+  assert.equal(maxHit("Thrower troll", 6, -1), null, "no shield");
+  assert.equal(maxHit("Mountain troll", 6), null, "other trolls");
+  assert.equal(maxHit("Ice troll female", 1), 1, "never raised");
 });

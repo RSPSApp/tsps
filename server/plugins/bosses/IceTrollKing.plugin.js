@@ -66,21 +66,15 @@ function rangedMaxHit(shieldId, neitiznotShieldId) {
 }
 
 /** The other trolls whose thrown rocks a Neitiznot shield blunts (Wiki, Neitiznot shield; Mod Ash). */
-const ROCK_THROWERS = new Set(["Ice troll female", "Thrower troll"]);
+const ROCK_THROWERS = new Set(["Ice troll female", "Frenzied ice troll female", "Thrower troll", "Thrower Troll"]);
 
-/** Their damage roll goes from 0-6 to 0-2 behind the shield. */
-function blunted(damage) {
-  return Math.min(MAX_HIT.rangedShielded, Math.floor((damage * 3) / 7));
-}
-
-function shieldTrollRocks(core) {
-  return ({ player, hit }) => {
-    const attacker = hit.getAttacker?.();
-    if (!attacker?.isNpc?.() || hit.getCombatType() !== core.CombatType.RANGED) return;
-    if (!ROCK_THROWERS.has(attacker.getAsNpc().getDefinition()?.getName?.())) return;
-    if (player.getEquipment().get(SHIELD_SLOT)?.getId?.() !== core.ItemIdentifiers.NEITIZNOT_SHIELD) return;
-    for (const damage of hit.getHits()) damage.setDamage(blunted(damage.getDamage()));
-    hit.updateTotalDamage();
+/** Mod Ash: the shield changes the damage roll of their rocks to 0-2, so the cap is at the roll. */
+function shieldedRockMaxHit(core) {
+  return (attacker, target, maxHit) => {
+    if (!attacker?.isNpc?.() || !target?.isPlayer?.()) return null;
+    if (!ROCK_THROWERS.has(attacker.getAsNpc().getDefinition()?.getName?.())) return null;
+    return target.getEquipment().get(SHIELD_SLOT)?.getId?.() === core.ItemIdentifiers.NEITIZNOT_SHIELD
+      ? Math.min(maxHit, MAX_HIT.rangedShielded) : null;
   };
 }
 
@@ -270,7 +264,7 @@ module.exports = {
   members: true,
   register(api) {
     api.registerNpcCombatMethodProvider([api.core.NpcIdentifiers.ICE_TROLL_KING], combatClass(api), { singleton: false });
-    api.onPlayerHitModify(shieldTrollRocks(api.core));
+    api.registerRangedCombatModifier({ modifyMaxHit: shieldedRockMaxHit(api.core), modifyAttackRoll: () => null });
   },
-  _test: { shieldTrollRocks, chooseAttack, rangedMaxHit, specialNegated, Attack, MAX_HIT },
+  _test: { shieldedRockMaxHit, chooseAttack, rangedMaxHit, specialNegated, Attack, MAX_HIT },
 };

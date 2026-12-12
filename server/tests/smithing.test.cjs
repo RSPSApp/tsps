@@ -275,6 +275,20 @@ test("anvil timing, messages and the last-made varbits follow the captures", () 
   assert.equal(player.items.get(I.STEEL_DART_TIP), 20);
 });
 
+test("each item but the last replays the hammering (#7457)", () => {
+  const player = playerWith(I.STEEL_BAR, 2);
+  player.quests = new Set(["the_tourist_trap"]);
+  const animations = [];
+  player.performAnimation = (animation) => animations.push(animation.getId());
+  open(player);
+  click(player, 5);
+  click(player, 29);
+  ticks(20);
+  assert.equal(player.items.get(I.STEEL_DART_TIP), 20);
+  // The click's swing and the second item's: nothing after the last.
+  assert.deepEqual(animations, Array(2).fill(CacheDefinitions.getSeqId("human_smithing")));
+});
+
 test("anvil smithing succeeds without station provenance when the interaction has no object", () => {
   const player = playerWith(I.BRONZE_BAR, 1);
   const before = successEvents.length;

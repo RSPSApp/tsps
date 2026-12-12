@@ -646,16 +646,35 @@ export class WidgetManager {
         { parent: WidgetNode; before: string; beforeOwn: string; children: WidgetNode["children"] }
     >();
 
+    /** Bumped as a script starts a rebuild: a hit test taken before then names deleted children. */
+    childRebuildCount = 0;
+
     /** Called before a script clears a widget's dynamic children. */
     beginChildRebuild(parent: WidgetNode): void {
         const uid = (parent.uid ?? -1) | 0;
         if (uid < 0 || this.childRebuilds.has(uid)) return;
+        this.childRebuildCount++;
         this.childRebuilds.set(uid, {
             parent,
             before: this.rebuildSignature(parent),
             beforeOwn: this.rebuildSignature(parent, false),
             children: parent.children,
         });
+    }
+
+    /**
+     * Lays out rebuilt children not drawn yet, so hit testing finds them: a new child is 0x0 until
+     * then, and a pointer resting on it would miss its mouse-over.
+     */
+    layoutPendingRebuilds(): void {
+        const visit = (children: WidgetNode["children"]) => {
+            for (const child of children ?? []) {
+                if (!child) continue;
+                this.ensureLayout(child);
+                visit(child.children);
+            }
+        };
+        for (const { parent } of this.childRebuilds.values()) visit(parent.children);
     }
 
     /** Redraws the rebuilt widgets that came out different. Runs before the UI is drawn. */

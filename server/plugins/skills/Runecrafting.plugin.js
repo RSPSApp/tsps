@@ -557,22 +557,17 @@ function tiaraRecipeKey(talismanId, tiaraId) {
   return `runecrafting:tiara:${talismanId}:${tiaraId}`;
 }
 
-function eligibleRune(runeId) {
-  return runeId !== ItemIdentifiers.ASTRAL_RUNE && runeId !== ItemIdentifiers.DEATH_RUNE && runeId !== ItemIdentifiers.WRATH_RUNE;
-}
-
 function collectRecipes({ recipes }) {
   const { CacheDefinitions } = pluginApi.core;
   for (const [altarId, { runeId, level }] of RUNES_BY_ALTAR_ID) {
-    if (!eligibleRune(runeId)) continue;
     recipes.push({ key: runeRecipeKey(altarId, runeId), itemId: runeId, skill: "runecrafting",
-      level, members: CacheDefinitions.getItem(runeId).isMembers, amount: 1, form: "stack" });
+      source: "altar", runeId, level, members: CacheDefinitions.getItem(runeId).isMembers, amount: 1, form: "stack" });
   }
   const altarRunes = new Set([...RUNES_BY_ALTAR_ID.values()].map(({ runeId }) => runeId));
   for (const [talismanId, { runeId, tiaraId }] of TIARAS_BY_TALISMAN) {
-    if (!altarRunes.has(runeId) || !eligibleRune(runeId)) continue;
+    if (!altarRunes.has(runeId)) continue;
     recipes.push({ key: tiaraRecipeKey(talismanId, tiaraId), itemId: tiaraId,
-      skill: "runecrafting", level: 1, members: CacheDefinitions.getItem(tiaraId).isMembers, amount: 1 });
+      skill: "runecrafting", source: "tiara", runeId, level: 1, members: CacheDefinitions.getItem(tiaraId).isMembers, amount: 1 });
   }
 }
 
@@ -637,7 +632,7 @@ function handleCraftRunes(event) {
   let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + blood.amount;
   const bonusRunes = bonus;
   const key = runeRecipeKey(event.objectId, runeData.runeId);
-  const outputId = !player.__gotrTrip && eligibleRune(runeData.runeId)
+  const outputId = !player.__gotrTrip
     ? recipeOutput(pluginApi, player, key, runeData.runeId, essences * amountPerEssence + bonusRunes) : runeData.runeId;
   for (const essenceId of essenceIds) {
     // Simulate each complete input stack in order: its freed slot can hold the runes.
@@ -865,7 +860,7 @@ function handleBindTiara(event) {
   if (!tiara || tiara.runeId !== runeData.runeId || !inventory.contains(ItemIdentifiers.TIARA) || !inventory.contains(talismanId)) return;
   event.handled = true;
   const key = tiaraRecipeKey(talismanId, tiara.tiaraId);
-  const outputId = eligibleRune(tiara.runeId) ? recipeOutput(pluginApi, player, key, tiara.tiaraId, 1) : tiara.tiaraId;
+  const outputId = recipeOutput(pluginApi, player, key, tiara.tiaraId, 1);
   inventory.delete(talismanId, 1);
   inventory.delete(ItemIdentifiers.TIARA, 1);
   const output = new Item(outputId, 1);

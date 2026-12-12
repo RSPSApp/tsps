@@ -17,7 +17,7 @@ const SpiritFlakes = require("./fishing/SpiritFlakes.Fishing");
 const KarambwanVessel = require("./fishing/Karambwan.Fishing");
 const ClueBottles = require("./fishing/ClueBottles.Fishing");
 const Relocation = require("./fishing/Relocation.Fishing");
-const { pauseForLevelUp, modalPause, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 // Ticks per resource roll (Wiki: Game tick/Action lengths): rods 5, net, cage and harpoon
@@ -76,7 +76,7 @@ class Fish {
    * catchAnimation: this fish's own finishing animation, in place of the tool's (barehanded fishing).
    * big: [item id, 1 in n, name]: the trophy fish that lands in place of this one (Wiki: Big bass).
    */
-  constructor({ id, level, rolls, xp, caught, petBase = null, requires = [], extraXp = [], amount = () => 1, message = null, junk = false,
+  constructor({ id, level, rolls, xp, caught, petBase = null, requires = [], extraXp = [], amount = null, message = null, junk = false,
     catchAnimation = null, big = null }) {
     this.id = id;
     this.level = level;
@@ -88,7 +88,8 @@ class Fish {
     this.petBase = petBase;
     this.requires = requires;
     this.extraXp = extraXp;
-    this.amount = amount;
+    this.fixedAmount = amount === null;
+    this.amount = amount ?? (() => 1);
     this.message = message ?? (() => `You catch ${caught}.`);
     this.junk = junk;
     this.catchAnimation = catchAnimation;
@@ -893,31 +894,30 @@ function statement(player, text) {
 }
 
 // These catches are repeatable outside quests and activities. Trophy fish, bait and specialist spots keep their own loot.
-const GATHERABLE_FISH = new Set([
-  FISH.SHRIMP, FISH.ANCHOVY, FISH.SARDINE, FISH.HERRING, FISH.TROUT, FISH.PIKE, FISH.SALMON,
-  FISH.TUNA, FISH.LOBSTER, FISH.SWORDFISH, FISH.SHARK, FISH.MACKEREL, FISH.COD, FISH.BASS,
-  FISH.CAVE_EEL, FISH.SLIMY_EEL, FISH.SWAMP_SLIMY_EEL, FISH.ANGLERFISH,
-]);
-
 function gatheringKey(fish) {
   return `fishing:catch:${fish.id}`;
 }
 
+function ordinaryCatch(fish) {
+  return !fish.junk && !fish.chance && fish.rolls.length > 0 && fish.fixedAmount && fish.extraXp.length === 0;
+}
+
 function collectGatheringRecipes({ recipes }) {
   const seen = new Set();
-  for (const fish of GATHERABLE_FISH) {
-    if (seen.has(fish.id)) continue;
+  for (const fish of Object.values(FISH)) {
+    if (!ordinaryCatch(fish) || seen.has(fish.id)) continue;
+    const facts = recipeItemFacts(pluginApi, fish.id);
+    if (!facts) continue;
     seen.add(fish.id);
-    const item = CacheDefinitions.getItem(fish.id);
     recipes.push({
-      key: gatheringKey(fish), itemId: fish.id, level: fish.level, skill: "fishing",
-      members: item.isMembers === true, amount: 1, category: "gathering", form: "single",
+      ...facts, key: gatheringKey(fish), itemId: fish.id, level: fish.level, skill: "fishing",
+      source: "catch", amount: 1, category: "gathering",
     });
   }
 }
 
 function eligibleCatch(tool, fish, spotId) {
-  return spotId !== NpcIds.FISHING_SPOT_43 && tool !== TOOLS.KARAMBWANJI_NET && GATHERABLE_FISH.has(fish);
+  return spotId !== NpcIds.FISHING_SPOT_43 && tool !== TOOLS.KARAMBWANJI_NET && ordinaryCatch(fish);
 }
 
 function catchOutput(player, tool, fish, spotId) {

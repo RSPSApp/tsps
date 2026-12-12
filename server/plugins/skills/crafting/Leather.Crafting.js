@@ -127,17 +127,16 @@ function recipeKey(recipe) {
 }
 
 function collectRecipes({ recipes }) {
-  const { ItemIds, CacheDefinitions } = Shared.getCore();
   const { leather, combine } = data();
-  // Keep quest supplies, the coif diary recipe and pieces used for upgrades.
-  const protectedItems = new Set([ItemIds.LEATHER_GLOVES, ItemIds.LEATHER_BOOTS, ItemIds.COIF,
-    ...combine.flatMap(({ pair }) => pair)]);
+  const upgradeParts = new Set(combine.flatMap(({ pair }) => pair));
   for (const menu of new Set(leather.values())) {
     for (const recipe of menu) {
-      if (recipe.needs[0][0] === ItemIds.HUEYCOATL_HIDE || protectedItems.has(recipe.itemId)) continue;
+      const facts = SkillActions.recipeItemFacts(Shared.getApi(), recipe.itemId);
+      if (!facts) continue;
       recipes.push({
-        key: recipeKey(recipe), itemId: recipe.itemId, amount: 1, level: recipe.level,
-        skill: "crafting", members: recipe.members === true || CacheDefinitions.getItem(recipe.itemId).isMembers,
+        ...facts, key: recipeKey(recipe), itemId: recipe.itemId, amount: 1, level: recipe.level,
+        skill: "crafting", source: "leather", materialId: recipe.needs[0][0],
+        members: recipe.members === true || facts.members, usedAsIngredient: upgradeParts.has(recipe.itemId),
       });
     }
   }

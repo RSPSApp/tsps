@@ -29,7 +29,7 @@
  * Demonic sigil, Conductor, Silver bolts (unf)). Recipes are in data/crafting.json.
  */
 const Shared = require("./Shared.Crafting");
-const { recipeOutput, recipeGranted } = require("../SkillActions");
+const { recipeItemFacts, recipeOutput, recipeGranted } = require("../SkillActions");
 
 /** Every loc that works as a furnace (data/furnaces.json): Clay forge, Lava forge ... too. */
 const FURNACE_NAMES = new Set(require("../data/furnaces.json").names);
@@ -113,14 +113,14 @@ function recipeKey(itemId) {
 }
 
 function collectRecipes({ recipes }) {
-  const { ItemIds, CacheDefinitions } = Shared.getCore();
-  const protectedMoulds = new Set([ItemIds.AMULET_MOULD]);
-  for (const type of data().goldTypes) {
-    // A gem-set item is an enchanting ingredient and an unfinished amulet still needs string.
-    if (protectedMoulds.has(type.mouldId)) continue;
-    const [itemId, level] = type.products[0];
-    recipes.push({ key: recipeKey(itemId), itemId, skill: "crafting", level,
-      members: CacheDefinitions.getItem(itemId).isMembers, amount: 1 });
+  const { goldTypes, goldGems } = data();
+  for (const { mouldId, products } of goldTypes) {
+    for (const [index, [itemId, level]] of products.entries()) {
+      const facts = recipeItemFacts(Shared.getApi(), itemId);
+      if (!facts) continue;
+      recipes.push({ ...facts, key: recipeKey(itemId), itemId, skill: "crafting", level,
+        source: "gold-jewellery", mouldId, gemId: goldGems[index] ?? null, amount: 1 });
+    }
   }
 }
 

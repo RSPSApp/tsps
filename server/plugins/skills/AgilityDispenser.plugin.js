@@ -69,16 +69,15 @@ function collectRewards({ recipes }) {
       for (const [id, , max] of tier[kind]) {
         collectReward(api, recipes, {
           skill: "agility", source, level: COURSE_LEVEL, itemId: noted(id),
-          amount: max ?? 1, pool: source,
+          amount: max ?? 1,
         });
       }
     }
   }
   for (const [id, weight] of DATA.extra) {
-    if (weight <= 1) continue;
     collectReward(api, recipes, {
       skill: "agility", source: "dispenser:extra", level: COURSE_LEVEL, itemId: id,
-      pool: "dispenser:extra",
+      weight,
     });
   }
 }
@@ -191,8 +190,8 @@ function tag({ player }) {
   const slotsForExtra = inventory.getFreeSlots() - (clue != null && !clueStacks ? 1 : 0);
   if (clue != null) give(player, clue, 1);
   if (slotsForExtra > 0) {
-    const [original, weight] = weighted(DATA.extra, 1);
-    const extra = weight > 1 ? rewardOutput(api, player, "agility", "dispenser:extra", original) : original;
+    const [original] = weighted(DATA.extra, 1);
+    const extra = rewardOutput(api, player, "agility", "dispenser:extra", original);
     inventory.add(new (core().Item)(extra, 1), false);
     rewardGranted(api, player, "agility", "dispenser:extra", original, extra, 1);
     player.sendMessage(message("awardedExtra", { ...values, extra: itemName(extra) }));

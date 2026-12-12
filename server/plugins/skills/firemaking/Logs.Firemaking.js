@@ -1106,7 +1106,7 @@ function collectRewards({ recipes }) {
   for (const log of COLOURED_LOGS) {
     collectReward(pluginApi, recipes, {
       skill: "firemaking", source: "firelighter", level: log.requiredLevel, itemId: log.itemId,
-      pool: "coloured logs", allowUntradeable: true,
+      allowUntradeable: true,
     });
   }
 }

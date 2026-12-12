@@ -17,7 +17,7 @@ const VarrockArmour = require("./mining/VarrockArmour.Mining");
 const ProspectorOutfit = require("./mining/ProspectorOutfit.Mining");
 const AncientEssence = require("./mining/AncientEssence.Mining");
 const DenseRunestone = require("./mining/DenseRunestone.Mining");
-const { pauseForLevelUp, modalPause, actionInterval, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, actionInterval, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 // rsprox recordings: a mined-out rock becomes "rocks1"/"rocks2" (the digit of the rock's own gameval,
@@ -731,22 +731,22 @@ function wearsBreathingFilter(player) {
 
 const PURE_ESSENCE_LEVEL = 30;
 
-// The ordinary mines cover core ore tiers. Scripted veins and specialist rewards have their own progression.
-const GATHERABLE_ROCKS = new Set(["Clay rocks", "Copper rocks", "Tin rocks", "Iron rocks", "Silver rocks",
-  "Coal rocks", "Gold rocks", "Mithril rocks", "Adamantite rocks", "Runite rocks", "Soft clay rocks",
-  "Lead rocks", "Nickel rocks", "Amethyst crystals"]);
-
 function gatheringKey(rock) {
   return `mining:rock:${rock.oreId}`;
 }
 
+function canResolveOre(rock) {
+  return rock.oreId > 0 && !rock.runeEssence && !rock.outcomes;
+}
+
 function collectGatheringRecipes({ recipes }) {
   for (const rock of ROCKS) {
-    if (!GATHERABLE_ROCKS.has(rock.objectName)) continue;
-    const item = CacheDefinitions.getItem(rock.oreId);
+    if (!canResolveOre(rock)) continue;
+    const facts = recipeItemFacts(pluginApi, rock.oreId);
+    if (!facts) continue;
     recipes.push({
-      key: gatheringKey(rock), itemId: rock.oreId, level: rock.level, skill: "mining",
-      members: item.isMembers === true, amount: 1, category: "gathering", form: "single",
+      ...facts, key: gatheringKey(rock), itemId: rock.oreId, level: rock.level, skill: "mining",
+      source: "rock", label: rock.objectName, amount: 1, category: "gathering",
     });
   }
 }
@@ -775,7 +775,7 @@ function startMining(player, rockObject, rock, activeSessions, npcRock = null) {
     messageBox(player, `You need a Mining level of ${rock.level} to mine this rock.`);
     return false;
   }
-  const itemKey = !npcRock && GATHERABLE_ROCKS.has(rock.objectName) ? gatheringKey(rock) : null;
+  const itemKey = !npcRock && canResolveOre(rock) ? gatheringKey(rock) : null;
   const outputId = itemKey ? recipeOutput(pluginApi, player, itemKey, rock.oreId, 1) : rock.oreId;
   if (inventoryBlocks(player, outputId)) {
     inventoryFull(player, outputId, rock);

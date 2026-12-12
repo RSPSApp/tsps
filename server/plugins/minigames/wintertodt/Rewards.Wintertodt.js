@@ -136,14 +136,12 @@ function collectRewards({ recipes }) {
     const source = `wintertodt:${skill.toLowerCase()}`;
     for (const [name, , max, low, high] of table) {
       const id = ids()[name];
-      // Preserve the supporting skill's effect. A low-level supply cannot become a
-      // resource that would only start appearing many levels later.
       let minimum = 1;
       while (minimum < 99 && interpolate(minimum, low, high) === 0) minimum++;
       collectReward(api, recipes, {
         skill: "firemaking", source, level: Shared.FIREMAKING_REQUIRED,
         itemId: UNNOTED_TABLES.has(skill) ? id : noted(id), amount: max,
-        pool: `${source}:${Math.floor((minimum - 1) / 20)}`,
+        sourceLevel: minimum,
       });
     }
   }

@@ -19,7 +19,7 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { collectReward, rewardOutput, rewardGranted, rewardPool } = require("../SkillRewards");
+const { collectReward, rewardOutput, rewardGranted } = require("../SkillRewards");
 
 const THIEVING_ANIMATION = 881;
 const PICKPOCKET_COOLDOWN_MS = 1200;
@@ -51,7 +51,6 @@ const ROGUE_SET_TEXT = 22;
 const ROGUE_SLOTS = ["HEAD_SLOT", "BODY_SLOT", "LEG_SLOT", "HANDS_SLOT", "FEET_SLOT"];
 const ROGUE_CHANCE_PER_PIECE = 0.15;
 const FIRE_CAPES = new Set(["fire cape", "fire max cape", "infernal cape", "infernal max cape"]);
-const PROTECTED_PICKPOCKET_ITEM = /\b(?:coins?|tokkul|lockpick|clue|keys?|frag|wire|skull|axe|pickaxe|tinderbox|helmet|lantern|torch|spade|rope|bucket|gloves|h\.?a\.?m|blood pint)\b/i;
 function clueItems() { return {
   easy: [core.ItemIdentifiers.CLUE_SCROLL_EASY_, core.ItemIdentifiers.SCROLL_BOX_EASY_],
   medium: [core.ItemIdentifiers.CLUE_SCROLL_MEDIUM_, core.ItemIdentifiers.SCROLL_BOX_MEDIUM_],
@@ -289,8 +288,7 @@ function storedGems(player, id, amount) {
 }
 
 function eligibleReward(target, entry) {
-  return !target.single && !target.lootQuest && !entry.farmingRate && !entry.rateAfterQuest
-    && !PROTECTED_PICKPOCKET_ITEM.test(entry.name) && rateOf(entry.rate) >= 0.01;
+  return !target.single && !target.lootQuest && !entry.farmingRate && !entry.rateAfterQuest;
 }
 
 function collectRewards({ recipes }) {
@@ -300,7 +298,7 @@ function collectRewards({ recipes }) {
       collectReward(pluginApi, recipes, {
         skill: "thieving", source: `pickpocket:${target.key}`, level: target.level, itemId: entry.id,
         amount: Array.isArray(entry.amount) ? entry.amount[1] : entry.amount,
-        pool: rewardPool(rateOf(entry.rate)),
+        label: entry.name, chance: rateOf(entry.rate),
       });
     }
   }

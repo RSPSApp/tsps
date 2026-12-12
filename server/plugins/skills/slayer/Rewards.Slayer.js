@@ -27,7 +27,7 @@ const Data = require("./Data.Slayer");
 const State = require("./State.Slayer");
 const Tasks = require("./Tasks.Slayer");
 const Storage = require("./Storage.Slayer");
-const { recipeOutput, recipeGranted } = require("../SkillActions");
+const { recipeItemFacts, recipeOutput, recipeGranted } = require("../SkillActions");
 
 const REWARDS = 426;
 const TASK_LIST = 924;
@@ -356,18 +356,15 @@ function rewardKey(itemId) {
   return `slayer:points:${itemId}`;
 }
 
-function eligibleAmmunition(itemId) {
-  return itemId === core.ItemIdentifiers.BROAD_ARROWS_2 || itemId === core.ItemIdentifiers.BROAD_BOLTS;
-}
-
 function collectRecipes({ recipes }) {
   const cache = core.CacheDefinitions;
   for (const itemId of cache.getEnumValues(BUY_ITEMS_ENUM).values()) {
-    if (!eligibleAmmunition(itemId)) continue;
+    const facts = recipeItemFacts(api, itemId);
+    if (!facts) continue;
     const amount = Number(cache.getEnumValues(BUY_AMOUNTS_ENUM).get(itemId)) || 1;
-    // Buying ammunition costs reward points and has no Slayer level requirement.
-    recipes.push({ key: rewardKey(itemId), itemId, skill: "slayer", category: "rewards", level: 1,
-      amount, form: "stack", members: true });
+    // Purchases cost reward points and have no Slayer level requirement.
+    recipes.push({ ...facts, key: rewardKey(itemId), itemId, skill: "slayer", category: "rewards", level: 1,
+      source: "points", amount, members: true });
   }
 }
 
@@ -379,7 +376,7 @@ function buy({ player, slot, opId, action }) {
   const each = Number(core.CacheDefinitions.getEnumValues(BUY_AMOUNTS_ENUM).get(item)) || 1;
   const price = costOf(player, "buy", Number(core.CacheDefinitions.getEnumValues(BUY_PRICES_ENUM).get(item)) || 0, { itemId: item });
   const inventory = player.getInventory();
-  const result = eligibleAmmunition(item) ? recipeOutput(api, player, rewardKey(item), item, each) : item;
+  const result = recipeOutput(api, player, rewardKey(item), item, each);
   const stackable = core.ItemDefinition.forId(result)?.isStackable?.() === true;
   let bought = 0;
   for (; bought < count; bought++) {

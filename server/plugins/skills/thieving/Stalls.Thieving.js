@@ -7,7 +7,7 @@
  * "an uncut emerald", "a silver bar", "a banana"; a few have their own line (bread, silver ore,
  * silk, tea). Items not seen in a capture follow the same rule ("some" for a plural name).
  */
-const { collectReward, rewardOutput, rewardGranted, rewardPool } = require("../SkillRewards");
+const { collectReward, rewardOutput, rewardGranted } = require("../SkillRewards");
 
 let core;
 const THEFT_ATTRIBUTE = "thieving:stall-thefts";
@@ -201,7 +201,6 @@ const MOR_UL_REK_STALLS = new Map([
 const LOC_STALLS = new Map([...PORT_ROBERTS_STALLS, ...MOR_UL_REK_STALLS]);
 const ALL_STALLS = [...new Set([...STALLS.values(), ...LOC_STALLS.values()])];
 const STALL_NAME = new Map([...LOC_STALLS, ...STALLS].reverse().map(([name, stall]) => [stall, name.toLowerCase()]));
-const PROTECTED_STALL_ITEM = /(?:mould|chisel|tinderbox|silk|golovanova_fruit_top|(?:^|_)hammer|^(?:pot|jug|tiara)$)/i;
 
 function rewardSource(stall) {
   return `stall:${STALL_NAME.get(stall)}`;
@@ -211,10 +210,9 @@ function collectRewards({ recipes }) {
   for (const stall of ALL_STALLS) {
     const total = stall.rewards.reduce((sum, [, , weight]) => sum + weight, 0);
     for (const [name, amount, weight] of stall.rewards) {
-      if (PROTECTED_STALL_ITEM.test(name)) continue;
       collectReward(pluginApi, recipes, {
         skill: "thieving", source: rewardSource(stall), level: stall.level,
-        itemId: core.ItemIds[name], amount, pool: rewardPool(weight / total),
+        itemId: core.ItemIds[name], amount, label: name, chance: weight / total,
       });
     }
   }
@@ -232,7 +230,7 @@ function randomReward(rewards, player, stall) {
 
 function resolveReward([name, amount, , message], player, stall) {
   const originalId = core.ItemIds[name];
-  const id = stall && !PROTECTED_STALL_ITEM.test(name) ? rewardOutput(pluginApi, player, "thieving", rewardSource(stall), originalId, amount) : originalId;
+  const id = stall ? rewardOutput(pluginApi, player, "thieving", rewardSource(stall), originalId, amount) : originalId;
   return { item: new core.Item(id, amount), message: id === originalId ? message : undefined, originalId };
 }
 

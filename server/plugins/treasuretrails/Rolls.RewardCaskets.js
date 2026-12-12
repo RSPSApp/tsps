@@ -68,7 +68,7 @@ function rewardRow(tier, table, row, item) {
     itemId: item.item_id,
     noted: item.noted,
     maxAmount: item.quantity[1],
-    odds: chance >= 0.1 ? "common" : chance >= 0.01 ? "uncommon" : chance >= 0.001 ? "rare" : "very-rare",
+    chance,
   };
 }
 

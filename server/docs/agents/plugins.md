@@ -202,6 +202,39 @@ api.onCustomEvent("slayer:assignment", (request) => {
 - The emitter owns the event name and payload shape; the listener owns the handler. Adding
   a new cross-plugin interaction means a new event name, not new `PluginManager` surface.
 
+## Account setup and reward providers
+
+Use `ironman:setup-options` to offer an external setup during an eligible Ironman
+onboarding. A provider that opens its own UI sets `handled`. It calls `openStandard()`
+to hand back to the built-in picker, `commit(mode, initialize)` to lock a solo mode,
+or `cancel()` when its UI dismisses the offer. Closing an offer releases the built-in
+onboarding callback once. A provider may also contribute a chat badge through
+`account:custom-chat-icons` and `account:chat-icon`.
+
+`skilling:recipe-catalog` is a synchronous request with a `recipes` array. Providers
+publish supported award sources with a stable `key`, original `itemId`, lowercase
+`skill`, `level`, `amount`, `members`, `form` (`single`, `stack`, or `note`), and
+`category` (`production`, `gathering`, or `rewards`). Supply an optional `source`
+and factual fields useful to consumers. For example, Mining publishes the rock's
+label, a weighted loot source can publish `chance`, and Wintertodt publishes the
+supporting skill's first possible `sourceLevel`. A catalogue lookup is independent
+of the player's mode. Rules about eligible gear, categories, probability bands, and
+permutations belong to the consumer.
+
+Built-in skills invoke `skilling:recipe-output` with
+`{ player, recipeKey, itemId, amount, bonus }` before checking capacity and granting
+the output. A resolver can propose a different `itemId`. The helper checks that
+the item exists, retains the same item form, is available on the world, and will
+not replace Tutorial Island's output. The skill retains native checks for the action,
+including input requirements and protected reward paths. Use `skilling:recipe-granted`
+to observe a changed output after delivery. It carries `originalItemId` and the
+granted `itemId` and amount. Gatherers can ask for a bonus separately after awarding
+the original item.
+
+`rewards:loot-catalog` and `rewards:loot-output` expose supported personal loot.
+Clue caskets report the raw row `chance` so an extension can define its own reward
+bands while keeping the source's roll and quantities.
+
 ## Turning plugins on and off
 
 Every plugin is on unless it exports `enabled: false` (VoiceChat does). world.json

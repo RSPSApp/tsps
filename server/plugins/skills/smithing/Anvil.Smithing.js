@@ -21,7 +21,7 @@ const Sessions = require("./Sessions.Smithing");
 const Godswords = require("./Godswords.Smithing");
 const DragonShields = require("./DragonShields.Smithing");
 const Common = require("./Common.Smithing");
-const { recipeOutput, recipeGranted } = require("../SkillActions");
+const { recipeItemFacts, recipeOutput, recipeGranted } = require("../SkillActions");
 const { hasHammer, messageBox, spam, varbit, varp, hammering, smithsUniformChance } = Common;
 
 const MAIN_MODAL = "toplevel_osrs_stretch:mainmodal";
@@ -38,12 +38,6 @@ const FIRST_PRODUCT_COMPONENT = 9;
 const LAST_PRODUCT_COMPONENT = 38;
 // The rusted anvil in Lumbridge can only be used to smith bronze.
 const RUSTED_ANVIL_BRONZE_ONLY_MESSAGE = "You can only use bronze bars to smith on this anvil.";
-/** Weapons and armour from the standard metal bars. Tools and components feed other skills. */
-const RANDOMIZABLE_PRODUCTS = new Set([
-  "Dagger", "Sword", "Scimitar", "Longsword", "2h sword", "Mace", "Warhammer", "Battleaxe",
-  "Chainbody", "Platelegs", "Plateskirt", "Platebody", "Med helm", "Full helm", "Sq shield", "Kiteshield",
-  "Knives",
-]);
 // Wiki (Rusted anvil): selecting Smith without any bronze bars.
 const RUSTED_ANVIL_NO_BRONZE_MESSAGE = "You need a bronze bar to smith equipment on this anvil.";
 
@@ -104,24 +98,15 @@ function recipeKey(product) {
   return `smithing:anvil:${product.barId}:${product.itemId}`;
 }
 
-function collectRecipes({ recipes, chaos }) {
-  const I = Core.ItemIdentifiers;
-  // Preserve the tutorial dagger and equipment requested by quests.
-  const protectedItems = new Set([
-    I.BRONZE_DAGGER, I.BRONZE_MED_HELM, I.IRON_CHAINBODY, I.BRONZE_BATTLEAXE, I.IRON_LONGSWORD,
-    I.BRONZE_PLATEBODY, I.IRON_PLATEBODY, I.STEEL_LONGSWORD, I.STEEL_DAGGER, I.STEEL_MACE,
-    I.STEEL_WARHAMMER, I.STEEL_FULL_HELM, I.STEEL_PLATEBODY, I.STEEL_PLATELEGS, I.STEEL_BATTLEAXE,
-    I.STEEL_MED_HELM, I.STEEL_CHAINBODY, I.ADAMANT_CHAINBODY, I.ADAMANT_SCIMITAR,
-  ]);
-  // A Porcine of Interest supplies its own scimitar. Keep the ordinary catalogue stable.
-  if (!chaos) protectedItems.add(I.BRONZE_SCIMITAR);
+function collectRecipes({ recipes }) {
   for (const barId of Data.anvilBars()) {
     for (const product of Data.productsFor(barId)) {
-      if (product.quest || protectedItems.has(product.itemId) || !RANDOMIZABLE_PRODUCTS.has(product.label)) continue;
+      if (product.quest) continue;
+      const facts = recipeItemFacts(Core.api, product.itemId);
+      if (!facts) continue;
       recipes.push({
-        key: recipeKey(product), itemId: product.itemId, amount: product.amount, level: product.level,
-        skill: "smithing", members: product.members || Core.CacheDefinitions.getItem(product.itemId).isMembers,
-        form: Core.ItemDefinition.forId(product.itemId).isStackable() ? "stack" : "single",
+        ...facts, key: recipeKey(product), itemId: product.itemId, amount: product.amount, level: product.level,
+        skill: "smithing", source: "anvil", label: product.label, members: product.members || facts.members,
       });
     }
   }
@@ -165,7 +150,7 @@ function titleCase(name) {
 
 function smithOnce(player, product, provenance) {
   if (!remainsAtStation(player, provenance) || !canSmith(player, product)) return false;
-  const itemId = recipeOutput(Core.api, player, recipeKey(product), product.itemId, product.amount);
+  const itemId = product.quest ? product.itemId : recipeOutput(Core.api, player, recipeKey(product), product.itemId, product.amount);
   if (!canGrantAfterConsumption(player, product, itemId)) return false;
   const inventory = player.getInventory();
   inventory.deleteNumber(product.barId, product.bars);

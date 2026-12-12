@@ -8,7 +8,7 @@
  * offers Sinew (cooking.json `sinew`, recordings 89 and 1749). See docs/cooking.md.
  */
 const Common = require("./Common.Cooking");
-const { pauseForLevelUp, actionInterval, recipeOutput, recipeGranted } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, recipeItemFacts, recipeOutput, recipeGranted } = require("../SkillActions");
 
 /** Ticks from the choice (or the arrival) to the first food, then to the second, then each after. */
 const FIRST_COOK_TICKS = 2;
@@ -39,10 +39,6 @@ const SUCCESS_COUNT_ATTRIBUTE = "cooking:success-count";
 /** Set while the cook loop waits for its first food (rsprox captures). */
 const BUSY_VARBIT = "busy";
 /** Food needed for quest hand-ins, bait, or another skill's recipe. */
-const PROTECTED_FOOD = new Set([
-  "meat", "chicken", "rabbit", "bread", "shrimps", "anchovies", "redberry pie", "trout", "salmon",
-  "chompy", "jubbly", "karambwan", "lava eel", "fishcake", "shark", "yellowfin",
-]);
 
 /**
  * Wiki (Burnt chicken: https://oldschool.runescape.wiki/w/Burnt_chicken): cooked meat and
@@ -681,23 +677,22 @@ function recipeKey(cookable) {
   return `cooking:cooker:${cookable.raw}:${cookable.cooked}`;
 }
 
-function eligibleRecipe(cookable) {
-  if (cookable.facility || cookable.duringQuest || cookable.rumours || cookable.gnomeTutorial
-    || cookable.deliberate || cookable.failsWithoutBurning || cookable.xp <= 0 || PROTECTED_FOOD.has(cookable.name)
-    || cookedAmount(cookable) !== 1 || Common.isRecipeIngredient(cookable.cooked)) return false;
-  const product = Common.core.CacheDefinitions.getItem(cookable.cooked);
-  return product?.isTradable && product.inventoryActions?.includes("Eat");
+function canResolveRecipe(cookable) {
+  return !cookable.facility && !cookable.duringQuest && !cookable.rumours && !cookable.gnomeTutorial
+    && !cookable.deliberate && !cookable.failsWithoutBurning && cookable.xp > 0;
 }
 
 function collectRecipes({ recipes }) {
   const { CacheDefinitions } = Common.core;
   for (const cookable of Common.cookables().values()) {
-    if (!eligibleRecipe(cookable)) continue;
-    const product = CacheDefinitions.getItem(cookable.cooked);
+    if (!canResolveRecipe(cookable)) continue;
+    const facts = recipeItemFacts(Common.api, cookable.cooked);
+    if (!facts) continue;
     recipes.push({
-      key: recipeKey(cookable), itemId: cookable.cooked, amount: 1, level: cookable.level, skill: "cooking",
-      members: cookable.members === true || CacheDefinitions.getItem(cookable.raw).isMembers
-        || product.isMembers,
+      ...facts, key: recipeKey(cookable), itemId: cookable.cooked, amount: cookedAmount(cookable),
+      level: cookable.level, skill: "cooking", source: "cooker", label: cookable.name,
+      members: cookable.members === true || CacheDefinitions.getItem(cookable.raw).isMembers || facts.members,
+      usedAsIngredient: Common.isRecipeIngredient(cookable.cooked),
     });
   }
 }
@@ -755,7 +750,7 @@ function cookOne(player, session) {
     session.selected = null;
   }
   if (!burnRequest.burn && !cookable.alwaysBurns) {
-    const itemId = eligibleRecipe(cookable)
+    const itemId = canResolveRecipe(cookable)
       ? recipeOutput(Common.api, player, recipeKey(cookable), cookable.cooked, cookedAmount(cookable)) : cookable.cooked;
     const output = new Item(itemId, cookedAmount(cookable));
     const noRoom = typeof inventory.getAddableAmount === "function" && inventory.getAddableAmount(output) === 0;

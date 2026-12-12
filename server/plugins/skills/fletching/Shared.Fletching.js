@@ -70,14 +70,13 @@ function recipeKey(recipe) {
 
 function collectRecipes({ recipes: catalog }) {
   const ingredients = new Set(recipes.flatMap((recipe) => recipe.materials.flatMap((material) => material.ids)));
-  const protectedItems = new Set([core.ItemIdentifiers.WILLOW_LONGBOW, core.ItemIdentifiers.YEW_LONGBOW]);
   for (const recipe of recipes) {
-    if (recipe.quest || recipe.unlock || recipe.level < 1 || ingredients.has(recipe.outputId)
-        || protectedItems.has(recipe.outputId) || recipe.amount !== recipe.amountMax) continue;
-    if (!core.CacheDefinitions.getItem(recipe.outputId).isTradable) continue;
-    const item = core.ItemDefinition.forId(recipe.outputId);
-    catalog.push({ key: recipeKey(recipe), itemId: recipe.outputId, skill: "fletching",
-      level: recipe.level, members: true, amount: recipe.amount, form: item.isStackable() ? "stack" : "single" });
+    if (recipe.quest || recipe.unlock || recipe.level < 1 || recipe.amount !== recipe.amountMax) continue;
+    const facts = SkillActions.recipeItemFacts(api, recipe.outputId);
+    if (!facts) continue;
+    catalog.push({ ...facts, key: recipeKey(recipe), itemId: recipe.outputId, skill: "fletching",
+      level: recipe.level, members: true, amount: recipe.amount, source: "fletch",
+      usedAsIngredient: ingredients.has(recipe.outputId) });
   }
 }
 
@@ -452,7 +451,8 @@ function makeBatch(player, wholeRecipe, via, provenance = null) {
   const amount = recipe.amountMax > recipe.amount
     ? recipe.amount + Math.floor(Math.random() * (recipe.amountMax - recipe.amount + 1))
     : recipe.amount;
-  const outputId = SkillActions.recipeOutput(api, player, recipeKey(wholeRecipe), recipe.outputId, amount);
+  const outputId = wholeRecipe.quest || wholeRecipe.unlock ? recipe.outputId
+    : SkillActions.recipeOutput(api, player, recipeKey(wholeRecipe), recipe.outputId, amount);
   // The batch must fit at its largest roll, or nothing is taken: a batch has fixed inputs, so it
   // refuses rather than making part and losing the rest of the output.
   if (!canGrantAfterConsumption(player, outputId, recipe.amountMax, plan.inputs)) {

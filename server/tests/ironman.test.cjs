@@ -109,6 +109,13 @@ test("an alternate setup can commit a solo mode once and cannot commit after dis
 
   open();
   assert.deepEqual([offer.mode, offer.initial], ["none", true]);
+  const dismissed = offer;
+  assert.equal(dismissed.cancel(), true);
+  assert.equal(dismissed.cancel(), false);
+  assert.equal(closed, 1);
+  open();
+  assert.notEqual(offer, dismissed, "another offer can open after dismissal");
+  assert.equal(dismissed.commit("ironman"), false);
   assert.equal(offer.commit("ironman", () => false), false);
   assert.equal(player.getAttribute("ironman:mode") ?? null, null);
   const stale = offer;
@@ -118,7 +125,7 @@ test("an alternate setup can commit a solo mode once and cannot commit after dis
   assert.equal(offer.commit("ironman", () => true), true);
   assert.equal(offer.commit("ironman"), false);
   offer.openStandard();
-  assert.equal(closed, 1);
+  assert.equal(closed, 2);
 
   assert.equal(player.getAttribute("ironman:locked-mode"), "ironman");
   const change = { player, mode: "none", handled: false };

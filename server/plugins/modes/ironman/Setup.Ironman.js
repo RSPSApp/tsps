@@ -63,8 +63,8 @@ function canOpenSetup({ player, initial, onClosed }) {
 
 /**
  * "ironman:setup-options" lets plugins present an alternative to the native Ironman menu.
- * A listener that takes over sets handled. It can fall back to the native setup, or commit
- * a locked solo Ironman mode after its synchronous initializer succeeds.
+ * A listener that takes over sets handled. It must cancel if it dismisses its UI. It can also
+ * fall back to the native setup or commit a locked solo mode after its initializer succeeds.
  */
 function offerSetupOptions(request) {
   const { player } = request;
@@ -79,6 +79,12 @@ function offerSetupOptions(request) {
       if (!active()) return;
       setupOffers.delete(player);
       if (canOpenSetup(request)) openStandardSetup(request);
+    },
+    cancel() {
+      if (!active()) return false;
+      setupOffers.delete(player);
+      request.onClosed?.();
+      return true;
     },
     commit(nextMode, initialize) {
       if (!active() || Ironman.modeOf(player) !== mode || Ironman.lockedModeOf(player) ||

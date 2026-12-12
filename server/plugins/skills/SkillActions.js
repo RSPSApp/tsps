@@ -65,11 +65,29 @@ function delaySkilling(emitter, player, ticks) {
   emitter?.emitCustomEvent("skills:delay", { player, ticks });
 }
 
+/** Cache facts shared by catalogue providers and the output substitution path. */
+function recipeItemFacts(api, itemId) {
+  if (!Number.isSafeInteger(itemId) || itemId <= 0) return null;
+  const item = api.core.ItemDefinition.forId(itemId);
+  if (item.getId() !== itemId) return null;
+  const cached = api.core.CacheDefinitions.getItem(itemId);
+  if (!cached?.name || cached.name === "null" || cached.placeholderTemplate >= 0) return null;
+  return {
+    members: cached.isMembers === true,
+    form: item.isNoted() ? "note" : item.isStackable() ? "stack" : "single",
+    tradeable: cached.isTradable === true,
+  };
+}
+
 /** Resolves a recipe's item before capacity checks or granting its output. */
 function recipeOutput(api, player, recipeKey, itemId, amount, bonus = false) {
   const request = { player, recipeKey, itemId, amount, bonus };
   api?.emitCustomEvent?.("skilling:recipe-output", request);
-  if (!Number.isSafeInteger(request.itemId) || request.itemId <= 0 || request.itemId === itemId) return itemId;
+  if (request.itemId === itemId) return itemId;
+  const original = recipeItemFacts(api, itemId);
+  const output = recipeItemFacts(api, request.itemId);
+  if (!original || !output || original.form !== output.form ||
+      (output.members && !api.core.WorldDefinition.isMembersWorld())) return itemId;
   const tutorial = { player, active: false };
   api.emitCustomEvent("tutorial:is-active", tutorial);
   return tutorial.active ? itemId : request.itemId;
@@ -98,4 +116,4 @@ function giveRecipeBonus(api, player, recipeKey, itemId, amount) {
   return granted;
 }
 
-module.exports = { pauseForLevelUp, modalPause, actionInterval, delaySkilling, recipeOutput, recipeGranted, giveRecipeBonus };
+module.exports = { pauseForLevelUp, modalPause, actionInterval, delaySkilling, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus };

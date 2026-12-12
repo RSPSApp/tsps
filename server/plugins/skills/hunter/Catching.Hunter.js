@@ -1,7 +1,7 @@
 "use strict";
 
 const C = require("./Context.Hunter");
-const { recipeOutput, recipeGranted, giveRecipeBonus } = require("../SkillActions");
+const { recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("../SkillActions");
 const { H, ANIM, level, requireLevel, hasTool, nearby, active, available, roll, exchange, catchExchange, xp, begin, hide, chance } = C;
 const tables = require("../data/impling-loot.json");
 const Matthias = require("./Matthias.Hunter");
@@ -229,11 +229,11 @@ function butterflyRecipeKey(creature) {
 
 function collectGatheringRecipes({ recipes }) {
   for (const creature of H.data?.butterflies ?? []) {
-    const item = H.core.CacheDefinitions.getItem(creature.jar);
-    if (!item.isTradable) continue;
+    const facts = recipeItemFacts(H.api, creature.jar);
+    if (!facts) continue;
     recipes.push({
-      key: butterflyRecipeKey(creature), itemId: creature.jar, level: creature.level, skill: "hunter",
-      members: true, amount: 1, category: "gathering", form: "single",
+      ...facts, key: butterflyRecipeKey(creature), itemId: creature.jar, level: creature.level, skill: "hunter",
+      source: "net", members: true, amount: 1, category: "gathering",
     });
   }
 }

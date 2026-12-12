@@ -1,25 +1,17 @@
 "use strict";
 
-const { recipeOutput, recipeGranted } = require("./SkillActions");
+const { recipeItemFacts, recipeOutput, recipeGranted } = require("./SkillActions");
 
 function rewardKey(skill, source, itemId) {
   return `${skill}:${source}:${itemId}`;
 }
 
-function rewardPool(chance) {
-  if (chance >= 0.08) return "common reward";
-  if (chance >= 0.01) return "uncommon reward";
-  return "rare reward";
-}
-
-/** Rewards can roll a variable quantity. The catalog uses the source's maximum for pool matching. */
-function collectReward(api, recipes, { skill, source, level, itemId, amount = 1, pool, allowUntradeable = false }) {
-  if (!Number.isInteger(itemId) || itemId <= 0) return;
-  const item = api.core.ItemDefinition.forId(itemId);
-  if (item.getId() !== itemId || (!allowUntradeable && !item.isPlayerTradeable())) return;
+/** A variable reward's catalogue amount is the largest grant from that source. */
+function collectReward(api, recipes, { skill, source, level, itemId, amount = 1, allowUntradeable = false, ...facts }) {
+  const item = recipeItemFacts(api, itemId);
+  if (!item || (!allowUntradeable && !api.core.ItemDefinition.forId(itemId).isPlayerTradeable())) return;
   recipes.push({
-    key: rewardKey(skill, source, itemId), skill, level, itemId, amount, pool,
-    form: item.isNoted() ? "note" : item.isStackable() ? "stack" : "single",
+    ...item, ...facts, key: rewardKey(skill, source, itemId), skill, source, level, itemId, amount,
     category: "rewards", members: true,
   });
 }
@@ -32,4 +24,4 @@ function rewardGranted(api, player, skill, source, originalId, itemId, amount) {
   recipeGranted(api, player, rewardKey(skill, source, originalId), originalId, itemId, amount);
 }
 
-module.exports = { collectReward, rewardOutput, rewardGranted, rewardPool };
+module.exports = { collectReward, rewardOutput, rewardGranted };

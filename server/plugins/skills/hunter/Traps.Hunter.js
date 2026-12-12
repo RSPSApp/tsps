@@ -2,7 +2,7 @@
 
 const SkillingTimer = require("../SkillingTimer");
 const C = require("./Context.Hunter");
-const { recipeOutput, recipeGranted, giveRecipeBonus } = require("../SkillActions");
+const { recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("../SkillActions");
 const { H, ANIM, level, requireLevel, hasTool, distance, nearby, active, available, roll, rewardItems,
   exchange, catchExchange, catchRefusal, drop, xp, chance, begin, hide, removeObject, questComplete } = C;
 
@@ -589,30 +589,25 @@ function process() {
   }
 }
 
-const GATHERABLE_TRAP_TYPES = new Set(["bird", "box", "deadfall", "pit", "swamp", "orange", "red", "black"]);
-
 function gatheringKey(creature, itemId) {
   return `hunter:trap:${creature.npc}:${itemId}`;
 }
 
 function trapRecipe(creature, itemId) {
-  const I = H.core.ItemIdentifiers;
-  if (!GATHERABLE_TRAP_TYPES.has(creature.trap) || [I.BONES, I.BIG_BONES, I.BLACK_CHINCHOMPA,
-    I.JERBOA_TAIL, I.BARB_TAIL_HARPOON, I.SUNFIRE_SPLINTERS].includes(itemId)) return;
-  const quantity = creature.loot.find(([id, min, max]) => id === itemId && (max == null || min === max))?.[1];
-  if (!quantity || !H.core.CacheDefinitions.getItem(itemId).isTradable) return;
-  return quantity;
+  return creature.loot.find(([id, min, max]) => id === itemId && (max == null || min === max))?.[1];
 }
 
 function collectGatheringRecipes({ recipes }) {
   for (const creature of H.data?.creatures ?? []) {
     for (const [itemId] of creature.loot) {
       const amount = trapRecipe(creature, itemId);
-      if (!amount) continue;
+      const trap = H.data.traps[creature.trap];
+      if (!amount || !trap) continue;
+      const facts = recipeItemFacts(H.api, itemId);
+      if (!facts) continue;
       recipes.push({
-        key: gatheringKey(creature, itemId), itemId, level: Math.max(creature.level, H.data.traps[creature.trap].level),
-        skill: "hunter", members: true, amount, category: "gathering",
-        form: H.core.ItemDefinition.forId(itemId).isStackable() ? "stack" : "single",
+        ...facts, key: gatheringKey(creature, itemId), itemId, level: Math.max(creature.level, trap.level),
+        skill: "hunter", source: "trap", label: creature.trap, members: true, amount, category: "gathering",
       });
     }
   }

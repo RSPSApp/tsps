@@ -17,7 +17,7 @@ const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/
 const { content, setVarbit, playSound, spam, animateDeckLoc, later } = require("./SailingContent.Sailing");
 const facilities = require("./BoatFacilities.Sailing");
 const shipwrecks = require("./Shipwrecks.Salvaging");
-const { collectReward, rewardOutput, rewardGranted, rewardPool } = require("../SkillRewards");
+const { collectReward, rewardOutput, rewardGranted } = require("../SkillRewards");
 
 let pluginApi = null;
 
@@ -83,7 +83,6 @@ const CLUE_TIERS = {
   medium: { scroll: "CLUE_SCROLL_MEDIUM_", achievements: true },
   hard: { scroll: "CLUE_SCROLL_HARD_", achievements: true },
 };
-const PROTECTED_SALVAGE_ITEM = /\b(?:coins?|platinum token|repair kit|schematic|chart|key|clue|bottle|frag|doll|ensouled)\b/i;
 
 /** Per player: what they're doing (salvaging or sorting), so a new action replaces the old. */
 const sessions = new Map();
@@ -93,7 +92,7 @@ function salvageData() {
 }
 
 function eligibleReward(row) {
-  return row.item && !row.collectionLog && !PROTECTED_SALVAGE_ITEM.test(row.name);
+  return row.item && !row.collectionLog;
 }
 
 function collectRewards({ recipes }) {
@@ -102,7 +101,7 @@ function collectRewards({ recipes }) {
       if (!eligibleReward(row)) continue;
       collectReward(pluginApi, recipes, {
         skill: "sailing", source: `salvage:${id}`, level: salvage.level, itemId: row.item,
-        amount: row.max, pool: rewardPool(row.weight / salvage.total),
+        amount: row.max, label: row.name, chance: row.weight / salvage.total,
       });
     }
   }

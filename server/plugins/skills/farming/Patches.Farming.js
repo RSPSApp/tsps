@@ -14,7 +14,7 @@ const Commands = require("./Commands.Farming");
 const Redwood = require("./Redwood.Farming");
 const Tools = require("./Tools.Farming");
 const Gardeners = require("./Gardeners.Farming");
-const { pauseForLevelUp, actionInterval, recipeOutput, recipeGranted, giveRecipeBonus } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("../SkillActions");
 
 const FARM_ATTRIBUTE = "farming:state";
 const GROWTH_MULTIPLIER_CONFIG = "Farming:growthMultiplier";
@@ -803,30 +803,23 @@ function healthCheck(player, patch) {
     Services.cropRewards(player, crop);
     core.PluginManager.emitCustomEvent("farming:check-health", { player, crop: crop.key, type: crop.type, patch, experience: crop.check });
 }
-const GATHERABLE_CROP_TYPES = new Set(["ALLOTMENT", "HERB", "HOPS", "BUSH", "FRUIT_TREE", "CACTUS", "MUSHROOM", "CALQUAT"]);
-
 function gatheringKey(crop) {
     return `farming:harvest:${crop.key}:${crop.produce}`;
 }
 
-function gatherableCrop(crop) {
-    if (!crop || !GATHERABLE_CROP_TYPES.has(crop.type) || crop.key === "GOUTWEED" || crop.produce <= 0) return false;
-    const item = core.CacheDefinitions.getItem(crop.produce);
-    return item.isTradable && !core.ItemDefinition.forId(crop.produce).isStackable();
-}
-
 function collectGatheringRecipes({ recipes }) {
     for (const crop of Data.CROPS.values()) {
-        if (!gatherableCrop(crop)) continue;
+        const facts = recipeItemFacts(pluginApi, crop.produce);
+        if (!facts) continue;
         recipes.push({
-            key: gatheringKey(crop), itemId: crop.produce, level: crop.level, skill: "farming",
-            members: true, amount: 1, category: "gathering", form: "single",
+            ...facts, key: gatheringKey(crop), itemId: crop.produce, level: crop.level, skill: "farming",
+            source: "harvest", label: crop.type, crop: crop.key, members: true, amount: 1, category: "gathering",
         });
     }
 }
 
 function harvestOutput(player, crop, itemId, amount) {
-    return itemId === crop?.produce && gatherableCrop(crop)
+    return itemId > 0 && itemId === crop?.produce
         ? recipeOutput(pluginApi, player, gatheringKey(crop), itemId, amount) : itemId;
 }
 
@@ -914,7 +907,7 @@ function harvest(player, patch) {
         if (crop.type === "GRAPES") state.status = "dead";
         else if (!crop.regrow && crop.type !== "CELASTRUS") clearPatch(player, patch);
     }
-    if (outputId === picked && picked === crop.produce && gatherableCrop(crop)) {
+    if (outputId === picked && picked === crop.produce && picked > 0) {
         giveRecipeBonus(pluginApi, player, gatheringKey(crop), picked, pickedAmount);
     }
     return state.lives > 0;

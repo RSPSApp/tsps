@@ -19,7 +19,7 @@ const SplitLogs = require("./woodcutting/SplitLogs.Woodcutting");
 const Sulliuscep = require("./woodcutting/Sulliuscep.Woodcutting");
 const KandarinHeadgear = require("./woodcutting/KandarinHeadgear.Woodcutting");
 const FarmedRedwood = require("./farming/Redwood.Farming");
-const { pauseForLevelUp, modalPause, actionInterval, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, actionInterval, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 const DEFAULT_TREE_STUMP_ID = ObjectIds.TREE_STUMP_2;
@@ -107,27 +107,23 @@ function deliverLog(player, log) {
   if (fits < log.getAmount()) ItemOnGroundManager.registers(player, new Item(log.getId(), log.getAmount() - fits));
 }
 
-// Quest, activity and special-tool harvests retain the inputs those routes depend on.
-const GATHERABLE_TREES = new Set(["normal tree", "oak", "willow", "teak", "maple", "mahogany", "yew",
-  "magic", "redwood", "arctic pine", "jatoba", "camphor", "ironwood", "rosewood"]);
-
 function gatheringKey(tree) {
   return `woodcutting:tree:${tree.name}:${tree.logId}`;
 }
 
 function collectGatheringRecipes({ recipes }) {
   for (const tree of TREES) {
-    if (!GATHERABLE_TREES.has(tree.name)) continue;
-    const item = pluginApi.core.CacheDefinitions.getItem(tree.logId);
+    const facts = recipeItemFacts(pluginApi, tree.logId);
+    if (!facts) continue;
     recipes.push({
-      key: gatheringKey(tree), itemId: tree.logId, level: tree.requiredLevel, skill: "woodcutting",
-      members: item.isMembers === true, amount: 1, category: "gathering", form: "single",
+      ...facts, key: gatheringKey(tree), itemId: tree.logId, level: tree.requiredLevel, skill: "woodcutting",
+      source: "tree", label: tree.name, amount: 1, category: "gathering",
     });
   }
 }
 
 function gatheredLog(player, tree, requested) {
-  return !requested && GATHERABLE_TREES.has(tree.name)
+  return !requested && tree.logId > 0
     ? recipeOutput(pluginApi, player, gatheringKey(tree), tree.logId, 1) : tree.logId;
 }
 
@@ -1603,7 +1599,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         axeId: state.axe?.id ?? null,
       });
       ClueNests.rollClueNests(player, state.tree);
-      if (!felling.skipLog && !burnt && !rolled && !state.requested && GATHERABLE_TREES.has(state.tree.name)) {
+      if (!felling.skipLog && !burnt && !rolled && !state.requested && logId === state.tree.logId && logId > 0) {
         const key = gatheringKey(state.tree);
         recipeGranted(pluginApi, player, key, logId, outputId, logAmount);
         if (outputId === logId) giveRecipeBonus(pluginApi, player, key, logId, logAmount);

@@ -70,8 +70,10 @@ test("ordinary and Mimic clue rolls resolve the same catalog row, with Entrana's
   Caskets(api);
   const catalog = { rows: [] };
   api.emitCustomEvent("rewards:loot-catalog", catalog);
+  const elite = require("../data/definitions/clue-caskets.json").tables.elite;
+  const row = elite.entries.find(entry => entry.item_id === 1079 || entry.items?.some(item => item.item_id === 1079));
   const original = { source: "clue", tier: "elite", kind: "Weapons and armour", itemId: 1079,
-    noted: false, maxAmount: 1, odds: "uncommon" };
+    noted: false, maxAmount: 1, chance: row.weight / elite.out_of };
   const request = { player, tier: "elite", rolls: 1 };
   t.mock.method(Math, "random", () => 0.1);
   api.emitCustomEvent("treasure-trails:roll-casket", request);

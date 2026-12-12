@@ -409,10 +409,12 @@ test("Eternal Jeweller (Trailblazer League 2020, Wiki): a stored scroll is read 
   });
   const f = actor(t);
   f.p.setAttribute("league:relics", { 1: Common.catalog(2).tiers[1].relics.findIndex((r) => r.key === "eternal-jeweller") + 1 });
+  f.p.setAttribute("league:areas", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   give(f, BOOK);
   stock(f, { zulandra: 86 }, 12);
   op(f, "Teleport");
   ticks(10);
+  const at = f.p.getLocation();
+  assert.ok(Math.abs(at.getX() - 2195) <= 3 && Math.abs(at.getY() - 3057) <= 3, `landed at ${at.getX()},${at.getY()}`);
   assert.equal(Book._test.countOf(f.p, "zulandra"), 86);
-  assert.notEqual(f.p.getLocation().getX(), GE[0], "teleported");
 });

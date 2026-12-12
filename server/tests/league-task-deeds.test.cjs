@@ -6044,5 +6044,12 @@ test("Have a conversation with a cat: a grown cat understood (catspeak amulet), 
     t.after(() => core.World.getNpcs().remove(cat));
     await send(f, { type: "npc_option", index: cat.getIndex(), clickType: 3 }, 4);
     assert.equal(done(f, "have-a-conversation-with-a-cat"), expected, `${name} ${amulet}: ${f.messages.join(" | ")} active=${f.player.getDialogueManager().isActive()}`);
+test("deed: Get a chair to follow you completes in Trailblazer Reloaded and Raging Echoes on chair:followed", (t) => {
+  for (const league of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", league);
+    assert.ok(!done(f, "get-a-chair-to-follow-you"));
+    PM.emitCustomEvent("chair:followed", { player: f.player });
+    assert.ok(done(f, "get-a-chair-to-follow-you"), `league ${league}`);
   }
 });

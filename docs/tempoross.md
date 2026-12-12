@@ -152,7 +152,9 @@ here; this is an approximation, not the exact OSRS formula.
   knocking you to the ground.", a same-tick teleport up to five tiles along the eight-way octant
   away from the boss base (3043,2845), stopping at the first blocked tile, with
   `human_knockdown_loop` (7211) and facing the boss; a player already at an edge stays put but
-  still plays the animation, and the loss line ends "to the waves." (rev 241/242 captures).
+  still plays the animation, and the loss line ends "to the waves." (rev 241/242 captures). Two ticks later, with the tethers,
+  every knocked-down player plays human_getup (534; 60/60 in recordings 1001529, 1001553, 1001559, 1001563, 1001799, 1001832), also if
+  the fight is lost meanwhile, so the player can walk off (#7131).
   Untethering sends script 4069 (60). If Tempoross submerges before
   the hit, there is no hit, but everyone still gets 4069 so the overlay closes (no capture of
   that case).

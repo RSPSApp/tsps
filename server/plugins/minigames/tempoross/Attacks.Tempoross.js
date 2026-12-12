@@ -98,6 +98,17 @@ function wavePush(player, cove = coveOf(player)) {
 }
 
 /**
+ * Ends the knockdown: `human_knockdown_loop` loops, and until it is reset the client draws the
+ * player (and the camera) on the tile they were pushed to, however far they walk (#7131). Live plays
+ * `human_getup` on every one of them 2 ticks later, whatever they clicked meanwhile.
+ */
+function standUp(players, cove) {
+  for (const player of players.splice(0)) {
+    if (coveOf(player) === cove) Shared.animate(player, ANIM.GETUP);
+  }
+}
+
+/**
  * Where the wave would put `player`, or null between the crates (the Wiki says they are not
  * pushed). The direction is the octant of the player's template tile minus the boss base, and the
  * walk stops at the first blocked instance tile; a player with nowhere to go gets their own tile
@@ -226,6 +237,7 @@ class Attacks {
       return this.cove.placeLoc(Shared.pick(LOC.DEBRIS), [x, y], { type: 22 });
     });
     this.cove.sound(SOUND.BOAT);
+    const knockedDown = this.knockedDown = [];
     fight.forEachPlayer((player) => {
       if (fight.tethers.siteOf(player)) {
         player.sendMessage("...the rope keeps you securely upright as the wave washes over you.");
@@ -236,7 +248,7 @@ class Attacks {
       Shared.stopAction(player);
       player.sendMessage("...the wave slams into you, knocking you to the ground.");
       CombatAchievements.hit(fight, player);
-      wavePush(player);
+      if (wavePush(player)) knockedDown.push(player);
       loseItems(player, "waves");
     });
     fight.tethers.breakSites();
@@ -244,6 +256,7 @@ class Attacks {
     this.clearFires();
     this.at(F.untetherAfterWave, () => {
       for (const player of [...fight.tethers.tethered.keys()]) fight.tethers.untether(player);
+      standUp(knockedDown, this.cove);
     });
   }
 
@@ -339,6 +352,8 @@ class Attacks {
   }
 
   clearAll() {
+    // A loss inside the wave's two ticks cancels the pending stand-up: stand them up now.
+    if (this.knockedDown) standUp(this.knockedDown, this.cove);
     this.stop();
     this.clearFires();
     this.nextAttackAt = -1;

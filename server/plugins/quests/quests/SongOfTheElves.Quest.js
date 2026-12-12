@@ -502,6 +502,12 @@ module.exports = function registerSongOfTheElves(api) {
     }
 
     postLeave(mobile, logout) {
+      // A logout saves the player where they stand: off the copy, which is gone on relog, to the rematch's
+      // return tile or the passage west of the real chamber.
+      const player = mobile?.isPlayer?.() ? mobile.getAsPlayer() : null;
+      if (logout && player?.getAttribute(FRAGMENT_AREA) === this) {
+        player.moveTo(player.getAttribute(FRAGMENT_REMATCH) ? REMATCH_RETURN : FRAGMENT_QUEST_EXIT);
+      }
       super.postLeave(mobile, logout);
       if (!this.isDestroyed()) return;
       const state = fragmentInstances.get(this);
@@ -2617,7 +2623,7 @@ module.exports = function registerSongOfTheElves(api) {
     player.setAttribute(TEMPLE_CUTSCENE_STARTED, false);
     // The cache's Ascend cave is the passage the elves used to enter the temple.
     // The tunnel lands west of the Fragment chamber; the player still walks in.
-    player.moveTo(new Location(3278, 5918, 1));
+    player.moveTo(FRAGMENT_QUEST_EXIT);
     player.sendMessage("You climb through the crack and follow the old passage toward the Temple of Light.");
     return true;
   }
@@ -3406,6 +3412,8 @@ module.exports = function registerSongOfTheElves(api) {
   }
 
   const FRAGMENT_AREA = "quest.song_of_the_elves.fragment-area";
+  // The cache's Ascend cave lands here, west of the real Fragment chamber.
+  const FRAGMENT_QUEST_EXIT = new Location(3278, 5918, 1);
 
   // Wiki "Memoriam Device": the Fragment again once the quest is done, a death there being safe.
   const FRAGMENT_REMATCH = "quest.song_of_the_elves.fragment-rematch";
@@ -3583,20 +3591,24 @@ module.exports = function registerSongOfTheElves(api) {
     for (const npc of [state.boss, ...state.clones]) fragmentVolley(area, state, npc, now);
   }
 
-  /** Two projectiles two ticks after the cast, landing on the fourth and sixth (0-12, 0-3 under the prayer). */
+  /**
+   * Two projectiles two ticks after the cast, landing on the fourth and sixth. Wiki: the first does 0-12, the
+   * second the same or 1 less (0-3 each under the prayer).
+   */
   function fragmentVolley(area, state, npc, now) {
     npc.performAnimation(new Animation(SEREN_ANIM.attack));
     fragmentLater(state, now + 2, () => {
       fragmentProjectile(area, npc, state.player, SEREN_PROJECTILE.rangedFirst);
       fragmentProjectile(area, npc, state.player, SEREN_PROJECTILE.rangedSecond);
     });
-    fragmentLater(state, now + 4, () => fragmentRangedHit(state));
-    fragmentLater(state, now + 6, () => fragmentRangedHit(state));
+    const first = Math.floor(Math.random() * (FRAGMENT_BASIC_ATTACK_MAX + 1));
+    const second = Math.max(0, first - (Math.random() < 0.5 ? 0 : 1));
+    fragmentLater(state, now + 4, () => fragmentRangedHit(state, first));
+    fragmentLater(state, now + 6, () => fragmentRangedHit(state, second));
   }
 
-  function fragmentRangedHit(state) {
+  function fragmentRangedHit(state, damage) {
     const { player } = state;
-    let damage = Math.floor(Math.random() * (FRAGMENT_BASIC_ATTACK_MAX + 1));
     // Wiki: Protect from Missiles holds each projectile to 3 at most.
     if (api.core.PrayerHandler.isActivated(player, api.core.PrayerHandler.PROTECT_FROM_MISSILES)) damage = Math.floor(damage / 4);
     player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).setSource(state.boss)]);
@@ -3637,12 +3649,13 @@ module.exports = function registerSongOfTheElves(api) {
       });
       return;
     }
+    // Captured: the swing 3, 2 or 1 ticks after the move. Wiki: the damage 4, 3 or 2 ticks after it, so from the next tick.
     const swing = now + 5 + phase.meleeDelay;
     fragmentLater(state, swing, () => {
       boss.performAnimation(new Animation(SEREN_ANIM.melee));
       state.nextAttackAt = swing + SEREN_ATTACK_TICKS;
-      fragmentMelee(state, swing, 5);
     });
+    fragmentLater(state, swing + 1, () => fragmentMelee(state, swing + 1, 5));
   }
 
   /** Wiki: five hits of up to 10 while the player stays beside her (no capture: the player stepped away). */
@@ -3665,8 +3678,9 @@ module.exports = function registerSongOfTheElves(api) {
 
   /**
    * She vanishes (8373) and comes back the next tick as one of two to four echoes (8374): herself, 8917, and
-   * phantoms, 8918. A struck phantom vanishes with no hitsplat; she takes no hits meanwhile. Once the last
-   * phantom is gone she vanishes and is back in the middle two ticks later.
+   * phantoms, 8918. Captured: a struck phantom vanishes with no hitsplat. Wiki: striking the true echo (her)
+   * vanishes the false ones. Either way, once the last phantom is gone she vanishes and is back in the middle
+   * two ticks later. She takes no damage as an echo.
    */
   function fragmentEchoes(area, state, now, phase, line) {
     const { boss } = state;
@@ -3803,11 +3817,12 @@ module.exports = function registerSongOfTheElves(api) {
     if (npc !== state.boss) return;
     if (state.echoing) {
       dropHit(hit);
+      for (const phantom of [...state.clones]) vanishFragmentPhantom(state, phantom);
       return;
     }
-    // Wiki: all damage towards her is capped at 24 (captured as a 24 max-hit splat).
+    // Wiki: a hit over 24 is reduced to 22-24 (the capture's 24 splat is one of these).
     for (const part of hit.getHits?.() ?? []) {
-      if (part.getDamage() > 24) part.setDamage(24);
+      if (part.getDamage() > 24) part.setDamage(22 + Math.floor(Math.random() * 3));
     }
     hit.updateTotalDamage?.();
   }
@@ -3844,7 +3859,7 @@ module.exports = function registerSongOfTheElves(api) {
     area?.leave(state.player, false);
     state.player.setAttribute(FRAGMENT_AREA, null);
     fragmentInstances.delete(area);
-    state.player.moveTo(new Location(3278, 5918, 1));
+    state.player.moveTo(FRAGMENT_QUEST_EXIT);
     startTranscript(api, state.player, NpcIdentifiers.LORD_IORWERTH, PAGE, "the-fragment-of-seren-the-fragment-defeated");
     return true;
   }

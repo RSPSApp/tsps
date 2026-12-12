@@ -29,7 +29,7 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
-function rematch(t) {
+function rematch(t, quest_fight = false) {
   const channel = {
     kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
     close() {}, onData() {}, onError() {}, onClose() {},
@@ -41,14 +41,15 @@ function rematch(t) {
   p.setAttribute("bot-skip-persistence", true);
   p.setLocation(new core.Location(3264, 6076, 2));
   p.needsPlacement = false;
-  quest.complete(p, { experience: false, scroll: false, announce: false });
+  if (!quest_fight) quest.complete(p, { experience: false, scroll: false, announce: false });
   t.after(() => {
     p.getArea?.()?.leave?.(p, false);
     PM.emitPlayerLogout({ player: p, username: p.getUsername() });
     p.setRegistered(false);
     core.TaskManager.cancelTasks(p);
   });
-  PM.emitCustomEvent("memoriam-device:challenge", { player: p });
+  if (quest_fight) PM.emitCustomEvent("npc-dialogue:action", { player: p, stepId: "xfnkES", handled: false });
+  else PM.emitCustomEvent("memoriam-device:challenge", { player: p });
   return p;
 }
 
@@ -75,7 +76,7 @@ test("the rematch starts without the quest's intro dialogue", (t) => {
 });
 
 /** The rematch on a clock the test turns: every effect the boss, the player and the projectiles show, by tick. */
-function recorded(t) {
+function recorded(t, quest_fight = false) {
   let cycle = 1000;
   const World = core.World;
   const originalCycle = World.getProcessCycle;
@@ -84,7 +85,7 @@ function recorded(t) {
   const log = [];
   core.Projectile.prototype.sendProjectile = function () { log.push([cycle, "proj", this.projectileId]); };
   t.after(() => { World.getProcessCycle = originalCycle; core.Projectile.prototype.sendProjectile = originalSend; });
-  const p = rematch(t);
+  const p = rematch(t, quest_fight);
   const area = p.getArea();
   const boss = area.getNpcs().find((npc) => npc.getId() === FRAGMENT_OF_SEREN);
   const watch = (npc, name) => {
@@ -170,3 +171,101 @@ test("the whirlwinds heal her through 1696 and die to one hit of exactly 5", (t)
   PM.emitNpcHitModify(whirlwinds[0], { getAttacker: () => fight.p, getHits: () => parts, updateTotalDamage() {} });
   assert.equal(parts[0].getDamage(), 5);
 });
+
+const hitOn = (fight, npc, damage) => {
+  const parts = [new core.HitDamage(damage, core.HitMask.RED)];
+  PM.emitNpcHitModify(npc, { getAttacker: () => fight.p, getHits: () => parts, updateTotalDamage() {} });
+  return parts;
+};
+const hits = (fight, offset) => fight.at(offset).filter((entry) => entry.startsWith("hit")).map((entry) => Number(entry.slice(4)));
+
+test("Wiki: the second projectile does the first's damage or 1 less", (t) => {
+  const fight = recorded(t);
+  fight.to(24);
+  for (const cast of [4, 11, 18]) {
+    const [first] = hits(fight, cast + 4), [second] = hits(fight, cast + 6);
+    assert.ok(second === first || second === Math.max(0, first - 1), `volley at +${cast}: ${first} then ${second}`);
+  }
+});
+
+test("Wiki: a hit over 24 on her is reduced to 22-24", (t) => {
+  const fight = recorded(t);
+  fight.to(5);
+  const dealt = new Set();
+  for (let i = 0; i < 200; i++) dealt.add(hitOn(fight, fight.boss, 40)[0].getDamage());
+  assert.deepEqual([...dealt].sort(), [22, 23, 24]);
+  assert.equal(hitOn(fight, fight.boss, 20)[0].getDamage(), 20, "a hit of 24 or less is untouched");
+});
+
+test("Wiki: striking the true echo vanishes the false ones and brings her back to the middle", (t) => {
+  const fight = recorded(t);
+  fight.to(62);
+  const [phantom] = fight.area.getNpcs().filter((npc) => npc.getId() === 8918);
+  fight.watch(phantom, "phantom");
+  assert.equal(hitOn(fight, fight.boss, 15).length, 0, "no hitsplat on her as an echo");
+  fight.to(63);
+  assert.ok(fight.at(62).includes("phantom:anim 8373"), "the phantom vanishes");
+  assert.ok(!fight.area.getNpcs().includes(phantom) || !phantom.isRegistered?.(), "and is gone");
+  fight.to(66);
+  assert.ok(fight.boss.getLocation().equals(fight.area.arenaTile(3294, 5918)), "back in the middle");
+});
+
+test("Wiki: the melee special's damage starts the tick after the captured swing", (t) => {
+  const fight = recorded(t);
+  const melee = fight.area.arenaTile(3295, 5917);
+  fight.to(33);
+  assert.ok(fight.at(33).includes("boss:anim 8379"));
+  assert.deepEqual(hits(fight, 33), [], "no damage on the swing tick (Wiki: 4 ticks after the move in phase one)");
+  assert.ok(fight.p.getLocation().equals(melee));
+  fight.to(35);
+  assert.equal(hits(fight, 34).length, 1, "the first of the five hits");
+});
+
+test("the defeated Fragment lands nothing she had queued and starts nothing new", (t) => {
+  const fight = recorded(t);
+  fight.to(31); // pulled beside her, the swing still to come
+  const tile = fight.boss.getLocation();
+  PM.emitNpcDeath({ killer: fight.p, npc: fight.boss, npcId: FRAGMENT_OF_SEREN, location: { x: tile.getX(), y: tile.getY(), z: tile.getZ() } });
+  const after = fight.log.length;
+  fight.to(60);
+  assert.deepEqual(fight.log.slice(after).filter(([, kind]) => kind === "hit" || kind === "proj" || kind === "boss:anim"), []);
+  assert.ok(fight.p.getLocation().equals(new core.Location(3264, 6075, 2)), "back at the Tower of Voices");
+});
+
+test("a whirlwind's death stops its heals, and any attack on one hits", (t) => {
+  const fight = recorded(t);
+  fight.to(62);
+  hitOn(fight, fight.area.getNpcs().find((npc) => npc.getId() === 8918), 5);
+  fight.to(89);
+  const whirlwinds = fight.area.getNpcs().filter((npc) => npc.getId() === 8921);
+  const roll = { attacker: fight.p, target: whirlwinds[0], forceAccurate: false };
+  PM.emitCombatHitRoll(roll);
+  assert.equal(roll.forceAccurate, true, "a missed roll still kills it");
+  for (const whirlwind of whirlwinds) {
+    const tile = whirlwind.getLocation();
+    PM.emitNpcDeath({ killer: fight.p, npc: whirlwind, npcId: 8921, location: { x: tile.getX(), y: tile.getY(), z: tile.getZ() } });
+  }
+  fight.boss.setHitpoints(500);
+  fight.to(100);
+  assert.equal(fight.boss.getHitpoints(), 500, "no heal after they die");
+});
+
+test("in the quest, her introduction holds every attack until it closes", (t) => {
+  const fight = recorded(t, true);
+  fight.to(20);
+  assert.ok(fight.p.getDialogueManager().isActive?.(), "the introduction is open");
+  assert.equal(fight.log.filter(([, kind]) => kind === "hit" || kind === "proj" || kind === "boss:anim").length, 0);
+  fight.p.getDialogueManager().close?.() ?? fight.p.getDialogueManager().reset?.();
+  fight.to(30);
+  assert.ok(fight.log.some(([, kind, value]) => kind === "boss:anim" && value === 8377), "the first volley once it closes");
+});
+
+for (const [name, quest_fight, exit] of [["the rematch", false, [3264, 6075, 2]], ["the quest fight", true, [3278, 5918, 1]]]) {
+  test(`logging out of ${name} saves the player off the copy, at ${exit.join(",")}`, (t) => {
+    const p = rematch(t, quest_fight);
+    assert.ok(p.getArea(), "in the arena copy");
+    p.onLogout();
+    const at = p.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], exit);
+  });
+}

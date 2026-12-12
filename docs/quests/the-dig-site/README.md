@@ -27,8 +27,18 @@ Newest first. All are on the change for issue #6215.
   specimen jar and rock pick could not be had, and Terry Balando advanced the quest on Talk-to. #6215
 - **fixed** The students in the purple skirt and orange shirt were swapped (NPC 3633 and 3634). #6215
 - **open** The training, level 1 and level 2 digs are not built.
-- **open** The curator's reward for the level 3 certificate is not built.
 - **open** The blast has no camera shake or sound, and the trowel dig animation is a stand-in.
+
+## Certificates and signposts follow-up · 2026-12-12
+
+Issue #7366, items 1 and 2: Look-at on each certificate opens its cache page
+(`qip_digsite_cert_lv1`..`lv3`, 440/441/444) with the holder's name, and reading a Dig Site
+signpost (locs 2366-2370) gives the
+[Wiki's line](https://oldschool.runescape.wiki/w/Signpost_(Digsite)) for that plot. Item 7: the
+curator already takes certificates used on him, after the quest too, and swaps the level 3 one for
+a chocolate cake or a fruit blast; a test now covers it. Checked in a headless client (level 1
+page). Talk-to on the curator does not offer the certificates. No recording of a certificate Look-at is in
+the local corpus; the signpost lines match recordings 3229 and 3230 (rev 232) and the Wiki.
 
 ## Level 3 soil loot follow-up · 2026-12-08
 

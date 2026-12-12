@@ -35,7 +35,8 @@ import { createQuestHelperNavigationButton, QuestHelperOverlay } from "./QuestHe
 import { collectQuestHelperDefinitions } from "./QuestHelperDefinitions";
 import { collectQuestHelperGeometry, collectQuestHelperTerrain } from "./QuestHelperGeometry";
 import { SnapshotReuse } from "./QuestHelperReuse";
-import {OwnedQuestHintArrow,questDirection} from "./QuestHelperNavigation";
+import {questDirection} from "./QuestHelperNavigation";
+import {MAX_RENDER_SIZE,QuestHelperMinimapArrowOverlay,QuestHelperWorldArrowOverlay} from "./QuestHelperArrows";
 /** QuestHelperConfig.QUEST_BACKGROUND_GROUP: per-profile state the sidebar keeps. */
 const BACKGROUND_GROUP = "questhelpervars";
 export type QuestHelperSettings = OverlaySettings & {
@@ -82,7 +83,8 @@ export class QuestHelperPlugin extends Plugin {
     private readonly reuse = new SnapshotReuse();
     private readonly events = new QuestHelperEvents();
     private readonly highlights = new OwnedTileHighlights(this.client.tileHighlightManager, 60001);
-    private readonly navigation = new OwnedQuestHintArrow();
+    /** DetailedQuestStep.currentRender: game ticks modulo MAX_RENDER_SIZE, for the flashing arrows. */
+    private arrowRender = 0;
     private nav?: NavigationButton;
     private cleanup: (() => void)[] = [];
     private tick = 0;
@@ -105,7 +107,7 @@ export class QuestHelperPlugin extends Plugin {
         client: () => this.client,
         overlayPanel: () => this.getState().result?.overlayPanel,
     };
-    private readonly overlays: WidgetOverlay[] = [new QuestHelperSceneOverlay(this.overlaySource), new QuestHelperItemOverlay(this.overlaySource), new QuestHelperPanelOverlay(this.overlaySource)];
+    private readonly overlays: WidgetOverlay[] = [new QuestHelperSceneOverlay(this.overlaySource), new QuestHelperItemOverlay(this.overlaySource), new QuestHelperPanelOverlay(this.overlaySource), new QuestHelperWorldArrowOverlay(this.overlaySource, () => this.getConfig(), () => this.arrowRender), new QuestHelperMinimapArrowOverlay(this.overlaySource, () => this.getConfig(), () => this.arrowRender)];
     subscribe = this.session.subscribe;
     getState = this.session.getState;
     getSnapshot(): ReadonlyClientSnapshot | undefined { return this.snapshot; }
@@ -122,7 +124,6 @@ export class QuestHelperPlugin extends Plugin {
     }
     onPostClientTick():void {
         this.listenForScripts();
-        this.refreshNavigation();
         const config=this.getConfig();
         const step=this.overlaySource.active()?this.getState().result?.activeStep:undefined;
         const mouse=this.client.inputManager?{x:this.client.inputManager.mouseX,y:this.client.inputManager.mouseY}:undefined;
@@ -140,9 +141,6 @@ export class QuestHelperPlugin extends Plugin {
     }
     /** Marks a sidebar section complete or incomplete (QuestStepPanel's lock box). */
     lockSection(section: number, locked: boolean): void { this.session.lockSection(section, locked); }
-    private refreshNavigation():void {
-        this.navigation.update(this.isStarted()&&this.isEnabled()&&Date.now()-this.lastSent<15000?this.getDirection():null);
-    }
     getConfig(): QuestHelperSettings {
         const c = this.configManager.getConfig(QuestHelperConfig);
         return {
@@ -214,7 +212,7 @@ export class QuestHelperPlugin extends Plugin {
         this.session.select(config.selectedQuest(), config.helperVariant() || undefined);
         this.nav = createQuestHelperNavigationButton(this);
         this.toolbar.addNavigation(this.nav);
-        this.cleanup.push(this.session.subscribe(() => {this.refreshHighlights();this.refreshNavigation();}));
+        this.cleanup.push(this.session.subscribe(() => {this.refreshHighlights();}));
         this.faulted = false;
     }
     protected async shutDown(): Promise<void> {
@@ -405,6 +403,7 @@ export class QuestHelperPlugin extends Plugin {
         if (!this.isStarted() || !this.isEnabled() || this.client.stateMachine.getState() !== 30)
             return;
         this.tick++;
+        this.arrowRender = (this.arrowRender + 1) % MAX_RENDER_SIZE;
         const account = this.client.localPlayerName;
         if (!account)
             return;
@@ -537,7 +536,7 @@ export class QuestHelperPlugin extends Plugin {
     }
     private detachSources(): void { for (const cleanup of this.cleanupSources)
         cleanup(); this.cleanupSources = []; }
-    private clearRuntime(): void { this.clearRoute(); setQuestWorldMapPoint(this.client, undefined, 0); this.detachSources(); this.events.clear(); this.assembly.clear(); this.highlights.clear(); this.navigation.clear(); this.snapshot = undefined; this.account = ""; this.knownBank = false; this.pendingSince = 0; this.lastSent = 0; this.requiredVarbits.clear(); this.itemDefinitionIds.clear(); this.objectDefinitionIds.clear(); this.npcDefinitionIds.clear(); }
+    private clearRuntime(): void { this.clearRoute(); setQuestWorldMapPoint(this.client, undefined, 0); this.detachSources(); this.events.clear(); this.assembly.clear(); this.highlights.clear(); this.snapshot = undefined; this.account = ""; this.knownBank = false; this.pendingSince = 0; this.lastSent = 0; this.requiredVarbits.clear(); this.itemDefinitionIds.clear(); this.objectDefinitionIds.clear(); this.npcDefinitionIds.clear(); }
     private refreshHighlights(): void {
         const state = this.getState();
         const config = this.getConfig();

@@ -58,6 +58,24 @@ class PresentationTest {
   }
 
   @Test
+  void exportsWhatDecidesTheWorldArrow() {
+    try (var engine = new BridgeEngine()) {
+      engine.evaluate(BridgeTest.request("arrows", 1, "CooksAssistant"));
+      var s = engine.sessions.get("arrows");
+      var step = new DetailedQuestStep(s.helper, new WorldPoint(3208, 3213, 0), "Go here.");
+      step.addTileMarker(new WorldPoint(3200, 3200, 0), 0);
+      var result = s.export(step);
+      // Only the defined point gets an arrow (DetailedQuestStep.renderArrow), not marked tiles.
+      var targets = result.getAsJsonArray("targets");
+      assertFalse(targets.get(0).getAsJsonObject().has("marked"));
+      assertTrue(targets.get(1).getAsJsonObject().get("marked").getAsBoolean());
+      assertFalse(result.has("hideWorldArrow"));
+      step.setHideWorldArrow(true);
+      assertTrue(s.export(step).get("hideWorldArrow").getAsBoolean());
+    }
+  }
+
+  @Test
   void inventoryHighlightsCarryOnlyTheStepsHighlightedRequirements() {
     try (var engine = new BridgeEngine()) {
       engine.evaluate(BridgeTest.request("highlights", 1, "CooksAssistant"));

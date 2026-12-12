@@ -30,7 +30,9 @@ async function main(){
     assert.equal(request.snapshot.localPlayer.gender,1);assert.equal(request.snapshot.localPlayer.combatLevel,3);assert.equal(request.snapshot.weight,2.5);assert.deepEqual(request.snapshot.geometry.mouse,{x:42,y:43});
     const response={type:"result",protocol:1,session:request.session,sequence:request.sequence,questKey:"cook",sourceCommit:"abc",status:"active",activeStep:{id:"talk",text:["Talk"],targets:[{kind:"tile",x:3200,y:3200,plane:0}],requirements:[],dialogueChoices:[],widgets:[],overlays:[]},panels:[],diagnostics:[]};
     bus.post(new PluginMessage("quest-helper",response));assert.equal(plugin.getState().result?.status,"active");assert.equal(client.tileHighlightManager.getRenderEntries().length,1);
-    assert.equal(hintArrow.type,2,"an active guide owns a native navigation arrow");
+    assert.equal(hintArrow.type,0,"an active guide leaves the game's yellow hint arrow alone");assert.deepEqual(plugin.widgetOverlays().map(o=>o.constructor.name).filter(n=>n.includes("Arrow")),["QuestHelperWorldArrowOverlay","QuestHelperMinimapArrowOverlay"],"and draws RuneLite's own world and minimap arrows");
+    // DetailedQuestStep.onGameTick: currentRender = (currentRender + 1) % 4, so the arrows flash on two ticks, off two.
+    {const seen:number[]=[];for(let i=0;i<4;i++){seen.push((plugin as any).arrowRender);bus.post(new GameTick());}assert.deepEqual(seen.map(v=>(v-seen[0]+4)%4),[0,1,2,3],"every game tick advances the arrow flash");}
     // RuneLite moves the guide on every game tick: once an answer is in, the very next tick (0.6s) evaluates again.
     bus.post(new GameTick());const next=requests.filter(x=>x.type==="evaluate").at(-1);assert.equal(next.sequence,request.sequence+1,"the next tick sends a fresh evaluation, with no one-second wait");
     bus.post(new PluginMessage("quest-helper",{...response,sequence:next.sequence}));assert.equal(plugin.getState().result?.status,"active");

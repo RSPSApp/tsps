@@ -1,6 +1,5 @@
 import {strict as assert} from 'node:assert';
-import {clearHintArrow,hintArrow,setHintArrowTile} from '../game/HintArrow';
-import {OwnedQuestHintArrow,questDirection} from '../game/plugins/questhelper/QuestHelperNavigation';
+import {questDirection} from '../game/plugins/questhelper/QuestHelperNavigation';
 import {setQuestLocSizes} from '../game/plugins/questhelper/QuestHelperHighlights';
 import {targetNpcs,targetObjects} from '../game/plugins/questhelper/QuestHelperOverlays';
 const snapshot:any={localPlayer:{x:3200,y:3200,plane:0},npcs:[{id:7,index:42,x:3203,y:3204,plane:0,name:'Cook'}],objects:[],groundItems:[]};
@@ -8,9 +7,6 @@ const step:any={targets:[{kind:'npc',id:7,x:3210,y:3210,plane:0}],text:['Talk to
 let direction=questDirection(step,snapshot);assert.equal(direction?.target.x,3203);assert.match(direction!.text,/north-east/);assert.match(direction!.text,/4 tiles/);
 direction=questDirection({...step,targets:[{kind:'tile',x:3210,y:3200,plane:1}]},snapshot);assert.match(direction!.text,/floor 1/);
 direction=questDirection({...step,targets:[{kind:'npc',id:8,x:3300,y:3200,plane:0}]},snapshot);assert.equal(direction?.target.x,3300,'remote coordinates work without a loaded NPC');
-const owned=new OwnedQuestHintArrow();clearHintArrow();owned.update(questDirection(step,snapshot));assert.equal(hintArrow.type,2);assert.equal(hintArrow.x,3203);
-setHintArrowTile(123,456,5,8);owned.clear();assert.equal(hintArrow.x,123,'server arrows survive helper cleanup');owned.update(direction);assert.equal(hintArrow.x,123,'helper does not replace server guidance');
-clearHintArrow();owned.update(direction);assert.equal(hintArrow.x,3300);owned.clear();assert.equal(hintArrow.type,0);
 assert.equal(questDirection({...step,targets:[{kind:'item',id:99}]},snapshot),null,'no invented destination for inventory-only steps');
 
 // Upstream parity of where the arrow points (NpcStep, ObjectStep, DetailedQuestStep.renderArrow).
@@ -34,6 +30,4 @@ const edge=(x:number):any=>({...decoy,npcs:[{id:7,index:3,x,y:3210,plane:0,name:
 assert.equal(questDirection(step,edge(3258))?.target.x,3210,'an NPC exactly 48 tiles from the point is out of range, as upstream uses <');
 assert.equal(questDirection(step,edge(3257))?.target.x,3257,'one tile closer is in range');
 assert.equal(questDirection(step,{...decoy,instanceTemplateChunks:[[[1]]]})?.target.x,3302,'in an instance the template point cannot be compared, so every NPC of the id counts');
-clearHintArrow();const upstairs=new OwnedQuestHintArrow();upstairs.update(questDirection({...step,targets:[{kind:'tile',x:3210,y:3200,plane:1}]},snapshot));
-assert.deepEqual([hintArrow.x,hintArrow.plane],[3210,1],'a target on another floor keeps its floor, so no world arrow is drawn on yours (upstream LocalPoint.fromWorld is null across floors)');upstairs.clear();
-console.log('Quest Helper navigation and native arrow ownership passed');
+console.log('Quest Helper navigation passed');

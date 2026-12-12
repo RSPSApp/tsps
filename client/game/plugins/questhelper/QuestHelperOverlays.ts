@@ -252,7 +252,7 @@ export class QuestHelperSceneOverlay implements WidgetOverlay {
 }
 
 /** The hull of a model's bounding box, as RuneLite builds most clickboxes. */
-function clickbox(geom: SceneGeometry, points: ReadonlyArray<readonly [number, number, number]>): Point[] | undefined {
+export function clickbox(geom: SceneGeometry, points: ReadonlyArray<readonly [number, number, number]>): Point[] | undefined {
     let x0 = Infinity, x1 = -Infinity, h0 = Infinity, h1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, h, y] of points) {
         x0 = Math.min(x0, x); x1 = Math.max(x1, x);

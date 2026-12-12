@@ -581,10 +581,14 @@ public final class BridgeEngine implements AutoCloseable {
           hasTarget = true;
         }
         if (hasTarget) targets.add(target);
+        // DetailedQuestStep.renderArrow skips the world arrow of a step that hides it.
+        if ((Boolean) field(d, "hideWorldArrow")) o.addProperty("hideWorldArrow", true);
         for (Object marked : (Collection<?>) field(d, "markedTiles")) {
           var point = ((com.questhelper.tools.QuestTile) marked).getWorldPoint();
           JsonObject t = new JsonObject();
           t.addProperty("kind", "tile");
+          // Marked tiles are highlighted but get no arrow: only the defined point does.
+          t.addProperty("marked", true);
           t.addProperty("x", point.getX());
           t.addProperty("y", point.getY());
           t.addProperty("plane", point.getPlane());

@@ -132,6 +132,8 @@ export type HelperTarget = {
     label?: string;
     /** NPC steps: only NPCs closer than this to the step's point count, as upstream's maxRoamRange. */
     roam?: number;
+    /** A marked tile of the step (addTileMarker): highlighted, but no arrow points at it. */
+    marked?: boolean;
 };
 export type RequirementCheck = "pass" | "fail" | "partial" | "boost" | "neutral";
 /**
@@ -194,6 +196,8 @@ export type HelperStep = {
     id: string;
     text: string[];
     targets: HelperTarget[];
+    /** The step hides its world arrow (DetailedQuestStep.hideWorldArrow). */
+    hideWorldArrow?: boolean;
     requirements: RequirementState[];
     dialogueChoices: DialogueChoice[];
     widgets: WidgetHighlight[];

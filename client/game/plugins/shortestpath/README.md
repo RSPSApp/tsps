@@ -77,9 +77,9 @@ Lumbridge to Varrock route is identical on both.
 | The pathfinding thread | a Web Worker (`ShortestPathWorker.ts`) that runs the search in slices and posts the partial path, as upstream's render thread polls it |
 | `Transport`, `TransportType` (with v1.23.1's `TELEPORTATION_TABLET`), `TsvParser` and its field parsers, `ResourceLoader.transports`, `ItemVariations` | `transport/`, `resources.ts` |
 | `Requirements` (types, teleport item mode, respawn, unlocks, skills, quests, varbits, varps), `TransportEligibility`, `TransportItems` (OR groups, staffs, offhands, currency threshold) | `requirement/`, `transport/TransportItems.ts` |
-| `PathTileOverlay` (Tiles and Lines styles, transport hints, tile counter, unreachable text, the transport and collision map debug views), `PathMinimapOverlay`, `PathMapOverlay` | `ShortestPathOverlays.ts` |
-| `MenuVerbs`, `PluginMessageHandler` (`path`, `clear`), `PathScheduler` / `RefreshCoordinator` (restart, set start, off-route recalculation and its animation/busy wait, finish distance, item re-plans at item panels, spellbook restarts) | `ShortestPathPlugin.ts` |
-| `ShortestPathConfig`, and the routing settings upstream shows in its sidebar panel (`ConfigKey`, `config-items.tsv`) | `ShortestPathConfig.ts`, same group, keys, names and defaults |
+| `PathTileOverlay` (all 6 styles: Tiles, Lines, Arrow line, Turn markers, Tracer, Sprite markers; transport hints, tile counter, unreachable text, transport and collision map debug views), `PathMinimapOverlay` (with off-minimap directional arrow), `PathMapOverlay` (with `marker.png` target marker and arrow path), `InventoryHighlightOverlay` / `BankItemHighlightOverlay` / `SpellbookHighlightOverlay` (with teleport pulse) | `ShortestPathOverlays.ts`, `overlay/TeleportHighlightOverlay.ts` |
+| `MenuVerbs`, `PluginMessageHandler` (`path`, `clear`, instance real-tile conversion), `PathScheduler` / `RefreshCoordinator` (restart, set start, off-route recalculation and its animation/busy wait, finish distance, item re-plans at item panels, spellbook restarts) | `ShortestPathPlugin.ts`, `InstanceWorldPoint.ts` |
+| `ShortestPathConfig`, and the routing settings upstream shows in its sidebar panel (`ConfigKey`, `config-items.tsv`, `useTeleportationTablets`, `teleportationItemsEnabled`, `Inventory (all) and Bank (perm)`) | `ShortestPathConfig.ts`, same group, keys, names and defaults |
 | `RespawnService`, `RespawnPoint`, `respawn-signals.tsv` (the Respawn Point setting, followed from the spawn varbits and the NPCs' confirmation lines, kept per account) | `requirement/RespawnService.ts`, the plugin's `respawnTick` |
 
 Quest states come from the `QUEST_STATUS_GET` clientscript, as RuneLite's `Quest.getState`; levels,
@@ -97,8 +97,7 @@ the guard or sacrificed to the Inferno.
   routes need the boat state from the Sailing skill. Bank detours (and the `requirements` of a
   plugin-message target, which only add them) are a separate search layer; "Inventory and Bank"
   teleport modes still count banked items, without routing via a bank.
-- **The sidebar panel, `query`, `getTarget`, `transports` messages, the debug panel, the hotkey,
-  item and spell highlighting, the teleport pulse.** The routing settings are in the plugin's
+- **The sidebar panel, `query`, `getTarget`, `transports` messages, the debug panel, the hotkey.** The routing settings are in the plugin's
   config panel instead. Nothing here uses the other messages yet.
 - **POH, jewellery boxes and seasonal (Leagues) transports.** The offline world has no player house
   or Leagues; `teleportation_portals_poh.tsv`, `teleportation_boxes.tsv` and
@@ -107,16 +106,11 @@ the guard or sacrificed to the Inferno.
   trees) are never used: upstream reads which are grown from the farming patches, which isn't
   ported, and treats them as unplanted until it knows. **Collection log unlocks** ("Unlocked" teleport mode) are not read: "Unlocked" behaves
   as "All".
-- **Path styles** other than Tiles and Lines, and the world map target marker image (a diamond is
-  drawn instead).
-- **The "Inventory and permanent bank" teleport mode, the teleport items on/off checkbox and the
-  move of the debug views into a separate plugin** (v1.23.1 settings changes) are not synced yet.
+- **Moving the debug views into a separate plugin** (v1.23.1 `f4ff9018`): debug drawing toggles remain in `ShortestPathConfig` for now so local map debugging stays accessible.
 - **The rest of `RefreshCoordinator`:** its spirit tree, sailing and POH channels (none of those
   systems are ported), the A\* backend's provisional path, and the post-login and world-hop
   refresh (every search here reads the settings and the player afresh).
-- **Teleport tablet switch, spellbook swaps, teleport restrictions, music tracks.** v1.23.1 gives
-  tablets their own setting (`useTeleportationTablets`); here they follow the teleportation item
-  mode, as they did when they were item rows. `teleportation_spells_swapped.tsv`,
+- **Spellbook swaps, teleport restrictions, music tracks.** `teleportation_spells_swapped.tsv`,
   `teleportation_spells_home_swapped.tsv` and `teleport_restrictions.tsv` are not bundled, and the
   music track requirement (the Music cape's "Max Music") is not read; the cape itself is still
   required.

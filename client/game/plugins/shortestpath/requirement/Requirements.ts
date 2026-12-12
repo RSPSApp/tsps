@@ -76,22 +76,70 @@ const inSpiritTreePatch = (packed: number) => {
 const isItemTeleportType = (type: TransportTypeT) => isItemTeleport(type) || type === TransportType.QUETZAL_WHISTLE;
 
 /**
+ * Upstream TeleportationItemPolicy: mode × consumable verdict and bank-pool inclusion,
+ * single-sourced so the gate chain and item-pool check never diverge.
+ */
+export type TeleportationItemVerdict = "BYPASS" | "EVALUATE_ITEMS" | "EVALUATE_CARRIED_ITEMS" | "REJECT";
+
+export function teleportationItemVerdict(mode: TeleportationItem, consumable: boolean): TeleportationItemVerdict {
+    switch (mode) {
+        case "NONE":
+            return "REJECT";
+        case "ALL":
+        case "UNLOCKED":
+            return "BYPASS";
+        case "ALL_NON_CONSUMABLE":
+        case "UNLOCKED_NON_CONSUMABLE":
+            return consumable ? "REJECT" : "BYPASS";
+        case "INVENTORY":
+        case "INVENTORY_AND_BANK":
+            return "EVALUATE_ITEMS";
+        case "INVENTORY_ALL_AND_BANK_NON_CONSUMABLE":
+            return consumable ? "EVALUATE_CARRIED_ITEMS" : "EVALUATE_ITEMS";
+        case "INVENTORY_NON_CONSUMABLE":
+        case "INVENTORY_AND_BANK_NON_CONSUMABLE":
+            return consumable ? "REJECT" : "EVALUATE_ITEMS";
+        default:
+            return "EVALUATE_ITEMS";
+    }
+}
+
+export function teleportationItemIncludesBank(mode: TeleportationItem): boolean {
+    return mode === "INVENTORY_AND_BANK"
+        || mode === "INVENTORY_AND_BANK_NON_CONSUMABLE"
+        || mode === "INVENTORY_ALL_AND_BANK_NON_CONSUMABLE";
+}
+
+/**
  * Shortest Path's requirement gate chain (Requirements.check) and item eligibility
  * (TransportEligibility.usable), without the bank-visit layer: a transport whose items are only in
- * the bank is usable when the teleportation item setting includes the bank. Returns the reason a
+ * the bank is usable when the teleportation item setting includes the bank (with consumables
+ * restricted to carried items in INVENTORY_ALL_AND_BANK_NON_CONSUMABLE). Returns the reason a
  * transport is rejected, or null when it can be used.
  */
 export class Requirements {
     private readonly typeEnabled = new Map<TransportTypeT, boolean>();
     private readonly unlocks: ReadonlySet<Unlock>;
+    private readonly carriedItems: ReadonlyMap<number, number>;
     private readonly ownedItems: ReadonlyMap<number, number>;
     private readonly fairyRingStaffRequired: boolean;
+    private readonly itemsEnabled: boolean;
+    private readonly tabletsEnabled: boolean;
+    private readonly effectiveTeleportMode: TeleportationItem;
 
     constructor(private readonly player: PlayerSnapshot, private readonly settings: RoutingSettings) {
         const unlocks = new Set(settings.declaredUnlocks);
         if (player.varbit(KARAMJA_DIARY_ELITE_COMPLETE) === 1) unlocks.add("KARAMJA_ELITE");
         this.unlocks = unlocks;
-        const bankToo = settings.teleportationItem === "INVENTORY_AND_BANK" || settings.teleportationItem === "INVENTORY_AND_BANK_NON_CONSUMABLE";
+
+        // PathfinderConfig.refreshTransportTypes: teleport items and teleport tablets each have a
+        // switch and both follow the one item mode, which reads as NONE once both switches are off.
+        this.itemsEnabled = settings.enabled("teleportationItemsEnabled");
+        this.tabletsEnabled = settings.enabled("useTeleportationTablets");
+        this.effectiveTeleportMode = this.itemsEnabled || this.tabletsEnabled ? settings.teleportationItem : "NONE";
+
+        this.carriedItems = player.carried;
+        const bankToo = teleportationItemIncludesBank(this.effectiveTeleportMode);
         const owned = new Map(player.carried);
         if (bankToo && player.bank) for (const [id, quantity] of player.bank) owned.set(id, (owned.get(id) ?? 0) + quantity);
         this.ownedItems = owned;
@@ -112,7 +160,10 @@ export class Requirements {
     private isTypeEnabled(type: TransportTypeT): boolean {
         const forced = this.typeEnabled.get(type);
         if (forced !== undefined) return forced;
-        if (isItemTeleport(type)) return this.settings.teleportationItem !== "NONE";
+        if (isItemTeleport(type)) {
+            return this.effectiveTeleportMode !== "NONE"
+                && (type === TransportType.TELEPORTATION_TABLET ? this.tabletsEnabled : this.itemsEnabled);
+        }
         return type.enabledKey === null || this.settings.enabled(type.enabledKey);
     }
 
@@ -155,15 +206,9 @@ export class Requirements {
 
     private teleportationItemMode(transport: Transport): string | null {
         if (!isItemTeleportType(transport.type)) return null;
-        switch (this.settings.teleportationItem) {
-            case "NONE": return "TELEPORT_MODE";
-            case "ALL_NON_CONSUMABLE":
-            case "UNLOCKED_NON_CONSUMABLE":
-            case "INVENTORY_NON_CONSUMABLE":
-            case "INVENTORY_AND_BANK_NON_CONSUMABLE":
-                return transport.isConsumable ? "TELEPORT_MODE" : null;
-            default: return null;
-        }
+        return teleportationItemVerdict(this.effectiveTeleportMode, transport.isConsumable) === "REJECT"
+            ? "TELEPORT_MODE"
+            : null;
     }
 
     // Respawn rows are gated on the respawn point in config: not every respawn point has a varbit
@@ -196,19 +241,22 @@ export class Requirements {
 
     private itemsUsable(transport: Transport): boolean {
         const type = transport.type;
+        let pool: ReadonlyMap<number, number> = this.ownedItems;
         if (isItemTeleportType(type)) {
-            // "All" and "Unlocked" don't check items; upstream's "Unlocked" reads collection unlocks this port lacks.
-            const mode = this.settings.teleportationItem;
-            if (mode === "ALL" || mode === "UNLOCKED" || mode === "ALL_NON_CONSUMABLE" || mode === "UNLOCKED_NON_CONSUMABLE") return true;
+            // "All" and "Unlocked" don't check items; mixed mode evaluates consumables against carried only.
+            const verdict = teleportationItemVerdict(this.effectiveTeleportMode, transport.isConsumable);
+            if (verdict === "BYPASS") return true;
+            if (verdict === "REJECT") return false;
+            if (verdict === "EVALUATE_CARRIED_ITEMS") pool = this.carriedItems;
         }
         if (type === TransportType.FAIRY_RING && this.fairyRingStaffRequired
-            && !DRAMEN_STAFF.isSatisfiedBy(this.ownedItems, this.settings.currencyThreshold, this.unlocks)) {
+            && !DRAMEN_STAFF.isSatisfiedBy(pool, this.settings.currencyThreshold, this.unlocks)) {
             return false;
         }
         const items = transport.itemRequirements;
         if (!items) return true;
         const unlocks = type === TransportType.HOT_AIR_BALLOON && this.settings.declaredUnlocks.has("BALLOON_LOG_BASKET")
             ? new Set([...this.unlocks, "BALLOON_LOG_BASKET" as Unlock]) : this.unlocks;
-        return items.isSatisfiedBy(this.ownedItems, this.settings.currencyThreshold, unlocks);
+        return items.isSatisfiedBy(pool, this.settings.currencyThreshold, unlocks);
     }
 }

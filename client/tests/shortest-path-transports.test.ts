@@ -1,7 +1,14 @@
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { Requirements, type PlayerSnapshot, type RoutingSettings } from "../game/plugins/shortestpath/requirement/Requirements";
+import {
+    Requirements,
+    teleportationItemIncludesBank,
+    teleportationItemVerdict,
+    type PlayerSnapshot,
+    type RoutingSettings,
+} from "../game/plugins/shortestpath/requirement/Requirements";
+import { ShortestPathConfig, TELEPORTATION_ITEM, TILE_STYLE } from "../game/plugins/shortestpath/ShortestPathConfig";
 import { loadTransports } from "../game/plugins/shortestpath/resources";
 import {
     addTransportsFromContents,
@@ -178,7 +185,7 @@ async function main(): Promise<void> {
     settings.teleportationItem = "INVENTORY";
     assert.equal(check(ectophial!), "ITEM_REQUIREMENT", "but not with Inventory");
 
-    // Teleport tablets: their own file upstream since v1.23.1; they follow the item modes and are used up.
+    // Teleport tablets: their own file upstream since v1.23.1; gated by useTeleportationTablets AND item mode.
     const tablet = find("Varrock tablet", TransportType.TELEPORTATION_TABLET);
     assert.ok(tablet.isConsumable, "a tablet is used up");
     assert.ok(!all.some((t) => t.type === TransportType.TELEPORTATION_ITEM && t.displayInfo === "Varrock tablet"), "and is no longer an item row");
@@ -187,10 +194,56 @@ async function main(): Promise<void> {
     settings.cost = (key) => (key === "costConsumableTeleportationItems" ? 9 : 0);
     assert.equal(new Requirements(player, settings).additionalCost(tablet), 9, "priced as a consumable item");
     settings.cost = (key) => (key === "costTeleportationSpells" ? 7 : 0);
+    settings.enabled = (key) => key !== "useTeleportationTablets";
+    assert.equal(check(tablet), "TYPE_DISABLED", "useTeleportationTablets=false gates tablets");
+    player.carried = new Map([[itemId, 1], [8007, 1]]);
+    assert.equal(check(ectophial!), null, "useTeleportationTablets=false leaves teleportation items enabled");
+    settings.enabled = (key) => key !== "teleportationItemsEnabled";
+    assert.equal(check(ectophial!), "TYPE_DISABLED", "teleportationItemsEnabled=false gates teleportation items");
+    assert.equal(check(tablet), null, "teleportationItemsEnabled=false leaves tablets enabled");
+    settings.enabled = (key) => key !== "teleportationItemsEnabled" && key !== "useTeleportationTablets";
+    assert.equal(check(ectophial!), "TYPE_DISABLED", "both switches off disable items");
+    assert.equal(check(tablet), "TYPE_DISABLED", "both switches off disable tablets");
+    settings.enabled = () => true;
     settings.teleportationItem = "INVENTORY_NON_CONSUMABLE";
     assert.equal(check(tablet), "TELEPORT_MODE", "(perm) drops tablets");
     settings.teleportationItem = "NONE";
     assert.equal(check(tablet), "TYPE_DISABLED", "None drops tablets");
+
+    // Inventory (all) and Bank (perm): carried consumables allowed, banked consumables rejected, banked permanent allowed.
+    {
+        assert.equal(teleportationItemIncludesBank("INVENTORY_ALL_AND_BANK_NON_CONSUMABLE"), true);
+        assert.equal(teleportationItemVerdict("INVENTORY_ALL_AND_BANK_NON_CONSUMABLE", true), "EVALUATE_CARRIED_ITEMS");
+        assert.equal(teleportationItemVerdict("INVENTORY_ALL_AND_BANK_NON_CONSUMABLE", false), "EVALUATE_ITEMS");
+        settings.teleportationItem = "INVENTORY_ALL_AND_BANK_NON_CONSUMABLE";
+        const consumableId = consumable.itemRequirements!.requirements[0].branches[0].itemIds![0];
+        player.carried = new Map([[consumableId, 1], [8007, 1]]);
+        player.bank = new Map([[itemId, 1]]);
+        assert.equal(check(consumable), null, "consumable item in inventory is allowed");
+        assert.equal(check(tablet), null, "consumable tablet in inventory is allowed");
+        assert.equal(check(ectophial!), null, "non-consumable item in bank is allowed");
+        player.carried = new Map();
+        player.bank = new Map([[consumableId, 1], [8007, 1], [itemId, 1]]);
+        assert.equal(check(consumable), "ITEM_REQUIREMENT", "consumable item in bank-only is rejected");
+        assert.equal(check(tablet), "ITEM_REQUIREMENT", "consumable tablet in bank-only is rejected");
+        assert.equal(check(ectophial!), null, "non-consumable item in bank-only is still allowed");
+        player.bank = null;
+    }
+
+    // Config parity checks for v1.23.1 enums and keys.
+    {
+        assert.equal(TELEPORTATION_ITEM["Inventory (all) and Bank (perm)"], "INVENTORY_ALL_AND_BANK_NON_CONSUMABLE");
+        assert.deepEqual(Object.values(TILE_STYLE), ["TILES", "LINES", "ARROW_LINE", "TURN_MARKERS", "TRACER", "SPRITE_MARKERS"]);
+        assert.equal(ShortestPathConfig.items.teleportationItemsEnabled.default, true);
+        assert.equal(ShortestPathConfig.items.useTeleportationTablets.default, true);
+        assert.equal(ShortestPathConfig.items.showTeleportPulse.default, false);
+        assert.equal(ShortestPathConfig.items.highlightSpellbookSpells.default, true);
+        assert.equal(ShortestPathConfig.items.highlightInventoryItems.default, true);
+        assert.equal(ShortestPathConfig.items.highlightBankPickupItems.default, true);
+        assert.equal(ShortestPathConfig.items.colourTeleportPulse.default, 0xffffaa00);
+        assert.equal(ShortestPathConfig.items.colourBankPickupHighlight.default, 0xff00ffff);
+    }
+
     settings.teleportationItem = "INVENTORY";
     player.carried = new Map();
 

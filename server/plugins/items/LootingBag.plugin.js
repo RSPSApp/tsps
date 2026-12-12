@@ -545,7 +545,10 @@ function bankSlot(player, bag, slot, amount) {
 
 function emptyContainers({ player }) {
   if (!core.Bank.isOpen(player)) return;
-  for (const bag of player.getInventory().getValidItems().filter(isBag)) bankAll(player, bag, true);
+  for (const bag of player.getInventory().getValidItems().filter(isBag)) {
+    if (core.PluginManager.emitCanUseItem(player, bag.getId(), "action", "Empty") === false) continue;
+    bankAll(player, bag, true);
+  }
   refreshBank(player);
   const bag = bagFor(player);
   if (bag && bankViewing(player)) sendContents(player, bag);

@@ -9,6 +9,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { HeadlessBinaryChannel } = require("../dist/net/BinaryChannel");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { encodeBankSnapshot } = require("../dist/net/protocol/ClientProtocol");
 const { MAX_STACK_AMOUNT } = require("../dist/game/model/container/StackType");
 
 let Bank, Equipment, Item, CacheDefinitions, ItemIdentifiers, PlayerStatus;
@@ -203,7 +204,34 @@ test("a bank policy veto preserves refused stacks and lets other containers empt
   assert.deepEqual(sack.getMetaValue("farming:stored"), { [GRIMY_RANARR_WEED]: 4 });
 });
 
-test("a free world does not empty a members essence pouch", async (t) => {
+test("the bank button sends the updated bank snapshot without closing search", async (t) => {
+  const f = actor();
+  const { HERB_SACK, GRIMY_RANARR_WEED, PURE_ESSENCE } = ItemIdentifiers;
+  f.inventory.setItem(0, new Item(HERB_SACK, 1, { "farming:stored": { [GRIMY_RANARR_WEED]: 4 } }));
+  f.inventory.setItem(1, new Item(obj("rcu_pouch_small"), 1));
+  f.player.setAttribute("runecrafting:pouches", { small: { amount: 3, type: 2, decay: 0 } });
+  Bank.search(f.player, "ranarr");
+
+  const session = f.player.getSession();
+  const expected = encodeBankSnapshot(Bank.MAX_SLOTS, [
+    { slot: 0, itemId: GRIMY_RANARR_WEED, quantity: 4 },
+    { slot: 1, itemId: PURE_ESSENCE, quantity: 3 },
+  ]);
+  const opcode = expected[0];
+  const snapshots = [];
+  const send = session.sendClientPacket;
+  t.mock.method(session, "sendClientPacket", function (packet) {
+    if (packet[0] === opcode) snapshots.push(packet);
+    return send.call(this, packet);
+  });
+  await f.click();
+
+  assert.equal(f.player.isSearchingBank(), true);
+  assert.equal(f.player.getSearchSyntax(), "ranarr");
+  assert.deepEqual(snapshots.at(-1), expected);
+});
+
+test("the bank button respects free-world restrictions on members containers", async (t) => {
   const { WorldDefinition } = PluginManager.getCoreApi();
   t.mock.method(WorldDefinition, "isMembersWorld", () => false);
   require("../plugins/modes/FreeToPlay.plugin").register(PluginManager.createApi("BankEmptyFreeToPlayTest"));
@@ -211,7 +239,18 @@ test("a free world does not empty a members essence pouch", async (t) => {
   const attribute = "runecrafting:pouches";
   f.player.setAttribute(attribute, { small: { amount: 3, type: 2, decay: 0 } });
   f.inventory.setItem(0, new Item(obj("rcu_pouch_small"), 1));
+  const { HERB_SACK, OPEN_HERB_SACK, SILKLINED_HERB_SACK, OPEN_SILKLINED_HERB_SACK, GRIMY_RANARR_WEED,
+    LOOTING_BAG, COINS } = ItemIdentifiers;
+  const sacks = [HERB_SACK, OPEN_HERB_SACK, SILKLINED_HERB_SACK, OPEN_SILKLINED_HERB_SACK].map((id) =>
+    new Item(id, 1, { "farming:stored": { [GRIMY_RANARR_WEED]: 4 } }));
+  sacks.forEach((sack, index) => f.inventory.setItem(index + 1, sack));
+  const loot = new Item(LOOTING_BAG, 1, { lootingBag: [{ id: COINS, amount: 5 }] });
+  f.inventory.setItem(5, loot);
   await f.click();
   assert.equal(f.bank.getAmount(obj("blankrune_high")), 0);
   assert.equal(f.player.getAttribute(attribute).small.amount, 3);
+  assert.equal(f.bank.getAmount(GRIMY_RANARR_WEED), 0);
+  for (const sack of sacks) assert.deepEqual(sack.getMetaValue("farming:stored"), { [GRIMY_RANARR_WEED]: 4 });
+  assert.equal(f.bank.getAmount(COINS), 0);
+  assert.deepEqual(loot.getMetaValue("lootingBag"), [{ id: COINS, amount: 5 }]);
 });

@@ -185,6 +185,7 @@ function bankEmptyContainers({ player }) {
     for (const item of player.getInventory().getValidItems()) {
         const definition = core.CacheDefinitions.getItem(item.getId());
         if (containerKind(item) !== "herb" || definition.noteTemplate >= 0 || definition.placeholderTemplate >= 0) continue;
+        if (core.PluginManager.emitCanUseItem(player, item.getId(), "action", "Empty") === false) continue;
         bankStored(player, item, true);
     }
 }

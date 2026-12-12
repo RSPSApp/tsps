@@ -37,9 +37,9 @@ function makeStaff(player, recipe) {
   const inventory = player.getInventory();
   inventory.deleteNumber(recipe.orbId, 1);
   inventory.deleteNumber(I.BATTLESTAFF, 1);
-  inventory.addItem(new Item(recipe.itemId, 1));
+  const items = inventory.addWithReceipt(new Item(recipe.itemId, 1));
   Shared.addCraftingXp(player, recipe.xp);
-  Shared.produced(player, recipe.itemId, 1, recipe.xp, "battlestaves");
+  Shared.produced(player, recipe.itemId, 1, recipe.xp, "battlestaves", null, items);
   return true;
 }
 

@@ -790,8 +790,10 @@ export class ShopManager {
         const perPurchase = Number.isInteger(delivery.amount) && delivery.amount > 0 ? delivery.amount : 1;
         const delivered = ItemDefinition.forId(deliverId);
         const inventory = player.getInventory();
+        const purchased = new Item(deliverId, quantity * perPurchase);
+        PluginManager.emitCustomEvent("shop:prepare-delivery", { player, item: purchased, shopId: shop.definition.getId() });
         if (delivered.isStackable?.()) {
-            quantity = Math.min(quantity, Math.floor(inventory.getAddableAmount(new Item(deliverId, quantity * perPurchase)) / perPurchase));
+            quantity = Math.min(quantity, Math.floor(inventory.getAddableAmount(purchased) / perPurchase));
             if (quantity <= 0) {
                 inventory.full();
                 return;
@@ -818,7 +820,7 @@ export class ShopManager {
         // Opt-in receipt for one nonstackable item: retain the actual newly filled slot and object.
         const deliveredSlot = delivery.captureDelivery && removed === 1 && perPurchase === 1 && !delivered.isStackable?.()
             ? inventory.getEmptySlot() : -1;
-        inventory.adds(deliverId, removed * perPurchase);
+        inventory.add(purchased.setAmount(removed * perPurchase));
         const deliveredItem = deliveredSlot >= 0 ? inventory.getItems()[deliveredSlot] : null;
         PluginManager.emitCustomEvent("shop:purchase", {
             player, shopId: shop.definition.getId(), shopName: shop.definition.getName(),
@@ -1146,7 +1148,7 @@ export class ShopManager {
             && shop.originalAmounts.has(ItemDefinition.forId(item.getId()).unNote());
         const request = {
             player, shopId: shop.definition.getId(), shopName: shop.definition.getName(), currency: shop.definition.getCurrency(),
-            itemId: item.getId(), sellable: ownStock || item.isSellable(),
+            itemId: item.getId(), item, sellable: ownStock || item.isSellable(),
         };
         PluginManager.emitCustomEvent("shop:can-sell", request);
         return request.sellable === true;

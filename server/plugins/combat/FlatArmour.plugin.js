@@ -43,7 +43,7 @@ function applyFlatArmour({ attacker, target, hit, damage }) {
   if (!target?.isNpc?.()) return;
   const armour = flatArmourOf(target.getId());
   if (!armour) return;
-  if (!attacker?.isPlayer?.()) return;
+  if (!attacker?.isPlayer?.() || damage.getOrigin?.()) return;
   const { CombatType } = core;
   // The damage type, not the method: the Voidwaker special is a melee swing that deals magic damage.
   const type = hit.getProtectionType?.() ?? hit.getCombatType();

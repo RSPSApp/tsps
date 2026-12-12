@@ -218,7 +218,8 @@ function craft({ player }) {
         || !inventory.contains(I.RING_MOULD)) return;
       inventory.deleteNumber(recipe.upgradedId, 1);
       inventory.deleteNumber(I.CHROMIUM_INGOT, CHROMIUM_INGOTS);
-      inventory.adds(recipe.result, 1);
+      const items = inventory.addWithReceipt(new Item(recipe.result, 1));
+      api.emitCustomEvent("crafting:made", { player, itemId: recipe.result, items });
       player.getSkillManager().addExperiences(Skill.CRAFTING, CRAFT_XP);
       sound(player, CRAFT_SOUND);
       const done = `You successfully craft ${/^[AEIOU]/.test(recipe.finalName) ? "an" : "a"} ${name}.`;

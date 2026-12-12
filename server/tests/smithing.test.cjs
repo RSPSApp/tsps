@@ -63,6 +63,7 @@ function playerWith(barId = I.BRONZE_BAR, bars = 27) {
       getAmount: id => items.get(id) ?? 0,
       deleteNumber: (id, n) => items.set(id, items.get(id) - n),
       addItem: item => items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount()),
+      addWithReceipt(item) { this.addItem(item); return [item]; },
       // Plain stand-ins, one per held id, for the dragon shields' preset check (it reads slots).
       getItems: () => [...items].filter(([, n]) => n > 0).map(([id, n]) => ({ getId: () => id, getAmount: () => n, isPresetItem: () => player.presetIds?.has(id) === true })),
       deleteAtSlot(slot, amount = 1) {

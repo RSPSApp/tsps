@@ -543,7 +543,8 @@ export class MagicOnItemPacketListener {
   }
 
   public castOnItem(player: any, spellId: number, itemId: number, slot: number, source?: unknown): boolean {
-    if (PluginManager.emitCanUseItem(player, itemId, "magic") === false) {
+    const selected = player?.getInventory().getItems()[slot];
+    if (PluginManager.emitCanUseItem(player, itemId, "magic", undefined, selected?.getId() === itemId ? selected : undefined) === false) {
       return true;
     }
     if (ArceuusItemSpells.castOnItem(player, spellId, itemId, slot)) {

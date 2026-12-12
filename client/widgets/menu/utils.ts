@@ -321,13 +321,13 @@ export function transformWidgetMenuEntries<T extends { option: string; opIndex?:
         entries.some((entry) => SHOP_SELL_OPTION.test(entry.option.trim()));
     if (!inventoryItem && !shopSellItem) {
         return applyMenuTransform(entries as any, { surface: "widget", menu, widgetId: uid,
-            childIndex: w?.childIndex ?? -1, itemId }) as unknown as T[];
+            childIndex: w?.childIndex ?? -1, itemId, widget: w }) as unknown as T[];
     }
     if (inventoryItem) entries = applyShiftClickDrop(itemId, entries);
     return applyMenuTransform(entries as any, {
         surface: "inventory",
         menu,
-        widgetId: uid, childIndex: w?.childIndex ?? -1, itemId,
+        widgetId: uid, childIndex: w?.childIndex ?? -1, itemId, widget: w,
         target: {
             type: MenuTargetType.ITEM,
             id: itemId,
@@ -358,7 +358,9 @@ export function getSelectionTargetEntries(w: any): SimpleMenuEntry[] | undefined
     if (!plainTarget) return undefined;
     const action = sanitizeText(ClientState.selectedSpellActionName) ?? "Cast";
     const selected = ClientState.selectedSpellName || "";
-    const itemTarget = `${colorStartTag(ITEM_MENU_TARGET_RGB)}${plainTarget}`;
+    const formattedTarget = getWidgetTargetLabelForMenu(w);
+    const itemTarget = formattedTarget !== plainTarget
+        ? formattedTarget : `${colorStartTag(ITEM_MENU_TARGET_RGB)}${plainTarget}`;
     return [
         { option: action, target: selected ? `${selected} -> ${itemTarget}` : itemTarget, opIndex: 0 },
         { option: "Cancel" },
@@ -429,7 +431,7 @@ export function deriveRawMenuEntriesForWidget(
     const hasItem = typeof w?.itemId === "number" && w.itemId >= 0;
     const itemTarget =
         hasItem && plainTarget
-            ? `${colorStartTag(ITEM_MENU_TARGET_RGB)}${plainTarget}`
+            ? (target !== plainTarget ? target : `${colorStartTag(ITEM_MENU_TARGET_RGB)}${plainTarget}`)
             : plainTarget;
 
     if (hasItem) {

@@ -1,6 +1,7 @@
 import type { MenuTargetType } from "../../rs/MenuEntry";
 import type { SimpleMenuEntry } from "./MenuEngine";
-import { BANKMAIN, CA_TASKS, QUESTLIST, STATS } from "../../runelite/api/gameval/InterfaceID";
+import { BANKMAIN, CA_TASKS, EQUIPMENT, QUESTLIST, STATS, WORNITEMS } from "../../runelite/api/gameval/InterfaceID";
+import type { WidgetNode } from "../../widgets/WidgetNode";
 import { buildPluginMenu, preparePluginMenu } from "./menuEvents";
 
 /**
@@ -11,7 +12,7 @@ import { buildPluginMenu, preparePluginMenu } from "./menuEvents";
  */
 export type MenuTransformContext =
     | { surface: "world"; menu: true }
-    | { surface: "widget"; menu: boolean; widgetId: number; childIndex: number; itemId: number }
+    | { surface: "widget"; menu: boolean; widgetId: number; childIndex: number; itemId: number; widget?: WidgetNode }
     | {
           surface: "inventory";
           menu: boolean;
@@ -22,7 +23,7 @@ export type MenuTransformContext =
               /** Set for a held inventory item, whose entries carry its widget ops (item ops 1-5 and Use). */
               held?: { shiftClickOp: number; firstOp?: number };
           };
-          widgetId?: number; childIndex?: number; itemId?: number;
+          widgetId?: number; childIndex?: number; itemId?: number; widget?: WidgetNode;
       };
 
 /** Reorders or extends a menu (display order, top first) and returns the new list. */
@@ -56,7 +57,8 @@ export function setManagedMenus(next: MenuTransform | undefined): void {
 function reachesPlugins(context: MenuTransformContext): boolean {
     if (context.surface !== "widget") return true;
     const group = context.widgetId >>> 16;
-    return context.menu && (context.itemId > 0 || group === STATS || group === CA_TASKS || group === QUESTLIST || group === BANKMAIN);
+    return context.menu && (context.itemId > 0 || group === STATS || group === CA_TASKS || group === QUESTLIST
+        || group === BANKMAIN || group === WORNITEMS || group === EQUIPMENT);
 }
 
 /**

@@ -1698,10 +1698,13 @@ export class PluginManager {
     return null;
   }
 
-  public static emitCanUseItem(player: any, itemId: number, action: string, option?: string): boolean | null {
+  public static emitCanUseItem(
+    player: any, itemId: number, action: string, option?: string, item?: PluginCanUseItemEvent["item"],
+    context?: Pick<PluginCanUseItemEvent, "items" | "target">,
+  ): boolean | null {
     if (PluginManager.canUseItemHooks.length === 0) return null;
     return PluginManager.firstAnswer(PluginManager.canUseItemHooks,
-      { player, itemId, action, option, allow: null }, "can_use_item", "allow");
+      { player, itemId, action, option, item, ...context, allow: null }, "can_use_item", "allow");
   }
 
   /**
@@ -2023,8 +2026,9 @@ export class PluginManager {
   }
 
   public static emitSpellOnItem(event: PluginSpellOnItemEvent): boolean {
-    if (event.player.getInventory().getItems()[event.slot]?.getId() !== event.itemId ||
-        PluginManager.emitCanUseItem(event.player, event.itemId, "magic") === false) {
+    const item = event.player.getInventory().getItems()[event.slot];
+    if (item?.getId() !== event.itemId ||
+        PluginManager.emitCanUseItem(event.player, event.itemId, "magic", undefined, item) === false) {
       return true;
     }
     for (const hook of PluginManager.spellOnItemHooks) {
@@ -2715,6 +2719,7 @@ export class PluginManager {
       EquipmentRequirements: require(`${model}/equipment/EquipmentRequirements`).EquipmentRequirements,
       WeaponInterfaces: require(`${combat}/WeaponInterfaces`).WeaponInterfaces,
       Barrows: require(`${combat}/Barrows`).Barrows,
+      CrystalBow: require(`${combat}/ranged/CrystalBow`),
       applyPrayerDrainModifiers: require(`${combat}/EquipmentEffects`).applyPrayerDrainModifiers,
       hitTargetOf: require(`${combat}/EquipmentEffects`).hitTargetOf,
       CombatEquipment: require(`${combat}/CombatEquipment`).CombatEquipment,

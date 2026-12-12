@@ -7,6 +7,7 @@ import type { DrawCall, Program } from "picogl";
 import type { ProgramSource } from "../../render/shaders/ShaderUtil";
 import type { WebGLOsrsRenderer } from "../../render/WebGLOsrsRenderer";
 import type { GLRenderer } from "../../widgets/gl/renderer";
+import type { ItemSpriteDrawContext } from "../../widgets/gl/widgetsGl/glRenderOpts";
 import type { ClickRegistry } from "../../widgets/gl/click-registry";
 import type { SimpleMenuEntry } from "../../ui/menu/MenuEngine";
 import type { MenuTransformContext } from "../../ui/menu/menuTransforms";
@@ -173,6 +174,8 @@ export interface WidgetOverlay {
     draw(context: WidgetOverlayDrawContext): { x: number; y: number; w: number; h: number }[];
     /** Draw after widget content and tooltips, immediately before the context menu. */
     drawBeforeMenu?: boolean;
+    /** Draw over a widget item sprite before later widgets are drawn. */
+    drawItemSprite?(context: ItemSpriteDrawContext): void;
     /**
      * The device rects the next draw will cover, when the overlay can tell before drawing. A
      * changed overlay then redraws only those rects and the ones it covered before, instead
@@ -333,6 +336,8 @@ export interface ClientPlugin {
     onMenuOptionClicked?(action: MenuActionData): boolean;
     /** A clientscript finished, nested calls included (RuneLite's ScriptPostFired). */
     onScriptFinished?(scriptId: number): void;
+    /** The backpack has applied a local slot swap before its server reply. */
+    onInventorySlotMove?(from: number, to: number): void;
     /**
      * A clientscript is about to run, before pre-script listeners such as Bank Tags' (RuneLite's
      * ScriptPreFired with a subscriber priority above theirs).
@@ -652,6 +657,10 @@ export class ClientPluginManager {
             result = heights.length ? { text: next.text, lineHeight: Math.min(...heights) } : { text: next.text };
         }
         return result;
+    }
+
+    onInventorySlotMove(from: number, to: number): void {
+        for (const plugin of this.implementing("onInventorySlotMove")) plugin.onInventorySlotMove!(from, to);
     }
 
     onScriptFinished(scriptId: number): void {

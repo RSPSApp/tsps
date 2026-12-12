@@ -834,10 +834,10 @@ function handleBindTiara(event) {
   event.handled = true;
   inventory.delete(talismanId, 1);
   inventory.delete(ItemIdentifiers.TIARA, 1);
-  inventory.addItem(new Item(tiara.tiaraId, 1));
+  const items = inventory.addWithReceipt(new Item(tiara.tiaraId, 1));
   player.getSkillManager().addExperiences(Skill.RUNECRAFTING, tiara.xp);
   spam(player, "You bind the power of the talisman into your Tiara.");
-  pluginApi.emitCustomEvent("runecrafting:tiara", { player, tiaraId: tiara.tiaraId });
+  pluginApi.emitCustomEvent("runecrafting:tiara", { player, tiaraId: tiara.tiaraId, items });
 }
 
 function handleEnterRuins({ player, objectId }) {

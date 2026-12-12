@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { clearWorldOverlays, loadFromPayload } from "../common/gamemode/GamemodeContentStore";
 import { getWorldMapImageTile } from "../game/worldMap/WorldMapImageCache";
+import { getQuestMinimapIcons, getWorldMapIcons, resolveWorldMapElement } from "../game/worldMap/WorldMapTileIcons";
 import { WORLDMAP_TILE_RETRY_MS } from "../game/worldMap/WorldMapTypes";
+import { Archive } from "../rs/cache/Archive";
+import { ArchiveMapElementTypeLoader } from "../rs/config/meltype/MapElementTypeLoader";
+import { packWorldMapCoord, WorldMapArea, WorldMapState } from "../rs/map/WorldMapArea";
 
 function state() {
     const area = { id: 1 };
@@ -79,6 +84,55 @@ test("invalid world-map icon entries are filtered before tile state receives the
     getWorldMapImageTile(cache, deps(async () => ({ pixels, width: 64, height: 64, icons })), 1, 1);
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.deepEqual(cache.worldMapState.tileIcons, [valid]);
+});
+
+test("a plugin quest marker is drawn, filtered and flashed through the native map", () => {
+    const map = WorldMapState.empty();
+    const area = new WorldMapArea();
+    area.id = 1;
+    area.containsCoord = (plane, x, y) => plane === 0 && area.containsPosition(x, y);
+    area.containsPosition = (x, y) => x >> 6 === 49 && y >> 6 === 53;
+    area.position = (plane, x, y) => area.containsCoord(plane, x, y) ? { x, y } : undefined;
+    map.areasById.set(area.id, area);
+    map.currentArea = area;
+    const template = Archive.create(35, Int8Array.of(1, 0x05, 0xae, 7, 3, 19, 0x04, 0x20, 0));
+    const elements = new ArchiveMapElementTypeLoader({
+        name: "test", game: "oldschool", environment: "live", revision: 242, timestamp: "", size: 0,
+    }, template);
+    const loadMapElement = (id: number) => resolveWorldMapElement(id, element => elements.load(element));
+    map.setElementMetadataResolver(loadMapElement);
+    const cache = { ...state(), worldMapState: map };
+    const iconDeps = { ...deps(async () => undefined), loadMapElement };
+    const icons = () => getWorldMapIcons(cache, iconDeps, 49, 53, 0);
+    assert.equal(icons(), undefined);
+
+    const element = 65756;
+    const coord = packWorldMapCoord({ plane: 0, x: 3189, y: 3425 });
+    loadFromPayload({ gamemodeId: "quest-runtime", datasets: [{
+        key: "dbRowAppends",
+        rows: [{ rowId: element, tableId: 0, columns: { 13: [coord], 16: [element] },
+            mapIcon: { templateId: 0, coord } }],
+    }] });
+    try {
+        assert.equal(elements.load(element).id, element);
+        assert.equal(loadMapElement(2_000_000)?.spriteId, 2_000_000, "unrelated server sprites retain their IDs");
+        assert.deepEqual(icons()?.map(icon => [icon.elementId, icon.spriteId, icon.category]), [[element, 1454, 1056]]);
+        assert.deepEqual(getQuestMinimapIcons(49, 53, 0, elements), [{ localX: 53, localY: 33, spriteId: 1454 }]);
+        assert.equal(getQuestMinimapIcons(49, 53, 1, elements), undefined);
+        assert.equal(map.getNearestIconCoord(element, coord), coord);
+        const [icon] = map.getIconsForTile(49, 53, 0);
+        assert.equal(map.isIconVisible(icon), true);
+        map.setCategoryEnabled(1056, false);
+        assert.equal(map.isIconVisible(icon), false);
+        assert.equal(map.getNearestIconCoord(element, coord), coord, "a hidden marker still participates in native search");
+        map.setCategoryEnabled(1056, true);
+        map.flashElement(element);
+        assert.equal(map.shouldFlashIcon(icon), true);
+        assert.equal(map.shouldFlashIcon({ ...icon, element: 0 }), false);
+    } finally {
+        clearWorldOverlays();
+    }
+    assert.equal(icons(), undefined, "logging into a different world cannot retain the marker");
 });
 
 test("a missing world-map archive tile retries and recovers after the backoff", async () => {

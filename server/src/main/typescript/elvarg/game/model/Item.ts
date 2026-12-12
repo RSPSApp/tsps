@@ -92,7 +92,13 @@ export class Item {
      * @param id New item id.
      */
     public setId(id: number): Item {
+        const previousId = this.id;
         this.id = id;
+        if (previousId !== id && previousId >= 0 && id >= 0 && this.meta) {
+            require('../../plugins/PluginManager').PluginManager.emitCustomEvent('item:id-changed', {
+                item: this, previousId,
+            });
+        }
         return this;
     }
 
@@ -236,13 +242,20 @@ export class Item {
         return new Item(this.id, this.amount, this.meta);
     }
 
+    /** Plugins can distinguish variants when a quantity action spans several inventory slots. */
+    public getTransferKey(): string | undefined {
+        if (!this.meta) return undefined;
+        const identity: { item: Item; key?: string } = { item: this };
+        require('../../plugins/PluginManager').PluginManager.emitCustomEvent('item:transfer-identity', identity);
+        return identity.key;
+    }
+
+    public hasSameStackIdentity(other: Item): boolean {
+        return this.id === other.id && JSON.stringify(this.meta ?? null) === JSON.stringify(other.meta ?? null);
+    }
+
     public equals(o: any): boolean {
-        if (!(o instanceof Item))
-            return false;
-        let item = o as Item;
-        return item.getId() == this.getId() &&
-            item.getAmount() == this.getAmount() &&
-            JSON.stringify(item.getMeta() ?? null) === JSON.stringify(this.getMeta() ?? null);
+        return o instanceof Item && this.amount === o.amount && this.hasSameStackIdentity(o);
     }
 
 

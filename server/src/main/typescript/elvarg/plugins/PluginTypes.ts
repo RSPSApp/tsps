@@ -394,6 +394,12 @@ export interface PluginCanUseItemEvent {
   action: string;
   /** The clicked menu option for "action" (e.g. "Drop", "Examine"). */
   option?: string;
+  /** The exact slot contents, when the caller resolved an item instance. */
+  item?: import("../game/model/Item").Item;
+  /** All the inventory items involved in an item-on-item use. */
+  items?: import("../game/model/Item").Item[];
+  /** The resolved world target of an item use. */
+  target?: { kind: "object" | "npc"; id: number; name?: string };
   allow: boolean | null;
 }
 
@@ -1665,6 +1671,7 @@ export interface PluginCoreApi {
   EquipmentRequirements: typeof import("../game/model/equipment/EquipmentRequirements").EquipmentRequirements;
   WeaponInterfaces: any;
   Barrows: any;
+  CrystalBow: typeof import("../game/content/combat/ranged/CrystalBow");
   applyPrayerDrainModifiers(entity: any, amount: number, context?: any): number;
   /** Who an attacker's hit is judged against: an area hit's own victim while it is rolled, else the combat target. */
   hitTargetOf(attacker: any): any;

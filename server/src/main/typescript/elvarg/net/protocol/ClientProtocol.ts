@@ -67,7 +67,7 @@ export type PlayerAppearance = {
 
 export type Tile = { x: number; y: number; level: number };
 
-export type HitsplatView = { type: number; damage: number; delay?: number };
+export type HitsplatView = { type: number; damage: number; delay?: number; type2?: number; damage2?: number };
 /** An actor's headbar: its HP and, when not the default (config 0, 30 wide), which bar. */
 export type HealthView = { current: number; max: number; bar?: { id: number; width: number } };
 /**
@@ -3264,8 +3264,14 @@ function writeHits(bytes: number[], view: ActorUpdateView, npc: boolean): void {
   if (npc) byteS(bytes, hits.length);
   else byteC(bytes, hits.length);
   for (const hit of hits) {
+    const combined = hit.type2 !== undefined && hit.damage2 !== undefined;
+    if (combined) smart(bytes, 32767);
     smart(bytes, hit.type);
     smart(bytes, hit.damage);
+    if (combined) {
+      smart(bytes, hit.type2);
+      smart(bytes, hit.damage2);
+    }
     smart(bytes, hit.delay ?? 0);
   }
   const health = view.health;

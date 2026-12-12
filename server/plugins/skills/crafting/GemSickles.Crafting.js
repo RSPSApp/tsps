@@ -78,11 +78,11 @@ function craft(player, recipe, gemId, sickleId) {
   if (!allowed(player, recipe.product)) return;
   inventory.deleteNumber(gemId, 1);
   inventory.deleteNumber(sickleId, 1);
-  inventory.adds(recipe.product, 1);
+  const items = inventory.addWithReceipt(new (Shared.getCore().Item)(recipe.product, 1));
   Shared.animate(player, recipe.animation, recipe.sound);
   Shared.addCraftingXp(player, recipe.xp);
   // Not "skills:produced": a quest item, so no league relic doubles it.
-  Shared.getApi().emitCustomEvent(GEM_SICKLE_MADE_EVENT, { player, product: recipe.product });
+  Shared.getApi().emitCustomEvent(GEM_SICKLE_MADE_EVENT, { player, product: recipe.product, items });
   const text = `You embed the ${recipe.name} into the sickle.`;
   const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue } = Shared.getCore();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder()

@@ -18,6 +18,7 @@ import {
   createNpcSyncState,
   createPlayerSyncState,
   ActorUpdateView,
+  HitsplatView,
   encodePlayerAppearance,
   encodeInitialPlayerSync,
   encodeLogoutResponse,
@@ -881,11 +882,14 @@ export class PlayerSession {
    * and hits they dealt, the darker "other" type for everyone else's (RuneLite
    * HitsplatID DAMAGE_ME / DAMAGE_OTHER).
    */
-  private hitView(hit: any, onMe: boolean): { type: number; damage: number } {
+  private hitView(hit: any, onMe: boolean): HitsplatView {
     const own = onMe || (this.player != null && hit.getSource?.() === this.player);
+    const bonus = hit.getBonusHitsplat?.(own);
+    const damage = hit.getDamage() - (bonus?.damage ?? 0);
     return {
-      type: hit.getSplatType?.(own) ?? this.maxHitsplatType(hit, onMe) ?? this.hitsplatType(hit.getHitmask(), own),
-      damage: hit.getDamage(),
+      type: hit.getSplatType?.(own) ?? this.maxHitsplatType(hit, onMe, damage) ?? this.hitsplatType(hit.getHitmask(), own),
+      damage,
+      ...(bonus ? { type2: bonus.type, damage2: bonus.damage } : {}),
     };
   }
 
@@ -894,9 +898,9 @@ export class PlayerSession {
    * setting. The client shows it or the ordinary splat by the "Max hit hitsplats" setting; only
    * damage from a weapon or spell roll counts.
    */
-  private maxHitsplatType(hit: any, onMe: boolean): number | null {
-    if (onMe || this.player == null || hit.getSource?.() !== this.player || hit.isMaxHit?.() !== true) return null;
-    if (hit.getDamage() < this.player.getPacketSender().getVarbit(PlayerSession.MAX_HIT_THRESHOLD_VARBIT)) return null;
+  private maxHitsplatType(hit: any, onMe: boolean, damage: number): number | null {
+    if (onMe || this.player == null || hit.getSource?.() !== this.player || hit.isMaxHit?.(damage) !== true) return null;
+    if (damage < this.player.getPacketSender().getVarbit(PlayerSession.MAX_HIT_THRESHOLD_VARBIT)) return null;
     const mask = hit.getHitmask();
     if (mask === HitMask.RED) return PlayerSession.DAMAGE_MAX_ME;
     if (mask === HitMask.YELLOW) return PlayerSession.DAMAGE_MAX_ME_YELLOW;

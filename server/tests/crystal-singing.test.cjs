@@ -58,7 +58,11 @@ function createPlayer({ smithing = 99, crafting = 99, items = [] } = {}) {
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
       delete: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) - amount),
-      adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
+      addWithReceipt(item) {
+        const id = item.getId();
+        inventory.set(id, (inventory.get(id) ?? 0) + item.getAmount());
+        return Array.from({ length: item.getAmount() }, () => item.clone().setAmount(1));
+      },
       refreshItems() {},
     }),
   };

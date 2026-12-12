@@ -942,11 +942,16 @@ export class ClientConnection {
             // "player:inventory-move" { player, packet, handled }: a plugin can refuse the move.
             const inventoryMove = { player: this.player, packet, handled: false };
             PluginManager.emitCustomEvent("player:inventory-move", inventoryMove);
-            if (inventoryMove.handled) continue;
+            const widgetId = packet.widgetId ?? 3214;
+            if (!inventoryMove.handled) {
+              SwitchItemSlotPacketListener.move(this.player, widgetId, packet.from, packet.to);
+            }
+            if (widgetId === 3214 || widgetId === Bank.INVENTORY_INTERFACE_ID || widgetId === Equipment.INVENTORY_INTERFACE_ID) {
+              PluginManager.emitCustomEvent("inventory:move-processed", {
+                player: this.player, from: packet.from, to: packet.to,
+              });
+            }
           }
-          if (this.player) SwitchItemSlotPacketListener.move(
-            this.player, packet.widgetId ?? 3214, packet.from, packet.to
-          );
           continue;
         case "bank_deposit_inventory":
           if (this.player) Bank.depositItems(this.player, this.player.getInventory(), false);
@@ -1311,11 +1316,18 @@ export class ClientConnection {
           if (this.player) {
             const widgetDrag = { player: this.player, packet, handled: false };
             PluginManager.emitCustomEvent("player:widget-action", widgetDrag);
-            if (widgetDrag.handled) continue;
+            if (!widgetDrag.handled && !Bank.handleDrag(this.player, packet)) {
+              SwitchItemSlotPacketListener.move(this.player, packet.sourceWidgetId, packet.sourceSlot, packet.targetSlot);
+            }
+            if (packet.sourceWidgetId === packet.targetWidgetId) {
+              const move = { player: this.player, from: packet.sourceSlot, to: packet.targetSlot };
+              if (packet.sourceWidgetId === ((Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_ITEMS_CHILD)) {
+                PluginManager.emitCustomEvent("inventory:move-processed", move);
+              } else if (packet.sourceWidgetId === ((Bank.MAIN_INTERFACE_ID << 16) | Bank.ITEMS_CHILD)) {
+                PluginManager.emitCustomEvent("bank:move-processed", move);
+              }
+            }
           }
-          if (this.player && !Bank.handleDrag(this.player, packet)) SwitchItemSlotPacketListener.move(
-            this.player, packet.sourceWidgetId, packet.sourceSlot, packet.targetSlot
-          );
           continue;
         case "interface_close":
           if (this.player) {

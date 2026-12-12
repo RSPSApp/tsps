@@ -204,17 +204,30 @@ function lostRecolourToPvpKiller(query) {
   if (deathRecolour(query.item)) query.lost = true;
 }
 
-/** Revert from the item's Revert/Dismantle option, returning the kit for entries that specify it. */
-function revertItem(event) {
-  if (event.option !== "Revert" && event.option !== "Dismantle" && event.option !== "Detach") {
-    return;
-  }
-  const itemId = Number(event.itemId);
+function revertEntry(itemId, option) {
+  if (option !== "Revert" && option !== "Dismantle" && option !== "Detach") return null;
   const barrowsBase = Barrows.baseItemId(itemId);
   const entry = byResult.get(itemId) ?? (barrowsBase == null ? null : byBase.get(barrowsBase));
-  if (!entry || entry.cleaningCloth || !entry.revertable || !event.item) {
-    return;
+  return entry && !entry.cleaningCloth && entry.revertable && alreadyOrnamented(entry, itemId) ? entry : null;
+}
+
+function preservesInstance(event) {
+  const itemId = event.item.getId();
+  if (event.action === "action" && revertEntry(itemId, event.option)) event.preserves = true;
+  if (event.action !== "use" || !event.reagent) return;
+  const reagentId = event.reagent.getId();
+  const match = findEntry(reagentId, itemId);
+  if (match?.kitOnLeft || (reagentId === core.ItemIdentifiers.CLEANING_CLOTH && byResult.get(itemId)?.cleaningCloth)) {
+    event.preserves = true;
   }
+}
+
+/** Revert from the item's Revert/Dismantle option, returning the kit for entries that specify it. */
+function revertItem(event) {
+  const itemId = Number(event.itemId);
+  const entry = revertEntry(itemId, event.option);
+  if (!entry || !event.item) return;
+  const barrowsBase = Barrows.baseItemId(itemId);
   // Wiki (Dragon full helm (g) and the rest): these kits come back when dismantled, so it must fit first.
   const kit = entry.refund ? new core.Item(entry.kit, 1) : null;
   if (kit && restricted(event.item)) {
@@ -298,6 +311,7 @@ module.exports = {
     api.onItemOnItem(cleanDye, { noted: false });
     api.onItemAction(revertItem);
     api.onCustomEvent("player-death:cosmetic", cosmeticOnDeath);
+    api.onCustomEvent("item:preserves-instance", preservesInstance);
     api.onPlayerDeathItemDrop(loseRecolourOnPvpDeath);
     api.onCustomEvent("items:lost-to-pvp-killer", lostRecolourToPvpKiller);
     api.log("registered", { pairs: byKitAndBase.size, variants: byResult.size });

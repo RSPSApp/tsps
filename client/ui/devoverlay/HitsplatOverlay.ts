@@ -362,28 +362,7 @@ export class HitsplatOverlay implements Overlay {
                     const hq = (sprite.h * resolvedScale) | 0;
                     const x = cx - (w >> 1);
                     const y = topY;
-                    quadVerts[0] = x;
-                    quadVerts[1] = y;
-                    quadVerts[2] = x;
-                    quadVerts[3] = y + hq;
-                    quadVerts[4] = x + w;
-                    quadVerts[5] = y + hq;
-                    quadVerts[6] = x;
-                    quadVerts[7] = y;
-                    quadVerts[8] = x + w;
-                    quadVerts[9] = y + hq;
-                    quadVerts[10] = x + w;
-                    quadVerts[11] = y;
-                    // Apply fade alpha
-                    this.tint[0] = 1.0;
-                    this.tint[1] = 1.0;
-                    this.tint[2] = 1.0;
-                    this.tint[3] = animAlpha;
-                    this.positions!.data(quadVerts);
-                    this.drawCall!.uniform("u_screenSize", this.screenSize)
-                        .uniform("u_centerWorld", centerWorld)
-                        .texture("u_sprite", sprite.tex)
-                        .draw();
+                    this.drawTexture(sprite.tex, x, y, w, hq, animAlpha);
                 }
 
                 if (this.digits && textInfo) {
@@ -393,26 +372,7 @@ export class HitsplatOverlay implements Overlay {
                     // text draw Y is a baseline at (top + textOffsetY + 15).
                     // The cached texture is built with its baseline at `ascent`.
                     const gy = topY + (15 + textOffsetY - textInfo.ascent) * resolvedScale;
-                    quadVerts[0] = gx;
-                    quadVerts[1] = gy;
-                    quadVerts[2] = gx;
-                    quadVerts[3] = gy + th;
-                    quadVerts[4] = gx + tw;
-                    quadVerts[5] = gy + th;
-                    quadVerts[6] = gx;
-                    quadVerts[7] = gy;
-                    quadVerts[8] = gx + tw;
-                    quadVerts[9] = gy + th;
-                    quadVerts[10] = gx + tw;
-                    quadVerts[11] = gy;
-                    this.positions!.data(quadVerts);
-                    // Apply fade alpha to text as well
-                    this.tint[0] = this.tint[1] = this.tint[2] = 1.0;
-                    this.tint[3] = animAlpha;
-                    this.drawCall!.uniform("u_screenSize", this.screenSize)
-                        .uniform("u_centerWorld", centerWorld)
-                        .texture("u_sprite", textInfo.tex)
-                        .draw();
+                    this.drawTexture(textInfo.tex, gx, gy, tw, th, animAlpha);
                 }
 
                 // Secondary hitsplat rendering (type2)
@@ -569,10 +529,41 @@ export class HitsplatOverlay implements Overlay {
                                 .texture("u_sprite", sec2TextInfo.tex)
                                 .draw();
                         }
+                    } else {
+                        const sprite = this.getDefinitionSingleSprite(type2Def);
+                        if (!sprite) continue;
+                        const width = (sprite.w * resolvedScale) | 0;
+                        const height = (sprite.h * resolvedScale) | 0;
+                        this.drawTexture(sprite.tex, scx, topY, width, height, animAlpha);
+
+                        const text = this.digits
+                            ? this.buildTextTexture(numberText2, type2Def.textColor ?? 0xffffff)
+                            : undefined;
+                        if (text) {
+                            const textWidth = text.w * resolvedScale;
+                            const textX = scx + (width >> 1) - (textWidth >> 1);
+                            const textY = topY + (15 + type2Def.textOffsetY - text.ascent) * resolvedScale;
+                            this.drawTexture(text.tex, textX, textY, textWidth, text.h * resolvedScale, animAlpha);
+                        }
                     }
                 }
             }
         }
+    }
+
+    private drawTexture(texture: Texture, x: number, y: number, width: number, height: number, alpha: number): void {
+        const quad = this.quadVerts;
+        quad[0] = quad[2] = quad[6] = x;
+        quad[4] = quad[8] = quad[10] = x + width;
+        quad[1] = quad[7] = quad[11] = y;
+        quad[3] = quad[5] = quad[9] = y + height;
+        this.positions!.data(quad);
+        this.tint[0] = this.tint[1] = this.tint[2] = 1;
+        this.tint[3] = alpha;
+        this.drawCall!.uniform("u_screenSize", this.screenSize)
+            .uniform("u_centerWorld", this.centerWorld)
+            .texture("u_sprite", texture)
+            .draw();
     }
 
     private getSpriteTextureForEntry(

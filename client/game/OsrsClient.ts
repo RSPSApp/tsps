@@ -430,7 +430,7 @@ import { WidgetTransmitProcessor } from "./widgets/WidgetTransmitProcessor";
 import { CustomInterfaceRuntime } from "../widgets/custom/CustomInterfaceRuntime";
 import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdates";
 import { HeldWidgetProperties } from "../widgets/HeldWidgetProperties";
-import { getCustomInterface, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
+import { getCustomInterface, getDbRowAppend, getDbRowAppends, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
 import {
     fetchInterfaceDefinition,
     fetchContent,
@@ -8988,6 +8988,7 @@ export class OsrsClient {
         const before = this.inventory.snapshotSignature();
         this.inventory.swapSlots(src, dst);
         this.pendingInventoryMovePredictions.push({ before, after: this.inventory.snapshotSignature() });
+        this.clientPlugins.onInventorySlotMove(src, dst);
         sendInventoryMove(src, dst);
 
         // Refresh the entire slot through its cache script: item, actions, drag
@@ -9160,10 +9161,14 @@ export class OsrsClient {
             (this.renderer as any)?.mapRegionReplacements?.has(((mapX & 0xff) << 8) | (mapY & 0xff))
         ) {
             const icons = (this.renderer as any)?.getMinimapIcons?.(mapX, mapY, level) as MinimapIcon[] | undefined;
-            if (icons) return icons;
             // Its minimap picture is loaded, so no icons means the edit has none (the renderer
             // drops empty icon sets); don't bring back the archive's stale ones.
-            if (this.minimapImageUrls.has(this.getMinimapImageKey(mapX, mapY, level))) return undefined;
+            if (icons || this.minimapImageUrls.has(this.getMinimapImageKey(mapX, mapY, level))) {
+                if (!getDbRowAppends(0)) return icons;
+                const questIcons = this.worldMap.getWorldMapIcons(mapX, mapY, level)
+                    ?.filter(icon => getDbRowAppend(icon.elementId)?.mapIcon);
+                return questIcons?.length ? [...(icons ?? []), ...questIcons] : icons;
+            }
         }
         return this.worldMap.getWorldMapIcons(mapX, mapY, level);
     }

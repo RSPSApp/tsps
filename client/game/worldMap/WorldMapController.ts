@@ -1,5 +1,4 @@
 import type { CacheSystem } from "../../rs/cache/CacheSystem";
-import { resolveMapElement } from "../../custom/sprites/CustomMapElement";
 import type { CacheLoaderFactory } from "../../rs/cache/loader/CacheLoaderFactory";
 import type { LocTypeLoader } from "../../rs/config/loctype/LocTypeLoader";
 import type { MapElementTypeLoader } from "../../rs/config/meltype/MapElementTypeLoader";
@@ -31,7 +30,7 @@ import {
     scheduleWorldMapImageRepaint,
     type WorldMapImageDeps,
 } from "./WorldMapImageCache";
-import { getWorldMapIcons as getIcons } from "./WorldMapTileIcons";
+import { getWorldMapIcons as getIcons, resolveWorldMapElement } from "./WorldMapTileIcons";
 import { findWorldMapWidgetForRepaint } from "./WorldMapRepaint";
 import { WorldMapCompositeTextures, type WorldMapCompositeTexture } from "./WorldMapCompositeTexture";
 import {
@@ -108,7 +107,7 @@ export class WorldMapController {
         this.iconDeps = {
             loadClientScriptIfExists: (scriptId) => this.deps.loadClientScriptIfExists(scriptId),
             loadMapElement: (elementId) =>
-                resolveMapElement(elementId, (id) => this.deps.getMapElementTypeLoader()?.load?.(id)),
+                resolveWorldMapElement(elementId, (id) => this.deps.getMapElementTypeLoader()?.load?.(id)),
             runCs2Script: (script, intArgs) => {
                 this.deps.getCs2Vm()?.run(script, intArgs);
             },
@@ -128,7 +127,7 @@ export class WorldMapController {
                 else this.fallbackArchiveRenderer?.cancelLoads();
             },
             loadMapElement: (elementId) =>
-                resolveMapElement(elementId, (id) => this.deps.getMapElementTypeLoader()?.load?.(id)),
+                resolveWorldMapElement(elementId, (id) => this.deps.getMapElementTypeLoader()?.load?.(id)),
             getWidgetManager: () => this.deps.getWidgetManager(),
             evictTextureKey: (key) => {
                 const textureCache = this.deps.getRenderer()?.canvas?.__textureCache;
@@ -158,7 +157,7 @@ export class WorldMapController {
         this.compositeTextures.clear();
         state.setElementMetadataResolver((elementId) => {
             try {
-                const element = resolveMapElement(elementId, (id) =>
+                const element = resolveWorldMapElement(elementId, (id) =>
                     this.deps.getMapElementTypeLoader()?.load?.(id),
                 );
                 return element ? { category: element.category | 0 } : undefined;

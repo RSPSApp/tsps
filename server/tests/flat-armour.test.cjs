@@ -305,3 +305,13 @@ test('6848: the max hit splat marks the top of the range after flat armour, in b
   assert.deepEqual(maxHitsOn('elite_black_knight_1', 7, [7]), [[0, 12]], 'a max of the armour or less is a 0, never a max');
   assert.deepEqual(maxHitsOn('man', 30, [30]), [[30, 43]], 'no flat armour: the max is the roll top');
 });
+
+test('derived attacks retain the source damage rules before the HP cap', t => {
+  const { player, npc } = actors(t, 'frost_nagua');
+  const method = new core.MeleeCombatMethod();
+  const weapon = new core.PendingHit(player, npc, method, { derivedDamage: true, damage: 2 });
+  const thrall = new core.PendingHit(player, npc, method, { derivedDamage: true, origin: 'thrall', damage: 2 });
+  assert.deepEqual(splats(weapon), [6]);
+  assert.deepEqual(splats(thrall), [2]);
+  assert.equal(thrall.getHits()[0].getOrigin(), 'thrall');
+});

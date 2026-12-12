@@ -15,9 +15,13 @@ const Recolour = require("../plugins/items/CrystalRecolour.plugin");
 const core = PluginManager.getCoreApi();
 const prompts = [];
 const handlers = [];
+let preservesInstance;
 Recolour.register({
   core,
   onItemOnItem: (handler) => handlers.push(handler),
+  onCustomEvent(name, handler) {
+    if (name === "item:preserves-instance") preservesInstance = handler;
+  },
   sendMultiChatboxPrompt: (player, title, ...options) => { prompts.push({ title, options }); return true; },
 });
 const obj = (name) => CacheDefinitions.getObjId(name);
@@ -54,6 +58,9 @@ test("a clan crystal on a crystal helm asks first, then recolours it in place ke
   const helm = new Item(obj("crystal_helmet"), 1);
   helm.setMetaValue("crystal-armour", { charges: 20000 });
   const player = createPlayer([helm, crystal]);
+  const policy = { player, action: "use", item: helm, reagent: crystal, preserves: false };
+  preservesInstance(policy);
+  assert.equal(policy.preserves, true);
   assert.equal(use(player, crystal, helm).handled, true);
   assert.equal(prompts[0].title, "Are you sure you wish to recolour your Crystal helm?");
   assert.deepEqual(prompts[0].options.filter((o) => typeof o === "string"), ["Yes", "No"]);

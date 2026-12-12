@@ -827,7 +827,7 @@ export abstract class Mobile extends Entity {
         if (hit.getDamage() > this.getHitpoints())
             // Clamp overkill to an integer: HitDamage floors its damage, so passing a legacy
             // fractional HP (0.5) here turned the killing hit into 0 and left the target alive.
-            hit.setDamage(Math.max(1, Math.ceil(this.getHitpoints())));
+            hit.capTo(Math.max(1, Math.ceil(this.getHitpoints())));
         if (hit.getDamage() < 0)
             hit.setDamage(0);
         if (protectedDeveloper) {

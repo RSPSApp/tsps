@@ -1,6 +1,6 @@
 "use strict";
 
-// What the bots plugin hands sdk.plan at start: the folder of shipped plans (plans/data, one JSON file per plan, each
+// What the bots plugin hands sdk.plan at start: the folder of shipped plans (plans, one JSON file per plan, each
 // defining its own trigger from sdk.plan's built-in ones), and which plans run when the server starts (the .env's BOT_PLANS_RUN). The engine is sdk.plan's; nothing here, in BotScripts
 // or in any content plugin decides who logs in, where or when.
 
@@ -14,7 +14,7 @@ function configureDeployment() {
   if (configured) return Plan;
   configured = true;
   Plan.configure({
-    shipped: path.join(__dirname, "plans", "data"),
+    shipped: path.join(__dirname, "plans"),
   });
   return Plan;
 }
@@ -48,4 +48,4 @@ function startupPlans(env = process.env) {
   return { run: DEFAULT_RUN.map((id) => ({ id, now: false })), legacy: false };
 }
 
-module.exports = { configureDeployment, startupPlans, DEFAULT_RUN, SHIPPED: path.join(__dirname, "plans", "data") };
+module.exports = { configureDeployment, startupPlans, DEFAULT_RUN, SHIPPED: path.join(__dirname, "plans") };

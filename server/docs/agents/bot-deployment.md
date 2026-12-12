@@ -12,9 +12,9 @@ server/plugins/player-sdk/plan/        sdk.plan: the deployment engine
   Prompt.PlayerSdk.js                  the question to a waiting player (the game's chatbox options)
 
 server/plugins/bots/plans/     what is deployed, as data
-  data/<id>.json                       every plan the server ships with, one file each (solo/ and default/ hold those plans);
+  <id>.json                            every plan the server ships with, one file each (solo/ and default/ hold those plans);
                                        `requires` lists its scripts, triggers and generators (a test checks it)
-server/plugins/bots/Startup.Bots.js    hands sdk.plan the folder and that trigger (sdk.plan.configure); the .env's startup plans
+server/plugins/bots/Startup.Bots.js    hands sdk.plan the folder (sdk.plan.configure); the .env's startup plans
 ```
 
 Around it, in `server/plugins/bots/`: `Host.Bots.js` logs bots in and out and runs
@@ -46,7 +46,7 @@ passes every plan request to sdk.plan.
    Only a solo plan has the `Run on` argument (new bot, you, one player): a plan of more than one bot has none and
    `sdk.plan` refuses `players` for it (`Plans.onPlayers`). Only plans have categories (`category`, one of
    `Plans.CATEGORIES`: skilling, combat, quests, minigames, world, tools); a script declares none, and a new script
-   ships its `<script>_solo` plan with its category as `plans/data/solo/<script>_solo.json`. The lists in `::bots` and the panel group by it.
+   ships its `<script>_solo` plan with its category as `plans/solo/<script>_solo.json`. The lists in `::bots` and the panel group by it.
 
 `tests/bot-scripts-sdk-only.test.cjs` (rules 1-3, over every plugin and every script, and the
 runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know nothing of bots) and
@@ -78,7 +78,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 - **Player setup.** A plan row's `setup` sets its bots up as they log in. A row of named `players`
   with a `setup` sets those players up where they stand, then runs its script, if it has one. A plan
   run on players instead of new bots does *not* copy the bots' setup onto them.
-- **A script's default setup is a plan** (`default-<script>`, one row, a file in `plans/data/default/`). New
+- **A script's default setup is a plan** (`default-<script>`, one row, a file in `plans/default/`). New
   bots log in with it, then the row's own `setup` on top; players get it only when their row says
   `setup: "default"` (or `["default", {...}]`). A script has no `setup` field (`defineBotScript` throws).
   Setups are data: parts that depend on the script's params use
@@ -95,7 +95,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 ```text
  content plugin (Castle Wars)          bot-scripts/deploy (data)        player-sdk/plan (sdk.plan)
  knows nothing of bots       ───────>  triggers/: a real player waits ─> Triggers: waiting runs each tick
-                                       data/*.json ────────────────────> Plans: rows, counts, params, where
+                                       *.json ─────────────────────────> Plans: rows, counts, params, where
                                                                            │
                                                                            ▼
                                                                          Host (bot-scripts): logs bots
@@ -115,7 +115,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   optional `variables` (a row's count or a param may be `"$name"`), optionally a `trigger` and a `category` (only plans have one).
 - **A solo plan** is a plan of exactly one bot, `<script>_solo` (`woodcutting_solo`): the one-script case. It is the
   only plan that takes `players` (*Run on*: a new bot, you, or one player); a plan of several bots always logs new
-  bots in. Every script has one, shipped in `plans/data/solo/` with its category, or made from the script when missing.
+  bots in. Every script has one, shipped in `plans/solo/` with its category, or made from the script when missing.
 - **Run** is the one action. A plan is a template; every run is a copy of it, named `castle-wars_1`,
   `castle-wars_2`, ..., with the variables it was run with. Identical runs (same plan, same trigger)
   simply run side by side; `list` shows a plan's `instances`.
@@ -158,7 +158,7 @@ per listing, so an id twice gives two copies (`_1`, `_2`).
 
 | What | Where | Who changes it |
 | --- | --- | --- |
-| Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, the Living World's) | `plugins/bots/plans/data/` (one JSON file per plan) | developers, in a PR |
+| Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, the Living World's) | `plugins/bots/plans/` (one JSON file per plan) | developers, in a PR |
 | Saved and edited plans and deleted defaults | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `run_script` |
 | Runs (copies of plans, and the automatic plans of single script runs) | memory only, while they run | `run`: every single script run |
 
@@ -197,7 +197,7 @@ saved one winning. Editing a shipped plan at runtime saves an edited copy (`sour
 | `stop` / `stop_all` | stop a run (its name) or every copy of a plan (its id) / stop every run |
 | `triggers` | the triggers a plan can name |
 
-**Change a shipped plan**: edit its file in `bots/plans/data/`. `tests/bot-scripts-plans.test.cjs`
+**Change a shipped plan**: edit its file in `bots/plans/`. `tests/bot-scripts-plans.test.cjs`
 checks every shipped plan is valid and names real scripts and triggers.
 
 **Add a trigger**: in the plan's JSON, `"trigger": { "id", "name", "uses": "fill-areas", "ask", "question", "args": { "areas": [...] } }`
@@ -235,7 +235,7 @@ is one persisted player attribute (the Living World's `living-world:profile`; re
 typed one matches, so no one logs in as a bot. Stopping the plan logs them out and saves them.
 
 **No bot JSON files (hard rule).** A bot's state is a saved player and a persisted player attribute (a
-player's starred scripts and plans too: `bots:favourites`), and deployment is a plan (one shipped file per plan in `plans/data/`,
+player's starred scripts and plans too: `bots:favourites`), and deployment is a plan (one shipped file per plan in `plans/`,
 `data/saves/bot-plans.json` saved). Bots code writes no other file and ships no new JSON file (only the
 read-only reference tables of the scripts, listed in `tests/bot-scripts-sdk-only.test.cjs`, which enforces it).
 

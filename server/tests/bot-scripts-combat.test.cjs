@@ -106,7 +106,7 @@ test('every number parameter of the combat, Slayer, boss, quest, make and exchan
 test('a deployed trainer starts with gear for its style and food (its default plan); a magic trainer casts', async () => {
   // The setup is a plan's: the shipped default-train_combat plan, resolved against the style.
   const Plan = require('../plugins/player-sdk/plan/Plan.PlayerSdk');
-  Plan.configure({ shipped: require('node:path').join(__dirname, '../plugins/bots/plans/data') });
+  Plan.configure({ shipped: require('node:path').join(__dirname, '../plugins/bots/plans') });
   Plan.useHost({ scripts: () => new Map([[script.id, script]]) });
   assert.equal(script.setup, undefined, 'a script has no setup of its own');
   const setup = (style) => {

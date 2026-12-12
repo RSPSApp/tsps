@@ -285,6 +285,6 @@ test("no bot state in JSON files: plans are the only bot files, everything else 
     "bot-scripts/pvp/data/pvp-kits.json", "bot-scripts/skilling/data/skilling-routines.json",
   ]);
   const found = filesUnder(path.join(SERVER, "plugins", "bots")).filter((file) => file.endsWith(".json")).map((file) => path.relative(path.join(SERVER, "plugins", "bots"), file).split(path.sep).join("/"));
-  assert.deepEqual(found.filter((file) => !REFERENCE.has(file) && !file.startsWith("plans/data/")), [], "a new JSON file under plugins/bots: bot state is a saved player, deployment is a plan");
+  assert.deepEqual(found.filter((file) => !REFERENCE.has(file) && !file.startsWith("plans/")), [], "a new JSON file under plugins/bots: bot state is a saved player, deployment is a plan");
   assert.ok(!fs.existsSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js")) || !/\.json/.test(fs.readFileSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js"), "utf8").replace(/\/\/.*$/gm, "")));
 });

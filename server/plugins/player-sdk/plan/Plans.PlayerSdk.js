@@ -14,7 +14,7 @@
 // row without a location logs its bots in where the plan is deployed (the admin's tile in game).
 //
 // Every plan is data, in one of three places: the shipped plans (the folder the BotScripts plugin
-// names, plugins/bots/plans/data, one file each: the minigames', the Living World's, all of
+// names, plugins/bots/plans, one file each: the minigames', the Living World's, all of
 // them), the world's saved file (data/saves/bot-plans.json: edits and deletions) and, while their
 // bots play, the automatic plans that running a single script makes (`auto: true`, sdk.plan.run:
 // never saved; gone when their runs are). No plan is built in code or registered by a plugin.
@@ -58,7 +58,7 @@ const maxCount = (row) => (row.near ? MAX_NEAR_COUNT : MAX_COUNT);
 let shippedFile = null;
 let shipped = null;
 
-/** The folder of shipped plans, one plan per .json file (any depth): plugins/bots/plans/data. */
+/** The folder of shipped plans, one plan per .json file (any depth): plugins/bots/plans. */
 function useShipped(folder) {
   if (folder === shippedFile) return;
   shippedFile = folder;

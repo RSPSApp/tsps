@@ -154,7 +154,7 @@ test("plan variables: defaults, set at deploy, checked, and a count of none skip
 });
 
 test('the Living World plans are rows of plain scripts that exist, with variables for the counts', () => {
-  // Shipped like every other plan, in plans/data.
+  // Shipped like every other plan, in plans.
   const PLANS = Plans.DEFAULTS.filter((plan) => plan.id.startsWith('living-'));
   assert.equal(PLANS.length, 8);
   const { PERSONAS } = require('../plugins/bots/bot-scripts/living/Roster.LivingWorld');
@@ -408,7 +408,7 @@ test("the agent MCP's bot_plan does everything with plans: save, get, update, pr
   await assert.rejects(plan({ op: "get", id: "lms-crew" }), /No plan/);
 });
 
-test("the shipped plans (plans/data, one file each) are valid plans and name real triggers", () => {
+test("the shipped plans (plans, one file each) are valid plans and name real triggers", () => {
   const Triggers = require("../plugins/player-sdk/plan/Triggers.PlayerSdk");
   const triggers = new Set(Triggers.list().map((trigger) => trigger.id));
   for (const plan of Plans.DEFAULTS) {
@@ -421,10 +421,10 @@ test("the shipped plans (plans/data, one file each) are valid plans and name rea
 test("a shipped plan is one self-describing file: named after its id, `requires` lists exactly its scripts, triggers and generators", () => {
   const fs = require("node:fs");
   const path = require("node:path");
-  const folder = path.join(__dirname, "../plugins/bots/plans/data");
+  const folder = path.join(__dirname, "../plugins/bots/plans");
   const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? files(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
   const all = files(folder);
-  assert.ok(all.every((file) => file.endsWith(".json")), "only plan files in plans/data");
+  assert.ok(all.every((file) => file.endsWith(".json")), "only plan files in plans");
   assert.equal(all.length, Plans.DEFAULTS.length, "one plan per file, no duplicate ids");
   const generators = (value, out = new Set()) => {
     if (Array.isArray(value)) value.forEach((entry) => generators(entry, out));

@@ -70,11 +70,11 @@ another player. **Only a solo plan has the `Run on` argument** (new bot, you, on
 none and always logs new bots in (enforced in `sdk.plan`: `players` on a plan of more than one bot throws). **Only plans
 have categories** (`category`: skilling, combat, quests, minigames, world, tools): a script file declares none, and the
 lists in `::bots` and the panel group plans by it. A new script ships its `<script>_solo` plan, with its category, in
-`plans/data/solo/` (one plan per file; tests check the shape and that no script declares a `group`).
+`plans/solo/` (one plan per file; tests check the shape and that no script declares a `group`).
 **The boundary (hard rule; full version and the "make me a skilling bot" recipe in
 [bot-scripts.md](server/docs/agents/bot-scripts.md#where-does-it-go-the-boundary-read-this-before-you-write-anything))**: a
 *script* (JS, `plugins/bots/bot-scripts`) is what one player does, reactively; a *plan* is **JSON only**, one file per plan in
-`plugins/bots/plans/data` (who plays what, how many, where, with what setup, when: rows, variables, a `trigger` that uses the built-in
+`plugins/bots/plans` (who plays what, how many, where, with what setup, when: rows, variables, a `trigger` that uses the built-in
 `fill-areas` with its `args`); *`sdk.plan`* is the machinery that runs plans; `sdk.*`/`actions.*`/`sdk.server` is what a script may call.
 No `.js` beside a plan, no plan logic in a script, no bot-playing logic in a trigger. Most new bots are data or parameters of an
 existing script, not new code. **Extend the SDK only when nothing existing can be composed to do it, once, in the one right part, by

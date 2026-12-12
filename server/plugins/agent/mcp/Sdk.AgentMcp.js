@@ -147,7 +147,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_bot_plans",
-    "Bot plans: named sets of bot deployments (script, count, params, location) that start and stop together (living-world logs sixty Living World accounts in). Each with its rows, where it comes from (default: shipped in plans/data/plans.json; saved; edited), its running copies (`instances`: castle-wars_1... with their bots and the `trigger` each waits for, null when it ran now) and its default `trigger` if it has one. Triggers (the minigames': a real player waiting) are what a run waits for; bot_plan op triggers lists them.",
+    "Bot plans: named sets of bot deployments (script, count, params, location) that start and stop together (living-world logs sixty Living World accounts in). Each with its rows, where it comes from (default: shipped in plans/plans.json; saved; edited), its running copies (`instances`: castle-wars_1... with their bots and the `trigger` each waits for, null when it ran now) and its default `trigger` if it has one. Triggers (the minigames': a real player waiting) are what a run waits for; bot_plan op triggers lists them.",
     {},
     async () => control("plans"),
   );

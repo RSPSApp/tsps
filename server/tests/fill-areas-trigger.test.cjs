@@ -87,7 +87,7 @@ test("the shipped minigame plans' areas match the places their scripts use", () 
   const PC = require("../plugins/bots/bot-scripts/minigames/PestControl.BotScripts");
   const LMS = require("../plugins/bots/bot-scripts/minigames/LastManStanding.BotScripts");
   const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
-  Plan.configure({ shipped: require("node:path").join(__dirname, "../plugins/bots/plans/data") });
+  Plan.configure({ shipped: require("node:path").join(__dirname, "../plugins/bots/plans") });
   const area = (plan, match) => Plans.DEFAULTS.find((entry) => entry.id === plan).trigger.args.areas.find((entry) => JSON.stringify(entry.match ?? null) === JSON.stringify(match ?? null));
   for (const [name, team] of Object.entries(CW.TEAMS)) assert.deepEqual(area("castle-wars", { team: name }).box, team.waiting, `castle wars ${name}`);
   assert.deepEqual(area("soul-wars").box, SW.WAITING);

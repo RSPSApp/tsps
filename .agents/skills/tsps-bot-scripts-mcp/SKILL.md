@@ -18,7 +18,7 @@ ever a plan or `sdk.plan`.
 **The agent MCP can run any plan, not just a solo one** (`bot_plan deploy`: several bots, saved or minigame plans). Several bots often test better than one, so test with the plan that matches the real use.
 
 **The boundary** (guide: "Where does it go?"): a script (JS) is one player's reactive behaviour; a plan is JSON only (rows, variables, a trigger
-that `uses` `fill-areas` with `args`, a category), one file in `plugins/bots/plans/data`; `sdk.plan` runs plans; `sdk.*`, `actions.*` and
+that `uses` `fill-areas` with `args`, a category), one file in `plugins/bots/plans`; `sdk.plan` runs plans; `sdk.*`, `actions.*` and
 `sdk.server` are what scripts call. Never plan logic in a script, never JS beside a plan. Reuse or parameterise an existing script before writing
 one; extend the SDK only when composing existing calls cannot do it, and only backward compatibly.
 

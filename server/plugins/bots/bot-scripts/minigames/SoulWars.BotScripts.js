@@ -12,7 +12,7 @@
 //   `attack` goes for the enemy avatar once its strength (the HUD's text) is low, else captures;
 // - its game over (back in the lobby), it ends, or queues again with `again`.
 // When bots log in for a game is a plan's business, never this script's: the soul-wars plan and its
-// trigger (soul-wars-waiting, defined in its plan file in plans/data). The same script runs on your own player.
+// trigger (soul-wars-waiting, defined in its plan file in plans). The same script runs on your own player.
 // It takes no team: the game balances the teams by combat level for everyone. The account it is given has the demonstration done (its varbit).
 
 const M = require("./Minigame.BotScripts");

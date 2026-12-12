@@ -26,7 +26,7 @@ Four things, each with one home. Almost every mistake is code in the wrong one.
 | Thing | Is | Written as | Lives in |
 | --- | --- | --- | --- |
 | **Script** | What *one player* does, reactively: read the screen, do the next thing a player would | JavaScript, `defineBotScript` | `plugins/bots/bot-scripts/` |
-| **Plan** | Who plays what, how many, where, when: rows, variables, a trigger, a category | **JSON only, one file per plan** | `plugins/bots/plans/data/` |
+| **Plan** | Who plays what, how many, where, when: rows, variables, a trigger, a category | **JSON only, one file per plan** | `plugins/bots/plans/` |
 | **`sdk.plan`** | The machinery that runs plans: runs, triggers, logging bots in and out, asking a waiting player | JavaScript, in the SDK | `plugins/player-sdk/plan/` |
 | **`sdk.*` / `actions.*` / `sdk.server.*`** | What a script may call: what a client sees and clicks, whole actions built from that, facts a client cannot know | JavaScript, in the SDK | `plugins/player-sdk/` |
 
@@ -38,7 +38,7 @@ Four things, each with one home. Almost every mistake is code in the wrong one.
 4. *Does a script need something no existing call gives?* First try composing existing calls. Only then extend the SDK (rules below).
 
 **A plan is JSON only.** No `.js` file sits next to a plan; if you think it needs one, you are putting a
-script's or the SDK's job in the plan. A plan file (`plans/data/<id>.json`, solo plans in `solo/`, a script's
+script's or the SDK's job in the plan. A plan file (`plans/<id>.json`, solo plans in `solo/`, a script's
 starting account in `default/`):
 
 ```json
@@ -78,7 +78,7 @@ plan is one self-describing file.
 
 1. `list_scripts` and `rg` the skilling data (`bot-scripts/skilling/data/skilling-routines.json`, the `gather`, `make` and `skilling` scripts). Most skills are **a new routine or parameters of an existing script, not a new script.** Add data to the existing one first.
 2. Only if nothing fits, write a new script (the checklist below), SDK calls only.
-3. Add its plan `plans/data/solo/<script>_solo.json` with a `category` (skilling) and `requires`. A starting account (levels, items) is `plans/data/default/default-<script>.json`.
+3. Add its plan `plans/solo/<script>_solo.json` with a `category` (skilling) and `requires`. A starting account (levels, items) is `plans/default/default-<script>.json`.
 4. Try it over the agent MCP (`execute_code`, then `run_script`, then `bot_plan deploy`; several bots when the real use has several), then restart once so it is registered.
 5. Never touch a content plugin, `Sdk.*`, or `plugins/player-sdk/plan/` for this.
 
@@ -99,11 +99,11 @@ Never add a call "for this one script", and never copy a call with a different n
 2. **Make it a script**: one `<Name>Script.plugin.js` in `plugins/bots/bot-scripts/` (a helper
    folder under it for big ones; never deeper than `plugins/<a>/<b>/`, the loader will not find it).
    It uses `sdk.*` / `actions.*` / `sdk.server.*` only and acts only as its own player.
-3. **Its solo plan**: add `<script_id>_solo` as `plugins/bots/plans/data/solo/<script_id>_solo.json` (one plan per file, with `requires`; one row, count 1, a
+3. **Its solo plan**: add `<script_id>_solo` as `plugins/bots/plans/solo/<script_id>_solo.json` (one plan per file, with `requires`; one row, count 1, a
    `category`: skilling, combat, quests, minigames, world or tools). That is how it runs on a new bot, on you or on
    one player; a script declares no category itself.
    **Starting account** (skills, items, place)? A `default-<script_id>` plan in
-   a plan file in `plugins/bots/plans/data/`, never a field in the script.
+   a plan file in `plugins/bots/plans/`, never a field in the script.
 4. **When or how many bots come** (a minigame filling up, a population)? A plan or trigger in
    `plugins/bots/plans/`, never in the script and never in a content plugin.
 5. **Missing SDK call?** Pick the part by the [table](#when-to-extend-the-sdk-and-which-part);
@@ -168,12 +168,12 @@ scripts/agents/mcp run_script '{"player":"t1","script":"use_object","params":{"t
 scripts/agents/mcp run_script '{"script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
 ```
 
-Add its plan as `plans/data/solo/use_object_solo.json` (with `"requires": { "scripts": ["use_object"] }`): `{ "id": "use_object_solo", "name": "Use object solo", "category": "tools", "rows": [{ "script": "use_object", "count": 1, "params": {} }] }` (a test checks the shape; without it the script still gets a solo plan, in no category). Or open `::bots`, find `Use object solo` in Bot plans (search, or its category), set the parameters, choose *Run on* (a new bot, you, or a player) and Run. Copy a small
+Add its plan as `plans/solo/use_object_solo.json` (with `"requires": { "scripts": ["use_object"] }`): `{ "id": "use_object_solo", "name": "Use object solo", "category": "tools", "rows": [{ "script": "use_object", "count": 1, "params": {} }] }` (a test checks the shape; without it the script still gets a solo plan, in no category). Or open `::bots`, find `Use object solo` in Bot plans (search, or its category), set the parameters, choose *Run on* (a new bot, you, or a player) and Run. Copy a small
 existing script (`GatherScript`, `WalkToScript`, `BankItemsScript`) rather than starting empty.
 
 Other fields: `members: true` for members-only content, and `progress` (see the reference). **There is no `setup` field** (`defineBotScript` throws): the
 account a new bot starts with (skills, items, bank, quests, place, PvP kit) is a plan, a
-`default-<your_script_id>` plan file in `plugins/bots/plans/data/default/`, applied automatically to
+`default-<your_script_id>` plan file in `plugins/bots/plans/default/`, applied automatically to
 every new bot that runs the script, with `when: [{ params: {...}, setup }]` for variants
 ([bot-deployment](bot-deployment.md)). A script with no default plan starts bots
 with nothing; an existing player is never set up unless the row says `setup: "default"`. If you
@@ -238,7 +238,7 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
 | Walk, click, bank, fight, skill, trade | `actions.*` (check its result) or `sdk.send*` | write to `player` objects, call core handlers |
 | Read the world, inventory, skills, nearby NPCs | `sdk.*` reads | `require` core classes, read `api.core` |
 | Server facts a player cannot see | `sdk.server.*` (reads on anyone, actions on your own player only) | reach into server state yourself, act on another player |
-| Items, levels, a start location a player could not make | the script's **default plan** (`default-<script>` in `plans/data/default/`: its setup, resolved against the params) | a `setup` field on the script, or spawning/teleporting/giving inside it |
+| Items, levels, a start location a player could not make | the script's **default plan** (`default-<script>` in `plans/default/`: its setup, resolved against the params) | a `setup` field on the script, or spawning/teleporting/giving inside it |
 | A capability that is missing | **extend the SDK** (next section) | work around it with core access in the script |
 | Start bots | `::bots`, `::bot`, a plan, or the MCP | a new command, hook or spawn of your own |
 
@@ -447,7 +447,7 @@ ones too, on its Running tab, with Stop and Stop all.
   each mode) and `bounty-hunter`; the `.env` runs all five (each waiting for its trigger) unless it says otherwise. Each also runs now (`trigger: now`) with its counts, from the same window.
 - **A new trigger**: write it in the plan's JSON (`"uses": "fill-areas"` and `args`). Only when `fill-areas` cannot say it, and
   one more argument would not serve other plans, a new built-in trigger in `player-sdk/plan/`.
-  The shipped plans are the files in `plans/data/`; runtime edits are saved in `data/saves/bot-plans.json`. Never in a script,
+  The shipped plans are the files in `plans/`; runtime edits are saved in `data/saves/bot-plans.json`. Never in a script,
   never in a content plugin.
 
 ## Before you push

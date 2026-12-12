@@ -365,7 +365,7 @@ function refusedDig(player, itemId, dig) {
 
 /** Tools used on the soil and the specimen trays; the wrong ones get a workman's word. */
 function handleItemOnObject(event) {
-  const { player, itemId, objectId, location } = event;
+  const { player, itemId, objectId } = event;
   const I = items();
   if (objectId === SPECIMEN_TRAY_ID && itemId === I.TROWEL) {
     event.handled = true;
@@ -378,7 +378,9 @@ function handleItemOnObject(event) {
     return;
   }
   if (itemId !== I.TROWEL && itemId !== I.ROCK_PICK) return;
-  const dig = digAt(location);
+  // Wiki: the plot is the one the player stands in, not the soil's.
+  const at = player.getLocation();
+  const dig = digAt({ x: at.getX(), y: at.getY() });
   if (!dig) return;
   event.handled = true;
   if (!busy.has(player) && !refusedDig(player, itemId, dig)) digSoil(player, dig);

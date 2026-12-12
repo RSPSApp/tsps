@@ -212,7 +212,11 @@ test("the four Stronghold emotes need all four distinct slots", (t) => {
 
 test("Thessalia's shop and Benny's newspaper credit their easy tasks", (t) => {
   const thessalia = fixture(t).player;
-  dispatch("npc-dialogue:action", { player: thessalia, action: "open_shop", target: "Thessalia's Fine Clothes." });
+  const shop = require("../data/definitions/shops.json").find(({ name }) => name === "Thessalia's Fine Clothes.");
+  dispatch("shop:opened", { player: thessalia, shopId: 1 });
+  assert.equal(completed(thessalia, TASK.browseThessalia), false, "another shop does not count");
+  // Trade and the dialogue's open_shop step both open it through ShopManager, which emits this.
+  dispatch("shop:opened", { player: thessalia, shopId: shop.id });
   assert.equal(completed(thessalia, TASK.browseThessalia), true);
 
   const poor = fixture(t).player;

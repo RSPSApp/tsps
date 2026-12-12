@@ -58,6 +58,7 @@ function start(pluginApi) {
   core = pluginApi.core;
   ids = {
     animation: lookup("seq", DATA.animation, (n) => core.CacheDefinitions.getSeqId(n)),
+    swampPaste: obj("swamppaste"),
     hammers: DATA.tools.hammer.map(tool),
     recipes: {
       hull: DATA.recipes.hull.map(resolveRecipe),
@@ -156,8 +157,18 @@ function outfitMultiplier(player) {
   return request.multiplier;
 }
 
-function craft(player, recipe) {
-  useMaterials(player, recipe);
+function craft(player, category, recipe) {
+  let paid = recipe;
+  if (category === "kits" && recipe.materials.some(([id, amount]) => id === ids.swampPaste && amount > 1)) {
+    const request = { player, itemId: recipe.itemId, saved: false };
+    api.emitCustomEvent("sailing:workbench-paste", request);
+    if (request.saved === true) {
+      const reduced = { ...recipe, materials: recipe.materials.map(([id, amount]) =>
+        [id, id === ids.swampPaste ? amount - 1 : amount]) };
+      if (player.getInventory().getFreeSlots() + slotsFreed(player, reduced) >= recipe.amount) paid = reduced;
+    }
+  }
+  useMaterials(player, paid);
   giveProducts(player, recipe);
   player.getSkillManager().addExperiences(core.Skill.CONSTRUCTION, recipe.xp * outfitMultiplier(player));
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, format(DATA.messages.crafted, recipe));
@@ -221,7 +232,7 @@ function startCrafting(player, category, recipe, amount, anchor) {
           this.stop();
           return;
         }
-        craft(player, recipe);
+        craft(player, category, recipe);
         if (--this.remaining <= 0) this.stop();
       }
     }

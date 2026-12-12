@@ -229,9 +229,13 @@ function onExperience({ player, action }) {
  */
 function onInterfaceClosed({ player, interfaceId }) {
   const { experience, appearance } = T.data.interfaces;
-  if ((interfaceId !== experience && interfaceId !== appearance) || T.progress(player) !== STEP.PAST_EXPERIENCE) return;
+  if (interfaceId === experience || interfaceId === appearance) resumeExperience({ player });
+}
+
+function resumeExperience({ player }) {
+  if (T.progress(player) !== STEP.PAST_EXPERIENCE) return;
   T.later(1, () => {
-    if (T.progress(player) !== STEP.PAST_EXPERIENCE || player.getInterfaceId?.() === appearance) return;
+    if (T.progress(player) !== STEP.PAST_EXPERIENCE || player.getInterfaceId?.() === T.data.interfaces.appearance) return;
     Interface.render(player, STEP.PAST_EXPERIENCE);
   });
 }
@@ -380,6 +384,7 @@ module.exports = function attach(api) {
   const { experience, experienceOptions } = T.data.interfaces;
   api.onInterfaceActionButton((experience << 16) | experienceOptions, onExperience);
   api.onCustomEvent("interface:closed", onInterfaceClosed);
+  api.onCustomEvent("account:creation-complete", resumeExperience);
   api.registerCommand("tutnext", ({ player }) => stepBy(player, 1), core.PlayerRights.ADMINISTRATOR, "Advance to the next tutorial step");
   api.registerCommand("tutlast", ({ player }) => stepBy(player, -1), core.PlayerRights.ADMINISTRATOR, "Return to the previous tutorial step");
   api.onNpcInteraction("Gielinor Guide", { "Talk-to": talkToGielinorGuide });

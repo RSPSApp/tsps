@@ -615,6 +615,28 @@ test("a repair kit's Apply repairs the boat as captured; its hitpoints by tier",
   }
 });
 
+test("a manual repair modifier respects the boat health cap", () => {
+  const player = captain();
+  const { owned } = aboardWithCannon(player, { type: "skiff", cannon: "adamant cannon" });
+  const { Item } = api.core;
+  const kit = api.core.ItemIdentifiers.REPAIR_KIT;
+  api.onCustomEvent("sailing:manual-repair", (event) => {
+    if (event.player === player) event.hitpoints += 1;
+  });
+  try {
+    owned.damage = 10;
+    player.inventory.add(new Item(kit, 2));
+    applyKit(player, kit);
+    assert.equal(owned.damage, 4);
+    tick(3);
+    applyKit(player, kit);
+    assert.equal(owned.damage, 0);
+    assert.equal(player.inventory.getAmount(kit), 0);
+  } finally {
+    leave(player);
+  }
+});
+
 test("a repair kit used ashore is refused with live's line and kept", () => {
   const player = captain();
   const { Item } = require("../dist/game/model/Item");

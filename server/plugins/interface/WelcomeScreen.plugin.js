@@ -61,6 +61,9 @@ function login({ player, isNewAccount }) {
 
 function showWelcomeScreen(player) {
   if (!pending.delete(player) || inWilderness(player)) return;
+  const creation = { player, pending: false };
+  api.emitCustomEvent("account:creation-pending", creation);
+  if (creation.pending) return;
   visible.add(player);
   const sender = player.getPacketSender();
   sender.sendRootInterface(WELCOME_SCREEN_GROUP_ID);

@@ -21,6 +21,7 @@ const Sessions = require("./Sessions.Smithing");
 const Godswords = require("./Godswords.Smithing");
 const DragonShields = require("./DragonShields.Smithing");
 const Common = require("./Common.Smithing");
+const { actionExperience } = require("../SkillActions");
 const { hasHammer, messageBox, spam, varbit, varp, hammering, smithsUniformChance } = Common;
 
 const MAIN_MODAL = "toplevel_osrs_stretch:mainmodal";
@@ -135,7 +136,8 @@ function smithOnce(player, product, provenance) {
   inventory.deleteNumber(product.barId, product.bars);
   inventory.addItem(new Core.Item(product.itemId, product.amount));
   player.performAnimation(hammering(ITEM_ANIMATION_DELAY));
-  player.getSkillManager().addExperiences(Core.Skill.SMITHING, product.xp);
+  const xp = actionExperience(Core.api, player, "SMITHING", product.itemId, product.xp);
+  player.getSkillManager().addExperiences(Core.Skill.SMITHING, xp);
   spam(player, `You hammer the ${product.metal} and make ${product.phrase}.`);
   const action = {
     inputItemIds: [product.barId],

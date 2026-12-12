@@ -14,7 +14,7 @@ const Commands = require("./Commands.Farming");
 const Redwood = require("./Redwood.Farming");
 const Tools = require("./Tools.Farming");
 const Gardeners = require("./Gardeners.Farming");
-const { pauseForLevelUp, actionInterval } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, actionExperience } = require("../SkillActions");
 
 const FARM_ATTRIBUTE = "farming:state";
 const GROWTH_MULTIPLIER_CONFIG = "Farming:growthMultiplier";
@@ -170,7 +170,8 @@ function award(player, xp, patch) {
     // https://oldschool.runescape.wiki/w/South_Falador_Farm: Medium Diary, all four patches.
     const diary = { player, diary: "falador", tier: "medium", complete: false };
     if (patch && FALADOR_FARM_PATCHES.has(Data.patchKey(patch))) core.PluginManager.emitCustomEvent("diary:is-complete", diary);
-    player.getSkillManager().addExperiences(core.Skill.FARMING, xp * (diary.complete === true ? 1.1 : 1) * (1 + bonus));
+    const adjusted = patch?.type === "HERB" ? actionExperience(core.PluginManager, player, "FARMING", null, xp) : xp;
+    player.getSkillManager().addExperiences(core.Skill.FARMING, adjusted * (diary.complete === true ? 1.1 : 1) * (1 + bonus));
 }
 function give(player, id, count = 1) {
     const inventory = player.getInventory();
@@ -702,9 +703,7 @@ function fertilize(player, patch, tier, consume = true, xp = [0, 18, 26, 36][tie
     if (!canCompost(player, patch)) return false;
     if (consume) {
         const id = Data.itemId(["", "Compost", "Supercompost", "Ultracompost"][tier]);
-        if (!player.getInventory().contains(id)) return false;
-        player.getInventory().deleteNumber(id, 1);
-        player.getInventory().addItem(new core.Item(Data.itemId("Bucket")));
+        if (!useTreatmentItem(player, patch, id, "Bucket", "compost")) return false;
     }
     treat(player, patch, tier, xp);
     // Only a bucket is poured. The spell has already played its own cast animation, and playing
@@ -712,10 +711,15 @@ function fertilize(player, patch, tier, consume = true, xp = [0, 18, 26, 36][tie
     if (consume) animate(player, ANIM.COMPOST);
     return true;
 }
-function swapForBucket(player, id) {
-    if (!player.getInventory().contains(id)) return false;
-    player.getInventory().deleteNumber(id, 1);
-    player.getInventory().addItem(new core.Item(Data.itemId("Bucket")));
+function useTreatmentItem(player, patch, itemId, empty, kind) {
+    const inventory = player.getInventory();
+    if (!inventory.contains(itemId)) return false;
+    const treatment = { player, patch, itemId, kind, tree: TREE_TYPES.has(patch.type), saved: false };
+    core.PluginManager.emitCustomEvent("farming:treatment-item", treatment);
+    if (treatment.saved !== true) {
+        inventory.deleteNumber(itemId, 1);
+        inventory.addItem(new core.Item(Data.itemId(empty)));
+    }
     return true;
 }
 /**
@@ -774,9 +778,10 @@ function cure(player, patch, useItem = true, usedId) {
             player.sendMessage("This plant needs plant cure, not pruning."); return false;
         }
         if (!pruning) {
-            if (!player.getInventory().contains(Data.itemId("Plant cure"))) { player.sendMessage("You need plant cure to cure this plant."); return false; }
-            player.getInventory().deleteNumber(Data.itemId("Plant cure"), 1);
-            player.getInventory().addItem(new core.Item(Data.itemId("Vial")));
+            if (!useTreatmentItem(player, patch, Data.itemId("Plant cure"), "Vial", "plant-cure")) {
+                player.sendMessage("You need plant cure to cure this plant.");
+                return false;
+            }
         }
         animate(player, pruning ? ANIM.PRUNE : ANIM.CURE);
         if (pruning && Math.random() < Data.FORMULAS.pruneFailureChance) { player.sendMessage("There are still some diseased leaves left."); return false; }
@@ -872,7 +877,11 @@ function harvest(player, patch) {
     award(player, Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience, patch);
     // Wiki: a worn Farming cape (or max cape) saves herb lives more often.
     const chance = saveLifeChance(player, patch, crop, level, attas);
-    if (!variableYield(crop) || Math.random() >= chance) state.lives--;
+    if (!variableYield(crop) || Math.random() >= chance) {
+        const life = { player, patch, saved: false };
+        if (crop.type === "HERB") core.PluginManager.emitCustomEvent("farming:herb-harvest-life", life);
+        if (life.saved !== true) state.lives--;
+    }
     if (["FLOWER", "BELLADONNA", "CRYSTAL_TREE"].includes(crop.type)) state.lives = 0;
     if (state.lives === 0) {
         if (PICKS[crop.type]?.begin) player.sendMessage(`The ${patchNoun(patch)} is now empty.`);
@@ -1163,7 +1172,7 @@ function itemOnObject(event) {
         farmFor(player).boundStatus = state.crop ? state.status : "empty";
         player.sendMessage("You bind the amulet to this patch.");
     }
-    else if (compostTier) pourCompost(player, patch, compostTier, () => swapForBucket(player, id));
+    else if (compostTier) pourCompost(player, patch, compostTier, () => useTreatmentItem(player, patch, id, "Bucket", "compost"));
     else if (id === Data.itemId("Saltpetre") && patch.type === "GRAPES" && !state.crop && !state.compost && requireTool(player, "Gardening trowel")) {
         player.getInventory().deleteNumber(id, 1); state.compost = 1;
     } else if (id === Data.itemId("Scarecrow") && patch.type === "FLOWER" && !state.crop && !state.weeds && !state.scarecrow) {

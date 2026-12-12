@@ -23,6 +23,7 @@ const DISMANTLE_SOUND = 2632;
 const NET_DISMANTLE_SOUND_DELAY = 25;
 // Trap area sounds (setting up, trapping, full, dismantling a caught box) reach 5 tiles.
 const TRAP_SOUND_RADIUS = 5;
+const TRAP_LIFETIME_TICKS = 100;
 // Ticks between an idle trap's looks for prey, unless its trap data sets lureTicks.
 const LURE_TICKS = 5;
 // Pitfalls are the map's 2x2 multiloc, driven by its own varbit (hunt_pitfall_state<n>): 0 Pit, 1 Spiked pit,
@@ -151,13 +152,13 @@ function setPitState(trap, state, creature = null, value = PIT_VALUES[state]) {
   }
 }
 
-function setState(trap, state, creature = null, animatedId = null) {
+function setState(trap, state, creature = null, animatedId = null, ticks = TRAP_LIFETIME_TICKS) {
   if (varbitPit(trap)) { setPitState(trap, state, creature); return; }
   for (const object of trap.objects) removeObject(object);
   trap.objects.length = 0;
   trap.state = state;
   trap.creature = creature;
-  trap.expires = H.tick + 100;
+  trap.expires = H.tick + ticks;
   const def = H.data.traps[trap.kind];
   const id = animatedId ?? (state === "caught" ? creature.caught : state === "failed" ? def.fail : def.idle);
   const base = trap.base;
@@ -245,12 +246,15 @@ function lay(player, kind, location, base = null, ground = null, layTicks = null
       if (placed.getItem().getAmount() > 1) drop(player, [[placed.getItem().getId(), placed.getItem().getAmount() - 1]], location);
     } else if (!exchange(player, materials(def, player), [])) return;
     const trap = { player, kind, location: location.clone(), area: player.getPrivateArea(), base, objects: [],
-      state: "idle", expires: H.tick + 100, next: H.tick + (def.lureTicks ?? LURE_TICKS), npc: null, bait: null, smoked: false, rewards: null };
+      state: "idle", expires: H.tick + TRAP_LIFETIME_TICKS, next: H.tick + (def.lureTicks ?? LURE_TICKS), npc: null, bait: null, smoked: false, rewards: null };
     if (!["rabbit","pit"].includes(kind) && !def.noSmoke && player.getInventory().contains(H.core.ItemIdentifiers.ANTI_ODOUR_SALT)
       && exchange(player, [[H.core.ItemIdentifiers.ANTI_ODOUR_SALT, 1]], [])) trap.smoked = true;
     H.traps.add(trap);
     if (base && !varbitPit(trap)) H.core.ObjectManager.deregister(base, true);
-    setState(trap, "idle");
+    const duration = { player, kind, ticks: TRAP_LIFETIME_TICKS };
+    H.api.emitCustomEvent("hunter:trap-duration", duration);
+    const ticks = Number.isSafeInteger(duration.ticks) && duration.ticks > 0 ? duration.ticks : TRAP_LIFETIME_TICKS;
+    setState(trap, "idle", null, null, ticks);
     if (def.item) player.performAnimation(new H.core.Animation(def.animation));
     if (kind === "pit") player.getPacketSender().sendSound(def.laySound, 1, 0);
     if (!base) {
@@ -322,7 +326,10 @@ function collect(event, reset = false, check = true) {
   const def = H.data.traps[trap.kind];
   if (!begin(player, def.dismantleTicks ?? 2, def.dismantle ?? ANIM.TAKE, () => {
     if (!H.traps.has(trap) || !owned(player, object) || !catchExchange(player, [], items)) return;
-    if (trap.state === "caught") xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc);
+    if (trap.state === "caught") {
+      xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc);
+      recoverBait(player, trap);
+    }
     const { kind, location, base } = trap;
     const caught = trap.state === "caught";
     remove(trap);
@@ -352,6 +359,16 @@ function dismantleLines(trap) {
 function check(event) { return collect(event, false, true); }
 function dismantle(event) { return collect(event, false, false); }
 function reset(event) { return collect(event, true, false); }
+
+function recoverBait(player, trap) {
+  const itemId = trap.usedBaitId;
+  if (itemId == null) return;
+  const bait = { player, kind: trap.kind, itemId, recover: false };
+  H.api.emitCustomEvent("hunter:recover-bait", bait);
+  if (bait.recover && exchange(player, [], [[itemId, 1]])) {
+    player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, "You recover one piece of bait.");
+  }
+}
 
 /**
  * Investigate: one line for the bait, then one for the scent (rsprox captures: box trap rev 227/237
@@ -508,6 +525,7 @@ function attempt(trap) {
   } else setState(trap, success ? "caught" : "failed", success ? creature : null);
   if (success) {
     hide(npc);
+    trap.usedBaitId = trap.bait?.id;
     trap.bait = null;
   }
 }

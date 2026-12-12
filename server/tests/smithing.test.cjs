@@ -337,6 +337,39 @@ function furnaceWith(entries) {
   for (const [id, amount] of entries) player.items.set(id, amount);
   return player;
 }
+
+test("a smelt modifier can rescue a failed iron roll and award XP for one bar", (t) => {
+  t.mock.method(Math, "random", () => 0.9);
+  const player = furnaceWith([[I.IRON_ORE, 1]]);
+  events.set("smithing:smelt-failure", [(event) => { if (event.player === player) event.success = true; }]);
+  events.set("skills:action-experience", [(event) => { if (event.player === player) event.multiplier *= 1.12; }]);
+  t.after(() => { events.delete("smithing:smelt-failure"); events.delete("skills:action-experience"); });
+  objects.get("Furnace").Smelt({ player });
+  lastMenu(player).execute(I.IRON_BAR, 1);
+  ticks(6);
+  assert.equal(player.items.get(I.IRON_ORE), 0);
+  assert.equal(player.items.get(I.IRON_BAR), 1);
+  assert.ok(Math.abs(player.xp - 14) < 1e-8);
+});
+
+test("a coal modifier saves one only on a fully supplied smelt without a catalyst", (t) => {
+  events.set("smithing:coal-consumption", [(event) => { event.saved = true; }]);
+  t.after(() => events.delete("smithing:coal-consumption"));
+  for (const { coal, catalysts, remaining, bars } of [
+    { coal: 2, catalysts: 0, remaining: 1, bars: 1 },
+    { coal: 1, catalysts: 0, remaining: 1, bars: 0 },
+    { coal: 2, catalysts: 1, remaining: 1, bars: 1 },
+  ]) {
+    const player = furnaceWith([[I.IRON_ORE, 1], [I.COAL, coal], [I.SMITHING_CATALYST, catalysts]]);
+    objects.get("Furnace").Smelt({ player });
+    lastMenu(player).execute(I.STEEL_BAR, 1);
+    ticks(6);
+    assert.equal(player.items.get(I.COAL), remaining);
+    assert.equal(player.items.get(I.STEEL_BAR) ?? 0, bars);
+    assert.equal(player.items.get(I.SMITHING_CATALYST) ?? 0, 0);
+    assert.equal(player.items.get(I.IRON_ORE), 1 - bars);
+  }
+});
 const furnace = { getDefinition: () => ({ getName: () => "Furnace" }) };
 
 test("Smelt lists every bar, and smelts on the captured timing", () => {

@@ -911,6 +911,45 @@ test("a worn amulet of chemistry sometimes gives a potion one dose more and spen
   });
 });
 
+test("an output modifier can add a dose after chemistry without adding or charging twice", (t) => {
+  const output = "herblore:adjust-output";
+  const experience = "skills:action-experience";
+  api.onCustomEvent(output, (mix) => {
+    if (mix.productId === obj("3doseantipoison")) mix.productId = obj("4doseantipoison");
+  });
+  api.onCustomEvent(experience, (award) => { award.multiplier *= 1.1; });
+  t.after(() => { hooks.customEvents.delete(output); hooks.customEvents.delete(experience); });
+  const random = t.mock.method(Math, "random", () => 0.055);
+  const mix = () => {
+    const who = player([["marrentillvial"], ["unicorn_horn_dust"]], 99, {
+      amulet: "amulet_of_chemistry",
+    });
+    use(who, "unicorn_horn_dust", "marrentillvial");
+    assert.equal(who.inv.count("4doseantipoison"), 1);
+    assert.equal(who.inv.count("3doseantipoison"), 0);
+    assert.equal(who.inv.count("unicorn_horn_dust"), 0);
+    assert.equal(who.sent.xp, 37.5 * 1.10);
+    return who;
+  };
+  assert.equal(mix().getAttribute(CHARGES), undefined);
+  random.mock.mockImplementation(() => 0);
+  assert.equal(mix().getAttribute(CHARGES), 4);
+});
+
+test("an ingredient modifier can retain a secondary when finishing a potion", (t) => {
+  const consumption = "herblore:adjust-consumption";
+  const experience = "skills:action-experience";
+  api.onCustomEvent(consumption, ({ consume }) => { consume[1].count = 0; });
+  api.onCustomEvent(experience, (award) => { award.multiplier *= 1.12; });
+  t.after(() => { hooks.customEvents.delete(consumption); hooks.customEvents.delete(experience); });
+  const who = player([["ranarrvial"], ["snape_grass"]], 38);
+  use(who, "snape_grass", "ranarrvial");
+  assert.equal(who.inv.count("ranarrvial"), 0);
+  assert.equal(who.inv.count("snape_grass"), 1);
+  assert.equal(who.inv.count("3doseprayerrestore"), 1);
+  assert.ok(Math.abs(who.sent.xp - 98) < 1e-8);
+});
+
 test("the amulet leaves unfinished potions and 4-dose potions alone, and extends variable-dose upgrades", () => {
   const extra = AmuletOfChemistry._test.withExtraDose;
   assert.equal(extra(obj("ranarrvial")), null);

@@ -102,6 +102,9 @@ function useThread(player, needleId) {
   const I = Shared.getCore().ItemIds;
   const inventory = player.getInventory();
   if (needleId === I.COSTUME_NEEDLE) return;
+  const stitch = { player, wear: true };
+  Shared.getApi().emitCustomEvent("crafting:thread-wear", stitch);
+  if (!stitch.wear) return;
   const uses = (player.getAttribute(THREAD_USES_ATTRIBUTE) ?? 0) + 1;
   if (uses < CRAFTS_PER_THREAD) {
     player.setAttribute(THREAD_USES_ATTRIBUTE, uses);

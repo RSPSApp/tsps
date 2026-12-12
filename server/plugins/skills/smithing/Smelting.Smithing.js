@@ -19,6 +19,7 @@ const Core = require("./Core.Smithing");
 const Data = require("./Data.Smithing");
 const Sessions = require("./Sessions.Smithing");
 const Common = require("./Common.Smithing");
+const { actionExperience } = require("../SkillActions");
 const { animation, spam } = Common;
 
 // Wiki: goldsmith gauntlets (or the Smithing or max cape) raise gold bar XP from 22.5 to 56.2.
@@ -88,9 +89,10 @@ function resolveCatalyst(player, recipe) {
 }
 
 /** Wiki (Coal bag): the inventory's coal goes first, then the bag's ("storage:take"). */
-function consumeIngredients(player, recipe) {
+function consumeIngredients(player, recipe, saveCoal = false) {
   const inventory = player.getInventory();
-  for (const [itemId, amount] of recipe.ingredients) {
+  for (const [itemId, required] of recipe.ingredients) {
+    const amount = saveCoal && itemId === Core.ItemIdentifiers.COAL ? required - 1 : required;
     const held = Math.min(amount, inventory.getAmount(itemId));
     if (held > 0) inventory.deleteNumber(itemId, held);
     if (amount > held) Core.api.emitCustomEvent("storage:take", { player, itemId, amount: amount - held, taken: 0 });
@@ -146,13 +148,20 @@ function finishSmelt(player, chosen, furnaceId) {
     player.sendMessage(recipe.missingMessage);
     return false;
   }
-  consumeIngredients(player, recipe);
+  // The full recipe must fit the player's supplies before a saving can apply.
+  const saving = { player, recipe, saved: false };
+  if (!recipe.catalysed && !recipe.quest && !recipe.furnace &&
+      recipe.ingredients.some(([id, amount]) => id === Core.ItemIdentifiers.COAL && amount >= 2)) {
+    Core.api.emitCustomEvent("smithing:coal-consumption", saving);
+  }
+  consumeIngredients(player, recipe, saving.saved === true);
   player.performAnimation(animation("human_furnace"));
   const inventory = player.getInventory();
   for (const [itemId, amount] of recipe.byproducts ?? []) inventory.addItem(new Core.Item(itemId, amount));
   // A second bar (Varrock armour) sets `secondRecipe`, the recipe its ingredients were taken by.
   const outcome = { player, recipe, base: chosen, furnaceId, success: Math.random() < (recipe.successChance ?? 1), bars: 1 };
   Core.api.emitCustomEvent("smithing:smelt-outcome", outcome);
+  if (!outcome.success) Core.api.emitCustomEvent("smithing:smelt-failure", outcome);
   if (!outcome.success) {
     spam(player, recipe.failMessage);
     return true;
@@ -160,11 +169,14 @@ function finishSmelt(player, chosen, furnaceId) {
   const skill = recipe.skill ?? Core.Skill.SMITHING;
   inventory.addItem(new Core.Item(recipe.barId, outcome.bars));
   const extraXp = (outcome.bars - 1) * smeltingXp(player, outcome.secondRecipe ?? recipe);
-  player.getSkillManager().addExperiences(skill, smeltingXp(player, recipe) + extraXp);
+  const baseXp = smeltingXp(player, recipe) + extraXp;
+  const xp = skill === Core.Skill.SMITHING && !recipe.quest
+    ? actionExperience(Core.api, player, "SMITHING", recipe.barId, baseXp) : baseXp;
+  player.getSkillManager().addExperiences(skill, xp);
   // An empty one is sent too: live's 'perfect' gold bar comes with an empty spam line.
   if (typeof recipe.retrieveMessage === "string") spam(player, recipe.retrieveMessage);
   Core.api.emitCustomEvent("smelting:success", { player, skill, itemId: recipe.barId, furnaceId });
-  Common.produced(player, skill, recipe.barId, outcome.bars, smeltingXp(player, recipe) + extraXp, "smelt");
+  Common.produced(player, skill, recipe.barId, outcome.bars, baseXp, "smelt");
   return true;
 }
 

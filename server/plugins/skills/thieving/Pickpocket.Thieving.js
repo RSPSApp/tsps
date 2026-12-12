@@ -19,6 +19,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { actionExperience } = require("../SkillActions");
 
 const THIEVING_ANIMATION = 881;
 const PICKPOCKET_COOLDOWN_MS = 1200;
@@ -292,7 +293,7 @@ function storedGems(player, id, amount) {
  * What the inventory has no room for (a doubled pouch's coins, a doubled item) falls to the floor.
  * Returns the loot as given (amounts doubled), for its lines.
  */
-function giveLoot(player, target, loot, random = Math.random, multiplier = 1) {
+function giveLoot(player, target, loot, random = Math.random, multiplier = 1, extraPouchCoins = false) {
   // `single` loot is never doubled.
   const times = target.single ? 1 : (random() < rogueDoubleChance(player) ? 2 : 1) * Math.max(1, multiplier | 0);
   const inventory = player.getInventory();
@@ -307,6 +308,14 @@ function giveLoot(player, target, loot, random = Math.random, multiplier = 1) {
       let coins = 0;
       for (let extra = 1; extra < times; extra++) coins += roll(target.coinPouch.coins, random);
       if (coins > 0) inventory.forceAdd(player, new core.Item(core.ItemIdentifiers.COINS, coins));
+      if (extraPouchCoins) {
+        extraPouchCoins = false;
+        const bonus = new core.Item(core.ItemIdentifiers.COINS, roll(target.coinPouch.coins, random));
+        if (inventory.getAddableAmount(bonus) >= bonus.getAmount()) {
+          inventory.addItem(bonus);
+          coins += bonus.getAmount();
+        }
+      }
       const tracked = [[target.coinPouch.id, 1]];
       if (coins > 0) tracked.push([core.ItemIdentifiers.COINS, coins]);
       given.push({ ...item, amount: 1, tracked });
@@ -394,11 +403,13 @@ function succeed(player, npc, target, name, npcId) {
   player.performAnimation(new core.Animation(target.pickpocketAnimation ?? THIEVING_ANIMATION));
   // Content may change the loot before it is handed over ("thieving:loot", a league relic's doubled or noted loot),
   // or multiply it as the rogue outfit does (`multiplier`, a league fragment's double loot).
-  const loot = { player, npc, target: target.name, loot: rollLoot(player, target), multiplier: 1 };
+  const coinOnly = onlyPouchLoot(target);
+  const loot = { player, npc, target: target.name, loot: rollLoot(player, target), multiplier: 1,
+    coinOnly, extraPouchCoins: false };
   pluginApi.emitCustomEvent("thieving:loot", loot);
   // RuneLite snapshots the inventory when it sees the success message.
   say(player, target, target.successLine ?? `You pick ${name}'s pocket.`);
-  const given = giveLoot(player, target, loot.loot, Math.random, loot.multiplier);
+  const given = giveLoot(player, target, loot.loot, Math.random, loot.multiplier, coinOnly && loot.extraPouchCoins === true);
   // `thieving:looted` { player, npc, target, loot }: the loot as handed over, after every "thieving:loot" listener
   // has changed it (a wealthy citizen's dry-streak key, a relic's doubling).
   pluginApi.emitCustomEvent("thieving:looted", { player, npc, target: target.name, loot: given.map((item) => ({ id: item.id, amount: item.amount })) });
@@ -409,7 +420,7 @@ function succeed(player, npc, target, name, npcId) {
   core.Sounds.sendSound(player, core.Sound.THIEVING_PICKPOCKET);
   // The client's loot tracker gets the loot as it landed, one entry per success.
   if (target.lootTracker !== false) pluginApi.emitCustomEvent("loot-tracker:add-npc", { player, npcId, items: given.flatMap((item) => item.tracked ?? [[item.id, item.amount]]) });
-  player.getSkillManager().addExperiences(core.Skill.THIEVING, target.xp);
+  player.getSkillManager().addExperiences(core.Skill.THIEVING, actionExperience(pluginApi, player, "THIEVING", null, target.xp));
   pluginApi.emitCustomEvent("thieving:success", { player, skill: core.Skill.THIEVING, petBase: target.petBase, method: "pickpocket", target: target.name, npcId });
 }
 
@@ -571,6 +582,12 @@ function caughtTask(player, npc, target, now = false) { return new (class extend
     }
     caughtAt.delete(player);
     if (dodgyNecklaceProtects(player)) {
+      this.stop();
+      return;
+    }
+    const outcome = { player, npc, prevented: false };
+    pluginApi.emitCustomEvent("thieving:stun-outcome", outcome);
+    if (outcome.prevented === true) {
       this.stop();
       return;
     }

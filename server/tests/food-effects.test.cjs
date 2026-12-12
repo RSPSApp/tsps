@@ -240,6 +240,9 @@ test("eating a shark: animation, the messages, the food-eaten varp, 3 ticks on b
   const eaten = customEvents.findLast(event => event.name === "food:eaten").request;
   assert.equal(eaten.hitpointsBefore, 50, "eating observers receive the HP before healing");
   assert.equal(eaten.heal, 20);
+  assert.equal(eaten.ordinary, true);
+  assert.equal(eaten.cooked, true);
+  assert.equal(eaten.blightedAllowed, false);
   assert.equal(eaten.restores, 20, "league observers retain the food restoration amount");
   assert.equal(player.slots[0], null);
   assert.deepEqual(player.messages, ["spam: You eat the shark.", "spam: It heals some health."]);
@@ -271,6 +274,7 @@ test("a karambwan follows food in the same tick; a fast pie's 1-tick delay ends 
   player.eat(0);
   player.eat(1);
   assert.equal(player.hp, 48);
+  assert.equal(customEvents.findLast(event => event.name === "food:eaten").request.ordinary, false);
   assert.deepEqual(player.attackDelays(), [3, 2]);
   assert.deepEqual(player.messages.filter((m) => m.startsWith("spam: You eat")), ["spam: You eat the shark.", "spam: You eat the Karambwan."]);
 

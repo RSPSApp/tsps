@@ -693,3 +693,41 @@ test("level-3 soil work and rewards belong only to the digging player", async (t
   assert.equal(count(first, I.BELT_BUCKLE), 1);
   assert.equal(count(second, I.BELT_BUCKLE), 1, "the other player's action is independent");
 });
+
+test("Look-at opens each level's certificate page, after the quest too (#7366)", (t) => {
+  const I = core.ItemIdentifiers;
+  const f = actor(t, 9);
+  const sender = f.player.getPacketSender();
+  const opened = [];
+  const named = [];
+  t.mock.method(sender, "sendString", (text, id) => { named.push([text, id >> 16, id & 0xffff]); return sender; });
+  t.mock.method(sender, "sendInterface", (id) => { opened.push(id); return sender; });
+  for (const [slot, itemId] of [I.LEVEL_1_CERTIFICATE, I.LEVEL_2_CERTIFICATE, I.LEVEL_3_CERTIFICATE].entries()) {
+    f.player.getInventory().adds(itemId, 1);
+    PM.emitItemAction({ player: f.player, item: f.player.getInventory().forSlot(slot), itemId, slot,
+      interfaceId: 149 << 16, clickType: 1, option: "Look-at", handled: false });
+  }
+  assert.deepEqual(opened, [440, 441, 444], "qip_digsite_cert_lv1..3");
+  assert.deepEqual(named, [440, 441, 444].map((page) => [f.player.getUsername(), page, 5]), "the holder's name line");
+});
+
+test("each Dig Site signpost names the certificate its plot needs (#7366)", (t) => {
+  const f = actor(t, 9);
+  for (const objectId of [2366, 2367, 2368, 2369, 2370]) {
+    const definition = core.ObjectDefinition.forId(objectId);
+    const object = { getId: () => objectId, getLocation: () => f.player.getLocation().clone(), getDefinition: () => definition };
+    PM.emitObjectInteraction({ player: f.player, object, objectId, definition, clickType: 1, option: "Read",
+      location: { x: 3364, y: 3341, z: 0 }, handled: false });
+  }
+  assert.deepEqual(f.messages, ["This site is for training purposes only.", "Level 1 digs only.",
+    "Level 2 digs only.", "Level 3 digs only.", "Private dig."]);
+});
+
+test("after the quest the curator still swaps a level 3 certificate for a cake or a fruit blast (#7366)", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = actor(t, 9);
+  f.player.getInventory().adds(I.LEVEL_3_CERTIFICATE, 1);
+  await useOnNpc(f, I.LEVEL_3_CERTIFICATE, core.NpcIdentifiers.CURATOR_HAIG_HALEN, ["Something to drink please."]);
+  assert.equal(count(f, I.LEVEL_3_CERTIFICATE), 0);
+  assert.equal(count(f, I.FRUIT_BLAST), 1);
+});

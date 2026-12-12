@@ -7,6 +7,7 @@ import { clientCycleFraction } from "./ecs/RenderGlide";
 import { getClientCycleFloat } from "../network/ServerConnection";
 import { SceneBuilder } from "../rs/scene/SceneBuilder";
 import { frameCapForRefresh } from "./performance/FramePlan";
+import { getResourceLedger, type ResourceReservation } from "./performance/ResourceLedger";
 import { getPerformancePolicy } from "./performance/PerformancePolicy";
 import { clamp } from "../common/utils/MathUtil";
 import { ProjectionType } from "./Camera";
@@ -86,6 +87,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     mapManager: MapManager<T>;
     uiHidden: boolean = false;
     widgetsOverlay?: WidgetsOverlay;
+    private readonly mapGeometryReservations = new WeakMap<MapSquare, ResourceReservation>();
     private readonly minimapSources = new Map<number, SdMapLoaderInput>();
     private readonly minimapRequests = new Map<number, { source: SdMapLoaderInput; retryAt: number }>();
     private hdUnfocusedAt?: number;
@@ -274,7 +276,18 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         super();
         // Keep the number of queued map loads low to cap memory spikes
         this.mapManager = new MapManager(osrsClient.workerPool.size, this.queueLoadMap.bind(this));
+        this.mapManager.mapAddedListeners.add((map) => {
+            const bytes = Math.max(0, Number(map.geometryGpuBytes) || 0);
+            const reservation = getResourceLedger().reserve(
+                `map:${map.mapX},${map.mapY}`,
+                "geometry",
+                bytes,
+            );
+            if (reservation) this.mapGeometryReservations.set(map, reservation);
+        });
         this.mapManager.mapRemovedListeners.add((map) => {
+            getResourceLedger().release(this.mapGeometryReservations.get(map));
+            this.mapGeometryReservations.delete(map);
             this.minimapSources.delete(getMapSquareId(map.mapX, map.mapY));
             for (let level = 0; level < 4; level++) this.minimapRequests.delete(getMapPlaneId(map.mapX, map.mapY, level));
         });

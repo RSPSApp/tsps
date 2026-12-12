@@ -6,6 +6,7 @@ import type { VarManager } from "../../rs/config/vartype/VarManager";
 import { Scene } from "../../rs/scene/Scene";
 import { BaseTypeLoader } from "../../rs/config/TypeLoader";
 import type { SceneChunkCache } from "../../render/loader/SceneChunkCache";
+import { getTextureLayerLimit } from "../../render/loader/TextureAtlasBudget";
 
 /**
  * Bump when SdMapData or the geometry the loader emits changes, so old entries stop matching.
@@ -18,14 +19,65 @@ import type { SceneChunkCache } from "../../render/loader/SceneChunkCache";
  * 30: the height map carries each tile's surface kind, which actors are grounded by.
  * 32: foreground squares seed reusable loc chunks, with offsets past any animation geometry.
  */
-export const CACHE_FORMAT = 32;
+export const CACHE_FORMAT = 33;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
 export let MAX_SQUARES = 256;
+/** Byte budget for the persisted square cache. */
+export let MAX_BYTES = 256 << 20;
 
 export function setMapSquareCacheLimit(limit: number): void {
     MAX_SQUARES = Math.max(1, Math.min(256, limit | 0));
+}
+
+export function setMapSquareCacheByteLimit(limit: number): void {
+    MAX_BYTES = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 256 << 20;
+}
+
+/**
+ * Rough retained size of a stored square. The cache stores typed-array geometry; strings and
+ * decoded source objects are already dropped before this runs. Shared buffers are counted once.
+ */
+export function estimateEntryBytes(entry: unknown): number {
+    const buffers = new Set<ArrayBufferLike>();
+    const visit = (value: unknown, depth: number): number => {
+        if (!value || depth > 6) return 0;
+        if (ArrayBuffer.isView(value)) {
+            if (buffers.has(value.buffer)) return 0;
+            buffers.add(value.buffer);
+            return value.byteLength;
+        }
+        if (value instanceof ArrayBuffer) {
+            if (buffers.has(value)) return 0;
+            buffers.add(value);
+            return value.byteLength;
+        }
+        if (typeof Blob !== "undefined" && value instanceof Blob) return value.size;
+        if (Array.isArray(value)) {
+            let bytes = 0;
+            for (const item of value) bytes += visit(item, depth + 1);
+            return bytes;
+        }
+        if (value instanceof Map) {
+            let bytes = 0;
+            for (const item of value.values()) bytes += visit(item, depth + 1);
+            return bytes;
+        }
+        if (typeof value === "object") {
+            const record = value as Record<string, unknown>;
+            // Source snapshots, icons and profile data are not retained in IndexedDB.
+            let bytes = 0;
+            for (const [key, item] of Object.entries(record)) {
+                if (key === "minimapInput" || key === "minimapIcons" || key === "worldMapIcons" ||
+                    key === "mapProfile" || key === "cacheName") continue;
+                bytes += visit(item, depth + 1);
+            }
+            return bytes;
+        }
+        return 0;
+    };
+    return visit(entry, 0);
 }
 
 const DB_NAME = "map-square-cache";
@@ -115,6 +167,8 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         ...(input.roofCutawayGeometry && !input.farOnly ? ["roofCutawayGeometry:v1"] : []),
         ...(input.farOnly ? ["farOnly:v2"] : []),
         input.loadNpcs ? npcsHash : "",
+        // Layer indices are baked into vertices; a different atlas budget is a different build.
+        `textureAtlas:${getTextureLayerLimit()}`,
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),
         ...(definitionArchiveKey ? [`definitionArchives:${definitionArchiveKey}`] : []),
         // Only when on, so squares cached before this option keep their keys.
@@ -246,7 +300,7 @@ export async function writeSquare(key: string, entry: Entry): Promise<void> {
         const data = tx.objectStore("data");
         const meta = tx.objectStore("meta");
         data.put(entry, key); // clones now, before the caller transfers the buffers away
-        meta.put({ lastUsed: Date.now() }, key);
+        meta.put({ lastUsed: Date.now(), bytes: estimateEntryBytes(entry) }, key);
 
         const prefix = cachePrefix(key);
         const drop = (k: IDBValidKey) => {
@@ -259,18 +313,22 @@ export async function writeSquare(key: string, entry: Entry): Promise<void> {
             const all = (await req(meta.getAllKeys())) as string[];
             for (const k of all) if (!k.startsWith(prefix)) drop(k);
         }
-        const count = await req(meta.count());
-        if (count > MAX_SQUARES) {
-            let excess = count - MAX_SQUARES;
-            const cursor = meta.index("lastUsed").openKeyCursor();
+        const metas = (await req(meta.getAll())) as Array<{ bytes?: number }>;
+        const count = metas.length;
+        let totalBytes = metas.reduce((sum, item) => sum + (Number(item.bytes) || 0), 0);
+        let excess = Math.max(0, count - MAX_SQUARES);
+        if (excess > 0 || totalBytes > MAX_BYTES) {
+            const cursor = meta.index("lastUsed").openCursor();
             await new Promise<void>((resolve, reject) => {
                 cursor.onerror = () => reject(cursor.error);
                 cursor.onsuccess = () => {
                     const c = cursor.result;
-                    if (!c || excess <= 0) return resolve();
+                    if (!c || (excess <= 0 && totalBytes <= MAX_BYTES)) return resolve();
                     if (c.primaryKey !== key) {
+                        const bytes = Number((c.value as { bytes?: number } | undefined)?.bytes) || 0;
                         drop(c.primaryKey);
                         excess--;
+                        totalBytes -= bytes;
                     }
                     c.continue();
                 };

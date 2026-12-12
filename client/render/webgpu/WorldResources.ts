@@ -5,7 +5,6 @@ import {
     DEFAULT_WATER_MATERIAL,
     ICE_WATER_MATERIAL,
     MATERIAL_TEXTURE_ROWS,
-    MAX_TEXTURES,
     SWAMP_WATER_MATERIAL,
     TEXTURE_SIZE,
     VANILLA_WATER_SURFACE_COLORS,
@@ -15,6 +14,8 @@ import {
     waterRgb,
     type WaterMaterialParams,
 } from "../render/constants";
+import { getCappedTextureIds, textureAtlasBytes } from "../loader/TextureAtlasBudget";
+import { getResourceLedger, type ResourceReservation } from "../../game/performance/ResourceLedger";
 import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import {
     GPU_BUFFER_USAGE,
@@ -292,10 +293,7 @@ export class WorldResources {
         const textureLoader = osrsClient.textureLoader;
         let textureIds: number[] = [];
         if (textureLoader) {
-            textureIds = textureLoader
-                .getTextureIds()
-                .filter((id) => textureLoader.isSd(id))
-                .slice(0, MAX_TEXTURES - 1);
+            textureIds = getCappedTextureIds(textureLoader);
         }
 
         const pixelCount = TEXTURE_SIZE * TEXTURE_SIZE;
@@ -613,6 +611,11 @@ export class WorldResources {
             textureLayerCount: layerCount,
             textureIdIndexMap,
             loadedTextureIds,
+            atlasReservation: getResourceLedger().reserve(
+                "webgpu-world-texture-atlas",
+                "textures",
+                textureAtlasBytes(layerCount, TEXTURE_SIZE),
+            ),
         });
         void osrsClient.workerPool.preloadWorldTextures(textureIds.slice(0, layerCount - 1).filter(id=>id<GEAR_TEXTURE_START), TEXTURE_SIZE)
             .then((textures) => world.uploadMapTextures(textures))
@@ -677,6 +680,7 @@ export class WorldResources {
     private readonly textureArray: GPUTexture;
     private readonly textureLayerCount: number;
     private readonly textureIdIndexMap: Map<number, number>;
+    private readonly atlasReservation?: ResourceReservation;
     private readonly createExtensionBindGroup: (label: string, entries: GPUBindGroupEntry[]) => GPUBindGroup;
     private destroyed = false;
 
@@ -706,6 +710,7 @@ export class WorldResources {
         textureLayerCount: number;
         textureIdIndexMap: Map<number, number>;
         loadedTextureIds: Set<number>;
+        atlasReservation?: ResourceReservation;
     }) {
         this.device = parts.device;
         this.canvasFormat = parts.canvasFormat;
@@ -735,6 +740,7 @@ export class WorldResources {
         this.textureLayerCount = parts.textureLayerCount;
         this.textureIdIndexMap = parts.textureIdIndexMap;
         this.loadedTextureIds = parts.loadedTextureIds;
+        this.atlasReservation = parts.atlasReservation;
     }
 
     /**
@@ -807,6 +813,7 @@ export class WorldResources {
         if (this.destroyed) return;
         this.destroyed = true;
         this.sceneUniformBuffer.destroy();
+        getResourceLedger().release(this.atlasReservation);
         this.extension?.dispose();
         for (const texture of this.ownedTextures) {
             texture.destroy();

@@ -13,6 +13,7 @@ import { GPU_BUFFER_USAGE, GPU_MAP_MODE, GPU_SHADER_STAGE, GPU_TEXTURE_USAGE, SC
 import { createScenePipeline, withSampleCount, type ScenePipeline } from "../multisample";
 import { WebGPUMapSquare, type SceneryDrawContext } from "../WebGPUMapSquare";
 import type { WebGPURenderer } from "../WebGPURenderer";
+import { getCappedTextureIds } from "../../loader/TextureAtlasBudget";
 import { getWorldResources } from "./rendererAccess";
 
 const UVS = [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1];
@@ -207,7 +208,7 @@ class EditorLocPreview {
             if (!model) return;
             this.sizeX = preview.rotation & 1 ? type.sizeY : type.sizeX;
             this.sizeY = preview.rotation & 1 ? type.sizeX : type.sizeY;
-            const textureIds = client.textureLoader.getTextureIds().filter(id => client.textureLoader.isSd(id)).slice(0, 2047);
+            const textureIds = getCappedTextureIds(client.textureLoader);
             const scene = new SceneBuffer(client.textureLoader, new Map(textureIds.map((id, index) => [id, index + 1])), model.verticesCount);
             for (const alpha of [false, true]) {
                 const range = scene.addModelAnimFrame(model, alpha);

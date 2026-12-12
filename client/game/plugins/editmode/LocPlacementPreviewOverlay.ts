@@ -7,6 +7,7 @@ import type {
     VertexArray,
 } from "picogl";
 
+import { getCappedTextureIds } from "../../../render/loader/TextureAtlasBudget";
 import { LocModelType } from "../../../rs/config/loctype/LocModelType";
 import type { LocModelLoader } from "../../../rs/config/loctype/LocModelLoader";
 import type { LocTypeLoader } from "../../../rs/config/loctype/LocTypeLoader";
@@ -260,7 +261,7 @@ export class LocPlacementPreviewOverlay implements Overlay {
         this.sizeX = preview.rotation & 1 ? locType.sizeY : locType.sizeX;
         this.sizeY = preview.rotation & 1 ? locType.sizeX : locType.sizeY;
 
-        const textureIds = textureLoader.getTextureIds().filter((id) => textureLoader.isSd(id)).slice(0, 2047);
+        const textureIds = getCappedTextureIds(textureLoader);
         const textureIdIndexMap = new Map<number, number>();
         textureIds.forEach((id, index) => textureIdIndexMap.set(id, index + 1));
         const faces = getModelFacesFiltered(model, textureLoader, false);

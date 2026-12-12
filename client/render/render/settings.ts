@@ -189,6 +189,7 @@ import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS } from "./constants";
 import { requestedMsaaSamples } from "../../game/performance/PerformancePolicy";
+import { chooseMsaaSamples } from "../../game/performance/SceneBudget";
 
 export function setSkyColor(host: WebGLOsrsRendererHost, r: number, g: number, b: number, explicit = false) {
 
@@ -253,8 +254,15 @@ export function setMsaa(host: WebGLOsrsRendererHost, enabled: boolean): void {
 export function getRequestedMsaaSamples(host: WebGLOsrsRendererHost): number {
     const gpu = host.osrsClient.clientPlugins.gpuSettings();
     const hd = host.osrsClient.clientPlugins.hdSettings?.();
-    return requestedMsaaSamples(gpu?.msaaSamples ?? (hd ? hdMsaaSamples(hd.antiAliasingMode) : undefined),
+    const requested = requestedMsaaSamples(gpu?.msaaSamples ?? (hd ? hdMsaaSamples(hd.antiAliasingMode) : undefined),
         host.msaaEnabled, host.performanceMsaaSamples ?? 0);
+    if (requested < 2) return requested;
+    try {
+        const size = host.getSceneRenderSize();
+        return chooseMsaaSamples(size.width, size.height, requested);
+    } catch {
+        return requested;
+    }
 }
 
 export function setFxaa(host: WebGLOsrsRendererHost, enabled: boolean): void {

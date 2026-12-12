@@ -7,6 +7,9 @@ import { mat4, vec3 } from "gl-matrix";
 import { isMobileMode, isWebGPUSupported } from "../../common/utils/DeviceUtil";
 import { GameRenderer } from "../../game/GameRenderer";
 import { getPerformancePolicy, webgpuSampleCount, type PerformancePolicy } from "../../game/performance/PerformancePolicy";
+import { setTextureLayerLimit } from "../loader/TextureAtlasBudget";
+import { chooseWebGPUSampleCount } from "../../game/performance/SceneBudget";
+import { getResourceLedger, type ResourceReservation } from "../../game/performance/ResourceLedger";
 import type {
     HitsplatEventPayload,
     LocChangeOptions,
@@ -133,11 +136,13 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private frameScenery?: SceneryDrawContext;
     private depthTexture?: GPUTexture;
     private depthView?: GPUTextureView;
+    private depthReservation?: ResourceReservation;
     private depthWidth: number = 0;
     private depthHeight: number = 0;
     /** Offscreen HDR scene target, only when the scene extension declares `sceneColorFormat`. */
     private sceneColorTexture?: GPUTexture;
     private sceneColorView?: GPUTextureView;
+    private sceneColorReservation?: ResourceReservation;
     private scriptedSkybox?: WebGPUSkybox;
     /** The GPU plugin's anti-aliasing: multisampled world-pass targets, or FXAA on the base path. */
     private msaaTargets?: SceneMsaaTargets;
@@ -265,6 +270,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     /** Live part of the Performance preset; worker/cache changes are startup-only. */
     public applyPerformancePolicy(policy: PerformancePolicy): void {
+        setTextureLayerLimit(policy.textureLayerLimit);
         this.performanceMsaaSamples = policy.sceneMsaaSamples;
         if (policy.fpsLimit !== null) this.fpsLimit = policy.fpsLimit;
     }
@@ -389,6 +395,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const w = Math.max(1, width | 0);
         const h = Math.max(1, height | 0);
         if (this.depthTexture && this.depthWidth === w && this.depthHeight === h) return;
+        getResourceLedger().release(this.depthReservation);
+        this.depthReservation = getResourceLedger().reserve("webgpu-depth", "sceneTargets", w * h * 4);
         this.depthTexture?.destroy();
         this.depthTexture = this.device.createTexture({
             size: [w, h],
@@ -408,6 +416,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const h = Math.max(1, height | 0);
         const current = this.sceneColorTexture;
         if (current?.width === w && current.height === h && current.format === format) return;
+        getResourceLedger().release(this.sceneColorReservation);
+        this.sceneColorReservation = getResourceLedger().reserve("webgpu-hdr", "sceneTargets", w * h * 8);
         this.sceneColorTexture?.destroy();
         this.sceneColorTexture = this.device.createTexture({
             label: "webgpu scene hdr target",
@@ -419,6 +429,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     }
 
     private releaseSceneColorTexture(): void {
+        getResourceLedger().release(this.sceneColorReservation);
+        this.sceneColorReservation = undefined;
         this.sceneColorTexture?.destroy();
         this.sceneColorTexture = undefined;
         this.sceneColorView = undefined;
@@ -1103,7 +1115,11 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const extension = world.extension;
         const gpu = this.osrsClient.clientPlugins.gpuSettings();
         const hd = this.osrsClient.clientPlugins.hdSettings?.();
-        const sampleCount = webgpuSampleCount(gpu?.msaaSamples ?? (hd ? hdMsaaSamples(hd.antiAliasingMode) : undefined), this.performanceMsaaSamples);
+        const requestedSamples = webgpuSampleCount(
+            gpu?.msaaSamples ?? (hd ? hdMsaaSamples(hd.antiAliasingMode) : undefined),
+            this.performanceMsaaSamples,
+        );
+        const sampleCount = chooseWebGPUSampleCount(width, height, requestedSamples);
         world.selectExtension(!!extension?.isActive(), sampleCount);
         this.writeSceneUniforms(timeSec);
 
@@ -1624,6 +1640,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.world?.destroy();
         this.world = undefined;
         this.scenePipelinesReady = false;
+        getResourceLedger().release(this.depthReservation);
+        this.depthReservation = undefined;
         this.depthTexture?.destroy();
         this.depthTexture = undefined;
         this.depthView = undefined;

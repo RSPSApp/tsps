@@ -13,7 +13,8 @@ import { BridgePlaneStrategy } from "../../../game/scene/PlaneResolver";
 import { sampleActorHeightForWorldTile } from "../../../game/scene/BridgeHeightSampler";
 import { getMapSquareId } from "../../../rs/map/MapFileIndex";
 import type { SdMapData } from "../../loader/SdMapData";
-import { MAX_TEXTURES, RENDER_CONSTANTS } from "../../render/constants";
+import { RENDER_CONSTANTS } from "../../render/constants";
+import { getCappedTextureIds } from "../../loader/TextureAtlasBudget";
 import { GPU_SHADER_STAGE, SCENE_DEPTH_FORMAT, SCENE_UNIFORM_BYTES } from "../bindings";
 import { resolveWebGPURenderDistance } from "../frameConfig";
 import { createScenePipeline, withSampleCount, type ScenePipeline } from "../multisample";
@@ -451,10 +452,7 @@ export class WebGPUActors {
         try {
             const textureLoader = client.textureLoader;
             if (!textureLoader) return map;
-            const textureIds = textureLoader
-                .getTextureIds()
-                .filter((id) => textureLoader.isSd(id))
-                .slice(0, MAX_TEXTURES - 1);
+            const textureIds = getCappedTextureIds(textureLoader);
             for (let i = 0; i < textureIds.length; i++) {
                 map.set(textureIds[i], i + 1);
             }

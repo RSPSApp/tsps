@@ -9,6 +9,7 @@ import { ObservablePromise } from "threads/dist/observable-promise";
 
 import { canUseSharedArrayBuffer, LoadedCache } from "../Caches";
 import { getWorkerPerformancePolicy } from "../performance/PerformancePolicy";
+import { getResourceLedger, type ResourceReservation } from "../performance/ResourceLedger";
 import { CustomItemRegistry } from "../../custom/items/CustomItemRegistry";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
 import { getDefinitionArchives } from "../../custom/archives/ArchivedDefinitionStore";
@@ -62,13 +63,20 @@ export class RenderDataWorkerPool {
         size = canUseSharedArrayBuffer() ? size : 1;
         const pool = Pool(() => spawnWorker(), size);
         const workers = pool["workers"] as WorkerDescriptor<RenderDataWorkerThread>[];
-        return new RenderDataWorkerPool(pool, workers, size);
+        const ledger = getResourceLedger();
+        const workerReservation = ledger.reserve(
+            "render-worker-pool",
+            "workerCache",
+            ledger.poolCeiling("worker"),
+        );
+        return new RenderDataWorkerPool(pool, workers, size, workerReservation);
     }
 
     constructor(
         readonly pool: Pool<RenderDataWorkerThread>,
         readonly workers: WorkerDescriptor<RenderDataWorkerThread>[],
         readonly size: number,
+        private readonly workerReservation?: ResourceReservation,
     ) {}
 
     initCache(cache: LoadedCache, npcInstances: NpcInstance[]): void {
@@ -79,7 +87,7 @@ export class RenderDataWorkerPool {
         void this.runAll(w => {
             // Older worker modules (and test doubles) may predate the Performance policy hook.
             if (typeof (w as any).setPerformancePolicy === "function") {
-                (w as any).setPerformancePolicy(getWorkerPerformancePolicy());
+                (w as any).setPerformancePolicy(getWorkerPerformancePolicy(this.size));
             }
             if (this.paletteBrightness !== undefined && typeof (w as any).setPaletteBrightness === "function") {
                 (w as any).setPaletteBrightness(this.paletteBrightness);
@@ -315,6 +323,7 @@ export class RenderDataWorkerPool {
         for (const cancel of this.npcPoseRequests) cancel();
         this.cancelWorldMapTiles(true);
         for (const reservation of this.npcPoseWorkers.values()) this.releasePoseWorker(reservation, false);
+        getResourceLedger().release(this.workerReservation);
         return this.pool.terminate();
     }
 }

@@ -11,6 +11,7 @@ import {
     isCacheable,
     readSquare,
     recordVarReads,
+    setMapSquareCacheByteLimit,
     setMapSquareCacheLimit,
     shouldStore,
     trackVarReads,
@@ -18,6 +19,7 @@ import {
     writeSquare,
 } from "./MapSquareCache";
 import { setSceneChunkCacheLimits } from "../../render/loader/SceneChunkCache";
+import { setTextureLayerLimit } from "../../render/loader/TextureAtlasBudget";
 import { isDefinitionDataset, loadFromPayload } from "../../common/gamemode/GamemodeContentStore";
 import { getDefinitionArchiveKey, replaceDefinitionArchives } from "../../custom/archives/ArchivedDefinitionStore";
 import type { ArchivedDefinitionBundle } from "../../rs/config/ArchivedDefinitionRegistry";
@@ -349,9 +351,13 @@ const worker = {
         mapSquareCacheLimit: number;
         sceneChunkMaxSquares: number;
         sceneChunkMaxBytes: number;
+        textureLayerLimit: number;
+        idbCacheByteLimit: number;
     }): void {
         setMapSquareCacheLimit(policy.mapSquareCacheLimit);
+        setMapSquareCacheByteLimit(policy.idbCacheByteLimit);
         setSceneChunkCacheLimits(policy.sceneChunkMaxSquares, policy.sceneChunkMaxBytes);
+        setTextureLayerLimit(policy.textureLayerLimit);
     },
     /** This worker's palette: minimap and world map tiles are drawn from it. */
     setPaletteBrightness(gamma: number): void {

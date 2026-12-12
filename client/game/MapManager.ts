@@ -35,6 +35,9 @@ export interface MapSquare {
 
     canRender(frameCount: number): boolean;
 
+    /** GPU buffer bytes for this square, when the backend can report them. */
+    readonly geometryGpuBytes?: number;
+
     delete(): void;
 }
 
@@ -94,6 +97,9 @@ export class MapManager<T extends MapSquare> {
 
     // Bounds warm scenery and the low-end square-footprint selection.
     maxResidentMaps: number = 128;
+    /** Aggregate GPU geometry budget; only off-grid warm squares are evicted. */
+    maxResidentGeometryBytes: number = Number.POSITIVE_INFINITY;
+    private lastGeometryTrimAt = 0;
 
     // Current map square the player is in
     currentMapX: number = -1;
@@ -168,6 +174,12 @@ export class MapManager<T extends MapSquare> {
     setMaxResidentMaps(limit: number): void {
         // Hard safety cap to avoid accidental multi-GB GPU/CPU memory growth.
         this.maxResidentMaps = Math.max(0, Math.min(limit | 0, 256));
+    }
+
+    setMaxResidentGeometryBytes(limit: number): void {
+        this.maxResidentGeometryBytes = Number.isFinite(limit) && limit > 0
+            ? Math.floor(limit)
+            : Number.POSITIVE_INFINITY;
     }
 
     init(mapFileIndex: MapFileIndex, fillEmptyTerrain: boolean): void {
@@ -1024,6 +1036,42 @@ export class MapManager<T extends MapSquare> {
         // Drop entries from a longer previous frame: backends that iterate visibleMaps (WebGPU)
         // would otherwise draw squares that were removed since.
         this.visibleMaps.length = this.visibleMapCount;
+        this.trimGeometryBudget();
+    }
+
+    /**
+     * Keep warm/retained geometry inside its GPU budget. Visible and target-grid squares are
+     * never evicted; if they alone exceed the ceiling the ledger reports hard pressure instead
+     * of removing something the player can see. Runs at most every 2 s.
+     */
+    private trimGeometryBudget(): void {
+        if (!Number.isFinite(this.maxResidentGeometryBytes) || this.mapSquares.size === 0) return;
+        const now = performance.now();
+        if (now - this.lastGeometryTrimAt < 2_000) return;
+        this.lastGeometryTrimAt = now;
+        let total = 0;
+        for (const map of this.mapSquares.values()) {
+            total += Math.max(0, Number((map as T & { geometryGpuBytes?: number }).geometryGpuBytes) || 0);
+        }
+        if (total <= this.maxResidentGeometryBytes) return;
+        const candidates = [...this.mapSquares.entries()]
+            .filter(([id]) => !this.gridMapIdSet.has(id) && !this.worldEntityMapIds.has(id))
+            .map(([id, map]) => {
+                const x = (id >> 8) * Scene.MAP_SQUARE_SIZE + 32;
+                const z = (id & 0xff) * Scene.MAP_SQUARE_SIZE + 32;
+                return {
+                    map,
+                    bytes: Math.max(0, Number((map as T & { geometryGpuBytes?: number }).geometryGpuBytes) || 0),
+                    distance: Math.max(Math.abs(this.viewX - x), Math.abs(this.viewZ - z)),
+                };
+            })
+            .sort((a, b) => b.distance - a.distance);
+        for (const candidate of candidates) {
+            if (total <= this.maxResidentGeometryBytes) break;
+            if (candidate.bytes <= 0) continue;
+            this.removeMap(candidate.map.mapX, candidate.map.mapY);
+            total -= candidate.bytes;
+        }
     }
 
     cleanUp(): void {

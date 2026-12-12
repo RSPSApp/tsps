@@ -187,6 +187,8 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 import { RENDER_CONSTANTS } from "../constants";
+import { getResourceLedger } from "../../../game/performance/ResourceLedger";
+import { sceneTargetBytes } from "../../../game/performance/SceneBudget";
 
 export function initFramebuffers(host: WebGLOsrsRendererHost, ): void {
 
@@ -197,6 +199,8 @@ export function initFramebuffers(host: WebGLOsrsRendererHost, ): void {
 
 export function initFramebuffer(host: WebGLOsrsRendererHost, ): void {
 
+        getResourceLedger().release(host.sceneTargetReservation);
+        host.sceneTargetReservation = undefined;
         host.framebuffer?.delete();
         host.colorTarget?.delete();
         host.depthTarget?.delete();
@@ -211,6 +215,16 @@ export function initFramebuffer(host: WebGLOsrsRendererHost, ): void {
 
         host.msaaSamplesRequested = host.getRequestedMsaaSamples();
         const samples = Math.min(host.msaaSamplesRequested, host.gl.getParameter(PicoGL.MAX_SAMPLES) | 0);
+        const ledger = getResourceLedger();
+        const reservation = ledger.reserve(
+            "webgl-scene-targets",
+            "sceneTargets",
+            sceneTargetBytes(host.sceneRenderWidth, host.sceneRenderHeight, samples),
+        );
+        if (!reservation) {
+            console.warn("[resource] scene target budget denied; GPU pressure is hard");
+        }
+        host.sceneTargetReservation = reservation;
 
         host.colorTarget = host.app.createRenderbuffer(
             host.sceneRenderWidth,

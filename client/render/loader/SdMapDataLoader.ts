@@ -41,6 +41,7 @@ import { DrawRange, NULL_DRAW_RANGE, hdBlendSlotForRoute, newDrawRange } from ".
 import { InteractType } from "../InteractType";
 import { ModelHashBuffer, getModelHash, getModelSignature } from "../buffer/ModelHashBuffer";
 import { SceneChunkCache } from "./SceneChunkCache";
+import { getCappedTextureIdIndexMap, getCappedTextureIds } from "./TextureAtlasBudget";
 import { buildActorNormals } from "../buffer/ActorNormals";
 import { HD_OBJECT_LIGHTS_BY_ID } from "../../game/plugins/hd/hdObjectLightData";
 import { EXCLUDED_SEQUENCES } from "../../game/plugins/animationsmoothing/exclusions";
@@ -1907,7 +1908,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         }
 
         this.init();
-        const textureIds = textureLoader.getTextureIds().filter((id) => textureLoader.isSd(id)).slice(0, 2047);
+        const textureIds = getCappedTextureIds(textureLoader);
         const textureIdIndexMap = new Map(textureIds.map((id, index) => [id, index + 1]));
 
         // Terrain does not change for LOC_ADD_CHANGE packets. Keep it in the
@@ -2719,12 +2720,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         const npcModelLoader = state.npcModelLoader;
         const basTypeLoader = state.basTypeLoader;
 
-        let textureIds = textureLoader.getTextureIds().filter((id) => textureLoader.isSd(id));
-        textureIds = textureIds.slice(0, 2047);
-        const textureIdIndexMap = new Map<number, number>();
-        for (let i = 0; i < textureIds.length; i++) {
-            textureIdIndexMap.set(textureIds[i], i + 1);
-        }
+        const textureIdIndexMap = getCappedTextureIdIndexMap(textureLoader);
 
         const borderSize = 6;
         const maxPlane = Math.max(0, maxLevel | 0);

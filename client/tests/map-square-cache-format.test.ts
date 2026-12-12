@@ -4,7 +4,15 @@
 // Format 7 builds rev 242 multilocs: format 6 squares stored while the browser failed to decode
 // them (stale ByteBuffer.js, #4007/#4135) left out Edgeville's poll booth and loot chest (#4240).
 import assert from "node:assert/strict";
-import { CACHE_FORMAT, cacheKey, cachePrefix, readSquare, writeSquare } from "../game/worker/MapSquareCache";
+import { CACHE_FORMAT, cacheKey, cachePrefix, estimateEntryBytes, readSquare, writeSquare } from "../game/worker/MapSquareCache";
+
+assert.equal(estimateEntryBytes({ vertices: new Uint8Array(100), indices: new Int32Array(10) }), 140,
+    "typed-array geometry contributes its bytes");
+assert.equal(estimateEntryBytes({
+    a: new Uint8Array(10),
+    b: { c: new Uint8Array(20) },
+    minimapInput: new Uint8Array(9999),
+}), 30, "nested geometry counts; source snapshots do not");
 
 const info: any = { game: "oldschool", environment: "live", name: "c1", revision: 230, timestamp: "t", size: 5 };
 const watchtower: any = {
@@ -27,9 +35,10 @@ const store = (map: Map<string, any>) => ({
     put: (value: any, key: string) => request(() => map.set(key, value)),
     delete: (key: string) => map.delete(key),
     getAllKeys: () => request(() => [...map.keys()]),
+    getAll: () => request(() => [...map.values()]),
     count: () => request(() => map.size),
     createIndex: () => {},
-    index: () => ({ openKeyCursor: () => request(() => null) }),
+    index: () => ({ openKeyCursor: () => request(() => null), openCursor: () => request(() => null) }),
 });
 const db = {
     createObjectStore: (name: "data" | "meta") => store(stores[name]),

@@ -186,18 +186,15 @@ import {
 } from "../../shaders/Shaders";
 import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
-import { RENDER_CONSTANTS, MAX_TEXTURES, WATER_TEXTURE_SIZE, WATER_TEXTURE_ASSETS, DEFAULT_WATER_MATERIAL, SWAMP_WATER_MATERIAL, ICE_WATER_MATERIAL, VANILLA_WATER_SURFACE_COLORS, waterRgb, WaterMaterialParams } from "../constants";
+import { RENDER_CONSTANTS, WATER_TEXTURE_SIZE, WATER_TEXTURE_ASSETS, DEFAULT_WATER_MATERIAL, SWAMP_WATER_MATERIAL, ICE_WATER_MATERIAL, VANILLA_WATER_SURFACE_COLORS, waterRgb, WaterMaterialParams } from "../constants";
+import { getCappedTextureIds } from "../../loader/TextureAtlasBudget";
 
 export function initTextures(host: WebGLOsrsRendererHost, ): void {
 
         const textureLoader = host.osrsClient.textureLoader;
         if (!textureLoader) return;
 
-        const allTextureIds = textureLoader.getTextureIds();
-
-        host.textureIds = allTextureIds
-            .filter((id) => textureLoader.isSd(id))
-            .slice(0, MAX_TEXTURES - 1);
+        host.textureIds = getCappedTextureIds(textureLoader);
 
         host.textureIdIndexMap.clear();
         host.textureFrameCounts.clear();

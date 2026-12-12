@@ -2,7 +2,8 @@ import { updateGearVisuals } from "../../../custom/items/GearVisualRuntime";
 import { isGearTextureId } from "../../../custom/items/GearVisualRegistry";
 import type { ClientGroundItemStack } from "../../../game/data/ground/GroundItemStore";
 import { Scene } from "../../../rs/scene/Scene";
-import { MAX_TEXTURES, TEXTURE_SIZE } from "../../render/constants";
+import { TEXTURE_SIZE } from "../../render/constants";
+import { getCappedTextureIds } from "../../loader/TextureAtlasBudget";
 import type { GroundItemGeometryBuildData } from "../../ground/GroundItemMeshBuilder";
 import { buildGroundItemGeometry } from "../../ground/GroundItemMeshBuilder";
 import type { SdMapData } from "../../loader/SdMapData";
@@ -550,10 +551,7 @@ export class GroundItemMeshes {
         const map = new Map<number, number>();
         const textureLoader = this.renderer.osrsClient.textureLoader;
         if (textureLoader) {
-            const textureIds = textureLoader
-                .getTextureIds()
-                .filter((id) => textureLoader.isSd(id))
-                .slice(0, MAX_TEXTURES - 1);
+            const textureIds = getCappedTextureIds(textureLoader);
             textureIds.forEach((id, index) => map.set(id, index + 1));
         }
         this.textureIdIndexMap = map;

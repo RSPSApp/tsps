@@ -190,6 +190,7 @@ import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS } from "./constants";
 import { cleanUpRenderer } from "./handlers";
+import { getResourceLedger } from "../../game/performance/ResourceLedger";
 
 export function clearSessionCaches(host: WebGLOsrsRendererHost, ): void {
         cancelPendingMapUploads(host);
@@ -315,6 +316,8 @@ export async function cleanUp(host: WebGLOsrsRendererHost, ): Promise<void> {
         host.sceneUniformBuffer = undefined;
 
         // Framebuffers
+        getResourceLedger().release(host.sceneTargetReservation);
+        host.sceneTargetReservation = undefined;
         host.framebuffer?.delete();
         host.framebuffer = undefined;
 
@@ -346,6 +349,8 @@ export async function cleanUp(host: WebGLOsrsRendererHost, ): Promise<void> {
         host.shaderFxProgramState = undefined;
 
         // Textures
+        getResourceLedger().release(host.textureAtlasReservation);
+        host.textureAtlasReservation = undefined;
         host.textureArray?.delete();
         host.textureArray = undefined;
 

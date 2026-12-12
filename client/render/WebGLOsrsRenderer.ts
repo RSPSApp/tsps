@@ -203,6 +203,8 @@ import { KNOWN_WATER_TEXTURE_IDS } from "./water/WaterTextureIds";
 import * as render from "./render";
 import { getCameraViewportRect } from "./render/viewportRect";
 import { getPerformancePolicy, type PerformancePolicy } from "../game/performance/PerformancePolicy";
+import { setTextureLayerLimit } from "../render/loader/TextureAtlasBudget";
+import type { ResourceReservation } from "../game/performance/ResourceLedger";
 import { RENDER_CONSTANTS, TextureFilterMode, HD_AUTO_FOG_DEPTH_FACTOR } from "./render/constants";
 import type {
     BrowserQualityProfile,
@@ -436,6 +438,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     textureFilterMode: TextureFilterMode = TextureFilterMode.DISABLED;
 
     textureArray?: Texture;
+    textureAtlasReservation?: ResourceReservation;
+    sceneTargetReservation?: ResourceReservation;
     textureMaterials?: Texture;
     waterTextures?: Texture;
     waterShadingUnavailable = false;
@@ -1345,6 +1349,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     /** Live part of the Performance preset; worker/cache changes are startup-only. */
     public applyPerformancePolicy(policy: PerformancePolicy): void {
+        setTextureLayerLimit(policy.textureLayerLimit);
         this.msaaEnabled = policy.sceneMsaaSamples > 0;
         this.performanceMsaaSamples = policy.sceneMsaaSamples;
         if (policy.fpsLimit !== null) this.fpsLimit = policy.fpsLimit;

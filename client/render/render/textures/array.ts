@@ -188,9 +188,13 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 import { RENDER_CONSTANTS, TEXTURE_SIZE, TextureFilterMode, getMaxAnisotropy } from "../constants";
+import { textureAtlasBytes } from "../../loader/TextureAtlasBudget";
+import { getResourceLedger } from "../../../game/performance/ResourceLedger";
 
 export function initTextureArray(host: WebGLOsrsRendererHost, ) {
 
+        getResourceLedger().release(host.textureAtlasReservation);
+        host.textureAtlasReservation = undefined;
         if (host.textureArray) {
             host.textureArray.delete();
             host.textureArray = undefined;
@@ -203,6 +207,14 @@ export function initTextureArray(host: WebGLOsrsRendererHost, ) {
         const pixels = new Uint8Array(host.textureLayerCount * TEXTURE_SIZE * TEXTURE_SIZE * 4);
         // Missing layers stay white until the worker or a map loads them.
         pixels.fill(255);
+
+        const reservation = getResourceLedger().reserve(
+            "webgl-world-texture-atlas",
+            "textures",
+            textureAtlasBytes(host.textureLayerCount, TEXTURE_SIZE),
+        );
+        if (!reservation) console.warn("[resource] world texture atlas budget denied");
+        host.textureAtlasReservation = reservation;
 
         host.textureArray = createTextureArray(
             host.app,

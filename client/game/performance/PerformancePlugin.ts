@@ -4,8 +4,9 @@ import { Plugin, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
 import { CLIENT_TOKEN, inject } from "@runelite/client/plugins/PluginInjector";
 import type { OsrsClient } from "../OsrsClient";
 import { MapManager } from "../MapManager";
-import { setMapSquareCacheLimit } from "../worker/MapSquareCache";
+import { setMapSquareCacheByteLimit, setMapSquareCacheLimit } from "../worker/MapSquareCache";
 import { setSceneChunkCacheLimits } from "../../render/loader/SceneChunkCache";
+import { setTextureLayerLimit } from "../../render/loader/TextureAtlasBudget";
 import { PerformanceConfig, PerformanceMode } from "./PerformanceConfig";
 import {
     clearAutoProbeCache,
@@ -19,8 +20,13 @@ import {
 /** Applies the tier to the renderer/client state that can change without a reload. */
 function applyPolicyToClient(client: OsrsClient | undefined, policy: PerformancePolicy): void {
     MapManager.lowEnd = policy.nearbyOnlyMaps;
+    client?.renderer?.mapManager?.setMaxResidentGeometryBytes(
+        Math.max(16 << 20, Math.floor(policy.gpuMemoryCeiling * 0.6)),
+    );
     setMapSquareCacheLimit(policy.mapSquareCacheLimit);
+    setMapSquareCacheByteLimit(policy.idbCacheCeiling);
     setSceneChunkCacheLimits(policy.sceneChunkMaxSquares, policy.sceneChunkMaxBytes);
+    setTextureLayerLimit(policy.textureLayerLimit);
     const renderer = client?.renderer as
         | (OsrsClient["renderer"] & { applyPerformancePolicy?: (policy: PerformancePolicy) => void })
         | undefined;

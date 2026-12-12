@@ -121,8 +121,16 @@ initPerformancePolicy(workerConfig);
 assert.deepEqual(getWorkerPerformancePolicy(), {
     mapSquareCacheLimit: 96,
     sceneChunkMaxSquares: 2,
-    sceneChunkMaxBytes: 64 << 20,
+    sceneChunkMaxBytes: 24 << 20,
+    textureLayerLimit: 256,
+    idbCacheByteLimit: 128 << 20,
 });
+assert.equal(getWorkerPerformancePolicy(1).sceneChunkMaxBytes, 48 << 20,
+    "the worker cache is a total divided by the pool, not a per-worker limit");
+assert.equal(medium.gpuMemoryCeiling, 160 << 20);
+assert.equal(medium.cpuCacheCeiling, 128 << 20);
+assert.equal(medium.idbCacheCeiling, 128 << 20);
+assert.equal(medium.workerCacheTotalBytes, 48 << 20);
 
 // WebGPU has no scene-resolution scaling yet: the control is disabled and says so.
 (globalThis as any).__osrsClient = { renderer: { type: "webgpu" } };

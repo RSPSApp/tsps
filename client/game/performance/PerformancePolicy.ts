@@ -15,6 +15,7 @@ import {
     writePerformanceHistory,
 } from "./PerformanceHistory";
 import { PerformanceConfig, PerformanceMode } from "./PerformanceConfig";
+import { createResourceLedger, setResourceLedger } from "./ResourceLedger";
 
 export type PerformanceTier = "minimum" | "low" | "medium" | "high" | "ultra";
 export type PerformancePreset = PerformanceTier;
@@ -69,6 +70,11 @@ export interface PerformancePolicy {
     actorDistance: number;
     maxAnimatedActors: number;
     textureLayerLimit: number;
+    /** Aggregate ceilings the ResourceLedger enforces. */
+    gpuMemoryCeiling: number;
+    cpuCacheCeiling: number;
+    idbCacheCeiling: number;
+    workerCacheTotalBytes: number;
     workerCount: number;
     mapSquareCacheLimit: number;
     sceneChunkMaxSquares: number;
@@ -406,6 +412,10 @@ interface PerformancePresetValues {
     textureLayerLimit: number;
     actorDistance: number;
     maxAnimatedActors: number;
+    gpuMemoryCeiling: number;
+    cpuCacheCeiling: number;
+    idbCacheCeiling: number;
+    workerCacheTotalBytes: number;
 }
 
 function presetValues(preset: PerformancePreset, facts: PerformanceFacts): PerformancePresetValues {
@@ -445,6 +455,10 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts): Perfo
                 textureLayerLimit: 128,
                 actorDistance: 8,
                 maxAnimatedActors: 16,
+                gpuMemoryCeiling: 64 << 20,
+                cpuCacheCeiling: 48 << 20,
+                idbCacheCeiling: 32 << 20,
+                workerCacheTotalBytes: 16 << 20,
             };
         case "low":
             return {
@@ -478,6 +492,10 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts): Perfo
                 textureLayerLimit: 192,
                 actorDistance: 12,
                 maxAnimatedActors: 25,
+                gpuMemoryCeiling: 96 << 20,
+                cpuCacheCeiling: 72 << 20,
+                idbCacheCeiling: 64 << 20,
+                workerCacheTotalBytes: 24 << 20,
             };
         case "medium":
             return {
@@ -511,6 +529,10 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts): Perfo
                 textureLayerLimit: 256,
                 actorDistance: 20,
                 maxAnimatedActors: 100,
+                gpuMemoryCeiling: 160 << 20,
+                cpuCacheCeiling: 128 << 20,
+                idbCacheCeiling: 128 << 20,
+                workerCacheTotalBytes: 48 << 20,
             };
         case "ultra":
             return {
@@ -544,6 +566,10 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts): Perfo
                 textureLayerLimit: 1024,
                 actorDistance: 90,
                 maxAnimatedActors: 200,
+                gpuMemoryCeiling: 512 << 20,
+                cpuCacheCeiling: 384 << 20,
+                idbCacheCeiling: 512 << 20,
+                workerCacheTotalBytes: 192 << 20,
             };
         case "high":
         default:
@@ -578,6 +604,10 @@ function presetValues(preset: PerformancePreset, facts: PerformanceFacts): Perfo
                 textureLayerLimit: 512,
                 actorDistance: 40,
                 maxAnimatedActors: 200,
+                gpuMemoryCeiling: 256 << 20,
+                cpuCacheCeiling: 224 << 20,
+                idbCacheCeiling: 256 << 20,
+                workerCacheTotalBytes: 96 << 20,
             };
     }
 }
@@ -619,6 +649,11 @@ function buildPolicy(
     const sceneMsaaSamples = handheld
         ? Math.min(base.sceneMsaaSamples, handheldCaps.sceneMsaaSamples)
         : base.sceneMsaaSamples;
+    // The policy owns the atlas budget, but never above the device's array-layer limit.
+    const textureLayerLimit = Math.min(
+        base.textureLayerLimit,
+        capabilities.maxArrayTextureLayers > 0 ? capabilities.maxArrayTextureLayers : base.textureLayerLimit,
+    );
 
     return {
         mode,
@@ -641,7 +676,11 @@ function buildPolicy(
         sceneMsaaMaxSamples: Math.min(base.sceneMsaaMaxSamples, sceneMsaaSamples),
         actorDistance: base.actorDistance,
         maxAnimatedActors: base.maxAnimatedActors,
-        textureLayerLimit: base.textureLayerLimit,
+        textureLayerLimit,
+        gpuMemoryCeiling: base.gpuMemoryCeiling,
+        cpuCacheCeiling: base.cpuCacheCeiling,
+        idbCacheCeiling: base.idbCacheCeiling,
+        workerCacheTotalBytes: base.workerCacheTotalBytes,
         workerCount,
         mapSquareCacheLimit,
         sceneChunkMaxSquares,
@@ -712,7 +751,9 @@ export function computePerformancePolicy(
             resolvedAutoTier = auto.tier;
         }
     }
-    return buildPolicy(mode, facts, overrides, resolvedAutoTier, capabilities);
+    const policy = buildPolicy(mode, facts, overrides, resolvedAutoTier, capabilities);
+    setResourceLedger(createResourceLedger(policy));
+    return policy;
 }
 
 export function initPerformancePolicy(configManager: ConfigManager): PerformancePolicy {
@@ -749,14 +790,23 @@ export interface WorkerPerformancePolicy {
     mapSquareCacheLimit: number;
     sceneChunkMaxSquares: number;
     sceneChunkMaxBytes: number;
+    textureLayerLimit: number;
+    idbCacheByteLimit: number;
 }
 
-export function getWorkerPerformancePolicy(): WorkerPerformancePolicy {
+/**
+ * Per-worker limits. The scene-chunk cache is a single total budget divided among the pool;
+ * sending every worker the full total multiplied memory by the worker count.
+ */
+export function getWorkerPerformancePolicy(workerCount?: number): WorkerPerformancePolicy {
     const policy = getPerformancePolicy();
+    const count = Math.max(1, (workerCount ?? policy.workerCount) | 0);
     return {
         mapSquareCacheLimit: policy.mapSquareCacheLimit,
         sceneChunkMaxSquares: policy.sceneChunkMaxSquares,
-        sceneChunkMaxBytes: policy.sceneChunkMaxBytes,
+        sceneChunkMaxBytes: Math.max(4 << 20, Math.floor(policy.workerCacheTotalBytes / count)),
+        textureLayerLimit: policy.textureLayerLimit,
+        idbCacheByteLimit: policy.idbCacheCeiling,
     };
 }
 

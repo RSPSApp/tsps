@@ -15,13 +15,16 @@ const OCHRE_SNELM = 3331;
 const BRONZE_DAGGER = 1205;
 const hooks = {};
 const shown = [];
+const answers = [];
 class Statement { constructor(index, itemId, text) { this.text = text; this.itemId = itemId; } }
 class Chain { constructor() { this.entries = []; } add(entry) { this.entries.push(entry); return this; } }
 const core = {
   ...PluginManager.getCoreApi(),
   ItemStatementDialogue: Statement,
+  StatementDialogue: class { constructor(index, text) { this.text = text; } },
   EndDialogue: class {},
   DialogueChainBuilder: Chain,
+  OptionDialogue: class { constructor(index, action) { answers.push(action); } setTitle() { return this; } },
 };
 Nest.register({
   core,
@@ -44,6 +47,7 @@ function createPlayer(itemId) {
   const inventory = {
     getItems: () => slots,
     getFreeSlots: () => 27,
+    getSlotForItemId: (id) => slots.findIndex((item) => item?.getId() === id),
     deleteAtSlot: (slot) => { slots[slot] = null; },
     adds: (id) => { slots[0] = { getId: () => id }; },
   };
@@ -94,11 +98,23 @@ test("a second item and an expensive one are refused", () => {
   use(player, BRONZE_DAGGER);
   player.slots[0] = { getId: () => STEEL_DAGGER };
   use(player, STEEL_DAGGER);
-  assert.equal(player.messages.at(-1), "There's already something in the nest.");
+  assert.equal(shown.at(-1), "There's already something in the nest.");
   assert.equal(player.slots[0].getId(), STEEL_DAGGER);
   const WHIP = 4151;
   const rich = createPlayer(WHIP);
   use(rich, WHIP);
   assert.match(shown.at(-1), /quite valuable/);
   assert.equal(rich.slots[0].getId(), WHIP);
+});
+
+test("dragon claws moved while the confirm is open are still placed on Yes", () => {
+  const CLAWS = 13652;
+  const player = createPlayer(CLAWS);
+  player.getPacketSender = () => ({ sendVarbit: (id, value) => player.varbits.push([id, value]), sendInterfaceRemoval() {} });
+  use(player, CLAWS);
+  player.slots[3] = player.slots[0];
+  player.slots[0] = null;
+  answers.at(-1).executeOption(1);
+  assert.equal(player.getAttribute("aldarin-nest:item"), CLAWS);
+  assert.equal(player.slots[3], null);
 });

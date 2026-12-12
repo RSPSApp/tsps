@@ -66,7 +66,10 @@ function useOnNest(event) {
   if (objectId !== NEST_LOC) return;
   event.handled = true;
   if (storedItem(player)) {
-    player.sendMessage(OCCUPIED);
+    const { DialogueChainBuilder, StatementDialogue, EndDialogue } = core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new StatementDialogue(0, OCCUPIED))
+      .add(new EndDialogue(1)));
     return;
   }
   const item = definition(itemId);
@@ -81,7 +84,9 @@ function confirm(player, itemId, slot) {
   const { DialogueChainBuilder, ItemStatementDialogue, OptionDialogue } = core;
   const answer = (option) => {
     player.getPacketSender().sendInterfaceRemoval();
-    if (option === 1) place(player, itemId, slot);
+    // The claws may have moved while the question was open.
+    const now = player.getInventory().getItems()[slot]?.getId() === itemId ? slot : player.getInventory().getSlotForItemId(itemId);
+    if (option === 1 && now >= 0) place(player, itemId, now);
   };
   player.getDialogueManager().startDialogues(new DialogueChainBuilder()
     .add(new ItemStatementDialogue(0, itemId, CONFIRM))

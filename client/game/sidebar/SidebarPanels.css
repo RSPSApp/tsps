@@ -895,11 +895,6 @@
     overflow-wrap: anywhere;
 }
 
-.rl-qh-complete {
-    font-family: var(--rl-font-bold);
-    color: #8ade8a;
-}
-
 /* QuestStepPanel: 5px above each section; the header is DARKER_GRAY.darker() with white bold
    text (7 7 3 7 inset), BRAND_ORANGE with black text while current. applyDimmer darkens the
    header text of a collapsed section. The body is DARKER_GRAY, 10px 5px inset. */

@@ -70,6 +70,28 @@ test('a native route still answers when the bridge never started',async()=>{
  assert.equal(calls.length,0,'the bridge is never asked');
 });
 
+test('the agent tool reports a quest finished while helped as complete, not closed',async()=>{
+ const quest={key:'recipe_for_disaster',name:'Recipe for Disaster',varpId:1850,getStage:()=>4,isStarted:()=>true,isComplete:()=>false,varpValue:()=>4};
+ let reply='active';
+ const runtime=new QuestHelperRuntime({getQuests:()=>[quest],bridge:{catalog:async()=>({quests:[]}),evaluate:async()=>{throw new Error('unreachable');},close:async()=>{}},send:()=>{},nativeResult:()=>({status:reply,activeStep:reply==='active'?{id:'rfd',text:['Rescue Pirate Pete']}:null,panels:[],diagnostics:[]})});
+ const player={getAttribute:()=>0,getInventory:()=>({getItems:()=>[]}),getEquipment:()=>({getItems:()=>[]}),getLocation:()=>({getX:()=>3206,getY:()=>3213,getZ:()=>0}),getUsername:()=>'Fixture'};
+ const call=()=>runtime.evaluateHeadless(player,{questKey:quest.key,snapshot:{localPlayer:{}}});
+ assert.equal((await call()).status,'active');
+ reply='complete';
+ const done=await call();
+ assert.equal(done.status,'complete',`documented statuses only: ${done.status}`);
+ assert.deepEqual(done.activeStep.text,['Quest completed!']);
+ assert.equal((await call()).status,'complete');
+});
+
+test('a bridge helper shut down on finishing is reopened once for the agent tool',async()=>{
+ const f=fixture();const sessions=[];
+ f.bridge.evaluate=async request=>{sessions.push(request.session);return sessions.length===1?{...bridgeResult(request),status:'closed',activeStep:null}:{...bridgeResult(request),status:'complete',activeStep:{id:'done',text:['Quest completed!'],targets:[]}};};
+ const result=await headless(f,'cooks_assistant');
+ assert.equal(result.status,'complete');
+ assert.equal(sessions.length,2);assert.notEqual(sessions[0],sessions[1],'the reopen uses a fresh engine session');
+});
+
 test('the client result is tapped without changing what the browser receives',async()=>{
  const f=fixture();
  await f.send({type:'catalog'});

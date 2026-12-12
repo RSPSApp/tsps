@@ -56,6 +56,14 @@ async function main(){
     bus.post(new PluginMessage("quest-helper",{type:"error",protocol:1,session:resent.session,sequence:resent.sequence,code:"QUEST_HELPER_UNAVAILABLE",message:"bridge down"}));assert.equal(plugin.getState().result,null,"any other error still clears the guide");assert.equal(plugin.getState().status,"bridge down");
     plugin.selectQuest("sheep");assert.equal(client.tileHighlightManager.getRenderEntries().length,0);assert.equal(hintArrow.type,0,"switching quests immediately clears navigation");bus.post(new PluginMessage("quest-helper",response));assert.equal(plugin.getState().result,null);assert.equal(hintArrow.type,0,"stale responses cannot restore an arrow");
     assert.equal(config.getConfiguration("questhelper","selectedQuest"),"sheep");
+    // QuestManager.handleVarbitChanged -> shutDownQuest: a quest finished while helped closes and the list comes back.
+    {Date.now=()=>nativeNow()+8000;bus.post(new GameTick());Date.now=nativeNow;const sheep=requests.filter(x=>x.type==="evaluate").at(-1);assert.equal(sheep.questKey,"sheep");
+    bus.post(new PluginMessage("quest-helper",{...response,questKey:"sheep",session:sheep.session,sequence:sheep.sequence,status:"complete",activeStep:{...response.activeStep,text:["Quest completed!"]}}));
+    assert.equal(plugin.getState().selected,"sheep","a quest opened when already finished stays open on \"Quest completed!\"");
+    Date.now=()=>nativeNow()+10000;bus.post(new GameTick());Date.now=nativeNow;const last=requests.filter(x=>x.type==="evaluate").at(-1);assert.notEqual(last,sheep);
+    bus.post(new PluginMessage("quest-helper",{...response,questKey:"sheep",session:last.session,sequence:last.sequence,status:"closed",activeStep:null}));
+    assert.equal(plugin.getState().selected,"","the helper shut down");assert.equal(plugin.getState().result,null);assert.equal(config.getConfiguration("questhelper","selectedQuest"),"");
+    plugin.selectQuest("sheep");}
     bus.post(new GameStateChanged(GameState.LOGIN_SCREEN));assert.equal(client.varManager.varpChangeListeners.size,0);assert.equal(plugin.getState().result,null);assert.equal(hintArrow.type,0);
     client.localPlayerName="B";bus.post(new GameTick());const current=requests.filter(x=>x.type==="evaluate").at(-1);assert.notEqual(current.session,request.session);bus.post(new PluginMessage("quest-helper",response));assert.equal(plugin.getState().result,null);
     await manager.setPluginEnabled(QuestHelperPlugin,false);assert.equal(manager.getInjector().get<ClientToolbar>(ClientToolbar).getNavigations().length,0);assert.equal(client.varManager.varpChangeListeners.size,0);assert.equal(client.tileHighlightManager.getRenderEntries().length,0);assert.equal(hintArrow.type,0);

@@ -602,6 +602,11 @@ export class MovementQueue {
 
     public process() {
         this.movedThisCycle = false;
+        // Before anything below: processFollowing() resets the trail tile of a leader who is following too.
+        if (this.player) {
+            this.beforeStep = { cycle: World.getProcessCycle(), at: this.character.getLocation(),
+                followX: this.followX, followY: this.followY, moving: this.isMoving };
+        }
         const heldStep = this.heldStep;
         this.heldStep = null;
         if (heldStep) {
@@ -658,11 +663,6 @@ export class MovementQueue {
         let stepsMoved = 0;
         this.stepBlocked = false;
         this.stepBlockedByEntity = false;
-
-        if (this.player) {
-            this.beforeStep = { cycle: World.getProcessCycle(), at: start,
-                followX: this.followX, followY: this.followY, moving: this.isMoving };
-        }
 
         while (steps-- > 0) {
             while (this.points.peekFirst()?.position.equals(current)) {

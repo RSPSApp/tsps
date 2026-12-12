@@ -223,3 +223,25 @@ test('Follow ignores yourself and a dead or unregistered target', async (t) => {
   PlayerOptionPacketListener.executeClientOption(follower.p, other.p.getIndex(), 3);
   assert.ok(!follower.p.getFollowing());
 });
+
+// A leader who is itself following resets its trail tile mid-tick; its own follower must not see that.
+for (const frontFirst of [true, false]) {
+  test(`a follow chain trails a tick behind (${frontFirst ? 'front' : 'back'} processed first)`, async (t) => {
+    const a = actor(t, 3239, 3217), b = actor(t, 3240, 3218), c = actor(t, 3241, 3219);
+    for (const e of [a, b, c]) e.p.setRunning(false);
+    follow(b, a);
+    follow(c, b);
+    const cycle = t.mock.method(core.World, 'getProcessCycle', () => 0);
+
+    a.p.getMovementQueue().requestWalk(new core.Location(3230, 3208, 0));
+    const walked = [b.p.getLocation().clone()];
+    for (let i = 1; i <= 8; i++) {
+      cycle.mock.mockImplementation(() => i);
+      for (const e of frontFirst ? [a, b, c] : [c, b, a]) e.p.getMovementQueue().process();
+      walked.push(b.p.getLocation().clone());
+      if (i < 4) continue;
+      assert.ok(c.p.getLocation().equals(walked[i - 2]),
+        `tick ${i}: third at ${c.p.getLocation()} should be at ${walked[i - 2]}`);
+    }
+  });
+}

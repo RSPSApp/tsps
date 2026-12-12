@@ -12,7 +12,8 @@
  *  - Paths: doors, gates, ladders, the bank and the poll booth
  *  - Leave: starting, the skip offer, the Home Teleport off the island and the starter kit
  *
- * Off in the shipped world.json ("plugins"); a world turns it on in its world.local.json.
+ * On in the shipped world.json, as in OSRS; a world turns it off with "plugins": { "TutorialIsland": false }
+ * in its world.local.json.
  */
 const Common = require("./tutorialisland/Common.TutorialIsland");
 
@@ -26,6 +27,10 @@ module.exports = {
     "TutorialIsland:allowSkip": {
       type: "boolean", label: "Allow skipping Tutorial Island", default: true,
       help: "The Gielinor Guide offers new players to skip the island, which misses some starter items and steps. Turn off to make everyone complete it.",
+    },
+    "TutorialIsland:starterKit": {
+      type: "json", label: "Starter kit", defaultText: "The OSRS starter kit (bronze tools and weapons, runes, food)",
+      help: "The items new players get on finishing or skipping the island, replacing the OSRS kit, e.g. [{ \"id\": 1351, \"amount\": 1 }, { \"id\": \"COINS\", \"amount\": 5000 }]. An id is an item id or an item name such as BRONZE_AXE; amount defaults to 1, up to 2147483647. What doesn't fit the inventory goes to the bank, or to the floor (noted where it can be) for an Ultimate Ironman. An empty list gives nothing; the 25 bank coins are still given.",
     },
   },
   register(api) {

@@ -3,6 +3,7 @@ import type { SeqTypeLoader } from "../rs/config/seqtype/SeqTypeLoader";
 import { WidgetLoader } from "./WidgetLoader";
 import type { WidgetNode } from "./WidgetNode";
 import { runCs1 } from "./cs1/runCs1";
+import { hasWidgetInteraction } from "./hasWidgetInteraction";
 import { layoutSingleWidget, layoutWidgets, setWidgetLayoutAdjuster, type WidgetLike } from "./layout/WidgetLayout";
 import {
     isPortraitModeEnabled,
@@ -10,6 +11,8 @@ import {
     setMobilePortraitLayoutActive,
 } from "../game/plugins/portraitmode/PortraitLayout";
 import { adjustMobileHudWidget } from "../game/widgets/MobileHudLayout";
+import { isMobileWorldMapOpen } from "../game/widgets/MobileWorldMapLayout";
+import { isMobileMainModalOpen } from "../game/widgets/MobileMainModalFit";
 
 export type { WidgetNode };
 
@@ -25,6 +28,10 @@ type TimerWidgetPath = {
     parent?: TimerWidgetPath;
     containerUid?: number;
 };
+
+type ShortcutWidgetPath = { widget: WidgetNode; parent?: ShortcutWidgetPath };
+
+const NO_WIDGETS: readonly WidgetNode[] = Object.freeze([]);
 
 /** ContentType constants from OSRS client */
 export const ContentType = {
@@ -72,6 +79,165 @@ const REBUILD_SIGNATURE_SKIP = new Set([
     "modelFrameCycle",
 ]);
 
+/** Where the renderer last drew a widget and its text. */
+const DRAWN_POSITION = [
+    "_absX", "_absY", "_absLogicalX", "_absLogicalY", "_absWidth", "_absHeight", "_absScaleX", "_absScaleY",
+    "_textBounds",
+] as const;
+
+/** Computed layout, which hit testing reads; a rebuilt child is 0x0 until it is laid out. */
+const COMPUTED_LAYOUT = ["x", "y", "width", "height"] as const;
+
+/**
+ * Gives an identical rebuild, which isn't redrawn, what drawing gave the children it replaced:
+ * their screen position, measured text and size. `onKept` gets each replaced pair.
+ */
+function keepDrawnState(
+    from: readonly any[] | null | undefined,
+    to: readonly any[] | null | undefined,
+    onKept?: (before: WidgetNode, after: WidgetNode) => void,
+): void {
+    if (!from || !to || from === to) return;
+    for (let i = 0; i < to.length; i++) {
+        const before = from[i], after = to[i];
+        if (!before || !after || before === after) continue;
+        for (const key of DRAWN_POSITION) if (before[key] !== undefined) after[key] = before[key];
+        // Left marked invalid: the next layout pass still computes it.
+        if (before._absX !== undefined && !after.isLayoutValid) {
+            for (const key of COMPUTED_LAYOUT) after[key] = before[key];
+        }
+        onKept?.(before, after);
+        keepDrawnState(before.children, after.children, onKept);
+    }
+}
+
+/** A device-pixel rect of the widget canvas. */
+export type WidgetDirtyRect = { x: number; y: number; w: number; h: number };
+
+/** Rounding slack around a rect computed ahead of the draw, plus a text shadow's pixel. */
+const REBUILD_RECT_PAD = 2;
+/** Past this many separate rects, one around them all is cheaper than a tree walk for each. */
+const REBUILD_MAX_RECTS = 16;
+
+/**
+ * Where a rebuilt parent's changed dynamic children were drawn and where the new ones will be,
+ * as device rects inside the parent (a layer, which clips its children). A child that draws the
+ * same as the one it replaces (`sameDrawing`, wherever each is put) in the same place is left
+ * alone and reported to `kept`, as it is not drawn again. Undefined when the rects can't be told before drawing:
+ * - the parent is not a layer or has not been drawn;
+ * - a child is not a plain rectangle, unrotated sprite or text, or has children of its own;
+ * - a text child is new or says something else: text may run past its box, and only drawing
+ *   measures it. One that only moved fits as the one it replaces did.
+ */
+export function rebuiltChildrenRects(
+    parent: WidgetNode,
+    before: readonly (WidgetNode | null | undefined)[] | null | undefined,
+    ensureLayout: (child: WidgetNode) => void,
+    sameDrawing: (before: WidgetNode, after: WidgetNode) => boolean,
+    kept?: (before: WidgetNode, after: WidgetNode) => void,
+): WidgetDirtyRect[] | undefined {
+    const p = parent as any;
+    // Only a layer offsets its children by its scroll and clips them to itself.
+    if (parent.type !== 0 && parent.type !== 11) return undefined;
+    const finite = (...values: unknown[]) => values.every((value) => typeof value === "number" && Number.isFinite(value));
+    if (!finite(p._absX, p._absY, p._absWidth, p._absHeight, p._absLogicalX, p._absLogicalY, p._absScaleX, p._absScaleY)) {
+        return undefined;
+    }
+    // Rectangles, text and sprites; a model or a line is not bounded by its box, nor is a
+    // rotated sprite or a legacy component's (drawn at the sprite's own size).
+    const simple = (child: any) => (child.type === 3 || child.type === 4 || child.type === 5) &&
+        child.isIf3 !== false && !(child.type === 5 && child.spriteAngle) &&
+        !(Array.isArray(child.children) && child.children.length > 0);
+
+    type Box = { x0: number; y0: number; x1: number; y1: number };
+    /** Where a replaced child was drawn; undefined if it never was (hidden, or replaced before a draw). */
+    const drawnBox = (child: any): Box | undefined => finite(child._absX, child._absY, child._absWidth, child._absHeight)
+        ? { x0: child._absX, y0: child._absY, x1: child._absX + child._absWidth, y1: child._absY + child._absHeight }
+        : undefined;
+    /** Whether the text a drawn child showed stayed inside its box (with the pad the rects get). */
+    const textFitted = (child: any, box: Box): boolean => {
+        const text = child._textBounds;
+        if (!text) return !child.text;
+        return finite(text.x, text.y, text.width, text.height) &&
+            text.x >= box.x0 - REBUILD_RECT_PAD && text.y >= box.y0 - REBUILD_RECT_PAD &&
+            text.x + text.width <= box.x1 + REBUILD_RECT_PAD && text.y + text.height <= box.y1 + REBUILD_RECT_PAD;
+    };
+    // As renderWidgetTree places a child: the parent's logical position less its scroll, plus the
+    // child's laid-out x/y, scaled and offset like the parent itself.
+    const offsetX = p._absX - p._absLogicalX * p._absScaleX, offsetY = p._absY - p._absLogicalY * p._absScaleY;
+    const originX = p._absLogicalX - (parent.scrollX || 0), originY = p._absLogicalY - (parent.scrollY || 0);
+    const comingBox = (child: WidgetNode): Box | undefined => {
+        if (child.hidden || child.isHidden) return undefined;
+        if (!child.isLayoutValid) ensureLayout(child);
+        const x = originX + (child.x | 0), y = originY + (child.y | 0);
+        const x0 = Math.round(x * p._absScaleX + offsetX), y0 = Math.round(y * p._absScaleY + offsetY);
+        return {
+            x0,
+            y0,
+            x1: Math.max(x0 + 1, Math.round((x + Math.max(1, child.width | 0)) * p._absScaleX + offsetX)),
+            y1: Math.max(y0 + 1, Math.round((y + Math.max(1, child.height | 0)) * p._absScaleY + offsetY)),
+        };
+    };
+
+    /**
+     * Whether a new child sits exactly where the one it replaces was drawn, by the unrounded
+     * logical position and size the renderer starts from. The device boxes can't tell: `will` is
+     * placed from the parent's rounded position, so at a fractional scale it can be a pixel off
+     * and land on the old box although the child moved.
+     */
+    const unmoved = (old: any, next: WidgetNode): boolean =>
+        old._absLogicalX === originX + (next.x | 0) && old._absLogicalY === originY + (next.y | 0) &&
+        (old.width | 0) === (next.width | 0) && (old.height | 0) === (next.height | 0) &&
+        old._absScaleX === p._absScaleX && old._absScaleY === p._absScaleY;
+
+    const boxes: Box[] = [];
+    const after = parent.children ?? [];
+    const count = Math.max(before?.length ?? 0, after.length);
+    for (let i = 0; i < count; i++) {
+        const old = before?.[i] ?? undefined, next = after[i] ?? undefined;
+        if ((old && !simple(old)) || (next && !simple(next))) return undefined;
+        const was = old ? drawnBox(old) : undefined, will = next ? comingBox(next) : undefined;
+        const same = !!old && !!next && sameDrawing(old, next);
+        // A child that can be clicked is always drawn: deleting the old one dropped its click
+        // target, and only drawing registers the new one's.
+        if (same && was && will && !hasWidgetInteraction(next) && unmoved(old, next)) {
+            kept?.(old!, next!);
+            continue;
+        }
+        if (old && was && old.type === 4 && !textFitted(old, was)) return undefined;
+        if (next && will && next.type === 4 && next.text && !(same && was && textFitted(old, was))) return undefined;
+        if (was) boxes.push(was);
+        if (will) boxes.push(will);
+    }
+
+    // Every dirty rect costs a walk of the widget tree, and a box's parts (its border, fill and
+    // text, where they were and where they go) overlap: those share a rect. Parts that are apart,
+    // as a corner label and a box at the mouse are, keep their own.
+    const around = (a: Box, b: Box): Box =>
+        ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });
+    const near = (a: Box, b: Box) => a.x0 <= b.x1 + REBUILD_RECT_PAD && b.x0 <= a.x1 + REBUILD_RECT_PAD &&
+        a.y0 <= b.y1 + REBUILD_RECT_PAD && b.y0 <= a.y1 + REBUILD_RECT_PAD;
+    let merged: Box[] = [];
+    for (let box of boxes) {
+        for (let i = 0; i < merged.length; i++) {
+            if (!near(box, merged[i])) continue;
+            box = around(box, merged[i]);
+            merged.splice(i, 1);
+            i = -1;
+        }
+        merged.push(box);
+    }
+    if (merged.length > REBUILD_MAX_RECTS) merged = [merged.reduce(around)];
+    const rects: WidgetDirtyRect[] = [];
+    for (const box of merged) {
+        const x0 = Math.max(p._absX, Math.floor(box.x0) - REBUILD_RECT_PAD), y0 = Math.max(p._absY, Math.floor(box.y0) - REBUILD_RECT_PAD);
+        const x1 = Math.min(p._absX + p._absWidth, Math.ceil(box.x1) + REBUILD_RECT_PAD);
+        const y1 = Math.min(p._absY + p._absHeight, Math.ceil(box.y1) + REBUILD_RECT_PAD);
+        if (x1 > x0 && y1 > y0) rects.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    }
+    return rects;
+}
+
 /** The invalidation source of a script's layout ops (rs/cs2/handlers/WidgetOps.ts). */
 export const SCRIPT_LAYOUT = "script-layout";
 
@@ -102,6 +268,10 @@ export class WidgetManager {
     private readonly timerWidgets = new Map<number, WidgetNode>();
     private timerWidgetPaths?: TimerWidgetPath[];
     private timerRootInterface = -1;
+    /** The registered widgets with key bindings, by uid. */
+    private readonly shortcutWidgets = new Map<number, WidgetNode>();
+    private shortcutWidgetPaths?: ShortcutWidgetPath[];
+    private shortcutRootInterface = -1;
     private widgetUidsByGroup: Map<number, Set<number>> = new Map();
     /**
      * Dynamic UID allocator per group for CC_CREATE/CC_COPY.
@@ -130,11 +300,6 @@ export class WidgetManager {
      */
     private rootsByGroup: Map<number, WidgetNode[]> = new Map();
 
-    /**
-     * PERF: Cache of parentUid -> dense runtime children.
-     * Unlike `children`, this strips null gaps and excludes cache-linked IF1 children.
-     */
-    private dynamicChildrenByParent: Map<number, WidgetNode[]> = new Map();
     private serverOwnedWidgets: Set<number> = new Set();
 
     /**
@@ -164,6 +329,8 @@ export class WidgetManager {
 
     private lastMobileChatDisabled = false;
     private lastAllSettingsOpen = false;
+    private lastMobileWorldMapOpen = false;
+    private lastMobileMainModalOpen = false;
 
     /**
      * Lay the All Settings window (group 134) and the mobile main modal that hosts it out again
@@ -171,6 +338,21 @@ export class WidgetManager {
      * gives back the chat's space (MobileHudLayout). Call between frames.
      */
     syncMobileChatToggle(): void {
+        // The world map takes the whole mobile gameframe while it is open (MobileWorldMapLayout).
+        const worldMapOpen = this.rootInterface === 601 && isMobileWorldMapOpen(this);
+        if (worldMapOpen !== this.lastMobileWorldMapOpen) {
+            this.lastMobileWorldMapOpen = worldMapOpen;
+            const gameframe = this.groups.get(601)?.root;
+            if (gameframe) this.invalidateWidget(gameframe, "world-map");
+            this.invalidateAll();
+        }
+        // The main modal's host moves over on a narrow phone while it is in use (MobileMainModalFit).
+        const mainModalOpen = this.rootInterface === 601 && isMobileMainModalOpen(this);
+        if (mainModalOpen !== this.lastMobileMainModalOpen) {
+            this.lastMobileMainModalOpen = mainModalOpen;
+            const host = this.getWidgetByUid((601 << 16) | 26);
+            if (host) this.invalidateWidget(host, "main-modal");
+        }
         const disabled = this.isMobileChatDisabled?.() ?? false;
         const mainModal = (601 << 16) | 27;
         const settingsOpen = this.getSubInterface(mainModal)?.group === 134;
@@ -248,6 +430,8 @@ export class WidgetManager {
      * each time they are created, so whatever is keyed by uid must be dropped here.
      */
     onWidgetUnregistered?: (uid: number) => void;
+    /** A child was rebuilt identically and won't be redrawn: `after` stands where `before` was drawn. */
+    onWidgetRebuildKept?: (before: WidgetNode, after: WidgetNode) => void;
     onResizeListener?: (scriptId: number, sourceWidget: WidgetNode) => void;
     /** Invoker for runtime-set onResize handlers (set via IF_SETONRESIZE) */
     onResizeInvoker?: (sourceWidget: WidgetNode) => void;
@@ -317,6 +501,7 @@ export class WidgetManager {
     /** Set of dirty root indices - O(1) check instead of O(100) scan */
     private dirtyRoots: Set<number> = new Set();
     private preciseDirtyWidgets: Set<WidgetNode> = new Set();
+    private preciseDirtyRects: WidgetDirtyRect[] = [];
 
     // ========== PERF: Batch invalidation during script execution ==========
     /** When > 0, defer cascading invalidations until batch ends */
@@ -422,6 +607,7 @@ export class WidgetManager {
         this.frameLayoutsValidated = false;
         this.dirtyLayoutWidgets.clear();
         this.preciseDirtyWidgets.clear();
+        this.preciseDirtyRects = [];
 
         // NOTE: Viewport (3D scene) is rendered separately by WebGL renderer, not by widget overlay.
         // We do NOT mark it dirty here - only actual 2D UI changes should trigger widget redraws.
@@ -455,13 +641,21 @@ export class WidgetManager {
      * before. Scripts like the enhanced client's mouseover text (4726) rebuild the same
      * widgets every client cycle; the redraw waits until the rebuild is compared.
      */
-    private readonly childRebuilds = new Map<number, { parent: WidgetNode; before: string }>();
+    private readonly childRebuilds = new Map<
+        number,
+        { parent: WidgetNode; before: string; beforeOwn: string; children: WidgetNode["children"] }
+    >();
 
     /** Called before a script clears a widget's dynamic children. */
     beginChildRebuild(parent: WidgetNode): void {
         const uid = (parent.uid ?? -1) | 0;
         if (uid < 0 || this.childRebuilds.has(uid)) return;
-        this.childRebuilds.set(uid, { parent, before: this.rebuildSignature(parent) });
+        this.childRebuilds.set(uid, {
+            parent,
+            before: this.rebuildSignature(parent),
+            beforeOwn: this.rebuildSignature(parent, false),
+            children: parent.children,
+        });
     }
 
     /** Redraws the rebuilt widgets that came out different. Runs before the UI is drawn. */
@@ -469,9 +663,25 @@ export class WidgetManager {
         if (this.childRebuilds.size === 0) return;
         const rebuilds = [...this.childRebuilds.values()];
         this.childRebuilds.clear();
-        for (const { parent, before } of rebuilds) {
+        for (const { parent, before, beforeOwn, children } of rebuilds) {
             if (this.rebuildSignature(parent) !== before) {
-                this.invalidateWidgetRender(parent, "dynamic-children");
+                // Only the children changed (a box following the mouse): redraw where they were
+                // and where they will be, not the whole root the parent belongs to.
+                const rects = this.rebuildSignature(parent, false) === beforeOwn
+                    ? rebuiltChildrenRects(
+                        parent,
+                        children,
+                        (child) => this.ensureLayout(child),
+                        (old, next) => this.rebuildSignature(old, true, false) === this.rebuildSignature(next, true, false),
+                        // Still on screen as drawn, like the children of an identical rebuild.
+                        (old, next) => keepDrawnState([old], [next], this.onWidgetRebuildKept),
+                    )
+                    : undefined;
+                if (rects) this.preciseDirtyRects.push(...rects);
+                else this.invalidateWidgetRender(parent, "dynamic-children");
+            } else {
+                // Still on screen as drawn; plugins read where (Item Stats avoids the mouseover box).
+                keepDrawnState(children, parent.children, this.onWidgetRebuildKept);
             }
         }
     }
@@ -487,12 +697,21 @@ export class WidgetManager {
         return false;
     }
 
-    /** What a widget and its dynamic children draw: their own settings, not computed layout. */
-    private rebuildSignature(w: WidgetNode): string {
+    /**
+     * What a widget and its dynamic children draw: their own settings, not computed layout.
+     * Without `withChildren`, only the widget's own; without `withPosition`, wherever it is put.
+     */
+    private rebuildSignature(w: WidgetNode, withChildren = true, withPosition = true): string {
         const parts: string[] = [];
         const visit = (node: any) => {
+            // The transmit pass stamps every widget it visits; a rebuilt child has no stamp yet. That
+            // only counts for a child that can be clicked: deleting the old one dropped its click
+            // target, and the redraw registers the new one's.
+            const skipStamp = node === w || !hasWidgetInteraction(node);
             for (const key of Object.keys(node)) {
                 if (key.charCodeAt(0) === 95 /* _ */ || REBUILD_SIGNATURE_SKIP.has(key)) continue;
+                if (skipStamp && key === "lastTransmitCycle") continue;
+                if (!withPosition && (key === "rawX" || key === "rawY")) continue;
                 const value = node[key];
                 const kind = typeof value;
                 if (kind === "number" || kind === "string" || kind === "boolean") {
@@ -502,7 +721,7 @@ export class WidgetManager {
                 }
             }
             parts.push("|");
-            if (Array.isArray(node.children)) {
+            if (withChildren && Array.isArray(node.children)) {
                 for (const child of node.children) {
                     if (child) visit(child);
                     else parts.push("-");
@@ -548,6 +767,11 @@ export class WidgetManager {
     invalidateWidgetRect(w: WidgetNode | null | undefined): void {
         if (!w) return;
         this.preciseDirtyWidgets.add(w);
+    }
+
+    /** Device rects to redraw besides the dirty roots and widgets: rebuilt children, old and new. */
+    getPreciseDirtyRects(): readonly WidgetDirtyRect[] {
+        return this.preciseDirtyRects;
     }
 
     getPreciseDirtyWidgets(): WidgetNode[] {
@@ -1259,6 +1483,66 @@ export class WidgetManager {
         return this.getTimerWidgetPaths().some(path => path.widget === widget && this.isTimerPathVisible(path));
     }
 
+    /** Called after registering a widget or changing its key bindings. */
+    updateShortcutWidget(widget: WidgetNode): void {
+        if (this.widgetByUid.get(widget.uid) !== widget) return;
+        if (widget.hasKeyBindings) {
+            if (this.shortcutWidgets.get(widget.uid) === widget) return;
+            this.shortcutWidgets.set(widget.uid, widget);
+        } else if (!this.shortcutWidgets.delete(widget.uid)) {
+            return;
+        }
+        this.shortcutWidgetPaths = undefined;
+    }
+
+    /**
+     * Where each widget with key bindings sits in the open interfaces, in the order shortcuts are
+     * handled: a widget, its static children, its dynamic children, then what is mounted on it.
+     * Hidden branches are included, so showing a tab doesn't need another tree walk.
+     */
+    private getShortcutWidgetPaths(): ShortcutWidgetPath[] {
+        if (this.shortcutWidgetPaths && this.shortcutRootInterface === this.rootInterface) {
+            return this.shortcutWidgetPaths;
+        }
+        const paths: ShortcutWidgetPath[] = [];
+        // `visited` is per place a group is mounted: it can be in a hidden one and a visible one.
+        // `mounts` are the containers above, so a group mounted inside itself ends the walk.
+        const visit = (
+            widget: WidgetNode, parent: ShortcutWidgetPath | undefined, visited: Set<WidgetNode>, mounts: readonly number[],
+        ) => {
+            if (!widget || visited.has(widget)) return;
+            visited.add(widget);
+            const path = { widget, parent };
+            if (this.shortcutWidgets.get(widget.uid) === widget) paths.push(path);
+            for (const child of this.getStaticChildrenByParentUid(widget.uid)) visit(child, path, visited, mounts);
+            for (const child of widget.children ?? []) if (child) visit(child, path, visited, mounts);
+            const mounted = this.interfaceParents.get(widget.uid);
+            if (!mounted || mounts.includes(widget.uid)) return;
+            const inMount = new Set<WidgetNode>();
+            const inner = [...mounts, widget.uid];
+            for (const root of this.getAllGroupRoots(mounted.group)) visit(root, path, inMount, inner);
+        };
+        if (this.shortcutWidgets.size > 0) {
+            const visited = new Set<WidgetNode>();
+            for (const root of this.getAllGroupRoots(this.rootInterface)) visit(root, undefined, visited, []);
+        }
+        this.shortcutRootInterface = this.rootInterface;
+        return this.shortcutWidgetPaths = paths;
+    }
+
+    /** The visible widgets with key bindings (CC_SETOPKEY...), in the order shortcuts are handled. */
+    getActiveShortcutWidgets(): WidgetNode[] {
+        const active = new Set<WidgetNode>();
+        for (const path of this.getShortcutWidgetPaths()) {
+            let shown = !active.has(path.widget);
+            for (let current: ShortcutWidgetPath | undefined = path; shown && current; current = current.parent) {
+                if (current.widget.hidden) shown = false;
+            }
+            if (shown && !this.isEffectivelyHidden(path.widget.uid)) active.add(path.widget);
+        }
+        return [...active];
+    }
+
     /**
      * Return whether a RESUME_PAUSEBUTTON click should be sent now.
      *
@@ -1317,21 +1601,22 @@ export class WidgetManager {
         }
         const parentUid = (widget.parentUid ?? -1) | 0;
         if (parentUid >= 0 && this.isRuntimeChildNode(parentUid, widget)) {
-            this.dynamicChildrenByParent.delete(parentUid);
+            this.invalidateDynamicChildrenCache(parentUid);
         }
     }
 
     invalidateDynamicChildrenCache(parent: number | WidgetNode | null | undefined): void {
-        if (typeof parent === "number") {
-            if (parent >= 0) this.dynamicChildrenByParent.delete(parent | 0);
-            return;
-        }
-        if (parent && typeof parent.uid === "number") {
-            this.dynamicChildrenByParent.delete(parent.uid | 0);
-        }
+        const node = typeof parent === "number" ? this.widgetByUid.get(parent | 0) : parent;
+        if (node?._dynamicChildren) node._dynamicChildren = undefined;
     }
 
-    getDynamicChildrenByParent(parent: number | WidgetNode | null | undefined): WidgetNode[] {
+    /**
+     * A widget's runtime children. Unlike `children`, this strips null gaps and excludes
+     * cache-linked IF1 children. The list is cached on the widget, not in a Map by uid: timer
+     * scripts rebuild children every client cycle, and a Map key that is deleted and set again
+     * that often leaves V8 a chain of dead entries that each lookup walks (1 ms and more).
+     */
+    getDynamicChildrenByParent(parent: number | WidgetNode | null | undefined): readonly WidgetNode[] {
         const parentUid =
             typeof parent === "number"
                 ? parent | 0
@@ -1339,27 +1624,22 @@ export class WidgetManager {
                   ? parent.uid | 0
                   : -1;
         if (parentUid < 0) {
-            return [];
+            return NO_WIDGETS;
         }
 
-        const cached = this.dynamicChildrenByParent.get(parentUid);
-        if (cached) {
-            return cached;
-        }
+        const node = typeof parent === "number" ? this.widgetByUid.get(parentUid) : parent;
+        const children = node?.children;
+        if (!node || !Array.isArray(children)) return NO_WIDGETS;
+        // A replaced `children` array (or a copied widget's own) never matches an older list.
+        const cached = node._dynamicChildren;
+        if (cached && cached.source === children) return cached.list;
 
-        const node: WidgetNode | null | undefined =
-            typeof parent === "number" ? this.widgetByUid.get(parentUid) : (parent ?? undefined);
-        const sparseChildren = node && Array.isArray(node.children) ? node.children : null;
         const denseChildren: WidgetNode[] = [];
-        if (sparseChildren) {
-            for (let i = 0; i < sparseChildren.length; i++) {
-                const child = sparseChildren[i];
-                if (this.isRuntimeChildNode(parentUid, child)) {
-                    denseChildren.push(child);
-                }
-            }
+        for (let i = 0; i < children.length; i++) {
+            const child = children[i];
+            if (this.isRuntimeChildNode(parentUid, child)) denseChildren.push(child);
         }
-        this.dynamicChildrenByParent.set(parentUid, denseChildren);
+        node._dynamicChildren = { source: children, list: denseChildren };
         return denseChildren;
     }
 
@@ -1421,6 +1701,7 @@ export class WidgetManager {
             this.structureVersion++;
             this.modelWidgets = undefined;
             this.updateTimerWidget(widget);
+            this.updateShortcutWidget(widget);
             this.maybeInvalidateDynamicChildrenCache(widget);
         }
     }
@@ -1435,6 +1716,7 @@ export class WidgetManager {
         this.structureVersion++;
         this.modelWidgets = undefined;
         if (this.timerWidgets.delete(uid)) this.timerWidgetPaths = undefined;
+        if (this.shortcutWidgets.delete(uid) || this.interfaceParents.has(uid)) this.shortcutWidgetPaths = undefined;
         this.onWidgetUnregistered?.(uid);
     }
 
@@ -1449,6 +1731,10 @@ export class WidgetManager {
             this.structureVersion++;
             this.modelWidgets = undefined;
             if (this.timerWidgets.delete(widget.uid)) this.timerWidgetPaths = undefined;
+            // A deleted mount container takes the shortcuts of what is mounted on it along.
+            if (this.shortcutWidgets.delete(widget.uid) || this.interfaceParents.has(widget.uid)) {
+                this.shortcutWidgetPaths = undefined;
+            }
             this.onWidgetUnregistered?.(widget.uid);
         }
         if (Array.isArray(widget.children)) {
@@ -1509,11 +1795,12 @@ export class WidgetManager {
         this.widgetByUid.clear();
         this.modelWidgets = undefined;
         this.timerWidgets.clear();
+        this.shortcutWidgets.clear();
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         this.widgetUidsByGroup.clear();
         this.staticChildrenByParent.clear();
         this.rootsByGroup.clear();
-        this.dynamicChildrenByParent.clear();
         this.loadedGroups = [];
         this.groupsLoadedForLookup.clear();
         this.loader.clearCache();
@@ -1557,6 +1844,7 @@ export class WidgetManager {
         // Reset dirty tracking
         this.dirtyRoots.clear();
         this.preciseDirtyWidgets.clear();
+        this.preciseDirtyRects = [];
         this.batchDepth = 0;
         this.pendingInvalidations.clear();
         this.dirtyLayoutWidgets.clear();
@@ -1653,7 +1941,6 @@ export class WidgetManager {
         for (const uid of this.widgetByUid.keys()) {
             if ((uid >>> 16) !== groupId) continue;
             this.widgetByUid.delete(uid);
-            this.dynamicChildrenByParent.delete(uid);
         }
         for (const uid of this.serverOwnedWidgets) {
             if ((uid >>> 16) === groupId) this.serverOwnedWidgets.delete(uid);
@@ -1826,6 +2113,7 @@ export class WidgetManager {
                 this.widgetByUid.set(uid, node);
                 this.modelWidgets = undefined;
                 this.updateTimerWidget(node);
+                this.updateShortcutWidget(node);
                 uids.add(uid);
             }
             const nodeGroupId = typeof node.groupId === "number" ? node.groupId | 0 : groupId;
@@ -1876,8 +2164,12 @@ export class WidgetManager {
 
     private clearGroupIndex(groupId: number) {
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         for (const uid of this.timerWidgets.keys()) {
             if ((uid >>> 16) === (groupId | 0)) this.timerWidgets.delete(uid);
+        }
+        for (const uid of this.shortcutWidgets.keys()) {
+            if ((uid >>> 16) === (groupId | 0)) this.shortcutWidgets.delete(uid);
         }
         const tracked = this.widgetUidsByGroup.get(groupId);
         if (!tracked) {
@@ -1886,7 +2178,6 @@ export class WidgetManager {
         for (const uid of tracked) {
             // PERF: Also clean up from staticChildrenByParent index
             const widget = this.widgetByUid.get(uid);
-            this.dynamicChildrenByParent.delete(uid);
             if (widget && typeof widget.parentUid === "number" && widget.parentUid !== -1) {
                 const siblings = this.staticChildrenByParent.get(widget.parentUid);
                 if (siblings) {
@@ -1896,7 +2187,6 @@ export class WidgetManager {
                         this.staticChildrenByParent.delete(widget.parentUid);
                     }
                 }
-                this.dynamicChildrenByParent.delete(widget.parentUid);
             }
             this.widgetByUid.delete(uid);
             this.modelWidgets = undefined;
@@ -1938,6 +2228,7 @@ export class WidgetManager {
             this.groupToContainerUid.set(parent.group, target);
         }
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         // Mounted interfaces keep their server flags when only the gameframe changes (e.g. an open bank).
         const gameframes = [161, 164, 165, 548, 601];
         if (gameframes.includes(this.rootInterface) && gameframes.includes(groupId)) {
@@ -2099,6 +2390,7 @@ export class WidgetManager {
         this.interfaceParents.set(targetUid, { group: groupId, type, closeOnOutsideClick });
         this.structureVersion++;
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         // PERF: Maintain reverse lookup for O(1) visibility checks
         this.groupToContainerUid.set(groupId, targetUid);
 
@@ -2206,6 +2498,7 @@ export class WidgetManager {
         this.interfaceParents.delete(targetUid);
         this.structureVersion++;
         this.timerWidgetPaths = undefined;
+        this.shortcutWidgetPaths = undefined;
         // PERF: Maintain reverse lookup for O(1) visibility checks
         this.groupToContainerUid.delete(parent.group);
         // Clear any widget flag overrides for the closed interface group.
@@ -2590,6 +2883,7 @@ export class WidgetManager {
     }
 
     private lastMinimapSignature = NaN;
+    private lastMinimapDots = NaN;
     private lastMinimapWidget: WidgetNode | null = null;
     private lastMinimapRedrawMs = -Infinity;
 
@@ -2597,9 +2891,16 @@ export class WidgetManager {
      * Redraws the minimap's own rectangle while it is on screen: its zoom, the player, the dots
      * and the destination flag all change it, and none of them marks a widget dirty. With a
      * `signature` of what it shows (minimapSignature), an unchanged minimap is only redrawn
-     * every `refreshMs`; without one it is redrawn every frame.
+     * every `refreshMs`; without one it is redrawn every frame. A change in `dots` alone
+     * (minimapDotsSignature) waits until `dotsMs` after the last redraw.
      */
-    updateMinimap(signature?: number, nowMs: number = performance.now(), refreshMs: number = 0): void {
+    updateMinimap(
+        signature?: number,
+        nowMs: number = performance.now(),
+        refreshMs: number = 0,
+        dots: number = 0,
+        dotsMs: number = 0,
+    ): void {
         const minimap = this.minimapWidget;
         if (!minimap || !this.isMinimapMapVisible() || this.isEffectivelyHidden(minimap.uid)) {
             this.lastMinimapWidget = null;
@@ -2609,11 +2910,12 @@ export class WidgetManager {
             signature !== undefined &&
             signature === this.lastMinimapSignature &&
             minimap === this.lastMinimapWidget &&
-            nowMs - this.lastMinimapRedrawMs < refreshMs
+            nowMs - this.lastMinimapRedrawMs < (dots === this.lastMinimapDots ? refreshMs : dotsMs)
         ) {
             return;
         }
         this.lastMinimapSignature = signature ?? NaN;
+        this.lastMinimapDots = dots;
         this.lastMinimapWidget = minimap;
         this.lastMinimapRedrawMs = nowMs;
         this.invalidateWidgetRect(minimap);

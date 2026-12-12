@@ -10,6 +10,9 @@ const { ItemIds } = require('../dist/util/IdEnums');
 const { Animation } = require('../dist/game/model/Animation');
 const { Location } = require('../dist/game/model/Location');
 
+// Native checks start the real server; an ephemeral world-admin port keeps it off another checkout's 49600.
+process.env.WORLD_ADMIN_PORT = '0';
+
 const THREAD_USES_ATTRIBUTE = 'crafting:thread-uses';
 const TASK_ATTRIBUTE = 'crafting:task';
 const LEATHER_CRAFTING_ANIMATION = 1249;
@@ -71,8 +74,13 @@ function playerWith(entries = [], { level = 99, threadUses } = {}) {
     deleteAtSlot: (slot, amount) => { const item = inventory.getItems()[slot]; if (item) inventory.deleteNumber(item.getId(), amount); },
     addItem: item => amounts.set(item.id, (amounts.get(item.id) ?? 0) + item.getAmount()),
     adds: (id, amount = 1) => amounts.set(id, (amounts.get(id) ?? 0) + amount),
-    // A slot per unit, as these pottery items are unstackable.
-    getFreeSlots: () => Math.max(0, 28 - [...amounts.values()].reduce((n, amount) => n + amount, 0)),
+    // A slot per unit, except for stacks, which take one slot.
+    getFreeSlots: () => {
+      const { ItemDefinition } = PluginManager.getCoreApi();
+      const used = [...amounts].reduce((slots, [id, amount]) =>
+        amount > 0 ? slots + (ItemDefinition.forId(id).isStackable() ? 1 : amount) : slots, 0);
+      return Math.max(0, 28 - used);
+    },
     getItems: () => {
       const { Item, ItemDefinition } = PluginManager.getCoreApi();
       return [...amounts].filter(([, amount]) => amount > 0).flatMap(([id, amount]) =>
@@ -390,6 +398,157 @@ test('free-to-play worlds offer no dragonhide recipes', t => {
 test('other items used on a needle are left to other handlers', () => {
   const { player } = playerWith([[ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1]]);
   assert.equal(useNeedle(player, ItemIds.COINS).handled, false);
+});
+
+// Pheasant costume (#7609; Wiki: Pheasant costume, Pheasant tail feathers and each piece's
+// Creation table): a needle with thread, or a costume needle with none, on 15 pheasant tail
+// feathers, Crafting 2, 15 XP, 3 ticks, pieces Hat, Legs, Boots, Cape. No recording shows the
+// craft, so the menu, animation and lines follow leather.
+const PHEASANT_PIECES = [
+  [ItemIds.PHEASANT_HAT, 'a pheasant hat'],
+  [ItemIds.PHEASANT_LEGS, 'a pair of pheasant legs'],
+  [ItemIds.PHEASANT_BOOTS, 'a pair of pheasant boots'],
+  [ItemIds.PHEASANT_CAPE, 'a pheasant cape'],
+];
+
+function useNeedleOnFeathers(player, needleId = ItemIds.NEEDLE, reverse = false) {
+  const event = {
+    player,
+    usedItemId: reverse ? ItemIds.PHEASANT_TAIL_FEATHERS : needleId,
+    usedWithItemId: reverse ? needleId : ItemIds.PHEASANT_TAIL_FEATHERS,
+    handled: false,
+  };
+  handlers.handleNeedleOnFeathers(event);
+  return event;
+}
+
+test('needle on pheasant tail feathers opens one menu with hat, legs, boots and cape', t => {
+  membersWorld(t, true);
+  for (const reverse of [false, true]) {
+    const { player, getMenu } = playerWith([
+      [ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1], [ItemIds.PHEASANT_TAIL_FEATHERS, 51],
+    ]);
+    assert.equal(useNeedleOnFeathers(player, ItemIds.NEEDLE, reverse).handled, true);
+    const menu = getMenu();
+    assert.equal(menu.getTitle(), 'How many do you wish to make?');
+    assert.deepEqual(menu.getItems(), PHEASANT_PIECES.map(([itemId]) => itemId));
+    assert.deepEqual(menu.getOptions().labels, ['Pheasant hat', 'Pheasant legs', 'Pheasant boots', 'Pheasant cape']);
+    // 15 feathers each, so 51 leave three possible pieces.
+    assert.equal(menu.getOptions().maxAmount, 3);
+    assert.equal(menu.getOptions().mode, 0);
+  }
+});
+
+test('each pheasant costume piece takes 15 feathers, animates and gives 15 XP on the third tick', t => {
+  membersWorld(t, true);
+  for (const [itemId, made] of PHEASANT_PIECES) {
+    const { player, getMenu } = playerWith([
+      [ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1], [ItemIds.PHEASANT_TAIL_FEATHERS, 15],
+    ]);
+    useNeedleOnFeathers(player);
+    const byTick = craft(player, getMenu(), itemId, 1, 3);
+    assert.deepEqual(byTick[0].filter(row => row[0] === 'animation'), [['animation', LEATHER_CRAFTING_ANIMATION]]);
+    assert.deepEqual(messages(byTick[2]), [`You make ${made}.`]);
+    assert.ok(byTick[2].some(row => row[0] === 'xp' && row[1] === 15));
+    assert.equal(player.amounts.get(itemId), 1);
+    assert.equal(player.amounts.get(ItemIds.PHEASANT_TAIL_FEATHERS), 0);
+  }
+});
+
+test('a pheasant costume batch stops when the feathers run out', t => {
+  membersWorld(t, true);
+  const { player, getMenu } = playerWith([
+    [ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1], [ItemIds.PHEASANT_TAIL_FEATHERS, 45],
+  ]);
+  useNeedleOnFeathers(player);
+  craft(player, getMenu(), ItemIds.PHEASANT_HAT, 4, 12);
+  assert.equal(player.amounts.get(ItemIds.PHEASANT_HAT), 3);
+  assert.equal(player.amounts.get(ItemIds.PHEASANT_TAIL_FEATHERS), 0);
+  assert.equal(player.getAttribute(TASK_ATTRIBUTE), null);
+});
+
+test('a costume needle sews the pheasant costume without thread', t => {
+  membersWorld(t, true);
+  const { player, getMenu } = playerWith([
+    [ItemIds.COSTUME_NEEDLE, 1], [ItemIds.PHEASANT_TAIL_FEATHERS, 15],
+  ], { threadUses: 4 });
+  assert.equal(useNeedleOnFeathers(player, ItemIds.COSTUME_NEEDLE).handled, true);
+  craft(player, getMenu(), ItemIds.PHEASANT_CAPE, 1, 3);
+  assert.equal(player.amounts.get(ItemIds.PHEASANT_CAPE), 1);
+  assert.equal(player.getAttribute(THREAD_USES_ATTRIBUTE), 4);
+});
+
+test('a pheasant costume piece uses the carried reel of thread', t => {
+  membersWorld(t, true);
+  const { player, getMenu } = playerWith([
+    [ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1], [ItemIds.PHEASANT_TAIL_FEATHERS, 15],
+  ], { threadUses: 4 });
+  useNeedleOnFeathers(player);
+  const byTick = craft(player, getMenu(), ItemIds.PHEASANT_BOOTS, 1, 3);
+  assert.deepEqual(messages(byTick[2]), ['You make a pair of pheasant boots.', 'You use up one of your reels of thread.']);
+  assert.equal(player.amounts.get(ItemIds.THREAD), 0);
+  assert.equal(player.getAttribute(THREAD_USES_ATTRIBUTE), 0);
+});
+
+test('no thread leaves the needle on pheasant tail feathers handled but with no menu', t => {
+  membersWorld(t, true);
+  const { player, getMenu } = playerWith([[ItemIds.NEEDLE, 1], [ItemIds.PHEASANT_TAIL_FEATHERS, 15]]);
+  assert.equal(useNeedleOnFeathers(player).handled, true);
+  assert.equal(getMenu(), undefined);
+  assert.ok(messages(player.log).some(text => text.includes('thread')));
+});
+
+test('pheasant: fewer than 15 feathers are refused before the menu, not offered as a make that does nothing', t => {
+  membersWorld(t, true);
+  const { player, getMenu } = playerWith([
+    [ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1], [ItemIds.PHEASANT_TAIL_FEATHERS, 5],
+  ]);
+  assert.equal(useNeedleOnFeathers(player).handled, true);
+  assert.equal(getMenu(), undefined);
+  assert.deepEqual(messages(player.log), ['You need 15 pheasant tail feathers to make this.']);
+  assert.equal(player.amounts.get(ItemIds.PHEASANT_TAIL_FEATHERS), 5);
+});
+
+test('a full inventory refuses the pheasant costume before feathers or XP are spent', t => {
+  membersWorld(t, true);
+  // 51 feathers keep their stack's slot; 25 bronze bars fill the other 27.
+  const { player, getMenu } = playerWith([
+    [ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1], [ItemIds.PHEASANT_TAIL_FEATHERS, 51],
+    [ItemIds.BRONZE_BAR, 25],
+  ]);
+  assert.equal(player.getInventory().getFreeSlots(), 0);
+  useNeedleOnFeathers(player);
+  assert.ok(getMenu(), 'the feathers are enough for a menu');
+  const tasksBefore = tasks.length;
+  const byTick = craft(player, getMenu(), ItemIds.PHEASANT_HAT, 1, 0);
+  assert.equal(tasks.length, tasksBefore);
+  assert.deepEqual(messages(byTick[0]), ["You don't have enough inventory space."]);
+  assert.equal(player.amounts.get(ItemIds.PHEASANT_TAIL_FEATHERS), 51);
+  assert.equal(player.amounts.get(ItemIds.PHEASANT_HAT), undefined);
+});
+
+test('choosing a pheasant costume piece below Crafting 2 shows the level box and makes nothing', t => {
+  membersWorld(t, true);
+  const { player, getMenu } = playerWith([
+    [ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1], [ItemIds.PHEASANT_TAIL_FEATHERS, 15],
+  ], { level: 1 });
+  useNeedleOnFeathers(player);
+  const tasksBefore = tasks.length;
+  const byTick = craft(player, getMenu(), ItemIds.PHEASANT_HAT, 1, 0);
+  assert.equal(tasks.length, tasksBefore);
+  assert.ok(byTick[0].some(row => row[0] === 'statement' && row[1] === 'You need a Crafting level of 2 to make a pheasant hat.'));
+  assert.equal(player.amounts.get(ItemIds.PHEASANT_TAIL_FEATHERS), 15);
+});
+
+test('free-to-play worlds refuse the members pheasant costume and open no menu', t => {
+  membersWorld(t, false);
+  const { player, getMenu } = playerWith([
+    [ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1], [ItemIds.PHEASANT_TAIL_FEATHERS, 15],
+  ]);
+  assert.equal(useNeedleOnFeathers(player).handled, true);
+  assert.equal(getMenu(), undefined);
+  assert.deepEqual(messages(player.log), ["You need to be on a members' world to make that."]);
+  assert.equal(player.amounts.get(ItemIds.PHEASANT_TAIL_FEATHERS), 15);
 });
 
 // Splitbark (#6292; Wiki: Splitbark armour and each piece's Creation table): bark and fine cloth,
@@ -896,7 +1055,7 @@ function openPottery(player, firing = false) {
 test('pottery offers the captured ordered quantity menu even at level 1', t => {
   membersWorld(t, true);
   const { player, getMenu } = playerWith([[ItemIds.SOFT_CLAY, 3]], { level: 1 });
-  player.questStage = 34;
+  player.questStage = 235;
   openPottery(player);
   assert.equal(getMenu().getTitle(), 'How many do you wish to make?');
   assert.equal(getMenu().getOptions().mode, 0);
@@ -1003,7 +1162,7 @@ test('pottery shaping enforces levels and the quest pot-lid unlock; firing needs
   openPottery(player);
   craft(player, getMenu(), ItemIds.UNFIRED_POT_LID, 1, 3);
   assert.equal(player.amounts.get(ItemIds.SOFT_CLAY), 3);
-  player.questStage = 34;
+  player.questStage = 235;
   openPottery(player);
   const lid = craft(player, getMenu(), ItemIds.UNFIRED_POT_LID, 1, 3);
   assert.deepEqual(xpOn(lid, 2), [20]);
@@ -1095,7 +1254,7 @@ test('the oven leaves pot lids out until One Small Favour teaches them, as the w
   const { player, getMenu } = playerWith([[ItemIds.UNFIRED_POT, 1]]);
   openPottery(player, true);
   assert.deepEqual(getMenu().getOptions().labels, ['Pot', 'Pie dish', 'Bowl', 'Plant pot', 'Cup']);
-  player.questStage = 34;
+  player.questStage = 235;
   openPottery(player, true);
   assert.equal(getMenu().getItems().at(-1), ItemIds.UNFIRED_POT_LID);
 });
@@ -1629,4 +1788,172 @@ test("native ordinary crafting stops for inventory Bury and permits the same act
       });
     }
   }
+});
+
+// Native pheasant costume checks: the real inventory_use_on and dialogue_continue packets, the
+// real menu, inventory, XP, spam line and animation. Wiki facts and the issue's menu order.
+test("native pheasant costume: menu, needle variants, refusals and full inventory", async t => {
+  process.env.DISABLE_PLAYER_BOTS = "1";
+  const path = require("node:path");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const { CREATION_MENU_GROUP_ID, CREATION_MENU_FIRST_ITEM_COMPONENT } = require("../dist/net/packet/PacketSender");
+  const Shared = require("../plugins/skills/crafting/Shared.Crafting");
+  PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  const core = PluginManager.getCoreApi(), I = core.ItemIdentifiers;
+  core.RegionManager.init(); core.RegionManager.loadMapFiles(3222, 3218);
+  PluginManager.emitServerStartup({});
+  t.after(() => PluginManager.emitServerShutdown({}));
+  assert.equal(core.WorldDefinition.isMembersWorld(), true);
+  let index = 2050;
+
+  const open = (t, entries) => {
+    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+      send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const p = new Player(new PlayerSession(channel));
+    p.setIndex(index++);
+    t.after(() => {
+      Shared.stopCrafting(p);
+      if (p.isRegistered()) {
+        PluginManager.emitPlayerDisconnect({ player: p, username: p.getUsername() });
+        PluginManager.emitPlayerLogout({ player: p, username: p.getUsername() });
+      }
+      p.setRegistered(false); core.World.unregisterPlayerPosition(p);
+      core.TaskManager.cancelTasks(p.getIndex()); core.TaskManager.cancelTasks(p);
+    });
+    p.setUsername("pheasant" + index);
+    p.setLongUsername(core.Misc.stringToLongBigInt(p.getUsername()));
+    assert.ok(p.getLongUsername() > 0n);
+    p.setAttribute("bot-skip-persistence", true); p.setRegistered(true);
+    p.setLocation(new core.Location(3226, 3218, 0)); p.needsPlacement = false;
+    const c = new ClientConnection(channel); c.player = p;
+    const inv = p.getInventory(), skills = p.getSkillManager(), craft = core.Skill.CRAFTING;
+    skills.setCurrentLevel(craft, 99, false).setMaxLevels(craft, 99, false)
+      .setExperience(craft, core.SkillManager.getExperienceForLevel(99));
+    for (const [id, amount] of entries) inv.add(new core.Item(id, amount), false);
+    const messages = [], animations = [];
+    const sendMessage = p.sendMessage.bind(p);
+    t.mock.method(p, "sendMessage", text => { messages.push(text); return sendMessage(text); });
+    const sender = p.getPacketSender();
+    const typed = sender.sendTypedMessage.bind(sender);
+    t.mock.method(sender, "sendTypedMessage", (type, text) => { messages.push(text); return typed(type, text); });
+    const perform = p.performAnimation.bind(p);
+    t.mock.method(p, "performAnimation", animation => { animations.push(animation.getId()); return perform(animation); });
+    const initialXp = skills.getExperience(craft);
+    let turns = 0;
+    const turn = () => {
+      assert.ok(++turns <= 20);
+      p.resetUpdating(); core.World.processCycle = (core.World.processCycle + 1) & 0x7fffffff;
+      core.TaskManager.process(); c.processTurnPackets();
+      const q = p.getMovementQueue(); q.beginCycle(); q.processEntityPursuit();
+      if (q.hasPendingWork()) q.process(); core.TaskManager.processWalkTo(p.getIndex());
+    };
+    const use = async (itemId, targetId) => {
+      await c.dispatch([{ type: "inventory_use_on", itemId, slot: inv.getSlotForItemId(itemId),
+        target: { kind: "inventory", itemId: targetId, slot: inv.getSlotForItemId(targetId) } }]);
+      turn();
+    };
+    const choose = async (child, amount = 1) => {
+      await c.dispatch([{ type: "dialogue_continue", widgetId: (CREATION_MENU_GROUP_ID << 16) |
+        (CREATION_MENU_FIRST_ITEM_COMPONENT + child), childIndex: amount }]);
+      turn();
+    };
+    return { p, c, inv, skills, craft, messages, animations, initialXp, turn, use, choose };
+  };
+
+  await t.test("real needle opens the ordered menu and makes a hat with the line and animation", async t => {
+    const { p, inv, skills, craft, messages, animations, initialXp, turn, use, choose } =
+      open(t, [[I.NEEDLE, 1], [I.THREAD, 1], [I.PHEASANT_TAIL_FEATHERS, 51]]);
+    await use(I.NEEDLE, I.PHEASANT_TAIL_FEATHERS);
+    const menu = p.getCreationMenu();
+    assert.ok(menu, "the real needle-on-feathers packet opens the costume menu");
+    assert.deepEqual(menu.getItems(), [I.PHEASANT_HAT, I.PHEASANT_LEGS, I.PHEASANT_BOOTS, I.PHEASANT_CAPE]);
+    assert.deepEqual(menu.getOptions().labels, ["Pheasant hat", "Pheasant legs", "Pheasant boots", "Pheasant cape"]);
+    assert.equal(menu.getOptions().maxAmount, 3);
+    await choose(0);
+    assert.equal(p.getAttribute(Shared.CRAFTING_TASK_ATTRIBUTE)?.isRunning(), true);
+    for (let i = 0; i < 3; i++) turn();
+    assert.equal(inv.getAmount(I.PHEASANT_HAT), 1);
+    assert.equal(inv.getAmount(I.PHEASANT_TAIL_FEATHERS), 36);
+    assert.equal(inv.getAmount(I.THREAD), 1);
+    assert.equal(skills.getExperience(craft) - initialXp, 15);
+    assert.ok(messages.includes("You make a pheasant hat."));
+    assert.ok(animations.includes(LEATHER_CRAFTING_ANIMATION), "the real craft plays human_leather_crafting");
+    const obtained = { player: p, itemId: I.PHEASANT_HAT };
+    PluginManager.emitCustomEvent("collection-log:obtained", obtained);
+    assert.equal(obtained.count, 1, "the crafted hat enters the Forestry collection log");
+  });
+
+  await t.test("real costume needle sews without thread", async t => {
+    const { p, inv, skills, craft, messages, initialXp, turn, use, choose } =
+      open(t, [[I.COSTUME_NEEDLE, 1], [I.PHEASANT_TAIL_FEATHERS, 15]]);
+    await use(I.COSTUME_NEEDLE, I.PHEASANT_TAIL_FEATHERS);
+    assert.ok(p.getCreationMenu(), "a costume needle with no thread opens the menu");
+    await choose(1);
+    for (let i = 0; i < 3; i++) turn();
+    assert.equal(inv.getAmount(I.PHEASANT_LEGS), 1);
+    assert.equal(inv.getAmount(I.PHEASANT_TAIL_FEATHERS), 0);
+    assert.equal(inv.getAmount(I.THREAD), 0);
+    assert.equal(skills.getExperience(craft) - initialXp, 15);
+    assert.ok(messages.includes("You make a pair of pheasant legs."));
+  });
+
+  await t.test("real needle without thread opens no menu and takes nothing", async t => {
+    const { p, inv, skills, craft, messages, initialXp, use } =
+      open(t, [[I.NEEDLE, 1], [I.PHEASANT_TAIL_FEATHERS, 15]]);
+    await use(I.NEEDLE, I.PHEASANT_TAIL_FEATHERS);
+    assert.equal(p.getCreationMenu(), undefined);
+    assert.equal(inv.getAmount(I.PHEASANT_TAIL_FEATHERS), 15);
+    assert.equal(skills.getExperience(craft), initialXp);
+    assert.ok(messages.includes("You need some thread to sew a pheasant costume."));
+  });
+
+  await t.test("fewer than 15 feathers are refused before a menu or penalty", async t => {
+    const { p, inv, skills, craft, messages, initialXp, use } =
+      open(t, [[I.NEEDLE, 1], [I.THREAD, 1], [I.PHEASANT_TAIL_FEATHERS, 5]]);
+    await use(I.NEEDLE, I.PHEASANT_TAIL_FEATHERS);
+    assert.equal(p.getCreationMenu(), undefined);
+    assert.equal(p.getAttribute(Shared.CRAFTING_TASK_ATTRIBUTE), undefined);
+    assert.equal(inv.getAmount(I.PHEASANT_TAIL_FEATHERS), 5);
+    assert.equal(skills.getExperience(craft), initialXp);
+    assert.ok(messages.includes("You need 15 pheasant tail feathers to make this."));
+  });
+
+  await t.test("a full inventory refuses before the feathers go, then succeeds in a freed slot", async t => {
+    const { p, inv, skills, craft, messages, initialXp, turn, use, choose } =
+      open(t, [[I.NEEDLE, 1], [I.THREAD, 1], [I.PHEASANT_TAIL_FEATHERS, 51], [I.BONES, 25]]);
+    assert.equal(inv.getFreeSlots(), 0);
+    await use(I.NEEDLE, I.PHEASANT_TAIL_FEATHERS);
+    assert.ok(p.getCreationMenu(), "51 feathers still open the menu");
+    await choose(0, 1);
+    assert.equal(p.getAttribute(Shared.CRAFTING_TASK_ATTRIBUTE), undefined);
+    assert.equal(inv.getAmount(I.PHEASANT_TAIL_FEATHERS), 51);
+    assert.equal(inv.getAmount(I.PHEASANT_HAT), 0);
+    assert.equal(skills.getExperience(craft), initialXp);
+    assert.ok(messages.includes("You don't have enough inventory space."), "no-space line is shown");
+    inv.deleteNumber(I.BONES, 1);
+    assert.equal(inv.getFreeSlots(), 1);
+    await use(I.NEEDLE, I.PHEASANT_TAIL_FEATHERS);
+    await choose(0, 1);
+    for (let i = 0; i < 3; i++) turn();
+    assert.equal(inv.getAmount(I.PHEASANT_HAT), 1);
+    assert.equal(inv.getAmount(I.PHEASANT_TAIL_FEATHERS), 36);
+    assert.equal(skills.getExperience(craft) - initialXp, 15);
+  });
+
+  await t.test("a batch whose first piece fills the last slot stops without eating the next 15", async t => {
+    const { p, inv, skills, craft, messages, initialXp, turn, use, choose } =
+      open(t, [[I.NEEDLE, 1], [I.THREAD, 1], [I.PHEASANT_TAIL_FEATHERS, 45], [I.BONES, 24]]);
+    assert.equal(inv.getFreeSlots(), 1);
+    await use(I.NEEDLE, I.PHEASANT_TAIL_FEATHERS);
+    await choose(0, 3);
+    for (let i = 0; i < 8; i++) turn();
+    assert.equal(inv.getFreeSlots(), 0);
+    assert.equal(inv.getAmount(I.PHEASANT_HAT), 1);
+    assert.equal(inv.getAmount(I.PHEASANT_TAIL_FEATHERS), 30);
+    assert.equal(skills.getExperience(craft) - initialXp, 15);
+    assert.equal(p.getAttribute(Shared.CRAFTING_TASK_ATTRIBUTE), null);
+    assert.ok(messages.includes("You don't have enough inventory space."));
+  });
 });

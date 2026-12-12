@@ -56,6 +56,13 @@ function stored(player) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
+/** Read-only ownership question; a built unit alone does not own any outfit items. */
+function containsAnyItem(request) {
+  if (!request?.player || !Array.isArray(request.itemIds)) return;
+  if (Object.values(stored(request.player)).some(items => Array.isArray(items)
+      && items.some(id => request.itemIds.includes(id)))) request.contains = true;
+}
+
 function nails(inventory) {
   const I = core.ItemIdentifiers;
   // Any one metal except dragon (Wiki "STASH": dragon nails do not work).
@@ -290,6 +297,7 @@ module.exports = function attachStash(pluginApi) {
   units = null;
   api.persistAttribute(BUILT_ATTRIBUTE, []);
   api.persistAttribute(STORED_ATTRIBUTE, {});
+  api.onCustomEvent("treasure-trails:stash-contains-any", containsAnyItem);
   api.onBeforeObjectInteraction(interact);
   api.onObjectInteraction("S.T.A.S.H chart", { View: viewChart });
   api.onPlayerLogin(restore);

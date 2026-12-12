@@ -2,8 +2,6 @@
 
 #include "./includes/multi-draw.glsl";
 
-#define TEXTURE_ANIM_UNIT (1.0f / 128.0f)
-
 #define PI  3.141592653589793238462643383279
 #define TAU 6.283185307179586476925286766559
 // TAU / 2048.0
@@ -144,11 +142,7 @@ void main() {
     Material material = getMaterial(vertex.textureId);
     vec2 textureAnimation = vec2(material.animU, material.animV);
 
-    if (u_isNewTextureAnim > 0.5) {
-        v_texCoord = vertex.texCoord + mod(mod(u_currentTime, 128.0) * textureAnimation / 64.0, 1.0);
-    } else {
-        v_texCoord = vertex.texCoord + (u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
-    }
+    v_texCoord = vertex.texCoord + textureScroll(textureAnimation);
     v_texId = vertex.textureId;
     v_alphaCutOff = material.alphaCutOff;
 

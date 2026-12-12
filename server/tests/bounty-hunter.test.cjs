@@ -515,3 +515,62 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
     }
   });
 });
+
+test("countBotKills counts bot fights in the crater and the Wilderness, but not bot games elsewhere, also on a PvP world", async (t) => {
+  const { Server } = require('../dist/Server');
+  Server.installProductionPathResolver();
+  const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
+  const core = PluginManager.getCoreApi();
+  await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
+  const bh = require('../plugins/minigames/bountyhunter/State.BountyHunter');
+  const state = { ...bh, lobby: new Set(), arena: new Set(), targets: new Map(), skipped: new WeakMap(),
+    noTargetUntil: new WeakMap(), immuneUntil: new WeakMap(), lobbyTicks: new WeakMap() };
+  const oldAreas = AreaManager.areas;
+  AreaManager.areas = [];
+  t.after(() => { AreaManager.areas = oldAreas; });
+  const api = PluginManager.createApi('BountyHunterBotKillSettingRegression');
+  let enabled = true;
+  api.getPluginConfig = (key, fallback) => (key === 'PvpStatistics:countBotKills' ? enabled : fallback);
+  require('../plugins/minigames/bountyhunter/Area.BountyHunter')(api, state);
+  require('../plugins/combat/PvpStatistics.plugin').register(api);
+  let index = 0;
+  function fighter(x, y, bot = false) {
+    const p = new Player(null, new core.Location(x, y));
+    p.setUsername(`bh_botkill_${++index}`); p.setIndex(index); p.setPlayerBot(bot);
+    return p;
+  }
+  const playerKills = (p) => Number(p.getAttribute('pvp:player-kills') ?? 0);
+  const deaths = (p) => Number(p.getAttribute('pvp:deaths') ?? 0);
+  const dying = (victim, killer) => api.emitCustomEvent('player:dying', { player: victim, killer });
+  function checkAreas(world) {
+    for (const [where, x, y, counts] of [
+      ['crater arena', 3446, 4005, true],
+      ['Wilderness', 3070, 3550, true],
+      ['outside both (a minigame bot lobby)', 3222, 3218, false],
+    ]) {
+      const human = fighter(x, y), bot = fighter(x + 1, y, true);
+      dying(bot, human);
+      assert.equal(playerKills(human), counts ? 1 : 0, `kill on a bot, ${where}, ${world}`);
+      assert.equal(Number(human.getAttribute('pvp:bot-kills') ?? 0), 1, `bot kills are always kept, ${where}, ${world}`);
+      dying(human, bot);
+      assert.equal(deaths(human), counts ? 1 : 0, `death to a bot, ${where}, ${world}`);
+      assert.equal(Number(human.getAttribute('pvp:elo') ?? 1000), 1000, `Elo never moves, ${where}, ${world}`);
+    }
+  }
+  checkAreas('normal world');
+  // A PvP world's `pvp` zone has no bounds: one boundary over the whole map on every plane.
+  const { WORLD_ZONE_BOUNDARIES } = require('../dist/game/definition/WorldDefinition');
+  const { Boundary } = require('../dist/game/model/Boundary');
+  const globalPvp = [0, 1, 2, 3].map((z) => new Boundary(0, 0x3fff, 0, 0x3fff, z));
+  WORLD_ZONE_BOUNDARIES.pvp.push(...globalPvp);
+  t.after(() => { WORLD_ZONE_BOUNDARIES.pvp.splice(-globalPvp.length, globalPvp.length); });
+  assert.equal(core.Wilderness.isIn(fighter(3222, 3218)), true, 'on a PvP world the minigame tile is attackable');
+  checkAreas('PvP world');
+  enabled = false;
+  const human = fighter(3446, 4005), bot = fighter(3447, 4005, true);
+  dying(bot, human);
+  assert.equal(playerKills(human), 0, 'with the setting off, crater bot kills do not count');
+});

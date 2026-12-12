@@ -437,7 +437,9 @@ test('a restart mid-dream: logging in still marked as dreaming wakes the player 
   p.setAttribute('nightmare-zone:in-dream', true);
   p.setAttribute('nightmare-zone:absorb', 500);
   p.levels.Strength = 118;
+  p.inventory.add(new core.Item(11721, 1));
   for (const fn of hooks.login) fn({ player: p });
+  assert.equal(p.inventory.getAmount(11721), 0, 'no (nz) pickaxe kept');
   const [x, y, z] = Common.data.lobby.afterDream;
   assert.deepEqual([p.location.getX(), p.location.getY(), p.location.getZ()], [x, y, z ?? 0], 'by Dominic');
   assert.equal(p.getAttribute('nightmare-zone:in-dream'), false);
@@ -601,6 +603,58 @@ test('power-ups: one appears in a Rumble; Power surge fills the special bar; Ult
   for (const npc of before) Dream.bossDied({ npc });
   assert.equal(varbit(p, 'nzone_currentpoints'), 0, 'no points');
   Dream.wake({ player: p });
+});
+
+test('the arena pickaxe (Wiki): on both map pins once a Slagilith spawns; Pick-up gives the (nz) pickaxe of the Attack level; none leaves the dream', () => {
+  const Pickaxe = require('../plugins/minigames/nightmarezone/Pickaxe.NightmareZone');
+  const pickaxeId = core.CacheDefinitions.getLocId('nzone_pickaxe');
+  const slagilith = Common.data.bosses.findIndex((boss) => boss.forms.includes('slagilith'));
+  const dream = (boss) => {
+    const p = fakePlayer({ quests: QUESTS() });
+    Common.setCoffer(p, 2000);
+    Common.setPreparedDream(p, { mode: 'practice', difficulty: 'normal', boss });
+    Dream.start(p);
+    ticks(3);
+    return p;
+  };
+  const pickaxes = (state) => state.locs.filter((object) => object.getId() === pickaxeId);
+
+  const p = dream(slagilith);
+  const state = Dream.dreams.get(p);
+  assert.equal(pickaxes(state).length, 0, 'none before the Slagilith');
+  ticks(Common.data.arena.firstSpawnTicks);
+  const template = (object) => [object.getLocation().getX() - state.area.getBaseX() + state.area.origin[0], object.getLocation().getY() - state.area.getBaseY() + state.area.origin[1]];
+  assert.deepEqual(pickaxes(state).map(template), Pickaxe.TILES.map(([x, y]) => [x, y]));
+  const placed = pickaxes(state).map((object) => object.getLocation());
+  assert.ok(placed.every((at) => core.ObjectManager.exists(pickaxeId, at)), 'both in the world');
+  Pickaxe.bossSpawned(state, slagilith);
+  assert.equal(pickaxes(state).length, 2, 'another Slagilith brings no more');
+
+  const pickUp = hooks.objects.get('<col=ff9040>Pickaxe:Pick-up');
+  const skills = p.getSkillManager;
+  for (const [attack, id] of [[1, 11721], [19, 11721], [20, 11720], [39, 11720], [40, 11719], [99, 11719]]) {
+    p.getSkillManager = () => ({ getMaxLevel: () => attack });
+    assert.ok(pickUp({ player: p, object: pickaxes(state)[0] }));
+    assert.equal(p.inventory.getAmount(id), 1, `Attack ${attack}`);
+    p.inventory.delete(id, 1);
+  }
+  p.getSkillManager = skills;
+  for (let i = 0; i < 28; i++) p.inventory.add(new core.Item(995 + 1 + i, 1));
+  assert.ok(pickUp({ player: p, object: pickaxes(state)[0] }));
+  assert.equal(p.messages.at(-1), "You don't have enough inventory space.");
+  p.inventory.slots.length = 0;
+
+  pickUp({ player: p, object: pickaxes(state)[1] });
+  assert.equal(p.inventory.getAmount(11719), 1);
+  Dream.wake({ player: p });
+  assert.equal(p.inventory.getAmount(11719), 0, 'no (nz) pickaxe leaves the dream');
+  assert.ok(placed.every((at) => !core.ObjectManager.exists(pickaxeId, at)), 'the pickaxes go with the dream');
+  assert.equal(pickUp({ player: p, object: { getId: () => pickaxeId } }), false, 'outside a dream nothing happens');
+
+  const other = dream(0);
+  ticks(Common.data.arena.firstSpawnTicks);
+  assert.equal(pickaxes(Dream.dreams.get(other)).length, 0, 'no pickaxe without a Slagilith');
+  Dream.wake({ player: other });
 });
 
 test('Recurrent damage: a hit the dreamer lands brings another of 3/4 of it, a tick later', () => {

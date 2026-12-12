@@ -1,6 +1,6 @@
 import type { MenuTargetType } from "../../rs/MenuEntry";
 import type { SimpleMenuEntry } from "./MenuEngine";
-import { BANKMAIN, CA_TASKS, STATS } from "../../runelite/api/gameval/InterfaceID";
+import { BANKMAIN, CA_TASKS, QUESTLIST, STATS } from "../../runelite/api/gameval/InterfaceID";
 import { buildPluginMenu, preparePluginMenu } from "./menuEvents";
 
 /**
@@ -15,7 +15,13 @@ export type MenuTransformContext =
     | {
           surface: "inventory";
           menu: boolean;
-          target: { type: MenuTargetType; id: number; name: string };
+          target: {
+              type: MenuTargetType;
+              id: number;
+              name: string;
+              /** Set for a held inventory item, whose entries carry its widget ops (item ops 1-5 and Use). */
+              held?: { shiftClickOp: number; firstOp?: number };
+          };
           widgetId?: number; childIndex?: number; itemId?: number;
       };
 
@@ -42,14 +48,15 @@ export function setManagedMenus(next: MenuTransform | undefined): void {
  * Plugins see world and inventory menus, the opened right-click menu of an item in any other
  * interface (worn equipment, the bank's inventory side, a shop's inventory side...), as
  * RuneLite's MenuOpened does, and the opened menu of a skill on the stats tab, a combat
- * achievement task or anything in the bank (RuneLite's MenuEntryAdded, which Bank Tags uses for
- * the deposit buttons and its tag tabs, and Wiki for its skill and task options). Other widget
+ * achievement task, a quest in the quest list or anything in the bank (RuneLite's MenuEntryAdded,
+ * which Bank Tags uses for the deposit buttons and its tag tabs, Wiki for its skill and task
+ * options, and Quest Helper for "Start Quest Helper" under "Read journal:"). Other widget
  * menus, and their left-click/hover order, stay with the widget layer.
  */
 function reachesPlugins(context: MenuTransformContext): boolean {
     if (context.surface !== "widget") return true;
     const group = context.widgetId >>> 16;
-    return context.menu && (context.itemId > 0 || group === STATS || group === CA_TASKS || group === BANKMAIN);
+    return context.menu && (context.itemId > 0 || group === STATS || group === CA_TASKS || group === QUESTLIST || group === BANKMAIN);
 }
 
 /**

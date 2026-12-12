@@ -278,6 +278,31 @@ function sideOp(p, slot, op) {
   return event.handled;
 }
 
+for (const unlocked of [false, true]) {
+  test(`Potion Storage: native item events survive every open and reopen (unlocked=${unlocked})`, (t) => {
+    const flags = [];
+    const f = banker(t, (p) => {
+      p.getPacketSender().sendVarbit(varbit("mm_potion_storage_unlocked"), unlocked ? 1 : 0);
+      const sender = p.getPacketSender(), send = sender.sendInterfaceFlagsRange.bind(sender);
+      t.mock.method(sender, "sendInterfaceFlagsRange", (...args) => { flags.push(args); return send(...args); });
+      p.getBank(1).setItem(0, new core.Item(core.ItemIdentifiers.SHARK, 1));
+    });
+    const expected = [component("potionstore_items"), 0, 578, 0x3fe, 0x1ff];
+    const storageFlags = () => flags.filter(args => args[0] === expected[0]);
+    assert.deepEqual(storageFlags(), [expected], "initial open enables exactly OP1 through OP9, including favourites");
+    flags.length = 0;
+    f.p.getBank(0).open();
+    assert.deepEqual(storageFlags(), [expected], "reopening while open restores the group events too");
+    f.p.setCurrentBankTab(1);
+    flags.length = 0;
+    const tab = f.p.getBank(1);
+    tab.switchsItem(f.p.getInventory(), new core.Item(core.ItemIdentifiers.SHARK, 1), 0, true, true);
+    assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.SHARK), 1);
+    assert.equal(f.p.getCurrentBankTab(), 0, "withdrawing the last item reopens the preceding tab");
+    assert.deepEqual(storageFlags(), [expected], "the internal tab-reconfigure reopen keeps the potion events");
+  });
+}
+
 test("Potion Storage: the button opens it (previous tab, bank_currenttab 15) only once unlocked", (t) => {
   const locked = banker(t);
   assert.equal(click(locked.p, "potionstore_button"), false, "not bought from Mastering Mixology");
@@ -380,6 +405,26 @@ test("Potion Storage: Deposit inventory there stores the potions (a first deposi
   assert.equal(f.p.getPacketSender().getVarbit(varbit("potionstore_vile_size_super_combat_potion")), 3, "4-dose, as deposited");
   assert.equal(inv.getValidItems().length, 0);
   assert.equal(f.p.getBank(0).getAmount(core.ItemIdentifiers.COINS), 100);
+});
+
+test("Potion Storage: a preset potion stays in the inventory", (t) => {
+  const id = obj("4dose2defense");
+  const preset = new core.Item(id, 1);
+  for (const meta of [core.Item.PRESET_META, core.Item.UNTRADEABLE_META, core.Item.UNBANKABLE_META]) preset.setMetaValue(meta, true);
+  const f = potionBanker(t, (p) => {
+    p.getInventory().setItem(0, preset);
+    p.getInventory().setItem(1, new core.Item(id, 1));
+  });
+  click(f.p, "depositpotion_toggle");
+  const keybind = { bulk: true, player: f.p, container: f.p.getInventory(), item: preset, slot: 0, emptyAll: false, allow: true };
+  PotionStorage.divertDeposit(keybind);
+  assert.equal(keybind.allow, true, "the deposit keybind leaves a preset potion");
+  assert.equal(PotionStorage.store(f.p, 0, 1), false);
+  assert.equal(f.p.getInventory().getItems()[0].isUnbankable(), true);
+  assert.equal(PotionStorage.storage(f.p).doses?.potionstore_super_defence_potion ?? 0, 0);
+  assert.equal(PotionStorage.store(f.p, 1, 1), true, "an ordinary copy of the same potion still stores");
+  assert.equal(PotionStorage.storage(f.p).doses.potionstore_super_defence_potion, 4);
+  assert.equal(f.p.getInventory().getItems()[0].getId(), id);
 });
 
 function press(p, name, { slot, op = 1 } = {}) {

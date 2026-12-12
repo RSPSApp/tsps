@@ -12,6 +12,7 @@ const Axes = require('../plugins/bosses/vardorvis/Axes.Vardorvis');
 const Dash = require('../plugins/bosses/vardorvis/Dash.Vardorvis');
 const Strangle = require('../plugins/bosses/vardorvis/Strangle.Vardorvis');
 const Drops = require('../plugins/npcs/NpcDrops.plugin');
+const Bleed = require('../plugins/combat/Bleed.plugin');
 const dump = require('../data/definitions/npc-drops.json');
 
 class Location {
@@ -25,12 +26,13 @@ class Location {
 
 // Only rendering, scheduling and the accuracy roll are doubled. Actual HitDamage and
 // HitQueue apply damage, and the real drop roller queries the real fight's event hook.
-function fixture({ awakened = false } = {}) {
+function fixture({ awakened = false, quest = false } = {}) {
     const listeners = new Map();
     const hooks = {};
     const tasks = [];
     const pending = [];
-    const sender = new Proxy({}, { get: () => () => {} });
+    const sounds = [], messages = [];
+    const sender = new Proxy({}, { get: (_, name) => (...args) => { if (name === 'sendSound' || name === 'sendSoundEffect') sounds.push(args[0]); return sender; } });
     const movement = { reset() {}, setBlockMovement() {} };
     const player = {
         hp: 1000, prayer: false, location: new Location(),
@@ -46,7 +48,7 @@ function fixture({ awakened = false } = {}) {
         addTickHit() {}, getPacketSender: () => sender,
         getLocation() { return this.location; },
         getMovementQueue: () => movement,
-        sendMessage() {}, performAnimation() {}, performGraphicInSlot() {},
+        sendMessage(text) { messages.push(text); }, performAnimation() {}, performGraphicInSlot() {},
         getEquipment: () => ({ get: () => null, getItems: () => [] }),
     };
     const queue = new HitQueue(player);
@@ -68,18 +70,23 @@ function fixture({ awakened = false } = {}) {
                 constructor() { this.parts = [new HitDamage(20, HitMask.RED)]; }
                 getHits() { return this.parts; }
                 updateTotalDamage() {}
+                setProtectionShare(share) { this.share = share; }
+                getProtectionShare() { return this.share; }
+                getProtectionType() { return 'melee'; }
+                markImpactProtectionApplied() {}
             },
             CombatFactory: { applyStyleDamage() {} },
-            PrayerHandler: { PROTECT_FROM_MELEE: 0, isActivated: p => p.prayer },
+            PrayerHandler: { PROTECT_FROM_MELEE: 0, isActivated: p => p.prayer, isProtecting: p => p.prayer },
             World: { getProcessCycle: () => 0 },
             Task: class { stop() { this.stopped = true; } },
             TaskManager: { submit: task => tasks.push(task) },
+            ItemIdentifiers: {},
         },
         persistAttribute() {}, registerNpcCombatMethodProvider() {}, registerCommand() {},
         getItemOnGroundManager: () => ({}),
         onCombatHitResolved: fn => { hooks.hitResolved = fn; },
         onNpcBeforeDeath: fn => { hooks.beforeDeath = fn; },
-        onNpcDeath() {}, onPlayerLogin() {},
+        onNpcDeath() {}, onPlayerLogin() {}, onItemAction() {}, onPlayerDefeated() {}, onPlayerLogout() {},
         onCustomEvent(name, fn) {
             if (!listeners.has(name)) listeners.set(name, []);
             listeners.get(name).push(fn);
@@ -90,8 +97,9 @@ function fixture({ awakened = false } = {}) {
     Common.init(api);
     attachFight(api);
     Drops.register(api);
+    Bleed.register(api);
     const session = {
-        player, awakened, ended: false,
+        player, awakened, quest, ended: false,
         area: { getBaseX: () => 1112, getBaseY: () => 3400 },
         tile: ([x, y, z]) => new Location(x, y, z),
     };
@@ -99,7 +107,21 @@ function fixture({ awakened = false } = {}) {
     session.fight = fight;
     boss.__vardorvisFight = fight;
     let cycle = 0;
+    // The player's turn on the attack tick: the engine reads the protection prayer once, scaling a
+    // prayable hit by its share (CombatFactory.applyProtectionPrayer); tests/vardorvis-prayer-flick
+    // drives the real read.
+    const read = () => {
+        for (const hit of pending) {
+            if (hit.read) continue;
+            hit.read = true;
+            if (hit.getProtectionShare() !== undefined && player.prayer) {
+                for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * hit.getProtectionShare()));
+            }
+            hit.markImpactProtectionApplied();
+        }
+    };
     const apply = () => {
+        read();
         for (const hit of pending.splice(0)) queue.addPendingDamage(hit.getHits());
         queue.process(++cycle);
     };
@@ -114,7 +136,7 @@ function fixture({ awakened = false } = {}) {
         assert.ok(coal, 'canonical conditional Coal row');
         return Drops.__internals.rollTable({ entries: [{ ...coal, always: true }] }, player, boss)[0].amount;
     };
-    return { player, boss, fight, session, api, hooks, tasks, pending, queue, apply, die, context, loot };
+    return { player, boss, fight, session, api, hooks, tasks, pending, queue, read, apply, die, context, loot, sounds, messages };
 }
 
 test('real NPC lethal damage freezes the fight before the delayed death event', async t => {
@@ -167,15 +189,17 @@ test('protected melee chip remains perfect; unprotected applied melee loses bonu
     }
 });
 
-test('melee grade uses the prayer that reduced the damage, even if prayer changes before impact', () => {
-    for (const protectedAtRoll of [true, false]) {
+test('melee grade uses the prayer that reduced the damage, read on the attack tick, even if prayer changes before impact', () => {
+    for (const protectedAtRead of [true, false]) {
         const f = fixture();
-        f.player.prayer = protectedAtRoll;
         f.fight.melee();
-        f.player.prayer = !protectedAtRoll;
+        // Switched in the player's turn on the attack tick (after his fight's tick): that counts.
+        f.player.prayer = protectedAtRead;
+        f.read();
+        f.player.prayer = !protectedAtRead;
         f.apply();
         f.die();
-        assert.equal(f.loot(), protectedAtRoll ? 195 : 130);
+        assert.equal(f.loot(), protectedAtRead ? 195 : 130);
     }
 });
 
@@ -244,7 +268,7 @@ test('dash spikes and a failed strangle invalidate only when their damage applie
 test('bleeding is attributed to its fight and cannot change a completed or replacement kill', () => {
     const f = fixture();
     Axes.startBleed(f.player, f.fight.awakened, f.fight);
-    for (let i = 0; i < Common.data.axes.bleed.firstTicks; i++) f.tasks[0].execute();
+    for (let i = 0; i < Bleed._test.SCHEDULE[0]; i++) f.tasks[0].execute();
     f.apply();
     f.die();
     assert.equal(f.loot(), 130);
@@ -252,13 +276,32 @@ test('bleeding is attributed to its fight and cannot change a completed or repla
     const clean = fixture();
     Axes.startBleed(clean.player, false, clean.fight);
     clean.die();
-    for (let i = 0; i < Common.data.axes.bleed.firstTicks; i++) clean.tasks[0].execute();
+    for (let i = 0; i < Bleed._test.SCHEDULE[0]; i++) clean.tasks[0].execute();
     clean.apply();
     assert.equal(clean.loot(), 195, 'post-death bleed does not alter a frozen grade');
     const replacement = new Fight(clean.session, clean.boss);
     clean.session.fight = replacement;
     assert.equal(clean.context().perfectKill, false, 'old boss cannot answer for a replacement fight');
     assert.equal(replacement.perfectKill, true, 'each new fight begins clean');
+});
+
+test("his death ends the player's bleed, its death-tick hit still lands and leaving his fight does not end it (rsprox 3285, 1156; Wiki)", () => {
+    const f = fixture();
+    Axes.startBleed(f.player, false, f.fight);
+    assert.equal(Bleed._test.bleeds.has(f.player), true, 'bleeding while he lives');
+    f.fight.stop();
+    assert.equal(Bleed._test.bleeds.has(f.player), true, 'leaving the fight keeps it (Wiki: it persists through teleportation)');
+    f.die();
+    assert.equal(Bleed._test.bleeds.has(f.player), false, 'no bleed after his death');
+    assert.equal(f.tasks[0].stopped, true, 'its task stopped');
+
+    // The hit due on his death tick, queued before his hitpoints reach 0, still lands (rsprox 3285 t18588).
+    const g = fixture();
+    Axes.startBleed(g.player, false, g.fight);
+    for (let i = 0; i < Bleed._test.SCHEDULE[0]; i++) g.tasks[0].execute();
+    g.die();
+    g.apply();
+    assert.equal(g.player.hp, 997, 'the death-tick hit lands');
 });
 
 test('ended, stopped and replaced fights ignore late damage', () => {
@@ -347,4 +390,50 @@ test('Axe Enthusiast tracks 300 enrage ticks and fails after leaving the centre 
     assert.equal(left.fight.leftAxeCentre, true);
     CombatAchievements.judge(left.fight, 100);
     assert.equal(leftTasks.includes('Axe Enthusiast'), false);
+});
+
+test('the cut starts the shared bleed at 3 a hit, 5 awakened, 2 in the quest, credited to the fight', () => {
+    // Desert Treasure II's fight: Wiki "residual damage hits of 2", rsprox 1703.
+    for (const [awakened, quest, damage] of [[false, false, 3], [true, false, 5], [false, true, 2]]) {
+        const f = fixture({ awakened, quest });
+        const hp = f.player.hp;
+        Axes.startBleed(f.player, f.fight.awakened, f.fight);
+        for (let i = 0; i < Bleed._test.SCHEDULE[0]; i++) f.tasks[0].execute();
+        f.apply();
+        assert.equal(hp - f.player.hp, damage, quest ? 'quest' : awakened ? 'awakened' : 'normal');
+    }
+});
+
+test('every cut plays 7083; a cut while bleeding starts nothing new (rsprox 1156 t27906, t27413; 3285 t18580)', () => {
+    const f = fixture();
+    const [x, y] = Common.siteTile(f.session.area, f.player.getLocation());
+    const axe = () => ({ npc: { isRegistered: () => true, exactMove() {}, performAnimation() {} }, at: [x - 1, y - 1],
+        struck: new Set(), step: 0, dx: 1, dy: 0 });
+    // Two axes over the player in one tick: one bleed (one line, one 7081), the cut sound for each.
+    f.fight.axes = [axe(), axe()];
+    Axes.process(f.fight);
+    assert.deepEqual(f.messages, ['<col=ff3045>You have started bleeding!']);
+    assert.deepEqual(f.sounds.filter(id => id === 7081 || id === 7083), [7081, 7083, 7083]);
+    // A later cut while it runs: its 7083 only, and the first bleed's schedule goes on.
+    f.fight.axes = [axe()];
+    Axes.process(f.fight);
+    assert.deepEqual(f.messages.length, 1);
+    assert.deepEqual(f.sounds.filter(id => id === 7081 || id === 7083), [7081, 7083, 7083, 7083]);
+    assert.equal(f.tasks.length, 1, 'one bleed task');
+});
+
+test('the awakened throw cuts its tendril quadrant with 7083 and no bleed (Wiki; rsprox 1156 t27026, t28212)', t => {
+    const f = fixture({ awakened: true });
+    t.mock.method(Common, 'shuffle', list => list);
+    const [ox, oy] = Common.siteTile(f.session.area, new Location(0, 0, 0));
+    const [ax, ay] = Common.data.axes.anchors[0];
+    f.player.location = new Location(ax - ox, ay - oy, 0);
+    f.session.spawn = () => ({ isRegistered: () => true, performAnimation() {}, setScriptedMovement() {} });
+    Axes.throwSet(f.fight);
+    for (const { action } of f.fight.events.splice(0)) action();
+    f.apply();
+    assert.ok(f.player.hp < 1000, 'the quadrant cut hits');
+    assert.equal(f.sounds.filter(id => id === 7083).length, 1, 'the quadrant cut plays 7083');
+    assert.deepEqual(f.messages, [], 'no bleed line');
+    assert.equal(f.tasks.length, 0, 'no bleed task');
 });

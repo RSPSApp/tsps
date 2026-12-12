@@ -79,7 +79,6 @@ import {
     maybeExpireInteractHighlightTarget as maybeExpireInteractHighlightTargetViaHost,
     onInteractHighlightEntryInvoked as onInteractHighlightEntryInvokedViaHost,
     performWorldEntryAction as performWorldEntryActionViaHost,
-    resolveModIcon,
     resolveNpcOverlayAnchor as resolveNpcOverlayAnchorViaHost,
     resolvePlayerAnimationHeightOffsetTiles,
     resolvePlayerHeadIconOffset,
@@ -592,10 +591,6 @@ export class OverlayHost {
 
     mapOverheadColor(rawColor: number | undefined): number {
         return mapOverheadColor(this.typedHost, rawColor);
-    }
-
-    resolveModIcon(modIcon: number | undefined): number | undefined {
-        return resolveModIcon(this.typedHost, modIcon);
     }
 
     getSequenceVerticalOffsetTiles(seqId: number | undefined): number {

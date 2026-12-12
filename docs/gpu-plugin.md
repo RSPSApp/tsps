@@ -58,3 +58,20 @@ present pass.
 
 `client/tests/gpu-plugin.test.ts`: the settings mapping and clamping, and how
 multisampled twins are built and reused.
+
+## Packed palette precision
+
+The standard WebGL scene and player fragment shaders use high-precision integers for the
+full 16-bit packed HSL palette. Blue hues can exceed the signed range guaranteed for
+medium-precision fragment integers; the per-pixel lookup must preserve those values at
+the `hslToRgb` parameter boundary. This applies to scenery, NPCs, players and projectiles.
+117 HD already requests high integer precision, and WebGPU uses 32-bit integers.
+
+Refs #7699. The regression check covers the existing per-pixel palette, brightness and
+HD shader consumers. An owned Chrome/ANGLE Metal GPU fixture compiled the production
+HSL helper and compared all 65,535 existing CPU palette entries with actual readback.
+That desktop exposes a 32-bit medium integer range and did not reproduce the reported
+pink tint; its original/fixed blue-gear and scenery views are compatibility controls,
+not proof of the reporter's device outcome. The colour conversion and palette data
+are unchanged. The precision contract is specified by
+[GLSL ES 3.00, sections 4.5.2–4.5.4](https://registry.khronos.org/OpenGL/specs/es/3.0/GLSL_ES_Specification_3.00.pdf).

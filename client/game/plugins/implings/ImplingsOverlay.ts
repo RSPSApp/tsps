@@ -1,7 +1,7 @@
 import { GameState } from "@runelite/api/GameState";
 import { toRuneLiteGameState } from "../../../runelite/impl/GameStateMapping";
 import { type OverlayFont, overlayFont } from "@runelite/client/ui/overlay/OverlayFonts";
-import { drawTextGL } from "../../../widgets/components/TextRenderer";
+import { drawSceneText, sceneFont, sceneScale } from "@runelite/client/ui/overlay/SceneOverlayText";
 import type { WidgetOverlay, WidgetOverlayDrawContext } from "../ClientPluginManager";
 import { argbToRgba } from "../npcindicators/NpcIndicatorsConfig";
 import { implingTypeName } from "./Impling";
@@ -31,15 +31,17 @@ export function regionId(x: number, y: number): number {
 }
 
 /**
- * One 2D pass under the widgets: the NpcOverlayService drawing RuneLite gives implings (tile and
- * name per highlighted impling, minimap dot and optional minimap name), then ImplingsOverlay's
- * Puro-Puro spawn tiles.
+ * The NpcOverlayService drawing RuneLite gives implings and ImplingsOverlay's Puro-Puro spawn
+ * tiles: in the scene (under the widgets) a tile and name per highlighted impling and the spawn
+ * tiles; on the minimap (above the widgets) a dot and optional name per highlighted impling.
  */
 export class ImplingsOverlay implements WidgetOverlay {
-    readonly drawBelowWidgets = true;
+    readonly drawBelowWidgets: boolean;
     private frame?: Frame;
 
-    constructor(private readonly plugin: ImplingsPlugin) {}
+    constructor(private readonly plugin: ImplingsPlugin, private readonly minimap: boolean) {
+        this.drawBelowWidgets = !minimap;
+    }
 
     signature(): string {
         this.frame = this.build();
@@ -66,17 +68,11 @@ export class ImplingsOverlay implements WidgetOverlay {
             glr.drawPolygon?.(circle(dot.x, dot.y, dot.radius), dot.color);
             grow(dot.x, dot.y, dot.radius + 1);
         }
-        const { id: fontId, scale } = frame.font;
+        const font = sceneFont(frame.font, sceneScale(context));
         for (const t of frame.texts) {
-            const font = context.fontLoader(fontId);
-            const w = (font ? font.measure(t.text) : t.text.length * 7) * scale;
-            const h = 16 * scale;
-            const x = t.center ? t.x - w / 2 : t.x;
-            // The point is the text baseline, as Graphics.drawString takes it.
-            drawTextGL(context.renderer, context.fontLoader, t.text, x - 2, t.y - h + 3 * scale, w + 4, h, fontId, t.color,
-                1, 2, true, 1, undefined, scale, scale);
-            grow(x, t.y - h, 0);
-            grow(x + w, t.y + 4 * scale, 0);
+            const r = drawSceneText(context, font, t.text, t.x, t.y, t.color, { center: t.center });
+            grow(r.x, r.y, 0);
+            grow(r.x + r.w, r.y + r.h, 0);
         }
         if (!Number.isFinite(minX)) return [];
         return [{ x: minX, y: minY, w: maxX - minX, h: maxY - minY }];
@@ -90,7 +86,7 @@ export class ImplingsOverlay implements WidgetOverlay {
         if (toRuneLiteGameState(client?.gameState) !== GameState.LOGGED_IN) return frame;
         const player = plugin.playerTile();
         const plane = player?.plane ?? 0;
-        const scene = client.sceneGeometry;
+        const scene = this.minimap ? undefined : client.sceneGeometry;
         const npcs = client.npcEcs;
         const visible = [...plugin.highlightedNpcs.values()].filter((npc) => {
             if ((npcs.getLevel(npc.ecsId) | 0) !== plane) return false;
@@ -115,7 +111,7 @@ export class ImplingsOverlay implements WidgetOverlay {
             }
         }
 
-        const minimap = client.minimapGeometry;
+        const minimap = this.minimap ? client.minimapGeometry : undefined;
         if (minimap && performance.now() - minimap.drawnAt < 500 && minimap.plane === plane) {
             const showNames = plugin.config.showName() === true;
             for (const npc of visible) {

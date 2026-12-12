@@ -2602,6 +2602,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -10030,6 +10033,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -10200,6 +10206,7 @@
         "the-various-favours-are-asked-dealing-with-hammerspike-talking-to-hammerspike",
         "the-various-favours-are-asked-dealing-with-hammerspike-returning-to-hammerspike-without-completing-the-favour",
         "heading-back-to-complete-the-favours-hammerspike-reporting-to-hammerspike",
+        "heading-back-to-complete-the-favours-hammerspike-after-he-changes-his-mind",
         "heading-back-to-complete-the-favours-hammerspike-after-defeating-his-men"
       ]
     }
@@ -10265,6 +10272,7 @@
         "heading-back-to-complete-the-favours-farsight-after-freeing-petra",
         "heading-back-to-complete-the-favours-farsight-before-fixing-the-weather-vane",
         "heading-back-to-complete-the-favours-farsight-weather-vane-talking-to-farsight-after-retrieving-the-parts",
+        "heading-back-to-complete-the-favours-farsight-weather-vane-talking-to-farsight-after-losing-the-parts",
         "heading-back-to-complete-the-favours-farsight-after-repairing-the-weather-vane",
         "heading-back-to-complete-the-favours-farsight-with-the-weather-report",
         "heading-back-to-complete-the-favours-farsight-after-losing-the-weather-report"
@@ -13969,7 +13977,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -14019,7 +14028,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -21342,7 +21352,8 @@
         "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-any-pigeon-cages",
         "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-enough-pigeon-cages",
         "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-with-enough-pigeon-cages",
-        "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-some-of-the-chicken-cages"
+        "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-some-of-the-chicken-cages",
+        "heading-back-to-complete-the-favours-horkiv-with-all-the-chicken-cages"
       ]
     }
   ],
@@ -25090,7 +25101,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -25210,11 +25222,18 @@
       ]
     },
     {
+      "page": "Transcript:Regicide",
+      "variants": [
+        "starting-off-talking-to-koftik-in-iban-s-temple"
+      ]
+    },
+    {
       "page": "Transcript:Underground Pass",
       "variants": [
         "the-underground-pass-talking-to-koftik-or-attempting-to-enter-the-pass",
         "the-underground-pass-talking-to-koftik-outside-the-pass-again",
         "the-underground-pass-talking-to-koftik-at-the-bridge",
+        "the-underground-pass-talking-to-koftik-at-the-bridge-again",
         "the-underground-pass-talking-to-koftik-after-lowering-the-bridge",
         "the-underground-pass-talking-to-koftik-at-the-grid-puzzle",
         "the-underground-pass-talking-to-koftik-after-the-stone-bridge-maze",
@@ -25388,6 +25407,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -25406,6 +25428,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -25424,6 +25449,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -25493,6 +25521,7 @@
         "starting-out-talking-to-lucien",
         "starting-out-talking-to-lucien-again",
         "finishing-up-talking-to-lucien-near-varrock",
+        "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians",
         "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant",
         "finishing-up-defeating-lucien"
       ]
@@ -25519,6 +25548,7 @@
         "starting-out-talking-to-lucien",
         "starting-out-talking-to-lucien-again",
         "finishing-up-talking-to-lucien-near-varrock",
+        "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians",
         "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant",
         "finishing-up-defeating-lucien"
       ]
@@ -27629,6 +27659,7 @@
       "variants": [
         "standard-dialogue-pre-quest",
         "standard-dialogue-post-quest",
+        "standard-dialogue-claiming-the-lamp-from-the-quest",
         "treasure-trails-beginner"
       ]
     },
@@ -34913,6 +34944,7 @@
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-without-completing-the-favour",
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-after-losing-the-blunt-axe",
         "heading-back-to-complete-the-favours-jungle-forester-with-the-sharpened-axe",
+        "heading-back-to-complete-the-favours-jungle-forester-with-the-red-mahogany",
         "heading-back-to-complete-the-favours-jungle-forester-losing-the-red-mahogany-logs"
       ]
     }
@@ -34945,6 +34977,7 @@
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-without-completing-the-favour",
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-after-losing-the-blunt-axe",
         "heading-back-to-complete-the-favours-jungle-forester-with-the-sharpened-axe",
+        "heading-back-to-complete-the-favours-jungle-forester-with-the-red-mahogany",
         "heading-back-to-complete-the-favours-jungle-forester-losing-the-red-mahogany-logs"
       ]
     }
@@ -38799,6 +38832,8 @@
         "shared-starting-talking-to-reldo-before-finding-the-book",
         "shared-starting-talking-to-reldo-before-reading-the-book",
         "shared-starting-talking-to-reldo-after-reading-the-book",
+        "shared-starting-talking-to-reldo-after-asking-about-the-gangs",
+        "shared-starting-talking-to-reldo-after-joining-a-gang",
         "black-arm-gang-talking-to-reldo-with-half-of-the-shield",
         "phoenix-gang-talking-to-reldo-with-half-of-the-shield"
       ]
@@ -38876,6 +38911,8 @@
         "shared-starting-talking-to-reldo-before-finding-the-book",
         "shared-starting-talking-to-reldo-before-reading-the-book",
         "shared-starting-talking-to-reldo-after-reading-the-book",
+        "shared-starting-talking-to-reldo-after-asking-about-the-gangs",
+        "shared-starting-talking-to-reldo-after-joining-a-gang",
         "black-arm-gang-talking-to-reldo-with-half-of-the-shield",
         "phoenix-gang-talking-to-reldo-with-half-of-the-shield"
       ]
@@ -46712,7 +46749,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -63821,6 +63859,13 @@
         "treasure-trails-medium",
         "treasure-trails-medium-when-talked-to-again"
       ]
+    },
+    {
+      "page": "Transcript:Bear Your Soul",
+      "variants": [
+        "talking-to-aretha",
+        "talking-to-aretha-after-recovering-the-damaged-soul-bearer"
+      ]
     }
   ],
   "7044": [
@@ -70641,7 +70686,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -79278,6 +79324,7 @@
         "tracking-tyras-camp-speaking-with-lord-iorwerth-again-2",
         "making-a-bomb-speaking-with-lord-iorwerth",
         "making-a-bomb-losing-the-book",
+        "making-a-bomb-speaking-with-lord-iorwerth-before-reading-the-book",
         "making-a-bomb-speaking-with-lord-iorwerth-about-ingredients",
         "committing-regicide-returning-to-lord-iorwerth-before-using-the-bomb",
         "committing-regicide-reporting-to-lord-iorwerth",
@@ -79343,6 +79390,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -82312,6 +82362,7 @@
         "tracking-tyras-camp-speaking-with-lord-iorwerth-again-2",
         "making-a-bomb-speaking-with-lord-iorwerth",
         "making-a-bomb-losing-the-book",
+        "making-a-bomb-speaking-with-lord-iorwerth-before-reading-the-book",
         "making-a-bomb-speaking-with-lord-iorwerth-about-ingredients",
         "committing-regicide-returning-to-lord-iorwerth-before-using-the-bomb",
         "committing-regicide-reporting-to-lord-iorwerth",
@@ -82346,6 +82397,7 @@
         "tracking-tyras-camp-speaking-with-lord-iorwerth-again-2",
         "making-a-bomb-speaking-with-lord-iorwerth",
         "making-a-bomb-losing-the-book",
+        "making-a-bomb-speaking-with-lord-iorwerth-before-reading-the-book",
         "making-a-bomb-speaking-with-lord-iorwerth-about-ingredients",
         "committing-regicide-returning-to-lord-iorwerth-before-using-the-bomb",
         "committing-regicide-reporting-to-lord-iorwerth",
@@ -82380,6 +82432,7 @@
         "tracking-tyras-camp-speaking-with-lord-iorwerth-again-2",
         "making-a-bomb-speaking-with-lord-iorwerth",
         "making-a-bomb-losing-the-book",
+        "making-a-bomb-speaking-with-lord-iorwerth-before-reading-the-book",
         "making-a-bomb-speaking-with-lord-iorwerth-about-ingredients",
         "committing-regicide-returning-to-lord-iorwerth-before-using-the-bomb",
         "committing-regicide-reporting-to-lord-iorwerth",
@@ -82414,6 +82467,7 @@
         "tracking-tyras-camp-speaking-with-lord-iorwerth-again-2",
         "making-a-bomb-speaking-with-lord-iorwerth",
         "making-a-bomb-losing-the-book",
+        "making-a-bomb-speaking-with-lord-iorwerth-before-reading-the-book",
         "making-a-bomb-speaking-with-lord-iorwerth-about-ingredients",
         "committing-regicide-returning-to-lord-iorwerth-before-using-the-bomb",
         "committing-regicide-reporting-to-lord-iorwerth",
@@ -83020,6 +83074,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -83109,6 +83166,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -83127,6 +83187,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -83145,6 +83208,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -83163,6 +83229,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -83371,11 +83440,18 @@
       ]
     },
     {
+      "page": "Transcript:Regicide",
+      "variants": [
+        "starting-off-talking-to-koftik-in-iban-s-temple"
+      ]
+    },
+    {
       "page": "Transcript:Underground Pass",
       "variants": [
         "the-underground-pass-talking-to-koftik-or-attempting-to-enter-the-pass",
         "the-underground-pass-talking-to-koftik-outside-the-pass-again",
         "the-underground-pass-talking-to-koftik-at-the-bridge",
+        "the-underground-pass-talking-to-koftik-at-the-bridge-again",
         "the-underground-pass-talking-to-koftik-after-lowering-the-bridge",
         "the-underground-pass-talking-to-koftik-at-the-grid-puzzle",
         "the-underground-pass-talking-to-koftik-after-the-stone-bridge-maze",
@@ -97678,7 +97754,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -103334,7 +103411,8 @@
         "after-demon-slayer",
         "after-recipe-for-disater",
         "contacting-through-astral-contacts-random-option",
-        "treasure-trails-elite"
+        "treasure-trails-elite",
+        "claiming-the-lamps-after-completion-of-demon-slayer"
       ]
     },
     {
@@ -103615,7 +103693,8 @@
         "after-demon-slayer",
         "after-recipe-for-disater",
         "contacting-through-astral-contacts-random-option",
-        "treasure-trails-elite"
+        "treasure-trails-elite",
+        "claiming-the-lamps-after-completion-of-demon-slayer"
       ]
     },
     {
@@ -103716,7 +103795,8 @@
         "after-demon-slayer",
         "after-recipe-for-disater",
         "contacting-through-astral-contacts-random-option",
-        "treasure-trails-elite"
+        "treasure-trails-elite",
+        "claiming-the-lamps-after-completion-of-demon-slayer"
       ]
     },
     {
@@ -109172,7 +109252,14 @@
       "variants": [
         "standard-dialogue",
         "during-bear-your-soul",
+        "after-bear-your-soul",
         "treasure-trails-master"
+      ]
+    },
+    {
+      "page": "Transcript:Bear Your Soul",
+      "variants": [
+        "talking-to-the-key-master"
       ]
     }
   ],
@@ -116234,6 +116321,7 @@
         "starting-out-talking-to-lucien",
         "starting-out-talking-to-lucien-again",
         "finishing-up-talking-to-lucien-near-varrock",
+        "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians",
         "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant",
         "finishing-up-defeating-lucien"
       ]
@@ -116260,6 +116348,7 @@
         "starting-out-talking-to-lucien",
         "starting-out-talking-to-lucien-again",
         "finishing-up-talking-to-lucien-near-varrock",
+        "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians",
         "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant",
         "finishing-up-defeating-lucien"
       ]
@@ -116286,6 +116375,7 @@
         "starting-out-talking-to-lucien",
         "starting-out-talking-to-lucien-again",
         "finishing-up-talking-to-lucien-near-varrock",
+        "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians",
         "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant",
         "finishing-up-defeating-lucien"
       ]

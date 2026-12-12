@@ -46,6 +46,7 @@ export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: num
             scene.tiles[level][x]?.[y + 1], scene.tiles[level][x + 1]?.[y + 1]];
         const first = tiles[0]?.tileModel;
         const recipe = blend && first ? hdGroundFaceRecipe(first, first.faces[0]?.isOverlay ?? false) : 0;
+        const hueSat = (first?.faces[0]?.vertices[0]?.hsl ?? -1) >> 7;
         const heights = scene.tileHeights[level];
         const smooth = x + 2 <= endX && y + 2 <= endY &&
             Math.abs(heights[x + 1][y] - (heights[x][y] + heights[x + 2][y]) / 2) <= 16 &&
@@ -62,6 +63,9 @@ export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: num
                 model.overlayId === first.overlayId && model.faces.every(face =>
                     face.isOverlay === first.faces[0].isOverlay && !blend?.edgeSplit(tile, level, face.vertices, recipe) &&
                     face.vertices.every(v => v.textureId === -1 && v.hsl >= 0 &&
+                        // The per-pixel palette lookup interpolates the packed HSL, so a fan whose
+                        // corners come from tiles of different hues would sweep whole palette rows.
+                        (blend || v.hsl >> 7 === hueSat) &&
                         // Preserve exact path transitions when a neighbouring overlay donates to this patch.
                         (!blend || blend.recipeAt(tile, level, v, recipe) === recipe)));
         }));

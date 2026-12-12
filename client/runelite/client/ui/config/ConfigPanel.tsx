@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
     type ConfigGroupDescriptor,
@@ -7,7 +7,7 @@ import {
 } from "@runelite/client/config/ConfigItem";
 import { parseConfigValue } from "@runelite/client/config/ConfigManager";
 import { FontType } from "@runelite/client/config/FontType";
-import { Keybind } from "@runelite/client/config/Keybind";
+import { Keybind, keybindLike } from "@runelite/client/config/Keybind";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { runeliteImage } from "../runeliteImages";
 
@@ -157,9 +157,14 @@ function ConfigField({
     }
 
     if (item.keybind) {
-        return row(<KeybindButton value={value instanceof Keybind ? value : Keybind.NOT_SET} onChange={update} disabled={disabled} />, {
-            label: false,
-        });
+        return row(
+            <KeybindButton
+                value={value instanceof Keybind ? value : Keybind.NOT_SET}
+                disabled={disabled}
+                onChange={(next) => update(keybindLike(item.default, next))}
+            />,
+            { label: false },
+        );
     }
 
     if (item.fontType) {
@@ -367,11 +372,18 @@ function KeybindButton({ value, onChange, disabled }: {
     disabled: boolean;
 }): JSX.Element {
     const [listening, setListening] = useState(false);
+    /** Space was just bound: its release must not click the button again (Firefox). */
+    const boundSpace = useRef(false);
     return (
         <button
             type="button"
             className="rl-sidebar-keybind"
             disabled={disabled}
+            data-captures-keys={listening || undefined}
+            onKeyUp={(event) => {
+                if (event.key === " " && boundSpace.current) event.preventDefault();
+                boundSpace.current = false;
+            }}
             onClick={() => setListening(true)}
             onBlur={() => setListening(false)}
             onKeyDown={(event) => {
@@ -385,6 +397,7 @@ function KeybindButton({ value, onChange, disabled }: {
                 if (event.key === "Backspace" || event.key === "Delete") {
                     onChange(Keybind.NOT_SET);
                 } else {
+                    boundSpace.current = event.key === " ";
                     onChange(Keybind.fromEvent(event.nativeEvent));
                 }
                 setListening(false);

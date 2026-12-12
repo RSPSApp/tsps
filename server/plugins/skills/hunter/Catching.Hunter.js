@@ -5,6 +5,7 @@ const { H, ANIM, level, requireLevel, hasTool, nearby, active, available, roll, 
 const tables = require("../data/impling-loot.json");
 const Matthias = require("./Matthias.Hunter");
 const { boostSkill } = require("../../items/ConsumableEffects");
+const SkillActions = require("../SkillActions");
 const falcons = new Map();
 const returning = new Map();
 const caught = new Map();
@@ -385,6 +386,7 @@ function catchImpling(player, npc, npcId, def) {
     player.sendMessage("The creature slips away."); return;
   }
   if (!exchange(player, inputs, outputs)) return;
+  if (!jarred) receivedRewards(player, def, outputs);
   player.getPacketSender().sendSound(IMPLING_CATCH_SOUND, 1, 0);
   // Spam in every recording: the jar line 395 times, the loot line 7.
   player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, jarred ? JAR_MESSAGE : LOOT_MESSAGE);
@@ -463,6 +465,38 @@ const MIXES = [
   ["Moonlight moth mix", "MOONLIGHT_MOTH_MIX", "MOONLIGHT_MOTH_2"],
 ];
 
+// Wiki (Hunter's mix): the raw hunter meats; cooked meats and bird meat do not work.
+const MIX_MEATS = ["RAW_WILD_KEBBIT", "RAW_LARUPIA", "RAW_BARB_TAILED_KEBBIT", "RAW_GRAAHK", "RAW_KYATT", "RAW_PYRE_FOX",
+  "RAW_SUNLIGHT_ANTELOPE", "RAW_DASHING_KEBBIT", "RAW_MOONLIGHT_ANTELOPE"];
+const MIX_MESSAGE = "You mix the meat into the butterfly jar... Don't think too hard about it.";
+
+/**
+ * A jarred butterfly or moth used on raw hunter meat, with a pestle and mortar carried, makes its mix, two doses, no
+ * skill needed (Wiki: Hunter's mix). It is also a 3-tick skilling-timer delay (Wiki Tick_manipulation: "hunter meat on
+ * a jarred butterfly", no level requirement). The missing-pestle line is ours.
+ */
+function makeMix(event) {
+  const I = H.core.ItemIdentifiers;
+  const { player, usedItemId, usedWithItemId } = event;
+  const meat = MIX_MEATS.map(name => I[name]).find(id => id === usedItemId || id === usedWithItemId);
+  if (meat === undefined) return;
+  const jarId = meat === usedItemId ? usedWithItemId : usedItemId;
+  const mix = MIXES.find(([, , jar]) => I[jar] === jarId);
+  if (!mix) return;
+  event.handled = true;
+  const inventory = player.getInventory();
+  if (!inventory.contains(I.PESTLE_AND_MORTAR)) {
+    player.sendMessage("You need a pestle and mortar to mix that.");
+    return;
+  }
+  SkillActions.delaySkilling(H.api, player, 3);
+  inventory.deleteNumber(jarId, 1);
+  inventory.deleteNumber(meat, 1);
+  inventory.addItem(new H.core.Item(I[`${mix[1]}_2_`], 1));
+  inventory.refreshItems();
+  player.sendMessage(MIX_MESSAGE);
+}
+
 /** Drink on the hunter's mixes, through the potions plugin's doses and delay ("potions:register"). */
 function registerMixes() {
   const I = H.core.ItemIdentifiers;
@@ -519,6 +553,11 @@ function rewards(player, def) {
   return result;
 }
 
+/** Receipt events follow the successful exchange, including unjarred catches. */
+function receivedRewards(player, def, result) {
+  for (const [itemId] of result) H.api.emitCustomEvent("hunter:impling-reward", { player, impling: def.key, itemId });
+}
+
 function loot(event) {
   const def = H.data.implings.find(c => c.jar === event.itemId);
   if (!def) return false;
@@ -534,8 +573,11 @@ function loot(event) {
     if (jar.kept) result.push([H.core.ItemIdentifiers.IMPLING_JAR, 1]);
     pending.set(event.itemId, result);
   }
-  if (exchange(event.player, [[event.itemId, 1]], pending.get(event.itemId))) pending.delete(event.itemId);
-  else event.player.getInventory().full();
+  const result = pending.get(event.itemId);
+  if (exchange(event.player, [[event.itemId, 1]], result)) {
+    pending.delete(event.itemId);
+    receivedRewards(event.player, def, result);
+  } else event.player.getInventory().full();
   return true;
 }
 
@@ -579,4 +621,4 @@ function cleanup({ player }) {
   if (hasFalcon(player)) gloves(player, -1);
 }
 
-module.exports = { catchNpc, hire, dialogueLend, retrieve, release, boost, registerMixes, loot, rewards, equipment, login, process, cleanup };
+module.exports = { catchNpc, hire, dialogueLend, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, process, cleanup };

@@ -51,11 +51,10 @@ export function environmentViewPlane(host: Pick<EnvironmentLookupHost, "osrsClie
 }
 
 export function environmentAt(host: EnvironmentLookupHost, tileX: number, tileY: number): HdEnvironment {
-    const region = environmentRegionAt(host, tileX, tileY);
     const settings = host.osrsClient?.clientPlugins?.hdSettings?.();
-    if (!settings) return resolveHdEnvironmentForRegion(region);
+    if (!settings) return resolveHdEnvironmentForRegion(environmentRegionAt(host, tileX, tileY));
     const area = resolveHdSkyArea(host, tileX, tileY, environmentViewPlane(host), settings);
-    return resolveHdSeasonalEnvironment(resolveHdEnvironmentForArea(area, region), resolveHdSeason(settings));
+    return resolveHdSeasonalEnvironment(resolveHdEnvironmentForArea(area), resolveHdSeason(settings));
 }
 
 const HD_SKY_COLORS = {

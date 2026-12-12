@@ -24,12 +24,13 @@ export type AssetRow = {
     kind: AssetKind; id: number; name: string; file: string; hash: string; size: number;
     /** An animation's frame count and the skeletons (frame maps) it moves. */
     frames?: number; framemaps?: number[];
+    width?: number; height?: number;
     /** A graphic's model asset and its animation (a custom or a cache sequence). */
     model?: number | null; animation?: number | null;
 };
 
-/** What can be uploaded: a model file, or an animation's or a graphic's folder (the add-ons' exports). */
-export const UPLOAD_KINDS: readonly AssetKind[] = ["model", "animation", "graphic"];
+/** What can be uploaded: a model or PNG sprite file, or an animation's or a graphic's folder (the add-ons' exports). */
+export const UPLOAD_KINDS: readonly AssetKind[] = ["model", "sprite", "animation", "graphic"];
 export const isFolderKind = (kind: AssetKind) => kind === "animation" || kind === "graphic";
 /** The definition kind an animation or graphic asset is inspected as. */
 export const definitionKindOf = (kind: AssetKind): string | null => kind === "animation" ? "seq" : kind === "graphic" ? "spotanim" : null;

@@ -74,6 +74,7 @@ function playerWith(entries = []) {
     closeSubInterface() { log.push(['close']); return sender; },
     sendEnterAmountPrompt() { log.push(['quantity']); return sender; },
     sendClientScript(id, ...args) { log.push(['script', id, ...args]); return sender; },
+    sendCreationMenu(menu) { log.push(['menu', menu]); return sender; },
   };
   const player = {
     amounts, log, pouch: new Map(), level: 99, book: core.MagicSpellbook.NORMAL,
@@ -347,6 +348,54 @@ test('salve stringing rechecks materials before the delayed craft',()=>{
   crafting.stringAmulet({player,usedItemId:1759,usedWithItemId:4082});
   player.amounts.set(1759,0);tick(tasks.at(-1),1);
   assert.equal(player.amounts.get(4082),1);assert.equal(player.amounts.get(4081),undefined);
+});
+
+/** Ticks a task as the task manager would, until it stops itself; returns `read()` after each tick. */
+function runUntilStopped(task,read) {
+  let stopped=false; const stop=task.stop.bind(task), seen=[];
+  task.stop=()=>{ stopped=true; stop(); };
+  for (let n=0;n<60 && !stopped;n++) { task.execute(); seen.push(read()); }
+  assert.ok(stopped,'the loop ends');
+  return seen;
+}
+// rsprox: rev 243 Haunted Mine run (ticks 2388-2397, 2418-2424) and recording 4211 (jade amulets).
+test('several shards and balls of wool open the string menu, then string one every 2 ticks', () => {
+  for (const [wool,shards,pairs] of [[7,9,7],[5,3,3]]) {
+    const player=playerWith([[1759,wool],[4082,shards]]);
+    const before=tasks.length;
+    crafting.stringAmulet({player,usedItemId:1759,usedWithItemId:4082});
+    assert.equal(tasks.length,before,'nothing is strung before the choice');
+    const menu=player.log.find(row=>row[0]==='menu')[1];
+    assert.equal(menu.getTitle(),'How many would you like to string?');
+    assert.deepEqual(menu.getItems(),[4081]);
+    assert.equal(menu.getOptions().maxAmount,pairs);
+    menu.getAction().execute(4081,pairs);
+    const made=runUntilStopped(tasks.at(-1),()=>player.amounts.get(4081) ?? 0);
+    assert.deepEqual(made.slice(0,5),[1,1,2,2,3],'first on the tick after the choice, then every 2 ticks');
+    assert.equal(player.amounts.get(4081),pairs);
+    assert.equal(player.amounts.get(1759),wool-pairs);
+    assert.equal(player.amounts.get(4082),shards-pairs);
+    assert.equal(player.log.filter(row=>row[0]==='spam' && row[1]==='You carefully string the shard of crystal.').length,pairs);
+  }
+});
+test('a chosen amount below the maximum strings only that many', () => {
+  const player=playerWith([[1759,4],[1673,4]]);
+  crafting.stringAmulet({player,usedItemId:1673,usedWithItemId:1759});
+  const menu=player.log.find(row=>row[0]==='menu')[1];
+  assert.deepEqual(menu.getItems(),[1692]);
+  menu.getAction().execute(1692,2);
+  runUntilStopped(tasks.at(-1),()=>0);
+  assert.equal(player.amounts.get(1692),2);
+  assert.equal(player.amounts.get(1673),2);
+  assert.equal(player.log.filter(row=>row[0]==='spam' && row[1]==='You put some string on your amulet.').length,2);
+});
+test('one shard among several balls of wool strings without a menu, with the salve message', () => {
+  const player=playerWith([[1759,5],[4082,1]]);
+  crafting.stringAmulet({player,usedItemId:4082,usedWithItemId:1759});
+  assert.ok(!player.log.some(row=>row[0]==='menu'));
+  tick(tasks.at(-1),1);
+  assert.equal(player.amounts.get(4081),1);
+  assert.ok(player.log.some(row=>row[0]==='spam' && row[1]==='You carefully string the shard of crystal.'));
 });
 
 test('all eight amulets string in either order on the next tick with real identifiers and the live message', () => {

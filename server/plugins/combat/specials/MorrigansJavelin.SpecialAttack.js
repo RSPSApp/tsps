@@ -103,6 +103,17 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
     }
   }
 
+  // A bleed cure ("combat:clear-bleed") also ends this bleed, which keeps its own task outside the shared
+  // one (Bleed.plugin.js).
+  api.onCustomEvent?.("combat:clear-bleed", (event) => {
+    const player = event.target;
+    const key = player?.getAttribute?.(BLEED_TASK_KEY_ATTRIBUTE);
+    if (!key) return;
+    TaskManager.cancelTasks(key);
+    player.setAttribute?.(BLEED_TASK_KEY_ATTRIBUTE, null);
+    event.cleared = true;
+  });
+
   api.registerCombatSpecial({
     id: "morrigans_javelin",
     itemIds: JAVELIN_ITEM_IDS,

@@ -108,6 +108,12 @@ export interface WebGPUSceneFrameTargets {
     depthView: GPUTextureView;
     /** The frame's swapchain view; write the composited image here exactly once. */
     canvasView: GPUTextureView;
+    /**
+     * Whether this frame's world pass drew the world. False at the title screen, and in game
+     * while the scene pipelines still compile (../multisample.ts): `beforeScene` has not run
+     * then and the targets hold only the clear colour, so nothing may be drawn onto the world.
+     */
+    worldDrawn: boolean;
 }
 
 export interface WebGPUSceneExtension {
@@ -140,6 +146,8 @@ export interface WebGPUSceneExtension {
     beforeScene?(renderer: WebGPURenderer, encoder: GPUCommandEncoder): void;
     /** Draws the background. Returns true when the extension owns the sky for this frame. */
     drawBackground?(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): boolean;
+    /** Whether afterScene reads or depth-tests against world depth. Defaults to retaining it. */
+    needsSceneDepth?(renderer: WebGPURenderer, worldDrawn: boolean): boolean;
     /**
      * Runs on active frames after the world pass ended and before the screen/HUD pass, in the
      * frame's encoder. With `sceneColorFormat` set, `frame` carries the HDR scene and depth.

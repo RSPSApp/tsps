@@ -1,7 +1,7 @@
 /** Imp Catcher: dialogue branches and the captured bead ritual. See docs/f2p-varrock-parity.md. */
 module.exports = function registerImpCatcherQuest(api) {
   const { giveReward } = require("../QuestRuntime");
-  const { Skill, Animation, Graphic, Location, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemIdentifiers, NpcIdentifiers } = api.core;
+  const { Skill, Animation, Graphic, Location, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, ItemIdentifiers, NpcIdentifiers } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
 
@@ -48,6 +48,12 @@ module.exports = function registerImpCatcherQuest(api) {
   const CONDITION_ALREADY_ALL_BEADS = "already has all four beads";
   const CONDITION_WITHOUT_ALL_BEADS = "without all four beads";
   const CONDITION_ALL_BEADS = "has all four beads";
+
+  // Grayzag's ordinary page guards its Imp Catcher lines with his own quest state
+  // (Transcript:Wizard Grayzag).
+  const CONDITION_NOT_STARTED_IMP_CATCHER = "has not started imp catcher";
+  const CONDITION_STARTED_IMP_CATCHER = "has started imp catcher";
+  const CONDITION_COMPLETED_IMP_CATCHER = "has completed imp catcher";
 
   const PENDING_ATTRIBUTE = "imp-catcher:ritual-pending";
   const REWARDED_ATTRIBUTE = "imp-catcher:amulet-issued";
@@ -174,8 +180,9 @@ module.exports = function registerImpCatcherQuest(api) {
   }
 
   // Which transcript variant Wizard Mizgog plays, by quest stage / carried beads.
+  // Grayzag keeps the standard page: its started branch continues into the
+  // anniversary branches (Transcript:Wizard Grayzag).
   function selectVariant({ npcId, player }) {
-    if (npcId === NpcIdentifiers.WIZARD_GRAYZAG && quest.getStage(player) === STAGE_STARTED) return { page: PAGE_IMP_CATCHER, variant: "finding-the-beads-speaking-to-wizard-grayzag" };
     if (!isMizgog(npcId)) return null;
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return { page: PAGE_WIZARD_MIZGOG, variant: VARIANT_AFTER };
@@ -190,8 +197,20 @@ module.exports = function registerImpCatcherQuest(api) {
 
   // Answer the transcript's prose conditions.
   function answerCondition({ npcId, player, text }) {
-    if (!isMizgog(npcId)) return null;
     const value = String(text).toLowerCase();
+    if (npcId === NpcIdentifiers.WIZARD_GRAYZAG) {
+      // His own page (Transcript:Wizard Grayzag) opens on these quest-state guards.
+      // Unanswered, the 25th Anniversary handler's true-but-empty "not done either
+      // event" branch wins the condition run, so the talk shows nothing at all.
+      // The event transcript repeats the same guards; the answers are its quest-state
+      // checks too, so no page restriction is needed.
+      const stage = quest.getStage(player);
+      if (value.includes(CONDITION_NOT_STARTED_IMP_CATCHER)) return stage < STAGE_STARTED;
+      if (value.includes(CONDITION_STARTED_IMP_CATCHER)) return stage === STAGE_STARTED;
+      if (value.includes(CONDITION_COMPLETED_IMP_CATCHER)) return stage >= STAGE_COMPLETE;
+      return null;
+    }
+    if (!isMizgog(npcId)) return null;
     if (value.includes(CONDITION_NOT_ALL_BEADS)) return !hasAllBeads(player);
     if (value.includes(CONDITION_ALREADY_ALL_BEADS)) return hasAllBeads(player);
     if (value.includes(CONDITION_WITHOUT_ALL_BEADS)) return !hasAllBeads(player);
@@ -214,14 +233,36 @@ module.exports = function registerImpCatcherQuest(api) {
     }
     if (event.stepId === "XpTtp9") { event.handled=true; beginRitual(event); return; }
     if (["DUX9vV","6fGWGv","2TvFXa"].includes(event.stepId)) { event.handled=true; return; }
-    // Post-quest: swap a spare set of beads for another amulet. Do not consume
-    // the step so the transcript's own "Mizgog removes the beads..." line plays.
+    // Post-quest: swap a spare set of beads for another amulet. Recording 3202 (t4745) takes the
+    // beads and adds amulet 1478 as "Here you go." is continued, then shows the transcript's
+    // "Mizgog removes the beads..." line in an objectbox (193) holding the amulet.
     if (event.stepId === SPARE_AMULET_MESSAGE_ID && quest.isComplete(event.player) && hasAllBeads(event.player)) {
-      for (const requirement of REQUIRED_ITEMS) {
-        event.player.getInventory().deleteNumber(requirement.itemId, 1);
-      }
-      event.player.getInventory().adds(ItemIdentifiers.AMULET_OF_ACCURACY, 1);
+      tradeSpareBeads(event.player);
+      event.box = { items: [ItemIdentifiers.AMULET_OF_ACCURACY] };
     }
+  }
+
+  function tradeSpareBeads(player) {
+    for (const requirement of REQUIRED_ITEMS) player.getInventory().deleteNumber(requirement.itemId, 1);
+    player.getInventory().adds(ItemIdentifiers.AMULET_OF_ACCURACY, 1);
+  }
+
+  // "Purchase Amulet" (op3) on post-quest Mizgog. Recording 3202: with all four beads (t4915) the
+  // swap and the same objectbox come on the click's tick, with no conversation first; without them
+  // (t5002) Mizgog says the Wiki's purchase-amulet-option refusal.
+  function handlePurchaseAmulet(event) {
+    const { player, npc } = event;
+    if (!quest.isComplete(player)) return false;
+    event.handled = true;
+    const npcId = event.definition?.getId?.() ?? npc.getId();
+    if (!hasAllBeads(player)) {
+      startTranscript(api, player, npcId, PAGE_WIZARD_MIZGOG, "after-imp-catcher-purchase-amulet-option", null, npc);
+      return true;
+    }
+    tradeSpareBeads(player);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, ItemIdentifiers.AMULET_OF_ACCURACY,
+      "Mizgog removes the beads from your backpack and gives you another Amulet of accuracy.")));
+    return true;
   }
 
   quest = registerQuest(api, {
@@ -248,4 +289,5 @@ module.exports = function registerImpCatcherQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  api.onNpcClick([...MIZGOG_NPC_IDS], 3, handlePurchaseAmulet);
 };

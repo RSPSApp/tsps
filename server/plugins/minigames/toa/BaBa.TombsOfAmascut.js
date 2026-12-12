@@ -783,7 +783,7 @@ class BaBaRoom extends Raid.Room {
     if (!boulder) return;
     boulder.__toaScripted = true;
     boulder.__toaBoulder = { cracked, life: BOULDER_LIFE };
-    boulder.canWalkThroughNPCs = () => true;
+    boulder.setFlag("movement:walk-through-entities");
     const level = this.pathLevel();
     const health = BOULDER_HITPOINTS[Math.min(8, Math.max(1, this.teamSize)) - 1][level >= 4 ? 2 : level >= 2 ? 1 : 0];
     boulder.setMaxHitpoints(health);

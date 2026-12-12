@@ -11,9 +11,15 @@
  *   Buchu: revitalisation, prayer enhance or Xeric's aid. Noxifer with cicely: antipoison.
  * - The strength made is the best the Herblore level allows (weak / normal / strong levels below);
  *   an overload made from stronger potions than the level allows comes out weaker.
- * Not on the Wiki, and no capture cleans a herb or mixes a potion (the raid potions in them are
- *   all boss drops): mixing is a make-X choice of every potion the inventory allows, one each
- *   tick (anim 363, sound 2608), cleaning one every 2 ticks (sound 3923); the messages.
+ * - Cleaning (rsprox capture, local recording 1000495, rev 227, ticks 1950-2058, buchu leaf):
+ *   each Clean click cleans the clicked herb at once, in its own slot, with one of the four
+ *   herb-cleaning sounds 3920-3923 at random and the spam line "You clean the Buchu leaf." (the
+ *   clean herb's cache name). Several clicks in one tick each clean one; nothing repeats on its
+ *   own. Golpar and noxifer follow the same pattern (no capture of their own).
+ * Not on the Wiki: mixing is a make-X choice of every potion the inventory allows, one each tick
+ *   (anim 363, sound 2608), and the low-level cleaning refusal. Recording 1000495 also mixes buchu
+ *   potions (ticks 1986-2002, 2065+), one every 2 ticks with a spam line naming the items in their
+ *   cache case; mixing is not aligned with it yet.
  */
 
 const Shared = require("./Shared.ChambersOfXeric");
@@ -89,26 +95,26 @@ function itemName(id) {
 
 // ---------------------------------------------------------------- cleaning
 
-function cleanOne(player, herb) {
-  const inventory = player.getInventory();
-  const slot = inventory.getItems().findIndex((item) => item?.getId() === herb.grimy);
-  if (slot < 0) return false;
-  if (Shared.level(player, "HERBLORE") < herb.level) {
-    player.sendMessage(`You need a Herblore level of at least ${herb.level} to clean a ${herb.name}.`);
-    return false;
-  }
-  inventory.setItem(slot, new (Shared.core().Item)(herb.clean, 1)).refreshItems();
-  Shared.sound(player, 3923);
-  Shared.addXp(player, "HERBLORE", herb.xp);
-  player.sendMessage(`You clean the ${herb.name}.`);
-  return true;
-}
+/** The four herb-cleaning sounds; live plays one at random on each clean (recording 1000495). */
+const CLEAN_SOUNDS = [3920, 3921, 3922, 3923];
 
 function cleanHerbs(event) {
-  const { player, itemId } = event;
+  const { player, itemId, slot } = event;
   const herb = HERB_BY_GRIMY.get(itemId);
-  if (!herb || !cleanOne(player, herb)) return true;
-  Shared.action(player, { first: 2, interval: 2, step: () => cleanOne(player, herb) });
+  if (!herb) return true;
+  // An inventory click interrupts what the player was doing (a make-X mix, a patch harvest).
+  Shared.stopAction(player);
+  const inventory = player.getInventory();
+  if (inventory.getItems()[slot]?.getId() !== itemId) return true;
+  if (Shared.level(player, "HERBLORE") < herb.level) {
+    player.sendMessage(`You need a Herblore level of at least ${herb.level} to clean a ${herb.name}.`);
+    return true;
+  }
+  inventory.setItem(slot, new (Shared.core().Item)(herb.clean, 1)).refreshItems();
+  Shared.sound(player, CLEAN_SOUNDS[Math.floor(Math.random() * CLEAN_SOUNDS.length)]);
+  Shared.addXp(player, "HERBLORE", herb.xp);
+  const name = Shared.core().ItemDefinition.forId(herb.clean)?.getName?.() ?? herb.name;
+  player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, `You clean the ${name}.`);
   return true;
 }
 

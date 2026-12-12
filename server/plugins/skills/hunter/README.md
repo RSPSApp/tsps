@@ -20,6 +20,10 @@ nets, rumours, pursuit charges) is persisted and restored on login.
   the matching creature), smoke from a lit/bruma torch or auto-applied anti-odour salt (2%).
   Ownership, per-kind trap limits (extra in the Wilderness), expiry/collapse and preflighted
   inventory transactions are enforced centrally.
+  Investigate on a laid trap sends a bait line and a scent line: "This trap has been set without
+  any bait." then "This trap hasn't been smoked." (box and net traps, rsprox captures rec 1108,
+  local 1000275/1000405/1000412, rev 227/237, Leagues V/VI worlds only) or "Your scent lingers around this trap." (deadfall,
+  local 1002597/1002600, rev 242). The lines for a baited or smoked trap are not recorded (ours).
 - **Tracking** (`Tracking.Hunter.js`): five pursuit species, noose wand catches, ring of pursuit with
   10 persisted charges, trail varbits sent to the client.
 - **Catching** (`Catching.Hunter.js`, `LuckyLoot.Hunter.js`): falconry, four butterflies, sunlight/moonlight
@@ -335,3 +339,30 @@ retail wording or a complete death sequence. From `server/`, after building and 
 matching cache, run `node --test tests/impetuous-impulses.test.cjs` and
 `node --test tests/small-conversions-preset-copies.test.cjs`. The PR retains the observed execution
 results and their validated revisions.
+
+
+## Combined net trap item (#7612)
+
+The current cache's stackable Net trap (`ItemIdentifiers.NET_TRAP`, 34631) can be used on a
+Young tree or carried while selecting Set-trap, for all five salamander trap kinds. Each setup
+consumes one item when it commits; Check, Dismantle, Reset, collapse and cleanup preserve that
+combined item. The adjacent cache ID 34632 is a bank placeholder, not another usable trap.
+
+[Net trap (item), revision 15383848](https://oldschool.runescape.wiki/w/Net_trap_(item)?oldid=15383848)
+and [Net trap, revision 15401667](https://oldschool.runescape.wiki/w/Net_trap?oldid=15401667)
+describe the 7 October 2026 change: combine one rope and one small fishing net at 29 Hunter,
+with no XP, to make the reusable item. It cannot be unpacked. Combining works in either order
+and checks the complete inventory exchange before removing anything. The combined item is
+required for Set-trap: separate rope and net must be combined first. Combining is refused on
+free-to-play worlds before checking the Hunter level or spending inputs, using FreeToPlay's
+existing members-item line. The no-trap and Hunter-level refusal wording remains TSPS-authored;
+no new message, animation or timing capture is claimed.
+
+`server/tests/hunter-net-traps.test.cjs` retains the caught/failed loc, sound, timing and collapse
+checks from #4992 and adds item setup, stack accounting, all five level gates, cancellation,
+replay/owner/count limits, full-bag retrieval, private-area recovery and combination controls.
+These use actual Player/inventory/loc and Hunter action logic with isolated map/world fan-out;
+they are not a full World or client-render test. The original native item-on-tree failure was
+reproduced beside the natural swamp tree, with a separate-component Set-trap control from the
+original implementation. That historical control is not a supported current setup route.
+Other Hunter approximations above remain unchanged.

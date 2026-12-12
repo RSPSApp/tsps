@@ -11,9 +11,13 @@
  * the world itself and not its number.
  */
 import type { ServerListEntry } from "../login/renderer/types";
+import { MEMBERSHIP_BENEFITS_PROMPT_HOP } from "../../runelite/api/gameval/InterfaceID";
 import { type CurrentServer, type SwitcherWorld, WorldList, currentWorldNumber, switcherWorlds } from "./worldList";
 
 export const WORLDSWITCHER_GROUP = 69;
+/** The members-only notice's own "World Switcher" and "Close" buttons (interface 805:5 and 805:6). */
+export const MEMBERSHIP_NOTICE_WORLD_UID = (MEMBERSHIP_BENEFITS_PROMPT_HOP << 16) | 5;
+export const MEMBERSHIP_NOTICE_CLOSE_UID = (MEMBERSHIP_BENEFITS_PROMPT_HOP << 16) | 6;
 export const LOGOUT_GROUP = 182;
 /** logout:world_switcher (182:3). */
 export const LOGOUT_WORLD_SWITCHER_UID = (LOGOUT_GROUP << 16) | 3;
@@ -84,6 +88,8 @@ export interface WorldSwitcherHost {
     refreshList(): Promise<void>;
     /** The group in the logout tab's pane, or undefined when the layout has no such pane now. */
     mountedGroup(): number | undefined;
+    /** Close the modal interface a notice replaced, as Esc does. */
+    closeModal(): boolean;
     /**
      * Put the World Switcher in the logout tab's pane (its own script fills it) with these
      * components hidden, or the logout tab back.
@@ -171,6 +177,12 @@ export class WorldSwitcher {
     handleAction(event: SwitcherAction): boolean {
         const uid = (event.widget?.uid ?? 0) | 0;
         const option = (event.option ?? "").replace(/<[^>]*>/g, "").trim();
+        // The members-only notice's two buttons: it closes, and its "World Switcher" opens the tab.
+        if (event.widget && (uid === MEMBERSHIP_NOTICE_WORLD_UID || uid === MEMBERSHIP_NOTICE_CLOSE_UID)) {
+            this.host.closeModal();
+            if (uid === MEMBERSHIP_NOTICE_WORLD_UID) this.open();
+            return true;
+        }
         if (event.widget && (uid === LOGOUT_WORLD_SWITCHER_UID || (option === "World Switcher" && LOGOUT_STONE_UIDS.has(uid)))) {
             this.open();
             return true;

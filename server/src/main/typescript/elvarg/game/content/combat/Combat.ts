@@ -97,6 +97,7 @@ export class Combat {
     private method: CombatMethod | null = null;
     private castSpell: CombatSpell | null = null;
     private autoCastSpell: CombatSpell | null = null;
+    private autoCastDefensive = false;
     private previousCast: CombatSpell | null = null;
     private generation = 0;
     private deniedNoticeGeneration = -1;
@@ -422,6 +423,21 @@ export class Combat {
         };
         this.cycleState = state;
         this.method = method;
+
+        // A dying NPC attacks no more but still takes the chase step of the tick it was killed on: its
+        // death animation waits for that step (NPCDeathTask, which stops it and ends the fight next tick).
+        if (this.character.isNpc() && this.character.getAsNpc().isDyingFunction()) {
+            state.skipPost = true;
+            if (!CombatRange.canReach(this.character, method, target)) {
+                this.character.getMovementQueue().setPursuitCheckpoint(PathFinder.naiveEntityDestination(this.character, target));
+            } else {
+                const closeIn = Combat.closeInDistance(this.character);
+                if (closeIn === null || CombatRange.within(this.character, target, closeIn)) {
+                    this.character.getMovementQueue().reset();
+                }
+            }
+            return;
+        }
 
         if (!CombatFactory.validTarget(this.character, target)) {
             this.trace("bail=invalidTarget", target);
@@ -961,7 +977,15 @@ export class Combat {
     public getCastSpell(): CombatSpell | null { return this.castSpell; }
     public setCastSpell(spell: CombatSpell | null): void { this.castSpell = spell; }
     public getAutocastSpell(): CombatSpell | null { return this.autoCastSpell; }
-    public setAutocastSpell(spell: CombatSpell | null): void { this.autoCastSpell = spell; }
+    public setAutocastSpell(spell: CombatSpell | null): void {
+        this.autoCastSpell = spell;
+        // The variant belongs to the setting: nothing autocasts, so nothing casts defensively either. Cleared
+        // here rather than in Autocasting, because the minigame loadouts clear the spell on Combat directly.
+        if (spell == null) this.autoCastDefensive = false;
+    }
+    /** Whether the autocast was set with the shield button: defensive casting, which pays Defence XP. */
+    public isAutocastDefensive(): boolean { return this.autoCastDefensive; }
+    public setAutocastDefensive(defensive: boolean): void { this.autoCastDefensive = defensive; }
     public getSelectedSpell(): CombatSpell | null { return this.castSpell ?? this.autoCastSpell; }
     public getPreviousCast(): CombatSpell | null { return this.previousCast; }
     public setPreviousCast(spell: CombatSpell | null): void { this.previousCast = spell; }

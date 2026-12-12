@@ -959,7 +959,7 @@
         "shapingXp": 20,
         "firingXp": 20,
         "members": true,
-        "unlock": { "quest": "one_small_favour", "stage": 34 }
+        "unlock": { "quest": "one_small_favour", "stage": 235 }
       }
     ],
     "waterContainers": [
@@ -1625,7 +1625,7 @@
     ]
   },
   "strungAmulets": {
-    "$comment": "String material and unstrung jewellery, 4 XP (Wiki: ball of wool products and pre-nature amulet). The optional fourth field names the material; wool is the default.",
+    "$comment": "String material and unstrung jewellery, 4 XP (Wiki: ball of wool products and pre-nature amulet). The optional fourth field names the material; wool is the default. The fifth is the XP and the sixth the message, where they differ (salve shard: rsprox rev 243 Haunted Mine run, ticks 2335 and 2391).",
     "xp": 4,
     "pairs": [
       [
@@ -1688,7 +1688,7 @@
         "TOPAZ_AMULET_U_",
         "TOPAZ_AMULET"
       ],
-      ["SALVE_SHARD", "SALVE_AMULET", "amulet", "BALL_OF_WOOL", 0]
+      ["SALVE_SHARD", "SALVE_AMULET", "amulet", "BALL_OF_WOOL", 0, "You carefully string the shard of crystal."]
     ]
   },
   "battlestaves": {
@@ -1720,6 +1720,19 @@
         "level": 66,
         "xp": 137.5
       }
+    ]
+  },
+  "pheasantCostume": {
+    "$comment": "https://oldschool.runescape.wiki/w/Pheasant_costume, Pheasant_tail_feathers and each piece's Creation table: a needle with thread, or a costume needle with none, on pheasant tail feathers opens one menu with the four pieces. Every piece takes 15 feathers, Crafting 2, 15 XP and 3 ticks. The menu order (Hat, Legs, Boots, Cape) is the one issue #7609 expects; no Wiki page gives a make-x order. No recording shows the craft: the menu, animation and lines follow leather (docs/crafting.md).",
+    "level": 2,
+    "xp": 15,
+    "ticks": 3,
+    "feathers": 15,
+    "recipes": [
+      {"item": "PHEASANT_HAT", "made": "a pheasant hat", "members": true},
+      {"item": "PHEASANT_LEGS", "made": "a pair of pheasant legs", "members": true},
+      {"item": "PHEASANT_BOOTS", "made": "a pair of pheasant boots", "members": true},
+      {"item": "PHEASANT_CAPE", "made": "a pheasant cape", "members": true}
     ]
   },
   "snelms": {

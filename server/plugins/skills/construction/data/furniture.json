@@ -108,6 +108,7 @@
   {"key": "TEAK_LARDER", "experience": 750, "menuRowId": 5564, "buildAnimationId": 3676, "objectIds": [13567], "materials": []},
   {"key": "PUMP_AND_DRAIN", "experience": 100, "menuRowId": 5565, "buildAnimationId": 3676, "objectIds": [13559], "materials": []},
   {"key": "PUMP_AND_TUB", "experience": 200, "menuRowId": 5566, "buildAnimationId": 3676, "objectIds": [13561], "materials": []},
+  {"key": "GOLD_SINK", "experience": 11144, "menuRowId": 5568, "buildAnimationId": 3676, "objectIds": [26458], "materials": []},
   {"key": "SINK", "experience": 300, "menuRowId": 5567, "buildAnimationId": 3676, "objectIds": [13563], "materials": []},
   {"key": "WOODEN_KITCHEN_TABLE", "experience": 87, "menuRowId": 5569, "buildAnimationId": 3676, "objectIds": [13577], "materials": []},
   {"key": "OAK_KITCHEN_TABLE", "experience": 180, "menuRowId": 5570, "buildAnimationId": 3676, "objectIds": [13578], "materials": []},

@@ -43,14 +43,16 @@ function rewardLine(piece) {
   return "You get a lamp for your help, many thanks!";
 }
 
-// The forester's request: the first three as sent live (3998, 554, 1757), the last from the Wiki.
+// The forester's request, every phrasing as sent live (3998, 554, 1757, 100800, 100912, 101502).
 function requestLine(name, tails) {
   const word = TAIL_WORDS[tails];
   const asks = [
     `Could you kill a pheasant with ${word} tails, please?`,
+    `Could you kill a pheasant with ${tails} tails, please?`,
     `I need you to kill the pheasant that has ${word} tails.`,
+    `I need you to kill a pheasant that has ${tails} tails.`,
     `Could you kill the pheasant with ${tails} tails, please?`,
-    `Can you kill the ${tails}-tailed pheasant please.`,
+    `Can you kill the ${tails}-tailed pheasant, please?`,
   ];
   const ask = asks[Math.floor(Math.random() * asks.length)];
   return `Hey there, ${name}. ${ask} Bring me the raw pheasant when you're done.`;

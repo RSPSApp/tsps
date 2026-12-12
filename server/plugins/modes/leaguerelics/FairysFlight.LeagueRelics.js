@@ -88,6 +88,13 @@ function leprechaunList() {
     const place = nearest?.ring.name.split(":").pop().trim() || `${spawn.x}, ${spawn.y}`;
     return { label: Common.message("leprechaunNear", { place }), location };
   }).sort((a, b) => a.label.localeCompare(b.label));
+  // Several share a nearest ring: number the repeats so no two entries read alike.
+  const seen = new Map();
+  for (const leprechaun of leprechauns) {
+    const n = (seen.get(leprechaun.label) ?? 0) + 1;
+    seen.set(leprechaun.label, n);
+    if (n > 1) leprechaun.label += ` (${n})`;
+  }
   return leprechauns;
 }
 

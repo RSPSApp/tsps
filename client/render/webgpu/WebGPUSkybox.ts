@@ -1,7 +1,7 @@
 import type { Camera } from "../../game/Camera";
 import { loadSkyboxGeometry, type SkyboxLoaders } from "../SkyboxGeometry";
 import { GPU_BUFFER_USAGE, GPU_SHADER_STAGE, SCENE_DEPTH_FORMAT } from "./bindings";
-import { createScenePipeline, withSampleCount } from "./multisample";
+import { createScenePipeline, withSampleCount, type ScenePipeline } from "./multisample";
 
 /** Matches WebGL's 128 model units per tile and converts GL's clip depth for WebGPU. */
 const SKYBOX_WGSL = `
@@ -46,7 +46,7 @@ export class WebGPUSkybox {
     private readonly uniformGroup: GPUBindGroup;
     private readonly layout: GPUPipelineLayout;
     private readonly shader: GPUShaderModule;
-    private readonly pipelines = new Map<string, GPURenderPipeline>();
+    private readonly pipelines = new Map<string, ScenePipeline>();
 
     constructor(private readonly device: GPUDevice, private readonly loaders: () => SkyboxLoaders) {
         this.uniformBuffer = device.createBuffer({
@@ -93,7 +93,7 @@ export class WebGPUSkybox {
         this.pipelines.clear();
     }
 
-    private pipeline(format: GPUTextureFormat, linear: boolean): GPURenderPipeline {
+    private pipeline(format: GPUTextureFormat, linear: boolean): ScenePipeline {
         const key = `${format}:${linear}`;
         let pipeline = this.pipelines.get(key);
         if (!pipeline) {

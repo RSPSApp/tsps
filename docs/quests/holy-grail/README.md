@@ -2,10 +2,10 @@
 quest: Holy Grail
 key: holy_grail
 status: passed-with-issues
-tested: 2026-11-02
+tested: 2026-12-09
 tester: agent
 model: claude-opus-5-5
-commit: 575920213
+commit: 424c01571a
 cache: osrs-241_2026-10-20
 start: checkpoint
 travel: travel_to
@@ -13,25 +13,66 @@ travel: travel_to
 
 # Holy Grail
 
-The whole quest was played on this server along the OSRS Wiki / Quest Helper route, from King
-Arthur's start to handing him the Grail, with a repeat talk and a relog after. No rsprox recording
-of the quest exists, so the wiki transcript, Quest Helper and the cache are the references. Two
-transcript menus are still shaped wrong by the dialogue dump (see Findings).
+The whole quest was played on this server, from King Arthur's start to handing him the Grail, with a
+repeat talk and a relog after. The references are an RSProx recording of a full run
+(`HolyGrail+SteelRing.bin`; ticks below are from it), then the OSRS Wiki transcript where the
+recording is silent. Runs are listed newest first.
 
 ## Findings
 
-- **open** Galahad's "I seek an item from the realm of the Fisher King." is not in his first menu:
-  the dump keeps it in a condition step after the menu, so it only appears after the "I'm on a quest
-  to find the Holy Grail!" > "Well, I'd better be going then." branch. A dumper fix in
-  osrsreboxed-db (fold a guarded single option into the menu before it).
-- **open** Sir Percival's "Your father wishes to speak to you." is unreachable: the wiki transcript
-  indents the whistle conditions between his two options. Also a dumper fix.
-- **open** King Arthur's "Start the Holy Grail quest?" prompt shows as a plain "Select an option"
-  menu (the dump gives the prompt to an empty choice).
+- **open** The feather's compass readings in the recording don't fit a simple rule around the sacks;
+  the transcript's directions are kept.
+- **open** When the crone leaves is not recorded: the recording loses her from view at tick 807,
+  15 ticks after the talk, still wandering. Ours removes her once the player is more than 15 tiles
+  from her, or logs out. Talk-to on her (her only option, Wiki) is not recorded either; ours plays her
+  part of the High Priest's Grail talk.
+- **fixed** The crone was a chathead only. She is added at 2851,3342 facing south as her first line
+  opens (tick 740), the player turns to her, and she walks north, north, north-west, north to the
+  tile south of the player (ticks 741-745). One per player: the "Wait!" talk (tick 768) adds none
+  (issue #7650).
+- **fixed** The Black Knight Titan followed the player off his tile. He never moves (Wiki; idle on
+  2791,4722 through the recorded fight) and respawns 5 ticks after removal (Wiki respawn 5; the
+  recording removes him at tick 2390 and adds him at 2394, a gap of 4). His tile has the cache's
+  blocked map flag, so it stays impassable while he is dead, and every crossing needs a kill until
+  Percival is king (Wiki) (issue #7650).
+- **open** Merlin's lines at stage 9 without the Grail are not in the recording; the transcript's are
+  kept.
+- **open** In the recording the Grail leaves the inventory at tick 3704, with no visible cause, and is
+  taken again from the table. Not modelled.
+- **open** `travel_to` can't route through the Grail castles' inner doors (both realms) or to their
+  upper floors; the doors and stairs work when clicked in the recorded order.
+- **fixed** Stages were set on dialogue starts and on the Titan's death. They are set as the recording
+  sets them, each after continuing past one line: 2 on "I'd enjoy trying that.", 3 on Merlin's holy
+  island line, 4 on the crone's six heads, 8 on "I shall go and see if I can find him.", 9 on "Ok, I
+  will see you there then!", 10 on "Wow! Incredible!". The Titan sets none (tick 2388 leaves 4).
+- **fixed** The High Priest asks first, "Ask about the Holy Grail Quest." / "Make polite
+  conversation." (tick 725), and the crone opens with "Wait!" once she has spoken (tick 768).
+  Her menus drop the option just asked, and "The point of realm crossing?" follows the six heads
+  (ticks 743-787); her "initial" jumps go back to her menu, not the priest's.
+- **fixed** Galahad's "I seek an item from the realm of the Fisher King." is in his first menu and
+  drops once the napkin is carried (tick 1039); his Grail menu shows four of five options (ticks
+  995-1021); "Why did you leave?" goes on to the loan of the napkin (ticks 1030-1032).
+- **fixed** The Fisher King's menu after "How did you know..." and Percival's after "How did you end
+  up in a sack?" follow ticks 2680 and 3198; "Your father wishes to speak to you." is reachable.
+- **fixed** Percival's whistle left the inventory on the hand-over box, a line before stage 9, so
+  closing there kept stage 8 with one whistle gone. It now goes with stage 9, as in the recording
+  (tick 3214: the inventory update and varp 5 = 9 on the same tick).
+- **fixed** The High Priest's Talk-to handler took Entrana's High Priest from Devious Minds (stages
+  6-8). Devious Minds now speaks first, as Desert Treasure I already defers to it.
+- **fixed** King Arthur's start prompt is "Start the Holy Grail quest?"; with a feather already
+  carried he says "You've got one of the feathers somewhere - off you go." (tick 2961), and Merlin
+  says the Grail line at stage 9 with the Grail (tick 3880).
+- **fixed** The whistle moves instantly, with no animation, to 2806,4715 (withered, tick 1745) or
+  2678,4715 (restored, tick 3449), and back to 2741,3235 (tick 1751).
+- **fixed** The withered realm's whistle spawns (2755,4728; 2761,4689; 2762,4677; 2806,4710) and its
+  castle's Grail (2777,4684, top floor, refused until Percival is king; ticks 2618-2621) were missing.
+- **fixed** The fisherman leaves a private bell per ask, gone after about 500 ticks (two lay there
+  at tick 2534); ringing keeps it and moves the player to 2761,4692 as the box shows (tick 2574).
+- **fixed** The feather says "Nothing interesting happens." after stage 9 (ticks 3226-3429).
+- **fixed** King Arthur takes the Grail on completion (tick 3930); the scroll lists 2 quest points,
+  11,000 Prayer XP and 15,300 Defence XP.
 - **fixed** The fairy ring BJR wasn't gated on quest progress; it now opens once the crone has been spoken to
   (stage 4, our choice: the Wiki says only "partial completion") and lands in the withered realm until Percival is king.
-- **open** `travel_to` can't route through the Grail castles' inner doors (both realms) or to
-  their first floors; the doors and stairs work when clicked.
 - **fixed** Galahad gave a magic whistle with the napkin; the two whistles are now on the Draynor
   Manor table, seen only while carrying the napkin, topped up on entering the room.
 - **fixed** Merlin's workshop door (loc 24) and the Draynor whistle-room door (loc 22) never opened.
@@ -41,10 +82,6 @@ transcript menus are still shaped wrong by the dialogue dump (see Findings).
 - **fixed** The Black Knight Titan's bridge was opened for everyone and he could not be talked to
   (his page is not in the dialogue index). He now challenges on Talk-to, regenerates unless
   Excalibur is wielded for the killing blow, and a valid kill carries the player past him.
-- **fixed** The Grail bell was a public world spawn; the fisherman's "Any idea how to get into the
-  castle?" now leaves one for the player by the bricks, one at a time.
-- **fixed** Stage 8 was set on opening the Fisher King's dialogue; it is set on "You don't look too
-  well." now.
 - **fixed** Stage 9 handed out the Grail with the whistle, and King Arthur completed the quest
   without it. The Grail is taken from the restored castle's top floor, King Arthur needs it, and
   completion no longer adds a second one.
@@ -58,6 +95,40 @@ transcript menus are still shaped wrong by the dialogue dump (see Findings).
   napkin and tea), King Arthur's feather as an item box, and Galahad pours the cup of tea.
 
 ## Runs
+
+### 2026-12-09 · agent · claude-opus-5-5 · review re-check
+
+- **Start:** checkpoint, a new account with `::master`, Merlin's Crystal complete, `::quest` stages
+  set per check, placed with `::tele`.
+- **Route:** Holy Grail 4 and Devious Minds 6, High Priest at 2851,3349: "The relic! This is a
+  disaster!" played and Devious Minds went to 7; Devious Minds 9: the Grail menu ("Ask about the Holy
+  Grail Quest." / "Make polite conversation."). Holy Grail 8 with two whistles and the feather: sacks
+  opened, "Come with me...", the whole talk (9, one whistle); again from 8, stopped on the whistle box
+  and logged out: two whistles and stage 8 after the relog.
+- **Result:** both review fixes hold in game. The rest of the quest is unchanged from the run below.
+
+### 2026-12-08 · agent · claude-opus-5-5 · capture parity
+
+- **Start:** checkpoint, the same account setup as below (Merlin's Crystal complete, `::master`,
+  Excalibur, coins), placed in Camelot with `::tele`. Baseline: varp 5 = 0, Prayer and Defence
+  13,034,431 XP.
+- **Route:** King Arthur, "Start the Holy Grail quest?" > "Yes." (2); Merlin (3); monk of Entrana
+  (`::tele` to Port Sarim first: `travel_to` stops at the charter map) to the High Priest, "Ask about
+  the Holy Grail Quest.", the six heads (4), "The point of realm crossing?"; again for "Wait!" and
+  "Make polite conversation."; Galahad (napkin from "I seek an item...", Grail menu without "I seek"
+  once carried); Draynor Manor, two whistles; `::tele` to Brimhaven docks (the manor's front doors
+  won't open from inside); whistle refused at 2741,3233, works at 2741,3235 to 2806,4715; Titan with
+  Excalibur (hitpoints lowered with `set_npc_hitpoints`), "Well done!", 2790,4722, stage still 4;
+  fisherman, bell at 2762,4694, ring, inside at 2761,4692 with the bell kept; withered Grail refused;
+  the Fisher King, "How did you know..." menu, "You don't look too well." (8); whistle out; King
+  Arthur's feather, then "You've got one of the feathers somewhere - off you go."; feather east,
+  north, "at the sacks"; sacks prodded (groan), opened, Percival at 2961,3505, "How did you end up in
+  a sack?", "Come with me..." (9); feather "Nothing interesting happens."; whistle from 2741,3235 to
+  2678,4715; King Percival; Grail from 2649,4684; whistle out; Merlin's Grail line; King Arthur (10).
+- **Result:** varp 5 = 10, Prayer +11,000 XP, Defence +15,300 XP, the Grail taken by King Arthur,
+  the reward scroll open. Repeat talk gives his post-quest line; a relog keeps stage 10.
+- **Not checked:** the scroll's text in game (covered by the unit test), the fairy ring route, a
+  second bell from a second ask in game (covered by the unit test).
 
 ### 2026-11-02 · agent · claude-opus-5-5 · natural route
 

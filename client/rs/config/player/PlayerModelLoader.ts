@@ -39,6 +39,9 @@ const compositionSlotToKitPart: Record<number, number> = {
     11: 1,
 };
 
+// Composition slot of each body part kit (0 head, 1 jaw, 2 torso, 3 arms, 4 hands, 5 legs, 6 feet).
+const kitPartToCompositionSlot = [8, 11, 4, 6, 9, 7, 10];
+
 const equipmentModelRenderOrder = (slot: EquipmentSlot): number => {
     if (slot === EquipmentSlot.BODY) return EquipmentSlot.AMULET;
     if (slot === EquipmentSlot.AMULET) return EquipmentSlot.BODY;
@@ -124,6 +127,7 @@ export class PlayerModelLoader {
         // null = keep the model's own per-face priorities (only the torso uses these; its
         // overlay/pocket faces carry higher priorities than the shirt and must win on ties).
         const modelRenderLayers: (number | null)[] = [];
+        const modelCompositionSlots: number[] = [];
         const capeModels = new Set<number>();
         const colors = Array.isArray(appearance.colors) ? appearance.colors : [];
 
@@ -151,6 +155,7 @@ export class PlayerModelLoader {
                     }
                     modelDatas.push(md);
                     component.push(md);
+                    modelCompositionSlots.push(kitPartToCompositionSlot[part]);
                     modelRenderLayers.push(
                         part === 2 ? null : part === 5 || part === 6 ? LEGS_RENDER_LAYER : 7,
                     );
@@ -212,6 +217,7 @@ export class PlayerModelLoader {
                     }
                     modelDatas.push(md);
                     component.push(md);
+                    modelCompositionSlots.push(extraCompositionSlots?.[objIndex] ?? 12);
                     modelRenderLayers.push(renderLayer);
                 }
                 // HDOS hP.d aligns legacy subparts inside a versioned wearable.
@@ -243,7 +249,14 @@ export class PlayerModelLoader {
                 if (version !== undefined && version >= 0) for (const model of models) model.translate(0, 6, 0);
             }
         }
-        const merged = ModelData.merge(modelDatas, modelDatas.length);
+        // Parts share vertices at the same position, and the first part to add one decides how it
+        // animates. PlayerComposition.getModel merges by composition slot, so a helmet (0) keeps its
+        // face vertices over the jaw kit (11). Faces keep the order above for the render layers.
+        const vertexOrder = modelDatas
+            .map((model, i) => ({ model, slot: modelCompositionSlots[i] }))
+            .sort((a, b) => a.slot - b.slot)
+            .map(({ model }) => model);
+        const merged = ModelData.merge(modelDatas, modelDatas.length, vertexOrder);
         // PlayerComposition body color recolors (hair/torso/legs/feet/skin) run on the merged
         // model, as in PlayerComposition.getModel, so worn items' bare skin (the default skin
         // colour 4550, e.g. a woven top's arms) takes the player's chosen colours too.

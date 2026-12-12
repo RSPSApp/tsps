@@ -57,13 +57,23 @@ Code: `server/plugins/skills/sailing/PortTasks.Sailing.js` and its units in `por
    `noReward`, `questDelivery`) is only its box, "You deliver the crate of ship parts.", with
    the task's 100 XP and no bag or task message (rsprox 235 and 242 recordings of the quest).
 7. **Port master**: Claim-rewards ("Thanks, sailor. Here's your payment." / "According to my
-   records, you don't have any port task rewards to claim."), Cancel-task (a choice of held
-   tasks; "I'm afraid you don't have any assigned tasks for me to cancel."; the task's crates go
-   from the player's hands and their boats' holds). Talk-to is the Wiki dialogue. Thirty port
+   records, you don't have any port task rewards to claim."), Cancel-task ("Select a port task
+   to cancel." with the held tasks (past 4 held tasks a page ends in "More...", ours: no
+   recording), then "There you go. That's all sorted for you." (Wiki
+   transcript); "I'm afraid you don't have any assigned tasks for me to cancel."; the task's crates go
+   from the player's hands and their boats' holds). Talk-to is the Wiki dialogue; its "I'd like to
+   claim my port task rewards." and "I'd like to cancel a port task." options play the player's line
+   and then do the same as Claim-rewards and Cancel-task (rsprox capture 3467 ticks 16-20: menu,
+   player line, "According to my records..."; local 1002313 tick 2164 the same menu at Rellekka). Thirty port
    masters stand where the recordings show them (Mos Le'Harmless, which has no board or dock
    here, isn't spawned).
 8. **Bags**: a port coin bag opens to coins by size (800-1,200 up to 6,400-9,600).
    Port reward bags open for exactly one shared or destination-specific drop; see below.
+   Opening either sends no chat message: the bag goes and its coins or drop appear (the drop in
+   the first free slot) (rsprox captures, local 1002444 t44-46 rev 241; local 1002482 t4847,
+   t5062, t5261 rev 242). A coin bag at 0 free slots is refused with the bag in an objectbox,
+   "You need at least two free inventory spaces to open this sack.", and opens at 1 free slot
+   despite the text (local 1002482 t8550/t9721 refused, t8987 opened).
 
 - **Carrying**: a crate in both hands uses the cache's human crate-carrying set
    (`dttd_carrying_crate_ready`, `_walk`, `_walk_fast` for running), in each crate's
@@ -154,7 +164,12 @@ owned by the batch coordinator; targeted/native checks do not claim exhaustive p
   so the completion message leaves the payment out.
 - The refusals when accepting (level, no free slot, already held, a bounty task), "This cargo
   isn't for delivery here.", "Your cargo hold is too full to hold any more cargo.", the cancel
-  menu and its message, and the coin bag's message.
+  menu and its message.
+- A bag clicked while the task board (941) is open is ignored here (`player.busy()`); live
+  closes the board and opens the bag two ticks later (rsprox local 1002482: click t4381,
+  `if_closesub` and the drop at t4383).
+- A reward bag at 0 free slots uses the chat "Not enough space in your inventory." refusal; no
+  recording shows a reward bag opened at full inventory.
 - Task 91 has no XP on the Wiki: 3194 is twice the reverse delivery's (task 90), as a round
   trip gives double.
 - A board only redraws an entry once its task is done; live also changes a board over time.
@@ -243,10 +258,9 @@ server payout distribution.
 The [pinned rev241 object dump](https://github.com/Joshua-F/osrs-dumps/blob/6e5033af6215963581a51b348f452320ff18f0f6/config/dump.obj)
 names `port_task_lootsack_t0_coins` through `t4_coins`; active
 `osrs-241_2026-10-20` cache checks confirm all five Open actions, size param2645
-and coin param2646. RSProx index searches for `*port_task_lootsack*coins*` and
-`*port_task*coin*` found no matching recordings. No exact opening delay, sound,
-animation or message is claimed from a capture; the existing immediate opening
-and reward wording remain.
+and coin param2646. The user's rev 241/242 recordings (local 1002444, 1002482)
+show coin and reward bags opening on the click's tick with no sound, animation or
+chat message, and the coin bag's 0-free-slot objectbox refusal (Bags above).
 
 A capacity failure preserves the entire bag/coin inventory and records that
 bag ID's roll in registered `port-tasks:pending-coin-bags`. Bank transfer or

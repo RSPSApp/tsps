@@ -40,6 +40,7 @@ import { RoofCutaway } from "../RoofCutaway";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
 import { fogSettings, resolveFogRange, resolveTerrainCutoff, smoothBandingEnabled } from "../RenderDistancePolicy";
 import { WorldResources } from "./WorldResources";
+import { scenePipelinesCompiled } from "./multisample";
 import { WebGPUSkybox } from "./WebGPUSkybox";
 import { resolveHdResolutionScale, resolveSceneRenderSize } from "../SceneResolution";
 import { WebGPUActors } from "./actors/WebGPUActors";
@@ -103,6 +104,8 @@ export interface LocReloadBatch {
 
 const SKY_BLEND_PER_FRAME = 0.15;
 const MAP_APPLY_BUDGET_MS = 4;
+/** The longest the world waits for its pipelines' background compile; a cold cache needs about 2 s. */
+const SCENE_PIPELINE_WAIT_MS = 15_000;
 
 /**
  * WebGPU backend. Stage 2 renders the main world pass (terrain, locs, doors) over the
@@ -120,6 +123,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     format!: GPUTextureFormat;
 
     private world?: WorldResources;
+    /** False while `world`'s pipelines still compile in the background; see `initWorldResources`. */
+    private scenePipelinesReady = false;
     /** Animation Smoothing state the loaded scenery was baked with (syncLocAnimationSmoothing). */
     private smoothLocAnimations?: number;
     /** This frame's roof limit and culling inputs, reused by scene and shadow draws. */
@@ -383,6 +388,17 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         } catch (error) {
             console.error("[webgpu] world resources init failed", error);
         }
+        // The world and actor pipelines compile off the GPU thread (./multisample.ts); the
+        // title screen needs none of them and keeps drawing meanwhile. A failed actor or
+        // overlay init above still leaves a world to draw, as it did before.
+        const world = this.world;
+        if (!world) return;
+        // A compile that never settles must not keep the world away for good: after the limit
+        // the draws build what is still missing themselves.
+        const limit = new Promise<void>((resolve) => setTimeout(resolve, SCENE_PIPELINE_WAIT_MS));
+        void Promise.race([scenePipelinesCompiled(), limit]).then(() => {
+            if (this.world === world) this.scenePipelinesReady = true;
+        });
     }
 
     override getCanvasResolutionScale(cssWidth: number, cssHeight: number): number {
@@ -1036,13 +1052,17 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.setTitleSceneryActive(liveLogin);
         if (liveLogin) this.osrsClient.loginState.presentation?.updateScene?.(time, deltaTime);
         const scenePreview = !loggedIn && (this.osrsClient.scenePreviewEnabled || liveLogin) && !!this.osrsClient.loadedCache;
-        const drawScene = loggedIn || scenePreview;
+        const sceneActive = loggedIn || scenePreview;
+        // Until the scene pipelines have compiled the world is not drawn: drawing it would
+        // build each one on the GPU thread and hold every frame back until they are done.
+        // Input, the camera and map streaming carry on meanwhile.
+        const drawScene = sceneActive && this.scenePipelinesReady;
         // A held world is of this session; the next login starts without one.
         if (!loggedIn) this.heldScene?.invalidate();
         const sceneViewport = this.getSceneViewportWidgetRect();
         let restoreCamera: (() => void) | undefined;
 
-        if (drawScene) {
+        if (sceneActive) {
             syncCameraViewportUnitScale(this);
             const inputManager = this.osrsClient.inputManager;
             if (!liveLogin) this.handleInput(deltaTime);
@@ -1051,6 +1071,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             // A hidden HUD has no viewport listener, so its unclaimed world wheel still zooms.
             const viewportWheel = inputManager.viewportWheelDeltaY || inputManager.getCameraZoomDelta();
             if (
+                this.osrsClient.settings?.scrollWheelZoomEnabled !== false &&
                 this.osrsClient.clientPlugins.hdEnabled() === true &&
                 this.osrsClient.followPlayerCamera &&
                 this.osrsClient.camera.getViewPitchOverride() === undefined &&
@@ -1145,7 +1166,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // again with the interface over it, as OSRS draws its loading box over its last frame.
         const playerSquareReady =
             loggedIn &&
-            this.mapManager.isSquareReadyAt(this.playerPosUni[0], this.playerPosUni[1], this.stats.frameCount);
+            this.mapManager.isSquareDrawnAt(this.playerPosUni[0], this.playerPosUni[1], this.stats.frameCount);
         const holdScene =
             loggedIn &&
             this.sceneFrameHold.update(
@@ -1169,7 +1190,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             lodDistance: resolveWebGPULodDistance(this), camera: camera.frustum,
             roofCutaway: this.roofCutaway,
             fillTerrainGaps: world.extensionActive && hdTerrainGapsActive(this, this.playerPosUni[0], this.playerPosUni[1],
-                environmentViewPlane(this), this.osrsClient.clientPlugins.hdSettings()),
+                environmentViewPlane(this), this.osrsClient.clientPlugins.hdSettings?.()),
         };
 
         // The extension's own passes (117 HD: uniforms, lights, shadow map) go in the same
@@ -1236,6 +1257,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             this.msaaTargets.destroy();
             this.msaaTargets = undefined;
         }
+        const keepSceneDepth = world.extensionActive && (!msaa || hdrTarget !== undefined)
+            && (extension?.needsSceneDepth?.(this, drawScene) ?? true);
         // Clear in the transfer space used by the scene extension.
         const linearClear = hdrTarget && extension?.sceneColorEncoding !== "display";
         const skyChannel = (value: number) => linearClear ? Math.pow(Math.max(value, 0), 2.2) : value;
@@ -1259,7 +1282,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 depthClearValue: 1.0,
                 depthLoadOp: "clear",
                 // Later passes sample scene depth. Discard it when no pass needs it.
-                depthStoreOp: world.extensionActive && (!msaa || hdrTarget) ? "store" : "discard",
+                depthStoreOp: keepSceneDepth ? "store" : "discard",
             },
         });
 
@@ -1301,8 +1324,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
         pass.end();
 
-        // The HDR post pass reads single-sampled depth.
-        if (msaa && hdrTarget) msaa.resolveDepth(encoder, this.depthView);
+        // Depth readers in the HDR post chain use single-sampled depth.
+        if (msaa && hdrTarget && keepSceneDepth) msaa.resolveDepth(encoder, this.depthView);
         if (shaderFxActive) {
             const mask = shaderFxMask ? this.encodePlayerMask(encoder, width, height) : undefined;
             shaderFx!.encodeTo(encoder, shaderFx!.ensureSource(width, height), fxaa?.ensure(width, height) ?? canvasView, width, height, mask);
@@ -1316,10 +1339,13 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 depthTexture: this.depthTexture!,
                 depthView: this.depthView!,
                 canvasView,
+                worldDrawn: drawScene,
             });
         }
 
-        if (playerSquareReady) {
+        // Only a frame that drew the world is worth holding: while the scene pipelines compile
+        // the canvas has the interface over the clear colour.
+        if (playerSquareReady && drawScene) {
             (this.heldScene ??= new WebGPUHeldScene(this.device)).maybeSnapshot(
                 encoder,
                 canvasTexture,
@@ -1372,7 +1398,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
         pass.setBindGroup(WORLD_TEXTURES_GROUP, world.depthTextureBindGroup);
         const cycle = getClientCycle() | 0;
-        const hd = this.osrsClient.clientPlugins.hdSettings();
+        const hd = this.osrsClient.clientPlugins.hdSettings?.();
         const [x, z] = this.playerPosUni;
         const showRoofShadows = hd?.roofShadows && environmentAt(this, x, z).allowRoofShadows !== false;
         const roof = showRoofShadows ? 3 : this.frameRoofPlaneLimit;
@@ -1624,6 +1650,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         super.cleanUp();
         this.world?.destroy();
         this.world = undefined;
+        this.scenePipelinesReady = false;
         this.depthTexture?.destroy();
         this.depthTexture = undefined;
         this.depthView = undefined;

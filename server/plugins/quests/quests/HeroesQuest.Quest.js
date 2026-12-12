@@ -1,11 +1,12 @@
 /**
  * Heroes' Quest (members).
  *
- * The words come from the "Heroes' Quest" transcript page. This plugin supplies
+ * The words come from the "Heroes' Quest" transcript page, and the fire feather's
+ * pre-quest and Telekinetic Grab lines from its Wiki page. This plugin supplies
  * the variant selector for Achietties and the Phoenix / Black Arm contacts, the
  * start hook, the prose-condition answers, the three-proof hand-in, Gerrant's
- * slime, the blamish-oil / oily-rod crafting, the ice gloves / fire feather
- * drops, the Grip keyring and the two candlestick hand-ins.
+ * slime, the blamish-oil / oily-rod crafting, the fire feather's take rules,
+ * the Grip keyring and the two candlestick hand-ins.
  *
  * Stages (varp 188): 1 started, 2 Phoenix told by Straven, 3 Alfonse, 4 Charlie
  * 5 Grip (Phoenix), 6 Phoenix armband; 7 Black Arm told by Katrine, 8 Grubor,
@@ -13,18 +14,27 @@
  * Arm armband; 15 complete.
  *
  * Gaps (no dump/index support): Gerrant (2891) is not indexed, so he is replayed
- * from an interaction; the lava-fishing spot (2630) is not in ObjectIdentifiers,
- * so raw lava eels must be obtained elsewhere and only the cook step is wired.
+ * from an interaction. Lava eels are already fished with the oily rod at the Fishing
+ * spot NPCs (4928 in Taverley Dungeon, 6784 in the Lava Maze). Object 2630 is not
+ * that spot.
  * The gang route is the player's Shield of Arrav gang (shield-of-arrav.gang): Straven and the Phoenix steps are for
  * Phoenix members, Katrine and the Black Arm steps for Black Arm members. Each gang step is written on the answer
  * that earns it (see handleChoice).
+ *
+ * Garv stands outside Scarface Pete's mansion (door 2627 at 2774,3187) and turns away anyone who is not a Black Arm
+ * member past the infiltration (the Wiki's "Attempting to enter Scarface Pete's mansion from the front" and
+ * "Infiltration"). The route stops an unauthorised click on the outside approach tile, so the real door walk cannot
+ * carry the player through the doorway before Garv speaks. Grip is the head guard the Phoenix route kills; the Wiki's
+ * "When trying to attack Grip" refuses everyone else. The sole exception is the documented solo-route deviation: the
+ * Black Arm player kills Grip for the keyring at stage 11, because this server does not require a second player
+ * (docs/quests/heroes-quest/README.md).
  *
  * Deviation (decision approved 2026-11-15, docs/quests/heroes-quest/README.md): live needs a second player from the
  * other gang (the candlestick and misc. key hand-over). Here either gang's route is finished solo, because on a
  * low-population server a partner from the other gang is often not online and would block the quest.
  */
 module.exports = function registerHeroesQuest(api) {
-  const { Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
+  const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location, GameObject, ForceMovement, ForceMovementTask, CacheDefinitions, Task, TaskManager } = api.core;
   const { registerQuest, startTranscript, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
 
@@ -96,12 +106,14 @@ module.exports = function registerHeroesQuest(api) {
   const RAW_LAVA_EEL = ItemIdentifiers.RAW_LAVA_EEL;
   const ARMBAND = ItemIdentifiers.THIEVES_ARMBAND;
   const ICE_GLOVES = ItemIdentifiers.ICE_GLOVES;
+  const SMITHS_GLOVES_I = ItemIdentifiers.SMITHS_GLOVES_I_; // 27031
   const BLAMISH_SLIME = ItemIdentifiers.BLAMISH_SNAIL_SLIME;
   const BLAMISH_OIL = ItemIdentifiers.BLAMISH_OIL;
   const HARRALANDER_UNF = ItemIdentifiers.HARRALANDER_POTION_UNF_;
   const FISHING_ROD = ItemIdentifiers.FISHING_ROD;
   const OILY_ROD = ItemIdentifiers.OILY_FISHING_ROD;
   const KEYRING = ItemIdentifiers.GRIPS_KEYRING;
+  const MISC_KEY = ItemIdentifiers.MISCELLANEOUS_KEY;
   const CANDLESTICK = ItemIdentifiers.PETES_CANDLESTICK;
   const ID_PAPERS = ItemIdentifiers.ID_PAPERS;
 
@@ -110,6 +122,8 @@ module.exports = function registerHeroesQuest(api) {
   const COMPLETE_ACTION_ID = "AVQOM4";
   /** Gerrant's "Here is the slime" receive action. */
   const SLIME_ACTION_ID = "PTUCAO";
+  const INITIAL_MISC_KEY_ACTION_ID = "uVczDc";
+  const REPEAT_MISC_KEY_ACTION_ID = "pGJq5N";
 
   let quest;
   /** The Heroes' Guild door's two leaves, on the guild's east wall (x 2902: Helemos is inside at 2894, Achietties outside at 2903). */
@@ -127,11 +141,39 @@ module.exports = function registerHeroesQuest(api) {
   const GANG_PHOENIX = 1;
   const GANG_BLACK_ARM = 2;
   const gangOf = (player) => Number(player.getAttribute(GANG_ATTRIBUTE)) || 0;
+  const isPhoenix = (player) => gangOf(player) === GANG_PHOENIX;
+  const isBlackArm = (player) => gangOf(player) === GANG_BLACK_ARM;
 
   const BLACK_ARMOUR = [ItemIdentifiers.BLACK_FULL_HELM, ItemIdentifiers.BLACK_PLATEBODY, ItemIdentifiers.BLACK_PLATELEGS];
   const wearingBlackArmour = (player) => BLACK_ARMOUR.every((id) => player.getEquipment().contains(id));
   /** Grip's "You hand the ID papers over to Grip." message step. */
   const PAPERS_HANDED_OVER_ID = "7k6mux";
+
+  /** Scarface Pete's mansion front door (2774,3187); Garv patrols the tile south of it. */
+  const MANSION_FRONT_DOOR_ID = 2627;
+  const MANSION_FRONT_DOOR_X = 2774;
+  const MANSION_FRONT_DOOR_Y = 3187;
+  /** The outside tile a refused click stops on (the door's wall is between 3187 and 3188). */
+  const MANSION_APPROACH = { x: MANSION_FRONT_DOOR_X, y: MANSION_FRONT_DOOR_Y - 1 };
+  const GARV_FRONT_REFUSAL_VARIANT = "master-thieves-armband-phoenix-gang-attempting-to-enter-scarface-pete-s-mansion-from-the-front";
+  const GARV_INFILTRATION_VARIANT = "master-thieves-armband-black-arm-gang-infiltration";
+  const GRIP_ATTACK_REFUSAL_VARIANT = "master-thieves-armband-black-arm-gang-when-trying-to-attack-grip";
+  /** The door a mansion conversation was had through, so its "You'd better come in then" line walks the player in. */
+  const pendingDoors = new WeakMap();
+  /** The mansion's bounds: both wings, the front door and the arrowslit room Grip is shot from. */
+  const MANSION_MIN_X = 2758;
+  const MANSION_MAX_X = 2801;
+  const MANSION_MIN_Y = 3181;
+  const MANSION_MAX_Y = 3204;
+  const MANSION_BOUNDS = [new Boundary(MANSION_MIN_X, MANSION_MAX_X, MANSION_MIN_Y, MANSION_MAX_Y, 0)];
+  /** The door's walked-through view: the open leaf's quarter turn, sound, ticks and walk animation. */
+  const MANSION_DOOR_OPEN_FACE = 2;
+  const MANSION_DOOR_SOUND = 62;
+  const MANSION_DOOR_OPEN_TICKS = 2;
+  const MANSION_DOOR_CLOSE_TICKS = 2;
+  const MANSION_DOOR_WALK_ANIMATION = 819;
+  /** Black Arm members Garv has admitted (reported to Trobert, on the mansion stage, or done and back to help). */
+  const admittedThroughFront = (player) => isBlackArm(player) && quest.getStage(player) >= STAGE_BLACK_MANSION;
 
   /**
    * The gang steps are written on the answer that earns them (the choices and lines of the transcript), not when a
@@ -169,6 +211,7 @@ module.exports = function registerHeroesQuest(api) {
   /**
    * Garv lets a Hartigen in black armour with the papers through on his "You'd better come in then" line.
    * Trobert's "Here's the I.D. papers" is dropped when a full inventory took none (handleChoice).
+   * A mansion door click at stage 9 runs the same conversation, so its line also opens the door.
    */
   function handleLine(request) {
     if (typeof request?.text !== "string") return;
@@ -181,7 +224,9 @@ module.exports = function registerHeroesQuest(api) {
     const { player } = request;
     if (quest.getStage(player) !== STAGE_BLACK_PAPERS) return;
     request.after = () => {
-      if (quest.getStage(player) === STAGE_BLACK_PAPERS) quest.setStage(player, STAGE_BLACK_MANSION);
+      if (quest.getStage(player) !== STAGE_BLACK_PAPERS) return;
+      quest.setStage(player, STAGE_BLACK_MANSION);
+      openPendingDoor(player);
     };
   }
 
@@ -283,7 +328,7 @@ module.exports = function registerHeroesQuest(api) {
     if (npcId === ALFONSE_NPC_ID) {
       return stage === STAGE_PHOENIX_STRAVEN
         ? "master-thieves-armband-phoenix-gang-talking-to-alfonse"
-        : "master-thieves-armband-phoenix-gang-trying-to-go-into-the-kitchen-early";
+        : { page: "Alfonse the waiter", variant: "standard-dialogue" };
     }
     if (npcId === CHARLIE_NPC_ID) {
       return stage === STAGE_PHOENIX_ALFONSE
@@ -314,7 +359,9 @@ module.exports = function registerHeroesQuest(api) {
     if (npcId === GRIP_NPC_ID) {
       if (stage === STAGE_BLACK_MANSION) return "master-thieves-armband-black-arm-gang-reporting-in";
       if (stage >= STAGE_BLACK_GRIP && stage < STAGE_COMPLETE) {
-        return "master-thieves-armband-black-arm-gang-when-searching-through-his-drinks-cabinet";
+        // Papers were already accepted. Talk-to returns to his duties; cabinet reactions
+        // belong to an explicit cabinet interaction, not every later conversation.
+        return { page: "Grip", variant: "standard-dialogue" };
       }
       return null;
     }
@@ -457,20 +504,6 @@ module.exports = function registerHeroesQuest(api) {
     const player = event.killer ?? event.player;
     const { npcId } = event;
     if (!player) return;
-    if (npcId === ICE_QUEEN_NPC_ID) {
-      if (quest.getStage(player) >= STAGE_STARTED && !has(player, ICE_GLOVES)) {
-        give(player, ICE_GLOVES);
-        player.sendMessage("You take the Queen of Ice's gloves.");
-      }
-      return;
-    }
-    if (npcId === FIREBIRD_NPC_ID) {
-      if (quest.getStage(player) >= STAGE_STARTED && !has(player, FIRE_FEATHER)) {
-        give(player, FIRE_FEATHER);
-        player.sendMessage("The firebird's feather is cool enough to take.");
-      }
-      return;
-    }
     if (npcId === GRIP_NPC_ID) {
       const stage = quest.getStage(player);
       // Only this kill gives a keyring, and stage 4 moves on, so a lost one comes from him again.
@@ -480,6 +513,94 @@ module.exports = function registerHeroesQuest(api) {
       if (!has(player, KEYRING)) player.getInventory().forceAdd(player, new Item(KEYRING, 1));
       if (stage === STAGE_PHOENIX_CHARLIE) quest.setStage(player, STAGE_PHOENIX_GRIP);
     }
+  }
+
+  /** Both canonical key handovers: the first reporting-in menu and Grip's repeat duty menu. */
+  function receiveGripKey(event) {
+    const { player, npc, npcId, playing, stepId } = event;
+    if (npcId !== GRIP_NPC_ID || !(
+      (playing?.page === PAGE && playing.variant === "master-thieves-armband-black-arm-gang-reporting-in" && stepId === INITIAL_MISC_KEY_ACTION_ID) ||
+      (playing?.page === "Grip" && playing.variant === "standard-dialogue" && stepId === REPEAT_MISC_KEY_ACTION_ID)
+    )) return;
+    event.handled = true;
+    if (!player?.isRegistered() || player.isDyingReturn() || player.getHitpoints() <= 0 || !npc?.isRegistered()
+        || npc.isDyingFunction() || npc.getHitpoints() <= 0
+        || npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== player.getLocation().getZ()
+        || npc.getLocation().getDistance(player.getLocation()) > 2
+        || gangOf(player) !== GANG_BLACK_ARM || quest.getStage(player) < STAGE_BLACK_GRIP
+        || quest.getStage(player) >= STAGE_COMPLETE || has(player, MISC_KEY)) {
+      event.end = true;
+      return;
+    }
+    // The source condition asks whether the key is carried, not whether one was ever issued or banked.
+    if (player.getInventory().getAddableAmount(new Item(MISC_KEY, 1)) !== 1) {
+      player.sendMessage("You don't have enough inventory space.");
+      event.end = true;
+      return;
+    }
+    give(player, MISC_KEY);
+  }
+
+  // The Entrana firebird and the Ice Queen drop the feather and the gloves to the ground through their drop tables.
+
+  /** Worn ice gloves, or smiths gloves (i) (Wiki: Heroes' Quest; Quest Helper). */
+  function wearingIceGloves(player) {
+    const id = player.getEquipment().get(Equipment.HANDS_SLOT)?.getId?.();
+    return id === ICE_GLOVES || id === SMITHS_GLOVES_I;
+  }
+
+  /**
+   * After the quest the fire feather "cannot be re-obtained" (Wiki: Fire feather): the Entrana firebird's drop table
+   * keeps it off the floor for a killer who has completed the quest, as Lost City's 2004 content does.
+   */
+  function withholdFireFeather({ player, npcId, context }) {
+    if (npcId !== FIREBIRD_NPC_ID || !context || !player) return;
+    if (quest.getStage(player) >= STAGE_COMPLETE) context.handledItemIds.add(FIRE_FEATHER);
+  }
+
+  /**
+   * Before the quest, after it, or with a feather already owned: the Wiki's pre-quest line, and the feather stays.
+   * Only the first is the Wiki's case; the other two are ours (the Wiki: after the quest it "cannot be re-obtained",
+   * which also covers a feather left on the ground from an earlier kill, and a duplicate comes via Death's Office).
+   */
+  function noReasonToTake(player) {
+    const stage = quest.getStage(player);
+    return stage < STAGE_STARTED || stage >= STAGE_COMPLETE || api.core.Bank.owns(player, FIRE_FEATHER);
+  }
+
+  /** Take on the fire feather (Wiki: Fire feather; Transcript:Heroes' Quest). */
+  function handleFeatherPickup(event) {
+    const { player } = event;
+    if (event.groundItemId !== FIRE_FEATHER) return;
+    if (noReasonToTake(player)) {
+      event.handled = true;
+      player.sendMessage("It looks dangerously hot, and you have no reason to take it.");
+      return;
+    }
+    if (wearingIceGloves(player)) return;
+    event.handled = true;
+    player.forceChat("Ouch!");
+    // "About 1/8 of their current HP" (Wiki); ours: after pending damage, rounded down, at least 1, never the last
+    // Hitpoint.
+    const hitpoints = player.getHitpointsAfterPendingDamage();
+    const damage = Math.min(Math.max(1, Math.floor(hitpoints / 8)), hitpoints - 1);
+    if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+    player.sendMessage("It is too hot to take. You need something cold to pick it up with.");
+  }
+
+  /**
+   * A second guard on Telekinetic Grab's landing, which asks magic:can-telekinetic-grab first: the only transfer
+   * that does not pass handleFeatherPickup.
+   */
+  function handleFeatherTransfer(event) {
+    if (event.itemId === FIRE_FEATHER && event.source === "telegrab") event.allow = false;
+  }
+
+  /** "It is impossible to telegrab this item, even if the player is wearing the ice gloves." (Wiki: Fire feather) */
+  function handleFeatherTelegrab(event) {
+    if (event.groundItem?.getItem?.()?.getId() !== FIRE_FEATHER) return;
+    event.allow = false;
+    event.player.sendMessage("I can't use Telekinetic Grab on this object.");
   }
 
   /** The candlestick chest opens with Grip's keyring. */
@@ -519,6 +640,149 @@ module.exports = function registerHeroesQuest(api) {
     refreshQuestList(player);
   }
 
+  /** Garv's live NPC, for the chathead and facing while he speaks from the doorway (he wanders one tile). */
+  function garvNpc() {
+    return [...(api.getWorld()?.getNpcs?.() ?? [])].find((npc) => npc?.getId?.() === GARV_NPC_ID) ?? null;
+  }
+
+  /**
+   * Stops an unauthorised click on the mansion door on the approach tile before the walk can carry the
+   * player through it. The doorway tile is walkable, and an open leaf stands on the first inside tile, so
+   * without this the action would resolve from inside and the guard would take the player for an insider.
+   * Leaving (source north of the wall) and admitted players keep the ordinary route.
+   */
+  function routeMansionDoor(event) {
+    if (event.objectId !== MANSION_FRONT_DOOR_ID) return;
+    const { player, sourceLocation } = event;
+    if (!player || !sourceLocation) return;
+    if (sourceLocation.y > MANSION_FRONT_DOOR_Y) return;
+    if (admittedThroughFront(player)) return;
+    event.destination = { x: MANSION_APPROACH.x, y: MANSION_APPROACH.y, z: sourceLocation.z };
+  }
+
+  /** A delayed step that belongs to the player, as Cooks' Guild's door plays it. */
+  function later(player, ticks, action) {
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(ticks, player, false); }
+      execute() { this.stop(); action(); }
+    })());
+  }
+
+  /**
+   * Walks one player through the front door as Cooks' Guild's door does: the doorway gets an inviswall
+   * and the open leaf on that client only, the player steps one tile across, and the closed door returns.
+   * The shared leaf never opens, so nobody else can follow through it.
+   */
+  function walkThroughMansionDoor(player, door) {
+    if (!player || !door || player.isPlayerBot?.() === true) return;
+    const doorTile = door.getLocation();
+    const inside = new Location(doorTile.getX(), doorTile.getY() + 1, doorTile.getZ());
+    const goingIn = player.getLocation().getY() <= MANSION_FRONT_DOOR_Y;
+    const from = goingIn ? doorTile : inside;
+    const sender = player.getPacketSender();
+    const wall = new GameObject(CacheDefinitions.getLocId("inviswall"), doorTile.clone(), door.getType(), door.getFace(), null);
+    const leaf = new GameObject(MANSION_FRONT_DOOR_ID, inside.clone(), door.getType(), MANSION_DOOR_OPEN_FACE, null);
+    sender.sendSound(MANSION_DOOR_SOUND, 1, 0);
+    player.getMovementQueue().setBlockMovement(true).reset();
+    later(player, MANSION_DOOR_OPEN_TICKS, () => {
+      // A stale click (walked or teleported away) does not pull the player back to the door.
+      if (player.isRegistered?.() === false || !player.getLocation().isWithinDistance(from, 1)) {
+        player.getMovementQueue().setBlockMovement(false);
+        return;
+      }
+      if (!player.getLocation().equals(from)) player.moveTo(from.clone());
+      sender.sendObject(wall);
+      sender.sendObject(leaf);
+      TaskManager.submit(new ForceMovementTask(player, 1,
+        new ForceMovement(from.clone(), new Location(0, goingIn ? 1 : -1), 0, 30, goingIn ? 0 : 2,
+          MANSION_DOOR_WALK_ANIMATION)));
+      later(player, MANSION_DOOR_CLOSE_TICKS, () => {
+        player.getMovementQueue().setBlockMovement(false);
+        sender.sendObjectRemoval(leaf);
+        sender.sendObject(door);
+      });
+    });
+  }
+
+  /**
+   * Scarface Pete's mansion front door. The Wiki: Garv admits a Black Arm member who has reported to Trobert
+   * (stage 10 onward); anyone else, including a Phoenix member trying the front, gets "Oi! Where do you think
+   * you're going pal?" (Transcript:Heroes' Quest, "Attempting to enter Scarface Pete's mansion from the front").
+   * Leaving is free. At stage 9 the click is the Wiki's "Trying to enter the mansion rather than talking to Garv":
+   * the same infiltration conversation, whose "You'd better come in then" line moves to stage 10 and opens the door.
+   */
+  function guardMansionDoor(event) {
+    if (event.handled || event.objectId !== MANSION_FRONT_DOOR_ID) return;
+    const { player } = event;
+    // A bot has no chatbox or client to show the door view to.
+    if (player.isPlayerBot?.() === true) {
+      event.handled = true;
+      return;
+    }
+    const stage = quest.getStage(player);
+    // Admitted Black Arm members, and anyone inside leaving, walk through on their own client: the
+    // shared leaf never opens, so an outsider cannot follow.
+    if (admittedThroughFront(player) || player.getLocation().getY() > MANSION_FRONT_DOOR_Y) {
+      event.handled = true;
+      walkThroughMansionDoor(player, event.object);
+      return;
+    }
+    event.handled = true;
+    if (isBlackArm(player) && stage === STAGE_BLACK_PAPERS) {
+      if (startTranscript(api, player, GARV_NPC_ID, PAGE, GARV_INFILTRATION_VARIANT, null, garvNpc())) {
+        pendingDoors.set(player, event.object);
+        return;
+      }
+    }
+    startTranscript(api, player, GARV_NPC_ID, PAGE, GARV_FRONT_REFUSAL_VARIANT, null, garvNpc());
+  }
+
+  /** Walks a conversation's player through the door it was had at, without opening the shared leaf. */
+  function openPendingDoor(player) {
+    const object = pendingDoors.get(player);
+    pendingDoors.delete(player);
+    if (!object || player.isRegistered?.() === false) return;
+    // A stale conversation (the player walked or teleported away) must not pull them to a door elsewhere.
+    const at = object.getLocation?.();
+    if (!at || !player.getLocation().isWithinDistance(at, 4)) return;
+    walkThroughMansionDoor(player, object);
+  }
+
+  /**
+   * A later Talk-to is a new conversation: the door a cancelled click held is not its to open. The
+   * before-hook runs ahead of the dialogue, so its "You'd better come in then" line cannot use it.
+   */
+  function clearPendingDoor({ player, npcId }) {
+    if (npcId === GARV_NPC_ID) pendingDoors.delete(player);
+  }
+
+  /**
+   * Grip is the Phoenix Gang's quest kill: the Wiki's Grip transcript ("When trying to attack Grip") has the player
+   * refuse because of the witnesses. That recorded refusal is used for every attacker who may not fight him.
+   * The documented solo-route deviation keeps the Black Arm player's own kill for the keyring at stage 11.
+   */
+  function refuseGripAttack(player, grip) {
+    if (!startTranscript(api, player, GRIP_NPC_ID, PAGE, GRIP_ATTACK_REFUSAL_VARIANT, null, grip)) {
+      player.sendMessage("You can't attack the head guard here.");
+    }
+  }
+
+  /** The mansion, where Grip stands: one area, so the rule costs nothing for players elsewhere (docs/agents/areas.md). */
+  class ScarfacePeteMansion extends Area {
+    canAttack(attacker, target) {
+      if (!attacker?.isPlayer?.() || target?.getId?.() !== GRIP_NPC_ID) return null;
+      // Phoenix members fight him on their route (from Charlie's side entrance) and when helping after the quest.
+      if (isPhoenix(attacker) && quest.getStage(attacker) >= STAGE_PHOENIX_CHARLIE) return null;
+      if (isBlackArm(attacker) && quest.getStage(attacker) === STAGE_BLACK_GRIP) return null;
+      if (attacker.isPlayerBot?.() === true) return false;
+      // canAttack is also a permission probe (target scans, the dwarf cannon, the agent MCP): speak only
+      // for an attack the player chose, not one the engine is considering for them.
+      const combat = attacker.getCombat?.();
+      if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.()) refuseGripAttack(attacker, target);
+      return false;
+    }
+  }
+
   quest = registerQuest(api, {
     key: "heroes_quest",
     name: "Heroes' Quest",
@@ -551,17 +815,26 @@ module.exports = function registerHeroesQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", receiveGripKey);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onNpcInteraction("Gerrant", { "Talk-to": handleGerrant });
   api.onItemOnItem(handleSlimeOnPotion);
   api.onItemOnItem(handleOilOnRod);
   api.onNpcDeath(handleNpcDeath);
+  api.onGroundItemPickup(handleFeatherPickup);
+  api.onCustomEvent("ground-items:take", handleFeatherTransfer);
+  api.onCustomEvent("magic:can-telekinetic-grab", handleFeatherTelegrab);
+  api.onCustomEvent("npc-drops:context", withholdFireFeather);
   api.onItemOnObject(handleChestItem, { noted: false });
   api.onItemAction(handleItemAction);
   api.onPlayerLogin(handleLogin);
   // The generic Doors plugin asks door:toggle before opening any door, as the Champions' Guild's does.
   api.onCustomEvent("door:toggle", guardGuildDoor);
+  api.onCustomEvent("door:toggle", guardMansionDoor);
+  api.onObjectRoute(routeMansionDoor);
+  api.onBeforeNpcInteraction(clearPendingDoor);
+  api.registerArea(new ScarfacePeteMansion(MANSION_BOUNDS));
 
   /**
    * Wiki (Heroes' Guild): "The guild is only accessible to members who have completed the Heroes' Quest." Its door

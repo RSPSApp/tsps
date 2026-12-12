@@ -300,15 +300,35 @@ function refuse(player, message) {
   player.sendMessage(message);
 }
 
+/** Lost charting tools are reclaimable once unlocked (cache script 9138, Wiki: Sea charting).
+ * Storage and reclaim differ: an explicitly stored copy is still withdrawn normally.
+ */
+function ownsToolItem(player, ids) {
+  if (ids.some(id => player.getInventory().contains(id) || player.getEquipment?.()?.contains?.(id))) return true;
+  return (player.getBanks?.() ?? []).some(bank => (bank?.getItems?.() ?? []).some(item =>
+    item && item.getAmount() > 0 && ids.includes(item.getId())));
+}
+
+function reclaimParts(player, tool) {
+  const sender = player.getPacketSender();
+  if (!Object.entries(tool.unlockVarbits ?? {}).every(([id, stage]) =>
+    Number(sender.getVarbit?.(Number(id)) ?? 0) >= stage)) return [];
+  // Both captain's-log versions count as owned; diving gear is reclaimed part by part.
+  if (tool.give.length === 1) return ownsToolItem(player, tool.accept) ? [] : tool.give;
+  return tool.give.filter(id => !ownsToolItem(player, [id]));
+}
+
 function takeTool(player, slot) {
   const tool = cargo.toolAt(slot);
   const tools = player.getSailing().tools;
-  if (!tool || !tools.includes(tool.slot)) return;
+  if (!tool) return;
+  const stored = tools.includes(tool.slot);
+  const parts = stored ? storedParts(player, tool) : reclaimParts(player, tool);
+  if (parts.length === 0) return;
   const request = { player, slot: tool.slot, allowed: true };
   pluginApi.emitCustomEvent("sailing:can-take-tool", request);
   if (request.allowed === false) return;
   const inventory = player.getInventory();
-  const parts = storedParts(player, tool);
   if (tool.refuseIfHeld && tool.accept.some((id) => inventory.contains(id))) {
     return refuse(player, `You already have ${toolText(tool)} in your inventory.`);
   }
@@ -317,7 +337,7 @@ function takeTool(player, slot) {
     const slots = parts.length === 1 ? "one free slot" : "two free slots";
     return refuse(player, `You need ${slots} to take ${toolText(tool)} from the tools compartment.`);
   }
-  tools.splice(tools.indexOf(tool.slot), 1);
+  if (stored) tools.splice(tools.indexOf(tool.slot), 1);
   setMissing(player, tool.give, false);
   for (const id of parts) inventory.add(new Item(id, 1), true);
   // rsprox: "You collect your current duck from the tools compartment."
@@ -418,6 +438,7 @@ function cargoChanged({ player }) {
 const HOLD_ACTIONS = { Open: openHold, "Deposit-all": depositAllFromLoc, "Deposit-held": depositHeld };
 
 module.exports = {
+  storeTool,
   opAmount,
   register(api) {
     pluginApi = api;

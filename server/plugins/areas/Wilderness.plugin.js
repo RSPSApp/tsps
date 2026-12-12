@@ -48,7 +48,6 @@ function tileFactsOf(player) {
     inWilderness: pvpArea && !safe,
     pvpOverlay: needsPvpOverlay(tile),
     level: Wilderness.levelAt(tile.x, tile.y),
-    multiIcon: Wilderness.isMulti(tile.x, tile.y, tile.getZ()) ? 1 : 0,
   };
   tileFacts.set(player, facts);
   return facts;
@@ -311,7 +310,9 @@ function syncWildernessState(player, inWilderness) {
 
 function syncPvpLayout(player, facts, force = false) {
   // Packed rather than a string: this runs every tick for everyone standing in the Wilderness.
-  const state = (facts.level << 16) | (combatLevelOf(player) << 1) | facts.multiIcon;
+  // Script 386 places the level block by the multi icon, which AreaManager sets before this runs
+  // (including a cave's own multi flag), so the layout follows the icon the client already has.
+  const state = (facts.level << 16) | (combatLevelOf(player) << 1) | (player.getMultiIcon() & 1);
   if (!force && lastPvpLayoutState.get(player) === state) {
     return;
   }
@@ -342,9 +343,6 @@ function refreshWildernessUi(player, facts, inWilderness) {
     if (player.getWildernessLevel() !== facts.level) {
       player.setWildernessLevel(facts.level);
     }
-    if (player.getMultiIcon() !== facts.multiIcon) {
-      player.setMultiIcon(facts.multiIcon);
-    }
     syncPvpLayout(player, facts);
     return;
   }
@@ -355,9 +353,6 @@ function refreshWildernessUi(player, facts, inWilderness) {
 
   if (player.getWildernessLevel() !== 0) {
     player.setWildernessLevel(0);
-  }
-  if (player.getMultiIcon() !== facts.multiIcon) {
-    player.setMultiIcon(facts.multiIcon);
   }
 }
 
@@ -407,7 +402,7 @@ function emitLeft(api, player) {
 
 function enterWilderness(player, facts, wasInWilderness) {
   // Reassert wilderness UI while moving in wild; other interface/setup packets can clear
-  // the attack option after entry. This also stores the level and multi icon.
+  // the attack option after entry. This also stores the level; AreaManager owns the multi icon.
   refreshWildernessUi(player, facts, true);
   if (!wasInWilderness) {
     // Covers a login that lost the race with the client's gameframe bootstrap.
@@ -425,15 +420,12 @@ function leaveWilderness(player, facts, wasInWilderness) {
   if (player.getWildernessLevel() !== 0) {
     player.setWildernessLevel(0);
   }
-  if (player.getMultiIcon() !== facts.multiIcon) {
-    player.setMultiIcon(facts.multiIcon);
-  }
   syncWildernessState(player, false);
   lastPvpLayoutState.delete(player);
 }
 
 // What a player off PvP ground sees: no overlay, no level, no Attack option.
-const OFF_PVP_FACTS = Object.freeze({ pvpOverlay: false, safe: false, level: 0, multiIcon: 0, inWilderness: false });
+const OFF_PVP_FACTS = Object.freeze({ pvpOverlay: false, safe: false, level: 0, inWilderness: false });
 
 // Leaving the area is the exit edge. It is judged off the area, not the tile: an instance can
 // claim a player before moving them, so the tile may still be in the wild.

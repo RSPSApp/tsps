@@ -38,7 +38,7 @@ assert.deepEqual(types(bank.fingerMove(200, 120, 300)), ["move"]);
 assert.deepEqual(types(bank.fingerUp(200, 120, 400)), ["move", "widgetRelease"]);
 
 bank.fingerDown(100, 100, 0, false, "afterHold");
-assert.deepEqual(types(bank.checkLongPress(500)), ["longPress"], "holding still still opens the menu");
+assert.deepEqual(types(bank.checkLongPress(650)), ["longPress"], "holding still still opens the menu");
 assert.ok(types(bank.fingerMove(160, 100, 600)).includes("orbitStart"), "moving after the menu scrolls, as before");
 bank.cancel();
 bank.fingerDown(100, 100, 0, false, "afterHold");

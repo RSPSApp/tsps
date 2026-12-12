@@ -239,6 +239,25 @@ test("shop purchases cannot leave a second balance for high gambles", () => {
   assert.equal(Points.highGamble(player, () => 0).allowed, false);
 });
 
+test("upgrading a role tells the league the level and the lowest of the four", (t) => {
+  const player = createPlayer("role-lowest");
+  const announced = [];
+  const original = api.emitCustomEvent;
+  api.emitCustomEvent = (name, payload) => announced.push([name, payload]);
+  t.after(() => { api.emitCustomEvent = original; });
+  for (const role of data.ROLES) Points.setLevel(player, role, 5);
+  Points.setLevel(player, data.ROLE.HEALER, 4);
+  Points.award(player, data.ROLE.HEALER, 2000);
+  Points.setQueenKilled(player, true);
+  assert.equal(Points.upgradeRole(player, data.ROLE.HEALER), true);
+  const levelled = announced.filter(([name]) => name === "barbarian-assault:role-levelled").map(([, payload]) => payload);
+  assert.deepEqual(levelled.map(({ level, lowest }) => [level, lowest]), [[5, 5]], "the last role to 5 makes the lowest 5");
+  Points.setLevel(player, data.ROLE.HEALER, 3);
+  Points.award(player, data.ROLE.HEALER, 2000);
+  Points.upgradeRole(player, data.ROLE.HEALER);
+  assert.equal(announced.filter(([name]) => name === "barbarian-assault:role-levelled").at(-1)[1].lowest, 4, "one role behind keeps the lowest there");
+});
+
 test("role upgrades and gambles spend the same role balance", () => {
   const player = createPlayer("role-spender");
   Points.setQueenKilled(player, true);
@@ -807,4 +826,21 @@ test("the Queen's yellow egg is visible to and takeable by the whole team", (t) 
     m.processQueen();
     return [...m.groundItems].find((item) => item.getItem().getId() === data.ITEM.YELLOW_EGG);
   });
+});
+
+test("an egg a Collector has no room for stays on the ground", (t) => {
+  const { match, collector, egg } = eggChecks(t, (m) => {
+    m.dropEgg({ getLocation: () => new core.Location(1889, 5460, 0) });
+    return [...m.groundItems].find((item) => data.EGG_CALL[item.getItem().getId()]);
+  });
+  const call = data.EGG_CALL[egg.getItem().getId()];
+  match.calls[data.ROLE.COLLECTOR] = { heard: call };
+  const state = match.players.get(collector);
+  state.bag[call] = Items.collectorCapacity(collector);
+  collector.getInventory().adds(BRONZE_SWORD, 28);
+  assert.equal(match.handleGroundItem({ player: collector, groundItem: egg, groundItemId: egg.getItem().getId(), handled: false }), true);
+  assert.ok(collector.messages.some((m) => m.includes("no room")), "the Collector is told there is no room");
+  assert.ok(match.groundItems.has(egg), "the egg is still tracked on the ground");
+  assert.equal(ItemOnGroundManager.canSee(collector, egg), true, "and still visible");
+  assert.equal(state.stats.eggsCollected, 0, "it was not counted as collected");
 });

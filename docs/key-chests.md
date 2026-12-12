@@ -144,9 +144,10 @@ robe or a Dagon'hai piece came alone); otherwise the always items and one main r
 
 ## Not built
 
-- The moon key's halves as drops (the loop half from Varlamore skilling, the tooth half from
-  the Ruins of Tapoyauik's creatures; Doom of Mokhaiotl already drops one), and the Wiki's
-  The Heart of Darkness requirement for the chest (the chest page itself lists none).
+- The moon key's halves as drops (the loop half from Varlamore skilling, built only at the
+  Civitas illa Fortis park pond, and the tooth half from the Ruins of Tapoyauik's creatures; Doom
+  of Mokhaiotl already drops one), and the Wiki's The Heart of Darkness requirement for the chest
+  (the chest page itself lists none).
 
 - The locker on free-to-play worlds (the Wiki: it no longer opens there; the plugin is members
   only, so nothing answers Open), and the zombie pirates' "How many times have I opened your

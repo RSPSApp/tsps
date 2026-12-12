@@ -1,7 +1,8 @@
 /**
- * Crafting (Wiki: Crafting; facts and capture ids in docs/crafting.md): sewing leather and
- * hides, cutting gems and amethyst, gold and silver jewellery, glassblowing, pottery,
- * spinning and weaving, battlestaves, limestone bricks, and gems on silver sickles (b). Each unit is in ./crafting/.
+ * Crafting (Wiki: Crafting; facts and capture ids in docs/crafting.md): sewing leather, hides
+ * and the pheasant costume, cutting gems and amethyst, gold and silver jewellery, glassblowing,
+ * pottery, spinning and weaving, battlestaves, limestone bricks, and gems on silver sickles (b).
+ * Each unit is in ./crafting/.
  */
 const Shared = require("./crafting/Shared.Crafting");
 
@@ -11,11 +12,12 @@ function stopCraftingOnInteractionCleared({ player }) {
 
 module.exports = {
   name: "Crafting",
-  description: "Crafting: leather, gems, jewellery, glassblowing, pottery, spinning, weaving, battlestaves, snelms, limestone bricks and light orbs.",
+  description: "Crafting: leather, the pheasant costume, gems, jewellery, glassblowing, pottery, spinning, weaving, battlestaves, snelms, limestone bricks and light orbs.",
   register(api) {
     Shared.attach(api);
     api.onCustomEvent("player:interaction-cleared", stopCraftingOnInteractionCleared);
     require("./crafting/Leather.Crafting")(api);
+    require("./crafting/PheasantCostume.Crafting")(api);
     require("./crafting/Gems.Crafting")(api);
     require("./crafting/Snelms.Crafting")(api);
     require("./crafting/Limestone.Crafting")(api);

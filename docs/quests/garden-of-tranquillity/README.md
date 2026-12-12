@@ -81,8 +81,9 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
   exist only for the statue of Saradomin.
 - **Well odds:** not recorded. The 26 rolls held 19 times, dropped 6, came up once; the server uses
   1/4 drop and 1/10 catch from them until a Wiki value exists.
-- **Crop reminders:** at the Wiki's 40 minutes after planting; live sent them as the crops finished
-  (32-38 minutes in, on the farming clock).
+- **Crop reminders:** live sent them as the crops finished (32-38 minutes in, on the farming clock).
+  Readiness follows actual Farming maturity at the requested patch, not a separate quest timer;
+  configured growth rates therefore apply consistently.
 - **Empty rosebush:** recorded with the seeds held and the ring back after permission; the server
   checks held seeds, which the recording can't tell apart from the ring rule.
 - **Rosebush wording:** the Wiki transcript swaps red and pink in the Take-seed lines; the server
@@ -153,3 +154,51 @@ Copy this folder to docs/quests/<key with - for _>/ and fill it in, then run
 `yarn docs:quests` to update the index. No local paths, raw logs or account passwords:
 cite issues, PRs and https://rsprox.net/database captures instead.
 -->
+
+
+## Post-capture crop and trolley corrections
+
+These fixes are based on the capture implementation from PR #7264, not a restoration of the
+older transcript-only quest. The Falador and finale scenes, loading sequence, travel fade,
+placement sequence, five-minute recapture, ring/quiz and White Tree work remain in place.
+The original recording was not re-captured for this follow-up; the recorded facts above are
+retained, with [the Wiki](https://oldschool.runescape.wiki/w/Garden_of_Tranquillity) defining the
+requirement to grow the requested crop after agreeing to help.
+
+Elstan/Lyra/Kragen now read detached Farming snapshots of the correct crop and farm after
+agreement. Successful growth is remembered before a final manual pick clears the patch, or
+before Overgrown harvests/replants it. Merely waiting, buying produce, using another farm,
+or a dead crop is not proof. Elstan still needs a carried marigold. Existing accepted saves
+retain their old planting timestamp as a lower bound; saves without one may need replanting.
+The current transcript's Elstan condition/receive IDs are wired; one flower becomes four
+seeds once, including a full pack where the consumed flower frees the reward slot.
+
+Trolleys use the ordinary NPC walking queue for Push/Pull/Big-push, retaining per-tile
+interpolation instead of disappearing between placement updates. They remain scripted,
+owner-only scenery and may overlap actors while still obeying terrain collision. Duplicate
+inputs cannot replace an unfinished push. A failed spawn keeps the inventory trolley and
+source statue. The existing five-tick travel fade remains unchanged.
+
+Verification: the real packet/capture tests now process trolley movement as the world does;
+reminder fixtures use actual Farming patches instead of elapsed quest timers. Added crop,
+harvest/relog, refusal, spawn-failure and movement regressions plus real Elstan dialogue and
+Overgrown producer tests. No XP/growth multiplier, generated data or player saves are part
+of this change. This is a bounded regression fix, not a new whole-quest visual acceptance run;
+the other evidence gaps listed above remain.
+
+### Old-save and crossing follow-up
+
+Onion and cabbage saves with an already delivered crop reminder (varbit 2 or later)
+retain the old growth credit even when their patch is now empty. Elstan has no such
+reminder state and still needs qualifying growth and a carried marigold. This preserves
+the old save contract; it does not retrospectively distinguish timer-era reminders from
+successful harvests.
+
+The travel fade starts on the tick the trolley enters the bridge/gate crossing tile,
+with the backyard arrival five ticks later. The crossing step completes normally; the
+remaining Big-push steps are discarded on the next task pass. Logout invalidates that
+pending travel. The regression uses real World processing, including tasks before NPCs.
+
+**Difference from the recording:** ordinary trolley steps are sent as walking updates;
+the recording uses teleport updates. This follow-up restores the recorded crossing/fade
+timing, not that presentation, and does not claim a new whole-quest visual playthrough.

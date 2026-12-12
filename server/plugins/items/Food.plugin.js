@@ -8,6 +8,7 @@
  * The messages and the food-eaten counter (varp tracking_food_eaten) follow rsprox recordings.
  */
 const DATA = require("./data/food.json");
+const SkillActions = require("../skills/SkillActions");
 const {
   restoreRunEnergy,
   curePoisonAndVenom,
@@ -139,6 +140,10 @@ function answerContainer(request) {
   const container = idsFor(found.food.leaves)[0];
   if (Number.isInteger(container)) request.container = container;
 }
+
+const FOOD_SKILL_DELAY = 3;
+// Wiki (Tick manipulation): only the cooked karambwan; other combo foods (battas, crunchies, paddlefish...) delay by 3.
+const KARAMBWAN_SKILL_DELAY = 2;
 
 function eatDelay(food, bite) {
   if (Array.isArray(food.eatDelay)) return food.eatDelay[bite] ?? EAT_DELAY;
@@ -325,7 +330,7 @@ function mayEat(player, itemId, food) {
 function startTimers(player, food, bite) {
   const timers = player.getTimers();
   timers.extendOrRegister(core.TimerKey.FOOD, eatDelay(food, bite));
-  player.getCombat().delayAttack(food.combo ? COMBO_ATTACK_DELAY : ATTACK_DELAY);
+  player.getCombat().delayAttack((food.combo ? COMBO_ATTACK_DELAY : ATTACK_DELAY) - (core.PrayerHandler.metabolising(player) ? 1 : 0));
   if (food.combo) {
     timers.registers(core.TimerKey.KARAMBWAN, COMBO_DELAY);
     timers.registers(core.TimerKey.POTION, COMBO_DELAY);
@@ -340,10 +345,15 @@ function applyFood(player, food, random = Math.random, foodEvent = {}) {
   if (food.outcomes) {
     const outcome = rollOutcome(food.outcomes, random);
     foodEvent.restores = healAmount(outcome.heal, maxHp, random, baseLevels(player));
-    healBy(player, foodEvent.restores);
+    const healed = healBy(player, foodEvent.restores);
     applyStats(player, outcome);
     const drained = outcome.drainRandom ? drainRandomSkill(player, outcome.drainRandom, random) : undefined;
-    if (outcome.message) after.push(outcome.message);
+    // A healing outcome eaten at full Hitpoints sends `fullHealthMessage` in place of its line, or nothing
+    // when that is null (Wiki, Kebab: "It heals some health." "does not appear if you eat at full Hitpoints";
+    // Varlamorian kebab: the good and some-health lines are "instead "It doesn't seem to do a lot."").
+    const fullHealth = outcome.heal !== undefined && healed <= 0 && outcome.fullHealthMessage !== undefined;
+    const message = fullHealth ? outcome.fullHealthMessage : outcome.message;
+    if (message) after.push(message);
     if (outcome.drainMessage && (drained || outcome.drain)) {
       after.push(outcome.drainMessage.replace("{skill}", drained?.getName?.() ?? ""));
     }
@@ -394,8 +404,10 @@ function eat(event) {
   if (!mayEat(player, itemId, food)) return;
 
   startTimers(player, food, bite);
-  player.getPacketSender().sendInterfaceRemoval();
+  if (!event.preserveInterface) player.getPacketSender().sendInterfaceRemoval();
   player.getSkillManager().stopSkillable();
+  // Wiki Tick_manipulation: eating delays the skilling timer by 3 ticks, a cooked karambwan by 2.
+  SkillActions.delaySkilling(pluginApi, player, itemId === core.ItemIdentifiers.COOKED_KARAMBWAN ? KARAMBWAN_SKILL_DELAY : FOOD_SKILL_DELAY);
   // A drink sends the liquid sound, as potions do (rsprox captures: bottle of wine and fruit blast send
   // 2401, rec 20261111T225402-5ab63b4 ticks 26 and 37).
   core.Sounds.sendSound(player, food.option === "Drink" ? core.Sound.DRINK : core.Sound.FOOD_EAT);
@@ -414,6 +426,8 @@ function eat(event) {
 
   const hitpointsBefore = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
   const foodEvent = { player, itemId, hitpointsBefore, meta };
+  // "food:eating": the bite is going ahead (every refusal is behind it); its effects follow, then "food:eaten".
+  pluginApi.emitCustomEvent("food:eating", { player, itemId });
   const after = applyFood(player, food, Math.random, foodEvent);
   // The eat line and the lines after it (the heal line, kebab outcomes, drains) are spam messages, so the
   // game filter hides them; refusals above stay game messages. rsprox.net index: the captured eat lines
@@ -428,7 +442,10 @@ function eat(event) {
     ? line => player.sendMessage(line)
     : line => sender.sendTypedMessage(core.ChatType.SPAM, line);
   send(message);
-  if (food.say) player.forceChat(food.say);
+  // `sayWhenHealed`: only when the bite restored Hitpoints (Wiki, Ugthanki kebab: "Yum!" "if any hitpoints were
+  // restored when eaten").
+  const healedHitpoints = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS) > hitpointsBefore;
+  if (food.say && (!food.sayWhenHealed || healedHitpoints)) player.forceChat(food.say);
   for (const line of after) send(line);
   // The Halloween 2020 candies leave tracking_food_eaten alone (rsprox 229/00245: three eats, ticks 510,
   // 603 and 607, with no varp change).

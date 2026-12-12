@@ -86,7 +86,11 @@ function useCharge(player, item, castId = item.getId()) {
   const location = findItem(player, item, castId);
   const entry = location ? JEWELLERY_BY_ITEM.get(location.item.getId()) : null;
   if (!entry || entry.charges <= 0) return;
-  const { piece, charges } = entry;
+  const { piece } = entry;
+  // A plugin can make the use free ("jewellery:use-charge" { player, key, free }: a league relic).
+  const use = { player, key: piece.key, free: false };
+  pluginApi.emitCustomEvent("jewellery:use-charge", use);
+  const charges = use.free ? Infinity : entry.charges;
   player.sendMessage(`<col=${CHARGE_COLOUR}>${chargeMessage(piece, charges)}</col>`);
   if (charges === Infinity) return;
   const nextId = nextItemId(piece, charges);

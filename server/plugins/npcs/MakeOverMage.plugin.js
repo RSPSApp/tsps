@@ -1,7 +1,3 @@
-const { DialogueChainBuilder } = require("../../src/main/typescript/elvarg/game/model/dialogues/builders/DialogueChainBuilder");
-const { NpcDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/NpcDialogue");
-const { EndDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/EndDialogue");
-
 const MAKEOVER_INTERFACE_ID = 679;
 // The designer's arrows, A/B and Confirm: cache components with an op ("*") whose script the
 // interface's onload attaches. The official client only runs an op the server has enabled.
@@ -35,16 +31,27 @@ const PRONOUN_VARBIT = 10988; // settings_transmit_pronouns, varp 2855 bits 24..
 const PRONOUN_TRANSMIT_VARP = 2855;
 
 let core;
+let pluginApi;
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
 const MAKEOVER_COMMANDS = ["mm", "makeover", "makeovermage"];
 
 
-function startMakeoverDialogue(player, npcId) {
-  const dialogue = new DialogueChainBuilder().add(
-    new NpcDialogue(0, npcId, "Hello! I can change your appearance. Choose Makeover when you're ready."),
-    new EndDialogue(1),
-  );
-  player.getDialogueManager().startDialogues(dialogue);
+const MAKEOVER_OPEN_ACTION = "lWVTBy";
+/** Confirming the designer plays the transcript's remarks. A Makeover click does not. */
+const afterMakeover = new WeakMap();
+
+/** Talk-to is the transcript. Agreeing opens the designer, and confirming it plays one recorded remark. */
+function openFromTranscript(event) {
+  if (event.stepId !== MAKEOVER_OPEN_ACTION || !event.player) return;
+  event.handled = true;
+  event.wait = (resume) => {
+    afterMakeover.set(event.player, resume);
+    openMakeoverInterface(event.player);
+  };
+}
+
+function talkToMakeoverMage() {
+  return false;
 }
 
 /**
@@ -132,8 +139,22 @@ function setBodyType(player, gender) {
 }
 
 function confirmDesign(player) {
+  const resume = afterMakeover.get(player);
+  afterMakeover.delete(player);
   player.getPacketSender().sendInterfaceRemoval();
   player.getAppearance().setCanChangeAppearance(false);
+  pluginApi.emitCustomEvent?.("appearance:confirmed", { player });
+  resume?.();
+}
+
+/** Modes may put their own welcome before the ordinary first-login designer. */
+function initialDesign({ player, isNewAccount }) {
+  if (!isNewAccount || player.isPlayerBot?.() === true) return;
+  queueMicrotask(() => {
+    const request = { player, handled: false };
+    pluginApi.emitCustomEvent?.("account:initial-design", request);
+    if (!request.handled) openMakeoverInterface(player);
+  });
 }
 
 /** A click in the designer; the official client sends them, the browser designs locally. */
@@ -201,16 +222,14 @@ function canOpenMakeover(player, combatFactory) {
     !player.getPacketSender?.().hasInterruptibleInterface?.();
 }
 
-function talkToMakeoverMage({ player, npcId }) {
-  startMakeoverDialogue(player, npcId);
-}
-
 function openMakeover({ player }) {
+  afterMakeover.delete(player);
   return openMakeoverInterface(player);
 }
 
 /** The makeover interface's "Body types" category (plugins/npcs/Makeover.plugin.js). */
 function openFromMakeover({ player }) {
+  afterMakeover.delete(player);
   openMakeoverInterface(player);
 }
 
@@ -220,6 +239,7 @@ module.exports = {
   _test: { canOpenMakeover, clickDesign, unlockHalloweenSkins },
   register(api) {
     core = api.core;
+    pluginApi = api;
     api.onInterfaceActionButton(MAKEOVER_BUTTON_UIDS, clickDesign);
     api.persistAttribute(core.Appearance.PRONOUNS_ATTRIBUTE, -1);
     api.onPlayerLogin(syncPronouns);
@@ -232,12 +252,7 @@ module.exports = {
     const CombatFactory = api.getCombatFactory();
     // A new account designs its character first, as in OSRS (there is no welcome screen for it).
     // The login hook runs just before the gameframe is sent: mount the modal after it.
-    api.onPlayerLogin(({ player, isNewAccount }) => {
-      if (!isNewAccount || player.isPlayerBot?.() === true) {
-        return;
-      }
-      queueMicrotask(() => openMakeoverInterface(player));
-    });
+    api.onPlayerLogin(initialDesign);
 
     api.onCustomEvent("account:skip-onboarding", skipInitialDesign);
 
@@ -247,10 +262,12 @@ module.exports = {
           player.sendMessage("You cannot change your appearance right now.");
           return true;
         }
+        afterMakeover.delete(player);
         return openMakeoverInterface(player);
       }, undefined, "Change your appearance");
     }
 
+    api.onCustomEvent("npc-dialogue:action", openFromTranscript);
     api.onNpcInteraction("Makeover Mage", {
       "Talk-to": talkToMakeoverMage,
       Makeover: openMakeover,

@@ -50,6 +50,10 @@
       { "action": "5 million coins", "point": "ferox", "pay": "ferox" },
       { "line": "Yes, switch my respawn to the Enclave.", "point": "ferox" },
       { "line": "Yes, switch my respawn to Lumbridge.", "point": "lumbridge" }
+    ],
+    "Merlin": [
+      { "line": "You have chosen...sensibly.", "point": "camelot" },
+      { "line": "I have done as you asked. Your presence will be missed here.", "point": "lumbridge" }
     ]
   },
   "feroxVariants": {

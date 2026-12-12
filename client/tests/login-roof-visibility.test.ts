@@ -26,9 +26,9 @@ test("authored login cameras keep upper floors on both renderers", async () => {
     const gl = {
         osrsClient: client, mapManager, maxLevel: 3, roofCutaway: new RoofCutaway(),
         getCameraTileXY: () => point, getPlayerTileXY: () => point, getRoofTargetTile: () => point,
-        getPlayerBasePlane: () => 0, getCameraPitchRs: () => 128, getControlledPlayerWorldViewId: () => -1,
+        getPlayerRawPlane: () => 0, getCameraPitchRs: () => 128, getControlledPlayerWorldViewId: () => -1,
     } as unknown as WebGLOsrsRendererHost;
-    const gpu = { osrsClient: client, mapManager } as unknown as WebGPURenderer;
+    const gpu = { osrsClient: client, mapManager, getPlayerRawPlane: () => 0 } as unknown as WebGPURenderer;
     const limits = () => [computeFrameRoofPlaneLimit(gl), computeWebGPURoofPlaneLimit(gpu)];
     assert.deepEqual(limits(), [3, 3], "preview roofs ignore the saved gameplay preference");
     client.roofsHidden = false;

@@ -5,15 +5,8 @@
   "7234": "Ent: as above.",
   "9474": "Ent: as above.",
   "6406": "Tai Bwo Wannai Cleanup's tribesman (hiding form): it drops nothing.",
-  "6407": "Tai Bwo Wannai Cleanup's tribesman: only bones (Wiki, and every recorded kill), dropped by plugins/minigames/taibwowannaicleanup/Events."
- },
- "addNpcs": {
-  "$comment": "NPC ids the dumper doesn't map to their table: variants and versions it misses (added 2026-09-15, 'import missing NPC tables with corrected variant mappings'). An NPC the dump already maps gets the tables it lacks appended, in the order listed, so the dump's own first table stays the default (the zombie pirates' Medium Wilderness Diary table).",
-  "13489": {"npc_id": 13489, "name": "Zombie pirate", "cache_name": "Zombie pirate", "wiki_page": "Zombie pirate", "tables": ["zombie_pirate_2", "zombie_pirate"]},
-  "13490": {"npc_id": 13490, "name": "Zombie pirate", "cache_name": "Zombie pirate", "wiki_page": "Zombie pirate", "tables": ["zombie_pirate_2", "zombie_pirate"]},
-  "13491": {"npc_id": 13491, "name": "Zombie pirate", "cache_name": "Zombie pirate", "wiki_page": "Zombie pirate", "tables": ["zombie_pirate_2", "zombie_pirate"]},
-  "13492": {"npc_id": 13492, "name": "Zombie pirate", "cache_name": "Zombie pirate", "wiki_page": "Zombie pirate", "tables": ["zombie_pirate_2", "zombie_pirate"]},
-  "13493": {"npc_id": 13493, "name": "Zombie pirate", "cache_name": "Zombie pirate", "wiki_page": "Zombie pirate", "tables": ["zombie_pirate_2", "zombie_pirate"]}
+  "6407": "Tai Bwo Wannai Cleanup's tribesman: only bones (Wiki, and every recorded kill), dropped by plugins/minigames/taibwowannaicleanup/Events.",
+  "683": "Damis, second form: Desert Treasure I drops the Shadow diamond itself (plugins/quests/quests/DesertTreasureI.Quest.js: on his death tile, and again on re-entry when lost), so the table's copy doubled it."
  },
  "bossNpcs": {
   "$comment": "Bosses the cache does not mark with param 1361, so NpcDrops' boss rare multiplier would skip them. Yama is not in monsters-complete yet and its NPC carries no params; Araxxor and the Shellbane gryphon are Wiki bosses whose cache rows omit the param. Remove an id once the cache (or the dump) marks it.",

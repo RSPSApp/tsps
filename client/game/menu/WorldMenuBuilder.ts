@@ -212,6 +212,7 @@ export function buildLocSubEntries(
 ): OsrsMenuEntry[] {
     return locSubMenuRows(locType, actionIndex, vars).map(({ subOp, name }) => ({
         option: name,
+        subOp,
         targetId: target.id,
         targetType: MenuTargetType.LOC,
         targetName: target.name,

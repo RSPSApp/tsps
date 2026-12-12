@@ -23,7 +23,7 @@ module.exports = {
   isCookingActive: Cookers.isCookingActive,
   /** True for a fire, range or oven the game lets you cook on (name and Cook action). */
   isCooker: Cookers.isCooker,
-  /** True for a loc that cooks as a fire: a fire by name, a lit fireplace or the op-less farmhouse pot. */
+  /** True for a loc that cooks as a fire: a fire by name, a lit fireplace, the op-less farmhouse pot or a sulphur vent. */
   isFire: Cookers.isFire,
   /** Whether the player may cook this food at all (world, level, quest and rumour gates), without messages. */
   canCookFood: Cookers.canCookFood,

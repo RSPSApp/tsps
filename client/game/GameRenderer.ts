@@ -307,7 +307,10 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         }
         try {
             if ((typeof document !== "undefined" && document.hidden) || (hd?.powerSaving && this.isHdPowerSaving())) {
-                limit = limit > 0 ? Math.min(limit, 30) : 30;
+                // Max background FPS (device option 26). Unset keeps the 30 cap. 0 is Unlimited.
+                const background = this.osrsClient?.backgroundFpsLimit;
+                const hiddenCap = background === undefined || background === null ? 30 : background;
+                if (hiddenCap > 0) limit = limit > 0 ? Math.min(limit, hiddenCap) : hiddenCap;
             }
         } catch {}
         return limit > 0 ? limit : 0;
@@ -646,7 +649,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
             input: inputManager,
             deltaTime: 0,
         });
-        if (zoomDelta !== 0 && !pluginHandlesCameraScroll) {
+        if (zoomDelta !== 0 && !pluginHandlesCameraScroll && this.osrsClient.settings?.scrollWheelZoomEnabled !== false) {
             if (
                 !this.osrsClient.followPlayerCamera &&
                 camera.projectionType === ProjectionType.PERSPECTIVE

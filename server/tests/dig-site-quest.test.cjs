@@ -402,6 +402,95 @@ test("Terry names one vial at a time during the quest, and all of them afterward
   }
 });
 
+/** Exercise the actual item packet, walk-to callback and map chest, not a synthetic quest event. */
+function chemicalChest(t, stage = 6) {
+  const f = actor(t, stage);
+  const at = new core.Location(3374, 3378, 0);
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(at.getX(), at.getY());
+  f.player.setLocation(new core.Location(3373, 3378, 0));
+  const chest = (id) => core.MapObjects.get(id, at);
+  if (chest(2360)) clickLoc(f, 2360, at.getX(), at.getY(), "Close", chest(2360));
+  assert.ok(chest(2361), "the actual tent chest is present");
+  t.after(() => {
+    if (chest(2360)) clickLoc(f, 2360, at.getX(), at.getY(), "Close", chest(2360));
+  });
+  const tick = (n = 12) => {
+    for (let i = 0; i < n; i++) {
+      core.TaskManager.processWalkTo(f.player.getIndex());
+      f.player.getMovementQueue().process();
+      core.TaskManager.process();
+    }
+  };
+  const use = async (itemId, objectId = 2361, slot = f.player.getInventory().getSlotForItemId(itemId), target = at) => {
+    await f.connection.dispatch([{ type: "item_on_object", widgetId: 149 << 16,
+      objectId, itemId, slot, x: target.getX(), y: target.getY() }]);
+    f.connection.processTurnPackets();
+  };
+  return { ...f, chest, tick, use, at };
+}
+
+test("the Dig Site chest key item packet opens the chemical chest and permits Search", async (t) => {
+  const f = chemicalChest(t);
+  const I = core.ItemIdentifiers;
+  f.player.getInventory().adds(I.CHEST_KEY_2, 1);
+  await f.use(I.CHEST_KEY_2);
+  f.tick();
+  assert.ok(f.chest(2360), "key-on-chest opens the real map object");
+  assert.equal(f.chest(2361), null, "the closed chest is replaced");
+  assert.equal(count(f, I.CHEST_KEY_2), 1, "the existing reusable key is retained");
+  clickLoc(f, 2360, f.at.getX(), f.at.getY(), "Search", f.chest(2360));
+  assert.equal(count(f, I.CHEMICAL_POWDER), 1, "existing Search grants the powder");
+  f.player.closeInterruptibleInterfaces();
+  clickLoc(f, 2360, f.at.getX(), f.at.getY(), "Search", f.chest(2360));
+  assert.equal(count(f, I.CHEMICAL_POWDER), 1, "existing duplicate guard remains");
+});
+
+test("chemical chest item packets reject the wrong or missing key and another chest ID", async (t) => {
+  const f = chemicalChest(t);
+  const I = core.ItemIdentifiers;
+  f.player.getInventory().adds(I.TROWEL, 1);
+  await f.use(I.TROWEL);
+  f.tick();
+  assert.ok(f.chest(2361), "wrong item leaves it shut");
+  assert.equal(count(f, I.TROWEL), 1);
+  await f.use(I.CHEST_KEY_2, 2361, 0);
+  f.tick();
+  assert.ok(f.chest(2361), "a packet claiming a key absent from its slot is rejected");
+  f.player.getInventory().adds(I.CHEST_KEY_2, 1);
+  const original = f.chest(2361);
+  core.ObjectManager.deregister(original, true);
+  const other = new core.GameObject(core.ObjectIdentifiers.CHEST, f.at.clone(), 10, 0);
+  core.ObjectManager.register(other, true);
+  t.after(() => {
+    core.ObjectManager.deregister(other, true);
+    core.ObjectManager.register(original, true);
+  });
+  await f.use(I.CHEST_KEY_2, other.getId(), f.player.getInventory().getSlotForItemId(I.CHEST_KEY_2), other.getLocation());
+  f.tick();
+  assert.equal(f.messages.at(-1), "Nothing interesting happens.", "a real other chest reaches dispatch but remains unhandled");
+  assert.equal(core.MapObjects.get(other.getId(), other.getLocation()), other);
+  assert.equal(f.chest(2360), null, "the key does not turn a different chest into the chemical chest");
+  assert.equal(count(f, I.CHEST_KEY_2), 1);
+});
+
+test("a chest key removed during the queued approach cannot unlock the chemical chest", async (t) => {
+  const f = chemicalChest(t);
+  const I = core.ItemIdentifiers;
+  f.player.setLocation(new core.Location(3371, 3378, 0));
+  f.player.getInventory().adds(I.CHEST_KEY_2, 1);
+  await f.use(I.CHEST_KEY_2);
+  assert.ok(f.chest(2361), "not yet in reach at packet time");
+  f.player.getInventory().deleteNumber(I.CHEST_KEY_2, 1);
+  f.tick(20);
+  assert.ok(f.chest(2361), "the approach callback rechecks the current slot");
+  assert.equal(count(f, I.CHEMICAL_POWDER), 0);
+  f.player.getInventory().adds(I.CHEST_KEY_2, 1);
+  await f.use(I.CHEST_KEY_2);
+  f.tick();
+  assert.ok(f.chest(2360), "the same approach succeeds when the key remains held");
+});
+
 test("an earlier opening's timer does not shut the chest opened again", (t) => {
   const f = actor(t, 6);
   const at = () => new core.Location(3374, 3378, 0);
@@ -434,4 +523,173 @@ test("a character saved under the old stage layout moves to the matching stage o
     PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
     assert.equal(quest().getStage(f.player), moved, "only once");
   }
+});
+
+/** Level-3 soil through the real item packet, mapped object and full World cycle. */
+function level3Soil(t, stage = 5) {
+  const f = actor(t, stage);
+  const I = core.ItemIdentifiers;
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3354, 3408);
+  let soil, stand;
+  for (let x = 3350; x <= 3357 && !soil; x++) {
+    for (let y = 3404; y <= 3412 && !soil; y++) {
+      const at = new core.Location(x, y, 0);
+      const found = core.MapObjects.getObjectsAt(at, null).find(object => [2376, 2377, 2378].includes(object.getId()));
+      if (!found) continue;
+      const movement = f.player.getMovementQueue();
+      const spec = movement.buildObjectRouteSpec(found);
+      for (let dx = -1; dx <= 4 && !stand; dx++) {
+        for (let dy = -1; dy <= 4 && !stand; dy++) {
+          const tile = at.transform(dx, dy);
+          if (core.RegionManager.blocked(tile, null)) continue;
+          f.player.setLocation(tile);
+          if (movement.reachesObject(found, spec)) stand = tile;
+        }
+      }
+      if (stand) soil = found;
+    }
+  }
+  assert.ok(soil, "a natural level-3 soil object with an ordinary reachable side exists");
+  f.player.setLocation(stand);
+  f.player.setLongUsername(core.Misc.stringToLongBigInt(f.player.getUsername()));
+  f.player.setAttribute("bot-skip-persistence", true);
+  f.player.getSession().setPlayer(f.player);
+  f.player.getSession().setTurnPacketProcessor(() => f.connection.processTurnPackets());
+  f.player.setRegistered(false); // actor() is not normally in the World list.
+  assert.equal(core.World.getPlayers().add(f.player), true);
+  f.player.needsPlacement = false; // onAdd/onLogin starts a placement; this fixture has no login sync.
+  t.after(() => core.World.getPlayers().remove(f.player));
+  f.player.getInventory().adds(I.TROWEL, 1).adds(I.SPECIMEN_JAR, 1).adds(I.SPECIMEN_BRUSH, 1);
+  const use = async (itemId = I.TROWEL) => {
+    await f.connection.dispatch([{type: "item_on_object", widgetId: 149 << 16,
+      objectId: soil.getId(), itemId, slot: f.player.getInventory().getSlotForItemId(itemId),
+      x: soil.getLocation().getX(), y: soil.getLocation().getY()}]);
+    core.World.process();
+  };
+  const tick = (n = 4) => { for (let i = 0; i < n; i++) core.World.process(); };
+  return {...f, soil, use, tick};
+}
+
+test("level-3 soil ordinary loot comes from the item packet after four World ticks", async (t) => {
+  const f = level3Soil(t);
+  const I = core.ItemIdentifiers;
+  t.mock.method(Math, "random", () => 2.5 / 20); // Belt buckle, not the talisman slot.
+  const beforeXp = f.player.getSkillManager().getExperience(core.Skill.MINING);
+  await f.use();
+  f.tick(3);
+  assert.equal(count(f, I.BELT_BUCKLE), 0, "not before the existing work delay");
+  f.tick();
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING) - beforeXp, 8, "the actual dig completed");
+  assert.equal(count(f, I.BELT_BUCKLE), 1, "ordinary soil loot, not just the quest talisman");
+});
+
+
+test("level-3 soil has the exact twenty ordinary/quest slots and quantities", async (t) => {
+  const f = level3Soil(t);
+  const I = core.ItemIdentifiers;
+  const expected = [
+    [I.ANCIENT_TALISMAN, 1], null, [I.BELT_BUCKLE, 1], [I.BLACK_MED_HELM, 1],
+    [I.BONES, 1], [I.BROKEN_ARMOUR, 1], [I.BROKEN_ARROW, 1], [I.BROKEN_STAFF, 1],
+    [I.BRONZE_SPEAR, 1], [I.BUTTONS, 1], [I.CERAMIC_REMAINS, 1], [I.CLAY, 1],
+    [I.COINS, 10], [I.COINS, 10], [I.DAMAGED_ARMOUR, 1], [I.IRON_KNIFE, 1],
+    [I.LEATHER_BOOTS, 1], [I.NEEDLE, 1], [I.OLD_TOOTH, 1], [I.PIE_DISH, 1],
+  ];
+  for (const [slot, reward] of expected.entries()) {
+    t.mock.method(Math, "random", () => (slot + 0.5) / 20);
+    const before = reward ? count(f, reward[0]) : null;
+    await f.use();
+    f.tick();
+    if (reward) assert.equal(count(f, reward[0]) - before, reward[1], `slot ${slot}`);
+    else assert.equal(f.messages.at(-1), "You find nothing of interest.");
+    f.player.closeInterruptibleInterfaces();
+    // Keep the next independent sample eligible; recovery before Terry is unchanged.
+    if (slot === 0) f.player.getInventory().deleteNumber(I.ANCIENT_TALISMAN, 1);
+  }
+});
+
+test("level-3 talisman slot becomes ten coins for owned, banked, delivered and finished quests", async (t) => {
+  const I = core.ItemIdentifiers;
+  t.mock.method(Math, "random", () => 0);
+  for (const condition of ["carried", "banked", "delivered", "later", "complete"]) {
+    const f = level3Soil(t, condition === "complete" ? 9 : condition === "later" ? 6 : 5);
+    if (condition === "carried") f.player.getInventory().adds(I.ANCIENT_TALISMAN, 1);
+    if (condition === "banked") {
+      f.player.getBanks()[0] = new core.Bank(f.player).resetItems();
+      f.player.getBanks()[0].adds(I.ANCIENT_TALISMAN, 1);
+    }
+    if (condition === "delivered") f.player.setAttribute("dig-site:expert-letter", true);
+    await f.use(); f.tick();
+    assert.equal(count(f, I.COINS), 10, condition);
+    assert.equal(count(f, I.ANCIENT_TALISMAN), condition === "carried" ? 1 : 0, condition);
+  }
+  const lost = level3Soil(t);
+  lost.player.getInventory().adds(I.ANCIENT_TALISMAN, 1).deleteNumber(I.ANCIENT_TALISMAN, 1);
+  await lost.use(); lost.tick();
+  assert.equal(count(lost, I.ANCIENT_TALISMAN), 1, "lost/drop-tricked before hand-in remains recoverable");
+});
+
+test("level-3 soil preserves full-bag and coin-cap overflow without losing the selected reward", async (t) => {
+  const I = core.ItemIdentifiers;
+  const ground = f => core.World.getItems().filter(pile => pile.getOwner() === f.player.getUsername());
+  for (const [slot, initialCoins, expectedCoins, overflowId, overflowAmount] of [
+    [2, 0, 0, I.BELT_BUCKLE, 1],
+    [12, 100, 110, null, 0],
+    [12, 2147483645, 2147483647, I.COINS, 8],
+  ]) {
+    const f = level3Soil(t);
+    t.mock.method(Math, "random", () => (slot + 0.5) / 20);
+    if (initialCoins) f.player.getInventory().adds(I.COINS, initialCoins);
+    while (f.player.getInventory().getFreeSlots()) f.player.getInventory().adds(I.BRONZE_DAGGER, 1);
+    await f.use(); f.tick();
+    assert.equal(count(f, I.COINS), expectedCoins);
+    const piles = ground(f);
+    assert.equal(piles.length, overflowId ? 1 : 0);
+    if (overflowId) {
+      assert.equal(piles[0].getItem().getId(), overflowId);
+      assert.equal(piles[0].getItem().getAmount(), overflowAmount);
+    }
+    for (const pile of piles) core.ItemOnGroundManager.deregister(pile);
+  }
+});
+
+test("level-3 soil busy, displacement, exam and tool guards do not grant extra loot", async (t) => {
+  const I = core.ItemIdentifiers;
+  t.mock.method(Math, "random", () => 2.5 / 20);
+  const f = level3Soil(t);
+  await f.use();
+  await f.use(); // Re-click during the same four-tick action.
+  f.tick();
+  assert.equal(count(f, I.BELT_BUCKLE), 1);
+  await f.use();
+  f.player.moveTo(f.player.getLocation().transform(1, 0));
+  f.tick();
+  assert.equal(count(f, I.BELT_BUCKLE), 1, "moving cancels the pending find");
+  for (const missing of [I.SPECIMEN_JAR, I.SPECIMEN_BRUSH]) {
+    const other = level3Soil(t);
+    other.player.getInventory().deleteNumber(missing, 1);
+    await other.use(); other.tick();
+    assert.equal(count(other, I.BELT_BUCKLE), 0);
+  }
+  const early = level3Soil(t, 4);
+  await early.use(); early.tick();
+  assert.equal(count(early, I.BELT_BUCKLE), 0, "third exam required");
+  const wrong = level3Soil(t);
+  wrong.player.getInventory().adds(I.ROCK_PICK, 1);
+  await wrong.use(I.ROCK_PICK); wrong.tick();
+  assert.equal(count(wrong, I.BELT_BUCKLE), 0, "rock pick does not dig level three");
+});
+
+
+test("level-3 soil work and rewards belong only to the digging player", async (t) => {
+  const first = level3Soil(t);
+  const second = level3Soil(t);
+  const I = core.ItemIdentifiers;
+  t.mock.method(Math, "random", () => 2.5 / 20);
+  await first.use(); first.tick();
+  assert.equal(count(first, I.BELT_BUCKLE), 1);
+  assert.equal(count(second, I.BELT_BUCKLE), 0, "nearby player receives no find");
+  await second.use(); second.tick();
+  assert.equal(count(first, I.BELT_BUCKLE), 1);
+  assert.equal(count(second, I.BELT_BUCKLE), 1, "the other player's action is independent");
 });

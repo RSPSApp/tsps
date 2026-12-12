@@ -98,6 +98,19 @@ function farmFor(player) {
     return farm;
 }
 
+/** Synchronous crop snapshots for other content; never exposes mutable farm state. */
+function queryPatches(event) {
+    const farm = farmFor(event.player);
+    // Use the normal maturity path so queries cannot bypass Overgrown harvest/replant.
+    advanceFarm(event.player);
+    event.patches = Data.CACHE.patches.flatMap(patch => {
+        const state = farm.patches[Data.patchKey(patch)];
+        return state?.crop ? [{ x: patch.x, y: patch.y, z: patch.z, type: patch.type,
+            crop: state.crop, status: state.status, plantedAt: state.plantedAt }] : [];
+    });
+}
+
+
 function retrievalItems(request) {
     for (const {id: itemId, amount} of request.player.getAttribute(FARM_ATTRIBUTE)?.deathbank ?? [])
         request.items.push({itemId, amount});
@@ -1215,6 +1228,8 @@ function validateTree(event) {
         event.allow = state.status === "grown" && state.checked && branch >= 0 && !state.redwoodBranches?.[branch];
     }
 }
+const FRUIT_TREE_FELLED = "You chop down the fruit tree.";
+/** Woodcutting depleted a patch tree ("woodcutting:deplete-tree"): the patch shows its stump, or a redwood spot regrows. */
 function depleteTree(event) {
     const pos = event.object.getLocation();
     const patch = findPatch(event.object.getId(), { x: pos.getX(), y: pos.getY(), z: pos.getZ() });
@@ -1229,6 +1244,7 @@ function depleteTree(event) {
         if (state.redwoodBranches[branch]) return;
         state.redwoodBranches[branch] = Date.now() + Redwood.REGROW_TICKS * 600;
         redwoodRegrowth.set(event.player, Redwood.nextDue(state));
+        // A redwood spot is left as before (not `felled`): no capture shows a farmed or wild redwood spot running out.
         syncPatch(event.player, patch);
         return;
     }
@@ -1236,6 +1252,10 @@ function depleteTree(event) {
     // Wiki (Willow tree (Farming)): chopped to a stump, a willow loses its branches.
     if (state.crop === "WILLOW") state.branches = 0;
     state.nextAt = Date.now() + event.respawnTicks * 600;
+    // The chop ends as a wild tree's does: the tree-down sound, then idle (Woodcutting's depleteTree).
+    // A fruit tree also says so (rsprox 1853 tick 616, Leagues V); a willow patch says nothing more (local 1000118 tick 600).
+    event.felled = true;
+    if (patch.type === "FRUIT_TREE") spam(event.player, FRUIT_TREE_FELLED);
     syncPatch(event.player, patch);
 }
 // Each player is grown when their next patch stage or watered seedling is due - the OSRS
@@ -1399,6 +1419,11 @@ function advanceFarm(player, now = Date.now()) {
     if (!tracked.has(player) || AUTO_DISCONNECTED.has(player)) return;
     AUTO_RUNNING.add(player);
     try {
+        // Publish successful growth before an automatic harvest replaces the patch.
+        // This is not a manual harvest and must not credit manual-pick tasks.
+        for (const { patch, state } of matured) core.PluginManager.emitCustomEvent("farming:crop-grown", {
+            player, crop: state.crop, patch: { x: patch.x, y: patch.y, z: patch.z }, plantedAt: state.plantedAt,
+        });
         for (const entry of [...(AUTO_PENDING.get(player)?.values() ?? [])])
             automaticHarvest(player, entry.patch, entry.state, entry.lives);
         for (const { patch, state } of matured) automaticHarvest(player, patch, state);
@@ -1581,6 +1606,7 @@ function readGrowthMultiplier() {
 
 function attach(api) {
     api.persistAttribute(FARM_ATTRIBUTE);
+    api.onCustomEvent("farming:query-patches", queryPatches);
     api.onServerStartup(readGrowthMultiplier);
     api.onServerStartup(Data.initializeFarmingData);
     api.onServerStartup(startTicking);
@@ -1619,6 +1645,8 @@ function attach(api) {
     api.onItemOnItem(itemOnItem);
     api.onNpcInteraction(npcInteraction);
     api.onCustomEvent("npc-dialogue:action", Tithe.titheDialogueAction);
+    api.onCustomEvent("npc-dialogue:action", Services.leprechaunDialogueAction);
+    api.onNpcDialogueCondition(Services.leprechaunDialogueCondition);
     api.onItemOnNpc(itemOnNpc);
     api.onItemAction(Services.farmingItemAction);
     api.onItemAction(Guild.rewardItem);
@@ -1676,5 +1704,5 @@ function attach(api) {
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI_2, Hespori.HesporiCombat, { singleton: false });
 }
 
-Object.assign(module.exports, { findPatch, article, addFarmerSetText, FARM_ATTRIBUTE, SCARECROW_LEVEL, SCARECROW_SOUND, farmFor, readGrowthMultiplier, hasLevel, stateFor, hasTool, requireTool, award, give, choose, clearPatch, syncPatch, nearPatch, water, fertilize, pourCompost, cure, harvest, noteSeedling, advanceTime, advanceFarm, cancelAuto, autoBusy, autoOffered, attach, tick: farmingTick, retrievalItems, startBinWork,
+Object.assign(module.exports, { queryPatches, findPatch, article, addFarmerSetText, FARM_ATTRIBUTE, SCARECROW_LEVEL, SCARECROW_SOUND, farmFor, readGrowthMultiplier, hasLevel, stateFor, hasTool, requireTool, award, give, choose, clearPatch, syncPatch, nearPatch, water, fertilize, pourCompost, cure, harvest, noteSeedling, advanceTime, advanceFarm, cancelAuto, autoBusy, autoOffered, attach, tick: farmingTick, retrievalItems, startBinWork,
     startClear, after, spam, sound, awardPendingPlantExperience });

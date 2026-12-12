@@ -9,6 +9,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { Location } = require("../dist/game/model/Location");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
+const LootTracker = require("../plugins/interface/LootTracker.plugin");
 
 const { __internals } = NpcDrops;
 const LOOT_TRACKER_SCRIPT = 7192;
@@ -31,6 +32,9 @@ before(async () => {
     onCustomEvent: (name, handler) => { listeners.set(name, handler); },
   }, { get: (target, key) => (key in target ? target[key] : noop) });
   NpcDrops.register(api);
+  // The shared per-player key count lives in LootTracker; route its events through the same map.
+  LootTracker.register(new Proxy({ onCustomEvent: (name, handler) => handlers.set(name, handler) },
+    { get: (target, key) => (key in target ? target[key] : noop) }));
   __internals.loadDrops();
 });
 
@@ -105,4 +109,16 @@ test("npc-drops:place without an npcId only places, and npc-drops:report only re
   listeners.get("npc-drops:report")({ player, npcId: CHICKEN, drops: [{ itemId: BONES, amount: 1 }, { itemId: -1, amount: 1 }] });
   assert.deepEqual(placed, []);
   assert.deepEqual(scripts.map((script) => [script.args[0], script.args[2], script.args[3]]), [[CHICKEN, BONES, 1]], "invalid rows are skipped");
+});
+
+// Kills and pickpockets share the player's one key count, as live's does (241/1001683.txt), so a kill
+// can never land under a pickpocket's key and merge into its loot tracker entry.
+test("a kill after a pickpocket takes the next key from the same per-player count", () => {
+  const { player, scripts } = killer();
+  handlers.get("loot-tracker:add-npc")({ player, npcId: CHICKEN, items: [[BONES, 1]] });
+  const pickpocketKey = scripts[0].args[1];
+  scripts.length = 0;
+  kill(player);
+  assert.equal(scripts[0].args[1], pickpocketKey + 1);
+  assert.ok(scripts.every((script) => script.args[1] === pickpocketKey + 1));
 });

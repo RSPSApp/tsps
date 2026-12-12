@@ -1,11 +1,14 @@
 {
   "name": "Old School RuneScape",
-  "plugins": { "TutorialIsland": false },
+  "plugins": { "PvpMode": false },
+  "pluginConfig": {
+    "PlayerBots:allowedActivities": ["ai", "bounty-hunter", "last-man-standing", "castle-wars", "soul-wars", "pest-control", "developer"]
+  },
   "description": "",
   "experienceMultiplier": 1,
   "spawn": {
-    "x": 3089,
-    "y": 3524,
+    "x": 3222,
+    "y": 3218,
     "z": 0
   },
   "zones": [
@@ -296,6 +299,10 @@
     { "_description": "Gemstone Crab, north mine. The south edge is y 3162: the multiway indicator (varp 1021 bit 5) is on at y 3162 and above, off at y 3161 and below, at x 1267-1277 (rsprox 1098 ticks 8013, 26612, 26837; 1102 ticks 20170-20611; 1156 tick 20848; 3275 tick 7774). The other edges are not crossed in any recording", "minX": 1258, "maxX": 1284, "minY": 3162, "maxY": 3184, "z": 0, "tags": ["multi-combat"] },
     { "_description": "Gemstone Crab, east mine. The indicator is on at x 1349-1356, y 3111-3122 and off at x 1324-1370, y 3082-3137 outside the box (rsprox 1098, 1156, 3275 on; 1098, 1102, 1106, 3072 off). The edges are not crossed in any recording", "minX": 1338, "maxX": 1364, "minY": 3096, "maxY": 3124, "z": 0, "tags": ["multi-combat"] },
     { "_description": "Gemstone Crab, south mine. The indicator is on at x 1238-1246, y 3038-3046 (rsprox 1156). The edges are not crossed in any recording", "minX": 1224, "maxX": 1250, "minY": 3029, "maxY": 3055, "z": 0, "tags": ["multi-combat"] },
+    { "_description": "Tarn's Lair, the ruins below the Haunted Mine (map square 49,71). The multiway indicator (varbit 4605) turns on as the player arrives from the mine (rsprox LairOfTarnRazorlor.bin tick 120) and stays on through the ruins on every plane", "minX": 3136, "maxX": 3199, "minY": 4544, "maxY": 4607, "z": 0, "tags": ["multi-combat"] },
+    { "_description": "Tarn's Lair, the ruins below the Haunted Mine (map square 49,71). The multiway indicator (varbit 4605) turns on as the player arrives from the mine (rsprox LairOfTarnRazorlor.bin tick 120) and stays on through the ruins on every plane (plane 1)", "minX": 3136, "maxX": 3199, "minY": 4544, "maxY": 4607, "z": 1, "tags": ["multi-combat"] },
+    { "_description": "Tarn's Lair, the ruins below the Haunted Mine (map square 49,71). The multiway indicator (varbit 4605) turns on as the player arrives from the mine (rsprox LairOfTarnRazorlor.bin tick 120) and stays on through the ruins on every plane (plane 2)", "minX": 3136, "maxX": 3199, "minY": 4544, "maxY": 4607, "z": 2, "tags": ["multi-combat"] },
+    { "_description": "Tarn's Lair, the terror dog cave. The indicator is on from the bedroom's Passageway (tick 838) and off past its Passageway (16129) north (tick 891)", "minX": 3136, "maxX": 3167, "minY": 4640, "maxY": 4662, "z": 0, "tags": ["multi-combat"] },
     { "minX": 2936, "maxX": 3071, "minY": 3136, "maxY": 3523, "z": 0, "tags": ["f2p"] },
     { "minX": 2900, "maxX": 2935, "minY": 3136, "maxY": 3389, "z": 0, "tags": ["f2p"] },
     { "minX": 2976, "maxX": 3071, "minY": 3072, "maxY": 3135, "z": 0, "tags": ["f2p"] },

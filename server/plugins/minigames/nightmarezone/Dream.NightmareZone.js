@@ -20,6 +20,7 @@ const Common = require("./Common.NightmareZone");
 const Dominic = require("./Dominic.NightmareZone");
 const Potions = require("./Potions.NightmareZone");
 const PowerUps = require("./PowerUps.NightmareZone");
+const Pickaxe = require("./Pickaxe.NightmareZone");
 
 /** The lobby vial (a multiloc: empty, or full once a dream is prepared) and the arena's. */
 const LOBBY_VIALS = ["nzone_lobby_vial", "nzone_lobby_vial_empty", "nzone_lobby_vial_full"];
@@ -154,6 +155,7 @@ function spawnBoss(player, state, boss, form = 0, at = null) {
   state.area.add(npc);
   Common.core.World.getAddNPCQueue().push(npc);
   state.npcs.add(npc);
+  Pickaxe.bossSpawned(state, boss);
   Common.later(1, () => {
     if (state.npcs.has(npc)) engine.attack(npc, player);
   });
@@ -368,6 +370,7 @@ function endDream(player) {
   Common.varbit(player, "nzone_currentpoints", 0);
   Potions.dreamEnded(player);
   PowerUps.dreamEnded(state);
+  Pickaxe.dreamEnded(player);
   for (const npc of [...state.npcs]) despawn(state, npc);
   cleanupLocs(state);
   Common.varbit(player, "multiway_indicator", 0);
@@ -481,6 +484,7 @@ function recoverInterruptedDream(player) {
   }
   Common.varbit(player, "nzone_currentpoints", 0);
   Potions.dreamEnded(player);
+  Pickaxe.dreamEnded(player);
   player.moveTo?.(Common.toLocation(Common.data.lobby.afterDream));
 }
 

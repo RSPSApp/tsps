@@ -192,9 +192,9 @@ export interface Cs2Context {
     /**
      * A script is about to run. `vm` is given for a script invoked from another, whose arguments
      * are still on the stacks (RuneLite's ScriptPreFired lets a listener change them); a
-     * top-level run passes its arguments directly, so it gives no vm.
+     * top-level run gives no vm but passes its arguments as `intArgs` and `objectArgs`.
      */
-    onScriptPre?: (scriptId: number, vm?: Cs2Vm) => void;
+    onScriptPre?: (scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[], objectArgs?: readonly any[]) => void;
 
     /**
      * PARITY: OSRS Protocol Revision (e.g., 179, 220).
@@ -661,6 +661,13 @@ export class Cs2Vm {
                 ? ` aw=${(aw.uid >>> 16) & 0xffff}:${aw.uid & 0xffff}`
                 : "";
         console.log(`${indent}[CS2] enter ${script.id}${name ? ` (${name})` : ""}${awStr}`);
+    }
+
+    /** The running scripts' ids, outermost first. */
+    runningScriptIds(): number[] {
+        const ids = this.callStack.slice(0, this.callStackDepth).map((frame) => frame.script.id);
+        ids.push(this.currentScriptId);
+        return ids;
     }
 
     // Callback to trigger when varcs change (set by OsrsClient)
@@ -1541,7 +1548,7 @@ export class Cs2Vm {
 
     /** Execute a script - internal method that supports nesting */
     private executeInternal(script: Script, intArgs?: number[], objectArgs?: any[], longArgs?: bigint[]): void {
-        this.context.onScriptPre?.(script.id);
+        this.context.onScriptPre?.(script.id, undefined, intArgs, objectArgs);
         for (const listener of this.scriptPreListeners) listener(script.id, this.sourceScriptEvent);
         this.traceScriptEnter(script);
         const rootScript = script;

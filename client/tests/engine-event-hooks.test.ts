@@ -193,7 +193,7 @@ for (const consumer of ["none", "filter", "handler"] as const) {
     let fullRepaints = 0, keyCalls = 0;
     const dirtyWidgets: number[] = [];
     const manager: any = {
-        rootInterface: 161, interfaceParents: new Map(), beginBatch() {}, endBatch() {},
+        rootInterface: 161, interfaceParents: new Map(), getActiveShortcutWidgets: () => [], beginBatch() {}, endBatch() {},
         getWidgetByUid: () => label,
         isEffectivelyHidden: () => false,
         isServerOwnedWidget: () => false,

@@ -312,8 +312,9 @@ export const MOBILE_TOUCH_QUALITY_PROFILE: BrowserQualityProfile = {
 export const IOS_SAFARI_QUALITY_PROFILE: BrowserQualityProfile = {
     key: "ios-safari",
     label: "iPhone Safari",
-    // The canvas backing store runs at 2x DPR for crisp UI/text; 0.5 keeps the
-    // 3D scene framebuffer at CSS resolution, the same GPU cost as a 1x buffer.
+    // The canvas backing store runs at the phone's own DPR for crisp UI/text; 0.5 of a 2x
+    // canvas keeps the 3D scene framebuffer at CSS resolution, the same GPU cost as a 1x
+    // buffer (getSceneResolutionScale lowers it further on a 3x canvas).
     defaultSceneScale: 0.5,
     fxaaEnabled: false,
     renderDistanceCap: 18,
@@ -391,8 +392,14 @@ export const RENDER_CONSTANTS = {
     PLAYER_INTERACT_BASE: 0x8000,
     ACTOR_GROUND_CLEARANCE_MODEL_UNITS: -10,
     LOC_RELOAD_FLUSH_DELAY_MS: 25,
+    /** Canvas pixel ratio cap for phones and tablets on the Low graphics preset. */
+    HANDHELD_LOW_CANVAS_SCALE: 2,
     MOBILE_GAMEPLAY_UI_SCALE: 1.25,
     MOBILE_GAMEPLAY_UI_PHONE_EDGE: 390,
+    /** Shortest CSS edge still treated as a phone by the interface-scaling floor below. */
+    MOBILE_GAMEPLAY_UI_PHONE_MAX_EDGE: 500,
+    /** Ours: the smallest an interface pixel is drawn on a phone, in CSS px (the default is ~0.78). */
+    MOBILE_GAMEPLAY_UI_PHONE_MIN_PIXEL: 0.6,
     /** Narrowest portrait mobile gameframe, in layout px (fits the 519px chatbox). */
     MOBILE_PORTRAIT_MIN_LAYOUT_WIDTH: 523,
     /** Shortest portrait mobile gameframe: chat (165) + main modal (334) + bottom HUD (~300). */

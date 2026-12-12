@@ -261,6 +261,8 @@ function summon(player) {
   const npc = api.spawnNpc({ id: styleNpc("melee"), x: here.getX(), y: here.getY(), z: here.getZ(), owner: player, wanderRadius: 0 });
   if (!npc) return;
   npc.setPet(true);
+  // Ours: a summon keeps passing NPCs and players, unlike a follower pet.
+  npc.setFlag?.("movement:walk-through-entities");
   npc.setUntargetable(true);
   npc.setFollowing(player);
   const minion = { npc, ticksLeft: DATA.durationTicks, style: "melee", attackIn: 0 };

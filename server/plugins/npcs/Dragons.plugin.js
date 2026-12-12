@@ -32,6 +32,8 @@ const BRUTAL_DRAGON_IDS = idsForFamilies([
   "BRUTAL_RED_DRAGON",
   "BRUTAL_BLACK_DRAGON",
 ]);
+const Specials = require("./Specials.Dragons");
+
 const METALLIC_DRAGON_IDS = idsForFamilies([
   "BRONZE_DRAGON",
   "IRON_DRAGON",
@@ -65,20 +67,35 @@ class DragonCombatMethod extends CombatMethod {
 
   start(character, target) {
     this.selectAttack(character, target);
+    this.launchSelected(character, target);
+  }
+
+  /** Plays the bite or sends the breath that selectAttack chose. */
+  launchSelected(character, target) {
     if (this.useDragonfire) {
       character.performAnimation(DRAGONFIRE_ANIMATION);
-      Projectile.createProjectile(
-        character,
-        target,
-        DRAGONFIRE_PROJECTILE_ID,
-        DRAGONFIRE_DELAY,
-        dragonfireEnd(character, target),
-        31,
-        43
-      ).sendProjectile();
+      this.sendDragonfire(character, target);
       return;
     }
     character.performAnimation(DRAGON_MELEE_ANIMATION);
+  }
+
+  /** The breath's projectile; a dragon recorded with its own (Specials.Dragons.js) overrides it. */
+  sendDragonfire(character, target) {
+    Projectile.createProjectile(
+      character,
+      target,
+      DRAGONFIRE_PROJECTILE_ID,
+      DRAGONFIRE_DELAY,
+      dragonfireEnd(character, target),
+      31,
+      43
+    ).sendProjectile();
+  }
+
+  /** Ticks until the breath lands, to go with sendDragonfire. */
+  dragonfireLandTicks(character, target) {
+    return Projectile.ticksToLand(dragonfireEnd(character, target));
   }
 
   attackSpeed() {
@@ -99,7 +116,7 @@ class DragonCombatMethod extends CombatMethod {
     }
 
     const hit = new PendingHit(character, target, this, {
-      delay: Projectile.ticksToLand(dragonfireEnd(character, target)),
+      delay: this.dragonfireLandTicks(character, target),
       rollAccuracy: false,
     });
 
@@ -161,11 +178,17 @@ class MetallicDragonCombatMethod extends DragonCombatMethod {
   }
 }
 
+// Adamant and rune dragons have their own ranged, magic and specials (Specials.Dragons.js).
+const SPECIALS_DRAGON_IDS = Specials.dragonIds();
+const PLAIN_METALLIC_DRAGON_IDS = METALLIC_DRAGON_IDS.filter((id) => !SPECIALS_DRAGON_IDS.includes(id));
+const AdamantRuneDragonCombatMethod = Specials.createMethod(MetallicDragonCombatMethod);
+
 module.exports = {
   name: "Dragons",
-  description: "Gives standard, brutal and metallic dragons their melee and dragonfire attacks, with long range for brutal and metallic ones.",
+  description: "Gives standard, brutal and metallic dragons their melee and dragonfire attacks, with long range for brutal and metallic ones, and adamant and rune dragons their ranged, magic and special attacks (poison bolts, sparks, Blood Forfeit, Life Leech).",
   register(api) {
     initDragonfireProtectionCoreAccess(api);
+    Specials.init(api);
     api.registerNpcCombatMethodProvider(
       STANDARD_DRAGON_IDS,
       DragonCombatMethod,
@@ -177,8 +200,13 @@ module.exports = {
       { singleton: false }
     );
     api.registerNpcCombatMethodProvider(
-      METALLIC_DRAGON_IDS,
+      PLAIN_METALLIC_DRAGON_IDS,
       MetallicDragonCombatMethod,
+      { singleton: false }
+    );
+    api.registerNpcCombatMethodProvider(
+      SPECIALS_DRAGON_IDS,
+      AdamantRuneDragonCombatMethod,
       { singleton: false }
     );
   },

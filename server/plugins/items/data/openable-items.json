@@ -170,6 +170,60 @@
           {"item": "CONTRACT_OF_HARMONY_ACQUISITION", "weight": 13, "amount": [1, 1]},
           {"item": "CONTRACT_OF_OATHPLATE_ACQUISITION", "weight": 13, "amount": [1, 1]}
         ] }
+    ] },
+    {"name": "Apprentice potion pack", "tables": [
+        { "rolls": 4, "entries": [
+          {"item": "ATTACK_POTION_3_", "weight": 1100, "amount": [2, 4], "noted": true},
+          {"item": "FISHING_POTION_3_", "weight": 1100, "amount": [2, 4], "noted": true},
+          {"item": "STRENGTH_POTION_3_", "weight": 1100, "amount": [2, 4], "noted": true},
+          {"item": "RESTORE_POTION_3_", "weight": 1100, "amount": [2, 4], "noted": true},
+          {"item": "DEFENCE_POTION_3_", "weight": 700, "amount": [2, 4], "noted": true},
+          {"item": "SUPER_ATTACK_3_", "weight": 700, "amount": [2, 4], "noted": true},
+          {"item": "ANTIPOISON_3_", "weight": 700, "amount": [2, 4], "noted": true},
+          {"item": "ENERGY_POTION_3_", "weight": 500, "amount": [2, 4], "noted": true},
+          {"item": "SUPERANTIPOISON_3_", "weight": 500, "amount": [2, 4], "noted": true},
+          {"item": "AGILITY_POTION_3_", "weight": 500, "amount": [2, 4], "noted": true},
+          {"item": "COMBAT_POTION_3_", "weight": 400, "amount": [2, 4], "noted": true},
+          {"item": "SUPER_STRENGTH_3_", "weight": 300, "amount": [2, 4], "noted": true},
+          {"item": "HUNTER_POTION_3_", "weight": 200, "amount": [2, 4], "noted": true},
+          {"item": "PRAYER_POTION_3_", "weight": 100, "amount": [2, 4], "noted": true}
+        ] }
+    ] },
+    {"name": "Adept potion pack", "tables": [
+        { "rolls": 4, "entries": [
+          {"item": "RESTORE_POTION_3_", "weight": 11, "amount": [2, 3], "noted": true},
+          {"item": "ANTIPOISON_3_", "weight": 11, "amount": [2, 3], "noted": true},
+          {"item": "COMBAT_POTION_3_", "weight": 11, "amount": [2, 3], "noted": true},
+          {"item": "SUPER_ATTACK_3_", "weight": 9, "amount": [2, 3], "noted": true},
+          {"item": "SUPERANTIPOISON_3_", "weight": 9, "amount": [2, 3], "noted": true},
+          {"item": "ANTIFIRE_POTION_3_", "weight": 9, "amount": [2, 3], "noted": true},
+          {"item": "ENERGY_POTION_3_", "weight": 6, "amount": [2, 3], "noted": true},
+          {"item": "HUNTER_POTION_3_", "weight": 6, "amount": [2, 3], "noted": true},
+          {"item": "AGILITY_POTION_3_", "weight": 6, "amount": [2, 3], "noted": true},
+          {"item": "SUPER_ENERGY_3_", "weight": 3, "amount": [2, 3], "noted": true},
+          {"item": "PRAYER_POTION_3_", "weight": 3, "amount": [2, 3], "noted": true},
+          {"item": "SUPER_DEFENCE_3_", "weight": 3, "amount": [2, 3], "noted": true},
+          {"item": "SUPER_STRENGTH_3_", "weight": 3, "amount": [2, 3], "noted": true},
+          {"item": "PRAYER_REGENERATION_POTION_3_", "weight": 3, "amount": [2, 3], "noted": true}
+        ] }
+    ] },
+    {"name": "Expert potion pack", "tables": [
+        { "rolls": 4, "entries": [
+          {"item": "SUPERANTIPOISON_3_", "weight": 10, "amount": [2, 4], "noted": true},
+          {"item": "MAGIC_POTION_3_", "weight": 10, "amount": [2, 4], "noted": true},
+          {"item": "SUPER_ATTACK_3_", "weight": 10, "amount": [2, 4], "noted": true},
+          {"item": "ZAMORAK_BREW_3_", "weight": 8, "amount": [2, 4], "noted": true},
+          {"item": "RANGING_POTION_3_", "weight": 6, "amount": [2, 4], "noted": true},
+          {"item": "SUPER_DEFENCE_3_", "weight": 6, "amount": [2, 4], "noted": true},
+          {"item": "HUNTER_POTION_3_", "weight": 6, "amount": [2, 4], "noted": true},
+          {"item": "SUPER_STRENGTH_3_", "weight": 6, "amount": [2, 4], "noted": true},
+          {"item": "SUPER_ENERGY_3_", "weight": 4, "amount": [2, 4], "noted": true},
+          {"item": "PRAYER_REGENERATION_POTION_3_", "weight": 3, "amount": [2, 4], "noted": true},
+          {"item": "ANCIENT_BREW_3_", "weight": 3, "amount": [2, 4], "noted": true},
+          {"item": "PRAYER_POTION_3_", "weight": 3, "amount": [2, 4], "noted": true},
+          {"item": "SARADOMIN_BREW_3_", "weight": 2, "amount": [2, 4], "noted": true},
+          {"item": "SUPER_RESTORE_3_", "weight": 2, "amount": [2, 4], "noted": true}
+        ] }
     ] }
   ]
 }

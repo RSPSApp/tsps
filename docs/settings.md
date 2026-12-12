@@ -237,7 +237,7 @@ World owners can set `"SkillLevelUp:interruptActions": false` in world.json's `p
 
 ## Chat colours
 
-The chat colour rows (type 9) open the colour picker as the quest-list rows do (overlay 288 in the settings popup layer 134:9, script 4185). Each saves the chosen colour + 1 in the varp the cache's colour reader (script 4181) reads for its row; 0 selects the struct default (param 1230). The chatbox scripts draw each chat type in its varp's colour, so nothing else changes on the server.
+The chat colour rows (type 9) open the colour picker as the quest-list rows do (overlay 288 in the settings popup layer 134:9, script 4185). Each saves the chosen colour + 1 in the varp the cache's colour reader (script 4181) reads for its row; 0 selects the struct default (param 1230). The chatbox scripts draw each chat type in its varp's colour. Those varps are sent again once the game frame is open: a reconnect clears varps that arrived before the handshake, and the chatbox would otherwise rebuild in the defaults.
 
 | Chat type | Opaque | Transparent |
 | --- | --- | --- |
@@ -450,17 +450,23 @@ open. Every shake goes through `CameraShake.send`, so its row and its group's ma
     1692) a tick after arriving inside the house (227/00086, 227/01754), but there is no way into
     the house here yet (her chicken house is not enterable).
   - Fishing Trawler (282): no capture has a trawler game.
-  - Show snow overlays (436, varbit 16236): live opens `snow_flakes` (167), `snow_verylight` (176),
-    `snow_medium` (177) and `snow_heavy` (204) in `overlay_atmosphere` in snowy areas (Trollweiss,
-    heavy to very light going down the slope, 227/00075, 227/00091, 234/00787), but the captures do
-    not pin down each area's edges, so the server opens none yet.
+  - Show snow overlays (436, varbit 16236 `option_camera_effect_snow_disabled`): script 6716 draws
+    the tick as `1 - varbit`, so a fresh account (0) still shows the snow and a click stores 1.
+    The row is a `settings.json` toggle and comes back at login. Live opens `snow_flakes` (167),
+    `snow_verylight` (176), `snow_medium` (177) and `snow_heavy` (204) in `overlay_atmosphere` in
+    snowy areas (Trollweiss, heavy to very light going down the slope, 227/00075, 227/00091,
+    234/00787). Those captures do not pin each area's edges, so the server still opens none.
+  - Full screen (241) is device option 17. Script 6716 reads it and script 6073 flips it on the
+    click (script 1445 allows that on this desktop client, type 10). The browser enters or leaves
+    fullscreen from that click, and the choice is kept on the device. Leaving fullscreen, including
+    Esc, turns the option off. A reload cannot enter fullscreen until the next click.
   - Disable colourful fade effects (460): no capture shows a Guardians of the Rift fade with
     varbit 18132 set (the minigame's captures predate it), so its black fade follows Barracuda
     Trials' portals on the same overlay.
 
 ## Health and modified stats overlays
 
-**Modified stats overlay** (`stat_boosts_hud`, 708). The login gameframe opens it at `toplevel_osrs_stretch:stat_boosts_hud` (161:5), next to the buff bar, as live does on every layout. Its own scripts draw the boosted and drained stats from the stat updates. Its four rows are `data/settings.json` rows, saved and sent back at login:
+**Modified stats overlay** (`stat_boosts_hud`, 708). The login gameframe opens it at `toplevel_osrs_stretch:stat_boosts_hud` (161:5), next to the buff bar, as live does on every layout. Its own scripts draw the boosted and drained stats from the stat updates. Hold Alt and drag the visible stat icons to move the row or snap it to a corner. The client remembers the position. Alt-right-click the row to restore its gameframe position. Its four rows are `data/settings.json` rows, saved and sent back at login:
 
 | Setting | Id | Variable |
 | --- | --- | --- |
@@ -476,7 +482,7 @@ Its tooltip's "Stats restoring" and "Boosts draining" countdowns run on the clie
 
 Both run on game ticks. Boosts drain on the restore timer's 25-tick grid, 25 ticks before the restore, as recorded. The restore timer is saved at logout in its 25-tick segment and resumes from it, so its first send after a login can have 50 or 25 left (rsprox 239/04276, 04288, 231/02990). The boost cycle is saved in the Wiki's 12-second (20-tick) segments, and the one a logout interrupts starts again at login (Wiki, Temporary skill boost: 13 seconds in, then 48 seconds after logging in). Each drain is then scheduled a full cycle after the one before, so a resumed cycle stays off the 25-tick drain grid for the rest of the session. Recorded difference: after a boosted login live's first drain lands on a 25-tick multiple from the login send, never on the 20-tick steps that 12-second segments give; the Wiki's segments are kept.
 
-**Normal health overlay** (row 111, varbit 12390 `hpbar_hud_standard_disabled`, on by default: no capture sets it). It is the boss health HUD (303) in standard mode (`hpbar_hud_boss` 0), driven by `BossHud.plugin.js` for any NPC no boss plugin drives. A player's attack roll on an NPC shows it: `hpbar_hud_npc`, its hitpoints and maximum, the usual colours, open script 2376 and fade-in 2887. Each hit on it updates the hitpoints. 8 ticks after the player's last attack the HUD fades out (2889) and clears 4 ticks later. This matches rsprox recordings 1382, 2148 and 3979 (a Falador guard, a Canifis man, a calf). The Wiki gives the option to the mobile and Steam clients only, which is why desktop recordings never show it. A boss HUD always wins: an NPC id any boss event has named never gets the standard HUD, and a boss show replaces it. The client's opponent information panel steps aside for either mode while that mode's setting is on.
+**Normal health overlay** (row 111, varbit 12390 `hpbar_hud_standard_disabled`, on by default: no capture sets it). It is the boss health HUD (303) in standard mode (`hpbar_hud_boss` 0), driven by `BossHud.plugin.js` for any NPC no boss plugin drives. A player's attack roll on an NPC shows it: `hpbar_hud_npc`, its hitpoints and maximum, the usual colours, open script 2376 and fade-in 2887. Each hit on it updates the hitpoints. 8 ticks after the player's last attack the HUD fades out (2889) and clears 4 ticks later. This matches rsprox recordings 1382, 2148 and 3979 (a Falador guard, a Canifis man, a calf). The Wiki gives the option to the mobile and Steam clients only, which is why desktop recordings never show it. A boss HUD always wins: an NPC id any boss event has named never gets the standard HUD, and a boss show replaces it.
 
 - **Not done**:
   - The normal health overlay fades in once when it opens. Live runs the fade-in again on the ticks after each hit.

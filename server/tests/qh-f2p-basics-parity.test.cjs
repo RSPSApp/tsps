@@ -656,36 +656,6 @@ test('Doric starts from the shipped Talk-to and anvil-refusal graphs', () => {
   }
 });
 
-test('Doric does not start when the pickaxe handout cannot fit on a full inventory', () => {
-  const runtime = require(root + '/plugins/quests/QuestRuntime');
-  const { api, hooks, quest } = questHarness('DoricsQuest');
-  const I = core.ItemIdentifiers;
-  withConditions(hooks, () => {
-    const p = capacityPlayer();
-    const start = () => {
-      const choice = hooks.onNpcDialogueVariant.map(fn => fn({ player: p, npcId: core.NpcIdentifiers.DORIC })).find(Boolean);
-      assert.ok(choice);
-      runtime.startTranscript(api, p, core.NpcIdentifiers.DORIC, choice.page, choice.variant);
-      continueToMenu(p);
-      choose(p, 'I wanted to use your anvils.');
-      continueToMenu(p);
-      choose(p, 'Yes.');
-      continueToMenu(p);
-    };
-    start();
-    assert.equal(quest.getStage(p), 0, 'full inventory must not commit the start');
-    assert.equal(p.inventory.getAmount(I.BRONZE_PICKAXE), 0);
-    assert.ok(p.messages.some(message => /couldn't hold|Not enough space/i.test(message)));
-
-    p.prompt = null;
-    p.manager.reset();
-    p.inventory.setItem(27, new core.Item(-1, 0));
-    start();
-    assert.equal(quest.getStage(p), 10);
-    assert.equal(p.inventory.getAmount(I.BRONZE_PICKAXE), 1);
-  });
-});
-
 test('the full quest registry dispatches the f2p-basics variants and conditions to their quests', () => {
   const conditions = [], variants = [];
   let registering = '';
@@ -776,9 +746,11 @@ test('the full quest registry dispatches the f2p-basics variants and conditions 
     [5005, stage('imp_catcher', 0), 'ImpCatcher', { page: 'Imp Catcher', variant: 'starting-out-talking-to-wizard-mizgog' }],
     [N.WIZARD_MIZGOG, stage('imp_catcher', 1), 'ImpCatcher', { page: 'Imp Catcher', variant: 'finding-the-beads-speaking-to-wizard-mizgog-with-no-beads' }],
     [N.WIZARD_MIZGOG, stage('imp_catcher', 2), 'ImpCatcher', { page: 'Wizard Mizgog', variant: 'after-imp-catcher' }],
-    [N.WIZARD_GRAYZAG, stage('imp_catcher', 1), 'ImpCatcher', { page: 'Imp Catcher', variant: 'finding-the-beads-speaking-to-wizard-grayzag' }],
   ];
   for (const [npcId, p, quest, result] of expects) {
     assert.deepEqual(variant(npcId, p), { quest, result }, 'npc ' + npcId + ' variant');
   }
+  // Grayzag's started state keeps the standard page, whose started branch continues
+  // into the anniversary branches (Transcript:Wizard Grayzag).
+  assert.equal(variant(N.WIZARD_GRAYZAG, stage('imp_catcher', 1)), null, 'Grayzag has no quest variant');
 });

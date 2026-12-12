@@ -64,13 +64,7 @@ fn vs_main_depth(
 
     let material = getMaterial(vertex.textureId);
     let textureAnimation = vec2<f32>(f32(material.animU), f32(material.animV));
-    if (scene.u_isNewTextureAnim > 0.5) {
-        out.v_texCoord = vertex.texCoord
-            + glslModVec2(glslMod(scene.u_currentTime, 128.0) * textureAnimation / 64.0, vec2<f32>(1.0));
-    } else {
-        out.v_texCoord = vertex.texCoord
-            + (scene.u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
-    }
+    out.v_texCoord = vertex.texCoord + textureScroll(textureAnimation);
     out.v_texId = vertex.textureId;
 
     let modelInfo = decodeModelInfo(offset, instance_index);
@@ -187,6 +181,14 @@ fn glslMod(x: f32, y: f32) -> f32 {
 
 fn glslModVec2(x: vec2<f32>, y: vec2<f32>) -> vec2<f32> {
     return x - y * floor(x / y);
+}
+
+// How far a scrolling texture has moved, in texture widths (animU, animV from its material).
+fn textureScroll(animation: vec2<f32>) -> vec2<f32> {
+    if (scene.u_isNewTextureAnim > 0.5) {
+        return glslModVec2(glslMod(scene.u_currentTime, 128.0) * animation / 64.0, vec2<f32>(1.0));
+    }
+    return (scene.u_currentTime / 0.02) * animation * TEXTURE_ANIM_UNIT;
 }
 
 fn when_eq(x: f32, y: f32) -> f32 {
@@ -556,13 +558,7 @@ fn vs_main(
     let material = getMaterial(vertex.textureId);
     let textureAnimation = vec2<f32>(f32(material.animU), f32(material.animV));
 
-    if (scene.u_isNewTextureAnim > 0.5) {
-        out.v_texCoord = vertex.texCoord
-            + glslModVec2(glslMod(scene.u_currentTime, 128.0) * textureAnimation / 64.0, vec2<f32>(1.0));
-    } else {
-        out.v_texCoord = vertex.texCoord
-            + (scene.u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
-    }
+    out.v_texCoord = vertex.texCoord + textureScroll(textureAnimation);
     out.v_texId = vertex.textureId;
     out.v_alphaCutOff = material.alphaCutOff;
 

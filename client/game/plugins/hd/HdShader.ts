@@ -384,10 +384,10 @@ vec3 shadeWater(`);
 `);
     // The HD replacement already supplies albedo and alpha. Avoid sampling
     // the cache texture as well when a replacement image is ready.
-    const originalCacheSample = water ? "sampleModelTexture(v_texId, v_texCoord)"
-        : "texture(u_textures, vec3(v_texCoord, v_texId), -2.0).bgra";
-    const cacheSample = water ? "sampleModelTexture(hdTextureId, hdSourceUv)"
-        : "texture(u_textures, vec3(hdSourceUv, hdTextureId), -2.0).bgra";
+    const originalCacheSample = water ? "sampleModelTexture(v_texId, texCoord)"
+        : "texture(u_textures, vec3(texCoord, v_texId), -2.0).bgra";
+    const cacheSample = water ? "sampleModelTexture(hdTextureId, hdCacheUv)"
+        : "texture(u_textures, vec3(hdCacheUv, hdTextureId), -2.0).bgra";
     fragment = fragment.replace(`    vec4 textureColor = ${originalCacheSample};`, "    vec4 textureColor = vec4(1.0);");
     fragment = fragment.replace("    float alpha =", `
     int hdMaterialIndex = int(v_texId);
@@ -422,6 +422,8 @@ vec3 shadeWater(`);
             : hdAxis == 2 ? vec2(position.x, -position.z) : vec2(-position.z, position.y))
             / max(hdAuthoredProjection.w, 0.001);
     }
+    // The cache texture keeps the native U clamp (texCoord) unless the UVs are authored.
+    vec2 hdCacheUv = hdUseAuthoredUv || hdAxis != 0 ? hdSourceUv : texCoord;
     uint hdTextureId = hdNoTexture ? 0u : hdCacheLayer != 0u ? hdCacheLayer : v_texId;
     bool hdOverrideBaseColor = hdAuthoredTexture && (hdAuthoredFlags & ${HD_AUTHORED_BASE_COLOR}) != 0;
     vec4 hdMaterial = hdUseMaterial || hdAuthoredTexture || hdNoTexture
@@ -474,7 +476,7 @@ vec3 shadeWater(`);
     // Only fetch material`);
     fragment = fragment.replace("Material mat = getMaterial(v_texId);", "Material mat = getMaterial(hdTextureId);");
     fragment = fragment.replace(/if \((?:v_texId != 0u && )?frameCount > 1\)/, "if (hdTextureId != 0u && frameCount > 1 && hdLayer == 0.0)");
-    fragment = fragment.replaceAll("vec3(v_texCoord, float(v_texId) + frame", "vec3(hdSourceUv, float(hdTextureId) + frame");
+    fragment = fragment.replaceAll("vec3(texCoord, float(v_texId) + frame", "vec3(hdCacheUv, float(hdTextureId) + frame");
     fragment = fragment.replace("    float banding =", `
     if (u_hdShadowPass) {
         if (!hdCastsShadow(alpha)) discard;

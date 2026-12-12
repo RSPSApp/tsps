@@ -38,6 +38,15 @@ function areaClass() {
       return false;
     }
 
+    /**
+     * The player's turn, once they have acted (the area is processed after their steps and clicks): the Judge's cast reads
+     * where they ended the tick. The domain holds NPCs too, which are processed here as well.
+     */
+    process(mobile) {
+      const { session } = this;
+      if (session?.fight && mobile.isPlayer?.() && mobile.getAsPlayer() === session.player) require("./Judge.Yama").cast(session.fight);
+    }
+
     /** The throne, Yama and anything else spawned for the fight go with it. */
     destroy() {
       if (this.isDestroyed()) return;
@@ -79,6 +88,14 @@ class Session {
     this.fight = null;
     this.died = false;
     this.ended = false;
+    this.previousViewDistance = null;
+  }
+
+  /** The domain is seen across, as live (the large NPC update): the throne from the arrival tile, the Judge from afar. */
+  widenView() {
+    const { player } = this;
+    this.previousViewDistance = player.getNpcViewDistance?.() ?? null;
+    player.setNpcViewDistance?.(Math.max(this.previousViewDistance ?? 0, Common.data.domain.npcViewDistance));
   }
 
   /** The captured chunks: all of plane 0, and plane 1 where its rows mark one. */
@@ -134,6 +151,7 @@ class Session {
     this.ended = true;
     sessions.delete(this.player);
     this.fight?.stop();
+    if (this.previousViewDistance != null) this.player.setNpcViewDistance?.(this.previousViewDistance);
     const sender = this.player.getPacketSender();
     sender.sendVarbit(Common.data.varbits.throneState, 0);
     sender.sendVarbit(Common.data.varbits.multiway, 0);
@@ -165,6 +183,7 @@ function enter(player) {
   Common.travel(player, domain.enterMessage, () => {
     if (session.ended) return;
     session.area.enter(player);
+    session.widenView();
     player.moveTo(session.tile(domain.arrival));
     player.setPositionToFace(session.tile([...domain.arrivalFace, 0]));
     player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
@@ -236,4 +255,4 @@ function attachDomain(api) {
   api.onPlayerDeath(respawnByVoice);
 }
 
-module.exports = { attachDomain, enter, leave, sessionOf, canEnter };
+module.exports = { attachDomain, enter, leave, sessionOf, canEnter, Session };

@@ -1,5 +1,6 @@
 "use strict";
 
+const SkillingTimer = require("../SkillingTimer");
 const C = require("./Context.Hunter");
 const { H, ANIM, level, requireLevel, hasTool, distance, nearby, active, available, roll, rewardItems,
   exchange, catchExchange, catchRefusal, drop, xp, chance, begin, hide, removeObject, questComplete } = C;
@@ -14,6 +15,8 @@ const TIMER_COLOURS = { idle: 16765184, caught: 2031427, failed: 16711696 };
 const CLOSING_TICKS = 2;
 // Reset lays the trap again three ticks after the dismantle (captures 1108, 1871, 4002).
 const RESET_LAY_TICKS = 3;
+// The skilling timer a laid trap sets (Wiki Tick_manipulation).
+const TRAP_TIMER_TICKS = 4;
 const DISMANTLE_SOUND = 2632;
 // A full net trap's Check and Reset play the dismantle sound with the animation, 25 client cycles late;
 // dismantling a set net trap plays it at once.
@@ -58,7 +61,7 @@ function limit(player, kind) {
 function materials(def, player) {
   const I = H.core.ItemIdentifiers;
   if (def.inputs) return def.inputs;
-  if (def.tree) return [[I.ROPE, 1], [I.SMALL_FISHING_NET, 1]];
+  if (def.tree) return [[I.NET_TRAP, 1]];
   if (def.logs) return [[player ? [I.LOGS, I.OAK_LOGS, I.WILLOW_LOGS, I.TEAK_LOGS, I.MAPLE_LOGS, I.MAHOGANY_LOGS, I.YEW_LOGS, I.MAGIC_LOGS]
     .find(id => player.getInventory().contains(id)) ?? I.LOGS : I.LOGS, 1]];
   return [[def.item, 1]];
@@ -231,7 +234,10 @@ function lay(player, kind, location, base = null, ground = null, layTicks = null
     if (message) player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, message);
   };
   const step = lead ? { ticks: lead, run: () => { player.performAnimation(new H.core.Animation(def.animation)); announce(); } } : null;
-  if (!begin(player, (layTicks ?? def.layTicks ?? 3) + lead, lead ? null : def.animation, () => {
+  // Wiki (Tick manipulation): laying a trap runs on the skilling timer, 4 ticks by default: it waits out a timer a
+  // delay (herb tar) left, and sets it for the next action. Ours: the captured lay time is the floor.
+  const timerLeft = Math.max(0, (SkillingTimer.readyAt(player, H.tick) ?? 0) - H.tick);
+  if (!begin(player, Math.max((layTicks ?? def.layTicks ?? 3) + lead, timerLeft), lead ? null : def.animation, () => {
     restore();
     if (!canLay(player, kind, location, base, placed)) return;
     if (placed) {
@@ -254,6 +260,7 @@ function lay(player, kind, location, base = null, ground = null, layTicks = null
       }
     }
   }, restore, { reset: !def.keepsAnimation, step })) return;
+  SkillingTimer.roll(player, Math.max(H.tick + TRAP_TIMER_TICKS, timerLeft + H.tick), H.tick);
   if (!placed && def.item && exchange(player, [[def.item, 1]], [])) {
     placed = H.core.ItemOnGroundManager.registerLocation(player, new H.core.Item(def.item, 1), location.clone());
   }
@@ -346,10 +353,33 @@ function check(event) { return collect(event, false, true); }
 function dismantle(event) { return collect(event, false, false); }
 function reset(event) { return collect(event, true, false); }
 
+/**
+ * Investigate: one line for the bait, then one for the scent (rsprox captures: box trap rev 227/237
+ * on Leagues V/VI worlds, local 1000275/1000405; net trap rev 227 Leagues V, local 1000412 ticks
+ * 3114/3702; deadfall rev 242 normal world, local 1002597 tick 602, local 1002600 tick 26). Only
+ * unbaited, unsmoked traps were investigated in them, and the unsmoked line differs: a deadfall says
+ * its scent lingers, box and net traps say they haven't been smoked. Read here as a per-trap split;
+ * it could instead be a Leagues or revision difference.
+ */
+const INVESTIGATE_LINES = {
+  unbaited: "This trap has been set without any bait.",
+  // Ours: no recording or Wiki page has the line for a baited or a smoked trap.
+  baited: "This trap has been baited.",
+  smoked: "This trap has been smoked.",
+  unsmoked: "This trap hasn't been smoked.",
+  lingers: "Your scent lingers around this trap.",
+};
+
+function investigateLines(trap) {
+  const L = INVESTIGATE_LINES;
+  const scent = trap.smoked ? L.smoked : trap.kind === "deadfall" ? L.lingers : L.unsmoked;
+  return [trap.bait ? L.baited : L.unbaited, scent];
+}
+
 function investigate({ player, object }) {
   if (!find(object)) return false;
   const trap = owned(player, object);
-  if (trap) player.sendMessage(`Your trap is ${trap.state}. ${trap.bait ? "It has been baited." : "It has no bait."} ${trap.smoked ? "Its scent is masked." : "Your scent lingers around it."}`);
+  if (trap) for (const line of investigateLines(trap)) player.sendMessage(line);
   return true;
 }
 
@@ -374,6 +404,30 @@ function build({ player, object, objectId }) {
   if (!kind) return false;
   lay(player, kind, object.getLocation(), object);
   return true;
+}
+
+function useNet(event) {
+  if (event.itemId !== H.core.ItemIdentifiers.NET_TRAP
+    || !Object.values(H.data.traps).some(def => def.tree === event.objectId)) return;
+  event.handled = true;
+  build(event);
+}
+
+function combineNet(event) {
+  const I = H.core.ItemIdentifiers;
+  const pair = [event.usedItemId, event.usedWithItemId];
+  if (!pair.includes(I.ROPE) || !pair.includes(I.SMALL_FISHING_NET)) return;
+  event.handled = true;
+  const { player } = event;
+  if (H.core.WorldDefinition.isMembersWorld() === false) {
+    // FreeToPlay's existing members-item refusal (chat type4); the two inputs themselves are F2P.
+    player.getPacketSender().sendTypedMessage(4, "To use this item please login to a members' server.");
+    return;
+  }
+  if (!active(player) || player.busy() || H.actions.has(player) || !requireLevel(player, 29)) return;
+  if (!exchange(player, [[I.ROPE, 1], [I.SMALL_FISHING_NET, 1]], [[I.NET_TRAP, 1]])) {
+    player.sendMessage("You need a rope and a small fishing net, and room for the net trap.");
+  }
 }
 
 function bait(event) {
@@ -567,5 +621,5 @@ function cleanup({ player }) {
   }
 }
 
-module.exports = { activate, groundActivate, build, check, dismantle, reset, investigate, bait, process, cleanup,
+module.exports = { activate, groundActivate, build, useNet, combineNet, check, dismantle, reset, investigate, bait, process, cleanup,
   find, owned, limit, materials, remove, lay, setState, setPitState, returnedItems, catchRewards };

@@ -21,6 +21,7 @@ const EquipmentEffects = require("../dist/game/content/combat/EquipmentEffects")
 let core;
 let Common;
 let Ranged;
+let bowAmmo;
 const hooks = {};
 const custom = {};
 const providers = [];
@@ -57,6 +58,7 @@ before(async () => {
     getPluginConfig: (key, fallback) => (key === "league:type" ? 6 : fallback), // a Demonic Pacts world
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
     registerCommand() {},
+    registerRangedAmmoHandler: handler => { bowAmmo = handler; },
     onInterfaceActionButton() {},
     onCustomEvent: (name, handler) => (custom[name] = (custom[name] ?? []).concat(handler)),
     emitCustomEvent: (name, payload) => { for (const handler of custom[name] ?? []) handler(payload); },
@@ -80,6 +82,7 @@ before(async () => {
   require("../plugins/modes/Pacts.LeagueMode").register(api);
   Common = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
   Ranged = require("../plugins/modes/leaguepacts/Ranged.LeaguePacts");
+  require("../plugins/items/BowOfFaerdhinen.plugin").register(api);
   // The core's own hooks and events reach the handlers attached above.
   const realCustom = PluginManager.emitCustomEvent;
   PluginManager.emitCustomEvent = (name, payload) => {
@@ -513,4 +516,87 @@ test("a thrown attack throws again at the nearest other NPC nearby, once an atta
   assert.equal(nearby.queued.length, 1, "not for a main character, a special or a bow");
   assert.equal(target.queued.length, 0);
   core.World.processCycle = 0;
+});
+
+
+test("a real Bowfa charge Regenerate proc fires one Ranged echo, including extra copies", () => {
+  const [pacts] = pair("charged-bow-regenerate", [...nodesOf("talent_regen_ammo_chance"), ...nodesOf("talent_ranged_regen_echo_chance")]);
+  const id = core.ItemIdentifiers.BOW_OF_FAERDHINEN;
+  wield(pacts, id, "SHORTBOW");
+  const bow = pacts.getEquipment().get(core.Equipment.WEAPON_SLOT);
+  bow.setMetaValue("bow-of-faerdhinen:charges", { charges: 10, used: 0 });
+  pacts.getCombat().setRangedWeapon(core.RangedWeapon.getFor(pacts));
+  const target = npc();
+  stub(pacts.getCombat(), "getTarget", () => target);
+  assert.equal(Common.effect(pacts, "talent_regen_ammo_chance"), 155);
+  randoms([0.99, 0]); // one regenerated charge, then the echo succeeds
+  assert.equal(bowAmmo.decrementAmmo(pacts, null, 1), true);
+  assert.equal(bow.getMetaValue("bow-of-faerdhinen:charges").charges, 10, "real charge producer receives the saved charge");
+  assert.equal(target.queued.length, 1, "the actual charge event reaches the ranged echo consumer");
+  assert.ok(Ranged.isEcho(target.queued[0]));
+  randoms([0, 0]); // two copies of a regenerated charge still mean one echo chance
+  bowAmmo.decrementAmmo(pacts, null, 1);
+  assert.equal(bow.getMetaValue("bow-of-faerdhinen:charges").charges, 11);
+  assert.equal(target.queued.length, 2, "one extra echo, not one per returned copy");
+});
+
+test("charged Ranged echoes keep the chance, special, PvP and profile limits", () => {
+  const [pacts, main] = pair("charged-echo-guards", [...nodesOf("talent_regen_ammo_chance"), ...nodesOf("talent_ranged_regen_echo_chance")]);
+  const target = npc();
+  const pvpQueued = [];
+  stub(main.getCombat().getHitQueue(), "addPendingHit", hit => pvpQueued.push(hit));
+  for (const player of [pacts, main]) {
+    wield(player, core.ItemIdentifiers.BOW_OF_FAERDHINEN, "SHORTBOW");
+    player.getCombat().setRangedWeapon(core.RangedWeapon.getFor(player));
+    stub(player.getCombat(), "getTarget", () => target);
+  }
+  randoms([0.99, 0.99]);
+  bowAmmo.decrementAmmo(pacts, null, 1);
+  assert.equal(target.queued.length, 0, "the echo chance can miss");
+  pacts.setSpecialActivated(true);
+  randoms([0.99, 0]);
+  bowAmmo.decrementAmmo(pacts, null, 1);
+  assert.equal(target.queued.length, 0, "a real charge event from a special cannot echo");
+  pacts.setSpecialActivated(false);
+  stub(pacts.getCombat(), "getTarget", () => main);
+  randoms([0.99, 0]);
+  bowAmmo.decrementAmmo(pacts, null, 1);
+  assert.equal(pvpQueued.length, 0, "no echo can be queued against the player target");
+  randoms([0, 0]);
+  bowAmmo.decrementAmmo(main, null, 1);
+  assert.equal(target.queued.length, 0, "the same saved nodes on a main profile do nothing");
+});
+
+test("charge echo classification excludes melee, magic and a different consumed item", () => {
+  const [pacts] = pair("charged-echo-classification", nodesOf("talent_ranged_regen_echo_chance"));
+  const target = npc();
+  const regenerate = weaponId => custom["league:pact-regenerated"].forEach(handler => handler({ player: pacts, kind: "charge", weaponId, target }));
+  randoms([], 0);
+  for (const [id, type] of [[core.ItemIdentifiers.BLADE_OF_SAELDOR, "SWORD"], [core.ItemIdentifiers.TRIDENT_OF_THE_SEAS, "POWERED_STAFF"]]) {
+    wield(pacts, id, type);
+    regenerate(id);
+  }
+  wield(pacts, MAGIC_SHORTBOW, "SHORTBOW");
+  regenerate(core.ItemIdentifiers.TRIDENT_OF_THE_SEAS);
+  assert.equal(target.queued.length, 0);
+});
+
+
+test("all registered charged ranged weapon kinds use the charge Regenerate contract", () => {
+  const [pacts] = pair("registered-charge-echoes", [...nodesOf("talent_regen_ammo_chance"), ...nodesOf("talent_ranged_regen_echo_chance")]);
+  const target = npc();
+  stub(pacts.getCombat(), "getTarget", () => target);
+  const ids = core.ItemIdentifiers;
+  const weapons = [ids.BOW_OF_FAERDHINEN, ids.CRYSTAL_BOW, ids.VENATOR_BOW, ids.CRAWS_BOW, ids.WEBWEAVER_BOW, ids.TONALZTICS_OF_RALOS];
+  randoms([], 0);
+  for (const id of weapons) {
+    wield(pacts, id, id === ids.TONALZTICS_OF_RALOS ? "THROWN" : "SHORTBOW");
+    pacts.getCombat().setRangedWeapon(core.RangedWeapon.getFor(pacts));
+    const request = { player: pacts, itemId: id, skip: false, extra: 0 };
+    const before = target.queued.length;
+    custom["combat:consume-charge"].forEach(handler => handler(request));
+    assert.equal(request.skip, true, "General actually regenerated the requested charge");
+    assert.equal(target.queued.length, before + 1, `one echo from charged weapon ${id}`);
+    assert.ok(Ranged.isEcho(target.queued.at(-1)));
+  }
 });

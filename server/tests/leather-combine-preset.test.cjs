@@ -44,3 +44,45 @@ test("preset green d'hide vambraces are refused for spiky vambraces; plain ones 
   use();
   assert.ok(p.getCreationMenu(), "plain vambraces open the make menu as before");
 });
+
+test("kebbit claws on plain vambraces delay the skilling timer 3 ticks once chosen (Wiki: Tick manipulation)", (t) => {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(8931); p.setUsername("crafter8931"); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
+  t.after(() => { core.TaskManager.cancelTasks(p.getIndex()); p.setRegistered(false); });
+  p.getSkillManager().setCurrentLevel(core.Skill.CRAFTING, 99, false).setMaxLevels(core.Skill.CRAFTING, 99, false);
+  const delays = [];
+  PM.createApi("ClawsDelayTest").onCustomEvent("skills:delay", (event) => { if (event.player === p) delays.push(event.ticks); });
+  const inv = p.getInventory();
+  inv.setItem(0, new core.Item(I.GREEN_D_HIDE_VAMBRACES ?? I.GREEN_DHIDE_VAMBRACES, 1));
+  inv.setItem(1, new core.Item(I.KEBBIT_CLAWS, 1));
+  PM.emitItemOnItem({ player: p, usedItem: inv.getItems()[1], usedItemId: I.KEBBIT_CLAWS, usedItemSlot: 1,
+    usedWithItem: inv.getItems()[0], usedWithItemId: inv.getItems()[0].getId(), usedWithItemSlot: 0, handled: false });
+  const menu = p.getCreationMenu();
+  assert.ok(menu, "the make menu opens");
+  assert.deepEqual(delays, [], "nothing before the choice");
+  const entry = (menu.items ?? menu.options ?? menu.recipes ?? [])[0];
+  menu.execute(entry, 1);
+  assert.deepEqual(delays, [3]);
+});
+
+test("a needle on leather delays the skilling timer 4 ticks once chosen (Wiki: Tick manipulation)", (t) => {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(8932); p.setUsername("crafter8932"); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
+  t.after(() => { core.TaskManager.cancelTasks(p.getIndex()); p.setRegistered(false); });
+  p.getSkillManager().setCurrentLevel(core.Skill.CRAFTING, 99, false).setMaxLevels(core.Skill.CRAFTING, 99, false);
+  const delays = [];
+  PM.createApi("NeedleDelayTest").onCustomEvent("skills:delay", (event) => { if (event.player === p) delays.push(event.ticks); });
+  const inv = p.getInventory();
+  inv.setItem(0, new core.Item(I.NEEDLE, 1));
+  inv.setItem(1, new core.Item(I.THREAD, 5));
+  inv.setItem(2, new core.Item(I.LEATHER, 5));
+  PM.emitItemOnItem({ player: p, usedItem: inv.getItems()[0], usedItemId: I.NEEDLE, usedItemSlot: 0,
+    usedWithItem: inv.getItems()[2], usedWithItemId: I.LEATHER, usedWithItemSlot: 2, handled: false });
+  const menu = p.getCreationMenu();
+  assert.ok(menu, "the make menu opens");
+  assert.deepEqual(delays, [], "nothing before the choice");
+  menu.execute((menu.items ?? menu.options ?? menu.recipes ?? [])[0], 1);
+  assert.deepEqual(delays, [4]);
+});

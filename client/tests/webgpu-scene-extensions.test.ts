@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { WebGPUSceneExtension, WgslSceneSlots } from "../render/webgpu/sceneExtension";
 import { ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE, actorMaterialOffset, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET } from "../render/buffer/ActorNormals";
 import { VertexBuffer } from "../render/buffer/VertexBuffer";
+import { scenePipelinesCompiled, withSampleCount } from "../render/webgpu/multisample";
 
 require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
 for (const ext of [".png", ".jpg", ".webp"]) require.extensions[ext] = (module, file) => { module.exports = file; };
@@ -28,7 +29,10 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
         createShaderModule: (descriptor: unknown) => ({ descriptor }),
         createRenderPipeline(descriptor: GPURenderPipelineDescriptor) {
             descriptors.push(descriptor);
-            return { descriptor };
+            return { label: descriptor.label, descriptor };
+        },
+        async createRenderPipelineAsync(descriptor: GPURenderPipelineDescriptor) {
+            return this.createRenderPipeline(descriptor);
         },
         queue: { writeTexture() {}, writeBuffer() {} },
     };
@@ -67,6 +71,7 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
     const actors = new WebGPUActors({ world, device, osrsClient: client, format: "rgba8unorm" });
     try {
         await actors.init();
+        await scenePipelinesCompiled();
         const actorPipelines = descriptors.filter(descriptor => descriptor.label?.startsWith("webgpu actor "));
         assert.ok(actorPipelines.length > 0);
         for (const descriptor of actorPipelines) {
@@ -79,11 +84,13 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
             }
         }
         assert.deepEqual(factories, [1, 1], "disabled providers must both be retained for later enablement");
-        const baseWorld = world.opaquePipeline;
+        const worldColor = (alpha = false) => world.mapPipeline(VertexBuffer.STRIDE, alpha);
+        const worldDepth = () => world.mapPipeline(VertexBuffer.STRIDE, false, true);
+        const baseWorld = worldColor();
         const mapPipelines = descriptors.filter(descriptor => descriptor.label?.startsWith("webgpu main"));
         assert.ok(mapPipelines.length > 0);
-        assert.ok(mapPipelines.every(pipeline => Array.from(pipeline.vertex.buffers!)[0]!.arrayStride === VertexBuffer.STRIDE),
-            "default initialization only builds compact world pipelines");
+        assert.deepEqual(new Set(mapPipelines.map(pipeline => Array.from(pipeline.vertex.buffers!)[0]!.arrayStride)),
+            new Set([VertexBuffer.STRIDE, VertexBuffer.HD_STRIDE]), "native layouts are deferred until a native cache is mounted");
         const baseActor = actors.pipelines.get("player")[0];
         actors.frameMaps.push({
             opaque: [{ pipeline: baseActor, geometry: { vertices: {}, indices: {}, labels: {}, indexCount: 3 }, entry: 0 }],
@@ -104,7 +111,7 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
         world.selectExtension();
         assert.equal(world.extensionActive, false);
         actors.drawOpaque(pass);
-        assert.equal(draws.pop(), baseActor);
+        assert.equal(draws.pop(), withSampleCount(baseActor, 1));
 
         const checkProvider = (index: number, samples = 1) => {
             enabled[0] = index === 0;
@@ -114,19 +121,20 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
             assert.equal(world.extension, extensions[index]);
             assert.equal(world.extensionTextureBindGroup, resource.textureBindGroup);
             assert.equal(world.mapWorldTextureBindGroup, resource.textureBindGroup);
-            assert.equal(world.depthPipelines, resource.depthPipelines);
-            assert.equal(world.opaquePipeline.descriptor.layout.descriptor.bindGroupLayouts[1], resource.texturesLayout);
-            assert.equal(world.opaquePipeline.descriptor.depthStencil.depthWriteEnabled, true);
-            assert.equal(world.alphaPipeline.descriptor.depthStencil.depthWriteEnabled, index !== 0,
+            assert.equal(worldDepth(), resource.depthPipelines ? withSampleCount(resource.depthPipelines[0], 1) : undefined);
+            assert.equal(worldColor().descriptor.layout.descriptor.bindGroupLayouts[1], resource.texturesLayout);
+            assert.equal(worldColor().descriptor.depthStencil.depthWriteEnabled, true);
+            assert.equal(worldColor(true).descriptor.depthStencil.depthWriteEnabled, index !== 0,
                 "only the provider opting out may disable translucent world depth writes");
-            assert.equal(world.alphaPipeline.descriptor.depthStencil.depthCompare, "less-equal");
-            for (const pipeline of [...resource.punchPipelines, ...resource.depthPipelines ?? []]) {
+            assert.equal(worldColor(true).descriptor.depthStencil.depthCompare, "less-equal");
+            for (const handle of [...resource.punchPipelines, ...resource.depthPipelines ?? []]) {
+                const pipeline = withSampleCount(handle, 1) as unknown as { descriptor: GPURenderPipelineDescriptor };
                 assert.equal(pipeline.descriptor.depthStencil.depthWriteEnabled, true, "depth-only and floor-punch passes still update depth");
             }
             actors.drawOpaque(pass);
             assert.equal(draws.length, 1, "one provider draws each actor exactly once");
             const selected = draws.pop();
-            assert.notEqual(selected, baseActor);
+            assert.notEqual(selected, withSampleCount(baseActor, 1));
             assert.equal(selected.descriptor.multisample?.count ?? 1, samples);
             return selected;
         };
@@ -145,7 +153,7 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
         bindingsChanged[0] = false;
         world.selectExtension();
         assert.equal(world.mapWorldTextureBindGroup, refreshedGroup);
-        assert.equal(world.mapPipeline(VertexBuffer.STRIDE, false), world.opaquePipeline);
+        assert.equal(worldColor(), worldColor(), "repeated world draws reuse the selected pipeline");
         assert.equal(world.mapPipeline(VertexBuffer.HD_STRIDE, false).descriptor.vertex.buffers[0].arrayStride, VertexBuffer.HD_STRIDE);
         const nativeColor = world.mapPipeline(VertexBuffer.NATIVE_STRIDE, false);
         const nativeDepth = world.mapPipeline(VertexBuffer.NATIVE_STRIDE, false, true);
@@ -159,7 +167,7 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
         assert.equal(descriptors.length, nativeBuilds, "native pipelines are compiled once per provider when needed");
         const second = checkProvider(1);
         assert.notEqual(first, second, "the second provider must not reuse the first provider's shader");
-        assert.equal(world.depthPipelines, undefined, "a provider without shadows cannot inherit another's depth passes");
+        assert.equal(worldDepth(), undefined, "a provider without shadows cannot inherit another's depth passes");
         const player = actors.frameMaps[0].opaque[0];
         const { usesNpcPriorityPass } = require("../render/npc/NpcPriorityPass");
         for (const provider of [0, 1]) for (const samples of [1, 4]) {
@@ -188,17 +196,18 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
 
         enabled.fill(false);
         world.selectExtension();
-        assert.equal(world.opaquePipeline, baseWorld);
-        assert.equal(world.alphaPipeline.descriptor.depthStencil.depthWriteEnabled, true);
+        assert.equal(worldColor(), baseWorld);
+        assert.equal(worldColor(true).descriptor.depthStencil.depthWriteEnabled, true);
         assert.equal(world.mapWorldTextureBindGroup, world.worldTextureBindGroup);
         actors.drawOpaque(pass);
-        assert.equal(draws.pop(), baseActor, "disabling the renderer returns actors to their base pipeline");
+        assert.equal(draws.pop(), withSampleCount(baseActor, 1), "disabling the renderer returns actors to their base pipeline");
 
         client.loadedCache.pluginCaches.set("hdps", { identity: "test-pack" });
         const mounted = new WebGPUActors({ world, device, osrsClient: client, format: "rgba8unorm" });
         try {
             const previousBuilds = descriptors.length;
             await mounted.init();
+            await scenePipelinesCompiled();
             const native = descriptors.slice(previousBuilds).filter(descriptor => descriptor.label?.endsWith(" native"));
             assert.ok(native.some(descriptor => descriptor.label?.includes("npc depth")));
             for (const descriptor of native) {

@@ -56,6 +56,33 @@ test('effective source rows retain quantities, guaranteed drops, shared chains, 
   assert.match(result.note, /2 main rolls/);
 });
 
+test('a reward chain that keeps no state shows per-kill rates; the standard rows get what its stages leave', () => {
+  const stage = (weight, outOf, entries) => ({ weight, out_of: outOf, main_max_roll: entries.length, entries });
+  const source = { table: { main_max_roll: 4, entries: [
+    { item_id: 10, weight: 3, quantity: [1, 1] },
+    { item_id: 11, weight: 1, quantity: [1, 1] },
+  ], reward_chain: { type: 'ordered_exclusive', state_domain: 'test', stages: [
+    stage(1, 4, [{ item_id: 20, weight: 1, quantity: [1, 1] }, { item_id: 21, weight: 1, quantity: [1, 1] }]),
+    stage(1, 3, [{ item_id: 22, weight: 1, quantity: [1, 1] }]),
+  ] } } };
+  const { rows, note } = buildDrops(source, names);
+  const row = id => rows.find(candidate => candidate.icon === id);
+  // Stage 1 hits 1/4 of kills, stage 2 (3/4)(1/3) = 1/4, and the standard table is rolled on the other 1/2.
+  assert.match(row(20).detail, /base 1\/8$/);
+  assert.match(row(22).detail, /base 1\/4$/);
+  assert.match(row(10).detail, /base 3\/8$/);
+  assert.match(row(11).detail, /base 1\/8$/);
+  assert.match(row(20).panel.source, /^Rolled first/);
+  assert.match(row(22).panel.source, /earlier ordered rewards are missed/);
+  for (const id of [10, 11, 20, 21, 22]) assert.doesNotMatch(`${row(id).panel.rate} ${row(id).panel.source}`, /Progress-based|stored progress/);
+  assert.deepEqual(groupRows(rows).filter(entry => entry.header).map(entry => entry.name), ['Main table (5)']);
+  assert.match(note, /per kill/);
+  // The same stages with progression keep the stateful display (the Forgotten Four's).
+  const stateful = structuredClone(source);
+  stateful.table.reward_chain.stages[1].entries[0].progression = { state_key: 'k', hits: 2, intermediate_item_id: 23, intermediate_quantities: [1, 1] };
+  assert.match(buildDrops(stateful, names).rows.find(candidate => candidate.icon === 22).panel.rate, /Progress-based/);
+});
+
 test('missing tables, shared sources and cycles stay honest and bounded', () => {
   assert.match(buildDrops(null, names).note, /unavailable/);
   const cyclic = buildDrops({ table: { entries: [{ shared_table: 'loop' }] }, shared: { loop: [{ ref: 'loop' }] } }, names);

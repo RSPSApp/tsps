@@ -5,6 +5,7 @@ import type { SdMapLoaderInput } from "../../render/loader/SdMapLoaderInput";
 import type { VarManager } from "../../rs/config/vartype/VarManager";
 import { Scene } from "../../rs/scene/Scene";
 import { BaseTypeLoader } from "../../rs/config/TypeLoader";
+import type { SceneChunkCache } from "../../render/loader/SceneChunkCache";
 
 /**
  * Bump when SdMapData or the geometry the loader emits changes, so old entries stop matching.
@@ -32,8 +33,9 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  * 36: store each NPC buffer stride and key native squares by the cache mount identity.
  * 37: integrate shared 117 HD ground blending and shoreline repair with native layouts.
  * 38: the height map carries each tile's surface kind, which actors are grounded by.
+ * 39: combine foreground loc chunk seeding and animation offsets with native layouts.
  */
-export const CACHE_FORMAT = 38;
+export const CACHE_FORMAT = 39;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -185,7 +187,7 @@ export function varReadsMatch(vm: VarManager, reads: VarRead[]): boolean {
     return reads.every(([kind, id, value]) => (kind === 0 ? vm.getVarbit(id) : vm.getVarp(id)) === value);
 }
 
-type Entry = { data: SdMapData; reads: VarRead[] };
+type Entry = { data: SdMapData; reads: VarRead[]; chunks?: ReturnType<SceneChunkCache["geometryView"]> };
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
     return new Promise((resolve, reject) => {

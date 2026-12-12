@@ -3,7 +3,7 @@ import { Server } from "../../../../Server";
 import { RegionManager } from "../../../collision/RegionManager";
 import { Location } from "../../Location";
 import { PluginManager } from "../../../../plugins/PluginManager";
-import { RsmodRouteFinding } from "./RsmodRouteFinding";
+import { RsmodRouteFinding, type RsmodRouteResult } from "./RsmodRouteFinding";
 import { isNoclip } from "../Noclip";
 import * as fs from "fs";
 import * as path from "path";
@@ -186,7 +186,8 @@ export class PathFinder {
             yLength?: number;
             direction?: number;
             blockingMask?: number;
-        } = {}
+        } = {},
+        preparedRoute?: RsmodRouteResult
     ): number {
         // A recalculation replaces the final stretch from the actor's live tile.
         entity.getMovementQueue().reset(false);
@@ -198,7 +199,7 @@ export class PathFinder {
         const srcY = entity.getLocation().getY();
         const regionBaseX = entity.getLocation().getRegionX() << 3;
         const regionBaseY = entity.getLocation().getRegionY() << 3;
-        const route = PathFinder.routeFinder(entity).findRoute({
+        const route = preparedRoute ?? PathFinder.routeFinder(entity).findRoute({
             level: height,
             srcX,
             srcY,
@@ -368,7 +369,8 @@ export class PathFinder {
         const srcX = location.getX();
         const srcY = location.getY();
         const level = location.getZ();
-        let best: { destination: Location; cost: number } | null = null;
+        const mapLoadRevision = RegionManager.getMapLoadRevision();
+        let best: { destination: Location; cost: number; route: RsmodRouteResult } | null = null;
 
         for (const destination of destinations) {
             if (destination.getZ() !== level) continue;
@@ -395,17 +397,18 @@ export class PathFinder {
                 fromX = waypoint.x;
                 fromY = waypoint.y;
             }
-            if (!best || cost < best.cost) best = { destination, cost };
+            if (!best || cost < best.cost) best = { destination, cost, route };
         }
 
         if (!best) {
             player.getMovementQueue().reset();
             return 0;
         }
-        // Re-run once to install the selected route in the movement queue.
+        // A search can load a cold region whose objects add clipping across the map boundary.
+        const route = mapLoadRevision === RegionManager.getMapLoadRevision() ? best.route : undefined;
         return PathFinder.applyRsmodRoute(player, best.destination.getX(), best.destination.getY(), {
             moveNear: false,
-        });
+        }, route);
     }
 
     /** OpenRune's footprint-aware destination for one-step NPC pursuit. */

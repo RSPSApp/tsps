@@ -130,6 +130,7 @@ function canTargetInventory(player: Player): boolean {
   return !player.isDyingReturn() && player.getHitpoints() > 0 && !player.isTeleportingReturn();
 }
 const CONNECTIONS = new WeakMap<Player, ClientConnection>();
+const WELCOME_SCREEN_GROUP_ID = 378;
 
 /** Runs already-decoded messages through a logged-in player's own dispatch, as if their client sent them. */
 export function dispatchClientMessages(player: Player, messages: ClientMessages): boolean {
@@ -437,7 +438,7 @@ export class NetworkBuilder {
     });
     server?.on("listening", () => console.info(`[network] client websocket listening on ${port}`));
     server?.on("error", (error) => console.error("[network] websocket error", error));
-    http.listen(port);
+    http.listen(port, process.env.WEBSOCKET_BIND_HOST || undefined);
     if (!browserHost) {
       // node-datachannel is a native addon; only require it outside the
       // WebContainer sandbox, which cannot load native modules.
@@ -1104,6 +1105,9 @@ export class ClientConnection {
                 // (rsprox_transcripts/227/00548.txt), and gear taken off could fill the slots an offer freed,
                 // so a decline then dropped the offered items.
                 if (!this.player.isTeleportingReturn() && this.player.getStatus() !== PlayerStatus.TRADING) {
+                  // Taking gear off never ends the attack, unlike a Wield from the inventory: live keeps
+                  // punching through a Remove, and through one refused for lack of space
+                  // (docs/weapon-switching.md), so unequip stays out of combat entirely.
                   EquipPacketListener.unequip(this.player, equipmentSlot);
                 }
               } else if (!itemActionHandled && item?.getId?.() > 0 && actionPacket.buttonNum === 10) {
@@ -1232,6 +1236,8 @@ export class ClientConnection {
               }
             }
             if (this.player.getDialogueManager().isActive() && openDialogue != null &&
+                // Welcome Play (including its Esc alias) enters the world; it answers no dialogue.
+                (actionPacket.widgetId >>> 16) !== WELCOME_SCREEN_GROUP_ID &&
                 this.player.getDialogueManager().getCurrent() === openDialogue &&
                 actionPacket.buttonNum > 0 && actionPacket.buttonNum <= 5) {
               this.player.getDialogueManager().handleOption(actionPacket.buttonNum - 1 as DialogueOption);
@@ -1821,7 +1827,7 @@ export class ClientConnection {
     const layoutRoot = resolveGameframeRoot(player);
     for (const packet of encodeGameframeBootstrap(player.getUsername(), layoutRoot, player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true, GameConstants.WORLD_TYPE.label, !dataOrbsHidden(player), World.getProcessCycle())) this.send(packet);
     player.getPacketSender()
-      // Publish the saved spellbook before the remaining login state and quest recovery.
+      // Publish the saved spellbook before the remaining login state.
       .sendTabInterface(6, player.getSpellbook().getInterfaceId())
       // Cache script 828 sets varc 103 (account is a member), which the GE, collection box
       // and membership panels read; everyone on a members world is a member.
@@ -1833,8 +1839,7 @@ export class ClientConnection {
       .sendSkillsSnapshot()
       .sendRunEnergy();
     player.getQuickPrayers().sync();
-    // Spell-unlock varps can share storage with quest transforms. Recover them at login,
-    // even while a plugin's welcome screen is visible.
+    // Finalize plugin state after the gameframe mounts, even with the welcome screen open.
     PluginManager.emitCustomEvent("player:bootstrap-complete", { player, username: player.getUsername() });
   }
 
@@ -1867,9 +1872,10 @@ export class ClientConnection {
       && ItemDefinition.forId(packet.itemId).getEquipmentType().getSlot() >= 0) {
       // As the left-click route refuses (ItemActionPacketListener): no gear swap mid-teleport or while dead.
       if (player.isTeleportingReturn() || player.getHitpoints() <= 0) return;
-      // Inventory item actions clear the current interaction before equip checks, except an
-      // attack: a weapon switch keeps the fight going (docs/weapon-switching.md, #4112).
-      player.clearPendingAction(true);
+      // Inventory item actions clear the current interaction before equip checks, the
+      // attack included: a gear change mid-fight drops the target, and only the arrow a
+      // ranged weapon already fired still lands (docs/weapon-switching.md).
+      player.clearPendingAction();
       EquipPacketListener.equip(player, packet.itemId, packet.slot, 3214);
       return;
     }

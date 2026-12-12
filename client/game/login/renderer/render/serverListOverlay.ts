@@ -2,9 +2,9 @@ import type { LoginState } from "../../LoginState";
 import type { LoginRendererHost, RenderContext } from "../host";
 import {
     SERVER_LIST_OWNER_COLUMN_START,
-    SERVER_LIST_PANEL_WIDTH,
     SERVER_LIST_PLAYERS_COLUMN_START,
 } from "../constants";
+import { SERVER_LIST_HEADER_HEIGHT, getServerListLayout } from "../serverListLayout";
 import { drawGradientRect, drawButton, drawCenteredText, drawText, ellipsis } from "./drawUtils";
 
 export function drawServerListOverlay(host: LoginRendererHost, ctx: RenderContext, state: LoginState) {
@@ -12,14 +12,11 @@ export function drawServerListOverlay(host: LoginRendererHost, ctx: RenderContex
         if (!host.fontBold12 || !host.fontPlain12) return;
 
         const servers = host.serverList;
-        const rowH = 24;
-        const headerH = 30;
-        const panelW = SERVER_LIST_PANEL_WIDTH;
+        const layout = getServerListLayout(host, state);
+        const { rowH, panelX, panelY, panelW, panelH } = layout;
+        const headerH = SERVER_LIST_HEADER_HEIGHT;
         const showRows = host.probed;
-        const contentH = showRows ? servers.length * rowH : 30;
-        const panelH = headerH + contentH;
-        const panelX = Math.floor((host.canvasWidth - panelW) / 2);
-        const panelY = Math.floor((host.canvasHeight - panelH) / 2);
+        const contentH = panelH - headerH;
 
         // Dim background - cover full canvas by inverting the render transform
         const dimScale = host.renderScale || 1;
@@ -102,10 +99,10 @@ export function drawServerListOverlay(host: LoginRendererHost, ctx: RenderContex
             }
 
             // Server rows
-            const rowStartY = panelY + headerH;
-            for (let i = 0; i < servers.length; i++) {
+            const rowStartY = layout.rowStartY;
+            for (let i = layout.first; i < layout.first + layout.count; i++) {
                 const server = servers[i];
-                const ry = rowStartY + i * rowH;
+                const ry = rowStartY + (i - layout.first) * rowH;
 
                 // Hover highlight
                 if (state.hoveredServerIndex === i) {
@@ -119,7 +116,7 @@ export function drawServerListOverlay(host: LoginRendererHost, ctx: RenderContex
                     ctx.fillRect(panelX + 4, ry, panelW - 8, rowH);
                 }
 
-                const textY = ry + 16;
+                const textY = ry + (rowH >> 1) + 4;
                 const nameMaxW = col2X - col1X - 4;
                 const ownerMaxW = col3X - col2X - 4;
                 drawText(host, 
@@ -146,6 +143,21 @@ export function drawServerListOverlay(host: LoginRendererHost, ctx: RenderContex
                     drawText(host, ctx, host.fontPlain12, `${server.playerCount}`, col3X, textY, 0x00ff00);
                 }
             }
+
+            // Page bar: its left half goes back a page, its right half forward.
+            if (layout.paged) {
+                const barTextY = layout.pagerY + (rowH >> 1) + 4;
+                ctx.fillStyle = "#6b5a3e";
+                ctx.fillRect(panelX + 4, layout.pagerY, panelW - 8, 1);
+                drawText(host, ctx, host.fontBold12, "< Previous", col1X, barTextY,
+                    layout.page > 0 ? 0xffcc00 : 0x777777);
+                drawCenteredText(host, ctx, host.fontPlain12, `Page ${layout.page + 1} of ${layout.pages}`,
+                    panelX + panelW / 2, barTextY, 0xffffff);
+                const next = "Next >";
+                drawText(host, ctx, host.fontBold12, next,
+                    panelX + panelW - 10 - host.fontBold12.measure(next), barTextY,
+                    layout.page < layout.pages - 1 ? 0xffcc00 : 0x777777);
+            }
         }
 
         ctx.restore();
@@ -162,7 +174,7 @@ export function drawServerListOverlay(host: LoginRendererHost, ctx: RenderContex
 
         // Buttons below the panel
         const confirming = !!confirmServer;
-        drawButton(host, ctx, panelX + panelW / 2 - 80, panelY + panelH + 30, confirming ? "Cancel" : "Refresh");
-        drawButton(host, ctx, panelX + panelW / 2 + 80, panelY + panelH + 30, confirming ? "Switch world" : "Close");
+        drawButton(host, ctx, panelX + panelW / 2 - 80, layout.buttonY, confirming ? "Cancel" : "Refresh");
+        drawButton(host, ctx, panelX + panelW / 2 + 80, layout.buttonY, confirming ? "Switch world" : "Close");
     
 }

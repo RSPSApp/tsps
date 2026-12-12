@@ -17,7 +17,7 @@ import type { SdMapData } from "../../loader/SdMapData";
 import { MAX_TEXTURES, RENDER_CONSTANTS } from "../../render/constants";
 import { GPU_SHADER_STAGE, SCENE_DEPTH_FORMAT, SCENE_UNIFORM_BYTES } from "../bindings";
 import { resolveWebGPURenderDistance } from "../frameConfig";
-import { createScenePipeline, withSampleCount } from "../multisample";
+import { createScenePipeline, withSampleCount, type ScenePipeline } from "../multisample";
 import type { WebGPUMapSquare } from "../WebGPUMapSquare";
 import type { WebGPURenderer } from "../WebGPURenderer";
 import type { WorldResources } from "../WorldResources";
@@ -74,8 +74,8 @@ const PLAYER_MODEL_Y_OFFSET = ACTOR_GROUND_CLEARANCE_MODEL_UNITS;
 /** Actor geometry LRU: several hundred animated frames fit this budget. */
 const ACTOR_GEOMETRY_CACHE_ENTRIES = 2048;
 
-type ActorPipelineVariant = { extended: GPURenderPipeline; depth?: GPURenderPipeline };
-type PipelinePair = [GPURenderPipeline, GPURenderPipeline];
+type ActorPipelineVariant = { extended: ScenePipeline; depth?: ScenePipeline };
+type PipelinePair = [ScenePipeline, ScenePipeline];
 
 function actorVertexLayouts(kind: ActorKind, stride: ActorVertexStride, authored: boolean): GPUVertexBufferLayout[] {
     const attributes: GPUVertexAttribute[] = [
@@ -100,7 +100,7 @@ function actorVertexLayouts(kind: ActorKind, stride: ActorVertexStride, authored
 
 interface ActorDrawItem {
     /** The base pipeline; extended/depth twins are looked up from it. */
-    pipeline: GPURenderPipeline;
+    pipeline: ScenePipeline;
     geometry: GpuGeometry;
     entry: number;
     priorityPass?: boolean;
@@ -168,12 +168,12 @@ export class WebGPUActors {
     private readonly pipelines = new Map<ActorKind, PipelinePair>();
     private readonly nativePipelines = new Map<ActorKind, PipelinePair>();
     /** Base pipeline -> its scene-extension twin and depth twin (see ../sceneExtension.ts). */
-    private readonly variants = new Map<GPURenderPipeline, ActorPipelineVariant>();
-    private readonly providerVariants = new Map<WebGPUSceneExtension, Map<GPURenderPipeline, ActorPipelineVariant>>();
-    private readonly providerPriorityPasses = new Map<WebGPUSceneExtension, Map<GPURenderPipeline, PipelinePair>>();
-    private posePipelines = new Set<GPURenderPipeline>();
+    private readonly variants = new Map<ScenePipeline, ActorPipelineVariant>();
+    private readonly providerVariants = new Map<WebGPUSceneExtension, Map<ScenePipeline, ActorPipelineVariant>>();
+    private readonly providerPriorityPasses = new Map<WebGPUSceneExtension, Map<ScenePipeline, PipelinePair>>();
+    private posePipelines = new Set<ScenePipeline>();
     /** Base player pipeline -> the same vertex stage writing a coverage mask (Shader Effects aura). */
-    private readonly maskPipelines = new Map<GPURenderPipeline, GPURenderPipeline>();
+    private readonly maskPipelines = new Map<ScenePipeline, GPURenderPipeline>();
     private maskPipelineLayout?: GPUPipelineLayout;
     /** The base actor shader modules ([opaque, alpha]); they already hold the mask fragment entry. */
     private readonly baseModules = new Map<ActorVertexStride, GPUShaderModule[]>();
@@ -183,9 +183,9 @@ export class WebGPUActors {
      * museum lizard's opaque NPC mesh, and translucent graphics that mix priorities (r241
      * Model's depthSorted mode).
      */
-    private readonly priorityPasses = new Map<GPURenderPipeline, {
-        base: [GPURenderPipeline, GPURenderPipeline];
-        extended?: [GPURenderPipeline, GPURenderPipeline];
+    private readonly priorityPasses = new Map<ScenePipeline, {
+        base: [ScenePipeline, ScenePipeline];
+        extended?: [ScenePipeline, ScenePipeline];
     }>();
     /** This frame's GPU actor poses: pose key -> pose texture row, packed into poseUpload. */
     private readonly poseRows = new Map<string, ActorPose>();
@@ -318,6 +318,7 @@ export class WebGPUActors {
             { kind: "projectile", cullMode: "none" },
             { kind: "player", cullMode: "back" },
         ];
+        const actorModules = new Map<WebGPUSceneExtension | undefined, Map<string, GPUShaderModule>>();
         const createPipelines = (
             stride: ActorVertexStride, alpha: boolean, mode: Mode,
             priorityPass?: "color" | "depth", provider?: typeof providers[number],
@@ -325,18 +326,23 @@ export class WebGPUActors {
             const extension = provider?.extension;
             const depth = mode === "depth";
             const native = stride === NATIVE_ACTOR_VERTEX_STRIDE;
-            const module = createActorShaderModule(device, {
-                alpha,
-                ext: mode === "base" ? undefined : extension!.shaders,
-                depth,
-                native,
-            });
+            // The priority variants share the ordinary pass's shader for each layout.
+            let modules = actorModules.get(extension);
+            if (!modules) actorModules.set(extension, (modules = new Map()));
+            const moduleKey = `${alpha}|${mode}|${stride}`;
+            let module = modules.get(moduleKey);
+            if (!module) {
+                module = createActorShaderModule(device, {
+                    alpha, ext: mode === "base" ? undefined : extension!.shaders, depth, native,
+                });
+                modules.set(moduleKey, module);
+            }
             if (mode === "base" && !priorityPass) {
                 const modules = this.baseModules.get(stride) ?? [];
                 modules[alpha ? 1 : 0] = module;
                 this.baseModules.set(stride, modules);
             }
-            const out = new Map<ActorKind, GPURenderPipeline>();
+            const out = new Map<ActorKind, ScenePipeline>();
             for (const { kind, cullMode } of kinds) {
                 // Painter passes: opaque NPCs (the lizard) and translucent graphics only.
                 if (priorityPass && kind !== (alpha ? "gfx" : "npc")) continue;
@@ -401,7 +407,7 @@ export class WebGPUActors {
             }
             for (const [index, provider] of providers.entries()) {
                 const variants = this.providerVariants.get(provider.extension) ??
-                    (index === 0 ? this.variants : new Map<GPURenderPipeline, ActorPipelineVariant>());
+                    (index === 0 ? this.variants : new Map<ScenePipeline, ActorPipelineVariant>());
                 this.providerVariants.set(provider.extension, variants);
                 for (const alpha of [false, true]) {
                     const extended = createPipelines(stride, alpha, "extended", undefined, provider);
@@ -425,7 +431,7 @@ export class WebGPUActors {
                 const basePasses = { base: passes(), extended: undefined as PipelinePair | undefined };
                 this.priorityPasses.set(pipeline, basePasses);
                 for (const [index, provider] of providers.entries()) {
-                    const byPipeline = this.providerPriorityPasses.get(provider.extension) ?? new Map<GPURenderPipeline, PipelinePair>();
+                    const byPipeline = this.providerPriorityPasses.get(provider.extension) ?? new Map<ScenePipeline, PipelinePair>();
                     const pair = passes(provider);
                     byPipeline.set(pipeline, pair);
                     this.providerPriorityPasses.set(provider.extension, byPipeline);
@@ -675,7 +681,7 @@ export class WebGPUActors {
         return false;
     }
 
-    private pipelineFor(kind: ActorKind, alpha: boolean, stride: ActorVertexStride): GPURenderPipeline | undefined {
+    private pipelineFor(kind: ActorKind, alpha: boolean, stride: ActorVertexStride): ScenePipeline | undefined {
         const pipelines = stride === NATIVE_ACTOR_VERTEX_STRIDE ? this.nativePipelines : this.pipelines;
         return pipelines.get(kind)?.[alpha ? 1 : 0];
     }

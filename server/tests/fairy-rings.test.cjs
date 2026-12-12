@@ -873,6 +873,12 @@ test('Fairytale II: permission and the four-code hideout route through real ring
   function travel(p, code) { dial(p, code); ticks(p); }
   function at(p) { const l = p.getLocation(); return [l.getX(), l.getY(), l.getZ()]; }
   function route(p) { for (const code of ['AIR', 'DLR', 'DJQ', 'AJS']) travel(p, code); }
+  function logPreset(p) {
+    objectAction(p, COMMON_RING, p.getLocation(), 'Configure');
+    assert.equal(PluginManager.emitInterfaceActionClick({ player: p, groupId: 381, childId: 140,
+      buttonId: (381 << 16) | 140, action: 1, handled: false }), true);
+    return T.codeFromDials(p);
+  }
 
   await t.test('permission, AIR → DLR → no-trip DJQ → hideout AJS advances the real zone stage', async t => {
     const { p, packets } = actor(t);
@@ -901,12 +907,44 @@ test('Fairytale II: permission and the four-code hideout route through real ring
     assert.ok(packets.length > 0, 'actual PacketSender encoded native dial and animation updates');
     travel(p, 'AJS'); assert.deepEqual(at(p), [2500, 3896, 0], 'a second AJS requires the sequence again');
     route(p); assert.deepEqual(at(p), [2328, 4426, 0], 'the full sequence works again for a later visit');
+    // The log presets each next leg; only Confirm/actual travel advances the quest-owned route.
+    const sender = p.getPacketSender();
+    const rows = [];
+    const sendString = sender.sendString.bind(sender);
+    t.mock.method(sender, 'sendString', (text, uid) => {
+      if (uid === ((381 << 16) | 140)) rows.push(text);
+      return sendString(text, uid);
+    });
+    const logClick = async () => {
+      await connection.dispatch([{ type: 'widget_action', widgetId: (381 << 16) | 140,
+        groupId: 381, childId: 140, buttonNum: 1 }]);
+      connection.processTurnPackets();
+    };
+    for (const [code, destination] of [
+      ['AIR', [2700, 3247, 0]], ['DLR', [2213, 3099, 0]],
+      ['DJQ', [2213, 3099, 0]], ['AJS', [2328, 4426, 0]],
+    ]) {
+      objectAction(p, COMMON_RING, p.getLocation(), 'Configure');
+      assert.ok(rows.at(-1).includes(`<col=ffffff>${code}</col>`), `highlight ${code}`);
+      await logClick();
+      assert.equal(T.codeFromDials(p), code, `log presets ${code}`);
+      await logClick();
+      assert.equal(T.codeFromDials(p), code, 'reading/presetting twice does not advance');
+      await nativeClick(27); ticks(p);
+      objectAction(p, COMMON_RING, p.getLocation(), 'Configure');
+      assert.ok(rows.at(-1).includes(`<col=ffffff>${code}</col>`), 'cancel leaves the same highlight');
+      await logClick(); await nativeClick(26); ticks(p);
+      assert.deepEqual(at(p), destination, code);
+    }
+    objectAction(p, COMMON_RING, p.getLocation(), 'Configure');
+    assert.ok(rows.at(-1).includes('<col=ffffff>AIR</col>'), 'completed route restarts at AIR');
   });
   await t.test('ordinary AJS, wrong code and a fresh AIR restart preserve ordinary destinations', t => {
     const { p } = actor(t);
     travel(p, 'AJS'); assert.deepEqual(at(p), [2500, 3896, 0]);
     travel(p, 'AIR'); travel(p, 'DLR'); travel(p, 'AJR'); travel(p, 'DJQ'); travel(p, 'AJS');
     assert.deepEqual(at(p), [2500, 3896, 0]);
+    assert.equal(logPreset(p), 'AIR', 'a wrong code resets the log too');
     travel(p, 'AIR'); travel(p, 'DLR'); travel(p, 'AIP'); travel(p, 'DJQ'); travel(p, 'AJS');
     assert.deepEqual(at(p), [2500, 3896, 0], 'an unused combination also breaks the sequence');
     travel(p, 'AIR'); route(p); assert.deepEqual(at(p), [2328, 4426, 0]);
@@ -977,19 +1015,24 @@ test('Fairytale II: permission and the four-code hideout route through real ring
   await t.test('sequence state belongs to each player and logout clears an incomplete route', t => {
     const a = actor(t).p, b = actor(t).p;
     travel(a, 'AIR'); travel(a, 'DLR'); travel(a, 'DJQ');
+    assert.equal(logPreset(a), 'AJS');
+    assert.equal(logPreset(b), 'AIR', 'another player has an independent log');
     travel(b, 'AJS'); assert.deepEqual(at(b), [2500, 3896, 0], 'another player cannot borrow a prefix');
     travel(a, 'AJS'); assert.deepEqual(at(a), [2328, 4426, 0]);
     travel(a, 'AIR'); travel(a, 'DLR'); travel(a, 'DJQ');
     PluginManager.emitPlayerLogout({ player: a, username: a.getUsername() });
+    assert.equal(logPreset(a), 'AIR', 'logout clears the existing unsaved prefix');
     travel(a, 'AJS'); assert.deepEqual(at(a), [2500, 3896, 0]);
   });
   await t.test('cancelled dials and blocked teleports do not advance the sequence', t => {
     const { p } = actor(t);
     travel(p, 'AIR'); dial(p, 'DLR', false); ticks(p);
+    assert.equal(logPreset(p), 'DLR', 'cancel/read/preset cannot consume the next leg');
     travel(p, 'DJQ'); travel(p, 'AJS'); assert.deepEqual(at(p), [2500, 3896, 0]);
     travel(p, 'AIR'); p.getMovementQueue().setBlockMovement(true); dial(p, 'DLR'); ticks(p);
     assert.deepEqual(at(p), [2700, 3247, 0]);
     p.getMovementQueue().setBlockMovement(false);
+    assert.equal(logPreset(p), 'DLR', 'a refused teleport cannot consume the next leg');
     travel(p, 'DJQ'); travel(p, 'AJS'); assert.deepEqual(at(p), [2500, 3896, 0]);
     route(p); assert.deepEqual(at(p), [2328, 4426, 0]);
   });

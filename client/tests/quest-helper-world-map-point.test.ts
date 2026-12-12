@@ -1,7 +1,8 @@
 import { strict as assert } from "node:assert";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import { layoutWorldMapPoint } from "@runelite/client/ui/overlay/worldmap/worldMapLayout";
-import { ARROW_ROTATIONS, QuestHelperWorldMapPoint, worldMapArrowRotation } from "../game/plugins/questhelper/QuestHelperWorldMapPoint";
+import { ARROW_ROTATIONS, QuestHelperWorldMapPoint, trimToSubImage, worldMapArrowRotation } from "../game/plugins/questhelper/QuestHelperWorldMapPoint";
+import { IndexedSprite } from "../rs/sprite/IndexedSprite";
 import { parseHelperResponse } from "../game/plugins/questhelper/QuestHelperProtocol";
 
 // DirectionArrow.renderWorldMapArrow, for a 100x100 view at 10,10 (java.awt.Rectangle: right and bottom edges outside).
@@ -49,5 +50,13 @@ const response = (mapPoint: unknown) => ({ type: "result", protocol: 1, session:
     activeStep: { id: "a", text: [], targets: [], requirements: [], dialogueChoices: [], widgets: [], overlays: [], mapPoint } });
 assert.deepEqual((parseHelperResponse(response({ x: 3210, y: 3222, plane: 1 })) as any).activeStep.mapPoint, { x: 3210, y: 3222, plane: 1 });
 assert.equal(parseHelperResponse(response({ x: "3210", y: 3222, plane: 1 })), null);
+
+// The quest icon (sprite 776 frame 0) is a 22x22 sub-image at (6,7) of a 33x36 canvas. Upstream composes
+// the trimmed 22x22 image (SpritePixels.getWidth/getHeight), so the icon must not keep the canvas padding.
+{
+    const sprite = Object.assign(new IndexedSprite(), { width: 33, height: 36, subWidth: 22, subHeight: 22, xOffset: 6, yOffset: 7, pixels: new Uint8Array(22 * 22).fill(1) });
+    trimToSubImage(sprite).normalize();
+    assert.deepEqual([sprite.width, sprite.height, sprite.subWidth, sprite.subHeight, sprite.xOffset, sprite.yOffset, sprite.pixels.length, sprite.pixels.every(p => p === 1)], [22, 22, 22, 22, 0, 0, 484, true]);
+}
 
 console.log("quest helper world map point passed");

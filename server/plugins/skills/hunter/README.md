@@ -10,6 +10,7 @@ nets, rumours, pursuit charges) is persisted and restored on login.
 - **Trap families** (`Traps.Hunter.js`, `Rabbits.Hunter.js`, `Broavs.Hunter.js`): bird snares, box traps, deadfalls,
   net traps (swamp/orange/red/black/tecu salamanders), magic boxes/imp banking, monkey deadfall,
   rabbit snares flushed by ferret, and pitfalls with teasing (`Pitfalls.Hunter.js`).
+- **Sandworm castings** (`Sandworms.Hunter.js`): Dig with a spade and bucket at 15 Hunter; a bucket of sandworms (10 XP, 59% at 15 to 70% at 99) or else sand (Wiki). Dig animation and messages are ours.
 - **Imp-in-a-box** (`MagicBoxes.Hunter.js`): use it on an item, or "Bank" opens the Imp Release
   Negotiation Form (widget 478, rsprox recording 2256). The imp banks two items or stacks, then
   becomes a magic box. It refuses under Tele Block, above Wilderness level 30 and for the items

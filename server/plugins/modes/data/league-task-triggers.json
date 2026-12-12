@@ -650,7 +650,7 @@
   },
   "5": {
     "pick-a-cabbage-in-varrock": {"kind": "deed", "event": "world:picked", "where": {"plant": "Cabbage", "region": 12852}, "count": 1},
-    "use-the-northern-staircase-in-lumbridge": {"kind": "object-op", "objectIds": [56230], "option": "climb-up", "place": "lumbridge-castle-north-stairs", "count": 1},
+    "use-the-northern-staircase-in-lumbridge": {"kind": "object-op", "objectIds": [56230], "place": "lumbridge-castle-north-stairs", "count": 1},
     "get-a-gem-from-a-gorak": {"kind": "obtain", "items": ["Uncut sapphire", "Uncut emerald", "Uncut ruby", "Uncut diamond"], "source": "drop", "from": ["Gorak"], "count": 1},
     "defeat-a-gang-boss": {"kind": "kill", "npcs": ["Gang boss"], "count": 1},
     "open-an-adept-hunter-s-loot-sack": {"kind": "deed", "event": "hunter:sack-opened", "where": {"tier": "adept"}, "count": 1},

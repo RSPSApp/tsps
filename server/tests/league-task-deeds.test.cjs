@@ -6038,15 +6038,16 @@ test("Leagues V: the north Lumbridge staircase, a Varrock cabbage, a Gorak's gem
     f.player.needsPlacement = false;
     return f;
   };
-  const climb = async (y) => {
+  const climb = async (y, action = "Climb-up", z = 1) => {
     core.RegionManager.loadMapFiles(3206, y);
     const f = at5([3206, y, 0]);
-    await send(f, { type: "object_option", id: 56230, x: 3204, y, action: "Climb-up" }, 12);
-    assert.equal(f.player.getLocation().getZ(), 1, `climbed at ${y} ${f.player.getLocation().toString()} ${f.messages}`);
+    await send(f, { type: "object_option", id: 56230, x: 3204, y, action }, 12);
+    assert.equal(f.player.getLocation().getZ(), z, `climbed at ${y} ${f.player.getLocation().toString()} ${f.messages}`);
     return f;
   };
   assert.ok(!done(await climb(3207), "use-the-northern-staircase-in-lumbridge"), "the south staircase");
   assert.ok(done(await climb(3229), "use-the-northern-staircase-in-lumbridge"));
+  assert.ok(done(await climb(3229, "Top-floor", 2), "use-the-northern-staircase-in-lumbridge"), "Top-floor goes up from the bottom floor too");
 
   core.RegionManager.loadMapFiles(3227, 3386);
   const picker = at5([3226, 3386, 0]);

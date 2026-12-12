@@ -14,7 +14,8 @@
  *   or a full inventory. Nothing stops a player who already holds grubs or paste.
  * - Pestle and mortar on a grub: paste, sometimes from two grubs ("Your herblore knowledge allows
  *   you to crush an extra grub."). Paste on a vial of water: a moonlight potion of 2-4 doses by
- *   Herblore (38 needed), with the captured lines for the extra doses.
+ *   Herblore (38 needed), with the captured lines for the extra doses. One use keeps mixing, a
+ *   potion a tick (recording 1104).
  * - Leaving Neypotzli: its foods, grubs, paste and sulphurous essence fizzle away and its
  *   potions turn back into vials of water - "The resources from Neypotzli fizzle to dust as they
  *   are severed from its magic."
@@ -25,8 +26,9 @@ const Common = require("./Common.MoonsOfPeril");
 
 const supplies = () => Common.data.supplies;
 const itemId = (name) => Common.core.ItemIdentifiers[name];
-/** Replacing an immediate cooking task must not cook twice in one world cycle. */
+/** Replacing an immediate task must not cook, or mix, twice in one world cycle. */
 const cookedCycles = new WeakMap();
+const potionCycles = new WeakMap();
 
 /** The quest is past its gathering (from the ritual on, Moons done included), or done. */
 function afterGathering(player) {
@@ -250,19 +252,32 @@ function crushGrub(event) {
   return true;
 }
 
+/** Recording 1104: one use of paste on a vial, then a potion a tick until either runs out. */
 function makePotion(event) {
   const { player } = event;
   stopRepeat(player);
   const { potion } = supplies();
-  const { Skill, Item } = Common.core;
-  if (level(player, Skill.HERBLORE) < potion.level) {
+  if (level(player, Common.core.Skill.HERBLORE) < potion.level) {
     player.sendMessage(potion.lowLevel);
     return true;
   }
   const inventory = player.getInventory();
   const paste = itemId("MOONLIGHT_GRUB_PASTE");
   const vial = itemId("VIAL_OF_WATER");
-  if (!inventory.contains(paste) || !inventory.contains(vial)) return true;
+  repeat(player, () => {
+    if (!inventory.contains(paste) || !inventory.contains(vial)) return false;
+    const cycle = Common.core.World.getProcessCycle();
+    if (potionCycles.get(player) === cycle) return true;
+    mixOne(player, potion, paste, vial);
+    potionCycles.set(player, cycle);
+    return true;
+  });
+  return true;
+}
+
+function mixOne(player, potion, paste, vial) {
+  const { Skill, Item } = Common.core;
+  const inventory = player.getInventory();
   Common.animate(player, potion.anim);
   Common.sound(player, potion.sound);
   const odds = chance(level(player, Skill.HERBLORE), potion.level, potion.extra);
@@ -274,7 +289,6 @@ function makePotion(event) {
   inventory.add(new Item(itemId(doses[extra]), 1), true);
   const message = potion.doses[doses[extra]];
   if (message) player.sendMessage(message);
-  return true;
 }
 
 // ------------------------------------------------------------------ leaving Neypotzli

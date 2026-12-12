@@ -20,6 +20,9 @@ const { catalog: buildCatalog, encounterIds, search, groupedEntries } = require(
 const { baseAccuracy } = require('../plugins/interface/monsterexamine/Accuracy.MonsterExamine');
 const { WORLD_MAP_GROUP_ID } = require('../dist/net/protocol/WorldMapProtocol');
 const { Layout } = Bestiary._test;
+const examineLayout = Examine._test.Layout;
+const examineNavigation = ['BACK', 'BACK_TEXT', 'FIND', 'FIND_TEXT', 'CLEAR', 'CLEAR_TEXT']
+  .map(name => examineLayout.C[name]);
 let core;
 const encounterProviders = new Map();
 function sourceApi(name, api = PM.createApi(name)) {
@@ -98,11 +101,12 @@ function actor(t) {
   };
   const click = (component, op = 1, groupId = Layout.GROUP_ID, slot = displayedRowId()) => conn.dispatch([{ type: 'widget_action',
     widgetId: (groupId << 16) | component, groupId, childId: component, buttonNum: op, slot }], true);
+  const chat = text => conn.dispatch([{ type: 'chat', messageType: 'public', text }], true);
   const pluginPackets = () => packets.flatMap(bytes => {
     try { const p = decodePluginMessagePayload(bytes.subarray(3)); return p.channel === 'bestiary' ? [p.data] : []; }
     catch { return []; }
   });
-  return { player, conn, strings, models, hidden, messages, packets, opens, request, click, pluginPackets };
+  return { player, conn, strings, models, hidden, messages, packets, opens, request, click, chat, pluginPackets };
 }
 function staticSpawns(t, entries) {
   const old = core.NpcSpawnDefinition.all();
@@ -235,9 +239,11 @@ test('native Attack checks tolerate null actions and default stats never establi
 
 test('native Bestiary sends bounded metadata once; explicit card buttons examine the row ID rather than a reused slot', async t => {
   const f = actor(t), all = catalog(core);
+  assert.equal(f.player.getRights(), core.PlayerRights.NONE);
   assert.ok(PM.getRegisteredCommands(f.player).some(row => row.command === 'bestiary'));
-  f.request('bestiary:open');
+  await f.chat('::bestiary');
   assert.equal(f.player.getInterfaceId(), Layout.GROUP_ID);
+  assert.equal(f.opens.at(-1)[1], Layout.GROUP_ID);
   const entries = Layout.DATA_COMPONENTS.flatMap(c => JSON.parse(f.strings.get(Layout.uid(c))));
   assert.equal(entries.filter(row => !row.expandable).length, all.length);
   assert.equal(new Set(entries.map(row => row.id)).size, entries.length, 'group and native row IDs never collide');
@@ -258,11 +264,24 @@ test('native Bestiary sends bounded metadata once; explicit card buttons examine
   await f.click(Layout.C.EXAMINE_TEXT, 1, Layout.GROUP_ID, target.id + 1);
   assert.equal(f.player.getInterfaceId(), Examine._test.Layout.GROUP_ID);
   assert.equal(f.models.get(Examine._test.Layout.uid(Examine._test.Layout.C.MODEL)), target.id);
+  assert.ok(examineNavigation.every(id => f.hidden.get(examineLayout.uid(id)) === false));
   await f.click(Examine._test.Layout.C.BACK, 1, Examine._test.Layout.GROUP_ID);
   assert.equal(f.player.getInterfaceId(), Layout.GROUP_ID);
   assert.equal(JSON.stringify(PlayerSave.fromPlayer(f.player)), saved);
   await f.click(Layout.C.EXAMINE, 1, Layout.GROUP_ID, 65534);
   assert.equal(f.player.getInterfaceId(), Layout.GROUP_ID, 'forged non-catalogue IDs do not open anything');
+});
+
+test('Bestiary chat accepts a search and explains when another activity blocks opening', async t => {
+  const f = actor(t);
+  await f.chat('::bestiary King Black Dragon');
+  assert.equal(f.player.getInterfaceId(), Layout.GROUP_ID);
+  assert.equal(f.strings.get(Layout.uid(Layout.C.SEARCH_TEXT)), 'King Black Dragon');
+
+  f.player.setInterfaceId(12);
+  await f.chat('::bestiary');
+  assert.equal(f.player.getInterfaceId(), 12);
+  assert.match(f.messages.at(-1), /finish.*before opening the Bestiary/i);
 });
 
 test('only creatures with the same exact name and combat level share a variant card', () => {
@@ -407,11 +426,20 @@ test('either disabled companion keeps the other native interface usable', async 
   await f.click(Layout.C.MODEL);
   assert.match(f.messages.at(-1), /Monster Examine is disabled/);
   disabled = 'Bestiary';
-  f.request('monster-examine:open-definition', { npcId: core.NpcIdentifiers.HOBGOBLIN_3, fromGroupId: Layout.GROUP_ID });
-  assert.equal(f.player.getInterfaceId(), Examine._test.Layout.GROUP_ID);
-  await f.click(Examine._test.Layout.C.BACK, 1, Examine._test.Layout.GROUP_ID);
-  assert.match(f.messages.at(-1), /Bestiary is disabled/);
-  assert.equal(f.player.getInterfaceId(), Examine._test.Layout.GROUP_ID);
+  const registry = core.CustomInterfaceRegistry;
+  const getInterface = registry.get.bind(registry);
+  t.mock.method(registry, 'get', id => id === Layout.GROUP_ID ? undefined : getInterface(id));
+  const npcId = core.NpcIdentifiers.HOBGOBLIN_3;
+  const npc = new core.NPC(npcId, f.player.getLocation().clone());
+  f.player.setInterfaceId(-1);
+  assert.equal(f.request('world:npc-examine', { npc }).handled, true);
+  assert.equal(f.player.getInterfaceId(), examineLayout.GROUP_ID);
+  assert.equal(f.models.get(examineLayout.uid(examineLayout.C.MODEL)), npcId);
+  assert.ok(examineNavigation.every(id => f.hidden.get(examineLayout.uid(id)) === true));
+  const messageCount = f.messages.length;
+  await f.click(examineLayout.C.BACK, 1, examineLayout.GROUP_ID, 0);
+  assert.equal(f.player.getInterfaceId(), examineLayout.GROUP_ID);
+  assert.equal(f.messages.length, messageCount);
 });
 
 test('a Bestiary card opens the effective drop description without death hooks, RNG or save changes', async t => {

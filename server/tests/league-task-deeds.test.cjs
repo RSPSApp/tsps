@@ -5445,6 +5445,8 @@ test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coin
   assert.equal(inventory.getAmount(MEDALLION), 2, "the crater's trader and a log buy nothing");
   assert.ok(!done(f, "trade-with-the-emblem-trader"));
   await send(f, { type: "item_on_npc", targetIndex: trader.getIndex(), itemId: MEDALLION, slot: 27, widgetId: 149 << 16 }, 4);
+  assert.ok(!done(f, "trade-with-the-emblem-trader"), "nothing is traded before the confirmation");
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1 });
   assert.equal(inventory.get(26)?.getId(), MEDALLION, "the first medallion stays when the second slot is sold");
   assert.equal(inventory.get(27)?.getId(), core.ItemIdentifiers.COINS, "the coins reuse the clicked slot");
   assert.equal(inventory.getAmount(MEDALLION), 1, "one medallion is sold and the other stays");

@@ -86,6 +86,8 @@ function offer(player, npc, onlySlot = null) {
     if (Revenants.exchangeForStack(player, quoted.inputs, ITEMS.COINS, quoted.coins)) {
       player.sendMessage(`The Emblem Trader gives you ${quoted.coins.toLocaleString("en-US")} coins.`);
       player.getPacketSender().sendInterfaceRemoval();
+      // Each artefact handed over, a note as the item it stands for (a league's "Trade With the Emblem Trader").
+      for (const input of quoted.inputs) api.emitCustomEvent("emblem-trader:artefact-sold", { player, itemId: recipe(input.id, true).base });
     }
   });
   return true;

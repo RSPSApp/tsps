@@ -2551,10 +2551,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   "Pray at an Altar in Lumbridge" requires at least one restored Prayer point in `altars:prayed-at` at
   the church altar (3243, 3207): full Prayer gives no credit (1718 ticks 1688 and 1736).
 - **Emblem Trader's ancient artefacts** (Trailblazer 2020's "Trade With the Emblem Trader", overlay): an ancient
-  emblem, totem, statuette, medallion, effigy or relic used on the Revenant Caves' trader (npc 7943) is
-  bought for the Wiki's 0.5, 1, 2, 4, 8 or 16 million coins and sends `emblem-trader:artefact-sold`
-  { player, itemId, price }. Ours: the Wiki's Bounty Hunter world requirement is not checked; it
-  has no chisel-to-ether yet.
+  emblem, totem, statuette, medallion, effigy or relic given to the Revenant Caves' trader (npc 7943; used on him or
+  through Talk-to, after a confirmation: Revenants' `Artefacts.Revenants.js`) sends `emblem-trader:artefact-sold`
+  { player, itemId } for each artefact exchanged.
 - **Atlas re-training** (Trailblazer Reloaded): the 25,000-coin replay payment emits
   `league:complete-task` after taking the coins, before starting the existing workout. Post-quest
   Talk-to uses the canonical Atlas transcript page (including its coin conditions and repeated-workout

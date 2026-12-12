@@ -22,8 +22,8 @@
 //
 // Triggers are part of plans, never a player's brain: they read the world as anyone could and ask
 // sdk.plan to log bots in or out. The bots themselves are plain players running their script. The
-// triggers there are live in plugins/bots/plans/triggers/ and are handed to sdk.plan with the
-// shipped plans (sdk.plan.configure); a content plugin never defines one and a script never carries one.
+// triggers there are live in the plans' own JSON (`uses: "fill-areas"` with `args`, FillAreas.PlayerSdk) and are registered when the
+// shipped plans load (sdk.plan.configure); a content plugin never defines one and a script never carries one.
 
 const SOURCE = "trigger:";
 // One line of the chatbox: keep a question short (about 40 characters).

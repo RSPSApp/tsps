@@ -290,7 +290,7 @@ test("the default minigame plans name real scripts and parameters, with the bot 
   const real = new Map([castleWars, soulWars, pestControl, lastManStanding, bountyHunter].map((script) => [script.id, script]));
   const ids = ["castle-wars", "soul-wars", "pest-control", "last-man-standing", "bounty-hunter"];
   for (const plan of control("plans").filter((entry) => ids.includes(entry.id))) {
-    const counts = plan.id === "pest-control" ? ["novice", "intermediate", "veteran"] : plan.id === "last-man-standing" ? ["casual", "competitive"] : plan.id === "castle-wars" ? ["doormen", "guards", "runners", "attackers"] : ["bots"];
+    const counts = plan.id === "pest-control" ? ["novice", "intermediate", "veteran"] : plan.id === "last-man-standing" ? ["casual", "competitive"] : plan.id === "castle-wars" ? ["doormen", "guards", "runners", "attackers"] : plan.id === "bounty-hunter" ? ["perBand"] : ["bots"];
     for (const name of counts) assert.ok(plan.variables[name], `${plan.id} has a ${name} variable`);
     for (const row of plan.rows) {
       const script = real.get(row.script);

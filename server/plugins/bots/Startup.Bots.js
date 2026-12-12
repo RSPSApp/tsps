@@ -1,8 +1,7 @@
 "use strict";
 
 // What the bots plugin hands sdk.plan at start: the folder of shipped plans (plans/data, one JSON file per plan, each
-// defining its own trigger from sdk.plan's built-in ones) and the one trigger that is still code (plans/triggers), and
-// which plans run when the server starts (the .env's BOT_PLANS_RUN). The engine is sdk.plan's; nothing here, in BotScripts
+// defining its own trigger from sdk.plan's built-in ones), and which plans run when the server starts (the .env's BOT_PLANS_RUN). The engine is sdk.plan's; nothing here, in BotScripts
 // or in any content plugin decides who logs in, where or when.
 
 const path = require("node:path");
@@ -16,7 +15,6 @@ function configureDeployment() {
   configured = true;
   Plan.configure({
     shipped: path.join(__dirname, "plans", "data"),
-    triggers: require("./plans/triggers/Minigames.Triggers.Bots").triggers,
   });
   return Plan;
 }

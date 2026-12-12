@@ -7,7 +7,7 @@
 //   else goes rogue on the nearest free player it may attack, and fights on the PvP engine;
 // - low on food it may (by its profile's risk) leave through the nearest gate; back in the fort it ends.
 // When bots log in for a game is a plan's business, never this script's: the bounty-hunter plan and its
-// trigger (bounty-hunter-crater, plans/triggers/Minigames.Triggers.Bots). The same script runs on your own player.
+// trigger (bounty-hunter-crater, defined in its plan file in plans/data). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
 const GEAR = require("./data/bounty-hunter-gear.json");
@@ -178,22 +178,14 @@ function adjustKit(ctx, kit) {
   kit.inventory = (kit.inventory ?? []).map(swap);
 }
 
-/** The next bot: the emptiest band, the style it lacks most there, its build of that. */
-function nextBot(bots) {
-  const keys = Object.keys(BANDS);
-  const counts = keys.map((band) => bots.filter((bot) => bot.params.band === band).length);
-  const index = counts.indexOf(Math.min(...counts));
-  const band = keys[index];
-  const inBand = bots.filter((bot) => bot.params.band === band);
-  const total = Object.values(STYLE_WEIGHTS).reduce((sum, weight) => sum + weight, 0);
-  const shortfall = (style) => (STYLE_WEIGHTS[style] / total) * (inBand.length + 1) - inBand.filter((bot) => bot.params.style === style).length;
-  const style = Object.keys(STYLE_WEIGHTS).reduce((best, next) => (shortfall(next) > shortfall(best) ? next : best));
-  const profile = band === "111-120" || band === "121-126" ? (counts[index] % 2 === 0 ? "elite" : "tier") : "tier";
-  return { band, style, profile, index: inBand.filter((bot) => bot.params.style === style).length };
-}
-
-
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+/** A style by the crater's mix (STYLE_WEIGHTS): the script's own choice when its style is "any", so a plan needs no spread of its own. */
+function weightedStyle() {
+  let roll = Math.random() * Object.values(STYLE_WEIGHTS).reduce((sum, weight) => sum + weight, 0);
+  for (const [style, weight] of Object.entries(STYLE_WEIGHTS)) if ((roll -= weight) < 0) return style;
+  return "melee";
+}
 
 const bountyHunter = M.defineMinigameScript({
   id: "bounty_hunter",
@@ -206,15 +198,17 @@ const bountyHunter = M.defineMinigameScript({
   params: {
     band: { type: "choice", label: "Combat band", choices: ["any", ...Object.keys(BANDS)], default: "any" },
     style: { type: "choice", label: "Style", choices: ["any", "melee", "range", "hybrid"], default: "any" },
-    profile: { type: "choice", label: "Skill", choices: ["tier", "elite"], default: "tier" },
+    profile: { type: "choice", label: "Skill", choices: ["tier", "elite", "any"], default: "tier" },
     index: { type: "number", label: "Build (which of the band's)", default: 0, min: 0, max: 999 },
   },
   prepare({ state, params }) {
     const band = params.band === "any" ? pick(Object.keys(BANDS)) : params.band;
     const [min, max] = band.split("-").map(Number);
     M.assignTierKit(state, {
-      tier: BANDS[band], band: { min, max }, build: params.style === "any" ? null : params.style,
-      profileId: params.profile === "elite" ? "elite" : null, index: params.index, excludeF2p: true,
+      tier: BANDS[band], band: { min, max }, build: params.style === "any" ? weightedStyle() : params.style,
+      // "any": the top bands are half elite, the rest tier.
+      profileId: params.profile === "elite" || (params.profile === "any" && Number(band.split("-")[0]) >= 111 && Math.random() < 0.5) ? "elite" : null,
+      index: params.index, excludeF2p: true,
     });
   },
   play,
@@ -222,4 +216,4 @@ const bountyHunter = M.defineMinigameScript({
   adjustKit,
 });
 
-module.exports = { bountyHunter, ARENA, FORT, nextBot, _test: { play, nextBot, defensive, adjustKit, overlayTarget } };
+module.exports = { bountyHunter, ARENA, FORT, _test: { play, defensive, adjustKit, overlayTarget, weightedStyle } };

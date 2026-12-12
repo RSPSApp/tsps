@@ -106,3 +106,12 @@ test("the shipped minigame plans' areas match the places their scripts use", () 
   }
   assert.deepEqual(area("castle-wars", { team: "saradomin" }).playing[0].box, CW.ARENA);
 });
+
+test("a plan is JSON only: plugins/bots/plans holds no code", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const all = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? all(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
+  const files = all(path.join(__dirname, "../plugins/bots/plans"));
+  assert.ok(files.length > 50);
+  assert.deepEqual(files.filter((file) => !file.endsWith(".json")), [], "plans are JSON; their machinery is sdk.plan's, their players are scripts");
+});

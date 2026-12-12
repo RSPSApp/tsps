@@ -80,7 +80,7 @@ plan is one self-describing file.
 2. Only if nothing fits, write a new script (the checklist below), SDK calls only.
 3. Add its plan `plans/data/solo/<script>_solo.json` with a `category` (skilling) and `requires`. A starting account (levels, items) is `plans/data/default/default-<script>.json`.
 4. Try it over the agent MCP (`execute_code`, then `run_script`, then `bot_plan deploy`; several bots when the real use has several), then restart once so it is registered.
-5. Never touch a content plugin, `Sdk.*`, `plans/triggers/` or `plugins/player-sdk/plan/` for this.
+5. Never touch a content plugin, `Sdk.*`, or `plugins/player-sdk/plan/` for this.
 
 **Extending the SDK is the exception, never the way.** Add or change an SDK call only when *all* of these hold:
 (1) you searched `plugins/player-sdk/API.md` and `rg` and nothing does it; (2) you tried composing existing
@@ -89,7 +89,7 @@ plan is one self-describing file.
 the old behaviour; you never rename, remove or change the meaning of a call, a plan field or a trigger argument; a real break needs the user's say-so and a
 migration of every shipped plan and script in the same change); (6)
 you add a unit test, regenerate `API.md` (`node scripts/player-sdk-api.cjs`), run the bot, plan and minigame tests (they load every shipped plan and script, so a break shows) and say in the PR why composing
-failed. A new trigger *machine* (code in `plans/triggers/`) is the same kind of exception: first see whether
+failed. A new trigger *machine* (code in `player-sdk/plan/`) is the same kind of exception: first see whether
 `fill-areas` can take one more argument that other plans would use too, and only then write a code trigger.
 Never add a call "for this one script", and never copy a call with a different name.
 
@@ -412,7 +412,7 @@ ones too, on its Running tab, with Stop and Stop all.
 
 ```text
  content plugin (Castle Wars)        plugins/bots
- knows nothing of bots      ──────>  trigger (plans/triggers/) reads the world: a real player waits
+ knows nothing of bots      ──────>  trigger (the plan's JSON, run by sdk.plan) reads the world: a real player waits
                                        │                   (and, if the plan asks first, said yes)
                                        ▼
                                      plan (Plans)           which scripts, how many, params, where
@@ -427,8 +427,7 @@ ones too, on its Running tab, with Stop and Stop all.
 
 - **The trigger** is part of a plan and is mostly JSON: a plan's `trigger` says `"uses": "fill-areas"` with its
   `args` (the areas to fill), and `sdk.plan` does the reading and the logging in (`player-sdk/plan/FillAreas.PlayerSdk.js`).
-  A trigger written as code (`sdk.plan.defineTrigger`, `player-sdk/plan/Triggers.PlayerSdk.js`; today only Bounty Hunter's in
-  `bots/plans/triggers/Minigames.Triggers.Bots.js`) reads who stands where (`t.realPlayersIn`, `t.playersIn`, `t.bots()`) and fills
+  A trigger written as code (`sdk.plan.defineTrigger`, `player-sdk/plan/Triggers.PlayerSdk.js`; `fill-areas` is the only one) reads who stands where (`t.realPlayersIn`, `t.playersIn`, `t.bots()`) and fills
   the plan's rows with `t.deploy({ row, params, at })` and `t.remove(name)`. It may only read the world and ask the host; it never
   drives a player.
 - **The plan** names it: `trigger: { id, ask?, question? }`. `ask: true` means the waiting player is
@@ -447,7 +446,7 @@ ones too, on its Running tab, with Stop and Stop all.
   whole game), `soul-wars`, `pest-control` (a row for each lander), `last-man-standing` (a row for
   each mode) and `bounty-hunter`; the `.env` runs all five (each waiting for its trigger) unless it says otherwise. Each also runs now (`trigger: now`) with its counts, from the same window.
 - **A new trigger**: write it in the plan's JSON (`"uses": "fill-areas"` and `args`). Only when `fill-areas` cannot say it, and
-  one more argument would not serve other plans, a code trigger in `plugins/bots/plans/triggers/` listed in `Startup.Bots.js`.
+  one more argument would not serve other plans, a new built-in trigger in `player-sdk/plan/`.
   The shipped plans are the files in `plans/data/`; runtime edits are saved in `data/saves/bot-plans.json`. Never in a script,
   never in a content plugin.
 

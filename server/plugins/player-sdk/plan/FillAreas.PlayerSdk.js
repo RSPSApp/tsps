@@ -12,7 +12,7 @@
 // picks the plan's rows it fills (all rows when left out; a row of count 0 is left alone); `at` is where its bots log in
 // (the row's own place when left out); `perTick` (1-20, default 1) how many log in a tick; `playing` a list of { box, plane? }
 // where a bot is in a game (it is not counted as coming and never leaves, and a real player there keeps the area in use); a
-// bot that stands in any area's box, or is in an instance, is never in the way; `minimum` { config, game, floor } caps the
+// `countPlaying: true` counts the bots in those places as part of the crowd (and lets them leave when nobody is left): Bounty Hunter's crater; a bot that is in an instance is never in the way; `minimum` { config, game, floor } caps the
 // target at the game's own minimum players (a world config value, `game` when it is not set, never below `floor`). With
 // several rows an area fills the one least full first (count against bots in it).
 // `scope`: "area" (default) fills an area while a real player is in that area; "plan" fills every area while a real
@@ -70,7 +70,7 @@ function run(t) {
   /** A bot that is in a game (an instance, or a place that is not a waiting area) is not idle. */
   const idleOf = (area) => {
     const own = new Set(area.every.map((row) => row.index));
-    return bots.filter((bot) => own.has(bot.row) && !bot.instanced && !(bot.at && !inWaiting(bot.at) && (area.playing ?? []).some((place) => inPlace(bot.at, place))));
+    return bots.filter((bot) => own.has(bot.row) && !bot.instanced && (area.countPlaying || !(bot.at && !inWaiting(bot.at) && (area.playing ?? []).some((place) => inPlace(bot.at, place)))));
   };
   const realIn = (area) => [{ box: area.box, plane: area.plane }, ...(area.playing ?? [])].some((place) => t.realPlayersIn(place.box, place.plane ?? undefined).length > 0);
   const anyUse = areas.some(realIn);

@@ -14,7 +14,6 @@ server/plugins/player-sdk/plan/        sdk.plan: the deployment engine
 server/plugins/bots/plans/     what is deployed, as data
   data/<id>.json                       every plan the server ships with, one file each (solo/ and default/ hold those plans);
                                        `requires` lists its scripts, triggers and generators (a test checks it)
-  triggers/                            the one trigger still written as code (Minigames.Triggers.Bots.js: Bounty Hunter's)
 server/plugins/bots/Startup.Bots.js    hands sdk.plan the folder and that trigger (sdk.plan.configure); the .env's startup plans
 ```
 
@@ -204,8 +203,8 @@ checks every shipped plan is valid and names real scripts and triggers.
 **Add a trigger**: in the plan's JSON, `"trigger": { "id", "name", "uses": "fill-areas", "ask", "question", "args": { "areas": [...] } }`
 (the arguments are in [bot-scripts.md](bot-scripts.md#where-does-it-go-the-boundary-read-this-before-you-write-anything)); `sdk.plan`
 registers it under its `id` when the shipped plans load. A saved plan can use `fill-areas` with its own `args` the same way. Only when
-`fill-areas` cannot say what you need (and one more argument would not serve other plans) write a trigger as code with `defineTrigger`
-(from `player-sdk/plan/Plan.PlayerSdk`) in `bots/plans/triggers/`, list it in `bots/plans/../Startup.Bots.js`, and name it in a plan.
+`fill-areas` cannot say what you need, and one more argument would not serve other plans, write the new trigger as a built-in in `player-sdk/plan/`
+(next to `FillAreas.PlayerSdk.js`, with `defineTrigger`); a plan folder never holds code.
 A code trigger gets only `t`:
 
 | `t.` | |

@@ -1,7 +1,7 @@
 {
   "id": "bounty-hunter",
   "name": "Bounty Hunter crater",
-  "description": "Bots enter the Bounty Hunter crater and hunt each other, kitted for random combat bands.",
+  "description": "Bots enter the Bounty Hunter crater and hunt each other: a row for each combat band, each bot's style and skill picked by its script from the crater's mix.",
   "category": "minigames",
   "requires": {
     "scripts": [
@@ -13,21 +13,116 @@
   },
   "trigger": {
     "id": "bounty-hunter-crater",
-    "ask": false
+    "name": "A player is in the Bounty Hunter crater",
+    "description": "While a real player is in the crater or its fort, bots log in in the fort (one a tick, the least full band first) up to each band's count; with no real player there, its bots leave.",
+    "uses": "fill-areas",
+    "ask": false,
+    "question": "Bring in bots to hunt?",
+    "args": {
+      "areas": [
+        {
+          "box": [
+            3417,
+            4057,
+            3430,
+            4070
+          ],
+          "plane": 0,
+          "perTick": 1,
+          "countPlaying": true,
+          "playing": [
+            {
+              "box": [
+                3328,
+                3968,
+                3519,
+                4159
+              ],
+              "plane": 0
+            }
+          ]
+        }
+      ]
+    }
   },
   "variables": {
-    "bots": {
+    "perBand": {
       "type": "number",
-      "label": "Bots",
-      "default": 60,
-      "min": 2,
-      "max": 60
+      "label": "Bots a combat band",
+      "default": 12,
+      "min": 0,
+      "max": 12
     }
   },
   "rows": [
     {
       "script": "bounty_hunter",
-      "count": "$bots",
+      "count": "$perBand",
+      "params": {
+        "band": "32-80",
+        "style": "any",
+        "profile": "any"
+      },
+      "location": {
+        "x": 3423,
+        "y": 4061,
+        "z": 0
+      },
+      "prefix": "BhBot"
+    },
+    {
+      "script": "bounty_hunter",
+      "count": "$perBand",
+      "params": {
+        "band": "81-100",
+        "style": "any",
+        "profile": "any"
+      },
+      "location": {
+        "x": 3423,
+        "y": 4061,
+        "z": 0
+      },
+      "prefix": "BhBot"
+    },
+    {
+      "script": "bounty_hunter",
+      "count": "$perBand",
+      "params": {
+        "band": "101-110",
+        "style": "any",
+        "profile": "any"
+      },
+      "location": {
+        "x": 3423,
+        "y": 4061,
+        "z": 0
+      },
+      "prefix": "BhBot"
+    },
+    {
+      "script": "bounty_hunter",
+      "count": "$perBand",
+      "params": {
+        "band": "111-120",
+        "style": "any",
+        "profile": "any"
+      },
+      "location": {
+        "x": 3423,
+        "y": 4061,
+        "z": 0
+      },
+      "prefix": "BhBot"
+    },
+    {
+      "script": "bounty_hunter",
+      "count": "$perBand",
+      "params": {
+        "band": "121-126",
+        "style": "any",
+        "profile": "any"
+      },
       "location": {
         "x": 3423,
         "y": 4061,

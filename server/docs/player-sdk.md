@@ -627,7 +627,7 @@ NPCs, objects and portals to enter, reads what the client shows (varbits, widget
 NPCs/objects/ground items, worn items) and clicks. The minigames know nothing about bots: no
 bot checks, no `<game>:bot-turn` hook, no bot-only countdowns or exemptions. Keeping a game
 populated is a plan's business, never the script's: each game has a default plan whose trigger
-(`plugins/bots/plans/triggers/`, run by `sdk.plan`) logs bots in while a real player waits in a run of the plan,
+(defined in the plan's own JSON, run by `sdk.plan`) logs bots in while a real player waits in a run of the plan,
 asking that player first if the plan says so ([bot-scripts guide](agents/bot-scripts.md#plans-and-triggers-when-bots-come)).
 The join choice is a param (Castle Wars `team`, Pest Control `lander`, LMS `mode`). Their bots wear no cape, and Castle Wars
 bots no head item, so the team hood and cloak fit.

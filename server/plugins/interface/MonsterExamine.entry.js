@@ -94,7 +94,7 @@ function navigation(api, event) {
 function forget({ player }) { lastRequest.delete(player); viewed.delete(player); }
 module.exports = {
   name: 'MonsterExamine',
-  category: 'Ghostscape Plugin',
+  category: '@ Ghost Plugins @',
   description: 'Right-click a monster and choose Examine to see its combat stats, your estimated hit chance and searchable drop tables.',
   register(api) {
     api.registerCustomInterface(Layout.DEFINITION);

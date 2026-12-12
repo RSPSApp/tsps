@@ -200,7 +200,7 @@ function attach(pluginApi) {
   api.onPlayerDisconnect(forget);
   api.onServerShutdown(shutdown);
 }
-module.exports = { name: 'Bestiary', category: 'Ghostscape Plugin',
+module.exports = { name: 'Bestiary', category: '@ Ghost Plugins @',
   description: 'Type ::bestiary to browse monsters in 3D, search by name or NPC ID, and find known spawn locations on the world map.',
   register(api) { attach(api); },
   _test: { Layout, Navigation, open, click, find, receive, selectionChanged, forget, shutdown, render, PIN_LIFETIME_MS } };

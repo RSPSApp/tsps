@@ -7,7 +7,7 @@ the ordinary NPC text request.
 
 ## Bestiary companion
 
-After installation, the `Bestiary` server plugin appears under `Ghostscape Plugin`.
+After installation, the `Bestiary` server plugin appears under `@ Ghost Plugins @`.
 Type `::bestiary` in chat to open it, or `::bestiary goblin` to start with a search.
 It is also available in the Commands window (`Ctrl+/`). When Bestiary is enabled on
 the server, Monster Examine shows **Back to Bestiary**, **Find**, and **Clear pins**.

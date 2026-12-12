@@ -224,6 +224,7 @@ test('loading the installed Monster Examine entry enables the contextual capabil
   const entry = path.join(directory, 'MonsterExamine.plugin.js');
   const source = require.resolve('../plugins/interface/MonsterExamine.entry');
   fs.writeFileSync(entry, `module.exports = require(${JSON.stringify(source)});\n`);
+  t.mock.method(PM, 'loadPluginSwitches', () => ({ switches: new Map() }));
   PM.loadFromDirectory(directory);
   assert.ok(PM.getLoadedPluginFiles(directory)?.has(entry));
   assert.deepEqual(await probeExamine(t, contextualExaminer(t, false)), [

@@ -25,3 +25,14 @@ is a no-op fixture boundary.
 
 These are local native-client observations and active-cache script expectations. No RSProx
 recording of this client-only hover transition is claimed. Cache files are unchanged.
+
+## A rebuild under a resting pointer (#7460)
+
+The Demonic Pacts tree (647) rebuilds its floating panel about twice a second. Two things
+left the panel's buttons unhighlighted: a still pointer reused its cached hit test, which
+named the deleted children, and a child not drawn yet is 0x0, so a new hit test missed it.
+The highlight therefore came and went as the pointer moved. A rebuild now invalidates the
+cached hit test (`childRebuildCount`), and the hit test first lays out the children still
+waiting to be drawn (`layoutPendingRebuilds`). Check:
+`client/tests/widget-hover-stationary-rebuild.test.ts`; observed in a local headless client
+(every frame highlighted, still and moving). No recording covers this client-only behaviour.

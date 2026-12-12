@@ -828,9 +828,9 @@ function onEvent(kind) {
     const type = player ? Common.leagueOf(player) : null;
     if (type === null) return;
     const accepts = EVENT_KINDS.get(kind);
-    // Woodcutting supplies the actual tree tile, which can lie across a place boundary
-    // from the adjacent player. Other event kinds retain their existing player-location rule.
-    countTasks(player, type, (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event)), 1, kind === "chop-logs" ? event.location : undefined);
+    // A tree or station can lie across a place boundary from the adjacent player.
+    const location = kind === "chop-logs" ? event.location : event.stationLocation;
+    countTasks(player, type, (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event)), 1, location);
   };
 }
 

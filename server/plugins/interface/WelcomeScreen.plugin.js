@@ -44,7 +44,8 @@ function greet(player) {
   api.emitCustomEvent("welcome-screen:greeted", { player });
 }
 
-function login({ player, isNewAccount }) {
+function login({ player, isNewAccount, isTransient }) {
+  if (isTransient) return;
   greet(player);
   // Mobile, new accounts and Wilderness logins enter the world directly.
   if (isNewAccount || player.isPlayerBot?.() === true || inWilderness(player)

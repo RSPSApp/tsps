@@ -1,5 +1,6 @@
 import { World } from "../../../game/World";
 import { CombatSpells } from "../../../game/content/combat/magic/CombatSpells";
+import { PrivateArea } from "../../../game/model/areas/impl/PrivateArea";
 
 export class MagicOnPlayerPacketListener {
   public static cast(player: any, playerIndex: number, spellId: number): boolean {
@@ -16,7 +17,7 @@ export class MagicOnPlayerPacketListener {
 
     const attacked = World.getPlayers().get(playerIndex);
 
-    if (!attacked || attacked === player) {
+    if (!attacked || attacked === player || !PrivateArea.canInteract(player, attacked)) {
       player.getMovementQueue().reset();
       return false;
     }

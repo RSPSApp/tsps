@@ -1027,5 +1027,10 @@ export function createSculptTab(ctx) {
         clearTopology();
     }
 
-    return { renderTools, renderProperties, edit, endEdit, getBrush, onHover, faceOverlay, onKeyDown, syncValues, reset, beginConnection };
+    function deselect() {
+        endEdit(); options().faces = {}; selections.clear(); hovered = null; hoverHit = null; hoverFootprint.clear();
+        preview = null; options().placedGuides = []; options().placedGuidePick = null; guideStamp = null;
+        clearTopology();
+    }
+    return { renderTools, renderProperties, edit, endEdit, getBrush, onHover, faceOverlay, onKeyDown, syncValues, reset, deselect, beginConnection };
 }

@@ -260,7 +260,8 @@ test('exact-colour tool replaces across chosen gear views while preserving unrel
 
 test('entire-item palette application includes hidden worn/head views and keeps a single undo snapshot', async t => {
     const h = harness(t, { project: { name: 'Gear', kind: 'gear', parts: [part('body', 'inventory'), { ...part('head', 'maleHead'), visible: false }] }, variant: 'inventory' });
-    h.set('Apply to', 'all'); await h.click('Preview Rune palette');
+    assert.equal(h.doc.querySelectorAll('.paint-preset').length, 16);
+    h.set('Apply to', 'all'); await h.click('Preview Armadyl palette');
     assert.match(h.doc.getElementById('properties').textContent, /Applying also paints every other item view/);
     await h.click('Apply colours');
     assert.notEqual(h.state.project.parts[1].mesh.faces[0][3], red); assert.equal(h.state.project.parts[1].visible, false); assert.equal(h.history.length, 1);
@@ -341,6 +342,9 @@ test('cache-native textured cape can be painted, restored, saved and encoded wit
     const { ModelData } = await import('../../../client/rs/model/ModelData');
     const cache = new BuilderCache(fileURLToPath(new URL('../../..', import.meta.url)));
     try {
+        const tanz=cache.search('item','Tanzanite helm',0).rows.find(row=>row.name==='Tanzanite helm');assert.ok(tanz);
+        const tanzMesh=cache.describe('item',tanz.id,'inventory').mesh,sourcePalette=paletteFromParts([{mesh:tanzMesh}]),weights=colourChannels(tanzMesh).slice(0,12).map(row=>row.count);
+        const borrowed=createPalettePlan([part()],sourcePalette,{variation:0,weights,keepShading:false});assert.ok(borrowed.changes.some(change=>(change.to>>10)>=40&&(change.to>>10)<=55),'the real Tanzanite helm must contribute its purple');
         const source = cache.describe('item', 6570, 'male'), p = part('cape', 'male', structuredClone(source.mesh));
         const textured = p.mesh.textures.findIndex(id => id >= 0); assert.ok(textured >= 0);
         applyPaintPlan([p], createBrushPlan(p, [textured], gold, { textureMode: 'replace' })); assert.equal(p.mesh.textures[textured], -1);
@@ -369,4 +373,49 @@ test('skin brush writes the exact native wearer marker, preserves materials and 
     assert.equal(p.mesh.faces[0][3],4550,'automatic palettes protect exposed skin');
     assert.equal(p.mesh.faces[1][3],4550);
     h.set('Hex colour','#ff0000');assert.equal(h.state.paintTab.material,'colour');
+});
+
+
+for(const variant of ['inventory','male','female'])test(`gear palette applied from ${variant} updates all model views with the default scope`,async t=>{
+    const parts=['inventory','male','female','maleHead','femaleHead'].map(v=>({...part(v,v),visible:!v.endsWith('Head')}));
+    const h=harness(t,{project:{name:'Cohesive gear',kind:'gear',parts},variant,selected:variant}),before=structuredClone(parts);
+    await h.click('Preview Rune palette');assert.deepEqual(parts,before,'preview must not paint other views before Apply');await h.click('Apply colours');
+    assert.equal(h.history.length,1);
+    for(let i=0;i<parts.length;i++){assert.notDeepEqual(parts[i].mesh.faces,before[i].mesh.faces,parts[i].variant+' must receive the palette');assert.deepEqual(parts[i].mesh.faces,parts[0].mesh.faces);}
+});
+
+
+test('a palette chosen while a gear view reference is still loading keeps its preview',async t=>{
+    const h=harness(t,{project:{name:'Gear',kind:'gear',parts:[part('body','inventory'),part('worn','female')]},variant:'inventory'});
+    h.state.variant='female';h.state.selected='worn';
+    await h.click('Preview Rune palette');assert.ok(h.doc.querySelector('canvas[aria-label="After palette preview, current view"]'));
+    h.ctx.render();await h.click('Apply colours');assert.equal(h.history.length,1);assert.deepEqual(h.state.project.parts[0].mesh.faces,h.state.project.parts[1].mesh.faces);
+});
+
+
+test('borrowed palette variants include a contrasting source hue and reroll deterministically',()=>{
+    const green=C(27,6,40),pool=[green,C(28,6,60),C(27,5,20),C(46,7,46),C(0,0,12)],p=part();
+    const before=structuredClone(p),first=createPalettePlan([p],pool,{variation:0,keepShading:false});
+    assert.ok(first.changes.some(change=>(change.to>>10)===46),'the contrasting purple must be available as an accent rather than three green shades');
+    const next=createPalettePlan([p],pool,{variation:1,keepShading:false});assert.notDeepEqual(next,first);assert.deepEqual(next,createPalettePlan([p],pool,{variation:1,keepShading:false}));assert.deepEqual(p,before);assert.throws(()=>createPalettePlan([p],pool,{variation:-1}),/variation/);
+});
+
+for(const kind of ['npc','gear'])test(`${kind} borrowed palettes reroll previews without editing until Apply`,async t=>{
+    const p=part('body',kind==='gear'?'inventory':'body'),h=harness(t,{project:{name:'Reroll',kind,parts:kind==='gear'?[p,part('male','male'),part('female','female')]:[p]},variant:p.variant});
+    const source=mesh();source.faces=Array.from({length:30},(_,i)=>[0,1,2,i<12?C(27,6,40):i<20?C(28,6,60):i<26?C(27,5,20):C(46,7,46)]);
+    h.setApi(async route=>route.startsWith('search?')?{total:1,rows:[{id:55,name:'Contrasting donor'}]}:{name:'Contrasting donor',mesh:source});
+    h.doc.querySelector('.paint-search').dispatchEvent(new h.dom.window.Event('submit',{bubbles:true,cancelable:true}));await tick();h.doc.querySelector('.paint-source').click();await tick();
+    const before=structuredClone(h.state.project),colours=()=>[...h.doc.querySelectorAll('.paint-remaps input')].map(input=>input.value),first=colours(),loads=h.calls.length;await h.click('Reroll palette');assert.equal(h.calls.length,loads,'reroll uses cached source colours and face counts');assert.notDeepEqual(colours(),first);assert.deepEqual(h.state.project,before);assert.equal(h.history.length,0);
+    await h.click('Apply colours');assert.equal(h.history.length,1);assert.notDeepEqual(h.state.project,before);
+    if(kind==='gear')for(const other of h.state.project.parts)assert.deepEqual(other.mesh.faces,p.mesh.faces,'rerolls use the same palette across gear views');
+});
+
+
+test('palette rerolls usually match source face coverage but occasionally ignore it',()=>{
+    const green=C(27,6,40),purple=C(46,7,46),pool=[green,C(28,6,60),C(27,5,20),purple,C(0,0,12)],p=part();
+    p.mesh.faces=Array.from({length:10},(_,i)=>[0,1,2,i<9?red:blue]);
+    const weights=[100,60,40,20,5];
+    for(const variation of [0,1,2]){const plan=createPalettePlan([p],pool,{weights,variation,keepShading:false}),main=plan.changes.find(c=>c.faceId===0).to>>10;assert.ok(main>=27&&main<=28,'common source greens should usually cover the large destination area');}
+    const free=createPalettePlan([p],pool,{weights,variation:3,keepShading:false});assert.equal(free.changes.find(c=>c.faceId===0).to,purple,'occasional rerolls can promote a rare accent to the large area');
+    assert.throws(()=>createPalettePlan([p],pool,{weights:[1],variation:0}),/weights/);
 });

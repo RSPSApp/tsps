@@ -2,6 +2,7 @@ import { ClientState } from "../../../game/ClientState";
 import { resolveMapElement } from "../../../custom/sprites/CustomMapElement";
 import { hintArrow, hintArrowTileOffset, isHintArrowBlinkOn } from "../../../game/HintArrow";
 import type { InputManager } from "../../../game/InputManager";
+import { getQuestMinimapIcons } from "../../../game/worldMap/WorldMapTileIcons";
 import { profiler } from "../../../render/PerformanceProfiler";
 import { packWorldMapCoord } from "../../../rs/map/WorldMapArea";
 import { menuAction } from "../../../ui/menu/MenuAction";
@@ -2549,11 +2550,14 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                           }
                         | undefined;
                     for (const { mapX, mapY, baseX, baseY } of minimapMaps) {
-                        const icons = minimapIconProvider?.getMinimapIcons?.(
+                        const nativeIcons = minimapIconProvider?.getMinimapIcons?.(
                             mapX,
                             mapY,
                             playerLevel,
                         );
+                        const questIcons = osrsClient.renderer?.instanceActive ? undefined :
+                            getQuestMinimapIcons(mapX, mapY, playerLevel, osrsClient.mapElementTypeLoader);
+                        const icons = questIcons ? [...(nativeIcons ?? []), ...questIcons] : nativeIcons;
                         if (!icons || icons.length === 0) continue;
 
                         for (const icon of icons) {

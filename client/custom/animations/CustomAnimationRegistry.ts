@@ -1,3 +1,5 @@
+import { RigAnimationRegistry } from "./RigAnimationRegistry";
+import { validateNativeAnimation, type NativeAnimationRow, type RigAnimationRow } from "./RigAnimationData";
 import { decodeArchivedType } from "../../rs/config/ArchivedTypeLoader";
 import type { CacheInfo } from "../../rs/cache/CacheInfo";
 import type { Type } from "../../rs/config/Type";
@@ -11,6 +13,8 @@ import type { TypeConstructor, TypeLoader } from "../../rs/config/TypeLoader";
  * the animation's own (`framemaps`, id -> bytes), which the cache doesn't have.
  */
 export type CustomAnimationRow =
+    | RigAnimationRow
+    | NativeAnimationRow
     | {
         kind: "seq"; id: number; name: string; data: string; group: number; frames: Record<string, string>;
         framemaps?: Record<string, string>;
@@ -32,6 +36,7 @@ type SeqRow = Extract<CustomAnimationRow, { kind: "seq" }>;
 const MAX_PARTS = 64;
 
 const seqs = new Map<number, string>();
+const nativeReferences = new Map<number, NativeAnimationRow>();
 const spotanims = new Map<number, string>();
 const frameGroups = new Map<number, Map<number, Int8Array>>();
 const frameMaps = new Map<number, Int8Array>();
@@ -66,6 +71,19 @@ export const CustomAnimationRegistry = {
     register(row: CustomAnimationRow): void {
         if (row?.kind === "reset") {
             this.clear();
+            return;
+        }
+        if (row?.kind === "rig" || row?.kind === "native") {
+            if (row.kind === "rig") {
+                RigAnimationRegistry.accept(row);
+                nativeReferences.delete(row.id);
+            } else {
+                validateNativeAnimation(row);
+                nativeReferences.set(row.id, structuredClone(row));
+                RigAnimationRegistry.remove(row.id);
+            }
+            registered.set(`authored:${row.id}`, structuredClone(row));
+            this.revision++;
             return;
         }
         if (row?.kind === "frames") {
@@ -127,6 +145,8 @@ export const CustomAnimationRegistry = {
     },
     clear(): void {
         pending.clear();
+        nativeReferences.clear();
+        RigAnimationRegistry.clear();
         seqs.clear();
         spotanims.clear();
         frameGroups.clear();
@@ -140,6 +160,8 @@ export const CustomAnimationRegistry = {
         return [{ kind: "reset" }, ...registered.values()];
     },
     seq(id: number): string | undefined { return seqs.get(id); },
+    nativeReference(id: number): NativeAnimationRow | undefined { return nativeReferences.get(id); },
+    authoredIds(): number[] { return [...nativeReferences.keys(), ...RigAnimationRegistry.all().map(row => row.id)]; },
     spotanim(id: number): string | undefined { return spotanims.get(id); },
     /** A custom animation's frame files (file id -> frame bytes), by frame group. */
     frameGroup(group: number): ReadonlyMap<number, Int8Array> | undefined { return frameGroups.get(group); },

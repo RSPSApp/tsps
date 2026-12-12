@@ -52,6 +52,18 @@ export function fullSetRequirement(set,ownerId) {
     return {required:pieces.size,pieces:[...pieces.values()]};
 }
 
+export function copyGearItem(input, allocate, reserved = []) {
+    const item = validateProject(input);
+    if (item.kind !== 'gear') throw new Error('Choose a gear item.');
+    const oldId = item.id, oldDefinition = item.ids.definition;
+    item.id = `creation-${crypto.randomUUID().slice(0, 8)}`;
+    item.ids = allocate(reserved);
+    for (const passive of item.effects.passives) for (const piece of passive.set?.pieces ?? []) {
+        piece.itemIds = piece.itemIds.map(value => value === itemReference(oldId) || value === oldDefinition ? 'self' : value);
+    }
+    return item;
+}
+
 export function removeSetItem(set,id) {
     if(set.items.length===1)throw new Error('Keep one item in the set.');
     const item=set.items.find(item=>item.id===id);if(!item)return;

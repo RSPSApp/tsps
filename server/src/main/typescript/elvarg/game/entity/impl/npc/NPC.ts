@@ -219,6 +219,7 @@ export class NPC extends Mobile {
             this.setHitpoints(this.hitpoints = 10);
         } else {
             this.setHitpoints(this.getDefinition().getHitpoints());
+            this.movementCoordinator.setRadius(this.getDefinition().getWalkRadius() ?? 0);
         }
     }
     private static NPC_IMPLEMENTATION_MAP: Map<number, any>;

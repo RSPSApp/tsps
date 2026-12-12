@@ -6905,15 +6905,20 @@ export class OsrsClient {
      */
     private tryAutoLogin(): void {
         try {
-            const params = new URLSearchParams(window.location.search);
+            const url = new URL(window.location.href);
+            const fragment = new URLSearchParams(url.hash.slice(1));
+            const playtest = fragment.get("playtest");
+            const params = playtest ? fragment : url.searchParams;
             const username = params.get("username");
             const password = params.get("password");
             if (!username || !password) return;
 
-            // Clear URL params to prevent re-login on refresh
-            const url = new URL(window.location.href);
-            url.searchParams.delete("username");
-            url.searchParams.delete("password");
+            // One-use playtest credentials travel in the fragment, outside the HTTP request.
+            if (playtest) url.hash = "";
+            else {
+                url.searchParams.delete("username");
+                url.searchParams.delete("password");
+            }
             window.history.replaceState({}, "", url.toString());
 
             // Keep URL-param auto-login on the active environment's default server.
@@ -6937,7 +6942,8 @@ export class OsrsClient {
             }
             this.loginState.loginWithToken = false;
             this.updateGameState(GameState.CONNECTING);
-            this.sendLoginRequest();
+            if (playtest) void sendLogin(username, password, this.loadedCache?.info?.revision ?? 0);
+            else this.sendLoginRequest();
         } catch {}
     }
 

@@ -39,6 +39,8 @@ export class AreaManager {
             }
             if (boundaryIndex === -1) {
                 PluginManager.callArea(area, "leave", c, false);
+                // A phase may close its client while retaining ownership until deregistration.
+                if (c.canSetArea?.(null) === false) return;
                 previousArea = area;
                 area = null;
             }

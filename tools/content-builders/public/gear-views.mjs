@@ -30,7 +30,7 @@ export function createGearViews(ctx) {
     async function apply() {
         if(!preview||preview.project!==state.project||preview.snapshot!==stamp())throw new Error('The item changed. Generate the draft again.');
         const {plan}=preview;preview=null;ctx.stop?.();
-        ctx.change(()=>{state.project.parts=plan.parts;if(plan.iconSettings)Object.assign(state.project.settings,plan.iconSettings);state.variant=plan.targets[0];state.selected=plan.generated[0]?.id;
+        ctx.change(()=>{state.project.parts=plan.parts;state.project.visuals=plan.visuals;if(plan.iconSettings)Object.assign(state.project.settings,plan.iconSettings);state.variant=plan.targets[0];state.selected=plan.generated[0]?.id;
             state.reference=null;if(state.variant==='inventory')state.previewSet=false;});
         await ctx.updateReference?.();ctx.render();ctx.viewport.fit();
         ctx.status('Generated views applied. Tweak each view as needed. Undo restores the previous views.');
@@ -39,7 +39,7 @@ export function createGearViews(ctx) {
         if(state.project?.kind!=='gear')return;
         if(preview?.project!==state.project)preview=null;
         const area=el('section',{class:'property-section gear-view-generator'},el('h3',{text:'Generate from male worn'}));parent.append(area);
-        area.append(el('p',{class:'build-hint',text:'Carry your shape and paint edits into the other views, then tweak the fit.'}));
+        area.append(el('p',{class:'build-hint',text:'Carry shape, paint and visual layers into the other views, then tweak the fit.'}));
         const choose=el('select',{'aria-label':'Generate gear views',onChange:e=>{target=e.target.value;}},
             ...[['both','Female worn + inventory'],['female','Female worn'],['inventory','Inventory']].map(([value,text])=>el('option',{value,text,selected:target===value})));
         area.append(choose,button(pending?'Generating…':'Generate draft views',generate,{disabled:pending}));

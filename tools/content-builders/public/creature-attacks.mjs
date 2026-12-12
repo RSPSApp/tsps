@@ -1,4 +1,4 @@
-import { newAttack, attackRole, withPartAttack } from '/shared/creature-attacks.mjs';
+import { newAttack, attackRole, withPartAttack, removeAttack } from '/shared/creature-attacks.mjs';
 import { referencePicker } from '/picker.mjs';
 
 /** Modular attack selector, donor preview and mechanics editor. All mutations use
@@ -34,7 +34,7 @@ export function createCreatureAttacks(ctx) {
         const root=section(target,'Attacks'),select=el('select',{'aria-label':'Attack to edit'},el('option',{value:'',text:'Primary attack',selected:!selected()}),...rows().map(a=>el('option',{value:a.id,text:`${a.name} (${a.style[0]+a.style.slice(1).toLowerCase()})`,selected:selected()?.id===a.id})));
         select.addEventListener('change',()=>choose(select.value));root.append(select);
         const actions=el('div',{class:'animate-actions'});root.append(actions);
-        actions.append(button('Add attack',()=>change(()=>{const a=newAttack(state.project,`Attack ${rows().length+1}`);state.project.attacks??=[];state.project.attacks.push(a);state.motionRole=attackRole(a.id);}),{disabled:rows().length>=8}),button('Remove attack',()=>change(()=>{const a=selected();if(!a)return;state.project.attacks=rows().filter(r=>r!==a);for(const p of state.project.parts){delete p.motion?.keys?.[attackRole(a.id)];delete p.motion?.sequences?.[attackRole(a.id)];}state.motionRole='attack';}),{disabled:!selected()}));
+        actions.append(button('Add attack',()=>change(()=>{const a=newAttack(state.project,`Attack ${rows().length+1}`);state.project.attacks??=[];state.project.attacks.push(a);state.motionRole=attackRole(a.id);}),{disabled:rows().length>=8}),button('Remove attack',()=>change(()=>{const a=selected();if(!a)return;removeAttack(state.project,a.id);state.motionRole='attack';}),{disabled:!selected()}));
         const part=ctx.selected();if(!part||part.source.kind!=='npc'||part.mesh.vertexLinks)return;
         const donors=el('div',{class:'creature-attack-choices'});root.append(donors);
         const project=state.project,partId=part.id;

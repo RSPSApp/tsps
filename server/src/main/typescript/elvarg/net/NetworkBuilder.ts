@@ -21,6 +21,7 @@ import { BinaryChannel, HeadlessBinaryChannel, MAX_GAME_MESSAGE_BYTES, WebSocket
 import { BrowserHostHttpBridge, BROWSER_HOST_BRIDGE_HTML } from "./BrowserHostHttpBridge";
 import { BotPlayerSession } from "./BotPlayerSession";
 import { PlayerSession } from "./PlayerSession";
+import { TransientClients } from "./login/TransientLogins";
 import { CachePipeline } from "../game/cache/CachePipeline";
 import { ContentApi } from "./http/ContentApi";
 import { GatewayTarget } from "./http/GatewayTarget";
@@ -479,6 +480,7 @@ export class ClientConnection {
   private pendingLoginTimeout?: ReturnType<typeof setTimeout>;
   private pending?: PendingLogin;
   private loginExtension?: PluginLoginExtension;
+  private transientLogin?: NonNullable<ReturnType<typeof TransientClients.authenticate>>;
   /** The pendingNames keys this connection holds: its account and the character it will enter. */
   private reservedNames: string[] = [];
   private player?: Player;
@@ -1500,6 +1502,7 @@ export class ClientConnection {
   }
 
   private async login(rawUsername: string, password: string, revision: number, flags = 0): Promise<void> {
+    if (this.transientLogin || this.player) return;
     const tokenLogin = (flags & LOGIN_FLAG_TOKEN) !== 0;
     // A league world logs the account's league character in: a separate save under the same name.
     const profile = GameConstants.WORLD_PROFILE;
@@ -1528,6 +1531,21 @@ export class ClientConnection {
     }
     if (PlayerPunishment.IPBanned(this.channel.remoteAddress)) {
       this.failLogin(27, "Your IP address has been banned.");
+      return;
+    }
+    if (TransientClients.reserved(protocolName)) {
+      const local = this.channel.kind === "headless" || (this.channel.kind === "websocket"
+        && ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(this.channel.remoteAddress));
+      const ticket = local && !tokenLogin && TransientClients.authenticate(protocolName, password);
+      if (!ticket || World.getPlayerByName(protocolName) || ClientConnection.pendingNames.has(pendingKey(protocolName))) {
+        this.failLogin(3, "This temporary game session has expired. Start a new test.");
+        return;
+      }
+      this.transientLogin = ticket;
+      this.reservePendingName(pendingKey(protocolName));
+      this.pending = { username: protocolName, credentialName: protocolName, profile, passwordHash: "", save: null, loginTokens: null };
+      this.startPendingLoginTimeout();
+      this.send(encodeLoginResponse(true, -1, "", protocolName));
       return;
     }
     // The typed name is the account's, or one of its characters'; either logs in to the account.
@@ -1741,10 +1759,16 @@ export class ClientConnection {
       this.failLogin(4, "Your account has been disabled.");
       return;
     }
+    const transient = this.transientLogin;
+    if (transient && !TransientClients.available(transient)) {
+      this.releasePendingName();
+      this.failLogin(3, "This temporary game session has expired. Start a new test.");
+      return;
+    }
     // A banned primary bans the account, also when the ban lands after login.
     let primaryBanned: boolean;
     try {
-      primaryBanned = isBanned(pending.credentialName);
+      primaryBanned = !transient && isBanned(pending.credentialName);
     } catch (error) {
       console.error(`[login] failed to read the account of ${pending.credentialName}`, error);
       this.releasePendingName();
@@ -1762,7 +1786,7 @@ export class ClientConnection {
     session.setPlayer(player);
     player.setUsername(pending.username);
     try {
-      player.setDisplayName(DisplayNames.nameOf(pending.username));
+      player.setDisplayName(transient ? "Playtester" : DisplayNames.nameOf(pending.username));
     } catch (error) {
       console.error(`[login] failed to read the display name of ${pending.username}`, error);
     }
@@ -1775,7 +1799,8 @@ export class ClientConnection {
     if (capabilities & HANDSHAKE_CAPABILITY_NATIVE_CLIENT) player.setAttribute(NATIVE_CLIENT_ATTRIBUTE, true);
     if (pending.save) pending.save.applyToPlayer(player);
     else PlayerSave.applyAttributeDefaults(player);
-    if (isConfiguredDeveloperUsername(player.getUsername())) player.setRights(PlayerRights.DEVELOPER);
+    if (transient) player.setAttribute("bot-skip-persistence", true);
+    else if (isConfiguredDeveloperUsername(player.getUsername())) player.setRights(PlayerRights.DEVELOPER);
     player.setPasswordHashWithSalt(pending.passwordHash);
     // Remembered logins live on the primary; a non-primary's were saved there at login.
     if (pending.loginTokens && (Accounts.key(pending.credentialName) === Accounts.key(pending.username))) {
@@ -1794,15 +1819,25 @@ export class ClientConnection {
     this.startIdleCheck();
     CONNECTIONS.set(player, this);
     this.releasePendingName();
-    try { this.loginExtension?.entered?.(pending); }
-    catch (error) { console.warn(`[login] post-entry extension failed for ${pending.username}`, error); }
+    try {
+      if (transient) TransientClients.enter(transient, player);
+      else this.loginExtension?.entered?.(pending);
+    } catch (error) {
+      console.warn(`[login] post-entry extension failed for ${pending.username}`, error);
+      if (transient) {
+        this.cleanup("temporary_session_failed");
+        this.channel.close(1011, "Temporary session failed");
+        return;
+      }
+    }
     // Back aboard a boat they logged out on at sea.
-    Sailing.onLogin(player);
+    if (!transient) Sailing.onLogin(player);
     World.refreshActiveRegions();
     PluginManager.emitPlayerLogin({
       player,
       username: player.getUsername(),
-      isNewAccount: pending.save == null,
+      isNewAccount: !transient && pending.save == null,
+      isTransient: !!transient,
       profile: pending.profile,
     });
     this.sendPlayerBootstrap();
@@ -2104,6 +2139,7 @@ export class ClientConnection {
     if (this.idleCheck) clearInterval(this.idleCheck);
     this.clearPendingLoginTimeout();
     this.releasePendingName();
+    if (this.transientLogin) TransientClients.release(this.transientLogin);
     if (!this.player) return;
     // The disconnect hooks fire when the player leaves the world, which a player in
     // combat does only when it ends (World's removal queue).

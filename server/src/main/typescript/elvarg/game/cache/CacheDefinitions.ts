@@ -30,7 +30,7 @@ import { ArchivedDefinitionRegistry, ArchivedDefinitionBundle, ArchivedDefinitio
 import { archivedDefinitionBytes } from "./codec/rs/config/ArchivedDefinitionBytes";
 import { MAX_GAME_MESSAGE_BYTES } from "../../net/BinaryChannel";
 import { encodeContentData } from "../../net/protocol/ClientProtocol";
-import { customAnimation, customAnimationRows, registerSampledAnimations, sampledAnimationPackets, type SampledAnimationRow } from "./CustomAnimations";
+import { customAnimation, customAnimationRows, registerSampledAnimations, sampledAnimationPackets, type SampledAnimationRow, authoredAnimation, authoredAnimationRows, registerAuthoredAnimations, type AuthoredAnimationRow } from "./CustomAnimations";
 
 const STRUCT_PARAMS_OPCODE = 249;
 const CACHE_EDITOR_SOURCE = "cache-editor";
@@ -136,6 +136,7 @@ export class CacheDefinitions {
      */
     private static customDefinitions = new Map<string, CustomDefinitionFields>();
     /** Each source's rows (the cache editor's document, the custom pets); customDefinitions is all of them. */
+    private static privateDefinitionSources = new Set<string>();
     private static customDefinitionSources = new Map<string, Map<string, CustomDefinitionFields>>();
     private static customDefinitionCache = new Map<string, unknown>();
     private static customItemTypes = new Map<number, ObjType>();
@@ -303,6 +304,7 @@ export class CacheDefinitions {
     private static checkArchivedSampledAnimationIds(candidate: ArchivedDefinitionRegistry): void {
         for (const id of candidate.ids("seq")) {
             if (customAnimation(id)) throw new Error(`Archived sequence ${id} is already a sampled animation`);
+            if (authoredAnimation(id)) throw new Error(`Archived sequence ${id} is already an authored animation`);
         }
     }
 
@@ -625,12 +627,21 @@ export class CacheDefinitions {
     }
 
     static getSeq(id: number): SeqType {
-        const row = customAnimation(id);
+        const authored = authoredAnimation(id);
+        if (authored?.kind === "native") {
+            const base = this.getState().sequences.load(authored.baseSequenceId);
+            return Object.assign(Object.create(Object.getPrototypeOf(base)), base, {
+                id,
+                forcedPriority: authored.priority,
+            });
+        }
+        const row = authored ?? customAnimation(id);
         if (row) {
             const type = new SeqType(id, this.getState().info);
             type.frameLengths = [...row.frameLengths];
             type.frameIds = row.frameLengths.map(() => 0);
-            type.frameStep = row.loop ? row.frameLengths.length : -1;
+            type.frameStep = row.loop ? row.frameLengths.length - (authored?.loopStart ?? 0) : -1;
+            if (authored) type.forcedPriority = authored.priority;
             type.maxLoops = row.loop ? 99 : 1;
             type.looping = row.loop;
             type.priority = 0;
@@ -651,6 +662,15 @@ export class CacheDefinitions {
 
     static getCustomAnimations(): SampledAnimationRow[] {
         return customAnimationRows();
+    }
+
+    static registerAuthoredAnimations(rows: readonly AuthoredAnimationRow[], source: string, visibility: "public" | "private" = "public"): void {
+        const nativeCount = this.getState().archiveContext.counts.seq ?? 0;
+        registerAuthoredAnimations(rows, source, nativeCount, id => this.customSequences.has(id) || this.isCacheSeq(id), visibility);
+    }
+
+    static getAuthoredAnimations(includePrivate = false): AuthoredAnimationRow[] {
+        return authoredAnimationRows(includePrivate);
     }
 
     static getSampledAnimationPackets(): ReturnType<typeof sampledAnimationPackets> {
@@ -684,7 +704,7 @@ export class CacheDefinitions {
             case "varbit":
                 return state.varbits.archive.getFile(id) !== undefined;
             case "seq":
-                return this.customSequences.has(id) || this.isCacheSeq(id);
+                return !!(customAnimation(id) || authoredAnimation(id)) || this.customSequences.has(id) || this.isCacheSeq(id);
             case "spotanim":
                 return this.customSpotanims.has(id) || this.isCacheSpotanim(id);
             case "dbro":
@@ -735,6 +755,7 @@ export class CacheDefinitions {
         };
         const sequenceMap = decode("animation", sequences, SeqType, (id) => {
             if (customAnimation(id)) throw new Error(`Custom animation ${id} is already a sampled animation`);
+            if (authoredAnimation(id)) throw new Error(`Custom animation ${id} is already an authored animation`);
             return this.isCacheSeq(id);
         }, GamevalKind.SEQ);
         const spotanimMap = decode("graphic", spotanims, SpotAnimType, (id) => this.isCacheSpotanim(id), GamevalKind.SPOTANIM);
@@ -934,6 +955,7 @@ export class CacheDefinitions {
     static registerCustomDefinitions(
         rows: readonly { kind: string; id: number; baseId: number | null; fields?: Record<string, unknown> }[],
         source = CACHE_EDITOR_SOURCE,
+        visibility: "public" | "private" = "public",
     ): number {
         const next = new Map<string, CustomDefinitionFields>();
         const counts = this.getBaseCounts();
@@ -956,7 +978,10 @@ export class CacheDefinitions {
                 throw new Error(`Cannot encode custom definitions from ${source}: ${(error as Error).message}`);
             }
         }
-        this.customDefinitionSources.set(source, next);
+        if (next.size) this.customDefinitionSources.set(source, next);
+        else this.customDefinitionSources.delete(source);
+        if (next.size && visibility === "private") this.privateDefinitionSources.add(source);
+        else this.privateDefinitionSources.delete(source);
         this.customDefinitions = new Map([...this.customDefinitionSources.values()].flatMap((defined) => [...defined]));
         this.customCountFloor = null;
         this.customDefinitionCache = new Map();
@@ -971,8 +996,10 @@ export class CacheDefinitions {
         return undefined;
     }
 
-    static getCustomDefinitions(): Array<{ kind: string; id: number; baseId: number | null; fields: Record<string, unknown> }> {
-        return customDefinitionRows(this.customDefinitions);
+    static getCustomDefinitions(includePrivate = false) {
+        if (includePrivate) return customDefinitionRows(this.customDefinitions);
+        return [...this.customDefinitionSources].flatMap(([source, definitions]) =>
+            this.privateDefinitionSources.has(source) ? [] : customDefinitionRows(definitions));
     }
 
     static getCustomDefinitionDatasets() {
@@ -980,7 +1007,7 @@ export class CacheDefinitions {
         const editor = this.customDefinitionSources.get(CACHE_EDITOR_SOURCE);
         const datasets = [customDefinitionDataset(CACHE_EDITOR_SOURCE, editor ?? new Map())];
         for (const [source, definitions] of this.customDefinitionSources) {
-            if (source !== CACHE_EDITOR_SOURCE && definitions.size) {
+            if (source !== CACHE_EDITOR_SOURCE && definitions.size && !this.privateDefinitionSources.has(source)) {
                 datasets.push(customDefinitionDataset(source, definitions));
             }
         }

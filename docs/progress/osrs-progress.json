@@ -24237,6 +24237,7 @@
             "server/tests/crafting.test.cjs"
           ],
           "devNotes": [
+            "2026-12-12: the bank's Empty containers button deposits logs from carried or worn log and Forestry baskets. A Forestry basket with no logs deposits its kit's leaves instead. See https://oldschool.runescape.wiki/w/Container_items?oldid=15405728, server/tests/bank-empty-containers.test.cjs and docs/storage-items.md. Tooling and cleanup stays in-progress; Forestry clothes and cape pouches are outside this change.",
             "Main 281766303 (2 November 2026): #1902 adds the seated Friendly Forester in Draynor, introductory/help dialogue, native Forestry rewards shop, free kits, bark/noted-log prices, voucher quantities, refunds and permanent Ultimate Ironman log storage. Equipped kits enable events. Event rewards and shop transactions are complete; The core kit storage and basket sub-options are completed by #1990; see the latest note for remaining pouch/ration scope.",
             "Main 8403b60db (4 November 2026): #1990 — Forestry kit Fill/View/withdraw, automatic bark/leaves collection, basket sub-options/dismantling and stored-bark spending are implemented through shared persisted storage. Clothes/cape pouches and Forester rations run energy are still absent, so tooling keeps partial credit.",
             "Main 3b61a15a8 (6 November 2026): #2306 fix: apply Forester rations to felling-axe chops; #2636 Easter events: the 2026 Easter event, The brave chocolate egg; #2663 Store and keep gems in an open gem bag; #2669 Add the gem pouch and gem satchel; #2684 Add the gem tote and guard lower-tier crafting. Existing completion credit and documented limitations are retained unless explicitly updated below.",
@@ -48277,6 +48278,7 @@
             "server/plugins/interface/BankSpace.plugin.js"
           ],
           "devNotes": [
+            "2026-12-12: the bank's Empty containers button deposits from eligible containers available in cache 242, including worn log baskets, Forestry baskets and fish sack barrels. Anything that does not fit remains in its container. Wiki: https://oldschool.runescape.wiki/w/Container_items?oldid=15405728; native widget regression: server/tests/bank-empty-containers.test.cjs; full coverage and limits: docs/storage-items.md. The later Heavy bonesack is absent from the current cache. Existing task statuses are unchanged.",
             "Main 688f96a69: #1428 Withdraw-X, Deposit-X and Set custom quantity ask the server for the amount, as captured.",
             "Main b7fa4f6b9: #1341 bank space as live: one shared capacity (900 members / 400 F2P, +20 PIN, +40 account) and buying 50-slot blocks from a Banker.",
             "Recent work (9282b301, 7f9d2003, b1490a9b, b4e8fa8c, 12484027, 5c75d1c7): tab buttons and all-items tab, drag/drop swapping across tabs, cache-style faded placeholders that can be released, metadata-preserving deposit/withdraw, un-noting on deposit-all and a full-bank message. Remaining: dedicated bank regression coverage.",

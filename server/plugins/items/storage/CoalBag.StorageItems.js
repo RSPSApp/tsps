@@ -30,6 +30,7 @@ const family = {
   room: (player, _id, held) => capacity(player) - held.reduce((sum, entry) => sum + entry.amount, 0),
   gathers: (player) => Storage.hasOpen(player, family),
   bankEmpty: emptyToBank,
+  bankBulk: true,
 };
 
 /** The Smithing cape's perk (the max cape's too), asked of the SkillCapes plugin. */

@@ -46,6 +46,7 @@ const family = {
   announced: (player, id) => player.sendMessage(foundLine(id)),
   gathered: (player) => player.sendMessage(STRAIGHT_IN),
   bankEmpty: emptyToBank,
+  bankBulk: true,
 };
 
 /** Wiki Transcript:Gem bag: "You just found a/an [gem]!" */

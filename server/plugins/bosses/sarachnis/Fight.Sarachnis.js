@@ -3,7 +3,7 @@
  * captures docs/sarachnis.md and the NR/ReasonPS reference implementations):
  * - melee (8147) next to her, ranged (4410, projectile 1686, sound 555) further out,
  *   every 4 ticks; the hit lands from the projectile's travel (30 cycles a tick);
- * - every four standard attacks she says "Hsss!" and shoots the web (1687):
+ * - every four standard attacks she says "Hsss!" and shoots the web (1687, sound 541):
  *   it binds everyone in the room for 6 ticks under a web loc (Aranea boots avoid it
  *   with the captured message), then she sprints to another node at 2 tiles a tick
  *   (Wiki; the captures show the teleport hops) and keeps facing nobody;
@@ -33,7 +33,7 @@ let core = null;
 function stateOf(npc) {
   let state = states.get(npc);
   if (!state) {
-    state = { attacks: 0, nextWebTick: null, sprint: null, spawned: new Set(), minions: [], lastStyle: null };
+    state = { attacks: 0, sprint: null, spawned: new Set(), minions: [], lastStyle: null };
     states.set(npc, state);
   }
   return state;
@@ -126,6 +126,7 @@ function webRoom(npc) {
   npc.forceChat?.(Common.WEB_SAY);
   npc.setMobileInteraction(null);
   npc.setPositionToFace(null);
+  castSound(npc, SOUND.web);
   const players = Common.playersInRoom(npc);
   for (const player of players) {
     // The bind, the boots line and the web loc land with the visible bolt: the delay
@@ -348,15 +349,9 @@ function defineCombatMethod() {
         character.getCombat().setAttackDelay(1);
         return;
       }
-      // Live rev 243: the web + sprint runs on a ~22-tick cycle (20-24t between "Hsss!" casts),
-      // with the first web after 4 standard attacks (16t) when a fight starts.
-      const now = core.World.getProcessCycle();
-      if (state.nextWebTick == null) {
-        state.nextWebTick = now + Common.WEB_EVERY * Common.ATTACK_SPEED;
-      }
-      if (now >= state.nextWebTick || state.attacks >= Common.WEB_EVERY) {
+      // Every four standard attacks (Wiki): the web replaces the next one, then the count restarts.
+      if (state.attacks >= Common.WEB_EVERY) {
         state.attacks = 0;
-        state.nextWebTick = now + Common.WEB_INTERVAL_TICKS;
         // The web breaks the sequence: ranged on either side of it are not in a row.
         state.rangedStreak = false;
         webRoom(npc);

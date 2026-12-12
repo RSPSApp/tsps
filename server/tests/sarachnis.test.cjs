@@ -185,7 +185,6 @@ test("melee is edge-adjacent on the 5x5 body, ranged beyond it", () => {
 
 test("every fourth attack is the web, with the captured heal, sounds and freeze", () => {
   assert.equal(Common.WEB_EVERY, 4);
-  assert.equal(Common.WEB_INTERVAL_TICKS, 22);
   assert.deepEqual({ ...Common.HEAL }, { melee: 5, ranged: 10 });
   assert.equal(Common.WEB_FREEZE_TICKS, 6);
   assert.equal(Common.WEB_SAY, "Hsss!");
@@ -193,7 +192,7 @@ test("every fourth attack is the web, with the captured heal, sounds and freeze"
   assert.equal(Common.LEECH_MESSAGE, "Sarachnis leeches some health as she damages you.");
   assert.equal(Common.SOUND.ranged, 555);
   assert.deepEqual([...Common.SOUND.melee], [541]);
-  assert.equal(Common.SOUND.web, null);
+  assert.equal(Common.SOUND.web, 541);
   assert.deepEqual([...Common.SOUND.deathSynth], [542]);
   assert.ok(Common.ARANEA_BOOT_IDS.includes(29806));
 });
@@ -681,4 +680,40 @@ test("a death in a rented instance leaves its grave outside the thick web (Wiki,
   assert.equal(rented.feeMultiplier, 1, "normal death fees apply");
   assert.equal(ask(null).tile, null, "the public lair: the grave stays where the player died");
   assert.equal(ask({ owner }).tile, null, "another plugin's instance is not hers");
+});
+
+test("Sarachnis hit sound is 543 and death area sounds play at minion corpses only", () => {
+  assert.equal(core.NpcDefinition.forId(Common.BOSS_ID).getHitSound(), 543);
+  const synths = [];
+  const areas = [];
+  const player = {
+    getLocation: () => new Location(1840, 9900, 0),
+    getPrivateArea: () => null,
+    getHitpoints: () => 99,
+    getPacketSender: () => ({
+      sendSound: (id) => synths.push(id),
+      sendAreaSound: (id, x, y, z) => areas.push([id, x, y, z]),
+    }),
+  };
+  let minionHp = 30;
+  const minion = {
+    isRegistered: () => true,
+    getLocation: () => new Location(1846, 9902, 0),
+    getHitpoints: () => minionHp,
+    setHitpoints: (hp) => { minionHp = hp; },
+  };
+  const boss = {
+    getId: () => Common.BOSS_ID,
+    getLocation: () => new Location(1844, 9904, 0),
+    getPrivateArea: () => null,
+    getPlayersWithinDistance: () => [player],
+  };
+  Fight.reset(boss);
+  Fight.stateOf(boss).minions.push(minion);
+  Fight.onBossDeath({ npc: boss });
+  assert.equal(minionHp, 0);
+  assert.deepEqual(synths, [542]);
+  assert.deepEqual(areas, [[539, 1846, 9902, 0]]);
+  runTicks(1);
+  assert.deepEqual(areas, [[539, 1846, 9902, 0], [538, 1846, 9902, 0]]);
 });

@@ -509,7 +509,7 @@
     "8700": {"name": "Giant frog", "anims": {"attack": 1793, "block": 1794, "death": 1795}, "sounds": {"death": 839}},
     "8701": {"name": "Big frog", "anims": {"attack": 1793, "block": 1794, "death": 1795}, "sounds": {"death": 843}},
     "8702": {"name": "Frog", "anims": {"attack": 1793, "block": 1794, "death": 1795}, "sounds": {"death": 843}},
-    "8713": {"name": "Sarachnis", "anims": {"attack": 8147, "block": -1, "death": 8318}, "deathTicks": 7, "respawn": 16},
+    "8713": {"name": "Sarachnis", "anims": {"attack": 8147, "block": -1, "death": 8318}, "sounds": {"hit": 543}, "deathTicks": 7, "respawn": 16},
     "8714": {"name": "Spawn of Sarachnis", "anims": {"attack": 8147, "block": -1, "death": 8318}},
     "8715": {"name": "Spawn of Sarachnis", "anims": {"attack": 4410, "block": -1, "death": 8318}, "projectile": 1682},
     "8986": {"name": "Unicorn", "anims": {"attack": 289, "block": 290, "death": 292}, "sounds": {"death": 3835}},

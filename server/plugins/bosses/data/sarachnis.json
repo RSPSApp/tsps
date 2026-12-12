@@ -34,7 +34,6 @@
     "healMelee": 5,
     "healRanged": 10,
     "webEveryAttacks": 4,
-    "webIntervalTicks": 22,
     "webFreezeTicks": 6,
     "webMessage": "Sarachnis has webbed you in place!",
     "webSay": "Hsss!",
@@ -62,7 +61,7 @@
   "sounds": {
     "ranged": 555,
     "melee": [541],
-    "web": null,
+    "web": 541,
     "deathArea1": 539,
     "deathArea2": 538,
     "deathSynth": [542],

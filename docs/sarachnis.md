@@ -91,7 +91,7 @@ death fees (Wiki, Instance).
 | Cycle | Attacks | Speed |
 | --- | --- | --- |
 | Four standards | Melee 8147 next to her (lands same tick, sound 541), ranged 4410 with 1686 (sound 555) further out | 4 |
-| Web (5th) | 4410 + "Hsss!" with no facing, 1687 at everyone (no cast sound), bind 6 ticks under loc 34895 (shape 10, rotation 2) or the boots message, then the sprint to another node at 2 a tick (~22-tick cycle in rev 243) | 4 |
+| Web (5th) | 4410 + "Hsss!" with no facing, 1687 at everyone (sound 541 on slot webs), bind 6 ticks under loc 34895 (shape 10, rotation 2) or the boots message, then the sprint to another node at 2 a tick (Wiki: every 4 standards; live 3932/1000479/rev 243: 20-31 ticks between webs, 4-8 standards, mostly off the attack cycle) | 4 |
 
 - **Projectiles** (map_projanim_v2, submission 3932): start cycle 39, heights 32 to 64,
 angle 16 everywhere; ranged progress 48 with the end growing 10 a tile of travel
@@ -121,7 +121,7 @@ minions drop the leaver, the leaver drops them), and nothing out there re-aggros
 (1835, 9904), (1844, 9904) base tiles - picked at random excluding the one she stands on
 (10 sampled webs: always moves, 3-5 hops, destinations only ever these four; Wiki's
 "short distance" is loose). The hops go out as bare teleports - no sequence, no spotanim,
-no run mask anywhere in 3932 or rev 243 - with no hop sound (543 `kilrag_hit` is her hit sound when damaged). No facing or
+no run mask anywhere in 3932 or rev 243 - with no hop sound (543 `kilrag_hit` is her hit sound in `npc-combat-defs.json`). No facing or
 retaliation while sprinting; attacks pause until she arrives, about a tick later. Aranea
 boots negate the bind only - she still relocates (captured with the boots message up).
 - **Death:** 8318, drops and removal 7 ticks later ("Your Sarachnis kill count is: ..." on

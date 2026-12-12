@@ -129,6 +129,14 @@ test("a player at the edge stays put but is still knocked down", (t) => {
 });
 
 test("the knockdown ends when the wave's tethers drop, so the player can walk off (#7131)", (t) => {
+  knockdownEnds(t, false);
+});
+
+test("a loss inside the wave's two ticks still stands the player up", (t) => {
+  knockdownEnds(t, true);
+});
+
+function knockdownEnds(t, lost) {
   t.mock.method(RegionManager, "canMoveIsBlocked", () => true);
   const delayed = [];
   t.mock.method(Shared, "later", (_fight, _ticks, action) => {
@@ -147,6 +155,6 @@ test("the knockdown ends when the wave's tethers drop, so the player can walk of
   const attacks = new Attacks(fight);
   attacks.waveHits();
   assert.equal(player.animations.at(-1).id, 7211);
-  delayed.forEach((action) => action());
-  assert.equal(player.animations.at(-1).id, -1, "the looping knockdown is reset");
-});
+  if (lost) attacks.clearAll(); else delayed.forEach((action) => action());
+  assert.equal(player.animations.at(-1).id, 534, "human_getup ends the looping knockdown (rec 1001799 ticks 328 to 330)");
+}

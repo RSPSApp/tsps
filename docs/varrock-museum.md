@@ -145,6 +145,34 @@ The five finds (old and ancient symbol, old and ancient coin, pottery) go in cas
 - A find used on an archaeologist is assessed itself, whatever else is carried. Talk-to's "I found
   something interesting." keeps the transcript's order.
 
+# Timeline painting: King Lathas (display 46)
+
+The painting (loc 24620, "Painting", option Study) on the second floor, by the north wall at
+3256,3455, opens the timeline display (vm_timeline, 534) like the display cases do.
+
+## From rsprox captures (local 1002305 ticks 932-939; revision 242)
+
+- Study, on arrival: busy (12393) 1, sequence 6383, the Kudos HUD closed, the text and display
+  number "46", `vm_timeline_map_text` hidden, then the painting's 16 model components
+  (`vm_timeline_king_lathas_painting_model_1`-`_16`, 534:66-81) get models 25520 and
+  25532-25546. No spinner script (the cases run `set_spinner`), then script 2524 `[0, 100]`
+  and the modal. Closing it is the display cases' reset.
+
+## From the Wiki (Transcript:Painting (Varrock Museum))
+
+- "5th Age - yr 98" and "A portrait of King Lathas of Ardougne.", and after telling Historian
+  Minas about Making History the longer text on the king's line and the marketplace.
+
+## Ours
+
+- **Recorded difference:** local 1002305 has Making History reported (`vm_lathas` 1) and still
+  shows the short text. The Wiki notes the display's text was updated at an unknown date and
+  calls the post-Making History text likely incorrect, but still lists it, so it is what we show.
+- Museum's Study hides `vm_timeline_map_text` on every timeline display it opens (live does for
+  the cases and the painting). The Golem's case 30 is that quest's own Study. Display 34 (world
+  map) differs live: 5 models, no spinner, and the caption shown again (1002305 tick 803); not
+  done yet.
+
 # Curator Haig Halen: Sailing salvaging relics
 
 Code: `server/plugins/world/museum/SalvagingRelics.Museum.js`; test:

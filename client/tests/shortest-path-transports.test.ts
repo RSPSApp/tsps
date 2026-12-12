@@ -1,4 +1,5 @@
 import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Requirements, type PlayerSnapshot, type RoutingSettings } from "../game/plugins/shortestpath/requirement/Requirements";
 import { loadTransports } from "../game/plugins/shortestpath/resources";
@@ -18,6 +19,42 @@ import { TransportType } from "../game/plugins/shortestpath/transport/TransportT
 import { packWorldPoint as p, UNDEFINED } from "../game/plugins/shortestpath/WorldPointUtil";
 
 const variations = parseItemVariations(readFileSync("public/shortestpath/item-variations.tsv", "utf8"));
+
+// --- Data parity: every bundled TSV is byte-identical to Skretzo/shortest-path v1.23.1 (0effba9d) -
+// Git blob ids from `git ls-tree 0effba9d src/main/resources`; re-sync the files and this list together.
+{
+    const upstream: Record<string, string> = {
+        "item-variations.tsv": "a686288b9f7601938c52c733adc87ecc0e109c6a",
+        "transports/agility_shortcuts.tsv": "2c81b866b9da70018817e5f8afdae6d8c7013788",
+        "transports/boats.tsv": "33fa652b1bdb654c7fc629472b83b796cfbd2302",
+        "transports/canoes.tsv": "8b00d93049abf133e7d38d496ad860dae00ebb27",
+        "transports/charter_ships.tsv": "a06da223728f40d213a18f9b554406c7e3bd9dad",
+        "transports/fairy_rings.tsv": "abc302b2d5d98c6c3a2e85d72ebac81c9390bb13",
+        "transports/gnome_gliders.tsv": "7900bee20cae7b2bb21be7c47c8f4b9fad193ad9",
+        "transports/hot_air_balloons.tsv": "e21afb006898aef1b169887a72f10b5a2f4c500f",
+        "transports/magic_carpets.tsv": "993491c304621ad6992699d9e153e597bac5432b",
+        "transports/magic_mushtrees.tsv": "a80cca23d4b687c7f71006d80e0dda0beb9150eb",
+        "transports/minecarts.tsv": "848c4018fbf955cc3201f2e55ded7be3845eaaa9",
+        "transports/quetzal_whistle.tsv": "d303198c3671b8a1e430a8f7996ae876d0e5478b",
+        "transports/quetzals.tsv": "073606bb11afdfd4ecbf24825137fbcfeaa59039",
+        "transports/ships.tsv": "6af92110b3a7c591f89683bd7c9c07f961864906",
+        "transports/spirit_trees.tsv": "85d14109bd42058d388071769ba17a89194d8a8a",
+        "transports/teleportation_items.tsv": "0459a0f7e03d5444bcd863373bcc7045f5ccf7aa",
+        "transports/teleportation_levers.tsv": "add546c3ae62251908ddba9728826c7526404b81",
+        "transports/teleportation_minigames.tsv": "54a3abe7fe6bc5b075cd085cd3f8b3677e121b50",
+        "transports/teleportation_portals.tsv": "6d1372b29af49bd45be1159e6d82f2fda3c15985",
+        "transports/teleportation_spells.tsv": "2ec2fa107bb0408ab16576d89d3e65799c6d2ec7",
+        "transports/teleportation_spells_home.tsv": "d20f9e362870667f169fd06248ec3e9d01ec8960",
+        "transports/teleportation_tablets.tsv": "4ba5f191ccf4952bee3c350d7992a455c93931c9",
+        "transports/transports.tsv": "e532cdc1e3e3ec6629bf5a192eb10b71c4f3c09a",
+        "transports/wilderness_obelisks.tsv": "66413c5c97a9bca0631dad143df072790ad78a3b",
+    };
+    for (const [file, blob] of Object.entries(upstream)) {
+        const bytes = readFileSync(`public/shortestpath/${file}`);
+        const id = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+        assert.equal(id, blob, `${file} matches upstream v1.23.1`);
+    }
+}
 
 // --- TsvParser: commented or bare header, CRLF, comment rows, empty cells ------------------------
 {
@@ -139,6 +176,22 @@ async function main(): Promise<void> {
     assert.equal(check(ectophial!), null, "the bank counts with Inventory and Bank");
     settings.teleportationItem = "INVENTORY";
     assert.equal(check(ectophial!), "ITEM_REQUIREMENT", "but not with Inventory");
+
+    // Teleport tablets: their own file upstream since v1.23.1; they follow the item modes and are used up.
+    const tablet = find("Varrock tablet", TransportType.TELEPORTATION_TABLET);
+    assert.ok(tablet.isConsumable, "a tablet is used up");
+    assert.ok(!all.some((t) => t.type === TransportType.TELEPORTATION_ITEM && t.displayInfo === "Varrock tablet"), "and is no longer an item row");
+    player.carried = new Map([[8007, 1]]);
+    assert.equal(check(tablet), null, "a tablet in the inventory");
+    settings.cost = (key) => (key === "costConsumableTeleportationItems" ? 9 : 0);
+    assert.equal(new Requirements(player, settings).additionalCost(tablet), 9, "priced as a consumable item");
+    settings.cost = (key) => (key === "costTeleportationSpells" ? 7 : 0);
+    settings.teleportationItem = "INVENTORY_NON_CONSUMABLE";
+    assert.equal(check(tablet), "TELEPORT_MODE", "(perm) drops tablets");
+    settings.teleportationItem = "NONE";
+    assert.equal(check(tablet), "TYPE_DISABLED", "None drops tablets");
+    settings.teleportationItem = "INVENTORY";
+    player.carried = new Map();
 
     // Whole networks wait for their quest; fairy rings also for a Dramen staff.
     const glider = all.find((t) => t.type === TransportType.GNOME_GLIDER)!;

@@ -105,11 +105,12 @@ export class QuestHelperSession {
         this.noteStarted(result.questProgress ?? []);
         const updated = new Map(result.questProgress?.map(quest=>[quest.questKey,quest]) ?? []);
         const currentCatalog = this.state.catalog ? {...this.state.catalog,quests:this.state.catalog.quests.map(quest=>({...quest,...updated.get(quest.questKey)}))} : null;
-        const catalog = (result.status === "complete" || result.status === "closed") && currentCatalog ? {
+        // A shut-down helper ("closed") does not mean finished: questProgress says whether it is.
+        const catalog = result.status === "complete" && currentCatalog ? {
             ...currentCatalog,
             quests: currentCatalog.quests.map(quest => quest.questKey === result.questKey ? { ...quest, status: "FINISHED" as const } : quest),
         } : currentCatalog;
-        this.patch({ result, catalog, status: result.status === "active" ? "Guided route active" : result.status === "complete" || result.status === "closed" ? "Quest complete" : result.status === "unsupported" ? "This route is unsupported" : "Quest Helper is unavailable", failed: false });
+        this.patch({ result, catalog, status: result.status === "active" ? "Guided route active" : result.status === "complete" || result.status === "closed" && updated.get(result.questKey)?.status === "FINISHED" ? "Quest complete" : result.status === "unsupported" ? "This route is unsupported" : "Quest Helper is unavailable", failed: false });
         return true;
     }
     acceptCatalog(data: unknown): boolean {

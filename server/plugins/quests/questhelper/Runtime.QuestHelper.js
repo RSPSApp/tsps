@@ -138,7 +138,7 @@ class QuestHelperRuntime {
   if(state.busy)throw new Error('Quest Helper is still evaluating the previous headless call');
   state.busy=true;
   try {
-   let snapshot=options.snapshot,response=null,rounds=0,unresolved=[],lastRequests='';
+   let snapshot=options.snapshot,response=null,rounds=0,unresolved=[],lastRequests='',reopened=false;
    // Values already discovered for this route, refreshed from the server on every call: the chain
    // is walked once, not once per tool call.
    state.requested??=new Set();
@@ -159,6 +159,9 @@ class QuestHelperRuntime {
      response=await this.bridge.evaluate(request).catch(error=>{throw catalogError??error;});
     }
     if(this.agents.get(player)!==state)throw new Error('Quest Helper session was closed while evaluating');
+    // The agent tool reports a finished quest as "complete": the panel's shut down ("closed")
+    // dropped the engine session, so open the quest again once, which shows "Quest completed!".
+    if(response.status==='closed'&&!reopened){reopened=true;state.engineSession=randomUUID();continue;}
     // A step that reads state the snapshot omits asks for it instead of failing. Answer from the
     // server and ask again, bounded: the browser does the same between two snapshots.
     const requests=Array.isArray(response.requests)?response.requests:[];

@@ -182,7 +182,11 @@ public final class BridgeEngine implements AutoCloseable {
         boolean changed = s.updateQuest();
         // QuestManager.handleVarbitChanged: a quest that has just become finished (or whose
         // helper has no step left) is shut down and the sidebar returns to the quest list.
-        if (changed && s.helper.getCurrentStep() == null || s.helper.hasQuestStateBecomeFinished()) {
+        // Known difference: live OSRS only holds the stages the helper has steps for, but tsps
+        // also holds others (A Kingdom Divided 1, 11, 25...). A quest still in progress at such
+        // a stage stays open as "unavailable" instead of shutting down.
+        if (changed && s.helper.getCurrentStep() == null && s.helper.isCompleted()
+            || s.helper.hasQuestStateBecomeFinished()) {
           sessions.remove(id);
           s.stop();
           result.add("pluginMessages", s.drainPluginMessages());

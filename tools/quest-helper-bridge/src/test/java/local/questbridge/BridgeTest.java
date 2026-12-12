@@ -91,6 +91,20 @@ class BridgeTest {
   }
 
   @Test
+  void aStageWithNoStepWhileStillInProgressDoesNotShutDown() {
+    try (var engine = new BridgeEngine()) {
+      var req = request("gap", 1, "CooksAssistant");
+      cookAt(req, 1, 1, "IN_PROGRESS");
+      assertEquals("active", engine.evaluate(req).get("status").getAsString());
+      // tsps holds stages the helper has no step for (A Kingdom Divided 1, 11...): not finished.
+      cookAt(req, 2, 2, "IN_PROGRESS");
+      var result = engine.evaluate(req);
+      assertEquals("unavailable", result.get("status").getAsString(), result.toString());
+      assertTrue(engine.closeSession("gap"), "the session stays open");
+    }
+  }
+
+  @Test
   void openingAnAlreadyFinishedQuestShowsQuestCompleted() {
     try (var engine = new BridgeEngine()) {
       var req = request("done", 1, "CooksAssistant");

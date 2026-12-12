@@ -295,7 +295,7 @@ behind the `bots:control` custom event:
 | `script-triggers` | the triggers a script can wait for | `bot_plan` (`op: "triggers"`, `script`) | (`::bots` solo plans) |
 | `plan-stop-all` | stop every run | `bot_plan` (`op: "stop_all"`) | `::bot plan stopall`, `::bots` Running tab |
 | `setup` | change an online player's account where they stand (below; `sdk.plan.setup`) | `run_script` (`players`, `setup`) | `::bot setup` |
-| `params` | change a running script's parameters; it starts again with them at once | `set_bot_params` | `::bot params` |
+| `params` | change a running script's parameters; it starts again with them at once | `bot_plan` (`op: "params"`) | `::bot params` |
 | `run` | a takeover run: code or a script on the bot, instead of its own | `execute_code`, `run_script` | |
 | `release` | end a takeover or hold: back to its script | `release_bot` | `::bot release` |
 | `hold` | stop everything and stand still until release | `hold_bot` | `::bot hold` |
@@ -500,7 +500,7 @@ The skilling routines are the `skilling` script's own data (below).
 
 The PvP bots are a bot script, `pvp_fighter`
 (`plugins/bots/bot-scripts/PvpFighterScript.plugin.js`), deployed and controlled like any other:
-`::bot pvp_fighter`, `run_script`, `set_bot_params`, a startup group.
+`::bot pvp_fighter`, `run_script`, `bot_plan` (`params`), a startup group.
 
 | Parameter | Choices | |
 | --- | --- | --- |
@@ -639,7 +639,7 @@ A bot plan is a saved list of rows; a row is a script with parameters on either 
 `run_script` is the same thing as an automatic plan: both go through `sdk.plan`, whose
 host assigns the script to a bots-plugin bot and runs it through the player SDK on anyone else.
 Stopping a plan logs its new bots out and ends the script on its players. What the MCP adds is
-intervention on top: `execute_code` takes a bot over, `set_bot_params` changes the running
+intervention on top: `execute_code` takes a bot over, `bot_plan` `params` changes the running
 script, `stop_execution` ends it.
 
 ## Decisions

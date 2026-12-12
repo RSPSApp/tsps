@@ -377,7 +377,7 @@ Use your own worktree's agent MCP ([testing.md](testing.md)); never another work
 | Triggers | `bot_plan { op: "triggers" }` | the triggers a run can wait for; `ask` asks the waiting player first |
 | Stop | `stop_execution { player }` (a run), `remove_bot { player }` (log a bot out), `bot_plan { op: "stop", id }` (a run by its name, or every copy of a plan; its bots, and scripts it ran on players), `{ op: "stop_all" }` | |
 | Watch | `execution_status { player }`, `list_bots { filter? }`, vision tools | status, last result, errors, log lines |
-| Alter a running bot | `set_bot_params` (merges, restarts at once), `run_script { players, setup }` (levels, items, place) | a setup works on any online player, not only bots: the default way to set up a test account |
+| Alter a running bot | `bot_plan { op: "params", id: <run>, params, rowIndexes?, bots? }` (a run's script parameters, live: merges, restarts its scripts at once, and a trigger's later bots get them too; the saved plan is unchanged), `run_script { players, setup }` (levels, items, place) | a setup works on any online player, not only bots: the default way to set up a test account |
 | Pause / resume | `hold_bot`, `release_bot` | release also ends a takeover |
 | Read one plan | `bot_plan { op: "get", id }` | its rows, variables, trigger, runs and every row's script `parameters` |
 | Change part of a plan | `bot_plan { op: "update", id, changes }` | `changes`: name, description, rows, variables (merged, null removes), trigger (null removes) |

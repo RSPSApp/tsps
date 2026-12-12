@@ -235,6 +235,7 @@ const actions = {
   "script-triggers": ({ script }) => Plan.scriptTriggers(script),
   "play-many": playMany,
   "plan-stop": (args) => stopPlan(args),
+  "plan-params": ({ id, params, rows, bots, replace }) => Plan.setParams(id, { params, rows, bots, replace }),
   "plan-stop-all": () => Plan.stopAll(),
 };
 
@@ -323,6 +324,7 @@ function runs(name, script) {
 Plan.useHost({
   deployBots: hostDeploy,
   removeBot: (name) => Host.remove(name),
+  setParams: (name, params, replace) => setParams({ username: name, params, replace }),
   entries: () => Host.entryList(),
   play: (args) => hostPlay(args),
   unplay: (name) => unplay(name),

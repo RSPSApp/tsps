@@ -118,13 +118,6 @@ module.exports = function registerSdkTools(ctx, { emit }) {
   );
 
   tool(
-    "set_bot_params",
-    "Change the parameters of the script a bot is running; it starts again with them at once. Merges with the current ones unless replace=true.",
-    { player, params: z.record(z.any()), replace: z.boolean().default(false) },
-    async ({ player: username, params, replace }) => control("params", { username, params, replace }),
-  );
-
-  tool(
     "release_bot",
     "End a takeover (code or a script run on the bot from here) or a hold: the bot carries on with its script.",
     { player },
@@ -154,11 +147,15 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "bot_plan",
-    "Everything with bot plans (sdk.plan; every deployment is a plan's): get, save (new or replace), update (change part of one), delete, preview, parameters, deploy (run it: on new bots, or with `players` on one online player when the plan is solo, a plan of exactly one bot), stop, stop_all, and triggers (what a run can wait for; with `script`, the triggers one script can wait for: run_script). get: one plan's full definition (rows, variables, trigger), what runs of it, and `parameters`: every row's script parameters with their values (set on the row, from a plan variable \"$name\", or the script's default) next to the row's count and place. parameters: the same with `variables` and `rows` as a deploy would take them. update: `changes` over the current plan: name, description, rows (the whole list), variables (merged; a variable set to null is removed), trigger ({ id, ask?, question? } or null to remove it); running copies are not changed. Every script has a solo plan named <script>_solo (one bot on it: deploy it on new bots or on one player; a plan of several bots takes no `players` and always logs new bots in). Plans have a `category` (skilling, combat, quests, minigames, world, tools), the only thing that has one: scripts have none. Every run is a copy of the plan named plan_1, plan_2 (any number run side by side). deploy: a plan with a trigger (e.g. castle-wars: a real player waiting alone) runs as a copy that waits for it and logs bots in as it fires, with `variables`; `trigger` picks another trigger, or \"now\" to log the bots in at once (a plan with no trigger always does); `ask` asks the waiting player first. Triggers live with plans, never in a bot script or a content plugin. preview: what a deploy would do without starting anything; give the same `location`, `variables` and `trigger` as deploy. Rows without a location log in at `location`; `rows` replaces the rows for this deploy only. stop: stops a copy (id plan_1) or every copy of a plan (its bots log out; an automatic plan from run_script too). stop_all: stops everything that runs. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z }, setup? } or { script?, players: [names], params?, setup? } to set up and/or run a script on players already online] } with 1-12 rows, and optionally `trigger: { id, ask? }` and `category`; it adds or replaces the plan.",
+    "Everything with bot plans (sdk.plan; every deployment is a plan's): get, save (new or replace), update (change part of one), delete, preview, parameters, deploy (run it: on new bots, or with `players` on one online player when the plan is solo, a plan of exactly one bot), stop, stop_all, and triggers (what a run can wait for; with `script`, the triggers one script can wait for: run_script). get: one plan's full definition (rows, variables, trigger), what runs of it, and `parameters`: every row's script parameters with their values (set on the row, from a plan variable \"$name\", or the script's default) next to the row's count and place. parameters: the same with `variables` and `rows` as a deploy would take them. params: change a RUN's script parameters live (`id` a run name like castle-wars_1, or a plan id for every copy; `params`, merged unless `replace`; `rowIndexes` or `bots` to narrow it): its bots' scripts start again with them and the run's rows carry them, so bots a trigger logs in later get them too; the saved plan is not changed. update: `changes` over the current plan: name, description, rows (the whole list), variables (merged; a variable set to null is removed), trigger ({ id, ask?, question? } or null to remove it); running copies are not changed. Every script has a solo plan named <script>_solo (one bot on it: deploy it on new bots or on one player; a plan of several bots takes no `players` and always logs new bots in). Plans have a `category` (skilling, combat, quests, minigames, world, tools), the only thing that has one: scripts have none. Every run is a copy of the plan named plan_1, plan_2 (any number run side by side). deploy: a plan with a trigger (e.g. castle-wars: a real player waiting alone) runs as a copy that waits for it and logs bots in as it fires, with `variables`; `trigger` picks another trigger, or \"now\" to log the bots in at once (a plan with no trigger always does); `ask` asks the waiting player first. Triggers live with plans, never in a bot script or a content plugin. preview: what a deploy would do without starting anything; give the same `location`, `variables` and `trigger` as deploy. Rows without a location log in at `location`; `rows` replaces the rows for this deploy only. stop: stops a copy (id plan_1) or every copy of a plan (its bots log out; an automatic plan from run_script too). stop_all: stops everything that runs. save: `plan` is { id, name, description?, rows: [{ script, count, params?, location?: { x, y, z }, setup? } or { script?, players: [names], params?, setup? } to set up and/or run a script on players already online] } with 1-12 rows, and optionally `trigger: { id, ask? }` and `category`; it adds or replaces the plan.",
     {
-      op: z.enum(["get", "save", "update", "delete", "preview", "parameters", "deploy", "stop", "stop_all", "triggers"]),
+      op: z.enum(["get", "save", "update", "delete", "preview", "parameters", "params", "deploy", "stop", "stop_all", "triggers"]),
       id: z.string().optional().describe("The plan id (every op but save and triggers)"),
       script: z.string().optional().describe("For triggers: only the triggers this script can wait for"),
+      params: z.record(z.any()).optional().describe("For params: the new script parameters, merged with the current ones unless replace"),
+      rowIndexes: z.array(z.number().int().min(0)).max(12).optional().describe("For params: only these rows of the run (0 is the first)"),
+      bots: z.array(z.string()).max(100).optional().describe("For params: only these bots (the run's rows stay as they are)"),
+      replace: z.boolean().optional().describe("For params: replace the parameters instead of merging"),
       changes: z.record(z.any()).optional().describe("For update: { name?, description?, rows?, variables?, trigger?, category? } over the current plan"),
       players: z.array(z.string()).max(100).optional().describe("For preview and deploy of a solo plan (exactly one bot): run it on this one online player instead of a new bot (a real player too, your own included); a plan of several bots refuses it"),
       location: z.object({ x: z.number().int(), y: z.number().int(), z: z.number().int().default(0) }).optional().describe("For preview and deploy: where rows without a location log in"),
@@ -168,7 +165,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
       variables: z.record(z.any()).optional().describe("For preview, parameters and deploy: values for the plan's variables (bot_plans lists them), e.g. { skillers: 20, where: \"here\" }; the rest keep their defaults"),
       rows: z.array(z.record(z.any())).max(12).optional().describe("For preview, parameters and deploy: the plan's rows as this deploy runs them (script parameters changed, say); the plan itself is unchanged"),
     },
-    async ({ op, id, script, location, plan, variables, ask, trigger, changes, players, rows }) => {
+    async ({ op, id, script, params, rowIndexes, bots, replace, location, plan, variables, ask, trigger, changes, players, rows }) => {
       const current = () => {
         const found = control("plans").find((entry) => entry.id === String(id ?? "").toLowerCase());
         if (!found) throw new Error(`No plan '${id}'`);
@@ -181,6 +178,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
         case "triggers": return script ? control("script-triggers", { script }) : control("triggers");
         case "stop_all": return control("plan-stop-all", {});
         case "parameters": return control("plan-parameters", { id, variables, rows });
+        case "params": return control("plan-params", { id, params, rows: rowIndexes, bots, replace });
         case "preview": return control("plan-preview", { id, location, variables, rows, trigger, ask, players: players?.length ? players : undefined });
         case "deploy": return control("plan-deploy", { id, location, variables, rows, trigger, ask, players: players?.length ? players : undefined, source: "mcp" });
         default: return control(`plan-${op}`, { id, location, variables, source: "mcp" });

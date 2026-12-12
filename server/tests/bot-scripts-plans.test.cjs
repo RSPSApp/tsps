@@ -660,3 +660,34 @@ test("only plans have categories; every shipped plan has one; a script's solo pl
   }
   assert.throws(() => Plans.normalize({ id: "x", rows: [{ script: "roam", count: 1 }], category: "nonsense" }), /category must be one of/);
 });
+
+test("plan-params changes a run's script parameters live: its bots, and the rows a trigger logs later bots in with; the saved plan stays", () => {
+  setup();
+  const control = (action, args = {}) => Control.actions[action](args);
+  const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
+  const roam = Scripts.defineBotScript({ id: "roam_params", name: "Roam", params: { radius: { type: "number", default: 1, min: 0, max: 99 } }, style: "tick", tick() {} });
+  const players = new Map();
+  Host.entryOf = (name) => {
+    if (!players.has(name)) {
+      const attrs = {};
+      players.set(name, { username: name, script: roam, player: {
+        getUsername: () => name, getLocation: () => ({ getX: () => 1, getY: () => 1, getZ: () => 0 }),
+        getAttribute: (key) => attrs[key], setAttribute: (key, value) => { attrs[key] = value; },
+      } });
+    }
+    return players.get(name);
+  };
+  const ran = control("script-run", { script: "roam", params: { radius: 2 }, count: 2, location: { x: 3200, y: 3200, z: 0 }, source: "test" });
+  const result = control("plan-params", { id: ran.plan, params: { radius: 9 } });
+  assert.deepEqual(result.runs, [ran.plan]);
+  assert.equal(result.changed.length, 2, "both bots' scripts start again");
+  for (const bot of result.changed) assert.equal(Host.entryOf(bot).player.getAttribute("bots:params").radius, 9);
+  assert.equal(control("plans").find((plan) => plan.id === ran.plan).rows[0].params.radius, 2, "the plan as saved is unchanged");
+  const one = control("plan-params", { id: ran.plan, params: { radius: 4 }, bots: [result.changed[0]] });
+  assert.deepEqual(one.changed, [result.changed[0]]);
+  assert.throws(() => control("plan-params", { id: "no-such-run_1", params: {} }), /No run/);
+  // a run waiting for its trigger carries the new values for the bots it logs in later
+  const waiting = control("script-run", { script: "roam", params: { radius: 2 }, trigger: "castle-wars-waiting", location: { x: 2440, y: 3089, z: 0 }, source: "test" });
+  control("plan-params", { id: waiting.plan, params: { radius: 6 } });
+  assert.equal(Plans.triggered().find((entry) => entry.name === waiting.instance || entry.plan === waiting.plan).rows[0].params.radius, 6);
+});

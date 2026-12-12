@@ -92,7 +92,7 @@ function progressSignature(player) {
 
 /**
  * The Brain action running `script` for one deployed bot. Its parameters are the bot's own (set at
- * deploy, changed with set_bot_params) unless the action fixes them (`params`, a JSON routine's
+ * deploy, changed with bot_plan params) unless the action fixes them (`params`, a JSON routine's
  * botScript action, such as pvp_engage).
  */
 function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {

@@ -32,7 +32,7 @@ const fail = (message) => {
 let host = null;
 
 /**
- * The host (BotScripts): { deployBots(args) → { spawned }, removeBot(name), entries() → [{ username,
+ * The host (BotScripts): { deployBots(args) → { spawned }, removeBot(name), setParams(name, params, replace), entries() → [{ username,
  * source, player }], play(args), unplay(name), setup({ username, setup }), scripts() → Map, runs(name, script) → bool, api }.
  */
 function useHost(given) {
@@ -146,6 +146,40 @@ function preview(id, { location, variables, players: names, rows, trigger, ask }
     location, variables: values, scripts: known().scripts, trigger: names?.length ? null : triggerSpec(Plans.get(id), trigger, ask), setupOf: (row) => expandSetup({ script: row.script, params: row.params, setup: row.setup, players: !!row.players }),
     rows: names?.length ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
   });
+}
+
+/**
+ * New script parameters for a run (`castle-wars_1`) or every copy of a plan, live: its bots' scripts start again with them,
+ * and the run's rows carry them so the bots a trigger logs in later get them too. `rows` (indexes) limits it to those rows,
+ * `bots` (names) to those bots (then the run's rows stay as they are); they merge with the current ones unless `replace`.
+ * The saved plan is not changed. A player the run only plays a script on (not a bot) is reported in `skipped`.
+ */
+function setParams(id, { params = {}, rows, bots, replace = false } = {}) {
+  if (!params || typeof params !== "object" || Array.isArray(params)) fail("params is an object");
+  const found = Plans.instancesOf(id);
+  if (!found.length) fail(`No run '${id}' (a run is named like castle-wars_1; bot_plan get lists them)`);
+  const wantedRows = Array.isArray(rows) && rows.length ? new Set(rows.map(Number)) : null;
+  const wantedBots = Array.isArray(bots) && bots.length ? new Set(bots.map((name) => String(name).toLowerCase())) : null;
+  const result = { runs: [], changed: [], skipped: [] };
+  for (const [name, record] of found) {
+    const chosen = (index) => !wantedRows || wantedRows.has(index);
+    if (!wantedBots) {
+      record.rows = record.rows.map((row, index) => (chosen(index) && row.script
+        ? { ...row, params: replace ? { ...params } : { ...(row.params ?? {}), ...params } } : row));
+    }
+    for (const bot of record.bots) {
+      if (!chosen(record.rowOf.get(bot)) || (wantedBots && !wantedBots.has(bot.toLowerCase()))) continue;
+      try {
+        need().setParams(bot, params, replace);
+        result.changed.push(bot);
+      } catch (error) {
+        result.skipped.push({ name: bot, reason: error.message });
+      }
+    }
+    for (const player of record.players) if (!wantedBots || wantedBots.has(player.toLowerCase())) result.skipped.push({ name: player, reason: "a player runs the script itself: run it again with the new parameters" });
+    result.runs.push(name);
+  }
+  return result;
 }
 
 /**
@@ -397,7 +431,7 @@ const forgetBot = (name) => Plans.forget(name);
 module.exports = {
   useHost, configure, hostApi, _host: () => host,
   list, get, save, update, remove, preview, parameters, players, updatedPlan,
-  deploy, stop, stopAll, run, scriptTriggers,
+  deploy, stop, stopAll, run, setParams, scriptTriggers,
   triggers: () => Triggers.list(), defineTrigger: Triggers.defineTrigger, registerTrigger: Triggers.registerTrigger,
   isTriggerSource: Triggers.isTriggerSource, CATEGORIES: Plans.CATEGORIES,
   expandSetup, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,

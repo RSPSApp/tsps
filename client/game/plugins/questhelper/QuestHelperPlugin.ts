@@ -25,7 +25,7 @@ import type { SimpleMenuEntry } from "../../../ui/menu/MenuEngine";
 import type { MenuTransformContext } from "../../../ui/menu/menuTransforms";
 import { applyChoiceRules, QuestHelperItemOverlay, QuestHelperPanelOverlay, QuestHelperSceneOverlay, questLocOutlines, questNpcOutlines, type OverlaySettings, type OverlaySource } from "./QuestHelperOverlays";
 import { questListMenuEntries, QUEST_LIST_GROUP } from "./QuestHelperMenus";
-import { QuestHelperMapImages, QuestHelperWorldMapPoint, worldMapArrowRotation } from "./QuestHelperWorldMapPoint";
+import { QuestHelperMapImages, QuestHelperWorldMapPoint, worldMapArrowRotation, trimToSubImage } from "./QuestHelperWorldMapPoint";
 import { WorldMapPointManager } from "@runelite/client/ui/overlay/worldmap/WorldMapPointManager";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import { IndexType } from "../../../rs/cache/IndexType";
@@ -164,7 +164,7 @@ export class QuestHelperPlugin extends Plugin {
         try {
             const index = this.client.cacheSystem?.getIndex(IndexType.DAT2.sprites);
             const frame = index ? SpriteLoader.loadIntoIndexedSprites(index, SIDEICONS_INTERFACE_QUESTS)?.[0] : undefined;
-            return frame ? spriteToCanvas(frame) : null;
+            return frame ? spriteToCanvas(trimToSubImage(frame)) : null;
         } catch {
             return null;
         }

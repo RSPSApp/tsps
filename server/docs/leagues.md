@@ -1600,6 +1600,7 @@ stock stayed 3, and the 10 general-store opens in the Leagues VI recordings show
 Only stock main characters sold still goes, down to the shop's own amount. Every league buy in
 the recordings (39 shops, 600+ buys) left the stock unchanged; the exceptions "most" implies are
 not recorded, so there are none.
+Trailblazer League (2) adds 2kg granite to Trader Stan's Trading Post at Port Khazard and Catherby (the Wiki's trivia; the amount, 5, is ours).
 
 ### Echo orbs (Leagues VI)
 
@@ -2246,7 +2247,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   shrine or statuette with Pray counts too, ours), within `distance` tiles of the player (Chebyshev, to the nearest
   tile of its footprint, same plane and instance), `outside { rects, z? }` (not in those boxes) and
   `inside { rects, z? }` (only in them: Leagues V's "Drink a beer in the Longhall", the Wiki's table pins
-  3077-3080, 3439-3443; the hall's walls, 3075-3082 x 3436-3445, from the server's wall clipping: ours). The Demonic Pacts tasks the generator could not
+  3077-3080, 3439-3443; the hall's walls, 3075-3082 x 3436-3445, from the server's wall clipping: ours). An equip trigger takes the
+  same conditions, checked as the worn set changes: Leagues IV's "Equip the Amulet of the eye under the
+  Portal" is `inside` 3340-3350 x 3290-3300, round the portal north of Al Kharid (the box is ours). The Demonic Pacts tasks the generator could not
   word-map are in the overlay (issue 6108). The distances are fitted to rsprox.net recording 1098
   (rev 237, Leagues VI), the only one that completes them; the Wiki gives none:
   - "Cry near a child" (Cry, slot 16): cried 2 tiles from a child at tick 14398, the task at 14399; distance 2.

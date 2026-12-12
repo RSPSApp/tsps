@@ -121,6 +121,25 @@ Destroy. When the last container of a family is destroyed, its contents go with 
 
 ## Bank panel
 
+The bank's **Empty containers** button is separate from the per-item action below. It deposits
+from looting bags, herb sacks (including silklined), reagent pouches, fish barrels and fish sack
+barrels, plank sacks, log and Forestry baskets, essence pouches, gem pouches/satchels/totes and
+gem bags/sacks, Hunter meat and fur pouches, and coal bags. The Leagues Knapsack also supports it.
+Worn log baskets, Forestry baskets and fish sack barrels are included, as are containers in
+locked inventory slots. The container stays where it is, and anything that cannot be banked
+stays inside it.
+
+A Forestry basket first deposits its log-basket contents. If there are no logs at the start of
+the click, it deposits only the leaves from its Forestry kit store. A standalone Forestry kit,
+seed box, rune pouch, tackle box and shade coffin do not participate. Guardian essence stays
+inside its essence pouch because it cannot be banked.
+
+Sources: [Container items](https://oldschool.runescape.wiki/w/Container_items?oldid=15405728),
+[Bank](https://oldschool.runescape.wiki/w/Bank#Empty_containers), and the
+[4 February 2026 update](https://oldschool.runescape.wiki/w/Update:Deadman:_Annihilation_Tweaks,_Shellbane_Gryphon_CAs_%26_More!).
+The Heavy bonesack on the current Wiki was released after the server's 3 November cache and is
+not available in revision 242. The decoded widget is exercised in `server/tests/bank-empty-containers.test.cjs`.
+
 The bank's inventory panel puts each container's bank op on op9 (cache script 297, text from
 script 2576: the item's param 595, "Empty" or "Use"). The plank sack's op fills from the
 inventory while it holds planks and otherwise empties into the bank (Wiki). Since 27 August 2025

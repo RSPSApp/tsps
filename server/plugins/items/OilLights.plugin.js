@@ -65,18 +65,20 @@ function fuel(e){
 // The lens into an empty bullseye lantern is the same swap without the oil (Ours: not captured).
 function emeraldLens(e){
  const p=e.player,I=core.ItemIdentifiers,ids=[e.usedItemId,e.usedWithItemId];if(!ids.includes(I.EMERALD_LENS))return false;
- const id=ids.find(id=>id!==I.EMERALD_LENS),recipe=[[I.BULLSEYE_LANTERN_UNF_,I.EMERALD_LANTERN_3,0],[I.BULLSEYE_LANTERN_EMPTY_,I.EMERALD_LANTERN_3,I.LANTERN_LENS],[I.BULLSEYE_LANTERN,I.EMERALD_LANTERN,I.LANTERN_LENS]].find(r=>r[0]===id);
+ const id=ids.find(id=>id!==I.EMERALD_LENS),recipe=[[I.BULLSEYE_LANTERN_UNF_,I.EMERALD_LANTERN_3,0],[I.BULLSEYE_LANTERN_EMPTY_,I.EMERALD_LANTERN_3,I.LANTERN_LENS],[I.BULLSEYE_LANTERN,I.EMERALD_LANTERN,I.LANTERN_LENS],[I.SAPPHIRE_LANTERN,I.EMERALD_LANTERN_3,I.SAPPHIRE],[I.SAPPHIRE_LANTERN_2,I.EMERALD_LANTERN,I.SAPPHIRE]].find(r=>r[0]===id);
  if(!recipe)return false;e.handled=true;
  const item=[e.usedItem,e.usedWithItem].find(i=>i?.getId()===id);if(!item||!p.getInventory().contains(I.EMERALD_LENS))return true;
  p.getInventory().deleteNumber(I.EMERALD_LENS,1);item.setId(recipe[1]);if(recipe[2])p.getInventory().adds(recipe[2],1);refresh(p);
- p.getPacketSender().sendTypedMessage(core.ChatType.SPAM,recipe[2]?'You replace the lantern lens with the emerald lens.':'You put the emerald lens into the lantern.');
+ p.getPacketSender().sendTypedMessage(core.ChatType.SPAM,recipe[2]?(recipe[2]===I.SAPPHIRE?'You replace the sapphire with the emerald lens.':'You replace the lantern lens with the emerald lens.'):'You put the emerald lens into the lantern.');
  return true;
 }
+// Wiki (Bullseye lantern): the glass lens, the sapphire and the emerald lens "can be swapped with each other when
+// the lantern is finished and unlit", so a lit lantern must be put out first.
 function lens(e){
  if(emeraldLens(e))return;
  const p=e.player,I=core.ItemIdentifiers,ids=[e.usedItemId,e.usedWithItemId],sapphire=ids.includes(I.SAPPHIRE),glass=ids.includes(I.LANTERN_LENS);
  if(!sapphire&&!glass)return;const insert=sapphire?I.SAPPHIRE:I.LANTERN_LENS,id=ids.find(id=>id!==insert);
- const choices=sapphire?[[I.BULLSEYE_LANTERN_UNF_,I.SAPPHIRE_LANTERN,0],[I.BULLSEYE_LANTERN_EMPTY_,I.SAPPHIRE_LANTERN,I.LANTERN_LENS],[I.BULLSEYE_LANTERN,I.SAPPHIRE_LANTERN_2,I.LANTERN_LENS]]:[[I.BULLSEYE_LANTERN_UNF_,I.BULLSEYE_LANTERN_EMPTY_,0],[I.SAPPHIRE_LANTERN,I.BULLSEYE_LANTERN_EMPTY_,I.SAPPHIRE],[I.SAPPHIRE_LANTERN_2,I.BULLSEYE_LANTERN,I.SAPPHIRE]];
+ const choices=sapphire?[[I.BULLSEYE_LANTERN_UNF_,I.SAPPHIRE_LANTERN,0],[I.BULLSEYE_LANTERN_EMPTY_,I.SAPPHIRE_LANTERN,I.LANTERN_LENS],[I.BULLSEYE_LANTERN,I.SAPPHIRE_LANTERN_2,I.LANTERN_LENS],[I.EMERALD_LANTERN_3,I.SAPPHIRE_LANTERN,I.EMERALD_LENS],[I.EMERALD_LANTERN,I.SAPPHIRE_LANTERN_2,I.EMERALD_LENS]]:[[I.BULLSEYE_LANTERN_UNF_,I.BULLSEYE_LANTERN_EMPTY_,0],[I.SAPPHIRE_LANTERN,I.BULLSEYE_LANTERN_EMPTY_,I.SAPPHIRE],[I.SAPPHIRE_LANTERN_2,I.BULLSEYE_LANTERN,I.SAPPHIRE],[I.EMERALD_LANTERN_3,I.BULLSEYE_LANTERN_EMPTY_,I.EMERALD_LENS],[I.EMERALD_LANTERN,I.BULLSEYE_LANTERN,I.EMERALD_LENS]];
  const recipe=choices.find(r=>r[0]===id);if(!recipe)return;e.handled=true;
  const level=sapphire?20:49,manager=p.getSkillManager(),actual=id===I.BULLSEYE_LANTERN_UNF_?manager.getCurrentLevel(core.Skill.CRAFTING):manager.getMaxLevel(core.Skill.CRAFTING);
  if(actual<level){p.sendMessage('You need '+level+' Crafting to fit this lens.');return;}

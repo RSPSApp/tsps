@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-201 quests · ✅ passed: 26 · ⚠️ passed with issues: 31 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 72 · untested: 56
+201 quests · ✅ passed: 26 · ⚠️ passed with issues: 30 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 73 · untested: 56
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -99,7 +99,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Learning the Ropes](learning-the-ropes/README.md) | ⚠️ passed with issues |  | agent |  |  |
 | Legends' Quest | untested |  |  |  |  |
 | [Lost City](lost-city/README.md) | ✅ passed | 2026-10-24 | agent |  |  |
-| [Lunar Diplomacy](lunar-diplomacy/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 1 |
+| [Lunar Diplomacy](lunar-diplomacy/README.md) | 🔁 needs recheck | 2026-12-12 | agent | claude-opus-5-5 | 2 |
 | Making Friends with My Arm | untested |  |  |  |  |
 | [Making History](making-history/README.md) | ⚠️ passed with issues | 2026-11-11 | agent | claude-opus-5-5 |  |
 | [Meat and Greet](meat-and-greet/README.md) | ✅ passed |  | agent |  |  |

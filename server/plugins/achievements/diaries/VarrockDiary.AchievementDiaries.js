@@ -60,6 +60,8 @@ const COOKING_GUILD = { minX: 3136, maxX: 3153, minY: 3446, maxY: 3460, z: 1 };
 
 /** The Grand Exchange's spirit tree is the one "north of Varrock". */
 const GRAND_EXCHANGE_TREE = [3184, 3509];
+/** shops.json: "Thessalia's Fine Clothes." */
+const THESSALIA_SHOP_ID = 1344;
 const NEWSPAPER_PRICE = 50;
 const HAIG_KUDOS = 50;
 const ORLANDO_KUDOS = 153;
@@ -140,12 +142,14 @@ function potteryMade({ player, itemId, kind }) {
   }
 }
 
+/** Her Trade option and her dialogue both open the shop, so both end here. */
+function shopOpened({ player, shopId }) {
+  if (shopId === THESSALIA_SHOP_ID) done(player, TASK.browseThessalia);
+}
+
 function dialogueAction(event) {
-  const { player, action, target } = event;
+  const { player, action } = event;
   if (!player) return;
-  if (action === "open_shop" && target === "Thessalia's Fine Clothes.") {
-    done(player, TASK.browseThessalia);
-  }
   if (action === "receive" && event.npcId === api.core.NpcIdentifiers.BENNY && /newspaper/i.test(event.text ?? "")) {
     buyNewspaper(event);
   }
@@ -304,6 +308,7 @@ module.exports = {
     api.onCustomEvent("agility:obstacle", fenceJumped);
     api.onCustomEvent("runecrafting:success", runesCrafted);
     api.onCustomEvent("skills:produced", potteryMade);
+    api.onCustomEvent("shop:opened", shopOpened);
     api.onCustomEvent("npc-dialogue:action", dialogueAction);
     api.onCustomEvent("npc-dialogue:line", spoken);
     api.onNpcDialogueCondition(dialogueCondition);

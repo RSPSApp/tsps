@@ -7,7 +7,7 @@ const { before, test } = require('node:test');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
-const { createLunarDream, FLOOR_PATHS } = require('../plugins/quests/lunardiplomacy/Dream.LunarDiplomacy');
+const { createLunarDream, FLOOR_PATHS, DICE_FLIPPED } = require('../plugins/quests/lunardiplomacy/Dream.LunarDiplomacy');
 
 const VARS_ATTRIBUTE = 'quest.lunar_diplomacy.dream-vars';
 const STAGES = { DREAM: 165, BEING: 170, FIGHT: 175, DEFEATED: 180 };
@@ -149,6 +149,116 @@ test('a second visit keeps the number and dice counts', async (t) => {
   const vars = { 2406: 3, 2416: 1, 2417: 5, 2410: 2, 2411: 18, 2399: 5 };
   const { vars: now } = await enterDream(t, 'lunar-revisit', vars);
   for (const [varbit, value] of Object.entries(vars)) assert.equal(now()[varbit], value, `varbit ${varbit}`);
+});
+
+const FLUKE_LINE = /^(?:Well Done! The next number is: \d+|You've done it!)/;
+const DICE = [[1735, 5064], [1732, 5060], [1739, 5060], [1739, 5067], [1732, 5067], [1737, 5063]];
+/** The dice to turn over for the target, each die being on its first face or its flipped one. */
+function diceToTurn(vars) {
+  const top = (k, flipped) => ((k + (flipped ? DICE_FLIPPED[k] : 0)) % 6) + 1;
+  for (let mask = 0; mask < 64; mask++) {
+    const flips = DICE.map((_, k) => Boolean((mask >> k) & 1));
+    if (flips.reduce((sum, flipped, k) => sum + top(k, flipped), 0) !== vars[2411]) continue;
+    return DICE.map((_, k) => k).filter((k) => flips[k] !== Boolean(vars[2399 + k]));
+  }
+  throw new Error(`no dice make ${vars[2411]}`);
+}
+
+test('every right number of the dice brings up Fluke, with another die already clicked', async (t) => {
+  const { p, turn, stand, click, vars, messages } = await enterDream(t, 'lunar-dice-rounds', { 2411: 27 });
+  for (let round = 1; round <= 5; round++) {
+    const dice = diceToTurn(vars());
+    for (const k of dice) {
+      const [x, y] = DICE[k];
+      stand(x, y + 1);
+      click(x, y, 17019 + k, 'Roll');
+      turn(k === dice.at(-1) ? 4 : 8);
+    }
+    const far = dice.at(-1) === 1 ? 3 : 1;
+    click(...DICE[far], 17019 + far, 'Roll');
+    turn(8);
+    assert.equal(vars()[2410], round);
+    assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? p.getDialogueManager().getCurrent()?.text ?? '', FLUKE_LINE, `round ${round}`);
+    if (round < 5) assert.equal(messages.filter((line) => line.startsWith('The next number is')).length, round);
+  }
+});
+
+test('a false puff drops the player back to the start only after the jump has been drawn', async (t) => {
+  const path = FLOOR_PATHS[0];
+  assert.equal((path[2] >> 7) & 1, 0, 'path 0 has a false puff at 1737,5106');
+  const { p, turn, here, stand, click } = await enterDream(t, 'lunar-false-puff', { 2412: path[0], 2413: path[1], 2414: path[2], 2415: path[3] });
+  const played = [];
+  const perform = p.performAnimation.bind(p);
+  t.mock.method(p, 'performAnimation', (animation) => { played.push(animation.getId()); return perform(animation); });
+  const jump = () => {
+    stand(1737, 5108);
+    click(1737, 5106, 16638, 'Jump-to');
+    for (let i = 0; i < 6 && here().getY() === 5108; i++) turn();
+    assert.deepEqual([here().getX(), here().getY()], [1737, 5106]);
+  };
+  jump();
+  const start = p.getForceMovement()?.getStart();
+  if (start) assert.equal(p.getPrivateArea().toSource(start).getY(), 5108, 'the slide starts where the player stood');
+  turn(3);
+  assert.deepEqual([here().getX(), here().getY()], [1737, 5106], 'still on the puff while the 85-cycle slide is drawn');
+  assert.ok(played.includes(4366), 'and falls');
+  turn(4);
+  assert.deepEqual([here().getX(), here().getY()], [1736, 5112]);
+  jump();
+});
+
+test('a puff too far to jump to says so', async (t) => {
+  const path = FLOOR_PATHS[0];
+  const { turn, stand, here, click, messages } = await enterDream(t, 'lunar-far-puff', { 2412: path[0], 2413: path[1], 2414: path[2], 2415: path[3] });
+  stand(1731, 5106);
+  click(1731, 5100, 16638, 'Jump-to');
+  turn(4);
+  assert.ok(messages.includes("I can't reach that!"));
+  assert.deepEqual([here().getX(), here().getY()], [1731, 5106]);
+});
+
+test('the Perceptive faces his tree, fells it and faces his pile', async (t) => {
+  const { p, area, turn, objectAt } = await enterDream(t, 'lunar-his-trees');
+  core_emit(p, 'LWBOM9');
+  const his = () => [...core.World.getNpcsOwnedBy?.(p) ?? core.World.getNpcs()].find((npc) => npc?.getId?.() === 781 && area.contains(npc.getLocation()));
+  const faced = () => { const at = his().getPositionToFace(); return at && [area.toSource(at).getX(), area.toSource(at).getY()]; };
+  const at = () => [area.toSource(his().getLocation()).getX(), area.toSource(his().getLocation()).getY()];
+  turn(15);
+  assert.deepEqual(at(), [1767, 5113]);
+  assert.deepEqual(faced(), [1767, 5114]);
+  turn(5);
+  assert.ok(objectAt(1767, 5114, 16605), 'his tree is a stump');
+  turn(20);
+  assert.deepEqual(at(), [1761, 5113]);
+  assert.deepEqual(faced(), [1760, 5113]);
+  turn(9);
+  assert.ok(objectAt(1767, 5114, 16604), 'his tree stands again 29 ticks after it fell');
+});
+
+test('the Perceptive reaches his tree with the player standing in his way', async (t) => {
+  t.mock.method(Math, 'random', () => 0.3); // his second tree: 1769,5112
+  const { p, area, turn, stand, objectAt } = await enterDream(t, 'lunar-in-his-way');
+  stand(1766, 5112);
+  core_emit(p, 'LWBOM9');
+  turn(39 + 25 + 1);
+  const his = [...core.World.getNpcsOwnedBy?.(p) ?? core.World.getNpcs()].find((npc) => npc?.getId?.() === 781 && area.contains(npc.getLocation()));
+  assert.deepEqual([area.toSource(his.getLocation()).getX(), area.toSource(his.getLocation()).getY()], [1768, 5112]);
+  turn(5);
+  assert.ok(objectAt(1769, 5112, 16605));
+});
+
+test('a failed hurdle leaves the player facing the hurdle', async (t) => {
+  t.mock.method(Math, 'random', () => 0.99);
+  const { p, turn, stand, click } = await enterDream(t, 'lunar-shock');
+  core_emit(p, 'YcUAR4');
+  turn(11);
+  stand(1787, 5084);
+  const moves = [];
+  const set = p.setForceMovement.bind(p);
+  t.mock.method(p, 'setForceMovement', (move) => { if (move) moves.push(move.getDirection()); return set(move); });
+  click(1786, 5085, 16600, 'Jump-over');
+  turn(6);
+  assert.deepEqual(moves, [0, 0], 'north over the hurdle and north on the way back');
 });
 
 function core_emit(player, stepId) {

@@ -319,7 +319,7 @@ module.exports = {
   handleBankButton,
   handleBankInterfaceAction,
   register(api) {
-    api.onObjectInteraction("Bank booth", { Bank: openBankFromInteraction.bind(null, api), Use: openBankFromInteraction.bind(null, api) });
+    api.onObjectInteraction("Bank booth", { Bank: openBankFromBooth.bind(null, api), Use: openBankFromBooth.bind(null, api) });
     // Burgh de Rott's booth (12798) is named "Bank Booth" in the cache.
     api.onObjectInteraction("Bank Booth", { Bank: openBankFromBooth.bind(null, api) });
     api.onObjectInteraction("Bank chest", { Use: openBankFromInteraction.bind(null, api) });

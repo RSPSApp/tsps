@@ -89,7 +89,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     NpcIdentifiers,
     ObjectDefinition,
     ObjectIdentifiers,
-    RegionManager,
     Skill,
     Sound,
     Sounds,
@@ -117,11 +116,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   // object, 1 the chalk symbol. Capture (rev 243): the lit lantern used on one at T, the player's
   // inspect animation at T+1 (4369 at the cannon and the chest, 4368 at the others), the symbol shown
   // from T+3 to T+7, then "Ah-ha! I've found one!" and the rub-out menu; rubbing sets the varbit to 2.
+  const PARROT = 3853; // lunar_captains_parrot
   const SYMBOL_LOCS = new Map([
     [15587, { varbit: 2431, animation: 4368 }], // support, 2224,3793,0
     [17015, { varbit: 2432, animation: 4369 }], // cannon, 2227,3785,3
     [17016, { varbit: 2433, animation: 4368 }], // crate, 2226,3790,0
-    [17017, { varbit: 2434, animation: 4368 }], // wallchart, 2222,3790,2
+    [17017, { varbit: 2434, animation: 4368, face: [2222, 3791] }], // wallchart, 2222,3790,2: on the wall north of its own tile
     [17018, { varbit: 2435, animation: 4369 }], // chest, 2223,3811,0
   ]);
   const SYMBOL_SHOW_TICKS = 3;
@@ -417,15 +417,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     { x0: 2130, y0: 3884, x1: 2150, y1: 3920 }, // Lady Zay at Lunar Isle
     { x0: 2205, y0: 3780, x1: 2235, y1: 3820 }, // Lady Zay at Pirates' Cove
   ];
-  // The galleon's deck (z2) and forecastle (z3) stairs; the captured loc-teleport
-  // rows only cover z1<->z2, so the quest claims these two ids.
-  const SHIP_STAIRS_BOTTOM = ObjectIdentifiers.STAIRS_62; // 16945, deck -> forecastle
-  const SHIP_STAIRS_TOP = ObjectIdentifiers.STAIRS_64; // 16947, forecastle -> deck
-  // Land on the side the pairing stair leaves open before the far edges: on the cove
-  // galleon the down stair sits one tile south of the up stair, so the forecastle
-  // landing is two tiles south ([0,-2]); the tile north ([0,1]) is a shelf the walls
-  // cut off from the crew and the way back down.
-  const STAIR_LANDING_STEPS = [[0, -1], [0, -2], [0, 1], [0, 2], [1, 0], [-1, 0]];
   // World Bentley (3857) and Davey-boy (3860) spawns wander with the default radius
   // 5 onto bow tiles with no walk route from the deck; pin each to its deck spawn.
   const PINNED_CREW = new Map([
@@ -542,6 +533,8 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   }
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) >= 1;
+  /** Wiki (Seal of passage): "equipped or in their inventory". */
+  const hasSeal = (player) => held(player, SEAL_OF_PASSAGE) || (player.getEquipment?.()?.contains?.(SEAL_OF_PASSAGE) ?? false);
   const holdsFrame = (player) => [...LANTERN_IDS].some((itemId) => held(player, itemId));
   const holdsEmeraldLantern = (player) => EMERALD_LANTERNS.some((itemId) => held(player, itemId));
 
@@ -955,17 +948,17 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function selectLokar(player, npc) {
     const stage = stageOf(player);
     const location = npc?.getLocation?.() ?? player.getLocation();
-    const hasSeal = held(player, SEAL_OF_PASSAGE);
+    const sealed = hasSeal(player);
     if (stage >= STAGE_SAILED) {
       if (nearTile(location, RELLEKKA_DOCK, 12)) {
-        return hasSeal
+        return sealed
           ? "pirates-cove-talking-to-lokar-searunner-in-rellekka-after-visiting-pirates-cove-with-a-seal-of-passage"
           : "pirates-cove-talking-to-lokar-searunner-in-rellekka-after-visiting-pirates-cove-without-a-seal-of-passage";
       }
       return "pirates-cove-talking-to-lokar-searunner-at-pirates-cove";
     }
     if (stage >= STAGE_SEAL) {
-      return hasSeal
+      return sealed
         ? "getting-started-returning-to-lokar-searunner-holding-the-seal-of-passage"
         : "getting-started-returning-to-lokar-searunner-after-losing-the-seal-of-passage";
     }
@@ -978,13 +971,13 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function selectBrundt(player) {
     const stage = stageOf(player);
     if (stage >= STAGE_COMPLETE) {
-      if (!held(player, SEAL_OF_PASSAGE)) {
+      if (!hasSeal(player)) {
         return "getting-started-talking-to-brundt-the-chieftain-after-losing-the-seal-of-passage";
       }
       return "post-quest-talking-to-brundt-the-chieftain-after-the-quest";
     }
     if (stage >= STAGE_SEAL) {
-      return held(player, SEAL_OF_PASSAGE)
+      return hasSeal(player)
         ? "getting-started-talking-to-brundt-the-chieftain-holding-the-seal-of-passage"
         : "getting-started-talking-to-brundt-the-chieftain-after-losing-the-seal-of-passage";
     }
@@ -1220,7 +1213,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     if (stage >= STAGE_LUNAR_ISLE) {
       // The Seal is the Moon Clan's permission to deal with outsiders. Do not
       // advance the ceremony without it; Brundt replaces a lost seal.
-      if (!held(player, SEAL_OF_PASSAGE)) {
+      if (!hasSeal(player)) {
         reject(player, "You need your Seal of Passage before the Oneiromancer will begin the ceremony.");
         return "obtaining-the-waking-sleep-potion-talking-to-the-oneiromancer";
       }
@@ -1332,9 +1325,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       case "KxhOJ0":
       case "TVf6v-":
       case "dzXdii":
-        return !held(player, SEAL_OF_PASSAGE);
+        return !hasSeal(player);
       case "LzKm31":
-        return held(player, SEAL_OF_PASSAGE);
+        return hasSeal(player);
       case "Vgk7Rd":
         return held(player, EMERALD_LENS) && holdsFrame(player);
       case "t_H1vo":
@@ -1425,13 +1418,13 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         return;
       case "Arrr! Yar! Let's be on our way, yar!":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) !== STAGE_SEAL) return;
-        if (!held(player, SEAL_OF_PASSAGE)) {
+        if (!hasSeal(player)) {
           reject(player, "Lokar will not sail without a Seal of Passage. Ask Brundt for a replacement.");
         }
         // The crossing itself starts on Lokar's "I suppose that will have to do." (handleLine).
         return;
       case "Go now.":
-        if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SEAL || !held(player, SEAL_OF_PASSAGE)) return;
+        if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SEAL || !hasSeal(player)) return;
         ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
         return;
       case "Perhaps it's the Navigator's fault?":
@@ -1529,7 +1522,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         return;
       case "szE3tO":
         if (!BENTLEY_IDS.has(npcId) || stageOf(player) < STAGE_LUNAR_ISLE) return;
-        if (!held(player, SEAL_OF_PASSAGE)) {
+        if (!hasSeal(player)) {
           reject(player, "Captain Bentley will not sail without a Seal of Passage.");
           return;
         }
@@ -1547,7 +1540,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         if (stageOf(player) !== STAGE_STARTED) return;
         event.handled = true;
         giveSeal(player);
-        if (held(player, SEAL_OF_PASSAGE)) setStage(player, STAGE_SEAL);
+        if (hasSeal(player)) setStage(player, STAGE_SEAL);
         return;
       case "-i30_x": {
         if (stageOf(player) !== STAGE_SUSPECT_BOY) return;
@@ -1618,6 +1611,8 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     const { player, npcId } = event;
     const text = String(event.text ?? "");
     const stage = stageOf(player);
+    // The Wiki's transcript names the parrot but gives it no id, so its line would show no head.
+    if (event.step?.speaker === "Parrot") event.speakerId = PARROT;
     const sail = sailForLine(player, npcId, text);
     if (sail) {
       event.pauseTicks = sail.pauseTicks;
@@ -1661,7 +1656,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         return;
       }
       if (text.startsWith("Well done! You must be rewarded for this great deed.") && stage >= STAGE_DEFEATED) {
-        if (!held(player, SEAL_OF_PASSAGE)) {
+        if (!hasSeal(player)) {
           reject(player, "You need your Seal of Passage before the Oneiromancer can complete the ceremony.");
           return;
         }
@@ -1684,7 +1679,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   }
 
   function giveSeal(player) {
-    if (held(player, SEAL_OF_PASSAGE)) return;
+    if (hasSeal(player)) return;
     if (!hasFreeSlots(player)) {
       reject(player, "You need a free inventory space for the Seal of Passage.");
       return;
@@ -2128,15 +2123,17 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       // A rubbed-out symbol is plain scenery again; the Wiki has no line for it ("unavailable").
       if (symbolList(player).includes(String(event.objectId))) return;
       event.handled = true;
-      inspectSymbol(player, event.objectId);
+      inspectSymbol(player, event.objectId, event.object?.getLocation?.());
     }
   }
 
   /** The lit lantern on a symbol loc: the capture's inspect, a brief glimpse of the symbol, then the menu. */
-  function inspectSymbol(player, objectId) {
+  function inspectSymbol(player, objectId, location) {
     const symbol = SYMBOL_LOCS.get(objectId);
     const sender = player.getPacketSender();
     player.getMovementQueue().reset().setBlockMovement(true);
+    if (symbol.face) Scenes.face(player, symbol.face);
+    else if (location) Scenes.face(player, location);
     Scenes.later(player, 1, () => player.performAnimation(new Animation(symbol.animation)));
     Scenes.later(player, SYMBOL_SHOW_TICKS, () => sender.sendVarbit(symbol.varbit, 1));
     Scenes.later(player, SYMBOL_FOUND_TICKS, () => {
@@ -2233,64 +2230,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     return true;
   }
 
-  /**
-   * Ladders owns the "Stairs" name, so the galleon's deck/forecastle climb is claimed
-   * through its ladders:climb event. The captured loc-teleport rows only move z1<->z2,
-   * leaving Lee and the cabin boy on z3 unreachable without a teleport; step one plane
-   * and land on the nearest walkable tile.
-   */
-  function climbShipStairs(request) {
-    if (request?.handled) return;
-    const object = request?.object;
-    const location = object?.getLocation?.() ?? request?.location;
-    if (!location || !inShipBox(location)) return;
-    const objectId = request?.objectId ?? object?.getId?.();
-    const fromZ = coordZ(location);
-    const targetZ =
-      objectId === SHIP_STAIRS_BOTTOM && fromZ === 2 ? 3
-        : objectId === SHIP_STAIRS_TOP && fromZ === 3 ? 2
-          : null;
-    if (targetZ === null) return;
-    const destination = stairLanding(coordX(location), coordY(location), targetZ);
-    if (!destination) return;
-    request.handled = true;
-    request.player.moveTo(destination);
-  }
-
-  /**
-   * The forecastle's walls make walkToObject end its route on the tile the player
-   * already stands on, which the reach check then rejects, so a "Climb" click from the
-   * z3 landing dies with "I can't reach that!" before Ladders can claim it. Claim the
-   * route as well and resolve the interaction in place; climbShipStairs moves the plane.
-   */
-  function routeShipStairs(event) {
-    const objectId = event?.objectId;
-    if (objectId !== SHIP_STAIRS_BOTTOM && objectId !== SHIP_STAIRS_TOP) return;
-    const location = event.object?.getLocation?.();
-    if (!location || !inShipBox(location)) return;
-    const z = coordZ(location);
-    const here = event.player.getLocation();
-    // The deck's up stair (z2) is claimed only when the player already stands beside it: a far click otherwise climbs in place
-    // from wherever the player is (routeShipStairs set the destination to the player's own tile). Beside it, the claim keeps the
-    // in-place climb; from further away the normal walk runs. The z3 claim is unchanged (the forecastle walls make a walk end short).
-    if (objectId === SHIP_STAIRS_BOTTOM) {
-      if (z !== 2) return;
-      const near = Math.max(Math.abs(coordX(here) - coordX(location)), Math.abs(coordY(here) - coordY(location))) <= 1;
-      if (!near || coordZ(here) !== 2) return;
-    } else if (z !== 3) {
-      return;
-    }
-    event.destination = { x: coordX(here), y: coordY(here), z: coordZ(here) };
-  }
-
-  function stairLanding(x, y, z) {
-    for (const [dx, dy] of STAIR_LANDING_STEPS) {
-      const tile = new Location(x + dx, y + dy, z);
-      if (!RegionManager.blocked(tile, null)) return tile;
-    }
-    return null;
-  }
-
   function handleNpcDeath(event) {
     const npcId = event.npcId ?? event.npc?.getId?.();
     // Suqah loot is rolled by NpcDrops.plugin.js. Their deaths never advance the
@@ -2327,7 +2266,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
    * and Lokar's "Here we are at the Pirates' Cove!" opens at +9: Ferries' own "pirates-cove" fade trip.
    */
   function sailToPiratesCove(player) {
-    if (stageOf(player) !== STAGE_SEAL || !held(player, SEAL_OF_PASSAGE)) return;
+    if (stageOf(player) !== STAGE_SEAL || !hasSeal(player)) return;
     ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
     Scenes.later(player, LOKAR_TELEPORT_TICKS, () => {
       if (stageOf(player) !== STAGE_SEAL) return;
@@ -2381,7 +2320,8 @@ module.exports = function registerLunarDiplomacyQuest(api) {
    * stage 125, so the tour plays again.
    */
   const TOWN_TRIGGER = new Boundary(2109, 2113, 3913, 3917, 0);
-  const TOWN_ENTRY_END = new Location(2109, 3915, 0);
+  /** Where the recorded player stood from the first shot to the last. */
+  const TOWN_ENTRY_TILE = new Location(2111, 3915, 0);
   const TOWN_JINGLE = 119;
   const TOWN_FAST = { rate: 100, rate2: 100 };
   const TOWN_SLOW = { rate: 5, rate2: 5 };
@@ -2404,14 +2344,20 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     Scenes.controls(player, true, true);
     Scenes.hideTabs(player);
     for (const [ticks, move, look, rates] of TOWN_SHOTS) Scenes.later(player, ticks, () => Scenes.camera(player, move, look, rates));
+    // The trigger stops the player on its edge; behind the first fade they go to the tile the shots are built on.
+    Scenes.later(player, 3, () => {
+      player.moveTo(TOWN_ENTRY_TILE);
+      Scenes.face(player, [2106, 3915]);
+    });
+    Scenes.later(player, 5, () => Scenes.face(player, [2101, 3916]));
     Scenes.later(player, 6, () => Scenes.fade(player, false));
+    Scenes.later(player, 45, () => Scenes.face(player, [2105, 3918]));
     Scenes.later(player, 55, () => Scenes.fade(player, true));
     Scenes.later(player, 58, () => sender.sendCameraReset());
     Scenes.later(player, 61, () => Scenes.fade(player, false));
     Scenes.later(player, 64, () => {
       townTours.delete(player);
       if (stageOf(player) === STAGE_LUNAR_ISLE) setStage(player, STAGE_TOWN);
-      player.moveTo(TOWN_ENTRY_END);
       Scenes.restoreTabs(player);
       Scenes.controls(player, false);
       sender.sendCameraReset();
@@ -2428,7 +2374,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   /** The line whose continue starts a sail; null when it is not one, or the sail cannot go now. */
   function sailForLine(player, npcId, text) {
     const stage = stageOf(player);
-    if (LOKAR_IDS.has(npcId) && text === "I suppose that will have to do." && stage === STAGE_SEAL && held(player, SEAL_OF_PASSAGE)) {
+    if (LOKAR_IDS.has(npcId) && text === "I suppose that will have to do." && stage === STAGE_SEAL && hasSeal(player)) {
       return { pauseTicks: LOKAR_PAUSE_TICKS, start: () => sailToPiratesCove(player) };
     }
     if (!BENTLEY_IDS.has(npcId)) return null;
@@ -2443,7 +2389,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       };
     }
     if (text === "Very well. It's off we go!" && stage === STAGE_SYMBOLS_DONE) {
-      if (!held(player, SEAL_OF_PASSAGE)) {
+      if (!hasSeal(player)) {
         reject(player, "You need your Seal of Passage before you can land on Lunar Isle.");
         return null;
       }
@@ -2640,8 +2586,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
-  api.onCustomEvent("ladders:climb", climbShipStairs);
-  api.onObjectRoute(routeShipStairs);
   api.onItemOnItem(handleItemOnItem, { noted: false });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onCustomEvent("smithing:anvil-smith", handleAnvilSmith);

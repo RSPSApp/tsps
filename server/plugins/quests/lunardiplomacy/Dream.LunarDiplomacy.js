@@ -129,6 +129,8 @@ const HURDLE_DAMAGE = 8;
 const HURDLE_DAMAGE_SOUND = 520;
 const HURDLE_LOCK_TICKS = 10;
 const EXPERT_STEP_TICKS = 4;
+/** ForceMovement's direction index for north. */
+const NORTH = 0;
 
 // The emotes (Ethereal Mimic): his tile and the emote to copy for each lunar_emote_loc.
 const MIMIC_HOME = [1770, 5070];
@@ -181,6 +183,8 @@ const DIE_SPIN = 4360;
 const DIE_SETTLE = 4361;
 /** Ticks from the kick to the settled face (recording ticks 5995-5998, 6005-6008). */
 const DIE_SETTLE_TICKS = 3;
+/** Ticks from a settled face to the sum being read (recording ticks 6033-6035). */
+const DICE_CHECK_TICKS = 2;
 const DICE_ROUNDS = 5;
 
 // The memory path (Ethereal Guide): puffs in columns x 1731/1734/1737/1740, rows y 5085-5106.
@@ -199,6 +203,18 @@ const FLOOR_PATHS = [
 const PUFF_JUMP = 3067;
 const PUFF_SOUND = 1697;
 const PATH_END_SOUND = 2461;
+/** Every jump's slide covers two tiles, the last tile of a puff-to-puff jump being the settle (recording ticks 6243-6335). */
+const JUMP_SLIDE = 2;
+/**
+ * A false puff: no recording has one, so the cache's sequences for it play in the order of their names once the
+ * jump has landed (its slide ends 85 client cycles in), each for its own length.
+ */
+const PUFF_FALL = 4363; // quest_lunar_puff_platform_fall, 91 cycles
+const PUFF_RETURN = 4364; // quest_lunar_puff_platform_return
+const PLAYER_FALL = 4366; // quest_lunar_falling_on_platform, 85 cycles
+const JUMP_LAND_TICKS = 3;
+const PUFF_FALL_TICKS = 3;
+const UNREACHABLE = "I can't reach that!";
 
 // The trees (Ethereal Perceptive): a log fells its tree to a stump for 39 ticks (recording ticks 6441-6480).
 const DREAM_TREE = 16604;
@@ -215,7 +231,24 @@ const LOGS_TO_WIN = 20;
 const PERCEPTIVE_FIRST_DEPOSIT = 39;
 const PERCEPTIVE_DEPOSIT_TICKS = 50;
 const PERCEPTIVE_DEPOSIT_TILE = [1761, 5113];
-const PERCEPTIVE_CHOP_TILE = [1768, 5112];
+const PERCEPTIVE_REST_TILE = [1763, 5112];
+/** His trees and where he stands at each; the recording opens on the first and then takes them in no set order. */
+const PERCEPTIVE_TREES = [
+  { tree: [1767, 5114], stand: [1767, 5113], face: [1767, 5114] },
+  { tree: [1769, 5112], stand: [1768, 5112], face: [1769, 5112] },
+  { tree: [1767, 5108], stand: [1767, 5110], face: [1767, 5109] },
+  { tree: [1769, 5110], stand: [1768, 5110], face: [1769, 5110] },
+];
+/** One of his trips, in ticks before its deposit (recording ticks 6459-6504). */
+const PERCEPTIVE_TO_REST = 45;
+const PERCEPTIVE_TO_TREE = 35;
+const PERCEPTIVE_CHOP = 25;
+const PERCEPTIVE_FELL = 20;
+const PERCEPTIVE_TO_PILE = 10;
+const PERCEPTIVE_STUMP_TICKS = 29;
+const DEPOSIT_ANIMATION = 832;
+const DEPOSIT_SOUND = 2739;
+const HIS_SOUND_RANGE = 5;
 
 // The fight.
 const TELEPORT_GRAPHIC = 111;
@@ -224,7 +257,12 @@ const BATTLE_TICKS = 30;
 const BATTLE_PLAYER_TILES = [null, [1829, 5082], [1829, 5095]];
 const BATTLE_ME_TILES = [null, [1818, 5096], [1817, 5080]];
 const ME_DEATH = 836;
-
+/** The Wiki's overheads during the fight; it gives no rate, and one short recorded fight had neither, so both are estimates. */
+const ME_TAUNT = "Are you me? Am I you?";
+const PLAYER_RETORT = "Leave me alone... Me...";
+const TAUNT_TICKS = 10;
+const TAUNT_CHANCE = 1 / 3;
+const RETORT_TICKS = 3;
 
 const TELEPORT_REFUSED = "You can't teleport now, you need to wake up first!";
 
@@ -618,8 +656,9 @@ function createLunarDream(api, ctx) {
     block(player, true);
     Scenes.place(player, [...RACE_PLAYER_START, PLANE]);
     relocate(player, expert, RACE_EXPERT_START);
-    Scenes.face(player, [RACE_EXPERT_START[0], RACE_EXPERT_START[1]]);
-    if (expert) Scenes.face(expert, [RACE_PLAYER_START[0], RACE_PLAYER_START[1]]);
+    // Live clears both facings here: held on the player, the Expert would slide up his lane sideways.
+    player.setPositionToFace(null);
+    expert?.setPositionToFace(null);
     const race = state.race;
     later(player, 4, () => { if (state.race === race) expert?.forceChat("On your marks!"); });
     later(player, 7, () => { if (state.race === race) expert?.forceChat("Get set!"); });
@@ -645,11 +684,13 @@ function createLunarDream(api, ctx) {
       finishRace(player, true);
       return;
     }
-    if (race.ticks >= EXPERT_STEP_TICKS && race.ticks % EXPERT_STEP_TICKS === 0) {
+    if (race.expertY < RACE_FINISH_Y && race.ticks % EXPERT_STEP_TICKS === 0) {
       race.expertY++;
-      Scenes.walk(npc(player, EXPERT), [RACE_EXPERT_START[0], race.expertY, PLANE]);
-      if (race.expertY >= RACE_FINISH_Y) finishRace(player, false);
+      // Live sends each step as a teleport without the jump flag, which clients walk.
+      npc(player, EXPERT)?.teleportInView(Scenes.tileFor(player, [RACE_EXPERT_START[0], race.expertY, PLANE]));
     }
+    // A player moved in the middle of a jump stays drawn where the jump ends, so the loss waits for the landing.
+    if (race.expertY >= RACE_FINISH_Y && !race.jumping && race.ticks >= race.lockedUntil) finishRace(player, false);
   }
 
   function finishRace(player, playerWon) {
@@ -689,15 +730,15 @@ function createLunarDream(api, ctx) {
     later(player, 2, () => {
       if (state.race !== race) return;
       if (Math.random() < hurdleChance(player)) {
-        slide(player, [x, hy - 1], [x, hy + 1], 0, 90, 200, HURDLE_JUMP);
+        slide(player, [x, hy - 1], [x, hy + 1], 90, 200, HURDLE_JUMP);
         race.lockedUntil = race.ticks + HURDLE_LOCK_TICKS;
         later(player, 1, () => { race.jumping = false; });
         later(player, HURDLE_LOCK_TICKS, () => block(player, false));
         return;
       }
-      slide(player, [x, hy - 1], [x, hy], 0, 90, 200, HURDLE_FAIL);
+      slide(player, [x, hy - 1], [x, hy], 90, 200, HURDLE_FAIL);
       player.performGraphic(new Graphic(HURDLE_FAIL_GRAPHIC, 0, 92));
-      later(player, 1, () => slide(player, [x, hy], [x, hy - 1], 0, 90, 200, -1));
+      later(player, 1, () => slide(player, [x, hy], [x, hy - 1], 90, 200, -1, { facing: NORTH }));
       later(player, HURDLE_LOCK_TICKS, () => {
         player.getCombat().getHitQueue().addPendingDamage([new HitDamage(HURDLE_DAMAGE, HitMask.RED)]);
         sound(player, HURDLE_DAMAGE_SOUND, 20);
@@ -716,14 +757,17 @@ function createLunarDream(api, ctx) {
     return Math.min(0.95, 0.55 + level / 250);
   }
 
-  /** Moves the player to `to` this tick with a forced move from `from` (live's ExactMove). */
-  function slide(player, from, to, startDelay, speed, endDelay, animation) {
+  /**
+   * Moves the player to `at` (the slide's end unless given) this tick with a forced move from `from` to `to`
+   * (live's ExactMove). They face the way they travel unless `facing` says otherwise.
+   */
+  function slide(player, from, to, speed, endDelay, animation, { at = to, facing = null } = {}) {
     const start = Scenes.tileFor(player, [from[0], from[1], PLANE]);
     const end = Scenes.tileFor(player, [to[0], to[1], PLANE]);
     const dx = end.getX() - start.getX();
     const dy = end.getY() - start.getY();
-    const facing = dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 0 : 2;
-    player.moveTo(end);
+    facing ??= dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? NORTH : 2;
+    player.moveTo(Scenes.tileFor(player, [at[0], at[1], PLANE]));
     const move = new ForceMovement(start, new Location(dx, dy, 0), speed, endDelay, facing, animation);
     player.setForceMovement(move);
     if (animation >= 0) anim(player, animation);
@@ -906,15 +950,18 @@ function createLunarDream(api, ctx) {
       dice.values[k] = dice.values[k] === 0 ? DICE_FLIPPED[k] : 0;
       set(player, DICE_VARBITS[k], dice.values[k]);
       if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(DIE_SETTLE));
-      checkDice(player);
+      later(player, DICE_CHECK_TICKS, () => checkDice(player));
     });
   }
 
   function checkDice(player) {
     const dice = diceState(player);
-    if (dice.rolling.size > 0 || diceTotal(dice.values) !== get(player, VB.diceCurnum)) return;
+    if (won(player, "dice") || dice.rolling.size > 0 || diceTotal(dice.values) !== get(player, VB.diceCurnum)) return;
     const rounds = get(player, VB.diceProg) + 1;
     set(player, VB.diceProg, rounds);
+    // Arriving at a die clicked before the sum was read would close Fluke's line as it opens (Ours).
+    player.getMovementQueue().reset();
+    api.core.TaskManager.cancelWalkToTasks(player.getIndex());
     if (rounds >= DICE_ROUNDS) {
       winTune(player);
       session(player).pendingReturn = "dice";
@@ -948,7 +995,8 @@ function createLunarDream(api, ctx) {
   }
 
   function onPath(x, y) {
-    return FLOOR_COLUMNS.includes(x) && y >= SOUTH_EDGE_Y && y <= NORTH_EDGE_Y;
+    return FLOOR_COLUMNS.includes(x) && (y === SOUTH_EDGE_Y || y === NORTH_EDGE_Y
+      || (y >= FLOOR_SOUTH_ROW && y <= FLOOR_NORTH_ROW && (y - FLOOR_SOUTH_ROW) % 3 === 0));
   }
 
   /** A puff or south-edge click resolves where the player stands (one jump), or from the north edge of its column. */
@@ -958,7 +1006,9 @@ function createLunarDream(api, ctx) {
     const target = sourceOf(event);
     if (!target || !FLOOR_COLUMNS.includes(target.x)) return;
     const from = here(player);
-    if (onPath(from.getX(), from.getY())) {
+    // From the north edge another column's first puff is walked along to, not jumped at.
+    const alongEdge = from.getY() === NORTH_EDGE_Y && target.y === FLOOR_NORTH_ROW && target.x !== from.getX();
+    if (!alongEdge && onPath(from.getX(), from.getY())) {
       event.destination = { x: player.getLocation().getX(), y: player.getLocation().getY(), z: player.getLocation().getZ() };
       return;
     }
@@ -983,14 +1033,18 @@ function createLunarDream(api, ctx) {
     }
     const distance = Math.abs(dx) + Math.abs(dy);
     const edgeJump = from.getY() === NORTH_EDGE_Y || target.y === SOUTH_EDGE_Y;
-    if (distance !== (edgeJump ? 2 : 3)) return;
+    if (distance !== (edgeJump ? 2 : 3)) {
+      if (distance > 0) player.sendMessage(UNREACHABLE);
+      return;
+    }
     state.jump = true;
     block(player, true);
     Scenes.face(player, [target.x, target.y]);
     later(player, 2, () => {
       const unitX = Math.sign(dx);
       const unitY = Math.sign(dy);
-      slide(player, [target.x - unitX * 2, target.y - unitY * 2], [target.x, target.y], 0, 53, 85, -1);
+      const start = [from.getX(), from.getY()];
+      slide(player, start, [start[0] + unitX * JUMP_SLIDE, start[1] + unitY * JUMP_SLIDE], 53, 85, -1, { at: [target.x, target.y] });
       player.performAnimation(new Animation(PUFF_JUMP, 20));
       const end = target.y === SOUTH_EDGE_Y;
       sound(player, end ? PATH_END_SOUND : PUFF_SOUND, 20);
@@ -1003,18 +1057,32 @@ function createLunarDream(api, ctx) {
         return;
       }
       if (!realPuff(player, target.x, target.y)) {
-        // Wiki: a false puff collapses and returns the player to the start.
-        later(player, 2, () => {
-          Scenes.place(player, [...CHALLENGES.memory.island, PLANE]);
-          state.jump = null;
-          block(player, false);
-        });
+        collapse(player, state, event.object);
         return;
       }
       later(player, 4, () => {
         state.jump = null;
         block(player, false);
       });
+    });
+  }
+
+  /**
+   * Wiki: a false puff "will collapse and return you to the start". The move back waits for the jump's slide: a client
+   * still drawing it keeps the player on the puff, where every further click is refused from the island.
+   */
+  function collapse(player, state, puff) {
+    const puffPlays = (id) => { if (puff) player.getPacketSender().sendObjectAnimation(puff, new Animation(id)); };
+    later(player, JUMP_LAND_TICKS, () => {
+      puffPlays(PUFF_FALL);
+      anim(player, PLAYER_FALL);
+    });
+    later(player, JUMP_LAND_TICKS + PUFF_FALL_TICKS, () => {
+      puffPlays(PUFF_RETURN);
+      anim(player, -1);
+      Scenes.place(player, [...CHALLENGES.memory.island, PLANE]);
+      state.jump = null;
+      block(player, false);
     });
   }
 
@@ -1042,26 +1110,67 @@ function createLunarDream(api, ctx) {
     const game = { playing: true, total: 0, his: 0 };
     state.tree = game;
     const perceptive = npc(player, PERCEPTIVE);
-    const beat = (delay) => later(player, delay, () => {
-      if (state.tree !== game || !game.playing) return;
+    perceptiveTrip(player, game, perceptive, PERCEPTIVE_FIRST_DEPOSIT, PERCEPTIVE_TREES[0]);
+  }
+
+  /** The Perceptive's round to a tree and back, ending in a deposit `ticks` from now; the next one follows. */
+  function perceptiveTrip(player, game, perceptive, ticks, { tree, stand, face }) {
+    const on = (before, run) => {
+      if (before > ticks) return;
+      later(player, ticks - before, () => {
+        if (session(player).tree === game && game.playing && perceptive?.isRegistered?.()) run();
+      });
+    };
+    const walk = (...tiles) => {
+      perceptive.setPositionToFace(null);
+      for (const tile of tiles) Scenes.walk(perceptive, [...tile, PLANE]);
+    };
+    // Someone standing in his way stops his walk, so he is put on the tile his work is done from (Ours).
+    const arrive = (tile) => {
+      const target = Scenes.tileFor(player, [...tile, PLANE]);
+      if (perceptive.getLocation().equals(target)) return;
+      perceptive.getMovementQueue().reset();
+      perceptive.teleportInView(target);
+    };
+    on(PERCEPTIVE_TO_REST, () => walk([1761, 5112], PERCEPTIVE_REST_TILE));
+    on(PERCEPTIVE_TO_TREE, () => walk(stand));
+    on(PERCEPTIVE_CHOP, () => {
+      arrive(stand);
+      Scenes.face(perceptive, face);
+      anim(perceptive, 879);
+      hisSound(player, perceptive, CHOP_SOUND);
+    });
+    on(PERCEPTIVE_FELL, () => {
+      anim(perceptive, -1);
+      fell(player, dreamTree(player, tree), PERCEPTIVE_STUMP_TICKS);
+      walk(PERCEPTIVE_REST_TILE);
+    });
+    on(PERCEPTIVE_TO_PILE, () => walk([1761, 5112], PERCEPTIVE_DEPOSIT_TILE));
+    on(0, () => {
+      arrive(PERCEPTIVE_DEPOSIT_TILE);
+      Scenes.face(perceptive, HIS_PILE);
       perceptiveDeposits(player, game, perceptive);
-      if (game.playing) beat(PERCEPTIVE_DEPOSIT_TICKS);
+      if (!game.playing) return;
+      const next = PERCEPTIVE_TREES[Math.floor(Math.random() * PERCEPTIVE_TREES.length)];
+      perceptiveTrip(player, game, perceptive, PERCEPTIVE_DEPOSIT_TICKS, next);
     });
-    beat(PERCEPTIVE_FIRST_DEPOSIT);
-    const wander = (delay) => later(player, delay, () => {
-      if (state.tree !== game || !game.playing) return;
-      Scenes.walk(perceptive, [...PERCEPTIVE_CHOP_TILE, PLANE]);
-      later(player, 8, () => anim(perceptive, 879));
-      later(player, 20, () => Scenes.walk(perceptive, [...PERCEPTIVE_DEPOSIT_TILE, PLANE]));
-      wander(PERCEPTIVE_DEPOSIT_TICKS);
-    });
-    wander(5);
+  }
+
+  function hisSound(player, perceptive, id) {
+    const at = perceptive.getLocation();
+    player.getPacketSender().sendAreaSound(id, at.getX(), at.getY(), at.getZ(), 1, 0, HIS_SOUND_RANGE);
+  }
+
+  /** A standing dream tree in the player's copy, or null while it is a stump. */
+  function dreamTree(player, [x, y]) {
+    return api.core.MapObjects.getPrivateArea(player, DREAM_TREE, Scenes.tileFor(player, [x, y, PLANE])) ?? null;
   }
 
   function perceptiveDeposits(player, game, perceptive) {
     game.his += 2;
     perceptive?.forceChat("Dat's two more logs from dem troys.");
-    anim(perceptive, 832);
+    anim(perceptive, DEPOSIT_ANIMATION);
+    hisSound(player, perceptive, DEPOSIT_SOUND);
     player.sendMessage(`He's collected: ${game.his} logs so far!`);
     set(player, VB.treeNpcCol, game.his);
     set(player, VB.logmultiNpc, Math.min(9, game.his / 2));
@@ -1121,14 +1230,14 @@ function createLunarDream(api, ctx) {
     later(player, 1, swing);
   }
 
-  /** The log's tree turns to a stump on the same tick and stands again 39 ticks later. */
-  function fell(player, tree) {
+  /** The log's tree turns to a stump on the same tick and stands again `ticks` later. */
+  function fell(player, tree, ticks = STUMP_TICKS) {
     if (!tree) return;
     const { GameObject, ObjectManager } = api.core;
     const stump = new GameObject(DREAM_STUMP, tree.getLocation().clone(), tree.getType(), tree.getFace(), tree.getPrivateArea());
     ObjectManager.deregister(tree, true);
     ObjectManager.register(stump, true);
-    later(player, STUMP_TICKS, () => {
+    later(player, ticks, () => {
       if (tree.getPrivateArea()?.isDestroyed?.()) return;
       ObjectManager.deregister(stump, true);
       ObjectManager.register(tree, true);
@@ -1198,6 +1307,20 @@ function createLunarDream(api, ctx) {
         if (me?.isRegistered?.()) me.getCombat().attack(player);
       });
       battleTeleports(player, current, me);
+      taunts(player, current, me);
+    });
+  }
+
+  function taunts(player, current, me) {
+    const fighting = () => session(player).me === me && me?.isRegistered?.() && me.getHitpoints?.() > 0;
+    Scenes.later(current, TAUNT_TICKS, () => {
+      if (!fighting()) return;
+      if (Math.random() < TAUNT_CHANCE) {
+        me.forceChat(ME_TAUNT);
+        player.sendMessage(`Me : ${ME_TAUNT}`);
+        Scenes.later(current, RETORT_TICKS, () => { if (fighting()) player.forceChat(PLAYER_RETORT); });
+      }
+      taunts(player, current, me);
     });
   }
 
@@ -1367,8 +1490,10 @@ function createLunarDream(api, ctx) {
         event.handled = true;
         player.sendMessage(sequenceText(player));
         return;
+      case "9KMyyp": // checkDice has sent this one with the round, as live does
+        event.handled = true;
+        return;
       case "hCGtYM":
-      case "9KMyyp":
         event.handled = true;
         player.sendMessage(String(event.text ?? "").replace("[number]", String(get(player, VB.diceCurnum))));
         return;

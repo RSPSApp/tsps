@@ -8,7 +8,10 @@
  */
 const TAB_STRUCTS = [471, 472, 473, 474, 475];
 /** The cache fields that make two ids the same physical item, not two items with a shared name. */
-const IDENTITY_FIELDS = ["examine", "price", "weight", "model", "resizeX", "resizeY", "resizeZ", "ambient", "contrast", "isTradable"];
+const IDENTITY_FIELDS = [
+  "examine", "price", "weight", "model", "resizeX", "resizeY", "resizeZ", "ambient", "contrast",
+  "isTradable", "isUntradable", "note", "notedId", "unnotedId", "wearPos", "wearPos2",
+];
 
 let CacheDefinitions;
 let data = null;
@@ -72,6 +75,13 @@ function load() {
     }
     const logged = loggedByName.get(item.name);
     if (logged?.length !== 1) continue;
+    // A released item with its own bank placeholder is not a copy, except a pet variant, which is
+    // the same collection-log slot as the base pet.
+    if (item.placeholder >= 0) {
+      const categories = categoriesByItem.get(logged[0]) ?? [];
+      const petSlot = categories.some((category) => category.name === "All Pets" || category.name === "Skilling Pets");
+      if (!petSlot) continue;
+    }
     const slot = CacheDefinitions.getItem(logged[0]);
     if (slot && IDENTITY_FIELDS.every((field) => item[field] === slot[field])) aliasById.set(itemId, logged[0]);
   }

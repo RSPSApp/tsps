@@ -83,9 +83,11 @@ the same cache as the server, so they always agree with each other.
 
 The same item can exist under several cache ids: an unused or older copy can share its name and
 cache definition with the one slot the log holds. An id that is not itself a log slot, whose name
-belongs to exactly one slot and whose examine, price, weight, model and rendering match it, fills
-that slot (the old `Coal bag` 764 and `Gem bag` 766 fill 12019 and 12020); a noted copy fills its
-unnoted slot. Placeholders own nothing, and a name shared by several slots (the many
+belongs to exactly one slot and whose examine, price, weight, model, rendering, tradeability, note
+link and wear slots match it, fills that slot (the old `Coal bag` 764 and `Gem bag` 766 fill 12019
+and 12020); a noted copy fills its unnoted slot. An item with its own bank placeholder is a
+released item in its own right, not a copy (a pet variant is the exception: it fills the base
+pet's slot), and placeholders own nothing. A name shared by several slots (the many
 `Chompy bird hat` ids) is left alone.
 
 The client reads the log straight from its cache too. It used to override these enums and struct params with a bundled snapshot of an older cache (revision 235, `client/common/collectionlog/`). That put its categories one off from the cache, e.g. Zulrah at 53 instead of 54, so the snapshot was removed.

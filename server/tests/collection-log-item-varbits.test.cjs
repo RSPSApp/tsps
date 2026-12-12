@@ -139,6 +139,56 @@ const EXPECTED_PAGE_VARBITS = {
   "Zulrah": 11993,
 };
 
+/** Every named (unnoted) alias this cache should build. A cache bump that adds a lookalike fails here. */
+const EXPECTED_NAMED_ALIASES = {
+  764: 12019,
+  766: 12020,
+  6657: 6654,
+  6659: 6656,
+  13323: 13324,
+  13325: 13324,
+  20667: 20665,
+  20669: 20665,
+  20671: 20665,
+  20673: 20665,
+  20675: 20665,
+  20677: 20665,
+  20679: 20665,
+  20681: 20665,
+  20683: 20665,
+  20685: 20665,
+  20687: 20665,
+  20689: 20665,
+  20691: 20665,
+  21187: 13321,
+  21188: 13321,
+  21189: 13321,
+  21190: 13321,
+  21191: 13321,
+  21192: 13321,
+  21193: 13321,
+  21194: 13321,
+  21195: 13321,
+  21196: 13321,
+  21197: 13321,
+  21340: 13321,
+  21358: 13321,
+  21359: 13321,
+  21360: 13321,
+  21990: 20665,
+  25617: 10859,
+  25624: 13273,
+  25627: 12019,
+  25628: 12020,
+  25629: 24882,
+  25630: 12854,
+  25842: 23495,
+  25843: 23495,
+  29992: 29990,
+  30805: 30803,
+  31276: 13321,
+};
+
 function progressApi(events) {
   return {
     core,
@@ -265,8 +315,18 @@ test("an older same-named item id fills the current log slot", () => {
   }
   assert.equal(Data.logItemId(11236), 11235, "a noted copy fills its unnoted slot");
   assert.equal(Data.logItemId(4152), 4151);
-  assert.equal(Data.logItemId(4038), 11891, "a noted copy follows its base item's alias");
-  assert.equal(Data.logItemId(4040), 11892);
+  const named = Object.fromEntries([...Data.load().aliasById]
+    .filter(([id]) => core.CacheDefinitions.getItem(id)?.noteTemplate < 0));
+  assert.deepEqual(named, EXPECTED_NAMED_ALIASES, "the exact named-alias list");
+  for (const id of [4037, 4039, 4038, 4040]) {
+    assert.equal(Data.logItemId(id), null, `${id} is a Castle Wars game standard, not the reward banner`);
+  }
+  assert.equal(Data.logItemId(27693), null, "the Volcanic Mine ore pack is not the Giants' Foundry slot");
+  assert.equal(Data.logItemId(33371), null, "this Mark of Grace has its own released form");
+  assert.equal(Progress.obtain(p, 27693, 1, { silent: true }), false);
+  assert.equal(Progress.obtained(p, 27019), 0);
+  assert.equal(Data.logItemId(20667), 20665, "a pet variant still fills the base pet's slot");
+  assert.equal(Data.logItemId(21187), 13321);
   assert.equal(Progress.obtain(p, 11236, 1, { silent: true }), true);
   assert.equal(Progress.obtained(p, 11235), 1, "the noted copy logs the unnoted slot");
 });

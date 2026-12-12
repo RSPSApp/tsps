@@ -22886,7 +22886,7 @@
             "done",
             "done",
             "done",
-            "in-progress"
+            "done"
           ],
           "plugin": {
             "name": "Inferno",
@@ -22901,7 +22901,9 @@
             "server/plugins/minigames/inferno/Waves.Inferno.js",
             "server/plugins/minigames/inferno/Monsters.Inferno.js",
             "server/plugins/minigames/inferno/Zuk.Inferno.js",
-            "server/tests/inferno.test.cjs"
+            "server/plugins/minigames/inferno/CombatAchievements.Inferno.js",
+            "server/tests/inferno.test.cjs",
+            "docs/inferno.md"
           ],
           "devNotes": [
             "Landed in PR #185, with entry, logout, wave-69 and animation fixes in #187: fire-cape sacrifice, private 69-wave runs, rocky supports/nibblers, blob splits, burrowing meleers, mager revival, single/triple Jads and Zuk.",
@@ -22911,7 +22913,8 @@
             "PR #383 (eff213bb): Jal-Nib attack the player once every support is down, with guaranteed-hit 0-4 damage; they still ignore the player while any support stands.",
             "Main 8403b60db (4 November 2026): #1960 — The boss audit corrects the shared Zuk/Jad encounter behavior; the remaining Inferno cleanup scope is not promoted.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4134 Require fire cape access to enter inner Mor Ul Rek.",
-            "2026-11-24, main 74609edfe: Jumping in, falling and leaving play as live (https://github.com/RSPSApp/tsps/pull/6071); JalTok-Jad melees every 4 ticks, healers heal 15-24 and don't respawn after Jad heals to full (https://github.com/RSPSApp/tsps/pull/4919, https://github.com/RSPSApp/tsps/pull/6051, https://github.com/RSPSApp/tsps/pull/6553); Zuk's own hits no longer break the Ancestral Glyph (https://github.com/RSPSApp/tsps/pull/6625) and Zuk drops come from the Inferno (https://github.com/RSPSApp/tsps/pull/5244); purple sweets are refused (https://github.com/RSPSApp/tsps/pull/4976); Nibbler Chaser and Facing Jad Head-on II read the hit's style (https://github.com/RSPSApp/tsps/pull/4917). Verified by server/tests/inferno.test.cjs. Arena mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Jumping in, falling and leaving play as live (https://github.com/RSPSApp/tsps/pull/6071); JalTok-Jad melees every 4 ticks, healers heal 15-24 and don't respawn after Jad heals to full (https://github.com/RSPSApp/tsps/pull/4919, https://github.com/RSPSApp/tsps/pull/6051, https://github.com/RSPSApp/tsps/pull/6553); Zuk's own hits no longer break the Ancestral Glyph (https://github.com/RSPSApp/tsps/pull/6625) and Zuk drops come from the Inferno (https://github.com/RSPSApp/tsps/pull/5244); purple sweets are refused (https://github.com/RSPSApp/tsps/pull/4976); Nibbler Chaser and Facing Jad Head-on II read the hit's style (https://github.com/RSPSApp/tsps/pull/4917). Verified by server/tests/inferno.test.cjs. Arena mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged.",
+            "2026-12-11, branch `inferno` (parity pass, `docs/inferno.md`, https://github.com/RSPSApp/tsps/pull/7695): the Inferno checked tick by tick against four live RSProx runs (rev 243) and six recordings of our own, the last taken to the cape. Player-visible: the next wave 6 ticks after the last body with its message and jingle and the track back and replayed, the nine spawn tiles, the Jal-Ak split rule (46 of the 56 recorded splits), Jal-Zek's revive, the Jal-ImKot dig clock and rise, Jad and its Yt-HurKot (reached from the side of the body, never on it), Zuk's staged transition with his camera, the launch-decided fireball, the glyph's phase-locked sweep, the supports' damage bar and their crush, the logout pause, and the run's `Duration` with its personal best. The Zuk opening camera sequence an earlier note listed as absent for want of camera packets is in, and the spawn and support tiles are the live capture's rather than the RSPS reference, so 'Arena mechanics and cleanup' is proposed done on this branch; what remains is the list under 'Not covered' in `docs/inferno.md` (single-row split-bucket edges, an unrecorded unblocked fireball, the nibbler's death sound, four accepted presentation differences). Verified by `server/tests/inferno.test.cjs`."
           ],
           "taskDetails": [
             {

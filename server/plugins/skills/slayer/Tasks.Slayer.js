@@ -17,7 +17,9 @@
  *   ("slayer:task-available", a league's locked areas: Wiki, "assign their standard task list,
  *   taking into account unlocked areas").
  * - A kill counts when the NPC counts for the task (Data.npcCountsFor); Konar's must be in her
- *   area, Krystilia's in the Wilderness. Slayer XP is the monster's hitpoints.
+ *   area, Krystilia's in the Wilderness. Slayer XP is the monster's hitpoints. Content may also count
+ *   a monster the task does not name as on task for the bonuses only ("slayer:on-task-match", the
+ *   Inferno's waves under a TzKal-Zuk task), which counts no kill.
  * - Content may offer a choice of tasks with a kill count the player picks (Offer.Slayer.js,
  *   "slayer:task-offer": a league relic); the pick comes here (assignPicked).
  * - Mortimer offers a choice of tasks instead (Choice.Slayer.js); the chosen one comes here
@@ -595,6 +597,18 @@ function matchesTaskArea(task, { id, location, npc, player }) {
   return request.allowed === true;
 }
 
+/**
+ * `slayer:on-task-match` { player, task, npc, npcId, name, location, onTask }: an encounter may count a
+ * monster the task's own list does not cover as on task, for the equipment and drop bonuses that ask
+ * `slayer:on-task` (the Inferno's waves under a TzKal-Zuk task, whose Wiki page promises them). It is no
+ * counted kill: the task's count and its Slayer XP stay what they were.
+ */
+function matchesOnTaskEncounter(task, { npc = null, npcId, name, location = null, player = null }) {
+  const request = { player, task, npc, npcId, name, location, onTask: false };
+  api.emitCustomEvent("slayer:on-task-match", request);
+  return request.onTask === true;
+}
+
 /** The same check from an NPC's id, name and where it is. */
 function countsForTarget(task, { id, name, location, npc = null, player = null }) {
   if (!task) return false;
@@ -635,11 +649,16 @@ function onTaskEvent(request) {
   if (Number.isInteger(request.npcId)) {
     const name = core.NpcDefinition.forId(request.npcId)?.getName?.() ?? "";
     const location = request.location ?? request.npc?.getLocation?.();
-    request.onTask = countsForTarget(task, { id: request.npcId, name, location, npc: request.npc ?? null, player: request.player }) || alwaysOnTask(request.player, request.npc ?? null, request.npcId, name);
+    request.onTask = countsForTarget(task, { id: request.npcId, name, location, npc: request.npc ?? null, player: request.player })
+      || alwaysOnTask(request.player, request.npc ?? null, request.npcId, name)
+      || matchesOnTaskEncounter(task, { npc: request.npc ?? null, npcId: request.npcId, name, location, player: request.player });
     return;
   }
   request.onTask = countsFor(task, request.npc, request.player)
-    || (!!request.npc && alwaysOnTask(request.player, request.npc, request.npc.getId(), npcName(request.npc)));
+    || (!!request.npc && alwaysOnTask(request.player, request.npc, request.npc.getId(), npcName(request.npc)))
+    || (!!request.npc && matchesOnTaskEncounter(task, {
+      npc: request.npc, npcId: request.npc.getId(), name: npcName(request.npc), location: request.npc.getLocation(), player: request.player,
+    }));
 }
 
 /**

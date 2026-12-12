@@ -14,6 +14,10 @@ const { JAD_WAVE, TRIPLE_JAD_WAVE, ZUK_WAVE } = require("./Waves.Inferno");
 const WASNT_EVEN_CLOSE_HITPOINTS = 50;
 const SPEED_RUNNER_SECONDS = 65 * 60;
 const PLAYING_WITH_JADS_SECONDS = 30;
+// The run's best length, in ticks. Saved with the player (Inferno.plugin): kept in memory only, it
+// was forgotten on every logout, and the next kill was announced as a new personal best whatever
+// it ran.
+const ATTR_BEST_TICKS = "inferno:best-ticks";
 
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
@@ -83,15 +87,54 @@ function npcDeath({ npc, killer }) {
   if (run.wave === ZUK_WAVE) run.zukJadKilled = true;
 }
 
-function finish(player, won, completions) {
-  const run = runs.get(player);
-  runs.delete(player);
-  if (!won) return;
-  const complete = (task) => api.emitCustomEvent("combat-achievements:complete", { player, task });
+/** The precise-timing setting, whose centiseconds the duration line picks up. */
+function preciseTiming(player) {
+  const id = api.core.CacheDefinitions?.getVarbitId?.("option_precise_timing");
+  return Number.isInteger(id) && player?.getPacketSender?.()?.getVarbit?.(id) === 1;
+}
+
+/**
+ * A run's length as live prints it: h:mm:ss over an hour (the recorded kill says "1:59:05"),
+ * m:ss under it, with centiseconds when the player has precise timing on.
+ */
+function formatTicks(ticks, precise = true) {
+  const pad = (value) => String(value).padStart(2, "0");
+  const centis = Math.round(ticks * 60);
+  const seconds = Math.floor(centis / 100);
+  const time = seconds >= 3600
+    ? `${Math.floor(seconds / 3600)}:${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`
+    : `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
+  return precise ? `${time}.${pad(centis % 100)}` : time;
+}
+
+/**
+ * Zuk's killing hit, as live plays it (inferno2 [2090]): the run's "Duration: ..." against the
+ * player's best, then the kill count - on the hit itself, not with the exit five ticks later.
+ * The slower kill's wording is the other boss duration lines'.
+ */
+function zukKilled(player, completions, ticks) {
+  if (ticks > 0) {
+    const precise = preciseTiming(player);
+    const best = Number(player.getAttribute(ATTR_BEST_TICKS)) || 0;
+    if (best > 0 && ticks >= best) {
+      player.sendMessage(`Duration: <col=ff0000>${formatTicks(ticks, precise)}</col>. Personal best: ${formatTicks(best, precise)}`);
+    } else {
+      player.setAttribute(ATTR_BEST_TICKS, ticks);
+      player.sendMessage(`Duration: <col=ff0000>${formatTicks(ticks, precise)}</col> (new personal best)`);
+    }
+  }
   api.emitCustomEvent("combat-achievements:kill", {
     player, monster: "TzKal-Zuk", count: completions,
     announce: (total) => sendBossKillCount(player, `Your TzKal-Zuk kill count is: <col=ff0000>${total}</col>.`),
   });
+}
+
+function finish(player, won, completions, killAnnounced = false) {
+  const run = runs.get(player);
+  runs.delete(player);
+  if (!won) return;
+  const complete = (task) => api.emitCustomEvent("combat-achievements:complete", { player, task });
+  if (!killAnnounced) zukKilled(player, completions, run ? tick() - run.startTick : 0);
   if (!run) return;
   // `inferno:completed` { player, seconds }: a won run's length.
   api.emitCustomEvent("inferno:completed", { player, seconds: (tick() - run.startTick) * 0.6 });
@@ -121,4 +164,4 @@ module.exports = function registerInfernoCombatAchievements(pluginApi) {
   pluginApi.onCombatHitResolved(hitResolved);
   pluginApi.onNpcDeath(npcDeath);
 };
-Object.assign(module.exports, { start, tick: tickRun, dug, pillarFell, finish });
+Object.assign(module.exports, { ATTR_BEST_TICKS, start, tick: tickRun, dug, pillarFell, finish, zukKilled });

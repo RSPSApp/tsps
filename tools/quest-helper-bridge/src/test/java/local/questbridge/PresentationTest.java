@@ -173,6 +173,36 @@ class PresentationTest {
     }
   }
 
+  @Test
+  void mapPointIsTheStartedStepsDefinedPoint() {
+    try (var engine = new BridgeEngine()) {
+      var req = BridgeTest.request("lostTribeMap", 1, "the_lost_tribe");
+      var snapshot = req.getAsJsonObject("snapshot");
+      snapshot
+          .getAsJsonObject("varbits")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestVarbits.QUEST_THE_LOST_TRIBE.getId(), 2);
+      snapshot
+          .getAsJsonObject("questStates")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestHelperQuest.THE_LOST_TRIBE.getId(),
+              "IN_PROGRESS");
+      var player = snapshot.getAsJsonObject("localPlayer");
+      player.addProperty("x", 3210);
+      player.addProperty("y", 3221);
+      player.addProperty("plane", 1);
+      snapshot.addProperty("plane", 1);
+      var active = engine.evaluate(req).getAsJsonObject("activeStep");
+      // talkToDuke: new NpcStep(..., new WorldPoint(3210, 3222, 1), ...). DetailedQuestStep.startUp
+      // puts its QuestHelperWorldMapPoint there.
+      var point = active.getAsJsonObject("mapPoint");
+      assertNotNull(point, active.toString());
+      assertEquals(3210, point.get("x").getAsInt());
+      assertEquals(3222, point.get("y").getAsInt());
+      assertEquals(1, point.get("plane").getAsInt());
+    }
+  }
+
   /** Like JugPuzzle: a DetailedOwnerStep with its own, never-set currentStep field. */
   static class ShadowingOwner extends DetailedOwnerStep {
     @SuppressWarnings("unused")

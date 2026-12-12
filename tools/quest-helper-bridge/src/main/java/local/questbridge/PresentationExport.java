@@ -286,6 +286,21 @@ final class PresentationExport {
     return steps;
   }
 
+  /**
+   * Where DetailedQuestStep puts its QuestHelperWorldMapPoint: the defined point of the started
+   * step at the end of the chain, or null without one. The client places the marker itself.
+   */
+  static JsonObject mapPoint(List<QuestStep> steps) {
+    if (steps.isEmpty() || !(steps.get(steps.size() - 1) instanceof DetailedQuestStep d)) return null;
+    if (d.getDefinedPoint() == null || d.getDefinedPoint().getWorldPoint() == null) return null;
+    var point = d.getDefinedPoint().getWorldPoint();
+    JsonObject o = new JsonObject();
+    o.addProperty("x", point.getX());
+    o.addProperty("y", point.getY());
+    o.addProperty("plane", point.getPlane());
+    return o;
+  }
+
   private static Object ownField(Class<?> owner, Object o) {
     try {
       var f = owner.getDeclaredField("currentStep");

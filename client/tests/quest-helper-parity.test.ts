@@ -13,7 +13,8 @@ import { normalizeQuestName, passesSkillFilter, questListSections } from "../gam
 import { QUEST_LIST_UID, questListMenuEntries } from "../game/plugins/questhelper/QuestHelperMenus";
 import { applyMenuTransform, setMenuTransform } from "../ui/menu/menuTransforms";
 import { applyChoiceRules, highlightedItems, wrapText } from "../game/plugins/questhelper/QuestHelperOverlays";
-import { setQuestWorldMapPoint } from "../game/plugins/questhelper/QuestHelperWorldMap";
+import { WorldMapPointManager } from "@runelite/client/ui/overlay/worldmap/WorldMapPointManager";
+import { QuestHelperWorldMapPoint } from "../game/plugins/questhelper/QuestHelperWorldMapPoint";
 import { TileHighlightManager } from "../game/highlights/TileHighlightManager";
 import { Inventory } from "../rs/inventory/Inventory";
 import { state as network } from "../network/serverConnection/state";
@@ -22,7 +23,7 @@ import { retainedInventory } from "../game/sync/InventoryStopTransmit";
 
 const step: any = { id: "s", text: ["Talk to the cook."], targets: [{ kind: "npc", id: 4626, x: 3209, y: 3215, plane: 0 }], requirements: [{ name: "Egg", met: false, state: "partial", ids: [1944], quantity: 1 }],
     dialogueChoices: [], widgets: [], overlays: [], recommended: [], teleports: [{ name: "Lumbridge teleport", met: true, ids: [8008] }], inventoryHighlights: [1944],
-    choiceRules: [{ groupId: 219, childId: 1, number: true, text: "What's wrong?" }] };
+    choiceRules: [{ groupId: 219, childId: 1, number: true, text: "What's wrong?" }], mapPoint: { x: 3208, y: 3213, plane: 0 } };
 const section = (index: number, active: boolean, extra: any = {}): any => ({ index, title: `Section ${index}`, hidden: false, active, lockable: false, requirements: [], recommended: [], steps: [{ text: [`Step ${index}`], active, faded: false }], ...extra });
 const result: any = { protocol: 1, session: "s", sequence: 1, questKey: "cooks_assistant", sourceCommit: "abc", status: "active", activeStep: step, panels: [], diagnostics: [],
     overview: { name: "Cook's Assistant", difficulty: "NOVICE", wikiUrl: "https://oldschool.runescape.wiki/w/Cook%27s_Assistant", itemRequirements: [{ name: "Egg", met: false, state: "fail" }], combatRequirements: [], notes: ["Note one"], rewards: [{ type: "QUEST_POINT", text: "1 Quest Point" }, { type: "EXPERIENCE", text: "300 Cooking Experience" }] },
@@ -114,13 +115,6 @@ assert.deepEqual([...highlightedItems(markedOnly, farAway).inventory], [1944], "
 
 assert.deepEqual(wrapText("<col=ff0000>Speak to</col> the Cook in Lumbridge", 60, s => s.length * 6), ["Speak to", "the Cook", "in", "Lumbridge"]);
 
-// World map point: set, kept for others, cleared.
-const mapClient: any = { pluginWorldMapPoints: [{ owner: "other", x: 1, y: 1, plane: 0 }] };
-setQuestWorldMapPoint(mapClient, { x: 3209, y: 3215, plane: 0 }, 0xff00ffff);
-assert.equal(mapClient.pluginWorldMapPoints.length, 2);
-setQuestWorldMapPoint(mapClient, undefined, 0);
-assert.deepEqual(mapClient.pluginWorldMapPoints.map((p: any) => p.owner), ["other"]);
-
 // Overview and sections, as QuestOverviewPanel / QuestStepPanel show them.
 const panelState: any = { selected: "cooks_assistant", status: "Guided route active", result, catalog: { sourceCommit: "abc", quests: [{ questKey: "cooks_assistant", name: "Cook's Assistant", supported: true }] } };
 const locks: any[] = [];
@@ -158,6 +152,8 @@ async function main(): Promise<void> {
         npcEcs: { forEachActive: () => {}, mutationListeners: new Set() }, renderer: { getLocIdsAtTileAllLevels: () => [], canvas: { width: 765, height: 503 } }, groundItems: { getAllStacks: () => [], mutationListeners: new Set() },
         widgetManager: { rootInterface: -1, interfaceParents: new Map(), getAllGroupRoots: () => [], groupLoadedListeners: new Set(), interfaceClosedListeners: new Set() } };
     manager.getInjector().provide(CLIENT_TOKEN, client);
+    const worldMapPoints = new WorldMapPointManager();
+    manager.getInjector().provide(WorldMapPointManager, worldMapPoints);
     manager.loadCorePlugins([QuestHelperPlugin]);
     const plugin = manager.getPlugin(QuestHelperPlugin)!;
     await manager.setPluginEnabled(QuestHelperPlugin, false);
@@ -183,6 +179,29 @@ async function main(): Promise<void> {
     Date.now = nativeNow;
     assert.deepEqual(requests.filter(r => r.type === "evaluate").at(-1).lockSection, { section: 1, locked: true }, "a section lock is sent once");
 
+    // DetailedQuestStep.startUp: the step's defined point goes on the world map whenever "Display world map point" is on,
+    // with the minimap arrow on or off.
+    config.setConfiguration("questhelper", "showTextHighlight", "false");
+    config.setConfiguration("questhelper", "showMiniMapArrow", "false");
+    plugin.onPostClientTick();
+    const marker = worldMapPoints.getPoints().find(p => p instanceof QuestHelperWorldMapPoint);
+    assert.ok(marker, "the step's marker is on the world map without the minimap arrow");
+    assert.deepEqual([marker!.getWorldPoint().x, marker!.getWorldPoint().y, marker!.getWorldPoint().plane], [3208, 3213, 0], "at the step's defined point, not its nearest target");
+    plugin.onPostClientTick();
+    assert.equal(worldMapPoints.getPoints().length, 1, "one marker per step");
+    const offMap = { renderer: {} as any, bounds: { x: 0, y: 0, w: 100, h: 100 }, pixelsPerTileX: 1, pixelsPerTileY: 1, worldToScreen: () => ({ x: -5, y: 50 }) };
+    plugin.drawWorldMap(offMap);
+    assert.equal((marker as QuestHelperWorldMapPoint).getRotation(), 0, "renderMapArrows only runs with the minimap arrow on");
+    config.setConfiguration("questhelper", "showMiniMapArrow", "true");
+    plugin.drawWorldMap(offMap);
+    assert.equal((marker as QuestHelperWorldMapPoint).getRotation(), 180, "the edge arrow points left at a marker off the map's left edge");
+    config.setConfiguration("questhelper", "showWorldMapPoint", "false");
+    plugin.onPostClientTick();
+    assert.equal(worldMapPoints.getPoints().length, 0, "turning the setting off removes the marker");
+    config.setConfiguration("questhelper", "showWorldMapPoint", "true");
+    plugin.onPostClientTick();
+    assert.equal(worldMapPoints.getPoints().length, 1);
+
     plugin.applyAssistance("minimum");
     assert.equal(plugin.getConfig().showOverlay, false); assert.equal(plugin.getConfig().highlightStyleInventoryItems, "NONE"); assert.ok(plugin.assistanceChosen());
     assert.equal(plugin.assistanceLevel(), "minimum");
@@ -201,6 +220,7 @@ async function main(): Promise<void> {
     assert.equal(plugin.getState().variant, "SHEEP_SHEARER");
 
     await manager.setPluginEnabled(QuestHelperPlugin, false);
+    assert.equal(worldMapPoints.getPoints().length, 0, "stopping the plugin removes the marker");
     network.socket = null as any; network.lastSkillsState = undefined; network.lastRunEnergyState = undefined;
     console.log("quest helper upstream parity (sidebar, list, menus, choices, items, settings) passed");
 }

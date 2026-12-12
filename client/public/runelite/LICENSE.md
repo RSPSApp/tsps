@@ -33,6 +33,7 @@ From Quest Helper (https://github.com/Zoinkwiz/quest-helper, commit `06da90f`, `
 | `quest_helper_expanded.png` | `expanded.png` |
 | `quest_helper_settings_icon.png` | `settings_icon.png` |
 | `quest_helper_start.png` | `start.png` |
+| `quest_step_arrow.png`, `quest_step_arrow_{45,90,135,180,225,270,315}.png` | same names |
 
 Both projects are distributed under the BSD 2-Clause License:
 

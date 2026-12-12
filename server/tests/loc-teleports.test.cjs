@@ -2307,3 +2307,18 @@ test("the Wizards' Guild Sorcerer's Tower Portal says both spam lines and telepo
   const at = visit.player.getLocation();
   assert.equal(core.RegionManager.getClipping(at.getX(), at.getY(), at.getZ(), null) & 0x1200100, 0, "the landing is walkable");
 });
+
+test("The Burrow's Exit Cave leads back out beside its entrance (#7785)", () => {
+  const enter = data.locs.find((loc) => loc.name === "hg_cave_entrance");
+  const exit = data.locs.find((loc) => loc.name === "hg_cave_exit");
+  assert.ok(locAt(enter.id, 1534, 3049, 0) && locAt(51760, 1536, 9445, 0), "both locs are placed where the entries say");
+  const visit = explorer([1538, 9446, 0]);
+  const cave = locAt(exit.id, exit.x, exit.y, exit.z);
+  const request = { player: visit.player, object: cave, objectId: cave.getId(), clickType: 1, handled: false };
+  hooks["ladders:climb"](request);
+  assert.equal(request.handled, true);
+  runTicks(visit, 8);
+  const at = visit.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [1533, 3051, 0]);
+  assert.equal(core.RegionManager.getClipping(1533, 3051, 0, null) & 0x1200100, 0, "walkable");
+});

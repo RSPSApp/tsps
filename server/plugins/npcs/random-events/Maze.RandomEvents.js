@@ -27,10 +27,21 @@ const ONE_WAY_GATE = 14981;
 const SHRINE_ANIMATION = 862;
 const SHRINE_JINGLE = 117;
 const SHRINE_LEAVE_TICKS = 7;
-// Wiki Chest (Maze)/Rewards. Attack and defence potions are members items.
+// Wiki Chest (Maze)/Rewards: [item, amount, members only, line]. Each item comes with an
+// objectbox of the item and its line, as rsprox local 1000149 sends for the bolts (tick 1524),
+// water runes (1573) and earth runes (1595). The other lines are not captured; they follow
+// LostCity's macro_event_maze.rs2 (SOURCES.md), whose three captured ones match live.
 const CHEST_LOOT = [
-  [556, 15], [555, 10], [557, 10], [554, 10], [882, 20], [877, 10], [884, 15],
-  [117, 1], [123, 1, true], [135, 1, true],
+  [556, 15, false, "You've found some air runes!"],
+  [555, 10, false, "You've found some water runes!"],
+  [557, 10, false, "You've found some earth runes!"],
+  [554, 10, false, "You've found some fire runes!"],
+  [882, 20, false, "You've found some bronze arrows!"],
+  [877, 10, false, "You've found some bolts!"],
+  [884, 15, false, "You've found some iron arrows!"],
+  [117, 1, false, "You've found a strength potion!"],
+  [123, 1, true, "You've found an attack potion!"],
+  [135, 1, true, "You've found a defence potion!"],
 ];
 // Coins, feather, iron arrow, chaos rune, steel arrow, death rune, noted coal, noted mithril
 // ore, nature rune.
@@ -109,6 +120,14 @@ module.exports = function attach(api, Events) {
       session.data.hud = true;
       player.getPacketSender().sendSubInterface(HUD_UID, HUD_INTERFACE);
     }
+    // Wiki Maze: the reward timer doesn't count down during dialogue, so a player holding a box
+    // open keeps their potential. A chest's re-close keeps running (LostCity loc_change is on the
+    // world clock): that is the Wiki's re-loot trick. A walk click closes the box (world input
+    // closes interruptible interfaces), which ends the hold, as live.
+    const held = player.getDialogueManager().isActive();
+    const paused = held ? cycle - (session.data.lastCycle ?? cycle) : 0;
+    session.data.lastCycle = cycle;
+    if (paused > 0) session.data.startedAt += paused;
     const potential = 100 - session.data.chestCost - Math.floor((cycle - session.data.startedAt) / DRAIN_TICKS);
     if (potential <= 0) {
       // The wiki gives no line for this: the player goes back with no reward.
@@ -127,6 +146,24 @@ module.exports = function attach(api, Events) {
     }
   }
 
+  // Wiki Maze, Chests: with a full inventory the item goes to the bank when it has room there;
+  // an Ultimate Ironman's (or one with no bank room) drops to the floor under the player.
+  function store(player, item) {
+    const inventory = player.getInventory();
+    if (inventory.getAddableAmount(item) >= item.getAmount()) {
+      inventory.addItem(item);
+      return;
+    }
+    const account = { player, mode: "none" };
+    api.emitCustomEvent("ironman:mode", account);
+    const bank = account.mode === "ultimate" ? null : player.getBank(api.core.Bank.getTabForItem(player, item.getId()));
+    if (bank && bank.getAddableAmount(item) >= item.getAmount()) {
+      bank.add(item, true);
+      return;
+    }
+    api.getItemOnGroundManager().registerLocation(player, item, player.getLocation().clone());
+  }
+
   function openChest(event) {
     const session = Teleports.sessionOf(event.player);
     if (!session || session.kind !== "maze") return false;
@@ -139,7 +176,8 @@ module.exports = function attach(api, Events) {
     const members = api.core.WorldDefinition.isMembersWorld();
     const table = CHEST_LOOT.filter(entry => members || !entry[2]);
     const loot = table[Math.floor(Math.random() * table.length)];
-    player.getInventory().addItem(new api.core.Item(loot[0], loot[1]));
+    store(player, new api.core.Item(loot[0], loot[1]));
+    Flow.itemStatement(api, player, loot[0], loot[3]);
     session.data.chestCost++;
     session.data.potential = Math.max(0, session.data.potential - 1);
     player.getPacketSender().sendConfig(POTENTIAL_VARP, session.data.potential);

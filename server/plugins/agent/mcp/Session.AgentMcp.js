@@ -11,8 +11,8 @@ module.exports = function registerSessionTools(ctx) {
       password: z.string().min(1).max(64),
       onboarding: z.enum(["skip", "show"]).default("skip")
         .describe("skip: default look/no Ironman setup; an unstarted Tutorial Island ends at the world spawn with no starter kit; skip only a league tutorial at initial stage 0 without rewards or unlocks; progressed tutorials and other UI remain; show: retain onboarding"),
-      setup: z.record(z.any()).optional()
-        .describe("An account setup applied once logged in (the same format as run_plan's setup): location, skills, items, worn items, bank, quests, varbits, attributes ..."),
+      setup: z.union([z.record(z.any()), z.array(z.record(z.any()))]).optional()
+        .describe("An account setup applied once logged in (the shared account setup format, as run_plan's setup: an object or a list of them): location, skills, items, worn items, bank, quests, varbits, attributes ..."),
     },
     async ({ username, password, onboarding, setup }) => {
       const { player: p, error } = await core.connectHeadlessClient(username, password);
@@ -28,11 +28,13 @@ module.exports = function registerSessionTools(ctx) {
       }
       let applied;
       if (setup) {
-        const event = { action: "setup", username: p.getUsername(), setup };
-        core.PluginManager.emitCustomEvent("bots:control", event);
-        if (event.error) throw new Error(`Logged in, but the setup was refused: ${event.error}`);
-        applied = event.result?.applied;
-        if (setup.location) await sleepTicks(1);
+        // The shared account setup (plugins/accounts/setup), the same one ::commands and sdk.server.setup use:
+        // no bot host or plan involved, this is a plain player.
+        const { planSetup, applySetup, describeSetup } = require("../../accounts/setup/Setup.AccountSetup");
+        const plans = (Array.isArray(setup) ? setup : [setup]).map((each) => planSetup(each, core));
+        for (const plan of plans) applySetup(p, plan, core);
+        applied = plans.map(describeSetup).join("; ");
+        if ([].concat(setup).some((each) => each.location)) await sleepTicks(1);
       }
       // What to tell the person: they can watch and steer this player from their own client, once it is free.
       const watch = `Tell the person: "${p.getUsername()}" / password "${password}". To watch or steer it in your own client, `

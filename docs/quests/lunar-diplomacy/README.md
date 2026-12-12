@@ -2,10 +2,10 @@
 quest: Lunar Diplomacy
 key: lunar_diplomacy
 status: passed-with-issues
-tested: 2026-12-08
+tested: 2026-12-12
 tester: agent
 model: claude-opus-5-5
-commit: 1bff417e24
+commit: 4e53e38109
 cache: osrs-242_2026-11-03
 start: checkpoint
 travel: travel_to
@@ -21,8 +21,19 @@ the way back in after leaving the dream.
 
 ## Findings
 
-- **open** The race's hurdle-failure chance, the tile a false memory-floor puff returns you to,
-  and the tree challenge's loss flow are not in any capture or on the Wiki. They are estimates.
+- **open** The race's hurdle-failure chance, a false memory-floor puff's fall timing and the tile
+  it returns you to, how often Me speaks, and the tree challenge's loss flow are not in any capture
+  or on the Wiki. They are estimates.
+- **fixed** tsps#7786: ship and dock stairs prompted, landed wrongly or worked from any distance; the
+  mine's ladder up did nothing; the parrot had no chathead; the wallchart's sigil was faced backwards;
+  a worn Seal of Passage was not recognised; the town scene played from the wrong tile; an emerald
+  lantern could not take another lens; Jack's bank booth served before Dream Mentor.
+- **fixed** tsps#7786, the dream: a false puff moved the player while the client still drew the jump,
+  which left them drawn on the puff with every click refused; the Fluke's line was closed by a die
+  already clicked; a failed hurdle turned the player round; the Perceptive never faced or felled his
+  trees; the Expert slid sideways; Me said nothing.
+- **open** tsps#7786 also asks for a sigil to stay until it is rubbed out. The recording hides it
+  again as "Ah-ha! I've found one!" opens, as the quest does, so it was left.
 - **fixed** The number challenge could deal the same sequence twice in a row (seen in the first run).
 - **fixed** The race, dice, memory and tree challenges and the island platforms read the player's
   tile instead of the clicked loc's, so none of them could be played (review of tsps#7521).
@@ -35,6 +46,21 @@ the way back in after leaving the dream.
   an instanced scene driven by the quest's dream varbits; old saves migrate.
 
 ## Runs
+
+### 2026-12-12 · agent · claude-opus-5-5
+
+- **Start:** checkpoints set with `::quest` (110 on the galleon, 130 on the island, 170 and 175 for the
+  dream) on a fresh maxed account, for tsps#7786. Not a playthrough.
+- **Route:** climbed the galleon's stairs at both docks, each landing on its pair without a prompt, and the
+  forecastle's from across the deck. Climbed out of the mine. Jack's booth answered "There doesn't
+  seem to be anyone working at this booth.".
+  - Memory: a false puff held the player 6 ticks, then returned them to 1736,5112, from where the
+    whole path was jumped to "Well done!". Reported: "Bingo!".
+  - Trees: the Perceptive chopped 1767,5114, which became a stump, deposited at 1761,5113 and the
+    tree grew back. With the player in his lane he stopped short; fixed and covered by a test.
+  - Race: the Expert stepped a tile every 4 ticks; stopping after one hurdle lost with "You beat me.".
+  - Me: "Are you me? Am I you?" over his head within the first 20 ticks of the fight.
+- **Not checked:** the chathead, facings, animations and town camera on a client's screen.
 
 ### 2026-12-08 · agent · claude-opus-5-5
 

@@ -40,11 +40,15 @@ new attribute is absent, so a pre-upgrade save keeps its successful pool claims.
 the Kalphite Queen, Guardians of the Rift, clue tiers and the pages above).
 
 - **The log's own tally** (`clog.counts`) is the fallback for a category nobody answers for.
-- **Page and item varbits:** `collection_other_*_completed` is sent for the 31 pages that map
-  unambiguously to a current category (gorillas, chaos, venators and barbarian_notes remain
-  unmapped), 0/1 at login and 1 when the page completes. The `collection_item_*` varbits are the
-  obtained counts, clamped to each varbit's width, sent at login and after every obtain (repeat
-  fills included), not only when a slot first fills.
+- **Page and item varbits:** every `collection_*_completed` page with a current category is sent
+  0/1 at login and 1 when it completes (124 pages; The Fractured Archive has no completion varbit
+  in this cache, and `collection_other_venators_completed` has no category). A page's slug is its
+  varbit name without `collection_` and `_completed`, and the alias table maps it to the category
+  (`other_motherlode` → Motherlode Mine, `bosses_zulrah` → Zulrah, `clues_easy` → Easy Treasure
+  Trails, ...). An incomplete page is sent **0**, never left unset, because the category row's
+  colour comes from this flag. The `collection_item_*` varbits are the obtained counts, clamped to
+  each varbit's width, sent at login and after every obtain (repeat fills included), not only when
+  a slot first fills.
 
 From another plugin:
 
@@ -64,7 +68,7 @@ api.emitCustomEvent("collection-log:stored-count", { player, category: "Temporos
 **Admin command:**
 - `::clog <item name|id> [amount]` obtains through the real path;
 - `::clog count <category> <n>` sets a count;
-- `::clog reset` clears the log.
+- `::clog reset` clears the log, including every page and item varbit.
 
 ## The cache
 
@@ -73,7 +77,16 @@ api.emitCustomEvent("collection-log:stored-count", { player, category: "Temporos
 | Tabs | Structs 471–475: param 682 the name, 683 an enum of category key → category struct, 684 the tab index |
 | A category | Struct param 689 the name, 690 an enum of position → item |
 
-Our cache (revision 237) has 5 tabs, 122 categories and 1,703 distinct items. Live OSRS, where the captures come from, has a few more categories (57 boss categories to our 55), so category keys differ between the two. The client uses the same cache as the server, so they always agree with each other.
+Our cache (revision 242) has 5 tabs, 125 categories and 1,738 distinct items. Live OSRS captures
+can come from a different revision, so category keys may differ between the two. The client uses
+the same cache as the server, so they always agree with each other.
+
+The same item can exist under several cache ids: an unused or older copy can share its name and
+cache definition with the one slot the log holds. An id that is not itself a log slot, whose name
+belongs to exactly one slot and whose examine, price, weight, model and rendering match it, fills
+that slot (the old `Coal bag` 764 and `Gem bag` 766 fill 12019 and 12020); a noted copy fills its
+unnoted slot. Placeholders own nothing, and a name shared by several slots (the many
+`Chompy bird hat` ids) is left alone.
 
 The client reads the log straight from its cache too. It used to override these enums and struct params with a bundled snapshot of an older cache (revision 235, `client/common/collectionlog/`). That put its categories one off from the cache, e.g. Zulrah at 53 instead of 54, so the snapshot was removed.
 
@@ -137,9 +150,8 @@ A boss category's **Combat Achievements button** (621:21) closes the log and ope
 - **The book's return to a POH bookcase** (captured in local 1001237 at tick 2251: `poh_larder_examine`, sound 1412, "You return the book to the bookcase."): left to Construction.
 - **The worn book's options** ("Collection Log", "Collections Overview" on the equipment tab): no recording, so unhandled. Whether a later click cancels the book's one-tick Read is not captured either; ours doesn't.
 - **`current_runeday` from the side journal's summary tab**, which live also sends; that tab is not part of the log.
-- **The per-item varbits' unresolved symbols and the four unmapped page names** (gorillas,
-  chaos, venators, barbarian_notes) stay unsent until a capture or cache mapping says what they
-  mean.
+- **The per-item varbits' unresolved symbols and `collection_other_venators_completed`** stay
+  unsent: the cache names no current category or item for them.
 - **Loot that doesn't go through `npc-drops:roll` yet:** additional reward sources, raids chests and clue caskets. Each needs a `collection-log:obtain` in a follow-up; unimplemented content has no acquisition route yet.
 - **The remaining "opened" and "completed" counts:** boss pages (including Dagannoth Kings and The
   Mad Angel) and Last Man Standing's games played, wins and kills now answer (see "A category's

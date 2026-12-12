@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createMinimapGeometry } from "../game/scene/minimapProjection";
 import {
     arrowHeadPolygon,
+    type BankPickupHint,
     computeOffMinimapArrow,
     computeTeleportPulseRings,
     computeTracerIndex,
@@ -25,6 +26,16 @@ import {
     TRACER_STEP_MS,
     TRACER_WINDOW_TILES,
 } from "../game/plugins/shortestpath/ShortestPathOverlays";
+import {
+    BANK_CURRENTTAB_VARBIT,
+    BANK_GROUP,
+    BANK_ITEMS_CHILD,
+    BankItemHighlightOverlay,
+    type BankHighlightSource,
+    clipRect,
+    MAX_BANK_TAB,
+} from "../game/plugins/shortestpath/overlay/BankItemHighlightOverlay";
+import type { HighlightWidgetManager, HighlightWidgetNode } from "../game/plugins/shortestpath/overlay/TeleportHighlightOverlay";
 import { packWorldPoint as p, unpackWorldPlane, unpackWorldX, unpackWorldY } from "../game/plugins/shortestpath/WorldPointUtil";
 
 type DrawLog = {
@@ -65,7 +76,7 @@ function makeRenderer() {
 function makeOverlayContext(renderer: any, itemImage?: (itemId: number, qty: number, outline: number) => any) {
     return {
         renderer,
-        fontLoader: {} as any,
+        fontLoader: (() => undefined) as any,
         sprite: () => undefined,
         itemImage,
         place: () => undefined,
@@ -78,8 +89,11 @@ function makePlugin(opts: {
     targets?: number[];
     player?: { x: number; y: number; plane: number };
     minimap?: any;
-    transports?: { origin?: number; destination?: number; type?: { isTeleport?: boolean } }[];
+    transports?: { origin?: number; destination?: number; displayInfo?: string; type?: { isTeleport?: boolean } }[];
     settings?: Record<string, unknown>;
+    bankPickupHint?: BankPickupHint | null;
+    done?: boolean;
+    unreachable?: boolean;
 }) {
     const player = opts.player ?? { x: 3200, y: 3200, plane: 0 };
     const settings: Record<string, unknown> = {
@@ -97,6 +111,7 @@ function makePlugin(opts: {
         showTileCounter: "DISABLED",
         tileCounterStep: 1,
         showTransportInfo: false,
+        showBankPickupInfo: false,
         showUnreachableText: false,
         unreachableText: "Unreachable",
         ...opts.settings,
@@ -106,14 +121,15 @@ function makePlugin(opts: {
     return {
         isStarted: () => true,
         isLoggedIn: () => true,
-        isDone: () => true,
-        isPathUnreachable: () => false,
+        isDone: () => opts.done ?? true,
+        isPathUnreachable: () => opts.unreachable ?? false,
         setting: (k: string) => settings[k],
         pathColor: () => 0xffff0000,
         playerTile: () => player,
         transports: opts.transports ?? [],
         usableTransports: new Set<number>(),
         debugMap: null,
+        getBankPickupHint: () => opts.bankPickupHint ?? null,
         activeSearch: {
             start: path[0]?.packed ?? p(player.x, player.y, player.plane),
             targets,
@@ -536,6 +552,242 @@ const lPath = [
     const rNoTp = makeRenderer();
     noTpOverlay.draw(makeOverlayContext(rNoTp.renderer));
     assert.equal(rNoTp.log.polylines.length, 0, "no pulse rings when path has no teleport step");
+}
+
+// --- 6. BankItemHighlightOverlay (upstream BankItemHighlightOverlay.java) ---
+{
+    assert.equal(BANK_GROUP, 12, "BANK_GROUP matches InterfaceID.BANKMAIN");
+    assert.equal(BANK_ITEMS_CHILD, 12, "BANK_ITEMS_CHILD matches InterfaceID.Bankmain.ITEMS");
+    assert.equal(MAX_BANK_TAB, 9, "MAX_BANK_TAB is 9");
+    assert.equal(BANK_CURRENTTAB_VARBIT, 4150, "BANK_CURRENTTAB_VARBIT matches VarbitID.BANK_CURRENTTAB");
+
+    // Pure clipRect checks
+    const bounds = { x: 50, y: 100, w: 300, h: 200 }; // y: 100..300
+    assert.deepEqual(clipRect({ x: 60, y: 120, w: 36, h: 32 }, bounds), { x: 60, y: 120, w: 36, h: 32 });
+    assert.equal(clipRect({ x: 60, y: 50, w: 36, h: 32 }, bounds), null, "item scrolled completely above container is clipped out");
+    assert.equal(clipRect({ x: 60, y: 310, w: 36, h: 32 }, bounds), null, "item scrolled completely below container is clipped out");
+    assert.deepEqual(
+        clipRect({ x: 60, y: 285, w: 36, h: 32 }, bounds),
+        { x: 60, y: 285, w: 36, h: 15 },
+        "partially visible item at bottom edge is clamped to container bounds",
+    );
+
+    const CYAN = 0xff00ffff;
+    const makeBankSource = (opts: {
+        enabled?: boolean;
+        color?: number;
+        bankItemIds?: number[];
+        currentTab?: number;
+        container?: HighlightWidgetNode | undefined;
+    }): BankHighlightSource => {
+        const manager: HighlightWidgetManager = {
+            findWidget(groupId: number, fileId: number) {
+                if (groupId === BANK_GROUP && fileId === BANK_ITEMS_CHILD) return opts.container;
+                return undefined;
+            },
+        };
+        const ids = new Set(opts.bankItemIds ?? []);
+        return {
+            getClient: () => ({
+                widgetManager: manager,
+                varManager: {
+                    getVarbit: (id: number) => (id === BANK_CURRENTTAB_VARBIT ? (opts.currentTab ?? 0) : 0),
+                },
+            }),
+            getBankPickupItemIds: () => ids,
+            getOptions: () => ({
+                enabled: opts.enabled ?? true,
+                color: opts.color ?? CYAN,
+            }),
+        };
+    };
+
+    const bankContainer: HighlightWidgetNode = {
+        uid: (BANK_GROUP << 16) | BANK_ITEMS_CHILD,
+        _absX: 50,
+        _absY: 100,
+        _absWidth: 300,
+        _absHeight: 200,
+        children: [
+            // Visible matching item (Varrock teleport tablet: 8007)
+            { itemId: 8007, _absX: 60, _absY: 110, _absWidth: 36, _absHeight: 32 },
+            // Non-matching item (Coins: 995)
+            { itemId: 995, _absX: 104, _absY: 110, _absWidth: 36, _absHeight: 32 },
+            // Scrolled completely above container (Law rune: 563)
+            { itemId: 563, _absX: 60, _absY: 40, _absWidth: 36, _absHeight: 32 },
+            // Scrolled completely below container (Law rune: 563)
+            { itemId: 563, _absX: 104, _absY: 320, _absWidth: 36, _absHeight: 32 },
+            // Partially scrolled at bottom edge (Law rune: 563)
+            { itemId: 563, _absX: 148, _absY: 288, _absWidth: 36, _absHeight: 32 },
+            // Hidden matching item (should be ignored)
+            { itemId: 8007, hidden: true, _absX: 192, _absY: 110, _absWidth: 36, _absHeight: 32 },
+        ],
+    };
+
+    // 6a. Highlights matching visible bank items in cyan, clipping scrolled-out items
+    const bankOverlay = new BankItemHighlightOverlay(
+        makeBankSource({ bankItemIds: [8007, 563], currentTab: 0, container: bankContainer }),
+    );
+    const sigA = bankOverlay.signature();
+    assert.ok(sigA.length > 0, "BankItemHighlightOverlay produces non-empty signature when items match");
+    assert.equal(bankOverlay.signature(), sigA, "BankItemHighlightOverlay signature is deterministic");
+
+    const rBank = makeRenderer();
+    const rects = bankOverlay.draw(makeOverlayContext(rBank.renderer));
+    assert.equal(rects.length, 2, "draws 2 matching visible/clipped bank items (skips scrolled-out & hidden)");
+    assert.deepEqual(rects[0], { x: 60, y: 110, w: 36, h: 32 }, "fully visible item rect preserved");
+    assert.deepEqual(rects[1], { x: 148, y: 288, w: 36, h: 12 }, "partially scrolled item clipped to container bottom (y=300)");
+    assert.equal(rBank.log.rects.length, 2, "emits 25% alpha fill rect per highlighted bank item");
+    assert.equal(rBank.log.polylines.length, 2, "emits 2px outline polyline per highlighted bank item");
+    assert.equal(rBank.log.polylines[0].width, 2);
+    assert.equal(rBank.log.polylines[0].closed, true);
+    // Verify cyan (0, 1, 1) stroke and 25% alpha fill
+    assert.deepEqual(rBank.log.polylines[0].stroke, [0, 1, 1, 1]);
+    assert.deepEqual(rBank.log.rects[0].color, [0, 1, 1, 0.25]);
+
+    // 6b. Tab 9 (last bank tab) still draws; tab > 9 (potion storage = 15) draws nothing
+    const tab9Overlay = new BankItemHighlightOverlay(
+        makeBankSource({ bankItemIds: [8007], currentTab: 9, container: bankContainer }),
+    );
+    assert.equal(tab9Overlay.resolveTargets().length, 1, "tab 9 (MAX_BANK_TAB) still highlights bank items");
+
+    const potionStorageOverlay = new BankItemHighlightOverlay(
+        makeBankSource({ bankItemIds: [8007, 563], currentTab: 15, container: bankContainer }),
+    );
+    assert.equal(potionStorageOverlay.signature(), "", "empty signature when BANK_CURRENTTAB > 9 (potion storage)");
+    const rPotion = makeRenderer();
+    assert.deepEqual(potionStorageOverlay.draw(makeOverlayContext(rPotion.renderer)), []);
+    assert.equal(rPotion.log.rects.length, 0);
+    assert.equal(rPotion.log.polylines.length, 0);
+
+    // 6c. Disabled, empty bankItemIds, or hidden/missing 12:13 container draw nothing
+    const disabledBank = new BankItemHighlightOverlay(
+        makeBankSource({ enabled: false, bankItemIds: [8007], container: bankContainer }),
+    );
+    assert.equal(disabledBank.signature(), "", "empty signature when disabled");
+    assert.deepEqual(disabledBank.draw(makeOverlayContext(makeRenderer().renderer)), []);
+
+    const emptyIdsBank = new BankItemHighlightOverlay(
+        makeBankSource({ bankItemIds: [], container: bankContainer }),
+    );
+    assert.equal(emptyIdsBank.signature(), "", "empty signature when bankItemIds is empty");
+    assert.deepEqual(emptyIdsBank.draw(makeOverlayContext(makeRenderer().renderer)), []);
+
+    const hiddenContainerBank = new BankItemHighlightOverlay(
+        makeBankSource({ bankItemIds: [8007], container: { ...bankContainer, hidden: true } }),
+    );
+    assert.equal(hiddenContainerBank.signature(), "", "empty signature when bank container 12:13 is hidden");
+
+    const missingContainerBank = new BankItemHighlightOverlay(
+        makeBankSource({ bankItemIds: [8007], container: undefined }),
+    );
+    assert.equal(missingContainerBank.signature(), "", "empty signature when bank container 12:13 is missing");
+}
+
+// --- 7. PathTileOverlay bank-pickup world label (upstream commit 7132de3) ---
+{
+    const bankTile = p(3202, 3200, 0);
+    // Bank visit path has two consecutive steps on the bank tile (CARRIED -> BANKED)
+    // followed by a teleport from the bank tile.
+    const bankVisitPath = [
+        { packed: p(3200, 3200, 0) },
+        { packed: p(3201, 3200, 0) },
+        { packed: bankTile }, // pre-bank step (CARRIED)
+        { packed: bankTile }, // post-bank step (BANKED)
+        { packed: p(3210, 3210, 0), transport: 0 }, // teleport after banking
+    ];
+    const bankTransports = [
+        { displayInfo: "Varrock Teleport", type: { isTeleport: true } },
+    ];
+    const hint: BankPickupHint = { tile: bankTile, label: "Pick up: Varrock teleport" };
+
+    // 7a. Draws bank-pickup label ONCE at the bank visit tile when showTransportInfo is true
+    const ovBankLabel = new PathTileOverlay(
+        makePlugin({
+            style: "TILES",
+            path: bankVisitPath,
+            transports: bankTransports,
+            bankPickupHint: hint,
+            settings: { showTransportInfo: true, colourText: 0xffffffff },
+        }),
+    );
+    const sig = ovBankLabel.signature();
+    const parsed = JSON.parse(sig) as [unknown, [string, number, number, number, number][]];
+    const texts = parsed[1];
+    const pickupTexts = texts.filter(([t]) => t === hint.label);
+    assert.equal(pickupTexts.length, 1, "bank-pickup label is drawn exactly ONCE even with duplicate bank tile steps");
+    assert.equal(pickupTexts[0][3], 0xffffffff, "bank-pickup label uses colourText");
+    // By default (showBankPickupInfo = false), pickup label suppresses the transport hint on the bank tile
+    assert.equal(
+        texts.filter(([t]) => t === "Varrock Teleport").length,
+        0,
+        "default transport hint on bank tile is suppressed while showBankPickupInfo is false",
+    );
+    // Ensure draw() executes cleanly with texts present
+    const rLabel = makeRenderer();
+    ovBankLabel.draw(makeOverlayContext(rLabel.renderer));
+
+    // 7b. When showBankPickupInfo is true, both pickup label and transport hint are drawn (stacked)
+    const ovBoth = new PathTileOverlay(
+        makePlugin({
+            style: "TILES",
+            path: bankVisitPath,
+            transports: bankTransports,
+            bankPickupHint: hint,
+            settings: { showTransportInfo: true, showBankPickupInfo: true, colourText: 0xffffffff },
+        }),
+    );
+    const bothTexts = (JSON.parse(ovBoth.signature()) as [unknown, [string, number, number, number, number][]])[1];
+    assert.equal(bothTexts.filter(([t]) => t === hint.label).length, 1, "pickup label drawn once");
+    assert.equal(bothTexts.filter(([t]) => t === "Varrock Teleport").length, 1, "transport hint also drawn when showBankPickupInfo is true");
+
+    // 7c. Does NOT draw when showTransportInfo is false
+    const ovInfoOff = new PathTileOverlay(
+        makePlugin({
+            style: "TILES",
+            path: bankVisitPath,
+            transports: bankTransports,
+            bankPickupHint: hint,
+            settings: { showTransportInfo: false },
+        }),
+    );
+    const infoOffTexts = (JSON.parse(ovInfoOff.signature()) as [unknown, [string, number, number, number, number][]])[1];
+    assert.equal(infoOffTexts.length, 0, "no bank-pickup label when showTransportInfo is false");
+
+    // 7d. Does NOT draw when getBankPickupHint() is null
+    const ovNoHint = new PathTileOverlay(
+        makePlugin({
+            style: "TILES",
+            path: [{ packed: p(3200, 3200, 0) }, { packed: p(3201, 3200, 0) }],
+            bankPickupHint: null,
+            settings: { showTransportInfo: true },
+        }),
+    );
+    const noHintTexts = (JSON.parse(ovNoHint.signature()) as [unknown, [string, number, number, number, number][]])[1];
+    assert.equal(noHintTexts.length, 0, "no bank-pickup label when getBankPickupHint() is null");
+
+    // 7e. Does NOT draw when search is still running or path is unreachable
+    const ovNotDone = new PathTileOverlay(
+        makePlugin({
+            style: "TILES",
+            path: bankVisitPath,
+            bankPickupHint: hint,
+            done: false,
+            settings: { showTransportInfo: true },
+        }),
+    );
+    assert.equal((JSON.parse(ovNotDone.signature()) as [unknown, unknown[]])[1].length, 0, "no bank-pickup label before search is done");
+
+    const ovUnreachable = new PathTileOverlay(
+        makePlugin({
+            style: "TILES",
+            path: bankVisitPath,
+            bankPickupHint: hint,
+            unreachable: true,
+            settings: { showTransportInfo: true },
+        }),
+    );
+    assert.equal((JSON.parse(ovUnreachable.signature()) as [unknown, unknown[]])[1].length, 0, "no bank-pickup label when path is unreachable");
 }
 
 console.log("shortest-path-overlays: all assertions passed");

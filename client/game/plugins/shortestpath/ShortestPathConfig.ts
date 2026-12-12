@@ -553,6 +553,13 @@ export const ShortestPathConfig = ConfigGroup(
             section: "sectionDisplay",
             default: true,
         }),
+        showBankPickupInfo: ConfigItem({
+            name: "Show Transport Hint At Pickup",
+            description: "Whether to also display the transport hint on the bank tile alongside the bank pick-up label",
+            position: 191.5,
+            section: "sectionDisplay",
+            default: false,
+        }),
         highlightSpellbookSpells: ConfigItem({
             name: "Highlight Spellbook Spells",
             description: "Highlight spells in the spellbook that need to be cast for the current path step",

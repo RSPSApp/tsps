@@ -25,6 +25,16 @@ type Rect = { x: number; y: number; w: number; h: number };
 /** All 6 upstream Shortest Path v1.23.1 `TileStyle` values. */
 export type OverlayTileStyle = "TILES" | "LINES" | "ARROW_LINE" | "TURN_MARKERS" | "TRACER" | "SPRITE_MARKERS";
 
+/** Bank-pickup hint anchored to the bank visit transition tile (drawn once per bank visit). */
+export type BankPickupHint = {
+    readonly tile: number;
+    readonly label: string;
+};
+
+type BankPickupPluginView = {
+    getBankPickupHint?(): BankPickupHint | null | undefined;
+};
+
 /** How far from the player scene tiles are drawn (the loaded scene). */
 const MAX_DRAW_DISTANCE = 52;
 /** Upstream `PathTileOverlay.TRACER_STEP_MS`: milliseconds per tile step for the TRACER pulse. */
@@ -442,6 +452,12 @@ export class PathTileOverlay extends FrameOverlay {
         const counter = String(plugin.setting("showTileCounter"));
         const step = Math.max(1, Number(plugin.setting("tileCounterStep")) || 1);
         const showInfo = !!plugin.setting("showTransportInfo") && plugin.isDone() && !plugin.isPathUnreachable();
+        const rawBankPickupHint = showInfo
+            ? (plugin as unknown as BankPickupPluginView).getBankPickupHint?.()
+            : null;
+        const bankPickupHint =
+            rawBankPickupHint && rawBankPickupHint.label ? rawBankPickupHint : null;
+        const showBankPickupWithTransport = !!plugin.setting("showBankPickupInfo");
 
         const pushCounter = (index: number, center: Point | undefined) => {
             if (!center || counter === "DISABLED") return;
@@ -454,10 +470,20 @@ export class PathTileOverlay extends FrameOverlay {
         const pushTransportInfo = (index: number, tiles: { x: number; y: number; plane: number }[]) => {
             const next = path[index + 1];
             if (!showInfo || !next || next.transport < 0) return;
+            const isBankPickupTile = bankPickupHint !== null && path[index].packed === bankPickupHint.tile;
+            if (isBankPickupTile && !showBankPickupWithTransport) return;
             const label = transportLabel(plugin, next.transport);
             const tile = tiles[0];
             const c = tile ? project(tile.x + 0.5, tile.y + 0.5) : undefined;
-            if (label && c) frame.texts.push({ text: label, x: c[0], y: c[1], lift: 14, color: textColor });
+            if (label && c) {
+                frame.texts.push({
+                    text: label,
+                    x: c[0],
+                    y: c[1],
+                    lift: isBankPickupTile ? 28 : 14,
+                    color: textColor,
+                });
+            }
         };
 
         if (style === "LINES" || style === "ARROW_LINE") {
@@ -584,6 +610,22 @@ export class PathTileOverlay extends FrameOverlay {
                     pushCounter(i, project(tile.x + 0.5, tile.y + 0.5));
                 }
                 pushTransportInfo(i, tiles);
+            }
+        }
+
+        // Upstream commit 7132de3: draw the bank pick-up label ONCE per bank visit even when
+        // multiple path steps (pre-bank CARRIED + post-bank BANKED) sit on the bank tile.
+        if (bankPickupHint) {
+            const bankTile = sceneTiles(bankPickupHint.tile)[0];
+            const center = bankTile ? project(bankTile.x + 0.5, bankTile.y + 0.5) : undefined;
+            if (center) {
+                frame.texts.push({
+                    text: bankPickupHint.label,
+                    x: center[0],
+                    y: center[1],
+                    lift: 14,
+                    color: textColor,
+                });
             }
         }
 

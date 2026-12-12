@@ -9,6 +9,29 @@ Server.installProductionPathResolver();
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const core = PluginManager.getCoreApi();
 const { Skill, GameConstants } = core;
+
+test("combat XP modifiers use the hit's target and ignore invalid multipliers", t => {
+  const given = [];
+  const player = { getSkillManager: () => ({ addExperience: (skill, xp) => given.push([skill, xp]) }) };
+  const target = { isNpc: () => false };
+  const hit = {
+    getTotalDamage: () => 3,
+    getSkills: () => [Skill.RANGED.getIndex()],
+    getCombatType: () => core.CombatType.RANGED,
+    getTarget: () => target,
+  };
+  let multiplier = 2;
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    assert.equal(name, "combat:experience");
+    assert.equal(event.player, player);
+    assert.equal(event.target, target);
+    event.multiplier = multiplier;
+  });
+  core.CombatFactory.rewardExp(player, hit);
+  multiplier = NaN;
+  core.CombatFactory.rewardExp(player, hit);
+  assert.deepEqual(given, [[Skill.HITPOINTS, 8], [Skill.RANGED, 24], [Skill.HITPOINTS, 4], [Skill.RANGED, 12]]);
+});
 const HitpointsXpRate = require("../plugins/interface/HitpointsXpRate.plugin");
 
 function registered() {

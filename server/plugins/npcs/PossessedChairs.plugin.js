@@ -72,6 +72,8 @@ function stopFollowing(chair, task = null) {
 function follow(chair, player) {
   stopFollowing(chair);
   chair.setFollowing(player);
+  // A league's "Get a chair to follow you".
+  core.PluginManager?.emitCustomEvent?.("chair:followed", { player });
   const task = new (class extends core.Task {
     constructor() { super(2, chair); }
     execute() {

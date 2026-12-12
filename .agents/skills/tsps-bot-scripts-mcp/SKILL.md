@@ -20,7 +20,7 @@ ever a plan or `sdk.plan`.
 **The boundary** (guide: "Where does it go?"): a script (JS) is one player's reactive behaviour; a plan is JSON only (rows, variables, a trigger
 that `uses` `fill-areas` with `args`, a category), one file in `plugins/bots/plans`; `sdk.plan` runs plans; `sdk.*`, `actions.*` and
 `sdk.server` are what scripts call. Never plan logic in a script, never JS beside a plan. Reuse or parameterise an existing script before writing
-one; extend the SDK only when composing existing calls cannot do it, and only backward compatibly.
+one; extend the SDK only when composing existing calls cannot do it, and only backward compatibly. When a plan cannot say what you need (about other bots), extend `sdk.plan` with a general optional argument other plans could use (old plan JSON unchanged without it, a test over a fake world), never a script.
 
 The rule, short: a bot script uses only `sdk.*`, `actions.*` and `sdk.server.*`, and it is the only
 place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to

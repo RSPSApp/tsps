@@ -93,6 +93,20 @@ failed. A new trigger *machine* (code in `player-sdk/plan/`) is the same kind of
 `fill-areas` can take one more argument that other plans would use too, and only then write a code trigger.
 Never add a call "for this one script", and never copy a call with a different name.
 
+**When the plan engine cannot say what you need** (a trigger that follows one named player, a second wave that starts once
+half of the first is gone, anything about *other* bots), you extend `sdk.plan`, never a script. Do it the general way:
+
+1. **A general optional argument or primitive other plans could use**, named for what it does, not for your use: "follow a named
+   player" or "start a stage when a fraction of an earlier stage is gone", not "my swarm". If you cannot name a second plan that
+   would use it, it is too specific.
+2. **The old plan JSON behaves exactly as before** when the new argument is absent: the new option has a default that means the old
+   behaviour, validation (`check`) rejects only the new misuse, and every shipped plan and saved plan still loads.
+3. **The extension is data in the plan afterwards**: the plan states it as arguments in its JSON; no `.js` beside the plan.
+4. **A test over a fake world** next to `tests/fill-areas-trigger.test.cjs` (the new argument on, the old behaviour with it off), a
+   line in the trigger's or plan's header comment, and the plan's own JSON as the worked example in this guide when it is a new way of
+   saying something. What a bot does (helping a bot that is low on food, say, through the trade calls, with no chat) stays a
+   script that reads what a player could see and acts only on itself; the plan only decides who is there and when.
+
 ## Creating a new bot: the checklist
 
 1. **Try it** as `execute_code` over the agent MCP (below), no file, no restart.

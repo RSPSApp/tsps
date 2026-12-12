@@ -79,7 +79,8 @@ lists in `::bots` and the panel group plans by it. A new script ships its `<scri
 No `.js` beside a plan, no plan logic in a script, no bot-playing logic in a trigger. Most new bots are data or parameters of an
 existing script, not new code. **Extend the SDK only when nothing existing can be composed to do it, once, in the one right part, by
 extending an existing call before adding a near copy, and always backward compatible** (every existing script, plan and saved plan keeps
-working), with a test and a regenerated `API.md`.
+working), with a test and a regenerated `API.md`. When the plan engine cannot say what you need (follow a named player, a second wave after
+half the first is gone), extend `sdk.plan` with a general optional argument other plans could use, never a script, never code beside the plan.
 **Where a call belongs**: `sdk.*` is what a client sees and clicks, `sdk.server` is server facts and
 actions on the script's own player, `sdk.plan` is everything about who plays what, where and when
 (bot orchestration included); never plan logic in `sdk.server`, and scripts stay reactive

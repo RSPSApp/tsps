@@ -1670,3 +1670,11 @@ test("a new character's world map does not shade its starting area", (t) => {
   const Regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
   assert.deepEqual(rects, Regions.lockedRects(6, p), "the last payload is the one with the defaults granted");
 });
+
+test("Trailblazer Reloaded's Desert and Fremennik expand Secrets of the North's prerequisites, Fremennik has no Isles or Olaf's, Kandarin spells Black Knights' Fortress (Wiki, Areas)", () => {
+  const quests = require("../plugins/modes/data/league-areas.json").leagues["4"].quests;
+  assert.ok(quests["6"].includes("Hazeel Cult") && quests["6"].includes("Swan Song"), "Desert");
+  assert.ok(quests["8"].includes("Hazeel Cult") && !quests["8"].includes("Olaf's Quest") && !quests["8"].includes("The Fremennik Isles"), "Fremennik");
+  assert.ok(!quests["6"].includes("Desert Treasure I") || quests["6"].indexOf("Desert Treasure I") < quests["6"].indexOf("Secrets of the North"), "Desert Treasure I only as the area's own list has it");
+  assert.ok(quests["4"].includes("Black Knights' Fortress"), "Kandarin");
+});

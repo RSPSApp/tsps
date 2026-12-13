@@ -128,6 +128,24 @@ test('all ten bars charge their canonical price, sign once, and completion hands
   assert.equal(p.varbits.get(13714), 2);
 });
 
+test('in a league the Rising Sun and the Rusty Anchor count as visited (Wiki, Areas/Kandarin), in no other mode', () => {
+  const { api, internals } = setup();
+  let league = null;
+  api.onCustomEvent('league:profile', (query) => { query.league = league; });
+  const p = player();
+  const bars = ['rising-sun', 'rusty-anchor'].map((key) => internals.BARS?.find((bar) => bar.key === key));
+  assert.ok(bars.every(Boolean), 'the internals list the bars');
+  assert.deepEqual(bars.map((bar) => internals.isSigned(p, bar)), [false, false]);
+  for (const type of [2, 4, 5, 6]) {
+    league = type;
+    assert.deepEqual(bars.map((bar) => internals.isSigned(p, bar)), [true, true], `league ${type}`);
+  }
+  league = 3;
+  assert.deepEqual(bars.map((bar) => internals.isSigned(p, bar)), [false, false], 'Shattered Relics has no such rule');
+  league = 4;
+  assert.equal(internals.signedCount(p), 2, 'the other eight still need a visit');
+});
+
 test('losing the card restarts bar progress only when the guard can hand one back', () => {
   const { internals } = setup();
   const p = player([[core.ItemIdentifiers.COINS, 50]]);

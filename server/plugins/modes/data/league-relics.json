@@ -241,7 +241,7 @@
       "league": 5, "key": "golden-god", "currency": "COINS", "coinMultiplier": 1.15, "keepChance": 0.65,
       "offeringCost": 20000, "offeringBone": "DRAGON_BONES",
       "pauseSkills": ["SMITHING", "COOKING", "FLETCHING", "CRAFTING", "HERBLORE"], "pauseTicks": 4,
-      "_pause": "Wiki: automatic alching pauses during production skilling (smithing, cooking, smelting, etc.), not gathering or combat, and tries again on the next tick. Ours: the skills listed, and a production lasts to the loop's announced next item, a smithing session while open, else pauseTicks after the last item made; it ends when the loop stops or the player moves."
+      "_pause": "Wiki: automatic alching pauses during production skilling (smithing, cooking, smelting, etc.), not gathering or combat, and tries again on the next tick. Ours: the skills listed, and a production lasts to the loop's announced next item, a smithing session while open, else pauseTicks after the last item made; it ends when the loop stops."
     },
     "farmersFortune": { "league": 4, "key": "farmers-fortune", "seedSaveChance": 0.2, "harvestsPerAction": 25, "yieldMultiplier": 3 },
     "overgrown": { "league": 5, "key": "overgrown", "seedSaveChance": 0.75, "toolName": "Leprechaun's vault" },

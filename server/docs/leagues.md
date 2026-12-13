@@ -1164,7 +1164,7 @@ Animal Wrangler's Hunter and cooking ones) do not.
   coins. What a coin shop sells comes noted (as Fire Sale; always on: ours). The automatic casts
   pause while the player smiths, cooks, fletches, crafts or makes potions (the Wiki's production
   skilling; the skills are ours; the hold lasts to the loop's announced next item, or four
-  ticks after each item made; it ends when the loop stops or the player moves) and retry each tick. Not
+  ticks after each item made; it ends when the loop stops) and retry each tick. Not
   here: the Wiki's other chaos altars that take coins (Ourania, the Asgarnian and Black Knights'
   temples, Underground Pass) are plain altars here.
 - **Farmer's Fortune** (Trailblazer Reloaded tier 6): a 20% chance to keep the seed or sapling

@@ -12,7 +12,8 @@
  *   herblore: the Wiki's "production skilling", its list is ours) and try again each tick. A production
  *   holds to the loop's announced next item ("skills:action-interval"), a smithing session while it is
  *   open, and otherwise a few ticks after each item made ("skills:produced"). It ends at once when the
- *   loop stops ("skills:production-ended") or the player moves.
+ *   loop stops ("skills:production-ended"): each loop stops itself on movement, and those that go on
+ *   while walking (fletching, mixing) keep the hold.
  */
 const Common = require("./Common.LeagueRelics");
 const Smithing = require("../../skills/smithing/Sessions.Smithing");
@@ -26,14 +27,10 @@ function active(player) {
 }
 
 const BUSY_UNTIL = "league:golden-god-busy-until";
-const BUSY_AT = "league:golden-god-busy-at";
-
-const tile = (player) => { const at = player.getLocation(); return `${at.getX()},${at.getY()},${at.getZ()}`; };
 
 function busy(player, skill, ticks) {
   if (!player || !producing.has(skill) || !active(player)) return;
   player.setAttribute(BUSY_UNTIL, Math.max(player.getAttribute(BUSY_UNTIL) ?? 0, core.World.getProcessCycle() + ticks));
-  player.setAttribute(BUSY_AT, tile(player));
 }
 
 // A wine turning is the ferment timer's, not something the player is doing.
@@ -42,7 +39,7 @@ const ended = ({ player }) => player?.setAttribute(BUSY_UNTIL, null);
 
 function holding(player) {
   return Smithing.typeOf(player) !== null
-    || (core.World.getProcessCycle() <= (player.getAttribute(BUSY_UNTIL) ?? -1) && player.getAttribute(BUSY_AT) === tile(player));
+    || core.World.getProcessCycle() <= (player.getAttribute(BUSY_UNTIL) ?? -1);
 }
 // One tick past the next item, so the hold reaches its "skills:produced".
 const paced = ({ player, skill, ticks }) => busy(player, skill, ticks + 1);

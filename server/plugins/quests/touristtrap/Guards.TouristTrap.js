@@ -5,7 +5,7 @@ const { inCamp, inMine, onGrounds } = require("./Places.TouristTrap");
 /**
  * The Desert Mining Camp's guards: who they call out to, and the arrest.
  *
- * Recorded (rsprox 3792, rev 239, ticks 14953-14959; the quest complete): a guard two tiles off says "Hey - you with the
+ * Recorded (rsprox 3792, rev 235, ticks 14953-14959; the quest complete): a guard two tiles off says "Hey - you with the
  * weapon and armour!" overhead and in chat, turns to the player a tick later, says "You're not allowed in here!"
  * overhead three ticks after the first line and in chat three ticks after that, then turns away. Nothing more happened
  * in the 60 ticks the player stayed, passing other guards.

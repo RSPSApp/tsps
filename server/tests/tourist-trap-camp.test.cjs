@@ -206,6 +206,35 @@ test("the cell: locked door, bent bars, over the cliff and out", async (t) => {
   assert.equal(f.player.getPacketSender().getVarbit(2801), 0, "the bars go back");
 });
 
+test("a failed climb scrapes the player and leaves them in the yard, unhurt", async (t) => {
+  const f = actor(t, { at: [3282, 3037, 0], stage: 4 });
+  const hitpoints = f.player.getHitpoints();
+  const dice = roll(t, 0);
+  await click(f, 18871, [3281, 3037], 2, 25);
+  assert.equal(heard(f).at(-1), "You scrape your hands and knees as you climb up.");
+  assert.deepEqual(where(f), [3282, 3037, 0]);
+  assert.equal(f.player.getHitpoints(), hitpoints);
+  const played = f.animations.map(({ id }) => id);
+  assert.ok(played.includes(5042) && played.includes(5056) && !played.includes(5041), JSON.stringify(played));
+  dice.mock.mockImplementation(() => 0.9);
+  await click(f, 18871, [3281, 3037], 2, 20);
+  assert.deepEqual(where(f), [3279, 3037, 0], "another click climbs it");
+});
+
+test("Siad's desk drops the keys a full pack has no room for", async (t) => {
+  const f = actor(t, { at: [3290, 3032, 1], stage: COMPLETE });
+  const inventory = f.player.getInventory();
+  for (let i = 0; i < 28; i++) inventory.add(new h.core.Item(I.BRONZE_DAGGER, 1), false);
+  await click(f, 18902, [3290, 3033], 2);
+  const [x, y, z] = where(f);
+  const keys = [1839, 1840, 1843];
+  for (const id of keys) {
+    assert.equal(inventory.getAmount(id), 0);
+    assert.ok(h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), id, new h.core.Location(x, y, z), null), `key ${id} on the floor`);
+  }
+  assert.equal(heard(f).filter((line) => line.startsWith("You find ")).length, 3);
+});
+
 test("the cell door key opens the cell door both ways", async (t) => {
   const f = actor(t, { at: [3287, 3034, 0], stage: 4, items: [1840] });
   await click(f, 2689, [3287, 3034]);

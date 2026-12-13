@@ -74,15 +74,15 @@ function createCamp(api, { startTranscript, wearingSlaveClothes, isComplete, isS
     return true;
   }
 
-  /** Gives each key the player lacks; true if there was one. */
-  function findKeys(player, keys) {
+  /** Gives each key the player lacks; true if there was one. `drop`: what does not fit falls to the floor. */
+  function findKeys(player, keys, drop = false) {
     const missing = keys.filter(({ itemId }) => !hasKey(api, player, itemId));
     for (const { itemId, text } of missing) {
-      if (player.getInventory().getFreeSlots() < 1) {
+      if (!drop && player.getInventory().getFreeSlots() < 1) {
         player.getInventory().full();
         break;
       }
-      player.getInventory().adds(itemId, 1);
+      player.getInventory().forceAdd(player, new api.core.Item(itemId, 1));
       player.sendMessage(text);
     }
     return missing.length > 0;
@@ -97,7 +97,8 @@ function createCamp(api, { startTranscript, wearingSlaveClothes, isComplete, isS
     player.sendMessage("You search the captains desk while he's not looking..");
     // Wiki (Wrought iron key): Siad's table only replaces it after the quest.
     const keys = [CELL_KEY_FOUND, GATE_KEY_FOUND, ...(isComplete(player) ? [MINE_KEY_FOUND] : [])];
-    if (!findKeys(player, keys)) player.sendMessage(NOTHING_FOUND);
+    // Wiki transcript: "all 3 keys fall to floor if full inv".
+    if (!findKeys(player, keys, true)) player.sendMessage(NOTHING_FOUND);
   }
 
   function searchTable(event) {

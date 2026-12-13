@@ -15,7 +15,7 @@ const LET_OUT_LINE = "Okay, you've got all the rocks, you can go now, but keep y
 
 function createPrisonMine(api, { startTranscript, guards }) {
   const ROCK = api.core.ItemIdentifiers.ROCK_4;
-  /** Wiki (Rocks (Desert Mining Camp)): level 1, 1 XP, back after 15 ticks. No published chart: every roll lands. */
+  /** Wiki (Rocks (The Tourist Trap)): level 1, 1 XP, back after 15 ticks. No published chart: every roll lands. */
   const PRISON_ROCKS = {
     objectName: "Rocks", level: 1, xp: 1, oreId: ROCK, respawnTicks: 15, depletedRock: "punishrocks_no_ore",
   };

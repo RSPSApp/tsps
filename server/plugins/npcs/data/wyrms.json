@@ -1,11 +1,11 @@
 {
-  "meta": {"about": "Wyrms and wyrmlings in combat. Wiki (Wyrm, Wyrmling): wyrms attack with melee and magic, only magic when attacked from a distance; magic max hit 13, melee 10; wyrmlings slash only, max hit 5. Superior Shadow Wyrms: the Wiki lists one max hit (28, bloodthirsty 41), which is what the NPC max hit formula gives their melee; the same formula gives their magic 25 and 37 (and the wyrm's own 10 and 13). Animations and graphics from the cache's names: wyrm_attack_melee 8270, wyrm_attack_magic 8271, wyrm_range_proj 1634, wyrm_range_impact 1635 (wyrmlings share the wyrm's animations). The projectile is as recorded for a wyrm and a superior Shadow Wyrm (recording 1002438, not public): start 30, heights 150/64 as sent (37.5/16 here: tsps sends heights x4), ends 52 and 55; that those are 43 + 3 a tile, at 3 and 4 tiles from its centre, is from the drake's captured 57 + 3 a tile for its start of 44 (docs/drakes.md). Waking and sinking are dormant-npcs.json's."},
+  "meta": {"about": "Wyrms and wyrmlings in combat. Wiki (Wyrm, Wyrmling): wyrms attack with melee and magic, only magic when attacked from a distance; magic max hit 13, melee 10; wyrmlings slash only, max hit 5. Superior Shadow Wyrms: the Wiki lists one max hit (28, bloodthirsty 41), which is what the NPC max hit formula gives their melee; the same formula gives their magic 25 and 37 (and the wyrm's own 10 and 13). Animations and graphics from the cache's names: wyrm_attack_melee 8270, wyrm_attack_magic 8271, wyrm_range_proj 1634, wyrm_range_impact 1635 (wyrmlings share the wyrm's animations). The projectile is as recorded for a wyrm and a superior Shadow Wyrm (recording 1002438, not public): start 30, heights 150/64 as sent (37.5/16 here: tsps sends heights x4), end 46 + 3 a tile from the wyrm's south-west tile (all 145 casts, at 1 to 3 tiles). Waking and sinking are dormant-npcs.json's."},
   "families": [
     {"name": "Wyrm", "ids": [8610, 8611], "magic": {"anim": 8271, "maxHit": 13, "projectile": 1634, "impact": 1635}, "melee": {"anim": 8270, "maxHit": 10}},
     {"name": "Shadow Wyrm", "ids": [10398, 10399], "magic": {"anim": 8271, "maxHit": 25, "projectile": 1814, "impact": 1635}, "melee": {"anim": 8270, "maxHit": 28}},
     {"name": "Bloodthirsty Shadow Wyrm", "ids": [12584, 12585], "magic": {"anim": 8271, "maxHit": 37, "projectile": 1814, "impact": 1635}, "melee": {"anim": 8270, "maxHit": 41}},
     {"name": "Wyrmling", "ids": [13031, 13032, 16296, 16297], "melee": {"anim": 8270, "maxHit": 5}}
   ],
-  "projectile": {"delay": 30, "length": 13, "perTile": 3, "startHeight": 37.5, "endHeight": 16},
+  "projectile": {"delay": 30, "length": 16, "perTile": 3, "startHeight": 37.5, "endHeight": 16},
   "magicRange": 10
 }

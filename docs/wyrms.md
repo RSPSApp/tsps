@@ -33,14 +33,14 @@ The dormant and awake forms were never switched, and their combat animations wer
 - **Max hits:** the hit is rolled up to the NPC's max hit (13, the magic one) with protection prayers applied, and a melee hit is scaled down to 10.
 - **Animations and graphics (cache names):** `wyrm_attack_melee` 8270, `wyrm_attack_magic` 8271, the projectile `wyrm_range_proj` 1634, the impact `wyrm_range_impact` 1635 (a missed cast splashes).
 - **Death and block:** `npc-combat-defs.json`: `wyrm_death` 8272 (120 cycles: `deathTicks` 4), no block animation. Wyrmlings share the wyrm's animations: their idle and walk are the same in the cache.
-- **The projectile:** starts at cycle 30, lands at 43 + 3 a tile from the wyrm's centre, heights 150 and 64 as sent. A recording seen by the reviewer of RSPSApp/tsps#7866 (1002438, not public) has those starts and heights for a wyrm and a superior Shadow Wyrm, with ends 52 and 55. The per-tile rule is the drake's (start 44, end 57 + 3 a tile, [drakes.md](drakes.md)), which gives exactly 52 at 3 tiles and 55 at 4.
+- **The projectile:** starts at cycle 30 from the wyrm's centre, lands at 46 + 3 a tile from its south-west tile, heights 150 and 64 as sent. From a recording seen by the reviewer of RSPSApp/tsps#7866 (1002438, not public): all 120 wyrm and 25 superior Shadow Wyrm casts fit.
 - **Hit sound:** 4084, sent to whoever hits it (`npc-combat-defs.json`). It isn't a rise sound: in rsprox 1150 it comes with 287 of 323 ticks in which a wyrmling was hit, and with none of the 57 rises without a hit.
 - **Other sounds** are in the animations themselves (rise 4127/4114, sink 4073, melee 4085, magic 4070), so the client plays them.
 
 ## Estimates (no capture yet)
 
 - **When it sinks:** 20 ticks out of combat, as the crabs.
-- **The tile the projectile's flight is counted from:** its centre, where our projectile starts; the recording's distances aren't known. The nearest tile a 3x3 wyrm casts at is 3 from its centre, which fits the recorded 52.
+- **The projectile's flight from afar:** the recorded casts were all 1 to 3 tiles from the wyrm's south-west tile; the same rule is used out to its full reach.
 - **Wyrmlings' rise, attack and death animations:** the wyrm's, inferred from their shared idle and walk.
 
 A capture would settle these. It should include: attacks on a wyrm from range, then letting it melee, then walking away until it sinks; and the same with a wyrmling.

@@ -201,9 +201,14 @@ test('Ruff inspection completion survives a closed conversation and relog: dog I
   assert.equal(h.quest.getStage(p), 35);
   assert.equal(p.varbits.get(STAGE_VARBIT), 35);
   p.moveTo(new core.Location(3197, 3414, 0));
-  h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
+  h.tick(1);
   const dog = h.npcs.findLast(npc => !npc.removed && npc.id === N.STRAY_DOG_8);
   assert.ok(dog.walkingTo, 'the Cooks Guild route starts after the recovered line');
+  assert.equal(h.hooks.onPlayerProcess, undefined, 'players without a route cost nothing');
+  const running = h.tasks.filter(task => task.isRunning()).length;
+  h.hooks.onPlayerLogout.forEach(fn => fn({ player: p }));
+  h.tick(1);
+  assert.equal(h.tasks.filter(task => task.isRunning()).length, running - 1, 'the route task ends with the route');
 });
 
 test('Ruff dog sniff reminder cannot skip the goblin trade; the second-puppy conversation still advances to stage 80', () => {

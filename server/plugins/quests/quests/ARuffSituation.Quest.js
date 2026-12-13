@@ -5,7 +5,7 @@
 module.exports = function registerARuffSituationQuest(api) {
   const {
     ActionDialogue, Animation, Boundary, CountdownTask, DialogueChainBuilder,
-    ItemStatementDialogue, PrivateArea, StatementDialogue, TaskManager,
+    ItemStatementDialogue, PrivateArea, StatementDialogue, Task, TaskManager,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
@@ -479,13 +479,19 @@ module.exports = function registerARuffSituationQuest(api) {
     const path = DATA.routes[name]; if (!path?.length) return;
     const dog = tracked(player).get("dog"); if (!dog) return;
     dog.setFollowing(null); dog.setMovementSteps?.(2);
-    routes.set(player, { name, path, index: 0, dog, moving: false });
+    const route = { name, path, index: 0, dog, moving: false };
+    routes.set(player, route);
+    // A task, not an Area: an actor holds one area, so a box over these public streets hides
+    // every other area on them, such as a PvP world's (issue 4383). It ends with the route.
+    const task = new Task(1, route, false);
+    task.execute = () => {
+      if (routes.get(player) === route) processRoute(player, route);
+      if (routes.get(player) !== route) task.stop();
+    };
+    TaskManager.submit(task);
   }
-  // A player hook, not an Area: an actor holds one area, so a box over these public streets hides
-  // every other area on them, such as a PvP world's (issue 4383).
-  function processRoute({ player }) {
-    const route = routes.get(player);
-    if (!route || scenes.has(player)) return;
+  function processRoute(player, route) {
+    if (scenes.has(player)) return;
     // shortcut: the route records pauses but not the script's exact follow-distance threshold.
     if (route.dog.getLocation().getDistance(player.getLocation()) > 10) return;
     if (route.moving && !atTile(route.dog, { x: route.path[route.index][0], y: route.path[route.index][1] })) return;
@@ -1330,7 +1336,6 @@ module.exports = function registerARuffSituationQuest(api) {
   });
 
   const puppies = require("../ruff/Puppies.Quests")(api, quest);
-  api.onPlayerProcess(processRoute);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("quest:stage-changed", markVersion);

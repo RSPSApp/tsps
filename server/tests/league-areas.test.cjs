@@ -171,6 +171,14 @@ test("a new league character starts with Misthalin and Karamja; a main character
   assert.deepEqual(thresholds(echoes), [0, 0, 90, 200, 400], "Wiki: Raging Echoes' unlocks at 90, 200 and 400 tasks");
 });
 
+test("Trailblazer Reloaded completes each area's quests with it: Misthalin's and Karamja's at the start (Wiki, Areas)", () => {
+  const league = character("areaquests");
+  const given = emitted.filter(([name, payload]) => name === "league:complete-quests" && payload.player === league).map(([, payload]) => payload.quests);
+  assert.ok(given.some((quests) => quests.includes("Druidic Ritual") && quests.includes("Fairytale II - Cure a Queen")), "Misthalin's");
+  assert.ok(given.some((quests) => quests.includes("Shilo Village") && quests.includes("Jungle Potion")), "Karamja's");
+  assert.equal(given.length, 2, "no area not yet unlocked");
+});
+
 test("login leaves leagues without area rules untouched, including saved area state after reload", () => {
   // Leagues II (type 2) has area rules since its map was added (docs/plans/leagues-ii.md, step 7).
   for (const type of [1, 3]) {
@@ -516,6 +524,8 @@ test("a pick needs the next slot's tasks, then plays the captured unlock; at mos
 
   for (let tick = 0; tick < 14; tick++) core.TaskManager.process();
   assert.equal(league.sent.varbits.get(SELECTION[2]), ASGARNIA, "league_area_selection_2 after fourteen ticks");
+  const asgarnia = emitted.filter(([name, payload]) => name === "league:complete-quests" && payload.player === league).map(([, payload]) => payload.quests);
+  assert.deepEqual(asgarnia.at(-1)?.slice(0, 2), ["Merlin's Crystal", "My Arm's Big Adventure"], "Wiki Areas/Asgarnia: its quests complete with the unlock");
   assert.equal(league.sent.messages.at(-1), "Congratulations, you've unlocked a new area: <col=FF7700>Asgarnia</col>.");
   assert.deepEqual(league.sent.subs.at(-1), ["main", AREAS], "the interface opens again");
   const unlocked = popups("Area Unlocked!");
@@ -1659,4 +1669,12 @@ test("a new character's world map does not shade its starting area", (t) => {
   const rects = p.sent.content.at(-1).find((entry) => entry.key === "leagueLockedAreas").rows;
   const Regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
   assert.deepEqual(rects, Regions.lockedRects(6, p), "the last payload is the one with the defaults granted");
+});
+
+test("Trailblazer Reloaded's Desert and Fremennik expand Secrets of the North's prerequisites, Fremennik has no Isles or Olaf's, Kandarin spells Black Knights' Fortress (Wiki, Areas)", () => {
+  const quests = require("../plugins/modes/data/league-areas.json").leagues["4"].quests;
+  assert.ok(quests["6"].includes("Hazeel Cult") && quests["6"].includes("Swan Song"), "Desert");
+  assert.ok(quests["8"].includes("Hazeel Cult") && !quests["8"].includes("Olaf's Quest") && !quests["8"].includes("The Fremennik Isles"), "Fremennik");
+  assert.ok(!quests["6"].includes("Desert Treasure I") || quests["6"].indexOf("Desert Treasure I") < quests["6"].indexOf("Secrets of the North"), "Desert Treasure I only as the area's own list has it");
+  assert.ok(quests["4"].includes("Black Knights' Fortress"), "Kandarin");
 });

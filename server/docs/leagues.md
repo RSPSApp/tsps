@@ -1931,6 +1931,8 @@ too; none gives experience (Unlocks' hook) or items: live's new character has on
 levels and the starter kit (237/01098), no Air talisman, Elemental shield or Wolfbane. An area's
 quests (`league:complete-quests` from the area unlocks) and Shattered Relics' packs keep their
 item rewards.
+Trailblazer Reloaded's areas (`leagues.4.quests` in league-areas.json, Wiki Areas pages) complete theirs the same way:
+Misthalin's and Karamja's at the first login, each pick's on its unlock; the Rising Sun and Rusty Anchor bars are not.
 
 **The starter kit** (leagues.json `starterKit`, obj gameval names): a new Demonic Pacts character
 starts with what live's holds at its first login (237/01098, in slot order): the Lumbridge kit

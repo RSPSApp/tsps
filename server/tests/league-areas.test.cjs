@@ -171,6 +171,14 @@ test("a new league character starts with Misthalin and Karamja; a main character
   assert.deepEqual(thresholds(echoes), [0, 0, 90, 200, 400], "Wiki: Raging Echoes' unlocks at 90, 200 and 400 tasks");
 });
 
+test("Trailblazer Reloaded completes each area's quests with it: Misthalin's and Karamja's at the start (Wiki, Areas)", () => {
+  const league = character("areaquests");
+  const given = emitted.filter(([name, payload]) => name === "league:complete-quests" && payload.player === league).map(([, payload]) => payload.quests);
+  assert.ok(given.some((quests) => quests.includes("Druidic Ritual") && quests.includes("Fairytale II - Cure a Queen")), "Misthalin's");
+  assert.ok(given.some((quests) => quests.includes("Shilo Village") && quests.includes("Jungle Potion")), "Karamja's");
+  assert.equal(given.length, 2, "no area not yet unlocked");
+});
+
 test("login leaves leagues without area rules untouched, including saved area state after reload", () => {
   // Leagues II (type 2) has area rules since its map was added (docs/plans/leagues-ii.md, step 7).
   for (const type of [1, 3]) {

@@ -184,6 +184,11 @@ test("Trailblazer League (2020) completes its starting area's quests with the ar
   const given = emitted.filter(([name, payload]) => name === "league:complete-quests" && payload.player === league).map(([, payload]) => payload.quests);
   assert.ok(given.some((quests) => quests.includes("Fairytale II - Cure a Queen") && quests.includes("Druidic Ritual")), "Misthalin's");
   assert.equal(given.some((quests) => quests.includes("Shilo Village")), true, "Karamja is a start area");
+  const areas = require("../plugins/modes/data/league-areas.json").leagues["2"].quests;
+  const start = emitted.find(([name, payload]) => name === "league:complete-quests" && payload.player === league);
+  assert.equal(start[1].items, false, "the start quests hand no items, as Demonic Pacts' do");
+  assert.deepEqual(start[1].quests, [...areas["1"], ...areas["2"]], "the starting areas' lists and no other");
+  assert.ok(areas["6"].includes("Icthlarin's Little Helper") && areas["6"].includes("Gertrude's Cat"), "the Desert names them (Areas page)");
 });
 
 test("login leaves leagues without area rules untouched, including saved area state after reload", () => {

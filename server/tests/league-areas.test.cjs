@@ -524,6 +524,8 @@ test("a pick needs the next slot's tasks, then plays the captured unlock; at mos
 
   for (let tick = 0; tick < 14; tick++) core.TaskManager.process();
   assert.equal(league.sent.varbits.get(SELECTION[2]), ASGARNIA, "league_area_selection_2 after fourteen ticks");
+  const asgarnia = emitted.filter(([name, payload]) => name === "league:complete-quests" && payload.player === league).map(([, payload]) => payload.quests);
+  assert.deepEqual(asgarnia.at(-1)?.slice(0, 2), ["Merlin's Crystal", "My Arm's Big Adventure"], "Wiki Areas/Asgarnia: its quests complete with the unlock");
   assert.equal(league.sent.messages.at(-1), "Congratulations, you've unlocked a new area: <col=FF7700>Asgarnia</col>.");
   assert.deepEqual(league.sent.subs.at(-1), ["main", AREAS], "the interface opens again");
   const unlocked = popups("Area Unlocked!");

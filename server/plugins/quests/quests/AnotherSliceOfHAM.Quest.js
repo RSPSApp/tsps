@@ -10,8 +10,8 @@
  *   anothersliceofham/Journal   the quest journal
  *   anothersliceofham/Stage     what those share: the instance, the camera, the actors, hiding behind crates
  *
- * Stage varbit: 3550 "slice_quest" (varp 997, bits 0-10). The cache keys NPC multilocs to it, and the rsprox capture
- * (rev 243.1) shows each change:
+ * Stage varbit: 3550 "slice_quest" (varp 997, bits 0-10). The cache keys NPC multilocs to it, and the rsprox recording AnotherSliceOfHAM.bin
+ * (rev 243.1, private: docs/quests/another-slice-of-ham/README.md) shows each change:
  *   1 started, 2 Tegdak's tools in hand, 3 all six artefacts handed in, 4 the scribe sent us to the goblin generals,
  *   5 on the way to the Goblin Village, 6 the village is attacked, 7 both snipers dead, 8 Zanik kidnapped and the mace
  *   in hand, 9 the sergeants are coming along, 10 Sigmund defeated (untie Zanik), 11 complete.

@@ -13,11 +13,31 @@ travel: travel_to
 
 # Another Slice of H.A.M.
 
-The quest follows an rsprox recording of a whole live run (rev 243.1), with the Wiki for what that run
+The quest follows `AnotherSliceOfHAM.bin`, an rsprox recording of a whole live run (rev 243.1), with the Wiki for what that run
 did not do. It was played from a fresh account to completion over the agent MCP, part by part; no rendered
 client was used, so the cameras, fades and overlays are checked as packets and positions, not by eye.
 
-## How it plays (rsprox capture)
+## The recording
+
+`AnotherSliceOfHAM.bin`, revision 243.1: a private capture, not on rsprox.net, so it has no
+database id. 600,928 bytes, SHA-256 `7b3ceefd4e0f3bff6c028f606c9eb8d2d84b2beccbad98e7263af428b98f3c25`.
+Bracketed ticks in `server/plugins/quests/anothersliceofham/` are its ticks. Some of its windows:
+
+| Ticks | What it shows |
+| --- | --- |
+| 1205 | Out of Oldak's lab (2704,5363) to 2960,3502 |
+| 1313-1746 | The generals' scene and Zanik's speech; stage 6 at 1746 |
+| 1752, 1828 | The crossbow (837) and 50 bolts (877) at 2443,5418,2; at 1828 the player lands at 2443,5417,2 |
+| 1888-1985 | The kidnapping; back in the real village at 2957,3507 |
+| 2271 | Down the hole to 2397,5556 in the tunnel's copy |
+| 2340, 2402, 2604, 2888, 3127, 3407, 3552 | Thrown out of the tunnel to 3170,3173 |
+| 3739-3904 | The railway, Sigmund's speech and fight; stage 10 at 3904 |
+| 3915-3986 | Untying Zanik, the opening, the scroll, the station at 2483,5538 |
+
+The Wiki's quick guide puts the crossbow and bolts "just to the west" of the landing. The recording shows them
+one tile north of it, and the code follows the recording.
+
+## How it plays (`AnotherSliceOfHAM.bin`)
 
 - **Stages** (varbit 3550): 1 started, 2 digging, 3 artefacts handed in, 4 scribe, 5 to the Goblin Village,
   6 under attack, 7 snipers dead, 8 Zanik kidnapped and the mace in hand, 9 sergeants coming along,

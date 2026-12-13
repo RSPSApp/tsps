@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/another-slice-of-ham.test.cjs
 //
-// Another Slice of H.A.M. against an rsprox capture of the whole quest (rev 243.1) and the Wiki. Real Player,
+// Another Slice of H.A.M. against rsprox recording AnotherSliceOfHAM.bin (rev 243.1, private: docs/quests/another-slice-of-ham/README.md)
+// and the Wiki. Real Player,
 // PlayerSession and ClientConnection, the real plugins, map and transcript; conversations are continued with
 // dialogue_continue packets. A hit on Sigmund is the real mace special's method on a plain hit object, and his fall is
 // the event the NPC's death task emits. No client ran.

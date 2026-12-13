@@ -1,6 +1,6 @@
 /**
- * Another Slice of H.A.M.'s journal. Stages 1-4, 8 and 9 are word for word the capture's (rsprox, rev 243.1); the
- * recording never opens it at 5-7, 10 or 11, so those are put together from the same paragraphs.
+ * Another Slice of H.A.M.'s journal. Stages 1-4, 8 and 9 are word for word the capture's (rsprox recording AnotherSliceOfHAM.bin,
+ * rev 243.1, private: docs/quests/another-slice-of-ham/README.md); the recording never opens it at 5-7, 10 or 11, so those are put together from the same paragraphs.
  */
 const red = (text) => `<col=800000>${text}</col>`;
 const struck = (lines) => lines.map((line) => `<str>${line}</str>`);

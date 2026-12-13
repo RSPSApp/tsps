@@ -1,7 +1,7 @@
 /**
  * Zanik between the dig and the Goblin Village: a follower (varp 447) from the last artefact to the generals' hut, and
- * back at the dig (slice_zanik_at_dig) whenever she is sent away or left behind (rsprox capture, rev 243.1; bracketed
- * ticks are its).
+ * back at the dig (slice_zanik_at_dig) whenever she is sent away or left behind (rsprox recording AnotherSliceOfHAM.bin,
+ * rev 243.1, private: docs/quests/another-slice-of-ham/README.md; bracketed ticks are its).
  *
  * Wiki: teleporting leaves her behind, she returns to the railway, and another follower has to be dismissed first.
  * Ours: how far the player may jump before it counts as a teleport.

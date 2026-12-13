@@ -5,7 +5,8 @@
  *
  * A conversation is the Wiki transcript's, so the words stay in npc-dialogues.json; `cues` say what else live does on a
  * line: `{ text, head, move, look, drift, sounds, run, hold, pause, after }`, matched by the line's opening words.
- * Ticks and coordinates are those of the rsprox recording named in docs/quests/another-slice-of-ham/README.md.
+ * Ticks and coordinates are those of the rsprox recording AnotherSliceOfHAM.bin (rev 243.1, private), described in
+ * docs/quests/another-slice-of-ham/README.md.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");

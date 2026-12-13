@@ -1,5 +1,6 @@
 /**
- * Another Slice of H.A.M. in the Goblin Village (rsprox capture of the whole quest, rev 243.1; bracketed ticks are its):
+ * Another Slice of H.A.M. in the Goblin Village (rsprox recording AnotherSliceOfHAM.bin, rev 243.1, private: docs/quests/
+ * another-slice-of-ham/README.md; bracketed ticks are its):
  *
  * - The generals [1313-1560]: the conversation in a copy of their hut, then Zanik's speech to the village in a copy of
  *   the quest's own village [1563-1746], with the crowd, the two goblins shot down and everyone scattering.
@@ -91,6 +92,7 @@ const VOLLEY_MAX_HIT = 4;
 const CROSSBOW_ITEM = 837;
 const BOLTS_ITEM = 877;
 const BOLTS_AMOUNT = 50;
+// The recording's tile [1752, 1828]. The Wiki's quick guide says west of the landing (2443,5417).
 const TOWER_ITEMS_TILE = [2443, 5418, TOWER_LEVEL];
 
 const SNIPERS = {

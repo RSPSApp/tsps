@@ -1,6 +1,6 @@
 /**
- * Another Slice of H.A.M.: Sigmund on the railway, and the train line's opening (rsprox capture of the whole quest,
- * rev 243.1; bracketed ticks are its).
+ * Another Slice of H.A.M.: Sigmund on the railway, and the train line's opening (rsprox recording AnotherSliceOfHAM.bin,
+ * rev 243.1, private: docs/quests/another-slice-of-ham/README.md; bracketed ticks are its).
  *
  * - The descent [3739-3859]: a copy of the tracks, Zanik tied across them, Sigmund's speech; then he attacks.
  * - The fight [3860-3904]: whatever style the player uses, Sigmund calls on Saradomin, takes the form with that prayer

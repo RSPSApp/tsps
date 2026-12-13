@@ -1,6 +1,6 @@
 /**
- * Another Slice of H.A.M.: the tunnel under the Lumbridge Swamp Caves (rsprox capture of the whole quest, rev 243.1;
- * bracketed ticks are its). Every way in is a fresh copy, with the same guards from the start [2268, 2363, 3577].
+ * Another Slice of H.A.M.: the tunnel under the Lumbridge Swamp Caves (rsprox recording AnotherSliceOfHAM.bin, rev 243.1,
+ * private: docs/quests/another-slice-of-ham/README.md; bracketed ticks are its). Every way in is a fresh copy, with the same guards from the start [2268, 2363, 3577].
  *
  * - Coming down [2271-2286]: the guard sees the goblins and runs for the others.
  * - Guards A and B walk the corridor west once the player heads south, B two ticks behind. At its end they look up the

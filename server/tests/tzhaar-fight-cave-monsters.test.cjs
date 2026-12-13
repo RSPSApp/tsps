@@ -158,6 +158,9 @@ test("wave 62's marker Ket-Zek stops in range and casts, in the player's view (#
   // Its south-west tile is 19 tiles off, past the world's 15-tile NPC view, which measures from that tile: the client
   // saw neither it nor its projectile, only the hits.
   const f = resume(t, 62);
+  // The other Ket-Zek spawns over the player and wanders off at random; retaliating against the marker's cast
+  // would walk the player toward it, and this measures from where the player stands.
+  f.p.setAutoRetaliate(false);
   waitForWave(f, core.NpcIdentifiers.KET_ZEK_2);
   const [marker] = alive(f, core.NpcIdentifiers.KET_ZEK_2);
   const casts = [];

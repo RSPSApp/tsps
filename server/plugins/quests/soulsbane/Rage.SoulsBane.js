@@ -185,6 +185,7 @@ function createRageRoom(api, ctx) {
       return;
     }
     if (run.unleashed || ctx.stage(player) !== STAGE.RAGE) return;
+    // A killing hit counts in full: the recording's rat, 199 of its 200 hitpoints gone, adds 36 more (tick 554).
     run.rage = (run.rage ?? 0) + hit.getTotalDamage();
     S.setVarbit(player, VARBIT.RAGE_DAMAGE, run.rage);
     drawBar(run);

@@ -249,6 +249,9 @@ test('only its own weapon hurts an angry beast, and hits fill the rage bar', asy
   const dealt = hitWith(ANGER_SWORD, 9);
   assert.ok(dealt > 80 && dealt <= 90, `${dealt} is up to ten times the roll`);
   assert.equal(varbit(f, VARBIT.RAGE), dealt);
+  unicorn.setHitpoints(1);
+  const killing = hitWith(ANGER_SWORD, 9);
+  assert.equal(varbit(f, VARBIT.RAGE), dealt + killing, 'a killing hit counts in full, as recorded');
   for (let i = 0; i < 40 && varbit(f, VARBIT.RAGE) < 1500; i++) hitWith(ANGER_SWORD, 9);
   await playTo(f, () => stageOf(f) === 3);
   await playTo(f, () => !f.p.getMovementQueue().isMovementBlocked() && !spoken(f) && varbit(f, VARBIT.WATCHED) === 1);

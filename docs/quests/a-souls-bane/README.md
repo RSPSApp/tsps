@@ -34,7 +34,22 @@ scene that was not watched to the end plays when its way out is used (varbit 256
 - **fixed** The 39 training beasts stood outside the rift's map. They now stand in the caves the rope leads to.
 - **fixed** A click during a cut scene could leave the player held for good. As the Wiki warns, it now puts them out at the rift,
   and the scene plays again.
-- **checked** The rage bar counts a killing hit in full: the recording's monsters add 206 to 235 each with 200 hitpoints.
+- **checked** The rage bar (varbit 2036) counts a killing hit in full, beyond what the monster had left of its 200 hitpoints.
+  From the recording:
+
+  | Tick | Monster | Bar, killing hit | Added by it before | Added in all |
+  | --- | --- | --- | --- | --- |
+  | 355 | bear | 178 to 206 | 178 | 206 |
+  | 399 | unicorn | 396 to 416 | 190 | 210 |
+  | 554 | rat | 199 to 235 | 199 | 235 |
+  | 635 | bear | 433 to 448 | 198 | 213 |
+  | 716 | goblin | 635 to 670 | 187 | 222 |
+  | 781 | goblin | 860 to 891 | 190 | 221 |
+  | 845 | unicorn | 1082 to 1126 | 191 | 235 |
+  | 894 | unicorn | 1306 to 1340 | 180 | 214 |
+
+  The player left after the first two, which reset the bar. It filled at 1,517 on the seventh monster of the second visit,
+  within the Wiki's 7-8 kills.
 - **open** Two of the six holes' reaper landing tiles are inferred: the recording's player never found one there.
 - **open** Wiki and recording differ on Tolna's ranged head: the recording's shots are 6 ticks apart, the Wiki says 5.
   The Wiki's speeds are used for all three heads.

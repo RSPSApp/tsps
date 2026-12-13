@@ -45,6 +45,9 @@ const ESTIMATED_CHART = {
     // The Desert Phoenix page is in Category:Needs skilling success chart; level 25 like the warrior.
     desert_phoenix: 'warrior',
     pollnivnian_bearded_bandit: 'menaphite_thug', pollnivnian_bandit: 'menaphite_thug',
+    // The H.A.M. storeroom guard's page is in Category:Needs skilling success chart; its table holds the H.A.M.
+    // member's items, with keys added.
+    ham_storeroom_guard: 'ham',
 };
 
 const log = [];
@@ -145,6 +148,42 @@ function failThreeTrapdoorPicks(t, setup = () => {}) {
     assert.equal(perTick.filter((count) => count === 1).length, 3, 'one for each failure');
     return { gained: skills.getExperience(core.Skill.THIEVING) - before };
 }
+
+test('a H.A.M. trapdoor roll: the attempt line first, human_openchest each roll; a pick sends 2402, then 52 and the XP a tick later (rsprox 1723, 3199, 3275)', (t) => {
+    const core = PluginManager.getCoreApi();
+    const { Player } = require('../dist/game/entity/impl/player/Player');
+    const player = new Player(null);
+    t.mock.method(player, 'getSession', () => ({ sendClientPacket: () => true, write: () => true }));
+    t.mock.method(player, 'isRegistered', () => true);
+    const sender = player.getPacketSender();
+    t.mock.method(sender, 'getVarbit', () => 0);
+    let clock = 0;
+    const log = [];
+    t.mock.method(sender, 'sendTypedMessage', (_type, text) => { log.push(`${clock} ${text}`); return sender; });
+    t.mock.method(sender, 'sendSound', (id) => { log.push(`${clock} sound ${id}`); return sender; });
+    t.mock.method(sender, 'sendVarbit', (id, value) => { log.push(`${clock} varbit ${id}=${value}`); return sender; });
+    t.mock.method(player, 'performAnimation', (animation) => { log.push(`${clock} anim ${animation.getId()}`); });
+    const skills = player.getSkillManager();
+    skills.setCurrentLevels(core.Skill.THIEVING, 16, false);
+    t.mock.method(skills, 'addExperiences', (_skill, xp) => { log.push(`${clock} xp ${xp}`); return skills; });
+    // The first roll fails, the second picks the lock.
+    const rolls = [0.999999, 0];
+    t.mock.method(Math, 'random', () => rolls.shift() ?? 0);
+    const at = submitted.length;
+    HamTrapdoor._test.pickLock(player);
+    for (clock = 1; clock <= 22; clock++) {
+        for (const task of submitted.slice(at)) if (task.isRunning()) task.execute();
+    }
+    const attempt = 'You attempt to pick the lock on the trap door.';
+    assert.deepEqual(log.filter((line) => !/ xp 0\.5$/.test(line)), [
+        `0 ${attempt}`, '0 sound 2402',
+        '1 anim 537', '1 sound 2402',
+        `9 ${attempt}`, '9 anim 536', '9 sound 2581', `9 ${HamTrapdoor._test.NUMB_MESSAGE}`,
+        '10 anim 537', '10 sound 2402',
+        `18 ${attempt}`, '18 anim 536', '18 You pick the lock on the trapdoor.', '18 varbit 235=1', '18 sound 2402',
+        '19 sound 52', '19 xp 3.8',
+    ]);
+});
 
 test('a failed H.A.M. trapdoor pick sends the Thieving stat once a failed tick, drain and XP together (rsprox 227/01723.txt tick 8605)', (t) => {
     const { gained } = failThreeTrapdoorPicks(t);
@@ -781,6 +820,9 @@ test('loot lines: seeds are counted, H.A.M. items named, a clue announced; the w
     assert.equal(line('ham', I.BRONZE_ARROW, 7), 'You steal some bronze arrows.');
     assert.equal(line('ham', I.COWHIDE, 1), 'You steal a piece of cow hide.');
     assert.equal(line('ham', I.COINS, 1), 'You steal a coin pouch.');
+    // The H.A.M. storeroom guard's recorded coal line, the same item (YouTube, 2021, 10:21).
+    assert.equal(line('ham', I.COAL, 1), 'You steal some coal.');
+    assert.equal(line('ham_storeroom_guard', I.COAL, 1), 'You steal some coal.');
     assert.equal(line('man', I.COINS, 1) ?? null, null, "a man's coin pouch has no line");
     assert.equal(lootLine(farmer, { id: I.CLUE_SCROLL_EASY_, amount: 1, clue: true }), 'You steal a clue scroll.');
     assert.equal(line('digsite_workman', I.SPECIMEN_BRUSH, 1), 'You find a specimen brush.');

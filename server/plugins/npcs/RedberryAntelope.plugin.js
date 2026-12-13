@@ -12,8 +12,10 @@ const ASKED_LINE = "Wonderful, thank you! I can't wait to try this!";
 const MADE_LINE = "That should do it... I think.";
 const GIVEN_LINE = "interesting and complex. Definitely an experience.";
 const BOTH = "If the player has both requested ingredients:";
+const AGAIN = "I need another redberry antelope.";
 const NEITHER = "If the player doesn't have raw sunlight antelope and Redberries in their inventory:";
 let core, emit;
+
 
 const progress = (player) => Number(player.getAttribute(ATTRIBUTE)) || 0;
 const names = (player, name) => player.getInventory().getValidItems().filter((item) => item.getDefinition().getName() === name && !item.getDefinition().isNoted?.());
@@ -41,14 +43,32 @@ function condition({ player, npcId, text }) {
   return text === BOTH ? both : !both;
 }
 
-function line({ player, npcId, text }) {
+/** Marla's "{{tact|above}}": the replacement runs the first request's chain again, so a lost dish can be remade. */
+function again(choice) {
+  if (choice.npcId !== MARLA || choice.option !== AGAIN) return;
+  const request = {
+    player: choice.player, npc: choice.npc, npcId: MARLA,
+    variant: { page: "Marla", variant: "after-accepting-viero-s-request" },
+    select: (steps) => {
+      const chain = steps.find((step) => step.type === "choice")?.options.find((option) => option.text === "I have a request from the guard over there.");
+      return chain ? [{ player: AGAIN }, ...chain.steps.slice(1)] : [];
+    },
+  };
+  emit("npc-dialogue:start", request);
+  choice.end = !!request.handled;
+}
+
+function line(event) {
+  const { player, npcId, text } = event;
   if (npcId === VIERO && text === ASKED_LINE && progress(player) < 1) player.setAttribute(ATTRIBUTE, 1);
   else if (npcId === VIERO && String(text).includes(GIVEN_LINE)) {
-    const dish = names(player, "Redberry antelope")[0];
-    if (!dish) return;
-    player.getInventory().deleteNumber(dish.getId(), 1);
-    player.setAttribute(ATTRIBUTE, 3);
-    emit("league:complete-task", { player, id: TASK });
+    event.after = () => { // once the player continues past the line, as other dialogue tasks
+      const dish = names(player, "Redberry antelope")[0];
+      if (!dish) return;
+      player.getInventory().deleteNumber(dish.getId(), 1);
+      player.setAttribute(ATTRIBUTE, 3);
+      emit("league:complete-task", { player, id: TASK });
+    };
   } else if (npcId === MARLA && String(text).startsWith(MADE_LINE)) {
     const raw = names(player, "Raw sunlight antelope")[0], berries = names(player, "Redberries")[0];
     if (!raw || !berries) return;
@@ -70,5 +90,6 @@ module.exports = {
     api.onNpcDialogueVariant(variant);
     api.onNpcDialogueCondition(condition);
     api.onCustomEvent("npc-dialogue:line", line);
+    api.onCustomEvent("npc-dialogue:choice", again);
   },
 };

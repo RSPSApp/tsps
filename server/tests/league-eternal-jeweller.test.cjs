@@ -131,6 +131,12 @@ test("The Botanist: four-dose potions, 95% secondary saving, no boost decay, for
   const notMine = { player: character(2, 1), amount: 3 };
   fire("farming:pick", notMine);
   assert.equal(notMine.amount, 3);
+  const grows = { player: owner, rate: 1 };
+  fire("farming:player-growth-rate", grows);
+  assert.equal(grows.rate, 5, "farming ticks every minute instead of five");
+  const slow = { player: character(2, 1), rate: 1 };
+  fire("farming:player-growth-rate", slow);
+  assert.equal(slow.rate, 1);
   const other = { player: character(2, 1), allowed: true };
   fire("stats:boost-decay", other);
   assert.equal(other.allowed, true);

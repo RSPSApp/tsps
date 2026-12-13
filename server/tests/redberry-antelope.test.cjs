@@ -37,7 +37,10 @@ test('ask, cook and hand over: the variants follow progress, the items change at
   assert.equal(count(p, I.REDBERRY_ANTELOPE), 1);
   assert.equal(hooks.variant({ player: p, npcId: VIERO }), 'standard-dialogue-with-redberry-antelope-in-the-inventory');
   assert.deepEqual(completed, []);
-  say(VIERO, "Well, it's... interesting and complex. Definitely an experience.");
+  const given = { player: p, npcId: VIERO, text: "Well, it's... interesting and complex. Definitely an experience." };
+  hooks['npc-dialogue:line'](given);
+  assert.equal(count(p, I.REDBERRY_ANTELOPE), 1, 'taken only once continued past');
+  given.after();
   assert.equal(count(p, I.REDBERRY_ANTELOPE), 0);
   assert.deepEqual(completed, [['league:complete-task', 'give-a-dwarf-redberry-antelope']]);
   assert.equal(hooks.variant({ player: p, npcId: VIERO }), 'standard-dialogue-after-giving-him-redberry-antelope');

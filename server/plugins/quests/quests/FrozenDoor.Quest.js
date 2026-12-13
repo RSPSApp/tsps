@@ -83,6 +83,8 @@ module.exports = function registerFrozenDoorQuest(api) {
   const UNLOCKED_ATTRIBUTE = "nex:frozen-door-unlocked";
   const BUSY_VARBIT = 12393; // the reading pose of a book
 
+  /** The league area id of Asgarnia (league-areas.json). */
+  const ASGARNIA = 3;
   let quest;
   /** Players with a messenger on the way, and the messenger each one has out. */
   const pending = new WeakSet();
@@ -91,7 +93,16 @@ module.exports = function registerFrozenDoorQuest(api) {
   const stageOf = (player) => quest.getStage(player);
   const count = (player, key) => Math.max(0, Math.trunc(Number(player.getAttribute(key)) || 0));
   const story = (player) => Math.min(STORY_BANKING, count(player, STORY_ATTRIBUTE));
-  const desertTreasureDone = (player) => questNamed?.("Desert Treasure I")?.isComplete?.(player) === true;
+  /**
+   * Wiki (Trailblazer Reloaded, Raging Echoes and Demonic Pacts Areas/Asgarnia): unlocking Asgarnia makes the miniquest
+   * completable without Desert Treasure I. Ours: Raging Echoes' page words it "eligible", and that too is read as the waiver.
+   */
+  const asgarniaWaiver = (player) => {
+    const areas = { player };
+    api.emitCustomEvent("league:areas", areas);
+    return [4, 5, 6].includes(areas.league) && Array.isArray(areas.unlocked) && areas.unlocked.includes(ASGARNIA);
+  };
+  const desertTreasureDone = (player) => questNamed?.("Desert Treasure I")?.isComplete?.(player) === true || asgarniaWaiver(player);
   const inProgress = (player) => stageOf(player) >= STAGE_LETTER_READ && stageOf(player) < STAGE_COMPLETE;
   const holdsLetter = (player) => player.getAttribute(LETTER_ATTRIBUTE) === true;
   const unsealedBefore = (player) => player.getAttribute(UNLOCKED_ATTRIBUTE) === true;
@@ -241,6 +252,10 @@ module.exports = function registerFrozenDoorQuest(api) {
 
   function desertTreasureCompleted({ player, quest: finished }) {
     if (player && finished?.name === "Desert Treasure I") scheduleMessenger(player, 30, 120);
+  }
+
+  function asgarniaUnlocked({ player, area }) {
+    if (player && area === ASGARNIA) scheduleMessenger(player, 30, 120);
   }
 
   // --- the key, the door and the drops -------------------------------------------------------------
@@ -400,6 +415,7 @@ module.exports = function registerFrozenDoorQuest(api) {
   api.onCustomEvent("npc-drops:quest-item", questItem);
   api.onCustomEvent("destroy-item:destroyed", itemDestroyed);
   api.onCustomEvent("quest:completed", desertTreasureCompleted);
+  api.onCustomEvent("league:area-unlocked", asgarniaUnlocked);
   api.onCustomEvent("nex:frozen-key-assembled", keyAssembled);
   api.onCustomEvent("nex:frozen-door-unsealed", doorUnsealed);
   api.onCustomEvent("nex:prison-door", prisonDoor);

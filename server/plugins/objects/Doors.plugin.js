@@ -1091,6 +1091,55 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     }),
+    // Desert Mining Camp gate (miningcampgateclosedr/l), rsprox recording 3792 ticks 14951-14953: on the tick after the
+    // player reaches it, Open puts inviswall on both gate tiles and inacmetalgateopenr/l (1574/1573) on the tiles east,
+    // sound 71, the player steps across, and the gate is back two ticks later. The Tourist Trap asks for the key
+    // (door:toggle).
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("miningcampgateclosedr"), 3273, 3028, 0, 2],
+        [core.CacheDefinitions.getLocId("miningcampgateclosedl"), 3273, 3029, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3273, 3028, 0, 2],
+        [core.CacheDefinitions.getLocId("inacmetalgateopenr"), 3274, 3028, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3273, 3029, 0, 2],
+        [core.CacheDefinitions.getLocId("inacmetalgateopenl"), 3274, 3029, 0, 1],
+      ],
+      crossX: 3274,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // The camp's prison mine gate and Captain Siad's cell door. Neither is recorded: they swing as the camp's gate and
+    // Shantay's cell door (the same model) do, onto the cache's actionless prison door leaves.
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("undergroundcellgater"), 3292, 9434, 0, 2],
+        [core.CacheDefinitions.getLocId("undergroundcellgatel"), 3292, 9435, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3292, 9434, 0, 2],
+        [core.CacheDefinitions.getLocId("inactiveprisondoor_l"), 3293, 9434, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3292, 9435, 0, 2],
+        [core.CacheDefinitions.getLocId("inactiveprisondoor"), 3293, 9435, 0, 1],
+      ],
+      crossX: 3293,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("capt_siad_cell_door"), 3287, 3034, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3287, 3034, 0, 2],
+        [core.CacheDefinitions.getLocId("inactiveprisondoor"), 3288, 3034, 0, 3],
+      ],
+      crossX: 3288,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
     // Mining Guild doors (mguild_door, mguild_door_inner1/2), rsprox_transcripts/233/03241.txt tick 12674 and
     // 233/03239.txt ticks 581 and 2234: Open puts inviswall 38848 on the doorway and inactivepoordoor (1539) on the
     // tile north, sound 81, the player steps across and the door is back two ticks later. A distant observer gets

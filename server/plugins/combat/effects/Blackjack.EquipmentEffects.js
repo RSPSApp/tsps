@@ -30,7 +30,7 @@ function stunOpponent({ attacker, target, hit }) {
   if (randomInt(damage) > randomInt(target.getHitpoints())) {
     target.getCombat().delayAttack(ticks);
     // A league's "Stun a monster" (rsprox 1757 t21614: the wolf's stunned_blackjack and the task on one tick).
-    emit?.("combat:blackjack-stun", { player, npc: target, ticks });
+    if (target.isNpc?.()) emit?.("combat:blackjack-stun", { player, npc: target, ticks });
   }
 }
 

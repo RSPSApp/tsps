@@ -75,7 +75,7 @@ function hit(damage, combatType = CombatType.MELEE) {
 function opponent(hitpoints = 10) {
   const delays = [];
   return {
-    delays,
+    delays, isNpc: () => true,
     getHitpoints: () => hitpoints,
     getCombat: () => ({ delayAttack: (ticks) => delays.push(ticks) }),
   };
@@ -120,6 +120,11 @@ test("a landed stun announces itself for the league task, a failed roll does not
   withRandom(0.99, () => stunOpponent({ attacker: willow, target: opponent(10), hit: hit(100) }));
   withRandom(0, () => stunOpponent({ attacker: willow, target: opponent(1000), hit: hit(1) }));
   assert.deepEqual(seen, [["combat:blackjack-stun", 2]]);
+  const victim = opponent(10);
+  victim.isNpc = () => false;
+  withRandom(0.99, () => stunOpponent({ attacker: willow, target: victim, hit: hit(100) }));
+  assert.deepEqual(victim.delays, [2], "a player is still stunned");
+  assert.equal(seen.length, 1, "but a player does not count as a monster for the task");
 });
 
 test("blackjack stuns stack and need a damaging melee hit from a blackjack", () => {

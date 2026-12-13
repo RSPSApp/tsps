@@ -274,6 +274,33 @@ test("only melee works on the soldier, only for his challenger", async (t) => {
   assert.equal(CombatFactory.validTarget(other.player, npc), false);
 });
 
+test("the challenger's dwarf cannon leaves the soldier alone, and still shoots anything else", async (t) => {
+  const Cannon = require("../plugins/items/dwarfcannon/Common.DwarfCannon");
+  const Firing = require("../plugins/items/dwarfcannon/Firing.DwarfCannon");
+  t.mock.method(Cannon, "sendVars", () => {});
+  t.mock.method(Cannon, "save", () => {});
+  const f = fixture(t), messages = [];
+  await challenge(f, 1, FIRST_FIGHT);
+  f.player.sendMessage = (message) => messages.push(message);
+  const npc = soldier(f), full = npc.getHitpoints();
+  const cannon = { granite: 0, steel: 1000, direction: 0, centre: new core.Location(1540, 3623, 0) };
+  const fire = (target) => {
+    for (let shot = 0; shot < 30; shot++) {
+      if (Firing.canTarget(f.player, target)) Firing.shoot(cannon, f.player, target);
+      core.World.process();
+    }
+  };
+  fire(npc);
+  assert.equal(cannon.steel, 1000, "no ball fired at him");
+  assert.equal(npc.getHitpoints(), full);
+  assert.equal(soldier(f), npc);
+  assert.equal(varbit(f), 1);
+  assert.deepEqual(messages, [], "refused quietly");
+  const rat = api.spawnNpc({ id: core.NpcIdentifiers.GIANT_RAT, x: 1543, y: 3624, z: 0, owner: f.player, wanderRadius: 0 });
+  fire(rat);
+  assert.ok(cannon.steel < 1000, "the same cannon shoots a giant rat there");
+});
+
 test("a refused spell does not turn the next Attack into the same spell", async (t) => {
   const f = fixture(t);
   await challenge(f, 1, FIRST_FIGHT);

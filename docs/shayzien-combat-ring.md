@@ -31,7 +31,7 @@ below counts.
 transcripts:
 
 - 20 Defence, and the full set of the tier below. Pieces in the bank or the player-owned house count.
-- Magic and Ranged cannot be used.
+- Magic and Ranged cannot be used. That covers a dwarf cannon and blasts spreading from another target, which are refused without a message.
 - No duplicates until the whole set is owned.
 - Running away ends the duel. Losing is an ordinary, unsafe death.
 

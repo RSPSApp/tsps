@@ -196,13 +196,16 @@ function onePiece({ player, npcId, drops }) {
   drops.push({ itemId, amount: 1 });
 }
 
-/** Wiki: "Magic and Ranged combat cannot be used during the battle." A rule of the soldier, wherever he is hit from. */
+/**
+ * Wiki: "Magic and Ranged combat cannot be used during the battle." A rule of the soldier, wherever he is hit from.
+ * A check with no method is not the player's own attack (a dwarf cannon, a blast spreading from another target), so
+ * it is refused as well, without a message.
+ */
 function meleeOnly(event) {
   if (!event.attacker?.isPlayer?.() || !event.target?.isNpc?.() || !fighters.has(event.target.getId())) return;
-  const type = event.method?.type?.();
-  if (type !== core.CombatType.MAGIC && type !== core.CombatType.RANGED) return;
+  if (event.method?.type?.() === core.CombatType.MELEE) return;
   event.allow = false;
-  event.message = MELEE_ONLY_MESSAGE;
+  if (event.method) event.message = MELEE_ONLY_MESSAGE;
 }
 
 function initialize(pluginApi) {

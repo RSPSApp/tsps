@@ -177,6 +177,8 @@ test("Trailblazer Reloaded completes each area's quests with it: Misthalin's and
   assert.ok(given.some((quests) => quests.includes("Druidic Ritual") && quests.includes("Fairytale II - Cure a Queen")), "Misthalin's");
   assert.ok(given.some((quests) => quests.includes("Shilo Village") && quests.includes("Jungle Potion")), "Karamja's");
   assert.equal(given.length, 2, "no area not yet unlocked");
+});
+
 test("Raging Echoes completes its starting area's quests with the area (Wiki, Areas)", () => {
   worldLeague = 5;
   const league = character("echoesquests");

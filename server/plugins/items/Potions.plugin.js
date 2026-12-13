@@ -1288,8 +1288,10 @@ for (const [id, cup, boost, animation] of [[Items.CUP_OF_TEA_9, Items.EMPTY_CUP_
 }
 // The house's own ales (and the stock mind bomb and stout). The house Greenman's ale, Dragon bitter and
 // cider are captured (rsprox_transcripts/229/00264.txt); Ours: the house Beer, Asgarnian ale and Chef's
-// delight are taken to send their stock ale's lines, as the captured Greenman's ale and Dragon bitter do. Wizard's mind bomb's lines are captured (rec 20261111T225402-5ab63b4 tick 9: Magic 70 -> 73,
-// Attack 64 -> 60, Defence 61 -> 57, Strength 58 -> 55); Dwarven stout's are the Wiki's.
+// delight are taken to send their stock ale's lines, as the captured Greenman's ale and Dragon bitter do.
+// Wizard's mind bomb's lines are captured (Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4
+// (revision 242) tick 9: Magic 70 -> 73, Attack 64 -> 60, Defence 61 -> 57, Strength 58 -> 55); Dwarven
+// stout's are the Wiki's.
 for (const [id, effect, emptyItemId = Items.BEER_GLASS_4, lines = undefined] of [
   [Items.BEER_3, player => { boostSkill(player, Skill.STRENGTH, 1, 0.02); lowerSkillByCurrent(player, Skill.ATTACK, 1, 0.06); }, undefined, reinvigoratedLines("beer")],
   [Items.CIDER_3, player => { boostSkill(player, Skill.FARMING, 1, 0); lowerSkillByCurrent(player, Skill.ATTACK, 2, 0); lowerSkillByCurrent(player, Skill.STRENGTH, 2, 0); }, undefined,
@@ -1305,22 +1307,27 @@ for (const [id, effect, emptyItemId = Items.BEER_GLASS_4, lines = undefined] of 
   // Wiki: Dwarven stout +1 Mining and Smithing, -4% - 2 Attack, Strength and Defence.
   [Items.DWARVEN_STOUT, player => { boostSkill(player, Skill.MINING, 1, 0); boostSkill(player, Skill.SMITHING, 1, 0); for (const skill of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE]) lowerSkillByCurrent(player, skill, 2, 0.04); }, Items.BEER_GLASS,
     () => ["You drink the Dwarven Stout. It tastes foul.", "It tastes pretty strong too."]],
-  // Wiki: Axeman's folly +1 Woodcutting, -3 Attack and Strength.
-  [Items.AXEMANS_FOLLY, player => { boostSkill(player, Skill.WOODCUTTING, 1, 0); for (const skill of [Skill.ATTACK, Skill.STRENGTH]) lowerSkillByCurrent(player, skill, 3, 0); }, Items.BEER_GLASS],
-  // Wiki: Bandit's brew +1 Thieving and Attack, -6% - 3 Strength and Defence.
-  [Items.BANDITS_BREW, player => { boostSkill(player, Skill.THIEVING, 1, 0); boostSkill(player, Skill.ATTACK, 1, 0); for (const skill of [Skill.STRENGTH, Skill.DEFENCE]) lowerSkillByCurrent(player, skill, 3, 0.06); }, Items.BEER_GLASS],
+  // Wiki: Axeman's folly +1 Woodcutting, -3 Attack and Strength. Ours: no Wiki page or rsprox.net
+  // recording gives its lines, so it sends the ale line Asgarnian ale and Chef's delight send.
+  [Items.AXEMANS_FOLLY, player => { boostSkill(player, Skill.WOODCUTTING, 1, 0); for (const skill of [Skill.ATTACK, Skill.STRENGTH]) lowerSkillByCurrent(player, skill, 3, 0); }, Items.BEER_GLASS,
+    reinvigoratedLines("ale")],
+  // Wiki: Bandit's brew +1 Thieving and Attack, -6% - 3 Strength and Defence. Ours: no Wiki revision or
+  // rsprox.net recording gives its lines, so it sends the ale line Asgarnian ale and Chef's delight send.
+  [Items.BANDITS_BREW, player => { boostSkill(player, Skill.THIEVING, 1, 0); boostSkill(player, Skill.ATTACK, 1, 0); for (const skill of [Skill.STRENGTH, Skill.DEFENCE]) lowerSkillByCurrent(player, skill, 3, 0.06); }, Items.BEER_GLASS,
+    reinvigoratedLines("ale")],
 ]) {
   registerDrink({ name: "House ale", chains: [[id]], emptyItemId, drink: lines ? { messages: lines } : undefined,
     requiresFoodPermission: true, effect: player => { heal(player, 1); effect(player); } });
 }
 
 // Wiki: Moonlight mead heals 4 (mature 6) with no boosts or drains. Its two lines are spam (rsprox.net
-// rec 365, rev 231); the mature mead's are not recorded, so it sends none.
+// rec 365, rev 231); the mature mead's are not recorded, so it keeps the young mead's, as the other
+// mature brews keep theirs (Ours).
+const moonlightMeadLines = () => ["You drink the foul smelling brew.", "It tastes like something just died in your mouth."];
 registerDrink({ name: "Moonlight mead", chains: [[Items.MOONLIGHT_MEAD]], emptyItemId: Items.BEER_GLASS,
-  drink: { messages: () => ["You drink the foul smelling brew.", "It tastes like something just died in your mouth."] },
-  requiresFoodPermission: true, effect: (player) => heal(player, 4) });
+  drink: { messages: moonlightMeadLines }, requiresFoodPermission: true, effect: (player) => heal(player, 4) });
 registerDrink({ name: "Moonlight mead(m)", chains: [[Items.MOONLIGHT_MEAD_M_]], emptyItemId: Items.BEER_GLASS,
-  requiresFoodPermission: true, effect: (player) => heal(player, 6) });
+  drink: { messages: moonlightMeadLines }, requiresFoodPermission: true, effect: (player) => heal(player, 6) });
 // Blood pint (Wiki): Attack and Strength +(4% + 2), Magic and Prayer -(4% + 2), no heal. rsprox.net rec
 // 3056 (rev 231) tick 948 at 99s: human_eat, sound 2401, the two spam lines, a beer glass left, Attack and
 // Strength 104, Prayer and Magic 94. The drain is of the base level: rec 1864 (rev 227) tick 3825 takes
@@ -1332,15 +1339,17 @@ registerDrink({ name: "Blood pint", chains: [[Items.BLOOD_PINT]], emptyItemId: I
     for (const skill of [Skill.MAGIC, Skill.PRAYER]) lowerSkillByMax(player, skill, 2, 0.04);
   } });
 // Wiki: Slayer's respite boosts Slayer by 2 (mature 4) and drains Attack and
-// Strength by floor(current * 0.02) + 2 (mature + 3); it heals 1 (mature 2).
+// Strength by floor(current * 0.02) + 2 (mature + 3); it heals 1 (mature 2). Ours: no Wiki page or
+// rsprox.net recording gives their lines, so both send the ale line Asgarnian ale and Chef's delight
+// send.
 registerDrink({ name: "Slayer's respite", chains: [[Items.SLAYERS_RESPITE]], emptyItemId: Items.BEER_GLASS,
-  requiresFoodPermission: true, effect: (player) => {
+  drink: { messages: reinvigoratedLines("ale") }, requiresFoodPermission: true, effect: (player) => {
     heal(player, 1);
     boostSkill(player, Skill.SLAYER, 2, 0);
     for (const skill of [Skill.ATTACK, Skill.STRENGTH]) lowerSkillByCurrent(player, skill, 2, 0.02);
   } });
 registerDrink({ name: "Slayer's respite(m)", chains: [[Items.SLAYERS_RESPITE_M_]], emptyItemId: Items.BEER_GLASS,
-  requiresFoodPermission: true, effect: (player) => {
+  drink: { messages: reinvigoratedLines("ale") }, requiresFoodPermission: true, effect: (player) => {
     heal(player, 2);
     boostSkill(player, Skill.SLAYER, 4, 0);
     for (const skill of [Skill.ATTACK, Skill.STRENGTH]) lowerSkillByCurrent(player, skill, 3, 0.02);
@@ -1364,7 +1373,7 @@ for (const [name, id, effect, lines] of [
     for (const skill of DRAIN_MELEE) lowerSkillByCurrent(player, skill, 3, 0.04);
   }, () => ["You drink the Dwarven Stout. It tastes foul.", "It tastes pretty strong too."]],
   ["Axeman's folly(m)", Items.AXEMANS_FOLLY_M_, player => { boostSkill(player, Skill.WOODCUTTING, 2, 0); for (const skill of DRAIN_ATTACK_STRENGTH) lowerSkillByCurrent(player, skill, 3, 0.02); },
-    undefined],
+    reinvigoratedLines("ale")],
   ["Chef's delight(m)", Items.CHEFS_DELIGHT_M_, player => { boostSkill(player, Skill.COOKING, 2, 0.05); for (const skill of DRAIN_ATTACK_STRENGTH) lowerSkillByCurrent(player, skill, 3, 0.05); },
     reinvigoratedLines("ale")],
   ["Mature wmb", Items.MATURE_WMB, player => { boostSkill(player, Skill.MAGIC, 3, 0.02); for (const skill of DRAIN_MELEE) lowerSkillByCurrent(player, skill, 2, 0.05); },
@@ -1372,7 +1381,7 @@ for (const [name, id, effect, lines] of [
   ["Mature cider", Items.MATURE_CIDER, player => { boostSkill(player, Skill.FARMING, 2, 0); for (const skill of DRAIN_ATTACK_STRENGTH) lowerSkillByCurrent(player, skill, 3, 0.02); },
     () => ["You drink the cider. You feel slightly reinvigorated...", "...and slightly dizzy too."]],
 ]) {
-  registerDrink({ name, chains: [[id]], emptyItemId: Items.BEER_GLASS, drink: lines ? { messages: lines } : undefined,
+  registerDrink({ name, chains: [[id]], emptyItemId: Items.BEER_GLASS, drink: { messages: lines },
     requiresFoodPermission: true, shareable: false, effect: player => { heal(player, 2); effect(player); } });
 }
 

@@ -403,7 +403,7 @@ const MATURE_BREWS = [
   ["GREENMANS_ALE_M_", ["You drink the Greenman's Ale.", "It has a strange taste."], { HERBLORE: 52, ATTACK: 93, STRENGTH: 93, DEFENCE: 93 }],
   ["DRAGON_BITTER_M_", ale("Dragon Bitter"), { STRENGTH: 102, ATTACK: 93 }],
   ["DWARVEN_STOUT_M_", ["You drink the Dwarven Stout. It tastes foul.", "It tastes pretty strong too."], { MINING: 52, SMITHING: 52, ATTACK: 93, STRENGTH: 93, DEFENCE: 93 }],
-  ["AXEMANS_FOLLY_M_", null, { WOODCUTTING: 52, ATTACK: 95, STRENGTH: 95 }],
+  ["AXEMANS_FOLLY_M_", ale("ale"), { WOODCUTTING: 52, ATTACK: 95, STRENGTH: 95 }],
   ["CHEFS_DELIGHT_M_", ale("ale"), { COOKING: 54, ATTACK: 92, STRENGTH: 92 }],
   ["MATURE_WMB", ["You drink the Wizard's Mind Bomb.", "You feel very strange."], { MAGIC: 54, ATTACK: 93, STRENGTH: 93, DEFENCE: 93 }],
   ["MATURE_CIDER", ale("cider"), { FARMING: 52, ATTACK: 95, STRENGTH: 95 }],
@@ -416,10 +416,28 @@ for (const [item, lines, expected] of MATURE_BREWS) {
     await drink(f, 3);
     assert.equal(slotId(f, 3), I.BEER_GLASS);
     assert.equal(f.p.getHitpoints(), 82);
-    if (lines) assert.deepEqual(f.spam, lines);
+    assert.deepEqual(f.spam, lines);
     assert.deepEqual(f.animations, [829]);
     const after = { ATTACK: 99, STRENGTH: 99, DEFENCE: 99, ...expected };
     for (const [name, value] of Object.entries(after)) assert.equal(level(f, name), value, name);
+  });
+}
+
+// Issue 784: these six sent Potions' "You have finished your potion.". No Wiki page or rsprox.net
+// recording gives their lines; ours: Axeman's folly, Slayer's respite and Bandit's brew send the ale
+// line Asgarnian ale and Chef's delight send and the mature moonlight mead keeps the young mead's
+// (rsprox.net rec 365), as the other mature brews keep theirs.
+const MEAD = ["You drink the foul smelling brew.", "It tastes like something just died in your mouth."];
+for (const [item, lines] of [["AXEMANS_FOLLY", ale("ale")], ["AXEMANS_FOLLY_M_", ale("ale")],
+  ["SLAYERS_RESPITE", ale("ale")], ["SLAYERS_RESPITE_M_", ale("ale")], ["MOONLIGHT_MEAD_M_", MEAD],
+  ["BANDITS_BREW", ale("ale")]]) {
+  test(`${item} sends its drink lines and no potion line, leaving a beer glass`, async t => {
+    const f = actor(t);
+    f.inv.setItem(5, new core.Item(I[item], 1));
+    await drink(f, 5);
+    assert.equal(slotId(f, 5), I.BEER_GLASS);
+    assert.deepEqual(f.spam, lines);
+    assert.deepEqual(f.game, []);
   });
 }
 

@@ -1160,9 +1160,10 @@ Animal Wrangler's Hunter and cooking ones) do not.
   experience and keep the coins as they keep bones; any other altar one prays at gives the bone's
   burying experience (Wiki); the offering repeats while the coins last, at the altars' own pace,
   stopped by a walk or click (the Wiki: until logout). The Ectofuntus and the Libation bowl take no
-  coins. What a coin shop sells comes noted (as Fire Sale; always on: ours). Not here: the casting's
-  pause during production skilling (the Wiki's), which needs a skilling state this server does not
-  keep; the Wiki's other chaos altars that take coins (Ourania, the Asgarnian and Black Knights'
+  coins. What a coin shop sells comes noted (as Fire Sale; always on: ours). The automatic casts
+  pause while the player smiths, cooks, fletches, crafts or makes potions (the Wiki's production
+  skilling; the skills and a four-tick hold after each item made are ours) and retry each tick. Not
+  here: the Wiki's other chaos altars that take coins (Ourania, the Asgarnian and Black Knights'
   temples, Underground Pass) are plain altars here.
 - **Farmer's Fortune** (Trailblazer Reloaded tier 6): a 20% chance to keep the seed or sapling
   planted (with its pot, and no Amulet of bounty charge; the message is ours), patches grown the moment they are planted and never

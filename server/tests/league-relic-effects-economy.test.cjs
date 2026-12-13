@@ -329,6 +329,35 @@ test("Golden God: High Alchemy with no runes or level, 15% more coins, a 65% cha
   }
 });
 
+test("Golden God: the automatic casts pause while the player makes things and try again on the next tick, not for gathering (Wiki)", () => {
+  const player = character("alchpause", "league", GOLDEN_GOD, 5);
+  const plate = new Item(I.RUNE_PLATEBODY, 2);
+  player.getInventory().add(plate, false);
+  Math.random = () => 0.5;
+  alch(player, I.RUNE_PLATEBODY);
+  const coins = amount(player, I.COINS);
+  const queued = () => player.getAttribute("magic:alchemy-queued");
+  const rerun = () => { cycle += 5; const cast = queued(); player.setAttribute("magic:alchemy-queued", null); listener.castAlchemy(player, HIGH, cast.slot, cast.itemId, true, cast.source, true); };
+  PluginManager.emitCustomEvent("skills:produced", { player, skill: core.Skill.MINING, itemId: I.COPPER_ORE, amount: 1, xp: 1 });
+  rerun();
+  assert.ok(amount(player, I.COINS) > coins, "gathering does not pause it");
+  const after = amount(player, I.COINS);
+  cycle += 2;
+  PluginManager.emitCustomEvent("skills:produced", { player, skill: core.Skill.SMITHING, itemId: I.BRONZE_BAR, amount: 1, xp: 1 });
+  const cast = queued();
+  assert.ok(cast, "a cast waits");
+  cycle += 3;
+  player.setAttribute("magic:alchemy-queued", null);
+  listener.castAlchemy(player, HIGH, cast.slot, cast.itemId, true, cast.source, true);
+  assert.equal(amount(player, I.COINS), after, "smithing pauses it");
+  assert.equal(queued()?.itemId, I.RUNE_PLATEBODY, "and it waits again");
+  cycle += 10;
+  const waiting = queued();
+  player.setAttribute("magic:alchemy-queued", null);
+  listener.castAlchemy(player, HIGH, waiting.slot, waiting.itemId, true, waiting.source, true);
+  assert.ok(amount(player, I.COINS) > after, "it casts once the making stops");
+});
+
 test("Golden God: an automatic recast carries on under a dialogue opened while it waited (Wiki: Golden God)", (t) => {
   const tasks = [];
   t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));

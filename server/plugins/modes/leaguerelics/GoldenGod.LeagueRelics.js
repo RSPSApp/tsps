@@ -8,20 +8,29 @@
  * - 20,000 coins are offered on an altar as one dragon bone, with the altar's own experience (any
  *   altar one prays at gives the bone's burying experience), repeating while the coins last.
  * - What the coin shops sell (Fire Sale's shops) comes noted when it can be (ours: always on).
- * Not here: the casting pauses during production skilling (the Wiki's), which needs a skilling
- * state this server does not keep.
+ * - The automatic casts pause while the player makes things (smithing, cooking, fletching, crafting,
+ *   herblore: the Wiki's "production skilling", its list is ours) and try again each tick. A production
+ *   is "going" for a few ticks after each item made ("skills:produced"): the loops keep no state.
  */
 const Common = require("./Common.LeagueRelics");
 
 let core;
 let effect;
+let producing;
 
 function active(player) {
   return Common.effectActive(player, effect);
 }
 
+const LAST_PRODUCED = "league:golden-god-produced";
+
+function produced({ player, skill }) {
+  if (player && active(player) && producing.has(skill)) player.setAttribute(LAST_PRODUCED, core.World.getProcessCycle());
+}
+
 function alchemy(policy) {
   if (!active(policy.player)) return;
+  policy.pause = core.World.getProcessCycle() - (policy.player.getAttribute(LAST_PRODUCED) ?? -Infinity) <= effect.pauseTicks;
   policy.requiredLevel = 0;
   policy.freeRunes = true;
   if (!policy.allowed || !(policy.coins > 0)) return;
@@ -45,7 +54,9 @@ function deliverNoted(request) {
 module.exports = function attach(api) {
   core = api.core;
   effect = Common.data.effects.goldenGod;
+  producing = new Set(effect.pauseSkills.map((name) => core.Skill[name]));
   api.onCustomEvent("magic:alchemy-policy", alchemy);
+  api.onCustomEvent("skills:produced", produced);
   api.onCustomEvent("bone-altars:offering", coinOffering);
   api.onCustomEvent("shop:delivery", deliverNoted);
 };

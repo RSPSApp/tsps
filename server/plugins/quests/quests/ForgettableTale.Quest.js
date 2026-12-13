@@ -371,6 +371,12 @@ module.exports = function registerForgettableTaleQuest(api) {
     return Number.isFinite(value) ? value | 0 : 0;
   }
 
+  /** A saved timestamp: whole milliseconds, which `| 0` would wrap to 32 bits. */
+  function timeAttribute(player, key) {
+    const value = Number(player.getAttribute(key));
+    return Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
+  }
+
   function seeds(player) {
     return numberAttribute(player, SEEDS_ATTRIBUTE);
   }
@@ -589,7 +595,7 @@ module.exports = function registerForgettableTaleQuest(api) {
   function settleGrowth(player) {
     const value = farming(player);
     if (value < 4 || value >= 8) return false;
-    const at = numberAttribute(player, PLANT_TIME_ATTRIBUTE);
+    const at = timeAttribute(player, PLANT_TIME_ATTRIBUTE);
     if (!at || Date.now() - at < HOP_GROWTH_MS) return false;
     setFarming(player, 8);
     refreshPatch(player);
@@ -599,7 +605,7 @@ module.exports = function registerForgettableTaleQuest(api) {
 
   function settleBrew(player) {
     if (vat(player) !== VAT_YEAST) return false;
-    const at = numberAttribute(player, BREW_TIME_ATTRIBUTE);
+    const at = timeAttribute(player, BREW_TIME_ATTRIBUTE);
     if (!at || Date.now() - at < BREW_TIME_MS) return false;
     setVat(player, VAT_BREWED);
     player.sendMessage("Perhaps I should have a look and see if my Kelda Stout has brewed...");
@@ -610,7 +616,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     const { player, ms } = event;
     if (!player || !Number.isFinite(ms) || ms <= 0) return;
     const shift = (key) => {
-      const value = numberAttribute(player, key);
+      const value = timeAttribute(player, key);
       if (value > 0) player.setAttribute(key, Math.max(1, value - ms));
     };
     shift(PLANT_TIME_ATTRIBUTE);

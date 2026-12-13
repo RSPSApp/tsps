@@ -72,10 +72,15 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
   animation 7601 and `mole_burrow_up` (1644) land with it; the meleer then holds that tile for the
   three-tick animation before stepping off, and its first attack is rise + 9 (see below).
   `mole_burrow_down` (1641) plays on the dig. Both burrow sounds are area sounds of range 10.
-- **Jal-MejRah** attacks at 4 tiles (the Wiki's "only 4 squares") and its run-energy drain is
-  prevented by Protect from Missiles, read on the bite's attack tick like the hit itself. A bite that lands drains one point off every combat stat on a
-  chance - the Wiki's "a chance to drain all combat stats by 1 on every successful hit" - and the bat
-  keeps nothing for itself. A missed bite drains no stat; run energy goes either way ("every hit").
+- **Jal-MejRah** attacks at 4 tiles (the Wiki's "only 4 squares"). Each bite drains 3 run energy (the
+  Wiki's "3 run energy per hit") on its attack's tick, not as it lands, unless Protect from Missiles
+  covers it: the drain goes by the engine's own prayer read for the bite, after that tick's clicks.
+  Live, both runs: none of the 105 bites under the prayer drained, each of the 74 drains came on its
+  attack's tick and none on its landing tick, the prayer switched on during the attack's tick stopped
+  all 18 such drains and switched off during it let all 9 through. A bite that lands drains one point
+  off every combat stat on a chance - the Wiki's "a chance to drain all combat stats by 1 on every
+  successful hit" - and the bat keeps nothing for itself. A missed bite drains no stat; run energy goes
+  either way ("every hit").
 - **Jal-Nib** nest in the 3x3 centred on (2266,5346), at most two per tile, facing south, and walk to
   a support at once. Each wave's nibblers take the standing supports in turn; with every support down
   they go for the player instead. Their attacks on a support are audible (`lavabeast_attack` 595, area,

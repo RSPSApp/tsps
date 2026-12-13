@@ -331,7 +331,7 @@ test("Golden God: High Alchemy with no runes or level, 15% more coins, a 65% cha
 
 test("Golden God: the automatic casts pause while the player makes things and try again on the next tick, not for gathering (Wiki)", () => {
   const player = character("alchpause", "league", GOLDEN_GOD, 5);
-  const plate = new Item(I.RUNE_PLATEBODY, 2);
+  const plate = new Item(I.RUNE_PLATEBODY, 4);
   player.getInventory().add(plate, false);
   Math.random = () => 0.5;
   alch(player, I.RUNE_PLATEBODY);
@@ -363,6 +363,16 @@ test("Golden God: the automatic casts pause while the player makes things and tr
   player.setAttribute("magic:alchemy-queued", null);
   listener.castAlchemy(player, HIGH, held.slot, held.itemId, true, held.source, true);
   assert.equal(amount(player, I.COINS), made, "still held 9 ticks into a 10-tick cannonball batch");
+  const castNow = () => { const next = queued(); player.setAttribute("magic:alchemy-queued", null); listener.castAlchemy(player, HIGH, next.slot, next.itemId, true, next.source, true); };
+  PluginManager.emitCustomEvent("skills:action-interval", { player, skill: core.Skill.CRAFTING, kind: "pottery", ticks: 20 });
+  PluginManager.emitCustomEvent("skills:production-ended", { player });
+  castNow();
+  const stopped = amount(player, I.COINS);
+  assert.ok(stopped > made, "the hold ends with the loop");
+  cycle += 10;
+  PluginManager.emitCustomEvent("skills:produced", { player, skill: core.Skill.COOKING, itemId: I.JUG_OF_WINE, amount: 1, xp: 1, kind: "ferment" });
+  castNow();
+  assert.ok(amount(player, I.COINS) > stopped, "a wine turning is no production");
 });
 
 test("Golden God: an automatic recast carries on under a dialogue opened while it waited (Wiki: Golden God)", (t) => {

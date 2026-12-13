@@ -104,19 +104,24 @@ function start(player, rows, amount) {
   if (!row) return;
   let remaining = amount;
   let wait = row.ticks - 1;
+  // The wait to each item, for content that asks ("skills:action-interval"); churning's own pace is fixed.
+  const announce = (ticks) => Common.api.emitCustomEvent("skills:action-interval", { player, skill: Common.core.Skill.COOKING, kind: "churn", ticks });
+  const done = () => { Common.api.emitCustomEvent("skills:production-ended", { player }); return false; };
+  announce(wait);
   playChurn(player, row);
   Common.run(player, () => {
     if (--wait > 0) return true;
     const actions = Common.actionsPerCycle(player, "make");
     for (let done = 0; done < actions && remaining > 0; done++) {
       row = nextRow(player, rows);
-      if (!row || !churnOne(player, row)) return false;
+      if (!row || !churnOne(player, row)) return done();
       remaining--;
     }
     row = nextRow(player, rows);
-    if (remaining <= 0 || !row) return false;
+    if (remaining <= 0 || !row) return done();
     playChurn(player, row);
     wait = row.ticks;
+    announce(wait);
     return true;
   });
 }

@@ -11,7 +11,8 @@
  * - The automatic casts pause while the player makes things (smithing, cooking, fletching, crafting,
  *   herblore: the Wiki's "production skilling", its list is ours) and try again each tick. A production
  *   holds to the loop's announced next item ("skills:action-interval"), a smithing session while it is
- *   open, and otherwise a few ticks after each item made ("skills:produced").
+ *   open, and otherwise a few ticks after each item made ("skills:produced"). It ends at once when the
+ *   loop stops ("skills:production-ended") or the player moves.
  */
 const Common = require("./Common.LeagueRelics");
 const Smithing = require("../../skills/smithing/Sessions.Smithing");
@@ -25,19 +26,30 @@ function active(player) {
 }
 
 const BUSY_UNTIL = "league:golden-god-busy-until";
+const BUSY_AT = "league:golden-god-busy-at";
+
+const tile = (player) => { const at = player.getLocation(); return `${at.getX()},${at.getY()},${at.getZ()}`; };
 
 function busy(player, skill, ticks) {
   if (!player || !producing.has(skill) || !active(player)) return;
   player.setAttribute(BUSY_UNTIL, Math.max(player.getAttribute(BUSY_UNTIL) ?? 0, core.World.getProcessCycle() + ticks));
+  player.setAttribute(BUSY_AT, tile(player));
 }
 
-const produced = ({ player, skill }) => busy(player, skill, effect.pauseTicks);
+// A wine turning is the ferment timer's, not something the player is doing.
+const produced = ({ player, skill, kind }) => { if (kind !== "ferment") busy(player, skill, effect.pauseTicks); };
+const ended = ({ player }) => player?.setAttribute(BUSY_UNTIL, null);
+
+function holding(player) {
+  return Smithing.typeOf(player) !== null
+    || (core.World.getProcessCycle() <= (player.getAttribute(BUSY_UNTIL) ?? -1) && player.getAttribute(BUSY_AT) === tile(player));
+}
 // One tick past the next item, so the hold reaches its "skills:produced".
 const paced = ({ player, skill, ticks }) => busy(player, skill, ticks + 1);
 
 function alchemy(policy) {
   if (!active(policy.player)) return;
-  policy.pause = Smithing.typeOf(policy.player) !== null || core.World.getProcessCycle() <= (policy.player.getAttribute(BUSY_UNTIL) ?? -1);
+  policy.pause = holding(policy.player);
   policy.requiredLevel = 0;
   policy.freeRunes = true;
   if (!policy.allowed || !(policy.coins > 0)) return;
@@ -65,6 +77,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("magic:alchemy-policy", alchemy);
   api.onCustomEvent("skills:produced", produced);
   api.onCustomEvent("skills:action-interval", paced);
+  api.onCustomEvent("skills:production-ended", ended);
   api.onCustomEvent("bone-altars:offering", coinOffering);
   api.onCustomEvent("shop:delivery", deliverNoted);
 };

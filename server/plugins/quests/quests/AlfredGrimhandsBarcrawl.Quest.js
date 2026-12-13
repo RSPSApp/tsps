@@ -373,15 +373,16 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
 
   /**
    * Wiki (the Kandarin pages of Trailblazer 2020, Reloaded, Raging Echoes and Demonic Pacts): the Rising Sun and the
-   * Rusty Anchor, in Asgarnia's Falador and Port Sarim, are "automatically completed" on the Barcrawl in a league.
+   * Rusty Anchor, in Asgarnia's Falador and Port Sarim, are "automatically completed" on the Barcrawl in a league;
+   * Demonic Pacts' Kandarin page adds the Blue Moon Inn and the Jolly Boar Inn (Varrock).
    */
-  const LEAGUE_BARS = (1 << 8) | (1 << 9);
-  const LEAGUES_WITH_BARS = [2, 4, 5, 6];
+  const ASGARNIA_BARS = (1 << 8) | (1 << 9);
+  const LEAGUE_BARS = { 2: ASGARNIA_BARS, 4: ASGARNIA_BARS, 5: ASGARNIA_BARS, 6: ASGARNIA_BARS | (1 << 0) | (1 << 6) };
 
   function leagueBars(player) {
     const query = { player, league: null };
     api.emitCustomEvent("league:profile", query);
-    return LEAGUES_WITH_BARS.includes(Number(query.league)) ? LEAGUE_BARS : 0;
+    return LEAGUE_BARS[Number(query.league)] ?? 0;
   }
 
   function barMask(player) {

@@ -144,6 +144,11 @@ test('in a league the Rising Sun and the Rusty Anchor count as visited (Wiki, Ar
   assert.deepEqual(bars.map((bar) => internals.isSigned(p, bar)), [false, false], 'Shattered Relics has no such rule');
   league = 4;
   assert.equal(internals.signedCount(p), 2, 'the other eight still need a visit');
+  const varrock = ['blue-moon', 'jolly-boar'].map((key) => internals.BARS.find((bar) => bar.key === key));
+  assert.deepEqual(varrock.map((bar) => internals.isSigned(p, bar)), [false, false], 'only Demonic Pacts adds the Varrock inns');
+  league = 6;
+  assert.deepEqual(varrock.map((bar) => internals.isSigned(p, bar)), [true, true], 'Demonic Pacts: four bars (Wiki, Demonic Pacts League/Areas/Kandarin)');
+  assert.equal(internals.signedCount(p), 4);
 });
 
 test('losing the card restarts bar progress only when the guard can hand one back', () => {

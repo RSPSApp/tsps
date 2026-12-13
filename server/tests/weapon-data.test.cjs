@@ -120,6 +120,25 @@ test("held-weapon stances are the game's own families", () => {
   assert.deepEqual(rows.filter((row) => row.standAnim === 8980).map((row) => row.name), []);
 });
 
+test("issue #795: worn Barrows weapons block as recorded, degraded or not", () => {
+  // RSProx: the sequences players played while the appearance packet showed each weapon worn.
+  const expected = [
+    [[4755, 4982, 4983, 4984, 4985, 27189], 2063, "barrow_guthan_defend"],
+    [[4726, 4910, 4911, 4912, 4913], 430, "human_spear_block"],
+    [[4718, 4886, 4887, 4888, 4889, 25516], 424, "human_unarmedblock"],
+  ];
+  for (const [ids, want, label] of expected)
+    for (const id of ids) {
+      const item = ItemDefinition.forId(id);
+      assert.equal(item.getBlockAnim(), want, `${item.getName()} (${id}): ${label}`);
+    }
+  // The degraded flails also walked like a rubber chicken and ran with an ice giant's attack.
+  for (const id of [4982, 4983, 4984, 4985]) {
+    const item = ItemDefinition.forId(id);
+    assert.deepEqual([item.standAnim, item.walkAnim, item.runAnim], [2061, 2060, 824], `${item.getName()} stance`);
+  }
+});
+
 test("attack speed is the cache's for the item, ahead of its weapon type's", () => {
   // Scythe of Vitur: 5 (cache and Wiki), not the scythe type's 4; the plain Scythe: 7.
   assert.equal(WeaponProfiles.attackSpeed(wielding(22325, WeaponInterfaces.SCYTHE), 4), 5);

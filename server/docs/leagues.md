@@ -2474,7 +2474,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
     - "Cook 5 pieces of food in a row without burning them" is `cook` reset by `cooking:burnt`.
     - "Cook 20 Karambwans in a row" is the Cooked karambwan reset by a Burnt karambwan.
     - "Successfully pickpocket a regular Citizen 10 times in a row" is the man table's picks reset by
-      Pickpocket's new `thieving:failure` { player, method, target, npcId }. That event is sent on every
+      Pickpocket's new `thieving:failure` { player, method, target, npcId, npc }. That event is sent on every
       failed pick, a Shadow Veil save too. Ours: Varlamore's Citizens share the man table, so men and
       women count too, as the generated "Pickpocket a Citizen" already does.
   - `prayer-bonus { min }`: the worn items' prayer bonus at least that, as BonusManager sums it

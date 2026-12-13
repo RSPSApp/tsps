@@ -980,6 +980,18 @@ test('all Certer brothers use cache models, distinct answers, owner/op/interface
   }
 });
 
+for (const [x, y, z, source] of [[3222, 3222, 0, 'certer'], [3732, 10281, 1, null]]) {
+  test(`Certer names its source for a league task, except underwater (Wiki: Certer kebab task) at ${x},${y},${z}`, t => {
+    const h = harness(t), p = h.player(), seen = [];
+    h.api.onCustomEvent('random-events:reward', event => seen.push(event.source));
+    const npc = h.spawn(p, 4);
+    p.location = new Location(x, y, z); npc.location = new Location(x, y, z);
+    h.random(0); h.hooks.Niles['Talk-to']({ player: p, npc });
+    h.random(0.6); certerChoice(h, p, answerLabel(p));
+    assert.deepEqual(seen, [source]);
+  });
+}
+
 test('Certer wrong answers end without a reward; expiry closes its interface', t => {
   const h = harness(t), p = h.player(), npc = h.spawn(p, 4);
   h.random(0); h.hooks.Niles['Talk-to']({ player: p, npc });

@@ -113,6 +113,8 @@ function recorded(t, quest_fight = false) {
 
 test("she casts three volleys as captured, then the teleport special with its line and its melee", (t) => {
   const fight = recorded(t);
+  fight.to(33);
+  fight.p.moveTo(fight.area.arenaTile(3295, 5914)); // step away as in the capture so +40 is ranged
   fight.to(40);
   // rsprox ticks 819-859: 8377 on +4, +11, +18; the projectiles two ticks after each cast.
   for (const cast of [4, 11, 18]) {
@@ -138,7 +140,10 @@ test("the echoes: a struck phantom vanishes with no hitsplat, then she returns t
   const phantoms = fight.area.getNpcs().filter((npc) => npc.getId() === 8918);
   assert.equal(phantoms.length, 1, "phase one: her and one phantom");
   assert.ok(fight.at(62).includes("boss:anim 8374"));
-  const tiles = [fight.area.arenaTile(3302, 5918), fight.area.arenaTile(3286, 5918)];
+  const tiles = [
+    fight.area.arenaTile(3302, 5918), fight.area.arenaTile(3286, 5918),
+    fight.area.arenaTile(3294, 5926), fight.area.arenaTile(3294, 5910),
+  ];
   assert.ok(tiles.some((tile) => fight.boss.getLocation().equals(tile)), "she is one of the captured echo tiles");
   fight.watch(phantoms[0], "phantom");
   const parts = [new core.HitDamage(15, core.HitMask.RED)];
@@ -269,3 +274,49 @@ for (const [name, quest_fight, exit] of [["the rematch", false, [3264, 6075, 2]]
     assert.deepEqual([at.getX(), at.getY(), at.getZ()], exit);
   });
 }
+
+test("blast special freezes the player for 10 ticks from the teleport until the blast lands; melee does not", (t) => {
+  const fight = recorded(t);
+  fight.to(31); // melee teleport at +30
+  assert.equal(fight.p.getTimers().has(core.TimerKey.FREEZE), false, "melee teleport does not freeze");
+  fight.to(62);
+  hitOn(fight, fight.area.getNpcs().find((npc) => npc.getId() === 8918), 5);
+  fight.to(122); // blast teleport at +122 (cast at +117)
+  assert.ok(fight.p.getTimers().has(core.TimerKey.FREEZE), "blast teleport freezes the player");
+  assert.equal(fight.p.getTimers().left(core.TimerKey.FREEZE), 10, "10-tick freeze (+5 to +15)");
+});
+
+test("returning to the centre after echoes teleports a player standing inside her 3x3 footprint out beside her", (t) => {
+  const fight = recorded(t);
+  fight.to(62);
+  fight.p.moveTo(fight.area.arenaTile(3294, 5919)); // inside 3294..3296, 5918..5920
+  hitOn(fight, fight.area.getNpcs().find((npc) => npc.getId() === 8918), 5);
+  fight.to(66);
+  assert.ok(fight.p.getLocation().equals(fight.area.arenaTile(3297, 5920)), "moved out beside her centre");
+  assert.equal(fight.boss.getInteractingMobile(), fight.p, "boss faces the player after returning to centre");
+});
+
+test("Seren and her echoes face the player throughout the fight", (t) => {
+  const fight = recorded(t);
+  fight.to(5);
+  assert.equal(fight.boss.getInteractingMobile(), fight.p, "boss faces the player");
+  fight.to(62);
+  assert.equal(fight.boss.getInteractingMobile(), fight.p, "real echo faces the player after teleporting");
+  for (const phantom of fight.area.getNpcs().filter((npc) => npc.getId() === 8918)) {
+    assert.equal(phantom.getInteractingMobile(), fight.p, "phantom echo faces the player");
+  }
+});
+
+test("Wiki: standing beside her lets her standard attack roll the 5-tick melee instead of ranged", (t) => {
+  const fight = recorded(t);
+  fight.p.moveTo(fight.area.arenaTile(3295, 5917)); // beside her centre (3294..3296, 5918..5920)
+  const orig = Math.random;
+  Math.random = () => 0;
+  try {
+    fight.to(6);
+  } finally {
+    Math.random = orig;
+  }
+  assert.ok(fight.at(4).includes("boss:anim 8379"), "melee swing on standard attack tick");
+  assert.equal(hits(fight, 5).length, 1, "first of the 5 melee hits lands the next tick");
+});

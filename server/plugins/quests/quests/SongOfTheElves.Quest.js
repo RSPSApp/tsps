@@ -529,6 +529,10 @@ module.exports = function registerSongOfTheElves(api) {
       if (mobile === state.boss && mobile.getHitpoints() <= 0) return;
       mobile.setScriptedMovement(true);
       mobile.getCombat().getLastAttack().reset();
+      if ((mobile === state.boss || state.clones.includes(mobile)) &&
+        mobile.getInteractingMobile?.() !== state.player) {
+        mobile.setMobileInteraction?.(state.player);
+      }
       if (mobile !== state.boss) return;
       const now = World.getProcessCycle();
       if (state.lastCycle === now) return;
@@ -3537,9 +3541,10 @@ module.exports = function registerSongOfTheElves(api) {
   const SEREN_MELEE_TILE = [3295, 5917];
   const SEREN_BLAST_TILE = [3295, 5915];
   const SEREN_ECHO_TILES = {
-    2: [[3302, 5918], [3286, 5918]],
-    3: [[3300, 5924], [3288, 5924], [3294, 5910]],
-    4: [[3300, 5924], [3288, 5924], [3288, 5912], [3300, 5912]],
+    // Captured: phase one splits either east/west (T881) or north/south (T700).
+    2: [[[3302, 5918], [3286, 5918]], [[3294, 5926], [3294, 5910]]],
+    3: [[[3300, 5924], [3288, 5924], [3294, 5910]]],
+    4: [[[3300, 5924], [3288, 5924], [3288, 5912], [3300, 5912]]],
   };
   const SEREN_WHIRLWIND_TILES = {
     2: [[3295, 5924], [3295, 5914]],
@@ -3588,6 +3593,12 @@ module.exports = function registerSongOfTheElves(api) {
     }
     state.volleys += 1;
     state.nextAttackAt = now + SEREN_ATTACK_TICKS;
+    // Wiki: if standing beside her, she may do her 5-tick melee attack (up to 10/hit, avoidable by stepping away).
+    if (!state.echoing && fragmentBesideBoss(state) && Math.random() < 0.5) {
+      state.boss.performAnimation(new Animation(SEREN_ANIM.melee));
+      fragmentLater(state, now + 1, () => fragmentMelee(state, now + 1, 5));
+      return;
+    }
     for (const npc of [state.boss, ...state.clones]) fragmentVolley(area, state, npc, now);
   }
 
@@ -3598,13 +3609,14 @@ module.exports = function registerSongOfTheElves(api) {
   function fragmentVolley(area, state, npc, now) {
     npc.performAnimation(new Animation(SEREN_ANIM.attack));
     fragmentLater(state, now + 2, () => {
+      if (npc !== state.boss && (npc.vanishing || !state.clones.includes(npc))) return;
       fragmentProjectile(area, npc, state.player, SEREN_PROJECTILE.rangedFirst);
       fragmentProjectile(area, npc, state.player, SEREN_PROJECTILE.rangedSecond);
+      const first = Math.floor(Math.random() * (FRAGMENT_BASIC_ATTACK_MAX + 1));
+      const second = Math.max(0, first - (Math.random() < 0.5 ? 0 : 1));
+      fragmentLater(state, now + 4, () => fragmentRangedHit(state, first));
+      fragmentLater(state, now + 6, () => fragmentRangedHit(state, second));
     });
-    const first = Math.floor(Math.random() * (FRAGMENT_BASIC_ATTACK_MAX + 1));
-    const second = Math.max(0, first - (Math.random() < 0.5 ? 0 : 1));
-    fragmentLater(state, now + 4, () => fragmentRangedHit(state, first));
-    fragmentLater(state, now + 6, () => fragmentRangedHit(state, second));
   }
 
   function fragmentRangedHit(state, damage) {
@@ -3635,6 +3647,9 @@ module.exports = function registerSongOfTheElves(api) {
     fragmentLater(state, now + 5, () => {
       player.moveTo(area.arenaTile(...(blast ? SEREN_BLAST_TILE : SEREN_MELEE_TILE)));
       player.performGraphic(new Graphic(SEREN_TELEPORT_SPOTANIM));
+      // Captured: during the blast she freezes the player from the teleport (+5) until the blast lands (+15),
+      // with no chat message (paralyze sound 154 on +6..+14, player runs on +15).
+      if (blast) api.core.CombatFactory.freezeTicks(player, 10, null, boss);
     });
     if (blast) {
       // shortcut: whirlwinds the player left standing go with the blast; no capture leaves one up that long.
@@ -3687,14 +3702,19 @@ module.exports = function registerSongOfTheElves(api) {
     fragmentSay(state, boss, line);
     boss.performAnimation(new Animation(SEREN_ANIM.despawn));
     state.echoing = true;
+    // Captured (T700): she despawns and respawns at the echo tile, breaking the player's target lock.
+    state.player.getCombat().reset();
     fragmentLater(state, now + 1, () => {
-      const tiles = SEREN_ECHO_TILES[phase.adds];
+      const layouts = SEREN_ECHO_TILES[phase.adds];
+      const tiles = layouts[Math.floor(Math.random() * layouts.length)];
       const real = Math.floor(Math.random() * tiles.length);
       boss.moveTo(area.arenaTile(...tiles[real]));
+      boss.setMobileInteraction?.(state.player);
       boss.performAnimation(new Animation(SEREN_ANIM.spawn));
       fragmentSay(state, boss, line, false);
       state.clones = spawnFragmentAdds(area, NpcIdentifiers.FRAGMENT_OF_SEREN_2, tiles.filter((_, index) => index !== real));
       for (const clone of state.clones) {
+        clone.setMobileInteraction?.(state.player);
         clone.performAnimation(new Animation(SEREN_ANIM.spawn));
         fragmentSay(state, clone, line, false);
       }
@@ -3714,7 +3734,18 @@ module.exports = function registerSongOfTheElves(api) {
       if (state.clones.length) return;
       fragmentLater(state, now + 2, () => state.boss.performAnimation(new Animation(SEREN_ANIM.despawn)));
       fragmentLater(state, now + 3, () => {
-        state.boss.moveTo(state.area.arenaTile(...SEREN_CENTRE));
+        const centre = state.area.arenaTile(...SEREN_CENTRE);
+        const at = state.player.getLocation();
+        const dx = at.getX() - centre.getX();
+        const dy = at.getY() - centre.getY();
+        if (at.getZ() === centre.getZ() && dx >= 0 && dx < 3 && dy >= 0 && dy < 3) {
+          // Captured (T1162): standing inside her 3x3 centre when she returns teleports you out beside her.
+          state.player.moveTo(state.area.arenaTile(3297, 5920));
+          state.player.performGraphic(new Graphic(SEREN_TELEPORT_SPOTANIM));
+        }
+        state.boss.moveTo(centre);
+        state.player.getCombat().reset();
+        state.boss.setMobileInteraction?.(state.player);
         state.boss.performAnimation(new Animation(SEREN_ANIM.spawn));
         state.echoing = false;
         state.nextAttackAt = now + 6;

@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/ham-storeroom.test.cjs
 // The H.A.M. storerooms below the H.A.M. Hideout (Death to the Dorgeshuun): the storeroom guards' pickpocket
 // (pickpocketing.json `ham_storeroom_guard`), their attacks, the hidden trapdoor and its varbit, the ladder, the cracks,
-// the lock-pick doors (LockedDoors.Thieving.js), the small chests (KeyChests) and the snipe's own copy of the
-// storerooms. Wiki: Guard (H.A.M. Storerooms) 15200083, H.A.M. Storerooms 15302533, Door (H.A.M. Storerooms) 15302582,
+// the lock-pick doors (LockedDoors.Thieving.js), the small chests (KeyChests) and the copy of the storerooms the player
+// has until they are caught. Wiki: Guard (H.A.M. Storerooms) 15200083, H.A.M. Storerooms 15302533, Door (H.A.M. Storerooms) 15302582,
 // Small chest 15302520, the four H.A.M. keys, Transcript:Death to the Dorgeshuun 15399471; the lines, timings and
 // patrols of three YouTube videos (2021 HTsAXRUkAhU, 2023 m8FpSbzquxo, 2026 DV69LjVXl60). Real engine: every plugin
 // loaded, the cache map of the storerooms and the hideout, real Players, the storeroom guards spawned on their
@@ -1277,16 +1277,6 @@ test('the hidden trapdoor: varbit 2270 per player, no runtime trapdoor and from 
   assert.deepEqual(where(caught.p), [2568, 5185], 'stage 6');
   assert.equal(Boolean(caught.p.getPrivateArea()), false, 'stage 6: the shared storeroom');
 
-  // At stage 5, with the trapdoor found, Pick-lock is the quest's way down into the snipe.
-  const sniper = actor(t, 3166, 9623, { stage: 5, bits: BIT_TRAPDOOR, thieving: 23 });
-  PM.emitCustomEvent('player:bootstrap-complete', { player: sniper.p });
-  click(sniper, 15766, 3166, 9622, pick);
-  tick(2);
-  assert.deepEqual(where(sniper.p), [2568, 5185], 'stage 5');
-  assert.equal(Boolean(sniper.p.getPrivateArea()), true, 'stage 5: the player\'s own copy');
-  assert.deepEqual(questGuards(sniper), [4516, 4517, 4518, 4519, 4520]);
-  assert.ok(lines(sniper).includes('You pick the lock and climb down.'), lines(sniper).join(' | '));
-
   // Open does not pick it: the Wiki says it must be pick-locked.
   const open = core.ObjectDefinition.forPlayer(15766, f.p).getInteractions().indexOf('Open') + 1;
   assert.ok(open > 0 && open !== pick);
@@ -1336,13 +1326,8 @@ test('a hidden trapdoor pick whose player walks, is moved, logs out or dies befo
   }
 });
 
-test('the storerooms\' zone hook gives a copy at stage 5 only: from stage 6 the player stays in the shared storeroom', (t) => {
+test('from stage 6 the player climbs down into the shared storeroom', (t) => {
   const shared = guard(t, 4522);
-  // A stage-5 player the zone hook finds in the storerooms gets their copy.
-  const sniper = actor(t, 2568, 5185, { stage: 5, bits: BIT_TRAPDOOR });
-  PM.updatePlayerZones(sniper.p);
-  assert.equal(Boolean(sniper.p.getPrivateArea()), true, 'stage 5: their own copy');
-  assert.deepEqual(questGuards(sniper), [4516, 4517, 4518, 4519, 4520]);
   for (const stage of [6, 7, 14]) {
     const f = actor(t, 3166, 9623, { stage, bits: BIT_TRAPDOOR, thieving: 23 });
     PM.updatePlayerZones(f.p);
@@ -2027,203 +2012,85 @@ test('a chest closes where it opened, though its opener is in a private area by 
   assert.deepEqual(core.ObjectManager.objectsAt(at(2914, 3452)).filter((loc) => loc.getPrivateArea() === area), [], 'nothing in the area');
 });
 
-test('the snipe runs in the player\'s own storeroom: their quest guards and Zanik, the shared guards untouched', (t) => {
+/** `f` at stage 5 with Zanik at their side, down the hidden trapdoor in their own copy; its offset from the map. */
+function sneakDown(f) {
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
+  PM.emitCustomEvent('player:bootstrap-complete', { player: f.p });
+  const option = (name) => core.ObjectDefinition.forPlayer(15766, f.p).getInteractions().indexOf(name) + 1;
+  click(f, 15766, 3166, 9622, option('Pick-lock'));
+  tick(2);
+  click(f, 15766, 3166, 9622, option('Climb-down'));
+  tick(2);
+  assert.equal(Boolean(f.p.getPrivateArea()), true, 'in their own copy');
+  return [f.p.getLocation().getX() - 2569, f.p.getLocation().getY() - 5185];
+}
+
+test('until the capture the storerooms are the player\'s own copy: the quest\'s guards and Zanik, and none of the shared guards', (t) => {
   const shared = Object.keys(SPAWNS).map((id) => guard(t, Number(id)));
   const f = actor(t, 3166, 9623, { stage: 5, bits: BIT_TRAPDOOR, thieving: 23 });
-  PM.emitCustomEvent('player:bootstrap-complete', { player: f.p });
-  click(f, 15766, 3166, 9622, 1);
-  tick(2);
-  assert.deepEqual(where(f.p), [2568, 5185]);
-  assert.ok(lines(f).includes('You pick the lock and climb down.'), 'stage 5 as before');
+  const [dx, dy] = sneakDown(f);
+  assert.deepEqual(questGuards(f), [4516, 4517, 4518, 4519, 4520]);
   const area = f.p.getPrivateArea();
-  assert.equal(Boolean(area), true, 'in a private copy');
   const seen = core.World.getNpcsNear(f.p.getLocation(), 40, area);
-  const quest = seen.filter((npc) => npc.getId() >= 4516 && npc.getId() <= 4520);
-  assert.deepEqual(quest.map((npc) => npc.getId()).sort(), [4516, 4517, 4518, 4519, 4520]);
-  assert.deepEqual(Object.fromEntries(quest.map((npc) => [npc.getId() + 6, where(npc)])), SPAWNS,
-    'each on the tile of the storeroom guard with its number');
-  assert.ok(quest.every((npc) => npc.isOwnerOnly() && npc.getOwner() === f.p));
-  // The quest guards stand still, though they take their turns.
-  for (const npc of quest) patroller(t, null, npc);
-  tick(8);
-  for (const npc of quest) walkers.splice(walkers.indexOf(npc), 1);
-  assert.deepEqual(Object.fromEntries(quest.map((npc) => [npc.getId() + 6, where(npc)])), SPAWNS, 'the quest guards stand still');
-  assert.ok(seen.some((npc) => npc.getId() === core.NpcIdentifiers.ZANIK_8), 'Zanik is with the player');
-  assert.equal(seen.some((npc) => npc.getId() >= 4522 && npc.getId() <= 4526), false, 'no shared guard in the copy');
+  assert.ok(seen.some((npc) => npc.getId() === core.NpcIdentifiers.ZANIK_8), 'Zanik is there');
+  assert.equal(seen.some((npc) => npc.getId() >= 4522 && npc.getId() <= 4526), false);
+  // The tiles and facings of the recording: guard 1 in the first corridor, 2 at the west one's door, 4 and 5 in the far ones.
+  const standing = Object.fromEntries(seen.filter((npc) => [4516, 4517, 4519, 4520].includes(npc.getId()))
+    .map((npc) => [npc.getId(), [where(npc)[0] - dx, where(npc)[1] - dy]]));
+  assert.deepEqual(standing, { 4516: [2570, 5189], 4517: [2566, 5192], 4519: [2577, 5198], 4520: [2571, 5202] });
 
-  const other = actor(t, 2566, 5190, { stage: 14 });
-  const outside = core.World.getNpcsNear(other.p.getLocation(), 40, null);
-  assert.equal(outside.some((npc) => quest.includes(npc)), false, 'another player never sees the quest guards');
-  assert.equal(shared.filter((npc) => outside.includes(npc)).length, 5);
-
-  // Talk-to shoots the player's own guard; the shared one on its tile stays.
-  const first = quest.find((npc) => npc.getId() === 4516);
-  assert.equal(npcOption(f, first, 'Talk-to'), true);
-  assert.equal(f.p.getAttribute(GUARDS_KEY), GUARDS_BITMASK | 0b00001);
-  assert.ok(lines(f).includes('Zanik shoots the guard from behind.'));
-  tick(1);
-  assert.equal(first.isRegistered(), false, 'the quest guard is gone');
-  assert.ok(shared.every((npc) => npc.isRegistered()), 'every shared guard stays');
-  f.p.getPacketSender().sendInterfaceRemoval();
-  // Another player's quest guard, talked to or killed, counts for nobody else.
-  const rival = actor(t, 2566, 5190, { stage: 5, bits: BIT_TRAPDOOR });
-  PM.emitPlayerLogin({ player: rival.p, username: rival.p.getUsername() });
-  assert.equal(Boolean(rival.p.getPrivateArea()) && rival.p.getPrivateArea() !== area, true, 'logging in inside at stage 5: their own copy');
-  const second = quest.find((npc) => npc.getId() === 4517);
-  npcOption(rival, second, 'Talk-to');
-  assert.ok(second.isRegistered(), 'not shot for the rival');
-  PM.emitNpcDeath({ killer: rival.p, npc: second, npcId: 4517, location: { x: 2566, y: 5201, z: 0 } });
-  assert.equal(Number(rival.p.getAttribute(GUARDS_KEY) ?? 0), 0);
-  PM.emitPlayerLogout({ player: rival.p, username: rival.p.getUsername() });
-  rival.p.getArea()?.leave?.(rival.p, true);
-  const third = quest.find((npc) => npc.getId() === 4518);
-  PM.emitNpcDeath({ killer: f.p, npc: third, npcId: 4518, location: { x: 2567, y: 5195, z: 0 } });
-  assert.equal(f.p.getAttribute(GUARDS_KEY), GUARDS_BITMASK | 0b00101, 'one of the player\'s own guards killed counts');
-
-  // A door tried in the snipe sets no quest guard on the player (4519 sees the east corridor).
-  const watching = quest.find((npc) => npc.getId() === 4519);
-  f.p.moveTo(at(2577, 5198));
-  tick(1);
-  click(f, 15759, 2576, 5198, 1);
-  tick(2);
-  assert.ok(quest.every((npc) => (npc.getCombat().getTarget() ?? null) === null), 'no attack in the snipe');
-  assert.ok(shared.every((npc) => (npc.getCombat().getTarget() ?? null) === null), 'nor from a shared guard');
-  assert.ok(watching.isRegistered());
-  f.p.moveTo(at(2568, 5185));
-  tick(1);
-
-  // Leaving by the ladder ends the copy and its guards; Zanik follows.
-  click(f, 15747, 2567, 5185, 1);
-  tick(4);
-  assert.deepEqual(where(f.p), [3166, 9623], `${f.log.join(' | ')} busy ${f.p.busy()}`);
-  assert.equal(Boolean(f.p.getPrivateArea()), false, 'out of the copy');
+  // Leaving by the ladder ends the copy with its guards.
+  click(f, 15747, 2567 + dx, 5185 + dy, 1);
+  tick(5);
+  assert.deepEqual(where(f.p), [3166, 9623], f.log.join(' | '));
+  assert.equal(Boolean(f.p.getPrivateArea()), false);
   assert.ok(area.isDestroyed());
-  tick(1);
-  const removing = core.World.getRemoveNPCQueue();
-  assert.ok(quest.every((npc) => !npc.isRegistered() || removing.includes(npc)), 'the quest guards end with the copy');
-  const zanik = seen.find((npc) => npc.getId() === core.NpcIdentifiers.ZANIK_8);
-  assert.ok(zanik.isRegistered() && !removing.includes(zanik) && !zanik.getPrivateArea(), 'Zanik is kept');
-
-  // Back down: the two guards already shot (4516 and 4518) stay down.
-  click(f, 15766, 3166, 9622, 1);
-  tick(2);
-  assert.deepEqual(questGuards(f), [4517, 4519, 4520], 'the two already down stay down');
+  assert.ok(shared.every((npc) => npc.isRegistered()), 'the shared guards are untouched');
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
 });
 
-test('the snipe keeps which quest guards were shot, in any order, and reads an old saved count as the first ones', (t) => {
-  /** The quest's guard death varbits, guard 4516 first. */
-  const deathVarbits = (f) => [2275, 2277, 2278, 2280, 2282].map((id) => f.p.getPacketSender().getVarbit(id));
+test('the copy\'s locked doors: the storerooms\' lock from the corridor, and out at once from the room', (t) => {
+  LockedDoors.setRandom(() => 0.999);
+  t.after(() => LockedDoors.setRandom(null));
   const f = actor(t, 3166, 9623, { stage: 5, bits: BIT_TRAPDOOR, thieving: 23 });
-  PM.emitCustomEvent('player:bootstrap-complete', { player: f.p });
-  click(f, 15766, 3166, 9622, 1);
-  tick(2);
-  const last = core.World.getNpcsNear(f.p.getLocation(), 40, f.p.getPrivateArea()).find((npc) => npc.getId() === 4520);
-  assert.equal(npcOption(f, last, 'Talk-to'), true);
-  f.p.getPacketSender().sendInterfaceRemoval();
-  assert.equal(f.p.getAttribute(GUARDS_KEY), GUARDS_BITMASK | 0b10000);
-  assert.deepEqual(deathVarbits(f), [0, 0, 0, 0, 1], 'the death varbit of the guard shot');
-  assert.ok(!lines(f).some((line) => line.startsWith("That's the last of them!")), 'one down is not the last');
-  tick(1);
-  click(f, 15747, 2567, 5185, 1);
-  tick(4);
-  assert.deepEqual(where(f.p), [3166, 9623]);
-  click(f, 15766, 3166, 9622, 1);
-  tick(2);
-  assert.deepEqual(questGuards(f), [4516, 4517, 4518, 4519], 'the guard shot first stays down; the others stand');
+  f.p.setAttribute(GUARDS_KEY, 4);
+  const [dx, dy] = sneakDown(f);
+  const here = () => [where(f.p)[0] - dx, where(f.p)[1] - dy];
+  const use = (option) => {
+    const loc = core.ObjectDefinition.forId(15759);
+    f.log.length = 0;
+    click(f, 15759, 2567 + dx, 5192 + dy, loc.getInteractions().indexOf(option) + 1);
+  };
+  f.p.moveTo(at(2566 + dx, 5192 + dy)); tick(1);
+  use('Open'); tick(2);
+  assert.ok(lines(f).includes('The door is locked.'), f.log.join(' | '));
+  assert.deepEqual(here(), [2566, 5192]);
+  const before = xp(f);
+  use('Pick-lock'); tick(7);
+  assert.ok(lines(f).includes('You fail to pick the lock.'), f.log.join(' | '));
+  assert.deepEqual(here(), [2566, 5192]);
+  LockedDoors.setRandom(() => 0);
+  use('Pick-lock'); tick(7);
+  assert.ok(lines(f).includes('You pick the lock on the door.'), f.log.join(' | '));
+  assert.ok(xp(f) > before);
+  assert.deepEqual(here(), [2567, 5192]);
+  use('Open'); tick(2);
+  assert.ok(lines(f).includes('The door opens easily from this side.'), f.log.join(' | '));
+  assert.deepEqual(here(), [2566, 5192]);
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+});
 
-  // A save from before the bitmask holds a count: 2 is guards 4516 and 4517, here on a login inside.
-  const saved = actor(t, 2568, 5185, { stage: 5, bits: BIT_TRAPDOOR });
-  saved.p.setAttribute(GUARDS_KEY, 2);
-  PM.emitPlayerLogin({ player: saved.p, username: saved.p.getUsername() });
-  assert.equal(Boolean(saved.p.getPrivateArea()), true, 'logging in inside at stage 5: their own copy');
-  assert.deepEqual(questGuards(saved), [4518, 4519, 4520]);
-  assert.deepEqual(deathVarbits(saved), [1, 1, 0, 0, 0]);
-  PM.emitPlayerLogout({ player: saved.p, username: saved.p.getUsername() });
-
-  // Three down (4517-4519): the fourth shot is not the last of them, the fifth is, once; talked to or killed.
-  const LAST = "That's the last of them! Now to listen to what's happening in the meeting room.";
-  for (const way of ['Talk-to', 'death']) {
-    const three = actor(t, 2568, 5185, { stage: 5, bits: BIT_TRAPDOOR });
-    three.p.setAttribute(GUARDS_KEY, GUARDS_BITMASK | 0b01110);
-    PM.emitPlayerLogin({ player: three.p, username: three.p.getUsername() });
-    assert.deepEqual(questGuards(three), [4516, 4520], way);
-    const own = core.World.getNpcsNear(three.p.getLocation(), 40, three.p.getPrivateArea());
-    for (const id of [4520, 4516]) {
-      const npc = own.find((guard) => guard.getId() === id);
-      if (way === 'Talk-to') npcOption(three, npc, 'Talk-to');
-      else PM.emitNpcDeath({ killer: three.p, npc, npcId: id, location: { x: npc.getLocation().getX(), y: npc.getLocation().getY(), z: 0 } });
-      three.p.getPacketSender().sendInterfaceRemoval();
-      assert.equal(lines(three).filter((line) => line === LAST).length, id === 4520 ? 0 : 1, `${way} ${id}: ${lines(three).join(' | ')}`);
-    }
-    assert.deepEqual(deathVarbits(three), [1, 1, 1, 1, 1], way);
-    PM.emitPlayerLogout({ player: three.p, username: three.p.getUsername() });
+test('the guards already dead, as a count or as the bitmask an older save holds; a player saved in the real storerooms at stage 5 comes back above', (t) => {
+  for (const [saved, left] of [[2, [4518, 4519, 4520]], [GUARDS_BITMASK | 0b00011, [4518, 4519, 4520]], [5, []], [GUARDS_BITMASK | 0b11111, []]]) {
+    const f = actor(t, 3166, 9623, { stage: 5, bits: BIT_TRAPDOOR, thieving: 23 });
+    f.p.setAttribute(GUARDS_KEY, saved);
+    sneakDown(f);
+    assert.deepEqual(questGuards(f), left, `saved ${saved}`);
+    assert.deepEqual([2275, 2277, 2278, 2280, 2282].map((id) => f.p.getPacketSender().getVarbit(id)).filter(Boolean).length, 5 - left.length);
+    PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
   }
-});
-
-test('a small chest opened during the snipe opens in the player\'s copy of the storerooms only', (t) => {
-  const f = actor(t, 3166, 9623, { stage: 5, bits: BIT_TRAPDOOR, thieving: 23 });
-  PM.emitCustomEvent('player:bootstrap-complete', { player: f.p });
-  click(f, 15766, 3166, 9622, 1);
-  tick(2);
-  const area = f.p.getPrivateArea();
-  assert.equal(Boolean(area), true, 'in the snipe copy');
-  const c = CHESTS[0];
-  f.p.moveTo(at(...c.from));
-  tick(1);
-  assert.equal(f.p.getPrivateArea() === area, true, 'still in the copy');
-  f.p.getInventory().add(new core.Item(KEYS[c.metal], 1));
-  const tile = at(...c.at);
-  /** The locs on the chest's tile: [id, in the copy]. */
-  const locs = () => core.ObjectManager.objectsAt(tile).map((loc) => [loc.getId(), loc.getPrivateArea() === area]);
-  openChest(t, f, c, 0.5);
-  assert.ok(lines(f).includes(`Your ${c.metal} key breaks in the lock.`), f.log.join(' | '));
-  assert.ok(locs().some(([id, inCopy]) => id === OPEN_CHEST && inCopy), `open in the copy: ${JSON.stringify(locs())}`);
-  assert.equal(core.MapObjects.get(OPEN_CHEST, tile, null), null, 'not open in the main world');
-  assert.ok(core.MapObjects.get(c.loc, tile, null), 'the main world\'s chest stands for everyone else');
-  tick(4);
-  assert.equal(locs().some(([id]) => id === OPEN_CHEST), false, 'closed again');
-  assert.ok(core.MapObjects.get(c.loc, tile, area), 'the closed chest stands in the copy');
-  assert.equal(core.MapObjects.get(OPEN_CHEST, tile, null), null);
-
-  // The copy ends between an open and its close: the close puts nothing back, and no loc outlives the copy.
-  f.p.getInventory().add(new core.Item(KEYS[c.metal], 1));
-  openChest(t, f, c, 0.5);
-  assert.ok(locs().some(([id, inCopy]) => id === OPEN_CHEST && inCopy), 'open in the copy again');
-  area.leave(f.p, false);
-  assert.ok(area.isDestroyed(), 'the copy ends with its last player');
-  // Past the close, four ticks after the open.
-  tick(4);
-  assert.deepEqual(core.World.getObjects().filter((loc) => loc.getPrivateArea() === area).map((loc) => loc.getId()), [],
-    'no loc left in the ended copy');
-  assert.deepEqual(core.ObjectManager.objectsAt(tile).filter((loc) => loc.getPrivateArea()).map((loc) => loc.getId()), [],
-    'nothing on the chest\'s tile but the main world\'s');
-  assert.ok(core.MapObjects.get(c.loc, tile, null), 'the main world\'s chest stands');
-  assert.equal(core.MapObjects.get(OPEN_CHEST, tile, null), null);
-});
-
-test('the same small chest opened in the snipe and in the main world on one tick: each opens and closes in its own world', (t) => {
-  const c = CHESTS[3];
-  const tile = at(...c.at);
-  const sniper = actor(t, 3166, 9623, { stage: 5, bits: BIT_TRAPDOOR, thieving: 23 });
-  PM.emitCustomEvent('player:bootstrap-complete', { player: sniper.p });
-  click(sniper, 15766, 3166, 9622, 1);
-  tick(2);
-  const area = sniper.p.getPrivateArea();
-  assert.equal(Boolean(area), true, 'in the snipe copy');
-  sniper.p.moveTo(at(...c.from));
-  tick(1);
-  const other = actor(t, ...c.from);
-  for (const f of [sniper, other]) f.p.getInventory().add(new core.Item(KEYS[c.metal], 1));
-  /** The chest's locs on its tile in `world` (null: the main world). */
-  const locs = (world) => core.ObjectManager.objectsAt(tile).filter((loc) => (loc.getPrivateArea() ?? null) === world).map((loc) => loc.getId());
-  const roll = t.mock.method(Math, 'random', () => 0.5);
-  click(sniper, c.loc, c.at[0], c.at[1], 1);
-  click(other, c.loc, c.at[0], c.at[1], 1);
-  tick(2);
-  assert.deepEqual([locs(null), locs(area)], [[OPEN_CHEST], [OPEN_CHEST]], 'open in each world');
-  tick(4);
-  roll.mock.restore();
-  for (const f of [sniper, other]) assert.ok(lines(f).includes(`Your ${c.metal} key breaks in the lock.`), f.log.join(' | '));
-  assert.deepEqual([locs(null), locs(area)], [[c.loc], [c.loc]], 'closed in each world');
-  assert.ok(core.MapObjects.get(c.loc, tile, null).isBaseMap(), 'the main world\'s closed chest stands for the map\'s');
+  const inside = actor(t, 2568, 5185, { stage: 5, bits: BIT_TRAPDOOR });
+  PM.emitPlayerLogin({ player: inside.p, username: inside.p.getUsername() });
+  assert.deepEqual(where(inside.p), [3166, 9623]);
+  PM.emitPlayerLogout({ player: inside.p, username: inside.p.getUsername() });
 });

@@ -131,12 +131,36 @@ test('Prayer at 0 switches every prayer off with the live message on the next ti
   assert.deepEqual(f.sounds.map(args => args.slice(0,3)), [[2672,0,0]], 'raw3167 tick136: one depletion synth, no per-prayer off whooshes');
 });
 
-test('Prayer drained to 0 by something else shuts the prayers off on the next tick too', (t) => {
-  const f = fixture(t, { points: 10 });
-  activate(f.player, 'THICK_SKIN');
+// Recordings 101515 t1194-1196, 101708 t3484-3486 and t6938-6940.
+test('Prayer taken to 0 by something else shuts the prayers off the tick after the counter next fills', (t) => {
+  for (const [counter, ticks] of [[0, 6], [24, 4], [48, 2]]) {
+    const f = fixture(t, { points: 10 });
+    activate(f.player, 'PROTECT_FROM_MELEE'); // 12 a tick against 60
+    f.player.setPrayerPointDrain(counter);
+    f.player.getSkillManager().setCurrentLevel(Skill.PRAYER, 0, false);
+    tick(f.player, ticks - 1);
+    assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MELEE), true, `counter ${counter}`);
+    assert.deepEqual(f.messages, []);
+    tick(f.player, 1);
+    assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MELEE), false, `counter ${counter}`);
+    assert.deepEqual(f.messages, [RUN_OUT]);
+    assert.equal(f.points(), 0);
+  }
+});
+
+test('Prayer restored before the shutdown keeps the prayers on', (t) => {
+  const f = fixture(t, { points: 1 });
+  activate(f.player, 'PROTECT_FROM_MELEE');
+  tick(f.player, 5);
+  assert.equal(f.points(), 0);
+  f.player.getSkillManager().setCurrentLevel(Skill.PRAYER, 10, false);
+  tick(f.player, 4);
+  // A later drain to 0 starts from the counter, not from the shutdown that was avoided.
   f.player.getSkillManager().setCurrentLevel(Skill.PRAYER, 0, false);
   tick(f.player, 1);
-  assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.THICK_SKIN), false);
+  assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MELEE), true);
+  assert.deepEqual(f.messages, []);
+  tick(f.player, 1);
   assert.deepEqual(f.messages, [RUN_OUT]);
 });
 

@@ -25,16 +25,24 @@ once per tick while a prayer is on. Tests: `server/tests/prayer-drain.test.cjs`.
   fast (Thick Skin took a point every 12 seconds), Chivalry almost twice as fast, and Rapid
   Restore, Rapid Heal, Protect Item, Preserve, Smite, Piety, Rigour and Augury slightly off.
 - A prayer switched on is not charged on its own tick (1-tick flicking stays free).
-- When Prayer is 0 at the start of the next drain tick, every prayer is switched off and the
-  player gets "You have run out of prayer points, you can recharge at an altar." Whatever
-  took the points to 0 (drain, Smite) leads to the same shutdown. The old text was "You have run out
+- When the drain counter fills and no points are left, every prayer is switched off on the next
+  tick and the player gets "You have run out of prayer points, you can recharge at an altar." When
+  the drain took the last point, that is the tick after Prayer shows 0. When something else took the
+  points to 0 (Redemption, Smite, a monster's drain), the prayers stay on until the counter next
+  fills. The old text was "You have run out
   of Prayer points!", sent on the same tick, with an extra copy of the switch-off sound on
   top of the per-prayer ones; the recordings have only the per-prayer sounds.
 
 - Redemption (`CombatFactory.handleRedemption`) takes Prayer to 0 and switches only itself off with the
-  heal, without a message or switch-off sound. Other prayers stay on until the next tick, when they go
-  off with the run-out line and synth 2672 (recordings 101111 t1937-1938, 101613 t3278-3280). With only
-  Redemption on there is no run-out line (101492 t232, 101591 t13027).
+  heal, without a message or switch-off sound. Other prayers go off with the run-out line and synth
+  2672 by the rule above, 1 to 6 ticks after the heal in 47 recorded heals. With only Redemption on
+  there is no run-out line (101492 t232, 101591 t13027).
+- How the rule was read: the counter isn't sent, so it was rebuilt from each recording's active prayers
+  (varp 83) and the ticks on which points went, over every prayer bonus and starting count that fits.
+  The 31 Redemption heals that could be rebuilt all fit "the tick after the counter fills, the heal's
+  own tick included", and 17 fit nothing else (100952 t4521-4526, 101114 t1326-1328, 101111
+  t1937-1938). So do the 4 other drains to 0 that could be rebuilt (101515 t1194-1196, 101708
+  t3484-3486 and t6938-6940, 3275 t30791-30796); none of those is known to be Smite.
 
 ## Resetting the counter
 

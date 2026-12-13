@@ -1926,12 +1926,10 @@ export class CombatFactory {
         Sounds.sendSound(player, Sound.PRAYER_REDEMPTION_HEAL);
         skills.setCurrentLevels(Skill.PRAYER, 0);
         skills.setCurrentLevels(Skill.HITPOINTS, hitpoints + Math.floor(skills.getMaxLevel(Skill.PRAYER) / 4));
-        // Live (101111 t1937-1938, 101613 t3278-3280): only Redemption goes off with the heal, without
-        // a message or switch-off sound. The other prayers go off a tick later through processDrain's
-        // run-out. Hits land before this tick's drain, so that drain is skipped, as after an activation.
+        // Live: only Redemption goes off with the heal, without a message or switch-off sound. The
+        // other prayers stay on until processDrain's counter next fills (docs/prayer-drain.md).
         PrayerHandler.deactivatePrayer(player, PrayerHandler.REDEMPTION, false);
         PrayerHandler.deactivatePrayer(player, PrayerHandler.VINDICATION, false);
-        player.markPrayerActivatedThisTick();
     }
 
     /** Smite drains a quarter of the damage dealt from the target's Prayer, rounded down (Wiki: Smite). */

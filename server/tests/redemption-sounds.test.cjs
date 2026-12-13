@@ -88,22 +88,29 @@ test("the heal plays 2681 once, with the graphic and the heal, on the hit that t
   assert.equal(w.count(HEAL), 1, "the prayer is off now: no second heal sound");
 });
 
-// Recordings 101111 t1937-1938 and 101613 t3278-3280.
-test("only Redemption goes off with the heal; the others run out on the next tick", (t) => {
-  const w = praying(t, { hp: 12, prayer: 40 });
-  for (const prayer of [PrayerHandler.REDEMPTION, PrayerHandler.PIETY, PrayerHandler.PROTECT_ITEM]) w.p.getPrayerActive()[prayer] = true;
-  PrayerHandler.startDrain(w.p);
-  w.hit(5);
-  PrayerHandler.processDrain(w.p); // the same tick's drain, which runs after the hits
-  assert.deepEqual(w.ids(), [HEAL]);
-  assert.deepEqual(w.messages, []);
-  const on = () => w.p.getPrayerActive().flatMap((active, id) => active ? [id] : []);
-  assert.deepEqual(on(), [PrayerHandler.PROTECT_ITEM, PrayerHandler.PIETY].sort((a, b) => a - b));
-
-  PrayerHandler.processDrain(w.p);
-  assert.deepEqual(w.ids(), [HEAL, DEPLETED]);
-  assert.deepEqual(w.messages, ["You have run out of prayer points, you can recharge at an altar."]);
-  assert.deepEqual(on(), []);
+// Recordings 100952 t4521-4526 (the counter had just taken a point), 101114 t1326-1328 and
+// 101111 t1937-1938 (a point was due): the gap is what is left of the counter, plus a tick.
+test("only Redemption goes off with the heal; the others run out the tick after the counter next fills", (t) => {
+  // Piety and Protect Item add 26 a tick against 60; the heal's own tick counts.
+  for (const [counter, gap] of [[0, 3], [10, 2], [40, 1]]) {
+    const w = praying(t, { hp: 12, prayer: 40 });
+    for (const prayer of [PrayerHandler.REDEMPTION, PrayerHandler.PIETY, PrayerHandler.PROTECT_ITEM]) w.p.getPrayerActive()[prayer] = true;
+    const on = () => w.p.getPrayerActive().flatMap((active, id) => active ? [id] : []);
+    PrayerHandler.startDrain(w.p);
+    w.p.setPrayerPointDrain(counter);
+    w.hit(5);
+    // The heal's own tick, whose drain runs after the hits, and every tick before the run-out.
+    for (let tick = 0; tick < gap; tick++) {
+      PrayerHandler.processDrain(w.p);
+      assert.deepEqual(w.ids(), [HEAL], `counter ${counter}, tick ${tick}`);
+      assert.deepEqual(w.messages, []);
+      assert.deepEqual(on(), [PrayerHandler.PROTECT_ITEM, PrayerHandler.PIETY].sort((a, b) => a - b));
+    }
+    PrayerHandler.processDrain(w.p);
+    assert.deepEqual(w.ids(), [HEAL, DEPLETED], `counter ${counter}`);
+    assert.deepEqual(w.messages, ["You have run out of prayer points, you can recharge at an altar."]);
+    assert.deepEqual(on(), []);
+  }
 });
 
 // Recordings 101492 t232 and 101591 t13027.

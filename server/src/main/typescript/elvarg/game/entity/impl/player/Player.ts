@@ -221,6 +221,8 @@ export class Player extends Mobile {
      * PrayerHandler.processDrain each tick.
      */
     private prayerActivatedThisTick = false;
+    /** The drain counter filled with no Prayer points left: the prayers go off on the next tick. */
+    private prayerRunOut = false;
     private spellbook: MagicSpellbook = MagicSpellbook.NORMAL;
 
     // Skilling
@@ -1589,6 +1591,17 @@ export class Player extends Mobile {
         const activated = this.prayerActivatedThisTick;
         this.prayerActivatedThisTick = false;
         return activated;
+    }
+
+    public markPrayerRunOut(): void {
+        this.prayerRunOut = true;
+    }
+
+    /** Reads and clears the flag in one step, as consumePrayerActivatedThisTick. */
+    public consumePrayerRunOut(): boolean {
+        const runOut = this.prayerRunOut;
+        this.prayerRunOut = false;
+        return runOut;
     }
 
     public getLastItemPickup(): TickStopwatch {

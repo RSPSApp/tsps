@@ -50,7 +50,6 @@ function buildPlayer({ hp = 99, maxHp = 99, prayer = 99, ring = -1, prayers = []
         setAttribute: (key, value) => attributes.set(key, value),
         sendMessage: (message) => messages.push(message),
         performGraphic: () => {},
-        markPrayerActivatedThisTick: () => {},
         getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => received.push(...hits) }) }),
         prayer: () => current.get(Skill.PRAYER),
         ring: () => ringItem.getId(),

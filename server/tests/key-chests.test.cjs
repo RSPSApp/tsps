@@ -30,7 +30,7 @@ KeyChests.register({
     for (const handler of handlers.get(name) ?? []) handler(payload);
   },
   onObjectInteraction: (name, options) => objects.set(name, { ...objects.get(name), ...options }),
-  onItemOnObject: (item, object) => itemOnObject.push([item, object]),
+  onItemOnObject: (item, object, fn) => itemOnObject.push([item, object, fn]),
   onItemOnItem: (a, b, fn) => itemOnItem.push([a, b, fn]),
   onCustomEvent() {},
 });
@@ -43,7 +43,7 @@ const randoms = (...values) => () => (values.length ? values.shift() : 0.5);
 test("every chest, key and loot item is in the cache, and each main table fits its roll", () => {
   for (const entry of Data.get().chests) {
     assert.ok(entry.locId != null, entry.name);
-    assert.equal(CacheDefinitions.getObject(entry.locId).name, entry.name === "Crystal chest" ? "Closed chest" : entry.name);
+    assert.equal(CacheDefinitions.getObject(entry.locId).name, ["Crystal chest", "Sinister chest"].includes(entry.name) ? "Closed chest" : entry.name);
     const total = entry.loot.main.reduce((sum, row) => sum + row.weight, 0);
     if (entry.loot.outOf != null) assert.ok(total <= entry.loot.outOf, `${entry.name}: ${total} > ${entry.loot.outOf}`);
     for (const name of ["Unlock", "Open"]) {
@@ -87,7 +87,7 @@ test("the H.A.M. small chests: each its own key (Wiki: Small chest), one open lo
   }
   for (const entry of Data.get().chests.filter((entry) => !entry.key.startsWith("ham"))) {
     assert.equal(entry.findLines, undefined, entry.key);
-    assert.equal(entry.openTicks, entry.key === "moon" ? 2 : undefined, entry.key);
+    assert.equal(entry.openTicks, { moon: 2, sinister: 9 }[entry.key], entry.key);
   }
 });
 
@@ -535,7 +535,39 @@ test("a chest's loot passes through \"drops:rolled\" with the chest's name, and 
   assert.ok(obtained.includes(obj("uncut_onyx")), "the collection log gets the item given");
 });
 
-// Last in the file: it loads every plugin into the real engine, over the stand-in registration above.
+test("the sinister chest: the gas and its poison, then the key goes and the Wiki's nine noted herbs come; open again 10 ticks on", (t) => {
+  const sinister = chest("sinister");
+  assert.deepEqual([sinister.locId, sinister.openLocId, sinister.keyId], [377, 378, 993]);
+  assert.ok(itemOnObject.some(([item, object]) => item === "Sinister key" && object === "Closed chest"));
+  ticks(5); // the chests earlier tests left to close
+  const poisoned = [];
+  t.mock.method(core.CombatFactory, "poisonEntity", (_player, severity) => poisoned.push(severity));
+  const player = createLockerPlayer({ key: 0 });
+  player.inventory.set(sinister.keyId, 2);
+  const registered = [];
+  Chests.openChest(sinister, player, lockerObject());
+  ticks(1, registered);
+  assert.deepEqual(player.messages, ["spam: You unlock the chest with your key.", "A foul gas seeps from the chest.", "You find a lot of herbs in the chest."]);
+  assert.deepEqual(poisoned, [30], "severity 30: the first hit is 6");
+  assert.equal(player.inventory.get(sinister.keyId), 1, "one key goes");
+  const note = (name) => core.ItemDefinition.forId(obj(name)).getNoteId();
+  const herbs = [["unidentified_ranarr", 3], ["unidentified_harralander", 2], ["unidentified_irit", 1], ["unidentified_avantoe", 1], ["unidentified_kwuarm", 1], ["unidentified_torstol", 1]];
+  assert.deepEqual(player.added, herbs.map(([name, amount]) => [note(name), amount]));
+  ticks(8, registered);
+  Chests.openChest(sinister, player, lockerObject());
+  assert.equal(player.animations.length, 1, "not again at tick 9");
+  ticks(1, registered);
+  assert.deepEqual(registered, [378, 377]);
+  Chests.openChest(sinister, player, lockerObject());
+  assert.equal(player.animations.length, 2, "again at tick 10");
+  ticks(10);
+
+  const keyless = createLockerPlayer({ key: 0 });
+  Chests.openChest(sinister, keyless, lockerObject());
+  assert.deepEqual([keyless.messages, keyless.sounds, keyless.animations], [["This chest is securely locked shut."], [2402], []]);
+});
+
+// Last in the file: these run on the real engine with every plugin loaded, over the stand-in registration above.
 test("the Elven chest on the real engine, walked up to (rsprox 1149, revision 237): step S, face S+1, open S+2 with the unlock line as spam, a tick later the lines and the open varbit, closed the tick after", (t) => {
   const path = require("node:path");
   const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -624,4 +656,61 @@ test("the Elven chest on the real engine, walked up to (rsprox 1149, revision 23
   new ObjectActionPacketListener().executeAction(keyless.p, 37342, 3273, 6082, 1);
   tick(keyless, 3);
   assert.ok(at(keyless, 1).includes("This chest is securely locked shut.") && at(keyless, 1).includes("sound 2402"), keyless.log.join(" | "));
+});
+
+test("the sinister chest on the real engine: Open gives the herbs and poison, Shut leaves it to close itself, and the key used on it opens it", (t) => {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+  core.RegionManager.loadMapFiles(2561, 9507);
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(3950);
+  p.setUsername("sinisterchest");
+  p.setRegistered(true);
+  p.setAttribute("bot-skip-persistence", true);
+  const spot = new core.Location(2561, 9507, 0);
+  const closed = core.MapObjects.get(377, spot, null);
+  assert.ok(closed, "the map's chest is at 2561,9507");
+  p.needsPlacement = false;
+  for (let slot = 0; slot < 28; slot++) p.getInventory().setItem(slot, new core.Item(-1, 0));
+  p.getInventory().add(new core.Item(993, 1));
+  p.getInventory().add(new core.Item(993, 1));
+  t.after(() => {
+    core.World.unregisterPlayerPosition(p);
+    p.setRegistered(false);
+    core.TaskManager.cancelTasks(p.getIndex());
+    core.TaskManager.cancelTasks(p);
+  });
+  const run = (n) => {
+    for (let i = 0; i < n; i++) {
+      core.World.processCycle++;
+      core.TaskManager.process();
+      p.setNeedsPlacement(false);
+      p.getMovementQueue().process();
+      core.TaskManager.processWalkTo(p.getIndex());
+    }
+  };
+  p.setLocation(new core.Location(2562, 9507, 0)); // in front of it
+  const click = (id, option) => new ObjectActionPacketListener().executeAction(p, id, spot.getX(), spot.getY(), option);
+  const stands = (id) => core.MapObjects.get(id, spot, null) != null;
+  const torstol = core.ItemDefinition.forId(obj("unidentified_torstol")).getNoteId();
+
+  click(377, 1);
+  run(3);
+  assert.equal(p.getInventory().getAmount(torstol), 1, "Open gives the herbs");
+  assert.equal(p.getInventory().getAmount(993), 1, "and takes one key");
+  assert.equal(p.getPoisonDamage(), 30, "and poisons from 6 damage");
+  assert.ok(stands(378) && !stands(377), "it shows open");
+  click(378, 3);
+  run(3);
+  assert.ok(stands(378) && !stands(375), "Shut leaves it open");
+  run(8);
+  assert.ok(stands(377) && !stands(378) && !stands(375), "it closes as itself");
+
+  const used = { player: p, itemId: 993, objectId: 377, object: core.MapObjects.get(377, spot, null), definition: core.ObjectDefinition.forId(377) };
+  assert.notEqual(itemOnObject.find(([item, object]) => item === "Sinister key" && object === "Closed chest")[2](used), false);
+  run(12);
+  assert.equal(p.getInventory().getAmount(torstol), 2, "the key used on it opens it too");
+  assert.equal(p.getInventory().getAmount(993), 0);
 });

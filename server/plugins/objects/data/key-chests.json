@@ -1,5 +1,5 @@
 {
-  "_description": "Chests opened with a key (docs/key-chests.md). Loot from the OSRS Wiki's pages for each chest; item names are cache obj gamevals. An item is [obj, amount] or [obj, [min, max]], with \"noted\" when the Wiki gives the amount as noted. A hit pre-roll is the whole reward; otherwise the always items and one main roll out of outOf (the rest of outOf is nothing). A main entry gives its items, one of its oneOf, or a fish (fish: the quantity scale, see fishTable). A loot that names another chest is that chest's (the H.A.M. small chests share one table). An amount of 0 gives nothing (the small chests' coins, 0-99). 'unlockLine' goes with the opening animation and 'lootLine' with the loot, unless the chest shows an item box; 'findLines' adds a line for each item after the loot ('You find 54 coins!', 'You find a ruby!'). 'openTicks' is how long the chest shows open (1 when absent).",
+  "_description": "Chests opened with a key (docs/key-chests.md). Loot from the OSRS Wiki's pages for each chest; item names are cache obj gamevals. An item is [obj, amount] or [obj, [min, max]], with \"noted\" when the Wiki gives the amount as noted. A hit pre-roll is the whole reward; otherwise the always items and one main roll out of outOf (the rest of outOf is nothing). A main entry gives its items, one of its oneOf, or a fish (fish: the quantity scale, see fishTable). A loot that names another chest is that chest's (the H.A.M. small chests share one table). An amount of 0 gives nothing (the small chests' coins, 0-99). 'unlockLine' goes with the opening animation and 'lootLine' with the loot, unless the chest shows an item box; 'findLines' adds a line for each item after the loot ('You find 54 coins!', 'You find a ruby!'). 'openTicks' is how long the chest shows open (1 when absent). 'gasLine' and 'poison' (its first hit) come before the 'lootLine'.",
   "chests": {
     "crystal": {
       "name": "Crystal chest",
@@ -26,6 +26,29 @@
           { "weight": 8, "items": [["raw_swordfish", 5], ["coins", 1000]] },
           { "weight": 2, "items": [["adamant_sq_shield", 1]] },
           { "weight": 1, "oneOf": [["rune_platelegs", 1], ["rune_plateskirt", 1]] }
+        ]
+      }
+    },
+    "sinister": {
+      "name": "Sinister chest",
+      "loc": "shuttwistedchest",
+      "openLoc": "chestopen",
+      "key": "sinister_key",
+      "locked": "This chest is securely locked shut.",
+      "unlockLine": "You unlock the chest with your key.",
+      "gasLine": "A foul gas seeps from the chest.",
+      "poison": 6,
+      "lootLine": "You find a lot of herbs in the chest.",
+      "lockedSound": true,
+      "openTicks": 9,
+      "loot": {
+        "always": [
+          ["unidentified_ranarr", 3, "noted"],
+          ["unidentified_harralander", 2, "noted"],
+          ["unidentified_irit", 1, "noted"],
+          ["unidentified_avantoe", 1, "noted"],
+          ["unidentified_kwuarm", 1, "noted"],
+          ["unidentified_torstol", 1, "noted"]
         ]
       }
     },

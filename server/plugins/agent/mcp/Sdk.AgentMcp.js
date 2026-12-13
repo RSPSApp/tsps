@@ -103,9 +103,9 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_bots",
-    "Every BotScripts bot in the world: its script and parameters, what is running on it (a takeover by execute_code/run_plan). filter matches any text in a row.",
+    "Every BotScripts bot in the world: its script and parameters, what is running on it (a takeover by execute_code/run_plan). filter matches any text in a row. A bot still logging in shows state \"logging in\".",
     { filter: z.string().optional() },
-    async ({ filter }) => control("list", { filter }),
+    async ({ filter }) => control("list", { filter, pending: true }),
   );
 
   const ACCOUNT_SETUP = `Account setup: {"location":[3222,3218,0], "skills":{"woodcutting":30,"attack":{"xp":1000000}}, "boosts":{"strength":118}, "inventory":["Bronze axe",["Logs",5],{"item":995,"amount":1000,"slot":27},{"item":"Lobster","amount":50,"noted":true}], "equipment":["Rune scimitar"], "bank":[["Coins",100000]], "quests":{"Cook's Assistant":"complete","Dragon Slayer I":3,"all":"complete"}, "spellbook":"ancient", "hitpoints":50, "prayer":43, "runEnergy":100, "specialEnergy":100, "running":true, "autoRetaliate":false, "skull":"white", "heal":true, "cure":true, "poison":6, "venom":false, "disease":false, "poisonImmunity":360, "godmode":{"health":true,"prayer":true,"run":true,"runes":true,"special":true,"noclip":false,"invisible":false}, "varps":{"281":1000}, "varbits":{"soul_wars_finished_tutorial":1}, "attributes":{"warriors-guild:basement-unlocked":true}, "replace":["inventory","equipment","bank"] or "all"}. Items by name or id; quests complete, started, reset or a stage; varps/varbits by id or cache name; skull white, red or false; heal restores every level, energy and cures; cure ends poison, venom, disease, freeze and stun; poison/disease take a first hit or false, venom true or false, poisonImmunity seconds; godmode turns the session testing modes (infinite hitpoints, prayer, run, runes, special attack; noclip; invisible) on or off until logout; attributes are plugin state (null clears); replace empties a section first (default adds). Checked whole: an invalid setup changes nothing. The format's reference is the comment atop plugins/accounts/setup/Setup.AccountSetup.js; applying it calls the shared account actions (Actions.AccountSetup.js), as ::commands and sdk.server.setup do.`;

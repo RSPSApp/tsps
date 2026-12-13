@@ -19,6 +19,14 @@
         "x": 3164,
         "y": 3416,
         "z": 0
+      },
+      "setup": {
+        "skills": {
+          "woodcutting": 30
+        },
+        "inventory": [
+          "Iron axe"
+        ]
       }
     }
   ]

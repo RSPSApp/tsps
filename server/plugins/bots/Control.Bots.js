@@ -74,17 +74,18 @@ function describe(entry) {
     status: bot.getAttribute?.(STATUS_ATTRIBUTE) ?? null,
     run: runStatus(bot.getUsername()),
     takeover: entry.held ? { by: entry.held.execution?.origin ?? entry.held.execution?.kind ?? "hold", then: entry.held.then } : null,
-    state: entry.held ? "taken over" : "running its script",
+    state: !bot.isRegistered?.() ? "logging in" : entry.held ? "taken over" : "running its script",
     playing: entry.playing ? { script: entry.playing.script, label: entry.playing.label, since: entry.playing.since } : null,
     deployedVia: entry.source,
     lastError: entry.lastError ?? null,
   };
 }
 
-function list({ filter } = {}) {
+/** Every bot; those still logging in only with `pending` (their state says so), as the agent MCP's list_bots asks. */
+function list({ filter, pending = false } = {}) {
   const text = String(filter ?? "").toLowerCase();
   return Host.entryList()
-    .filter((entry) => entry.player.isRegistered?.())
+    .filter((entry) => pending || entry.player.isRegistered?.())
     .map(describe)
     .filter((bot) => !text || JSON.stringify(bot).toLowerCase().includes(text))
     .sort((a, b) => a.username.localeCompare(b.username));

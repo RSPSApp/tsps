@@ -20,8 +20,8 @@
  * published on the wiki, so the numbering follows the Quick guide's order.
  *
  * Side progress lives in persisted attributes: the tour stops and other flags
- * in "quest.death_to_the_dorgeshuun.bits", the store-room guard count in
- * "quest.death_to_the_dorgeshuun.guards" (0-5).
+ * in "quest.death_to_the_dorgeshuun.bits", the store-room guards shot in
+ * "quest.death_to_the_dorgeshuun.guards" (bit i for guard 4516 + i).
  *
  * Source: OSRS Wiki "Death to the Dorgeshuun", its Quick guide and Transcript
  * page, plus the cache (object/NPC transforms, varbits, placements) for ids.
@@ -41,13 +41,17 @@
  *    and Kazgar.
  *  - The twenty tears are collected in the Tears of Guthix cave (the minigame's
  *    quest mode: no time limit, nothing drunk, the weekly visit untouched).
- *  - The water mill tunnel, both quest trapdoors and the working drilling
+ *  - The water mill tunnel, the mill trapdoor and the working drilling
  *    machine are runtime objects registered by this plugin, because the cache
  *    maps place only the broken machine. Smashing deregisters the working model
  *    and reveals the static broken one.
  *  - The store-room guard sequence is one talk-to snipe per guard instead of
- *    the full patrol/line-of-sight puzzle; the agility crack and lock doors keep
- *    their 23 Agility / Thieving checks.
+ *    the full patrol/line-of-sight puzzle, in the player's own copy of the
+ *    store room (../deathtothedorgeshuun/Storeroom.DeathToTheDorgeshuun.js).
+ *    The agility cracks keep their 23 Agility check; the lock-pick doors are
+ *    skills/thieving/LockedDoors.Thieving.js's. The shared storeroom guards
+ *    patrol the corridors (the storeroom unit); the quest guards of the snipe
+ *    stand still.
  *  - No Sigmund prayer switching; the cellar Sigmund is the level-50 cache NPC
  *    (991) and dies to ordinary combat. He and his guards attack once he has
  *    confronted the player.
@@ -60,7 +64,11 @@
  */
 module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   const {
+    Animation,
+    CacheDefinitions,
+    ChatType,
     CountdownTask,
+    DialogueChainBuilder,
     Equipment,
     GameObject,
     ItemIdentifiers,
@@ -69,6 +77,7 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     ObjectIdentifiers,
     ObjectManager,
     Skill,
+    StatementDialogue,
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
@@ -180,12 +189,13 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     NpcIdentifiers.H_A_M_GUARD_2, // 2537
     NpcIdentifiers.H_A_M_GUARD_3, // 2538
   ]);
+  /** The snipe's quest guards (dttd_ham_guard_1..5), each player's own. */
   const STORE_GUARD_IDS = new Set([
-    NpcIdentifiers.GUARD_71, // 4522
-    NpcIdentifiers.GUARD_72, // 4523
-    NpcIdentifiers.GUARD_73, // 4524
-    NpcIdentifiers.GUARD_74, // 4525
-    NpcIdentifiers.GUARD_75, // 4526
+    NpcIdentifiers.GUARD_65, // 4516
+    NpcIdentifiers.GUARD_66, // 4517
+    NpcIdentifiers.GUARD_67, // 4518
+    NpcIdentifiers.GUARD_68, // 4519
+    NpcIdentifiers.GUARD_69, // 4520
   ]);
   const SIGMUND_HIDEOUT_IDS = new Set([
     NpcIdentifiers.SIGMUND_13, // 5322
@@ -247,6 +257,14 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   // stage and the "stand next to the rubble" step are on the same tile.
   const RUBBLE_ZONE = { minX: 3162, maxX: 3170, minY: 9618, maxY: 9626 };
   const STORE_ZONE = { minX: 2555, maxX: 2595, minY: 5175, maxY: 5230 };
+  /** dttd_player_through_crack: the cache's squeeze through the store room's cracks. */
+  const CRACK_SEQ = "dttd_player_through_crack";
+  /** human_openchest: the hidden trapdoor's pick (Bandit-HaxUnit's local rsprox recording 1000109, revision 225). */
+  const OPEN_CHEST_SEQ = "human_openchest";
+  /** The hidden trapdoor's lock sound on Open and on a pick (the same recording). */
+  const PICK_LOCK_SOUND = 2402;
+  /** human_reachforladder (828): the hideout ladder's captured climb (rsprox 1723). */
+  const REACH_LADDER_SEQ = "human_reachforladder";
   const MILL_ZONE = { minX: 3195, maxX: 3255, minY: 3260, maxY: 3315 };
   const CELLAR_ZONE = { minX: 3202, maxX: 3230, minY: 9610, maxY: 9630 };
   /** The water mill cellar where Sigmund and his guards fight. */
@@ -262,7 +280,15 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   /** The goblins east of Lumbridge: the tour stop is walking near them, not a Talk-to (Wiki Quick guide). */
   const GOBLIN_TOUR_ZONE = { minX: 3236, maxX: 3264, minY: 3228, maxY: 3262 };
 
-  const HIDDEN_TRAPDOOR_TILE = { x: 3166, y: 9622 };
+  /**
+   * dttd_ham_trapdoor_state: multiloc 15766 at 3166,9622 shows rubble at 0, the Hidden trapdoor (15755) at 1 and the
+   * open Trapdoor (15756, Climb-down) at 2.
+   */
+  const VARBIT_HAM_TRAPDOOR = 2270;
+  const HAM_TRAPDOOR_FOUND = 1;
+  const HAM_TRAPDOOR_OPEN = 2;
+  /** The store room's ladder (dttd_ladder_up_out_of_ham_storerooms): to the open tile north of the trapdoor. */
+  const STORE_ROOM_EXIT_TILE = { x: 3166, y: 9623 };
   // The store room's Climb-up ladder (loc 15747) is at 2567,5185 in a one-tile
   // corridor; land on the open tile east of it. 2566,5186 is solid rock.
   const STORE_ROOM_TILE = { x: 2568, y: 5185 };
@@ -277,10 +303,18 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   const EMPTY_CRATE_TILES = new Set(["3227,3279", "3228,3279", "3229,3279"]);
 
   let quest;
+  const storeroom = require("../deathtothedorgeshuun/Storeroom.DeathToTheDorgeshuun")(api, {
+    zone: STORE_ZONE,
+    snipeDone: (player) => quest.getStage(player) >= STAGE_CAUGHT,
+    guardsShot: (player) => guardsShot(player),
+    wearingRobes: (player) => wearingHam(player),
+  });
   let machineObject = null;
   let worldObjectsReady = false;
   let corpseSpawned = false;
   const zanikByPlayer = new Map();
+  /** Players who picked the hidden trapdoor open and have not climbed down: it shows open for them alone. */
+  const trapdoorOpen = new WeakSet();
   const cellarNpcsByPlayer = new Map();
 
   function bits(player) {
@@ -296,13 +330,30 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     syncAuxiliaryState(player);
   }
 
-  function guardsKilled(player) {
-    return Number(player.getAttribute(GUARDS_ATTRIBUTE)) || 0;
+  /** Marks the guards attribute as a bitmask of the guards shot (bit i: quest guard 4516 + i). */
+  const GUARDS_BITMASK = 1 << 5;
+
+  /** The quest guards shot, bit i for guard 4516 + i. */
+  function guardsShot(player) {
+    const value = Number(player.getAttribute(GUARDS_ATTRIBUTE)) || 0;
+    if (value & GUARDS_BITMASK) return value & (GUARDS_BITMASK - 1);
+    // A save from before the bitmask holds a count: its first n guards (all five from 5 on) count as shot. A count
+    // with the marker bit (32 or more) reads as a mask.
+    return (1 << Math.max(0, Math.min(value, STORE_GUARD_IDS.size))) - 1;
   }
 
-  function setGuardsKilled(player, value) {
-    player.setAttribute(GUARDS_ATTRIBUTE, value | 0);
+  function guardsKilled(player) {
+    let count = 0;
+    for (let shot = guardsShot(player); shot; shot &= shot - 1) count++;
+    return count;
+  }
+
+  /** Records quest guard `npcId` shot and returns how many are down. */
+  function markGuardShot(player, npcId) {
+    const shot = guardsShot(player) | (1 << [...STORE_GUARD_IDS].indexOf(npcId));
+    player.setAttribute(GUARDS_ATTRIBUTE, GUARDS_BITMASK | shot);
     syncAuxiliaryState(player);
+    return guardsKilled(player);
   }
 
   const AUXILIARY_TOUR_BITS = [
@@ -316,13 +367,17 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     const sender = player.getPacketSender();
     for (const [id, bit] of AUXILIARY_TOUR_BITS) sender.sendVarbit(id, hasBit(player, bit) ? 1 : 0);
     for (let i = 0; i < GUARD_DEATH_VARBITS.length; i++) {
-      sender.sendVarbit(GUARD_DEATH_VARBITS[i], guardsKilled(player) > i ? 1 : 0);
+      sender.sendVarbit(GUARD_DEATH_VARBITS[i], (guardsShot(player) >> i) & 1);
     }
     const stage = quest.getStage(player);
     sender.sendVarbit(VARBIT_ZANIK_CORPSE, stage >= STAGE_JAILED && stage < STAGE_REVIVED
       && !hasBit(player, BIT_BODY_TAKEN) ? 1 : 0);
     const dead = Number(player.getAttribute(MILL_GUARDS_ATTRIBUTE)) || 0;
     sender.sendVarbit(VARBIT_MILL_GUARDS_DEAD, (dead & 1) + ((dead >> 1) & 1) + ((dead >> 2) & 1));
+    // Captured at 1 for every completed player; 2 (open) only for a player who picked it and has not climbed down.
+    // Ours: a login shows it shut, since nothing records an open trapdoor across one.
+    const found = hasBit(player, BIT_TRAPDOOR) || stage >= STAGE_CAUGHT ? HAM_TRAPDOOR_FOUND : 0;
+    sender.sendVarbit(VARBIT_HAM_TRAPDOOR, trapdoorOpen.has(player) ? HAM_TRAPDOOR_OPEN : found);
   }
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
@@ -519,6 +574,7 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
         npc.moveTo(new Location(at.getX() + 1, at.getY(), at.getZ()));
       }
     }
+    storeroom.adopt(player, npc);
     npc.setNpcTransformationId(id);
     const wasFollowing = npc.getFollowing() === player;
     npc.setFollowing(player);
@@ -630,7 +686,6 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   function ensureWorldObjects() {
     if (worldObjectsReady) return;
     worldObjectsReady = true;
-    registerObject(ObjectIdentifiers.HIDDEN_TRAPDOOR, HIDDEN_TRAPDOOR_TILE);
     registerObject(ObjectIdentifiers.TRAPDOOR_65, MILL_TRAPDOOR_TILE);
     registerObject(ObjectIdentifiers.TUNNEL_17, { x: 3217, y: 9706 });
     machineObject = new GameObject(
@@ -906,7 +961,9 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
 
   function talkStoreGuard(event) {
     const { player, npcId, npc } = event;
+    if (storeroom.talkGuard(event)) return true;
     if (!STORE_GUARD_IDS.has(npcId) || quest.getStage(player) !== STAGE_TRAPDOOR) return false;
+    if (!storeroom.isSnipeGuard(player, npc)) return false;
     placeZanik(player);
     const killed = guardsKilled(player);
     playVariant(
@@ -915,9 +972,9 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
       GUARD_SNIPE_VARIANTS[Math.min(killed, GUARD_SNIPE_VARIANTS.length - 1)]
     );
     if (npc) api.removeNpc(npc);
-    setGuardsKilled(player, killed + 1);
+    const down = markGuardShot(player, npcId);
     player.sendMessage("Zanik shoots the guard from behind.");
-    if (killed + 1 >= 5) {
+    if (down >= 5) {
       player.sendMessage("That's the last of them! Now to listen to what's happening in the meeting room.");
     }
     return true;
@@ -1145,8 +1202,17 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   // Objects, doors and ground
   // ==========================================================================
 
-  function useHiddenTrapdoor(player) {
-    if (quest.getStage(player) !== STAGE_TRAPDOOR || !hasBit(player, BIT_TRAPDOOR)) {
+  function useHiddenTrapdoor(player, option) {
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_CAUGHT && option === "pick-lock") return pickStoreRoomTrapdoor(player);
+    // The Wiki says it must be pick-locked. Open sends one game message of two lines and sound 2402 on the tick after
+    // the player arrives (Bandit-HaxUnit's local rsprox recording 1000109, revision 225, tick 76).
+    if (stage >= STAGE_CAUGHT && option === "open") {
+      player.sendMessage("You try to open the trap door.<br>This trapdoor seems totally locked.");
+      player.getPacketSender().sendSound(PICK_LOCK_SOUND, 1, 0);
+      return;
+    }
+    if (stage !== STAGE_TRAPDOOR || !hasBit(player, BIT_TRAPDOOR)) {
       player.sendMessage("Nothing interesting happens.");
       return;
     }
@@ -1155,8 +1221,66 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
       return;
     }
     player.moveTo(new Location(STORE_ROOM_TILE.x, STORE_ROOM_TILE.y, 0));
+    storeroom.enterSnipe(player);
     placeZanik(player);
     player.sendMessage("You pick the lock and climb down.");
+  }
+
+  /**
+   * After the snipe: the transcript's box below 23 Thieving (Zanik is not there to add her lines); at 23 the pick opens
+   * the trapdoor for this player, with "You pick the lock on the trapdoor." alone and a crouch, and a separate
+   * Climb-down takes them down (YouTube, 2023, 1:20-1:23: https://www.youtube.com/watch?v=m8FpSbzquxo). Bandit-HaxUnit's
+   * local rsprox recording 1000109 (revision 225, ticks 81-82) times it: human_openchest and the face on the click,
+   * then a tick later the line as a game message, sound 2402 and varbit 2270 at 2, with no XP. Ours: the sure pick, as
+   * the one recorded pick succeeds and no source gives this trapdoor's chance.
+   */
+  function pickStoreRoomTrapdoor(player) {
+    if (player.getSkillManager().getCurrentLevel(Skill.THIEVING) < 23) {
+      statement(player, "You need a thieving level of 23 in order to pick the lock of that trapdoor.");
+      return;
+    }
+    player.performAnimation(new Animation(CacheDefinitions.getSeqId(OPEN_CHEST_SEQ)));
+    // Keyed to the player, so their next click drops it; a step, a logout or a death drops it too.
+    const origin = player.getLocation().clone();
+    TaskManager.submit(new CountdownTask(player.getIndex(), 1, () => {
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || !player.getLocation().equals(origin)) return;
+      player.sendMessage("You pick the lock on the trapdoor.");
+      player.getPacketSender().sendSound(PICK_LOCK_SOUND, 1, 0);
+      trapdoorOpen.add(player);
+      player.getPacketSender().sendVarbit(VARBIT_HAM_TRAPDOOR, HAM_TRAPDOOR_OPEN);
+    }));
+  }
+
+  /** Climb-down on the trapdoor this player opened: down beside the ladder, and the trapdoor shut again for them. */
+  function climbDownTrapdoor(player) {
+    if (!trapdoorOpen.delete(player)) return void player.sendMessage("Nothing interesting happens.");
+    player.moveTo(new Location(STORE_ROOM_TILE.x, STORE_ROOM_TILE.y, 0));
+    player.getPacketSender().sendVarbit(VARBIT_HAM_TRAPDOOR, HAM_TRAPDOOR_FOUND);
+  }
+
+  /** A message box with one line, as the transcript's {{tbox}} lines. */
+  function statement(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  }
+
+  /**
+   * The store room's ladder: up beside the hidden trapdoor. Ours: the line and animation are the hideout ladder's
+   * captured climb (rsprox 1723), the nearest recorded one, which sends the line as spam and animates on the tick it
+   * moves the player.
+   */
+  function climbStoreRoomLadder(request) {
+    if (request.objectId !== ObjectIdentifiers.LADDER_186) return;
+    request.handled = true;
+    const { player } = request;
+    api.emitCustomEvent("ladders:climbUp", {
+      player,
+      destination: new Location(STORE_ROOM_EXIT_TILE.x, STORE_ROOM_EXIT_TILE.y, 0),
+      animate: false,
+      onArrival: () => {
+        player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You climb up the ladder.");
+        player.performAnimation(new Animation(CacheDefinitions.getSeqId(REACH_LADDER_SEQ)));
+      },
+    });
   }
 
   function useMillTrapdoor(player) {
@@ -1276,13 +1400,12 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   }
 
   /**
-   * The store room's cracks (15731) and lock-pick doors (15759) are wall locs: each sits on one
-   * edge of its own tile (rotation 0 west, 1 north, 2 east, 3 south), so its two sides are that
-   * tile and the neighbour across the edge. Cache placements, revision 241.
+   * The store room's cracks (15731) are wall locs: each sits on one edge of its own tile (rotation
+   * 0 west, 1 north, 2 east, 3 south), so its two sides are that tile and the neighbour across the
+   * edge. Cache placements, revision 241. The lock-pick doors are LockedDoors.Thieving.js's.
    */
   const STORE_WALL_PASSAGES = new Map([
     ["15731:2569,5190", 3], ["15731:2569,5194", 1],
-    ["15759:2567,5192", 0], ["15759:2567,5198", 0], ["15759:2576,5192", 2], ["15759:2576,5198", 2],
   ]);
   const EDGE_STEP = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 
@@ -1300,37 +1423,23 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     return new Location(target.x, target.y, here.getZ());
   }
 
+  /**
+   * "You squeeze through." on the click, and a tick later across the crack with the cache's dttd_player_through_crack
+   * (YouTube, 2023, 2:46: https://www.youtube.com/watch?v=m8FpSbzquxo). Ours: no XP, as no source gives any; a player
+   * who has left the tile or the storeroom copy by then stays where they are, since nothing records a squeeze cut
+   * short.
+   */
   function stepThrough(player, objectId, location) {
     const destination = acrossWall(player, objectId, location);
-    if (destination) player.moveTo(destination);
-  }
-
-  /** "Pick-lock" (23 Thieving) crosses the store-room door; "Open" finds it locked. */
-  function storeRoomDoor(event) {
-    const { player } = event;
-    const location = eventTile(event);
-    if (!location || !acrossWall(player, ObjectIdentifiers.DOOR_362, location)) return false;
-    event.handled = true;
-    const option = String(event.option ?? "").toLowerCase();
-    if (option !== "pick-lock" && event.clickType !== 4) {
-      player.sendMessage("The door is locked.");
-      return true;
-    }
-    if (player.getSkillManager().getCurrentLevel(Skill.THIEVING) < 23) {
-      player.sendMessage("You need a thieving level of 23 to pick the lock of that door.");
-      return true;
-    }
-    stepThrough(player, ObjectIdentifiers.DOOR_362, location);
-    return true;
-  }
-
-  /** Doors.plugin's Open on a store-room door: it stays locked (Pick-lock is the way through). */
-  function lockedStoreRoomDoor(event) {
-    if (!event || event.handled || event.objectId !== ObjectIdentifiers.DOOR_362) return;
-    const location = eventTile(event);
-    if (!location || !acrossWall(event.player, ObjectIdentifiers.DOOR_362, location)) return;
-    event.handled = true;
-    event.player.sendMessage("The door is locked.");
+    if (!destination) return;
+    player.sendMessage("You squeeze through.");
+    const from = player.getLocation().clone();
+    const area = player.getPrivateArea();
+    TaskManager.submit(new CountdownTask({}, 1, () => {
+      if (!player.isRegistered() || !player.getLocation().equals(from) || player.getPrivateArea() !== area) return;
+      player.moveTo(destination);
+      player.performAnimation(new Animation(CacheDefinitions.getSeqId(CRACK_SEQ)));
+    }));
   }
 
   function eventTile(event) {
@@ -1339,12 +1448,19 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     return { x: at.getX?.() ?? at.x, y: at.getY?.() ?? at.y };
   }
 
+  /** The snipe's cracks, and from stage 6 the store room's (Wiki: H.A.M. Storerooms, the south-west room). */
   function squeezeCrack(event) {
     const { player } = event;
     const location = eventTile(event);
-    if (quest.getStage(player) !== STAGE_TRAPDOOR || !location) return;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_TRAPDOOR || !location) return;
     if (player.getSkillManager().getCurrentLevel(Skill.AGILITY) < 23) {
-      playVariant(player, NpcIdentifiers.ZANIK, "ham-seek-trying-to-squeeze-through-a-crack-without-23-agility");
+      // Zanik is only there in the snipe; afterwards the transcript's box alone.
+      if (stage === STAGE_TRAPDOOR) {
+        playVariant(player, NpcIdentifiers.ZANIK, "ham-seek-trying-to-squeeze-through-a-crack-without-23-agility");
+      } else {
+        statement(player, "You need an agility level of 23 to squeeze through that crack.");
+      }
       return;
     }
     stepThrough(player, ObjectIdentifiers.CRACK_8, location);
@@ -1363,7 +1479,12 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     }
     if (objectId === ObjectIdentifiers.HIDDEN_TRAPDOOR) {
       event.handled = true;
-      useHiddenTrapdoor(event.player);
+      useHiddenTrapdoor(event.player, event.option);
+      return;
+    }
+    if (objectId === ObjectIdentifiers.TRAPDOOR_66) {
+      event.handled = true;
+      climbDownTrapdoor(event.player);
       return;
     }
     if (objectId === ObjectIdentifiers.TRAPDOOR_65) {
@@ -1391,13 +1512,9 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
       return;
     }
     if (objectId === ObjectIdentifiers.CRACK_8) {
-      if (quest.getStage(event.player) !== STAGE_TRAPDOOR) return;
+      if (quest.getStage(event.player) < STAGE_TRAPDOOR) return;
       event.handled = true;
       squeezeCrack(event);
-      return;
-    }
-    if (objectId === ObjectIdentifiers.DOOR_362) {
-      storeRoomDoor(event);
     }
   }
 
@@ -1426,11 +1543,16 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     playVariant(player, NpcIdentifiers.ZANIK, "ham-seek-listening-at-the-door");
     playAfterChat(player, () => {
       if (quest.getStage(player) !== STAGE_CAUGHT) return;
-      player.moveTo(new Location(JAIL_TILE.x, JAIL_TILE.y, 0));
-      advance(player, STAGE_JAILED);
+      jail(player);
       playVariant(player, NpcIdentifiers.ZANIK, "ham-seek-getting-caught-by-the-guards");
       playAfterChat(player, () => despawnZanik(player));
     });
+  }
+
+  /** Caught listening (internal stage 6): the guards put the player in the jail cell (stage 7). */
+  function jail(player) {
+    player.moveTo(new Location(JAIL_TILE.x, JAIL_TILE.y, 0));
+    advance(player, STAGE_JAILED);
   }
 
   function handleNpcDeath(event) {
@@ -1444,10 +1566,9 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
       syncAuxiliaryState(player);
       return;
     }
-    if (STORE_GUARD_IDS.has(event.npcId) && quest.getStage(player) === STAGE_TRAPDOOR) {
-      const killed = guardsKilled(player) + 1;
-      setGuardsKilled(player, killed);
-      if (killed >= 5) {
+    if (STORE_GUARD_IDS.has(event.npcId) && quest.getStage(player) === STAGE_TRAPDOOR
+      && storeroom.isSnipeGuard(player, event.npc)) {
+      if (markGuardShot(player, event.npcId) >= 5) {
         player.sendMessage("That's the last of them! Now to listen to what's happening in the meeting room.");
       }
       return;
@@ -1495,7 +1616,9 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   }
 
   function handleStoreZoneEnter({ player }) {
-    if (quest.getStage(player) === STAGE_TRAPDOOR) placeZanik(player);
+    if (quest.getStage(player) !== STAGE_TRAPDOOR) return;
+    storeroom.enterSnipe(player);
+    placeZanik(player);
   }
 
   /** Walking down the southern exit tunnel once the machine is smashed plays the ending. */
@@ -1553,6 +1676,8 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
 
   function handleLogin({ player }) {
     ensureWorldObjects();
+    // Stage 6 lasts only through the listen-at chat: a logout during it gets the jail move the chat's end gives.
+    if (quest.getStage(player) === STAGE_CAUGHT) jail(player);
     const stage = quest.getStage(player);
     syncCellarVarbit(player);
     syncAuxiliaryState(player);
@@ -1560,6 +1685,7 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
       placeZanik(player);
     }
     if (inZone(player, GOBLIN_TOUR_ZONE)) handleGoblinZoneEnter({ player });
+    if (stage === STAGE_TRAPDOOR && inZone(player, STORE_ZONE)) handleStoreZoneEnter({ player });
     if (stage === STAGE_MILL && inZone(player, { minX: 3200, maxX: 3250, minY: 9678, maxY: 9715 })) {
       spawnCellar(player);
     }
@@ -1792,7 +1918,7 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleQuestStageChanged);
   api.onCustomEvent("door:toggle", claimLargeDoor);
-  api.onCustomEvent("door:toggle", lockedStoreRoomDoor);
+  api.onCustomEvent("ladders:climb", climbStoreRoomLadder);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(ZANIK_BODY_ITEM_ID, { Drop: handleItemAction });
   api.onNpcDeath(handleNpcDeath);

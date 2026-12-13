@@ -929,6 +929,10 @@ test("the native H.A.M. route requires unlocking, then credits actual entry once
   const player = nativeHamPlayer();
   const messages = [];
   player.sendMessage = (text) => messages.push(text);
+  const typed = [];
+  const sender = player.getPacketSender();
+  const sendTyped = sender.sendTypedMessage.bind(sender);
+  sender.sendTypedMessage = (type, text) => { typed.push([type, text]); return sendTyped(type, text); };
   locAt(5492, 3166, 3252, 0);
   const closed = core.ObjectDefinition.forPlayer(5492, player);
   assert.equal(closed.id, 5490);
@@ -939,7 +943,13 @@ test("the native H.A.M. route requires unlocking, then credits actual entry once
   nativeTicks(player, 15);
   assert.ok(player.getLocation().getY() < 9000, "closed Open cannot bypass the lock");
   assert.equal(DiaryProgress.doneTasks(player, diary).has(task), false);
-  assert.ok(messages.includes("This trapdoor is locked."));
+  // YouTube, 2021, 5:18 (https://www.youtube.com/watch?v=HTsAXRUkAhU): both lines, in this order, as spam
+  // (Bandit-HaxUnit's local rsprox recordings 1000108, 1000150, 1000363, 1002377 and 1002284).
+  assert.deepEqual(messages, [], "no game message");
+  assert.deepEqual(typed, [
+    [core.ChatType.SPAM, "You try to open the trap door."],
+    [core.ChatType.SPAM, "This trapdoor seems totally locked."],
+  ]);
 
   player.setLocation(start);
   new ObjectActionPacketListener().executeAction(player, 5492, 3166, 3252, 5);
@@ -1004,16 +1014,48 @@ test("a failed native H.A.M. attempt retries; an optional lockpick improves the 
   nativeTicks(player, 1);
   assert.deepEqual(sounds, [sound(2402), sound(2402), sound(2581), sound(2402)], "one sound with the automatic retry animation");
   nativeTicks(player, 8);
-  assert.deepEqual(animations, [537, 537, 536]);
+  assert.deepEqual(animations, [537, 536, 537, 536]);
   assert.equal(player.getPacketSender().getVarbit(235), 1);
+  assert.equal(thievingXp(player), 0.5, "the 3.8 XP waits a tick after the pick");
+  nativeTicks(player, 1);
   assert.equal(thievingXp(player), 4.3);
-  assert.deepEqual(sounds, [sound(2402), sound(2402), sound(2581), sound(2402), sound(52)]);
+  assert.deepEqual(sounds, [sound(2402), sound(2402), sound(2581), sound(2402), sound(2402), sound(52)]);
   assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.LOCKPICK), 1, "the tool is not consumed");
   assert.equal(DiaryProgress.doneTasks(player, DiaryData.BY_KEY.get("lumbridge")).size, 0);
   new ObjectActionPacketListener().executeAction(player, 5492, 3166, 3252, 2);
   nativeTicks(player, 3);
   assert.equal(player.getPacketSender().getVarbit(235), 0, "the real open variant's Close relocks it");
   assert.equal(core.ObjectDefinition.forPlayer(5492, player).getInteractions()[4], "Pick-Lock");
+});
+
+test("a walk on the native H.A.M. pick's success tick keeps the delayed reward; a logout before it loses it", (t) => {
+  const random = Math.random;
+  Math.random = () => 0;
+  t.after(() => { Math.random = random; });
+  locAt(5492, 3166, 3252, 0);
+  for (const walk of [true, false]) {
+    const player = nativeHamPlayer();
+    player.setLocation(new core.Location(3166, 3251, 0));
+    const sounds = [];
+    const sendSound = player.getPacketSender().sendSound.bind(player.getPacketSender());
+    player.getPacketSender().sendSound = (id, loops, delay) => (sounds.push(id), sendSound(id, loops, delay));
+    new ObjectActionPacketListener().executeAction(player, 5492, 3166, 3252, 5);
+    for (let tick = 0; tick < 15 && player.getPacketSender().getVarbit(235) !== 1; tick++) nativeTicks(player, 1);
+    assert.equal(player.getPacketSender().getVarbit(235), 1, "picked");
+    assert.equal(thievingXp(player), 0);
+    // The player's input on the success tick, after the pick: a walk click, or a logout.
+    if (walk) player.getMovementQueue().requestWalk(new core.Location(3166, 3249, 0), false);
+    else player.setRegistered(false);
+    nativeTicks(player, 1);
+    if (walk) {
+      assert.notDeepEqual([player.getLocation().getX(), player.getLocation().getY()], [3166, 3251], "the walk went ahead");
+      assert.equal(thievingXp(player), 3.8);
+      assert.equal(sounds.at(-1), 52);
+    } else {
+      assert.equal(thievingXp(player), 0, "no XP after the logout");
+      assert.equal(sounds.includes(52), false, "no sound 52 after the logout");
+    }
+  }
 });
 
 test("native H.A.M. picking cancels on movement, another action, logout, death or a movement hold", (t) => {

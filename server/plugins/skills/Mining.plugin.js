@@ -736,8 +736,10 @@ const NO_BREATHING_FILTER = "You'll choke on the fumes if you try to mine withou
 /** Whether the worn head slot is a breathing filter: a gas mask, facemask or slayer helmet (Wiki Sulphur mine). */
 function wearsBreathingFilter(player) {
   const head = player.getEquipment().get(Equipment.HEAD_SLOT);
-  if (!head || head.getId() <= 0) return false;
-  return BREATHING_FILTER_PATTERN.test(pluginApi.core.CacheDefinitions.getItem(head.getId())?.name ?? "");
+  if (head && head.getId() > 0 && BREATHING_FILTER_PATTERN.test(pluginApi.core.CacheDefinitions.getItem(head.getId())?.name ?? "")) return true;
+  const helmet = { player, worn: null }; // a league relic's helmet, unworn
+  pluginApi.emitCustomEvent("slayer:helmet", helmet);
+  return helmet.worn !== null;
 }
 
 const PURE_ESSENCE_LEVEL = 30;

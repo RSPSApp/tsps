@@ -1186,9 +1186,9 @@ Animal Wrangler's Hunter and cooking ones) do not.
   while logged in, so a crop that matured offline is picked by hand. Bushes, cacti, mushrooms and seaweed are picked
   and replanted the same way (a berry or cactus pick is one more pick of its lives, with the
   health-check XP as the vines have), and so are fruit trees, calquat and celastrus (a fruit
-  tree's picks are fixed, only the variable-yield crops can save a life, as by hand; the replant
-  is from the vault's seed only: the Wiki's fallback to saplings when no seed is left is not done). Spirit trees are done. Not yet: wood,
-  hardwood and redwood trees (the Wiki's seed-before-sapling rule and tree roots need their own work). Talk-to on a tool
+  tree's picks are fixed, only the variable-yield crops can save a life, as by hand). Wood, hardwood,
+  redwood and spirit trees are health-checked for that XP and replanted, with no logs or roots (Wiki). The replant
+  takes the vault's seed, or its sapling once no seed is left (Wiki). Talk-to on a tool
   leprechaun offers the owner the tool store or switching the automatic harvest off and on (Wiki:
   "Talk to a leprechaun to disable the auto-harvest"; wording ours). A patch needs ultracompost applied by
   hand before its first automatic harvest. Farming still uses the
@@ -1931,6 +1931,8 @@ too; none gives experience (Unlocks' hook) or items: live's new character has on
 levels and the starter kit (237/01098), no Air talisman, Elemental shield or Wolfbane. An area's
 quests (`league:complete-quests` from the area unlocks) and Shattered Relics' packs keep their
 item rewards.
+Trailblazer Reloaded's areas (`leagues.4.quests` in league-areas.json, Wiki Areas pages) complete theirs the same way:
+Misthalin's and Karamja's at the first login, each pick's on its unlock; the Rising Sun and Rusty Anchor bars are not.
 
 **The starter kit** (leagues.json `starterKit`, obj gameval names): a new Demonic Pacts character
 starts with what live's holds at its first login (237/01098, in slot order): the Lumbridge kit
@@ -2249,7 +2251,10 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   `inside { rects, z? }` (only in them: Leagues V's "Drink a beer in the Longhall", the Wiki's table pins
   3077-3080, 3439-3443; the hall's walls, 3075-3082 x 3436-3445, from the server's wall clipping: ours). An equip trigger takes the
   same conditions, checked as the worn set changes: Leagues IV's "Equip the Amulet of the eye under the
-  Portal" is `inside` 3340-3350 x 3290-3300, round the portal north of Al Kharid (the box is ours). The Demonic Pacts tasks the generator could not
+  Portal" is `inside` 3340-3350 x 3290-3300, round the portal north of Al Kharid (the box is ours).
+  `catspeak: true` needs a catspeak
+  amulet worn or Dragon Slayer II's lasting cat speech (`catspeak:can-understand`): Leagues IV's "Have a
+  conversation with a cat" is a Talk-to on a grown cat (the Wiki: a kitten does not count). The Demonic Pacts tasks the generator could not
   word-map are in the overlay (issue 6108). The distances are fitted to rsprox.net recording 1098
   (rev 237, Leagues VI), the only one that completes them; the Wiki gives none:
   - "Cry near a child" (Cry, slot 16): cried 2 tiles from a child at tick 14398, the task at 14399; distance 2.
@@ -2548,10 +2553,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   "Pray at an Altar in Lumbridge" requires at least one restored Prayer point in `altars:prayed-at` at
   the church altar (3243, 3207): full Prayer gives no credit (1718 ticks 1688 and 1736).
 - **Emblem Trader's ancient artefacts** (Trailblazer 2020's "Trade With the Emblem Trader", overlay): an ancient
-  emblem, totem, statuette, medallion, effigy or relic used on the Revenant Caves' trader (npc 7943) is
-  bought for the Wiki's 0.5, 1, 2, 4, 8 or 16 million coins and sends `emblem-trader:artefact-sold`
-  { player, itemId, price }. Ours: the Wiki's Bounty Hunter world requirement is not checked; it
-  has no chisel-to-ether yet.
+  emblem, totem, statuette, medallion, effigy or relic given to the Revenant Caves' trader (npc 7943; used on him or
+  through Talk-to, after a confirmation: Revenants' `Artefacts.Revenants.js`) sends `emblem-trader:artefact-sold`
+  { player, itemId } for each artefact exchanged.
 - **Atlas re-training** (Trailblazer Reloaded): the 25,000-coin replay payment emits
   `league:complete-task` after taking the coins, before starting the existing workout. Post-quest
   Talk-to uses the canonical Atlas transcript page (including its coin conditions and repeated-workout
@@ -2579,7 +2583,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 - **Trailblazer Reloaded siblings** (overlay, type 4): the Sepulchre in 8:00 (800 ticks), the Farming Guild's mid tier (65), Blast Mine adamantite (449), 8 penguins in 5 seconds, 3 chickens in 6 seconds, the Inferior Demonbane kill and a Port Sarim prisoner reuse their Pacts siblings' kinds.
 - **Gilded and wizard sets** (overlay, type 4): `equip-any-set` over the Gilded rune sets (full helm, platebody, legs or skirt, kiteshield), the Gilded dragonhide set (body, chaps, vambraces), and the blue/black gold- or plain-trimmed wizard hat, robe and skirt of one colour and trim (Wiki, Item sets).
 - **Aldarin statue** (overlay): `death-on-the-isle:statue-activated`, sent when the icon is placed on the Aldarin statue.
-- **Leagues II relics**: `league-relics.json` `"2"`: the Wiki's six tiers and 17 relics. Effects: Endless Harvest, Production Master (its own 2020 list, effect `leagueBatch["2"]`) and Fairy's Flight (no Tree Gnome Village completion for 2020: `completes` is per league). Eternal Jeweller is `leaguerelics/EternalJeweller.LeagueRelics.js`: the six pieces it grants at a bank, and the Jewellery plugin's dueling, returning, games, skills, passage, slayer, glory, Digsite and combat pieces spend no charge (`jewellery:use-charge`; the ring of wealth's teleports ask it too (`RingOfWealth.plugin.js`, key `wealth`), the master scroll book is not a Jewellery piece, burning amulets are not listed). No rsprox capture of the relic. Unnatural Selection is `leaguerelics/UnnaturalSelection.LeagueRelics.js`: Culling Spree's task offer with every eligible task, five to a page ("More..."), the count the master's own roll (`amount: "master"`; the Wiki gives the relic no count choice), and superiors 1 in 25; superiors roll six times in all and always drop a clue if they can (Bloodthirsty's hooks). The Botanist is `leaguerelics/Botanist.LeagueRelics.js`: four-dose potions and 95% secondary saving (Friendly Forager's `mix` with the relic's chance) no boost decay and doubled farming picks (`farming:pick`; the core's Hitpoints timer asks `stats:boost-decay` too (`skill: "HITPOINTS"`), so overheal is held; Rogues' Den's hold ignores that ask, as Hitpoints still drain in the maze); farming ticks every minute are not done (the growth clock is the world's, not a player's). Boosted drops follow the nine 2020 Notable drops pages (rows carry `leagues`). Quick Shot, Fluid Strikes and Double Cast are in `leaguerelics/Trailblazer2020.LeagueRelics.js` (speed halved rounding up; accuracy by target: Quick Shot x2 vs NPCs and x1.5 vs players, Double Cast x2.25 and x1.5, Fluid Strikes x1.25; ammo/rune saving, chinchompas excepted; Double Cast's binds always land on a creature at +60 Magic attack, +20 in Void mage; Fluid Strikes' 15% cut applies to combat hits that are not fatal (Wiki, 4 November 2020; decided when the hit is rolled, and poison and other non-combat damage are untouched) and its regeneration is 4x, 2x on top of a Hitpoints or Max cape, which the Wiki says it does not stack with). Treasure Seeker is `leaguerelics/TreasureSeeker2020.LeagueRelics.js` (clue scrolls 1 in 20 from NPCs, clue vessels x10, the fewest steps; not Reloaded's impling-jar chance or maximum casket rolls, `implingJars`/`maxCasketRolls` off in the data). Skilling Prodigy is `leaguerelics/SkillingProdigy.LeagueRelics.js` on the shared `LevelBoost.LeagueRelics` (Abundance's boost half): a visible +12 current and resting level on every non-combat skill (Slayer included), not stacking with a stew or potion. Equilibrium (tier 5) shares `Equilibrium.LeagueRelics.js` with a flat, unmultiplied 10% of total level (`leastExperiencedLeagues`: no least-experienced fifth). Tier 6 (Draining Strikes, Exploding Attacks, Weapon Specialist) is `leaguerelics/Trailblazer2020Tier6.LeagueRelics.js`: +10% accuracy and damage with every style; Draining Strikes restores 10% of a landed non-special, single-target hit's damage half the time (a scythe's hits on one target count); Exploding Attacks copies a landed non-special hit onto up to five targets within one tile (ours: the Wiki gives no reach) in multicombat, not for special, multi-target or Scythe of Vitur attacks, off the primary target only; Weapon Specialist regenerates special attack energy 30% a cycle and caps a special's cost at 20%. Hits are classed by their launch (`Launch.LeagueRelics`). Last Recall is the Crystal of memories (see "Trailblazer League 2020: Last Recall"). Infernal Gathering is the Trailblazer tools (see "Trailblazer League 2020: Infernal Gathering").
+- **Leagues II relics**: `league-relics.json` `"2"`: the Wiki's six tiers and 17 relics. Effects: Endless Harvest, Production Master (its own 2020 list, effect `leagueBatch["2"]`) and Fairy's Flight (no Tree Gnome Village completion for 2020: `completes` is per league). Eternal Jeweller is `leaguerelics/EternalJeweller.LeagueRelics.js`: the six pieces it grants at a bank, and the Jewellery plugin's dueling, returning, games, skills, passage, slayer, glory, Digsite and combat pieces spend no charge (`jewellery:use-charge`; the ring of wealth's teleports ask it too (`RingOfWealth.plugin.js`, key `wealth`), the Master scroll book's stored scrolls ask it with key `scroll_book`, burning amulets are not listed). No rsprox capture of the relic. Unnatural Selection is `leaguerelics/UnnaturalSelection.LeagueRelics.js`: Culling Spree's task offer with every eligible task, five to a page ("More..."), the count the master's own roll (`amount: "master"`; the Wiki gives the relic no count choice), and superiors 1 in 25; superiors roll six times in all and always drop a clue if they can (Bloodthirsty's hooks). The Botanist is `leaguerelics/Botanist.LeagueRelics.js`: four-dose potions and 95% secondary saving (Friendly Forager's `mix` with the relic's chance) no boost decay and doubled farming picks (`farming:pick`; the core's Hitpoints timer asks `stats:boost-decay` too (`skill: "HITPOINTS"`), so overheal is held; Rogues' Den's hold ignores that ask, as Hitpoints still drain in the maze); farming ticks every minute are not done (the growth clock is the world's, not a player's). Boosted drops follow the nine 2020 Notable drops pages (rows carry `leagues`). Quick Shot, Fluid Strikes and Double Cast are in `leaguerelics/Trailblazer2020.LeagueRelics.js` (speed halved rounding up; accuracy by target: Quick Shot x2 vs NPCs and x1.5 vs players, Double Cast x2.25 and x1.5, Fluid Strikes x1.25; ammo/rune saving, chinchompas excepted; Double Cast's binds always land on a creature at +60 Magic attack, +20 in Void mage; Fluid Strikes' 15% cut applies to combat hits that are not fatal (Wiki, 4 November 2020; decided when the hit is rolled, and poison and other non-combat damage are untouched) and its regeneration is 4x, 2x on top of a Hitpoints or Max cape, which the Wiki says it does not stack with). Treasure Seeker is `leaguerelics/TreasureSeeker2020.LeagueRelics.js` (clue scrolls 1 in 20 from NPCs, clue vessels x10, the fewest steps; not Reloaded's impling-jar chance or maximum casket rolls, `implingJars`/`maxCasketRolls` off in the data), and every clue a scroll box without a limit. Skilling Prodigy is `leaguerelics/SkillingProdigy.LeagueRelics.js` on the shared `LevelBoost.LeagueRelics` (Abundance's boost half): a visible +12 current and resting level on every non-combat skill (Slayer included), not stacking with a stew or potion. Equilibrium (tier 5) shares `Equilibrium.LeagueRelics.js` with a flat, unmultiplied 10% of total level (`leastExperiencedLeagues`: no least-experienced fifth). Tier 6 (Draining Strikes, Exploding Attacks, Weapon Specialist) is `leaguerelics/Trailblazer2020Tier6.LeagueRelics.js`: +10% accuracy and damage with every style; Draining Strikes restores 10% of a landed non-special, single-target hit's damage half the time (a scythe's hits on one target count); Exploding Attacks copies a landed non-special hit onto up to five targets within one tile (ours: the Wiki gives no reach) in multicombat, not for special, multi-target or Scythe of Vitur attacks, off the primary target only; Weapon Specialist regenerates special attack energy 30% a cycle and caps a special's cost at 20%. Hits are classed by their launch (`Launch.LeagueRelics`). Last Recall is the Crystal of memories (see "Trailblazer League 2020: Last Recall"). Infernal Gathering is the Trailblazer tools (see "Trailblazer League 2020: Infernal Gathering").
 - **Tanning** (overlay, type 4): `tanning:done` now carries `itemId` (the raw hide tanned), so "Tan a Cow Hide in the Kharidian Desert" is a deed on Cowhide in area 6.
 - **Al Kharid gate, Puro-Puro** (overlay, type 4): `al-kharid-gate:crossed` { player } when the toll gate opens for a player, and `impetuous-impulses:entered` { player, mainland } on arrival in Puro-Puro ("Enter Puro-Puro from Gielinor" needs `mainland: true`: the Zanaris crop circle, the only one here, does not count, so it stays untriggered until mainland circles exist).
 - **Draynor Manor** (overlay, types 2 and 4): `draynor-manor:front-door` { player } when `ErnestTheChicken` lets a player through the entrance doors from the south; "Enter Draynor Manor (through the front door)" is a deed on it, not on the grounds.
@@ -2940,6 +2944,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   achievements plugin's `combat-achievements:completed`, backfilled at login from the plugin's
   `combat-achievements:has-task` ("Defeat Awakened Vardorvis" is "Vardorvis Sleeper", "Defeat Vorkath
   5 Times Without Special Damage" is "Dodging the Dragon").
+  "Convert 2,000 Daeyalt shards into essence" is the deed `daeyalt:converted { amount }` (Noranna, one go).
 - **Experience** (`Triggers.LeagueTasks.js`): `experience { skills, amount, count }`, at least
   `amount` XP in `count` of the skills, on `onExperienceGained` and at login. "Obtain N Million
   <Skill> XP"; "... XP in a combat skill" takes the description's list (Prayer is in the 100
@@ -3009,7 +3014,7 @@ Most task triggers (see Tasks), remaining Echo encounter coverage (notably Sol H
 passives left out above (clue-step progress and farming ticks), the boosted sources their own
 plugins have yet to ask about, and Shattered Relics' rules (see its section). Each is its own item
 on the progress tracker.
-Of the relics, Overgrown's remaining crop types are their own item, as are the relics this cache cannot carry (Not in this cache, above).
+Of the relics, the ones this cache cannot carry are their own item (Not in this cache, above).
 
 The records have no POH league hall to stand in: its trophy case, pedestals and scroll need the
 house's league hall, which this server doesn't build yet, so the scroll's options answer only where
@@ -3089,6 +3094,8 @@ it does not establish client audio rendering or a natural end-to-end World login
 ### Raging Echoes small tasks
 
 `talk-to-hans` (a new `hans:age-told` event, emitted when Hans's age line is shown, from Talk-to's question or the Age option; Talk-to's greeting alone does not count), `teleport-to-the-fortis-colosseum` (the ring of dueling's `jewellery:teleport-arrival`) and `stroke-your-cat` (a new `cat:stroked` event from the cat Interact menu, `CatInteract.Pets.js`) are overlay rows in `league-task-triggers.json` `"5"`. No rsprox needed: the events are existing content's.
+
+`use-the-northern-staircase-in-lumbridge` (Climb-up on loc 56230 in the hand-placed `lumbridge-castle-north-stairs` box), `pick-a-cabbage-in-varrock` (`world:picked` in map square 50,52), `get-a-gem-from-a-gorak` (an awarded uncut gem from a Gorak), `defeat-a-gang-boss` and the two Hunters' loot sack tasks (`hunter:sack-opened` { player, tier }) are overlay rows too.
 
 ### Trailblazer League 2020 small tasks
 

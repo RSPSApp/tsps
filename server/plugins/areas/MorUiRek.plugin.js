@@ -23,6 +23,14 @@ const CAVE_EXIT_POSITION = { x: 2479, y: 5176, z: 0 };
 const VOLCANO_DUNGEON_LANDING = [2862, 9572, 0];
 
 const ACCESS_ATTRIBUTE = "mor-ul-rek:access";
+/**
+ * gameval INFERNO_SACRIFICED_FIRECAPE: live's inner-city access (0 none, 1 a fire cape shown to a
+ * TzHaar-Ket guard, 2 one sacrificed to the Inferno). RuneLite's Shortest Path opens the hot vent
+ * doors from it.
+ */
+const ACCESS_VARBIT = 5646;
+/** Entry.Inferno's ATTR_SACRIFICED. */
+const SACRIFICED_ATTRIBUTE = "inferno:cape-sacrificed";
 /** The Inferno's completion count (Run.Inferno's ATTR_COMPLETIONS): TzKal-Zuk beaten at least once. */
 const INFERNO_COMPLETIONS_ATTRIBUTE = "inferno:completions";
 /**
@@ -160,6 +168,12 @@ function refuseInnerCity(query) {
 
 function grantAccess({ player }) {
   player.setAttribute(ACCESS_ATTRIBUTE, true);
+  sendAccessVarbit(player);
+}
+
+function sendAccessVarbit(player) {
+  const value = player.getAttribute(SACRIFICED_ATTRIBUTE) === true ? 2 : hasAccess(player) ? 1 : 0;
+  player.getPacketSender?.()?.sendVarbit(ACCESS_VARBIT, value);
 }
 
 function isGuard(npcId) {
@@ -311,6 +325,7 @@ module.exports = {
     api.onItemOnNpc(useCapeOnGuard);
     api.onCustomEvent("npc-dialogue:action", showCapeInDialogue);
     api.onCustomEvent("mor-ul-rek:grant-access", grantAccess);
+    api.onPlayerLogin(({ player }) => sendAccessVarbit(player));
     api.onCustomEvent("teleport:destination-refusal", refuseInnerCity);
     api.onObjectInteraction("Cave exit", { Enter: exitToVolcano });
     api.onObjectInteraction("Hot vent door", { Pass: passVentDoor });

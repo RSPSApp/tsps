@@ -18,6 +18,7 @@
  *   ask "collection-log:stored-count" { player, category } -> count: the log's own fallback tally (migration)
  *   hear "collection-log:slot-filled" { player, itemId }: any slot filled, silent and ensured ones too
  *   hear "collection-log:item-obtained" { player, itemId, amount }: every obtain, repeats included
+ *   hear "collection-log:reset" { player }: the log was cleared; page and item flags go back to 0
  *   hear "collection-log:new-item" { player, itemId }: an item newly earned and announced, from any source
  *   api.emitCustomEvent("collection-log:open", { player, category? })  open it, at a category by name
  *
@@ -76,7 +77,8 @@ function slotsQuery(query) {
 
 /** "collection-log:obtained" { player, itemId } -> count, for a logged item only (the Lost Property shop's "obtained before"). */
 function obtainedQuery(query) {
-  if (query?.player && Data.isLogged(Number(query.itemId))) query.count = Progress.obtained(query.player, Number(query.itemId));
+  const itemId = Data.logItemId(Number(query?.itemId));
+  if (query?.player && itemId != null) query.count = Progress.obtained(query.player, itemId);
 }
 
 /** A loot roll, read once every handler has finished with it. */
@@ -98,12 +100,14 @@ function onLoot(event) {
 }
 
 function onObtain(request) {
-  if (request?.category && !Data.categoriesOf(Number(request.itemId)).some((category) => category.name === request.category)) return;
-  if (request?.player) request.added = Progress.obtain(request.player, Number(request.itemId), Number(request.amount ?? 1), request);
+  const itemId = Data.logItemId(Number(request?.itemId));
+  if (itemId == null) return;
+  if (request.category && !Data.categoriesOf(itemId).some((category) => category.name === request.category)) return;
+  if (request.player) request.added = Progress.obtain(request.player, itemId, Number(request.amount ?? 1), request);
 }
 
 function isLoggedItem(request) {
-  request.logged = Data.isLogged(request.itemId);
+  request.logged = Data.logItemId(Number(request.itemId)) != null;
 }
 
 function onCount(request) {

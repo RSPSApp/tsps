@@ -18,6 +18,10 @@ const Shrine = require("./woodcutting/Shrine.Woodcutting");
 const SplitLogs = require("./woodcutting/SplitLogs.Woodcutting");
 const Sulliuscep = require("./woodcutting/Sulliuscep.Woodcutting");
 const KandarinHeadgear = require("./woodcutting/KandarinHeadgear.Woodcutting");
+const FellingAxe = require("./woodcutting/FellingAxe.Woodcutting");
+const SecateursAttachment = require("./woodcutting/SecateursAttachment.Woodcutting");
+const NatureOfferings = require("./woodcutting/NatureOfferings.Woodcutting");
+const TwitchersGloves = require("./woodcutting/TwitchersGloves.Woodcutting");
 const FarmedRedwood = require("./farming/Redwood.Farming");
 const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
@@ -846,8 +850,9 @@ const GROUP_BONUS_MAX = 10;
  * Not on a normal tree, in the Woodcutting Guild or on a farmed tree. Trees chopped on another plugin's request
  * (farming patches, Trouble Brewing, Lost City's dramen tree) are left out: none is an ordinary world tree.
  */
-function groupBonus(player, state, sessions = activeSessionsRef) {
-  if (!state || state.requested || state.tree?.groupBonus === false || state.tree?.name === "normal tree" || Guild.isInGuild(player)) return 0;
+/** Everyone (the player included) chopping this state's tree, without the cap. */
+function choppersAt(player, state, sessions = activeSessionsRef) {
+  if (!state) return 0;
   let chopping = 0;
   for (const [other, session] of sessions ?? []) {
     if (session.requested || session.objectId !== state.objectId || session.privateArea !== state.privateArea) continue;
@@ -857,7 +862,12 @@ function groupBonus(player, state, sessions = activeSessionsRef) {
     if ((session.levelUpPaused || other.inBusyModal?.() === true) && other !== player) continue;
     chopping++;
   }
-  return Math.min(GROUP_BONUS_MAX, chopping);
+  return chopping;
+}
+
+function groupBonus(player, state, sessions = activeSessionsRef) {
+  if (!state || state.requested || state.tree?.groupBonus === false || state.tree?.name === "normal tree" || Guild.isInGuild(player)) return 0;
+  return Math.min(GROUP_BONUS_MAX, choppersAt(player, state, sessions));
 }
 
 /**
@@ -889,15 +899,24 @@ function treeBaseXp(player, tree, location) {
 }
 
 // OSRS Wiki: hat 0.4%, top 0.8%, legs 0.6%, boots 0.2%, plus 0.5% for all four; forestry pieces count.
+// The clothes pouch lets the kit's stored outfit count, and worn and stored pieces may mix.
+function lumberjackSlots(player) {
+  const slots = new Set(LUMBERJACK_OUTFIT.filter((piece) => isWearing(player, piece.slot, piece.itemIds)).map((piece) => piece.slot));
+  const request = { player, slots };
+  pluginApi?.emitCustomEvent("forestry-kit:stored-outfit", request);
+  for (const slot of request.slots ?? []) slots.add(slot);
+  return slots;
+}
+
 function lumberjackXpMultiplier(player) {
-  const worn = LUMBERJACK_OUTFIT.filter((piece) => isWearing(player, piece.slot, piece.itemIds));
-  const bonus = worn.reduce((sum, piece) => sum + piece.bonus, 0);
-  return 1 + bonus + (worn.length === LUMBERJACK_OUTFIT.length ? LUMBERJACK_SET_BONUS : 0);
+  const slots = lumberjackSlots(player);
+  const bonus = LUMBERJACK_OUTFIT.filter((piece) => slots.has(piece.slot)).reduce((sum, piece) => sum + piece.bonus, 0);
+  return 1 + bonus + (slots.size === LUMBERJACK_OUTFIT.length ? LUMBERJACK_SET_BONUS : 0);
 }
 
 function addLumberjackSetText(request) {
   const player = request?.player;
-  if (player?.getEquipment && LUMBERJACK_OUTFIT.every((piece) => isWearing(player, piece.slot, piece.itemIds))) {
+  if (player?.getEquipment && lumberjackSlots(player).size === LUMBERJACK_OUTFIT.length) {
     request.setTexts?.push(LUMBERJACK_SET_TEXT);
   }
 }
@@ -1001,6 +1020,11 @@ function rollTreeLeaves(player, tree) {
   const request = { player, itemId: tree.leavesId, amount: 1, stored: 0 };
   pluginApi.emitCustomEvent("storage:gather", request);
   if (request.stored < 1) return;
+  // Wiki (Secateurs attachment): a successful leaf roll consumes one carried attachment and adds a second leaf.
+  if (SecateursAttachment.extraLeaf(player)) {
+    const extra = { player, itemId: tree.leavesId, amount: 1, stored: 0 };
+    pluginApi.emitCustomEvent("storage:gather", extra);
+  }
   const name = pluginApi.core.ItemDefinition.forId(tree.leavesId).getName().toLowerCase();
   sendSpam(player, `Some ${name} fall to the ground and you place them into your Forestry kit.`);
 }
@@ -1112,6 +1136,13 @@ function isWearing(player, slot, itemIds) {
 
 // OSRS: 100 slots (seed 65, ring 32, one per egg colour); a strung rabbit foot drops 5 seed slots.
 function rollBirdNestId(player) {
+  // Wiki (Twitcher's gloves): 20% chance of the chosen type, stacking with the rabbit foot.
+  const chosen = TwitchersGloves.birdNestChoice(player);
+  if (chosen && Math.random() < TwitchersGloves.CHANCE) {
+    if (chosen === "seed") return BIRD_NESTS.SEED_NEST;
+    if (chosen === "ring") return BIRD_NESTS.RING_NEST;
+    return [BIRD_NESTS.RED_EGG_NEST, BIRD_NESTS.GREEN_EGG_NEST, BIRD_NESTS.BLUE_EGG_NEST][Math.floor(Math.random() * 3)];
+  }
   const seedWeight = isWearing(player, Equipment.AMULET_SLOT, [ItemIds.STRUNG_RABBIT_FOOT]) ? 60 : 65;
   return rollWeighted([
     { id: BIRD_NESTS.SEED_NEST, weight: seedWeight },
@@ -1122,11 +1153,14 @@ function rollBirdNestId(player) {
   ]).id;
 }
 
-/** Wiki: a worn Woodcutting cape (or max cape) makes nests 10% likelier. */
+/** Wiki: a worn Woodcutting cape (or max cape) makes nests 10% likelier; a worn kit with the cape pouch does too. */
 function wearsWoodcuttingCape(player) {
   const request = { player, skill: "WOODCUTTING", result: false };
   pluginApi?.emitCustomEvent("skillcape:has-perk", request);
-  return request.result === true;
+  if (request.result === true) return true;
+  const stored = { player, result: false };
+  pluginApi?.emitCustomEvent("forestry-kit:stored-cape", stored);
+  return stored.result === true;
 }
 
 /** Returns true when a nest fell to the ground. */
@@ -1571,7 +1605,11 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       // Keep storage/XP before this roll and the ordinary success consumers after delivery.
       const petRoll = { player, skill: Skill.WOODCUTTING, petBase: state.tree.petBase, handled: false };
       pluginApi.emitCustomEvent("pets:skilling-roll", petRoll);
+      const freeSlots = player.getInventory().getFreeSlots();
       deliverLog(player, pendingLog);
+      if (!felling.skipLog && !burnt && isLog) {
+        NatureOfferings.extraLog(player, state.tree.name, logId, Math.max(0, choppersAt(player, state) - 1), freeSlots);
+      }
       pluginApi.emitCustomEvent("woodcutting:success", {
         player,
         skill: Skill.WOODCUTTING,
@@ -1718,6 +1756,10 @@ module.exports = {
     EntTrunk.attach(api, { findBestUsableAxe, calculateCutChance, lumberjackXpMultiplier, maybeDropBirdNest });
     ThickVines.attach(api, { axesBestFirst: AXES_BEST_FIRST, lumberjackXpMultiplier });
     KandarinHeadgear.attach(api);
+    FellingAxe.attach(api);
+    SecateursAttachment.attach(api);
+    NatureOfferings.attach(api);
+    TwitchersGloves.attach(api);
     Shrine.attach(api);
     SplitLogs.attach(api, { findBestUsableAxe, lumberjackXpMultiplier });
     Sulliuscep.attach(api, {

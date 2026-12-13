@@ -150,6 +150,7 @@
       "startingLevels": { "HERBLORE": 3 }
     },
     "2": {
+      "startQuests": ["Dragon Slayer I", "Druidic Ritual", "Elemental Workshop I", "Tears of Guthix", "Bone Voyage", "The Dig Site", "Fairytale II - Cure a Queen", "Fairytale I - Growing Pains", "Lost City", "Nature Spirit", "Priest in Peril", "The Restless Ghost", "Shilo Village", "Jungle Potion"],
       "key": "trailblazer",
       "name": "Leagues II - Trailblazer",
       "shortName": "Trailblazer",

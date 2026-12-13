@@ -9,6 +9,7 @@
 //   inferno/CapeExchange.Inferno.js  TzHaar-Ket-Keh's infernal cape gamble for Jal-Nib-Rek
 const registerInfernoMonsters = require("./inferno/Monsters.Inferno");
 const run = require("./inferno/Run.Inferno");
+const combatAchievements = require("./inferno/CombatAchievements.Inferno");
 const zuk = require("./inferno/Zuk.Inferno");
 const entry = require("./inferno/Entry.Inferno");
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
@@ -19,7 +20,7 @@ module.exports = {
   members: true,
   register(api) {
     const { ObjectIdentifiers: Objects } = api.core;
-    const combat = registerInfernoMonsters(api, { tryRevive: run.tryRevive });
+    const combat = registerInfernoMonsters(api, { tryRevive: run.tryRevive, faceTarget: run.faceTarget });
     run.init(api, combat, zuk);
     zuk.init(api, combat);
     entry.init(api);
@@ -27,6 +28,14 @@ module.exports = {
     api.persistAttribute(run.ATTR_SUPPORTS);
     api.persistAttribute(run.ATTR_COMPLETIONS);
     api.persistAttribute(entry.ATTR_SACRIFICED);
+    // The run's clock and its best length ride the save: live's resumed run reports "1:59:05", the
+    // whole span from its first wave with the pause in it, and a best kept in memory alone turned
+    // the first kill after every logout into a "new personal best". The clock is saved as the ticks
+    // it has run for plus the epoch it was put away at, never as the cycle it started on: a process
+    // cycle restarts at 0 with the server.
+    api.persistAttribute(run.ATTR_ELAPSED_TICKS);
+    api.persistAttribute(run.ATTR_PAUSED_AT_MS);
+    api.persistAttribute(combatAchievements.ATTR_BEST_TICKS);
     api.onNpcDialogueCondition(entry.answerCondition);
     api.onCustomEvent("npc-dialogue:action", entry.handOverCape);
     api.onObjectFirstClick([entry.INFERNO_ENTRANCE, Objects.THE_INFERNO, Objects.THE_INFERNO_2], entry.jumpIn);
@@ -35,10 +44,11 @@ module.exports = {
     api.onObjectSecondClick(Objects.CAVE_EXIT_22, entry.quickExit);
     api.onPlayerLogin(entry.syncEntrance);
     api.onPlayerLogin(run.resumeRun);
+    api.onCanLogout(run.holdLogout);
     api.onPlayerLogout(entry.fallLogout);
     api.onPlayerLogout(run.runLogout);
     api.onPlayerProcess(run.processRun);
-    require("./inferno/CombatAchievements.Inferno")(api);
+    combatAchievements(api);
     require("./inferno/EscapeCrystal.Inferno")(api);
     require("./inferno/CapeExchange.Inferno")(api);
     api.onPlayerBeforeDeath(run.defeatedLine);
@@ -51,6 +61,8 @@ module.exports = {
     api.onCanAttack(run.guardPassives);
     api.onNpcBeforeDeath(run.supportsCollapse);
     api.onCombatHitResolved(zuk.provoke);
+    api.onCombatHitResolved(run.hitReaction);
+    api.onCustomEvent("slayer:on-task-match", run.onTaskMatch);
     api.onCustomEvent("npc-drops:claim", zuk.claimZukDrops);
     api.onCustomEvent("bestiary:encounters", run.describeEncounters);
     api.onCustomEvent("bestiary:encounters", zuk.describeEncounters);

@@ -113,6 +113,8 @@ function recorded(t, quest_fight = false) {
 
 test("she casts three volleys as captured, then the teleport special with its line and its melee", (t) => {
   const fight = recorded(t);
+  fight.to(33);
+  fight.p.moveTo(fight.area.arenaTile(3295, 5914)); // step away as in the capture so +40 is ranged
   fight.to(40);
   // rsprox ticks 819-859: 8377 on +4, +11, +18; the projectiles two ticks after each cast.
   for (const cast of [4, 11, 18]) {
@@ -138,7 +140,11 @@ test("the echoes: a struck phantom vanishes with no hitsplat, then she returns t
   const phantoms = fight.area.getNpcs().filter((npc) => npc.getId() === 8918);
   assert.equal(phantoms.length, 1, "phase one: her and one phantom");
   assert.ok(fight.at(62).includes("boss:anim 8374"));
-  const tiles = [fight.area.arenaTile(3302, 5918), fight.area.arenaTile(3286, 5918)];
+  const tiles = [
+    fight.area.arenaTile(3302, 5918), fight.area.arenaTile(3286, 5918),
+    fight.area.arenaTile(3294, 5926), fight.area.arenaTile(3294, 5910),
+    fight.area.arenaTile(3300, 5924), fight.area.arenaTile(3288, 5912),
+  ];
   assert.ok(tiles.some((tile) => fight.boss.getLocation().equals(tile)), "she is one of the captured echo tiles");
   fight.watch(phantoms[0], "phantom");
   const parts = [new core.HitDamage(15, core.HitMask.RED)];
@@ -269,3 +275,127 @@ for (const [name, quest_fight, exit] of [["the rematch", false, [3264, 6075, 2]]
     assert.deepEqual([at.getX(), at.getY(), at.getZ()], exit);
   });
 }
+
+test("blast special freezes the player for 10 ticks from the teleport until the blast lands; melee does not", (t) => {
+  const fight = recorded(t);
+  fight.to(31); // melee teleport at +30
+  assert.equal(fight.p.getTimers().has(core.TimerKey.FREEZE), false, "melee teleport does not freeze");
+  fight.to(62);
+  hitOn(fight, fight.area.getNpcs().find((npc) => npc.getId() === 8918), 5);
+  fight.to(122); // blast teleport at +122 (cast at +117, +5)
+  assert.ok(fight.p.getTimers().has(core.TimerKey.FREEZE), "blast teleport freezes the player");
+  const blastTile = fight.area.arenaTile(3295, 5915);
+  const stepTarget = fight.area.arenaTile(3295, 5914);
+  assert.ok(fight.p.getLocation().equals(blastTile), "pulled onto the blast tile at +5");
+  for (let tick = 122; tick <= 131; tick++) {
+    fight.to(tick);
+    fight.p.needsPlacement = false;
+    fight.p.getMovementQueue().walkStep(0, -1);
+    fight.p.process();
+    assert.ok(fight.p.getLocation().equals(blastTile), `frozen on blast tile at tick +${tick - 117}`);
+  }
+  fight.to(132); // +15: freeze expires and the player can move
+  fight.p.needsPlacement = false;
+  fight.p.getMovementQueue().walkStep(0, -1);
+  fight.p.process();
+  assert.ok(fight.p.getLocation().equals(stepTarget), "player moves again on +15");
+});
+
+test("returning to the centre after echoes teleports a player standing inside her 3x3 footprint out beside her", (t) => {
+  const fight = recorded(t);
+  fight.to(62);
+  fight.p.moveTo(fight.area.arenaTile(3294, 5919)); // inside 3294..3296, 5918..5920
+  hitOn(fight, fight.area.getNpcs().find((npc) => npc.getId() === 8918), 5);
+  fight.to(66);
+  assert.ok(fight.p.getLocation().equals(fight.area.arenaTile(3297, 5920)), "moved out beside her centre");
+  assert.equal(fight.boss.getInteractingMobile(), fight.p, "boss faces the player after returning to centre");
+});
+
+test("Seren and her echoes keep facing the player through NPC.process without per-tick churn", (t) => {
+  const fight = recorded(t);
+  fight.to(3);
+  let bossFaceWrites = 0;
+  const origBossInteract = fight.boss.setMobileInteraction.bind(fight.boss);
+  const origBossPosFace = fight.boss.setPositionToFace.bind(fight.boss);
+  fight.boss.setMobileInteraction = (m) => { bossFaceWrites++; return origBossInteract(m); };
+  fight.boss.setPositionToFace = (loc, reason) => { bossFaceWrites++; return origBossPosFace(loc, reason); };
+  for (let i = 0; i < 3; i++) fight.boss.process();
+  assert.equal(fight.boss.getInteractingMobile(), fight.p, "boss keeps facing player at range");
+  assert.equal(bossFaceWrites, 0, "no per-tick clear/re-set churn on boss");
+  fight.to(62);
+  assert.equal(fight.boss.getInteractingMobile(), fight.p, "real echo faces the player after teleporting");
+  for (const phantom of fight.area.getNpcs().filter((npc) => npc.getId() === 8918)) {
+    let phantomFaceWrites = 0;
+    const origInteract = phantom.setMobileInteraction.bind(phantom);
+    const origPosFace = phantom.setPositionToFace.bind(phantom);
+    phantom.setMobileInteraction = (m) => { phantomFaceWrites++; return origInteract(m); };
+    phantom.setPositionToFace = (loc, reason) => { phantomFaceWrites++; return origPosFace(loc, reason); };
+    for (let i = 0; i < 3; i++) phantom.process();
+    assert.equal(phantom.getInteractingMobile(), fight.p, "phantom echo keeps facing player");
+    assert.equal(phantomFaceWrites, 0, "no per-tick clear/re-set churn on phantom");
+  }
+});
+
+test("Wiki: standing beside her lets her standard attack roll the 5-tick melee instead of ranged", (t) => {
+  const fight = recorded(t);
+  fight.p.moveTo(fight.area.arenaTile(3295, 5917)); // beside her centre (3294..3296, 5918..5920)
+  const orig = Math.random;
+  Math.random = () => 0;
+  try {
+    fight.to(6);
+  } finally {
+    Math.random = orig;
+  }
+  assert.ok(fight.at(4).includes("boss:anim 8379"), "melee swing on standard attack tick");
+  assert.equal(hits(fight, 5).length, 1, "first of the 5 melee hits lands the next tick");
+});
+
+test("echo split and return clear a boss target lock on respawn without cancelling the player's walk", (t) => {
+  const fight = recorded(t);
+  fight.to(60);
+  fight.p.getCombat().setTarget(fight.boss);
+  let movementResets = 0;
+  const mq = fight.p.getMovementQueue();
+  const origReset = mq.reset.bind(mq);
+  mq.reset = () => { movementResets++; return origReset(); };
+  fight.to(61); // despawn tick: lock not dropped early, walk not cancelled
+  assert.equal(fight.p.getCombat().getTarget(), fight.boss, "lock still held on despawn tick");
+  assert.equal(movementResets, 0, "despawn does not reset movement queue");
+  fight.to(62); // echo spawn tick: boss moved, lock cleared
+  assert.equal(fight.p.getCombat().getTarget(), null, "boss lock cleared when echoes appear");
+  assert.equal(movementResets, 0, "echo split does not reset movement queue");
+  const phantom = fight.area.getNpcs().find((npc) => npc.getId() === 8918);
+  fight.p.getCombat().setTarget(fight.boss);
+  movementResets = 0;
+  hitOn(fight, phantom, 5);
+  fight.to(66); // centre return tick
+  assert.equal(fight.p.getCombat().getTarget(), null, "boss lock cleared on centre return");
+  assert.equal(movementResets, 0, "centre return does not reset movement queue");
+});
+
+test("a phantom struck before its volley's +2 projectile tick fires no projectiles or hits", (t) => {
+  const fight = recorded(t);
+  fight.to(66); // first echo volley casts at +66 (split at +61, nextAttackAt = +66)
+  const phantom = fight.area.getNpcs().find((npc) => npc.getId() === 8918);
+  assert.ok(phantom, "phantom is present on volley cast tick");
+  fight.to(67); // +1 after cast: strike the phantom before +2
+  hitOn(fight, phantom, 5);
+  fight.to(73);
+  const projsAt68 = fight.at(68).filter((entry) => entry.startsWith("proj "));
+  assert.equal(projsAt68.length, 2, "only the real boss fires its two projectiles, not the vanished phantom");
+  assert.equal(hits(fight, 70).length, 1, "only one first-projectile hit lands");
+  assert.equal(hits(fight, 72).length, 1, "only one second-projectile hit lands");
+});
+
+test("5-hit melee skips a tick when the player steps out and resumes if they step back beside her", (t) => {
+  const fight = recorded(t);
+  fight.to(33); // teleport melee swing at +33, hits at +34..+38
+  fight.p.moveTo(fight.area.arenaTile(3295, 5915)); // step away before +34
+  fight.to(34);
+  assert.equal(hits(fight, 34).length, 0, "no hit while out of melee range");
+  fight.p.moveTo(fight.area.arenaTile(3295, 5917)); // step back beside her for +35..+38
+  fight.to(38);
+  for (const tick of [35, 36, 37, 38]) {
+    assert.equal(hits(fight, tick).length, 1, `melee resumes at +${tick}`);
+  }
+});

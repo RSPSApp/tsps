@@ -1451,6 +1451,20 @@ test("Trailblazer League 2020: 50 red chinchompas count in Kandarin only", (t) =
   assert.ok(completed(player).includes("catch-50-red-chinchompas-in-kandarin"));
 });
 
+test("Mine 250 Blessed Bone Shards counts every shard a swing gives (rsprox 1105: the task count rose by 1 to 3 a swing, 250 at tick 15584)", (t) => {
+  const answers = custom["league:area-at"];
+  custom["league:area-at"] = [(query) => { query.area = 21; }];
+  t.after(() => { custom["league:area-at"] = answers; });
+  worldLeague = 6;
+  const player = character("shardminer");
+  worldLeague = 4;
+  const shards = core.ItemIdentifiers.BLESSED_BONE_SHARDS;
+  for (let i = 0; i < 83; i++) emit("mining:success", { player, itemId: shards, amount: 3 });
+  assert.ok(!completed(player).includes("mine-250-blessed-bone-shards"), "249 shards");
+  emit("mining:success", { player, itemId: shards, amount: 1 });
+  assert.ok(completed(player).includes("mine-250-blessed-bone-shards"), "250 shards");
+});
+
 test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to the Cosmic Altar'; the medium one does not (Trailblazer Reloaded)", () => {
   const walker = character("cosmicshortcut");
   const cross = (shortcut) => { for (const handler of custom["agility:obstacle"] ?? []) handler({ player: walker, objectId: 17002, shortcut, location: { x: 2400, y: 4404, z: 0 } }); };

@@ -371,8 +371,22 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   const bankHasCard = (player) => (player.getBanks?.() ?? [])
     .some((bank) => Number(bank?.getAmount?.(CARD) ?? 0) > 0);
 
+  /**
+   * Wiki (the Kandarin pages of Trailblazer 2020, Reloaded, Raging Echoes and Demonic Pacts): the Rising Sun and the
+   * Rusty Anchor, in Asgarnia's Falador and Port Sarim, are "automatically completed" on the Barcrawl in a league;
+   * Demonic Pacts' Kandarin page adds the Blue Moon Inn and the Jolly Boar Inn (Varrock).
+   */
+  const ASGARNIA_BARS = (1 << 8) | (1 << 9);
+  const LEAGUE_BARS = { 2: ASGARNIA_BARS, 4: ASGARNIA_BARS, 5: ASGARNIA_BARS, 6: ASGARNIA_BARS | (1 << 0) | (1 << 6) };
+
+  function leagueBars(player) {
+    const query = { player, league: null };
+    api.emitCustomEvent("league:profile", query);
+    return LEAGUE_BARS[Number(query.league)] ?? 0;
+  }
+
   function barMask(player) {
-    return Number(player.getAttribute(BARS_ATTRIBUTE)) | 0;
+    return (Number(player.getAttribute(BARS_ATTRIBUTE)) | 0) | leagueBars(player);
   }
 
   function isSigned(player, bar) {
@@ -452,7 +466,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
 
   /** The bar's signature, sent at once as its bit of varp 77 (live sends it on the signing tick). */
   function sign(player, bar) {
-    player.setAttribute(BARS_ATTRIBUTE, barMask(player) | bar.bit);
+    player.setAttribute(BARS_ATTRIBUTE, (Number(player.getAttribute(BARS_ATTRIBUTE)) | 0) | bar.bit);
     if (quest.getStage(player) === 1) sendVar(player, 1);
   }
 

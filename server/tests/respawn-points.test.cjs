@@ -234,3 +234,22 @@ test('the Knight Waves grant Camelot and set the respawn point', () => {
   PM.emitCustomEvent('respawn-point:grant', { player, key: 'lumbridge', set: true });
   assert.equal(T.pointOf(player), 'lumbridge');
 });
+
+test('the points with a spawn varbit set it, as live does (RuneLite Shortest Path reads them)', () => {
+  const player = actor();
+  const varbits = () => Object.fromEntries(Object.entries(T.SPAWN_VARBITS).map(([key, id]) => [key, player.getPacketSender().getVarbit(id)]));
+  const none = { falador: 0, camelot: 0, edgeville: 0, kourend: 0, fortis: 0 };
+  assert.deepEqual(varbits(), none);
+  done.add(`recruitment_drive:${player.getUsername()}`);
+  line(player, 'Sir Tiffy Cashien', 'Yes, I want to respawn in Falador.', 'player').before();
+  assert.deepEqual(varbits(), { ...none, falador: 1 });
+  PM.emitCustomEvent('respawn-point:grant', { player, key: 'camelot', set: true });
+  assert.deepEqual(varbits(), { ...none, camelot: 1 }, 'a switch turns the old one off');
+  done.add(`song_of_the_elves:${player.getUsername()}`);
+  line(player, 'Crefydd', 'Then it shall be so. From now on, you will respawn in Prifddinas.').before();
+  assert.equal(T.pointOf(player), 'prifddinas');
+  assert.deepEqual(varbits(), none, 'Prifddinas has no varbit');
+  player.setAttribute(T.POINT_ATTRIBUTE, 'edgeville');
+  PM.emitPlayerLogin({ player, username: player.getUsername() });
+  assert.deepEqual(varbits(), { ...none, edgeville: 1 }, 'login sends the saved point');
+});

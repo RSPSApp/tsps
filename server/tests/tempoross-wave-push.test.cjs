@@ -9,7 +9,7 @@ const { Location } = require("../dist/game/model/Location");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const Shared = require("../plugins/minigames/tempoross/Shared.Tempoross");
 const { Cove } = require("../plugins/minigames/tempoross/Cove.Tempoross");
-const { pushDestination, wavePush, betweenCrates, BETWEEN_CRATES } = require("../plugins/minigames/tempoross/Attacks.Tempoross");
+const { Attacks, pushDestination, wavePush, betweenCrates, BETWEEN_CRATES } = require("../plugins/minigames/tempoross/Attacks.Tempoross");
 
 let cove = null;
 let nextIndex = 1;
@@ -127,3 +127,34 @@ test("a player at the edge stays put but is still knocked down", (t) => {
     [cove.tile([3043, 2845, 0]).getX(), cove.tile([3043, 2845, 0]).getY()],
   );
 });
+
+test("the knockdown ends when the wave's tethers drop, so the player can walk off (#7131)", (t) => {
+  knockdownEnds(t, false);
+});
+
+test("a loss inside the wave's two ticks still stands the player up", (t) => {
+  knockdownEnds(t, true);
+});
+
+function knockdownEnds(t, lost) {
+  t.mock.method(RegionManager, "canMoveIsBlocked", () => true);
+  const delayed = [];
+  t.mock.method(Shared, "later", (_fight, _ticks, action) => {
+    delayed.push(action);
+    return { stop() {} };
+  });
+  const player = playerAt(3040, 2849);
+  player.sendMessage = () => {};
+  player.getPacketSender = () => ({ sendVarbit() {}, sendClientScript() {} });
+  const fight = {
+    cove, phase: "surfaced", enraged: false, boss: { performAnimation() {} }, setBoss() {},
+    forEachPlayer: (action) => action(player),
+    tethers: { siteOf: () => null, breakSites() {}, tethered: new Map() },
+  };
+  for (const method of ["sound", "mapGraphic", "placeLoc", "removeLoc"]) t.mock.method(cove, method, () => {});
+  const attacks = new Attacks(fight);
+  attacks.waveHits();
+  assert.equal(player.animations.at(-1).id, 7211);
+  if (lost) attacks.clearAll(); else delayed.forEach((action) => action());
+  assert.equal(player.animations.at(-1).id, 534, "human_getup ends the looping knockdown (rec 1001799 ticks 328 to 330)");
+}

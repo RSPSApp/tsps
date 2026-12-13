@@ -40,6 +40,12 @@ function runEnergyDrain(entity, amount) {
   return passive(entity, "runEnergy") ? 0 : amount;
 }
 
+/** Farming ticks every minute instead of five (tier 1 of Raging Echoes and Demonic Pacts): `farming:player-growth-rate`, asked as a farm is read. */
+function farmingTicks(request) {
+  const ticks = passive(request.player, "farmingTicks");
+  if (ticks) request.rate *= ticks.multiplier;
+}
+
 /** Raging Echoes tier 3: the combat skills' XP, Hitpoints and Prayer included, x2 on top of the league's rate. */
 function combatExperience(event) {
   const combat = passive(event.player, "combatXp");
@@ -138,6 +144,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("league:relic-unlocked", refundBiggerAndBadder);
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);
+  api.onCustomEvent("farming:player-growth-rate", farmingTicks);
   api.onCustomEvent("minigame:points", minigamePoints);
   api.onCustomEvent("minigame:chance", minigameChance);
   api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);

@@ -1,0 +1,380 @@
+/**
+ * Death to the Dorgeshuun's first half: Mistag's favour, the two sets of robes, and showing Zanik round Lumbridge
+ * until she tells the story of her mark (Scenes in Tears.DeathToTheDorgeshuun).
+ *
+ * Captured: a stop counts as its conversation reaches the line that settles it, not as it starts; stepping out of
+ * the castle for the first time plays the sun's scene; the goblins are met by walking near them.
+ */
+const { PAGE, STAGE, BIT, TOUR_BITS } = require("./Script.DeathToTheDorgeshuun");
+
+const LUMBRIDGE = { minX: 3190, maxX: 3270, minY: 3185, maxY: 3265 };
+/** Ours, from the stops' own spread (the mill in the north to the swamp's chapel): past it Zanik speaks up. */
+const TOUR_LIMITS = { minX: 3130, maxX: 3275, minY: 3135, maxY: 3320 };
+const CASTLE = { minX: 3201, maxX: 3216, minY: 3205, maxY: 3233 };
+const GOBLINS = { minX: 3236, maxX: 3264, minY: 3228, maxY: 3262 };
+const UNDERGROUND_Y = 6400;
+const TOUR_EDGE_WARNED_VARBIT = 2266;
+const BOW = 6000;
+const SUN_JINGLE = 103;
+const HAM_ENTRANCE = { landing: [3149, 9652, 0] };
+
+const inside = (player, { minX, maxX, minY, maxY }) => {
+  const at = player.getLocation();
+  return at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY;
+};
+const underground = (player) => player.getLocation().getY() >= UNDERGROUND_Y;
+
+/** The line of a tour conversation that settles its stop. */
+const STOP_LINES = [
+  ["Maybe when I return I can convince them", BIT.DUKE],
+  ["Stop talking about me like I'm not here!", BIT.COMMON],
+  ["Thousands of years ago the gods made our ancestors", BIT.AERECK],
+  ["Thank you!", BIT.SHOP],
+  ["Oh. I see.", BIT.GOBLIN],
+];
+const WAITING_LINES = [
+  "All right. I'll wait for you in the castle cellar",
+  "I'll wait for you back in the castle then",
+  "All right. I'll wait for you back in Lumbridge castle cellar",
+  "Do it quickly, [player name]! We've got to stop Sigmund",
+];
+/** Which alternatives of "Talking to Zanik" fit: before and after each stop, in the transcript's order. */
+const CHATTER = [[0, 1, BIT.DUKE], [2, 3, BIT.COMMON], [4, 5, BIT.SHOP], [6, 7, BIT.GOBLIN], [8, 9, BIT.AERECK]];
+const CHATTER_UNDERGROUND = 10;
+
+function createTour(api, ctx) {
+  const { NpcIdentifiers: N } = api.core;
+  const { script, stagehand, follower } = ctx;
+  const S = script;
+  /** player -> the one-time prompts already given since they came into their place. */
+  const offered = new WeakMap();
+
+  const touring = (player) => ctx.stage(player) === STAGE.TOURING;
+  const tourDone = (player) => (ctx.bits(player) & TOUR_BITS) === TOUR_BITS;
+
+  /** Runs `prompt` once each time the player comes to where `here` holds; a refused one (false) is offered again. */
+  function once(player, key, here, prompt) {
+    let seen = offered.get(player);
+    if (!seen) offered.set(player, seen = new Set());
+    if (!here) seen.delete(key);
+    else if (!seen.has(key) && prompt() !== false) seen.add(key);
+  }
+
+  // --- Mistag, Kazgar, and Zanik in the castle cellar
+
+  function talkMistag({ player, npcId, npc }) {
+    const stage = ctx.stage(player);
+    if (stage === 0 ? !ctx.hasQuest(player, "the_lost_tribe") : stage !== STAGE.STARTED) {
+      if (!touring(player) || !follower.isFollowing(player)) return false;
+      return S.talk(player, npcId, "a-tour-of-lumbridge-mistag", undefined, npc);
+    }
+    return S.talk(player, npcId, "out-of-the-dark-talking-to-mistag", undefined, npc);
+  }
+
+  function talkKazgar({ player, npcId, npc }) {
+    if (!follower.isFollowing(player)) return false;
+    const stage = ctx.stage(player);
+    if (stage >= STAGE.TOURING && stage < STAGE.CAUGHT) return S.talk(player, npcId, "a-tour-of-lumbridge-kazgar", undefined, npc);
+    if (stage === STAGE.REVIVED) return S.talk(player, npcId, "showdown-with-sigmund-talking-to-kazgar", undefined, npc);
+    return false;
+  }
+
+  const petLine = () => S.pick("out-of-the-dark-talking-to-zanik-with-two-sets-of-ham-robes", "You should pick up your pet");
+
+  /** Zanik in the castle cellar: before her robes, or waiting there to be fetched. */
+  function talkCellar(player, npcId, npc) {
+    const stage = ctx.stage(player);
+    if (stage === STAGE.STARTED) {
+      if (!ctx.hasBit(player, BIT.MET_ZANIK)) {
+        S.talk(player, npcId, "out-of-the-dark-talking-to-zanik", undefined, npc);
+        ctx.setBit(player, BIT.MET_ZANIK);
+        return true;
+      }
+      return S.talk(player, npcId, ctx.hasTwoRobeSets(player)
+        ? "out-of-the-dark-talking-to-zanik-with-two-sets-of-ham-robes"
+        : "out-of-the-dark-talking-to-zanik-without-two-sets-of-ham-robes", undefined, npc);
+    }
+    if (follower.place(player) !== "cellar") return false;
+    if (follower.hasPet(player)) return S.play(player, npcId, [petLine()], npc);
+    if (stage === STAGE.REVIVED) return S.talk(player, npcId, "showdown-with-sigmund-talking-to-zanik-after-dismissing-her", undefined, npc);
+    return S.talk(player, npcId, stage === STAGE.TOURING
+      ? "out-of-the-dark-talking-to-zanik-after-dismissing-her"
+      : "ham-infiltrators-talking-to-zanik-while-in-disguise-talking-to-zanik-in-the-lumbridge-cellar", undefined, npc);
+  }
+
+  /** Zanik while she follows on the tour. */
+  const OK_OPTION = "1_aV0e";
+  /** Players who have asked Zanik something in this first conversation. */
+  const askedHer = new WeakSet();
+
+  function talkOnTour(player, npcId, npc) {
+    let name = "a-tour-of-lumbridge-talking-to-zanik";
+    if (!ctx.hasBit(player, BIT.SUN)) {
+      name = underground(player)
+        ? "out-of-the-dark-talking-to-zanik-after-giving-her-the-disguise"
+        : "a-tour-of-lumbridge-talking-to-zanik-in-the-kitchen";
+    }
+    return S.talk(player, npcId, name, name === "a-tour-of-lumbridge-talking-to-zanik" ? () => tourTalk() : undefined, npc);
+  }
+
+  /** The tour's talk with the menu a recording shows: "Follow me!" too, and the reply the Wiki leaves out of its first option. */
+  function tourTalk() {
+    const shared = "out-of-the-dark-talking-to-zanik-after-giving-her-the-disguise";
+    return S.variant("a-tour-of-lumbridge-talking-to-zanik").map((step) => (step.type !== "choice" ? step : {
+      ...step,
+      options: [S.option(shared, "I need to do something else for a bit."), ...step.options.slice(1), S.option(shared, "Follow me!")],
+    }));
+  }
+
+  /** "OK" is offered once she has been asked something. */
+  function chosen({ player, stepId, option }) {
+    if (option?.startsWith("Yes, I'm ")) askedHer.delete(player);
+    else if (ctx.stage(player) === STAGE.STARTED && stepId !== OK_OPTION) askedHer.add(player);
+  }
+
+  function chatter(draw) {
+    if (!touring(draw.player) || draw.options.length !== CHATTER_UNDERGROUND + 1) return;
+    if (!draw.options[CHATTER_UNDERGROUND].steps?.[0]?.text?.startsWith("What are we doing down here?")) return;
+    if (underground(draw.player)) {
+      draw.index = CHATTER_UNDERGROUND;
+      return;
+    }
+    const [before, after, bit] = CHATTER[Math.floor(Math.random() * CHATTER.length)];
+    draw.index = ctx.hasBit(draw.player, bit) ? after : before;
+  }
+
+  // --- The stops
+
+  /** A stop that counts towards the tour, with what is said on a second visit. */
+  function stop(bit, name, again) {
+    return ({ player, npcId, npc }) => {
+      if (!touring(player) || !follower.isFollowing(player)) return false;
+      if (!ctx.hasBit(player, bit)) return S.talk(player, npcId, name, undefined, npc);
+      if (!again) return false;
+      return typeof again === "string" ? S.talk(player, npcId, again, undefined, npc) : S.play(player, npcId, again(), npc);
+    };
+  }
+
+  /** The shop keeper once she has her souvenirs (captured). */
+  function shopAgain() {
+    const how = S.pick("a-tour-of-lumbridge-shop-keeper-assistant", "How about you?");
+    const steps = S.variant("a-tour-of-lumbridge-shop-keeper-assistant");
+    return [
+      S.pick("a-tour-of-lumbridge-shop-keeper-assistant", "Can I help you at all?"),
+      S.say("Zanik", "No thank you, I have all I need!"),
+      ...steps.slice(steps.indexOf(how)),
+    ];
+  }
+
+  const talkDuke = stop(BIT.DUKE, "a-tour-of-lumbridge-duke-horacio", "a-tour-of-lumbridge-duke-horacio-talking-to-duke-huracio-a-second-time");
+  const talkCommoner = stop(BIT.COMMON, "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge",
+    "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again");
+  const talkAereck = stop(BIT.AERECK, "a-tour-of-lumbridge-father-aereck");
+  const shopStop = stop(BIT.SHOP, "a-tour-of-lumbridge-shop-keeper-assistant", shopAgain);
+  const LUMBRIDGE_SHOP = new Set([N.SHOP_KEEPER, N.SHOP_ASSISTANT]);
+  const talkShop = (event) => LUMBRIDGE_SHOP.has(event.npcId) && shopStop(event);
+
+  function meetGoblins(player) {
+    if (S.chatOpen(player)) return false;
+    return S.talk(player, N.GOBLIN_30, "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest");
+  }
+
+  function talkGoblin({ player }) {
+    if (!touring(player) || ctx.hasBit(player, BIT.GOBLIN) || !follower.isFollowing(player)) return false;
+    return S.talk(player, N.GOBLIN_30, "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest");
+  }
+
+  // The Wiki records these conversations, but does not establish whether they
+  // repeat or when an optional visit is recorded. No tour progress is awarded.
+  const OPTIONAL = {
+    [N.MILLIE_MILLER]: "a-tour-of-lumbridge-millie-miller",
+    [N.FATHER_URHNEY]: "a-tour-of-lumbridge-father-urhney",
+    [N.GEE]: "a-tour-of-lumbridge-gee-or-donie",
+    [N.DONIE]: "a-tour-of-lumbridge-gee-or-donie",
+    [N.FRED_THE_FARMER]: "a-tour-of-lumbridge-fred-the-farmer",
+    [N.CANDLE_SELLER]: "a-tour-of-lumbridge-candle-seller",
+    [N.BORDER_GUARD]: "a-tour-of-lumbridge-border-guard",
+    [N.BORDER_GUARD_2]: "a-tour-of-lumbridge-border-guard",
+    [N.COOK_7]: "a-tour-of-lumbridge-cook",
+    [N.BOB_15]: "a-tour-of-lumbridge-bob",
+    [N.HANS]: "a-tour-of-lumbridge-hans",
+    [N.LUMBRIDGE_GUIDE]: "a-tour-of-lumbridge-lumbridge-guide",
+  };
+
+  function talkOptional({ player, npc, npcId }) {
+    const name = OPTIONAL[npcId];
+    if (!name || !touring(player) || !follower.isFollowing(player)) return false;
+    const request = { player, npc, npcId, variant: { page: PAGE, variant: name }, select: (steps) => S.answered(name, steps), exact: true, handled: false };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return request.handled === true;
+  }
+
+  /**
+   * The tutors who took over from the Wiki page's skill tutors. Zanik's part of the conversation is the page's
+   * (Captain Harlan's is the recording's, whose words differ), then the tutor's own talk carries on.
+   */
+  const firstLines = (name) => {
+    const steps = S.variant(name);
+    const menu = steps.findIndex((step) => step.type === "choice");
+    return menu < 0 ? steps : steps.slice(0, menu);
+  };
+  const TUTORS = {
+    [N.CADMUS]: () => firstLines("a-tour-of-lumbridge-crafting-tutor"),
+    [N.WILFRED]: () => firstLines("a-tour-of-lumbridge-woodsman-tutor"),
+    [N.CAPTAIN_HARLAN]: () => [
+      S.pick("a-tour-of-lumbridge-melee-combat-tutor", "I'm Zanik of the Dorgeshuun!"),
+      S.say("Melee combat tutor", "Hello there, Zanik! You look like a strong fighter!"),
+      S.pick("a-tour-of-lumbridge-melee-combat-tutor", "I've been training on giant frogs!"),
+      S.say("Melee combat tutor", "Well, you don't need any help from me then. How about you, adventurer?"),
+    ],
+  };
+
+  function talkTutor({ player, npc, npcId, definition }) {
+    const lines = TUTORS[npcId];
+    if (!lines || !touring(player) || !follower.isFollowing(player)) return false;
+    const steps = lines().map((step) => (/ tutor$/.test(step.speaker ?? "") ? { ...step, speaker: definition.getName() } : step));
+    return S.play(player, npcId, [...steps, S.run(() => api.emitCustomEvent("npc-dialogue:start", {
+      player, npc, npcId, handled: false,
+      select: (own) => {
+        const menu = own.findIndex((step) => step.type === "choice");
+        return menu > 0 ? own.slice(menu) : own;
+      },
+    }))], npc);
+  }
+
+  // --- Walking about with her
+
+  /** Her first sight of the sky, where the player stands as they leave the castle. */
+  function seeSun(player) {
+    if (S.chatOpen(player)) return false;
+    const at = player.getLocation();
+    const [x, y, z] = [at.getX(), at.getY(), at.getZ()];
+    const state = stagehand.begin(player, "sun");
+    stagehand.open(player, state, { name: "dttd-sun", bounds: [[x - 30, x + 30, y - 30, y + 30, z]] });
+    stagehand.cinematic(player, true);
+    stagehand.actor(state, "zanik", N.ZANIK_7, [x, y - 1, z], [x + 9, y - 6]);
+    stagehand.Scenes.face(player, [x, y - 1]);
+    stagehand.Scenes.camera(player, [x + 9, y - 6, 700], [x, y, 300]);
+    stagehand.jingle(player, SUN_JINGLE);
+    stagehand.at(player, state, 1, () => {
+      stagehand.Scenes.camera(player, [x + 9, y - 6, 3000], [x, y, 300], { rate: 2, rate2: 10 });
+    });
+    stagehand.speak(player, state, N.ZANIK_7, S.variant("a-tour-of-lumbridge-walking-outside-the-castle")
+      .filter((step) => step.type !== "action"), () => {
+      ctx.setBit(player, BIT.SUN);
+      stagehand.leave(player, state);
+      stagehand.cinematic(player, false);
+    });
+    return true;
+  }
+
+  function warnEdge(player) {
+    if (S.chatOpen(player)) return false;
+    player.getPacketSender().sendVarbit(TOUR_EDGE_WARNED_VARBIT, 1);
+    return S.talk(player, N.ZANIK_7, "a-tour-of-lumbridge-walking-too-far-from-lumbridge");
+  }
+
+  function tick(player) {
+    if (!touring(player) || !follower.isFollowing(player)) return;
+    const below = underground(player);
+    const ground = !below && player.getLocation().getZ() === 0;
+    if (!ctx.hasBit(player, BIT.SUN)) {
+      once(player, "sun", ground && !inside(player, CASTLE), () => seeSun(player));
+      return;
+    }
+    if (!ctx.hasBit(player, BIT.GOBLIN)) once(player, "goblins", ground && inside(player, GOBLINS), () => meetGoblins(player));
+    once(player, "edge", !below && !inside(player, TOUR_LIMITS), () => warnEdge(player));
+  }
+
+  /** The way into the H.A.M. base: not on the tour, and not again once Sigmund's plan is known. */
+  function enterBase(event) {
+    const { player } = event;
+    if (!follower.isFollowing(player)) return;
+    const stage = ctx.stage(player);
+    const name = stage === STAGE.TOURING ? "a-tour-of-lumbridge-trying-to-enter-the-h-a-m-hideout"
+      : stage === STAGE.REVIVED ? "showdown-with-sigmund-attempting-to-go-back-into-ham-hideout" : null;
+    if (!name) return;
+    event.handled = true;
+    player.setPositionToFace(event.object.getLocation());
+    S.talk(player, N.ZANIK_7, name);
+  }
+
+  /** Dorgesh-Kaan's doors on the tour: the guard turns the player away and Zanik is sorry. */
+  function enterCity(event) {
+    const { player } = event;
+    if (!touring(player) || !follower.isFollowing(player)) return;
+    event.handled = true;
+    S.talk(player, N.CAVE_GOBLIN_GUARD, "a-tour-of-lumbridge-trying-to-enter-dorgesh-kaan");
+  }
+
+  // --- The transcript's own steps
+
+  function handleLine(request) {
+    const { player, step } = request;
+    const words = String(step?.text ?? step?.player ?? "");
+    const stage = ctx.stage(player);
+    if (!S.onPage(request) || stage < STAGE.STARTED || stage >= STAGE.COMPLETE) return;
+    const after = (fn) => {
+      const previous = request.after;
+      request.after = () => { previous?.(); fn(); };
+    };
+    if (words.startsWith("Pleased to meet you! I'm Zanik")) request.before = () => stagehand.anim(request.npc, BOW);
+    if (stage === STAGE.TOURING && step.speaker !== undefined) {
+      const bit = STOP_LINES.find(([start]) => words.startsWith(start))?.[1];
+      if (bit && !ctx.hasBit(player, bit)) after(() => { if (touring(player)) ctx.setBit(player, bit); });
+    }
+    if (WAITING_LINES.some((start) => words.startsWith(start))) {
+      after(() => {
+        if (follower.place(player) !== "follow") return;
+        follower.setWaiting(player, true);
+        // "I'm going down anyway.": and down they go.
+        if (words.startsWith("I'll wait for you back in the castle")) player.moveTo(new api.core.Location(...HAM_ENTRANCE.landing));
+      });
+    }
+    if (words === "Well then, let's go!" || (words === "Let's go!" && step.player && follower.place(player) === "cellar")) {
+      after(() => { if (follower.place(player) === "cellar" && !follower.hasPet(player)) follower.setWaiting(player, false); });
+    }
+    // Asked for once the tour is over, in Lumbridge: the same story as "Yes please!" (captured).
+    if (words === "Will you tell me about the mark on your forehead?" && step.player && touring(player)
+      && tourDone(player) && inside(player, LUMBRIDGE)) after(() => ctx.tears.mark(player, true));
+  }
+
+  function answer({ player, stepId }) {
+    switch (stepId) {
+      case OK_OPTION: return askedHer.has(player);
+      case "dfr_eE": return follower.hasPet(player);
+      case "acrUHA": return touring(player) && !ctx.hasBit(player, BIT.DUKE);
+      case "of4ilR": return touring(player) && !ctx.hasBit(player, BIT.COMMON);
+      case "W1gmIl": return touring(player) && !ctx.hasBit(player, BIT.AERECK);
+      case "Lvkxg7": return touring(player) && !ctx.hasBit(player, BIT.GOBLIN);
+      case "wLb5wd": return touring(player) && !ctx.hasBit(player, BIT.SHOP);
+      case "1Ciw7b": return touring(player) && tourDone(player);
+      case "du988I": return !tourDone(player);
+      case "ZTNSpz": return tourDone(player) && !inside(player, LUMBRIDGE);
+      default: return null;
+    }
+  }
+
+  function handleAction(event) {
+    const { player, stepId } = event;
+    if (stepId === "ottYm8") {
+      event.handled = true;
+      if (ctx.stage(player) !== STAGE.STARTED || !ctx.hasTwoRobeSets(player)) return;
+      ctx.takeOneRobeSet(player);
+      ctx.advance(player, STAGE.TOURING);
+      follower.sync(player);
+    } else if (stepId === "ls2RSW") {
+      event.handled = true;
+      event.end = true;
+      ctx.tears.mark(player);
+    }
+  }
+
+  return {
+    talkMistag, talkKazgar, talkCellar, talkOnTour, chatter, chosen, talkDuke, talkCommoner, talkAereck, talkShop, talkGoblin,
+    talkOptional, talkTutor, tick, once, enterBase, enterCity, handleLine, answer, handleAction, seeSun,
+    inLumbridge: (player) => inside(player, LUMBRIDGE),
+  };
+}
+
+module.exports = { createTour, inside, underground };

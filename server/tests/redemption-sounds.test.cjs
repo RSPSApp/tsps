@@ -18,7 +18,7 @@ const { Sound } = require("../dist/game/Sound");
 
 const ACTIVATION = 2680;
 const HEAL = 2681;
-const TURN_OFF = 2663;
+const DEPLETED = 2672;
 const HEAL_GRAPHIC = 436;
 
 let core;
@@ -31,7 +31,8 @@ function praying(t, { hp = 99, prayer = 60, prayerLevel = 80 } = {}) {
   const p = new Player(null);
   p.getSession = () => ({ sendClientPacket: () => true, write: () => true });
   p.setUsername("redemptiontest");
-  p.sendMessage = () => {};
+  const messages = [];
+  p.sendMessage = (message) => { messages.push(message); };
   const skills = p.getSkillManager();
   skills.setMaxLevels(core.Skill.HITPOINTS, 99, false);
   skills.setCurrentLevel(core.Skill.HITPOINTS, hp, false);
@@ -45,7 +46,7 @@ function praying(t, { hp = 99, prayer = 60, prayerLevel = 80 } = {}) {
   p.performGraphic = (graphic) => { graphics.push({ id: graphic.getId(), hp: p.getHitpoints(), heard: heard.length }); return perform(graphic); };
   t.after(() => core.TaskManager.cancelTasks(p));
   return {
-    p, heard, graphics,
+    p, heard, graphics, messages,
     ids: () => heard.map((sound) => sound.id),
     count: (id) => heard.filter((sound) => sound.id === id).length,
     hit: (damage) => p.getCombat().getHitQueue().applyDamage(new HitDamage(damage, HitMask.RED)),
@@ -87,12 +88,34 @@ test("the heal plays 2681 once, with the graphic and the heal, on the hit that t
   assert.equal(w.count(HEAL), 1, "the prayer is off now: no second heal sound");
 });
 
-test("the prayers that were on go off with one sound, not one each", (t) => {
+// Recordings 101111 t1937-1938 and 101613 t3278-3280.
+test("only Redemption goes off with the heal; the others run out on the next tick", (t) => {
   const w = praying(t, { hp: 12, prayer: 40 });
   for (const prayer of [PrayerHandler.REDEMPTION, PrayerHandler.PIETY, PrayerHandler.PROTECT_ITEM]) w.p.getPrayerActive()[prayer] = true;
+  PrayerHandler.startDrain(w.p);
   w.hit(5);
-  assert.deepEqual(w.ids(), [HEAL, TURN_OFF]);
-  assert.ok(!w.p.getPrayerActive().some(Boolean), "every prayer is off");
+  PrayerHandler.processDrain(w.p); // the same tick's drain, which runs after the hits
+  assert.deepEqual(w.ids(), [HEAL]);
+  assert.deepEqual(w.messages, []);
+  const on = () => w.p.getPrayerActive().flatMap((active, id) => active ? [id] : []);
+  assert.deepEqual(on(), [PrayerHandler.PROTECT_ITEM, PrayerHandler.PIETY].sort((a, b) => a - b));
+
+  PrayerHandler.processDrain(w.p);
+  assert.deepEqual(w.ids(), [HEAL, DEPLETED]);
+  assert.deepEqual(w.messages, ["You have run out of prayer points, you can recharge at an altar."]);
+  assert.deepEqual(on(), []);
+});
+
+// Recordings 101492 t232 and 101591 t13027.
+test("Redemption on its own goes off with the heal and no run-out message", (t) => {
+  const w = praying(t, { hp: 12, prayer: 40 });
+  w.p.getPrayerActive()[PrayerHandler.REDEMPTION] = true;
+  PrayerHandler.startDrain(w.p);
+  w.hit(5);
+  for (let tick = 0; tick < 3; tick++) PrayerHandler.processDrain(w.p);
+  assert.deepEqual(w.ids(), [HEAL]);
+  assert.deepEqual(w.messages, []);
+  assert.equal(w.p.isDrainingPrayer(), false);
 });
 
 test("a hit that kills plays nothing: Redemption cannot save from it", (t) => {

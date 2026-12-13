@@ -31,6 +31,11 @@ once per tick while a prayer is on. Tests: `server/tests/prayer-drain.test.cjs`.
   of Prayer points!", sent on the same tick, with an extra copy of the switch-off sound on
   top of the per-prayer ones; the recordings have only the per-prayer sounds.
 
+- Redemption (`CombatFactory.handleRedemption`) takes Prayer to 0 and switches only itself off with the
+  heal, without a message or switch-off sound. Other prayers stay on until the next tick, when they go
+  off with the run-out line and synth 2672 (recordings 101111 t1937-1938, 101613 t3278-3280). With only
+  Redemption on there is no run-out line (101492 t232, 101591 t13027).
+
 ## Resetting the counter
 
 The Wiki's [Prayer](https://oldschool.runescape.wiki/w/Prayer) page says the prayer fraction (the
@@ -47,8 +52,6 @@ about 40, a recharge moved the next point from about 10 ticks away to a full 60 
 
 ## Not covered
 
-- Redemption (`CombatFactory.handleRedemption`) still switches the prayers off at once with its
-  own message; no recording was checked for it.
 - The "You have been disabled and can no longer use protection prayers." texts of the prayer
   block (`PrayerHandler.canUse`, `CombatFactory`) differ from the recorded "You've been injured and
   can't use protection prayers!".

@@ -31,6 +31,7 @@ function fixture(t, { points = 50 } = {}) {
     sendSoundEffect(...args) { sounds.push(args); return sender; },
     sendString(text) { strings.push(text); return sender; },
     sendVarbit(...args) { varbits.push(args); return sender; },
+    sendQuickPrayersState(on) { varbits.push([4103, on ? 1 : 0]); return sender; },
   }, { get: (target,key) => target[key] ?? (() => sender) });
   t.mock.method(player, 'getPacketSender', () => sender);
   t.mock.method(player, 'sendMessage', (text) => messages.push(text));
@@ -173,6 +174,15 @@ test('a stale drain flag after the last manual off cannot emit a depletion sound
 });
 
 
+test('clicking a prayer at 0 points only sends its state back: the client prints the line and plays the sound', t => {
+  const f=fixture(t,{points:0});
+  PrayerHandler.togglePrayer(f.player,9);
+  assert.ok(!PrayerHandler.isActivated(f.player,PrayerHandler.THICK_SKIN));
+  assert.deepEqual(f.messages,[]);
+  assert.deepEqual(f.sounds,[]);
+  assert.deepEqual(f.varbits,[[PrayerData.THICK_SKIN.configId,0]]);
+});
+
 test('actual quick-prayer toggles play four activations but one manual group-off, with a quiet preset preclear', t => {
   t.mock.method(PluginManager,'emitPrayerDisabled',()=>null);
   const f=fixture(t);f.player.getSkillManager().setMaxLevel(Skill.DEFENCE,99);
@@ -192,6 +202,14 @@ test('actual quick-prayer toggles play four activations but one manual group-off
   assert.deepEqual(f.sounds,[],'empty-preset refusal adds no activation/off');
 });
 
+test('the orb goes dark again when the Ruinous Powers book is open', t => {
+  const f=fixture(t);
+  f.player.setAttribute(PrayerHandler.RUINOUS_BOOK_ATTRIBUTE,true);
+  f.player.getQuickPrayers().handleWidgetAction(541,4,1);
+  assert.deepEqual(f.messages,[]);
+  assert.deepEqual(f.varbits,[[4103,0]]);
+});
+
 test('the quick-prayer orb refuses with the recorded lines: none selected, then 0 Prayer points', t => {
   t.mock.method(PluginManager,'emitPrayerDisabled',()=>null);
   const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
@@ -199,17 +217,18 @@ test('the quick-prayer orb refuses with the recorded lines: none selected, then 
   assert.notEqual(orb,null);
   const f=fixture(t);const quick=f.player.getQuickPrayers();
   quick.setPrayers(Array(30).fill(null));
-  // Recordings 237/01098 t7384, 241/1001364 t1364 (nothing selected): the line, no varbit.
+  // Recordings 237/01098 t7384, 241/1001364 t1364 (nothing selected): the line, then varp 375 clears the orb.
   assert.equal(quick.handleWidgetAction(orb>>16,orb&0xffff,1),true);
   assert.deepEqual(f.messages,["You haven't selected any quick-prayers."]);
   assert.deepEqual(f.sounds,[]);
-  assert.deepEqual(f.varbits,[]);
+  assert.deepEqual(f.varbits,[[4103,0]]);
   const selected=Array(30).fill(null);selected[PrayerHandler.PROTECT_FROM_MELEE]=PrayerData.PROTECT_FROM_MELEE;
   quick.setPrayers(selected);
-  f.player.getSkillManager().setCurrentLevel(Skill.PRAYER,0,false);f.messages.length=0;
-  // Recording 243/1002313 t5770-5773: every 0-point orb click sends this line, no sound, no varbit.
+  f.player.getSkillManager().setCurrentLevel(Skill.PRAYER,0,false);f.messages.length=0;f.varbits.length=0;
+  // Recordings 101104 t1407, 101168 t670: every 0-point orb click sends this line and clears the orb, no sound.
   quick.handleWidgetAction(orb>>16,orb&0xffff,1);quick.handleWidgetAction(orb>>16,orb&0xffff,1);
   assert.deepEqual(f.messages,["You've run out of prayer points.","You've run out of prayer points."]);
+  assert.deepEqual(f.varbits,[[4103,0],[4103,0]]);
   assert.deepEqual(f.sounds,[]);
   assert.equal(f.player.getPrayerActive().some(Boolean),false);
 });

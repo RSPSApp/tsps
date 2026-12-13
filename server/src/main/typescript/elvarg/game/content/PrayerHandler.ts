@@ -364,9 +364,9 @@ export class PrayerHandler {
         if (character.isPlayer()) {
             const player = character.getAsPlayer();
             if (player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
+                // The client's own script (cs2 462) prints "You need to recharge your Prayer at an
+                // altar." with its sound; live only sends the prayer's state back (100896 t3345).
                 PrayerHandler.sendState(player, pd, false);
-                player.sendMessage("You do not have enough Prayer points.");
-                Sounds.sendSound(player, Sound.PRAYER_INSUFFICIENT);
                 return;
             }
             if (!PrayerHandler.canUse(player, pd, true)) {

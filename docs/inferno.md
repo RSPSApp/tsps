@@ -73,7 +73,7 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
   three-tick animation before stepping off, and its first attack is rise + 9 (see below).
   `mole_burrow_down` (1641) plays on the dig. Both burrow sounds are area sounds of range 10.
 - **Jal-MejRah** attacks at 4 tiles (the Wiki's "only 4 squares") and its run-energy drain is
-  prevented by Protect from Missiles. A bite that lands drains one point off every combat stat on a
+  prevented by Protect from Missiles, read on the bite's attack tick like the hit itself. A bite that lands drains one point off every combat stat on a
   chance - the Wiki's "a chance to drain all combat stats by 1 on every successful hit" - and the bat
   keeps nothing for itself. A missed bite drains no stat; run energy goes either way ("every hit").
 - **Jal-Nib** nest in the 3x3 centred on (2266,5346), at most two per tile, facing south, and walk to
@@ -84,8 +84,17 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
   and end height in the packet's quarters - and flies 8 cycles a tile, not the engine's default. Jal-Zek
   28/0/32/400->124, Jal-Xil 60/16/0/256->124, Jal-Ak 28/16/32/160->124 on magic and 10/16/32/160->124
   on a rock, AkRek-Mej 28/16/32/80->124, AkRek-Xil 10/16/32/80->124, Jal-MejRah 10/16/128/200->124.
-  The impact graphic goes out with the cast, delayed by the flight, and the hit is queued
-  `ceil(cycles / 30)` ticks out.
+  The impact graphic goes out with the cast, delayed by the flight, and the hit is queued with the
+  cast to land `floor(cycles / 30)` ticks out: of the 1,515 recorded shots whose flight is not a whole
+  number of ticks, 1,512 splat on the rounded-down tick and none on the rounded-up one alone.
+- **Protection prayers are read on the attack's tick**, as for most monsters: the shot is queued as it
+  is fired, so the engine reads the prayer then (after that tick's clicks), and whatever is up as it
+  lands does not matter. Live, over every creature's shots: a prayer up on the attack's tick and down
+  by the impact blocked all 492 such shots; one up at the impact only let 18 of 34 through for damage.
+  This is what makes off-tick flicking between a Jal-Xil and a Jal-Zek work. Jal-Ak picks its style
+  off the prayer up three ticks before its shot (the Wiki's "3 ticks before each attack"; live: 226 of
+  226 shots), then that shot is blocked or not by the prayer up as it fires, like the others. JalTok-Jad keeps its own
+  rule (below): its shot leaves three ticks after its tell, and the prayer is read then.
 - **Attack sounds are per style**, with the delays live sends: Jal-Xil's `snipe` (598) delay 50 when
   shooting and 0 when swinging; `magmaquiris_attack` (595) on the blob family's magic and melee, nothing
   on a rock; AkRek-Mej 595 with `barrage_impact` (3528), AkRek-Ket 595, AkRek-Xil's `rock_impact`
@@ -196,6 +205,10 @@ repeat this wave."; the wave then completes as usual, 1548 goes to 2 with "The I
 You may now log out.", and the run is saved at the wave it would have played next, with the supports'
 damage, so the next login resumes there. A logout forced with a wave under way repeats that wave. A
 logout never pays TokKul.
+
+The resumed run leaves the player on the tile they logged out on, as live's did (out and back in on
+the same tile north of a support, not the arena's middle). Live's resumed run sent the Inferno track on
+the login's 4th recorded tick and "Wave: 66" on its 15th; ours now does the same (one sample).
 
 ## Where this goes against the Wiki
 

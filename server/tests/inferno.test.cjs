@@ -239,9 +239,10 @@ function createWorld() {
 
       getHits() { return this.splats; }
     },
-    // The hit queue applies a hit on its landing tick, once the attack that armed it is done - which
-    // is where `onApplied` hears what it took. The fake applies it from `tick`, below.
-    CombatFactory: { addPendingHit: (hit) => { world.hits.push(hit); (world.queued ??= []).push(hit); } },
+    // The hit queue applies a hit on its landing tick (its delay on from the tick it was queued), once
+    // the attack that armed it is done - which is where `onApplied` hears what it took. The fake applies
+    // it from `tick`, below.
+    CombatFactory: { addPendingHit: (hit) => { hit.queuedAt = world.cycle; world.hits.push(hit); (world.queued ??= []).push(hit); } },
     PrayerHandler: { PROTECT_FROM_MAGIC: 16, PROTECT_FROM_MISSILES: 17, isActivated: (mob, prayer) => mob.prayers?.has(prayer) === true },
     Projectile: class {
       constructor(from, to, target, id, delay, speed, startHeight, endHeight) {
@@ -257,7 +258,7 @@ function createWorld() {
         };
       }
       static flightDistance(start, end) { return Math.max(Math.abs(start.getX() - end.getX()), Math.abs(start.getY() - end.getY())); }
-      static arrivalCycles() { return 60; }
+      static arrivalCycles() { return world.arrivalCycles ?? 60; }
       static arrivalTicks() { return 2; }
       static centreOf(mob) { const offset = (mob.getSize() - 1) >> 1; return mob.getLocation().transform(offset, offset); }
       sendProjectile() { world.projectiles++; world.areaProjectiles.push(this); }
@@ -362,8 +363,10 @@ function tick(player, ticks = 1) {
       world.tasks.splice(world.tasks.indexOf(scheduled), 1);
       scheduled.task.execute();
     }
-    // What landed this tick takes its hitpoints now, after the run's own tick armed it.
-    for (const hit of world.queued?.splice(0) ?? []) {
+    // What lands this tick takes its hitpoints now, after the run's own tick armed it.
+    for (const hit of [...(world.queued ?? [])]) {
+      if (world.cycle < hit.queuedAt + (hit.delay ?? 0)) continue;
+      world.queued.splice(world.queued.indexOf(hit), 1);
       for (const splat of hit.getHits?.() ?? []) for (const observer of splat.observers) observer(splat.damage);
     }
     run.processRun({ player });
@@ -380,10 +383,13 @@ const living = (id) => world.npcs.filter((npc) => npc.id === id && npc.registere
 const kill = (npc) => npc.setHitpoints(0);
 const killWave = (session) => [...session.npcs].forEach(kill);
 
-/** A run saved between waves: the player logged in where they were saved, in the arena. */
-function startAt(wave, attributes = {}) {
+// A resumed run's first wave comes this many ticks after the login rebuilds it (Run.Inferno.js).
+const RESUME_TICKS = 16;
+
+/** A run saved between waves: the player logged in where they were saved, the arena's middle. */
+function startAt(wave, attributes = {}, at = new Location(2270, 5344, 0)) {
   const player = new FakePlayer({ [run.ATTR_WAVE]: wave, ...attributes });
-  player.moveTo(new Location(2271, 5343, 0));
+  player.moveTo(at);
   run.resumeRun({ player });
   return { player, session: run.sessionOf(player) };
 }
@@ -461,7 +467,7 @@ test('a run raises three supports and opens with Jal-Nib on a support and a bat 
 
 test('a damaged support draws a later stage, and collapses on whatever stands beside it', () => {
   const { player, session } = startAt(1);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const support = session.supports[0];
   support.npc.setHitpoints(100);
   tick(player);
@@ -490,7 +496,7 @@ test('a damaged support draws a later stage, and collapses on whatever stands be
 
 test("the Jad wave's scripted collapse crushes what stands beside a pillar too", () => {
   const { player, session } = startAt(66);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   player.setHitpoints(86);
   player.moveTo(session.supports[0].npc.getLocation().transform(-1, 0));
   // The wave's last creature dies: the wave completes and the three pillars come down with it.
@@ -513,7 +519,7 @@ test('fallen supports stay down when a run resumes', () => {
 
 test('a Jal-Ak splits into three blobs that hold the wave open', () => {
   const { player, session } = startAt(4);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const blob = [...session.npcs].find((npc) => npc.id === Npcs.JAL_AK);
   [...session.npcs].filter((npc) => npc !== blob).forEach(kill);
   kill(blob);
@@ -536,7 +542,7 @@ test('a Jal-Ak splits into three blobs that hold the wave open', () => {
 
 test('Jal-Zek raises a fallen creature once, at half health', () => {
   const { player, session } = startAt(36);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const bat = [...session.npcs].find((npc) => npc.id === Npcs.JAL_MEJRAH);
   const mager = [...session.npcs].find((npc) => npc.id === Npcs.JAL_ZEK);
   kill(bat);
@@ -567,7 +573,7 @@ test('Jal-Zek raises a fallen creature once, at half health', () => {
 
 test("a reviving Jal-Zek turns back to the player one tick before it attacks again", () => {
   const { player, session } = startAt(36);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const bat = [...session.npcs].find((npc) => npc.id === Npcs.JAL_MEJRAH);
   const mager = [...session.npcs].find((npc) => npc.id === Npcs.JAL_ZEK);
   kill(bat);
@@ -602,7 +608,7 @@ test("a reviving Jal-Zek turns back to the player one tick before it attacks aga
 
 test('a meleer digs 50 ticks into the wave and comes up with its north-east tile on the player', () => {
   const { player, session } = startAt(9);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const meleer = [...session.npcs].find((npc) => npc.id === Npcs.JAL_IMKOT);
   // Wiki (Jal-ImKot): 50 ticks after the wave opens, not 15 after its last attack.
   tick(player, 49);
@@ -638,7 +644,7 @@ test('a meleer digs 50 ticks into the wave and comes up with its north-east tile
 
 test('a Jal-ImKot raised by a Jal-Zek starts its burrow clock over', () => {
   const { player, session } = startAt(42);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const meleer = [...session.npcs].find((npc) => npc.id === Npcs.JAL_IMKOT);
   const mager = [...session.npcs].find((npc) => npc.id === Npcs.JAL_ZEK);
   kill(meleer);
@@ -662,7 +668,7 @@ test('a Jal-ImKot raised by a Jal-Zek starts its burrow clock over', () => {
 
 test("a swing inside a meleer's first 30 ticks does not re-arm the dig clock", () => {
   const { player, session } = startAt(9);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const meleer = [...session.npcs].find((npc) => npc.id === Npcs.JAL_IMKOT);
   tick(player, 10); // wave tick 20
   meleer.__infernoLastStrike = world.cycle; // its swing, 10 ticks after it appeared (the Wiki's guard)
@@ -675,7 +681,7 @@ test("a swing inside a meleer's first 30 ticks does not re-arm the dig clock", (
 
 test('every swing past the first 30 ticks re-arms a meleer\'s dig clock, so one trading blows never goes down', () => {
   const { player, session } = startAt(9);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const meleer = [...session.npcs].find((npc) => npc.id === Npcs.JAL_IMKOT);
   tick(player, 30); // wave tick 40, past the guard
   meleer.__infernoLastStrike = world.cycle; // a swing on the player
@@ -690,7 +696,7 @@ test('every swing past the first 30 ticks re-arms a meleer\'s dig clock, so one 
 test('the Jad waves call healers at half health, then hand over to TzKal-Zuk', () => {
   const { player, session } = startAt(67);
   assert.equal(session.supports.length, 0);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const jad = [...session.npcs].find((npc) => npc.id === Npcs.JALTOK_JAD);
   assert.equal(jad.attackDelay, 4);
   jad.setHitpoints(170);
@@ -717,7 +723,7 @@ test('the Jad waves call healers at half health, then hand over to TzKal-Zuk', (
 test("a Jad's healers go with its body, not with the killing blow", () => {
   const { player, session } = startAt(67);
   world.random = 0;
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const jad = [...session.npcs].find((npc) => npc.id === Npcs.JALTOK_JAD);
   jad.setHitpoints(170);
   tick(player);
@@ -739,7 +745,7 @@ test("a Jad's healers go with its body, not with the killing blow", () => {
 test('Inferno Yt-HurKot heal JalTok-Jad 15-24 every 4 ticks (Wiki)', () => {
   const { player, session } = startAt(67);
   world.random = 0;
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const jad = [...session.npcs].find((npc) => npc.id === Npcs.JALTOK_JAD);
   jad.setHitpoints(170);
   tick(player);
@@ -760,7 +766,7 @@ test('Inferno Yt-HurKot heal JalTok-Jad 15-24 every 4 ticks (Wiki)', () => {
 test('a Yt-HurKot drawn onto the player never heals its Jad again (running through Jad)', () => {
   const { player, session } = startAt(67);
   world.random = 0;
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const jad = [...session.npcs].find((npc) => npc.id === Npcs.JALTOK_JAD);
   const earlier = new Set(world.npcs);
   jad.setHitpoints(170);
@@ -782,7 +788,7 @@ test('a Yt-HurKot drawn onto the player never heals its Jad again (running throu
 
 test("a Jad's healers walk up beside it, never onto its model", () => {
   const { player, session } = startAt(67);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const jad = [...session.npcs].find((npc) => npc.id === Npcs.JALTOK_JAD);
   const earlier = new Set(world.npcs);
   jad.setHitpoints(170);
@@ -833,7 +839,7 @@ test("a Jad's healers walk up beside it, never onto its model", () => {
 test('Inferno Yt-HurKot heal from two tiles out, the range live shows', () => {
   const { player, session } = startAt(67);
   world.random = 0;
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const jad = [...session.npcs].find((npc) => npc.id === Npcs.JALTOK_JAD);
   const earlier = new Set(world.npcs);
   jad.setHitpoints(170);
@@ -855,7 +861,7 @@ test('Inferno Yt-HurKot heal from two tiles out, the range live shows', () => {
 
 test('Inferno Yt-HurKot do not respawn when JalTok-Jad heals to full and drops again (Wiki)', () => {
   const { player, session } = startAt(67);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const jad = [...session.npcs].find((npc) => npc.id === Npcs.JALTOK_JAD);
   const earlier = new Set(world.npcs);
   jad.setHitpoints(170);
@@ -964,7 +970,7 @@ test('JalTok-Jad launches 3 ticks after its tell, as recorded: the prayer then c
 
 test('TzKal-Zuk: the glyph shields, summons arrive on cue and his death wins the cape', () => {
   const { player, session } = startAt(69);
-  tick(player, 10 + 4); // the transition's message box, then Zuk two ticks on
+  tick(player, RESUME_TICKS + 4); // the transition's message box, then Zuk two ticks on
   const { zuk, glyph } = session.zuk;
   assert.equal(player.getMovementQueue().blocked, true);
   assert.ok(world.removedObjects.includes(30338));
@@ -1058,7 +1064,7 @@ test('a kill slower than the saved best is not a new personal best', () => {
   // Five ticks: any run that starts when it resumes beats it, so the kill below is the slower one.
   const best = 5;
   player.setAttribute(combatAchievements.ATTR_BEST_TICKS, best);
-  tick(player, 10 + 4); // the transition's message box, then Zuk two ticks on
+  tick(player, RESUME_TICKS + 4); // the transition's message box, then Zuk two ticks on
   const { zuk } = session.zuk;
   kill(zuk);
   tick(player, 2);
@@ -1073,7 +1079,7 @@ test('a faster kill does replace the saved best', () => {
   const { player, session } = startAt(69);
   world.random = 0;
   player.setAttribute(combatAchievements.ATTR_BEST_TICKS, 100000);
-  tick(player, 10 + 4); // the transition's message box, then Zuk two ticks on
+  tick(player, RESUME_TICKS + 4); // the transition's message box, then Zuk two ticks on
   const { zuk } = session.zuk;
   kill(zuk);
   tick(player, 2);
@@ -1135,7 +1141,7 @@ test("the saved clock is elapsed ticks, so another process's cycle cannot mispay
   const saved = 500000; // far past this process's cycle count
   const { player, session } = startAt(69, { [run.ATTR_ELAPSED_TICKS]: saved });
   world.random = 0;
-  tick(player, 10 + 4); // the transition's message box, then Zuk two ticks on
+  tick(player, RESUME_TICKS + 4); // the transition's message box, then Zuk two ticks on
   kill(session.zuk.zuk);
   tick(player, 2);
   assert.ok(player.messages.some((message) => message.startsWith('Duration:')), 'the run prints its duration');
@@ -1148,7 +1154,7 @@ test('a death on the tick Zuk falls is still the win, on that tick and on the on
   // On the killing tick: his body is down, the run's own tick has not read it yet.
   const first = startAt(69);
   world.random = 0;
-  tick(first.player, 10 + 4);
+  tick(first.player, RESUME_TICKS + 4);
   kill(first.session.zuk.zuk);
   run.runDeath({ player: first.player, handled: false });
   assert.equal(run.completions(first.player), 1, 'the killing hit is the win, blasts and all');
@@ -1156,7 +1162,7 @@ test('a death on the tick Zuk falls is still the win, on that tick and on the on
   // The tick after: the death block waits for the animation, and a queued hit that lands then - the
   // wave's blasts and the summoned Jad are deliberately still alive - still finds the win made.
   const second = startAt(69);
-  tick(second.player, 10 + 4);
+  tick(second.player, RESUME_TICKS + 4);
   kill(second.session.zuk.zuk);
   tick(second.player);
   assert.equal(second.session.exitAt, -1, 'the death block waits for the animation');
@@ -1301,19 +1307,49 @@ test('TzHaar-Ket-Keh gambles a spare infernal cape for Jal-Nib-Rek, 1/100, takin
   assert.equal(exchange.PET_CHANCE, 100);
 });
 
-test('ranged and magic hits are rolled on impact, so the prayer up then is the one that counts', () => {
+test("a creature's shot is queued on its attack's tick, so the prayer up then is the one that counts", () => {
+  // Live, every creature: a prayer up on the attack's tick and down by the impact blocked all 492 such
+  // shots; one up only at the impact let 18 of 34 through. The engine reads a queued hit's prayer on
+  // the tick it is queued (after the target's clicks), so the shot must be queued as it is fired.
+  const player = new FakePlayer();
+  player.moveTo(new Location(2273, 5354, 0));
+  const mager = new FakeNpc(Npcs.JAL_ZEK, new Location(2273, 5347, 0));
+  const method = new (world.providers.get(Npcs.JAL_ZEK))();
+  world.hits.length = 0;
+  try {
+    world.arrivalCycles = 76; // a fireball of 2.5 ticks' flight
+    method.start(mager, player);
+    assert.deepEqual(method.hits(mager, player), []);
+    assert.equal(world.hits.length, 1, 'queued with the cast, not when it lands');
+    assert.equal(world.hits[0].style, CombatType.MAGIC);
+    assert.equal(world.hits[0].delay, 2, "a 76-cycle flight lands two ticks out (live's splat), not three");
+    world.arrivalCycles = 132;
+    method.start(mager, player);
+    method.hits(mager, player);
+    assert.equal(world.hits[1].delay, 4, '132 cycles: four ticks');
+  } finally {
+    delete world.arrivalCycles;
+    tick(player, 5);
+  }
+});
+
+test("a Jal-MejRah's drain goes by the prayer up on its attack's tick too, not the one up as it lands", () => {
   const player = new FakePlayer();
   const bat = new FakeNpc(Npcs.JAL_MEJRAH, new Location(2270, 5340, 0));
-  bat.registered = true;
   const method = new (world.providers.get(Npcs.JAL_MEJRAH))();
-  world.hits.length = 0;
-  method.start(bat, player);
-  assert.deepEqual(method.hits(bat, player), []);
-  assert.equal(world.hits.length, 0);
-  tick(player, 2);
-  assert.equal(world.hits.length, 1);
-  assert.equal(world.hits[0].style, CombatType.RANGED);
-  assert.equal(player.runEnergy, 97);
+  const bite = (before, after) => {
+    player.runEnergy = 100;
+    player.prayers = new Set(before);
+    method.start(bat, player);
+    method.hits(bat, player);
+    tick(player); // the attack's tick ends with the prayer it started with
+    player.prayers = new Set(after);
+    tick(player, 3); // and it lands (two ticks out), whatever is up by then
+    return player.runEnergy;
+  };
+  world.randoms = [5]; // the unshielded bite's stat roll misses its one in ten
+  assert.equal(bite([17], []), 100, 'up on the attack, down at the impact: no drain');
+  assert.equal(bite([], [17]), 97, 'up only at the impact: drained');
   assert.equal(method.attackDistance(bat), 4, 'Wiki: 4 squares, one further than before');
 });
 
@@ -1581,9 +1617,22 @@ test('a logout asked for mid-wave pauses the run at the wave end and resumes at 
   assert.equal(forced.items.get(Items.TOKKUL) ?? 0, 0);
 });
 
+test('a resumed run keeps the player on their logout tile and calls its wave 16 ticks after the login rebuilds it', () => {
+  // Live's one resumed run: logged out and back in on the same tile, north of the north support,
+  // and "Wave: 66" on the login's 15th recorded tick (ours, at 10, showed on the 9th).
+  const { player, session } = startAt(12, {}, new Location(2275, 5354, 0));
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2275, 5354], 'not moved to the middle');
+  assert.deepEqual([session.previousPlayerTile.getX(), session.previousPlayerTile.getY()], [2275, 5354]);
+  tick(player, 15);
+  assert.ok(!player.messages.some((message) => message.includes('Wave: 12')), 'not before its 16th tick');
+  tick(player);
+  assert.ok(player.messages.some((message) => message.includes('Wave: 12')));
+  run.leave(player);
+});
+
 test("Zuk's ranger and mager come as a set, and not again while the last set stands", () => {
   const { player, session } = startAt(69);
-  tick(player, 21 + 75);
+  tick(player, RESUME_TICKS + 11 + 75);
   const set = () => [...living(Npcs.JAL_XIL_2), ...living(Npcs.JAL_ZEK_2)];
   assert.equal(set().length, 2, 'the first set, 45 seconds in');
   tick(player, 350);
@@ -1634,7 +1683,7 @@ test('the waves take their creatures from the nine recorded spawn spots, one eac
   const seen = [];
   for (let wave = 1; wave <= 5; wave++) {
     const { player, session } = startAt(wave);
-    tick(player, 10);
+    tick(player, RESUME_TICKS);
     const at = [...session.npcs]
       .filter((npc) => npc.id !== Npcs.JAL_NIB)
       .map((npc) => [npc.getLocation().getX(), npc.getLocation().getY()]);
@@ -1651,7 +1700,7 @@ test('the AkRek take the recorded train around the blob, Ket picked by the playe
   /** `squatter` is the id standing on every `occupied` tile; its size decides how many tiles it takes. */
   const splitAt = (blobTile, playerTile, { blocked = [], occupied = [], squatter = Npcs.JAL_NIB } = {}) => {
     const { player, session } = startAt(4);
-    tick(player, 10);
+    tick(player, RESUME_TICKS);
     const blob = [...session.npcs].find((npc) => npc.id === Npcs.JAL_AK);
     blob.moveTo(new Location(blobTile[0], blobTile[1], 0));
     [...session.npcs].filter((npc) => npc !== blob).forEach(kill);
@@ -1730,9 +1779,9 @@ test('a hit on Jal-Zek plays its ready animation two ticks out, not the resurrec
 test("the Zuk transition runs on live's offsets: the box, the teleport, Zuk, the walls, the roar, the wave", () => {
   const { player, session } = startAt(69);
   const start = world.cycle;
-  tick(player, 11);
+  tick(player, RESUME_TICKS + 1);
   const box = player.boxes.at(-1);
-  assert.deepEqual([box[0] - (start + 10), box[1], box[2]], [0, 'A great power is starting to shake the cavern...', false]);
+  assert.deepEqual([box[0] - (start + RESUME_TICKS), box[1], box[2]], [0, 'A great power is starting to shake the cavern...', false]);
   assert.ok(player.songs.some(([, id]) => id === 147), 'the music goes to silence');
   assert.equal(player.fadeArgs.at(-1)[1][1], 255, 'the screen fades out');
 
@@ -1790,14 +1839,14 @@ test('the two falling walls animate with their own sequences, 7559 right and 756
     animations.push([object.id, animation.id]);
     return player.packets;
   };
-  tick(player, 10 + 5);
+  tick(player, RESUME_TICKS + 5);
   assert.deepEqual(animations.sort(), [[30343, 7559], [30344, 7560]]);
   run.leave(player);
 });
 
 test("Zuk's attacks carry their two area sounds: the cast at the muzzle, the hit where it lands", () => {
   const { player, session } = startAt(69);
-  tick(player, 10 + 23);
+  tick(player, RESUME_TICKS + 23);
   player.areaSounds = [];
   tick(player, 21);
   const cast = player.areaSounds.find(([, id]) => id === 155);
@@ -1810,7 +1859,7 @@ test("Zuk's attacks carry their two area sounds: the cast at the muzzle, the hit
 
 test("a provoked Jal-MejJak rains its fire in front of itself, not at the player", () => {
   const { player, session } = startAt(69);
-  tick(player, 10 + 12); // through the transition: Zuk is fighting from here
+  tick(player, RESUME_TICKS + 12); // through the transition: Zuk is fighting from here
   const zuk = session.zuk.zuk;
   zuk.setHitpoints(470);
   tick(player); // the summoned Jad
@@ -1839,7 +1888,7 @@ test("a provoked Jal-MejJak rains its fire in front of itself, not at the player
 
 test("a blast lands as the meteor's own explosion on its tile, with the fireblast's hit sound", () => {
   const { player, session } = startAt(69);
-  tick(player, 10 + 12); // through the transition: Zuk is fighting from here
+  tick(player, RESUME_TICKS + 12); // through the transition: Zuk is fighting from here
   const zuk = session.zuk.zuk;
   zuk.setHitpoints(470);
   tick(player); // the summoned Jad
@@ -1884,7 +1933,7 @@ test("a blast lands as the meteor's own explosion on its tile, with the fireblas
 
 test("the glyph sweeps west from the centre and turns only at a wall, on live's stands", () => {
   const { player, session } = startAt(69);
-  tick(player, 10 + 4); // Zuk and the glyph appear with the intro
+  tick(player, RESUME_TICKS + 4); // Zuk and the glyph appear with the intro
   const { glyph } = session.zuk;
   // The first sweep is west (inferno2 [1023]) - Zuk's attacks then only ever catch the glyph at
   // the six anchors of the 60-tick period against his 10-tick cadence, which the four pre-healer
@@ -1909,7 +1958,7 @@ test("the glyph sweeps west from the centre and turns only at a wall, on live's 
 
 test('Jal-MejJak heal Zuk with the tzhaar_heal spotanim on him, not on themselves', () => {
   const { player, session } = startAt(69);
-  tick(player, 10 + 12); // through the transition: Zuk is fighting from here
+  tick(player, RESUME_TICKS + 12); // through the transition: Zuk is fighting from here
   const zuk = session.zuk.zuk;
   const graphics = [];
   zuk.performGraphic = (graphic) => graphics.push([graphic.id, graphic.height]);
@@ -1937,7 +1986,7 @@ test('Jal-MejJak heal Zuk with the tzhaar_heal spotanim on him, not on themselve
 
 test('a collapsing pillar is heard: 100_cauldron_explodes, range 10, at the pillar + (1,1)', () => {
   const { player, session } = startAt(1);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const support = session.supports[0];
   player.areaSounds = [];
   support.npc.setHitpoints(0);
@@ -1991,7 +2040,7 @@ test('a Jal-MejRah saps run energy every bite and, on a chance of the ones that 
 
 test('a Jal-Zek that raises the dead skips an attack cycle, then keeps its cadence', () => {
   const { player, session } = startAt(36);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const mager = [...session.npcs].find((npc) => npc.id === Npcs.JAL_ZEK);
   const bat = [...session.npcs].find((npc) => npc.id === Npcs.JAL_MEJRAH);
   kill(bat);
@@ -2060,7 +2109,7 @@ test('a TzKal-Zuk task makes every creature of the run on task, and cast no kill
 
 test("a digging meleer reads the player's tile from the tick before it digs, and keeps it", () => {
   const { player, session } = startAt(9);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const meleer = [...session.npcs].find((npc) => npc.id === Npcs.JAL_IMKOT);
   // Walk the player south one tile a tick into and through the dig, so the tile at the dig and
   // the tile at the rise never agree: live pins the rise tile as the meleer goes under.
@@ -2086,9 +2135,10 @@ test("a digging meleer reads the player's tile from the tick before it digs, and
 
 test('the music with the waves: silence and the jingle at the completion, the track back two ticks on', () => {
   const { player, session } = startAt(1);
-  tick(player, 10);
-  const openedAt = world.cycle;
-  assert.ok(player.songs.some(([tickAt, id]) => tickAt === openedAt && id === 500), 'a run opens with the track');
+  const start = world.cycle;
+  tick(player, RESUME_TICKS);
+  // Live's resumed run: the track on the login's 4th recorded tick, "Wave:" on its 15th.
+  assert.ok(player.songs.some(([tickAt, id]) => tickAt === start + 5 && id === 500), 'a resumed run opens with the track');
   player.songs = [];
   player.jingles = [];
   killWave(session);
@@ -2110,7 +2160,7 @@ test('the music with the waves: silence and the jingle at the completion, the tr
 
 test('a Jal-Nib gnawing a support is heard: lavabeast_attack at it, no hit sound of its own', () => {
   const { player, session } = startAt(1);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const nibbler = [...session.npcs].find((npc) => npc.id === Npcs.JAL_NIB);
   const support = session.supports[0].npc;
   const method = new (world.providers.get(Npcs.JAL_NIB))();
@@ -2129,7 +2179,7 @@ test('a Jal-Nib gnawing a support is heard: lavabeast_attack at it, no hit sound
 
 test('the Jal-AkRek keep facing the player, walking or standing, not the tile they appeared on', () => {
   const { player, session } = startAt(4);
-  tick(player, 10);
+  tick(player, RESUME_TICKS);
   const blob = [...session.npcs].find((npc) => npc.id === Npcs.JAL_AK);
   kill(blob);
   tick(player, BODY_TICKS);
@@ -2147,7 +2197,7 @@ test('the Jal-AkRek keep facing the player, walking or standing, not the tile th
 test("a Zuk healer turns on its aggroer, and the player's attack on it stops with the turn", () => {
   const zuk = require('../plugins/minigames/inferno/Zuk.Inferno');
   const { player, session } = startAt(69);
-  tick(player, 10 + 12);
+  tick(player, RESUME_TICKS + 12);
   session.zuk.zuk.setHitpoints(470);
   tick(player);
   session.zuk.zuk.setHitpoints(230);
@@ -2178,7 +2228,7 @@ test("TzHaar-Ket-Rak's challenges get no TzKal-Zuk task bonus: the arena is not 
 
 test("Zuk's fireball is decided when it is fired: the shield then is the shield that eats it", () => {
   const { player, session } = startAt(69);
-  tick(player, 10 + 12);
+  tick(player, RESUME_TICKS + 12);
   const { zuk, glyph } = session.zuk;
   glyph.moveTo(new Location(2270, 5360, 0));
   world.random = 50;

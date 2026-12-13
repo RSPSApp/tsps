@@ -2,9 +2,10 @@
 // Mechanics: https://oldschool.runescape.wiki/w/The_Inferno#Monsters
 // Animation ids are the per-NPC sets in data/definitions/npc-animations.json (RuneLite).
 //
-// Every ranged and magic hit is rolled when it lands, not when it is fired: the protection
-// prayer that counts is the one up at impact, which is what prayer flicking in the Inferno
-// relies on. Melee lands on the tick it is thrown.
+// Every creature's ranged and magic hit is queued on the tick it is fired, so the protection prayer
+// that counts is the one up on the attack's tick (after that tick's clicks), whatever is up as it
+// lands: the off-tick flicking of the Inferno relies on it. Melee lands on the tick it is thrown.
+// JalTok-Jad keeps its own rule (its shot leaves three ticks after its tell).
 module.exports = function registerInfernoMonsters(api, hooks) {
   const {
     Animation, CombatFactory, CombatMethod, CombatType, Graphic, Misc, NpcIdentifiers: Npcs,
@@ -27,6 +28,12 @@ module.exports = function registerInfernoMonsters(api, hooks) {
   const JAD_LAUNCH_TICKS = 3;
   // Wiki (JalTok-Jad): it "can attack with melee every 4 ticks", against its usual 8.
   const JAD_MELEE_SPEED = 4;
+  // Jal-Ak picks its style in its attack's turn and fires two ticks later. NPCs take their turn before
+  // the player's clicks of that tick, so it sees the prayer as the player left it on the tick before:
+  // the prayer up three ticks before the shot decides it, the Wiki's "3 ticks before each attack, it
+  // will detect what protection prayer the player is using". Live: the prayer at the end of the tick
+  // three before the shot predicts the style for all 226 of its shots under one protection prayer;
+  // two before, 118 of them go the other way.
   const BLOB_SCAN_TICKS = 2;
   const JAL_ZEK_REVIVE_SPEED = 8;
   // rsprox (2026-11-16, three Ket-Rak fights): heights as the packet's / 4, times in client cycles.
@@ -75,20 +82,43 @@ module.exports = function registerInfernoMonsters(api, hooks) {
     }(Math.max(1, ticks), npc, false));
   }
 
+  const PROTECTIONS = {
+    [CombatType.RANGED]: PrayerHandler.PROTECT_FROM_MISSILES,
+    [CombatType.MAGIC]: PrayerHandler.PROTECT_FROM_MAGIC,
+  };
+
   /**
-   * Lands a hit of `style` after `ticks`, rolled (prayer included) at that moment. `onLand` hears the
-   * target and the hit itself, so a creature can read what the hit deals (`onApplied`).
+   * Queues a hit of `style` now, to land `ticks` later. Its protection prayer is the one up on this
+   * tick (the engine reads it after the target's clicks), not the one up as it lands. Live, every
+   * creature: a prayer up on the attack's tick and down by the impact blocked all 492 such shots; one
+   * up at the impact but not on the attack's tick let 18 of 34 through for damage. `onLand`
+   * hears the target, the hit (`onApplied` gives what it took) and whether that prayer covered it,
+   * on the landing tick.
    */
   function land(npc, target, style, ticks, onLand) {
+    if (target.getHitpoints() <= 0 || !target.isRegistered()) return;
+    const hit = new PendingHit(npc, target, STYLES[style], ticks);
+    CombatFactory.addPendingHit(hit);
+    if (!onLand) return;
+    // The start of the next tick sees the prayer as the engine read it for this hit.
+    after(npc, 1, () => {
+      const shielded = praying(target, PROTECTIONS[style]);
+      after(npc, ticks - 1, () => onLand(target, hit, shielded));
+    });
+  }
+
+  /** Runs `action` after `ticks` (now when none), on the NPC's key, whether or not it still stands. */
+  function after(npc, ticks, action) {
+    if (ticks <= 0) {
+      action();
+      return;
+    }
     TaskManager.submit(new class extends Task {
       execute() {
         this.stop();
-        if (target.getHitpoints() <= 0 || !target.isRegistered()) return;
-        const hit = new PendingHit(npc, target, STYLES[style], 0);
-        CombatFactory.addPendingHit(hit);
-        onLand?.(target, hit);
+        action();
       }
-    }(Math.max(1, ticks), npc, false));
+    }(ticks, npc, false));
   }
 
   // The waves' creatures' shots, as live sends them (rsprox: one tuple per id over every capture of
@@ -136,7 +166,11 @@ module.exports = function registerInfernoMonsters(api, hooks) {
     if (impact?.graphic && target.isPlayer()) {
       target.performGraphic(Graphic.atHeight(impact.graphic, impact.height, cycles));
     }
-    land(npc, target, style, Math.ceil(cycles / 30), onLand);
+    // Live's splat comes once the flight's whole ticks run out, not on the tick it rounds up to: of the
+    // 1,515 creature shots of both runs whose flight is not a whole number of ticks, 1,512 have a splat
+    // on the rounded-down tick, and none has one on the rounded-up tick only. A 76-cycle fireball
+    // lands two ticks out, not three.
+    land(npc, target, style, Math.max(1, Math.floor(cycles / 30)), onLand);
   }
 
   const adjacent = (npc, target) => npc.calculateDistance(target) <= 1;
@@ -189,11 +223,15 @@ module.exports = function registerInfernoMonsters(api, hooks) {
       }
       npc.performAnimation(new Animation(this.far.anim));
       this.playLaunchSound(target, this.far.style);
-      fire(npc, target, this.far.projectile, this.style, (landed, hit) => this.landed(npc, landed, hit));
+      fire(npc, target, this.far.projectile, this.style,
+        (landed, hit, shielded) => this.landed(npc, landed, hit, shielded));
       return [];
     }
 
-    /** A shot of this creature's has landed: `hit` is what it deals, once the queue rolls it. */
+    /**
+     * A shot of this creature's has landed: `hit` is what it deals, and `shielded` whether the
+     * protection prayer up on its attack's tick covered it.
+     */
     landed() {}
 
     attackDistance(npc) {
@@ -243,9 +281,8 @@ module.exports = function registerInfernoMonsters(api, hooks) {
       super({ ranged: { anim: 7578, projectile: 1382 }, range: BAT_RANGE });
     }
 
-    landed(npc, target, hit) {
-      if (!target.isPlayer()) return;
-      if (praying(target, PrayerHandler.PROTECT_FROM_MISSILES)) return;
+    landed(npc, target, hit, shielded) {
+      if (!target.isPlayer() || shielded) return;
       target.setRunEnergy(Math.max(0, target.getRunEnergy() - BAT_RUN_DRAIN));
       target.getPacketSender().sendRunEnergy();
       // What the bite lands for is rolled by the hit queue, so the sap is read off the splat: "every

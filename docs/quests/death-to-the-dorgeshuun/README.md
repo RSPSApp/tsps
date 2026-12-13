@@ -1,22 +1,49 @@
 ---
 quest: Death to the Dorgeshuun
 key: death_to_the_dorgeshuun
-status: untested
-tested:
-tester:
-model:
-commit:
-cache:
-start:
-travel:
+status: passed
+tested: 2026-12-13
+tester: agent
+model: claude-opus-5-5
+commit: f715198d78
+cache: osrs-242_2026-11-03
+start: fresh
+travel: travel_to
 ---
 
 # Death to the Dorgeshuun
 
-No native playthrough recorded; natural completion pending.
+The quest follows two local recordings of one whole playthrough (revision 243, supplied by the contributor
+in two parts), with the Wiki's quest page, Quick guide and transcript for the branches that player did not take. It is
+played out in full: Zanik follows as a real follower, the five storeroom guards are got past, Juna's twenty tears are
+collected, and the mill has its dwarf, crate, fight, machine and tunnel.
 
 ## Findings
 
+- **fixed** The whole quest replayed against the recordings. What each part now does, and what is ours:
+  - **Stages:** varbit 2258 runs as recorded, 0 to 13. The server's own stages 0-14 stand, so older saves load where they
+    were; a save made in the storerooms at stage 5 comes back beside the trapdoor.
+  - **Zanik** is a follower (varps 447 and 448) who walks, climbs and can be called from the worn tab, takes the pet's
+    place (a pet cannot be dropped while she is with the player) and waits in the castle cellar when asked to.
+  - **The storerooms before the capture** are the player's own copy. Guard 1 turns his back when spoken to from the far
+    side, guard 2 is spoken to through his door, guard 3 is shot on "Now!" only while he walks away, guard 4 is led
+    past Zanik, guard 5 is approached from the other side with Zanik told to wait. Being seen ends in the cell, with
+    every guard back (Wiki). Ours: how far guards 2 and 4 see; a moment's grace on guard 2's tile, as the door lands
+    the player on it; and Zanik following as far as the west corridor when the player comes back down with two dead.
+    For guard 4 the Wiki page says not to tell Zanik to wait and its Quick guide says to; both work.
+  - **Tears:** the collecting is Juna's own cave with twenty tears to fill, hands empty, and then the revival scene.
+  - **The mill:** Zanik goes in the crate, which is put down nine tiles from the trapdoor, on arming oneself or on death.
+    The trapdoor is shut until then. Ours: its line "The trapdoor is locked.", as no source shows it tried early.
+  - **The fight:** one guard takes on Zanik. Sigmund swings twice, then leaves the player to the other two until all
+    three are dead, and three ticks later prays against Zanik's bolts. His prayers change his icon and words only
+    (Wiki: they "do not work"). At 1 Hitpoint his ring of life takes him. Ours: he answers a player who attacks him
+    first, and any guards left go with him. Guards already killed stay dead on a return.
+  - **The Lost Tribe's** varbit 532 goes from 11 to 12 on completion, which opens the mill route from Kazgar and Mistag.
+  - **Pace:** one stretch of black screen in the mark's scene is shorter than recorded. The mill workers' loop and the
+    distances that no source gives are ours.
+  Test: `qh728-q018`, `ham-storeroom`, `dorgeshuun-optional-tour`.
+- **open** "Talking to Zanik after finding the trapdoor" is on the Wiki transcript but missing from
+  `npc-dialogues.json`; its three lines are in `Hideout.DeathToTheDorgeshuun.js` until the dump has them.
 - **fixed (source and test level, not played in game)** Optional Lumbridge tour stops. Fred the Farmer, the
   candle seller and the Al Kharid border guards (npcs 4287, 4288) now play their Wiki transcript pages once
   Zanik follows the player, like Millie, Father Urhney and Gee/Donie; they give no tour progress. Source: the
@@ -34,8 +61,8 @@ No native playthrough recorded; natural completion pending.
 - **fixed (source and test level, not played in game in this pass)** Zanik is brought back when the engine drops her
   follow on a plane change or a long teleport; the per-tick leash leaves another follower in varp 447 alone and does
   not drag her into an instance. Test: `qh728-q018`.
-- **fixed (source and test level, not played in game)** The H.A.M. storerooms after the snipe. From the quest's
-  internal stage 6 (Ours: the stage after the snipe, as the Wiki's "progressed at least halfway" names no step and the
+- **fixed (trapdoor, cracks and patrols played in game)** The H.A.M. storerooms after the capture. From the quest's
+  internal stage 6 (Ours: the stage of the capture, as the Wiki's "progressed at least halfway" names no step and the
   transcript puts the storeroom guards' dialogue after the capture) Pick-lock on the hidden trapdoor opens it for a
   player with 23 Thieving every time, with only "You pick the lock on the trapdoor." and a crouch, and a separate
   Climb-down takes them down, as a 2023 video shows (https://www.youtube.com/watch?v=m8FpSbzquxo at 1:20-1:23).
@@ -47,7 +74,7 @@ No native playthrough recorded; natural completion pending.
   the cache multiloc shown per player through varbit 2270: 1 once found (captured at 1 for completed players), 2 open
   for the player who picked it until they climb down (Ours: a login shows it shut).
   The ladder (15747) climbs back up beside it with the hideout
-  ladder's captured line, and the cracks work after the snipe too: "You squeeze through." on the click and across a
+  ladder's captured line, and the cracks work after the capture too: "You squeeze through." on the click and across a
   tick later with the cache's `dttd_player_through_crack` (2023 video at 2:46). The five guards (4522-4526) are
   pickpocketed at 20 Thieving for the Wiki's table with its four keys, with the videos' lines ("You pick the HAM
   guard's pocket.", "You steal a bronze key!"). Each patrols its own corridor from its spawn tile, a tile a tick and
@@ -65,13 +92,11 @@ No native playthrough recorded; natural completion pending.
   Talk-to's dialogue ends (RuneNation, 2016:
   https://runenation.org/runescapeguides/osrs/osrs-merchanting/683-ironman-deadman-mode-osrs-old-school-money-making-guide-death-to-dorgeshuun). A guard that fights stops patrolling and walks back onto its round afterwards (Ours: no source
   shows it). The doors are picked with the Wiki's level, XP and chart and the videos' lines and five-tick pick
-  (`LockedDoors.Thieving.js`) and the keys open the small chests (`docs/key-chests.md`). During the snipe each player
-  has their own copy of the storerooms with the quest's guards (4516-4520), which stand still, and Zanik, so the
-  shared guards are no longer shot or counted. Sources: as cited above. Test:
+  (`LockedDoors.Thieving.js`) and the keys open the small chests (`docs/key-chests.md`). Until the capture each
+  player has their own copy of the storerooms (above), so the shared guards are no longer shot or counted. Sources: as cited above. Test:
   `server/tests/ham-storeroom.test.cjs`, `qh728-q018`.
-- **fixed (source and test level, not played in game)** A logout during the listen-at chat left the quest at internal
-  stage 6 with no way on: the chat's end, which moves the player to the jail, does nothing for a logged-out player. A
-  login at internal stage 6 now does that move and the step to stage 7. Test: `qh728-q018`.
+- **fixed** A logout during the capture no longer leaves the quest at internal stage 6: the player wakes in the cell on
+  their return. Test: `qh728-q018`.
 - **fixed (source and test level, not played in game)** The storeroom guards' patrols: the guards wandered about their
   spawn tiles. A guard turns one tile short of an end tile another guard or a player stands on (Ours: two corners are
   end tiles of two rounds), and turns back at once from a tile mid-round another NPC holds (Ours: a fight there would
@@ -92,4 +117,20 @@ No native playthrough recorded; natural completion pending.
 
 ## Runs
 
-No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q018); PRs: [#1108](https://github.com/RSPSApp/tsps/pull/1108).
+### 2026-12-13 · agent · claude-opus-5-5
+
+- **Start:** fresh account at stage 0, every skill set to 99 and The Lost Tribe completed by command. The robes and
+  the weapons for the fight were spawned.
+- **Route:** `travel_to` and the quest's own doors and ladders, by MCP: the tour, the H.A.M. base, all five guards, the
+  cell, Juna's tears, the crate, the fight, the machine, the tunnel and the ending.
+- **Result:** completed. Varbit 2258 went 0 to 13 in the recorded order; 1 quest point, 2,000 Thieving XP and 2,000
+  Ranged XP. After a relog the quest stayed complete and the mill route was open from Mistag and Kazgar.
+- **Second and third accounts,** put at later stages by command: being caught by guards 2, 3 and 4 and starting over,
+  going back down with guards already dead, the ladder in the middle of the fight, dying in it, and Zanik waiting in
+  the cellar.
+- **After joining the storeroom work on main and a review:** the five guards and the capture, the shared storerooms, the
+  mill trapdoor before and after the quest, and the fight were played again; the rest was not.
+- **Not checked:** the real client's picture of the scenes, where a gravestone lands after dying in the fight, and
+  Zanik's talk after the quest.
+
+Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q018); PRs: [#1108](https://github.com/RSPSApp/tsps/pull/1108).

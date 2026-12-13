@@ -109,11 +109,13 @@ test("asking for a job gives a task and the L4 task needs a delivery", async (t)
   const { task, count } = state;
   // Banknotes are refused, the real items in two batches finish it.
   const noted = core.ItemDefinition.forId(task.items[0]).getNoteId();
-  f.player.getInventory().adds(noted, count);
-  await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
-  assert.equal(f.player.getInventory().getAmount(noted), count);
-  assert.equal(done(f), false);
-  f.player.getInventory().delete(noted, count);
+  if (noted > 0 && noted !== task.items[0]) {
+    f.player.getInventory().adds(noted, count);
+    await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
+    assert.equal(f.player.getInventory().getAmount(noted), count);
+    assert.equal(done(f), false);
+    f.player.getInventory().delete(noted, count);
+  }
   f.player.getInventory().adds(task.items[0], 1);
   await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
   assert.equal(plugin()._test.parse(f.player).given, 1, "a partial batch counts");

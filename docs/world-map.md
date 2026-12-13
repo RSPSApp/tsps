@@ -17,10 +17,10 @@ Facts from a live OSRS capture (rsprox) of a player opening the map and running 
 
 ## The grave
 
-The map's own clientscripts draw the gravestone marker from the third argument. In the live captures with a grave standing and the map open (rsprox recordings 100664 and 100903):
+The map's own clientscripts draw the gravestone marker from the third argument. In the live captures of the map opened with a grave standing ([rsprox.net](https://rsprox.net/database) recordings 1084 and 1104):
 
-- **It is sent every time 1749 is**, on opening and in each position update, and is -1 without a grave.
-- **It is the grave's own tile**, which is not always `gravestone_creation_death_coord`. In 100664 both are 3165,9885. In 100903 the death was at 2906,4445 and the map got 1908,4372.
+- **It is sent every time 1749 is**, on opening and in each position update, and is -1 without a grave. (Both recordings show the opening; the updates are from a capture that is not on rsprox.net.)
+- **It is the grave's own tile**, which is not always `gravestone_creation_death_coord`. In 1084 the death was at 3630,9817 and the map got 3658,9815. In 1104 the death was at 1485,9631 on plane 0, and the map got 1440,9626 on plane 1, where the grave NPC is then added.
 
 Not captured: the grave appearing, moving or going while the map is open and the player stands still. The server sends 1749 again at the next 3-tick update.
 

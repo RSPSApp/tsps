@@ -79,7 +79,7 @@ test('standing still sends nothing; closing the map stops the updates and resets
 test('a grave that appears or goes while the player stands still is sent at the next update, once', () => {
     const map = player(tile(10, 10));
     map.tick(); // the map opens
-    map.setGrave(51865245);
+    map.setGrave(59942487);
     map.tick();
     map.tick();
     assert.deepEqual(map.sent, [], 'not between updates');
@@ -92,7 +92,7 @@ test('a grave that appears or goes while the player stands still is sent at the 
     assert.equal(map.sent.length, 2);
 });
 
-test('worldmap_transmitdata carries the grave, as captured (rsprox 100664, 100903), or -1 without one', async (t) => {
+test('worldmap_transmitdata carries the grave, as captured (rsprox.net 1084, 1104), or -1 without one', async (t) => {
     const { CachePipeline } = require('../dist/game/cache/CachePipeline');
     await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
     const { PacketSender } = require('../dist/net/packet/PacketSender');
@@ -109,19 +109,18 @@ test('worldmap_transmitdata carries the grave, as captured (rsprox 100664, 10090
     const sender = Object.create(PacketSender.prototype);
     sender.player = { getAttribute: (key) => (key === 'gravestones:grave' ? held : undefined) };
     sender.sendInterfaceScript = (id, args) => { scripts.push([id, args]); return sender; };
-    const opened = new Location(50761050 >> 14, 50761050 & 16383, 0);
 
-    sender.sendWorldMapPosition(opened);
-    held = { x: 3165, y: 9885, z: 0, items: [], deathCoord: { x: 3165, y: 9885, z: 0 } };
-    sender.sendWorldMapPosition(opened);
-    // The death and the grave apart: the grave's tile is the one sent.
-    held = { x: 1908, y: 4372, z: 0, items: [], deathCoord: { x: 2906, y: 4445, z: 0 } };
-    sender.sendWorldMapPosition(opened);
-    assert.equal(sender.getSentWorldMapGrave(), 31265044);
+    sender.sendWorldMapPosition(new Location(3679, 9797, 0));
+    // In both, the death and the grave are apart: the grave's tile is the one sent.
+    held = { x: 3658, y: 9815, z: 0, items: [], deathCoord: { x: 3630, y: 9817, z: 0 } };
+    sender.sendWorldMapPosition(new Location(3679, 9797, 0)); // 1084, tick 889
+    held = { x: 1440, y: 9626, z: 1, items: [], deathCoord: { x: 1485, y: 9631, z: 0 } };
+    sender.sendWorldMapPosition(new Location(24012192 >> 14, 24012192 & 16383, 0)); // 1104, tick 23782
+    assert.equal(sender.getSentWorldMapGrave(), 292038042);
     assert.deepEqual(scripts, [
-        [1749, [50761050, -1, -1]],
-        [1749, [50761050, -1, 51865245]],
-        [1749, [50761050, -1, 31265044]],
+        [1749, [60286533, -1, -1]],
+        [1749, [60286533, -1, 59942487]],
+        [1749, [24012192, -1, 292038042]],
     ]);
 });
 

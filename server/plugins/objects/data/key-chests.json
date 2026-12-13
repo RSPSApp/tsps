@@ -1,5 +1,5 @@
 {
-  "_description": "Chests opened with a key (docs/key-chests.md). Loot from the OSRS Wiki's pages for each chest; item names are cache obj gamevals. An item is [obj, amount] or [obj, [min, max]], with \"noted\" when the Wiki gives the amount as noted. A hit pre-roll is the whole reward; otherwise the always items and one main roll out of outOf (the rest of outOf is nothing). A main entry gives its items, one of its oneOf, or a fish (fish: the quantity scale, see fishTable).",
+  "_description": "Chests opened with a key (docs/key-chests.md). Loot from the OSRS Wiki's pages for each chest; item names are cache obj gamevals. An item is [obj, amount] or [obj, [min, max]], with \"noted\" when the Wiki gives the amount as noted. A hit pre-roll is the whole reward; otherwise the always items and one main roll out of outOf (the rest of outOf is nothing). A main entry gives its items, one of its oneOf, or a fish (fish: the quantity scale, see fishTable). A loot that names another chest is that chest's (the H.A.M. small chests share one table). An amount of 0 gives nothing (the small chests' coins, 0-99). 'unlockLine' goes with the opening animation and 'lootLine' with the loot, unless the chest shows an item box; 'findLines' adds a line for each item after the loot ('You find 54 coins!', 'You find a ruby!'). 'openTicks' is how long the chest shows open (1 when absent).",
   "chests": {
     "crystal": {
       "name": "Crystal chest",
@@ -7,6 +7,8 @@
       "openLoc": "crystal_chestopen",
       "key": "crystal_key",
       "locked": "This chest is securely locked shut.",
+      "unlockLine": "You unlock the chest with your key.",
+      "lootLine": "You find some treasure in the chest!",
       "lockedSound": true,
       "diaryTask": { "diary": "falador", "task": "unlock-the-crystal-chest-in-taverley" },
       "loot": {
@@ -33,6 +35,8 @@
       "varbit": "brimstone_opening_konar_chest",
       "key": "konar_key",
       "locked": "You need a special key that'll fit that keyhole to unlock the chest.",
+      "unlockLine": "You unlock the chest with your key.",
+      "lootLine": "You find some treasure in the chest!",
       "count": { "message": "You have opened the Brimstone chest {count}." },
       "loot": {
         "preRolls": [
@@ -202,6 +206,8 @@
       "varbit": "prif_crystal_chest_open",
       "key": "prif_crystal_key",
       "locked": "This chest is securely locked shut.",
+      "unlockLine": "You unlock the chest with your key.",
+      "lootLine": "You find some treasure in the chest!",
       "lockedSound": true,
       "countWithLoot": true,
       "count": { "message": "You have opened the crystal chest {count}." },
@@ -279,6 +285,8 @@
       "openLoc": "varlamore_moon_chestopen",
       "key": "varlamore_key",
       "locked": "The chest is securely locked.",
+      "unlockLine": "You unlock the chest with your key.",
+      "lootLine": "You find some treasure in the chest!",
       "sounds": { "open": [77, 10], "loot": [76, 45] },
       "animDelay": 10,
       "openTicks": 2,
@@ -310,6 +318,74 @@
           { "weight": 1, "items": [["spinach_roll", 1]] }
         ]
       }
+    },
+    "hamSteel": {
+      "name": "Small chest",
+      "loc": "dttd_ham_chest_1",
+      "openLoc": "dttd_ham_chest_open",
+      "key": "dttd_key_1",
+      "locked": "You don't have the right key for that chest.",
+      "lootLine": "Your steel key breaks in the lock.",
+      "findLines": true,
+      "openTicks": 4,
+      "loot": {
+        "outOf": 150,
+        "main": [
+          { "weight": 75, "items": [["coins", [0, 99]]] },
+          { "weight": 6, "items": [["sapphire_necklace", 1]] },
+          { "weight": 2, "items": [["diamond", 1], ["strung_sapphire_amulet", 1], ["sapphire_necklace", 1], ["sapphire_ring", 1]] },
+          { "weight": 3, "items": [["ruby_necklace", 1]] },
+          { "weight": 5, "items": [["gold_ring", 1]] },
+          { "weight": 6, "items": [["strung_sapphire_amulet", 1], ["sapphire_necklace", 1], ["sapphire_ring", 1]] },
+          { "weight": 4, "items": [["emerald_ring", 1], ["strung_sapphire_amulet", 1], ["sapphire_necklace", 1]] },
+          { "weight": 6, "items": [["strung_sapphire_amulet", 1], ["sapphire_necklace", 1]] },
+          { "weight": 2, "items": [["diamond_necklace", 1]] },
+          { "weight": 5, "items": [["strung_gold_amulet", 1]] },
+          { "weight": 2, "items": [["diamond_ring", 1], ["strung_sapphire_amulet", 1], ["sapphire_necklace", 1]] },
+          { "weight": 5, "items": [["sapphire", 1], ["strung_sapphire_amulet", 1], ["sapphire_necklace", 1], ["sapphire_ring", 1]] },
+          { "weight": 4, "items": [["emerald_necklace", 1]] },
+          { "weight": 4, "items": [["strung_emerald_amulet", 1], ["sapphire_necklace", 1]] },
+          { "weight": 6, "items": [["gold_necklace", 1]] },
+          { "weight": 2, "items": [["strung_diamond_amulet", 1], ["sapphire_necklace", 1]] },
+          { "weight": 3, "items": [["ruby", 1], ["strung_sapphire_amulet", 1], ["sapphire_necklace", 1], ["sapphire_ring", 1]] },
+          { "weight": 3, "items": [["ruby_ring", 1], ["strung_sapphire_amulet", 1], ["sapphire_necklace", 1]] },
+          { "weight": 3, "items": [["strung_ruby_amulet", 1], ["sapphire_necklace", 1]] },
+          { "weight": 4, "items": [["emerald", 1], ["strung_sapphire_amulet", 1], ["sapphire_necklace", 1], ["sapphire_ring", 1]] }
+        ]
+      }
+    },
+    "hamBronze": {
+      "name": "Small chest",
+      "loc": "dttd_ham_chest_2",
+      "openLoc": "dttd_ham_chest_open",
+      "key": "dttd_key_2",
+      "locked": "You don't have the right key for that chest.",
+      "lootLine": "Your bronze key breaks in the lock.",
+      "findLines": true,
+      "openTicks": 4,
+      "loot": "hamSteel"
+    },
+    "hamSilver": {
+      "name": "Small chest",
+      "loc": "dttd_ham_chest_3",
+      "openLoc": "dttd_ham_chest_open",
+      "key": "dttd_key_3",
+      "locked": "You don't have the right key for that chest.",
+      "lootLine": "Your silver key breaks in the lock.",
+      "findLines": true,
+      "openTicks": 4,
+      "loot": "hamSteel"
+    },
+    "hamIron": {
+      "name": "Small chest",
+      "loc": "dttd_ham_chest_4",
+      "openLoc": "dttd_ham_chest_open",
+      "key": "dttd_key_4",
+      "locked": "You don't have the right key for that chest.",
+      "lootLine": "Your iron key breaks in the lock.",
+      "findLines": true,
+      "openTicks": 4,
+      "loot": "hamSteel"
     }
   },
   "fishTable": {

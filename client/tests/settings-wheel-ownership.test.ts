@@ -51,7 +51,7 @@ assert.deepEqual(invoked, [5], "raw cache listener also runs on its owning block
 // A modal can open beneath a stationary pointer. Wheel must pick the current tree,
 // rather than the cached viewport hit collected before Settings opened.
 const modal = { ...settings, x: 0, y: 0, width: 200, height: 200, noClickThrough: true };
-const pickingManager: any = { getInputRoots: () => [modal], getStaticChildrenByParentUid: () => [], interfaceParents: new Map(), getWidgetFlags: () => 0 };
+const pickingManager: any = { getInputRoots: () => [modal], getStaticChildrenByParentUid: () => [], interfaceParents: new Map(), getWidgetFlags: () => 0, layoutPendingRebuilds: () => {} };
 const pickingState: any = { lastHoverHitX: 20, lastHoverHitY: 20, cachedHoverHits: [viewport] };
 const picked = buildWidgetInputFrame({} as any, pickingState, { mouseX: 20, mouseY: 20, wheelDeltaY: 120 } as any, pickingManager, {} as any)!;
 assert.ok(picked.hits.includes(modal), "wheel repicks a newly opened Settings modal at an unchanged pointer position");

@@ -356,6 +356,13 @@ test("Golden God: the automatic casts pause while the player makes things and tr
   player.setAttribute("magic:alchemy-queued", null);
   listener.castAlchemy(player, HIGH, waiting.slot, waiting.itemId, true, waiting.source, true);
   assert.ok(amount(player, I.COINS) > after, "it casts once the making stops");
+  const made = amount(player, I.COINS);
+  PluginManager.emitCustomEvent("skills:action-interval", { player, skill: core.Skill.SMITHING, kind: "cannonballs", ticks: 10 });
+  const held = queued();
+  cycle += 9;
+  player.setAttribute("magic:alchemy-queued", null);
+  listener.castAlchemy(player, HIGH, held.slot, held.itemId, true, held.source, true);
+  assert.equal(amount(player, I.COINS), made, "still held 9 ticks into a 10-tick cannonball batch");
 });
 
 test("Golden God: an automatic recast carries on under a dialogue opened while it waited (Wiki: Golden God)", (t) => {

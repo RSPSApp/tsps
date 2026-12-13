@@ -54,6 +54,7 @@ test("the heat reaches every tile a captured strike landed on", () => {
     [3325, 2761, 0], // outside Sophanem's walls
     [3196, 2842, 0], // east of the Ruins of Unkah
     [3306, 2730, 0], // the Necropolis
+    [3158, 3060, 0], [3176, 3062, 0], // the desert's north-west coast, across the sea from Tutorial Island
     [3359, 2832, 1], [3364, 2849, 2], [3048, 4694, 2], // the Agility Pyramid
   ]) {
     assert.equal(inHeat(at(x, y, z)), true, `${x},${y},${z}`);
@@ -68,6 +69,7 @@ test("towns, the Shantay Pass and the world outside the desert stay cool", () =>
     [3220, 2760, 0], // Menaphos
     [3170, 2841, 0], // the Ruins of Unkah
     [3169, 3045, 0], // the Bedabin Camp
+    [3140, 3090, 0], [3152, 3082, 0], [3136, 3132, 0], // Tutorial Island's east side (issue 785)
     [3304, 3117, 0], [3303, 3126, 0], // the Shantay Pass, north of its gate
     [3222, 3218, 0], // Lumbridge
     [3234, 9316, 0], // a dungeon under the desert

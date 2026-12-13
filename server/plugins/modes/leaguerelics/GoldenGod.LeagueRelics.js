@@ -10,9 +10,11 @@
  * - What the coin shops sell (Fire Sale's shops) comes noted when it can be (ours: always on).
  * - The automatic casts pause while the player makes things (smithing, cooking, fletching, crafting,
  *   herblore: the Wiki's "production skilling", its list is ours) and try again each tick. A production
- *   is "going" for a few ticks after each item made ("skills:produced"): the loops keep no state.
+ *   holds to the loop's announced next item ("skills:action-interval"), a smithing session while it is
+ *   open, and otherwise a few ticks after each item made ("skills:produced").
  */
 const Common = require("./Common.LeagueRelics");
+const Smithing = require("../../skills/smithing/Sessions.Smithing");
 
 let core;
 let effect;
@@ -22,15 +24,20 @@ function active(player) {
   return Common.effectActive(player, effect);
 }
 
-const LAST_PRODUCED = "league:golden-god-produced";
+const BUSY_UNTIL = "league:golden-god-busy-until";
 
-function produced({ player, skill }) {
-  if (player && active(player) && producing.has(skill)) player.setAttribute(LAST_PRODUCED, core.World.getProcessCycle());
+function busy(player, skill, ticks) {
+  if (!player || !producing.has(skill) || !active(player)) return;
+  player.setAttribute(BUSY_UNTIL, Math.max(player.getAttribute(BUSY_UNTIL) ?? 0, core.World.getProcessCycle() + ticks));
 }
+
+const produced = ({ player, skill }) => busy(player, skill, effect.pauseTicks);
+// One tick past the next item, so the hold reaches its "skills:produced".
+const paced = ({ player, skill, ticks }) => busy(player, skill, ticks + 1);
 
 function alchemy(policy) {
   if (!active(policy.player)) return;
-  policy.pause = core.World.getProcessCycle() - (policy.player.getAttribute(LAST_PRODUCED) ?? -Infinity) <= effect.pauseTicks;
+  policy.pause = Smithing.typeOf(policy.player) !== null || core.World.getProcessCycle() <= (policy.player.getAttribute(BUSY_UNTIL) ?? -1);
   policy.requiredLevel = 0;
   policy.freeRunes = true;
   if (!policy.allowed || !(policy.coins > 0)) return;
@@ -57,6 +64,7 @@ module.exports = function attach(api) {
   producing = new Set(effect.pauseSkills.map((name) => core.Skill[name]));
   api.onCustomEvent("magic:alchemy-policy", alchemy);
   api.onCustomEvent("skills:produced", produced);
+  api.onCustomEvent("skills:action-interval", paced);
   api.onCustomEvent("bone-altars:offering", coinOffering);
   api.onCustomEvent("shop:delivery", deliverNoted);
 };

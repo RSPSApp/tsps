@@ -110,6 +110,19 @@ test("the tasks come from the cache: 655 in six tiers, thresholds as captured li
   assert.equal(Data.monsterForNpc("TzTok-Jad"), null, "Jad counts by Fight Caves completion");
 });
 
+test("the Combat Achievements summary separates completed bosses from other monster categories", () => {
+  const player = createPlayer();
+  const words = Data.TASK_VARPS.map(() => 0);
+  for (const name of ["Giants", "Giant Mole"]) {
+    for (const { id } of Data.monsterNamed(name).tasks) words[id >>> 5] |= 1 << (id & 31);
+  }
+  player.setAttribute("combat-achievements:completed", words);
+  const summary = { player };
+  fakeApi.emitCustomEvent("combat-achievements:summary", summary);
+  assert.ok(summary.monsters.includes("Giants"));
+  assert.deepEqual(summary.bosses, ["Giant Mole"]);
+});
+
 test("as captured: a completion's varp, counts, points, message, then the popup with jingle 76", () => {
   const player = createPlayer();
   tasks.length = 0;

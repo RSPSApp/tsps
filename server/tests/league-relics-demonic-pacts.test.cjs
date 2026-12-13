@@ -419,6 +419,17 @@ test("Hotfoot: the worn boots cook fish and smelt ore (banked by Endless Harvest
   assert.equal(who.relic.getInventory().getAmount(I.COAL), 2, "no coal is taken");
   gather(who.relic, I.MITHRIL_ORE, 1, Skill.MINING, 80);
   assert.equal(who.relic.getInventory().getAmount(I.MITHRIL_BAR), 1, "mithril ore, its own bar");
+  const receipts = [];
+  const handlers = custom["skills:produced"] ?? [];
+  custom["skills:produced"] = [...handlers, (event) => receipts.push(event)];
+  try {
+    gather(who.relic, I.RUNITE_ORE, 1, Skill.MINING, 125);
+    assert.equal(who.relic.getInventory().getAmount(I.RUNITE_BAR), 1);
+    assert.equal(receipts.length, 1);
+    assert.deepEqual([receipts[0].itemId, receipts[0].kind, receipts[0].amount], [I.RUNITE_BAR, "hotfoot", 1]);
+  } finally {
+    custom["skills:produced"] = handlers;
+  }
   assert.equal(gather(who.relic, I.COAL, 1, Skill.MINING, 50).stored, 0, "coal stays coal");
   assert.equal(emit("agility:roll", { player: who.relic, success: false }).success, true);
   assert.equal(emit("cooking:burn", { player: who.relic, burn: true }).burn, false);
@@ -2284,6 +2295,14 @@ test("Transmute: Convergence goes a tier down; loose items convert in place: 10 
   assert.equal(inventory.getAmount(I.UNCUT_RUBY), 0, "10 held, none free");
   assert.equal(inventory.getAmount(I.UNCUT_DIAMOND), 10);
   assert.equal(inventory.getItems()[0].getId(), I.UNCUT_DIAMOND, "in place");
+  inventory.resetItems();
+  inventory.setItem(3, new core.Item(I.UNCUT_RUBY, 1));
+  inventory.setItem(6, new core.Item(I.UNCUT_RUBY, 1));
+  tick(5);
+  castOn(player, "Alchemic Divergence", 3);
+  assert.equal(inventory.getItems()[0].getId(), -1, "earlier empty slots stay empty");
+  assert.equal(inventory.getItems()[3].getId(), I.UNCUT_DIAMOND);
+  assert.equal(inventory.getItems()[6].getId(), I.UNCUT_DIAMOND);
   // 237/01102: 16 held with none free, refused.
   inventory.resetItems();
   for (let count = 0; count < 16; count++) inventory.adds(I.UNCUT_RUBY, 1);

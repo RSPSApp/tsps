@@ -133,6 +133,28 @@ function setLevel(player, skill, level) {
 }
 const levelUp = (player, skill, level) => hooks.onPlayerLevelUp({ player, skill, oldLevel: setLevel(player, skill, level), newLevel: level });
 
+test("Demonic Pacts counts completed boss sets only and credits Hotfoot output", () => {
+  const previous = worldLeague;
+  worldLeague = 6;
+  const player = character("parity-completions");
+  const before = custom["combat-achievements:summary"];
+  let bosses = [];
+  custom["combat-achievements:summary"] = [summary => Object.assign(summary, { monsters: ["Giants", "Wyrms", ...bosses], bosses })];
+  try {
+    for (const handler of custom["combat-achievements:completed"]) handler({ player });
+    assert.ok(!completed(player).includes("complete-all-tasks-for-1-boss"));
+    bosses = ["King Black Dragon"];
+    for (const handler of custom["combat-achievements:completed"]) handler({ player });
+    assert.ok(completed(player).includes("complete-all-tasks-for-1-boss"));
+    assert.ok(!completed(player).includes("complete-all-tasks-for-3-bosses"));
+    for (const handler of custom["skills:produced"]) handler({ player, itemId: core.ItemIdentifiers.RUNITE_BAR, kind: "hotfoot", amount: 1 });
+    assert.ok(completed(player).includes("smelt-a-runite-bar"));
+  } finally {
+    custom["combat-achievements:summary"] = before;
+    worldLeague = previous;
+  }
+});
+
 test("the catalog is sound: the Wiki's counts and points, unique ids, verified triggers", () => {
   const expected = {
     // Trailblazer League (2020), from the offline Wiki: 963 tasks, 115,770 points (docs/plans/leagues-ii.md).
@@ -472,7 +494,7 @@ test("Combat Achievement tasks: a tier, counts, speed tasks and a monster's ever
   assert.deepEqual(byName("Mole Combat Achievements").trigger, { kind: "ca-boss", monster: "Giant Mole" }, "enum 3970's name");
   assert.equal(byName("Hueycoatl Combat Achievements").trigger.monster, "Hueycoatl, The");
   const state = { completed: 49, speed: 4, monsters: ["Giant Mole"], easy: false };
-  custom["combat-achievements:summary"] = [(query) => Object.assign(query, { completed: state.completed, speed: state.speed, monsters: state.monsters })];
+  custom["combat-achievements:summary"] = [(query) => Object.assign(query, { completed: state.completed, speed: state.speed, monsters: state.monsters, bosses: state.monsters })];
   custom["combat-achievements:tier"] = [(query) => { query.unlocked = query.tier === "Easy" && state.easy; }];
   try {
     const fire = () => { for (const handler of custom["combat-achievements:completed"]) handler({ player: warrior }); };

@@ -179,6 +179,20 @@ test("Trailblazer Reloaded completes each area's quests with it: Misthalin's and
   assert.equal(given.length, 2, "no area not yet unlocked");
 });
 
+test("Trailblazer League (2020) completes its starting area's quests with the area (Wiki, Areas)", () => {
+  worldLeague = 2;
+  const league = character("trailquests");
+  worldLeague = 4;
+  const given = emitted.filter(([name, payload]) => name === "league:complete-quests" && payload.player === league).map(([, payload]) => payload.quests);
+  assert.ok(given.some((quests) => quests.includes("Fairytale II - Cure a Queen") && quests.includes("Druidic Ritual")), "Misthalin's");
+  assert.equal(given.some((quests) => quests.includes("Shilo Village")), true, "Karamja is a start area");
+  const areas = require("../plugins/modes/data/league-areas.json").leagues["2"].quests;
+  const start = emitted.find(([name, payload]) => name === "league:complete-quests" && payload.player === league);
+  assert.equal(start[1].items, false, "the start quests hand no items, as Demonic Pacts' do");
+  assert.deepEqual(start[1].quests, [...areas["1"], ...areas["2"]], "the starting areas' lists and no other");
+  assert.ok(areas["6"].includes("Icthlarin's Little Helper") && areas["6"].includes("Gertrude's Cat"), "the Desert names them (Areas page)");
+});
+
 test("login leaves leagues without area rules untouched, including saved area state after reload", () => {
   // Leagues II (type 2) has area rules since its map was added (docs/plans/leagues-ii.md, step 7).
   for (const type of [1, 3]) {

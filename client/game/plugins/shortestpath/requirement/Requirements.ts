@@ -1,4 +1,5 @@
 import { QUESTS } from "../quests";
+import type { BankDestination } from "../resources";
 import type { TeleportationItem } from "../ShortestPathConfig";
 import {
     checkVarValue,
@@ -9,7 +10,7 @@ import {
     COMBAT_LEVEL_INDEX,
     type Transport,
 } from "../transport/Transport";
-import { TransportItems, type Unlock } from "../transport/TransportItems";
+import { CURRENCIES, type Branch, type ItemRequirement, TransportItems, type Unlock } from "../transport/TransportItems";
 import { isItemTeleport, TransportType, type TransportTypeDef as TransportTypeT } from "../transport/TransportType";
 import { unpackWorldX, unpackWorldY } from "../WorldPointUtil";
 
@@ -110,18 +111,28 @@ export function teleportationItemIncludesBank(mode: TeleportationItem): boolean 
         || mode === "INVENTORY_ALL_AND_BANK_NON_CONSUMABLE";
 }
 
+export type BankVisitUsability = "CARRIED" | "BANKED_ONLY" | "NONE";
+
+export type BankPickupPlan = {
+    readonly items: Map<number, number> | null;
+    readonly bankItemIds: Set<number>;
+};
+
+const EMPTY_ITEMS: ReadonlyMap<number, number> = new Map();
+
 /**
  * Shortest Path's requirement gate chain (Requirements.check) and item eligibility
- * (TransportEligibility.usable), without the bank-visit layer: a transport whose items are only in
- * the bank is usable when the teleportation item setting includes the bank (with consumables
- * restricted to carried items in INVENTORY_ALL_AND_BANK_NON_CONSUMABLE). Returns the reason a
- * transport is rejected, or null when it can be used.
+ * (TransportEligibility.usable), including carried-only vs bank-visit eligibility and
+ * per-transport bank pickup plans. Returns the reason a transport is rejected, or null
+ * when it can be used.
  */
 export class Requirements {
     private readonly typeEnabled = new Map<TransportTypeT, boolean>();
     private readonly unlocks: ReadonlySet<Unlock>;
     private readonly carriedItems: ReadonlyMap<number, number>;
+    private readonly bankItems: ReadonlyMap<number, number>;
     private readonly ownedItems: ReadonlyMap<number, number>;
+    private readonly bankEnabled: boolean;
     private readonly fairyRingStaffRequired: boolean;
     private readonly itemsEnabled: boolean;
     private readonly tabletsEnabled: boolean;
@@ -139,7 +150,9 @@ export class Requirements {
         this.effectiveTeleportMode = this.itemsEnabled || this.tabletsEnabled ? settings.teleportationItem : "NONE";
 
         this.carriedItems = player.carried;
+        this.bankItems = player.bank ?? EMPTY_ITEMS;
         const bankToo = teleportationItemIncludesBank(this.effectiveTeleportMode);
+        this.bankEnabled = bankToo && player.bank !== null;
         const owned = new Map(player.carried);
         if (bankToo && player.bank) for (const [id, quantity] of player.bank) owned.set(id, (owned.get(id) ?? 0) + quantity);
         this.ownedItems = owned;
@@ -180,7 +193,7 @@ export class Requirements {
         return transport.type.differentialCostKey ? this.settings.cost(transport.type.differentialCostKey) : 0;
     }
 
-    check(transport: Transport): string | null {
+    private checkNonItem(transport: Transport): string | null {
         if (!this.isTypeEnabled(transport.type)) return "TYPE_DISABLED";
         const mode = this.teleportationItemMode(transport);
         if (mode) return mode;
@@ -196,12 +209,146 @@ export class Requirements {
             && (inSpiritTreePatch(transport.origin) || inSpiritTreePatch(transport.destination))) {
             return "PLANTED_SPIRIT_TREE";
         }
-        if (!this.itemsUsable(transport)) return "ITEM_REQUIREMENT";
+        return null;
+    }
+
+    check(transport: Transport): string | null {
+        const nonItem = this.checkNonItem(transport);
+        if (nonItem !== null) return nonItem;
+        if (!this.itemsUsable(transport, this.ownedItems)) return "ITEM_REQUIREMENT";
         return null;
     }
 
     usable(transport: Transport): boolean {
         return this.check(transport) === null;
+    }
+
+    /** Whether the transport is usable with carried items only (ignoring the bank). */
+    usableCarried(transport: Transport): boolean {
+        return this.checkNonItem(transport) === null && this.itemsUsable(transport, this.carriedItems);
+    }
+
+    /** Whether the transport is usable after visiting a bank under the active teleportation-item policy. */
+    usableBanked(transport: Transport): boolean {
+        return this.checkNonItem(transport) === null && this.itemsUsable(transport, this.ownedItems);
+    }
+
+    /** Classifies a transport into carried-usable, bank-unlocked-only, or unusable. */
+    usableWithBankVisit(transport: Transport): BankVisitUsability {
+        if (this.checkNonItem(transport) !== null) return "NONE";
+        if (this.itemsUsable(transport, this.carriedItems)) return "CARRIED";
+        if (this.bankEnabled && this.itemsUsable(transport, this.ownedItems)) return "BANKED_ONLY";
+        return "NONE";
+    }
+
+    /** Whether the player meets the skill, quest, varbit and varplayer gates for a bank tile. */
+    bankDestinationUsable(dest: BankDestination): boolean {
+        if (!this.skillLevels(dest.skillLevels)) return false;
+        if (dest.quests.some((quest) => this.player.questState(quest) !== "FINISHED")) return false;
+        for (const requirement of dest.varbits) {
+            if (!checkVarValue(requirement, this.player.varbit(requirement.id), this.player.currentTimeMinutes)) return false;
+        }
+        for (const requirement of dest.varPlayers) {
+            if (!checkVarValue(requirement, this.player.varp(requirement.id), this.player.currentTimeMinutes)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Upstream TransportEligibility.bankPickupPlan: computes the canonical `{ itemId -> shortfall }`
+     * map to withdraw from the bank for one transport, plus every covering bank item ID to highlight.
+     */
+    bankPickupPlan(transport: Transport): BankPickupPlan {
+        const items = new Map<number, number>();
+        const bankItemIds = new Set<number>();
+        const effectiveItems = this.effectiveItemRequirements(transport);
+        if (!effectiveItems || effectiveItems.requirements.length === 0) {
+            return { items, bankItemIds };
+        }
+        if (!this.bankEnabled) {
+            return { items: null, bankItemIds };
+        }
+        if (isItemTeleportType(transport.type)) {
+            const verdict = teleportationItemVerdict(this.effectiveTeleportMode, transport.isConsumable);
+            if (verdict === "BYPASS") return { items, bankItemIds };
+            if (verdict === "REJECT" || verdict === "EVALUATE_CARRIED_ITEMS") return { items: null, bankItemIds };
+        }
+
+        const unlocks = this.unlocksFor(transport);
+        const carried = this.carriedItems;
+        const bankHas = this.bankItems;
+        const currencyThreshold = this.settings.currencyThreshold;
+        let fullySupplied = true;
+
+        for (const req of effectiveItems.requirements) {
+            if (playerSatisfiesRequirement(req, carried, unlocks)) continue;
+
+            for (const branch of req.branches) {
+                addCovering(branch.itemIds, pickupQuantity(branch), carried, bankHas, currencyThreshold, bankItemIds);
+                addCovering(branch.staffIds, 1, EMPTY_ITEMS, bankHas, currencyThreshold, bankItemIds);
+                addCovering(branch.offhandIds, 1, EMPTY_ITEMS, bankHas, currencyThreshold, bankItemIds);
+            }
+
+            if (!fullySupplied) continue;
+
+            let chosen: Branch | null = null;
+            let foundId = -1;
+            for (const branch of req.branches) {
+                if (branch.quantity === 0) continue;
+                foundId = findCarriedCovering(branch.itemIds, pickupQuantity(branch), carried, bankHas, currencyThreshold);
+                if (foundId !== -1) {
+                    chosen = branch;
+                    break;
+                }
+            }
+            if (chosen === null) {
+                for (const branch of req.branches) {
+                    if (branch.quantity === 0) continue;
+                    foundId = findCovering(branch.itemIds, pickupQuantity(branch), carried, bankHas, currencyThreshold);
+                    if (foundId !== -1) {
+                        chosen = branch;
+                        break;
+                    }
+                }
+            }
+            if (chosen !== null && chosen.itemIds) {
+                const carriedQty = carried.get(foundId) ?? 0;
+                const displayId = carriedQty > 0 ? foundId : chosen.itemIds[0];
+                const shortfall = pickupQuantity(chosen) - carriedQty;
+                if (shortfall > 0) items.set(displayId, (items.get(displayId) ?? 0) + shortfall);
+                continue;
+            }
+
+            let staffOrOffhandId = -1;
+            for (const branch of req.branches) {
+                staffOrOffhandId = findCovering(branch.staffIds, 1, EMPTY_ITEMS, bankHas, currencyThreshold);
+                if (staffOrOffhandId !== -1) break;
+            }
+            if (staffOrOffhandId === -1) {
+                for (const branch of req.branches) {
+                    staffOrOffhandId = findCovering(branch.offhandIds, 1, EMPTY_ITEMS, bankHas, currencyThreshold);
+                    if (staffOrOffhandId !== -1) break;
+                }
+            }
+            if (staffOrOffhandId === -1) {
+                fullySupplied = false;
+                continue;
+            }
+            items.set(staffOrOffhandId, Math.max(items.get(staffOrOffhandId) ?? 0, 1));
+        }
+
+        return { items: fullySupplied ? items : null, bankItemIds };
+    }
+
+    /**
+     * Returns the bank-withdrawal `{ itemId -> shortfallQuantity }` maps required to unlock
+     * `transport` from the bank under the active policy, or an empty list if carried items
+     * already satisfy it or the bank cannot supply it.
+     */
+    missingBankPickupItems(transport: Transport): Map<number, number>[] {
+        if (this.usableCarried(transport) || !this.usableBanked(transport)) return [];
+        const plan = this.bankPickupPlan(transport);
+        return plan.items && plan.items.size > 0 ? [plan.items] : [];
     }
 
     private teleportationItemMode(transport: Transport): string | null {
@@ -239,9 +386,22 @@ export class Requirements {
         return true;
     }
 
-    private itemsUsable(transport: Transport): boolean {
+    private effectiveItemRequirements(transport: Transport): TransportItems | null {
+        if (transport.type === TransportType.FAIRY_RING && this.fairyRingStaffRequired) {
+            return TransportItems.merge(transport.itemRequirements, DRAMEN_STAFF);
+        }
+        return transport.itemRequirements;
+    }
+
+    private unlocksFor(transport: Transport): ReadonlySet<Unlock> {
+        return transport.type === TransportType.HOT_AIR_BALLOON && this.settings.declaredUnlocks.has("BALLOON_LOG_BASKET")
+            ? new Set([...this.unlocks, "BALLOON_LOG_BASKET" as Unlock])
+            : this.unlocks;
+    }
+
+    private itemsUsable(transport: Transport, basePool: ReadonlyMap<number, number>): boolean {
         const type = transport.type;
-        let pool: ReadonlyMap<number, number> = this.ownedItems;
+        let pool: ReadonlyMap<number, number> = basePool;
         if (isItemTeleportType(type)) {
             // "All" and "Unlocked" don't check items; mixed mode evaluates consumables against carried only.
             const verdict = teleportationItemVerdict(this.effectiveTeleportMode, transport.isConsumable);
@@ -255,8 +415,86 @@ export class Requirements {
         }
         const items = transport.itemRequirements;
         if (!items) return true;
-        const unlocks = type === TransportType.HOT_AIR_BALLOON && this.settings.declaredUnlocks.has("BALLOON_LOG_BASKET")
-            ? new Set([...this.unlocks, "BALLOON_LOG_BASKET" as Unlock]) : this.unlocks;
-        return items.isSatisfiedBy(pool, this.settings.currencyThreshold, unlocks);
+        return items.isSatisfiedBy(pool, this.settings.currencyThreshold, this.unlocksFor(transport));
     }
+}
+
+function pickupQuantity(branch: Branch): number {
+    return branch.quantity > 0 ? branch.quantity : 1;
+}
+
+function covers(
+    id: number,
+    requiredQty: number,
+    carried: ReadonlyMap<number, number>,
+    source: ReadonlyMap<number, number>,
+    currencyThreshold: number,
+): boolean {
+    if (CURRENCIES.has(id) && requiredQty > currencyThreshold) return false;
+    return (source.get(id) ?? 0) >= requiredQty - (carried.get(id) ?? 0);
+}
+
+function findCovering(
+    itemIds: readonly number[] | null,
+    requiredQty: number,
+    carried: ReadonlyMap<number, number>,
+    source: ReadonlyMap<number, number>,
+    currencyThreshold: number,
+): number {
+    if (!itemIds) return -1;
+    for (const id of itemIds) {
+        if (covers(id, requiredQty, carried, source, currencyThreshold)) return id;
+    }
+    return -1;
+}
+
+function findCarriedCovering(
+    itemIds: readonly number[] | null,
+    requiredQty: number,
+    carried: ReadonlyMap<number, number>,
+    source: ReadonlyMap<number, number>,
+    currencyThreshold: number,
+): number {
+    if (!itemIds) return -1;
+    for (const id of itemIds) {
+        if ((carried.get(id) ?? 0) > 0 && covers(id, requiredQty, carried, source, currencyThreshold)) return id;
+    }
+    return -1;
+}
+
+function addCovering(
+    itemIds: readonly number[] | null,
+    requiredQty: number,
+    carried: ReadonlyMap<number, number>,
+    source: ReadonlyMap<number, number>,
+    currencyThreshold: number,
+    out: Set<number>,
+): void {
+    if (!itemIds) return;
+    for (const id of itemIds) {
+        if (covers(id, requiredQty, carried, source, currencyThreshold)) out.add(id);
+    }
+}
+
+function playerSatisfiesRequirement(
+    req: ItemRequirement,
+    carried: ReadonlyMap<number, number>,
+    unlocks: ReadonlySet<Unlock>,
+): boolean {
+    for (const branch of req.branches) {
+        if (branch.unlock !== null) {
+            if (unlocks.has(branch.unlock)) return true;
+            continue;
+        }
+        if (branch.itemIds) {
+            if (branch.quantity === 0) {
+                if (branch.itemIds.some((id) => (carried.get(id) ?? 0) === 0)) return true;
+            } else if (findCovering(branch.itemIds, pickupQuantity(branch), carried, EMPTY_ITEMS, Infinity) !== -1) {
+                return true;
+            }
+        }
+        if (findCovering(branch.staffIds, 1, EMPTY_ITEMS, carried, Infinity) !== -1) return true;
+        if (findCovering(branch.offhandIds, 1, EMPTY_ITEMS, carried, Infinity) !== -1) return true;
+    }
+    return false;
 }

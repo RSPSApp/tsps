@@ -17,16 +17,18 @@ import type { OsrsClient } from "../../OsrsClient";
 import { fromLocalInstance, toLocalInstance, type InstanceScene, type WorldPoint } from "../../scene/worldPoint";
 import type { WidgetOverlay, WorldMapOverlayContext } from "../ClientPluginManager";
 import { ORBS_NOMAP_WORLDMAP, ORBS_WORLDMAP } from "../groundmarkers/GroundMarkerSharingManager";
+import { BankPickupProjection, type BankPickupResult } from "./pathfinder/BankPickupAnalysis";
 import type { CollisionMap } from "./pathfinder/CollisionMap";
 import type { PathStep } from "./pathfinder/NodeGraph";
 import type { PathfinderResult } from "./pathfinder/Pathfinder";
-import type { PathTransport } from "./pathfinder/PathfinderConfig";
+import { type PathTransport } from "./pathfinder/PathfinderConfig";
 import type { PathSearchBackend, PathSearchRequest } from "./pathfinder/PathSearch";
 import { capturePlayer } from "./playerState";
 import { Requirements, type PlayerSnapshot, type RoutingSettings } from "./requirement/Requirements";
 import { RespawnService } from "./requirement/RespawnService";
-import { loadTransports, RESOURCE_DIR } from "./resources";
-import { drawWorldMapPath, PathMinimapOverlay, PathTileOverlay } from "./ShortestPathOverlays";
+import { loadBankDestinations, loadTransports, RESOURCE_DIR, type BankDestination } from "./resources";
+import { drawWorldMapPath, PathMinimapOverlay, PathTileOverlay, type BankPickupHint } from "./ShortestPathOverlays";
+import { BankItemHighlightOverlay } from "./overlay/BankItemHighlightOverlay";
 import { TeleportHighlightOverlay } from "./overlay/TeleportHighlightOverlay";
 import { toRealPackedPoint } from "./InstanceWorldPoint";
 import { CONFIG_GROUP, RESPAWN_POINT, ShortestPathConfig, type TeleportationItem } from "./ShortestPathConfig";
@@ -55,12 +57,14 @@ const TARGET = colour("Target");
 const START = colour("Start");
 const PATH = colour("Path");
 
+const EMPTY_ITEM_IDS: ReadonlySet<number> = new Set();
+
 /** Settings that only change how the path is drawn; any other key recalculates the path. */
 const DISPLAY_KEYS = new Set([
     "cancelInstead", "recalculateDistance", "finishDistance", "showUnreachableText", "showTileCounter", "tileCounterStep",
     "showTransportInfo", "drawMap", "drawMinimap", "drawTiles", "pathStyle", "colourPath", "colourPathCalculating",
     "colourPathUnreachable", "colourTransports", "colourCollisionMap", "colourText", "drawTransports", "drawCollisionMap",
-    "unreachableText", "showTeleportPulse", "highlightSpellbookSpells", "highlightInventoryItems",
+    "unreachableText", "showTeleportPulse", "showBankPickupInfo", "highlightSpellbookSpells", "highlightInventoryItems",
     "highlightBankPickupItems", "colourTeleportPulse", "colourBankPickupHighlight",
 ]);
 
@@ -151,8 +155,14 @@ export class ShortestPathPlugin extends Plugin {
     private lifecycle = 0;
     /** Every loaded transport; a PathTransport's index points into this. */
     transports: Transport[] = [];
+    /** Every loaded bank destination tile (upstream destinations/game_features/bank.tsv). */
+    bankDestinations: BankDestination[] = [];
     private transportsLoading: Promise<void> | undefined;
+    private bankDestinationsLoading: Promise<void> | undefined;
     private respawnLoading: Promise<void> | undefined;
+    /** Requirements snapshot from the most recent search, used for bank-pickup analysis. */
+    private lastRequirements: Requirements | undefined;
+    private readonly bankPickupProjection = new BankPickupProjection();
     /** Keeps the Respawn Point setting in step with the game (upstream RespawnService). */
     respawn: RespawnService | undefined;
     /** The account the respawn point was last loaded for (RuneLite's RS profile). */
@@ -216,6 +226,14 @@ export class ShortestPathPlugin extends Plugin {
                     };
                 },
             }),
+            new BankItemHighlightOverlay({
+                getClient: () => this.osrsClient,
+                getBankPickupItemIds: () => this.getBankPickup()?.bankItemIds ?? EMPTY_ITEM_IDS,
+                getOptions: () => ({
+                    enabled: !!this.setting("highlightBankPickupItems"),
+                    color: Number(this.setting("colourBankPickupHighlight")) >>> 0,
+                }),
+            }),
         ];
     }
 
@@ -251,6 +269,11 @@ export class ShortestPathPlugin extends Plugin {
         }).catch((error) => {
             console.warn("[shortest-path] transports failed to load", error);
         });
+        this.bankDestinationsLoading ??= loadBankDestinations(this.deps.readText ?? fetchText).then((banks) => {
+            this.bankDestinations = banks;
+        }).catch((error) => {
+            console.warn("[shortest-path] bank destinations failed to load", error);
+        });
         this.respawnLoading ??= (this.deps.readText ?? fetchText)(`${RESOURCE_DIR}/respawn-signals.tsv`).then((signals) => {
             this.respawn = new RespawnService(signals, this.configManager, () => this.account());
             this.respawnAccount = this.account();
@@ -272,7 +295,12 @@ export class ShortestPathPlugin extends Plugin {
             });
             this.backendLoading = loading;
         }
-        return Promise.all([this.transportsLoading, this.respawnLoading, this.backendLoading.then((b) => b.ready)]).then(() => {});
+        return Promise.all([
+            this.transportsLoading,
+            this.bankDestinationsLoading,
+            this.respawnLoading,
+            this.backendLoading.then((b) => b.ready),
+        ]).then(() => {});
     }
 
     // ------------------------------------------------------------------ settings
@@ -370,14 +398,17 @@ export class ShortestPathPlugin extends Plugin {
     /** PathfinderConfig.refresh: the transports this account can use now, priced. */
     buildRequest(start: number, targets: readonly number[]): PathSearchRequest {
         const requirements = new Requirements(this.player(), this.routingSettings());
+        this.lastRequirements = requirements;
         const transports: PathTransport[] = [];
+        const bankedTransports: PathTransport[] = [];
         const destinations = new Set<number>();
         this.usableTransports = new Set();
         this.transports.forEach((transport, index) => {
             destinations.add(transport.destination);
-            if (!requirements.usable(transport)) return;
+            const usability = requirements.usableWithBankVisit(transport);
+            if (usability === "NONE") return;
             this.usableTransports.add(index);
-            transports.push({
+            const entry: PathTransport = {
                 index,
                 origin: transport.origin,
                 destination: transport.destination,
@@ -387,18 +418,56 @@ export class ShortestPathPlugin extends Plugin {
                 differentialCost: requirements.differentialCost(transport),
                 isTeleport: transport.type.isTeleport,
                 maxWildernessLevel: transport.maxWildernessLevel,
-            });
+            };
+            if (usability === "CARRIED") transports.push(entry);
+            else bankedTransports.push(entry);
         });
+        const bankLocations: number[] = [];
+        if (bankedTransports.length > 0 && this.bankDestinations.length > 0) {
+            const seenBanks = new Set<number>();
+            for (const bank of this.bankDestinations) {
+                if (seenBanks.has(bank.packed) || !requirements.bankDestinationUsable(bank)) continue;
+                seenBanks.add(bank.packed);
+                bankLocations.push(bank.packed);
+            }
+        }
         return {
             start,
             targets,
             transports,
+            bankedTransports,
+            bankLocations,
+            bankVisitCost: Math.max(0, Number(this.setting("costBankVisit")) || 0),
             transportDestinations: [...destinations],
             avoidWilderness: !!this.setting("avoidWilderness"),
             unreachableTargetDistance: Number(this.setting("unreachableTargetDistanceThreshold")) || 0,
             collisionAwareBlockedTargets: !!this.setting("collisionAwareBlockedTargets"),
             calculationCutoffMillis: (Number(this.setting("calculationCutoff")) || 0) * 600,
         };
+    }
+
+    private itemName(itemId: number): string {
+        const name = (this.osrsClient as any)?.objTypeLoader?.load?.(itemId)?.name;
+        return typeof name === "string" && name.length > 0 ? name : `Item ${itemId}`;
+    }
+
+    /** Bank-pickup analysis for the active route (items to withdraw & world label), or null. */
+    getBankPickup(): BankPickupResult | null {
+        const search = this.activeSearch;
+        if (!search || search.path.length === 0 || !this.lastRequirements) return null;
+        return this.bankPickupProjection.get(
+            search.path,
+            this.transports,
+            this.lastRequirements,
+            (id) => this.itemName(id),
+        );
+    }
+
+    /** The once-per-bank-visit world label drawn by `PathTileOverlay`, or null. */
+    getBankPickupHint(): BankPickupHint | null {
+        const pickup = this.getBankPickup();
+        if (!pickup?.label) return null;
+        return { tile: pickup.bankTile, label: pickup.label };
     }
 
     /** PathScheduler.restart: replaces the search on screen with one from start to targets. */

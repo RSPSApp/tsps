@@ -319,6 +319,14 @@ export const ShortestPathConfig = ConfigGroup(
             section: "sectionSettings",
             default: true,
         }),
+        costBankVisit: ConfigItem({
+            name: "Bank Visit Threshold",
+            description: "How many extra tiles fetching a teleport item from your bank must save to be preferred over options already at hand (0 treats banking as free)",
+            position: 38.5,
+            section: "sectionSettings",
+            range: { min: 0, max: 10000 },
+            default: 0,
+        }),
         collisionAwareBlockedTargets: ConfigItem({
             name: "Collision-Aware Blocked Targets",
             description: "When the target tile cannot be stood on, limit the fallback goal tiles to tiles connected to it through the collision map (the same side of walls), instead of every walkable tile within the unreachable target distance",
@@ -552,6 +560,13 @@ export const ShortestPathConfig = ConfigGroup(
             position: 191,
             section: "sectionDisplay",
             default: true,
+        }),
+        showBankPickupInfo: ConfigItem({
+            name: "Show Transport Hint At Pickup",
+            description: "Whether to also display the transport hint on the bank tile alongside the bank pick-up label",
+            position: 191.5,
+            section: "sectionDisplay",
+            default: false,
         }),
         highlightSpellbookSpells: ConfigItem({
             name: "Highlight Spellbook Spells",

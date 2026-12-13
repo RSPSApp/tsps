@@ -2,25 +2,37 @@
 
 /**
  * Opening a chest with its key (Open/Unlock, or the key used on it) and Check. The order is
- * the rsprox captures' (docs/key-chests.md), from the tick the player arrives:
+ * the rsprox captures' (docs/key-chests.md), from the tick the chest is opened:
  *
  * - Crystal, brimstone and Elven chests: the open-chest animation, sound 2402 and "You unlock
- *   the chest with your key."; a tick later the key goes, the loot comes with "You find some
- *   treasure in the chest!" and the chest shows open (a varbit, or the Taverley chest's open loc
+ *   the chest with your key." as spam; a tick later "You find some treasure in the chest!", then
+ *   the key goes, the loot comes and the chest shows open (a varbit, or the Taverley chest's open loc
  *   for everyone); a tick after that it closes, with the opened count (the Elven chest says its
- *   count with the loot).
+ *   count with the loot). The H.A.M. small chests open the same way, with only "Your <metal> key
+ *   breaks in the lock." (Wiki: the keys' pages) before the key and the loot, then a line for each
+ *   item ("You find 54 coins!", "You find a ruby!"), and show open for four ticks (YouTube, 2023,
+ *   2:51-2:58: https://www.youtube.com/watch?v=m8FpSbzquxo). Without the right key they say "You
+ *   don't have the right key for that chest." (YouTube, 2023, 2:59). What is Ours is listed in
+ *   docs/key-chests.md.
  * - Larran's chests: the pick-up animation and sound 1227; a tick later sound 52, the key goes
  *   and the chest opens; then sound 51, the loot, the count, and the chest closes.
  * - The moon key chest (Ruins of Tapoyauik): the open-chest animation, sound 77 and the unlock
- *   line; a tick later sound 76, the key goes, the loot and its line, and the chest shows open
- *   for everyone for two ticks.
+ *   line as spam; a tick later the loot line, then the key goes, the loot comes, sound 76 plays and
+ *   the chest shows open for everyone for two ticks. The unlock line's channel and the loot line's
+ *   place follow the crystal and brimstone recordings (2963, 2962); the moon chest's own is not
+ *   checked for them.
  * - The Zombie Pirate's Locker: the open-chest animation and sound 58; a tick later the key goes
  *   and the locker shows open for everyone; a tick after that the animation again; then sound 51,
  *   the loot with its line, the count and any valuable-drop line, and the locker closes. It needs
  *   two free inventory slots.
+ *
+ * A player who walked up opens the chest after live's arrive delay (../ArriveDelay.js): the crystal
+ * chest's recording 2963 steps at tick S, faces the chest at S+1 and plays the animation at S+2.
+ * A chest with an open loc that someone else opened during the delay is left alone.
  */
 const Data = require("./Data.KeyChests");
 const Loot = require("./Loot.KeyChests");
+const { afterArrival, ignoreInputWhenDue } = require("../ArriveDelay");
 
 /** Set while a chest opens, so a second click can't open it twice with one key. */
 const OPENING_ATTRIBUTE = "key-chests:opening";
@@ -71,13 +83,30 @@ function animate(player, seq, delay = 0) {
   player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(seq), delay));
 }
 
-function setOpen(chest, player, object, open) {
+/**
+ * Shows the chest open: its varbit, or its open loc for everyone in place of the closed one. In the
+ * player's private area (the H.A.M. snipe) the open loc goes into that area over the map's chest,
+ * which stays for everyone else. Returns the close, which puts back the closed loc in the area the
+ * open one went into, unless that area is gone by then; null when another open of this chest still
+ * shows it open (that one closes it).
+ */
+function showOpen(chest, player, object) {
   if (chest.varbitId != null) {
-    player.getPacketSender().sendVarbit(chest.varbitId, open ? 1 : 0);
-    return;
+    player.getPacketSender().sendVarbit(chest.varbitId, 1);
+    return () => player.getPacketSender().sendVarbit(chest.varbitId, 0);
   }
-  const id = open ? chest.openLocId : chest.locId;
-  core.ObjectManager.register(new core.GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea?.() ?? null), true);
+  const area = object.getPrivateArea?.() ?? player.getPrivateArea?.() ?? null;
+  const location = object.getLocation().clone();
+  if (core.ObjectManager.objectsAt(location).some((loc) => loc.getId() === chest.openLocId && loc.getPrivateArea() === area)) return null;
+  const open = new core.GameObject(chest.openLocId, location.clone(), object.getType(), object.getFace(), area);
+  if (area) core.ObjectManager.register(open, true);
+  else core.ObjectManager.replaceInPlace(object, open);
+  return () => {
+    if (area?.isDestroyed?.()) return;
+    const closed = new core.GameObject(chest.locId, location.clone(), open.getType(), open.getFace(), area);
+    if (area) core.ObjectManager.register(closed, true);
+    else core.ObjectManager.replaceInPlace(open, closed);
+  };
 }
 
 /** Takes one key; false when it is gone. */
@@ -137,13 +166,14 @@ function finish(player) {
   player.setAttribute(OPENING_ATTRIBUTE, false);
 }
 
+function sayLocked(chest, player) {
+  if (chest.lockedSound) player.getPacketSender().sendSound(OPEN_CHEST_SOUND, 1, 0);
+  player.sendMessage(chest.locked);
+}
+
 function openChest(chest, player, object) {
   if (player.getAttribute(OPENING_ATTRIBUTE)) return;
-  if (!player.getInventory().contains(chest.keyId)) {
-    if (chest.lockedSound) player.getPacketSender().sendSound(OPEN_CHEST_SOUND, 1, 0);
-    player.sendMessage(chest.locked);
-    return;
-  }
+  if (!player.getInventory().contains(chest.keyId)) return sayLocked(chest, player);
   if (chest.freeSlots && player.getInventory().getFreeSlots() < chest.freeSlots.needs) {
     player.sendMessage(chest.freeSlots.message);
     return;
@@ -182,20 +212,30 @@ function playSound(player, sound) {
   if (sound) player.getPacketSender().sendSound(sound[0], 1, sound[1] ?? 0);
 }
 
+/** "You find 54 coins!" or "You find an emerald necklace!": one item of a chest's loot (`findLines`). */
+function findLine({ itemId, amount }) {
+  if (itemId === core.ItemIdentifiers.COINS) return `You find ${amount} coins!`;
+  const name = String(core.ItemDefinition.forId(itemId).getName()).toLowerCase();
+  return `You find ${/^[aeiou]/.test(name) ? "an" : "a"} ${name}!`;
+}
+
 function openTreasureChest(chest, player, object) {
   animate(player, "human_openchest", chest.animDelay ?? 0);
   playSound(player, chest.sounds ? chest.sounds.open : [OPEN_CHEST_SOUND, 0]);
-  if (!chest.itemBox) player.sendMessage("You unlock the chest with your key.");
+  if (!chest.itemBox && chest.unlockLine) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, chest.unlockLine);
   later(1, () => {
+    if (!player.getInventory().contains(chest.keyId)) return finish(player);
+    // The line goes out before the key and the loot change the inventory (rsprox 2963, 2962, 1149).
+    if (!chest.itemBox && chest.lootLine) player.sendMessage(chest.lootLine);
     const drops = unlock(chest, player);
     if (!drops) return finish(player);
+    if (chest.findLines) for (const drop of drops) player.sendMessage(findLine(drop));
     playSound(player, chest.sounds?.loot);
     if (chest.itemBox) showItemBox(chest, player, drops);
-    else player.sendMessage("You find some treasure in the chest!");
     if (chest.count && chest.countWithLoot) player.sendMessage(countMessage(chest, player));
-    setOpen(chest, player, object, true);
+    const close = showOpen(chest, player, object);
     later(chest.openTicks ?? 1, () => {
-      setOpen(chest, player, object, false);
+      close?.();
       if (chest.count && !chest.countWithLoot) player.sendMessage(countMessage(chest, player));
       finish(player);
     });
@@ -208,11 +248,11 @@ function openSlayerChest(chest, player, object) {
   later(1, () => {
     if (!player.getInventory().contains(chest.keyId)) return finish(player);
     player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.unlock, 1, 0);
-    setOpen(chest, player, object, true);
+    const close = showOpen(chest, player, object);
     later(1, () => {
       player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.loot, 1, 0);
       if (unlock(chest, player)) player.sendMessage(countMessage(chest, player));
-      setOpen(chest, player, object, false);
+      close?.();
       finish(player);
     });
   });
@@ -230,7 +270,7 @@ function openLocker(chest, player, object) {
   sounds.sendSound(LOCKER_SOUNDS.open, 1, 0);
   later(1, () => {
     if (!takeKey(chest, player)) return finish(player);
-    setOpen(chest, player, object, true);
+    const close = showOpen(chest, player, object);
     later(1, () => {
       animate(player, "human_openchest");
       later(1, () => {
@@ -240,7 +280,7 @@ function openLocker(chest, player, object) {
         player.sendMessage(countMessage(chest, player));
         // "drops:received" { player, source, drops }: loot given by something other than a kill (the loot notifications).
         api.emitCustomEvent("drops:received", { player, source: chest.name, drops });
-        setOpen(chest, player, object, false);
+        close?.();
         finish(player);
       });
     });
@@ -257,10 +297,16 @@ function chestFor(event) {
   return chests.find((chest) => chest.locId === event.objectId) ?? chests.find((chest) => chest.name === name) ?? null;
 }
 
-function open(event) {
+/** Runs `action` (opening, by default) on the chest after the arrive delay. */
+function open(event, action = openChest) {
   const chest = chestFor(event);
   if (!chest || (chest.openLocId != null && event.objectId !== chest.locId)) return false;
-  openChest(chest, event.player, event.object);
+  const { player, object } = event;
+  afterArrival(core, player, () => {
+    // Opened by someone else during the delay (its open loc stands there now): nothing happens.
+    if (chest.openLocId != null && !core.MapObjects.stillStands(player, object.getId(), object.getLocation(), object, true)) return;
+    action(chest, player, object);
+  });
 }
 
 function check(event) {
@@ -269,11 +315,18 @@ function check(event) {
   event.player.sendMessage(countMessage(chest, event.player));
 }
 
-/** A key used on its chest opens it; any other item falls through. */
+/**
+ * A key used on its chest opens it; another chest's key finds it locked, whatever else the player carries (Ours: as Open
+ * does without the key, the H.A.M. small chests' keys on each other's chests); any other item falls through.
+ */
 function useKey(event) {
   const chest = chestFor(event);
-  if (!chest || event.itemId !== chest.keyId) return false;
-  return open(event);
+  if (!chest) return false;
+  if (event.itemId === chest.keyId) return open(event);
+  if (!Data.get().chests.some((other) => other.keyId === event.itemId)) return false;
+  return open(event, (_, player) => {
+    if (!player.getAttribute(OPENING_ATTRIBUTE)) sayLocked(chest, player);
+  });
 }
 
 /** [object name, the option that opens it]. */
@@ -286,6 +339,7 @@ const CHEST_OPTIONS = [
   ["Grubby Chest", "Open"],
   ["Zombie Pirate's Locker", "Open"],
   ["Chest", "Open"],
+  ["Small chest", "Open"],
 ];
 const KEYS = [
   ["Crystal key", "Closed chest"],
@@ -296,9 +350,14 @@ const KEYS = [
   ["Grubby key", "Grubby Chest"],
   ["Zombie pirate key", "Zombie Pirate's Locker"],
   ["Moon key", "Chest"],
+  ["Steel key", "Small chest"],
+  ["Bronze key", "Small chest"],
+  ["Silver key", "Small chest"],
+  ["Iron key", "Small chest"],
 ];
 
 function attach(pluginApi) {
+  ignoreInputWhenDue(pluginApi);
   for (const [name, option] of CHEST_OPTIONS) pluginApi.onObjectInteraction(name, { [option]: open, Check: check });
   for (const [key, chest] of KEYS) pluginApi.onItemOnObject(key, chest, useKey);
   for (const attribute of Object.values(OPENED_ATTRIBUTES)) pluginApi.persistAttribute(attribute, 0);

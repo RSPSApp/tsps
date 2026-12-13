@@ -18,7 +18,7 @@ const buildJournal = require('../plugins/quests/soulsbane/Journal.SoulsBane');
 
 const SURFACE = [3309, 3452];
 const ROPE_ATTACHED = 'souls-bane:rope-attached';
-const VARBIT = { FEAR_HOLE: 2012, BRIDGE: 2020, ROPE: 2032, RAGE: 2036, WATCHED: 2560 };
+const VARBIT = { FEAR_HOLE: 2012, FEAR_KILLS: 2019, BRIDGE: 2020, ROPE: 2032, RAGE: 2036, WATCHED: 2560 };
 const ANGER_SWORD = 7806, ANGER_MACE = 7808;
 const PASSAGE = { TUNNEL: 13882, LIT_HOLE: 13898, LAST_DOOR: 13912, BRIDGE_EXIT: 13933 };
 
@@ -302,6 +302,59 @@ test("Tolna's three heads must all fall before he is human", async (t) => {
     tick(f);
     assert.equal(stageOf(f), stage);
   }
+});
+
+/** Dies as the engine has it: no hitpoints left, and nobody to credit, as with a late poison splat. */
+function diesUncredited(npc) {
+  npc.setHitpoints(0);
+  npc.appendDeath();
+}
+
+test('the last two heads can fall together', async (t) => {
+  for (const gap of [0, 2, 8]) {
+    const f = actor(t, 10);
+    await enterRift(f);
+    const heads = [1076, 1077, 1075].map((id) => alive(f, id)[0]);
+    diesUncredited(heads[0]);
+    tick(f, 16);
+    diesUncredited(heads[1]);
+    tick(f, gap);
+    diesUncredited(heads[2]);
+    tick(f, 16);
+    assert.equal(stageOf(f), 11, `${gap} ticks apart`);
+    assert.ok(alive(f, 1057).length, 'Tolna is there to talk to');
+    t.mock.restoreAll();
+  }
+});
+
+test('a monster nobody is credited for still counts, and only once', async (t) => {
+  const f = actor(t, 4);
+  await enterRift(f);
+  await playTo(f, () => !spoken(f));
+  await use(f, 13891 + varbit(f, VARBIT.FEAR_HOLE));
+  tick(f, 12);
+  diesUncredited(alive(f, 1066)[0]);
+  tick(f, 30);
+  assert.equal(varbit(f, VARBIT.FEAR_KILLS), 1);
+});
+
+test('poisoning one head poisons them all', async (t) => {
+  const f = actor(t, 10);
+  await enterRift(f);
+  const [first, ...rest] = [1075, 1076, 1077].map((id) => alive(f, id)[0]);
+  core.CombatFactory.poisonEntity(first, 20);
+  PM.emitCombatHitResolved({ attacker: f.p, target: first, hit: {} });
+  tick(f, 2);
+  assert.ok(rest.every((npc) => npc.isPoisoned()));
+});
+
+test('a rack weapon saved by a stopped server is gone at the next login', (t) => {
+  const f = actor(t, 2);
+  f.p.getInventory().adds(ANGER_SWORD, 1);
+  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(ANGER_MACE, 1));
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
+  assert.equal(f.p.getInventory().getAmount(ANGER_SWORD), 0);
+  assert.notEqual(f.p.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId?.(), ANGER_MACE);
 });
 
 test('completing the quest pays the reward once', async (t) => {

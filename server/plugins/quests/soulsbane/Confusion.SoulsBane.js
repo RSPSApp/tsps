@@ -94,9 +94,12 @@ function createConfusionRoom(api, ctx) {
     for (const splat of hit.getHits()) splat.setDamage(0);
     hit.updateTotalDamage();
     if (meta.gone) return;
-    meta.hits += 1;
+    meta.hits = Math.min(ILLUSION_HITS, meta.hits + hit.getHits().length);
     S.setVarbit(run.player, VARBIT.CONFUSION_HITS + meta.illusion - 1, meta.hits);
-    if (meta.hits === DOUBT_HITS) run.player.sendMessage("Does this creature really exist?");
+    if (meta.hits >= DOUBT_HITS && !meta.doubted) {
+      meta.doubted = true;
+      run.player.sendMessage("Does this creature really exist?");
+    }
     if (meta.hits < ILLUSION_HITS) return;
     meta.gone = true;
     S.Scenes.later(run.scene, 1, () => {

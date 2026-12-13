@@ -26,6 +26,8 @@ const buildJournal = require("../soulsbane/Journal.SoulsBane");
 const { STAGE, VARBIT, NPC, PAGE } = Common;
 const START_HOOK = "quest:a-soul-s-bane:start";
 const OWED_CUTSCENE_ATTRIBUTE = "souls-bane:cutscene-owed";
+/** Longer than any of the quest's deaths takes, walking to a stop included. */
+const UNCREDITED_DEATH_TICKS = 12;
 const TRANSCRIPT_STEP = { RESCUE: "yRpBoz", COMPLETE: "xHblVY" };
 
 const LOC = {
@@ -127,6 +129,7 @@ module.exports = function registerSoulsBaneQuest(api) {
   function login({ player }) {
     if (!player) return;
     refreshQuestList(player);
+    rage.returnWeapon(player); // a server stopped mid-room saves it on the player
     syncSurface(player);
     if (inQuestRooms(player)) player.moveTo(new Location(...Common.SURFACE));
   }
@@ -217,11 +220,17 @@ module.exports = function registerSoulsBaneQuest(api) {
   function hitResolved({ attacker, target }) {
     const meta = S.metaOf(target);
     if (meta?.kind === "hopeless" && attacker === meta.run.player) hope.hitLanded(meta.run);
+    if (meta?.kind === "tolna") tolna.hitLanded(meta.run, meta);
   }
 
   function beforeDeath(event) {
     const meta = S.metaOf(event.npc);
-    if (meta) ROOMS_BY_KIND[meta.kind].dying?.(meta.run, meta, event);
+    if (!meta || meta.dead) return;
+    ROOMS_BY_KIND[meta.kind].dying?.(meta.run, meta, event);
+    if (event.preventDeath) return;
+    meta.dead = true;
+    // The engine only reports a death it can credit: one poison finished long after the last hit counts here.
+    S.Scenes.later(meta.run.scene, UNCREDITED_DEATH_TICKS, () => npcDied({ npc: event.npc }));
   }
 
   function npcDied({ npc }) {
@@ -236,7 +245,7 @@ module.exports = function registerSoulsBaneQuest(api) {
     if (run && rage.blocksExperience(run, event.skill)) event.allow = false;
   }
 
-  /** The rack's weapons never leave the room, with a death either. */
+  /** The rack's weapons never leave the rift, with a death either. */
   function loseRackWeapon(event) {
     if (createRageRoom.WEAPON_IDS.has(event.item?.getId?.())) event.handled = true;
   }
@@ -257,8 +266,8 @@ module.exports = function registerSoulsBaneQuest(api) {
     syncSurface(player);
   }
 
-  api.persistAttribute(createRift.ROPE_ATTRIBUTE);
-  api.persistAttribute(OWED_CUTSCENE_ATTRIBUTE);
+  api.persistAttribute(createRift.ROPE_ATTRIBUTE, 0);
+  api.persistAttribute(OWED_CUTSCENE_ATTRIBUTE, false);
 
   const quest = registerQuest(api, {
     combatNpcIds: () => [NPC.BEAR, NPC.UNICORN, NPC.RAT, NPC.GOBLIN, NPC.REAPER, ...NPC.CONFUSION, ...NPC.HOPELESS, ...NPC.HEADS],

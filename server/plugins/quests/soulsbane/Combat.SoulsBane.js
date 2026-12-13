@@ -33,10 +33,10 @@ add(TRAINING.CONFUSION, { melee: { anim: 3818, sound: 381 } });
 add(NPC.HOPELESS[0], { shot: HOPELESS_SHOT, reach: ROOM_REACH });
 add(NPC.HOPELESS.slice(1), { melee: { anim: 3823, sound: 492 }, shot: HOPELESS_SHOT, reach: ROOM_REACH, patience: 5 });
 add(TRAINING.HOPELESS, { melee: { anim: 3823, sound: 492 } });
-// The east head only shoots (every 5, on the Wiki), the south bites every 8 and the north every 3.
+// The Wiki's speeds. The east head only shoots; the recording has its shots 6 apart.
 add(NPC.HEADS[0], { shot: TOLNA_SHOT, reach: CHAMBER_REACH, speed: { shot: 5 } });
-add(NPC.HEADS[1], { melee: TOLNA_BITE, shot: TOLNA_SHOT, reach: CHAMBER_REACH, speed: { melee: 8, shot: 6 } });
-add(NPC.HEADS[2], { melee: { ...TOLNA_BITE, spit: { id: 1784, delay: 25 } }, shot: TOLNA_SHOT, reach: CHAMBER_REACH, speed: { melee: 3, shot: 6 } });
+add(NPC.HEADS[1], { melee: TOLNA_BITE, shot: TOLNA_SHOT, reach: CHAMBER_REACH, speed: { melee: 8, shot: 7 } });
+add(NPC.HEADS[2], { melee: { ...TOLNA_BITE, spit: { id: 1784, delay: 25 } }, shot: TOLNA_SHOT, reach: CHAMBER_REACH, speed: { melee: 3, shot: 20 } });
 
 const POISONED_BITE = new Set(NPC.CONFUSION);
 const CONFUSION_POISON_SEVERITY = 5; // "Poisonous: Yes (1)" on the Wiki

@@ -35,7 +35,10 @@ scene that was not watched to the end plays when its way out is used (varbit 256
 - **fixed** A click that closed a scene's line could leave the player held for good. The line now comes back.
 - **open** Two of the six holes' reaper landing tiles are inferred: the recording's player never found one there.
 - **open** Wiki and recording differ on Tolna's ranged head: the recording's shots are 6 ticks apart, the Wiki says 5.
-  The Wiki's figure is used.
+  The Wiki's speeds are used for all three heads.
+- **open** The Wiki gives the heads 37 hitpoints in one table and 80 in another; they have the cache's 37.
+- **open** The Wiki's transcript has a stray "What's that?" after the room of fear's memory. The recording does not show it,
+  and it is left out.
 - **open** The journal's lines for the room of confusion's task, between two rooms and on completion were not in the
   recording and are ours.
 

@@ -45,7 +45,6 @@ function createRageRoom(api, ctx) {
   function prepare(run) {
     const { player } = run;
     S.setVarbit(player, VARBIT.RAGE_DAMAGE, 0);
-    S.setVarbit(player, VARBIT.RAGE_RACK, 0);
     const done = ctx.stage(player) >= STAGE.RAGE_DONE;
     S.setVarbit(player, VARBIT.RAGE_FLAMES_OUT, done ? 1 : 0);
     S.setVarbit(player, VARBIT.RAGE_SPECIAL, done ? 1 : 0);
@@ -299,7 +298,7 @@ function createRageRoom(api, ctx) {
     hideBar(player);
   }
 
-  return { intro, resume, useRack, takeTunnel, hitQueued, killed, blocksExperience, left };
+  return { intro, resume, useRack, takeTunnel, hitQueued, killed, blocksExperience, returnWeapon, left };
 }
 
 module.exports = createRageRoom;

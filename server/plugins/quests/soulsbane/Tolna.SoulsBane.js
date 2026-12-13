@@ -15,6 +15,7 @@ const FADE_TICKS = 4;
 const HUMAN_TALK = "finding-tolna-talking-to-human-tolna";
 
 function createTolnaRoom(api, ctx) {
+  const { CombatFactory } = api.core;
   const { S } = ctx;
   const { startTranscript } = require("../QuestRuntime");
 
@@ -123,7 +124,7 @@ function createTolnaRoom(api, ctx) {
       event.preventDeath = true;
       return;
     }
-    const others = [...run.monsters.values()].filter((other) => other !== meta && other.kind === "tolna");
+    const others = [...run.monsters.values()].filter((other) => other !== meta && other.kind === "tolna" && !other.dead);
     if (others.length > 0 || ctx.stage(run.player) !== STAGE.TOLNA) return;
     event.preventDeath = true;
     meta.gone = true;
@@ -140,6 +141,18 @@ function createTolnaRoom(api, ctx) {
       S.removeMonster(run, meta.npc);
       S.anim(standHuman(run), ANIM.WAKE);
     })());
+  }
+
+  /** "If a player poisons one head, then all the heads are poisoned" (Wiki); the poison lands just after its hit. */
+  function hitLanded(run, meta) {
+    S.Scenes.later(run.scene, 1, () => {
+      if (!meta.npc.isPoisoned()) return;
+      for (const [npc, other] of run.monsters) {
+        if (other.kind === "tolna" && !other.dead && npc.getHitpoints() > 0 && !npc.isPoisoned()) {
+          CombatFactory.poisonEntity(npc, meta.npc.getPoisonDamage(), meta.npc.isVenomed() ? 2 : 1);
+        }
+      }
+    });
   }
 
   function killed(run, meta) {
@@ -159,7 +172,7 @@ function createTolnaRoom(api, ctx) {
     S.leave(player);
   }
 
-  return { approach, resume, dying, killed, talkToHuman, rescue };
+  return { approach, resume, dying, killed, hitLanded, talkToHuman, rescue };
 }
 
 module.exports = createTolnaRoom;

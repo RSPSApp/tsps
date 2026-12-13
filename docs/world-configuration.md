@@ -748,6 +748,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Bonds` | Bonds | items | yes | Old school bonds: tradeable and untradeable forms, bond pouch interface, redeeming for membership days, converting and gifting bonds. |
 | `BoneSeeds` | BoneSeeds | items | yes | Opening a pot of bone seeds raises a Skeleton Mage that does a random emote and dies. (members only) |
 | `Bonecrusher` | Bonecrusher | items | yes | Bonecrusher and bonecrusher necklace: while charged and active, crushes the bones a kill drops for Prayer XP, in full with the elite Morytania diary. The necklace also restores Prayer while worn. (members only) |
+| `BootsOfBrimstone` | BootsOfBrimstone | items | yes | Lets players combine a Drake's claw with boots of stone into Boots of Brimstone, after a warning and a Proceed or Cancel menu. (members only) |
 | `BottomlessMilkBucket` | BottomlessMilkBucket | items | yes | Bottomless milk bucket: holds up to 10,000 uses of one kind of milk, with Check, Fill and Empty; quests and dairy cows use it a use at a time. (members only) |
 | `BountyHunterWeapons` | BountyHunterWeapons | items | yes | Restricts imbued Bounty Hunter weapons, like the dark bow (BH), abyssal daggers (BH) and Zuriel's staff (bh), to permitted PvP minigames and combat rings. (members only) |
 | `BowOfFaerdhinen` | BowOfFaerdhinen | items | yes | Bow of Faerdhinen: uses one charge per shot, hit or miss, and has its inactive form, built on the shared crystal-weapon charge code. (members only) |
@@ -1042,6 +1043,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Pets` | Pets | npcs | yes | Pet followers: summoning, dismissing, item-backed ownership, storage, Probita reclaim, Metamorphosis variants and pet-specific behaviour. |
 | `PossessedChairs` | PossessedChairs | npcs | yes | Draynor Manor's possessed chairs follow a player who walks into their line of sight. |
 | `RandomEvents` | RandomEvents | npcs | yes | Random events: Genie, Drill Demon, Mime, Maze, Pillory and others, plus the Lamp and Book of Knowledge; owner-only ::randevt tests them. |
+| `RedberryAntelope` | RedberryAntelope | npcs | yes | Viero's redberry antelope request: Marla cooks it from raw sunlight antelope and redberries. (members only) |
 | `Revenants` | Revenants | npcs | yes | Revenant combat, the shared revenant drop table, bracelet of ethereum, ancient artefact dismantling and cave-trader exchanges, amulet of avarice and Revenant maledictus. (members only) |
 | `RickEscapeCrystals` | RickEscapeCrystals | npcs | yes | Rick in the Wizards' Tower sells escape crystals on members worlds through Talk-to and the unlocked Buy-crystals shortcut. The price is 75,000 coins until the updated dialogue is imported. |
 | `RisingSunInn` | RisingSunInn | npcs | yes | Lets players talk to Emily across the Rising Sun Inn bar. |

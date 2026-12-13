@@ -1,0 +1,349 @@
+/**
+ * The scene toolkit Another Slice of H.A.M.'s instanced parts share: one private copy of the map per player
+ * (QuestScenes), the cutscene client state, the camera, the actors' scripted steps, the crates' hide pose, and
+ * transcript playback with the capture's cues hung on its lines.
+ *
+ * A conversation is the Wiki transcript's, so the words stay in npc-dialogues.json; `cues` say what else live does on a
+ * line: `{ text, head, move, look, drift, sounds, run, hold, pause, after }`, matched by the line's opening words.
+ * Ticks and coordinates are those of the rsprox recording named in docs/quests/another-slice-of-ham/README.md.
+ */
+const CameraShake = require("../../interface/CameraShake.plugin");
+const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { createQuestScenes } = require("../QuestScenes");
+
+const PAGE = "Another Slice of H.A.M.";
+const SCENE_EXIT_ATTRIBUTE = "another-slice-of-ham:scene-exit";
+const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
+const ATMOSPHERE_UID = (161 << 16) | 1;
+/** cam_moveto_v3 / cam_lookat_v3 jump there ("INSTANT"), or drift at rate 1. */
+const JUMP = { rate: 232, rate2: 100, heightRelative: false };
+const DRIFT = { rate: 1, rate2: 1, heightRelative: false };
+const SHAKE_AXES = 5;
+/** human_hide_start, human_hide_loop, human_hide_stand: the pose behind a crate. */
+const HIDE_START_ANIM = 10029;
+const HIDE_LOOP_ANIM = 10030;
+const HIDE_STAND_ANIM = 6198;
+const HIDE_LOOP_TICKS = 2;
+const VARBIT_HIDING = 3558; // slice_hiding
+/** Ticks without a chatbox before a scene whose conversation was closed under it is given up. */
+const LOST_CHAT_TICKS = 2;
+const SOUND_VOLUME = 255;
+
+function chebyshev(a, b) {
+  return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+}
+
+module.exports = function createSliceStage(api) {
+  const { Animation, Graphic, HitDamage, HitMask, ObjectManager } = api.core;
+  const { startTranscript } = require("../QuestRuntime");
+  const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
+  /** player -> the state of the copy they are in. */
+  const states = new Map();
+
+  function stateOf(player) {
+    return states.get(player) ?? null;
+  }
+
+  /** Puts the player in a copy; `spec` is { kind, source, size, bounds, at, exit, music, canAttack, canTeleport, onTick, onEnd }. */
+  function open(player, spec) {
+    const state = { player, ...spec, scene: null, actors: {}, cutscene: false, hidden: false, talk: null, tick: 0 };
+    const rules = {
+      canTeleport: () => (state.cutscene ? false : null),
+      npcAggression: () => false,
+      canAttack: (attacker, target, method) => (state.canAttack ? state.canAttack(attacker, target, method) : false),
+      multi: true,
+      barsFollowers: true,
+      get musicTrack() { return state.music ?? null; },
+    };
+    state.scene = Scenes.open(player, `Another Slice of H.A.M. ${spec.kind}`, spec.bounds, rules,
+      { instance: { sourceChunk: spec.source, size: spec.size }, at: spec.at, exit: spec.exit });
+    states.set(player, state);
+    tick(state);
+    return state;
+  }
+
+  /** A second copy inside the same scene, with its own kind; the old copy's actors and locs go. */
+  function swap(state, { kind, source, size, at, exit, music }) {
+    state.kind = kind;
+    state.actors = {};
+    if (music !== undefined) state.music = music;
+    Scenes.swap(state.scene, { sourceChunk: source, size }, at);
+    if (exit) {
+      state.scene.exit = exit;
+      state.player.setAttribute(SCENE_EXIT_ATTRIBUTE, exit);
+    }
+  }
+
+  function tick(state) {
+    Scenes.later(state.scene, 1, () => {
+      if (states.get(state.player) !== state) return;
+      state.tick++;
+      if (state.hidden) tickHide(state);
+      if (state.talk && !watchTalk(state)) return;
+      state.onTick?.(state);
+      if (states.get(state.player) === state) tick(state);
+    });
+  }
+
+  /** Ends the copy; `to` is the real tile the player comes out on. */
+  function leave(state, to = null) {
+    const { player } = state;
+    if (states.get(player) !== state) return;
+    Scenes.end(player, false);
+    if (to) player.moveTo(new api.core.Location(...to));
+  }
+
+  function sceneEnded(player, scene, logout) {
+    const state = states.get(player);
+    if (!state || state.scene !== scene) return;
+    states.delete(player);
+    state.walk?.stop();
+    if (state.hidden) stand(state, false);
+    if (state.cutscene && !logout) cutscene(state, false);
+    state.onEnd?.(state, logout);
+  }
+
+  function later(state, ticks, callback) {
+    if (ticks <= 0) return callback();
+    Scenes.later(state.scene, ticks, () => { if (states.get(state.player) === state) callback(); });
+  }
+
+  // ---- the cutscene's client state, camera, sound ---------------------------------------------------------
+
+  function cutscene(state, on) {
+    const { player } = state;
+    state.cutscene = on;
+    Scenes.controls(player, on, true);
+    if (on) {
+      Scenes.hideTabs(player);
+      for (let axis = 0; axis < SHAKE_AXES; axis++) shake(state, axis, 0);
+    } else {
+      player.getPacketSender().sendCameraReset();
+      Scenes.restoreTabs(player);
+    }
+  }
+
+  function shake(state, axis, random) {
+    CameraShake.send(state.player.getPacketSender(), "atmospheric", axis, random, 0, 0);
+  }
+
+  function move(state, [x, y, height], rates = JUMP) {
+    const at = Scenes.tileFor(state.scene, [x, y, 0]);
+    state.player.getPacketSender().sendCameraMoveTo(at.getX(), at.getY(), height, rates);
+  }
+
+  function look(state, [x, y, height], rates = JUMP) {
+    const at = Scenes.tileFor(state.scene, [x, y, 0]);
+    state.player.getPacketSender().sendCameraLookAt(at.getX(), at.getY(), height, rates);
+  }
+
+  function sound(state, id, { loops = 1, delay = 0 } = {}) {
+    state.player.getPacketSender().sendSoundEffect(id, loops, delay, SOUND_VOLUME);
+  }
+
+  function anim(mobile, id, delay = 0) {
+    mobile?.performAnimation?.(new Animation(id, delay));
+  }
+
+  function spotanim(mobile, id, height = 0) {
+    mobile?.performGraphic?.(Graphic.atHeight(id, height));
+  }
+
+  /** An overlay over the whole view (the flashbang's flash, the train going by); closed after `ticks`. */
+  function overlay(state, group, ticks) {
+    const sender = state.player.getPacketSender();
+    const mount = sender.mountSubInterface(ATMOSPHERE_UID, group, 1);
+    if (ticks) later(state, ticks, () => sender.closeSubInterfaceMount(mount));
+    return mount;
+  }
+
+  // ---- actors ---------------------------------------------------------------------------------------------
+
+  function actor(state, name, id, tile, face) {
+    const npc = Scenes.actor(state.scene, id, tile, face);
+    if (!npc) return null;
+    npc.setScriptedMovement?.(true);
+    npc.setFlag?.(IGNORE_CLIPPING_FLAG, true);
+    if (name) state.actors[name] = npc;
+    return npc;
+  }
+
+  function remove(state, name) {
+    const npc = state.actors[name];
+    delete state.actors[name];
+    if (npc) Scenes.removeActor(state.scene, npc);
+  }
+
+  /** Where a mobile stands, in source coordinates. */
+  function at(mobile) {
+    const tile = Scenes.toSource(mobile);
+    return [tile.getX(), tile.getY(), tile.getZ()];
+  }
+
+  /** Walks a mobile to a source tile, a tile a tick (two for a running player). */
+  function walk(mobile, [x, y, z]) {
+    if (!mobile) return;
+    const to = Scenes.tileFor(mobile, [x, y, z ?? mobile.getLocation().getZ()]);
+    if (mobile.isNpc?.()) mobile.setMovementSteps?.(1);
+    mobile.getMovementQueue().reset().addSteps(to);
+  }
+
+  /** The player's scripted walk, a tile a tick along source `tiles`; clicks are dropped until it is done. */
+  function walkPlayer(state, tiles, done) {
+    const { player } = state;
+    const path = tiles.map(([x, y]) => Scenes.tileFor(player, [x, y, player.getLocation().getZ()])).map((tile) => [tile.getX(), tile.getY()]);
+    player.getMovementQueue().reset();
+    state.walk = ObstacleRunner.run({ player }, [{ walk: path }], {
+      onFinish: () => {
+        state.walk = null;
+        if (states.get(player) !== state) return;
+        if (state.cutscene) player.getMovementQueue().reset().setBlockMovement(true);
+        done?.();
+      },
+    });
+  }
+
+  function face(mobile, tile) {
+    if (mobile) Scenes.face(mobile, tile);
+  }
+
+  function place(state, tile) {
+    Scenes.place(state.player, tile);
+  }
+
+  /** A loc of the scene; the copy's own loc in that slot goes first, with its collision. */
+  function loc(state, id, x, y, { type = 10, rotation = 0, z = 0 } = {}) {
+    const covered = state.scene.area?.getTemplateObject?.(Scenes.tileFor(state.scene, [x, y, z]), type);
+    if (covered && covered.getId() !== id) ObjectManager.deregister(covered, true);
+    return Scenes.loc(state.scene, { id, x, y, z, type, face: rotation });
+  }
+
+  function removeLoc(state, object) {
+    if (!object) return;
+    const index = state.scene.locs.indexOf(object);
+    if (index >= 0) state.scene.locs.splice(index, 1);
+    ObjectManager.deregister(object, true);
+  }
+
+  /** A hitsplat of the scene's own (nobody's attack): `amount` 0 shows the blue zero. */
+  function hit(mobile, amount) {
+    if (!mobile || mobile.getHitpoints() <= 0) return;
+    mobile.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, amount > 0 ? HitMask.RED : HitMask.BLUE)]);
+  }
+
+  // ---- hiding ---------------------------------------------------------------------------------------------
+
+  function setHiding(player, value) {
+    player.getPacketSender().sendVarbit(VARBIT_HIDING, value ? 1 : 0);
+  }
+
+  /** Hide-behind: the player goes to the crate's near tile, crouches, and stays hidden until they step away. */
+  function hide(state, tile, faceTile) {
+    const { player } = state;
+    const crouch = () => {
+      if (chebyshev(at(player), tile) !== 0) return;
+      state.hidden = { tile, since: state.tick };
+      face(player, faceTile);
+      anim(player, HIDE_START_ANIM);
+      setHiding(player, true);
+    };
+    const distance = chebyshev(at(player), tile);
+    if (distance === 0) return crouch();
+    player.getMovementQueue().reset();
+    Scenes.walk(player, [tile[0], tile[1], player.getLocation().getZ()]);
+    later(state, distance + 1, crouch);
+  }
+
+  function tickHide(state) {
+    const { player, hidden } = state;
+    if (chebyshev(at(player), hidden.tile) !== 0) return stand(state);
+    if ((state.tick - hidden.since) % HIDE_LOOP_TICKS === 0) anim(player, HIDE_LOOP_ANIM);
+  }
+
+  function stand(state, pose = true) {
+    state.hidden = false;
+    setHiding(state.player, false);
+    if (pose) anim(state.player, HIDE_STAND_ANIM);
+  }
+
+  // ---- conversations --------------------------------------------------------------------------------------
+
+  /**
+   * Plays a transcript variant in the copy. `talk` is { npcId, variant, cues, actions, heads, cast, select, lost }:
+   * `heads` gives each speaker's chathead, `cast` the actor the player turns to as that speaker talks, `actions` the
+   * handlers of the transcript's action steps by id, `lost` what happens when the chatbox is closed under the scene.
+   */
+  function play(state, talk) {
+    state.talk = { cues: [], actions: {}, heads: {}, cast: {}, missing: 0, ...talk };
+    const started = startTranscript(api, state.player, talk.npcId, PAGE, talk.variant, talk.select);
+    if (!started) state.talk = null;
+    return started;
+  }
+
+  function endTalk(state) {
+    state.talk = null;
+  }
+
+  /** False once the scene was given up because its conversation is gone. */
+  function watchTalk(state) {
+    const { talk, player } = state;
+    if (Scenes.chatOpen(player)) {
+      talk.missing = 0;
+      return true;
+    }
+    if (++talk.missing < LOST_CHAT_TICKS) return true;
+    state.talk = null;
+    talk.lost?.(state);
+    return states.get(player) === state;
+  }
+
+  function talkOf(event) {
+    const state = states.get(event.player);
+    const variant = event.pages?.[0]?.variants?.[0];
+    return state?.talk && state.talk.variant === variant ? state : null;
+  }
+
+  function runCue(state, cue) {
+    if (cue.move) move(state, cue.move);
+    if (cue.look) look(state, cue.look);
+    if (cue.drift) move(state, cue.drift, DRIFT);
+    if (cue.drifted) look(state, cue.drifted, DRIFT);
+    for (const [id, loops] of cue.sounds ?? []) sound(state, id, { loops });
+    cue.run?.(state);
+  }
+
+  function handleLine(event) {
+    const state = talkOf(event);
+    if (!state) return;
+    const { talk } = state;
+    const speaker = typeof event.step.player === "string" ? null : event.step.speaker;
+    const cue = talk.cues.find(({ text }) => String(event.text).startsWith(text));
+    const head = cue?.head ?? (speaker ? talk.heads[speaker] : undefined);
+    if (head !== undefined) event.speakerId = head;
+    const listener = speaker ? cue?.faces ?? talk.cast[speaker] : null;
+    event.before = () => {
+      if (states.get(state.player) !== state) return;
+      if (cue) runCue(state, cue);
+      const npc = listener ? state.actors[listener] : null;
+      if (npc) state.player.setPositionToFace(npc.getLocation());
+    };
+    if (cue?.hold) event.holdTicks = cue.hold;
+    if (cue?.pause) event.pauseTicks = cue.pause;
+    if (cue?.after) event.after = () => { if (states.get(state.player) === state) cue.after(state); };
+  }
+
+  function handleAction(event) {
+    const state = talkOf(event);
+    state?.talk.actions[event.stepId]?.(state, event);
+  }
+
+  ObstacleRunner.init(api);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:action", handleAction);
+
+  return {
+    Scenes, JUMP, DRIFT, stateOf, open, swap, leave, later, cutscene, shake, move, look, sound, anim, spotanim, overlay,
+    actor, remove, at, walk, walkPlayer, face, place, loc, removeLoc, hit, hide, stand, setHiding, play, endTalk,
+    distance: chebyshev,
+  };
+};

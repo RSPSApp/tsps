@@ -25,8 +25,20 @@ Tests: `server/tests/light-sources.test.cjs`.
 - With a second light carried, the lantern goes out normally (1000134 tick 365, a lit black
   candle carried).
 
+## The lamp oil still (rsprox 3189 ticks 1390-1901, rev 232, Miltog's still in Dorgesh-Kaan)
+
+Swamp tar goes on the still, then the empty lamp or lantern goes on the still. Tar used straight on a lantern
+does not fuel it (Wiki: Lamp oil; #7871).
+
+- Empty lamp or lantern, no oil: "You will have to make some oil in the still first." (game message).
+- Tar: "You refine some swamp tar into lamp oil." (game message), one tar used, varbit 281 becomes 1.
+- Tar with oil already in: "There is already oil in the still." (game message), no tar used.
+- Filling: "You put some oil in the lamp." or "You put some oil in the lantern." (spam), varbit 281 becomes 0.
+
 ## Ours
 
+- The Rimmington still and the sapphire and emerald lanterns use the Dorgesh-Kaan still's lines (not captured).
+- Each still keeps its own oil: what is made at one cannot be collected at the other (not captured).
 - The black candle lantern's lighting line and sound are the white one's (not captured).
 - The lit emerald lantern (9065 -> 9064) is put out with the candle lantern's lines ("You
   extinguish the lantern." spam, and its refusal as the last light): its own were not captured.

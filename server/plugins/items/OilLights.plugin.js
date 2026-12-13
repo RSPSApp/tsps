@@ -1,7 +1,7 @@
 /** Wiki oil lamps and sapphire lanterns: assemble, distil fuel, light and extinguish; the emerald lens and lantern's oil. */
 const Darkness=require('../world/Darkness.plugin');
 const OIL_ATTRIBUTE='oil-lights:distilled-oil';
-const RIMMINGTON_STILL_LOCATION='2937,3210,0',RIMMINGTON_OIL_VARBIT=281;
+const RIMMINGTON_STILL_LOCATION='2937,3210,0',STILL_OIL_VARBIT=281;
 // Separate still contents; retaining existing oil is a conservative server policy (retail collision not captured).
 // Synth sound 3226, played when a lantern is lit (rsprox captures, all lantern lightings).
 const LIGHT_SOUND=3226;
@@ -35,7 +35,11 @@ function extinguish({player,item}){
  if(f.lantern)player.getPacketSender().sendTypedMessage(f.extinguishType,'You extinguish the lantern.');
  return true;
 }
-function syncOil({player}){player.getPacketSender().sendVarbit(RIMMINGTON_OIL_VARBIT,player.getAttribute(OIL_ATTRIBUTE)===RIMMINGTON_STILL_LOCATION?1:0);}
+// lamp_oil_still_state: set while either still holds oil, as captured at the Dorgesh-Kaan still (rsprox 3189, varp 425
+// bit 5: 1033 -> 1065 on refining at t1518/t1830/t1899, back to 1033 on filling at t1689/t1832/t1901).
+function syncOil({player}){const oil=player.getAttribute(OIL_ATTRIBUTE);player.getPacketSender().sendVarbit(STILL_OIL_VARBIT,oil&&oil!==REPELLENT_STATE?1:0);}
+// The still's lines are the Dorgesh-Kaan still's (rsprox 3189 t1392-t1901); the Rimmington still was not captured and
+// uses the same ones. Filling is spam, the rest are game messages. The imp repellent lines are ours.
 function fuel(e){
  const p=e.player,I=core.ItemIdentifiers,name=core.ObjectDefinition.forPlayer(e.objectId??e.object.getId(),p)?.getName();if(!['Lamp oil still','Lamp still'].includes(name))return;
  const f=empty.get(e.itemId),isRepellent=e.itemId===I.IMP_REPELLENT,isJar=e.itemId===I.BUTTERFLY_JAR;
@@ -55,10 +59,11 @@ function fuel(e){
   item.setId(I.IMPLING_JAR);p.setAttribute(OIL_ATTRIBUTE,0);refresh(p);return;
  }
  if(e.itemId===I.SWAMP_TAR&&p.getAttribute(OIL_ATTRIBUTE)===REPELLENT_STATE){p.sendMessage('The still already contains something.');return;}
- if(e.itemId===I.SWAMP_TAR){if(p.getAttribute(OIL_ATTRIBUTE)===still){p.sendMessage('The still already contains lamp oil.');return;}if(!p.getInventory().contains(I.SWAMP_TAR))return;p.getInventory().deleteNumber(I.SWAMP_TAR,1);p.setAttribute(OIL_ATTRIBUTE,still);syncOil({player:p});p.sendMessage('You distil the swamp tar into lamp oil.');return;}
- if(p.getAttribute(OIL_ATTRIBUTE)!==still){p.sendMessage('Use swamp tar on the still to make lamp oil first.');return;}
+ if(e.itemId===I.SWAMP_TAR){if(p.getAttribute(OIL_ATTRIBUTE)===still){p.sendMessage('There is already oil in the still.');return;}if(!p.getInventory().contains(I.SWAMP_TAR))return;p.getInventory().deleteNumber(I.SWAMP_TAR,1);p.setAttribute(OIL_ATTRIBUTE,still);syncOil({player:p});p.sendMessage('You refine some swamp tar into lamp oil.');return;}
+ if(p.getAttribute(OIL_ATTRIBUTE)!==still){p.sendMessage('You will have to make some oil in the still first.');return;}
  const item=p.getInventory().getItems().find(i=>i?.getId()===e.itemId);if(!item)return;
- item.setId(f.filled);p.setAttribute(OIL_ATTRIBUTE,0);syncOil({player:p});refresh(p);p.sendMessage('You fill the lantern with lamp oil.');
+ item.setId(f.filled);p.setAttribute(OIL_ATTRIBUTE,0);syncOil({player:p});refresh(p);
+ p.getPacketSender().sendTypedMessage(core.ChatType.SPAM,e.itemId===I.EMPTY_OIL_LAMP?'You put some oil in the lamp.':'You put some oil in the lantern.');
 }
 // Lunar Diplomacy's emerald lens (rsprox capture of a full run, rev 243): into the cabin boy's unfinished frame it
 // makes the unfuelled emerald lantern; into a filled bullseye lantern it swaps out the glass lens. Both lines are spam.

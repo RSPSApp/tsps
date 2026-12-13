@@ -410,10 +410,10 @@ test('only Ultimate Ironmen are refused item-set packing', () => {
 
 test("a Hardcore Ironman's dangerous death makes them a standard Ironman; a safe death doesn't", () => {
   const safe = account("safe", "hardcore");
-  hooks.onPlayerDeath({ player: safe, killer: null, itemsLost: false, handled: false });
+  custom["player:died"]({ player: safe, killer: null, itemsLost: false });
   assert.equal(safe.getAttribute("ironman:mode"), "hardcore");
   const hcim = account("hcim", "hardcore");
-  hooks.onPlayerDeath({ player: hcim, killer: null, itemsLost: true, handled: false });
+  custom["player:died"]({ player: hcim, killer: null, itemsLost: true });
   assert.equal(hcim.getAttribute("ironman:mode"), "ironman");
   assert.deepEqual([hcim.varbits.get(1777), hcim.varbits.get(5403), hcim.varbits.get(1776)], [1, 1, 1]);
   assert.ok(hcim.varbits.get(5405) > 8000, "the downgrade date in days since 27 Feb 2002");
@@ -421,7 +421,7 @@ test("a Hardcore Ironman's dangerous death makes them a standard Ironman; a safe
 
   const locked = account("locked_hcim", "hardcore");
   locked.setAttribute("ironman:locked-mode", "hardcore");
-  hooks.onPlayerDeath({ player: locked, killer: null, itemsLost: true, handled: false });
+  custom["player:died"]({ player: locked, killer: null, itemsLost: true });
   assert.equal(locked.getAttribute("ironman:locked-mode"), "ironman");
   assert.deepEqual([locked.varbits.get(1777), locked.varbits.get(5403), locked.varbits.get(1776)], [1, 1, 0]);
 });

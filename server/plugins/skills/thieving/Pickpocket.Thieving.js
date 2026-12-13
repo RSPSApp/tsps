@@ -150,9 +150,9 @@ function nameByGameval(target, npcId) {
   return key ? target.messageNamesByGameval[key] : null;
 }
 
-/** A line in the target's channel: spam, or the game channel for a target with `channel: "game"`. */
-function say(player, target, text) {
-  if (target.channel === "game") player.sendMessage(text);
+/** A line in the target's channel (or `channel`'s): spam, or the game channel for `channel: "game"`. */
+function say(player, target, text, channel = target.channel) {
+  if (channel === "game") player.sendMessage(text);
   else player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text);
 }
 
@@ -168,7 +168,7 @@ function lootLine(target, given) {
 /** The loot entry's fields its line needs, carried with the rolled item. */
 function rolled(entry, amount) {
   const item = { id: entry.id, amount };
-  for (const key of ["name", "steal", "stealName"]) if (entry[key] !== undefined) item[key] = entry[key];
+  for (const key of ["name", "steal", "stealName", "channel"]) if (entry[key] !== undefined) item[key] = entry[key];
   return item;
 }
 
@@ -426,7 +426,7 @@ function succeed(player, npc, target, name, npcId) {
   pluginApi.emitCustomEvent("thieving:looted", { player, npc, target: target.name, loot: given.map((item) => ({ id: item.id, amount: item.amount })) });
   for (const item of given) {
     const line = lootLine(target, item);
-    if (line) say(player, target, line);
+    if (line) say(player, target, line, item.channel ?? target.channel);
   }
   core.Sounds.sendSound(player, core.Sound.THIEVING_PICKPOCKET);
   // The client's loot tracker gets the loot as it landed, one entry per success.
@@ -437,9 +437,9 @@ function succeed(player, npc, target, name, npcId) {
 
 /** Caught: the message and the NPC's line now (no pickpocket animation); the stun follows. */
 function fail(player, npc, target, name, npcId) {
-  // `thieving:failure` { player, method, target, npcId }: a pick that failed, noticed or not (a league's
-  // "10 times in a row without failing" starts again).
-  pluginApi.emitCustomEvent("thieving:failure", { player, method: "pickpocket", target: target.name, npcId });
+  // `thieving:failure` { player, method, target, npcId, npc }: a pick that failed, noticed or not (a league's
+  // "10 times in a row without failing" starts again; a H.A.M. storeroom guard stops attacking).
+  pluginApi.emitCustomEvent("thieving:failure", { player, method: "pickpocket", target: target.name, npcId, npc });
   if (core.ArceuusSpells.hasShadowVeil(player) && Math.random() < SHADOW_VEIL_CHANCE) {
     player.sendMessage("Your shadow veil prevents you from being noticed.");
     return;

@@ -72,7 +72,7 @@ Each rule comes from the rsprox capture database (https://rsprox.net/database) o
 | No bank (the Ironman tutor, captured) | Ultimate | "As an Ultimate Ironman, you cannot use the bank." *(ours)* |
 | No Seed Vault access ([Jagex update](https://oldschool.runescape.wiki/w/Update%3AThe_Seed_Vault)) | Ultimate | no Vault-specific line |
 | All items dropped on death, none kept (the Ironman tutor, captured) | Ultimate | none |
-| One life: a dangerous death makes them a standard Ironman; a safe death (a minigame) doesn't | Hardcore | "You have fallen as a Hardcore Ironman, your Hardcore status has been revoked." (Wiki) |
+| One life: a dangerous death makes them a standard Ironman; a safe death (a minigame) doesn't. Heard on `player:died`, which every death reaches whichever plugin takes the respawn | Hardcore | "You have fallen as a Hardcore Ironman, your Hardcore status has been revoked." (Wiki) |
 | Every rule above, except with the members of their own group (a member in their leaving period included): they trade freely, pick up each other's items, keep the drop of a kill only group mates helped with, get no kill-credit warning for a group mate's damage, can loot a group mate they kill in the Wilderness, and can enter a group mate's house, also by Teleport to House's Group options (Wiki, Group Ironman Mode). An outsider's help still means no loot | Group | to an outsider: "*name* is a Group Ironman. He/She/They can only trade members of their group." (Wiki); to the Group Ironman: "You are a Group Ironman. You can only trade members of your group." *(ours)*. The Ironman tutor says the same rule: "Group Ironmen have the same restrictions as regular Ironmen except you can trade your items with each other!" (rsprox 3178, rev 232, tick 164) |
 
 **Item-on-player:** the only hand-off that actually moves an item into the target's inventory
@@ -92,11 +92,11 @@ Existing hooks:
 - `onCanGainExperience`
 - `onCanBank`
 - `onShouldKeepItemOnDeath`
-- `onPlayerDeath`
+- `player:died` (a custom event: every death)
 
 Generic additions for these rules:
 - **The npc death event** carries `damagers`: every player who damaged the npc, recorded before the killer is chosen. NpcDrops passes them into `npc-drops:roll`.
-- **The player death event** carries `itemsLost`: whether the death was dangerous.
+- **The player death events** carry `itemsLost`: whether the death was dangerous. `player:died` also carries `area`, the area died in.
 - **Presets** ask `presets:account-barred` `{ player, barred, message }` (the account may never use
   presets: an Ironman answers here), then `presets:can-use` `{ player, allow, message }` (not where
   the player stands), before opening or applying one. PvP mode hands out its preset prayers only to

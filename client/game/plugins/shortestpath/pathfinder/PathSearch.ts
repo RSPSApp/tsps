@@ -1,7 +1,12 @@
 import type { CollisionMap } from "./CollisionMap";
 import type { PathStep } from "./NodeGraph";
 import { Pathfinder, type PathfinderResult } from "./Pathfinder";
-import type { PathfinderConfig, PathTransport } from "./PathfinderConfig";
+import {
+    DEFAULT_BANK_VISIT_COST,
+    EMPTY_BANK_LOCATIONS,
+    type PathfinderConfig,
+    type PathTransport,
+} from "./PathfinderConfig";
 
 /** A search request as it crosses to the worker: the config without the map, which the worker holds. */
 export type PathSearchRequest = {
@@ -14,6 +19,12 @@ export type PathSearchRequest = {
     readonly unreachableTargetDistance: number;
     readonly collisionAwareBlockedTargets: boolean;
     readonly calculationCutoffMillis: number;
+    /** Additional usable transports unlocked only after visiting a bank; origin -1 marks a teleport. */
+    readonly bankedTransports?: readonly PathTransport[];
+    /** Packed tiles where the search may visit a bank to unlock `bankedTransports`. */
+    readonly bankLocations?: readonly number[];
+    /** Extra cost (in tiles/ticks) charged for visiting a bank. */
+    readonly bankVisitCost?: number;
 };
 
 export type PathSearchListener = {
@@ -45,6 +56,19 @@ export function toPathfinderConfig(map: CollisionMap, request: PathSearchRequest
         if (!list) transports.set(transport.origin, (list = []));
         list.push(transport);
     }
+    const bankedTransports = new Map<number, PathTransport[]>();
+    const bankedTeleports: PathTransport[] = [];
+    if (request.bankedTransports) {
+        for (const transport of request.bankedTransports) {
+            if (transport.origin === -1) {
+                bankedTeleports.push(transport);
+                continue;
+            }
+            let list = bankedTransports.get(transport.origin);
+            if (!list) bankedTransports.set(transport.origin, (list = []));
+            list.push(transport);
+        }
+    }
     return {
         map,
         transports,
@@ -54,6 +78,12 @@ export function toPathfinderConfig(map: CollisionMap, request: PathSearchRequest
         unreachableTargetDistance: request.unreachableTargetDistance,
         collisionAwareBlockedTargets: request.collisionAwareBlockedTargets,
         calculationCutoffMillis: request.calculationCutoffMillis,
+        bankedTransports,
+        bankedTeleports,
+        bankLocations: request.bankLocations && request.bankLocations.length > 0
+            ? new Set(request.bankLocations)
+            : EMPTY_BANK_LOCATIONS,
+        bankVisitCost: Math.max(0, request.bankVisitCost ?? DEFAULT_BANK_VISIT_COST),
     };
 }
 

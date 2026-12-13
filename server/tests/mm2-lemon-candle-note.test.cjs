@@ -67,10 +67,14 @@ test('the plain note cannot be revealed by the candles, by use or by Investigate
   assert.ok(!messages.some(m => /hidden writing/.test(m)));
 });
 
-test('Investigate on the candles heats only the lemon note', (t) => {
-  const { p } = actor(t, [[LEMON_NOTE, 1]]);
+test('Investigate on the candles burns and does not heat the note; using it does (#6688 item 1)', (t) => {
+  const { p, messages } = actor(t, [[LEMON_NOTE, 1]]);
   assert.equal(investigate(p), true);
+  assert.deepEqual([count(p, LEMON_NOTE), count(p, HEATED)], [1, 0]);
+  assert.ok(messages.includes('You deduce that the candles are hot.'));
+  assert.equal(useOnCandles(p, LEMON_NOTE), true);
   assert.deepEqual([count(p, LEMON_NOTE), count(p, HEATED)], [0, 1]);
+  assert.ok(messages.includes('You carefully heat the paper over the heat from a candle.'));
 });
 
 test('mashing the lemon without the note keeps the lemon and makes nothing', (t) => {

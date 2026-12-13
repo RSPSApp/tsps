@@ -89,23 +89,29 @@ test('a follower keeps up with a moving leader and settles one tile behind', asy
   assert.equal(follower.p.getFollowing(), leader.p);
 });
 
-test('a follower trails onto the tile the leader just left, even on diagonals (#2823)', async (t) => {
-  const follower = actor(t, 3241, 3219);
-  const leader = actor(t, 3240, 3218);
-  leader.p.setRunning(false);
-  follower.p.setRunning(false);
-  follow(follower, leader);
+// Live follow reads the leader as of the previous tick (rsprox 1596 ticks 681-693, 1710 ticks 284-307),
+// so it makes no difference which of the two is processed first.
+for (const leaderFirst of [true, false]) {
+  test(`a follower trails a tick behind, on the leader's tiles (#2823, #7459; ${leaderFirst ? 'leader' : 'follower'} processed first)`, async (t) => {
+    const follower = actor(t, 3241, 3219);
+    const leader = actor(t, 3240, 3218);
+    leader.p.setRunning(false);
+    follower.p.setRunning(false);
+    follow(follower, leader);
+    const cycle = t.mock.method(core.World, 'getProcessCycle', () => 0);
 
-  leader.p.getMovementQueue().requestWalk(new core.Location(3235, 3213, 0));
-  for (let i = 0; i < 4; i++) {
-    const left = leader.p.getLocation().clone();
-    leader.p.getMovementQueue().process();
-    follower.p.getMovementQueue().process();
-    assert.ok(!leader.p.getLocation().equals(left), `tick ${i}: the leader should step`);
-    assert.ok(follower.p.getLocation().equals(left),
-      `tick ${i}: follower at ${follower.p.getLocation()} should be on the leader's last tile ${left}`);
-  }
-});
+    leader.p.getMovementQueue().requestWalk(new core.Location(3235, 3213, 0));
+    const walked = [leader.p.getLocation().clone()];
+    for (let i = 1; i <= 4; i++) {
+      cycle.mock.mockImplementation(() => i);
+      for (const e of leaderFirst ? [leader, follower] : [follower, leader]) e.p.getMovementQueue().process();
+      walked.push(leader.p.getLocation().clone());
+      const expected = i === 1 ? new core.Location(3241, 3219, 0) : walked[i - 2];
+      assert.ok(follower.p.getLocation().equals(expected),
+        `tick ${i}: follower at ${follower.p.getLocation()} should be at ${expected}`);
+    }
+  });
+}
 
 test('follow does not end when the leader outruns the 15-tile player view', async (t) => {
   const follower = actor(t, 3240, 3218);
@@ -216,4 +222,50 @@ test('Follow ignores yourself and a dead or unregistered target', async (t) => {
   core.World.getPlayers().remove(other.p);
   PlayerOptionPacketListener.executeClientOption(follower.p, other.p.getIndex(), 3);
   assert.ok(!follower.p.getFollowing());
+});
+
+// A leader who is itself following resets its trail tile mid-tick; its own follower must not see that.
+for (const frontFirst of [true, false]) {
+  test(`a follow chain trails a tick behind (${frontFirst ? 'front' : 'back'} processed first)`, async (t) => {
+    const a = actor(t, 3239, 3217), b = actor(t, 3240, 3218), c = actor(t, 3241, 3219);
+    for (const e of [a, b, c]) e.p.setRunning(false);
+    follow(b, a);
+    follow(c, b);
+    const cycle = t.mock.method(core.World, 'getProcessCycle', () => 0);
+
+    a.p.getMovementQueue().requestWalk(new core.Location(3230, 3208, 0));
+    const walked = [b.p.getLocation().clone()];
+    for (let i = 1; i <= 8; i++) {
+      cycle.mock.mockImplementation(() => i);
+      for (const e of frontFirst ? [a, b, c] : [c, b, a]) e.p.getMovementQueue().process();
+      walked.push(b.p.getLocation().clone());
+      if (i < 4) continue;
+      assert.ok(c.p.getLocation().equals(walked[i - 2]),
+        `tick ${i}: third at ${c.p.getLocation()} should be at ${walked[i - 2]}`);
+    }
+  });
+}
+
+// A leader who re-clicks mid-walk has no trail tile that tick; the follower's fallback must still read where
+// the leader stood before its step, so both processing orders agree (PR review of #7796).
+test('a leader redirected mid-walk is followed the same in either processing order', async (t) => {
+  const run = (leaderFirst, running) => {
+    const follower = actor(t, 3241, 3218);
+    const leader = actor(t, 3240, 3218);
+    for (const e of [leader, follower]) e.p.setRunning(running);
+    follow(follower, leader);
+    const cycle = t.mock.method(core.World, 'getProcessCycle', () => 0);
+    leader.p.getMovementQueue().requestWalk(new core.Location(3230, 3218, 0));
+    const trace = [];
+    for (let i = 1; i <= 6; i++) {
+      cycle.mock.mockImplementation(() => i);
+      if (i === 3) leader.p.getMovementQueue().requestWalk(new core.Location(3236, 3226, 0));
+      for (const e of leaderFirst ? [leader, follower] : [follower, leader]) e.p.getMovementQueue().process();
+      trace.push(follower.p.getLocation().toString());
+    }
+    cycle.mock.restore();
+    for (const e of [leader, follower]) core.World.getPlayers().remove(e.p);
+    return trace;
+  };
+  for (const running of [false, true]) assert.deepEqual(run(true, running), run(false, running), `running=${running}`);
 });

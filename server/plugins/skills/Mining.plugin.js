@@ -16,6 +16,7 @@ const Saltpetre = require("./mining/Saltpetre.Mining");
 const VarrockArmour = require("./mining/VarrockArmour.Mining");
 const ProspectorOutfit = require("./mining/ProspectorOutfit.Mining");
 const AncientEssence = require("./mining/AncientEssence.Mining");
+const DaeyaltEssence = require("./mining/DaeyaltEssence.Mining");
 const DenseRunestone = require("./mining/DenseRunestone.Mining");
 const { pauseForLevelUp, modalPause, actionInterval, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
@@ -37,6 +38,7 @@ const NO_ORE_MESSAGE = "There is currently no ore available in this rock.";
 const NO_ORE_SOUND = 2661;
 // Mined-out locs by name that still offer Mine: amethyst's wall, and the ash pile's fossil_ashpile_empty
 // (Ours: no capture clicks an empty ash pile, so it answers as the rocks do).
+const EMPTY_ROCK_GAMEVALS = [`${DEPLETED_ROCK_NAME}1`, `${DEPLETED_ROCK_NAME}2`, "punishrocks_no_ore"]; // the last: the Desert Mining Camp's prison rocks
 const EMPTY_ROCK_NAMES = ["Empty wall", "Wall", "Empty ash pile"];
 const SWING_MESSAGE = "You swing your pick at the rock.";
 const NO_PICKAXE_MESSAGE = "You need a pickaxe to mine this rock. You do not have a pickaxe which you have the Mining level to use.";
@@ -328,6 +330,15 @@ const ESSENCE_ROCKS = [
   // Wiki Ancient essence crystals: 75 Mining, 13.5 XP, 1-4 essence by level, never mined out (the active
   // spot moves instead, see AncientEssence.Mining), no pet. No published chart: every roll lands.
   { objectName: "Ancient essence crystals", level: 75, xp: 13.5, oreId: ItemIdentifiers.ANCIENT_ESSENCE, gems: true, respawnTicks: 0, infinite: true, essenceByLevel: true, oreMessage: "You manage to mine some ancient essence." },
+  // Wiki Daeyalt essence mine: 60 Mining, 2-3 shards and 5 XP a success, a gem roll first; the active rock moves
+  // (see DaeyaltEssence.Mining). "Mining level does not" change the rate. No chance: every roll lands, as
+  // recording 1002462 shows (62 rolls in a row, 2-3 ticks apart, dragon pickaxe); the Wiki's 4,000 an hour includes
+  // the walks to the moving rock. rsprox 1862: sound 3600, no success line.
+  {
+    objectName: "Daeyalt Essence", level: 60, xp: 5, oreId: ItemIdentifiers.DAEYALT_SHARD, gems: true,
+    respawnTicks: 0, infinite: true, silent: true,
+    outcomes: [{ itemId: ItemIdentifiers.DAEYALT_SHARD, min: 2, max: 3, weight: 1, xp: 5 }],
+  },
 ];
 
 /**
@@ -725,8 +736,10 @@ const NO_BREATHING_FILTER = "You'll choke on the fumes if you try to mine withou
 /** Whether the worn head slot is a breathing filter: a gas mask, facemask or slayer helmet (Wiki Sulphur mine). */
 function wearsBreathingFilter(player) {
   const head = player.getEquipment().get(Equipment.HEAD_SLOT);
-  if (!head || head.getId() <= 0) return false;
-  return BREATHING_FILTER_PATTERN.test(pluginApi.core.CacheDefinitions.getItem(head.getId())?.name ?? "");
+  if (head && head.getId() > 0 && BREATHING_FILTER_PATTERN.test(pluginApi.core.CacheDefinitions.getItem(head.getId())?.name ?? "")) return true;
+  const helmet = { player, worn: null }; // a league relic's helmet, unworn
+  pluginApi.emitCustomEvent("slayer:helmet", helmet);
+  return helmet.worn !== null;
 }
 
 const PURE_ESSENCE_LEVEL = 30;
@@ -1246,7 +1259,7 @@ function mineDepletedRock(event) {
     return true;
   }
   const gameval = CacheDefinitions.getLocNames().get(event.object.getId()) ?? "";
-  const depleted = [`${DEPLETED_ROCK_NAME}1`, `${DEPLETED_ROCK_NAME}2`].includes(gameval) || EMPTY_ROCK_PATTERN.test(gameval)
+  const depleted = EMPTY_ROCK_GAMEVALS.includes(gameval) || EMPTY_ROCK_PATTERN.test(gameval)
     || EMPTY_ROCK_NAMES.includes(CacheDefinitions.getObject(event.object.getId())?.name);
   if (!depleted) {
     return false;
@@ -1279,6 +1292,14 @@ function mineNpcRock({ player, npc, rockName, stands }) {
   if (!rock) return;
   const target = npcRockTarget({ npc, stands });
   if (target) startMining(player, target, rock, activeSessions, { npc, stands });
+}
+
+/**
+ * "mining:mine-rock" `{ player, object, rock, handled }`: a rock another plugin owns, mined by the rules it passes (an
+ * entry as in ROCKS). For locs whose name says nothing about their ore, as the prison rocks' "Rocks".
+ */
+function mineOwnedRock(event) {
+  if (startMining(event.player, event.object, event.rock, activeSessions)) event.handled = true;
 }
 
 /** The loop's view of an NPC rock, as it reads a loc's. */
@@ -1368,6 +1389,7 @@ module.exports = {
     api.onCustomEvent("mining:count-ore", countKeptOre);
     api.onCustomEvent("skilling:recipe-catalog", collectGatheringRecipes);
     api.onCustomEvent("mining:mine-npc-rock", mineNpcRock);
+    api.onCustomEvent("mining:mine-rock", mineOwnedRock);
     api.onCustomEvent("mining:ores-mined", answerOresMined);
     api.onCustomEvent("mining:success", sunstoneMomentum);
     api.onObjectInteraction("Rocks", { Mine: mineDepletedRock });
@@ -1386,6 +1408,7 @@ module.exports = {
     VarrockArmour.attach(api);
     ProspectorOutfit.attach(api);
     AncientEssence.attach(api);
+    DaeyaltEssence.attach(api);
     DenseRunestone.attach(api, { findBestPickaxe, xpMultiplier: ProspectorOutfit.xpMultiplier });
 
     api.log("registered", {

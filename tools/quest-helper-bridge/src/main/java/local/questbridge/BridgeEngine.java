@@ -179,7 +179,20 @@ public final class BridgeEngine implements AutoCloseable {
           s.start();
           s.started = true;
         }
-        s.updateQuest();
+        boolean changed = s.updateQuest();
+        // QuestManager.handleVarbitChanged: a quest that has just become finished (or whose
+        // helper has no step left) is shut down and the sidebar returns to the quest list.
+        // Known difference: live OSRS only holds the stages the helper has steps for, but tsps
+        // also holds others (A Kingdom Divided 1, 11, 25...). A quest still in progress at such
+        // a stage stays open as "unavailable" instead of shutting down.
+        if (changed && s.helper.getCurrentStep() == null && s.helper.isCompleted()
+            || s.helper.hasQuestStateBecomeFinished()) {
+          sessions.remove(id);
+          s.stop();
+          result.add("pluginMessages", s.drainPluginMessages());
+          result.addProperty("status", "closed");
+          return result;
+        }
         s.syncShortestPath();
         if (req.has("lockSection") && req.get("lockSection").isJsonObject()) s.lock(req.getAsJsonObject("lockSection"));
         for (Object event : s.snapshot.deltaEvents) s.services.bus.post(event);
@@ -468,10 +481,10 @@ public final class BridgeEngine implements AutoCloseable {
       return out;
     }
 
-    void updateQuest() {
+    boolean updateQuest() {
       Object previousVar = helper instanceof BasicQuestHelper ? field(helper, "var") : null;
       try {
-        helper.updateQuest();
+        return helper.updateQuest();
       } catch (RuntimeException error) {
         if (helper instanceof BasicQuestHelper
             && !Objects.equals(previousVar, field(helper, "var"))) {

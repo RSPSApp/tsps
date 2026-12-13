@@ -36,7 +36,8 @@ brew's lines.
 Axeman's folly, Slayer's respite, their mature brews and Bandit's brew have no lines on the Wiki or
 in the rsprox.net index. Ours: they send the ale line Asgarnian ale and Chef's delight send, "You
 drink the ale. You feel slightly reinvigorated..." and "...and slightly dizzy too.", so none of them
-ends in "You have finished your potion.".
+ends in "You have finished your potion.". Brewing's calquat kegs drink as their glass, with its lines
+on every pint ([Brewing](brewing.md#calquat-kegs)).
 
 ## Guthix rest
 

@@ -116,14 +116,17 @@ test("the Kelda hops keep their 15 minutes: the saved planting time is read whol
 test("the Kelda stout keeps its 15 minutes: the saved brew time is read whole, not cut to 32 bits", (t) => {
   const p = talePlayer(t, 9054);
   QuestRuntime.questNamed("Forgettable Tale...").setStage(p, 7);
-  // The quest's own vat with its water, malt and Kelda hops in (vat value 68).
-  p.setAttribute("quest.forgettable_tale.vat-water", 2);
-  p.setAttribute("quest.forgettable_tale.vat-malt", 2);
-  p.setAttribute("quest.forgettable_tale.vat", 68);
   const sender = p.getPacketSender();
   const said = [];
   t.mock.method(sender, "sendMessage", (text) => { said.push(text); return sender; });
   core.ObjectDefinition.init(); // the vat's definitions, as the server's startup loads them
+  // Water, malt and the Kelda hops (Cooking 22) into Brewing's Keldagrim vat (vat value 68).
+  p.getSkillManager().setCurrentLevel(core.Skill.COOKING, 22, false);
+  for (const [itemId, amount] of [[I.BUCKET_OF_WATER, 2], [I.BARLEY_MALT, 2], [I.KELDA_HOPS, 1]]) {
+    for (let slot = 0; slot < amount; slot++) p.getInventory().setItem(slot, new core.Item(itemId, 1));
+    useOnVat(p, itemId, 0);
+  }
+  assert.equal(sender.getVarbit(736), 68, "the Kelda hops are in");
   p.getInventory().setItem(0, new core.Item(I.ALE_YEAST, 1));
   useOnVat(p, I.ALE_YEAST, 0);
   assert.equal(sender.getVarbit(736), 69, "the yeast is in and the stout ferments");
@@ -137,10 +140,14 @@ test("the Kelda stout keeps its 15 minutes: the saved brew time is read whole, n
   assert.deepEqual(said, ["Perhaps I should have a look and see if my Kelda Stout has brewed..."]);
 });
 
-/** `p` uses the item in `slot` on the Keldagrim brewery's vat (loc 11670 at 2917,10194,1), as the client sends it. */
+/**
+ * `p` uses the item in `slot` on the Keldagrim brewery's vat (loc 11670 at 2917,10194,1), as the client sends it, and
+ * waits the tick the use takes.
+ */
 function useOnVat(p, itemId, slot) {
   const location = new core.Location(2917, 10194, 1);
   const object = { getId: () => 11670, getLocation: () => location, getDefinition: () => core.ObjectDefinition.forId(11670) };
   PM.emitItemOnObject({ player: p, object, definition: core.ObjectDefinition.forPlayer(11670, p) ?? undefined, objectId: 11670,
     item: p.getInventory().getItems()[slot], itemId, itemSlot: slot, interfaceType: 0, location: { x: 2917, y: 10194, z: 1 }, handled: false });
+  core.TaskManager.process();
 }

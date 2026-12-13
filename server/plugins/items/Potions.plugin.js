@@ -943,8 +943,9 @@ function addChain(potion, chain, emptyItemId) {
 /**
  * "potions:register-copy" `{ name | of, chain, emptyItemId?, pours? }`: a minigame's own copies of a
  * potion's doses (Last Man Standing's), drunk as the potion called `name` (or the one item `of` is a
- * dose of), each dose leading to the copy's next and the last to `emptyItemId` (the potion's own
- * vessel when left out). `pours: false` keeps them out of pouring. Sets `registered`.
+ * dose of: Brewing's kegs drink as their glass), each dose leading to the copy's next and the last to
+ * `emptyItemId` (the potion's own vessel when left out). `pours: false` keeps them out of pouring
+ * (Brewing's kegs answer their own uses). Sets `registered`.
  */
 function registerCopy(request) {
   const potion = isItemId(request?.of)

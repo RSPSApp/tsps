@@ -1,0 +1,128 @@
+{
+  "$comment": "Brewing (plugins/skills/Brewing.plugin.js, docs/brewing.md), by cache gameval (rev 243). Brews in the cache's order: brew i fills vat value 4 + 6i (its main ingredient; brewing_1, brewing_2, normal and mature follow) and barrel values 8 + 8i (plus 128 when mature). A brew's glass is its gameval, its mature glass mature_<gameval>, its kegs keg_<gameval>_1..4 and keg_mature_<gameval>_1..4. Levels, XP and main ingredients from the Wiki's Brewing page (oldid 15364563), Kelda stout's from its page (oldid 15273757); display names from the vat examines (\"This vat is filled with mature cider.\"; the barrel and keg examines drop Greenman's and Wizard's apostrophes and write Cider). The breweries' apple presses are farming_applebarrel_empty and _mush at pressTile; presses lists the press-only ones (the Wiki's Apple Press page, oldid 15264834).",
+  "breweries": [
+    {
+      "key": "keldagrim",
+      "name": "Keldagrim",
+      "vat": "brewing_vat_1",
+      "barrel": "brewing_barrel_1",
+      "valve": "vat_valve_1",
+      "vatVarbit": "brewing_vat_varbit_1",
+      "barrelVarbit": "brewing_barrel_varbit_1",
+      "vatTile": [
+        2917,
+        10194,
+        1
+      ],
+      "barrelTile": [
+        2917,
+        10193,
+        1
+      ],
+      "pressTile": [
+        2914,
+        10192,
+        1
+      ]
+    },
+    {
+      "key": "port-phasmatys",
+      "name": "Port Phasmatys",
+      "vat": "brewing_vat_2",
+      "barrel": "brewing_barrel_2",
+      "valve": "vat_valve_2",
+      "vatVarbit": "brewing_vat_varbit_2",
+      "barrelVarbit": "brewing_barrel_varbit_2",
+      "vatTile": [
+        3679,
+        9961,
+        0
+      ],
+      "barrelTile": [
+        3679,
+        9960,
+        0
+      ],
+      "pressTile": [
+        3676,
+        9958,
+        0
+      ]
+    },
+    {
+      "key": "aldarin",
+      "name": "Aldarin",
+      "vat": "brewing_vat_3",
+      "barrel": "brewing_barrel_3",
+      "valve": "vat_valve_3",
+      "vatVarbit": "brewing_vat_varbit_3",
+      "barrelVarbit": "brewing_barrel_varbit_3",
+      "vatTile": [
+        1359,
+        2924,
+        0
+      ],
+      "barrelTile": [
+        1359,
+        2923,
+        0
+      ],
+      "pressTile": [
+        1356,
+        2923,
+        0
+      ]
+    },
+    {
+      "key": "burgh-de-rott",
+      "name": "Burgh de Rott",
+      "vat": "brewing_vat_4",
+      "barrel": "brewing_barrel_4",
+      "valve": "vat_valve_4",
+      "vatVarbit": "brewing_vat_varbit_4",
+      "barrelVarbit": "brewing_barrel_varbit_4",
+      "vatTile": [
+        3495,
+        9631,
+        2
+      ],
+      "barrelTile": [
+        3495,
+        9630,
+        2
+      ],
+      "pressTile": [
+        3493,
+        9625,
+        2
+      ],
+      "quest": "the_blood_moon_rises"
+    }
+  ],
+  "presses": [
+    {
+      "key": "tree-gnome-stronghold",
+      "name": "Tree Gnome Stronghold orchard",
+      "empty": "mourning_orchard_applebarrel_empty",
+      "full": "mourning_orchard_applebarrel_mush",
+      "pressTile": [
+        2484,
+        3374,
+        0
+      ]
+    }
+  ],
+  "brews": [
+    {"key": "dwarven-stout", "name": "Dwarven Stout", "gameval": "dwarven_stout", "ingredient": "hammerstone_hops", "amount": 4, "level": 19, "xp": 215},
+    {"key": "asgarnian-ale", "name": "Asgarnian Ale", "gameval": "asgarnian_ale", "ingredient": "asgarnian_hops", "amount": 4, "level": 24, "xp": 248},
+    {"key": "greenmans-ale", "name": "Greenman's Ale", "gameval": "greenmans_ale", "ingredient": "harralander", "amount": 4, "level": 29, "xp": 281},
+    {"key": "wizards-mind-bomb", "name": "Wizard's Mind Bomb", "gameval": "wizards_mind_bomb", "ingredient": "yanillian_hops", "amount": 4, "level": 34, "xp": 314},
+    {"key": "dragon-bitter", "name": "Dragon Bitter", "gameval": "dragon_bitter", "ingredient": "krandorian_hops", "amount": 4, "level": 39, "xp": 347},
+    {"key": "moonlight-mead", "name": "Moonlight Mead", "gameval": "moonlight_mead", "ingredient": "bittercap_mushroom", "amount": 4, "level": 44, "xp": 380},
+    {"key": "axemans-folly", "name": "Axeman's Folly", "gameval": "axemans_folly", "ingredient": "oak_roots", "amount": 1, "level": 49, "xp": 413},
+    {"key": "chefs-delight", "name": "Chef's Delight", "gameval": "chefs_delight", "ingredient": "chocolate_dust", "amount": 4, "level": 54, "xp": 446},
+    {"key": "slayers-respite", "name": "Slayer's Respite", "gameval": "slayers_respite", "ingredient": "wildblood_hops", "amount": 4, "level": 59, "xp": 479},
+    {"key": "cider", "name": "cider", "gameval": "cider", "ingredient": "apple_mush", "amount": 4, "level": 14, "xp": 182, "cider": true}
+  ],
+  "kelda": {"key": "kelda-stout", "name": "Kelda Stout", "gameval": "kelda_stout", "ingredient": "kelda_hops", "amount": 1, "level": 22, "xp": 6, "brewery": "keldagrim", "vat": 68, "barrel": 3}
+}

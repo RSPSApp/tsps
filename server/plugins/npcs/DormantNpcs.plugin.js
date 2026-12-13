@@ -5,7 +5,7 @@
  *   log, Sandy Boulder). A player who steps next to one wakes it, unless the crab has become
  *   tolerant of them (crabs can only be fought while they are aggressive, Wiki);
  * - "attacked": wyrms and wyrmlings slithering on the ground rise when a player attacks them
- *   (Wiki);
+ *   (Wiki), or when they attack one themselves (a superior Shadow Wyrm, as it spawns);
  * - "picked": Zanaris' zygomites stand as Fungi until a player picks one (rsprox captures,
  *   docs/dormant-npcs.md): the tick after arriving the player plays the pick animation, and
  *   on the next tick the cap leaps out as the zygomite, which can't be attacked until it has
@@ -158,12 +158,19 @@ function pickTick(npc, state) {
 }
 
 /**
- * A player attacking a dormant "attacked" NPC wakes it; nothing that is still rising attacks
+ * A player attacking a dormant "attacked" NPC wakes it, as does its own first attack; nothing that is still rising attacks
  * back; and a picked one can't be attacked until it has risen (live disables its options).
  */
 function onAttack(event) {
   const { attacker, target } = event;
   if (attacker?.isNpc?.() && (awake.get(attacker)?.rising ?? 0) > 0) {
+    event.allow = false;
+    return;
+  }
+  // One that starts the fight itself (a superior Shadow Wyrm goes for the player it spawned for) rises first.
+  if (attacker?.isNpc?.() && target?.isPlayer?.() && !awake.has(attacker) && attacker.getHitpoints() > 0
+      && dormantIds.get(attacker.getId())?.family.trigger === "attacked") {
+    wake(attacker, target);
     event.allow = false;
     return;
   }

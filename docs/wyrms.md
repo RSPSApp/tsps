@@ -5,6 +5,7 @@ Wyrms (Karuulm Slayer Dungeon, Wyrmscraig Cavern) and wyrmlings (Neypotzli, Wyrm
 | Family | Dormant → awake | Attacks |
 | --- | --- | --- |
 | Wyrm | 8610 → 8611 | melee (max 10) when beside you, magic (max 13) otherwise |
+| Shadow Wyrm (superior) | 10398 → 10399, bloodthirsty 12584 → 12585 | melee (max 28, bloodthirsty 41) when beside you, magic (max 25, bloodthirsty 37) otherwise |
 | Wyrmling | 13031 → 13032 (Neypotzli), 16297 → 16296 (Wyrmscraig) | melee only (max 5) |
 
 ## Before
@@ -45,6 +46,8 @@ A capture would settle these. It should include: attacks on a wyrm from range, t
 
 **The magic projectile jumps off its line a few times in flight.** Its graphic (`wyrm_range_proj` 1634) animates with `verzik_phase2_lightning_spot` (8115, 22 frames looping over all 22). The client's projectile code advances and loops those frames correctly. Either the lightning frames themselves shift the bolt sideways (and live OSRS looks the same), or our client draws this model's frames off the path. A capture or video of a wyrm casting will tell which.
 
-## Not covered
+## Superior wyrms
 
-- **Superior wyrms** (`superior_wyrm_transition_up` 8761, `superior_wyrm_range_proj` 1814).
+A Shadow Wyrm spawns in its dormant form and goes for the player at once. Its first attack makes it rise instead, with its own `superior_wyrm_transition_up` (8761, 60 cycles: 2 ticks); it attacks when that is over. It casts `superior_wyrm_range_proj` (1814) and otherwise shares the wyrm's animations, impact and sink.
+
+The Wiki lists a single max hit (28; 41 bloodthirsty). The NPC max hit formula gives exactly that for their melee, and 25 (37) for their magic; it also gives the ordinary wyrm's known 10 and 13. There is no capture of one, so the split, and that it spawns dormant, are inferred.

@@ -266,7 +266,7 @@ test("diary tasks: a sand crab kill, and the fifth rock crab", () => {
 test("wyrms and wyrmlings: each dormant id rises as its awake form, as the cache names them", () => {
   const name = (id) => CacheDefinitions.getNpc(id).name;
   const pairs = [...dormantIds].filter(([, { family }]) => family.trigger === "attacked").map(([dormant, { awakeId }]) => [dormant, awakeId]);
-  assert.deepEqual(pairs, [[8610, 8611], [13031, 13032], [16297, 16296]]);
+  assert.deepEqual(pairs, [[8610, 8611], [10398, 10399], [12584, 12585], [13031, 13032], [16297, 16296]]);
   for (const [dormant, awakeId] of pairs) assert.equal(name(dormant), name(awakeId));
   assert.ok(![...crabSquares].some((square) => square === "40,159,0"), "wyrms aren't watched by approach");
 });
@@ -413,4 +413,27 @@ test("zygomites: out of combat it walks home and is a cap again, healed, with no
   runTicks();
   assert.equal(cap.getId(), 536);
   assert.equal(cap.getHitpoints(), cap.getMaxHitpoints());
+});
+
+test("a superior Shadow Wyrm rises on its own first attack, then goes for its player", () => {
+  for (const [dormant, risenId] of [[10398, 10399], [12584, 12585]]) {
+    const wyrm = createCrab(dormant, 1270, 10186);
+    const player = createPlayer(1271, 10186);
+    const first = { attacker: wyrm, target: player, allow: null };
+    onAttack(first);
+    assert.equal(first.allow, false, "no attack from the burrowed form");
+    assert.equal(wyrm.getId(), risenId);
+    assert.deepEqual(wyrm.log, ["anim 8761"], "superior_wyrm_transition_up");
+    runTicks(1);
+    const rising = { attacker: wyrm, target: player, allow: null };
+    onAttack(rising);
+    assert.equal(rising.allow, false);
+    runTicks(1);
+    assert.deepEqual(wyrm.attacked, [player], "risen after 2 ticks");
+    const later = { attacker: wyrm, target: player, allow: null };
+    onAttack(later);
+    assert.equal(later.allow, null);
+    assert.equal(wyrm.log.length, 1, "it rises once");
+    awake.clear();
+  }
 });

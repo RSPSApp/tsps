@@ -164,8 +164,10 @@ function spawnWhereDied(player, npc, id, fromId) {
 function superiorAgain(player, npc, random = Math.random) {
   const rule = { player, npc, chance: 0 };
   api.emitCustomEvent("slayer:superior-again", rule);
-  if (!(rule.chance > 0) || random() >= rule.chance || !Number.isInteger(npc.getId?.())) return null;
-  return spawnWhereDied(player, npc, npc.getId(), spawnedFrom.get(npc) ?? normalIdOf(npc));
+  // As it spawned: a Shadow Wyrm dies in its risen form.
+  const id = npc.getRealId?.() ?? npc.getId?.();
+  if (!(rule.chance > 0) || random() >= rule.chance || !Number.isInteger(id)) return null;
+  return spawnWhereDied(player, npc, id, spawnedFrom.get(npc) ?? normalIdOf(npc));
 }
 
 /** The normal monster a superior is the superior of (its first attackable NPC id), or null. */

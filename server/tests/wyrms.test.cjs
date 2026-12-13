@@ -52,7 +52,7 @@ function mobile(id, x, y, size = 1, z = 0) {
 }
 
 test("wyrms and wyrmlings each get their combat method, for both forms", () => {
-  assert.deepEqual(providers.map((entry) => entry.ids), [[8610, 8611], [13031, 13032, 16296, 16297]]);
+  assert.deepEqual(providers.map((entry) => entry.ids), [[8610, 8611], [10398, 10399], [12584, 12585], [13031, 13032, 16296, 16297]]);
 });
 
 test("beside means touching the footprint along an edge, not diagonally", () => {
@@ -127,9 +127,27 @@ test("a wyrmling only melees, up to 5", () => {
 });
 
 test("their block and death animations are the cache's, not guessed ones", () => {
-  for (const id of [8610, 8611, 13031, 13032, 16296, 16297]) {
+  for (const id of [8610, 8611, 10398, 10399, 12584, 12585, 13031, 13032, 16296, 16297]) {
     const definition = real.NpcDefinition.forId(id);
     assert.equal(definition.getDefenceAnim(), -1, `${id} doesn't block`);
     assert.equal(definition.getDeathAnim(), 8272, `${id} wyrm_death`);
+  }
+});
+
+test("a superior Shadow Wyrm casts its own projectile, and melees up to the Wiki's max hit", () => {
+  for (const [id, magicMax, meleeMax] of [[10399, 25, 28], [12585, 37, 41]]) {
+    const Method = providerFor(id);
+    const wyrm = mobile(id, 10, 10, 5);
+    const far = mobile(0, 20, 11);
+    const magic = new Method();
+    sent.length = 0;
+    magic.start(wyrm, far);
+    assert.equal(sent[0][2], 1814, "superior_wyrm_range_proj");
+    assert.equal(magic.hits(wyrm, far)[0].damage, magicMax);
+    const close = mobile(0, 15, 11);
+    const melee = new Method();
+    melee.start(wyrm, close);
+    assert.equal(melee.hits(wyrm, close)[0].damage, meleeMax);
+    assert.deepEqual(wyrm.shown, ["anim 8271", "anim 8270"]);
   }
 });

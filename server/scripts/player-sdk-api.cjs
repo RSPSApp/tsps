@@ -19,8 +19,9 @@ const LAYERS = [
   {
     file: "Server.PlayerSdk.js", title: "sdk.server: server facts and actions (bot-only)", className: "BotServer",
     intro: [
-      "Only a bot script's SDK has `sdk.server` (the bot-script runtime grants it). The MCP player tools,",
-      "`execute_code` and sandboxed code get a client's SDK, where reading `sdk.server` throws.",
+      "A bot script's SDK has `sdk.server` (the bot-script runtime grants it, on its own player only). Code the agent MCP runs",
+      "(`execute_code`, `interject`, drafts) has it on any player. The MCP's player tools, sdk:create and sandboxed code get a",
+      "client's SDK, where reading `sdk.server` throws.",
       "Reads take any player or NPC; actions that change the game are a bot's own account setup",
       "(a kit, a spawn). Everything a bot does in the game still goes through `sdk.send*` clicks.",
     ],

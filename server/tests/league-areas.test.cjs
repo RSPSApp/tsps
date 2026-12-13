@@ -177,6 +177,13 @@ test("Trailblazer Reloaded completes each area's quests with it: Misthalin's and
   assert.ok(given.some((quests) => quests.includes("Druidic Ritual") && quests.includes("Fairytale II - Cure a Queen")), "Misthalin's");
   assert.ok(given.some((quests) => quests.includes("Shilo Village") && quests.includes("Jungle Potion")), "Karamja's");
   assert.equal(given.length, 2, "no area not yet unlocked");
+test("Trailblazer League (2020) completes its starting area's quests with the area (Wiki, Areas)", () => {
+  worldLeague = 2;
+  const league = character("trailquests");
+  worldLeague = 4;
+  const given = emitted.filter(([name, payload]) => name === "league:complete-quests" && payload.player === league).map(([, payload]) => payload.quests);
+  assert.ok(given.some((quests) => quests.includes("Fairytale II - Cure a Queen") && quests.includes("Druidic Ritual")), "Misthalin's");
+  assert.equal(given.some((quests) => quests.includes("Shilo Village")), true, "Karamja is a start area");
 });
 
 test("login leaves leagues without area rules untouched, including saved area state after reload", () => {

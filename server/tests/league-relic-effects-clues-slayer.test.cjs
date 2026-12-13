@@ -460,13 +460,25 @@ test("Slayer Master: every Slayer monster on task (XP, no count), free rewards, 
   const beforeSuperior = slayerXp(who.relic);
   hooks.onNpcDeath({ killer: who.relic, npc: greater });
   assert.equal(slayerXp(who.relic) - beforeSuperior, greater.getDefinition().getHitpoints() * 10);
-  // No Brimstone or Larran's key from a kill that only counts as on task.
+  // The keys: Brimstone with Great Kourend unlocked, Larran's with the Wilderness, from any kill (Wiki); none for others.
   const placed = [];
-  const place = (request) => placed.push(request);
-  custom["npc-drops:place"] = [place, ...(custom["npc-drops:place"] ?? [])];
-  require("../plugins/skills/slayer/Keys.Slayer").taskKill({ player: who.relic, npc: demon, offTask: true }, () => 0);
-  assert.equal(placed.length, 0, "no key");
-  custom["npc-drops:place"] = custom["npc-drops:place"].filter((handler) => handler !== place);
+  const place = (request) => placed.push(request.drops[0].itemId);
+  const realPlace = custom["npc-drops:place"];
+  custom["npc-drops:place"] = [place];
+  const Keys = require("../plugins/skills/slayer/Keys.Slayer");
+  custom["league:areas"] = [(query) => { query.unlocked = query.player.getAttribute("league:areas") ?? []; }];
+  const keyIds = ["konar_key", "slayer_wilderness_key"].map((name) => core.CacheDefinitions.getObjId(name));
+  const roll = (player) => { placed.length = 0; Keys.taskKill({ player, npc: demon, offTask: true }, () => 0); return [...placed]; };
+  assert.deepEqual(roll(who.relic), [], "neither area unlocked");
+  who.relic.setAttribute("league:areas", [...(who.relic.getAttribute("league:areas") ?? []), 20]);
+  assert.deepEqual(roll(who.relic), [keyIds[0]], "Great Kourend: a Brimstone key");
+  who.relic.setAttribute("league:areas", [...(who.relic.getAttribute("league:areas") ?? []), 11]);
+  assert.deepEqual(roll(who.relic), keyIds, "and the Wilderness: Larran's too");
+  for (const player of others(who)) {
+    player.setAttribute("league:areas", [20, 11]);
+    assert.deepEqual(roll(player), [], `${player.getUsername()}: no relic`);
+  }
+  custom["npc-drops:place"] = realPlace;
 
   // The 100th kill of a monster.
   const kills = require("../plugins/modes/leaguerelics/SlayerMaster.LeagueRelics").KILLS_ATTRIBUTE;

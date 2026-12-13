@@ -203,7 +203,8 @@ relics are the first askers; nothing changes when nobody answers):
 | `treasure-trails:casket-opened` | Treasure Trails' caskets | `{ player, tier }` after a casket's rewards are handed over (not the Mimic's) |
 | `treasure-trails:requirement-waived` | Treasure Trails | `{ player, kind, waived }`: `kind` "emote" (what to wear), "falo" (the item to show) or "charlie" (the item to bring) |
 | `slayer:task-only` | Melee pacts, before Thorns | `{ player, npc, refused }`: a monster that may only be fought on a Slayer task the player doesn't have |
-| `slayer:always-on-task` | Slayer, for a Slayer monster the task does not cover | `{ player, npc, npcId, name, onTask }`: counted as on task everywhere `slayer:on-task` is asked, and a kill gives its Slayer XP and superior chance without counting down the task (`offTask` on `slayer:task-kill`; no keys) |
+| `slayer:always-on-task` | Slayer, for a Slayer monster the task does not cover | `{ player, npc, npcId, name, onTask }`: counted as on task everywhere `slayer:on-task` is asked, and a kill gives its Slayer XP and superior chance without counting down the task (`offTask` on `slayer:task-kill`; keys only through `slayer:keys-anywhere`) |
+| `slayer:keys-anywhere` | Keys.Slayer.js, for a kill that only counts as on task | `{ player, masters }`: a relic pushes the masters (8 Konar, 7 Krystilia) whose key may drop from the kill |
 | `slayer:superior-again` | Slayer's superiors, as one dies | `{ player, npc, chance }`: the chance (0 to 1, 0 unless answered) of another of the same superior where it died |
 | `slayer:helmet` | SlayerHelmet, Slayer's protective equipment, when no mask or helmet is worn | `{ player, worn }`: set `worn` to `imbued` or `plain` for that helmet's on-task boosts and protection |
 | `slayer:superior-spawned`, `slayer:superior-rewards` | Slayer's superiors | `{ player, npc, superior }`; `{ player, npc, normalId, drops, uniqueBoost, extraRolls }` as a superior drops: more rolls on the normal monster's table, a higher unique chance, drops of its own |
@@ -1246,8 +1247,9 @@ Animal Wrangler's Hunter and cooking ones) do not.
   no points (`slayer:reward-cost`; unlocks still take a click: ours); and the 100th kill of each
   Slayer monster (by name) gives bonus Slayer XP, "You gain [X] bonus Slayer XP." (Wiki), from
   1,000 at Slayer level 1 to 15,000 at 99 in a straight line (ours), with the usual multipliers.
-  Not here: Brimstone and Larran's keys anywhere (they follow the league's areas; off-task kills
-  drop no keys).
+  Brimstone and Larran's keys drop from any such kill with Great Kourend and the Wilderness
+  unlocked (Wiki; `slayer:keys-anywhere`), at the usual combat-level chances (ours: a superior's
+  guarantee included).
 
 ### The item and teleport relics
 

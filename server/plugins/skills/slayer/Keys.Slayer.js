@@ -78,12 +78,21 @@ function chance(key, npc) {
 
 /** "slayer:task-kill" { player, npc }: sent before the kill is taken off the task (a kill only counted as on task, `offTask`, is no task's). */
 function taskKill({ player, npc, offTask }, random = Math.random) {
-  if (offTask) return;
-  const key = KEYS[Tasks.current(player)?.masterId];
-  if (!key || random() >= chance(key, npc)) return;
-  const itemId = core.CacheDefinitions.getObjId(key.obj);
-  if (itemId == null) return;
-  api.emitCustomEvent("npc-drops:place", { player, drops: [{ itemId, amount: 1 }], location: npc.getLocation() });
+  // A kill that only counts as on task has no master's key, unless a relic gives them (Raging Echoes' Slayer Master:
+  // "slayer:keys-anywhere" lists the masters whose key may drop from any kill).
+  let masters = [Tasks.current(player)?.masterId];
+  if (offTask) {
+    const query = { player, masters: [] };
+    api.emitCustomEvent("slayer:keys-anywhere", query);
+    masters = query.masters;
+  }
+  for (const master of masters) {
+    const key = KEYS[master];
+    if (!key || random() >= chance(key, npc)) continue;
+    const itemId = core.CacheDefinitions.getObjId(key.obj);
+    if (itemId == null) continue;
+    api.emitCustomEvent("npc-drops:place", { player, drops: [{ itemId, amount: 1 }], location: npc.getLocation() });
+  }
 }
 
 function attach(pluginApi) {

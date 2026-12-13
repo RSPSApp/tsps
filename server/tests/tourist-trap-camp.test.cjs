@@ -232,7 +232,14 @@ test("Siad's desk drops the keys a full pack has no room for", async (t) => {
     assert.equal(inventory.getAmount(id), 0);
     assert.ok(h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), id, new h.core.Location(x, y, z), null), `key ${id} on the floor`);
   }
-  assert.equal(heard(f).filter((line) => line.startsWith("You find ")).length, 3);
+  assert.ok(heard(f).includes("You search the captains desk while he's not looking..."));
+  for (const text of ["You find a cell door key.", "You find the key to the main gate.", "You find the key to the main gate."]) {
+    const box = h.shown(f);
+    assert.equal(box?.who, "ItemStatementDialogue");
+    assert.equal(box.text, text);
+    await h.continueLine(f);
+  }
+  assert.equal(h.shown(f), null);
 });
 
 test("the cell door key opens the cell door both ways", async (t) => {
@@ -296,6 +303,8 @@ test("Captain Siad's tables replace the keys", async (t) => {
   const f = actor(t, { at: [3291, 3033, 0], stage: 4 });
   await click(f, 18902, [3291, 3034], 2);
   assert.equal(f.player.getInventory().getAmount(1840), 1, JSON.stringify([where(f), heard(f)]));
+  assert.deepEqual(h.shown(f), { who: "ItemStatementDialogue", text: "You find a cell door key.", npcId: undefined });
+  await h.continueLine(f);
   await click(f, 18902, [3291, 3034], 2);
   assert.equal(f.player.getInventory().getAmount(1840), 1);
   f.player.moveTo(new h.core.Location(3287, 3032, 1));

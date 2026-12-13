@@ -24,6 +24,7 @@ const SIAD_DESK = "3290,3033,1";
 const NOTHING_FOUND = "...but you find nothing of interest.";
 
 function createCamp(api, { startTranscript, wearingSlaveClothes, isComplete, isSiadDistracted, enteredCamp }) {
+  const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
   const { METAL_KEY, CELL_DOOR_KEY, WROUGHT_IRON_KEY } = api.core.ItemIdentifiers;
   const CELL_KEY_FOUND = { itemId: CELL_DOOR_KEY, text: "You find a cell door key." };
   const GATE_KEY_FOUND = { itemId: METAL_KEY, text: "You find the key to the main gate." };
@@ -74,16 +75,22 @@ function createCamp(api, { startTranscript, wearingSlaveClothes, isComplete, isS
     return true;
   }
 
-  /** Gives each key the player lacks; true if there was one. `drop`: what does not fit falls to the floor. */
+  /** Gives each key the player lacks, then shows them in item boxes; true if any was missing. `drop`: what does not fit falls to the floor. */
   function findKeys(player, keys, drop = false) {
     const missing = keys.filter(({ itemId }) => !hasKey(api, player, itemId));
+    const found = [];
     for (const { itemId, text } of missing) {
       if (!drop && player.getInventory().getFreeSlots() < 1) {
         player.getInventory().full();
         break;
       }
       player.getInventory().forceAdd(player, new api.core.Item(itemId, 1));
-      player.sendMessage(text);
+      found.push(new ItemStatementDialogue(found.length, itemId, text));
+    }
+    if (found.length) {
+      const boxes = new DialogueChainBuilder();
+      boxes.add(...found);
+      player.getDialogueManager().startDialogues(boxes);
     }
     return missing.length > 0;
   }
@@ -94,7 +101,7 @@ function createCamp(api, { startTranscript, wearingSlaveClothes, isComplete, isS
       read(player, "the-quest-for-tenti-s-talking-to-captain-siad", CAPTAIN_SIAD_ID, (steps) => steps.slice(1));
       return;
     }
-    player.sendMessage("You search the captains desk while he's not looking..");
+    player.sendMessage("You search the captains desk while he's not looking...");
     // Wiki (Wrought iron key): Siad's table only replaces it after the quest.
     const keys = [CELL_KEY_FOUND, GATE_KEY_FOUND, ...(isComplete(player) ? [MINE_KEY_FOUND] : [])];
     // Wiki transcript: "all 3 keys fall to floor if full inv".

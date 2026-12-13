@@ -2,10 +2,10 @@
 quest: Another Slice of H.A.M.
 key: another_slice_of_ham
 status: passed
-tested: 2026-11-03
+tested: 2026-12-13
 tester: agent
-model: DeepSeek V4.1 Flash
-commit: ed4f07f68
+model: claude-opus-5-5
+commit: b6f3aed193
 cache: osrs-241_2026-10-20
 start: fresh
 travel: travel_to
@@ -13,47 +13,45 @@ travel: travel_to
 
 # Another Slice of H.A.M.
 
-The latest run is scripted and unwatched: [route.cjs](https://github.com/RSPSApp/tsps/blob/main/docs/quests/another-slice-of-ham/route.cjs) played the whole quest over
-the agent MCP from a fresh stage-0 account to completion, checking Quest Helper before each leg
-and varbit 3550 after it. Three quest bugs were fixed first: the station doorway landed on the
-captured post-quest platform, which has no link to the dig floor, handed-in artefacts reverted to
-the dug varbit, and the ambush/sniper/special stages were one behind live OSRS. The timed pass
-asserted stages 1-5 and 7-11, took 978.1s (16m18s), and finished with the rewards, a repeat talk
-and a relog. The review follow-ups in the findings below came after that run; they are covered
-by unit tests, and the full route has not been re-run on them.
+The quest follows an rsprox recording of a whole live run (rev 243.1), with the Wiki for what that run
+did not do. It was played from a fresh account to completion over the agent MCP, part by part; no rendered
+client was used, so the cameras, fades and overlays are checked as packets and positions, not by eye.
 
-To re-run it (needs the Quest Helper bridge and a server with `AGENT_MCP=1`), from `server/`:
+## How it plays (rsprox capture)
 
-```bash
-ROUTE_PASSWORD=<any> NODE_PATH=$PWD/node_modules node ../docs/quests/another-slice-of-ham/route.cjs \
-  --mcp http://127.0.0.1:<AGENT_MCP_PORT>/mcp --player <fresh account> [--from "<step>"]
-```
+- **Stages** (varbit 3550): 1 started, 2 digging, 3 artefacts handed in, 4 scribe, 5 to the Goblin Village,
+  6 under attack, 7 snipers dead, 8 Zanik kidnapped and the mace in hand, 9 sergeants coming along,
+  10 Sigmund defeated, 11 complete.
+- **The dig:** the city doorway lands at 2520,5607 during the quest. Tegdak takes every cleaned find in one
+  conversation.
+- **Zanik** follows from stage 3 to 5 and waits at the dig otherwise. Teleporting away loses her. Oldak
+  takes both to the village.
+- **Village, tunnel, railway and station** are copies of their maps owned by the player. A stage-6 player who
+  walks into the village is in the fight.
+- **Snipers:** an arrow drives the player back out of the open ground; on the tower both shoot every 10
+  ticks, and the crates block their shots.
+- **Tunnel:** the first guard runs for two more, who walk the corridor, look up the passage and go back.
+  The side room and the crates hide the player. A sergeant left behind is attacked, one who comes along
+  keeps the last guard busy. A guard who sees the player throws them out to 3170,3173.
+- **Sigmund** prays against whatever style is used and takes no damage until the ancient mace's special
+  lands. Untying Zanik before he is beaten costs 10 Hitpoints (Wiki). His defeat is stage 10; untying her
+  then plays the escape and the station's opening.
 
-On a failure it prints the step, the helper's step and the stage, and the `--from` to resume
-with on the same account once the cause is fixed. `--from` and `--to` must name a step (the
-script lists them otherwise). Step 15 saves the pre-completion observation to `--checkpoint`
-(default: a per-account file in the system temp directory), so a resume at "17 rewards"
-measures the reward against it; without that checkpoint it stops and asks for a resume from
-step 15.
+## Ours, not recorded
 
-The script tests the server's quest logic, not the client UI: it sends the clicks a client would
-send, so a completion scroll, cutscene presentation or a click the client fails to offer is not
-caught. Check this quest in a real client before calling the visuals verified.
-
-## Capture search
-
-RSProx database and issue #600 capture list checked on 2026-11-03: no full quest recording was
-found. Capture 1885 (rev 233) contains the Dorgesh-Kaan opening argument and its four options,
-but the player chose the market permission branch and `slice_quest` (997) stayed 0;
-3197/3188/3191/1694 contain only post-quest Ur-tag, Zanik and Oldak lines with 997 already 11.
-No start/completion message or stage progression was captured, so the stage values come from the
-live varbit table and Quest Helper's pinned commit
-`06da90f982518a093f2fe1c9cfac5547fa7053d3`.
+- How long returning guards rest between rounds, and the sergeants' steps between the recorded ones.
+- Climbing back up from the tracks leads to the swamp caves, and Sigmund's speech is heard once.
+- With a full bag the mace lies on the ground at the village exit.
 
 ## Findings
 
 Newest first.
 
+- **fixed** The whole second half was substituted: Zanik did not follow, the village attack, kidnapping,
+  tunnel and railway had no scenes of their own, and Oldak stood at 2704,5366 instead of 2704,5364. Rewritten
+  from the recording in `b6f3aed193`.
+- **fixed** Found in the play-through, before that commit: nobody could attack on the tracks, the station
+  scene left before the completion scroll was closed, and both sergeants stood on one tile.
 - **fixed** Review follow-ups to `ed4f07f68`, fixed in `9a97c2a51`:
   - Stage 6 had no way back to the tower: the generals only moved a stage-5 player into the
     instance, and Oldak's return dialogue skipped 6. A stage-6 player who died or left is now sent
@@ -71,17 +69,6 @@ Newest first.
     doorway capture (`loc-teleports.json:445`) comes from a finished account, so the quest now
     claims the doorway only at stages 1-10 and leaves it to LocTeleports at 11. The ladder keeps
     (2512,5533).
-- **open** Quest Helper cannot see Zanik as a follower:
-  `AnotherSliceOfHam.java:154` gates the scribe and Oldak steps on `FollowerRequirement` /
-  `NpcInteractingRequirement(SLICE_ZANIK_FOLLOWER)`, while the server models "following" only as
-  varbit 3557. At stages 3-4 the helper falls back to "Enter the railway entrance"; the route
-  talks to the scribe and Oldak itself. Shared helper integration, not quest code.
-- **open** Headless `quest_helper` intermittently returns `unavailable` with `MISSING_STATE` for
-  an NPC `interactingIndex` (`SnapshotClient.java:611`) or for 35-77 `objectDefinitions`
-  (`BridgeFailure.java:35`); the next call is `active`. The route records it and retries once.
-- **open** `travel_to` reports `no-route` inside the swamp cave (for example 3172,9569 to
-  3175,9569) and from the H.A.M. tunnel at (2396,5553). The route uses the cave rope, the tunnel
-  ladder and the quest's cave zone instead. Not a quest bug.
 - **fixed** The Goblin Village doorway 23052 used the captured (2488,5536) landing during the
   quest, so the dig floor was unreachable. During the quest it now lands on (2513,5556), the
   floor the dig uses, and plays the kidnap transcript at stages 8-10. Covered by the doorway
@@ -100,13 +87,27 @@ Newest first.
 
 Newest first.
 
+### 2026-12-13 · agent · claude-opus-5-5
+
+- **Start:** fresh account with the three prerequisite quests set on its save, `::master` and max ranged gear.
+- **Route:** `travel_to` between the quest's places, and every stage 1-11 through its own conversations, digs,
+  scenes and fights. The re-tests below set the stage on the save and used `::tele`. Quest Helper was not
+  available. Bugs found on the way were fixed and the server restarted before going on.
+- **Result:** passed. 1 quest point, 3,000 Mining and 3,000 Prayer XP, the mace kept.
+- **Also played:** a dropped find dug again, Zanik sent away and fetched, being caught in the tunnel, both
+  sergeant orders, the mace lost and bought back for 1,000 coins (and refused without them), untying Zanik
+  early, a missed special, climbing out of the tunnel and the tracks, death to the snipers, and relogs in the
+  village fight, the tunnel and after Sigmund's defeat.
+- **Not checked:** a rendered client, Protect from Magic against a real spell, and death in the tunnel or to
+  Sigmund.
+
 ### 2026-11-03 · agent · DeepSeek V4.1 Flash
 
 - **Start:** fresh account at stage 0 with 5 quest points. Before the baseline, the save was
   given the three prerequisite completions (Death to the Dorgeshuun 14, The Giant Dwarf 50,
   The Dig Site 9), and the only commands were `::master`, `::maxgear ranged`, a rope, a lit
   bullseye lantern, a tinderbox, two super attack potions and `::tele` to Ur-tag.
-- **Route:** scripted `route.cjs`; `travel_to` plus the quest's doorway 23052, ladders
+- **Route:** scripted `route.cjs` (removed with the old flow); `travel_to` plus the quest's doorway 23052, ladders
   23531/23532/23376/23504, swamp hole 5947 and cave zone. Quest Helper's text was checked for
   the start, station, hand-in, generals, tower, sergeants, swamp caves and final fight.
 - **Result:** passed in 978.1s. Stages 1, 2, 3, 4, 5, 7, 8, 9, 10 and 11 were asserted on

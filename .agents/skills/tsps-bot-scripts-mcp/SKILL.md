@@ -89,6 +89,34 @@ with `login`: give its username and password, `logout` it before they log in (on
 account), then keep driving the name without `login`. An existing player: give just the username.
 Bots: the host panel's Bots section, Running, Watch. Details: `docs/agents/testing.md`.
 
+## Iterate fast: patch a run while it is going
+
+A long fight or loop is not a blocking call. Verified live over the agent MCP:
+
+1. Start it with a short wait: `execute_code { player, code, waitSeconds: 1 }` returns at once with
+   `status: "running"` and the run carries on (the default wait blocks you until it ends).
+2. Watch it: `execution_status { player }` returns the run's status and its recent `log(...)` lines
+   while it runs. Log the moments that matter (hp, boss hp, prayer, a decision) every N ticks, and
+   always when something is hit; only the recent lines are kept, so do not log every tick.
+3. When it goes wrong, do not wait for the end: `stop_execution { player }`, or just send the
+   fixed code with another `execute_code` (a new run for the same player replaces the running one).
+   The game state stays as it is (position, fight, hp, prayers, items), so the fix continues from
+   there. Only the script's own variables are lost: pass what must carry over in `params`, or keep
+   it in `state` (kept between runs).
+4. `interject` runs one action inside a running script without replacing it ("eat now").
+5. Draft scripts (`define_script`) are for bots in a plan; redefining one restarts its bots with a
+   fresh script state, so for a fight on one player patching with `execute_code` is quicker.
+6. Starting point: one `run_plan { players: [name], script, setup }` puts a player back to a known
+   state (gear, stats, position) in one call; keep that setup JSON in a file and reuse it for every retry.
+   Never wait on a whole run to see one decision: shorten it (`params.ticks`) and read the log.
+
+Setup quirks worth knowing: list a non-stackable item once per slot (`["Shark", "Shark", ...]`;
+`{ item, amount }` on a non-stackable fails with "does not stack"); put stackable amounts in the
+object form `{ item: "Dragon arrow", amount: 3000 }` in a `run_plan` setup (called from code, `sdk.server.setup` with the
+`[name, amount]` pair or `ensure` did not add an amount); the worn ammo stack
+is set the same way under `equipment`. `godmode` in a setup is for testing only; a test that must
+prove a script survives sets every mode to false.
+
 ## Pitfalls
 
 - `execute_code` on a bot replaces its running script; poll with `list_bots`/`observe`, not another

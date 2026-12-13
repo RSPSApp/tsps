@@ -146,3 +146,9 @@ scene first with the tools above.
 - **Requirements:** a running client stack (`yarn start`) and a logged-out bot account
   (`VISION_BOT_PASSWORD`, default `vision1234`). A timed-out login (server restarting, ...)
   fails the tool with the saved login-screen path instead of pretending it captured gameplay.
+
+## Iterating on a long run
+
+`execute_code` with a short `waitSeconds` returns at once and the run continues; read its log lines
+with `execution_status`, and replace it with a fixed `execute_code` (or `stop_execution`) without
+resetting the game state. Details and setup quirks: the `tsps-bot-scripts-mcp` skill, "Iterate fast".

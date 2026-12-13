@@ -4,9 +4,20 @@ const Redwood = require("./Redwood.Farming");
 const MINUTE = 60_000;
 /** world.json's Farming:growthMultiplier: 1 is OSRS's speed, 10 grows crops ten times as fast. */
 let growthRate = 1;
+let worldRate = 1;
+let playerRate = 1;
 function setGrowthMultiplier(rate) {
+    worldRate = Number.isFinite(rate) && rate > 0 ? rate : 1;
+    refreshRate();
+}
+/** The acting player's own factor on the world's rate (a league's farming ticks), set as their farm is read. */
+function setPlayerGrowthRate(rate) {
+    playerRate = Number.isFinite(rate) && rate > 0 ? rate : 1;
+    refreshRate();
+}
+function refreshRate() {
     // Keep a growth minute at least one millisecond so timestamps can always advance.
-    growthRate = Number.isFinite(rate) && rate > 0 ? Math.min(rate, MINUTE) : 1;
+    growthRate = Math.min(worldRate * playerRate, MINUTE);
 }
 /** How long `minutes` of the Wiki's crop growth takes at the world's growth rate, in ms. */
 function growthDuration(minutes) {
@@ -343,4 +354,4 @@ function patchValue(patch, state) {
     return (state.watered ? visual.WATERED?.[state.stage] : undefined) ?? visual.GROWING[state.stage];
 }
 
-Object.assign(module.exports, { MINUTE, setGrowthMultiplier, growthDuration, applyGrowthRate, advanceTithe, titheDeposit, nextGrowth, tickIndex, stageAt, emptyPatch, startingLives, diseaseChance, saveLifeChance, activeAnima, advanceFarm, diseaseFree, nextDue, patchValue, willowBranches, resetWillowBranches });
+Object.assign(module.exports, { MINUTE, setGrowthMultiplier, setPlayerGrowthRate, growthDuration, applyGrowthRate, advanceTithe, titheDeposit, nextGrowth, tickIndex, stageAt, emptyPatch, startingLives, diseaseChance, saveLifeChance, activeAnima, advanceFarm, diseaseFree, nextDue, patchValue, willowBranches, resetWillowBranches });

@@ -94,6 +94,10 @@ function farmFor(player) {
         farm = { offset: Math.floor(Math.random() * 31) * Model.MINUTE, patches: {}, tools: {}, autoWeed: false };
         player.setAttribute(FARM_ATTRIBUTE, farm);
     }
+    // "farming:player-growth-rate": a league's farming ticks come every minute, not five, for its characters only.
+    const own = { player, rate: 1 };
+    core.PluginManager.emitCustomEvent("farming:player-growth-rate", own);
+    Model.setPlayerGrowthRate(own.rate);
     Model.applyGrowthRate(farm, Date.now());
     return farm;
 }
@@ -1563,8 +1567,9 @@ function growthClock(request) {
     const { player, at } = request;
     if (!player || !Number.isFinite(at)) return;
     const minutes = Data.FORMULAS.growth.tickMinutes;
+    const { offset } = farmFor(player);
     request.period = request.weeds ? minutes * Model.MINUTE : Model.growthDuration(minutes);
-    request.nextAt = Model.nextGrowth(at, minutes, farmFor(player).offset, request.weeds ? 1 : undefined);
+    request.nextAt = Model.nextGrowth(at, minutes, offset, request.weeds ? 1 : undefined);
 }
 function noteSeedling(player, at) {
     if (!tracked.has(player) || !Number.isFinite(at)) return;

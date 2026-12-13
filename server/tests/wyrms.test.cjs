@@ -25,7 +25,7 @@ const real = PluginManager.getCoreApi();
 const core = {
   ...real,
   PendingHit: FakeHit,
-  Projectile: { createProjectile: (...args) => ({ sendProjectile: () => sent.push(args) }), ticksToLand: real.Projectile.ticksToLand },
+  Projectile: { createProjectile: (...args) => ({ sendProjectile: () => sent.push(args) }), ticksToLand: real.Projectile.ticksToLand, centreOf: real.Projectile.centreOf, flightDistance: real.Projectile.flightDistance },
 };
 const providers = [];
 const Wyrms = require("../plugins/npcs/Wyrms.plugin");
@@ -94,13 +94,13 @@ test("a wyrm casts from a distance (Wiki), without walking in, and melees when b
 test("a wyrm's magic hits as its projectile lands, at each range (#1862)", () => {
   const Method = providerFor(8611);
   const wyrm = mobile(8611, 10, 10, 3);
-  for (const [x, end, ticks] of [[14, 86, 3], [20, 146, 5]]) {
+  for (const [x, end, ticks] of [[14, 52, 2], [15, 55, 2], [8, 52, 2], [21, 73, 3]]) {
     const target = mobile(0, x, 10);
     const method = new Method();
     sent.length = 0;
     method.start(wyrm, target);
-    assert.equal(sent[0][4], end, "launched at 51, landing 46 + 10 a tile");
-    assert.equal(method.hits(wyrm, target)[0].delay, ticks, `${x - 10} tiles out: the tick it lands`);
+    assert.deepEqual(sent[0].slice(3), [30, end, 37.5, 16], "recorded: start 30, ends 52 and 55, heights 150 and 64 as sent");
+    assert.equal(method.hits(wyrm, target)[0].delay, ticks, `${Math.abs(x - 11)} tiles from its centre: the tick it lands`);
   }
 });
 
@@ -111,8 +111,18 @@ test("a wyrm's magic timing stays finite across floors and matches the horizonta
   const method = new Method();
   sent.length = 0;
   method.start(wyrm, target);
-  assert.equal(sent[0][4], 86, "46 base cycles plus four horizontal tiles");
-  assert.equal(method.hits(wyrm, target)[0].delay, 3, "the hit waits for the finite projectile flight");
+  assert.equal(sent[0][4], 52, "43 base cycles plus three horizontal tiles from its centre");
+  assert.equal(method.hits(wyrm, target)[0].delay, 2, "the hit waits for the finite projectile flight");
+});
+
+test("wyrms make the wyrmlings' captured hit sound, which isn't a rise sound", () => {
+  const captured = require("../data/definitions/npc-combat-sounds.json").npcs["13032"].hit;
+  for (const id of [8610, 8611, 10398, 10399, 12584, 12585]) {
+    assert.deepEqual([[real.NpcDefinition.forId(id).getHitSound(), 0]], captured, `${id}`);
+  }
+  const families = require("../data/definitions/dormant-npcs.json").families.filter((family) => /Wyrm/.test(family.name));
+  assert.equal(families.length, 3);
+  for (const family of families) assert.equal(family.revealSound, undefined, `${family.name}: a rise without a hit is silent`);
 });
 
 test("a wyrmling only melees, up to 5", () => {

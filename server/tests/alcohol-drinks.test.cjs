@@ -462,6 +462,43 @@ for (const [item, name] of [["WIZARDS_MIND_BOMB", "Wizard's mind bomb"], ["DWARV
   });
 }
 
+// potions:register-copy with `of` and `pours: false`: a stand-in copy chain (the four Potion of power
+// doses, which Potions does not register) drinks as the item `of` names, under its name and with its
+// lines, and stays out of pouring, out of it into its empty vessel and into it from another dose.
+test("a copy registered with of and pours: false drinks as that item and never pours", async t => {
+  const Potions = require("../plugins/items/Potions.plugin");
+  const chain = [I.POTION_OF_POWER_4_, I.POTION_OF_POWER_3_, I.POTION_OF_POWER_2_, I.POTION_OF_POWER_1_];
+  const request = { of: I.WIZARDS_MIND_BOMB, chain, pours: false };
+  PM.emitCustomEvent("potions:register-copy", request);
+  assert.equal(request.registered, true);
+  for (const id of chain) assert.equal(Potions.getPotionName(id), "Wizard's mind bomb");
+  const events = [];
+  const emit = PM.emitCustomEvent;
+  t.mock.method(PM, "emitCustomEvent", function (event, payload) {
+    if (/^potions:(dose|drinking|drunk)$/.test(event)) events.push([event, payload?.name]);
+    return emit.call(this, event, payload);
+  });
+  const f = actor(t);
+  f.inv.setItem(5, new core.Item(chain[0], 1));
+  await drink(f, 5);
+  assert.equal(slotId(f, 5), chain[1]);
+  assert.deepEqual(f.spam, ["You drink the Wizard's Mind Bomb.", "You feel very strange."]);
+  assert.deepEqual(f.game, []);
+  const mindBomb = "Wizard's mind bomb";
+  assert.deepEqual(events, [["potions:dose", mindBomb], ["potions:drinking", mindBomb], ["potions:drunk", mindBomb]]);
+  const pour = (used, usedWith) => {
+    f.inv.setItem(0, new core.Item(used, 1));
+    f.inv.setItem(1, new core.Item(usedWith, 1));
+    const event = { player: f.p, usedItemId: used, usedWithItemId: usedWith, usedItemSlot: 0, usedWithItemSlot: 1,
+      usedItem: f.inv.getItems()[0], usedWithItem: f.inv.getItems()[1], handled: false };
+    PM.emitItemOnItem(event);
+    return [event.handled, slotId(f, 0), slotId(f, 1)];
+  };
+  assert.deepEqual(pour(chain[0], I.BEER_GLASS), [false, chain[0], I.BEER_GLASS], "not out of it into its empty glass");
+  assert.deepEqual(pour(I.BEER_GLASS, chain[0]), [false, I.BEER_GLASS, chain[0]], "nor with the glass used on it");
+  assert.deepEqual(pour(chain[3], chain[2]), [false, chain[3], chain[2]], "nor into it from another dose");
+});
+
 // Gnome cocktails that make you dizzy (Wiki pages of each, and of the Blurberry Bar premades, which
 // drink the same). rsprox captures at 99/99: short green guy (rec 3467 tick 20092) Attack 95,
 // Strength 104; drunk dragon (rec 940 tick 10008) Attack 95, Strength 106; both leave a cocktail

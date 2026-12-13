@@ -941,14 +941,18 @@ function addChain(potion, chain, emptyItemId) {
 }
 
 /**
- * "potions:register-copy" `{ name, chain, emptyItemId? }`: a minigame's own copies of a potion's
- * doses (Last Man Standing's), drunk as the potion called `name`, each dose leading to the copy's
- * next and the last to `emptyItemId` (the potion's own vessel when left out). Sets `registered`.
+ * "potions:register-copy" `{ name | of, chain, emptyItemId?, pours? }`: a minigame's own copies of a
+ * potion's doses (Last Man Standing's), drunk as the potion called `name` (or the one item `of` is a
+ * dose of), each dose leading to the copy's next and the last to `emptyItemId` (the potion's own
+ * vessel when left out). `pours: false` keeps them out of pouring. Sets `registered`.
  */
 function registerCopy(request) {
-  const potion = REGISTERED_POTIONS.find((candidate) => candidate.name === request?.name);
+  const potion = isItemId(request?.of)
+    ? POTION_BY_ITEM_ID.get(request.of)?.potion
+    : REGISTERED_POTIONS.find((candidate) => candidate.name === request?.name);
   if (!potion || !Array.isArray(request.chain) || request.chain.some((id) => POTION_BY_ITEM_ID.has(id))) return;
   addChain(potion, request.chain, isItemId(request.emptyItemId) ? request.emptyItemId : potion.emptyItemId);
+  if (request.pours === false) for (const id of request.chain) POTION_BY_ITEM_ID.get(id).pours = false;
   request.registered = true;
 }
 
@@ -2482,7 +2486,9 @@ const DOSE_WORDS = ["", "one", "two", "three", "four"];
 
 /**
  * The vessels of a potion's family by dose, `byDose[0]` the empty one, from the cache's dose enum;
- * drinks it lacks (Guthix rest, the CoX gourds) use their registered chain.
+ * drinks it lacks (Guthix rest, the CoX gourds) use their registered chain, whose last dose leaves
+ * its own empty vessel (a copy's may differ from the potion's). `pours` is false for a copy kept
+ * out of pouring.
  */
 function doseFamily(itemId) {
   const { CacheDefinitions } = pluginApi.core;
@@ -2493,8 +2499,9 @@ function doseFamily(itemId) {
     return { key: enumId, byDose, doses: byDose.indexOf(itemId), max: byDose.slice(1).filter((id) => id > 0).length };
   }
   const entry = POTION_BY_ITEM_ID.get(itemId);
-  if (!entry || entry.potion.emptyItemId <= 0 || entry.chain.length !== 4) return null;
-  return { key: entry.chain, byDose: [entry.potion.emptyItemId, ...[...entry.chain].reverse()], doses: entry.doses, max: 4 };
+  const empty = entry ? POTION_BY_ITEM_ID.get(entry.chain[entry.chain.length - 1])?.replacementId : -1;
+  if (!entry || !(empty > 0) || entry.chain.length !== 4) return null;
+  return { key: entry.chain, byDose: [empty, ...[...entry.chain].reverse()], doses: entry.doses, max: 4, pours: entry.pours !== false };
 }
 
 const PRESET_REFUSAL = "Preset items cannot be used for this.";
@@ -2528,6 +2535,7 @@ function pourPotion(event) {
       sourceItem.getAmount() !== 1 || targetItem.getAmount() !== 1) return;
   const source = doseFamily(usedItemId);
   const target = doseFamily(usedWithItemId);
+  if (source?.pours === false || target?.pours === false) return;
   const { Item } = pluginApi.core;
   const potion = source ?? target;
   const potionSlot = source ? usedItemSlot : usedWithItemSlot;

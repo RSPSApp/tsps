@@ -2,7 +2,7 @@
 
 This opt-in preparation slice adds canonical character entry, online protection and Doomsayer input for permanent world 345. It is **not a usable or complete Deadman mode**. Source `63233eb2c8d8fad4fd8a979e221a235b9645c9d4` passed six bounded checks in five separate native processes; independent review accepted that exact preparation scope. The earlier setup/input failures remain described below and retained. No intermediate XP formula has been chosen, and full-mode delivery remains unfinished.
 
-The opt-in `DeadmanMode:enabled` option defaults off. No shipped or deployment world setting is changed. If explicitly selected in a disposable preparation deployment, it claims the canonical `deadman` character profile and **blocks all XP and all player-v-player combat**, including after protection expires or is removed. These are preparation locks, not asserted retail rules. Multipliers=false gains still pass the XP allow gate and are refused. There is no arbitrary rate setting or ordinary-XP fallback. The locks must remain until the full coherent implementation and exact inputs are reviewed.
+The opt-in `DeadmanMode:enabled` option defaults off. No shipped or deployment world setting is changed. If explicitly selected in a disposable preparation deployment, it claims the canonical `deadman` character profile and **blocks all player-v-player combat**, including after protection expires or is removed. That is a preparation lock, not an asserted retail rule. Experience follows the permanent-Deadman rates below. There is no arbitrary rate setting or ordinary-XP fallback: a non-Deadman profile on that world gets no XP.
 
 ## What is prepared
 
@@ -16,7 +16,11 @@ The real Doomsayer spawn 119 at 3232,3223 morphs via `deadman_mode` (cache varbi
 
 ## What is deliberately unfinished
 
-Current permanent XP endpoints 20x -> 10x during 12 hours of protection and 10x -> 5x otherwise do not establish the intermediate function or rounding. The 2x multiplier in most instances and POH/Tempoross exceptions also need coherent integration with ordinary XP/reward callers. A seeded 50+ test would not prove fresh progression. No fallback curve is implemented.
+## Experience (`deadman/Experience.DeadmanMode.js`)
+
+Sourced (Wiki Deadman Mode#Experience; Update:World 45 & PvP Changes, 4 Oct 2023): 20x at level 1 down to 10x at level 50+ during the first 12 hours of protection; 10x at level 1 down to 5x at level 50+ without protection. It applies to every `addExperience` with rates on, so skilling, combat, quest rewards and lamps. In most instanced areas the multiplier is capped at 2x; player-owned-house Construction/Prayer and everything in Tempoross keep the full rate. Nigel's "Could you stop me from gaining XP?" toggles combat experience (all combat skills including Hitpoints and Prayer) and Hitpoints on its own, saved with the character. The multiplier stacks on the world's own experience rate (1 in the shipped config).
+
+**Not sourced: the function between the endpoints and its rounding.** No Wiki page, Jagex post or recording gives it. This implements linear interpolation in the skill's real level (`rate = start - (start - end) * (level - 1) / 49`, level capped at 50), unrounded; `SkillManager.addExperience` then keeps the gain's tenths as for any rate. Protection is the existing online-time clock. Not done: the Deadman chest toggle (chest slice), the "Experience capped to 2x" for each individual instance kind beyond the generic private-area rule, and Deadman Mode's combat-level 3 start is the ordinary new-character default (asserted in the preparation fixture).
 
 Current death rules require a generic contextual kept-count decision *before* ranking/component/per-item allocation, with victim/killer context and normal fallback. Late `onPlayerDeath`, changing a per-item `kept` field, or spoofing a red skull cannot supply it. Canonical grave disposition also needs review: normal graves reject PvP and take PvM tradeables, unlike the current permanent split. Existing generic prayer-disabled infrastructure must be assessed against the current Protect Item rule before adding any seam. No death, prayer, grave, inventory-clear, reward or PvP economy change is made here.
 

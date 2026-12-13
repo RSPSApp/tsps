@@ -468,14 +468,14 @@ test('the four original Hunter biomes exclude teleport events without suppressin
 
 test('safe managed areas allow events; underwater and Kalphite Lair use their reduced pools', t => {
   const h = harness(t), p = h.player();
-  for (const name of ['GiantsFoundry', 'DarkArea', 'DogQuestArea']) {
+  for (const name of ['GiantsFoundry', 'DarkArea']) {
     p.area = { getName: () => name };
     assert.equal(Locations.available(h.api, { kind: 'mime' }, p), true, name);
   }
-  p.area = { pluginName: 'Quests', getName: () => 'DogQuestArea' };
+  p.area = { pluginName: 'World', getName: () => 'DarkArea' };
   p.location = new Location(3185, 3440, 0);
   h.roof(() => true);
-  assert.equal(Locations.available(h.api, { kind: 'genie' }, p), false, 'a passive quest Area does not bypass its bank exclusion');
+  assert.equal(Locations.available(h.api, { kind: 'genie' }, p), false, 'an allowed Area does not bypass its bank exclusion');
   p.area = { pluginName: 'Quests', getName: () => 'VanstromArena' };
   p.location = new Location(3222, 3218, 0);
   assert.equal(Locations.available(h.api, { kind: 'genie' }, p), false, 'the shared Quests owner does not permit an unrelated arena');

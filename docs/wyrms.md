@@ -48,6 +48,6 @@ A capture would settle these. It should include: attacks on a wyrm from range, t
 
 ## Superior wyrms
 
-A Shadow Wyrm spawns in its dormant form and goes for the player at once. Its first attack makes it rise instead, with its own `superior_wyrm_transition_up` (8761, 60 cycles: 2 ticks); it attacks when that is over. It casts `superior_wyrm_range_proj` (1814) and otherwise shares the wyrm's animations, impact and sink.
+A Shadow Wyrm spawns in its dormant form and lies still until its player attacks it, unlike the other superiors, which go for the player (`slayer:superior-engages`). It then rises with its own `superior_wyrm_transition_up` (8761, 60 cycles: 2 ticks) and attacks when that is over. It casts `superior_wyrm_range_proj` (1814) and otherwise shares the wyrm's animations, impact and sink.
 
-The Wiki lists a single max hit (28; 41 bloodthirsty). The NPC max hit formula gives exactly that for their melee, and 25 (37) for their magic; it also gives the ordinary wyrm's known 10 and 13. There is no capture of one, so the split, and that it spawns dormant, are inferred.
+The Wiki lists a single max hit (28; 41 bloodthirsty). The NPC max hit formula gives exactly that for their melee, and 25 (37) for their magic; it also gives the ordinary wyrm's known 10 and 13. The split is inferred. A recording seen by the reviewer of RSPSApp/tsps#7866 (1002438, not public) shows the rest: spawned burrowed, it did nothing for 14 ticks with the player 4 tiles away, rose the tick after their Attack, first attacked 2 ticks later, and hit 28 in melee. Nothing is recorded of the bloodthirsty one; the Wiki lists both as not aggressive.

@@ -5,7 +5,7 @@
  *   log, Sandy Boulder). A player who steps next to one wakes it, unless the crab has become
  *   tolerant of them (crabs can only be fought while they are aggressive, Wiki);
  * - "attacked": wyrms and wyrmlings slithering on the ground rise when a player attacks them
- *   (Wiki), or when they attack one themselves (a superior Shadow Wyrm, as it spawns);
+ *   (Wiki). Until then they lie still, a superior Shadow Wyrm that has just spawned included;
  * - "picked": Zanaris' zygomites stand as Fungi until a player picks one (rsprox captures,
  *   docs/dormant-npcs.md): the tick after arriving the player plays the pick animation, and
  *   on the next tick the cap leaps out as the zygomite, which can't be attacked until it has
@@ -157,9 +157,20 @@ function pickTick(npc, state) {
   wake(npc, state.player);
 }
 
+/** Whether the NPC is dormant now and only a player's attack wakes it. */
+function liesUntilAttacked(npc) {
+  return !awake.has(npc) && dormantIds.get(npc.getId())?.family.trigger === "attacked";
+}
+
+/** A superior Shadow Wyrm lies burrowed where it spawned until its player attacks it. */
+function superiorEngages(event) {
+  if (liesUntilAttacked(event.superior)) event.attacks = false;
+}
+
 /**
- * A player attacking a dormant "attacked" NPC wakes it, as does its own first attack; nothing that is still rising attacks
- * back; and a picked one can't be attacked until it has risen (live disables its options).
+ * A player attacking a dormant "attacked" NPC wakes it; it never attacks in its dormant form;
+ * nothing that is still rising attacks back; and a picked one can't be attacked until it has
+ * risen (live disables its options).
  */
 function onAttack(event) {
   const { attacker, target } = event;
@@ -167,10 +178,9 @@ function onAttack(event) {
     event.allow = false;
     return;
   }
-  // One that starts the fight itself (a superior Shadow Wyrm goes for the player it spawned for) rises first.
-  if (attacker?.isNpc?.() && target?.isPlayer?.() && !awake.has(attacker) && attacker.getHitpoints() > 0
-      && dormantIds.get(attacker.getId())?.family.trigger === "attacked") {
-    wake(attacker, target);
+  // It never starts a fight; hit by something that isn't an attack (a cannon), it rises to answer.
+  if (attacker?.isNpc?.() && target?.isPlayer?.() && liesUntilAttacked(attacker)) {
+    if (attacker.getHitpoints() > 0 && attacker.getCombat().getAttacker?.() === target) wake(attacker, target);
     event.allow = false;
     return;
   }
@@ -183,11 +193,18 @@ function onAttack(event) {
   if (dormantIds.get(target.getId())?.family.trigger === "attacked") wake(target, attacker);
 }
 
-/** Risen: free to move, and goes for whoever woke it. */
+/**
+ * Risen: free to move, and goes for whoever woke it. The rise was its reaction, so the flinch
+ * delay of the hit that woke it doesn't add to it (a superior Shadow Wyrm hit as it rises
+ * attacks 2 ticks later, docs/wyrms.md).
+ */
 function risen(npc, state) {
   state.rising = 0;
   npc.getMovementQueue().setBlockMovement(false);
-  if (state.target?.isRegistered?.() && state.target.getHitpoints() > 0) npc.getCombat().attack(state.target);
+  if (state.target?.isRegistered?.() && state.target.getHitpoints() > 0) {
+    npc.getCombat().setAttackDelay?.(0);
+    npc.getCombat().attack(state.target);
+  }
   state.target = null;
 }
 
@@ -312,6 +329,7 @@ module.exports = {
     pluginApi.onPlayerDisconnect(forget);
     pluginApi.onNpcDeath(killed);
     pluginApi.onCustomEvent("bestiary:encounters", describeEncounters);
+    pluginApi.onCustomEvent("slayer:superior-engages", superiorEngages);
     pluginApi.onCanAttack(onAttack);
     pluginApi.onNpcInteraction("Fungi", { Pick: pick });
   },

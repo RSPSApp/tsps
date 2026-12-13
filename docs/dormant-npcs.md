@@ -2,7 +2,7 @@
 
 `server/plugins/npcs/DormantNpcs.plugin.js`, with data in `server/data/definitions/dormant-npcs.json`: NPCs that lie dormant until woken, rise as their awake form, fight, and sink back after resting. Each family in the data has its dormant and awake ids, its rise and sink animations (with their lengths in ticks), and what wakes it:
 - `approach`: the disguised crabs below, woken by a player stepping next to them;
-- `attacked`: wyrms and wyrmlings, woken when a player attacks them, or by their own first attack (a superior Shadow Wyrm) ([wyrms.md](wyrms.md));
+- `attacked`: wyrms and wyrmlings, superior Shadow Wyrms included, woken when a player attacks them; they never attack while dormant ([wyrms.md](wyrms.md));
 - `picked`: Zanaris' zygomites, woken when a player picks their Fungi (below).
 
 Anything still rising can't attack (a `canAttack` check). Before this, the plugin only handled crabs (`DisguisedCrabs`); the persisted rock-crab kill count keeps its old name, `disguised-crabs:rock-crab-kills`.

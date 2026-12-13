@@ -415,13 +415,18 @@ test("zygomites: out of combat it walks home and is a cap again, healed, with no
   assert.equal(cap.getHitpoints(), cap.getMaxHitpoints());
 });
 
-test("a superior Shadow Wyrm rises on its own first attack, then goes for its player", () => {
+test("a superior Shadow Wyrm never attacks burrowed: it rises when its player attacks, then goes for them", () => {
   for (const [dormant, risenId] of [[10398, 10399], [12584, 12585]]) {
     const wyrm = createCrab(dormant, 1270, 10186);
     const player = createPlayer(1271, 10186);
-    const first = { attacker: wyrm, target: player, allow: null };
-    onAttack(first);
-    assert.equal(first.allow, false, "no attack from the burrowed form");
+    const own = { attacker: wyrm, target: player, allow: null };
+    onAttack(own);
+    assert.equal(own.allow, false, "no attack from the burrowed form");
+    runTicks(5);
+    assert.equal(wyrm.getId(), dormant, "nor does trying wake it");
+    assert.deepEqual(wyrm.log, []);
+
+    onAttack({ attacker: player, target: wyrm, allow: null });
     assert.equal(wyrm.getId(), risenId);
     assert.deepEqual(wyrm.log, ["anim 8761"], "superior_wyrm_transition_up");
     runTicks(1);
@@ -436,4 +441,17 @@ test("a superior Shadow Wyrm rises on its own first attack, then goes for its pl
     assert.equal(wyrm.log.length, 1, "it rises once");
     awake.clear();
   }
+});
+
+test("a burrowed wyrm hit by something other than an attack (a cannon) rises to answer it", () => {
+  const wyrm = createCrab(8610, 1270, 10186);
+  const player = createPlayer(1271, 10186);
+  const combat = wyrm.getCombat();
+  wyrm.getCombat = () => ({ ...combat, getAttacker: () => player });
+  const answer = { attacker: wyrm, target: player, allow: null };
+  onAttack(answer);
+  assert.equal(answer.allow, false, "not from the burrowed form");
+  assert.equal(wyrm.getId(), 8611);
+  runTicks(3);
+  assert.deepEqual(wyrm.attacked, [player]);
 });

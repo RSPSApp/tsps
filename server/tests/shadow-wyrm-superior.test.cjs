@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/shadow-wyrm-superior.test.cjs
-// A superior Shadow Wyrm spawns burrowed (10398) and goes for its player: it must rise as 10399 before it
-// attacks, and die in that form (issue #792). Real Slayer, DormantNpcs and Wyrms plugins, real combat cycle.
+// A superior Shadow Wyrm spawns burrowed (10398) and lies still until its player attacks it; then it rises as
+// 10399, attacks, and dies in that form (issue #792). Real Slayer, DormantNpcs and Wyrms plugins, real combat cycle.
 const previousBotsSetting = process.env.DISABLE_PLAYER_BOTS;
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -53,19 +53,24 @@ function makePlayer() {
   player.setAttribute("bot-skip-persistence", true);
   player.setLocation(new core.Location(3222, 3218, 0));
   player.setNeedsPlacement(false);
-  player.getSkillManager().setMaxLevel(core.Skill.HITPOINTS, 99);
-  player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99);
+  for (const skill of [core.Skill.HITPOINTS, core.Skill.SLAYER]) {
+    player.getSkillManager().setMaxLevel(skill, 99);
+    player.getSkillManager().setCurrentLevel(skill, 99);
+  }
   player.setHitpoints(99);
   return player;
 }
 
-/** One world tick's order: tasks, then the NPC's combat. Returns the animations it played. */
-function tick(npc) {
+/** One world tick's order (World.process): tasks, each one's hits and combat (NPCs before players), then the hits left. */
+function tick(...mobiles) {
   World.processCycle = World.getProcessCycle() + 1;
   TaskManager.process();
+  for (const mobile of mobiles) {
+    mobile.getCombat().getHitQueue().process(World.getProcessCycle());
+    mobile.getCombat().preMovementProcess();
+    mobile.getCombat().postMovementProcess();
+  }
   HitQueue.processAll(World.getProcessCycle());
-  npc.getCombat().preMovementProcess();
-  npc.getCombat().postMovementProcess();
 }
 
 function record(npc) {
@@ -75,7 +80,7 @@ function record(npc) {
   return shown;
 }
 
-test("a superior Shadow Wyrm rises before its first attack, dies risen, and brings another burrowed one", (t) => {
+test("a superior Shadow Wyrm lies burrowed until attacked, rises, dies risen, and brings another burrowed one", (t) => {
   const player = makePlayer();
   const spawned = [];
   t.after(() => {
@@ -93,8 +98,21 @@ test("a superior Shadow Wyrm rises before its first attack, dies risen, and brin
   assert.equal(superior.getId(), BURROWED);
   const shown = record(superior);
 
-  for (let i = 0; i < 8 && shown.length < 2; i++) tick(superior);
-  assert.deepEqual(shown[0], [8761, RISEN], "it rises first, as the risen form");
+  for (let i = 0; i < 14; i++) {
+    tick(superior);
+    assert.equal(superior.getCombat().getTarget(), null, "it has no target, so it neither faces nor follows");
+  }
+  assert.deepEqual(shown, [], "left alone, it shows nothing");
+  assert.equal(superior.getId(), BURROWED);
+  assert.equal(player.getHitpoints(), 99);
+
+  player.getCombat().attack(superior);
+  tick(superior, player);
+  assert.deepEqual(shown, [[8761, RISEN]], "attacked, it rises at once, as the risen form");
+  player.getCombat().reset();
+  let ticks = 0;
+  while (shown.length < 2 && ticks < 8) { tick(superior); ticks++; }
+  assert.equal(ticks, 2, "its first attack comes 2 ticks after the rise");
   assert.ok([8270, 8271].includes(shown[1]?.[0]), `then attacks (${shown[1]})`);
   assert.equal(shown[1][1], RISEN);
   assert.equal(Superiors.isSuperior(superior), true, "still a superior, for its XP and drops");

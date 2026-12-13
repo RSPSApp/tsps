@@ -441,8 +441,9 @@ function produced({ player, itemId, amount }) {
   if (player) count(player, "produce", itemName(itemId), Number(amount ?? 1));
 }
 
-function gathered({ player, itemId }) {
-  if (player) count(player, "produce", itemName(itemId));
+/** One per catch or ore, or the amount a roll gave (`mining:success` { amount }: 1-3 blessed bone shards a swing, each one counts). */
+function gathered({ player, itemId, amount }) {
+  if (player) count(player, "produce", itemName(itemId), Number(amount) > 1 ? Number(amount) : 1);
 }
 
 function chopped({ player, logId, logAmount = 1 }) {

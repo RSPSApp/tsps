@@ -131,6 +131,12 @@ test("The Botanist: four-dose potions, 95% secondary saving, no boost decay, for
   const notMine = { player: character(2, 1), amount: 3 };
   fire("farming:pick", notMine);
   assert.equal(notMine.amount, 3);
+  const grows = { player: owner, rate: 1 };
+  fire("farming:player-growth-rate", grows);
+  assert.equal(grows.rate, 5, "farming ticks every minute instead of five");
+  const slow = { player: character(2, 1), rate: 1 };
+  fire("farming:player-growth-rate", slow);
+  assert.equal(slow.rate, 1);
   const other = { player: character(2, 1), allowed: true };
   fire("stats:boost-decay", other);
   assert.equal(other.allowed, true);
@@ -163,4 +169,18 @@ test("the ring of wealth keeps its charge for the relic's owner (RingOfWealth as
   };
   assert.equal(spent(character(2, 2)), 11980, "the owner's ring stays (5)");
   assert.equal(spent(character(2, 1)), 11982, "another tier 2 relic loses a charge");
+});
+
+test("Treasure Seeker (2020) drops every clue as a scroll box, without a limit, for its owner only (Wiki)", () => {
+  const lists = {};
+  require("../plugins/modes/leaguerelics/TreasureSeeker2020.LeagueRelics")({ onCustomEvent: (name, handler) => (lists[name] = handler) });
+  const relic = Common.data.effects.treasureSeeker2020;
+  const tiers = Common.catalog(2).tiers;
+  const tier = tiers.findIndex((each) => each.relics.some((r) => r.key === relic.key));
+  const owner = new Player(null);
+  leagueOfPlayers.set(owner, 2);
+  owner.setAttribute("league:relics", { [tier]: tiers[tier].relics.findIndex((r) => r.key === relic.key) + 1 });
+  const boxes = (player) => { const r = { player, unlocked: false, capacity: null }; lists["treasure-trails:scroll-boxes"](r); return r; };
+  assert.deepEqual(boxes(owner), { player: owner, unlocked: true, capacity: Infinity });
+  assert.equal(boxes(new Player(null)).unlocked, false);
 });

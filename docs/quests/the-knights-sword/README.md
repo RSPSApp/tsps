@@ -35,8 +35,6 @@ Newest first. One line each, linked to its issue or PR when there is one.
   `travel_to` clicks x 3151, the server reports "unreachable" and "You can't reach that!". Agility/travel_to.
 - **open** `travel_to` calls can exceed a 90-second client timeout while still walking on the
   server; resuming with a smaller `budgetTicks` works. Agent MCP.
-- **open** Reldo's location (3209, 3495) is reported in `DogQuestArea`. Not quest code; area
-  assignment, not verified.
 - **open** Opened cupboard state (`2272`) resets on a server restart. Expected, but the quest
   page's search step needs the cupboard reopened after a restart.
 - **open** The Sir Vyvin cupboard search needs a tile where Vyvin is not watching. Searching

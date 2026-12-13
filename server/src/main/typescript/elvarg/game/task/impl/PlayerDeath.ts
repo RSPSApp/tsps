@@ -82,6 +82,8 @@ export class PlayerDeathTask extends Task {
                         PluginManager.emitShouldDropItemsOnDeath(this.player, this.killer ?? null);
                     this.loseItems = pluginShouldDropItems ?? true;
                     const deathPosition = this.player.getLocation();
+                    // A death hook that takes the respawn also takes the player out of their area.
+                    const deathArea = this.player.getArea() ?? null;
                     const bones = { player: this.player, killer: this.killer ?? null, location: deathPosition, allow: true };
                     PluginManager.emitCustomEvent("player:death-bones", bones);
                     if (bones.allow) {
@@ -134,6 +136,7 @@ export class PlayerDeathTask extends Task {
                         player: this.player,
                         killer: this.killer ?? null,
                         itemsLost: this.loseItems,
+                        area: deathArea,
                     });
 
                     if (!handledDeath) {

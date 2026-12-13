@@ -1,4 +1,4 @@
-// The Daeyalt essence mine: the stairs, the moving rock, mining it, and Noranna's conversion.
+// The Wise Old Man's item tasks: gates, delivery in batches, banknotes, rewards.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -97,19 +97,22 @@ async function choose(f, npc, text) {
   return true;
 }
 
-const plugin = () => require("../plugins/areas/WiseOldMan.plugin.js");
+const plugin = () => require("../plugins/npcs/wiseoldman/Tasks.WiseOldMan");
+const give = (player, tier) => { const reward = plugin().rollReward(player, tier); reward.grant(); return reward.lines; };
 
 test("asking for a job gives a task and the L4 task needs a delivery", async (t) => {
   const f = character(t, [3088, 3254, 0]);
   const npc = man(t, f);
   assert.ok(await choose(f, npc, "Is there anything I can do for you?"));
-  const state = plugin()._test.parse(f.player);
+  const state = plugin().parse(f.player);
   assert.ok(state && state.count >= 3 && state.count <= 15, String(f.player.getAttribute("wise-old-man:task")));
   assert.equal(done(f), false, "asking is no completion");
-  const { task, count } = state;
+  // Pinned to a notable item, so the banknote step runs every time.
+  const task = plugin().data.tasks.find((each) => each.key === "Bronze bar"), count = state.count;
+  f.player.setAttribute("wise-old-man:task", `${task.key}|${count}|0`);
   // Banknotes are refused, the real items in two batches finish it.
   const noted = core.ItemDefinition.forId(task.items[0]).getNoteId();
-  if (noted > 0 && noted !== task.items[0]) {
+  {
     f.player.getInventory().adds(noted, count);
     await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
     assert.equal(f.player.getInventory().getAmount(noted), count);
@@ -118,27 +121,41 @@ test("asking for a job gives a task and the L4 task needs a delivery", async (t)
   }
   f.player.getInventory().adds(task.items[0], 1);
   await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
-  assert.equal(plugin()._test.parse(f.player).given, 1, "a partial batch counts");
+  assert.equal(plugin().parse(f.player).given, 1, "a partial batch counts");
   assert.equal(done(f), false);
   f.player.getInventory().adds(task.items[0], count - 1);
   f.player.getPacketSender().sendInterfaceRemoval();
   await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
-  assert.equal(plugin()._test.parse(f.player), null, "the task is finished");
+  assert.equal(plugin().parse(f.player), null, "the task is finished");
   assert.equal(f.player.getInventory().getAmount(task.items[0]), 0);
   assert.equal(done(f), true);
 });
 
 test("every task's items exist and each reward kind pays out", async (t) => {
   const f = character(t, [3088, 3254, 0]);
-  for (const task of plugin()._test.data.tasks) for (const id of task.items) assert.ok(core.ItemDefinition.forId(id)?.getName(), `${task.key} ${id}`);
+  for (const task of plugin().data.tasks) for (const id of task.items) assert.ok(core.ItemDefinition.forId(id)?.getName(), `${task.key} ${id}`);
   f.player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 10, false).setMaxLevels(core.Skill.PRAYER, 10, false);
   const seen = new Set();
   const before = () => f.player.getInventory().getFreeSlots();
   for (let i = 0; i < 400; i++) {
     f.player.getInventory().resetItems();
-    const lines = plugin()._test.give(f.player, i % 2 ? "hard" : "easy", Math.random);
-    seen.add(lines.at(-1)[1]);
-    assert.ok(before() < 28 || /blessing/.test(lines.at(-1)[1]), "a non-prayer reward lands in the inventory");
+    const lines = give(f.player, i % 2 ? "hard" : "easy");
+    seen.add(lines.find(([who]) => who === "npc")[1]);
+    assert.ok(before() < 28 || /blessing/.test(lines[0][1]), "a non-prayer reward lands in the inventory");
   }
   assert.equal(seen.size, 6, [...seen].join("|"));
+});
+
+test("no task above the player's level, no essence before Rune Mysteries, and a full stack keeps the task", async (t) => {
+  const f = character(t, [3088, 3254, 0]);
+  // League logins complete Misthalin's quests, Rune Mysteries among them: put it back.
+  const mysteries = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((quest) => quest.key === "rune_mysteries");
+  mysteries.setStage(f.player, 0);
+  const keys = () => plugin().data.tasks.filter((task) => plugin().eligible(f.player, task)).map((task) => task.key);
+  assert.ok(keys().includes("Cooked shrimps"));
+  for (const key of ["Cooked anchovies", "Iron warhammer", "Rune essence"]) assert.ok(!keys().includes(key), key);
+  for (const task of plugin().data.tasks) assert.ok(!/\[[^\]#]*\/[^\]]*\]/.test(`${task.line}${task.hint}`), task.key);
+  f.player.getInventory().adds(I().COINS, 2147483600);
+  t.mock.method(Math, "random", () => 0.999);
+  assert.equal(plugin().rollReward(f.player, "hard").fits(), false);
 });

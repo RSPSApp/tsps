@@ -110,7 +110,6 @@ the surrounding towns do not inherit this rule. Underwater and the Kalphite Lair
 use the Wiki's explicit reduced pools, including the Drill Demon exception in
 the latter. Managed Giants' Foundry, the public dark caves, Slayer Tower basement
 and Creature Creation no longer suppress events simply because they are Areas.
-The passive `DogQuestArea` covering Varrock's public streets is also allowed.
 These permissions identify the Area itself: other arenas owned by the shared
 Quests plugin remain excluded, and public-area permission does not bypass banks.
 Other unclassified managed areas remain excluded.
@@ -146,7 +145,7 @@ on bank entry, retaining Genie on entry while refusing a fresh bank invitation,
 Feldip's Mime refusal/Genie acceptance, and Mime invitations inside Ferox and the
 managed Giants' Foundry. Advancing the natural scheduler at Lumbridge produced a
 Beekeeper invitation without moving the player. Further live checks covered GE
-plaza refusal versus adjacent grass permission inside `DogQuestArea`, removing a
+plaza refusal versus adjacent grass permission, removing a
 following Genie on entry to the paving, refusing invitations by a crashed star,
 allowing them beyond its vicinity, and releasing the old exclusion on replacement.
 The targeted Random Events,

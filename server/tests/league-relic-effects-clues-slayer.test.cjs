@@ -478,6 +478,18 @@ test("Slayer Master: every Slayer monster on task (XP, no count), free rewards, 
     player.setAttribute("league:areas", [20, 11]);
     assert.deepEqual(roll(player), [], `${player.getUsername()}: no relic`);
   }
+  // A kill the player's own task covers rolls the relic's keys as well (Wiki: "killing monsters"), once each.
+  who.relic.setAttribute("league:areas", [20, 11]);
+  const SlayerTasks = require("../plugins/skills/slayer/Tasks.Slayer");
+  const realCurrent = SlayerTasks.current;
+  for (const master of [6, 7, 8]) {
+    SlayerTasks.current = () => ({ masterId: master });
+    placed.length = 0;
+    Keys.taskKill({ player: who.relic, npc: demon, offTask: false }, () => 0);
+    assert.deepEqual([...new Set(placed)].sort(), [...keyIds].sort(), `master ${master}: both keys on task`);
+    assert.equal(placed.length, new Set(placed).size, `master ${master}: no key twice`);
+  }
+  SlayerTasks.current = realCurrent;
   custom["npc-drops:place"] = realPlace;
 
   // The 100th kill of a monster.

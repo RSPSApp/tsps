@@ -79,13 +79,11 @@ function chance(key, npc) {
 /** "slayer:task-kill" { player, npc }: sent before the kill is taken off the task (a kill only counted as on task, `offTask`, is no task's). */
 function taskKill({ player, npc, offTask }, random = Math.random) {
   // A kill that only counts as on task has no master's key, unless a relic gives them (Raging Echoes' Slayer Master:
-  // "slayer:keys-anywhere" lists the masters whose key may drop from any kill).
-  let masters = [Tasks.current(player)?.masterId];
-  if (offTask) {
-    const query = { player, masters: [] };
-    api.emitCustomEvent("slayer:keys-anywhere", query);
-    masters = query.masters;
-  }
+  // "slayer:keys-anywhere" lists the masters whose key may drop from any kill, on task or not: Wiki "killing monsters").
+  const query = { player, masters: [] };
+  api.emitCustomEvent("slayer:keys-anywhere", query);
+  const masters = new Set(query.masters);
+  if (!offTask) masters.add(Tasks.current(player)?.masterId);
   for (const master of masters) {
     const key = KEYS[master];
     if (!key || random() >= chance(key, npc)) continue;

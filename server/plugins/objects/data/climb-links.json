@@ -2,6 +2,13 @@
   "$comment": "Endpoints verified from cache osrs-241_2026-10-20 placements and climb actions; the Lady Lumbridge landing is from a revision 242 capture. The Wizards' Tower surface and basement are 6414 tiles apart, beyond the generic 6400-tile underground search. Each pair's up object offers Climb-up; down offers Climb-down.",
   "pairs": [
     {
+      "name": "Daeyalt essence mine staircase, Darkmeyer (rsprox 1862 tick 18025: down from 3631,3339,0 lands on 3696,9764,2)",
+      "up": { "id": 39093, "x": 3696, "y": 9765, "z": 2 },
+      "down": { "id": 39092, "x": 3631, "y": 3339, "z": 0 },
+      "landing": { "x": 3633, "y": 3340, "z": 0 },
+      "downLanding": { "x": 3696, "y": 9764, "z": 2 }
+    },
+    {
       "name": "Temple of Ikov ladder, Hemenster (the user's rev 243 capture TempleOfIkov ticks 538-549 and 1602-1608: down from 2677,3404 lands on 2677,9804, up from 2676,9805 on 2676,3405)",
       "up": { "id": 17385, "x": 2677, "y": 9805, "z": 0 },
       "down": { "id": 17384, "x": 2677, "y": 3405, "z": 0 },

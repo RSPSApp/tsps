@@ -2,7 +2,8 @@
  * A Hardcore Ironman has one life: a dangerous death (items lost) makes them a standard Ironman,
  * with the varbits the captures show for a fallen Hardcore (ironman_hardcore_dead,
  * ironman_downgradepermitted, ironman_hardcore_downgradedate). A safe death (a minigame) changes
- * nothing.
+ * nothing. It listens on `player:died`, which every death reaches: `onPlayerDeath` stops at the first
+ * handler that takes the respawn (Death's first-grave visit, the Colosseum's lobby).
  */
 const Common = require("./Common.Ironman");
 
@@ -20,5 +21,5 @@ function death(event) {
 }
 
 module.exports = function attach(api) {
-  api.onPlayerDeath(death);
+  api.onCustomEvent("player:died", death);
 };

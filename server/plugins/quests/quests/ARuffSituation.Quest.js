@@ -4,8 +4,8 @@
  */
 module.exports = function registerARuffSituationQuest(api) {
   const {
-    ActionDialogue, Animation, Area, Boundary, CountdownTask, DialogueChainBuilder,
-    ItemStatementDialogue, PrivateArea, StatementDialogue, TaskManager,
+    ActionDialogue, Animation, Boundary, CountdownTask, DialogueChainBuilder,
+    ItemStatementDialogue, PrivateArea, StatementDialogue, Task, TaskManager,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
@@ -479,27 +479,30 @@ module.exports = function registerARuffSituationQuest(api) {
     const path = DATA.routes[name]; if (!path?.length) return;
     const dog = tracked(player).get("dog"); if (!dog) return;
     dog.setFollowing(null); dog.setMovementSteps?.(2);
-    routes.set(player, { name, path, index: 0, dog, moving: false });
+    const route = { name, path, index: 0, dog, moving: false };
+    routes.set(player, route);
+    // A task, not an Area: an actor holds one area, so a box over these public streets hides
+    // every other area on them, such as a PvP world's (issue 4383). It ends with the route.
+    const task = new Task(1, route, false);
+    task.execute = () => {
+      if (routes.get(player) === route) processRoute(player, route);
+      if (routes.get(player) !== route) task.stop();
+    };
+    TaskManager.submit(task);
   }
-  class DogQuestArea extends Area {
-    constructor() { super([new Boundary(3010, 3210, 3392, 3500, 0)]); }
-    process(actor) {
-      if (!actor.isPlayer()) return;
-      const player = actor.getAsPlayer(); if (scenes.has(player)) return;
-      const route = routes.get(player); if (!route) return;
-      const location = route.dog.getLocation();
-      // shortcut: the route records pauses but not the script's exact follow-distance threshold.
-      if (location.getDistance(player.getLocation()) > 10) return;
-      if (route.moving && !atTile(route.dog, { x: route.path[route.index][0], y: route.path[route.index][1] })) return;
-      if (route.moving) route.index++;
-      if (route.index >= route.path.length) {
-        routes.delete(player);
-        if (route.name === "den") setStage(player, STAGE_DOG);
-        else beginScene(player, route.name === "cook" ? "first" : "outlaws");
-        return;
-      }
-      const [x, y] = route.path[route.index]; route.dog.getMovementQueue().addSteps(new Location(x, y, 0)); route.moving = true;
+  function processRoute(player, route) {
+    if (scenes.has(player)) return;
+    // shortcut: the route records pauses but not the script's exact follow-distance threshold.
+    if (route.dog.getLocation().getDistance(player.getLocation()) > 10) return;
+    if (route.moving && !atTile(route.dog, { x: route.path[route.index][0], y: route.path[route.index][1] })) return;
+    if (route.moving) route.index++;
+    if (route.index >= route.path.length) {
+      routes.delete(player);
+      if (route.name === "den") setStage(player, STAGE_DOG);
+      else beginScene(player, route.name === "cook" ? "first" : "outlaws");
+      return;
     }
+    const [x, y] = route.path[route.index]; route.dog.getMovementQueue().addSteps(new Location(x, y, 0)); route.moving = true;
   }
   function handleLine(event) {
     if (!isQuestPage(event.pages)) return;
@@ -1333,7 +1336,6 @@ module.exports = function registerARuffSituationQuest(api) {
   });
 
   const puppies = require("../ruff/Puppies.Quests")(api, quest);
-  api.registerArea(new DogQuestArea());
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("quest:stage-changed", markVersion);

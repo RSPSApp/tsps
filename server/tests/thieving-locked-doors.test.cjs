@@ -33,9 +33,13 @@ const PLACEMENTS = [...LockedDoors.DOORS].map(([key, row]) => {
   const [id, x, y, z] = key.split(",").map(Number);
   return { key, id, x, y, z, ...row };
 });
-/** The hinged doors stay open once unlocked; the Ardougne Sewers gate lets the opener through and shuts (below). */
-const HINGED = PLACEMENTS.filter(({ door }) => door !== LockedDoors.SEWER_GATE);
+/**
+ * The hinged doors stay open once unlocked; the Ardougne Sewers gate and the H.A.M. storerooms' doors let the opener
+ * through and shut (below).
+ */
+const HINGED = PLACEMENTS.filter(({ door }) => door !== LockedDoors.SEWER_GATE && door !== LockedDoors.STOREROOM);
 const SEWER_GATE = PLACEMENTS.filter(({ door }) => door === LockedDoors.SEWER_GATE);
+const STOREROOM = PLACEMENTS.filter(({ door }) => door === LockedDoors.STOREROOM);
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -86,14 +90,22 @@ function actor(tile, { thieving = 99, lockpick = true, hitpoints = 10 } = {}) {
   return player;
 }
 
-function click(player, door, option) {
+function click(player, door, option, ticks = 9) {
   const object = placed.get(door.key);
   const clickType = core.ObjectDefinition.forId(door.id).getInteractions().indexOf(option) + 1;
   assert.ok(clickType > 0, `the cache definition offers ${option}`);
   const location = object.getLocation();
   new ObjectActionPacketListener().executeAction(player, object.getId(), location.getX(), location.getY(), clickType);
-  for (let tick = 0; tick < 6; tick++) {
+  // By default long enough for the storerooms' five-tick pick and their doors' close two ticks later.
+  run(player, ticks);
+}
+
+/** `ticks` world ticks for `player`: the tasks, then their movement and walk-to. */
+function run(player, ticks) {
+  for (let tick = 0; tick < ticks; tick++) {
     core.World.processCycle = (core.World.processCycle + 1) & 0x7fffffff;
+    // The world's update cycle places a player a door moved; nothing else here does.
+    player.setNeedsPlacement(false);
     core.TaskManager.process();
     player.getMovementQueue().beginCycle();
     player.getMovementQueue().process();
@@ -114,7 +126,10 @@ const settle = () => {
 describe("the lock-picking doors", { concurrency: false }, () => {
   test("the cache doors are the Wiki's: Door with Open and Pick-lock, shut at the start", () => {
     for (const door of PLACEMENTS) {
-      assert.deepEqual(core.ObjectDefinition.forId(door.id).getInteractions().slice(0, 2), ["Open", "Pick-lock"], door.key);
+      // The storerooms' doors put Pick-lock in the fourth slot (dttd_ham_door op4).
+      const pick = door.door === LockedDoors.STOREROOM ? 3 : 1;
+      const actions = core.ObjectDefinition.forId(door.id).getInteractions();
+      assert.deepEqual([actions[0], actions[pick]], ["Open", "Pick-lock"], door.key);
       assert.equal(passable(door), false, `${door.key} is shut`);
     }
   });
@@ -142,15 +157,31 @@ describe("the lock-picking doors", { concurrency: false }, () => {
     }
   });
 
+  test("every door but the storerooms' resolves the pick on the click: the line and the XP within one tick", () => {
+    for (const door of PLACEMENTS.filter(({ door }) => door !== LockedDoors.STOREROOM)) {
+      LockedDoors.setRandom(() => 0);
+      const player = actor(door.outside);
+      click(player, door, "Pick-lock", 1);
+      LockedDoors.setRandom(null);
+      assert.ok(player.messages.includes(door.door.picked ?? "You manage to pick the lock."), `${door.key}: ${player.messages}`);
+      assert.equal(player.xp?.length, 1, door.key);
+      run(player, 8);
+      settle();
+    }
+  });
+
   test("a bad roll fails, pays nothing and leaves the door shut; clicking again is allowed", () => {
     for (const door of PLACEMENTS) {
       LockedDoors.setRandom(() => 0.9999);
-      const player = actor(door.outside);
+      // A lockpick lifts the storerooms' chart past every roll from level 82 (Wiki: 60 to 300).
+      const player = actor(door.outside, { lockpick: !door.door.lockpickChance });
       click(player, door, "Pick-lock");
       click(player, door, "Pick-lock");
       LockedDoors.setRandom(null);
       assert.equal(player.messages.filter((m) => m === "You fail to pick the lock.").length >= 1, true, door.key);
-      assert.equal(player.xp, undefined, door.key);
+      // Only the storerooms' doors pay for a failure (Wiki: 0.5 XP).
+      const fails = player.messages.filter((m) => m === "You fail to pick the lock.").length;
+      assert.deepEqual(player.xp, door.door.failXp ? Array(fails).fill([core.Skill.THIEVING, 0.5]) : undefined, door.key);
       assert.equal(passable(door), false, door.key);
       settle();
     }
@@ -314,5 +345,101 @@ describe("the Ardougne Sewers gate (Wiki: Gate (Ardougne Sewers); rsprox capture
       settle();
       assert.equal(passable(door), false, door.key);
     }
+  });
+});
+
+describe("the H.A.M. storerooms' doors (Wiki: Door (H.A.M. Storerooms))", { concurrency: false }, () => {
+  const at = (player) => [player.getLocation().getX(), player.getLocation().getY()];
+
+  test("the four cache placements, each with its room inside", () => {
+    // Each door is on its room tile's corridor edge (west at x 2567, east at x 2576; cache rotations 0 and 2): the room
+    // is the door's own tile, the corridor (x 2566 or 2577) the tile across the edge.
+    const sides = Object.fromEntries(STOREROOM.map(({ key, inside, outside }) => [key, [inside, outside]]));
+    assert.deepEqual(sides, {
+      "15759,2567,5192,0": [[2567, 5192], [2566, 5192]],
+      "15759,2567,5198,0": [[2567, 5198], [2566, 5198]],
+      "15759,2576,5192,0": [[2576, 5192], [2577, 5192]],
+      "15759,2576,5198,0": [[2576, 5198], [2577, 5198]],
+    });
+  });
+
+  const spam = (player) => player.packets.filter(([name]) => name === "sendTypedMessage").map(([, , text]) => text);
+  /** The door's locs in the doorway and on the corridor tile, as [id, face]. */
+  const locs = (x, y) => core.MapObjects.getObjectsAt(new core.Location(x, y, 0), null)
+    .filter((loc) => loc.getId() === 15759 || loc.getId() === 38848).map((loc) => [loc.getId(), loc.getFace()]);
+
+  test("a good pick: the recorded lines, 3.8 XP, the player through and the door shut behind; Open from inside walks out", () => {
+    assert.equal(STOREROOM.length, 4);
+    for (const door of STOREROOM) {
+      LockedDoors.setRandom(() => 0);
+      const player = actor(door.outside, { thieving: 23, lockpick: false });
+      // Swung open: inviswall in the doorway and the door's own loc on the corridor tile, a quarter turned (west doors
+      // face 0 to 1, east doors 2 to 3).
+      click(player, door, "Pick-lock", 6);
+      const face = door.x === 2567 ? 0 : 2;
+      assert.deepEqual([locs(door.x, door.y), locs(door.outside[0], door.y)], [[[38848, face]], [[15759, face + 1]]], door.key);
+      run(player, 3);
+      LockedDoors.setRandom(null);
+      // Both lines game messages (YouTube, 2023, 2:42).
+      assert.deepEqual(spam(player), [], door.key);
+      assert.deepEqual(player.messages, ["You attempt to pick the lock on the door.", "You pick the lock on the door."], door.key);
+      assert.deepEqual(player.xp, [[core.Skill.THIEVING, 3.8]], door.key);
+      assert.deepEqual(at(player), door.inside, door.key);
+      assert.equal(passable(door), false, `${door.key}: shut again`);
+      click(player, door, "Open");
+      assert.deepEqual(at(player), door.outside, `${door.key}: out again`);
+      assert.equal(player.messages.at(-1), "The door opens easily from this side.", door.key);
+      assert.equal(passable(door), false, `${door.key}: shut again`);
+      assert.deepEqual(player.xp, [[core.Skill.THIEVING, 3.8]], `${door.key}: no XP leaving`);
+      click(player, door, "Open");
+      assert.equal(player.messages.at(-1), "The door is locked.", door.key);
+      assert.deepEqual(at(player), door.outside, door.key);
+      settle();
+    }
+  });
+
+  test("Pick-lock from inside needs no pick: the recorded inside line, out with no XP", () => {
+    assert.equal(STOREROOM.length, 4);
+    for (const door of STOREROOM) {
+      const player = actor(door.inside, { thieving: 1 });
+      click(player, door, "Pick-lock");
+      assert.deepEqual(player.messages, ["The door opens easily from this side."], door.key);
+      assert.equal(player.xp, undefined, door.key);
+      assert.deepEqual(at(player), door.outside, door.key);
+      settle();
+    }
+  });
+
+  test("in combat a storeroom door's pick is refused; every other door's is not", (t) => {
+    for (const door of PLACEMENTS) {
+      LockedDoors.setRandom(() => 0);
+      const player = actor(door.outside);
+      const inCombat = t.mock.method(core.CombatFactory, "inCombat", (mobile) => mobile === player);
+      click(player, door, "Pick-lock");
+      inCombat.mock.restore();
+      LockedDoors.setRandom(null);
+      if (door.door === LockedDoors.STOREROOM) {
+        assert.deepEqual(player.messages, ["You can't pick the lock during combat."], door.key);
+        assert.equal(player.xp, undefined, door.key);
+        assert.deepEqual(at(player), door.outside, door.key);
+      } else {
+        assert.ok(player.messages.includes("You manage to pick the lock."), door.key);
+      }
+      settle();
+    }
+  });
+
+  test("a try from outside is told to content (\"thieving:locked-door\"), Open and Pick-lock alike; from inside it is not", () => {
+    const tries = [];
+    PluginManager.createApi("LockedDoorsTest").onCustomEvent("thieving:locked-door", ({ player, object, option }) => tries.push([player, object.getId(), option]));
+    const door = STOREROOM[0];
+    const player = actor(door.outside, { thieving: 1 });
+    click(player, door, "Open");
+    click(player, door, "Pick-lock");
+    assert.deepEqual(tries, [[player, 15759, "Open"], [player, 15759, "Pick-lock"]]);
+    const inside = actor(door.inside);
+    click(inside, door, "Open");
+    assert.equal(tries.length, 2);
+    settle();
   });
 });

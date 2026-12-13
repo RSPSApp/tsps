@@ -27,9 +27,28 @@ once per tick while a prayer is on. Tests: `server/tests/prayer-drain.test.cjs`.
 - A prayer switched on is not charged on its own tick (1-tick flicking stays free).
 - When Prayer is 0 at the start of the next drain tick, every prayer is switched off and the
   player gets "You have run out of prayer points, you can recharge at an altar." Whatever
-  took the points to 0 (drain, Smite) leads to the same shutdown. The old text was "You have run out
+  took the points to 0 (the drain itself, Smite, a monster's drain) leads to the same shutdown, except
+  a Redemption heal (below). The old text was "You have run out
   of Prayer points!", sent on the same tick, with an extra copy of the switch-off sound on
   top of the per-prayer ones; the recordings have only the per-prayer sounds.
+
+- Redemption (`CombatFactory.handleRedemption`) takes Prayer to 0 and switches only itself off with the
+  heal, without a message or switch-off sound. The other prayers go off, with the run-out line and synth
+  2672, the tick after the drain counter next fills: 1 to 6 ticks after the heal in 47 recorded heals.
+  The Wiki's [Redemption](https://oldschool.runescape.wiki/w/Redemption) page says they "may take a short
+  while to deactivate". With only Redemption on there is no run-out line (101492 t232, 101591 t13027).
+- How that was read: the counter isn't sent, so it was rebuilt from each recording's active prayers
+  (varp 83) and the ticks on which points went, over every prayer bonus and starting count that fits.
+  The 31 heals that could be rebuilt all fit "the tick after the counter fills, the heal's own tick
+  included", and 17 fit nothing else (100952 t4521-4526, 101114 t1326-1328, 101111 t1937-1938).
+
+### Recorded difference
+
+The server follows the Wiki's [Smite](https://oldschool.runescape.wiki/w/Smite) page for every other
+drain: "Prayers are deactivated the moment prayer points reach 0." Recordings differ: 75 drops of 2 or
+more points to 0 without Redemption ran out 2 to 9 ticks later. The 4 that could be rebuilt fit the same
+counter rule as Redemption (101515 t1194-1196, 101708 t3484-3486 and t6938-6940, 3275 t30791-30796).
+None is known to be a Smite.
 
 ## Resetting the counter
 
@@ -47,8 +66,6 @@ about 40, a recharge moved the next point from about 10 ticks away to a full 60 
 
 ## Not covered
 
-- Redemption (`CombatFactory.handleRedemption`) still switches the prayers off at once with its
-  own message; no recording was checked for it.
 - The "You have been disabled and can no longer use protection prayers." texts of the prayer
   block (`PrayerHandler.canUse`, `CombatFactory`) differ from the recorded "You've been injured and
   can't use protection prayers!".

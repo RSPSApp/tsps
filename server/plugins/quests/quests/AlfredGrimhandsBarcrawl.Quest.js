@@ -465,7 +465,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
 
   /** The bar's signature, sent at once as its bit of varp 77 (live sends it on the signing tick). */
   function sign(player, bar) {
-    player.setAttribute(BARS_ATTRIBUTE, barMask(player) | bar.bit);
+    player.setAttribute(BARS_ATTRIBUTE, (Number(player.getAttribute(BARS_ATTRIBUTE)) | 0) | bar.bit);
     if (quest.getStage(player) === 1) sendVar(player, 1);
   }
 

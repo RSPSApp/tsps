@@ -348,6 +348,37 @@ test('q018 his prayer follows the style that hit him, until the guards are down'
   hit(core.CombatType.MELEE); assert.equal(sigmund.form, N.SIGMUND_5);
 });
 
+test('q018 Sigmund swings twice and stands off while a guard lives, unless the player goes for him', () => {
+  const f = fight(), state = f.start(), { sigmund } = state.cast;
+  let aim = null;
+  f.p.getCombat = () => ({ getTarget: () => aim, reset: noop });
+  const ticks = n => { for (let i = 0; i < n; i++) f.made.tick(f.p, state); };
+  ticks(8);
+  assert.ok(sigmund.target === f.p, 'his two swings');
+  ticks(1);
+  assert.ok(!sigmund.target, 'then the guards have the player');
+  assert.ok(state.cast.guard1.target === f.p && state.cast.guard2.target === f.p && !state.cast.guard0.target);
+  aim = sigmund; ticks(1);
+  assert.ok(sigmund.target === f.p, 'he answers a player who attacks him');
+  aim = null; ticks(1);
+  assert.ok(!sigmund.target);
+  for (const key of ['guard0', 'guard1', 'guard2']) { state.cast[key].gone = true; f.made.guardDied({ npc: state.cast[key] }); }
+  ticks(1);
+  assert.ok(sigmund.target === f.p, 'and comes back once they are dead');
+});
+
+test('q018 the mill trapdoor is shut before the last chapter, and left to its recorded way down after the quest', () => {
+  for (const [stage, handled] of [[STAGE.NOT_STARTED ?? 0, true], [STAGE.JAILED, true], [STAGE.COMPLETE, false]]) {
+    const { h, p } = dttd(stage);
+    p.moveTo(new core.Location(3230, 3285, 0));
+    const event = { player: p, objectId: 15765, definition: { id: stage < STAGE.BODY ? O.TRAPDOOR_64 : O.TRAPDOOR_65 }, location: new core.Location(3230, 3286, 0), option: 'Open', handled: false };
+    // The early hook: the ordinary one runs after LocTeleports'.
+    h.hooks.onBeforeObjectInteraction.forEach(fn => fn(event));
+    assert.equal(event.handled, handled, `stage ${stage}`);
+    assert.equal(p.getLocation().getY(), 3285);
+  }
+});
+
 test('q018 a dead guard stays dead, and Sigmund escapes instead of dying, once', () => {
   const f = fight(), first = f.start();
   f.made.tick(f.p, first);

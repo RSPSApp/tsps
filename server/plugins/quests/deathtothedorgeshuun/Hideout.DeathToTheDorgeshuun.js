@@ -27,7 +27,6 @@ const GOBLIN_QUESTION = "Are you planning to do anything about the cave goblins?
 function createHideout(api, ctx) {
   const { Animation, CacheDefinitions, CountdownTask, ForceMovement, ForceMovementTask, GameObject, ItemIdentifiers, Location, NpcIdentifiers: N, ObjectIdentifiers: O, Skill, TaskManager } = api.core;
   const { script: S, stagehand, follower } = ctx;
-  const GUARDS = new Set([N.H_A_M_GUARD, N.H_A_M_GUARD_2, N.H_A_M_GUARD_3]);
   const SIGMUNDS = new Set([N.SIGMUND_13, N.SIGMUND_14]);
 
   const inBase = (player) => inside(player, BASE);
@@ -50,22 +49,38 @@ function createHideout(api, ctx) {
     let name;
     if (!ctx.wearingHam(player)) name = "ham-infiltrators-talking-to-zanik-without-the-ham-disguise";
     else if (!inBase(player)) name = "ham-infiltrators-talking-to-zanik-while-in-disguise";
-    else if (ctx.stage(player) === STAGE.TRAPDOOR) name = "ham-seek-talking-to-zanik-inside-the-trapdoor";
+    else if (ctx.stage(player) === STAGE.TRAPDOOR) return S.play(player, npcId, trapdoorFound(), npc);
     else if (!ctx.hasBit(player, BIT.TALKED_GUARD) || !ctx.hasBit(player, BIT.TALKED_JOHANHUS)) {
       name = "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams";
     } else name = "ham-infiltrators-after-talking-to-hams";
     return S.talk(player, npcId, name, undefined, npc);
   }
 
+  /** The Wiki's "Talking to Zanik after finding the trapdoor", which npc-dialogues.json lacks. */
+  function trapdoorFound() {
+    const how = "How do you know they're down there?";
+    return [
+      S.say("Zanik", "What are we waiting for? We ought to go down that trapdoor and find out where the HAM people are making their plans!"),
+      S.menu(
+        S.option("out-of-the-dark-talking-to-zanik-after-giving-her-the-disguise", "I need to do something else for a bit."),
+        { text: how, steps: [S.say("Player", how), S.say("Zanik", "It's got to be somewhere. Down there is worth a try!")] },
+      ),
+    ];
+  }
+
   /** A guard or an ordinary member; the page has the guard's words for both. */
   function talkMember({ player, npcId, npc, definition }) {
     if (!inBase(player)) return false;
     const stage = ctx.stage(player);
-    const asked = (steps) => steps.map((step) => (step.speaker === "H.A.M. Guard" ? { ...step, speaker: definition.getName() } : step));
+    const asked = (steps) => steps.map((step) => ({
+      ...step,
+      ...(step.speaker === "H.A.M. Guard" ? { speaker: definition.getName() } : {}),
+      ...(Array.isArray(step.steps) ? { steps: asked(step.steps) } : {}),
+    }));
     if (stage === STAGE.INFILTRATING && follower.isFollowing(player) && !ctx.hasBit(player, BIT.TALKED_GUARD)) {
       return S.talk(player, npcId, "ham-infiltrators-talking-to-ham-guard-near-the-door", asked, npc);
     }
-    if (stage === STAGE.JAILED && GUARDS.has(npcId)) return S.talk(player, npcId, "the-power-of-the-tears-talking-to-a-ham-guard", undefined, npc);
+    if (stage === STAGE.JAILED) return S.talk(player, npcId, "the-power-of-the-tears-talking-to-a-ham-guard", asked, npc);
     return false;
   }
 

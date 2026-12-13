@@ -92,7 +92,7 @@ function createInfiltration(api, ctx) {
   function enter(player) {
     if (stagehand.isPlaying(player)) return;
     const state = stagehand.begin(player, "store-room", { hold: false });
-    stagehand.open(player, state, { ...ROOM, exit: EXIT, rules: { musicTrack: SONG, canTeleport: () => null, canAttack: () => false } });
+    stagehand.open(player, state, { ...ROOM, exit: EXIT, rules: { musicTrack: SONG, canTeleport: () => null, canAttack: () => false, allowSummonPet: false } });
     stagehand.unlockMusic(player, SONG);
     state.patrol = { x: PATROL.west, facing: 1, wait: 0 };
     GUARDS.forEach(({ id, at, face }, index) => {
@@ -149,7 +149,8 @@ function createInfiltration(api, ctx) {
     switch (ctx.guards(player)) {
       case 0: return y >= HALL_Y - 1 ? [2573, 5188, 0] : null;
       case 1: return y > HALL_Y ? [2569, 5189, 0] : null;
-      case 2: return [WEST_X, 5193, 0];
+      // Coming back down with two dead, she follows as far as that corridor first.
+      case 2: return here(state.cast.zanik).x === WEST_X ? [WEST_X, 5193, 0] : null;
       // She stops at the end of the corridor when the player goes to be seen.
       case 3: return x === EAST_X && y > HALL_Y ? [2575, CORRIDOR_Y, 0] : null;
       default: return null;

@@ -2,7 +2,7 @@
  * Sigmund and his three guards in the water mill's cellar (the copy Mill.DeathToTheDorgeshuun opens).
  *
  * Captured: where everyone stands, the guard who takes on Zanik while the others go for the player, her shots that
- * never hurt them, Sigmund's Protect from Missiles three ticks after the last guard falls, and his escape.
+ * never hurt them, Sigmund swinging twice and then leaving the player to his guards, his Protect from Missiles three ticks after the last guard falls, and his escape.
  * The Wiki: before that he prays against the style he is hit with, which doesn't stop the damage ("Sigmund's
  * protection prayers do not work"), and only he has to be beaten.
  */
@@ -14,6 +14,8 @@ const ZANIK_TILE = [2003, 5086, 0];
 /** Captured: he speaks up as the player comes running to within four tiles. */
 const CONFRONT_RANGE = 4;
 const PRAYER_DELAY = 3;
+/** Captured: he swings on ticks 2 and 6 of the fight, then not again until his guards are dead. */
+const SIGMUND_TICKS = 7;
 const SONG_AFTER = 46; // Harmony 2
 const ANIM = { SLASH: 390, DEFEND: 388, ZANIK_SHOT: 5998, ZANIK_BLOCK: 6008 };
 const GFX = { BOLT: 696, VANISH: 691 };
@@ -83,7 +85,10 @@ function createFight(api, ctx, cellarOf) {
       pray(player, state, "zanik");
       state.alone = true;
     }
-    for (const npc of [sigmund, ...GUARDS.map((_, index) => state.cast[`guard${index}`])]) {
+    // Ours: he still answers a player who goes for him first.
+    const standsOff = foe && ++state.sinceStart > SIGMUND_TICKS && player.getCombat().getTarget() !== sigmund;
+    if (standsOff && sigmund.getCombat().getTarget()) sigmund.getCombat().reset();
+    for (const npc of [...(standsOff ? [] : [sigmund]), ...GUARDS.map((_, index) => state.cast[`guard${index}`])]) {
       if (npc !== foe && alive(npc) && !npc.getCombat().getTarget()) npc.getCombat().attack(player);
     }
     const target = foe ?? (state.alone ? sigmund : null);
@@ -142,6 +147,7 @@ function createFight(api, ctx, cellarOf) {
       state.busy = false;
       state.fighting = true;
       state.sinceGuards = 0;
+      state.sinceStart = 0;
       pray(player, state, "melee");
       sigmund.getCombat().attack(player);
     });

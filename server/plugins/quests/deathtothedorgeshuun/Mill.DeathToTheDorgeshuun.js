@@ -10,6 +10,8 @@ const { inside } = require("./Tour.DeathToTheDorgeshuun");
 const { createFight } = require("./Fight.DeathToTheDorgeshuun");
 
 const MILL = { minX: 3215, maxX: 3245, minY: 3272, maxY: 3296 };
+/** Ours: no source shows the trapdoor tried before the mill. */
+const LOCKED = "The trapdoor is locked.";
 const TRAPDOOR = [3230, 3286];
 /** Captured: nine tiles from the trapdoor Zanik was out of her crate. */
 const CRATE_RANGE = 8;
@@ -234,8 +236,14 @@ function createMill(api, ctx) {
 
   // --- Down the trapdoor
 
+  /** Once the quest is done the way down is LocTeleports' recorded one; before its last chapter it is shut. */
   function useTrapdoor(event) {
     const { player } = event;
+    if (ctx.stage(player) < STAGE.REVIVED) {
+      event.handled = true;
+      player.sendMessage(LOCKED);
+      return;
+    }
     if (!chapter(player)) return;
     event.handled = true;
     if (stagehand.isPlaying(player)) return;

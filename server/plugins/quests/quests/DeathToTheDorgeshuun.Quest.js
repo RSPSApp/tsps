@@ -221,7 +221,6 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     ...[O.LARGE_DOOR_51, O.LARGE_DOOR_52].map((id) => [id, infiltration.listen]),
     [O.CRACK_8, infiltration.squeeze], [O.DOOR_362, infiltration.useDoor],
     [O.LADDER_186, (event) => { event.handled = true; infiltration.climbUp(event.player); }],
-    ...[O.TRAPDOOR_64, O.TRAPDOOR_65].map((id) => [id, mill.useTrapdoor]),
     [O.CRATE_125, (event) => mill.searchCrate(event, true)], [O.CRATE_121, (event) => mill.searchCrate(event, false)],
     [O.DRILLING_MACHINE, mill.useMachine], [O.LADDER_185, mill.climbUp],
     ...[O.TUNNEL_19, O.TUNNEL_20].map((id) => [id, mill.useTunnel]),
@@ -236,6 +235,8 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     if (event.handled) return;
     if (objectId === HAM_TRAPDOOR && location?.x === HAM_ENTRANCE.x && location?.y === HAM_ENTRANCE.y && event.option === "Climb-down") tour.enterBase(event);
     else if (objectId === O.DOOR_176 || objectId === O.DOOR_177) tour.enterCity(event);
+    // Before LocTeleports, whose recorded way down is for everyone.
+    else if (event.definition?.id === O.TRAPDOOR_64 || event.definition?.id === O.TRAPDOOR_65) mill.useTrapdoor(event);
   }
 
   // ==========================================================================

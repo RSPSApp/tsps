@@ -441,6 +441,27 @@ for (const [item, lines] of [["AXEMANS_FOLLY", ale("ale")], ["AXEMANS_FOLLY_M_",
   });
 }
 
+// Wizard's mind bomb, Dwarven stout, Axeman's folly and Bandit's brew are drunk under their own names
+// (the items'), not as the house's ales: Potions reports the name to getPotionName and the dose events.
+for (const [item, name] of [["WIZARDS_MIND_BOMB", "Wizard's mind bomb"], ["DWARVEN_STOUT", "Dwarven stout"],
+  ["AXEMANS_FOLLY", "Axeman's folly"], ["BANDITS_BREW", "Bandit's brew"]]) {
+  test(`${item} is drunk as ${name}`, async t => {
+    const Potions = require("../plugins/items/Potions.plugin");
+    assert.equal(Potions.getPotionName(I[item]), name);
+    const events = [];
+    const emit = PM.emitCustomEvent;
+    t.mock.method(PM, "emitCustomEvent", function (event, payload) {
+      if (/^potions:(dose|drinking|drunk)$/.test(event)) events.push([event, payload?.name]);
+      return emit.call(this, event, payload);
+    });
+    const f = actor(t);
+    f.inv.setItem(5, new core.Item(I[item], 1));
+    await drink(f, 5);
+    assert.equal(slotId(f, 5), I.BEER_GLASS);
+    assert.deepEqual(events, [["potions:dose", name], ["potions:drinking", name], ["potions:drunk", name]]);
+  });
+}
+
 // Gnome cocktails that make you dizzy (Wiki pages of each, and of the Blurberry Bar premades, which
 // drink the same). rsprox captures at 99/99: short green guy (rec 3467 tick 20092) Attack 95,
 // Strength 104; drunk dragon (rec 940 tick 10008) Attack 95, Strength 106; both leave a cocktail

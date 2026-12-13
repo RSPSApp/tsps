@@ -1546,14 +1546,18 @@ test("Barbarian Gathering: bare hands chop and mine as the crystal axe and picka
   const who = cases(BARBARIAN_GATHERING);
   const axe = Woodcutting.findBestUsableAxe(who.relic);
   const crystalAxe = Woodcutting.AXES.find((entry) => entry.id === I.CRYSTAL_AXE);
-  assert.deepEqual([axe.id, axe.tier, axe.animationId, axe.requiredLevel, axe.requiredAgility], [null, crystalAxe.tier, crystalAxe.animationId, 1, 1],
-    "the crystal axe's cut chance and swing, no item and no requirement");
+  assert.deepEqual([axe.id, axe.tier, axe.animationId, axe.requiredLevel, axe.requiredAgility], [null, crystalAxe.tier, 13870, 1, 1],
+    "the crystal axe's cut chance with the relic's barehand sequence");
   const pickaxe = Mining.findBestPickaxe(who.relic);
   const crystalPickaxe = Mining.PICKAXES.find((entry) => entry.id === I.CRYSTAL_PICKAXE);
   assert.deepEqual([pickaxe.id, pickaxe.key, pickaxe.attemptIntervalTicks, pickaxe.requiredLevel], [null, "crystal", crystalPickaxe.attemptIntervalTicks, 1]);
 
+  assert.equal(pickaxe.animation.getId(), 13869);
+
   who.relic.getInventory().add(new core.Item(I.BRONZE_AXE, 1));
+  who.relic.getInventory().add(new core.Item(I.BRONZE_PICKAXE, 1));
   assert.equal(Woodcutting.findBestUsableAxe(who.relic).id, I.BRONZE_AXE, "a held axe is used before bare hands");
+  assert.equal(Mining.findBestPickaxe(who.relic).id, I.BRONZE_PICKAXE, "a held pickaxe is used before bare hands");
   for (const player of others(who)) {
     assert.equal(Woodcutting.findBestUsableAxe(player), null);
     assert.equal(Mining.findBestPickaxe(player), null);
@@ -1568,6 +1572,10 @@ test("Barbarian Gathering: bare hands fish a bait spot with no bait, and use non
   for (const player of Object.values(who)) player.getSkillManager().setCurrentLevel(Skill.FISHING, 99, false).setMaxLevels(Skill.FISHING, 99, false);
   const hands = Fishing.hasToolRequirements(who.relic, tool);
   assert.equal(hands?.baitless, true, "no rod and no bait: bare hands");
+  for (const method of [tool, Fishing.TOOLS.NET, Fishing.TOOLS.HARPOON]) {
+    const variant = Fishing.hasToolRequirements(who.relic, method);
+    assert.deepEqual([variant.animationId, variant.loopAnimationId], [6703, 6704]);
+  }
   who.relic.getInventory().add(new core.Item(I.FISHING_BAIT, 5));
   Fishing.landCatch(who.relic, tool, hands, [tool.fish.at(-1)]);
   assert.equal(who.relic.getInventory().getAmount(I.FISHING_BAIT), 5, "the hands use no bait");
@@ -1575,6 +1583,8 @@ test("Barbarian Gathering: bare hands fish a bait spot with no bait, and use non
   who.relic.getInventory().add(new core.Item(I.FISHING_ROD, 1));
   const rod = Fishing.hasToolRequirements(who.relic, tool);
   assert.equal(rod.baitless, undefined);
+  assert.equal(rod.animationId, undefined);
+  assert.equal(rod.loopAnimationId, undefined);
   Fishing.landCatch(who.relic, tool, rod, [tool.fish.at(-1)]);
   assert.equal(who.relic.getInventory().getAmount(I.FISHING_BAIT), 4, "a rod's cast takes its bait");
   for (const player of others(who)) assert.equal(Fishing.hasToolRequirements(player, tool), null);

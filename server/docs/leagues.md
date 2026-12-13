@@ -863,6 +863,14 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 8 | Minion | partial: Blow summons the minion for 30 minutes with the recorded melee spawn and the client's buff timer (league_guardian_active, map_clock), Banish; it follows and fights its owner's NPC, or with none the NPC fighting its owner (never a player, Yama or the Gemstone Crab), every 3 ticks in the target's weakest style, attack roll 45,000, 3 to 10 +2 a unique Zamorak item fed to the whistle (up to five, the Wiki's list by id), each hit holding off the target's regeneration; a thrall's pursuit and reach (ours). Its look is the cache's debug_thrall_imp_melee / _ranged / _magic, transformed on a change of style: the models and bas live dresses league_guardian in (server-only columns). The whistle's Rules set league_guardian_aoe_disabled, _follow_disabled (honoured: it waits between fights), _pickup_items_disabled, _pickup_noted_disabled and league_guardian_pickup_value, saved and sent at login; Check says the time left (both unrecorded: lines ours). Not the AoE (no source gives its reach) or the auto-loot itself (nothing records where loot goes), whose settings are stored for them |
 | 8 | Flask of Fervour | done: explosions 1, 3 and 5 ticks on with the recorded impacts (237/01158), 30% to players the area lets the owner fight; the buff bar's cooldown varp as the map_clock tick it ends on (the clock + 301 on Activate, each cut, at login), now that core sends map_clock every tick |
 
+Barbarian Gathering uses the cache sequences for tool-free mining and woodcutting
+(`13869 human_mining_demonic_pact` and `13870 human_woodcutting_demonic_pact`).
+Tool-free fishing uses the standard barehand cast and loop (`6703` and `6704`),
+which [RSProx 1149](https://rsprox.net/download/1149) shows for ordinary barehand fishing.
+The [relic gallery](https://oldschool.runescape.wiki/w/Barbarian_Gathering_(Demonic_Pacts_League)#Gallery)
+shows the three skills. Using these fishing sequences across tool-free methods and leaving
+usable tools on their original animations are parity assumptions without a comparative capture.
+
 ### Not in this cache
 
 No unit, and the data says so: the Guardian horn, the Sage's greaves and the Crystal of memories are copies of cache items

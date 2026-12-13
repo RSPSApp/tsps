@@ -68,6 +68,11 @@ Skill-specific events cover narrower mechanics:
 | Duration and recovery | `firemaking:fire-duration`, `firemaking:campfire-duration`, `agility:course-obstacle-completed`, `sailing:salvage-miss`, `sailing:trim-boost`, `sailing:workbench-paste`, `sailing:manual-repair` |
 | Consumption and credit | `prayer:scatter-consumption`, `slayer:kill-credit`, `thieving:stun-outcome`, `food:eaten` |
 
+Query the player's current Slayer assignment by emitting `slayer:on-task` with
+`{ player, npc, assignedOnly: true, onTask: false }` and reading `onTask`. For an NPC lookup by ID,
+supply `npcId` and `location` in place of `npc`. Omit `assignedOnly` for queries that include
+`slayer:always-on-task` and `slayer:on-task-match` bonuses.
+
 For example, an equipment plugin can preserve bait, a world event can extend campfires, or a
 challenge mode can adjust salvage odds with the existing skill checks and output paths still
 in charge. `food:eaten` reports whether a bite was an ordinary heal, whether standard Cooking

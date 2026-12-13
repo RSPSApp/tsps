@@ -153,12 +153,12 @@ test("an Ultimate Ironman gets unnoted essence, only as many as fit", async (t) 
   disguise(f);
   f.player.getInventory().resetItems();
   f.player.getInventory().adds(I().DAEYALT_SHARD, 10);
-  for (let i = 0; i < 17; i++) f.player.getInventory().adds(I().COAL, 1);
+  for (let i = 0; i < 20; i++) f.player.getInventory().adds(I().COAL, 1);
   const npc = noranna(t, f);
   await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 3 });
   f.player.getEnteredAmountAction().execute(10);
   const inv = f.player.getInventory(), unnoted = inv.getAmount(I().DAEYALT_ESSENCE);
-  assert.ok(unnoted > 0 && unnoted <= 11, `unnoted essence: ${unnoted}`);
+  assert.equal(unnoted, 7, `the 7 free slots only: ${unnoted}`);
   assert.equal(inv.getAmount(I().DAEYALT_SHARD), 10 - unnoted);
 });
 
@@ -181,6 +181,10 @@ test("Talk-to: the first talk is the introduction, then her menu asks how many t
   t.mock.method(f.player.getPacketSender(), "sendString", (text) => { lines.push(String(text)); return f.player.getPacketSender(); });
   await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
   assert.match(lines.join(" "), /You new here/);
+  for (let i = 0; i < 8 && f.player.getDialogueManager().isActive(); i++) {
+    const group = f.player.getPacketSender().getChatboxGroupId();
+    await send(f, { type: "dialogue_continue", widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : 0), childIndex: -1 }, 1);
+  }
   assert.ok(!lines.some((line) => line.includes("[")), `no blank is left: ${lines.join(" | ")}`);
   assert.ok(varbits.some(([id, value]) => id === 10448 && value === 1), "her Convert-shards option");
   f.player.getPacketSender().sendInterfaceRemoval();

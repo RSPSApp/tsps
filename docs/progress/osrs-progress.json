@@ -24053,6 +24053,7 @@
             "server/plugins/minigames/brimhavenagilityarena/Shared.BrimhavenAgilityArena.js"
           ],
           "devNotes": [
+            "2026-12-13, fix/demonic-pacts-parity: the perfect Brimhaven streak counts tickets actually awarded, including ticket multipliers, and still resets on a missed pillar. Voucher-only multipliers are separate. See server/docs/leagues.md and server/tests/brimhaven-agility-arena.test.cjs. Arena task statuses are unchanged.",
             "Synced with tsps main e811aff0c (15 October 2026): PR #482 implements entry, the shared dispenser cycle and hint arrow, tagging, tickets/vouchers, obstacle XP and damage.",
             "Main 8403b60db (4 November 2026): #1977, #1995, #2211 — The native Jackie store, complete crossings/XP and blade/trap animation timing are updated; hand holds now check level. Below-level walk-over handling, broken-plank falls/climbing ropes, graceful reversal and re-entry/world-hop locks remain documented gaps.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4286 Agility: highlight the Brimhaven arena's obstacles. #4057 feat(leagues): expand Demonic Pacts task trigger coverage. #4022 Restore Brimhaven falling rocks and dart effects. 4 merged PRs changed recorded implementation files for this entry.",

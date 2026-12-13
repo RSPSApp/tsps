@@ -155,6 +155,23 @@ test("Demonic Pacts counts completed boss sets only and credits Hotfoot output",
   }
 });
 
+test("the Demonic Pacts perfect Brimhaven task uses the awarded ticket streak", () => {
+  const previous = worldLeague;
+  worldLeague = 6;
+  try {
+    const player = character("brimhaven-streak");
+    const id = "receive-30-agility-arena-tickets-with-no-mistakes";
+    emit("brimhaven-agility-arena:streak", { player, tickets: 28 });
+    assert.ok(!completed(player).includes(id));
+    emit("minigame:points", { player, minigame: "brimhaven-vouchers", points: 100 });
+    assert.ok(!completed(player).includes(id));
+    emit("brimhaven-agility-arena:streak", { player, tickets: 30 });
+    assert.ok(completed(player).includes(id));
+  } finally {
+    worldLeague = previous;
+  }
+});
+
 test("the catalog is sound: the Wiki's counts and points, unique ids, verified triggers", () => {
   const expected = {
     // Trailblazer League (2020), from the offline Wiki: 963 tasks, 115,770 points (docs/plans/leagues-ii.md).

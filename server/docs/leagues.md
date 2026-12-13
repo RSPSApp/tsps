@@ -2894,7 +2894,8 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   `haircut { count }` a makeover kept on the hair type, `agility-tickets { count }` the Brimhaven
   Agility Arena's tickets ("Redeem 50 Wilderness Agility Tickets"), and
   `agility-ticket-streak { tickets }` a run of clean tags with no missed pillar ("Receive 30 Agility
-  Arena Tickets without missing any pillars").
+  Arena Tickets without missing any pillars"). The streak adds tickets after modifiers such
+  as Hotfoot and Karamja Diary bonuses. Voucher-only multipliers do not advance it.
 - **Named places** (the catalog's `places`, by key: a guild, a dungeon, an island, each `{ name,
   page, source, rects }`, boxes of tiles on any plane): a task's place that is no league area
   ("Enter the Crafting Guild", "Defeat a runite golem inside the Wilderness Resource Area") is a

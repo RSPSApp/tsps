@@ -1436,6 +1436,8 @@ export class Combat {
                 player?.sendMessage("This npc is currently immune to attacks.");
                 break;
         }
+        // The refused cast ends with the attack; kept, it would turn the next Attack click into the same spell.
+        this.setCastSpell(null);
         this.cancelIfCurrent(target, generation);
     }
 }

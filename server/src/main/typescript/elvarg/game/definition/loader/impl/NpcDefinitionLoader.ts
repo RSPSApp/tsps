@@ -133,6 +133,22 @@ function familyRoles(standAnimation: number, missing: CombatAnimationRole[]): No
 }
 
 /**
+ * The human defaults an NPC must not keep: -1 for each missing attack or death when its stand
+ * animation is on another frame map than the human one, which cannot move its model.
+ */
+function nonHumanRoles(npcId: number, standAnimation: number, missing: CombatAnimationRole[]): NonNullable<CombatAnimation["anims"]> {
+    const roles: NonNullable<CombatAnimation["anims"]> = {};
+    const definition = NpcDefinition.forId(npcId);
+    for (const role of missing) {
+        // The block default is already human only on a human rig (NpcDefinition.hydrateFromCache).
+        if (role === "block") continue;
+        const human = role === "attack" ? definition.getAttackAnim() : definition.getDeathAnim();
+        if (CacheDefinitions.haveDifferentFrameMaps(standAnimation, human)) roles[role] = -1;
+    }
+    return roles;
+}
+
+/**
  * An NPC's fights in live captures: `hits` is [hits taken, hits with no animation of its own],
  * `seen` is animation id -> sightings as [death, block, attack, other] by hit timing.
  */
@@ -493,8 +509,12 @@ export class NpcDefinitionLoader extends DefinitionLoader {
             const missing = (["attack", "block", "death"] as const).filter((role) => current[role] === undefined);
             if (missing.length === 0) continue;
             const family = familyRoles(cached.idleSeqId, missing);
-            const filled = { ...family, ...current };
-            familyAnimations += Object.keys(filled).length - Object.keys(current).length;
+            familyAnimations += Object.keys(family).length;
+            const filled = {
+                ...nonHumanRoles(id, cached.idleSeqId, missing.filter((role) => family[role] === undefined)),
+                ...family,
+                ...current,
+            };
             if (Object.keys(filled).length > Object.keys(current).length) {
                 animations[id] = { ...animations[id], anims: filled };
             }

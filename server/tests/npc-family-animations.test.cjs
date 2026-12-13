@@ -83,3 +83,50 @@ test("a frame map is read from frames and from skeletal keyframes", () => {
   assert.equal(CacheDefinitions.haveDifferentFrameMaps(6247, 6249), false);
   assert.equal(CacheDefinitions.haveDifferentFrameMaps(6247, -1), false, "unknown is not different");
 });
+
+// Issue #793: the human punch (422), block (424) and death (836) cannot move another creature's model.
+test("no attackable NPC keeps a human default on a rig that is not human", () => {
+  const human = CacheDefinitions.getSeqFrameMapId(422);
+  const wrong = [];
+  for (let id = 0; id < CacheDefinitions.getCounts().npcs; id++) {
+    const cached = CacheDefinitions.getNpc(id);
+    if (!cached.actions.includes("Attack")) continue;
+    const { attack, block, death } = roles(id);
+    if (attack !== 422 && block !== 424 && death !== 836) continue;
+    const stand = CacheDefinitions.getSeqFrameMapId(cached.idleSeqId);
+    if (stand !== undefined && stand !== human) wrong.push(`${id} ${cached.name}`);
+  }
+  assert.deepEqual(wrong, []);
+  // A human rig keeps them, whatever its stand animation is.
+  assert.deepEqual(roles(ids.MAN), { attack: 422, block: 424, death: 836 });
+});
+
+test("creatures whose names match no animation family fight with their own rig's animations", () => {
+  const troll = { attack: 284, block: 285, death: 287 };
+  const ogre = { attack: 359, block: 360, death: 361 };
+  for (const [id, expected] of [
+    [722, { attack: 5549, block: 5550, death: 5555 }], // Mummy
+    [949, { attack: 5554, block: 5556, death: 5555 }],
+    [3901, { attack: 6562, block: 6569, death: 6570 }], // Fox
+    [4125, troll], [4133, troll], [877, ogre], [878, ogre],
+    [5330, { attack: 6007, block: 6008, death: 6003 }], // Cave goblin miner, as 5332
+    [5940, { attack: 2368, block: 1313, death: 1314 }], // Giant Rock Crab, as 2261
+    [8301, { attack: 4701, block: 4704, death: 4708 }], // Vyrewatch
+    [9731, { attack: 4716, block: 4705, death: 4708 }], // Vampyre Juvenile
+    [9609, { attack: 3467, block: 1014, death: 1015 }], // Seagull
+    [12288, { attack: 4925, block: 4927, death: 4929 }], // Strangled Bear
+    [12760, { attack: 5568, block: 5567, death: 5569 }], // Armoured zombie
+    [13968, { attack: 11597, block: -1, death: 11598 }], // Porcupine
+    [15224, { attack: 13229, block: -1, death: 13230 }], // Albatross
+    [15437, { attack: 13495, block: 13497, death: 13496 }], // Giant ant
+    // Every one of 28 hits on live ducks showed no animation.
+    [1838, { attack: 3467, block: -1, death: 3468 }],
+    [2001, { attack: 3467, block: -1, death: 3468 }],
+  ]) {
+    assert.deepEqual(roles(id), expected, `${id} ${CacheDefinitions.getNpc(id).name}`);
+    const stand = CacheDefinitions.getSeqFrameMapId(CacheDefinitions.getNpc(id).idleSeqId);
+    for (const anim of Object.values(expected)) {
+      if (anim >= 0) assert.equal(CacheDefinitions.getSeqFrameMapId(anim), stand, `${id}: ${anim}`);
+    }
+  }
+});

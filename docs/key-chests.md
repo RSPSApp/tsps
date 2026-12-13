@@ -50,7 +50,7 @@ https://www.youtube.com/watch?v=DV69LjVXl60): opened as the crystal chest is, wi
 `human_openchest` and sound 2402. Tick 1: "Your bronze key breaks in the lock." (iron, silver, steel: the keys'
 pages), then the key goes and the loot comes, then a line for each item: "You find 54 coins!", "You find a ruby!",
 "You find an emerald necklace!" (the item's name in lower case with its article); the chest becomes loc 15725 for
-everyone (during the quest's snipe, for the player in their own copy of the storerooms). Tick 5: the chest closes, four
+everyone (before the quest's capture the player is in their own copy of the storerooms). Tick 5: the chest closes, four
 ticks after it opened (2023 at 2:51-2:58: the lid opens with the lines about a tick after the click). No unlock or
 treasure line goes out. Ours: the animation and sound are the crystal chest's (rsprox 2963), as no player animation
 shows at the video's resolution; "N coins" for a single coin too, as the recorded line has no other form.

@@ -1451,6 +1451,20 @@ test("Trailblazer League 2020: 50 red chinchompas count in Kandarin only", (t) =
   assert.ok(completed(player).includes("catch-50-red-chinchompas-in-kandarin"));
 });
 
+test("a doubled box-trap catch counts as 2 toward a chinchompa task (rsprox 120: the task's count rises by 2 a catch)", (t) => {
+  const answers = custom["league:area-at"];
+  custom["league:area-at"] = [(query) => { query.area = 4; }];
+  t.after(() => { custom["league:area-at"] = answers; });
+  worldLeague = 2;
+  const player = character("doublechins");
+  worldLeague = 4;
+  const doubled = () => emit("hunter:success", { player, method: "box", npcId: npcId("Carnivorous chinchompa"), catches: 2 });
+  for (let i = 0; i < 24; i++) doubled();
+  assert.ok(!completed(player).includes("catch-50-red-chinchompas-in-kandarin"), "48 so far");
+  doubled();
+  assert.ok(completed(player).includes("catch-50-red-chinchompas-in-kandarin"), "25 doubled catches are 50");
+});
+
 test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to the Cosmic Altar'; the medium one does not (Trailblazer Reloaded)", () => {
   const walker = character("cosmicshortcut");
   const cross = (shortcut) => { for (const handler of custom["agility:obstacle"] ?? []) handler({ player: walker, objectId: 17002, shortcut, location: { x: 2400, y: 4404, z: 0 } }); };

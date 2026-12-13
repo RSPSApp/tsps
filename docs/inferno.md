@@ -70,7 +70,8 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
   north-west or south-east, checked against the pillars and the arena, and read from the player's tile
   one tick before the dig, not at the rise. The rise is `NPC.telejump` on the dig's third tick, so
   animation 7601 and `mole_burrow_up` (1644) land with it; the meleer then holds that tile for the
-  three-tick animation before stepping off, and its first attack is rise + 9 (see below).
+  three-tick animation before stepping off - a random cardinal step a tick, as any NPC over its
+  target takes, so it can stay over the player a few ticks - and its first attack is rise + 9 (see below).
   `mole_burrow_down` (1641) plays on the dig. Both burrow sounds are area sounds of range 10.
 - **Jal-MejRah** attacks at 4 tiles (the Wiki's "only 4 squares") and its run-energy drain is
   prevented by Protect from Missiles, read on the bite's attack tick like the hit itself. A bite that lands drains one point off every combat stat on a

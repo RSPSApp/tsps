@@ -39,6 +39,7 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 - **The NPC:** a grave is the NPC `gravestone_default_<n>` (or `gravestone_angel_<n>`). It is the visible "Grave" (Check, Loot) only to a player whose `gravestone_visible` is n. Each live grave takes a free n from 1 to 255, and the NPC is also hidden server-side from everyone else.
 - **Where:** on the death tile, or, if that tile is blocked, a random free tile in the nearest ring (up to 3 out).
 - **On the death's last tick:** `gravestone_creation_death_coord`, `gravestone_duration` 1500 and `gravestone_visible` are set.
+- **World map:** the grave's tile is the third argument of `worldmap_transmitdata` while it stands ([world-map.md](world-map.md#the-grave)).
 - **A tick later:** "Some of your dropped items are being held in a gravestone, near where you died."
 - **Hint arrow:** within 20 tiles, every grave tick resets the arrow and points it at the grave again (`current_hint_arrow` 9 → 0 → 9).
 - **Contents:** stacked like a bank (two of an unstackable in one slot), at most 120 stacks. The server orders and retains them by the per-item fee value, sending the least valuable excess to the Office. This overflow priority is a server policy; live selection at capacity is unverified.

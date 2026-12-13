@@ -19,11 +19,16 @@ function player(open) {
     let location = open;
     let mapOpen = true;
     let position = packWorldMapCoord(open.getX(), open.getY(), open.getZ());
+    let grave = -1;
+    let sentGrave = -1;
     const packetSender = {
         isWorldMapOpen: () => mapOpen,
         getWorldMapPosition: () => position,
+        worldMapGrave: () => grave,
+        getSentWorldMapGrave: () => sentGrave,
         sendWorldMapPosition: (at) => {
             position = packWorldMapCoord(at.getX(), at.getY(), at.getZ());
+            sentGrave = grave;
             sent.push(`${at.getX() % 64},${at.getY() % 64}`);
         },
     };
@@ -38,6 +43,7 @@ function player(open) {
             WorldMapPosition._test.sendBoatPositions(); // boats move after the players
         },
         close() { mapOpen = false; },
+        setGrave(packed) { grave = packed; },
     };
 }
 
@@ -68,6 +74,55 @@ test('standing still sends nothing; closing the map stops the updates and resets
     map.tick(tile(14, 10));
     map.tick(tile(16, 10));
     assert.deepEqual(map.sent, [], 'no updates while closed');
+});
+
+test('a grave that appears or goes while the player stands still is sent at the next update, once', () => {
+    const map = player(tile(10, 10));
+    map.tick(); // the map opens
+    map.setGrave(51865245);
+    map.tick();
+    map.tick();
+    assert.deepEqual(map.sent, [], 'not between updates');
+    map.tick();
+    assert.deepEqual(map.sent, ['10,10']);
+    for (let i = 0; i < 6; i++) map.tick();
+    assert.equal(map.sent.length, 1, 'an unchanged grave is not sent again');
+    map.setGrave(-1);
+    for (let i = 0; i < 3; i++) map.tick();
+    assert.equal(map.sent.length, 2);
+});
+
+test('worldmap_transmitdata carries the grave, as captured (rsprox 100664, 100903), or -1 without one', async (t) => {
+    const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+    await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
+    const { PacketSender } = require('../dist/net/packet/PacketSender');
+    const { PluginManager } = require('../dist/plugins/PluginManager');
+    const Events = require('../plugins/world/gravestones/Events.Gravestones');
+    const handlers = {};
+    Events.attach({ core: PluginManager.getCoreApi(), onCustomEvent: (name, handler) => (handlers[name] = handler) });
+    const emit = PluginManager.emitCustomEvent;
+    PluginManager.emitCustomEvent = (name, payload) => handlers[name]?.(payload);
+    t.after(() => { PluginManager.emitCustomEvent = emit; });
+
+    let held = null;
+    const scripts = [];
+    const sender = Object.create(PacketSender.prototype);
+    sender.player = { getAttribute: (key) => (key === 'gravestones:grave' ? held : undefined) };
+    sender.sendInterfaceScript = (id, args) => { scripts.push([id, args]); return sender; };
+    const opened = new Location(50761050 >> 14, 50761050 & 16383, 0);
+
+    sender.sendWorldMapPosition(opened);
+    held = { x: 3165, y: 9885, z: 0, items: [], deathCoord: { x: 3165, y: 9885, z: 0 } };
+    sender.sendWorldMapPosition(opened);
+    // The death and the grave apart: the grave's tile is the one sent.
+    held = { x: 1908, y: 4372, z: 0, items: [], deathCoord: { x: 2906, y: 4445, z: 0 } };
+    sender.sendWorldMapPosition(opened);
+    assert.equal(sender.getSentWorldMapGrave(), 31265044);
+    assert.deepEqual(scripts, [
+        [1749, [50761050, -1, -1]],
+        [1749, [50761050, -1, 51865245]],
+        [1749, [50761050, -1, 31265044]],
+    ]);
 });
 
 test('aboard a boat, as captured while sailing: every 3 ticks, the boat\'s own tile after it moved that tick', () => {

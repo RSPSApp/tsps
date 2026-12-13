@@ -1928,6 +1928,7 @@ export class CombatFactory {
         skills.setCurrentLevels(Skill.HITPOINTS, hitpoints + Math.floor(skills.getMaxLevel(Skill.PRAYER) / 4));
         // Live: only Redemption goes off with the heal, without a message or switch-off sound. The
         // other prayers stay on until processDrain's counter next fills (docs/prayer-drain.md).
+        player.setPrayerRunOutDeferred(true);
         PrayerHandler.deactivatePrayer(player, PrayerHandler.REDEMPTION, false);
         PrayerHandler.deactivatePrayer(player, PrayerHandler.VINDICATION, false);
     }

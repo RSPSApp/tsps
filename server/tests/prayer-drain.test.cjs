@@ -7,6 +7,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PrayerHandler, PrayerData } = require('../dist/game/content/PrayerHandler');
+const { CombatFactory } = require('../dist/game/content/combat/CombatFactory');
 const { Skill } = require('../dist/game/model/Skill');
 
 const RUN_OUT = 'You have run out of prayer points, you can recharge at an altar.';
@@ -131,20 +132,22 @@ test('Prayer at 0 switches every prayer off with the live message on the next ti
   assert.deepEqual(f.sounds.map(args => args.slice(0,3)), [[2672,0,0]], 'raw3167 tick136: one depletion synth, no per-prayer off whooshes');
 });
 
-// Recordings 101515 t1194-1196, 101708 t3484-3486 and t6938-6940.
-test('Prayer taken to 0 by something else shuts the prayers off the tick after the counter next fills', (t) => {
-  for (const [counter, ticks] of [[0, 6], [24, 4], [48, 2]]) {
-    const f = fixture(t, { points: 10 });
-    activate(f.player, 'PROTECT_FROM_MELEE'); // 12 a tick against 60
-    f.player.setPrayerPointDrain(counter);
-    f.player.getSkillManager().setCurrentLevel(Skill.PRAYER, 0, false);
-    tick(f.player, ticks - 1);
-    assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MELEE), true, `counter ${counter}`);
-    assert.deepEqual(f.messages, []);
-    tick(f.player, 1);
-    assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MELEE), false, `counter ${counter}`);
-    assert.deepEqual(f.messages, [RUN_OUT]);
-    assert.equal(f.points(), 0);
+// Wiki (Smite): "Prayers are deactivated the moment prayer points reach 0."
+test('Prayer taken to 0 by Smite or another drain shuts the prayers off on the next tick, wherever the counter is', (t) => {
+  for (const counter of [0, 24, 48]) {
+    for (const drain of [
+      (player) => CombatFactory.handleSmite(null, player, 200),
+      (player) => player.getSkillManager().setCurrentLevel(Skill.PRAYER, 0, false),
+    ]) {
+      const f = fixture(t, { points: 20 });
+      activate(f.player, 'PROTECT_FROM_MAGIC');
+      f.player.setPrayerPointDrain(counter);
+      drain(f.player);
+      assert.equal(f.points(), 0);
+      tick(f.player, 1);
+      assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MAGIC), false, `counter ${counter}`);
+      assert.deepEqual(f.messages, [RUN_OUT]);
+    }
   }
 });
 
@@ -155,15 +158,9 @@ test('Prayer restored before the shutdown keeps the prayers on', (t) => {
   assert.equal(f.points(), 0);
   f.player.getSkillManager().setCurrentLevel(Skill.PRAYER, 10, false);
   tick(f.player, 4);
-  // A later drain to 0 starts from the counter, not from the shutdown that was avoided.
-  f.player.getSkillManager().setCurrentLevel(Skill.PRAYER, 0, false);
-  tick(f.player, 1);
   assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MELEE), true);
   assert.deepEqual(f.messages, []);
-  tick(f.player, 1);
-  assert.deepEqual(f.messages, [RUN_OUT]);
 });
-
 
 test('captured missing Prayer activations use private immediate synths and automatic replacements stay quiet', t => {
   t.mock.method(PluginManager,'emitPrayerDisabled',()=>null);

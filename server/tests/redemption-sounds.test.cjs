@@ -13,6 +13,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
 const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
+const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
 const { PrayerHandler } = require("../dist/game/content/PrayerHandler");
 const { Sound } = require("../dist/game/Sound");
 
@@ -111,6 +112,20 @@ test("only Redemption goes off with the heal; the others run out the tick after 
     assert.deepEqual(w.messages, ["You have run out of prayer points, you can recharge at an altar."]);
     assert.deepEqual(on(), []);
   }
+});
+
+test("Prayer restored after the heal ends the wait: a Smite to 0 then runs out on the next tick", (t) => {
+  const w = praying(t, { hp: 12, prayer: 40 });
+  for (const prayer of [PrayerHandler.REDEMPTION, PrayerHandler.PROTECT_ITEM]) w.p.getPrayerActive()[prayer] = true;
+  PrayerHandler.startDrain(w.p);
+  w.hit(5);
+  PrayerHandler.processDrain(w.p);
+  w.p.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 20, false);
+  PrayerHandler.processDrain(w.p);
+  assert.deepEqual(w.messages, []);
+  CombatFactory.handleSmite(null, w.p, 200);
+  PrayerHandler.processDrain(w.p);
+  assert.deepEqual(w.messages, ["You have run out of prayer points, you can recharge at an altar."]);
 });
 
 // Recordings 101492 t232 and 101591 t13027.

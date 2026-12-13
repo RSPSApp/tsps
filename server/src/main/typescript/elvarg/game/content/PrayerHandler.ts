@@ -668,6 +668,11 @@ export class PrayerHandler {
             return;
         }
 
+        const points = player.getSkillManager().getCurrentLevel(Skill.PRAYER);
+        if (points > 0) {
+            player.setPrayerRunOutDeferred(false);
+        }
+
         // A prayer activated this tick takes effect immediately (the
         // protection/boost applies right away) but isn't charged until the
         // following tick - this is what makes 1-tick prayer flicking free.
@@ -675,12 +680,10 @@ export class PrayerHandler {
             return;
         }
 
-        // The prayers go off, with this message, the tick after the drain counter fills with no
-        // points left: the next tick when the drain took the last point (recordings 1764, 1852,
-        // 4152), up to a full point's worth of ticks later when something else did (Redemption,
-        // a monster's drain; docs/prayer-drain.md).
-        const runOut = player.consumePrayerRunOut();
-        if (runOut && player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
+        // Recordings 1764, 1852, 4152: Prayer shows 0 on one tick and every prayer
+        // is switched off, with this message, on the next. After a Redemption heal the
+        // others first wait for the drain counter to fill (docs/prayer-drain.md).
+        if (points <= 0 && !player.isPrayerRunOutDeferred()) {
             // Raw3167: shutdown one tick after zero, with one depletion sound, not one off sound per prayer.
             if (player.getPrayerActive().some(Boolean)) {
                 PrayerHandler.deactivatePrayers(player, false);
@@ -723,13 +726,10 @@ export class PrayerHandler {
         // A modified rate is fractional (20.4) and sums with float error; the epsilon keeps 100 x 20.4 at 2,040.
         const drainTreshold = Math.floor(pointDrain / drainResistance + 1e-9);
         if (drainTreshold >= 1) {
-            const points = player.getSkillManager().getCurrentLevel(Skill.PRAYER);
             if (points > 0) {
                 player.getSkillManager().setCurrentLevel(Skill.PRAYER, Math.max(0, points - drainTreshold), true);
             }
-            if (points <= drainTreshold) {
-                player.markPrayerRunOut();
-            }
+            player.setPrayerRunOutDeferred(false);
             pointDrain -= drainTreshold * drainResistance;
             if (pointDrain < 0) {
                 pointDrain = 0;
@@ -741,7 +741,7 @@ export class PrayerHandler {
 
     private static stopDrain(player: Player) {
         player.setPrayerPointDrain(0);
-        player.consumePrayerRunOut();
+        player.setPrayerRunOutDeferred(false);
         player.setDrainingPrayer(false);
     }
 

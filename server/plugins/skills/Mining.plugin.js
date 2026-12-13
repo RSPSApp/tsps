@@ -38,6 +38,7 @@ const NO_ORE_MESSAGE = "There is currently no ore available in this rock.";
 const NO_ORE_SOUND = 2661;
 // Mined-out locs by name that still offer Mine: amethyst's wall, and the ash pile's fossil_ashpile_empty
 // (Ours: no capture clicks an empty ash pile, so it answers as the rocks do).
+const EMPTY_ROCK_GAMEVALS = [`${DEPLETED_ROCK_NAME}1`, `${DEPLETED_ROCK_NAME}2`, "punishrocks_no_ore"]; // the last: the Desert Mining Camp's prison rocks
 const EMPTY_ROCK_NAMES = ["Empty wall", "Wall", "Empty ash pile"];
 const SWING_MESSAGE = "You swing your pick at the rock.";
 const NO_PICKAXE_MESSAGE = "You need a pickaxe to mine this rock. You do not have a pickaxe which you have the Mining level to use.";
@@ -1222,7 +1223,7 @@ function mineDepletedRock(event) {
     return true;
   }
   const gameval = CacheDefinitions.getLocNames().get(event.object.getId()) ?? "";
-  const depleted = [`${DEPLETED_ROCK_NAME}1`, `${DEPLETED_ROCK_NAME}2`].includes(gameval) || EMPTY_ROCK_PATTERN.test(gameval)
+  const depleted = EMPTY_ROCK_GAMEVALS.includes(gameval) || EMPTY_ROCK_PATTERN.test(gameval)
     || EMPTY_ROCK_NAMES.includes(CacheDefinitions.getObject(event.object.getId())?.name);
   if (!depleted) {
     return false;
@@ -1257,6 +1258,14 @@ function mineNpcRock({ player, npc, rockName, stands }) {
   if (target && startMining(player, target, rock, activeSessions)) {
     activeSessions.get(player).npcRock = { npc, stands };
   }
+}
+
+/**
+ * "mining:mine-rock" `{ player, object, rock, handled }`: a rock another plugin owns, mined by the rules it passes (an
+ * entry as in ROCKS). For locs whose name says nothing about their ore, as the prison rocks' "Rocks".
+ */
+function mineOwnedRock(event) {
+  if (startMining(event.player, event.object, event.rock, activeSessions)) event.handled = true;
 }
 
 /** The loop's view of an NPC rock, as it reads a loc's. */
@@ -1345,6 +1354,7 @@ module.exports = {
     api.onPlayerLogin(sendOresMined);
     api.onCustomEvent("mining:count-ore", countKeptOre);
     api.onCustomEvent("mining:mine-npc-rock", mineNpcRock);
+    api.onCustomEvent("mining:mine-rock", mineOwnedRock);
     api.onCustomEvent("mining:ores-mined", answerOresMined);
     api.onCustomEvent("mining:success", sunstoneMomentum);
     api.onObjectInteraction("Rocks", { Mine: mineDepletedRock });

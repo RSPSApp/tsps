@@ -41,7 +41,7 @@ Log basket, Tackle box). The open and closed variants are the same container (`C
 | Gem sack | 60 of each of the eight uncut gems held by the bag and tote | open: precious gems from the gem bag's sources; semi-precious gems from mining | - |
 | Fish barrel, fish sack barrel | 28 raw fish (no stackable fish) | open: caught fish | - |
 | Log basket, forestry basket | 28 logs or bark, carried or worn | open: chopped logs | - |
-| Forestry kit (and the kit in a forestry basket) | enum 817: bark, nature offerings, rations, secateurs attachment, leaves | carried or worn: Forestry bark and leaves | the Forestry Shop's bark |
+| Forestry kit (and the kit in a forestry basket) | enum 817: bark, nature offerings, rations, secateurs attachment, leaves; with the clothes/cape pouch the Lumberjack and Forestry outfits and the Woodcutting cape | carried or worn: Forestry bark and leaves | the Forestry Shop's bark |
 | Plank sack | 28 planks | always: sawmill planks | Construction, after the inventory's planks |
 | Tackle box | 35 kinds of tackle (`data/storage-items.json`) | - | fishing bait only; gear has to come out first |
 | Flamtaer bag | 60 timber beams, 60 limestone bricks and 500 swamp paste | - | the Flamtaer temple repair, after the inventory's materials |
@@ -218,8 +218,9 @@ the inventory or a carried/worn Forestry kit has a 30% chance to restore 20 run
 energy points when energy is below 90%. The proc consumes one ration. This
 combines [Jagex's original rule](https://secure.runescape.com/m=news/forestry-the-way-of-the-forester---part-one?oldschool=1)
 with the current [Forestry kit threshold](https://oldschool.runescape.wiki/w/Forestry_kit);
-it is not a captured numeric observation. The separate felling-axe energy and
-ration-consumption interaction remains unimplemented and unverified.
+it is not a captured numeric observation. A felling axe's successful chop also spends its
+ration: it gives the felling axe's extra Woodcutting XP and may skip the log, and the ration's
+30% run-energy restore is then rolled without spending a second ration.
 
 ## Tree leaves
 
@@ -255,7 +256,15 @@ harness, each keeping its contents. The kit's bank op ("Use") empties it into th
 is ours, as neither the Wiki nor a capture shows it.
 
 The Lumberjack and Forestry outfits and the Woodcutting cape are also in enum 817, but only
-with the clothes or cape pouch installed (Wiki); tsps has no pouches, so they stay out.
+with the clothes or cape pouch installed (Wiki). The clothes pouch is made from its blueprint,
+leather and a needle (with thread, or a costume needle) at Crafting and Woodcutting 50, 47 XP and
+3 ticks; the cape pouch comes from the Forestry Shop. Using a pouch on a carried Forestry kit or
+basket installs it for that player's kit store, irreversibly; the cape pouch needs 99 Woodcutting.
+Installed, the kit accepts the matching pieces (the outfits' four slots, or the Woodcutting cape
+and its trimmed form) through the normal View/Fill/deposit paths. A carried or worn kit with the
+clothes pouch lends the stored outfit's slots to the Lumberjack XP bonus (worn and stored pieces
+may mix); a worn kit with the cape pouch lends the Woodcutting cape's nest bonus. Wearing another
+set-effect outfit in a slot is not used to suppress that slot's stored piece (not verified).
 
 ## The Forestry kit on free-to-play worlds
 
@@ -345,7 +354,6 @@ rev 238; the pouch has no league rule of its own).
 
 ## Not done
 
-- The Forestry kit's clothes and cape pouches, and Forester's ration run-energy effects while using a felling axe.
 - The deposit box's container options; the Ultimate Ironman bank-booth emptying of the fish
   barrel.
 - The meat pouch's refusal at Emerald Benedict, Eniola and Odovacar and inside Mor Ul Rek (Wiki).

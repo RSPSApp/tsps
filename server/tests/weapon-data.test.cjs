@@ -275,6 +275,26 @@ test("the audited weapon families animate with their own family", () => {
     [401, 401, 401]);
 });
 
+test("the Dragon cane, partisans and salamanders play their recorded animations (#794)", () => {
+  // rsprox 1854: a player holding the Dragon cane attacks twice with human_axe_chop 393.
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { Item } = require("../dist/game/model/Item");
+  for (const style of WeaponInterfaces.POLESTAFF.getFightType()) {
+    assert.equal(WeaponProfiles.attackAnimation(wielding(12373, WeaponInterfaces.POLESTAFF, style), style.getAnimation()), 393);
+    assert.equal(WeaponProfiles.attackAnimation(wielding(6760, WeaponInterfaces.POLESTAFF, style), style.getAnimation()), 401,
+      "no recording of another polestaff: the type's");
+  }
+  const blocks = (id) => {
+    const player = new Player(null);
+    player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(id, 1));
+    return player.getBlockAnim();
+  };
+  // human_dspear_block: rsprox 1757, 1852 (25979), 1864 (25981, 27291), 1788, 1845 (27287).
+  for (const id of [25979, 25981, 27287, 27291, 30891]) assert.equal(blocks(id), 383, `partisan ${id}`);
+  // human_sword_def: rsprox 1607 (10147), 105513 (10149).
+  for (const id of [10146, 10147, 10148, 10149, 28834]) assert.equal(blocks(id), 388, `salamander ${id}`);
+});
+
 test("gem machetes swing at the cache's 4 ticks, and the twisted bow at its 6", () => {
   // The machete/sickle/cane override put the gem machetes a tick slow (5) against the cache and
   // the Wiki (both 4); the twisted bow's override was 5 against the cache and the Wiki (both 6).

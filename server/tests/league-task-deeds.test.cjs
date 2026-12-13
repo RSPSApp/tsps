@@ -6095,6 +6095,16 @@ test("Have a conversation with a cat: a grown cat understood (catspeak amulet), 
   }
 });
 
+test("deed: Get a chair to follow you completes in Trailblazer Reloaded and Raging Echoes on chair:followed", (t) => {
+  for (const league of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", league);
+    assert.ok(!done(f, "get-a-chair-to-follow-you"));
+    PM.emitCustomEvent("chair:followed", { player: f.player });
+    assert.ok(done(f, "get-a-chair-to-follow-you"), `league ${league}`);
+  }
+});
+
 test("deed (Raging Echoes): Grandpa Jack's rod and Meztlan's banishment are credited at their lines (RSProx 4182 t4039; Wiki: Grandpa Jack)", (t) => {
   const f = pactsCharacter(t);
   f.player.setAttribute("league:type", 5);

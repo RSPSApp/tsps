@@ -403,6 +403,19 @@ test('q018 a dead guard stays dead, and Sigmund escapes instead of dying, once',
   assert.equal(stranger.preventDeath, undefined, 'an NPC of no scene dies as usual');
 });
 
+test('q018 her body can be picked up again once it is lost, but not while it is in the bank', () => {
+  const { h, p } = dttd(STAGE.BODY);
+  let banked = true;
+  p.getBanks = () => [undefined, { contains: id => banked && id === I.ZANIK }];
+  h.action(p, N.ZANIK_7, '8TfJKO');
+  assert.equal(p.inventory.getAmount(I.ZANIK), 0);
+  banked = false;
+  h.action(p, N.ZANIK_7, '8TfJKO');
+  assert.equal(p.inventory.getAmount(I.ZANIK), 1);
+  h.action(p, N.ZANIK_7, '8TfJKO');
+  assert.equal(p.inventory.getAmount(I.ZANIK), 1);
+});
+
 // --- The mill's crate
 
 function carrying() {

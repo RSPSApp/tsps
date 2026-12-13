@@ -340,10 +340,11 @@ function createHideout(api, ctx) {
 
   const BODY = ItemIdentifiers.ZANIK;
   const hasBody = (player) => player.getInventory().getAmount(BODY) > 0;
+  const bankedBody = (player) => (player.getBanks?.() ?? []).some((tab) => tab?.contains?.(BODY));
   /** It lies outside the base until it is picked up, and again if a death has cost the player it. */
   const bodyLies = (player) => {
     const stage = ctx.stage(player);
-    return stage === STAGE.JAILED || (stage === STAGE.BODY && !hasBody(player));
+    return stage === STAGE.JAILED || (stage === STAGE.BODY && !hasBody(player) && !bankedBody(player));
   };
 
   function inspectBody(event) {

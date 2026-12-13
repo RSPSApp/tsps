@@ -6114,7 +6114,9 @@ test("deed (Raging Echoes): the Certer kebab, Shayzien (5) smithing and the Char
   assert.ok(done(f, "smuggle-some-rum"));
   assert.ok(!done(f, "stun-a-monster"));
   PM.emitCustomEvent("thieving:blackjack-knockout", { player: f.player, npcId: 3549 });
-  assert.ok(done(f, "stun-a-monster"), "a blackjack knock-out (RSProx 1757 t21601-21614)");
+  assert.ok(!done(f, "stun-a-monster"), "a Knock-Out is not the combat stun (rsprox 1757: two Knock-Outs award nothing)");
+  PM.emitCustomEvent("combat:blackjack-stun", { player: f.player, ticks: 2 });
+  assert.ok(done(f, "stun-a-monster"), "a blackjack's combat stun (rsprox 1757 t21614)");
 });
 
 test("deed (Raging Echoes): Capture 10 sandworms counts ten sandworm catches", (t) => {

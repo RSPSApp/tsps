@@ -4,6 +4,7 @@
 // and the Wiki's Certer page and Niles/Miles/Giles transcripts. See SOURCES.md.
 const Gift = require("./GiftRewards.RandomEvents");
 const Flow = require("./DialogueFlow.RandomEvents");
+const Locations = require("./Locations.RandomEvents");
 const GROUP = 184;
 const MODEL = (GROUP << 16) | 7;
 const FIRST_OPTION = 8;
@@ -70,7 +71,7 @@ function choose(api, active, event, { valid, serve, leave }) {
     return;
   }
   active.gift ??= Gift.roll(api);
-  if (serve(active, [active.gift], null, { source: "certer" })) {
+  if (serve(active, [active.gift], null, { source: Locations.underwater(player) ? null : "certer" })) {
     Flow.chat(api, { player, npcId, lines: [{ text: THANKS, expression: THANKS_EXPRESSION }] });
   }
 }

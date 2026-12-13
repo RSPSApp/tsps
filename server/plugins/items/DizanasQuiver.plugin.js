@@ -371,7 +371,11 @@ function fillFromInventory(event) {
   const amount = other.getAmount();
   if (ammo && ammo.id !== id) {
     // Swap stored ammo into inventory, then store the used stack.
-    if (inventory.getAddableAmount(new Item(ammo.id, ammo.amount)) < ammo.amount) {
+    const freesSlot = inventory.getAmount(id) === amount;
+    const fits = inventory.contains(ammo.id) || !freesSlot
+      ? inventory.getAddableAmount(new Item(ammo.id, ammo.amount)) >= ammo.amount
+      : true;
+    if (!fits) {
       player.sendMessage("You don't have enough inventory space to do that.");
       event.handled = true;
       return true;

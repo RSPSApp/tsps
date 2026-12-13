@@ -49,11 +49,12 @@ function fakePlayer({ cape = I.DIZANAS_QUIVER, weapon = I.TWISTED_BOW, ammo = nu
   const sentStrings = [];
   const sentItems = [];
   const subInterfaces = [];
+  const sounds = [];
   const varbits = new Map();
   let interfaceId = -1;
   const location = { getX: () => 3000, getY: () => 3500 };
   const player = {
-    worn, varps, varbits, messages, carried, sentStrings, sentItems, subInterfaces,
+    worn, varps, varbits, messages, carried, sentStrings, sentItems, subInterfaces, sounds,
     getInterfaceId: () => interfaceId,
     setInterfaceId: (id) => { interfaceId = id; },
     getLocation: () => location,
@@ -73,6 +74,7 @@ function fakePlayer({ cape = I.DIZANAS_QUIVER, weapon = I.TWISTED_BOW, ammo = nu
         sendString: (text, uid) => { sentStrings.push([uid, text]); return sender; },
         sendItemOnInterfaces: (uid, itemId, amount) => { sentItems.push([uid, itemId, amount]); return sender; },
         sendItemOnInterface: (uid, itemId, slot, amount) => { sentItems.push([uid, itemId, amount]); return sender; },
+        sendSound: (id) => { sounds.push(id); return sender; },
         sendTypedMessage: (type, message) => { messages.push(type === core.ChatType.SPAM ? `spam: ${message}` : message); return sender; },
       };
       return sender;
@@ -485,6 +487,7 @@ test('using arrows/bolts on Dizana\'s quiver fills, tops up, swaps, and ignores 
   assert.deepEqual(Quiver.stored(player), { id: I.SEEKING_DRAGON_ARROW, amount: 120 });
   assert.equal(player.carried.has(I.SEEKING_DRAGON_ARROW), false);
   assert.equal(player.messages.at(-1), "spam: You put the ammo into Dizana's Quiver.");
+  assert.equal(player.sounds.at(-1), 2244);
 
   // Top up matching ammo
   player.carried.set(I.SEEKING_DRAGON_ARROW, 30);
@@ -527,6 +530,41 @@ test('using arrows/bolts on Dizana\'s quiver fills, tops up, swaps, and ignores 
     assert.equal(eSkip.handled, false);
   }
   assert.equal(player.messages.length, msgCount);
+});
+
+test("swapping ammo on a full inventory succeeds when the used stack frees its slot, and still guards stack overflow", () => {
+  const { Inventory } = require('../dist/game/model/container/impl/Inventory');
+  const player = fakePlayer({ cape: I.DIZANAS_QUIVER });
+  const inv = new Inventory(player);
+  inv.refreshItems = () => {};
+  player.getInventory = () => inv;
+  for (let i = 0; i < 27; i++) inv.adds(I.KNIFE, 1);
+  inv.adds(I.RUNE_ARROW, 100);
+
+  const quiver = player.worn[Equipment.CAPE_SLOT];
+  assert.equal(Quiver._test.fillFromInventory({
+    player, usedItem: new Item(I.RUNE_ARROW, 100), usedWithItem: quiver, handled: false,
+  }), true);
+  assert.deepEqual(Quiver.stored(player), { id: I.RUNE_ARROW, amount: 100 });
+  assert.equal(inv.getFreeSlots(), 1);
+
+  inv.adds(I.DRAGON_ARROW, 50);
+  assert.equal(inv.getFreeSlots(), 0);
+  assert.equal(Quiver._test.fillFromInventory({
+    player, usedItem: new Item(I.DRAGON_ARROW, 50), usedWithItem: quiver, handled: false,
+  }), true);
+  assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 50 });
+  assert.equal(inv.getAmount(I.RUNE_ARROW), 100);
+  assert.equal(inv.getAmount(I.DRAGON_ARROW), 0);
+
+  // If the inventory already holds a near-max stack of the stored ammo, overflow is still refused.
+  inv.deleteNumber(I.KNIFE, 1);
+  inv.adds(I.DRAGON_ARROW, 2147483640);
+  assert.equal(Quiver._test.fillFromInventory({
+    player, usedItem: new Item(I.RUNE_ARROW, 100), usedWithItem: quiver, handled: false,
+  }), true);
+  assert.equal(player.messages.at(-1), "You don't have enough inventory space to do that.");
+  assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 50 });
 });
 
 test('Check reports charges and blessing progress; Venator bow does not spend quiver charges', () => {

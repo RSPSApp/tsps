@@ -175,6 +175,7 @@ function restore({ player }) {
 
 module.exports = {
   name: "DaeyaltMine",
+  description: "The Daeyalt essence mine under Darkmeyer: the stairs behind Sins of the Father and Noranna Tytanin converting shards.",
   members: true,
   register(pluginApi) {
     api = pluginApi;

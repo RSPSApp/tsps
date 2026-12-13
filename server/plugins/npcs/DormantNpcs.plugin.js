@@ -5,7 +5,8 @@
  *   log, Sandy Boulder). A player who steps next to one wakes it, unless the crab has become
  *   tolerant of them (crabs can only be fought while they are aggressive, Wiki);
  * - "attacked": wyrms and wyrmlings slithering on the ground rise when a player attacks them
- *   (Wiki). Until then they lie still, a superior Shadow Wyrm that has just spawned included;
+ *   (Wiki), the tick after the swing (rsprox captures, docs/wyrms.md). Until then they lie
+ *   still, a superior Shadow Wyrm that has just spawned included;
  * - "picked": Zanaris' zygomites stand as Fungi until a player picks one (rsprox captures,
  *   docs/dormant-npcs.md): the tick after arriving the player plays the pick animation, and
  *   on the next tick the cap leaps out as the zygomite, which can't be attacked until it has
@@ -35,6 +36,8 @@ const crabSquares = new Set();
 const watched = new Set();
 /** Awake NPCs -> { family, awakeId, idle, hiding (ticks left), rising (ticks left), target, wokenBy }. */
 const awake = new Map();
+/** Dormant "attacked" NPCs a player attacked this tick -> that player; they rise on the next. */
+const struck = new Map();
 /** Picked caps, not yet risen -> { player, at (where they picked), wait (ticks to the pick), ticks (then to the rise) }. */
 const picking = new Map();
 
@@ -168,9 +171,8 @@ function superiorEngages(event) {
 }
 
 /**
- * A player attacking a dormant "attacked" NPC wakes it; it never attacks in its dormant form;
- * nothing that is still rising attacks back; and a picked one can't be attacked until it has
- * risen (live disables its options).
+ * An "attacked" NPC never attacks in its dormant form (hit wakes it); nothing that is still
+ * rising attacks back; and a picked one can't be attacked until it has risen (live disables its options).
  */
 function onAttack(event) {
   const { attacker, target } = event;
@@ -178,31 +180,37 @@ function onAttack(event) {
     event.allow = false;
     return;
   }
-  // It never starts a fight; hit by something that isn't an attack (a cannon), it rises to answer.
+  // It never starts a fight; damaged by something that queued no hit, it rises to answer.
   if (attacker?.isNpc?.() && target?.isPlayer?.() && liesUntilAttacked(attacker)) {
-    if (attacker.getHitpoints() > 0 && attacker.getCombat().getAttacker?.() === target) wake(attacker, target);
+    if (attacker.getHitpoints() > 0 && attacker.getCombat().getAttacker?.() === target) struck.set(attacker, target);
     event.allow = false;
     return;
   }
   const rising = awake.get(target);
   if (attacker?.isPlayer?.() && rising?.rising > 0 && rising.family.trigger === "picked") {
     event.allow = false;
-    return;
   }
-  if (!attacker?.isPlayer?.() || !target?.isNpc?.() || awake.has(target) || target.getHitpoints() <= 0) return;
-  if (dormantIds.get(target.getId())?.family.trigger === "attacked") wake(target, attacker);
 }
 
 /**
- * Risen: free to move, and goes for whoever woke it. The rise was its reaction, so the flinch
- * delay of the hit that woke it doesn't add to it (a superior Shadow Wyrm hit as it rises
- * attacks 2 ticks later, docs/wyrms.md).
+ * "combat:hit-queued" { player, target }: a player's swing, shot, cast or cannonball at a dormant
+ * "attacked" NPC, hit or miss. Not the canAttack check, which also runs for clicks from afar and
+ * ones refused later (too low a Slayer level).
+ */
+function hit({ player, target }) {
+  if (target?.isNpc?.() && target.getHitpoints() > 0 && liesUntilAttacked(target) && !struck.has(target)) struck.set(target, player);
+}
+
+/**
+ * Risen: free to move, and goes for whoever woke it. A hit landing while a wyrm rises doesn't
+ * delay its first attack (rsprox 1150: 2 ticks after the rise in 26 of 26, docs/wyrms.md), so
+ * its flinch delay is dropped.
  */
 function risen(npc, state) {
   state.rising = 0;
   npc.getMovementQueue().setBlockMovement(false);
   if (state.target?.isRegistered?.() && state.target.getHitpoints() > 0) {
-    npc.getCombat().setAttackDelay?.(0);
+    if (state.family.trigger === "attacked") npc.getCombat().setAttackDelay?.(0);
     npc.getCombat().attack(state.target);
   }
   state.target = null;
@@ -286,6 +294,10 @@ function tick() {
   for (const [npc, state] of awake) restTick(npc, state);
   // After the awake ones, so a cap that rises now starts its rise next tick.
   for (const [npc, state] of picking) pickTick(npc, state);
+  for (const [npc, player] of struck) {
+    struck.delete(npc);
+    if (npc.isRegistered() && npc.getHitpoints() > 0 && liesUntilAttacked(npc)) wake(npc, player);
+  }
 }
 
 /** Whether a task's optional bounding boxes contain the NPC's tile. */
@@ -301,6 +313,7 @@ function inTaskArea(task, location) {
 function killed({ killer, npc }) {
   awake.delete(npc);
   picking.delete(npc);
+  struck.delete(npc);
   if (!killer?.isPlayer?.()) return;
   const name = npc.getCurrentDefinition?.()?.getName?.();
   for (const task of DATA?.diary ?? []) {
@@ -330,8 +343,9 @@ module.exports = {
     pluginApi.onNpcDeath(killed);
     pluginApi.onCustomEvent("bestiary:encounters", describeEncounters);
     pluginApi.onCustomEvent("slayer:superior-engages", superiorEngages);
+    pluginApi.onCustomEvent("combat:hit-queued", hit);
     pluginApi.onCanAttack(onAttack);
     pluginApi.onNpcInteraction("Fungi", { Pick: pick });
   },
-  _test: { start, track, tick, wake, sleep, killed, onAttack, pick, inTaskArea, watched, awake, picking, crabSquares, dormantIds },
+  _test: { start, track, tick, wake, sleep, killed, onAttack, hit, pick, inTaskArea, watched, awake, picking, struck, crabSquares, dormantIds },
 };

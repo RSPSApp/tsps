@@ -12,7 +12,7 @@ const { Location } = require("../dist/game/model/Location");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const Crabs = require("../plugins/npcs/DormantNpcs.plugin");
-const { start, track, wake, killed, onAttack, pick, watched, awake, picking, crabSquares, dormantIds } = Crabs._test;
+const { start, track, wake, killed, onAttack, hit, pick, watched, awake, picking, struck, crabSquares, dormantIds } = Crabs._test;
 
 const core = PluginManager.getCoreApi();
 const events = [];
@@ -38,6 +38,7 @@ beforeEach(() => {
   watched.clear();
   awake.clear();
   picking.clear();
+  struck.clear();
 });
 
 function createCrab(id, x, y) {
@@ -277,19 +278,25 @@ test("a wyrm rises when attacked, doesn't fight back while rising, then attacks;
   const event = { attacker: player, target: wyrm, allow: null };
   onAttack(event);
   assert.equal(event.allow, null, "the player's attack goes ahead");
-  assert.equal(wyrm.getId(), 8611);
+  runTicks();
+  assert.equal(wyrm.getId(), 8610, "being allowed to attack it doesn't wake it: the attack does");
+  hit({ player, target: wyrm });
+  assert.equal(wyrm.getId(), 8610);
+  runTicks();
+  assert.equal(wyrm.getId(), 8611, "the tick after the swing");
   assert.deepEqual(wyrm.log, ["anim 8268"], "wyrm_transition_up");
   const back = { attacker: wyrm, target: player, allow: null };
   onAttack(back);
   assert.equal(back.allow, false, "no attacking while it rises");
-  runTicks(3);
-  assert.deepEqual(wyrm.attacked, [player], "risen after 3 ticks (90 client cycles)");
+  runTicks(2);
+  assert.deepEqual(wyrm.attacked, [player], "attacks 2 ticks after the rise (rsprox 1150)");
   const later = { attacker: wyrm, target: player, allow: null };
   onAttack(later);
   assert.equal(later.allow, null);
-  onAttack({ attacker: player, target: wyrm, allow: null });
+  hit({ player, target: wyrm });
+  runTicks();
   assert.equal(wyrm.log.length, 1, "an awake wyrm doesn't rise again");
-  runTicks(19);
+  runTicks(18);
   wyrm.log.length = 0;
   runTicks();
   assert.deepEqual(wyrm.log, ["anim 8269"], "wyrm_transition_down after 20 ticks out of combat");
@@ -301,7 +308,8 @@ test("a wyrm rises when attacked, doesn't fight back while rising, then attacks;
 
 test("a dormant crab is not woken by an attack, and a wyrm not by walking past it", () => {
   const crab = createCrab(5936, 1751, 3471);
-  onAttack({ attacker: createPlayer(1740, 3470), target: crab, allow: null });
+  hit({ player: createPlayer(1740, 3470), target: crab });
+  runTicks();
   assert.equal(crab.getId(), 5936);
   const wyrm = createCrab(16297, 2600, 2203);
   const player = createPlayer(2601, 2203, { npcs: [wyrm] });
@@ -426,8 +434,10 @@ test("a superior Shadow Wyrm never attacks burrowed: it rises when its player at
     assert.equal(wyrm.getId(), dormant, "nor does trying wake it");
     assert.deepEqual(wyrm.log, []);
 
-    onAttack({ attacker: player, target: wyrm, allow: null });
-    assert.equal(wyrm.getId(), risenId);
+    hit({ player, target: wyrm });
+    assert.equal(wyrm.getId(), dormant, "still burrowed on the tick of the swing");
+    runTicks(1);
+    assert.equal(wyrm.getId(), risenId, "risen the tick after");
     assert.deepEqual(wyrm.log, ["anim 8761"], "superior_wyrm_transition_up");
     runTicks(1);
     const rising = { attacker: wyrm, target: player, allow: null };
@@ -443,7 +453,7 @@ test("a superior Shadow Wyrm never attacks burrowed: it rises when its player at
   }
 });
 
-test("a burrowed wyrm hit by something other than an attack (a cannon) rises to answer it", () => {
+test("a burrowed wyrm damaged by something that queued no hit rises to answer it", () => {
   const wyrm = createCrab(8610, 1270, 10186);
   const player = createPlayer(1271, 10186);
   const combat = wyrm.getCombat();
@@ -451,7 +461,8 @@ test("a burrowed wyrm hit by something other than an attack (a cannon) rises to 
   const answer = { attacker: wyrm, target: player, allow: null };
   onAttack(answer);
   assert.equal(answer.allow, false, "not from the burrowed form");
+  runTicks(1);
   assert.equal(wyrm.getId(), 8611);
-  runTicks(3);
+  runTicks(2);
   assert.deepEqual(wyrm.attacked, [player]);
 });

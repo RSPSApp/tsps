@@ -19,9 +19,11 @@ The dormant and awake forms were never switched, and their combat animations wer
 ## Waking and sinking
 
 `DormantNpcs.plugin.js` ([dormant-npcs.md](dormant-npcs.md)), family trigger `attacked`:
-1. **A player attacks a dormant wyrm:** it becomes its awake form with that form's hitpoints and plays `wyrm_transition_up` (8268, 90 client cycles: 3 ticks). The player's attack goes ahead.
+1. **A player attacks a dormant wyrm:** the tick after the swing, shot or cast (hit or miss), it becomes its awake form with that form's hitpoints and plays `wyrm_transition_up` (8268). The attack goes ahead; a refused one (too low a Slayer level) doesn't wake it.
 2. **While it rises,** it doesn't move or attack.
-3. **Then** it attacks whoever woke it.
+3. **2 ticks after it starts to rise** it attacks whoever woke it, cutting the animation (90 client cycles) short. A hit landing meanwhile doesn't delay it.
+
+   rsprox 1150 (131 wyrmling rises): the swing came the tick before in 68 of the 69 rises that came with a hit, and the attack 2 ticks after in 105 of the 121 followed by one within 12. The reviewer's 1002438 shows the same for a wyrm and a superior Shadow Wyrm: swing, rise and hitsplat a tick later, attack 3 ticks after the swing. Ranged and magic from afar aren't recorded; they wake it the same way here.
 4. **Out of combat for 20 ticks,** it walks back to where it lay and sinks with `wyrm_transition_down` (8269, 60 cycles: 2 ticks), dormant again and healed.
 
 ## Combat
@@ -49,6 +51,6 @@ A capture would settle these. It should include: attacks on a wyrm from range, t
 
 ## Superior wyrms
 
-A Shadow Wyrm spawns in its dormant form and lies still until its player attacks it, unlike the other superiors, which go for the player (`slayer:superior-engages`). It then rises with its own `superior_wyrm_transition_up` (8761, 60 cycles: 2 ticks) and attacks when that is over. It casts `superior_wyrm_range_proj` (1814) and otherwise shares the wyrm's animations, impact and sink.
+A Shadow Wyrm spawns in its dormant form and lies still until its player attacks it, unlike the other superiors, which go for the player (`slayer:superior-engages`). It then rises with its own `superior_wyrm_transition_up` (8761, 60 cycles: 2 ticks), the tick after the swing, and attacks when that is over. It casts `superior_wyrm_range_proj` (1814) and otherwise shares the wyrm's animations, impact and sink.
 
-The Wiki lists a single max hit (28; 41 bloodthirsty). The NPC max hit formula gives exactly that for their melee, and 25 (37) for their magic; it also gives the ordinary wyrm's known 10 and 13. The split is inferred. A recording seen by the reviewer of RSPSApp/tsps#7866 (1002438, not public) shows the rest: spawned burrowed, it did nothing for 14 ticks with the player 4 tiles away, rose the tick after their Attack, first attacked 2 ticks later, and hit 28 in melee. Nothing is recorded of the bloodthirsty one; the Wiki lists both as not aggressive.
+The Wiki lists a single max hit (28; 41 bloodthirsty). The NPC max hit formula gives exactly that for their melee, and 25 (37) for their magic; it also gives the ordinary wyrm's known 10 and 13. The split is inferred. A recording seen by the reviewer of RSPSApp/tsps#7866 (1002438, not public) shows the rest: spawned burrowed, it did nothing for 14 ticks with the player 4 tiles away, rose the tick after their swing, first attacked 2 ticks later, and hit 28 in melee. Nothing is recorded of the bloodthirsty one; the Wiki lists both as not aggressive.

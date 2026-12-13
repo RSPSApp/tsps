@@ -31,9 +31,10 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3222, 3218);
   const api = PluginManager.createApi("ShadowWyrmTest");
-  require("../plugins/skills/Slayer.plugin").register(api);
-  require("../plugins/npcs/Wyrms.plugin").register(api);
+  // The plugin loader's order: its canAttack handler runs before the Slayer level check.
   Dormant.register(api);
+  require("../plugins/npcs/Wyrms.plugin").register(api);
+  require("../plugins/skills/Slayer.plugin").register(api);
   Dormant._test.start(api);
   api.onCustomEvent("slayer:superior-spawn", (rule) => { rule.unlocked = true; });
   api.onCustomEvent("slayer:superior-again", (rule) => { rule.chance = 1; });
@@ -80,6 +81,44 @@ function record(npc) {
   return shown;
 }
 
+/** The player swings once at `npc`: its rise and first attack, as [ticks after the swing, animation, form]. */
+function opening(player, npc) {
+  const seen = [];
+  let swing = null;
+  const perform = npc.performAnimation.bind(npc);
+  npc.performAnimation = (animation) => { seen.push([World.getProcessCycle(), animation.getId(), npc.getId()]); return perform(animation); };
+  player.performAnimation = () => { swing ??= World.getProcessCycle(); };
+  player.getCombat().attack(npc);
+  for (let i = 0; i < 10 && seen.length < 2; i++) {
+    tick(npc, player);
+    if (swing != null) player.getCombat().reset();
+  }
+  const [rise, attack] = seen.map(([cycle, ...rest]) => [cycle - swing, ...rest]);
+  return { rise, attack };
+}
+
+test("an ordinary wyrm rises the tick after the swing and attacks 2 later; a refused click leaves it burrowed", (t) => {
+  const player = makePlayer();
+  const wyrm = PluginManager.spawnNpc({ id: 8610, x: 3223, y: 3218, z: 0, wanderRadius: 0 });
+  wyrm.setNeedsPlacement(false);
+  t.after(() => {
+    wyrm.getCombat().getHitQueue().clear();
+    PluginManager.removeNpc(wyrm);
+    TaskManager.cancelTasks(player.getIndex());
+    player.setRegistered(false);
+  });
+  player.getSkillManager().setMaxLevel(core.Skill.SLAYER, 1);
+  player.getSkillManager().setCurrentLevel(core.Skill.SLAYER, 1);
+  player.getCombat().attack(wyrm);
+  for (let i = 0; i < 5; i++) tick(wyrm, player);
+  assert.equal(wyrm.getId(), 8610, "62 Slayer needed: the attack is refused and it stays burrowed");
+  assert.equal(wyrm.getCombat().getTarget(), null);
+
+  player.getSkillManager().setMaxLevel(core.Skill.SLAYER, 99);
+  player.getSkillManager().setCurrentLevel(core.Skill.SLAYER, 99);
+  assert.deepEqual(opening(player, wyrm), { rise: [1, 8268, WYRM], attack: [3, 8270, WYRM] });
+});
+
 test("a superior Shadow Wyrm lies burrowed until attacked, rises, dies risen, and brings another burrowed one", (t) => {
   const player = makePlayer();
   const spawned = [];
@@ -106,15 +145,9 @@ test("a superior Shadow Wyrm lies burrowed until attacked, rises, dies risen, an
   assert.equal(superior.getId(), BURROWED);
   assert.equal(player.getHitpoints(), 99);
 
-  player.getCombat().attack(superior);
-  tick(superior, player);
-  assert.deepEqual(shown, [[8761, RISEN]], "attacked, it rises at once, as the risen form");
-  player.getCombat().reset();
-  let ticks = 0;
-  while (shown.length < 2 && ticks < 8) { tick(superior); ticks++; }
-  assert.equal(ticks, 2, "its first attack comes 2 ticks after the rise");
-  assert.ok([8270, 8271].includes(shown[1]?.[0]), `then attacks (${shown[1]})`);
-  assert.equal(shown[1][1], RISEN);
+  const fight = opening(player, superior);
+  assert.deepEqual(fight.rise, [1, 8761, RISEN], "it rises the tick after the swing, as the risen form");
+  assert.deepEqual(fight.attack, [3, 8270, RISEN], "and first attacks 3 ticks after the swing");
   assert.equal(Superiors.isSuperior(superior), true, "still a superior, for its XP and drops");
 
   const definition = superior.getCurrentDefinition();

@@ -147,6 +147,8 @@ function runPending(player, all = false) {
     if (!queue) return;
     for (const entry of queue.filter(entry => all || entry.at <= workTick)) {
         queue.splice(queue.indexOf(entry), 1);
+        // The growth rate is module state set as a farm is read: read this player's before their delayed action runs.
+        farmFor(player);
         entry.action();
     }
     if (!queue.length) PENDING.delete(player);
@@ -751,7 +753,7 @@ function cure(player, patch, useItem = true, usedId) {
         animate(player, ANIM.PRUNE_BRANCH);
         sound(player, SOUND.PRUNE_BRANCH);
         after(player, 3, () => {
-            if (!Model.willowBranches(state, Date.now()) || !give(player, Data.itemId("Willow branch"))) return;
+            if (stateFor(player, patch) !== state || !Model.willowBranches(state, Date.now()) || !give(player, Data.itemId("Willow branch"))) return;
             animate(player, -1);
             state.branches--;
             spam(player, "You cut a branch from the willow tree.");

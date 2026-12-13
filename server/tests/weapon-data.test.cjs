@@ -111,6 +111,8 @@ test("held-weapon stances are the game's own families", () => {
     [6528, [2065, 2064, 11466], "Tzhaar-ket-om uses the Dharok two-handed gait"],
     [12926, [813, 1205, 1210], "blowpipe ready, halberd gait"],
     [13263, [1652, 3293, 2847], "abyssal bludgeon ready/walk/run"],
+    [21006, [813, 1205, 1210], "staff ready, halberd gait"],
+    [23626, [813, 1205, 1210], "copy: staff ready, halberd gait"],
   ];
   for (const [id, want, label] of expected) {
     const row = byId.get(id);

@@ -65,7 +65,9 @@ function completeAreaContent(player, type, areaId) {
   for (const [diary, , task] of rules?.diaryTasks?.[areaId] ?? []) Common.api.emitCustomEvent("diary:task", { player, diary, task });
   for (const task of rules?.combatAchievements?.[areaId] ?? []) Common.api.emitCustomEvent("combat-achievements:complete", { player, task });
   const quests = rules?.quests?.[areaId];
-  if (Array.isArray(quests) && quests.length) Common.api.emitCustomEvent("league:complete-quests", { player, quests });
+  // `questRewards: false` (Raging Echoes): the quests complete quietly, with no item rewards and no per-quest lines.
+  const quiet = rules?.questRewards === false;
+  if (Array.isArray(quests) && quests.length) Common.api.emitCustomEvent("league:complete-quests", quiet ? { player, quests, items: false, announce: false } : { player, quests });
 }
 
 /** An unlock changes what the world map shades: the league's content is sent again. */

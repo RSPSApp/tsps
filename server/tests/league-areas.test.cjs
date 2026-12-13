@@ -184,6 +184,9 @@ test("Raging Echoes completes its starting area's quests with the area (Wiki, Ar
   const given = emitted.filter(([name, payload]) => name === "league:complete-quests" && payload.player === league).map(([, payload]) => payload.quests);
   assert.ok(given.some((quests) => quests.includes("Death to the Dorgeshuun") && quests.includes("Druidic Ritual")), "Misthalin's");
   assert.equal(given.some((quests) => quests.includes("Shilo Village")), false, "Karamja is not a start area");
+  const emits = emitted.filter(([name, payload]) => name === "league:complete-quests" && payload.player === league);
+  assert.ok(emits.every(([, payload]) => payload.items === false && payload.announce === false), "no item rewards and no per-quest lines (227/00075 tick 14461)");
+  assert.deepEqual(require("../plugins/modes/data/league-areas.json").leagues["5"].quests["11"], ["Enter the Abyss", "Rune Mysteries"], "the Wilderness");
 });
 
 test("Trailblazer League (2020) completes its starting area's quests with the area (Wiki, Areas)", () => {

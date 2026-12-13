@@ -32,6 +32,7 @@ KeyChests.register({
   onObjectInteraction: (name, options) => objects.set(name, { ...objects.get(name), ...options }),
   onItemOnObject: (item, object) => itemOnObject.push([item, object]),
   onItemOnItem: (a, b, fn) => itemOnItem.push([a, b, fn]),
+  onCustomEvent() {},
 });
 
 const obj = (name) => CacheDefinitions.getObjId(name);
@@ -51,6 +52,43 @@ test("every chest, key and loot item is in the cache, and each main table fits i
     }
   }
   assert.equal(Data.get().chests.find((entry) => entry.key === "larranBig").loot.main.reduce((sum, row) => sum + row.weight, 0), 60);
+});
+
+test("the H.A.M. small chests: each its own key (Wiki: Small chest), one open loc, the recorded lines and the Wiki's 150", () => {
+  const ham = { hamSteel: ["dttd_ham_chest_1", "dttd_key_1", "steel"], hamBronze: ["dttd_ham_chest_2", "dttd_key_2", "bronze"],
+    hamSilver: ["dttd_ham_chest_3", "dttd_key_3", "silver"], hamIron: ["dttd_ham_chest_4", "dttd_key_4", "iron"] };
+  for (const [key, [loc, keyName, metal]] of Object.entries(ham)) {
+    const entry = chest(key);
+    assert.equal(entry.locId, CacheDefinitions.getLocId(loc), key);
+    assert.equal(entry.keyId, obj(keyName), key);
+    assert.equal(CacheDefinitions.getItem(entry.keyId).name.toLowerCase(), `${metal} key`, key);
+    assert.equal(entry.openLocId, CacheDefinitions.getLocId("dttd_ham_chest_open"), key);
+    // YouTube 2023 (https://www.youtube.com/watch?v=m8FpSbzquxo): the wrong-key line, the find lines, open four ticks.
+    assert.equal(entry.locked, "You don't have the right key for that chest.");
+    assert.equal(entry.unlockLine, undefined, `${key}: no unlock line`);
+    assert.equal(entry.lootLine, `Your ${metal} key breaks in the lock.`);
+    assert.deepEqual([entry.findLines, entry.openTicks], [true, 4], key);
+    assert.equal(entry.loot.outOf, 150);
+    assert.deepEqual(entry.loot.main.map((row) => row.weight), [75, 6, 2, 3, 5, 6, 4, 6, 2, 5, 2, 5, 4, 4, 6, 2, 3, 3, 3, 4], key);
+    assert.ok(itemOnObject.some(([item, object]) => item === CacheDefinitions.getItem(entry.keyId).name && object === "Small chest"), key);
+  }
+  assert.ok(objects.get("Small chest")?.Open, "Small chest Open is hooked");
+  const coins = Loot.roll(chest("hamSteel"), 1, randoms(0, 0.5));
+  assert.deepEqual(coins.map((drop) => [drop.itemId, drop.amount]), [[obj("coins"), 50]]);
+  assert.deepEqual(Loot.roll(chest("hamSteel"), 1, randoms(0, 0)), [], "a roll of 0 coins gives nothing");
+  const four = Loot.roll(chest("hamIron"), 1, randoms(81 / 150));
+  assert.deepEqual(four.map((drop) => drop.itemId), ["diamond", "strung_sapphire_amulet", "sapphire_necklace", "sapphire_ring"].map(obj));
+  assert.deepEqual(Loot.roll(chest("hamBronze"), 1, randoms(84 / 150)).map((drop) => drop.itemId), [obj("ruby_necklace")]);
+  assert.deepEqual(Loot.roll(chest("hamSilver"), 1, randoms(130 / 150)).map((drop) => drop.itemId), [obj("gold_necklace")],
+    "the table's gold necklace, not the price formula's gold amulet");
+  // The other chests keep their lines, no find lines and how long they show open.
+  for (const key of ["crystal", "brimstone", "elven", "moon"]) {
+    assert.deepEqual([chest(key).unlockLine, chest(key).lootLine], ["You unlock the chest with your key.", "You find some treasure in the chest!"], key);
+  }
+  for (const entry of Data.get().chests.filter((entry) => !entry.key.startsWith("ham"))) {
+    assert.equal(entry.findLines, undefined, entry.key);
+    assert.equal(entry.openTicks, entry.key === "moon" ? 2 : undefined, entry.key);
+  }
 });
 
 test("the crystal chest always gives an uncut dragonstone; spinach roll with 2,000 coins on 34/128", () => {
@@ -193,10 +231,12 @@ function createLockerPlayer({ key = 1, free = 27, amulet = null } = {}) {
     animations: [],
     attributes: new Map(),
     sendMessage: (message) => player.messages.push(message),
+    /** A typed line, recorded as "spam: <line>" when it goes out as spam. */
+    spam: (type, message) => player.messages.push(type === core.ChatType.SPAM ? `spam: ${message}` : `${type}: ${message}`),
     performAnimation: (animation) => player.animations.push(animation.getId()),
     getAttribute: (name) => player.attributes.get(name),
     setAttribute: (name, value) => player.attributes.set(name, value),
-    getPacketSender: () => ({ sendSound: (id) => player.sounds.push(id), sendVarbit() {} }),
+    getPacketSender: () => ({ sendSound: (id) => player.sounds.push(id), sendVarbit() {}, sendTypedMessage: (type, message) => player.spam(type, message) }),
     getEquipment: () => ({ getItems: () => [null, null, amulet == null ? null : { getId: () => amulet }] }),
     getSkillManager: () => ({ getMaxLevel: () => 99 }),
     getInventory: () => ({
@@ -215,14 +255,18 @@ function lockerObject() {
   return { getLocation: () => location, getType: () => 10, getFace: () => 0 };
 }
 
-/** Runs the server's tasks for n ticks, recording the locker's loc swaps instead of placing them. */
+/**
+ * Runs the server's tasks for n ticks, recording the chest's loc swaps instead of placing them: the
+ * id swapped in place, or "registered <id>" for a loc added on top.
+ */
 function ticks(n, registered = []) {
-  const real = core.ObjectManager.register;
-  core.ObjectManager.register = (object) => registered.push(object.getId());
+  const { register, replaceInPlace } = core.ObjectManager;
+  core.ObjectManager.register = (object) => registered.push(`registered ${object.getId()}`);
+  core.ObjectManager.replaceInPlace = (_outgoing, incoming) => registered.push(incoming.getId());
   try {
     for (let i = 0; i < n; i++) core.TaskManager.process();
   } finally {
-    core.ObjectManager.register = real;
+    Object.assign(core.ObjectManager, { register, replaceInPlace });
   }
 }
 
@@ -343,7 +387,7 @@ function createMoonPlayer({ key = 1 } = {}) {
   const player = createLockerPlayer({ key: 0 });
   if (key) player.inventory.set(obj("varlamore_key"), key);
   player.performAnimation = (animation) => player.animations.push([animation.getId(), animation.getDelay?.() ?? animation.delay]);
-  player.getPacketSender = () => ({ sendSound: (id, _loops, delay) => player.sounds.push([id, delay]), sendVarbit() {} });
+  player.getPacketSender = () => ({ sendSound: (id, _loops, delay) => player.sounds.push([id, delay]), sendVarbit() {}, sendTypedMessage: (type, message) => player.spam(type, message) });
   return player;
 }
 
@@ -363,21 +407,34 @@ test("the moon key chest: the Wiki's 107-part table, 1/5,000 onyx then 1/500 hel
   assert.equal(Loot.roll(chest("elven"), 1, randoms(0)).length, 1, "other chests' pre-rolls stay the whole reward");
 });
 
-test("opening the moon key chest: sound 77 and the unlock line, then sound 76, the key, the loot, and the chest open for two ticks", () => {
+/** Records what the inventory holds of `itemId` and of everything given as each line goes out. */
+function heldAtLines(player, itemId) {
+  const held = new Map();
+  const told = player.sendMessage;
+  player.sendMessage = (message) => {
+    held.set(message, [player.inventory.get(itemId) ?? 0, player.added.length]);
+    told(message);
+  };
+  return held;
+}
+
+test("opening the moon key chest: sound 77 and the unlock line as spam, then the loot line, the key, the loot and sound 76, and the chest open for two ticks", () => {
   const player = createMoonPlayer({ key: 2 });
+  const held = heldAtLines(player, obj("varlamore_key"));
   const registered = [];
   const openchest = CacheDefinitions.getSeqId("human_openchest");
   const closed = CacheDefinitions.getLocId("varlamore_moon_chestclosed");
   const openLoc = CacheDefinitions.getLocId("varlamore_moon_chestopen");
   withRandom([0.5, 0.5, 0], () => {
     Chests.openChest(moon(), player, lockerObject());
-    assert.deepEqual([player.animations, player.sounds, player.messages], [[[openchest, 10]], [[77, 10]], ["You unlock the chest with your key."]]);
+    assert.deepEqual([player.animations, player.sounds, player.messages], [[[openchest, 10]], [[77, 10]], ["spam: You unlock the chest with your key."]]);
     ticks(1, registered);
   });
   assert.equal(player.inventory.get(obj("varlamore_key")), 1, "one key goes");
   assert.deepEqual(player.sounds, [[77, 10], [76, 45]]);
   assert.deepEqual(player.added, [[obj("sunfiresplinter"), 250], [obj("dragonstone"), 1]]);
   assert.deepEqual(player.messages.slice(1), ["You find some treasure in the chest!"]);
+  assert.deepEqual(held.get("You find some treasure in the chest!"), [2, 0], "the loot line goes out before the key and the loot");
   assert.deepEqual(registered, [openLoc]);
   ticks(1, registered);
   assert.deepEqual(registered, [openLoc], "still open a tick later");
@@ -387,6 +444,28 @@ test("opening the moon key chest: sound 77 and the unlock line, then sound 76, t
   // The league's two moon chest tasks read the chest's data key (its in-game name is just "Chest").
   const opened = events.filter(([name]) => name === "chests:opened").map(([, payload]) => [payload.chest, payload.key]);
   assert.deepEqual(opened.at(-1), ["Chest", "moon"]);
+});
+
+test("opening the brimstone chest (rsprox 2962): the unlock line as spam, then the loot line before the key and the loot change the inventory, and its varbit open for a tick", () => {
+  const brimstone = chest("brimstone");
+  const player = createLockerPlayer({ key: 0 });
+  player.inventory.set(brimstone.keyId, 1);
+  const held = heldAtLines(player, brimstone.keyId);
+  const varbits = [];
+  player.getPacketSender = () => ({ sendSound() {}, sendVarbit: (id, value) => varbits.push([id, value]), sendTypedMessage: (type, message) => player.spam(type, message) });
+  withRandom([], () => {
+    Chests.openChest(brimstone, player, lockerObject());
+    assert.deepEqual(player.messages, ["spam: You unlock the chest with your key."]);
+    ticks(1);
+  });
+  assert.deepEqual(varbits, [[brimstone.varbitId, 1]], "the chest shows open");
+  assert.deepEqual(player.messages.slice(1), ["You find some treasure in the chest!"]);
+  assert.deepEqual(held.get("You find some treasure in the chest!"), [1, 0], "the line goes out before the key and the loot");
+  assert.equal(player.inventory.get(brimstone.keyId), 0, "the key goes");
+  assert.ok(player.added.length > 0, "the loot comes");
+  ticks(1);
+  assert.deepEqual(player.messages.slice(2), ["You have opened the Brimstone chest once."]);
+  assert.deepEqual(varbits, [[brimstone.varbitId, 1], [brimstone.varbitId, 0]], "and closes");
 });
 
 test("the moon key chest's splinters and huasca seeds don't count towards the collection log; its other loot does", () => {
@@ -454,4 +533,95 @@ test("a chest's loot passes through \"drops:rolled\" with the chest's name, and 
   assert.deepEqual(player.added.map(([itemId]) => itemId), [obj("sunfiresplinter"), obj("uncut_onyx")]);
   const obtained = events.slice(from).filter(([name]) => name === "collection-log:obtain").map(([, { itemId }]) => itemId);
   assert.ok(obtained.includes(obj("uncut_onyx")), "the collection log gets the item given");
+});
+
+// Last in the file: it loads every plugin into the real engine, over the stand-in registration above.
+test("the Elven chest on the real engine, walked up to (rsprox 1149, revision 237): step S, face S+1, open S+2 with the unlock line as spam, a tick later the lines and the open varbit, closed the tick after", (t) => {
+  const path = require("node:path");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+  process.env.DISABLE_PLAYER_BOTS = "1";
+  PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core.ObjectDefinition.init();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3273, 6082);
+  PluginManager.emitServerStartup({});
+  t.after(() => PluginManager.emitServerShutdown({}));
+  const openVarbit = CacheDefinitions.getVarbitId("prif_crystal_chest_open");
+  assert.equal(openVarbit, 9296);
+  let index = 3900;
+  /** A player at (x, y) on the chest's level; `f.log` collects what they are told and shown, by tick. */
+  const elf = (x, y) => {
+    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const p = new Player(new PlayerSession(channel));
+    p.setIndex(index++);
+    p.setUsername(`keychest${p.getIndex()}`);
+    p.setRegistered(true);
+    p.setAttribute("bot-skip-persistence", true);
+    p.setLocation(new core.Location(x, y, 2));
+    p.needsPlacement = false;
+    for (let slot = 0; slot < 28; slot++) p.getInventory().setItem(slot, new core.Item(-1, 0));
+    const f = { p, log: [], clock: 0 };
+    const note = (entry) => f.log.push(`${f.clock} ${entry}`);
+    const sender = p.getPacketSender();
+    t.mock.method(sender, "sendMessage", (text) => { note(text); return sender; });
+    t.mock.method(sender, "sendTypedMessage", (type, text) => { note(`${type === core.ChatType.SPAM ? "spam" : type}: ${text}`); return sender; });
+    const sendSound = sender.sendSound.bind(sender);
+    t.mock.method(sender, "sendSound", (id, ...rest) => { note(`sound ${id}`); return sendSound(id, ...rest); });
+    const sendVarbit = sender.sendVarbit.bind(sender);
+    t.mock.method(sender, "sendVarbit", (id, value) => { note(`varbit ${id}=${value}`); return sendVarbit(id, value); });
+    const animate = p.performAnimation.bind(p);
+    t.mock.method(p, "performAnimation", (animation) => { note(`anim ${animation.getId()}`); return animate(animation); });
+    const face = p.setPositionToFace.bind(p);
+    t.mock.method(p, "setPositionToFace", (location, ...rest) => {
+      if (location) note(`face ${location.getX()},${location.getY()}`);
+      return face(location, ...rest);
+    });
+    t.after(() => {
+      core.World.unregisterPlayerPosition(p);
+      p.setRegistered(false);
+      core.TaskManager.cancelTasks(p.getIndex());
+      core.TaskManager.cancelTasks(p);
+    });
+    return f;
+  };
+  const tick = (f, n) => {
+    const steps = [];
+    for (let i = 0; i < n; i++) {
+      core.World.processCycle++;
+      f.clock++;
+      core.TaskManager.process();
+      f.p.setNeedsPlacement(false);
+      const before = f.p.getLocation().clone();
+      f.p.getMovementQueue().process();
+      core.TaskManager.processWalkTo(f.p.getIndex());
+      if (!f.p.getLocation().equals(before)) steps.push(f.clock);
+    }
+    return steps;
+  };
+  const at = (f, n) => f.log.filter((line) => line.startsWith(`${n} `)).map((line) => line.replace(/^\d+ /, ""));
+  // The client clicks the chest's multiloc (37342) on its tile.
+  const key = obj("prif_crystal_key");
+  const f = elf(3270, 6082);
+  f.p.getInventory().add(new core.Item(key, 1));
+  new ObjectActionPacketListener().executeAction(f.p, 37342, 3273, 6082, 1);
+  const steps = tick(f, 7);
+  const S = steps.at(-1);
+  assert.ok(S > 0, f.log.join(" | "));
+  assert.ok(at(f, S + 1).some((line) => line.startsWith("face 3273,")), `faces the chest on S+1: ${f.log.join(" | ")}`);
+  const T = S + 2;
+  assert.ok(at(f, T).includes("anim 536") && at(f, T).includes("sound 2402") && at(f, T).includes("spam: You unlock the chest with your key."),
+    `S+2: ${f.log.join(" | ")}`);
+  assert.equal(f.log.filter((line) => /anim 536|sound 2402|unlock the chest/.test(line)).length, 3, "nothing of it before S+2");
+  assert.ok(at(f, T + 1).includes("You find some treasure in the chest!") && at(f, T + 1).includes("You have opened the crystal chest once."),
+    `T+1: ${f.log.join(" | ")}`);
+  assert.ok(at(f, T + 1).includes(`varbit ${openVarbit}=1`) && at(f, T + 2).includes(`varbit ${openVarbit}=0`), f.log.join(" | "));
+  assert.equal(f.p.getInventory().contains(key), false, "the key is gone");
+
+  // Without a key: the chest's locked line, with the lock sound.
+  const keyless = elf(3272, 6082);
+  new ObjectActionPacketListener().executeAction(keyless.p, 37342, 3273, 6082, 1);
+  tick(keyless, 3);
+  assert.ok(at(keyless, 1).includes("This chest is securely locked shut.") && at(keyless, 1).includes("sound 2402"), keyless.log.join(" | "));
 });

@@ -201,9 +201,14 @@ test('Ruff inspection completion survives a closed conversation and relog: dog I
   assert.equal(h.quest.getStage(p), 35);
   assert.equal(p.varbits.get(STAGE_VARBIT), 35);
   p.moveTo(new core.Location(3197, 3414, 0));
-  h.areas[0].process(p);
+  h.tick(1);
   const dog = h.npcs.findLast(npc => !npc.removed && npc.id === N.STRAY_DOG_8);
   assert.ok(dog.walkingTo, 'the Cooks Guild route starts after the recovered line');
+  assert.equal(h.hooks.onPlayerProcess, undefined, 'players without a route cost nothing');
+  const running = h.tasks.filter(task => task.isRunning()).length;
+  h.hooks.onPlayerLogout.forEach(fn => fn({ player: p }));
+  h.tick(1);
+  assert.equal(h.tasks.filter(task => task.isRunning()).length, running - 1, 'the route task ends with the route');
 });
 
 test('Ruff dog sniff reminder cannot skip the goblin trade; the second-puppy conversation still advances to stage 80', () => {
@@ -263,4 +268,24 @@ test('Ruff final hand-in consumes the puppies and completes at the cache thresho
   clean(p);
   h.namedNpcs.get('Talia')['Talk-to']({ player: p, npcId: N.TALIA_2 });
   assert.equal(transcripts.at(-1).variant, 'post-quest-dialogue');
+});
+
+test('issue 4383: the quest leaves west Varrock, the Grand Exchange and Barbarian Village to a PvP world', () => {
+  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
+  const { WORLD_ZONE_BOUNDARIES } = require('../dist/game/definition/WorldDefinition');
+  const everywhere = new core.Boundary(0, 0x3fff, 0, 0x3fff, 0), areaCount = AreaManager.areas.length, startup = [];
+  WORLD_ZONE_BOUNDARIES.pvp.push(everywhere);
+  try {
+    AreaManager.areas.push(...harness().areas);
+    require('../plugins/areas/Wilderness.plugin').register({
+      ...PluginManager.createApi('Wilderness'), onServerStartup: handler => startup.push(handler),
+    });
+    startup.forEach(handler => handler());
+    for (const [x, y] of [[3178, 3425], [3164, 3478], [3081, 3420]]) {
+      assert.equal(AreaManager.get(new core.Location(x, y, 0))?.getName(), 'WildernessArea', `${x},${y}`);
+    }
+  } finally {
+    AreaManager.areas.length = areaCount;
+    WORLD_ZONE_BOUNDARIES.pvp.splice(WORLD_ZONE_BOUNDARIES.pvp.indexOf(everywhere), 1);
+  }
 });

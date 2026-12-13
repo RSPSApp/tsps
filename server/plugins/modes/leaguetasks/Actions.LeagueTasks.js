@@ -17,7 +17,7 @@
  *   stack size the item must be worn with ("a stack of at least 100 Black Chinchompas").
  * - `produce { items, count }`: that many of the items made or gathered, whatever the skill:
  *   `skills:produced` { itemId, amount } (cooking, crafting, fletching, herblore, smithing),
- *   `fishing:success` { itemId }, `woodcutting:success` { logId, logAmount? }, `mining:success` { itemId } and
+ *   `fishing:success` { itemId }, `woodcutting:success` { logId, logAmount? }, `mining:success` { itemId, amount? } and
  *   `runecrafting:success` { runeId, rolls, amountPerEssence }.
  * - `hunt { npcs, count }`: creatures caught, `hunter:success` { npcId }.
  * - `pickpocket { npcs, count }`: pockets picked, `thieving:success` { method: "pickpocket", target }.
@@ -1089,7 +1089,11 @@ module.exports = function attach(api) {
   api.onCustomEvent("drift-net:caught", (event) => obtained("drift-net", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("fishing:junk", (event) => obtained("fishing", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("hunter:impling-loot", implingLoot);
-  api.onCustomEvent("random-events:reward", (event) => obtained("random-event", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
+  api.onCustomEvent("random-events:reward", (event) => {
+    const reward = { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 };
+    obtained("random-event", reward);
+    if (event.source) obtained(event.source, reward);
+  });
   api.onCustomEvent("phantom-muspah:frozen-cache", (event) => obtained("cache-open", { player: event.player, itemId: event.itemId, amount: 1 }));
   api.onCustomEvent("woodcutting:nest-search", nestSearch);
   api.onCustomEvent("motherlode:nuggets", nuggets);

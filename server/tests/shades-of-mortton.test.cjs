@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/shades-of-mortton.test.cjs
 //
-// Shades of Mort'ton's minigame against the rsprox recordings (232/03119: shadows rising and sinking,
-// their remains; 227/01858: the catacombs' entrance, a tomb door and a chest) and the Wiki (the
-// chests' loot and coins).
+// Shades of Mort'ton's minigame against the rsprox recordings (232/03119: the shades'
+// remains; 227/01858: the catacombs' entrance, a tomb door and a chest) and the Wiki (the
+// chests' loot and coins). Their shadows rising and sinking: tests/shade-shadows-rise.test.cjs.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { test, before, after, describe, mock } = require('node:test');
@@ -16,7 +16,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { TaskManager } = require('../dist/game/task/TaskManager');
 const { Location } = require('../dist/game/model/Location');
 
-let Common, Shades, Catacombs, Pyres, hooks, core;
+let Common, Catacombs, Pyres, hooks, core;
 
 function chain(map, key, fn) {
   const prior = map.get(key);
@@ -36,6 +36,7 @@ before(async () => {
     onItemAction: (name, actions) => { for (const [op, fn] of Object.entries(actions)) chain(hooks.objects, name + ':' + op, fn); },
     onObjectInteraction: (name, actions) => { for (const [op, fn] of Object.entries(actions)) chain(hooks.objects, `${name}:${op}`, fn); },
     onNpcHitModify: (fn) => hooks.npcHit.push(fn),
+    onAttackTiming() {},
     onNpcDeath: (fn) => hooks.npcDeath.push(fn),
     onCustomEvent: (name, fn) => { hooks.events[name] = fn; },
     // As PluginManager.emitItemOnObject: every hook sees the event until one handles it.
@@ -58,7 +59,6 @@ before(async () => {
   };
   require('../plugins/minigames/ShadesOfMortton.plugin').register(api);
   Common = require('../plugins/minigames/shadesofmortton/Common.ShadesOfMortton');
-  Shades = require('../plugins/minigames/shadesofmortton/Shades.ShadesOfMortton');
   Catacombs = require('../plugins/minigames/shadesofmortton/Catacombs.ShadesOfMortton');
   Pyres = require('../plugins/minigames/shadesofmortton/Pyres.ShadesOfMortton');
 });
@@ -108,35 +108,11 @@ function fakePlayer(at = new Location(3485, 3321, 0)) {
 const key = (metal, colour) => Common.objId(`shadekey_${metal}_${colour}`);
 const loc = (name, x, y, face = 0) => new core.GameObject(Common.locId(name), new Location(x, y, 0), 0, face, null);
 
-function fakeShadow(id) {
-  const npc = { id, transform: null, anims: [], target: null, hp: 38,
-    getId: () => id, setNpcTransformationId(t) { npc.transform = t; }, performAnimation(a) { npc.anims.push(a.getId()); },
-    getCombat: () => ({ getTarget: () => npc.target }), getHitpoints: () => npc.hp };
-  return npc;
-}
-
 test('every shade drops its own remains, and only them (Loar remains from a Loar shadow or shade)', () => {
   const roll = (npcId) => { const event = { npcId, drops: [{ itemId: 526, amount: 1 }] }; hooks.events['npc-drops:roll'](event); return event.drops; };
   assert.deepEqual(roll(Common.npcId('shadeshadow_level1')), [{ itemId: Common.objId('shade_bones1'), amount: 1 }]);
   assert.deepEqual(roll(Common.npcId('shade_level3')), [{ itemId: Common.objId('shade_bones3'), amount: 1 }]);
   assert.deepEqual(roll(Common.npcId('shadeshadow_level6')), [{ itemId: Common.objId('shade_bones6'), amount: 1 }]);
-});
-
-test('a shadow rises into its shade when hit or fighting (shade_rise), and sinks back 68 ticks after its last fight', () => {
-  const hit = fakeShadow(Common.npcId('shadeshadow_level1'));
-  for (const fn of hooks.npcHit) fn({ npc: hit });
-  assert.equal(hit.transform, Common.npcId('shade_level1'));
-  assert.deepEqual(hit.anims, [1288]);
-  const fighter = fakeShadow(Common.npcId('shadeshadow_level2'));
-  fighter.target = {};
-  Shades.watch([fighter]);
-  Shades.process();
-  assert.equal(fighter.transform, Common.npcId('shade_level2'), 'it rose to fight');
-  fighter.target = null;
-  for (let i = 0; i < 67; i++) Shades.process();
-  assert.equal(fighter.transform, Common.npcId('shade_level2'));
-  Shades.process();
-  assert.equal(fighter.transform, -1, 'back to its shadow');
 });
 
 test("the hillside's wooden doors: refused without a key; with one, \"You use your Shade key...\" and inside 2 ticks on", () => {
@@ -816,99 +792,6 @@ test('a cremation key is asked as minigame:points (an answer is how many); coins
   }
 });
 
-/** Runs fn with World.getNpcsNear answering from `npcs` (radius and plane honoured) and World.getNpcs() refused. */
-function withNpcsNear(World, npcs, fn) {
-  const { getNpcs, getNpcsNear } = World;
-  World.getNpcs = () => { throw new Error('walked every NPC slot'); };
-  World.getNpcsNear = (at, radius) => npcs.filter((npc) => npc.getLocation().getZ() === at.getZ()
-    && Math.max(Math.abs(npc.getLocation().getX() - at.getX()), Math.abs(npc.getLocation().getY() - at.getY())) <= radius);
-  try {
-    return fn();
-  } finally {
-    World.getNpcs = getNpcs;
-    World.getNpcsNear = getNpcsNear;
-  }
-}
-
-test("shadows are looked for in their two regions only, and those hold every shadow spawn", () => {
-  const spawns = require('../data/definitions/npc-spawns.json');
-  const ids = new Set(Common.data.shades.map(({ shadow }) => Common.npcId(shadow)));
-  const keys = new Set(Common.data.shades.map(({ shadow }) => shadow));
-  const shadowSpawns = spawns.filter((s) => ids.has(s.id) || keys.has(s.key));
-  assert.ok(shadowSpawns.length > 0);
-  const inArea = (x, y, z) => Common.data.shadowAreas.some(([x0, y0, x1, y1, az]) => az === z && x >= x0 && x <= x1 && y >= y0 && y <= y1);
-  for (const s of shadowSpawns) assert.ok(inArea(s.x, s.y, s.level ?? 0), `shadow spawn at ${s.x},${s.y},${s.level} is in a shadow area`);
-
-  const at = (shadow, x, y, index) => Object.assign(shadow, { getLocation: () => new Location(x, y, 0), getIndex: () => index });
-  const catacombs = at(fakeShadow(Common.npcId('shadeshadow_level3')), 3472, 9705, 7);
-  const elsewhere = at(fakeShadow(Common.npcId('shadeshadow_level3')), 3222, 3218, 3);
-  catacombs.target = {};
-  elsewhere.target = {};
-  Shades.watch([]);
-  withNpcsNear(core.World, [catacombs, elsewhere], () => Shades.process());
-  assert.equal(catacombs.transform, Common.npcId('shade_level3'), 'the catacombs shadow was found and rose to fight');
-  assert.equal(elsewhere.transform, null, 'one outside the areas is not watched');
-  Shades.risen.delete(catacombs);
-  Shades.watch([]);
-});
-
-test("shadowReach covers a shadow's wander radius and how far a fight can lead it from its spawn", () => {
-  const { NpcSpawnDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader');
-  const spawns = require('../data/definitions/npc-spawns.json');
-  const ids = new Set(Common.data.shades.map(({ shadow }) => Common.npcId(shadow)));
-  for (const s of spawns.filter((each) => ids.has(each.id))) {
-    assert.ok((s.radius ?? NpcSpawnDefinitionLoader.DEFAULT_WANDER_RADIUS) <= Common.data.shadowReach, `the shadow at ${s.x},${s.y} wanders within reach`);
-  }
-  for (const id of ids) {
-    const follow = core.NpcDefinition.forId(id).getCombatFollowDistance();
-    assert.ok(follow + 1 <= Common.data.shadowReach, `shadow ${id} is walked home within reach of its spawn (follow distance ${follow})`);
-  }
-});
-
-test("a real shadow that walked out of its spawn region is still found, and rises when it fights", () => {
-  // Review of #6062: the Loar shadow spawned at 3489,3267 can walk south to 3489,3263, below the region (y 3264+).
-  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
-  const { PathFinder } = require('../dist/game/model/movement/path/PathFinder');
-  const { World } = core;
-  RegionManager.loadMapFiles(3489, 3267);
-  const LOAR_SHADOW = Common.npcId('shadeshadow_level1');
-  const walkOut = () => {
-    const npc = new NPC(LOAR_SHADOW, new Location(3489, 3267, 0));
-    npc.getMovementCoordinator().setRadius(5);
-    assert.equal(World.getNpcs().add(npc), true);
-    PathFinder.calculateWalkRoute(npc, 3489, 3263);
-    for (let i = 0; i < 8 && !(npc.getLocation().getY() === 3263); i++) npc.getMovementQueue().process();
-    assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [3489, 3263], 'it walked out of the region by its real route');
-    return npc;
-  };
-  const fight = (npc) => {
-    const target = new NPC(LOAR_SHADOW, npc.getLocation().clone().add(0, -1));
-    npc.getCombat().setTarget(target);
-    return () => { npc.getCombat().setTarget(null); Shades.risen.delete(npc); World.getNpcs().removes(npc); };
-  };
-
-  // Never watched before (a fresh list), found there by a refresh: the widened area holds it.
-  Shades.watch([]);
-  const fresh = walkOut();
-  const endFresh = fight(fresh);
-  try {
-    Shades.process();
-    assert.equal(fresh.getId(), Common.npcId('shade_level1'), 'a refresh finds it outside the region and it rises');
-  } finally { endFresh(); }
-
-  // Watched while home, then walked further than any area: still the same watched NPC.
-  const home = new NPC(LOAR_SHADOW, new Location(3489, 3267, 0));
-  assert.equal(World.getNpcs().add(home), true);
-  Shades.watch([]);
-  Shades.process();
-  home.moveTo(new Location(3400, 3200, 0));
-  const endHome = fight(home);
-  try {
-    for (let i = 0; i < 100; i++) Shades.process();
-    assert.equal(home.getId(), Common.npcId('shade_level1'), 'it is kept on the list across refreshes and rises');
-  } finally { endHome(); Shades.watch([]); }
-});
-
 // Silver rewards: confirmed item set/mechanics; unconditional rates are explicitly
 // provisional because the Wiki's listed probabilities sum to > 1 (see docs).
 const Rewards = require('../plugins/minigames/shadesofmortton/Rewards.ShadesOfMortton');
@@ -1168,37 +1051,4 @@ describe('native Shade Catacombs exit', () => {
     assert.deepEqual(position(f), [3480, 3317, 0], 'normal movement walks around the mound without ignoring collision');
     assert.equal(f.player.hasFlag('movement:ignore-clipping'), false);
   });
-});
-
-// Last: it loads the NPC definitions.
-test("every shadow rises to fight with its shade's animations, never the human ones (issue #793)", () => {
-  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
-  const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
-  new NpcDefinitionLoader().load();
-  const pairs = [[1276, 1277], [1279, 1280], [1281, 1282], [1283, 1284], [1285, 1286], [6143, 10589]];
-  assert.deepEqual(Common.data.shades.map(({ shadow, shade }) => [Common.npcId(shadow), Common.npcId(shade)]), pairs);
-  for (const [shadowId, shadeId] of pairs) {
-    const npc = new NPC(shadowId, new Location(3489, 3267, 0));
-    assert.equal(core.World.getNpcs().add(npc), true);
-    const shown = [];
-    npc.performAnimation = (animation) => shown.push(animation.getId());
-    const roles = () => {
-      const definition = npc.getCurrentDefinition();
-      return [definition.getAttackAnim(), definition.getDefenceAnim(), definition.getDeathAnim()];
-    };
-    assert.ok(!roles().some((id) => [422, 424, 836].includes(id)), `shadow ${shadowId}`);
-    npc.getCombat().setTarget(new NPC(shadowId, new Location(3489, 3266, 0)));
-    Shades.watch([npc]);
-    try {
-      Shades.process();
-      assert.equal(npc.getId(), shadeId);
-      assert.deepEqual(shown, [1288], 'shade_rise');
-      assert.deepEqual(roles(), [1283, 1286, 1287], `shade ${shadeId}`);
-    } finally {
-      npc.getCombat().setTarget(null);
-      Shades.risen.delete(npc);
-      core.World.getNpcs().removes(npc);
-      Shades.watch([]);
-    }
-  }
 });

@@ -14,6 +14,8 @@
  *   2:51-2:58: https://www.youtube.com/watch?v=m8FpSbzquxo). Without the right key they say "You
  *   don't have the right key for that chest." (YouTube, 2023, 2:59). What is Ours is listed in
  *   docs/key-chests.md.
+ * - The sinister chest (Yanille Agility Dungeon) opens as the crystal chest does, with a gas line and
+ *   poison before the loot, and can be opened again 10 ticks after an open (Wiki; docs/key-chests.md).
  * - Larran's chests: the pick-up animation and sound 1227; a tick later sound 52, the key goes
  *   and the chest opens; then sound 51, the loot, the count, and the chest closes.
  * - The moon key chest (Ruins of Tapoyauik): the open-chest animation, sound 77 and the unlock
@@ -33,6 +35,7 @@
 const Data = require("./Data.KeyChests");
 const Loot = require("./Loot.KeyChests");
 const { afterArrival, ignoreInputWhenDue } = require("../ArriveDelay");
+const { hold } = require("../HeldOpen");
 
 /** Set while a chest opens, so a second click can't open it twice with one key. */
 const OPENING_ATTRIBUTE = "key-chests:opening";
@@ -50,6 +53,8 @@ const GRUBBY_WARNING_OFF_ATTRIBUTE = "key-chests:grubby-warning-off";
 const OPEN_CHEST_SOUND = 2402;
 const SLAYER_CHEST_SOUNDS = { start: 1227, unlock: 52, loot: 51 };
 const SLAYER_CHEST_START_DELAY = 5;
+/** Poison severity per point of the first hit (Wiki: Poison). */
+const SEVERITY_PER_HIT = 5;
 const LOCKER_SOUNDS = { open: 58, loot: 51 };
 /** Slot 2 of the equipment: the amulet of avarice notes a locker's loot (not its pre-roll). */
 const AMULET_SLOT = 2;
@@ -99,6 +104,7 @@ function showOpen(chest, player, object) {
   const location = object.getLocation().clone();
   if (core.ObjectManager.objectsAt(location).some((loc) => loc.getId() === chest.openLocId && loc.getPrivateArea() === area)) return null;
   const open = new core.GameObject(chest.openLocId, location.clone(), object.getType(), object.getFace(), area);
+  hold(open);
   if (area) core.ObjectManager.register(open, true);
   else core.ObjectManager.replaceInPlace(object, open);
   return () => {
@@ -219,12 +225,24 @@ function findLine({ itemId, amount }) {
   return `You find ${/^[aeiou]/.test(name) ? "an" : "a"} ${name}!`;
 }
 
+/**
+ * Poisons the player and starts the wait for the next poison hit again, so chest after chest keeps it off (Wiki, Sinister
+ * chest: repeated keys stall the poison). Venom and a protected player's antipoison clock are left alone.
+ */
+function poison(chest, player) {
+  core.CombatFactory.poisonEntity(player, chest.poison * SEVERITY_PER_HIT);
+  const clock = player.getCombat().getPoisonClock();
+  if (player.isPoisoned() && !player.isVenomed() && clock.finished()) clock.resetPhase();
+}
+
 function openTreasureChest(chest, player, object) {
   animate(player, "human_openchest", chest.animDelay ?? 0);
   playSound(player, chest.sounds ? chest.sounds.open : [OPEN_CHEST_SOUND, 0]);
   if (!chest.itemBox && chest.unlockLine) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, chest.unlockLine);
   later(1, () => {
     if (!player.getInventory().contains(chest.keyId)) return finish(player);
+    if (chest.gasLine) player.sendMessage(chest.gasLine);
+    if (chest.poison) poison(chest, player);
     // The line goes out before the key and the loot change the inventory (rsprox 2963, 2962, 1149).
     if (!chest.itemBox && chest.lootLine) player.sendMessage(chest.lootLine);
     const drops = unlock(chest, player);
@@ -288,7 +306,7 @@ function openLocker(chest, player, object) {
 }
 
 /**
- * The chest this interaction is on: by loc id first (the Taverley chest is a "Closed chest", the
+ * The chest this interaction is on: by loc id first (the Taverley and sinister chests are each a "Closed chest", the
  * moon key chest a plain "Chest"), then by name (the varbit chests' multilocs).
  */
 function chestFor(event) {
@@ -343,6 +361,7 @@ const CHEST_OPTIONS = [
 ];
 const KEYS = [
   ["Crystal key", "Closed chest"],
+  ["Sinister key", "Closed chest"],
   ["Brimstone key", "Brimstone chest"],
   ["Larran's key", "Larran's small chest"],
   ["Larran's key", "Larran's big chest"],

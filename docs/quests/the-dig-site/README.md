@@ -40,7 +40,6 @@ a chocolate cake or a fruit blast; a test now covers it. Checked in a headless c
 page). Talk-to on the curator does not offer the certificates. No recording of a certificate Look-at is in
 the local corpus; the signpost lines match recordings 3229 and 3230 (rev 232) and the Wiki.
 - **fixed** The training, level 1 and level 2 digs could not be dug. #7366 item 4
-- **open** The curator's reward for the level 3 certificate is not built.
 - **open** The blast has no camera shake or sound, and the trowel dig animation is a stand-in.
 
 ## Training and level 1-2 digs · 2026-12-12

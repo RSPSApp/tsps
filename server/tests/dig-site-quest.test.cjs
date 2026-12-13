@@ -732,6 +732,8 @@ test("after the quest the curator still swaps a level 3 certificate for a cake o
   await useOnNpc(f, I.LEVEL_3_CERTIFICATE, core.NpcIdentifiers.CURATOR_HAIG_HALEN, ["Something to drink please."]);
   assert.equal(count(f, I.LEVEL_3_CERTIFICATE), 0);
   assert.equal(count(f, I.FRUIT_BLAST), 1);
+});
+
 test("training and level 1-2 soil roll their own tables behind their tool, exam and clothing (#7366 item 4)", async (t) => {
   const I = core.ItemIdentifiers;
   const boots = (f, ...ids) => ids.forEach((id, i) => f.player.getEquipment().setItem(i, new core.Item(id, 1)));
@@ -770,13 +772,17 @@ test("from a tile outside the digging region the tools only say to try another (
   f.player.setLocation(new core.Location(3349, 3408, 0));
   const before = f.player.getSkillManager().getExperience(core.Skill.MINING);
   f.messages.length = 0;
+  const said = [];
+  t.mock.method(f.player.getPacketSender(), "sendString", (text) => { said.push(String(text)); return f.player.getPacketSender(); });
   // The route would carry the player onto the patch; the interaction as it runs from the outside tile.
   for (const itemId of [I.TROWEL, I.ROCK_PICK]) {
     PM.emitItemOnObject({ player: f.player, object: f.soil, objectId: f.soil.getId(), itemId,
       itemSlot: f.player.getInventory().getSlotForItemId(itemId), location: f.soil.getLocation(), handled: false });
+    f.tick(1);
   }
   f.tick(2);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING), before, "nothing dug");
   assert.ok(!f.messages.includes("Nothing interesting happens."), f.messages.join(" | "));
-  assert.equal(f.messages.filter((m) => m.startsWith("Maybe I should try my")).length, 2, f.messages.join(" | "));
+  assert.ok(said.some((m) => m.includes("Maybe I should try my trowel")), said.join(" | "));
+  assert.ok(said.some((m) => m.includes("Maybe I should try my rock pick")), said.join(" | "));
 });

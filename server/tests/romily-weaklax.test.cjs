@@ -46,3 +46,14 @@ test('an errand fits the Cooking level, the pies are paid per pie, partial hand-
   assert.equal(p.getInventory().getAmount(I.COINS), 15 * e.amount);
   assert.equal(p.getAttribute('romily:errand'), null);
 });
+test('a coin stack near the cap takes only the pies it can be paid for', () => {
+  const p = player(99), I = core.ItemIdentifiers;
+  p.setAttribute('romily:errand', { pie: 'ADMIRAL_PIE', amount: 10, given: 0 });
+  p.getInventory().adds(I.COINS, 2147483000);
+  p.getInventory().adds(I.ADMIRAL_PIE, 10);
+  assert.equal(cond(p, 'With all remaining pies:'), false);
+  say(p, 'Thank you, if you could bring me the other [amount] that\'d be great!');
+  const paid = p.getInventory().getAmount(I.COINS) - 2147483000;
+  assert.equal(paid, 387 * (10 - p.getInventory().getAmount(I.ADMIRAL_PIE)), 'every pie taken was paid for in full');
+  assert.ok(p.getInventory().getAmount(I.ADMIRAL_PIE) > 0, 'the pies it could not pay for are kept');
+});

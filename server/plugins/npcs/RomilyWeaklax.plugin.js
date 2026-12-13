@@ -17,7 +17,9 @@ let core, emit;
 const errand = (player) => player.getAttribute(ATTRIBUTE) ?? null;
 const pieName = (row) => row[0].split("_").slice(0, -1).map((w) => w[0] + w.slice(1).toLowerCase()).join(" ");
 const remaining = (e) => e.amount - e.given;
-const carried = (player, e) => Math.min(remaining(e), player.getInventory().getAmount(core.ItemIdentifiers[e.pie]));
+// Only as many pies as the coins can be paid into: a stack caps at 2,147,483,647.
+const room = (player, e) => Math.floor((2147483647 - player.getInventory().getAmount(core.ItemIdentifiers.COINS)) / row(e)[2]);
+const carried = (player, e) => Math.min(remaining(e), player.getInventory().getAmount(core.ItemIdentifiers[e.pie]), room(player, e));
 const row = (e) => PIES.find((pie) => pie[0] === e.pie);
 const fill = (text, e) => text.replace("[amount]", String(remaining(e))).replace("[pie type]", pieName(row(e)));
 

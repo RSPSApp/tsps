@@ -224,8 +224,7 @@ function goThrough(player, object, placement) {
 }
 
 /** The pick's outcome: the attempt line, any trap and the roll with its line and XP; on a success, through the door. */
-function resolvePick(player, object, placement) {
-  const { door } = placement;
+function resolvePick(player, door, through) {
   const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING);
   if (door.attempt) {
     if (door.channel === "game") player.sendMessage(door.attempt);
@@ -240,7 +239,7 @@ function resolvePick(player, object, placement) {
   }
   player.sendMessage(door.picked ?? MESSAGE.PICKED);
   player.getSkillManager().addExperiences(core.Skill.THIEVING, door.xp);
-  goThrough(player, object, placement);
+  through();
 }
 
 /** A door that `combat` names refuses a pick while the player is in combat, with that line. */
@@ -263,6 +262,11 @@ function pickLock({ player, object }) {
   // A pick refused in combat is no try at the door: no guard answers it.
   if (refusedInCombat(player, door)) return true;
   tried(player, object, "Pick-lock");
+  return tryLock(player, door, () => goThrough(player, object, placement));
+}
+
+/** A pick from outside: the level, the lockpick, the animation and, after the door's delay, the roll; `through` crosses it. */
+function tryLock(player, door, through) {
   if (player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) < door.level) {
     player.sendMessage(MESSAGE.LEVEL(door.level));
     return true;
@@ -275,7 +279,7 @@ function pickLock({ player, object }) {
   const sequence = door.animation === false ? null : core.CacheDefinitions.getSeqId(PICK_ANIMATION);
   if (sequence != null) player.performAnimation(new core.Animation(sequence));
   if (!door.delay) {
-    resolvePick(player, object, placement);
+    resolvePick(player, door, through);
     return true;
   }
   // Keyed to the player, so their next click drops it; a step drops it too. A fight begun meanwhile refuses it when it
@@ -285,7 +289,7 @@ function pickLock({ player, object }) {
   core.TaskManager.submit(new core.CountdownTask(player.getIndex(), door.delay, () => {
     if (!player.isRegistered() || player.getHitpoints() <= 0 || !player.getLocation().equals(origin)) return;
     if (refusedInCombat(player, door)) return;
-    resolvePick(player, object, placement);
+    resolvePick(player, door, through);
   }));
   return true;
 }
@@ -315,6 +319,18 @@ module.exports = function attach(pluginApi) {
   pluginApi.onObjectInteraction("Door", { "Pick-lock": pickLock });
   pluginApi.onObjectInteraction("Gate", { "Pick-lock": pickLock });
   pluginApi.onCustomEvent("door:toggle", openLocked);
+};
+
+/**
+ * The H.A.M. storerooms' doors in Death to the Dorgeshuun's copy of them, whose tiles are not `DOORS`': `through` takes
+ * the player across, at once from the inside.
+ */
+module.exports.storeroomDoor = function storeroomDoor(player, inside, option, through) {
+  if (inside) {
+    player.sendMessage(STOREROOM.inside);
+    through();
+  } else if (/pick/i.test(option ?? "")) tryLock(player, STOREROOM, through);
+  else player.sendMessage(MESSAGE.LOCKED);
 };
 
 module.exports._test = {

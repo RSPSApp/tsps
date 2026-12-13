@@ -11,6 +11,7 @@ const ROPE_ATTRIBUTE = "souls-bane:rope-attached";
 const CLIMB_ANIM = 3838;
 const ROPE_SOUND = 1774;
 const TRAINING_CAVE = [3105, 5280, 0];
+const CLIMBING_ATTRIBUTE = "souls-bane:climbing";
 const DESCENT = { move: [3307, 3444, 450], look: [3310, 3452, 25], rates: { rate: 100, rate2: 100 } };
 const SIGN = "The sign has some rough text carved into it: 'Here lies the Dungeon<br>of Tolna! Since the rescue of Tolna from this rift, the monsters"
   + "<br>below have improved their combat strengths - so beware! Just because<br>you found the monsters easy to kill last time, doesn't mean they will<br>be easy this time!'";
@@ -36,6 +37,10 @@ function createRift(api, ctx) {
   }
 
   function enter(player, objectId, location) {
+    if (ctx.stage(player) < STAGE.STARTED) {
+      player.sendMessage("You must be to Launa first."); // sic, as the Wiki quotes it
+      return;
+    }
     if (!hasRope(player)) {
       player.sendMessage("You can't just jump down there.");
       return;
@@ -44,7 +49,7 @@ function createRift(api, ctx) {
       player.sendMessage("You need to climb down at the rope.");
       return;
     }
-    if (player.getAttribute("souls-bane:climbing")) return;
+    if (player.getAttribute(CLIMBING_ATTRIBUTE)) return;
     climbDown(player);
   }
 
@@ -54,17 +59,22 @@ function createRift(api, ctx) {
   function climbDown(player) {
     const stage = ctx.stage(player);
     const first = stage === STAGE.STARTED;
-    player.setAttribute("souls-bane:climbing", true);
+    const edge = player.getLocation().clone();
+    player.setAttribute(CLIMBING_ATTRIBUTE, true);
     player.getMovementQueue().reset().setBlockMovement(true);
     S.Scenes.face(player, [3310, 3452]);
     S.Scenes.camera(player, DESCENT.move, DESCENT.look, DESCENT.rates);
     S.anim(player, CLIMB_ANIM);
     if (first) S.Scenes.later(player, 1, () => S.Scenes.fade(player, true));
     S.Scenes.later(player, 4, () => {
-      player.setAttribute("souls-bane:climbing", null);
+      player.setAttribute(CLIMBING_ATTRIBUTE, null);
       player.getMovementQueue().setBlockMovement(false);
       player.getPacketSender().sendCameraReset();
       S.anim(player, -1);
+      if (player.getHitpoints() <= 0 || !player.getLocation().equals(edge)) { // died or was moved meanwhile
+        S.Scenes.closeFade(player);
+        return;
+      }
       arrive(player, stage, first);
     });
   }

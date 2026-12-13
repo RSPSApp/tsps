@@ -115,8 +115,8 @@ function createSoulsBaneScenes(api, ctx) {
   }
 
   /**
-   * Puts a line up and waits for its continue. A click elsewhere closes any chatbox: a script holding the player puts
-   * its line back, or they would stand there for good; one that isn't lets them walk off, and ends.
+   * Puts a line up and waits for its continue. A click elsewhere closes any chatbox. In a cut scene "you'll teleport
+   * out and be forced to go through them again" (Wiki); outside one the player just walks off, and the script ends.
    */
   function ask(run, script, show, advance) {
     let answered = false;
@@ -129,15 +129,13 @@ function createSoulsBaneScenes(api, ctx) {
     const watch = () => {
       if (!waiting()) return;
       if (!run.player.getDialogueManager().isActive()) {
-        if (!run.cinematic && !run.locked) {
-          run.script = null;
-          return;
-        }
-        show(resume, true);
+        run.script = null;
+        if (run.cinematic) leave(run.player);
+        return;
       }
       Scenes.later(run.scene, 1, watch);
     };
-    show(resume, false);
+    show(resume);
     Scenes.later(run.scene, 1, watch);
   }
 
@@ -173,9 +171,9 @@ function createSoulsBaneScenes(api, ctx) {
   }
 
   /** Step: the held line on screen gets its continue. */
-  const release = (run) => (resume, again) => {
-    const closed = again || (run.player.getPacketSender().getChatboxGroupId?.() ?? -1) < 0;
-    continuable(run.player, new (closed ? StatementDialogue : ReleasedBox)(0, run.heldText), resume);
+  const release = (run) => (resume) => {
+    if (run.player.getPacketSender().getChatboxGroupId() < 0) leave(run.player); // clicked away while it was held
+    else continuable(run.player, new ReleasedBox(0, run.heldText), resume);
   };
 
   /** Step: a message box to click through. */

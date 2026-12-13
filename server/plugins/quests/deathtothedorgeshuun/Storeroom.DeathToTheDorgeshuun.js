@@ -1,13 +1,6 @@
 /**
- * Death to the Dorgeshuun: the H.A.M. storerooms below the hideout.
- *
- * The snipe (stage 5) runs in the player's own copy of the storerooms: their quest guards (4516-4520, Talk-to
- * only) and Zanik, without the shared guards or other players. The cache keeps the quest guards apart from the
- * storeroom guards (4522-4526, Pickpocket, Attack and Talk-to), and the Wiki's quest-time guards "cannot be attacked
- * directly". Ours: each quest guard stands on the tile of the storeroom guard with its number, since no source
- * places them and the cache numbers the two sets alike (dttd_ham_guard_N, dttd_ham_guard_N_postquest). The cache's
- * extra guard (4521), presumably the arresting one, is not spawned: being caught at the listening door plays as
- * dialogue. The quest guards stand still.
+ * Death to the Dorgeshuun: the H.A.M. storerooms below the hideout, for a player who has been caught in them. Until
+ * then they are the player's own copy, with the quest's guards (Infiltration.DeathToTheDorgeshuun).
  *
  * The storeroom guards are shared world spawns that patrol (Wiki, H.A.M. Storerooms 15302533: "While guards are
  * patrolling"). Each walks its own corridor from its spawn tile to the far end and back, a tile a tick, and stands
@@ -57,8 +50,6 @@
  * https://runenation.org/runescapeguides/osrs/osrs-merchanting/683-ironman-deadman-mode-osrs-old-school-money-making-guide-death-to-dorgeshuun
  */
 
-/** Every storeroom guard's spawn tile (npc-spawns.json), in id order from 4522; the quest guard of each number too. */
-const GUARD_TILES = Object.freeze([[2566, 5189], [2566, 5201], [2567, 5195], [2577, 5201], [2567, 5202]]);
 /** Each storeroom guard's round: its spawn tile and the far end of its corridor (YouTube, 2021, 1:48-10:36). */
 const ROUTES = Object.freeze({
   4522: [[2566, 5189], [2577, 5189]],
@@ -92,17 +83,15 @@ function roundTiles([from, to]) {
 }
 
 /**
- * `zone`: the storerooms, every corridor and room; `snipeDone(player)`: the quest is past the snipe;
- * `guardsShot(player)`: the quest guards already shot (bit i for guard 4516 + i); `wearingRobes(player)`: the full
- * H.A.M. robes worn.
+ * `zone`: the storerooms, every corridor and room; `snipeDone(player)`: the player has been caught there;
+ * `wearingRobes(player)`: the full H.A.M. robes worn.
  */
-module.exports = function attachStoreroom(api, { zone, snipeDone, guardsShot, wearingRobes }) {
+module.exports = function attachStoreroom(api, { zone, snipeDone, wearingRobes }) {
   const core = api.core;
   const inStoreroom = (location) => location.getZ() === 0
     && location.getX() >= zone.minX && location.getX() <= zone.maxX
     && location.getY() >= zone.minY && location.getY() <= zone.maxY;
   const { NpcIdentifiers: N } = core;
-  const QUEST_GUARD_IDS = Object.freeze([N.GUARD_65, N.GUARD_66, N.GUARD_67, N.GUARD_68, N.GUARD_69]);
   const STOREROOM_GUARD_IDS = new Set([N.GUARD_71, N.GUARD_72, N.GUARD_73, N.GUARD_74, N.GUARD_75]);
   /** Storeroom guards a player failed to pickpocket: they walk home, stand there and attack nobody. */
   const calm = new WeakSet();
@@ -110,60 +99,6 @@ module.exports = function attachStoreroom(api, { zone, snipeDone, guardsShot, we
   const patrols = new WeakMap();
   /** Calm guards a player talked to: they patrol again once that player's dialogue ends. */
   const restarts = new WeakMap();
-  /** Each player's copy of the storerooms during the snipe. */
-  const snipes = new Map();
-
-  function createSnipe(player) {
-    return new (class StoreroomSnipe extends core.PrivateArea {
-      constructor() {
-        super([new core.Boundary(zone.minX, zone.maxX, zone.minY, zone.maxY, 0)]);
-        this.owner = player;
-        this.guards = new Set();
-      }
-      postLeave(mobile, logout) {
-        if (mobile === this.owner) snipes.delete(this.owner);
-        super.postLeave(mobile, logout);
-      }
-      destroy() {
-        if (this.isDestroyed()) return;
-        // Only the guards end with the copy; Zanik follows the player out.
-        for (const entity of [...this.entities]) {
-          if (entity === this.owner || this.guards.has(entity) || entity?.isNpc?.() !== true) continue;
-          this.detach(entity);
-          entity.setArea(null);
-        }
-        super.destroy();
-      }
-    })();
-  }
-
-  /** Puts a stage-5 player who is in the storerooms in their own copy, with the quest guards not yet shot. */
-  function enterSnipe(player) {
-    if (snipes.has(player)) return snipes.get(player);
-    const area = createSnipe(player);
-    snipes.set(player, area);
-    area.enter(player);
-    const shot = guardsShot(player);
-    for (let i = 0; i < QUEST_GUARD_IDS.length; i++) {
-      if (shot & (1 << i)) continue;
-      const [x, y] = GUARD_TILES[i];
-      const guard = api.spawnNpc({ id: QUEST_GUARD_IDS[i], x, y, z: 0, wanderRadius: 0, owner: player, ownerOnly: true });
-      if (!guard) continue;
-      area.guards.add(guard);
-      area.add(guard);
-    }
-    return area;
-  }
-
-  /** Brings an NPC of the player's (Zanik) into their copy of the storerooms, so they still see it. */
-  function adopt(player, npc) {
-    const area = snipes.get(player);
-    if (area && !area.isDestroyed() && npc && npc.getArea?.() !== area) area.add(npc);
-  }
-
-  /** Whether `npc` is one of the player's own quest guards. */
-  const isSnipeGuard = (player, npc) => snipes.get(player)?.guards.has(npc) === true;
-
   /** The engine's flag for an NPC that steps onto other NPCs (players still stop it). */
   const THROUGH_NPCS = core.NPC?.WALK_THROUGH_NPCS_FLAG ?? "movement:walk-through-npcs";
 
@@ -420,7 +355,7 @@ module.exports = function attachStoreroom(api, { zone, snipeDone, guardsShot, we
   api.onCustomEvent("thieving:failure", caughtPickpocket);
   api.onCustomEvent("thieving:pickpocket-target", pickpocketTarget);
 
-  return { enterSnipe, adopt, isSnipeGuard, talkGuard };
+  return { talkGuard };
 };
 
 module.exports._test = { ROUTES, END_TICKS, roundTiles, rejoin };

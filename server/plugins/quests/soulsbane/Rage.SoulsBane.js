@@ -289,7 +289,10 @@ function createRageRoom(api, ctx) {
     const run = S.runOf(player);
     if (!run || S.busy(run) || ctx.stage(player) < STAGE.RAGE_DONE) return;
     if (ctx.owesCutscene(player)) S.play(run, flashback(run));
-    else ctx.fear.intro(run);
+    else {
+      returnWeapon(player); // "cannot be taken from the room" (Wiki)
+      ctx.fear.intro(run);
+    }
   }
 
   /** The run is over: nothing of the room's goes up the rope. */

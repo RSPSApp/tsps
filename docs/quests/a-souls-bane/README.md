@@ -32,7 +32,9 @@ scene that was not watched to the end plays when its way out is used (varbit 256
   the bar counts the damage dealt, to 1,500.
 - **fixed** The cut scenes, memories and their voices, cameras, sounds and jingles were missing or approximate.
 - **fixed** The 39 training beasts stood outside the rift's map. They now stand in the caves the rope leads to.
-- **fixed** A click that closed a scene's line could leave the player held for good. The line now comes back.
+- **fixed** A click during a cut scene could leave the player held for good. As the Wiki warns, it now puts them out at the rift,
+  and the scene plays again.
+- **checked** The rage bar counts a killing hit in full: the recording's monsters add 206 to 235 each with 200 hitpoints.
 - **open** Two of the six holes' reaper landing tiles are inferred: the recording's player never found one there.
 - **open** Wiki and recording differ on Tolna's ranged head: the recording's shots are 6 ticks apart, the Wiki says 5.
   The Wiki's speeds are used for all three heads.

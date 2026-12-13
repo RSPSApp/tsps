@@ -118,12 +118,13 @@ module.exports = function registerSoulsBaneQuest(api) {
     S.setVarbit(player, VARBIT.CUTSCENE_WATCHED, owesCutscene(player) ? 0 : 1);
   }
 
-  /** A save made inside the rooms' real map (before they were private copies) comes back to the rift. */
+  /** Where a save may stand from when the rooms were on the shared map: Tolna's was in today's training caves. */
   function inQuestRooms(player) {
     const at = player.getLocation();
     const x = at.getX(), y = at.getY();
     return (x >= 3008 && x <= 3071 && y >= 5184 && y <= 5247) || (x >= 3072 && x <= 3103 && y >= 5184 && y <= 5215)
-      || (x >= 2960 && x <= 2999 && y >= 5192 && y <= 5231);
+      || (x >= 2960 && x <= 2999 && y >= 5192 && y <= 5231)
+      || (stage(player) < STAGE.RESCUED && x >= 3072 && x <= 3135 && y >= 5248 && y <= 5311);
   }
 
   function login({ player }) {

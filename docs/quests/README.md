@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-201 quests · ✅ passed: 25 · ⚠️ passed with issues: 32 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 72 · untested: 56
+201 quests · ✅ passed: 26 · ⚠️ passed with issues: 32 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 72 · untested: 55
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -45,7 +45,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Darkness of Hallowvale](darkness-of-hallowvale/README.md) | untested |  |  |  |  |
 | [Death on the Isle](death-on-the-isle/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 6 |
 | [Death Plateau](death-plateau/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
-| [Death to the Dorgeshuun](death-to-the-dorgeshuun/README.md) | untested |  |  |  | 1 |
+| [Death to the Dorgeshuun](death-to-the-dorgeshuun/README.md) | ✅ passed | 2026-12-13 | agent | claude-opus-5-5 | 2 |
 | [Defender of Varrock](defender-of-varrock/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-fable-5-2 | 5 |
 | [Demon Slayer](demon-slayer/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 6 |
 | [Desert Treasure I](desert-treasure-i/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 2 |

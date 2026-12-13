@@ -13,7 +13,7 @@
  * cellar wall 6898/6899 -> 6904 shelves (0) / 6903 rubble (1-3) / 6905 hole (4-12) /
  * nothing (13+), floor 6900 -> 6902 rubble (1-10). The legacy saved stages below
  * retain gameplay/old-save compatibility; nativeProgress maps them to the cache/QH
- * phases, whose completion is 11:
+ * phases, whose completion is 11 (12 once Death to the Dorgeshuun is done too):
  *
  *   0 not started
  *   1 asking around Lumbridge about the cellar
@@ -90,6 +90,7 @@ module.exports = function registerLostTribeQuest(api) {
 
   const VARP = 465; // "lost_tribe"
   const VARBIT_STAGE = 532; // lost_tribe_quest, bits 0-10
+  const SEQUEL = "death_to_the_dorgeshuun";
   const VARBIT_RETURNED_BROOCH = 533;
   const VARBIT_HAM = 534; // bits 13-14: bit 0 robes, bit 1 silverware
   const VARBIT_HOLE2 = 538; // lost_tribe_hole_2_dug
@@ -336,7 +337,8 @@ module.exports = function registerLostTribeQuest(api) {
   }
 
   function nativeProgress(stage, player) {
-    if (stage >= STAGE_COMPLETE) return 11;
+    // Death to the Dorgeshuun moves it on once more: Mistag and Kazgar's quick travel options are on 12 (captured).
+    if (stage >= STAGE_COMPLETE) return hasQuest(player, SEQUEL) ? 12 : 11;
     if (stage >= STAGE_TREATY) return 10;
     if (stage === STAGE_MISTAG) return getContact(player) >= 2 ? 9 : 8;
     if (stage === STAGE_FIND_GENERALS) {
@@ -347,6 +349,10 @@ module.exports = function registerLostTribeQuest(api) {
     if (stage >= STAGE_FIND_RELDO) return 5;
     if (stage === STAGE_SHOW_BROOCH) return 4;
     return stage;
+  }
+
+  function sequelChanged({ player, key }) {
+    if (key === SEQUEL) player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(quest.getStage(player), player));
   }
 
   function refreshSideVarbits(player) {
@@ -1448,5 +1454,6 @@ module.exports = function registerLostTribeQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(digRubble, { noted: false });
   api.onGroundItemPickup(handleGroundItemPickup);
+  api.onCustomEvent("quest:stage-changed", sequelChanged);
   api.onPlayerLogin(handleLogin);
 };

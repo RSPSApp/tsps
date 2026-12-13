@@ -18,7 +18,7 @@ const buildJournal = require('../plugins/quests/soulsbane/Journal.SoulsBane');
 
 const SURFACE = [3309, 3452];
 const ROPE_ATTACHED = 'souls-bane:rope-attached';
-const VARBIT = { FEAR_HOLE: 2012, FEAR_KILLS: 2019, BRIDGE: 2020, ROPE: 2032, RAGE: 2036, WATCHED: 2560 };
+const VARBIT = { FEAR_HOLE: 2012, FEAR_KILLS: 2019, BRIDGE: 2020, ROPE: 2032, RAGE: 2036, WATCHED: 2560, CUTSCENE: 542 };
 const ANGER_SWORD = 7806, ANGER_MACE = 7808;
 const PASSAGE = { TUNNEL: 13882, LIT_HOLE: 13898, LAST_DOOR: 13912, BRIDGE_EXIT: 13933 };
 
@@ -158,20 +158,66 @@ test('the rift needs a rope, which stays attached', async (t) => {
   assert.equal(varbit(f, VARBIT.ROPE), 1, 'still there after a login');
 });
 
-test("a click that closes a cut scene's line does not strand the player", async (t) => {
-  const f = actor(t, 1);
-  f.p.setAttribute(ROPE_ATTACHED, 1);
+test('before the quest the rift sends the player to Launa', async (t) => {
+  const f = actor(t, 0);
   await enterRift(f);
-  tick(f, 20);
-  assert.ok(inCopy(f) && spoken(f), "Tolna's voice waits for a continue");
-  f.p.getPacketSender().sendInterfaceRemoval();
-  f.p.getDialogueManager().reset();
-  assert.equal(spoken(f), false);
+  assert.deepEqual(f.said, ['You must be to Launa first.']);
+  assert.equal(inCopy(f), false);
+});
+
+test('a click that closes a cut scene throws the player out, to watch it again', async (t) => {
+  for (const ticks of [8, 20]) { // while the line is held, and while it waits
+    const f = actor(t, 1);
+    f.p.setAttribute(ROPE_ATTACHED, 1);
+    await enterRift(f);
+    tick(f, ticks);
+    assert.ok(inCopy(f));
+    f.p.getPacketSender().sendInterfaceRemoval();
+    f.p.getDialogueManager().reset();
+    tick(f, 16);
+    assert.deepEqual(at(f), SURFACE);
+    assert.equal(stageOf(f), 1);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(varbit(f, VARBIT.CUTSCENE), 0);
+    await enterRift(f);
+    await playTo(f, () => stageOf(f) === 2);
+    t.mock.restoreAll();
+  }
+});
+
+test('a death or teleport on the way down the rope does not land in the rift', async (t) => {
+  const f = actor(t, 2);
+  await f.c.dispatch([{ type: 'object_option', id: 13968, x: 3310, y: 3452, clickType: 1 }]);
   tick(f, 2);
-  assert.ok(spoken(f), 'the line comes back');
-  await playTo(f, () => stageOf(f) === 2);
-  tick(f, 4);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), true, 'climbing');
+  f.p.moveTo(new core.Location(3222, 3218, 0));
+  tick(f, 8);
+  assert.deepEqual(at(f), [3222, 3218]);
+  assert.equal(inCopy(f), false);
   assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("saves from the old shared rooms come back to the rift, Tolna's included", (t) => {
+  for (const [stage, tile, expected] of [[8, [3020, 5200], SURFACE], [10, [3086, 5302], SURFACE], [11, [3086, 5302], SURFACE], [13, [3086, 5302], [3086, 5302]]]) {
+    const f = actor(t, stage);
+    f.p.setLocation(new core.Location(...tile, 0));
+    PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
+    assert.deepEqual(at(f), expected, `stage ${stage}`);
+    t.mock.restoreAll();
+  }
+});
+
+test('logging out takes the room and its monsters with it', async (t) => {
+  const f = actor(t, 10);
+  await enterRift(f);
+  const queue = core.World.getAddNPCQueue(); // the world's own tick, which this harness leaves out, registers these
+  for (const npc of queue.splice(0)) core.World.getNpcs().add(npc);
+  const standing = () => [...core.World.getNpcs(), ...queue].filter((npc) => npc && f.spawned.includes(npc)).length;
+  assert.ok(standing() >= 4, 'Brana and three heads');
+  PM.callArea(f.p.getArea(), 'leave', f.p, true); // Player.onLogout's order
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  assert.equal(standing(), 0);
+  assert.deepEqual(at(f), SURFACE, 'saved beside the rift');
 });
 
 test('each stage leads back to its own room', async (t) => {
@@ -206,8 +252,11 @@ test('only its own weapon hurts an angry beast, and hits fill the rage bar', asy
   for (let i = 0; i < 40 && varbit(f, VARBIT.RAGE) < 1500; i++) hitWith(ANGER_SWORD, 9);
   await playTo(f, () => stageOf(f) === 3);
   await playTo(f, () => !f.p.getMovementQueue().isMovementBlocked() && !spoken(f) && varbit(f, VARBIT.WATCHED) === 1);
+  f.p.getInventory().adds(ANGER_MACE, 1);
   await use(f, PASSAGE.TUNNEL);
   await playTo(f, () => stageOf(f) === 4);
+  assert.equal(f.p.getInventory().getAmount(ANGER_MACE), 0);
+  assert.notEqual(f.p.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId?.(), ANGER_SWORD, 'the weapons stay in the room');
 });
 
 test("a rack weapon stays in the room: leaving, and dying, take it", async (t) => {

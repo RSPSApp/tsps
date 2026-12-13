@@ -1169,3 +1169,36 @@ describe('native Shade Catacombs exit', () => {
     assert.equal(f.player.hasFlag('movement:ignore-clipping'), false);
   });
 });
+
+// Last: it loads the NPC definitions.
+test("every shadow rises to fight with its shade's animations, never the human ones (issue #793)", () => {
+  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+  const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
+  new NpcDefinitionLoader().load();
+  const pairs = [[1276, 1277], [1279, 1280], [1281, 1282], [1283, 1284], [1285, 1286], [6143, 10589]];
+  assert.deepEqual(Common.data.shades.map(({ shadow, shade }) => [Common.npcId(shadow), Common.npcId(shade)]), pairs);
+  for (const [shadowId, shadeId] of pairs) {
+    const npc = new NPC(shadowId, new Location(3489, 3267, 0));
+    assert.equal(core.World.getNpcs().add(npc), true);
+    const shown = [];
+    npc.performAnimation = (animation) => shown.push(animation.getId());
+    const roles = () => {
+      const definition = npc.getCurrentDefinition();
+      return [definition.getAttackAnim(), definition.getDefenceAnim(), definition.getDeathAnim()];
+    };
+    assert.ok(!roles().some((id) => [422, 424, 836].includes(id)), `shadow ${shadowId}`);
+    npc.getCombat().setTarget(new NPC(shadowId, new Location(3489, 3266, 0)));
+    Shades.watch([npc]);
+    try {
+      Shades.process();
+      assert.equal(npc.getId(), shadeId);
+      assert.deepEqual(shown, [1288], 'shade_rise');
+      assert.deepEqual(roles(), [1283, 1286, 1287], `shade ${shadeId}`);
+    } finally {
+      npc.getCombat().setTarget(null);
+      Shades.risen.delete(npc);
+      core.World.getNpcs().removes(npc);
+      Shades.watch([]);
+    }
+  }
+});

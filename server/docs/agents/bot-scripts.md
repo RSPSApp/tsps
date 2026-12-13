@@ -107,6 +107,24 @@ half of the first is gone, anything about *other* bots), you extend `sdk.plan`, 
    saying something. What a bot does (helping a bot that is low on food, say, through the trade calls, with no chat) stays a
    script that reads what a player could see and acts only on itself; the plan only decides who is there and when.
 
+**The plan format grows by addition only.** The plan JSON (`id, name, description, category, variables, trigger, rows`; a row:
+`script, count, params, location, setup, prefix, names, activity, persistent, near, keep, players`) never needs a version switch or a
+rewrite for a new `sdk.plan` feature; it needs a new *optional* field, and the old files stay valid because of these rules:
+
+- **Add, never change.** A new feature is a new optional field on the plan, a row or a trigger's `args` (a row's own `trigger`, a
+  row that starts after another, a new trigger id). An existing field never changes meaning, is never renamed and never becomes
+  required; its absence means exactly what it meant before.
+- **Nested objects are the room to grow.** A trigger already carries its own `args`, and a row's `setup` and `params` are objects:
+  extend those before adding a top-level field. A new top-level field is for something every plan could say.
+- **Validate the new field in `normalize`** (`plugins/player-sdk/plan/Plans.PlayerSdk.js`), which rebuilds a plan from the fields it knows:
+  **a field it does not know is dropped when the plan is saved**, so a plan written for a newer engine loses that field on an older
+  one without an error. Teach `normalize` the field in the same change that teaches the engine to use it.
+- **Shipped plans list what they use** in `requires`; a plan that needs a new trigger or script says so there, and the tests check it.
+- **Tests:** an old plan (a shipped one) loads and behaves as before, and the new field is covered on and off.
+
+What the format cannot say yet (one trigger per plan; every row of a plan shares it; no row starts after another) is added this way
+when a plan needs it, as a general optional argument, never worked around with a script or code beside the plan.
+
 ## Creating a new bot: the checklist
 
 1. **Try it** as `execute_code` over the agent MCP (below), no file, no restart.

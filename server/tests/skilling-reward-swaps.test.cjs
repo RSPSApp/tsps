@@ -327,6 +327,22 @@ test("built-in skills deliver reward swaps with original-item provenance", async
   }
 });
 
+test("Nature offerings duplicate the delivered Woodcutting reward", t => {
+  t.mock.method(Math, "random", () => 0.3);
+  const row = rows().find(row => row.skill === "WOODCUTTING");
+  const player = actor(t, { ...row, inputs: [...row.inputs, [I.NATURE_OFFERINGS, 2]] }, false);
+  const trial = { ...row, attempts: [], grants: [], storageChecks: [] };
+  casesByPlayer.set(player, trial);
+  row.action(player, t);
+  tickUntilGrant(trial);
+
+  const inventory = player.getInventory();
+  assert.equal(trial.grants.length, 1, "one chop finished");
+  assert.equal(inventory.getAmount(I.NATURE_OFFERINGS), 1, "the chop spent one offering");
+  assert.equal(inventory.getAmount(row.original), 0, "an offering cannot grant the original log");
+  assert.equal(inventory.getAmount(row.output), 2, "the chop and the offering grant the same replacement");
+});
+
 test("Mining resolves an already-started action against the current reward rules", t => {
   t.mock.method(Math, "random", () => 0.01);
   const row = rows().find(row => row.skill === "MINING");

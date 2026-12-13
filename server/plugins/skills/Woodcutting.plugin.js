@@ -1619,7 +1619,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       const freeSlots = player.getInventory().getFreeSlots();
       deliverLog(player, pendingLog);
       if (!felling.skipLog && !burnt && isLog) {
-        NatureOfferings.extraLog(player, state.tree.name, logId, Math.max(0, choppersAt(player, state) - 1), freeSlots);
+        NatureOfferings.extraLog(player, state.tree.name, outputId, Math.max(0, choppersAt(player, state) - 1), freeSlots);
       }
       pluginApi.emitCustomEvent("woodcutting:success", {
         player,

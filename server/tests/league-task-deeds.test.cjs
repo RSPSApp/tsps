@@ -6095,6 +6095,17 @@ test("Have a conversation with a cat: a grown cat understood (catspeak amulet), 
   }
 });
 
+test("deed (Raging Echoes): Capture 10 sandworms counts ten sandworm catches", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const catchOne = (method) => PM.emitCustomEvent("hunter:success", { player: f.player, method, xp: 10 });
+  for (let i = 0; i < 9; i++) catchOne("sandworms");
+  catchOne("herbiboar");
+  assert.ok(!done(f, "capture-10-sandworms"));
+  catchOne("sandworms");
+  assert.ok(done(f, "capture-10-sandworms"));
+});
+
 test("deed: Get a chair to follow you completes in Trailblazer Reloaded and Raging Echoes on chair:followed", (t) => {
   for (const league of [4, 5]) {
     const f = pactsCharacter(t);

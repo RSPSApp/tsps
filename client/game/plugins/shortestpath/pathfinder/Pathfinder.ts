@@ -208,8 +208,7 @@ export class Pathfinder {
                 this.transportsChecked++;
             } else {
                 this.visited.setNode(neighbor, graph);
-                if (neighborIsTile) this.boundary.addLast(neighbor);
-                else this.boundary.addFirst(neighbor);
+                this.boundary.addLast(neighbor);
                 this.nodesChecked++;
             }
         }
@@ -237,7 +236,7 @@ export class Pathfinder {
         if (!this.visited.getAbstract(kind, true)) {
             const abs = graph.createAbstract(kind, node, true);
             this.visited.setNode(abs, graph);
-            this.boundary.addFirst(abs);
+            this.boundary.addLast(abs);
             this.nodesChecked++;
         }
 

@@ -92,11 +92,14 @@ the guard or sacrificed to the Inferno.
 
 ## Not ported
 
-- **The A\* backend, sailing, and target item requirements.** Upstream's A\* (~6.4k LOC) requires an
+- **The A\* backend, sailing, target item requirements, and secondary bank-routing settings.** Upstream's A\* (~6.4k LOC) requires an
   offline-generated 2 MB `routing-components.bin` fingerprinted to `collision-map.zip`; our 2-layer
   BFS+heap backend already matches legality and bank-pickup detour routing without extra binary
   assets. Sailing routes need the boat state from the Sailing skill. Plugin-message target
-  `requirements` (items needed at the destination itself, not for travel) are not wired yet.
+  `requirements` (items needed at the destination itself, not for travel) and upstream's
+  `includeBankPath`, `preferredBank`, and `costOtherBank` settings are not ported yet. Note also
+  that `BankItemHighlightOverlay` outlines pickup items with a filled+stroked rectangle whenever a
+  bank is open (not only when the player's current path step is a bank tile).
 - **The sidebar panel, `query`, `getTarget`, `transports` messages, the debug panel, the hotkey.** The routing settings are in the plugin's
   config panel instead. Nothing here uses the other messages yet.
 - **POH, jewellery boxes and seasonal (Leagues) transports.** The offline world has no player house

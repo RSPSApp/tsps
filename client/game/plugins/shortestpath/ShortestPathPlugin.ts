@@ -21,7 +21,7 @@ import { BankPickupProjection, type BankPickupResult } from "./pathfinder/BankPi
 import type { CollisionMap } from "./pathfinder/CollisionMap";
 import type { PathStep } from "./pathfinder/NodeGraph";
 import type { PathfinderResult } from "./pathfinder/Pathfinder";
-import { DEFAULT_BANK_VISIT_COST, type PathTransport } from "./pathfinder/PathfinderConfig";
+import { type PathTransport } from "./pathfinder/PathfinderConfig";
 import type { PathSearchBackend, PathSearchRequest } from "./pathfinder/PathSearch";
 import { capturePlayer } from "./playerState";
 import { Requirements, type PlayerSnapshot, type RoutingSettings } from "./requirement/Requirements";
@@ -437,7 +437,7 @@ export class ShortestPathPlugin extends Plugin {
             transports,
             bankedTransports,
             bankLocations,
-            bankVisitCost: DEFAULT_BANK_VISIT_COST,
+            bankVisitCost: Math.max(0, Number(this.setting("costBankVisit")) || 0),
             transportDestinations: [...destinations],
             avoidWilderness: !!this.setting("avoidWilderness"),
             unreachableTargetDistance: Number(this.setting("unreachableTargetDistanceThreshold")) || 0,

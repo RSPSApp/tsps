@@ -1,5 +1,9 @@
 import { strict as assert } from "node:assert";
 import { existsSync, readFileSync } from "node:fs";
+import { ConfigManager } from "@runelite/client/config/ConfigManager";
+import { EventBus } from "@runelite/client/eventbus/EventBus";
+import { ShortestPathConfig } from "../game/plugins/shortestpath/ShortestPathConfig";
+import { ShortestPathPlugin } from "../game/plugins/shortestpath/ShortestPathPlugin";
 import {
     analyzeBankPickup,
     BankPickupProjection,
@@ -315,6 +319,33 @@ async function main(): Promise<void> {
         const third = projection.get(fairyPath, transports, req, itemName);
         assert.notEqual(third, first, "new path recomputes result");
         assert.equal(third!.label, "Pick up: Dramen staff");
+    }
+
+    // ------------------------------------------------------------------ 5. costBankVisit config wiring
+    {
+        const storage = new Map<string, string>();
+        const configManager = new ConfigManager(new EventBus(), {
+            getItem: (k) => storage.get(k) ?? null,
+            setItem: (k, v) => { storage.set(k, v); },
+            removeItem: (k) => { storage.delete(k); },
+            key: (i) => [...storage.keys()][i] ?? null,
+            get length() { return storage.size; },
+        });
+        const { player } = makeState();
+        player.bank = new Map([[8007, 5]]);
+        const plugin = new ShortestPathPlugin({} as any, { configManager, player: () => player });
+        configManager.setConfigValue(ShortestPathConfig, "useTeleportationItems", "INVENTORY_AND_BANK");
+        assert.equal(
+            plugin.buildRequest(p(3185, 3436, 0), [p(3202, 3430, 0)]).bankVisitCost,
+            0,
+            "costBankVisit defaults to 0 (matching upstream ShortestPathConfig)",
+        );
+        configManager.setConfigValue(ShortestPathConfig, "costBankVisit", 15);
+        assert.equal(
+            plugin.buildRequest(p(3185, 3436, 0), [p(3202, 3430, 0)]).bankVisitCost,
+            15,
+            "buildRequest forwards non-zero costBankVisit setting",
+        );
     }
 
     console.log("shortest-path bank routing tests passed");

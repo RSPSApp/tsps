@@ -92,9 +92,9 @@ function lookupBankItemsContainer(manager: HighlightWidgetManager): HighlightWid
 
 /**
  * WidgetOverlay porting upstream `BankItemHighlightOverlay.java`:
- * - Highlights items in the bank items container (`12:13`) that need to be withdrawn for the
+ * - Highlights items in the bank items container (`12:12`, `Bankmain.ITEMS`) that need to be withdrawn for the
  *   active path (`getBankPickupItemIds()`).
- * - Skips drawing when disabled, when no bank pickup items are needed, when `12:13` is missing
+ * - Skips drawing when disabled, when no bank pickup items are needed, when `12:12` is missing
  *   or hidden, or when `BANK_CURRENTTAB > 9` (potion storage or another panel covering bank items).
  * - Clips every matching item rect strictly to the bank items container bounds so scrolled-out
  *   items above or below the viewport are never outlined.

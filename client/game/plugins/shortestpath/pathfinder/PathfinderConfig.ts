@@ -45,7 +45,7 @@ export type PathfinderConfig = {
 export const EMPTY_TRANSPORTS: readonly PathTransport[] = [];
 export const EMPTY_TRANSPORT_MAP: ReadonlyMap<number, readonly PathTransport[]> = new Map();
 export const EMPTY_BANK_LOCATIONS: ReadonlySet<number> = new Set();
-export const DEFAULT_BANK_VISIT_COST = 10;
+export const DEFAULT_BANK_VISIT_COST = 0;
 
 /** Transport.isUsableAtWildernessLevel: a teleport only works up to its wilderness level. */
 export function isUsableAtWildernessLevel(transport: PathTransport, wildernessLevel: number): boolean {

@@ -344,3 +344,10 @@ test("league:complete-quests with items: false: Demonic Pacts' start quests hand
     assert.ok(rewarded.getInventory().getAmount(id) > 0, `a pack (items kept) still gives item ${id}`);
   }
 });
+
+test("every quest the Trailblazer Reloaded areas complete is a registered quest, apart from Recipe for Disaster pages and Desert Treasure II (and the Demonic Pacts Desert list has Black Knights' Fortress)", () => {
+  const areas = require("../plugins/modes/data/league-areas.json").leagues;
+  const names = [...new Set(Object.values(areas["4"].quests).flat())].filter((name) => !name.startsWith("Recipe for Disaster") && name !== "Desert Treasure II");
+  assert.deepEqual(names.filter((name) => !QuestRuntime.questNamed(name)), [], "league 4 names resolve");
+  assert.ok(areas["6"].quests["6"].includes("Black Knights' Fortress"), "Demonic Pacts Desert still completes it");
+});

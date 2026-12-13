@@ -106,11 +106,18 @@ test("a sphere still works at level 20 Wilderness", (t) => {
   assert.deepEqual(at(f), [2606, 9837, 0]);
 });
 
-test("Another Slice of H.A.M.'s route still answers its own Goblin village sphere Break", (t) => {
+test("with Zanik following, Another Slice of H.A.M. answers the Goblin village sphere; without her it is an ordinary one", (t) => {
   const id = SPHERE_IDS()["Goblin village sphere"];
   const f = actor(t, LUMBRIDGE, id, 1);
   const ham = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "another_slice_of_ham");
   ham.setStage(f.p, 4);
+  const alone = actor(t, LUMBRIDGE, id, 1);
+  ham.setStage(alone.p, 4);
+  use(alone, id);
+  assert.ok(alone.messages.includes("You break the sphere."));
+  assert.equal(ham.getStage(alone.p), 4);
+  f.p.setAttribute("quest.another_slice_of_ham.zanik-following", true);
+  PM.emitPlayerProcess({ player: f.p });
   use(f, id);
   tick(12);
   assert.ok(!f.messages.includes("You break the sphere."), "the quest's line, not ours");

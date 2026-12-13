@@ -789,12 +789,12 @@ function riseMeleer(session, npc) {
   npc.performAnimation(new Animation(MELEER_RISE_ANIM));
   areaSound(session, MELEER_RISE_SOUND, npc.getLocation(), SOUND_RADIUS);
   npc.setUntargetable(false);
-  // Live holds the rise tile for the rise animation before it moves again: risen with its
-  // north-east tile on the player, the first step off that overlap is a walk packet 3-6 ticks
-  // after the rise (inferno1 [2526->2530], [5497->5500], [5664->5668], [7692->7695];
-  // blobs_meleers [766->770], [9530->9534]), never on the rise tick. Scripted movement stops
-  // the step-off (Combat.processNpcUnderTarget) for those ticks; released, it steps off the
-  // shortest way as live does, one tile for a corner overlap.
+  // Live holds the rise tile for the rise animation before it moves again: risen over the
+  // player, its first step is a walk packet 3-5 ticks after the rise (inferno1 [2526->2530],
+  // [5497->5500], [5664->5668], [7692->7695]), never on the rise tick. Scripted movement stops
+  // the step-off (Combat.processNpcUnderTarget) for those ticks; released, it takes the random
+  // cardinal step any NPC over its target takes, so it can stay over the player a while
+  // (inferno1 [7854]: E, W, E, E, then S clears it).
   npc.setScriptedMovement(true);
   monsters.later(npc, MELEER_RISE_HOLD_TICKS, () => npc.setScriptedMovement(false));
   npc.__infernoDigging = false;

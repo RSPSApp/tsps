@@ -7935,7 +7935,7 @@
           "tasks": [
             "done",
             "done",
-            "in-progress",
+            "done",
             "done"
           ],
           "plugin": {
@@ -7948,9 +7948,13 @@
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/quests/AnotherSliceOfHAM.Quest.js",
             "server/plugins/quests/Quests.plugin.js",
-            "server/tests/qh728-q002.test.cjs",
-            "docs/quests/another-slice-of-ham/README.md",
-            "docs/quests/another-slice-of-ham/route.cjs"
+            "server/plugins/quests/anothersliceofham/Stage.AnotherSliceOfHAM.js",
+            "server/plugins/quests/anothersliceofham/Village.AnotherSliceOfHAM.js",
+            "server/plugins/quests/anothersliceofham/Tunnel.AnotherSliceOfHAM.js",
+            "server/plugins/quests/anothersliceofham/Railway.AnotherSliceOfHAM.js",
+            "server/plugins/quests/anothersliceofham/Zanik.AnotherSliceOfHAM.js",
+            "server/tests/another-slice-of-ham.test.cjs",
+            "docs/quests/another-slice-of-ham/README.md"
           ],
           "devNotes": [
             "Main 21a2a1daa: #1192 requires the full artefact handoff, preserves mace/payment transfers with a full inventory, restores stage 9/10 actors after relog and supports crate hiding, guard lure, NPC combat and railway return. The bounded native stage 9→10 checkpoint passed.",
@@ -7958,7 +7962,8 @@
             "Main 82657e165: #1624 orders the three objectives: the train agreement, Sigmund's Saradomin prayer absorbing every hit until an accurate ancient mace special, then untying Zanik and the train opening before completion; dropped cleaned artefacts roll back so the hand-ins cannot soft-lock. Cutscene presentation and Zanik following remain substituted.",
             "Main 8403b60db (4 November 2026): #2138 — Fix Another Slice of H.A.M. stage order, hand-in varbits and station teleports. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 8403b60db (4 November 2026): #2138 — Station/dig-floor routing, artefact hand-in bits, stage order, recovery paths and persistence were repaired and a full scripted quest pass was recorded. Zanik follower/helper and client presentation substitutions keep objectives partial.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3311 fix: Drakan's medallion, the goblin village sphere and the magic whistle follow the teleport rules."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3311 fix: Drakan's medallion, the goblin village sphere and the magic whistle follow the teleport rules.",
+            "2026-12-13, branch fix/another-slice-of-ham-parity: the earlier substitutions are gone. From an rsprox recording of a whole live run (rev 243.1) and the Wiki: Zanik follows (stages 3-5), the village attack, kidnapping, guarded tunnel, Sigmund's railway and the station opening play in the player's own copies with their recorded cameras, dialogue, patrols and fights, and Sigmund's prayer holds until the mace's special lands. Verified by server/tests/another-slice-of-ham.test.cjs and a headless play-through of every stage (docs/quests/another-slice-of-ham/README.md). Not checked in a rendered client."
           ],
           "taskDetails": [
             {
@@ -22940,7 +22945,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4134 Require fire cape access to enter inner Mor Ul Rek.",
             "2026-11-24, main 74609edfe: Jumping in, falling and leaving play as live (https://github.com/RSPSApp/tsps/pull/6071); JalTok-Jad melees every 4 ticks, healers heal 15-24 and don't respawn after Jad heals to full (https://github.com/RSPSApp/tsps/pull/4919, https://github.com/RSPSApp/tsps/pull/6051, https://github.com/RSPSApp/tsps/pull/6553); Zuk's own hits no longer break the Ancestral Glyph (https://github.com/RSPSApp/tsps/pull/6625) and Zuk drops come from the Inferno (https://github.com/RSPSApp/tsps/pull/5244); purple sweets are refused (https://github.com/RSPSApp/tsps/pull/4976); Nibbler Chaser and Facing Jad Head-on II read the hit's style (https://github.com/RSPSApp/tsps/pull/4917). Verified by server/tests/inferno.test.cjs. Arena mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged.",
             "2026-12-11, branch `inferno` (parity pass, `docs/inferno.md`, https://github.com/RSPSApp/tsps/pull/7695): the Inferno checked tick by tick against four live RSProx runs (rev 243) and six recordings of our own, the last taken to the cape. Player-visible: the next wave 6 ticks after the last body with its message and jingle and the track back and replayed, the nine spawn tiles, the Jal-Ak split rule (46 of the 56 recorded splits), Jal-Zek's revive, the Jal-ImKot dig clock and rise, Jad and its Yt-HurKot (reached from the side of the body, never on it), Zuk's staged transition with his camera, the launch-decided fireball, the glyph's phase-locked sweep, the supports' damage bar and their crush, the logout pause, and the run's `Duration` with its personal best. The Zuk opening camera sequence an earlier note listed as absent for want of camera packets is in, and the spawn and support tiles are the live capture's rather than the RSPS reference, so 'Arena mechanics and cleanup' is proposed done on this branch; what remains is the list under 'Not covered' in `docs/inferno.md` (single-row split-bucket edges, an unrecorded unblocked fireball, the nibbler's death sound, four accepted presentation differences). Verified by `server/tests/inferno.test.cjs`.",
-            "2026-12-13, branch `inferno-fixes` (https://github.com/RSPSApp/tsps/pull/7852, follow-up to https://github.com/RSPSApp/tsps/pull/7695): the creatures' ranged and magic shots are queued as they are fired, so the protection prayer up on the attack's tick is the one that counts (off-tick flicking now works as live: 492 of 492 live shots blocked by a prayer up on the attack's tick and dropped before the impact), and they land floor(flight/30) ticks out, a tick sooner than before; the bat's drain reads its prayer the same way. A run resumed at a login keeps the player on their logout tile instead of the middle, with live's track and first-wave timing. Checked against two live RSProx runs (rev 243) and a tsps run flicking a Jal-Xil and a Jal-Zek; inferno.test.cjs covers each rule."
+            "2026-12-13, branch `inferno-fixes` (https://github.com/RSPSApp/tsps/pull/7852, follow-up to https://github.com/RSPSApp/tsps/pull/7695): the creatures' ranged and magic shots are queued as they are fired, so the protection prayer up on the attack's tick is the one that counts (off-tick flicking now works as live: 492 of 492 live shots blocked by a prayer up on the attack's tick and dropped before the impact), and they land floor(flight/30) ticks out, a tick sooner than before; the bat's drain reads its prayer the same way. A run resumed at a login keeps the player on their logout tile instead of the middle, with live's track and first-wave timing. Checked against two live RSProx runs (rev 243) and a tsps run flicking a Jal-Xil and a Jal-Zek; inferno.test.cjs covers each rule.",
+            "2026-12-14, branch `bat-drain-prayer` (https://github.com/RSPSApp/tsps/pull/7857, follow-up to https://github.com/RSPSApp/tsps/pull/7852): a Jal-MejRah's bite drains its 3 run energy on its attack's tick instead of as it lands, decided by the engine's own protection-prayer read for the bite (after that tick's clicks) instead of a separate check a tick later. Checked against both live RSProx runs (rev 243), with the run-energy updates decoded: every drain came on the attack's tick, none under Protect from Missiles; inferno.test.cjs covers it."
           ],
           "taskDetails": [
             {

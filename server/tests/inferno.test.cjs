@@ -238,12 +238,21 @@ function createWorld() {
       }
 
       getHits() { return this.splats; }
+      getTarget() { return this.target; }
+      getProtectionType() { return this.style; }
+      bypassesProtectionPrayer() { return false; }
+      hasAppliedImpactProtection() { return this.protectionRead === true; }
+      markImpactProtectionApplied() { this.protectionRead = true; }
     },
     // The hit queue applies a hit on its landing tick (its delay on from the tick it was queued), once
     // the attack that armed it is done - which is where `onApplied` hears what it took. The fake applies
     // it from `tick`, below.
     CombatFactory: { addPendingHit: (hit) => { hit.queuedAt = world.cycle; world.hits.push(hit); (world.queued ??= []).push(hit); } },
-    PrayerHandler: { PROTECT_FROM_MAGIC: 16, PROTECT_FROM_MISSILES: 17, isActivated: (mob, prayer) => mob.prayers?.has(prayer) === true },
+    PrayerHandler: {
+      PROTECT_FROM_MAGIC: 16, PROTECT_FROM_MISSILES: 17,
+      isActivated: (mob, prayer) => mob.prayers?.has(prayer) === true,
+      isProtecting: (mob, type) => mob.prayers?.has({ [CombatType.MAGIC]: 16, [CombatType.RANGED]: 17 }[type]) === true,
+    },
     Projectile: class {
       constructor(from, to, target, id, delay, speed, startHeight, endHeight) {
         Object.assign(this, { from, to, target, id, delay, speed, startHeight, endHeight });
@@ -355,6 +364,9 @@ function removeBodies() {
 
 function tick(player, ticks = 1) {
   for (let count = 0; count < ticks; count++) {
+    // The engine reads a queued hit's protection prayer once, in the player's turn of the tick it was
+    // queued (after their clicks): the prayer as this tick ends.
+    for (const hit of world.queued ?? []) if (!hit.hasAppliedImpactProtection?.()) hit.markImpactProtectionApplied?.();
     world.cycle++;
     // A body whose two death animations are up leaves the world before the run's tick runs.
     removeBodies();
@@ -1333,23 +1345,30 @@ test("a creature's shot is queued on its attack's tick, so the prayer up then is
   }
 });
 
-test("a Jal-MejRah's drain goes by the prayer up on its attack's tick too, not the one up as it lands", () => {
+test("a Jal-MejRah's run drain comes on its attack's tick, by the engine's prayer read for the bite", () => {
   const player = new FakePlayer();
   const bat = new FakeNpc(Npcs.JAL_MEJRAH, new Location(2270, 5340, 0));
   const method = new (world.providers.get(Npcs.JAL_MEJRAH))();
-  const bite = (before, after) => {
+  // `clicked` is the prayer as the player's clicks of the attack's tick leave it (the bat acts
+  // first); `after` the one up from the next tick to the landing.
+  const bite = (before, clicked, after) => {
     player.runEnergy = 100;
     player.prayers = new Set(before);
     method.start(bat, player);
     method.hits(bat, player);
-    tick(player); // the attack's tick ends with the prayer it started with
+    player.prayers = new Set(clicked);
+    tick(player); // the attack's tick ends
+    const drained = player.runEnergy;
     player.prayers = new Set(after);
     tick(player, 3); // and it lands (two ticks out), whatever is up by then
-    return player.runEnergy;
+    return [drained, player.runEnergy];
   };
   world.randoms = [5]; // the unshielded bite's stat roll misses its one in ten
-  assert.equal(bite([17], []), 100, 'up on the attack, down at the impact: no drain');
-  assert.equal(bite([], [17]), 97, 'up only at the impact: drained');
+  assert.deepEqual(bite([], [], []), [97, 97], 'drained as it attacks, not again as it lands');
+  assert.deepEqual(bite([17], [17], []), [100, 100], 'up on the attack, down at the impact: no drain');
+  assert.deepEqual(bite([], [], [17]), [97, 97], 'up only at the impact: drained');
+  assert.deepEqual(bite([], [17], []), [100, 100], "switched on on the attack's tick: no drain");
+  assert.deepEqual(bite([17], [], [17]), [97, 97], "switched off on the attack's tick: drained");
   assert.equal(method.attackDistance(bat), 4, 'Wiki: 4 squares, one further than before');
 });
 
@@ -2013,7 +2032,7 @@ test('a Jal-MejRah saps run energy every bite and, on a chance of the ones that 
   const stats = () => [0, 2, 1, 4, 6].map((skill) => player.getSkillManager().getCurrentLevel(skill));
   world.random = 0;
   lands();
-  assert.equal(player.runEnergy, 97, '3 run energy a bite, landed or not');
+  assert.equal(player.runEnergy, 97, '3 run energy a bite, hitting or not');
   assert.deepEqual(stats(), [98, 98, 98, 98, 98], 'and every combat stat by one, not one of them');
   assert.equal(bat.getCurrentLevel(0), 10, 'the bat takes nothing for itself');
   lands();

@@ -1512,7 +1512,7 @@ for (const [type, cropKey, held] of [["TREE", "OAK", "seed"], ["HARDWOOD_TREE", 
     assert.equal(next.crop, cropKey);
     assert.equal(next.compost, 3, "with ultracompost");
     assert.ok(awards.some(([which, amount]) => which === Skill.FARMING && amount === crop.check), "the health-check XP");
-    assert.ok(farm.vault[stored] <= before && farm.vault[stored] >= before - 1, `one ${held} from the vault`);
+    assert.equal(farm.vault[stored], before - 1, `one ${held} from the vault`);
     if (type !== "FRUIT_TREE") assert.equal(bankAmount(player, crop.produce), 0, "no logs or roots");
   });
 }

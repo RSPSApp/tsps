@@ -40,7 +40,7 @@
       "poison": 6,
       "lootLine": "You find a lot of herbs in the chest.",
       "lockedSound": true,
-      "openTicks": 9,
+      "openTicks": 8,
       "loot": {
         "always": [
           ["unidentified_ranarr", 3, "noted"],

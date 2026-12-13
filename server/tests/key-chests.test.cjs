@@ -87,7 +87,7 @@ test("the H.A.M. small chests: each its own key (Wiki: Small chest), one open lo
   }
   for (const entry of Data.get().chests.filter((entry) => !entry.key.startsWith("ham"))) {
     assert.equal(entry.findLines, undefined, entry.key);
-    assert.equal(entry.openTicks, { moon: 2, sinister: 9 }[entry.key], entry.key);
+    assert.equal(entry.openTicks, { moon: 2, sinister: 8 }[entry.key], entry.key);
   }
 });
 
@@ -535,7 +535,7 @@ test("a chest's loot passes through \"drops:rolled\" with the chest's name, and 
   assert.ok(obtained.includes(obj("uncut_onyx")), "the collection log gets the item given");
 });
 
-test("the sinister chest: the gas and its poison, then the key goes and the Wiki's nine noted herbs come; open again 10 ticks on", (t) => {
+test("the sinister chest: the gas and its poison, then the key goes and the Wiki's nine noted herbs come; closed on tick 9", (t) => {
   const sinister = chest("sinister");
   assert.deepEqual([sinister.locId, sinister.openLocId, sinister.keyId], [377, 378, 993]);
   assert.ok(itemOnObject.some(([item, object]) => item === "Sinister key" && object === "Closed chest"));
@@ -543,6 +543,7 @@ test("the sinister chest: the gas and its poison, then the key goes and the Wiki
   const poisoned = [];
   t.mock.method(core.CombatFactory, "poisonEntity", (_player, severity) => poisoned.push(severity));
   const player = createLockerPlayer({ key: 0 });
+  Object.assign(player, { isPoisoned: () => true, isVenomed: () => false, getCombat: () => ({ getPoisonClock: () => ({ finished: () => true, resetPhase() {} }) }) });
   player.inventory.set(sinister.keyId, 2);
   const registered = [];
   Chests.openChest(sinister, player, lockerObject());
@@ -553,14 +554,10 @@ test("the sinister chest: the gas and its poison, then the key goes and the Wiki
   const note = (name) => core.ItemDefinition.forId(obj(name)).getNoteId();
   const herbs = [["unidentified_ranarr", 3], ["unidentified_harralander", 2], ["unidentified_irit", 1], ["unidentified_avantoe", 1], ["unidentified_kwuarm", 1], ["unidentified_torstol", 1]];
   assert.deepEqual(player.added, herbs.map(([name, amount]) => [note(name), amount]));
-  ticks(8, registered);
-  Chests.openChest(sinister, player, lockerObject());
-  assert.equal(player.animations.length, 1, "not again at tick 9");
+  ticks(7, registered);
+  assert.deepEqual(registered, [378], "still open on tick 8");
   ticks(1, registered);
   assert.deepEqual(registered, [378, 377]);
-  Chests.openChest(sinister, player, lockerObject());
-  assert.equal(player.animations.length, 2, "again at tick 10");
-  ticks(10);
 
   const keyless = createLockerPlayer({ key: 0 });
   Chests.openChest(sinister, keyless, lockerObject());
@@ -713,4 +710,50 @@ test("the sinister chest on the real engine: Open gives the herbs and poison, Sh
   run(12);
   assert.equal(p.getInventory().getAmount(torstol), 2, "the key used on it opens it too");
   assert.equal(p.getInventory().getAmount(993), 0);
+
+  // Clicked whenever it stands closed: a chest every 10 ticks, and the poison never gets to hit (Wiki: "stalls").
+  const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
+  const hits = [];
+  let clock = 0;
+  const queue = p.getCombat().getHitQueue();
+  const addPendingDamage = queue.addPendingDamage.bind(queue);
+  t.mock.method(queue, "addPendingDamage", (damage) => {
+    for (const hit of damage) if (hit.getHitmask() === HitMask.GREEN) hits.push([clock, hit.getDamage()]);
+    return addPendingDamage(damage);
+  });
+  const step = () => { clock++; run(1); };
+  const spree = (ticks) => {
+    const opens = [];
+    for (let i = 0; i < ticks; i++) {
+      const before = p.getInventory().getAmount(torstol);
+      if (stands(377)) click(377, 1);
+      step();
+      if (p.getInventory().getAmount(torstol) > before) opens.push(clock);
+    }
+    return opens;
+  };
+  for (let i = 0; i < 12; i++) p.getInventory().add(new core.Item(993, 1));
+  const opens = spree(65);
+  assert.ok(opens.length >= 6, `${opens}`);
+  assert.ok(opens.slice(1).every((tick, i) => tick - opens[i] === 10), `every 10 ticks: ${opens}`);
+  assert.deepEqual(hits, [], "no poison hit while opening");
+  for (let i = 0; i < 40 && !hits.length; i++) step();
+  assert.deepEqual(hits.map(([, damage]) => damage), [6], "stopping lets it hit");
+  assert.ok(Math.abs(hits[0][0] - opens.at(-1) - 30) <= 1, `30 ticks after the last open: ${opens.at(-1)} -> ${hits[0][0]}`);
+
+  // Venom and a running antipoison keep their own clocks.
+  const status = p.getCombat().getPoisonClock();
+  const wait = () => status.snapshot().ticksUntilPulse;
+  for (const [name, set] of [
+    ["venom", () => core.CombatFactory.poisonEntity(p, 6, 2)],
+    ["antipoison", () => { p.setVenomed(false); p.setPoisonDamage(0); status.start(90); }],
+  ]) {
+    while (!stands(377)) step();
+    set();
+    while (wait() > 25 || wait() < 10) step();
+    const before = wait();
+    const opened = spree(3);
+    assert.equal(opened.length, 1, name);
+    assert.equal(wait(), before - 3, `${name}: the clock runs on`);
+  }
 });

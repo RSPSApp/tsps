@@ -52,10 +52,13 @@ Classic Wiki: Transcript:Sinister chest):
 | --- | --- |
 | 0 | As the crystal chest: animation `human_openchest`, sound 2402, "You unlock the chest with your key." (spam) |
 | 1 | "A foul gas seeps from the chest." and poison from 6 damage, then "You find a lot of herbs in the chest.", the key goes and the herbs come; the chest becomes loc 378 for everyone |
-| 10 | The chest is loc 377 again and can be opened |
+| 9 | The chest is loc 377 again, so a click on it opens it on tick 10 |
 
 - **Poison:** it starts at 6 (the Classic Wiki; the RS3 Wiki's 62 life points). Antipoison stops it and stronger poison stays.
-- **The wait:** the money making guide gives 10 ticks between opens. Ours: the chest shows open for all of it.
+  Each open also starts the 30 ticks to the next poison hit again, so opening chest after chest holds the damage off
+  (OSRS Wiki: repeated keys stall the poison effect). The Wiki gives no mechanism, so the restart is ours. It leaves
+  venom and a running antipoison alone.
+- **The wait:** the money making guide gives 10 ticks between opens. Ours: the chest shows open until a click can make the tenth.
 - **Lines:** the Classic transcript's, with capitals and full stops. Ours: without a key, the crystal chest's line and
   sound (the transcript lacks one); the animation and sound are the crystal chest's too.
 - **Loot:** always 3 ranarr, 2 harralander, 1 irit, 1 avantoe, 1 kwuarm and 1 torstol, grimy and noted. What doesn't fit

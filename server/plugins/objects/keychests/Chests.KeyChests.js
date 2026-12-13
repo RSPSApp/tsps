@@ -225,6 +225,16 @@ function findLine({ itemId, amount }) {
   return `You find ${/^[aeiou]/.test(name) ? "an" : "a"} ${name}!`;
 }
 
+/**
+ * Poisons the player and starts the wait for the next poison hit again, so chest after chest keeps it off (Wiki, Sinister
+ * chest: repeated keys stall the poison). Venom and a protected player's antipoison clock are left alone.
+ */
+function poison(chest, player) {
+  core.CombatFactory.poisonEntity(player, chest.poison * SEVERITY_PER_HIT);
+  const clock = player.getCombat().getPoisonClock();
+  if (player.isPoisoned() && !player.isVenomed() && clock.finished()) clock.resetPhase();
+}
+
 function openTreasureChest(chest, player, object) {
   animate(player, "human_openchest", chest.animDelay ?? 0);
   playSound(player, chest.sounds ? chest.sounds.open : [OPEN_CHEST_SOUND, 0]);
@@ -232,7 +242,7 @@ function openTreasureChest(chest, player, object) {
   later(1, () => {
     if (!player.getInventory().contains(chest.keyId)) return finish(player);
     if (chest.gasLine) player.sendMessage(chest.gasLine);
-    if (chest.poison) core.CombatFactory.poisonEntity(player, chest.poison * SEVERITY_PER_HIT);
+    if (chest.poison) poison(chest, player);
     // The line goes out before the key and the loot change the inventory (rsprox 2963, 2962, 1149).
     if (!chest.itemBox && chest.lootLine) player.sendMessage(chest.lootLine);
     const drops = unlock(chest, player);

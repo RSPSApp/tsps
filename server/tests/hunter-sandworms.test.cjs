@@ -31,8 +31,12 @@ function dig(p, roll) {
   try { Math.random = () => roll; Sandworms.dig({ player: p }); } finally { Math.random = random; }
 }
 test('a good roll fills the bucket with sandworms and gives 10 Hunter XP', () => {
-  const p = digger(15);
+  const p = digger(15, [I.COINS, I.SPADE, I.BUCKET]);
+  p.getInventory().setItem(0, new core.Item(-1, 0));
+  const slot = p.getInventory().getSlotForItemId(I.BUCKET), before = p.getSkillManager().getExperience(core.Skill.HUNTER);
   dig(p, 0);
+  assert.equal(p.getInventory().getItems()[slot].getId(), I.BUCKET_OF_SANDWORMS, 'filled in the bucket\'s own slot');
+  assert.equal(p.getSkillManager().getExperience(core.Skill.HUNTER) - before, 10, '10 Hunter XP');
   assert.equal(p.getInventory().getAmount(I.BUCKET_OF_SANDWORMS), 1);
   assert.equal(p.getInventory().getAmount(I.BUCKET), 0);
   assert.equal(events.find(([n]) => n === 'hunter:success')[1].method, 'sandworms');
@@ -44,7 +48,9 @@ test('a bad roll gives sand and no capture', () => {
   assert.equal(events.some(([n]) => n === 'hunter:success'), false);
 });
 test('15 Hunter, a spade and a bucket are needed', () => {
-  for (const p of [digger(14), digger(15, [I.BUCKET]), digger(15, [I.SPADE])]) {
+  const boosted = digger(14);
+  boosted.getSkillManager().setCurrentLevels(core.Skill.HUNTER, 25);
+  for (const p of [digger(14), boosted, digger(15, [I.BUCKET]), digger(15, [I.SPADE])]) {
     dig(p, 0);
     assert.equal(p.getInventory().getAmount(I.BUCKET_OF_SANDWORMS) + p.getInventory().getAmount(I.BUCKET_OF_SAND), 0);
   }

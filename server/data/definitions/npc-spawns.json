@@ -19790,7 +19790,7 @@
   {"level":0,"name":"Flying Book","x":3367,"y":3304,"id":5975},
   {"level":0,"name":"Sabreen","x":3368,"y":3278,"id":3342},
   {"level":0,"name":"Zahwa","x":3372,"y":3279,"id":3345},
-  {"level":0,"name":"Surgeon General Tafani","x":3372,"y":3276,"id":3343,"wanderRadius":3},
+  {"level":0,"name":"Surgeon General Tafani","x":3370,"y":3274,"id":3343,"wanderRadius":5},
   {"level":0,"name":"Hamid","x":3375,"y":3285,"id":3352,"wanderRadius":2},
   {"level":0,"name":"Fadli","x":3383,"y":3269,"id":3340,"wanderRadius":1},
   {"level":1,"name":"Rewards Guardian","x":3362,"y":3318,"id":5984},

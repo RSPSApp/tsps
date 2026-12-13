@@ -9,7 +9,8 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const core = PluginManager.getCoreApi();
 const spawn = require("../data/definitions/npc-spawns.json").find((row) => row.id === 3343);
 
-test("Tafani spawns on a walkable tile, as on the Wiki map", async () => {
+test("Tafani spawns on a walkable tile, wandering the square recorded live (rsprox 1593)", async () => {
+  assert.deepEqual([spawn.x, spawn.y, spawn.wanderRadius], [3370, 3274, 5]);
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(spawn.x, spawn.y);

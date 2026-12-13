@@ -22724,7 +22724,7 @@
             "Main 3b61a15a8 (6 November 2026): #2258 feat(interface): add Character Summary and persistent PvP statistics; #2350 PvP Arena: open the Grouping side panel and run ranked 1v1s. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026): #3175 and #3492 implement unranked and ranked 1v1s, weekly builds, rating changes and match rewards. #3632 fixes the points shop. Tournament and hiscore parity still need verification.",
             "2026-11-24, main 74609edfe: Ranked Duels are members-world only (https://github.com/RSPSApp/tsps/pull/4537); joining a fight no longer cures poison or venom (https://github.com/RSPSApp/tsps/pull/4859); own Tele Block ends on entry and the Vengeance cooldown and divine potions no longer carry out (https://github.com/RSPSApp/tsps/pull/4867); a Spellbook Swap book is not kept on entry (https://github.com/RSPSApp/tsps/pull/5344). Objectives remains in-progress per its earlier notes. Existing task statuses are unchanged.",
-            "2026-12-12, #6844 item 5: Surgeon General Tafani spawned on a blocked tile and could not wander; she now spawns at 3372,3276 (Wiki map). Verified by server/tests/emirs-arena-tafani-spawn.test.cjs. Task statuses unchanged."
+            "2026-12-12, #6844 item 5: Surgeon General Tafani spawned on a blocked tile and could not wander; she now spawns at 3370,3274 with wander radius 5, the 11x11 square she walks in rsprox recordings (e.g. 1593, 1596, 797; the Wiki map pin 3372,3276 is 2 tiles north-east). Verified by server/tests/emirs-arena-tafani-spawn.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {

@@ -13820,6 +13820,7 @@
           "wiki": "https://oldschool.runescape.wiki/w/A_Soul%27s_Bane",
           "implementedIn": [
             "server/plugins/quests/quests/SoulsBane.Quest.js",
+            "server/plugins/quests/soulsbane",
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
@@ -13828,7 +13829,8 @@
             "The 'A Soul's Bane' page in npc-dialogues.json carries 40 variants ('talking-with-launa-to-start'); source ids/slugs from npc-dialogue-index.json.",
             "The rage-room weapons (anger sword/spear/mace/battleaxe) only damage their matching monster at x10; grant 40 Attack XP once when the rage meter fills.",
             "Main 3b61a15a8 (6 November 2026): #2486 Credit supported Varrock Diary gameplay and Plank Make batches. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3978 Start Souls Bane finale when using the bridge exit. #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests)."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3978 Start Souls Bane finale when using the bridge exit. #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests).",
+            "2026-12-13: rebuilt on a full live recording (rev 243) and the Wiki - each room a private copy with its captured scenes, sounds, varbits and fights; rack weapons and no combat XP in the room of anger; training beasts moved into the real caves. Played stage 0 to completion, with relog, leaving and death: docs/quests/a-souls-bane/README.md, server/tests/souls-bane.test.cjs. Remaining: two inferred reaper landing tiles and a few journal lines no source gives."
           ],
           "taskDetails": [
             {

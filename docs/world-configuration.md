@@ -1067,7 +1067,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `UndeadDruids` | UndeadDruids | npcs | yes | Undead Druids use melee at melee range and magic from range, matching the Wiki and RSProx 2966. (members only) |
 | `VikingShouters` | VikingShouters | npcs | yes | The Jatizso and Neitiznot watchtower guards chant their islands' names, and Watch-shouting shows their recorded insult round with its camera. (members only) |
 | `Wesley` | Wesley | npcs | yes | Wesley in Nardah crushes pestle-and-mortar items, noted or not, for 50 coins each: the Crush 1/X/all menu and the recorded crush box. (members only) |
-| `WiseOldMan` | WiseOldMan | npcs | yes | The Wise Old Man's world conditions and Recycling Centre cleanup. |
+| `WiseOldMan` | WiseOldMan | npcs | yes | The Wise Old Man's item tasks (members), world conditions and Recycling Centre cleanup. |
 | `WizardJalarast` | WizardJalarast | npcs | yes | Wizard Jalarast at the Wizards' Tower makes splitbark armour: Trade opens the purchase menu, and each piece takes its bark, fine cloth and coins. (members only) |
 | `Wyrms` | Wyrms | npcs | yes | Wyrm and wyrmling combat: melee when the target is adjacent, magic from range, with separate max hits per style. (members only) |
 | `Wyson` | Wyson | npcs | yes | Wyson the gardener sells woad leaves through his dialogue (15 coins for one leaf, 20 coins for two) and trades mole claws and skins for bird nests, with nest boxes when they do not fit. |

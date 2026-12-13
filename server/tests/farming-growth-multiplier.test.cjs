@@ -177,3 +177,13 @@ test('extreme growth is bounded by the millisecond clock, including produce regr
     assert.equal(state.lives, Model.startingLives(crop));
     assert.ok(Number.isFinite(state.nextAt) && state.nextAt > end);
 });
+
+test("the shared due-bucket clock ignores the last player's own growth rate", (t) => {
+    t.after(() => { Model.setGrowthMultiplier(1); Model.setPlayerGrowthRate(1); });
+    Model.setGrowthMultiplier(1);
+    Model.setPlayerGrowthRate(5);
+    assert.equal(Model.growthDuration(1), Model.MINUTE / 5, "this player's clock");
+    assert.equal(Model.worldGrowthDuration(1), Model.MINUTE, "the world's clock, whoever was read last");
+    Model.setGrowthMultiplier(2);
+    assert.equal(Model.worldGrowthDuration(1), Model.MINUTE / 2);
+});

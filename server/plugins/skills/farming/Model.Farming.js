@@ -20,6 +20,10 @@ function refreshRate() {
     growthRate = Math.min(worldRate * playerRate, MINUTE);
 }
 /** How long `minutes` of the Wiki's crop growth takes at the world's growth rate, in ms. */
+/** A growth minute at the world's rate alone: the per-player factor is set as each farm is read, so shared clocks (the tick's due buckets) must not use it. */
+function worldGrowthDuration(minutes) {
+    return minutes * MINUTE / Math.min(worldRate, MINUTE);
+}
 function growthDuration(minutes) {
     return minutes * MINUTE / growthRate;
 }
@@ -354,4 +358,4 @@ function patchValue(patch, state) {
     return (state.watered ? visual.WATERED?.[state.stage] : undefined) ?? visual.GROWING[state.stage];
 }
 
-Object.assign(module.exports, { MINUTE, setGrowthMultiplier, setPlayerGrowthRate, growthDuration, applyGrowthRate, advanceTithe, titheDeposit, nextGrowth, tickIndex, stageAt, emptyPatch, startingLives, diseaseChance, saveLifeChance, activeAnima, advanceFarm, diseaseFree, nextDue, patchValue, willowBranches, resetWillowBranches });
+Object.assign(module.exports, { MINUTE, setGrowthMultiplier, setPlayerGrowthRate, growthDuration, worldGrowthDuration, applyGrowthRate, advanceTithe, titheDeposit, nextGrowth, tickIndex, stageAt, emptyPatch, startingLives, diseaseChance, saveLifeChance, activeAnima, advanceFarm, diseaseFree, nextDue, patchValue, willowBranches, resetWillowBranches });

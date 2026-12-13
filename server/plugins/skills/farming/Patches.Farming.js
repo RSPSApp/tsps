@@ -1482,7 +1482,7 @@ function schedule(player) {
     const now = Date.now();
     const due = Math.min(Model.nextDue(farmFor(player)), seedlingDue.get(player) ?? Infinity, now + SWEEP_MS);
     if (due <= now) { immediate.add(player); return; }
-    const minute = Math.ceil(due / Model.growthDuration(1));
+    const minute = Math.ceil(due / Model.worldGrowthDuration(1));
     let players = dueByMinute.get(minute);
     if (!players) dueByMinute.set(minute, players = new Set());
     players.add(player);
@@ -1512,7 +1512,7 @@ function farmingTick() {
         if (here !== tile) { nearPatches.set(player, here); syncNearby(player); }
     }
     // Due players are bucketed by a minute of growth: a real minute at OSRS's speed.
-    const minute = Math.floor(Date.now() / Model.growthDuration(1));
+    const minute = Math.floor(Date.now() / Model.worldGrowthDuration(1));
     // Visit occupied buckets instead of replaying every minute after a long pause.
     for (const [dueMinute, due] of dueByMinute) {
         if (dueMinute > minute) continue;

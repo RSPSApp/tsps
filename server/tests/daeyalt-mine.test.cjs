@@ -113,7 +113,7 @@ test("the active rock is mined for shards, and moves to another spot", async (t)
   f.player.needsPlacement = false;
   f.player.getSkillManager().setCurrentLevel(core.Skill.MINING, 70, false).setMaxLevels(core.Skill.MINING, 70, false);
   f.player.getInventory().add(new core.Item(I().DRAGON_PICKAXE), true);
-  t.mock.method(Math, "random", () => 0.5);
+  t.mock.method(Math, "random", () => 0.9);
   await send(f, { type: "object_option", id: 39095, x: spot.x, y: spot.y, action: "Mine" }, 8);
   const held = f.player.getInventory().getAmount(I().DAEYALT_SHARD);
   assert.ok(held >= 2, `shards mined: ${held} ${f.messages} ${f.player.getLocation()} ${JSON.stringify(spot)} ${f.player.getDialogueManager().isActive()} ${core.MapObjects.get(39095, new core.Location(spot.x, spot.y, 2), null)?.getDefinition().getName()}`);
@@ -141,6 +141,27 @@ test("Noranna converts shards into banked essence; 2,000 at once completes the t
   }
 });
 
+test("an Ultimate Ironman gets unnoted essence, only as many as fit", async (t) => {
+  t.mock.method(PM, "emitCustomEvent", new Proxy(PM.emitCustomEvent, {
+    apply(real, _self, [name, payload]) {
+      const result = real.call(PM, name, payload);
+      if (name === "ironman:mode") payload.mode = "ultimate";
+      return result;
+    },
+  }));
+  const f = character(t, [3692, 9763, 2]);
+  disguise(f);
+  f.player.getInventory().resetItems();
+  f.player.getInventory().adds(I().DAEYALT_SHARD, 10);
+  for (let i = 0; i < 17; i++) f.player.getInventory().adds(I().COAL, 1);
+  const npc = noranna(t, f);
+  await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 3 });
+  f.player.getEnteredAmountAction().execute(10);
+  const inv = f.player.getInventory(), unnoted = inv.getAmount(I().DAEYALT_ESSENCE);
+  assert.ok(unnoted > 0 && unnoted <= 11, `unnoted essence: ${unnoted}`);
+  assert.equal(inv.getAmount(I().DAEYALT_SHARD), 10 - unnoted);
+});
+
 test("Noranna refuses a player with no vyre disguise", async (t) => {
   const f = character(t, [3692, 9763, 2]);
   const npc = noranna(t, f);
@@ -160,6 +181,7 @@ test("Talk-to: the first talk is the introduction, then her menu asks how many t
   t.mock.method(f.player.getPacketSender(), "sendString", (text) => { lines.push(String(text)); return f.player.getPacketSender(); });
   await send(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 });
   assert.match(lines.join(" "), /You new here/);
+  assert.ok(!lines.some((line) => line.includes("[")), `no blank is left: ${lines.join(" | ")}`);
   assert.ok(varbits.some(([id, value]) => id === 10448 && value === 1), "her Convert-shards option");
   f.player.getPacketSender().sendInterfaceRemoval();
   lines.length = 0;

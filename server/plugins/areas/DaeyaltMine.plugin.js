@@ -60,21 +60,24 @@ function itemBox(player, text) {
 
 /** Shards to essence, one for one; only as many as have somewhere to go. */
 function convert(player, wanted) {
-  const { ItemIdentifiers, ItemDefinition, Bank, Item } = core;
+  const { ItemIdentifiers, Bank, Item } = core;
   const inventory = player.getInventory();
   let amount = Math.min(Math.floor(wanted) || 0, shards(player));
   if (amount <= 0 || !disguised(player)) return;
   const essence = ItemIdentifiers.DAEYALT_ESSENCE;
   if (isUltimate(player)) {
-    const noted = ItemDefinition.forId(essence).getNoteId();
-    // The last shards free their own slot.
-    if (!inventory.contains(noted) && inventory.getFreeSlots() < 1 && amount < shards(player)) {
+    // Wiki (Noranna, Daeyalt shard): an Ultimate Ironman gets the essence unnoted in the inventory (noted delivery
+    // is the toggle, not built). The last shards free their own slot.
+    // shortcut: the result line is ours, the transcript has none for a UIM.
+    const total = shards(player), free = inventory.getFreeSlots();
+    if (!(amount === total && total <= free + 1)) amount = Math.min(amount, free);
+    if (amount <= 0) {
       player.sendMessage("You don't have enough inventory space.");
       return;
     }
     inventory.delete(ItemIdentifiers.DAEYALT_SHARD, amount);
-    inventory.adds(noted, amount);
-    itemBox(player, `Noranna converts ${amount} of your daeyalt shards into daeyalt essence. She then hands the essence to you in noted form.`);
+    inventory.adds(essence, amount);
+    itemBox(player, `Noranna converts ${amount} of your daeyalt shards into daeyalt essence. She then hands the essence to you.`);
   } else {
     const bank = player.getBank(Bank.getTabForItem(player, essence));
     const count = () => bank.getAmount(essence);

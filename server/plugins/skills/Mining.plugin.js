@@ -330,10 +330,11 @@ const ESSENCE_ROCKS = [
   // spot moves instead, see AncientEssence.Mining), no pet. No published chart: every roll lands.
   { objectName: "Ancient essence crystals", level: 75, xp: 13.5, oreId: ItemIdentifiers.ANCIENT_ESSENCE, gems: true, respawnTicks: 0, infinite: true, essenceByLevel: true, oreMessage: "You manage to mine some ancient essence." },
   // Wiki Daeyalt essence mine: 60 Mining, 2-3 shards and 5 XP a success, a gem roll first; the active rock moves
-  // (see DaeyaltEssence.Mining). "Mining level does not" change the rate, so a flat chance: an estimate from the
-  // Wiki's 4,000 shards an hour with a dragon pickaxe. rsprox 1862: sound 3600, no success line.
+  // (see DaeyaltEssence.Mining). "Mining level does not" change the rate. No chance: every roll lands, as
+  // recording 1002462 shows (62 rolls in a row, 2-3 ticks apart, dragon pickaxe); the Wiki's 4,000 an hour includes
+  // the walks to the moving rock. rsprox 1862: sound 3600, no success line.
   {
-    objectName: "Daeyalt Essence", level: 60, xp: 5, oreId: ItemIdentifiers.DAEYALT_SHARD, chance: [193, 193], gems: true,
+    objectName: "Daeyalt Essence", level: 60, xp: 5, oreId: ItemIdentifiers.DAEYALT_SHARD, gems: true,
     respawnTicks: 0, infinite: true, silent: true,
     outcomes: [{ itemId: ItemIdentifiers.DAEYALT_SHARD, min: 2, max: 3, weight: 1, xp: 5 }],
   },

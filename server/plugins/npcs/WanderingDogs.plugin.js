@@ -51,7 +51,10 @@ function loadDogs() {
     if (!Number.isInteger(visibleId) || visibleId < 0 || !Number.isInteger(varbit) || varbit < 0) {
       throw new Error(`WanderingDogs: ${gameval} is not a varbit multinpc in this cache`);
     }
-    found.set(visibleId, { multiId, varbit, bit: found.size, name: CacheDefinitions.getNpc(visibleId)?.name });
+    // The saved mask uses the varbit's own bit, so it equals varp 5734's dog bits and doesn't depend on this list's order.
+    const bit = CacheDefinitions.getVarbit(varbit)?.startBit;
+    if (!Number.isInteger(bit)) throw new Error(`WanderingDogs: ${gameval}'s varbit ${varbit} has no start bit`);
+    found.set(visibleId, { multiId, varbit, bit, name: CacheDefinitions.getNpc(visibleId)?.name });
   }
   return found;
 }

@@ -84,7 +84,7 @@ test('Rescue after the quest plays the transcript and the dog leaves for this pl
 
 test('rescued dogs stay hidden after logging in again', async t => {
   const f = setup(t);
-  f.player.setAttribute(WanderingDogs._test.RESCUED_ATTRIBUTE, (1 << 4) | (1 << 0));
+  f.player.setAttribute(WanderingDogs._test.RESCUED_ATTRIBUTE, (1 << 4) | (1 << 3));
   PluginManager.emitPlayerLogin({player:f.player, username:f.player.getUsername()});
   assert.equal(f.varbit(), 1);
   assert.equal(f.player.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('dog_unlock_4')), 1, 'Chihuahua');
@@ -97,6 +97,7 @@ test('all nine breeds: Rescue hooked on their cache names, one multinpc spawn ea
   assert.equal(dogs.size, 9);
   assert.deepEqual([...dogs.values()].map(d => d.name), WanderingDogs._test.BREEDS);
   assert.equal(new Set([...dogs.values()].map(d => d.varbit)).size, 9);
+  for (const dog of dogs.values()) assert.equal(dog.bit, core.CacheDefinitions.getVarbit(dog.varbit).startBit, `${dog.name} saved bit is its varp 5734 bit`);
   for (const [visibleId, dog] of dogs) {
     assert.deepEqual(core.CacheDefinitions.getNpc(visibleId).actions?.[0] ?? core.CacheDefinitions.getNpc(visibleId).options?.[0], 'Rescue');
     assert.equal(core.CacheDefinitions.getVarbit(dog.varbit).baseVar, 5734);

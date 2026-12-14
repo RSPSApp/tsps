@@ -919,6 +919,32 @@ test("a moored boat leaves the world when its owner boards another boat, logs ou
     BoatManager.tick();
     assert.equal(mooredCount(player), 0);
   }
+  // A part changed ashore (the shipyard): the boat is rebuilt as it is now, in the same place.
+  {
+    const { player, owned } = moor();
+    const before = Sailing.mooredBoat(player);
+    BoatManager.tick();
+    assert.equal(Sailing.mooredBoat(player), before, "unchanged, it is left alone");
+    owned.parts.hull = 1;
+    BoatManager.tick();
+    const rebuilt = Sailing.mooredBoat(player);
+    assert.ok(rebuilt && rebuilt !== before);
+    assert.equal(BoatManager.getBoat(before.entityIndex) === before, false);
+    assert.deepEqual([rebuilt.fineX, rebuilt.fineY, rebuilt.angle], [before.fineX, before.fineY, before.angle]);
+    assert.equal(mooredCount(player), 1);
+    BoatManager.tick();
+    assert.equal(Sailing.mooredBoat(player), rebuilt);
+    // A boarding that finds no room at sea leaves it where it is.
+    const spawn = BoatManager.spawn;
+    BoatManager.spawn = () => undefined;
+    try {
+      assert.equal(Sailing.board(player, DOCK.id), "There's no room at sea right now.");
+    } finally {
+      BoatManager.spawn = spawn;
+    }
+    assert.equal(Sailing.mooredBoat(player), rebuilt);
+    Sailing.onLogout(player);
+  }
   // A second disembark never leaves two.
   {
     const { player } = moor();

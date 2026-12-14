@@ -31,6 +31,8 @@ h.tick = (f) => {
   const owned = [...h.core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player);
   h.core.World.updateLocalNpcs(f.player, owned);
   for (const npc of owned) npc.setNeedsPlacement(false);
+  // The player's own NPCs act as the world's NPC pass would: scene walks, fights.
+  for (const npc of owned) if (npc.isRegistered?.()) npc.process();
 };
 function landHit(attacker, target, damage) {
   const hit = new h.core.PendingHit(attacker, target, h.core.CombatFactory.MELEE_COMBAT,
@@ -64,7 +66,7 @@ function actor(t, where, { stage = 0, items = [], fields = {}, attributes = {}, 
   if (spawn) f.npc = h.spawn(f, spawn, spawnAt ?? at);
   // The scene packets the harness doesn't record: fades, minimap, camera, scripts.
   const sender = f.player.getPacketSender();
-  for (const name of ["sendCameraReset", "closeSubInterfaceMount", "mountSubInterface", "sendClientScript", "sendInterfaceScript", "sendCamMoveTo", "sendCamLookAt"]) {
+  for (const name of ["sendCameraReset", "closeSubInterfaceMount", "mountSubInterface", "sendClientScript", "sendInterfaceScript", "sendCamMoveTo", "sendCamLookAt", "sendInterface"]) {
     if (typeof sender[name] !== "function") continue;
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.calls.push({ tick: f.tick, name, args }); return original(...args); };
@@ -76,7 +78,7 @@ const varbit = (f, id) => {
   const calls = f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === id);
   return calls.length ? calls.at(-1).args[1] : undefined;
 };
-const opened = (f, id) => f.calls.some((c) => (c.name === "sendSubInterface" || c.name === "mountSubInterface") && c.args.includes(id));
+const opened = (f, id) => f.calls.some((c) => (c.name === "sendSubInterface" || c.name === "mountSubInterface" || c.name === "sendInterface") && c.args.includes(id));
 const texts = (f, from = 0) => f.messages.slice(from).map((m) => m.text).filter((text) => !/music track/.test(text));
 const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item && item.getId() === id);
 const itemOption = (f, id, option) => h.dispatch(f, { type: "inventory_action", slot: slotOf(f, id), itemId: id, option });
@@ -365,8 +367,9 @@ async function intoTomb(t, opts) {
 }
 
 test("into the tomb: a copy at 3445,9248,2, bcs_found_tomb, stage 40 and the player's line (t1931-t1946)", async (t) => {
-  const f = await intoTomb(t, { stage: C.STAGE.ENTRY_OPEN });
+  const f = await intoTomb(t, { stage: C.STAGE.ENTRY_OPEN, items: [C.ITEM.TABLET, C.ITEM.MOULD] });
   assert.equal(f.player.getLocation().getZ(), 2);
+  assert.equal(count(f, C.ITEM.TABLET) + count(f, C.ITEM.MOULD), 0, "the tablet and the mould go on the way in (t1942)");
   assert.ok(f.player.getLocation().getX() >= 6400, "an instance copy");
   for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
   assert.equal(h.stage(f), C.STAGE.TOMB);
@@ -744,6 +747,8 @@ test("Maisa in Sophanem: the ending (104), the keris partisan and circlet shown,
   assert.equal(f.player.getPacketSender().getVarbit(13843), 0);
   assert.equal(f.player.getPacketSender().getVarbit(13851), 2);
   assert.ok(texts(f).some((text) => /completed a quest/.test(text)));
+  for (let i = 0; i < 6 && !opened(f, 153); i++) h.tick(f);
+  assert.ok(opened(f, 153), "the quest scroll (t9447)");
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.AGILITY) >= 50000, true);
   endedClean(f);
 });
@@ -874,4 +879,50 @@ test("npc-spawns.json: the quest's world NPCs on the captured tiles, and no othe
   for (const [id, tile] of expected) assert.deepEqual(at(id), [tile], `npc ${id}`);
   // The old dump's Menaphite guards, plague cows, slaves and priests on ids rev 242 gave to this quest's multinpcs.
   assert.deepEqual(at(C.NPC.MEHHAR), []);
+});
+
+test("Zahur's own options stay his during the quest: herb cleaning answers from his plugin at 72", async (t) => {
+  const f = actor(t, [3424, 2906, 0], { stage: C.STAGE.MAISA_LEFT, spawn: C.NPC.ZAHUR });
+  await h.talk(f, f.npc);
+  await finish(f, ["Please clean all my herbs."]);
+  assert.ok(f.said.some((s) => /coins to clean each herb|I didn't find anything that I could clean/.test(s.text)), JSON.stringify(f.said.slice(-3)));
+});
+
+const fightTick = (f) => h.tick(f);
+
+test("the champion's specials come in its attack cycle: the swarm, then the rift (t5128, t5172)", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.CHAMPION);
+  goTo(f, [3433, 9248, 2]);
+  await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
+  for (let i = 0; i < 12 && !npcsNear(f, C.NPC.CHAMPION, 30).length; i++) h.tick(f);
+  const [champion] = npcsNear(f, C.NPC.CHAMPION, 30);
+  const seqs = [];
+  const perform = champion.performAnimation.bind(champion);
+  champion.performAnimation = (a) => { seqs.push(a.getId?.() ?? a.id); return perform(a); };
+  champion.getCombat().attack(f.player);
+  for (let i = 0; i < 120 && !texts(f).some((m) => /strange rift/.test(m)); i++) fightTick(f);
+  const said = texts(f);
+  assert.ok(said.some((m) => /A swarm of scarabs appears!/.test(m)), JSON.stringify([seqs, champion.getCombat().getMethod?.()?.constructor?.name, said.slice(-6), champion.getOwner?.() === f.player, champion.isRegistered(), champion.getCombat().getTarget()?.getUsername?.(), f.animations.slice(-3), tile(champion), tile(f.player), f.player.getHitpoints?.()]));
+  assert.ok(said.some((m) => /A strange rift appears!/.test(m)));
+  assert.ok(npcsNear(f, C.NPC.CHAMPION_RIFT, 30).length + npcsNear(f, C.NPC.CHAMPION_SWARM, 30).length > 0, "a summons is up");
+});
+
+test("the Akh's darkness: 'Darkness begins to surround you!' with the shadow up, and the fade over the screen (t8852)", async (t) => {
+  const f = await toAkh(t);
+  for (let i = 0; i < 40 && h.stage(f) < C.STAGE.AKH_FIGHT; i++) { await finish(f, [], 10); h.tick(f); }
+  await finish(f, [], 10);
+  const [akh] = npcsNear(f, C.NPC.AKH, 30);
+  // The scene walks the player to 3369,2803 and the Akh out of the fire (t8733, t8737).
+  const [px, py] = tile(f.player), [ax, ay] = tile(akh);
+  // 3369,2805 as the scene ends (t8737), 3369,2804 once it steps in (t8747).
+  assert.ok(ax === px && (ay - py === 1 || ay - py === 2), JSON.stringify([tile(f.player), tile(akh)]));
+  assert.equal(akh.getMovementSteps(), 2, "the Wiki: running speed");
+  akh.getCombat().attack(f.player);
+  const from = f.calls.length;
+  for (let i = 0; i < 200 && !texts(f).some((m) => /Darkness begins/.test(m)); i++) fightTick(f);
+  assert.ok(texts(f).some((m) => /Darkness begins to surround you!/.test(m)), JSON.stringify([texts(f).slice(-3), h.shown(f), tile(akh), tile(f.player), akh.isRegistered(), npcsNear(f, C.NPC.AKH_SHADOW, 30).length]));
+  assert.ok(npcsNear(f, C.NPC.AKH_SHADOW, 30).length > 0, "the shadow (11462)");
+  h.ticks(f, 3);
+  assert.ok(f.calls.slice(from).some((c) => c.name === "mountSubInterface" && c.args[1] === 752), "bcs_akh_combat over the screen");
+  assert.ok(f.calls.slice(from).some((c) => c.name === "sendClientScript" && c.args[0] === 6039), "bcs_akh_set_fade, 30 less a tick");
 });

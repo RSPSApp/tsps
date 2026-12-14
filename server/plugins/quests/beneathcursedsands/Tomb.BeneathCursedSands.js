@@ -142,6 +142,11 @@ function register(api, common, talk) {
       tombs.set(player, state);
       furnish(player, state);
       if (!common.flag(player, "FOUND_TOMB")) {
+        // The first way in takes the scarab mould and the tablet, on the teleport's tick (t1942).
+        for (const id of [ITEM.TABLET, ITEM.MOULD]) {
+          const held = player.getInventory().getAmount(id);
+          if (held > 0) common.take(player, id, held);
+        }
         common.setFlag(player, "FOUND_TOMB");
         common.unlockMusic(player, MUSIC.FORGOTTEN_TOMB);
       }

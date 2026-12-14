@@ -99,6 +99,10 @@ const CAMP = {
   talkCamera: { move: [3363, 2804, 300], look: [3374, 2800, 200] },
   fireCamera: { move: [3368, 2797, 440], look: [3370, 2811, 340] },
   maisa: [11475, 3370, 2788], maisaLeave: [3370, 2787, 0],
+  maisaStop: [3370, 2793, 0], playerStop: [3368, 2793, 0],
+  maisaFire: [[3370, 2797, 0], [3369, 2798, 0], [3369, 2801, 0]],
+  playerFire: [[3369, 2793, 0], [3370, 2794, 0], [3370, 2797, 0], [3368, 2799, 0], [3368, 2800, 0]],
+  playerAkh: [[3369, 2801, 0], [3369, 2803, 0]], akhStop: [3369, 2805, 0],
   osman: [11487, 3369, 2804], akh: [11491, 3369, 2809],
   locs: [{ id: 43890, x: 3379, y: 2791, type: 11, face: 1 }, { id: 43886, x: 3379, y: 2797, type: 10, face: 0 }],
   lightning: [[3371, 2796], [3375, 2802], [3374, 2807], [3364, 2800]],
@@ -155,6 +159,17 @@ function createScenes(api, common, talk) {
     if (key) state.cast[key] = npc;
     return npc;
   }
+  /** The player walks a scene's path, one tile a tick; movement is held again once there (Scenes.controls blocks it). */
+  function walkPlayer(player, state, tiles) {
+    const queue = player.getMovementQueue();
+    queue.setBlockMovement(false);
+    for (const tile of tiles) Scenes.walk(player, tile);
+    const steps = tiles.reduce((sum, tile, i) => {
+      const from = i === 0 ? Scenes.toSource(player) : { getX: () => tiles[i - 1][0], getY: () => tiles[i - 1][1] };
+      return sum + Math.max(Math.abs(tile[0] - from.getX()), Math.abs(tile[1] - from.getY()));
+    }, 0);
+    at(player, state, steps + 1, () => queue.setBlockMovement(true));
+  }
   function remove(state, key) {
     const npc = state.cast[key];
     delete state.cast[key];
@@ -187,6 +202,8 @@ function createScenes(api, common, talk) {
   function finish(player, state, exit, then) {
     state.done = true;
     talk.setHeads(player, null);
+    // A held moment's empty box goes with the scene (else the chatbox stays up and the quest scroll waits on it).
+    common.closeChat(player);
     Scenes.end(player, false, { release: true });
     playing.delete(player);
     if (exit) player.moveTo(new Location(...exit));
@@ -522,10 +539,15 @@ function createScenes(api, common, talk) {
     song(player, MUSIC.SILENCE);
     talk.setHeads(player, finaleHeads);
     at(player, state, 1, () => camera(player, CAMP.camera));
-    at(player, state, 2, () => fade(player, false));
+    // Maisa and the player walk up into the camp (t8538-t8542) before "Stop!".
+    at(player, state, 2, () => { fade(player, false); Scenes.walk(state.cast.maisa, CAMP.maisaStop); });
+    at(player, state, 3, () => walkPlayer(player, state, [CAMP.playerStop]));
     at(player, state, 7, () => say(player, NPC.MAISA_SCENE, slice(V.FINALE, STEP.PAN_CAMP, /^What's going on\?/), (who) => {
-      camera(who, CAMP.osmanCamera);
-      say(who, NPC.MAISA_SCENE, slice(V.FINALE, /^What's going on\?/, STEP.OSMAN_VISIBLE));
+      // "Stay quiet!" continued (t8549): both on to the fire, Maisa first (t8549-t8558); the camera at t8554.
+      for (const tile of CAMP.maisaFire) Scenes.walk(state.cast.maisa, tile);
+      at(who, state, 2, () => walkPlayer(who, state, CAMP.playerFire));
+      at(who, state, 5, () => camera(who, CAMP.osmanCamera));
+      at(who, state, 10, () => say(who, NPC.MAISA_SCENE, slice(V.FINALE, /^What's going on\?/, STEP.OSMAN_VISIBLE)));
     }));
   }
   /** tZvVKm: Osman fades in (t8563). */
@@ -579,10 +601,13 @@ function createScenes(api, common, talk) {
     if (state?.kind !== "camp") return;
     common.anim(state.cast.osman, SEQ.FADE_OUT);
     emptyBox(player);
+    // The player steps up to the Akh's side of the fire (t8731-t8733), the Akh walks out of it (t8734-t8737).
+    at(player, state, 1, () => walkPlayer(player, state, CAMP.playerAkh));
     at(player, state, 2, () => {
       remove(state, "osman");
       actor(state, "akh", CAMP.akh, "S");
     });
+    at(player, state, 4, () => Scenes.walk(state.cast.akh, CAMP.akhStop));
     at(player, state, 7, () => {
       become(state, "akh", NPC.AKH_SCENE, "S");
       say(player, NPC.AKH_SCENE, slice(V.FINALE, /^The mistress has tired/, STEP.AKH_FIGHT));

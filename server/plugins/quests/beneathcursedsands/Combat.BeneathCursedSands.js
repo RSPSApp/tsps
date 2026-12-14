@@ -125,29 +125,35 @@ function register(api, common) {
 
   // ---- the champion -----------------------------------------------------------------------------
   const fires = new Map(); // player -> Set of "x,y,z" with the swarm's fire
+  // Kept per NPC: the provider builds a new method for each attack (singleton: false), so an instance's fields reset.
+  const championStates = new WeakMap();
+  const championState = (npc) => {
+    let state = championStates.get(npc);
+    if (!state) championStates.set(npc, state = { style: CombatType.MAGIC, count: 0, specials: 0, special: null });
+    return state;
+  };
   class ChampionCombat extends CombatMethod {
     constructor() {
       super();
-      this.style = CombatType.MAGIC;
-      this.count = 0;
-      this.specials = 0;
-      this.special = null;
+      this.npc = null;
     }
-    type() { return this.style; }
+    type() { return this.npc ? championState(this.npc).style : CombatType.MAGIC; }
     attackDistance() { return 10; }
     playsOwnAttackSound() { return true; }
     start(npc, target) {
-      this.count++;
-      this.special = null;
-      if (target.isPlayer?.() && this.count % 4 === 0) {
-        const kind = this.specials % 2 === 0 ? "burst" : (this.specials % 4 === 1 ? "swarm" : "rift");
-        this.specials++;
-        this.special = kind;
+      this.npc = npc;
+      const state = championState(npc);
+      state.count++;
+      state.special = null;
+      if (target.isPlayer?.() && state.count % 4 === 0) {
+        const kind = state.specials % 2 === 0 ? "burst" : (state.specials % 4 === 1 ? "swarm" : "rift");
+        state.specials++;
+        state.special = kind;
         if (kind === "burst") return burst(npc, target);
         return summon(npc, target, kind);
       }
-      this.style = adjacent(npc, target) ? CombatType.MELEE : CombatType.MAGIC;
-      if (this.style === CombatType.MELEE) {
+      state.style = adjacent(npc, target) ? CombatType.MELEE : CombatType.MAGIC;
+      if (state.style === CombatType.MELEE) {
         npc.performAnimation(new Animation(SPEC.CHAMPION.SLASH));
         return;
       }
@@ -161,8 +167,9 @@ function register(api, common) {
       }
     }
     hits(npc, target) {
-      if (this.special) return [];
-      return [new PendingHit(npc, target, this, this.style === CombatType.MELEE ? 1 : Projectile.ticksToLand(60))];
+      const state = championState(npc);
+      if (state.special) return [];
+      return [new PendingHit(npc, target, this, state.style === CombatType.MELEE ? 1 : Projectile.ticksToLand(60))];
     }
     finished() {}
   }
@@ -342,6 +349,8 @@ function register(api, common) {
   api.onCustomEvent("bcs:akh-started", ({ player, akh }) => {
     const fight = { akh, shadow: null, actions: 0, darkness: null };
     akhFights.set(player, fight);
+    // The Wiki (Menaphite Akh, Strategy): she "moves at running speed (two tiles per tick)".
+    akh.setMovementSteps?.(2);
     akh.getCombat?.().attack(player);
     later(akh, 11, () => { if (akhFights.get(player) === fight) riseShadow(fight, player); });
   });

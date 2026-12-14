@@ -79,6 +79,8 @@ function grantReward(player) {
   player.getSkillManager().addExperiences(Skill.MINING, MINING_XP);
   player.getSkillManager().addExperiences(Skill.HERBLORE, HERBLORE_XP);
   S.give(player, ItemIdentifiers.GOLD_BAR, GOLD_BARS);
+  // Here and not in Terry's hand-in, so a completion from ::quest or a quest pack sends them too.
+  S.syncVarbits(player);
 }
 
 function arceniaSpawns() {

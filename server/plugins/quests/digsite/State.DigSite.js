@@ -55,7 +55,10 @@ const LEGACY_STAGES = Object.freeze({ 2: STAGE.EXAM_2, 3: STAGE.EXAM_3, 4: STAGE
 /** The stone tablet (the plinth shows bare floor while the player has it). */
 const STONE_TABLET_ID = 699;
 
-/** varp 135 bits (cache varbits), each mirrored from an attribute, the stage or what the player holds. */
+/**
+ * Cache varbits (varp 135, and the museum's varp 1011), each mirrored from an attribute, the
+ * stage or what the player holds.
+ */
 const VARBITS = Object.freeze([
   [2544, (player) => player.getAttribute(PANNING_PERMISSION_ATTRIBUTE) === true], // itdigsitetea
   [2545, (player) => player.getAttribute(WEST_ROPE_ATTRIBUTE) === true], // itdigsitewinch1
@@ -67,6 +70,9 @@ const VARBITS = Object.freeze([
   [2551, (player) => stageOf(player) >= STAGE.EXAM_1], // itexaminerletter
   [2552, (player) => player.getAttribute(STAMPED_ATTRIBUTE) === true], // itcuratorletter
   [2559, (player) => player.getAttribute(STUDENT_TEDDY_ATTRIBUTE) === true], // itdigsiteteddy
+  // The Varrock Museum's cases (locs 12232/12233) stand empty until the finds are in them.
+  [3643, (player) => stageOf(player) >= STAGE.COMPLETE], // vm_digsite_tablet
+  [3644, (player) => stageOf(player) >= STAGE.COMPLETE], // vm_digsite_talisman
 ]);
 
 const shared = { api: null, core: null, quest: null };

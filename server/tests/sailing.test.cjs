@@ -828,6 +828,148 @@ test("owned-boat disposal preserves its owner's replacement private area when th
   replacement.leave(player, false);
 });
 
+// rsprox captures (the user's boat-docking and pandemonium-gangplank recordings): a boat's world
+// entity stays after its owner's Disembark, and is deleted on the tick they choose another boat.
+test("a boat stays moored where its owner stepped off, with nobody aboard, for them alone", () => {
+  const owner = sailor(), other = sailor();
+  const owned = Sailing.giveBoat(owner, "raft", DOCK.id);
+  try {
+    assert.equal(Sailing.mooredBoat(owner), undefined, "a docked boat never boarded isn't in the world");
+    Sailing.board(owner, DOCK.id);
+    const instance = Sailing.instanceAboard(owner);
+    assert.equal(Sailing.mooredBoat(owner), undefined);
+    assert.equal(Sailing.disembark(owner, DOCK.id), null);
+    const moored = Sailing.mooredBoat(owner);
+    assert.ok(moored, "the boat is left at the dock");
+    assert.equal(BoatManager.getBoat(instance.entityIndex), undefined, "the boat sailed is gone");
+    assert.equal(BoatManager.getBoat(moored.entityIndex), moored);
+    assert.deepEqual(
+      [moored.fineX, moored.fineY, moored.level, moored.angle, moored.configId],
+      [instance.fineX, instance.fineY, instance.level, instance.angle, instance.configId],
+      "in the same place, the same boat",
+    );
+    assert.deepEqual(owned.location, { kind: "docked", dock: DOCK.id, at: { fineX: moored.fineX, fineY: moored.fineY, level: 0, angle: moored.angle } });
+    assert.equal(BoatManager.canSeeBoat(owner, moored), true);
+    assert.equal(BoatManager.canSeeBoat(other, moored), false, "nobody else is shown it");
+    assert.deepEqual(BoatManager.getDeck(moored).getPlayers(), [], "nobody is aboard");
+    assert.equal(moored.ownerPlayerId, -1, "it is nobody's boat at sea");
+    assert.equal(Sailing.instanceFor(owner), undefined, "and not a boat its owner is sailing");
+    assert.deepEqual(tileOf(owner), [DOCK.landing.x, DOCK.landing.y, DOCK.landing.z]);
+    // It stays put, tick after tick.
+    for (let tick = 0; tick < 5; tick++) BoatManager.tick();
+    assert.equal(Sailing.mooredBoat(owner), moored);
+    assert.deepEqual([moored.fineX, moored.fineY], [instance.fineX, instance.fineY]);
+
+    // Boarding again builds the boat in the same place and takes the moored one away.
+    assert.equal(Sailing.board(owner, DOCK.id), null);
+    const again = Sailing.instanceAboard(owner);
+    assert.equal(Sailing.mooredBoat(owner), undefined);
+    assert.equal(BoatManager.getBoat(moored.entityIndex) === moored, false);
+    assert.deepEqual([again.fineX, again.fineY, again.angle], [instance.fineX, instance.fineY, instance.angle]);
+    assert.equal(BoatManager.all().filter((boat) => boat.mooredFor === owner.getIndex()).length, 0);
+  } finally {
+    Sailing.onLogout(owner);
+  }
+});
+
+test("a moored boat leaves the world when its owner boards another boat, logs out, or the boat is no longer docked there", () => {
+  const mooredCount = (player) => BoatManager.all().filter((boat) => boat.mooredFor === player.getIndex()).length;
+  const moor = () => {
+    const player = sailor();
+    const owned = Sailing.giveBoat(player, "raft", DOCK.id);
+    Sailing.board(player, DOCK.id);
+    Sailing.disembark(player, DOCK.id);
+    assert.equal(mooredCount(player), 1);
+    return { player, owned };
+  };
+
+  // Another boat boarded: one boat of theirs in the world, the one they are on.
+  {
+    const { player, owned } = moor();
+    const second = Sailing.giveBoat(player, "raft", DOCK.id);
+    assert.equal(Sailing.board(player, DOCK.id, second.slot), null);
+    assert.equal(mooredCount(player), 0);
+    assert.equal(Sailing.ownedOf(Sailing.instanceAboard(player)), second);
+    // Stepping off that one moors it instead.
+    Sailing.disembark(player, DOCK.id);
+    assert.equal(mooredCount(player), 1);
+    assert.equal(owned.location.kind, "docked");
+    Sailing.onLogout(player);
+    assert.equal(mooredCount(player), 0, "logging out takes it away");
+  }
+  // Recovered to another port by a shipwright.
+  {
+    const { player, owned } = moor();
+    owned.location = { kind: "docked", dock: "elsewhere" };
+    BoatManager.tick();
+    assert.equal(mooredCount(player), 0);
+    assert.equal(Sailing.mooredBoat(player), undefined);
+  }
+  // Lost at sea (Summon Boat's failure, a capsize written by content).
+  {
+    const { player, owned } = moor();
+    owned.location = { kind: "sunk" };
+    BoatManager.tick();
+    assert.equal(mooredCount(player), 0);
+  }
+  // Sold or replaced.
+  {
+    const { player, owned } = moor();
+    assert.equal(Sailing.removeOwnedBoat(player, owned), true);
+    BoatManager.tick();
+    assert.equal(mooredCount(player), 0);
+  }
+  // A part changed ashore (the shipyard): the boat is rebuilt as it is now, in the same place.
+  {
+    const { player, owned } = moor();
+    const before = Sailing.mooredBoat(player);
+    BoatManager.tick();
+    assert.equal(Sailing.mooredBoat(player), before, "unchanged, it is left alone");
+    owned.parts.hull = 1;
+    BoatManager.tick();
+    const rebuilt = Sailing.mooredBoat(player);
+    assert.ok(rebuilt && rebuilt !== before);
+    assert.equal(BoatManager.getBoat(before.entityIndex) === before, false);
+    assert.deepEqual([rebuilt.fineX, rebuilt.fineY, rebuilt.angle], [before.fineX, before.fineY, before.angle]);
+    assert.equal(mooredCount(player), 1);
+    BoatManager.tick();
+    assert.equal(Sailing.mooredBoat(player), rebuilt);
+    // A boarding that finds no room at sea leaves it where it is.
+    const spawn = BoatManager.spawn;
+    BoatManager.spawn = () => undefined;
+    try {
+      assert.equal(Sailing.board(player, DOCK.id), "There's no room at sea right now.");
+    } finally {
+      BoatManager.spawn = spawn;
+    }
+    assert.equal(Sailing.mooredBoat(player), rebuilt);
+    Sailing.onLogout(player);
+  }
+  // A second disembark never leaves two.
+  {
+    const { player } = moor();
+    Sailing.board(player, DOCK.id);
+    Sailing.disembark(player, DOCK.id);
+    assert.equal(mooredCount(player), 1);
+    Sailing.onLogout(player);
+  }
+});
+
+test("a moored boat is synced to its owner only", () => {
+  const owner = sailor(), other = sailor();
+  Sailing.giveBoat(owner, "raft", DOCK.id);
+  Sailing.board(owner, DOCK.id);
+  Sailing.disembark(owner, DOCK.id);
+  const moored = Sailing.mooredBoat(owner);
+  try {
+    const inView = (player) => WorldEntitySync.boatsInView(player).includes(moored);
+    assert.equal(inView(owner), true);
+    assert.equal(inView(other), false);
+  } finally {
+    Sailing.onLogout(owner);
+  }
+});
+
 /** Runs `run` with every custom event Sailing emits collected as [name, payload]. */
 function withSailingEvents(run) {
   const { PluginManager } = require("../dist/plugins/PluginManager");

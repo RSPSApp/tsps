@@ -233,7 +233,10 @@ function player(items = {}) {
 test("every current category's page completion varbit is mapped", () => {
   const categories = new Set(Data.tabs().flatMap((tab) => tab.categories).map((category) => category.name));
   const sent = Object.fromEntries(ItemVarbits.pageFlags.map((flag) => [flag.category.name, flag.varbit]));
-  assert.deepEqual(sent, EXPECTED_PAGE_VARBITS, "cache script 4103's exact page mapping");
+  const expected = { ...EXPECTED_PAGE_VARBITS };
+  // Revision 243 script 4103 adds struct 1102 -> varbit 16947.
+  if (CachePipeline.getActive().revision >= 243) expected["Prison of Ræun"] = 16947;
+  assert.deepEqual(sent, expected, "cache script 4103's exact page mapping");
   const completion = [...core.CacheDefinitions.getVarbitNames()]
     .filter(([, name]) => /^collection_.+_completed$/.test(name));
   // A cache page that no current category has: venators has no struct in this revision.

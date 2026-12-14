@@ -108,6 +108,46 @@ class ArchivedDefinitionsTest {
             assertArrayEquals(NPC, files(served.current, NPC_GROUP)[nextNpc])
         }
     }
+    @Test
+    fun `Christmas 38-byte bar crash definition is widened in actual served JS5`() {
+        fun hex(value: String) = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val old = hex("130116122804159c1da316181e1a16141e961a121f120504e9cd569d6242622d024261720000")
+        val expected = hex("130116122804159c1da316181e1a16141e961a121f1207040000e9cd0000569d000062420000622d024261720000")
+        assertEquals(38, old.size)
+        assertEquals(46, expected.size)
+        val served = ServedCache(cache, archives = { body("loc" to nextLoc to old) }) { "" }.refresh()
+        assertArrayEquals(expected, files(served, LOC_GROUP)[nextLoc])
+        assertArrayEquals(expected, LocTypes.forCurrentClient(expected))
+    }
+
+    @Test
+    fun `all captured Christmas loc definitions are converted through served JS5`() {
+        val archived = requireNotNull(javaClass.getResource("/archived-christmas-locs.json")).readText()
+        val entries = com.google.gson.JsonParser.parseString(archived).asJsonObject.getAsJsonArray("files")
+        val served = ServedCache(cache, archives = { archived }) { "" }.refresh()
+        val locs = files(served, LOC_GROUP)
+        assertEquals(43, entries.size())
+        for (entry in entries) {
+            val value = entry.asJsonObject
+            val original = Base64.getDecoder().decode(value.get("dataBase64").asString)
+            val converted = locs.getValue(value.get("id").asInt)
+            assertArrayEquals(LocTypes.forCurrentClient(original), converted)
+            assertArrayEquals(converted, LocTypes.forCurrentClient(converted))
+        }
+    }
+
+    @Test
+    fun `malformed loc refresh keeps the last good served cache`() {
+        var archived = body("loc" to nextLoc to byteArrayOf(5, 1, 0, 1, 0))
+        val served = ServedCache(cache, archives = { archived }) { "" }
+        val good = served.refresh()
+        for (bad in listOf(byteArrayOf(5, 2, 0, 1, 0), byteArrayOf(0, 42), byteArrayOf(2, 65, 0))) {
+            archived = body("loc" to nextLoc to bad)
+            assertSame(good, served.refresh())
+            assertArrayEquals(byteArrayOf(7, 1, 0, 0, 0, 1, 0), files(served.current, LOC_GROUP)[nextLoc])
+        }
+    }
+
     private fun body(vararg files: Pair<Pair<String, Int>, ByteArray>): String =
         files.joinToString(",", """{"files":[""", "]}") { (key, data) ->
             """{"kind":"${key.first}","id":${key.second},"dataBase64":"${Base64.getEncoder().encodeToString(data)}"}"""

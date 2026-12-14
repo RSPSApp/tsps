@@ -102,7 +102,7 @@ One state machine in core owns every transition, so no path can leave a boat hal
 | docked at A | board at A's gangplank | at sea (aboard) | spawn the instance at A; send the deck scene; move the player onto the deck; set `returnPoint` |
 | docked elsewhere / sunk | board at A's gangplank | - | refused; the shipwright message |
 | at sea | Dock at port B's buoy | at sea, docked at B | the boat's port becomes B; set `returnPoint` |
-| at sea | disembark at port B's gangplank | docked at B, where it is | move the player to B's landing tile; dispose the instance; set `returnPoint` |
+| at sea | disembark at port B's gangplank | docked at B, where it is | move the player to B's landing tile; dispose the instance; set `returnPoint`; leave a moored boat there (below) |
 | at sea | teleport (any source) | sunk | dispose the instance; the teleport proceeds |
 | at sea | Escape (helm) | sunk | dispose the instance; move the player to `returnPoint` |
 | at sea | death | sunk (to confirm) | dispose the instance; gravestone at `returnPoint` |
@@ -111,6 +111,8 @@ One state machine in core owns every transition, so no path can leave a boat hal
 | sunk | shipwright retrieve at port P | docked at P | fee: raft 250 gp (PR 1 has no damage or facilities) |
 
 Teleports are caught in one core hook that every teleport passes through, not in each spell or item.
+
+**The moored boat.** After a Disembark the boat stays in the world where it was moored (rsprox captures: the user's boat-docking recording, where the boat's world entity is still addressed on the tick of the disembark, and the pandemonium-gangplank one, where the Skiff's entity is deleted on the tick its owner chooses the Sloop to board; a login beside docked boats adds no world entity). `Sailing.moor` spawns it from the owned boat's spec at the saved placement: a `Boat` with nobody aboard, no owner aboard (`ownerPlayerId` -1) and `mooredFor` set to its owner's index, kept in `Sailing.moored` and not in `Sailing.instances`, so nothing that works on boats at sea (positions, guests, sea combat, trials) sees it as one. It is taken out when its owner boards any boat or logs out, and by a per-tick check when the owned boat is no longer docked at that spot (recovered, summoned, sold, sunk). Ours: only the owner is shown it (`BoatManager.canSeeBoat`), since the captures show the owner's view only; and it is a new world entity rather than the one sailed (live keeps the index), which the client draws without a gap.
 
 ## Engine (core, TypeScript)
 

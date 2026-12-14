@@ -75,6 +75,13 @@ export class Sailing {
     private static readonly types = new Map<string, BoatSpec>();
     private static readonly docks = new Map<string, SailingDock>();
     private static readonly instances = new Map<Boat, ActiveInstance>();
+    /**
+     * The boat each player last stepped off at a dock, left in the world where it was moored
+     * (rsprox captures: its world entity stays after a Disembark, and is deleted when its owner
+     * boards another boat). It is a boat with nobody aboard, not an instance: boarding builds
+     * the boat again in the same place.
+     */
+    private static readonly moored = new Map<Player, { boat: Boat; owned: OwnedBoat }>();
     /** The player whose move Sailing itself is making, so it isn't taken for a teleport. */
     private static expectedMove: Mobile | null = null;
     private static initialized = false;
@@ -85,6 +92,7 @@ export class Sailing {
         Sailing.initialized = true;
         Mobile.onBeforeTeleport((mobile, target) => Sailing.onTeleport(mobile, target));
         BoatManager.onAfterTick(() => Sailing.recordPositions());
+        BoatManager.onAfterTick(() => Sailing.checkMoored());
     }
 
     public static registerBoatType(spec: BoatSpec): void {
@@ -310,7 +318,45 @@ export class Sailing {
         Sailing.returnGuestsTo(instance, dock);
         Sailing.leave(player, instance, "disembark");
         Sailing.moveExpected(player, new Location(dock.landing.x, dock.landing.y, dock.landing.z));
+        Sailing.moor(player, boat);
         return null;
+    }
+
+    /** The boat the player left at a dock, while it is shown there. */
+    public static mooredBoat(player: Player): Boat | undefined {
+        return Sailing.moored.get(player)?.boat;
+    }
+
+    /** Leaves a docked boat in the world where it is moored, for its owner to see. */
+    private static moor(player: Player, owned: OwnedBoat): void {
+        Sailing.clearMoored(player);
+        const spec = Sailing.specFor(owned);
+        const at = owned.location.kind === "docked" ? owned.location.at : undefined;
+        const boat = spec && at && BoatManager.spawn(-1, spec, at);
+        if (!boat) return;
+        // Ours: rsprox captures show the owner's view only, so nobody else is shown it.
+        boat.mooredFor = player.getIndex();
+        Sailing.moored.set(player, { boat, owned });
+    }
+
+    private static clearMoored(player: Player): void {
+        const entry = Sailing.moored.get(player);
+        if (!entry) return;
+        Sailing.moored.delete(player);
+        BoatManager.dispose(entry.boat);
+    }
+
+    /**
+     * Takes a moored boat out of the world once it is no longer docked where it stands: the
+     * boat was recovered, summoned, sold, rebuilt or sunk. (Logging out clears it itself.)
+     */
+    private static checkMoored(): void {
+        for (const [player, { boat, owned }] of Sailing.moored) {
+            const at = owned.location.kind === "docked" ? owned.location.at : undefined;
+            const here = at && at.fineX === boat.fineX && at.fineY === boat.fineY && at.level === boat.level;
+            if (!here || player.getIndex() !== boat.mooredFor
+                || !player.getSailing().boats.includes(owned)) Sailing.clearMoored(player);
+        }
     }
 
     /** Whether the boat the player is aboard is close enough to `dockId` to step ashore there. */
@@ -380,6 +426,7 @@ export class Sailing {
      * position becomes their return point, in case the boat can't be restored.
      */
     public static onLogout(player: Player): void {
+        Sailing.clearMoored(player);
         // A guest leaves the deck they were visiting and logs out ashore.
         const visited = Sailing.guestBoat(player);
         if (visited) {
@@ -439,6 +486,9 @@ export class Sailing {
     }
 
     private static embark(player: Player, boat: OwnedBoat, placement: BoatPlacement, dockId?: string): boolean {
+        // Boarding any boat takes the one left at a dock out of the world (rsprox: the Skiff's
+        // world entity is deleted on the tick its owner chooses the Sloop to board).
+        Sailing.clearMoored(player);
         const spec = Sailing.specFor(boat);
         const instance = spec && BoatManager.spawn(player.getIndex(), spec, placement);
         if (!spec || !instance) return false;

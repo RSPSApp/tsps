@@ -9,7 +9,7 @@ export const POSE_FLOATS_PER_LABEL = 12;
  * Whether a player sequence is posed on the CPU with the game's whole-number steps rather
  * than by label matrices. A label matrix is the exact pose; the game truncates each vertex
  * after every step, which over the many steps of a helm sequence moves a hand by up to 8
- * model units. The helm the hands hold is a loc animated to meet the truncated pose, so an
+ * model units on the raft and about 10 on the larger hulls (idle and walking differ by 3-4). The helm the hands hold is a loc animated to meet the truncated pose, so an
  * exact pose leaves the hands beside it. Sequences 13340-13344 (raft), 13351-13355 (small
  * boats) and 13362-13366 (3x8 hulls) are the grab, hold and trim poses at a helm.
  */

@@ -22,7 +22,8 @@
  *     them, so they are this server's choice.
  *
  * Stages: 0 not started, 1 told to find Hudson, 4 permission to investigate, 8 all Land's End
- * evidence found (report to Hudson), 12 reported and at the uncle's house (10 is not used), 16 in the
+ * evidence found (report to Hudson), 12 reported and at the uncle's house (10 is not used), 14 Betty
+ * met outside it (break in), 16 in the
  * basement, 20 all Hosidius clues found (ready for Port Piscarilius), 22 the arrest (passed through),
  * 24 in the cell, 26 plank out, 30 Jensen's house done, 32 back in the cell, 34 the cell wall read, 36 the
  * war tent scene done, 40 all Shayzien clues found (the island hideout opens), 44 the finale seen (Hudson
@@ -70,6 +71,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   const STAGE_REPORT = 8;
   const STAGE_REPORTED = 10;
   const STAGE_UNCLE = 12;
+  const STAGE_BREAK_IN = 14; // the cache offers the window's Climb-through at 13-15 only
   const STAGE_BASEMENT = 16;
   const STAGE_CLUES = 20;
   const STAGE_PISCARILIUS = 22; // arrested at Port Piscarilius
@@ -151,7 +153,8 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   const BOOKCASE = 50810;
   const HOUSE = { minX: 1784, maxX: 1789, minY: 3521, maxY: 3527 };
   const WINDOW_INSIDE = { x: 1784 }; // the window is the loc at 1783,3525; the tile east of it is inside the house
-  const WINDOW_OUTSIDE = { x: 1782 };
+  const WINDOW_OUTSIDE = { x: 1783 };
+  const CLIMB_ANIMATION = 828; // the ladder climb; no capture of the window climb exists, matched by eye to quest footage
   const BASEMENT_ARRIVAL = { x: 1749, y: 9936 };
   // Port Piscarilius (rev 242 gamevals; tiles from the cache map).
   const CELL_WALL = 50812; // wotw_piscarilius_cell_wall: Remove-plank, then Climb-over (varbit wotw_plank_removed)
@@ -403,7 +406,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
       say(player, BETTY_NPC_ID, [["N", "Have you spoken to Sergeant Hudson yet?"], ["P", "Not yet."], ["N", "Please hurry."]]);
     } else if (stage >= STAGE_PERMITTED && stage < STAGE_REPORTED) {
       landsEndBetty(player, stage);
-    } else if (stage === STAGE_UNCLE) {
+    } else if (stage >= STAGE_UNCLE && stage < STAGE_BASEMENT) {
       uncleOutside(player);
     } else if (stage >= STAGE_BASEMENT && stage <= STAGE_CLUES) {
       uncleBasement(player, stage);
@@ -455,6 +458,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   }
 
   function uncleOutside(player) {
+    setStage(player, STAGE_BREAK_IN);
     if (askedOf(player)["betty:outside"]) {
       say(player, BETTY_NPC_ID, [["N", "Have you found a way inside yet?"], ["P", "Not yet. I'll keep working on it."], ["N", "Thanks. This is very unusual..."]]);
       return;
@@ -1007,10 +1011,34 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   function windowClimb({ player, objectId }) {
     if (objectId !== WINDOW || stageOf(player) < STAGE_UNCLE || stageOf(player) >= STAGE_BASEMENT) return false;
     const outside = !inHouse(player);
-    player.moveTo(new Location(outside ? WINDOW_INSIDE.x : WINDOW_OUTSIDE.x, 3525, 0));
-    if (outside) setFlag(player, "foundWindow");
-    nothing(player, "You climb through the window.");
+    const start = player.getLocation().clone();
+    let climbing = false;
+    // As Ladders.plugin.js: a click that walked the player waits a tick after arriving, so the last
+    // step is drawn before they turn; the move lands a tick after the climb starts.
+    api.core.TaskManager.submit(new (class extends api.core.Task {
+      constructor() { super(1, player, !player.getMovementQueue().didMovePreviousCycle()); }
+      execute() {
+        if (!player.getLocation().equals(start)) return this.stop();
+        if (!climbing) {
+          climbing = true;
+          // Outside, the player stands on the window's own tile, so the generic click has nothing to turn them to.
+          player.setPositionToFace(new Location(outside ? WINDOW_INSIDE.x : WINDOW_OUTSIDE.x, 3525, 0));
+          player.performAnimation(new api.core.Animation(CLIMB_ANIMATION));
+          return;
+        }
+        this.stop();
+        player.moveTo(new Location(outside ? WINDOW_INSIDE.x : WINDOW_OUTSIDE.x, 3525, 0));
+        if (outside) setFlag(player, "foundWindow");
+        nothing(player, "You climb through the window.");
+      }
+    })());
     return true;
+  }
+
+  /** A wall can be reached from its neighbours too: walk to the tile square in front of the window, on the player's side. */
+  function routeWindow(event) {
+    if (event.objectId !== WINDOW) return;
+    event.destination = { x: inHouse(event.player) ? WINDOW_INSIDE.x : WINDOW_OUTSIDE.x, y: 3525, z: 0 };
   }
 
   function climbUpLadder(event) {
@@ -1533,6 +1561,8 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   }
 
   function handleLogin({ player }) {
+    // Saves that already met Betty outside the house were left at 12, where the window has no option.
+    if (stageOf(player) === STAGE_UNCLE && askedOf(player)["betty:outside"]) setStage(player, STAGE_BREAK_IN);
     sendFlags(player);
     refreshQuestList(player);
     syncNpcs(player);
@@ -1580,6 +1610,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   api.onObjectInteraction("Compost Bin", { Search: compostSearch });
   api.onObjectInteraction("Wall", { "Remove-plank": cellWall, "Climb-over": cellWall });
   api.onObjectRoute(routeCellWall);
+  api.onObjectRoute(routeWindow);
   api.onObjectInteraction("Drawers", { Inspect: drawersInspect });
   api.onObjectInteraction("Wardrobe", { Search: wardrobeSearch });
   api.registerArea(new JensenHouseArea());
@@ -1598,7 +1629,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
 module.exports.MOVE_TO_TILES = Object.freeze({
   cell: [1788, 3781], cellInside: [1787, 3781], cellOutside: [1787, 3783],
   basementArrival: [1749, 9936], houseExit: [1785, 3524],
-  windowInside: [1784, 3525], windowOutside: [1782, 3525],
+  windowInside: [1784, 3525], windowOutside: [1783, 3525],
   shayzienArrival: [1451, 3638],
   hideoutArrival: [1623, 9934], islandExit: [1617, 3584],
 });

@@ -16,6 +16,7 @@ const { Gamevals, GamevalKind } = require('../dist/game/cache/Gamevals');
 const { Inventory } = require('../dist/game/model/container/impl/Inventory');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');
+const { TaskManager } = require('../dist/game/task/TaskManager');
 const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
 const runtime = require('../plugins/quests/QuestRuntime');
 const { questRowById } = require('../plugins/quests/QuestList.QuestRuntime');
@@ -67,6 +68,9 @@ function createPlayer(levels = { agility: 22, thieving: 20 }) {
     getLocation: () => player.location,
     getInventory: () => player.inventory,
     moveTo: (location) => { player.moved.push(location); player.location = location; },
+    performAnimation: (animation) => { player.animation = animation; },
+    setPositionToFace: (location) => { player.facing = location; },
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }),
   };
   player.inventory = new Inventory(player);
   player.inventory.resetItems();
@@ -390,7 +394,14 @@ test('Hosidius through the real dispatcher: locked doors, the window, the door s
   player.location = new api.core.Location(1785, 3518, 0);
   assert.equal(object(player, 50800, 'Open'), true);
   assert.equal(lines(player)[0], 'The door is securely locked.');
+  // The cache blanks the window's Climb-through outside wotw 13-15 (issue 7891), so talking to Betty must move the stage there.
+  talk(player, 'Betty', BETTY);
+  assert.equal(quest.getStage(player), 14);
   assert.equal(object(player, 50803, 'Climb-through'), true);
+  assert.equal(player.location.getX(), 1785, 'still outside while the climb starts');
+  assert.equal(player.facing.getX(), 1784, 'turned to the window');
+  TaskManager.process();
+  assert.equal(player.animation.getId(), 828);
   assert.equal(player.messages.at(-1), 'You climb through the window.');
   assert.equal(player.getPacketSender().getVarbit(16811), 1);
   assert.equal(player.location.getX(), 1784, 'now inside the house');
@@ -482,6 +493,15 @@ test('the cell wall is walked to from the player\'s own side, so inside clicks c
   const other = { player, objectId: 50813, object: { getLocation: () => new api.core.Location(1787, 3782, 0) }, destination: null };
   for (const handler of handlers.routes) handler(other);
   assert.equal(other.destination, null, 'other objects keep their normal route');
+  // The window (issue 7891) is used from the tile square in front of it, on the player's side.
+  const windowRoute = (x, y) => {
+    player.location = new api.core.Location(x, y, 0);
+    const event = { player, objectId: 50803, destination: null };
+    for (const handler of handlers.routes) handler(event);
+    return event.destination;
+  };
+  assert.deepEqual(windowRoute(1781, 3522), { x: 1783, y: 3525, z: 0 }, 'window from outside');
+  assert.deepEqual(windowRoute(1786, 3523), { x: 1784, y: 3525, z: 0 }, 'window from inside');
 });
 
 test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the cell blood (Piscarilius enabled)', () => {
@@ -727,6 +747,7 @@ test('Quest start to completion through the real dispatchers, with no gate, endi
   player.location = new api.core.Location(1785, 3518, 0);
   object(player, 50800, 'Open');
   object(player, 50803, 'Climb-through');
+  TaskManager.process();
   object(player, 50801, 'Open'); runAction(player);
   assert.equal(stage(), 16);
   object(player, 41428, 'Climb-up');

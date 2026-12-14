@@ -33,19 +33,6 @@ export class EquipPacketListener {
   private static readonly EQUIPMENT_SLOTS = [0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 13];
   public static readonly PRESERVE_INTERFACE_ON_EQUIP_ATTRIBUTE = "interface:preserve-on-equip";
 
-  /**
-   * A player's gear change closes an open chat dialogue: Wield/Wear from the inventory (rsprox
-   * 224/01526 tick 905, Wear with an objectbox up) and Remove from the equipment tab (230/00312
-   * tick 5474, the chat closes on the tick the cape comes off). Only the chatbox closes: the
-   * equipment-stats screen stays, as `equip` keeps it. Plugins that equip for the player call
-   * `equip` directly, so a scripted equip mid-conversation leaves the chat alone.
-   */
-  public static closeChatForGearChange(player: any): void {
-    const sender = player.getPacketSender();
-    const chat = sender.getChatboxGroupId?.() ?? -1;
-    if (chat >= 0) sender.closeInterface(chat);
-  }
-
   public static preservesInterfaceOnEquip(player: any): boolean {
     return player?.getAttribute?.(this.PRESERVE_INTERFACE_ON_EQUIP_ATTRIBUTE) === player?.getInterfaceId?.();
   }

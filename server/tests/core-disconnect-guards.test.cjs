@@ -928,7 +928,7 @@ test('Casting a utility spell cannot immediately select its newly opened choice 
   assert.equal(active,true);assert.equal(selected,0);
  }finally{LunarSpells.handleSelf=original;SpellTeleports.handleSelf=teleport;}
 });
-test('a side tab, orb or prayer click leaves the open dialogue; only its own chatbox answers it', async () => {
+test('a side tab stone or health orb click leaves the open dialogue; only its own chatbox answers it', async () => {
  const {PlayerStatus}=require('../dist/game/model/PlayerStatus');
  const {InterfaceActionClickOpcode}=require('../dist/net/packet/impl/InterfaceActionClickOpcode');
  const stubbed=[[InterfaceActionClickOpcode,'handle']];

@@ -197,6 +197,16 @@ function openChest(event) {
   }
   const sender = player.getPacketSender();
   sender.sendVarbit(VARBIT_LOOT_OPENED, 1);
+  if (!rewards.__lootTracked && rewards.length > 0) {
+    rewards.__lootTracked = true;
+    // Enum 4976: 115 = "Fortis Colosseum" (logged once per run when the chest is opened)
+    Shared.api().emitCustomEvent("loot-tracker:add", {
+      player,
+      source: 115,
+      category: 1,
+      items: rewards.filter((r) => r.amount > 0).map((r) => [r.id, r.amount]),
+    });
+  }
   sender.sendInventory(INVENTORY.REWARDS, INVENTORY_SIZE, rewards);
   sender.sendInterface(CHEST_INTERFACE);
   sender.sendClientScript(SCRIPT_CHEST_INIT, 1, 16);

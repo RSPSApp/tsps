@@ -122,8 +122,14 @@ function claim({ player, objectId, object }) {
   for (const moon of moons) Common.setDead(player, moon, false);
   count(player);
   const loot = roll(player, moons);
+  const tracked = [];
   for (const entry of loot) {
     Common.api.emitCustomEvent("collection-log:obtain", { player, itemId: unnoted(entry.id), amount: entry.amount });
+    if (entry.amount > 0) tracked.push([entry.id, entry.amount]);
+  }
+  if (tracked.length > 0) {
+    // Enum 4976: 116 = "Moons of Peril"
+    Common.api.emitCustomEvent("loot-tracker:add", { player, source: 116, category: 1, items: tracked });
   }
   setContents(player, loot);
   open(player, object);

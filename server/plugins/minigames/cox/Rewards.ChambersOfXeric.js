@@ -345,13 +345,19 @@ function claimPetLoot(player, raid) {
  */
 function logRewards(player, raid) {
   const items = rewardsOf(raid).get(player.getUsername()) ?? [];
+  const tracked = [];
   for (const entry of items) {
     const seen = Math.min(entry.amount, Number(entry.loggedAmount) || 0);
     const amount = entry.amount - seen;
     if (amount > 0 && entry.id !== ITEM.OLMLET) {
+      tracked.push([entry.id, amount]);
       Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount });
     }
     entry.loggedAmount = entry.amount;
+  }
+  if (tracked.length > 0) {
+    // Enum 4976: 70 = "Chambers of Xeric"
+    Shared.api().emitCustomEvent("loot-tracker:add", { player, source: 70, category: 1, items: tracked });
   }
 }
 

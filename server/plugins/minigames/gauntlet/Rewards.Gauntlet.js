@@ -170,17 +170,28 @@ function openChest(player, random = Math.random) {
   // Corrupted Gauntlet names its boss as the source (league echo orbs).
   const source = !reward.echo && reward.kind === "completed" && reward.mode === "corrupted" ? "Corrupted Hunllef" : undefined;
   Shared.api().emitCustomEvent("npc-drops:roll", { player, drops: items, source });
-  for (const reward of items) {
-    const noteId = reward.noted ? ItemDefinition.forId(reward.id)?.getNoteId?.() ?? -1 : -1;
-    const id = noteId >= 0 ? noteId : reward.id;
-    const room = inventory.getAddableAmount(new Item(id, reward.amount));
+  const tracked = [];
+  for (const entry of items) {
+    const noteId = entry.noted ? ItemDefinition.forId(entry.id)?.getNoteId?.() ?? -1 : -1;
+    const id = noteId >= 0 ? noteId : entry.id;
+    if (entry.amount > 0) tracked.push([id, entry.amount]);
+    const room = inventory.getAddableAmount(new Item(id, entry.amount));
     if (room > 0) inventory.adds(id, room);
-    if (room < reward.amount) {
+    if (room < entry.amount) {
       // A reward that brings its own ground options (a league echo orb's) keeps them on the floor.
-      Shared.api().getItemOnGroundManager().registerLocation(player, new Item(id, reward.amount - room), player.getLocation().clone(), undefined, reward.ground ?? {});
+      Shared.api().getItemOnGroundManager().registerLocation(player, new Item(id, entry.amount - room), player.getLocation().clone(), undefined, entry.ground ?? {});
     }
   }
   inventory.refreshItems();
+  if (tracked.length > 0) {
+    // Enum 4976: 12 = "The Gauntlet", 76 = "The Corrupted Gauntlet"
+    Shared.api().emitCustomEvent("loot-tracker:add", {
+      player,
+      source: reward.mode === "corrupted" ? 76 : 12,
+      category: 1,
+      items: tracked,
+    });
+  }
   if (items.length > 0) player.sendMessage("You find some treasure in the chest!");
 }
 

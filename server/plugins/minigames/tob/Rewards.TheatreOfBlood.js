@@ -246,17 +246,25 @@ function enterRaid({ raid, player }) {
 function logLoot(player) {
   const loot = lootOf(player);
   let changed = false;
+  const tracked = [];
   const { LIL_ZIK } = Shared.core().ItemIdentifiers;
   for (const entry of loot) {
     const seen = Math.min(entry.amount, Number(entry.loggedAmount) || 0);
     const amount = entry.amount - seen;
-    if (amount > 0 && entry.id !== LIL_ZIK) Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount });
+    if (amount > 0 && entry.id !== LIL_ZIK) {
+      tracked.push([entry.id, amount]);
+      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount });
+    }
     if (entry.loggedAmount !== entry.amount) {
       entry.loggedAmount = entry.amount;
       changed = true;
     }
   }
   if (changed) player.setAttribute(ATTR_LOOT, loot);
+  if (tracked.length > 0) {
+    // Enum 4976: 71 = "Theatre of Blood"
+    Shared.api().emitCustomEvent("loot-tracker:add", { player, source: 71, category: 1, items: tracked });
+  }
 }
 
 // ------------------------------------------------------------------ the vault

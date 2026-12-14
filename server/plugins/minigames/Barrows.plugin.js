@@ -932,9 +932,15 @@ function searchChest(player, clickType) {
   pluginApi.emitCustomEvent("barrows:chest-rewards", { player, run, rewards });
   run.chests++;
   run.looted = true;
+  const tracked = [];
   for (const item of rewards) {
     player.getInventory().forceAdd(player, item);
     pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: item.getId(), amount: item.getAmount() });
+    if (item.getAmount() > 0) tracked.push([item.getId(), item.getAmount()]);
+  }
+  if (tracked.length > 0) {
+    // Enum 4976: 61 = "Barrows"
+    pluginApi.emitCustomEvent("loot-tracker:add", { player, source: 61, category: 1, items: tracked });
   }
   // The Wiki's "the arrangement of the doors and rooms will shift" (see LOOTED_SHAKE).
   randomiseLayout(run);

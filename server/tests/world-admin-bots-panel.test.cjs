@@ -51,12 +51,12 @@ test("colours: a plan's run has one colour everywhere; players without a plan ar
   assert.equal(colourOf(null), "#9aa0a6");
 });
 
-test("the Bots section has four tabs: World (map, players and a bot's controls in one), Template plans, Running plans, Startup", () => {
+test("the Bots section has four tabs: World (map, players and a bot's controls in one), Plans, Running, Startup", () => {
   const source = fs.readFileSync(path.join(panel, "Bots.WorldAdmin.js"), "utf8");
   const tabs = /var TABS = (\[\[.*\]\]);/.exec(source);
   assert.ok(tabs, "TABS is declared");
   assert.deepEqual(JSON.parse(tabs[1]).map((tab) => tab[0]), ["world", "plans", "runs", "startup"]);
-  assert.deepEqual(JSON.parse(tabs[1]).map((tab) => tab[1]), ["World", "Template plans", "Running plans", "Startup"]);
+  assert.deepEqual(JSON.parse(tabs[1]).map((tab) => tab[1]), ["World", "Plans", "Running", "Startup"]);
   const world = load("BotsWorld.WorldAdmin.js").LocalBotsWorld;
   assert.equal(typeof world.worldView, "function");
   assert.ok(/botControls/.test(source), "the world view gets the bot controls from the panel");

@@ -19,11 +19,15 @@
     ".bw-dot{cursor:pointer}.bw-status{position:absolute;left:8px;bottom:6px;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:var(--muted);font-size:.82em}",
     ".bw-layout{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:12px;align-items:start}@media(max-width:900px){.bw-layout{grid-template-columns:1fr}}",
     ".bw-filters{display:flex;flex-direction:column;gap:4px;border:1px solid var(--rule);border-radius:8px;padding:8px;background:var(--panel-deep);max-height:600px;overflow:auto}",
-    ".bw-world{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:12px;align-items:start}@media(max-width:1000px){.bw-world{grid-template-columns:1fr}}",
-    ".bw-list{overflow:auto;max-height:620px;border:1px solid var(--rule);border-radius:8px;background:var(--panel-deep)}.bw-list .bp-table{width:100%;margin:0}",
-    ".bw-world .bp-table th:nth-child(2),.bw-world .bp-table td:nth-child(2),.bw-world .bp-table th:nth-child(5),.bw-world .bp-table td:nth-child(5){display:none}",
-    ".bw-worldcard .bw-filters{flex-direction:row;flex-wrap:wrap;align-items:center;max-height:none}.bw-worldcard .bw-filters input[type=search]{flex:1 1 200px;min-width:160px}",
-    ".bw-filters label{display:flex;gap:6px;align-items:center;cursor:pointer}.bw-sw{width:12px;height:12px;border-radius:50%;flex:0 0 auto}",
+    ".bw-world{display:grid;grid-template-columns:1fr minmax(320px,400px);gap:12px;align-items:start}@media(max-width:1000px){.bw-world{grid-template-columns:1fr}}",
+    ".bw-side{display:flex;flex-direction:column;gap:8px;min-width:0;max-height:640px;overflow:auto;border:1px solid var(--rule);border-radius:8px;background:var(--panel-deep);padding:8px}",
+    ".bw-side .bp-table{width:100%;margin:0}.bw-side .bp-table th button{border:0!important;background:none!important;padding:0!important;color:var(--muted)}",
+    ".bw-worldcard .bw-filters{flex-direction:row;flex-wrap:wrap;align-items:center;max-height:none;border:0;padding:0;background:none}.bw-worldcard .bw-filters input[type=search]{flex:1 1 220px;min-width:160px}",
+    ".bw-filters label{border:1px solid var(--line);border-radius:14px;padding:2px 8px 2px 4px;background:var(--panel-deep)}",
+    ".bw-tag{font-size:.75em;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:0 5px;margin-left:6px}",
+    ".bw-back{align-self:flex-start}",
+    ".bw-side .bp-field{grid-template-columns:minmax(90px,120px) 1fr}.bw-side .bp-field .hint{grid-column:1/-1}",
+    ".bw-filters label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}.bw-sw{width:12px;height:12px;border-radius:50%;flex:0 0 auto}",
     ".bw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:4px}",
     ".bw-slot{position:relative;border:1px solid var(--rule);border-radius:4px;min-height:44px;padding:2px;background:var(--field);text-align:center;font-size:.72em;overflow:hidden}",
     ".bw-slot img{display:block;margin:0 auto;max-width:36px;max-height:32px}.bw-slot b{position:absolute;left:3px;top:1px;color:#f6c765;font-size:1.05em}",
@@ -281,13 +285,11 @@
       });
       body.replaceChildren.apply(body, list.length ? list.map(function (p) {
         return el("tr", { class: "bw-row", tabindex: "0", "aria-selected": String(ui.selectedPlayer === p.username), onclick: function () { ui.selectedPlayer = p.username; ctx.draw(); }, onkeydown: function (e) { if (e.key === "Enter") { ui.selectedPlayer = p.username; ctx.draw(); } } }, [
-          el("td", { text: p.username }),
-          el("td", { text: p.bot ? "Bot" : "Player" }),
+          el("td", { title: p.x + ", " + p.y + (p.z ? " (plane " + p.z + ")" : "") }, [p.username, p.bot ? null : el("span", { class: "bw-tag", text: "player" })]),
           el("td", {}, [el("span", { class: "bw-sw", style: "display:inline-block;margin-right:6px;background:" + colourOf(p.run) }), p.run || "—"]),
           el("td", { text: p.script || "—" }),
-          el("td", { text: p.x + ", " + p.y + (p.z ? " (plane " + p.z + ")" : "") }),
         ]);
-      }) : [el("tr", {}, [el("td", { colspan: "5", class: "bp-muted", text: ui.world ? "No players match." : "Loading…" })])]);
+      }) : [el("tr", {}, [el("td", { colspan: "3", class: "bp-muted", text: ui.world ? "No players match." : "Loading…" })])]);
     };
     var filterHolder = el("div", {}, [filterBox(ctx, function () { paint(); })]);
     var signature = runSignature(ui.world);
@@ -298,7 +300,7 @@
       paintRows();
     };
     ui.worldPaint = paint;
-    var head = [["name", "Name"], ["type", "Type"], ["run", "Running plan"], ["script", "Script"], [null, "Position"]].map(function (c) {
+    var head = [["name", "Name"], ["run", "Plan"], ["script", "Script"]].map(function (c) {
       return el("th", { scope: "col", "aria-sort": sort.key === c[0] ? (sort.down ? "descending" : "ascending") : "none" }, c[0] ? [el("button", { type: "button", class: "small", onclick: function () { sort.down = sort.key === c[0] ? !sort.down : false; sort.key = c[0]; ctx.draw(); }, text: c[1] + (sort.key === c[0] ? (sort.down ? " ▼" : " ▲") : "") })] : c[1]);
     });
     var table = el("table", { class: "bp-table", "aria-label": "Players online" }, [el("thead", {}, [el("tr", {}, head)]), body]);
@@ -315,7 +317,7 @@
     var list = playersView(ctx, true);
     var signature = runSignature(ui.world);
     var chips = el("div", {});
-    var count = el("span", { class: "bp-muted", text: ui.world ? ui.world.players.length + " online" : "Loading…" });
+    var count = el("strong", { text: ui.world ? ui.world.players.length + " online" : "Loading…" });
     function paintAll() {
       if (ui.world) count.textContent = ui.world.players.length + " online";
       var now = runSignature(ui.world);
@@ -325,15 +327,22 @@
     }
     chips.append(filterBox(ctx, paintAll));
     ui.worldPaint = paintAll;
-    var top = el("div", { class: "bp-actions" }, [
+    var bots = (ctx.data.bots || []).length;
+    var top = el("div", { class: "bp-toolbar" }, [
       count,
-      ctx.logoutAll ? el("button", { type: "button", class: "danger", disabled: !(ctx.data.bots || []).length, onclick: ctx.logoutAll, text: "Log all bots out" }) : null,
+      el("span", { class: "bp-muted", text: bots + " bot" + (bots === 1 ? "" : "s") }),
+      el("span", { style: "flex:1" }),
+      ctx.logoutAll ? el("button", { type: "button", class: "danger", disabled: !bots, onclick: ctx.logoutAll, text: "Log out all bots" }) : null,
     ]);
+    // the sidebar is the list, or (a player picked on the map or in the list) that player, with a way back
+    var side = ui.selectedPlayer
+      ? el("div", { class: "bw-side" }, [el("button", { type: "button", class: "small bw-back", onclick: function () { ui.selectedPlayer = null; ctx.draw(); }, text: "← All players" }), detailView(ctx)])
+      : el("div", { class: "bw-side" }, [el("p", { class: "bp-muted", style: "margin:0", text: "Pick a player here or on the map." }), list.table]);
     var grid = el("div", { class: "bw-world" }, [
-      el("div", { class: "bw-list" }, [list.table]),
       el("div", { style: "display:flex;flex-direction:column;gap:8px;min-width:0" }, [map.controls, map.view]),
+      side,
     ]);
-    return el("div", { class: "bp-card bw-worldcard" }, [top, chips, grid, ui.selectedPlayer ? detailView(ctx) : null]);
+    return el("div", { class: "bp-card bw-worldcard" }, [top, chips, grid]);
   }
 
   // ---- one player ----------------------------------------------------------------------------------
@@ -355,11 +364,11 @@
   function detailView(ctx) {
     var ui = ctx.ui;
     var name = ui.selectedPlayer;
-    var holder = el("div", { class: "bp-section", role: "region", "aria-label": "Player " + name }, [el("p", { class: "bp-muted", text: "Loading " + name + "…" })]);
+    var holder = el("div", { style: "display:flex;flex-direction:column;gap:8px", role: "region", "aria-label": "Player " + name }, [el("p", { class: "bp-muted", text: "Loading " + name + "…" })]);
     var tab = ui.playerTab;
     function show(d) {
       if (!tab || (tab === "bot" && !ctx.botControls)) tab = d.bot && ctx.botControls ? "bot" : "stats";
-      var tabs = (ctx.botControls ? [["bot", d.bot ? "Bot controls" : "Script"]] : []).concat([["stats", "Stats"], ["inventory", "Inventory"], ["equipment", "Equipment"], ["bank", "Bank (" + d.bank.length + ")"], ["quests", "Quests (" + d.quests.length + ")"], ["ge", "Grand Exchange (" + d.grandExchange.length + ")"]]);
+      var tabs = (ctx.botControls ? [["bot", d.bot ? "Controls" : "Script"]] : []).concat([["stats", "Stats"], ["inventory", "Inventory"], ["equipment", "Worn"], ["bank", "Bank " + d.bank.length], ["quests", "Quests " + d.quests.length], ["ge", "GE " + d.grandExchange.length]]);
       var content;
       if (tab === "bot") content = ctx.botControls(d.name);
       else if (tab === "stats") content = el("div", { class: "bw-skills" }, d.skills.map(function (s) { return el("div", {}, [el("b", { text: s.name + " " }), (s.current != null && s.current !== s.level ? s.current + "/" : "") + s.level, el("div", { class: "bp-muted", text: xp(s.experience || 0) + " xp" })]); }));
@@ -372,11 +381,11 @@
       })) : el("p", { class: "bp-muted", text: "No quest progress." });
       else content = d.grandExchange.length ? el("table", { class: "bp-table" }, [el("tbody", {}, d.grandExchange.map(function (o) { return el("tr", {}, [el("td", { text: "Slot " + o.slot }), el("td", { text: Object.keys(o).filter(function (k) { return k !== "slot"; }).map(function (k) { return k + ": " + PLAIN(o[k]); }).join(" · ") })]); }))]) : el("p", { class: "bp-muted", text: "No offers." });
       holder.replaceChildren(
-        el("div", { class: "bp-row" }, [el("h3", { text: d.name + (d.bot ? " (bot)" : "") }), el("span", { class: "bp-muted", text: "at " + d.position.x + ", " + d.position.y + (d.hitpoints != null ? " · " + d.hitpoints + " hp" : "") }), el("button", { type: "button", class: "small", onclick: function () { ui.selectedPlayer = null; ctx.draw(); }, text: "Close" })]),
-        el("div", { class: "bp-tabs", role: "tablist" }, tabs.map(function (t) { return el("button", { type: "button", role: "tab", "aria-selected": String(tab === t[0]), onclick: function () { ui.playerTab = t[0]; tab = t[0]; show(d); }, text: t[1] }); })),
+        el("div", {}, [el("h3", { style: "margin:0", text: d.name + (d.bot ? " (bot)" : "") }), el("span", { class: "bp-muted", text: "at " + d.position.x + ", " + d.position.y + (d.position.z ? ", plane " + d.position.z : "") + (d.hitpoints != null ? " · " + d.hitpoints + " hp" : "") })]),
+        el("div", { class: "bp-tabs bp-tabs-wrap", role: "tablist" }, tabs.map(function (t) { return el("button", { type: "button", role: "tab", class: "small", "aria-selected": String(tab === t[0]), onclick: function () { ui.playerTab = t[0]; tab = t[0]; show(d); }, text: t[1] }); })),
         content);
     }
-    ctx.call("/api/bot-scripts/player?name=" + encodeURIComponent(name)).then(show).catch(function (e) { holder.replaceChildren(el("p", { class: "bp-note bad", text: e.message }), el("button", { type: "button", onclick: function () { ui.selectedPlayer = null; ctx.draw(); }, text: "Close" })); });
+    ctx.call("/api/bot-scripts/player?name=" + encodeURIComponent(name)).then(show).catch(function (e) { holder.replaceChildren(el("p", { class: "bp-note bad", text: e.message })); });
     return holder;
   }
 

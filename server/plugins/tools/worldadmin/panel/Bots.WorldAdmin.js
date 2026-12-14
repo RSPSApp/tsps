@@ -1,9 +1,9 @@
 "use strict";
 // The Bots section of the host panel: deploy bot scripts and bot plans on new bots or on players,
 // set their parameters, and make and edit plans. It talks to /api/bot-scripts (BotScripts.WorldAdmin.js)
-// and draws with the page's own theme variables. Four tabs: World (the map, every player and their details, with a bot's
-// controls), Template plans (run, edit or make a plan; listed by category, with one solo plan per script: a plan of one
-// bot, which alone has Run on: new bots, or one player), Running plans and Startup.
+// and draws with the page's own theme variables. Four tabs: World (the map beside a sidebar: every player, or one player's
+// details with a bot's controls), Plans (Run or Edit one, by category; the solo plans, one per script and the only ones
+// with Run on: new bots or one player, folded under their own heading), Running and Startup.
 //
 //   window.LocalBotsPanel.mount(container, { api, flash }) -> (visible, serverOnline) => void
 (function () {
@@ -39,6 +39,18 @@
     ".bp-table{width:100%;border-collapse:collapse}.bp-table td,.bp-table th{padding:4px 6px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}",
     ".bp-plan-row{border:1px solid var(--rule);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--panel-deep)}",
     ".bp-note{padding:8px 10px;border-radius:6px;background:var(--info-bg)}.bp-note.bad{background:var(--error-bg);color:var(--error)}.bp-note.ok{background:var(--edited-bg);color:var(--edited)}",
+    ".bp-note{display:flex;gap:8px;align-items:center}.bp-note>span{flex:1}.bp-note>button{border:0!important;background:none!important;padding:0 4px!important;color:inherit!important}",
+    ".bp-tabs button[role=tab]{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted)}",
+    ".bp-tabs button[role=tab][aria-selected=true]{background:none;color:var(--text);border-bottom-color:var(--accent);font-weight:600}",
+    ".bp-tabs-wrap{flex-wrap:wrap;gap:2px}",
+    ".bp-count{display:inline-block;min-width:18px;margin-left:6px;padding:0 6px;border-radius:9px;background:var(--panel-deep);border:1px solid var(--line);font-size:.8em;font-weight:400;text-align:center}",
+    ".bp-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}",
+    ".bp-head{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.bp-head>div:first-child{flex:1 1 260px;display:flex;flex-direction:column;gap:4px}",
+    ".bp-badge{display:inline-block;font-size:.78em;padding:1px 8px;border-radius:10px;border:1px solid var(--line);color:var(--muted);margin-right:6px}.bp-badge.live{color:var(--edited);border-color:var(--edited)}",
+    ".bp-step{display:grid;grid-template-columns:28px 1fr;gap:4px 10px;align-items:start}.bp-step>b{width:24px;height:24px;border-radius:50%;background:var(--panel-deep);border:1px solid var(--line);display:grid;place-items:center;font-size:.8em;color:var(--muted)}",
+    ".bp-step>div{display:flex;flex-direction:column;gap:8px;min-width:0}.bp-step h4{margin:2px 0 0;font-size:.95em}",
+    ".bp-footer{position:sticky;bottom:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0 2px;background:var(--panel);border-top:1px solid var(--rule)}",
+    ".bp h5{margin:0;color:var(--muted);font-size:.8em;font-weight:600}",
   ].join("\n");
 
   function el(tag, props, children) {
@@ -138,7 +150,7 @@
       var holder = { at: tile };
       body = [
         forPlan ? null : el("div", { class: "bp-field" }, [el("label", { text: "How many" }), count, el("span", { class: "hint", text: "Up to " + data.maxDeployCount + " at once" })]),
-        paramInput("at", forPlan ? { type: "tile", label: "Log in at (rows without a place)" } : spec, holder, function () { if (holder.at) target.location = holder.at; }),
+        paramInput("at", forPlan ? { type: "tile", label: "Log in at", description: "for rows without a place of their own" } : spec, holder, function () { if (holder.at) target.location = holder.at; }),
       ];
     } else {
       var online = data.players.filter(function (p) { return !p.bot; }).concat(data.players.filter(function (p) { return p.bot; }));
@@ -159,7 +171,7 @@
         el("p", { class: "bp-muted", text: single ? "A solo plan runs on one player, on their own character." : "Each player runs their own copy of the script, on their own character." }),
       ];
     }
-    return el("div", { class: "bp-section" }, [el("h4", { text: "Run on" }), seg].concat(body));
+    return el("div", { style: "display:flex;flex-direction:column;gap:8px" }, [seg].concat(body));
   }
 
   function newTarget(data) {
@@ -203,7 +215,10 @@
         draw();
       });
     }
-    function say(text, bad) { ui.note = { bad: !!bad, ok: !bad, text: text }; draw(); }
+    function say(text, bad) {
+      if (!bad && flash) { ui.note = null; flash("info", text); draw(); return; }
+      ui.note = { bad: !!bad, ok: !bad, text: text }; draw();
+    }
     function targetOf(key) { return ui.targets[key] || (ui.targets[key] = newTarget(ui.data)); }
     function draftOf(key) { return ui.drafts[key] || (ui.drafts[key] = {}); }
     function scriptById(id) { return ui.data.scripts.filter(function (s) { return s.id === id; })[0] || null; }
@@ -272,46 +287,38 @@
       if (!plan.solo) target.kind = "bots";
       var ready = target.kind === "bots" || target.players.length === 1;
       var preview = el("div", { class: "bp-note", text: "Checking…" });
-      call("/api/bot-scripts/plan/parameters", { id: plan.id, variables: vars }).then(function (r) {
-        (r.rows || []).forEach(function (row) {
-          var cell = container.querySelector('td[data-row="' + row.row + '"]');
-          if (!cell) return;
-          cell.textContent = row.params.map(function (p) {
-            var value = p.value === undefined ? "–" : typeof p.value === "object" ? JSON.stringify(p.value) : String(p.value);
-            return p.label + " " + value + (p.variable ? " ($" + p.variable + ")" : p.set ? "" : " (default)");
-          }).join(" · ") || "no settings";
-        });
-      }).catch(function () { /* the preview below says what is wrong */ });
       var chosen = planTrigger(plan);
       call("/api/bot-scripts/plan/preview", Object.assign({ id: plan.id, variables: vars }, chosen.id ? (chosen.own ? { ask: chosen.ask } : { trigger: chosen.id, ask: chosen.ask }) : { trigger: "now" }, targetBody(target))).then(function (r) {
-        preview.replaceChildren(el("strong", { text: r.waits ? "Waits for " + r.waits + ", then fills up to " + r.bots + " bots. " : "Would log in " + r.bots + " bots" + (r.players ? " and use " + r.players + " players" : "") + ". " }),
+        var bots = r.bots + (r.bots === 1 ? " bot" : " bots");
+        preview.replaceChildren(el("strong", { text: r.waits ? "Waits for " + r.waits + ", then fills up to " + bots + ". " : "Logs in " + bots + (r.players ? " and uses " + r.players + (r.players === 1 ? " player" : " players") : "") + ". " }),
           r.problems && r.problems.length ? r.problems.join("; ") : (r.rows || []).map(function (row) { return row.count + " " + row.script; }).join(", "));
         if (r.problems && r.problems.length) preview.className = "bp-note bad";
       }).catch(function (e) { preview.className = "bp-note bad"; preview.textContent = e.message; });
-      return el("div", { class: "bp-section" }, [
-          (function () {
-            // the plan's own settings first, then each group's and row's own, under its name
-            var groups = window.LocalBotsPlans.scopedGroups(plan, ui.data.scripts);
-            if (!Object.keys(plan.variables || {}).length && !groups.length) return null;
-            return el("div", { class: "bp-section" }, [el("h4", { text: "Settings" }),
-              Object.keys(plan.variables || {}).length ? el("div", { class: "bp-section" }, [el("h5", { text: "Plan" }), paramsForm(plan.variables, vars, draw)]) : null].concat(groups.map(function (group) {
-              return el("div", { class: "bp-section" }, [el("h5", { text: group.title }), paramsForm(group.specs, vars, draw)]);
-            })));
-          })(),
-          planTriggerSection(plan),
-          el("h4", { text: "Run" }),
-          targetPicker(target, ui.data, draw, true, plan.solo),
-          preview,
-          runsSection(plan),
-          el("div", { class: "bp-actions" }, [
-            el("button", { type: "button", class: "primary", disabled: ui.busy || !ready, onclick: function () {
-              var chosen = target.kind === "players" ? null : planTrigger(plan);
-              run("/api/bot-scripts/plan/run", Object.assign({ id: plan.id, variables: vars }, chosen && chosen.id ? (chosen.own ? { ask: chosen.ask } : { trigger: chosen.id, ask: chosen.ask }) : { trigger: "now" }, targetBody(target)), function (r) {
-                say(r.instance + (r.waiting ? ": waiting for " + r.waiting : ": " + (r.players && r.players.length ? r.players.length + " players" : r.bots.length + " bots")) + (r.problems.length ? ". " + r.problems[0] : ""), false);
-              });
-            }, text: target.kind === "players" ? "Run on " + target.players[0] : "Run" }),
-          ]),
-      ]);
+      var groups = window.LocalBotsPlans.scopedGroups(plan, ui.data.scripts);
+      var planVars = Object.keys(plan.variables || {}).length;
+      var steps = [];
+      if (planVars || groups.length) {
+        steps.push(["Settings", [planVars ? paramsForm(plan.variables, vars, draw) : null].concat(groups.map(function (group) {
+          return el("div", { class: "bp-section" }, [el("h5", { text: group.title }), paramsForm(group.specs, vars, draw)]);
+        }))]);
+      }
+      if (target.kind !== "players") steps.push(["When", [planTriggerSection(plan)]]);
+      steps.push([plan.solo ? "Who" : "Where", [targetPicker(target, ui.data, draw, true, plan.solo)]]);
+      var running = (plan.instances || []).length;
+      return el("div", { style: "display:flex;flex-direction:column;gap:14px" }, steps.map(function (step, i) {
+        return el("div", { class: "bp-step" }, [el("b", { text: String(i + 1) }), el("div", {}, [el("h4", { text: step[0] })].concat(step[1]))]);
+      }).concat([
+        preview,
+        el("div", { class: "bp-actions" }, [
+          el("button", { type: "button", class: "primary", disabled: ui.busy || !ready, onclick: function () {
+            var chosen = target.kind === "players" ? null : planTrigger(plan);
+            run("/api/bot-scripts/plan/run", Object.assign({ id: plan.id, variables: vars }, chosen && chosen.id ? (chosen.own ? { ask: chosen.ask } : { trigger: chosen.id, ask: chosen.ask }) : { trigger: "now" }, targetBody(target)), function (r) {
+              say(r.instance + (r.waiting ? ": waiting for " + r.waiting : ": " + (r.players && r.players.length ? r.players.length + " players" : r.bots.length + " bots")) + (r.problems.length ? ". " + r.problems[0] : ""), false);
+            });
+          }, text: target.kind === "players" ? (target.players[0] ? "Run on " + target.players[0] : "Pick a player") : "Run" }),
+          running ? el("button", { type: "button", onclick: function () { ui.tab = "runs"; ui.selected.runs = plan.instances[0].name; draw(); }, text: running + " running: manage" }) : null,
+        ]),
+      ]));
     }
 
     /** The trigger a script or plan run waits for (`key`'s draft), or null to run now: { id, ask }. */
@@ -361,21 +368,9 @@
     function planTriggerSection(plan) {
       var chosen = planTrigger(plan);
       var trigger = (ui.data.triggers || []).filter(function (t) { return t.id === chosen.id; })[0];
-      return el("div", { class: "bp-section" }, [el("h4", { text: "Trigger" }),
-        el("p", { class: "bp-muted", text: chosen.id ? (trigger && trigger.description ? trigger.description + " " : "") + "Run waits for it: its bots log in as it fires and leave when no one is left." : "No trigger: Run logs the bots in at once." }),
-        chosen.id && chosen.ask && chosen.question ? el("p", { class: "bp-muted", text: "Asks the waiting player: " + chosen.question }) : null,
-        triggerPicker("plan:" + plan.id, chosen.id || "now", chosen.ask)]);
-    }
-
-    /** The copies of a plan that run (castle-wars_1...), each with Stop. */
-    function runsSection(plan) {
-      var copies = plan.instances || [];
-      if (!copies.length) return null;
-      return el("div", { class: "bp-section" }, [el("h4", { text: "Running (" + copies.length + ")" })].concat(copies.map(function (c) {
-        return el("div", { class: "bp-row" }, [
-          el("span", { text: c.name + ": " + (c.trigger ? "waiting for " + c.trigger.id + ", " : "") + c.bots.length + " bots" + (c.players.length ? ", " + c.players.length + " players" : "") }),
-          el("button", { type: "button", class: "danger", onclick: function () { run("/api/bot-scripts/plan/stop", { id: c.name }, function (r) { say("Stopped " + c.name + ": " + r.removed.length + " bots logged out"); }); }, text: "Stop" })]);
-      })));
+      return el("div", { style: "display:flex;flex-direction:column;gap:6px" }, [
+        triggerPicker("plan:" + plan.id, chosen.id || "now", chosen.ask),
+        el("span", { class: "bp-muted", title: trigger && trigger.description || "", text: chosen.id ? "Bots log in as it fires and leave when no one is left." + (chosen.ask && chosen.question ? " Asks: “" + chosen.question + "”" : "") : "The bots log in as soon as you press Run." })]);
     }
 
     // ----- frame -----
@@ -383,12 +378,12 @@
     function context() {
       return { data: ui.data, ui: ui, call: call, run: run, say: say, draw: draw, refresh: refresh, flash: flash, runCard: runCard, botControls: playerControls, logoutAll: logoutAll };
     }
-    var TABS = [["world", "World"], ["plans", "Template plans"], ["runs", "Running plans"], ["startup", "Startup"]];
+    var TABS = [["world", "World"], ["plans", "Plans"], ["runs", "Running"], ["startup", "Startup"]];
     function draw() {
       if (!ui.data) { container.replaceChildren(el("p", { class: "bp-muted", text: ui.note ? ui.note.text : "Loading bots…" })); return; }
       var runs = 0;
       ui.data.plans.forEach(function (p) { runs += (p.instances || []).length; });
-      var labels = { world: "World (" + (ui.world ? ui.world.players.length : ui.data.bots.length) + ")", runs: "Running plans (" + runs + ")" };
+      var counts = { world: ui.world ? ui.world.players.length : ui.data.bots.length, runs: runs };
       var ctx = context();
       var view;
       if (ui.tab === "plans") view = window.LocalBotsPlans.plansView(ctx);
@@ -398,9 +393,9 @@
       if (ui.tab !== "world") ui.worldPaint = null;
       container.replaceChildren(el("div", { class: "bp" }, [
         el("div", { class: "bp-tabs", role: "tablist" }, TABS.map(function (t) {
-          return el("button", { type: "button", role: "tab", "aria-selected": String(ui.tab === t[0]), onclick: function () { ui.tab = t[0]; ui.note = null; ui.startup = null; draw(); }, text: labels[t[0]] || t[1] });
+          return el("button", { type: "button", role: "tab", "aria-selected": String(ui.tab === t[0]), onclick: function () { ui.tab = t[0]; ui.note = null; ui.startup = null; draw(); } }, [t[1], counts[t[0]] !== undefined ? el("span", { class: "bp-count", text: String(counts[t[0]]) }) : null]);
         })),
-        ui.note ? el("div", { class: "bp-note " + (ui.note.bad ? "bad" : ui.note.ok ? "ok" : ""), role: "status", text: ui.note.text }) : null,
+        ui.note ? el("div", { class: "bp-note " + (ui.note.bad ? "bad" : ui.note.ok ? "ok" : ""), role: "status" }, [el("span", { text: ui.note.text }), el("button", { type: "button", "aria-label": "Dismiss", onclick: function () { ui.note = null; draw(); }, text: "×" })]) : null,
         view,
       ]));
     }

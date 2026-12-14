@@ -11,17 +11,15 @@
 //   ctx: { data (the overview), call(path, body), run(path, body, done), say(text, bad), draw(), ui, flash }
 (function () {
   var STYLE = [
-    ".nb{border:1px solid var(--line);border-left:4px solid var(--nb,var(--accent));border-radius:8px;padding:8px 10px;margin:4px 0;background:var(--panel-deep);display:flex;flex-direction:column;gap:6px}",
-    ".nb .nb{background:rgba(255,255,255,.02)}",
-    ".nb[data-depth='0']{--nb:#caa95e}.nb[data-depth='1']{--nb:#75b6d8}.nb[data-depth='2']{--nb:#75d892}.nb[data-depth='3']{--nb:#d88ad0}.nb[data-depth='4']{--nb:#f6c765}.nb[data-depth='5']{--nb:#ff9b94}",
+    ".nb{border:1px solid var(--rule);border-left:3px solid var(--nb,var(--line));border-radius:8px;padding:8px 10px;margin:2px 0;background:var(--panel-deep);display:flex;flex-direction:column;gap:6px}",
+    ".nb .nb{background:transparent}.nb[data-depth='1']{--nb:var(--accent)}",
+    "details.nb>summary{cursor:pointer;list-style-position:inside}details.nb:not([open])>summary{margin:0}",
     ".nb-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.nb-head>.nb-title{font-weight:600;flex:1 1 auto}",
     ".nb-field{display:grid;grid-template-columns:minmax(90px,170px) 1fr auto;gap:6px;align-items:center}",
     ".nb-field>label{color:var(--muted);overflow-wrap:anywhere}",
     ".nb-hint{color:var(--muted);font-size:.82em}",
-    ".nv{border-left:4px dashed var(--nv,#b79cf0);background:rgba(183,156,240,.05)}.nv .nv{background:rgba(183,156,240,.07)}",
-    ".nv[data-kind='object']{--nv:#b79cf0}.nv[data-kind='list']{--nv:#f0a0c8}.nv[data-kind='tile'],.nv[data-kind='box']{--nv:#7fd0c0}",
-    ".nb-tag{font-size:.74em;padding:1px 7px;border-radius:10px;border:1px solid var(--nv,#b79cf0);color:var(--nv,#b79cf0);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}",
-    ".nb-tag.kind-row{--nv:#75b6d8}.nb-tag.kind-group{--nv:#caa95e}",
+    ".nv{border-left-style:dashed}",
+    ".nb-tag{font-size:.74em;padding:1px 7px;border-radius:10px;border:1px solid var(--line);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}",
     ".nv-fields{display:flex;flex-direction:column;gap:6px;margin-left:4px;padding-left:10px;border-left:1px dotted var(--muted)}",
     ".nv-item{border:1px solid var(--line);border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.02)}",
     ".nv-item>.nv-itemhead{display:flex;gap:8px;align-items:center}.nv-itemhead>span{flex:1 1 auto;color:var(--muted);font-size:.85em}",
@@ -29,6 +27,7 @@
     ".bp-item{height:auto!important;min-height:34px;align-items:center}",
     ".bp label.bp-row{display:inline-flex;align-items:center;gap:6px}",
     ".bp-colour{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}",
+    ".bp-live{color:var(--edited)!important}.bp-members{display:flex;flex-wrap:wrap;gap:4px}",
   ].join("\n");
 
   function el(tag, props, children) {
@@ -234,9 +233,12 @@
     var changed = state.changed;
     var redraw = state.redraw;
     var structural = function () { if (spec.type === "object" || spec.type === "list") delete spec.default; changed(); };
-    var head = [el("span", { class: "nb-title", text: name }), el("span", { class: "nb-tag", text: spec.type })];
-    if (options.remove) head.push(el("button", { type: "button", class: "small danger", "aria-label": "Remove variable " + name, onclick: options.remove, text: "Remove" }));
-    var box = el("div", { class: "nb nv", "data-kind": spec.type }, [el("div", { class: "nb-head" }, head)]);
+    var shown = spec.default === undefined ? "" : typeof spec.default === "object" ? JSON.stringify(spec.default) : String(spec.default);
+    var head = [el("span", { class: "nb-title", text: (spec.label || name) + (spec.label && spec.label !== name ? " ($" + name + ")" : "") }), el("span", { class: "nb-tag", text: spec.type }),
+      shown ? el("span", { class: "nb-hint", text: "default " + (shown.length > 40 ? shown.slice(0, 40) + "…" : shown) }) : null];
+    if (options.remove) head.push(el("button", { type: "button", class: "small danger", "aria-label": "Remove variable " + name, onclick: function (e) { e.preventDefault(); options.remove(); }, text: "Remove" }));
+    var key = "var:" + name;
+    var box = el("details", { class: "nb nv", "data-kind": spec.type, open: !!(state.open && state.open[key]), ontoggle: function (e) { if (state.open) state.open[key] = e.target.open; } }, [el("summary", { class: "nb-head" }, head)]);
     var field = function (label, node) { box.append(el("div", { class: "nb-field" }, [el("label", { text: label }), node, el("span")])); };
     field("Label", el("input", { type: "text", value: spec.label || "", "aria-label": "Label of " + name, onchange: function (e) { spec.label = e.target.value; changed(); } }));
     field("Type", el("select", { "aria-label": "Type of " + name, onchange: function (e) { var fresh = FRESH_SPEC[e.target.value](); fresh.label = spec.label || fresh.label; Object.keys(spec).forEach(function (k) { delete spec[k]; }); Object.assign(spec, fresh); changed(); redraw(); } },
@@ -283,6 +285,7 @@
       var spec = FRESH_SPEC[kind.value]();
       spec.label = pretty(key);
       variables[key] = spec;
+      if (state.open) state.open["var:" + key] = true;
       state.changed(); state.redraw();
     }, text: "+ Add " + (options.kindLabel || "variable") })]));
     return holder;
@@ -524,8 +527,8 @@
     var changed = state.changed;
     var redraw = state.redraw;
     var rows = plan.rows = plan.rows || [];
-    var outer = el("div", { class: "nb", "data-depth": "0" });
-    outer.append(el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: "Plan" }), el("span", { class: "nb-hint", text: options.hint || "" })]));
+    var outer = el("div", { style: "display:flex;flex-direction:column;gap:8px" });
+    if (options.hint) outer.append(el("p", { class: "bp-muted", text: options.hint }));
     var field = function (label, node) { return el("div", { class: "nb-field" }, [el("label", { text: label }), node, el("span")]); };
     outer.append(field("Name", el("input", { type: "text", value: plan.name || "", "aria-label": "Plan name", onchange: function (e) { plan.name = e.target.value; changed(); } })));
     outer.append(field("Description", el("input", { type: "text", value: plan.description || "", "aria-label": "Plan description", onchange: function (e) { plan.description = e.target.value; changed(); } })));
@@ -534,7 +537,7 @@
 
     // plan variables: named settings a row can use as "$name"; each one a small box of its own
     var variables = plan.variables = plan.variables || {};
-    outer.append(variablesBox(variables, state, { title: "Plan settings (variables a row, a group or the trigger can use as $name)", hint: "$name, or $name.field / $name.1.field for a part of an object or list" }));
+    outer.append(variablesBox(variables, state, { title: "Settings", hint: "asked for when the plan runs; a row, a group or the trigger uses one as $name ($name.field, $name.1.field for a part)" }));
 
     // the trigger: which one, and its own arguments, as boxes
     var trigger = plan.trigger;
@@ -546,7 +549,7 @@
     var headButtons = [];
     if (wholeSetting) headButtons.push(el("button", { type: "button", class: "small", title: "Make the trigger a fixed one again, with this setting's values", onclick: function () { triggerFromSetting(plan); changed(); redraw(); } }, ["Unlink"]));
     else if (trigger && typeof trigger === "object" && !/^\$/.test(trigger.id || "")) headButtons.push(el("button", { type: "button", class: "small", title: "Make the whole trigger (which one, ask, question, args) a setting of the plan", onclick: function () { triggerToSetting(plan, data.triggers); changed(); redraw(); } }, ["Make a setting"]));
-    var triggerBox = el("div", { class: "nb", "data-depth": "1" }, [el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: "Trigger: when a run logs its bots in" }), el("span", {}, headButtons)]),
+    var triggerBox = el("div", { class: "nb", "data-depth": "1" }, [el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: "Trigger" }), el("span", { class: "nb-hint", text: "when a run logs its bots in" }), el("span", {}, headButtons)]),
       wholeSetting ? el("p", { class: "bp-muted", text: "The whole trigger is the setting " + trigger + " (which trigger, ask, question and args). Change its values under the plan settings above, or when running." }) : field("Trigger", pick)]);
     if (trigger && typeof trigger === "object") {
       var rest = {}; Object.keys(trigger).forEach(function (k) { if (k !== "id") rest[k] = trigger[k]; });
@@ -555,7 +558,7 @@
     outer.append(triggerBox);
 
     // the rows
-    var rowsHolder = rowsBox(ctx, plan, rows, state, "", "Rows: what runs, how many, where (a group has its own settings and rows)");
+    var rowsHolder = rowsBox(ctx, plan, rows, state, "", "Rows");
     outer.append(rowsHolder);
 
     // every other field of the plan, as it is
@@ -627,7 +630,7 @@
       saveButton.disabled = ui.busy || !isDirty; saveButton.textContent = isDirty ? "Save changes" : "Saved"; discardButton.disabled = !isDirty;
     };
     if (running) buttons.push(el("label", { class: "bp-row", title: "Bots join, leave or restart in the " + running + " running copies of this plan" }, [follow, el("span", { text: "Apply to the " + running + " running cop" + (running === 1 ? "y" : "ies") })]));
-    return el("div", { class: "bp-actions" }, buttons.concat(extra || []));
+    return el("div", { class: "bp-footer" }, buttons.concat(extra || []));
   }
 
   /** Make a plan: from scratch, or as a copy of another (the templates are never changed by it). */
@@ -675,26 +678,33 @@
     var items = [el("button", { type: "button", class: "primary", onclick: function () { ui.newPlan = { plan: { id: "", name: "", description: "", rows: [BLANK_ROW(ctx)] }, from: null, dirty: false }; ui.selected.plans = null; ctx.draw(); }, text: "+ New plan" })];
     var search = el("input", { type: "search", placeholder: "Find a plan", "aria-label": "Find a plan", value: ui.filter || "", oninput: function (e) { ui.filter = e.target.value; var pos = e.target.selectionStart; ctx.draw(); var again = document.querySelector("[aria-label='Find a plan']"); if (again) { again.focus(); again.setSelectionRange(pos, pos); } } });
     var order = CATEGORY_ORDER.concat(["", "__other"]);
+    var item = function (p) {
+      var running = p.instances && p.instances.length;
+      return el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!chosen && p.id === chosen.id && !ui.newPlan), onclick: function () { var same = ui.selected.plans === p.id; ui.selected.plans = p.id; ui.newPlan = null; if (!same) ui.planMode = "run"; ctx.draw(); } },
+        [el("span", { text: p.name }), el("small", { class: running ? "bp-live" : "", text: running ? "● " + running + " running" : "" })]);
+    };
+    var inGroup = function (list, category) { return list.filter(function (p) { return category === "__other" ? CATEGORY_ORDER.indexOf(p.category || "") < 0 && p.category : (p.category || "") === category; }); };
+    var full = plans.filter(function (p) { return !p.solo; });
+    var solo = plans.filter(function (p) { return p.solo; });
     order.forEach(function (category) {
-      var inCategory = plans.filter(function (p) { return category === "__other" ? CATEGORY_ORDER.indexOf(p.category || "") < 0 && p.category : (p.category || "") === category; });
+      var inCategory = inGroup(full, category);
       if (!inCategory.length) return;
       items.push(el("div", { class: "bp-group", text: category === "" ? "Other" : category === "__other" ? "More" : pretty(category) }));
-      inCategory.forEach(function (p) {
-        items.push(el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!chosen && p.id === chosen.id && !ui.newPlan), onclick: function () { ui.selected.plans = p.id; ui.newPlan = null; ctx.draw(); } },
-          [el("span", { text: p.name }), el("small", { text: p.instances && p.instances.length ? p.instances.length + " running" : p.rows.length + (p.rows.length === 1 ? " row" : " rows") })]));
-      });
+      inCategory.forEach(function (p) { items.push(item(p)); });
     });
+    if (solo.length) {
+      var openSolo = !!filter || ui.soloOpen || (!!chosen && chosen.solo);
+      items.push(el("details", { open: openSolo, ontoggle: function (e) { ui.soloOpen = e.target.open; } }, [
+        el("summary", { class: "bp-group", style: "cursor:pointer", text: "One script, one bot (" + solo.length + ")" }),
+      ].concat(solo.map(item))));
+    }
     var list = el("div", { class: "bp-list", role: "listbox", "aria-label": "Plans" }, [search].concat(items));
     var main;
     if (ui.newPlan) main = newPlanView(ctx);
-    else if (!chosen) main = el("div", { class: "bp-card" }, [el("p", { class: "bp-muted", text: "Choose a plan to edit or run it, copy it to make your own, or start a new one." })]);
+    else if (!chosen) main = el("div", { class: "bp-card" }, [el("p", { class: "bp-muted", text: "Pick a plan on the left to run it, change it or duplicate it, or make a new one." })]);
     else {
       var held = editorFor(chosen);
       var state = { open: held.open, changed: function () { held.dirty = true; if (held.refresh) held.refresh(); }, redraw: function () { ctx.draw(); } };
-      var rename = el("button", { type: "button", onclick: function () {
-        var name = prompt("New name for " + chosen.name, chosen.name);
-        if (name && name.trim() && name.trim() !== chosen.name) ctx.run("/api/bot-scripts/plan/update", { id: chosen.id, changes: { name: name.trim() }, applyToRuns: false }, function () { delete editors[chosen.id]; ctx.say("Renamed to " + name.trim()); });
-      }, text: "Rename" });
       var copy = el("button", { type: "button", onclick: function () {
         var plan = clone(stripRuntime(chosen));
         plan.name = chosen.name + " (copy)"; plan.id = slug(chosen.id + "-copy");
@@ -702,17 +712,36 @@
         var base = plan.id; for (var n = 2; taken[plan.id]; n++) plan.id = base + "-" + n;
         ui.newPlan = { plan: plan, from: chosen.name, dirty: true };
         ctx.draw();
-      }, text: "Make a copy" });
+      }, text: "Duplicate" });
       var remove = el("button", { type: "button", class: "danger", onclick: function () {
         if (confirm("Delete " + chosen.name + (chosen.instances.length ? "? Its " + chosen.instances.length + " running copies stop." : "?"))) ctx.run("/api/bot-scripts/plan/delete", { id: chosen.id }, function () { ui.selected.plans = null; delete editors[chosen.id]; ctx.say("Deleted " + chosen.name); });
       }, text: "Delete" });
+      var mode = ui.planMode === "edit" ? "edit" : "run";
+      var dirty = Object.keys(changesFor(JSON.parse(held.source), held.plan)).length > 0;
+      var running = (chosen.instances || []).length;
       main = el("div", { class: "bp-card" }, [
-        el("h3", { text: chosen.name }),
-        chosen.description ? el("p", { class: "bp-muted", text: chosen.description }) : null,
-        ctx.runCard ? ctx.runCard(chosen) : runControls(ctx, chosen),
-        el("div", { class: "bp-actions" }, [rename, copy, remove]),
-        planBox(ctx, held.plan, state, { hint: chosen.source === "default" ? "A shipped plan: saving keeps your version beside it." : "" }),
-        actionsFor(ctx, held, chosen),
+        el("div", { class: "bp-head" }, [
+          el("div", {}, [
+            el("h3", { text: chosen.name }),
+            chosen.description ? el("p", { class: "bp-muted", text: chosen.description }) : null,
+            el("div", {}, [
+              chosen.category ? el("span", { class: "bp-badge", text: pretty(chosen.category) }) : null,
+              el("span", { class: "bp-badge", title: chosen.id, text: chosen.source === "default" ? "Shipped" : "Yours" }),
+              chosen.solo ? el("span", { class: "bp-badge", text: "One bot" }) : null,
+              running ? el("span", { class: "bp-badge live", text: running + " running" }) : null,
+            ]),
+          ]),
+          el("div", { class: "bp-actions" }, [copy, remove]),
+        ]),
+        el("div", { class: "bp-tabs", role: "tablist" }, [["run", "Run"], ["edit", dirty ? "Edit •" : "Edit"]].map(function (t) {
+          return el("button", { type: "button", role: "tab", "aria-selected": String(mode === t[0]), title: t[0] === "edit" && dirty ? "Unsaved changes" : "", onclick: function () { ui.planMode = t[0]; ctx.draw(); }, text: t[1] });
+        })),
+        mode === "run"
+          ? (ctx.runCard ? ctx.runCard(chosen) : runControls(ctx, chosen))
+          : el("div", { style: "display:flex;flex-direction:column;gap:8px" }, [
+            planBox(ctx, held.plan, state, { hint: chosen.source === "default" ? "A shipped plan: saving keeps your version beside it." : "" }),
+            actionsFor(ctx, held, chosen),
+          ]),
       ]);
     }
     return el("div", { class: "bp-body" }, [list, main]);
@@ -726,22 +755,33 @@
     data.plans.forEach(function (p) { (p.instances || []).forEach(function (i) { runs.push({ plan: p, run: i }); }); });
     var chosen = runs.filter(function (r) { return r.run.name === ui.selected.runs; })[0] || null;
     var list = el("div", { class: "bp-list", role: "listbox", "aria-label": "Running plans" }, [
-      el("div", { class: "bp-actions" }, [el("button", { type: "button", class: "danger", disabled: runs.length < 2, onclick: function () { if (confirm("Stop all " + runs.length + " running plans?")) ctx.run("/api/bot-scripts/plan/stop-all", {}, function (r) { ctx.say("Stopped " + r.instances.length + " runs"); }); }, text: "Stop all" })]),
+      el("div", { class: "bp-actions" }, [el("button", { type: "button", class: "danger small", disabled: runs.length < 2, onclick: function () { if (confirm("Stop all " + runs.length + " running plans?")) ctx.run("/api/bot-scripts/plan/stop-all", {}, function (r) { ctx.say("Stopped " + r.instances.length + " runs"); }); }, text: "Stop all" })]),
     ].concat(runs.length ? runs.map(function (r) {
       var count = r.run.bots.length + r.run.players.length;
       return el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!chosen && chosen.run.name === r.run.name), onclick: function () { ui.selected.runs = r.run.name; ctx.draw(); } },
-        [el("span", { text: r.run.name }), el("small", { text: r.run.trigger ? "waiting" : count + " in game" })]);
-    }) : [el("p", { class: "bp-muted", text: "Nothing is running. Run a plan from the Template plans tab." })]));
+        [el("span", { text: r.run.name }), el("small", { class: count ? "bp-live" : "", text: count ? count + " in game" : r.run.trigger ? "waiting" : "empty" })]);
+    }) : [el("p", { class: "bp-muted", text: "Nothing is running. Run one from Plans." })]));
     var main;
-    if (!chosen) main = el("div", { class: "bp-card" }, [el("p", { class: "bp-muted", text: "Choose a running plan to change it while it runs, or stop it." })]);
+    if (!chosen) main = el("div", { class: "bp-card" }, [el("p", { class: "bp-muted", text: "Pick a running plan on the left to see who is in it, change it while it runs, or stop it." })]);
     else {
       var plan = chosen.plan;
       var stop = el("button", { type: "button", class: "danger", onclick: function () { ctx.run("/api/bot-scripts/plan/stop", { id: chosen.run.name }, function (r) { ui.selected.runs = null; ctx.say("Stopped " + chosen.run.name + ": " + r.removed.length + " bots logged out"); }); }, text: "Stop this run" });
       var members = chosen.run.bots.concat(chosen.run.players);
       var head = [
-        el("h3", { text: chosen.run.name + (plan.auto ? "" : " · " + plan.name) }),
-        el("p", { class: "bp-muted", text: chosen.run.trigger ? "Waiting for " + chosen.run.trigger.id + ": nothing is logged in yet." : members.length + " in the game: " + members.slice(0, 12).join(", ") + (members.length > 12 ? "…" : "") }),
-        el("div", { class: "bp-actions" }, [stop]),
+        el("div", { class: "bp-head" }, [
+          el("div", {}, [
+            el("h3", { text: chosen.run.name }),
+            el("div", {}, [
+              plan.auto ? null : el("span", { class: "bp-badge", text: plan.name }),
+              chosen.run.trigger ? el("span", { class: "bp-badge", text: "Trigger: " + chosen.run.trigger.id }) : null,
+              el("span", { class: "bp-badge live", text: members.length + " in the game" }),
+            ]),
+          ]),
+          el("div", { class: "bp-actions" }, [stop]),
+        ]),
+        members.length ? el("div", { class: "bp-members" }, members.map(function (name) {
+          return el("button", { type: "button", class: "bp-chip", title: "Show " + name + " in World", onclick: function () { ui.tab = "world"; ui.selectedPlayer = name; ui.playerTab = null; ctx.draw(); }, text: name });
+        })) : el("p", { class: "bp-muted", text: chosen.run.trigger ? "Nobody yet: its bots log in when the trigger fires." : "Nobody in the game." }),
       ];
       if (plan.auto) {
         // a single script's run: its settings change live; "Keep as plan" makes it a plan of its own
@@ -764,9 +804,12 @@
         var heldPlan = editorFor(plan);
         var planState = { open: heldPlan.open, changed: function () { heldPlan.dirty = true; if (heldPlan.refresh) heldPlan.refresh(); }, redraw: function () { ctx.draw(); } };
         main = el("div", { class: "bp-card" }, head.concat([
-          el("p", { class: "bp-muted", text: "Changes are saved into the plan, and bots join, leave or restart in the running copies as you save." }),
-          planBox(ctx, heldPlan.plan, planState, {}),
-          actionsFor(ctx, heldPlan, plan),
+          el("details", { class: "bp-section", open: !!ui.liveEditOpen, ontoggle: function (e) { ui.liveEditOpen = e.target.open; } }, [
+            el("summary", { style: "cursor:pointer;font-weight:600", text: "Change the plan while it runs" }),
+            el("p", { class: "bp-muted", text: "Saving changes the plan, and bots join, leave or restart in its running copies." }),
+            planBox(ctx, heldPlan.plan, planState, {}),
+            actionsFor(ctx, heldPlan, plan),
+          ]),
         ]));
       }
     }

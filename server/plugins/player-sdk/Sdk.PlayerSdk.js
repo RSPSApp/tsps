@@ -5,6 +5,8 @@ const { scene, players } = require("./Scene.PlayerSdk");
 const Messages = require("./Messages.PlayerSdk");
 const { planRoute } = require("./LongRoutePlanner.PlayerSdk");
 const Travel = require("./Travel.PlayerSdk");
+const SeaRoutes = require("./SeaRoutes.PlayerSdk");
+const { FINE_UNITS_PER_TILE } = SeaRoutes;
 const { combatSpellObject, gameData } = require("./Data.PlayerSdk");
 
 // One travel planner per core: it caches which map squares exist.
@@ -706,6 +708,20 @@ class PlayerSDK {
       .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
       .filter((entry) => entry.unmet.length);
     return { result: "needs-requirements", needs };
+  }
+
+  /**
+   * A route over open water from the boat this player is aboard to within `tolerance` tiles of (x, y), the whole hull
+   * kept off the land (a wider berth first, a narrower one where a channel needs it; SeaRoutes.PlayerSdk.js):
+   * `{ result: "planned", waypoints: [{ x, y }], length, clearance }`, `{ result: "no-route", reason }` or
+   * `{ result: "not-aboard" }`. actions.sailTo steers along it.
+   */
+  planSail(x, y, { tolerance = 2 } = {}) {
+    const { BoatManager } = this.core;
+    const boat = BoatManager?.getBoatAboard(this.player());
+    if (!boat) return { result: "not-aboard" };
+    const from = { x: Math.floor(boat.fineX / FINE_UNITS_PER_TILE), y: Math.floor(boat.fineY / FINE_UNITS_PER_TILE) };
+    return SeaRoutes.planSail((tx, ty) => BoatManager.isSailable(tx, ty, boat.level), from, { x, y }, { hull: boat.hull, tolerance });
   }
 
   /**

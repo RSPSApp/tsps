@@ -84,14 +84,9 @@ test("mahogany homes: the tier its level allows, and the materials a contract ta
   assert.deepEqual(Mahogany.materialsFor(todo, 25), { Plank: 4, "Steel bar": 1 });
 });
 
-test("sailing: the helm heading to a wreck, and the nearest wreck its level allows", () => {
+test("sailing: the nearest wreck its level allows (the helm headings are in sea-routes.test.cjs)", () => {
   const Sailing = require("../plugins/bots/bot-scripts/SailingScript.plugin.js");
   const at = { x: 100, y: 100, z: 0 };
-  // Angle 0 is south, 512 west, 1024 north, 1536 east: headings 0, 4, 8, 12.
-  assert.equal(Sailing.headingTo(at, { x: 100, y: 90 }), 0);
-  assert.equal(Sailing.headingTo(at, { x: 90, y: 100 }), 4);
-  assert.equal(Sailing.headingTo(at, { x: 100, y: 110 }), 8);
-  assert.equal(Sailing.headingTo(at, { x: 110, y: 100 }), 12);
   const wrecks = [
     { x: 105, y: 100, z: 0, level: 53 },
     { x: 130, y: 100, z: 0, level: 15 },

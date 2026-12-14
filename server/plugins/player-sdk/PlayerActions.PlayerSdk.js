@@ -2,6 +2,7 @@
 
 const Messages = require("./Messages.PlayerSdk");
 const { toRegex, pickByName, isRegExp } = require("./Sdk.PlayerSdk");
+const { headingToward, FINE_UNITS_PER_TILE } = require("./SeaRoutes.PlayerSdk");
 
 // The player SDK's high layer, shaped like rs-sdk's PlayerActions: whole actions ("walk there",
 // "bank these", "chop a tree") built from `sdk` clicks and waits. Every method resolves to
@@ -30,6 +31,14 @@ const TRANSPORT_WAIT_TICKS = 30;
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
 const WALK_STEP_TICKS = 40;
+// Sailing: a heading is checked this often (ticks), a waypoint counts as reached this near, and a route is planned
+// again after this long, or when the boat has made no headway for STALL ticks (it ran aground or is boxed in).
+const SAIL_CHECK_TICKS = 2;
+const SAIL_REACHED_TILES = 3;
+const SAIL_REPLAN_TICKS = 40;
+const SAIL_STALL_TICKS = 10;
+const SAIL_MAX_REPLANS = 6;
+const HEADING_ANGLE = 2048 / 16;
 
 const ok = (message, extra = {}) => ({ success: true, message, ...extra });
 const fail = (reason, message, extra = {}) => ({ success: false, reason, message, ...extra });
@@ -313,6 +322,54 @@ class PlayerActions {
     }
     await this.dismissBlockingUI();
     return ok("Ready to play");
+  }
+
+  /**
+   * Sail the boat this player is aboard to within `tolerance` tiles of (x, y): the route over open water that keeps the
+   * whole hull off the land (sdk.planSail), steered by the helm's 16 headings, planned again when the boat is blown off,
+   * blocked or runs aground. The player must be at the helm (`interactLoc(/^Helm$/, "Navigate")`); the first heading
+   * starts the boat as the game's own setting says. On arrival it lowers the sails (`stop`, default true). Succeeds
+   * with `{ x, y }`, the sea tile reached; fails `not_aboard`, `cant_reach`, `aground` or `timeout`.
+   */
+  async sailTo(x, y, tolerance = 3, { timeoutTicks = 2000, stop = true } = {}) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `sailTo needs numeric coordinates, got (${x}, ${y})`);
+    const deadline = this.sdk.tick() + timeoutTicks;
+    const boatNow = () => this.sdk.getWorldEntities().find((entity) => entity.aboard) ?? null;
+    const tileOf = (boat) => ({ x: Math.floor(boat.fineX / FINE_UNITS_PER_TILE), y: Math.floor(boat.fineY / FINE_UNITS_PER_TILE) });
+    let route = null;
+    let routeAt = 0;
+    let next = 0;
+    let replans = 0;
+    let lastTile = null;
+    let stalledFor = 0;
+    for (;;) {
+      const boat = boatNow();
+      if (!boat) return fail("not_aboard", "Not aboard a boat: board it and take the helm first");
+      const here = tileOf(boat);
+      if (chebyshev(here, { x, y }) <= tolerance) {
+        if (stop) await this.interactLoc(/^Sails$/, "Un-set").catch(() => null);
+        return ok(`Sailed to (${here.x}, ${here.y})`, { x: here.x, y: here.y });
+      }
+      if (this.sdk.tick() >= deadline) return fail("timeout", `Sailing timed out at (${here.x}, ${here.y}), destination (${x}, ${y})`);
+      stalledFor = lastTile && here.x === lastTile.x && here.y === lastTile.y && boat.moveMode !== 0 ? stalledFor + SAIL_CHECK_TICKS : 0;
+      lastTile = here;
+      if (!route || stalledFor >= SAIL_STALL_TICKS || this.sdk.tick() - routeAt >= SAIL_REPLAN_TICKS) {
+        if (route && stalledFor >= SAIL_STALL_TICKS && ++replans > SAIL_MAX_REPLANS) return fail("aground", `The boat makes no headway at (${here.x}, ${here.y})`);
+        const planned = this.sdk.planSail(x, y, { tolerance: Math.max(0, tolerance - 1) });
+        if (planned.result === "not-aboard") return fail("not_aboard", "Not aboard a boat");
+        if (planned.result !== "planned") return fail("cant_reach", `No way over open water from (${here.x}, ${here.y}) to (${x}, ${y}): ${planned.reason}`);
+        route = planned;
+        routeAt = this.sdk.tick();
+        next = 0;
+        stalledFor = 0;
+      }
+      while (next < route.waypoints.length - 1 && chebyshev(here, route.waypoints[next]) <= SAIL_REACHED_TILES) next++;
+      const heading = headingToward(here, route.waypoints[next]);
+      if ((Math.round(boat.heading / HEADING_ANGLE) & 15) !== heading) this.sdk.sendSetHeading(heading);
+      // With the sails down (stopped, e.g. after an earlier sailTo) a heading only turns the boat: set them.
+      if (boat.moveMode === 0) await this.interactLoc(/^Sails$/, "Set").catch(() => null);
+      await this.sdk.waitForTicks(SAIL_CHECK_TICKS);
+    }
   }
 
   // ---------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 "use strict";
 
-// Bot script: Sailing by shipwreck salvaging. It boards its boat at The Pandemonium, takes the helm and steers for
+// Bot script: Sailing by shipwreck salvaging. It boards its boat at The Pandemonium, takes the helm and sails (actions.sailTo) to
 // the nearest raised shipwreck its Sailing level allows, lowers the sails beside it, deploys its salvaging hook and
 // drops the salvage when the bag is full, then the next wreck. Through the player SDK only.
 
@@ -8,12 +8,6 @@ const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 // A hook reaches 8 tiles from the deck; the boat stops a little inside that.
 const STOP_TILES = 5;
 const SALVAGE = /salvage$/i;
-
-/** The helm heading (0-15) from one tile to another: angle 0 is south, 512 west, 1024 north, clockwise. */
-function headingTo(from, to) {
-  const angle = Math.round(Math.atan2(-(to.x - from.x), -(to.y - from.y)) * (2048 / (2 * Math.PI))) & 2047;
-  return Math.round(angle / 128) & 15;
-}
 
 /** The nearest raised wreck its level allows within `range` tiles of the boat, or null. */
 function nearestWreck(wrecks, at, level, range) {
@@ -32,25 +26,12 @@ async function board({ sdk, actions }) {
   if (!S.sailing(S.self()).aboard) throw new Error("Could not board the boat");
 }
 
-/** Takes the helm and steers for the wreck until the boat is within STOP_TILES of it, then lowers the sails. */
-async function sail({ sdk, actions, log }, wreck) {
-  const S = sdk.server;
-  const self = S.self();
+/** Takes the helm and sails for the wreck (the route keeps the hull off the land) until within STOP_TILES of it. */
+async function sail({ actions, log }, wreck) {
   log(`Sailing to a ${wreck.name} at ${wreck.x},${wreck.y}`);
   await actions.interactLoc(/^Helm$/, "Navigate");
-  let last = S.sailing(self).at;
-  let still = 0;
-  for (let ticks = 0; ticks < 1500; ticks += 3) {
-    const at = S.sailing(self).at;
-    if (!at) throw new Error("Not on the boat");
-    if (near(at, wreck) <= STOP_TILES) break;
-    sdk.sendSetHeading(headingTo(at, wreck));
-    await sdk.waitForTicks(3);
-    still = near(S.sailing(self).at ?? at, last) === 0 ? still + 3 : 0;
-    last = S.sailing(self).at ?? at;
-    if (still >= 30) throw new Error("The boat makes no headway (land in the way?)");
-  }
-  await actions.interactLoc(/^Sails$/, "Un-set");
+  const sailed = await actions.sailTo(wreck.x, wreck.y, STOP_TILES, { timeoutTicks: 1500 });
+  if (!sailed.success) throw new Error(`Cannot sail to the ${wreck.name}: ${sailed.message}`);
   await actions.interactLoc(/^Helm$/, "Escape").catch(() => null);
 }
 
@@ -103,7 +84,6 @@ module.exports = {
   description: "Player script: Sailing, shipwreck salvaging.",
   members: true,
   script: sailing,
-  headingTo,
   nearestWreck,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", ({ register }) => register(sailing));

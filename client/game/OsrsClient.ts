@@ -219,6 +219,7 @@ import type { MinimapIcon } from "../render/loader/SdMapData";
 import { type NpcInstance, npcOwnerMapId } from "../render/npc/NpcRenderTemplate";
 import { MenuTargetType, type OsrsMenuEntry } from "../rs/MenuEntry";
 import { SoundEffectLoader } from "../rs/audio/SoundEffectLoader";
+import { audioDecoder } from "./audio/AudioDecoder";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { ConfigType } from "../rs/cache/ConfigType";
 import { IndexType } from "../rs/cache/IndexType";
@@ -7503,7 +7504,7 @@ export class OsrsClient {
 
             // Phase 6: Loading sounds (audio systems)
             await showPhase(55, "Loading sounds...");
-            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem);
+            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem, audioDecoder);
             this.soundEffectSystem = this.soundEffectLoader.available()
                 ? new SoundEffectSystem(this.soundEffectLoader)
                 : undefined;

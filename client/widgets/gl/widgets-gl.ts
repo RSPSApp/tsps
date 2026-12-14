@@ -2,6 +2,7 @@
 export {
     type WidgetNode,
     type GLRenderOpts,
+    drawContextMenuGL,
     renderWidgetTreeGL,
     beginWidgetUiFrame,
     processWidgetUiInput,

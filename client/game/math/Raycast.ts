@@ -27,6 +27,40 @@ export type RayBoxHit = {
     tMax: number;
 };
 
+/**
+ * rayIntersectsBox's tMin, or NaN for a miss, from plain numbers: the hover pick tests hundreds of
+ * boxes a frame, most of them misses.
+ */
+export function rayBoxEntry(
+    ray: Ray,
+    minX: number, minY: number, minZ: number,
+    maxX: number, maxY: number, maxZ: number,
+): number {
+    let tMin = -Infinity;
+    let tMax = Infinity;
+    for (let axis = 0; axis < 3; axis++) {
+        const origin = ray.origin[axis];
+        const dir = ray.direction[axis];
+        const invDir = dir !== 0 ? 1 / dir : Number.POSITIVE_INFINITY;
+        let t0 = ((axis === 0 ? minX : axis === 1 ? minY : minZ) - origin) * invDir;
+        let t1 = ((axis === 0 ? maxX : axis === 1 ? maxY : maxZ) - origin) * invDir;
+        if (t0 > t1) {
+            const tmp = t0;
+            t0 = t1;
+            t1 = tmp;
+        }
+        if (t0 > tMin) tMin = t0;
+        if (t1 < tMax) tMax = t1;
+        if (tMax < tMin) return NaN;
+    }
+    return tMax < 0 ? NaN : tMin;
+}
+
+/** Whether a ray crosses this footprint at any height, so a miss needs no ground sample. */
+export function rayCrossesFootprint(ray: Ray, minX: number, minZ: number, maxX: number, maxZ: number): boolean {
+    return !Number.isNaN(rayBoxEntry(ray, minX, -1e6, minZ, maxX, 1e6, maxZ));
+}
+
 export function rayIntersectsBox(
     ray: Ray,
     min: readonly [number, number, number],

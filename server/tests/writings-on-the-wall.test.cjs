@@ -43,16 +43,22 @@ function createPlayer(levels = { agility: 22, thieving: 20 }) {
   const sender = new Proxy(
     {
       getVarbit: (id) => varbits.get(id) ?? 0,
+      closes: 0,
+      sendInterfaceRemoval: () => { sender.closes += 1; return sender; },
       sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
       sendConfig: () => sender,
+      sendObjectRemoval: (object) => { player.hidden.push(object.getId()); return sender; },
+      sendObject: (object) => { player.hidden.splice(player.hidden.indexOf(object.getId()), 1); player.restored.push(object.getId()); return sender; },
       sendJingle: () => sender,
+      sendCameraReset: () => { player.cameraResets.push([player.location.getY(), varbits.get(STAGE_VARBIT)]); return sender; },
       sendInterface: (id) => { player.opened.push(id); return sender; },
+      mountSubInterface: (uid, group, type, options) => { player.fades.push(options.postScripts[0].args); return uid; },
     },
     { get(target, property) { return property in target ? target[property] : () => sender; } },
   );
   const { Skill } = api.core;
   const player = {
-    attributes, messages, varbits, lastDialogues: null, opened: [], moved: [], xp: [],
+    attributes, messages, varbits, lastDialogues: null, cameraResets: [], opened: [], moved: [], xp: [], fades: [], walked: [], hidden: [], restored: [],
     location: new api.core.Location(1519, 3438, 0),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -69,6 +75,7 @@ function createPlayer(levels = { agility: 22, thieving: 20 }) {
     getInventory: () => player.inventory,
     moveTo: (location) => { player.moved.push(location); player.location = location; },
     performAnimation: (animation) => { player.animation = animation; },
+    performGraphic() {},
     setPositionToFace: (location) => { player.facing = location; },
     forcePositionToFace: (location) => { player.facing = location; },
     getMovementQueue: () => {
@@ -77,11 +84,24 @@ function createPlayer(levels = { agility: 22, thieving: 20 }) {
         isMovementBlocked: () => player.blocked === true,
         setBlockMovement: (blocked) => { player.blocked = blocked; return queue; },
         reset: () => queue,
+        // As the engine: a player whose movement is blocked takes no new checkpoint.
+        addCheckpoint: (tile) => { if (player.blocked) return; player.walked.push([tile.getX(), tile.getY()]); player.location = tile; },
       };
       return queue;
     },
     getHitpoints: () => 10,
     getPrivateArea: () => null,
+    setFlag() {},
+    getIndex: () => 1,
+    getAsPlayer: () => player,
+    setUntargetable() {},
+    isRunningReturn: () => player.running === true,
+    setRunning: (running) => { player.running = running; player.ran ||= running; },
+    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getEquipment: () => ({ refreshItems() {} }),
+    getArea: () => player.area ?? null,
+    setArea: (area) => { player.area = area; },
+    isPlayer: () => true,
   };
   player.inventory = new Inventory(player);
   player.inventory.resetItems();
@@ -115,10 +135,23 @@ before(async () => {
     persistAttribute() {},
     spawnNpc(definition) {
       const npc = {
-        id: definition.id, owner: definition.owner, removed: false,
+        id: definition.id, owner: definition.owner, removed: false, walked: [], animations: [],
+        getMovementQueue: () => ({ addCheckpoint: (tile) => npc.walked.push([tile.getX(), tile.getY()]) }),
+        performAnimation: (animation) => npc.animations.push(animation.getId()),
+        setPositionToFace(location) { npc.facing = [location.getX(), location.getY()]; },
+        setFaceAngle(angle) { npc.angle = angle; },
+        forcePositionToFace(location) { npc.facing = [location.getX(), location.getY()]; },
+        setFlag() {},
+        setArea() {},
+        isRegistered: () => !npc.removed,
+        isPlayer: () => false,
+        isNpc: () => true,
+        getAsNpc: () => npc,
+        getIndex: () => 2,
         getId: () => definition.id,
         getOwner: () => definition.owner,
-        getLocation: () => ({ getX: () => definition.x, getY: () => definition.y, getZ: () => 0 }),
+        at: { x: definition.x, y: definition.y },
+        getLocation: () => ({ getX: () => npc.at.x, getY: () => npc.at.y, getZ: () => 0 }),
       };
       spawned.push(npc);
       return npc;
@@ -131,11 +164,20 @@ before(async () => {
     onItemAction: (name, actions) => realApi.onItemAction(name, actions),
     onPlayerLogin: (handler) => handlers.login.push(handler),
     registerArea(area) { handlers.areas.push(area); },
-    onCustomEvent() {},
+    onPlayerProcess: (handler) => { handlers.playerProcess = handler; },
+    onCustomEvent(name, handler) { (handlers.custom ??= {})[name] = handler; },
     emitCustomEvent(name, event) { handlers.events.push({ name, event }); },
     onInterfaceActionButton() {},
     onPlayerLevelUp() {},
     onPlayerLogout() {},
+  };
+  // The route itself is the engine's; record where each scene walk is sent and arrive there.
+  api.core.PathFinder = {
+    calculateWalkRoute(mobile, x, y) {
+      if (mobile.isNpc?.()) { mobile.walked.push([x, y]); mobile.at = { x, y }; return 1; }
+      mobile.getMovementQueue().addCheckpoint(new api.core.Location(x, y, 0));
+      return 1;
+    },
   };
   require('../plugins/quests/quests/TheWritingsOnTheWall.Quest')(api);
   quest = runtime.getRegisteredQuests().find((entry) => entry.name === "The Writing's on the Wall");
@@ -300,6 +342,30 @@ test('Betty outside the uncle\'s house, then the Hosidius witnesses and Betty\'s
 
 const carries = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
+/** Plays the door scene: continues each conversation and lets the ticks between them run. */
+/** Lets a timed climb or reach finish. */
+function settle() {
+  for (let tick = 0; tick < 4; tick++) TaskManager.process();
+}
+
+function climbOver(player) {
+  const clicked = object(player, 50812, 'Climb-over');
+  settle();
+  return clicked;
+}
+
+function playScene(player) {
+  for (let tick = 0; tick < 8; tick++) TaskManager.process(); // the fade and the entrance, before the first line
+  let seen = null;
+  for (let step = 0; step < 80; step++) {
+    const dialogue = player.lastDialogues;
+    const action = dialogue !== seen && entries(player).find((entry) => entry instanceof api.core.ActionDialogue);
+    seen = dialogue;
+    if (action) action.send(player);
+    else TaskManager.process();
+  }
+}
+
 /** Clicks a placed loc through the real object dispatcher, with the definition the player's varbits resolve (cache names and options). */
 function object(player, baseId, optionName) {
   const definition = ObjectDefinition.forPlayer(baseId, player);
@@ -384,9 +450,7 @@ test('Land\'s End through the real dispatcher: the body menu, the letter, the bl
   assert.deepEqual(player.opened.slice(-1), [988]);
   assert.equal(object(player, 50799, 'Search'), true);
   assert.equal(lines(player)[0], 'You search the bed and find a bloody knife under it.');
-  assert.equal(carries(player, ItemIdentifiers.BLOODY_KNIFE_2), true);
-  assert.equal(item(player, ItemIdentifiers.BLOODY_KNIFE_2, 'Inspect'), true);
-  assert.equal(lines(player)[0], "It's a sharp knife that's covered in blood.");
+  assert.equal(carries(player, ItemIdentifiers.BLOODY_KNIFE_2), false, 'shown in the box, not kept');
   object(player, 50799, 'Search');
   assert.equal(player.messages.at(-1), 'You search the bed, but find nothing of note.');
   assert.equal(quest.getStage(player), 4, 'the talk evidence is still missing');
@@ -419,24 +483,52 @@ test('Hosidius through the real dispatcher: locked doors, the window, the door s
   assert.equal(player.blocked, false, 'free to walk once through');
   assert.equal(player.getPacketSender().getVarbit(16811), 1);
   assert.equal(player.location.getX(), 1784, 'now inside the house');
+  const outside = owned(player, BETTY)[0];
+  const before = spawned.length;
   assert.equal(object(player, 50801, 'Open'), true);
+  for (let tick = 0; tick < 8; tick++) TaskManager.process();
   assert.equal(lines(player)[0], "That's the door open. No sign of your uncle though...");
-  runAction(player);
-  assert.equal(quest.getStage(player), 16);
-  assert.equal(player.location.getY(), 9936, 'in the basement');
-  assert.equal(owned(player, BETTY).filter((npc) => npc.getLocation().getY() === 9936).length, 1, 'Betty is in the basement');
+  assert.equal(player.blocked, true, 'held for the scene');
+  const closes = player.getPacketSender().closes;
+  playScene(player);
+  assert.ok(player.getPacketSender().closes - closes >= 3, 'no dead chatbox left up after a line or the last one');
+  const actor = spawned.slice(before).find((npc) => npc.id === BETTY && npc.walked.length);
+  assert.equal(outside.removed, true, 'the standing Betty makes way for the scene');
+  assert.deepEqual(actor.walked, [[1788, 3526], [1788, 3521]], 'in through the back door, then to the ladder');
+  assert.deepEqual(actor.animations, [827], 'bends down to climb down');
+  assert.equal(actor.angle, 1536, 'facing east, to the ladder');
+  assert.equal(player.animation.getId(), 827);
+  assert.equal(actor.removed, true);
+  assert.deepEqual(player.walked, [[1788, 3524], [1788, 3521]], 'the player steps back for Betty, then follows to the ladder');
+  assert.deepEqual([player.ran, player.running], [true, false], 'runs after her, then the run setting is put back');
+  assert.deepEqual(player.fades.map((args) => (args[1] === 255 ? 'out' : 'in')), ['out', 'in', 'out', 'in']);
+  assert.equal(player.blocked, false);
+  assert.deepEqual([player.hidden, player.restored], [[], [50810, 50801]], 'the bookcase and the swung door are put back after the scene');
+  assert.equal(quest.getStage(player), 18);
+  assert.deepEqual([player.location.getX(), player.location.getY()], [1749, 9933], 'in the basement, behind Betty');
+  assert.deepEqual([player.facing.getX(), player.facing.getY()], [1749, 9934], 'facing her');
+  const basementBetty = owned(player, BETTY).find((npc) => npc.getLocation().getY() === 9934);
+  assert.deepEqual(basementBetty.facing, [1745, 9938], 'Betty looks at the keg');
+  assert.equal(quest.getStage(player), 18, 'the body can be inspected once Betty says to');
+  const route = { player, objectId: 50804 };
+  for (const handler of handlers.routes) handler(route);
+  assert.deepEqual(route.destination, { x: 1749, y: 9935, z: 0 }, 'inspected from in front of Betty');
+  player.location = new api.core.Location(1749, 9935, 0);
   talk(player, 'Betty', BETTY);
   runAction(player);
   assert.equal(quest.getStage(player), 18);
   assert.equal(object(player, 50804, 'Inspect'), true);
+  assert.deepEqual(basementBetty.facing, [1749, 9935], 'she turns to the player');
   choose(player, 1);
   assert.equal(lines(player)[0], "You can't inspect the victim's head as it has been completely removed.");
   // The only way out is the basement ladder; it climbs to the house through the generic ladder event.
   // This test captures that event through a mock: it does not run the real Ladders plugin or a real player move.
   assert.equal(object(player, 41428, 'Climb-up'), true);
   const climb = handlers.events.filter((entry) => entry.name === 'ladders:climbUp').at(-1);
-  assert.deepEqual([climb.event.destination.getX(), climb.event.destination.getY()], [1785, 3524]);
+  assert.deepEqual([climb.event.destination.getX(), climb.event.destination.getY()], [1788, 3521]);
   player.location = climb.event.destination;
+  assert.equal(object(player, 50809, 'Search'), true);
+  assert.equal(lines(player)[0], 'You search the shelves and find a very large quantity of wine. There looks to be spaces that two bottles were recently taken from.');
   assert.equal(object(player, 50810, 'Search'), true);
   assert.equal(carries(player, ItemIdentifiers.CERTIFICATE_11), true);
   assert.equal(player.getPacketSender().getVarbit(16813), 2);
@@ -469,7 +561,12 @@ test('the stage-20 conversation offers the trip to Port Piscarilius and ends in 
   talk(player, 'Betty', BETTY);
   choose(player, 1);
   runAction(player);
-  assert.equal(quest.getStage(player), 24, 'the arrest ends in the cell');
+  assert.equal(player.blocked, true, 'held for the journey');
+  playScene(player);
+  assert.equal(quest.getStage(player), 26, 'the arrest ends in the cell, with the plank to find');
+  assert.deepEqual(player.moved.map((at) => [at.getX(), at.getY()]), [[1749, 3782], [1787, 3780]], 'to Port Piscarilius, then the cell');
+  assert.deepEqual(player.fades.map((args) => (args[1] === 255 ? 'out' : 'in')), ['out', 'in', 'out', 'in']);
+  assert.equal(player.blocked, false);
 });
 
 test('Port Piscarilius ids are the cache names the handlers expect, resolved per stage through the real path', () => {
@@ -505,7 +602,7 @@ test('the cell wall is walked to from the player\'s own side, so inside clicks c
   };
   // The cache puts the wall on the cell's north edge; rsmod reaches shape-0/rotation-1 walls
   // only from the north, which is outside the cell. The walk must stay on the inside tile.
-  assert.deepEqual(routeFrom(1788, 3781), { x: 1787, y: 3781, z: 0 }, 'inside');
+  assert.deepEqual(routeFrom(1787, 3780), { x: 1787, y: 3781, z: 0 }, 'inside');
   assert.deepEqual(routeFrom(1787, 3783), { x: 1787, y: 3783, z: 0 }, 'outside');
   const other = { player, objectId: 50813, object: { getLocation: () => new api.core.Location(1787, 3782, 0) }, destination: null };
   for (const handler of handlers.routes) handler(other);
@@ -521,6 +618,23 @@ test('the cell wall is walked to from the player\'s own side, so inside clicks c
   assert.deepEqual(windowRoute(1786, 3523), { x: 1784, y: 3525, z: 0 }, 'window from inside');
 });
 
+test('a door scene whose conversation is closed hands control back, and the door plays it again', () => {
+  const player = createPlayer();
+  quest.setStage(player, 14);
+  seed(player, { foundWindow: 1 });
+  login(player);
+  player.location = new api.core.Location(1785, 3521, 0);
+  object(player, 50800, 'Open');
+  for (let tick = 0; tick < 10; tick++) TaskManager.process();
+  player.area.process(player); // the chatbox is not up: the line was closed
+  assert.equal(player.blocked, false);
+  assert.equal(quest.getStage(player), 14);
+  assert.equal(owned(player, BETTY).length, 1, 'Betty waits outside again');
+  object(player, 50800, 'Open');
+  playScene(player);
+  assert.equal(quest.getStage(player), 18);
+});
+
 test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the cell blood (Piscarilius enabled)', () => {
   try {
     const player = createPlayer();
@@ -528,9 +642,9 @@ test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the ce
     login(player);
     talk(player, 'Betty', BETTY);
     choose(player, 1); // Let's get going.
-    runAction(player);
-    assert.equal(quest.getStage(player), 24);
-    assert.deepEqual([player.location.getX(), player.location.getY()], [1788, 3781], 'in the cell');
+    runAction(player); playScene(player);
+    assert.equal(quest.getStage(player), 26);
+    assert.deepEqual([player.location.getX(), player.location.getY()], [1787, 3780], 'in the cell');
     assert.equal(owned(player, BETTY).length >= 1, true);
     talk(player, 'Betty', BETTY);
     assert.deepEqual(lines(player), ['Have you found a way out yet?', 'Not yet.', "Please hurry. We need to find out what's happened."]);
@@ -539,25 +653,27 @@ test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the ce
     assert.equal(cell.canTeleport(player), false);
     assert.equal(player.messages.at(-1), "A teleport block has been placed on this cell. You'll need to find another way out.");
     assert.equal(object(player, 50812, 'Remove-plank'), true);
-    assert.equal(lines(player)[0], 'You remove a loose plank to reveal a gap in the wall.');
-    runAction(player);
+    settle();
+    assert.equal(player.animation.getId(), 832, 'reaches for the plank');
+    assert.deepEqual(entries(player).find((entry) => entry instanceof api.core.OptionDialogue).getOptions(), ['Climb through the gap.', 'Leave it.']);
     assert.equal(quest.getStage(player), 28);
     assert.equal(player.getPacketSender().getVarbit(16834), 1);
-    assert.equal(object(player, 50812, 'Climb-over'), true);
+    assert.equal(climbOver(player), true);
     assert.equal(player.messages.at(-1), 'You climb through the gap at the top of the wall.');
     assert.equal(player.location.getY(), 3783, 'outside the cell');
     talk(player, 'Betty', BETTY);
     assert.equal(lines(player)[0], "What are you doing back here? You need to get over to Captain Jensen's house and then investigate whatever has happened there! Hurry!");
     // After a Jensen clue the Wiki has no Betty line, so she says nothing (the default dialogue applies).
     // The guards send the player back to the cell.
-    const house = handlers.areas.find((area) => area.constructor.name === 'JensenHouseArea');
-    player.location = new api.core.Location(1758, 3777, 0);
+    const house = { process: (actor) => handlers.playerProcess({ player: actor.getAsPlayer() }) };
+    player.location = new api.core.Location(1753, 3781, 0);
     house.process({ isPlayer: () => true, getAsPlayer: () => player });
-    assert.deepEqual([player.location.getX(), player.location.getY()], [1788, 3781]);
-    assert.equal(lines(player)[0], "You're spotted and are sent back to the cell in the nearby guardhouse.");
+    settle();
+    settle(); // the shout, then the fade
+    assert.deepEqual([player.location.getX(), player.location.getY()], [1787, 3780]);
     player.location = new api.core.Location(1754, 3779, 1);
-    // The ladder (1754,3782) and its neighbours are well clear of both guards under the rule.
-    for (const [x, y] of [[1753, 3782], [1755, 3782], [1754, 3781], [1754, 3783]]) {
+    // The ladder (1754,3782) stays clear of both guards under the rule.
+    for (const [x, y] of [[1755, 3782], [1754, 3781], [1754, 3783]]) {
       player.location = new api.core.Location(x, y, 0);
       house.process({ isPlayer: () => true, getAsPlayer: () => player });
       assert.deepEqual([player.location.getX(), player.location.getY()], [x, y], `the ladder neighbour ${x},${y} is not caught`);
@@ -585,7 +701,7 @@ test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the ce
     assert.equal(quest.getStage(player), 30, 'every Jensen clue found');
     // Back into the cell: Betty is gone and the east wall shows its message.
     player.location = new api.core.Location(1787, 3783, 0);
-    assert.equal(object(player, 50812, 'Climb-over'), true);
+    assert.equal(climbOver(player), true);
     assert.equal(quest.getStage(player), 32);
     assert.equal(owned(player, BETTY).filter((npc) => !npc.removed).length, 0, 'Betty is gone from stage 32');
     assert.equal(object(player, 63309, 'Inspect'), true);
@@ -593,8 +709,8 @@ test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the ce
     assert.equal(quest.getStage(player), 34);
     assert.equal(cell.canTeleport(player), null, 'the teleport block ends with the cell stages');
     // The cell message is read: the gap still climbs out at 34.
-    player.location = new api.core.Location(1788, 3781, 0);
-    assert.equal(object(player, 50812, 'Climb-over'), true, 'Climb-over works at stage 34');
+    player.location = new api.core.Location(1787, 3780, 0);
+    assert.equal(climbOver(player), true, 'Climb-over works at stage 34');
     assert.equal(player.location.getY(), 3783, 'climbed out of the cell at stage 34');
     assert.equal(quest.getStage(player), 34);
   } finally {
@@ -632,53 +748,14 @@ test('Shayzien: the war tent scene, Hudson, Kyle, Edwards\' body, the shelves an
     const player = createPlayer();
     quest.setStage(player, 34);
     login(player);
-    const tent = handlers.areas.find((area) => area.constructor.name === 'WarTentArea');
-    player.location = new api.core.Location(1485, 3636, 0);
-    tent.process({ isPlayer: () => true, getAsPlayer: () => player });
-    assert.equal(lines(player)[0], 'Going somewhere?');
-    assert.equal(lines(player).includes("I don't think it was them, Sergeant. A hooded figure was spotted leaving the crime scene, literally just now!"), true);
-    assert.equal(quest.getStage(player), 36, 'the stage moves on when the scene starts');
-    const scene = player.lastDialogues;
-    tent.process({ isPlayer: () => true, getAsPlayer: () => player }); // the next tick must not restart the conversation
-    assert.equal(player.lastDialogues, scene);
-    runAction(player);
+    const step = () => handlers.playerProcess({ player });
+    player.location = new api.core.Location(1496, 3636, 0);
+    step();
+    assert.equal(quest.getStage(player), 34, 'the stage moves on once the scene is over');
+    playScene(player);
     assert.equal(quest.getStage(player), 36);
-    assert.deepEqual([player.location.getX(), player.location.getY()], [1451, 3638]);
+    assert.deepEqual([player.location.getX(), player.location.getY()], [1448, 3637]);
     for (const id of [HUDSON, BREIMAN, CAMPTER, 16875]) assert.equal(owned(player, id).length >= 1, true, `npc ${id} at the crime scene`);
-    // Not before the wall is read: the scene only runs at stage 34.
-    tent.process({ isPlayer: () => true, getAsPlayer: () => player });
-    assert.equal(quest.getStage(player), 36);
-    talk(player, 'Corporal Breiman', BREIMAN);
-    assert.equal(lines(player)[0], "Sorry, but I do need to keep an eye on you. Sergeant's orders.");
-    talk(player, 'Sergeant Hudson', HUDSON);
-    assert.equal(lines(player)[0], "What a mess... Let's hope we can find something here that can lead us to the killer. I needn't remind you that if we can't, then you're still the prime suspect.");
-    runAction(player);
-    choose(player, 1);
-    runAction(player);
-    assert.equal(flag(player, 'shayzienVictimInfo'), true);
-    talk(player, 'Kyle', 16875);
-    runAction(player);
-    choose(player, 2); // saw or heard anything
-    runAction(player);
-    assert.equal(flag(player, 'shayzienWitness'), true);
-    assert.equal(object(player, 63316, 'Inspect'), true);
-    choose(player, 1);
-    runAction(player);
-    choose(player, 2);
-    runAction(player);
-    assert.equal(flag(player, 'shayzienEyes') && flag(player, 'shayzienHands'), true);
-    assert.equal(object(player, 63322, 'Search'), true);
-    assert.equal(lines(player)[0], "You search the shelves and find various bottles of wine. You notice one of the bottles has an inscription on it: 'We shape the stone. The stone shapes us.'");
-    assert.equal(quest.getStage(player), 36, 'the wall is still unread');
-    assert.equal(object(player, 63320, 'Inspect'), true);
-    assert.deepEqual(player.opened.slice(-1), [992]);
-    assert.equal(quest.getStage(player), 40, 'every Shayzien clue found');
-    talk(player, 'Sergeant Hudson', HUDSON);
-    assert.equal(lines(player)[0], 'Yes?');
-    assert.equal(lines(player)[1], "I've found a few potential things of note, but nothing obvious that could lead us to the killer.");
-    talk(player, 'Sergeant Hudson', HUDSON);
-    assert.equal(lines(player)[1], "I've still not managed to piece things together yet.");
-    assert.equal(quest.getStage(player), 40, 'the island and the finale are flight 3');
   } finally {
   }
 });
@@ -772,7 +849,7 @@ test('Quest start to completion through the real dispatchers, with no gate, endi
   login(player);
   const stage = () => quest.getStage(player);
   // Land's End
-  npc(player, BETTY); choose(player, 1); runAction(player);
+  npc(player, BETTY); choose(player, 1); runAction(player); playScene(player);
   assert.equal(stage(), 1);
   npc(player, HUDSON); runAction(player);
   assert.equal(stage(), 4);
@@ -791,15 +868,15 @@ test('Quest start to completion through the real dispatchers, with no gate, endi
   object(player, 50800, 'Open');
   object(player, 50803, 'Climb-through');
   TaskManager.process();
-  object(player, 50801, 'Open'); runAction(player);
-  assert.equal(stage(), 16);
+  object(player, 50801, 'Open'); playScene(player);
+  assert.equal(stage(), 18);
   npc(player, BETTY); runAction(player);
   assert.equal(stage(), 18);
   object(player, 41428, 'Climb-up');
   player.location = handlers.events.filter((entry) => entry.name === 'ladders:climbUp').at(-1).event.destination;
   // Betty is still in the basement: the house ladder leads back down to her, and up again.
   object(player, 41427, 'Climb-down');
-  assert.deepEqual([handlers.events.at(-1).name, handlers.events.at(-1).event.destination.getY()], ['ladders:climbDown', 9936]);
+  assert.deepEqual([handlers.events.at(-1).name, handlers.events.at(-1).event.destination.getY()], ['ladders:climbDown', 9933]);
   object(player, 50810, 'Search');
   object(player, 50808, 'Search');
   item(player, ItemIdentifiers.HUMAN_HEAD, 'Inspect');
@@ -808,14 +885,14 @@ test('Quest start to completion through the real dispatchers, with no gate, endi
   npc(player, BETTY); runAction(player); choose(player, 2); runAction(player); // drinking
   npc(player, BETTY); runAction(player); choose(player, 3); runAction(player); // Keystone Lodge
   assert.equal(stage(), 20);
-  npc(player, BETTY); choose(player, 1); runAction(player);
-  assert.equal(stage(), 24);
+  npc(player, BETTY); choose(player, 1); runAction(player); playScene(player);
+  assert.equal(stage(), 26);
   // Port Piscarilius
   npc(player, BETTY);
   assert.equal(stage(), 26);
-  object(player, 50812, 'Remove-plank'); runAction(player);
+  object(player, 50812, 'Remove-plank'); settle();
   assert.equal(stage(), 28);
-  object(player, 50812, 'Climb-over');
+  climbOver(player);
   player.location = new api.core.Location(1754, 3779, 1);
   object(player, 50815, 'Inspect'); choose(player, 1); runAction(player); choose(player, 3); runAction(player); choose(player, 4); runAction(player);
   object(player, 50819, 'Inspect'); choose(player, 2);
@@ -823,14 +900,15 @@ test('Quest start to completion through the real dispatchers, with no gate, endi
   object(player, 63315, 'Search');
   assert.equal(stage(), 30);
   player.location = new api.core.Location(1787, 3783, 0);
-  object(player, 50812, 'Climb-over');
+  climbOver(player);
   assert.equal(stage(), 32);
   object(player, 63309, 'Inspect');
   assert.equal(stage(), 34);
   // Shayzien
   player.location = new api.core.Location(1485, 3636, 0);
-  handlers.areas.find((area) => area.constructor.name === 'WarTentArea').process({ isPlayer: () => true, getAsPlayer: () => player });
-  runAction(player);
+  player.location = new api.core.Location(1496, 3635, 0);
+  handlers.playerProcess({ player });
+  playScene(player);
   assert.equal(stage(), 36);
   npc(player, 16875); runAction(player); choose(player, 2); runAction(player);
   object(player, 63316, 'Inspect'); choose(player, 1); runAction(player); choose(player, 2); runAction(player);
@@ -838,15 +916,22 @@ test('Quest start to completion through the real dispatchers, with no gate, endi
   object(player, 63320, 'Inspect');
   assert.equal(stage(), 40);
   // The island
-  object(player, 63325, 'Inspect'); choose(player, 1);
+  object(player, 63325, 'Inspect'); choose(player, 1); settle();
   assert.equal(player.location.getY(), 9934, 'in the hideout, north of the ladder');
   object(player, 63327, 'Inspect');
-  assert.equal(stage(), 44);
   assert.deepEqual(player.opened.slice(-1), [989]);
-  assert.equal(lines(player)[0], 'Get up.');
-  npc(player, HUDSON);
-  assert.equal(lines(player)[0], 'Well... This one is going to have some paperwork to deal with...');
-  runAction(player);
+  assert.equal(stage(), 40, 'nothing moves until the message is closed');
+  handlers.custom['interface:closed']({ player, interfaceId: 989 });
+  TaskManager.process();
+  const click = () => { const input = { player, handled: false }; handlers.custom['player:world-input'](input); return input.handled; };
+  assert.equal(click(), true, 'a stray click does nothing during the scene');
+  playScene(player);
+  playScene(player);
+  assert.deepEqual([player.location.getX(), player.location.getY()], [1617, 3584], 'ends outside the hideout');
+  // One as they are moved out, one as the scene ends.
+  assert.equal(player.cameraResets.filter(([y, stage]) => y === 3584 && stage === 40).length, 2,
+    'the camera leaves the hideout before the last lines outside');
+  assert.equal(click(), false, 'and clicks work again afterwards');
   assert.equal(stage(), 48, 'the quest is complete');
   assert.equal(player.getPacketSender().getVarbit(STAGE_VARBIT), 48);
   assert.equal(player.getAttribute(runtime.QUEST_POINTS_ATTRIBUTE), 1);

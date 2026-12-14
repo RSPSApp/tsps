@@ -540,6 +540,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // gate, with its sound, only once the opener's one-tile crossing step is accepted: a frozen opener
   // leaves it shut.
   PASS_THROUGH_GATES = Object.freeze([
+    // Bernard Holland's back door (The Writing's on the Wall): walked through, shut behind. clickOnly:
+    // the quest's door scene holds it open through door:open, which must not carry the player out.
+    Object.freeze({
+      closed: [[50801, 1788, 3527, 0, 3]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 1788, 3527, 0, 3],
+        [50801, 1788, 3526, 0, 0],
+      ],
+      crossY: 3527,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+      clickOnly: true,
+    }),
     // Zombie-pirate hideout's living lower door: rsprox 3032 (rev 231), t4905-4910 and the
     // second Open at t5074-5076. Live swaps in inviswall on the doorway and the secure-open leaf
     // one tile west, plays door_open (62), crosses the west edge and restores the closed loc two
@@ -3275,7 +3289,8 @@ function requestDoorOpen(event) {
   const definition = core.ObjectDefinition.forPlayer(objectId, event.player) ?? event.object.getDefinition();
   // A pass-through gate may have no "Open" of its own (the troll prison door is "Unlock").
   const gateOutcome = {};
-  if (handlePassThroughGate(event.player, objectId, location, event.object, gateOutcome)) {
+  const clickOnly = passThroughGateAt(objectId, location.getX(), location.getY(), location.getZ())?.clickOnly === true;
+  if (!clickOnly && handlePassThroughGate(event.player, objectId, location, event.object, gateOutcome)) {
     event.handled = true;
     event.crossingAccepted = gateOutcome.crossingAccepted;
     return;

@@ -1,7 +1,7 @@
 {
   "id": "castle-wars",
   "name": "Castle Wars game",
-  "description": "Bots fill both waiting rooms so a whole game can start, each team the same: a doorman, guards on the standard, flag runners and attackers. The counts are a team's; 5 a team starts a game.",
+  "description": "Bots fill both waiting rooms so a whole game can start, each team the same: a doorman, guards on the standard, flag runners and attackers. The counts are per team; 5 per team starts a game.",
   "category": "minigames",
   "requires": {
     "scripts": [
@@ -91,28 +91,28 @@
   "variables": {
     "doormen": {
       "type": "number",
-      "label": "Doormen a team",
+      "label": "Doormen per team",
       "default": 1,
       "min": 0,
       "max": 2
     },
     "guards": {
       "type": "number",
-      "label": "Guards a team",
+      "label": "Guards per team",
       "default": 5,
       "min": 0,
       "max": 20
     },
     "runners": {
       "type": "number",
-      "label": "Flag runners a team",
+      "label": "Flag runners per team",
       "default": 6,
       "min": 0,
       "max": 20
     },
     "attackers": {
       "type": "number",
-      "label": "Attackers a team",
+      "label": "Attackers per team",
       "default": 18,
       "min": 0,
       "max": 30

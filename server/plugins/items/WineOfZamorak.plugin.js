@@ -4,15 +4,15 @@
  * Taking or telegrabbing the wine at a Chaos Temple angers Zamorak: "STOP STEALING MY WINE! GAH!",
  * a flame on the thief and a stat drain on that tick, and a hit on the next. The drain takes
  * level / 20 + 1 from the current Attack, Defence, Strength, Ranged, Prayer and Magic, and the hit
- * is Hitpoints level / 20 + 1 (1 to 5).
+ * is current Hitpoints / 20 + 1 (1 to 5 on an unboosted level).
  *
  * - Asgarnia, both floors: the monks of Zamorak on the wine's floor attack the thief. By hand
  *   the wine only comes away once every monk on that floor is dead; the punishment lands either
  *   way. On the upper floor Zamorak monk robes or vestment robes keep the monks off a telegrab.
  * - The Wilderness temple (church) and the Deep Wilderness Dungeon: only Telekinetic Grab takes
  *   the wine, and with the hard Wilderness Diary done it comes noted. At the church both a grab and
- *   a Take are punished, and the wine stays put after a Take (rsprox captures: 1,184 Takes in 20
- *   recordings, e.g. local 1001999 at 2950,3824, all punished on arrival, none taken). Ours: the
+ *   a Take are punished, and the wine stays put after a Take (rsprox captures: 16 recordings of
+ *   Takes at 2950,3824, e.g. local 1001999 and 1001968, punished on arrival, none taken). Ours: the
  *   dungeon's grab and Take aren't punished, as nothing documents or records either there.
  */
 const WINE_MESSAGE = "STOP STEALING MY WINE! GAH!";
@@ -108,7 +108,8 @@ function punish(player) {
   }
   afterTick(player, () => {
     if (!player.isRegistered?.() || player.getHitpoints() <= 0) return;
-    const damage = penalty(skills.getMaxLevel(core.Skill.HITPOINTS));
+    // Current Hitpoints, not the level (rsprox captures, local 1001999: level 52 is hit 3 at 40 left, 2 at 37, 1 at 19).
+    const damage = penalty(skills.getCurrentLevel(core.Skill.HITPOINTS));
     player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
   });
 }

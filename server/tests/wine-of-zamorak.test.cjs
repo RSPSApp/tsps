@@ -199,6 +199,17 @@ test("by hand at the Wilderness church: punished like a grab, and the wine stays
   assert.equal(pickups.length, 0);
 });
 
+test("the hit follows current Hitpoints, not the level", () => {
+  reset();
+  // rsprox captures, local 1001999: Hitpoints level 52 is hit 3 at 40 left, 2 at 37 and 1 at 19.
+  for (const [left, hit] of [[40, 3], [37, 2], [19, 1]]) {
+    const p = player({ hitpoints: 52, levels: { hitpoints: left } });
+    handlers.get("pickup")({ player: p, groundItem: wine(...CHURCH), handled: false });
+    runTicks();
+    assert.deepEqual(p.hits, [hit], `${left} of 52 Hitpoints`);
+  }
+});
+
 test("by hand in the Deep Wilderness Dungeon: never taken, and nothing else happens", () => {
   reset();
   const p = player();

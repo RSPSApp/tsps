@@ -419,6 +419,17 @@ test("Hotfoot: the worn boots cook fish and smelt ore (banked by Endless Harvest
   assert.equal(who.relic.getInventory().getAmount(I.COAL), 2, "no coal is taken");
   gather(who.relic, I.MITHRIL_ORE, 1, Skill.MINING, 80);
   assert.equal(who.relic.getInventory().getAmount(I.MITHRIL_BAR), 1, "mithril ore, its own bar");
+  const receipts = [];
+  const handlers = custom["skills:produced"] ?? [];
+  custom["skills:produced"] = [...handlers, (event) => receipts.push(event)];
+  try {
+    gather(who.relic, I.RUNITE_ORE, 1, Skill.MINING, 125);
+    assert.equal(who.relic.getInventory().getAmount(I.RUNITE_BAR), 1);
+    assert.equal(receipts.length, 1);
+    assert.deepEqual([receipts[0].itemId, receipts[0].kind, receipts[0].amount], [I.RUNITE_BAR, "hotfoot", 1]);
+  } finally {
+    custom["skills:produced"] = handlers;
+  }
   assert.equal(gather(who.relic, I.COAL, 1, Skill.MINING, 50).stored, 0, "coal stays coal");
   assert.equal(emit("agility:roll", { player: who.relic, success: false }).success, true);
   assert.equal(emit("cooking:burn", { player: who.relic, burn: true }).burn, false);
@@ -1535,14 +1546,18 @@ test("Barbarian Gathering: bare hands chop and mine as the crystal axe and picka
   const who = cases(BARBARIAN_GATHERING);
   const axe = Woodcutting.findBestUsableAxe(who.relic);
   const crystalAxe = Woodcutting.AXES.find((entry) => entry.id === I.CRYSTAL_AXE);
-  assert.deepEqual([axe.id, axe.tier, axe.animationId, axe.requiredLevel, axe.requiredAgility], [null, crystalAxe.tier, crystalAxe.animationId, 1, 1],
-    "the crystal axe's cut chance and swing, no item and no requirement");
+  assert.deepEqual([axe.id, axe.tier, axe.animationId, axe.requiredLevel, axe.requiredAgility], [null, crystalAxe.tier, 13870, 1, 1],
+    "the crystal axe's cut chance with the relic's barehand sequence");
   const pickaxe = Mining.findBestPickaxe(who.relic);
   const crystalPickaxe = Mining.PICKAXES.find((entry) => entry.id === I.CRYSTAL_PICKAXE);
   assert.deepEqual([pickaxe.id, pickaxe.key, pickaxe.attemptIntervalTicks, pickaxe.requiredLevel], [null, "crystal", crystalPickaxe.attemptIntervalTicks, 1]);
 
+  assert.equal(pickaxe.animation.getId(), 13869);
+
   who.relic.getInventory().add(new core.Item(I.BRONZE_AXE, 1));
+  who.relic.getInventory().add(new core.Item(I.BRONZE_PICKAXE, 1));
   assert.equal(Woodcutting.findBestUsableAxe(who.relic).id, I.BRONZE_AXE, "a held axe is used before bare hands");
+  assert.equal(Mining.findBestPickaxe(who.relic).id, I.BRONZE_PICKAXE, "a held pickaxe is used before bare hands");
   for (const player of others(who)) {
     assert.equal(Woodcutting.findBestUsableAxe(player), null);
     assert.equal(Mining.findBestPickaxe(player), null);
@@ -1557,6 +1572,10 @@ test("Barbarian Gathering: bare hands fish a bait spot with no bait, and use non
   for (const player of Object.values(who)) player.getSkillManager().setCurrentLevel(Skill.FISHING, 99, false).setMaxLevels(Skill.FISHING, 99, false);
   const hands = Fishing.hasToolRequirements(who.relic, tool);
   assert.equal(hands?.baitless, true, "no rod and no bait: bare hands");
+  for (const method of [tool, Fishing.TOOLS.NET, Fishing.TOOLS.HARPOON]) {
+    const variant = Fishing.hasToolRequirements(who.relic, method);
+    assert.deepEqual([variant.animationId, variant.loopAnimationId], [6703, 6704]);
+  }
   who.relic.getInventory().add(new core.Item(I.FISHING_BAIT, 5));
   Fishing.landCatch(who.relic, tool, hands, [tool.fish.at(-1)]);
   assert.equal(who.relic.getInventory().getAmount(I.FISHING_BAIT), 5, "the hands use no bait");
@@ -1564,6 +1583,8 @@ test("Barbarian Gathering: bare hands fish a bait spot with no bait, and use non
   who.relic.getInventory().add(new core.Item(I.FISHING_ROD, 1));
   const rod = Fishing.hasToolRequirements(who.relic, tool);
   assert.equal(rod.baitless, undefined);
+  assert.equal(rod.animationId, undefined);
+  assert.equal(rod.loopAnimationId, undefined);
   Fishing.landCatch(who.relic, tool, rod, [tool.fish.at(-1)]);
   assert.equal(who.relic.getInventory().getAmount(I.FISHING_BAIT), 4, "a rod's cast takes its bait");
   for (const player of others(who)) assert.equal(Fishing.hasToolRequirements(player, tool), null);
@@ -2284,6 +2305,14 @@ test("Transmute: Convergence goes a tier down; loose items convert in place: 10 
   assert.equal(inventory.getAmount(I.UNCUT_RUBY), 0, "10 held, none free");
   assert.equal(inventory.getAmount(I.UNCUT_DIAMOND), 10);
   assert.equal(inventory.getItems()[0].getId(), I.UNCUT_DIAMOND, "in place");
+  inventory.resetItems();
+  inventory.setItem(3, new core.Item(I.UNCUT_RUBY, 1));
+  inventory.setItem(6, new core.Item(I.UNCUT_RUBY, 1));
+  tick(5);
+  castOn(player, "Alchemic Divergence", 3);
+  assert.equal(inventory.getItems()[0].getId(), -1, "earlier empty slots stay empty");
+  assert.equal(inventory.getItems()[3].getId(), I.UNCUT_DIAMOND);
+  assert.equal(inventory.getItems()[6].getId(), I.UNCUT_DIAMOND);
   // 237/01102: 16 held with none free, refused.
   inventory.resetItems();
   for (let count = 0; count < 16; count++) inventory.adds(I.UNCUT_RUBY, 1);

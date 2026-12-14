@@ -292,6 +292,7 @@ function stopCooking(player, resetAnimation = true) {
     return;
   }
   activeSessions.delete(player);
+  Common.api.emitCustomEvent("skills:production-ended", { player });
   if (session.cooked === 0) Common.sendVarbit(player, BUSY_VARBIT, 0);
   // A spit roast's only animation is the one that ends it: live sends no reset, walking away included.
   if (resetAnimation && !session.cookable.spit) {

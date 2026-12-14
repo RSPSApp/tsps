@@ -42,6 +42,7 @@ function beside(npc, target) {
   return (gapX === 1 && gapY === 0) || (gapX === 0 && gapY === 1);
 }
 
+/** When its projectile lands: so much a tile from the wyrm's south-west tile (recorded), though it starts at its centre. */
 function travelCycles(npc, target) {
   const { delay, length, perTile } = data().projectile;
   return delay + length + core().CombatPosition.projectileDistance(npc, target) * perTile;

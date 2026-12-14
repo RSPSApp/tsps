@@ -530,6 +530,7 @@ function createTask(player, recipe, batches, via, provenance) {
 
     stop() {
       super.stop();
+      api.emitCustomEvent("skills:production-ended", { player });
       if (tasks.get(player) === this) tasks.delete(player);
     }
 

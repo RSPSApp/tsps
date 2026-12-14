@@ -863,6 +863,14 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 8 | Minion | partial: Blow summons the minion for 30 minutes with the recorded melee spawn and the client's buff timer (league_guardian_active, map_clock), Banish; it follows and fights its owner's NPC, or with none the NPC fighting its owner (never a player, Yama or the Gemstone Crab), every 3 ticks in the target's weakest style, attack roll 45,000, 3 to 10 +2 a unique Zamorak item fed to the whistle (up to five, the Wiki's list by id), each hit holding off the target's regeneration; a thrall's pursuit and reach (ours). Its look is the cache's debug_thrall_imp_melee / _ranged / _magic, transformed on a change of style: the models and bas live dresses league_guardian in (server-only columns). The whistle's Rules set league_guardian_aoe_disabled, _follow_disabled (honoured: it waits between fights), _pickup_items_disabled, _pickup_noted_disabled and league_guardian_pickup_value, saved and sent at login; Check says the time left (both unrecorded: lines ours). Not the AoE (no source gives its reach) or the auto-loot itself (nothing records where loot goes), whose settings are stored for them |
 | 8 | Flask of Fervour | done: explosions 1, 3 and 5 ticks on with the recorded impacts (237/01158), 30% to players the area lets the owner fight; the buff bar's cooldown varp as the map_clock tick it ends on (the clock + 301 on Activate, each cut, at login), now that core sends map_clock every tick |
 
+Barbarian Gathering uses the cache sequences for tool-free mining and woodcutting
+(`13869 human_mining_demonic_pact` and `13870 human_woodcutting_demonic_pact`).
+Tool-free fishing uses the standard barehand cast and loop (`6703` and `6704`),
+which [RSProx 1149](https://rsprox.net/download/1149) shows for ordinary barehand fishing.
+The [relic gallery](https://oldschool.runescape.wiki/w/Barbarian_Gathering_(Demonic_Pacts_League)#Gallery)
+shows the three skills. Using these fishing sequences across tool-free methods and leaving
+usable tools on their original animations are parity assumptions without a comparative capture.
+
 ### Not in this cache
 
 No unit, and the data says so: the Guardian horn, the Sage's greaves and the Crystal of memories are copies of cache items
@@ -1043,7 +1051,8 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   stacks nor notes, once), the pickpocket repeats itself while neither the player nor the NPC
   has moved (`thieving:done`), Agility rolls and fire lighting succeed (`agility:roll`,
   `firemaking:light-roll`), Hunter catches never fail (`hunter:catch-chance`), box traps give
-  double loot and XP (`hunter:rewards`) and look for prey every 2 ticks instead of 3
+  double loot and XP (`hunter:rewards`, whose `catches` also makes the catch count twice toward
+  Hunter tasks: rsprox 120's "Catch 50 Grey Chinchompas" rose by 2 a catch) and look for prey every 2 ticks instead of 3
   (`hunter:lure-interval`: the Wiki says "faster" and no more, so the number is ours), impling
   jars never break (`hunter:jar-kept`), and up to nine logs burn in one action
   (`firemaking:logs-per-action`, one fire, XP for each). It grants the Sage's greaves (see Corner Cutter). Not here: the barbarian firemaking hotfix. "Always succeed" covers what the Agility,
@@ -1161,9 +1170,11 @@ Animal Wrangler's Hunter and cooking ones) do not.
   experience and keep the coins as they keep bones; any other altar one prays at gives the bone's
   burying experience (Wiki); the offering repeats while the coins last, at the altars' own pace,
   stopped by a walk or click (the Wiki: until logout). The Ectofuntus and the Libation bowl take no
-  coins. What a coin shop sells comes noted (as Fire Sale; always on: ours). Not here: the casting's
-  pause during production skilling (the Wiki's), which needs a skilling state this server does not
-  keep; the Wiki's other chaos altars that take coins (Ourania, the Asgarnian and Black Knights'
+  coins. What a coin shop sells comes noted (as Fire Sale; always on: ours). The automatic casts
+  pause while the player smiths, cooks, fletches, crafts or makes potions (the Wiki's production
+  skilling; the skills are ours; the hold lasts to the loop's announced next item, or four
+  ticks after each item made; it ends when the loop stops) and retry each tick. Not
+  here: the Wiki's other chaos altars that take coins (Ourania, the Asgarnian and Black Knights'
   temples, Underground Pass) are plain altars here.
 - **Farmer's Fortune** (Trailblazer Reloaded tier 6): a 20% chance to keep the seed or sapling
   planted (with its pot, and no Amulet of bounty charge; the message is ours), patches grown the moment they are planted and never
@@ -2894,7 +2905,8 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   `haircut { count }` a makeover kept on the hair type, `agility-tickets { count }` the Brimhaven
   Agility Arena's tickets ("Redeem 50 Wilderness Agility Tickets"), and
   `agility-ticket-streak { tickets }` a run of clean tags with no missed pillar ("Receive 30 Agility
-  Arena Tickets without missing any pillars").
+  Arena Tickets without missing any pillars"). The streak adds tickets after modifiers such
+  as Hotfoot and Karamja Diary bonuses. Voucher-only multipliers do not advance it.
 - **Named places** (the catalog's `places`, by key: a guild, a dungeon, an island, each `{ name,
   page, source, rects }`, boxes of tiles on any plane): a task's place that is no league area
   ("Enter the Crafting Guild", "Defeat a runite golem inside the Wilderness Resource Area") is a
@@ -2948,6 +2960,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   `combat-achievements:has-task` ("Defeat Awakened Vardorvis" is "Vardorvis Sleeper", "Defeat Vorkath
   5 Times Without Special Damage" is "Dodging the Dragon").
   "Convert 2,000 Daeyalt shards into essence" is the deed `daeyalt:converted { amount }` (Noranna, one go).
+  "Complete a task for the Wise Old Man" is the deed `wise-old-man:task-completed { hard }` from wiseoldman/Tasks.WiseOldMan.js's item deliveries.
 - **Experience** (`Triggers.LeagueTasks.js`): `experience { skills, amount, count }`, at least
   `amount` XP in `count` of the skills, on `onExperienceGained` and at login. "Obtain N Million
   <Skill> XP"; "... XP in a combat skill" takes the description's list (Prayer is in the 100
@@ -3068,7 +3081,7 @@ it does not establish client audio rendering or a natural end-to-end World login
   Ponts's "proven yourself worthy" line, praying while poisoned at Molch's altar (`altars:prayed-at` now sent for every prayer altar,
   with `x`, `y` and `poisoned`) and eating a Dorgeshuun delicacy (the Wiki's Gourmet rewards: loach, eel sushi, mushrooms, grubs a la mode, roast frog, fillets; plus bat shish, frogspawn gumbo and green gloop soup, which the Wiki's disambiguation pages also call one).
   The herring hook needs a loc named a tree with any woodcutting option (Chop, Chop down, Chop-down, Cut down, Cut), minus stumps, patches, roots, the house's Tree space and the Wiki's no-herring-line trees (Herring, Trivia: bloodwood, darkwood, strong yew, fallen, potted, tropical, Christmas, and the Halloween and Mac's evergreens; ordinary evergreens and blisterwood still answer), so spirit trees, which have no chop option, do nothing. Ponts's two Dragon Slayer II conditions are answered (finished on a members world), which the prove-yourself task needs.
-  None has an rsprox capture of the task itself; the herring-on-tree lines are the Wiki's. Not done: Wise Old Man tasks (the server has no Wise Old Man task system; his anger is batch 4), the Draynor Manor chair that follows, Atlas, Broken Hand'z telescope.
+  None has an rsprox capture of the task itself; the herring-on-tree lines are the Wiki's. Not done: the Draynor Manor chair that follows, Atlas, Broken Hand'z telescope.
 - **Raging Echoes' Lumbridge and Pest Control kills** (overlay `5`): fists for a Chicken, an unarmed
   `UNARMED_KICK` killing blow for a Spider or Giant spider, a Cow or calf in one hit, a Duck with a fire
   spell, an Imp with an earth spell, a spear-holding Goblin (the NPC variant, whatever the player's
@@ -3093,6 +3106,20 @@ it does not establish client audio rendering or a natural end-to-end World login
   each (Wiki: Chaos core), on the same click as any pure essence; `runecrafting:cores-bound` credits the task. No other altar takes a core. Not capture-checked.
   And "Trade in a cat for death runes in Ardougne": the existing civilian sale (CivilianCats) announces `civilian-cats:sold` { itemId, price } once a sale really paid out
   (a refused or full-bag sale does not); the sale itself is unchanged.
+
+### Demonic Pacts parity checks
+
+- Transmute replaces loose non-stackable products in the slots consumed by the cast. The
+  237/01102 shows ten loose gems converting in the same slots with no spare space
+  (map clock 55046 and 55511), and refusals at 16 held with none free and 11 held
+  with five free (55806 and 55966).
+- Hotfoot reports the runite bar as a Smithing product when delivered.
+- The generic all-CA milestones count finished categories from the cache's CA boss list.
+  Named sets retain their individual requirements. Existing earned points are preserved.
+- The native Tasks bar uses claimed points and scales from zero up to the next relic
+  marker (scripts 3204/3182). The journal scales within the current relic interval
+  (3226/3227). On live, script 3226 refreshes the mounted journal after the
+  claimed total. The Tasks popup keeps its native scale and packet order.
 
 ### Raging Echoes small tasks
 

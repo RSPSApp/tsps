@@ -217,6 +217,10 @@ function run(player, step) {
     execute() {
       if (!player.isRegistered() || player.getHitpoints() <= 0 || step(++tick) === false) this.stop();
     }
+    stop() {
+      super.stop();
+      api.emitCustomEvent("skills:production-ended", { player });
+    }
   })());
 }
 

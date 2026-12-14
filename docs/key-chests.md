@@ -7,6 +7,7 @@ enhanced crystal key. Members only.
 | Chest | Where | Key | Opened by |
 | --- | --- | --- | --- |
 | Crystal chest ("Closed chest", loc 172) | Taverley, 2914,3452 | Crystal key | Open, or the key used on it |
+| Sinister chest ("Closed chest", loc 377, open 378) | Yanille Agility Dungeon, 2561,9507 | Sinister key | Open, or the key used on it |
 | Brimstone chest (multiloc 34662) | Mount Karuulm, beside Konar | Brimstone key | Unlock, or the key |
 | Larran's small chest (multiloc 34831) | North-east of the Chaos Temple | Larran's key | Unlock, or the key |
 | Larran's big chest (multiloc 34832) | Ship west of the Pirates' Hideout | Larran's key | Unlock, or the key |
@@ -43,6 +44,25 @@ that another player opened during the delay is left alone.
 | 0 | Animation `human_openchest`, sound 2402, "You unlock the chest with your key." (spam) |
 | 1 | "You find some treasure in the chest!", then the key goes and the loot comes (the line before the inventory changes, as in rsprox 2963, 2962 and 1149); the chest shows open: the Taverley chest becomes loc 173 for everyone, the others set their varbit (`brimstone_opening_konar_chest`, `prif_crystal_chest_open`) to 1. The Elven chest says its count here. |
 | 2 | The chest closes. The brimstone chest says its count. |
+
+**Sinister chest** (no capture opens it; OSRS Wiki: Sinister chest, Money making guide/Opening sinister chests; RuneScape
+Classic Wiki: Transcript:Sinister chest):
+
+| Tick | What |
+| --- | --- |
+| 0 | As the crystal chest: animation `human_openchest`, sound 2402, "You unlock the chest with your key." (spam) |
+| 1 | "A foul gas seeps from the chest." and poison from 6 damage, then "You find a lot of herbs in the chest.", the key goes and the herbs come; the chest becomes loc 378 for everyone |
+| 9 | The chest is loc 377 again, so a click on it opens it on tick 10 |
+
+- **Poison:** it starts at 6 (the Classic Wiki; the RS3 Wiki's 62 life points). Antipoison stops it and stronger poison stays.
+  Each open also starts the 30 ticks to the next poison hit again, so opening chest after chest holds the damage off
+  (OSRS Wiki: repeated keys stall the poison effect). The Wiki gives no mechanism, so the restart is ours. It leaves
+  venom and a running antipoison alone.
+- **The wait:** the money making guide gives 10 ticks between opens. Ours: the chest shows open until a click can make the tenth.
+- **Lines:** the Classic transcript's, with capitals and full stops. Ours: without a key, the crystal chest's line and
+  sound (the transcript lacks one); the animation and sound are the crystal chest's too.
+- **Loot:** always 3 ranarr, 2 harralander, 1 irit, 1 avantoe, 1 kwuarm and 1 torstol, grimy and noted. What doesn't fit
+  goes under the player, as with every key chest.
 
 **H.A.M. small chests** (Wiki: Small chest, the four H.A.M. keys; three YouTube videos, 2021
 https://www.youtube.com/watch?v=HTsAXRUkAhU, 2023 https://www.youtube.com/watch?v=m8FpSbzquxo and 2026

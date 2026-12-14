@@ -795,3 +795,98 @@ test("a player already in the dark drops anything, and outside the caves the las
   assert.deepEqual(carried(outside), []);
   assert.deepEqual(outside.messages.filter((m) => m === DROP_REFUSAL), []);
 });
+
+// Swamp tar on the still, then the empty lamp or lantern on the still. The lines, their types, the one tar used and
+// varbit 281 are each still's own: Dorgesh-Kaan rsprox 3189 ticks 1390-1901 (rev 232), Rimmington 468 ticks 5536-5545
+// (rev 233) and 3308 ticks 399-402 (rev 234, the sapphire lantern). Only the emerald lantern's filling is not captured.
+const STILLS = [
+  ["Dorgesh-Kaan", 22773, 2722, 5321, "GAME", "There is already oil in the still."],
+  ["Rimmington", 5908, 2937, 3210, "SPAM", "There is already lamp oil in the still."],
+];
+const FILLS = [
+  ["oil lamp", I.EMPTY_OIL_LAMP, I.OIL_LAMP, "You put some oil in the lamp."],
+  ["oil lantern", I.EMPTY_OIL_LANTERN, I.OIL_LANTERN, "You put some oil in the lantern."],
+  ["bullseye lantern", I.BULLSEYE_LANTERN_EMPTY_, I.BULLSEYE_LANTERN, "You put some oil in the lantern."],
+  ["sapphire lantern", I.SAPPHIRE_LANTERN, I.SAPPHIRE_LANTERN_2, "You put some oil in the lantern."],
+  ["emerald lantern", I.EMERALD_LANTERN_3, I.EMERALD_LANTERN, "You put some oil in the lantern."],
+];
+
+/** The map lookup and the approach are supplied; the item-on-object listener and the plugin hooks run. */
+function atStill(t, f, [, id, x, y]) {
+  const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
+  const still = new core.GameObject(id, new core.Location(x, y, 0), 10, 0, null);
+  f.p.setLocation(new core.Location(x, y - 1, 0));
+  t.mock.method(core.MapObjects, "getPrivateArea", () => still);
+  t.mock.method(core.MapObjects, "stillStands", () => true);
+  t.mock.method(f.p.getMovementQueue(), "walkToObject", (_object, options) => { options.execute(); return true; });
+  const oil = [];
+  t.mock.method(f.p.getPacketSender(), "sendVarbit", (varbit, value) => {
+    if (varbit === 281) oil.push(value);
+    return f.p.getPacketSender();
+  });
+  return { oil, use: (slot) => UseItemPacketListener.itemOnObject(f.p, 94, id, idAt(f, slot), slot, x, y) };
+}
+
+for (const still of STILLS) for (const [label, empty, filled, line] of FILLS) {
+  test(`${still[0]} still: one swamp tar fills one ${label}, with the captured lines and oil varbit`, (t) => {
+    const f = actor(t);
+    const { typed } = watchLanternPackets(t, f);
+    const { oil, use } = atStill(t, f, still);
+    f.inv.setItem(0, new core.Item(I.SWAMP_TAR, 3));
+    f.inv.setItem(1, item(empty));
+    use(1);
+    assert.deepEqual(f.messages, ["You will have to make some oil in the still first."]);
+    assert.equal(idAt(f, 1), empty);
+    use(0);
+    use(0);
+    assert.deepEqual(f.messages.slice(1), [still[5]]);
+    assert.equal(f.inv.getAmount(I.SWAMP_TAR), 2, "the refused second use keeps its tar");
+    assert.deepEqual(oil, [1]);
+    use(1);
+    assert.equal(idAt(f, 1), filled);
+    assert.deepEqual(typed, [[core.ChatType[still[4]], "You refine some swamp tar into lamp oil."], [core.ChatType.SPAM, line]]);
+    assert.deepEqual(oil, [1, 0]);
+    assert.equal(f.messages.length, 2);
+  });
+}
+
+// Varbit 281 is the one oil state on live and picks the Rimmington still's empty (5909) or full (5910) version, so what
+// the still shows has to agree with what it does, wherever the oil was made.
+for (const [from, to] of [STILLS, [...STILLS].reverse()]) {
+  test(`oil refined at the ${from[0]} still fills a lantern at the ${to[0]} still`, (t) => {
+    const f = actor(t);
+    f.inv.setItem(0, new core.Item(I.SWAMP_TAR, 2));
+    f.inv.setItem(1, item(I.BULLSEYE_LANTERN_EMPTY_));
+    atStill(t, f, from).use(0);
+    t.mock.restoreAll();
+    const messages = t.mock.method(f.p.getPacketSender(), "sendMessage", () => f.p.getPacketSender()).mock;
+    const { oil, use } = atStill(t, f, to);
+    use(0);
+    assert.deepEqual(messages.calls.map((call) => call.arguments[0]), [to[5]]);
+    assert.equal(f.inv.getAmount(I.SWAMP_TAR), 1, "the stills hold one load between them");
+    use(1);
+    assert.equal(idAt(f, 1), I.BULLSEYE_LANTERN);
+    assert.deepEqual(oil, [0]);
+  });
+}
+
+test("oil saved under a still's location, as before the stills shared it, still fills a lantern once", (t) => {
+  const f = actor(t);
+  f.p.setAttribute("oil-lights:distilled-oil", "2722,5321,0");
+  f.inv.setItem(0, item(I.BULLSEYE_LANTERN_EMPTY_));
+  f.inv.setItem(1, item(I.BULLSEYE_LANTERN_EMPTY_));
+  const { oil, use } = atStill(t, f, STILLS[1]);
+  use(0);
+  use(1);
+  assert.deepEqual(carried(f), [I.BULLSEYE_LANTERN, I.BULLSEYE_LANTERN_EMPTY_]);
+  assert.deepEqual(oil, [0]);
+});
+
+// #7871: the Wiki and the recording fuel a lantern only at a still.
+test("swamp tar used straight on an empty bullseye lantern changes neither", async (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(I.SWAMP_TAR, 1));
+  f.inv.setItem(1, item(I.BULLSEYE_LANTERN_EMPTY_));
+  await useOn(f, 0, 1);
+  assert.deepEqual(carried(f), [I.SWAMP_TAR, I.BULLSEYE_LANTERN_EMPTY_]);
+});

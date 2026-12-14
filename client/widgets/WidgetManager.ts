@@ -1345,6 +1345,31 @@ export class WidgetManager {
     }
 
     /**
+     * Whether a canvas point is outside what shows of a widget: its own box, cut by every
+     * container above it (through the interface's mount too), as drawing clips them. Uses the
+     * bounds of the last draw; a widget or container without any doesn't clip.
+     */
+    isClippedAt(uid: number, x: number, y: number): boolean {
+        let widget = this.widgetByUid.get(uid);
+        // The bound only stops a malformed parent loop.
+        for (let depth = 0; widget && depth < 64; depth++) {
+            const { _absX, _absY, _absWidth, _absHeight } = widget;
+            if (_absX !== undefined && _absY !== undefined && _absWidth !== undefined && _absHeight !== undefined &&
+                (x < _absX || y < _absY || x >= _absX + _absWidth || y >= _absY + _absHeight)) {
+                return true;
+            }
+            // Drawn outside its mount, so the mount's containers don't clip it.
+            if (widget.__renderSeparately) return false;
+            const parentUid: number | undefined = widget.parentUid;
+            const aboveUid: number | undefined = parentUid !== undefined && parentUid !== -1
+                ? parentUid
+                : this.groupToContainerUid.get((widget.uid >>> 16) & 0xffff);
+            widget = aboveUid === undefined ? undefined : this.widgetByUid.get(aboveUid);
+        }
+        return false;
+    }
+
+    /**
      * PERF: Conditional ensureLayout that respects visibility culling.
      * Use this during render traversal to skip hidden widgets.
      */

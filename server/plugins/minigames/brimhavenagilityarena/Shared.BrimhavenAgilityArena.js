@@ -320,9 +320,9 @@ function rewardTag(player) {
   // Content that pays more vouchers but no more tickets (Corner Cutter) answers for the vouchers alone.
   const vouchers = { player, minigame: "brimhaven-vouchers", points: award.points };
   api.emitCustomEvent("minigame:points", vouchers);
-  // "brimhaven-agility-arena:streak" { player, tickets }: the run of clean tags so far, for a
-  // league's "Receive 30 Agility Arena Tickets without missing any pillars".
-  state.ticketStreak += count;
+  // "brimhaven-agility-arena:streak" { player, tickets }: the tickets awarded during the clean
+  // run, including bonuses to tickets. Voucher-only bonuses do not add to it.
+  state.ticketStreak += award.points;
   api.emitCustomEvent("brimhaven-agility-arena:streak", { player, tickets: state.ticketStreak });
   const laps = (Number(player.getAttribute(LAPS_ATTRIBUTE)) || 0) + 1;
   player.setAttribute(LAPS_ATTRIBUTE, laps);

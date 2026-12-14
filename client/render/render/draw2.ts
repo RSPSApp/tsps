@@ -1,3 +1,4 @@
+import { isSceneryVisible } from "../loc/SceneryVariants";
 import { updateGearVisuals } from "../../custom/items/GearVisualRuntime";
 import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import Denque from "denque";
@@ -352,7 +353,7 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
         for (let i = 0; i < totalRanges; i++) {
             // An empty range (an animated loc on an empty frame) is still a draw call where
             // multi-draw is emulated (ANGLE on D3D11).
-            if (((drawRanges[i]?.[1] ?? 0) | 0) === 0) continue;
+            if (((drawRanges[i]?.[1] ?? 0) | 0) === 0 || !isSceneryVisible(drawRanges[i]?.visibility)) continue;
             if (!hdSceneryPassMatches(drawRanges[i], alpha, hdBlendReady, hdEnabled)) continue;
             if (drawRanges[i].hdTerrainGap && (moving || !(fillTerrainGaps ??= hdTerrainGapsActive(host,
                 host.playerPosUni[0], host.playerPosUni[1], environmentViewPlane(host),

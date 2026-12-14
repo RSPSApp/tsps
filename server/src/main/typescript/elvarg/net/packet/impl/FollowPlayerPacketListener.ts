@@ -1,3 +1,4 @@
+import { SceneView } from "../../../game/SceneView";
 import { World } from "../../../game/World";
 import { TaskManager } from "../../../game/task/TaskManager";
 import { PluginManager } from "../../../plugins/PluginManager";
@@ -20,7 +21,7 @@ export class FollowPlayerPacketListener {
     }
 
     const leader = World.getPlayers().get(otherPlayersIndex);
-    if (!leader || leader === player) {
+    if (!leader || leader === player || !SceneView.canInteract(player, leader)) {
       return;
     }
 
@@ -29,6 +30,7 @@ export class FollowPlayerPacketListener {
   }
 
   public static follow(player: any, leader: any) {
+    if (!SceneView.canInteract(player, leader)) return;
     const mobility = player.getMovementQueue().getMobility();
     if (!mobility.canMove()) {
       mobility.sendMessage(player);

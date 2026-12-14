@@ -242,7 +242,10 @@ export function onLocDel(host: WebGLOsrsRendererHost, tile: { x: number; y: numb
                       : undefined;
             const group = locType ? (isDoorLoc(locType, host.osrsClient.varManager, host.osrsClient.locTypeLoader) ? "door" : "loc") : "full";
             if (host.instanceActive) host.scheduleInstanceLocUpdate(group);
-            else host.scheduleLocGeometryUpdate(mapX, mapY, group);
+            else if (group === "full") {
+                host.scheduleLocGeometryUpdate(mapX, mapY, "door");
+                host.scheduleLocGeometryUpdate(mapX, mapY, "loc");
+            } else host.scheduleLocGeometryUpdate(mapX, mapY, group);
         } catch (err) {
             console.warn("onLocDel error", err);
         }

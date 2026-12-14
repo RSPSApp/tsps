@@ -277,12 +277,11 @@ export function loadMap(host: WebGLOsrsRendererHost,
         const existing = host.mapManager.getMap(mapX, mapY);
         const isLocUpdate = host.pendingLocUpdates.has(mapId);
         const isLocGeometryUpdate = !isLocUpdate && host.pendingLocGeometryUpdates.has(mapId);
-        const isDoorOnlyUpdate =
-            !isLocUpdate && !isLocGeometryUpdate && host.pendingDoorLocUpdates.has(mapId);
+        const isDoorUpdate = !isLocUpdate && host.pendingDoorLocUpdates.has(mapId);
 
         // A door-only payload is valid only while the original map square is
         // still resident and no broader loc update has superseded it.
-        if (mapData.doorOnly && (!isDoorOnlyUpdate || !(existing instanceof WebGLMapSquare))) {
+        if (mapData.doorOnly && (!isDoorUpdate || !(existing instanceof WebGLMapSquare))) {
             host.pendingDoorLocUpdates.delete(mapId);
             reloadWholeSquare(host, mapX, mapY);
             return;
@@ -294,11 +293,11 @@ export function loadMap(host: WebGLOsrsRendererHost,
         }
 
         if (
-            (isLocUpdate || isLocGeometryUpdate || isDoorOnlyUpdate) &&
+            (isLocUpdate || isLocGeometryUpdate || isDoorUpdate) &&
             existing instanceof WebGLMapSquare
         ) {
             WebGLMapSquare.cancelPreparedLoad(mapData);
-            if (isDoorOnlyUpdate && mapData.doorOnly) {
+            if (mapData.doorOnly) {
                 existing.refreshDoorGeometry(
                     host.app,
                     mainProgram,
@@ -310,7 +309,8 @@ export function loadMap(host: WebGLOsrsRendererHost,
                     mapData,
                     existing.timeLoaded,
                 );
-            } else if (isLocGeometryUpdate && mapData.locOnly) {
+            }
+            if (mapData.locOnly) {
                 existing.refreshLocGeometry(
                     host.osrsClient.seqTypeLoader,
                     host.app,
@@ -324,7 +324,8 @@ export function loadMap(host: WebGLOsrsRendererHost,
                     getClientCycle() | 0,
                     existing.timeLoaded,
                 );
-            } else {
+            }
+            if (!mapData.doorOnly && !mapData.locOnly) {
                 existing.refreshSceneGeometry(
                     host.osrsClient.seqTypeLoader,
                     host.osrsClient.seqFrameLoader,
@@ -341,13 +342,13 @@ export function loadMap(host: WebGLOsrsRendererHost,
                 );
             }
 
-            if (!mapData.doorOnly) {
+            if (!mapData.doorOnly || mapData.locOnly) {
                 host.registerMinimapData(mapData);
             }
 
             host.mapManager.addMap(mapX, mapY, existing);
             // Ground items stand on the locs just rebuilt; a door-only build changes none of those.
-            if (!mapData.doorOnly) {
+            if (!mapData.doorOnly || mapData.locOnly) {
                 if (host.rebuildGroundItemsForMap(existing, host.groundItemStacks.get(mapId))) {
                     host.groundItemStackHashes.delete(mapId);
                 }

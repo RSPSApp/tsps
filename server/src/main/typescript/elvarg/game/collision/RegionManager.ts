@@ -362,6 +362,21 @@ export class RegionManager {
             MapObjects.add(new GameObject(objectId, position, type, direction, null).markMapOriginal());
         }
     }
+    private static applyObjectFootprint(object: GameObject, definition: ObjectDefinition, remove: boolean): boolean {
+        const footprint = object.getClippingFootprint();
+        if (!footprint) return false;
+        const type = object.getType();
+        const mask = type === 22
+            ? (definition.isClippedDecoration() ? 0x40000 : 0)
+            : (definition.isSolid() ? 0x100 | (definition.isImpenetrable() ? 0x20000 : 0) : 0);
+        if (mask) for (const [x, y] of footprint) {
+            const plane = object.getLocation().getZ();
+            if (remove) this.removeClipping(x, y, plane, mask, object.getPrivateArea());
+            else this.addClipping(x, y, plane, mask, object.getPrivateArea());
+        }
+        return true;
+    }
+
     public static addObjectClipping(object: GameObject) {
         const id = object.getId();
         const x = object.getLocation().getX();
@@ -379,6 +394,7 @@ export class RegionManager {
         if (!def) {
             return;
         }
+        if (this.applyObjectFootprint(object, def, false)) return;
 
         let xLength: number;
         let yLength: number;
@@ -420,6 +436,7 @@ export class RegionManager {
         if (!def) {
             return;
         }
+        if (this.applyObjectFootprint(object, def, true)) return;
         let xLength: number;
         let yLength: number;
         if (direction !== 1 && direction !== 3) {

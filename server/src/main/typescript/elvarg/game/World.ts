@@ -1,3 +1,4 @@
+import { SceneView } from "./SceneView";
 
 import { Server } from '../Server';
 import { MobileList } from '../game/entity/impl/MobileList'
@@ -817,11 +818,11 @@ export class World {
         const radius = Math.max(0, Math.ceil(viewDistance / 8));
         const budget = World.MAX_LOCAL_PLAYERS + World.MAX_NEW_LOCAL_PLAYERS_PER_CYCLE;
         const found: Player[] = [];
-        const planes = CrossFloor.includesOtherPlanes(origin.getZ()) ? [origin.getZ(), ...[0, 1, 2, 3].filter(z => z !== origin.getZ())] : [origin.getZ()];
+        const planes = SceneView.visiblePlanes(player) ?? (CrossFloor.includesOtherPlanes(origin.getZ()) ? [origin.getZ(), ...[0, 1, 2, 3].filter(z => z !== origin.getZ())] : [origin.getZ()]);
         for (const z of planes) {
             found.push(...World.collectFromBuckets(World.playerUpdateBuckets,
                 new Location(origin.getX(), origin.getY(), z), radius, budget - found.length,
-                candidate => World.getPlayers().get(candidate.getIndex()) === candidate && BoatManager.syncArea(candidate) === privateArea));
+                candidate => World.getPlayers().get(candidate.getIndex()) === candidate && SceneView.actorVisible(player, candidate, BoatManager.syncArea(candidate) === privateArea && CrossFloor.visibleOnPlane(origin.getZ(),BoatManager.rootLocation(candidate).getZ()))));
         }
         return found;
     }
@@ -856,14 +857,16 @@ export class World {
         const radius = Math.max(World.UPDATE_BUCKET_RADIUS, Math.ceil(World.npcViewDistance(player) / 8));
         const origin = BoatManager.rootLocation(player);
         const originPlane = origin.getZ();
-        const nearby = World.collectFromBuckets(World.npcUpdateBuckets, origin, radius);
-        if (CrossFloor.includesOtherPlanes(originPlane)) {
-            for (let plane = 0; plane < 4; plane++) {
-                if (plane === originPlane) continue;
-                const location = new Location(origin.getX(), origin.getY(), plane);
-                for (const npc of World.collectFromBuckets(World.npcUpdateBuckets, location, radius)) {
-                    nearby.push(npc);
-                }
+        const scenePlanes = SceneView.visiblePlanes(player);
+        const nearby = !scenePlanes || scenePlanes.includes(originPlane)
+            ? World.collectFromBuckets(World.npcUpdateBuckets, origin, radius)
+            : [];
+        const planes = scenePlanes ?? (CrossFloor.includesOtherPlanes(originPlane) ? [0, 1, 2, 3] : []);
+        for (const plane of planes) {
+            if (plane === originPlane) continue;
+            const location = new Location(origin.getX(), origin.getY(), plane);
+            for (const npc of World.collectFromBuckets(World.npcUpdateBuckets, location, radius)) {
+                nearby.push(npc);
             }
         }
         if (nearby.length < 2) return nearby;
@@ -913,9 +916,9 @@ export class World {
                 local !== player &&
                 !seen.has(local.getIndex()) &&
                 World.getPlayers().get(local.getIndex()) === local &&
-                CrossFloor.visible(origin, BoatManager.rootLocation(local), viewDistance) &&
+                CrossFloor.distance(origin, BoatManager.rootLocation(local)) <= viewDistance &&
                 !local.isNeedsPlacement() &&
-                BoatManager.syncArea(local) === privateArea &&
+                SceneView.actorVisible(player, local, BoatManager.syncArea(local) === privateArea && CrossFloor.visibleOnPlane(origin.getZ(),BoatManager.rootLocation(local).getZ())) &&
                 BoatManager.canSeeAboard(player, local)
             ) {
                 localPlayers[write++] = local;
@@ -928,8 +931,8 @@ export class World {
         for (const candidate of World.getNearbyPlayersForUpdate(player)) {
             if (localPlayers.length >= World.MAX_LOCAL_PLAYERS || added >= World.MAX_NEW_LOCAL_PLAYERS_PER_CYCLE) break;
             if (!candidate || candidate === player || seen.has(candidate.getIndex())) continue;
-            if (!CrossFloor.visible(origin, BoatManager.rootLocation(candidate), viewDistance)) continue;
-            if (BoatManager.syncArea(candidate) !== privateArea) continue;
+            if (CrossFloor.distance(origin, BoatManager.rootLocation(candidate)) > viewDistance) continue;
+            if (!SceneView.actorVisible(player, candidate, BoatManager.syncArea(candidate) === privateArea && CrossFloor.visibleOnPlane(origin.getZ(),BoatManager.rootLocation(candidate).getZ()))) continue;
             if (!BoatManager.canSeeAboard(player, candidate)) continue;
             localPlayers.push(candidate);
             seen.add(candidate.getIndex());
@@ -970,9 +973,9 @@ export class World {
                 World.getNpcs().get(npc.getIndex()) === npc &&
                 npc.isRegistered() &&
                 npc.isVisible() &&
-                CrossFloor.visible(origin, BoatManager.rootLocation(npc), viewDistance) &&
+                CrossFloor.distance(origin, BoatManager.rootLocation(npc)) <= viewDistance &&
                 (!npc.isNeedsPlacement() || World.staysInViewWhenPlaced(npc)) &&
-                BoatManager.syncArea(npc) === privateArea &&
+                SceneView.actorVisible(player, npc, BoatManager.syncArea(npc) === privateArea && CrossFloor.visibleOnPlane(origin.getZ(),BoatManager.rootLocation(npc).getZ())) &&
                 BoatManager.canSeeAboard(player, npc) &&
                 (npc.canBeObservedBy?.(player) ?? (!npc.isOwnerOnly?.() || npc.getOwner?.() === player))
             ) {
@@ -991,9 +994,9 @@ export class World {
             currentPet.isRegistered() && currentPet.isVisible() &&
             currentPet.getOwner() === player &&
             (!currentPet.isNeedsPlacement() || World.staysInViewWhenPlaced(currentPet)) &&
-            BoatManager.syncArea(currentPet) === privateArea &&
+            SceneView.actorVisible(player, currentPet, BoatManager.syncArea(currentPet) === privateArea && CrossFloor.visibleOnPlane(origin.getZ(),BoatManager.rootLocation(currentPet).getZ())) &&
             BoatManager.canSeeAboard(player, currentPet) &&
-            CrossFloor.visible(origin, BoatManager.rootLocation(currentPet), viewDistance)) {
+            CrossFloor.distance(origin, BoatManager.rootLocation(currentPet)) <= viewDistance) {
             if (localNpcs.length === World.MAX_LOCAL_NPCS) {
                 localIndexes.delete(localNpcs.pop()!.getIndex());
             }
@@ -1006,10 +1009,10 @@ export class World {
             if (npc == null || localIndexes.has(npc.getIndex()) || !npc.isVisible()) continue;
             if (!npc.isRegistered() || World.getNpcs().get(npc.getIndex()) !== npc) continue;
             if (npc.isNeedsPlacement() && !World.staysInViewWhenPlaced(npc)) continue;
-            if (BoatManager.syncArea(npc) !== privateArea) continue;
+            if (!SceneView.actorVisible(player, npc, BoatManager.syncArea(npc) === privateArea && CrossFloor.visibleOnPlane(origin.getZ(),BoatManager.rootLocation(npc).getZ()))) continue;
             if (!BoatManager.canSeeAboard(player, npc)) continue;
             if (!(npc.canBeObservedBy?.(player) ?? (!npc.isOwnerOnly?.() || npc.getOwner?.() === player))) continue;
-            if (!CrossFloor.visible(origin, BoatManager.rootLocation(npc), viewDistance)) continue;
+            if (CrossFloor.distance(origin, BoatManager.rootLocation(npc)) > viewDistance) continue;
             localNpcs.push(npc);
             localIndexes.add(npc.getIndex());
         }

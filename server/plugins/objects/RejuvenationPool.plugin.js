@@ -129,11 +129,17 @@ function revitalisation(event) { return drinkFromPool(event, 1); }
 function rejuvenation(event) { return drinkFromPool(event, 2); }
 function fancyRejuvenation(event) { return drinkFromPool(event, 3); }
 
+function portablePool(event) {
+  if (event.handled || event.option?.toLowerCase() !== "drink") return;
+  event.handled = pluginApi.dispatchObjectInteraction(event);
+}
+
 module.exports = {
   name: "RejuvenationPool",
   description: "The player-owned house restoration, revitalisation, rejuvenation, fancy and ornate pools (and their frozen and fiery variants), which restore stats when drunk from.",
   register(api) {
     pluginApi = api;
+    api.onCustomEvent("construction:portable-furniture-action", portablePool);
     api.onObjectInteraction("Pool of Restoration", { Drink: restoration });
     api.onObjectInteraction("Pool of Revitalisation", { Drink: revitalisation });
     api.onObjectInteraction("Pool of Rejuvenation", { Drink: rejuvenation });

@@ -119,6 +119,16 @@ export abstract class PrivateArea extends Area {
         return false;
     }
 
+    /** The area applies its own scenery deltas while retaining the current public map scene. */
+    public usesWorldSceneDeltas(): boolean {
+        return false;
+    }
+
+    /** Its scenery comes from a selectable world layer instead of individual loc packets. */
+    public usesSceneryVariants(): boolean {
+        return false;
+    }
+
     /** Template-map scenery at a tile; ordinary private areas use the regular map instead. */
     public getTemplateObjects(_location: Location): GameObject[] {
         return [];

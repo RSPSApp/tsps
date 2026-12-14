@@ -208,7 +208,7 @@ function moveLegacyStarterHouse(house) {
 
 function houseFor(player) {
   const area = player.getPrivateArea();
-  return area instanceof Instance.PlayerHouseInstance ? area : null;
+  return Instance.isHouse(area) ? area : null;
 }
 
 function isBuildingMode(player) {
@@ -218,7 +218,7 @@ function isBuildingMode(player) {
 
 function releaseHouse(player, restoreLocation) {
   const owned = activeHouses.get(player);
-  if (houseFor(player)) exitHouse(player);
+  if (player.getPrivateArea() instanceof Instance.PlayerHouseInstance) exitHouse(player);
   if (owned) {
     for (const guest of owned.getPlayers().slice()) exitHouse(guest);
     owned.destroy();
@@ -781,10 +781,12 @@ function furnitureLevel(player, buildable) {
 
 /** Saves the owner's house after furniture changed in place (no rebuild). */
 function saveHouse(house) {
+  if (house.saveConstruction) return house.saveConstruction();
   house.owner.setAttribute(HOUSE_ATTRIBUTE, house.save);
   api.emitCustomEvent("persistence:save", { player: house.owner, reason: "construction" });
 }
 function rebuildHouse(player, house) {
+  if (house.saveConstruction) { house.saveConstruction(); house.rebuild(); return; }
   player.setAttribute(HOUSE_ATTRIBUTE, house.save);
   api.emitCustomEvent("persistence:save", { player, reason: "construction" });
   const position = house.getRoomPositionAt(player.getLocation());
@@ -1040,7 +1042,7 @@ function exitHouse(player) {
   houseViewers.delete(player);
   pendingRoomMenus.delete(player);
   player.getPacketSender().sendInterfaceRemoval();
-  house.exitHouse(player, Estate.houseExit(house.save));
+  house.exitHouse(player, house.getExitLocation?.()??Estate.houseExit(house.save));
   api.emitCustomEvent("combat:clear-burn", { target: player });
   syncHouseOptions(player);
   syncKickOption(player);
@@ -1069,7 +1071,9 @@ function kickGuest(event) {
 
 function syncHouseOptions(player) {
   const saved = houseStateFor(player);
-  const house = houseFor(player);
+  // Shared furniture contexts do not provide POH room, door or servant controls.
+  const area = player.getPrivateArea();
+  const house = area instanceof Instance.PlayerHouseInstance ? area : null;
   const sender = player.getPacketSender();
   sender.sendVarbit(OPTIONS_VARBITS.location, saved.owned === false ? 0 : Estate.houseLocation(saved).id);
   sender.sendVarbit(OPTIONS_VARBITS.style, Estate.houseStyleIndex(saved));
@@ -1082,9 +1086,14 @@ function syncHouseOptions(player) {
 }
 
 function openHouseSettings(player) {
+  const event={player,handled:false};api.emitCustomEvent("construction:options-open",event);
+  if(event.handled)return;
+  openVanillaOptions({player});
+}
+function openVanillaOptions({player,mountUid=SETTINGS_TARGET_UID}) {
   houseOptionsOpen.add(player);
   const sender = player.getPacketSender();
-  sender.sendSubInterface(SETTINGS_TARGET_UID, HOUSE_OPTIONS_INTERFACE, 1);
+  sender.sendSubInterface(mountUid, HOUSE_OPTIONS_INTERFACE, 1);
   for (const child of [1, 5, 6, 8, 9, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22]) {
     sender.sendInterfaceFlags((HOUSE_OPTIONS_INTERFACE << 16) | child, 1 << 1);
   }
@@ -1092,6 +1101,8 @@ function openHouseSettings(player) {
 }
 
 /** Puts the Settings tab back in place of House Options. */
+function closeExternalOptions({player}){houseOptionsOpen.delete(player);}
+
 function closeHouseOptions(player) {
   if (!houseOptionsOpen.delete(player)) return;
   player.getPacketSender().sendSubInterface(SETTINGS_TARGET_UID, SETTINGS_SIDE_INTERFACE, 1);
@@ -1124,7 +1135,8 @@ function handleHouseOptions(event) {
   if (groupId !== HOUSE_OPTIONS_INTERFACE || !houseOptionsOpen.has(player)) return false;
   if (childId === 24) { closeHouseOptions(player); return true; }
   const saved = houseStateFor(player);
-  const house = houseFor(player);
+  const area = player.getPrivateArea();
+  const house = area instanceof Instance.PlayerHouseInstance ? area : null;
   const setting = (childId >= 8 && childId <= 9) || (childId >= 11 && childId <= 12) || (childId >= 14 && childId <= 19);
   if (setting) player.getPacketSender().sendSound(OPTION_SOUND, 1, 0);
   if (childId === 8 || childId === 9) saved.teleportOutside = childId === 9;
@@ -1133,8 +1145,8 @@ function handleHouseOptions(event) {
     saved.doorMode = childId <= 15 ? 0 : childId <= 17 ? 1 : 2;
     if (house?.owner === player && !house.buildingMode) house.refreshDoors();
   } else if (childId === 21) {
-    if (houseFor(player)) closeHouseOptions(player);
-    if (!exitHouse(player)) player.sendMessage("You are not in a house.");
+    if (house) { closeHouseOptions(player); exitHouse(player); }
+    else player.sendMessage("You are not in a house.");
   } else if (childId === 22) {
     if (Servants.callServantFromOptions(player)) closeHouseOptions(player);
   } else if ((childId === 5 || childId === 6) && !house) {
@@ -1457,6 +1469,22 @@ function getBuildMaterials(player, house, target, buildable) {
   if (creative) return new Map();
   const plantRefusal = GardenPlants.refusal(player, buildable);
   if (plantRefusal) return plantRefusal;
+  const materials = collectBuildMaterials(player, buildable);
+  if (!materials) return "This build has an unsupported material requirement.";
+  const { requiredItems, listed } = materials;
+  if (listed.some(entry => entry.missing)) {
+    return Menu.messageBox(`You don't have the right materials:<br>${listed.map(({ material, missing }) => {
+      const label = `${material.amount} x ${materialName(material)}`;
+      return missing ? `<col=ef1020>${label}</col>` : label;
+    }).join(", ")}`);
+  }
+  return requiredItems;
+}
+
+/** Material availability also drives catalogue sorting, even before the player meets the level. */
+function collectBuildMaterials(player, buildable, amountInStock) {
+  const inventory = player.getInventory();
+  const stock = amountInStock ?? (id => inventory.getAmount(id) + storedAmount(player, id));
   const requiredItems = new Map();
   const listed = [];
   for (const material of buildable.materials) {
@@ -1464,7 +1492,7 @@ function getBuildMaterials(player, house, target, buildable) {
       let remaining = material.amount;
       for (const id of NAIL_IDS) {
         const reserved = requiredItems.get(id) ?? 0;
-        const amount = Math.min(remaining, Math.max(0, player.getInventory().getAmount(id) - reserved));
+        const amount = Math.min(remaining, Math.max(0, inventory.getAmount(id) - reserved));
         if (amount > 0) requiredItems.set(id, reserved + amount);
         remaining -= amount;
         if (remaining === 0) break;
@@ -1473,16 +1501,10 @@ function getBuildMaterials(player, house, target, buildable) {
     } else if (material.itemId != null) {
       const amount = (requiredItems.get(material.itemId) ?? 0) + material.amount;
       requiredItems.set(material.itemId, amount);
-      listed.push({ material, missing: player.getInventory().getAmount(material.itemId) + storedAmount(player, material.itemId) < amount });
-    } else if (!Data.BUILDABLE_BY_KEY.has(material.source)) return "This build has an unsupported material requirement.";
+      listed.push({ material, missing: stock(material.itemId) < amount });
+    } else if (!Data.BUILDABLE_BY_KEY.has(material.source)) return null;
   }
-  if (listed.some(entry => entry.missing)) {
-    return Menu.messageBox(`You don't have the right materials:<br>${listed.map(({ material, missing }) => {
-      const label = `${material.amount} x ${materialName(material)}`;
-      return missing ? `<col=ef1020>${label}</col>` : label;
-    }).join(", ")}`);
-  }
-  return requiredItems;
+  return { requiredItems, listed };
 }
 
 /** Wiki (Imcando hammer): either repaired variant works carried or wielded (items/Hammers.js). */
@@ -1540,6 +1562,141 @@ function hammer(player, animationId = BUILD_ANIMATION, sound = true) {
  * pick; each tick after it hammers in one nail (see hammerNails), and the last nail takes the rest
  * and gives the XP. No build sentence.
  */
+/** Shared recipes for Construction consumers with a different spatial layout. */
+function worldCatalogue(event) {
+  const layouts=new Map(), categories=new Map();
+  const template=Instance.PlayerHouseInstance.getTemplateObjects();
+  for(const room of Data.CONSTRUCTION_ROOMS) {
+    const groups=new Map();
+    for(const loc of template.filter(loc=>loc.sourceChunkX===room.sourceChunkX&&loc.sourceChunkY===room.sourceChunkY)) {
+      const hotspot=Data.hotspotIn(room.key,loc.id);if(!hotspot)continue;
+      const group=groups.get(hotspot.key)??{hotspot,locs:[]};group.locs.push(loc);groups.set(hotspot.key,group);
+    }
+    for(const {hotspot,locs} of groups.values()) for(const row of hotspotChoices(hotspot.key)) {
+      const placed=locs.map(loc=>({id:row.objectIds[hotspot.objectIds.indexOf(loc.id)]??row.objectIds.find(id=>id>=0),
+        dx:loc.localX,dy:loc.localY,type:loc.type,face:loc.face,sourceObjectId:loc.id})).filter(loc=>loc.id>=0);
+      if(!placed.length)continue;
+      const x=Math.min(...placed.map(l=>l.dx)),y=Math.min(...placed.map(l=>l.dy));
+      for(const loc of placed){loc.dx-=x;loc.dy-=y;}
+      const previous=layouts.get(row.key);
+      if(!previous||placed.length<previous.length) {
+        layouts.set(row.key,placed);
+        categories.set(row.key,{roomKey:room.key,category:room.name,hotspotKey:hotspot.key,group:hotspot.name,sourceObjectIds:hotspot.objectIds});
+      }
+    }
+  }
+  // Some upgrades and furniture variants have no template loc of their own.
+  for (const room of Data.CONSTRUCTION_ROOMS) for (const hotspotKey of room.hotspots) {
+    const hotspot = Data.HOTSPOT_BY_KEY.get(hotspotKey);
+    for (const row of hotspotChoices(hotspotKey)) {
+      if (!categories.has(row.key)) categories.set(row.key, {roomKey:room.key, category:room.name,
+        hotspotKey, group:hotspot.name, sourceObjectIds:hotspot.objectIds});
+    }
+  }
+  // An old save key can name the same recipe/model as an upgrade path, but have
+  // no hotspot in the current template. Reuse the active path's room and layout.
+  const activeLayouts = new Map();
+  const variantKey = row => `${row.menuRowId}:${row.objectIds?.join(",")}`;
+  for (const row of Data.BUILDABLE_BY_KEY.values()) {
+    if (row.menuRowId != null && layouts.has(row.key)) activeLayouts.set(variantKey(row),row.key);
+  }
+  for (const row of Data.BUILDABLE_BY_KEY.values()) {
+    if (categories.has(row.key)) continue;
+    const match=activeLayouts.get(variantKey(row));
+    if (!match) continue;
+    categories.set(row.key,categories.get(match));
+    layouts.set(row.key,layouts.get(match));
+  }
+  event.buildables = [...Data.BUILDABLE_BY_KEY.values()].filter(row => row.objectIds?.some(id=>id>=0) && !row.invalidLevels)
+    .map(row => ({key:row.key,name:row.name,level:row.level,icon:row.menuItemId,objectIds:row.objectIds,experience:row.experience,
+      upgradeFrom:row.materials.find(material=>Data.BUILDABLE_BY_KEY.has(material.source))?.source,
+      materials:row.materials.map(material=>({id:material.itemId,amount:material.amount,name:materialName(material)})),
+      secondaryLevels:(row.secondaryLevels??[]).map(requirement=>({
+        level:requirement.level,name:Skill.values().find(skill=>skill.getClientId()===requirement.statId)?.getName(),
+      })),
+      tool:row.tool, chapelBurner:Altars.isIncenseBurner(row.key), legacyDisplay:Trophies.legacyDisplay(row.key) ?? undefined,
+      locs:layouts.get(row.key),...categories.get(row.key)}));
+}
+
+const worldBuilds = new WeakMap();
+const worldRecipes = new Map();
+function registerWorldRecipe({ buildable }) {
+  if (!buildable?.key || Data.BUILDABLE_BY_KEY.has(buildable.key) || worldRecipes.has(buildable.key)) {
+    throw new Error("Duplicate or missing world construction recipe key.");
+  }
+  worldRecipes.set(buildable.key, buildable);
+}
+function worldRecipe(key) {
+  return Data.BUILDABLE_BY_KEY.get(key) ?? worldRecipes.get(key);
+}
+function worldMaterials(event,buildable) {
+  const context={getFurnitureAtTarget:()=>event.previous?{buildableKey:event.previous}:null};
+  return event.creative?new Map():getBuildMaterials(event.player,context,{},buildable);
+}
+
+function worldCheck(event) {
+  const buildable=worldRecipe(event.key);
+  if (!buildable) return;
+  const result=worldMaterials(event,buildable);
+  event.problem=result instanceof Map?null:result;
+}
+
+function worldAvailableMaterials(event) {
+  const inventory = event.player.getInventory();
+  const amounts = new Map();
+  const stock = id => {
+    if (!amounts.has(id)) amounts.set(id, inventory.getAmount(id) + storedAmount(event.player, id));
+    return amounts.get(id);
+  };
+  event.available = new Set(event.keys.filter(key => {
+    const buildable = worldRecipe(key);
+    if (!buildable) return false;
+    const previous = buildable.materials.find(material => Data.BUILDABLE_BY_KEY.has(material.source))?.source;
+    if (previous && previous !== event.previous) return false;
+    const materials = collectBuildMaterials(event.player, buildable, stock);
+    return materials && materials.listed.every(entry => !entry.missing);
+  }));
+}
+
+function worldBuild(event) {
+  if(event.handled || typeof event.install!=="function")return;
+  const buildable=worldRecipe(event.key);
+  if(!buildable || !buildable.objectIds?.length)return;
+  event.handled=true;
+  const player=event.player, token={};
+  const materials=worldMaterials(event,buildable);
+  if(!(materials instanceof Map)){Menu.refuse(player,materials);return;}
+  if(event.valid?.()===false)return;
+  worldBuilds.set(player,token);
+  const valid=()=>worldBuilds.get(player)===token && event.valid?.()!==false;
+  const complete=rest=>{
+    if(!valid() || event.install(buildable)!==true)return;
+    worldBuilds.delete(player);
+    if(!event.creative)useMaterials(player,buildable,rest);
+    if(!event.creative)player.getSkillManager().addExperiences(Skill.CONSTRUCTION,CarpenterOutfit.withBonus(player,buildable.experience));
+    if(!event.creative)GardenPlants.complete(player,buildable);
+    if(!event.creative&&buildable.farmingExperience>0)player.getSkillManager().addExperiences(Skill.FARMING,buildable.farmingExperience);
+    api.emitCustomEvent("construction:furniture-built",{player,buildable,key:buildable.key,hotspot:null});
+    event.built=true;
+    event.onBuilt?.();
+  };
+  if(!GardenPlants.animate(player,buildable))hammer(player,buildable.buildAnimationId,buildable.buildSound!==false);
+  if(event.creative||nailsOf(buildable)===0)complete(materials);
+  else hammerNails(player,buildable,{building:valid,rest:row=>worldMaterials(event,row),complete});
+}
+
+function externalContext({house}) {
+  if(house && typeof house.getFurnitureAt==="function" && typeof house.saveConstruction==="function")house.constructionHouse=true;
+}
+function externalInteraction(event) {
+  if(!Instance.isHouse(event.player?.getPrivateArea()))return;
+  const forwarded={...event,handled:false};
+  event.handled=api.dispatchObjectInteraction(forwarded);
+}
+function externalProcess({player,house}) { processOccupant(player,house); }
+function extinguishFireplaces({house}) { Altars.extinguishFireplaces(house); }
+function externalLeave({player,house}) { leftHouse(player,house); }
+
 function buildFurniture(player, house, target, buildable) {
   if (houseFor(player) !== house || !isBuildingMode(player)) return;
   const materials = getBuildMaterials(player, house, target, buildable);
@@ -1658,6 +1815,10 @@ function chooseFurniture(player, house, target) {
     player.sendMessage("This construction hotspot does not have a buildable configured yet.");
     return;
   }
+  showFurnitureChoices(player,house,target,choices);
+}
+
+function showFurnitureChoices(player,house,target,choices) {
   const sender = player.getPacketSender();
   sender.sendInterface(FURNITURE_BUILD_INTERFACE);
   choices.forEach((buildable, index) => {
@@ -1689,7 +1850,8 @@ function selectFurnitureFromInterface(event) {
   if (!pending) return false;
   // Script 1405 sends RESUME_PAUSEBUTTON with a one-based child index.
   const choice = Number.isInteger(event.action) && event.action > 0 ? pending.choices[event.action - 1] : undefined;
-  if (!choice || houseFor(event.player) !== pending.house || !isBuildingMode(event.player)) return false;
+  if (!choice) return false;
+  if (houseFor(event.player) !== pending.house || !isBuildingMode(event.player)) return false;
   event.player.getPacketSender().sendInterfaceRemoval();
   buildFurniture(event.player, pending.house, pending.target, choice);
   return true;
@@ -1749,6 +1911,7 @@ function onObject(event) {
 function onItemOnObject(event) {
   if (Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event)) return true;
   if ((event.itemId === TINDERBOX_ID || event.itemId === ItemIdentifiers.MARRENTILL) && Altars.lightHouseBurner(event)) return true;
+  if ((event.itemId === TINDERBOX_ID || event.itemId === ItemIdentifiers.LOGS) && Altars.lightFireplace(event)) return true;
   if (!HAMMERS.includes(event.itemId) && event.itemId !== SAW_ID) return false;
   return openBuildMenu(event);
 }
@@ -1771,6 +1934,7 @@ function handleFurnitureAction(event) {
     || (["preen", "haircut", "shave"].includes(action ?? "") && Bedroom.useHouseMirror(event, action))
     || (action === "change-clothes" && Bedroom.useHouseWardrobe(event))
     || (action === "play" && Altars.playHouseInstrument(event))
+    || (action === "light" && Altars.lightFireplace(event))
     || (action === "open" && Storage.openHouseFurniture(event))
     || (action === "close" && Storage.closeHouseFurniture(event))
     || (["search", "view", "jars"].includes(action ?? "") && Storage.openHouseStorage(event))) event.handled = true;
@@ -1783,6 +1947,16 @@ const THRONES = ["OAK_THRONE", "TEAK_THRONE", "MAHOGANY_THRONE", "GILDED_THRONE"
 const THRONE_READY_ANIMATIONS = THRONES.map((_, index) => Ids.seq(`chair_sit_ready_throne_${index + 1}`));
 const DINING_BENCHES = ["WOODEN_BENCH", "OAK_BENCH", "CARVED_OAK_BENCH", "TEAK_BENCH", "CARVED_TEAK_BENCH", "MAHOGANY_BENCH", "GILDED_BENCH"];
 const BENCH_READY_ANIMATIONS = DINING_BENCHES.map((_, index) => Ids.seq(`chair_sit_ready_diningchairs_${index + 1}`));
+const SEAT_POSES = new Map([
+  ...FURNITURE_GROUPS.PARLOUR_CHAIRS.map((key,index) => [key,CHAIR_READY_ANIMATIONS[index]]),
+  ...DINING_BENCHES.map((key,index) => [key,BENCH_READY_ANIMATIONS[index]]),
+  ...THRONES.map((key,index) => [key,THRONE_READY_ANIMATIONS[index]]),
+  ...["CARVED_TEAK_BENCH","MAHOGANY_BENCH","GILDED_BENCH"].map(key => [key+"_2",BENCH_READY_ANIMATIONS[DINING_BENCHES.indexOf(key)]]),
+]);
+const GARDEN_SEAT_POSES = new Map(["teak","gnome","marble","obsidian"].flatMap(wood => ["left","right"].map(side => [
+  Ids.loc(`poh_garden_bench_${wood}_${side}`), Ids.seq(`chair_sit_ready_garden_bench_${wood}_${side}`),
+])));
+const seatPose = (furniture, objectId) => furniture && (SEAT_POSES.get(furniture.buildableKey) ?? GARDEN_SEAT_POSES.get(objectId));
 const CHAIR_SIT_ANIMATION = Ids.seq("chair_sit");
 // A half-turn takes 32 client cycles; allow two server ticks before sitting.
 const CHAIR_TURN_TICKS = 2;
@@ -1794,10 +1968,10 @@ function isSeatedForDinner(player) {
     && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.location);
 }
 
+const { furnitureFacing } = require("./FurnitureFacing.Construction");
+
 function chairFront(object) {
-  const [dx, dy] = (object.getType() === 11
-    ? [[-1, -1], [-1, 1], [1, 1], [1, -1]]
-    : [[0, -1], [-1, 0], [0, 1], [1, 0]])[object.getFace() & 3];
+  const { dx, dy } = furnitureFacing(object);
   return object.getLocation().transform(dx, dy);
 }
 
@@ -1805,13 +1979,14 @@ function routeHouseChair(event) {
   standFromChair(event.player);
   if (event.definition?.getInteractions()?.[event.clickType - 1]?.toLowerCase() !== "sit-on") return;
   const furniture = houseFor(event.player)?.getFurnitureAt(event.object.getLocation(), event.objectId, event.object.getType());
-  if (furniture && (FURNITURE_GROUPS.PARLOUR_CHAIRS.includes(furniture.buildableKey) || DINING_BENCHES.includes(furniture.buildableKey))) event.destination = chairFront(event.object);
+  if (seatPose(furniture,event.objectId)) event.destination = chairFront(event.object);
 }
 
 function standFromChair(player) {
   const seat = seatedPlayers.get(player);
   if (!seat) return;
   seatedPlayers.delete(player);
+  seat.house.setFurnitureUser?.(player, null);
   const character = player;
   if (character.getSkillAnimation() === seat.ready) {
     character.setSkillAnimation(seat.previousAnimation);
@@ -1825,10 +2000,8 @@ function sitOnChair({ player, object, objectId, location }) {
   const house = houseFor(player);
   const type = object.getType();
   const furniture = house?.getFurnitureAt(location, objectId, type);
-  const index = furniture ? FURNITURE_GROUPS.PARLOUR_CHAIRS.indexOf(furniture.buildableKey) : -1;
-  const bench = furniture ? DINING_BENCHES.indexOf(furniture.buildableKey) : -1;
-  const throne = furniture ? THRONES.indexOf(furniture.buildableKey) : -1;
-  if (!house || !furniture || (index < 0 && bench < 0 && throne < 0)) return false;
+  const ready = seatPose(furniture, objectId);
+  if (ready === undefined || !furniture) return false;
   const seatLocation = new Location(location.x, location.y, location.z);
   const front = chairFront(object);
   // ObjectActionPacketListener routes first; never seat a distant or stale click.
@@ -1845,8 +2018,7 @@ function sitOnChair({ player, object, objectId, location }) {
   standFromChair(player);
   // chairFront already rotates the player for diagonal chairs. Their alternate
   // idle sequences contain another body turn, so keep the unrotated pose.
-  const ready = throne >= 0 ? THRONE_READY_ANIMATIONS[throne] : bench >= 0 ? BENCH_READY_ANIMATIONS[bench] : CHAIR_READY_ANIMATIONS[index];
-  seatedPlayers.set(player, { house, location: seatLocation, objectId, type, furniture, ready, front,
+  seatedPlayers.set(player, { house, location: seatLocation, object, objectId, type, furniture, ready, front,
     sitCycle: World.getProcessCycle() + CHAIR_TURN_TICKS, sitting: false,
     previousAnimation: player.getSkillAnimation() ?? 0 });
   player.setPositionToFace(front.transform(front.x - seatLocation.x, front.y - seatLocation.y));
@@ -1869,6 +2041,7 @@ function processChair(player) {
   if (!seat.sitting && World.getProcessCycle() >= seat.sitCycle) {
     seat.sitting = true;
     player.moveTo(seat.location);
+    seat.house.setFurnitureUser?.(player, seat.object, furnitureFacing(seat.object).yaw);
     player.setPositionToFace(seat.front);
     player.getUpdateFlag().flag(Flag.FACE_POSITION);
     player.setSkillAnimation(seat.ready);
@@ -2069,6 +2242,7 @@ function processOccupant(player, house) {
 
 /** PlayerHouseInstance.postLeave, after the player is out of the house. */
 function leftHouse(player, house) {
+  if (house.getPlayers?.().length === 0) Altars.extinguishFireplaces(house);
   standFromChair(player);
   Workbench.standUp(player);
   syncKickOption(player);
@@ -2136,6 +2310,18 @@ function attach(api) {
   CarpenterOutfit.attachCarpenterOutfit(api);
   Nexus.attachNexus(api);
   ClockworkToys.attachClockworkToys(api);
+  api.onCustomEvent("construction:open-vanilla-options",openVanillaOptions);
+  api.onCustomEvent("construction:close-options",closeExternalOptions);
+  api.onCustomEvent("construction:catalogue", worldCatalogue);
+  api.onCustomEvent("construction:world-recipe-register", registerWorldRecipe);
+  api.onCustomEvent("construction:world-build", worldBuild);
+  api.onCustomEvent("construction:world-check", worldCheck);
+  api.onCustomEvent("construction:world-available-materials", worldAvailableMaterials);
+  api.onCustomEvent("construction:external-context", externalContext);
+  api.onCustomEvent("construction:extinguish-fireplaces", extinguishFireplaces);
+  api.onCustomEvent("construction:external-interaction", externalInteraction);
+  api.onCustomEvent("construction:external-process", externalProcess);
+  api.onCustomEvent("construction:external-leave", externalLeave);
   api.persistAttribute(HOUSE_ATTRIBUTE, defaultHouse());
   api.onObjectFirstClick(HOUSE_PORTAL_IDS, openPortalMenu);
   api.onObjectSecondClick(HOUSE_PORTAL_IDS, enterNormalHouse);

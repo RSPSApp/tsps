@@ -1,5 +1,5 @@
 import { getCustomDefinitionKey } from "../../../custom/definitions/CustomDefinitionStore";
-import { assembleCustomItemBatches, isDefinitionDataset, loadFromPayload } from "../../../common/gamemode/GamemodeContentStore";
+import { assembleCustomItemBatches, isDefinitionDataset, loadFromPayload, refreshesGamemodeWorldLocs } from "../../../common/gamemode/GamemodeContentStore";
 import { applyClanChannelDelta, applyClanSettingsDelta } from "../../../common/social/Clans";
 import { openClientUrl } from "../../../common/openUrl";
 import { ClientState } from "../../../game/ClientState";
@@ -360,7 +360,8 @@ export function handleInboundUi(msg: any): boolean {
             if (datasets?.some((dataset: any) => dataset.key === "customModIcons")) {
                 markChatTransmit();
             }
-            if (otherDatasets?.length && typeof mv?.refreshGamemodeWorldLocs === "function") {
+            if (otherDatasets?.some(refreshesGamemodeWorldLocs) &&
+                typeof mv?.refreshGamemodeWorldLocs === "function") {
                 mv.refreshGamemodeWorldLocs();
             }
             console.log(`[ws] gamemode_data loaded: ${msg.payload?.gamemodeId ?? "unknown"}`);

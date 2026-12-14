@@ -1,6 +1,6 @@
 /**
  * The SQLite backend's writer, on its own thread (worker_threads) so the game tick never waits on
- * the disk. It owns the only connection that writes: each message is one player's writes (their
+ * the disk. For ordinary saves, each message is one player's writes (their
  * save row and history copies), validated, then committed in one transaction, and answered with
  * `{ seq, username, ok, error? }`. Messages are handled in the order they were sent.
  * See SqlitePlayerPersistence.plugin.js and docs/player-saves.md.

@@ -16,6 +16,8 @@ export interface TemplateLoc {
 export interface TemplateRegion {
     /** Tile settings (`1` blocked, `2` bridge, `4` under roof) at `(plane << 12) | (x << 6) | y`. */
     settings: Uint8Array;
+    /** Nonempty terrain surfaces, used by map authoring to distinguish floors from empty upper sky. */
+    floorTiles?: Uint8Array;
     /** Locs grouped by 8x8 chunk, at `(plane << 6) | (chunkX << 3) | chunkY` within the region. */
     chunks: TemplateLoc[][];
 }
@@ -42,6 +44,7 @@ export function readTemplateRegion(regionId: number): TemplateRegion | null {
 
 function decode(terrain: Uint8Array, objects: Uint8Array | undefined): TemplateRegion {
     const settings = new Uint8Array(4 * 64 * 64);
+    const floorTiles = new Uint8Array(4 * 64 * 64);
     const ground = new Buffer(terrain);
     const newTerrainFormat = CachePipeline.getActive().revision >= 209;
     for (let z = 0; z < 4; z++) {
@@ -55,10 +58,12 @@ function decode(terrain: Uint8Array, objects: Uint8Array | undefined): TemplateR
                         break;
                     }
                     if (opcode <= 49) {
-                        if (newTerrainFormat) ground.readUShort();
-                        else ground.readUnsignedByte();
+                        const overlay = newTerrainFormat ? ground.readUShort() : ground.readUnsignedByte();
+                        if (overlay > 0) floorTiles[(z << 12) | (x << 6) | y] = 1;
                     } else if (opcode <= 81) {
                         settings[(z << 12) | (x << 6) | y] = opcode - 49;
+                    } else {
+                        floorTiles[(z << 12) | (x << 6) | y] = 1;
                     }
                 }
             }
@@ -89,5 +94,5 @@ function decode(terrain: Uint8Array, objects: Uint8Array | undefined): TemplateR
             }
         }
     }
-    return { settings, chunks };
+    return { settings, chunks, floorTiles };
 }

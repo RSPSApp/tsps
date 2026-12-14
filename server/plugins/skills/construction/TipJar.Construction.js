@@ -81,6 +81,7 @@ function isIron(player) {
 }
 
 function askTip(player, house, itemId) {
+  if(!house.owner)return player.sendMessage("The owner must be online to receive tips.");
   const currencies = [[COINS, "coins"], [PLATINUM, "platinum tokens"]].filter(([id]) => (itemId ?? id) === id && player.getInventory().contains(id));
   if (!currencies.length) return player.sendMessage("You don't have any coins or platinum tokens to tip.");
   if (isIron(player) || isIron(house.owner)) {
@@ -103,7 +104,7 @@ function tip(player, house, itemId, noun, amount) {
   jar[itemId === COINS ? "coins" : "platinum"] += given;
   House.saveHouse(house);
   player.sendMessage(`You tip ${given.toLocaleString("en-US")} ${noun}.`);
-  if (!jar.muted) house.owner.sendMessage(`${player.getDisplayName()} has tipped you ${given.toLocaleString("en-US")} ${noun}.`);
+  if (!jar.muted) house.owner?.sendMessage(`${player.getDisplayName()} has tipped you ${given.toLocaleString("en-US")} ${noun}.`);
 }
 
 function tipWith(event) {

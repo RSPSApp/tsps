@@ -1,3 +1,4 @@
+import { SceneView } from "../../SceneView";
 import { ActorPresentation } from '../../model/ActorPresentation';
 import { CrossFloor } from "../../CrossFloor";
 import { CombatPosition } from "./CombatPosition";
@@ -773,6 +774,7 @@ export class CombatFactory {
         )) {
             return CanAttackResponse.INVALID_TARGET;
         }
+        if (!SceneView.canInteract(attacker, target)) return CanAttackResponse.CANT_ATTACK_IN_AREA;
 
         const attackerDuel = attacker.isPlayer() ? attacker.getAsPlayer().getDueling() : null;
         const targetDuel = target.isPlayer() ? target.getAsPlayer().getDueling() : null;
@@ -936,7 +938,8 @@ export class CombatFactory {
 
     public static canAttackByPolicy(attacker: Mobile, target: Mobile, method?: CombatMethod): CanAttackResponse {
         CombatFactory.pluginDenialMessages.delete(attacker);
-        if (CombatPosition.area(attacker, target) !== CombatPosition.area(target, attacker)) {
+        if (!SceneView.canInteract(attacker, target) ||
+            CombatPosition.area(attacker, target) !== CombatPosition.area(target, attacker)) {
             return CanAttackResponse.CANT_ATTACK_IN_AREA;
         }
         // Across a boat's deck only content decides (sailing allows ranged and magic at sea

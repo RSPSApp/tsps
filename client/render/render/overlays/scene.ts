@@ -371,6 +371,7 @@ export function drawSceneTileOverlays(host: WebGLOsrsRendererHost, time: number,
         args.state.overheadPrayers = undefined;
         args.state.groundItems = undefined;
         if (getPerformancePolicy().reducedOverlayWork) {
+            host.overlayManager.drawEssentialScene(args);
             // Hover outline is cosmetic. Only the tile marker draws in this phase, so skip
             // updating every other overlay (the main pass updates them) and bail when idle.
             args.state.hoverEnabled = false;

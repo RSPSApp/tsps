@@ -1,3 +1,4 @@
+import { sceneryVariantsForMap, updateSceneryDoorCrossings } from "../loc/SceneryVariants";
 import { LocAnimated, type LocFrameSoundHandler } from "../loc/LocAnimated";
 import { GearVisualRegistry } from "../../custom/items/GearVisualRegistry";
 import type { MultiLocReloadGroup } from "../loc/MultiLocVarps";
@@ -166,6 +167,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             level: number;
             shape: number;
             rotation: number;
+            renderOffset?: readonly [number, number, number?];
             /** Cache locs this add replaced, so removing it restores them. */
             replacedIds?: number[];
         }
@@ -489,7 +491,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
      * Rebuilds just the door or loc geometry of the drawn instance scene from its template
      * chunks (WebGL's instance scheduleInstanceLocUpdate), not the whole scene.
      */
-    private async loadInstancePartial(partial: "door" | "loc"): Promise<void> {
+    private async loadInstancePartial(partial: "door" | "loc" | "scenery"): Promise<void> {
         const scene = this.instanceSceneMap;
         const templateChunks = this.instanceTemplateChunks;
         if (!scene || !templateChunks) return;
@@ -513,8 +515,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 terrainOverrides: this.terrainOverrides,
                 mapRegionReplacements: this.mapRegionReplacements,
                 extraLocs: this.getExtraLocs(),
-                doorOnly: partial === "door",
-                locOnly: partial === "loc",
+                doorOnly: partial === "door" || partial === "scenery",
+                locOnly: partial === "loc" || partial === "scenery",
             }, current);
             if (!current() || !mapData) return;
             this.mapsToLoad.push({ mapData, locVersion, instance: true });
@@ -529,12 +531,14 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         mapX: number,
         mapY: number,
         streamGeneration?: number,
-        partial?: "door" | "loc",
+        partial?: "door" | "loc" | "scenery",
         batch?: LocReloadBatch,
     ): Promise<void> {
         const epoch = this.mapLoadEpoch;
         this.locUpdates.applyGamemode();
         const locVersion = this.locUpdates.version(mapX, mapY);
+        const scenery = sceneryBuildOptions(this.osrsClient, mapX, mapY);
+        const variants = scenery.farOnly ? undefined : sceneryVariantsForMap(mapX, mapY);
         const input: SdMapLoaderInput = snapshotMapInput({
             persistentCache: true,
             minimapLevel: this.getPlayerRawPlane(),
@@ -542,7 +546,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             mapY,
             maxLevel: Math.max(0, Math.min(Scene.MAX_LEVELS - 1, Scene.MAX_LEVELS - 1)),
             loadNpcs: false,
-            ...sceneryBuildOptions(this.osrsClient, mapX, mapY),
+            ...scenery,
+            sceneryVariants: variants?.layouts.length ? variants : undefined,
             smoothTerrain: false,
             ...this.osrsClient.clientPlugins.objectSettings(),
             minimizeDrawCalls: true,
@@ -552,8 +557,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             terrainOverrides: this.terrainOverrides,
             mapRegionReplacements: this.mapRegionReplacements,
             extraLocs: this.getExtraLocs(mapX, mapY),
-            doorOnly: partial === "door",
-            locOnly: partial === "loc",
+            doorOnly: partial === "door" || partial === "scenery",
+            locOnly: partial === "loc" || partial === "scenery",
         });
         try {
             const mapData = await this.loadSceneData(input, () => epoch === this.mapLoadEpoch &&
@@ -800,7 +805,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             if (mapX !== undefined && mapY !== undefined && ((loc.x >> 6) !== mapX || (loc.y >> 6) !== mapY)) {
                 continue;
             }
-            out.push({ id: loc.locId, x: loc.x, y: loc.y, level: loc.level, shape: loc.shape, rotation: loc.rotation });
+            out.push({ id: loc.locId, x: loc.x, y: loc.y, level: loc.level, shape: loc.shape, rotation: loc.rotation, ...(loc.renderOffset && { renderOffset: loc.renderOffset }) });
         }
         return out.length > 0 ? out : undefined;
     }
@@ -1058,6 +1063,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             this.osrsClient.worldViewManager.interpolateEntities(cycle, this.clientTickPhase);
             updateWorldEntityMotion(this);
             ensureWorldEntityOverlaysLoaded(this, performance.now());
+            if (!this.instanceActive) updateSceneryDoorCrossings(this.osrsClient.playerEcs);
+            if (!this.instanceActive) this.sceneryVariantRefresh.update(this.mapManager.mapSquares,
+                (x, y) => this.locUpdates.scheduleReload(x, y, "scenery"), this.mapManager.worldEntityMapIds,
+                map => this.overlays?.onMapLocsRefreshed(map.mapX, map.mapY));
             this.osrsClient.camera.applySmoothing(deltaTime);
             if (scenePreview) {
                 this.playerPosUni[0] = this.osrsClient.camera.getPosX();
@@ -1510,8 +1519,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.locUpdates.onLocChange(oldId, newId, tile, level, opts);
     }
 
-    override onLocAddChange(locId: number, tile: { x: number; y: number }, level: number, shape: number, rotation: number): void {
-        this.locUpdates.onLocAddChange(locId, tile, level, shape, rotation);
+    override onLocAddChange(locId: number, tile: { x: number; y: number }, level: number, shape: number, rotation: number, renderOffset?: readonly [number, number, number?]): void {
+        this.locUpdates.onLocAddChange(locId, tile, level, shape, rotation, renderOffset);
     }
 
     override onLocDel(tile: { x: number; y: number }, level: number, shape: number, rotation: number): void {

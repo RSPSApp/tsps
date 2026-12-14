@@ -141,7 +141,16 @@ function workAtStool(player, bench) {
   const target = { house: bench.house, stool, from: player.getLocation().clone(), poses, previousAnimation: player.getSkillAnimation() ?? 0 };
   seats.set(player, target);
   player.moveTo(stool.getLocation().clone());
-  player.setPositionToFace(new Location(bench.location.x, bench.location.y, bench.location.z));
+  const benchTile = new Location(bench.location.x, bench.location.y, bench.location.z);
+  if (bench.house.setFurnitureUser) {
+    const benchObject = bench.house.furnitureObjects.find(object => object.getLocation().equals(benchTile) && !STOOLS.has(object.getId()));
+    const [stoolX, stoolY] = stool.getRenderOffset() ?? [0, 0];
+    const [benchX, benchY] = benchObject?.getRenderOffset() ?? [0, 0];
+    const dx = benchTile.x - stool.getLocation().x, dy = benchTile.y - stool.getLocation().y;
+    const turn = (Math.atan2(-dx*128-benchX+stoolX, -dy*128-benchY+stoolY) - Math.atan2(-dx, -dy))*180/Math.PI;
+    bench.house.setFurnitureUser(player, stool, (turn+540)%360-180);
+  }
+  player.setPositionToFace(benchTile);
   player.getUpdateFlag().flag(Flag.FACE_POSITION);
   player.setSkillAnimation(poses.ready);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
@@ -150,7 +159,10 @@ function workAtStool(player, bench) {
     if (seats.get(player) !== target) return;
     player.performAnimation(new Animation(poses.work));
     target.empty = new GameObject(poses.empty, stool.getLocation().clone(), stool.getType(), stool.getFace(), null);
-    for (const occupant of target.house.getPlayers()) occupant.getPacketSender().sendObject(target.empty);
+    const offset = stool.getRenderOffset();
+    if (offset) target.empty.setRenderOffset(...offset);
+    if (target.house.overrideSceneryObject) target.house.overrideSceneryObject(stool, target.empty);
+    else for (const occupant of target.house.getPlayers()) occupant.getPacketSender().sendObject(target.empty);
   }));
 }
 
@@ -173,12 +185,14 @@ function standUp(player) {
   const seat = seats.get(player);
   if (!seat) return;
   seats.delete(player);
+  seat.house.setFurnitureUser?.(player, null);
   if (player.getSkillAnimation() === seat.poses.ready) {
     player.setSkillAnimation(seat.previousAnimation);
     player.getUpdateFlag().flag(Flag.APPEARANCE);
   }
   const stool = seat.empty && drawnStool(seat);
-  if (stool) for (const occupant of seat.house.getPlayers()) occupant.getPacketSender().sendObject(stool);
+  if (stool && seat.house.overrideSceneryObject) seat.house.overrideSceneryObject(stool, null);
+  else if (stool) for (const occupant of seat.house.getPlayers()) occupant.getPacketSender().sendObject(stool);
   if (player.getPrivateArea() !== seat.house || !player.getLocation().equals(seat.stool.getLocation())
     || !isSeatedPose(seat, player.getAnimation()?.getId())) return;
   // A walk already queued goes on from the stool; otherwise the player steps back off it.

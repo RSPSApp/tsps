@@ -118,6 +118,7 @@ struct MapUniforms {
     u_roofPlaneLimit: f32,
     u_drawId: u32,
     u_isWorldEntity: u32,
+    u_previewTint: vec4<f32>,
 };
 
 @group(2) @binding(0) var<uniform> mapU: MapUniforms;
@@ -531,7 +532,7 @@ fn vs_main(
 
     var out: VertexOutput;
 
-    out.v_color = vertex.color;
+    out.v_color = vec4<f32>(mix(vertex.color.rgb, mapU.u_previewTint.rgb, mapU.u_previewTint.a), vertex.color.a);
     ${ext ? "" : "out.v_hsl = vertex.hsl;"}
 
     let material = getMaterial(vertex.textureId);

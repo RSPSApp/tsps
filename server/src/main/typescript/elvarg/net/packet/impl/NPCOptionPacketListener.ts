@@ -1,3 +1,4 @@
+import { SceneView } from "../../../game/SceneView";
 import { CrossFloor } from "../../../game/CrossFloor";
 import { World } from "../../../game/World";
 import { CombatSpells } from "../../../game/content/combat/magic/CombatSpells";
@@ -31,6 +32,7 @@ export class NPCOptionPacketListener {
     if (index < 0 || index > World.getNpcs().capacityReturn()) { trace("DROPPED: index range"); return; }
     const npc = World.getNpcs().get(index);
     if (!npc) { trace("DROPPED: npc slot empty"); return; }
+    if (!SceneView.canInteract(player, npc)) return;
     const npcOwner = npc.getOwner?.();
     if (npcOwner && npcOwner !== player) { trace("DROPPED: foreign owner", npc); return; }
     const playerBoat = BoatManager.getBoatAboard(player);
@@ -163,6 +165,7 @@ export class NPCOptionPacketListener {
     if (!player || player.getHitpoints?.() <= 0 || player.busy?.()) return false;
     if (index < 0 || index >= World.getNpcs().capacityReturn()) return false;
     const npc = World.getNpcs().get(index);
+    if (npc && !SceneView.canInteract(player, npc)) return false;
     // Utility spells (Telekinetic Grab in the Mage Training Arena) are scripted on NPCs just as
     // combat spells are: the fall-back keeps the same rune and XP handling.
     const combatSpell = CombatSpells.getCombatSpell(spellId);

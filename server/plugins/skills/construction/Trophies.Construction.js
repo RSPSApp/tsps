@@ -96,10 +96,18 @@ function refreshDisplays(house) {
   }
 }
 
+/** The active display and model for a save from before the trophy menu. */
+function legacyDisplay(buildableKey) {
+  const trophy = byKey.get(OLD_TROPHIES[buildableKey]);
+  if (!trophy) return null;
+  const tier = lowestTier(trophy);
+  return { key: DISPLAY_FOR_TIER[trophy.display][tier - 1], trophy: trophy.key, displayObjectId: trophy.locs[tier] };
+}
+
 /** An old-system trophy becomes a display of its first wood that shows it, and it counts as mounted. */
 function migrate(house, furniture, key) {
-  const trophy = byKey.get(key);
-  furniture.buildableKey = DISPLAY_FOR_TIER[trophy.display][lowestTier(trophy) - 1];
+  const replacement = legacyDisplay(furniture.buildableKey);
+  furniture.buildableKey = replacement.key;
   furniture.trophy = key;
   for (const room of house.save.rooms.flat(2)) {
     if (!room?.furniture) continue;
@@ -120,6 +128,10 @@ function trophiesOption(event) {
   if (!found) return false;
   const player = event.player;
   if (found.house.owner !== player) return player.sendMessage("Only the owner of the house can change the trophies."), true;
+  const trophy = found.furniture.trophy;
+  if (byKey.has(trophy) && !mounted(player).has(trophy)) {
+    player.setAttribute(MOUNTED_ATTRIBUTE, [...mounted(player).add(trophy)]);
+  }
   openMenu(player, found);
   return true;
 }
@@ -277,7 +289,7 @@ function talkToKqHead(player, house) {
         },
       }, "You don't scare me!", "Please don't kill me!"));
   } else {
-    const owner = house.owner.getDisplayName();
+    const owner = house.owner?.getDisplayName()??house.ownerUsername;
     chain
       .add(new NpcDialogue(0, KQ_HEAD_NPC, "Soft-thing! How dare you approach the queen of the kalphite?"))
       .add(new PlayerDialogue(1, `${owner} killed you! I can do what I like.`))
@@ -297,4 +309,4 @@ function attachTrophies(api) {
   api.onCustomEvent("interface:close", ({ player }) => openFor.delete(player));
 }
 
-Object.assign(module.exports, { attachTrophies, refreshDisplays, MOUNTED_ATTRIBUTE, _test: { talkTo, talkToKqHead, byKey, mount, install } });
+Object.assign(module.exports, { attachTrophies, refreshDisplays, legacyDisplay, MOUNTED_ATTRIBUTE, _test: { talkTo, talkToKqHead, byKey, mount, install } });

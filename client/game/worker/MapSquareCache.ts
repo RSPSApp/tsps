@@ -46,6 +46,7 @@ export function isCacheable(input: SdMapLoaderInput): boolean {
         !input.minimapOnly &&
         !input.instance &&
         !input.overrideRenderPos &&
+        !input.sceneryVariants?.layouts.length &&
         !input.extraLocs?.length &&
         !input.extraNpcs?.length
     )) return false;

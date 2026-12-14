@@ -1647,6 +1647,12 @@ export function decodeServerPacket(data: Uint8Array | ArrayBuffer): DecodedServe
             const shapeRot = reader.readByte();
             // Optional op flags (loc_add_change_v2): only the ops whose bit is set are shown.
             const opFlags = packetLength >= 9 ? reader.readByte() : undefined;
+            let renderOffset: [number, number, number?] | undefined;
+            if (packetLength >= 14) {
+                renderOffset = [reader.readSignedShort(), reader.readSignedShort()];
+                const yaw = reader.readSignedByte();
+                if (yaw) renderOffset[2] = yaw;
+            }
             return {
                 type: "loc_add_change",
                 payload: {
@@ -1656,6 +1662,7 @@ export function decodeServerPacket(data: Uint8Array | ArrayBuffer): DecodedServe
                     shape: shapeRot >> 2,
                     rotation: shapeRot & 3,
                     ...(opFlags !== undefined ? { opFlags } : {}),
+                    ...(renderOffset ? { renderOffset } : {}),
                 },
             };
         }

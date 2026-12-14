@@ -135,7 +135,7 @@ function limitMessage(furniture) {
 
 function currentFurniture(event) {
   const house = event.player.getPrivateArea();
-  if (!(house instanceof Instance.PlayerHouseInstance)) return null;
+  if (!(Instance.isHouse(house))) return null;
   const furniture = house.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   return furniture && STORAGE_ENUMS[furniture.hotspotKey] ? { house, furniture } : null;
 }

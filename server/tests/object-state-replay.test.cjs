@@ -18,6 +18,7 @@ const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { Location } = require("../dist/game/model/Location");
 const { World } = require("../dist/game/World");
+const { SceneView } = require("../dist/game/SceneView");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Task } = require("../dist/game/task/Task");
 const { TaskManager } = require("../dist/game/task/TaskManager");
@@ -211,6 +212,30 @@ test("two registrations of one shared object on a tile leave one", () => {
   ObjectManager.register(new GameObject(STAIRS, at.clone(), 10, 0, null), true);
   assert.equal(ObjectManager.objectsAt(at).length, 1);
   ObjectManager.deregister(ObjectManager.objectsAt(at)[0], true);
+});
+
+test("owner-only scenery still follows scene replay and interaction policies", (t) => {
+  const player = createPlayer("owner");
+  const sent = [];
+  player.getPacketSender = () => ({ sendObject: (object) => sent.push(object), sendObjectRemoval() {} });
+  const at = new Location(3199, 3227, 0);
+  const object = new GameObject(STAIRS, at, 10, 0, null);
+  object.setOwner(player);
+  ObjectManager.register(object, true);
+  t.after(() => ObjectManager.deregister(object, true));
+
+  let allowed = true;
+  const decide = (_viewer, target) => target === object ? allowed : undefined;
+  t.after(SceneView.registerPolicy({ actorVisible: () => undefined, objectVisible: decide, canInteract: decide }));
+  ObjectManager.onRegionChange(player, 3192, 3224);
+  assert.ok(sent.includes(object));
+  assert.equal(MapObjects.getPrivateArea(player, STAIRS, at), object);
+
+  allowed = false;
+  sent.length = 0;
+  ObjectManager.onRegionChange(player, 3192, 3224);
+  assert.ok(!sent.includes(object));
+  assert.equal(MapObjects.getPrivateArea(player, STAIRS, at), null);
 });
 
 

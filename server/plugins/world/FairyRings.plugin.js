@@ -900,6 +900,7 @@ module.exports = {
     api.onCustomEvent("fairy-rings:configure", openDial);
     api.onCustomEvent("fairy-rings:zanaris", zanaris);
     api.onCustomEvent("fairy-rings:last-destination", lastDestination);
+    api.onCustomEvent("fairy-rings:favourites", favouritesOption);
     api.onCustomEvent("fairy-rings:destinations", destinationsEvent);
     api.onPlayerLogin(sendLastOnLogin);
     api.log("registered", { rings: rings.size });

@@ -1,3 +1,4 @@
+import { sceneryVariantsForMap } from "../loc/SceneryVariants";
 import Denque from "denque";
 import { sceneryBuildOptions } from "../SceneryPolicy";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
@@ -190,6 +191,8 @@ import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS } from "./constants";
 import { markMapWorkerReady, isMapProfileEnabled } from "./mapLoadProfile";
 
+const activeLocBuilds = new WeakMap<WebGLOsrsRendererHost, Map<number, { batch: number; abort: AbortController }>>();
+
 export async function queueLoadMap(host: WebGLOsrsRendererHost, 
         mapX: number,
         mapY: number,
@@ -210,16 +213,28 @@ export async function queueLoadMap(host: WebGLOsrsRendererHost,
 
         const mapId = getMapSquareId(mapX, mapY);
         const locReloadVersion = host.locReloadVersions.get(mapId) ?? 0;
+        let locBuild: { batch: number; abort: AbortController } | undefined;
+        let active = activeLocBuilds.get(host);
+        if (locReloadBatchId !== undefined) {
+            if (!active) activeLocBuilds.set(host, active = new Map());
+            const previous = active.get(mapId);
+            if (previous && previous.batch > locReloadBatchId) {
+                host.resolveLocReloadBatchMap(locReloadBatchId, mapId, undefined);
+                return;
+            }
+            // Drop obsolete work before the newer state waits behind it on the pinned loc worker.
+            previous?.abort.abort();
+            locBuild = { batch: locReloadBatchId, abort: new AbortController() };
+            active.set(mapId, locBuild);
+        }
         const regionReplacements = new Map(host.mapRegionReplacements);
         const doorOnly =
             typeof locReloadBatchId === "number" &&
             !host.pendingLocUpdates.has(mapId) &&
-            !host.pendingLocGeometryUpdates.has(mapId) &&
             host.pendingDoorLocUpdates.has(mapId);
         const locOnly =
             typeof locReloadBatchId === "number" &&
             !host.pendingLocUpdates.has(mapId) &&
-            !host.pendingDoorLocUpdates.has(mapId) &&
             host.pendingLocGeometryUpdates.has(mapId);
         // A loc reload of the drawn instance scene builds it from its template chunks.
         const scene = host.instanceSceneMap;
@@ -233,6 +248,7 @@ export async function queueLoadMap(host: WebGLOsrsRendererHost,
                   }
                 : undefined;
         const scenery = sceneryBuildOptions(host.osrsClient, mapX, mapY);
+        const variants = instance || scenery.farOnly ? undefined : sceneryVariantsForMap(mapX, mapY);
         const input: SdMapLoaderInput = snapshotMapInput({
             mapProfileEnabled: isMapProfileEnabled(),
             persistentCache: true,
@@ -241,6 +257,7 @@ export async function queueLoadMap(host: WebGLOsrsRendererHost,
             mapY,
             maxLevel: Math.max(0, Math.min(Scene.MAX_LEVELS - 1, host.maxLevel | 0)),
             ...scenery,
+            sceneryVariants: variants?.layouts.length ? variants : undefined,
             loadNpcs: host.loadNpcs && !scenery.farOnly,
             smoothTerrain: host.smoothTerrain,
             ...host.osrsClient.clientPlugins.objectSettings(),
@@ -267,9 +284,13 @@ export async function queueLoadMap(host: WebGLOsrsRendererHost,
                 SdMapLoaderInput,
                 SdMapData | undefined,
                 SdMapDataLoader
-            >(host.dataLoader, input);
+            >(host.dataLoader, input, locBuild?.abort.signal);
         } catch (error) {
             if (definitionEpoch !== host.definitionContentEpoch) return;
+            if (locBuild?.abort.signal.aborted) {
+                host.resolveLocReloadBatchMap(locBuild.batch, mapId, undefined);
+                return;
+            }
             console.error(`[WebGLOsrsRenderer] map load failed for (${mapX}, ${mapY})`, error);
             if (typeof locReloadBatchId === "number") {
                 host.resolveLocReloadBatchMap(locReloadBatchId, mapId, undefined);
@@ -281,11 +302,18 @@ export async function queueLoadMap(host: WebGLOsrsRendererHost,
             host.pendingDoorLocUpdates.delete(mapId);
             host.queuedLocReloadBatchByMap.delete(mapId);
             return;
+        } finally {
+            if (locBuild && active?.get(mapId) === locBuild) active.delete(mapId);
         }
 
         // An obsolete build must not enter a newly rebuilt grid or mutate its
         // loading/error state, even when its map coordinates are the same.
         if (definitionEpoch !== host.definitionContentEpoch) return;
+        if (locBuild && (locBuild.abort.signal.aborted ||
+            (locReloadVersion !== (host.locReloadVersions.get(mapId) ?? 0) && host.pendingLocReloadMaps.has(mapId)))) {
+            host.resolveLocReloadBatchMap(locBuild.batch, mapId, undefined);
+            return;
+        }
 
         // Terrain includes neighbouring regions in its border. A replacement
         // arriving during this load invalidates both geometry and height data.

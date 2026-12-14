@@ -1,3 +1,5 @@
+import type { SceneryVisibility } from "../loc/SceneryVariants";
+import type { SceneLoc } from "../../rs/scene/SceneLoc";
 import { finishBuild } from "../../common/utils/BuildSteps";
 import { vec3 } from "gl-matrix";
 
@@ -55,6 +57,7 @@ export type ModelInfo = {
     priority: number;
     interactType: InteractType;
     interactId: number;
+    visibility?: SceneryVisibility;
 };
 
 export function modelRoofTile(model: ModelInfo): [number, number] {
@@ -74,11 +77,13 @@ export type DrawCommand = {
     hdLocVisibility?: number;
     hdBlendSlot?: number;
     hdBackfaces?: true;
+    visibility?: SceneryVisibility;
 };
 
 export type SceneModel = {
     model: Model;
     hdGroundTile?: [number, number];
+    sourceLoc?: SceneLoc;
     // ModelData can bake contouring directly into verticesY before lighting,
     // leaving contourVerticesY unset. Keep that classification for far meshes.
     groundConforming?: boolean;
@@ -310,6 +315,8 @@ export class SceneBuffer {
         if (command.hdTerrainGap) range.hdTerrainGap = true;
         if (command.hdBlendSlot) range.hdBlendSlot = command.hdBlendSlot;
         if (command.hdBackfaces) range.hdBackfaces = true;
+        const visibility = command.visibility ?? command.instances[0].visibility;
+        if (visibility) range.visibility = visibility;
         // Terrain ranges share identical instance data within each plane, so
         // contiguous visible chunks may be coalesced on the single-draw backend.
         if (command.instances.length === 1 && command.instances[0].contourGround === ContourGroundType.TERRAIN)
@@ -333,6 +340,16 @@ export class SceneBuffer {
         }
         this.rangeCache.set(command, range);
         return range;
+    }
+
+    /** Both versions share buffers, but may never share a draw range. */
+    *addSceneryVariant(visibility: SceneryVisibility, steps: Generator<void>): Generator<void> {
+        const starts = SCENE_COMMAND_LISTS.map(list => this[list].length);
+        yield* steps;
+        SCENE_COMMAND_LISTS.forEach((list, index) => {
+            const commands = this[list];
+            for (let i = starts[index]; i < commands.length; i++) commands[i].visibility = visibility;
+        });
     }
 
     private geometryBounds(offset: number, elements: number,

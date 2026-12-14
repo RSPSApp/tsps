@@ -1,5 +1,5 @@
 import type { Player } from "../Player";
-import { PlayerSave } from "../persistence/PlayerSave";
+import type { PlayerSave } from "../persistence/PlayerSave";
 import { MAIN_PROFILE, PLAYER_PROFILES, profileStorageKey, type PlayerProfile } from "./PlayerProfile";
 import { LOGIN_TOKENS_ATTRIBUTE } from "../../../../../net/login/LoginTokens";
 const SKIP_PERSISTENCE_ATTRIBUTE = "bot-skip-persistence";
@@ -86,6 +86,42 @@ export abstract class PlayerPersistence {
 
     protected saveOffline(_username: string, _save: PlayerSave, _reason: string, _profile: PlayerProfile = MAIN_PROFILE): void {
         throw new Error("This persistence backend does not support offline updates");
+    }
+
+    /**
+     * Commits a small, journaled account change before publishing it to the live character.
+     * Planning, the synchronous write, and publishing stay on the same game turn. The
+     * backend rejects a checkpoint if an earlier save of this character could overtake it.
+     */
+    public checkpoint(
+        username: string,
+        profile: PlayerProfile,
+        change: (save: PlayerSave, online?: Player) => boolean,
+        publish: (save: PlayerSave, online: Player) => void,
+        reason: string,
+    ): boolean {
+        const { World } = require("../../../../World") as typeof import("../../../../World");
+        const { PlayerSave } = require("./PlayerSave") as typeof import("./PlayerSave");
+        const online = World.getPlayerByName(username);
+        if (online && online.getProfile() !== profile) {
+            throw new Error("The account's other character is online.");
+        }
+        if (!online) {
+            // The login handshake can keep a loaded save in memory before World sees
+            // the character. Let it finish rather than changing the save under it.
+            const { ClientConnection } = require("../../../../../net/NetworkBuilder") as typeof import("../../../../../net/NetworkBuilder");
+            if (ClientConnection.isLoginPending(username)) throw new Error("That character's login is in progress.");
+        }
+        const save = online ? PlayerSave.fromPlayer(online) : this.load(username, profile);
+        if (!save) throw new Error("That character does not have a save.");
+        if (!change(save, online)) return false;
+        this.writeCheckpoint(username, save, reason, profile);
+        if (online) publish(save, online);
+        return true;
+    }
+
+    protected writeCheckpoint(_username: string, _save: PlayerSave, _reason: string, _profile: PlayerProfile): void {
+        throw new Error("This persistence backend does not support account checkpoints");
     }
 
     /**

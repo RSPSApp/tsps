@@ -37,6 +37,14 @@ export class OverlayManager {
         profiler.recordGauge("overlayUpdateMs", performance.now() - start);
     }
 
+    drawEssentialScene(args: OverlayUpdateArgs): void {
+        for (const overlay of this.overlays) {
+            if (!overlay.sceneEssential) continue;
+            overlay.update(args);
+            overlay.draw(RenderPhase.ToSceneFramebuffer);
+        }
+    }
+
     draw(phase: RenderPhase, viewport?: SceneViewportRect): void {
         if (!profiler.enabled) {
             for (const ov of this.overlays) this.drawOverlay(ov, phase, viewport);

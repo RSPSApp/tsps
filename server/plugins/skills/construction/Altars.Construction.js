@@ -24,7 +24,7 @@ const BURNER_SOUND = 2066;
 function lightHouseBurner(event) {
   const { player } = event;
   const house = player.getPrivateArea();
-  if (!(house instanceof Instance.PlayerHouseInstance)) return false;
+  if (!(Instance.isHouse(house))) return false;
   const furniture = house.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   const burner = BURNERS.has(furniture?.buildableKey);
   if (!burner && (!TORCHES.has(furniture?.buildableKey) || event.itemId === ItemIdentifiers.MARRENTILL)) return false;
@@ -52,6 +52,41 @@ function lightHouseBurner(event) {
   return true;
 }
 
+const FIREPLACES = new Set(["CLAY_FIREPLACE", "STONE_FIREPLACE", "MARBLE_FIREPLACE"]);
+const FIREPLACE_ANIMATION = Ids.seq("poh_fireplace_light");
+
+function lightFireplace(event) {
+  const {player} = event;
+  const house = player.getPrivateArea();
+  if (!Instance.isHouse(house)) return false;
+  const furniture = house.getFurnitureAt(event.location,event.objectId,event.object?.getType() ?? 10);
+  if (!FIREPLACES.has(furniture?.buildableKey) || house.litBurners.has(furniture)) return false;
+  if (house.isBuildingFor?.(player) ?? house.buildingMode) {
+    player.sendMessage("You can't light that in building mode.");
+    return true;
+  }
+  const inventory = player.getInventory();
+  if (!inventory.contains(ItemIdentifiers.TINDERBOX) || !inventory.contains(ItemIdentifiers.LOGS)) {
+    player.sendMessage("You need logs and a tinderbox to light the fireplace.");
+    return true;
+  }
+  // All three parlour fireplaces use one set of logs and award 80 Firemaking XP (OSRS Wiki).
+  inventory.delete(ItemIdentifiers.LOGS,1);
+  player.performAnimation(new Animation(FIREPLACE_ANIMATION));
+  player.getPacketSender().sendSound(TORCH_SOUND,0,0);
+  house.litBurners.set(furniture,Infinity);
+  player.getSkillManager().addExperiences(Skill.FIREMAKING,80);
+  house.redrawFurniture();
+  return true;
+}
+
+function extinguishFireplaces(house) {
+  const lit = [...house.litBurners.keys()].filter(furniture => FIREPLACES.has(furniture.buildableKey));
+  if (lit.length === 0) return;
+  for (const furniture of lit) house.litBurners.delete(furniture);
+  house.redrawFurniture();
+}
+
 function expireHouseBurners(house, now = World.getProcessCycle()) {
   let changed = false;
   for (const [furniture, until] of house.litBurners) if (until <= now) {
@@ -62,11 +97,12 @@ function expireHouseBurners(house, now = World.getProcessCycle()) {
 }
 
 /** Burners lit in the altar's room, each adding 50% (Wiki: Chapel). */
-function litBurners(house, location) {
+function litBurners(house, location, altar) {
   const room = house.getRoom(house.getRoomPositionAt(location));
   const now = World.getProcessCycle();
-  return Math.min(2, Object.values(room?.furnitureByLocation ?? {})
-    .filter(value => BURNERS.has(value.buildableKey) && (house.litBurners.get(value) ?? 0) > now).length);
+  const burners = Object.values(room?.furnitureByLocation ?? {})
+    .filter(value => BURNERS.has(value.buildableKey) && (house.litBurners.get(value) ?? 0) > now);
+  return house.countLitBurners?.(altar, burners) ?? Math.min(2, burners.length);
 }
 
 /**
@@ -80,7 +116,7 @@ function houseBlessing(player, house, event) {
     const furniture = house.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
     const multiplier = furniture && ALTAR_BONUS[furniture.buildableKey];
     if (!multiplier) return null;
-    const lit = litBurners(house, event.location);
+    const lit = litBurners(house, event.location, furniture);
     return { experience: bone.xp * (multiplier + lit * 0.5), message: OFFERING_MESSAGES[lit], burners: lit, site: furniture.buildableKey };
   };
 }
@@ -89,7 +125,7 @@ function houseBlessing(player, house, event) {
 function offerHouseBones(event) {
   const { player } = event;
   const house = player.getPrivateArea();
-  if (!(house instanceof Instance.PlayerHouseInstance)) return false;
+  if (!(Instance.isHouse(house))) return false;
   const furniture = house.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   if (!furniture || !ALTAR_BONUS[furniture.buildableKey]) return false;
   const request = { player, object: event.object, itemId: event.itemId, altar: { blessing: houseBlessing(player, house, event) }, handled: false };
@@ -128,4 +164,6 @@ function playHouseInstrument(event) {
   return true;
 }
 
-Object.assign(module.exports, { lightHouseBurner, expireHouseBurners, offerHouseBones, playHouseInstrument });
+const isIncenseBurner = key => BURNERS.has(key);
+
+Object.assign(module.exports, { isIncenseBurner, lightHouseBurner, lightFireplace, extinguishFireplaces, expireHouseBurners, offerHouseBones, playHouseInstrument });

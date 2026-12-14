@@ -1,3 +1,7 @@
+import {
+    clearSceneryVariants, removeSceneryVariantLayout, setSceneryVariantLayout, setSceneryVariantModes,
+    setSceneryDoorCrossing, type SceneryDoorCrossing, type SceneryVariantLayout,
+} from "../../render/loc/SceneryVariants";
 import { GearVisualRegistry } from "../../custom/items/GearVisualRegistry";
 import { SampledAnimationRegistry, type SampledAnimationRow } from "../../custom/animations/SampledAnimationRegistry";
 import type {
@@ -117,6 +121,24 @@ export function isReady(): boolean {
 }
 
 type ContentDataset = { key: string; rows: unknown[] };
+
+type ContentDatasetHandler = {
+    load(rows: unknown[]): void;
+    clear(): void;
+};
+const contentDatasetHandlers = new Map<string, ContentDatasetHandler>();
+
+/** Companion plugins register their world-scoped payloads before a connection begins. */
+export function registerContentDataset(key: string, handler: ContentDatasetHandler): void {
+    if (contentDatasetHandlers.has(key)) throw new Error(`Content dataset already registered: ${key}`);
+    contentDatasetHandlers.set(key, handler);
+}
+
+export function refreshesGamemodeWorldLocs({ key }: { key: string }): boolean {
+    return key !== "customSampledAnimations" && key !== "sceneryVariantLayout" &&
+        key !== "sceneryVariantRemove" && key !== "sceneryDoorCrossing" && key !== "sceneryVariantModes" &&
+        !contentDatasetHandlers.has(key);
+}
 const MAX_CUSTOM_ITEMS = 65022 - 50000 + 1;
 let pendingCustomItems: { count: number; rows: unknown[] } | undefined;
 
@@ -225,6 +247,8 @@ export function clearWorldOverlays(): void {
         customModIcons.clear();
         customModIconsRevision++;
     }
+    for (const handler of contentDatasetHandlers.values()) handler.clear();
+    clearSceneryVariants();
     pendingCustomItems = undefined;
     GearVisualRegistry.clear();
     worldLocChanges = [];
@@ -245,6 +269,18 @@ export function loadFromPayload(payload: {
     const sampledChanges: SampledAnimationDataset[] = [];
     for (const dataset of payload.datasets) {
         switch (dataset.key) {
+            case "sceneryVariantLayout":
+                for (const row of dataset.rows as SceneryVariantLayout[]) setSceneryVariantLayout(row);
+                break;
+            case "sceneryVariantRemove":
+                for (const id of dataset.rows as string[]) removeSceneryVariantLayout(id);
+                break;
+            case "sceneryDoorCrossing":
+                for (const row of dataset.rows as Array<SceneryDoorCrossing | {id: string}>) setSceneryDoorCrossing(row);
+                break;
+            case "sceneryVariantModes":
+                setSceneryVariantModes(dataset.rows as string[]);
+                break;
             case "mapWarpActions":
             case "mapWarpActionsAppend": {
                 if (dataset.key === "mapWarpActions") mapWarpActions.clear();
@@ -507,6 +543,8 @@ export function loadFromPayload(payload: {
                         typeof row?.level === "number",
                 );
                 break;
+            default:
+                contentDatasetHandlers.get(dataset.key)?.load(dataset.rows);
         }
     }
     ready = true;

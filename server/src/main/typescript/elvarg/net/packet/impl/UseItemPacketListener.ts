@@ -1,5 +1,6 @@
 import { ObjectDefinition } from "../../../game/definition/ObjectDefinition";
 import { MapObjects } from "../../../game/entity/impl/object/MapObjects";
+import { SceneView } from "../../../game/SceneView";
 import { World } from "../../../game/World";
 import { Location } from "../../../game/model/Location";
 import { PluginManager } from "../../../plugins/PluginManager";
@@ -131,7 +132,7 @@ export class UseItemPacketListener {
     }
 
     const target = World.getPlayers().get(targetIndex);
-    if (!target) {
+    if (!target || !SceneView.canInteract(player, target)) {
       return;
     }
 
@@ -160,8 +161,11 @@ export class UseItemPacketListener {
       return;
     }
     const target = World.getNpcs().get(targetIndex);
+    if (!target || !SceneView.canInteract(player, target)) {
+      return;
+    }
     const item = player.getInventory().getItems()[slot];
-    if (!target || !item || item.getId() !== itemId || !this.canUse(player, itemId)) {
+    if (!item || item.getId() !== itemId || !this.canUse(player, itemId)) {
       return;
     }
     const definition = target.getCurrentDefinition(player);

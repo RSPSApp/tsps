@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
 
+// Entering the world reads the accounts file; keep it off the real data/saves.
+process.env.TSPS_ACCOUNTS_FILE = path.join(require("node:fs").mkdtempSync(path.join(require("node:os").tmpdir(), "accounts-")), "accounts.json");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 
@@ -119,6 +121,42 @@ for (const child of [72, 3]) {
     assert.equal(f.p.getDialogueManager().getCurrent(), current, "stale welcome and banner clicks answer no dialogue either");
   });
 }
+
+test("a resumed connection enters the game as Play does, without the welcome screen (issue 782)", async t => {
+  const ready = captureEvents(t, "gameframe:ready");
+  const shown = captureEvents(t, "welcome-screen:shown");
+  const greeted = captureEvents(t, "welcome-screen:greeted");
+  for (const reconnect of [false, true]) {
+    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, frames: [], send(frame) { this.frames.push(Buffer.from(frame)); return true; },
+      close() {}, onData() {}, onError() {}, onClose() {} };
+    const c = new ClientConnection(channel);
+    c.loginExtension = undefined;
+    const username = "welcomeesc" + index++;
+    const save = { applyToPlayer(p) { p.setAttribute("bot-skip-persistence", true); p.setLocation(new core.Location(3222, 3218, 0)); } };
+    c.pending = { username, credentialName: username, profile: "main", passwordHash: "x", save, loginTokens: null, reconnect };
+    c.enterWorld();
+    const p = c.getPlayer();
+    assert.ok(p, "PRE: the login entered the world");
+    t.after(() => {
+      PM.emitPlayerLogout({ player: p, username });
+      core.World.getPlayers().remove(p);
+      core.TaskManager.cancelTasks(p);
+      c.cleanup("test");
+      core.World.getRemovePlayerQueue().splice(0);
+    });
+    await flush();
+    await c.idle();
+    c.processTurnPackets();
+    await flush();
+    p.getSession().flush?.();
+    const welcome = encodeWidgetSetRoot(WELCOME_SCREEN);
+    assert.equal(channel.frames.some(frame => frame.includes(welcome)), !reconnect, "the welcome screen is for a login only");
+    assert.equal(shown.includes(p), !reconnect);
+    assert.equal(greeted.includes(p), !reconnect, "no login tip on a reconnect");
+    assert.equal(channel.frames.some(frame => frame.includes("Welcome to ")), !reconnect, "nor the chatbox greeting");
+    assert.equal(ready.filter(other => other === p).length, reconnect ? 1 : 0, "plugins waiting for Play restore their interfaces");
+  }
+});
 
 test("Play cannot choose the first option of a dialogue opened before welcome", async t => {
   const f = actor(t);

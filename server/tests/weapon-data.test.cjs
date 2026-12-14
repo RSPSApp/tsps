@@ -111,6 +111,8 @@ test("held-weapon stances are the game's own families", () => {
     [6528, [2065, 2064, 11466], "Tzhaar-ket-om uses the Dharok two-handed gait"],
     [12926, [813, 1205, 1210], "blowpipe ready, halberd gait"],
     [13263, [1652, 3293, 2847], "abyssal bludgeon ready/walk/run"],
+    [21006, [813, 1205, 1210], "staff ready, halberd gait"],
+    [23626, [813, 1205, 1210], "copy: staff ready, halberd gait"],
   ];
   for (const [id, want, label] of expected) {
     const row = byId.get(id);
@@ -118,6 +120,25 @@ test("held-weapon stances are the game's own families", () => {
   }
   // 8980 is human_spellcast_degrim, not a weapon stance; the old export had it on every spear.
   assert.deepEqual(rows.filter((row) => row.standAnim === 8980).map((row) => row.name), []);
+});
+
+test("issue #795: worn Barrows weapons block as recorded, degraded or not", () => {
+  // RSProx: the sequences players played while the appearance packet showed each weapon worn.
+  const expected = [
+    [[4755, 4982, 4983, 4984, 4985, 27189], 2063, "barrow_guthan_defend"],
+    [[4726, 4910, 4911, 4912, 4913], 430, "human_spear_block"],
+    [[4718, 4886, 4887, 4888, 4889, 25516], 424, "human_unarmedblock"],
+  ];
+  for (const [ids, want, label] of expected)
+    for (const id of ids) {
+      const item = ItemDefinition.forId(id);
+      assert.equal(item.getBlockAnim(), want, `${item.getName()} (${id}): ${label}`);
+    }
+  // The degraded flails also walked like a rubber chicken and ran with an ice giant's attack.
+  for (const id of [4982, 4983, 4984, 4985]) {
+    const item = ItemDefinition.forId(id);
+    assert.deepEqual([item.standAnim, item.walkAnim, item.runAnim], [2061, 2060, 824], `${item.getName()} stance`);
+  }
 });
 
 test("attack speed is the cache's for the item, ahead of its weapon type's", () => {
@@ -254,6 +275,26 @@ test("the audited weapon families animate with their own family", () => {
   // The polestaff family has no animation of its own: the blunt pound, as the mace and warhammer.
   assert.deepEqual(styles.weaponInterfaces.POLESTAFF.fightTypes.map((key) => styles.fightTypes[key].animation),
     [401, 401, 401]);
+});
+
+test("the Dragon cane, partisans and salamanders play their recorded animations (#794)", () => {
+  // rsprox 1854: a player holding the Dragon cane attacks twice with human_axe_chop 393.
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { Item } = require("../dist/game/model/Item");
+  for (const style of WeaponInterfaces.POLESTAFF.getFightType()) {
+    assert.equal(WeaponProfiles.attackAnimation(wielding(12373, WeaponInterfaces.POLESTAFF, style), style.getAnimation()), 393);
+    assert.equal(WeaponProfiles.attackAnimation(wielding(6760, WeaponInterfaces.POLESTAFF, style), style.getAnimation()), 401,
+      "no recording of another polestaff: the type's");
+  }
+  const blocks = (id) => {
+    const player = new Player(null);
+    player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(id, 1));
+    return player.getBlockAnim();
+  };
+  // human_dspear_block: rsprox 1757, 1852 (25979), 1864 (25981, 27291), 1788, 1845 (27287).
+  for (const id of [25979, 25981, 27287, 27291, 30891]) assert.equal(blocks(id), 383, `partisan ${id}`);
+  // human_sword_def: rsprox 1607 (10147), 105513 (10149).
+  for (const id of [10146, 10147, 10148, 10149, 28834]) assert.equal(blocks(id), 388, `salamander ${id}`);
 });
 
 test("gem machetes swing at the cache's 4 ticks, and the twisted bow at its 6", () => {

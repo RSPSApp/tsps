@@ -1,6 +1,10 @@
 # World map
 
-The world map is interface 595, opened as an overlay from the minimap's world map orb (`orbs:worldmap`, 160:55). The client draws the map itself; the server tells it where the player is through clientscript `worldmap_transmitdata` (1749), whose first argument is the player's coordinate (the other two are null, sent as -1).
+The world map is interface 595, opened as an overlay from the minimap's world map orb (`orbs:worldmap`, 160:55). The client draws the map itself; the server tells it where the player is through clientscript `worldmap_transmitdata` (1749), which takes three coordinates, -1 for none:
+
+1. the player (varc 188, `worldmap_youarehere`);
+2. a clue (varc 1078, `worldmap_clue`): no live capture sends one, and neither does the server;
+3. the player's grave (varc 401, `worldmap_gravestone`). See [The grave](#the-grave).
 
 ## The player's position
 
@@ -10,6 +14,15 @@ Facts from a live OSRS capture (rsprox) of a player opening the map and running 
 - **While the map is open**, the server runs 1749 again **every 3 ticks**, counted from the tick the map opened on, **only if the position changed** since the last time it was sent. Opening at tick 15787, the player started running at 15790: nothing was sent at 15790, then 15793, 15796 and 15799 each sent a new position.
 - **The position sent** is the player's tile at the start of that tick, one step behind where the same tick's player update moves them.
 - **On closing** (`if_closesub` of 595), the updates stop.
+
+## The grave
+
+The map's own clientscripts draw the gravestone marker from the third argument. In the live captures of the map opened with a grave standing ([rsprox.net](https://rsprox.net/database) recordings 1084 and 1104):
+
+- **It is sent every time 1749 is**, on opening and in each position update, and is -1 without a grave. (Both recordings show the opening; the updates are from a capture that is not on rsprox.net.)
+- **It is the grave's own tile**, which is not always `gravestone_creation_death_coord`. In 1084 the death was at 3630,9817 and the map got 3658,9815. In 1104 the death was at 1485,9631 on plane 0, and the map got 1440,9626 on plane 1, where the grave NPC is then added.
+
+Not captured: the grave appearing, moving or going while the map is open and the player stands still. The server sends 1749 again at the next 3-tick update.
 
 ## Aboard a boat
 
@@ -21,10 +34,11 @@ From a second capture of a player opening the map, boarding a boat, and sailing 
 ## Implementation
 
 - `PacketSender.toggleWorldMap` opens and closes the map. Opening sends the position from `worldMapLocation()` (the player's tile, or the boat's `Boat.worldTile()` aboard) through `sendWorldMapPosition`, which remembers the last position sent (`getWorldMapPosition`).
-- `server/plugins/interface/WorldMapPosition.plugin.js` sends the updates. On each player tick it counts the ticks since the map opened, and every 3 ticks it sends the position if it differs from the last one sent:
+- `sendWorldMapPosition` gets the grave from the `world-map:markers` event, which the Gravestones plugin answers, and remembers it too (`getSentWorldMapGrave`).
+- `server/plugins/interface/WorldMapPosition.plugin.js` sends the updates. On each player tick it counts the ticks since the map opened, and every 3 ticks it sends the position if it, or the grave, differs from the last one sent:
   - **On land:** the start-of-tick position.
   - **Aboard:** boats move after the players, so the player is queued and a `BoatManager.onAfterTick` listener sends the boat's tile once it has moved.
-- `server/tests/world-map-position.test.cjs` replays both captures' ticks and checks the same sends.
+- `server/tests/world-map-position.test.cjs` replays both captures' ticks and checks the same sends, and the grave argument.
 
 ## Chunk regions
 

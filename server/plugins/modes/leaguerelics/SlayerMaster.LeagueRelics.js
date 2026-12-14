@@ -7,12 +7,14 @@
  *   herb sack and looting bag cost no points (the unlocks still take a click: ours).
  * - The 100th kill of each Slayer monster gives 1,000 to 15,000 bonus Slayer XP by its Slayer
  *   requirement (ours: in a straight line from level 1 to 99), with the usual multipliers.
- * Not here: the Brimstone and Larran's keys anywhere (they follow the league's areas).
+ * - A kill may drop a Brimstone key with Great Kourend unlocked and a Larran's key with the Wilderness unlocked, in
+ *   any area (Wiki; Keys.Slayer.js rolls them, on "slayer:keys-anywhere").
  */
 const Common = require("./Common.LeagueRelics");
 
 const KILLS_ATTRIBUTE = "league:slayer-kills";
 
+let api;
 let core;
 let effect;
 let freeItems;
@@ -51,7 +53,20 @@ function taskKill({ player, npc }) {
   player.sendMessage(Common.message("slayerBonusXp", { xp: xp.toLocaleString("en-US") }));
 }
 
-module.exports = function attach(api) {
+const KONAR = 8;
+const KRYSTILIA = 7;
+
+function keysAnywhere(query) {
+  if (!active(query.player)) return;
+  const areas = { player: query.player };
+  api.emitCustomEvent("league:areas", areas);
+  const has = (id) => Array.isArray(areas.unlocked) && areas.unlocked.includes(id);
+  if (has(effect.keyAreas.kourend)) query.masters.push(KONAR);
+  if (has(effect.keyAreas.wilderness)) query.masters.push(KRYSTILIA);
+}
+
+module.exports = function attach(pluginApi) {
+  api = pluginApi;
   core = api.core;
   effect = Common.data.effects.slayerMaster;
   freeItems = new Set(effect.freeItems.map((name) => core.ItemIdentifiers[name]));
@@ -59,6 +74,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:always-on-task", alwaysOnTask);
   api.onCustomEvent("slayer:reward-cost", rewardCost);
   api.onCustomEvent("slayer:task-kill", taskKill);
+  api.onCustomEvent("slayer:keys-anywhere", keysAnywhere);
 };
 
 module.exports.KILLS_ATTRIBUTE = KILLS_ATTRIBUTE;

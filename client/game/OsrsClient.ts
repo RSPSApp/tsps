@@ -168,6 +168,7 @@ import {
     subscribeWorldEntityInfo,
 } from "../network/ServerConnection";
 import type { WorldEntityInfoPayload } from "../network/ServerConnection";
+import { onClientPreferencesChangedElsewhere } from "./preferences";
 import { sendSetHeading } from "../network/serverConnection/outgoing/movement";
 import type {
     CollectionLogServerPayload,
@@ -183,10 +184,13 @@ import type {
 import {
     sendEmote as netSendEmote,
     sendBankCustomQuantity,
+    LOGIN_FLAG_RECONNECT,
     LOGIN_FLAG_REMEMBER,
+    LOGIN_FLAG_SESSION,
     LOGIN_FLAG_TOKEN,
     disposeServerConnection,
     forgetRememberedLogin,
+    getSessionLoginFlags,
     sendHandshake,
     sendLogin,
     sendInteractStop,
@@ -2653,6 +2657,15 @@ export class OsrsClient {
         const menuClick = (action: MenuActionData) => this.clientPlugins.onMenuOptionClicked(action);
         menuClickListeners.add(menuClick);
         this.serverSubscriptions.push(() => menuClickListeners.delete(menuClick));
+
+        this.serverSubscriptions.push(onClientPreferencesChangedElsewhere(() => {
+            // Another tab signed in or out: the Play screen shows the account it would log in to.
+            // A form the player opened here stays.
+            const { loginIndex } = this.loginState;
+            if (loginIndex === LoginIndex.WELCOME || loginIndex === LoginIndex.WELCOME_DISPLAY_NAME) {
+                this.loginState.showRememberedLogin();
+            }
+        }));
 
         this.initCustomInterfaces();
         this.initWidgetInteractionController();
@@ -6229,7 +6242,7 @@ export class OsrsClient {
             this.loginState.username.trim(),
             this.loginState.password,
             revision,
-            this.loginState.rememberUsername ? LOGIN_FLAG_REMEMBER : 0,
+            this.loginState.rememberUsername ? LOGIN_FLAG_REMEMBER : LOGIN_FLAG_SESSION,
         );
     }
 
@@ -6254,11 +6267,22 @@ export class OsrsClient {
     /**
      * Keeps the remembered-login token the server sent with an accepted login, or forgets this
      * server's remembered account after a login without "Remember username". A password login
-     * replaces (and revokes) whatever this browser remembered before.
+     * replaces (and revokes) whatever this browser remembered before. A reconnect only renews its
+     * own entry: another tab may have remembered a different account since. `loginFlags` are the
+     * login's LOGIN_FLAG_*; a LOGIN_FLAG_SESSION token is never kept here.
      */
-    onLoginAccepted(loginToken: string | undefined, displayName: string | undefined): void {
+    onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
         const state = this.loginState;
+        state.password = "";
         const previous = state.getRememberedLogin();
+        if (loginFlags & LOGIN_FLAG_SESSION) loginToken = undefined;
+        if (loginFlags & LOGIN_FLAG_RECONNECT) {
+            const username = displayName || state.username.trim();
+            if (loginToken && previous?.username.toLowerCase() === username.toLowerCase()) {
+                state.rememberLogin(username, loginToken);
+            }
+            return;
+        }
         if (previous && !state.loginWithToken) forgetRememberedLogin(previous.username, previous.token);
         if (loginToken) {
             state.rememberLogin(displayName || state.username.trim(), loginToken);
@@ -6400,9 +6424,19 @@ export class OsrsClient {
         this.loginState.loginWithToken = false;
         if (usedToken && errorCode === LoginErrorCode.INVALID_CREDENTIALS) {
             // The remembered login expired or was signed out: ask for the password instead.
-            this.loginState.forgetRememberedLogin();
+            // Another tab may have remembered a different account since.
+            const username = this.loginState.username.trim().toLowerCase();
+            if (this.loginState.getRememberedLogin()?.username.toLowerCase() === username) {
+                this.loginState.forgetRememberedLogin();
+            }
             this.loginState.promptCredentials(true);
             this.loginState.setResponse("", "Your saved login has expired.", "Please enter your password.", "");
+            this.updateGameState(GameState.LOGIN_SCREEN);
+            return;
+        }
+        if (errorCode === LoginErrorCode.INVALID_CREDENTIALS && getSessionLoginFlags() & LOGIN_FLAG_RECONNECT) {
+            this.loginState.promptCredentials(true);
+            this.loginState.setResponse("", "Your session has ended.", "Please enter your password.", "");
             this.updateGameState(GameState.LOGIN_SCREEN);
             return;
         }

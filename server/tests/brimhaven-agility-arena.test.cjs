@@ -30,6 +30,9 @@ init({
   emitCustomEvent(event, award) {
     if (event === "collection-log:obtain") collectionAwards.push(award);
     if (event === "brimhaven-agility-arena:streak") streakEvents.push(award);
+    if (event === "minigame:points" && award.minigame === "brimhaven-agility-arena") {
+      award.points *= award.player.ticketBoost ?? 1;
+    }
     if (event === "minigame:points" && award.minigame === "brimhaven-vouchers") award.points *= voucherBoost;
   },
 });
@@ -219,6 +222,7 @@ test("content that raises the vouchers alone leaves the ticket as it was", () =>
     voucherBoost = 1;
   }
   assert.deepEqual([p.inventory.get(TICKET), p.inventory.get(VOUCHER)], [1, 2]);
+  assert.equal(stateOf(p).ticketStreak, 1, "voucher-only bonuses do not count towards the ticket streak");
   assert.ok(p.messages.includes("You have received 1 Agility Arena Tickets and 2 Brimhaven Vouchers!"));
 });
 
@@ -616,6 +620,26 @@ test("a missed pressure pad knocks the player back off it", () => {
   stepTrap(p, trapSpanAt(2800, 9557), { x: 2801, y: 9557 });
   settle();
   assert.deepEqual([p.x, p.y, p.hits.length, p.xp], [2801, 9557, 1, 0]);
+});
+
+test("doubled tickets reach the 30-ticket streak after 15 clean tags and reset on a missed pillar", () => {
+  advanceCycle();
+  const runner = player({ agility: 50 });
+  runner.ticketBoost = 2;
+  setActive(tileOfId(3608));
+  for (let i = 0; i < 15; i++) {
+    tagActive(runner);
+    advanceCycle();
+    setActive(tileOfId(3608));
+  }
+  const mine = streakEvents.filter((event) => event.player === runner);
+  assert.deepEqual(mine.slice(-2).map((event) => event.tickets), [28, 30]);
+  assert.equal(runner.inventory.get(TICKET), 30);
+
+  advanceCycle();
+  setActive(tileOfId(3608));
+  tagActive(runner);
+  assert.equal(streakEvents.filter((event) => event.player === runner).at(-1).tickets, 2);
 });
 
 test("30 tags in a row tell Leagues 30 tickets, and one missed pillar starts the count over", () => {

@@ -69,3 +69,13 @@ test("a kept item with no room is dropped, not destroyed", (t) => {
   assert.equal(item.getId(), I.ABYSSAL_WHIP);
   assert.equal(messages.filter((message) => message.includes("hold all")).length, 0);
 });
+
+test("an ordinary death still moves a kept worn item into the pack", (t) => {
+  t.mock.method(ItemOnGroundManager, "registerLocation", () => null);
+  const { player } = fullyLoaded(PlayerRights.NONE);
+
+  die(player);
+
+  assert.deepEqual(ids(player.getEquipment()), []);
+  assert.equal(ids(player.getInventory()).length, 3);
+});

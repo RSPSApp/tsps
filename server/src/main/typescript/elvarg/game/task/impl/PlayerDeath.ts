@@ -306,28 +306,21 @@ export class PlayerDeathTask extends Task {
 
         // Reset items
         player.getInventory().resetItems().refreshItems();
-        if (PlayerDeathTask.keepsEverything(player)) {
-            return PlayerDeathTask.leaveWornOn(player, itemsToKeep);
-        }
-        player.getEquipment().resetItems().refreshItems();
+        if (PlayerDeathTask.keepsEverything(player)) PlayerDeathTask.leaveWornOn(player, itemsToKeep);
+        else player.getEquipment().resetItems().refreshItems();
         return itemsToKeep;
     }
 
     /**
      * A death that keeps everything leaves the kept worn items worn: moved to the inventory they
-     * don't all fit. Returns the kept items the inventory still has to take.
+     * don't all fit. Whatever a hook took, or a preset item, still goes.
      */
-    private static leaveWornOn(player: Player, kept: Item[]): Item[] {
+    private static leaveWornOn(player: Player, kept: Item[]): void {
         const equipment = player.getEquipment();
-        const worn = new Set<Item>();
         equipment.getItems().forEach((item, slot) => {
-            if (item.getId() <= 0) return;
-            // Whatever a hook took, or a preset item, still goes.
-            if (kept.includes(item)) worn.add(item);
-            else equipment.setItem(slot, new Item(-1, 0));
+            if (item.getId() > 0 && !kept.includes(item)) equipment.setItem(slot, new Item(-1, 0));
         });
         equipment.refreshItems();
-        return kept.filter((item) => !worn.has(item));
     }
 
     /**
@@ -344,7 +337,9 @@ export class PlayerDeathTask extends Task {
 
     /** The items a death let the player keep, back in the inventory; what has no room is dropped, never lost. */
     public static returnKeptItems(player: Player, items: Item[]): void {
+        const worn = player.getEquipment?.().getItems() ?? [];
         for (const it of items) {
+            if (worn.includes(it)) continue;
             const item = it.clone();
             if (player.getInventory().canTake(item)) {
                 player.getInventory().addItem(item);

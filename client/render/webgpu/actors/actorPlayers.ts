@@ -10,7 +10,7 @@ import { Model } from "../../../rs/model/Model";
 import type { TextureLoader } from "../../../rs/texture/TextureLoader";
 import { buildActorNormalData } from "../../buffer/ActorNormals";
 import { SceneBuffer, getModelFacesFiltered } from "../../buffer/SceneBuffer";
-import { LabelPose, LabelRig } from "../../player/LabelPose";
+import { LabelPose, LabelRig, needsWholeNumberPose } from "../../player/LabelPose";
 
 /**
  * CPU-posed player geometry for the WebGPU backend.
@@ -245,6 +245,7 @@ export class PlayerPoseGeometry {
         anim: { seqId: number; frameIdx: number; interpolation?: ActorInterpolation; overlaySeqId?: number; overlayFrameIdx?: number },
     ): Float32Array | undefined {
         if (this.removeVertexSnapping === false && !anim.interpolation?.base) return undefined;
+        if (this.removeVertexSnapping !== true && needsWholeNumberPose(anim.seqId | 0)) return undefined;
         if (GearVisualRegistry.hasAlignment(base.baseModel, anim.seqId, anim.overlaySeqId)) return undefined;
         const cached = this.poseCache.get(key);
         if (cached !== undefined) {

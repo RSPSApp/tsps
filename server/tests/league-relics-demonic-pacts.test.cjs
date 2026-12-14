@@ -1802,12 +1802,38 @@ test("Map of Alacrity: every destination is open floor to walk from, landed on a
   const picked = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations).filter((destination) => destination.note);
   assert.ok(picked.length >= 15, "the explicit picks keep their note");
   const rows = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations);
-  assert.equal(rows.length, 78, "74 with an agility-shortcuts.json entry, 4 without (two of those cross in the GodWars plugin)");
+  assert.deepEqual(ALACRITY_DATA.areas.map((entry) => entry.destinations.length), [25, 7, 7, 20, 15, 15, 15, 6, 18, 13], "every row of the Wiki map (#7849)");
+  assert.deepEqual(rows.filter((destination) => !destination.shortcut).map((destination) => destination.name), [
+    "God wars dungeon: Crack (agility entrance)", "God wars dungeon: Saradomin rope", "Observatory: Grapple",
+    "Musa point: Grapple", "Viyeldi caves: Rope", "Tlati rainforest: Rock climb",
+  ]);
+  for (const [name, quest] of [["Kharazi jungle: Vine", "Legends' Quest"], ["Shaman caves: Crevice", "Legends' Quest"], ["Tonali cavern: Log balance", "The Final Dawn"], ["Tonali cavern: Stepping stone", "The Final Dawn"], ["Darkmeyer: Wall rocks", "Sins of the Father"]]) {
+    assert.equal(rows.find((destination) => destination.name === name).quest, quest, name);
+  }
   const rope = rows.find((destination) => destination.name === "God wars dungeon: Saradomin rope");
   assert.deepEqual([rope.x, rope.y, rope.z], [2912, 5299, 2], "the rope's top on plane 2: plane 0 there is a closed-off map square");
+  // The end of each row's own crossing: the slayer crevices by their monsters, the Darkmeyer wall's end outside the city.
+  for (const [name, x, y] of [["Wilderness slayer cave: Jellies", 3434, 10095], ["Wilderness slayer cave: Lesser demons", 3334, 10123], ["Darkmeyer: Wall climb", 3673, 3375]]) {
+    const row = rows.find((destination) => destination.name === name);
+    assert.deepEqual([row.x, row.y], [x, y], name);
+  }
   const stones = rows.find((destination) => destination.name === "Waterfall: Stepping stones");
   assert.deepEqual([stones.x, stones.y, stones.shortcut], [2925, 2947, "Stepping stones (Karamja)"], "the stones' south end");
   assert.equal(rows.find((destination) => destination.name === "Viyeldi caves: Rope").quest, "Legends' Quest");
+});
+
+test("Map of Alacrity: each destination's tile is in its menu's area, so that unlocking the area opens it (#7849)", () => {
+  require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks").init({ core });
+  const { areaAt } = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  const elsewhere = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations
+    .map((destination) => ({ name: destination.name, at: areaAt(DP, destination.x, destination.y), menu: entry.area }))
+    .filter((row) => row.at !== null && row.at !== row.menu)
+    .map((row) => `${row.name}: ${row.at}`));
+  // These tiles belong to a neighbouring area by the server's borders; none is Misthalin (1), which this league never opens.
+  assert.deepEqual(elsewhere, [
+    "Ice dungeon: Giants tunnel: 2", "Trollheim: Wilderness climb: 11",
+    "Barbarian outpost: Basalt causeway: 8", "Sinclair mansion: Log balance: 8", "Stronghold slayer cave: Tunnel: 7",
+  ]);
 });
 
 test("Evil Eye: Teleport's area submenu, carried or worn, lists its destinations; a pick casts the eye's recorded teleport to the tile, and Last-destination goes back", () => {

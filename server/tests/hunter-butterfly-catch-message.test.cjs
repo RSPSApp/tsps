@@ -14,7 +14,7 @@ before(async()=>{
   C.H.core=core;C.H.data=require('../plugins/skills/hunter/Data.Hunter').build(core);
   C.H.api={emitCustomEvent(name,payload){if(name==='hunter:barehand-caught')barehanded.push(payload);if(name==='hunter:impling-caught')implings.push(payload);}};
 });
-function fixture(t,net=I.BUTTERFLY_NET,jar=false){
+function fixture(t,net=I.INSECT_NET,jar=false){
   const channel={kind:'test',remoteAddress:'127.0.0.1',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}};
   const p=new Player(new PlayerSession(channel),new core.Location(2337,3604)),messages=[],xp=[],graphics=[],animations=[];
   p.setIndex(1700);p.setUsername('butterfly-test');p.setRegistered(true);p.setNeedsPlacement(false);p.setHitpoints(10);
@@ -40,14 +40,14 @@ function fixture(t,net=I.BUTTERFLY_NET,jar=false){
 }
 // Game ticks: the Hunter clock, then the engine's tasks.
 const ticks=n=>{for(let i=0;i<n;i++){C.H.tick++;core.TaskManager.process();}};
-for(const net of [I.BUTTERFLY_NET,I.MAGIC_BUTTERFLY_NET]){
+for(const net of [I.INSECT_NET,I.MAGIC_INSECT_NET]){
   test('net '+net+' without a jar reports a net catch at level15',t=>{
     const f=fixture(t,net);f.catchNpc();
     assert.deepEqual(f.messages,['You catch and release the ruby harvest butterfly.']);
     assert.deepEqual(f.xp,[24]);assert.equal(f.p.getInventory().getAmount(I.RUBY_HARVEST),0);
     assert.equal(f.graphics.length,1,'the let-go creature shows its release graphic');
     assert.ok(f.sounds.includes(2623),'the throw sound');
-    assert.deepEqual(f.animations,[net===I.MAGIC_BUTTERFLY_NET?6605:6606]);
+    assert.deepEqual(f.animations,[net===I.MAGIC_INSECT_NET?6605:6606]);
     assert.ok(f.sounds.includes(7870),'and its release sound');
     assert.ok(C.H.hidden.has(f.npc),'the released butterfly is gone');
   });
@@ -65,7 +65,7 @@ for(const net of [I.BUTTERFLY_NET,I.MAGIC_BUTTERFLY_NET]){
 const barehanded=[];
 
 // rsprox 95 and local 101557 (barehanded), local 105662 and 106000 (netted).
-for(const [name,net] of [['a net',I.BUTTERFLY_NET],['bare hands',null]]){
+for(const [name,net] of [['a net',I.INSECT_NET],['bare hands',null]]){
   test('a sapphire glacialis let go with '+name+' is only released',t=>{
     const f=fixture(t,net);f.p.getSkillManager().setMaxLevel(core.Skill.HUNTER,99).setCurrentLevels(core.Skill.HUNTER,99);
     Catching.catchNpc({player:f.p,npc:f.npc,npcId:core.NpcIdentifiers.SAPPHIRE_GLACIALIS});
@@ -83,7 +83,7 @@ test('hands15 still reject, while hands25 keep native catch/release text and XP'
   // hunter:barehand-caught with the creature's name (a league's moonlight moth task reads it).
   assert.deepEqual(barehanded.filter(e=>e.player===f.p).map(e=>e.name),['ruby harvest butterfly']);
 });
-for(const [name,net] of [['a net',I.BUTTERFLY_NET],['bare hands',null]]){
+for(const [name,net] of [['a net',I.INSECT_NET],['bare hands',null]]){
   test('a miss with '+name+' follows the butterfly and tries again every 4 ticks until it is caught',t=>{
     const f=fixture(t,net);f.p.getSkillManager().setMaxLevel(core.Skill.HUNTER,25).setCurrentLevels(core.Skill.HUNTER,25);
     f.miss();f.catchNpc();
@@ -131,7 +131,7 @@ test('a ruby harvest boost adds to drained Attack, up to base + boost, like a po
 });
 
 // Leagues' "Catch a Lucky Impling bare-handed": the caught event says which impling and whether a net was used.
-for(const [net,expected] of [[null,true],[I.BUTTERFLY_NET,false]]){
+for(const [net,expected] of [[null,true],[I.INSECT_NET,false]]){
   test('a lucky impling caught '+(expected?'bare-handed':'with a net')+' says so',t=>{
     const f=fixture(t,net);implings.length=0;if(net)f.p.getInventory().adds(I.IMPLING_JAR,1);
     f.p.getSkillManager().setMaxLevel(core.Skill.HUNTER,99).setCurrentLevels(core.Skill.HUNTER,99);

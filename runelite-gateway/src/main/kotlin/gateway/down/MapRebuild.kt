@@ -1,7 +1,7 @@
 package gateway.down
 
 import gateway.tsps.TspsPacket
-import net.rsprot.protocol.game.outgoing.map.RebuildNormalV2
+import net.rsprot.protocol.game.outgoing.map.RebuildNormalV3
 import net.rsprot.protocol.game.outgoing.map.RebuildRegionV2
 import net.rsprot.protocol.game.outgoing.map.util.RebuildRegionZone
 import net.rsprot.protocol.message.OutgoingGameMessage
@@ -28,7 +28,7 @@ sealed class MapRebuild(val zoneX: Int, val zoneZ: Int) {
 
     /** `REBUILD_NORMAL` (141): `u16 zoneX, u16 zoneZ, u8 keep, u16 keyCount, keys`. */
     class Normal(zoneX: Int, zoneZ: Int) : MapRebuild(zoneX, zoneZ) {
-        override fun toMessage() = RebuildNormalV2(zoneX, zoneZ, MAIN_WORLD_AREA)
+        override fun toMessage() = RebuildNormalV3(zoneX, zoneZ, MAIN_WORLD_AREA)
     }
 
     /**

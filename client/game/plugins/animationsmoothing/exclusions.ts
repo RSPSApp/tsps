@@ -25,6 +25,10 @@ export const EXCLUDED_SEQUENCES: ReadonlySet<number> = new Set([
     9493, // toa_sot_cast_b
     8499, // basilisk_knight_melee
     11291, // wgs_heroic_climb_success_two
+    // An idle helm barely moves: blended, its few authored poses turn into a visible wobble.
+    13334, // sailing_alpha_helm_raft01_inactive01
+    13345, // sailing_alpha_helm_small01_inactive01
+    13356, // sailing_helm_3x8_inactive01
 ]);
 
 /** NPCs whose idle poses break when blended: the wyrm and the tree spirits. */

@@ -24,8 +24,9 @@ const has = (player, name) => names(player, name).length > 0;
 function variant({ player, npcId }) {
   const state = progress(player);
   if (npcId === VIERO) {
-    if (has(player, "Redberry antelope")) return "standard-dialogue-with-redberry-antelope-in-the-inventory";
+    // Given once, a spare dish stays: he has had enough (Transcript:Viero; which talk plays then is inferred).
     if (state >= 3) return "standard-dialogue-after-giving-him-redberry-antelope";
+    if (has(player, "Redberry antelope")) return "standard-dialogue-with-redberry-antelope-in-the-inventory";
     if (state >= 1) return "standard-dialogue-subsequent-dialogue-after-choosing-yes";
     return has(player, "Raw sunlight antelope") ? "standard-dialogue-with-raw-sunlight-antelope-in-inventory" : null;
   }

@@ -18,6 +18,10 @@ export const LOGIN_FLAG_REMEMBER = 1;
 export const LOGIN_FLAG_TOKEN = 2;
 /** The client handles the character list and picks a character after login. */
 export const LOGIN_FLAG_CHARACTER_SELECT = 4;
+/** Asks for a token that only resumes this session (SessionTokens); with LOGIN_FLAG_TOKEN, the password field holds it. */
+export const LOGIN_FLAG_SESSION = 8;
+/** The client logs back in by itself after its connection dropped. */
+export const LOGIN_FLAG_RECONNECT = 16;
 
 export interface LoginTokenEntry {
     hash: string;

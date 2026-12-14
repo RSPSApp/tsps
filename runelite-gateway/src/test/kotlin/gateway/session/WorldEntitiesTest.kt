@@ -4,7 +4,7 @@ import gateway.cache.Cache
 import gateway.config.GatewayConfig
 import gateway.down.World as WorldUpdates
 import net.rsprot.protocol.message.OutgoingGameMessage
-import net.rsprot.protocol.game.outgoing.zone.header.UpdateZonePartialEnclosed
+import net.rsprot.protocol.game.outgoing.zone.header.UpdateZonePartialEnclosedV2
 import gateway.tsps.TspsPacket
 import gateway.tsps.TspsServerPacket
 import gateway.tsps.TspsWriter
@@ -80,7 +80,7 @@ class WorldEntitiesTest {
         val first = tick().activeWorlds.single()
         assertTrue(first.added)
         updates.flushDeck(first.worldId, rebuilt = first.added)
-        val firstZone = sent.single() as UpdateZonePartialEnclosed
+        val firstZone = sent.single() as UpdateZonePartialEnclosedV2
         val expected = ByteArray(firstZone.payload.readableBytes()).also { firstZone.payload.getBytes(firstZone.payload.readerIndex(), it) }
         firstZone.payload.release()
         sent.clear()
@@ -102,7 +102,7 @@ class WorldEntitiesTest {
         assertTrue(readded.added, "real InfoProtocols must re-add the retained avatar")
         updates.flushDeck(readded.worldId, rebuilt = readded.added)
         assertEquals(1, sent.size, "the rebuilt hull needs its already-consumed deck locs")
-        val restored = sent.single() as UpdateZonePartialEnclosed
+        val restored = sent.single() as UpdateZonePartialEnclosedV2
         val actual = ByteArray(restored.payload.readableBytes()).also { restored.payload.getBytes(restored.payload.readerIndex(), it) }
         assertTrue(expected.contentEquals(actual), "re-added world receives the actual encoded deck loc")
         restored.payload.release()
@@ -226,7 +226,7 @@ class WorldEntitiesTest {
         assertTrue(sent.isEmpty())
         updates.flushDeck(worldId, rebuilt)
         val result = sent.map { message ->
-            val zone = message as UpdateZonePartialEnclosed
+            val zone = message as UpdateZonePartialEnclosedV2
             val bytes = ByteArray(zone.payload.readableBytes()).also { zone.payload.getBytes(zone.payload.readerIndex(), it) }
             zone.payload.release()
             "${zone.zoneX},${zone.zoneZ},${zone.level}:" + bytes.joinToString("") { "%02x".format(it) }

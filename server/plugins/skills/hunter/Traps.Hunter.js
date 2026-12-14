@@ -322,7 +322,7 @@ function collect(event, reset = false, check = true) {
   const def = H.data.traps[trap.kind];
   if (!begin(player, def.dismantleTicks ?? 2, def.dismantle ?? ANIM.TAKE, () => {
     if (!H.traps.has(trap) || !owned(player, object) || !catchExchange(player, [], items)) return;
-    if (trap.state === "caught") xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc);
+    if (trap.state === "caught") xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc, { catches: trap.catches ?? 1 });
     const { kind, location, base } = trap;
     const caught = trap.state === "caught";
     remove(trap);
@@ -578,9 +578,11 @@ function process() {
 
 /** The catch's loot and XP, as content may change them ("hunter:rewards", a league relic's doubled box traps). */
 function rewardsFor(player, trap) {
-  const request = { player, kind: trap.kind, npcId: trap.creature.npc, rewards: catchRewards(trap), xp: trap.creature.xp };
+  const request = { player, kind: trap.kind, npcId: trap.creature.npc, rewards: catchRewards(trap), xp: trap.creature.xp, catches: 1 };
   H.api.emitCustomEvent("hunter:rewards", request);
   trap.xp = request.xp;
+  // `catches`: how many creatures the catch counts as (a league relic's doubled box traps; rsprox 120: the task count rises by 2).
+  trap.catches = request.catches;
   return request.rewards;
 }
 

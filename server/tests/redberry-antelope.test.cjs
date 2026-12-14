@@ -44,4 +44,6 @@ test('ask, cook and hand over: the variants follow progress, the items change at
   assert.equal(count(p, I.REDBERRY_ANTELOPE), 0);
   assert.deepEqual(completed, [['league:complete-task', 'give-a-dwarf-redberry-antelope']]);
   assert.equal(hooks.variant({ player: p, npcId: VIERO }), 'standard-dialogue-after-giving-him-redberry-antelope');
+  p.getInventory().adds(I.REDBERRY_ANTELOPE, 1); // a spare from a remake
+  assert.equal(hooks.variant({ player: p, npcId: VIERO }), 'standard-dialogue-after-giving-him-redberry-antelope');
 });

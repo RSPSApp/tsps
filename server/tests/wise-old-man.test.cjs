@@ -103,7 +103,15 @@ const give = (player, tier) => { const reward = plugin().rollReward(player, tier
 test("asking for a job gives a task and the L4 task needs a delivery", async (t) => {
   const f = character(t, [3088, 3254, 0]);
   const npc = man(t, f);
+  const chains = [], manager = f.player.getDialogueManager(), start = manager.startDialogues.bind(manager);
+  t.mock.method(manager, "startDialogues", (chain, owner) => { chains.push([...chain.getDialogues().values()]); return start(chain, owner); });
   assert.ok(await choose(f, npc, "Is there anything I can do for you?"));
+  const job = chains.find((entries) => entries.length >= 3 && entries[0] instanceof core.PlayerDialogue);
+  assert.ok(job, "the player's line opens the job");
+  chains.length = 0;
+  assert.ok(await choose(f, npc, "What did you ask me to do?"));
+  const repeat = chains.find((entries) => entries[0] instanceof core.PlayerDialogue);
+  assert.ok(repeat && !String(repeat[1].text).startsWith("Greetings"), "the request answers, no second greeting");
   const state = plugin().parse(f.player);
   assert.ok(state && state.count >= 3 && state.count <= 15, String(f.player.getAttribute("wise-old-man:task")));
   assert.equal(done(f), false, "asking is no completion");
@@ -153,6 +161,7 @@ test("no task above the player's level, no essence before Rune Mysteries, and a 
   mysteries.setStage(f.player, 0);
   const keys = () => plugin().data.tasks.filter((task) => plugin().eligible(f.player, task)).map((task) => task.key);
   assert.ok(keys().includes("Cooked shrimps"));
+  assert.ok(keys().includes("Bronze spear"), "goblins drop it, so no Smithing gate");
   for (const key of ["Cooked anchovies", "Iron warhammer", "Rune essence"]) assert.ok(!keys().includes(key), key);
   for (const task of plugin().data.tasks) assert.ok(!/\[[^\]#]*\/[^\]]*\]/.test(`${task.line}${task.hint}`), task.key);
   f.player.getInventory().adds(I().COINS, 2147483600);

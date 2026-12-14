@@ -115,7 +115,7 @@ test("a successful hit drains one random stat other than Hitpoints by 1-4", (t) 
   }
 });
 
-test("an accurate hit of 0 is still successful: the line and a drain (rsprox 801 t5328)", (t) => {
+test("an accurate 0 is a successful hit: the line and a drain (Wiki: Successful hit)", (t) => {
   const { p, messages } = player(t, "PROTECT_FROM_MELEE");
   const npc = new NPC(GWD_GORAK, new core.Location(2865, 5260, 2));
   // The engine's fixed-damage path marks a 0 inaccurate, so the hook gets the accurate 0 directly.

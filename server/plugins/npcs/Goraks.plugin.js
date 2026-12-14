@@ -5,7 +5,7 @@
  *   nor reduces it. A successful (accurate) hit while any protection prayer is up says "Your
  *   protective prayer doesn't seem to work!", and every successful hit drains a random stat other
  *   than Hitpoints by 1-4 (Wiki). rsprox recordings 1463 t1206, 2960 t1169, 801 t5138/t5328 and
- *   3282 t3366: the line comes on the tick of the splat (801 t5328: an accurate 0), and 2960 drains
+ *   3282 t3366: the line comes on the tick of the splat (801 t5328: an accurate 0 gets the line), and 2960 drains
  *   Crafting on that tick.
  */
 const GORAKS = new Set([1834, 3141]);
@@ -45,7 +45,8 @@ function drainRandomStat(player, random = Math.random) {
 
 function hitResolved({ attacker, target, hit }) {
   if (!isGorak(attacker) || target?.isPlayer?.() !== true) return;
-  // Wiki: a successful hit is an accurate roll, which can still deal 0 (rsprox 801 t5328).
+  // Wiki: a successful hit is an accurate roll, which can still deal 0 (an accurate 0
+  // gets the line in rsprox 801 t5328).
   if (hit?.isAccurate?.() !== true) return;
   if (protectionPrayerUp(target)) target.sendMessage(PRAYER_MESSAGE);
   drainRandomStat(target);

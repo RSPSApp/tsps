@@ -24,7 +24,8 @@ From the [Gorak](https://oldschool.runescape.wiki/w/Gorak) page:
 rsprox captures: recordings 1463 (t1206, Wilderness God Wars Dungeon), 2960 (t1169, God Wars
 Dungeon), 801 (t5138, t5328), 3282 (t3366), 75, and the user's 1000402 and 1000459.
 - The message arrives on the same tick as the gorak's hitsplat (values 0 to 12 seen).
-- In 801 t5328 the message comes with a single 0 splat: an accurate hit that rolled 0.
+- In 801 t5328 the message comes with a single 0 splat: an accurate hit that rolled 0 still gets
+  the line. (That tick has no stat drained; see Not covered.)
 - Other 0 splats in the same recordings (misses) have no line.
 - In 2960, Crafting is lowered on that same tick.
 
@@ -35,5 +36,9 @@ Dungeon), 801 (t5138, t5328), 3282 (t3366), 75, and the user's 1000402 and 10004
   twice (t21740: splat 6, Hitpoints 93 to 84; t21861: splat 10, 98 to 86). No other stat changed,
   which looks like Hitpoints being the drained stat. Duradel's tip also says "their touch drains
   health as well as skills". The Wiki says "excluding Hitpoints", so we follow the Wiki.
+- Recorded difference: 801 t5328 and 1000402 t21877, t21897 and t22964 show the line with no stat
+  drained (t21897's Slayer update carries XP). The Wiki says every successful hit drains, so we
+  follow the Wiki. Four samples don't show the rule behind it (a 0-4 roll, or Hitpoints sometimes
+  picked).
 - A drained level is saved like any other current level (`setCurrentLevel`). This wasn't probed
   with a logout and reload.

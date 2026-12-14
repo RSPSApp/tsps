@@ -289,7 +289,7 @@ test("no bot state in JSON files: plans are the only bot files, everything else 
   assert.ok(!fs.existsSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js")) || !/\.json/.test(fs.readFileSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js"), "utf8").replace(/\/\/.*$/gm, "")));
 });
 
-test("sdk.planTravel remembers a no-route for a while: a bot that can't get somewhere doesn't search the map again", () => {
+test("sdk.planTravel remembers a failure for a while: a bot that can't get somewhere doesn't search the map again", () => {
   const Travel = require("../plugins/player-sdk/Travel.PlayerSdk");
   const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
   const original = Travel.createTravel;
@@ -304,5 +304,13 @@ test("sdk.planTravel remembers a no-route for a while: a bot that can't get some
     assert.equal(plans, 2, "the same start and goal, from any bot: not searched again");
     sdk(at(3147, 9914)).planTravel(2839, 9942, 0);
     assert.equal(plans, 4, "another start tile is planned");
+    // past requirements there is a way: that answer is this player's (another may meet them)
+    Travel.createTravel = () => ({ plan: (p, goal, { ignoreRequirements }) => { plans++; return ignoreRequirements ? { legs: [] } : null; } });
+    const named = (name) => ({ ...at(3146, 9914), getUsername: () => name });
+    assert.equal(sdk(named("a")).planTravel(3157, 9901, 0).result, "needs-requirements");
+    assert.equal(sdk(named("a")).planTravel(3157, 9901, 0).result, "needs-requirements");
+    assert.equal(plans, 6, "a's second ask is remembered");
+    sdk(named("b")).planTravel(3157, 9901, 0);
+    assert.equal(plans, 8, "b is asked about on its own");
   } finally { Travel.createTravel = original; }
 });

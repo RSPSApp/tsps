@@ -16,12 +16,17 @@ const travelFor = (core) => {
   return travels.get(core);
 };
 
-// A "no-route" (even past requirements) searches the whole reachable map twice, about a second and a half on the
-// game thread; bots that can't get somewhere ask again and again. It depends only on where they stand and where
-// they're going, so it's remembered a while for everyone.
-// ponytail: a fixed 5 minutes; a door or placed object opening a way meanwhile waits that long to be seen.
+// A way there that fails searches the whole reachable map (about a second on the game thread; "no-route" twice), and
+// bots that can't get somewhere ask again and again. So a failure is remembered a while: a "no-route" (even past
+// requirements) for everyone at that start tile, a "needs-requirements" for that player.
+// ponytail: a fixed 5 minutes; a way opened meanwhile (a door, a level, an item) waits that long to be seen.
 const NO_ROUTE_MS = 5 * 60 * 1000;
 const noRoutes = new Map();
+const remember = (key, result) => {
+  if (noRoutes.size > 5000) noRoutes.clear();
+  noRoutes.set(key, { until: Date.now() + NO_ROUTE_MS, result });
+  return result;
+};
 
 // The player SDK's low layer, shaped like rs-sdk's PlayerSDK: state reads limited to what this
 // player's client is shown, single clicks sent as the client messages a real client sends, and
@@ -707,21 +712,18 @@ class PlayerSDK {
     const goal = { x, y, z: z ?? p.getLocation().getZ() };
     const here = p.getLocation();
     const memo = [here.getX(), here.getY(), here.getZ(), goal.x, goal.y, goal.z, exact, [...avoid].sort()].join(",");
-    if (noRoutes.get(memo) > Date.now()) return { result: "no-route" };
+    const mine = memo + "," + p.getUsername();
+    for (const k of [memo, mine]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return hit.result; }
     const failed = new Set(avoid);
     const route = travel.plan(p, goal, { exact, failed });
     const withKeys = (legs) => legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: transportKey(leg.transport) } : leg));
     if (route) return { result: "planned", legs: withKeys(route.legs), cost: route.cost };
     const unrestricted = travel.plan(p, goal, { exact, failed, ignoreRequirements: true });
-    if (!unrestricted) {
-      if (noRoutes.size > 5000) noRoutes.clear();
-      noRoutes.set(memo, Date.now() + NO_ROUTE_MS);
-      return { result: "no-route" };
-    }
+    if (!unrestricted) return remember(memo, { result: "no-route" });
     const needs = unrestricted.legs.filter((leg) => leg.kind === "transport")
       .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
       .filter((entry) => entry.unmet.length);
-    return { result: "needs-requirements", needs };
+    return remember(mine, { result: "needs-requirements", needs });
   }
 
   /**

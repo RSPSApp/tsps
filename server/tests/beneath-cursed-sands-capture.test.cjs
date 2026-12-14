@@ -212,6 +212,7 @@ test("the guard scene plays to the fight: stage 18, the head guard to fight, cam
   assert.equal(h.stage(f), C.STAGE.GUARD_FIGHT, JSON.stringify(f.said.slice(-3)));
   const [guard] = npcsNear(f, C.NPC.HEADGUARD);
   assert.ok(guard, "bcs_necropolis_headguard_combat");
+  assert.equal(guard.hasFlag("combat:smart-pathing"), true, "the Wiki: he routefinds (#7895's route-finder chase)");
   endedClean(f);
 });
 
@@ -859,4 +860,18 @@ test("the spade finds the chest only once the tablet is read, on 3411,2786,0, wi
   assert.equal(count(f, C.ITEM.CHEST), 1, "with room");
   await dig();
   assert.equal(count(f, C.ITEM.CHEST), 1, "not a second while one is held");
+});
+
+test("npc-spawns.json: the quest's world NPCs on the captured tiles, and no other content on its multinpc ids", () => {
+  const rows = require("../data/definitions/npc-spawns.json");
+  const at = (id) => rows.filter((r) => r.id === id && (r.level ?? 0) === 0).map((r) => [r.x, r.y]);
+  const expected = [
+    [C.NPC.MAISA_CAMP, [3378, 2792]], [C.NPC.MAISA_OUTER, [3326, 2741]], [C.NPC.MAISA_NARDAH, [3425, 2909]],
+    [C.NPC.MAISA_SOPHANEM, [3280, 2772]], [C.NPC.CROCODILE, [3354, 2923]], [C.NPC.SELIM, [3287, 3180]],
+    ...C.NPC.CITIZENS.map((id, i) => [id, [[3337, 2723], [3348, 2730], [3343, 2741], [3342, 2718], [3347, 2718], [3333, 2730], [3333, 2741], [3344, 2735]][i]]),
+    ...C.NPC.GUARDS.map((id, i) => [id, [[3342, 2729], [3337, 2734], [3331, 2736], [3344, 2723]][i]]),
+  ];
+  for (const [id, tile] of expected) assert.deepEqual(at(id), [tile], `npc ${id}`);
+  // The old dump's Menaphite guards, plague cows, slaves and priests on ids rev 242 gave to this quest's multinpcs.
+  assert.deepEqual(at(C.NPC.MEHHAR), []);
 });

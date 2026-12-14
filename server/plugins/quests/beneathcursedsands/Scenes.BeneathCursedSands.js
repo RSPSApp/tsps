@@ -358,6 +358,8 @@ function createScenes(api, common, talk) {
     common.advance(player, STAGE.GUARD_FIGHT);
     talk.setHeads(player, null);
     const guard = become(state, "headguard", NPC.HEADGUARD, "SE");
+    // The Wiki (Head Menaphite Guard): "He is able to use routefinding, and as such will walk around obstacles".
+    guard?.setFlag?.("combat:smart-pathing");
     become(state, "guard2", NPC.GUARD_2_COMBAT, "SE");
     become(state, "maisa", NPC.MAISA_COMBAT, "SE");
     state.fight = { guard, ticks: 0 };

@@ -23,6 +23,9 @@ const GE_BUY_SLOT = 3;
 const GE_SELL_SLOT = 4;
 const CHARACTER_DESIGN_GROUP = 679;
 const MAX_WALK_LEGS = 60;
+// Route plans in one game tick, all bots together (a plan that finds no way can take most of a second).
+const PLAN_MS_PER_TICK = 100;
+const planning = { tick: -1, ms: 0 };
 const BANK_NOTE_VARBIT = 3958;
 const DOOR_RETRIES = 3;
 // A transport lands within this of where the route says (boats and stairs place loosely).
@@ -164,7 +167,12 @@ class PlayerActions {
       const here = at();
       if (here.z === z && chebyshev(here, { x, y }) <= tolerance) return done(ok(`Arrived at (${here.x}, ${here.y}, ${here.z})`, { x: here.x, y: here.y, z: here.z }));
       if (this.sdk.tick() >= deadline) return done(fail("timeout", `Travel timed out at (${here.x}, ${here.y}, ${here.z}), destination (${x}, ${y}, ${z})`));
+      // Plans run on the game thread and bots resume together: once this tick's plans have taken their share, wait a tick.
+      while (planning.tick === this.sdk.tick() && planning.ms >= PLAN_MS_PER_TICK) await this.sdk.waitForTicks(1);
+      const started = Date.now();
       const route = this.sdk.planTravel(x, y, z, { avoid: [...avoid], exact: tolerance === 0 });
+      if (planning.tick !== this.sdk.tick()) Object.assign(planning, { tick: this.sdk.tick(), ms: 0 });
+      planning.ms += Date.now() - started;
       if (route.result === "needs-requirements") {
         return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) needs: ${route.needs.map((need) => `${need.menu} (${need.unmet.join(", ")})`).join("; ")}`, { needs: route.needs }));
       }

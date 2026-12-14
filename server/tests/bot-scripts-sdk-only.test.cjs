@@ -299,18 +299,26 @@ test("sdk.planTravel remembers a failure for a while: a bot that can't get somew
     const at = (x, y) => ({ ...botPlayer, getLocation: () => ({ getX: () => x, getY: () => y, getZ: () => 0 }) });
     const sdk = (player) => new PlayerSDK({ core: { World: { getPlayerByName: () => player } }, username: "bot", owner: player });
     assert.equal(sdk(at(3146, 9914)).planTravel(2839, 9942, 0).result, "no-route");
-    assert.equal(plans, 2, "planned once as the player, once past requirements");
+    assert.equal(plans, 1, "no way even past requirements: one search");
     assert.equal(sdk(at(3146, 9914)).planTravel(2839, 9942, 0).result, "no-route");
-    assert.equal(plans, 2, "the same start and goal, from any bot: not searched again");
+    assert.equal(plans, 1, "the same start and goal, from any bot: not searched again");
     sdk(at(3147, 9914)).planTravel(2839, 9942, 0);
-    assert.equal(plans, 4, "another start tile is planned");
+    assert.equal(plans, 2, "another start tile is planned");
     // past requirements there is a way: that answer is this player's (another may meet them)
-    Travel.createTravel = () => ({ plan: (p, goal, { ignoreRequirements }) => { plans++; return ignoreRequirements ? { legs: [] } : null; } });
+    const gate = { type: "object", menu: "Open Gate", from: [3150, 9905, 0], to: [3150, 9904, 0] };
+    Travel.createTravel = () => ({
+      plan: (p, goal, { ignoreRequirements }) => { plans++; return ignoreRequirements ? { legs: [{ kind: "transport", transport: gate }], cost: 9 } : null; },
+      unmet: () => ["Agility 70"],
+    });
     const named = (name) => ({ ...at(3146, 9914), getUsername: () => name });
     assert.equal(sdk(named("a")).planTravel(3157, 9901, 0).result, "needs-requirements");
     assert.equal(sdk(named("a")).planTravel(3157, 9901, 0).result, "needs-requirements");
-    assert.equal(plans, 6, "a's second ask is remembered");
+    assert.equal(plans, 4, "a's second ask is remembered");
     sdk(named("b")).planTravel(3157, 9901, 0);
-    assert.equal(plans, 8, "b is asked about on its own");
+    assert.equal(plans, 6, "b is asked about on its own");
+    // a way whose transports this player meets is the route, from the one search
+    Travel.createTravel = () => ({ plan: () => { plans++; return { legs: [{ kind: "transport", transport: gate }], cost: 9 }; }, unmet: () => [] });
+    assert.equal(sdk(at(3000, 3000)).planTravel(3010, 3000, 0).result, "planned");
+    assert.equal(plans, 7, "met: planned once");
   } finally { Travel.createTravel = original; }
 });

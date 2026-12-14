@@ -105,3 +105,14 @@ test("z must be a floor", async () => {
   const { sdk } = world();
   assert.equal((await new PlayerActions(sdk).walkTo(1, 0, 0, { z: 7 })).reason, "bad_args");
 });
+
+test("route plans share a time budget each tick: a slow plan makes the next bot's walk wait a tick", async () => {
+  const slow = (w) => { const plan = w.sdk.planTravel; w.sdk.planTravel = (...args) => { const end = Date.now() + 120; while (Date.now() < end); return plan(...args); }; return w; };
+  const a = slow(world()), b = slow(world());
+  let shared = 50; // both bots see one game tick
+  for (const w of [a, b]) { w.sdk.tick = () => shared; w.sdk.waitForTicks = async (n = 1) => { shared += n; }; }
+  await new PlayerActions(a.sdk).walkTo(8, 0, 0);
+  const before = shared;
+  await new PlayerActions(b.sdk).walkTo(8, 0, 0);
+  assert.ok(shared > before, "the second plan waited for the next tick");
+});

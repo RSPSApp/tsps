@@ -715,14 +715,18 @@ class PlayerSDK {
     const mine = memo + "," + p.getUsername();
     for (const k of [memo, mine]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return hit.result; }
     const failed = new Set(avoid);
-    const route = travel.plan(p, goal, { exact, failed });
     const withKeys = (legs) => legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: transportKey(leg.transport) } : leg));
-    if (route) return { result: "planned", legs: withKeys(route.legs), cost: route.cost };
+    const planned = (route) => ({ result: "planned", legs: withKeys(route.legs), cost: route.cost });
+    // Past requirements first: no way at all then costs one search, not two. Its best route, when this player meets
+    // every transport on it, is also their best (their routes are a part of these).
     const unrestricted = travel.plan(p, goal, { exact, failed, ignoreRequirements: true });
     if (!unrestricted) return remember(memo, { result: "no-route" });
-    const needs = unrestricted.legs.filter((leg) => leg.kind === "transport")
+    const needs = unrestricted.legs.filter((leg) => leg.kind === "transport" && leg.transport.type !== "map-door")
       .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
       .filter((entry) => entry.unmet.length);
+    if (!needs.length) return planned(unrestricted);
+    const route = travel.plan(p, goal, { exact, failed });
+    if (route) return planned(route);
     return remember(mine, { result: "needs-requirements", needs });
   }
 

@@ -129,7 +129,9 @@ module.exports = function attach(api, Events) {
     session.data.lastCycle = cycle;
     if (paused > 0) session.data.startedAt += paused;
     const potential = 100 - session.data.chestCost - Math.floor((cycle - session.data.startedAt) / DRAIN_TICKS);
-    if (potential <= 0) {
+    // A chest that takes the last 1% leaves its box up: the timeout waits for the box to close,
+    // as the drain does, so the player isn't sent home with it still open.
+    if (potential <= 0 && !held) {
       // The wiki gives no line for this: the player goes back with no reward.
       Teleports.finish(session);
       return;

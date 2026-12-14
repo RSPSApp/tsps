@@ -2660,6 +2660,7 @@ test('Maze chests cost potential, the shrine pays and timeouts leave empty-hande
   assert.ok(sentWith(p, 'sendConfig', 531, 0));
   const q = audited(h), expired = h.spawn(q, 19);
   enterMaze(h, q, expired);
+  q.dialogue = null;
   h.advance(500 * 3000);
   h.emit('PlayerProcess', { player: q });
   assert.deepEqual(q.rewards, []);
@@ -2747,6 +2748,29 @@ test('Maze potential waits while a box is held; the chest re-closes on time', t 
   p.dialogue = null;
   tick(5);
   assert.equal(session.data.potential, 98, 'drains once it closes');
+});
+
+// A chest at 1% takes the last of the potential; the box it opens stays the player's until it
+// closes, and only then does the timeout send them home with no reward.
+test('Maze chest at 1% potential waits for its box before the timeout', t => {
+  const h = harness(t), p = audited(h), npc = h.spawn(p, 19);
+  const session = enterMaze(h, p, npc);
+  const tick = (n = 1) => { for (let i = 0; i < n; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); } };
+  p.dialogue = null;
+  session.data.startedAt -= 5 * 99;
+  tick();
+  assert.equal(session.data.potential, 1);
+  h.hooks['object:Chest'].Open({ player: p, handled: false,
+    object: { getId: () => 14986, getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
+      getLocation: () => new Location(2890, 4599, 0) } });
+  assert.equal(session.data.potential, 0);
+  tick(3);
+  assert.equal(Teleports.sessionOf(p), session, 'still in the maze while the box is up');
+  assert.ok(p.dialogue, 'the box is still open');
+  p.dialogue = null;
+  tick();
+  assert.equal(Teleports.sessionOf(p), undefined, 'sent home once the box closes');
+  assert.equal(p.rewards.length, 1, 'only the chest item, no shrine reward');
 });
 
 test('Maze gates put the player through, and 14981 refuses from the junction side', t => {

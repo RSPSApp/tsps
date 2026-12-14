@@ -130,8 +130,8 @@ floor drop would leave an untracked copy behind.
   selection is client-heavy and no recording shows the server side.
 - Logs and the hammer for trap repairs are not respawned by this plugin; the
   defender brings them/the world spawn stays as the cache places it.
-- The tutorial is not a gate. The Wiki lists no requirements; Captain Cain's
-  tutorial dialogue is untouched.
+- Joining a game (role choice, the ladder) is not gated on Captain Cain yet, and
+  the tutorial itself is not modelled; see Newcomer gate below.
 
 ## Newcomer gate (Captain Cain)
 

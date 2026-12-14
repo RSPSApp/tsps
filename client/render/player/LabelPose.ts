@@ -5,6 +5,22 @@ import { SeqTransformType } from "../../rs/model/seq/SeqTransformType";
 /** Floats per label in a pose: three rows of a 3x4 affine matrix. */
 export const POSE_FLOATS_PER_LABEL = 12;
 
+/**
+ * Whether a player sequence is posed on the CPU with the game's whole-number steps rather
+ * than by label matrices. A label matrix is the exact pose; the game truncates each vertex
+ * after every step, which over the many steps of a helm sequence moves a hand by up to 8
+ * model units. The helm the hands hold is a loc animated to meet the truncated pose, so an
+ * exact pose leaves the hands beside it. Sequences 13340-13344 (raft), 13351-13355 (small
+ * boats) and 13362-13366 (3x8 hulls) are the grab, hold and trim poses at a helm.
+ */
+export function needsWholeNumberPose(seqId: number): boolean {
+    return (
+        (seqId >= 13340 && seqId <= 13344) ||
+        (seqId >= 13351 && seqId <= 13355) ||
+        (seqId >= 13362 && seqId <= 13366)
+    );
+}
+
 /** The rest-pose data of a model's vertex groups (labels) that a pose is built from. */
 export class LabelRig {
     readonly labelCount: number;

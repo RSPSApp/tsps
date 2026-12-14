@@ -38,6 +38,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     EndDialogue,
     ItemIdentifiers,
     ItemStatementDialogue,
+    DoubleItemStatementDialogue,
     Location,
     NpcDialogue,
     NpcIdentifiers,
@@ -47,6 +48,29 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     StatementDialogue,
   } = api.core;
   const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
+  const { createQuestScenes } = require("../QuestScenes");
+  const Scenes = createQuestScenes(api, { onEnd: (player, scene, logout) => {
+    // A scene that walked its owner gives their run back, before a logout is saved.
+    if (scene.wasRunning) player.setRunning(true);
+    // A scene that moved its owner puts them back if they log out part way.
+    if (logout) return void (!scene.finished && scene.returnTo && player.setLocation(scene.returnTo));
+    if (scene.lying && !logout) player.performAnimation(new api.core.Animation(-1));
+    if (scene.zoomed || scene.filmed) player.getPacketSender().sendCameraUnlock(false);
+    if (scene.zoomed) player.getPacketSender().sendClientScript(CAMERA_DO_ZOOM, USUAL_ZOOM, USUAL_ZOOM);
+    Scenes.restoreTabs(player);
+    if (scene.bookcaseHidden) player.getPacketSender().sendObject(sceneBookcase());
+    // Ended early, with no lines to follow: give the chatbox back.
+    if (!scene.finished && !logout) {
+      player.getPacketSender().sendInterfaceRemoval();
+      Scenes.fade(player, false);
+    }
+    // The door was swung in the scene's own area, and leaving it tells the client nothing: shut it there.
+    if (scene.swungDoor && !logout) {
+      const [open, closed] = scene.swungDoor;
+      player.getPacketSender().sendObjectRemoval(open).sendObject(closed);
+    }
+    if (!scene.finished) syncNpcs(player);
+  } });
 
   // --- cache ids (rev 242 gamevals) -----------------------------------------------------------
   const STAGE_VARBIT = 16800; // wotw
@@ -73,16 +97,18 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   const STAGE_UNCLE = 12;
   const STAGE_BREAK_IN = 14; // the cache offers the window's Climb-through at 13-15 only
   const STAGE_BASEMENT = 16;
+  const STAGE_SEARCH_BASEMENT = 18; // the cache offers the basement searches from 17
   const STAGE_CLUES = 20;
   const STAGE_PISCARILIUS = 22; // arrested at Port Piscarilius
   const STAGE_CELL = 24; // in the cell, looking for a way out
-  const STAGE_ESCAPED = 26; // the plank is out; Captain Jensen's house is next
+  const STAGE_WAY_OUT = 26; // the cache offers the cell wall's Remove-plank from 25
+  const STAGE_ESCAPED = 28; // the plank is out; Captain Jensen's house is next
   const STAGE_JENSEN_DONE = 30; // every clue in Jensen's house found; return to the cell
   const STAGE_CELL_BLOOD = 32; // back in the cell: Betty is gone and the east wall has a message
   const STAGE_DECODE = 34; // the wall is read; the letter can be decoded
   const STAGE_SHAYZIEN = 36; // the war tent scene is done; Edwards' house is next
   const STAGE_SHAYZIEN_DONE = 40; // every Shayzien clue found; the island hideout opens
-  const STAGE_FINALE = 44; // the finale has been seen; Hudson waits in the hideout
+  const STAGE_FINALE = 44; // the finale has been seen; the scene completes the quest (older saves finish with Hudson)
   const STAGE_COMPLETE = 48;
 
   // The flag varbits this flight reads, with the level each must reach for the evidence to count.
@@ -139,6 +165,8 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   const HUMAN_HEAD = ItemIdentifiers.HUMAN_HEAD; // wotw_head_hosidius
   const BERNARDS_LETTER = ItemIdentifiers.LETTER_19; // wotw_letter_hosidius
   const CERTIFICATE = ItemIdentifiers.CERTIFICATE_11; // wotw_certificate_hosidius
+  // The two bottles in the shelf search's box, matched by eye to footage (items are only shown).
+  const SHELF_BOTTLES = [29944, 29955]; // wine_blackbird_red, wine_metztonalli_white
 
   // Loc ids (the base multi-loc and its variants), from the cache gamevals.
   const BODY_LANDS_END = new Set([50789, 50790, 50791, 50792]);
@@ -155,7 +183,24 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   const WINDOW_INSIDE = { x: 1784 }; // the window is the loc at 1783,3525; the tile east of it is inside the house
   const WINDOW_OUTSIDE = { x: 1783 };
   const CLIMB_ANIMATION = 828; // the ladder climb; no capture of the window climb exists, matched by eye to quest footage
-  const BASEMENT_ARRIVAL = { x: 1749, y: 9936 };
+  const EAST_ANGLE = 1536; // of 2048, from south
+  const CLIMB_DOWN_ANIMATION = 827; // the bend down that ladders climb down with
+  const BASEMENT_ARRIVAL = { x: 1749, y: 9933 }; // one tile behind Betty
+  const HOUSE_LADDER_FOOT = [1788, 3521]; // beside the ladder down (1789,3521)
+  // Each door: where Betty waits outside it and steps in, where the player stands back to, and the fixed camera that
+  // faces it from across the room. 50800 is on its tile's north edge, 50801 on its south.
+  const DOOR_ENTRY = {
+    [FRONT_DOOR]: { outside: [1785, 3520], inside: [1785, 3521], back: [1785, 3523], camera: [[1784, 3524, 195], [1788, 3519, -17]] },
+    [BACK_DOOR]: { outside: [1788, 3527], inside: [1788, 3526], back: [1788, 3524], camera: [[1786, 3520, 600], [1787, 3525, 200]] },
+  };
+  const SCENE_BOUNDS = [[1783, 1790, 3519, 3528]];
+  // The footage has no bookcase in shot: it would stand between the camera and the door.
+  const sceneBookcase = () => new api.core.GameObject(BOOKCASE, new Location(1784, 3523, 0), 10, 0, null);
+  // camera_do_zoom(fixed, resizable): the footage's lens is wider than play. 512 is the game's usual zoom.
+  const CAMERA_DO_ZOOM = 42;
+  const SCENE_ZOOM = 364;
+  const USUAL_ZOOM = 512;
+  const FADE_TICKS = 2;
   // Port Piscarilius (rev 242 gamevals; tiles from the cache map).
   const CELL_WALL = 50812; // wotw_piscarilius_cell_wall: Remove-plank, then Climb-over (varbit wotw_plank_removed)
   const CELL_WALL_TILE = { x: 1787, y: 3782 }; // the cache places the wall on the cell's north edge
@@ -166,15 +211,25 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   const BLOOD_CELL = new Set([63309, 63310]); // wotw_blood_piscarilius
   const DRAWERS_INTERFACE = 985; // wotw_drawers_piscarilius
   const BLOOD_CELL_INTERFACE = 991; // wotw_wall_piscarilius
-  const CELL = { x: 1788, y: 3781 }; // inside the guardhouse cell, west of the blood wall at (1789,3780)
+  const CELL = { x: 1787, y: 3780 }; // one west and one north of Betty, as footage shows
+  const ARREST_BOUNDS = [[1744, 1760, 3776, 3790], [1744, 1752, 9930, 9940]]; // Port Piscarilius, and the basement left from
+  const DEPART_TICKS = 5; // how long the journey's line holds on the black screen
+  const PICK_UP_ANIMATION = 832; // human_pickuptable: reaching for the plank
+  // Tile of each ladder in Captain Jensen's house -> whether it goes up.
+  const JENSEN_LADDERS = new Map([["1754,3782,0", true], ["1754,3782,1", false], ["1757,3780,1", true], ["1757,3780,2", false]]);
   const CELL_AREA = { minX: 1786, maxX: 1790, minY: 3779, maxY: 3782 };
   const JENSEN_HOUSE = { minX: 1752, maxX: 1760, minY: 3773, maxY: 3785 };
   // Shayzien (rev 242 gamevals; the Wiki map pins give the war tent, Edwards' house and Kyle).
   const BODY_EDWARDS = new Set([63316, 63317, 63318]); // wotw_bed_shayzien
   const BLOOD_SHAYZIEN = new Set([63320, 63321]); // wotw_blood_shayzien
+  const SHELVES_HOSIDIUS = 50809; // wotw_drink_shelves_hosidius
   const SHELVES_SHAYZIEN = 63322; // wotw_drink_shelves_shayzien
   const BLOOD_SHAYZIEN_INTERFACE = 992; // wotw_wall_shayzien
-  const WAR_TENT_AREA = { minX: 1480, maxX: 1490, minY: 3631, maxY: 3641 };
+  const WAR_TENT_TRIGGER = new Set(["1496,3635", "1496,3636"]); // picked in game
+  const WAR_TENT_BOUNDS = [[1480, 1510, 3620, 3660], [1440, 1460, 3620, 3650]]; // the camp, and Edwards' house
+  const WAR_TENT_CAMERA = [[1499, 3645, 512], [1497, 3639, 154]]; // picked in game
+  const SOUTH_WEST_ANGLE = 256;
+  const NORTH_EAST_ANGLE = 1280;
   const KYLE_NPC_ID = 16875; // wotw_forester "Kyle"
   // The island hideout (rev 242 gamevals; tiles from the cache map and the Wiki's Watson's house pin).
   const PLANT = 63325; // wotw_hideout_trapdoor_bush "Plant" at 1615,3582
@@ -184,34 +239,94 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   // North of the ladder (1623,9932): the column whose door (loc 11783 at 1623,9936) leads to the wall room. (1624,9936) is a side corridor cut off from it.
   const HIDEOUT_ARRIVAL = { x: 1623, y: 9934 };
   const ISLAND_EXIT = { x: 1617, y: 3584 };
+  // The finale scene, picked in game against quest footage.
+  const HOODED_NPC_ID = 16852; // wotw_betty_cutscene_hooded "Hooded Figure"
+  const BETTY_REVEALED_NPC_ID = 16854; // wotw_betty_cutscene_revealed
+  const BETTY_DEAD_NPC_ID = 16855; // wotw_betty_cutscene_revealed_dead
+  const HIDEOUT_BOUNDS = [[1610, 1640, 9925, 9950], [1605, 1630, 3570, 3595]]; // the hideout, and the island above it
+  // Camera, what it looks at, and the camera_do_zoom that gives the picked shot's lens.
+  const FINALE_CAMERAS = {
+    struck: [[1622, 9938, 315], [1625, 9942, 64], 430],
+    floor: [[1621, 9938, 280], [1624, 9943, 61], 628],
+    door: [[1622, 9945, 257], [1623, 9940, 67], 557], // a tile in from the reading, clear of the wall in front
+  };
+  const FINALE_TILES = {
+    atWall: [1625, 9942], behind: [1624, 9942], hooded: [1624, 9938], // right up against the message
+    floor: [1623, 9943], betty: [1623, 9941],
+    // Single file up the passage (soldiers walk straight lines, and only the middle lane passes the door), then apart.
+    hudson: [[1623, 9935], [1623, 9939]], breiman: [[1623, 9934], [1623, 9938], [1622, 9938]], campter: [[1623, 9933], [1623, 9938], [1624, 9938]],
+    hudsonOutside: [1618, 3584],
+  };
+  const NORTH_ANGLE = 1024;
+  /** Hudson after the finale: the last conversation. */
+  const PAPERWORK_LINES = [
+    ["N", 16861, "Well... This one is going to have some paperwork to deal with..."],
+    ["P", "When did you realise?"],
+    ["N", 16861, "Hmm?"],
+    ["P", "That it was Betty."],
+    ["N", 16861, "She was a prime suspect from the start. Such is always the case when dealing with a murder. In the vast majority of cases, the killer and the victim know each other."],
+    ["N", 16861, "As for when I knew for sure, I had a strong hunch, but it was just that until you led us to her."],
+    ["P", "It would have been nice of you to tell me..."],
+    ["N", 16861, "Yes, it would have been, but through your own choices, you made yourself a suspect as well. It's nothing personal, but that is the way of things I'm afraid."],
+    ["P", "I suppose..."],
+    ["N", 16861, "If it makes you feel better, your work did end up being useful. You found a couple of things we missed, and you did a good job piecing everything together."],
+    ["N", 16861, "I can't offer you much as thanks, but I do have an amulet here that might be useful to you."],
+    ["N", 16861, "Now, I'd best get to work. We have a lot of tidying up to do. All the best, adventurer."],
+  ];
+  const KNOCKOUT_ANIMATION = "human_blunt_pound";
+  const STUNNED_GRAPHIC = 245; // the stars a failed pickpocket puts over the head
+  const FALL_ANIMATION = 836; // human_death: falls and stays down
+  const LYING_ANIMATION = 838; // human_unconscious: holds for minutes, so the lines can be read lying down
+  const GET_UP_ANIMATION = 8328; // human_getup_priority_10: the fall (836, forced priority 10) rejects plain human_getup (5)
+  const SEPPUKU_ANIMATION = 15171; // wotw_human_seppuku
+  const HIDEOUT_DOOR = { id: 11783, x: 1623, y: 9936, face: 1 }; // shut in the map; the soldiers come through it
   const AMULET_OF_SIGHT = ItemIdentifiers.AMULET_OF_SIGHT; // 34762
   const AMULET_PRICE = 1500;
   const BASEMENT_LADDER = 41428; // "Ladder" (Climb-up) at 1750,9933
   const HOUSE_LADDER = 41427; // "Ladder" (Climb-down) at 1789,3521: the way back down to Betty
-  const BASEMENT_EXIT = { x: 1785, y: 3524 }; // back up into the house
+  const BASEMENT_EXIT = { x: 1788, y: 3521 }; // back up into the house, just west of the ladder
 
   const startMessage = (player) => questStartMessage(player, "The Writing's on the Wall");
 
   // Approximate tiles: Land's End from the quest start map, Hosidius from the Wiki's house polygon.
+  const WEST_ANGLE = 512;
+  const WALK_OFF_TICKS = 4; // the walk off shows before the screen goes
+  const HUMAN_RUN_ANIMATION = 824;
+  const CAMP_WANDER = 2; // the soldiers and Kyle at Edwards' house potter about their marks
+  const CAUGHT_TICKS = 3; // the shout is read before the screen goes
+  const SOUTH_ANGLE = 0;
   const TILES = {
     betty: { x: 1519, y: 3438 },
     hudson: { x: 1518, y: 3440 },
     breiman: { x: 1521, y: 3441 },
     campter: { x: 1517, y: 3437 },
     bettyUncleOutside: { x: 1786, y: 3519 },
-    bettyUncleInside: { x: 1748, y: 9936 },
+    bettyUncleInside: { x: 1749, y: 9934, face: [1745, 9938] }, // looking at the keg in the far corner
+    bettyInspection: { x: 1749, y: 9935 }, // where the player inspects the body, in front of Betty
     joyce: { x: 1777, y: 3524 },
-    cellBetty: { x: 1787, y: 3781 },
-    guardOne: { x: 1757, y: 3776 },
-    guardTwo: { x: 1757, y: 3780 },
-    shayzienArrival: { x: 1451, y: 3638 },
-    shayzienHudson: { x: 1451, y: 3640 },
-    shayzienBreiman: { x: 1453, y: 3639 },
-    shayzienCampter: { x: 1449, y: 3638 },
-    kyle: { x: 1452, y: 3629 },
-    hudsonHideout: { x: 1624, y: 9940 }, // inside the wall room, where the finale is read
+    cellBetty: { x: 1788, y: 3779 }, // picked in game against footage
+    guardOne: { x: 1752, y: 3781, angle: WEST_ANGLE }, // picked in game
+    guardTwo: { x: 1756, y: 3774, angle: SOUTH_ANGLE }, // picked in game
+    tentPlayer: { x: 1497, y: 3630 }, // the war tent scene's marks, picked in game
+    tentPlayerStop: { x: 1497, y: 3634 },
+    tentHudson: { x: 1497, y: 3643 },
+    tentHudsonStop: { x: 1497, y: 3637 },
+    tentBreiman: { x: 1498, y: 3643 },
+    tentBreimanStop: { x: 1498, y: 3638 },
+    shayzienArrival: { x: 1448, y: 3631 }, // Edwards' house, picked in game
+    shayzienStop: { x: 1448, y: 3637 },
+    shayzienHudson: { x: 1450, y: 3639, wander: CAMP_WANDER },
+    shayzienBreiman: { x: 1446, y: 3637, wander: CAMP_WANDER },
+    shayzienCampter: { x: 1450, y: 3643, wander: CAMP_WANDER },
+    kyle: { x: 1451, y: 3628, wander: CAMP_WANDER },
+    hudsonHideout: { x: 1618, y: 3584 }, // by the trapdoor, never in the hideout: only for a save left at 44
     hudsonAdministration: { x: 1521, y: 3567 },
     monk: { x: 1787, y: 3512 },
+    // The arrest at Port Piscarilius, placed by eye from footage (Betty's tile picked in game).
+    arrestBetty: { x: 1749, y: 3783 },
+    arrestPlayer: { x: 1749, y: 3782 },
+    arrestHudson: { x: 1751, y: 3783 },
+    arrestCorporal: { x: 1751, y: 3781 },
   };
 
   let quest;
@@ -270,8 +385,12 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     const map = mapOf(player);
     if (map.get(key)?.getId?.() === id) return map.get(key);
     remove(player, key);
-    const npc = api.spawnNpc({ id, x: tile.x, y: tile.y, z: 0, owner: player, ownerOnly: true, wanderRadius: 0 });
+    const npc = api.spawnNpc({ id, x: tile.x, y: tile.y, z: 0, owner: player, ownerOnly: true, wanderRadius: tile.wander ?? 0 });
     if (npc) map.set(key, npc);
+    // A tick on, so the client already has the NPC when it is told to turn.
+    // A standing NPC goes back to its spawn facing unless an angle is held.
+    if (npc && tile.angle !== undefined) npc.setFaceAngle(tile.angle);
+    if (npc && tile.face) Scenes.later(player, 1, () => npc.forcePositionToFace(new Location(tile.face[0], tile.face[1], 0)));
     return npc;
   }
 
@@ -311,7 +430,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   // --- dialogue -------------------------------------------------------------------------------
 
   /**
-   * Plays a script: ["N", npcId, text], ["P", text], ["S", text] (a box), ["A", fn] (an action when
+   * Plays a script: ["N", npcId, text], ["P", text], ["S", text] (a box), ["D", itemId, itemId, text] (two items), ["A", fn] (an action when
    * reached) and ["O", title, [[label, fn], ...]] (a menu).
    */
   function play(player, entries) {
@@ -322,7 +441,12 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
       else if (kind === "P") chain.add(new PlayerDialogue(index, entry[1]));
       else if (kind === "S") chain.add(new StatementDialogue(index, entry[1]));
       else if (kind === "I") chain.add(new ItemStatementDialogue(index, entry[1], entry[2]));
-      else if (kind === "A") chain.add(new ActionDialogue(index, { execute: () => entry[1]() }));
+      else if (kind === "D") chain.add(new DoubleItemStatementDialogue(index, entry[1], entry[2], entry[3]));
+      else if (kind === "A") chain.add(new ActionDialogue(index, { execute: () => {
+        // An action leaves the last line's box up: with nothing after it, close that first or it sits there dead.
+        if (index === entries.length - 1) player.getPacketSender().sendInterfaceRemoval();
+        entry[1]();
+      } }));
       else if (kind === "O") {
         const options = entry[2];
         chain.add(new OptionDialogue(index, {
@@ -344,12 +468,12 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   }
 
   /** A menu of questions ending in the transcript's "Actually, I'll be back later." / "That's all for now." exit. */
-  function questionMenu(player, npcId, key, questions, farewell, exitLabel) {
+  function questionMenu(player, npcId, key, questions, farewell, exitLabel, first) {
     const options = questions.map(([label, lines, after]) => [label, () => {
       asked(player, `${key}:${label}`);
       play(player, [...lines.map(([who, text]) => (who === "P" ? ["P", text] : ["N", npcId, text])), ["A", () => {
         if (after) after(player);
-        questionMenu(player, npcId, key, questions, farewell, exitLabel);
+        questionMenu(player, npcId, key, questions, farewell, exitLabel, first);
       }]]);
     }]);
     const any = questions.some(([label]) => askedOf(player)[`${key}:${label}`]);
@@ -358,7 +482,27 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
       ["P", exit],
       ...(farewell ? [["N", farewell]] : []),
     ])]);
+    if (first) options.unshift(first);
     play(player, [["O", "Select an option", options]]);
+  }
+
+  // --- Stray clicks ----------------------------------------------------------------------------
+
+  /** Players in a conversation that carries the story on from a scene. */
+  const locked = new WeakSet();
+  /** A play that a stray click cannot close; its last action must call `locked.delete`. */
+  function lockedPlay(player, entries) {
+    locked.add(player);
+    play(player, entries);
+  }
+
+  /** World clicks and the close button do nothing while a scene, or one of its conversations, is running. */
+  function holdInput(event) {
+    const { player } = event;
+    if (!player) return;
+    // A lock with no box left up is stale: never leave a player unable to act.
+    if (locked.has(player) && !Scenes.chatOpen(player)) locked.delete(player);
+    if (Scenes.get(player) || locked.has(player) || beingCaught.has(player)) event.handled = true;
   }
 
   // --- Betty ----------------------------------------------------------------------------------
@@ -410,14 +554,15 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
       uncleOutside(player);
     } else if (stage >= STAGE_BASEMENT && stage <= STAGE_CLUES) {
       uncleBasement(player, stage);
-    } else if (stage === STAGE_CELL) {
+    } else if (stage >= STAGE_CELL && stage < STAGE_ESCAPED) {
+      if (stage === STAGE_CELL) setStage(player, STAGE_WAY_OUT);
       say(player, BETTY_NPC_ID, [["N", "Have you found a way out yet?"], ["P", "Not yet."], ["N", "Please hurry. We need to find out what's happened."]]);
     } else if (stage >= STAGE_ESCAPED && stage < STAGE_CELL_BLOOD && !JENSEN_CLUES.some((name) => flagLevel(player, name) > 0)) {
       // The Wiki's transcript has no Betty line once Jensen's body has been seen, so none is invented.
       say(player, BETTY_NPC_ID, [["N", "What are you doing back here? You need to get over to Captain Jensen's house and then investigate whatever has happened there! Hurry!"], ["P", "I'll go right away."]]);
-    } else {
-      return false;
     }
+    // Always ours: unhandled, this Betty would answer with Port Sarim's shopkeeper's lines. The Wiki has
+    // no line for her once Jensen's body has been seen, so she says nothing.
     return true;
   }
 
@@ -475,6 +620,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   }
 
   function uncleBasement(player, stage) {
+    if (stage === STAGE_BASEMENT) setStage(player, STAGE_SEARCH_BASEMENT);
     const everything = stage >= STAGE_CLUES;
     if (everything) {
       play(player, [
@@ -534,35 +680,88 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     play(player, [...opening, ["A", menu]]);
   }
 
-  /** "Let's get going.": the arrest and the cell are Piscarilius content (flight 2); this plays the transcript up to the cell. */
+  /** "Let's get going.": the fade to Port Piscarilius, the arrest there and the cell. */
   function depart(player) {
-    play(player, [
-      ["P", "Let's get going."],
-      ["S", "You depart for Port Piscarilius with Betty."],
+    play(player, [["P", "Let's get going."], ["A", () => { if (!Scenes.get(player)) arrestScene(player); }]]);
+  }
+
+  /** A box with no continue, as footage shows the journey's line on the black screen. */
+  function heldMessage(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, text, false) }, true)
+    ));
+  }
+
+  function arrestScene(player) {
+    let talking = false;
+    const scene = Scenes.open(player, "arrest", ARREST_BOUNDS, {
+      process: (mobile) => { if (mobile === player && talking && !Scenes.chatOpen(player)) Scenes.end(player, false); },
+    });
+    scene.returnTo = player.getLocation().clone();
+    const line = (entries, then) => {
+      talking = true;
+      play(player, [...entries, ["A", () => { talking = false; Scenes.hold(player); then(); }]]);
+    };
+    const tile = ({ x, y }) => [x, y, 0];
+    const facing = ({ x, y }) => [x, y];
+
+    const arrive = () => {
+      player.moveTo(new Location(TILES.arrestPlayer.x, TILES.arrestPlayer.y, 0));
+      Scenes.actor(scene, BETTY_NPC_ID, tile(TILES.arrestBetty), [TILES.arrestBetty.x + 1, TILES.arrestBetty.y]);
+      Scenes.actor(scene, HUDSON_NPC_ID, tile(TILES.arrestHudson), facing(TILES.arrestBetty));
+      Scenes.actor(scene, GUARD_ONE_NPC_ID, tile(TILES.arrestCorporal), facing(TILES.arrestPlayer));
+      // A tick on, once the teleport has landed.
+      Scenes.later(scene, 1, () => {
+        player.forcePositionToFace(new Location(TILES.arrestPlayer.x + 1, TILES.arrestPlayer.y, 0)); // east, as Betty does
+        Scenes.fade(player, false);
+        Scenes.later(scene, FADE_TICKS, arrested);
+      });
+    };
+    const arrested = () => line([
       ["N", HUDSON_NPC_ID, "So here you are."],
       ["P", "Sergeant Hudson? What is this?"],
       ["N", HUDSON_NPC_ID, "What this is, is the two of you now being suspects in a murder investigation. You were spotted at a crime scene, and yet you chose not to report what happened there."],
       ["P", "Hang on! We can explain!"],
       ["N", HUDSON_NPC_ID, "I hope you can, and you will very much get your chance to do so. Corporal, find a cell for them in the local guardhouse. We'll question them once we're done here."],
-      ["S", "The corporal escorts you and Betty to a cell in the nearby guardhouse."],
-      ["N", BETTY_NPC_ID, "No, no, no! This can't be happening..."],
-      ["N", BETTY_NPC_ID, "Can't those fools see what they're doing?! Something horrible is happening, and rather than doing anything about it, they just throw us in a cell instead!"],
-      ["P", "They're not wrong though. We did fail to report a murder to them."],
-      ["N", BETTY_NPC_ID, "With good reason!"],
-      ["P", "Well, let's hope we can explain that to them when they come to question us."],
-      ["N", BETTY_NPC_ID, "What? We can't just stay here! Don't you see? They were already here when we arrived! They can't have known where we were going. Something bad must have happened! We need to find out what!"],
-      ["P", "How? Betty, we're locked in a cell."],
-      ["N", BETTY_NPC_ID, "This is hardly the Shayzien Prison. These walls are rotting away! There must be a way through one of them."],
-      ["P", "Perhaps, but breaking out of here is going to make us look even more guilty!"],
-      ["N", BETTY_NPC_ID, "We don't have a choice. You need to get out of here, get over to Captain Jensen's house and then investigate whatever has happened there."],
-      ["P", "And what about you?"],
-      ["N", BETTY_NPC_ID, "I'll stay here. I can throw the guards off your scent if they find out you're gone. And if the killer is after me, I'll hopefully be a little bit safer here... for now at least."],
-      ["P", "I don't like this, Betty, but alright. I'll see if I can find a way out."],
-      ["A", () => {
-        setStage(player, STAGE_CELL);
-        player.moveTo(new Location(CELL.x, CELL.y, 0));
-      }],
-    ]);
+    ], () => {
+      Scenes.fade(player, true);
+      Scenes.later(scene, FADE_TICKS, imprison);
+    });
+    const imprison = () => {
+      scene.finished = true;
+      Scenes.end(player, false);
+      setStage(player, STAGE_CELL);
+      player.getInventory().deleteNumber(CERTIFICATE, 1);
+      player.moveTo(new Location(CELL.x, CELL.y, 0));
+      Scenes.later(player, 1, () => player.forcePositionToFace(new Location(TILES.cellBetty.x, TILES.cellBetty.y, 0)));
+      Scenes.fade(player, false);
+      lockedPlay(player, [
+        // Read in the cell, once the screen is back.
+        ["S", "The corporal escorts you and Betty to a cell in the nearby guardhouse."],
+        ["N", BETTY_NPC_ID, "No, no, no! This can't be happening..."],
+        ["N", BETTY_NPC_ID, "Can't those fools see what they're doing?! Something horrible is happening, and rather than doing anything about it, they just throw us in a cell instead!"],
+        ["P", "They're not wrong though. We did fail to report a murder to them."],
+        ["N", BETTY_NPC_ID, "With good reason!"],
+        ["P", "Well, let's hope we can explain that to them when they come to question us."],
+        ["N", BETTY_NPC_ID, "What? We can't just stay here! Don't you see? They were already here when we arrived! They can't have known where we were going. Something bad must have happened! We need to find out what!"],
+        ["P", "How? Betty, we're locked in a cell."],
+        ["N", BETTY_NPC_ID, "This is hardly the Shayzien Prison. These walls are rotting away! There must be a way through one of them."],
+        ["P", "Perhaps, but breaking out of here is going to make us look even more guilty!"],
+        ["N", BETTY_NPC_ID, "We don't have a choice. You need to get out of here, get over to Captain Jensen's house and then investigate whatever has happened there."],
+        ["P", "And what about you?"],
+        ["N", BETTY_NPC_ID, "I'll stay here. I can throw the guards off your scent if they find out you're gone. And if the killer is after me, I'll hopefully be a little bit safer here... for now at least."],
+        ["P", "I don't like this, Betty, but alright. I'll see if I can find a way out."],
+        ["A", () => { locked.delete(player); setStage(player, STAGE_WAY_OUT); }],
+      ]);
+    };
+
+    Scenes.controls(player, true, true);
+    Scenes.hold(player);
+    Scenes.fade(player, true);
+    Scenes.later(scene, FADE_TICKS, () => {
+      heldMessage(player, "You depart for Port Piscarilius with Betty.");
+      Scenes.later(scene, DEPART_TICKS, () => { Scenes.hold(player); arrive(); });
+    });
   }
 
   // --- Shayzien soldiers ----------------------------------------------------------------------
@@ -921,6 +1120,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
       return true;
     }
     if (BODY_BASEMENT.has(objectId) && option === "inspect" && stageOf(player) >= STAGE_BASEMENT) {
+      mapOf(player).get("betty-inside")?.setPositionToFace(player.getLocation().clone());
       inspectBernard(player);
       return true;
     }
@@ -949,11 +1149,18 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   function shelvesSearch(event) {
     const { player, objectId } = event;
     if (objectId === SHELVES_SHAYZIEN) return shayzienShelves(event);
+    if (objectId === SHELVES_HOSIDIUS) return basementShelves(event);
     if (objectId !== SHELVES_LANDS_END || stageOf(player) < STAGE_PERMITTED) return false;
     if (flagLevel(player, "news") < 2) {
       give(player, NEWSPAPER);
       setFlag(player, "news", 2);
     }
+    return true;
+  }
+
+  function basementShelves({ player }) {
+    if (stageOf(player) < STAGE_BASEMENT) return false;
+    play(player, [["D", ...SHELF_BOTTLES, "You search the shelves and find a very large quantity of wine. There looks to be spaces that two bottles were recently taken from."]]);
     return true;
   }
 
@@ -965,13 +1172,13 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
       nothing(player, "You search the bed, but find nothing of note.");
       return true;
     }
-    give(player, BLOODY_KNIFE);
+    // Shown, not kept: footage has no knife in the inventory.
     setFlag(player, "knife");
     play(player, [["I", BLOODY_KNIFE, "You search the bed and find a bloody knife under it."]]);
     return true;
   }
 
-  function doorOpen({ player, objectId }) {
+  function doorOpen({ player, objectId, object }) {
     if (objectId !== FRONT_DOOR && objectId !== BACK_DOOR) return false;
     const stage = stageOf(player);
     if (stage < STAGE_UNCLE || stage >= STAGE_BASEMENT) return false;
@@ -979,33 +1186,153 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
       play(player, [["S", "The door is securely locked."]]);
       return true;
     }
-    play(player, [
-      ["P", "That's the door open. No sign of your uncle though..."],
-      ["N", BETTY_NPC_ID, "Maybe he's downstairs... Wait here. I'll go have a look."],
-      ["S", "Betty climbs down to the basement."],
-      ["N", BETTY_NPC_ID, "No!"],
-      ["P", "Betty?!"],
-      ["S", "The cutscene ends with the player in the basement, finding a headless body."],
-      ["N", BETTY_NPC_ID, "He's... He's..."],
-      ["N", BETTY_NPC_ID, "This can't be happening... This can't be happening!"],
-      ["P", "We'd better get to Shayzien right away. We need to tell Sergeant Hudson about this."],
-      ["N", BETTY_NPC_ID, "What? No!"],
-      ["P", "Betty..."],
-      ["N", BETTY_NPC_ID, "Don't you see? We can't trust him! We can't trust anyone! No. We need to work out what happened on our own."],
-      ["P", "We can't keep the authorities out of this, Betty. But... maybe I could take a look around first. I could at least make sure we know what happened before we speak to them."],
-      ["N", BETTY_NPC_ID, "Yes... Do it."],
-      ["A", () => {
-        player.moveTo(new Location(BASEMENT_ARRIVAL.x, BASEMENT_ARRIVAL.y, 0));
-        setStage(player, STAGE_BASEMENT);
-      }],
-    ]);
+    if (!Scenes.get(player)) doorScene(player, objectId, object);
     return true;
+  }
+
+  /**
+   * The door scene: Betty comes in, goes down the ladder, and the player follows into the basement.
+   * Staging is matched to quest footage (no capture exists); the lines are the Wiki's.
+   */
+  function doorScene(player, doorId, door) {
+    const { outside, inside, back, camera } = DOOR_ENTRY[doorId];
+    const doorAt = door.getLocation();
+    const doorFace = door.getFace?.() ?? 0;
+    let betty = null;
+    // Closing a line would strand a player who cannot move: give the controls back instead.
+    let talking = false;
+    const scene = Scenes.open(player, "uncle's door", SCENE_BOUNDS, {
+      process: (mobile) => { if (mobile === player && talking && !Scenes.chatOpen(player)) Scenes.end(player, false); },
+    });
+    const line = (entries, then) => {
+      talking = true;
+      play(player, [...entries, ["A", () => { talking = false; Scenes.hold(player); then(); }]]);
+    };
+    // Routed round walls and furniture, as any walk is.
+    const walk = (mobile, [x, y]) => api.core.PathFinder.calculateWalkRoute(mobile, x, y);
+    const arrived = (mobile, [x, y], then, ticks = 0) => Scenes.later(scene, 1, () => {
+      const at = mobile.getLocation();
+      if ((at.getX() === x && at.getY() === y) || ticks >= 12) then();
+      else arrived(mobile, [x, y], then, ticks + 1);
+    });
+    // A held player takes no walk, so let go for the few tiles of each one.
+    const walkPlayer = (tile, then) => {
+      player.getMovementQueue().setBlockMovement(false);
+      walk(player, tile);
+      arrived(player, tile, () => {
+        player.getMovementQueue().reset().setBlockMovement(true);
+        then();
+      });
+    };
+    const climbDown = (mobile, then) => Scenes.later(scene, 1, () => {
+      // A tick after arriving, so the last step is drawn: a held angle fights the walk's own facing.
+      // Turn first, then bend: the last step of the walk would otherwise keep the old facing.
+      // East, to the ladder. An NPC standing still goes back to its spawn facing (south) unless the angle is held.
+      if (mobile.setFaceAngle) mobile.setFaceAngle(EAST_ANGLE);
+      else mobile.forcePositionToFace(new Location(HOUSE_LADDER_FOOT[0] + 1, HOUSE_LADDER_FOOT[1], 0));
+      Scenes.later(scene, 1, () => {
+        mobile.performAnimation(new api.core.Animation(CLIMB_DOWN_ANIMATION));
+        Scenes.later(scene, 2, then);
+      });
+    });
+
+    const enter = () => {
+      api.emitCustomEvent("door:open", { player, object: new api.core.GameObject(doorId, doorAt, door.getType?.() ?? 0, doorFace, scene.area), handled: false });
+      // It swings onto the inside tile, a quarter turn on.
+      scene.swungDoor = [
+        new api.core.GameObject(doorId, new Location(inside[0], inside[1], 0), 0, (doorFace + 1) & 3, null),
+        new api.core.GameObject(doorId, doorAt, 0, doorFace, null),
+      ];
+      // The player backs off as Betty comes in; nobody speaks until both have arrived.
+      Scenes.later(scene, 1, () => walk(betty, inside));
+      walkPlayer(back, () => {
+        Scenes.face(player, inside);
+        line([
+          ["P", "That's the door open. No sign of your uncle though..."],
+          ["N", BETTY_NPC_ID, "Maybe he's downstairs... Wait here. I'll go have a look."],
+        ], bettyDescends);
+      });
+    };
+    const bettyDescends = () => {
+      Scenes.face(player, HOUSE_LADDER_FOOT);
+      walk(betty, HOUSE_LADDER_FOOT);
+      arrived(betty, HOUSE_LADDER_FOOT, () => climbDown(betty, () => {
+        Scenes.removeActor(scene, betty);
+        line([["N", BETTY_NPC_ID, "No!"], ["P", "Betty?!"]], playerDescends);
+      }));
+    };
+    const playerDescends = () => {
+      // Running after her.
+      const wasRunning = player.isRunningReturn();
+      player.setRunning(true);
+      walkPlayer(HOUSE_LADDER_FOOT, () => {
+        player.setRunning(wasRunning);
+        climbDown(player, () => {
+          Scenes.fade(player, true);
+          Scenes.later(scene, FADE_TICKS, arrive);
+        });
+      });
+    };
+    const arrive = () => {
+      scene.finished = true;
+      Scenes.end(player, false);
+      player.moveTo(new Location(BASEMENT_ARRIVAL.x, BASEMENT_ARRIVAL.y, 0));
+      setStage(player, STAGE_BASEMENT);
+      const { x, y } = TILES.bettyUncleInside;
+      // A tick on, once the teleport has landed.
+      Scenes.later(player, 1, () => player.forcePositionToFace(new Location(x, y, 0)));
+      Scenes.fade(player, false);
+      lockedPlay(player, [
+        ["N", BETTY_NPC_ID, "He's... He's..."],
+        ["N", BETTY_NPC_ID, "This can't be happening... This can't be happening!"],
+        ["P", "We'd better get to Shayzien right away. We need to tell Sergeant Hudson about this."],
+        ["N", BETTY_NPC_ID, "What? No!"],
+        ["P", "Betty..."],
+        ["N", BETTY_NPC_ID, "Don't you see? We can't trust him! We can't trust anyone! No. We need to work out what happened on our own."],
+        ["P", "We can't keep the authorities out of this, Betty. But... maybe I could take a look around first. I could at least make sure we know what happened before we speak to them."],
+        ["N", BETTY_NPC_ID, "Yes... Do it."],
+        ["A", () => { locked.delete(player); setStage(player, STAGE_SEARCH_BASEMENT); }],
+      ]);
+    };
+
+    Scenes.controls(player, true, true);
+    // The chatbox stays empty, with nothing to type into, whenever nobody is speaking.
+    Scenes.hold(player);
+    Scenes.fade(player, true);
+    Scenes.later(scene, FADE_TICKS, () => {
+      remove(player, "betty-outside");
+      Scenes.hideTabs(player);
+      // The view is shallower than the 22.5 degrees a locked scripted camera can tilt to.
+      player.getPacketSender().sendCameraUnlock(true);
+      player.getPacketSender().sendClientScript(CAMERA_DO_ZOOM, SCENE_ZOOM, SCENE_ZOOM);
+      scene.zoomed = true;
+      Scenes.camera(player, ...camera);
+      player.getPacketSender().sendObjectRemoval(sceneBookcase());
+      scene.bookcaseHidden = true;
+      betty = Scenes.actor(scene, BETTY_NPC_ID, [...outside, 0], inside);
+      Scenes.fade(player, false);
+      enter();
+    });
   }
 
   function beforeDoor(event) {
     if (event.handled || (event.objectId !== FRONT_DOOR && event.objectId !== BACK_DOOR)) return;
     if (String(event.option ?? "").toLowerCase() !== "open") return;
     if (doorOpen(event) !== false) event.handled = true;
+  }
+
+  /** Jensen's ladders are the cache's two-way "Climb", but each leads one way: climb it, without asking. */
+  function beforeJensenLadder(event) {
+    // The generic ladders offer each two-way "Climb" click to its owner first ("ladders:climb").
+    if (event.handled) return;
+    const at = event.object?.getLocation?.();
+    const up = at && JENSEN_LADDERS.get(`${at.getX()},${at.getY()},${at.getZ()}`);
+    if (up === undefined) return;
+    api.emitCustomEvent(up ? "ladders:climbUp" : "ladders:climbDown", {
+      player: event.player, object: event.object, objectId: event.objectId,
+      location: { x: at.getX(), y: at.getY(), z: at.getZ() },
+    });
+    event.handled = true;
   }
 
   function windowClimb({ player, objectId }) {
@@ -1065,7 +1392,10 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   function basementLadder({ player, objectId }) {
     const stage = stageOf(player);
     if (objectId !== BASEMENT_LADDER || stage < STAGE_BASEMENT || stage > STAGE_CLUES) return false;
-    api.emitCustomEvent("ladders:climbUp", { player, destination: new Location(BASEMENT_EXIT.x, BASEMENT_EXIT.y, 0) });
+    const { x, y } = BASEMENT_EXIT;
+    // Stepped off facing west, away from the ladder; a tick on, once the climb has landed.
+    const onArrival = () => Scenes.later(player, 1, () => player.forcePositionToFace(new Location(x - 1, y, 0)));
+    api.emitCustomEvent("ladders:climbUp", { player, destination: new Location(x, y, 0), onArrival });
     return true;
   }
 
@@ -1118,15 +1448,15 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     return true;
   }
 
+  // The head goes and the letter takes its place (footage).
   function inspectHead({ player, itemId }) {
     if (itemId !== HUMAN_HEAD) return false;
+    player.getInventory().deleteNumber(HUMAN_HEAD, 1);
     if (flagLevel(player, "hosidiusHead") < 2) {
       give(player, BERNARDS_LETTER);
       setFlag(player, "hosidiusHead", 2);
-      play(player, [["I", HUMAN_HEAD, "You take a closer look at the head and notice the tongue is missing. In its place is a letter. You take it."]]);
-    } else {
-      play(player, [["I", HUMAN_HEAD, "You take a closer look at the head and notice the tongue is missing. In its place is a letter."]]);
     }
+    play(player, [["D", HUMAN_HEAD, BERNARDS_LETTER, "You take a closer look at the head and notice the tongue is missing. In its place is a letter. You take it."]]);
     return true;
   }
 
@@ -1134,6 +1464,14 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
 
   const inArea = (location, box) => location.getX() >= box.minX && location.getX() <= box.maxX && location.getY() >= box.minY && location.getY() <= box.maxY;
   const inCellStages = (player) => stageOf(player) >= STAGE_CELL && stageOf(player) < STAGE_CELL_BLOOD;
+
+  /** The body is inspected from in front of Betty, who turns to the player. */
+  function routeBasementBody(event) {
+    if (!BODY_BASEMENT.has(event.objectId)) return;
+    const stage = stageOf(event.player);
+    if (stage < STAGE_BASEMENT || stage > STAGE_CLUES) return;
+    event.destination = { ...TILES.bettyInspection, z: 0 };
+  }
 
   /** The cell wall's cache placement only reaches from outside; send the walk to the player's own side. */
   function routeCellWall(event) {
@@ -1155,18 +1493,58 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     if (option === "remove-plank") {
       // The plank comes out only while the player is still working on the cell (the original limit); the gap stays climbable until the war tent.
       if (stage >= STAGE_DECODE) return false;
-      play(player, [["S", "You remove a loose plank to reveal a gap in the wall."], ["A", () => {
+      atWall(player, PICK_UP_ANIMATION, () => {
         setFlag(player, "plankRemoved");
-        if (stageOf(player) === STAGE_CELL) setStage(player, STAGE_ESCAPED);
-      }]]);
+        if (stageOf(player) < STAGE_ESCAPED) setStage(player, STAGE_ESCAPED);
+        play(player, [["O", "You remove a loose plank to reveal a gap in the wall.", [
+          ["Climb through the gap.", () => { player.getPacketSender().sendInterfaceRemoval(); climbWall(player); }],
+          ["Leave it.", null],
+        ]]]);
+      });
       return true;
     }
     if (option !== "climb-over") return false;
-    nothing(player, "You climb through the gap at the top of the wall.");
-    const inside = inArea(player.getLocation(), CELL_AREA);
-    player.moveTo(new Location(1787, inside ? 3783 : 3781, 0));
-    if (!inside && stageOf(player) === STAGE_JENSEN_DONE) setStage(player, STAGE_CELL_BLOOD);
+    climbWall(player);
     return true;
+  }
+
+  /** Held facing the wall while the animation plays, then `then` runs, unless they were moved first. */
+  function atWall(player, animation, then) {
+    const movement = player.getMovementQueue();
+    if (movement.isMovementBlocked()) return;
+    const start = player.getLocation().clone();
+    movement.setBlockMovement(true).reset();
+    let acting = false;
+    api.core.TaskManager.submit(new (class extends api.core.Task {
+      // As the window: a click that walked the player waits a tick, so the last step is drawn before they turn.
+      // Its own key: a menu click cancels the player's tasks, and this one starts from a menu.
+      constructor() { super(1, {}, !movement.didMovePreviousCycle()); }
+      execute() {
+        if (!player.isRegistered() || !player.getLocation().equals(start) || player.getHitpoints() <= 0) return this.stop();
+        if (!acting) {
+          acting = true;
+          const north = start.getY() <= CELL_WALL_TILE.y ? 1 : -1;
+          player.forcePositionToFace(new Location(start.getX(), start.getY() + north, 0));
+          player.performAnimation(new api.core.Animation(animation));
+          return;
+        }
+        this.stop();
+        then();
+      }
+      stop() {
+        movement.setBlockMovement(false);
+        super.stop();
+      }
+    })());
+  }
+
+  function climbWall(player) {
+    const inside = inArea(player.getLocation(), CELL_AREA);
+    atWall(player, CLIMB_ANIMATION, () => {
+      player.moveTo(new Location(CELL_WALL_TILE.x, inside ? CELL_WALL_TILE.y + 1 : CELL_WALL_TILE.y - 1, 0));
+      nothing(player, "You climb through the gap at the top of the wall.");
+      if (!inside && stageOf(player) === STAGE_JENSEN_DONE) setStage(player, STAGE_CELL_BLOOD);
+    });
   }
 
   function inspectJensen(player) {
@@ -1220,20 +1598,42 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   }
 
   /** The guards in Jensen's house: standing next to either one sends the player back to the cell (an unconfirmed guess; the Wiki gives no rule). */
+  const beingCaught = new WeakSet();
+  function jensenGuards({ player }) {
+    const here = player.getLocation();
+    if (here.getZ() !== 0 || !inArea(here, JENSEN_HOUSE) || beingCaught.has(player)) return;
+    const stage = stageOf(player);
+    if (stage < STAGE_ESCAPED || stage >= STAGE_CELL_BLOOD) return;
+    const guard = ["guard-one", "guard-two"].find((key, i) => {
+      const spot = [TILES.guardOne, TILES.guardTwo][i];
+      return Math.abs(here.getX() - spot.x) <= 1 && Math.abs(here.getY() - spot.y) <= 1;
+    });
+    if (!guard) return;
+    beingCaught.add(player);
+    // As footage shows it: the shout and the box together, then the fade into the cell.
+    mapOf(player).get(guard)?.forceChat?.("Hey! You're meant to be in a cell!");
+    Scenes.controls(player, true);
+    heldMessage(player, "You're spotted and are sent back to the cell in the nearby guardhouse.");
+    // Own keys: the player's clicks must not cancel these.
+    Scenes.later({}, CAUGHT_TICKS, () => {
+      if (player.isRegistered?.() === false) return;
+      Scenes.fade(player, true);
+      Scenes.later({}, FADE_TICKS, () => {
+        if (player.isRegistered?.() === false) return;
+        beingCaught.delete(player);
+        player.moveTo(new Location(CELL.x, CELL.y, 0));
+        player.getPacketSender().sendInterfaceRemoval();
+        Scenes.controls(player, false);
+        // Being walked back is a return to the cell too, as footage shows it: Betty gone, blood on the wall.
+        if (stage === STAGE_JENSEN_DONE) setStage(player, STAGE_CELL_BLOOD);
+        Scenes.fade(player, false);
+      });
+    });
+  }
+
   class JensenHouseArea extends Area {
     constructor() { super([new Boundary(JENSEN_HOUSE.minX, JENSEN_HOUSE.maxX, JENSEN_HOUSE.minY, JENSEN_HOUSE.maxY, 0)]); }
-    process(actor) {
-      if (!actor.isPlayer?.()) return;
-      const player = actor.getAsPlayer();
-      const stage = stageOf(player);
-      if (stage < STAGE_ESCAPED || stage >= STAGE_CELL_BLOOD) return;
-      const here = player.getLocation();
-      const caught = [TILES.guardOne, TILES.guardTwo].some((guard) => Math.abs(here.getX() - guard.x) <= 1 && Math.abs(here.getY() - guard.y) <= 1);
-      if (!caught) return;
-      mapOf(player).get("guard-one")?.forceChat?.("Hey! You're meant to be in a cell!");
-      player.moveTo(new Location(CELL.x, CELL.y, 0));
-      play(player, [["S", "You're spotted and are sent back to the cell in the nearby guardhouse."]]);
-    }
+    process(actor) { if (actor.isPlayer?.()) jensenGuards({ player: actor.getAsPlayer() }); }
   }
 
   /** The cell blocks teleports (the Wiki message), so the wall is the only way out. */
@@ -1249,22 +1649,31 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   // --- Shayzien --------------------------------------------------------------------------------
 
   /** Hudson at Edwards' house: the question menu, then the "all clues" conversation once everything is found. */
+  /** Hudson's questions; with every clue found, footage swaps the victim question for reporting what was found. */
   function shayzienHudson(player, stage) {
-    if (stage >= STAGE_SHAYZIEN_DONE) {
-      const again = askedOf(player)["hudson:allclues"] === true;
-      asked(player, "hudson:allclues");
-      const tail = [
-        ["P", again ? "I've still not managed to piece things together yet." : "I've found a few potential things of note, but nothing obvious that could lead us to the killer."],
-        ["N", again ? "Well, you'd best hope that changes soon." : "Well, you'd best start piecing it all together. We need to work out where the killer is. If we can't, then I needn't remind you that you're still the prime suspect."],
-      ];
-      const lines = again ? [
+    const found = stage >= STAGE_SHAYZIEN_DONE;
+    const say = (lines) => play(player, lines.map(([who, text]) => (who === "P" ? ["P", text] : ["N", HUDSON_NPC_ID, text])));
+    if (found && askedOf(player)["hudson:reported"]) {
+      return say([
+        ["N", "Yes?"],
+        ["P", "I've still not managed to piece things together yet."],
+        ["N", "Well, you'd best hope that changes soon."],
+
         ["P", "I'm very aware... Any help that you'd like to provide?"],
         ["N", "Only what I've already told you. It seems the the killer wants to be found... or at least, they want to prove that we're not smart enough to find them."],
         ["N", "That means they've almost certainly revealed their location to us already. We just need to work out how they've done so. Given their love for symbols and ciphers, it's unlikely to be obvious."],
         ["P", "And if I do manage to work it out?"],
         ["N", "Go there and see if you're right."],
         ["P", "Hmm..."],
-      ] : [
+      ]);
+    }
+    const report = ["I reckon I've learnt everything I can.", () => {
+      asked(player, "hudson:reported");
+      say([
+        ["P", "I reckon I've learnt everything I can."],
+        ["P", "I've found a few potential things of note, but nothing obvious that could lead us to the killer."],
+        ["N", "Well, you'd best start piecing it all together. We need to work out where the killer is. If we can't, then I needn't remind you that you're still the prime suspect."],
+
         ["P", "And what about you? Are you not going to help with the piecing everything together?"],
         ["N", "I am attempting to do so right now."],
         ["P", "And? Surely you must have some thoughts by now?"],
@@ -1279,13 +1688,9 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
         ["P", "Then what is it you're not telling me?"],
         ["N", "At this point, all manner of things. Once again, you are currently the prime suspect. I don't wish to share any more with you than I need to. If you wish to prove your innocence, the onus is on you."],
         ["P", "Hmm..."],
-      ];
-      play(player, [["N", HUDSON_NPC_ID, "Yes?"], ...[...tail, ...lines].map(([who, text]) => (who === "P" ? ["P", text] : ["N", HUDSON_NPC_ID, text]))]);
-      return;
-    }
-    play(player, [
-      ["N", HUDSON_NPC_ID, "What a mess... Let's hope we can find something here that can lead us to the killer. I needn't remind you that if we can't, then you're still the prime suspect."],
-      ["A", () => questionMenu(player, HUDSON_NPC_ID, "hudson-shayzien", [
+      ]);
+    }];
+    const questions = [
         ["What can you tell me about the victim?", [
           ["P", "What can you tell me about the victim?"],
           ["N", "Commissioner Edwards. He led the Shayzien Constabulary for years, until he stepped down a couple of years ago. This is where he retired to."],
@@ -1302,7 +1707,18 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
           ["P", "Anything you'd care to share?"],
           ["N", "No, but given you've been rather busy yourself, I'm guessing you know everything anyway."],
         ]],
-      ], null, "Best I get to it then.")],
+    ];
+    if (hasFlag(player, "shayzienShelves")) {
+      questions.push(["What do you know about the Keystone Lodge?", [
+        ["P", "What do you know about the Keystone Lodge?"],
+        ["N", "Not a lot. It was some secretive group, mostly made up of people of importance. Some called it a cult, others considered it nothing more than a drinking club."],
+        ["N", "And yes, I have already noticed that all of our victims were members of it."],
+      ]]);
+    }
+    if (found) questions.shift();
+    play(player, [
+      ["N", HUDSON_NPC_ID, "What a mess... Let's hope we can find something here that can lead us to the killer. I needn't remind you that if we can't, then you're still the prime suspect."],
+      ["A", () => questionMenu(player, HUDSON_NPC_ID, "hudson-shayzien", questions, null, found ? "I'll get back to it." : "Best I get to it then.", found ? report : null)],
     ]);
   }
 
@@ -1370,46 +1786,152 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     return true;
   }
 
-  /** The war tent: once the wall is read, walking up to it plays the Wiki's scene and drops the player at Edwards' house. */
-  class WarTentArea extends Area {
-    constructor() { super([new Boundary(WAR_TENT_AREA.minX, WAR_TENT_AREA.maxX, WAR_TENT_AREA.minY, WAR_TENT_AREA.maxY, 0)]); }
-    process(actor) {
-      if (!actor.isPlayer?.()) return;
-      const player = actor.getAsPlayer();
-      if (stageOf(player) !== STAGE_DECODE) return;
-      warTentScene(player);
-    }
+  /**
+   * The war tent: once the wall is read, stepping on the tiles by the camp fades into the scene. Staging is picked in
+   * game against quest footage; the lines are the Wiki's. It ends at Edwards' house.
+   */
+  const lastX = new WeakMap();
+  function warTentTrigger({ player }) {
+    const here = player.getLocation();
+    const x = here.getX(), before = lastX.get(player);
+    lastX.set(player, x);
+    // Running east or west covers two tiles a tick: the one passed over counts too.
+    const passed = Math.abs(x - before) === 2 ? (x + before) / 2 : x;
+    if (here.getZ() !== 0 || !(WAR_TENT_TRIGGER.has(`${x},${here.getY()}`) || WAR_TENT_TRIGGER.has(`${passed},${here.getY()}`))) return;
+    if (stageOf(player) === STAGE_DECODE && !Scenes.get(player)) warTentScene(player);
   }
 
-  /** The stage moves on first: the area runs every tick, and a conversation restarted each tick could never finish. */
+  // One column either side of the trigger: a run passing over it starts and ends inside.
+  class WarTentArea extends Area {
+    constructor() { super([new Boundary(1495, 1497, 3635, 3636, 0)]); }
+    process(actor) { if (actor.isPlayer?.()) warTentTrigger({ player: actor.getAsPlayer() }); }
+    postLeave(actor) { if (actor.isPlayer?.()) lastX.delete(actor.getAsPlayer()); }
+  }
+
   function warTentScene(player) {
-    setStage(player, STAGE_SHAYZIEN);
-    play(player, [
-      ["N", HUDSON_NPC_ID, "Going somewhere?"],
-      ["P", "Sergeant Hudson! We need to act fast! I think the killer is targeting a Shayzien leader!"],
-      ["N", HUDSON_NPC_ID, "You flee one crime scene, arrive at another, then escape imprisonment, but now you expect me to listen to you? Why?"],
-      ["P", "I take it you saw the message left in that cell? Betty is missing!"],
-      ["N", HUDSON_NPC_ID, "Yes, and right now you're the prime suspect."],
-      ["P", "We don't have time for this!"],
-      ["S", "Corporal Breiman runs towards Sergeant Hudson."],
-      ["N", BREIMAN_NPC_ID, "Sergeant Hudson! Sergeant Hudson!"],
-      ["N", HUDSON_NPC_ID, "What is it, Corporal?"],
-      ["N", BREIMAN_NPC_ID, "It's not good, Sergeant. The killer has struck again!"],
-      ["N", HUDSON_NPC_ID, "Right, take this one to a cell. Make sure it's a bit more secure this time..."],
-      ["N", BREIMAN_NPC_ID, "I don't think it was them, Sergeant. A hooded figure was spotted leaving the crime scene, literally just now!"],
-      ["N", HUDSON_NPC_ID, "An accomplice then... Sent here to cause a distraction for the killer so they could strike again."],
-      ["P", "Sergeant, I know you don't trust me, but you have to believe me! I had nothing to do with any of this. I'm just trying to save Betty!"],
-      ["N", HUDSON_NPC_ID, "Then how did you know where the killer would be next?"],
-      ["P", "From the letter they left in Land's End. I managed to translate it. They wanted us to know. They've been toying with us the whole time!"],
-      ["N", HUDSON_NPC_ID, "You translated the letter? Curious..."],
-      ["P", "Please... let me help, Sergeant. We still have a chance to save Betty."],
-      ["N", HUDSON_NPC_ID, "Hmm... Very well, but the Corporal here will be keeping a very close eye on you."],
-      ["N", HUDSON_NPC_ID, "Who is the victim, Corporal?"],
-      ["N", BREIMAN_NPC_ID, "It's... It's the former Commissioner."],
-      ["N", HUDSON_NPC_ID, "I see..."],
-      ["N", HUDSON_NPC_ID, "Come on then, let's get over there."],
-      ["A", () => player.moveTo(new Location(TILES.shayzienArrival.x, TILES.shayzienArrival.y, 0))],
-    ]);
+    let talking = false;
+    let hudson = null;
+    let breiman = null;
+    const scene = Scenes.open(player, "war tent", WAR_TENT_BOUNDS, {
+      process: (mobile) => { if (mobile === player && talking && !Scenes.chatOpen(player)) Scenes.end(player, false); },
+    });
+    scene.returnTo = player.getLocation().clone();
+    // Walked, not run, as footage shows it.
+    scene.wasRunning = player.isRunningReturn();
+    player.setRunning(false);
+    const line = (entries, then) => {
+      talking = true;
+      play(player, [...entries, ["A", () => { talking = false; Scenes.hold(player); then(); }]]);
+    };
+    const walk = (mobile, { x, y }) => api.core.PathFinder.calculateWalkRoute(mobile, x, y);
+    const arrived = (mobile, spot, then, ticks = 0) => Scenes.later(scene, 1, () => {
+      const at = mobile.getLocation();
+      if ((at.getX() === spot.x && at.getY() === spot.y) || ticks >= 12) then();
+      else arrived(mobile, spot, then, ticks + 1);
+    });
+    // A held player takes no walk, so let go for each one.
+    const walkPlayer = (spot) => {
+      player.getMovementQueue().setBlockMovement(false);
+      walk(player, spot);
+    };
+    const holdPlayer = () => player.getMovementQueue().reset().setBlockMovement(true);
+
+    const enter = () => {
+      walkPlayer(TILES.tentPlayerStop);
+      walk(hudson, TILES.tentHudsonStop);
+      arrived(hudson, TILES.tentHudsonStop, () => arrived(player, TILES.tentPlayerStop, () => {
+        holdPlayer();
+        hudson.setFaceAngle?.(SOUTH_ANGLE);
+        player.forcePositionToFace(new Location(TILES.tentHudsonStop.x, TILES.tentHudsonStop.y, 0));
+        line([
+        ["N", HUDSON_NPC_ID, "Going somewhere?"],
+        ["P", "Sergeant Hudson! We need to act fast! I think the killer is targeting a Shayzien leader!"],
+        ["N", HUDSON_NPC_ID, "You flee one crime scene, arrive at another, then escape imprisonment, but now you expect me to listen to you? Why?"],
+        ["P", "I take it you saw the message left in that cell? Betty is missing!"],
+        ["N", HUDSON_NPC_ID, "Yes, and right now you're the prime suspect."],
+        ["P", "We don't have time for this!"],
+        ["S", "Corporal Breiman runs towards Sergeant Hudson."],
+        ], breimanRuns);
+      }));
+    };
+    const breimanRuns = () => {
+      // The soldier has no run of his own, so he borrows the human one for the dash.
+      breiman.setMovementSteps?.(2);
+      breiman.setBaseAnimations?.({ walk: HUMAN_RUN_ANIMATION });
+      walk(breiman, TILES.tentBreimanStop);
+      arrived(breiman, TILES.tentBreimanStop, () => {
+        breiman.setMovementSteps?.(1);
+        breiman.setBaseAnimations?.(null);
+        breiman.setFaceAngle?.(SOUTH_WEST_ANGLE);
+        hudson.setFaceAngle?.(NORTH_EAST_ANGLE);
+        line([
+        ["N", BREIMAN_NPC_ID, "Sergeant Hudson! Sergeant Hudson!"],
+        ["N", HUDSON_NPC_ID, "What is it, Corporal?"],
+        ["N", BREIMAN_NPC_ID, "It's not good, Sergeant. The killer has struck again!"],
+        ["N", HUDSON_NPC_ID, "Right, take this one to a cell. Make sure it's a bit more secure this time..."],
+        ["N", BREIMAN_NPC_ID, "I don't think it was them, Sergeant. A hooded figure was spotted leaving the crime scene, literally just now!"],
+        ["N", HUDSON_NPC_ID, "An accomplice then... Sent here to cause a distraction for the killer so they could strike again."],
+        ["P", "Sergeant, I know you don't trust me, but you have to believe me! I had nothing to do with any of this. I'm just trying to save Betty!"],
+        ["N", HUDSON_NPC_ID, "Then how did you know where the killer would be next?"],
+        ["P", "From the letter they left in Land's End. I managed to translate it. They wanted us to know. They've been toying with us the whole time!"],
+        ["N", HUDSON_NPC_ID, "You translated the letter? Curious..."],
+        ["P", "Please... let me help, Sergeant. We still have a chance to save Betty."],
+        ["N", HUDSON_NPC_ID, "Hmm... Very well, but the Corporal here will be keeping a very close eye on you."],
+        ["N", HUDSON_NPC_ID, "Who is the victim, Corporal?"],
+        ["N", BREIMAN_NPC_ID, "It's... It's the former Commissioner."],
+        ["N", HUDSON_NPC_ID, "I see..."],
+        ["N", HUDSON_NPC_ID, "Come on then, let's get over there."],
+        ], leave);
+      });
+    };
+    // Both soldiers go back and the player follows Hudson, fading out on the way.
+    const leave = () => {
+      hudson.setFaceAngle?.(null);
+      breiman.setFaceAngle?.(null);
+      walk(hudson, TILES.tentHudson);
+      walk(breiman, TILES.tentBreiman);
+      walkPlayer(TILES.tentHudson);
+      Scenes.later(scene, WALK_OFF_TICKS, () => {
+        Scenes.fade(player, true);
+        Scenes.later(scene, FADE_TICKS, finish);
+      });
+    };
+    // Outside Edwards' house: the screen comes back as the player walks up.
+    const finish = () => {
+      holdPlayer();
+      player.getPacketSender().sendCameraUnlock(false);
+      scene.filmed = false;
+      player.moveTo(new Location(TILES.shayzienArrival.x, TILES.shayzienArrival.y, 0));
+      // Past the point of return: a logout from here on stays at the house.
+      scene.finished = true;
+      setStage(player, STAGE_SHAYZIEN);
+      Scenes.later(scene, 1, () => {
+        Scenes.fade(player, false);
+        walkPlayer(TILES.shayzienStop);
+        arrived(player, TILES.shayzienStop, () => {
+          Scenes.end(player, false);
+          Scenes.controls(player, false);
+          player.getPacketSender().sendInterfaceRemoval();
+        });
+      });
+    };
+
+    Scenes.controls(player, true, true);
+    Scenes.hold(player);
+    Scenes.fade(player, true);
+    Scenes.later(scene, FADE_TICKS, () => {
+      Scenes.hideTabs(player);
+      player.moveTo(new Location(TILES.tentPlayer.x, TILES.tentPlayer.y, 0));
+      hudson = Scenes.actor(scene, HUDSON_NPC_ID, [TILES.tentHudson.x, TILES.tentHudson.y, 0], [TILES.tentHudsonStop.x, TILES.tentHudsonStop.y]);
+      breiman = Scenes.actor(scene, BREIMAN_NPC_ID, [TILES.tentBreiman.x, TILES.tentBreiman.y, 0], [TILES.tentBreimanStop.x, TILES.tentBreimanStop.y]);
+      // A tick on, once the teleport has landed.
+      Scenes.later(scene, 1, () => {
+        Scenes.camera(player, ...WAR_TENT_CAMERA);
+        scene.filmed = true;
+        Scenes.fade(player, false);
+        enter();
+      });
+    });
   }
 
   // --- The island, the finale and the reward ---------------------------------------------------
@@ -1420,7 +1942,11 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     play(player, [["O", "It looks like there's a trapdoor under the plant.", [
       ["Go down it.", () => {
         player.getPacketSender().sendInterfaceRemoval();
-        player.moveTo(new Location(HIDEOUT_ARRIVAL.x, HIDEOUT_ARRIVAL.y, 0));
+        atWall(player, CLIMB_DOWN_ANIMATION, () => {
+          // The letters stay behind on the way in (footage).
+          for (const letter of [JACKS_LETTER, BERNARDS_LETTER]) player.getInventory().deleteNumber(letter, 1);
+          player.moveTo(new Location(HIDEOUT_ARRIVAL.x, HIDEOUT_ARRIVAL.y, 0));
+        });
       }],
       ["Leave it.", null],
     ]]]);
@@ -1438,60 +1964,230 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     const stage = stageOf(player);
     if (!BLOOD_HIDEOUT.has(objectId) || stage < STAGE_SHAYZIEN_DONE || stage > STAGE_FINALE) return false;
     player.getPacketSender().sendInterface(HIDEOUT_INTERFACE);
-    if (stage >= STAGE_FINALE) return true;
-    // The stage moves on first, so closing the conversation cannot strand the player before Hudson.
-    setStage(player, STAGE_FINALE);
-    play(player, [
-      ["N", BETTY_PRE_REVEAL_NPC_ID, "Get up."],
-      ["N", BETTY_NPC_ID, "I said get up."],
-      ["P", "Betty...? What is this...?"],
-      ["N", BETTY_NPC_ID, "You should know what this is... You investigated it. All those clues... and you still couldn't work it out."],
-      ["P", "It was... It was you!"],
-      ["N", BETTY_NPC_ID, "Of course it was me. Who else could it have been?"],
-      ["P", "But... your own father... Why?"],
-      ["N", BETTY_NPC_ID, "Because he was a monster! For my entire childhood we lived in fear of him, until the day finally came when my mother decided enough was enough..."],
-      ["N", BETTY_NPC_ID, "But he couldn't allow that! He couldn't let her be free. That's why he poisoned her! Her and my sister!"],
-      ["N", BETTY_NPC_ID, "Then, with a little help from his Keystone Lodge friends, he had it all covered up!"],
-      ["N", BETTY_NPC_ID, "But now, after all these years, it's finally over! They're finally dead! All that remains now, is you."],
-      ["P", "Me? Why? I tried to help you!"],
-      ["N", BETTY_NPC_ID, "But you never once looked deeper! Don't you see? You're just as big a part of the problem as they were!"],
-      ["N", BETTY_NPC_ID, "People like them... the only reason they get away with the things they do is because people like you stand by and let them!"],
-      ["N", BETTY_NPC_ID, "You never really cared! You people never do! This was all just a bit of fun to you. But now the fun is over..."],
-      ["N", HUDSON_NPC_ID, "Indeed it is."],
-      ["S", "The three Shayzien soldiers arrive."],
-      ["N", BETTY_NPC_ID, "What...? How?!"],
-      ["N", HUDSON_NPC_ID, "By following the clues, Betty. Isn't that what you wanted?"],
-      ["N", BETTY_NPC_ID, "But you never even cared!"],
-      ["N", HUDSON_NPC_ID, "Oh I very much did. That's why one of the first things I did was look into the death of your mother and sister. The investigation into their deaths was quite thorough..."],
-      ["N", HUDSON_NPC_ID, "The conclusion? An illness. One so tragic, the surviving daughter never fully recovered. She spent years in care, but eventually her father decided to bring her home."],
-      ["N", HUDSON_NPC_ID, "He was advised against it. She was unpredictable. Sometimes even violent. But he insisted."],
-      ["N", BETTY_NPC_ID, "You're lying!"],
-      ["N", HUDSON_NPC_ID, "The people you killed were innocent, Betty. No one is to blame for what happened to your mother and sister. You've just never been able to accept that."],
-      ["N", HUDSON_NPC_ID, "Now, I think it's time to bring this madness to an end. You're coming with us, Betty."],
-      ["N", BETTY_NPC_ID, "So you can execute me in front of a cheering crowd? Or lock me in a cell to live the rest of my life with no sunlight and a diet of mouldy bread? No. This ends here!"],
-      ["S", "Betty stabs herself and dies."],
-      ["N", HUDSON_NPC_ID, "*sigh*"],
-      ["N", HUDSON_NPC_ID, "Come on, adventurer, let's get you out of here. Corporals... get started on cleaning up here."],
-      ["S", "The cutscene ends."],
-    ]);
+    faceMessage(player);
+    Scenes.later(player, 1, () => faceMessage(player)); // after the click has settled
     return true;
   }
 
-  /** Hudson after the finale: the last conversation, then the reward. */
+  // The message is on the east wall of the tile in front of it, which the player may be standing on.
+  function faceMessage(player) {
+    const here = player.getLocation();
+    player.forcePositionToFace(new Location(here.getX() + 1, here.getY(), here.getZ()));
+  }
+
+  /** Closing the message on the wall starts the finale. */
+  function hideoutBloodClosed({ player, interfaceId }) {
+    if (interfaceId !== HIDEOUT_INTERFACE || stageOf(player) !== STAGE_SHAYZIEN_DONE) return;
+    Scenes.later(player, 1, () => { if (!Scenes.get(player)) finaleScene(player); });
+  }
+
+  /**
+   * The finale: knocked out from behind, Betty's confession, the soldiers, and the last words with Hudson outside.
+   * Staging is picked in game against quest footage; the lines are the Wiki's. The stage only moves at the end, so
+   * a scene cut short can be watched again from the wall.
+   */
+  function finaleScene(player) {
+    let talking = false;
+    let hooded, betty, hudson, breiman, campter;
+    const scene = Scenes.open(player, "finale", HIDEOUT_BOUNDS, {
+      process: (mobile) => { if (mobile === player && talking && !Scenes.chatOpen(player)) Scenes.end(player, false); },
+    });
+    scene.returnTo = player.getLocation().clone();
+    const line = (entries, then) => {
+      talking = true;
+      play(player, [...entries, ["A", () => { talking = false; Scenes.hold(player); then(); }]]);
+    };
+    const later = (ticks, then) => Scenes.later(scene, ticks, then);
+    const spot = ([x, y]) => new Location(x, y, 0);
+    const animate = (mobile, id) => mobile.performAnimation(new api.core.Animation(id));
+    const actor = (id, [x, y], faceTile) => Scenes.actor(scene, id, [x, y, 0], faceTile);
+    const walk = (mobile, [x, y]) => api.core.PathFinder.calculateWalkRoute(mobile, x, y);
+    const arrived = (mobile, [x, y], then, ticks = 0) => later(1, () => {
+      const here = mobile.getLocation();
+      if ((here.getX() === x && here.getY() === y) || ticks >= 12) then();
+      else arrived(mobile, [x, y], then, ticks + 1);
+    });
+    const blackOut = (then) => {
+      Scenes.fade(player, true);
+      later(FADE_TICKS, then);
+    };
+    const route = (mobile, [first, ...rest], then) => {
+      walk(mobile, first);
+      arrived(mobile, first, () => (rest.length ? route(mobile, rest, then) : then?.()));
+    };
+    const shot = (name) => {
+      const [camera, look, zoom] = FINALE_CAMERAS[name];
+      Scenes.camera(player, camera, look);
+      player.getPacketSender().sendClientScript(CAMERA_DO_ZOOM, zoom, zoom);
+      scene.zoomed = true;
+    };
+
+    // Up behind the player, turn to them, then swing: a tick between each so the client draws them in turn.
+    const struck = () => faceMessage(player) ?? route(hooded, [FINALE_TILES.behind], () => later(1, () => {
+      hooded.setFaceAngle?.(EAST_ANGLE);
+      later(1, () => {
+        animate(hooded, api.core.CacheDefinitions.getSeqId(KNOCKOUT_ANIMATION));
+        later(1, () => {
+          scene.lying = true;
+          player.performGraphic(new api.core.Graphic(STUNNED_GRAPHIC, 0, 124));
+          animate(player, FALL_ANIMATION);
+          later(3, () => blackOut(wake));
+        });
+      });
+    }));
+    // Still black: the voice speaks before the floor comes into view.
+    const wake = () => {
+      Scenes.removeActor(scene, hooded);
+      player.moveTo(spot(FINALE_TILES.floor));
+      betty = actor(BETTY_PRE_REVEAL_NPC_ID, FINALE_TILES.betty, FINALE_TILES.floor);
+      later(1, () => {
+        // Head towards her before lying down: she stands south of the player.
+        player.forcePositionToFace(spot(FINALE_TILES.betty));
+        animate(player, LYING_ANIMATION);
+        shot("floor");
+        line([
+          ["N", BETTY_PRE_REVEAL_NPC_ID, "Get up."],
+        ], () => {
+          Scenes.removeActor(scene, betty);
+          betty = actor(BETTY_REVEALED_NPC_ID, FINALE_TILES.betty, FINALE_TILES.floor);
+          betty.setFaceAngle?.(NORTH_ANGLE);
+          Scenes.fade(player, false);
+          line([
+            ["N", BETTY_REVEALED_NPC_ID, "I said get up."],
+          ], getUp);
+        });
+      });
+    };
+    const getUp = () => {
+      scene.lying = false;
+      animate(player, GET_UP_ANIMATION);
+      later(2, () => {
+        player.forcePositionToFace(spot(FINALE_TILES.betty));
+        line([
+          ["P", "Betty...? What is this...?"],
+          ["N", BETTY_REVEALED_NPC_ID, "You should know what this is... You investigated it. All those clues... and you still couldn't work it out."],
+          ["P", "It was... It was you!"],
+          ["N", BETTY_REVEALED_NPC_ID, "Of course it was me. Who else could it have been?"],
+          ["P", "But... your own father... Why?"],
+          ["N", BETTY_REVEALED_NPC_ID, "Because he was a monster! For my entire childhood we lived in fear of him, until the day finally came when my mother decided enough was enough..."],
+          ["N", BETTY_REVEALED_NPC_ID, "But he couldn't allow that! He couldn't let her be free. That's why he poisoned her! Her and my sister!"],
+          ["N", BETTY_REVEALED_NPC_ID, "Then, with a little help from his Keystone Lodge friends, he had it all covered up!"],
+          ["N", BETTY_REVEALED_NPC_ID, "But now, after all these years, it's finally over! They're finally dead! All that remains now, is you."],
+          ["P", "Me? Why? I tried to help you!"],
+          ["N", BETTY_REVEALED_NPC_ID, "But you never once looked deeper! Don't you see? You're just as big a part of the problem as they were!"],
+          ["N", BETTY_REVEALED_NPC_ID, "People like them... the only reason they get away with the things they do is because people like you stand by and let them!"],
+          ["N", BETTY_REVEALED_NPC_ID, "You never really cared! You people never do! This was all just a bit of fun to you. But now the fun is over..."],
+        ], soldiers);
+      });
+    };
+    const soldiers = () => {
+      shot("door");
+      betty.setFaceAngle?.(SOUTH_ANGLE);
+      hudson = actor(HUDSON_NPC_ID, FINALE_TILES.hudson[0], FINALE_TILES.hudson[1]);
+      breiman = actor(GUARD_ONE_NPC_ID, FINALE_TILES.breiman[0], FINALE_TILES.breiman[1]);
+      campter = actor(GUARD_TWO_NPC_ID, FINALE_TILES.campter[0], FINALE_TILES.campter[1]);
+      // It swings onto the far side, a quarter turn on.
+      const { id, x, y, face } = HIDEOUT_DOOR;
+      const shut = new api.core.GameObject(id, spot([x, y]), 0, face, scene.area);
+      api.emitCustomEvent("door:open", { player, object: shut, handled: false });
+      scene.swungDoor = [new api.core.GameObject(id, spot([x, y + 1]), 0, (face + 1) & 3, null), new api.core.GameObject(id, spot([x, y]), 0, face, null)];
+      later(1, () => {
+        route(hudson, [FINALE_TILES.hudson[1]]);
+        route(breiman, FINALE_TILES.breiman.slice(1));
+        // The last one in.
+        route(campter, FINALE_TILES.campter.slice(1), () => later(1, () => {
+          for (const soldier of [hudson, breiman, campter]) soldier.setFaceAngle?.(NORTH_ANGLE);
+          line([
+          ["N", HUDSON_NPC_ID, "Indeed it is."],
+          ["N", BETTY_REVEALED_NPC_ID, "What...? How?!"],
+          ["N", HUDSON_NPC_ID, "By following the clues, Betty. Isn't that what you wanted?"],
+          ["N", BETTY_REVEALED_NPC_ID, "But you never even cared!"],
+          ["N", HUDSON_NPC_ID, "Oh I very much did. That's why one of the first things I did was look into the death of your mother and sister. The investigation into their deaths was quite thorough..."],
+          ["N", HUDSON_NPC_ID, "The conclusion? An illness. One so tragic, the surviving daughter never fully recovered. She spent years in care, but eventually her father decided to bring her home."],
+          ["N", HUDSON_NPC_ID, "He was advised against it. She was unpredictable. Sometimes even violent. But he insisted."],
+          ["N", BETTY_REVEALED_NPC_ID, "You're lying!"],
+          ["N", HUDSON_NPC_ID, "The people you killed were innocent, Betty. No one is to blame for what happened to your mother and sister. You've just never been able to accept that."],
+          ["N", HUDSON_NPC_ID, "Now, I think it's time to bring this madness to an end. You're coming with us, Betty."],
+          ["N", BETTY_REVEALED_NPC_ID, "So you can execute me in front of a cheering crowd? Or lock me in a cell to live the rest of my life with no sunlight and a diet of mouldy bread? No. This ends here!"],
+          ], stab);
+        }));
+      });
+    };
+    const stab = () => {
+      animate(betty, SEPPUKU_ANIMATION);
+      later(3, () => {
+        Scenes.removeActor(scene, betty);
+        betty = actor(BETTY_DEAD_NPC_ID, FINALE_TILES.betty, FINALE_TILES.hudson[1]);
+        betty.setFaceAngle?.(SOUTH_ANGLE);
+        later(2, () => line([
+          ["N", HUDSON_NPC_ID, "*sigh*"],
+          ["N", HUDSON_NPC_ID, "Come on, adventurer, let's get you out of here. Corporals... get started on cleaning up here."],
+        ], leave));
+      });
+    };
+    const leave = () => {
+      hudson.setFaceAngle?.(null);
+      walk(hudson, FINALE_TILES.hudson[0]);
+      later(3, () => blackOut(outside));
+    };
+    const outside = () => {
+      for (const npc of [betty, hudson, breiman, campter]) Scenes.removeActor(scene, npc);
+      player.getPacketSender().sendCameraUnlock(false);
+      scene.filmed = false;
+      const [open, closed] = scene.swungDoor;
+      player.getPacketSender().sendObjectRemoval(open).sendObject(closed);
+      scene.swungDoor = null;
+      player.getPacketSender().sendClientScript(CAMERA_DO_ZOOM, USUAL_ZOOM, USUAL_ZOOM);
+      scene.zoomed = false;
+      player.moveTo(spot([ISLAND_EXIT.x, ISLAND_EXIT.y]));
+      // The scripted shot stays on the hideout door until it is released.
+      player.getPacketSender().sendCameraReset();
+      later(1, () => {
+        hudson = actor(HUDSON_NPC_ID, FINALE_TILES.hudsonOutside, [ISLAND_EXIT.x, ISLAND_EXIT.y]);
+        player.forcePositionToFace(spot(FINALE_TILES.hudsonOutside));
+        Scenes.fade(player, false);
+        // Only once the island is in view.
+        later(FADE_TICKS, () => line(PAPERWORK_LINES, departs));
+      });
+    };
+    const departs = () => blackOut(() => {
+      heldMessage(player, "Sergeant Hudson departs.");
+      Scenes.removeActor(scene, hudson);
+      later(DEPART_TICKS, () => {
+        Scenes.fade(player, false);
+        line([["S", "Sergeant Hudson departs."]], finish);
+      });
+    });
+    const finish = () => {
+      scene.finished = true;
+      Scenes.end(player, false);
+      Scenes.controls(player, false);
+      player.getPacketSender().sendInterfaceRemoval();
+      setStage(player, STAGE_FINALE);
+      quest.complete(player);
+    };
+
+    Scenes.controls(player, true, true);
+    Scenes.hold(player);
+    blackOut(() => {
+      Scenes.hideTabs(player);
+      player.moveTo(spot(FINALE_TILES.atWall));
+      hooded = actor(HOODED_NPC_ID, FINALE_TILES.hooded, FINALE_TILES.behind);
+      later(1, () => {
+        player.forcePositionToFace(spot([FINALE_TILES.atWall[0] + 1, FINALE_TILES.atWall[1]]));
+        // Shallower than a locked scripted camera can tilt to.
+        player.getPacketSender().sendCameraUnlock(true);
+        scene.filmed = true;
+        shot("struck");
+        Scenes.fade(player, false);
+        later(FADE_TICKS, struck);
+      });
+    });
+  }
+
   function finaleHudson(player) {
     play(player, [
-      ["N", HUDSON_NPC_ID, "Well... This one is going to have some paperwork to deal with..."],
-      ["P", "When did you realise?"],
-      ["N", HUDSON_NPC_ID, "Hmm?"],
-      ["P", "That it was Betty."],
-      ["N", HUDSON_NPC_ID, "She was a prime suspect from the start. Such is always the case when dealing with a murder. In the vast majority of cases, the killer and the victim know each other."],
-      ["N", HUDSON_NPC_ID, "As for when I knew for sure, I had a strong hunch, but it was just that until you led us to her."],
-      ["P", "It would have been nice of you to tell me..."],
-      ["N", HUDSON_NPC_ID, "Yes, it would have been, but through your own choices, you made yourself a suspect as well. It's nothing personal, but that is the way of things I'm afraid."],
-      ["P", "I suppose..."],
-      ["N", HUDSON_NPC_ID, "If it makes you feel better, your work did end up being useful. You found a couple of things we missed, and you did a good job piecing everything together."],
-      ["N", HUDSON_NPC_ID, "I can't offer you much as thanks, but I do have an amulet here that might be useful to you."],
-      ["N", HUDSON_NPC_ID, "Now, I'd best get to work. We have a lot of tidying up to do. All the best, adventurer."],
+      ...PAPERWORK_LINES,
       ["S", "Sergeant Hudson departs."],
       ["A", () => {
         if (stageOf(player) === STAGE_FINALE) quest.complete(player);
@@ -1571,6 +2267,8 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   function handleLogin({ player }) {
     // Saves that already met Betty outside the house were left at 12, where the window has no option.
     if (stageOf(player) === STAGE_UNCLE && askedOf(player)["betty:outside"]) setStage(player, STAGE_BREAK_IN);
+    // Saves that pulled the plank when that was stage 26 would be left with Jensen's house hidden.
+    if (stageOf(player) === STAGE_WAY_OUT && hasFlag(player, "plankRemoved")) setStage(player, STAGE_ESCAPED);
     sendFlags(player);
     refreshQuestList(player);
     syncNpcs(player);
@@ -1611,6 +2309,10 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   api.onObjectInteraction("Bed", { Search: butcherBed });
   // The generic door handler would open these doors first, so the quest answers before the named hooks run.
   api.onBeforeObjectInteraction(beforeDoor);
+  api.onCustomEvent("ladders:climb", beforeJensenLadder);
+  api.onCustomEvent("interface:closed", hideoutBloodClosed);
+  api.onCustomEvent("player:world-input", holdInput);
+  api.onCustomEvent("interface:close", holdInput);
   api.onObjectInteraction("Window", { "Climb-through": windowClimb });
   api.onObjectInteraction("Ladder", { "Climb-up": climbUpLadder });
   api.onObjectInteraction("Ladder", { "Climb-down": houseLadderDown });
@@ -1619,11 +2321,12 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   api.onObjectInteraction("Wall", { "Remove-plank": cellWall, "Climb-over": cellWall });
   api.onObjectRoute(routeCellWall);
   api.onObjectRoute(routeWindow);
+  api.onObjectRoute(routeBasementBody);
   api.onObjectInteraction("Drawers", { Inspect: drawersInspect });
   api.onObjectInteraction("Wardrobe", { Search: wardrobeSearch });
   api.registerArea(new JensenHouseArea());
-  api.registerArea(new CellArea());
   api.registerArea(new WarTentArea());
+  api.registerArea(new CellArea());
   api.onObjectInteraction("Bookcase", { Search: bookcaseSearch });
   api.onItemAction("Letter", { Read: readLetter });
   api.onItemAction("Newspaper cutting", { Read: readNewspaper });
@@ -1638,6 +2341,14 @@ module.exports.MOVE_TO_TILES = Object.freeze({
   cell: [1788, 3781], cellInside: [1787, 3781], cellOutside: [1787, 3783],
   basementArrival: [1749, 9936], houseExit: [1785, 3524],
   windowInside: [1784, 3525], windowOutside: [1783, 3525],
-  shayzienArrival: [1451, 3638],
+  tentPlayer: [1497, 3630],
+  tentPlayerStop: [1497, 3634],
+  tentHudson: [1497, 3643],
+  tentHudsonStop: [1497, 3637],
+  tentBreiman: [1498, 3643],
+  tentBreimanStop: [1498, 3638],
+  shayzienArrival: [1448, 3631],
+  shayzienStop: [1448, 3637],
   hideoutArrival: [1623, 9934], islandExit: [1617, 3584],
+  finaleAtWall: [1625, 9942], finaleFloor: [1623, 9943], finaleHudsonOutside: [1618, 3584],
 });

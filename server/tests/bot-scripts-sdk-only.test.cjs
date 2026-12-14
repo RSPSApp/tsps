@@ -288,3 +288,21 @@ test("no bot state in JSON files: plans are the only bot files, everything else 
   assert.deepEqual(found.filter((file) => !REFERENCE.has(file) && !file.startsWith("plans/")), [], "a new JSON file under plugins/bots: bot state is a saved player, deployment is a plan");
   assert.ok(!fs.existsSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js")) || !/\.json/.test(fs.readFileSync(path.join(SERVER, "plugins", "bots", "Favourites.Bots.js"), "utf8").replace(/\/\/.*$/gm, "")));
 });
+
+test("sdk.planTravel remembers a no-route for a while: a bot that can't get somewhere doesn't search the map again", () => {
+  const Travel = require("../plugins/player-sdk/Travel.PlayerSdk");
+  const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const original = Travel.createTravel;
+  let plans = 0;
+  Travel.createTravel = () => ({ plan: () => { plans++; return null; } });
+  try {
+    const at = (x, y) => ({ ...botPlayer, getLocation: () => ({ getX: () => x, getY: () => y, getZ: () => 0 }) });
+    const sdk = (player) => new PlayerSDK({ core: { World: { getPlayerByName: () => player } }, username: "bot", owner: player });
+    assert.equal(sdk(at(3146, 9914)).planTravel(2839, 9942, 0).result, "no-route");
+    assert.equal(plans, 2, "planned once as the player, once past requirements");
+    assert.equal(sdk(at(3146, 9914)).planTravel(2839, 9942, 0).result, "no-route");
+    assert.equal(plans, 2, "the same start and goal, from any bot: not searched again");
+    sdk(at(3147, 9914)).planTravel(2839, 9942, 0);
+    assert.equal(plans, 4, "another start tile is planned");
+  } finally { Travel.createTravel = original; }
+});

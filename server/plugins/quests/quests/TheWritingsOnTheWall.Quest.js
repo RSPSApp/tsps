@@ -108,7 +108,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   const STAGE_DECODE = 34; // the wall is read; the letter can be decoded
   const STAGE_SHAYZIEN = 36; // the war tent scene is done; Edwards' house is next
   const STAGE_SHAYZIEN_DONE = 40; // every Shayzien clue found; the island hideout opens
-  const STAGE_FINALE = 44; // the finale has been seen; Hudson waits in the hideout
+  const STAGE_FINALE = 44; // the finale has been seen; the scene completes the quest (older saves finish with Hudson)
   const STAGE_COMPLETE = 48;
 
   // The flag varbits this flight reads, with the level each must reach for the evidence to count.
@@ -1598,7 +1598,6 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   }
 
   /** The guards in Jensen's house: standing next to either one sends the player back to the cell (an unconfirmed guess; the Wiki gives no rule). */
-  // Not an Area: a player has one, and there the Piscarilius patrol's covers the house.
   const beingCaught = new WeakSet();
   function jensenGuards({ player }) {
     const here = player.getLocation();
@@ -1630,6 +1629,11 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
         Scenes.fade(player, false);
       });
     });
+  }
+
+  class JensenHouseArea extends Area {
+    constructor() { super([new Boundary(JENSEN_HOUSE.minX, JENSEN_HOUSE.maxX, JENSEN_HOUSE.minY, JENSEN_HOUSE.maxY, 0)]); }
+    process(actor) { if (actor.isPlayer?.()) jensenGuards({ player: actor.getAsPlayer() }); }
   }
 
   /** The cell blocks teleports (the Wiki message), so the wall is the only way out. */
@@ -1795,6 +1799,13 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     const passed = Math.abs(x - before) === 2 ? (x + before) / 2 : x;
     if (here.getZ() !== 0 || !(WAR_TENT_TRIGGER.has(`${x},${here.getY()}`) || WAR_TENT_TRIGGER.has(`${passed},${here.getY()}`))) return;
     if (stageOf(player) === STAGE_DECODE && !Scenes.get(player)) warTentScene(player);
+  }
+
+  // One column either side of the trigger: a run passing over it starts and ends inside.
+  class WarTentArea extends Area {
+    constructor() { super([new Boundary(1495, 1497, 3635, 3636, 0)]); }
+    process(actor) { if (actor.isPlayer?.()) warTentTrigger({ player: actor.getAsPlayer() }); }
+    postLeave(actor) { if (actor.isPlayer?.()) lastX.delete(actor.getAsPlayer()); }
   }
 
   function warTentScene(player) {
@@ -2313,10 +2324,8 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   api.onObjectRoute(routeBasementBody);
   api.onObjectInteraction("Drawers", { Inspect: drawersInspect });
   api.onObjectInteraction("Wardrobe", { Search: wardrobeSearch });
-  api.onPlayerProcess((event) => {
-    jensenGuards(event);
-    warTentTrigger(event);
-  });
+  api.registerArea(new JensenHouseArea());
+  api.registerArea(new WarTentArea());
   api.registerArea(new CellArea());
   api.onObjectInteraction("Bookcase", { Search: bookcaseSearch });
   api.onItemAction("Letter", { Read: readLetter });

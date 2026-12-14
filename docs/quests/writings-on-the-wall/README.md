@@ -54,11 +54,10 @@ the cell (Betty gone), 34 the cell wall read, 36 the war tent scene is done, 40 
 
 - **open** The two Piscarilius guards are the cache's `wotw_soldier_cutscene_1/2` NPCs (16867/16872), spawned at (1752,3781) and (1756,3774), picked in game;
   "caught" means standing on a tile next to either guard, an unconfirmed guess (the Wiki gives no rule), and only guard one speaks the overhead. The route from the house door to
-  the ladder is NOT proven against the map's collision; the test only checks that the ladder's four neighbours are not caught under the rule, and walks no path. The cell tile, the cell wall crossing tiles and the war tent area (x 1480-1490, y 3631-3641 around the Wiki pin
-  (1485,3636)) are approximate; Hudson, the corporals and Kyle at Shayzien use guessed tiles near the Wiki pins for Edwards' body (1451,3642) and Kyle (1452,3629).
+  the ladder is NOT proven against the map's collision; the test only checks that the ladder's four neighbours are not caught under the rule, and walks no path. The cell tile and the cell wall crossing tiles
+  are approximate; Hudson, the corporals and Kyle at Shayzien use guessed tiles near the Wiki pins for Edwards' body (1451,3642) and Kyle (1452,3629).
 - **open** Decoding the letter has no server step: the letter interface (987) and the blood-wall interfaces are drawn by the cache's own scripts, which were not read. Once the cell wall is read (34), stepping on (1496,3635) or (1496,3636) by the war camp plays the war tent scene, which ends at Edwards' house in Shayzien and sets 36. The trigger tiles and staging were picked in game.
-  whether they show the right letters depends on the flag varbits (16801-16832) the plugin sends, which I have not verified in a client. The war tent scene runs when the
-  player walks into the tent area at stage 34, not when the letter is shown to be decoded; it moves the stage on first (the area runs every tick) and then teleports the player to Edwards' house with no travel, from wherever they stood in the tent.
+  Whether the interfaces show the right letters depends on the flag varbits (16801-16832) the plugin sends, which has not been checked against a recording.
 - **open** The Wiki leaves the plank dialogue ("exit or not") and the post-Jensen Betty talk as {{tmissing}}; they are not invented (Betty's "What are you doing back here?" is only played before any Jensen clue is found, and the plank is a statement without the missing menu). The drawers' blood has no cache varbit
   and is only a saved flag. Which Shayzien clues count (the wall, shelves, eyes, hands and Kyle's witness answer, not Hudson's victim answer) is this server's reading.
 - **open** The map-drawing step is not in the Wiki transcript and is not implemented; the island is flight 3. Hudson's Keystone Lodge question is in his menu at Shayzien.
@@ -69,7 +68,6 @@ the cell (Betty gone), 34 the cell wall read, 36 the war tent scene is done, 40 
 The island and the finale. Stages: 40 the Shayzien clues are all found and the hideout opens (the Wiki's trapdoor window starts at 38; this server opens it at 40, when the clues are done),
 44 the finale has been seen, 48 complete. The plant (loc 63325 at 1615,3582) offers the trapdoor menu; the hideout ladder (63326 at 1623,9932, no map counterpart) is given
 an explicit exit tile. Reading the hideout blood wall opens interface 989; closing it starts the finale cutscene, which ends outside the trapdoor and completes the quest:
-an explicit exit tile; the hideout blood wall opens interface 989 and plays the Wiki's finale. The stage moves to 44 when the blood is read, so closing the conversation cannot strand the player.
 1 quest point, 2,500 Agility and 2,500 Thieving experience and an amulet of sight. The stage moves to 44 only when the scene ends, so an interrupted scene is replayed from the wall. After the quest Hudson stands at
 the Shayzien Administration (Wiki pin 1521,3567) and plays Transcript:Sergeant Hudson: another amulet of sight for 1,500 coins (through the dialogue, not a shop).
 

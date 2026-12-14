@@ -540,8 +540,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // gate, with its sound, only once the opener's one-tile crossing step is accepted: a frozen opener
   // leaves it shut.
   PASS_THROUGH_GATES = Object.freeze([
-    // Bernard Holland's back door (The Writing's on the Wall): walked through, shut behind. clickOnly:
-    // the quest's door scene holds it open through door:open, which must not carry the player out.
+    // Bernard Holland's back door (The Writing's on the Wall): walked through, shut behind.
+    // holdOpenOnRequest: see requestDoorOpen.
     Object.freeze({
       closed: [[50801, 1788, 3527, 0, 3]],
       opened: [
@@ -552,7 +552,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       walkOver: true,
       closeTicks: 2,
       openSoundId: 62,
-      clickOnly: true,
+      holdOpenOnRequest: true,
     }),
     // Zombie-pirate hideout's living lower door: rsprox 3032 (rev 231), t4905-4910 and the
     // second Open at t5074-5076. Live swaps in inviswall on the doorway and the secure-open leaf
@@ -3289,8 +3289,16 @@ function requestDoorOpen(event) {
   const definition = core.ObjectDefinition.forPlayer(objectId, event.player) ?? event.object.getDefinition();
   // A pass-through gate may have no "Open" of its own (the troll prison door is "Unlock").
   const gateOutcome = {};
-  const clickOnly = passThroughGateAt(objectId, location.getX(), location.getY(), location.getZ())?.clickOnly === true;
-  if (!clickOnly && handlePassThroughGate(event.player, objectId, location, event.object, gateOutcome)) {
+  const gate = passThroughGateAt(objectId, location.getX(), location.getY(), location.getZ());
+  const ownArea = event.object.getPrivateArea?.() ?? null;
+  if (gate?.holdOpenOnRequest && ownArea) {
+    // A scene staging the door in its own area: it walks its actors through, and the area takes the leaves with it.
+    swapLocs(gate.closed, gate.opened, ownArea);
+    core.Sounds.sendSound(event.player, new core.Sound(gate.openSoundId, 1, 0, 0));
+    event.handled = true;
+    return;
+  }
+  if (handlePassThroughGate(event.player, objectId, location, event.object, gateOutcome)) {
     event.handled = true;
     event.crossingAccepted = gateOutcome.crossingAccepted;
     return;

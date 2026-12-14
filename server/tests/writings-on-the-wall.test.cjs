@@ -122,6 +122,9 @@ const owned = (player, id) => spawned.filter((npc) => npc.owner === player && np
 const login = (player) => { for (const hook of handlers.login) hook({ player }); };
 const flag = (player, name) => (player.getAttribute('writings-on-the-wall:flags')?.[name] ?? 0) >= 1;
 
+// One tick of a named area of the quest's, for a player standing wherever the test put them.
+const areaTick = (name, player) => handlers.areas.find((area) => area.constructor.name === name)
+  .process({ isPlayer: () => true, getAsPlayer: () => player });
 const seed = (player, levels) => player.setAttribute('writings-on-the-wall:flags', { ...(player.getAttribute('writings-on-the-wall:flags') ?? {}), ...levels });
 
 before(async () => {
@@ -164,7 +167,6 @@ before(async () => {
     onItemAction: (name, actions) => realApi.onItemAction(name, actions),
     onPlayerLogin: (handler) => handlers.login.push(handler),
     registerArea(area) { handlers.areas.push(area); },
-    onPlayerProcess: (handler) => { handlers.playerProcess = handler; },
     onCustomEvent(name, handler) { (handlers.custom ??= {})[name] = handler; },
     emitCustomEvent(name, event) { handlers.events.push({ name, event }); },
     onInterfaceActionButton() {},
@@ -665,9 +667,8 @@ test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the ce
     assert.equal(lines(player)[0], "What are you doing back here? You need to get over to Captain Jensen's house and then investigate whatever has happened there! Hurry!");
     // After a Jensen clue the Wiki has no Betty line, so she says nothing (the default dialogue applies).
     // The guards send the player back to the cell.
-    const house = { process: (actor) => handlers.playerProcess({ player: actor.getAsPlayer() }) };
     player.location = new api.core.Location(1753, 3781, 0);
-    house.process({ isPlayer: () => true, getAsPlayer: () => player });
+    areaTick('JensenHouseArea', player);
     settle();
     settle(); // the shout, then the fade
     assert.deepEqual([player.location.getX(), player.location.getY()], [1787, 3780]);
@@ -675,7 +676,7 @@ test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the ce
     // The ladder (1754,3782) stays clear of both guards under the rule.
     for (const [x, y] of [[1755, 3782], [1754, 3781], [1754, 3783]]) {
       player.location = new api.core.Location(x, y, 0);
-      house.process({ isPlayer: () => true, getAsPlayer: () => player });
+      areaTick('JensenHouseArea', player);
       assert.deepEqual([player.location.getX(), player.location.getY()], [x, y], `the ladder neighbour ${x},${y} is not caught`);
     }
     // Jensen's house, floor by floor.
@@ -748,7 +749,7 @@ test('Shayzien: the war tent scene, Hudson, Kyle, Edwards\' body, the shelves an
     const player = createPlayer();
     quest.setStage(player, 34);
     login(player);
-    const step = () => handlers.playerProcess({ player });
+    const step = () => areaTick('WarTentArea', player);
     player.location = new api.core.Location(1496, 3636, 0);
     step();
     assert.equal(quest.getStage(player), 34, 'the stage moves on once the scene is over');
@@ -907,7 +908,7 @@ test('Quest start to completion through the real dispatchers, with no gate, endi
   // Shayzien
   player.location = new api.core.Location(1485, 3636, 0);
   player.location = new api.core.Location(1496, 3635, 0);
-  handlers.playerProcess({ player });
+  areaTick('WarTentArea', player);
   playScene(player);
   assert.equal(stage(), 36);
   npc(player, 16875); runAction(player); choose(player, 2); runAction(player);

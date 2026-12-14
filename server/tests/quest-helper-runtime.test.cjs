@@ -85,6 +85,14 @@ test('Tutorial Island uses native recorded steps and exact completion boundary',
  assert.match(make(10).activeStep.text.join(' '),/door/i);assert.ok(make(20).activeStep.targets.some(t=>t.kind==='npc'&&t.id===8503));
  assert.equal(make(670).status,'active');assert.equal(make(671).status,'complete');
 });
+test('native helpers finish like QuestHelper: opened finished shows Quest completed!, finishing while helped closes',async()=>{
+ const f=fixture();let status='active';
+ f.runtime.nativeResult=request=>({protocol:1,session:request.session,sequence:request.sequence,questKey:request.questKey,sourceCommit:'native-fixture',status,activeStep:status==='active'?{id:'a',text:['Go'],targets:[],requirements:[],dialogueChoices:[],widgets:[],overlays:[]}:null,panels:[],diagnostics:[]});
+ await f.send({type:'select',questKey:f.quest.key});await f.evaluate(1);assert.equal(f.sent.at(-1).status,'active');
+ status='unavailable';await f.evaluate(2);status='complete';await f.evaluate(3);assert.equal(f.sent.at(-1).status,'closed','an error reply between does not hide the finish');assert.equal(f.sent.at(-1).activeStep,null);
+ await f.send({type:'select',questKey:f.quest.key});await f.evaluate(1);assert.equal(f.sent.at(-1).status,'complete');assert.deepEqual(f.sent.at(-1).activeStep.text,['Quest completed!']);assert.deepEqual(f.sent.at(-1).panels,[{title:"Cook's Assistant",text:['Quest completed!']}],'the sidebar shows it');
+ await f.evaluate(2);assert.equal(f.sent.at(-1).status,'complete','an already finished quest stays open');
+});
 test('native compatibility routes and projections remain read-only and keep packed vars consistent',async()=>{
  const f=fixture();f.runtime.nativeResult=request=>({...request,snapshot:undefined,events:undefined,sourceCommit:'native-fixture',status:'active',activeStep:null,panels:[],diagnostics:[]});
  f.runtime.projectState=()=>({varbits:{1850:3}});

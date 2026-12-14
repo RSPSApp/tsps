@@ -5445,6 +5445,8 @@ test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coin
   assert.equal(inventory.getAmount(MEDALLION), 2, "the crater's trader and a log buy nothing");
   assert.ok(!done(f, "trade-with-the-emblem-trader"));
   await send(f, { type: "item_on_npc", targetIndex: trader.getIndex(), itemId: MEDALLION, slot: 27, widgetId: 149 << 16 }, 4);
+  assert.ok(!done(f, "trade-with-the-emblem-trader"), "nothing is traded before the confirmation");
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1 });
   assert.equal(inventory.get(26)?.getId(), MEDALLION, "the first medallion stays when the second slot is sold");
   assert.equal(inventory.get(27)?.getId(), core.ItemIdentifiers.COINS, "the coins reuse the clicked slot");
   assert.equal(inventory.getAmount(MEDALLION), 1, "one medallion is sold and the other stays");
@@ -6014,4 +6016,140 @@ test('7455 Hotfoot Knapsack: accepted cooked output counts once; partial/full/ki
     assert.equal(progress(refused),0,closed?'closed Knapsack':'fourth-kind refusal');
     assert.equal(done(refused,task),false);
   }
+});
+
+test("Amulet of the Eye worn under the Al Kharid portal, not away from it", async (t) => {
+  for (const [at, expected] of [[[3345, 3292, 0], true], [[3345, 3270, 0], false]]) {
+    const f = pactsCharacter(t, at, [1, 6]);
+    f.player.setAttribute("league:type", 4);
+    f.player.setAttribute("league:areas", [1, 6]);
+    f.player.moveTo(new core.Location(...at));
+    assert.equal(f.player.getLocation().getY(), at[1], "stands where the test puts it");
+    f.player.getInventory().add(new core.Item(item("Amulet of the Eye")), true);
+    await inventoryOption(f, "Amulet of the Eye", "Wear", 2, 2);
+    assert.equal(done(f, "equip-the-amulet-of-the-eye-under-the-portal"), expected, `${at}: ${f.messages.join(" | ")}`);
+  }
+});
+
+test("Leagues V: the north Lumbridge staircase, a Varrock cabbage, a Gorak's gem, a gang boss and the Hunters' loot sacks", async (t) => {
+  const at5 = (at) => {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", 5);
+    f.player.setAttribute("league:areas", [1, 2, 3]);
+    f.player.moveTo(new core.Location(...at));
+    f.player.needsPlacement = false;
+    return f;
+  };
+  const climb = async (y, action = "Climb-up", z = 1) => {
+    core.RegionManager.loadMapFiles(3206, y);
+    const f = at5([3206, y, 0]);
+    await send(f, { type: "object_option", id: 56230, x: 3204, y, action }, 12);
+    assert.equal(f.player.getLocation().getZ(), z, `climbed at ${y} ${f.player.getLocation().toString()} ${f.messages}`);
+    return f;
+  };
+  assert.ok(!done(await climb(3207), "use-the-northern-staircase-in-lumbridge"), "the south staircase");
+  assert.ok(done(await climb(3229), "use-the-northern-staircase-in-lumbridge"));
+  assert.ok(done(await climb(3229, "Top-floor", 2), "use-the-northern-staircase-in-lumbridge"), "Top-floor goes up from the bottom floor too");
+
+  core.RegionManager.loadMapFiles(3227, 3386);
+  const picker = at5([3226, 3386, 0]);
+  await send(picker, { type: "object_option", id: 1161, x: 3227, y: 3386, action: "Pick" }, 6);
+  assert.ok(done(picker, "pick-a-cabbage-in-varrock"), `${picker.messages}`);
+
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const roll = (npcId, name) => PM.emitCustomEvent("npc-drops:roll", { player: f.player, npc: null, npcId, drops: [{ itemId: item(name), amount: 1 }], countKill: false });
+  roll(core.NpcIdentifiers.GOBLIN, "Uncut ruby");
+  roll(1834, "Iron halberd");
+  assert.ok(!done(f, "get-a-gem-from-a-gorak"), "a goblin's ruby and a Gorak's halberd");
+  roll(1834, "Uncut ruby");
+  assert.ok(done(f, "get-a-gem-from-a-gorak"));
+  killWith(f, "Gang boss");
+  assert.ok(done(f, "defeat-a-gang-boss"));
+  for (const tier of ["adept", "master"]) {
+    const sack = core.ItemIdentifiers[`HUNTERS_LOOT_SACK_${tier.toUpperCase()}_`];
+    f.player.getInventory().resetItems();
+    f.player.getInventory().adds(sack, 1);
+    const id = `open-${tier === "adept" ? "an-adept" : "a-master"}-hunter-s-loot-sack`;
+    assert.ok(!done(f, id), `${tier} unopened`);
+    assert.ok(PM.emitItemAction({ player: f.player, itemId: sack, item: f.player.getInventory().getItems()[0], slot: 0, clickType: 1, option: "Open", handled: false }));
+    assert.ok(done(f, id), `${tier} opened: ${f.messages}`);
+  }
+});
+
+test("Have a conversation with a cat: a grown cat understood (catspeak amulet), not a kitten or a purr", async (t) => {
+  const cases = [["Cat", "Catspeak amulet", true], ["Cat", "Catspeak amulet(e)", true], ["Cat", null, false], ["Kitten", "Catspeak amulet", false]];
+  for (const [name, amulet, expected] of cases) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", 4);
+    if (amulet) f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(amulet.endsWith("(e)") ? core.ItemIdentifiers.CATSPEAK_AMULET_E_ : core.ItemIdentifiers.CATSPEAK_AMULET, 1));
+    let id = core.NpcIdentifiers.CAT_2;
+    if (name === "Kitten") for (id = 5591; core.NpcDefinition.forId(id).getName() !== "Kitten"; id++);
+    assert.equal(core.NpcDefinition.forId(id).getName(), name);
+    const at = f.player.getLocation();
+    const cat = core.NPC.create(id, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
+    core.World.getNpcs().add(cat);
+    t.after(() => core.World.getNpcs().remove(cat));
+    await send(f, { type: "npc_option", index: cat.getIndex(), clickType: 3 }, 4);
+    assert.equal(done(f, "have-a-conversation-with-a-cat"), expected, `${name} ${amulet}: ${f.messages.join(" | ")} active=${f.player.getDialogueManager().isActive()}`);
+  }
+});
+
+test("deed (Raging Echoes): the Certer kebab, Shayzien (5) smithing and the Charos rum line (Wiki: Certer, Shayzien armour, Transcript:Customs officer)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const kebab = core.ItemIdentifiers.KEBAB;
+  PM.emitCustomEvent("random-events:reward", { player: f.player, itemId: kebab, amount: 1, source: null });
+  assert.ok(!done(f, "obtain-a-kebab-from-the-certer-brothers"), "another event's kebab");
+  PM.emitCustomEvent("random-events:reward", { player: f.player, itemId: kebab, amount: 1, source: "certer" });
+  assert.ok(done(f, "obtain-a-kebab-from-the-certer-brothers"));
+  PM.emitCustomEvent("skills:produced", { player: f.player, itemId: 13357, amount: 1 });
+  assert.ok(!done(f, "smith-shayzien-5"), "a (1) piece");
+  PM.emitCustomEvent("skills:produced", { player: f.player, itemId: 13381, amount: 1 });
+  assert.ok(done(f, "smith-shayzien-5"));
+  const line = (npcId) => { const e = { player: f.player, step: { player: f.player }, npcId, text: "This is not the Karamja rum we are looking for." }; PM.emitCustomEvent("npc-dialogue:line", e); e.after?.(); };
+  line(1);
+  assert.ok(!done(f, "smuggle-some-rum"));
+  line(14984);
+  assert.ok(done(f, "smuggle-some-rum"));
+  assert.ok(!done(f, "stun-a-monster"));
+  PM.emitCustomEvent("thieving:blackjack-knockout", { player: f.player, npcId: 3549 });
+  assert.ok(!done(f, "stun-a-monster"), "a Knock-Out is not the combat stun (rsprox 1757: two Knock-Outs award nothing)");
+  PM.emitCustomEvent("combat:blackjack-stun", { player: f.player, ticks: 2 });
+  assert.ok(done(f, "stun-a-monster"), "a blackjack's combat stun (rsprox 1757 t21614)");
+});
+
+test("deed (Raging Echoes): Capture 10 sandworms counts ten sandworm catches", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const catchOne = (method) => PM.emitCustomEvent("hunter:success", { player: f.player, method, xp: 10 });
+  for (let i = 0; i < 9; i++) catchOne("sandworms");
+  catchOne("herbiboar");
+  assert.ok(!done(f, "capture-10-sandworms"));
+  catchOne("sandworms");
+  assert.ok(done(f, "capture-10-sandworms"));
+});
+
+test("deed: Get a chair to follow you completes in Trailblazer Reloaded and Raging Echoes on chair:followed", (t) => {
+  for (const league of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", league);
+    assert.ok(!done(f, "get-a-chair-to-follow-you"));
+    PM.emitCustomEvent("chair:followed", { player: f.player });
+    assert.ok(done(f, "get-a-chair-to-follow-you"), `league ${league}`);
+  }
+});
+
+test("deed (Raging Echoes): Grandpa Jack's rod and Meztlan's banishment are credited at their lines (RSProx 4182 t4039; Wiki: Grandpa Jack)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const line = (npcId, text) => { const e = { player: f.player, step: { player: f.player }, npcId, text }; PM.emitCustomEvent("npc-dialogue:line", e); e.after?.(); };
+  const said = "I used to work downstairs... but I started using the lab after hours for my own projects and the supervisor found out. Now I've been assigned to rooftop duty to look after the plants.";
+  line(1, said);
+  assert.ok(!done(f, "investigate-meztlan"), "another NPC");
+  line(13922, said);
+  assert.ok(done(f, "investigate-meztlan"));
+  assert.ok(!done(f, "obtain-jack-s-legendary-rod"));
+  PM.emitCustomEvent("fishing-contest:rod-bought", { player: f.player });
+  assert.ok(done(f, "obtain-jack-s-legendary-rod"));
 });

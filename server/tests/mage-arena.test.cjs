@@ -268,10 +268,12 @@ test("each battle mage casts its own god spell at 4 ticks", () => {
 
     let cast = null;
     let previous = null;
+    let animation = null;
     const npc = {
       isNpc: () => true,
       getId: () => Number(npcId),
-      performAnimation() {},
+      getAttackAnim: () => 12049,
+      performAnimation(value) { animation = value.getId(); },
       getCombat: () => ({
         getSelectedSpell: () => cast,
         setCastSpell: (value) => { cast = value; },
@@ -280,6 +282,7 @@ test("each battle mage casts its own god spell at 4 ticks", () => {
     };
     method.start(npc, player());
     assert.equal(cast, god.spell, `npc ${npcId} casts its god spell`);
+    assert.equal(animation, 12049, "with its own attack animation, not the spell's human cast");
     method.finished(npc);
     assert.equal(previous, god.spell);
     assert.equal(cast, null);

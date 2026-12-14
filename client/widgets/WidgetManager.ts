@@ -646,16 +646,35 @@ export class WidgetManager {
         { parent: WidgetNode; before: string; beforeOwn: string; children: WidgetNode["children"] }
     >();
 
+    /** Bumped as a script starts a rebuild: a hit test taken before then names deleted children. */
+    childRebuildCount = 0;
+
     /** Called before a script clears a widget's dynamic children. */
     beginChildRebuild(parent: WidgetNode): void {
         const uid = (parent.uid ?? -1) | 0;
         if (uid < 0 || this.childRebuilds.has(uid)) return;
+        this.childRebuildCount++;
         this.childRebuilds.set(uid, {
             parent,
             before: this.rebuildSignature(parent),
             beforeOwn: this.rebuildSignature(parent, false),
             children: parent.children,
         });
+    }
+
+    /**
+     * Lays out rebuilt children not drawn yet, so hit testing finds them: a new child is 0x0 until
+     * then, and a pointer resting on it would miss its mouse-over.
+     */
+    layoutPendingRebuilds(): void {
+        const visit = (children: WidgetNode["children"]) => {
+            for (const child of children ?? []) {
+                if (!child) continue;
+                this.ensureLayout(child);
+                visit(child.children);
+            }
+        };
+        for (const { parent } of this.childRebuilds.values()) visit(parent.children);
     }
 
     /** Redraws the rebuilt widgets that came out different. Runs before the UI is drawn. */
@@ -1322,6 +1341,31 @@ export class WidgetManager {
             }
         }
 
+        return false;
+    }
+
+    /**
+     * Whether a canvas point is outside what shows of a widget: its own box, cut by every
+     * container above it (through the interface's mount too), as drawing clips them. Uses the
+     * bounds of the last draw; a widget or container without any doesn't clip.
+     */
+    isClippedAt(uid: number, x: number, y: number): boolean {
+        let widget = this.widgetByUid.get(uid);
+        // The bound only stops a malformed parent loop.
+        for (let depth = 0; widget && depth < 64; depth++) {
+            const { _absX, _absY, _absWidth, _absHeight } = widget;
+            if (_absX !== undefined && _absY !== undefined && _absWidth !== undefined && _absHeight !== undefined &&
+                (x < _absX || y < _absY || x >= _absX + _absWidth || y >= _absY + _absHeight)) {
+                return true;
+            }
+            // Drawn outside its mount, so the mount's containers don't clip it.
+            if (widget.__renderSeparately) return false;
+            const parentUid: number | undefined = widget.parentUid;
+            const aboveUid: number | undefined = parentUid !== undefined && parentUid !== -1
+                ? parentUid
+                : this.groupToContainerUid.get((widget.uid >>> 16) & 0xffff);
+            widget = aboveUid === undefined ? undefined : this.widgetByUid.get(aboveUid);
+        }
         return false;
     }
 

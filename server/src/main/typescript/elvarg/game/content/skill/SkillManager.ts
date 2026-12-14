@@ -59,7 +59,7 @@ export class SkillManager {
         }
         // Skill arrays use ordinal-style indices, never skill tab button ids.
         this.skills.level[Skill.HITPOINTS.getIndex()] = this.skills.maxLevel[Skill.HITPOINTS.getIndex()] = 10;
-        this.skills.experience[Skill.HITPOINTS.getIndex()] = 1184;
+        this.skills.experience[Skill.HITPOINTS.getIndex()] = SkillManager.getExperienceForLevel(10);
     }
 
     static getExperienceForLevel(level: number): number {
@@ -357,7 +357,7 @@ export class SkillManager {
     }
 
     public ensureCombatBaseline(): SkillManager {
-        let baselineXp = SkillManager.getExperienceForLevel(10);
+        const baselineXp = SkillManager.getExperienceForLevel(10);
         let updated = false;
 
         for (const skill of Skill.values()) {
@@ -387,7 +387,6 @@ export class SkillManager {
             }
         }
 
-        baselineXp = Math.max(baselineXp, 1184);
         this.applyMinimumSkill(Skill.HITPOINTS, 10, baselineXp);
 
         for (const skill of SkillManager.BASE_COMBAT_SKILLS) {

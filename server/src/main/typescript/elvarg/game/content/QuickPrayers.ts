@@ -315,10 +315,15 @@ export class QuickPrayers {
     }
 
     private toggleQuickPrayers(): void {
-        if (QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player)) return;
-        // Recordings 243/1002313 t5770-5773, 227/1000351 t670: a 0-Prayer orb click sends only this line.
+        // The orb's script (cs2 7556) flips quickprayer_active on the click, so every refusal sends the
+        // real state back or the orb stays lit (live: varp 375 after each line, 101104 t1407, 101168 t670).
+        if (QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player)) {
+            this.player.getPacketSender().sendQuickPrayersState(this.enabled);
+            return;
+        }
         if (this.player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
             this.player.sendMessage(QuickPrayers.NO_POINTS_MESSAGE);
+            this.player.getPacketSender().sendQuickPrayersState(this.enabled);
             return;
         }
         if (this.enabled) {
@@ -334,9 +339,9 @@ export class QuickPrayers {
             const blocked = bookIds.map((prayerId) => QuickPrayers.PRAYER_DATA.prayerData.get(prayerId))
                 .find((prayer) => !QuickPrayers.canUse(this.player, prayer, false));
             if (selected.length === 0) {
-                // Recordings 237/01098 t7384, 241/1001364 t1364, 241/1001438 t5316: the line only, no varbit.
+                // Recordings 237/01098 t7384, 241/1001364 t1364, 241/1001438 t5316: the line, then varp 375.
                 this.player.sendMessage(QuickPrayers.NONE_SELECTED_MESSAGE);
-                return;
+                this.enabled = false;
             } else if (blocked) {
                 QuickPrayers.canUse(this.player, blocked, true);
                 this.enabled = false;

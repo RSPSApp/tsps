@@ -1,7 +1,9 @@
 # Shortest Path
 
-A port of [Skretzo's Shortest Path](https://github.com/Skretzo/shortest-path) v1.22.5 (commit
-`142e73e2`). It finds the quickest route to a tile, walking and using the transports and teleports
+A port of [Skretzo's Shortest Path](https://github.com/Skretzo/shortest-path). The code is ported
+from commit `142e73e2` (2026-10-20, before v1.22.2). The transport data (`item-variations.tsv` and
+`transports/*.tsv` in `client/public/shortestpath/`) is v1.23.1 (commit `0effba9d`), byte for byte;
+`client/tests/shortest-path-transports.test.ts` checks each file's git blob id. It finds the quickest route to a tile, walking and using the transports and teleports
 the account can use, and draws it on the scene tiles, the minimap and the world map. It is off by
 default, as an unenabled plugin hub plugin is; turn it on in the plugin list.
 
@@ -16,6 +18,11 @@ default, as an unenabled plugin hub plugin is; turn it on in the plugin list.
   **Clear Path** too.
 - The path is recalculated when you stray more than `recalculateDistance` tiles from it (or
   cleared, with `cancelInstead`), and ends when you are within `finishDistance` of the target.
+- It waits while you are animating or busy (a shortcut moves you through tiles the route skips),
+  and recalculates from where you stand when you switch spellbook.
+- With a bank, deposit box, shop or Grand Exchange window open, the route is planned again on
+  the next tick: once when the window opens, and after any change to your inventory, equipment,
+  bank or rune pouch while it is open. A teleport item you take out is used straight away.
 
 The path is red when it reaches the target, blue while it is being calculated, and purple when the
 finished path falls short of the target (`unreachableTargetDistanceThreshold`). Where the next step
@@ -23,7 +30,7 @@ is a transport, its tile names it: "Varrock Teleport", "Climb-up Staircase", a f
 
 ## Other plugins: `PluginMessage`
 
-As upstream ([Cross-plugin communication](https://github.com/Skretzo/shortest-path/blob/v1.22.5/docs/Cross-plugin-communication.md)),
+As upstream ([Cross-plugin communication](https://github.com/Skretzo/shortest-path/blob/v1.23.1/docs/Cross-plugin-communication.md)),
 namespace `shortestpath`:
 
 ```ts
@@ -64,28 +71,36 @@ Lumbridge to Varrock route is identical on both.
 
 | Upstream | Here |
 |---|---|
-| `Pathfinder` (the default "Legacy" backend), `NodeGraph`, `IntMinHeap`, `IntDeque`, `VisitedTiles`, `TargetGoals`, `WildernessChecker` | `pathfinder/` |
+| `Pathfinder` (the default "Legacy" backend, extended with a 2-layer `CARRIED → BANKED` bank-visit state), `NodeGraph`, `IntMinHeap`, `IntDeque`, `VisitedTiles`, `TargetGoals`, `WildernessChecker`, `BankVisitState`, `BankPickupAnalysis`, `BankPickupProjection` | `pathfinder/` |
 | `CollisionMap`, `SplitFlagMap` | `pathfinder/CollisionMap.ts`, `SplitFlagMap.ts` |
-| `PathfinderConfig` (refresh, transport pricing, avoid wilderness) | `PathfinderConfig.ts`, the plugin's `buildRequest` |
+| `PathfinderConfig` (refresh, transport pricing, avoid wilderness, bank destinations `bank.tsv`) | `PathfinderConfig.ts`, `resources.ts`, the plugin's `buildRequest` |
 | The pathfinding thread | a Web Worker (`ShortestPathWorker.ts`) that runs the search in slices and posts the partial path, as upstream's render thread polls it |
-| `Transport`, `TransportType`, `TsvParser` and its field parsers, `ResourceLoader.transports`, `ItemVariations` | `transport/`, `resources.ts` |
-| `Requirements` (types, teleport item mode, respawn, unlocks, skills, quests, varbits, varps), `TransportEligibility`, `TransportItems` (OR groups, staffs, offhands, currency threshold) | `requirement/`, `transport/TransportItems.ts` |
-| `PathTileOverlay` (Tiles and Lines styles, transport hints, tile counter, unreachable text, the transport and collision map debug views), `PathMinimapOverlay`, `PathMapOverlay` | `ShortestPathOverlays.ts` |
-| `MenuVerbs`, `PluginMessageHandler` (`path`, `clear`), `PathScheduler` / `RefreshCoordinator` (restart, set start, off-route recalculation, finish distance) | `ShortestPathPlugin.ts` |
-| `ShortestPathConfig`, and the routing settings upstream shows in its sidebar panel (`ConfigKey`, `config-items.tsv`) | `ShortestPathConfig.ts`, same group, keys, names and defaults |
+| `Transport`, `TransportType` (with v1.23.1's `TELEPORTATION_TABLET`), `TsvParser` and its field parsers, `ResourceLoader.transports`, `ItemVariations`, `destinations/game_features/bank.tsv` | `transport/`, `resources.ts` |
+| `Requirements` (types, teleport item mode, carried vs. banked eligibility, bank destination requirements, respawn, unlocks, skills, quests, varbits, varps), `TransportEligibility`, `TransportItems` (OR groups, staffs, offhands, currency threshold) | `requirement/`, `transport/TransportItems.ts` |
+| `PathTileOverlay` (all 6 styles: Tiles, Lines, Arrow line, Turn markers, Tracer, Sprite markers; teleport origin tile pulse, once-per-bank-visit pickup label, transport hints, tile counter, unreachable text, transport and collision map debug views), `PathMinimapOverlay` (with off-minimap directional arrow), `PathMapOverlay` (with `marker.png` target marker and arrow path), `InventoryHighlightOverlay` / `SpellbookHighlightOverlay` (current-edge teleport items, fairy ring staff scan, and spellbook spells), `BankItemHighlightOverlay` (highlights items to withdraw in the open bank, clipped to the viewport and gated on `BANK_CURRENTTAB <= 9`) | `ShortestPathOverlays.ts`, `overlay/TeleportHighlightOverlay.ts`, `overlay/BankItemHighlightOverlay.ts` |
+| `MenuVerbs`, `PluginMessageHandler` (`path`, `clear`, instance real-tile conversion), `PathScheduler` / `RefreshCoordinator` (restart, set start, off-route recalculation and its animation/busy wait, finish distance, item re-plans at item panels, spellbook restarts) | `ShortestPathPlugin.ts`, `InstanceWorldPoint.ts` |
+| `ShortestPathConfig`, and the routing settings upstream shows in its sidebar panel (`ConfigKey`, `config-items.tsv`, `useTeleportationTablets`, `teleportationItemsEnabled`, `Inventory (all) and Bank (perm)`) | `ShortestPathConfig.ts`, same group, keys, names and defaults |
+| `RespawnService`, `RespawnPoint`, `respawn-signals.tsv` (the Respawn Point setting, followed from the spawn varbits and the NPCs' confirmation lines, kept per account) | `requirement/RespawnService.ts`, the plugin's `respawnTick` |
 
 Quest states come from the `QUEST_STATUS_GET` clientscript, as RuneLite's `Quest.getState`; levels,
 varbits, varps and items from the client's own state. The bank counts once it has been opened.
 
+The settings are shared by every browser tab (RuneLite has one client per profile), so the Respawn
+Point is also kept per tab: a tab logged in to another account does not take its point. Mor Ul
+Rek's doors open from varbit 5646, as upstream; the server sets it when the fire cape is shown to
+the guard or sacrificed to the Inferno.
+
 ## Not ported
 
-- **The A\* backend, sailing, bank pickup routing and target item requirements.** Upstream's A\* is
-  opt-in and matches the default backend on legality, so the default is the one ported. Sailing
-  routes need the boat state from the Sailing skill. Bank detours (and the `requirements` of a
-  plugin-message target, which only add them) are a separate search layer; "Inventory and Bank"
-  teleport modes still count banked items, without routing via a bank.
-- **The sidebar panel, `query`, `getTarget`, `transports` messages, the debug panel, the hotkey,
-  item and spell highlighting, the teleport pulse.** The routing settings are in the plugin's
+- **The A\* backend, sailing, target item requirements, and secondary bank-routing settings.** Upstream's A\* (~6.4k LOC) requires an
+  offline-generated 2 MB `routing-components.bin` fingerprinted to `collision-map.zip`; our 2-layer
+  BFS+heap backend already matches legality and bank-pickup detour routing without extra binary
+  assets. Sailing routes need the boat state from the Sailing skill. Plugin-message target
+  `requirements` (items needed at the destination itself, not for travel) and upstream's
+  `includeBankPath`, `preferredBank`, and `costOtherBank` settings are not ported yet. Note also
+  that `BankItemHighlightOverlay` outlines pickup items with a filled+stroked rectangle whenever a
+  bank is open (not only when the player's current path step is a bank tile).
+- **The sidebar panel, `query`, `getTarget`, `transports` messages, the debug panel, the hotkey.** The routing settings are in the plugin's
   config panel instead. Nothing here uses the other messages yet.
 - **POH, jewellery boxes and seasonal (Leagues) transports.** The offline world has no player house
   or Leagues; `teleportation_portals_poh.tsv`, `teleportation_boxes.tsv` and
@@ -94,8 +109,14 @@ varbits, varps and items from the client's own state. The bank counts once it ha
   trees) are never used: upstream reads which are grown from the farming patches, which isn't
   ported, and treats them as unplanted until it knows. **Collection log unlocks** ("Unlocked" teleport mode) are not read: "Unlocked" behaves
   as "All".
-- **Path styles** other than Tiles and Lines, and the world map target marker image (a diamond is
-  drawn instead).
+- **Moving the debug views into a separate plugin** (v1.23.1 `f4ff9018`): debug drawing toggles remain in `ShortestPathConfig` for now so local map debugging stays accessible.
+- **The rest of `RefreshCoordinator`:** its spirit tree, sailing and POH channels (none of those
+  systems are ported), the A\* backend's provisional path, and the post-login and world-hop
+  refresh (every search here reads the settings and the player afresh).
+- **Spellbook swaps, teleport restrictions, music tracks.** `teleportation_spells_swapped.tsv`,
+  `teleportation_spells_home_swapped.tsv` and `teleport_restrictions.tsv` are not bundled, and the
+  music track requirement (the Music cape's "Max Music") is not read; the cape itself is still
+  required.
 - "Max" quest point requirements never pass: the client doesn't know the maximum quest points.
 
 ## Transports the offline world may lack
@@ -113,6 +134,13 @@ Doors and gates are left out of the check: `Doors.plugin.js` opens them from the
 - **Other transports:** Floor 18124, 18129-18136 and the Trapdoor tunnel 18083, Tunnel entrance
   23609, Statue 22355, Trapdoor 12762, Ice chunks 29869, Strange passage 28918, Passage 26250,
   Ladder 23586, Climb Wall 39541.
+
+v1.23.1 also adds rows for locs this world's cache doesn't have (ids 63570-63885: the Jump Gaps,
+Cross Mast, Dead Fremennik, Cave entrance and exit and Prow crossings around 2720-2805, 3994-4018
+and 2719-2723, 10482-10490), so a route through them will not work.
+Rows new in v1.23.1 whose locs no server code names: Teleport Return Orb 29712, the Mystical
+barriers 34642-34646, Enter Entry 44596, Use Puddle 49478, Enter Passage 49526-49528, Enter Cave
+entrance 61191, Enter Portal 61223.
 
 Teleport spells, items and minigame teleports have no loc to check; whether a teleport works
 offline is up to the server's own spell and item handling.

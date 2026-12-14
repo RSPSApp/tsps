@@ -3080,6 +3080,8 @@ test("spells and item teleports: their own events complete their tasks; Degrime 
   emit("basalt:teleported", { itemId: item("Icy basalt") });
   assert.ok(done(f, "use-some-icy-basalt-to-teleport-to-weiss"));
 
+  emit("runecrafting:success", { runeId: item("Mist rune"), rolls: 4, combination: true, amountPerEssence: 1, runeAmount: 244, extractRunes: 240 });
+  assert.ok(!done(f, "craft-200-essence-into-runes"), "a runic extract's runes are not essence");
   for (const [rune, essence] of [["Air rune", 150], ["Mist rune", 50]]) emit("runecrafting:success", { runeId: item(rune), rolls: essence, amountPerEssence: 1 });
   assert.ok(done(f, "craft-any-combination-rune"), "a mist rune");
   assert.ok(done(f, "craft-200-essence-into-runes"), "200 essence, whatever the rune");

@@ -101,6 +101,13 @@ test("successful standard essence altar actions count and enforce rune totals", 
     runeAmount: 140, objectId: core.ObjectIdentifiers.ALTAR_31, essenceIds: [items.DAEYALT_ESSENCE],
   });
   assert.equal(done(ourania, TASKS.waterRunesElite), true, "Ourania's actual rune output and daeyalt essence count");
+
+  const extracts = fixture(t);
+  emit("runecrafting:success", {
+    player: extracts, runeId: items.WATER_RUNE, rolls: 2, amountPerEssence: 1,
+    runeAmount: 502, extractRunes: 500, objectId: core.ObjectIdentifiers.ALTAR_35, essenceIds: [items.PURE_ESSENCE, items.PURE_ESSENCE],
+  });
+  assert.equal(done(extracts, TASKS.waterRunesElite), false, "Wiki: without the use of Extracts");
 });
 
 test("Lumbridge oak credit requires both a successful local chop and burn", (t) => {

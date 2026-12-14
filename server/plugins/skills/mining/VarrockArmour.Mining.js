@@ -28,6 +28,7 @@ function attach(api) {
     [6971, 2], [6973, 2], [6975, 2], [6977, 2], // sandstone 1/2/5/10kg
     [6979, 2], [6981, 2], [6983, 2], // granite 500g/2kg/5kg
     [I.ADAMANTITE_ORE, 3], [I.SUNSTONE, 3],
+    [I.TAINTED_ESSENCE_CHUNK, 3], // the table: "3 (possibly 2; testing needed)"
     [I.RUNITE_ORE, 4], [I.NICKEL_ORE, 4], [I.AMETHYST, 4],
   ]);
   api.onCustomEvent("mining:extra-ore", extraOre);

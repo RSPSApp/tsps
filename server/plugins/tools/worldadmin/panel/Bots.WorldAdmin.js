@@ -89,6 +89,9 @@
     } else if (type === "number") {
       input = el("input", { type: "number", min: spec.min, max: spec.max, step: spec.step || 1, onchange: function (e) { change(e.target.value === "" ? undefined : Number(e.target.value)); } });
       input.value = value === undefined ? "" : value;
+    } else if (type === "object" || type === "list" || type === "box") {
+      // variables inside variables: nested typed inputs (panel/BotsPlans.WorldAdmin.js)
+      input = window.LocalBotsPlans.valueInput(spec, values[key], function (next) { change(next); }, key);
     } else if (type === "tile") {
       var tile = Object.assign({ x: "", y: "", z: 0 }, value && typeof value === "object" ? value : {});
       var fields = ["x", "y", "z"].map(function (axis) {
@@ -212,7 +215,7 @@
       var list = el("div", { class: "bp-list", role: "listbox", "aria-label": "Bots in the game" }, bots.length ? bots.map(function (b) {
         return el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!bot && b.username === bot.username), onclick: function () { ui.selected.running = b.username; draw(); } },
           [el("span", { text: b.name }), el("small", { text: b.playing || pretty(b.script.id) })]);
-      }) : el("p", { class: "bp-muted", text: "No bots yet. Run a script on new bots from Scripts or Plans." }));
+      }) : el("p", { class: "bp-muted", text: "No bots yet. Run a script on new bots from Scripts or Template plans." }));
       var detail;
       if (!bot) {
         detail = el("div", { class: "bp-card" }, [el("h3", { text: "Bots in the game" }), el("p", { class: "bp-muted", text: bots.length + " running. Pick one to change its script and settings." }),
@@ -268,7 +271,7 @@
       var copies = [];
       ui.data.plans.forEach(function (p) { (p.instances || []).forEach(function (c) { copies.push(c); }); });
       return el("div", { class: "bp-section" }, [el("h4", { text: "Plan runs (" + copies.length + ")" }),
-        copies.length ? null : el("p", { class: "bp-muted", text: "Nothing runs. Run a plan from Plans: a plan with a trigger waits for it." })]
+        copies.length ? null : el("p", { class: "bp-muted", text: "Nothing runs. Run a plan from Template plans: a plan with a trigger waits for it." })]
         .concat(copies.map(function (c) {
           return el("div", { class: "bp-row" }, [
             el("span", { text: c.name + ": " + (c.trigger ? "waiting for " + c.trigger.id + ", " : "") + c.bots.length + " bots" + (c.players.length ? ", " + c.players.length + " players" : "") }),
@@ -312,8 +315,13 @@
       }).catch(function (e) { preview.className = "bp-note bad"; preview.textContent = e.message; });
       return el("div", { class: "bp-section" }, [
           (function () {
-            var specs = Object.assign({}, plan.variables || {}, window.LocalBotsPlans.scopedSpecs(plan));
-            return Object.keys(specs).length ? el("div", { class: "bp-section" }, [el("h4", { text: "Plan settings" }), paramsForm(specs, vars, draw)]) : null;
+            // the plan's own settings first, then each group's and row's own, under its name
+            var groups = window.LocalBotsPlans.scopedGroups(plan, ui.data.scripts);
+            if (!Object.keys(plan.variables || {}).length && !groups.length) return null;
+            return el("div", { class: "bp-section" }, [el("h4", { text: "Settings" }),
+              Object.keys(plan.variables || {}).length ? el("div", { class: "bp-section" }, [el("h5", { text: "Plan" }), paramsForm(plan.variables, vars, draw)]) : null].concat(groups.map(function (group) {
+              return el("div", { class: "bp-section" }, [el("h5", { text: group.title }), paramsForm(group.specs, vars, draw)]);
+            })));
           })(),
           planTriggerSection(plan),
           el("h4", { text: "Run" }),
@@ -395,7 +403,7 @@
     function context() {
       return { data: ui.data, ui: ui, call: call, run: run, say: say, draw: draw, refresh: refresh, flash: flash, runCard: runCard };
     }
-    var TABS = [["running", "Bots"], ["plans", "Plans"], ["runs", "Running plans"], ["startup", "Startup"], ["map", "Map"], ["players", "Players"]];
+    var TABS = [["running", "Bots"], ["plans", "Template plans"], ["runs", "Running plans"], ["startup", "Startup"], ["map", "Map"], ["players", "Players"]];
     function draw() {
       if (!ui.data) { container.replaceChildren(el("p", { class: "bp-muted", text: ui.note ? ui.note.text : "Loading bots…" })); return; }
       var runs = 0;

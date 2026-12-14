@@ -112,8 +112,42 @@ const fail = (message) => {
   throw new Error(message);
 };
 
-const VAR_TYPES = new Set(["number", "string", "boolean", "choice"]);
-const REF = /^\$([a-zA-Z_][a-zA-Z0-9_]{0,31})$/;
+// Scalar variables (number, string, boolean, choice), a `tile` ({ x, y, z }), a `box` ([x0, y0, x1, y1]), and variables inside
+// variables: an `object` ({ type, fields: { name: spec } }) and a `list` ({ type, item: spec, min?, max? }), nested to any depth.
+const VAR_TYPES = new Set(["number", "string", "boolean", "choice", "tile", "box", "object", "list"]);
+const MAX_LIST = 50;
+// "$name" is a whole variable; "$name.1.players" a part of it (a field by its name, a list item by its 1-based position).
+const REF = /^\$([a-zA-Z_][a-zA-Z0-9_]{0,31})((?:\.[a-zA-Z0-9_]{1,32})*)$/;
+
+/** { name, path } for a "$name" or "$name.a.1.b" string, else null. */
+function refOf(value) {
+  const match = typeof value === "string" ? REF.exec(value) : null;
+  return match ? { name: match[1], path: match[2] ? match[2].slice(1).split(".") : [] } : null;
+}
+
+/** The part of a variable's value a path names (a list item by its 1-based position); undefined when it is not there. */
+function pathValue(value, path) {
+  let here = value;
+  for (const part of path) {
+    if (here === null || here === undefined) return undefined;
+    here = Array.isArray(here) ? (/^[0-9]+$/.test(part) ? here[Number(part) - 1] : undefined) : here[part];
+  }
+  return here;
+}
+
+/** The spec of the part of a variable a path names, or null when the path leads nowhere (checked when a plan is saved). */
+function pathSpec(spec, path) {
+  let here = spec;
+  for (const part of path) {
+    if (!here) return null;
+    if (here.type === "object") here = here.fields?.[part];
+    else if (here.type === "list") here = /^[1-9][0-9]*$/.test(part) ? here.item : null;
+    else if (here.type === "tile") here = ["x", "y", "z"].includes(part) ? { type: "number" } : null;
+    else if (here.type === "box") here = ["1", "2", "3", "4"].includes(part) ? { type: "number" } : null;
+    else return null;
+  }
+  return here ?? null;
+}
 // A row may be a group: { id?, name?, variables?, rows: [...] }, nested to MAX_DEPTH. Its variables (and a script row's own) are
 // scoped to it and what it holds, and override a variable of the same name in a scope above. A run sets one with the key
 // "<scope>.<name>": the scope is the row's `id`, or its path of 1-based positions ("2", "2.1").
@@ -140,8 +174,8 @@ const allSpecs = (plan) => ({ ...(plan.variables ?? {}), ...Object.fromEntries(s
 
 const mapRefs = (value, pick) => {
   if (typeof value === "string") {
-    const name = REF.exec(value)?.[1];
-    return name ? pick(name, value) : value;
+    const ref = refOf(value);
+    return ref ? pick(ref.name, value, ref.path) : value;
   }
   if (Array.isArray(value)) return value.map((entry) => mapRefs(entry, pick));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, mapRefs(entry, pick)]));
@@ -151,10 +185,48 @@ const mapRefs = (value, pick) => {
 /** A plan's trigger with its "$name" id and args filled from the run's variable values. */
 function triggerWith(trigger, values = {}) {
   if (!trigger) return trigger;
-  const pick = (name, raw) => (values[name] !== undefined ? values[name] : raw);
+  const pick = (name, raw, path) => (values[name] !== undefined ? pathValue(values[name], path) ?? raw : raw);
   const out = { ...trigger, id: String(mapRefs(trigger.id, pick)) };
   if (trigger.args) out.args = mapRefs(trigger.args, pick);
   return out;
+}
+
+/** One variable's spec checked and tidied (`where` names it in messages); nested specs of an object or list too. */
+function normalizeSpec(spec, where, id) {
+  if (!spec || !VAR_TYPES.has(spec.type)) fail(`Plan ${id}: ${where} needs a type: ${[...VAR_TYPES].join(", ")}`);
+  const clean = { type: spec.type, label: String(spec.label ?? where.split(" ").pop()).slice(0, 60) };
+  if (spec.type === "choice") {
+    if (!Array.isArray(spec.choices) || !spec.choices.length) fail(`Plan ${id}: ${where} needs choices`);
+    clean.choices = spec.choices.map(String);
+  }
+  if (spec.type === "number") Object.assign(clean, spec.min !== undefined ? { min: Number(spec.min) } : {}, spec.max !== undefined ? { max: Number(spec.max) } : {});
+  if (spec.type === "object") {
+    if (!spec.fields || typeof spec.fields !== "object" || Array.isArray(spec.fields) || !Object.keys(spec.fields).length) fail(`Plan ${id}: ${where} needs fields`);
+    clean.fields = {};
+    for (const [name, field] of Object.entries(spec.fields)) {
+      if (!/^[a-zA-Z_][a-zA-Z0-9_]{0,31}$/.test(name)) fail(`Plan ${id}: bad field name '${name}' in ${where}`);
+      clean.fields[name] = normalizeSpec(field, `${where} field ${name}`, id);
+    }
+  }
+  if (spec.type === "list") {
+    clean.item = normalizeSpec(spec.item, `${where} item`, id);
+    clean.min = spec.min !== undefined ? Number(spec.min) : 0;
+    clean.max = spec.max !== undefined ? Number(spec.max) : MAX_LIST;
+    if (!Number.isInteger(clean.min) || !Number.isInteger(clean.max) || clean.min < 0 || clean.max > MAX_LIST || clean.min > clean.max) fail(`Plan ${id}: ${where} holds 0-${MAX_LIST} items (min and max)`);
+  }
+  clean.default = spec.default !== undefined ? spec.default : defaultOf(clean);
+  if (clean.default === undefined) fail(`Plan ${id}: ${where} needs a default`);
+  // an object's default may name only some fields: the rest keep theirs
+  if (clean.type === "object" && spec.default && typeof spec.default === "object" && !Array.isArray(spec.default)) clean.default = { ...defaultOf(clean), ...spec.default };
+  checkValue(where, clean, clean.default, id);
+  return clean;
+}
+
+/** The value a spec has when nothing sets it: an object's fields' defaults, a list's `min` items. */
+function defaultOf(spec) {
+  if (spec.type === "object") return Object.fromEntries(Object.entries(spec.fields).map(([name, field]) => [name, field.default !== undefined ? field.default : defaultOf(field)]));
+  if (spec.type === "list") return Array.from({ length: spec.min ?? 0 }, () => (spec.item.default !== undefined ? structuredClone(spec.item.default) : defaultOf(spec.item)));
+  return spec.default;
 }
 
 function normalizeVariables(given, id) {
@@ -163,19 +235,14 @@ function normalizeVariables(given, id) {
   const out = {};
   for (const [name, spec] of Object.entries(given)) {
     if (!/^[a-zA-Z_][a-zA-Z0-9_]{0,31}$/.test(name)) fail(`Plan ${id}: bad variable name '${name}'`);
-    if (!spec || !VAR_TYPES.has(spec.type)) fail(`Plan ${id}: variable ${name} needs a type: ${[...VAR_TYPES].join(", ")}`);
-    if (spec.type === "choice" && (!Array.isArray(spec.choices) || !spec.choices.length)) fail(`Plan ${id}: variable ${name} needs choices`);
-    const clean = { type: spec.type, label: String(spec.label ?? name).slice(0, 60), default: spec.default };
-    if (spec.type === "choice") clean.choices = spec.choices.map(String);
-    if (spec.type === "number") Object.assign(clean, spec.min !== undefined ? { min: Number(spec.min) } : {}, spec.max !== undefined ? { max: Number(spec.max) } : {});
-    checkValue(name, clean, clean.default, id);
-    out[name] = clean;
+    out[name] = normalizeSpec({ ...spec, label: spec?.label ?? name }, `variable ${name}`, id);
   }
   return out;
 }
 
 function checkValue(name, spec, value, id = "") {
-  const where = `${id ? `Plan ${id}: ` : ""}variable ${name}`;
+  const where = `${id ? `Plan ${id}: ` : ""}${name.startsWith("variable ") ? name : `variable ${name}`}`;
+  const isInt = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
   switch (spec.type) {
     case "number":
       if (typeof value !== "number" || !Number.isFinite(value)) fail(`${where} must be a number`);
@@ -186,6 +253,22 @@ function checkValue(name, spec, value, id = "") {
       break;
     case "choice":
       if (!spec.choices.includes(String(value))) fail(`${where} must be one of ${spec.choices.join(", ")}`);
+      break;
+    case "tile":
+      if (!value || typeof value !== "object" || !isInt(value.x, 0, 16383) || !isInt(value.y, 0, 16383) || (value.z !== undefined && !isInt(value.z, 0, 3))) fail(`${where} must be a tile { x, y, z }`);
+      break;
+    case "box":
+      if (!Array.isArray(value) || value.length !== 4 || !value.every((n) => isInt(n, 0, 16383)) || value[0] > value[2] || value[1] > value[3]) fail(`${where} must be a box [x0, y0, x1, y1]`);
+      break;
+    case "object": {
+      if (!value || typeof value !== "object" || Array.isArray(value)) fail(`${where} must be an object`);
+      for (const key of Object.keys(value)) if (!spec.fields[key]) fail(`${where} has no field '${key}'`);
+      for (const [key, field] of Object.entries(spec.fields)) checkValue(`${name} ${key}`, field, value[key] !== undefined ? value[key] : defaultOf(field), id);
+      break;
+    }
+    case "list":
+      if (!Array.isArray(value) || value.length < spec.min || value.length > spec.max) fail(`${where} must hold ${spec.min}-${spec.max} items`);
+      value.forEach((entry, index) => checkValue(`${name} ${index + 1}`, spec.item, entry, id));
       break;
     default:
       if (typeof value !== "string") fail(`${where} must be text`);
@@ -198,7 +281,8 @@ function resolveVariables(plan, given = {}) {
   for (const name of Object.keys(given ?? {})) if (!specs[name]) fail(`Plan ${plan.id} has no variable '${name}'`);
   const values = {};
   for (const [name, spec] of Object.entries(specs)) {
-    const value = given?.[name] !== undefined ? given[name] : spec.default;
+    let value = given?.[name] !== undefined ? given[name] : spec.default;
+    if (spec.type === "object" && value && typeof value === "object" && !Array.isArray(value)) value = { ...defaultOf(spec), ...value };
     checkValue(name, spec, value, plan.id);
     values[name] = value;
   }
@@ -214,6 +298,12 @@ function coerceVariables(plan, text = {}) {
     if (!spec) fail(`Plan ${plan.id} has no variable '${name}'`);
     if (typeof raw !== "string") {
       out[name] = raw;
+    } else if (["tile", "box", "object", "list"].includes(spec.type)) {
+      try {
+        out[name] = JSON.parse(raw);
+      } catch {
+        fail(`variable ${name} must be JSON`);
+      }
     } else if (spec.type === "number") {
       out[name] = Number(raw);
     } else if (spec.type === "boolean") {
@@ -229,12 +319,10 @@ function coerceVariables(plan, text = {}) {
 
 /** A row with its "$name" counts and params replaced by the variables' values. */
 function substitute(row, values) {
-  const pick = (value) => {
-    const name = typeof value === "string" ? REF.exec(value)?.[1] : null;
-    return name !== null && name !== undefined ? values[name] : value;
-  };
-  const out = { ...row, params: Object.fromEntries(Object.entries(row.params ?? {}).map(([key, value]) => [key, pick(value)])) };
-  if (row.count !== undefined) out.count = pick(row.count);
+  const pick = (name, raw, path) => (values[name] !== undefined && pathValue(values[name], path) !== undefined ? structuredClone(pathValue(values[name], path)) : raw);
+  const out = { ...row, params: Object.fromEntries(Object.entries(row.params ?? {}).map(([key, value]) => [key, mapRefs(value, pick)])) };
+  if (row.count !== undefined) out.count = mapRefs(row.count, pick);
+  if (row.location !== undefined) out.location = mapRefs(row.location, pick);
   return out;
 }
 
@@ -288,7 +376,7 @@ function normalizeTrigger(given, id, known = {}, variables) {
     if (!variables?.[name]) fail(`Plan ${id}: the trigger uses variable '${name}', which is not declared`);
     return variables[name];
   };
-  const idRef = REF.exec(trigger)?.[1];
+  const idRef = refOf(trigger)?.name;
   if (idRef) {
     const variable = declare(idRef);
     if (variable.type !== "choice") fail(`Plan ${id}: variable ${idRef} picks the trigger, so it must be a choice`);
@@ -301,7 +389,11 @@ function normalizeTrigger(given, id, known = {}, variables) {
   if (spec.args !== undefined) {
     if (!spec.args || typeof spec.args !== "object" || Array.isArray(spec.args)) fail(`Plan ${id}: the trigger's args are an object`);
     // The args are checked with each variable at its default (for every choice of a picked trigger).
-    const defaults = mapRefs(spec.args, (name) => declare(name).default);
+    const defaults = mapRefs(spec.args, (name, _raw, path) => {
+      const variable = declare(name);
+      if (!pathSpec(variable, path)) fail(`Plan ${id}: the trigger uses '${name}.${path.join(".")}', which is not a part of it`);
+      return pathValue(variable.default, path);
+    });
     try {
       for (const choice of idRef ? variables[idRef].choices : [trigger]) known.checkArgs?.(choice, defaults);
     } catch (error) {
@@ -317,6 +409,7 @@ function normalizeLeaf(row, where, known, declared) {
   const params = row?.params ?? {};
   if (typeof params !== "object" || Array.isArray(params)) fail(`${where}: params must be an object`);
   for (const value of Object.values(params)) declared(value, where);
+  const tileVar = declared(row.location, where) && typeof row.location === "string";
   const script = String(row?.script ?? "");
   // A row of named players may only set them up (an account setup, no script).
   if (!script && !(row?.players !== undefined && row.setup)) fail(`${where}: name a script`);
@@ -338,7 +431,7 @@ function normalizeLeaf(row, where, known, declared) {
     if (!Number.isInteger(perRegion) || perRegion < 1 || perRegion > 50) fail(`${where}: perRegion must be 1-50`);
     Object.assign(out, { near: row.near, perRegion });
   }
-  const location = checkTile(row.location ?? row.at, where);
+  const location = tileVar ? row.location : checkTile(row.location ?? row.at, where);
   if (location) out.location = location;
   if (row.setup) out.setup = row.setup;
   if (row.prefix) out.prefix = String(row.prefix).slice(0, 8);
@@ -371,10 +464,15 @@ function normalize(given, known = {}) {
     scopes.add(key);
     const own = normalizeVariables(row.variables, id);
     const here = { ...scope, ...(own ?? {}) };
+    // a "$name" (or "$name.field.1") must name a declared variable, and a part of it that exists
     const declared = (value, at) => {
-      const ref = typeof value === "string" ? REF.exec(value)?.[1] : null;
-      if (ref && !here[ref]) fail(`${at}: variable '${ref}' is not declared`);
-      return !!ref;
+      let any = false;
+      mapRefs(value, (ref, _raw, path) => {
+        if (!here[ref]) fail(`${at}: variable '${ref}' is not declared`);
+        if (!pathSpec(here[ref], path)) fail(`${at}: variable '${ref}' has no part '${path.join(".")}'`);
+        any = true;
+      });
+      return any;
     };
     const common = { ...(row.id !== undefined ? { id: key } : {}), ...(own && Object.keys(own).length ? { variables: own } : {}) };
     if (isGroup(row)) {
@@ -935,7 +1033,7 @@ function reset() {
 
 module.exports = {
   useShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
-  coerceVariables, resolveVariables, substitute, expand, expandRows, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
+  coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
   triggered, applyRows,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

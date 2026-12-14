@@ -467,6 +467,26 @@ the list of script rows it has always been (variables filled in by scope), so ru
 The trigger takes variables too: `trigger.args` values (any depth) and `trigger.id` may be `"$name"`; a `choice` variable as
 the id picks the trigger when the plan runs (every choice must be a trigger).
 
+### Variables inside variables
+
+Besides `number`, `string`, `boolean` and `choice`, a variable can be a `tile` (`{x, y, z}`), a `box` (`[x0, y0, x1, y1]`),
+an `object` (`fields`: variables of its own) or a `list` (`item`: a variable, `min`/`max` items). They nest to any depth and
+sit in the same `variables` map as the others, in the plan or in any group or row:
+
+```json
+"variables": {
+  "areas": { "type": "list", "min": 1, "max": 4, "item": { "type": "object", "fields": {
+      "box":     { "type": "box",    "default": [3417, 4057, 3430, 4070] },
+      "players": { "type": "number", "default": 5, "min": 1, "max": 50 } } } } },
+"trigger": { "id": "fill-areas", "args": { "areas": "$areas", "first": "$areas.1.players" } }
+```
+
+`"$name"` is the whole value (an object or list is put in as it is), `"$name.field"` and `"$name.1.field"` a part of it (a
+list item by its 1-based position). A part is checked when the plan is saved. They work in a row's `count`, `location` and
+`params` (any depth) and in the trigger's `id` and `args`. A default is built from the fields' defaults (a list: `min` items);
+a run sets the whole value (`variables: { areas: [...] }`, an object may name only some fields) and it is checked as deeply as
+the spec. Scoping is the same as for any variable: a group's or row's own `crew` replaces the plan's `crew` inside it.
+
 A row with `keep: true` holds its count while the plan is deployed: a bot that dies or logs out is
 replaced at the row's location (a new bot logs in; it is not walked back from where it respawned).
 A `near: "wilderness-players"` row is kept too but has no location: it keeps `perRegion` bots in

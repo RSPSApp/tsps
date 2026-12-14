@@ -18,6 +18,13 @@
     ".nb-field{display:grid;grid-template-columns:minmax(90px,170px) 1fr auto;gap:6px;align-items:center}",
     ".nb-field>label{color:var(--muted);overflow-wrap:anywhere}",
     ".nb-hint{color:var(--muted);font-size:.82em}",
+    ".nv{border-left:4px dashed var(--nv,#b79cf0);background:rgba(183,156,240,.05)}.nv .nv{background:rgba(183,156,240,.07)}",
+    ".nv[data-kind='object']{--nv:#b79cf0}.nv[data-kind='list']{--nv:#f0a0c8}.nv[data-kind='tile'],.nv[data-kind='box']{--nv:#7fd0c0}",
+    ".nb-tag{font-size:.74em;padding:1px 7px;border-radius:10px;border:1px solid var(--nv,#b79cf0);color:var(--nv,#b79cf0);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}",
+    ".nb-tag.kind-row{--nv:#75b6d8}.nb-tag.kind-group{--nv:#caa95e}",
+    ".nv-fields{display:flex;flex-direction:column;gap:6px;margin-left:4px;padding-left:10px;border-left:1px dotted var(--muted)}",
+    ".nv-item{border:1px solid var(--line);border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.02)}",
+    ".nv-item>.nv-itemhead{display:flex;gap:8px;align-items:center}.nv-itemhead>span{flex:1 1 auto;color:var(--muted);font-size:.85em}",
     ".nb-add{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.nb-add input,.nb-add select{width:auto!important;min-width:0!important;flex:0 0 auto!important}.nb-add input{width:140px!important}",
     ".bp-item{height:auto!important;min-height:34px;align-items:center}",
     ".bp label.bp-row{display:inline-flex;align-items:center;gap:6px}",
@@ -54,7 +61,7 @@
   }
 
   /** A script parameter by its spec ({ type, choices, min, max, default, label }) the way the script declares it. */
-  function typedParam(key, spec, values, onChange) {
+  function typedParam(key, spec, values, onChange, link) {
     var current = values[key];
     var set = function (next) { if (next === undefined) delete values[key]; else values[key] = next; onChange(); };
     var shown = current === undefined ? spec.default : current;
@@ -79,7 +86,17 @@
         set(!text ? undefined : isList ? text.split(",").map(function (part) { return part.trim(); }).filter(Boolean) : text);
       } });
     }
-    return el("div", { class: "nb-field" }, [el("label", { text: spec.label || pretty(key), title: key }), input, current !== undefined ? el("button", { type: "button", class: "small", title: "Back to the default (" + JSON.stringify(spec.default) + ")", onclick: function () { set(undefined); }, text: "Reset" }) : el("span")]);
+    var last = current !== undefined ? el("button", { type: "button", class: "small", title: "Back to the default (" + JSON.stringify(spec.default) + ")", onclick: function () { set(undefined); }, text: "Reset" }) : el("span");
+    if (link) {
+      // set by a setting ($name): shown as that; or offered to become one
+      if (typeof current === "string" && /^\$/.test(current)) {
+        input = el("span", { class: "nb-hint", text: "Set by the setting " + current + " (asked for when the plan runs)" });
+        last = el("button", { type: "button", class: "small", title: "Put the setting's default here and stop asking", onclick: function () { link.unlink(key, current, set); }, text: "Unlink" });
+      } else if (link.can(spec)) {
+        last = el("button", { type: "button", class: "small", title: "Ask for this when the plan runs: a setting of this row", onclick: function () { link.make(key, spec, current, set); }, text: "Make a setting" });
+      }
+    }
+    return el("div", { class: "nb-field" }, [el("label", { text: spec.label || pretty(key), title: key }), input, last]);
   }
 
   // ---- the nested box: any value, to any depth ----------------------------------------------------
@@ -138,6 +155,139 @@
     ]);
   }
 
+  // ---- variables: a variable box has a type; an object or list holds variables of its own, to any depth -------------------
+
+  var VAR_KINDS = [["number", "Number"], ["string", "Text"], ["boolean", "Yes / no"], ["choice", "Choice"], ["tile", "Tile (x, y, z)"], ["box", "Box (area)"], ["object", "Object (fields)"], ["list", "List (items)"]];
+  var NUM = function () { return { type: "number", label: "Value", default: 0 }; };
+  var FRESH_SPEC = {
+    number: NUM, string: function () { return { type: "string", label: "Value", default: "" }; }, boolean: function () { return { type: "boolean", label: "Value", default: false }; },
+    choice: function () { return { type: "choice", label: "Value", choices: ["a", "b"], default: "a" }; },
+    tile: function () { return { type: "tile", label: "Tile", default: { x: 3222, y: 3218, z: 0 } }; },
+    box: function () { return { type: "box", label: "Area", default: [3200, 3200, 3210, 3210] }; },
+    object: function () { return { type: "object", label: "Object", fields: { value: NUM() } }; },
+    list: function () { return { type: "list", label: "List", item: NUM(), min: 0, max: 10 }; },
+  };
+  /** What a spec has when nothing sets it (an object's fields' defaults, a list's `min` items): the same rule as sdk.plan's. */
+  function defaultOf(spec) {
+    if (spec.type === "object") { var out = {}; Object.keys(spec.fields || {}).forEach(function (k) { out[k] = spec.fields[k].default !== undefined ? clone(spec.fields[k].default) : defaultOf(spec.fields[k]); }); return out; }
+    if (spec.type === "list") { var items = []; for (var i = 0; i < (spec.min || 0); i++) items.push(spec.item.default !== undefined ? clone(spec.item.default) : defaultOf(spec.item)); return items; }
+    return clone(spec.default);
+  }
+
+  function num(value, set, label, extra) {
+    return el("input", Object.assign({ type: "number", value: value === undefined || value === null ? "" : String(value), "aria-label": label, onchange: function (e) { set(e.target.value === "" ? undefined : Number(e.target.value)); } }, extra || {}));
+  }
+
+  /**
+   * An input for a value of a spec, nested to any depth: an object is a dotted block of its fields, a list is numbered items
+   * with + Add item. `set(next)` gets each new value. Used by the run dialog and for a variable's own default.
+   */
+  function valueInput(spec, value, set, label) {
+    var shown = value !== undefined ? value : defaultOf(spec);
+    switch (spec.type) {
+      case "boolean": return el("input", { type: "checkbox", checked: !!shown, "aria-label": label, onchange: function (e) { set(e.target.checked); } });
+      case "choice": return el("select", { "aria-label": label, onchange: function (e) { set(e.target.value); } }, (spec.choices || []).map(function (c) { return el("option", { value: c, selected: String(shown) === String(c), text: pretty(c) }); }));
+      case "number": return num(shown, set, label, { min: spec.min, max: spec.max });
+      case "tile": {
+        var tile = Object.assign({ x: "", y: "", z: 0 }, shown || {});
+        return el("span", { class: "bp-tile" }, ["x", "y", "z"].map(function (axis) {
+          return num(tile[axis], function (n) { tile[axis] = n === undefined ? "" : n; set({ x: tile.x, y: tile.y, z: tile.z === "" ? 0 : tile.z }); }, label + " " + axis, { placeholder: axis });
+        }));
+      }
+      case "box": {
+        var box4 = (shown || [0, 0, 0, 0]).slice();
+        return el("span", { class: "bp-tile" }, ["x0", "y0", "x1", "y1"].map(function (name, i) {
+          return num(box4[i], function (n) { box4[i] = n === undefined ? 0 : n; set(box4.slice()); }, label + " " + name, { placeholder: name });
+        }));
+      }
+      case "object": {
+        var obj = Object.assign({}, defaultOf(spec), shown && typeof shown === "object" ? shown : {});
+        return el("div", { class: "nv-fields" }, Object.keys(spec.fields || {}).map(function (key) {
+          var field = spec.fields[key];
+          return el("div", { class: "nb-field" }, [el("label", { text: field.label || pretty(key), title: key }), valueInput(field, obj[key], function (next) { obj[key] = next; set(Object.assign({}, obj)); }, key), el("span")]);
+        }));
+      }
+      case "list": {
+        var items = (Array.isArray(shown) ? shown : []).slice();
+        var holder = el("div", { class: "nv-fields" });
+        var draw = function () {
+          holder.replaceChildren();
+          items.forEach(function (item, index) {
+            holder.append(el("div", { class: "nv-item" }, [
+              el("div", { class: "nv-itemhead" }, [el("span", { text: (spec.item.label || "Item") + " " + (index + 1) }),
+                el("button", { type: "button", class: "small danger", "aria-label": "Remove item " + (index + 1), disabled: items.length <= (spec.min || 0), onclick: function () { items.splice(index, 1); set(items.slice()); draw(); }, text: "Remove" })]),
+              valueInput(spec.item, item, function (next) { items[index] = next; set(items.slice()); }, label + " " + (index + 1)),
+            ]));
+          });
+          holder.append(el("button", { type: "button", class: "small", disabled: items.length >= (spec.max || 50), onclick: function () { items.push(defaultOf(spec.item)); set(items.slice()); draw(); }, text: "+ Add " + (spec.item.label || "item").toLowerCase() }));
+        };
+        draw();
+        return holder;
+      }
+      default: return el("input", { type: "text", value: shown === undefined || shown === null ? "" : String(shown), "aria-label": label, onchange: function (e) { set(e.target.value); } });
+    }
+  }
+
+  /** The editor of one variable's spec: its type, label, limits and default; an object's fields and a list's item are variables inside it. */
+  function specBox(name, spec, state, options) {
+    options = options || {};
+    var changed = state.changed;
+    var redraw = state.redraw;
+    var structural = function () { if (spec.type === "object" || spec.type === "list") delete spec.default; changed(); };
+    var head = [el("span", { class: "nb-title", text: name }), el("span", { class: "nb-tag", text: spec.type })];
+    if (options.remove) head.push(el("button", { type: "button", class: "small danger", "aria-label": "Remove variable " + name, onclick: options.remove, text: "Remove" }));
+    var box = el("div", { class: "nb nv", "data-kind": spec.type }, [el("div", { class: "nb-head" }, head)]);
+    var field = function (label, node) { box.append(el("div", { class: "nb-field" }, [el("label", { text: label }), node, el("span")])); };
+    field("Label", el("input", { type: "text", value: spec.label || "", "aria-label": "Label of " + name, onchange: function (e) { spec.label = e.target.value; changed(); } }));
+    field("Type", el("select", { "aria-label": "Type of " + name, onchange: function (e) { var fresh = FRESH_SPEC[e.target.value](); fresh.label = spec.label || fresh.label; Object.keys(spec).forEach(function (k) { delete spec[k]; }); Object.assign(spec, fresh); changed(); redraw(); } },
+      VAR_KINDS.map(function (kind) { return el("option", { value: kind[0], selected: kind[0] === spec.type, text: kind[1] }); })));
+    if (spec.type === "number") {
+      field("Smallest", num(spec.min, function (n) { if (n === undefined) delete spec.min; else spec.min = n; changed(); }, "Smallest of " + name));
+      field("Largest", num(spec.max, function (n) { if (n === undefined) delete spec.max; else spec.max = n; changed(); }, "Largest of " + name));
+    }
+    if (spec.type === "choice") {
+      field("Choices", el("input", { type: "text", value: (spec.choices || []).join(", "), "aria-label": "Choices of " + name, onchange: function (e) {
+        spec.choices = e.target.value.split(",").map(function (c) { return c.trim(); }).filter(Boolean);
+        if (spec.choices.indexOf(String(spec.default)) < 0) spec.default = spec.choices[0];
+        changed(); redraw();
+      } }));
+    }
+    if (spec.type === "list") {
+      field("Fewest items", num(spec.min, function (n) { spec.min = n === undefined ? 0 : n; structural(); }, "Fewest items of " + name));
+      field("Most items", num(spec.max, function (n) { spec.max = n === undefined ? 50 : n; structural(); }, "Most items of " + name));
+    }
+    if (spec.type === "object") {
+      box.append(variablesBox(spec.fields = spec.fields || {}, { changed: structural, redraw: redraw, open: state.open }, { title: "Fields of " + name, kindLabel: "field", fresh: "number" }));
+    } else if (spec.type === "list") {
+      box.append(el("div", { class: "nv-fields" }, [specBox("item of " + name, spec.item = spec.item || NUM(), { changed: structural, redraw: redraw, open: state.open })]));
+    } else {
+      field("Default", valueInput(spec, spec.default, function (next) { spec.default = next; changed(); }, "Default of " + name));
+    }
+    return box;
+  }
+
+  /** A set of variables ({ name: spec }), each a box of its own; "+ Add variable" at the end. */
+  function variablesBox(variables, state, options) {
+    options = options || {};
+    var holder = el("div", { class: "nb", "data-depth": "1" }, [el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: options.title || "Settings (variables)" }),
+      options.hint ? el("span", { class: "nb-hint", text: options.hint }) : null])]);
+    Object.keys(variables).forEach(function (name) {
+      holder.append(specBox(name, variables[name], state, { remove: function () { delete variables[name]; state.changed(); state.redraw(); } }));
+    });
+    if (!Object.keys(variables).length) holder.append(el("span", { class: "nb-hint", text: "Nothing here yet." }));
+    var nameInput = el("input", { type: "text", placeholder: "name", "aria-label": "New " + (options.kindLabel || "variable") + " name" });
+    var kind = el("select", { "aria-label": "Type of the new " + (options.kindLabel || "variable") }, VAR_KINDS.map(function (k) { return el("option", { value: k[0], selected: k[0] === (options.fresh || "number"), text: k[1] }); }));
+    holder.append(el("div", { class: "nb-add" }, [nameInput, kind, el("button", { type: "button", class: "small", onclick: function () {
+      var key = nameInput.value.trim();
+      if (!/^[a-zA-Z_][a-zA-Z0-9_]{0,31}$/.test(key) || Object.prototype.hasOwnProperty.call(variables, key)) return;
+      var spec = FRESH_SPEC[kind.value]();
+      spec.label = pretty(key);
+      variables[key] = spec;
+      state.changed(); state.redraw();
+    }, text: "+ Add " + (options.kindLabel || "variable") })]));
+    return holder;
+  }
+
   // ---- a plan as nested boxes --------------------------------------------------------------------
 
   function scriptOf(ctx, id) { return ctx.data.scripts.filter(function (s) { return s.id === id; })[0] || null; }
@@ -156,6 +306,56 @@
   var isGroup = function (row) { return !!row && Array.isArray(row.rows); };
   var leafCount = function (rows) { return (rows || []).reduce(function (sum, row) { return sum + (isGroup(row) ? leafCount(row.rows) : 1); }, 0); };
   function planLeaves(plan) { return leafCount(plan.rows); }
+
+  var SETTABLE = { number: 1, string: 1, boolean: 1, choice: 1, tile: 1 };
+  /** The settings (variables) a script row owns: "Make a setting" makes one from a field and puts its "$name" there; Unlink takes it back. */
+  function settingLink(row, state) {
+    var unique = function (base) {
+      var name = String(base).replace(/[^a-zA-Z0-9_]/g, "_").replace(/^[0-9]/, "_$&").slice(0, 28) || "value";
+      var all = row.variables || {};
+      for (var i = 2, tryName = name; all[tryName]; i++) tryName = name + i;
+      return tryName;
+    };
+    return {
+      can: function (spec) { return !!SETTABLE[spec.type || "string"]; },
+      make: function (key, spec, current, set) {
+        var variable = { type: spec.type || "string", label: spec.label || pretty(key), default: current !== undefined ? current : spec.default };
+        ["min", "max", "choices"].forEach(function (k) { if (spec[k] !== undefined) variable[k] = clone(spec[k]); });
+        if (variable.default === undefined) variable.default = variable.type === "number" ? 1 : variable.type === "boolean" ? false : variable.type === "choice" ? (variable.choices || [""])[0] : variable.type === "tile" ? { x: 3222, y: 3218, z: 0 } : "";
+        var name = unique(key === "count" ? "bots" : key);
+        row.variables = row.variables || {};
+        row.variables[name] = variable;
+        set("$" + name);
+        state.redraw();
+      },
+      unlink: function (key, ref, set) {
+        var name = ref.slice(1).split(".")[0];
+        var spec = (row.variables || {})[name];
+        set(spec && spec.default !== undefined ? clone(spec.default) : undefined);
+        if (spec && JSON.stringify(row).indexOf('"$' + name) < 0) { delete row.variables[name]; if (!Object.keys(row.variables).length) delete row.variables; }
+        state.redraw();
+      },
+    };
+  }
+
+  /** The same settings grouped by whose they are, for the run dialog: [{ title, specs: { "<scope>.<name>": spec } }]. */
+  function scopedGroups(plan, scripts) {
+    var out = [];
+    (function walk(rows, prefix) {
+      (rows || []).forEach(function (row, index) {
+        var key = row.id || (prefix + (index + 1));
+        var names = Object.keys(row.variables || {});
+        if (names.length) {
+          var script = !isGroup(row) && (scripts || []).filter(function (x) { return x.id === row.script; })[0];
+          var specs = {};
+          names.forEach(function (name) { specs[key + "." + name] = row.variables[name]; });
+          out.push({ title: isGroup(row) ? "Group " + (row.name || key) : "Row " + key + (script ? ": " + script.name : row.script ? ": " + row.script : ""), specs: specs });
+        }
+        if (isGroup(row)) walk(row.rows, key + ".");
+      });
+    })(plan.rows, "");
+    return out;
+  }
 
   /**
    * The settings that belong to a group or a script row, as the run dialog asks for them: { "<scope>.<name>": spec } where the
@@ -199,6 +399,7 @@
     var changed = state.changed;
     var label = (group ? "Group " : "Row ") + path + ": " + (group ? ((row.name || "group") + " · " + leafCount(row.rows) + " row" + (leafCount(row.rows) === 1 ? "" : "s")) : rowSummary(ctx, row));
     var head = [
+      el("span", { class: "nb-tag kind-" + (group ? "group" : "row"), text: group ? "group" : "row" }),
       el("button", { type: "button", class: "small", "aria-expanded": String(open), onclick: function () { state.open[path] = !open; redraw(); }, text: open ? "Close" : "Edit" }),
       el("button", { type: "button", class: "small", title: "Copy this " + (group ? "group" : "row"), disabled: planLeaves(plan) + leafCount([row]) > 12, onclick: function () { list.splice(index + 1, 0, clone(row)); if (row.id) delete list[index + 1].id; changed(); redraw(); }, text: "Copy" }),
       el("button", { type: "button", class: "small", disabled: index === 0, title: "Move up", onclick: function () { list.splice(index - 1, 0, list.splice(index, 1)[0]); state.open = {}; changed(); redraw(); }, text: "↑" }),
@@ -210,15 +411,25 @@
     var hint = function (hintPath, key, value, parent) {
       if (parent !== row || hintPath.length !== 1) return null;
       // a group's rows: the nested list
+      if (key === "variables" && row.variables && typeof row.variables === "object") return variablesBox(row.variables, state, { title: "Settings of this " + (group ? "group" : "row") + " (they replace a plan setting of the same name here)" });
       if (group && key === "rows") return rowsBox(ctx, plan, row.rows, state, path, "Rows in this group");
       // the row's script: a picker; its parameters: the script's own settings, typed, then anything else as boxes
       if (!group && key === "script") {
         return el("div", { class: "nb-field" }, [el("label", { text: "Script" }), el("select", { "aria-label": "Script", onchange: function (e) { row.script = e.target.value; row.params = {}; changed(); redraw(); } }, ctx.data.scripts.map(function (s) { return el("option", { value: s.id, selected: s.id === row.script, text: s.name }); })), el("span")]);
       }
       if (!group && key === "params") return paramsBox(ctx, script, row, state);
+      if (!group && key === "count" && !row.players) {
+        // the number of bots: a number, or a setting of this row asked for when the plan runs
+        var held = { count: row.count };
+        var spec = { type: "number", label: "Bots", min: 1, max: row.near ? 1000 : 100, default: 1 };
+        return typedParam("count", spec, held, function () { row.count = held.count === undefined ? 1 : held.count; changed(); }, settingLink(row, state));
+      }
       return null;
     };
-    return box(label, row, { depth: 1, path: [], hint: hint, onChange: changed, redraw: redraw, extra: head });
+    var editor = box(label, row, { depth: 1, path: [], hint: hint, onChange: changed, redraw: redraw, extra: head });
+    // settings (variables) of this row or group: they exist inside it, and replace a plan setting of the same name
+    if (!row.variables) editor.append(el("div", { class: "nb-add" }, [el("button", { type: "button", class: "small", onclick: function () { row.variables = {}; changed(); redraw(); }, text: "+ Add settings (variables) to this " + (group ? "group" : "row") })]));
+    return editor;
   }
 
   /** A row's script parameters: the script's settings typed, and any other key the row carries as the generic boxes. */
@@ -228,7 +439,7 @@
     var known = Object.keys(specs);
     var body = el("div", { class: "nb", "data-depth": "2" }, [el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: (script ? script.name : "Script") + " settings" }), script && script.description ? el("span", { class: "nb-hint", text: script.description }) : null])]);
     if (!known.length) body.append(el("span", { class: "nb-hint", text: "This script has no settings." }));
-    known.forEach(function (key) { body.append(typedParam(key, specs[key], values, state.changed)); });
+    known.forEach(function (key) { body.append(typedParam(key, specs[key], values, state.changed, settingLink(row, state))); });
     var extra = {};
     Object.keys(values).forEach(function (key) { if (known.indexOf(key) < 0) extra[key] = values[key]; });
     if (Object.keys(extra).length) {
@@ -263,14 +474,14 @@
 
     // plan variables: named settings a row can use as "$name"; each one a small box of its own
     var variables = plan.variables = plan.variables || {};
-    outer.append(box("Plan settings (variables a row can use as $name)", variables, { depth: 1, path: ["variables"], onChange: changed, redraw: redraw }));
+    outer.append(variablesBox(variables, state, { title: "Plan settings (variables a row, a group or the trigger can use as $name)", hint: "$name, or $name.field / $name.1.field for a part of an object or list" }));
 
     // the trigger: which one, and its own arguments, as boxes
     var trigger = plan.trigger;
     var pick = el("select", { "aria-label": "Trigger", onchange: function (e) {
       if (!e.target.value) delete plan.trigger; else plan.trigger = Object.assign({}, plan.trigger && plan.trigger.id === e.target.value ? plan.trigger : {}, { id: e.target.value });
       changed(); redraw();
-    } }, [el("option", { value: "", text: "None: log in when the plan is run" })].concat((data.triggers || []).map(function (t) { return el("option", { value: t.id, selected: !!trigger && trigger.id === t.id, text: t.name || t.id, title: t.description || "" }); })));
+    } }, [el("option", { value: "", text: "None: log in when the plan is run" })].concat(trigger && /^\$/.test(trigger.id || "") ? [el("option", { value: trigger.id, selected: true, text: "Picked by the setting " + trigger.id })] : [], (data.triggers || []).map(function (t) { return el("option", { value: t.id, selected: !!trigger && trigger.id === t.id, text: t.name || t.id, title: t.description || "" }); })));
     var triggerBox = el("div", { class: "nb", "data-depth": "1" }, [el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: "Trigger: when a run logs its bots in" })]), field("Trigger", pick)]);
     if (trigger && typeof trigger === "object") {
       var rest = {}; Object.keys(trigger).forEach(function (k) { if (k !== "id") rest[k] = trigger[k]; });
@@ -455,7 +666,7 @@
       var count = r.run.bots.length + r.run.players.length;
       return el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!chosen && chosen.run.name === r.run.name), onclick: function () { ui.selected.runs = r.run.name; ctx.draw(); } },
         [el("span", { text: r.run.name }), el("small", { text: r.run.trigger ? "waiting" : count + " in game" })]);
-    }) : [el("p", { class: "bp-muted", text: "Nothing is running. Run a plan from the Plans tab." })]));
+    }) : [el("p", { class: "bp-muted", text: "Nothing is running. Run a plan from the Template plans tab." })]));
     var main;
     if (!chosen) main = el("div", { class: "bp-card" }, [el("p", { class: "bp-muted", text: "Choose a running plan to change it while it runs, or stop it." })]);
     else {
@@ -470,10 +681,10 @@
       if (plan.auto) {
         // a single script's run: its settings change live; "Keep as plan" makes it a plan of its own
         var rows = clone(chosen.run.rows);
-        var held = (editors["run:" + chosen.run.name] = editors["run:" + chosen.run.name] || { rows: rows, open: { 0: true } });
+        var held = (editors["run:" + chosen.run.name] = editors["run:" + chosen.run.name] || { rows: rows, open: { "1": true } });
         var state = { open: held.open, changed: function () {}, redraw: function () { ctx.draw(); } };
         var temp = { name: plan.name, rows: held.rows };
-        var body = rows.map(function (_, i) { return rowBox(ctx, temp, i, state); });
+        var body = rows.map(function (_, i) { return rowBox(ctx, temp, temp.rows, i, state, String(i + 1)); });
         main = el("div", { class: "bp-card" }, head.concat(body, [el("div", { class: "bp-actions" }, [
           el("button", { type: "button", class: "primary", disabled: ui.busy, onclick: function () {
             var calls = held.rows.map(function (row, i) { return ctx.call("/api/bot-scripts/run/params", { id: chosen.run.name, rows: [i], params: row.params || {}, replace: true }); });
@@ -529,5 +740,5 @@
   }
 
   if (!document.getElementById("bots-plans-style")) document.head.append(el("style", { id: "bots-plans-style", text: STYLE }));
-  window.LocalBotsPlans = { scopedSpecs: scopedSpecs, plansView: plansView, runsView: runsView, startupView: startupView, box: box, changesFor: changesFor, el: el, pretty: pretty };
+  window.LocalBotsPlans = { scopedGroups: scopedGroups, valueInput: valueInput, defaultOf: defaultOf, scopedSpecs: scopedSpecs, plansView: plansView, runsView: runsView, startupView: startupView, box: box, changesFor: changesFor, el: el, pretty: pretty };
 })();

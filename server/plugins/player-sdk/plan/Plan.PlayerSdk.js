@@ -423,8 +423,6 @@ function triggerRows({ script, trigger, params = {}, count, at, countSet = false
   return { rows, ask: chosen.ask };
 }
 
-const REF = /^\$([a-zA-Z_][a-zA-Z0-9_]{0,31})$/;
-
 /**
  * Every row's script parameters as a plan sets them, next to the plan's own fields: for each row its
  * script, count (or players), place, and each parameter the script declares (and any other the row
@@ -440,20 +438,22 @@ function parameters(id, { variables, rows } = {}) {
     const script = scripts.get(row.script);
     const specs = script?.params ?? {};
     const keys = [...new Set([...Object.keys(specs), ...Object.keys(row.params ?? {})])];
-    const countVar = typeof row.count === "string" ? REF.exec(row.count)?.[1] ?? null : null;
+    const countRef = Plans.refOf(row.count);
+    const countVar = countRef ? countRef.name : null;
     return {
       row: index, script: row.script, name: script?.name ?? row.script,
-      count: countVar ? scope[countVar] : row.count, countVariable: countVar,
+      count: countRef ? Plans.pathValue(scope[countRef.name], countRef.path) : row.count, countVariable: countVar,
       ...(row.players ? { players: [...row.players] } : {}), location: row.location ?? null,
       params: keys.map((key) => {
         const spec = specs[key] ?? { type: "string", label: key };
         const raw = row.params?.[key];
-        const variable = typeof raw === "string" ? REF.exec(raw)?.[1] ?? null : null;
+        const ref = Plans.refOf(raw);
+        const variable = ref ? ref.name : null;
         return {
           key, label: spec.label ?? key, type: spec.type, ...(spec.choices ? { choices: [...spec.choices] } : {}),
           ...(spec.min !== undefined ? { min: spec.min } : {}), ...(spec.max !== undefined ? { max: spec.max } : {}),
           default: spec.default, set: raw !== undefined, variable,
-          value: variable ? scope[variable] : raw !== undefined ? raw : spec.default,
+          value: ref ? Plans.pathValue(scope[ref.name], ref.path) : raw !== undefined ? raw : spec.default,
         };
       }),
     };

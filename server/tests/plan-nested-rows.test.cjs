@@ -89,3 +89,53 @@ test("the trigger takes variables in its args and a choice variable picks it", (
   assert.deepEqual(waiting.trigger.args, { size: 8, fixed: 1 });
   assert.equal(waiting.rows[0].count, 8);
 });
+
+test("variables inside variables: object, list, tile and box, with path references", () => {
+  const checked = [];
+  Triggers.registerTrigger({ id: "areas-t", name: "areas", check: (args) => checked.push(JSON.stringify(args)), tick: () => {} });
+  Plan.save({
+    id: "areas",
+    variables: {
+      home: { type: "tile", default: { x: 3222, y: 3218, z: 0 } },
+      areas: { type: "list", min: 1, max: 4, item: { type: "object", fields: {
+        box: { type: "box", default: [3200, 3200, 3210, 3210] },
+        players: { type: "number", default: 5, min: 1, max: 50 },
+      } } },
+      crew: { type: "object", fields: { size: { type: "number", default: 2, min: 0, max: 9 }, tile: { type: "tile", default: { x: 3000, y: 3000, z: 0 } } } },
+    },
+    trigger: { id: "areas-t", args: { areas: "$areas", first: "$areas.1.players" } },
+    rows: [{ script: "roam", count: "$crew.size", location: "$crew.tile", params: { around: "$home", n: "$areas.1.players" } }],
+  });
+  const plan = Plans.get("areas");
+  assert.deepEqual(plan.variables.areas.default, [{ box: [3200, 3200, 3210, 3210], players: 5 }]); // `min` items of the item's defaults
+  assert.ok(checked.some((text) => text.includes('"first":5')), "the trigger's args are checked with the defaults filled in");
+  const values = Plans.resolveVariables(plan, { crew: { size: 4 }, areas: [{ box: [1, 2, 3, 4], players: 7 }, { players: 9 }] });
+  assert.deepEqual(values.crew, { size: 4, tile: { x: 3000, y: 3000, z: 0 } }); // an object value names only some fields
+  const [row] = Plans.expand(plan, values);
+  assert.equal(row.count, 4);
+  assert.deepEqual(row.location, { x: 3000, y: 3000, z: 0 });
+  assert.deepEqual(row.params, { around: { x: 3222, y: 3218, z: 0 }, n: 7 });
+  assert.deepEqual(Plans.triggerWith(plan.trigger, values).args, { areas: values.areas, first: 7 });
+  // values are checked as deeply as the specs
+  assert.throws(() => Plans.resolveVariables(plan, { areas: [] }), /1-4 items/);
+  assert.throws(() => Plans.resolveVariables(plan, { areas: [{ players: 99 }] }), /1-50/);
+  assert.throws(() => Plans.resolveVariables(plan, { areas: [{ box: [5, 5, 1, 1] }] }), /box/);
+  assert.throws(() => Plans.resolveVariables(plan, { crew: { nope: 1 } }), /no field 'nope'/);
+  assert.throws(() => Plans.resolveVariables(plan, { home: { x: -1, y: 0 } }), /tile/);
+  // a path must lead somewhere
+  assert.throws(() => Plans.normalize({ id: "x", variables: plan.variables, rows: [{ script: "roam", count: "$crew.nope" }] }), /no part 'nope'/);
+  assert.throws(() => Plans.normalize({ id: "x", variables: plan.variables, rows: [{ script: "roam", params: { a: "$home.w" } }] }), /no part 'w'/);
+  // text from a form: JSON
+  assert.deepEqual(Plans.coerceVariables(plan, { home: '{"x":1,"y":2}' }), { home: { x: 1, y: 2 } });
+  // it deploys
+  const run = Plan.deploy("areas", { location: AT, trigger: "now", variables: { crew: { size: 3 } } });
+  assert.equal(run.bots.length, 3);
+  assert.equal(Plan.parameters("areas").length, 1);
+});
+
+test("a group can declare an object variable that overrides the plan's", () => {
+  const spec = (size) => ({ type: "object", fields: { size: { type: "number", default: size } } });
+  const plan = Plans.normalize({ id: "o", variables: { crew: spec(1) }, rows: [
+    { script: "roam", count: "$crew.size" }, { variables: { crew: spec(6) }, rows: [{ script: "roam", count: "$crew.size" }] } ] });
+  assert.deepEqual(Plans.expand(plan, Plans.resolveVariables(plan, {})).map((r) => r.count), [1, 6]);
+});

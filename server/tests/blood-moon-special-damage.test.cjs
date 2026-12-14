@@ -95,7 +95,8 @@ function rain(t) {
 test("forming blood pools warn without hurting or healing the Moon",t=>{
   const f=rain(t);
   f.player.setLocation(Common.tileAt("blood",f.target));
-  for(let offset=f.spec.poolsFrom;offset<f.spec.poolsFrom+f.spec.despawnAge-1;offset++)f.tick(offset);
+  // A pool is age 0 on the tick it lands and explodes despawnAge ticks later (rsprox 1104, 3276, 1693).
+  for(let offset=f.spec.poolsFrom;offset<f.spec.poolsFrom+f.spec.despawnAge;offset++)f.tick(offset);
   assert.equal(f.fight.state.rain[0].age,f.spec.despawnAge-1);
   assert.deepEqual(f.hits,[]);
   assert.deepEqual(f.heals,[]);
@@ -104,10 +105,13 @@ test("forming blood pools warn without hurting or healing the Moon",t=>{
 test("a blood pool hits once at its explosion cue and heals twice actual damage",t=>{
   const f=rain(t);
   f.player.setLocation(Common.tileAt("blood",f.target));
-  for(let offset=f.spec.poolsFrom;offset<f.spec.poolsFrom+f.spec.goneAge;offset++)f.tick(offset);
+  f.tick(f.spec.poolsFrom);
+  const first=f.fight.state.rain[0];
+  for(let offset=f.spec.poolsFrom+1;offset<=f.spec.poolsFrom+f.spec.goneAge;offset++)f.tick(offset);
   assert.deepEqual(f.hits,[1]);
   assert.deepEqual(f.heals,[2]);
-  assert.equal(f.fight.state.rain.length,0,"pool is removed at configured end");
+  // (The fixed roll drops a fresh pool on the same tile as the first one goes.)
+  assert.ok(!f.fight.state.rain.includes(first),"pool is removed at configured end");
 });
 
 test("leaving a blood pool before its explosion avoids damage",t=>{
@@ -123,9 +127,9 @@ test("leaving a blood pool before its explosion avoids damage",t=>{
 test("walking onto an already exploded pool does not trigger late damage",t=>{
   const f=rain(t);
   f.player.setLocation(Common.tileAt("blood",[0,0]));
-  for(let offset=f.spec.poolsFrom;offset<f.spec.poolsFrom+f.spec.despawnAge;offset++)f.tick(offset);
+  for(let offset=f.spec.poolsFrom;offset<=f.spec.poolsFrom+f.spec.despawnAge;offset++)f.tick(offset);
   f.player.setLocation(Common.tileAt("blood",f.target));
-  f.tick(f.spec.poolsFrom+f.spec.despawnAge);
+  f.tick(f.spec.poolsFrom+f.spec.despawnAge+1);
   assert.deepEqual(f.hits,[]);
 });
 

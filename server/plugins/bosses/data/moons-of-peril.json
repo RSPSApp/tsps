@@ -443,6 +443,8 @@
       "max": 8,
       "$max": "capture: 5 and 6 seen",
       "cold": 6,
+      "walkTicks": 6,
+      "$walkTicks": "capture 3276: a hit sets varp 173 to 0 and run comes back 7 (30431-30438) and 6 (30447-30453) ticks later; the player keeps walking",
       "hitSpot": { "id": 502, "height": 60 },
       "braziers": { "left": 52992, "right": 52993 },
       "relightAnim": 811,

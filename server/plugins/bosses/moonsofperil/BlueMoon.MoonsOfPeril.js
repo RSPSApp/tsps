@@ -22,7 +22,8 @@
  * - 1: blue fire along the north and south edges; 3: the player is thrown to (+2, -1) as the Moon
  *   casts; 7: both braziers are shrouded (pmoon_boss_blue_brazier_lit_left/right).
  * - From 2: storms cross the arena north to south and back, one tile a tick, through each other and
- *   the player; one reaching the player hurts and chills (capture: about 5, +6 cold).
+ *   the player; one reaching the player hurts and chills (capture: about 5, +6 cold) and switches
+ *   their run off for 6 ticks; they keep walking.
  * - Every 10 ticks the Moon heals 10 for each shrouded brazier (Wiki: five times). Relighting a
  *   brazier takes a cast; the second clears the cold: "Lighting the final brazier fills you with
  *   warmth, removing some of your cold buildup."
@@ -419,8 +420,32 @@ function moveStorms(fight) {
       fight.hurt(Common.randomInt(1, s.max));
       fight.player.performGraphic(Common.graphic(s.hitSpot.id, { height: s.hitSpot.height }));
       Curses.add(fight, s.cold);
+      chill(fight.player);
     }
   }
+}
+
+/** A run the storm switched off, on the player: { wasRunning }. A later hit replaces it. */
+const STORM_WALK_ATTRIBUTE = "moons-of-peril:storm-walk";
+
+/**
+ * A storm's hit switches the player's run off without stopping them (Wiki: the tornado disables
+ * run; Strategies: a forced walk, which ctrl-click overrides). rsprox 3276: varp 173 goes to 0 on
+ * the hit (ticks 30431, 30447), the player walks on, and run is back on 7 and 6 ticks later.
+ */
+function chill(player) {
+  const previous = player.getAttribute(STORM_WALK_ATTRIBUTE);
+  const walk = { wasRunning: previous ? previous.wasRunning : player.isRunningReturn() };
+  player.setAttribute(STORM_WALK_ATTRIBUTE, walk);
+  player.setRunning(false);
+  player.getPacketSender().sendRunStatus();
+  Common.later(storm().walkTicks, () => {
+    if (player.getAttribute(STORM_WALK_ATTRIBUTE) !== walk) return;
+    player.setAttribute(STORM_WALK_ATTRIBUTE, null);
+    if (!walk.wasRunning || player.isRunningReturn() || !player.isRegistered?.()) return;
+    player.setRunning(true);
+    player.getPacketSender().sendRunStatus();
+  });
 }
 
 function moonOfBrazier(objectId) {

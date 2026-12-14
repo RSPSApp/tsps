@@ -225,7 +225,7 @@ otherwise empty arena immediately shows its current normal-attack circle.
 | 3 | The player is knocked back to a random tile. Moon animation 11000. Area sound 8880 (delay 25, radius 20). | capture |
 | 4 | `pmoon_boss_blood_fire` (51054) rings the arena: x -6..+10 at y=-6 and y=+10 (rotation 1), and y -6..+10 at x=-6 and x=+10. 64 locs, rising from the corners with loc animations `fx_fire02_spawn_idle` and `_delay_1`..`_delay_4`. | capture |
 | 6 | Area sounds 8737, 8738, 8777 and 8840. | capture |
-| 7-25 | Waves of 18-25 `pmoon_boss_blood_pool` on random arena tiles, almost every tick (sounds 8778, 8683). Each lasts 5 ticks. A pool hits for up to 9 and heals the Moon 2x. Standing off the pools chips the Moon (-1 hitpoint every 4 ticks). | capture; Wiki |
+| 7-25 | Waves of 18-25 `pmoon_boss_blood_pool` on random arena tiles, almost every tick (sounds 8778, 8683). Each explodes 4 ticks after it lands (loc animation 10967, or 10969 on the player's tile) and is removed on the 5th (every rain pool in 1104, 3276 and 1693). A pool hits for up to 9 and heals the Moon 2x. Standing off the pools chips the Moon (-1 hitpoint every 4 ticks). | capture; Wiki |
 | 8 | The Moon plays `npc_djinn_01_teleport_idle_disappear` (11003). It is removed 2 ticks later. | capture |
 | 25 | The next circle at glyph 5. | capture |
 | 26 | The Moon comes back (`jump=true`) with `npc_djinn_01_teleport_idle_appear` (11002). Focus 5 five ticks later. | capture |
@@ -278,7 +278,7 @@ damage and still has to break the block. Logging out leaves the weapon with Eyat
 | 3 | The player is knocked back to (+2, -1). Moon animation 11007, spotanim 2783 (delay 30, height 255). Projectile 2780 from the Moon to (-12, +2) and (+16, +2) (80-150, heights 830 to 50). | capture |
 | 7 | Both braziers out: `brazier_lit_left` and `_right` 1. Sound 8903. | capture |
 | every 10 | The Moon heals 10 per shrouded brazier (heal hitsplat). | capture; Wiki (5 times, up to 100) |
-| - | A storm hit does light damage and adds cold. The player is forced to walk for 2 ticks. | capture; Wiki |
+| - | A storm hit does light damage and adds cold, and switches the player's run off (varp 173 to 0) without stopping them. Run comes back 6 ticks later (3276: off at 30431 and 30447, on at 30438 and 30453; the Wiki's "2 ticks" is not what the capture shows). A player walking already stays walking. Ctrl-click still runs. | capture 3276; Wiki |
 | - | Brazier op1: player animation 811 (`human_casting`) and sound 8913. A tick later: spam "You dispel the blue moon's shroud over the brazier causing it to re-ignite!" and the varbit goes to 0. Lighting the second one sets condition to 0 with "Lighting the final brazier fills you with warmth, removing some of your cold buildup." | capture |
 | ~50 | Focus 1. Moon attackable 6 ticks later. The north/south fire is removed on the next attack (30 `loc_del`). | capture |
 
@@ -309,7 +309,7 @@ failed <col=06600c>The Clone Zone</col>: You attacked the main Eclipse Moon."
 | Tick | What happens | Source |
 | ---: | --- | --- |
 | 0 | Focus 0. Moon not attackable, animation 11017. Retail faces the shield from this tick; our shared Moon starts coordinate-facing on ray ticks from 10 (each fighter has a personal shield). `pmoon_boss_eclipse_moon_shield` (13020, 2x2) spawns at (+5, -2) with animation 10973 and area sound 8678. | capture (5 phases) |
-| 2 | The player is knocked to (+5, -3), behind the shield. `pmoon_boss_eclipse_pathing_blocker` (51049) at (-2, -2). | capture |
+| 2 | The player is knocked to (+5, -3), behind the shield. `pmoon_boss_eclipse_pathing_blocker` (51049, 9x9, solid in the cache) at (-2, -2): it covers the shield's whole ring, so the player walks round outside it and can't step through the shield. The shield itself crosses it. | capture; cache |
 | 10 | The shield walks the ring around the Moon, one tile a tick, counter-clockwise: west along y=-2 to (-2, -2), north to (-2, +5), east to (+5, +5), south to (+5, -2). It pauses about 3 ticks at each corner and turns to face the next leg. | capture |
 | every 3 from 10 | A ray: Moon animation 11018 with spotanim 2784 (delay 5), sound 8645. A tick later, projectile 2781 (20-50, heights 152 to 50) hits the shield if the player is behind it. Otherwise it hits the player (20-60, heights 152 to 17, sound 8638) for minor damage and about +9 blinding. | capture; Wiki |
 | ~49 | The circle returns at glyph 1 and the Moon is attackable. The shield despawns (10975, area sound 8630) and the blocker is removed. | capture |
@@ -471,8 +471,10 @@ Where neither a capture nor the Wiki gives the value, the data marks it `estimat
 - Statue messages for a Moon already subdued ("You have already subdued the Blood Moon. Claim your
   reward from the Lunar Chest first.") and before the quest ("You need to have completed Perilous
   Moons to face the Moons."), the frozen weapon's equip refusal and its return at login.
-- A storm's forced walk (Wiki: 2 ticks) and the Moonfire / pathing-blocker locs' collision are
-  only client-side; the server lets the player walk through them.
+- The Moonfire locs' collision is only client-side; the server lets the player walk through them
+  (the Eclipse pathing blocker is solid).
+- The Blood Jaguar's ring pools despawn a tick early against the captures (animation 10968 at +3
+  and removal at +5 in 1104, 3276 and 1693; ours at +2 and +4). Their hit window is left as it is.
 - Blinding's glance takes 12 (8 in Clones) off the hit's damage rather than its max hit.
 
 ### Late entry during Blood Jaguars

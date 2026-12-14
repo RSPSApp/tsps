@@ -45,9 +45,9 @@ function fullyLoaded(rights) {
 const die = (player) => PlayerDeathTask.loseItemsAsDeath(player, player.getLocation());
 const ids = (container) => container.getValidItems().map((item) => item.getId());
 
-test("a developer's death leaves the pack and the worn gear as they were", (t) => {
+for (const rank of ["OWNER", "DEVELOPER"]) test(`a death that keeps everything (${rank}) leaves the pack and the worn gear as they were`, (t) => {
   const floor = t.mock.method(ItemOnGroundManager, "registerLocation", () => null);
-  const { player, messages } = fullyLoaded(PlayerRights.DEVELOPER);
+  const { player, messages } = fullyLoaded(PlayerRights[rank]);
 
   die(player);
 

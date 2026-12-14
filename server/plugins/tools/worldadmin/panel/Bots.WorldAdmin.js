@@ -305,13 +305,16 @@
         });
       }).catch(function () { /* the preview below says what is wrong */ });
       var chosen = planTrigger(plan);
-      call("/api/bot-scripts/plan/preview", Object.assign({ id: plan.id, variables: vars }, chosen.id ? { trigger: chosen.id, ask: chosen.ask } : { trigger: "now" }, targetBody(target))).then(function (r) {
+      call("/api/bot-scripts/plan/preview", Object.assign({ id: plan.id, variables: vars }, chosen.id ? (chosen.own ? { ask: chosen.ask } : { trigger: chosen.id, ask: chosen.ask }) : { trigger: "now" }, targetBody(target))).then(function (r) {
         preview.replaceChildren(el("strong", { text: r.waits ? "Waits for " + r.waits + ", then fills up to " + r.bots + " bots. " : "Would log in " + r.bots + " bots" + (r.players ? " and use " + r.players + " players" : "") + ". " }),
           r.problems && r.problems.length ? r.problems.join("; ") : (r.rows || []).map(function (row) { return row.count + " " + row.script; }).join(", "));
         if (r.problems && r.problems.length) preview.className = "bp-note bad";
       }).catch(function (e) { preview.className = "bp-note bad"; preview.textContent = e.message; });
       return el("div", { class: "bp-section" }, [
-          Object.keys(plan.variables || {}).length ? el("div", { class: "bp-section" }, [el("h4", { text: "Plan settings" }), paramsForm(plan.variables, vars, draw)]) : null,
+          (function () {
+            var specs = Object.assign({}, plan.variables || {}, window.LocalBotsPlans.scopedSpecs(plan));
+            return Object.keys(specs).length ? el("div", { class: "bp-section" }, [el("h4", { text: "Plan settings" }), paramsForm(specs, vars, draw)]) : null;
+          })(),
           planTriggerSection(plan),
           el("h4", { text: "Run" }),
           targetPicker(target, ui.data, draw, true, plan.solo),
@@ -320,7 +323,7 @@
           el("div", { class: "bp-actions" }, [
             el("button", { type: "button", class: "primary", disabled: ui.busy || !ready, onclick: function () {
               var chosen = target.kind === "players" ? null : planTrigger(plan);
-              run("/api/bot-scripts/plan/run", Object.assign({ id: plan.id, variables: vars }, chosen && chosen.id ? { trigger: chosen.id, ask: chosen.ask } : { trigger: "now" }, targetBody(target)), function (r) {
+              run("/api/bot-scripts/plan/run", Object.assign({ id: plan.id, variables: vars }, chosen && chosen.id ? (chosen.own ? { ask: chosen.ask } : { trigger: chosen.id, ask: chosen.ask }) : { trigger: "now" }, targetBody(target)), function (r) {
                 say(r.instance + (r.waiting ? ": waiting for " + r.waiting : ": " + (r.players && r.players.length ? r.players.length + " players" : r.bots.length + " bots")) + (r.problems.length ? ". " + r.problems[0] : ""), false);
               });
             }, text: target.kind === "players" ? "Run on " + target.players[0] : "Run" }),
@@ -358,7 +361,13 @@
       var id = drafted === undefined ? (plan.trigger ? plan.trigger.id : "now") : drafted;
       if (id === "now") return { id: null, ask: false };
       var asked = ui.drafts["asktrigger:" + key];
-      return { id: id, ask: asked === undefined ? !!(plan.trigger && plan.trigger.id === id && plan.trigger.ask) : !!asked };
+      // a trigger picked by a plan setting ("$name"): shown as what the settings pick now; the run uses the plan's own
+      var own = drafted === undefined && !!plan.trigger;
+      if (own && /^\$/.test(id)) {
+        var picked = draftOf(key)[id.slice(1)];
+        id = picked !== undefined ? picked : (plan.variables && plan.variables[id.slice(1)] || {}).default || id;
+      }
+      return { id: id, ask: asked === undefined ? !!(plan.trigger && plan.trigger.ask) && own : !!asked, own: own };
     }
 
     /** A plan's trigger argument: its own by default, "Now" for no trigger, or any other trigger. */

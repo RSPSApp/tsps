@@ -320,7 +320,7 @@ per player as a persisted player attribute (`Favourites.Bots.js`, no file):
 
 Search narrows the list (name, id, description); click the search box to type, right-click to clear.
 
-The host panel (world-admin, **Bots** section) is the same plan machinery as a page, in six tabs. **Plans**: every template; run one
+The host panel (world-admin, **Bots** section) is the same plan machinery as a page, in six tabs (a plan's rows may be nested groups with their own settings; the run dialog asks for each). **Plans**: every template; run one
 (its variables, trigger, who), **Rename**, **Make a copy**, **Delete**, **+ New plan** (from scratch or from a copy), and edit it as
 **nested boxes**: the box around everything is the plan (name, category, variables, trigger), a row is a box inside it with an **Edit**
 button that opens the row (its script, count, place) and, inside that, the script's own settings, typed from the script's declaration.

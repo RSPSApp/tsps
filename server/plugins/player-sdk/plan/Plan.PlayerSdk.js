@@ -91,7 +91,7 @@ function list() {
 }
 const get = (id) => Plans.get(id);
 const save = (plan) => {
-  const drafts = (plan?.rows ?? []).map((row) => row?.script).filter((id) => id && need().scripts().get(id)?.draft);
+  const drafts = Plans.leaves(plan?.rows).map((row) => row?.script).filter((id) => id && need().scripts().get(id)?.draft);
   if (drafts.length) fail(`${[...new Set(drafts)].join(", ")} ${drafts.length > 1 ? "are draft scripts" : "is a draft script"} (in memory only): make it a script file in plugins/bots/bot-scripts first`);
   return Plans.save(plan, known());
 };
@@ -106,9 +106,10 @@ function update(id, changes, { applyToRuns = false } = {}) {
   const saved = Plans.get(id);
   const runs = [];
   for (const [name, record] of Plans.instancesOf(saved.id)) {
-    const values = Plans.resolveVariables(saved, record.values);
-    const rows = saved.rows.map((row) => Plans.substitute(row, values));
-    const spec = record.trigger && saved.trigger ? triggerSpec(saved, undefined, undefined) : null;
+    const specs = Plans.allSpecs(saved);
+    const values = Plans.resolveVariables(saved, Object.fromEntries(Object.entries(record.values ?? {}).filter(([name]) => specs[name])));
+    const rows = Plans.expand(saved, values);
+    const spec = record.trigger && saved.trigger ? triggerSpec(saved, undefined, undefined, values) : null;
     runs.push(Plans.applyRows(name, rows, {
       deployBots, removeBot: (bot) => need().removeBot(bot), setParams: (bot, params, replace) => need().setParams(bot, params, replace),
       play: (args) => need().play(args), unplay: (player) => need().unplay(player), setup: setUpPlayer,
@@ -132,9 +133,9 @@ const players = (id, names, variables, rows = null) => Plans.onPlayers(id, names
  * id, "now" (no trigger), or left out for the plan's own (a plan with none runs now); `ask` asks the
  * waiting player first (the trigger's own setting if not given).
  */
-function triggerSpec(plan, trigger, ask) {
+function triggerSpec(plan, trigger, ask, values = null) {
   if (trigger === "now" || trigger === false) return null;
-  const own = plan.trigger ?? null;
+  const own = plan.trigger && values ? Plans.triggerWith(plan.trigger, values) : plan.trigger ?? null;
   const id = trigger === undefined || trigger === null || trigger === "" ? own?.id : String(trigger);
   if (!id) return null;
   if (!Triggers.triggerById(id)) fail(`No trigger '${id}'`);
@@ -153,7 +154,8 @@ function deploy(id, { location, variables, players: names, rows, source = "plan"
   const values = coerce(id, variables);
   const named = names?.length > 0;
   if (named && trigger && trigger !== "now") fail("A trigger fills with new bots: run on players now");
-  const spec = named ? null : triggerSpec(Plans.get(id), trigger, ask);
+  const plan = Plans.chosen(Plans.get(id), named ? null : rows);
+  const spec = named ? null : triggerSpec(plan, trigger, ask, Plans.resolveVariables(plan, values));
   return Plans.deploy(id, {
     location, source: spec ? "trigger" : source, variables: values, trigger: spec,
     rows: named ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
@@ -167,7 +169,7 @@ function deploy(id, { location, variables, players: names, rows, source = "plan"
 function preview(id, { location, variables, players: names, rows, trigger, ask } = {}) {
   const values = coerce(id, variables);
   return Plans.preview(id, {
-    location, variables: values, scripts: known().scripts, trigger: names?.length ? null : triggerSpec(Plans.get(id), trigger, ask), setupOf: (row) => expandSetup({ script: row.script, params: row.params, setup: row.setup, players: !!row.players }),
+    location, variables: values, scripts: known().scripts, trigger: names?.length ? null : triggerSpec(Plans.get(id), trigger, ask, Plans.resolveVariables(Plans.chosen(Plans.get(id), rows), values)), setupOf: (row) => expandSetup({ script: row.script, params: row.params, setup: row.setup, players: !!row.players }),
     rows: names?.length ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
   });
 }
@@ -381,15 +383,15 @@ function scriptTriggers(script) {
   const seen = new Set();
   for (const plan of Plans.list()) {
     if (!plan.trigger || plan.auto) continue;
-    const mine = plan.rows.filter((row) => row.script === script);
-    if (!mine.length || seen.has(plan.trigger.id)) continue;
     let values = null;
     try {
       values = Plans.resolveVariables(plan, {});
     } catch { /* the plan's own values are checked when it runs */ }
-    const rows = mine.map((row) => (values ? Plans.substitute(row, values) : row));
-    seen.add(plan.trigger.id);
-    out.push({ id: plan.trigger.id, plan: plan.id, ask: plan.trigger.ask === true, row: rows[0], rows });
+    const rows = (values ? Plans.expand(plan, values) : Plans.leaves(plan.rows)).filter((row) => row.script === script);
+    const triggerId = values ? Plans.triggerWith(plan.trigger, values).id : plan.trigger.id;
+    if (!rows.length || seen.has(triggerId)) continue;
+    seen.add(triggerId);
+    out.push({ id: triggerId, plan: plan.id, ask: plan.trigger.ask === true, row: rows[0], rows });
   }
   for (const trigger of Triggers.list()) if (!seen.has(trigger.id)) out.push({ id: trigger.id, plan: null, ask: false, row: null, rows: [] });
   return out;
@@ -431,17 +433,17 @@ const REF = /^\$([a-zA-Z_][a-zA-Z0-9_]{0,31})$/;
  */
 function parameters(id, { variables, rows } = {}) {
   const plan = Plans.get(id);
-  const values = Plans.resolveVariables(plan, coerce(id, variables));
-  const chosen = rows ? Plans.normalize({ id: plan.id, variables: plan.variables, rows }).rows : plan.rows;
+  const picked = Plans.chosen(plan, rows ?? null);
+  const values = Plans.resolveVariables(picked, coerce(id, variables));
   const scripts = need().scripts();
-  return chosen.map((row, index) => {
+  return Plans.expandRows(picked, values).map(({ raw: row, scope }, index) => {
     const script = scripts.get(row.script);
     const specs = script?.params ?? {};
     const keys = [...new Set([...Object.keys(specs), ...Object.keys(row.params ?? {})])];
     const countVar = typeof row.count === "string" ? REF.exec(row.count)?.[1] ?? null : null;
     return {
       row: index, script: row.script, name: script?.name ?? row.script,
-      count: countVar ? values[countVar] : row.count, countVariable: countVar,
+      count: countVar ? scope[countVar] : row.count, countVariable: countVar,
       ...(row.players ? { players: [...row.players] } : {}), location: row.location ?? null,
       params: keys.map((key) => {
         const spec = specs[key] ?? { type: "string", label: key };
@@ -451,7 +453,7 @@ function parameters(id, { variables, rows } = {}) {
           key, label: spec.label ?? key, type: spec.type, ...(spec.choices ? { choices: [...spec.choices] } : {}),
           ...(spec.min !== undefined ? { min: spec.min } : {}), ...(spec.max !== undefined ? { max: spec.max } : {}),
           default: spec.default, set: raw !== undefined, variable,
-          value: variable ? values[variable] : raw !== undefined ? raw : spec.default,
+          value: variable ? scope[variable] : raw !== undefined ? raw : spec.default,
         };
       }),
     };

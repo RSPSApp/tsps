@@ -114,6 +114,48 @@ const fail = (message) => {
 
 const VAR_TYPES = new Set(["number", "string", "boolean", "choice"]);
 const REF = /^\$([a-zA-Z_][a-zA-Z0-9_]{0,31})$/;
+// A row may be a group: { id?, name?, variables?, rows: [...] }, nested to MAX_DEPTH. Its variables (and a script row's own) are
+// scoped to it and what it holds, and override a variable of the same name in a scope above. A run sets one with the key
+// "<scope>.<name>": the scope is the row's `id`, or its path of 1-based positions ("2", "2.1").
+const MAX_DEPTH = 6;
+const SCOPE_ID = /^[a-zA-Z_][a-zA-Z0-9_-]{0,31}$/;
+const isGroup = (row) => Array.isArray(row?.rows);
+
+/** The script rows of a list of rows, groups opened (as written: nothing is substituted). */
+const leaves = (rows) => (Array.isArray(rows) ? rows.flatMap((row) => (isGroup(row) ? leaves(row.rows) : [row])) : []);
+
+/** Every scope with variables: [{ key, name, spec }], in the plan's order (the key a run uses is `${key}.${name}`). */
+function scopedVariables(rows, prefix = "") {
+  const out = [];
+  (rows ?? []).forEach((row, index) => {
+    const key = row?.id ?? `${prefix}${index + 1}`;
+    for (const [name, spec] of Object.entries(row?.variables ?? {})) out.push({ key, name, spec });
+    if (isGroup(row)) out.push(...scopedVariables(row.rows, `${key}.`));
+  });
+  return out;
+}
+
+/** The plan's variables and every scoped one ("<scope>.<name>"), by the name a run sets them with. */
+const allSpecs = (plan) => ({ ...(plan.variables ?? {}), ...Object.fromEntries(scopedVariables(plan.rows).map(({ key, name, spec }) => [`${key}.${name}`, spec])) });
+
+const mapRefs = (value, pick) => {
+  if (typeof value === "string") {
+    const name = REF.exec(value)?.[1];
+    return name ? pick(name, value) : value;
+  }
+  if (Array.isArray(value)) return value.map((entry) => mapRefs(entry, pick));
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, mapRefs(entry, pick)]));
+  return value;
+};
+
+/** A plan's trigger with its "$name" id and args filled from the run's variable values. */
+function triggerWith(trigger, values = {}) {
+  if (!trigger) return trigger;
+  const pick = (name, raw) => (values[name] !== undefined ? values[name] : raw);
+  const out = { ...trigger, id: String(mapRefs(trigger.id, pick)) };
+  if (trigger.args) out.args = mapRefs(trigger.args, pick);
+  return out;
+}
 
 function normalizeVariables(given, id) {
   if (given === undefined) return undefined;
@@ -152,7 +194,7 @@ function checkValue(name, spec, value, id = "") {
 
 /** A plan's variables with the values a deploy sets over their defaults, each checked. */
 function resolveVariables(plan, given = {}) {
-  const specs = plan.variables ?? {};
+  const specs = allSpecs(plan);
   for (const name of Object.keys(given ?? {})) if (!specs[name]) fail(`Plan ${plan.id} has no variable '${name}'`);
   const values = {};
   for (const [name, spec] of Object.entries(specs)) {
@@ -165,7 +207,7 @@ function resolveVariables(plan, given = {}) {
 
 /** Typed variable values from text ("12", "yes", "minigames"), as the chat command and the window give them. */
 function coerceVariables(plan, text = {}) {
-  const specs = plan.variables ?? {};
+  const specs = allSpecs(plan);
   const out = {};
   for (const [name, raw] of Object.entries(text)) {
     const spec = specs[name];
@@ -196,6 +238,36 @@ function substitute(row, values) {
   return out;
 }
 
+/**
+ * The script rows a plan runs, each with its variables filled in by the scope it sits in (the plan's values, then each group's
+ * and the row's own on the way down; the innermost wins): [{ row, raw, scope }]. `values` come from resolveVariables.
+ */
+function expandRows(plan, values) {
+  const out = [];
+  const walk = (rows, scope, prefix) => rows.forEach((entry, index) => {
+    const key = entry.id ?? `${prefix}${index + 1}`;
+    let here = scope;
+    if (entry.variables) {
+      here = { ...scope };
+      for (const [name, spec] of Object.entries(entry.variables)) here[name] = values[`${key}.${name}`] ?? spec.default;
+    }
+    if (isGroup(entry)) {
+      walk(entry.rows, here, `${key}.`);
+    } else {
+      const { variables: _variables, id: _id, ...raw } = entry;
+      out.push({ row: substitute(raw, here), raw, scope: here });
+    }
+  });
+  walk(plan.rows, values, "");
+  return out;
+}
+
+/** The flat list of script rows a plan runs (what a run keeps, and rows are matched by index in). */
+const expand = (plan, values) => expandRows(plan, values).map((entry) => entry.row);
+
+/** `base` with `given` rows (checked) in place of its own, or `base` itself. */
+const chosen = (base, given) => (given ? { ...base, rows: normalize({ id: base.id, variables: base.variables, rows: given }).rows } : base);
+
 function checkTile(tile, where) {
   if (tile === undefined || tile === null) return undefined;
   const { x, y, z = 0 } = tile;
@@ -203,25 +275,78 @@ function checkTile(tile, where) {
   return { x, y, z };
 }
 
-/** A plan's trigger: { id, ask, question? }; the trigger must exist when `known.triggers` says which do. */
-function normalizeTrigger(given, id, known = {}) {
+/**
+ * A plan's trigger: { id, ask, question?, args? }; the trigger must exist when `known.triggers` says which do. The id and any
+ * string in the args may be "$name" of a declared variable (a `choice` variable picks the trigger), filled in when the plan runs.
+ */
+function normalizeTrigger(given, id, known = {}, variables) {
   if (given === undefined || given === null || given === "") return undefined;
   const spec = typeof given === "string" ? { id: given } : given;
   const trigger = String(spec?.id ?? "").trim();
   if (!trigger) fail(`Plan ${id}: the trigger needs an id`);
-  if (known.triggers && !known.triggers.has(trigger)) fail(`Plan ${id}: no trigger '${trigger}'`);
+  const declare = (name) => {
+    if (!variables?.[name]) fail(`Plan ${id}: the trigger uses variable '${name}', which is not declared`);
+    return variables[name];
+  };
+  const idRef = REF.exec(trigger)?.[1];
+  if (idRef) {
+    const variable = declare(idRef);
+    if (variable.type !== "choice") fail(`Plan ${id}: variable ${idRef} picks the trigger, so it must be a choice`);
+    if (known.triggers) for (const choice of variable.choices) if (!known.triggers.has(choice)) fail(`Plan ${id}: no trigger '${choice}'`);
+  } else if (known.triggers && !known.triggers.has(trigger)) {
+    fail(`Plan ${id}: no trigger '${trigger}'`);
+  }
   const question = String(spec.question ?? "").trim().slice(0, 120);
   let args;
   if (spec.args !== undefined) {
     if (!spec.args || typeof spec.args !== "object" || Array.isArray(spec.args)) fail(`Plan ${id}: the trigger's args are an object`);
+    // The args are checked with each variable at its default (for every choice of a picked trigger).
+    const defaults = mapRefs(spec.args, (name) => declare(name).default);
     try {
-      known.checkArgs?.(trigger, spec.args);
+      for (const choice of idRef ? variables[idRef].choices : [trigger]) known.checkArgs?.(choice, defaults);
     } catch (error) {
       fail(`Plan ${id}: ${error.message}`);
     }
     args = JSON.parse(JSON.stringify(spec.args));
   }
   return { id: trigger, ask: spec.ask === true, ...(question ? { question } : {}), ...(args ? { args } : {}) };
+}
+
+/** One script row checked and tidied (`declared(value, where)` says whether a "$name" is declared in the row's scope). */
+function normalizeLeaf(row, where, known, declared) {
+  const params = row?.params ?? {};
+  if (typeof params !== "object" || Array.isArray(params)) fail(`${where}: params must be an object`);
+  for (const value of Object.values(params)) declared(value, where);
+  const script = String(row?.script ?? "");
+  // A row of named players may only set them up (an account setup, no script).
+  if (!script && !(row?.players !== undefined && row.setup)) fail(`${where}: name a script`);
+  if (script && known.scripts && !known.scripts.has(script)) fail(`${where}: no script '${script}'`);
+  if (row.players !== undefined) {
+    const players = Array.isArray(row.players) ? row.players.map((name) => String(name).trim()).filter(Boolean) : fail(`${where}: players must be a list of names`);
+    if (!players.length || players.length > MAX_COUNT) fail(`${where}: players must name 1-${MAX_COUNT} players`);
+    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}) };
+  }
+  const counted = declared(row.count, where);
+  const count = counted ? row.count : Number(row.count ?? 1);
+  if (row.near !== undefined && row.near !== NEAR_WILDERNESS_PLAYERS) fail(`${where}: near can only be "${NEAR_WILDERNESS_PLAYERS}"`);
+  const max = maxCount(row);
+  if (!counted && (!Number.isInteger(count) || count < 1 || count > max)) fail(`${where}: count must be 1-${max}`);
+  const out = { script, count, params: { ...params } };
+  if (row.keep === true || row.near) out.keep = true;
+  if (row.near) {
+    const perRegion = Number(row.perRegion ?? 16);
+    if (!Number.isInteger(perRegion) || perRegion < 1 || perRegion > 50) fail(`${where}: perRegion must be 1-50`);
+    Object.assign(out, { near: row.near, perRegion });
+  }
+  const location = checkTile(row.location ?? row.at, where);
+  if (location) out.location = location;
+  if (row.setup) out.setup = row.setup;
+  if (row.prefix) out.prefix = String(row.prefix).slice(0, 8);
+  if (Array.isArray(row.names) && row.names.length) out.names = row.names.map(String).slice(0, max);
+  if (row.activity) out.activity = String(row.activity).slice(0, 32);
+  // Saved accounts: the bots are saved players (normal player saving) that come back as themselves.
+  if (row.persistent === true) out.persistent = true;
+  return out;
 }
 
 /** A plan checked and tidied: the scripts it names must exist (`known`). */
@@ -231,55 +356,42 @@ function normalize(given, known = {}) {
   if (!ID.test(id)) fail(`Plan ids are 1-48 lowercase letters, digits, - or _: '${given.id ?? ""}'`);
   const name = String(given.name ?? id).trim().slice(0, 48) || id;
   const rows = Array.isArray(given.rows) ? given.rows : fail(`Plan ${id} needs rows`);
-  if (!rows.length || rows.length > MAX_ROWS) fail(`Plan ${id} needs 1-${MAX_ROWS} rows`);
+  if (!rows.length) fail(`Plan ${id} needs 1-${MAX_ROWS} rows`);
   const variables = normalizeVariables(given.variables, id);
-  const declared = (value, where) => {
-    const name = typeof value === "string" ? REF.exec(value)?.[1] : null;
-    if (name && !variables?.[name]) fail(`${where}: variable '${name}' is not declared`);
-    return !!name;
-  };
-  const trigger = normalizeTrigger(given.trigger, id, known);
+  const trigger = normalizeTrigger(given.trigger, id, known, variables);
   if (given.category !== undefined && given.category !== null && !CATEGORIES.includes(given.category)) fail(`Plan ${id}: category must be one of ${CATEGORIES.join(", ")}`);
+  const scopes = new Set();
+  const tidy = (list, scope, prefix, depth) => list.map((row, index) => {
+    const path = `${prefix}${index + 1}`;
+    const where = `Plan ${id} row ${path}`;
+    if (!row || typeof row !== "object") fail(`${where}: a row is an object`);
+    if (row.id !== undefined && !SCOPE_ID.test(String(row.id))) fail(`${where}: a row id is letters, digits, _ or -`);
+    const key = row.id !== undefined ? String(row.id) : path;
+    if (scopes.has(key)) fail(`${where}: the row id '${key}' is used twice`);
+    scopes.add(key);
+    const own = normalizeVariables(row.variables, id);
+    const here = { ...scope, ...(own ?? {}) };
+    const declared = (value, at) => {
+      const ref = typeof value === "string" ? REF.exec(value)?.[1] : null;
+      if (ref && !here[ref]) fail(`${at}: variable '${ref}' is not declared`);
+      return !!ref;
+    };
+    const common = { ...(row.id !== undefined ? { id: key } : {}), ...(own && Object.keys(own).length ? { variables: own } : {}) };
+    if (isGroup(row)) {
+      if (depth >= MAX_DEPTH) fail(`${where}: rows nest at most ${MAX_DEPTH} deep`);
+      if (!row.rows.length) fail(`${where}: a group needs rows`);
+      const label = String(row.name ?? "").trim().slice(0, 48);
+      return { ...(label ? { name: label } : {}), ...common, rows: tidy(row.rows, here, `${key === path ? path : key}.`, depth + 1) };
+    }
+    return { ...normalizeLeaf(row, where, known, declared), ...common };
+  });
+  const tidied = tidy(rows, variables ?? {}, "", 1);
+  if (leaves(tidied).length > MAX_ROWS) fail(`Plan ${id} needs 1-${MAX_ROWS} rows`);
   return {
     id, name, description: String(given.description ?? "").slice(0, 200), ...(given.category ? { category: given.category } : {}), ...(variables ? { variables } : {}),
     ...(given.auto === true ? { auto: true } : {}),
     ...(trigger ? { trigger } : {}),
-    rows: rows.map((row, index) => {
-      const where = `Plan ${id} row ${index + 1}`;
-      const params = row?.params ?? {};
-      if (typeof params !== "object" || Array.isArray(params)) fail(`${where}: params must be an object`);
-      for (const value of Object.values(params)) declared(value, where);
-      const script = String(row?.script ?? "");
-      // A row of named players may only set them up (an account setup, no script).
-      if (!script && !(row?.players !== undefined && row.setup)) fail(`${where}: name a script`);
-      if (script && known.scripts && !known.scripts.has(script)) fail(`${where}: no script '${script}'`);
-      if (row.players !== undefined) {
-        const players = Array.isArray(row.players) ? row.players.map((name) => String(name).trim()).filter(Boolean) : fail(`${where}: players must be a list of names`);
-        if (!players.length || players.length > MAX_COUNT) fail(`${where}: players must name 1-${MAX_COUNT} players`);
-        return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}) };
-      }
-      const counted = declared(row.count, where);
-      const count = counted ? row.count : Number(row.count ?? 1);
-      if (row.near !== undefined && row.near !== NEAR_WILDERNESS_PLAYERS) fail(`${where}: near can only be "${NEAR_WILDERNESS_PLAYERS}"`);
-      const max = maxCount(row);
-      if (!counted && (!Number.isInteger(count) || count < 1 || count > max)) fail(`${where}: count must be 1-${max}`);
-      const out = { script, count, params: { ...params } };
-      if (row.keep === true || row.near) out.keep = true;
-      if (row.near) {
-        const perRegion = Number(row.perRegion ?? 16);
-        if (!Number.isInteger(perRegion) || perRegion < 1 || perRegion > 50) fail(`${where}: perRegion must be 1-50`);
-        Object.assign(out, { near: row.near, perRegion });
-      }
-      const location = checkTile(row.location ?? row.at, where);
-      if (location) out.location = location;
-      if (row.setup) out.setup = row.setup;
-      if (row.prefix) out.prefix = String(row.prefix).slice(0, 8);
-      if (Array.isArray(row.names) && row.names.length) out.names = row.names.map(String).slice(0, max);
-      if (row.activity) out.activity = String(row.activity).slice(0, 32);
-      // Saved accounts: the bots are saved players (normal player saving) that come back as themselves.
-      if (row.persistent === true) out.persistent = true;
-      return out;
-    }),
+    rows: tidied,
   };
 }
 
@@ -316,7 +428,10 @@ function useSolo(provider) {
 }
 
 /** A plan of exactly one bot (one row, a count of 1, not filled from where players are): the only kind that runs on a player. */
-const isSolo = (plan) => plan.rows.length === 1 && plan.rows[0].count === 1 && !plan.rows[0].near && !plan.rows[0].players;
+const isSolo = (plan) => {
+  const rows = leaves(plan.rows);
+  return rows.length === 1 && rows[0].count === 1 && !rows[0].near && !rows[0].players;
+};
 
 function list() {
   load();
@@ -442,9 +557,9 @@ function remove(id) {
  */
 function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, source = "plan", rows: given = null, variables = {}, trigger = null }) {
   const base = get(id);
-  const values = resolveVariables(base, variables);
-  const chosen = given ? { ...base, rows: normalize({ id, variables: base.variables, rows: given }).rows } : base;
-  const plan = { ...chosen, rows: chosen.rows.map((row) => substitute(row, values)) };
+  const picked = chosen(base, given);
+  const values = resolveVariables(picked, variables);
+  const plan = { ...picked, rows: expand(picked, values) };
   for (const [index, row] of plan.rows.entries()) {
     if (!row.players && (!Number.isInteger(row.count) || row.count < 0 || row.count > maxCount(row))) fail(`Plan ${plan.id} row ${index + 1}: count must be 0-${maxCount(row)}`);
   }
@@ -509,17 +624,18 @@ function triggered() {
  */
 function onPlayers(id, players, variables = {}, given = null) {
   const plan = get(id);
-  const base = given ? { ...plan, rows: normalize({ id, variables: plan.variables, rows: given }).rows } : plan;
+  const base = chosen(plan, given);
   const values = resolveVariables(base, variables);
+  const flat = expand(base, values);
   const names = [...new Set((players ?? []).map((name) => String(name).trim()).filter(Boolean))];
   if (!names.length) fail("Name the players that take the plan's place");
   const rows = [];
   let taken = 0;
   // Only a plan of one bot runs on a player: a plan with more bots has no such argument.
-  const bots = base.rows.map((entry) => substitute(entry, values)).reduce((sum, row) => sum + (row.near ? 2 : row.players ? row.players.length : row.count), 0);
+  const bots = flat.reduce((sum, row) => sum + (row.near ? 2 : row.players ? row.players.length : row.count), 0);
   if (bots !== 1) fail(`Plan ${base.name} runs ${bots > 1 ? "several bots" : "no bot"}: only a solo plan (one bot) runs on a player`);
   if (names.length !== 1) fail(`Plan ${base.name} is solo: name exactly one player`);
-  for (const row of base.rows.map((entry) => substitute(entry, values))) {
+  for (const row of flat) {
     if (row.near) fail(`Plan ${base.name} fills itself from where players are: deploy it as bots`);
     const wanted = row.players ? row.players.length : row.count;
     if (!wanted) continue;
@@ -538,12 +654,11 @@ function onPlayers(id, players, variables = {}, given = null) {
  */
 function preview(id, { location, variables = {}, rows: given = null, scripts = null, setupOf = null, trigger = null } = {}) {
   const base = get(id);
-  const values = resolveVariables(base, variables);
-  const chosen = given ? { ...base, rows: normalize({ id, variables: base.variables, rows: given }).rows } : base;
+  const picked = chosen(base, given);
+  const values = resolveVariables(picked, variables);
   const problems = [];
   if (base.auto && state.deployed.has(base.id)) problems.push(`${base.name} is already deployed; stop it first`);
-  const rows = chosen.rows.map((raw, index) => {
-    const row = substitute(raw, values);
+  const rows = expand(picked, values).map((row, index) => {
     const at = row.location ?? location ?? null;
     const out = { script: row.script, params: row.params ?? {}, where: at, prefix: row.prefix ?? "Bot", setup: setupOf ? setupOf(row) : row.setup ?? null };
     if (scripts && !scripts.has(row.script)) problems.push(`row ${index + 1}: no script '${row.script}'`);
@@ -820,7 +935,7 @@ function reset() {
 
 module.exports = {
   useShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
-  coerceVariables, resolveVariables, substitute, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
+  coerceVariables, resolveVariables, substitute, expand, expandRows, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
   triggered, applyRows,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

@@ -211,13 +211,15 @@ function deploy(api, body) {
 
 // ---- plans -----------------------------------------------------------------------------------
 
-const planRows = (plan) => plan.rows.map((row) => ({ ...row, routine: row.script }));
+// A plan's script rows, its groups (rows inside rows, with their own settings) opened.
+const flatRows = (rows) => rows.flatMap((row) => (Array.isArray(row.rows) ? flatRows(row.rows) : [row]));
+const planRows = (plan) => flatRows(plan.rows).map((row) => ({ ...row, routine: row.script }));
 
 function plans(api) {
   const list = control(api, "plans");
   const scripts = control(api, "scripts");
   return {
-    plans: list.map((plan) => ({ id: plan.id, name: plan.name, rows: planRows(plan), launchOverrides: plan.rows.map((row) => ({ count: !row.players, routines: [] })) })),
+    plans: list.map((plan) => ({ id: plan.id, name: plan.name, rows: planRows(plan), launchOverrides: flatRows(plan.rows).map((row) => ({ count: !row.players, routines: [] })) })),
     routineIds: scripts.map((script) => script.id),
     routineNames: Object.fromEntries(scripts.map((script) => [script.id, script.name ?? pretty(script.id)])),
     matchRoutineIds: {}, codePlanIds: [],
@@ -239,7 +241,7 @@ function deployPlan(api, body) {
   const given = Array.isArray(body?.rows) ? body.rows : [];
   const plan = control(api, "plans").find((entry) => entry.id === body?.id);
   if (!plan) throw new HttpError(404, "That saved bot plan does not exist.");
-  const changed = given.some((row) => row && Object.keys(row).length);
+  const changed = given.some((row) => row && Object.keys(row).length) && !plan.rows.some((row) => Array.isArray(row.rows));
   const rows = changed ? plan.rows.map((row, index) => (given[index]?.count !== undefined && !row.players ? { ...row, count: given[index].count } : row)).filter((row) => row.players || row.count > 0) : undefined;
   const result = control(api, "plan-deploy", { id: plan.id, location: DEFAULT_LOCATION, rows, source: "panel" });
   if (!result.bots.length && !result.players?.length && result.problems.length) throw new HttpError(400, result.problems[0]);

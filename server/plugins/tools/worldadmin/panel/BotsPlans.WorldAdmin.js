@@ -153,31 +153,72 @@
     return bits.join(" · ");
   }
 
-  /** One row: a box with a summary and an Edit button that opens the row's own boxes (and, in it, the script's parameters). */
-  function rowBox(ctx, plan, index, state) {
-    var row = plan.rows[index];
-    var open = !!state.open[index];
-    var script = scriptOf(ctx, row.script);
+  var isGroup = function (row) { return !!row && Array.isArray(row.rows); };
+  var leafCount = function (rows) { return (rows || []).reduce(function (sum, row) { return sum + (isGroup(row) ? leafCount(row.rows) : 1); }, 0); };
+  function planLeaves(plan) { return leafCount(plan.rows); }
+
+  /**
+   * The settings that belong to a group or a script row, as the run dialog asks for them: { "<scope>.<name>": spec } where the
+   * scope is the row's id or its path of positions ("2", "2.1"), the key sdk.plan reads (a label says whose setting it is).
+   */
+  function scopedSpecs(plan) {
+    var out = {};
+    (function walk(rows, prefix) {
+      (rows || []).forEach(function (row, index) {
+        var key = row.id || (prefix + (index + 1));
+        var whose = isGroup(row) ? (row.name || "Group " + key) : "Row " + key;
+        Object.keys(row.variables || {}).forEach(function (name) {
+          var spec = clone(row.variables[name]);
+          spec.label = whose + ": " + (spec.label || pretty(name));
+          out[key + "." + name] = spec;
+        });
+        if (isGroup(row)) walk(row.rows, key + ".");
+      });
+    })(plan.rows, "");
+    return out;
+  }
+
+  /** A list of rows (the plan's, or a group's): its rows and the two + buttons. `path` names the list for open/closed state. */
+  function rowsBox(ctx, plan, list, state, path, title) {
+    var full = planLeaves(plan) >= 12;
+    var open = function (index) { state.open[path + (path ? "." : "") + (index + 1)] = true; };
+    var holder = el("div", { class: "nb", "data-depth": "1" }, [el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: title }),
+      el("button", { type: "button", class: "small", disabled: full, onclick: function () { list.push(BLANK_ROW(ctx)); open(list.length - 1); state.changed(); state.redraw(); }, text: "+ Add a script row" }),
+      el("button", { type: "button", class: "small", disabled: full, title: "A group has its own settings and rows, and can hold more groups", onclick: function () { list.push({ name: "Group", rows: [BLANK_ROW(ctx)] }); open(list.length - 1); state.changed(); state.redraw(); }, text: "+ Add a group" })])]);
+    list.forEach(function (_, index) { holder.append(rowBox(ctx, plan, list, index, state, path + (path ? "." : "") + (index + 1))); });
+    return holder;
+  }
+
+  /** One row (or group): a box with a summary and an Edit button that opens its own boxes (a script row: the script's parameters; a group: its rows). */
+  function rowBox(ctx, plan, list, index, state, path) {
+    var row = list[index];
+    var group = isGroup(row);
+    var open = !!state.open[path];
+    var script = group ? null : scriptOf(ctx, row.script);
     var redraw = state.redraw;
     var changed = state.changed;
+    var label = (group ? "Group " : "Row ") + path + ": " + (group ? ((row.name || "group") + " · " + leafCount(row.rows) + " row" + (leafCount(row.rows) === 1 ? "" : "s")) : rowSummary(ctx, row));
     var head = [
-      el("button", { type: "button", class: "small", "aria-expanded": String(open), onclick: function () { state.open[index] = !open; redraw(); }, text: open ? "Close" : "Edit" }),
-      el("button", { type: "button", class: "small", title: "Copy this row", disabled: plan.rows.length >= 12, onclick: function () { plan.rows.splice(index + 1, 0, clone(row)); changed(); redraw(); }, text: "Copy" }),
-      el("button", { type: "button", class: "small", disabled: index === 0, title: "Move up", onclick: function () { plan.rows.splice(index - 1, 0, plan.rows.splice(index, 1)[0]); changed(); redraw(); }, text: "↑" }),
-      el("button", { type: "button", class: "small danger", disabled: plan.rows.length <= 1, onclick: function () { plan.rows.splice(index, 1); state.open = {}; changed(); redraw(); }, text: "Remove" }),
+      el("button", { type: "button", class: "small", "aria-expanded": String(open), onclick: function () { state.open[path] = !open; redraw(); }, text: open ? "Close" : "Edit" }),
+      el("button", { type: "button", class: "small", title: "Copy this " + (group ? "group" : "row"), disabled: planLeaves(plan) + leafCount([row]) > 12, onclick: function () { list.splice(index + 1, 0, clone(row)); if (row.id) delete list[index + 1].id; changed(); redraw(); }, text: "Copy" }),
+      el("button", { type: "button", class: "small", disabled: index === 0, title: "Move up", onclick: function () { list.splice(index - 1, 0, list.splice(index, 1)[0]); state.open = {}; changed(); redraw(); }, text: "↑" }),
+      el("button", { type: "button", class: "small danger", disabled: list.length <= 1, onclick: function () { list.splice(index, 1); state.open = {}; changed(); redraw(); }, text: "Remove" }),
     ];
     if (!open) {
-      return el("div", { class: "nb", "data-depth": "1" }, [el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: "Row " + (index + 1) + ": " + rowSummary(ctx, row) }), head])]);
+      return el("div", { class: "nb", "data-depth": "1" }, [el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: label }), head])]);
     }
-    var hint = function (path, key, value, parent) {
+    var hint = function (hintPath, key, value, parent) {
+      if (parent !== row || hintPath.length !== 1) return null;
+      // a group's rows: the nested list
+      if (group && key === "rows") return rowsBox(ctx, plan, row.rows, state, path, "Rows in this group");
       // the row's script: a picker; its parameters: the script's own settings, typed, then anything else as boxes
-      if (path.length === 1 && key === "script" && parent === row) {
+      if (!group && key === "script") {
         return el("div", { class: "nb-field" }, [el("label", { text: "Script" }), el("select", { "aria-label": "Script", onchange: function (e) { row.script = e.target.value; row.params = {}; changed(); redraw(); } }, ctx.data.scripts.map(function (s) { return el("option", { value: s.id, selected: s.id === row.script, text: s.name }); })), el("span")]);
       }
-      if (path.length === 1 && key === "params" && parent === row) return paramsBox(ctx, script, row, state);
+      if (!group && key === "params") return paramsBox(ctx, script, row, state);
       return null;
     };
-    return box("Row " + (index + 1) + ": " + rowSummary(ctx, row), row, { depth: 1, path: [], hint: hint, onChange: changed, redraw: redraw, extra: head });
+    return box(label, row, { depth: 1, path: [], hint: hint, onChange: changed, redraw: redraw, extra: head });
   }
 
   /** A row's script parameters: the script's settings typed, and any other key the row carries as the generic boxes. */
@@ -238,10 +279,8 @@
     outer.append(triggerBox);
 
     // the rows
-    var rowsBox = el("div", { class: "nb", "data-depth": "1" }, [el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: "Rows: what runs, how many, where" }),
-      el("button", { type: "button", class: "small", disabled: rows.length >= 12, onclick: function () { rows.push(BLANK_ROW(ctx)); state.open[rows.length - 1] = true; changed(); redraw(); }, text: "+ Add a script row" })])]);
-    rows.forEach(function (_, index) { rowsBox.append(rowBox(ctx, plan, index, state)); });
-    outer.append(rowsBox);
+    var rowsHolder = rowsBox(ctx, plan, rows, state, "", "Rows: what runs, how many, where (a group has its own settings and rows)");
+    outer.append(rowsHolder);
 
     // every other field of the plan, as it is
     var known = { id: 1, name: 1, description: 1, category: 1, variables: 1, trigger: 1, rows: 1 };
@@ -490,5 +529,5 @@
   }
 
   if (!document.getElementById("bots-plans-style")) document.head.append(el("style", { id: "bots-plans-style", text: STYLE }));
-  window.LocalBotsPlans = { plansView: plansView, runsView: runsView, startupView: startupView, box: box, changesFor: changesFor, el: el, pretty: pretty };
+  window.LocalBotsPlans = { scopedSpecs: scopedSpecs, plansView: plansView, runsView: runsView, startupView: startupView, box: box, changesFor: changesFor, el: el, pretty: pretty };
 })();

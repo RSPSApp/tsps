@@ -443,6 +443,30 @@ Set them in `::bots` (Bot plans tab, which also lists what a deployment would lo
 the row. The Living World is a script (`living_world`, a director that picks each account's next
 job) plus plans over it; it has no commands of its own.
 
+### Groups of rows, variables on a row, variables in the trigger
+
+A row is either a script row or a **group**: `{ "name"?, "id"?, "variables"?, "rows": [...] }`, whose rows are script rows
+or further groups, up to 6 deep (12 script rows in all). A group or a script row may carry its own `variables`; they exist
+inside that row and what it holds, and **the innermost declaration wins** (a group's `n` replaces the plan's `n` for its rows;
+a row's own replaces the group's). A plan without groups or row variables is unchanged.
+
+```json
+{ "id": "crews", "variables": { "n": { "type": "number", "default": 1 } },
+  "rows": [
+    { "script": "gather", "count": "$n" },
+    { "id": "squad", "name": "Squad", "variables": { "n": { "type": "number", "default": 5 } },
+      "rows": [ { "script": "gather", "count": "$n" },
+                { "variables": { "n": { "type": "number", "default": 9 } }, "rows": [ { "script": "roam", "count": "$n" } ] } ] } ] }
+```
+
+A run sets a scoped variable with the key `"<scope>.<name>"` (`variables: { "squad.n": 6 }`): the scope is the row's `id` or its
+path of positions (`"2"`, `"2.1"`; below a row with an `id`, `"squad.2"`). The plan's own variables are plain names. At run time the plan is flattened into
+the list of script rows it has always been (variables filled in by scope), so running, stopping, the keeper, `players`,
+`applyToRuns` (rows match by index) and `parameters` work the same.
+
+The trigger takes variables too: `trigger.args` values (any depth) and `trigger.id` may be `"$name"`; a `choice` variable as
+the id picks the trigger when the plan runs (every choice must be a trigger).
+
 A row with `keep: true` holds its count while the plan is deployed: a bot that dies or logs out is
 replaced at the row's location (a new bot logs in; it is not walked back from where it respawned).
 A `near: "wilderness-players"` row is kept too but has no location: it keeps `perRegion` bots in

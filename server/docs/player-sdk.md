@@ -320,7 +320,7 @@ per player as a persisted player attribute (`Favourites.Bots.js`, no file):
 
 Search narrows the list (name, id, description); click the search box to type, right-click to clear.
 
-The host panel (world-admin, **Bots** section) is the same plan machinery as a page, in six tabs (a plan's rows may be nested groups with their own settings; the run dialog asks for each). **Template plans**: every template; run one
+The host panel (world-admin, **Bots** section) is the same plan machinery as a page, in four tabs (a plan's rows may be nested groups with their own settings; the run dialog asks for each). **Template plans**: every template; run one
 (its variables, trigger, who), **Rename**, **Make a copy**, **Delete**, **+ New plan** (from scratch or from a copy), and edit it as
 **nested boxes**: the box around everything is the plan (name, category, variables, trigger), a row is a box inside it with an **Edit**
 button that opens the row (its script, count, place) and, inside that, the script's own settings, typed from the script's declaration.
@@ -328,10 +328,11 @@ Any value that is itself an object or a list is one more box, to any depth, and 
 box or a value of its own: the editor reads the plan as data, so it keeps working when `sdk.plan` grows a field. **Running plans**: each
 run, **Stop**, and the same editor on the plan it came from: with "Apply to the running copies" ticked, saving calls `bot_plan update`
 with `applyToRuns` and bots join, leave or restart as you save (a single script's run changes its settings live and can be kept as a plan).
-**Startup**: the plans the server starts with, written to `BOT_PLANS_RUN` in the `.env` (next start). **Map**: the overhead tiles
-the legacy panel drew, with every player online (bots and real players, with or without a plan) as dots, their recent paths on or off, a
-colour per running plan (the same in the list), filters by plan, plane, zoom, follow. **Players**: all players with their running plan as a
-column, filters by plan, and a click opens the player's levels, inventory, equipment, bank, quests and Grand Exchange offers.
+**Startup**: the plans the server starts with, written to `BOT_PLANS_RUN` in the `.env` (next start). **World** (the first tab): one page with the overhead map (the tiles the legacy panel drew) beside the list of every player online (bots and
+real players, with or without a plan: name, running plan, script). One filter (search, and a chip per running plan with its colour) drives both; the
+map shows dots and recent paths (on or off) in each plan's colour, with plane, zoom, follow and fit. Clicking a row or a dot opens the player below:
+levels, inventory, equipment, bank, quests, Grand Exchange offers and, for a bot, its **Bot controls** (script, settings while it runs, watch, hold
+still, log out); **Log all bots out** is at the top. Running a script on new bots or on a player is its solo plan, in **Template plans**.
 
 Running a script on yourself or another real player goes through the `play`, `unplay` and `playing`
 actions: a bots-plugin bot is assigned the script, anyone else runs it through the player SDK. The

@@ -1,10 +1,11 @@
 "use strict";
-// The Bots section's world views: a map of every player online with the paths they have walked, a list of all
-// players with the plan each belongs to, and one player's details (levels, items, bank, quests, Grand Exchange).
+// The Bots section's World tab: a map of every player online with the paths they have walked beside a list of all
+// players with the plan each belongs to (one filter for both), and below it the selected player's details (levels, items,
+// bank, quests, Grand Exchange, and for a bot its script, settings and controls).
 // The map draws the same overhead tiles as the legacy bots panel (64-tile regions from the minimap service) and
 // puts the players on them as dots and paths; bots of one plan share one colour.
 //
-//   window.LocalBotsWorld = { mapView(ctx), playersView(ctx), refresh(ctx) }
+//   window.LocalBotsWorld = { worldView(ctx), mapView(ctx, parts?), playersView(ctx, parts?), refresh(ctx) }
 //   ctx: { data, call(path, body), say(text, bad), draw(), ui }
 (function () {
   var TILES = "https://rsps.app/api/rsps/minimap";
@@ -18,6 +19,10 @@
     ".bw-dot{cursor:pointer}.bw-status{position:absolute;left:8px;bottom:6px;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:var(--muted);font-size:.82em}",
     ".bw-layout{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:12px;align-items:start}@media(max-width:900px){.bw-layout{grid-template-columns:1fr}}",
     ".bw-filters{display:flex;flex-direction:column;gap:4px;border:1px solid var(--rule);border-radius:8px;padding:8px;background:var(--panel-deep);max-height:600px;overflow:auto}",
+    ".bw-world{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:12px;align-items:start}@media(max-width:1000px){.bw-world{grid-template-columns:1fr}}",
+    ".bw-list{overflow:auto;max-height:620px;border:1px solid var(--rule);border-radius:8px;background:var(--panel-deep)}.bw-list .bp-table{width:100%;margin:0}",
+    ".bw-world .bp-table th:nth-child(2),.bw-world .bp-table td:nth-child(2),.bw-world .bp-table th:nth-child(5),.bw-world .bp-table td:nth-child(5){display:none}",
+    ".bw-worldcard .bw-filters{flex-direction:row;flex-wrap:wrap;align-items:center;max-height:none}.bw-worldcard .bw-filters input[type=search]{flex:1 1 200px;min-width:160px}",
     ".bw-filters label{display:flex;gap:6px;align-items:center;cursor:pointer}.bw-sw{width:12px;height:12px;border-radius:50%;flex:0 0 auto}",
     ".bw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:4px}",
     ".bw-slot{position:relative;border:1px solid var(--rule);border-radius:4px;min-height:44px;padding:2px;background:var(--field);text-align:center;font-size:.72em;overflow:hidden}",
@@ -89,7 +94,7 @@
     var f = ui.worldFilter || (ui.worldFilter = { hidden: {}, only: "", text: "" });
     var counts = {};
     world.players.forEach(function (p) { counts[p.run || ""] = (counts[p.run || ""] || 0) + 1; });
-    var keys = [""].concat(runs(world));
+    var keys = [""].concat(runs(world).filter(function (key) { return counts[key] || f.hidden[key]; }));
     var box = el("div", { class: "bw-filters", role: "group", "aria-label": "Plans on the map" }, [
       el("input", { type: "search", placeholder: "Find a player or plan", "aria-label": "Find a player or plan", value: f.text, oninput: function (e) { f.text = e.target.value; onChange(); } }),
       el("div", { class: "bp-actions" }, [
@@ -109,7 +114,8 @@
 
   // ---- the map -------------------------------------------------------------------------------------
 
-  function mapView(ctx) {
+  /** `parts`: give the map's controls and canvas (and its repaint) for worldView to place, not a card of its own. */
+  function mapView(ctx, parts) {
     var ui = ctx.ui;
     var m = ui.map = ui.map || { center: { x: 3222, y: 3218 }, scale: 4, plane: 0, trails: true, followed: false };
     var tiles = el("div", { class: "bw-tiles" });
@@ -190,6 +196,8 @@
     function paint() {
       var now = runSignature(ui.world);
       if (now !== signature) { signature = now; filterHolder.replaceChildren(filterBox(ctx, paint)); }
+      // the first time there are players the map settles on them
+      if (!m.fitted && ui.world && ui.world.players.length) { m.fitted = true; fit(); return; }
       paintTiles(); paintPlayers();
     }
     ui.worldPaint = paint;
@@ -230,14 +238,8 @@
       else if (e.key === "-") zoom(-1);
     });
 
-    var plane = el("select", { "aria-label": "Plane", onchange: function (e) { m.plane = Number(e.target.value); tiles.replaceChildren(); cache = {}; paint(); } }, [0, 1, 2, 3].map(function (z) { return el("option", { value: String(z), selected: z === m.plane, text: "Plane " + z }); }));
-    var controls = el("div", { class: "bp-actions" }, [
-      plane,
-      el("button", { type: "button", "aria-label": "Zoom in", onclick: function () { zoom(1); }, text: "+" }),
-      el("button", { type: "button", "aria-label": "Zoom out", onclick: function () { zoom(-1); }, text: "−" }),
-      el("label", { class: "bp-row" }, [el("input", { type: "checkbox", checked: m.trails, "aria-label": "Show paths", onchange: function (e) { m.trails = e.target.checked; paint(); } }), el("span", { text: "Show paths" })]),
-      el("label", { class: "bp-row" }, [el("input", { type: "checkbox", checked: m.followed, "aria-label": "Follow the selected player", onchange: function (e) { m.followed = e.target.checked; paint(); } }), el("span", { text: "Follow selected" })]),
-      el("button", { type: "button", onclick: function () {
+    /** Centre and zoom on the shown players (those with a plan first). */
+    function fit() {
         var world = ui.world || { players: [] };
         var shown = world.players.filter(function (p) { return visible(ui, p) && p.z === m.plane && p.run; });
         if (!shown.length) shown = world.players.filter(function (p) { return visible(ui, p) && p.z === m.plane; });
@@ -247,8 +249,17 @@
         var s = size(), span = Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys), 16);
         m.scale = SCALES.filter(function (sc) { return span * sc < Math.min(s.w, s.h) * 0.8; }).pop() || SCALES[0];
         paint();
-      }, text: "Fit players" }),
+    }
+    var plane = el("select", { "aria-label": "Plane", onchange: function (e) { m.plane = Number(e.target.value); tiles.replaceChildren(); cache = {}; paint(); } }, [0, 1, 2, 3].map(function (z) { return el("option", { value: String(z), selected: z === m.plane, text: "Plane " + z }); }));
+    var controls = el("div", { class: "bp-actions" }, [
+      plane,
+      el("button", { type: "button", "aria-label": "Zoom in", onclick: function () { zoom(1); }, text: "+" }),
+      el("button", { type: "button", "aria-label": "Zoom out", onclick: function () { zoom(-1); }, text: "−" }),
+      el("label", { class: "bp-row" }, [el("input", { type: "checkbox", checked: m.trails, "aria-label": "Show paths", onchange: function (e) { m.trails = e.target.checked; paint(); } }), el("span", { text: "Show paths" })]),
+      el("label", { class: "bp-row" }, [el("input", { type: "checkbox", checked: m.followed, "aria-label": "Follow the selected player", onchange: function (e) { m.followed = e.target.checked; paint(); } }), el("span", { text: "Follow selected" })]),
+      el("button", { type: "button", onclick: fit, text: "Fit players" }),
     ]);
+    if (parts) { setTimeout(function () { if (!ui.world) refresh(ctx); paint(); }, 0); return { controls: controls, view: view, paint: paint }; }
     var picked = ui.selectedPlayer ? detailView(ctx) : null;
     var layout = el("div", { class: "bw-layout" }, [filterHolder, el("div", { style: "display:flex;flex-direction:column;gap:8px" }, [controls, view])]);
     setTimeout(function () { if (!ui.world) refresh(ctx); paint(); }, 0);
@@ -257,7 +268,7 @@
 
   // ---- the player list -------------------------------------------------------------------------
 
-  function playersView(ctx) {
+  function playersView(ctx, parts) {
     var ui = ctx.ui;
     var sort = ui.playerSort = ui.playerSort || { key: "run", down: false };
     var body = el("tbody");
@@ -269,7 +280,7 @@
         return (av < bv ? -1 : av > bv ? 1 : a.username.localeCompare(b.username)) * (sort.down ? -1 : 1);
       });
       body.replaceChildren.apply(body, list.length ? list.map(function (p) {
-        return el("tr", { class: "bw-row", tabindex: "0", "aria-selected": String(ui.selectedPlayer === p.username), onclick: function () { ui.selectedPlayer = p.username; ui.playerTab = ui.playerTab || "stats"; ctx.draw(); }, onkeydown: function (e) { if (e.key === "Enter") { ui.selectedPlayer = p.username; ctx.draw(); } } }, [
+        return el("tr", { class: "bw-row", tabindex: "0", "aria-selected": String(ui.selectedPlayer === p.username), onclick: function () { ui.selectedPlayer = p.username; ctx.draw(); }, onkeydown: function (e) { if (e.key === "Enter") { ui.selectedPlayer = p.username; ctx.draw(); } } }, [
           el("td", { text: p.username }),
           el("td", { text: p.bot ? "Bot" : "Player" }),
           el("td", {}, [el("span", { class: "bw-sw", style: "display:inline-block;margin-right:6px;background:" + colourOf(p.run) }), p.run || "—"]),
@@ -291,8 +302,38 @@
       return el("th", { scope: "col", "aria-sort": sort.key === c[0] ? (sort.down ? "descending" : "ascending") : "none" }, c[0] ? [el("button", { type: "button", class: "small", onclick: function () { sort.down = sort.key === c[0] ? !sort.down : false; sort.key = c[0]; ctx.draw(); }, text: c[1] + (sort.key === c[0] ? (sort.down ? " ▼" : " ▲") : "") })] : c[1]);
     });
     var table = el("table", { class: "bp-table", "aria-label": "Players online" }, [el("thead", {}, [el("tr", {}, head)]), body]);
+    if (parts) { setTimeout(function () { if (!ui.world) refresh(ctx); paintRows(); }, 0); return { table: table, paint: paintRows }; }
     setTimeout(function () { if (!ui.world) refresh(ctx); paint(); }, 0);
     return el("div", { class: "bp-card" }, [el("div", { class: "bw-layout" }, [filterHolder, el("div", { style: "overflow:auto;max-height:560px" }, [table])]), ui.selectedPlayer ? detailView(ctx) : null]);
+  }
+
+  // ---- the world: the map and the list of players side by side, one filter, one player's details below -------------
+
+  function worldView(ctx) {
+    var ui = ctx.ui;
+    var map = mapView(ctx, true);
+    var list = playersView(ctx, true);
+    var signature = runSignature(ui.world);
+    var chips = el("div", {});
+    var count = el("span", { class: "bp-muted", text: ui.world ? ui.world.players.length + " online" : "Loading…" });
+    function paintAll() {
+      if (ui.world) count.textContent = ui.world.players.length + " online";
+      var now = runSignature(ui.world);
+      if (now !== signature) { signature = now; chips.replaceChildren(filterBox(ctx, paintAll)); }
+      map.paint();
+      list.paint();
+    }
+    chips.append(filterBox(ctx, paintAll));
+    ui.worldPaint = paintAll;
+    var top = el("div", { class: "bp-actions" }, [
+      count,
+      ctx.logoutAll ? el("button", { type: "button", class: "danger", disabled: !(ctx.data.bots || []).length, onclick: ctx.logoutAll, text: "Log all bots out" }) : null,
+    ]);
+    var grid = el("div", { class: "bw-world" }, [
+      el("div", { class: "bw-list" }, [list.table]),
+      el("div", { style: "display:flex;flex-direction:column;gap:8px;min-width:0" }, [map.controls, map.view]),
+    ]);
+    return el("div", { class: "bp-card bw-worldcard" }, [top, chips, grid, ui.selectedPlayer ? detailView(ctx) : null]);
   }
 
   // ---- one player ----------------------------------------------------------------------------------
@@ -315,11 +356,13 @@
     var ui = ctx.ui;
     var name = ui.selectedPlayer;
     var holder = el("div", { class: "bp-section", role: "region", "aria-label": "Player " + name }, [el("p", { class: "bp-muted", text: "Loading " + name + "…" })]);
-    var tab = ui.playerTab || "stats";
+    var tab = ui.playerTab;
     function show(d) {
-      var tabs = [["stats", "Stats"], ["inventory", "Inventory"], ["equipment", "Equipment"], ["bank", "Bank (" + d.bank.length + ")"], ["quests", "Quests (" + d.quests.length + ")"], ["ge", "Grand Exchange (" + d.grandExchange.length + ")"]];
+      if (!tab || (tab === "bot" && !ctx.botControls)) tab = d.bot && ctx.botControls ? "bot" : "stats";
+      var tabs = (ctx.botControls ? [["bot", d.bot ? "Bot controls" : "Script"]] : []).concat([["stats", "Stats"], ["inventory", "Inventory"], ["equipment", "Equipment"], ["bank", "Bank (" + d.bank.length + ")"], ["quests", "Quests (" + d.quests.length + ")"], ["ge", "Grand Exchange (" + d.grandExchange.length + ")"]]);
       var content;
-      if (tab === "stats") content = el("div", { class: "bw-skills" }, d.skills.map(function (s) { return el("div", {}, [el("b", { text: s.name + " " }), (s.current != null && s.current !== s.level ? s.current + "/" : "") + s.level, el("div", { class: "bp-muted", text: xp(s.experience || 0) + " xp" })]); }));
+      if (tab === "bot") content = ctx.botControls(d.name);
+      else if (tab === "stats") content = el("div", { class: "bw-skills" }, d.skills.map(function (s) { return el("div", {}, [el("b", { text: s.name + " " }), (s.current != null && s.current !== s.level ? s.current + "/" : "") + s.level, el("div", { class: "bp-muted", text: xp(s.experience || 0) + " xp" })]); }));
       else if (tab === "inventory") content = itemGrid(ctx, d.inventory, "The inventory is empty.");
       else if (tab === "equipment") content = itemGrid(ctx, d.equipment, "Nothing is worn.");
       else if (tab === "bank") content = itemGrid(ctx, d.bank, "The bank is empty.");
@@ -338,5 +381,5 @@
   }
 
   if (!document.getElementById("bots-world-style")) document.head.append(el("style", { id: "bots-world-style", text: STYLE }));
-  window.LocalBotsWorld = { mapView: mapView, playersView: playersView, refresh: refresh, colourOf: colourOf };
+  window.LocalBotsWorld = { worldView: worldView, mapView: mapView, playersView: playersView, refresh: refresh, colourOf: colourOf };
 })();

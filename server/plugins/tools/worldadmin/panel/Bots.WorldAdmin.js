@@ -1,9 +1,9 @@
 "use strict";
 // The Bots section of the host panel: deploy bot scripts and bot plans on new bots or on players,
 // set their parameters, and make and edit plans. It talks to /api/bot-scripts (BotScripts.WorldAdmin.js)
-// and draws with the page's own theme variables. Two views: Running (the bots in the game) and Plans
-// (run, edit or make a plan; listed by category, with one solo plan per script: a plan of one bot, which
-// alone has Run on: new bots, or one player).
+// and draws with the page's own theme variables. Four tabs: World (the map, every player and their details, with a bot's
+// controls), Template plans (run, edit or make a plan; listed by category, with one solo plan per script: a plan of one
+// bot, which alone has Run on: new bots, or one player), Running plans and Startup.
 //
 //   window.LocalBotsPanel.mount(container, { api, flash }) -> (visible, serverOnline) => void
 (function () {
@@ -176,7 +176,7 @@
   function mount(container, host) {
     if (!document.getElementById("bots-panel-style")) document.head.append(el("style", { id: "bots-panel-style", text: STYLE }));
     var api = host.api, flash = host.flash;
-    var ui = { tab: "plans", data: null, selected: { running: null, scripts: null, plans: null, runs: null }, drafts: {}, targets: {}, editor: null, filter: "", note: null, visible: false, online: true, busy: false };
+    var ui = { tab: "world", data: null, selected: { running: null, scripts: null, plans: null, runs: null }, drafts: {}, targets: {}, editor: null, filter: "", note: null, visible: false, online: true, busy: false };
     var timer = null;
 
     function call(path, body) {
@@ -208,46 +208,44 @@
     function draftOf(key) { return ui.drafts[key] || (ui.drafts[key] = {}); }
     function scriptById(id) { return ui.data.scripts.filter(function (s) { return s.id === id; })[0] || null; }
 
-    // ----- Running -----
-    function running() {
-      var bots = ui.data.bots;
-      var bot = bots.filter(function (b) { return b.username === ui.selected.running; })[0] || null;
-      var list = el("div", { class: "bp-list", role: "listbox", "aria-label": "Bots in the game" }, bots.length ? bots.map(function (b) {
-        return el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!bot && b.username === bot.username), onclick: function () { ui.selected.running = b.username; draw(); } },
-          [el("span", { text: b.name }), el("small", { text: b.playing || pretty(b.script.id) })]);
-      }) : el("p", { class: "bp-muted", text: "No bots yet. Run a script on new bots from Scripts or Template plans." }));
-      var detail;
+    // ----- A player's controls (shown in the World tab's detail; a bot's script, settings and so on) -----
+    function playerControls(username) {
+      var bot = ui.data.bots.filter(function (b) { return b.username === username; })[0] || null;
       if (!bot) {
-        detail = el("div", { class: "bp-card" }, [el("h3", { text: "Bots in the game" }), el("p", { class: "bp-muted", text: bots.length + " running. Pick one to change its script and settings." }),
-          el("div", { class: "bp-actions" }, [el("button", { type: "button", class: "danger", disabled: !bots.length, onclick: function () { if (confirm("Log out all " + bots.length + " bots?")) run("/api/bot-scripts/bot", { action: "removeall" }, function (r) { say("Logged out " + r.removed.length + " bots"); }); }, text: "Log everyone out" })]),
-          planRunsCard(),
-          stopPlayerCard()]);
-      } else {
-        var script = scriptById(bot.script.id);
-        var scriptSelect = el("select", { "aria-label": "Script" }, ui.data.scripts.map(function (s) {
-          var option = el("option", { value: s.id, text: s.name });
-          option.selected = s.id === bot.script.id;
-          return option;
-        }));
-        detail = el("div", { class: "bp-card" }, [
-          el("h3", { text: bot.name }),
-          el("p", { class: "bp-muted", text: (bot.held ? "Held still. " : "") + (bot.playing || bot.status || bot.state) + " · at " + bot.at.x + ", " + bot.at.y }),
-          bot.lastError ? el("p", { class: "bp-note bad", text: bot.lastError }) : null,
-          el("div", { class: "bp-section" }, [el("h4", { text: "Script" }), el("div", { class: "bp-row" }, [scriptSelect,
-            el("button", { type: "button", onclick: function () { run("/api/bot-scripts/bot", { username: bot.username, action: "assign", script: scriptSelect.value }, function () { say(bot.name + " now runs " + scriptSelect.value); }); }, text: "Switch script" })])]),
-          el("div", { class: "bp-section" }, [el("h4", { text: "Settings (change while it runs)" }),
-            script ? paramsForm(script.params, bot.script.params || {}, function (key, value) {
-              var one = {}; one[key] = value === undefined ? script.params[key].default : value;
-              call("/api/bot-scripts/bot", { username: bot.username, action: "params", params: one }).then(function () { flash("info", bot.name + ": " + (script.params[key].label || key) + " updated"); }).catch(function (e) { say(e.message, true); });
-            }) : null]),
-          watchSection(bot),
-          el("div", { class: "bp-actions" }, [
-            el("button", { type: "button", onclick: function () { run("/api/bot-scripts/bot", { username: bot.username, action: bot.held ? "release" : "hold" }, function () { say(bot.held ? bot.name + " runs its script again" : bot.name + " holds still"); }); }, text: bot.held ? "Release" : "Hold still" }),
-            el("button", { type: "button", class: "danger", onclick: function () { run("/api/bot-scripts/bot", { username: bot.username, action: "remove" }, function () { ui.selected.running = null; say("Logged out " + bot.name); }); }, text: "Log out" }),
-          ]),
-        ]);
+        var known = ((ui.world || {}).players || []).filter(function (p) { return p.username === username; })[0];
+        if (known && known.script) {
+          return el("div", { class: "bp-section" }, [el("h4", { text: "A script running on a player" }),
+            el("p", { class: "bp-muted", text: "Scripts run on players (not bots) end when they finish. Stop it here." }),
+            el("button", { type: "button", class: "danger", onclick: function () { run("/api/bot-scripts/bot", { username: username, action: "stop" }, function () { say("Stopped the script on " + username); }); }, text: "Stop its script" })]);
+        }
+        return el("p", { class: "bp-muted", text: username + " is a player: nothing runs on it." });
       }
-      return el("div", { class: "bp-body" }, [list, detail]);
+      var script = scriptById(bot.script.id);
+      var scriptSelect = el("select", { "aria-label": "Script" }, ui.data.scripts.map(function (s) {
+        var option = el("option", { value: s.id, text: s.name });
+        option.selected = s.id === bot.script.id;
+        return option;
+      }));
+      return el("div", {}, [
+        el("p", { class: "bp-muted", text: (bot.held ? "Held still. " : "") + (bot.playing || (bot.status && typeof bot.status === "object" ? bot.status.status : bot.status) || bot.state) + " · at " + bot.at.x + ", " + bot.at.y }),
+        bot.lastError ? el("p", { class: "bp-note bad", text: bot.lastError }) : null,
+        el("div", { class: "bp-section" }, [el("h4", { text: "Script" }), el("div", { class: "bp-row" }, [scriptSelect,
+          el("button", { type: "button", onclick: function () { run("/api/bot-scripts/bot", { username: bot.username, action: "assign", script: scriptSelect.value }, function () { say(bot.name + " now runs " + scriptSelect.value); }); }, text: "Switch" })])]),
+        el("div", { class: "bp-section" }, [el("h4", { text: "Settings (change while it runs)" }),
+          script ? paramsForm(script.params, bot.script.params || {}, function (key, value) {
+            var one = {}; one[key] = value === undefined ? script.params[key].default : value;
+            call("/api/bot-scripts/bot", { username: bot.username, action: "params", params: one }).then(function () { flash("info", bot.name + ": " + (script.params[key].label || key) + " updated"); }).catch(function (e) { say(e.message, true); });
+          }) : null]),
+        watchSection(bot),
+        el("div", { class: "bp-actions" }, [
+          el("button", { type: "button", onclick: function () { run("/api/bot-scripts/bot", { username: bot.username, action: bot.held ? "release" : "hold" }, function () { say(bot.held ? bot.name + " runs its script again" : bot.name + " is held still"); }); }, text: bot.held ? "Let it run again" : "Hold still" }),
+          el("button", { type: "button", class: "danger", onclick: function () { run("/api/bot-scripts/bot", { username: bot.username, action: "remove" }, function () { ui.selectedPlayer = null; say("Logged out " + bot.name); }); }, text: "Log out" }),
+        ]),
+      ]);
+    }
+    function logoutAll() {
+      var count = ui.data.bots.length;
+      if (count && confirm("Log out all " + count + " bots?")) run("/api/bot-scripts/bot", { action: "removeall" }, function (r) { say("Logged out " + r.removed.length + " bots"); });
     }
 
     /** Watch a bot from your own logged-in player (read-only: your client shows the bot's view). */
@@ -264,29 +262,6 @@
         el("div", { class: "bp-row" }, [select, el("button", { type: "button", disabled: !real.length, onclick: function () {
           run("/api/bot-scripts/watch", { bot: bot.username, viewer: select.value }, function () { say(select.value + " is watching " + bot.name); });
         }, text: "Watch" })])]);
-    }
-
-    /** Every plan that runs (copies, waiting ones too), each with Stop, and Stop all. */
-    function planRunsCard() {
-      var copies = [];
-      ui.data.plans.forEach(function (p) { (p.instances || []).forEach(function (c) { copies.push(c); }); });
-      return el("div", { class: "bp-section" }, [el("h4", { text: "Plan runs (" + copies.length + ")" }),
-        copies.length ? null : el("p", { class: "bp-muted", text: "Nothing runs. Run a plan from Template plans: a plan with a trigger waits for it." })]
-        .concat(copies.map(function (c) {
-          return el("div", { class: "bp-row" }, [
-            el("span", { text: c.name + ": " + (c.trigger ? "waiting for " + c.trigger.id + ", " : "") + c.bots.length + " bots" + (c.players.length ? ", " + c.players.length + " players" : "") }),
-            el("button", { type: "button", class: "danger", onclick: function () { run("/api/bot-scripts/plan/stop", { id: c.name }, function (r) { say("Stopped " + c.name + ": " + r.removed.length + " bots logged out"); }); }, text: "Stop" })]);
-        }), copies.length > 1 ? [el("div", { class: "bp-actions" }, [el("button", { type: "button", class: "danger", onclick: function () {
-          if (confirm("Stop all " + copies.length + " plan runs?")) run("/api/bot-scripts/plan/stop-all", {}, function (r) { say("Stopped " + r.instances.length + " runs: " + r.removed.length + " bots logged out"); });
-        }, text: "Stop all runs" })])] : []).filter(Boolean));
-    }
-
-    function stopPlayerCard() {
-      var real = ui.data.players.filter(function (p) { return !p.bot; });
-      var select = el("select", { "aria-label": "Player" }, real.map(function (p) { return el("option", { value: p.username, text: p.name }); }));
-      return el("div", { class: "bp-section" }, [el("h4", { text: "A script running on a player" }),
-        el("p", { class: "bp-muted", text: "Scripts you run on players (not bots) end when they finish. Stop one here." }),
-        el("div", { class: "bp-row" }, [select, el("button", { type: "button", disabled: !real.length, onclick: function () { run("/api/bot-scripts/bot", { username: select.value, action: "stop" }, function () { say("Stopped the script on " + select.value); }); }, text: "Stop it" })])]);
     }
 
     // ----- Plans (the nested editor is panel/BotsPlans.WorldAdmin.js; this is its Run part: settings, trigger, who) -----
@@ -401,23 +376,21 @@
     // ----- frame -----
     /** What the plan and world views get: the data, the calls, and the Run part of a plan (its settings, trigger, who). */
     function context() {
-      return { data: ui.data, ui: ui, call: call, run: run, say: say, draw: draw, refresh: refresh, flash: flash, runCard: runCard };
+      return { data: ui.data, ui: ui, call: call, run: run, say: say, draw: draw, refresh: refresh, flash: flash, runCard: runCard, botControls: playerControls, logoutAll: logoutAll };
     }
-    var TABS = [["running", "Bots"], ["plans", "Template plans"], ["runs", "Running plans"], ["startup", "Startup"], ["map", "Map"], ["players", "Players"]];
+    var TABS = [["world", "World"], ["plans", "Template plans"], ["runs", "Running plans"], ["startup", "Startup"]];
     function draw() {
       if (!ui.data) { container.replaceChildren(el("p", { class: "bp-muted", text: ui.note ? ui.note.text : "Loading bots…" })); return; }
       var runs = 0;
       ui.data.plans.forEach(function (p) { runs += (p.instances || []).length; });
-      var labels = { running: "Bots (" + ui.data.bots.length + ")", runs: "Running plans (" + runs + ")" };
+      var labels = { world: "World (" + (ui.world ? ui.world.players.length : ui.data.bots.length) + ")", runs: "Running plans (" + runs + ")" };
       var ctx = context();
       var view;
       if (ui.tab === "plans") view = window.LocalBotsPlans.plansView(ctx);
       else if (ui.tab === "runs") view = window.LocalBotsPlans.runsView(ctx);
       else if (ui.tab === "startup") view = window.LocalBotsPlans.startupView(ctx);
-      else if (ui.tab === "map") view = window.LocalBotsWorld.mapView(ctx);
-      else if (ui.tab === "players") view = window.LocalBotsWorld.playersView(ctx);
-      else view = running();
-      if (ui.tab !== "map" && ui.tab !== "players") ui.worldPaint = null;
+      else view = window.LocalBotsWorld.worldView(ctx);
+      if (ui.tab !== "world") ui.worldPaint = null;
       container.replaceChildren(el("div", { class: "bp" }, [
         el("div", { class: "bp-tabs", role: "tablist" }, TABS.map(function (t) {
           return el("button", { type: "button", role: "tab", "aria-selected": String(ui.tab === t[0]), onclick: function () { ui.tab = t[0]; ui.note = null; ui.startup = null; draw(); }, text: labels[t[0]] || t[1] });
@@ -437,8 +410,8 @@
       refresh();
       // Keep bots and who is online fresh, but never while a form is being edited.
       timer = setInterval(function () {
-        if (ui.tab === "map" || ui.tab === "players") { window.LocalBotsWorld.refresh(context()); return; }
-        if ((ui.tab === "running" || ui.tab === "runs") && !ui.busy && !container.contains(document.activeElement)) refresh();
+        if (ui.tab === "world") { window.LocalBotsWorld.refresh(context()); return; }
+        if (ui.tab === "runs" && !ui.busy && !container.contains(document.activeElement)) refresh();
       }, 2500);
     };
   }

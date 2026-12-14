@@ -183,8 +183,9 @@ function planSetup(setup, core) {
     const slots = plan.inventory.filter((item) => item.slot !== undefined).map((item) => item.slot);
     if (slots.some((slot) => !Number.isInteger(slot) || slot < 0 || slot > 27) || new Set(slots).size !== slots.length) throw new Error("inventory: slots are 0-27, once each");
     const stackable = (id) => new core.Item(id).getDefinition().isStackable();
-    const bad = plan.inventory.find((item) => item.amount > 1 && !stackable(item.id));
-    if (bad) throw new Error(`inventory: item ${bad.id} does not stack; list it once per slot`);
+    // ["Logs", 27] fills 27 slots (placeInventory); only one given slot can't hold more than one of an item that doesn't stack
+    const bad = plan.inventory.find((item) => item.slot !== undefined && item.amount > 1 && !stackable(item.id));
+    if (bad) throw new Error(`inventory: item ${bad.id} does not stack; slot ${bad.slot} holds one`);
   }
   if (plan.equipment) {
     plan.equipment = plan.equipment.map((item) => {

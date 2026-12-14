@@ -55,7 +55,7 @@ test("a setup that cannot be applied whole is refused before anything changes", 
     [{ skills: { cooking: 120 } }, /level 1-99/],
     [{ skills: { flying: 5 } }, /No skill flying/],
     [{ equipment: ["Logs"] }, /cannot be worn/],
-    [{ inventory: [["Bronze axe", 2]] }, /does not stack/],
+    [{ inventory: [{ item: "Bronze axe", amount: 2, slot: 0 }] }, /does not stack/],
     [{ quests: { "Not a real quest name": "complete" } }, /No quest/],
     [{ spellbook: "druidic" }, /No spellbook/],
     [{ location: [3222, 99999] }, /location/],
@@ -293,4 +293,13 @@ test("an NPC's hitpoints can be set for testing a phase: sdk.server (MCP code on
   assert.equal(npc.getHitpoints(), 4, "above its maximum is refused");
   assert.match(sent.join(" "), /hitpoints are a whole number 1-/);
   player.sendMessage = realSend;
+});
+
+test("an item that doesn't stack, given a count and no slot, fills that many slots (plans write [\"Logs\", 27])", async (t) => {
+  const s = await scenario(t, {});
+  const { core, player } = s;
+  applySetup(player, { inventory: ["Chisel", ["Uncut sapphire", 5]], replace: ["inventory"] }, core);
+  const names = player.getInventory().getItems().filter((item) => item && item.getId() > 0).map((item) => item.getDefinition().getName());
+  assert.equal(names.filter((name) => name === "Uncut sapphire").length, 5);
+  assert.equal(names.length, 6);
 });

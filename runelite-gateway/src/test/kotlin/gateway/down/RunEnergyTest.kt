@@ -3,7 +3,7 @@ package gateway.down
 import gateway.tsps.TspsPacket
 import gateway.tsps.TspsServerPacket
 import gateway.tsps.TspsWriter
-import net.rsprot.protocol.game.outgoing.misc.player.UpdateRunEnergy
+import net.rsprot.protocol.game.outgoing.misc.player.UpdateRunEnergyV2
 import net.rsprot.protocol.game.outgoing.misc.player.UpdateRunWeight
 import net.rsprot.protocol.message.OutgoingGameMessage
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -25,7 +25,7 @@ class RunEnergyTest {
     fun `energy and the run toggle still follow every packet`() {
         receive(0, units = 10_000, running = 1)
         receive(0, units = 9_933, running = 0)
-        assertEquals(listOf(10_000, 9_933), sent.filterIsInstance<UpdateRunEnergy>().map { it.runenergy })
+        assertEquals(listOf(10_000, 9_933), sent.filterIsInstance<UpdateRunEnergyV2>().map { it.runenergy })
         assertEquals(listOf(1, 0), running)
     }
 

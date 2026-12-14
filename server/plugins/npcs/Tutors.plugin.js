@@ -40,16 +40,22 @@ let CONDITIONS = new Map();
 /** Players whose current magic claim also handed out air runes. */
 const gaveAir = new WeakSet();
 
+/** The ids the Ranged, Magic and Prayer tutors had before revision 242 retired them. */
+const RETIRED_TUTOR = Object.freeze({ RANGED: 3217, MAGIC: 3218, PRAYER: 3223 });
+
 function init(api) {
   pluginApi = api;
   core = api.core;
   const { NpcIdentifiers: N, ItemIdentifiers: I, Skill } = core;
   // Rev 242 retired the tutor ids for named successors in the same places (data/retired-npcs.json).
   // Ranged, Magic, Cooking and Prayer have none; their retired ids are no longer spawned.
+  // Rev 243 reuses three of those ids for Farmer Bea (3217, 3218) and a swarm of killer wasps
+  // (3223), so NpcIdentifiers no longer names them; the dialogue index still lists the tutors'
+  // transcripts under them until it is regenerated.
   NPC = {
-    MELEE: N.CAPTAIN_HARLAN, RANGED: N.RANGED_COMBAT_TUTOR, MAGIC: N.MAGIC_COMBAT_TUTOR,
+    MELEE: N.CAPTAIN_HARLAN, RANGED: RETIRED_TUTOR.RANGED, MAGIC: RETIRED_TUTOR.MAGIC,
     COOKING: N.COOKING_TUTOR, CRAFTING: N.CADMUS, FISHING: N.FINLAY,
-    MINING: N.MONLUM, PRAYER: N.PRAYER_TUTOR, SMITHING_APPRENTICE: N.FEORAS,
+    MINING: N.MONLUM, PRAYER: RETIRED_TUTOR.PRAYER, SMITHING_APPRENTICE: N.FEORAS,
     MASTER_SMITHING: N.SANI, WOODSMAN: N.WILFRED,
   };
   ITEM = I;

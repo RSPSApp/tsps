@@ -246,7 +246,7 @@ function nativeLocLoaders() {
 
 test("Tree Gnome orbs: ordinary scene construction submits the completed variant's default sequence", () => {
     const { info, loader, vars } = nativeLocLoaders();
-    assert.equal(info.game, "oldschool"); assert.equal(info.revision, 242);
+    assert.equal(info.game, "oldschool"); assert.equal(info.revision, 243);
     const parent = loader.locTypeLoader.load(1293);
     assert.equal(parent.transformVarbit, 598); assert.equal(parent.seqId, 332);
     const setup = spiritTreeScene(loader, info);

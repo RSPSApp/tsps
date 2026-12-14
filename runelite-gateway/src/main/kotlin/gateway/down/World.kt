@@ -14,7 +14,7 @@ import net.rsprot.protocol.game.outgoing.camera.CamRotateBy
 import net.rsprot.protocol.game.outgoing.camera.CamRotateToCoordinateV3
 import net.rsprot.protocol.game.outgoing.camera.CamShake
 import net.rsprot.protocol.game.outgoing.camera.CamSkybox
-import net.rsprot.protocol.game.outgoing.camera.CamTargetV4
+import net.rsprot.protocol.game.outgoing.camera.CamTargetV3
 import net.rsprot.protocol.game.outgoing.camera.CamUnlock
 import net.rsprot.protocol.game.outgoing.misc.client.HideNpcOps
 import net.rsprot.protocol.game.outgoing.misc.client.HideObjOps
@@ -28,16 +28,16 @@ import net.rsprot.protocol.game.outgoing.sound.MidiSongV2
 import net.rsprot.protocol.game.outgoing.sound.SynthSound
 import net.rsprot.protocol.game.outgoing.specific.LocAnimSpecific
 import net.rsprot.protocol.game.outgoing.specific.MapAnimSpecific
-import net.rsprot.protocol.game.outgoing.specific.ProjAnimSpecificV4
+import net.rsprot.protocol.game.outgoing.specific.ProjAnimSpecificV5
 import net.rsprot.protocol.api.util.ZonePartialEnclosedCacheBuffer
 import net.rsprot.protocol.common.client.OldSchoolClientType
-import net.rsprot.protocol.game.outgoing.zone.header.UpdateZoneFullFollows
-import net.rsprot.protocol.game.outgoing.zone.header.UpdateZonePartialEnclosed
+import net.rsprot.protocol.game.outgoing.zone.header.UpdateZoneFullFollowsV2
+import net.rsprot.protocol.game.outgoing.zone.header.UpdateZonePartialEnclosedV2
 import net.rsprot.protocol.message.ZoneProt
-import net.rsprot.protocol.game.outgoing.zone.payload.LocAddChangeV2
+import net.rsprot.protocol.game.outgoing.zone.payload.LocAddChangeV4
 import net.rsprot.protocol.game.outgoing.zone.payload.LocAnim
 import net.rsprot.protocol.game.outgoing.zone.payload.LocDel
-import net.rsprot.protocol.game.outgoing.zone.payload.SoundArea
+import net.rsprot.protocol.game.outgoing.zone.payload.SoundAreaV2
 import net.rsprot.protocol.message.OutgoingGameMessage
 import net.rsprot.protocol.internal.game.outgoing.info.CoordGrid
 
@@ -76,7 +76,7 @@ class World(
     fun flushZones() {
         for ((zone, payloads) in pending) {
             val (zoneX, zoneZ, level) = zone
-            if (payloads.any { it is LocAddChangeV2 || it is LocDel }) changedZones += Triple(sceneX + zoneX, sceneZ + zoneZ, level)
+            if (payloads.any { it is LocAddChangeV4 || it is LocDel }) changedZones += Triple(sceneX + zoneX, sceneZ + zoneZ, level)
         }
         flush(pending)
     }
@@ -94,7 +94,7 @@ class World(
         }
         // Current loc state already includes this tick's changes. Effects remain one-shot.
         pending?.forEach { (zone, payloads) ->
-            val effects = payloads.filterNot { it is LocAddChangeV2 || it is LocDel }
+            val effects = payloads.filterNot { it is LocAddChangeV4 || it is LocDel }
             if (effects.isNotEmpty()) replay.getOrPut(zone) { ArrayList() }.addAll(effects)
         }
         flush(replay)
@@ -128,7 +128,7 @@ class World(
         for ((zone, payloads) in zones) {
             val (zoneX, zoneZ, level) = zone
             val payload = zoneBuffers.computeZoneForClient(OldSchoolClientType.DESKTOP, payloads)
-            send(UpdateZonePartialEnclosed(zoneX, zoneZ, level, payload))
+            send(UpdateZonePartialEnclosedV2(zoneX, zoneZ, level, payload))
         }
         zones.clear()
         zoneBuffers.releaseBuffers()
@@ -151,7 +151,7 @@ class World(
         // The client drops the loc changes the new scene doesn't cover.
         changedZones.removeIf { (x, z) -> !inScene(x, z) }
         if (!replayed) return
-        for ((x, z, level) in changedZones) send(UpdateZoneFullFollows(x - sceneX, z - sceneZ, level))
+        for ((x, z, level) in changedZones) send(UpdateZoneFullFollowsV2(x - sceneX, z - sceneZ, level))
         changedZones.clear()
     }
 
@@ -165,7 +165,7 @@ class World(
                 val level = reader.u8()
                 val shapeRotation = reader.u8()
                 val ops = if (reader.remaining > 0) reader.u8().toByte() else ALL_OPS
-                zone(x, z, level, LocAddChangeV2(id, x and 7, z and 7, shapeRotation ushr 2, shapeRotation and 3, ops))
+                zone(x, z, level, LocAddChangeV4(id, x and 7, z and 7, shapeRotation ushr 2, shapeRotation and 3, ops))
             }
             TspsServerPacket.LOC_DEL -> {
                 val x = reader.u16()
@@ -214,7 +214,7 @@ class World(
                 val radius = reader.u8()
                 val attenuation = reader.u8()
                 if (positioned) {
-                    zone(x, z, level, SoundArea(id, delay.coerceAtMost(MAX_BYTE), loops, radius, attenuation, x and 7, z and 7))
+                    zone(x, z, level, SoundAreaV2(id, delay.coerceAtMost(MAX_BYTE), loops, radius, attenuation, x and 7, z and 7))
                 } else {
                     send(SynthSound(id, loops, delay))
                 }
@@ -322,13 +322,13 @@ class World(
             }
             CAM_TARGET -> {
                 when (reader.u8()) {
-                    TARGET_TILE -> send(CamTargetV4(CamTargetV4.CoordGridTarget(tile(reader))))
-                    TARGET_PLAYER -> send(CamTargetV4(CamTargetV4.PlayerCamTarget(reader.u16())))
-                    TARGET_NPC -> send(CamTargetV4(CamTargetV4.NpcCamTarget(reader.u16())))
+                    TARGET_TILE -> send(CamTargetV3(CamTargetV3.CoordGridTarget(tile(reader))))
+                    TARGET_PLAYER -> send(CamTargetV3(CamTargetV3.PlayerCamTarget(reader.u16())))
+                    TARGET_NPC -> send(CamTargetV3(CamTargetV3.NpcCamTarget(reader.u16())))
                     TARGET_WORLD_ENTITY ->
-                        boatWorld(reader.u16())?.let { send(CamTargetV4(CamTargetV4.WorldEntityTarget(it))) } ?: DropCounter.down(packet.opcode)
+                        boatWorld(reader.u16())?.let { send(CamTargetV3(CamTargetV3.WorldEntityTarget(it))) } ?: DropCounter.down(packet.opcode)
                     // A tile glide has no OSRS form; the target tile is the nearest thing.
-                    else -> send(CamTargetV4(CamTargetV4.CoordGridTarget(tile(reader))))
+                    else -> send(CamTargetV3(CamTargetV3.CoordGridTarget(tile(reader))))
                 }
             }
             else -> DropCounter.down(TspsServerPacket.CAMERA_CONTROL)
@@ -353,9 +353,9 @@ class World(
         val source = actor(reader.u8(), reader.u16())
         val target = actor(reader.u8(), reader.u16())
         send(
-            ProjAnimSpecificV4(
+            ProjAnimSpecificV5(
                 id, startHeight, endHeight, startCycle, endCycle, slope, progress,
-                startX, startZ, startLevel, source, endX, endZ, endLevel, target,
+                CoordGrid(startLevel, startX, startZ), source, CoordGrid(endLevel, endX, endZ), target,
             ),
         )
     }
@@ -384,7 +384,7 @@ class World(
         val deck = deckAt(x, z)
         if (deck != null) {
             val shape = when (payload) {
-                is LocAddChangeV2 -> payload.shape
+                is LocAddChangeV4 -> payload.shape
                 is LocDel -> payload.shape
                 else -> null
             }

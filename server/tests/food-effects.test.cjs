@@ -44,6 +44,10 @@ const NOT_FOOD = {
     "Spicy worm", "Tangled toads' legs", "Unfinished batta", "Unfinished bowl", "Unfinished crunchy",
   ],
   "Sliced before eating (Wiki)": ["Watermelon"],
+  "A New Leaf quest item (Wiki); the quest is not implemented": ["Communication cabbage"],
+  "The Fractured Archive practice-mode consumable (Wiki: one per room entered, 20 Hitpoints and potion effects); not handed out yet": [
+    "Guthixian root",
+  ],
 };
 
 const customHandlers = new Map();

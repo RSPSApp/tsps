@@ -203,6 +203,7 @@
   /** What a spec has when nothing sets it (an object's fields' defaults, a list's `min` items): the same rule as sdk.plan's. */
   function defaultOf(spec) {
     if (spec.type === "object") { var out = {}; Object.keys(spec.fields || {}).forEach(function (k) { out[k] = spec.fields[k].default !== undefined ? clone(spec.fields[k].default) : defaultOf(spec.fields[k]); }); return out; }
+    if (spec.type === "list" && !spec.item) return clone(spec.default) || [];
     if (spec.type === "list") { var items = []; for (var i = 0; i < (spec.min || 0); i++) items.push(spec.item.default !== undefined ? clone(spec.item.default) : defaultOf(spec.item)); return items; }
     return clone(spec.default);
   }
@@ -241,6 +242,10 @@
         }));
       }
       case "list": {
+        // a script's plain list (no item spec, e.g. loot: ["Coins"]): names, comma separated
+        if (!spec.item) return el("input", { type: "text", value: (Array.isArray(shown) ? shown : []).join(", "), "aria-label": label, onchange: function (e) {
+          set(e.target.value.split(",").map(function (part) { return part.trim(); }).filter(Boolean));
+        } });
         var items = (Array.isArray(shown) ? shown : []).slice();
         var holder = el("div", { class: "nv-fields" });
         var draw = function () {

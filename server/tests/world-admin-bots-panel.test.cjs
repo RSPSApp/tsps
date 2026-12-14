@@ -61,3 +61,10 @@ test("the Bots section has four tabs: World (map, players and a bot's controls i
   assert.equal(typeof world.worldView, "function");
   assert.ok(/botControls/.test(source), "the world view gets the bot controls from the panel");
 });
+
+test("a script's plain list param (no item spec, e.g. loot) gets a comma-separated input, not a crash", () => {
+  const { valueInput } = load("BotsPlans.WorldAdmin.js").LocalBotsPlans;
+  let got;
+  assert.doesNotThrow(() => valueInput({ type: "list", label: "Loot", default: ["Coins"] }, undefined, (next) => { got = next; }, "loot"));
+  assert.doesNotThrow(() => valueInput({ type: "list", label: "Keep", default: [] }, ["axe", "net"], (next) => { got = next; }, "keep"));
+});

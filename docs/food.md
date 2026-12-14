@@ -366,6 +366,9 @@ Ours:
 - The house Beer, Asgarnian ale and Chef's delight are taken to send their stock lines, as the
   captured house Greenman's ale and Dragon bitter do.
 - Dwarven stout's lines are the Wiki's.
+- Axeman's folly, Slayer's respite, their mature brews and Bandit's brew send the ale line Asgarnian
+  ale and Chef's delight send, as no Wiki page or rsprox.net recording gives theirs; the mature
+  moonlight mead sends the young mead's ([Potion drink lines](potion-drink-lines.md)).
 - The keg's camera sway is filed under the atmospheric camera shake setting.
 
 ### Bottle of wine

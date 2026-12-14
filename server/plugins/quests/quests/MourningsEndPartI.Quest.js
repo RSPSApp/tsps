@@ -226,6 +226,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   const GNOME_RACK = 8794;
   const GNOME_RACK_IDS = new Set([GNOME_RACK, ObjectIdentifiers.COL_FFFF00_GNOME_ON_A_RACK_COL]);
   const APPLE_PRESS = ObjectIdentifiers.APPLE_PRESS; // 8807
+  /** The same press shown full, the player's own loc while Brewing has their apples or mush in it. */
+  const APPLE_PRESS_FULL = ObjectIdentifiers.APPLE_PRESS_2; // 8808
   const ROTTEN_APPLE_PILE = ObjectIdentifiers.ROTTEN_APPLE_PILE; // 8809
   // The three West Ardougne food stores are the mourning_sack_full1..3 base
   // locs (gameval); 365 is the unrelated generic "Sacks" scenery family.
@@ -1129,7 +1131,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   }
 
   function applesOnPress(player, objectId) {
-    if (objectId !== APPLE_PRESS) return false;
+    if (objectId !== APPLE_PRESS && objectId !== APPLE_PRESS_FULL) return false;
     const stage = quest.getStage(player);
     if (stage < STAGE_ELENA || stage >= STAGE_STORES) return false;
     if (!held(player, ROTTEN_APPLES)) return false;

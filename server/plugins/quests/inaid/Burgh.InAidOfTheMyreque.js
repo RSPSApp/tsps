@@ -113,11 +113,17 @@ module.exports = function attachBurgh(context) {
   /** MovementQueue.IGNORE_CLIPPING_FLAG: the opener's step goes over the inviswall. */
   const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
   const TRAPDOOR_TILE = Object.freeze({ x: 3490, y: 3232, z: 0 });
-  /** Live's cellar copy: source 3488-3503 x 9616-9639 on plane 1 (t812), entered at 3491,9632,1. */
+  /** Live's cellar copy (t812), entered at 3491,9632,1; copied here as three chunks square from 3488,9616 on plane 1. */
   const CELLAR = Object.freeze({ sourceChunk: [3488 >> 3, 9616 >> 3], size: 3, bounds: [[3488, 3511, 9616, 9639, 1]],
     at: [3491, 9632, 1], exit: [3491, 3232, 0] });
   /** Ours: past 110 the trapdoor goes to the plane-0 cellar, where live landed at 430 (t4930). */
   const CLEARED_CELLAR = Object.freeze({ x: 3490, y: 9631, z: 0 });
+  /**
+   * Ours: after The Blood Moon Rises the trapdoor goes to the cache's plane-2 copy of the cellar, the only one
+   * with the brewery's vat, valve, barrel and apple press (the Wiki: the hideout is replaced with a brewery).
+   * The landing tile is the plane-0 one, as no trapdoor recording comes from a player past the quest.
+   */
+  const BREWERY_CELLAR = Object.freeze({ x: 3490, y: 9631, z: 2 });
   /** The 15 rubble locs (12812, shape 10, plane 1) live added at t812, with their rotations. */
   const RUBBLE_TILES = Object.freeze([
     [3495, 9624, 2], [3494, 9628, 1], [3494, 9626, 2], [3494, 9624, 0], [3494, 9625, 2], [3494, 9627, 3],
@@ -653,11 +659,18 @@ module.exports = function attachBurgh(context) {
     if (option !== "Climb-down") return;
     common.anim(player, PICKUP_FLOOR);
     if (stage(player) >= STAGE.CELLAR_CLEARED) {
-      common.later(player, 1, (p) => p.moveTo(new Location(CLEARED_CELLAR.x, CLEARED_CELLAR.y, CLEARED_CELLAR.z)));
+      const cellar = bloodMoonRisesComplete(player) ? BREWERY_CELLAR : CLEARED_CELLAR;
+      common.later(player, 1, (p) => p.moveTo(new Location(cellar.x, cellar.y, cellar.z)));
       return;
     }
     state.advance(player, STAGE.CELLAR_ENTERED);
     common.later(player, 1, enterCellar);
+  }
+
+  function bloodMoonRisesComplete(player) {
+    const request = { player, key: "the_blood_moon_rises", complete: false };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
   }
 
   function trapdoorObject(event) {
@@ -865,10 +878,11 @@ module.exports = function attachBurgh(context) {
     });
   }
 
+  /** The plane-0 cellar's ladder and the brewery copy's (plane 2) both climb up by the trapdoor. */
   function cellarLadderAt(player, object) {
     if (Scenes.get(player)) return true;
     const at = object?.getLocation?.();
-    return at?.getX() === 3490 && at?.getY() === 9632 && at?.getZ() === 0;
+    return at?.getX() === 3490 && at?.getY() === 9632 && (at?.getZ() === CLEARED_CELLAR.z || at?.getZ() === BREWERY_CELLAR.z);
   }
 
   /** The plaque (t1133, t1139): live's text; the first read sets 1973. */

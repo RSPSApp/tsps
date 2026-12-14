@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { Inventory } from "../rs/inventory/Inventory";
+import { resolveNumericTextTemplates } from "../rs/font/numericTextTemplates";
 import { decodeServerPacket } from "../network/packet/ServerBinaryDecoder";
 import { encodeWidgetRunScript } from "../../server/src/main/typescript/elvarg/net/protocol/ClientProtocol";
 
@@ -74,11 +75,13 @@ assert.deepEqual(
     vm.run(vm.context.loadScript(payload.scriptId), [], [], undefined, payload.args);
     assert.equal(vm.lastError, null);
     assert.ok(offer.children[0].onMouseRepeat.some((arg: unknown) =>
-        typeof arg === "string" && arg.includes("5 x 204") && arg.includes("1,020")));
-    vm.context.varManager.setServerVarbit(13141, 5);
-    redraw();
-    assert.equal(acceptLabel.text, "Check offer!<br>3...");
-    assert.equal(acceptLabel.color, 0x666666);
+        typeof arg === "string" && /5 x 204<br>=\s*1,020/.test(resolveNumericTextTemplates(arg))));
+    for (const [ticks, seconds] of [[6, 3], [5, 3], [4, 2], [3, 2], [2, 1], [1, 1]]) {
+        vm.context.varManager.setServerVarbit(13141, ticks);
+        redraw();
+        assert.equal(acceptLabel.text, "Check offer!<br>" + seconds + "...");
+        assert.equal(acceptLabel.color, 0x666666);
+    }
     vm.context.varManager.setServerVarbit(13141, 0);
     redraw();
     assert.equal(acceptLabel.text, "Accept");

@@ -48,12 +48,13 @@ export class Trading {
     private static readonly TRADE_REQUEST_CHAT_TYPE = 101;
     /** The completed trade's line (rsprox: "Accepted trade.", type=trade). */
     public static readonly ACCEPTED_MESSAGE = "Accepted trade.";
-    /** All Settings "Accept trade delay" (205): while 1, Accept waits 3 seconds after any change to the offers. */
+    /** All Settings "Accept trade delay" (205): while 1, Accept waits six game ticks after any change to the offers. */
     private static readonly ACCEPT_DELAY_SETTING_VARBIT = 13130;
     private static readonly ACCEPT_DELAY_COUNTDOWN_VARBIT = 13141;
     private static readonly OWN_OFFER_PRICES_SCRIPT = 1216;
     private static readonly OTHER_OFFER_PRICES_SCRIPT = 1217;
-    public static readonly ACCEPT_DELAY_MS = 3000;
+    // Live sends trade_accept_delay = 6 when an offer changes.
+    public static readonly ACCEPT_DELAY_MS = 6 * GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE;
 
     // Text components the cache trade scripts leave to the server.
     private static readonly OFFER_FREE_SLOTS = (Trading.OFFER_INTERFACE << 16) | 9;

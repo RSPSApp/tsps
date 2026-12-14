@@ -48557,7 +48557,7 @@
             "docs/display-names.md"
           ],
           "devNotes": [
-            "2026-12-13, investigate/guide-price-and-trade: the first trade screen shows slot-aligned unit-price tooltips for both offers via native scripts 1216 and 1217, and the Check offer countdown follows the existing accept delay via varbit 13141. Verified by server/tests/settings-trade-delay.test.cjs and client/tests/trade-inventory-position.test.ts. Existing task statuses are unchanged.",
+            "2026-12-13, investigate/guide-price-and-trade: the first trade screen shows slot-aligned unit-price tooltips for both offers via native scripts 1216 and 1217, and the Check offer countdown and Accept gate follow the recorded six-tick delay via varbit 13141. Verified by server/tests/settings-trade-delay.test.cjs and client/tests/trade-inventory-position.test.ts. Existing task statuses are unchanged.",
             "Recent work (PR #113, 3ad5c159, 91ba82f9, 09cab42f, 3493abbb): two-screen offer UI showing the partner head, offer values and acceptance status; cancel/refund of overflowing offers and save-on-complete; covered by server/tests/trade.test.cjs.",
             "Trading is core (game/content/Trading.ts), not a plugin: request -> offer screen 335 -> confirm screen 334 with a 2s request delay and 1s button delay; both parties are revalidated via Trading.validate on every packet.",
             "The native client receives the two-screen state as encodeTradeOpen/encodeTradeUpdate with a sorted sessionId; closeTrade returns every offered item to its owner.",

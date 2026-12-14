@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/settings-trade-delay.test.cjs
-// All Settings "Accept trade delay" (205, varbit 13130, on by default): while on, Accept does nothing for 3 seconds
+// All Settings "Accept trade delay" (205, varbit 13130, on by default): while on, Accept does nothing for six game ticks
 // after either player changes the offers, so a trade never completes inside that window, even when both accept at once.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
@@ -100,9 +100,9 @@ test("the row is in settings.json on varbit 13130, on by default", () => {
   assert.deepEqual(settingsJson[205], { name: "Accept trade delay", varbit: DELAY_VARBIT, default: 1 });
 });
 
-test("with the delay on, Accept does nothing for 3 seconds after the last change", (t) => {
+test("with the delay on, Accept does nothing for six game ticks after the last change", (t) => {
   const { alice, bob } = startTrade(t);
-  t.mock.timers.tick(2999);
+  t.mock.timers.tick(3599);
   bothAccept(alice, bob);
   assert.equal(state(alice), TradeState.TRADE_SCREEN);
   assert.equal(state(bob), TradeState.TRADE_SCREEN);
@@ -114,7 +114,7 @@ test("with the delay on, Accept does nothing for 3 seconds after the last change
 
 test("a change by the other player restarts the delay, and the trade never completes inside it", (t) => {
   const { alice, bob } = startTrade(t);
-  t.mock.timers.tick(3000);
+  t.mock.timers.tick(3600);
   alice.getTrading().getButtonDelay().stop();
   alice.getTrading().acceptTrade();
   assert.equal(state(alice), TradeState.ACCEPTED_TRADE_SCREEN);
@@ -125,7 +125,7 @@ test("a change by the other player restarts the delay, and the trade never compl
   bothAccept(alice, bob);
   assert.equal(state(alice), TradeState.TRADE_SCREEN);
   assert.equal(alice.getInventory().getAmount(COINS), 0, "nothing was exchanged");
-  t.mock.timers.tick(1000);
+  t.mock.timers.tick(1600);
   bothAccept(alice, bob);
   bothAccept(alice, bob);
   assert.equal(alice.getInventory().getAmount(COINS), 201, "the trade completes after the delay");
@@ -141,9 +141,9 @@ test("native trade prices preserve slot order and clear when the offer changes",
   trade.handleItem(LOBSTER, 1, 1, trade.getContainer(), alice.getInventory());
   assert.deepEqual(bob.scripts.get(1217).slice(0, 3), [150n, -1n, 150n]);
   showCountdown(t, 1800);
-  assert.equal(bob.getPacketSender().getVarbit(COUNTDOWN_VARBIT), 2);
+  assert.equal(bob.getPacketSender().getVarbit(COUNTDOWN_VARBIT), 3);
   trade.handleItem(LOBSTER, 1, 1, trade.getContainer(), alice.getInventory());
-  assert.equal(bob.getPacketSender().getVarbit(COUNTDOWN_VARBIT), 2, "a stale remove does not restart the wait");
+  assert.equal(bob.getPacketSender().getVarbit(COUNTDOWN_VARBIT), 3, "a stale remove does not restart the wait");
   bob.getTrading().closeTrade();
 });
 
@@ -156,12 +156,12 @@ test("the native Accept countdown tracks the server deadline and each player set
   const { alice, bob } = startTrade(t, 0, 1);
   const countdown = (player) => player.getPacketSender().getVarbit(COUNTDOWN_VARBIT);
   assert.equal(countdown(alice), 0);
-  assert.equal(countdown(bob), 5);
+  assert.equal(countdown(bob), 6);
   showCountdown(t, 1200);
-  assert.equal(countdown(bob), 3);
+  assert.equal(countdown(bob), 4);
   offer(bob, COINS, 1);
-  assert.equal(countdown(bob), 5);
-  showCountdown(t, 2999);
+  assert.equal(countdown(bob), 6);
+  showCountdown(t, 3599);
   bothAccept(alice, bob);
   assert.equal(countdown(bob), 1);
   assert.equal(state(bob), TradeState.TRADE_SCREEN);
@@ -174,7 +174,7 @@ test("the native Accept countdown tracks the server deadline and each player set
 
 test("declining during the countdown clears it for both sides without restarting after close", (t) => {
   const { alice, bob } = startTrade(t);
-  assert.equal(alice.getPacketSender().getVarbit(COUNTDOWN_VARBIT), 5);
+  assert.equal(alice.getPacketSender().getVarbit(COUNTDOWN_VARBIT), 6);
   bob.getTrading().closeTrade();
   showCountdown(t, 600);
   for (const player of [alice, bob]) {

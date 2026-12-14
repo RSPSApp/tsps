@@ -1344,10 +1344,26 @@ test('the chest gives the waiting reward once, and needs a free slot', () => {
   Rewards.openChest(player, seeded(2));
   assert.ok(Rewards.waitingReward(player), 'kept for later');
   player.inventory.resetItems();
-  Rewards.openChest(player, seeded(2));
-  assert.ok(player.inventory.contains(Rewards.ID.CRYSTAL_SHARD));
-  assert.equal(Rewards.waitingReward(player), null);
-  assert.equal(player.varbits.get(9179), 0);
+  const tracked = [];
+  const origEmit = Shared.api().emitCustomEvent;
+  Shared.api().emitCustomEvent = (name, payload) => {
+    if (name === 'loot-tracker:add') tracked.push(payload);
+    return origEmit?.(name, payload);
+  };
+  try {
+    Rewards.openChest(player, seeded(2));
+    assert.ok(player.inventory.contains(Rewards.ID.CRYSTAL_SHARD));
+    assert.equal(Rewards.waitingReward(player), null);
+    assert.equal(player.varbits.get(9179), 0);
+    assert.equal(tracked.length, 1);
+    assert.equal(tracked[0].source, 12);
+    assert.equal(tracked[0].category, 3);
+    assert.ok(tracked[0].items.length > 0);
+    Rewards.openChest(player, seeded(2));
+    assert.equal(tracked.length, 1, 'reopening empty chest tracks nothing');
+  } finally {
+    Shared.api().emitCustomEvent = origEmit;
+  }
 });
 
 test('completing a run: messages, a personal best, the world\'s totals and the scoreboard', () => {

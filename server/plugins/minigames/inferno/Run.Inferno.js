@@ -1316,6 +1316,19 @@ function saveRun(player, session) {
   player.getMovementQueue().setBlockMovement(false);
 }
 
+function hasSavedRun(player) {
+  const wave = Number(player.getAttribute(ATTR_WAVE) ?? 0);
+  return wave >= 1 && wave <= FINAL_WAVE && inArena(player);
+}
+
+// "welcome-screen:skip": a login back into a saved run goes straight to the arena, as the Fight Caves'
+// does (rev 243: the second live run's login opens the gameframe, 164, with no welcome screen, 378,
+// where a login outside opens both; the player is in the arena on the login's first tick). The resumed
+// wave's clock (FIRST_WAVE_AFTER_LOGIN_TICKS) runs from the login, so it no longer runs behind the screen.
+function skipWelcomeScreen(event) {
+  if (hasSavedRun(event.player)) event.skip = true;
+}
+
 // A run kept over a logout between waves starts again at the next wave, with the supports as they
 // stood, and the player where they logged out: live's resumed run has them on their logout tile, not
 // in the middle (the run that paused at wave 65 logged out and back in on (2271,5353)). Anyone left inside without a run is put back outside,
@@ -1324,7 +1337,7 @@ function saveRun(player, session) {
 // next login started a fresh run wherever they were.
 function resumeRun({ player }) {
   const wave = Number(player.getAttribute(ATTR_WAVE) ?? 0);
-  if (wave >= 1 && wave <= FINAL_WAVE && inArena(player)) {
+  if (hasSavedRun(player)) {
     // Live's clock rides the pause: its resumed run reports "Duration: 1:59:05" for a run that was
     // saved mid-way, so the ticks it had run for, and the ones it spent put away, are put back in front
     // of this login's.
@@ -1382,6 +1395,6 @@ module.exports = {
   ATTR_WAVE, ATTR_SUPPORTS, ATTR_COMPLETIONS, ATTR_ELAPSED_TICKS, ATTR_PAUSED_AT_MS, TZHAAR_KET_KEH, WAVE_MESSAGE_COLOUR,
   KEH_INTRO_NAME, KEH_INTRO_LINE, KEH_INTRO_SEQ,
   init, spawn, say, sayHeld, closeChatbox, faceTarget, tile, cycle, addJad, sessionOf, describeEncounters,
-  enter, leave, completions, setNextWave, processRun, defeatedLine, runDeath, keepItemsInRun, noTeleportOut, guardPassives, supportsCollapse, resumeRun, runLogout, holdLogout,
+  enter, leave, completions, setNextWave, processRun, defeatedLine, runDeath, keepItemsInRun, noTeleportOut, guardPassives, supportsCollapse, resumeRun, skipWelcomeScreen, runLogout, holdLogout,
   tryRevive, onTaskMatch, hitReaction, failedRunTokkul, monsterHitpoints, createArea,
 };

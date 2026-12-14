@@ -148,6 +148,8 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
   hitpoints, with his own line. His first summon set lands 80 ticks after he appears, after the glyph
   has completed a rotation. His own hit reaction (`zuk_defend` 7565) is delayed by the recorded
   weapon's flight, `5 x the player's chebyshev distance + 36`.
+- **His health bar** over his head is headbar 22, 160 wide (the Corporeal Beast's), not the default
+  0 the rest of the Inferno has.
 - **The fireball is decided as it is fired.** Covered at the launch, it is locked onto the glyph and
   nothing in flight changes it; exposed, it flies at the player wherever they go. The flight is
   measured off all 116 recorded fireballs: start 50, end `10 x the muzzle-to-player chebyshev + 16`,
@@ -215,6 +217,9 @@ logout never pays TokKul.
 The resumed run leaves the player on the tile they logged out on, as live's did (out and back in on
 the same tile north of a support, not the arena's middle). Live's resumed run sent the Inferno track on
 the login's 4th recorded tick and "Wave: 66" on its 15th; ours now does the same (one sample).
+A login back into a saved run goes straight to the arena, with no welcome screen, as the Fight Caves'
+does: live's opened the gameframe (164) with no welcome screen (378), where its login outside opened
+both.
 
 ## Where this goes against the Wiki
 

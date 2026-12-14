@@ -135,7 +135,7 @@ function travel({ player, npc, npcId }) {
 
 module.exports = {
   name: "Keldagrim",
-  description: "Keldagrim access: the cave exit to Rellekka, the cave-to-city passage, the house stairs and the ferrymen across the river.",
+  description: "Keldagrim: the cave exit to Rellekka, the cave-to-city passage, the house stairs, the ferrymen across the river and the Keldagrim tasks.",
   members: true,
   _test: { init, goThrough, travel },
   register(api) {

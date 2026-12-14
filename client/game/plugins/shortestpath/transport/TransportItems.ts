@@ -1,5 +1,5 @@
 /** Shortest Path's account unlocks an item requirement can name as UNLOCK_<NAME>. */
-export const UNLOCKS = ["CANOE_AXE", "DRAGONTOOTH", "XERICS_HONOUR", "KARAMJA_ELITE", "MOR_UL_REK", "BALLOON_LOG_BASKET"] as const;
+export const UNLOCKS = ["CANOE_AXE", "DRAGONTOOTH", "XERICS_HONOUR", "KARAMJA_ELITE", "BALLOON_LOG_BASKET"] as const;
 export type Unlock = (typeof UNLOCKS)[number];
 
 /** Coins, trading sticks, ecto-tokens and warrior guild tokens: priced against currencyThreshold. */

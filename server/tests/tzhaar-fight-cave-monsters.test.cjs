@@ -297,6 +297,53 @@ test("a healer fighting the player more than 6 tiles from Jad's south-west tile 
   assert.ok(!turns.includes("heal"), "and never plays the heal animation");
 });
 
+// The reach's boundary, from his south-west tile in each direction: a healer at exactly 6 heals him, one at 7 does
+// not. (Every other heal test stands the healer beside him, so a reach of 1, 4 or 5, or one measured from his nearest
+// tile instead of his south-west one — 4 off his east edge at 6 east, 5 at 7 — would pass them.)
+const REACH_DIRECTIONS = { west: [-1, 0], east: [1, 0], south: [0, -1], north: [0, 1] };
+
+function healedAt(f, jad, healer, direction, tiles, hold) {
+  const at = jad.getLocation();
+  const [dx, dy] = REACH_DIRECTIONS[direction];
+  jad.setHitpoints(60); // under his half, so the fighting heal's own gate is open
+  const before = jad.getHitpoints();
+  for (let i = 0; i < 30; i++) {
+    // Held there: a healer left alone out of reach would otherwise walk in to it.
+    put(healer, at.getX() + dx * tiles, at.getY() + dy * tiles);
+    hold?.();
+    tick(f, 1);
+  }
+  return jad.getHitpoints() > before;
+}
+
+test("a healer fighting the player heals Jad from exactly 6 tiles of his south-west tile, not 7, in each direction", (t) => {
+  const { f, jad, healer } = jadWithOneHealer(t);
+  const at = jad.getLocation();
+  for (const [direction, [dx, dy]] of Object.entries(REACH_DIRECTIONS)) {
+    for (const [tiles, heals] of [[6, true], [7, false]]) {
+      const hold = () => {
+        put(f.p, at.getX() + dx * (tiles + 1), at.getY() + dy * (tiles + 1)); // adjacent to the healer, beyond it
+        if (healer.getCombat().getTarget() !== f.p) healer.getCombat().attack(f.p);
+      };
+      assert.equal(healedAt(f, jad, healer, direction, tiles, hold), heals,
+        `fighting, ${tiles} tiles ${direction} of his south-west tile: ${heals ? "heals" : "does not heal"}`);
+    }
+  }
+});
+
+test("a healer left alone heals Jad from exactly 6 tiles of his south-west tile, not 7, in each direction", (t) => {
+  const { f, jad, healer } = jadWithOneHealer(t);
+  const at = jad.getLocation();
+  put(f.p, at.getX() - 2, at.getY());
+  for (const direction of Object.keys(REACH_DIRECTIONS)) {
+    for (const [tiles, heals] of [[6, true], [7, false]]) {
+      healer.getCombat().reset();
+      assert.equal(healedAt(f, jad, healer, direction, tiles), heals,
+        `alone, ${tiles} tiles ${direction} of his south-west tile: ${heals ? "heals" : "walks in first"}`);
+    }
+  }
+});
+
 // Jad is healed only under half health: every recorded heal came with him there (both rev 243 runs keep him under
 // half from the moment the healers come), and the gate is the Yt-MejKot's own. Above it a fighting healer in Jad's
 // reach attacks.

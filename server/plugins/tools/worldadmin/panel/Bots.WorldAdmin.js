@@ -330,7 +330,7 @@
             e.target.disabled = true; e.target.textContent = "Starting…";
             var chosen = target.kind === "players" ? null : planTrigger(plan);
             run("/api/bot-scripts/plan/run", Object.assign({ id: plan.id, variables: vars }, chosen && chosen.id ? (chosen.own ? { ask: chosen.ask } : { trigger: chosen.id, ask: chosen.ask }) : { trigger: "now" }, targetBody(target)), function (r) {
-              say(r.instance + (r.waiting ? ": waiting for " + r.waiting : ": " + (r.players && r.players.length ? r.players.length + " players" : r.bots.length + " bots")) + (r.problems.length ? ". " + r.problems[0] : ""), false);
+              say((r.name || plan.name) + (r.waiting ? ": waiting for " + r.waiting : ": " + (r.players && r.players.length ? r.players.length + (r.players.length === 1 ? " player" : " players") : r.bots.length + (r.bots.length === 1 ? " bot" : " bots")) + " logging in") + (r.problems.length ? ". " + r.problems[0] : ""), false);
             });
           }, text: target.kind === "players" ? (target.players[0] ? "Run on " + target.players[0] : "Pick a player") : "Run" }),
           running ? el("button", { type: "button", onclick: function () { ui.tab = "runs"; ui.selected.runs = plan.instances[0].name; draw(); }, text: running + " running: manage" }) : null,

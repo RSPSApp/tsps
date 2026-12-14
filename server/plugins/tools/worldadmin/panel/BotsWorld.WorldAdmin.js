@@ -16,7 +16,7 @@
     ".bw-map{position:relative;height:540px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#0d0e10;cursor:grab;touch-action:none;user-select:none}",
     ".bw-map.drag{cursor:grabbing}.bw-tiles,.bw-svg{position:absolute;inset:0}.bw-svg{width:100%;height:100%}",
     ".bw-tiles img{position:absolute;max-width:none;image-rendering:pixelated;pointer-events:none;-webkit-user-drag:none}",
-    ".bw-dot{cursor:pointer}.bw-status{position:absolute;left:8px;bottom:6px;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:var(--muted);font-size:.82em}",
+    ".bw-hover{position:absolute;pointer-events:none;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.78);color:#e4dfd3;font-size:.82em;white-space:nowrap;transform:translate(14px,-50%);z-index:1}.bw-dot{cursor:pointer}.bw-status{position:absolute;left:8px;bottom:6px;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:var(--muted);font-size:.82em}",
     ".bw-layout{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:12px;align-items:start}@media(max-width:900px){.bw-layout{grid-template-columns:1fr}}",
     ".bw-filters{display:flex;flex-direction:column;gap:4px;border:1px solid var(--rule);border-radius:8px;padding:8px;background:var(--panel-deep);max-height:600px;overflow:auto}",
     ".bw-world{display:grid;grid-template-columns:1fr minmax(320px,400px);gap:12px;align-items:start}@media(max-width:1000px){.bw-world{grid-template-columns:1fr}}",
@@ -132,7 +132,8 @@
     var tiles = el("div", { class: "bw-tiles" });
     var layer = svg("svg", { class: "bw-svg", role: "img", "aria-label": "Players on the world map" });
     var status = el("div", { class: "bw-status", role: "status" });
-    var view = el("div", { class: "bw-map", tabindex: "0", "aria-label": "World map. Drag to pan, scroll or double-click to zoom, Escape to let go of a player." }, [tiles, layer, status]);
+    var hover = el("div", { class: "bw-hover", hidden: true });
+    var view = el("div", { class: "bw-map", tabindex: "0", "aria-label": "World map. Drag to pan, scroll or double-click to zoom, Escape to let go of a player." }, [tiles, layer, status, hover]);
     var cache = {};
     var failed = 0;
     var loaded = 0;
@@ -190,8 +191,6 @@
         var q = toPx(p.x + 0.5, p.y + 0.5);
         var picked = ui.selectedPlayer === p.username;
         var dot = svg("circle", { class: "bw-dot", cx: q.x, cy: q.y, r: picked ? 7 : p.bot ? 4 : 5.5, fill: colourOf(p.run), stroke: p.bot ? "#101114" : "#ffffff", "stroke-width": picked ? 2.5 : 1.2 });
-        var tip = svg("title", {}); tip.textContent = p.username + (p.run ? " · " + runName(world, p.run) : "") + " (" + p.x + ", " + p.y + ")";
-        dot.append(tip);
         dot.addEventListener("click", function (e) { e.stopPropagation(); ui.selectedPlayer = p.username; ctx.draw(); });
         layer.append(dot);
         if (m.scale >= 6 || picked) { var label = svg("text", { x: q.x + 8, y: q.y + 4, fill: "#e4dfd3", "font-size": 11, "paint-order": "stroke", stroke: "#000", "stroke-width": 3 }); label.textContent = p.username; layer.append(label); }
@@ -221,9 +220,32 @@
 
     // pan, zoom
     var drag = null;
-    view.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, cx: m.center.x, cy: m.center.y, moved: false }; view.setPointerCapture(e.pointerId); view.classList.add("drag"); m.followed = false; });
+    view.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, cx: m.center.x, cy: m.center.y, moved: false }; view.setPointerCapture(e.pointerId); view.classList.add("drag"); view.style.cursor = ""; m.followed = false; });
+    /** The shown player within ~10px of the pointer, or null: a dot is small, so this is what a click or a hover hits. */
+    function nearest(e) {
+      var box = view.getBoundingClientRect();
+      var best = null, bestD = 100;
+      ((ui.world || {}).players || []).forEach(function (p) {
+        if (!visible(ui, p) || p.z !== m.plane) return;
+        var q = toPx(p.x + 0.5, p.y + 0.5);
+        var d = Math.pow(q.x - (e.clientX - box.left), 2) + Math.pow(q.y - (e.clientY - box.top), 2);
+        if (d < bestD) { bestD = d; best = p; }
+      });
+      return best;
+    }
+    view.addEventListener("pointerleave", function () { hover.hidden = true; });
     view.addEventListener("pointermove", function (e) {
-      if (!drag) return;
+      if (!drag) {
+        var p = nearest(e), box = view.getBoundingClientRect();
+        view.style.cursor = p ? "pointer" : "";
+        hover.hidden = !p;
+        if (p) {
+          hover.textContent = p.username + (p.run ? " · " + runName(ui.world, p.run) : "") + (p.script ? " · " + p.script : "");
+          hover.style.left = (e.clientX - box.left) + "px"; hover.style.top = (e.clientY - box.top) + "px";
+        }
+        return;
+      }
+      hover.hidden = true; view.style.cursor = "";
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
       m.center = { x: drag.cx - dx / m.scale, y: drag.cy + dy / m.scale };
@@ -232,14 +254,7 @@
     function end(e) {
       // a click (no drag) picks the player nearest the pointer: the pointer is captured by the map, so the dots never see it
       if (drag && !drag.moved && e && e.type === "pointerup") {
-        var box = view.getBoundingClientRect();
-        var best = null, bestD = 100;
-        ((ui.world || {}).players || []).forEach(function (p) {
-          if (!visible(ui, p) || p.z !== m.plane) return;
-          var q = toPx(p.x + 0.5, p.y + 0.5);
-          var d = Math.pow(q.x - (e.clientX - box.left), 2) + Math.pow(q.y - (e.clientY - box.top), 2);
-          if (d < bestD) { bestD = d; best = p; }
-        });
+        var best = nearest(e);
         var pick = best ? best.username : null;
         if (pick !== (ui.selectedPlayer || null)) { ui.selectedPlayer = pick; drag = null; view.classList.remove("drag"); ctx.draw(); return; }
       }
@@ -351,7 +366,7 @@
     var map = mapView(ctx, true);
     var list = playersView(ctx, true);
     var signature = runSignature(ui.world);
-    var chips = el("div", {});
+    var chips = el("div", { style: "flex:1 1 420px;min-width:0" });
     var count = el("strong", { text: ui.world ? ui.world.players.length + " online" : "Loading…" });
     function paintAll() {
       if (ui.world) count.textContent = ui.world.players.length + " online";
@@ -367,7 +382,7 @@
     var top = el("div", { class: "bp-toolbar" }, [
       count,
       el("span", { class: "bp-muted", text: bots + " bot" + (bots === 1 ? "" : "s") }),
-      el("span", { style: "flex:1" }),
+      chips,
       ctx.logoutAll ? el("button", { type: "button", class: "danger", disabled: !bots, onclick: ctx.logoutAll, text: "Log out all bots" }) : null,
     ]);
     // the sidebar is the list, or (a player picked on the map or in the list) that player, with a way back
@@ -378,7 +393,7 @@
       el("div", { style: "display:flex;flex-direction:column;gap:8px;min-width:0" }, [map.controls, map.view]),
       side,
     ]);
-    return el("div", { class: "bp-card bw-worldcard" }, [top, chips, grid]);
+    return el("div", { class: "bp-card bw-worldcard" }, [top, grid]);
   }
 
   // ---- one player ----------------------------------------------------------------------------------

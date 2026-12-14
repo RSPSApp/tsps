@@ -33,6 +33,9 @@
     ".bp-item{height:auto!important;min-height:34px;align-items:center}",
     ".bp label.bp-row{display:inline-flex;align-items:center;gap:6px}",
     ".bp-colour{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}",
+    ".bp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}",
+    ".bp button.bp-pcard{display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:left;padding:10px 12px;background:var(--panel-deep);min-height:78px}",
+    ".bp-pcard>b{display:flex;justify-content:space-between;gap:8px}.bp-pcard>span{color:var(--muted);font-size:.86em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
     ".bp-live{color:var(--edited)!important}.bp-members{display:flex;flex-wrap:wrap;gap:4px}",
   ].join("\n");
 
@@ -721,7 +724,7 @@
       var running = p.instances && p.instances.length;
       var held = editors[p.id];
       var unsaved = held && held.source === JSON.stringify(p) && Object.keys(changesFor(JSON.parse(held.source), held.plan)).length > 0;
-      return el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!chosen && p.id === chosen.id && !ui.newPlan), onclick: function () { var same = ui.selected.plans === p.id; ui.selected.plans = p.id; ui.newPlan = null; if (!same) ui.planMode = unsaved ? "edit" : "run"; ctx.draw(); } },
+      return el("button", { type: "button", class: "bp-item", role: "option", title: p.description || "", "aria-selected": String(!!chosen && p.id === chosen.id && !ui.newPlan), onclick: function () { var same = ui.selected.plans === p.id; ui.selected.plans = p.id; ui.newPlan = null; if (!same) ui.planMode = unsaved ? "edit" : "run"; ctx.draw(); } },
         [el("span", { text: p.name + (unsaved ? " •" : ""), title: unsaved ? "Unsaved changes" : "" }), el("small", { class: running ? "bp-live" : "", text: running ? "● " + running + " running" : "" })]);
     };
     var inGroup = function (list, category) { return list.filter(function (p) { return category === "__other" ? CATEGORY_ORDER.indexOf(p.category || "") < 0 && p.category : (p.category || "") === category; }); };
@@ -742,7 +745,24 @@
     var list = el("div", { class: "bp-list", role: "listbox", "aria-label": "Plans" }, [search].concat(items));
     var main;
     if (ui.newPlan) main = newPlanView(ctx);
-    else if (!chosen) main = el("div", { class: "bp-card" }, [el("p", { class: "bp-muted", text: "Pick a plan on the left to run it, change it or duplicate it, or make a new one." })]);
+    else if (!chosen) {
+      // nothing picked: every plan (not the solo ones) as a card with what it does, by category
+      var open = function (p) { ui.selected.plans = p.id; ui.newPlan = null; ui.planMode = "run"; ctx.draw(); };
+      var sections = [];
+      order.forEach(function (category) {
+        var inCategory = inGroup(full, category);
+        if (!inCategory.length) return;
+        sections.push(el("div", { class: "bp-group", text: category === "" ? "Other" : category === "__other" ? "More" : pretty(category) }));
+        sections.push(el("div", { class: "bp-cards" }, inCategory.map(function (p) {
+          var running = (p.instances || []).length;
+          return el("button", { type: "button", class: "bp-pcard", onclick: function () { open(p); } }, [
+            el("b", {}, [el("span", { text: p.name }), running ? el("small", { class: "bp-live", text: "● " + running + " running" }) : null]),
+            el("span", { text: p.description || "" }),
+          ]);
+        })));
+      });
+      main = el("div", { class: "bp-card" }, [el("p", { class: "bp-muted", text: "Pick a plan to run it, change it or duplicate it. The solo plans (one script on one bot or player) are on the left." })].concat(sections.length ? sections : [el("p", { class: "bp-muted", text: "No plan matches." })]));
+    }
     else {
       var held = editorFor(chosen);
       var state = { open: held.open, changed: function () { held.dirty = true; if (held.refresh) held.refresh(); }, redraw: function () { ctx.draw(); } };
@@ -772,7 +792,7 @@
               running ? el("span", { class: "bp-badge live", text: running + " running" }) : null,
             ]),
           ]),
-          el("div", { class: "bp-actions" }, [copy, remove]),
+          el("div", { class: "bp-actions" }, [el("button", { type: "button", onclick: function () { ui.selected.plans = null; ctx.draw(); }, text: "All plans" }), copy, remove]),
         ]),
         el("div", { class: "bp-tabs", role: "tablist" }, [["run", "Run"], ["edit", dirty ? "Edit •" : "Edit"]].map(function (t) {
           return el("button", { type: "button", role: "tab", "aria-selected": String(mode === t[0]), title: t[0] === "edit" && dirty ? "Unsaved changes" : "", onclick: function () { ui.planMode = t[0]; ctx.draw(); }, text: t[1] });

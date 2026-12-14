@@ -442,7 +442,8 @@ function takeTreasure(player, house, open) {
 
 function coinsOnChest(event) {
   if (event.itemId !== COINS) return;
-  const chest = isChest(event);
+  // The owner's Open swaps in the open loc for 9 ticks; coins still go in on it (ours: none recorded).
+  const chest = isChest(event) ?? openChestAt(event);
   if (!chest) return;
   event.handled = true;
   const { house } = chest;

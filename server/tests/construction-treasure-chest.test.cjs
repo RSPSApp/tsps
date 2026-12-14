@@ -166,6 +166,21 @@ test("the owner's Open outside challenge mode says the amount and opens the ches
   assert.deepEqual(drawnAt(house, at), [chest.getId()], "rec 2904 tick 2315: no loc change");
 });
 
+test("the owner can add coins on the chest their own Open left standing open", (t) => {
+  const { owner, house, chest } = treasureRoom(t, "WOODEN_CRATE", 1000);
+  const at = chest.getLocation();
+  click(owner, chest);
+  const open = house.extraObjects.find((object) => object.getId() === OPEN_CRATE());
+  assert.ok(open, "the owner's Open opened the crate");
+  owner.p.getInventory().adds(core.ItemIdentifiers.COINS, 3000);
+  owner.sent.length = 0;
+  const event = { player: owner.p, object: open, objectId: open.getId(), itemId: core.ItemIdentifiers.COINS, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+  PM.emitItemOnObject(event);
+  assert.equal(event.handled, true);
+  assert.equal(house.save.treasure.coins, 4000);
+  assert.deepEqual(messages(owner), ["You add 3,000 coins to your treasure."]);
+});
+
 test("Open and Search on an empty chest: seq and sound, then the empty line and a cry; Search doesn't extend it", (t) => {
   const { guest, house, chest } = treasureRoom(t, "WOODEN_CRATE", 0);
   Dungeon.setChallengeMode(house, true);

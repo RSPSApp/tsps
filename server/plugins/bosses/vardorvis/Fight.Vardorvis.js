@@ -364,6 +364,9 @@ function spawnBoss(session) {
   npc.setMovementSteps(2);
   // His own axes, tendrils and heads never hold him up.
   npc.setFlag(Common.core.NPC.WALK_THROUGH_ENTITIES_FLAG, true);
+  // Wiki, Vardorvis/Strategies: "he is able to chase after players with routefinding"
+  // (Combat.SMART_PATHING_FLAG).
+  npc.setFlag("combat:smart-pathing");
   const fight = new Fight(session, npc);
   npc.__vardorvisFight = fight;
   session.fight = fight;

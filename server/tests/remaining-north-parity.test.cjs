@@ -622,7 +622,7 @@ test('the trail starts at the barrels and ends after all six, then the rowboat s
   const evelot = h.sceneOf(p).actors.find((npc) => npc.getId() === 12047);
   h.action(p, 'ijqT1z');
   assert.equal(evelot.attacked, p);
-  assert.deepEqual(evelot.flags, ['combat:unfreezable'], 'Ancient Magicks will not freeze her');
+  assert.deepEqual(evelot.flags, ['combat:unfreezable', 'combat:smart-pathing'], 'Ancient Magicks will not freeze her, and she routefinds so cannot be safespotted');
   // She yields on the killing blow and is found again on the shore.
   const death = { npc: evelot, preventDeath: false };
   h.hooks.onNpcBeforeDeath.forEach((handler) => handler(death));

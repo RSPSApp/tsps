@@ -429,7 +429,11 @@ export class Combat {
         if (this.character.isNpc() && this.character.getAsNpc().isDyingFunction()) {
             state.skipPost = true;
             if (!CombatRange.canReach(this.character, method, target)) {
-                this.character.getMovementQueue().setPursuitCheckpoint(PathFinder.naiveEntityDestination(this.character, target));
+                if (this.character.hasFlag?.(Combat.SMART_PATHING_FLAG) === true) {
+                    PathFinder.calculateSmartPursuit(this.character, target);
+                } else {
+                    this.character.getMovementQueue().setPursuitCheckpoint(PathFinder.naiveEntityDestination(this.character, target));
+                }
             } else {
                 const closeIn = Combat.closeInDistance(this.character);
                 if (closeIn === null || CombatRange.within(this.character, target, closeIn)) {
@@ -543,7 +547,15 @@ export class Combat {
         }
 
         if (this.character.isNpc()) {
-            movement.setPursuitCheckpoint(PathFinder.naiveEntityDestination(this.character, target));
+            if (this.character.hasFlag?.(Combat.SMART_PATHING_FLAG) === true) {
+                // A smart-pathing NPC chases through the route finder, rebuilt every tick: it walks
+                // around obstacles the naive one-checkpoint chase sticks on, and stops wherever the
+                // finder's reach check says the two footprints are adjacent.
+                ServerPerf.measurePhase("combat.route", () =>
+                    PathFinder.calculateSmartPursuit(this.character, target));
+            } else {
+                movement.setPursuitCheckpoint(PathFinder.naiveEntityDestination(this.character, target));
+            }
             state.routeRequested = true;
         } else if (this.shouldRouteToward(movement, location, target)) {
             this.trace("route", target);
@@ -1062,6 +1074,8 @@ export class Combat {
         return false;
     }
 
+    /** An NPC that chases through the route finder instead of the naive one-checkpoint pursuit. */
+    public static readonly SMART_PATHING_FLAG = "combat:smart-pathing";
     /** Attribute naming how close (footprint to footprint) an NPC walks in while attacking from range. */
     public static readonly CLOSE_IN_DISTANCE_ATTRIBUTE = "combat:close-in-distance";
 

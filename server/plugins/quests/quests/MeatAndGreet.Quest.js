@@ -875,6 +875,9 @@ module.exports = function registerMeatAndGreetQuest(api) {
       player.moveTo(new Location(...FIGHT_TILE, 0));
       face(player, [FIGHT_TILE[0], FIGHT_TILE[1] + 1]);
       scene.minotaur = actor(player, scene, MINOTAUR_NPC_ID, MINOTAUR_TILE, FIGHT_TILE);
+      // Wiki, Minotaur (Meat and Greet): "this minotaur CANNOT be safespotted, as he can path
+      // around the pillars in the corner of the arena" (Combat.SMART_PATHING_FLAG).
+      scene.minotaur?.setFlag?.("combat:smart-pathing");
       scene.gate = sceneLoc(scene, ARENA_GATE);
       player.getPacketSender().sendCameraReset().sendVarbit(CUTSCENE_STATUS_VARBIT, 0);
       hideOps(player, false);

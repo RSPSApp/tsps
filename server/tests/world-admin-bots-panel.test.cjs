@@ -49,6 +49,9 @@ test("colours: a plan's run has one colour everywhere; players without a plan ar
   assert.equal(colourOf("castle-wars_1"), colourOf("castle-wars_1"));
   assert.notEqual(colourOf("castle-wars_1"), colourOf("castle-wars_2"));
   assert.equal(colourOf(null), "#9aa0a6");
+  const hue = (run) => Number(/hsl\((\d+)/.exec(colourOf(run))[1]);
+  const apart = Math.abs(hue("varrock-oaks_1") - hue("varrock-oaks_2"));
+  assert.ok(Math.min(apart, 360 - apart) >= 30, "two runs of one plan are told apart (" + apart + "° apart)");
 });
 
 test("the Bots section has four tabs: World (map, players and a bot's controls in one), Plans, Running, Startup", () => {

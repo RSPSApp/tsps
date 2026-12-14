@@ -23,11 +23,13 @@
     ".bw-side{display:flex;flex-direction:column;gap:8px;min-width:0;max-height:640px;overflow:auto;border:1px solid var(--rule);border-radius:8px;background:var(--panel-deep);padding:8px}",
     ".bw-side .bp-table{width:100%;margin:0}.bw-side .bp-table th button{border:0!important;background:none!important;padding:0!important;color:var(--muted)}",
     ".bw-worldcard .bw-filters{flex-direction:row;flex-wrap:wrap;align-items:center;max-height:none;border:0;padding:0;background:none}.bw-worldcard .bw-filters input[type=search]{flex:1 1 220px;min-width:160px}",
-    ".bw-filters label{border:1px solid var(--line);border-radius:14px;padding:2px 8px 2px 4px;background:var(--panel-deep)}",
     ".bw-tag{font-size:.75em;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:0 5px;margin-left:6px}",
     ".bw-back{align-self:flex-start}",
     ".bw-side .bp-field{grid-template-columns:minmax(90px,120px) 1fr}.bw-side .bp-field .hint{grid-column:1/-1}",
-    ".bw-filters label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}.bw-sw{width:12px;height:12px;border-radius:50%;flex:0 0 auto}",
+    ".bw-sw{width:12px;height:12px;border-radius:50%;flex:0 0 auto}",
+    ".bw-planpick{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;background:var(--field);padding-left:10px;position:relative}.bw-planpick:hover,.bw-planpick:focus-within{border-color:var(--accent)}",
+    ".bp .bw-planpick select{appearance:none;-webkit-appearance:none;border:0;background:transparent;width:auto;min-width:200px;padding:6px 32px 6px 0;cursor:pointer;outline:none}",
+    ".bw-planpick::after{content:'';position:absolute;right:12px;top:50%;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(45deg);pointer-events:none}",
     ".bw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:4px}",
     ".bw-slot{position:relative;border:1px solid var(--rule);border-radius:4px;min-height:44px;padding:2px;background:var(--field);text-align:center;font-size:.72em;overflow:hidden}",
     ".bw-slot img{display:block;margin:0 auto;max-width:36px;max-height:32px}.bw-slot b{position:absolute;left:3px;top:1px;color:#f6c765;font-size:1.05em}",
@@ -61,7 +63,7 @@
     if (!run) return NO_PLAN;
     var hash = 0;
     for (var i = 0; i < run.length; i++) hash = (hash * 31 + run.charCodeAt(i)) >>> 0;
-    return "hsl(" + (hash % 360) + ",70%," + (55 + (hash >> 9) % 15) + "%)";
+    return "hsl(" + Math.round((hash * 137.508) % 360) + ",70%," + (55 + (hash >> 9) % 15) + "%)";
   }
   var runLabel = function (run) { return run || "No plan"; };
 
@@ -83,37 +85,35 @@
   function runSignature(world) { return world ? JSON.stringify([world.runs, (world.players || []).map(function (p) { return p.run; }).sort()]) : ""; }
   function runs(world) { return (world && world.runs ? world.runs : []).map(function (r) { return r.run; }); }
   function visible(ui, player) {
-    var f = ui.worldFilter || (ui.worldFilter = { hidden: {}, only: "", text: "" });
+    var f = ui.worldFilter || (ui.worldFilter = { only: "", text: "" });
     var key = player.run || "";
-    if (f.hidden[key]) return false;
     if (f.only && f.only !== key && !(f.only === "__none" && !player.run)) return false;
     if (f.text && (player.username + " " + (player.run || "") + " " + (player.script || "")).toLowerCase().indexOf(f.text.toLowerCase()) < 0) return false;
     return true;
   }
 
-  /** Run filter: the chips both views share (show or hide a plan's players, with its colour). */
+  /** Run filter, shared by the map and the list: a search box and one dropdown (All plans, No plan, or one run). */
   function filterBox(ctx, onChange) {
     var ui = ctx.ui;
     var world = ui.world || { players: [], runs: [] };
-    var f = ui.worldFilter || (ui.worldFilter = { hidden: {}, only: "", text: "" });
+    var f = ui.worldFilter || (ui.worldFilter = { only: "", text: "" });
     var counts = {};
     world.players.forEach(function (p) { counts[p.run || ""] = (counts[p.run || ""] || 0) + 1; });
-    var keys = [""].concat(runs(world).filter(function (key) { return counts[key] || f.hidden[key]; }));
-    var box = el("div", { class: "bw-filters", role: "group", "aria-label": "Plans on the map" }, [
+    var keys = runs(world).filter(function (key) { return counts[key] || f.only === key; });
+    var option = function (value, text) { return el("option", { value: value, selected: f.only === value, text: text }); };
+    var paintSwatch = function () { swatch.style.background = colourOf(f.only === "__none" ? null : f.only); swatch.style.display = f.only ? "" : "none"; };
+    var swatch = el("span", { class: "bw-sw" });
+    var select = el("select", { class: "bw-plan", "aria-label": "Plan", onchange: function (e) {
+      f.only = e.target.value;
+      paintSwatch();
+      onChange();
+    } }, [option("", "All plans (" + world.players.length + ")"), option("__none", "No plan (" + (counts[""] || 0) + ")")]
+      .concat(keys.map(function (key) { return option(key, key + " (" + (counts[key] || 0) + ")"); })));
+    paintSwatch();
+    return el("div", { class: "bw-filters", role: "group", "aria-label": "Players shown" }, [
       el("input", { type: "search", placeholder: "Find a player or plan", "aria-label": "Find a player or plan", value: f.text, oninput: function (e) { f.text = e.target.value; onChange(); } }),
-      el("div", { class: "bp-actions" }, [
-        el("button", { type: "button", class: "small", onclick: function () { f.hidden = {}; f.only = ""; ctx.draw(); }, text: "All" }),
-        el("button", { type: "button", class: "small", onclick: function () { keys.forEach(function (k) { f.hidden[k] = true; }); ctx.draw(); }, text: "None" }),
-      ]),
-    ].concat(keys.map(function (key) {
-      return el("label", { title: key ? "Only show " + key : "Players that run no plan" }, [
-        el("input", { type: "checkbox", checked: !f.hidden[key], "aria-label": "Show " + runLabel(key), onchange: function (e) { if (e.target.checked) delete f.hidden[key]; else f.hidden[key] = true; onChange(); } }),
-        el("span", { class: "bw-sw", style: "background:" + colourOf(key) }),
-        el("span", { text: runLabel(key) + " (" + (counts[key] || 0) + ")" }),
-        key ? el("button", { type: "button", class: "small", title: "Show only this plan", onclick: function (e) { e.preventDefault(); f.hidden = {}; keys.forEach(function (k) { if (k !== key) f.hidden[k] = true; }); ctx.draw(); }, text: "only" }) : null,
-      ]);
-    })));
-    return box;
+      el("label", { class: "bw-planpick" }, [swatch, select]),
+    ]);
   }
 
   // ---- the map -------------------------------------------------------------------------------------
@@ -227,13 +227,21 @@
           var d = Math.pow(q.x - (e.clientX - box.left), 2) + Math.pow(q.y - (e.clientY - box.top), 2);
           if (d < bestD) { bestD = d; best = p; }
         });
-        if (best) { ui.selectedPlayer = best.username; drag = null; view.classList.remove("drag"); ctx.draw(); return; }
+        var pick = best ? best.username : null;
+        if (pick !== (ui.selectedPlayer || null)) { ui.selectedPlayer = pick; drag = null; view.classList.remove("drag"); ctx.draw(); return; }
       }
       drag = null; view.classList.remove("drag");
     }
     view.addEventListener("pointerup", end); view.addEventListener("pointercancel", end);
     function zoom(step) { var i = SCALES.indexOf(m.scale); if (i < 0) i = 3; m.scale = SCALES[Math.max(0, Math.min(SCALES.length - 1, i + step))]; paint(); }
-    view.addEventListener("wheel", function (e) { e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+    // a trackpad sends dozens of small wheel events a gesture: step once per ~a mouse notch of scroll, then rest a moment
+    var wheel = 0, rested = 0;
+    view.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      wheel += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+      if (Math.abs(wheel) < 90 || Date.now() < rested) return;
+      zoom(wheel < 0 ? 1 : -1); wheel = 0; rested = Date.now() + 200;
+    }, { passive: false });
     view.addEventListener("keydown", function (e) {
       var step = 24 / m.scale;
       var moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };

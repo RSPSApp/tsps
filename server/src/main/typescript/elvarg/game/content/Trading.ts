@@ -8,6 +8,8 @@ import { SecondsTimer } from "../model/SecondsTimer";
 import { ItemContainer } from "../model/container/ItemContainer";
 import { StackType } from "../model/container/StackType";
 import { Inventory } from "../model/container/impl/Inventory";
+import { Task } from "../task/Task";
+import { TaskManager } from "../task/TaskManager";
 import { Misc } from "../../util/Misc";
 import { PluginManager } from "../../plugins/PluginManager";
 import { ChatType, encodeChatMessage, encodeTradeClose, encodeTradeOpen, encodeTradeRequest, encodeTradeUpdate, TradePartyView } from "../../net/protocol/ClientProtocol";
@@ -46,9 +48,13 @@ export class Trading {
     private static readonly TRADE_REQUEST_CHAT_TYPE = 101;
     /** The completed trade's line (rsprox: "Accepted trade.", type=trade). */
     public static readonly ACCEPTED_MESSAGE = "Accepted trade.";
-    /** All Settings "Accept trade delay" (205): while 1, Accept waits 3 seconds after any change to the offers. */
-    private static readonly ACCEPT_DELAY_VARBIT = 13130;
-    public static readonly ACCEPT_DELAY_MS = 3000;
+    /** All Settings "Accept trade delay" (205): while 1, Accept waits six game ticks after any change to the offers. */
+    private static readonly ACCEPT_DELAY_SETTING_VARBIT = 13130;
+    private static readonly ACCEPT_DELAY_COUNTDOWN_VARBIT = 13141;
+    private static readonly OWN_OFFER_PRICES_SCRIPT = 1216;
+    private static readonly OTHER_OFFER_PRICES_SCRIPT = 1217;
+    // Live sends trade_accept_delay = 6 when an offer changes.
+    public static readonly ACCEPT_DELAY_MS = 6 * GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE;
 
     // Text components the cache trade scripts leave to the server.
     private static readonly OFFER_FREE_SLOTS = (Trading.OFFER_INTERFACE << 16) | 9;
@@ -74,6 +80,7 @@ export class Trading {
     private request_delay: SecondsTimer = new SecondsTimer();
     /** When either player last changed this trade's offers (Date.now), for the accept trade delay. */
     private offerChangedAt = 0;
+    private acceptDelayTask?: Task;
 
     constructor(player: Player) {
         this.player = player;
@@ -210,6 +217,8 @@ export class Trading {
             .sendItemContainer(this.player.getInventory(), Trading.INVENTORY_CONTAINER_INTERFACE);
         this.sendState(true);
         this.sendText(true);
+        sender.sendInterfaceScript(Trading.OWN_OFFER_PRICES_SCRIPT, Trading.offerPrices(this.container))
+            .sendInterfaceScript(Trading.OTHER_OFFER_PRICES_SCRIPT, Trading.offerPrices(this.interact.getTrading().getContainer()));
         if (this.player.isPlayerBot && this.player.isPlayerBot()) {
             (this.player as any).getTradingInteraction?.().addItemsToTrade?.(this.container, this.interact);
         }
@@ -267,8 +276,7 @@ export class Trading {
         if (!this.button_delay.finished()) {
             return;
         }
-        // Ours: a click during the delay does nothing, and says nothing.
-        if (this.state === TradeState.TRADE_SCREEN && this.acceptDelayed()) {
+        if (this.state === TradeState.TRADE_SCREEN && this.acceptDelayEnabled() && this.acceptDelayRemaining() > 0) {
             return;
         }
         let interact_: Player = this.interact;
@@ -357,20 +365,53 @@ export class Trading {
         this.button_delay.start(1);
     }
 
-    /**
-     * Whether this player's accept trade delay is on and the offers changed less than 3 seconds ago.
-     * AI bots never wait: one may offer and accept in the same tick, and a dropped accept would leave
-     * the trade hanging.
-     */
-    private acceptDelayed(): boolean {
-        if (this.player.isPlayerBot?.()) return false;
-        return this.player.getPacketSender().getVarbit(Trading.ACCEPT_DELAY_VARBIT) === 1
-            && Date.now() - this.offerChangedAt < Trading.ACCEPT_DELAY_MS;
+    private acceptDelayEnabled(): boolean {
+        return !this.player.isPlayerBot?.()
+            && this.player.getPacketSender().getVarbit(Trading.ACCEPT_DELAY_SETTING_VARBIT) === 1;
+    }
+
+    private acceptDelayRemaining(): number {
+        return Math.max(0, this.offerChangedAt + Trading.ACCEPT_DELAY_MS - Date.now());
+    }
+
+    private sendAcceptCountdown(ticks: number): void {
+        const sender = this.player.getPacketSender();
+        if (sender.getVarbit(Trading.ACCEPT_DELAY_COUNTDOWN_VARBIT) !== ticks) {
+            sender.sendVarbit(Trading.ACCEPT_DELAY_COUNTDOWN_VARBIT, ticks);
+        }
+    }
+
+    private updateAcceptCountdown(): number {
+        const remaining = this.acceptDelayRemaining();
+        // Cache script 763 uses remaining game ticks and formats them as a grey Check offer countdown.
+        const ticks = this.acceptDelayEnabled() ? Math.ceil(remaining / GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE) : 0;
+        this.sendAcceptCountdown(ticks);
+        return remaining;
+    }
+
+    private startAcceptCountdown(): void {
+        if (this.player.isPlayerBot?.()) return;
+        this.updateAcceptCountdown();
+        if (this.acceptDelayTask?.isRunning()) return;
+        const trade = this;
+        this.acceptDelayTask = new class TradeAcceptCountdown extends Task {
+            execute(): void {
+                if (trade.updateAcceptCountdown() === 0) trade.stopAcceptCountdown();
+            }
+        }(1, this);
+        TaskManager.submit(this.acceptDelayTask);
+    }
+
+    private stopAcceptCountdown(): void {
+        this.acceptDelayTask?.stop();
+        this.acceptDelayTask = undefined;
+        this.sendAcceptCountdown(0);
     }
 
     private confirmScreen() {
         // Update state
         this.state = TradeState.CONFIRM_SCREEN;
+        this.stopAcceptCountdown();
         this.sendState(true);
 
         this.player.setInterfaceId(Trading.CONFIRM_INTERFACE);
@@ -382,62 +423,38 @@ export class Trading {
     }
 
     handleItem(id: number, amount: number, slot: number, from: ItemContainer, to: ItemContainer) {
-        if (this.player.getInterfaceId() === Trading.OFFER_INTERFACE) {
+        if (this.player.getInterfaceId() !== Trading.OFFER_INTERFACE ||
+            !Trading.validate(this.player, this.interact, PlayerStatus.TRADING,
+                TradeState.TRADE_SCREEN, TradeState.ACCEPTED_TRADE_SCREEN)) return;
 
-            // Validate this trade action..
-            if (!Trading.validate(this.player, this.interact, PlayerStatus.TRADING,
-                TradeState.TRADE_SCREEN, TradeState.ACCEPTED_TRADE_SCREEN)) {
-                return;
-            }
-
-            // Check if the trade was previously accepted (and now modified)...
-            let modified = false;
-            if (this.state === TradeState.ACCEPTED_TRADE_SCREEN) {
-                this.state = TradeState.TRADE_SCREEN;
-                modified = true;
-            }
-            if (this.interact.getTrading().getState() === TradeState.ACCEPTED_TRADE_SCREEN) {
-                this.interact.getTrading().setState(TradeState.TRADE_SCREEN);
-                modified = true;
-            }
-            if (modified) {
-                this.sendState(false);
-                this.interact.getTrading().sendState(false);
-            }
-            if (this.state === TradeState.TRADE_SCREEN && this.interact.getTrading().getState() === TradeState.TRADE_SCREEN) {
-
-                // Check if the item is in the right place
-                const offered = from.getItems()[slot];
-                if (offered.getId() === id) {
-
-                    if (!Trading.canOffer(offered)) {
-                        this.player.sendMessage("You cannot trade that item.");
-                        return;
-                    }
-
-                    // Make sure we can fit that amount in the trade
-                    if (from instanceof Inventory) {
-                        if (!ItemDefinition.forId(id).isStackable()) {
-                            if (amount > this.container.getFreeSlots()) {
-                                amount = this.container.getFreeSlots();
-                            }
-                        }
-                    }
-
-                    if (amount <= 0) {
-                        return;
-                    }
-
-                    Trading.moveItems(from, to, slot, amount);
-                    this.offerChangedAt = this.interact.getTrading().offerChangedAt = Date.now();
-
-                    // A bot with a trading handler re-judges the trade whenever the offer changes.
-                    (this.interact as any).getTradingInteraction?.()?.offerChanged?.(this.player);
-                }
-            } else {
-                this.player.getPacketSender().sendInterfaceRemoval();
-            }
+        const offered = from.getItems()[slot];
+        if (!offered || offered.getId() !== id) return;
+        if (!Trading.canOffer(offered)) {
+            this.player.sendMessage("You cannot trade that item.");
+            return;
         }
+        if (from instanceof Inventory && !ItemDefinition.forId(id).isStackable()) {
+            amount = Math.min(amount, this.container.getFreeSlots());
+        }
+        if (amount <= 0) return;
+
+        const before = from.getAmount(id);
+        Trading.moveItems(from, to, slot, amount);
+        if (from.getAmount(id) === before) return;
+
+        const partner = this.interact.getTrading();
+        this.state = partner.state = TradeState.TRADE_SCREEN;
+        this.offerChangedAt = partner.offerChangedAt = Date.now();
+        from.refreshItems();
+        to.refreshItems();
+
+        const prices = Trading.offerPrices(this.container);
+        this.player.getPacketSender().sendInterfaceScript(Trading.OWN_OFFER_PRICES_SCRIPT, prices);
+        this.interact.getPacketSender().sendInterfaceScript(Trading.OTHER_OFFER_PRICES_SCRIPT, prices);
+        this.startAcceptCountdown();
+        partner.startAcceptCountdown();
+
+        (this.interact as any).getTradingInteraction?.()?.offerChanged?.(this.player);
     }
 
     private static canOffer(item: Item): boolean {
@@ -472,8 +489,6 @@ export class Trading {
                 moved++;
             }
         }
-        from.refreshItems();
-        to.refreshItems();
     }
 
     /** Whether `item` fits: a free slot, or a stack of the same item and metadata. */
@@ -496,6 +511,7 @@ export class Trading {
 
     resetAttributes() {
         this.offerChangedAt = 0;
+        this.stopAcceptCountdown();
         // Reset trade attributes
         this.setInteract(null);
         this.setState(TradeState.NONE);
@@ -638,6 +654,11 @@ export class Trading {
             .reduce((total, item) => total + item.getDefinition().getGuidePrice() * item.getAmount(), 0);
         const colour = redWhenZero && value === 0 ? "ff0000" : "ffffff";
         return `(Value: <col=${colour}>${Misc.format(value)}</col> coins)`;
+    }
+
+    /** Native tooltip scripts consume one unit price per offer slot. A negative value hides it. */
+    private static offerPrices(container: ItemContainer): bigint[] {
+        return container.getItems().map((item) => item?.isValid() ? BigInt(item.getDefinition().getGuidePrice()) : -1n);
     }
 
     private static freeSlotsText(name: string, freeSlots: number): string {

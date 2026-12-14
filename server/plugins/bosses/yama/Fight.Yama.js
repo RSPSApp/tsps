@@ -94,6 +94,8 @@ class Fight {
     const yama = this.session.spawn(npcs.yama, fight.yamaTile, fight.yamaFace);
     if (!yama) return;
     this.yama = yama;
+    // Routefinds, as seen in the live game (Combat.SMART_PATHING_FLAG).
+    yama.setFlag("combat:smart-pathing");
     yama.__yamaFight = this;
     yama.setAttribute(DEMONBANE_VULNERABILITY_ATTRIBUTE, fight.demonbaneVulnerability);
     Contracts.strengthen(this);

@@ -1,17 +1,31 @@
 # Smart NPC pathing (routefinding pursuit)
 
 Some NPCs chase through the real route finder instead of the naive one-checkpoint pursuit. The
-OSRS Wiki calls the ability "routefinding" and names it on several NPCs: the [tormented
-demons](https://oldschool.runescape.wiki/w/Tormented_demon) "possess the ability to routefind,
-allowing them to move around objects", [Vardorvis](https://oldschool.runescape.wiki/w/Vardorvis/Strategies)
-is "able to chase after players with routefinding", the [Fremennik warband
-berserker](https://oldschool.runescape.wiki/w/Fremennik_warband_berserker) is "able to use
-routefinding, and as such will move around pillars", the [Balance
-Elemental](https://oldschool.runescape.wiki/w/Balance_Elemental) "makes use of routefinding to
-avoid being safe-spotted", [Evelot](https://oldschool.runescape.wiki/w/Secrets_of_the_North)
-"uses routefinding and therefore cannot be safespotted", and the Fortis Colosseum
-[minotaur](https://oldschool.runescape.wiki/w/Minotaur_(Fortis_Colosseum)) "gain[s] the ability
-to routefind and become[s] capable of moving around pillars" under the Red Flag handicap.
+OSRS Wiki calls the ability "routefinding"; an NPC that has it walks around pillars and rocks
+instead of being pinned on them, so it cannot be safespotted.
+
+## Who routefinds
+
+Flagged with `combat:smart-pathing` by the plugin that owns the NPC:
+
+| NPC | Where it is set | Evidence |
+|---|---|---|
+| Araxxor | `Area.Araxxor.js`, at spawn | live capture (see below) |
+| Tormented demons | `Temple.TormentedDemons.js`, on entering the temple | [Wiki](https://oldschool.runescape.wiki/w/Tormented_demon): "They possess the ability to routefind, allowing them to move around objects"; live capture |
+| Vardorvis | `Fight.Vardorvis.js`, at spawn | [Wiki](https://oldschool.runescape.wiki/w/Vardorvis/Strategies): "he is able to chase after players with routefinding" |
+| Fremennik warband berserker, seer, archer | `Enemies.Colosseum.js`, on spawn | [Wiki](https://oldschool.runescape.wiki/w/Fremennik_warband_berserker) (berserker): "able to use routefinding, and as such will move around pillars to reach players"; the seer and archer move as the berserker does. In the Colosseum their own `tendWarband` walk (each to its own tile beside the player) runs instead of the ordinary chase, so the flag does not change their arena movement |
+| Minotaur, Fortis Colosseum, Red Flag only | `Enemies.Colosseum.js`, on spawn | [Wiki](https://oldschool.runescape.wiki/w/Minotaur_(Fortis_Colosseum)): with the handicap "minotaurs will gain the ability to routefind", "impossible to safespot". The plain minotaur is not flagged |
+| Minotaur, Meat and Greet | `MeatAndGreet.Quest.js`, the fight's minotaur | [Wiki](https://oldschool.runescape.wiki/w/Minotaur_(Meat_and_Greet)): "this minotaur CANNOT be safespotted, as he can path around the pillars in the corner of the arena" |
+| Balance Elemental | `Stone.WhileGuthixSleeps.js`, at the fight | [Wiki](https://oldschool.runescape.wiki/w/Balance_Elemental): "makes use of routefinding to avoid being safe-spotted in its melee form". The quest script holds the elemental in place today, so the flag only takes effect where it is let chase |
+| Evelot | `Trail.SecretsOfTheNorth.js`, the fight | [Wiki](https://oldschool.runescape.wiki/w/Secrets_of_the_North): "she uses routefinding and therefore cannot be safespotted" |
+| Yama | `Fight.Yama.js`, at the summon | observed in the live game (no Wiki statement) |
+| Amoxliatl | `Chamber.Amoxliatl.js`, at the rise | observed in the live game (no Wiki statement) |
+| Nex | `Fight.Nex.js`, at the spawn; kept through her forms | observed in the live game (no Wiki statement) |
+| Sol Heredit | `Enemies.Colosseum.js`, on spawn | observed in the live game (no Wiki statement) |
+
+Only Araxxor and the tormented demons have a capture replayed through the engine (below); the rest
+are flagged from the Wiki or from live observation, and "what the recordings settle" is about
+those two.
 
 ## The engine rule
 
@@ -55,10 +69,14 @@ the end of T-1.
 - **The target is read one tick stale.** Reading the target's tile same-tick mispredicts 17 of the
   144 Araxxor steps and 1 of the 50 demon steps; the pre-movement phase's natural read (last
   tick's position) matches.
-- **Stop rule.** The route finder's entity reach shape - any position whose footprint is within
-  one tile of the target's - is the observed stop: the recording hovers at footprint gap 2 for
-  tick after tick while the player circles within a tile, standing still, and the route comes
-  back empty exactly there.
+- **Stop rule.** Two stops, both the route finder's. When the target can be reached, the entity
+  reach shape - any position whose footprint is within one tile of the target's - ends the
+  route and the NPC stands. When it cannot (the player stands north of the rock cluster, where
+  no footprint position can touch them), `moveNear` returns the closest-approach route and the
+  boss walks to the nearest tile it can, then holds there: the recording hovers at footprint
+  gap 2 for tick after tick while the player stays out of reach. All 19 of the recording's
+  stands outside the scripted specials are this second case, so the capture covers the
+  fallback.
 - **The wall.** The clearest single example: the player north of the lair's rock cluster, the
   boss beside it. The naive destination is straight into the rocks with no legal step (the naive
   chase holds the wall, the safespot); the recording walks seven ticks west along the cluster's
@@ -72,15 +90,21 @@ the end of T-1.
 
 `server/tests/smart-pathing.test.cjs` drives both captures through the real Combat cycle, route
 finder and collision map: a size-7 NPC in the lair's tiles and a size-3 NPC in the temple's tiles
-replay every recorded pursuit step (144 and 50), the naive contrast at the wall, the stop rule,
-the flag cleared mid-chase and the dying chase. With the engine change reverted, all six fail.
+replay every recorded pursuit step (144 and 50), the naive chase's counts on the same steps
+(75 and 23 reproduced, no legal step on 7 and 14), the naive contrast at the wall, both stops
+(reached, and the `moveNear` hold), the flag cleared mid-chase and the dying chase. With the
+engine change reverted, 7 of its 10 tests fail (the adjacent stand and the two plugin-flag tests
+do not depend on it).
+
+The flag on each NPC is asserted where the NPC is spawned: the real Araxxor and the real tormented
+demons in the same file; Nex in `nex.test.cjs`, Vardorvis in `vardorvis-capture-gaps.test.cjs`, the
+Colosseum's flagged and unflagged enemies (the plain minotaur stays naive) in `colosseum.test.cjs`,
+Evelot in `remaining-north-parity.test.cjs`. Yama, Amoxliatl, the Meat and Greet minotaur and the
+Balance Elemental spawn deep inside encounters and quest scenes, so their flag is pinned at the
+spawn site in the source.
 
 ## Left out
 
-- The other wiki-named routefinding NPCs (Vardorvis, Amoxliatl, Nex, Sol Heredit, the Fremennik
-  warband, both minotaurs, the Balance Elemental, Evelot, Yama) are not flagged yet: each gets
-  its own capture showing it route around an obstacle a naive NPC sticks on before it is.
-- `moveNear`'s closest-approach fallback for a target no route can reach is implemented but
-  untested: in both captures the player was always reachable whenever the boss was free to
-  pursue.
 - Pets are untouched: they already route through `processFollowing`.
+- The Balance Elemental's quest script blocks its movement, and the Colosseum warband trio's own
+  walk preempts the chase, so the flag is set on them without changing today's arena behaviour.

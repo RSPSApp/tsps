@@ -279,6 +279,14 @@ function build() {
 function onSpawn(npc) {
   const kind = kindOf(npc.getId());
   npc.getCombat().setAttackDelay(SPAWN_ATTACK_DELAY + (TRIO_STAGGER[kind] ?? 0));
+  // Routefinders (Combat.SMART_PATHING_FLAG): the warband trio (Wiki, Fremennik warband berserker:
+  // "able to use routefinding, and as such will move around pillars to reach players"; the trio's
+  // own tendWarband walk takes precedence in the arena), Sol Heredit (as seen in the live game)
+  // and the Red Flag minotaur (Wiki, Minotaur (Fortis Colosseum): "minotaurs will gain the
+  // ability to routefind", "impossible to safespot"; the plain minotaur does not).
+  if (TRIO_KINDS.has(kind) || kind === "sol" || npc.getId() === Waves.ids().minotaurRouting) {
+    npc.setFlag?.("combat:smart-pathing");
+  }
   if (!TRIO_KINDS.has(kind)) return;
   npc.setMovementSteps?.(RUN_STEPS);
   npc.setFlag?.(Shared.core().NPC.WALK_THROUGH_ENTITIES_FLAG);

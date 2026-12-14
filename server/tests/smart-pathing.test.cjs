@@ -13,9 +13,11 @@
 // Guthixian Temple (a 3x3 demon, 50 pursuit steps), driven tile by tile through the real Combat
 // cycle, the real route finder and the real collision map. On every pursuit tick (the target
 // further than adjacent) the engine must take the recorded step, and where the Araxxor recording
-// stands outside its scripted specials it must stand too. The naive chase reproduces only 75 of
-// the 144 recorded Araxxor steps and 23 of the 50 demon steps, and at the Araxxor wall below it
-// has no legal step at all - the safespot this flag exists to remove.
+// stands outside its scripted specials it must stand too (all 19 of those stands are the route
+// finder's moveNear fallback: the player is out of reach behind the rocks, so the boss walks to the
+// nearest tile it can and holds there). The naive chase reproduces only 75 of the 144 recorded
+// Araxxor steps and 23 of the 50 demon steps (asserted below), and at the Araxxor wall below it has
+// no legal step at all - the safespot this flag exists to remove.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -24,6 +26,9 @@ require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const ArxShared = require("../plugins/bosses/araxxor/Shared.Araxxor");
+const ArxArea = require("../plugins/bosses/araxxor/Area.Araxxor");
+const TdShared = require("../plugins/bosses/tormenteddemons/Shared.TormentedDemons");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { Combat } = require("../dist/game/content/combat/Combat");
 const { PathFinder } = require("../dist/game/model/movement/path/PathFinder");
@@ -39,7 +44,8 @@ const TEMPLE = [4070, 4427];
 
 /** The capture's scripted holds, where live pauses pursuit entirely: the spawn animation, and
  *  every acid special (its cannon animation and the pools it leaves), padded for the wind-up.
- *  Outside these the recording's stills are the route finder's own "reached" stop. */
+ *  Outside these the recording's stills are the route finder's own stop: all 19 are the moveNear
+ *  fallback (the player stands where no footprint position can touch them), none a "reached". */
 const HOLDS = [[25, 29], [66, 79], [108, 119], [150, 160], [198, 207], [240, 249], [282, 293],
   [324, 336], [366, 380], [408, 418]];
 
@@ -169,6 +175,33 @@ test("a 3x3 tormented demon replays its recorded pursuit through the temple, ste
   assert.equal(moved, 50, "the capture's pursuit steps");
 });
 
+/** Pursuit steps (the target further than adjacent) a chase takes as recorded, and the ticks
+ *  where it has no legal step at all, for the flagged or the naive chase. */
+function countPursuit(t, trace, npcId, size, flag) {
+  const h = chase(t, npcId, { flag, npcAt: [trace[0][1], trace[0][2]], playerAt: [trace[0][4], trace[0][5]] });
+  let steps = 0, matched = 0, stuck = 0;
+  for (let i = 1; i < trace.length; i++) {
+    const [, x, y, step] = trace[i];
+    const [, prevX, prevY, , prevPx, prevPy] = trace[i - 1];
+    if (step === null || gap([prevX, prevY], [prevPx, prevPy], size) < 2) continue;
+    steps++;
+    h.place([prevX, prevY], [prevPx, prevPy]);
+    h.tick();
+    const [nx, ny] = h.at();
+    if (nx === x && ny === y) matched++;
+    else if (nx === prevX && ny === prevY) stuck++;
+  }
+  h.close();
+  return { steps, matched, stuck };
+}
+
+test("the naive chase reproduces far fewer recorded steps and sticks where the flagged chase walks", (t) => {
+  assert.deepEqual(countPursuit(t, ARAXXOR_TRACE, SEVEN_BY_SEVEN, 7, true), { steps: 144, matched: 144, stuck: 0 });
+  assert.deepEqual(countPursuit(t, ARAXXOR_TRACE, SEVEN_BY_SEVEN, 7, false), { steps: 144, matched: 75, stuck: 7 });
+  assert.deepEqual(countPursuit(t, DEMON_TRACE, THREE_BY_THREE, 3, true), { steps: 50, matched: 50, stuck: 0 });
+  assert.deepEqual(countPursuit(t, DEMON_TRACE, THREE_BY_THREE, 3, false), { steps: 50, matched: 23, stuck: 14 });
+});
+
 // The wall from the Araxxor capture (t=87 of the replay above): the player is north of the boss
 // behind the rock cluster, and from (3634,9819) the naive destination (3634,9820) is straight
 // north into the rocks - no legal step reaches it, so the naive chase holds the wall. The capture
@@ -194,15 +227,82 @@ test("the naive chase sticks at the wall the recording walks around; the flag wa
     "the naive destination itself sits in the rocks");
 });
 
-test("a smart chase stops where the route finder's reach check says reached", (t) => {
-  // From the capture: the boss hovers here (footprint gap 2) for tick after tick while the
-  // player circles within a tile - the entity reach shape accepts the geometry, the route comes
-  // back without waypoints and nothing is queued.
-  const h = chase(t, SEVEN_BY_SEVEN, { npcAt: [3636, 9819], playerAt: [3640, 9827] });
-  h.place([3636, 9819], [3640, 9827]);
+test("a smart chase stands once the route finder says reached (footprints adjacent)", (t) => {
+  // The boss's footprint (7x7 from (3636,9819)) touches the player's tile: the entity reach shape
+  // is satisfied, the route comes back with no waypoints and nothing is queued.
+  const h = chase(t, SEVEN_BY_SEVEN, { npcAt: [3636, 9819], playerAt: [3640, 9826] });
+  h.place([3636, 9819], [3640, 9826]);
   h.tick();
   assert.deepEqual(h.at(), [3636, 9819], "reached: the chase stands");
   assert.equal(h.npc.getMovementQueue().size(), 0, "nothing is queued");
+});
+
+test("a smart chase holds where it can get no nearer to a player it cannot reach (moveNear)", (t) => {
+  // From the capture: the boss hovers here (footprint gap 2) for tick after tick while the player
+  // stands north of the rock cluster. No route reaches them - the same finder without moveNear
+  // fails - so the closest-approach fallback is what holds the boss: no waypoints, nothing queued.
+  const npcAt = [3636, 9819];
+  const playerAt = [3640, 9827];
+  const h = chase(t, SEVEN_BY_SEVEN, { npcAt, playerAt });
+  h.place(npcAt, playerAt);
+  const query = (moveNear) => PathFinder.routeFinder(h.npc).findRoute({
+    level: 0, srcX: npcAt[0], srcY: npcAt[1], srcSize: 7, destX: playerAt[0], destY: playerAt[1],
+    destWidth: 1, destLength: 1, locAngle: 0, locShape: -2, moveNear, blockAccessFlags: 0,
+    maxWaypoints: 25, allowPartialRoute: false, privateArea: null,
+  });
+  assert.equal(query(false).success, false, "PRE: no route reaches the player");
+  assert.equal(query(true).alternative, true, "PRE: moveNear returns the closest-approach route");
+  h.tick();
+  assert.deepEqual(h.at(), npcAt, "the fallback holds the boss where it is");
+  assert.equal(h.npc.getMovementQueue().size(), 0, "nothing is queued");
+});
+
+test("the plugins set the flag on a real Araxxor and on a real tormented demon", (t) => {
+  const h = chase(t, SEVEN_BY_SEVEN, { npcAt: LAIR, playerAt: [3643, 9815] });
+  const session = {
+    area: { isDestroyed: () => false, add() {}, remove() {}, getPlayers: () => [h.p] },
+    player: h.p, fighter: h.p, pattern: ArxShared.PATTERNS[0], eggs: [], minions: [], stash: [], pendingPet: [], corpse: null,
+  };
+  ArxArea.spawnEncounter(session);
+  const queue = core.World.getAddNPCQueue();
+  if (queue.includes(session.npc)) queue.splice(queue.indexOf(session.npc), 1);
+  assert.equal(session.npc.getId(), ArxShared.BOSS_ID, "PRE: the real Araxxor");
+  assert.equal(session.npc.hasFlag(Combat.SMART_PATHING_FLAG), true, "Araxxor spawns smart-pathing");
+
+  // A demon entering the temple area: Temple's postEnter runs on the NPC's first process.
+  for (const id of TdShared.DEMON_IDS) {
+    const demon = core.NPC.create(id, new core.Location(TEMPLE[0], TEMPLE[1], 0));
+    demon.setRegistered(true);
+    demon.setNeedsPlacement(false);
+    core.World.getNpcs().add(demon);
+    t.after(() => core.World.getNpcs().remove(demon));
+    assert.equal(demon.hasFlag(Combat.SMART_PATHING_FLAG), false, "PRE: not flagged before it enters the temple");
+    demon.process();
+    assert.equal(demon.hasFlag(Combat.SMART_PATHING_FLAG), true, "tormented demon " + id + " is smart-pathing in the temple");
+  }
+});
+
+// The remaining routefinders are spawned deep inside encounters and quest scenes that need a whole
+// session to stand up (their own suites drive the fights, not the spawn). Their wiring is pinned at
+// the spawn site: the flag is set within a few lines of the spawn, so removing it fails here.
+// Colosseum, Vardorvis and Nex have behaviour tests in their own suites.
+const SPAWN_SITES = [
+  ["bosses/yama/Fight.Yama.js", "const yama = this.session.spawn(npcs.yama"],
+  ["bosses/amoxliatl/Chamber.Amoxliatl.js", "const boss = this.spawn(this.quest ? npcs.quest : npcs.boss"],
+  ["quests/quests/MeatAndGreet.Quest.js", "scene.minotaur = actor(player, scene, MINOTAUR_NPC_ID"],
+  ["quests/quests/Trail.SecretsOfTheNorth.js", "const evelot = scenes.actor(scene, EVELOT_FIGHT"],
+  ["quests/wgs/Stone.WhileGuthixSleeps.js", "a.boss=spawn(a,BALANCE"],
+];
+
+test("Yama, Amoxliatl, the Meat and Greet minotaur, Evelot and the Balance Elemental are flagged where they spawn", () => {
+  const fs = require("node:fs");
+  for (const [file, anchor] of SPAWN_SITES) {
+    const source = fs.readFileSync(path.resolve(__dirname, "../plugins", file), "utf8");
+    const at = source.indexOf(anchor);
+    assert.notEqual(at, -1, file + ": the spawn site moved, update this test");
+    const near = source.slice(at, at + 700);
+    assert.match(near, /setFlag\??\.?\((["'])combat:smart-pathing\1\)/, file + ": flagged next to its spawn");
+  }
 });
 
 test("clearing the flag mid-chase makes the next tick naive again", (t) => {

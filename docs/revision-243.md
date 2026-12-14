@@ -35,27 +35,22 @@ It refuses changed native dependencies rather than guessing replacements.
 
 ## Reproduce tradeability
 
-Use the companion osrsreboxed-db change adding `--cache-identities` to
-`scripts.items.export_player_tradeability`. From `server/`:
+`item-player-tradeability.json` is imported from osrsreboxed-db's committed, cache-agnostic
+export (`docs/item-player-tradeability.json`, SHA-256 `c49c40486f0d...`) with the importer
+tsps already has. From `server/`, after `yarn build`, on the revision-243 cache:
 
 ```sh
-node scripts/export-cache-item-identities.cjs \
-  caches/osrs-243_2026-12-09 /tmp/cache-item-identities.json
-```
-
-From the dumper checkout, with its ordinary Python dependencies installed:
-
-```sh
-python -m scripts.items.export_player_tradeability \
-  --cache-identities /tmp/cache-item-identities.json \
-  --out /path/to/tsps/server/data/definitions/item-player-tradeability.json
+node scripts/import-osrs-item-tradeability.mjs \
+  --source /path/to/osrsreboxed-db/docs/item-player-tradeability.json \
+  --audit /tmp/tradeability-audit.json \
+  --out data/definitions/item-player-tradeability.json
 # Repeat with --check to verify identical output.
 ```
 
-The generated output contains 15370 applicable policies and 3479 diagnostics.
-Forty-one stale Wiki/cache identity matches (35 bones in vinegar, 2 nets, 4 now "Null") are excluded and explicitly diagnosed;
-the server uses its existing native-cache fallback for those items. This is an
-identity-safe import, **not** a fresh Wiki policy scrape or a claim that the
+It accepts 15370 policies and rejects 427 (423 `cache-name-mismatch`, 4 `cache-placeholder`),
+41 more than on revision 242: the 35 bones in vinegar, the two insect nets and four Halloween
+items that are now "Null". The server uses its existing native-cache fallback for those items.
+This is an identity-safe import, **not** a fresh Wiki policy scrape or a claim that the
 renamed items' Wiki policies have been independently revalidated.
 
 ## Browser labels

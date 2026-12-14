@@ -122,7 +122,9 @@ test('The Fremennik Isles troll cave is multicombat down to the rope bridge', ()
   const { Location } = require('../dist/game/model/Location');
   const multi = (x, y, z = 1) => AreaManager.inMulti({ getArea: () => null, getLocation: () => new Location(x, y, z) });
   // Walkable corners and the frenzied trolls' spawns (#6715 item 5, Wiki: Ice Troll Caves).
-  for (const [x, y] of [[2374, 10287], [2410, 10290], [2394, 10300], [2395, 10264], [2393, 10280]]) {
+  for (const [x, y] of [[2374, 10287], [2410, 10290], [2394, 10300], [2395, 10264], [2393, 10280],
+    // The regular trolls' side, behind rock, reached by the western entrance.
+    [2415, 10284], [2406, 10259], [2405, 10265], [2410, 10277]]) {
     assert.equal(multi(x, y), true, `${x},${y}`);
   }
   assert.equal(multi(2394, 10252), false, "across the bridge, the Ice Troll King's lair");

@@ -7,9 +7,36 @@ import { ClientPacket, createPacket, queuePacket } from "../../../network/packet
 import { sendChat } from "../../../network/serverConnection/outgoing/inventoryChat";
 import type { WidgetInputControllerDeps, WidgetInputFrame } from "./widgetInputTypes";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
+import { ENTERED_AMOUNT, parseEnteredAmount } from "./enteredAmount";
 
 /** chatbox:0, whose key listener (script 73) types into the chat line and sends it. */
 const CHATBOX_TYPING_UID = (162 << 16) | 0;
+
+/** The dynamic child holding a build menu option's number, "1:", which script 1631 writes. */
+const BUILD_OPTION_NUMBER_SLOT = 6;
+
+/**
+ * A number key picks the build menu option with that number, through the option's own key listener
+ * (script 1632: flash, click sound, resume). Script 1631 numbers only the options the player can
+ * build; false for any other key.
+ */
+function pickBuildMenuOption(
+    deps: WidgetInputControllerDeps,
+    widgetManager: WidgetManager,
+    keyEvent: WidgetInputFrame["input"]["keyEvents"][number],
+): boolean {
+    const number = keyEvent.keyPressed - 48;
+    if (number < 1 || number > 9) return false;
+    for (const w of widgetManager.getGroup?.(458)?.widgetsByUid.values() ?? []) {
+        if (!w.eventHandlers?.onKey || widgetManager.isEffectivelyHidden(w.uid)) continue;
+        const label = w.children?.find((child) => child?.childIndex === BUILD_OPTION_NUMBER_SLOT);
+        if (label?.text !== `${number}:`) continue;
+        deps.getCs2Vm().invokeEventHandler(w, "onKey",
+            { mouseX: 0, mouseY: 0, keyTyped: keyEvent.keyTyped, keyPressed: keyEvent.keyPressed });
+        return true;
+    }
+    return false;
+}
 
 /** The construction build menu (458) is open: it owns every key. */
 function isConstructionOpen(widgetManager: WidgetManager): boolean {
@@ -46,6 +73,9 @@ export function processConstructionKeyboardInput(
                     sendChat(friendsChat ? text.slice(1) : text, friendsChat ? "friends_chat" : "public", friendsChat ? 2 : 0);
                     vars.setVarcString(335, "");
                 }
+            } else if (!text && pickBuildMenuOption(deps, widgetManager, keyEvent)) {
+                // With a message already started, digits are part of it.
+                continue;
             } else if (keyEvent.keyPressed >= 32 && text.length < 80) {
                 vars.setVarcString(335, text + String.fromCharCode(keyEvent.keyPressed));
             }
@@ -135,7 +165,7 @@ export function processWidgetKeyboardInput(
                         deps.getCs2Vm().inputDialogString.length > 0 &&
                         deps.getCs2Vm().onInputDialogComplete
                     ) {
-                        const value = parseInt(deps.getCs2Vm().inputDialogString, 10) || 0;
+                        const value = parseEnteredAmount(deps.getCs2Vm().inputDialogString);
                         console.log(`[InputDialog] Submitting value: ${value}`);
                         deps.getCs2Vm().onInputDialogComplete?.("count", value);
                     } else if (deps.getPendingInputDialogAction() || deps.getPendingTradeQuantityAction()) {
@@ -150,14 +180,13 @@ export function processWidgetKeyboardInput(
                     deps.getCs2Vm().inputDialogString = "";
                     deps.getVarManager().setVarcString(335, "");
                 } else if (keyEvent.keyPressed > 0) {
-                    // Regular character input - only accept digits for quantity dialogs
                     const char = String.fromCharCode(keyEvent.keyPressed);
-                    // For bank quantity dialogs, only accept digits
+                    // Quantity dialogs take digits, then at most one k, m or b
                     if (
                         (deps.getPendingInputDialogAction() || deps.getPendingTradeQuantityAction()) &&
-                        !/^\d$/.test(char)
+                        !ENTERED_AMOUNT.test(deps.getCs2Vm().inputDialogString + char)
                     ) {
-                        continue; // Skip non-digit characters
+                        continue;
                     }
                     // Limit input length (OSRS limits vary by dialog type, 12 for counts, 80 for names)
                     const maxLen = deps.getCs2Vm().inputDialogType === 3 ? 80 : 12;

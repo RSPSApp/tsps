@@ -1865,7 +1865,7 @@ module.exports = function registerOcellus(api) {
   api.persistAttribute(ATTR_MET, false);
   api.onPlayerLogin(sendMet);
   api.onNpcsInteraction(["Hooded Figure", "Ocellus"], { "Talk-to": proceed, Proceed: proceed });
-  for (const name of ["Saradomin Censer", "Armadylean Censer", "Zarosian Censer", "Bandosian Censer"]) api.onObjectInteraction(name, { Interact: interactCenser });
+  for (const name of ["Saradomin Censer", "Armadylean Censer", "Ancient Censer", "Bandosian Censer"]) api.onObjectInteraction(name, { Interact: interactCenser });
   api.onObjectInteraction("Gap", { Jump: jumpStone });
   api.onObjectRoute(routeStone);
   api.onWalkRoute(walkRoute);

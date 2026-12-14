@@ -946,8 +946,14 @@ test('the ancient chest reports its loot once, leaving the pet to the pet path',
     Rewards.openChest({ player: logger });
     const obtained = events.filter((event) => event.name === 'collection-log:obtain').map((event) => [event.itemId, event.amount]);
     assert.deepEqual(obtained, [[21034, 1], [22386, 1], [560, 100]], 'the chest\'s items, not the pet');
+    const tracked = events.filter((event) => event.name === 'loot-tracker:add');
+    assert.equal(tracked.length, 1);
+    assert.equal(tracked[0].source, 70);
+    assert.equal(tracked[0].category, 3);
+    assert.deepEqual(tracked[0].items, [[21034, 1], [22386, 1], [560, 100]]);
     Rewards.openChest({ player: logger });
     assert.equal(events.filter((event) => event.name === 'collection-log:obtain').length, 3, 'reopening adds nothing');
+    assert.equal(events.filter((event) => event.name === 'loot-tracker:add').length, 1, 'reopening tracks nothing');
     raid.destroy();
   } finally {
     Shared.bind(fakeApi());

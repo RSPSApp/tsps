@@ -713,7 +713,7 @@ export enum Opcodes {
     CLIENTTYPE = 6519,
     LOGIN_LOGOUT_NOTIFY = 6520,
     MOBILE_KEYBOARDHIDE = 6521,
-    /** Shows the mobile keyboard for chat input. Pops 1 string (hint text) and 1 int (keyboard type). */
+    /** Shows the mobile keyboard for chat input. Pops 1 string (hint text) and 2 ints (keyboard type first). */
     MOBILE_KEYBOARDSHOW = 6522,
     /** Alternative mobile keyboard show variant. Pops 1 string and 1 int. */
     MOBILE_KEYBOARDSHOW2 = 6523,
@@ -1003,6 +1003,8 @@ export enum Opcodes {
     TOSTRING_LONG = 4125,
     TOSTRING_SPACER_LONG = 4126,
     SAFEPARSEINT = 4127,
+    /** string_isempty (revision 243): pops a string, pushes 1 when it has no characters. */
+    STRING_ISEMPTY = 4128,
     OC_CATEGORY = 4219,
     OC_ID = 4223,
     OC_BYID = 4224,

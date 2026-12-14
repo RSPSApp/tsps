@@ -952,12 +952,18 @@ function searchChest(player, clickType) {
   const rewards = resolveEquipmentRewards(player, rolled);
   // Other plugins' items join the loot, in its window (His Faithful Servants' strange icon comes
   // first: BarrowsMiniQuest.bin tick 885, trail_rewardinv's slot 0).
+  // Snapshot rolled Barrows rewards before listeners (e.g. His Faithful Servants' Strange icon) append extra items.
+  const tracked = rewards.filter((item) => item.getAmount() > 0).map((item) => [item.getId(), item.getAmount()]);
   pluginApi.emitCustomEvent("barrows:chest-rewards", { player, run, rewards });
   run.chests++;
   run.looted = true;
   for (const item of rewards) {
     player.getInventory().forceAdd(player, item);
     pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: item.getId(), amount: item.getAmount() });
+  }
+  if (tracked.length > 0) {
+    // Enum 4976: 61 = "Barrows" (rsprox 1002134 tick 2944 sends category 3)
+    pluginApi.emitCustomEvent("loot-tracker:add", { player, source: 61, category: 3, items: tracked });
   }
   // The Wiki's "the arrangement of the doors and rooms will shift" (see LOOTED_SHAKE).
   randomiseLayout(run);

@@ -248,7 +248,7 @@ function catchNpc({ player, npc, npcId }) {
   if (!available(npc) || !nearby(player, npc)) return true;
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
-  const net = [I.BUTTERFLY_NET, I.MAGIC_BUTTERFLY_NET].includes(weapon);
+  const net = [I.INSECT_NET, I.MAGIC_INSECT_NET].includes(weapon);
   const def = butterfly;
   const name = creatureName(def);
   const required = net ? def.level : def.hands;
@@ -278,7 +278,7 @@ function catchNetted(player, npc, npcId, def, weapon) {
   if (!exchange(player, inputs, outputs, false)) { player.getInventory().full(); return; }
   C.cancel(player);
   player.getSkillManager().stopSkillable();
-  const improved = weapon === I.MAGIC_BUTTERFLY_NET;
+  const improved = weapon === I.MAGIC_INSECT_NET;
   player.performAnimation(new H.core.Animation(improved ? ANIM.NET : ANIM.OLD_NET));
   player.getPacketSender().sendSound(NET_THROW_SOUND, 1, 0);
   lastNetThrow.set(player, H.tick);
@@ -382,7 +382,7 @@ function catchImpling(player, npc, npcId, def) {
   if (!attempt.allow) return;
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
-  const net = [I.BUTTERFLY_NET, I.MAGIC_BUTTERFLY_NET].includes(weapon);
+  const net = [I.INSECT_NET, I.MAGIC_INSECT_NET].includes(weapon);
   const jarred = player.getInventory().contains(I.IMPLING_JAR);
   const puro = inPuroPuro(player);
   if (!jarred && (net || puro)) { player.sendMessage(NO_JAR_MESSAGE); return; }
@@ -402,8 +402,8 @@ function catchImpling(player, npc, npcId, def) {
   }
   C.cancel(player);
   player.getSkillManager().stopSkillable();
-  player.performAnimation(new H.core.Animation(net ? weapon === I.MAGIC_BUTTERFLY_NET ? ANIM.NET : ANIM.OLD_NET : ANIM.IMPLING_HANDS));
-  const improved = !net || weapon === I.MAGIC_BUTTERFLY_NET;
+  player.performAnimation(new H.core.Animation(net ? weapon === I.MAGIC_INSECT_NET ? ANIM.NET : ANIM.OLD_NET : ANIM.IMPLING_HANDS));
+  const improved = !net || weapon === I.MAGIC_INSECT_NET;
   if (!chance(player, def, improved ? 20 / 256 : 0, required)) {
     player.sendMessage("The creature slips away."); return;
   }

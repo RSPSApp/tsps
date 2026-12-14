@@ -267,7 +267,7 @@ function rows() {
     {
       name: "Hunter butterfly", skill: "HUNTER", original: I.RUBY_HARVEST, output: I.SAPPHIRE_GLACIALIS,
       inputs: [[I.BUTTERFLY_JAR]],
-      prepare: p => p.getEquipment().set(core.Equipment.WEAPON_SLOT, new Item(I.BUTTERFLY_NET)),
+      prepare: p => p.getEquipment().set(core.Equipment.WEAPON_SLOT, new Item(I.INSECT_NET)),
       action: (p, t) => npc(p, N.RUBY_HARVEST, "Catch", t),
     },
     farmingRow(),

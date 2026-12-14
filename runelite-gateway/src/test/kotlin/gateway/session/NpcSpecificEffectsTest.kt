@@ -13,7 +13,7 @@ import io.netty.buffer.Unpooled
 import net.rsprot.compression.HuffmanCodec
 import net.rsprot.compression.provider.DefaultHuffmanCodecProvider
 import net.rsprot.protocol.game.outgoing.specific.NpcAnimSpecific
-import net.rsprot.protocol.game.outgoing.specific.NpcSpotAnimSpecific
+import net.rsprot.protocol.game.outgoing.specific.NpcSpotAnimSpecificV2
 import net.rsprot.protocol.message.OutgoingGameMessage
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -41,7 +41,7 @@ class NpcSpecificEffectsTest {
         assertTrue(effects.handle(anim(32000, 12207, 255)))
         assertTrue(effects.handle(spot(32000, 3353, 255, 65535, 65535)))
         assertEquals(NpcAnimSpecific(32000, 12207, 255), sent[0])
-        assertEquals(NpcSpotAnimSpecific(32000, 3353, 255, 65535, 65535), sent[1])
+        assertEquals(NpcSpotAnimSpecificV2(32000, 3353, 255, 65535, 65535), sent[1])
         assertEquals(2, flushed)
         mirror.release()
     }
@@ -54,8 +54,8 @@ class NpcSpecificEffectsTest {
         effects.handle(spot(10, 3353, 2, 120, 30))
         effects.handle(spot(10, -1, 3, 0, 0))
         assertEquals(NpcAnimSpecific(10, 65535, 0), sent[0])
-        assertEquals(NpcSpotAnimSpecific(10, 3353, 2, 120, 30), sent[1])
-        assertEquals(NpcSpotAnimSpecific(10, 65535, 3, 0, 0), sent[2])
+        assertEquals(NpcSpotAnimSpecificV2(10, 3353, 2, 120, 30), sent[1])
+        assertEquals(NpcSpotAnimSpecificV2(10, 65535, 3, 0, 0), sent[2])
         mirror.release()
     }
 
@@ -100,7 +100,7 @@ class NpcSpecificEffectsTest {
         a.handle(anim(10, 12207, 0))
         b.handle(spot(10, 3353, 2, 0, 30))
         assertEquals(listOf(NpcAnimSpecific(10, 12207, 0)), firstSent)
-        assertEquals(listOf(NpcSpotAnimSpecific(10, 3353, 2, 0, 30)), secondSent)
+        assertEquals(listOf(NpcSpotAnimSpecificV2(10, 3353, 2, 0, 30)), secondSent)
         assertFalse(a.handle(gateway.tsps.TspsPacket(TspsServerPacket.TICK, ByteArray(8))))
         first.release(); second.release()
     }

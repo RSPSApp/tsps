@@ -733,6 +733,11 @@ module.exports = function registerForgettableTaleQuest(api) {
       : "getting-the-seeds-talking-to-the-rowdy-dwarf";
   }
 
+  /** The Keldagrim tasks ask whether this quest owns a giver's Talk-to: the rowdy dwarf, as rowdyVariant answers. */
+  function keldagrimGiverHeld(event) {
+    if (event.giver === "Rowdy dwarf" && rowdyVariant(event.player)) event.held = true;
+  }
+
   function gaussVariant(player) {
     const stage = stageOf(player);
     if (stage < STAGE_BEER_GIVEN || stage >= STAGE_RIND_ASKED) return null;
@@ -839,7 +844,8 @@ module.exports = function registerForgettableTaleQuest(api) {
     if (!QUEST_NPC_IDS.has(npcId)) return;
     const raw = String(event.text ?? "");
 
-    if (raw.includes("[item]")) {
+    // Only the quest's own request: the rowdy dwarf's Keldagrim tasks fill their own [item] (Tasks.Keldagrim.js).
+    if (raw.includes("[item]") && event.playing?.page === PAGE) {
       event.text = raw.replace(/\[item\]/g, itemName(ensureRequestedItem(player)));
     } else if (raw.includes("[company name]")) {
       event.text = raw.replace(/\[company name\]/g, companyName(player));
@@ -1675,6 +1681,7 @@ module.exports = function registerForgettableTaleQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("brewing:quest-brew", questBrew);
   api.onCustomEvent("brewing:brewed", stoutBrewed);

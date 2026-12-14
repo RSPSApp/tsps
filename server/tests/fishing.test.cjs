@@ -750,6 +750,26 @@ test("a reward modifier can add one fish without duplicating a trophy or the cat
   assert.equal(catches, 2);
 });
 
+test("fishing publishes a substitute tool's cast and loop sequences", async () => {
+  const { core, fisher, spot, start, ticks } = await fishingLoop({
+    emitCustomEvent(name, request) {
+      if (name !== "fishing:tool") return;
+      request.variant = { ...request.variants[0], baitless: true, animationId: 6703, loopAnimationId: 6704 };
+    },
+  });
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  const pool = spot(N.ROD_FISHING_SPOT_10, 7);
+  const barehanded = fisher();
+  const withRod = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 10]] });
+  await withRandom(0.02, async () => {
+    start(barehanded, pool, "Lure");
+    start(withRod, pool, "Lure");
+    ticks(4);
+    assert.deepEqual(barehanded.animations, [6703, 6704]);
+    assert.deepEqual(withRod.animations, [622, 623]);
+  });
+});
+
 test("fishing spots roll on the Wiki's tick lengths after the captured first roll", async () => {
   const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop();
   const { ItemIdentifiers: I, NpcIdentifiers: N } = core;

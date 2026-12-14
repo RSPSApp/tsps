@@ -94,6 +94,10 @@ function farmFor(player) {
         farm = { offset: Math.floor(Math.random() * 31) * Model.MINUTE, patches: {}, tools: {}, autoWeed: false };
         player.setAttribute(FARM_ATTRIBUTE, farm);
     }
+    // "farming:player-growth-rate": a league's farming ticks come every minute, not five, for its characters only.
+    const own = { player, rate: 1 };
+    core.PluginManager.emitCustomEvent("farming:player-growth-rate", own);
+    Model.setPlayerGrowthRate(own.rate);
     Model.applyGrowthRate(farm, Date.now());
     return farm;
 }
@@ -143,6 +147,8 @@ function runPending(player, all = false) {
     if (!queue) return;
     for (const entry of queue.filter(entry => all || entry.at <= workTick)) {
         queue.splice(queue.indexOf(entry), 1);
+        // The growth rate is module state set as a farm is read: read this player's before their delayed action runs.
+        farmFor(player);
         entry.action();
     }
     if (!queue.length) PENDING.delete(player);
@@ -751,7 +757,7 @@ function cure(player, patch, useItem = true, usedId) {
         animate(player, ANIM.PRUNE_BRANCH);
         sound(player, SOUND.PRUNE_BRANCH);
         after(player, 3, () => {
-            if (!Model.willowBranches(state, Date.now()) || !give(player, Data.itemId("Willow branch"))) return;
+            if (stateFor(player, patch) !== state || !Model.willowBranches(state, Date.now()) || !give(player, Data.itemId("Willow branch"))) return;
             animate(player, -1);
             state.branches--;
             spam(player, "You cut a branch from the willow tree.");
@@ -1487,7 +1493,7 @@ function schedule(player) {
     const now = Date.now();
     const due = Math.min(Model.nextDue(farmFor(player)), seedlingDue.get(player) ?? Infinity, now + SWEEP_MS);
     if (due <= now) { immediate.add(player); return; }
-    const minute = Math.ceil(due / Model.growthDuration(1));
+    const minute = Math.ceil(due / Model.worldGrowthDuration(1));
     let players = dueByMinute.get(minute);
     if (!players) dueByMinute.set(minute, players = new Set());
     players.add(player);
@@ -1517,7 +1523,7 @@ function farmingTick() {
         if (here !== tile) { nearPatches.set(player, here); syncNearby(player); }
     }
     // Due players are bucketed by a minute of growth: a real minute at OSRS's speed.
-    const minute = Math.floor(Date.now() / Model.growthDuration(1));
+    const minute = Math.floor(Date.now() / Model.worldGrowthDuration(1));
     // Visit occupied buckets instead of replaying every minute after a long pause.
     for (const [dueMinute, due] of dueByMinute) {
         if (dueMinute > minute) continue;
@@ -1572,8 +1578,9 @@ function growthClock(request) {
     const { player, at } = request;
     if (!player || !Number.isFinite(at)) return;
     const minutes = Data.FORMULAS.growth.tickMinutes;
+    const { offset } = farmFor(player);
     request.period = request.weeds ? minutes * Model.MINUTE : Model.growthDuration(minutes);
-    request.nextAt = Model.nextGrowth(at, minutes, farmFor(player).offset, request.weeds ? 1 : undefined);
+    request.nextAt = Model.nextGrowth(at, minutes, offset, request.weeds ? 1 : undefined);
 }
 function noteSeedling(player, at) {
     if (!tracked.has(player) || !Number.isFinite(at)) return;

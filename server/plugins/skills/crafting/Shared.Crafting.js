@@ -203,6 +203,7 @@ function startMaking(player, {
     }
     stop() {
       super.stop();
+      api.emitCustomEvent("skills:production-ended", { player });
       if (player.getAttribute(CRAFTING_TASK_ATTRIBUTE) === this) {
         player.setAttribute(CRAFTING_TASK_ATTRIBUTE, null);
       }

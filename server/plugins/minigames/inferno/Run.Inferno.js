@@ -32,9 +32,10 @@ const ATTR_PAUSED_AT_MS = "inferno:paused-at-ms";
 const TICK_MS = 600;
 const WAVE_MESSAGE_COLOUR = "ef1020";
 // rsprox 20261116T222326 (three jumps in): Wave 1 is called 21 ticks after the landing. A run
-// resumed after a logout has no capture; it keeps the old 10.
+// resumed at a login calls its wave 15 ticks after the login's first tick (live's one resumed run:
+// "Wave: 66" on its 15th tick, where 10 put ours on the 9th).
 const FIRST_WAVE_AFTER_LANDING_TICKS = 21;
-const FIRST_WAVE_DELAY_TICKS = 10;
+const FIRST_WAVE_AFTER_LOGIN_TICKS = 16;
 // Live (80 completions in the Inferno recordings): the last creature's removal, "Wave completed!",
 // the song to silence and jingle 76 land on one tick, and the next wave's red message comes 6
 // ticks after that tick.
@@ -51,8 +52,10 @@ const NO_SONG_FADES = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeIn
 const SONG_AFTER_COMPLETION_TICKS = 8;
 const SONG_LOOP_TICKS = 501;
 // A run's own song starts ten ticks in (live: the track starts 10 ticks after the landing, 11
-// before wave 1's message; a resumed run has no capture of it).
+// before wave 1's message). A resumed run's starts on the login's 4th recorded tick (live's one
+// resumed run), the same one tick earlier than its recorded tick as the wave's.
 const SONG_AFTER_START_TICKS = 10;
+const SONG_AFTER_LOGIN_TICKS = 5;
 // Wave 68's completion to the message box that opens the Zuk transition (Zuk.Inferno.js stages the rest).
 const ZUK_WAVE_DELAY_TICKS = 10;
 // Live (inferno2 [2090]/[2095]): Zuk falls, and the player is put out five ticks later.
@@ -312,11 +315,12 @@ function offlineTicks(pausedAtMs) {
 
 // `savedElapsed` and `pausedAtMs` are a run's clock coming back from a pause (resumeRun); a fresh run
 // always starts its own, so whatever an abandoned save left behind cannot stretch it.
-function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DELAY_TICKS, savedElapsed = 0, pausedAtMs = 0) {
+// `resumed` keeps the player on the tile they logged in on; only the landing puts them in the middle.
+function startRun(player, wave, supportHitpoints, firstWaveTicks, savedElapsed = 0, pausedAtMs = 0, resumed = false) {
   const area = createArea();
   area.enter(player);
   player.setNpcViewDistance?.(ARENA_NPC_VIEW_DISTANCE);
-  player.moveTo(tile(CENTRE));
+  if (!resumed) player.moveTo(tile(CENTRE));
   const session = {
     player,
     area,
@@ -329,13 +333,13 @@ function startRun(player, wave, supportHitpoints, firstWaveTicks = FIRST_WAVE_DE
     zuk: null,
     zukDown: false,
     nextWaveAt: cycle() + firstWaveTicks,
-    songAt: cycle() + SONG_AFTER_START_TICKS,
+    songAt: cycle() + (resumed ? SONG_AFTER_LOGIN_TICKS : SONG_AFTER_START_TICKS),
     exitAt: -1,
     waveStartAt: -1,
     logoutRequested: false,
     paused: false,
     pausedAt: -1,
-    previousPlayerTile: tile(CENTRE),
+    previousPlayerTile: player.getLocation().clone(),
   };
   // The clock counts this process's cycles back to the run's first one; a resumed run puts its saved
   // ticks in front of them, plus the ticks it spent put away, so the length is the whole span from its
@@ -785,12 +789,12 @@ function riseMeleer(session, npc) {
   npc.performAnimation(new Animation(MELEER_RISE_ANIM));
   areaSound(session, MELEER_RISE_SOUND, npc.getLocation(), SOUND_RADIUS);
   npc.setUntargetable(false);
-  // Live holds the rise tile for the rise animation before it moves again: risen with its
-  // north-east tile on the player, the first step off that overlap is a walk packet 3-6 ticks
-  // after the rise (inferno1 [2526->2530], [5497->5500], [5664->5668], [7692->7695];
-  // blobs_meleers [766->770], [9530->9534]), never on the rise tick. Scripted movement stops
-  // the step-off (Combat.processNpcUnderTarget) for those ticks; released, it steps off the
-  // shortest way as live does, one tile for a corner overlap.
+  // Live holds the rise tile for the rise animation before it moves again: risen over the
+  // player, its first step is a walk packet 3-5 ticks after the rise (inferno1 [2526->2530],
+  // [5497->5500], [5664->5668], [7692->7695]), never on the rise tick. Scripted movement stops
+  // the step-off (Combat.processNpcUnderTarget) for those ticks; released, it takes the random
+  // cardinal step any NPC over its target takes, so it can stay over the player a while
+  // (inferno1 [7854]: E, W, E, E, then S clears it).
   npc.setScriptedMovement(true);
   monsters.later(npc, MELEER_RISE_HOLD_TICKS, () => npc.setScriptedMovement(false));
   npc.__infernoDigging = false;
@@ -1312,8 +1316,9 @@ function saveRun(player, session) {
   player.getMovementQueue().setBlockMovement(false);
 }
 
-// A run kept over a logout between waves starts again at the next wave, from the middle of the
-// arena, with the supports as they stood. Anyone left inside without a run is put back outside,
+// A run kept over a logout between waves starts again at the next wave, with the supports as they
+// stood, and the player where they logged out: live's resumed run has them on their logout tile, not
+// in the middle (the run that paused at wave 65 logged out and back in on (2271,5353)). Anyone left inside without a run is put back outside,
 // and a run saved by someone who had already left the arena is dropped, as the Fight Caves do:
 // a way out past canTeleport (a staff teleport, another plugin's move) left the wave set, and the
 // next login started a fresh run wherever they were.
@@ -1323,8 +1328,8 @@ function resumeRun({ player }) {
     // Live's clock rides the pause: its resumed run reports "Duration: 1:59:05" for a run that was
     // saved mid-way, so the ticks it had run for, and the ones it spent put away, are put back in front
     // of this login's.
-    startRun(player, wave, player.getAttribute(ATTR_SUPPORTS) ?? null, FIRST_WAVE_DELAY_TICKS,
-      Number(player.getAttribute(ATTR_ELAPSED_TICKS)) || 0, Number(player.getAttribute(ATTR_PAUSED_AT_MS)) || 0);
+    startRun(player, wave, player.getAttribute(ATTR_SUPPORTS) ?? null, FIRST_WAVE_AFTER_LOGIN_TICKS,
+      Number(player.getAttribute(ATTR_ELAPSED_TICKS)) || 0, Number(player.getAttribute(ATTR_PAUSED_AT_MS)) || 0, true);
   } else if (inArena(player)) {
     player.moveTo(exitTile());
   } else if (wave !== 0) {

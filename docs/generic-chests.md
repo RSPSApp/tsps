@@ -18,3 +18,6 @@ Lumbridge chest at 3192,3273.
 | Shut (open chest) | `human_closechest` (535), synth 51 | closed loc back |
 
 Open sends no chat line on these chests. Shut was only recorded without a walk, so it acts on the handler tick. Two clicks on one chest in the same tick swap it once.
+
+The sinister chest ([key-chests.md](key-chests.md)) shows `chestopen` while it is open. Shut does nothing to it then
+(`HeldOpen.js`): the key chest closes itself, back to its own closed loc.

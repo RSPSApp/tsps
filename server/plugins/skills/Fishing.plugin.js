@@ -692,7 +692,7 @@ function findTool(player, tool) {
   const found = tool.variants.find((variant) => variant.level <= level && agility >= (variant.agility ?? 1) &&
     (variant.ids.length === 0 || variant.ids.some(has))) ?? null;
   if (found) return found;
-  // Content may stand in for the tool ("fishing:tool", a league relic's harpoon that fishes as any of them).
+  // Content may stand in for the tool ("fishing:tool") and supply its own start and loop sequences.
   const request = { player, variants: tool.variants, variant: null };
   pluginApi?.emitCustomEvent("fishing:tool", request);
   return request.variant;
@@ -1008,7 +1008,8 @@ function landCatch(player, tool, variant, caught, spotId = null) {
 }
 
 function startFishing(player, npc, tool, activeSessions) {
-  if (!hasToolRequirements(player, tool)) {
+  const variant = hasToolRequirements(player, tool);
+  if (!variant) {
     return true;
   }
 
@@ -1035,7 +1036,7 @@ function startFishing(player, npc, tool, activeSessions) {
 
   spam(player, tool.startMessage);
 
-  player.performAnimation(new Animation(tool.animationId));
+  player.performAnimation(new Animation(variant.animationId ?? tool.animationId));
   return true;
 }
 
@@ -1144,15 +1145,16 @@ class FishingTask extends Task {
 
       if (this.cycle === session.followMessageTick) {
         spam(player, session.tool.followMessage);
-        player.performAnimation(new Animation(session.tool.animationId));
+        player.performAnimation(new Animation(variant.animationId ?? session.tool.animationId));
       }
 
       // rsprox captures: the animation restarts on every roll, caught or not.
       const { animateOnRoll, barehand } = session.tool;
+      const loopAnimationId = variant.loopAnimationId ?? session.tool.loopAnimationId;
       if (barehand) {
-        if (this.cycle < session.nextCatchTick) player.performAnimation(new Animation(session.tool.loopAnimationId));
+        if (this.cycle < session.nextCatchTick) player.performAnimation(new Animation(loopAnimationId));
       } else if (!animateOnRoll && this.cycle >= session.nextAnimationTick) {
-        player.performAnimation(new Animation(session.tool.loopAnimationId));
+        player.performAnimation(new Animation(loopAnimationId));
         session.nextAnimationTick = this.cycle + FISHING_ANIMATION_INTERVAL_TICKS;
       }
 
@@ -1161,7 +1163,7 @@ class FishingTask extends Task {
       }
       session.nextCatchTick = this.cycle + catchInterval(player, session.tool);
       SkillingTimer.roll(player, session.nextCatchTick, this.cycle);
-      if (animateOnRoll && !barehand) player.performAnimation(new Animation(session.tool.loopAnimationId));
+      if (animateOnRoll && !barehand) player.performAnimation(new Animation(loopAnimationId));
 
       let caught = rollCatch(player, session.tool, Math.random, variant.bonus);
       // Content may turn a miss into a catch ("fishing:attempt", a league relic's second chance): the best fish the player can land.

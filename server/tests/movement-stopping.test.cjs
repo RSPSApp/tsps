@@ -19,6 +19,7 @@ const { Boundary } = require('../dist/game/model/Boundary');
 const { RegionManager } = require('../dist/game/collision/RegionManager');
 const { World } = require('../dist/game/World');
 const { MovementQueue } = require('../dist/game/model/movement/MovementQueue');
+const { ClientConnection } = require('../dist/net/NetworkBuilder');
 
 const SPADE = 952;
 const actions = new Map();
@@ -124,6 +125,60 @@ function stepActor(t, policy, { player = false, run = false } = {}) {
   assert.equal(queue.getMobility().canMove(), true);
   return { mobile, area, queue, start, writes };
 }
+
+test('a real-time controller can take movement input without overtaking queued world clicks', async t => {
+  const { mobile: player, queue, start } = stepActor(t, undefined, { player: true });
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {} };
+  const connection = new ClientConnection(channel);
+  connection.player = player;
+  const accepted = [], keyboardEvents = [];
+  let immediate = false;
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => {
+    if (name === 'player:immediate-move') event.immediate = immediate;
+    if (name === 'player:world-input') {
+      accepted.push(event.packet.worldX);
+      event.handled = true;
+    }
+    if (name === 'player:before-movement-input') {
+      keyboardEvents.push('before');
+      event.handled = event.packet.active;
+    }
+    if (name === 'player:movement-input') keyboardEvents.push('ordinary');
+  });
+  const move = x => ({ type: 'move', worldX: start.getX() + x, worldY: start.getY(), modifierFlags: 0 });
+  await connection.dispatch([move(1)]);
+  immediate = true;
+  await connection.dispatch([move(2)]);
+  assert.deepEqual(accepted, []);
+  connection.processTurnPackets();
+  assert.deepEqual(accepted, [move(1).worldX, move(2).worldX]);
+  await connection.dispatch([move(3)]);
+  assert.equal(accepted.at(-1), move(3).worldX);
+  queue.setBlockMovement(true);
+  await connection.dispatch([move(4)]);
+  assert.equal(accepted.at(-1), move(3).worldX);
+  await connection.dispatch([{ type: 'movement_input', active: true }, { type: 'movement_input', active: false }]);
+  assert.deepEqual(keyboardEvents, ['before', 'before', 'ordinary']);
+});
+
+test('movement sync keeps another controller’s destination until its owner clears it or the queue resets', t => {
+  const { mobile, queue, start } = stepActor(t, undefined, { player: true });
+  const sent = [];
+  t.mock.method(mobile.getPacketSender(), 'sendDestination', (x, y) => sent.push([x, y]));
+  const target = start.transform(2, 0);
+  const controller = {};
+  queue.setExternalDestination(controller, target);
+  queue.setExternalDestination({}, undefined);
+  queue.syncDestinationFlagToRoute();
+  assert.deepEqual(sent, [[target.x, target.y]]);
+  const step = start.transform(1, 0);
+  queue.addCheckpoint(step);
+  queue.syncDestinationFlagToRoute();
+  assert.deepEqual(sent.at(-1), [step.x, step.y]);
+  queue.reset();
+  assert.deepEqual(sent.at(-1), [0, 0]);
+});
 
 test('NPC area veto precedes all commits and retains the same queued checkpoint until released', t => {
   let allowed = false;

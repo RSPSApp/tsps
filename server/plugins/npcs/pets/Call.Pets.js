@@ -21,7 +21,9 @@ function callFollower(event) {
   const npc = player.getAttribute(services.currentAttribute);
   if (!npc || !npc.isRegistered() || !npc.isPet() || npc.getOwner() !== player
       || !services.getPetByNpcId(npc.getId()) || api.core.World.getRemoveNPCQueue().includes(npc)) {
-    player.sendMessage("You do not have a follower.");
+    const request = { player, handled: false };
+    api.emitCustomEvent("pets:call-follower", request);
+    if (!request.handled) player.sendMessage("You do not have a follower.");
     return;
   }
   // Do not turn a hidden or area-restricted follower into a visible one.

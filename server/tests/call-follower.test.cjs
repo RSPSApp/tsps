@@ -71,6 +71,24 @@ test('a preserved menu from a runaway kitten cannot release a newly awarded logi
 test('native Call follower without an active follower matches RSProx229/2785', async t => {
   const f = actor(t); await call(f); assert.ok(f.messages.includes('You do not have a follower.'));
 });
+test('native Call follower offers its fallback to other registered follower providers', async t => {
+  const f = actor(t);
+  const emit = PM.emitCustomEvent.bind(PM);
+  let requests = 0;
+  t.mock.method(PM, 'emitCustomEvent', (name, payload) => {
+    if (name === 'pets:call-follower' && payload.player === f.p) {
+      requests++;
+      payload.handled = true;
+    }
+    emit(name, payload);
+  });
+  await call(f);
+  assert.equal(requests, 1);
+  assert.ok(!f.messages.includes('You do not have a follower.'));
+  pet(f);
+  await call(f);
+  assert.equal(requests, 1, 'normal pet recall stays in the native handler');
+});
 test('native boundary4 is close,5 relocates once and a duplicate click is close', async t => {
   const f = actor(t), n = pet(f, undefined, 4); await call(f); assert.equal(current(f), n); assert.ok(f.messages.includes('Your follower is already close enough.'));
   n.setLocation(f.p.getLocation().clone().add(5, 0)); await call(f); const called = current(f);

@@ -577,6 +577,7 @@ test("deposit booth slot actions reach Bank.deposit", () => {
   booth.register({
     onObjectInteraction() {},
     onCustomEvent() {},
+    emitCustomEvent() {},
     onInterfaceActionClick(handler) { onInterfaceActionClick = handler; },
     onInterfaceActionButton() {},
     onItemOnObject() {},

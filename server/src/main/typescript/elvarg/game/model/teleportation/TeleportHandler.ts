@@ -19,6 +19,7 @@ const BUSY_VARBIT = 12393;
 const ITEM_GONE = "You no longer have the item you were teleporting with.";
 
 class TeleportTask extends Task {
+    private static readonly busyTasks = new WeakMap<Player, TeleportTask>();
     private teleportTick = 0;
     private released = false;
 
@@ -30,6 +31,7 @@ class TeleportTask extends Task {
         private readonly player: Player,
         private readonly targetLocation: Location,
         private readonly teleportType: TeleportType,
+        private readonly interruptibleLock: number | undefined,
         private readonly onArrival?: () => void,
         private readonly onMiddle?: () => void
     ) {
@@ -40,6 +42,11 @@ class TeleportTask extends Task {
     }
 
     execute(): void {
+        if (!this.released && this.interruptibleLock !== undefined &&
+            this.player.getMovementQueue().getBlockMovementGeneration() !== this.interruptibleLock) {
+            this.stop();
+            return;
+        }
         if (this.teleportTick === this.teleportType.getStartTick() - 2) {
             if (this.teleportType.getMiddleAnim()) {
                 this.player.performAnimation(this.teleportType.getMiddleAnim());
@@ -52,9 +59,7 @@ class TeleportTask extends Task {
             TeleportHandler.onTeleporting(this.player);
             this.player.performAnimation(this.teleportType.getEndAnimation());
             this.player.performGraphic(this.teleportType.getEndGraphic());
-            if (this.teleportType.getOptions().busy) {
-                this.player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
-            }
+            this.clearBusy();
             this.player.moveTo(this.targetLocation);
             // The player is free on landing (OSRS clears varbit busy that tick): walking, being
             // attacked and clicking work again at once.
@@ -81,14 +86,33 @@ class TeleportTask extends Task {
         this.release();
     }
 
+    setBusy(): void {
+        TeleportTask.busyTasks.set(this.player, this);
+        this.player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    }
+
+    private clearBusy(): void {
+        if (TeleportTask.busyTasks.get(this.player) !== this) return;
+        TeleportTask.busyTasks.delete(this.player);
+        this.player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    }
+
     /** Ends the teleport's hold on the player; also runs if the task is stopped early. */
     private release(): void {
         if (this.released) return;
         this.released = true;
-        this.player.getMovementQueue().setBlockMovement(false).reset();
+        const queue = this.player.getMovementQueue();
+        if (this.interruptibleLock !== undefined && queue.getBlockMovementGeneration() !== this.interruptibleLock) {
+            this.clearBusy();
+            return;
+        }
+        queue.setBlockMovement(false).reset();
         this.player.getClickDelay().reset(0);
-        this.player.setUntargetable(false);
-        this.player.setTeleporting(false);
+        this.clearBusy();
+        if (!this.teleportType.getOptions().combatInterruptible) {
+            this.player.setUntargetable(false);
+            this.player.setTeleporting(false);
+        }
     }
 }
 
@@ -138,15 +162,20 @@ export class TeleportHandler {
      * @param _wildernessWarning
      *            Unused. A Wilderness teleport's warning is asked before the teleport starts, by the spell or
      *            tablet that has one (the SpellTeleports plugin), so nothing is used up if the player says no.
+     * @returns The active task, which can be stopped before arrival.
      */
-    public static teleport(player: Player, targetLocation: Location, teleportType: TeleportType, _wildernessWarning: boolean, onArrival?: () => void, onMiddle?: () => void): void {
-        player.getMovementQueue().setBlockMovement(true).reset();
+    public static teleport(player: Player, targetLocation: Location, teleportType: TeleportType, _wildernessWarning: boolean, onArrival?: () => void, onMiddle?: () => void): Task {
+        const options = teleportType.getOptions();
+        const queue = player.getMovementQueue();
+        queue.setBlockMovement(true).reset();
+        const interruptibleLock = options.combatInterruptible ? queue.getBlockMovementGeneration() : undefined;
         this.onTeleporting(player);
         player.performAnimation(teleportType.getStartAnimation());
         player.performGraphic(teleportType.getStartGraphic());
-        player.setUntargetable(true);
-        player.setTeleporting(true);
-        const options = teleportType.getOptions();
+        if (!options.combatInterruptible) {
+            player.setUntargetable(true);
+            player.setTeleporting(true);
+        }
         const sound = options.sound ?? Sound.TELEPORT;
         if (options.areaSoundRange) {
             // From the player, so only those who can see them (their private area too) hear it.
@@ -154,9 +183,11 @@ export class TeleportHandler {
         } else {
             Sounds.sendSound(player, sound);
         }
-        if (options.busy) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-        TaskManager.submit(new TeleportTask(player, targetLocation, teleportType, onArrival, onMiddle));
+        const task = new TeleportTask(player, targetLocation, teleportType, interruptibleLock, onArrival, onMiddle);
+        if (options.busy) task.setBusy();
+        TaskManager.submit(task);
         player.getClickDelay().reset();
+        return task;
     }
 
     /**

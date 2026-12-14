@@ -107,3 +107,30 @@ test('all nine breeds: Rescue hooked on their cache names, one multinpc spawn ea
     assert.equal(spawns.filter(s => s.id === visibleId).length, 0, `${dog.name} must spawn as its multinpc`);
   }
 });
+
+// Recorded tiles (rsprox local recordings) and Wiki map1 rectangles, as [minX, maxX, minY, maxY].
+const ROAMING = {
+  16399: [[2915, 2950, 3281, 3320], [2900, 2940, 3260, 3340]],
+  16401: [[2609, 2648, 3280, 3318], [2602, 2624, 3289, 3343]],
+  16403: [[1604, 1641, 3473, 3491], [1602, 1652, 3440, 3490]],
+  16397: [[3496, 3518, 3020, 3080]],
+  16405: [[2756, 2827, 3070, 3129], [2765, 2825, 3065, 3125]],
+  16407: [[2693, 2727, 3667, 3712], [2690, 2730, 3670, 3730]],
+  16409: [[1598, 1634, 2986, 3017], [1586, 1666, 2955, 3005]],
+  16411: [[1674, 1724, 3920, 3970]],
+  16413: [[3108, 3121, 2414, 2426], [3094, 3154, 2387, 2437]],
+};
+
+test('each dog wanders over its recorded and Wiki roaming area from a free spawn tile', () => {
+  const spawns = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/definitions/npc-spawns.json'), 'utf8'));
+  for (const [id, areas] of Object.entries(ROAMING)) {
+    const s = spawns.find(row => row.id === Number(id));
+    const r = s.wanderRadius;
+    for (const [minX, maxX, minY, maxY] of areas) {
+      assert.ok(s.x - r <= minX && s.x + r >= maxX && s.y - r <= minY && s.y + r >= maxY,
+        `${s.name} box ${s.x - r}-${s.x + r} x ${s.y - r}-${s.y + r} must cover ${minX}-${maxX} x ${minY}-${maxY}`);
+    }
+    core.RegionManager.loadMapFiles(s.x, s.y);
+    assert.equal(core.RegionManager.getClipping(s.x, s.y, 0, null) & 0x200100, 0, `${s.name} spawn tile ${s.x},${s.y} is blocked`);
+  }
+});

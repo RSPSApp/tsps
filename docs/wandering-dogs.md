@@ -36,20 +36,25 @@ The plugin reads the visible id and varbit from the cache, so the table is for r
 
 ## Spawns
 
-These come from the rsprox index (`local` recordings, where the dog was first added), with a wander
-radius covering the captured roaming range. Husky and Chihuahua come from their Wiki maps.
+Each dog spawns as its multinpc. The spawn tile is the centre of the dog's roaming area: the
+smallest box around both the tiles it was recorded on (rsprox `local` recordings) and its Wiki
+`map1` rectangle. The wander radius is half that box's longer side, since tsps wander boxes are
+square (`spawn ± radius`). Chihuahua and Shiba sit one tile off the centre, which is blocked.
 
-| Dog | Spawn | Radius | Source |
-| --- | --- | --- | --- |
-| Border Collie | 2922,3288 | 18 | 1002189 (roams 2915-2950, 3281-3320) |
-| Corgi | 2632,3302 | 19 | 1002152 (2609-2648, 3280-3318) |
-| Greyhound | 1609,3477 | 18 | 1002391 (1604-1641, 3473-3491) |
-| Chihuahua | 3507,3050 | 11 | Wiki map (22x60 rectangle) |
-| Samoyed | 2816,3070 | 35 | 1002282 (2756-2827, 3070-3129) |
-| Bernese Mountain Dog | 2710,3694 | 22 | 1001812 (2693-2727, 3667-3712) |
-| Shiba | 1626,2997 | 18 | 1002597 (1598-1634, 2986-3017) |
-| Husky | 1699,3945 | 25 | Wiki map (50x50 rectangle) |
-| Yorkie | 3121,2419 | 8 | 1002456 (3108-3121, 2414-2426) |
+| Dog | Spawn | Radius | Recorded (recording) | Wiki rectangle |
+| --- | --- | --- | --- | --- |
+| Border Collie | 2925,3300 | 40 | 2915-2950, 3281-3320 (1002189) | 2900-2940, 3260-3340 |
+| Corgi | 2625,3312 | 32 | 2609-2648, 3280-3318 (1002152) | 2602-2624, 3289-3343 |
+| Greyhound | 1627,3466 | 26 | 1604-1641, 3473-3491 (1002391) | 1602-1652, 3440-3490 |
+| Chihuahua | 3508,3049 | 31 | none | 3496-3518, 3020-3080 |
+| Samoyed | 2792,3097 | 36 | 2756-2827, 3070-3129 (1002282) | 2765-2825, 3065-3125 |
+| Bernese Mountain Dog | 2710,3699 | 32 | 2693-2727, 3667-3712 (1001812) | 2690-2730, 3670-3730 |
+| Shiba | 1625,2986 | 41 | 1598-1634, 2986-3017 (1002597) | 1586-1666, 2955-3005 |
+| Husky | 1699,3945 | 25 | none | 1674-1724, 3920-3970 |
+| Yorkie | 3124,2412 | 30 | 3108-3121, 2414-2426 (1002456) | 3094-3154, 2387-2437 |
+
+The square box also reaches past the narrow side of a rectangle (the Chihuahua's 22-tile width
+most of all); live roam areas aren't square, so that part can't be matched.
 
 ## Adoption
 

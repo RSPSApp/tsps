@@ -375,6 +375,7 @@ function register(api, common) {
 
   // ---- conditions ----------------------------------------------------------------------------
   const full = (player, slots = 1) => common.freeSlots(player) < slots;
+  const lilyPicked = (player) => common.field(player, "LILY_TYPE") === 2 || common.owns(player, ITEM.LILY) || stage(player) >= STAGE.LILY_GIVEN;
   const emblemsHeld = (player) => common.EMBLEMS.filter((entry) => entry && common.has(player, entry.item)).length;
   /**
    * Roger eats "any raw or cooked meat" but fish, raw bird meat, yak, pyre fox, chompy and t-bones (Wiki); raw beef has
@@ -401,13 +402,16 @@ function register(api, common) {
       case STEP.CITIZEN_ENTRY: case STEP.GUARD_ENTRY: return common.flag(player, "INVESTIGATED_ENTRY");
       case STEP.TINDERBOX_HELD: return common.has(player, ITEM.TINDERBOX);
       case STEP.TINDERBOX_FULL: case STEP.WELL_FULL: case STEP.DIG_FULL: case STEP.KEY_FULL:
-      case STEP.LILY_FULL: case STEP.CRATE_FULL: case STEP.BATCH_FULL: case STEP.LOST_CRATE_FULL:
+      case STEP.LILY_FULL: return full(player) && !lilyPicked(player);
+      case STEP.CRATE_FULL: case STEP.BATCH_FULL: case STEP.LOST_CRATE_FULL:
       case STEP.OWED_CIRCLET_FULL: case STEP.TENT_FULL: case STEP.SPEAR_FULL:
       case STEP.REMOVE_FULL:
         return full(player);
       // The spear still due at the completion takes a slot of its own (both arrive then, t9447).
       case STEP.CIRCLET_FULL: return full(player, rewarded(player, "partisan") ? 1 : 2);
-      case STEP.SPEAR_ROOM: case STEP.KEY_ROOM: case STEP.LILY_ROOM: case STEP.REMOVE_ROOM: return !full(player);
+      // The lily's room boxes come before "already picked" in the transcript: a picked lily answers neither.
+      case STEP.LILY_ROOM: return !full(player) && !lilyPicked(player);
+      case STEP.SPEAR_ROOM: case STEP.KEY_ROOM: case STEP.REMOVE_ROOM: return !full(player);
       case STEP.FURNACE_HAS_COAL: return common.has(player, ITEM.COAL);
       case STEP.FURNACE_NO_COAL: return !common.has(player, ITEM.COAL);
       case STEP.FURNACE_HAS_TINDERBOX: return common.has(player, ITEM.TINDERBOX);
@@ -429,7 +433,7 @@ function register(api, common) {
       case STEP.HAS_MEAT: return (ctx.meat != null && common.has(player, ctx.meat)) || meatHeld(player) != null;
       case STEP.RAW_BEEF: return (ctx.meat ?? meatHeld(player)) === ITEM.RAW_BEEF;
       case STEP.COOKED_MEAT: return (ctx.meat ?? meatHeld(player)) !== ITEM.RAW_BEEF;
-      case STEP.LILY_PICKED: return common.field(player, "LILY_TYPE") === 2 || common.owns(player, ITEM.LILY) || stage(player) >= STAGE.LILY_GIVEN;
+      case STEP.LILY_PICKED: return lilyPicked(player);
       case STEP.NO_LILY: return !common.has(player, ITEM.LILY);
       case STEP.NO_CRATE: return !common.has(player, ITEM.CRATE);
       default: {
@@ -455,7 +459,12 @@ function register(api, common) {
     if (effects) return effects;
     const SHOWN = new Map(), AFTER = new Map();
     const add = (map, text, run) => map.set(text, [...(map.get(text) ?? []), run]);
-    add(SHOWN, lineOf(V.MAISA_START, /^Right\.\.\. so what are these strange happenings\?/), toStage([STAGE.MESSAGE, STAGE.READ], STAGE.MAISA_MET));
+    // t352: the stage moves and Maisa's message leaves the inventory as the line shows.
+    add(SHOWN, lineOf(V.MAISA_START, /^Right\.\.\. so what are these strange happenings\?/), at([STAGE.MESSAGE, STAGE.READ], (player) => {
+      const held = player.getInventory().getAmount(ITEM.MESSAGE);
+      if (held > 0) common.take(player, ITEM.MESSAGE, held);
+      common.advance(player, STAGE.MAISA_MET);
+    }));
     add(SHOWN, lineOf(V.MAISA_START, /^Well let me know when you're ready/), toStage([STAGE.MESSAGE, STAGE.READ, STAGE.MAISA_MET], STAGE.CAMP));
     add(SHOWN, lineOf(V.MAISA_LEADS, /^Fair enough\.\.\. so what are our leads\?/), toStage(STAGE.GUARD_TALKED, STAGE.LEADS));
     add(SHOWN, lineOf(V.MEHHAR, /^I see\. If you are an enemy of the Devourer/), toStage(STAGE.URNS, STAGE.MEHHAR));
@@ -577,6 +586,7 @@ function register(api, common) {
     } }],
     [STEP.KEY_FULL_BOX, { items: [ITEM.KEY] }],
     [STEP.KEY_USED, { items: [ITEM.KEY], run: (player) => {
+      common.take(player, ITEM.KEY); // t3625: its slot empties as the box shows
       common.advance(player, STAGE.UPPER_DOOR);
       common.sound(player, common.SOUND.UNLOCK);
     } }],
@@ -697,10 +707,16 @@ function register(api, common) {
    * The urn menus list only the emblems held (t2615: three "Put" options, then "Do nothing."; t2631: one). The
    * full urn's swaps leave out the emblem it holds (dump) and any not held (ours, from the empty urn's rule).
    */
+  const MEHHAR_WAR = "Tell me more about the war you mentioned.";
   function handleMenu(notice) {
     const { player } = notice;
     if (!player) return;
     const options = Array.isArray(notice.options) ? notice.options : [];
+    // Mehhar's "other options" are his menu without the one just asked (capture t3458-t3535), not the full menu again.
+    if (notice.via === "other" && notice.chosen && options.some((option) => option?.text === MEHHAR_WAR)) {
+      notice.options = options.filter((option) => option?.text !== notice.chosen);
+      return;
+    }
     // The menu notice names no page: ours are the urn menus (their option ids) and prompts with our placeholders.
     const urnMenu = options.some((option) => STEP.PUT_OPTION[option.id] || STEP.SWAP_OPTION[option.id]);
     if (!urnMenu && !(context.get(player)?.fill && /\[(location|type|number)\]/.test(String(notice.prompt)))) return;
@@ -751,6 +767,19 @@ function register(api, common) {
     if (group === "OSMAN_CAMP" && s === STAGE.AKH_FIGHT) {
       event.handled = true;
       api.emitCustomEvent("bcs:restart-akh", { player, npc });
+    }
+    // Ours: the necropolis scene cut off (a logout) at 12 leaves the player at its exit, where the cache shows only
+    // this Maisa (3886 at 12; the camp's 3885 is hidden): she plays it again.
+    if (group === "MAISA_OUTER" && s === STAGE.NECROPOLIS_SCENE) {
+      event.handled = true;
+      api.emitCustomEvent("bcs:restart-arrival", { player, npc });
+      return;
+    }
+    // Ours: likewise the aftermath at 20 (the guard down, the talk with him cut off).
+    if (group === "MAISA_OUTER" && s === STAGE.GUARD_DEFEATED) {
+      event.handled = true;
+      api.emitCustomEvent("bcs:restart-aftermath", { player, npc });
+      return;
     }
     // Ours: the camp scene cut off (a logout) starts again from Maisa at the necropolis.
     if (group === "MAISA_OUTER" && s === STAGE.CAMP_SCENE) {

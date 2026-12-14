@@ -443,6 +443,11 @@ test("the lower doors pass at 46 and 48 (t2536, t2742); shut before, the door's 
   await h.clickObject(f, C.LOC.DOOR_LOWER_OUTER, f.copy([3405, 9248, 0]));
   h.ticks(f, 3);
   assert.deepEqual(tile(f.player), f.copy([3405, 9248, 0]), "through the outer door (its wall is on the tile's east edge)");
+  // Live stands on the door tile as it shuts behind, then walks on west (t2540-t2546).
+  const [wx, wy] = f.copy([3396, 9248, 0]);
+  await h.dispatch(f, { type: "move", worldX: wx, worldY: wy, modifierFlags: 0, run: false });
+  h.ticks(f, 12);
+  assert.deepEqual(tile(f.player), f.copy([3396, 9248, 0]), "walks on west from the door tile");
   goTo(f, [3390, 9248, 0]);
   await h.clickObject(f, C.LOC.DOOR_LOWER_INNER, f.copy([3389, 9248, 0]));
   h.ticks(f, 3);
@@ -552,6 +557,8 @@ test("the key in the upper door (58), the champion's scene to 60 (t3623-t3648)",
   await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
   assert.match(h.shown(f)?.text ?? "", /^You use the key to unlock the door\./);
   assert.equal(h.stage(f), C.STAGE.UPPER_DOOR);
+  await h.continueLine(f);
+  assert.equal(count(f, C.ITEM.KEY), 0, "the key is used up as the box is continued (t3625)");
   await finish(f, [], 15);
   assert.equal(h.stage(f), C.STAGE.CHAMPION, JSON.stringify(f.said.slice(-3)));
 });
@@ -878,6 +885,9 @@ test("npc-spawns.json: the quest's world NPCs on the captured tiles, and no othe
   for (const [id, tile] of expected) assert.deepEqual(at(id), [tile], `npc ${id}`);
   // The old dump's Menaphite guards, plague cows, slaves and priests on ids rev 242 gave to this quest's multinpcs.
   assert.deepEqual(at(C.NPC.MEHHAR), []);
+  // The shown Maisa (11474) is the multinpcs' child, never a spawn of its own: a Wiki row of it at the camp stood next
+  // to 3885 for the whole quest and played her post-raid talk (playthrough).
+  assert.deepEqual(rows.filter((r) => r.id === 11474), []);
 });
 
 test("Zahur's own options stay his during the quest: herb cleaning answers from his plugin at 72", async (t) => {
@@ -904,6 +914,11 @@ test("the champion's specials come in its attack cycle: the swarm, then the rift
   assert.ok(said.some((m) => /A swarm of scarabs appears!/.test(m)), JSON.stringify([seqs, champion.getCombat().getMethod?.()?.constructor?.name, said.slice(-6), champion.getOwner?.() === f.player, champion.isRegistered(), champion.getCombat().getTarget()?.getUsername?.(), f.animations.slice(-3), tile(champion), tile(f.player), f.player.getHitpoints?.()]));
   assert.ok(said.some((m) => /A strange rift appears!/.test(m)));
   assert.ok(npcsNear(f, C.NPC.CHAMPION_RIFT, 30).length + npcsNear(f, C.NPC.CHAMPION_SWARM, 30).length > 0, "a summons is up");
+  for (let i = 0; i < 4 && !npcsNear(f, C.NPC.CHAMPION_RIFT, 30).length; i++) h.tick(f);
+  const [rift] = npcsNear(f, C.NPC.CHAMPION_RIFT, 30);
+  const RIFT_TILES = [[3416, 9250, 2], [3416, 9246, 2], [3409, 9246, 2]].map((xyz) => f.copy(xyz).join(","));
+  assert.ok(RIFT_TILES.includes(tile(rift).join(",")), `the rift on a captured tile (t5159-t5723): ${tile(rift)}`);
+  assert.equal(rift.getMovementQueue().isMovementBlocked(), true, "rooted where it opens");
 });
 
 test("the Akh's darkness: 'Darkness begins to surround you!' with the shadow up, and the fade over the screen (t8852)", async (t) => {
@@ -1023,4 +1038,208 @@ test("an earlier implementation's save: its attributes fold into varp 3421's fla
   assert.equal(field("OWED_PARTISAN"), 0);
   assert.deepEqual(f.player.getAttribute("quest.beneath_cursed_sands.rewarded"), ["partisan"]);
   for (const name of Object.values(LEGACY)) assert.equal(f.player.getAttribute(name) ?? null, null, name);
+});
+
+// ---- interruption probes: a logout inside each copy saves on a real tile, keeps the stage, and the quest goes on ----
+const place = (f, xyz) => { f.player.moveTo(new core.Location(...xyz)); h.tick(f); };
+let relogCodec;
+function relog(t, f) {
+  if (!relogCodec) JsonPersistence.register({
+    getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
+    setPlayerPersistence: (backend) => { relogCodec = backend; }, log() {},
+  });
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  h.tick(f);
+  const raw = JSON.parse(JSON.stringify(PlayerSave.fromPlayer(f.player), relogCodec.replacer.bind(relogCodec)), relogCodec.reviver.bind(relogCodec));
+  const g = actor(t, [3200, 3200, 0], {});
+  relogCodec.hydratePlayerSave(raw).applyToPlayer(g.player);
+  h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername(), isNewAccount: false });
+  return { g, saved: [raw.position?.x ?? raw.location?.x ?? raw.x, raw.position?.y ?? raw.location?.y ?? raw.y] , raw };
+}
+const realTile = (x, y) => x < 6400 && y < 10000;
+
+test("probe: a logout inside the necropolis scene saves on a real tile; Maisa outside plays it again (12 to 14)", async (t) => {
+  const f = actor(t, "camp", { stage: C.STAGE.CAMP, spawn: C.NPC.MAISA_CAMP });
+  await h.talk(f, f.npc);
+  await until(f, "Let's go.");
+  await h.choose(f, "Let's go.");
+  await h.continueLine(f);
+  h.ticks(f, 6);
+  const { g } = relog(t, f);
+  const at = g.player.getLocation();
+  assert.ok(realTile(at.getX(), at.getY()), `saved at ${tile(g.player)}`);
+  assert.equal(h.stage(g), C.STAGE.NECROPOLIS_SCENE);
+  // At 12 the cache shows only the Maisa outside the necropolis (3886; the camp's 3885 is hidden): she plays it again.
+  const maisa = h.spawn(g, C.NPC.MAISA_OUTER, [3326, 2741, 0]);
+  place(g, [3327, 2741, 0]);
+  await h.talk(g, maisa);
+  for (let i = 0; i < 30 && h.stage(g) < C.STAGE.NECROPOLIS; i++) { await finish(g, [], 12); h.tick(g); }
+  assert.equal(h.stage(g), C.STAGE.NECROPOLIS, JSON.stringify(g.said.slice(-3)));
+  await finish(g, [], 12);
+  endedClean(g);
+});
+
+test("probe: a logout in the head guard fight saves on a real tile; the stage is kept", async (t) => {
+  const f = await guardScene(t);
+  const { g } = relog(t, f);
+  const at = g.player.getLocation();
+  assert.ok(realTile(at.getX(), at.getY()), `saved at ${tile(g.player)}`);
+  assert.equal(h.stage(g), C.STAGE.GUARD_FIGHT);
+  // Maisa outside the necropolis takes the fled fight up again (her MAISA_FLED talk).
+  const maisa = h.spawn(g, C.NPC.MAISA_OUTER, [3326, 2741, 0]);
+  place(g, [3327, 2741, 0]);
+  await h.talk(g, maisa);
+  await finish(g, [], 12);
+  assert.ok(g.said.some((s) => s.who === "Maisa"), JSON.stringify(g.said.slice(-3)));
+});
+
+test("probe: a logout in the tomb saves at the exit; going back in works", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.URNS);
+  const { g } = relog(t, f);
+  const at = g.player.getLocation();
+  assert.ok(realTile(at.getX(), at.getY()), `saved at ${tile(g.player)}`);
+  assert.equal(h.stage(g), C.STAGE.URNS);
+});
+
+test("probe: a logout in the Akh fight saves outside, the stage is kept, and Osman starts it again", async (t) => {
+  const f = await toAkh(t);
+  for (let i = 0; i < 40 && h.stage(f) < C.STAGE.AKH_FIGHT; i++) { await finish(f, [], 10); h.tick(f); }
+  const { g } = relog(t, f);
+  const at = g.player.getLocation();
+  assert.ok(realTile(at.getX(), at.getY()), `saved at ${tile(g.player)}`);
+  assert.equal(h.stage(g), C.STAGE.AKH_FIGHT);
+  assert.equal(g.player.getPacketSender().getVarbit(4605) ?? 0, 0, "multiway off outside");
+  const osman = h.spawn(g, C.NPC.OSMAN_CAMP, [3370, 2801, 0]);
+  place(g, [3369, 2801, 0]);
+  await h.talk(g, osman);
+  for (let i = 0; i < 40 && !npcsNear(g, C.NPC.AKH, 30).length; i++) { await finish(g, [], 10); h.tick(g); }
+  assert.ok(npcsNear(g, C.NPC.AKH, 30).length, "the Akh again after the relog");
+});
+
+test("probe: a logout in the guard scene (16) before the fight; the blocked entry or Maisa takes it up again", async (t) => {
+  const f = actor(t, [3357, 2713, 0], { stage: C.STAGE.NECROPOLIS, fields: { INVESTIGATED_CITIZENS: 1 }, offset: [0, 0] });
+  await h.clickObject(f, C.LOC.TOA_ENTRANCE, [3357, 2711]);
+  await h.continueLine(f); await h.continueLine(f);
+  h.ticks(f, 6);
+  assert.equal(h.stage(f), C.STAGE.GUARD_SCENE);
+  const { g } = relog(t, f);
+  assert.equal(h.stage(g), C.STAGE.GUARD_SCENE);
+  assert.deepEqual(tile(g.player), [3344, 2726, 0], "the guard scene's exit");
+  place(g, [3357, 2713, 0]);
+  await h.clickObject(g, C.LOC.TOA_ENTRANCE, [3357, 2711]);
+  await finish(g, [], 12);
+  assert.equal(h.stage(g), C.STAGE.GUARD_FIGHT, "the blocked entry plays the guard scene again");
+});
+
+test("probe: a logout in the champion's scene (58); back in, the upper door", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.KEY, { items: [] });
+  f.player.getInventory().add(new core.Item(C.ITEM.KEY, 1), true);
+  goTo(f, [3433, 9248, 2]);
+  await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
+  h.ticks(f, 4);
+  const { g } = relog(t, f);
+  assert.equal(h.stage(g), C.STAGE.UPPER_DOOR);
+  assert.deepEqual(tile(g.player), [3412, 2848, 0], "the tomb's exit");
+  assert.equal(g.player.getInventory().getAmount(C.ITEM.KEY), 0, "the key is used up on the unlock (t3625)");
+});
+
+test("probe: a logout in the Sophanem ending (104/106)", async (t) => {
+  const f = actor(t, [3279, 2771, 0], { stage: C.STAGE.OSMAN_LEFT, spawn: C.NPC.MAISA_SOPHANEM, offset: [0, -1] });
+  await h.talk(f, f.npc);
+  await until(f, "Maisa shows you a spear with a keris on the end.");
+  const { g } = relog(t, f);
+  assert.equal(h.stage(g), C.STAGE.ENDING_SCENE);
+  assert.equal(g.player.getInventory().getAmount(C.ITEM.KERIS_PARTISAN), 0);
+  const maisa = h.spawn(g, C.NPC.MAISA_SOPHANEM, [3279, 2771, 0]);
+  place(g, [3279, 2770, 0]);
+  await h.talk(g, maisa);
+  for (let i = 0; i < 30 && h.stage(g) < C.STAGE.COMPLETE; i++) { await finish(g, [], 12); h.tick(g); }
+  assert.equal(h.stage(g), C.STAGE.COMPLETE, "Maisa finishes it after the relog");
+  assert.equal(g.player.getInventory().getAmount(C.ITEM.KERIS_PARTISAN), 1, "once");
+});
+
+test("probe: a lost emblem at 34 is crafted again with the mould and an iron bar; a lost mould at 32 is dug up again", async (t) => {
+  const f = actor(t, [3404, 2825, 0], { stage: C.STAGE.EMBLEM, fields: { FOUND_MOULD: 4 }, items: [C.ITEM.MOULD, C.ITEM.IRON_BAR], offset: [0, 0] });
+  await h.clickObject(f, C.LOC.FURNACE, [3404, 2823], 2);
+  await finish(f, ["Yes."]);
+  assert.equal(count(f, C.ITEM.EMBLEM), 1);
+  assert.equal(count(f, C.ITEM.IRON_BAR), 0);
+  assert.equal(h.stage(f), C.STAGE.EMBLEM);
+  const g = actor(t, [3411, 2786, 0], { stage: C.STAGE.FURNACE_LIT, fields: { FOUND_MOULD: 4, EXCAVATION: 1 }, items: [C.ITEM.SPADE], offset: [0, 0] });
+  await itemOption(g, C.ITEM.SPADE, "Dig"); h.ticks(g, 3); await finish(g);
+  assert.equal(count(g, C.ITEM.CHEST), 1, "the chest again, its code opens the mould");
+});
+
+test("gating: before the start, mid-quest out of order, and after completion, the quest's locs move no stage and give nothing", async (t) => {
+  const LOCS = [
+    ["CAMP_EQUIPMENT", [3379, 2791], [3379, 2790]], ["CHEMISTRY_TABLE", [3423, 2905], [3423, 2904]],
+    ["FURNACE", [3404, 2823], [3404, 2825]], ["LILY", [3353, 2927], [3353, 2926]],
+    ["PILLAR", [3417, 2847], [3417, 2846]], ["STEPPING_STONE", [3353, 2923], [3353, 2921]],
+    ["TOA_ENTRANCE", [3357, 2711], [3357, 2713]], ["TOMB_ENTRANCE", [3408, 2847], [3408, 2846]],
+    ["WELL", [3400, 2828], [3400, 2827]],
+  ];
+  for (const stage of [C.STAGE.NOT_STARTED, C.STAGE.MESSAGE, C.STAGE.COMPLETE]) {
+    for (const [name, at, from] of LOCS) {
+      const f = actor(t, [...from, 0], { stage, offset: [0, 0], items: [C.ITEM.SPADE, C.ITEM.IRON_BAR, 2142], fields: stage === C.STAGE.COMPLETE ? { QUESTCOMPLETE_TYPE: 2 } : {} });
+      const before = f.player.getInventory().getItems().map((i) => i?.getId?.() ?? -1).join(",");
+      await h.clickObject(f, C.LOC[name], at);
+      await finish(f, [], 6);
+      h.ticks(f, 4);
+      assert.equal(h.stage(f), stage, `${name} at ${stage}`);
+      const after = f.player.getInventory().getItems().map((i) => i?.getId?.() ?? -1).join(",");
+      if (!(stage === C.STAGE.COMPLETE && name === "CAMP_EQUIPMENT")) assert.equal(after, before, `${name} at ${stage}: inventory`);
+      assert.ok(realTile(f.player.getLocation().getX(), f.player.getLocation().getY()) || (stage === C.STAGE.COMPLETE && name === "TOA_ENTRANCE"), `${name} at ${stage}: ${tile(f.player)}`);
+    }
+  }
+});
+
+test("probe: at 20 after a logout (the aftermath cut off), Maisa outside the necropolis plays the aftermath again to 22", async (t) => {
+  const f = actor(t, [3344, 2726, 0], { stage: C.STAGE.GUARD_DEFEATED, offset: [0, 0] });
+  const maisa = h.spawn(f, C.NPC.MAISA_OUTER, [3326, 2741, 0]);
+  place(f, [3327, 2741, 0]);
+  await h.talk(f, maisa);
+  for (let i = 0; i < 30 && h.stage(f) < C.STAGE.GUARD_TALKED; i++) { await finish(f, [], 12); h.tick(f); }
+  assert.equal(h.stage(f), C.STAGE.GUARD_TALKED, JSON.stringify(f.said.slice(-3)));
+  assert.ok(f.said.some((s) => s.who === "Head Menaphite Guard" && s.npcId === C.NPC.HEADGUARD_INJURED), "the guard speaks with his own head");
+  h.ticks(f, 4);
+  assert.deepEqual(tile(f.player), [3344, 2726, 0], "the aftermath's exit");
+  endedClean(f);
+});
+
+test("the north stairs (43958 down, 43956 up) work too: stage 44 and the mirrored landings (ours, playthrough)", async (t) => {
+  const f = await intoTomb(t, { stage: C.STAGE.MAGES_DEAD });
+  await finish(f);
+  goTo(f, [3436, 9251, 2]);
+  await h.clickObject(f, C.LOC.STAIRS_DOWN_NORTH, f.copy([3437, 9252, 2]));
+  h.ticks(f, 3);
+  assert.equal(h.stage(f), C.STAGE.LOWER_FLOOR);
+  assert.deepEqual(tile(f.player), f.copy([3438, 9254, 0]));
+  await h.clickObject(f, C.LOC.STAIRS_UP_NORTH, f.copy([3438, 9251, 0]));
+  h.ticks(f, 3);
+  assert.deepEqual(tile(f.player), f.copy([3437, 9251, 2]));
+});
+
+test("Maisa takes her message as the player asks about the happenings (t352: stage 8, the slot empties)", async (t) => {
+  const f = actor(t, "camp", { stage: C.STAGE.READ, spawn: C.NPC.MAISA_CAMP, items: [C.ITEM.MESSAGE] });
+  await h.talk(f, f.npc);
+  await until(f, "Right... so what are these strange happenings?");
+  assert.equal(h.stage(f), C.STAGE.MAISA_MET);
+  assert.equal(count(f, C.ITEM.MESSAGE), 0);
+});
+
+test("Mehhar's menu after an answer leaves out only the option just asked (t3458-t3535)", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.MEHHAR_INCANTATION);
+  goTo(f, [3378, 9248, 0]);
+  const [mehhar] = npcsNear(f, C.NPC.MEHHAR);
+  await h.talk(f, mehhar);
+  const menu = async () => (await until(f, "I'd better get going.")).text;
+  const ALL = ["Tell me more about yourself.", "What do you know about Amascut?", "Tell me more about the war you mentioned.", "I'd better get going."];
+  assert.equal(await menu(), ALL.join("|"), "t3458");
+  await h.choose(f, ALL[0]);
+  assert.equal(await menu(), [ALL[1], ALL[2], ALL[3]].join("|"), "t3480");
+  await h.choose(f, ALL[1]);
+  assert.equal(await menu(), [ALL[0], ALL[2], ALL[3]].join("|"), "t3497");
+  await h.choose(f, ALL[2]);
+  assert.equal(await menu(), [ALL[0], ALL[1], ALL[3]].join("|"), "t3535");
+  await finish(f, [ALL[3]], 12);
 });

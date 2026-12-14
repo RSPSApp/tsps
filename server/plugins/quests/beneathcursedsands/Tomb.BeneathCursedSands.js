@@ -46,7 +46,9 @@ const TOMB = Object.freeze({
   exit: [3412, 2848, 0],
 });
 const MUSIC = { FORGOTTEN_TOMB: 724, THRALL: 726 };
-const STAIRS = { down: [3438, 9242, 0], up: [3437, 9245, 2] };
+// The mirror pair (43959 at 3437,9242,2 / 43957 at 3438,9243,0) as captured (t2168, t3600). Ours: the north pair
+// (43958 at 3437,9252,2 / 43956 at 3438,9251,0) lands on the mirrored tiles; no recording climbs it.
+const STAIRS = { down: [3438, 9242, 0], up: [3437, 9245, 2], downNorth: [3438, 9254, 0], upNorth: [3437, 9251, 2] };
 const MAGES = [[3438, 9249], [3438, 9247]];
 const PRIEST_TILE = [3410, 9248, 2];
 const PRIEST_FREED_TILE = [3407, 9248, 2];
@@ -533,12 +535,12 @@ function register(api, common, talk) {
     let handled = true;
     switch (objectId) {
       case LOC.TOMB_EXIT: leave(player); break;
-      case LOC.STAIRS_DOWN:
-        Scenes.place(player, STAIRS.down);
+      case LOC.STAIRS_DOWN: case LOC.STAIRS_DOWN_NORTH:
+        Scenes.place(player, objectId === LOC.STAIRS_DOWN ? STAIRS.down : STAIRS.downNorth);
         if (stage(player) === STAGE.MAGES_DEAD) common.advance(player, STAGE.LOWER_FLOOR);
         state.dartClock = -1;
         break;
-      case LOC.STAIRS_UP: Scenes.place(player, STAIRS.up); break;
+      case LOC.STAIRS_UP: case LOC.STAIRS_UP_NORTH: Scenes.place(player, objectId === LOC.STAIRS_UP ? STAIRS.up : STAIRS.upNorth); break;
       case LOC.LEVER_OFF: case LOC.LEVER_ON: {
         const index = LEVERS.findIndex(([x, y]) => x === here[0] && y === here[1]);
         if (index < 0) { handled = false; break; }

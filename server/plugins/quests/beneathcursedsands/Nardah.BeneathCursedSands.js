@@ -80,8 +80,14 @@ function register(api, common, talk) {
     const chosen = talk.context.get(player)?.meat;
     const held = chosen != null && common.has(player, chosen) ? chosen : talk.meatHeld(player);
     if (held != null) common.take(player, held);
-    // The box stays up through the fade; continuing it crosses (t7391).
-    fadeStage(player, STAGE.ROGER_FED, () => whenClosed(player, cross));
+    // t7387: the meat goes and the stage moves on the same tick; the box stays up through the fade, and continuing
+    // it crosses (t7391).
+    common.advance(player, STAGE.ROGER_FED);
+    fade(player, true);
+    common.later(player, 3, () => {
+      fade(player, false);
+      whenClosed(player, cross);
+    });
   }
   const holdsMeat = (player) => talk.answer(player, STEP.HAS_MEAT) === true;
 

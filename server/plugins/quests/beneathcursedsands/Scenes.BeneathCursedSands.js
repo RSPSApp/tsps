@@ -410,10 +410,11 @@ function createScenes(api, common, talk) {
     });
     at(player, state, 5, () => aftermath(player, state));
   }
-  function aftermath(player, state) {
+  function aftermath(player, state, fresh = false) {
     state.kind = "aftermath";
     state.fight = null;
-    swap(player, state, AFTERMATH);
+    if (fresh) open(player, state, AFTERMATH);
+    else swap(player, state, AFTERMATH);
     Scenes.controls(player, true, true);
     Scenes.hideTabs(player);
     for (const [id, x, y, face] of CITIZEN_NOOPS) actor(state, null, [id, x, y], face);
@@ -752,6 +753,16 @@ function createScenes(api, common, talk) {
   });
   api.onCustomEvent("bcs:osman-departs", ({ player }) => osmanDeparts(player));
   api.onCustomEvent("bcs:restart-akh", ({ player }) => akhFight(player, true));
+  api.onCustomEvent("bcs:restart-arrival", ({ player }) => arrival(player));
+  // Ours: the aftermath cut off (a logout at 20) plays again in its own copy from Maisa outside the necropolis.
+  api.onCustomEvent("bcs:restart-aftermath", ({ player }) => {
+    if (playing.has(player)) return;
+    const state = begin(player, "aftermath");
+    Scenes.hold(player);
+    emptyBox(player);
+    fade(player, true);
+    at(player, state, 2, () => aftermath(player, state, true));
+  });
   api.onCustomEvent("bcs:restart-camp", ({ player }) => {
     if (playing.has(player)) return;
     const state = begin(player, "finale");

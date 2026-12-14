@@ -27,7 +27,8 @@
  *
  * Ours (no capture or Wiki value): which special is due (every fourth attack for the champion, the darkness after
  * every twelfth Akh action with the shadow up); damage the Wiki gives as "40+", "35+", "up to 80" or "large amounts"
- * (40-50, 35-45, 0-80, 50); the swarm fire's 5 a tick; the shadow back 30 ticks after it dies.
+ * (40-50, 35-45, 0-80, 50); the swarm fire's 5 a tick; the shadow back 30 ticks after it dies; the swarm's tile, two
+ * tiles or fewer from the player (live's eight are all over the room, t5123-t5675, with no rule we can read).
  */
 const { createContactBoss } = require("../contact/Boss.Contact")._test;
 
@@ -53,6 +54,7 @@ const MESSAGES = Object.freeze({
 const OVERLAY = { UID: (161 << 16) | 1, INTERFACE: 752, SCRIPT: 6039, START: 225, STEP: 30, CLEAR: 255 };
 const CONE_WIDTH = [0, 0, 1, 1, 2];
 const RIFT_TICKS = 27;
+const RIFT_TILES = Object.freeze([[3416, 9250], [3416, 9246], [3409, 9246]]);
 const SWARM_TICKS = 12;
 const FIRE_TICKS = 20;
 
@@ -198,7 +200,15 @@ function register(api, common) {
     later(npc, 2, () => {
       if (!npc.isRegistered?.() || npc.getHitpoints?.() <= 0) return;
       const at = player.getLocation();
-      const spot = { x: at.getX() + rand(-2, 2), y: at.getY() + rand(-2, 2), z: at.getZ() };
+      let spot = { x: at.getX() + rand(-2, 2), y: at.getY() + rand(-2, 2), z: at.getZ() };
+      // The rift opens on one of three tiles of the room, wherever the player stands (t5159-t5723: 3416,9250,
+      // 3416,9246 and 3409,9246); the copy's own tiles when the fight is in one.
+      const area = player.getPrivateArea?.();
+      if (kind === "rift" && typeof area?.sourceTile === "function") {
+        const [x, y] = RIFT_TILES[rand(0, RIFT_TILES.length - 1)];
+        const tile = area.sourceTile(x, y, at.getZ());
+        spot = { x: tile.getX(), y: tile.getY(), z: tile.getZ() };
+      }
       const minion = api.spawnNpc({ id: kind === "swarm" ? NPC.CHAMPION_SWARM : NPC.CHAMPION_RIFT, ...spot, owner: player, ownerOnly: true });
       if (!minion) return;
       minion.__skipDefaultRespawn = true;
@@ -211,6 +221,8 @@ function register(api, common) {
         swarm(minion, player);
       } else {
         player.sendMessage(MESSAGES.RIFT);
+        // The rift stays on the tile it opened on while it's hit (t5159-t5188, t5235-t5248).
+        minion.getMovementQueue?.()?.reset?.()?.setBlockMovement?.(true);
         minion.setHitpoints?.(20);
         minion.performAnimation(new Animation(SPEC.RIFT_SEQ.APPEAR));
         areaSound(player, SPEC.CHAMPION_SOUND.RIFT, minion.getLocation());

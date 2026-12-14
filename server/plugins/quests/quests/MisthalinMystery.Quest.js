@@ -305,7 +305,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     later(area,4,()=>{
       quest.setStage(player,STAGE_WALL_BLOWN);player.getPacketSender().sendSoundEffect(1487,1,0);fade(player,false);
     });
-    // Rsprox 1001334, 4577-4581: busy clears a tick before the fade closes, with no camera reset.
+    // Rsprox 1001334, 4580-4581: busy clears a tick before the fade closes, with no camera reset.
     later(area,5,()=>{controls(player,false,false);CameraShake.send(player.getPacketSender(), "atmospheric", 4,0);});
     later(area,6,()=>player.getPacketSender().closeSubInterface(FADE_UID));
   }
@@ -1087,7 +1087,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     // The crossings' lines are spam-filtered messages (rsprox 1001334, 4165 and 5712).
     if(stepId==="9gyNO2"||stepId==="HlFag3"){event.handled=true;player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM,event.text);return;}
     // Live follows the filled bucket's and the slashed painting's boxes with the item-on-loc
-    // fallback "Nothing interesting happens." as they are continued (rsprox 1001334, 4327, 4489).
+    // fallback "Nothing interesting happens." as they are continued (rsprox 1001334, 4326, 4489).
     if(stepId==="oxxFgo"||stepId==="cdQNzS")event.after=()=>player.sendMessage("Nothing interesting happens.");
     if (stepId === "7jM3EA") {
       if (quest.getStage(player) >= STAGE_MANDY_WAITING && !quest.isComplete(player) && freeSlots(player)>=3) {
@@ -1137,7 +1137,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
       const key=doorKeyByPlayer.get(player);doorKeyByPlayer.delete(player);
       if(!key||!held(player,key.item))return;
       const keyName=new Map([[RUBY_KEY_ITEM_ID,"ruby"],[EMERALD_KEY_ITEM_ID,"emerald"],[SAPPHIRE_KEY_ITEM_ID,"sapphire"]]).get(key.item);
-      // Each gem key unlocks with sound 2419 (rsprox 1001334, 4507, 4885, 5163).
+      // Each gem key unlocks with sound 2419 (rsprox 1001334, 4506, 4884, 5162).
       if(keyName){event.text=`You use the ${keyName} key to unlock the door.`;event.handled=true;player.sendMessage(event.text);player.getPacketSender().sendSoundEffect(2419,1,0);}
       player.getInventory().deleteNumber(key.item,1);quest.setStage(player,key.stage);return;
     }
@@ -1242,7 +1242,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
       startTranscript(api, player, NpcIdentifiers.KILLER, PAGE, "arriving-to-the-manor-entering-the-manor");
       if (!held(player, MANOR_KEY_ITEM_ID)) return;
       // The key's unlock sound, and the doors open a tick later than an unlocked door's (rsprox
-      // 1001334, 4374-4376).
+      // 1001334, 4373, doors 4375/4377).
       player.getInventory().deleteNumber(MANOR_KEY_ITEM_ID, 1);player.getPacketSender().sendSoundEffect(2972,1,0);
       quest.setStage(player, STAGE_INSIDE_MANOR);
       crossDoor(event,2);return;
@@ -1250,7 +1250,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     crossDoor(event);
   }
 
-  // A locked door rattles (sound 2402) and says so in a message box (rsprox 1001334, 5070).
+  // A locked door rattles (sound 2402) and says so in a message box (rsprox 1001334, 5031).
   function lockedDoor(player) {
     player.getPacketSender().sendSoundEffect(2402,1,0);
     startTranscript(api,player,NpcIdentifiers.KILLER,PAGE,"the-first-riddle-opening-colourful-handle-doors",steps=>steps.flatMap(step=>step.steps??[]).filter(step=>step.id==="HIw_d_"));
@@ -1332,7 +1332,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
   }
 
   // The table's knife and the shelves' tinderbox: the reach and its sound, then the item a tick
-  // later (rsprox 1001334, 4395 and 4513).
+  // later (rsprox 1001334: knife 4397/4398, tinderbox 4514/4515).
   function takeTool(event, variant, itemId) {
     const {player}=event;
     if(held(player,itemId)||freeSlots(player)<1){
@@ -1354,7 +1354,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
       );
       return;
     }
-    // Rsprox 1001334, 4195-4196: the floor pickup and its sound, the bucket a tick later.
+    // Rsprox 1001334, 4194-4195: the floor pickup and its sound, the bucket a tick later.
     if(ObstacleRunner.isBusy(player))return;
     ObstacleRunner.run(event,[{anim:827},{sound:2581},{wait:1},{run:()=>{
       if(held(player,BUCKET_ITEM_ID)||freeSlots(player)<1)return;
@@ -1490,15 +1490,17 @@ module.exports = function registerMisthalinMysteryQuest(api) {
       );
       return;
     }
-    // Rsprox 1001334, 4562-4565: the attempt's message and the tinderbox animation, then three ticks
-    // later the fuse is lit (stage 60) and the player says so.
+    // Rsprox 1001334, 4559-4564: the attempt's message and the tinderbox animation at 4561, busy
+    // from 4562, then at 4564 the fuse is lit (stage 60) and the player says so. The player is held
+    // through the catch; the hold ends as the line opens, so closing that chat cannot leave it on.
     if (fuseLighting.has(player)) return;
     const variant = "the-first-riddle-attempting-to-light-the-fuse-once-the-candles-are-lit";
-    fuseLighting.add(player);player.performAnimation(new Animation(733));
+    const area = island(player);
+    fuseLighting.add(player);player.performAnimation(new Animation(733));controls(player,true);
     startTranscript(api, player, NpcIdentifiers.KILLER, PAGE, variant, steps => steps.filter(step => step.id === "6KwKGJ"));
     later(player, 3, () => {
-      fuseLighting.delete(player);
-      if (quest.getStage(player) >= STAGE_FUSE_LIT) return;
+      fuseLighting.delete(player);controls(player,false,false);
+      if (!area || island(player) !== area || area.isDestroyed?.() || quest.getStage(player) >= STAGE_FUSE_LIT) return;
       quest.setStage(player, STAGE_FUSE_LIT);resendLitCandles(player);player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       startTranscript(api, player, NpcIdentifiers.KILLER, PAGE, variant, steps => steps.filter(step => step.id !== "6KwKGJ"));
     });

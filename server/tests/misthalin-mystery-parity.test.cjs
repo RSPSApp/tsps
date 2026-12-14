@@ -759,7 +759,13 @@ test('lighting the fuse takes three ticks before the stage and the player\'s lin
   const h=harness('MisthalinMystery'),p=player();island(h,p,55);
   useOn(h,p,I.TINDERBOX,core.ObjectIdentifiers.BARREL_139,1646,4829);
   assert.ok(p.messages.includes('You attempt to light the fuse...'));assert.deepEqual(p.animations,[733]);assert.equal(h.quest.getStage(p),55);
+  assert.equal(p.blocked,true,'held through the catch');assert.equal(p.varbits.get(12393),1,'busy from the attempt (4562)');
   h.tick(2);assert.equal(h.quest.getStage(p),55);h.tick(1);assert.equal(h.quest.getStage(p),60);assert.match(p.text,/The fuse is lit/);
+  assert.equal(p.blocked,false);assert.equal(p.varbits.get(12393),0);
+  // Gone from the manor before the fuse catches: nothing lights and no line opens elsewhere.
+  const h2=harness('MisthalinMystery'),q=player(),area=island(h2,q,55);
+  useOn(h2,q,I.TINDERBOX,core.ObjectIdentifiers.BARREL_139,1646,4829);h2.tick(1);area.leave(q,false);q.text='';h2.tick(3);
+  assert.equal(h2.quest.getStage(q),55);assert.equal(q.text,'');assert.equal(q.blocked,false);
 });
 test('the filled bucket and the slashed painting show boxes and then the live fallback message',()=>{
   const h=harness('MisthalinMystery'),p=player();island(h,p,20);p.items.set(I.BUCKET,1);

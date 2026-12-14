@@ -100,7 +100,9 @@ import { MAIN_PROFILE, otherProfiles, type PlayerProfile } from "../game/entity/
 import { Accounts } from "../game/entity/impl/player/Accounts";
 import type { PluginLoginExtension, PluginLoginPending } from "../plugins/PluginTypes";
 import {
+  LOGIN_FLAG_RECONNECT,
   LOGIN_FLAG_REMEMBER,
+  LOGIN_FLAG_SESSION,
   LOGIN_FLAG_TOKEN,
   LOGIN_TOKENS_ATTRIBUTE,
   checkLoginToken,
@@ -109,6 +111,7 @@ import {
   revokeLoginToken,
   type LoginTokenEntry,
 } from "./login/LoginTokens";
+import { SessionTokens, type SessionToken } from "./login/SessionTokens";
 
 const OBJECT_ACTIONS = new ObjectActionPacketListener();
 const NPC_ACTIONS = new NPCOptionPacketListener();
@@ -571,6 +574,8 @@ export class ClientConnection {
   private warnedUnresolvedInventoryAction = false;
   private closed = false;
   private loginFailure?: string;
+  /** The reconnect token this connection was given or resumed with. */
+  private session?: { account: string; entry: SessionToken };
   private input = Promise.resolve();
   private queuedInputFrames = 0;
   /** Packets received since this player's last turn (see IMMEDIATE_PACKETS). */
@@ -813,7 +818,10 @@ export class ClientConnection {
           if (packet.channel === "entity-examine") {
             const { type, probeId, kind, id, index } = packet.data;
             if (type === "probe" && Number.isSafeInteger(probeId)) {
-              this.player.getSession().sendClientPacket(encodePluginMessage(packet.channel, { type: "supported", probeId }));
+              const supported = PluginManager.hasCustomEventListeners("world:npc-examine");
+              this.player.getSession().sendClientPacket(encodePluginMessage(packet.channel, {
+                type: supported ? "supported" : "unavailable", probeId,
+              }));
             } else if (kind === "npc" && Number.isInteger(id) && Number.isInteger(index)) {
               this.examineNpc(Number(id), Number(index));
             }
@@ -1516,6 +1524,7 @@ export class ClientConnection {
 
   private async login(rawUsername: string, password: string, revision: number, flags = 0): Promise<void> {
     const tokenLogin = (flags & LOGIN_FLAG_TOKEN) !== 0;
+    const sessionLogin = (flags & LOGIN_FLAG_SESSION) !== 0;
     // A league world logs the account's league character in: a separate save under the same name.
     const profile = GameConstants.WORLD_PROFILE;
     this.releasePendingName();
@@ -1632,8 +1641,9 @@ export class ClientConnection {
       }
     }
 
-    // A remembered login only signs in to an account whose primary exists (its tokens live in that save).
-    if (tokenLogin && !save) {
+    // A remembered login only signs in to an account whose primary exists (its tokens live in that
+    // save); a session token needs the account's password hash, from whichever save holds it.
+    if (tokenLogin && !(sessionLogin ? credentials : save)) {
       this.releasePendingName();
       this.failLogin(3, "Invalid username or password.");
       return;
@@ -1643,7 +1653,16 @@ export class ClientConnection {
     let loginToken = "";
     let loginTokens: LoginTokenEntry[] | null = null;
     try {
-      if (tokenLogin) {
+      if (tokenLogin && sessionLogin) {
+        passwordHash = String(credentials.getPasswordHashWithSalt?.() ?? "");
+        const entry = SessionTokens.resume(accountKey, password, passwordHash, Date.now());
+        if (!entry) {
+          this.releasePendingName();
+          this.failLogin(3, "Invalid username or password.");
+          return;
+        }
+        this.session = { account: accountKey, entry };
+      } else if (tokenLogin) {
         const now = Date.now();
         const entries = readLoginTokens(save.attributes?.[LOGIN_TOKENS_ATTRIBUTE], now);
         const check = checkLoginToken(entries, password);
@@ -1682,11 +1701,17 @@ export class ClientConnection {
       } else {
         passwordHash = await GameConstants.PLAYER_PERSISTENCE.encryptPassword(password);
       }
+      // Any other accepted login takes the account over from an older dropped session.
+      if (!(tokenLogin && sessionLogin)) SessionTokens.end(accountKey);
       if (!tokenLogin && (flags & LOGIN_FLAG_REMEMBER) !== 0) {
         const now = Date.now();
         const entries = readLoginTokens(save?.attributes?.[LOGIN_TOKENS_ATTRIBUTE], now);
         ({ token: loginToken, entries: loginTokens } = issueLoginToken(entries, now));
         if (save) await this.saveLoginTokens(primaryName, profile, save, loginTokens);
+      } else if (!tokenLogin && sessionLogin) {
+        const issued = SessionTokens.issue(accountKey, passwordHash, Date.now());
+        loginToken = issued.token;
+        this.session = { account: accountKey, entry: issued.entry };
       }
       // An unmade save (PlayerSave.unmake) enters as a new character, without the save's
       // attributes: its remembered logins go across here, or the first save would drop them.
@@ -1703,6 +1728,7 @@ export class ClientConnection {
     // encryptPassword/checkPassword are async; the socket can close while they run.
     // Do not leave a pending login behind for a connection cleanup already released.
     if (this.closed) {
+      this.endSession(false);
       this.releasePendingName();
       return;
     }
@@ -1721,7 +1747,7 @@ export class ClientConnection {
       const altSaved = String(characterSave?.getDisplayName?.() ?? "");
       if (altSaved && Accounts.key(altSaved) === Accounts.key(username)) username = altSaved;
     }
-    const pending: PendingLogin = { username, credentialName: primaryName, profile, passwordHash, save: characterSave, loginTokens };
+    const pending: PendingLogin = { username, credentialName: primaryName, profile, passwordHash, save: characterSave, loginTokens, reconnect: (flags & LOGIN_FLAG_RECONNECT) !== 0 };
     const savedName = String((save ?? credentials)?.getDisplayName?.() ?? "");
     let responseName = savedName && Accounts.key(savedName) === Accounts.key(primaryName) ? savedName : primaryName;
     if (Accounts.key(pending.username) === Accounts.key(primaryName)) pending.username = responseName;
@@ -1820,6 +1846,7 @@ export class ClientConnection {
       username: player.getUsername(),
       isNewAccount: pending.save == null,
       profile: pending.profile,
+      reconnect: pending.reconnect === true,
     });
     this.sendPlayerBootstrap();
   }
@@ -1843,7 +1870,7 @@ export class ClientConnection {
     const layoutRoot = resolveGameframeRoot(player);
     for (const packet of encodeGameframeBootstrap(player.getUsername(), layoutRoot, player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true, GameConstants.WORLD_TYPE.label, !dataOrbsHidden(player), World.getProcessCycle())) this.send(packet);
     player.getPacketSender()
-      // Publish the saved spellbook before the remaining login state and quest recovery.
+      // Publish the saved spellbook before the remaining login state.
       .sendTabInterface(6, player.getSpellbook().getInterfaceId())
       // Cache script 828 sets varc 103 (account is a member), which the GE, collection box
       // and membership panels read; everyone on a members world is a member.
@@ -1855,8 +1882,7 @@ export class ClientConnection {
       .sendSkillsSnapshot()
       .sendRunEnergy();
     player.getQuickPrayers().sync();
-    // Spell-unlock varps can share storage with quest transforms. Recover them at login,
-    // even while a plugin's welcome screen is visible.
+    // Finalize plugin state after the gameframe mounts, even with the welcome screen open.
     PluginManager.emitCustomEvent("player:bootstrap-complete", { player, username: player.getUsername() });
   }
 
@@ -2114,6 +2140,11 @@ export class ClientConnection {
     this.idleCheck.unref?.();
   }
 
+  private endSession(loggedOut: boolean): void {
+    if (this.session) SessionTokens.disconnected(this.session.account, this.session.entry, loggedOut, Date.now());
+    this.session = undefined;
+  }
+
   private cleanup(source: string): void {
     if (this.closed) return;
     this.releasePlayerControl();
@@ -2122,6 +2153,7 @@ export class ClientConnection {
     if (this.idleCheck) clearInterval(this.idleCheck);
     this.clearPendingLoginTimeout();
     this.releasePendingName();
+    this.endSession(this.player?.getDisconnectSource() === "logout");
     if (!this.player) return;
     // The disconnect hooks fire when the player leaves the world, which a player in
     // combat does only when it ends (World's removal queue).

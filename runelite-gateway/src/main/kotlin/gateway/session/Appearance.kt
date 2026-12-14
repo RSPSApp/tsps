@@ -10,7 +10,7 @@ object Appearance {
     fun apply(info: PlayerAvatarExtendedInfo, handshake: TspsHandshake) {
         info.setName(handshake.name)
         val appearance = handshake.appearance ?: return
-        info.setMale(appearance.gender == MALE)
+        info.setBodyType(appearance.gender)
         // tsps's kit order (head, jaw, torso, arms, hands, legs, feet) and colour order (hair,
         // torso, legs, feet, skin) are OSRS's identkit and colour slots.
         appearance.kits.forEachIndexed { slot, kit -> if (slot < IDENT_KIT_SLOTS) info.setIdentKit(slot, kit) }

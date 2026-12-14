@@ -7,6 +7,7 @@ export interface Position {
 
 interface PathStep {
     position: Position;
+    /** The client cycle the step arrived on. */
     cycle: number;
 }
 
@@ -25,8 +26,13 @@ function createPathStep(): PathStep {
     return { position: createPosition(), cycle: 0 };
 }
 
-/** OSRS: worldEntityInterpolationDurationMs=600 / clientTickDurationMs=20 = 30, + 3 = 33. */
-const INTERPOLATION_DURATION_TICKS = 33;
+/**
+ * OSRS (LinearWorldEntityInterpolator.endOffset): worldEntityInterpolationDurationMs=600 /
+ * clientTickDurationMs=20 = 30, + 3 = 33. A move ends this many cycles after its step
+ * arrived, not after the move began: a step arrives every 30 cycles, so each move starts
+ * about 3 cycles after its step and takes 30, keeping pace with the server.
+ */
+const INTERPOLATION_END_OFFSET_CYCLES = 33;
 
 export class WorldEntity {
     readonly worldViewId: number;
@@ -76,15 +82,15 @@ export class WorldEntity {
      * outside the 104-tile scene; our server sends absolute world fine coordinates, so every
      * queued move interpolates.
      */
-    queuePosition(pos: Position): void {
+    queuePosition(pos: Position, cycle: number): void {
         if (!this.hasPosition) {
             this.setPosition(pos);
             return;
         }
-        this.enqueuePathStep(pos);
+        this.enqueuePathStep(pos, cycle);
     }
 
-    private enqueuePathStep(pos: Position): void {
+    private enqueuePathStep(pos: Position, cycle: number): void {
         if (this.pendingPathStepCount < 9) {
             this.pendingPathStepCount++;
         }
@@ -96,6 +102,7 @@ export class WorldEntity {
         }
 
         copyPosition(pos, this.pathSteps[0].position);
+        this.pathSteps[0].cycle = cycle;
     }
 
     interpolatePath(cycle: number, cycleFraction: number): void {
@@ -125,7 +132,7 @@ export class WorldEntity {
         copyPosition(this.position, this.interpStart);
         copyPosition(this.pathSteps[0].position, this.interpTarget);
         this.interpStartCycle = cycle - 1;
-        this.interpEndCycle = cycle + INTERPOLATION_DURATION_TICKS;
+        this.interpEndCycle = this.pathSteps[0].cycle + INTERPOLATION_END_OFFSET_CYCLES;
     }
 
     private interpolateAtCycleFloat(cycle: number): boolean {

@@ -334,21 +334,35 @@ test('a crater full of ground items goes as a snapshot and deltas, each inside o
   assert.equal(frames.at(-1)[0], 54, 'an empty view still clears the client');
 });
 
-test('a spellbook re-mount keeps the quest stages that share the spell unlock varps', async () => {
+test('spellbook mounts publish the world bypass and preserve quest stages in both modes', async (t) => {
   require('../dist/Server').Server.installProductionPathResolver();
   await require('../dist/game/cache/CachePipeline').CachePipeline.initialize(process.cwd());
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const { PlayerSession } = require('../dist/net/PlayerSession');
-  const session = new PlayerSession({ isOpen: () => true, send: () => {} });
-  const player = new Player(session); session.setPlayer(player);
-  const sender = player.getPacketSender();
-  const MM_MAIN = 365, NORMAL_SPELLBOOK = 1151;
-  sender.sendTabInterface(6, NORMAL_SPELLBOOK);
-  assert.equal(sender.getVarp(MM_MAIN), 0x7fffffff, 'the login mount unlocks the Ape Atoll Dungeon Teleport');
-  sender.sendConfig(MM_MAIN, 3); // Monkey Madness I re-sends its stage after the bootstrap
-  sender.sendTabInterface(6, NORMAL_SPELLBOOK); // unwielding a greegree, a ferry, a spellbook change
-  assert.equal(sender.getVarp(MM_MAIN), 3, 'a later mount does not mark the quest complete again');
-  assert.equal(sender.getVarbit(4070), 0, 'the mount still publishes the spellbook');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { VARP_BYPASS_SPELL_QUEST_REQUIREMENTS } = require('../dist/net/packet/PacketSender');
+  let enforce = true;
+  const config = PluginManager.getPluginConfig.bind(PluginManager);
+  t.mock.method(PluginManager, 'getPluginConfig', (key, fallback) =>
+    key === 'quests:equipment-requirements' ? enforce : config(key, fallback));
+  const stages = [[68, 0], [165, 30], [365, 3], [440, 15], [1003, 68]];
+  for (const requirementsEnabled of [true, false]) {
+    // Check the first mount in each mode as well as a subsequent mount.
+    enforce = requirementsEnabled;
+    const session = new PlayerSession({ isOpen: () => true, send: () => {} });
+    const player = new Player(session); session.setPlayer(player);
+    const sender = player.getPacketSender();
+    for (const [id, stage] of stages) sender.sendConfig(id, stage);
+    sender.sendVarbit(18314, 50);
+    for (const spellbook of [1151, 12855]) {
+      sender.sendTabInterface(6, spellbook);
+      for (const [id, stage] of stages) assert.equal(sender.getVarp(id), stage);
+      assert.equal(sender.getVarbit(18314), 50, 'Pandemonium remains complete');
+      assert.equal(sender.getVarbit(1505), 1, 'Bones to Peaches stays unlocked');
+      assert.equal(sender.getVarp(VARP_BYPASS_SPELL_QUEST_REQUIREMENTS), Number(!enforce));
+      assert.equal(sender.getVarbit(4070), spellbook === 12855 ? 1 : 0);
+    }
+  }
 });
 
 // #6420: live moves Motherlode Mine pay-dirt with an in-view NPC teleport whose jump flag is clear

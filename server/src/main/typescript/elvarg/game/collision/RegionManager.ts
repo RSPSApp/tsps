@@ -40,6 +40,7 @@ export class RegionManager {
 
     public static regions: Map<number, Region> = new Map<number, Region>();
     private static loadingRegions: Set<number> = new Set<number>();
+    private static mapLoadRevision = 0;
     /** Per region: map objects its latest load placed that replayWorldObjects then took out again. */
     private static loadRemovals: Map<number, GameObject[]> = new Map<number, GameObject[]>();
 
@@ -109,6 +110,10 @@ export class RegionManager {
 
     public static regionIdForTile(x: number, y: number): number {
         return ((x >> 6) << 8) + (y >> 6);
+    }
+
+    public static getMapLoadRevision(): number {
+        return RegionManager.mapLoadRevision;
     }
 
     public static getRegion(x: number, y: number): Region | undefined {
@@ -950,6 +955,7 @@ export class RegionManager {
                 return;
             }
 
+            ++RegionManager.mapLoadRevision;
             // Read values using our streams..
             const groundStream = new Buffer(gFileData);
             const absX = (r.getRegionId() >> 8) * 64;

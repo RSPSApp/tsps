@@ -857,8 +857,11 @@ test("a possessed chair that sees a player begins to follow them, and stops when
   core.World.getPlayers().removes(hidden);
   const seen = worldActor(3114, 3354, 0);
   t.after(() => core.World.getPlayers().removes(seen));
+  const followed = [];
+  t.mock.method(core.PluginManager, "emitCustomEvent", (name, event) => { if (name === "chair:followed") followed.push(event.player); });
   tickManor(1);
   assert.ok(chairs.every((chair) => chair.getFollowing() === seen), "each chair begins to follow the player");
+  assert.ok(followed.includes(seen), "a league's chair task hears of it (chair:followed)");
   tickManor(5);
   console.log("DBG occ", (core.World.npcTileOccupants?.get?.(core.World.getNpcTileKey?.(3116, 3356, 0)) ?? []).map((n) => n?.getId?.() + "@" + n?.getLocation?.().getX() + "," + n?.getLocation?.().getY() + " vis=" + n?.isVisible?.() + " flag=" + n?.holdsNpcFlag?.()), "chairs", chairs.map((c) => `${c.getLocation().getX()},${c.getLocation().getY()} next=${c.getMovementQueue().points?.peekFirst?.()?.position?.getX?.()},${c.getMovementQueue().points?.peekFirst?.()?.position?.getY?.()} blk=${c.getMovementQueue().isStepBlocked?.()}`));
   assert.ok(chairs[0].getLocation().getX() <= 3116, "the nearest chair walks toward the player");

@@ -829,23 +829,23 @@ test('Lumbridge tutors hand out what their transcripts say', () => {
 
   // No runes and room for both: mind and air runes, then the shared 30-minute cooldown.
   const mage = player();
-  hooks['Magic combat tutor'].Claim({ player: mage, npcId: N.MAGIC_COMBAT_TUTOR });
-  play(mage, N.MAGIC_COMBAT_TUTOR, transcript('Magic combat tutor', hooks.started));
+  hooks['Magic combat tutor'].Claim({ player: mage, npcId: 3218 });
+  play(mage, 3218, transcript('Magic combat tutor', hooks.started));
   assert.equal(mage.inventory.getAmount(I.MIND_RUNE), 30);
   assert.equal(mage.inventory.getAmount(I.AIR_RUNE), 30);
   assert.deepEqual(mage.messages, ['Mikasi gives you 30 mind runes.', 'Mikasi gives you 30 air runes.']);
-  hooks['Ranged combat tutor'].Claim({ player: mage, npcId: N.RANGED_COMBAT_TUTOR });
-  play(mage, N.RANGED_COMBAT_TUTOR, transcript('Ranged combat tutor', hooks.started));
+  hooks['Ranged combat tutor'].Claim({ player: mage, npcId: 3217 });
+  play(mage, 3217, transcript('Ranged combat tutor', hooks.started));
   assert.equal(mage.inventory.getAmount(I.TRAINING_SHORTBOW), 0);
 
   const ranger = player();
-  hooks['Ranged combat tutor'].Claim({ player: ranger, npcId: N.RANGED_COMBAT_TUTOR });
-  play(ranger, N.RANGED_COMBAT_TUTOR, transcript('Ranged combat tutor', hooks.started));
+  hooks['Ranged combat tutor'].Claim({ player: ranger, npcId: 3217 });
+  play(ranger, 3217, transcript('Ranged combat tutor', hooks.started));
   assert.equal(ranger.inventory.getAmount(I.TRAINING_SHORTBOW), 1);
   assert.equal(ranger.inventory.getAmount(I.TRAINING_ARROWS), 25);
 
   // The ranged tutor's pickup toggle: same ammo as the worn slot goes to the slot, not the bag.
-  hooks['npc-dialogue:choice']({ player: ranger, npcId: N.RANGED_COMBAT_TUTOR, option: 'Automatically equip it.' });
+  hooks['npc-dialogue:choice']({ player: ranger, npcId: 3217, option: 'Automatically equip it.' });
   assert.equal(hooks.settings.settingId, 305);
   assert.equal(hooks.settings.value, 1);
   const { Equipment } = require('../dist/game/model/container/impl/Equipment');
@@ -863,7 +863,7 @@ test('Lumbridge tutors hand out what their transcripts say', () => {
   const wrongAmmo = { player: ranger, groundItemId: I.IRON_ARROW, groundItem: groundStack(new Item(I.IRON_ARROW, 1)), handled: false };
   hooks.pickup(wrongAmmo);
   assert.equal(wrongAmmo.handled, false, 'different ammo stays on the normal inventory pickup path');
-  hooks['npc-dialogue:choice']({ player: ranger, npcId: N.RANGED_COMBAT_TUTOR, option: 'Place it in my inventory.' });
+  hooks['npc-dialogue:choice']({ player: ranger, npcId: 3217, option: 'Place it in my inventory.' });
   assert.equal(hooks.settings.value, 0);
   const disabled = { player: ranger, groundItemId: I.BRONZE_ARROW, groundItem: groundStack(new Item(I.BRONZE_ARROW, 3)), handled: false };
   hooks.pickup(disabled);

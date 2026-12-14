@@ -179,7 +179,20 @@ public final class BridgeEngine implements AutoCloseable {
           s.start();
           s.started = true;
         }
-        s.updateQuest();
+        boolean changed = s.updateQuest();
+        // QuestManager.handleVarbitChanged: a quest that has just become finished (or whose
+        // helper has no step left) is shut down and the sidebar returns to the quest list.
+        // Known difference: live OSRS only holds the stages the helper has steps for, but tsps
+        // also holds others (A Kingdom Divided 1, 11, 25...). A quest still in progress at such
+        // a stage stays open as "unavailable" instead of shutting down.
+        if (changed && s.helper.getCurrentStep() == null && s.helper.isCompleted()
+            || s.helper.hasQuestStateBecomeFinished()) {
+          sessions.remove(id);
+          s.stop();
+          result.add("pluginMessages", s.drainPluginMessages());
+          result.addProperty("status", "closed");
+          return result;
+        }
         s.syncShortestPath();
         if (req.has("lockSection") && req.get("lockSection").isJsonObject()) s.lock(req.getAsJsonObject("lockSection"));
         for (Object event : s.snapshot.deltaEvents) s.services.bus.post(event);
@@ -204,10 +217,17 @@ public final class BridgeEngine implements AutoCloseable {
                 "ConditionalStep.startUp",
                 "Conditional step has not completed startup");
           JsonObject active = s.export(step);
-          // Enclosing ConditionalSteps highlight their own item requirements as well.
+          // Enclosing ConditionalSteps highlight their own item requirements and dialog
+          // choices as well.
           active.add(
               "inventoryHighlights",
               PresentationExport.inventoryHighlights(s.helper.getCurrentStep(), s.snapshot.client));
+          var started = PresentationExport.currentSteps(s.helper.getCurrentStep());
+          active.add("choiceRules", PresentationExport.choiceRules(started, s.snapshot.client));
+          var mapPoint = PresentationExport.mapPoint(started);
+          if (mapPoint != null) active.add("mapPoint", mapPoint);
+          active.add("bankHighlights", PresentationExport.bankHighlights(started));
+          active.add("widgetHighlights", PresentationExport.widgetHighlights(started));
           result.add("activeStep", active);
         }
         JsonArray panels = new JsonArray();
@@ -461,10 +481,10 @@ public final class BridgeEngine implements AutoCloseable {
       return out;
     }
 
-    void updateQuest() {
+    boolean updateQuest() {
       Object previousVar = helper instanceof BasicQuestHelper ? field(helper, "var") : null;
       try {
-        helper.updateQuest();
+        return helper.updateQuest();
       } catch (RuntimeException error) {
         if (helper instanceof BasicQuestHelper
             && !Objects.equals(previousVar, field(helper, "var"))) {
@@ -609,6 +629,7 @@ public final class BridgeEngine implements AutoCloseable {
             PresentationExport.requirements(
                 PresentationExport.castList(field(d, "teleport")), snapshot.client, services.config));
         o.add("inventoryHighlights", PresentationExport.inventoryHighlights(d, snapshot.client));
+        o.add("bankHighlights", PresentationExport.bankHighlights(List.of(d)));
         // DetailedQuestStep.makeWidgetOverlayHint skips its teleports too.
         if (d.hideRequirements) o.addProperty("hideRequirements", true);
       }
@@ -621,7 +642,7 @@ public final class BridgeEngine implements AutoCloseable {
       o.add("targets", targets);
       o.add("requirements", reqs);
       o.add("dialogueChoices", choices);
-      o.add("choiceRules", PresentationExport.choiceRules(step, snapshot.client));
+      o.add("choiceRules", PresentationExport.choiceRules(List.of(step), snapshot.client));
       // QuestStep.getGeInterfaceIcon: the items a Grand Exchange search shows for this step.
       if (field(step, "geInterfaceIcon") instanceof List<?> ge && !ge.isEmpty())
         o.add("geItems", GSON.toJsonTree(ge));
@@ -655,19 +676,23 @@ public final class BridgeEngine implements AutoCloseable {
           if (widgetMethod && !services.config.showWidgetHints()) continue;
           if (method.equals("makeWorldLineOverlayHint") && !services.config.showWorldLines())
             continue;
-          boolean widget = widgetMethod && step instanceof WidgetStep;
           boolean lines =
               method.equals("makeWorldLineOverlayHint")
                   && step instanceof DetailedQuestStep
                   && field(step, "linePoints") != null;
-          if (custom || widget || lines) {
+          if (custom || lines) {
             m.setAccessible(true);
             m.invoke(step, graphics, helper.getQuestHelperPlugin());
+          } else if (widgetMethod && step instanceof WidgetStep) {
+            // The client draws the widgets themselves (widgetHighlights); a solver's extra
+            // drawing on a WidgetStep stays recorded.
+            @SuppressWarnings("unchecked")
+            var extras =
+                (List<java.util.function.BiConsumer<java.awt.Graphics2D, com.questhelper.QuestHelperPlugin>>)
+                    field(step, "extraWidgetOverlayHintFunctions");
+            for (var extra : extras) extra.accept(graphics, helper.getQuestHelperPlugin());
           }
         }
-        if (services.config.showWidgetHints())
-          for (var widget : step.getWidgetsToHighlight())
-            widget.highlightChoices(graphics, snapshot.client, helper.getQuestHelperPlugin());
       } catch (InvocationTargetException e) {
         if (e.getCause() instanceof RuntimeException r) throw r;
         throw new RuntimeException(e.getCause());

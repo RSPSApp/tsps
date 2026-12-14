@@ -140,6 +140,8 @@ export interface WebGPUSceneExtension {
     beforeScene?(renderer: WebGPURenderer, encoder: GPUCommandEncoder): void;
     /** Draw an extension background within the active scene viewport before world geometry. */
     drawBackground?(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): void;
+    /** Whether afterScene reads or depth-tests against world depth. Defaults to retaining it. */
+    needsSceneDepth?(renderer: WebGPURenderer, worldDrawn: boolean): boolean;
     /**
      * Runs on active frames after the world pass ended and before the screen/HUD pass, in the
      * frame's encoder. With `sceneColorFormat` set, `frame` carries the HDR scene and depth.

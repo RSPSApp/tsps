@@ -1,8 +1,10 @@
 import { distanceBetween, UNDEFINED } from "../WorldPointUtil";
+import { BankVisitState } from "./BankVisitState";
 import type { PathTransport } from "./PathfinderConfig";
 
 export const NO_NODE = -1;
 
+const FLAG_BANKED = 1 << 0;
 const FLAG_ABSTRACT = 1 << 1;
 const FLAG_DELAYED_VISIT = 1 << 2;
 const FLAG_TRANSPORT = 1 << 3;
@@ -32,12 +34,12 @@ export function maxWildernessLevelOf(kind: AbstractNodeKind): number {
     }
 }
 
-/** A path step: the tile, and the transport taken to reach it (its PathTransport index), or -1. */
-export type PathStep = { readonly packed: number; readonly transport: number };
+/** A path step: the tile, the transport taken to reach it (its PathTransport index or -1), and whether the step is after a bank visit. */
+export type PathStep = { readonly packed: number; readonly transport: number; readonly banked?: boolean };
 
 /**
  * Shortest Path's NodeGraph: search nodes as int ids into parallel arrays (structure of arrays),
- * not an object per explored tile. Upstream's bank-visit layer is not ported.
+ * not an object per explored tile. Bit 0 of `flags` encodes `BankVisitState.BANKED`.
  */
 export class NodeGraph {
     private packedPosition: Int32Array;
@@ -92,32 +94,39 @@ export class NodeGraph {
         return id === NO_NODE ? 0 : this.cost[id];
     }
 
-    createStart(packed: number): number {
-        return this.append(packed, NO_NODE, 0, 0, 0, 0);
+    createStart(packed: number, banked = false): number {
+        return this.append(packed, NO_NODE, 0, 0, banked ? FLAG_BANKED : 0, 0);
     }
 
-    createTile(packed: number, previous: number): number {
+    createTile(packed: number, previous: number, banked = false): number {
         const travelTime = previous !== NO_NODE && this.isTile(previous)
             ? distanceBetween(this.packedPosition[previous], packed) : 0;
-        return this.append(packed, previous, this.costOf(previous) + travelTime, 0, 0, 0);
+        return this.append(packed, previous, this.costOf(previous) + travelTime, 0, banked ? FLAG_BANKED : 0, 0);
+    }
+
+    /** Transitions from CARRIED to BANKED on the same bank tile, charging `visitCost`. */
+    createBankVisit(packed: number, previous: number, visitCost: number): number {
+        return this.append(packed, previous, this.costOf(previous) + visitCost, 0, FLAG_BANKED, 0);
     }
 
     createTransport(packed: number, previous: number, travelTime: number, additionalCost: number, delayedVisit: boolean,
-        differentialCost: number, transport: PathTransport): number {
-        const flagBits = FLAG_TRANSPORT | (delayedVisit ? FLAG_DELAYED_VISIT : 0);
+        differentialCost: number, transport: PathTransport, banked = false): number {
+        const flagBits = FLAG_TRANSPORT | (delayedVisit ? FLAG_DELAYED_VISIT : 0) | (banked ? FLAG_BANKED : 0);
         const id = this.append(packed, previous, this.costOf(previous) + travelTime + additionalCost, differentialCost, flagBits, 0);
         this.transports[id] = transport;
         return id;
     }
 
-    createAbstract(kind: AbstractNodeKind, previous: number): number {
-        return this.append(UNDEFINED, previous, this.costOf(previous), 0, FLAG_ABSTRACT, kind);
+    createAbstract(kind: AbstractNodeKind, previous: number, banked = false): number {
+        return this.append(UNDEFINED, previous, this.costOf(previous), 0, FLAG_ABSTRACT | (banked ? FLAG_BANKED : 0), kind);
     }
 
     packed(id: number): number { return this.packedPosition[id]; }
     nodeCost(id: number): number { return this.cost[id]; }
     differentialCost(id: number): number { return this.differential[id]; }
     compareCost(id: number): number { return this.cost[id] + this.differential[id]; }
+    isBanked(id: number): boolean { return (this.flags[id] & FLAG_BANKED) !== 0; }
+    bankVisitState(id: number): BankVisitState { return this.isBanked(id) ? BankVisitState.BANKED : BankVisitState.CARRIED; }
     isTile(id: number): boolean { return (this.flags[id] & FLAG_ABSTRACT) === 0; }
     isTransport(id: number): boolean { return (this.flags[id] & FLAG_TRANSPORT) !== 0; }
     isDelayedVisit(id: number): boolean { return (this.flags[id] & FLAG_DELAYED_VISIT) !== 0; }
@@ -127,7 +136,10 @@ export class NodeGraph {
         const steps: PathStep[] = [];
         for (let node = id; node !== NO_NODE; node = this.previous[node]) {
             if ((this.flags[node] & FLAG_ABSTRACT) === 0) {
-                steps.push({ packed: this.packedPosition[node], transport: this.transports[node]?.index ?? -1 });
+                const transport = this.transports[node]?.index ?? -1;
+                steps.push(this.isBanked(node)
+                    ? { packed: this.packedPosition[node], transport, banked: true }
+                    : { packed: this.packedPosition[node], transport });
             }
         }
         return steps.reverse();

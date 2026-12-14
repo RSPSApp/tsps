@@ -137,6 +137,173 @@ class PresentationTest {
     }
   }
 
+  @Test
+  void bankHighlightsSplitTheEnclosingStepsFromTheStartedStep() {
+    try (var engine = new BridgeEngine()) {
+      var req = BridgeTest.request("lostTribeBank", 1, "the_lost_tribe");
+      var snapshot = req.getAsJsonObject("snapshot");
+      snapshot
+          .getAsJsonObject("varbits")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestVarbits.QUEST_THE_LOST_TRIBE.getId(), 3);
+      snapshot
+          .getAsJsonObject("questStates")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestHelperQuest.THE_LOST_TRIBE.getId(),
+              "IN_PROGRESS");
+      var active = engine.evaluate(req).getAsJsonObject("activeStep");
+      // goMineRubble (a ConditionalStep) holds the pickaxe; ConditionalStep.makeWidgetOverlayHint
+      // calls renderBank with it whether or not the Quest Helper bank tab is open.
+      var bank = active.getAsJsonObject("bankHighlights");
+      assertNotNull(bank, active.toString());
+      var always = new java.util.HashSet<Integer>();
+      bank.getAsJsonArray("always").forEach(e -> always.add(e.getAsInt()));
+      assertTrue(always.contains(1265), "bronze pickaxe in the bank: " + bank);
+    }
+  }
+
+  @Test
+  void bankHighlightsOfTheStartedStepSkipHiddenRequirements() {
+    try (var engine = new BridgeEngine()) {
+      engine.evaluate(BridgeTest.request("bankHidden", 1, "CooksAssistant"));
+      var s = engine.sessions.get("bankHidden");
+      // Unhighlighted and met or not: renderBank draws every item requirement's ids.
+      var step = new DetailedQuestStep(s.helper, "Get the key.", new ItemRequirement("Knife", 946));
+      var bank = s.export(step).getAsJsonObject("bankHighlights");
+      assertEquals(946, bank.getAsJsonArray("outsideQuestTab").get(0).getAsInt());
+      assertEquals(0, bank.getAsJsonArray("always").size());
+      step.hideRequirements = true;
+      assertEquals(
+          0, s.export(step).getAsJsonObject("bankHighlights").getAsJsonArray("outsideQuestTab").size());
+    }
+  }
+
+  @Test
+  void widgetHighlightsAreTheStartedStepsWidgetHintsAsRules() {
+    try (var engine = new BridgeEngine()) {
+      engine.evaluate(BridgeTest.request("widgetHints", 1, "CooksAssistant"));
+      var s = engine.sessions.get("widgetHints");
+      var widgetStep = new com.questhelper.steps.WidgetStep(s.helper, "Play the D key.", 554, 20);
+      var withHint = new DetailedQuestStep(s.helper, "Buy a knife.");
+      withHint.addWidgetHighlight(
+          com.questhelper.steps.widget.WidgetHighlight.createShopItemHighlight(946));
+      withHint.addSpellHighlight(com.questhelper.steps.widget.NormalSpells.VARROCK_TELEPORT);
+      var emote =
+          new com.questhelper.steps.EmoteStep(
+              s.helper, com.questhelper.steps.emote.QuestEmote.CLAP, "Clap.");
+      var sync =
+          new com.questhelper.steps.QuestSyncStep(
+              s.helper, com.questhelper.questinfo.QuestHelperQuest.COOKS_ASSISTANT, "Open the quest list.");
+      var buttons = new java.util.HashSet<com.questhelper.steps.widget.WidgetDetails>();
+      buttons.add(new com.questhelper.steps.widget.WidgetDetails(369, 12));
+      var puzzle = new com.questhelper.steps.PuzzleStep(s.helper, () -> buttons);
+      puzzle.startUp();
+      var rules =
+          PresentationExport.widgetHighlights(java.util.List.of(widgetStep, withHint, emote, sync, puzzle));
+      assertEquals(
+          "[{\"kind\":\"step\",\"id\":"
+              + (554 << 16 | 20)
+              + "},{\"kind\":\"widget\",\"id\":"
+              + net.runelite.api.gameval.InterfaceID.Shopmain.ITEMS
+              + ",\"children\":true,\"itemId\":946},{\"kind\":\"spell\",\"id\":"
+              + (net.runelite.api.gameval.InterfaceID.MAGIC_SPELLBOOK << 16 | 3)
+              + ",\"name\":\"Varrock Teleport\"},{\"kind\":\"emote\",\"id\":"
+              + net.runelite.api.gameval.InterfaceID.Emote.CONTENTS
+              + ",\"window\":"
+              + net.runelite.api.gameval.InterfaceID.Emote.UNIVERSE
+              + ",\"spriteId\":"
+              + com.questhelper.steps.emote.QuestEmote.CLAP.getSpriteId()
+              + "},{\"kind\":\"quest\",\"id\":"
+              + (399 << 16 | 7)
+              + ",\"list\":"
+              + (399 << 16 | 6)
+              + ",\"name\":\"Cook's Assistant\"},{\"kind\":\"button\",\"id\":"
+              + (369 << 16 | 12)
+              + "}]",
+          rules.toString());
+      // DetailedQuestStep.makeWidgetOverlayHint returns before its highlights when it hides
+      // its requirements; DetailedOwnerStep only passes the call on to its current step.
+      withHint.hideRequirements = true;
+      assertEquals("[]", PresentationExport.widgetHighlights(java.util.List.of(withHint)).toString());
+    }
+  }
+
+  @Test
+  void activeStepCarriesWidgetHighlights() {
+    try (var engine = new BridgeEngine()) {
+      var result = engine.evaluate(BridgeTest.request("widgetHintsActive", 1, "CooksAssistant"));
+      var active = result.getAsJsonObject("activeStep");
+      assertNotNull(active, result.toString());
+      assertNotNull(active.getAsJsonArray("widgetHighlights"), active.toString());
+    }
+  }
+
+  @Test
+  void dialogChoicesIncludeTheEnclosingConditionalStepsChoices() {
+    try (var engine = new BridgeEngine()) {
+      var req = BridgeTest.request("lostTribeDuke", 1, "the_lost_tribe");
+      var snapshot = req.getAsJsonObject("snapshot");
+      snapshot
+          .getAsJsonObject("varbits")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestVarbits.QUEST_THE_LOST_TRIBE.getId(), 2);
+      snapshot
+          .getAsJsonObject("questStates")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestHelperQuest.THE_LOST_TRIBE.getId(),
+              "IN_PROGRESS");
+      // Next to Duke Horacio, on the first floor of Lumbridge Castle.
+      var player = snapshot.getAsJsonObject("localPlayer");
+      player.addProperty("x", 3210);
+      player.addProperty("y", 3221);
+      player.addProperty("plane", 1);
+      snapshot.addProperty("plane", 1);
+      var result = engine.evaluate(req);
+      var active = result.getAsJsonObject("activeStep");
+      assertNotNull(active, result.toString());
+      // TheLostTribe stage 2: goTalkToDukeAfterHans holds the "... says he saw something"
+      // choices; its current step, talkToDuke, has none. Both steps are on the event bus, so
+      // QuestStep.onWidgetLoaded highlights the ConditionalStep's choices as well.
+      var texts = new java.util.ArrayList<String>();
+      active
+          .getAsJsonArray("choiceRules")
+          .forEach(e -> texts.add(e.getAsJsonObject().get("text").getAsString()));
+      assertTrue(
+          texts.contains("Hans says he saw something in the cellar"),
+          "Duke choices highlighted: " + active);
+    }
+  }
+
+  @Test
+  void mapPointIsTheStartedStepsDefinedPoint() {
+    try (var engine = new BridgeEngine()) {
+      var req = BridgeTest.request("lostTribeMap", 1, "the_lost_tribe");
+      var snapshot = req.getAsJsonObject("snapshot");
+      snapshot
+          .getAsJsonObject("varbits")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestVarbits.QUEST_THE_LOST_TRIBE.getId(), 2);
+      snapshot
+          .getAsJsonObject("questStates")
+          .addProperty(
+              "" + com.questhelper.questinfo.QuestHelperQuest.THE_LOST_TRIBE.getId(),
+              "IN_PROGRESS");
+      var player = snapshot.getAsJsonObject("localPlayer");
+      player.addProperty("x", 3210);
+      player.addProperty("y", 3221);
+      player.addProperty("plane", 1);
+      snapshot.addProperty("plane", 1);
+      var active = engine.evaluate(req).getAsJsonObject("activeStep");
+      // talkToDuke: new NpcStep(..., new WorldPoint(3210, 3222, 1), ...). DetailedQuestStep.startUp
+      // puts its QuestHelperWorldMapPoint there.
+      var point = active.getAsJsonObject("mapPoint");
+      assertNotNull(point, active.toString());
+      assertEquals(3210, point.get("x").getAsInt());
+      assertEquals(3222, point.get("y").getAsInt());
+      assertEquals(1, point.get("plane").getAsInt());
+    }
+  }
+
   /** Like JugPuzzle: a DetailedOwnerStep with its own, never-set currentStep field. */
   static class ShadowingOwner extends DetailedOwnerStep {
     @SuppressWarnings("unused")
@@ -184,7 +351,7 @@ class PresentationTest {
   }
 
   @Test
-  void standardWidgetStepRetainsActualHighlightDrawing() {
+  void standardWidgetStepIsARuleNotARecordedDrawing() {
     try (var engine = new BridgeEngine()) {
       var req = BridgeTest.request("widget", 1, "CooksAssistant");
       req.getAsJsonObject("snapshot")
@@ -196,7 +363,12 @@ class PresentationTest {
       var s = engine.sessions.get("widget");
       var step = new WidgetStep(s.helper, "Press this", 1, 2);
       s.services.inject(step);
-      assertEquals(2, s.export(step).getAsJsonArray("overlays").size());
+      // The client draws WidgetStep's widget on its live widgets (widgetHighlights), so the
+      // recorded overlays no longer hold it.
+      assertEquals(0, s.export(step).getAsJsonArray("overlays").size());
+      assertEquals(
+          "[{\"kind\":\"step\",\"id\":65538}]",
+          PresentationExport.widgetHighlights(java.util.List.of(step)).toString());
     }
   }
 }

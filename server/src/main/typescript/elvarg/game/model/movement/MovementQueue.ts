@@ -490,6 +490,8 @@ export class MovementQueue {
 
     public followX = -1;
     public followY = -1;
+    /** Where this player stood and trailed before this cycle's steps: what a follower reads. */
+    private beforeStep: { cycle: number; at: Location; followX: number; followY: number; moving: boolean } | null = null;
 
     /**
      * @return true if the character is moving.
@@ -608,6 +610,11 @@ export class MovementQueue {
 
     public process() {
         this.movedThisCycle = false;
+        // Before anything below: processFollowing() resets the trail tile of a leader who is following too.
+        if (this.player) {
+            this.beforeStep = { cycle: World.getProcessCycle(), at: this.character.getLocation(),
+                followX: this.followX, followY: this.followY, moving: this.isMoving };
+        }
         const heldStep = this.heldStep;
         this.heldStep = null;
         if (heldStep) {
@@ -1109,16 +1116,24 @@ export class MovementQueue {
             return;
         }
 
-        const followerDistance = this.character.calculateDistance(following);
         const leaderQueue = following.getMovementQueue();
-        const leaderMoving = leaderQueue.isMovings();
-        const destX = leaderQueue.followX;
-        const destY = leaderQueue.followY;
+        const trails = playerFollowingPlayer && this.character.getCombatFollowing() == null;
+        // OSRS follow is a tick behind whoever is processed first: rsprox recordings 1596, 1710 and 1837
+        // keep a running follower three tiles back (one tile, plus the leader's tick).
+        const before = trails && leaderQueue.beforeStep?.cycle === World.getProcessCycle()
+            ? leaderQueue.beforeStep : null;
+        const leaderAt = before?.at ?? following.getLocation();
+        const followerDistance = before
+            ? this.character.getLocation().getDistance(leaderAt)
+            : this.character.calculateDistance(following);
+        const leaderMoving = before?.moving ?? leaderQueue.isMovings();
+        const destX = before?.followX ?? leaderQueue.followX;
+        const destY = before?.followY ?? leaderQueue.followY;
 
         // When not overlapping and already adjacent to a stationary leader,
         // do not re-route; this avoids jittering too close/too far while idle.
         if (followerDistance <= 1 && !leaderMoving && followerDistance !== 0) {
-            if (!RegionManager.canMovestart(this.character.getLocation(), following.getLocation(),
+            if (!RegionManager.canMovestart(this.character.getLocation(), leaderAt,
                 this.character.getSize(), this.character.getSize(), this.character.getWalkClipArea())) {
                 this.notifyFollowBlocked(following, "blocked-adjacent");
             }
@@ -1132,8 +1147,7 @@ export class MovementQueue {
 
         // OSRS: a player following a player (not a combat chase) walks onto the tile the
         // leader just left, so it trails directly behind instead of stepping to its side.
-        const trailsLeader = playerFollowingPlayer && this.character.getCombatFollowing() == null &&
-            destination != null && destination.getDistance(following.getLocation()) === 1;
+        const trailsLeader = trails && destination != null && destination.getDistance(leaderAt) === 1;
         if (trailsLeader && destination.equals(this.character.getLocation())) {
             return;
         }
@@ -1143,7 +1157,7 @@ export class MovementQueue {
             destination.equals(this.character.getLocation()) ||
             (followerDistance > 1 && !trailsLeader)
         ) {
-            destination = this.getClosestFollowTile(following) ?? destination;
+            destination = this.getClosestFollowTile(following, leaderAt) ?? destination;
         }
 
         if (
@@ -1187,12 +1201,18 @@ export class MovementQueue {
         PluginManager.emitCustomEvent("movement:follow-blocked", { entity: this.character, following, reason });
     }
 
-    private getClosestFollowTile(leader: Mobile): Location | null {
+    /** The free tile closest to the follower round the leader as it stood at `at` (this tick's start for a trailing follower). */
+    private getClosestFollowTile(leader: Mobile, at: Location = leader.getLocation()): Location | null {
         const privateArea = this.character.getPrivateArea();
         const current = this.character.getLocation();
         let bestTile: Location | null = null;
         let bestDistance = Number.POSITIVE_INFINITY;
-        for (const tile of leader.outterTiles()) {
+        const size = leader.getSize();
+        const ring: Location[] = [];
+        for (let i = 0; i < size; i++) {
+            ring.push(at.transform(i, -1), at.transform(i, size), at.transform(-1, i), at.transform(size, i));
+        }
+        for (const tile of ring) {
             if (RegionManager.blocked(tile, privateArea)) {
                 continue;
             }

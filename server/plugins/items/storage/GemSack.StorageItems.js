@@ -21,6 +21,7 @@ const family = {
   gathers: (player, event) => Storage.hasOpen(player, family)
     && (Storage.FAMILIES.get("gem-bag").accepts(event.itemId) || event.skill === Storage.core.Skill.MINING),
   bankEmpty: emptyToBank,
+  bankBulk: true,
 };
 function fill({ player }) {
   const held = Storage.inventoryIds(player).filter(family.accepts);

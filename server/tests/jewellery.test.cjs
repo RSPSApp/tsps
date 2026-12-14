@@ -358,6 +358,16 @@ test("the ring of returning rubs straight to the respawn point", () => {
   assert.deepEqual(teleports[0].target, [spawn.getX(), spawn.getY(), spawn.getZ()], "no respawn point: the world's spawn");
 });
 
+test("the worn ring of returning's Rub teleports to the respawn point", () => {
+  const player = createPlayer();
+  const ring = new Item(ItemIds.RING_OF_RETURNING_5_, 1);
+  player.equipment.setItem(Equipment.RING_SLOT, ring);
+  PluginManager.emitItemAction({ player, item: ring, itemId: ring.getId(), slot: Equipment.RING_SLOT,
+    interfaceId: Equipment.INVENTORY_INTERFACE_ID, clickType: 2, handled: false });
+  assert.equal(teleports.length, 1);
+  assert.equal(ring.getId(), ItemIds.RING_OF_RETURNING_4_);
+});
+
 test("the ring of returning goes to the player's own respawn point", () => {
   const player = createPlayer();
   const { Location } = require("../dist/game/model/Location");

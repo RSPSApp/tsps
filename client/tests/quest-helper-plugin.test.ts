@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
+import { WorldMapPointManager } from "@runelite/client/ui/overlay/worldmap/WorldMapPointManager";
 import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { CLIENT_TOKEN } from "@runelite/client/plugins/PluginInjector";
 import { ClientToolbar } from "@runelite/client/ui/ClientToolbar";
@@ -21,7 +22,7 @@ async function main(){
     const player:any={getAllActiveIndices:()=>[],getIndexForServerId:()=>0,getLevel:()=>0,getAnimActionSeqId:()=>-1,getAnimMovementSeqId:()=>-1,getRotation:()=>0,getInteractionIndex:()=>-1};
     const bank = new Inventory(1410);
     const client:any={stateMachine:{getState:()=>30},localPlayerName:"A",getControlledPlayerMovementTile:()=>({tileX:3200,tileY:3200}),controlledPlayerServerId:1,playerEcs:player,tileHighlightManager:new TileHighlightManager(),varManager:{values:new Int32Array(1),customVarbits:new Map(),varbitLoader:{load:()=>undefined},varpChangeListeners:new Set()},inventory:new Inventory(),equipment:new Inventory(14),bankInventory:bank,lastKnownBank:retainedInventory(bank),npcEcs:{forEachActive:()=>{},mutationListeners:new Set()},renderer:{getLocIdsAtTileAllLevels:()=>[],canvas:{width:765,height:503}},groundItems:{getAllStacks:()=>[],mutationListeners:new Set()},widgetManager:{rootInterface:-1,interfaceParents:new Map(),getAllGroupRoots:()=>[],groupLoadedListeners:new Set(),interfaceClosedListeners:new Set()}};
-    manager.getInjector().provide(CLIENT_TOKEN,client);manager.loadCorePlugins([QuestHelperPlugin]); const plugin=manager.getPlugin(QuestHelperPlugin)!;
+    manager.getInjector().provide(CLIENT_TOKEN,client);manager.getInjector().provide(WorldMapPointManager,new WorldMapPointManager());manager.loadCorePlugins([QuestHelperPlugin]); const plugin=manager.getPlugin(QuestHelperPlugin)!;
     assert.equal(manager.isEnabled(QuestHelperPlugin),false,"Quest Helper is off until enabled: it needs the local bridge (tools/quest-helper-bridge)");
     await manager.setPluginEnabled(QuestHelperPlugin,false);bus.post(new GameTick());assert.equal(requests.length,0);
     await manager.setPluginEnabled(QuestHelperPlugin,true);assert.equal(manager.getInjector().get<ClientToolbar>(ClientToolbar).getNavigations().length,1);
@@ -55,6 +56,14 @@ async function main(){
     bus.post(new PluginMessage("quest-helper",{type:"error",protocol:1,session:resent.session,sequence:resent.sequence,code:"QUEST_HELPER_UNAVAILABLE",message:"bridge down"}));assert.equal(plugin.getState().result,null,"any other error still clears the guide");assert.equal(plugin.getState().status,"bridge down");
     plugin.selectQuest("sheep");assert.equal(client.tileHighlightManager.getRenderEntries().length,0);assert.equal(hintArrow.type,0,"switching quests immediately clears navigation");bus.post(new PluginMessage("quest-helper",response));assert.equal(plugin.getState().result,null);assert.equal(hintArrow.type,0,"stale responses cannot restore an arrow");
     assert.equal(config.getConfiguration("questhelper","selectedQuest"),"sheep");
+    // QuestManager.handleVarbitChanged -> shutDownQuest: a quest finished while helped closes and the list comes back.
+    {Date.now=()=>nativeNow()+8000;bus.post(new GameTick());Date.now=nativeNow;const sheep=requests.filter(x=>x.type==="evaluate").at(-1);assert.equal(sheep.questKey,"sheep");
+    bus.post(new PluginMessage("quest-helper",{...response,questKey:"sheep",session:sheep.session,sequence:sheep.sequence,status:"complete",activeStep:{...response.activeStep,text:["Quest completed!"]}}));
+    assert.equal(plugin.getState().selected,"sheep","a quest opened when already finished stays open on \"Quest completed!\"");
+    Date.now=()=>nativeNow()+10000;bus.post(new GameTick());Date.now=nativeNow;const last=requests.filter(x=>x.type==="evaluate").at(-1);assert.notEqual(last,sheep);
+    bus.post(new PluginMessage("quest-helper",{...response,questKey:"sheep",session:last.session,sequence:last.sequence,status:"closed",activeStep:null}));
+    assert.equal(plugin.getState().selected,"","the helper shut down");assert.equal(plugin.getState().result,null);assert.equal(config.getConfiguration("questhelper","selectedQuest"),"");
+    plugin.selectQuest("sheep");}
     bus.post(new GameStateChanged(GameState.LOGIN_SCREEN));assert.equal(client.varManager.varpChangeListeners.size,0);assert.equal(plugin.getState().result,null);assert.equal(hintArrow.type,0);
     client.localPlayerName="B";bus.post(new GameTick());const current=requests.filter(x=>x.type==="evaluate").at(-1);assert.notEqual(current.session,request.session);bus.post(new PluginMessage("quest-helper",response));assert.equal(plugin.getState().result,null);
     await manager.setPluginEnabled(QuestHelperPlugin,false);assert.equal(manager.getInjector().get<ClientToolbar>(ClientToolbar).getNavigations().length,0);assert.equal(client.varManager.varpChangeListeners.size,0);assert.equal(client.tileHighlightManager.getRenderEntries().length,0);assert.equal(hintArrow.type,0);

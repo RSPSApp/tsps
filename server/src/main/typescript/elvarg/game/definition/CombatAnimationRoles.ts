@@ -13,8 +13,8 @@ const ATTACK_WORDS = new Set([
 /** Combat style words: an attack, unless the name also stands or moves (`top_spider_ranged_idle`). */
 const STYLE_WORDS = new Set(["melee", "ranged", "range", "magic", "mage"]);
 export const MOTION_WORDS = new Set(["idle", "ready", "walk", "run", "stand", "standing"]);
-/** An observed entrance or movement is not evidence for an otherwise missing combat role. */
-export const NON_COMBAT_WORDS = new Set([...MOTION_WORDS, "tele", "teleport", "appear", "disappear", "spawn"]);
+/** An observed entrance, movement or emote is not evidence for an otherwise missing combat role. */
+export const NON_COMBAT_WORDS = new Set([...MOTION_WORDS, "emote", "tele", "teleport", "appear", "disappear", "spawn"]);
 
 export const animationWords = (name: string) => name.split("_").map((word) => word.replace(/\d+$/, "")).filter(Boolean);
 

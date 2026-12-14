@@ -76,3 +76,38 @@ test('Christmas extraction archives retired gameplay items and retains live rewa
   assert.deepEqual(christmasRoots(symbols).filter(r=>r.kind==='loc').map(r=>r.id),[60608,46501,46502,46503],
     'the original 2025 pub map reuses these 2022 rug types; unrelated older Christmas scenery is not implied');
 });
+
+
+test('cache migration re-exports original bytes into disjoint native ranges and preserves source provenance',()=>{
+  const {retargetBundle}=require('../scripts/migrate-archived-definitions.cjs');
+  const original=createBundle(options());
+  const next={...context,cacheInfo:{...context.cacheInfo,name:'osrs-244_2027-01-01',revision:244},counts:Object.fromEntries(Object.entries(context.counts).map(([k,v])=>[k,v+100]))};
+  const moved=retargetBundle(original,context,next);
+  assert.deepEqual(retargetBundle(original,context,next),moved);
+  assert.deepEqual(moved.sourceCache,original.sourceCache);
+  for(let i=0;i<original.definitions.length;i++){
+    const a=original.definitions[i],b=moved.definitions[i];
+    assert.equal(b.dataBase64,a.dataBase64);assert.equal(b.crc,a.crc);assert.equal(b.sourceId,a.sourceId);
+    if(a.expectedCurrentCrc===undefined)assert.ok(b.id>=next.counts[b.kind]);
+    else {assert.equal(b.id,a.id);assert.equal(b.expectedCurrentCrc,a.expectedCurrentCrc);}
+  }
+});
+
+test('cache migration refuses a corrupted original and never overwrites a reused live item',()=>{
+  const {retargetBundle}=require('../scripts/migrate-archived-definitions.cjs');
+  const original=createBundle(options());
+  const corrupt=JSON.parse(JSON.stringify(original));corrupt.definitions[0].crc^=1;
+  assert.throws(()=>retargetBundle(corrupt,context,context),/crc|checksum/i);
+  const next={...context,cacheInfo:{...context.cacheInfo,name:'osrs-244_2027-01-01',revision:244},currentDefinition:(kind,id)=>({name:'A new live item',data:new Int8Array([2,65,0,0])})};
+  assert.throws(()=>retargetBundle(original,context,next),/current|crc|replacement|checksum/i);
+});
+
+test('cache migration rejects changed models animations and varbits before an export is written',()=>{
+  const {validateAssets}=require('../scripts/migrate-archived-definitions.cjs');
+  const source={bundle:{definitions:[]},models:[{id:1}],sequences:[{id:2}],varbits:[{id:3}]};
+  const before={models:{getArchiveReference:()=>({crc:123})},archives:{seq:{getFile:()=>({data:new Uint8Array([1,2])})}},configs:{getFile:()=>({data:new Uint8Array([3,4])})}};
+  validateAssets(source,before,before);
+  assert.throws(()=>validateAssets(source,before,{...before,models:{getArchiveReference:()=>({crc:456})}}),/model changed/);
+  assert.throws(()=>validateAssets(source,before,{...before,archives:{seq:{getFile:()=>({data:new Uint8Array([9])})}}}),/animation changed/);
+  assert.throws(()=>validateAssets(source,before,{...before,configs:{getFile:()=>({data:new Uint8Array([9])})}}),/Varbit changed/);
+});

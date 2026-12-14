@@ -34,6 +34,18 @@ test('Ardougne Teleport is refused before Plague City, and spends nothing',async
  assert.equal(f.p.getInventory().getAmount(563),2,'no law runes spent');
 });
 
+test('quest-bypass worlds can cast Ardougne Teleport without progressing Plague City', async t => {
+ const getConfig=PM.getPluginConfig.bind(PM);
+ t.mock.method(PM,'getPluginConfig',(key,fallback)=>key==='quests:equipment-requirements'?false:getConfig(key,fallback));
+ const f=actor(t,{plagueCity:false});
+ await cast(f);
+ const destination=f.p.getLocation();
+ assert.ok(Math.abs(destination.getX()-2661)<=2 && Math.abs(destination.getY()-3302)<=2,'landed in the Ardougne square');
+ assert.equal(f.p.getInventory().getAmount(563),0,'the cast still uses the required law runes');
+ assert.equal(f.p.getAttribute('quest.plague_city.stage'),0);
+ assert.equal(f.p.getPacketSender().getVarp(165),0);
+});
+
 async function readScroll(f){const id=core.ItemIdentifiers.ARDOUGNE_TELEPORT_SCROLL;await f.conn.dispatch([{type:'inventory_action',slot:f.p.getInventory().getSlotForItemId(id),itemId:id,widgetId:3214,option:'Read'}]);f.conn.processTurnPackets();}
 
 test("after Plague City the spell waits for Edmond's scroll; reading it teaches the spell (Wiki)",async t=>{

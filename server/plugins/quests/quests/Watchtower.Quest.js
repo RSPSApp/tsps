@@ -188,16 +188,18 @@ module.exports = function registerWatchtowerQuest(api) {
   // ------------------------------------------------------------------ the spell
 
   const hasReadSpellScroll = (player) => stage(player) >= STAGES.READ_SCROLL;
+  const mayCastWatchtower = (player) => api.getPluginConfig?.("quests:equipment-requirements", true) === false
+    || hasReadSpellScroll(player);
 
   function canCastWatchtowerTeleport(event) {
-    if (event.spellName?.trim().toLowerCase() !== "watchtower teleport" || hasReadSpellScroll(event.player)) return;
+    if (event.spellName?.trim().toLowerCase() !== "watchtower teleport" || mayCastWatchtower(event.player)) return;
     event.allow = false;
     event.player?.sendMessage?.("You need to read the Watchtower spell scroll before casting this spell.");
   }
 
   /** "magic:teleport-quest-lock": the house portals ask what casting needs (Wiki, Portal chamber). */
   function watchtowerPortalLock(event) {
-    if (event?.name?.trim().toLowerCase() !== "watchtower teleport" || hasReadSpellScroll(event.player)) return;
+    if (event?.name?.trim().toLowerCase() !== "watchtower teleport" || mayCastWatchtower(event.player)) return;
     event.refusal ??= `You need to read the Watchtower spell scroll to ${event.action ?? "cast this spell"}.`;
   }
 

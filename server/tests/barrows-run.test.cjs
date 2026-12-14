@@ -61,6 +61,7 @@ before(async () => {
   diaryApi = PluginManager.createApi("barrows-diary-native-test");
   diaryApi.onCustomEvent("diary:is-complete", Diaries._test.onIsComplete);
   diaryApi.onCustomEvent("collection-log:obtain", (event) => event.player.collected?.push([event.itemId, event.amount]));
+  diaryApi.onCustomEvent("loot-tracker:add", (event) => event.player.trackedLoot?.push(event));
   diaryApi.onCustomEvent("barrows:chest-looted", (event) => { event.player.chestEvents = (event.player.chestEvents ?? 0) + 1; });
   // Hook order as on the server: the Death's Office's first-grave arrival (deathsoffice loads before minigames).
   diaryApi.onPlayerDeath((event) => {
@@ -92,6 +93,7 @@ function player() {
   subject.setRegistered(true);
   const sent = { messages: [], spam: [], varbits: new Map(), rewards: null, camera: [], scripts: [], mounts: [], calls: [] };
   subject.collected = [];
+  subject.trackedLoot = [];
   const handlers = {
     sendVarbit: (id, value) => sent.varbits.set(id, value),
     sendMessage: (text) => sent.messages.push(text),
@@ -416,6 +418,10 @@ function chestAtRoll(complete, roll, partial = false) {
   assert.equal(run.looted, true);
   assert.equal(subject.chestEvents, 1);
   assert.equal(subject.collected.length, 1);
+  assert.equal(subject.trackedLoot.length, 1);
+  assert.equal(subject.trackedLoot[0].source, 61);
+  assert.equal(subject.trackedLoot[0].category, 3);
+  assert.deepEqual(subject.trackedLoot[0].items, subject.collected);
   assert.ok(subject.sent.rewards, "reward interface was populated");
   const [id, amount] = subject.collected[0];
   assert.equal(subject.getInventory().getAmount(id), amount);
@@ -424,6 +430,7 @@ function chestAtRoll(complete, roll, partial = false) {
   Barrows._test.searchChest(subject, 1);
   assert.equal(subject.getInventory().getAmount(id), amount, "re-looting does not add items");
   assert.deepEqual(subject.collected, [[id, amount]], "re-looting emits no rewards");
+  assert.equal(subject.trackedLoot.length, 1, "re-looting tracks no second entry");
   assert.equal(subject.chestEvents, 1);
   assert.equal(subject.sent.rewards, displayed, "re-looting does not replace the reward pane");
   return subject.getInventory();

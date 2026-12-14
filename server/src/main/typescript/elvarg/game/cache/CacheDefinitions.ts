@@ -157,6 +157,11 @@ export class CacheDefinitions {
     private static enumArchive?: ReturnType<ReturnType<typeof CacheIndexDat2.fromStore>["getArchive"]>;
     /** The sprite index's reference table, read once: decoding it per name lookup took ~3 ms each. */
     private static spriteIndex?: CacheIndexDat2;
+    private static frames?: {
+        store: ReturnType<typeof CachePipeline.getStore>;
+        indexes: Map<number, CacheIndexDat2>;
+        frameMaps: Map<number, number | undefined>;
+    };
 
     private static getState() {
         return this.state ?? this.loadState();
@@ -775,6 +780,56 @@ export class CacheDefinitions {
         } catch {
             return undefined;
         }
+    }
+
+    /** Where an animation's first frame (or skeletal keyframes) is in the cache. */
+    private static firstFrame(id: number): { index: number; group: number; file: number } | undefined {
+        if (id < 0) return undefined;
+        const seq = this.getSeq(id);
+        const skeletal = seq.isSkeletalSeq();
+        const frame = skeletal ? seq.skeletalId : seq.frameIds?.[0];
+        if (frame === undefined) return undefined;
+        const index = skeletal ? IndexType.OSRS.animKeyFrames : IndexType.DAT2.animations;
+        return { index, group: frame >>> 16, file: frame & 0xffff };
+    }
+
+    /**
+     * The frame map (skeleton) an animation moves, or undefined when the cache has none to read. An
+     * animation only plays right on a model whose other animations use the same one. Decompresses the
+     * animation's frames on the first read, so ask for few at startup.
+     */
+    static getSeqFrameMapId(id: number): number | undefined {
+        // Opening an index reads its whole reference table, so each is kept.
+        const store = CachePipeline.getStore();
+        if (this.frames?.store !== store) this.frames = { store, indexes: new Map(), frameMaps: new Map() };
+        const { indexes, frameMaps } = this.frames;
+        if (frameMaps.has(id)) return frameMaps.get(id);
+        let frameMap: number | undefined;
+        try {
+            const at = this.firstFrame(id);
+            if (at) {
+                if (!indexes.has(at.index)) indexes.set(at.index, CacheIndexDat2.fromStore(at.index, store));
+                const data = indexes.get(at.index)!.getFile(at.group, at.file)?.data;
+                // A keyframe file starts with its version byte; a frame starts with the frame map.
+                const start = at.index === IndexType.OSRS.animKeyFrames ? 1 : 0;
+                if (data) frameMap = ((data[start] & 0xff) << 8) | (data[start + 1] & 0xff);
+            }
+        } catch {
+            frameMap = undefined;
+        }
+        frameMaps.set(id, frameMap);
+        return frameMap;
+    }
+
+    /** Whether two animations move different skeletons; false when either one's cannot be read. */
+    static haveDifferentFrameMaps(first: number, second: number): boolean {
+        const a = this.firstFrame(first);
+        const b = this.firstFrame(second);
+        if (!a || !b) return false;
+        // Frames kept in one group are one creature's: no need to open them.
+        if (a.index === b.index && a.group === b.group) return false;
+        const [mapA, mapB] = [this.getSeqFrameMapId(first), this.getSeqFrameMapId(second)];
+        return mapA !== undefined && mapB !== undefined && mapA !== mapB;
     }
 
     static resolveNpc(id: number, vars: Pick<VarManager, "getVarp" | "getVarbit">): NpcType | undefined {

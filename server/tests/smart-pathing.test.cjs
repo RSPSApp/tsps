@@ -9,7 +9,7 @@
 // the North) - "uses routefinding and therefore cannot be safespotted"; the Fortis Colosseum
 // minotaur's Red Flag handicap - "gain the ability to routefind and become capable of moving
 // around pillars". Here both replays are a full live capture of a fight each (revision 243,
-// anonymised): the Araxxor lair (a 7x7 boss, 144 pursuit steps) and the tormented demons' Ancient
+// anonymised; local recordings 1002648 and 1002653): the Araxxor lair (a 7x7 boss, 144 pursuit steps) and the tormented demons' Ancient
 // Guthixian Temple (a 3x3 demon, 50 pursuit steps), driven tile by tile through the real Combat
 // cycle, the real route finder and the real collision map. On every pursuit tick (the target
 // further than adjacent) the engine must take the recorded step, and where the Araxxor recording
@@ -33,11 +33,13 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { Combat } = require("../dist/game/content/combat/Combat");
 const { PathFinder } = require("../dist/game/model/movement/path/PathFinder");
 const { ARAXXOR_TRACE, DEMON_TRACE } = require("./helpers/smart-pathing-trace.cjs");
+const PUBLIC = require("./helpers/smart-pathing-public-trace.cjs");
 
 // Cache ids with the footprint sizes the two replays need and no plugin combat method of their
 // own, so the engine's own melee chase (attack range 1) drives the pursuit branch.
 const SEVEN_BY_SEVEN = 11744; // size 7
 const THREE_BY_THREE = 240; // Black demon, size 3
+const FIVE_BY_FIVE = 7405; // King kurask, size 5
 // The Araxxor lair (region 56,153) and the Ancient Guthixian Temple (region 63,69).
 const LAIR = [3631, 9814];
 const TEMPLE = [4070, 4427];
@@ -61,6 +63,9 @@ before(async () => {
   core.RegionManager.loadMapFiles(3560, 9814);
   core.RegionManager.loadMapFiles(...TEMPLE);
   core.RegionManager.loadMapFiles(4070, 4390);
+  core.RegionManager.loadMapFiles(2924, 5202); // Nex's chamber
+  core.RegionManager.loadMapFiles(1501, 10076); // Yama's arena
+  core.RegionManager.loadMapFiles(1362, 4510); // Amoxliatl's chamber
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -200,6 +205,67 @@ test("the naive chase reproduces far fewer recorded steps and sticks where the f
   assert.deepEqual(countPursuit(t, ARAXXOR_TRACE, SEVEN_BY_SEVEN, 7, false), { steps: 144, matched: 75, stuck: 7 });
   assert.deepEqual(countPursuit(t, DEMON_TRACE, THREE_BY_THREE, 3, true), { steps: 50, matched: 50, stuck: 0 });
   assert.deepEqual(countPursuit(t, DEMON_TRACE, THREE_BY_THREE, 3, false), { steps: 50, matched: 23, stuck: 14 });
+});
+
+/** Replays public-capture pursuit steps (see helpers/smart-pathing-public-trace.cjs): each row
+ *  places the NPC and the player as the previous tick left them and takes the recorded number of
+ *  ticks (two for Nex running), then compares the NPC's tile with the recorded one. */
+function replayPublic(t, rows, npcId, size, flag) {
+  const h = chase(t, npcId, { flag, npcAt: [rows[0][0], rows[0][1]], playerAt: [rows[0][2], rows[0][3]] });
+  assert.equal(h.npc.getSize(), size, "PRE: the NPC's footprint size");
+  let matched = 0, stuck = 0;
+  const differs = [];
+  for (const [x, y, px, py, ex, ey] of rows) {
+    h.place([x, y], [px, py]);
+    for (let k = Math.max(Math.abs(ex - x), Math.abs(ey - y)); k > 0; k--) h.tick();
+    const [nx, ny] = h.at();
+    if (nx === ex && ny === ey) matched++;
+    else if (nx === x && ny === y) stuck++;
+    differs.push(nx + "," + ny);
+  }
+  h.close();
+  return { steps: rows.length, matched, stuck, differs };
+}
+
+/** Both chases over the same rows: the flagged one's counts, the naive one's, and on how many
+ *  ticks the two take different steps (and the flagged one is the recorded one). */
+function comparePublic(t, rows, npcId, size) {
+  const smart = replayPublic(t, rows, npcId, size, true);
+  const naive = replayPublic(t, rows, npcId, size, false);
+  let apart = 0, smartRight = 0;
+  rows.forEach(([, , , , ex, ey], i) => {
+    if (smart.differs[i] === naive.differs[i]) return;
+    apart++;
+    if (smart.differs[i] === ex + "," + ey) smartRight++;
+  });
+  return {
+    smart: [smart.steps, smart.matched, smart.stuck],
+    naive: [naive.steps, naive.matched, naive.stuck],
+    apart, smartRight,
+  };
+}
+
+test("Nex's two public captures: the route finder reproduces her chase, the naive chase does not", (t) => {
+  // rsprox.net 806 and 807 (rev 234): the naive chase has no legal step on 14 ticks in each, at the
+  // room's south-east corner and west side.
+  assert.deepEqual(comparePublic(t, PUBLIC.NEX_806, THREE_BY_THREE, 3),
+    { smart: [435, 434, 0], naive: [435, 328, 14], apart: 108, smartRight: 107 });
+  assert.deepEqual(comparePublic(t, PUBLIC.NEX_807, THREE_BY_THREE, 3),
+    { smart: [437, 430, 0], naive: [437, 323, 14], apart: 112, smartRight: 109 });
+});
+
+test("Yama's two public captures: the route finder reproduces his chase, the naive chase does not", (t) => {
+  // rsprox.net 799 and 3285 (rev 234).
+  assert.deepEqual(comparePublic(t, PUBLIC.YAMA_799, FIVE_BY_FIVE, 5),
+    { smart: [54, 45, 0], naive: [54, 14, 0], apart: 39, smartRight: 31 });
+  assert.deepEqual(comparePublic(t, PUBLIC.YAMA_3285, FIVE_BY_FIVE, 5),
+    { smart: [25, 21, 0], naive: [25, 1, 0], apart: 22, smartRight: 20 });
+});
+
+test("Amoxliatl's public capture: the route finder reproduces her chase, the naive chase does not", (t) => {
+  // rsprox.net 1140 (rev 237).
+  assert.deepEqual(comparePublic(t, PUBLIC.AMOXLIATL_1140, THREE_BY_THREE, 3),
+    { smart: [99, 99, 0], naive: [99, 32, 0], apart: 67, smartRight: 67 });
 });
 
 // The wall from the Araxxor capture (t=87 of the replay above): the player is north of the boss

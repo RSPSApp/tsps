@@ -124,7 +124,8 @@ class Session {
     const { npcs, spawn } = Common.data;
     const boss = this.spawn(this.quest ? npcs.quest : npcs.boss, spawn.tile, Common.core.Direction[spawn.direction].getId());
     if (!boss) { this.failEntry(); return; }
-    // Routefinds, as seen in the live game (Combat.SMART_PATHING_FLAG).
+    // Routefinds (Combat.SMART_PATHING_FLAG): her recorded chase is the route finder's, step for step
+    // (docs/smart-pathing.md, the public capture).
     boss.setFlag("combat:smart-pathing");
     if (this.echoToken) {
       // The normal Amoxliatl, given the Echo profile by EchoBosses (the Wiki's Echo is an

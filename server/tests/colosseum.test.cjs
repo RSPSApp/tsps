@@ -586,15 +586,15 @@ test('every enemy waits 3 ticks after appearing; the trio then swing berserker, 
   assert.deepEqual(delays, [3, 4, 5, 3]);
 });
 
-test('the routefinders chase through the route finder: the trio, Sol Heredit and the Red Flag minotaur, not the plain minotaur', () => {
+test('the routefinders chase through the route finder: the trio and the Red Flag minotaur, not the plain minotaur or Sol Heredit', () => {
   const I = Waves.ids();
   const flagged = (id) => {
     const npc = fakeNpc(id, 0, 0);
     Enemies.onSpawn(npc);
     return npc.flags.has('combat:smart-pathing');
   };
-  assert.deepEqual([I.berserker, I.seer, I.archer, I.sol, I.minotaurRouting].map(flagged), [true, true, true, true, true]);
-  assert.deepEqual([I.minotaur, I.jaguar, I.shaman, I.javelin, I.manticore].map(flagged), [false, false, false, false, false]);
+  assert.deepEqual([I.berserker, I.seer, I.archer, I.minotaurRouting].map(flagged), [true, true, true, true]);
+  assert.deepEqual([I.minotaur, I.sol, I.jaguar, I.shaman, I.javelin, I.manticore].map(flagged), [false, false, false, false, false, false]);
 });
 
 test('the Javelin Colossus throws a javelin up every fifth attack; it lands 3 ticks later on that tile', () => {

@@ -94,7 +94,8 @@ class Fight {
     const yama = this.session.spawn(npcs.yama, fight.yamaTile, fight.yamaFace);
     if (!yama) return;
     this.yama = yama;
-    // Routefinds, as seen in the live game (Combat.SMART_PATHING_FLAG).
+    // Routefinds (Combat.SMART_PATHING_FLAG): his recorded chase is the route finder's, step for step
+    // (docs/smart-pathing.md, the public captures).
     yama.setFlag("combat:smart-pathing");
     yama.__yamaFight = this;
     yama.setAttribute(DEMONBANE_VULNERABILITY_ATTRIBUTE, fight.demonbaneVulnerability);

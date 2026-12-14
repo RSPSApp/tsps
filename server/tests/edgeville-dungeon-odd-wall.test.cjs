@@ -1,8 +1,13 @@
 // Run after `yarn build`: node --test tests/edgeville-dungeon-odd-wall.test.cjs
-// Edgeville Dungeon's odd looking wall (oddwall_l 1736 / oddwall_r 1734) to the rats' room west of it.
-// rsprox 321 (rev 230), ticks 1187-1190: Push from the west tile, the wall opens on the next tick with
-// scrape (2410): inviswall on both wall tiles, openoddwall_l/_r one tile west. The player is across a
-// tick later and the wall is back two ticks after it opened. Ticks 172-177 are the same swap from the east side.
+// Edgeville Dungeon's odd looking wall (oddwall_l 1736 / oddwall_r 1734) to the rats' room west of it,
+// rsprox 321 (rev 230). Both ways the wall swaps for inviswall on both wall tiles and openoddwall_l/_r one
+// tile west, and is back two ticks later.
+// - From the room (west, t1187-1190): the player arrives beside the wall on the Push tick, and the wall
+//   swaps with scrape (2410) on the next tick. Live the player crosses on that swap tick (t1188); tsps
+//   crosses one tick later, as every walk-over gate does (recorded difference).
+// - From the dungeon (east, t172-177): the player walks from 3094,9894 onto the leaf's own tile
+//   3094,9895 (t173), scrape plays on arrival, and two ticks later (t175) the wall swaps and the player
+//   steps west on the same tick. The crossing is always straight along the row, never diagonal.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test, mock } = require("node:test");
@@ -110,7 +115,8 @@ function actor(t, from, running = false) {
 
 const settle = () => { for (let i = 0; i < 12; i++) core.World.process(); };
 
-async function pushAndCross(t, { from, to, wall = WALL_L, stand, running = false }) {
+// `east`: the opener starts on the dungeon side and crosses west (the side with the two-tick hold).
+async function pushAndCross(t, { from, to, wall = WALL_L, stand, running = false, east }) {
   settle();
   assert.ok(isShut(), "the wall starts shut");
   const f = actor(t, from, running);
@@ -118,41 +124,72 @@ async function pushAndCross(t, { from, to, wall = WALL_L, stand, running = false
   await f.connection.dispatch([{ type: "object_option", id: wall.id, x: wall.x, y: wall.y, clickType: 1 }]);
   let arrivalCycle = from[0] === stand[0] && from[1] === stand[1] ? inputCycle : undefined;
   let openCycle, crossCycle, closeCycle;
+  let previous = at(f.player);
   for (let turns = 0; turns < 25 && closeCycle == null; turns++) {
     core.World.process();
     const cycle = core.World.getProcessCycle();
     const position = at(f.player);
+    const dx = Math.abs(position[0] - previous[0]);
+    const dy = Math.abs(position[1] - previous[1]);
+    // Running moves two tiles in a tick, so only the wall's crossing tiles are checked for a diagonal.
+    if (position[0] !== previous[0] && Math.min(position[0], previous[0]) === wall.x - 1) {
+      assert.equal(dy, 0, `the crossing is straight along the row (${previous} -> ${position})`);
+    }
+    assert.ok(dx <= 2 && dy <= 2);
+    previous = position;
     if (arrivalCycle == null && position[0] === stand[0] && position[1] === stand[1]) arrivalCycle = cycle;
     if (isOpen() && openCycle == null) openCycle = cycle;
     if (position[0] === to[0] && position[1] === to[1] && crossCycle == null) crossCycle = cycle;
     if (openCycle != null && isShut()) closeCycle = cycle;
   }
+  assert.ok(Number.isInteger(arrivalCycle), `the player stands on ${stand} before crossing`);
   assert.ok(Number.isInteger(openCycle), "Push swaps both wall leaves for inviswall and the open leaves");
-  assert.equal(crossCycle, openCycle + 1, "the player is across the tick after it opens (t1189)");
-  assert.equal(closeCycle, openCycle + 2, "the wall is back two ticks after opening");
-  assert.deepEqual(f.sounds.filter(([, id]) => id === SCRAPE).map(([cycle]) => cycle), [openCycle],
-    "one scrape (2410) on the opening tick");
+  const scrapes = f.sounds.filter(([, id]) => id === SCRAPE).map(([cycle]) => cycle);
+  if (east) {
+    assert.equal(scrapes.length, 1, "one scrape (2410)");
+    // A player who walks onto the leaf's tile hears it on arrival (t173); one already on it, on the Push.
+    assert.equal(scrapes[0], arrivalCycle === inputCycle ? inputCycle + 1 : arrivalCycle,
+      "the scrape plays as the player is on the leaf's tile (t173)");
+    assert.equal(openCycle, scrapes[0] + 2, "the wall swaps two ticks after the scrape (t175)");
+    assert.equal(crossCycle, openCycle, "the player steps west on the swap tick (t175)");
+  } else {
+    assert.deepEqual(scrapes, [openCycle], "one scrape (2410) with the swap (t1188)");
+    assert.equal(openCycle, arrivalCycle + 1, "an in-reach Push opens on the next tick (t1187-1188)");
+    // Live the player crosses on the swap tick (t1188); tsps's walk-over step is one tick later.
+    assert.equal(crossCycle, openCycle + 1, "the player is across the tick after the swap");
+  }
+  assert.equal(closeCycle, openCycle + 2, "the wall is back two ticks after opening (t177, t1190)");
   assert.deepEqual(f.messages.filter((m) => /nothing interesting/i.test(m)), [], "no fallback message");
   settle();
   assert.deepEqual(at(f.player), to, "the player stays on the far side");
   assert.ok(isShut());
-  return { f, arrivalCycle, openCycle };
 }
 
 test("Odd looking wall: Push from the rats' room (west) crosses east", async (t) => {
-  const { arrivalCycle, openCycle } = await pushAndCross(t, {
-    from: [WALL_L.x - 1, WALL_L.y], stand: [WALL_L.x - 1, WALL_L.y], to: [WALL_L.x, WALL_L.y],
+  await pushAndCross(t, { from: [WALL_L.x - 1, WALL_L.y], stand: [WALL_L.x - 1, WALL_L.y], to: [WALL_L.x, WALL_L.y] });
+});
+
+test("Odd looking wall: a running Push from inside the room opens on the tick after arrival", async (t) => {
+  await pushAndCross(t, {
+    from: [WALL_L.x - 3, WALL_L.y], stand: [WALL_L.x - 1, WALL_L.y], to: [WALL_L.x, WALL_L.y], running: true,
   });
-  assert.equal(openCycle, arrivalCycle + 1, "an in-reach Push opens on the next tick (rsprox 321 t1187-1188)");
 });
 
-test("Odd looking wall: Push from the dungeon (east) crosses west into the rats' room", async (t) => {
-  await pushAndCross(t, { from: [WALL_L.x, WALL_L.y], stand: [WALL_L.x, WALL_L.y], to: [WALL_L.x - 1, WALL_L.y] });
+test("Odd looking wall: Push from the dungeon (east) holds two ticks, then crosses west", async (t) => {
+  await pushAndCross(t, {
+    from: [WALL_L.x, WALL_L.y], stand: [WALL_L.x, WALL_L.y], to: [WALL_L.x - 1, WALL_L.y], east: true,
+  });
 });
 
-test("Odd looking wall: the right leaf opens the same pair, and a walked approach crosses", async (t) => {
+test("Odd looking wall: walked in from the south-east (rec 321 t172), the player steps onto 3094,9895 first", async (t) => {
+  await pushAndCross(t, {
+    from: [WALL_L.x + 1, WALL_L.y - 2], stand: [WALL_L.x, WALL_L.y], to: [WALL_L.x - 1, WALL_L.y], east: true,
+  });
+});
+
+test("Odd looking wall: the right leaf opens the same pair, and a running approach from the north crosses its row", async (t) => {
   await pushAndCross(t, {
     from: [WALL_R.x + 1, WALL_R.y + 4], wall: WALL_R, stand: [WALL_R.x, WALL_R.y], to: [WALL_R.x - 1, WALL_R.y],
-    running: true,
+    running: true, east: true,
   });
 });

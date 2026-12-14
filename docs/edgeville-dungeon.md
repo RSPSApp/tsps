@@ -17,33 +17,29 @@ The Edgeville Dungeon's monsters, spawns, kill drops and agility shortcuts come 
 
 ## The brass key door
 
-| Tick | What happens |
-| --- | --- |
-| The click, without the key | "The door is locked." |
-| The click, with the key | "You unlock the door." and sound 2402 |
-| +1 | An invisible wall (38848) replaces the door and the open door (1539) appears beside it. Sound 62, and the player steps through |
-| +3 | The door is shut again |
-
-The key is kept. The capture went in; the way out is assumed to work the same.
-
-## The odd looking wall
-
-North-west of the entrance, the odd looking wall (oddwall_l 1736 at 3094,9895 and oddwall_r 1734 above it, on
-the tiles' west edge) hides a room with two giant rats, coins and some crates. Push works from either side, with
-no requirement and no message (Wiki, Odd looking wall (Edgeville Dungeon)). It is a pass-through gate in
-`objects/Doors.plugin.js` (rsprox.net rec 321, rev 230: from the east at ticks 172-177, from the west at
-1187-1190):
+From the rats' room (west, ticks 1187-1190):
 
 | Tick | What happens |
 | --- | --- |
-| The Push, standing beside the wall | Nothing yet |
+| The Push, beside the wall | Nothing yet |
 | +1 | Invisible walls (38848) replace both leaves, the open leaves (openoddwall_l 1737, openoddwall_r 1735) appear on the tiles west, and scrape (2410) plays |
-| +2 | The player is across |
+| +2 | The player is across (live: on +1, the swap tick) |
 | +3 | The wall is shut again |
 
-Recorded difference: in the first attempt (approached from the east) the scrape came two ticks before the swap;
-the player's own movement is missing from that part of the recording, so its arrival tick is unknown, and the
-sound plays with the swap here, as in the second attempt.
+From the dungeon (east, ticks 172-177) the player first stands on the clicked leaf's own tile (3094,9895 or 3094,9896).
+Live the player walks from 3094,9894 onto 3094,9895 at t173. A player who stops beside the wall's end, on the tile
+north or south of it, steps onto the leaf's tile on the tick after the Push, so they never cross diagonally:
+
+| Tick | What happens |
+| --- | --- |
+| On the leaf's tile | Scrape (2410) plays |
+| +2 | The swap, and the player steps west on the same tick (t175) |
+| +4 | The wall is shut again (t177) |
+
+Recorded differences: from the west, the player crosses one tick after the swap, not on it. Every walk-over gate
+here does this, because its step is queued after that tick's movement. From the east, a player who stops on 3094,9894
+reaches 3094,9895 two ticks after arriving there; live they walk straight on (t172-173), because the client's route
+ends on the leaf's tile.
 
 ## The lairs
 

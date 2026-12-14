@@ -36,6 +36,7 @@ const PAGE_ALIASES = {
   other_motherlode: "Motherlode Mine",
   other_ocean_encounters: "Ocean Encounters",
   other_pets: "All Pets",
+  other_por: "Prison of Ræun",
   other_random: "Random Events",
   other_revenants: "Revenants",
   other_rooftop: "Rooftop Agility",

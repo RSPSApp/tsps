@@ -1208,9 +1208,13 @@ test('the Wise Old Man briefing replays after cancel and claims only its accepte
       ['Could I have some free stuff, please?', 'Ok, what do you want me to do?']);
     assert.equal(p.attrs.get('recipe-for-disaster:amik-wom-briefed'), undefined,
       'the repeated text in the different free-stuff branch is not the accepted briefing');
-    const lines = runRegisteredTranscript(h, p, core.NpcIdentifiers.WISE_OLD_MAN, wise,
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.WISE_OLD_MAN, wise,
       'Is there anything I can do for you?');
-    assert.ok(lines.some(text => text.replace(/\s+/g, ' ').includes("This won't be a quest")), JSON.stringify(lines));
+    assert.equal(p.attrs.get('recipe-for-disaster:amik-wom-briefed'), undefined,
+      'the unrelated jobs option is not the Evil Chicken briefing');
+    const lines = runRegisteredTranscript(h, p, core.NpcIdentifiers.WISE_OLD_MAN, wise,
+      ["I'd just like to ask you something.", 'Strange beasts', 'The Evil Chicken', 'Thanks, maybe some other time.']);
+    assert.ok(lines.some(text => text.includes('very powerful creatures to guard his lair.')), JSON.stringify(lines));
     assert.equal(p.attrs.get('recipe-for-disaster:amik-wom-briefed'), 1);
     const later = { player: p, npcId: core.NpcIdentifiers.WISE_OLD_MAN, clickType: 1,
       definition: { getActions: () => ['Talk-to'] }, handled: false };

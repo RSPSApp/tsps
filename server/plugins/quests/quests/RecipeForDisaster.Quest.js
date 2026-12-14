@@ -1707,7 +1707,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   function handleAmikWiseOldManChoice({ player, npcId, option }) {
     if (!player || !AMIK_WOM_ACTIVE.has(player) || !WISE_OLD_MAN_IDS.has(npcId)) return;
-    if (option === "Is there anything I can do for you?") AMIK_WOM_PENDING_BRIEFING.add(player);
+    if (option === "The Evil Chicken") AMIK_WOM_PENDING_BRIEFING.add(player);
     else AMIK_WOM_PENDING_BRIEFING.delete(player);
   }
 
@@ -1720,7 +1720,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handleAmikWiseOldManBriefing({ player, npcId, pages, text }) {
     if (!player || !AMIK_WOM_PENDING_BRIEFING.has(player) || !WISE_OLD_MAN_IDS.has(npcId)
       || Number(player.getAttribute(AMIK_STATE_ATTRIBUTE)) !== 1
-      || hasFlag(player, 64) || text?.replace(/\s+/g, " ") !== "I'm sure I can think of a few little jobs. This won't be a quest, mind you, just a little favour..."
+      || hasFlag(player, 64) || text?.replace(/\s+/g, " ") !== "here somewhere, if you're really thinking of going there you should be extremely careful, it's claimed that the chicken has forced some very powerful creatures to guard his lair."
       || !pages?.some(({ page, variants }) => page === "Recipe for Disaster/Freeing Sir Amik Varze"
         && variants?.includes("finding-the-lair-talking-to-the-wise-old-man"))) return;
     AMIK_WOM_PENDING_BRIEFING.delete(player);

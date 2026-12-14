@@ -215,7 +215,7 @@ function combine(event) {
   // Nothing here says the Rift guardian or a league relic apply to combination runes: amountPerEssence 0 keeps the
   // relic's extra runes off, and no guardian colour matches. The diary hooks read runeAmount.
   if (bound > 0) api.emitCustomEvent("runecrafting:success", {
-    player, skill: core.Skill.RUNECRAFTING, rolls: amount, amountPerEssence: 0, runeId: rune.made, runeAmount: made,
+    player, skill: core.Skill.RUNECRAFTING, rolls: amount, amountPerEssence: 0, runeId: rune.made, runeAmount: made, extractRunes: extracts.runes,
     objectId: event.objectId, altarId: event.objectId, essenceIds: spentIds, combination: true,
   });
 }

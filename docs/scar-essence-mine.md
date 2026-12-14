@@ -39,7 +39,8 @@ change the amount.
 - An opening takes every chunk held, five tainted essence each, up to 500,000; Inspect says how much is in.
 - The essence orifice gives one noted pure essence for two tainted essence, free.
 - The extract orifice gives an extract for one tainted essence and its price out of the coffer.
-- The coffer holds up to 2,000,000,000 coins and is behind the Bank PIN.
+- The coffer holds up to 2,000,000,000 coins and is behind the Bank PIN, and so is withdrawing
+  extracts, which are paid for out of it.
 
 | Extract | Price | Refund | Extra runes | For |
 | --- | --- | --- | --- | --- |

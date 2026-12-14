@@ -117,10 +117,10 @@ function refundExtracts(event, offer, coins) {
   const { extract, amount } = offer ?? {};
   if (!extract || !(amount > 0) || Common.held(player, extract.itemId) < amount) return stop(event);
   const paid = Common.refund(extract, amount);
-  // The last extract frees a slot of its own; otherwise the coins need one, or a stack that can take them.
-  const freesSlot = Common.held(player, extract.itemId) === amount || !Common.core.ItemDefinition.forId(extract.itemId).isStackable();
-  const room = Common.roomFor(player, coins, paid);
-  if (room < paid && !(freesSlot && Common.coins(player) === 0)) return stop(event, Common.NO_ROOM);
+  // All of it has to fit once the extracts have gone: the last one frees its slot, and a stack stops at 2,147,483,647.
+  const after = new Common.core.Inventory(player).setItems(player.getInventory().getCopiedItems());
+  after.deleted(extract.itemId, amount, false);
+  if (after.getAddableAmount(new Common.core.Item(coins, paid)) < paid) return stop(event, Common.NO_ROOM);
   player.getInventory().deleteNumber(extract.itemId, amount);
   Common.give(player, coins, paid);
   offer.amount = 0;

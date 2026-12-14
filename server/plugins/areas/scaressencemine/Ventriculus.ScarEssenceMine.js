@@ -89,6 +89,8 @@ function withdrawExtract({ player }) {
     Common.statement(player, "Ventriculus doesn't have any tainted essence.");
     return true;
   }
+  // Extracts are paid for out of the coffer, so a locked Bank PIN asks here as it does there.
+  if (!Common.cofferUnlocked(player, () => withdrawExtract({ player }))) return true;
   Common.api.sendMultiChatboxPrompt(player, "Which extract would you like?",
     ...Common.extracts.flatMap((extract) => [`${extract.name} (${number(extract.cost)} coins)`, () => askExtracts(player, extract)]),
     "Cancel.", () => player.getPacketSender().sendInterfaceRemoval());

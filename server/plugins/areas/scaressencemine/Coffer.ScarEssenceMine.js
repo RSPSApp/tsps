@@ -3,8 +3,6 @@
 /** Hagus' coffer (Wiki: Coffer (Scar essence mine)): coins put by for the extracts. The menu is the other coffers' (Blast Furnace). */
 const Common = require("./Common.ScarEssenceMine");
 
-const FEATURE = "scar-essence-mine-coffer";
-
 function use({ player, objectId }) {
   if (objectId !== Common.core.ObjectIdentifiers.COFFER_5) return false;
   if (Common.allowed(player)) open(player);
@@ -12,10 +10,7 @@ function use({ player, objectId }) {
 }
 
 function open(player) {
-  // A locked Bank PIN asks first, then reopens the coffer.
-  const pin = { player, feature: FEATURE, resume: () => open(player) };
-  Common.api.emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) return;
+  if (!Common.cofferUnlocked(player, () => open(player))) return;
   const stored = Common.coffer(player);
   if (stored === 0 && Common.coins(player) === 0) {
     Common.statement(player, "There are no coins in the coffer or your inventory.");

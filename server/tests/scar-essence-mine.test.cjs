@@ -235,6 +235,43 @@ test("amalgamations: every roll gives chunks and 6 XP; the size sets the pace", 
   }
 });
 
+test("clicking a medium rock again does not start its pace over", async (t) => {
+  t.mock.method(Math, "random", () => 0.999);
+  const rock = nearest(MEDIUM);
+  const f = character(t, rock.stand);
+  give(f, I.RUNE_PICKAXE);
+  const rolls = [];
+  let before = 0;
+  const click2 = async () => {
+    await f.connection.dispatch([{ type: "object_option", id: MEDIUM, x: rock.x, y: rock.y, action: "Mine" }]);
+    f.connection.processTurnPackets();
+  };
+  await click2();
+  for (let tick = 0; tick < 18; tick++) {
+    await ticks(f, 1);
+    const now = held(f, I.TAINTED_ESSENCE_CHUNK);
+    if (now === before) continue;
+    before = now;
+    rolls.push(tick);
+    await click2();
+  }
+  assert.ok(rolls.length >= 5, `${rolls}`);
+  assert.ok(rolls.slice(2).every((tick, i) => tick - rolls[i] >= 5), `two rolls take five ticks: ${rolls}`);
+});
+
+test("a logout on the stone lands on the far shore, and a player left on it can get off", async (t) => {
+  const f = character(t, [2041, 6429]);
+  scarOpen(f);
+  await click(f, 49924, 2041, 6427, "Jump", 3);
+  assert.notDeepEqual(at(f), [2041, 6425, 0], "still on the way");
+  PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.deepEqual(at(f), [2041, 6425, 0]);
+  const stuck = character(t, [2041, 6427]);
+  scarOpen(stuck);
+  await click(stuck, 49924, 2041, 6427, "Jump", 6);
+  assert.deepEqual(at(stuck), [2041, 6429, 0]);
+});
+
 test("chunks never spill: the last success is held to the free slots, and the rock empties and grows back", async (t) => {
   t.mock.method(Math, "random", () => 0.999);
   const rock = nearest(SMALL);
@@ -348,6 +385,20 @@ test("Hagus buys extracts back at 90%, and has a line for none", async (t) => {
   enterAmount(f, 0);
   assert.match(lines.at(-1).text, /^None\?!/);
   assert.equal(held(f, I.WARPED_EXTRACT), 1);
+});
+
+test("a refund too big for a coin stack takes nothing", async (t) => {
+  const lines = transcript(t);
+  const f = character(t, [1952, 6364]);
+  const npc = hagus(t, f);
+  give(f, I.SCARRED_EXTRACT, 100000);
+  await useOnHagus(f, npc, I.SCARRED_EXTRACT);
+  await talkThrough(f, lines, ["I don't want it anymore"]);
+  enterAmount(f, 100000);
+  await choose(f, 1);
+  assert.equal(held(f, I.SCARRED_EXTRACT), 100000);
+  assert.equal(held(f, I.COINS), 0);
+  assert.ok(f.messages.includes(Common.NO_ROOM));
 });
 
 test("he takes wrath runes one at a time, with a line for how many he has, up to 1,000", async (t) => {

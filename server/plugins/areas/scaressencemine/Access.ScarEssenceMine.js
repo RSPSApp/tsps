@@ -30,14 +30,21 @@ const isEntrance = (objectId) => {
   return objectId === PASSAGE_25 || objectId === PASSAGE_25 + 1; // the multiloc itself
 };
 
+/** player -> the shore they are hopping to, for a logout on the way. */
+const landings = new Map();
+
 /** The shore the player is on, as a y in the real Scar. */
 const nearShore = (player, offset) => (player.getLocation().getY() - offset.y >= stone.y ? stone.north : stone.south);
+
+const onStone = (at, offset) => at.getX() - offset.x === stone.x && at.getY() - offset.y === stone.y;
 
 /** The stone stands in the water: the walk ends on the shore the player is on. */
 function routeToStone(event) {
   if (!event.player || !isStone(event.objectId)) return;
-  const offset = offsetOf(event.player);
-  event.destination = { x: stone.x + offset.x, y: nearShore(event.player, offset) + offset.y, z: 0 };
+  const offset = offsetOf(event.player), at = event.player.getLocation();
+  // Left on the stone itself (a server stop mid-jump): the click works from there.
+  if (onStone(at, offset)) event.destination = { x: at.getX(), y: at.getY(), z: 0 };
+  else event.destination = { x: stone.x + offset.x, y: nearShore(event.player, offset) + offset.y, z: 0 };
 }
 
 function hop(player, from, dy, hopsLeft, hold) {
@@ -48,20 +55,35 @@ function hop(player, from, dy, hopsLeft, hold) {
   TaskManager.submit(new CountdownTask(player, HOP_TICKS, () => {
     const landed = new Location(from.getX(), from.getY() + dy, from.getZ());
     if (hopsLeft > 1 && player.getLocation().equals(landed)) hop(player, landed, dy, hopsLeft - 1, hold);
-    // Only our own hold is let go: a death or a teleport on the way may have taken one since.
-    else if (player.getMovementQueue().getBlockMovementGeneration() === hold) player.getMovementQueue().setBlockMovement(false);
+    else {
+      landings.delete(player);
+      // Only our own hold is let go: a death or a teleport on the way may have taken one since.
+      if (player.getMovementQueue().getBlockMovementGeneration() === hold) player.getMovementQueue().setBlockMovement(false);
+    }
   }));
 }
 
 function jump({ player, objectId }) {
   if (!isStone(objectId)) return false;
   const offset = offsetOf(player), at = player.getLocation(), shore = nearShore(player, offset);
-  if (at.getX() - offset.x !== stone.x || at.getY() - offset.y !== shore || player.getForceMovement()) return true;
+  const stranded = onStone(at, offset);
+  if (player.getForceMovement() || (!stranded && (at.getX() - offset.x !== stone.x || at.getY() - offset.y !== shore))) return true;
   const movement = player.getMovementQueue();
   movement.reset();
   movement.setBlockMovement(true);
-  hop(player, at.clone(), shore === stone.north ? -2 : 2, 2, movement.getBlockMovementGeneration());
+  // From the stone itself it is one hop, back to the north shore.
+  const dy = stranded || shore === stone.south ? 2 : -2, hops = stranded ? 1 : 2;
+  landings.set(player, new Common.core.Location(at.getX(), at.getY() + dy * hops, at.getZ()));
+  hop(player, at.clone(), dy, hops, movement.getBlockMovementGeneration());
   return true;
+}
+
+/** A logout cancels the hops, and the save would keep the stone's tile, which has water all round. */
+function landOnLogout({ player }) {
+  const landing = landings.get(player);
+  landings.delete(player);
+  if (landing && !player.getPrivateArea() && player.getLocation().getX() === landing.getX()
+    && Math.abs(player.getLocation().getY() - landing.getY()) <= 4) player.setLocation(landing);
 }
 
 function enter({ player, objectId }) {
@@ -82,6 +104,7 @@ function exit({ player, objectId }) {
 
 function attach(api) {
   api.onObjectRoute(routeToStone);
+  api.onPlayerLogout(landOnLogout);
   api.onObjectInteraction("Stepping Stone", { Jump: jump });
   api.onObjectInteraction("Passage", { Enter: enter, Exit: exit });
 }

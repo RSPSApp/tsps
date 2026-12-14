@@ -610,8 +610,9 @@ function handleCraftRunes(event) {
   // Runic extracts, one an essence; they go before the runes are added, so a last one frees its slot.
   const extracts = Extracts.plan(player, runeData.runeId, essences);
   Extracts.take(preview, extracts);
-  let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + blood.amount + extracts.runes;
+  let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + blood.amount;
   const bonusRunes = bonus;
+  bonus += extracts.runes;
   for (const essenceId of essenceIds) {
     // Simulate each complete input stack in order: its freed slot can hold the runes.
     const count = essenceCount(preview, essenceId);
@@ -656,8 +657,9 @@ function handleCraftRunes(event) {
       rolls: craftedEssence,
       runeId: runeData.runeId,
       amountPerEssence,
-      runeAmount: craftedEssence * amountPerEssence + bonusRunes,
+      runeAmount: craftedEssence * amountPerEssence + bonusRunes + extracts.runes,
       bonusRunes,
+      extractRunes: extracts.runes,
       source: "altar",
       altarId: event.objectId,
       objectId: event.objectId,

@@ -12,6 +12,7 @@ const MET = 1, PERMITTED = 2;
 // Cache: the essence held (20 bits) and the coffer. No interface or script reads either; they are kept in step for the client.
 const ESSENCE_VARBIT = "scar_essencemine_chunks_deposited";
 const COFFER_VARP = 4002;
+const COFFER_FEATURE = "scar-essence-mine-coffer";
 const INTERACTING = "interacting-with-the-mine-before-finishing-the-tutorial-before-";
 const NO_ROOM = "You don't have enough inventory space.";
 
@@ -85,6 +86,13 @@ Common.allowed = (player) => {
   if (stage >= PERMITTED) return true;
   Common.playHagus(player, INTERACTING + (stage >= MET ? "progressing-through-all-his-standard-dialogue" : "talking-to-him-at-all"));
   return false;
+};
+
+/** False while a locked Bank PIN is asked for; the right one runs `resume`. */
+Common.cofferUnlocked = (player, resume) => {
+  const pin = { player, feature: COFFER_FEATURE, resume };
+  Common.api.emitCustomEvent("bank-pin:guard", pin);
+  return !pin.locked;
 };
 
 Common.attach = (api) => {

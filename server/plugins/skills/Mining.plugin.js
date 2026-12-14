@@ -501,12 +501,16 @@ function rollInterval(pickaxe, rock) {
   return rock?.rollTicks ? Math.max(rock.rollTicks, ticks) : ticks;
 }
 
+/** player -> where they are in a rock's `pace`, kept between clicks so that a new click does not start it over. */
+const PACE_STEPS = new WeakMap();
+
 /** Ticks to a session's next roll: a rock's own `pace` (ticks, cycled through), whatever the pickaxe, else the pickaxe's. */
-function nextRollInterval(state) {
+function nextRollInterval(player, state) {
   const { pace } = state.rock;
   if (!pace) return rollInterval(state.pickaxe, state.rock);
-  state.paceStep = ((state.paceStep ?? -1) + 1) % pace.length;
-  return pace[state.paceStep];
+  const step = ((PACE_STEPS.get(player) ?? -1) + 1) % pace.length;
+  PACE_STEPS.set(player, step);
+  return pace[step];
 }
 
 function wearsChargedGlory(player) {
@@ -1020,7 +1024,7 @@ class MiningTask extends Task {
         continue;
       }
       // Content may mine faster ("skills:action-interval", a league relic's 2-tick pace).
-      state.nextRollTick = this.cycle + actionInterval(pluginApi, player, Skill.MINING, "mine", nextRollInterval(state));
+      state.nextRollTick = this.cycle + actionInterval(pluginApi, player, Skill.MINING, "mine", nextRollInterval(player, state));
       SkillingTimer.roll(player, state.nextRollTick, this.cycle);
       player.performAnimation(swingAnimation(state.pickaxe, state.rock));
 

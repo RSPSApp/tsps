@@ -6,6 +6,9 @@
  * experience and are added to the base craft, not multiplied by the level, the Raiments of the Eye or blood essence
  * (Wiki Scarred extract, Mod Ash: "additively"). Combination runes spend one only for each rune that binds.
  *
+ * The craft's event reports them apart, as `extractRunes`: the diaries' "craft N runes simultaneously" tasks are "without
+ * the use of Extracts" (Wiki), and a league's essence count is the essence bound.
+ *
  * Wiki (Scarred extract): "They do not work inside the Guardians of the Rift minigame"; the same is done for the others.
  * Not done: sunfire and aether runes, which are not craftable here yet.
  */
@@ -21,19 +24,28 @@ const buildTable = (I) => [
   { itemId: I.SCARRED_EXTRACT, bonus: 60, runes: [I.BLOOD_RUNE, I.SOUL_RUNE, I.WRATH_RUNE] },
 ];
 
+/** The slots holding real extracts: a preset loadout's copies (Item.isPresetItem) never become runes. */
+function realSlots(inventory, itemId) {
+  return inventory.getItems().flatMap((item, slot) =>
+    item && item.getId() === itemId && item.isPresetItem?.() !== true ? [[slot, item.getAmount()]] : []);
+}
+
 /** `{ itemId, count, runes }`: the extracts spent binding `bound` essence into `runeId`, and the runes they add. */
 function plan(player, runeId, bound) {
   const extract = extractByRune.get(runeId);
   if (!extract || player.__gotrTrip) return { itemId: null, count: 0, runes: 0 };
-  const count = Math.max(0, Math.min(player.getInventory().getAmount(extract.itemId), bound));
+  const count = Math.max(0, Math.min(realSlots(player.getInventory(), extract.itemId).reduce((sum, [, amount]) => sum + amount, 0), bound));
   return { itemId: extract.itemId, count, runes: count * extract.bonus };
 }
 
 /** Takes a plan's extracts out of `inventory` (the player's, or a preview of it). */
 function take(inventory, { itemId, count }, refresh = false) {
-  if (count <= 0) return;
-  if (refresh) inventory.deleteNumber(itemId, count);
-  else inventory.deleted(itemId, count, false);
+  for (const [slot, amount] of realSlots(inventory, itemId)) {
+    if (count <= 0) return;
+    const spent = Math.min(amount, count);
+    inventory.deleteAtSlot(slot, spent, refresh);
+    count -= spent;
+  }
 }
 
 function attach(api) {

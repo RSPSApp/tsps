@@ -62,7 +62,7 @@ test('an air altar spends one warped extract an essence for 250 runes each, with
   assert.equal(held(player, I.AIR_RUNE), 30 + 3 * 250);
   assert.equal(held(player, I.WARPED_EXTRACT), 2);
   assert.equal(xp(player), xp(plain));
-  assert.deepEqual([made[1].runeAmount, made[1].bonusRunes], [780, 750]);
+  assert.deepEqual([made[1].runeAmount, made[1].bonusRunes, made[1].extractRunes], [780, 0, 750]);
 });
 
 test('fewer extracts than essence: the rest binds plainly', () => {
@@ -115,7 +115,17 @@ test('combination runes spend a twisted extract only for a rune that binds', () 
   Math.random = realRandom;
   assert.equal(held(player, I.MIST_RUNE), 2 + 120, player.messages.join(' '));
   assert.equal(held(player, I.TWISTED_EXTRACT), 8);
-  assert.equal(made[0].runeAmount, 122);
+  assert.deepEqual([made[0].runeAmount, made[0].extractRunes], [122, 120]);
+});
+
+test("a preset loadout's extracts are neither counted nor spent", () => {
+  const player = crafter(99, [[I.PURE_ESSENCE, 3]]);
+  const preset = new Item(I.WARPED_EXTRACT, 3);
+  preset.setMetaValue(Item.PRESET_META, true);
+  player.getInventory().add(preset, false);
+  craft(player, O.ALTAR_33);
+  assert.equal(held(player, I.AIR_RUNE), 30);
+  assert.equal(held(player, I.WARPED_EXTRACT), 3);
 });
 
 test('the Ourania altar takes no extract', () => {

@@ -1057,7 +1057,9 @@ function startTranscript(api, player, npcId, page, variant, select, npc = null, 
   const context = { player, npc, npcId, definition, pages: [{ page, variants: [variant] }], speakerIdByName: transcriptSpeakers,
     pageOptions: options.byText, pageOptionList: options.list, pageLines: collectPageLines(record),
     pageMenuBefore: collectMenuBefore(record, variant),
-    pageInitialMenu: collectMenuBefore(record, variant, { initial: true, callerName: definition.getName() }) };
+    pageInitialMenu: collectMenuBefore(record, variant, { initial: true, callerName: definition.getName() }),
+    // The transcript being played, as NpcDialogues' own resolution names it for hooks (npc-dialogue:choice/line).
+    playing: Object.freeze({ page, variant }) };
   playDialogue(api, event, steps, record.branches, context);
   return true;
 }

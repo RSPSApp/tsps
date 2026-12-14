@@ -90,7 +90,8 @@ async function until(f, text, picks = []) {
   for (let i = 0; i < 400; i++) {
     const line = h.shown(f);
     if (!line) { h.tick(f); continue; }
-    if (line.who !== "menu" && line.text.startsWith(text)) return line;
+    // The spirit's lines come styled (<col=000080>, split where the client breaks them): compare the plain text.
+    if (line.who !== "menu" && line.text.replace(/<\/?col[^>]*>/g, "").replace(/ {2,}/g, " ").startsWith(text)) return line;
     if (line.who === "menu" && line.text.split("|").some((option) => option.startsWith(text))) return line;
     if (line.who === "menu") {
       assert.ok(queue.length, `menu "${line.text}" before "${text}"`);
@@ -408,8 +409,6 @@ test("the levers: the first starts the ticking, the second in time opens the way
   await finish(f);
   f.player.moveTo(new core.Location(...f.copy([3438, 9225, 0])));
   h.ticks(f, 2);
-  { const MO = require("../dist/game/entity/impl/object/MapObjects").MapObjects; const l = new core.Location(...f.copy([3439, 9225, 0]));
-    console.log("DBGO", (MO.getObjectsAt(l, f.player.getPrivateArea?.() ?? null) ?? []).map(o=>o.getId()).join(","), JSON.stringify(f.said.slice(-2)), JSON.stringify(h.shown(f))); }
   await h.clickObject(f, C.LOC.LEVER_OFF, f.copy([3439, 9225, 0]));
   assert.match(h.shown(f)?.text ?? "", /^As you pull the lever, you hear a strange ticking sound\./);
   await finish(f);
@@ -925,4 +924,103 @@ test("the Akh's darkness: 'Darkness begins to surround you!' with the shadow up,
   h.ticks(f, 3);
   assert.ok(f.calls.slice(from).some((c) => c.name === "mountSubInterface" && c.args[1] === 752), "bcs_akh_combat over the screen");
   assert.ok(f.calls.slice(from).some((c) => c.name === "sendClientScript" && c.args[0] === 6039), "bcs_akh_set_fade, 30 less a tick");
+});
+
+test("the start warns under combat 85 (t106) and not at 85 or more", async (t) => {
+  for (const [combat, warned] of [[30, true], [99, false]]) {
+    const f = actor(t, "jamila", { spawn: C.NPC.JAMILA, levels: 99 });
+    const skills = f.player.getSkillManager();
+    for (const skill of ["ATTACK", "STRENGTH", "DEFENCE", "HITPOINTS", "RANGED", "MAGIC", "PRAYER"]) {
+      skills.setMaxLevel?.(core.Skill[skill], combat);
+      skills.setMaxLevels?.(core.Skill[skill], combat);
+      skills.setCurrentLevel(core.Skill[skill], combat, false);
+    }
+    f.player.getPacketSender().sendVarbit(3275, 1);
+    await h.talk(f, f.npc);
+    await until(f, "Yes.", ["What's this special item?"]);
+    const warning = f.said.some((s) => /lower than the recommended level of 85\./.test(s.text));
+    assert.equal(warning, warned, `combat ${f.player.getSkillManager().getCombatLevel()}`);
+  }
+});
+
+test("completed, the necropolis entry is the way into the Tombs of Amascut lobby (t9587, the ToA plugin's)", async (t) => {
+  const f = actor(t, [3356, 2712, 0], { stage: C.STAGE.COMPLETE, offset: [0, 0] });
+  await h.clickObject(f, C.LOC.TOA_ENTRANCE, [3357, 2711]);
+  for (let i = 0; i < 10 && f.player.getLocation().getY() < 9000; i++) h.tick(f);
+  assert.deepEqual(tile(f.player), [3359, 9128, 0]);
+});
+
+test("Mehhar after the priest is freed: his farewell sets bcs_mehhar_returned, and his talk after that is the short one (t6151-t6171)", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.PRIEST_DONE);
+  goTo(f, [3378, 9248, 0]);
+  const [mehhar] = npcsNear(f, C.NPC.MEHHAR);
+  assert.ok(mehhar, "Mehhar still in the tomb");
+  await h.talk(f, mehhar);
+  await until(f, "Continue your fight against the Devourer. Only with her defeat, will we finally find freedom.");
+  await finish(f);
+  assert.equal(f.player.getPacketSender().getVarbit(13842), 1);
+  const before = f.said.length;
+  await h.talk(f, mehhar);
+  await finish(f);
+  assert.ok(!f.said.slice(before).some((s) => /^Continue your fight against the Devourer/.test(s.text)), "the variant for a return");
+});
+
+test("the requirements (Wiki: 62 Agility, 55 Crafting, 55 Firemaking, Contact!): each one missing refuses the start", async (t) => {
+  for (const skill of ["AGILITY", "CRAFTING", "FIREMAKING"]) {
+    const f = actor(t, "jamila", { spawn: C.NPC.JAMILA, levels: 99 });
+    f.player.getSkillManager().setMaxLevels(core.Skill[skill], 54);
+    f.player.getSkillManager().setCurrentLevel(core.Skill[skill], 54, false);
+    f.player.getPacketSender().sendVarbit(3275, 1);
+    await h.talk(f, f.npc);
+    await finish(f, ["What's this special item?"]);
+    assert.equal(h.stage(f), C.STAGE.NOT_STARTED, skill);
+    assert.ok(f.said.some((s) => /do not meet all of the requirements/.test(s.text)), skill);
+  }
+});
+
+test("the Akh fight left by the fire (Yes.) keeps the stage; Osman at the camp starts it again (Wiki)", async (t) => {
+  const f = await toAkh(t);
+  for (let i = 0; i < 40 && h.stage(f) < C.STAGE.AKH_FIGHT; i++) { await finish(f, [], 10); h.tick(f); }
+  assert.equal(h.stage(f), C.STAGE.AKH_FIGHT);
+  const area = f.player.getPrivateArea();
+  assert.ok(area?.sourceTile, "in the fight's copy");
+  const fire = area.sourceTile(3370, 2796, 0); // the escape loc (t8745)
+  await h.clickObject(f, C.LOC.FIRE_ESCAPE, [fire.getX(), fire.getY()]);
+  await until(f, "Yes.");
+  await h.choose(f, "Yes.");
+  h.ticks(f, 3);
+  assert.deepEqual(tile(f.player), [3369, 2801, 0]);
+  assert.equal(h.stage(f), C.STAGE.AKH_FIGHT);
+  const osman = h.spawn(f, C.NPC.OSMAN_CAMP, [3370, 2801, 0]);
+  await h.talk(f, osman);
+  for (let i = 0; i < 40 && !npcsNear(f, C.NPC.AKH, 30).length; i++) { await finish(f, [], 10); h.tick(f); }
+  assert.ok(npcsNear(f, C.NPC.AKH, 30).length, "the Akh again");
+});
+
+test("Jamila's other options answer (shop, business, goodbye), none silent", async (t) => {
+  for (const option of ["Show me what you have.", "How's business?", "I'm good, thanks."]) {
+    const f = actor(t, "jamila", { spawn: C.NPC.JAMILA });
+    await h.talk(f, f.npc);
+    await until(f, option);
+    const before = f.said.length + f.calls.length;
+    await h.choose(f, option);
+    await finish(f, [], 5);
+    assert.ok(f.said.length + f.calls.length > before + 1, option);
+    assert.equal(h.stage(f), C.STAGE.NOT_STARTED);
+  }
+});
+
+test("an earlier implementation's save: its attributes fold into varp 3421's flags once, at login", async (t) => {
+  const { LEGACY } = require("../plugins/quests/quests/BeneathCursedSands.Quest");
+  const f = actor(t, "jamila", { stage: C.STAGE.COMPLETE, attributes: {
+    [LEGACY.ENTRY_INSPECTED]: true, [LEGACY.TALKED_CITIZEN]: true, [LEGACY.TABLET_READ]: true,
+    [LEGACY.OWED_CIRCLET]: true, [LEGACY.PARTISAN_GIVEN]: true } });
+  const field = (name) => (Number(f.player.getAttribute(C.STATE_ATTRIBUTE)) >>> C.FIELD[name][0]) & ((1 << C.FIELD[name][1]) - 1);
+  assert.equal(field("INVESTIGATED_ENTRY"), 1);
+  assert.equal(field("INVESTIGATED_CITIZENS"), 1);
+  assert.equal(field("FOUND_MOULD"), 2);
+  assert.equal(field("OWED_CIRCLET"), 1);
+  assert.equal(field("OWED_PARTISAN"), 0);
+  assert.deepEqual(f.player.getAttribute("quest.beneath_cursed_sands.rewarded"), ["partisan"]);
+  for (const name of Object.values(LEGACY)) assert.equal(f.player.getAttribute(name) ?? null, null, name);
 });

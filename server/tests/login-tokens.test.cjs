@@ -126,6 +126,46 @@ test('"Stay logged in" swaps the password for a rotating token', async () => {
   assert.equal(afterRevoke.success, false, 'the newer copy went with it');
 });
 
+test('a login without "Stay logged in" gets a token that only resumes its session', async () => {
+  const { SessionTokens, SESSION_TOKEN_LIFETIME_MS } = require('../dist/net/login/SessionTokens');
+  const RESUME = tokens.LOGIN_FLAG_TOKEN | tokens.LOGIN_FLAG_SESSION | tokens.LOGIN_FLAG_RECONNECT;
+  let hash = await PasswordUtil.generatePasswordHashWithSalt('hunter22');
+  const save = accountStore(hash);
+  save.getPasswordHashWithSalt = () => hash;
+
+  const first = await login('tokenuser', 'hunter22', tokens.LOGIN_FLAG_SESSION);
+  assert.equal(first.success, true);
+  assert.match(first.token, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(save.attributes[tokens.LOGIN_TOKENS_ATTRIBUTE], undefined, 'nothing is remembered on the account');
+
+  const resumed = await login('tokenuser', first.token, RESUME);
+  assert.equal(resumed.success, true);
+  assert.equal(resumed.token, '', 'the client keeps the one it has');
+  assert.equal((await login('tokenuser', first.token, RESUME)).success, true, 'a lost reply does not lock the player out');
+  assert.equal((await login('tokenuser', 'made-up', RESUME)).success, false);
+  assert.equal((await login('tokenuser', first.token, tokens.LOGIN_FLAG_TOKEN)).success, false, 'it is no remembered login');
+  assert.equal((await login('otheruser', first.token, RESUME)).success, false, 'nor another account\'s');
+
+  const second = await login('tokenuser', 'hunter22', tokens.LOGIN_FLAG_SESSION);
+  assert.equal((await login('tokenuser', first.token, RESUME)).success, false, 'a new password login replaces it');
+  hash = await PasswordUtil.generatePasswordHashWithSalt('changed22');
+  assert.equal((await login('tokenuser', second.token, RESUME)).success, false, 'a changed password ends it');
+
+  const now = Date.now();
+  const dropped = SessionTokens.issue('acc', 'hash', now);
+  const later = now + SESSION_TOKEN_LIFETIME_MS;
+  SessionTokens.disconnected('acc', dropped.entry, false, now);
+  assert.ok(SessionTokens.resume('acc', dropped.token, 'hash', later - 1));
+  assert.ok(SessionTokens.resume('acc', dropped.token, 'hash', later * 2), 'no expiry while connected');
+  SessionTokens.disconnected('acc', dropped.entry, false, now);
+  assert.equal(SessionTokens.resume('acc', dropped.token, 'hash', later), undefined, 'a dropped session expires');
+  const loggedOut = SessionTokens.issue('acc', 'hash', now);
+  SessionTokens.disconnected('acc', dropped.entry, true, now);
+  assert.ok(SessionTokens.resume('acc', loggedOut.token, 'hash', now), 'an older connection closing late changes nothing');
+  SessionTokens.disconnected('acc', loggedOut.entry, true, now);
+  assert.equal(SessionTokens.resume('acc', loggedOut.token, 'hash', now), undefined, 'a logout ends it');
+});
+
 test('a token never creates an account or stands in for the password', async () => {
   GameConstants.PLAYER_PERSISTENCE = { ...GameConstants.PLAYER_PERSISTENCE, load: () => null };
   const missing = await login('nobodyhere', 'x'.repeat(43), tokens.LOGIN_FLAG_TOKEN);

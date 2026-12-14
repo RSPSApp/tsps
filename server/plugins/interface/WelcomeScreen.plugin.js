@@ -44,7 +44,7 @@ function greet(player) {
   api.emitCustomEvent("welcome-screen:greeted", { player });
 }
 
-function login({ player, isNewAccount }) {
+function login({ player, isNewAccount, reconnect }) {
   greet(player);
   // Mobile, new accounts and Wilderness logins enter the world directly.
   if (isNewAccount || player.isPlayerBot?.() === true || inWilderness(player)
@@ -54,9 +54,24 @@ function login({ player, isNewAccount }) {
   const request = { player, skip: false };
   api.emitCustomEvent("welcome-screen:skip", request);
   if (request.skip) return;
+  // A dropped connection resumed by the client goes straight back into the game. It is sent
+  // through Play, so every plugin that waits for that click still restores its own interfaces.
+  if (reconnect === true) {
+    queueMicrotask(() => resume(player));
+    return;
+  }
   pending.add(player);
   // The synchronous login bootstrap initializes camera, chat and account varcs first.
   queueMicrotask(() => showWelcomeScreen(player));
+}
+
+function resume(player) {
+  if (inWilderness(player)) return;
+  visible.add(player);
+  api.core.dispatchClientMessages(player, [{
+    type: "widget_action", widgetId: PLAY_BUTTON_UID, groupId: WELCOME_SCREEN_GROUP_ID, childId: PLAY_BUTTON_UID & 0xffff,
+    buttonNum: 1, slot: -1, itemId: -1,
+  }]);
 }
 
 function showWelcomeScreen(player) {

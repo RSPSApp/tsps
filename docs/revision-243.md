@@ -53,7 +53,7 @@ python -m scripts.items.export_player_tradeability \
 ```
 
 The generated output contains 15370 applicable policies and 3479 diagnostics.
-Forty stale Wiki/cache identity matches are excluded and explicitly diagnosed;
+Forty-one stale Wiki/cache identity matches (35 bones in vinegar, 2 nets, 4 now "Null") are excluded and explicitly diagnosed;
 the server uses its existing native-cache fallback for those items. This is an
 identity-safe import, **not** a fresh Wiki policy scrape or a claim that the
 renamed items' Wiki policies have been independently revalidated.

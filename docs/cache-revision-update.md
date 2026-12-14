@@ -1,6 +1,6 @@
 # Updating the cache revision
 
-How the OSRS cache was moved from revision 237 to 241 and then 242, written as a playbook for the next update.
+How the OSRS cache was moved from revision 237 to 241, 242 and then 243, written as a playbook for the next update.
 The first half is the procedure and its tools; the second half records what 241 changed, what
 broke, and how each problem was found, because the same kinds of change come back.
 
@@ -55,6 +55,12 @@ It only recognises `(group << 16) | component`. A component written any other wa
 list passed to a script (`[13, 14, 15].map(uid)`). For each group in its list, search the code
 (server, plugins, client, tests) for the group id and check every component number near it.
 
+An interface with most of its components moved or gone was probably rebuilt, not renumbered
+(243's `misc_both_manage`): read it with `yarn dump:widget <group>`, since an option can move
+to another component (a button's parent) while the old name stays on a child with no option.
+A test that clicks the plugin's own component constants cannot see any of this; click the
+components the cache names.
+
 ### 5. Config decoders
 
 The client test `cache-config-decode` decodes every config entry (items, NPCs, locs, sequences,
@@ -100,7 +106,9 @@ npx tsx scripts/cache/generate-command-signatures.ts <osrs-cache checkout> <revi
 npx tsx scripts/cache/cs2-sweep.ts [--compare <old cache dir>]
 ```
 
-- `rs/cs2/CommandSignatures.ts` is generated: what every command pops and pushes, per stack.
+- `rs/cs2/CommandSignatures.ts` is generated: what every command pops and pushes, per stack. Regenerate
+  it first: the sweep checks against it, and a command whose signature changed passes against
+  the old file (243's `mobile_keyboardshowstring`).
 - `cs2-opcode-coverage` (test): every instruction the cache's scripts use has a handler.
 - `cs2-sweep`: runs all scripts and checks every instruction's stack effect against its signature,
   runs every handler alone on neutral values (covers instructions no script reaches), and lists
@@ -270,6 +278,46 @@ sends `OPLOC*_V3`, `OPLOC6_V2` and `OPLOCT_V2`. rsprot has no 242 layout for `LO
 moved: the headless test client takes its opcodes from rsprot's `GameClientProt` and its layouts
 from RSProx's 242 decoders. The jav_config's revision comes from the active cache; live 242 also
 sends params 30 and 31 (display names), which we don't.
+
+## What revision 243 changed
+
+`osrs-242_2026-11-03` → `osrs-243_2026-12-09` (OpenRS2 2796; five new quests, Rag and Bone
+Man III among them, and the butterfly nets renamed insect nets). The gateway, seasonal archives and tradeability data are in
+[revision-243.md](revision-243.md); this is what steps 3 to 10 found.
+
+### Cache formats and scripts
+
+| Change | Symptom | Fix |
+|---|---|---|
+| No new config opcode (`cache-config-decode` passes); 17,005 NPCs, 35,077 items, 63,942 locs | — | — |
+| Script strings carry `<int…>`, `<long…>`, `<bool…>` and `<cond,…>` templates | Tags drawn as text | `rs/font/*TextTemplates.ts` |
+| `mobile_keyboardshowstring` (6522) takes a second int, `mobile_keyboardshow` (6520) one | `cs2-script-sweep` fails, but only against regenerated signatures: with revision 242's it passed | `ClientOps`; regenerate `CommandSignatures` before the sweep (step 6) |
+| New commands: `cc_/if_settexttruncate`, `cc_/if_gettexttruncated` (1153/1154, 2153/2154), `minimenu_swaps_*` (7472–7474), `string_isempty` (4128), `long_pow`/`long_invpow` (4064/4065). No script uses them yet | — | `UnsupportedOps`, `StringOps`. The two long powers have no handler: `cs2-opcode-coverage` fails when a script first uses one, and the semantics should be taken from that use |
+| The gameval index names 156 DB tables, not 271: 115 tables the client does not read (`events`, `woodcutting_resource`, the `sailing_*`, `drakan_*` and `tfa_*` server tables, ...) lost their names and column names. Their rows are still there | `getDbTableId`/`getDbColumn` return null for them; `compare:cache` lists each as "table gone" | None needed: no code reads one of them, by name or by number. A new reader has to use numeric ids and cannot be audited by `compare:cache` |
+| `cs2-sweep --compare`: scripts 8705 and 8905 (the charting log) pass the sweep's 100,000-instruction limit on dummy arguments | — | none: the client's limit is 500,000 and `interface-sweep --compare` reports nothing new |
+
+### Names, tables and interfaces
+
+| Change | Symptom | Fix |
+|---|---|---|
+| `misc_both_manage` (391) was rebuilt as a script-drawn interface: 164 components moved, 102 gone, and the Help option sits on `help_button` (31), not on its question mark | Every Add/Remove, choice, Deposit and Withdraw reached the wrong handler or none (herbs Add ran wood Remove); the coffer text went to the farm's Remove button. Its tests clicked the plugin's own constants and passed | `Interface.ManagingMiscellania.js` resolves every component by gameval name; the test clicks the cache's components. The varbits and varps it draws from are unchanged |
+| Odd Old Man 1259 and Keith 8596 lost their names: multinpcs on varbits 16877 and 16861, showing 16895 and 16886 at 0 | Dialogue still plays (the index falls back to the spawned parent), but Rag and Bone Man I could not be started: its hooks compared `event.npcId` with 1259 | `RagAndBoneManI/II` and `BoneVoyage` accept both ids |
+| The retired tutor ids are reused: 3217/3218/3221 Farmer Bea, 3220 Bee dealer, 3222–3227, 5523 and 8665 wasps and buzzards; 3216, 3219 and 16475–16478 are multinpcs onto them | `NpcIdentifiers` dropped the tutor names, so `Tutors.plugin.js` read `undefined` (a `.js` file: no compile error) | the three retired ids it still names are local constants. None of these ids is spawned. `npc-dialogue-index.json` still lists the tutors' transcripts under them until osrsreboxed-db regenerates it |
+| Items: "Butterfly net" → "Insect net" (10010, noted 10011, 15420), "Magic butterfly net" → "Magic insect net" (11259, 15658); the 35 "Bone in vinegar" items each have their bone's name ("Goblin skull in vinegar"); Halloween's Candy onion, Sugar, Molten sugar and Old onion (34732–34739) are "Null" | "Check totals" did nothing; both nets lost their `item-gameplay.json` rows (weapon interface, Hunter requirement, equip sound); the magic net was kept on an unsafe death | constants renamed; `Hunter.plugin.js` hooks, 38 `item-gameplay.json` names, `never-kept-on-death.json`, `entrana-items.json`. Game messages still say "butterfly net": no capture of the new lines yet |
+| Loc 62697/62698 "Zarosian Censer" → "Ancient Censer" | Interact on that censer in the Ocellus room did nothing | `Ocellus.FracturedArchive.js` |
+| Native Halloween NPCs 16777–16803 (Trick or treaters) are Fremennik NPCs and skeletons | — | none: nothing spawned or hooked them |
+| Ram skull helm and Bonesack: Drop → Destroy | — | none (options come from the cache) |
+| Five new quests in the quest table: A New Leaf, Rag and Bone Man III, A Shell of a Friend, The Birds and the Wasps, The Graveyard (11 quest points) | None is implemented, so the quest cape (every cache quest) cannot be bought until they are | — |
+| `poh_options` (370) `doors_closed`/`icon_doors_closed` swapped 14/15; `fossil_driftnet` (607) `confirm_bank` 13 → 14, `cancel` 14 → 15; `tutorial_displayname` (558) −1; `displayname` (589) is gone (589 is `rag3_boss_overlay`); `quest_rating` (983) `close` 11 → 14 | — | none: House Options treats 14 and 15 alike, and nothing opens the others |
+| Three new weapons (Painted shortsword, Painted shortbow, Sedridor's staff), two new Eat items (Communication cabbage, Guthixian root: quest items) | `weapon-data` and `food-effects` tests | `sync:weapon-types`; the two listed as not food |
+| Map edits | Shortest Path routes on old collision | `node scripts/export-collision-map.cjs` |
+
+Unchanged, checked: `dump:ca-bosses` (92 monsters, same keys), `dump:construction` (no row gone,
+nothing new), `dump:item-combat-styles` (only the cache name), every varp and varbit the code
+uses, and the columns of every table that kept its name.
+
+Not done: `npc-captured-chatter`, `npc-captured-animations` and `npc-captured-death-ticks` were
+not regenerated from the rsprox index (step 8).
 
 ## Weekly builds within a revision
 

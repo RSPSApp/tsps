@@ -20,12 +20,16 @@
  * capture has them. Preset items (Item.isPresetItem) are not counted or spent, so a loadout's copies never become
  * real runes; the stacks are taken slot by slot.
  *
- * Not done: guardian essence and Twisted extract
- * recipes; the Binding necklace's Check line (no capture or Wiki sentence for the uses left); runic extracts; the Aether rune.
+ * Twisted extracts (Extracts.Runecrafting): "extracts will only be consumed for successfully created runes".
+ *
+ * Not done: guardian essence recipes; the Binding necklace's Check line (no capture or Wiki sentence for the uses
+ * left); the Aether rune.
  * Destroy uses the Wiki item page: "This will destroy your necklace along with any charges on it. Are you sure?"
  * Yes removes that necklace and restores the next one, including one already worn, to 16 uses. Dropping, selling or
  * alching does not.
  */
+
+const Extracts = require("./Extracts.Runecrafting");
 
 const NECKLACE_ATTRIBUTE = "runecrafting:binding-necklace";
 const NECKLACE_USES = 16;
@@ -177,6 +181,8 @@ function combine(event) {
   const necklace = wornNecklace(player);
   let bound = 0;
   for (let i = 0; i < amount; i++) if (necklace || Math.random() < SUCCESS_CHANCE) bound++;
+  const extracts = Extracts.plan(player, rune.made, bound);
+  const made = bound + extracts.runes;
 
   if (bound > 0) {
     // Check the actual rolled output after the same slot-specific debits as the real transaction.
@@ -184,7 +190,8 @@ function combine(event) {
     takeFrom(preview, essenceSlots, amount, false);
     takeFrom(preview, runeSlots, amount, false);
     if (!useImbue) takeFrom(preview, talismanSlots, 1, false);
-    if (preview.getAddableAmount(new core.Item(rune.made, bound)) < bound) {
+    Extracts.take(preview, extracts);
+    if (preview.getAddableAmount(new core.Item(rune.made, made)) < made) {
       inventory.full();
       return;
     }
@@ -194,7 +201,8 @@ function combine(event) {
   takeFrom(inventory, essenceSlots, amount);
   takeFrom(inventory, runeSlots, amount);
   if (!useImbue) takeFrom(inventory, talismanSlots, 1);
-  if (bound > 0) inventory.addItem(new core.Item(rune.made, bound));
+  Extracts.take(inventory, extracts, true);
+  if (bound > 0) inventory.addItem(new core.Item(rune.made, made));
 
   player.performGraphic(craftGraphic);
   player.performAnimation(craftAnimation);
@@ -207,7 +215,7 @@ function combine(event) {
   // Nothing here says the Rift guardian or a league relic apply to combination runes: amountPerEssence 0 keeps the
   // relic's extra runes off, and no guardian colour matches. The diary hooks read runeAmount.
   if (bound > 0) api.emitCustomEvent("runecrafting:success", {
-    player, skill: core.Skill.RUNECRAFTING, rolls: amount, amountPerEssence: 0, runeId: rune.made, runeAmount: bound,
+    player, skill: core.Skill.RUNECRAFTING, rolls: amount, amountPerEssence: 0, runeId: rune.made, runeAmount: made,
     objectId: event.objectId, altarId: event.objectId, essenceIds: spentIds, combination: true,
   });
 }

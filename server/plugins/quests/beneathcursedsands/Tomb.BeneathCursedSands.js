@@ -475,6 +475,10 @@ function register(api, common, talk) {
       const tile = again ? CHAMPION_FIGHT_TILE : shown ? [shown.getX(), shown.getY(), 2] : CHAMPION_TILE;
       if (state.cast.champion) Scenes.removeActor(state.scene, state.cast.champion);
       const champion = Scenes.actor(state.scene, NPC.CHAMPION, tile, [3416, 9248]);
+      // Live's champion keeps walking in while it casts, up to the player's side (280 steps, t5092-t5773), under
+      // the wide health bar 12 (width 70 in the cache).
+      champion?.setFlag?.("combat:close-in");
+      champion?.setHealthBar?.({ id: 12, width: 70 });
       state.cast.champion = champion;
       state.fight = { champion };
       common.unlockMusic(player, MUSIC.THRALL);

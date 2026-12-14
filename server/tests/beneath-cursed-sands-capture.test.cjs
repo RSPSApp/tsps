@@ -916,6 +916,18 @@ test("the champion's specials come in its attack cycle: the swarm, then the rift
   await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
   for (let i = 0; i < 12 && !npcsNear(f, C.NPC.CHAMPION, 30).length; i++) h.tick(f);
   const [champion] = npcsNear(f, C.NPC.CHAMPION, 30);
+  assert.equal(champion.hasFlag("combat:close-in"), true, "it keeps walking in as it casts (t5092-t5773)");
+  assert.deepEqual(champion.getHealthBar(), { id: 12, width: 70 }, "the wide bar 12");
+  {
+    // Cast from five tiles off, it still walks in to the player's side (live's steps end 1-6 tiles off).
+    champion.moveTo(new core.Location(...f.copy([3409, 9246, 2])));
+    f.player.moveTo(new core.Location(...f.copy([3416, 9250, 2])));
+    h.tick(f);
+    champion.getCombat().attack(f.player);
+    const d = () => Math.max(Math.abs(tile(champion)[0] - tile(f.player)[0]), Math.abs(tile(champion)[1] - tile(f.player)[1]));
+    for (let i = 0; i < 10 && d() > 1; i++) h.tick(f);
+    assert.equal(d(), 1, "walked in");
+  }
   const seqs = [];
   const perform = champion.performAnimation.bind(champion);
   champion.performAnimation = (a) => { seqs.push(a.getId?.() ?? a.id); return perform(a); };
@@ -942,6 +954,7 @@ test("the Akh's darkness: 'Darkness begins to surround you!' with the shadow up,
   // 3369,2805 as the scene ends (t8737), 3369,2804 once it steps in (t8747).
   assert.ok(ax === px && (ay - py === 1 || ay - py === 2), JSON.stringify([tile(f.player), tile(akh)]));
   assert.equal(akh.getMovementSteps(), 2, "the Wiki: running speed");
+  assert.deepEqual(akh.getHealthBar(), { id: 17, width: 60 }, "the wide bar 17 (t8746)");
   akh.getCombat().attack(f.player);
   const from = f.calls.length;
   for (let i = 0; i < 200 && !texts(f).some((m) => /Darkness begins/.test(m)); i++) fightTick(f);

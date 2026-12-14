@@ -87,6 +87,8 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   - the upper door (t3623), where the key is used up (t3625);
   - the champion's scene (t3648) and fight: the swarm at t5128, the rift at t5159-t5186. The
     rift opens on 3416,9250, 3416,9246 or 3409,9246 and stays there (eight rifts, t5159-t5723);
+  - the champion keeps walking in while it casts, as close as the player's side (280 steps), under
+    the wide health bar 12 (cache width 70); the Akh's bar is 17 (width 60);
   - the High Priest of Scabaras (t5773-t5817).
 - **Nardah:**
   - Maisa and Zahur (t6876-t7091);

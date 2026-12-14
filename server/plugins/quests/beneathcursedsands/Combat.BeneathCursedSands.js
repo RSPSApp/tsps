@@ -405,6 +405,8 @@ function register(api, common) {
   api.onCustomEvent("bcs:akh-started", ({ player, akh }) => {
     const fight = { akh, shadow: null, actions: 0, darkness: null };
     akhFights.set(player, fight);
+    // Live's Akh fight shows the wide health bar 17 (width 60 in the cache), t8746 onward.
+    akh.setHealthBar?.({ id: 17, width: 60 });
     // The Wiki (Menaphite Akh, Strategy): she "moves at running speed (two tiles per tick)".
     akh.setMovementSteps?.(2);
     akh.getCombat?.().attack(player);

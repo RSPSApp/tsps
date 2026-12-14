@@ -941,11 +941,12 @@ function addChain(potion, chain, emptyItemId) {
 }
 
 /**
- * "potions:register-copy" `{ name | of, chain, emptyItemId?, pours? }`: a minigame's own copies of a
- * potion's doses (Last Man Standing's), drunk as the potion called `name` (or the one item `of` is a
+ * "potions:register-copy" `{ name | of, chain, emptyItemId?, pours?, animation? }`: a minigame's own copies
+ * of a potion's doses (Last Man Standing's), drunk as the potion called `name` (or the one item `of` is a
  * dose of: Brewing's kegs drink as their glass), each dose leading to the copy's next and the last to
  * `emptyItemId` (the potion's own vessel when left out). `pours: false` keeps them out of pouring
- * (Brewing's kegs answer their own uses). Sets `registered`.
+ * (Brewing's kegs answer their own uses); `animation`, a seq id, is the copy's own drinking animation in
+ * place of the potion's (Brewing's kegs). Sets `registered`.
  */
 function registerCopy(request) {
   const potion = isItemId(request?.of)
@@ -954,6 +955,7 @@ function registerCopy(request) {
   if (!potion || !Array.isArray(request.chain) || request.chain.some((id) => POTION_BY_ITEM_ID.has(id))) return;
   addChain(potion, request.chain, isItemId(request.emptyItemId) ? request.emptyItemId : potion.emptyItemId);
   if (request.pours === false) for (const id of request.chain) POTION_BY_ITEM_ID.get(id).pours = false;
+  if (Number.isInteger(request.animation)) for (const id of request.chain) POTION_BY_ITEM_ID.get(id).animation = request.animation;
   request.registered = true;
 }
 
@@ -2320,7 +2322,8 @@ function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
   if (entry.potion.eatingDelay) timers.extendOrRegister(TimerKey.FOOD, 3);
 
   if (!preserveInterface) player.getPacketSender().sendInterfaceRemoval();
-  player.performAnimation(entry.potion.drink?.animation ? new Animation(entry.potion.drink.animation) : DRINK_ANIMATION);
+  const animation = entry.animation ?? entry.potion.drink?.animation;
+  player.performAnimation(animation ? new Animation(animation) : DRINK_ANIMATION);
   Sounds.sendSound(player, Sound.DRINK);
 
   const meta = inventory.getItems()[slot]?.getMeta();

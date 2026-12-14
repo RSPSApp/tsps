@@ -499,6 +499,26 @@ test("a copy registered with of and pours: false drinks as that item and never p
   assert.deepEqual(pour(chain[3], chain[2]), [false, chain[3], chain[2]], "nor into it from another dose");
 });
 
+// potions:register-copy with `animation`: a stand-in copy chain (the four Goblin potion doses, which Potions
+// does not register) drinks with its own seq, as Brewing's kegs do, over the one of the drink it copies (a cup of
+// tea, which has its own), and that drink keeps its own.
+test("a copy registered with an animation drinks with it; the drink it copies keeps its own", async t => {
+  const chain = [I.GOBLIN_POTION_4_, I.GOBLIN_POTION_3_, I.GOBLIN_POTION_2_, I.GOBLIN_POTION_1_];
+  const animation = core.CacheDefinitions.getSeqId("farming_keg_drink");
+  const request = { of: I.CUP_OF_TEA_9, chain, pours: false, animation };
+  PM.emitCustomEvent("potions:register-copy", request);
+  assert.equal(request.registered, true);
+  const f = actor(t);
+  f.inv.setItem(5, new core.Item(chain[0], 1));
+  await drink(f, 5);
+  assert.equal(slotId(f, 5), chain[1]);
+  for (const key of [core.TimerKey.POTION, core.TimerKey.FOOD]) f.p.getTimers().cancel(key);
+  f.inv.setItem(6, new core.Item(I.CUP_OF_TEA_9, 1));
+  await drink(f, 6);
+  assert.equal(slotId(f, 6), I.EMPTY_CUP_3, "the tea's own cup");
+  assert.deepEqual(f.animations, [animation, 3702], "the copy's own over the tea's, then the tea's own");
+});
+
 // Gnome cocktails that make you dizzy (Wiki pages of each, and of the Blurberry Bar premades, which
 // drink the same). rsprox captures at 99/99: short green guy (rec 3467 tick 20092) Attack 95,
 // Strength 104; drunk dragon (rec 940 tick 10008) Attack 95, Strength 106; both leave a cocktail

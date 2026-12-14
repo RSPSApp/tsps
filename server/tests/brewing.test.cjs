@@ -5,9 +5,10 @@
 // 15387825, Barrel (brewing) 15222715, Valve (brewing) 15312617, Apple press 15264834, Apple mush 15182686, Calquat
 // keg 15184270, Asgarnian ale (keg) 15187901, Ale yeast 15388989, the stuff 15387830, Kelda stout 15273757, the
 // tutors' transcripts; the current brewery's box texts from video (CmpuChlD32U, SQ_Zqm3NQLo, w5XQtb3DGjU,
-// JRTWn3vSwk4, G0Yep8st6VM); RSProx 378 (revision 231) for the empty-vat valve. Real engine: every plugin loaded,
-// the cache map of the breweries, real Players, items used through UseItemPacketListener and locs clicked through
-// ObjectActionPacketListener, tick by tick.
+// JRTWn3vSwk4, G0Yep8st6VM) and the press movement's ticks (i73YlA4oifM); RSProx 378 (revision 231) for the
+// empty-vat valve; Bandit-HaxUnit's local rsprox recording 20261104T143745-d73fc6a (revision 242) for the Kelda
+// stout's animations, sounds and ticks. Real engine: every plugin loaded, the cache map of the breweries, real Players,
+// items used through UseItemPacketListener and locs clicked through ObjectActionPacketListener, tick by tick.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -24,6 +25,8 @@ const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemAction
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler");
+const { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
 
 const STATE = "brewing:breweries";
 const MINUTE = 60_000;
@@ -80,7 +83,7 @@ const completeBloodMoonRises = (f) => QuestRuntime.questNamed("The Blood Moon Ri
 
 /**
  * A player standing beside `brewery`'s vat with 99 Cooking (or `cooking`) and an empty inventory; `f.log` collects
- * what they are told and shown: chat lines, box lines ("mesbox: ..."), sounds and animations.
+ * what they are told and shown: chat lines, box lines ("mesbox: ..."), sounds, animations and spotanims.
  */
 function actor(t, brewery = "keldagrim", { cooking = 99, register = true } = {}) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -107,9 +110,14 @@ function actor(t, brewery = "keldagrim", { cooking = 99, register = true } = {})
     return typed(type, text);
   });
   const sound = sender.sendSound.bind(sender);
-  t.mock.method(sender, "sendSound", (id, loops, delay) => { f.log.push(`sound ${id}`); return sound(id, loops, delay); });
+  t.mock.method(sender, "sendSound", (id, loops, delay) => { f.log.push(`sound ${id}${delay ? `+${delay}` : ""}`); return sound(id, loops, delay); });
   const animate = p.performAnimation.bind(p);
   t.mock.method(p, "performAnimation", (animation) => { f.log.push(`anim ${animation.getId()}`); return animate(animation); });
+  const graphic = p.performGraphic.bind(p);
+  t.mock.method(p, "performGraphic", (spotanim) => {
+    if (spotanim) f.log.push(`spot ${spotanim.getId()}@${spotanim.getHeight()}`);
+    return graphic(spotanim);
+  });
   const add = skills.addExperiences.bind(skills);
   t.mock.method(skills, "addExperiences", (skill, amount) => { f.xp.push([skill, amount]); return add(skill, amount); });
   players.push(f);
@@ -148,6 +156,44 @@ const count = (f, id) => f.p.getInventory().getAmount(id);
 const lines = (f) => f.log.splice(0);
 const boxes = (f) => lines(f).filter((line) => line.startsWith("mesbox: ")).map((line) => line.slice(8));
 const current = (f) => f.p.getDialogueManager().getCurrent();
+/** The animations and spotanims Brewing plays, by cache name. */
+const SEQS = ["brewing_pour_water", "brewing_add_ingredient", "brewing_turn_valve", "brewing_fill_glass", "brewing_fill_keg",
+  "farming_keg_drink", "farming_keg_scoop", "human_applecrush"];
+const SPOTANIMS = ["farming_ingredients_sprinkle_spot"];
+/** The synths Brewing plays, by their cache names (osrs-dumps symbols/synth.sym, revision 243). */
+const SYNTHS = { 2447: "fill_vat", 2444: "farming_sprinkle", 9753: "valve_turn", 2434: "farming_fill", 1213: "squish_apples", 2401: "liquid" };
+/**
+ * What `f` was shown and heard since the last look, in order: each box line, each animation as "anim <its cache name
+ * or id>", each spotanim on the player as "spot <name or id>@<height>" and each sound as "sound <name or id>[+delay]".
+ */
+function seen(f) {
+  const seqs = new Map(SEQS.map((name) => [core.CacheDefinitions.getSeqId(name), name]));
+  const spotanims = new Map(SPOTANIMS.map((name) => [core.CacheDefinitions.getSpotanimId(name), name]));
+  return lines(f).flatMap((line) => {
+    if (line.startsWith("mesbox: ")) return [line.slice(8)];
+    const [kind, value] = line.split(" ");
+    if (kind === "anim") return [`anim ${seqs.get(Number(value)) ?? value}`];
+    if (kind === "spot") {
+      const [id, height] = value.split("@");
+      return [`spot ${spotanims.get(Number(id)) ?? id}@${height}`];
+    }
+    if (kind === "sound") {
+      const [id, delay] = value.split("+");
+      return [`sound ${SYNTHS[id] ?? id}${delay ? `+${delay}` : ""}`];
+    }
+    return [];
+  });
+}
+/**
+ * What each action plays on the click (Bandit-HaxUnit's local rsprox recording 20261104T143745-d73fc6a, revision
+ * 242, at Keldagrim: the water, malt, Kelda hops, yeast, valve and glass; the rest by analogy).
+ */
+const POUR = ["anim brewing_pour_water", "sound fill_vat"];
+const SPRINKLE = ["anim brewing_add_ingredient", "spot farming_ingredients_sprinkle_spot@92", "sound farming_sprinkle"];
+const VALVE = ["anim brewing_turn_valve", "sound valve_turn+28"];
+const FILL_GLASS = ["anim brewing_fill_glass", "sound farming_fill"];
+const FILL_KEG = ["anim brewing_fill_keg", "sound farming_fill"];
+const tileOf = (f) => [f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()];
 
 /** `f` uses item `id` on loc `loc` at `tile`, as the client names it, and waits `ticks` for it to land. */
 function useOn(f, id, loc, tile, ticks = 3) {
@@ -244,13 +290,13 @@ test("a full ale at Keldagrim: one use each, the recorded boxes, the farming gri
   use(f, I.ALE_YEAST, "keldagrim");
   extra.mock.restore();
   assert.deepEqual([count(f, I.ALE_YEAST), count(f, I.POT), vat(f)], [0, 1, 5], "the yeast leaves its pot and starts brewing_1");
-  assert.deepEqual(boxes(f), [
-    "You add some water to the vat.",
-    "You add some barley malt to the vat.",
-    "You add The Stuff to the mixture in the vat.",
-    "You add some hammerstone hops to the vat.",
-    "You add a pot of ale yeast into the vat and the contents begin to ferment.",
-  ]);
+  assert.deepEqual(seen(f), [
+    ...POUR, "You add some water to the vat.",
+    ...SPRINKLE, "You add some barley malt to the vat.",
+    ...SPRINKLE, "You add The Stuff to the mixture in the vat.",
+    ...SPRINKLE, "You add some hammerstone hops to the vat.",
+    ...SPRINKLE, "You add a pot of ale yeast into the vat and the contents begin to ferment.",
+  ], "each ingredient's animation with its box");
   assert.deepEqual(cookingXp(f), [], "no XP for the ingredients or the yeast");
   assert.ok(advance(f, CYCLE).includes("Brewing"));
   assert.equal(vat(f), 6, "brewing_2 from the first growth tick");
@@ -260,27 +306,31 @@ test("a full ale at Keldagrim: one use each, the recorded boxes, the farming gri
   advance(f, CYCLE);
   roll.mock.restore();
   assert.equal(vat(f), 8, "done on the third tick: 50/128 is mature with the stuff (16 bad, then 82 mature)");
-  click(f, "keldagrim", "valve");
+  lines(f);
+  click(f, "keldagrim", "valve", 1, 0);
+  for (let i = 0; i < 6 && !f.log.length; i++) tick(1);
+  assert.deepEqual([seen(f), vat(f)], [VALVE, 8], "the push on the click's tick, the vat still full");
+  tick(1);
   assert.deepEqual([vat(f), barrel(f)], [0, brewBarrel(0) + 7 + 128]);
-  assert.deepEqual(boxes(f), ["You turn the valve, filling the barrel with mature Dwarven Stout."]);
+  assert.deepEqual(seen(f), ["You turn the valve, filling the barrel with mature Dwarven Stout."], "a tick later");
   assert.deepEqual(cookingXp(f), [215], "the batch's XP comes with the valve");
   click(f, "keldagrim", "barrel", 1);
-  assert.deepEqual(boxes(f), ["There are eight pints of mature Dwarven Stout in the barrel."]);
+  assert.deepEqual(seen(f), ["There are eight pints of mature Dwarven Stout in the barrel."]);
   give(f, I.BEER_GLASS, 9);
   const shown = [];
   for (let glass = 0; glass < 8; glass++) {
     use(f, I.BEER_GLASS, "keldagrim", "barrel");
     assert.equal(current(f).getItemId(), I.DWARVEN_STOUT_M_);
-    shown.push(...boxes(f));
+    shown.push(...seen(f));
   }
   assert.deepEqual(shown, [
     ...["seven", "six", "five", "four", "three", "two"].map((n) => `You fill the glass with mature Dwarven Stout. There are now ${n} pints left in the barrel.`),
     "You fill the glass with mature Dwarven Stout. There is now one pint left in the barrel.",
     "You fill the glass with mature Dwarven Stout. The barrel is now empty.",
-  ]);
+  ].flatMap((line) => [...FILL_GLASS, line]));
   assert.deepEqual([count(f, I.DWARVEN_STOUT_M_), count(f, I.BEER_GLASS), barrel(f)], [8, 1, 0]);
   use(f, I.BEER_GLASS, "keldagrim", "barrel");
-  assert.deepEqual(boxes(f), ["The barrel is empty."]);
+  assert.deepEqual(seen(f), ["The barrel is empty."], "no animation for the refusal");
   assert.equal(count(f, I.BEER_GLASS), 1);
 });
 
@@ -358,7 +408,7 @@ test("the order and amounts: refusals take nothing, the stuff only after the mal
   const refused = (id, n, line) => {
     give(f, id, n);
     use(f, id, "keldagrim");
-    assert.deepEqual(boxes(f), [line]);
+    assert.deepEqual(seen(f), [line], "no animation for a refusal");
     assert.equal(count(f, id), n, "nothing taken");
     f.p.getInventory().deleteNumber(id, n);
   };
@@ -385,10 +435,10 @@ test("the order and amounts: refusals take nothing, the stuff only after the mal
   // Cider: the mush into the empty vat; the stuff refused after it.
   const g = actor(t, "port-phasmatys");
   give(g, I.APPLE_MUSH, 4); use(g, I.APPLE_MUSH, "port-phasmatys");
-  assert.deepEqual(boxes(g), ["You add some apple mush to the vat."]);
+  assert.deepEqual(seen(g), [...POUR, "You add some apple mush to the vat."]);
   assert.equal(vat(g, "port-phasmatys"), brewVat(9));
   give(g, I.THE_STUFF); use(g, I.THE_STUFF, "port-phasmatys");
-  assert.deepEqual(boxes(g), ["This isn't the right time to be adding The Stuff."]);
+  assert.deepEqual(seen(g), ["This isn't the right time to be adding The Stuff."]);
   assert.equal(count(g, I.THE_STUFF), 1);
 });
 
@@ -536,18 +586,19 @@ test("the valve: an empty vat (RSProx 378), an unfinished brew lost as unferment
   assert.deepEqual(lines(f).filter((line) => /^(anim|sound)/.test(line)), [], "no animation or sound");
   brew(f, "keldagrim", 3);
   click(f, "keldagrim", "valve");
-  assert.deepEqual(boxes(f), ["You turn the valve, filling the barrel with unfermented liquid."]);
+  assert.deepEqual(seen(f), [...VALVE, "You turn the valve, filling the barrel with unfermented liquid."]);
   assert.deepEqual([vat(f), barrel(f)], [0, 4]);
   assert.deepEqual(cookingXp(f), []);
   give(f, I.BEER_GLASS);
   use(f, I.BEER_GLASS, "keldagrim", "barrel");
-  assert.deepEqual(boxes(f), ["The contents of this barrel can only be drained."]);
+  assert.deepEqual(seen(f), ["The contents of this barrel can only be drained."]);
   give(f, I.BUCKET_OF_WATER, 2); use(f, I.BUCKET_OF_WATER, "keldagrim");
+  boxes(f);
   click(f, "keldagrim", "valve");
-  assert.deepEqual(boxes(f).slice(-1), ["The barrel needs to be empty before you turn the valve."]);
+  assert.deepEqual(seen(f), ["The barrel needs to be empty before you turn the valve."], "no push for a refusal");
   assert.deepEqual([vat(f), barrel(f)], [1, 4], "the water stays");
   click(f, "keldagrim", "barrel", 1);
-  assert.deepEqual(boxes(f), ["You drain the barrel."]);
+  assert.deepEqual(seen(f), ["You drain the barrel."]);
   assert.equal(barrel(f), 0);
   click(f, "keldagrim", "valve");
   assert.equal(barrel(f), 4, "water alone is unfinished too");
@@ -558,7 +609,7 @@ test("the valve: an empty vat (RSProx 378), an unfinished brew lost as unferment
   advance(g, 3 * CYCLE);
   bad.mock.restore();
   click(g, "aldarin", "valve");
-  assert.deepEqual(boxes(g), ["You turn the valve, filling the barrel with bad ale."]);
+  assert.deepEqual(seen(g), [...VALVE, "You turn the valve, filling the barrel with bad ale."]);
   assert.deepEqual([vat(g, "aldarin"), barrel(g, "aldarin"), cookingXp(g).length], [0, 1, 0], "no XP for bad ale");
   click(g, "aldarin", "barrel", 1);
   assert.equal(barrel(g, "aldarin"), 0);
@@ -678,12 +729,61 @@ test("water and a glass: more uses on the same tick do nothing; an item gone or 
   }
 });
 
+/** `f` uses item `id` on the brewery's loc of `kind` and ticks until the use lands; what `f` got on that tick. */
+function useLanding(f, id, kind = "vat", brewery = "keldagrim") {
+  f.p.getDialogueManager().reset();
+  lines(f);
+  const b = BREWERIES[brewery];
+  UseItemPacketListener.itemOnObject(f.p, 0, b[kind], id, f.p.getInventory().getSlotForItemId(id), b[`${kind}At`][0], b[`${kind}At`][1]);
+  for (let i = 0; i < 6 && !f.log.length; i++) tick(1);
+  return seen(f);
+}
+
+test("each use at the vat and barrel plays what the recording shows on the click's tick and shows its box a tick later", (t) => {
+  const step = (f, id, kind, played, box, brewery) => {
+    assert.deepEqual(useLanding(f, id, kind, brewery), played, `${box}: on the click's tick`);
+    tick(1);
+    assert.deepEqual(seen(f), [box], `${box}: a tick later`);
+  };
+  const f = actor(t);
+  give(f, I.BUCKET_OF_WATER, 2);
+  step(f, I.BUCKET_OF_WATER, "vat", POUR, "You add some water to the vat.");
+  give(f, I.BARLEY_MALT, 2);
+  step(f, I.BARLEY_MALT, "vat", SPRINKLE, "You add some barley malt to the vat.");
+  give(f, I.THE_STUFF);
+  step(f, I.THE_STUFF, "vat", SPRINKLE, "You add The Stuff to the mixture in the vat.");
+  give(f, I.HAMMERSTONE_HOPS, 4);
+  step(f, I.HAMMERSTONE_HOPS, "vat", SPRINKLE, "You add some hammerstone hops to the vat.");
+  give(f, I.ALE_YEAST);
+  const extra = t.mock.method(Math, "random", () => 0);
+  step(f, I.ALE_YEAST, "vat", SPRINKLE, "You add a pot of ale yeast into the vat and the contents begin to ferment.");
+  extra.mock.restore();
+  const roll = t.mock.method(Math, "random", () => 127 / 128);
+  advance(f, 3 * CYCLE);
+  roll.mock.restore();
+  click(f, "keldagrim", "valve");
+  give(f, I.BEER_GLASS);
+  step(f, I.BEER_GLASS, "barrel", FILL_GLASS, "You fill the glass with Dwarven Stout. There are now seven pints left in the barrel.");
+  give(f, I.CALQUAT_KEG);
+  step(f, I.CALQUAT_KEG, "barrel", FILL_KEG, "You fill the keg with Dwarven Stout. There are now three pints left in the barrel.");
+  const cider = actor(t, "port-phasmatys");
+  give(cider, I.APPLE_MUSH, 4);
+  step(cider, I.APPLE_MUSH, "vat", POUR, "You add some apple mush to the vat.", "port-phasmatys");
+  const stout = actor(t);
+  QuestRuntime.questNamed("Forgettable Tale...").setStage(stout.p, 7);
+  give(stout, I.BUCKET_OF_WATER, 2); use(stout, I.BUCKET_OF_WATER, "keldagrim");
+  give(stout, I.BARLEY_MALT, 2); use(stout, I.BARLEY_MALT, "keldagrim");
+  give(stout, I.KELDA_HOPS);
+  step(stout, I.KELDA_HOPS, "vat", SPRINKLE, "You add some kelda hops to the vat.");
+});
+
 test("calquat kegs: cut from the fruit, four pints from the barrel each, drunk a pint at a time down to the empty keg", async (t) => {
   const f = actor(t);
   give(f, I.KNIFE); give(f, I.CALQUAT_FRUIT, 2);
   const knife = f.p.getInventory().getSlotForItemId(I.KNIFE);
   UseItemPacketListener.itemOnItem(f.p, knife, f.p.getInventory().getSlotForItemId(I.CALQUAT_FRUIT));
   assert.deepEqual([count(f, I.CALQUAT_FRUIT), count(f, I.CALQUAT_KEG), count(f, I.KNIFE)], [1, 1, 1]);
+  assert.deepEqual(seen(f), ["anim farming_keg_scoop"]);
   UseItemPacketListener.itemOnItem(f.p, f.p.getInventory().getSlotForItemId(I.CALQUAT_FRUIT), knife);
   assert.deepEqual([count(f, I.CALQUAT_FRUIT), count(f, I.CALQUAT_KEG)], [0, 2]);
   brew(f, "keldagrim", 7);
@@ -697,9 +797,10 @@ test("calquat kegs: cut from the fruit, four pints from the barrel each, drunk a
   use(f, I.CALQUAT_KEG, "keldagrim", "barrel");
   assert.equal(current(f).getItemId(), I.CHEFS_DELIGHT_4_);
   use(f, I.CALQUAT_KEG, "keldagrim", "barrel");
-  assert.deepEqual(boxes(f).slice(1), [
-    "You fill the keg with Chef's Delight. There are now three pints left in the barrel.",
-    "You fill the keg with Chef's Delight. The barrel is now empty.",
+  assert.deepEqual(seen(f), [
+    ...FILL_GLASS, "You fill the glass with Chef's Delight. There are now seven pints left in the barrel.",
+    ...FILL_KEG, "You fill the keg with Chef's Delight. There are now three pints left in the barrel.",
+    ...FILL_KEG, "You fill the keg with Chef's Delight. The barrel is now empty.",
   ]);
   assert.deepEqual([count(f, I.CHEFS_DELIGHT_4_), count(f, I.CHEFS_DELIGHT_3_), barrel(f)], [1, 1, 0]);
   // Drinking: a pint off the keg, as a glass of Chef's delight (Wiki).
@@ -710,11 +811,28 @@ test("calquat kegs: cut from the fruit, four pints from the barrel each, drunk a
   f.c.processTurnPackets();
   assert.equal(f.p.getInventory().getItems()[slot].getId(), I.CHEFS_DELIGHT_3_);
   assert.equal(f.p.getSkillManager().getCurrentLevel(core.Skill.COOKING), before + 1 + Math.floor(99 * 0.05), "Chef's delight's boost");
+  assert.deepEqual(seen(f), ["anim farming_keg_drink"], "a keg's own drinking animation");
+  // The glass the keg drinks as keeps Potions' swig (829).
+  for (const key of [core.TimerKey.POTION, core.TimerKey.FOOD]) f.p.getTimers().cancel(key);
+  const glass = f.p.getInventory().getSlotForItemId(I.CHEFS_DELIGHT);
+  await f.c.dispatch([{ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: [2, 3, 4, 5, 6, 7].find((candidate) =>
+    ItemActionPacketListener.resolveInventoryWidgetAction(I.CHEFS_DELIGHT, candidate)?.option === "Drink"), slot: glass, itemId: I.CHEFS_DELIGHT }]);
+  f.c.processTurnPackets();
+  assert.deepEqual([f.p.getInventory().getItems()[glass].getId(), seen(f)], [I.BEER_GLASS, ["anim 829"]]);
   const Potions = require("../plugins/items/Potions.plugin");
   const last = Potions._test.findPotionEntry(I.CHEFS_DELIGHT_1_);
   assert.equal(last.replacementId, I.CALQUAT_KEG, "the last pint leaves the empty keg");
   assert.equal(last.potion, Potions._test.findPotionEntry(I.CHEFS_DELIGHT).potion, "drunk as the glass");
   for (const id of [I.DWARVEN_STOUT_M4_, I.MIND_BOMB_4_, I.AXEMANS_FOLLY_4_, I.CIDER_M1_]) assert.ok(Potions._test.findPotionEntry(id), `keg ${id} drinks`);
+  const kegDrink = core.CacheDefinitions.getSeqId("farming_keg_drink");
+  for (const [key] of BREWS) {
+    for (const prefix of ["", "mature_"]) {
+      for (let pints = 4; pints >= 1; pints--) {
+        const keg = `keg_${prefix}${key.replace(/-/g, "_")}_${pints}`;
+        assert.equal(Potions._test.findPotionEntry(core.CacheDefinitions.getObjId(keg)).animation, kegDrink, `${keg} drinks with the keg's animation`);
+      }
+    }
+  }
 });
 
 test("calquat kegs: every pint of every keg sends its glass's lines, never a potion's doses, the last too", async (t) => {
@@ -784,6 +902,31 @@ test("calquat kegs: a beer glass takes a pint (Wiki); a glass does not go back a
   assert.deepEqual(request.family?.byDose, [I.CALQUAT_KEG, ...[1, 2, 3, 4].map((n) => obj(`keg_asgarnian_ale_${n}`))]);
 });
 
+/**
+ * `f` uses four cooking apples on the press loc `loc` at `tile` and waits for them to go in; returns the tile `f`
+ * stood on on that tick (tick 0).
+ */
+function crushAt(f, loc, tile) {
+  f.p.getDialogueManager().reset();
+  const before = count(f, I.COOKING_APPLE);
+  UseItemPacketListener.itemOnObject(f.p, 0, loc, I.COOKING_APPLE, f.p.getInventory().getSlotForItemId(I.COOKING_APPLE), tile[0], tile[1]);
+  for (let i = 0; i < 8 && count(f, I.COOKING_APPLE) === before; i++) tick(1);
+  assert.equal(count(f, I.COOKING_APPLE), before - 4, "the apples went in");
+  return tileOf(f);
+}
+
+/** The tile graphics `f` is sent from now on, each `[id, x, y, z]`. */
+function tileGraphics(t, f) {
+  const sent = [];
+  const sender = f.p.getPacketSender();
+  const send = sender.sendGraphic.bind(sender);
+  t.mock.method(sender, "sendGraphic", (graphic, location) => {
+    sent.push([graphic.id, location.getX(), location.getY(), location.getZ()]);
+    return send(graphic, location);
+  });
+  return sent;
+}
+
 /** The full press `f` is shown at `tile` (`own` when it is their own loc), or null. */
 function fullPress(f, tile, id = PRESS_FULL) {
   const object = core.MapObjects.getPrivateArea(f.p, id, at(...tile));
@@ -842,16 +985,53 @@ test("the apple press: four cooking apples, Cooking 14, the mush into a carried 
   assert.equal(fullPress(f, tile), null);
 });
 
+test("the apple press: onto the press the tick after the apples with the crush and its spotanim, back down on tick 8 (i73YlA4oifM)", (t) => {
+  const f = actor(t);
+  const tile = BREWERIES.keldagrim.pressAt;
+  const graphics = tileGraphics(t, f);
+  give(f, I.COOKING_APPLE, 4);
+  const from = crushAt(f, PRESS_EMPTY, tile);
+  assert.notDeepEqual(from, tile, "beside the press on the apples' tick");
+  assert.deepEqual([seen(f), graphics], [[], []]);
+  tick(1);
+  assert.deepEqual(tileOf(f), tile, "on the press on tick 1");
+  const up = f.p.getForceMovement();
+  assert.deepEqual([up.getStart().getX(), up.getStart().getY(), up.getEnd().getX(), up.getEnd().getY()],
+    [from[0], from[1], tile[0] - from[0], tile[1] - from[1]], "an exact move from where they stood");
+  assert.deepEqual(seen(f), ["sound squish_apples", "anim human_applecrush"]);
+  assert.deepEqual(graphics, [[core.CacheDefinitions.getSpotanimId("farming_applebarrel_forcrush_spotanim"), ...tile]], "the brewery press's spotanim on its tile");
+  for (let i = 2; i <= 7; i++) {
+    tick(1);
+    assert.deepEqual(tileOf(f), tile, `still on the press on tick ${i}`);
+  }
+  assert.deepEqual([f.p.getMovementQueue().isMovementBlocked(), f.p.isLocked()], [true, true], "held there: no walking or teleport");
+  tick(1);
+  assert.deepEqual(tileOf(f), from, "back down on tick 8, on the tile they came from");
+  const down = f.p.getForceMovement();
+  assert.deepEqual([down.getStart().getX(), down.getStart().getY(), down.getEnd().getX(), down.getEnd().getY()],
+    [tile[0], tile[1], from[0] - tile[0], from[1] - tile[1]], "an exact move back");
+  tick(1);
+  assert.deepEqual([f.p.getMovementQueue().isMovementBlocked(), f.p.isLocked(), tileOf(f)], [false, false, from], "free again");
+  assert.equal(graphics.length, 1, "one spotanim");
+  assert.deepEqual(seen(f).filter((line) => line === "anim human_applecrush"), [], "one crush");
+});
+
 test("the apple press: a logout while crushing leaves the mush in the press, shown full at the next login", (t) => {
   const f = actor(t, "burgh-de-rott");
   completeBloodMoonRises(f);
   const tile = BREWERIES["burgh-de-rott"].pressAt;
   give(f, I.COOKING_APPLE, 4);
-  use(f, I.COOKING_APPLE, "burgh-de-rott", "press");
-  assert.equal(count(f, I.COOKING_APPLE), 0);
+  const from = crushAt(f, PRESS_EMPTY, tile);
+  tick(3);
   assert.deepEqual(fullPress(f, tile), { id: PRESS_FULL, own: true, type: 10, face: 3 }, "the Burgh press keeps the map's face");
+  assert.deepEqual(tileOf(f), tile, "crushing on the press");
+  // Marked as Player.onLogout marks it: another plugin's logout hook cancels the player's tasks before Agility's
+  // own hook runs, and the obstacle runner lands a run cancelled while logging out on its end tile.
+  f.p.loggingOut = true;
   PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  f.p.loggingOut = false;
   assert.equal(fullPress(f, tile), null, "gone with the player");
+  assert.deepEqual([tileOf(f), f.p.getMovementQueue().isMovementBlocked()], [from, false], "saved off the press, on the tile they came from");
   tick(15);
   PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
   assert.equal(fullPress(f, tile)?.face, 3, "full again at login");
@@ -859,6 +1039,32 @@ test("the apple press: a logout while crushing leaves the mush in the press, sho
   useOn(f, I.BUCKET, PRESS_FULL, tile);
   assert.deepEqual([count(f, I.APPLE_MUSH), count(f, I.BUCKET)], [1, 0]);
   assert.equal(fullPress(f, tile), null);
+});
+
+test("the apple press: a death on the press puts the player back down on the tile they came from", (t) => {
+  const f = actor(t);
+  const tile = BREWERIES.keldagrim.pressAt;
+  give(f, I.COOKING_APPLE, 4);
+  const from = crushAt(f, PRESS_EMPTY, tile);
+  tick(3);
+  assert.deepEqual(tileOf(f), tile);
+  f.p.setHitpoints(0);
+  tick(1);
+  assert.deepEqual(tileOf(f), from);
+});
+
+test("the apple press: a teleport by content while on the press is not undone by the move back down", (t) => {
+  const f = actor(t);
+  const tile = BREWERIES.keldagrim.pressAt;
+  give(f, I.COOKING_APPLE, 4);
+  crushAt(f, PRESS_EMPTY, tile);
+  tick(2);
+  assert.deepEqual(tileOf(f), tile, "on the press on tick 2");
+  // As an admin's or the agent's teleport moves them: past the runner's hold.
+  TeleportHandler.teleport(f.p, at(3212, 3424, 0), TeleportType.NORMAL, false);
+  tick(12);
+  assert.deepEqual([tileOf(f), f.p.getMovementQueue().isMovementBlocked()], [[3212, 3424, 0], false],
+    "where the teleport put them after tick 8, free to walk");
 });
 
 test("the apple press: mush waiting in the press at a logout is shown full at the next login, a carried bucket untouched", (t) => {
@@ -885,10 +1091,12 @@ test("the Tree Gnome Stronghold orchard's apple press presses as the breweries' 
   const tile = [2484, 3374, 0];
   const empty = core.CacheDefinitions.getLocId("mourning_orchard_applebarrel_empty");
   const full = core.CacheDefinitions.getLocId("mourning_orchard_applebarrel_mush");
+  const graphics = tileGraphics(t, f);
   give(f, I.COOKING_APPLE, 4);
   useOn(f, I.COOKING_APPLE, empty, tile);
   assert.equal(count(f, I.COOKING_APPLE), 0);
   assert.equal(fullPress(f, tile, full)?.own, true);
+  assert.deepEqual(graphics, [[core.CacheDefinitions.getSpotanimId("applebarrel_forcrush_spotanim"), ...tile]], "the orchard press's own spotanim");
   assert.deepEqual(f.p.getAttribute(STATE), { "tree-gnome-stronghold": { vat: 0, barrel: 0, press: 1 } });
   tick(15);
   give(f, I.BUCKET);
@@ -903,15 +1111,16 @@ test("the apple press: while it crushes, apples and a bucket are refused and the
   const f = actor(t);
   const tile = BREWERIES.keldagrim.pressAt;
   give(f, I.COOKING_APPLE, 8);
-  useOn(f, I.COOKING_APPLE, PRESS_EMPTY, tile, 4);
-  assert.equal(count(f, I.COOKING_APPLE), 4);
+  crushAt(f, PRESS_EMPTY, tile);
+  tick(9);
   boxes(f);
+  // Free again on tick 9; the apples crush until tick 15.
   useOn(f, I.COOKING_APPLE, PRESS_FULL, tile, 2);
   assert.deepEqual([count(f, I.COOKING_APPLE), boxes(f)], [4, ["The press is already full."]], "no second load while crushing");
   give(f, I.BUCKET);
   useOn(f, I.BUCKET, PRESS_FULL, tile, 2);
   assert.deepEqual([count(f, I.APPLE_MUSH), count(f, I.BUCKET)], [0, 1], "no mush before the 15 ticks");
-  tick(15);
+  tick(2);
   assert.deepEqual([count(f, I.APPLE_MUSH), count(f, I.BUCKET), count(f, I.COOKING_APPLE)], [1, 0, 4]);
 });
 
@@ -919,9 +1128,10 @@ test("two presses crush at once: each finishes its own apples", (t) => {
   const f = actor(t);
   const orchard = [2484, 3374, 0];
   give(f, I.COOKING_APPLE, 8);
-  useOn(f, I.COOKING_APPLE, PRESS_EMPTY, BREWERIES.keldagrim.pressAt, 3);
+  crushAt(f, PRESS_EMPTY, BREWERIES.keldagrim.pressAt);
+  tick(9);
   f.p.setLocation(at(2484, 3373, 0));
-  useOn(f, I.COOKING_APPLE, core.CacheDefinitions.getLocId("mourning_orchard_applebarrel_empty"), orchard, 3);
+  crushAt(f, core.CacheDefinitions.getLocId("mourning_orchard_applebarrel_empty"), orchard);
   assert.equal(count(f, I.COOKING_APPLE), 0);
   tick(20);
   assert.deepEqual(f.p.getAttribute(STATE), { keldagrim: { vat: 0, barrel: 0, press: 2 }, "tree-gnome-stronghold": { vat: 0, barrel: 0, press: 2 } }, "both full");
@@ -938,7 +1148,8 @@ test("Mourning's End Part I: rotten apples go into the orchard press while it sh
   const tile = [2484, 3374, 0];
   QuestRuntime.questNamed("Mourning's End Part I").setStage(f.p, 10);
   give(f, I.COOKING_APPLE, 4);
-  useOn(f, I.COOKING_APPLE, core.CacheDefinitions.getLocId("mourning_orchard_applebarrel_empty"), tile);
+  crushAt(f, core.CacheDefinitions.getLocId("mourning_orchard_applebarrel_empty"), tile);
+  tick(9);
   const full = core.CacheDefinitions.getLocId("mourning_orchard_applebarrel_mush");
   assert.equal(fullPress(f, tile, full)?.own, true);
   give(f, I.ROTTEN_APPLES);
@@ -1300,7 +1511,7 @@ test("Forgettable Tale: the Kelda stout in the Keldagrim vat, the recorded boxes
   quest.setStage(f.p, 7);
   give(f, I.KELDA_HOPS);
   use(f, I.KELDA_HOPS, "keldagrim");
-  assert.deepEqual(boxes(f), ["This isn't the right time to be adding Kelda hops."], "the transcript's line before the malt");
+  assert.deepEqual(seen(f), ["This isn't the right time to be adding Kelda hops."], "the transcript's line before the malt");
   const g = actor(t, "aldarin");
   quest.setStage(g.p, 7);
   give(g, I.KELDA_HOPS);
@@ -1312,15 +1523,15 @@ test("Forgettable Tale: the Kelda stout in the Keldagrim vat, the recorded boxes
   boxes(f);
   f.p.getSkillManager().setCurrentLevel(core.Skill.COOKING, 21, false);
   use(f, I.KELDA_HOPS, "keldagrim");
-  assert.deepEqual(boxes(f), ["You need a Cooking level of 22 to brew Kelda Stout."]);
+  assert.deepEqual(seen(f), ["You need a Cooking level of 22 to brew Kelda Stout."]);
   f.p.getSkillManager().setCurrentLevel(core.Skill.COOKING, 22, false);
   use(f, I.KELDA_HOPS, "keldagrim");
   assert.equal(current(f).getItemId(), I.KELDA_HOPS);
   give(f, I.ALE_YEAST); use(f, I.ALE_YEAST, "keldagrim");
-  assert.deepEqual(boxes(f), ["You add some kelda hops to the vat.", "You add a pot of ale yeast into the vat and the contents begin to ferment."]);
+  assert.deepEqual(seen(f), [...SPRINKLE, "You add some kelda hops to the vat.", ...SPRINKLE, "You add a pot of ale yeast into the vat and the contents begin to ferment."]);
   assert.equal(vat(f), 69);
   click(f, "keldagrim", "valve");
-  assert.deepEqual(boxes(f), ["The contents of the vat haven't finished fermenting yet."], "video G0Yep8st6VM 2:48:47");
+  assert.deepEqual(seen(f), ["The contents of the vat haven't finished fermenting yet."], "video G0Yep8st6VM 2:48:47; no push");
   assert.equal(vat(f), 69, "kept");
   advance(f, 8 * MINUTE);
   assert.equal(vat(f), 70, "brewing_2 halfway");
@@ -1329,17 +1540,58 @@ test("Forgettable Tale: the Kelda stout in the Keldagrim vat, the recorded boxes
   assert.equal(vat(f), 71, "15 minutes (the Wiki's 15-20)");
   assert.deepEqual(lines(f), ["Perhaps I should have a look and see if my Kelda Stout has brewed..."]);
   click(f, "keldagrim", "valve");
-  assert.deepEqual(boxes(f), ["You turn the valve, releasing one pint of Kelda Stout into the barrel."]);
+  assert.deepEqual(seen(f), [...VALVE, "You turn the valve, releasing one pint of Kelda Stout into the barrel."]);
   assert.deepEqual([vat(f), barrel(f), quest.getStage(f.p)], [0, 3, 8]);
   assert.deepEqual(cookingXp(f), [6], "Wiki: 6 Cooking XP");
   click(f, "keldagrim", "barrel", 1);
   assert.deepEqual(boxes(f), ["There is one pint of Kelda Stout in the barrel."]);
   give(f, I.CALQUAT_KEG); use(f, I.CALQUAT_KEG, "keldagrim", "barrel");
-  assert.deepEqual(boxes(f), ["Kelda Stout can only be poured into a beer glass."]);
+  assert.deepEqual(seen(f), ["Kelda Stout can only be poured into a beer glass."]);
   give(f, I.BEER_GLASS); use(f, I.BEER_GLASS, "keldagrim", "barrel");
-  assert.deepEqual(boxes(f), ["You fill the glass with Kelda Stout. The barrel is now empty."]);
+  assert.deepEqual(seen(f), [...FILL_GLASS, "You fill the glass with Kelda Stout. The barrel is now empty."]);
   assert.deepEqual([count(f, I.KELDA_STOUT), barrel(f), quest.getStage(f.p)], [1, 0, 9]);
   assert.equal(f.p.getAttribute("quest.forgettable_tale.had-stout"), true);
+});
+
+test("Forgettable Tale: one valve push, on the click for a Kelda stout done by then, with the turn for one done after the click", (t) => {
+  const quest = QuestRuntime.questNamed("Forgettable Tale...");
+  const stout = () => {
+    const f = actor(t);
+    quest.setStage(f.p, 7);
+    give(f, I.BUCKET_OF_WATER, 2); use(f, I.BUCKET_OF_WATER, "keldagrim");
+    give(f, I.BARLEY_MALT, 2); use(f, I.BARLEY_MALT, "keldagrim");
+    give(f, I.KELDA_HOPS); use(f, I.KELDA_HOPS, "keldagrim");
+    give(f, I.ALE_YEAST); use(f, I.ALE_YEAST, "keldagrim");
+    // Beside the valve after a refused turn, so the next click lands on its first tick.
+    click(f, "keldagrim", "valve");
+    assert.deepEqual(seen(f).slice(-1), ["The contents of the vat haven't finished fermenting yet."]);
+    return f;
+  };
+  const turn = (f) => {
+    f.p.getDialogueManager().reset();
+    const { valve, valveAt } = BREWERIES.keldagrim;
+    new ObjectActionPacketListener().executeAction(f.p, valve, valveAt[0], valveAt[1], 1);
+  };
+  const done = stout();
+  const later = stout();
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  // Done before the click, its own wake-up not yet run: the click brings it up to date and pushes.
+  Object.assign(done.p.getAttribute(STATE).keldagrim, { halfAt: now - 2, doneAt: now - 1 });
+  turn(done);
+  tick(1);
+  assert.deepEqual(seen(done), VALVE, "the push on the click's tick");
+  tick(1);
+  assert.deepEqual(seen(done), ["You turn the valve, releasing one pint of Kelda Stout into the barrel."], "and only then");
+  // Done 300 ms after the click: refused at the click, turned a tick later, the push with the turn.
+  Object.assign(later.p.getAttribute(STATE).keldagrim, { halfAt: now - 1, doneAt: now + 300 });
+  turn(later);
+  tick(1);
+  assert.deepEqual(seen(later), [], "no push on the click's tick");
+  now += 600;
+  tick(1);
+  assert.deepEqual(seen(later), [...VALVE, "You turn the valve, releasing one pint of Kelda Stout into the barrel."]);
+  assert.deepEqual([vat(later), barrel(later)], [0, 3]);
 });
 
 test("Forgettable Tale: a save from before hands its Kelda stout to the Brewing vat, while that is empty, and clears its own", (t) => {

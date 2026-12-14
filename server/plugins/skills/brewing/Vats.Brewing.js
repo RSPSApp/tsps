@@ -45,6 +45,21 @@ const MATURE_CHANCE_WITH_STUFF = 82;
 const COMMIT_TICKS = 1;
 const MINUTE = 60_000;
 const TICK_MS = 600;
+/**
+ * Each action's seq, spotanim and synth (Bandit-HaxUnit's local recording 20261104T143745-d73fc6a, rev 242). Ours,
+ * by analogy: the apple mush poured as the water, the stuff and the ales' ingredients sprinkled as the malt and
+ * the Kelda hops, the keg filled with its own seq and the glass's synth.
+ */
+const POUR = "brewing_pour_water";
+const SPRINKLE = "brewing_add_ingredient";
+const SPRINKLE_SPOTANIM = "farming_ingredients_sprinkle_spot";
+const SPRINKLE_HEIGHT = 92;
+const VALVE = "brewing_turn_valve";
+const FILL_GLASS = "brewing_fill_glass";
+const FILL_KEG = "brewing_fill_keg";
+/** The synths by their cache names (CacheDefinitions has no lookup for synths). */
+const SOUND = Object.freeze({ fillVat: 2447, sprinkle: 2444, valveTurn: 9753, fill: 2434 });
+const VALVE_SOUND_DELAY = 28;
 
 const TEXT = Object.freeze({
   water: "You add some water to the vat.",
@@ -80,7 +95,7 @@ function leftLine(left) {
 const tasks = new WeakMap();
 /**
  * player -> the key of a use or valve turn waiting for its tick (its own key: other systems cancel the player's
- * tasks).
+ * tasks); a valve turn's keeps whether the click pushed the valve.
  */
 const pending = new WeakMap();
 
@@ -223,6 +238,33 @@ function refuse(player, text) {
   Common.messageBox(player, text);
 }
 
+function sound(player, id, delay = 0) {
+  player.getPacketSender().sendSound(id, 1, delay);
+}
+
+/** The water and the apple mush, from buckets. */
+function pour(player) {
+  Common.animate(player, POUR);
+  sound(player, SOUND.fillVat);
+}
+
+/** The barley malt, the stuff, an ale's main ingredient, the Kelda hops and the yeast. */
+function sprinkle(player) {
+  Common.animate(player, SPRINKLE);
+  player.performGraphic(core().Graphic.atHeight(Common.gameval("spotanim", SPRINKLE_SPOTANIM), SPRINKLE_HEIGHT));
+  sound(player, SOUND.sprinkle);
+}
+
+function push(player) {
+  Common.animate(player, VALVE);
+  sound(player, SOUND.valveTurn, VALVE_SOUND_DELAY);
+}
+
+function fill(player, seq) {
+  Common.animate(player, seq);
+  sound(player, SOUND.fill);
+}
+
 /**
  * Runs `run` a tick from now unless the player logs out first; until then their uses and turns at a brewery do
  * nothing.
@@ -238,13 +280,14 @@ function later(player, key, run) {
 }
 
 /**
- * A use of `itemId` at the vat or barrel. `refusal(entry)` is checked on the click, where a refusal takes nothing;
- * otherwise `commit(entry)` runs a tick later. Ours: a use whose vat, barrel or item no longer passes then does
- * nothing more, as the click took nothing.
+ * A use of `itemId` at the vat or barrel. `refusal(entry)` is checked on the click, where a refusal takes and plays
+ * nothing; otherwise `play()` runs on the click and `commit(entry)` a tick later. Ours: a use whose vat, barrel or
+ * item no longer passes then does nothing more, as the click took nothing.
  */
-function act(player, brewery, itemId, { refusal, commit }) {
+function act(player, brewery, itemId, { refusal, play, commit }) {
   const text = refusal(Common.breweryState(player, brewery));
   if (text) return refuse(player, text);
+  play();
   later(player, {}, () => {
     settle(player);
     const entry = Common.breweryState(player, brewery);
@@ -261,6 +304,7 @@ function addWater(player, brewery) {
       if (inventory(player).getAmount(I.BUCKET_OF_WATER) < 2) return TEXT.needs(2, "buckets of water");
       return null;
     },
+    play: () => pour(player),
     commit: (entry) => {
       take(player, I.BUCKET_OF_WATER, 2, I.BUCKET);
       Common.setVat(player, brewery, entry, VAT.WATER);
@@ -277,6 +321,7 @@ function addMalt(player, brewery) {
       if (inventory(player).getAmount(I.BARLEY_MALT) < 2) return TEXT.needs(2, "barley malts");
       return null;
     },
+    play: () => sprinkle(player),
     commit: (entry) => {
       take(player, I.BARLEY_MALT, 2);
       Common.setVat(player, brewery, entry, VAT.MALT);
@@ -290,6 +335,7 @@ function addStuff(player, brewery) {
   const { ItemIdentifiers: I } = core();
   act(player, brewery, I.THE_STUFF, {
     refusal: (entry) => (entry.vat !== VAT.MALT || entry.stuff === true ? TEXT.wrongTime("The Stuff") : null),
+    play: () => sprinkle(player),
     commit: (entry) => {
       take(player, I.THE_STUFF, 1);
       entry.stuff = true;
@@ -312,6 +358,7 @@ function addIngredient(player, brewery, brew) {
       }
       return null;
     },
+    play: () => (brew.cider ? pour(player) : sprinkle(player)),
     commit: (entry) => {
       take(player, brew.ingredientId, brew.amount, brew.cider ? I.BUCKET : null);
       Common.setVat(player, brewery, entry, brew.vat);
@@ -344,6 +391,7 @@ function addQuestIngredient(player, brewery, brew, event) {
       if (Common.cookingLevel(player) < brew.level) return TEXT.level(brew.level, brew.name);
       return null;
     },
+    play: () => sprinkle(player),
     commit: (entry) => {
       take(player, brew.ingredientId, brew.amount);
       entry.brewMs = Number(request.durationMs) > 0 ? request.durationMs : null;
@@ -357,6 +405,7 @@ function addYeast(player, brewery) {
   const { ItemIdentifiers: I } = core();
   act(player, brewery, I.ALE_YEAST, {
     refusal: (entry) => (Common.vatContents(entry.vat)?.phase !== "ingredient" ? TEXT.wrongTime("ale yeast") : null),
+    play: () => sprinkle(player),
     commit: (entry) => {
       const contents = Common.vatContents(entry.vat);
       take(player, I.ALE_YEAST, 1, I.POT);
@@ -404,20 +453,30 @@ function clearBrew(entry) {
   for (const key of ["stuff", "left", "nextAt", "period", "brewMs", "halfAt", "doneAt"]) delete entry[key];
 }
 
+/** The valve's refusal for the vat and barrel as they are, or null when it turns. */
+function valveRefusal(entry) {
+  if (entry.vat === VAT.EMPTY) return TEXT.emptyVat;
+  const contents = Common.vatContents(entry.vat);
+  // Video (Forgettable Tale, 2025): Kelda stout turned early is refused and keeps fermenting.
+  if (contents?.brew === Common.keldaBrew() && contents.phase !== "normal") return TEXT.notFermented;
+  // The tutors: "Mind it's an empty barrel, though." The refusal's words are ours.
+  if (entry.barrel !== BARREL.EMPTY) return TEXT.barrelFull;
+  return null;
+}
+
 /**
  * The valve's outcome, a tick after the click (RSProx 378 for the empty vat, Bandit-HaxUnit's local recording
  * 20261104T143745-d73fc6a for a Kelda stout; Ours for the rest).
  */
-function valveResult(player, brewery) {
+function valveResult(player, brewery, pushed) {
   settle(player);
   const entry = Common.breweryState(player, brewery);
-  if (entry.vat === VAT.EMPTY) return refuse(player, TEXT.emptyVat);
+  const refusal = valveRefusal(entry);
+  if (refusal) return refuse(player, refusal);
+  // Refused at the click and turned now (a Kelda stout done in between): the push plays with the turn.
+  if (!pushed) push(player);
   const contents = Common.vatContents(entry.vat);
   const kelda = Common.keldaBrew();
-  // Video (Forgettable Tale, 2025): Kelda stout turned early is refused and keeps fermenting.
-  if (contents?.brew === kelda && contents.phase !== "normal") return refuse(player, TEXT.notFermented);
-  // The tutors: "Mind it's an empty barrel, though." The refusal's words are ours.
-  if (entry.barrel !== BARREL.EMPTY) return refuse(player, TEXT.barrelFull);
   clearBrew(entry);
   Common.setVat(player, brewery, entry, VAT.EMPTY);
   if (contents?.bad) {
@@ -450,8 +509,13 @@ function turnValve(event) {
   if (!brewery) return false;
   const { player } = event;
   if (Common.locked(player, brewery) || pending.has(player)) return;
-  later(player, {}, () => {
-    valveResult(player, brewery);
+  // The push starts on the click, the vat empties a tick later (SQ_Zqm3NQLo 19:21.2-19:22.6); a refusal plays none.
+  settle(player);
+  const pushed = !valveRefusal(Common.breweryState(player, brewery));
+  if (pushed) push(player);
+  const key = { pushed };
+  later(player, key, () => {
+    valveResult(player, brewery, key.pushed);
     schedule(player);
   });
 }
@@ -496,6 +560,7 @@ function fillGlass(player, brewery) {
   const { ItemIdentifiers: I } = core();
   act(player, brewery, I.BEER_GLASS, {
     refusal: (entry) => barrelRefusal(entry, false),
+    play: () => fill(player, FILL_GLASS),
     commit: (entry) => {
       const { brew, mature, pints } = Common.barrelContents(entry.barrel);
       const product = brew === Common.keldaBrew() ? brew.glassId : mature ? brew.matureGlassId : brew.glassId;
@@ -513,6 +578,7 @@ function fillKeg(player, brewery) {
   const { ItemIdentifiers: I } = core();
   act(player, brewery, I.CALQUAT_KEG, {
     refusal: (entry) => barrelRefusal(entry, true),
+    play: () => fill(player, FILL_KEG),
     commit: (entry) => {
       const { brew, mature, pints: held } = Common.barrelContents(entry.barrel);
       const pints = Math.min(4, held);

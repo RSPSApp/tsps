@@ -1,5 +1,5 @@
 {
-  "$comment": "Brewing (plugins/skills/Brewing.plugin.js, docs/brewing.md), by cache gameval (rev 243). Brews in the cache's order: brew i fills vat value 4 + 6i (its main ingredient; brewing_1, brewing_2, normal and mature follow) and barrel values 8 + 8i (plus 128 when mature). A brew's glass is its gameval, its mature glass mature_<gameval>, its kegs keg_<gameval>_1..4 and keg_mature_<gameval>_1..4. Levels, XP and main ingredients from the Wiki's Brewing page (oldid 15364563), Kelda stout's from its page (oldid 15273757); display names from the vat examines (\"This vat is filled with mature cider.\"; the barrel and keg examines drop Greenman's and Wizard's apostrophes and write Cider). The breweries' apple presses are farming_applebarrel_empty and _mush at pressTile; presses lists the press-only ones (the Wiki's Apple Press page, oldid 15264834).",
+  "$comment": "Brewing (plugins/skills/Brewing.plugin.js, docs/brewing.md), by cache gameval (rev 243). Brews in the cache's order: brew i fills vat value 4 + 6i (its main ingredient; brewing_1, brewing_2, normal and mature follow) and barrel values 8 + 8i (plus 128 when mature). A brew's glass is its gameval, its mature glass mature_<gameval>, its kegs keg_<gameval>_1..4 and keg_mature_<gameval>_1..4. Levels, XP and main ingredients from the Wiki's Brewing page (oldid 15364563), Kelda stout's from its page (oldid 15273757); display names from the vat examines (\"This vat is filled with mature cider.\"; the barrel and keg examines drop Greenman's and Wizard's apostrophes and write Cider). The breweries' apple presses are farming_applebarrel_empty and _mush at pressTile, with farming_applebarrel_forcrush_spotanim; presses lists the press-only ones (the Wiki's Apple Press page, oldid 15264834), with their own locs and spotanim.",
   "breweries": [
     {
       "key": "keldagrim",
@@ -105,6 +105,7 @@
       "name": "Tree Gnome Stronghold orchard",
       "empty": "mourning_orchard_applebarrel_empty",
       "full": "mourning_orchard_applebarrel_mush",
+      "spotanim": "applebarrel_forcrush_spotanim",
       "pressTile": [
         2484,
         3374,

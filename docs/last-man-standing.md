@@ -171,10 +171,10 @@ lacked (the script stopped there and left a bare rectangle on screen), and scree
   for "<col=000080>Redemption</col> is currently disabled here."; `emitPrayerDisabled` returns the
   message and how to show it.
 - `ChatType.BROADCAST` (14), the chat type of the fog and crate announcements.
-- Potions plugin: `potions:register-copy` `{ name, chain, emptyItemId, of, pours }` registers another
+- Potions plugin: `potions:register-copy` `{ name, chain, emptyItemId, of, pours, animation }` registers another
   plugin's own dose chain as a copy of a potion: the one called `name`, or the one item `of` is a
-  dose of; `pours: false` keeps the copy out of pouring. A copy divides into its own empty vessel
-  (`br_vial_empty` for the game's potions).
+  dose of; `pours: false` keeps the copy out of pouring and `animation` gives it its own drinking
+  animation. A copy divides into its own empty vessel (`br_vial_empty` for the game's potions).
 - `ItemAliases`: an item that stands in for another in the id-keyed weapon tables (special attacks,
   ranged weapons, ammunition, weapon profiles, and the ammunition check), on `api.core`.
 - Combat: a player's melee hit on a player no longer takes a fixed extra tick; as for magic and

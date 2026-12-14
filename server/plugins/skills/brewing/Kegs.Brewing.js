@@ -1,9 +1,10 @@
 /**
  * Calquat kegs (Wiki: Calquat keg, and each brew's keg page): a knife on a calquat fruit hollows it into
- * an empty keg (the Wiki's recipe: no delay, the knife kept; Ours: no line, as none is recorded), and a
- * full keg is drunk a pint at a time with the same effects as a glass of its brew (Wiki), down to the
- * empty keg (Ours: the last pint leaves the keg it came in). The drinking is the Potions plugin's: each
- * keg's pints are registered as a copy of its glass ("potions:register-copy"), kept out of its pouring.
+ * an empty keg (the Wiki's recipe: no delay, the knife kept; Ours: no line, as none is recorded, and the
+ * cache's farming_keg_scoop, by its name), and a full keg is drunk a pint at a time with the same effects
+ * as a glass of its brew (Wiki), down to the empty keg (Ours: the last pint leaves the keg it came in).
+ * The drinking is the Potions plugin's: each keg's pints are registered as a copy of its glass
+ * ("potions:register-copy"), kept out of its pouring.
  *
  * A beer glass used on a full keg takes one of its pints (Wiki: Asgarnian ale (keg)), with the barrel's
  * glass line without its count (Ours: the keg shows its own). A glass of the brew does not go back
@@ -26,15 +27,20 @@ function cutFruit(event) {
   const inventory = event.player.getInventory();
   if (inventory.getItems()[slot]?.getId?.() !== I.CALQUAT_FRUIT) return false;
   inventory.setItem(slot, new Item(I.CALQUAT_KEG, 1)).refreshItems();
+  Common.animate(event.player, "farming_keg_scoop");
   return true;
 }
 
-/** Each brew's kegs (four pints first) drink as its glass, normal and mature, leaving an empty keg. */
+/**
+ * Each brew's kegs (four pints first) drink as its glass, normal and mature, leaving an empty keg, with the
+ * cache's farming_keg_drink (Ours: its name; no video shows a keg drunk).
+ */
 function registerKegs() {
   const { ItemIdentifiers: I } = core();
+  const animation = Common.gameval("seq", "farming_keg_drink");
   for (const brew of Common.allBrews()) {
     for (const [glass, chain] of [[brew.glassId, brew.kegIds], [brew.matureGlassId, brew.matureKegIds]]) {
-      Common.api.emitCustomEvent("potions:register-copy", { of: glass, chain: [...chain].reverse(), emptyItemId: I.CALQUAT_KEG, pours: false });
+      Common.api.emitCustomEvent("potions:register-copy", { of: glass, chain: [...chain].reverse(), emptyItemId: I.CALQUAT_KEG, pours: false, animation });
     }
   }
 }

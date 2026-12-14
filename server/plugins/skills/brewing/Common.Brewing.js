@@ -33,7 +33,7 @@ const byIngredient = new Map();
 function gameval(kind, name) {
   const { CacheDefinitions } = core;
   const lookup = { obj: CacheDefinitions.getObjId, loc: CacheDefinitions.getLocId, varbit: CacheDefinitions.getVarbitId,
-    seq: CacheDefinitions.getSeqId, npc: CacheDefinitions.getNpcId }[kind];
+    seq: CacheDefinitions.getSeqId, spotanim: CacheDefinitions.getSpotanimId, npc: CacheDefinitions.getNpcId }[kind];
   const id = lookup.call(CacheDefinitions, name);
   if (!Number.isInteger(id)) throw new Error(`[Brewing] unknown ${kind} gameval ${name}`);
   return id;
@@ -68,11 +68,11 @@ function index() {
     matureKegIds: [1, 2, 3, 4].map((pints) => obj(`keg_mature_${entry.gameval}_${pints}`)),
   }));
   kelda = Object.freeze({ ...DATA.kelda, ingredientId: obj(DATA.kelda.ingredient), glassId: obj(DATA.kelda.gameval) });
-  const press = (entry, empty, full) => Object.freeze({ key: entry.key, name: entry.name, quest: entry.quest ?? null,
-    tile: entry.pressTile, emptyId: gameval("loc", empty), fullId: gameval("loc", full) });
+  const press = (entry, empty, full, spotanim) => Object.freeze({ key: entry.key, name: entry.name, quest: entry.quest ?? null,
+    tile: entry.pressTile, emptyId: gameval("loc", empty), fullId: gameval("loc", full), spotanimId: gameval("spotanim", spotanim) });
   presses = [
-    ...breweries.map((brewery) => press(brewery, "farming_applebarrel_empty", "farming_applebarrel_mush")),
-    ...DATA.presses.map((entry) => press(entry, entry.empty, entry.full)),
+    ...breweries.map((brewery) => press(brewery, "farming_applebarrel_empty", "farming_applebarrel_mush", "farming_applebarrel_forcrush_spotanim")),
+    ...DATA.presses.map((entry) => press(entry, entry.empty, entry.full, entry.spotanim)),
   ];
   for (const brewery of breweries) {
     byVat.set(brewery.vatId, brewery);
@@ -84,7 +84,7 @@ function index() {
 
 const allBreweries = () => (index(), breweries);
 const allBrews = () => (index(), brews);
-/** Every apple press: the breweries' and the press-only ones, each `{ key, quest, tile, emptyId, fullId }`. */
+/** Every apple press: the breweries' and the press-only ones, each `{ key, quest, tile, emptyId, fullId, spotanimId }`. */
 const allPresses = () => (index(), presses);
 const keldaBrew = () => (index(), kelda);
 const breweryByVat = (id) => (index(), byVat.get(id) ?? null);
@@ -205,6 +205,9 @@ function locked(player, brewery) {
   return true;
 }
 
+/** Plays the cache's seq `name` on the player (docs/brewing.md names each action's). */
+const animate = (player, name) => player.performAnimation(new core.Animation(gameval("seq", name)));
+
 const cookingLevel = (player) => player.getSkillManager().getCurrentLevel(core.Skill.COOKING);
 
 module.exports = {
@@ -215,5 +218,5 @@ module.exports = {
   allBreweries, allBrews, allPresses, keldaBrew, breweryByVat, breweryByBarrel, breweryByValve, breweryByKey, brewByIngredient,
   vatContents, barrelContents, barrelValue, brewName,
   stateOf, breweryState, save, refreshObject, setVat, setBarrel, sync,
-  itemBox, messageBox, questComplete, locked, cookingLevel,
+  itemBox, messageBox, questComplete, locked, animate, cookingLevel,
 };

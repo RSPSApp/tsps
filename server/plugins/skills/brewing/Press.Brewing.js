@@ -1,25 +1,30 @@
 /**
  * The apple presses beside the brewery vats and in the Tree Gnome Stronghold's orchard (Wiki: Apple press,
  * Apple mush): four cooking apples go in with one use (video: all four leave on one tick), Cooking 14
- * (boosts count) and no XP. The press shows full and the player crushes; 15 ticks after the apples went in
- * (Wiki) the mush fills an empty bucket the player carries by itself (video: the bucket turned to apple mush
- * with no click), or waits in the press for a bucket used on it. Sounds: squish_apples twice while crushing,
- * liquid with the mush (Wiki sound table). The crushing animation is human_applecrush (Ours: the cache's
- * name for it; video shows the crush, no recording gives the id). No line is recorded for any of it, so
- * only the refusals speak (Ours).
+ * (boosts count) and no XP. The press shows full and the player crushes on it (see `climb`); 15 ticks after
+ * the apples went in (Wiki) the mush fills an empty bucket the player carries by itself (video: the bucket
+ * turned to apple mush with no click), or waits in the press for a bucket used on it. Sounds: squish_apples
+ * twice while crushing, liquid with the mush (Wiki sound table). No line is recorded for any of it, so only
+ * the refusals speak (Ours).
  *
  * The full press is a loc of the player's own (registered with the ObjectManager, built from the map's
  * empty press, its shape and face), so the scene shows it again after a region change or a login, and
  * the client's clicks name it.
  */
 const Common = require("./Common.Brewing");
+const ObstacleRunner = require("../agility/ObstacleRunner.Agility");
 
 const { PRESS } = Common;
 const APPLES = 4;
 const LEVEL = 14;
 const CRUSH_TICKS = 15;
+/** i73YlA4oifM ticks 1662-1668: on the press from the tick after the apples, down on the eighth. */
+const ON_PRESS_TICKS = 7;
 /** Ours: the second squish three ticks after the first; the Wiki gives two and no timing. */
 const SQUISH_TICKS = [1, 4];
+/** The Wiki's sound table, by the synths' cache names (CacheDefinitions has no lookup for synths). */
+const SQUISH_APPLES = 1213;
+const LIQUID = 2401;
 const TEXT = Object.freeze({
   // Ours, no source.
   level: `You need a Cooking level of ${LEVEL} to make apple mush.`,
@@ -31,20 +36,9 @@ const TEXT = Object.freeze({
 const crushing = new WeakMap();
 /** player -> press key -> the full press loc they are shown. */
 const shown = new WeakMap();
-let ids = null;
 
 function core() {
   return Common.core;
-}
-
-function resolve() {
-  if (ids) return ids;
-  ids = {
-    crush: Common.gameval("seq", "human_applecrush"),
-    squish: 1213, // squish_apples
-    liquid: 2401, // liquid
-  };
-  return ids;
 }
 
 /** The press at the event's tile whose empty or full loc was used, or null. */
@@ -95,14 +89,14 @@ function fillBucket(player, press) {
   if (!inventory.contains(I.BUCKET)) return false;
   inventory.deleteNumber(I.BUCKET, 1);
   inventory.adds(I.APPLE_MUSH, 1);
-  player.getPacketSender().sendSound(resolve().liquid, 1, 0);
+  player.getPacketSender().sendSound(LIQUID, 1, 0);
   setPress(player, press, PRESS.EMPTY);
   hideFull(player, press);
   return true;
 }
 
 function crush(player, press) {
-  const { ItemIdentifiers: I, TaskManager, CountdownTask, Animation } = core();
+  const { ItemIdentifiers: I, TaskManager, CountdownTask } = core();
   player.getInventory().deleteNumber(I.COOKING_APPLE, APPLES);
   setPress(player, press, PRESS.CRUSHING);
   const key = {};
@@ -112,16 +106,49 @@ function crush(player, press) {
     if (crushing.get(player)?.get(press.key) !== key || player.isRegistered?.() === false) return;
     run();
   }));
-  at(1, () => {
-    showFull(player, press);
-    player.performAnimation(new Animation(resolve().crush));
-  });
-  for (const tick of SQUISH_TICKS) at(tick, () => player.getPacketSender().sendSound(resolve().squish, 1, 0));
+  at(1, () => showFull(player, press));
+  for (const tick of SQUISH_TICKS) at(tick, () => player.getPacketSender().sendSound(SQUISH_APPLES, 1, 0));
   at(CRUSH_TICKS, () => {
     crushing.get(player)?.delete(press.key);
     setPress(player, press, PRESS.FULL);
     fillBucket(player, press);
   });
+  climb(player, press);
+}
+
+const onPress = (player, press) => {
+  const at = player.getLocation();
+  return at.getX() === press.tile[0] && at.getY() === press.tile[1] && at.getZ() === press.tile[2];
+};
+
+/**
+ * The player crushes standing on the press (i73YlA4oifM ticks 1661-1669): onto its tile the tick after the
+ * apples, with one human_applecrush and the press's crushing spotanim on that tile, and back down to the tile
+ * they came from seven ticks later. Ours: each move is a one-tick exact move (the obstacle runner's, which
+ * holds the player meanwhile: no walking or teleport, and a logout lands them back), the crush and the
+ * spotanim are the cache's by their names, the spotanim goes to this player alone (whose full press it
+ * shows) and a run cut short (a death) puts them back off the press too.
+ */
+function climb(player, press) {
+  const { Graphic, Location } = core();
+  const from = player.getLocation();
+  const back = [from.getX(), from.getY(), from.getZ()];
+  const task = ObstacleRunner.run({ player }, [
+    { wait: 1 },
+    { move: press.tile, ticks: 0 },
+    { tele: press.tile, preserveForceMovement: true },
+    { anim: Common.gameval("seq", "human_applecrush") },
+    { run: () => player.getPacketSender().sendGraphic(new Graphic(press.spotanimId), new Location(...press.tile)) },
+    { wait: ON_PRESS_TICKS },
+    // Content that moved the player off the press meanwhile (an admin or agent teleport) keeps them there.
+    { run: () => { if (!onPress(player, press)) task.stop(); } },
+    { move: back, ticks: 0 },
+    { tele: back, preserveForceMovement: true },
+    // A tick more, so the move down is sent before the runner lets go of it.
+    { wait: 1 },
+  ], { keepAnimation: true, onFinish: (completed) => {
+    if (!completed && onPress(player, press)) player.moveTo(new Location(...back));
+  } });
 }
 
 function itemOnPress(event) {
@@ -165,6 +192,7 @@ function logout({ player }) {
 
 module.exports = function attachPress(api) {
   Common.bind(api);
+  ObstacleRunner.init(api);
   api.onItemOnObject(itemOnPress, { noted: false });
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);

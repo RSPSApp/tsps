@@ -44,6 +44,7 @@ module.exports = {
     api.onObjectSecondClick(Objects.CAVE_EXIT_22, entry.quickExit);
     api.onPlayerLogin(entry.syncEntrance);
     api.onPlayerLogin(run.resumeRun);
+    api.onCustomEvent("welcome-screen:skip", run.skipWelcomeScreen);
     api.onCanLogout(run.holdLogout);
     api.onPlayerLogout(entry.fallLogout);
     api.onPlayerLogout(run.runLogout);

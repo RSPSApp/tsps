@@ -970,12 +970,12 @@ test("a moored boat is synced to its owner only", () => {
   }
 });
 
-/** Runs `run` with every custom event Sailing emits collected as [name, payload]. */
+/** Runs `run` with sailing-domain events collected as [name, payload]. */
 function withSailingEvents(run) {
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const original = PluginManager.emitCustomEvent;
   const emitted = [];
-  PluginManager.emitCustomEvent = (name, payload) => { emitted.push([name, payload]); };
+  PluginManager.emitCustomEvent = (name, payload) => { if (name.startsWith("sailing:")) emitted.push([name, payload]); };
   try {
     return run(emitted);
   } finally {
@@ -1600,7 +1600,16 @@ test("Disembark with the boat too far from the dock is refused with live's messa
   hooks.startup();
   const [locs, tiles] = hooks.reach;
   assert.equal(tiles, 64, "a port's gangplank is used from a deck however far off the boat is");
-  assert.equal(locs.length, content().docks.length, "one per port and mooring point");
+  // Reach registration follows native port locs, not the separately authored
+  // supported-dock coordinates (rev 243 adds The Graveyard to the cache).
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const dockTable = CacheDefinitions.getDbTableId("sailing_dock");
+  assert.notEqual(dockTable, null);
+  assert.equal(new Set(locs).size, CacheDefinitions.getDbTableRows(dockTable).length,
+    "one reach registration per native port or mooring point");
+  const graveyard = CacheDefinitions.getLocId("sailing_mooring_the_graveyard");
+  assert.notEqual(graveyard, null, "revision 243's new mooring exists");
+  assert.ok(locs.includes(graveyard), "new native moorings get deck reach before server dock data is authored");
   assert.ok(locs.includes(59836), "the Pandemonium's gangplank");
   for (const ship of [2083, 2412, 34671]) assert.ok(!locs.includes(ship), `a ship's gangplank (${ship}, Cross) keeps the usual reach`);
   const pandemonium = content().docks.find((dock) => dock.id === "the_pandemonium");

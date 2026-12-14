@@ -636,6 +636,7 @@ function applyRows(name, newRows, deps, { trigger } = {}) {
   if (!record) fail(`No run '${name}'`);
   const done = { run: name, added: [], removed: [], restarted: [], params: [], problems: [] };
   const oldRows = record.rows ?? [];
+  record.rows = newRows; // spawnRow reads the row it logs in from the record
   const botsOf = (index) => record.bots.filter((bot) => record.rowOf.get(bot) === index);
   const dropBot = (bot) => {
     try { deps.removeBot(bot); } catch { /* gone already */ }
@@ -692,18 +693,18 @@ function applyRows(name, newRows, deps, { trigger } = {}) {
         done.restarted.push(...mine);
         continue;
       }
-      if (!sameJson(before.params, row.params)) {
-        for (const bot of mine) { deps.setParams(bot, row.params ?? {}, true); done.params.push(bot); }
-      }
+      let kept = mine;
       if (!row.near) {
-        if (mine.length > row.count) for (const bot of mine.slice(row.count)) dropBot(bot);
+        if (mine.length > row.count) { for (const bot of mine.slice(row.count)) dropBot(bot); kept = mine.slice(0, row.count); }
         else grow(index, row, row.count - mine.length);
+      }
+      if (!sameJson(before.params, row.params)) {
+        for (const bot of kept) { deps.setParams(bot, row.params ?? {}, true); done.params.push(bot); }
       }
     } catch (error) {
       done.problems.push(`row ${index + 1}: ${error.message}`);
     }
   }
-  record.rows = newRows;
   if (waiting && trigger) record.trigger = { ...trigger };
   return done;
 }

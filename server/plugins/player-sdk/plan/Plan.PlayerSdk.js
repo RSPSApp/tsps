@@ -114,7 +114,7 @@ function update(id, changes, { applyToRuns = false } = {}) {
       play: (args) => need().play(args), unplay: (player) => need().unplay(player), setup: setUpPlayer,
     }, { trigger: spec }));
   }
-  return { ...plan, runs };
+  return { ...(Plans.list().find((entry) => entry.id === saved.id) ?? plan), runs };
 }
 
 /** Deletes a plan: every copy of it running is stopped first. */

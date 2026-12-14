@@ -75,3 +75,21 @@ test("every running copy of the plan is updated", () => {
   assert.equal(run(first).bots.length, 2);
   assert.equal(run(second).bots.length, 2);
 });
+
+test("a row added at the end logs its bots in", () => {
+  const name = start([row("skilling", 1)]);
+  const out = Plan.update("crew", { rows: [row("skilling", 1), row("roam", 2)] }, { applyToRuns: true });
+  assert.deepEqual(out.runs[0].problems, []);
+  assert.equal(out.runs[0].added.length, 2);
+  assert.equal(run(name).bots.filter((b) => run(name).rowOf.get(b) === 1).length, 2);
+});
+
+test("shrinking and changing parameters together only changes the bots that stay; the result shows the run as it is now", () => {
+  const name = start([row("skilling", 3, { routine: "oak" })]);
+  log.length = 0;
+  const out = Plan.update("crew", { rows: [row("skilling", 1, { routine: "willow" })] }, { applyToRuns: true });
+  assert.equal(out.runs[0].params.length, 1);
+  assert.equal(out.runs[0].removed.length, 2);
+  assert.equal(out.instances[0].bots.length, 1);
+  assert.equal(run(name).bots.length, 1);
+});

@@ -230,6 +230,9 @@ function catchFish(player, fight, harpoon, special) {
   const landed = crystallised ? ITEM.CRYSTALLISED : landRaw(player, harpoon);
   inventory.adds(landed, 1);
   spam(player, "You catch a harpoonfish!");
+  // tracking_fish_caught: +1 a harpoonfish, then +1 after the extra's line (241/1001563 l.3743-3745,
+  // 242/1001799 l.5048-5050).
+  Shared.api().emitCustomEvent("fishing:count-fish", { player, amount: 1 });
   Shared.addXp(player, "FISHING", Shared.xpBase(player) / 100);
   if (harpoon.barehand) Shared.addXp(player, "STRENGTH", harpoon.strengthXp);
   fight.addPoints(player, DATA.points.fish);
@@ -239,11 +242,10 @@ function catchFish(player, fight, harpoon, special) {
   if (extra) {
     inventory.adds(landRaw(player, harpoon), 1);
     spam(player, "You manage to catch an extra harpoonfish as it jumps out of the water.");
+    Shared.api().emitCustomEvent("fishing:count-fish", { player, amount: 1 });
     fight.addPoints(player, DATA.points.fish);
   }
   inventory.refreshItems();
-  // tracking_fish_caught: +1 a harpoonfish, +2 with the extra (241/1001563, 242/1001799).
-  Shared.api().emitCustomEvent("fishing:count-fish", { player, amount: extra ? 2 : 1 });
   // As Fishing's own event: `barehand` lets Barbarian Training finish Otto's harpoon lesson from a cove catch.
   Shared.api().emitCustomEvent("fishing:success", { player, skill: Shared.core().Skill.FISHING, itemId: landed, petBase: null,
     barehand: harpoon.barehand === true, stop: false });

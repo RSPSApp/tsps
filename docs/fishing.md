@@ -268,7 +268,7 @@ at login like the logs and ore trackers (rsprox captures, revisions 227-243):
 - karambwanji by the stack a catch lands: +12 to +18 (227/00075, 227/1000407);
 - big net junk too: boots and a mackerel in one catch are two updates, +1 each (227/01718
   t4253); "You catch some seaweed." is +1;
-- a harpoonfish +1, with the jumping extra +2 (241/1001563, 242/1001799);
+- a harpoonfish +1, and the jumping extra another +1 right after its chat line (241/1001563, 242/1001799);
 - a catch a Leagues relic cooks on landing still counts (227/01710 t849);
 - clue bottles and scroll boxes never move it (227/00101, 234/00789).
 

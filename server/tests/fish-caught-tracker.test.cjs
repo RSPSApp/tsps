@@ -132,7 +132,7 @@ test("\"fishing:count-fish\" adds the given amount, and login sends a saved tota
   assert.deepEqual(fresh.tracked(), [201245]);
 });
 
-test("Tempoross: a harpoonfish is +1, with the jumping extra +2 (241/1001563, 242/1001799)", () => {
+test("Tempoross: a harpoonfish is +1, the jumping extra another +1 after its line (241/1001563, 242/1001799)", () => {
   const { harpoonOf, catchFish } = require("../plugins/minigames/tempoross/Spots.Tempoross");
   const fight = { addPoints() {} };
   const one = fisher({ items: [[I.DRAGON_HARPOON]] });
@@ -141,5 +141,5 @@ test("Tempoross: a harpoonfish is +1, with the jumping extra +2 (241/1001563, 24
   const two = fisher({ items: [[I.DRAGON_HARPOON]] });
   withRandom(0, () => catchFish(two.player, fight, harpoonOf(two.player), true));
   assert.equal(two.player.getInventory().getAmount(require("../plugins/minigames/tempoross/Shared.Tempoross").ITEM.RAW), 2);
-  assert.deepEqual(two.tracked(), [2]);
+  assert.deepEqual(two.tracked(), [1, 2], "two writes, as live sends them");
 });

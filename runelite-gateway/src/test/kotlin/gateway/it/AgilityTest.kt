@@ -1,6 +1,6 @@
 package gateway.it
 
-import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfo
+import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfoV2
 import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerUpdateType
 import net.rsprox.protocol.game.outgoing.model.info.playerinfo.extendedinfo.TemporaryMoveSpeedExtendedInfo
 import net.rsprox.protocol.game.outgoing.model.info.shared.extendedinfo.ExactMoveExtendedInfo
@@ -34,7 +34,7 @@ class AgilityTest {
             while (ticks < COURSE_TICKS) {
                 when (val message = game.next() ?: error("stream ended")) {
                     is ServerTickEnd -> ticks++
-                    is PlayerInfo -> {
+                    is PlayerInfoV2 -> {
                         val update = message.updates[game.index] as? PlayerUpdateType.HighResolutionMovement ?: continue
                         val move = update.extendedInfo.filterIsInstance<ExactMoveExtendedInfo>().singleOrNull() ?: continue
                         assertEquals(0 to 0, move.deltaX2 to move.deltaZ2, "the move ends on the player's tile")
@@ -52,6 +52,7 @@ class AgilityTest {
         assumeTrue(developer != null, "DEV_USERNAME isn't set; the test sets quest stages and teleports")
         LiveGateway.login(developer!!).use { game ->
             game.expect<RebuildLoginV2>()
+            game.command("setlevel agility 25")
             game.command("quest in aid of the myreque complete")
             game.command("quest darkness of hallowvale $DOH_ROOFTOPS")
             game.command("tele $LINE_START_X $LINE_Z $LINE_LEVEL")
@@ -65,7 +66,7 @@ class AgilityTest {
             while (ticks < LINE_TICKS) {
                 when (val message = game.next() ?: error("stream ended")) {
                     is ServerTickEnd -> ticks++
-                    is PlayerInfo -> {
+                    is PlayerInfoV2 -> {
                         val update = message.updates[game.index] as? PlayerUpdateType.HighResolutionMovement ?: continue
                         update.extendedInfo.filterIsInstance<TemporaryMoveSpeedExtendedInfo>().forEach { speeds += it.speed }
                     }

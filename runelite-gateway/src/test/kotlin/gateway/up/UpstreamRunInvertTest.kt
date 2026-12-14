@@ -5,11 +5,11 @@ import gateway.headless.TestCache
 import gateway.session.VarpMirror
 import net.rsprot.protocol.game.incoming.locs.*
 import net.rsprot.protocol.game.incoming.npcs.OpNpcV2
-import net.rsprot.protocol.game.incoming.npcs.OpNpcT
+import net.rsprot.protocol.game.incoming.npcs.OpNpcTV2
 import net.rsprot.protocol.game.incoming.objs.OpObjV2
-import net.rsprot.protocol.game.incoming.objs.OpObjT
+import net.rsprot.protocol.game.incoming.objs.OpObjTV2
 import net.rsprot.protocol.game.incoming.players.OpPlayer
-import net.rsprot.protocol.game.incoming.players.OpPlayerT
+import net.rsprot.protocol.game.incoming.players.OpPlayerTV2
 import net.rsprot.protocol.game.incoming.worldentities.OpWorldEntity
 import net.rsprot.protocol.message.IncomingGameMessage
 import net.rsprot.protocol.util.CombinedId
@@ -68,11 +68,11 @@ class UpstreamRunInvertTest {
     @Test fun `inventory use and spell targeting preserve Ctrl on every world target`() {
         for (component in listOf(CombinedId((149 shl 16) or 0), CombinedId((218 shl 16) or 1))) {
             val inventory = component.combinedId == (149 shl 16)
-            check(if (inventory) 9 else 15, if (inventory) sub else neg) { OpLocTV1(12345, 3090, 3500, it, component, 2, 995) }
             check(if (inventory) 9 else 15, if (inventory) sub else neg) { OpLocTV2(12345, 3090, 3500, it, component, 2, 995) }
-            check(13, if (inventory) sub else byte) { OpObjT(995, 3090, 3500, it, component, 2, 995) }
-            check(if (inventory) 3 else 11, if (inventory) byte else add) { OpNpcT(73, it, component, 2, 995) }
-            check(if (inventory) 11 else 1, if (inventory) add else neg) { OpPlayerT(73, it, component, 2, 995) }
+            check(if (inventory) 9 else 15, if (inventory) sub else neg) { OpLocTV3(12345, 3090, 3500, it, component, 2, 995) }
+            check(13, if (inventory) sub else byte) { OpObjTV2(995, 3090, 3500, it, component, 2, 995) }
+            check(if (inventory) 3 else 11, if (inventory) byte else add) { OpNpcTV2(73, it, component, 2, 995) }
+            check(if (inventory) 11 else 1, if (inventory) add else neg) { OpPlayerTV2(73, it, component, 2, 995) }
         }
     }
 }

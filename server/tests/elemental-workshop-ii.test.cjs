@@ -596,3 +596,26 @@ test('the press strikes only a jig that is under it by then; replacement cogs co
   assert.equal(amount(done, I.SMALL_COG), 1);
   assert.ok(done.messages.includes('You find a small cog.'));
 });
+
+test('a wrongly placed cog comes back off its pin: Take on the pin multiloc (issue 7882)', (t) => {
+  const p = onFloor(t, [[I.SMALL_COG], [I.LARGE_COG]]);
+  placeAt(p, 1958, 5157, 2);
+  use(p, I.LARGE_COG, 18722, at(p, 1959, 5157, 2)); // the big cog on the small cog's (high) pin
+  close(p);
+  use(p, I.SMALL_COG, 3429, at(p, 1959, 5157, 2)); // the small cog on the medium cog's (low) pin
+  close(p);
+  assert.equal(varbit(p, V.COG_1), 3);
+  assert.equal(varbit(p, V.COG_2), 1);
+  // The client sends the multiloc's own id (the pin), resolved to the Cog child for its Take.
+  assert.equal(ObjectDefinition.forPlayer(18722, p).getInteractions()[0], 'Take');
+  assert.ok(op(p, 18722, at(p, 1959, 5157, 2), 'Take'));
+  assert.equal(varbit(p, V.COG_1), 0);
+  assert.equal(amount(p, I.LARGE_COG), 1);
+  assert.ok(op(p, 3429, at(p, 1959, 5157, 2), 'Take'));
+  assert.equal(varbit(p, V.COG_2), 0);
+  assert.equal(amount(p, I.SMALL_COG), 1);
+  // Placed right this time, the fan blows.
+  use(p, I.SMALL_COG, 18722, at(p, 1959, 5157, 2));
+  close(p);
+  assert.equal(varbit(p, V.COG_1), 1);
+});

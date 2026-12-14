@@ -181,7 +181,13 @@ class EntityMirror(
         // Public chat arrives as CHAT_MESSAGE too; the overhead copy would show it twice.
         block.forcedChat?.takeIf { index !in pendingChat }?.let(info::setSay)
         block.faceDirection?.let { info.setFaceAngle(it) }
-        block.faceEntity?.let(info::setFacePathingEntity)
+        block.faceEntity?.let { target ->
+            when {
+                target == -1 -> info.resetFacing()
+                target < 65536 -> info.setFaceNpc(target, false, 0, 0)
+                else -> info.setFacePlayer(target - 65536, false, 0, 0)
+            }
+        }
         block.animation?.let { (id, delay) -> info.setSequence(id, delay) }
         for (hit in block.hits) {
             // tsps already chose this viewer's hitsplat type.
@@ -211,7 +217,13 @@ class EntityMirror(
         block.typeCustomisation?.let { applyTypeCustomisation(info, type, it) }
         block.tint?.let { info.setTinting(it.start, it.end, it.hue, it.saturation, it.lightness, it.weight) }
         block.forcedChat?.let(info::setSay)
-        block.faceEntity?.let(info::setFacePathingEntity)
+        block.faceEntity?.let { target ->
+            when {
+                target == -1 -> info.resetFacing()
+                target < 65536 -> info.setFaceNpc(target, false, 0, 0)
+                else -> info.setFacePlayer(target - 65536, false, 0, 0)
+            }
+        }
         block.faceTile?.let { (x, z) -> info.setFaceCoordGrid(x, z, instant = false, walkMode = 0) }
         block.faceAngle?.let { (angle, instant) -> info.setFaceAngle(angle, instant) }
         block.animation?.let { (id, delay) -> info.setSequence(id, delay) }
@@ -248,15 +260,15 @@ class EntityMirror(
 
     private fun applyAppearance(info: PlayerAvatarExtendedInfo, appearance: AppearanceBlock) {
         info.setName(appearance.name)
-        info.setMale(appearance.gender == 0)
+        info.setBodyType(appearance.gender)
         info.setSkullIcon(appearance.skull)
         info.setOverheadIcon(appearance.prayer)
         info.setCombatLevel(appearance.combatLevel)
         info.setSkillLevel(appearance.skillLevel)
         if (appearance.npcId >= 0) {
-            info.transformToNpc(appearance.npcId)
+            info.setTransmogrification(appearance.npcId)
         } else {
-            info.transformToNpc(-1)
+            info.setTransmogrification(-1)
             for (slot in 0 until WORN_SLOTS) {
                 val obj = appearance.objs[slot]
                 if (obj >= 0) {

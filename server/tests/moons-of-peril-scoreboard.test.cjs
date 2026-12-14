@@ -24,7 +24,7 @@ const Cycle = require('../plugins/bosses/moonsofperil/Cycle.MoonsOfPeril');
 const Scoreboard = require('../plugins/bosses/moonsofperil/Scoreboard.MoonsOfPeril');
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'moons-scoreboard-'));
-const hooks = { objects: {}, npcs: {}, deaths: [], itemOnNpc: [], persisted: new Map() };
+const hooks = { objects: {}, npcs: {}, deaths: [], itemOnNpc: [], persisted: new Map(), custom: [] };
 let INTERFACE, cache;
 let index = 1;
 
@@ -43,7 +43,7 @@ before(() => {
     onPlayerDeath: (handler) => hooks.deaths.push(handler),
     registerArea() {},
     onCustomEvent() {},
-    emitCustomEvent() {},
+    emitCustomEvent(name, payload) { hooks.custom.push({ name, payload }); },
   };
   Common.init(api);
   attachChest(api);
@@ -101,9 +101,16 @@ test('a new reader sees the cache title and zeros', (t) => {
 
 test('each Lunar Chest Claim counts, for the player and the world; a Claim with no Moon subdued does not', (t) => {
   const p = realPlayer(t);
+  hooks.custom = [];
   claim(p, ['blood', 'blue', 'eclipse']);
+  const tracked = hooks.custom.filter((e) => e.name === 'loot-tracker:add');
+  assert.equal(tracked.length, 1);
+  assert.equal(tracked[0].payload.source, 116);
+  assert.equal(tracked[0].payload.category, 3);
+  assert.ok(tracked[0].payload.items.length > 0);
   claim(p, ['eclipse']);
   claim(p, []);
+  assert.equal(hooks.custom.filter((e) => e.name === 'loot-tracker:add').length, 2, 'claiming with no moon subdued tracks nothing');
   readBoard(p);
   assert.equal(text(p, 'pkc_content'), '2');
   assert.equal(text(p, 'gkc_content'), '2');

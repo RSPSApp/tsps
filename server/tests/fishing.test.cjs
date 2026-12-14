@@ -88,7 +88,8 @@ test("fishing spots, catch chances and the catch cascade follow OSRS", async () 
       getEquipment: () => ({ contains: (id) => equipment.includes(id) }),
       getLocation: () => at,
       sendMessage: (message) => messages.push(message),
-      getPacketSender: () => ({ sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
     };
   }
 
@@ -214,7 +215,8 @@ test("the infernal harpoon cooks a third of its catch, runs on 5,000 charges and
       }),
       getLocation: () => null,
       sendMessage: (message) => messages.push(message),
-      getPacketSender: () => ({ sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
     };
   }
 
@@ -555,7 +557,8 @@ test("minnow fishing: Wiki catch rates, rotating spots, flying fish and Kylie's 
       }),
       getEquipment: () => ({ getItems: () => new Array(14).fill(null), contains: () => false }),
       getLocation: () => new Location(...Platform.PLATFORM_LANDING),
-      getPacketSender: () => ({ sendInterfaceRemoval() {}, sendEnterAmountPrompt: (text) => { p.promptText = text; }, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendInterfaceRemoval() {}, sendEnterAmountPrompt: (text) => { p.promptText = text; }, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
       setEnteredAmountAction: (action) => { p.prompt = action; },
       sendMessage: (message) => p.messages.push(message),
     };
@@ -659,7 +662,8 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
       getLocation: () => p.at,
       performAnimation: (animation) => p.animations.push(animation.getId()),
       sendMessage: (message) => p.messages.push(message),
-      getPacketSender: () => ({ sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
       getDialogueManager: () => ({ startDialogues: (chain) => p.statements.push(chain) }),
       getEquipment: () => ({ contains: () => false, getItems: () => new Array(14).fill(null) }),
       getSkillManager: () => ({

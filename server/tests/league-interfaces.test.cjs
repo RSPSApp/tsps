@@ -69,6 +69,8 @@ before(async () => {
   require("../plugins/modes/Base.LeagueMode").register(api);
   require("../plugins/modes/Points.LeagueMode").register(api);
   require("../plugins/modes/Relics.LeagueMode").register(api);
+  require("../plugins/skills/Cooking.plugin").register(api);
+  require("../plugins/skills/Fishing.plugin").register(api);
 });
 
 /** A real player whose packets are recorded, logged in as a new character of `profile` on a world of `league`. */
@@ -399,37 +401,77 @@ test("the summary's statistics count what the hooks see and are sent as their va
   hooks.onPlayerDefeated({ killer: league, victim: main });
   query("food:eaten", { player: league, itemId: 379, heal: 12 });
   query("potions:drunk", { player: league, itemId: 2434, name: "Prayer potion" }); // counts nothing here: Potions owns 4519
-  query("fishing:success", { player: league });
+  query("fishing:success", { player: league }); // counts nothing here: Fishing owns 4527
   query("mining:success", { player: league });
   query("woodcutting:success", { player: league });
   query("woodcutting:success", { player: main });
   // Mining and Woodcutting own tracking_ore_mined / tracking_logs_chopped (one per ore or log kept,
   // stardust and blessed bone shards included: captures 237/01101, 01102, 01104, 01105); the summary's
   // answer reads their counts back and this unit never writes either varp.
-  // Potions owns tracking_potions_sipped the same way, one per dose on every world (236/03932, 238/04242).
-  const skillCounts = { "mining:ores-mined": "skill:ores", "woodcutting:logs-chopped": "skill:logs", "potions:sipped": "skill:sips" };
+  // Potions owns tracking_potions_sipped the same way, one per dose on every world (236/03932, 238/04242),
+  // and Fishing tracking_fish_caught, one per fish kept (local 1000628, a league world; 227/00075).
+  const skillCounts = { "mining:ores-mined": "skill:ores", "woodcutting:logs-chopped": "skill:logs", "potions:sipped": "skill:sips", "fishing:fish-caught": "skill:fish" };
+  const owners = Object.fromEntries(Object.keys(skillCounts).map((event) => [event, custom[event]]));
   for (const [event, key] of Object.entries(skillCounts)) {
     custom[event] = [(asked) => { asked.count = asked.player.getAttribute(key) ?? 0; }];
   }
   league.setAttribute("skill:ores", 129);
   league.setAttribute("skill:logs", 12);
   league.setAttribute("skill:sips", 7);
-  const expected = { npcsKilled: 2, bossesKilled: 1, damageDealt: 47, highestHit: 30, damageTaken: 7, deaths: 1, playersKilled: 1, foodEaten: 1, potionsSipped: 7, fishCaught: 1, oreMined: 129, logsChopped: 12 };
+  league.setAttribute("skill:fish", 20);
+  const expected = { npcsKilled: 2, bossesKilled: 1, damageDealt: 47, highestHit: 30, damageTaken: 7, deaths: 1, playersKilled: 1, foodEaten: 1, potionsSipped: 7, fishCaught: 20, oreMined: 129, logsChopped: 12 };
   assert.deepEqual(query("league:statistics", { player: league }).counters, expected);
   assert.equal(query("league:statistics", { player: main }).counters, undefined, "a main character keeps none");
-  const varps = { npcsKilled: 4521, bossesKilled: 4510, damageDealt: 4514, damageTaken: 4516, deaths: 4517, playersKilled: 4522, foodEaten: 4518, fishCaught: 4527 };
+  const varps = { npcsKilled: 4521, bossesKilled: 4510, damageDealt: 4514, damageTaken: 4516, deaths: 4517, playersKilled: 4522, foodEaten: 4518 };
   for (const [name, varp] of Object.entries(varps)) assert.equal(league.sent.varps.get(varp), expected[name], `${name} -> varp ${varp}`);
-  for (const varp of [4519, 4525, 4526]) assert.equal(league.sent.varps.has(varp), false, `varp ${varp} is the skill's alone`);
+  for (const varp of [4519, 4525, 4526, 4527]) assert.equal(league.sent.varps.has(varp), false, `varp ${varp} is the skill's alone`);
   assert.equal(league.sent.varbits.get(11561), 30, "tracking_highest_hit");
   const relogged = character("stats", { isNewAccount: false });
-  relogged.setAttribute("league:statistics", { ...league.getAttribute("league:statistics"), oreMined: 60, logsChopped: 5 });
+  relogged.setAttribute("league:statistics", { ...league.getAttribute("league:statistics"), oreMined: 60, logsChopped: 5, fishCaught: 3 });
   relogged.setAttribute("skill:ores", 129);
+  relogged.setAttribute("skill:fish", 20);
   hooks.onPlayerLogin({ player: relogged, username: "stats", isNewAccount: false, profile: "league" });
   assert.equal(relogged.sent.varps.get(4514), 47, "sent at login");
   assert.equal(relogged.sent.varps.get(4512), 0, "rows with no source are sent as 0");
-  for (const varp of [4519, 4525, 4526]) assert.equal(relogged.sent.varps.has(varp), false, `login leaves varp ${varp} to its skill (no 129 -> 60)`);
+  for (const varp of [4519, 4525, 4526, 4527]) assert.equal(relogged.sent.varps.has(varp), false, `login leaves varp ${varp} to its skill (no 129 -> 60)`);
   assert.equal(query("league:statistics", { player: relogged }).counters.oreMined, 129, "an old save's own ore count gives way to Mining's");
-  for (const event of Object.keys(skillCounts)) delete custom[event];
+  assert.equal(query("league:statistics", { player: relogged }).counters.fishCaught, 20, "and its fish count to Fishing's");
+  for (const [event, handlers] of Object.entries(owners)) {
+    if (handlers) custom[event] = handlers;
+    else delete custom[event];
+  }
+});
+
+test("Fishing alone writes tracking_fish_caught on a league character, and the summary reads its count", () => {
+  // Local 1000628 is a league world: 4527 is the plain per-fish tracker there (26609 at login, +1 a
+  // paddlefish), so the summary's fish row and the Fishing tracker are one counter, Fishing's.
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const { Item } = require("../dist/game/model/Item");
+  const fisher = character("league-fisher");
+  const writes = [];
+  const sender = fisher.getPacketSender();
+  const sendConfig = sender.sendConfig;
+  fisher.getPacketSender = () => new Proxy(sender, {
+    get: (target, key) => (key === "sendConfig" ? (id, value) => (id === 4527 && writes.push(value), sendConfig(id, value)) : target[key]),
+  });
+  const skills = fisher.getSkillManager();
+  for (const skill of [core.Skill.FISHING, core.Skill.COOKING]) skills.setMaxLevel(skill, 99, false).setCurrentLevel(skill, 99, false);
+  fisher.getInventory().resetItems();
+  fisher.getInventory().setItem(0, new Item(core.ItemIdentifiers.SMALL_FISHING_NET, 1));
+  const realRandom = Math.random;
+  Math.random = () => 0.99;
+  try {
+    Fishing.landCatch(fisher, Fishing.TOOLS.KARAMBWANJI_NET, Fishing.findTool(fisher, Fishing.TOOLS.KARAMBWANJI_NET), [Fishing.FISH.KARAMBWANJI]);
+  } finally {
+    Math.random = realRandom;
+  }
+  const caught = query("fishing:fish-caught", { player: fisher, count: 0 }).count;
+  assert.ok(caught > 1, "a karambwanji stack counts each fish");
+  assert.deepEqual(writes, [caught], "one write, Fishing's total (no league count after it)");
+  assert.equal(query("league:statistics", { player: fisher }).counters.fishCaught, caught, "the summary reads Fishing's count");
+  writes.length = 0;
+  hooks.onPlayerLogin({ player: fisher, username: "league-fisher", isNewAccount: false, profile: "league" });
+  assert.deepEqual(writes, [caught], "login sends Fishing's total once");
 });
 
 test("every cache-known league logs in with its data, and a league character's start matches the Wiki", () => {

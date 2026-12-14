@@ -53,7 +53,7 @@ class M9TradeTest {
                 first.button(CONFIRM_INTERFACE, CONFIRM_ACCEPT)
                 second.button(CONFIRM_INTERFACE, CONFIRM_ACCEPT)
                 val done = first.until { it is MessageGame && it.message.contains("accepted", ignoreCase = true) }
-                assertEquals("Trade accepted!", (done as MessageGame).message)
+                assertEquals("Accepted trade.", (done as MessageGame).message)
             }
         }
     }

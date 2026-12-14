@@ -1,6 +1,7 @@
 {
   "env": { "TSPS_RESTARTER": "nodemon" },
   "ignore": [
+    "plugins/tools/worldadmin/panel/**",
     "plugins/imported/**",
     ".plugin-upload-*/**",
     "data/saves/**",

@@ -65,7 +65,13 @@
     for (var i = 0; i < run.length; i++) hash = (hash * 31 + run.charCodeAt(i)) >>> 0;
     return "hsl(" + Math.round((hash * 137.508) % 360) + ",70%," + (55 + (hash >> 9) % 15) + "%)";
   }
-  var runLabel = function (run) { return run || "No plan"; };
+  /** A run as people read it: its plan's name, with "#2" on a second copy ("Castle Wars game #2"); the id if the run is gone. */
+  function runName(world, run) {
+    if (!run) return "No plan";
+    var found = ((world || {}).runs || []).filter(function (r) { return r.run === run; })[0];
+    var n = /_(\d+)$/.exec(run);
+    return found && found.name ? found.name + (n && n[1] !== "1" ? " #" + n[1] : "") : run;
+  }
 
   // ---- fetching the world ------------------------------------------------------------------------
 
@@ -105,10 +111,11 @@
     var swatch = el("span", { class: "bw-sw" });
     var select = el("select", { class: "bw-plan", "aria-label": "Plan", onchange: function (e) {
       f.only = e.target.value;
+      if (ui.map) ui.map.fitted = false;
       paintSwatch();
       onChange();
     } }, [option("", "All plans (" + world.players.length + ")"), option("__none", "No plan (" + (counts[""] || 0) + ")")]
-      .concat(keys.map(function (key) { return option(key, key + " (" + (counts[key] || 0) + ")"); })));
+      .concat(keys.map(function (key) { return option(key, runName(world, key) + " (" + (counts[key] || 0) + ")"); })));
     paintSwatch();
     return el("div", { class: "bw-filters", role: "group", "aria-label": "Players shown" }, [
       el("input", { type: "search", placeholder: "Find a player or plan", "aria-label": "Find a player or plan", value: f.text, oninput: function (e) { f.text = e.target.value; onChange(); } }),
@@ -125,7 +132,7 @@
     var tiles = el("div", { class: "bw-tiles" });
     var layer = svg("svg", { class: "bw-svg", role: "img", "aria-label": "Players on the world map" });
     var status = el("div", { class: "bw-status", role: "status" });
-    var view = el("div", { class: "bw-map", tabindex: "0", "aria-label": "World map. Drag to pan, scroll to zoom." }, [tiles, layer, status]);
+    var view = el("div", { class: "bw-map", tabindex: "0", "aria-label": "World map. Drag to pan, scroll or double-click to zoom, Escape to let go of a player." }, [tiles, layer, status]);
     var cache = {};
     var failed = 0;
     var loaded = 0;
@@ -183,13 +190,19 @@
         var q = toPx(p.x + 0.5, p.y + 0.5);
         var picked = ui.selectedPlayer === p.username;
         var dot = svg("circle", { class: "bw-dot", cx: q.x, cy: q.y, r: picked ? 7 : p.bot ? 4 : 5.5, fill: colourOf(p.run), stroke: p.bot ? "#101114" : "#ffffff", "stroke-width": picked ? 2.5 : 1.2 });
-        var tip = svg("title", {}); tip.textContent = p.username + (p.run ? " · " + p.run : "") + " (" + p.x + ", " + p.y + ")";
+        var tip = svg("title", {}); tip.textContent = p.username + (p.run ? " · " + runName(world, p.run) : "") + " (" + p.x + ", " + p.y + ")";
         dot.append(tip);
         dot.addEventListener("click", function (e) { e.stopPropagation(); ui.selectedPlayer = p.username; ctx.draw(); });
         layer.append(dot);
         if (m.scale >= 6 || picked) { var label = svg("text", { x: q.x + 8, y: q.y + 4, fill: "#e4dfd3", "font-size": 11, "paint-order": "stroke", stroke: "#000", "stroke-width": 3 }); label.textContent = p.username; layer.append(label); }
       });
       view.setAttribute("data-shown", String(onPlane));
+      if (ui.selectedPlayer !== m.seen) {
+        m.seen = ui.selectedPlayer;
+        var it = world.players.filter(function (p) { return p.username === ui.selectedPlayer; })[0];
+        var on = it && toPx(it.x + 0.5, it.y + 0.5), s = size();
+        if (it && (it.z !== m.plane || on.x < 20 || on.y < 20 || on.x > s.w - 20 || on.y > s.h - 20)) { m.center = { x: it.x, y: it.y }; m.plane = it.z; plane.value = String(it.z); return paint(); }
+      }
       if (m.followed && ui.selectedPlayer) {
         var me = world.players.filter(function (p) { return p.username === ui.selectedPlayer; })[0];
         if (me) { m.center = { x: me.x, y: me.y }; if (me.z !== m.plane) m.plane = me.z; }
@@ -233,14 +246,27 @@
       drag = null; view.classList.remove("drag");
     }
     view.addEventListener("pointerup", end); view.addEventListener("pointercancel", end);
-    function zoom(step) { var i = SCALES.indexOf(m.scale); if (i < 0) i = 3; m.scale = SCALES[Math.max(0, Math.min(SCALES.length - 1, i + step))]; paint(); }
+    /** One zoom step; with a point (px from the map's corner) that spot stays under the pointer. */
+    function zoom(step, px, py) {
+      var i = SCALES.indexOf(m.scale); if (i < 0) i = 3;
+      var next = SCALES[Math.max(0, Math.min(SCALES.length - 1, i + step))];
+      if (px !== undefined && next !== m.scale) {
+        var s = size();
+        var x = (px - s.w / 2) / m.scale + m.center.x, y = m.center.y - (py - s.h / 2) / m.scale;
+        m.center = { x: x - (px - s.w / 2) / next, y: y + (py - s.h / 2) / next };
+        m.followed = false;
+      }
+      m.scale = next; paint();
+    }
+    var at = function (e) { var box = view.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
+    view.addEventListener("dblclick", function (e) { e.preventDefault(); var p = at(e); zoom(e.shiftKey ? -1 : 1, p[0], p[1]); });
     // a trackpad sends dozens of small wheel events a gesture: step once per ~a mouse notch of scroll, then rest a moment
     var wheel = 0, rested = 0;
     view.addEventListener("wheel", function (e) {
       e.preventDefault();
       wheel += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
       if (Math.abs(wheel) < 90 || Date.now() < rested) return;
-      zoom(wheel < 0 ? 1 : -1); wheel = 0; rested = Date.now() + 200;
+      var p = at(e); zoom(wheel < 0 ? 1 : -1, p[0], p[1]); wheel = 0; rested = Date.now() + 200;
     }, { passive: false });
     view.addEventListener("keydown", function (e) {
       var step = 24 / m.scale;
@@ -255,7 +281,7 @@
         var world = ui.world || { players: [] };
         var shown = world.players.filter(function (p) { return visible(ui, p) && p.z === m.plane && p.run; });
         if (!shown.length) shown = world.players.filter(function (p) { return visible(ui, p) && p.z === m.plane; });
-        if (!shown.length) return;
+        if (!shown.length) return paint();
         var xs = shown.map(function (p) { return p.x; }), ys = shown.map(function (p) { return p.y; });
         m.center = { x: (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, y: (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2 };
         var s = size(), span = Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys), 16);
@@ -294,7 +320,7 @@
       body.replaceChildren.apply(body, list.length ? list.map(function (p) {
         return el("tr", { class: "bw-row", tabindex: "0", "aria-selected": String(ui.selectedPlayer === p.username), onclick: function () { ui.selectedPlayer = p.username; ctx.draw(); }, onkeydown: function (e) { if (e.key === "Enter") { ui.selectedPlayer = p.username; ctx.draw(); } } }, [
           el("td", { title: p.x + ", " + p.y + (p.z ? " (plane " + p.z + ")" : "") }, [p.username, p.bot ? null : el("span", { class: "bw-tag", text: "player" })]),
-          el("td", {}, [el("span", { class: "bw-sw", style: "display:inline-block;margin-right:6px;background:" + colourOf(p.run) }), p.run || "—"]),
+          el("td", {}, [el("span", { class: "bw-sw", style: "display:inline-block;margin-right:6px;background:" + colourOf(p.run) }), p.run ? runName(world, p.run) : "—"]),
           el("td", { text: p.script || "—" }),
         ]);
       }) : [el("tr", {}, [el("td", { colspan: "3", class: "bp-muted", text: ui.world ? "No players match." : "Loading…" })])]);
@@ -321,6 +347,7 @@
 
   function worldView(ctx) {
     var ui = ctx.ui;
+    ui.detailPaint = null;
     var map = mapView(ctx, true);
     var list = playersView(ctx, true);
     var signature = runSignature(ui.world);
@@ -332,6 +359,7 @@
       if (now !== signature) { signature = now; chips.replaceChildren(filterBox(ctx, paintAll)); }
       map.paint();
       list.paint();
+      if (ui.detailPaint) ui.detailPaint();
     }
     chips.append(filterBox(ctx, paintAll));
     ui.worldPaint = paintAll;
@@ -344,7 +372,7 @@
     ]);
     // the sidebar is the list, or (a player picked on the map or in the list) that player, with a way back
     var side = ui.selectedPlayer
-      ? el("div", { class: "bw-side" }, [el("button", { type: "button", class: "small bw-back", onclick: function () { ui.selectedPlayer = null; ctx.draw(); }, text: "← All players" }), detailView(ctx)])
+      ? el("div", { class: "bw-side" }, [el("button", { type: "button", class: "small bw-back", title: "Escape", onclick: function () { ui.selectedPlayer = null; ctx.draw(); }, text: "← All players" }), detailView(ctx)])
       : el("div", { class: "bw-side" }, [el("p", { class: "bp-muted", style: "margin:0", text: "Pick a player here or on the map." }), list.table]);
     var grid = el("div", { class: "bw-world" }, [
       el("div", { style: "display:flex;flex-direction:column;gap:8px;min-width:0" }, [map.controls, map.view]),
@@ -388,8 +416,26 @@
         return el("div", { class: "bw-q" }, [el("span", { text: typeof q === "object" ? (q.name || q.id || PLAIN(q)) : String(q) }), el("span", { class: "bp-muted", text: rest })]);
       })) : el("p", { class: "bp-muted", text: "No quest progress." });
       else content = d.grandExchange.length ? el("table", { class: "bp-table" }, [el("tbody", {}, d.grandExchange.map(function (o) { return el("tr", {}, [el("td", { text: "Slot " + o.slot }), el("td", { text: Object.keys(o).filter(function (k) { return k !== "slot"; }).map(function (k) { return k + ": " + PLAIN(o[k]); }).join(" · ") })]); }))]) : el("p", { class: "bp-muted", text: "No offers." });
+      var where = el("span", { class: "bp-muted" });
+      var total = d.skills.reduce(function (sum, sk) { return sum + (sk.level || 0); }, 0);
+      // where they are now: the world refresh moves it along without fetching the player again
+      var place = function () {
+        var now = ((ui.world || {}).players || []).filter(function (p) { return p.username === d.username; })[0];
+        var pos = now || d.position;
+        where.textContent = ui.world && !now ? "Offline" : "at " + pos.x + ", " + pos.y + (pos.z ? ", plane " + pos.z : "") + (d.hitpoints != null ? " · " + d.hitpoints + " hp" : "") + " · total level " + total;
+      };
+      place();
+      ui.detailPaint = place;
+      var mine = ((ui.world || {}).players || []).filter(function (p) { return p.username === d.username; })[0];
+      var run = mine && mine.run;
+      var runChip = run ? el("div", { class: "bp-actions", style: "align-items:center" }, [
+        el("span", { class: "bw-sw", style: "background:" + colourOf(run) }), el("span", { text: runName(ui.world, run) + (mine.script ? " · " + mine.script : "") }),
+        el("button", { type: "button", class: "small", title: "Show only this plan's players", onclick: function () { if (ctx.showRun) ctx.showRun(run); }, text: "Only this plan" }),
+        el("button", { type: "button", class: "small", onclick: function () { ui.tab = "runs"; ui.selected.runs = run; ctx.draw(); }, text: "Open run" }),
+      ]) : null;
       holder.replaceChildren(
-        el("div", {}, [el("h3", { style: "margin:0", text: d.name + (d.bot ? " (bot)" : "") }), el("span", { class: "bp-muted", text: "at " + d.position.x + ", " + d.position.y + (d.position.z ? ", plane " + d.position.z : "") + (d.hitpoints != null ? " · " + d.hitpoints + " hp" : "") })]),
+        el("div", {}, [el("h3", { style: "margin:0", text: d.name + (d.bot ? " (bot)" : "") }), where]),
+        runChip,
         el("div", { class: "bp-tabs bp-tabs-wrap", role: "tablist" }, tabs.map(function (t) { return el("button", { type: "button", role: "tab", class: "small", "aria-selected": String(tab === t[0]), onclick: function () { ui.playerTab = t[0]; tab = t[0]; show(d); }, text: t[1] }); })),
         content);
     }
@@ -398,5 +444,5 @@
   }
 
   if (!document.getElementById("bots-world-style")) document.head.append(el("style", { id: "bots-world-style", text: STYLE }));
-  window.LocalBotsWorld = { worldView: worldView, mapView: mapView, playersView: playersView, refresh: refresh, colourOf: colourOf };
+  window.LocalBotsWorld = { worldView: worldView, mapView: mapView, playersView: playersView, refresh: refresh, colourOf: colourOf, runName: runName };
 })();

@@ -719,8 +719,10 @@
     var order = CATEGORY_ORDER.concat(["", "__other"]);
     var item = function (p) {
       var running = p.instances && p.instances.length;
-      return el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!chosen && p.id === chosen.id && !ui.newPlan), onclick: function () { var same = ui.selected.plans === p.id; ui.selected.plans = p.id; ui.newPlan = null; if (!same) ui.planMode = "run"; ctx.draw(); } },
-        [el("span", { text: p.name }), el("small", { class: running ? "bp-live" : "", text: running ? "● " + running + " running" : "" })]);
+      var held = editors[p.id];
+      var unsaved = held && held.source === JSON.stringify(p) && Object.keys(changesFor(JSON.parse(held.source), held.plan)).length > 0;
+      return el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!chosen && p.id === chosen.id && !ui.newPlan), onclick: function () { var same = ui.selected.plans === p.id; ui.selected.plans = p.id; ui.newPlan = null; if (!same) ui.planMode = unsaved ? "edit" : "run"; ctx.draw(); } },
+        [el("span", { text: p.name + (unsaved ? " •" : ""), title: unsaved ? "Unsaved changes" : "" }), el("small", { class: running ? "bp-live" : "", text: running ? "● " + running + " running" : "" })]);
     };
     var inGroup = function (list, category) { return list.filter(function (p) { return category === "__other" ? CATEGORY_ORDER.indexOf(p.category || "") < 0 && p.category : (p.category || "") === category; }); };
     var full = plans.filter(function (p) { return !p.solo; });
@@ -792,16 +794,23 @@
     var data = ctx.data;
     var runs = [];
     data.plans.forEach(function (p) { (p.instances || []).forEach(function (i) { runs.push({ plan: p, run: i }); }); });
-    var chosen = runs.filter(function (r) { return r.run.name === ui.selected.runs; })[0] || null;
+    // the runs with someone in the game first; those waiting for a trigger under their own heading
+    var inGame = function (r) { return r.run.bots.length + r.run.players.length; };
+    runs.sort(function (a, b) { return (inGame(b) > 0) - (inGame(a) > 0) || a.run.name.localeCompare(b.run.name); });
+    var chosen = runs.filter(function (r) { return r.run.name === ui.selected.runs; })[0] || runs[0] || null;
+    if (chosen) ui.selected.runs = chosen.run.name;
+    var colour = function (name) { return window.LocalBotsWorld ? window.LocalBotsWorld.colourOf(name) : "var(--muted)"; };
+    var title = function (r) { var n = /_(\d+)$/.exec(r.run.name); return r.plan.name + (n && n[1] !== "1" ? " #" + n[1] : ""); };
     var list = el("div", { class: "bp-list", role: "listbox", "aria-label": "Running plans" }, [
       el("div", { class: "bp-actions" }, [el("button", { type: "button", class: "danger small", disabled: runs.length < 2, onclick: function () { if (confirm("Stop all " + runs.length + " running plans?")) ctx.run("/api/bot-scripts/plan/stop-all", {}, function (r) { ctx.say("Stopped " + r.instances.length + " runs"); }); }, text: "Stop all" })]),
-    ].concat(runs.length ? runs.map(function (r) {
-      var count = r.run.bots.length + r.run.players.length;
-      return el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!chosen && chosen.run.name === r.run.name), onclick: function () { ui.selected.runs = r.run.name; ctx.draw(); } },
-        [el("span", { text: r.run.name }), el("small", { class: count ? "bp-live" : "", text: count ? count + " in game" : r.run.trigger ? "waiting" : "empty" })]);
+    ].concat(runs.length ? runs.map(function (r, i) {
+      var count = inGame(r);
+      var heading = (i === 0 || inGame(runs[i - 1]) > 0) && !count ? el("div", { class: "bp-group", text: "Nobody in the game yet" }) : i === 0 ? el("div", { class: "bp-group", text: "In the game" }) : null;
+      return [heading, el("button", { type: "button", class: "bp-item", role: "option", title: r.run.name, "aria-selected": String(!!chosen && chosen.run.name === r.run.name), onclick: function () { ui.selected.runs = r.run.name; ctx.draw(); } },
+        [el("span", {}, [el("span", { class: "bp-colour", style: "background:" + colour(r.run.name) }), title(r)]), el("small", { class: count ? "bp-live" : "", text: count ? count + " in game" : r.run.trigger ? "waiting" : "empty" })])];
     }) : [el("p", { class: "bp-muted", text: "Nothing is running. Run one from Plans." })]));
     var main;
-    if (!chosen) main = el("div", { class: "bp-card" }, [el("p", { class: "bp-muted", text: "Pick a running plan on the left to see who is in it, change it while it runs, or stop it." })]);
+    if (!chosen) main = el("div", { class: "bp-card" }, [el("p", { class: "bp-muted", text: "Nothing is running. Run a plan from Plans and it shows here: who is in it, its settings live, and Stop." }), el("button", { type: "button", style: "align-self:flex-start", onclick: function () { ui.tab = "plans"; ctx.draw(); }, text: "Go to Plans" })]);
     else {
       var plan = chosen.plan;
       var stop = el("button", { type: "button", class: "danger", onclick: function () { ctx.run("/api/bot-scripts/plan/stop", { id: chosen.run.name }, function (r) { ui.selected.runs = null; ctx.say("Stopped " + chosen.run.name + ": " + r.removed.length + " bots logged out"); }); }, text: "Stop this run" });
@@ -809,14 +818,14 @@
       var head = [
         el("div", { class: "bp-head" }, [
           el("div", {}, [
-            el("h3", { text: chosen.run.name }),
+            el("h3", {}, [el("span", { class: "bp-colour", style: "background:" + colour(chosen.run.name) }), title(chosen)]),
             el("div", {}, [
-              plan.auto ? null : el("span", { class: "bp-badge", text: plan.name }),
+              el("span", { class: "bp-badge", title: "The run's id", text: chosen.run.name }),
               chosen.run.trigger ? el("span", { class: "bp-badge", text: "Trigger: " + chosen.run.trigger.id }) : null,
               el("span", { class: "bp-badge live", text: members.length + " in the game" }),
             ]),
           ]),
-          el("div", { class: "bp-actions" }, [stop]),
+          el("div", { class: "bp-actions" }, [members.length && ctx.showRun ? el("button", { type: "button", onclick: function () { ctx.showRun(chosen.run.name); }, text: "Show on map" }) : null, stop]),
         ]),
         members.length ? el("div", { class: "bp-members" }, members.map(function (name) {
           return el("button", { type: "button", class: "bp-chip", title: "Show " + name + " in World", onclick: function () { ui.tab = "world"; ui.selectedPlayer = name; ui.playerTab = null; ctx.draw(); }, text: name });

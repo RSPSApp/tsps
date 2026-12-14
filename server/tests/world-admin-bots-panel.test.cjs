@@ -54,6 +54,15 @@ test("colours: a plan's run has one colour everywhere; players without a plan ar
   assert.ok(Math.min(apart, 360 - apart) >= 30, "two runs of one plan are told apart (" + apart + "° apart)");
 });
 
+test("a run reads as its plan's name, a second copy with #2; an unknown run as its id", () => {
+  const { runName } = load("BotsWorld.WorldAdmin.js").LocalBotsWorld;
+  const world = { runs: [{ run: "castle-wars_1", name: "Castle Wars game" }, { run: "castle-wars_2", name: "Castle Wars game" }] };
+  assert.equal(runName(world, "castle-wars_1"), "Castle Wars game");
+  assert.equal(runName(world, "castle-wars_2"), "Castle Wars game #2");
+  assert.equal(runName(world, "gone_3"), "gone_3");
+  assert.equal(runName(world, null), "No plan");
+});
+
 test("the Bots section has four tabs: World (map, players and a bot's controls in one), Plans, Running, Startup", () => {
   const source = fs.readFileSync(path.join(panel, "Bots.WorldAdmin.js"), "utf8");
   const tabs = /var TABS = (\[\[.*\]\]);/.exec(source);

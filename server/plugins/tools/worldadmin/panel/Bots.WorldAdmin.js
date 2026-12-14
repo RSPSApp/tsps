@@ -190,6 +190,22 @@
     var api = host.api, flash = host.flash;
     var ui = { tab: "world", data: null, selected: { running: null, scripts: null, plans: null, runs: null }, drafts: {}, targets: {}, editor: null, filter: "", note: null, visible: false, online: true, busy: false };
     var timer = null;
+    // where you were (tab, plan, run) survives a reload of the page
+    var SAVED = "tsps.botsPanel";
+    try { var was = JSON.parse(localStorage.getItem(SAVED) || "{}"); if (was.tab) ui.tab = was.tab; ui.selected.plans = was.plan || null; ui.selected.runs = was.run || null; ui.planMode = was.planMode; } catch (e) { /* no storage: start fresh */ }
+    function remember() { try { localStorage.setItem(SAVED, JSON.stringify({ tab: ui.tab, plan: ui.selected.plans, run: ui.selected.runs, planMode: ui.planMode })); } catch (e) { /* no storage */ } }
+    // Escape lets go of the picked player (not while typing in a field)
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape" || !ui.visible || ui.tab !== "world" || !ui.selectedPlayer || /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return;
+      ui.selectedPlayer = null; draw();
+    });
+    /** The World tab with only `run`'s players shown and the map fitted to them. */
+    function showRun(run) {
+      ui.tab = "world"; ui.selectedPlayer = null; ui.note = null;
+      ui.worldFilter = { only: run, text: "" };
+      if (ui.map) ui.map.fitted = false;
+      draw();
+    }
 
     function call(path, body) {
       return api(path, body).then(function (res) {
@@ -242,7 +258,7 @@
         return option;
       }));
       return el("div", {}, [
-        el("p", { class: "bp-muted", text: (bot.held ? "Held still. " : "") + (bot.playing || (bot.status && typeof bot.status === "object" ? bot.status.status : bot.status) || bot.state) + " · at " + bot.at.x + ", " + bot.at.y }),
+        el("p", { class: "bp-muted", text: (bot.held ? "Held still. " : "") + (bot.playing || (bot.status && typeof bot.status === "object" ? bot.status.status : bot.status) || bot.state) }),
         bot.lastError ? el("p", { class: "bp-note bad", text: bot.lastError }) : null,
         el("div", { class: "bp-section" }, [el("h4", { text: "Script" }), el("div", { class: "bp-row" }, [scriptSelect,
           el("button", { type: "button", onclick: function () { run("/api/bot-scripts/bot", { username: bot.username, action: "assign", script: scriptSelect.value }, function () { say(bot.name + " now runs " + scriptSelect.value); }); }, text: "Switch" })])]),
@@ -310,13 +326,15 @@
       }).concat([
         preview,
         el("div", { class: "bp-actions" }, [
-          el("button", { type: "button", class: "primary", disabled: ui.busy || !ready, onclick: function () {
+          el("button", { type: "button", class: "primary", disabled: ui.busy || !ready, onclick: function (e) {
+            e.target.disabled = true; e.target.textContent = "Starting…";
             var chosen = target.kind === "players" ? null : planTrigger(plan);
             run("/api/bot-scripts/plan/run", Object.assign({ id: plan.id, variables: vars }, chosen && chosen.id ? (chosen.own ? { ask: chosen.ask } : { trigger: chosen.id, ask: chosen.ask }) : { trigger: "now" }, targetBody(target)), function (r) {
               say(r.instance + (r.waiting ? ": waiting for " + r.waiting : ": " + (r.players && r.players.length ? r.players.length + " players" : r.bots.length + " bots")) + (r.problems.length ? ". " + r.problems[0] : ""), false);
             });
           }, text: target.kind === "players" ? (target.players[0] ? "Run on " + target.players[0] : "Pick a player") : "Run" }),
           running ? el("button", { type: "button", onclick: function () { ui.tab = "runs"; ui.selected.runs = plan.instances[0].name; draw(); }, text: running + " running: manage" }) : null,
+          running ? el("button", { type: "button", onclick: function () { showRun(plan.instances[0].name); }, text: "Show on map" }) : null,
         ]),
       ]));
     }
@@ -376,10 +394,11 @@
     // ----- frame -----
     /** What the plan and world views get: the data, the calls, and the Run part of a plan (its settings, trigger, who). */
     function context() {
-      return { data: ui.data, ui: ui, call: call, run: run, say: say, draw: draw, refresh: refresh, flash: flash, runCard: runCard, botControls: playerControls, logoutAll: logoutAll };
+      return { data: ui.data, ui: ui, call: call, run: run, say: say, draw: draw, refresh: refresh, flash: flash, runCard: runCard, botControls: playerControls, logoutAll: logoutAll, showRun: showRun };
     }
     var TABS = [["world", "World"], ["plans", "Plans"], ["runs", "Running"], ["startup", "Startup"]];
     function draw() {
+      remember();
       if (!ui.data) { container.replaceChildren(el("p", { class: "bp-muted", text: ui.note ? ui.note.text : "Loading bots…" })); return; }
       var runs = 0;
       ui.data.plans.forEach(function (p) { runs += (p.instances || []).length; });

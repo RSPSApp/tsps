@@ -234,3 +234,23 @@ test("Odd looking wall: an Eat on the tick after a Push from beside the wall sti
   settle();
   assert.ok(isShut());
 });
+
+test("Odd looking wall: a web client item-on-loc click on the tick after a Push from beside the wall is ignored", async (t) => {
+  settle();
+  assert.ok(isShut(), "the wall starts shut");
+  const BUCKET = 1925;
+  const f = actor(t, [WALL_L.x, WALL_L.y - 1]);
+  f.player.getInventory().add(new core.Item(BUCKET, 1));
+  await f.connection.dispatch([{ type: "object_option", id: WALL_L.id, x: WALL_L.x, y: WALL_L.y, clickType: 1 }]);
+  core.World.process();
+  const slot = f.player.getInventory().getSlotForItemId(BUCKET);
+  await f.connection.dispatch([{
+    type: "inventory_use_on", slot, itemId: BUCKET, target: { kind: "loc", id: 197, x: WALL_L.x + 3, y: WALL_L.y, level: 0 },
+  }]);
+  let opened = false;
+  for (let turns = 0; turns < 8; turns++) { core.World.process(); if (isOpen()) opened = true; }
+  assert.ok(opened, "the wall opens");
+  assert.deepEqual(at(f.player), [WALL_L.x - 1, WALL_L.y], "the player is across, not off to the loc");
+  settle();
+  assert.ok(isShut());
+});

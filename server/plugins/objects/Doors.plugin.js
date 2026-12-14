@@ -3105,7 +3105,12 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
 
 /** "player:world-input": a standOnRow opener's routing clicks during the stand step are ignored. */
 function holdStandStepInput(event) {
-  if (event?.player && STAND_STEPPING.has(event.player) && STEP_REPLACING_INPUT.has(event.packet?.type)) event.handled = true;
+  const packet = event?.packet;
+  if (!event?.player || !STAND_STEPPING.has(event.player)) return;
+  // The web client sends every item-on-world click as inventory_use_on with a target kind; item-on-item still runs.
+  if (STEP_REPLACING_INPUT.has(packet?.type) || (packet?.type === "inventory_use_on" && packet.target?.kind !== "inventory")) {
+    event.handled = true;
+  }
 }
 
 /**

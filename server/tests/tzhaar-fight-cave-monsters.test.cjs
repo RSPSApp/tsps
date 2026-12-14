@@ -299,7 +299,7 @@ test("a healer fighting the player more than 6 tiles from Jad's south-west tile 
 
 // The reach's boundary, from his south-west tile in each direction: a healer at exactly 6 heals him, one at 7 does
 // not. (Every other heal test stands the healer beside him, so a reach of 1, 4 or 5, or one measured from his nearest
-// tile instead of his south-west one — 4 off his east edge at 6 east, 5 at 7 — would pass them.)
+// tile instead of his south-west one — 2 off his east edge at 6 east, 3 at 7 — would pass them.)
 const REACH_DIRECTIONS = { west: [-1, 0], east: [1, 0], south: [0, -1], north: [0, 1] };
 
 function healedAt(f, jad, healer, direction, tiles, hold) {

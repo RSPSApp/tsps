@@ -88,6 +88,7 @@ import { ShopManager } from "../game/model/container/shop/ShopManager";
 import { CombatSpecial } from "../game/content/combat/CombatSpecial";
 import { WeaponInterfaceManager } from "../game/content/combat/WeaponInterfaceManager";
 import { PrayerHandler } from "../game/content/PrayerHandler";
+import { QuickPrayers } from "../game/content/QuickPrayers";
 import { Autocasting } from "../game/content/combat/magic/Autocasting";
 import { EffectSpells } from "../game/content/combat/magic/EffectSpells";
 import { CombatSpells } from "../game/content/combat/magic/CombatSpells";
@@ -133,7 +134,6 @@ function canTargetInventory(player: Player): boolean {
   return !player.isDyingReturn() && player.getHitpoints() > 0 && !player.isTeleportingReturn();
 }
 const CONNECTIONS = new WeakMap<Player, ClientConnection>();
-const WELCOME_SCREEN_GROUP_ID = 378;
 
 /** Runs already-decoded messages through a logged-in player's own dispatch, as if their client sent them. */
 export function dispatchClientMessages(player: Player, messages: ClientMessages): boolean {
@@ -208,6 +208,12 @@ async function forgetLoginToken(rawUsername: string, token: string): Promise<voi
 const CLOSE_ON_INTERFACE_CLOSE_ATTRIBUTE = "interface:close-on-interface-close";
 /** The combat tab (combat_interface) and its auto-retaliate and special attack buttons. */
 const COMBAT_INTERFACE = 593;
+// Groups whose clicks are player actions that close an open chat (closesChatBeforeAction).
+const WORN_ITEMS_GROUP_ID = 387;
+const EQUIPMENT_STATS_GROUP_ID = 84;
+const PRAYER_BOOK_GROUP_ID = 541;
+const EMOTES_GROUP_ID = 216;
+const EMOTE_CONTENTS_CHILD = 2;
 const COMBAT_AUTO_RETALIATE_CHILD = 32;
 /**
  * The combat tab's special attack bar. Rev 241 moved the visible bar to 57 (under 39); 41 is
@@ -1083,6 +1089,12 @@ export class ClientConnection {
               (actionPacket.buttonNum !== 1 || !Bank.isOpen(this.player))
               ? -1
               : EquipPacketListener.resolveEquipmentSlot(actionPacket.groupId, actionPacket.childId);
+            if (this.closesChatBeforeAction(actionPacket, equipmentSlot)) {
+              this.player.getPacketSender().closeChatForPlayerAction();
+            }
+            // A spell cast closes the chat too, but only once a spell handler casts it: picking a
+            // target spell (Confuse) leaves it open (rsprox 227/1000414 tick 10639).
+            let castSpell = false;
             if (isWorldMapOrbWidget(actionPacket.widgetId) && actionPacket.buttonNum === 2) {
               this.player.getPacketSender().toggleWorldMap();
             } else if (actionPacket.widgetId === WORLD_MAP_CLOSE_WIDGET_ID ||
@@ -1163,22 +1175,26 @@ export class ClientConnection {
               // Monster Examine's stats (522) close back to the spellbook.
             } else if (this.emitSpellCast(actionPacket)) {
               // Plugins own the self-cast spells they register for, by cache spell name.
+              castSpell = true;
             } else if (SpellTeleports.handleSelf(
               this.player,
               this.resolveSpellName(actionPacket.widgetId, actionPacket.groupId, actionPacket.childId, actionPacket.itemId),
             )) {
               // Standard and Ancient teleport spells use the shared cache-name route.
+              castSpell = true;
             } else if (LunarSpells.handleSelf(
               this.player,
               this.resolveSpellName(actionPacket.widgetId, actionPacket.groupId, actionPacket.childId, actionPacket.itemId),
               actionPacket.buttonNum || actionPacket.opId || 1,
             )) {
               // Lunar self-casts and teleports are identified by their cache spell name.
+              castSpell = true;
             } else if (CombatSpells.handleSelf(
               this.player,
               this.resolveSpellName(actionPacket.widgetId, actionPacket.groupId, actionPacket.childId, actionPacket.itemId),
             )) {
               // Charge is a self-cast combat spell.
+              castSpell = true;
             } else if (EffectSpells.handleSpell(
               this.player,
               EffectSpells.forSpellName(this.resolveSpellName(
@@ -1186,11 +1202,13 @@ export class ClientConnection {
               ))?.spellId() ?? -1,
             )) {
               // Utility and self-cast spells are represented by their cache item id.
+              castSpell = true;
             } else if (ArceuusSpells.handleSpell(
               this.player,
               this.resolveSpellName(actionPacket.widgetId, actionPacket.groupId, actionPacket.childId, actionPacket.itemId),
             )) {
               // Arceuus self-cast spells are identified by their cache spell name.
+              castSpell = true;
             } else if (actionPacket.groupId === MAIN_INVENTORY_GROUP_ID && actionPacket.itemId != null && actionPacket.slot != null &&
                 this.player.getInventory().getItems()[actionPacket.slot]?.getId() === actionPacket.itemId) {
               const inventoryAction = ItemActionPacketListener.resolveInventoryWidgetAction(actionPacket.itemId, actionPacket.buttonNum);
@@ -1243,9 +1261,18 @@ export class ClientConnection {
                 });
               }
             }
+            // The chat the cast found is closed; one the spell opened itself (a menu) stays.
+            if (castSpell && openDialogue != null && this.player.getDialogueManager().getCurrent() === openDialogue) {
+              this.player.getPacketSender().closeChatForPlayerAction();
+            }
             if (this.player.getDialogueManager().isActive() && openDialogue != null &&
-                // Welcome Play (including its Esc alias) enters the world; it answers no dialogue.
-                (actionPacket.widgetId >>> 16) !== WELCOME_SCREEN_GROUP_ID &&
+                // Only a click on the open chatbox box answers it. A side tab stone (161:62
+                // Inventory) is op1 too, and live leaves the chat open through it; taken as
+                // option 1 here it closed a cutscene's line and left the scene waiting on a
+                // Continue that could no longer come. Player actions that do close the chat
+                // close it above (closesChatBeforeAction, server/docs/dialogue-click-close.md).
+                // Welcome Play (378) is outside the chatbox too, so it still enters the world unanswered.
+                this.player.getPacketSender().isChatboxInterface(actionPacket.groupId) &&
                 this.player.getDialogueManager().getCurrent() === openDialogue &&
                 actionPacket.buttonNum > 0 && actionPacket.buttonNum <= 5) {
               this.player.getDialogueManager().handleOption(actionPacket.buttonNum - 1 as DialogueOption);
@@ -1267,6 +1294,8 @@ export class ClientConnection {
               }
               this.player.getPacketSender().sendConfig(172, this.player.autoRetaliateReturn() ? 0 : 1);
             } else if (packet.varpId === 173) {
+              // The run toggle closes an open chat, as live's run orb does (rsprox 240/1001337 tick 6663).
+              this.player.getPacketSender().closeChatForPlayerAction();
               this.player.setRunning(packet.value !== 0 && this.player.getRunEnergy() > 0);
               this.player.getPacketSender().sendRunStatus();
               // "player:run-toggled" { player, running }: the run mode the player switched to.
@@ -1423,7 +1452,10 @@ export class ClientConnection {
           this.walk(packet.toX, packet.toY, 0);
           continue;
         case "emote":
-          if (this.player) Emotes.doEmote(this.player, packet.index);
+          if (this.player) {
+            this.player.getPacketSender().closeChatForPlayerAction();
+            Emotes.doEmote(this.player, packet.index);
+          }
           continue;
         case "interaction_stop":
           if (this.player) {
@@ -1883,6 +1915,31 @@ export class ClientConnection {
       new Location(x, y, player.getLocation().getZ()),
       runOverride
     );
+  }
+
+  /**
+   * Whether this click is a player action that closes an open chat before it runs (live:
+   * trigger_ondialogabort on the action's tick). Inventory and worn options other than Examine
+   * (op10), prayers, the quick-prayer toggles and emotes. Spell casts close once cast (see
+   * widget_action); the run toggle arrives as varp 173. Tab stones, orbs that only change the
+   * client's view and side-panel settings leave the chat open, as live does.
+   */
+  private closesChatBeforeAction(packet: { groupId: number; childId: number; buttonNum: number; slot?: number; itemId?: number },
+    equipmentSlot: number): boolean {
+    const player = this.player!;
+    if ((player.getPacketSender?.()?.getChatboxGroupId?.() ?? -1) < 0) return false;
+    if (player.isTeleportingReturn()) return false;
+    if (packet.groupId === MAIN_INVENTORY_GROUP_ID) {
+      return packet.buttonNum !== 10 && packet.slot != null && packet.itemId != null &&
+        player.getInventory().getItems()[packet.slot]?.getId() === packet.itemId;
+    }
+    if ((packet.groupId === WORN_ITEMS_GROUP_ID || packet.groupId === EQUIPMENT_STATS_GROUP_ID) && equipmentSlot >= 0) {
+      return packet.buttonNum !== 10 && player.getStatus() !== PlayerStatus.TRADING &&
+        (player.getEquipment().getItems()[equipmentSlot]?.getId?.() ?? -1) > 0;
+    }
+    if (packet.groupId === PRAYER_BOOK_GROUP_ID && PrayerHandler.prayerIdForChild(packet.childId, player) !== null) return true;
+    if (QuickPrayers.isToggleClick(packet.groupId, packet.childId, packet.buttonNum)) return true;
+    return packet.groupId === EMOTES_GROUP_ID && packet.childId === EMOTE_CONTENTS_CHILD;
   }
 
   private inventoryAction(packet: Extract<ReturnType<typeof decodeClientPackets>[number], { type: "inventory_action" }>): void {

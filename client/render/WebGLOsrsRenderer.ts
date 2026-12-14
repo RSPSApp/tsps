@@ -867,6 +867,14 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
                 npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
                 plane: 0,
             });
+        this.sceneRaycaster.npcPickTrianglesProvider = (ecsId, serverId) =>
+            render.buildNpcPickTriangles(this, {
+                kind: "npc",
+                ecsId,
+                serverId,
+                npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
+                plane: 0,
+            });
         this.osrsClient.sceneGeometry = {
             tileHeight: (x, y, plane, anchorX, anchorY) => sceneTileHeight(this, x, y, plane, anchorX, anchorY),
             worldToScreen: (x, height, y) => {

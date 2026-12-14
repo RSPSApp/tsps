@@ -107,6 +107,7 @@ import {
     buildLocModelHighlightTriangles as buildLocModelHighlightTrianglesViaHost,
     buildLocModelHighlightParts as buildLocModelHighlightPartsViaHost,
     buildNpcModelHighlightTriangles as buildNpcModelHighlightTrianglesViaHost,
+    buildNpcPickTriangles,
     resolveNpcMovementSequenceIds,
     resolveNpcHighlightTargetFromServerId,
     buildModelTrianglePoints,
@@ -265,6 +266,14 @@ export class OverlayHost {
                 serverId,
                 // The pick type is the cache's (a model customisation's synthetic id
                 // only changes rendering, never what the interaction path reads).
+                npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
+                plane: 0,
+            });
+        this.sceneRaycaster.npcPickTrianglesProvider = (ecsId, serverId) =>
+            buildNpcPickTriangles(this.typedHost, {
+                kind: "npc",
+                ecsId,
+                serverId,
                 npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
                 plane: 0,
             });

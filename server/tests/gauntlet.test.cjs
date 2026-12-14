@@ -684,6 +684,32 @@ test('a deposit gives its 3 ore a tick after the swing and every 3 ticks after, 
   }
 });
 
+test('each ore, bark and fish counts towards the ore, logs and fish trackers; linum does not (local 1000628)', () => {
+  bindPrep();
+  const { player, run } = startedRun('Tracker', { random: seeded(24) });
+  const api = Shared.api();
+  const original = api.emitCustomEvent;
+  const counted = [];
+  api.emitCustomEvent = (name, event) => {
+    if (/^(mining:count-ore|woodcutting:count-log|fishing:count-fish)$/.test(name)) counted.push([name, event.player === player, event.amount]);
+    return original(name, event);
+  };
+  try {
+    for (const [id, x] of [[36064, 5], [36066, 7], [36068, 9], [36072, 11]]) {
+      Resources.gather(run, player, placeNode(run, id, x, 9), noShards);
+      ticks(12);
+    }
+  } finally {
+    api.emitCustomEvent = original;
+    run.end('exit', { fade: false });
+  }
+  assert.deepEqual(counted, [
+    ...new Array(3).fill(['mining:count-ore', true, 1]),
+    ...new Array(3).fill(['woodcutting:count-log', true, 1]),
+    ...new Array(4).fill(['fishing:count-fish', true, 1]),
+  ]);
+});
+
 test('phren roots: the area chop sound each bark, and the captured last-bark line and sound', () => {
   bindPrep();
   const { player, run } = startedRun('Chopper', { random: seeded(22) });

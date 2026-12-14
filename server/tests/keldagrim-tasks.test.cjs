@@ -1046,3 +1046,15 @@ test("the rowdy dwarf's Forgettable Tale request is any item of the Wiki's list 
   assert.ok(!asked.includes(I.BEER_GLASS));
   assert.ok(f.lines.includes("Lemme think... oh yesh. Get me... white apron."), "the name is written mid-sentence");
 });
+
+test("a Forgettable Tale request saved for the Digsite's broken glass takes the common one", async (t) => {
+  const f = character(t);
+  const rowdy = dwarf(t, f, "Rowdy dwarf");
+  Runtime.getRegisteredQuests().find((each) => each.key === "forgettable_tale").setStage(f.player, 3);
+  // A request saved before the list held 1469: the Digsite's 690.
+  f.player.setAttribute("quest.forgettable_tale.item-request", 690);
+  f.player.getInventory().add(new core.Item(1469, 1));
+  await talk(f, rowdy);
+  assert.equal(f.player.getInventory().getAmount(1469), 0, "the dwarf takes the common glass");
+  assert.equal(f.player.getAttribute("quest.forgettable_tale.seeds") & 2, 2, "and gives his seed");
+});

@@ -127,7 +127,8 @@ const ITEM = Object.freeze({
   OLD_CHIPPED_VASE: 11183,
   CLEAN_NECKLACE: 11195,
   BROKEN_ARROW: 687,
-  BROKEN_GLASS: 690,
+  // The common broken glass the Wiki's Uncleaned find page lists (690 is the Digsite's, removed in 2006).
+  BROKEN_GLASS: 1469,
   IRON_DAGGER: 1203,
   UNCUT_JADE: 1627,
   BONES: 526,

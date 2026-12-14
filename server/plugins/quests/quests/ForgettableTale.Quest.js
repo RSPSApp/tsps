@@ -481,6 +481,9 @@ module.exports = function registerForgettableTaleQuest(api) {
 
   function requestedItemId(player) {
     const value = numberAttribute(player, REQUEST_ATTRIBUTE);
+    // A request saved for the Digsite's glass asks for the common one: the 690s "were replaced on players' accounts
+    // by the regular broken glass on 27 September 2006" (Wiki: Broken glass (unobtainable item), revid 15352230).
+    if (value === ItemIdentifiers.BROKEN_GLASS) return ItemIdentifiers.BROKEN_GLASS_2;
     return value > 0 ? value : null;
   }
 

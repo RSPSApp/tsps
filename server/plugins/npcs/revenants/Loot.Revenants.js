@@ -60,7 +60,6 @@ function dropLoot({ killer, npc, npcId }) {
   const tracked = [];
   for (const drop of drops) {
     Revenants.api.emitCustomEvent("collection-log:obtain", { player, itemId: drop.itemId, amount: drop.amount });
-    if (drop.amount > 0) tracked.push([drop.itemId, drop.amount]);
     let amount = drop.amount;
     if (drop.itemId === ITEMS.ETHER) amount = Bracelet.absorbEther(player, amount);
     if (amount <= 0) continue;
@@ -68,6 +67,7 @@ function dropLoot({ killer, npc, npcId }) {
     const noteId = definition.getNoteId();
     const noted = (drop.noted || avarice) && noteId >= 0 && core.ItemDefinition.forId(noteId).isNoted();
     const itemId = noted ? noteId : drop.itemId;
+    tracked.push([itemId, amount]);
     if (noted || core.ItemDefinition.forId(itemId).isStackable()) {
       core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount), where, undefined, lootOptions(player, itemId));
     } else {

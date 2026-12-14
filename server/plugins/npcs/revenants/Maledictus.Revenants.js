@@ -287,7 +287,7 @@ function createMaledictus(api, core, { inCaves, surge }) {
     if (stackable) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, amount), where, undefined, lootOptions(player, id));
     else for (let i = 0; i < amount; i++) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, 1), where, undefined, lootOptions(player, id));
     api.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
-    if (bucket && amount > 0) bucket.push([itemId, amount]);
+    if (bucket && amount > 0) bucket.push([id, amount]);
     announce(watchers, player, itemId, amount);
   }
 

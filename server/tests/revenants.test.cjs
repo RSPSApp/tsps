@@ -381,7 +381,8 @@ test("loot: under the revenant for the killer, ether absorbed, avarice notes", (
   assert.equal(tracked.length, 1, "one Loot Tracker NPC entry per kill");
   assert.equal(tracked[0].player, killer);
   assert.equal(tracked[0].npcId, 7940);
-  assert.ok(tracked[0].items.some(([itemId]) => itemId === ITEMS.ETHER), "absorbed ether still reaches Loot Tracker");
+  assert.ok(!tracked[0].items.some(([itemId]) => itemId === ITEMS.ETHER), "absorbed ether is not reported to Loot Tracker (live 234/03276)");
+  assert.deepEqual(tracked[0].items, registered, "Loot Tracker receives the noted ids that land on the ground");
 });
 
 test("revenant deaths skip generic loot while other NPCs still roll their tables", (t) => {

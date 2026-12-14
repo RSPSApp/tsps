@@ -1021,3 +1021,28 @@ test("the data names cache items and transcript variants and options that exist"
   assert.deepEqual(data.givers["Rowdy dwarf"].wackyCoins, [1000, 1099]);
   assert.deepEqual(data.givers.Gunslik.wackyCoins, [950, 1099]);
 });
+
+test("the rowdy dwarf's Forgettable Tale request is any item of the Wiki's list but the Ugthanki dung", async (t) => {
+  const f = character(t);
+  const rowdy = dwarf(t, f, "Rowdy dwarf");
+  const I = core.ItemIdentifiers;
+  // Forgettable Tale... (revid 15413443), its "Toy horsey" read as the brown one the Keldagrim tasks list names;
+  // the Ugthanki dung only comes from The Feud here. Cache ids, so the broken glass is the Wiki's 1469.
+  const wiki = [195, 1595, 2297, 592, 1963, 530, 1469, 2144, 1965, 1025, 4593, 956, 2162, 1013, 1942, 1007, 4613, 1097,
+    808, 1939, 2520, 3325, 1005];
+  Runtime.getRegisteredQuests().find((each) => each.key === "forgettable_tale").setStage(f.player, 3);
+  const asked = [];
+  for (let i = 0; i < wiki.length * 2; i++) {
+    f.player.setAttribute("quest.forgettable_tale.item-request", 0);
+    rolls(t, (i + 0.5) / (wiki.length * 2));
+    await talk(f, rowdy);
+    const id = f.player.getAttribute("quest.forgettable_tale.item-request");
+    asked.push(id);
+    const name = core.ItemDefinition.forId(id).getName().toLowerCase();
+    assert.ok(f.lines.includes(`Lemme think... oh yesh. Get me... ${name}.`), f.lines.join(" / "));
+  }
+  // The pick is uniform: two evenly spaced rolls land on each item twice, whatever the list's order.
+  assert.deepEqual([...asked].sort((a, b) => a - b), [...wiki, ...wiki].sort((a, b) => a - b), "each item of the list twice");
+  assert.ok(!asked.includes(I.BEER_GLASS));
+  assert.ok(f.lines.includes("Lemme think... oh yesh. Get me... white apron."), "the name is written mid-sentence");
+});

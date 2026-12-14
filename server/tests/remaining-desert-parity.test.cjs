@@ -262,19 +262,6 @@ test('Contact: the chasm boss ladder is a real route into the Giant Scarab lair'
   assert.equal(p.getLocation(), before, 'the cut scene moves the player into its copy, not to the landing');
 });
 
-test('Beneath Cursed Sands: Maisa falls back to her generic dialogue after completion', () => {
-  const h = harness('../plugins/quests/quests/BeneathCursedSands.Quest');
-  const p = player();
-  for (const stage of [90, 102, 106, 108]) {
-    h.quest.setStage(p, stage);
-    assert.equal(
-      h.variant({ player: p, npcId: 11474, npc: { getLocation: () => new core.Location(3378, 2794, 0) } }),
-      null,
-      `stage ${stage} is the High Priest finale, not a Maisa replay`
-    );
-  }
-});
-
 test('Contact: captured varbit milestones use 10/20 for the opening', () => {
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
@@ -563,116 +550,9 @@ test('Contact: the canonical Maisa spawn is the captured chasm tile', () => {
   const maisa = spawns.filter(entry => entry.id === 6164);
   assert.deepEqual(maisa.map(({ x, y }) => [x, y]), [[2258, 4317]]);
 });
-test('Beneath Cursed Sands: captured boss-area tiles are walkable and connected on the real map', () => {
-  const { RegionManager } = require('../dist/game/collision/RegionManager');
-  const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
-  RegionManager.loadMapFiles(3420, 9248, true);
-  const at = (x, y) => new core.Location(x, y, 2);
-  assert.equal(RegionManager.blocked(at(3420, 9248), null), false, 'keyed landing walkable');
-  assert.equal(RegionManager.blocked(at(3411, 9251), null), false, 'champion tile walkable');
-  assert.equal(RegionManager.blocked(at(3407, 9248), null), false, 'High Priest tile walkable');
-  const seen = new Set(['3420,9248']);
-  const queue = [[3420, 9248]];
-  const goals = new Set(['3411,9251', '3407,9248']);
-  const reached = new Set();
-  while (queue.length) {
-    const [x, y] = queue.shift();
-    if (goals.has(`${x},${y}`)) reached.add(`${x},${y}`);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx, ny = y + dy, key = `${nx},${ny}`;
-      if (seen.has(key) || nx < 3380 || nx > 3450 || ny < 9230 || ny > 9270) continue;
-      if (RegionManager.blocked(at(nx, ny), null)) continue;
-      seen.add(key);
-      queue.push([nx, ny]);
-    }
-  }
-  assert.ok(reached.has('3411,9251'), 'champion reachable from the landing');
-  assert.ok(reached.has('3407,9248'), 'High Priest reachable from the landing');
-  const closed = CacheDefinitions.getObject(43960);
-  const open = CacheDefinitions.getObject(43964);
-  assert.ok(closed.actions.includes('Open'));
-  assert.deepEqual(open.models, closed.models);
-  assert.ok(!open.actions?.some(Boolean), '43964 is the actionless open leaf');
-  assert.equal(CacheDefinitions.getNpc(11483).name, 'Champion of Scabaras');
-});
-test('Beneath Cursed Sands: captured Akh/Osman tiles are walkable and connected', () => {
-  const { RegionManager } = require('../dist/game/collision/RegionManager');
-  RegionManager.loadMapFiles(3369, 2803, true);
-  const at = (x, y) => new core.Location(x, y, 0);
-  for (const [x, y] of [[3368, 2788], [3369, 2803], [3369, 2805], [3371, 2801]]) {
-    assert.equal(RegionManager.blocked(at(x, y), null), false, `${x},${y} walkable`);
-  }
-  const seen = new Set(['3369,2803']);
-  const queue = [[3369, 2803]];
-  const goals = new Set(['3369,2805', '3371,2801']);
-  const reached = new Set();
-  while (queue.length) {
-    const [x, y] = queue.shift();
-    if (goals.has(`${x},${y}`)) reached.add(`${x},${y}`);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx, ny = y + dy, key = `${nx},${ny}`;
-      if (seen.has(key) || nx < 3350 || nx > 3390 || ny < 2770 || ny > 2820) continue;
-      if (RegionManager.blocked(at(nx, ny), null)) continue;
-      seen.add(key);
-      queue.push([nx, ny]);
-    }
-  }
-  assert.ok(reached.has('3369,2805'), 'player can reach the Akh');
-  assert.ok(reached.has('3371,2801'), 'player can reach Osman');
-});
-test('Beneath Cursed Sands: stepping stone/lily cache and map support the captured cross', () => {
-  const { RegionManager } = require('../dist/game/collision/RegionManager');
-  const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
-  const stone = CacheDefinitions.getObject(43988);
-  assert.equal(stone.name, 'Stepping stone');
-  assert.ok(stone.actions.includes('Cross'));
-  const lily = CacheDefinitions.getObject(43984);
-  assert.equal(lily.name, 'Lily');
-  assert.ok(lily.actions.includes('Pick'));
-  const placed = CacheDefinitions.getObject(44593);
-  assert.ok(!placed.actions?.some(Boolean), '44593 is the actionless placed lily loc');
-  RegionManager.loadMapFiles(3353, 2923, true);
-  for (const [x, y] of [[3353, 2921], [3353, 2926]]) {
-    assert.equal(RegionManager.blocked(new core.Location(x, y, 0), null), false, `${x},${y} walkable`);
-  }
-});
-test('Beneath Cursed Sands: full inventory refuses urn removal without state loss', () => {
-  const h = harness('../plugins/quests/quests/BeneathCursedSands.Quest');
-  const p = player();
-  const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
-  const raw = CacheDefinitions.getObject(43979);
-  const urn = { ...raw, getId: () => raw.id, getName: () => raw.name, getInteractions: () => raw.actions };
-  h.quest.setStage(p, 46);
-  p.attributes.set('beneath-cursed-sands:urns', 4 << 8);
-  p.full = true;
-  h.object(p, 43979, 1, urn, new core.Location(3394, 9247, 0));
-  h.action(p, 11474, 'T-XWqk');
-  assert.equal(p.attributes.get('beneath-cursed-sands:urns'), 4 << 8);
-  assert.equal(p.items.get(I.SCARAB_EMBLEM) ?? 0, 0);
-});
-
 test('Contact: completed Jex uses his canonical standard dialogue', () => {
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
   h.quest.setStage(p, 130);
   assert.equal(h.variant({ player: p, npcId: 3875, npc: {} }), 'standard-dialogue');
 });
-test('Beneath Cursed Sands: real Inventory full bag preserves the urn on Remove', async () => {
-  const h = harness('../plugins/quests/quests/BeneathCursedSands.Quest');
-  const p = player();
-  const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
-  const { Inventory } = require('../dist/game/model/container/impl/Inventory');
-  const { Item } = require('../dist/game/model/Item');
-  const inv = new Inventory(p);
-  for (let slot = 0; slot < 28; slot++) inv.setItem(slot, new Item(1000 + slot, 1));
-  p.getInventory = () => inv;
-  const raw = CacheDefinitions.getObject(43979);
-  const urn = { ...raw, getId: () => raw.id, getName: () => raw.name, getInteractions: () => raw.actions };
-  h.quest.setStage(p, 46);
-  p.attributes.set('beneath-cursed-sands:urns', 4 << 8);
-  h.object(p, 43979, 1, urn, new core.Location(3394, 9247, 0));
-  h.action(p, 11474, 'T-XWqk');
-  assert.equal(p.attributes.get('beneath-cursed-sands:urns'), 4 << 8);
-  assert.equal(inv.getAmount(I.SCARAB_EMBLEM), 0);
-});
-

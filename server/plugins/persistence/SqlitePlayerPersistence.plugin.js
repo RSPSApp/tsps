@@ -547,7 +547,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     const hp = Skill.HITPOINTS.getIndex();
     skills.level[hp] = 10;
     skills.maxLevel[hp] = 10;
-    skills.experience[hp] = 1184;
+    skills.experience[hp] = SkillManager.getExperienceForLevel(10);
     return skills;
   }
 

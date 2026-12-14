@@ -18,10 +18,10 @@ import net.rsprot.protocol.game.incoming.clan.ClanChannelKickUser
 import net.rsprot.protocol.game.incoming.friendchat.FriendChatJoinLeave
 import net.rsprot.protocol.game.incoming.friendchat.FriendChatKick
 import net.rsprot.protocol.game.incoming.friendchat.FriendChatSetRank
-import net.rsprot.protocol.game.incoming.locs.OpLoc6V1
-import net.rsprot.protocol.game.incoming.locs.OpLoc6V2
-import net.rsprot.protocol.game.incoming.locs.OpLocTV1
+import net.rsprot.protocol.game.incoming.locs.ExamineLoc
+import net.rsprot.protocol.game.incoming.locs.ExamineLocV2
 import net.rsprot.protocol.game.incoming.locs.OpLocTV2
+import net.rsprot.protocol.game.incoming.locs.OpLocTV3
 import net.rsprot.protocol.game.incoming.locs.OpLocV2
 import net.rsprot.protocol.game.incoming.locs.OpLocV3
 import net.rsprot.protocol.game.incoming.messaging.MessagePrivate
@@ -35,14 +35,14 @@ import net.rsprot.protocol.game.incoming.misc.user.SendSnapshot
 import net.rsprot.protocol.game.incoming.misc.user.SetChatFilterSettings
 import net.rsprot.protocol.game.incoming.misc.user.SetHeading
 import net.rsprot.protocol.game.incoming.misc.user.Teleport
-import net.rsprot.protocol.game.incoming.npcs.OpNpc6
-import net.rsprot.protocol.game.incoming.npcs.OpNpcT
+import net.rsprot.protocol.game.incoming.npcs.ExamineNpc
+import net.rsprot.protocol.game.incoming.npcs.OpNpcTV2
 import net.rsprot.protocol.game.incoming.npcs.OpNpcV2
-import net.rsprot.protocol.game.incoming.objs.OpObj6
-import net.rsprot.protocol.game.incoming.objs.OpObjT
+import net.rsprot.protocol.game.incoming.objs.ExamineObjV2
+import net.rsprot.protocol.game.incoming.objs.OpObjTV2
 import net.rsprot.protocol.game.incoming.objs.OpObjV2
 import net.rsprot.protocol.game.incoming.players.OpPlayer
-import net.rsprot.protocol.game.incoming.players.OpPlayerT
+import net.rsprot.protocol.game.incoming.players.OpPlayerTV2
 import net.rsprot.protocol.game.incoming.resumed.ResumePObjDialog
 import net.rsprot.protocol.game.incoming.resumed.ResumePCountDialog
 import net.rsprot.protocol.game.incoming.social.FriendListAdd
@@ -174,19 +174,19 @@ class Upstream(
             is Teleport -> send(WorldOps.teleport(message.level, message.x, message.z))
             is OpPlayer -> send(TspsClientPacket.playerOp(PlayerOps.toTsps(message.op), message.index, message.controlKey))
             is OpNpcV2 -> if (message.op in 1..5) send(TspsClientPacket.npcOp(message.op, message.index, message.controlKey)) else DropCounter.up(message)
-            is OpNpc6 -> send(TspsClientPacket.examineNpc(message.id))
-            // Revision 242 added V3 (OPLOC*_V3, OPLOC6_V2, OPLOCT_V2) with three-byte loc ids; the live
-            // client sends those, and the V1/V2 forms decode the same fields.
+            is ExamineNpc -> send(TspsClientPacket.examineNpc(message.id))
+            // Three-byte loc ids use OpLocV3, ExamineLocV2 and OpLocTV3 in revision 243; the live
+            // client sends those, and the narrower forms decode the same fields.
             is OpLocV2 -> if (message.op in 1..5) locOp(message.op, message.id, message.x, message.z, message.subop.toInt(), message.controlKey) else DropCounter.up(message)
             is OpLocV3 -> if (message.op in 1..5) locOp(message.op, message.id, message.x, message.z, message.subop.toInt(), message.controlKey) else DropCounter.up(message)
-            is OpLoc6V1 -> send(WorldOps.examineLoc(message.id))
-            is OpLoc6V2 -> send(WorldOps.examineLoc(message.id))
+            is ExamineLoc -> send(WorldOps.examineLoc(message.id))
+            is ExamineLocV2 -> send(WorldOps.examineLoc(message.id))
             is OpObjV2 -> if (message.op in 1..5) send(WorldOps.obj(message.op, message.id, message.x, message.z, message.controlKey)) else DropCounter.up(message)
-            is OpObj6 -> send(WorldOps.examineObj(message.id, message.x, message.z))
+            is ExamineObjV2 -> send(WorldOps.examineObj(message.id, message.x, message.z))
             // OSRS sends item use and spells as one `T` packet; tsps has one for each.
-            is OpLocTV1 -> send(locT(message.id, message.x, message.z, message.selectedCombinedId, message.selectedSub, message.selectedObj, message.controlKey))
             is OpLocTV2 -> send(locT(message.id, message.x, message.z, message.selectedCombinedId, message.selectedSub, message.selectedObj, message.controlKey))
-            is OpObjT ->
+            is OpLocTV3 -> send(locT(message.id, message.x, message.z, message.selectedCombinedId, message.selectedSub, message.selectedObj, message.controlKey))
+            is OpObjTV2 ->
                 send(
                     if (message.selectedCombinedId == INVENTORY) {
                         WorldOps.itemOnObj(message.id, message.x, message.z, message.selectedCombinedId, message.selectedSub, message.selectedObj, message.controlKey)
@@ -194,7 +194,7 @@ class Upstream(
                         WorldOps.spellOnObj(message.id, message.x, message.z, message.selectedCombinedId, message.selectedSub, message.selectedObj, message.controlKey)
                     },
                 )
-            is OpNpcT ->
+            is OpNpcTV2 ->
                 send(
                     if (message.selectedCombinedId == INVENTORY) {
                         WorldOps.itemOnNpc(message.index, message.selectedCombinedId, message.selectedSub, message.selectedObj, message.controlKey)
@@ -202,7 +202,7 @@ class Upstream(
                         WorldOps.spellOnNpc(message.index, message.selectedCombinedId, message.selectedSub, message.selectedObj, message.controlKey)
                     },
                 )
-            is OpPlayerT ->
+            is OpPlayerTV2 ->
                 send(
                     if (message.selectedCombinedId == INVENTORY) {
                         WorldOps.itemOnPlayer(message.index, message.selectedCombinedId, message.selectedSub, message.selectedObj, message.controlKey)

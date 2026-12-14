@@ -13,36 +13,57 @@ diary (rev 235), which are Wiki only.
 - **They keep the player.** A monster that can't get to the player stands still and walks on when it can, in
   recording 551: a Tz-Kih stood 20 ticks at 2384,5095 with the player at 2384,5075, unclicked. It's the
   `combat:keep-target` flag. The Wiki has no rule for this.
-- **Yt-HurKot heal Jad only while beside him and not fighting.** All 21 heals in recordings 83 and 551 came with a
-  healer beside him facing him, none from one facing the player, over 29 healer-ticks of a healer facing the player
-  within 5 tiles of Jad. One run shows those 29, with the healers moving; in recording 3276 and two more public runs
-  no healer facing the player healed Jad either. The Wiki reads otherwise, "They can still heal if within the trigger
-  range and in combat with the player" (within 4 tiles of Jad on the TzHaar Fight Cave page, 5 on the Yt-HurKot
-  page); this goes with the recordings, as main already did (#2664).
+- **A healer fighting the player heals Jad visibly, every third action.** Its heal replaces an actual attack on
+  the player, so it comes only on a turn the healer could have attacked them — not while it is still walking to
+  them, out of reach — and so falls every third action (two attacks between, 12 ticks at its speed-4 attack —
+  slower than the silent turn of one left alone, below). It is shown in full: 5 hitpoints, the healer's animation
+  2639, graphic 444 at height 256 on Jad, a heal hitsplat and the selfheal sound (167). Every one of the 76 heals
+  of Jad that came with a hitsplat in the rev 243 runs (75 in the ninth, wave 63 alone; 1 in the first) came from a
+  healer in combat with the player; that the heal needs the player in reach is the shape of its replacing an
+  attack, not itself recorded (a healer out of reach still heals itself or a healer beside it under half health:
+  the first run's tick 3143 and captures 83 and 3276). Jad is then healed only
+  under half health, and only with the healer's own tile within 6 tiles of his south-west tile: every recorded heal
+  came from 6 or fewer, 14 at exactly 6, in all four directions, none from 7 (the one that measured 7 was the
+  healer's tile mid-step, counted from where it stepped to). The Wiki (TzHaar Fight Cave, monsters) has "within
+  melee range of it, or ... in combat with the player and within 4 tiles of Jad", the Yt-HurKot page "unable to
+  restore Jad's health if they are more than 5 tiles away": the ranges are beaten by the 6-tile heals. The older
+  claims that no healer fighting the player ever healed Jad — recordings 83 and 551 (rev 227): all 21 heals from
+  healers beside him, none from one fighting — predate the rework that made the healers lizard clerics, as #2664
+  had it.
 - **A healer lets go** of a player 10 or more tiles off, 9 or more ticks after it was last hit, and goes back to Jad.
   Wiki: "If the player is too far from the Yt-HurKot after attacking them, they will quickly lose aggression and
   re-target Jad". Both numbers are ours, from two recorded cases at 10 and 12 tiles, 9 and 10 ticks after the hit.
-- **A healer fighting the player heals itself or another healer**, never Jad. Wiki (TzHaar Fight Cave, monsters):
-  "Will sometimes heal themselves or adjacent Yt-HurKot that are below half hp if they cannot reach Jad." In the first
-  live run below (rev 243, tick 3143), a healer the player had just hit took its attack turn, with the player out of
-  its reach, to heal the healer beside it, then under half health (13 of 30 on its bar): 5, its heal animation 2639,
-  graphic 444 at height 64 on the other and the selfheal sound (167); Jad was as near. Recordings 83 (t8787) and 3276
-  (t18883) show a healer facing the player heal itself by 5 the same way, and in a public run all four fighting
-  healers attacked at least twice between heals. Ours: on its attack turn, in reach of the player or not, it heals
-  itself or a healer within 1 tile under half health by 5 in place of the attack, one at random if two can be healed,
-  then attacks twice before it can heal again (the Yt-MejKot's rule, with the same lizard-cleric animations). One heal
-  in that public run came from 2 tiles; ours keeps the Wiki's "adjacent". The first live run also has a healer that
-  had been fighting the player heal Jad from 3 tiles away: it had let go of the player first. When exactly live lets
-  go is not clear, so the rule above stays.
+- **A healer fighting the player heals itself or another healer first, then Jad.** Wiki (TzHaar Fight Cave,
+  monsters): "Will sometimes heal themselves or adjacent Yt-HurKot that are below half hp if they cannot reach Jad."
+  In the first live run below (rev 243, tick 3143), a healer the player had just hit took its attack turn, with the
+  player out of its reach, to heal the healer beside it, then under half health (13 of 30 on its bar): 5, its heal
+  animation 2639, graphic 444 at height 64 on the other and the selfheal sound (167); Jad was as near. Recordings 83
+  (t8787) and 3276 (t18883) show a healer facing the player heal itself by 5 the same way, and in a public run all
+  four fighting healers attacked at least twice between heals. The ninth live run shows the order: its poisoned
+  healer healed itself 8 times over its heal turns (ticks 93 to 208) with Jad under half health as near, and healed
+  him again from tick 148 on, once back above its own half. Ours: on its attack turn, in reach of the player or not,
+  it heals itself or a healer within 1 tile under half health by 5 in place of the attack, one at random if two can
+  be healed, then Jad (under half health, within 6 tiles of his south-west tile), then attacks twice before it can
+  heal again (the Yt-MejKot's rule, with the same lizard-cleric animations). One heal in that public run came from
+  2 tiles; ours keeps the Wiki's "adjacent".
+- **A healer not fighting the player heals Jad silently.** It makes for Jad and, its own tile within the 6 tiles
+  of his south-west tile, heals him on its attack turn every 4 ticks: 5 hitpoints, with the heal animation and
+  graphic 444 at height 256 on him — but no hitsplat and no sound, so only his health bar shows the heal. The bar
+  is the witness: through both runs it runs 5 above what his hitsplats
+  account for per attempt (the ninth run 30 above by tick 108, its 6 attempts, over the engine's 1-hitpoint regen;
+  the first 40 after 8), and the first run's attempts came with him at 139 to 146 hitpoints, so this heal has no
+  under-half gate. A fresh healer still walking in and one that had let the player go both do it (16 attempts over
+  the two runs; the ninth: ticks 54, 58, 101, 102, 105 and 106 — a healer beside him heals nothing more once it
+  fights, its heal then the visible one above).
 
 ## Live run (RSProx, rev 243)
 
-Eight live runs recorded with RSProx in December 2026 set the timings below: the first, wave 1 to the fire cape; the
+Nine live runs recorded with RSProx in December 2026 set the timings below: the first, wave 1 to the fire cape; the
 second, to a death on wave 31 after the elite diary's resurrection; the third, Yt-MejKot heals; the fourth, a logout
 requested mid-wave; the fifth, logging back in after it; the sixth, entering and a logout requested on wave 1; the
-seventh, logging back in and a double logout click on wave 2; the eighth, logging back in and leaving by the exit.
-Where the older notes above disagree, these recordings win, except the rule for a healer letting go, which they do not
-contradict often enough to change.
+seventh, logging back in and a double logout click on wave 2; the eighth, logging back in and leaving by the exit;
+the ninth, wave 63 alone, around the healers. Where the older notes above disagree, these recordings win, except the
+rule for a healer letting go, which they do not contradict often enough to change.
 
 - **Entering.** The player is put on 2411,5114 with TzHaar-Mej-Jal's "You're on your own now JalYt, prepare to fight
   for your life!" (broken after "for", as live) and, from the next tick, run to 2399,5089. Wave 1 comes on the tick
@@ -110,7 +131,9 @@ contradict often enough to change.
 - **Healers** come with the first hit on Jad, whatever it deals, once he is under 150 hitpoints, on the tick it lands:
   a 25 took him from 167 to 142 and called nobody, the next hit, a 0, brought all four. They stand on 2417,5080,
   2379,5105, 2379,5071 and 2403,5071. Each heal on
-  Jad shows the healer's animation 2639 and graphic 444 at height 256 on him.
+  Jad shows the healer's animation 2639 and graphic 444 at height 256 on him — with a hitsplat only while the
+  healer fights the player, every third action, with him under half health and the healer within 6 tiles of his
+  south-west tile; one left alone heals him silently every 4 ticks ("Monsters" above).
 - **Jad's kill line.** With his death animation, a tick after the killing hit when he stood still (later when he had
   just stepped; the same tick in 13 recorded kills, including ours): "Your TzTok-Jad kill count is: N." then
   "Duration: <col=ff0000>31:39</col>. Personal best: 28:10" (3,166 ticks from entering to that tick, 1,899.6 s, shown
@@ -122,8 +145,10 @@ contradict often enough to change.
 - **Jad's death.** In the stationary recording, graphic 453 at his centre comes 4 ticks after the killing hit,
   3 ticks into his death animation. The graphic follows the general NPC movement wait, preserving that animation
   offset when Jad was walking; this relative timing is covered by a native regression, not a moving-Jad live
-  recording. The player cheers (animation 862) when his body goes, and leaves 3 ticks later. His healers stay until
-  then. His Slayer credit comes with his kill count line, as his death animation starts (recorded, rev 243, tick
+  recording. The player cheers (animation 862) when his body goes, and leaves 3 ticks later. The healers still
+  alive go with the win, not later: their removal is the same tick as the player's, 3 ticks after his body (both
+  rev 243 runs — his removal at ticks 1083 and 3193, theirs at 1086 and 3196, with the teleport out and
+  TzHaar-Mej-Jal's cape line). His Slayer credit comes with his kill count line, as his death animation starts (recorded, rev 243, tick
   3187: the task's count, "You are granted an extra reward of 25k Slayer XP for slaying TzTok-Jad." and the
   experience, before the kill count line), through `slayer:credit-kill`, so his death event gives no second one. His
   drops and pet roll come from his death event, as his death animation ends, so the win waits for it. The win is
@@ -210,4 +235,12 @@ contradict often enough to change.
   wave. That is the general NPC death, not changed here.
 - The 1-tick gap between the player moving out after a death and TzHaar-Mej-Jal's line (ours says it on the move).
 - How a Yt-HurKot lets go of the player (issue #6492, point 3): the rule above comes from two cases. In the first live
-  run, healers that had fought the player went back to healing Jad, but when exactly they let go is not shown.
+  run, healers that had fought the player went back to healing Jad, but when exactly they let go is not shown. The
+  ninth run and the first each show two of the four healers let go together, on the same tick, with the other two
+  fighting on — what picks the two is not explained (time, distance and damage taken all fail over the 8 healers).
+- How long a healer left alone keeps healing Jad silently: the recordings show it in bursts of two heals (ticks 54 and 58,
+  101 and 105, and so on), each ended by the player hitting the healer again. Ours keeps it up as long as Jad is
+  under full health, as healers left alone are played to do; no recording has one left alone that long.
+- Whether Jad above half health is healed by a healer in combat with him: every heal of that kind came with him
+  under half (the silent one is recorded above half, at 139 to 146), so the in-combat gate is the Yt-MejKot's,
+  untested above it.

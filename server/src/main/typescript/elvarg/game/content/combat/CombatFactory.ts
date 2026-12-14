@@ -1929,11 +1929,11 @@ export class CombatFactory {
         Sounds.sendSound(player, Sound.PRAYER_REDEMPTION_HEAL);
         skills.setCurrentLevels(Skill.PRAYER, 0);
         skills.setCurrentLevels(Skill.HITPOINTS, hitpoints + Math.floor(skills.getMaxLevel(Skill.PRAYER) / 4));
-        player.sendMessage("You have run out of Prayer points!");
-        // One switch-off sound, as before with Redemption alone, and not one more on the
-        // same tick for every other prayer that was on.
-        PrayerHandler.deactivatePrayers(player, false);
-        Sounds.sendSound(player, Sound.PRAYER_TURN_OFF);
+        // Live: only Redemption goes off with the heal, without a message or switch-off sound. The
+        // other prayers stay on until processDrain's counter next fills (docs/prayer-drain.md).
+        player.setPrayerRunOutDeferred(true);
+        PrayerHandler.deactivatePrayer(player, PrayerHandler.REDEMPTION, false);
+        PrayerHandler.deactivatePrayer(player, PrayerHandler.VINDICATION, false);
     }
 
     /** Smite drains a quarter of the damage dealt from the target's Prayer, rounded down (Wiki: Smite). */

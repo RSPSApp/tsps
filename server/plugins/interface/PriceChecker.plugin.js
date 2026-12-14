@@ -59,7 +59,8 @@ class PriceCheckerContainer extends ItemContainer {
         continue;
       }
       const value = Math.max(0, Math.min(0x7fffffff, Number(item.getDefinition().getGrandExchangeValue()) || 0));
-      prices.push(BigInt(value) * BigInt(item.getAmount()));
+      // CS2 785 publishes unit prices. The display script (787) multiplies by quantity.
+      prices.push(BigInt(value));
       total += value * item.getAmount();
     }
     this.player

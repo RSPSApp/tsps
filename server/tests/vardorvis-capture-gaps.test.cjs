@@ -46,7 +46,7 @@ function fixture({ awakened = false, hp, quest = false } = {}) {
     const boss = {
         hp: hp ?? max,
         getHitpoints() { return this.hp; }, getMaxHitpoints: () => max,
-        setMaxHitpoints() {}, setHitpoints(value) { this.hp = value; }, setMovementSteps() {}, setFlag() {},
+        setMaxHitpoints() {}, setHitpoints(value) { this.hp = value; }, setMovementSteps() {}, flags: [], setFlag(name) { this.flags.push(name); },
         getDefinition: () => ({ getStats: () => [0, 0, 0, 0, 0] }), setCombatOverride() {},
         isRegistered: () => true, performAnimation() {}, setPositionToFace() {},
         getLocation: () => new Location(), getMovementQueue: () => movement,
@@ -236,6 +236,13 @@ test('the axes follow 3 ticks after the strangle lets go, and the escape line is
 
 test('the head lockout line is red, as rev 237 sends it', () => {
     assert.equal(Common.data.head.lockMessage, "<col=ff3045>You've been injured and can't use protection prayers!</col>");
+});
+
+test('he routefinds: the boss spawns with the smart-pathing flag (Wiki: "chase after players with routefinding")', t => {
+    t.mock.method(Barrier, 'raise', () => {});
+    const f = fixture();
+    spawnBoss({ ...f.session, fight: null });
+    assert.ok(f.boss.flags.includes('combat:smart-pathing'));
 });
 
 test('an axe prop rises with him, plays 10335 at eight ticks and goes two ticks after the first hit', t => {

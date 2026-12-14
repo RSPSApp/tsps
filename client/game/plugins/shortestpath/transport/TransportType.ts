@@ -48,6 +48,7 @@ export const TransportType = {
         { isTeleport: true, sharesDestinationsWith: "QUETZAL", differentialCostKey: "costQuetzalWhistle" }),
     SPIRIT_TREE: type("SPIRIT_TREE", "transports/spirit_trees.tsv", "useSpiritTrees", "costSpiritTrees", { radiusThreshold: 5 }),
     TELEPORTATION_ITEM: type("TELEPORTATION_ITEM", "transports/teleportation_items.tsv", null, "costNonConsumableTeleportationItems", { isTeleport: true }),
+    TELEPORTATION_TABLET: type("TELEPORTATION_TABLET", "transports/teleportation_tablets.tsv", null, "costNonConsumableTeleportationItems", { isTeleport: true }),
     TELEPORTATION_LEVER: type("TELEPORTATION_LEVER", "transports/teleportation_levers.tsv", "useTeleportationLevers", "costTeleportationLevers"),
     TELEPORTATION_MINIGAME: type("TELEPORTATION_MINIGAME", "transports/teleportation_minigames.tsv", "useTeleportationMinigames", "costTeleportationMinigames", { isTeleport: true }),
     TELEPORTATION_PORTAL: type("TELEPORTATION_PORTAL", "transports/teleportation_portals.tsv", "useTeleportationPortals", "costTeleportationPortals"),
@@ -62,4 +63,13 @@ export const TRANSPORT_TYPES: readonly TransportTypeDef[] = Object.values(Transp
 
 export function transportTypeByName(name: string): TransportTypeDef | undefined {
     return (TransportType as Record<string, TransportTypeDef>)[name];
+}
+
+/**
+ * TransportType.isItemTeleport: teleport items and teleport tablets, which share the item mode, the
+ * consumable cost and the planted spirit tree check. Upstream gives tablets their own on/off switch
+ * (useTeleportationTablets, default on); until that setting is ported they follow the item mode.
+ */
+export function isItemTeleport(type: TransportTypeDef): boolean {
+    return type === TransportType.TELEPORTATION_ITEM || type === TransportType.TELEPORTATION_TABLET;
 }

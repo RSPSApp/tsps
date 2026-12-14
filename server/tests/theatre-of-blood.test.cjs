@@ -1013,9 +1013,15 @@ test('the vault loot reaches the collection log once, and the category answers t
   Rewards.openLoot(solo);
   const obtained = hooks.custom.filter((entry) => entry.name === 'collection-log:obtain').map((entry) => entry.payload.itemId);
   assert.deepEqual(obtained.sort(), [I.HOLY_ORNAMENT_KIT, I.SANGUINE_DUST].sort(), 'the uniques/tertiaries log; Lil\' Zik goes through the pet delivery');
+  const tracked = hooks.custom.filter((entry) => entry.name === 'loot-tracker:add');
+  assert.equal(tracked.length, 1);
+  assert.equal(tracked[0].payload.source, 71);
+  assert.equal(tracked[0].payload.category, 3);
+  assert.deepEqual(tracked[0].payload.items.map(([id]) => id).sort(), [I.HOLY_ORNAMENT_KIT, I.SANGUINE_DUST].sort());
   hooks.custom = [];
   Rewards.openLoot(solo);
   assert.equal(hooks.custom.filter((entry) => entry.name === 'collection-log:obtain').length, 0, 'reopening adds nothing');
+  assert.equal(hooks.custom.filter((entry) => entry.name === 'loot-tracker:add').length, 0, 'reopening tracks nothing');
   Rewards.setLoot(solo, [{ id: I.VIAL_OF_BLOOD_2, amount: 8, loggedAmount: 5 }]);
   hooks.custom = [];
   Rewards.logLoot(solo);

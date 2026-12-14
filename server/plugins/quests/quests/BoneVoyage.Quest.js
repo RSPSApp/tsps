@@ -154,7 +154,10 @@ module.exports = function registerBoneVoyageQuest(api) {
   const SAWMILL_OPERATOR_NPC_ID = NpcIdentifiers.SAWMILL_OPERATOR; // 3101, Varrock and Hosidius
   const BERRY_NPC_ID = NpcIdentifiers.BERRY_3; // 7235, outside the Woodcutting Guild
   const APOTHECARY_NPC_ID = NpcIdentifiers.APOTHECARY; // 5036
-  const ODD_OLD_MAN_NPC_ID = NpcIdentifiers.ODD_OLD_MAN; // 1259
+  const ODD_OLD_MAN_NPC_ID = NpcIdentifiers.ODD_OLD_MAN; // 1259, the spawn; nameless since revision 243
+  // Revision 243: 1259 is a multinpc (varbit 16877) and interactions carry the named variant, 16895.
+  const ODD_OLD_MAN_IDS = new Set([ODD_OLD_MAN_NPC_ID, NpcIdentifiers.ODD_OLD_MAN_2]);
+  const isOddOldMan = (id) => ODD_OLD_MAN_IDS.has(id);
   const TALKING_SACK_NPC_ID = NpcIdentifiers.BONES; // 1266, talking_sack: the cache calls it "Bones", the chatbox "Sack"
   const DECK_GUARD_NPC_ID = NpcIdentifiers.BARGE_GUARD; // 7768, on the barge: Talk-to, Disembark
   const CANAL_GUARD_NPC_IDS = new Set([
@@ -936,7 +939,7 @@ module.exports = function registerBoneVoyageQuest(api) {
     }
 
     if (npcId === APOTHECARY_NPC_ID) return selectApothecaryVariant(player, stage);
-    if (npcId === ODD_OLD_MAN_NPC_ID) return selectOddOldManVariant(player, stage);
+    if (isOddOldMan(npcId)) return selectOddOldManVariant(player, stage);
     return null;
   }
 
@@ -1026,7 +1029,7 @@ module.exports = function registerBoneVoyageQuest(api) {
     // "Bones" never matches "Sack", so the clicked NPC's head was shown (rsprox_transcripts/232/03224.txt).
     // This covers every Odd Old Man conversation, including Rag and Bone Man I and II, where the sack
     // also shows head 1266 (rsprox_transcripts/232/03224.txt, 241/911571, 242/911688).
-    if (npcId === ODD_OLD_MAN_NPC_ID && event.step?.speaker === "Sack") {
+    if (isOddOldMan(npcId) && event.step?.speaker === "Sack") {
       event.speakerId = TALKING_SACK_NPC_ID;
       return;
     }
@@ -1220,7 +1223,7 @@ module.exports = function registerBoneVoyageQuest(api) {
         return;
       case "SFRpYT":
       case "9o4UIM": // the Odd Old Man hands over the bone charm
-        if (npcId !== ODD_OLD_MAN_NPC_ID) return;
+        if (!isOddOldMan(npcId)) return;
         if (!held(player, BONE_CHARM_ITEM_ID)) give(player, BONE_CHARM_ITEM_ID);
         player.setAttribute(CHARM_ATTRIBUTE, 1);
         syncProtectionVarbits(player);

@@ -35,3 +35,19 @@ test("Protect from Magic or Missiles negates the knockback", () => {
   assert.equal(specialNegated(false, true), true);
   assert.equal(specialNegated(false, false), false);
 });
+
+test("a Neitiznot shield caps thrower and female ice troll rocks at 2, at the roll (#6715 item 6)", () => {
+  const core = { ItemIdentifiers: { NEITIZNOT_SHIELD } };
+  const modify = _test.shieldedRockMaxHit(core);
+  const maxHit = (name, max, shield = NEITIZNOT_SHIELD, isNpc = true) => modify(
+    { isNpc: () => isNpc, getAsNpc: () => ({ getDefinition: () => ({ getName: () => name }) }) },
+    { isPlayer: () => true, getEquipment: () => ({ get: () => ({ getId: () => shield }) }) },
+    max);
+  for (const name of ["Ice troll female", "Frenzied ice troll female", "Thrower troll", "Thrower Troll"]) {
+    assert.equal(maxHit(name, 6), 2, name);
+  }
+  assert.equal(maxHit("Thrower troll", 10), 2, "Trollheim's 0-10 roll");
+  assert.equal(maxHit("Thrower troll", 6, -1), null, "no shield");
+  assert.equal(maxHit("Mountain troll", 6), null, "other trolls");
+  assert.equal(maxHit("Ice troll female", 1), 1, "never raised");
+});

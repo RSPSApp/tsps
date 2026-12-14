@@ -78,18 +78,19 @@ function eligible(player, task) {
 }
 
 /** A new job: one of the tasks the player can do, equal weights, 3-15 of it. */
-function assign(player, npc) {
+function assign(player, npc, asked) {
   const task = pick(data.tasks.filter((each) => eligible(player, each)));
   const state = { task, count: roll(3, 15), given: 0 };
   save(player, state);
-  tellTask(player, npc, state, INTRO);
+  tellTask(player, npc, state, asked, INTRO);
 }
 
-function tellTask(player, npc, state, lead) {
-  const { DialogueChainBuilder, NpcDialogue, OptionDialogue } = core;
+function tellTask(player, npc, state, asked, lead) {
+  const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, OptionDialogue } = core;
   const chain = new DialogueChainBuilder();
   let index = 0;
-  chain.add(new NpcDialogue(index++, npc, lead));
+  chain.add(new PlayerDialogue(index++, asked));
+  if (lead) chain.add(new NpcDialogue(index++, npc, lead));
   chain.add(new NpcDialogue(index++, npc, wording(state)));
   if (state.task.hint) {
     chain.add(new OptionDialogue(index, { executeOption: (option) => {
@@ -104,10 +105,10 @@ function ask(event) {
   const { player, option, npcId } = event;
   if (event.definition?.getName?.() !== NAME || !ASK.has(option)) return;
   event.end = true;
-  if (!core.WorldDefinition.isMembersWorld()) return void say(player, npcId, [["npc", FREE_WORLD]]);
+  if (!core.WorldDefinition.isMembersWorld()) return void say(player, npcId, [["player", option], ["npc", FREE_WORLD]]);
   const state = parse(player);
-  if (!state) return void assign(player, npcId);
-  tellTask(player, npcId, state, HELLO(player));
+  if (!state) return void assign(player, npcId, option);
+  tellTask(player, npcId, state, option); // the menu already greeted
 }
 
 /** What the player holds of the task's item: the real thing, and whether only banknotes. */

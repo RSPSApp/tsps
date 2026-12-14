@@ -1026,7 +1026,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
         if (!climbing) {
           climbing = true;
           // Outside, the player stands on the window's own tile, so the generic click has nothing to turn them to.
-          player.setPositionToFace(new Location(outside ? WINDOW_INSIDE.x : WINDOW_OUTSIDE.x, 3525, 0));
+          player.forcePositionToFace(new Location(outside ? WINDOW_INSIDE.x : WINDOW_OUTSIDE.x, 3525, 0));
           player.performAnimation(new api.core.Animation(CLIMB_ANIMATION));
           return;
         }

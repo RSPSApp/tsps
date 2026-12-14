@@ -70,6 +70,7 @@ function createPlayer(levels = { agility: 22, thieving: 20 }) {
     moveTo: (location) => { player.moved.push(location); player.location = location; },
     performAnimation: (animation) => { player.animation = animation; },
     setPositionToFace: (location) => { player.facing = location; },
+    forcePositionToFace: (location) => { player.facing = location; },
     getMovementQueue: () => {
       const queue = {
         didMovePreviousCycle: () => false,

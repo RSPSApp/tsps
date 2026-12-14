@@ -309,7 +309,7 @@ Man III among them, and the butterfly nets renamed insect nets). The gateway, se
 | Ram skull helm and Bonesack: Drop → Destroy | — | none (options come from the cache) |
 | Five new quests in the quest table: A New Leaf, Rag and Bone Man III, A Shell of a Friend, The Birds and the Wasps, The Graveyard (11 quest points) | None is implemented, so the quest cape (every cache quest) cannot be bought until they are | — |
 | `poh_options` (370) `doors_closed`/`icon_doors_closed` swapped 14/15; `fossil_driftnet` (607) `confirm_bank` 13 → 14, `cancel` 14 → 15; `tutorial_displayname` (558) −1; `displayname` (589) is gone (589 is `rag3_boss_overlay`); `quest_rating` (983) `close` 11 → 14 | — | none: House Options treats 14 and 15 alike, and nothing opens the others |
-| Three new weapons (Painted shortsword, Painted shortbow, Sedridor's staff), two new Eat items (Communication cabbage, Guthixian root: quest items) | `weapon-data` and `food-effects` tests | `sync:weapon-types`; the two listed as not food |
+| Three new weapons (Painted shortsword, Painted shortbow, Sedridor's staff), two new Eat items: Communication cabbage (an A New Leaf quest item) and Guthixian root (The Fractured Archive's practice-mode consumable: one per room entered, 20 Hitpoints and potion effects) | `weapon-data` and `food-effects` tests | `sync:weapon-types`; the two listed as not food. Gap: practice mode exists here but hands out no Guthixian root, and its Eat does nothing |
 | Map edits | Shortest Path routes on old collision | `node scripts/export-collision-map.cjs` |
 
 Unchanged, checked: `dump:ca-bosses` (92 monsters, same keys), `dump:construction` (no row gone,

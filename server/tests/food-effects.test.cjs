@@ -44,8 +44,9 @@ const NOT_FOOD = {
     "Spicy worm", "Tangled toads' legs", "Unfinished batta", "Unfinished bowl", "Unfinished crunchy",
   ],
   "Sliced before eating (Wiki)": ["Watermelon"],
-  "Revision 243 quest items (Eat beside Destroy in the cache); their quests are not implemented": [
-    "Communication cabbage", "Guthixian root",
+  "A New Leaf quest item (Wiki); the quest is not implemented": ["Communication cabbage"],
+  "The Fractured Archive practice-mode consumable (Wiki: one per room entered, 20 Hitpoints and potion effects); not handed out yet": [
+    "Guthixian root",
   ],
 };
 

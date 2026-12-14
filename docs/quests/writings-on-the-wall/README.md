@@ -36,7 +36,7 @@ No RSProx capture of this quest was available. Quest Helper's module (`TheWritin
   varp and `wotw_secondary` (6243).
 - The cache's NPC transforms key who is visible on `wotw`: Betty at Land's End 0-12, Hudson and the corporals 0-8, Betty outside
   her uncle's house 12-14 and inside 16-20, jailed 24-30; the Land's End body is inspectable at 4-6 and only
-  searchable at 0-2 and 8-12. The plugin's stages (1, 4, 8, 10/12, 16, 20, 22) sit inside those windows.
+  searchable at 0-2 and 8-12. The plugin's stages (1, 4, 8, 10/12, 14, 16, 20, 22) sit inside those windows.
 - Loc tiles (HF `dump:loc`, rev 242): Land's End bed 50789 (1514,3438), blood wall 50793 (1517,3439), shelves 50798 (1517,3437),
   Lan's bed 50799 (1496,3419); Hosidius front door 50800 (1785,3520), back door 50801 (1788,3527), window 50803 (1783,3525),
   compost bin 50808 (1786,3531), bookcase 50810 (1784,3523), basement table 50804 (1747,9935), drink shelves 50809 (1747,9938).

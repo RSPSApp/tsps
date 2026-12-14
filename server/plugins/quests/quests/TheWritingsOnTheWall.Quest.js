@@ -1010,15 +1010,19 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
 
   function windowClimb({ player, objectId }) {
     if (objectId !== WINDOW || stageOf(player) < STAGE_UNCLE || stageOf(player) >= STAGE_BASEMENT) return false;
+    const movement = player.getMovementQueue();
+    if (movement.isMovementBlocked()) return true;
     const outside = !inHouse(player);
     const start = player.getLocation().clone();
+    const privateArea = player.getPrivateArea();
     let climbing = false;
+    movement.setBlockMovement(true).reset();
     // As Ladders.plugin.js: a click that walked the player waits a tick after arriving, so the last
     // step is drawn before they turn; the move lands a tick after the climb starts.
     api.core.TaskManager.submit(new (class extends api.core.Task {
-      constructor() { super(1, player, !player.getMovementQueue().didMovePreviousCycle()); }
+      constructor() { super(1, player, !movement.didMovePreviousCycle()); }
       execute() {
-        if (!player.getLocation().equals(start)) return this.stop();
+        if (!player.getLocation().equals(start) || player.getHitpoints() <= 0 || player.getPrivateArea() !== privateArea) return this.stop();
         if (!climbing) {
           climbing = true;
           // Outside, the player stands on the window's own tile, so the generic click has nothing to turn them to.
@@ -1030,6 +1034,10 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
         player.moveTo(new Location(outside ? WINDOW_INSIDE.x : WINDOW_OUTSIDE.x, 3525, 0));
         if (outside) setFlag(player, "foundWindow");
         nothing(player, "You climb through the window.");
+      }
+      stop() {
+        movement.setBlockMovement(false);
+        super.stop();
       }
     })());
     return true;

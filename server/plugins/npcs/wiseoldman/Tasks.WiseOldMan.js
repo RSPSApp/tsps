@@ -90,7 +90,7 @@ function tellTask(player, npc, state, asked, lead) {
   const chain = new DialogueChainBuilder();
   let index = 0;
   chain.add(new PlayerDialogue(index++, asked));
-  chain.add(new NpcDialogue(index++, npc, lead));
+  if (lead) chain.add(new NpcDialogue(index++, npc, lead));
   chain.add(new NpcDialogue(index++, npc, wording(state)));
   if (state.task.hint) {
     chain.add(new OptionDialogue(index, { executeOption: (option) => {
@@ -108,7 +108,7 @@ function ask(event) {
   if (!core.WorldDefinition.isMembersWorld()) return void say(player, npcId, [["player", option], ["npc", FREE_WORLD]]);
   const state = parse(player);
   if (!state) return void assign(player, npcId, option);
-  tellTask(player, npcId, state, option, HELLO(player));
+  tellTask(player, npcId, state, option); // the menu already greeted
 }
 
 /** What the player holds of the task's item: the real thing, and whether only banknotes. */

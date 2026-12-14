@@ -944,7 +944,8 @@ test('a side tab, orb or prayer click leaves the open dialogue; only its own cha
   getQuickPrayers:()=>({handleWidgetAction:()=>false}),getDialogueManager:()=>({isActive:()=>true,getCurrent:()=>current,handleOption:option=>picked.push(option)})};
  try {
   for(const [owner,key] of stubbed)owner[key]=()=>false;
-  // The Inventory stone (161:62) as the capture's tab clicks send it (rsprox 1001334 tick 82), an orb, then a chat option.
+  // The Inventory stone (161:62), an orb, then a chat option. Live keeps a chat modal open across tab-stone
+  // clicks (rsprox 224/01533 line 4276, 226/01637 line 35617).
   for(const [groupId,childId] of [[161,62],[160,8],[chatbox,1]])
    await connection.dispatch([{type:'widget_action',widgetId:(groupId<<16)|childId,groupId,childId,buttonNum:1}]);
   connection.processTurnPackets();

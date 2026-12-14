@@ -118,6 +118,7 @@ export class ItemActionPacketListener {
         ?.getEquipmentType?.()
         ?.getSlot?.();
       if (Number.isInteger(equipSlot) && equipSlot >= 0) {
+        getEquipPacketListener().closeChatForGearChange(player);
         getEquipPacketListener().equip(player, itemId, slot, interfaceId);
         return true;
       }

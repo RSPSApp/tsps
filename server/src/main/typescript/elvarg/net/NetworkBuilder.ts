@@ -1115,6 +1115,7 @@ export class ClientConnection {
                   // Taking gear off never ends the attack, unlike a Wield from the inventory: live keeps
                   // punching through a Remove, and through one refused for lack of space
                   // (docs/weapon-switching.md), so unequip stays out of combat entirely.
+                  EquipPacketListener.closeChatForGearChange(this.player);
                   EquipPacketListener.unequip(this.player, equipmentSlot);
                 }
               } else if (!itemActionHandled && item?.getId?.() > 0 && actionPacket.buttonNum === 10) {
@@ -1906,6 +1907,7 @@ export class ClientConnection {
       // attack included: a gear change mid-fight drops the target, and only the arrow a
       // ranged weapon already fired still lands (docs/weapon-switching.md).
       player.clearPendingAction();
+      EquipPacketListener.closeChatForGearChange(player);
       EquipPacketListener.equip(player, packet.itemId, packet.slot, 3214);
       return;
     }

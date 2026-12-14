@@ -148,8 +148,16 @@ test('a login without "Stay logged in" gets a token that only resumes its sessio
 
   const second = await login('tokenuser', 'hunter22', tokens.LOGIN_FLAG_SESSION);
   assert.equal((await login('tokenuser', first.token, RESUME)).success, false, 'a new password login replaces it');
+  assert.equal((await login('tokenuser', 'wrong', tokens.LOGIN_FLAG_REMEMBER)).success, false);
+  assert.equal((await login('tokenuser', second.token, RESUME)).success, true, 'a refused login leaves it alone');
+  const remembered = await login('tokenuser', 'hunter22', tokens.LOGIN_FLAG_REMEMBER);
+  assert.equal((await login('tokenuser', second.token, RESUME)).success, false, 'a password login with "Stay logged in" ends it too');
+  const third = await login('tokenuser', 'hunter22', tokens.LOGIN_FLAG_SESSION);
+  assert.equal((await login('tokenuser', remembered.token, tokens.LOGIN_FLAG_TOKEN)).success, true);
+  assert.equal((await login('tokenuser', third.token, RESUME)).success, false, 'and a remembered login');
+  const last = await login('tokenuser', 'hunter22', tokens.LOGIN_FLAG_SESSION);
   hash = await PasswordUtil.generatePasswordHashWithSalt('changed22');
-  assert.equal((await login('tokenuser', second.token, RESUME)).success, false, 'a changed password ends it');
+  assert.equal((await login('tokenuser', last.token, RESUME)).success, false, 'a changed password ends it');
 
   const now = Date.now();
   const dropped = SessionTokens.issue('acc', 'hash', now);

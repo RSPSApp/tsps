@@ -125,6 +125,7 @@ for (const child of [72, 3]) {
 test("a resumed connection enters the game as Play does, without the welcome screen (issue 782)", async t => {
   const ready = captureEvents(t, "gameframe:ready");
   const shown = captureEvents(t, "welcome-screen:shown");
+  const greeted = captureEvents(t, "welcome-screen:greeted");
   for (const reconnect of [false, true]) {
     const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, frames: [], send(frame) { this.frames.push(Buffer.from(frame)); return true; },
       close() {}, onData() {}, onError() {}, onClose() {} };
@@ -151,6 +152,8 @@ test("a resumed connection enters the game as Play does, without the welcome scr
     const welcome = encodeWidgetSetRoot(WELCOME_SCREEN);
     assert.equal(channel.frames.some(frame => frame.includes(welcome)), !reconnect, "the welcome screen is for a login only");
     assert.equal(shown.includes(p), !reconnect);
+    assert.equal(greeted.includes(p), !reconnect, "no login tip on a reconnect");
+    assert.equal(channel.frames.some(frame => frame.includes("Welcome to ")), !reconnect, "nor the chatbox greeting");
     assert.equal(ready.filter(other => other === p).length, reconnect ? 1 : 0, "plugins waiting for Play restore their interfaces");
   }
 });

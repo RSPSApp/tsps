@@ -16,7 +16,8 @@ export interface SessionToken {
  * Reconnect tokens for logins without "Stay logged in" (LOGIN_FLAG_SESSION), so the client can
  * resume a dropped connection without keeping the password. Held in memory only: nothing is
  * remembered on the account, and a server restart asks for the password again. One per account,
- * as one login per account can be online. The token lasts the whole session rather than being
+ * as one login per account can be online; any later login of the account that is not the
+ * session resuming ends it. The token lasts the whole session rather than being
  * swapped on each use, so a reply lost on a bad connection can't lock the player out.
  */
 export class SessionTokens {
@@ -42,6 +43,10 @@ export class SessionTokens {
         }
         entry.expiresAt = Infinity;
         return entry;
+    }
+
+    static end(account: string): void {
+        SessionTokens.tokens.delete(account);
     }
 
     /** Its connection closed: a logout ends the session, a drop starts the lifetime. */

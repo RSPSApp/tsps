@@ -26,7 +26,7 @@ Raw wikitext (`?action=raw`, fetched 2026-11-14), sha256 of the bytes used:
 | [The Writing's on the Wall](https://oldschool.runescape.wiki/w/The_Writing%27s_on_the_Wall) | `7ff488f2e3b190473f15391d98edc235c697ebd5d799b5228cb734c4813dca52` |
 | [Transcript:The Writing's on the Wall](https://oldschool.runescape.wiki/w/Transcript:The_Writing%27s_on_the_Wall) | `f83af3f299303d1edda5182d0d5f6c795460fee32e8e457b716c3becc6f63d80` |
 
-No RSProx capture of this quest was available. Quest Helper's module (`TheWritingsOnTheWall.java`, read 2026-12-14) gives stage 14 for breaking into the uncle's house.
+No RSProx capture of this quest was available. Quest Helper's module (`TheWritingsOnTheWall.java`, read 2026-12-14) gives stage 14 for breaking into the uncle's house, 16 and 18 for talking to Betty in the basement and searching it, 24 to 26 for talking to Betty in the cell and removing the plank, and 28 for Jensen's house.
 
 ## Cache facts used
 
@@ -36,7 +36,7 @@ No RSProx capture of this quest was available. Quest Helper's module (`TheWritin
   varp and `wotw_secondary` (6243).
 - The cache's NPC transforms key who is visible on `wotw`: Betty at Land's End 0-12, Hudson and the corporals 0-8, Betty outside
   her uncle's house 12-14 and inside 16-20, jailed 24-30; the Land's End body is inspectable at 4-6 and only
-  searchable at 0-2 and 8-12. The plugin's stages (1, 4, 8, 10/12, 14, 16, 20, 22) sit inside those windows.
+  searchable at 0-2 and 8-12. The plugin's stages (1, 4, 8, 10/12, 14, 16, 18, 20, 22) sit inside those windows.
 - Loc tiles (HF `dump:loc`, rev 242): Land's End bed 50789 (1514,3438), blood wall 50793 (1517,3439), shelves 50798 (1517,3437),
   Lan's bed 50799 (1496,3419); Hosidius front door 50800 (1785,3520), back door 50801 (1788,3527), window 50803 (1783,3525),
   compost bin 50808 (1786,3531), bookcase 50810 (1784,3523), basement table 50804 (1747,9935), drink shelves 50809 (1747,9938).
@@ -48,7 +48,7 @@ The quest is registered in `QUESTS` (Quests.plugin.js) and has no gate: it is co
 ## Flight 2
 
 Stages chosen between the cache windows (the cache pins only the windows: Betty in the cell 24-30, the Piscarilius guards 22-32, Jensen's body 22-32,
-the cell blood wall 32-34, Hudson/the corporals/Edwards' body and blood at Shayzien 36-40): 24 in the cell, 26 plank out, 30 all Jensen clues found, 32 back in
+the cell blood wall 32-34, Hudson/the corporals/Edwards' body and blood at Shayzien 36-40): 24 in the cell, 26 Betty asked about a way out (Remove-plank shows at 25-35), 28 plank out (Jensen's house shows at 27-33), 30 all Jensen clues found, 32 back in
 the cell (Betty gone), 34 the cell wall read, 36 the war tent scene is done, 40 all Shayzien clues found. Stage 22 is only passed through (the arrest dialogue).
 
 - **open** The two Piscarilius guards are the cache's `wotw_soldier_cutscene_1/2` NPCs (16867/16872), spawned at guessed tiles (1757,3776) and (1757,3780);
@@ -92,7 +92,7 @@ Land's End and Hosidius loc interactions and the item/interface reads (interface
 scripts; they need no server-side content).
 
 Stage values chosen between the cache's visibility windows (the cache pins only the windows): 1 (told to find Hudson), 4 (permission), 8 (all
-Land's End evidence found), 12 (reported and at the uncle's house; 10 is not used), 14 (Betty met outside the house: the cache offers the window's Climb-through only at 13-15), 16 (basement), 20 (all Hosidius clues found), 22 (Piscarilius,
+Land's End evidence found), 12 (reported and at the uncle's house; 10 is not used), 14 (Betty met outside the house: the cache offers the window's Climb-through only at 13-15), 16 (basement), 18 (Betty spoken to there: the searches show from 17), 20 (all Hosidius clues found), 22 (Piscarilius,
 flight 2; not reachable until `setPiscariliusReady(true)`, which only flight 2 and the test call).
 
 Approximations and gaps, each listed so nothing is silently missing:
@@ -110,7 +110,7 @@ Approximations and gaps, each listed so nothing is silently missing:
 - **open** Hudson, the corporals and the Land's End witnesses stop answering from stage 9; the Wiki does not say what they do after the report.
 - **open** The basement is reached by teleport and left by the cache's ladder (loc 41428 at 1750,9933, Climb-up), which has no map counterpart, so the plugin supplies the destination (1785,3524) to the generic ladder event.
 - The window is used from the tile in front of it on the player's side (1783 or 1784, 3525), with the ladder climb (seq 828) after a one-tick wait when the click walked the player. The animation was matched by eye to quest footage; no recording shows it.
-- **open** The cache also blanks options at the basement (stage 16), cell wall (24) and Jensen's house (26) stages this server uses (issue 7891 covered the window only).
+- The cache blanks loc options outside `wotw` ranges, which the client applies and the server's loc definitions don't decode: basement body and bookcase 17-19, compost bin 17-41, cell wall 25-35, Jensen's body, wardrobe and bed 27-33, drawers 27-47. A stage change that moves a step must stay inside them.
 - **open** The window and the doors use a bounding box around the house (x 1784-1789, y 3521-3527) and teleports, not the loc geometry or collision; the tiles are not checked for walkability. The window sets the "found the window" flag only when climbed from outside.
 - **open** Betty's alibi answer is collected (varbit 16808) but not required for the report; the required evidence set and the flag levels are this server's reading of the Wiki and have no source.
 - **open** The Wiki marks parts of the transcript incomplete; those cases are not invented.

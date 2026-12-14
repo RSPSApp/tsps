@@ -289,6 +289,7 @@ test('Betty outside the uncle\'s house, then the Hosidius witnesses and Betty\'s
   assert.equal(flag(player, 'uncleJob'), true);
   talk(player, 'Betty', BETTY);
   assert.equal(lines(player)[0], 'Have you found anything yet?');
+  assert.equal(quest.getStage(player), 18, 'the cache offers the basement searches from 17');
   seed(player, { certificate: 2 });
   talk(player, 'Betty', BETTY);
   runAction(player);
@@ -424,6 +425,9 @@ test('Hosidius through the real dispatcher: locked doors, the window, the door s
   assert.equal(quest.getStage(player), 16);
   assert.equal(player.location.getY(), 9936, 'in the basement');
   assert.equal(owned(player, BETTY).filter((npc) => npc.getLocation().getY() === 9936).length, 1, 'Betty is in the basement');
+  talk(player, 'Betty', BETTY);
+  runAction(player);
+  assert.equal(quest.getStage(player), 18);
   assert.equal(object(player, 50804, 'Inspect'), true);
   choose(player, 1);
   assert.equal(lines(player)[0], "You can't inspect the victim's head as it has been completely removed.");
@@ -446,7 +450,7 @@ test('Hosidius through the real dispatcher: locked doors, the window, the door s
   assert.equal(player.getAttribute('writings-on-the-wall:flags').hosidiusHead, 2);
   assert.equal(item(player, ItemIdentifiers.LETTER_19, 'Read'), true);
   assert.deepEqual(player.opened.slice(-1), [986]);
-  assert.equal(quest.getStage(player), 16, 'Betty\'s Keystone Lodge answer is still missing');
+  assert.equal(quest.getStage(player), 18, 'Betty\'s Keystone Lodge answer is still missing');
   talk(player, 'Betty', BETTY);
   runAction(player);
   choose(player, 3);
@@ -530,13 +534,14 @@ test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the ce
     assert.equal(owned(player, BETTY).length >= 1, true);
     talk(player, 'Betty', BETTY);
     assert.deepEqual(lines(player), ['Have you found a way out yet?', 'Not yet.', "Please hurry. We need to find out what's happened."]);
+    assert.equal(quest.getStage(player), 26, 'the cache offers Remove-plank from 25');
     const cell = handlers.areas.find((area) => area.constructor.name === 'CellArea');
     assert.equal(cell.canTeleport(player), false);
     assert.equal(player.messages.at(-1), "A teleport block has been placed on this cell. You'll need to find another way out.");
     assert.equal(object(player, 50812, 'Remove-plank'), true);
     assert.equal(lines(player)[0], 'You remove a loose plank to reveal a gap in the wall.');
     runAction(player);
-    assert.equal(quest.getStage(player), 26);
+    assert.equal(quest.getStage(player), 28);
     assert.equal(player.getPacketSender().getVarbit(16834), 1);
     assert.equal(object(player, 50812, 'Climb-over'), true);
     assert.equal(player.messages.at(-1), 'You climb through the gap at the top of the wall.');
@@ -574,7 +579,7 @@ test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the ce
     choose(player, 2); // Search the drawers.
     assert.equal(lines(player)[0], 'You go to search the drawers and notice one is open. There is a dagger inside.');
     assert.equal(flag(player, 'piscDagger'), true);
-    assert.equal(quest.getStage(player), 26);
+    assert.equal(quest.getStage(player), 28);
     assert.equal(object(player, 63314, 'Search'), true);
     assert.equal(object(player, 63315, 'Search'), true);
     assert.equal(quest.getStage(player), 30, 'every Jensen clue found');
@@ -711,21 +716,22 @@ test('Port Piscarilius, Shayzien and the island ids are the cache names the hand
 test('every stage after a relog has its NPCs and a next action (no soft-lock), resolved through the real paths', () => {
   const npcsAt = {
     0: [16861, 16866, 16871, 16850], 1: [16861, 16866, 16871, 16850], 4: [16861, 16866, 16871, 16850], 8: [16861, 16866, 16871, 16850],
-    12: [16850, 16874, 16873], 14: [16850, 16874, 16873], 16: [16850, 16874, 16873], 20: [16850, 16874, 16873],
-    24: [16850, 16867, 16872], 26: [16850, 16867, 16872], 30: [16850, 16867, 16872], 32: [16867, 16872], 34: [],
+    12: [16850, 16874, 16873], 14: [16850, 16874, 16873], 16: [16850, 16874, 16873], 18: [16850, 16874, 16873], 20: [16850, 16874, 16873],
+    24: [16850, 16867, 16872], 26: [16850, 16867, 16872], 28: [16850, 16867, 16872], 30: [16850, 16867, 16872], 32: [16867, 16872], 34: [],
     36: [16861, 16866, 16871, 16875], 40: [16861, 16866, 16871, 16875], 44: [16861], 48: [16861],
   };
   const nextActions = {
-    4: [[50789, 'Inspect']], 14: [[50803, 'Climb-through']], 16: [[41428, 'Climb-up'], [41427, 'Climb-down'], [50804, 'Inspect'], [50810, 'Search'], [50808, 'Search']],
+    4: [[50789, 'Inspect']], 14: [[50803, 'Climb-through']], 16: [[41428, 'Climb-up'], [41427, 'Climb-down']],
+    18: [[41428, 'Climb-up'], [41427, 'Climb-down'], [50804, 'Inspect'], [50810, 'Search'], [50808, 'Search']],
     20: [[41427, 'Climb-down']],
-    24: [[50812, 'Remove-plank']], 26: [[50812, 'Climb-over'], [50815, 'Inspect'], [50819, 'Inspect'], [63314, 'Search'], [63315, 'Search']],
+    26: [[50812, 'Remove-plank']], 28: [[50812, 'Climb-over'], [50815, 'Inspect'], [50819, 'Inspect'], [63314, 'Search'], [63315, 'Search']],
     30: [[50812, 'Climb-over']], 32: [[63309, 'Inspect']], 36: [[63316, 'Inspect'], [63320, 'Inspect'], [63322, 'Search']],
     40: [[63325, 'Inspect'], [63327, 'Inspect'], [63326, 'Climb-up']], 44: [[63327, 'Inspect'], [63326, 'Climb-up']],
   };
   for (const [stage, ids] of Object.entries(npcsAt)) {
     const player = createPlayer();
     quest.setStage(player, Number(stage));
-    if (Number(stage) >= 26) seed(player, { plankRemoved: 1 }); // the login resends the saved flags
+    if (Number(stage) >= 28) seed(player, { plankRemoved: 1 }); // the login resends the saved flags
     login(player);
     login(player); // a second login (a relog) must not duplicate anything
     const present = spawned.filter((entry) => entry.owner === player && !entry.removed).map((entry) => entry.id).sort((a, b) => a - b);
@@ -747,6 +753,18 @@ test('a relog moves a save stuck at 12 on to the window stage only once Betty ha
   };
   assert.equal(stageAfterLogin(true), 14);
   assert.equal(stageAfterLogin(false), 12, 'still has to talk to Betty, which moves the stage itself');
+});
+
+test('a relog moves a save that already pulled the plank at 26 on to the Jensen stage', () => {
+  const stageAfterLogin = (flags) => {
+    const player = createPlayer();
+    quest.setStage(player, 26);
+    seed(player, flags);
+    login(player);
+    return quest.getStage(player);
+  };
+  assert.equal(stageAfterLogin({ plankRemoved: 1 }), 28);
+  assert.equal(stageAfterLogin({}), 26, 'still has to remove the plank');
 });
 
 test('Quest start to completion through the real dispatchers, with no gate, ending at value 48 with the rewards', () => {
@@ -775,6 +793,8 @@ test('Quest start to completion through the real dispatchers, with no gate, endi
   TaskManager.process();
   object(player, 50801, 'Open'); runAction(player);
   assert.equal(stage(), 16);
+  npc(player, BETTY); runAction(player);
+  assert.equal(stage(), 18);
   object(player, 41428, 'Climb-up');
   player.location = handlers.events.filter((entry) => entry.name === 'ladders:climbUp').at(-1).event.destination;
   // Betty is still in the basement: the house ladder leads back down to her, and up again.
@@ -791,8 +811,10 @@ test('Quest start to completion through the real dispatchers, with no gate, endi
   npc(player, BETTY); choose(player, 1); runAction(player);
   assert.equal(stage(), 24);
   // Port Piscarilius
-  object(player, 50812, 'Remove-plank'); runAction(player);
+  npc(player, BETTY);
   assert.equal(stage(), 26);
+  object(player, 50812, 'Remove-plank'); runAction(player);
+  assert.equal(stage(), 28);
   object(player, 50812, 'Climb-over');
   player.location = new api.core.Location(1754, 3779, 1);
   object(player, 50815, 'Inspect'); choose(player, 1); runAction(player); choose(player, 3); runAction(player); choose(player, 4); runAction(player);

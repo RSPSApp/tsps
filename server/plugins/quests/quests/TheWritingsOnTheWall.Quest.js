@@ -73,10 +73,12 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   const STAGE_UNCLE = 12;
   const STAGE_BREAK_IN = 14; // the cache offers the window's Climb-through at 13-15 only
   const STAGE_BASEMENT = 16;
+  const STAGE_SEARCH_BASEMENT = 18; // the cache offers the basement searches from 17
   const STAGE_CLUES = 20;
   const STAGE_PISCARILIUS = 22; // arrested at Port Piscarilius
   const STAGE_CELL = 24; // in the cell, looking for a way out
-  const STAGE_ESCAPED = 26; // the plank is out; Captain Jensen's house is next
+  const STAGE_WAY_OUT = 26; // the cache offers the cell wall's Remove-plank from 25
+  const STAGE_ESCAPED = 28; // the plank is out; Captain Jensen's house is next
   const STAGE_JENSEN_DONE = 30; // every clue in Jensen's house found; return to the cell
   const STAGE_CELL_BLOOD = 32; // back in the cell: Betty is gone and the east wall has a message
   const STAGE_DECODE = 34; // the wall is read; the letter can be decoded
@@ -410,7 +412,8 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
       uncleOutside(player);
     } else if (stage >= STAGE_BASEMENT && stage <= STAGE_CLUES) {
       uncleBasement(player, stage);
-    } else if (stage === STAGE_CELL) {
+    } else if (stage >= STAGE_CELL && stage < STAGE_ESCAPED) {
+      if (stage === STAGE_CELL) setStage(player, STAGE_WAY_OUT);
       say(player, BETTY_NPC_ID, [["N", "Have you found a way out yet?"], ["P", "Not yet."], ["N", "Please hurry. We need to find out what's happened."]]);
     } else if (stage >= STAGE_ESCAPED && stage < STAGE_CELL_BLOOD && !JENSEN_CLUES.some((name) => flagLevel(player, name) > 0)) {
       // The Wiki's transcript has no Betty line once Jensen's body has been seen, so none is invented.
@@ -475,6 +478,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   }
 
   function uncleBasement(player, stage) {
+    if (stage === STAGE_BASEMENT) setStage(player, STAGE_SEARCH_BASEMENT);
     const everything = stage >= STAGE_CLUES;
     if (everything) {
       play(player, [
@@ -1157,7 +1161,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
       if (stage >= STAGE_DECODE) return false;
       play(player, [["S", "You remove a loose plank to reveal a gap in the wall."], ["A", () => {
         setFlag(player, "plankRemoved");
-        if (stageOf(player) === STAGE_CELL) setStage(player, STAGE_ESCAPED);
+        if (stageOf(player) < STAGE_ESCAPED) setStage(player, STAGE_ESCAPED);
       }]]);
       return true;
     }
@@ -1571,6 +1575,8 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   function handleLogin({ player }) {
     // Saves that already met Betty outside the house were left at 12, where the window has no option.
     if (stageOf(player) === STAGE_UNCLE && askedOf(player)["betty:outside"]) setStage(player, STAGE_BREAK_IN);
+    // Saves that pulled the plank when that was stage 26 would be left with Jensen's house hidden.
+    if (stageOf(player) === STAGE_WAY_OUT && hasFlag(player, "plankRemoved")) setStage(player, STAGE_ESCAPED);
     sendFlags(player);
     refreshQuestList(player);
     syncNpcs(player);

@@ -38,8 +38,9 @@ const SPEC = Object.freeze({
   CHAMPION_SOUND: { CAST: 178, IMPACT: 1460, BURST: 5592, BURST_TILE: 5591, SUMMON: 5596, SWARM: 1478, BITE: 1481, RIFT: 5594, ENGULF: 5597 },
   RIFT_SEQ: { APPEAR: 9429, GONE: 9431 }, SWARM_SEQ: 1949,
   AKH: { SLASH: 390, SHADOW_RISE: 8970, SHADOW_ATTACK: 7617 },
-  AKH_GFX: { LIGHTNING_CAST: 2079, LIGHTNING: 2080, TELEPORT: 2078 },
-  AKH_SOUND: { SHADOW: 5595, SHADOW_2: 5587, SHADOW_ATTACK: 2707, TELEPORT: 198 },
+  AKH_GFX: { LIGHTNING_CAST: 2079, LIGHTNING: 2080, TELEPORT: 2078, SHADOW_MAGIC_IMPACT: 2076 },
+  AKH_SOUND: { SHADOW: 5595, SHADOW_2: 5587, SHADOW_ATTACK: 2707, TELEPORT: 198, SHADOW_CAST: 155, SHADOW_MAGIC_HIT: 163 },
+  SHADOW_CAST: 9144,
 });
 const MESSAGES = Object.freeze({
   SWARM: "@mes_hl_red@A swarm of scarabs appears!</col>",
@@ -286,6 +287,44 @@ function register(api, common) {
     }
     finished() {}
   }
+  /**
+   * The shadow: ranged while the Akh is above half her hitpoints, magic once she is below (the Wiki, Menaphite Akh).
+   * Live's throw is seq 7617 with sound 2707 (t8762); its cast seq 9144, sounds 155 and 163, and spot 2076 on the
+   * player 91 cycles on (t8966).
+   */
+  const akhBelowHalf = (fight) => {
+    const akh = fight?.akh;
+    const max = akh?.getMaxHitpoints?.() ?? 0;
+    return max > 0 && akh.getHitpoints() * 2 < max;
+  };
+  class AkhShadowCombat extends CombatMethod {
+    constructor() {
+      super();
+      this.npc = null;
+    }
+    magic() { return akhBelowHalf(akhFights.get(this.npc?.getOwner?.())); }
+    type() { return this.magic() ? CombatType.MAGIC : CombatType.RANGED; }
+    attackDistance() { return 7; }
+    playsOwnAttackSound() { return true; }
+    start(npc, target) {
+      this.npc = npc;
+      if (!target?.isPlayer?.()) return;
+      const sender = target.getPacketSender();
+      if (this.magic()) {
+        npc.performAnimation(new Animation(SPEC.SHADOW_CAST));
+        sender.sendSoundEffect(SPEC.AKH_SOUND.SHADOW_CAST, 1, 10, 255).sendSoundEffect(SPEC.AKH_SOUND.SHADOW_MAGIC_HIT, 1, 91, 255);
+        target.performGraphic(Graphic.delayed(SPEC.AKH_GFX.SHADOW_MAGIC_IMPACT, 91, 124));
+      } else {
+        npc.performAnimation(new Animation(SPEC.AKH.SHADOW_ATTACK));
+        sender.sendSoundEffect(SPEC.AKH_SOUND.SHADOW_ATTACK, 1, 0, 255);
+      }
+    }
+    hits(npc, target) {
+      this.npc = npc;
+      return [new PendingHit(npc, target, this, this.magic() ? 3 : 1)];
+    }
+    finished() {}
+  }
   function lightning(fight, npc, player) {
     const from = npc.getLocation(), to = player.getLocation();
     const dx = to.getX() - from.getX(), dy = to.getY() - from.getY();
@@ -325,6 +364,8 @@ function register(api, common) {
     player.getPacketSender().sendSoundEffect(SPEC.AKH_SOUND.TELEPORT, 1, 0, 255);
     npc.setNpcTransformationId(NPC.AKH_CHARGING);
     fight.darkness = { value: OVERLAY.START };
+    // The swap drops their targets; live's shadow keeps throwing through the darkness (t8852-t8962).
+    later(shadow, 1, () => { if (shadow.isRegistered?.() && akhFights.get(player) === fight) shadow.getCombat?.().attack(player); });
     later(npc, 1, () => {
       if (!fight.darkness) return;
       fight.darkness.mount = player.getPacketSender().mountSubInterface(OVERLAY.UID, OVERLAY.INTERFACE, 1, {
@@ -350,6 +391,9 @@ function register(api, common) {
     setFade(player, OVERLAY.CLEAR);
     if (dark.mount) player.getPacketSender().closeSubInterfaceMount(dark.mount);
     fight.akh.setNpcTransformationId(-1);
+    if (akhFights.get(player) === fight && fight.akh.isRegistered?.() && fight.akh.getHitpoints?.() > 0) {
+      fight.akh.getCombat?.().attack(player);
+    }
   }
   /** The player's hit on the charging Akh ends the darkness (t8857). */
   api.onCombatHitResolved(({ attacker, target }) => {
@@ -369,9 +413,9 @@ function register(api, common) {
   api.onCustomEvent("bcs:akh-ended", ({ player }) => {
     const fight = akhFights.get(player);
     if (!fight) return;
+    akhFights.delete(player);
     endDarkness(fight, player, false);
     if (fight.shadow?.isRegistered?.()) api.removeNpc(fight.shadow);
-    akhFights.delete(player);
   });
   api.onNpcDeath((event) => {
     const npc = event.npc;
@@ -401,6 +445,7 @@ function register(api, common) {
   api.registerNpcCombatMethodProvider([NPC.HEADGUARD], HeadGuardCombat, { singleton: false });
   api.registerNpcCombatMethodProvider([NPC.CHAMPION], ChampionCombat, { singleton: false });
   api.registerNpcCombatMethodProvider([NPC.AKH, NPC.AKH_CHARGING], AkhCombat, { singleton: false });
+  api.registerNpcCombatMethodProvider([NPC.AKH_SHADOW], AkhShadowCombat, { singleton: false });
 
   return { akhFights, endDarkness, coneTiles, ring };
 }

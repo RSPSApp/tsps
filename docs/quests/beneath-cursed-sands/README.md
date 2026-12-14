@@ -77,7 +77,8 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   - a copy at 3445,9248,2; the first entry takes the tablet and mould (t1942);
   - two scarab mages;
   - stairs down (t2168);
-  - the timed levers (t2290-t2476): too slow resets them;
+  - the timed levers (t2290-t2476): too slow resets them. The reset comes 101 ticks after the
+    pull (t2290-t2391, 60.6 s); the Wiki's walkthrough rounds it to "within 60 seconds";
   - the lower doors: the player stands on the door tile as it shuts behind, then walks on
     (t2536-t2540);
   - the plaques (t2547-t2589) and the urns;
@@ -96,6 +97,8 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   - the High Priest in Sophanem (t7761-t7800).
 - **The finale:** Maisa's line at 94, the camp walks at 96, then the Akh at 98 (t8449-t8745).
   - The Akh runs (Wiki) and casts darkness: the shadow, the charging form and the fade (t8852).
+  - The shadow throws (seq 7617, t8762) while the Akh is above half her hitpoints and casts
+    (seq 9144, spot 2076, t8966) below (Wiki). It keeps attacking through the darkness.
   - The fire leaves the fight; Osman at the camp starts it again (Wiki).
   - Osman departs at 102 (t9105-t9172).
 - **The ending:** at Sophanem (t9280-t9447), by Maisa or the High Priest. The partisan and
@@ -126,6 +129,11 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   Contact's mage combat has no summons, and no source gives the swarm's attack values.
 - **open** The Tombs of Amascut first-entry scene with Maisa (t9587-9653) and the lobby's book
   belong to the ToA plugin, which has neither.
+- **open** The Wiki says an owed keris partisan can also be had from Selim, but no transcript
+  gives his lines for it (his page has only the 60,000-coin sale), so only Maisa's tent hands
+  it over.
+- **open** The grave after an Akh death is at the camp scene's exit, 3369,2801, west of Osman;
+  the Wiki says "just south of Osman".
 - **open** No recording has Sophanem's plague cows and slaves on current ids, so they have no
   spawn rows.
 - **fixed** `QuestRuntime.startTranscript` did not name the transcript it played, so choice

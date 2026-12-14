@@ -1000,6 +1000,10 @@ test("the Akh fight left by the fire (Yes.) keeps the stage; Osman at the camp s
   const area = f.player.getPrivateArea();
   assert.ok(area?.sourceTile, "in the fight's copy");
   const fire = area.sourceTile(3370, 2796, 0); // the escape loc (t8745)
+  // A hit closes the menu (CombatFactory), and the shadow's throws reach the fire: start beside it, shadow down.
+  for (const shadow of npcsNear(f, C.NPC.AKH_SHADOW, 30)) require("../dist/plugins/PluginManager").PluginManager.removeNpc(shadow);
+  f.player.moveTo(new core.Location(fire.getX(), fire.getY() + 1, 0));
+  h.tick(f);
   await h.clickObject(f, C.LOC.FIRE_ESCAPE, [fire.getX(), fire.getY()]);
   await until(f, "Yes.");
   await h.choose(f, "Yes.");
@@ -1242,4 +1246,24 @@ test("Mehhar's menu after an answer leaves out only the option just asked (t3458
   await h.choose(f, ALL[2]);
   assert.equal(await menu(), [ALL[0], ALL[1], ALL[3]].join("|"), "t3535");
   await finish(f, [ALL[3]], 12);
+});
+
+test("the Akh's shadow throws while she is above half her hitpoints and casts below (the Wiki; seq 7617 t8762, 9144 t8966)", async (t) => {
+  const f = await toAkh(t);
+  for (let i = 0; i < 40 && h.stage(f) < C.STAGE.AKH_FIGHT; i++) { await finish(f, [], 10); h.tick(f); }
+  await finish(f, [], 10);
+  const [akh] = npcsNear(f, C.NPC.AKH, 30);
+  akh.getCombat().attack(f.player);
+  for (let i = 0; i < 60 && !npcsNear(f, C.NPC.AKH_SHADOW, 30).length; i++) fightTick(f);
+  const [shadow] = npcsNear(f, C.NPC.AKH_SHADOW, 30);
+  assert.ok(shadow, "the shadow rises");
+  const seqs = [];
+  const perform = shadow.performAnimation.bind(shadow);
+  shadow.performAnimation = (a) => { seqs.push(a.getId?.() ?? a.id); return perform(a); };
+  for (let i = 0; i < 12 && !seqs.includes(7617); i++) fightTick(f);
+  assert.ok(seqs.includes(7617) && !seqs.includes(9144), `throws above half: ${seqs}`);
+  akh.setHitpoints(Math.floor(akh.getMaxHitpoints() / 2) - 1);
+  seqs.length = 0;
+  for (let i = 0; i < 12 && !seqs.includes(9144); i++) fightTick(f);
+  assert.ok(seqs.includes(9144), `casts below half: ${seqs} ${JSON.stringify([shadow.isRegistered(), shadow.getCombat().getTarget()?.getUsername?.(), texts(f).slice(-3), tile(shadow), tile(f.player), akh.getHitpoints()])}`);
 });

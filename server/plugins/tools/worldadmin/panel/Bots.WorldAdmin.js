@@ -173,7 +173,7 @@
   function mount(container, host) {
     if (!document.getElementById("bots-panel-style")) document.head.append(el("style", { id: "bots-panel-style", text: STYLE }));
     var api = host.api, flash = host.flash;
-    var ui = { tab: "running", data: null, selected: { running: null, scripts: null, plans: null }, drafts: {}, targets: {}, editor: null, filter: "", note: null, visible: false, online: true, busy: false };
+    var ui = { tab: "plans", data: null, selected: { running: null, scripts: null, plans: null, runs: null }, drafts: {}, targets: {}, editor: null, filter: "", note: null, visible: false, online: true, busy: false };
     var timer = null;
 
     function call(path, body) {
@@ -286,62 +286,31 @@
         el("div", { class: "bp-row" }, [select, el("button", { type: "button", disabled: !real.length, onclick: function () { run("/api/bot-scripts/bot", { username: select.value, action: "stop" }, function () { say("Stopped the script on " + select.value); }); }, text: "Stop it" })])]);
     }
 
-    // ----- Plans -----
-    function plans() {
-      if (ui.editor) return planEditor();
-      var plan = ui.data.plans.filter(function (p) { return p.id === ui.selected.plans; })[0] || null;
-      var filter = ui.filter.toLowerCase();
-      var search = el("input", { type: "search", placeholder: "Find a plan", "aria-label": "Find a plan", oninput: function (e) { ui.filter = e.target.value; var pos = e.target.selectionStart; draw(); var again = container.querySelector("input[type=search]"); again.focus(); again.setSelectionRange(pos, pos); } });
-      search.value = ui.filter;
-      var items = [el("button", { type: "button", class: "primary", onclick: function () { ui.editor = { fresh: true, id: "", name: "", description: "", variables: {}, rows: [{ script: ui.data.scripts[0] && ui.data.scripts[0].id, count: 1, params: {} }] }; draw(); }, text: "+ New plan" }), search];
-      var shown = ui.data.plans.filter(function (p) { return !p.auto && (!filter || (p.name + " " + p.id + " " + p.description + " " + (p.category || "")).toLowerCase().indexOf(filter) >= 0); });
-      // Only plans have categories; a plan with none is listed last.
-      var order = (ui.data.categories || Object.keys(CATEGORIES)).concat([""]);
-      order.forEach(function (category) {
-        var inCategory = shown.filter(function (p) { return (p.category || "") === category; });
-        if (!inCategory.length) return;
-        items.push(el("div", { class: "bp-group", text: category ? CATEGORIES[category] || pretty(category) : "Other" }));
-        inCategory.forEach(function (p) {
-          items.push(el("button", { type: "button", class: "bp-item", role: "option", "aria-selected": String(!!plan && p.id === plan.id), onclick: function () { ui.selected.plans = p.id; draw(); } },
-            [el("span", { text: p.name }), el("small", { text: p.instances && p.instances.length ? p.instances.length + " running" : p.rows.reduce(function (n, r) { return n + (r.players ? r.players.length : Number(resolved(r.count, p, {})) || 0); }, 0) + " bots" })]));
+    // ----- Plans (the nested editor is panel/BotsPlans.WorldAdmin.js; this is its Run part: settings, trigger, who) -----
+    function runCard(plan) {
+      var vars = draftOf("plan:" + plan.id);
+      var target = targetOf("plan:" + plan.id);
+      // Only a plan of one bot (solo) runs on a player: any other always logs new bots in.
+      if (!plan.solo) target.kind = "bots";
+      var ready = target.kind === "bots" || target.players.length === 1;
+      var preview = el("div", { class: "bp-note", text: "Checking…" });
+      call("/api/bot-scripts/plan/parameters", { id: plan.id, variables: vars }).then(function (r) {
+        (r.rows || []).forEach(function (row) {
+          var cell = container.querySelector('td[data-row="' + row.row + '"]');
+          if (!cell) return;
+          cell.textContent = row.params.map(function (p) {
+            var value = p.value === undefined ? "–" : typeof p.value === "object" ? JSON.stringify(p.value) : String(p.value);
+            return p.label + " " + value + (p.variable ? " ($" + p.variable + ")" : p.set ? "" : " (default)");
+          }).join(" · ") || "no settings";
         });
-      });
-      var list = el("div", { class: "bp-list", role: "listbox", "aria-label": "Plans" }, items);
-      var detail;
-      if (!plan) {
-        detail = el("div", { class: "bp-card" }, [el("h3", { text: "Bot plans" }), el("p", { class: "bp-muted", text: "A plan is a set of scripts with how many run each and where. Pick one to run it, or make a new plan." })]);
-      } else {
-        var vars = draftOf("plan:" + plan.id);
-        var target = targetOf("plan:" + plan.id);
-        // Only a plan of one bot (solo) runs on a player: any other always logs new bots in.
-        if (!plan.solo) target.kind = "bots";
-        var ready = target.kind === "bots" || target.players.length === 1;
-        var preview = el("div", { class: "bp-note", text: "Checking…" });
-        call("/api/bot-scripts/plan/parameters", { id: plan.id, variables: vars }).then(function (r) {
-          (r.rows || []).forEach(function (row) {
-            var cell = container.querySelector('td[data-row="' + row.row + '"]');
-            if (!cell) return;
-            cell.textContent = row.params.map(function (p) {
-              var value = p.value === undefined ? "–" : typeof p.value === "object" ? JSON.stringify(p.value) : String(p.value);
-              return p.label + " " + value + (p.variable ? " ($" + p.variable + ")" : p.set ? "" : " (default)");
-            }).join(" · ") || "no settings";
-          });
-        }).catch(function () { /* the preview below says what is wrong */ });
-        var chosen = planTrigger(plan);
-        call("/api/bot-scripts/plan/preview", Object.assign({ id: plan.id, variables: vars }, chosen.id ? { trigger: chosen.id, ask: chosen.ask } : { trigger: "now" }, targetBody(target))).then(function (r) {
-          preview.replaceChildren(el("strong", { text: r.waits ? "Waits for " + r.waits + ", then fills up to " + r.bots + " bots. " : "Would log in " + r.bots + " bots" + (r.players ? " and use " + r.players + " players" : "") + ". " }),
-            r.problems && r.problems.length ? r.problems.join("; ") : (r.rows || []).map(function (row) { return row.count + " " + row.script; }).join(", "));
-          if (r.problems && r.problems.length) preview.className = "bp-note bad";
-        }).catch(function (e) { preview.className = "bp-note bad"; preview.textContent = e.message; });
-        detail = el("div", { class: "bp-card" }, [
-          el("h3", { text: plan.name }), plan.description ? el("p", { class: "bp-muted", text: plan.description }) : null,
-          el("table", { class: "bp-table" }, [el("tbody", {}, plan.rows.map(function (row, index) {
-            var s = scriptById(row.script);
-            // Its script's parameters as this plan sets them, filled in below (sdk.plan.parameters).
-            var params = el("td", { class: "bp-muted", "data-row": String(index), text: "…" });
-            return el("tr", {}, [el("td", { text: (row.players ? row.players.length : resolved(row.count, plan, vars)) + "×" }), el("td", { text: s ? s.name : row.script || "setup only" }),
-              el("td", { class: "bp-muted", text: row.players ? row.players.join(", ") : row.location ? row.location.x + ", " + row.location.y : "where you run it" }), params]);
-          }))]),
+      }).catch(function () { /* the preview below says what is wrong */ });
+      var chosen = planTrigger(plan);
+      call("/api/bot-scripts/plan/preview", Object.assign({ id: plan.id, variables: vars }, chosen.id ? { trigger: chosen.id, ask: chosen.ask } : { trigger: "now" }, targetBody(target))).then(function (r) {
+        preview.replaceChildren(el("strong", { text: r.waits ? "Waits for " + r.waits + ", then fills up to " + r.bots + " bots. " : "Would log in " + r.bots + " bots" + (r.players ? " and use " + r.players + " players" : "") + ". " }),
+          r.problems && r.problems.length ? r.problems.join("; ") : (r.rows || []).map(function (row) { return row.count + " " + row.script; }).join(", "));
+        if (r.problems && r.problems.length) preview.className = "bp-note bad";
+      }).catch(function (e) { preview.className = "bp-note bad"; preview.textContent = e.message; });
+      return el("div", { class: "bp-section" }, [
           Object.keys(plan.variables || {}).length ? el("div", { class: "bp-section" }, [el("h4", { text: "Plan settings" }), paramsForm(plan.variables, vars, draw)]) : null,
           planTriggerSection(plan),
           el("h4", { text: "Run" }),
@@ -355,12 +324,8 @@
                 say(r.instance + (r.waiting ? ": waiting for " + r.waiting : ": " + (r.players && r.players.length ? r.players.length + " players" : r.bots.length + " bots")) + (r.problems.length ? ". " + r.problems[0] : ""), false);
               });
             }, text: target.kind === "players" ? "Run on " + target.players[0] : "Run" }),
-            el("button", { type: "button", onclick: function () { ui.editor = JSON.parse(JSON.stringify(Object.assign({ variables: {} }, plan))); ui.editor.fresh = false; draw(); }, text: "Edit" }),
-            el("button", { type: "button", class: "danger", onclick: function () { if (confirm("Delete the plan " + plan.name + "?")) run("/api/bot-scripts/plan/delete", { id: plan.id }, function () { ui.selected.plans = null; say("Deleted " + plan.name); }); }, text: "Delete" }),
           ]),
-        ]);
-      }
-      return el("div", { class: "bp-body" }, [list, detail]);
+      ]);
     }
 
     /** The trigger a script or plan run waits for (`key`'s draft), or null to run now: { id, ask }. */
@@ -416,93 +381,33 @@
       })));
     }
 
-    function planEditor() {
-      var plan = ui.editor;
-      var scriptsAll = ui.data.scripts;
-      var name = el("input", { type: "text", maxlength: 48, oninput: function (e) {
-        plan.name = e.target.value;
-        if (plan.fresh) plan.id = plan.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-      } });
-      name.value = plan.name;
-      var category = el("select", { "aria-label": "Category", onchange: function (e) { plan.category = e.target.value || undefined; } }, [el("option", { value: "", text: "None" })].concat((ui.data.categories || Object.keys(CATEGORIES)).map(function (id) { var o = el("option", { value: id, text: CATEGORIES[id] || pretty(id) }); o.selected = plan.category === id; return o; })));
-      var description = el("input", { type: "text", maxlength: 200, oninput: function (e) { plan.description = e.target.value; } });
-      description.value = plan.description || "";
-      var rowCards = plan.rows.map(function (row, index) {
-        var script = scriptById(row.script);
-        var pick = el("select", { "aria-label": "Script of row " + (index + 1), onchange: function (e) { row.script = e.target.value; row.params = {}; draw(); } }, scriptsAll.map(function (s) {
-          var option = el("option", { value: s.id, text: s.name });
-          option.selected = s.id === row.script;
-          return option;
-        }));
-        var count = el("input", { type: "text", "aria-label": "How many", placeholder: "1, or $variable", style: "width:110px", onchange: function (e) {
-          var text = e.target.value.trim();
-          row.count = /^\$/.test(text) ? text : Number(text) || 1;
-        } });
-        count.value = row.count === undefined ? "" : row.count;
-        var tile = { at: row.location };
-        return el("div", { class: "bp-plan-row" }, [
-          el("div", { class: "bp-row" }, [el("strong", { text: "Row " + (index + 1) }), pick, row.players ? el("span", { class: "bp-muted", text: "players: " + row.players.join(", ") }) : [el("span", { class: "bp-muted", text: "×" }), count],
-            el("button", { type: "button", class: "small danger", disabled: plan.rows.length < 2, onclick: function () { plan.rows.splice(index, 1); draw(); }, text: "Remove" })]),
-          paramInput("at", { type: "tile", label: "Where (optional)" }, tile, function () { row.location = tile.at; }),
-          script ? el("details", {}, [el("summary", { text: "Settings of " + script.name }), paramsForm(script.params, row.params || (row.params = {}), null)]) : null,
-        ]);
-      });
-      var variables = Object.keys(plan.variables || {}).map(function (key) {
-        var spec = plan.variables[key];
-        var type = el("select", { "aria-label": "Type of " + key, onchange: function (e) { spec.type = e.target.value; if (spec.type === "choice" && !spec.choices) spec.choices = ["a", "b"]; draw(); } }, VAR_TYPES.map(function (t) { var o = el("option", { value: t, text: t }); o.selected = spec.type === t; return o; }));
-        var label = el("input", { type: "text", "aria-label": "Label of " + key, placeholder: "Label", onchange: function (e) { spec.label = e.target.value; } });
-        label.value = spec.label || "";
-        var def = el("input", { type: spec.type === "number" ? "number" : "text", "aria-label": "Default of " + key, placeholder: "Default", onchange: function (e) { spec.default = spec.type === "number" ? Number(e.target.value) : spec.type === "boolean" ? e.target.value === "true" : e.target.value; } });
-        def.value = spec.default === undefined ? "" : spec.default;
-        var choices = spec.type === "choice" ? el("input", { type: "text", "aria-label": "Choices of " + key, placeholder: "Choices, comma apart", onchange: function (e) { spec.choices = e.target.value.split(",").map(function (c) { return c.trim(); }).filter(Boolean); } }) : null;
-        if (choices) choices.value = (spec.choices || []).join(", ");
-        return el("div", { class: "bp-row" }, [el("code", { text: "$" + key }), type, label, def, choices, el("button", { type: "button", class: "small danger", onclick: function () { delete plan.variables[key]; draw(); }, text: "Remove" })]);
-      });
-      var valid = plan.name.trim() && plan.id && plan.rows.length && plan.rows.every(function (r) { return r.script; });
-      var triggerPick = el("select", { onchange: function (e) { plan.trigger = e.target.value ? { id: e.target.value, ask: !!(plan.trigger && plan.trigger.ask) } : null; draw(); } },
-        [el("option", { value: "", text: "None: deployed by hand only" })].concat((ui.data.triggers || []).map(function (t) { return el("option", { value: t.id, text: t.name }); })));
-      triggerPick.value = plan.trigger ? plan.trigger.id : "";
-      var triggerAsk = el("input", { type: "checkbox", disabled: !plan.trigger, onchange: function (e) { if (plan.trigger) plan.trigger.ask = e.target.checked; } });
-      triggerAsk.checked = !!(plan.trigger && plan.trigger.ask);
-      return el("div", { class: "bp-card" }, [
-        el("h3", { text: plan.fresh ? "New plan" : "Edit " + plan.name }),
-        el("div", { class: "bp-field" }, [el("label", { text: "Name" }), name]),
-        el("div", { class: "bp-field" }, [el("label", { text: "Description" }), description]),
-        el("div", { class: "bp-field" }, [el("label", { text: "Category" }), category]),
-        el("div", { class: "bp-section" }, [el("h4", { text: "Rows: what runs, how many, where" })].concat(rowCards, [el("div", { class: "bp-actions" }, [el("button", { type: "button", onclick: function () { if (plan.rows.length < 12) { plan.rows.push({ script: scriptsAll[0] && scriptsAll[0].id, count: 1, params: {} }); draw(); } }, text: "+ Add a row" })])])),
-        el("div", { class: "bp-section" }, [el("h4", { text: "Plan settings (optional, asked when the plan runs)" })].concat(variables, [el("div", { class: "bp-actions" }, [el("button", { type: "button", onclick: function () {
-          var n = 1; while (plan.variables["setting" + n]) n++;
-          plan.variables["setting" + n] = { type: "number", label: "Setting " + n, default: 1, min: 0, max: 50 };
-          draw();
-        }, text: "+ Add a setting" }), el("span", { class: "bp-muted", text: "Use it in a row as $name (count or a script setting)." })])])),
-        el("div", { class: "bp-section" }, [el("h4", { text: "Trigger (optional): when a run of this plan logs its bots in" }),
-          el("div", { class: "bp-field" }, [el("label", { text: "Trigger" }), triggerPick]),
-          el("label", { class: "bp-row" }, [triggerAsk, el("span", { text: "Ask the waiting player first by default" })]),
-          el("p", { class: "bp-muted", text: "A row's count is how many players the trigger fills that row's place to. Run the plan after saving: it waits for the trigger." })]),
-        el("div", { class: "bp-actions" }, [
-          el("button", { type: "button", class: "primary", disabled: ui.busy || !valid, onclick: function () {
-            var body = { id: plan.id, name: plan.name, description: plan.description, category: plan.category, variables: plan.variables, trigger: plan.trigger || null, rows: plan.rows.map(function (r) { return { script: r.script, count: r.count, players: r.players, params: r.params, location: r.location }; }) };
-            run("/api/bot-scripts/plan/save", body, function () { ui.selected.plans = plan.id; ui.editor = null; say("Saved " + plan.name); });
-          }, text: "Save plan" }),
-          el("button", { type: "button", onclick: function () { ui.editor = null; draw(); }, text: "Cancel" }),
-        ]),
-      ]);
-    }
-
     // ----- frame -----
+    /** What the plan and world views get: the data, the calls, and the Run part of a plan (its settings, trigger, who). */
+    function context() {
+      return { data: ui.data, ui: ui, call: call, run: run, say: say, draw: draw, refresh: refresh, flash: flash, runCard: runCard };
+    }
+    var TABS = [["running", "Bots"], ["plans", "Plans"], ["runs", "Running plans"], ["startup", "Startup"], ["map", "Map"], ["players", "Players"]];
     function draw() {
       if (!ui.data) { container.replaceChildren(el("p", { class: "bp-muted", text: ui.note ? ui.note.text : "Loading bots…" })); return; }
-      var tabs = [["running", "Running (" + ui.data.bots.length + ")"], ["plans", "Plans"]];
-      var focus = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("aria-label");
-      var view = ui.tab === "plans" ? plans() : running();
+      var runs = 0;
+      ui.data.plans.forEach(function (p) { runs += (p.instances || []).length; });
+      var labels = { running: "Bots (" + ui.data.bots.length + ")", runs: "Running plans (" + runs + ")" };
+      var ctx = context();
+      var view;
+      if (ui.tab === "plans") view = window.LocalBotsPlans.plansView(ctx);
+      else if (ui.tab === "runs") view = window.LocalBotsPlans.runsView(ctx);
+      else if (ui.tab === "startup") view = window.LocalBotsPlans.startupView(ctx);
+      else if (ui.tab === "map") view = window.LocalBotsWorld.mapView(ctx);
+      else if (ui.tab === "players") view = window.LocalBotsWorld.playersView(ctx);
+      else view = running();
+      if (ui.tab !== "map" && ui.tab !== "players") ui.worldPaint = null;
       container.replaceChildren(el("div", { class: "bp" }, [
-        el("div", { class: "bp-tabs", role: "tablist" }, tabs.map(function (t) {
-          return el("button", { type: "button", role: "tab", "aria-selected": String(ui.tab === t[0]), onclick: function () { ui.tab = t[0]; ui.editor = null; ui.note = null; draw(); }, text: t[1] });
+        el("div", { class: "bp-tabs", role: "tablist" }, TABS.map(function (t) {
+          return el("button", { type: "button", role: "tab", "aria-selected": String(ui.tab === t[0]), onclick: function () { ui.tab = t[0]; ui.note = null; ui.startup = null; draw(); }, text: labels[t[0]] || t[1] });
         })),
         ui.note ? el("div", { class: "bp-note " + (ui.note.bad ? "bad" : ui.note.ok ? "ok" : ""), role: "status", text: ui.note.text }) : null,
         view,
       ]));
-      void focus;
     }
 
     return function update(visible, serverOnline) {
@@ -514,7 +419,10 @@
       if (!ui.online) { container.replaceChildren(el("p", { class: "bp-muted", text: "Start the server to manage bots." })); return; }
       refresh();
       // Keep bots and who is online fresh, but never while a form is being edited.
-      timer = setInterval(function () { if (ui.tab === "running" && !ui.busy && !container.contains(document.activeElement)) refresh(); }, 5000);
+      timer = setInterval(function () {
+        if (ui.tab === "map" || ui.tab === "players") { window.LocalBotsWorld.refresh(context()); return; }
+        if ((ui.tab === "running" || ui.tab === "runs") && !ui.busy && !container.contains(document.activeElement)) refresh();
+      }, 2500);
     };
   }
 

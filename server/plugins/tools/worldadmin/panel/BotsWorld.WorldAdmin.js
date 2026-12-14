@@ -1,0 +1,342 @@
+"use strict";
+// The Bots section's world views: a map of every player online with the paths they have walked, a list of all
+// players with the plan each belongs to, and one player's details (levels, items, bank, quests, Grand Exchange).
+// The map draws the same overhead tiles as the legacy bots panel (64-tile regions from the minimap service) and
+// puts the players on them as dots and paths; bots of one plan share one colour.
+//
+//   window.LocalBotsWorld = { mapView(ctx), playersView(ctx), refresh(ctx) }
+//   ctx: { data, call(path, body), say(text, bad), draw(), ui }
+(function () {
+  var TILES = "https://rsps.app/api/rsps/minimap";
+  var REGION = 64;
+  var SCALES = [0.5, 1, 2, 3, 4, 6, 8, 12, 16];
+  var NO_PLAN = "#9aa0a6";
+  var STYLE = [
+    ".bw-map{position:relative;height:540px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#0d0e10;cursor:grab;touch-action:none;user-select:none}",
+    ".bw-map.drag{cursor:grabbing}.bw-tiles,.bw-svg{position:absolute;inset:0}.bw-svg{width:100%;height:100%}",
+    ".bw-tiles img{position:absolute;max-width:none;image-rendering:pixelated;pointer-events:none;-webkit-user-drag:none}",
+    ".bw-dot{cursor:pointer}.bw-status{position:absolute;left:8px;bottom:6px;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:var(--muted);font-size:.82em}",
+    ".bw-layout{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:12px;align-items:start}@media(max-width:900px){.bw-layout{grid-template-columns:1fr}}",
+    ".bw-filters{display:flex;flex-direction:column;gap:4px;border:1px solid var(--rule);border-radius:8px;padding:8px;background:var(--panel-deep);max-height:600px;overflow:auto}",
+    ".bw-filters label{display:flex;gap:6px;align-items:center;cursor:pointer}.bw-sw{width:12px;height:12px;border-radius:50%;flex:0 0 auto}",
+    ".bw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:4px}",
+    ".bw-slot{position:relative;border:1px solid var(--rule);border-radius:4px;min-height:44px;padding:2px;background:var(--field);text-align:center;font-size:.72em;overflow:hidden}",
+    ".bw-slot img{display:block;margin:0 auto;max-width:36px;max-height:32px}.bw-slot b{position:absolute;left:3px;top:1px;color:#f6c765;font-size:1.05em}",
+    ".bw-skills{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:4px}.bw-skills div{border:1px solid var(--rule);border-radius:4px;padding:3px 6px;background:var(--field)}",
+    ".bw-q{display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid var(--rule);padding:2px 0}",
+    ".bp-actions label.bp-row{display:inline-flex;align-items:center;gap:6px}.bw-row{cursor:pointer}.bw-row:hover{background:var(--info-bg)}.bw-row[aria-selected=true]{background:var(--info-bg);outline:1px solid var(--accent)}",
+  ].join("\n");
+
+  function el(tag, props, children) {
+    var node = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (key) {
+      var value = props[key];
+      if (key === "text") node.textContent = value;
+      else if (key.slice(0, 2) === "on") node.addEventListener(key.slice(2), value);
+      else if (value === true) node.setAttribute(key, "");
+      else if (value !== false && value !== null && value !== undefined) node.setAttribute(key, value);
+    });
+    [].concat(children || []).flat(2).forEach(function (child) {
+      if (child !== null && child !== undefined && child !== false) node.append(child.nodeType ? child : document.createTextNode(String(child)));
+    });
+    return node;
+  }
+  var svg = function (tag, attrs) {
+    var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+    return node;
+  };
+
+  /** One colour per run (castle-wars_1, ...), the same wherever it shows: the map, the list, the filter. */
+  function colourOf(run) {
+    if (!run) return NO_PLAN;
+    var hash = 0;
+    for (var i = 0; i < run.length; i++) hash = (hash * 31 + run.charCodeAt(i)) >>> 0;
+    return "hsl(" + (hash % 360) + ",70%," + (55 + (hash >> 9) % 15) + "%)";
+  }
+  var runLabel = function (run) { return run || "No plan"; };
+
+  // ---- fetching the world ------------------------------------------------------------------------
+
+  /** Asks the server where everyone is, then lets the open view repaint in place. */
+  function refresh(ctx) {
+    var ui = ctx.ui;
+    if (ui.worldBusy) return Promise.resolve();
+    ui.worldBusy = true;
+    return ctx.call("/api/bot-scripts/world").then(function (world) {
+      ui.world = world;
+      ui.worldBusy = false;
+      if (ui.worldPaint) ui.worldPaint();
+    }).catch(function (error) { ui.worldBusy = false; ctx.say(error.message, true); });
+  }
+
+  /** The runs and how many players each has: when it changes the filter is drawn again. */
+  function runSignature(world) { return world ? JSON.stringify([world.runs, (world.players || []).map(function (p) { return p.run; }).sort()]) : ""; }
+  function runs(world) { return (world && world.runs ? world.runs : []).map(function (r) { return r.run; }); }
+  function visible(ui, player) {
+    var f = ui.worldFilter || (ui.worldFilter = { hidden: {}, only: "", text: "" });
+    var key = player.run || "";
+    if (f.hidden[key]) return false;
+    if (f.only && f.only !== key && !(f.only === "__none" && !player.run)) return false;
+    if (f.text && (player.username + " " + (player.run || "") + " " + (player.script || "")).toLowerCase().indexOf(f.text.toLowerCase()) < 0) return false;
+    return true;
+  }
+
+  /** Run filter: the chips both views share (show or hide a plan's players, with its colour). */
+  function filterBox(ctx, onChange) {
+    var ui = ctx.ui;
+    var world = ui.world || { players: [], runs: [] };
+    var f = ui.worldFilter || (ui.worldFilter = { hidden: {}, only: "", text: "" });
+    var counts = {};
+    world.players.forEach(function (p) { counts[p.run || ""] = (counts[p.run || ""] || 0) + 1; });
+    var keys = [""].concat(runs(world));
+    var box = el("div", { class: "bw-filters", role: "group", "aria-label": "Plans on the map" }, [
+      el("input", { type: "search", placeholder: "Find a player or plan", "aria-label": "Find a player or plan", value: f.text, oninput: function (e) { f.text = e.target.value; onChange(); } }),
+      el("div", { class: "bp-actions" }, [
+        el("button", { type: "button", class: "small", onclick: function () { f.hidden = {}; f.only = ""; ctx.draw(); }, text: "All" }),
+        el("button", { type: "button", class: "small", onclick: function () { keys.forEach(function (k) { f.hidden[k] = true; }); ctx.draw(); }, text: "None" }),
+      ]),
+    ].concat(keys.map(function (key) {
+      return el("label", { title: key ? "Only show " + key : "Players that run no plan" }, [
+        el("input", { type: "checkbox", checked: !f.hidden[key], "aria-label": "Show " + runLabel(key), onchange: function (e) { if (e.target.checked) delete f.hidden[key]; else f.hidden[key] = true; onChange(); } }),
+        el("span", { class: "bw-sw", style: "background:" + colourOf(key) }),
+        el("span", { text: runLabel(key) + " (" + (counts[key] || 0) + ")" }),
+        key ? el("button", { type: "button", class: "small", title: "Show only this plan", onclick: function (e) { e.preventDefault(); f.hidden = {}; keys.forEach(function (k) { if (k !== key) f.hidden[k] = true; }); ctx.draw(); }, text: "only" }) : null,
+      ]);
+    })));
+    return box;
+  }
+
+  // ---- the map -------------------------------------------------------------------------------------
+
+  function mapView(ctx) {
+    var ui = ctx.ui;
+    var m = ui.map = ui.map || { center: { x: 3222, y: 3218 }, scale: 4, plane: 0, trails: true, followed: false };
+    var tiles = el("div", { class: "bw-tiles" });
+    var layer = svg("svg", { class: "bw-svg", role: "img", "aria-label": "Players on the world map" });
+    var status = el("div", { class: "bw-status", role: "status" });
+    var view = el("div", { class: "bw-map", tabindex: "0", "aria-label": "World map. Drag to pan, scroll to zoom." }, [tiles, layer, status]);
+    var cache = {};
+    var failed = 0;
+    var loaded = 0;
+
+    function size() { return { w: view.clientWidth || 800, h: view.clientHeight || 540 }; }
+    function toPx(x, y) { var s = size(); return { x: (x - m.center.x) * m.scale + s.w / 2, y: (m.center.y - y) * m.scale + s.h / 2 }; }
+
+    function paintTiles() {
+      var s = size();
+      var halfW = s.w / 2 / m.scale, halfH = s.h / 2 / m.scale;
+      var x0 = Math.max(0, Math.floor((m.center.x - halfW) / REGION)), x1 = Math.min(99, Math.floor((m.center.x + halfW) / REGION));
+      var y0 = Math.max(0, Math.floor((m.center.y - halfH) / REGION)), y1 = Math.min(255, Math.floor((m.center.y + halfH) / REGION));
+      var wanted = {};
+      var count = 0;
+      for (var rx = x0; rx <= x1 && count < 120; rx++) {
+        for (var ry = y0; ry <= y1 && count < 120; ry++) {
+          count++;
+          var key = rx + "," + ry + "," + m.plane;
+          wanted[key] = true;
+          var img = cache[key];
+          if (!img) {
+            img = cache[key] = el("img", { alt: "", draggable: "false", decoding: "async", src: TILES + "?x=" + (rx * REGION + 32) + "&y=" + (ry * REGION + 32) + "&z=" + m.plane + "&zoom=4&size=256" });
+            img.addEventListener("load", function (e) { loaded++; e.target.style.visibility = ""; setStatus(); });
+            img.addEventListener("error", function (e) { failed++; e.target.style.visibility = "hidden"; setStatus(); });
+          }
+          var at = toPx(rx * REGION, (ry + 1) * REGION);
+          img.style.left = at.x + "px"; img.style.top = at.y + "px"; img.style.width = img.style.height = REGION * m.scale + "px";
+          if (!img.parentNode) tiles.append(img);
+        }
+      }
+      Array.prototype.slice.call(tiles.children).forEach(function (img) {
+        var found = Object.keys(cache).filter(function (k) { return cache[k] === img; })[0];
+        if (!wanted[found]) { img.remove(); }
+      });
+      Object.keys(cache).forEach(function (k) { if (!wanted[k] && Object.keys(cache).length > 400) delete cache[k]; });
+    }
+    function setStatus() {
+      status.textContent = failed && failed >= loaded && !loaded ? "Map terrain unavailable (the dots still show)." : "";
+    }
+
+    function paintPlayers() {
+      var world = ui.world || { players: [] };
+      layer.replaceChildren();
+      var shown = world.players.filter(function (p) { return visible(ui, p); });
+      shown.forEach(function (p) {
+        if (!m.trails || !p.trail || p.trail.length < 2) return;
+        var points = [];
+        p.trail.forEach(function (t) { if (t[2] === m.plane) { var q = toPx(t[0] + 0.5, t[1] + 0.5); points.push(q.x.toFixed(1) + "," + q.y.toFixed(1)); } });
+        if (points.length > 1) layer.append(svg("polyline", { points: points.join(" "), fill: "none", stroke: colourOf(p.run), "stroke-width": ui.selectedPlayer === p.username ? 3 : 1.5, "stroke-opacity": ui.selectedPlayer === p.username ? 1 : 0.7, "stroke-linejoin": "round" }));
+      });
+      var onPlane = 0;
+      shown.forEach(function (p) {
+        if (p.z !== m.plane) return;
+        onPlane++;
+        var q = toPx(p.x + 0.5, p.y + 0.5);
+        var picked = ui.selectedPlayer === p.username;
+        var dot = svg("circle", { class: "bw-dot", cx: q.x, cy: q.y, r: picked ? 7 : p.bot ? 4 : 5.5, fill: colourOf(p.run), stroke: p.bot ? "#101114" : "#ffffff", "stroke-width": picked ? 2.5 : 1.2 });
+        var tip = svg("title", {}); tip.textContent = p.username + (p.run ? " · " + p.run : "") + " (" + p.x + ", " + p.y + ")";
+        dot.append(tip);
+        dot.addEventListener("click", function (e) { e.stopPropagation(); ui.selectedPlayer = p.username; ctx.draw(); });
+        layer.append(dot);
+        if (m.scale >= 6 || picked) { var label = svg("text", { x: q.x + 8, y: q.y + 4, fill: "#e4dfd3", "font-size": 11, "paint-order": "stroke", stroke: "#000", "stroke-width": 3 }); label.textContent = p.username; layer.append(label); }
+      });
+      view.setAttribute("data-shown", String(onPlane));
+      if (m.followed && ui.selectedPlayer) {
+        var me = world.players.filter(function (p) { return p.username === ui.selectedPlayer; })[0];
+        if (me) { m.center = { x: me.x, y: me.y }; if (me.z !== m.plane) m.plane = me.z; }
+      }
+    }
+    var filterHolder = el("div", {}, [filterBox(ctx, function () { paint(); })]);
+    var signature = runSignature(ui.world);
+    function paint() {
+      var now = runSignature(ui.world);
+      if (now !== signature) { signature = now; filterHolder.replaceChildren(filterBox(ctx, paint)); }
+      paintTiles(); paintPlayers();
+    }
+    ui.worldPaint = paint;
+
+    // pan, zoom
+    var drag = null;
+    view.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, cx: m.center.x, cy: m.center.y, moved: false }; view.setPointerCapture(e.pointerId); view.classList.add("drag"); m.followed = false; });
+    view.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      m.center = { x: drag.cx - dx / m.scale, y: drag.cy + dy / m.scale };
+      paint();
+    });
+    function end(e) {
+      // a click (no drag) picks the player nearest the pointer: the pointer is captured by the map, so the dots never see it
+      if (drag && !drag.moved && e && e.type === "pointerup") {
+        var box = view.getBoundingClientRect();
+        var best = null, bestD = 100;
+        ((ui.world || {}).players || []).forEach(function (p) {
+          if (!visible(ui, p) || p.z !== m.plane) return;
+          var q = toPx(p.x + 0.5, p.y + 0.5);
+          var d = Math.pow(q.x - (e.clientX - box.left), 2) + Math.pow(q.y - (e.clientY - box.top), 2);
+          if (d < bestD) { bestD = d; best = p; }
+        });
+        if (best) { ui.selectedPlayer = best.username; drag = null; view.classList.remove("drag"); ctx.draw(); return; }
+      }
+      drag = null; view.classList.remove("drag");
+    }
+    view.addEventListener("pointerup", end); view.addEventListener("pointercancel", end);
+    function zoom(step) { var i = SCALES.indexOf(m.scale); if (i < 0) i = 3; m.scale = SCALES[Math.max(0, Math.min(SCALES.length - 1, i + step))]; paint(); }
+    view.addEventListener("wheel", function (e) { e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+    view.addEventListener("keydown", function (e) {
+      var step = 24 / m.scale;
+      var moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+      if (moves[e.key]) { e.preventDefault(); m.center = { x: m.center.x + moves[e.key][0], y: m.center.y + moves[e.key][1] }; paint(); }
+      else if (e.key === "+" || e.key === "=") zoom(1);
+      else if (e.key === "-") zoom(-1);
+    });
+
+    var plane = el("select", { "aria-label": "Plane", onchange: function (e) { m.plane = Number(e.target.value); tiles.replaceChildren(); cache = {}; paint(); } }, [0, 1, 2, 3].map(function (z) { return el("option", { value: String(z), selected: z === m.plane, text: "Plane " + z }); }));
+    var controls = el("div", { class: "bp-actions" }, [
+      plane,
+      el("button", { type: "button", "aria-label": "Zoom in", onclick: function () { zoom(1); }, text: "+" }),
+      el("button", { type: "button", "aria-label": "Zoom out", onclick: function () { zoom(-1); }, text: "−" }),
+      el("label", { class: "bp-row" }, [el("input", { type: "checkbox", checked: m.trails, "aria-label": "Show paths", onchange: function (e) { m.trails = e.target.checked; paint(); } }), el("span", { text: "Show paths" })]),
+      el("label", { class: "bp-row" }, [el("input", { type: "checkbox", checked: m.followed, "aria-label": "Follow the selected player", onchange: function (e) { m.followed = e.target.checked; paint(); } }), el("span", { text: "Follow selected" })]),
+      el("button", { type: "button", onclick: function () {
+        var world = ui.world || { players: [] };
+        var shown = world.players.filter(function (p) { return visible(ui, p) && p.z === m.plane && p.run; });
+        if (!shown.length) shown = world.players.filter(function (p) { return visible(ui, p) && p.z === m.plane; });
+        if (!shown.length) return;
+        var xs = shown.map(function (p) { return p.x; }), ys = shown.map(function (p) { return p.y; });
+        m.center = { x: (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, y: (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2 };
+        var s = size(), span = Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys), 16);
+        m.scale = SCALES.filter(function (sc) { return span * sc < Math.min(s.w, s.h) * 0.8; }).pop() || SCALES[0];
+        paint();
+      }, text: "Fit players" }),
+    ]);
+    var picked = ui.selectedPlayer ? detailView(ctx) : null;
+    var layout = el("div", { class: "bw-layout" }, [filterHolder, el("div", { style: "display:flex;flex-direction:column;gap:8px" }, [controls, view])]);
+    setTimeout(function () { if (!ui.world) refresh(ctx); paint(); }, 0);
+    return el("div", { class: "bp-card" }, [layout, picked]);
+  }
+
+  // ---- the player list -------------------------------------------------------------------------
+
+  function playersView(ctx) {
+    var ui = ctx.ui;
+    var sort = ui.playerSort = ui.playerSort || { key: "run", down: false };
+    var body = el("tbody");
+    var paint = function () {
+      var world = ui.world || { players: [] };
+      var list = world.players.filter(function (p) { return visible(ui, p); }).sort(function (a, b) {
+        var av = sort.key === "run" ? (a.run || "~") : sort.key === "type" ? (a.bot ? "bot" : "player") : sort.key === "script" ? (a.script || "~") : a.username.toLowerCase();
+        var bv = sort.key === "run" ? (b.run || "~") : sort.key === "type" ? (b.bot ? "bot" : "player") : sort.key === "script" ? (b.script || "~") : b.username.toLowerCase();
+        return (av < bv ? -1 : av > bv ? 1 : a.username.localeCompare(b.username)) * (sort.down ? -1 : 1);
+      });
+      body.replaceChildren.apply(body, list.length ? list.map(function (p) {
+        return el("tr", { class: "bw-row", tabindex: "0", "aria-selected": String(ui.selectedPlayer === p.username), onclick: function () { ui.selectedPlayer = p.username; ui.playerTab = ui.playerTab || "stats"; ctx.draw(); }, onkeydown: function (e) { if (e.key === "Enter") { ui.selectedPlayer = p.username; ctx.draw(); } } }, [
+          el("td", { text: p.username }),
+          el("td", { text: p.bot ? "Bot" : "Player" }),
+          el("td", {}, [el("span", { class: "bw-sw", style: "display:inline-block;margin-right:6px;background:" + colourOf(p.run) }), p.run || "—"]),
+          el("td", { text: p.script || "—" }),
+          el("td", { text: p.x + ", " + p.y + (p.z ? " (plane " + p.z + ")" : "") }),
+        ]);
+      }) : [el("tr", {}, [el("td", { colspan: "5", class: "bp-muted", text: ui.world ? "No players match." : "Loading…" })])]);
+    };
+    var filterHolder = el("div", {}, [filterBox(ctx, function () { paint(); })]);
+    var signature = runSignature(ui.world);
+    var paintRows = paint;
+    paint = function () {
+      var now = runSignature(ui.world);
+      if (now !== signature) { signature = now; filterHolder.replaceChildren(filterBox(ctx, paint)); }
+      paintRows();
+    };
+    ui.worldPaint = paint;
+    var head = [["name", "Name"], ["type", "Type"], ["run", "Running plan"], ["script", "Script"], [null, "Position"]].map(function (c) {
+      return el("th", { scope: "col", "aria-sort": sort.key === c[0] ? (sort.down ? "descending" : "ascending") : "none" }, c[0] ? [el("button", { type: "button", class: "small", onclick: function () { sort.down = sort.key === c[0] ? !sort.down : false; sort.key = c[0]; ctx.draw(); }, text: c[1] + (sort.key === c[0] ? (sort.down ? " ▼" : " ▲") : "") })] : c[1]);
+    });
+    var table = el("table", { class: "bp-table", "aria-label": "Players online" }, [el("thead", {}, [el("tr", {}, head)]), body]);
+    setTimeout(function () { if (!ui.world) refresh(ctx); paint(); }, 0);
+    return el("div", { class: "bp-card" }, [el("div", { class: "bw-layout" }, [filterHolder, el("div", { style: "overflow:auto;max-height:560px" }, [table])]), ui.selectedPlayer ? detailView(ctx) : null]);
+  }
+
+  // ---- one player ----------------------------------------------------------------------------------
+
+  var icons = {};
+  function icon(ctx, id, name) {
+    var img = el("img", { alt: name, title: name, width: "32" });
+    if (icons[id] === undefined) icons[id] = ctx.call("/api/bots/item-icon?id=" + id).then(function (r) { return r.src; }, function () { return null; });
+    icons[id].then(function (src) { if (src) img.src = src; else img.replaceWith(el("span", { text: name })); });
+    return img;
+  }
+  function slot(ctx, item) {
+    return el("div", { class: "bw-slot", title: item.name + (item.amount > 1 ? " × " + item.amount : "") }, [item.amount > 1 ? el("b", { text: item.amount >= 1e7 ? Math.floor(item.amount / 1e6) + "M" : item.amount >= 1e5 ? Math.floor(item.amount / 1e3) + "K" : String(item.amount) }) : null, icon(ctx, item.id, item.name), el("div", { text: item.name })]);
+  }
+  function itemGrid(ctx, items, empty) { return items.length ? el("div", { class: "bw-grid" }, items.map(function (i) { return slot(ctx, i); })) : el("p", { class: "bp-muted", text: empty }); }
+  var xp = function (n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n); };
+  var PLAIN = function (value) { return value && typeof value === "object" ? JSON.stringify(value) : String(value); };
+
+  function detailView(ctx) {
+    var ui = ctx.ui;
+    var name = ui.selectedPlayer;
+    var holder = el("div", { class: "bp-section", role: "region", "aria-label": "Player " + name }, [el("p", { class: "bp-muted", text: "Loading " + name + "…" })]);
+    var tab = ui.playerTab || "stats";
+    function show(d) {
+      var tabs = [["stats", "Stats"], ["inventory", "Inventory"], ["equipment", "Equipment"], ["bank", "Bank (" + d.bank.length + ")"], ["quests", "Quests (" + d.quests.length + ")"], ["ge", "Grand Exchange (" + d.grandExchange.length + ")"]];
+      var content;
+      if (tab === "stats") content = el("div", { class: "bw-skills" }, d.skills.map(function (s) { return el("div", {}, [el("b", { text: s.name + " " }), (s.current != null && s.current !== s.level ? s.current + "/" : "") + s.level, el("div", { class: "bp-muted", text: xp(s.experience || 0) + " xp" })]); }));
+      else if (tab === "inventory") content = itemGrid(ctx, d.inventory, "The inventory is empty.");
+      else if (tab === "equipment") content = itemGrid(ctx, d.equipment, "Nothing is worn.");
+      else if (tab === "bank") content = itemGrid(ctx, d.bank, "The bank is empty.");
+      else if (tab === "quests") content = d.quests.length ? el("div", {}, d.quests.map(function (q) {
+        var rest = Object.keys(q).filter(function (k) { return k !== "name"; }).map(function (k) { return k + ": " + PLAIN(q[k]); }).join(" · ");
+        return el("div", { class: "bw-q" }, [el("span", { text: typeof q === "object" ? (q.name || q.id || PLAIN(q)) : String(q) }), el("span", { class: "bp-muted", text: rest })]);
+      })) : el("p", { class: "bp-muted", text: "No quest progress." });
+      else content = d.grandExchange.length ? el("table", { class: "bp-table" }, [el("tbody", {}, d.grandExchange.map(function (o) { return el("tr", {}, [el("td", { text: "Slot " + o.slot }), el("td", { text: Object.keys(o).filter(function (k) { return k !== "slot"; }).map(function (k) { return k + ": " + PLAIN(o[k]); }).join(" · ") })]); }))]) : el("p", { class: "bp-muted", text: "No offers." });
+      holder.replaceChildren(
+        el("div", { class: "bp-row" }, [el("h3", { text: d.name + (d.bot ? " (bot)" : "") }), el("span", { class: "bp-muted", text: "at " + d.position.x + ", " + d.position.y + (d.hitpoints != null ? " · " + d.hitpoints + " hp" : "") }), el("button", { type: "button", class: "small", onclick: function () { ui.selectedPlayer = null; ctx.draw(); }, text: "Close" })]),
+        el("div", { class: "bp-tabs", role: "tablist" }, tabs.map(function (t) { return el("button", { type: "button", role: "tab", "aria-selected": String(tab === t[0]), onclick: function () { ui.playerTab = t[0]; tab = t[0]; show(d); }, text: t[1] }); })),
+        content);
+    }
+    ctx.call("/api/bot-scripts/player?name=" + encodeURIComponent(name)).then(show).catch(function (e) { holder.replaceChildren(el("p", { class: "bp-note bad", text: e.message }), el("button", { type: "button", onclick: function () { ui.selectedPlayer = null; ctx.draw(); }, text: "Close" })); });
+    return holder;
+  }
+
+  if (!document.getElementById("bots-world-style")) document.head.append(el("style", { id: "bots-world-style", text: STYLE }));
+  window.LocalBotsWorld = { mapView: mapView, playersView: playersView, refresh: refresh, colourOf: colourOf };
+})();

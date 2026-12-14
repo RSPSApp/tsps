@@ -29,8 +29,18 @@
 //   POST /api/bot-scripts/script/triggers { script }  the triggers a script can run with (run it with run's trigger, ask)
 // Every run is a plan's (sdk.plan): a script run here makes an automatic plan, listed with the plans.
 //
+// The host panel's plan editor and world views (panel/BotsPlans.WorldAdmin.js, panel/BotsWorld.WorldAdmin.js) add:
+//   POST /api/bot-scripts/plan/put     { plan }  the whole plan as data (sdk.plan checks it; new plans and copies)
+//   POST /api/bot-scripts/plan/update  { id, changes, applyToRuns? }  part of a plan; with applyToRuns its running copies follow, live
+//   POST /api/bot-scripts/run/params   { id, params, rows?, bots?, replace? }  a run's script settings, live;  run/save { run, id, name }
+//   GET  /api/bot-scripts/startup      the plans the .env runs at start (BOT_PLANS_RUN);  POST { run: [{ id, now? }] } writes it
+//   GET  /api/bot-scripts/world        every player online: where, which run, script, recent path (recorded while this is asked for)
+//   GET  /api/bot-scripts/player?name= one online player: skills, inventory, equipment, bank, quests, Grand Exchange offers
+//
 // Item icons and item search stay on /api/bots (they do not depend on a bot framework).
 
+const fs = require("node:fs");
+const path = require("node:path");
 const { HttpError, readJson, send } = require("./Http.WorldAdmin");
 const { originAllowed } = require("./Access.WorldAdmin");
 
@@ -435,14 +445,167 @@ function scriptTriggers(api, body) {
   return { triggers: control(api, "script-triggers", { script: String(body?.script ?? "") }) };
 }
 
+// ---- plans: a change to a saved plan, live on its runs; the plan as raw data -------------------------
+
+/** A plan saved as the editor sends it: the whole definition, checked by sdk.plan (what it does not know it drops). */
+function planPut(api, body) {
+  if (!body?.plan || typeof body.plan !== "object" || Array.isArray(body.plan)) throw new HttpError(400, "Send the plan as { plan: { id, name, rows, ... } }.");
+  control(api, "plan-save", { plan: body.plan });
+  return overview(api);
+}
+
+/** Part of a saved plan changed (name, description, rows, variables, trigger, category), and, with `applyToRuns`, its runs follow. */
+function planUpdate(api, body) {
+  const result = control(api, "plan-update", { id: body?.id, changes: body?.changes ?? {}, applyToRuns: body?.applyToRuns === true });
+  return { runs: result.runs ?? [], ...overview(api) };
+}
+
+/** A running copy's script parameters, live (castle-wars_1; every copy if it names the plan); rows/bots narrow it. */
+function runParams(api, body) {
+  return control(api, "plan-params", { id: body?.id, params: body?.params ?? {}, rows: body?.rows, bots: body?.bots, replace: body?.replace === true });
+}
+
+/** A run kept as a plan of its own. */
+function runSave(api, body) {
+  control(api, "plan-save-run", { run: body?.run, id: body?.id, name: body?.name, description: body?.description, category: body?.category });
+  return overview(api);
+}
+
+// ---- the plans the .env runs when the server starts (BOT_PLANS_RUN) ----------------------------------
+
+const REPO_ROOT = path.resolve(__dirname, "../../../..");
+const SERVER_ROOT = path.resolve(__dirname, "../../..");
+let envFilesOverride = null; // tests point the .env at a temporary folder
+const envFiles = () => envFilesOverride ?? [path.join(SERVER_ROOT, ".env"), path.join(REPO_ROOT, ".env")];
+const KEY = "BOT_PLANS_RUN";
+
+/** { run: [{ id, now }], set: whether the .env sets it (else the built-in default runs), file } */
+function startupGet(api) {
+  const { startupPlans } = require("../../bots/Startup.Bots");
+  const { run } = startupPlans(process.env);
+  const file = envFiles().find((candidate) => fs.existsSync(candidate) && new RegExp(`^\\s*${KEY}\\s*=`, "m").test(fs.readFileSync(candidate, "utf8")));
+  return { run, set: process.env[KEY] !== undefined, file: file ?? null, plans: control(api, "plans").filter((plan) => !plan.auto).map((plan) => plan.id), note: "Changes take effect the next time the server starts." };
+}
+
+/** Writes BOT_PLANS_RUN: into the .env that already has it, else the repo's .env (made if missing). */
+function startupSet(api, body) {
+  const entries = Array.isArray(body?.run) ? body.run : null;
+  if (!entries) throw new HttpError(400, "Send { run: [{ id, now? }] } (an empty list runs nothing).");
+  const known = new Set(control(api, "plans").map((plan) => plan.id));
+  const parts = entries.map((entry) => {
+    const id = String(entry?.id ?? "").toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]*$/.test(id)) throw new HttpError(400, `'${entry?.id}' is not a plan id.`);
+    if (!known.has(id)) throw new HttpError(404, `No plan '${id}'.`);
+    return entry.now === true ? `${id}:now` : id;
+  });
+  const value = parts.join(",");
+  const [serverEnv, rootEnv] = envFiles();
+  const file = [serverEnv, rootEnv].find((candidate) => fs.existsSync(candidate) && new RegExp(`^\\s*${KEY}\\s*=`, "m").test(fs.readFileSync(candidate, "utf8"))) ?? rootEnv;
+  const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const line = `${KEY}=${value}`;
+  const next = new RegExp(`^\\s*${KEY}\\s*=.*$`, "m").test(text) ? text.replace(new RegExp(`^\\s*${KEY}\\s*=.*$`, "m"), line) : `${text}${text && !text.endsWith("\n") ? "\n" : ""}${line}\n`;
+  const temporary = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, next);
+  fs.renameSync(temporary, file);
+  process.env[KEY] = value;
+  return startupGet(api);
+}
+
+// ---- the world: every player, where they are, where they have been; one player's details ----------------
+
+const TRAIL_POINTS = 240;
+const TRAIL_EVERY_MS = 3000;
+const TRAIL_IDLE_MS = 5 * 60 * 1000;
+const trails = new Map(); // lower case name -> [[x, y, z], ...]
+let sampler = null;
+let askedAt = 0;
+
+function livePlayers(api) {
+  const out = [];
+  try {
+    api.core.World.getPlayers()?.forEach((player) => {
+      if (!player) return;
+      const at = player.getLocation?.();
+      if (at) out.push({ username: player.getUsername(), name: player.getDisplayName?.() ?? player.getUsername(), bot: player.isPlayerBot?.() === true, x: at.getX(), y: at.getY(), z: at.getZ(), player });
+    });
+  } catch {
+    // no world yet
+  }
+  return out;
+}
+
+function sampleTrails(api) {
+  if (Date.now() - askedAt > TRAIL_IDLE_MS) { clearInterval(sampler); sampler = null; return; }
+  const seen = new Set();
+  for (const entry of livePlayers(api)) {
+    const key = entry.username.toLowerCase();
+    seen.add(key);
+    const trail = trails.get(key) ?? [];
+    const last = trail[trail.length - 1];
+    if (!last || last[0] !== entry.x || last[1] !== entry.y || last[2] !== entry.z) trail.push([entry.x, entry.y, entry.z]);
+    if (trail.length > TRAIL_POINTS) trail.splice(0, trail.length - TRAIL_POINTS);
+    trails.set(key, trail);
+  }
+  for (const key of trails.keys()) if (!seen.has(key)) trails.delete(key);
+}
+
+/** Every player online (bots too), with the run it belongs to and its recent path. Starts recording paths while it is asked for. */
+function world(api) {
+  askedAt = Date.now();
+  if (!sampler) { sampleTrails(api); sampler = setInterval(() => sampleTrails(api), TRAIL_EVERY_MS); sampler.unref?.(); }
+  const planOf = new Map();
+  for (const plan of control(api, "plans")) {
+    for (const run of plan.instances ?? []) {
+      for (const name of [...run.bots, ...run.players]) planOf.set(name.toLowerCase(), { run: run.name, plan: plan.id, auto: plan.auto === true });
+    }
+  }
+  const botScript = new Map(control(api, "list").map((bot) => [bot.username.toLowerCase(), bot.script?.id ?? null]));
+  return {
+    players: livePlayers(api).map(({ player, ...entry }) => {
+      const key = entry.username.toLowerCase();
+      const run = planOf.get(key) ?? null;
+      return { ...entry, run: run?.run ?? null, plan: run?.plan ?? null, script: botScript.get(key) ?? null, trail: trails.get(key) ?? [] };
+    }).sort((a, b) => a.username.localeCompare(b.username)),
+    runs: control(api, "plans").flatMap((plan) => (plan.instances ?? []).map((run) => ({ run: run.name, plan: plan.id, name: plan.name, bots: run.bots.length, players: run.players.length }))),
+    at: Date.now(),
+  };
+}
+
+/** One online player: skills, items, bank, quest progress and Grand Exchange offers. */
+function playerDetail(api, url) {
+  const name = String(url?.searchParams?.get("name") ?? "");
+  if (!USERNAME.test(name)) throw new HttpError(400, "Name a player.");
+  const player = api.core.World.getPlayerByName(name);
+  if (!player) throw new HttpError(404, "That player is not online.");
+  const { playerSkills } = require("../PlayerTools");
+  const questEvent = { player };
+  api.emitCustomEvent("quests:admin", questEvent);
+  const tools = { skills: playerSkills(api.core, player), quests: questEvent.quests ?? [] };
+  const bank = [];
+  for (let tab = 0; tab < (api.core.Bank?.TOTAL_BANK_TABS ?? 0); tab++) for (const item of items(player.getBank?.(tab))) bank.push({ ...item, tab });
+  const offers = Object.entries(player.getAttribute?.("grand-exchange-offers") ?? {}).map(([slot, offer]) => ({ slot, ...JSON.parse(JSON.stringify(offer ?? {})) }));
+  const at = player.getLocation();
+  return {
+    username: player.getUsername(), name: player.getDisplayName?.() ?? player.getUsername(), bot: player.isPlayerBot?.() === true,
+    position: { x: at.getX(), y: at.getY(), z: at.getZ() }, hitpoints: player.getHitpoints?.() ?? null,
+    skills: (tools.skills ?? []).map((skill) => ({ name: skill.name, level: skill.level, current: skill.current, experience: skill.experience })),
+    inventory: items(player.getInventory?.()), equipment: items(player.getEquipment?.()), bank,
+    quests: tools.quests ?? [], grandExchange: offers,
+  };
+}
+
 // ---- routes ----------------------------------------------------------------------------------
 
-const GET = { "/api/bot-scripts/overview": overview, "/api/bot-scripts": snapshot, "/api/bot-scripts/plans": plans, "/api/bot-scripts/activation": rules };
+const GET = {
+  "/api/bot-scripts/overview": overview, "/api/bot-scripts": snapshot, "/api/bot-scripts/plans": plans, "/api/bot-scripts/activation": rules,
+  "/api/bot-scripts/startup": startupGet, "/api/bot-scripts/world": world, "/api/bot-scripts/player": playerDetail,
+};
 const POST = {
   "/api/bot-scripts/run": runScript, "/api/bot-scripts/bot": botAction, "/api/bot-scripts/plan/save": planSave, "/api/bot-scripts/plan/delete": planDelete,
   "/api/bot-scripts/plan/preview": planPreview, "/api/bot-scripts/plan/run": planRun, "/api/bot-scripts/plan/stop": planStop,
   "/api/bot-scripts/plan/stop-all": planStopAll, "/api/bot-scripts/plan/parameters": planParameters,
-  "/api/bot-scripts/script/triggers": scriptTriggers,
+  "/api/bot-scripts/script/triggers": scriptTriggers, "/api/bot-scripts/plan/put": planPut, "/api/bot-scripts/plan/update": planUpdate,
+  "/api/bot-scripts/run/params": runParams, "/api/bot-scripts/run/save": runSave, "/api/bot-scripts/startup": startupSet,
   "/api/bot-scripts/deploy": deploy, "/api/bot-scripts/despawn": despawn, "/api/bot-scripts/watch": watch, "/api/bot-scripts/unwatch": unwatch,
   "/api/bot-scripts/plans": savePlan, "/api/bot-scripts/plans/deploy": deployPlan, "/api/bot-scripts/activation": setRule,
 };
@@ -452,7 +615,7 @@ async function scriptBotRoutes(request, response, url, api) {
   const write = POST[url.pathname];
   if (!read && !write) return false;
   if (request.method === "GET" && read) {
-    send(response, 200, read(api));
+    send(response, 200, read(api, url));
     return true;
   }
   if (request.method === "POST" && write) {
@@ -463,4 +626,4 @@ async function scriptBotRoutes(request, response, url, api) {
   throw new HttpError(405, "Method not allowed");
 }
 
-module.exports = { scriptBotRoutes, snapshot, activities, groups, resolveActivity };
+module.exports = { scriptBotRoutes, snapshot, activities, groups, resolveActivity, useEnvFiles: (files) => { envFilesOverride = files; } };

@@ -240,3 +240,84 @@ test("the panel shows every row's script parameters and runs a single script wit
   const sent = calls.find((event) => event.action === "script-run");
   assert.deepEqual([sent.params, sent.ask], [{ radius: 2 }, true]);
 });
+
+// ---- the Bots section as the host's plan editor: runs, startup plans, the world map, one player ----
+
+test("plan/put saves the whole plan as sent; plan/update changes part of it and can follow its runs", async () => {
+  const { api, calls, state } = fake();
+  let put = await request(api, "POST", "/api/bot-scripts/plan/put", { plan: { id: "nested", name: "Nested", rows: [{ script: "roam", count: 1, params: {}, future: { deep: [1, { deeper: true }] } }] } });
+  assert.equal(put.status, 200);
+  assert.deepEqual(calls.find((call) => call.action === "plan-save").plan.rows[0].future, { deep: [1, { deeper: true }] }, "the plan goes to sdk.plan whole");
+  assert.equal(put.body.plans.some((plan) => plan.id === "nested"), true);
+  await assert.rejects(request(api, "POST", "/api/bot-scripts/plan/put", { plan: [] }), /Send the plan/);
+  state.update = null;
+  const results = { "plan-update": (event) => { state.update = event; return { runs: [{ run: "crew_1", added: ["a"], removed: [], restarted: [], params: [], problems: [] }] }; } };
+  const original = api.emitCustomEvent;
+  api.emitCustomEvent = (name, event) => (event.action === "plan-update" ? (calls.push(event), (event.result = results["plan-update"](event))) : original(name, event));
+  const updated = await request(api, "POST", "/api/bot-scripts/plan/update", { id: "crew", changes: { name: "Renamed" }, applyToRuns: true });
+  assert.equal(updated.status, 200);
+  assert.deepEqual(state.update.changes, { name: "Renamed" });
+  assert.equal(state.update.applyToRuns, true);
+  assert.equal(updated.body.runs[0].run, "crew_1");
+});
+
+test("startup plans: read and write BOT_PLANS_RUN in the .env that has it", async () => {
+  const { api } = fake();
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "startup-"));
+  const server = path.join(dir, "server.env");
+  const root = path.join(dir, "root.env");
+  fs.writeFileSync(root, "FOO=1\nBOT_PLANS_RUN=castle-wars\nBAR=2\n");
+  const { useEnvFiles } = require("../plugins/tools/worldadmin/BotScripts.WorldAdmin");
+  useEnvFiles([server, root]);
+  const saved = process.env.BOT_PLANS_RUN;
+  try {
+    process.env.BOT_PLANS_RUN = "castle-wars";
+    const first = await request(api, "GET", "/api/bot-scripts/startup");
+    assert.deepEqual(first.body.run, [{ id: "castle-wars", now: false }]);
+    assert.equal(first.body.file, root);
+    const set = await request(api, "POST", "/api/bot-scripts/startup", { run: [{ id: "crew", now: true }, { id: "crew" }] });
+    assert.equal(set.status, 200);
+    assert.equal(fs.readFileSync(root, "utf8"), "FOO=1\nBOT_PLANS_RUN=crew:now,crew\nBAR=2\n");
+    assert.deepEqual(set.body.run, [{ id: "crew", now: true }, { id: "crew", now: false }]);
+    await assert.rejects(request(api, "POST", "/api/bot-scripts/startup", { run: [{ id: "nope" }] }), /No plan/);
+    await assert.rejects(request(api, "POST", "/api/bot-scripts/startup", { run: [{ id: "Bad Id" }] }), /not a plan id/);
+    fs.rmSync(root);
+    process.env.BOT_PLANS_RUN = "";
+    await request(api, "POST", "/api/bot-scripts/startup", { run: [] });
+    assert.equal(fs.readFileSync(root, "utf8"), "BOT_PLANS_RUN=\n", "an empty list runs nothing, and a missing .env is made");
+  } finally {
+    useEnvFiles(null);
+    if (saved === undefined) delete process.env.BOT_PLANS_RUN; else process.env.BOT_PLANS_RUN = saved;
+  }
+});
+
+test("world: every player online with its run and path; player: one player's stats, items, bank, quests and offers", async () => {
+  const { api, state } = fake();
+  state.plans = [{ id: "crew", name: "Crew", source: "saved", rows: [], deployed: null, instances: [{ name: "crew_1", bots: ["sb1"], players: [] }] }];
+  const sb1 = player("sb1", true);
+  const admin = player("Admin");
+  admin.getBank = (tab) => ({ getItems: () => (tab === 0 ? [{ getId: () => 4151, getAmount: () => 1, getDefinition: () => ({ getName: () => "Abyssal whip" }) }] : []) });
+  admin.getAttribute = () => ({ 0: { item: 1511, amount: 100, buying: true } });
+  const skill = (name, index) => ({ getName: () => name, getIndex: () => index });
+  api.getPluginConfig = () => true;
+  api.emitCustomEvent = ((original) => (name, event) => {
+    if (name === "quests:admin") { event.quests = [{ name: "Cook's Assistant", state: "complete" }]; return; }
+    original(name, event);
+  })(api.emitCustomEvent);
+  api.core = {
+    Skill: { values: () => [skill("Attack", 0)], HITPOINTS: skill("Hitpoints", 3) }, Bank: { TOTAL_BANK_TABS: 2 },
+    SkillManager: { getMaxAchievingLevel: () => 99 }, GameConstants: { DEFAULT_LOCATION: { getX: () => 1, getY: () => 1, getZ: () => 0 } },
+    World: { getPlayerByName: (name) => ({ sb1, Admin: admin }[name] ?? null), getPlayers: () => ({ forEach: (fn) => [sb1, admin].forEach(fn) }) },
+  };
+  const seen = await request(api, "GET", "/api/bot-scripts/world");
+  assert.deepEqual(seen.body.players.map((entry) => [entry.username, entry.bot, entry.run, entry.plan, entry.x, entry.y]), [["Admin", false, null, null, 3222, 3218], ["sb1", true, "crew_1", "crew", 3222, 3218]]);
+  assert.deepEqual(seen.body.players[0].trail, [[3222, 3218, 0]], "a path starts being recorded when the map is asked for");
+  const detail = await request(api, "GET", "/api/bot-scripts/player?name=Admin");
+  assert.equal(detail.status, 200);
+  assert.deepEqual(detail.body.bank, [{ slot: 0, id: 4151, name: "Abyssal whip", amount: 1, tab: 0 }]);
+  assert.deepEqual(detail.body.quests, [{ name: "Cook's Assistant", state: "complete" }]);
+  assert.equal(detail.body.grandExchange[0].item, 1511);
+  assert.equal(detail.body.inventory[0].name, "Coins");
+  await assert.rejects(request(api, "GET", "/api/bot-scripts/player?name=Nobody"), /not online/);
+  await assert.rejects(request(api, "GET", "/api/bot-scripts/player?name=%20"), /Name a player/);
+});

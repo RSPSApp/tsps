@@ -333,6 +333,7 @@ function list() {
   return [...all.values()].map((plan) => {
     const instances = instancesOf(plan.id).map(([name, record]) => ({
       name, bots: [...record.bots], players: [...record.players], variables: { ...record.values }, trigger: record.trigger ? { ...record.trigger } : null,
+      rows: structuredClone(record.rows ?? []), at: record.at ?? null, template: record.template,
     }));
     return {
       ...plan,

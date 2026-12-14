@@ -28,7 +28,7 @@ const NPC_NAME = "Aggie";
  */
 const PAGES = new Set(["Aggie", "Prince Ali Rescue", "Prince Ali Rescue/Historical"]);
 const MET_AGGIE_VARBIT = "gobdip_met_aggie";
-const MET_AGGIE_ATTRIBUTE = "aggie_dyes_met";
+const MET_AGGIE_ATTRIBUTE = "aggie-dyes:met";
 /** The line live sets `gobdip_met_aggie` with (recording 1000216, tick 466). */
 const WHICH_DYE_LINE = "What sort of dye would you like? Red, yellow or blue?";
 const MENU_TITLE = "How many bottles would you like?";
@@ -223,8 +223,14 @@ function dyesOption({ player, npc }) {
 
 const onPage = (event) => PAGES.has(event.playing?.page) && isAggie(npcName(event) ?? NPC_NAME);
 
+/**
+ * Aggie's page has the question as an `npc` step; Prince Ali Rescue's copies have it as a typed
+ * line (`{ type: "line", speaker: "Aggie", text }`). Either sets the varbit as it plays.
+ */
 function onLine(request) {
-  if (!onPage(request) || request.text !== WHICH_DYE_LINE || typeof request.step?.npc !== "string") return;
+  const step = request.step;
+  const spoken = typeof step?.npc === "string" || (step?.type === "line" && isAggie(step?.speaker ?? ""));
+  if (!onPage(request) || request.text !== WHICH_DYE_LINE || !spoken) return;
   meet(request.player);
 }
 

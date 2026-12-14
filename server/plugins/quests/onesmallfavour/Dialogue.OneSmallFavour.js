@@ -357,7 +357,11 @@ module.exports = function attachDialogue(api, osf) {
   // Menus
   // ==========================================================================
 
-  const findOption = (options, text) => (options ?? []).find((option) => option.text === text);
+  // OSF's copies of an option can differ from the NPC's own page by punctuation alone (Aggie's
+  // "Can you make dyes for me, please?" vs her page's "Can you make dyes for me please?").
+  const bare = (text) => (typeof text === "string" ? text.replace(/[,.!?]/g, "").trim() : text);
+  const findOption = (options, text) => (options ?? []).find((option) => option.text === text)
+    ?? (options ?? []).find((option) => bare(option.text) === bare(text));
   function nestedOption(option, text) {
     for (const step of option?.steps ?? []) {
       if (step?.type !== "choice") continue;

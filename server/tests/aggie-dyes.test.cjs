@@ -106,9 +106,6 @@ function setUp(t, { redberries = 0, onions = 0, woad = 0, coins = 0, met = true 
   };
   const group = () => player.getPacketSender().getChatboxGroupId();
   const send = async (packet) => { await connection.dispatch([packet]); for (let n = 0; n < 3; n++) turn(); };
-  const said = [];
-  const listen = (request) => { if (request.player === player) said.push(request.text); };
-  PluginManager.onCustomEvent?.("npc-dialogue:line", listen);
   /** Continues lines until a dialogue menu shows; returns its options (null once the chatbox closed). */
   const options = async () => {
     for (let n = 0; n < 20; n++) {
@@ -137,7 +134,7 @@ function setUp(t, { redberries = 0, onions = 0, woad = 0, coins = 0, met = true 
     }
     return shown;
   };
-  return { player, npc, inv, scripts, click, turn, menu, pick, options, choose, continueAll, actions, said };
+  return { player, npc, inv, scripts, click, turn, menu, pick, options, choose, continueAll, actions };
 }
 
 function menuScript(scripts) {
@@ -292,9 +289,37 @@ test("Prince Ali Rescue's copy of the dye talk (same step ids) is answered the s
       turn(); turn();
       assert.ok(menu(), "the red dye menu opened");
       assert.equal(menuScript(scripts).args[1], "How many bottles would you like?|Red dye");
-      const line = { player, npc, npcId: AGGIE, playing, step: { npc: plugin._test.WHICH_DYE_LINE }, text: plugin._test.WHICH_DYE_LINE };
-      PluginManager.emitCustomEvent("npc-dialogue:line", line);
-      assert.equal(player.getAttribute(plugin._test.MET_AGGIE_ATTRIBUTE), true);
+    });
+  }
+});
+
+const quest = (key) => require("../plugins/quests/QuestRuntime").getRegisteredQuests().findLast((entry) => entry.key === key);
+
+test("asking for dyes during Prince Ali Rescue (its typed line) sets gobdip_met_aggie", async (t) => {
+  const { click, choose, actions, player, continueAll } = setUp(t, { met: false });
+  quest("prince_ali_rescue").setStage(player, 20);
+  await click("Talk-to");
+  await choose("Can you make dyes for me please?");
+  const shown = await continueAll(() => typeof player.getDialogueManager().getCurrent()?.getOptions === "function"
+    || MultiChatboxPrompt.getPending(player));
+  assert.ok(shown.some((entry) => text(entry) === plugin._test.WHICH_DYE_LINE), JSON.stringify(shown.map(text)));
+  assert.equal(player.getPacketSender().getVarbit(ids.met), 1);
+  assert.equal(player.getAttribute(plugin._test.MET_AGGIE_ATTRIBUTE), true);
+  assert.ok(actions().includes("Dyes"), JSON.stringify(actions()));
+});
+
+test("One Small Favour's \"Can you make dyes for me, please?\" goes straight to Aggie's dye question", async (t) => {
+  for (const stage of [20, 100, 260]) {
+    await t.test(`stage ${stage}`, async (st) => {
+      const { click, choose, player, options, continueAll } = setUp(st, { met: true });
+      quest("one_small_favour").setStage(player, stage);
+      await click("Talk-to");
+      await choose("Can you make dyes for me, please?");
+      const lines = await continueAll(() => typeof player.getDialogueManager().getCurrent()?.getOptions === "function"
+        || MultiChatboxPrompt.getPending(player));
+      assert.ok(lines.some((entry) => text(entry) === plugin._test.WHICH_DYE_LINE), JSON.stringify(lines.map(text)));
+      const shown = await options();
+      assert.ok(shown?.includes("What do you need to make red dye?"), JSON.stringify(shown));
     });
   }
 });

@@ -215,3 +215,22 @@ test("Odd looking wall: a walk click on the tick after a Push from beside the wa
   settle();
   assert.ok(isShut());
 });
+
+test("Odd looking wall: an Eat on the tick after a Push from beside the wall still eats, and the player still crosses", async (t) => {
+  settle();
+  assert.ok(isShut(), "the wall starts shut");
+  const TROUT = 333;
+  const f = actor(t, [WALL_L.x, WALL_L.y - 1]);
+  f.player.getInventory().add(new core.Item(TROUT, 3));
+  f.player.setHitpoints(2);
+  await f.connection.dispatch([{ type: "object_option", id: WALL_L.id, x: WALL_L.x, y: WALL_L.y, clickType: 1 }]);
+  core.World.process();
+  const slot = f.player.getInventory().getSlotForItemId(TROUT);
+  await f.connection.dispatch([{ type: "inventory_action", widgetId: 3214, itemId: TROUT, slot, option: "Eat" }]);
+  for (let turns = 0; turns < 8; turns++) core.World.process();
+  assert.equal(f.player.getInventory().getAmount(TROUT), 2, "one trout is eaten");
+  assert.ok(f.player.getHitpoints() > 2, "and heals");
+  assert.deepEqual(at(f.player), [WALL_L.x - 1, WALL_L.y], "the player is across");
+  settle();
+  assert.ok(isShut());
+});

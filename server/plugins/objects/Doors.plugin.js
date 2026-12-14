@@ -1830,9 +1830,15 @@ const OPEN_OBJECT_STATES = new Map();
 const OPEN_PASS_THROUGH_GATES = new Set();
 // Pass-through gates whose opener is held through their crossDelay; other clicks wait for it.
 const PENDING_PASS_THROUGH_GATES = new Set();
-// standOnRow openers between the Push and the start of their hold: their world clicks are ignored, as on
-// the hold itself, so the queued step onto the stand tile is the one they take.
+// standOnRow openers between the Push and the start of their hold: clicks that would walk them elsewhere
+// are ignored (as movement is during the hold), so the queued step onto the stand tile is the one they take.
 const STAND_STEPPING = new WeakSet();
+// The world clicks that route the player, so would replace that step. Inventory clicks (Eat, prayer) still run.
+const STEP_REPLACING_INPUT = new Set([
+  "move", "world_map_click", "npc_option", "object_option", "world_entity_option", "player_option",
+  "ground_item_action", "item_on_player", "item_on_npc", "item_on_object", "item_on_ground",
+  "spell_on_player", "spell_on_npc", "spell_on_object", "spell_on_ground",
+]);
 const RUNTIME_DOUBLE_DOOR_RECORDS = [];
 const PRIVATE_AREA_IDS = new WeakMap();
 let nextPrivateAreaId = 0;
@@ -3097,9 +3103,9 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
   return true;
 }
 
-/** "player:world-input": a standOnRow opener's clicks during the stand step are ignored, as during the hold. */
+/** "player:world-input": a standOnRow opener's routing clicks during the stand step are ignored. */
 function holdStandStepInput(event) {
-  if (event?.player && STAND_STEPPING.has(event.player)) event.handled = true;
+  if (event?.player && STAND_STEPPING.has(event.player) && STEP_REPLACING_INPUT.has(event.packet?.type)) event.handled = true;
 }
 
 /**

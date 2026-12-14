@@ -3215,14 +3215,33 @@
       "object": 62412,
       "level": 52,
       "xp": 2.5,
-      "unverified": "the movement and both shores (no capture; from the map)",
+      "busy": true,
+      "keepAnimation": true,
+      "unverified": "north, from the cow field: it mirrors the captured way south",
       "between": {
         "ends": [[3193,3338,0],[3193,3346,0]],
         "via": [[3193,3340],[3193,3342],[3193,3344]],
         "cross": [
-          {"use":"hops","args":["...via","to"]}
+          {"move":"via0","anim":"JUMP","delay":15,"speed":[30,45],"ticks":0},
+          {"tele":"via0","preserveForceMovement":true},
+          {"sound":2461,"delay":20},
+          {"wait":2},
+          {"move":"via1","anim":"JUMP","delay":15,"speed":[30,45],"ticks":0},
+          {"tele":"via1","preserveForceMovement":true},
+          {"sound":2461,"delay":20},
+          {"wait":2},
+          {"move":"via2","anim":"JUMP","delay":15,"speed":[30,45],"ticks":0},
+          {"tele":"via2","preserveForceMovement":true},
+          {"sound":2461,"delay":20},
+          {"xp":2.5},
+          {"wait":2},
+          {"move":"to","anim":"JUMP","delay":15,"speed":[30,45],"ticks":0},
+          {"tele":"to","preserveForceMovement":true},
+          {"sound":2461,"delay":20},
+          {"wait":2}
         ]
-      }
+      },
+      "note": "Local captures 1002281 (ticks 715 and 884) and 1002550 (tick 250), rev 242, both from the guild side: BUSY on, a hop every 2 ticks (human_spot_jump delay 15, exact move cycles 30-45 landing on the tick, jump sound 2461 delay 20), 2.5 XP with the third hop and 2.5 with BUSY off 2 ticks after the last, and no animation reset. Wiki (Stepping stone (Champions' Guild south)): 2.5 XP twice, 5 a crossing. The way back mirrors it."
     },
     {
       "name": "Rocks (Aldarin)",

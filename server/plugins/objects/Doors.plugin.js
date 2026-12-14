@@ -533,7 +533,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // is a diagonal door crossed corner to corner (eastwardFrom says which side is outside). crossBetween [low, high] with
   // crossRows is a gate more than one tile thick whose tiles the map blocks: the player is carried
   // across, from the low side to the high side or back, along their own row. crossDelay holds the
-  // opener that many ticks after the opening sound before the gate opens and they cross. silent sends
+  // opener that many ticks after the opening sound before the gate opens and they cross (a function
+  // of the opener's tile gives a per-side hold). standOnRow (crossX gates) first steps an opener who
+  // is one tile off the clicked row onto the clicked leaf's tile on their side. silent sends
   // no opening sound (a gate live opens without a synth). strictCrossing (walkOver gates) opens the
   // gate, with its sound, only once the opener's one-tile crossing step is accepted: a frozen opener
   // leaves it shut.
@@ -965,6 +967,28 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       ],
       crossY: 3496,
       walkOver: true,
+      closeTicks: 2,
+      openSoundId: 2410,
+    }),
+    // Edgeville Dungeon's odd looking wall (oddwall_l 1736 / oddwall_r 1734, west edge) to the rats'
+    // room west of it (rsprox 321, rev 230): Push puts inviswall on both wall tiles and the open leaves
+    // (openoddwall_l 1737 / _r 1735) on the tiles west, and the wall is back two ticks after it opened.
+    // From the dungeon (east, t172-177) the opener walks onto the leaf's own tile (3094,9895 at t173,
+    // from 3094,9894), scrape (2410) plays on arrival, and two ticks later (t175) the wall swaps and
+    // they step west. From the room (west, t1187-1190) the wall swaps with the scrape on the tick after
+    // the Push. No requirement and no message (OSRS Wiki, Odd looking wall (Edgeville Dungeon)).
+    Object.freeze({
+      closed: [[O.ODD_LOOKING_WALL_4, 3094, 9895, 0, 0], [O.ODD_LOOKING_WALL_2, 3094, 9896, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3094, 9895, 0, 0],
+        [O.ODD_LOOKING_WALL_5, 3093, 9895, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3094, 9896, 0, 0],
+        [O.ODD_LOOKING_WALL_3, 3093, 9896, 0, 1],
+      ],
+      crossX: 3094,
+      walkOver: true,
+      standOnRow: true,
+      crossDelay: (from) => (from.getX() >= 3094 ? 2 : 0),
       closeTicks: 2,
       openSoundId: 2410,
     }),
@@ -1868,6 +1892,15 @@ const OPEN_OBJECT_STATES = new Map();
 const OPEN_PASS_THROUGH_GATES = new Set();
 // Pass-through gates whose opener is held through their crossDelay; other clicks wait for it.
 const PENDING_PASS_THROUGH_GATES = new Set();
+// standOnRow openers between the Push and the start of their hold: clicks that would walk them elsewhere
+// are ignored (as movement is during the hold), so the queued step onto the stand tile is the one they take.
+const STAND_STEPPING = new WeakSet();
+// The world clicks that route the player, so would replace that step. Inventory clicks (Eat, prayer) still run.
+const STEP_REPLACING_INPUT = new Set([
+  "move", "world_map_click", "npc_option", "object_option", "world_entity_option", "player_option",
+  "ground_item_action", "item_on_player", "item_on_npc", "item_on_object", "item_on_ground",
+  "spell_on_player", "spell_on_npc", "spell_on_object", "spell_on_ground",
+]);
 const RUNTIME_DOUBLE_DOOR_RECORDS = [];
 const PRIVATE_AREA_IDS = new WeakMap();
 let nextPrivateAreaId = 0;
@@ -3088,9 +3121,41 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
     if (accepted) sendOpenSound();
     return true;
   }
-  if (!gate.strictCrossing || gate.crossDelay) sendOpenSound();
-  if (gate.crossDelay) {
-    holdForPassThroughGate(player, gate, z, anchorKey, () => openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey));
+  // standOnRow: an opener beside the wall's end (in reach, off the clicked row) first steps onto the
+  // clicked leaf's tile on their side, so the crossing is straight along the row. The step is queued
+  // on the next tick (the interaction runs after this turn's movement) and the gate's hold starts with it.
+  const stand = gate.standOnRow ? standTileOnRow(player, gate, y, z) : null;
+  if (gate.standOnRow && !stand) return true;
+  const crossDelay = typeof gate.crossDelay === "function" ? gate.crossDelay(stand ?? player.getLocation()) : gate.crossDelay;
+  const open = () => openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey);
+  if (stand && !player.getLocation().equals(stand)) {
+    PENDING_PASS_THROUGH_GATES.add(anchorKey);
+    STAND_STEPPING.add(player);
+    const from = player.getLocation().clone();
+    const step = new core.Task(1, false);
+    step.execute = () => {
+      step.stop();
+      PENDING_PASS_THROUGH_GATES.delete(anchorKey);
+      // An opener who was moved off, logged out or died meanwhile leaves the gate shut.
+      if (player.isRegistered?.() === false || player.getHitpoints?.() === 0 || !player.getLocation().equals(from)) {
+        STAND_STEPPING.delete(player);
+        return;
+      }
+      const queue = player.getMovementQueue();
+      queue.reset();
+      queue.addSteps(stand.clone());
+      // With a hold the sound is on arrival (east side of the odd looking wall); without one, with the swap.
+      if (crossDelay) sendOpenSound();
+      holdForPassThroughGate(player, gate, z, anchorKey, crossDelay || 1, stand,
+        crossDelay ? open : () => { if (open()) sendOpenSound(); });
+    };
+    core.TaskManager.submit(step);
+    if (outcome) outcome.crossingAccepted = false;
+    return true;
+  }
+  if (!gate.strictCrossing || crossDelay) sendOpenSound();
+  if (crossDelay) {
+    holdForPassThroughGate(player, gate, z, anchorKey, crossDelay, stand, open);
     if (outcome) outcome.crossingAccepted = false;
     return true;
   }
@@ -3100,25 +3165,66 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
   return true;
 }
 
-/** Holds the opener still (on the diagonal's corner tile) for the gate's crossDelay, then runs `open`. */
-function holdForPassThroughGate(player, gate, z, anchorKey, open) {
+/** "player:world-input": a standOnRow opener's routing clicks during the stand step are ignored. */
+function holdStandStepInput(event) {
+  const packet = event?.packet;
+  if (!event?.player || !STAND_STEPPING.has(event.player)) return;
+  // The web client sends every item-on-world click as inventory_use_on with a target kind; item-on-item still runs.
+  if (STEP_REPLACING_INPUT.has(packet?.type) || (packet?.type === "inventory_use_on" && packet.target?.kind !== "inventory")) {
+    event.handled = true;
+  }
+}
+
+/**
+ * Holds the opener still (on the diagonal's corner tile) for `ticks`, then runs `open`. With a `stand`
+ * tile (standOnRow) the opener's one queued step onto it is taken first and the hold starts there; an
+ * opener who is not on it when the hold ends leaves the gate shut.
+ */
+function holdForPassThroughGate(player, gate, z, anchorKey, ticks, stand, open) {
   PENDING_PASS_THROUGH_GATES.add(anchorKey);
   if (gate.crossDiagonal) standAtDiagonal(player, gate, z);
   const queue = player.getMovementQueue();
   const wasBlocked = queue.isMovementBlocked() === true;
-  queue.reset();
-  queue.setBlockMovement(true);
-  // Released only while the hold is still ours (MovementQueue.getBlockMovementGeneration).
-  const generation = queue.getBlockMovementGeneration();
-  const hold = new core.Task(gate.crossDelay, false);
+  const stepping = stand != null && !player.getLocation().equals(stand);
+  let generation = null;
+  const block = () => {
+    queue.reset();
+    queue.setBlockMovement(true);
+    // Released only while the hold is still ours (MovementQueue.getBlockMovementGeneration).
+    generation = queue.getBlockMovementGeneration();
+  };
+  // The step onto the stand tile is taken in this turn's movement; the hold begins on the next tick.
+  if (stepping && ticks > 1) {
+    const settle = new core.Task(1, false);
+    settle.execute = () => { settle.stop(); STAND_STEPPING.delete(player); block(); };
+    core.TaskManager.submit(settle);
+  } else if (!stepping) {
+    block();
+  }
+  const hold = new core.Task(ticks, false);
   hold.execute = () => {
     hold.stop();
     PENDING_PASS_THROUGH_GATES.delete(anchorKey);
-    if (!wasBlocked && queue.getBlockMovementGeneration() === generation) queue.setBlockMovement(false);
-    // An opener who logged out (or died) while held leaves the door shut.
-    if (player.isRegistered?.() !== false && player.getHitpoints?.() !== 0) open();
+    STAND_STEPPING.delete(player);
+    if (generation != null && !wasBlocked && queue.getBlockMovementGeneration() === generation) queue.setBlockMovement(false);
+    // An opener who logged out (or died) while held, or never reached the stand tile, leaves it shut.
+    if (player.isRegistered?.() === false || player.getHitpoints?.() === 0) return;
+    if (stand && !player.getLocation().equals(stand)) return;
+    open();
   };
   core.TaskManager.submit(hold);
+}
+
+/**
+ * The clicked leaf's tile on the opener's side of a crossX gate, or null when the opener is not on it
+ * or one orthogonal step from it on that side.
+ */
+function standTileOnRow(player, gate, y, z) {
+  const here = player.getLocation();
+  if (gate.crossX == null || here.getZ() !== z) return null;
+  const standX = here.getX() < gate.crossX ? gate.crossX - 1 : gate.crossX;
+  const steps = Math.abs(here.getX() - standX) + Math.abs(here.getY() - y);
+  return steps <= 1 ? cloneLocation(standX, y, z) : null;
 }
 
 /** Swaps the gate open, steps the player across and shuts it `closeTicks` later. */
@@ -3153,6 +3259,12 @@ function toggleDoor({ player, object, objectId, definition, location, clickType 
   if (handleWoodenGate(player, object, objectId, location)) return true;
   if (handleDoubleDoor(player, object, objectId, location)) return true;
   return handleMappedDoor(player, object, definition?.id ?? objectId, location);
+}
+
+/** Push on a wall that is a PASS_THROUGH_GATES entry; any other pushed wall falls through. */
+function pushPassThroughWall({ player, object, objectId, location }) {
+  if (!player || !object || !location) return false;
+  return handlePassThroughGate(player, objectId, location, object);
 }
 
 /** Key-on-object and other content request an Open, never toggle an open door shut. */
@@ -3258,8 +3370,11 @@ module.exports = {
       // Some gates (e.g. 60760/60763) expose "Release" instead of "Open".
       api.onObjectInteraction(name, { Open: toggleDoor, Close: toggleDoor, Release: toggleDoor });
     }
+    // Pushed walls that are pass-through gates (Edgeville Dungeon's odd looking wall).
+    api.onObjectInteraction("Odd looking wall", { Push: pushPassThroughWall });
     api.onRegionLoaded(({ regionId }) => reapplyOpenDoorsForRegion(regionId));
     api.onServerStartup(registerWallDoorRoutes);
+    api.onCustomEvent("player:world-input", holdStandStepInput);
     api.onCustomEvent("door:open", requestDoorOpen);
     api.onCustomEvent("door:state", readDoorState);
     api.persistAttribute(WALK_OVER_ATTRIBUTE, null);

@@ -11,7 +11,7 @@
 //   ctx: { data (the overview), call(path, body), run(path, body, done), say(text, bad), draw(), ui, flash }
 (function () {
   var STYLE = [
-    ".nb{border:1px solid var(--rule);border-left:3px solid var(--nb,var(--line));border-radius:8px;padding:8px 10px;margin:2px 0;background:var(--panel-deep);display:flex;flex-direction:column;gap:6px}",
+    ".nb{border:1px solid var(--rule);border-left:3px solid var(--nb,var(--rule));border-radius:8px;padding:8px 10px;margin:2px 0;background:var(--panel-deep);display:flex;flex-direction:column;gap:6px}",
     ".nb .nb{background:transparent}.nb[data-depth='1']{--nb:var(--accent)}",
     "details.nb>summary{cursor:pointer;list-style-position:inside}details.nb:not([open])>summary{margin:0}",
     ".nb-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.nb-head>.nb-title{font-weight:600;flex:1 1 auto}",
@@ -19,6 +19,12 @@
     ".nb-field>label{color:var(--muted);overflow-wrap:anywhere}",
     ".nb-hint{color:var(--muted);font-size:.82em}",
     ".nv{border-left-style:dashed}",
+    ".nb-body{display:flex;flex-direction:column;gap:6px}",
+    ".nb-group{display:flex;flex-direction:column;gap:4px}.nb-group>.nb-head>.nb-title{font-weight:600;font-size:.88em;color:var(--muted)}",
+    ".nb-group>.nb-body{margin-left:4px;padding-left:12px;border-left:1px solid var(--rule)}",
+    ".bp button.nb-x{background:none;border-color:transparent;color:var(--muted);padding:2px 8px}.bp button.nb-x:hover{color:var(--error);border-color:var(--rule)}",
+    ".nb-inline{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.nb-inline input{width:86px!important;min-width:0!important;flex:0 0 auto!important}",
+    "details.nb-more>summary{cursor:pointer;color:var(--muted);font-size:.85em;width:max-content}details.nb-more[open]>summary{margin-bottom:4px}",
     ".nb-tag{font-size:.74em;padding:1px 7px;border-radius:10px;border:1px solid var(--line);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}",
     ".nv-fields{display:flex;flex-direction:column;gap:6px;margin-left:4px;padding-left:10px;border-left:1px dotted var(--muted)}",
     ".nv-item{border:1px solid var(--line);border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.02)}",
@@ -111,22 +117,25 @@
     var changed = options.onChange || function () {};
     var redraw = options.redraw || function () {};
     var isList = Array.isArray(value);
-    var body = el("div", { class: "nb-body", style: "display:flex;flex-direction:column;gap:6px" });
+    var body = el("div", { class: "nb-body" });
     var keys = isList ? value.map(function (_, i) { return i; }) : Object.keys(value);
 
     keys.forEach(function (key) {
       var child = value[key];
       var childPath = path.concat(isList ? "[]" : key);
       var label = isList ? "#" + (key + 1) : key;
-      var remove = el("button", { type: "button", class: "small danger", title: "Remove", "aria-label": "Remove " + label, onclick: function () {
+      var remove = el("button", { type: "button", class: "small nb-x", title: "Remove " + label, "aria-label": "Remove " + label, onclick: function () {
         if (isList) value.splice(key, 1); else delete value[key];
         changed(); redraw();
       }, text: "×" });
       var hinted = options.hint && options.hint(childPath, key, child, value, { changed: changed, redraw: redraw });
       if (hinted) { body.append(hinted); return; }
       var kind = kindOf(child);
-      if (kind === "object" || kind === "list") {
-        body.append(box(label, child, { depth: depth + 1, path: childPath, hint: options.hint, onChange: changed, redraw: redraw, extra: [remove] }));
+      if (kind === "list" && inlineList(child)) {
+        body.append(el("div", { class: "nb-field" }, [el("label", { text: label, title: String(label) }), inline(child, label, changed, redraw), remove]));
+      } else if (kind === "object" || kind === "list") {
+        var name = isList && kind === "object" && previewOf(child) ? label + " · " + previewOf(child) : label;
+        body.append(box(name, child, { group: true, depth: depth + 1, path: childPath, hint: options.hint, onChange: changed, redraw: redraw, extra: [remove] }));
       } else if (kind === "empty") {
         body.append(el("div", { class: "nb-field" }, [el("label", { text: label }), el("span", { class: "nb-hint", text: "(empty)" }), remove]));
       } else {
@@ -135,10 +144,10 @@
     });
     if (!keys.length) body.append(el("span", { class: "nb-hint", text: isList ? "Nothing in this list yet." : "Nothing here yet." }));
 
-    // add: a list gets a new item; an object a field (its name, then its kind)
+    // add: a list gets a new item; an object a field (its name, then its kind). Folded until asked for.
     var kind = el("select", { "aria-label": "Kind of value" }, [["text", "Text"], ["number", "Number"], ["yesno", "Yes / no"], ["object", "Box"], ["list", "List"]].map(function (k) { return el("option", { value: k[0], text: k[1] }); }));
     var name = isList ? null : el("input", { type: "text", placeholder: "name", "aria-label": "Name of the new field" });
-    var adder = el("div", { class: "nb-add" }, [name, kind, el("button", { type: "button", class: "small", onclick: function () {
+    var adder = el("details", { class: "nb-more" }, [el("summary", { text: isList ? "+ item" : "+ field" }), el("div", { class: "nb-add" }, [name, kind, el("button", { type: "button", class: "small", onclick: function () {
       if (isList) value.push(FRESH[kind.value]());
       else {
         var key = name.value.trim();
@@ -147,11 +156,36 @@
         value[key] = FRESH[kind.value]();
       }
       changed(); redraw();
-    }, text: isList ? "+ Add item" : "+ Add field" })]);
-    return el("div", { class: "nb", "data-depth": String(depth % 6) }, [
-      el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: title }), options.extra || null]),
-      body, options.noAdd ? null : adder,
-    ]);
+    }, text: "Add" })])]);
+    if (!options.noAdd) body.append(adder);
+    var head = el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: title }), options.extra || null]);
+    // nested: a heading and an indent, not another box
+    if (options.group) return el("div", { class: "nb-group" }, [head, body]);
+    return el("div", { class: "nb", "data-depth": String(depth % 6) }, [head, body]);
+  }
+
+  /** A list of plain numbers, or of short text, fits on one line. */
+  function inlineList(list) {
+    return list.length > 0 && list.length <= 12 && (list.every(function (v) { return typeof v === "number"; }) || list.every(function (v) { return typeof v === "string" && v.length <= 24; }));
+  }
+  function inline(list, label, changed, redraw) {
+    var numbers = typeof list[0] === "number";
+    return el("span", { class: "nb-inline" }, list.map(function (item, i) {
+      return el("input", { type: numbers ? "number" : "text", value: String(item), title: "Clear to remove", "aria-label": label + " #" + (i + 1), onchange: function (e) {
+        if (e.target.value === "") { list.splice(i, 1); changed(); redraw(); return; }
+        list[i] = numbers ? Number(e.target.value) : e.target.value; changed();
+      } });
+    }).concat(el("button", { type: "button", class: "small nb-x", title: "Add an item", "aria-label": "Add to " + label, onclick: function () { list.push(numbers ? 0 : ""); changed(); redraw(); }, text: "+" })));
+  }
+  /** A list item's first short text, a level or two down, to tell items apart ("#1 · saradomin"). */
+  function previewOf(value, depth) {
+    depth = depth || 0;
+    for (var key in value) {
+      var v = value[key];
+      if (typeof v === "string" && v && v.length <= 30) return v;
+      if (depth < 2 && v && typeof v === "object" && !Array.isArray(v)) { var found = previewOf(v, depth + 1); if (found) return found; }
+    }
+    return "";
   }
 
   // ---- variables: a variable box has a type; an object or list holds variables of its own, to any depth -------------------

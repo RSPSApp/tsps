@@ -301,6 +301,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 
 | Signature | Description |
 |---|---|
+| `resolve(handle)` | The player a handle names: a handle, or an online player's name (a script's own name is its own). |
 | `mayAct(name, handle)` | Throws unless this server may act on the player: one script = one player's brain. |
 
 ### Players
@@ -452,7 +453,8 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 
 | Signature | Description |
 |---|---|
-| `setup(handle, setup)` | Bot-only: changes the player's account with an account setup (skills, items, quests, hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js, the agent MCP's run_plan setup). The whole setup is checked first; one that can't be applied whole changes nothing. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`. |
+| `setup(handle, setup)` | Bot-only: changes the player's account with an account setup (skills, items, quests, hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js, the agent MCP's run_plan setup). The whole setup is checked first; one that can't be applied whole changes nothing. `handle` is a player handle or an online player's name. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`: it does not throw, so read `ok`. |
+| `setNpcHitpoints(npc, hitpoints)` | Testing, for code the agent MCP runs: sets an NPC's hitpoints (1 to its maximum) to try one phase of a fight. `npc` is an NPC handle (npcsNear) or its index (sdk.getNearbyNpcs). Returns `{ ok: true, hitpoints, max }` or `{ ok: false, error }`. A script plays as a player does and never changes an NPC. |
 | `worldCycle()` | The world's tick counter (its process cycle). |
 
 ### Events and timers (bot-only: world-level bot code that reacts to the game)

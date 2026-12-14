@@ -32,6 +32,10 @@
 //     teleport:  [3222, 3218, 0] or { x, y, z }     teleports there with the spellbook animation (no runes)
 //     ensure:    ["Tinderbox", ["Fishing bait", 50]]   tops the inventory up to at least this many
 //     remove:    [["Fishing bait", 12], { slot: 3, amount: 1 }]   takes items out of the inventory
+//     appearance: { gender: "male" | "female", kits: { hair: 3, beard: 14, torso: 18, arms: 26, hands: 34, legs: 38, feet: 42 },
+//                   colors: { hair: 2, torso: 14, legs: 5, feet: 4, skin: 0 } }   the character's looks (identity kits are the
+//                   base body parts, not worn items; -1 none); every part is optional, kits and colors also take
+//                   a list in that order; a new gender first puts its default kits and colours back
 //     kit:       { name, inventory, equipment: [{ id, amount }], stats, spellbook, autocast }
 //                a PvP preset kit: its gear replaces what the player holds, as a preset is loaded
 //     replace:   ["inventory", "equipment", "bank"] or "all"   empty these first (default: add to them)
@@ -48,7 +52,7 @@ const { GODMODES } = Actions;
 const ITEM_SECTIONS = ["inventory", "equipment", "bank"];
 const KNOWN = new Set(["skills", "inventory", "equipment", "bank", "quests", "spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy",
   "boosts", "running", "autoRetaliate", "skull", "attributes", "varps", "varbits", "replace", "location",
-  "heal", "cure", "poison", "venom", "disease", "poisonImmunity", "godmode", "teleport", "ensure", "remove", "kit"]);
+  "heal", "cure", "poison", "venom", "disease", "poisonImmunity", "godmode", "teleport", "ensure", "remove", "kit", "appearance"]);
 const POISON_SEVERITY_PER_DAMAGE = 5;
 
 function itemByName(core, name) {
@@ -101,6 +105,55 @@ function questStage(quest, value) {
   if (value === "reset" || value === "not started") return 0;
   if (Number.isInteger(value) && value >= 0) return value;
   throw new Error(`${quest.name}: say complete, started, reset or a stage number`);
+}
+
+// The character's looks: the identity kits (base body parts, not worn items: hair, beard, torso, arms, hands, legs, feet)
+// and five colours, in the order the character designer sends them. Not to be confused with `kit` (a PvP preset).
+const LOOK_KITS = ["hair", "beard", "torso", "arms", "hands", "legs", "feet"];
+const LOOK_COLOURS = ["hair", "torso", "legs", "feet", "skin"];
+const SKIN_COLOURS = 13;
+
+/** Checks an `appearance` and returns { gender?, kits: [[look slot, id]], colors: [[look slot, index]] } for Actions.setAppearance. */
+function planAppearance(appearance, core) {
+  const Look = core.Appearance;
+  if (!appearance || typeof appearance !== "object" || Array.isArray(appearance)) {
+    throw new Error("appearance: { gender, kits, colors }");
+  }
+  const unknown = Object.keys(appearance).filter((key) => !["gender", "kits", "colors"].includes(key));
+  if (unknown.length) throw new Error(`appearance: unknown ${unknown.join(", ")} (gender, kits, colors)`);
+  const out = { kits: [], colors: [] };
+  if (appearance.gender !== undefined) {
+    const gender = { male: 0, female: 1, 0: 0, 1: 1 }[String(appearance.gender).toLowerCase()];
+    if (gender === undefined) throw new Error("appearance: gender is male, female, 0 or 1");
+    out.gender = gender;
+  }
+  const slots = {
+    kits: [LOOK_KITS, [Look.HEAD, Look.BEARD, Look.CHEST, Look.ARMS, Look.HANDS, Look.LEGS, Look.FEET]],
+    colors: [LOOK_COLOURS, [Look.HAIR_COLOUR, Look.TORSO_COLOUR, Look.LEG_COLOUR, Look.FEET_COLOUR, Look.SKIN_COLOUR]],
+  };
+  for (const part of ["kits", "colors"]) {
+    const given = appearance[part];
+    if (given === undefined) continue;
+    const [names, indexes] = slots[part];
+    let entries;
+    if (Array.isArray(given)) {
+      if (given.length !== names.length) throw new Error(`appearance: ${part} as a list has ${names.length} values (${names.join(", ")})`);
+      entries = given.map((value, i) => [names[i], value]);
+    } else if (given && typeof given === "object") {
+      entries = Object.entries(given);
+      const bad = entries.find(([name]) => !names.includes(name));
+      if (bad) throw new Error(`appearance: ${part} has ${names.join(", ")}, not ${bad[0]}`);
+    } else {
+      throw new Error(`appearance: ${part} is a list or an object of ${names.join(", ")}`);
+    }
+    for (const [name, value] of entries) {
+      const skin = part === "colors" && name === "skin";
+      const ok = Number.isInteger(value) && (part === "kits" ? value >= -1 && value <= 2000 : value >= 0 && value <= (skin ? SKIN_COLOURS - 1 : 255));
+      if (!ok) throw new Error(`appearance: ${part}.${name} is a whole number ${part === "kits" ? "-1 (none) to 2000" : skin ? `0-${SKIN_COLOURS - 1}` : "0-255"}`);
+      out[part].push([indexes[names.indexOf(name)], value]);
+    }
+  }
+  return out;
 }
 
 /** Checks a setup and resolves names to ids. Returns a plan `apply` can run, or throws. */
@@ -234,6 +287,7 @@ function planSetup(setup, core) {
       return resolveItem(core, entry, "remove");
     });
   }
+  if (setup.appearance !== undefined) plan.appearance = planAppearance(setup.appearance, core);
   if (setup.kit !== undefined) {
     const kit = setup.kit;
     if (!kit || typeof kit !== "object" || Array.isArray(kit) || !Array.isArray(kit.equipment) || !Array.isArray(kit.inventory)) {
@@ -263,6 +317,7 @@ function applySetup(player, setup, core) {
   }
   for (const item of plan.equipment ?? []) Actions.wear(player, item.id, item.amount, item.slot);
   if (plan.bank) Actions.bank(player, plan.bank);
+  if (plan.appearance) Actions.setAppearance(player, plan.appearance);
   for (const { quest, stage } of plan.quests ?? []) Actions.setQuestStage(player, quest, stage);
   if (plan.spellbook) Actions.setSpellbook(player, plan.spellbook);
   if (plan.hitpoints !== undefined) Actions.setHitpoints(player, plan.hitpoints);
@@ -298,6 +353,7 @@ function describeSetup(plan) {
   if (plan.location) parts.push(`location ${plan.location.x},${plan.location.y},${plan.location.z}`);
   if (plan.teleport) parts.push(`teleport ${plan.teleport.x},${plan.teleport.y},${plan.teleport.z}`);
   if (plan.kit) parts.push(`kit ${plan.kit.name ?? ""}`.trim());
+  if (plan.appearance) parts.push("appearance");
   for (const key of ["ensure", "remove"]) if (plan[key]) parts.push(`${key} ${plan[key].length} items`);
   for (const key of ["spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy", "running", "autoRetaliate", "skull"]) if (plan[key] !== undefined) parts.push(key);
   if (plan.boosts) parts.push(`${plan.boosts.length} boosts`);

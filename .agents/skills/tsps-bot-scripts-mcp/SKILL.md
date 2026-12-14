@@ -110,12 +110,15 @@ A long fight or loop is not a blocking call. Verified live over the agent MCP:
    state (gear, stats, position) in one call; keep that setup JSON in a file and reuse it for every retry.
    Never wait on a whole run to see one decision: shorten it (`params.ticks`) and read the log.
 
-Setup quirks worth knowing: list a non-stackable item once per slot (`["Shark", "Shark", ...]`;
-`{ item, amount }` on a non-stackable fails with "does not stack"); put stackable amounts in the
-object form `{ item: "Dragon arrow", amount: 3000 }` in a `run_plan` setup (called from code, `sdk.server.setup` with the
-`[name, amount]` pair or `ensure` did not add an amount); the worn ammo stack
-is set the same way under `equipment`. `godmode` in a setup is for testing only; a test that must
-prove a script survives sets every mode to false.
+Setup notes: list a non-stackable item once per slot (`["Shark", "Shark", ...]`; an amount above 1 on one
+fails with "does not stack"); a stackable takes its amount in every form (`["Dragon arrow", 3000]`,
+`{ item, amount }`, `ensure`, and under `equipment` for worn ammo). In `execute_code`, `sdk.server.setup(target, setup)`
+takes a handle (`sdk.server.self()`) or an online player's name, and it does not throw: it returns
+`{ ok, applied }` or `{ ok: false, error }`, so read `ok` (a setup that failed changes nothing and says nothing
+otherwise). `appearance: { gender, kits, colors }` changes the character's looks (the base body parts, not
+worn items). `godmode` in a setup is for testing only; a test that must prove a script survives sets every mode to false.
+To try one phase of a fight, set the boss's hitpoints: `::sethp <hp> [npc index or name]` (through `command`) or
+`sdk.server.setNpcHitpoints(npcIndex, hp)` in `execute_code`.
 
 ## Pitfalls
 

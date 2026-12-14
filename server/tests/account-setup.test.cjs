@@ -175,6 +175,12 @@ test("sdk.server and the account actions change an account the same way a setup 
   assert.equal(done.ok, true);
   assert.match(done.applied, /1 skills/);
   assert.equal(player.getSkillManager().getMaxLevel(core.Skill.FISHING), 40);
+  // An online player's name works as a handle; an unknown one is refused, not applied to the wrong thing.
+  assert.equal(server.setup(player.getUsername(), { inventory: [["Coins", 5]] }).ok, true);
+  assert.throws(() => server.setup("No Such Player Online", { inventory: [["Coins", 5]] }), /acts only on its own player/);
+  const any = new BotServer(core, player.getUsername(), player, { actor: "any" });
+  assert.equal(any.setup("No Such Player Online", { inventory: [["Coins", 5]] }).ok, false);
+  assert.equal(any.setup(player.getUsername(), { inventory: [["Coins", 5]] }).ok, true);
   const refused = server.setup(player, { skills: { fishing: 400 } });
   assert.equal(refused.ok, false);
   assert.match(refused.error, /level 1-99/);
@@ -198,4 +204,93 @@ test("sdk.server and the account actions change an account the same way a setup 
   assert.equal(Actions.godmode(player, "health"), true);
   Actions.setGodmode(player, "health", false);
   assert.equal(Actions.godmode(player, "health"), false);
+});
+
+test("stackable items take their amount in every form, in the inventory and worn", async (t) => {
+  const s = await scenario(t, {});
+  const { core, player } = s;
+  const arrows = (container) => container.getItems().filter((item) => item && item.getDefinition().getName() === "Dragon arrow").reduce((sum, item) => sum + item.getAmount(), 0);
+  applySetup(player, { inventory: [["Dragon arrow", 500]], replace: ["inventory"] }, core);
+  assert.equal(arrows(player.getInventory()), 500, "the [name, amount] pair");
+  applySetup(player, { inventory: [{ item: "Dragon arrow", amount: 700 }], replace: ["inventory"] }, core);
+  assert.equal(arrows(player.getInventory()), 700, "the { item, amount } object");
+  applySetup(player, { inventory: [{ item: "Dragon arrow", amount: 100 }] }, core);
+  assert.equal(arrows(player.getInventory()), 800, "added to a stack already there");
+  applySetup(player, { ensure: [["Dragon arrow", 5000]] }, core);
+  assert.equal(arrows(player.getInventory()), 5000, "ensure tops the stack up");
+  applySetup(player, { equipment: [{ item: "Dragon arrow", amount: 3000 }] }, core);
+  assert.equal(arrows(player.getEquipment()), 3000, "worn ammo");
+});
+
+test("an account setup changes the character's looks: gender, kits and colours", async (t) => {
+  const s = await scenario(t, {});
+  const { core, player } = s;
+  const A = core.Appearance;
+  const look = () => player.getAppearance().getLook();
+  const plan = applySetup(player, { appearance: { kits: { hair: 5, torso: 20 }, colors: { skin: 7, hair: 9 } } }, core);
+  assert.equal(look()[A.HEAD], 5);
+  assert.equal(look()[A.CHEST], 20);
+  assert.equal(look()[A.LEGS], 38, "kits not named stay as they were");
+  assert.equal(look()[A.SKIN_COLOUR], 7);
+  assert.equal(look()[A.HAIR_COLOUR], 9);
+  assert.match(describeSetup(plan), /appearance/);
+
+  // A list is in the character designer's order; a new gender first restores that gender's defaults.
+  applySetup(player, { appearance: { gender: "female", kits: [48, -1, 57, 65, 68, 77, 80], colors: [1, 2, 3, 4, 5] } }, core);
+  assert.equal(look()[A.GENDER], 1);
+  assert.deepEqual([A.HEAD, A.BEARD, A.CHEST, A.ARMS, A.HANDS, A.LEGS, A.FEET].map((i) => look()[i]), [48, -1, 57, 65, 68, 77, 80]);
+  assert.deepEqual([A.HAIR_COLOUR, A.TORSO_COLOUR, A.LEG_COLOUR, A.FEET_COLOUR, A.SKIN_COLOUR].map((i) => look()[i]), [1, 2, 3, 4, 5]);
+  applySetup(player, { appearance: { gender: 0 } }, core);
+  assert.equal(look()[A.GENDER], 0);
+  assert.equal(look()[A.HEAD], 3, "male defaults come back with the gender");
+
+  for (const [appearance, error] of [
+    [{ gender: "robot" }, /gender is male, female/],
+    [{ kits: { tail: 1 } }, /kits has hair, beard/],
+    [{ kits: [1, 2] }, /list has 7 values/],
+    [{ colors: { skin: 99 } }, /colors\.skin is a whole number 0-12/],
+    [{ hair: 1 }, /unknown hair/],
+  ]) assert.throws(() => planSetup({ appearance }, core), error);
+});
+
+test("an NPC's hitpoints can be set for testing a phase: sdk.server (MCP code only) and ::sethp", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218] });
+  const { core, player } = s;
+  const { BotServer } = require("../plugins/player-sdk/Server.PlayerSdk");
+  const loc = player.getLocation();
+  const npc = new core.NPC(3029, loc.transform(2, 0));
+  core.World.getNpcs().add(npc, true);
+  npc.setNeedsPlacement(false);
+  const max = npc.getMaxHitpoints();
+  assert.ok(max > 3);
+
+  const any = new BotServer(core, player.getUsername(), player, { actor: "any" });
+  const set = any.setNpcHitpoints(npc.getIndex(), 3);
+  assert.deepEqual([set.ok, set.hitpoints, set.max], [true, 3, max]);
+  assert.equal(npc.getHitpoints(), 3);
+  assert.equal(any.setNpcHitpoints(npc.getIndex(), max + 1).ok, false, "above its maximum is refused");
+  assert.equal(any.setNpcHitpoints(npc.getIndex(), 0).ok, false, "0 would kill it: hit it instead");
+  assert.equal(any.setNpcHitpoints(999999, 5).ok, false, "no such NPC");
+  assert.equal(npc.getHitpoints(), 3);
+
+  // A script plays as a player does: it may not change an NPC.
+  const own = new BotServer(core, player.getUsername(), player);
+  assert.throws(() => own.setNpcHitpoints(npc.getIndex(), 2), /a script plays the game as a player does/);
+
+  // The command: your target, an index, or the nearest by name.
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const { PlayerRights } = require("../dist/game/model/rights/PlayerRights");
+  player.setRights?.(PlayerRights.OWNER);
+  const sent = [];
+  const realSend = player.sendMessage.bind(player);
+  player.sendMessage = (text) => { sent.push(String(text)); return realSend(text); };
+  const run = (...parts) => PluginManager.emitCommand({ player, raw: parts.join(" "), base: parts[0], parts, handled: false });
+  run("sethp", "5", String(npc.getIndex()));
+  assert.equal(npc.getHitpoints(), 5, sent.join(" | "));
+  run("sethp", "4", npc.getDefinition().getName().split(" ")[0]);
+  assert.equal(npc.getHitpoints(), 4, "by name");
+  run("sethp", "9999", String(npc.getIndex()));
+  assert.equal(npc.getHitpoints(), 4, "above its maximum is refused");
+  assert.match(sent.join(" "), /hitpoints are a whole number 1-/);
+  player.sendMessage = realSend;
 });

@@ -540,6 +540,31 @@ function resetSkillsCommand({ player }) {
   return true;
 }
 
+/** ::sethp <hitpoints> [npc index or name] - an NPC's hitpoints: your target's, or the nearest by name or index. */
+function setNpcHpCommand({ player, parts }) {
+  const hitpoints = Number(parts[1]);
+  const which = parts.slice(2).join(" ").trim();
+  let npc = null;
+  if (/^\d+$/.test(which)) npc = World.getNpcs().get(Number(which));
+  else if (which) {
+    const wanted = which.toLowerCase();
+    npc = World.getNpcsNear(player.getLocation(), 20, player.getPrivateArea?.() ?? null)
+      .filter((candidate) => candidate.getDefinition?.()?.getName?.().toLowerCase().includes(wanted))
+      .sort((a, b) => a.getLocation().getDistance(player.getLocation()) - b.getLocation().getDistance(player.getLocation()))[0] ?? null;
+  } else npc = player.getCombat?.()?.getTarget?.() ?? null;
+  if (!npc?.getHitpoints) {
+    player.sendMessage("::sethp <hitpoints> [npc index or name]: fight it first, or name it");
+    return true;
+  }
+  try {
+    const set = AccountActions.setNpcHitpoints(npc, hitpoints);
+    player.sendMessage(`${npc.getDefinition?.()?.getName?.() ?? "NPC"} hitpoints: ${set.hitpoints}/${set.max}`);
+  } catch (error) {
+    player.sendMessage(error.message);
+  }
+  return true;
+}
+
 /** ::infhp - the panel's infinite-health testing mode, on or off. */
 function infiniteHealthCommand({ player }) {
   const invulnerable = !AccountActions.godmode(player, "health");
@@ -1367,6 +1392,7 @@ module.exports = {
 
     api.registerCommand("items", itemSearchCommand, PlayerRights.ADMINISTRATOR, "Open item spawner");
     api.registerCommand("npcs", npcSearchCommand, PlayerRights.OWNER, "Search and spawn NPCs");
+    api.registerCommand("sethp", setNpcHpCommand, PlayerRights.OWNER, "Set an NPC's hitpoints (hitpoints [npc index or name])");
     api.onPlayerProcess(closeSpawnSearchOnMove);
 
     api.registerCommand("npc", npcSpawnCommand, PlayerRights.OWNER, "Spawn NPC");

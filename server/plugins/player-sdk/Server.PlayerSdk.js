@@ -276,12 +276,17 @@ class BotServer {
     }
   }
 
+  /** The player a handle names: a handle, or an online player's name (a script's own name is its own). */
+  resolve(handle) {
+    return typeof handle === "string" ? this.core.World.getPlayerByName(handle) : BotServer.playerOf(handle);
+  }
+
   /** Throws unless this server may act on the player: one script = one player's brain. */
   mayAct(name, handle) {
     if (this.actor === "world") {
       throw new Error(`sdk.server.${name}: world-level code only reads; a player acts on its own turn (one script = one player's brain)`);
     }
-    const target = BotServer.playerOf(handle);
+    const target = this.resolve(handle);
     const own = this.ownPlayer ?? this.core.World.getPlayerByName(this.username);
     if (!target || target !== own) {
       throw new Error(`sdk.server.${name}: a script acts only on its own player (${this.username}), not on ${target?.getUsername?.() ?? "that"} (one script = one player's brain)`);
@@ -1021,14 +1026,31 @@ class BotServer {
    * Bot-only: changes the player's account with an account setup (skills, items, quests,
    * hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js,
    * the agent MCP's run_plan setup). The whole setup is checked first; one that can't be applied
-   * whole changes nothing. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`.
+   * whole changes nothing. `handle` is a player handle or an online player's name. Returns `{ ok: true, applied }`
+   * (what it did, in words) or `{ ok: false, error }`: it does not throw, so read `ok`.
    */
   setup(handle, setup) {
-    const player = BotServer.playerOf(handle);
+    // A handle, or an online player's name (code the agent MCP runs: sdk.server.setup("Name", ...)).
+    const player = this.resolve(handle);
     if (!player) return { ok: false, error: "no such player" };
     const AccountSetup = require("../accounts/setup/Setup.AccountSetup");
     try {
       return { ok: true, applied: AccountSetup.describeSetup(AccountSetup.applySetup(player, setup, this.core)) };
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
+  }
+
+  /**
+   * Testing, for code the agent MCP runs: sets an NPC's hitpoints (1 to its maximum) to try one phase of a fight.
+   * `npc` is an NPC handle (npcsNear) or its index (sdk.getNearbyNpcs). Returns `{ ok: true, hitpoints, max }` or
+   * `{ ok: false, error }`. A script plays as a player does and never changes an NPC.
+   */
+  setNpcHitpoints(npc, hitpoints) {
+    if (this.actor !== "any") throw new Error("sdk.server.setNpcHitpoints: for code the agent MCP runs; a script plays the game as a player does");
+    try {
+      const target = typeof npc === "number" ? this.core.World.getNpcs().get(npc) : BotServer.playerOf(npc);
+      return { ok: true, ...require("../accounts/setup/Actions.AccountSetup").setNpcHitpoints(target, hitpoints) };
     } catch (error) {
       return { ok: false, error: error.message };
     }

@@ -288,6 +288,36 @@ function poisonImmunity(player, seconds) {
  * Turns a session testing mode on or off (infinite hitpoints, prayer, run, runes or special
  * attack; noclip; invisible), as the admin panel does; it ends at logout.
  */
+/**
+ * Changes the character's looks: `gender` (0 male, 1 female) first, which puts that gender's default kits and colours
+ * back, then `kits` and `colors`, each a list of [look slot, value]. A kit is an identity kit id (-1 none: a beard on a
+ * woman), a colour a palette index; the skin palette is open here, its Halloween unlocks do not apply to an account setup.
+ */
+function setAppearance(player, { gender, kits = [], colors = [] }) {
+  const appearance = player.getAppearance();
+  if (gender !== undefined && gender !== appearance.getLook()[0]) {
+    const look = [...appearance.getLook()];
+    look[0] = gender;
+    appearance.setLookArray(look);
+    appearance.set();
+  }
+  const look = [...appearance.getLook()];
+  for (const [slot, value] of [...kits, ...colors]) look[slot] = value;
+  appearance.setLookArray(look);
+}
+
+/**
+ * Testing: sets an NPC's current hitpoints (1 to its maximum), for trying one phase of a fight. Fights that
+ * keep their own copy of it (a bar, a phase at 75%) read it on their next tick. Returns { hitpoints, max }.
+ */
+function setNpcHitpoints(npc, hitpoints) {
+  if (!npc || typeof npc.getHitpoints !== "function") throw new Error("setNpcHitpoints: no such NPC");
+  const max = npc.getMaxHitpoints();
+  if (!Number.isInteger(hitpoints) || hitpoints < 1 || hitpoints > max) throw new Error(`setNpcHitpoints: hitpoints are a whole number 1-${max} (it dies at 0: hit it)`);
+  npc.setHitpoints(hitpoints);
+  return { hitpoints: npc.getHitpoints(), max };
+}
+
 function setGodmode(player, mode, enabled) {
   if (!GODMODES.includes(mode)) throw new Error(`godmode: ${mode} is not one of ${GODMODES.join(", ")}`);
   const event = { player, system: true, action: "set", mode, enabled };
@@ -308,5 +338,5 @@ module.exports = {
   placeInventory, addItem, giveItem, ensureItem, takeItem, takeSlot, wear, loadKit, bank, clear,
   setQuestStage, setSpellbook, setHitpoints, setPrayerPoints, setRunEnergy, setSpecialEnergy,
   setRunning, setAutoRetaliate, setSkull, setAttribute, setVarp, setVarbit, moveTo, teleport,
-  heal, cure, poison, venom, disease, poisonImmunity, setGodmode, godmode,
+  heal, cure, poison, venom, disease, poisonImmunity, setAppearance, setNpcHitpoints, setGodmode, godmode,
 };

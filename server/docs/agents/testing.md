@@ -36,6 +36,7 @@ or your own player in a client. It is the same format bots are deployed with
   "running": true, "autoRetaliate": false, "skull": "white",
   "heal": true, "cure": true, "poison": 6, "venom": false, "disease": false, "poisonImmunity": 360,
   "godmode": { "health": true, "prayer": true, "run": true, "runes": true, "special": true },
+  "appearance": { "gender": "female", "kits": { "hair": 48, "torso": 57 }, "colors": { "skin": 3 } },
   "varbits": { "soul_wars_finished_tutorial": 1 }, "varps": { "281": 1000 },
   "attributes": { "warriors-guild:basement-unlocked": true },
   "replace": "all" }
@@ -48,7 +49,12 @@ run and special energy and cures; `cure` ends poison, venom, disease, freeze and
 `disease` start one at that first hit (`false` ends it), `venom` is `true` or `false`, and
 `poisonImmunity` gives seconds of antipoison (0 ends it). `godmode` switches the admin panel's
 session testing modes per name (`health`, `prayer`, `run`, `runes`, `special`, `noclip`,
-`invisible`; `true` or `false`): infinite hitpoints and the like until logout.
+`invisible`; `true` or `false`): infinite hitpoints and the like until logout. `appearance` changes the
+character's looks: `gender` ("male", "female"), `kits` (the identity kits, the base body parts, not worn items:
+`hair`, `beard`, `torso`, `arms`, `hands`, `legs`, `feet`; -1 none) and `colors` (`hair`, `torso`, `legs`, `feet`,
+`skin`), each an object of the parts to change or a full list in the character designer's order; a new gender
+puts its default kits and colours back first. To try one phase of a boss, `::sethp <hp> [npc index or name]`
+(through `command`) or `sdk.server.setNpcHitpoints(npcIndex, hp)` in `execute_code` sets an NPC's hitpoints.
 `quests: { "all": "complete" }` sets every quest, and named quests next to it override it. Fields after `heal` still apply, so
 `{"heal":true,"boosts":{"strength":118}}` is a fresh, boosted fighter. `::commands` through `command` (`tele`, `item`, `setlevel`,
 `master`, `cwar` ...) are still fine, for what a setup does not cover or a command does better (a

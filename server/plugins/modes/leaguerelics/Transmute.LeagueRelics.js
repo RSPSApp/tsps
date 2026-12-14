@@ -150,8 +150,25 @@ function plan(player, item, productId) {
     room = preview.getAddableAmount(new core.Item(productId, amount)) >= amount;
   } else {
     room = amount === held || inventory.getFreeSlots() >= amount;
+    if (room && stacks(productId)) {
+      const preview = new core.Inventory(player).setItems(inventory.getCopiedItems());
+      takePlain(preview, itemId, amount);
+      room = preview.getAddableAmount(new core.Item(productId, amount)) >= amount;
+    }
   }
   return room ? { stack, amount, bank: false } : null;
+}
+
+/** Replace loose resources in their own slots without moving unrelated inventory items. */
+function replaceLoose(inventory, itemId, productId, amount) {
+  let left = amount;
+  inventory.getItems().forEach((item, slot) => {
+    if (left <= 0 || item?.getId() !== itemId || restricted(item)) return;
+    inventory.setItem(slot, new core.Item(productId, 1));
+    left--;
+  });
+  inventory.refreshItems();
+  Common.api.emitCustomEvent("inventory:acquired", { player: inventory.getPlayer(), itemId: productId, amount });
 }
 
 /** One cast on the item in `slot`; `clicked` is false for a recast (graphic only, no tab). */
@@ -194,10 +211,14 @@ function cast(player, spellName, slot, itemId, clicked) {
     if (clicked) player.sendMessage(effect.messages.noRoom);
     return;
   }
-  if (how.stack) inventory.deleteAtSlot(slot, how.amount);
-  else takePlain(inventory, itemId, how.amount);
-  if (how.bank) Common.bank(player, target, how.amount);
-  else inventory.adds(productId, how.amount);
+  if (!how.stack && !stacks(productId)) {
+    replaceLoose(inventory, itemId, productId, how.amount);
+  } else {
+    if (how.stack) inventory.deleteAtSlot(slot, how.amount);
+    else takePlain(inventory, itemId, how.amount);
+    if (how.bank) Common.bank(player, target, how.amount);
+    else inventory.adds(productId, how.amount);
+  }
   player.getSkillManager().addExperiences(core.Skill.MAGIC, effect.xpPerItem * how.amount);
   const { CacheDefinitions, Animation, Graphic } = core;
   if (clicked) player.performAnimation(new Animation(CacheDefinitions.getSeqId(spell.animation)));

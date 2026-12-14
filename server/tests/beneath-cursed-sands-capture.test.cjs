@@ -882,7 +882,18 @@ test("npc-spawns.json: the quest's world NPCs on the captured tiles, and no othe
     ...C.NPC.CITIZENS.map((id, i) => [id, [[3337, 2723], [3348, 2730], [3343, 2741], [3342, 2718], [3347, 2718], [3333, 2730], [3333, 2741], [3344, 2735]][i]]),
     ...C.NPC.GUARDS.map((id, i) => [id, [[3342, 2729], [3337, 2734], [3331, 2736], [3344, 2723]][i]]),
   ];
-  for (const [id, tile] of expected) assert.deepEqual(at(id), [tile], `npc ${id}`);
+  for (const [id, tile] of expected) {
+    // Two citizens share 5289 (the capture's indices 28438 and 28447).
+    const tiles = id === 5289 ? [tile, [3351, 2722]] : [tile];
+    assert.deepEqual(at(id), tiles, `npc ${id}`);
+  }
+  // The citizens stand at their work (no walk in the capture); the guards patrol two tiles about these centres
+  // (indices 28435-28443 walk 3340-3344,2727-2731 and so on).
+  const radius = (id) => rows.filter((r) => r.id === id).map((r) => r.wanderRadius);
+  for (const id of C.NPC.CITIZENS) assert.ok(radius(id).every((r) => r === 0), `citizen ${id} stays put`);
+  for (const id of C.NPC.GUARDS) assert.deepEqual(radius(id), [2], `guard ${id} patrols`);
+  // A Wiki "Citizen" (11540) on 3340,2724 that live never sends, shown at every stage.
+  assert.deepEqual(rows.filter((r) => r.id === 11540), []);
   // The old dump's Menaphite guards, plague cows, slaves and priests on ids rev 242 gave to this quest's multinpcs.
   assert.deepEqual(at(C.NPC.MEHHAR), []);
   // The shown Maisa (11474) is the multinpcs' child, never a spawn of its own: a Wiki row of it at the camp stood next

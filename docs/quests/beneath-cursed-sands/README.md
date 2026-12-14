@@ -110,6 +110,9 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
     ToA plugin's).
 - **Spawns:** the Maisas, Roger, the necropolis citizens and guards, Osman and Selim stand on
   their captured tiles. The stale rows that reused those multinpc ids were removed.
+  - The nine necropolis citizens never walk; two of them share 5289 (3337,2723 and 3351,2722).
+  - The four world guards patrol about two tiles round their tiles.
+  - A Wiki "Citizen" (11540) at 3340,2724, which live never sends, is gone.
 
 ## Ours (no source gives the value)
 

@@ -207,19 +207,14 @@ export function getWidgetTargetLabel(w: any): string {
     return "";
 }
 
-// OSRS widget menus render dataText/opBase with markup intact.
+// OSRS names only a widget's op base after its options: the cache's (dataText) until a script sets
+// one (opBase, which may be empty). The widget's own text is never the target: a "Setup" button
+// with a "Setup" op would read "Setup Setup".
 // Preserve tags for menu rendering, but keep getWidgetTargetLabel() for plain-text comparisons.
 export function getWidgetTargetLabelForMenu(w: any): string {
     if (w && (w as any).__dummyRoot) return "";
-    const opBase = sanitizeTextPreserveMarkup(w?.opBase);
-    if (opBase) return opBase;
-    const dataText = sanitizeTextPreserveMarkup(w?.dataText);
-    if (dataText) return dataText;
-    const name = sanitizeTextPreserveMarkup(w?.name);
-    if (name) return name;
-    const text = sanitizeTextPreserveMarkup(w?.text);
-    if (text) return text;
-    return "";
+    if (typeof w?.opBase === "string") return sanitizeTextPreserveMarkup(w.opBase) ?? "";
+    return sanitizeTextPreserveMarkup(w?.dataText) ?? sanitizeTextPreserveMarkup(w?.name) ?? "";
 }
 
 // spell selection verb comes from Widget.spellActionName.

@@ -319,9 +319,7 @@ function confirm(player, proceed) {
 }
 
 function isFriendOf(owner, player) {
-  const { Misc } = Common.core;
-  const encoded = Misc.stringToLong(player.getUsername());
-  return owner.getRelations().getFriendList().some((friend) => String(friend) === String(encoded));
+  return owner.getRelations().hasFriend(player.getLongUsername());
 }
 
 function join(player) {
@@ -391,4 +389,4 @@ function attachInstance(api) {
   api.onPlayerLogin(recoverOnLogin);
 }
 
-module.exports = { attachInstance, passPrivate, instanceOf, leave, Instance, get instances() { return instances; } };
+module.exports = { attachInstance, passPrivate, instanceOf, leave, Instance, get instances() { return instances; }, _test: { isFriendOf } };

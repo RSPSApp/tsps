@@ -23,6 +23,7 @@
  *   him from afar with 3-5 rings of recoil suggests rocks land more often than that.
  * - Protect from Magic or Missiles against the knockback is read in his turn, before the
  *   player's clicks that tick; his other attacks' damage reads the prayer after them.
+ * The plugin also applies the shield to the ice troll females' and thrower trolls' rocks.
  * rsprox (rsprox.net/api/search): no capture has him (NPC 5822, 6294, 6356: 0 results). The text
  * "Troll King" matches submissions 1512 and 3027, and 3026 has the frenzied ice trolls (5823,
  * 5824) but not him; none of them is decoded here.
@@ -62,6 +63,19 @@ function chooseAttack(canMelee, protectMelee, roll) {
 /** Ranged max hit: 2 through a Neitiznot shield, 7 otherwise (Wiki). */
 function rangedMaxHit(shieldId, neitiznotShieldId) {
   return shieldId === neitiznotShieldId ? MAX_HIT.rangedShielded : MAX_HIT.ranged;
+}
+
+/** The other trolls whose thrown rocks a Neitiznot shield blunts (Wiki, Neitiznot shield; Mod Ash). */
+const ROCK_THROWERS = new Set(["Ice troll female", "Frenzied ice troll female", "Thrower troll", "Thrower Troll"]);
+
+/** Mod Ash: the shield changes the damage roll of their rocks to 0-2, so the cap is at the roll. */
+function shieldedRockMaxHit(core) {
+  return (attacker, target, maxHit) => {
+    if (!attacker?.isNpc?.() || !target?.isPlayer?.()) return null;
+    if (!ROCK_THROWERS.has(attacker.getAsNpc().getDefinition()?.getName?.())) return null;
+    return target.getEquipment().get(SHIELD_SLOT)?.getId?.() === core.ItemIdentifiers.NEITIZNOT_SHIELD
+      ? Math.min(maxHit, MAX_HIT.rangedShielded) : null;
+  };
 }
 
 /** Protect from Magic or Protect from Missiles negates the knockback (Wiki). */
@@ -250,6 +264,7 @@ module.exports = {
   members: true,
   register(api) {
     api.registerNpcCombatMethodProvider([api.core.NpcIdentifiers.ICE_TROLL_KING], combatClass(api), { singleton: false });
+    api.registerRangedCombatModifier({ modifyMaxHit: shieldedRockMaxHit(api.core), modifyAttackRoll: () => null });
   },
-  _test: { chooseAttack, rangedMaxHit, specialNegated, Attack, MAX_HIT },
+  _test: { shieldedRockMaxHit, chooseAttack, rangedMaxHit, specialNegated, Attack, MAX_HIT },
 };

@@ -488,6 +488,7 @@ test("Animal Wrangler: with the harpoon, any tool, a tick faster, a second chanc
   assert.equal(emit("hunter:catch-chance", { player: who.relic, npcId: 1, chance: 0.3 }).chance, 1);
   assert.equal(emit("hunter:jar-kept", { player: who.relic, kept: false }).kept, true);
   assert.deepEqual(emit("hunter:rewards", { player: who.relic, kind: "box", npcId: 1, rewards: [[I.CHINCHOMPA, 1]], xp: 198.5 }).rewards, [[I.CHINCHOMPA, 2]]);
+  assert.equal(emit("hunter:rewards", { player: who.relic, kind: "box", npcId: 1, rewards: [[I.CHINCHOMPA, 1]], xp: 198.5, catches: 1 }).catches, 2, "the catch counts twice toward tasks (rsprox 120)");
   who.relic.getInventory().deleteNumber(I.ECHO_HARPOON, 1);
   assert.equal(temporossTicks(who.relic), 4, "the interval reduction requires the Echo harpoon");
   assert.equal(attempt(who.relic), false, "the harpoon's fishing effects need the harpoon");

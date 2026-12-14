@@ -66,7 +66,10 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
 
-  const ODD_OLD_MAN_NPC_ID = NpcIdentifiers.ODD_OLD_MAN; // 1259
+  const ODD_OLD_MAN_NPC_ID = NpcIdentifiers.ODD_OLD_MAN; // 1259, the spawn; nameless since revision 243
+  // Revision 243: 1259 is a multinpc (varbit 16877) and interactions carry the named variant, 16895.
+  const ODD_OLD_MAN_IDS = new Set([ODD_OLD_MAN_NPC_ID, NpcIdentifiers.ODD_OLD_MAN_2]);
+  const isOddOldMan = (id) => ODD_OLD_MAN_IDS.has(id);
   const FORTUNATO_NPC_ID = NpcIdentifiers.FORTUNATO; // 1260
 
   const VARP_RAG_AND_BONE_MAN_I = 714; // "rag_quest"
@@ -113,14 +116,14 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   const ALL_BONES = (1 << 8) - 1;
 
   const BONES = [
-    { bit: BIT_GOBLIN, label: "Goblin", raw: ItemIdentifiers.GOBLIN_SKULL, vinegar: ItemIdentifiers.BONE_IN_VINEGAR, cleaned: ItemIdentifiers.GOBLIN_SKULL_2 },
-    { bit: BIT_BEAR, label: "Bear", raw: ItemIdentifiers.BEAR_RIBS, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_2, cleaned: ItemIdentifiers.BEAR_RIBS_2 },
-    { bit: BIT_BIG_FROG, label: "Big Frog", raw: ItemIdentifiers.BIG_FROG_LEG, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_33, cleaned: ItemIdentifiers.BIG_FROG_LEG_2 },
-    { bit: BIT_RAM, label: "Ram", raw: ItemIdentifiers.RAM_SKULL, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_3, cleaned: ItemIdentifiers.RAM_SKULL_2 },
-    { bit: BIT_UNICORN, label: "Unicorn", raw: ItemIdentifiers.UNICORN_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_4, cleaned: ItemIdentifiers.UNICORN_BONE_2 },
-    { bit: BIT_MONKEY, label: "Monkey", raw: ItemIdentifiers.MONKEY_PAW, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_15, cleaned: ItemIdentifiers.MONKEY_PAW_2 },
-    { bit: BIT_GIANT_RAT, label: "Giant Rat", raw: ItemIdentifiers.GIANT_RAT_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_5, cleaned: ItemIdentifiers.GIANT_RAT_BONE_2 },
-    { bit: BIT_GIANT_BAT, label: "Giant Bat", raw: ItemIdentifiers.GIANT_BAT_WING, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_6, cleaned: ItemIdentifiers.GIANT_BAT_WING_2 },
+    { bit: BIT_GOBLIN, label: "Goblin", raw: ItemIdentifiers.GOBLIN_SKULL, vinegar: ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR, cleaned: ItemIdentifiers.GOBLIN_SKULL_2 },
+    { bit: BIT_BEAR, label: "Bear", raw: ItemIdentifiers.BEAR_RIBS, vinegar: ItemIdentifiers.BEAR_RIBS_IN_VINEGAR, cleaned: ItemIdentifiers.BEAR_RIBS_2 },
+    { bit: BIT_BIG_FROG, label: "Big Frog", raw: ItemIdentifiers.BIG_FROG_LEG, vinegar: ItemIdentifiers.BIG_FROG_LEG_IN_VINEGAR, cleaned: ItemIdentifiers.BIG_FROG_LEG_2 },
+    { bit: BIT_RAM, label: "Ram", raw: ItemIdentifiers.RAM_SKULL, vinegar: ItemIdentifiers.RAM_SKULL_IN_VINEGAR, cleaned: ItemIdentifiers.RAM_SKULL_2 },
+    { bit: BIT_UNICORN, label: "Unicorn", raw: ItemIdentifiers.UNICORN_BONE, vinegar: ItemIdentifiers.UNICORN_BONE_IN_VINEGAR, cleaned: ItemIdentifiers.UNICORN_BONE_2 },
+    { bit: BIT_MONKEY, label: "Monkey", raw: ItemIdentifiers.MONKEY_PAW, vinegar: ItemIdentifiers.MONKEY_PAW_IN_VINEGAR, cleaned: ItemIdentifiers.MONKEY_PAW_2 },
+    { bit: BIT_GIANT_RAT, label: "Giant Rat", raw: ItemIdentifiers.GIANT_RAT_BONE, vinegar: ItemIdentifiers.GIANT_RAT_BONE_IN_VINEGAR, cleaned: ItemIdentifiers.GIANT_RAT_BONE_2 },
+    { bit: BIT_GIANT_BAT, label: "Giant Bat", raw: ItemIdentifiers.GIANT_BAT_WING, vinegar: ItemIdentifiers.GIANT_BAT_WING_IN_VINEGAR, cleaned: ItemIdentifiers.GIANT_BAT_WING_2 },
   ];
   const RAW_BONE_BY_ITEM = new Map(BONES.map((bone) => [bone.raw, bone]));
   const VINEGAR_BONE_BY_ITEM = new Map(BONES.map((bone) => [bone.vinegar, bone]));
@@ -231,7 +234,7 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   // ==========================================================================
 
   function selectVariant({ npcId, player }) {
-    if (npcId === ODD_OLD_MAN_NPC_ID) return selectOddOldManVariant(player);
+    if (isOddOldMan(npcId)) return selectOddOldManVariant(player);
     if (npcId === FORTUNATO_NPC_ID) return selectFortunatoVariant(player);
     return null;
   }
@@ -269,13 +272,13 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   }
 
   function handleDialogueChoice(event) {
-    if (event.npcId !== ODD_OLD_MAN_NPC_ID) return;
+    if (!isOddOldMan(event.npcId)) return;
     if (quest.getStage(event.player) !== 0) return;
     if (event.option === "No") event.player.setAttribute(DECLINED_ATTRIBUTE, 1);
   }
 
   function handleStartHook(event) {
-    if (event.npcId !== ODD_OLD_MAN_NPC_ID || event.hook !== START_HOOK) return;
+    if (!isOddOldMan(event.npcId) || event.hook !== START_HOOK) return;
     if (quest.getStage(event.player) !== 0) return;
     // A fresh start also clears side-state left by a test reset.
     for (const attribute of [DECLINED_ATTRIBUTE, HANDED_ATTRIBUTE, VINEGAR_ASKED_ATTRIBUTE, BOILER_ATTRIBUTE]) {
@@ -293,7 +296,7 @@ module.exports = function registerRagAndBoneManIQuest(api) {
 
   /** Skip the wish-list block (need line, hint, Sack mumble) for handed-in bones. */
   function handleDialogueLine(event) {
-    if (event.npcId !== ODD_OLD_MAN_NPC_ID) return;
+    if (!isOddOldMan(event.npcId)) return;
     const { player, text } = event;
     const pending = wishListSkips.get(player);
     if (pending !== undefined) {
@@ -332,7 +335,7 @@ module.exports = function registerRagAndBoneManIQuest(api) {
 
   function handleDialogueAction(event) {
     const { player, npcId, stepId } = event;
-    if (npcId === ODD_OLD_MAN_NPC_ID && stepId === COMPLETE_ACTION_ID) {
+    if (isOddOldMan(npcId) && stepId === COMPLETE_ACTION_ID) {
       event.handled = true;
       event.end = true;
       if (allBonesHandedIn(player) && !quest.isComplete(player)) quest.complete(player);

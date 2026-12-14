@@ -4,7 +4,7 @@
  * Superior Slayer monsters (data/slayer-superiors.json): with Bigger and Badder unlocked and
  * not toggled off (slayer_toggleoff_superiormobs), an on-task kill ("slayer:task-kill" from
  * Tasks.Slayer.js) spawns the monster's superior where it died, 1 time in 200, attacking the
- * player. A superior gives ten times its hitpoints in Slayer XP, on task or not (on task through
+ * player (a Shadow Wyrm waits burrowed to be attacked). A superior gives ten times its hitpoints in Slayer XP, on task or not (on task through
  * the task's kill, so Mortimer's XP modifier counts it), and rolls the superior unique tables
  * (Mortimer's superior unique modifier raises their chance). A slain superior brings another
  * only when content gives it a chance ("slayer:superior-again").
@@ -73,6 +73,16 @@ function superiorForTask(task) {
   return null;
 }
 
+/**
+ * A spawned superior goes for its player, unless content has it wait for them
+ * ("slayer:superior-engages" { player, superior, attacks }: a Shadow Wyrm spawns burrowed).
+ */
+function engage(player, superior) {
+  const event = { player, superior, attacks: true };
+  api.emitCustomEvent("slayer:superior-engages", event);
+  if (event.attacks) superior.getCombat?.()?.attack?.(player);
+}
+
 /** Spawns a task's superior beside the player (::superior). */
 function spawnForTask(player, task) {
   const id = superiorForTask(task);
@@ -81,7 +91,7 @@ function spawnForTask(player, task) {
   const superior = api.spawnNpc({ id, x: at.getX() + 1, y: at.getY(), z: at.getZ(), owner: player });
   if (!superior) return null;
   player.sendMessage(DATA.message);
-  superior.getCombat?.()?.attack?.(player);
+  engage(player, superior);
   return superior;
 }
 
@@ -145,14 +155,14 @@ function taskKill({ player, npc }, random = Math.random) {
   return spawnWhereDied(player, npc, id, npc.getId?.());
 }
 
-/** Superior `id` where `npc` died, attacking the player; `fromId` is the monster whose table it rolls. */
+/** Superior `id` where `npc` died, going for the player (engage); `fromId` is the monster whose table it rolls. */
 function spawnWhereDied(player, npc, id, fromId) {
   const at = npc.getLocation();
   const superior = api.spawnNpc({ id, x: at.getX(), y: at.getY(), z: at.getZ(), owner: player });
   if (!superior) return null;
   if (Number.isInteger(fromId)) spawnedFrom.set(superior, fromId);
   player.sendMessage(DATA.message);
-  superior.getCombat?.()?.attack?.(player);
+  engage(player, superior);
   api.emitCustomEvent("slayer:superior-spawned", { player, npc, superior });
   return superior;
 }
@@ -164,8 +174,10 @@ function spawnWhereDied(player, npc, id, fromId) {
 function superiorAgain(player, npc, random = Math.random) {
   const rule = { player, npc, chance: 0 };
   api.emitCustomEvent("slayer:superior-again", rule);
-  if (!(rule.chance > 0) || random() >= rule.chance || !Number.isInteger(npc.getId?.())) return null;
-  return spawnWhereDied(player, npc, npc.getId(), spawnedFrom.get(npc) ?? normalIdOf(npc));
+  // As it spawned: a Shadow Wyrm dies in its risen form.
+  const id = npc.getRealId?.() ?? npc.getId?.();
+  if (!(rule.chance > 0) || random() >= rule.chance || !Number.isInteger(id)) return null;
+  return spawnWhereDied(player, npc, id, spawnedFrom.get(npc) ?? normalIdOf(npc));
 }
 
 /** The normal monster a superior is the superior of (its first attackable NPC id), or null. */

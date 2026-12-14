@@ -1668,10 +1668,32 @@ export class PacketSender {
     return this.worldMapPosition;
   }
 
-  /** worldmap_transmitdata (1749): where the world map marks the player. */
+  /** The grave sent with that position, packed; -1 for none. */
+  private sentWorldMapGrave = -1;
+
+  getSentWorldMapGrave(): number {
+    return this.sentWorldMapGrave;
+  }
+
+  /**
+   * "world-map:markers" { player, grave }: the Gravestones plugin answers with the tile of the
+   * player's standing grave. Packed, or -1 without one.
+   */
+  worldMapGrave(): number {
+    pluginManager ??= (require("../../plugins/PluginManager") as typeof import("../../plugins/PluginManager")).PluginManager;
+    const markers: { player: unknown; grave: { x: number; y: number; z: number } | null } = { player: this.player, grave: null };
+    pluginManager.emitCustomEvent("world-map:markers", markers);
+    return markers.grave ? packWorldMapCoord(markers.grave.x, markers.grave.y, markers.grave.z) : -1;
+  }
+
+  /**
+   * worldmap_transmitdata (1749): where the world map marks the player, a clue (never seen sent
+   * in a live capture) and the player's grave.
+   */
   sendWorldMapPosition(location: Location): this {
     this.worldMapPosition = packWorldMapCoord(location.getX(), location.getY(), location.getZ());
-    return this.sendInterfaceScript(1749, [this.worldMapPosition, -1, -1]);
+    this.sentWorldMapGrave = this.worldMapGrave();
+    return this.sendInterfaceScript(1749, [this.worldMapPosition, -1, this.sentWorldMapGrave]);
   }
 
   /**

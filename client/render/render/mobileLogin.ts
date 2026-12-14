@@ -494,6 +494,8 @@ export function syncMobileLoginInput(host: WebGLOsrsRendererHost, focus: boolean
 
         if (!host.shouldUseMobileLoginInput()) {
             const input = host.mobileLoginInput;
+            // Don't keep a typed password in the hidden field once it is out of use.
+            if (input?.value) input.value = "";
             if (input && document.activeElement === input) {
                 host.allowMobileLoginInputBlur = true;
                 host.preserveMobileLoginInputModeOnBlur = false;

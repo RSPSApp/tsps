@@ -14,6 +14,11 @@ session.select('progress');session.update('A');session.acceptCatalog({protocol:1
 assert.ok(session.accept({protocol:1,session:'s',sequence:1,questKey:'progress',sourceCommit:'abc',status:'complete',activeStep:null,panels:[],diagnostics:[],questProgress:[{questKey:'progress',status:'FINISHED',stage:100,eligibility:ready},{questKey:'locked',status:'NOT_STARTED',stage:0,eligibility:ready}]}));
 const refreshed=session.getState().catalog!.quests;
 assert.deepEqual(['progress','locked'].map(k=>[refreshed.find(q=>q.questKey===k)!.status,refreshed.find(q=>q.questKey===k)!.eligibility?.eligible]),[['FINISHED',true],['NOT_STARTED',true]],'completion refresh updates the catalog immediately');
+{const mid=new QuestHelperSession(()=>{},()=> 'm');mid.select('progress');mid.update('A');mid.acceptCatalog({protocol:1,session:'m',sourceCommit:'abc',quests,diagnostics:[]});mid.update('A',{tick:1} as any);
+ // A helper shut down at a stage it has no step for (tsps-only stages) is not a finished quest.
+ assert.ok(mid.accept({protocol:1,session:'m',sequence:1,questKey:'progress',sourceCommit:'abc',status:'closed',activeStep:null,panels:[],diagnostics:[],questProgress:[{questKey:'progress',status:'IN_PROGRESS',stage:11,eligibility:ready}]}));
+ assert.equal(mid.getState().catalog!.quests.find(q=>q.questKey==='progress')!.status,'IN_PROGRESS','closed keeps the quest progress the server reported');
+ assert.notEqual(mid.getState().status,'Quest complete');}
 session.select('');session.update('A',{tick:2} as any);const count=sent.filter(d=>d.type==='catalog').length;session.update('A',{tick:12} as any);assert.ok(sent.filter(d=>d.type==='catalog').length>count,'idle recommendations refresh as levels and quests change');
 console.log('Quest Helper catalog refresh and tutorial selection passed');
 

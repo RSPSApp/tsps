@@ -1072,60 +1072,45 @@ export class Combat {
         return npc.hasFlag?.("combat:close-in") === true ? 1 : null;
     }
 
+    /** The four steps an NPC over its target picks from, one at random each tick. */
+    private static readonly STEP_OFF_DIRECTIONS: ReadonlyArray<readonly [number, number]> = [
+        [-1, 0], [1, 0], [0, -1], [0, 1],
+    ];
+
+    /** The step an NPC over its target tries this tick: one of the four cardinal steps, at random. */
+    public static pickStepOffDirection(): readonly [number, number] {
+        return Combat.STEP_OFF_DIRECTIONS[Misc.getRandom(Combat.STEP_OFF_DIRECTIONS.length - 1)];
+    }
+
+    /**
+     * An NPC over its target, whatever its size, picks one of the four cardinal directions at random each
+     * tick and steps a tile that way if it can; if that step is blocked it stays put that tick. It doesn't
+     * head for the nearest way out, so it can wander over the target for a while, and the target walking
+     * doesn't stop it. rsprox, a live capture (revision 243) of a Jad (5x5) with the player under it: 106
+     * steps over 118 ticks, all cardinal (W 33, N 27, S 24, E 22), 94 still over the player afterwards, 33
+     * on ticks the player walked too, and the 12 ticks without a step all against the arena's edge. The same
+     * in public captures: a gargoyle, 237/01143 t4058-4063 (E S W S N S over a player standing still), and a
+     * moss giant, 227/00569 t50 (N, with W and S the nearer ways out). Methods that keep the NPC in place
+     * (canStepOffOverlappingTarget) are bosses with their own rules.
+     */
     private processNpcUnderTarget(state: CombatCycleState): void {
         state.skipPost = true;
         const movement = this.character.getMovementQueue();
         movement.reset();
-        // Busy means actually moving away (following or walking): merely having a combat
-        // target must not count, or a stationary stacked fighter freezes the NPC forever -
-        // canReach fails while overlapped, so neither side could ever attack again.
-        const targetBusy = state.target.isPlayer() &&
-            (state.target.getFollowing?.() != null ||
-                TaskManager.hasActiveTask(state.target.getIndex?.(), "MovementTask") ||
-                TaskManager.wasTaskActiveThisCycle(state.target.getIndex?.(), "MovementTask"));
-        if (targetBusy || state.method.canStepOffOverlappingTarget(this.character) === false) return;
-
-        const size = Math.max(1, this.character.getSize() | 0);
-        if (size <= 1) {
-            const [offsetX, offsetY] = [[-1, 0], [1, 0], [0, -1], [0, 1]][Misc.getRandom(3)];
-            movement.setPursuitCheckpoint(this.character.getLocation().transform(offsetX, offsetY));
-            return;
-        }
-        // A large NPC can't clear its target in one step: it walks off the shortest way, a tile a
-        // tick, recomputed each tick, until the target stands beside it (rsprox: a gargoyle,
-        // 237/01143.txt:85622; a moss giant, 227/00569.txt:3987; the Kalphite Queen, 227/00095.txt).
-        // Its own footprint still covers the target mid-step, so the target alone doesn't block it.
+        if (state.method.canStepOffOverlappingTarget(this.character) === false) return;
         // One that can't move (blocked, scripted, built into scenery) stays put and can't attack.
         if (!movement.getMobility().canMove() || movement.isMovementBlocked()) return;
         if (this.character.getAsNpc().isScriptedMovement() === true) return;
         if (this.character.hasFlag?.(CombatRange.BUILT_INTO_SCENERY_FLAG)) return;
-        const step = this.stepOffTarget(state.target, size);
-        if (!step) return;
+        const [offsetX, offsetY] = Combat.pickStepOffDirection();
+        const step = this.character.getLocation().transform(offsetX, offsetY);
+        // A large NPC's own footprint still covers the target mid-step, so the target alone doesn't block it.
         movement.ignoreOccupantThisCycle(state.target);
+        if (!movement.canWalkTo(step)) {
+            movement.ignoreOccupantThisCycle(null);
+            return;
+        }
         movement.setPursuitCheckpoint(step);
-    }
-
-    /**
-     * The first tile of the shortest cardinal way out from over `target`: each direction costs the
-     * tiles it takes to leave the target outside the footprint; directions the NPC can't step are
-     * dropped. Null when it's boxed in.
-     */
-    private stepOffTarget(target: Mobile, size: number): Location | null {
-        const at = this.character.getLocation();
-        const them = target.getLocation();
-        const movement = this.character.getMovementQueue();
-        const options: Array<[number, number, number]> = [
-            [-1, 0, at.getX() + size - them.getX()],
-            [1, 0, them.getX() - at.getX() + 1],
-            [0, -1, at.getY() + size - them.getY()],
-            [0, 1, them.getY() - at.getY() + 1],
-        ];
-        movement.ignoreOccupantThisCycle(target);
-        const open = options
-            .filter(([dx, dy]) => movement.canWalkTo(at.transform(dx, dy)))
-            .sort((a, b) => a[2] - b[2]);
-        movement.ignoreOccupantThisCycle(null);
-        return open.length ? at.transform(open[0][0], open[0][1]) : null;
     }
 
     /**
@@ -1451,6 +1436,8 @@ export class Combat {
                 player?.sendMessage("This npc is currently immune to attacks.");
                 break;
         }
+        // The refused cast ends with the attack; kept, it would turn the next Attack click into the same spell.
+        this.setCastSpell(null);
         this.cancelIfCurrent(target, generation);
     }
 }

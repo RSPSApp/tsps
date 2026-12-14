@@ -185,6 +185,17 @@ test("the journal's Leagues tab mounts the league side panel and fills its point
 });
 
 
+test("points refresh a League panel mounted through the generic interface lifecycle", () => {
+  const league = character("mounted", "league");
+  login(league, true);
+  for (const handler of custom["interface:opened"]) handler({ player: league, groupId: 656 });
+  hooks["command:leaguetask"]({ player: league, parts: ["leaguetask", "panel-mounted", "20"] });
+  assert.deepEqual(league.scripts.at(-1), [3226, [(656 << 16) | 23, 20]]);
+  for (const handler of custom["interface:closed"]) handler({ player: league, interfaceId: 656 });
+  hooks["command:leaguetask"]({ player: league, parts: ["leaguetask", "panel-closed", "10"] });
+  assert.deepEqual(league.scripts.at(-1), [3226, [(656 << 16) | 23, 20]]);
+});
+
 test("a login with the Leagues tab selected mounts the league panel; other tabs and main characters are unchanged", () => {
   const sideJournal = new Proxy({ core, log() {}, onCustomEvent: (name, handler) => (custom[name] = (custom[name] ?? []).concat(handler)), emitCustomEvent: (name, payload) => { emitted.push([name, payload]); for (const handler of custom[name] ?? []) handler(payload); } }, { get: (target, key) => (key in target ? target[key] : () => {}) });
   require("../plugins/interface/SideJournalDefaults.plugin").register(sideJournal);

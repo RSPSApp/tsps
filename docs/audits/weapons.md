@@ -332,8 +332,8 @@ style, attack type, sequence id, gameval name.
 | SARADOMIN_SWORD | 1 | as `TWO_HANDED_SWORD` |
 | ELDER_MAUL | 3 | 7516 `human_elder_maul_attack` |
 | GHRAZI_RAPIER | 4 | Stab/Lunge/Block 8145 `ghrazi_rapier_attack`; Slash 390 |
-| PARTISAN | 5 | Stab 2080, Lunge 2080, Pound 2082, Block 2080 (the spear's) |
-| POLESTAFF | 17 | Bash/Pound/Block 401 `human_blunt_pound` |
+| PARTISAN | 5 | Stab/Lunge/Block 381 `human_dspear_stab`; Pound 419 `human_stafforb_pummel` (recorded, after the audit) |
+| POLESTAFF | 17 | Bash/Pound/Block 401 `human_blunt_pound`; the Dragon cane (12373) carries item `attackAnim` 393 `human_axe_chop` |
 | SALAMANDER | 5 | all three 5247 `human_attack_salamander` |
 | CHINCHOMPA | 3 | 2779 `human_chinchompa_attack` (NPCs 7618 `..._pvn`) |
 | BLADED_STAFF | 2 | Jab 401 `human_blunt_pound`; Swipe/Fend 406 `human_dhsword_chop` |

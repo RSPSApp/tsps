@@ -329,6 +329,52 @@ test("Golden God: High Alchemy with no runes or level, 15% more coins, a 65% cha
   }
 });
 
+test("Golden God: the automatic casts pause while the player makes things and try again on the next tick, not for gathering (Wiki)", () => {
+  const player = character("alchpause", "league", GOLDEN_GOD, 5);
+  const plate = new Item(I.RUNE_PLATEBODY, 4);
+  player.getInventory().add(plate, false);
+  Math.random = () => 0.5;
+  alch(player, I.RUNE_PLATEBODY);
+  const coins = amount(player, I.COINS);
+  const queued = () => player.getAttribute("magic:alchemy-queued");
+  const rerun = () => { cycle += 5; const cast = queued(); player.setAttribute("magic:alchemy-queued", null); listener.castAlchemy(player, HIGH, cast.slot, cast.itemId, true, cast.source, true); };
+  PluginManager.emitCustomEvent("skills:produced", { player, skill: core.Skill.MINING, itemId: I.COPPER_ORE, amount: 1, xp: 1 });
+  rerun();
+  assert.ok(amount(player, I.COINS) > coins, "gathering does not pause it");
+  const after = amount(player, I.COINS);
+  cycle += 2;
+  PluginManager.emitCustomEvent("skills:produced", { player, skill: core.Skill.SMITHING, itemId: I.BRONZE_BAR, amount: 1, xp: 1 });
+  const cast = queued();
+  assert.ok(cast, "a cast waits");
+  cycle += 3;
+  player.setAttribute("magic:alchemy-queued", null);
+  listener.castAlchemy(player, HIGH, cast.slot, cast.itemId, true, cast.source, true);
+  assert.equal(amount(player, I.COINS), after, "smithing pauses it");
+  assert.equal(queued()?.itemId, I.RUNE_PLATEBODY, "and it waits again");
+  cycle += 10;
+  const waiting = queued();
+  player.setAttribute("magic:alchemy-queued", null);
+  listener.castAlchemy(player, HIGH, waiting.slot, waiting.itemId, true, waiting.source, true);
+  assert.ok(amount(player, I.COINS) > after, "it casts once the making stops");
+  const made = amount(player, I.COINS);
+  PluginManager.emitCustomEvent("skills:action-interval", { player, skill: core.Skill.SMITHING, kind: "cannonballs", ticks: 10 });
+  const held = queued();
+  cycle += 9;
+  player.setAttribute("magic:alchemy-queued", null);
+  listener.castAlchemy(player, HIGH, held.slot, held.itemId, true, held.source, true);
+  assert.equal(amount(player, I.COINS), made, "still held 9 ticks into a 10-tick cannonball batch");
+  const castNow = () => { const next = queued(); player.setAttribute("magic:alchemy-queued", null); listener.castAlchemy(player, HIGH, next.slot, next.itemId, true, next.source, true); };
+  PluginManager.emitCustomEvent("skills:action-interval", { player, skill: core.Skill.CRAFTING, kind: "pottery", ticks: 20 });
+  PluginManager.emitCustomEvent("skills:production-ended", { player });
+  castNow();
+  const stopped = amount(player, I.COINS);
+  assert.ok(stopped > made, "the hold ends with the loop");
+  cycle += 10;
+  PluginManager.emitCustomEvent("skills:produced", { player, skill: core.Skill.COOKING, itemId: I.JUG_OF_WINE, amount: 1, xp: 1, kind: "ferment" });
+  castNow();
+  assert.ok(amount(player, I.COINS) > stopped, "a wine turning is no production");
+});
+
 test("Golden God: an automatic recast carries on under a dialogue opened while it waited (Wiki: Golden God)", (t) => {
   const tasks = [];
   t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));
@@ -1492,3 +1538,27 @@ test("Overgrown: mature quest onions keep their proof through automatic harvest 
   assert.equal(garden.onionsGrown(crop.player),true,'proof survives the replacement crop');
   assert.deepEqual(harvestEvents.get(crop.player),{},'automatic growth does not synthesize a manual harvest');
 });
+
+for (const [type, cropKey, held] of [["TREE", "OAK", "seed"], ["HARDWOOD_TREE", "TEAK", "seed"], ["REDWOOD", "REDWOOD", "seed"],
+  ["TREE", "OAK", "sapling"], ["FRUIT_TREE", "APPLE", "sapling"]]) {
+  test(`Overgrown: a grown ${cropKey.toLowerCase()} is replanted from the vault's ${held} (Wiki: Overgrown)`, (t) => {
+    mockScenery(t);
+    farmingRandom();
+    const patch = Data.CACHE.patches.find((entry) => entry.type === type);
+    const { player, state } = onlineFarmer(t, `auto${cropKey}${held}`, OVERGROWN, patch, "league", 5);
+    const crop = Data.CROPS.get(cropKey), stored = crop[held];
+    depositSeeds(player, stored, 3);
+    const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), before = farm.vault[stored];
+    Object.assign(state, { crop: cropKey, status: "growing", stage: crop.stages - 1, compost: 3, nextAt: Date.now() - 1 });
+    const skill = player.getSkillManager(), awards = [], real = skill.addExperiences.bind(skill);
+    t.mock.method(skill, "addExperiences", (which, amount) => { awards.push([which, amount]); return real(which, amount); });
+    Patches.advanceTime({ player, ms: 30 * 24 * 60 * 60 * 1000, handledBy: [] });
+    const next = farm.patches[Data.patchKey(patch)];
+    assert.notEqual(next, state, "a new planting");
+    assert.equal(next.crop, cropKey);
+    assert.equal(next.compost, 3, "with ultracompost");
+    assert.ok(awards.some(([which, amount]) => which === Skill.FARMING && amount === crop.check), "the health-check XP");
+    assert.equal(farm.vault[stored], before - 1, `one ${held} from the vault`);
+    if (type !== "FRUIT_TREE") assert.equal(bankAmount(player, crop.produce), 0, "no logs or roots");
+  });
+}

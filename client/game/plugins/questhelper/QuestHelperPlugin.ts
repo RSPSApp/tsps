@@ -407,12 +407,12 @@ export class QuestHelperPlugin extends Plugin {
                 this.autoStart();
             }
             else if (data.type === "result") {
-                const wasComplete=this.getState().result?.status==='complete';
                 if(!this.session.accept(data))return;
                 this.reuse.accept(this.session.currentSession(), data.cached);
                 this.forwardPluginMessages();
+                // QuestManager.shutDownQuest: the quest just finished, so the sidebar goes back to the quest list.
+                if (this.getState().result?.status === "closed") { this.selectQuest(""); this.autoStart(); return; }
                 this.refreshBankTab();
-                if(!wasComplete&&this.getState().result?.status==='complete'&&this.nav)this.toolbar.openPanel(this.nav);
                 this.autoStart();
                 this.pendingSince = 0;
                 for (const request of this.getState().result?.requests ?? []) {
@@ -519,13 +519,13 @@ export class QuestHelperPlugin extends Plugin {
             this.highlights.clear();
         }
     }
-    /** QuestManager's autostart: a quest just started in game becomes the guide, if none is. */
+    /** QuestHelperPlugin.onChatMessage's autostart: a quest just started in game becomes the guide, if none is selected. */
     private autoStart(): void {
         const started = this.session.takeStartedQuests();
         const config = this.getConfig();
         if (!config.autoStartQuests || !started.length) return;
         const state = this.getState();
-        if (state.selected && state.result?.status !== "complete") return;
+        if (state.selected) return;
         const quest = state.catalog?.quests.find(q => q.questKey === started[0] && q.supported);
         if (!quest) return;
         this.selectQuest(quest.questKey, quest.helperVariant);

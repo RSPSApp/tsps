@@ -274,6 +274,9 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         clicks.setWidgetHiddenChecker((uid: number) => {
             return widgetManager.isEffectivelyHidden(uid);
         });
+        clicks.setWidgetClippedChecker?.((uid: number, px: number, py: number) => {
+            return widgetManager.isClippedAt(uid, px, py);
+        });
     }
 
     // Track roots in render order so the menu handler can pick the topmost root at the cursor.

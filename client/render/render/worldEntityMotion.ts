@@ -57,7 +57,7 @@ export function updateWorldEntityMotion(host: WorldEntityMotionHost): void {
         // (x cos + z sin, z cos - x sin), matching the server's heading convention.
         mat4.rotateY(m, m, (orientation & 2047) * RS_ANGLE_TO_RADIANS);
         mat4.translate(m, m, vec3.set(scratchTranslation, -centreX, 0, -centreY));
-        animator.setMovement(entityIndex, m);
+        animator.setMovement(entityIndex, m, centreX, centreY);
     }
 }
 

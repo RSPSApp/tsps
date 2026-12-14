@@ -1,4 +1,4 @@
-const { hasKey } = require("../../items/KeyAvailability");
+const { createCamp } = require("../touristtrap/Camp.TouristTrap");
 /**
  * The Tourist Trap (members).
  *
@@ -161,7 +161,6 @@ module.exports = function registerTouristTrapQuest(api) {
   const DART_FLETCHING_XP = 10;
   const FEATHERS_REQUIRED = 10;
 
-  const CAMP_GATE_IDS = new Set([2673, 2674]);
   const MINE_DOOR_IDS = new Set([2675, 2676, 2690, 2691]);
   const MINE_CAVE_IDS = new Set([2698, 2699]);
   const MINE_CART_OBJECT_IDS = new Set([2684]);
@@ -189,11 +188,6 @@ module.exports = function registerTouristTrapQuest(api) {
   const WINCH_BUCKET_OBJECT_ID = 18951;
   const WINCH_OBJECT_ID = 18888;
 
-  const MINING_CAMP_GATE_TILE = { x: 3274, y: 3029, z: 0 };
-  const MINING_CAMP_INSIDE_TILE = { x: 3279, y: 3029, z: 0 };
-  const MINING_CAMP_EXIT_TILE = { x: 3272, y: 3029, z: 0 };
-  /** The camp itself (Quest Helper's camp zone), used to tell entering from leaving. */
-  const MINING_CAMP_BOUNDS = { minX: 3274, maxX: 3305, minY: 3014, maxY: 3037 };
   const MINE_SURFACE_TILE = { x: 3301, y: 3036, z: 0 };
   /**
    * Ours, inferred from clipping: north of the inner door is the side that walks
@@ -694,63 +688,20 @@ module.exports = function registerTouristTrapQuest(api) {
     advance(killer, STAGE_METAL_KEY);
   }
 
-  /** True while the player stands inside the desert mining camp. */
-  function inMiningCamp(player) {
-    const location = player.getLocation?.();
-    if (!location) return false;
-    const x = location.getX();
-    const y = location.getY();
-    return x >= MINING_CAMP_BOUNDS.minX && x <= MINING_CAMP_BOUNDS.maxX
-      && y >= MINING_CAMP_BOUNDS.minY && y <= MINING_CAMP_BOUNDS.maxY;
-  }
-
-  function openCampGate(event) {
-    const { player, objectId } = event;
-    if (!CAMP_GATE_IDS.has(objectId)) return false;
-    event.handled = true;
-    const stage = stageOf(player);
-    if (stage >= STAGE_GUARD_TALKED && stage < STAGE_SHABIM_TASK) {
-      player.sendMessage("You leave the mining camp.");
-      advance(player, STAGE_LEFT_CAMP);
-      moveTo(player, MINING_CAMP_EXIT_TILE);
-      return;
-    }
-    if (stage >= STAGE_HAS_PLANS && stage < STAGE_HAS_PINEAPPLE) {
-      player.sendMessage("You leave the mining camp.");
-      moveTo(player, MINING_CAMP_EXIT_TILE);
-      return;
-    }
-    if (inMiningCamp(player)) {
-      // The guards only search you on the way in, so leaving is always possible.
-      player.sendMessage("You leave the mining camp.");
-      moveTo(player, MINING_CAMP_EXIT_TILE);
-      return;
-    }
-    if (!hasKey(api, player, METAL_KEY_ITEM_ID)) {
-      player.sendMessage("This gate needs a key in order to be opened.");
-      return;
-    }
-    if (!hasDesertClothes(player) && !hasSlaveClothes(player)) {
-      player.sendMessage("The guards will not let you in without desert clothes.");
-      return;
-    }
-    player.sendMessage("The guards search you thoroughly as you go through the gates.");
-    if (stage < STAGE_SHABIM_TASK) advance(player, STAGE_ENTERED_CAMP);
-    moveTo(player, MINING_CAMP_GATE_TILE);
-  }
-
   function openMineDoor(event) {
     const { player, objectId } = event;
     if (!MINE_DOOR_IDS.has(objectId)) return false;
     event.handled = true;
+    const passesAsSlave = wearingSlaveClothes(player) || quest.isComplete(player);
+    if (!passesAsSlave) {
+      // Transcript: opening the doors, either way, without the slave clothes gets the player caught.
+      camp.guards.callOutClothes(player);
+      return;
+    }
     if (objectId === 2690 || objectId === 2691) {
       player.sendMessage("You return to the surface.");
       if (stageOf(player) >= STAGE_GUARD_TALKED && stageOf(player) < STAGE_HAS_PLANS) advance(player, STAGE_LEFT_CAMP);
       moveTo(player, MINE_SURFACE_TILE);
-      return;
-    }
-    if (!wearingSlaveClothes(player)) {
-      player.sendMessage("Only slaves may go down there.");
       return;
     }
     if (stageOf(player) < STAGE_ENTERED_CAMP) advance(player, STAGE_ENTERED_CAMP);
@@ -1070,6 +1021,13 @@ module.exports = function registerTouristTrapQuest(api) {
     buildJournal,
   });
 
+  const camp = createCamp(api, {
+    startTranscript, wearingSlaveClothes,
+    isComplete: (player) => quest.isComplete(player),
+    isSiadDistracted: (player) => player.getAttribute(DISTRACTED_SIAD_ATTRIBUTE) === true || quest.isComplete(player),
+    enteredCamp: (player) => { if (stageOf(player) < STAGE_SHABIM_TASK) advance(player, STAGE_ENTERED_CAMP); },
+  });
+
   api.persistAttribute(STAGE_VERSION_ATTRIBUTE, 0);
   // PlayerSave restores registered keys only; retain this input until old saves migrate.
   api.persistAttribute(LEGACY_STAGE_VERSION_ATTRIBUTE, 0);
@@ -1079,6 +1037,7 @@ module.exports = function registerTouristTrapQuest(api) {
   api.persistAttribute(CART_ANA_RETRIEVED_ATTRIBUTE, false);
   api.persistAttribute(ESCAPING_SLAVE_ATTRIBUTE, false);
 
+  camp.attach();
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
@@ -1087,7 +1046,6 @@ module.exports = function registerTouristTrapQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDriverAgreement.bind(null, stageOf, advance, MINE_CART_DRIVER_NPC_ID, COINS_ITEM_ID));
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("npc-drops:context", handleDropContext);
-  api.onObjectInteraction("Gate", { Open: openCampGate });
   api.onObjectInteraction("Mine door entrance", { Open: openMineDoor });
   api.onObjectInteraction("Mine cave", { "Walk through": enterDeepMine });
   api.onObjectInteraction("Bookcase", { Search: searchBookcase });

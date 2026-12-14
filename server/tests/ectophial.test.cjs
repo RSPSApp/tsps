@@ -7,7 +7,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
 const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
 const Common = require("../plugins/skills/ectofuntus/Common.Ectofuntus");
-let core, hooks, tasks, areaSounds;
+let core, hooks, tasks, areaSounds, events;
 
 before(async () => {
   await CachePipeline.initialize();
@@ -18,6 +18,7 @@ beforeEach(() => {
   PluginManager.customEventHooks.delete("combat:damage-apply");
   tasks = [];
   areaSounds = [];
+  events = [];
   hooks = { hit: [] };
   const api = {
     core: {
@@ -30,7 +31,7 @@ beforeEach(() => {
     onItemOnObject(item, object, handler) { hooks.refill = handler; },
     onPlayerHitModify(handler) { hooks.hit.push(handler); },
     onCustomEvent(name, handler) { PluginManager.createApi("EctophialTest").onCustomEvent(name, handler); },
-    emitCustomEvent() {},
+    emitCustomEvent(name, event) { events.push([name, event]); },
   };
   Common.init(api);
   require("../plugins/skills/ectofuntus/Ectophial.Ectofuntus")(api);
@@ -235,4 +236,15 @@ test("manual filling still swaps an empty phial on the next tick without grantin
   ticks(1);
   assert.equal(p.getInventory().get(0).getId(), core.ItemIdentifiers.ECTOPHIAL);
   assert.equal(hooks.refill({ player: p, itemId: core.ItemIdentifiers.COINS }), false);
+});
+
+test("the pour lands as a teleport, for content that reacts to any teleport (#6614)", () => {
+  const p = player();
+  hooks.empty({ player: p, slot: 0 });
+  ticks(3);
+  const landed = events.find(([name]) => name === "teleport:landed")?.[1];
+  assert.ok(landed, "teleport:landed emitted");
+  assert.equal(landed.player, p);
+  assert.equal(landed.from.getX(), 3222);
+  assert.equal(landed.to, p.location);
 });

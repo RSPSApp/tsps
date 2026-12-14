@@ -6,6 +6,8 @@
  * The woodcutting cape's nest bonus does not apply. Opening a nest gives the clue scroll and
  * an empty bird nest.
  */
+const TwitchersGloves = require("./TwitchersGloves.Woodcutting");
+
 let core = null;
 let pluginApi = null;
 let tiers = [];
@@ -59,9 +61,11 @@ function rollClueNests(player, tree) {
     if (tier.name !== "beginner") pluginApi?.emitCustomEvent?.("combat-achievements:tier", achievement);
     const adjusted = achievement.currentThresholdMet === true ? Math.floor(tree.petBase * 95 / 100) : Math.floor(tree.petBase);
     const base = Math.floor((adjusted / (100 + level)) * tier.modifier);
-    const chance = base < 1 ? base : Math.max(1, Math.floor(base / (boost.multiplier > 1 ? boost.multiplier : 1)));
+    // Wiki (Twitcher's gloves): the clue setting raises the clue-nest chance by 20%; `chance` is the
+    // denominator, so divide it by the multiplier (a base of 1 or less stays impossible or certain).
+    const chance = (base < 1 ? base : Math.max(1, Math.floor(base / (boost.multiplier > 1 ? boost.multiplier : 1)))) / TwitchersGloves.clueMultiplier(player);
     const ringMultiplier = wildernessRing && tier.name !== "beginner" ? 2 : 1;
-    if (chance < 1 || Math.random() * chance >= ringMultiplier) {
+    if (base < 1 || Math.random() * chance >= ringMultiplier) {
       continue;
     }
     if (ownsClue(player, tier)) {

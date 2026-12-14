@@ -19,6 +19,8 @@ export interface PluginLoginPending {
   passwordHash: string;
   save: any | null;
   loginTokens: import("../net/login/LoginTokens").LoginTokenEntry[] | null;
+  /** The client logged back in by itself after its connection dropped. */
+  reconnect?: boolean;
 }
 
 export interface PluginLoginConnection {
@@ -64,6 +66,8 @@ export interface PluginPlayerLoginEvent {
   isNewAccount?: boolean;
   /** "main", or the world's own character chosen at login, such as "league" or "hardcore" (persistence/PlayerProfile). */
   profile?: string;
+  /** True when the client resumed a dropped connection by itself rather than from the login screen. */
+  reconnect?: boolean;
 }
 
 export interface PluginPlayerDisconnectEvent {

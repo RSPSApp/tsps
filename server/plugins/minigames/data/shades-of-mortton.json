@@ -8,7 +8,7 @@
     {"shadow": "shadeshadow_level5", "shade": "shade_level5", "remains": "shade_bones5"},
     {"shadow": "shadeshadow_level6", "shade": "shade_level6", "remains": "shade_bones6"}
   ],
-  "_shade": "Recorded (232/03119 [39]-[170]): a shadow rises into its shade, the same NPC, as it is hit or once the player it hunts is in reach (shade_rise; 342 of 417 unhit Loar rises were beside the recorder), stands still for `riseTicks`, first attacks `firstAttackTicks` after rising when it needn't walk (about 600 of 620 rises), or as it arrives when it must, and sinks back to its shadow about 68 ticks after its last fight; its remains always drop (private 100 ticks, gone at 200).",
+  "_shade": "Recorded (232/03119 [39]-[170]): a shadow rises into its shade, the same NPC, as it is hit or once the player it hunts is in reach (shade_rise; 232/03118), stands still for `riseTicks`, first attacks `firstAttackTicks` after rising when it needn't walk, or as it arrives when it must, and sinks back to its shadow about 68 ticks after its last fight; its remains always drop (private 100 ticks, gone at 200).",
   "riseAnimation": 1288,
   "riseTicks": 2,
   "firstAttackTicks": 6,

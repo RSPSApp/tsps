@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/shade-shadows-rise.test.cjs
-// The shades' shadows rise as live's do (1,051 Loar rises in 9 rsprox recordings, 105532 and 105977 the most): one
+// The shades' shadows rise as live's do (rsprox 232/03118 and local recordings): one
 // hunting a player rises beside them, one that is hit rises where it is; it stands still for 2 ticks and
 // attacks 6 ticks after rising, or on arrival when it has to walk. Real plugin, real combat cycle (issue #793).
 const previousBotsSetting = process.env.DISABLE_PLAYER_BOTS;

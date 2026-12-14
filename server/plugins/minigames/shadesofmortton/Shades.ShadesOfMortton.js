@@ -1,6 +1,6 @@
 /**
- * The shades, as recorded (rsprox 232/03119 [39]-[170], 227/01846; shades-of-mortton.json
- * `shades`; timings from 1,051 Loar rises in 9 recordings, 105532 and 105977 the most):
+ * The shades, as recorded (rsprox 232/03119 [39]-[170], 232/03118; shades-of-mortton.json
+ * `shades`; rising on players timed from 232/03118 and local recordings):
  * - a shadow rises into its shade (the same NPC: a transformation, with shade_rise) when it is hit,
  *   or, hunting a player, once they are in reach: it walks up to them as a shadow;
  * - it stands still for 2 ticks, and attacks 6 ticks after rising; one that has to walk after its

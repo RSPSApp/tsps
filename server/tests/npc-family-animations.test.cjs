@@ -112,6 +112,9 @@ test("creatures whose names match no animation family fight with their own rig's
     [5330, { attack: 6007, block: 6008, death: 6003 }], // Cave goblin miner, as 5332
     [5940, { attack: 2368, block: 1313, death: 1314 }], // Giant Rock Crab, as 2261
     [8301, { attack: 4701, block: 4704, death: 4708 }], // Vyrewatch
+    // The myq6_ Vyrewatch attack with another animation: captured for all but 16138 and 16140, which follow their group.
+    ...[16127, 16138, 16140].map((id) => [id, { attack: 14143, block: 4704, death: 4708 }]),
+    ...[16128, 16129, 16139].map((id) => [id, { attack: 14143, block: 4705, death: 4708 }]),
     [9731, { attack: 4716, block: 4705, death: 4708 }], // Vampyre Juvenile
     [9609, { attack: 3467, block: 1014, death: 1015 }], // Seagull
     [12288, { attack: 4925, block: 4927, death: 4929 }], // Strangled Bear

@@ -352,9 +352,13 @@ test("a killer who already owns a looting bag gets no second one; the other roll
 test("loot: under the revenant for the killer, ether absorbed, avarice notes", () => {
   const registered = [];
   const obtains = [];
+  const tracked = [];
   Revenants.init({
     core: { ...core, ItemOnGroundManager: { registerLocation: (owner, i, at) => registered.push([i.getId(), i.getAmount()]) } },
-    emitCustomEvent: (name, event) => { if (name === "collection-log:obtain") obtains.push(event); },
+    emitCustomEvent: (name, event) => {
+      if (name === "collection-log:obtain") obtains.push(event);
+      if (name === "loot-tracker:add-npc") tracked.push(event);
+    },
   });
   const bracelet = item(ITEMS.BRACELET_CHARGED);
   bracelet.setMetaValue("charges", 10);
@@ -374,6 +378,11 @@ test("loot: under the revenant for the killer, ether absorbed, avarice notes", (
   assert.ok(CacheDefinitions.getItem(id).noteTemplate > 0 || CacheDefinitions.getItem(id).stackable, "noted by the amulet");
   assert.ok(obtains.length > 0 && obtains.every((event) => event.player === killer), "each drop is credited to the killer");
   assert.ok(obtains.some((event) => event.itemId === ITEMS.ETHER), "ether is credited even when the bracelet absorbs it");
+  assert.equal(tracked.length, 1, "one Loot Tracker NPC entry per kill");
+  assert.equal(tracked[0].player, killer);
+  assert.equal(tracked[0].npcId, 7940);
+  assert.ok(!tracked[0].items.some(([itemId]) => itemId === ITEMS.ETHER), "absorbed ether is not reported to Loot Tracker (live 234/03276)");
+  assert.deepEqual(tracked[0].items, registered, "Loot Tracker receives the noted ids that land on the ground");
 });
 
 test("revenant deaths skip generic loot while other NPCs still roll their tables", (t) => {
@@ -448,6 +457,7 @@ function maledictusHarness({ players = [] } = {}) {
   const ground = [];
   const surged = [];
   const obtains = [];
+  const tracked = [];
   const fakeCore = {
     ...core,
     World: { ...core.World, getProcessCycle: () => 0, getPlayers: () => players },
@@ -461,10 +471,13 @@ function maledictusHarness({ players = [] } = {}) {
       return npc;
     },
     removeNpc() {},
-    emitCustomEvent(name, event) { if (name === "collection-log:obtain") obtains.push(event); },
+    emitCustomEvent(name, event) {
+      if (name === "collection-log:obtain") obtains.push(event);
+      if (name === "loot-tracker:add-npc") tracked.push(event);
+    },
   };
   const m = Maledictus.createMaledictus(api, fakeCore, { inCaves: Data.inCaves, surge: { grant: (p) => surged.push(p.name) } });
-  return { m, spawned, ground, surged, obtains };
+  return { m, spawned, ground, surged, obtains, tracked };
 }
 
 function caver(name, at = new Location(3200, 10100, 0)) {
@@ -514,7 +527,7 @@ test("maledictus: revenant kills add up until a roll spawns it, announced in the
 test("maledictus loot: the top damager's artefact and dragon rolls, blighted supplies for the rest, announced to all", () => {
   const top = caver("top");
   const helper = caver("helper");
-  const { m, ground, surged, obtains } = maledictusHarness({ players: [top, helper] });
+  const { m, ground, surged, obtains, tracked } = maledictusHarness({ players: [top, helper] });
   const npc = { getId: () => Maledictus.ID, getCombat: () => ({ getRecentDamagerEntries: () => [{ player: helper, damage: 100 }, { player: top, damage: 900 }] }) };
   m.rememberDamagers({ npc });
   m.dropLoot({ npc });
@@ -530,6 +543,12 @@ test("maledictus loot: the top damager's artefact and dragon rolls, blighted sup
   assert.ok(obtains.length > 0 && obtains.some((event) => event.player === top && (event.itemId === 21807 || event.itemId === 21810)),
     "the top damager's unique is credited");
   assert.ok(obtains.some((event) => event.player === helper && event.itemId === 24598), "the others' supplies are credited");
+  const topTrack = tracked.find((e) => e.player === top);
+  const helperTrack = tracked.find((e) => e.player === helper);
+  assert.equal(topTrack?.npcId, Maledictus.ID);
+  assert.ok(topTrack?.items.some(([id]) => id === 21807 || id === 21810), "top damager's unique reaches Loot Tracker");
+  assert.equal(helperTrack?.npcId, Maledictus.ID);
+  assert.ok(helperTrack?.items.some(([id]) => id === 24598), "helper's supplies reach Loot Tracker");
 });
 
 test("maledictus blood: heals half of what lands, so Protect from Magic read later heals nothing (#4067)", () => {

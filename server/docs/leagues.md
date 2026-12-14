@@ -2950,7 +2950,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   `combat-achievements:has-task` ("Defeat Awakened Vardorvis" is "Vardorvis Sleeper", "Defeat Vorkath
   5 Times Without Special Damage" is "Dodging the Dragon").
   "Convert 2,000 Daeyalt shards into essence" is the deed `daeyalt:converted { amount }` (Noranna, one go).
-  "Complete a task for the Wise Old Man" is the deed `wise-old-man:task-completed { hard }` from WiseOldMan.plugin.js's item deliveries.
+  "Complete a task for the Wise Old Man" is the deed `wise-old-man:task-completed { hard }` from wiseoldman/Tasks.WiseOldMan.js's item deliveries.
 - **Experience** (`Triggers.LeagueTasks.js`): `experience { skills, amount, count }`, at least
   `amount` XP in `count` of the skills, on `onExperienceGained` and at login. "Obtain N Million
   <Skill> XP"; "... XP in a combat skill" takes the description's list (Prayer is in the 100
@@ -3071,7 +3071,7 @@ it does not establish client audio rendering or a natural end-to-end World login
   Ponts's "proven yourself worthy" line, praying while poisoned at Molch's altar (`altars:prayed-at` now sent for every prayer altar,
   with `x`, `y` and `poisoned`) and eating a Dorgeshuun delicacy (the Wiki's Gourmet rewards: loach, eel sushi, mushrooms, grubs a la mode, roast frog, fillets; plus bat shish, frogspawn gumbo and green gloop soup, which the Wiki's disambiguation pages also call one).
   The herring hook needs a loc named a tree with any woodcutting option (Chop, Chop down, Chop-down, Cut down, Cut), minus stumps, patches, roots, the house's Tree space and the Wiki's no-herring-line trees (Herring, Trivia: bloodwood, darkwood, strong yew, fallen, potted, tropical, Christmas, and the Halloween and Mac's evergreens; ordinary evergreens and blisterwood still answer), so spirit trees, which have no chop option, do nothing. Ponts's two Dragon Slayer II conditions are answered (finished on a members world), which the prove-yourself task needs.
-  None has an rsprox capture of the task itself; the herring-on-tree lines are the Wiki's. Not done: Wise Old Man tasks (the server has no Wise Old Man task system; his anger is batch 4), the Draynor Manor chair that follows, Atlas, Broken Hand'z telescope.
+  None has an rsprox capture of the task itself; the herring-on-tree lines are the Wiki's. Not done: the Draynor Manor chair that follows, Atlas, Broken Hand'z telescope.
 - **Raging Echoes' Lumbridge and Pest Control kills** (overlay `5`): fists for a Chicken, an unarmed
   `UNARMED_KICK` killing blow for a Spider or Giant spider, a Cow or calf in one hit, a Duck with a fire
   spell, an Imp with an earth spell, a spear-holding Goblin (the NPC variant, whatever the player's

@@ -2,58 +2,135 @@
 quest: Beneath Cursed Sands
 key: beneath_cursed_sands
 status: in-progress
-tested: 2026-11-03
+tested: 2026-12-14
 tester: agent
-model: DeepSeek V4.1 Flash
-commit: eaeda7f9f
-cache: osrs-241_2026-10-20
-start: fresh
+model: claude-opus-5-5
+commit: feat/quest-beneath-cursed-sands
+cache: osrs-243
+start: checkpoint
 travel: not run
 ---
 
 # Beneath Cursed Sands
 
-Capture/source audit of archive recording **101** (revision 227.1, Leagues V). The recording
-contains its own start and completion messages, so the BCS section is a real run, not a completed
-login. A full native route was not replayed in this pass; login restoration for the pillar/tomb
-and lily varbits was fixed and unit-tested.
+The quest was rebuilt from the user's revision 243 capture of one whole run, and capture tests
+check every stage. A natural playthrough by a fresh agent is recorded under Runs once it has
+been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry scene are not in.
+
+## Sources
+
+- **Capture:** the user's RSProx recording "BeneathCursedSands": revision 243, one run from
+  the start at Jamila (t120) to the first entry into the Tombs of Amascut lobby (t9600).
+  SHA-256 `97ea295eb0f3c0b9b02cd2e787078bd9fba518ac0d6a3b69760ae4007312d816`. Ticks below
+  are this recording's.
+- **Older capture:** [RSProx 101](https://rsprox.net/download/101), revision 227.1, the
+  earlier implementation's source. Where they differ, revision 243 is used.
+- **Other recordings:** rsprox.net 227/00101 for the rubble after the quest (t9141-t9143).
+  rec 3170 t3760 for Selim's tile.
+- **Wiki:** Beneath Cursed Sands, its transcript (through osrsreboxed-db), and the pages of
+  the Head Menaphite Guard, the Champion of Scabaras, the Menaphite Akh, Roger, Zahur and the
+  rewards.
+
+## State
+
+- **Stage (varbit 13841):** varp 3421, bits 0-8. It runs 0, 2, 4 ... 108 in the recorded
+  order, each on its recorded action (see the test names in
+  `server/tests/beneath-cursed-sands-capture.test.cjs`).
+- **Flags, varp 3421:**
+  - 13842: Mehhar returned (t6171).
+  - 13843: excavation. 1 from the start, 2 at the finale (t8534), 0 at completion (t9447).
+  - 13844 / 13845: the entry and the citizens investigated (t530 / t505).
+  - 13846: pillar found.
+  - 13847: mould. 1 tablet found, 2 read, 3 chest dug, 4 mould (t1728-t1791).
+  - 13848: tomb found (t1942).
+  - 13849: emblem rotation; 15 confirms it (t1886).
+  - 13850: lily type (t7106).
+  - 13851: questcomplete type; 2 at completion.
+  - 13852: met Selim.
+  - 13853 / 13854: partisan / circlet owed.
+- **Urns (varp 3423, 13859-13862):** one per urn. The burners are varp 3424 (13863-13865).
+  The urn riddle is drawn per player; the wall lever checks the urns against it (t2604-t2739).
+- **Other varbits:** the ToA entrance (13837) is 1 after completion. Zahur met is 13873.
+- **Migration:** a save from the earlier implementation (the attributes
+  `beneath-cursed-sands:*`) is folded into these flags once, at login.
+
+## Facts the quest relies on
+
+- **The start:**
+  - Jamila shows the ring and slips the message (t125-t132).
+  - Under combat 85 the warning box comes first (t106).
+  - The requirements are refused with the transcript's box.
+- **The necropolis:** Maisa's scene runs t384-t435. The guard scene runs t551-t583, and the
+  fight follows: the Head Menaphite Guard 11529 routefinds (Wiki). The aftermath runs
+  t932-t1015.
+- **The entry rubble:** a two-tile crossing (seq 839) either way (t1139, t1592), and still
+  after the quest.
+- **The ruins:**
+  - the tinderbox (t1554);
+  - the furnace: inspected, then coal, then the tinderbox (t1692-t1724);
+  - the well's tablet (t1730);
+  - the dig, on 3411,2786,0 only (t1768);
+  - chest code 1118513 (t1791);
+  - the emblem (t1831), which needs an iron bar;
+  - the pillar, turned to 15 (t1847-t1886).
+- **The tomb:**
+  - a copy at 3445,9248,2; the first entry takes the tablet and mould (t1942);
+  - two scarab mages;
+  - stairs down (t2168);
+  - the timed levers (t2290-t2476): too slow resets them;
+  - the plaques (t2547-t2589) and the urns;
+  - Mehhar (t3275-t3559) and his key urn;
+  - the upper door (t3623);
+  - the champion's scene (t3648) and fight: the swarm at t5128, the rift at t5159-t5186;
+  - the High Priest of Scabaras (t5773-t5817).
+- **Nardah:**
+  - Maisa and Zahur (t6876-t7091);
+  - the lily option (t7106);
+  - the stepping stone with Roger, crossing both ways (t7373-t7416);
+  - Zahur's burner at 12/39/45 (t7451-t7524);
+  - a lost crate is given again;
+  - the High Priest in Sophanem (t7761-t7800).
+- **The finale:** Maisa's line at 94, the camp walks at 96, then the Akh at 98 (t8449-t8745).
+  - The Akh runs (Wiki) and casts darkness: the shadow, the charging form and the fade (t8852).
+  - The fire leaves the fight; Osman at the camp starts it again (Wiki).
+  - Osman departs at 102 (t9105-t9172).
+- **The ending:** at Sophanem (t9280-t9447), by Maisa or the High Priest. The partisan and
+  circlet are shown (t9358, t9376) and given at completion with 50,000 Agility XP and 2 quest
+  points.
+  - With a full inventory, the partisan waits in Maisa's tent and the circlet with the High
+    Priest (Wiki).
+  - After completion, the necropolis entry leads into the Tombs of Amascut lobby (t9587, the
+    ToA plugin's).
+- **Spawns:** the Maisas, Roger, the necropolis citizens and guards, Osman and Selim stand on
+  their captured tiles. The stale rows that reused those multinpc ids were removed.
+
+## Ours (no source gives the value)
+
+- Dart damage in the tomb, and fire damage 5 in the finale.
+- The champion's and the Akh's special cadence and damage: swarm 40-50, rift 35-45, lightning
+  0-80, darkness 50.
+- The shadow's 30-tick respawn.
+- Osman's tile at the camp (3370,2801).
 
 ## Findings
 
-- **open** (2026-11-05) `bcs_excavation_status` (varbit 13843, varp 3421 bits 10-11) is never
-  published. Capture 101 sets it to **1** at the quest start, **2** while the tomb is open and
-  **0** on completion (ticks 8542, 10757 and 11030, lines 156066, 207112 and 215645). No client
-  check or Quest Helper branch is known for it, so it was left alone rather than guessed.
-- **fixed** Login restored only `13844` (entry), `13847` (mould), `13850` (lily) and the owed
-  item bits. It now also restores the captured `13845` (citizen talked), `13846` (pillar found),
-  `13848` (tomb found), `13849` (rotation solved, **15**) and `13851` (completion type **2**).
-- **fixed** `bcs_lily_type` (13850) returned `2` at stage 108, but capture 101 drops it to **0**
-  on completion. It now returns 0 once the quest is complete.
-- Covered by `server/tests/remaining-desert-parity.test.cjs`.
+- **open** The tomb Scarab Mages' scarab swarm and its poison (t1996) are not scripted.
+  Contact's mage combat has no summons, and no source gives the swarm's attack values.
+- **open** The Tombs of Amascut first-entry scene with Maisa (t9587-9653) and the lobby's book
+  belong to the ToA plugin, which has neither.
+- **open** No recording has Sophanem's plague cows and slaves on current ids, so they have no
+  spawn rows.
+- **fixed** `QuestRuntime.startTranscript` did not name the transcript it played, so choice
+  hooks never saw the variant (the Akh fight's fire exit did nothing).
+- **fixed** The rev 227 audit's `bcs_excavation_status` gap is now published as recorded.
 
 ## Runs
 
-### 2026-11-03 — capture/source audit
+### 2026-12-14 · agent · claude-opus-5-5
 
-- **Capture:** [RSProx 101](https://rsprox.net/download/101), revision 227.1, Leagues V,
-  `rsprox-101.bin` size 9,262,945, SHA-256
-  `4C6BA8BDEF146CFE63A2CDF645A1F31BED50B69F510EBC65803A2C599A40413D`.
-  Start `RunClientScript` at tick 8778, line 160794; stage first set at tick 8780, line 160835.
-  Completion message at tick 11030, line 215651. Relied on lines ~160790-215700.
-- **Wire:** varbit 13841 `bcs` in varp 3421 bits 0-8. Captured stage sequence:
-  `0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46,
-  48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 68, 70, 72, 74, 76, 78, 80, 82, 84, 86, 88, 90, 92,
-  94, 96, 98, 100, 102, 104, 106, 108`.
-- **Auxiliary bits at completion (capture):** `13844=1`, `13845=1`, `13846=1`, `13847=4`,
-  `13848=1`, `13849=15`, `13850=0`, `13851=2`, `13852=0`, owed items `0/0`, excavation `0`.
-  A targeted MCP completion fixture relogged to varp 3421 = **276713580**; adding the captured
-  citizen bit (13845 = 8192, skipped by the fixture) gives the recorded **276721772** exactly.
-  The fixture reproduced `13844=1`, `13846=1`, `13847=4`, `13848=1`, `13849=15`, `13850=0`,
-  `13851=2` on relog.
-- **Rewards observed by the fixture:** 2 quest points, 50,000 Agility XP, no duplicate on repeat
-  completion. The Keris partisan/circlet and full-bag owed path were not exercised live.
-- **Not checked:** a full native playthrough, the necropolis guard fight, furnace/pillar/urn
-  puzzles, the champion and Akh fights, the cure chemistry, full-bag owed partisan/circlet
-  recovery, cutscene visuals, and audio/jingle parity.
-- **Quest Helper:** bridge unavailable; pinned source `06da90f982518a093f2fe1c9cfac5547fa7053d3`
-  confirms `BCS_EMBLEM_ROTATION` must be **15**, which the login mirror now restores.
+- **Start:** a checkpoint for each stage in `server/tests/beneath-cursed-sands-capture.test.cjs`
+  (54 tests), through the real packet path, with a disk save and reload.
+- **Result:** every stage from 0 to 108 on its recorded action. Rewards are given once; the
+  owed items come back once each; the stage survives a reload.
+- **Not checked:** the natural in-game playthrough and the cutscene visuals (recorded under the
+  next run).

@@ -16,6 +16,7 @@ const { Gamevals, GamevalKind } = require('../dist/game/cache/Gamevals');
 const { Inventory } = require('../dist/game/model/container/impl/Inventory');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');
+const { TaskManager } = require('../dist/game/task/TaskManager');
 const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
 const runtime = require('../plugins/quests/QuestRuntime');
 const { questRowById } = require('../plugins/quests/QuestList.QuestRuntime');
@@ -67,6 +68,20 @@ function createPlayer(levels = { agility: 22, thieving: 20 }) {
     getLocation: () => player.location,
     getInventory: () => player.inventory,
     moveTo: (location) => { player.moved.push(location); player.location = location; },
+    performAnimation: (animation) => { player.animation = animation; },
+    setPositionToFace: (location) => { player.facing = location; },
+    forcePositionToFace: (location) => { player.facing = location; },
+    getMovementQueue: () => {
+      const queue = {
+        didMovePreviousCycle: () => false,
+        isMovementBlocked: () => player.blocked === true,
+        setBlockMovement: (blocked) => { player.blocked = blocked; return queue; },
+        reset: () => queue,
+      };
+      return queue;
+    },
+    getHitpoints: () => 10,
+    getPrivateArea: () => null,
   };
   player.inventory = new Inventory(player);
   player.inventory.resetItems();
@@ -390,8 +405,17 @@ test('Hosidius through the real dispatcher: locked doors, the window, the door s
   player.location = new api.core.Location(1785, 3518, 0);
   assert.equal(object(player, 50800, 'Open'), true);
   assert.equal(lines(player)[0], 'The door is securely locked.');
+  // The cache blanks the window's Climb-through outside wotw 13-15 (issue 7891), so talking to Betty must move the stage there.
+  talk(player, 'Betty', BETTY);
+  assert.equal(quest.getStage(player), 14);
   assert.equal(object(player, 50803, 'Climb-through'), true);
+  assert.equal(player.location.getX(), 1785, 'still outside while the climb starts');
+  assert.equal(player.facing.getX(), 1784, 'turned to the window');
+  assert.equal(player.blocked, true, 'a walk click cannot cancel the climb');
+  TaskManager.process();
+  assert.equal(player.animation.getId(), 828);
   assert.equal(player.messages.at(-1), 'You climb through the window.');
+  assert.equal(player.blocked, false, 'free to walk once through');
   assert.equal(player.getPacketSender().getVarbit(16811), 1);
   assert.equal(player.location.getX(), 1784, 'now inside the house');
   assert.equal(object(player, 50801, 'Open'), true);
@@ -482,6 +506,15 @@ test('the cell wall is walked to from the player\'s own side, so inside clicks c
   const other = { player, objectId: 50813, object: { getLocation: () => new api.core.Location(1787, 3782, 0) }, destination: null };
   for (const handler of handlers.routes) handler(other);
   assert.equal(other.destination, null, 'other objects keep their normal route');
+  // The window (issue 7891) is used from the tile square in front of it, on the player's side.
+  const windowRoute = (x, y) => {
+    player.location = new api.core.Location(x, y, 0);
+    const event = { player, objectId: 50803, destination: null };
+    for (const handler of handlers.routes) handler(event);
+    return event.destination;
+  };
+  assert.deepEqual(windowRoute(1781, 3522), { x: 1783, y: 3525, z: 0 }, 'window from outside');
+  assert.deepEqual(windowRoute(1786, 3523), { x: 1784, y: 3525, z: 0 }, 'window from inside');
 });
 
 test('Port Piscarilius: the cell, the plank, Jensen\'s house, the guards, the cell blood (Piscarilius enabled)', () => {
@@ -678,12 +711,12 @@ test('Port Piscarilius, Shayzien and the island ids are the cache names the hand
 test('every stage after a relog has its NPCs and a next action (no soft-lock), resolved through the real paths', () => {
   const npcsAt = {
     0: [16861, 16866, 16871, 16850], 1: [16861, 16866, 16871, 16850], 4: [16861, 16866, 16871, 16850], 8: [16861, 16866, 16871, 16850],
-    12: [16850, 16874, 16873], 16: [16850, 16874, 16873], 20: [16850, 16874, 16873],
+    12: [16850, 16874, 16873], 14: [16850, 16874, 16873], 16: [16850, 16874, 16873], 20: [16850, 16874, 16873],
     24: [16850, 16867, 16872], 26: [16850, 16867, 16872], 30: [16850, 16867, 16872], 32: [16867, 16872], 34: [],
     36: [16861, 16866, 16871, 16875], 40: [16861, 16866, 16871, 16875], 44: [16861], 48: [16861],
   };
   const nextActions = {
-    4: [[50789, 'Inspect']], 12: [[50803, 'Climb-through']], 16: [[41428, 'Climb-up'], [41427, 'Climb-down'], [50804, 'Inspect'], [50810, 'Search'], [50808, 'Search']],
+    4: [[50789, 'Inspect']], 14: [[50803, 'Climb-through']], 16: [[41428, 'Climb-up'], [41427, 'Climb-down'], [50804, 'Inspect'], [50810, 'Search'], [50808, 'Search']],
     20: [[41427, 'Climb-down']],
     24: [[50812, 'Remove-plank']], 26: [[50812, 'Climb-over'], [50815, 'Inspect'], [50819, 'Inspect'], [63314, 'Search'], [63315, 'Search']],
     30: [[50812, 'Climb-over']], 32: [[63309, 'Inspect']], 36: [[63316, 'Inspect'], [63320, 'Inspect'], [63322, 'Search']],
@@ -702,6 +735,18 @@ test('every stage after a relog has its NPCs and a next action (no soft-lock), r
       assert.ok(definition?.getInteractions()?.some((entry) => entry?.toLowerCase() === option.toLowerCase()), `stage ${stage}: loc ${baseId} offers ${option}`);
     }
   }
+});
+
+test('a relog moves a save stuck at 12 on to the window stage only once Betty has been met outside the house', () => {
+  const stageAfterLogin = (asked) => {
+    const player = createPlayer();
+    quest.setStage(player, 12);
+    if (asked) player.setAttribute('writings-on-the-wall:asked', { 'betty:outside': true });
+    login(player);
+    return quest.getStage(player);
+  };
+  assert.equal(stageAfterLogin(true), 14);
+  assert.equal(stageAfterLogin(false), 12, 'still has to talk to Betty, which moves the stage itself');
 });
 
 test('Quest start to completion through the real dispatchers, with no gate, ending at value 48 with the rewards', () => {
@@ -727,6 +772,7 @@ test('Quest start to completion through the real dispatchers, with no gate, endi
   player.location = new api.core.Location(1785, 3518, 0);
   object(player, 50800, 'Open');
   object(player, 50803, 'Climb-through');
+  TaskManager.process();
   object(player, 50801, 'Open'); runAction(player);
   assert.equal(stage(), 16);
   object(player, 41428, 'Climb-up');

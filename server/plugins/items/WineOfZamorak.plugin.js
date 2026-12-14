@@ -10,8 +10,10 @@
  *   the wine only comes away once every monk on that floor is dead; the punishment lands either
  *   way. On the upper floor Zamorak monk robes or vestment robes keep the monks off a telegrab.
  * - The Wilderness temple (church) and the Deep Wilderness Dungeon: only Telekinetic Grab takes
- *   the wine, and with the hard Wilderness Diary done it comes noted. The church grab is punished;
- *   ours: the dungeon grab isn't, as nothing documents it there.
+ *   the wine, and with the hard Wilderness Diary done it comes noted. At the church both a grab and
+ *   a Take are punished, and the wine stays put after a Take (rsprox captures: 1,184 Takes in 20
+ *   recordings, e.g. local 1001999 at 2950,3824, all punished on arrival, none taken). Ours: the
+ *   dungeon's grab and Take aren't punished, as nothing documents or records either there.
  */
 const WINE_MESSAGE = "STOP STEALING MY WINE! GAH!";
 const ZAMORAK_FLAME_GRAPHIC = 78; // zamorak_flame
@@ -39,7 +41,7 @@ function spawns() {
   return [
     { x: 2930, y: 3515, z: 0, item: Items.WINE_OF_ZAMORAK, punish: ["take", "grab"], handTake: HAND_TAKE_GUARDS_DEAD, guarded: true },
     { x: 2938, y: 3517, z: 1, item: Items.WINE_OF_ZAMORAK, punish: ["take", "grab"], handTake: HAND_TAKE_GUARDS_DEAD, guarded: true, robesCalmGrab: true },
-    { x: 2950, y: 3824, z: 0, item: Items.WINE_OF_ZAMORAK, punish: ["grab"], handTake: HAND_TAKE_NEVER, noted: true },
+    { x: 2950, y: 3824, z: 0, item: Items.WINE_OF_ZAMORAK, punish: ["take", "grab"], handTake: HAND_TAKE_NEVER, noted: true },
     { x: 3018, y: 10353, z: 0, item: Items.WINE_OF_ZAMORAK_3, punish: [], handTake: HAND_TAKE_NEVER, noted: true },
   ];
 }

@@ -204,6 +204,9 @@ function spawnEncounter(session) {
   // way. The engine otherwise stands its ground once in range (Combat.ts); this is the
   // same combat:close-in flag ToA's Akkha uses to keep walking in while attacking.
   boss.setFlag?.("combat:close-in");
+  // Captured: she walks around the lair's rock clusters to reach the player instead of sticking
+  // to their faces (the route finder, not the naive chase; Combat.SMART_PATHING_FLAG).
+  boss.setFlag?.("combat:smart-pathing");
   // The lair is multiway: the boss and her brood may attack together.
   boss.setMultiCombat?.(true);
   boss.performAnimation(new core.Animation(11482));

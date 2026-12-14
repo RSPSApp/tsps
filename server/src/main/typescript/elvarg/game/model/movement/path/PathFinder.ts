@@ -457,6 +457,29 @@ export class PathFinder {
         );
     }
 
+    /**
+     * A smart-pathing NPC's pursuit: the route finder's route to its target's footprint, from
+     * the NPC's live tile. Recorded live behaviour: the target's tile is read one tick stale in
+     * the pre-movement phase, the route is rebuilt every tick (a lazier "only when the queue
+     * runs dry" rebuild mispredicts), and the movement queue walks the returned waypoints one
+     * step a tick. The entity reach shape (-2) stops the search wherever the two footprints are
+     * adjacent, which is the observed stop rule, and moveNear walks as close as possible when
+     * no route exists. Combat.SMART_PATHING_FLAG decides whether an NPC pursues this way.
+     */
+    static calculateSmartPursuit(source: Mobile, target: Mobile): number {
+        return PathFinder.applyRsmodRoute(
+            source,
+            target.getLocation().getX(),
+            target.getLocation().getY(),
+            {
+                destWidth: Math.max(target.getSize() | 0, 1),
+                destLength: Math.max(target.getSize() | 0, 1),
+                locShape: -2,
+                moveNear: true,
+            }
+        );
+    }
+
     static calculateWalkRoute(player: Mobile, destX: number, destY: number, allowPartialRoute = false) {
         if (player.isPlayer()) {
             PathFinder.log(

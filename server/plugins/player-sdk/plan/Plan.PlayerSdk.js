@@ -135,7 +135,7 @@ const players = (id, names, variables, rows = null) => Plans.onPlayers(id, names
  */
 function triggerSpec(plan, trigger, ask, values = null) {
   if (trigger === "now" || trigger === false) return null;
-  const own = plan.trigger && values ? Plans.triggerWith(plan.trigger, values) : plan.trigger ?? null;
+  const own = plan.trigger ? Plans.triggerWith(plan.trigger, values ?? Plans.resolveVariables(plan, {})) : null;
   const id = trigger === undefined || trigger === null || trigger === "" ? own?.id : String(trigger);
   if (!id) return null;
   if (!Triggers.triggerById(id)) fail(`No trigger '${id}'`);
@@ -388,10 +388,11 @@ function scriptTriggers(script) {
       values = Plans.resolveVariables(plan, {});
     } catch { /* the plan's own values are checked when it runs */ }
     const rows = (values ? Plans.expand(plan, values) : Plans.leaves(plan.rows)).filter((row) => row.script === script);
-    const triggerId = values ? Plans.triggerWith(plan.trigger, values).id : plan.trigger.id;
-    if (!rows.length || seen.has(triggerId)) continue;
+    const own = Plans.triggerOf(plan, values ?? undefined);
+    const triggerId = own?.id;
+    if (!triggerId || !rows.length || seen.has(triggerId)) continue;
     seen.add(triggerId);
-    out.push({ id: triggerId, plan: plan.id, ask: plan.trigger.ask === true, row: rows[0], rows });
+    out.push({ id: triggerId, plan: plan.id, ask: own?.ask === true, row: rows[0], rows });
   }
   for (const trigger of Triggers.list()) if (!seen.has(trigger.id)) out.push({ id: trigger.id, plan: null, ask: false, row: null, rows: [] });
   return out;

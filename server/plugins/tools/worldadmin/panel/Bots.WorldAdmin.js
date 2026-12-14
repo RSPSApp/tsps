@@ -341,9 +341,13 @@
     function planTrigger(plan) {
       var key = "plan:" + plan.id;
       var drafted = ui.drafts["trigger:" + key];
-      var id = drafted === undefined ? (plan.trigger ? plan.trigger.id : "now") : drafted;
+      // the whole trigger can be one setting ("$name" of an object variable: id, ask, question, args): its value as the settings have it now
+      var whole = typeof plan.trigger === "string" && /^\$/.test(plan.trigger) ? plan.trigger.slice(1) : null;
+      var setting = whole ? (draftOf(key)[whole] !== undefined ? draftOf(key)[whole] : (plan.variables && plan.variables[whole] || {}).default) || {} : null;
+      var id = drafted === undefined ? (whole ? setting.id : plan.trigger ? plan.trigger.id : "now") : drafted;
       if (id === "now") return { id: null, ask: false };
       var asked = ui.drafts["asktrigger:" + key];
+      if (whole && drafted === undefined) return { id: id, ask: asked === undefined ? setting.ask === true : !!asked, own: true, question: setting.question || "" };
       // a trigger picked by a plan setting ("$name"): shown as what the settings pick now; the run uses the plan's own
       var own = drafted === undefined && !!plan.trigger;
       if (own && /^\$/.test(id)) {
@@ -359,6 +363,7 @@
       var trigger = (ui.data.triggers || []).filter(function (t) { return t.id === chosen.id; })[0];
       return el("div", { class: "bp-section" }, [el("h4", { text: "Trigger" }),
         el("p", { class: "bp-muted", text: chosen.id ? (trigger && trigger.description ? trigger.description + " " : "") + "Run waits for it: its bots log in as it fires and leave when no one is left." : "No trigger: Run logs the bots in at once." }),
+        chosen.id && chosen.ask && chosen.question ? el("p", { class: "bp-muted", text: "Asks the waiting player: " + chosen.question }) : null,
         triggerPicker("plan:" + plan.id, chosen.id || "now", chosen.ask)]);
     }
 

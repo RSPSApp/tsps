@@ -308,6 +308,66 @@
   function planLeaves(plan) { return leafCount(plan.rows); }
 
   var SETTABLE = { number: 1, string: 1, boolean: 1, choice: 1, tile: 1 };
+  /** One spec for all the items of a list: objects of different shapes get every field any of them has (the first one's spec for it). */
+  function inferItems(items) {
+    var objects = items.every(function (v) { return v && typeof v === "object" && !Array.isArray(v); });
+    if (!objects) return inferSpec("item", items[0]);
+    var fields = {};
+    items.forEach(function (v) { Object.keys(v).forEach(function (k) { if (!fields[k]) fields[k] = inferSpec(k, v[k]); }); });
+    return { type: "object", label: "Item", fields: fields, default: clone(items[0]) };
+  }
+
+  /** A spec for a plain value (its default is the value), nested for objects and lists: how a trigger's args become one setting. */
+  function inferSpec(key, value) {
+    var label = pretty(key);
+    if (typeof value === "number") return { type: "number", label: label, default: value };
+    if (typeof value === "boolean") return { type: "boolean", label: label, default: value };
+    if (Array.isArray(value)) {
+      if (key === "box" && value.length === 4) return { type: "box", label: label, default: value.slice() };
+      return { type: "list", label: label, item: value.length ? inferItems(value) : { type: "string", label: "Item", default: "" }, min: value.length, max: Math.max(10, value.length), default: clone(value) };
+    }
+    if (value && typeof value === "object") {
+      var fields = {};
+      Object.keys(value).forEach(function (k) { fields[k] = inferSpec(k, value[k]); });
+      if (!Object.keys(fields).length) fields.value = { type: "string", label: "Value", default: "" };
+      return { type: "object", label: label, fields: fields, default: clone(value) };
+    }
+    return { type: "string", label: label, default: value === undefined || value === null ? "" : String(value) };
+  }
+
+  /** The plan's trigger as one setting (an object variable: id, ask, question, args) and `"trigger": "$name"` in its place. */
+  function triggerToSetting(plan, triggers) {
+    var t = plan.trigger;
+    var ids = (triggers || []).map(function (x) { return x.id; });
+    if (ids.indexOf(t.id) < 0) ids.unshift(t.id);
+    var fields = {
+      id: { type: "choice", label: "Trigger", choices: ids, default: t.id },
+      ask: { type: "boolean", label: "Ask the waiting player first", default: t.ask === true },
+      question: { type: "string", label: "Question", default: t.question || "" },
+    };
+    var value = { id: t.id, ask: t.ask === true, question: t.question || "" };
+    if (t.args && typeof t.args === "object") { fields.args = inferSpec("args", t.args); value.args = clone(t.args); }
+    plan.variables = plan.variables || {};
+    var name = "trigger";
+    for (var n = 2; plan.variables[name]; n++) name = "trigger" + n;
+    plan.variables[name] = { type: "object", label: "Trigger", fields: fields, default: value };
+    plan.trigger = "$" + name;
+  }
+
+  /** `"trigger": "$name"` back to a fixed trigger with the setting's default values; the setting goes if nothing else uses it. */
+  function triggerFromSetting(plan) {
+    var name = String(plan.trigger).slice(1);
+    var spec = (plan.variables || {})[name];
+    var v = spec ? (spec.default || {}) : {};
+    var next = { id: v.id || "", ask: v.ask === true };
+    if (v.question) next.question = v.question;
+    if (v.args) next.args = clone(v.args);
+    plan.trigger = next.id ? next : undefined;
+    if (!plan.trigger) delete plan.trigger;
+    var rest = JSON.stringify(Object.assign({}, plan, { variables: undefined }));
+    if (spec && rest.indexOf('"$' + name) < 0) { delete plan.variables[name]; if (!Object.keys(plan.variables).length) delete plan.variables; }
+  }
+
   /** The settings (variables) a script row owns: "Make a setting" makes one from a field and puts its "$name" there; Unlink takes it back. */
   function settingLink(row, state) {
     var unique = function (base) {
@@ -482,7 +542,12 @@
       if (!e.target.value) delete plan.trigger; else plan.trigger = Object.assign({}, plan.trigger && plan.trigger.id === e.target.value ? plan.trigger : {}, { id: e.target.value });
       changed(); redraw();
     } }, [el("option", { value: "", text: "None: log in when the plan is run" })].concat(trigger && /^\$/.test(trigger.id || "") ? [el("option", { value: trigger.id, selected: true, text: "Picked by the setting " + trigger.id })] : [], (data.triggers || []).map(function (t) { return el("option", { value: t.id, selected: !!trigger && trigger.id === t.id, text: t.name || t.id, title: t.description || "" }); })));
-    var triggerBox = el("div", { class: "nb", "data-depth": "1" }, [el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: "Trigger: when a run logs its bots in" })]), field("Trigger", pick)]);
+    var wholeSetting = typeof trigger === "string" && /^\$/.test(trigger);
+    var headButtons = [];
+    if (wholeSetting) headButtons.push(el("button", { type: "button", class: "small", title: "Make the trigger a fixed one again, with this setting's values", onclick: function () { triggerFromSetting(plan); changed(); redraw(); } }, ["Unlink"]));
+    else if (trigger && typeof trigger === "object" && !/^\$/.test(trigger.id || "")) headButtons.push(el("button", { type: "button", class: "small", title: "Make the whole trigger (which one, ask, question, args) a setting of the plan", onclick: function () { triggerToSetting(plan, data.triggers); changed(); redraw(); } }, ["Make a setting"]));
+    var triggerBox = el("div", { class: "nb", "data-depth": "1" }, [el("div", { class: "nb-head" }, [el("span", { class: "nb-title", text: "Trigger: when a run logs its bots in" }), el("span", {}, headButtons)]),
+      wholeSetting ? el("p", { class: "bp-muted", text: "The whole trigger is the setting " + trigger + " (which trigger, ask, question and args). Change its values under the plan settings above, or when running." }) : field("Trigger", pick)]);
     if (trigger && typeof trigger === "object") {
       var rest = {}; Object.keys(trigger).forEach(function (k) { if (k !== "id") rest[k] = trigger[k]; });
       triggerBox.append(box("Trigger settings", rest, { depth: 2, path: ["trigger"], onChange: function () { Object.keys(trigger).forEach(function (k) { if (k !== "id") delete trigger[k]; }); Object.assign(trigger, rest); changed(); }, redraw: function () { Object.keys(trigger).forEach(function (k) { if (k !== "id" && !(k in rest)) delete trigger[k]; }); changed(); redraw(); } }));
@@ -591,7 +656,7 @@
 
   function runControls(ctx, plan) {
     var ui = ctx.ui;
-    var trigger = plan.trigger ? plan.trigger.id : "";
+    var trigger = plan.trigger ? (plan.trigger.id || plan.trigger) : "";
     var where = el("span", { class: "bp-tile" }, ["x", "y"].map(function (axis) { return el("input", { type: "number", placeholder: axis, "aria-label": "Log in at " + axis, value: ui.runAt && ui.runAt[axis] != null ? String(ui.runAt[axis]) : "", onchange: function (e) { ui.runAt = Object.assign({}, ui.runAt, { [axis]: e.target.value === "" ? undefined : Number(e.target.value) }); } }); }));
     var mode = el("select", { "aria-label": "When to log the bots in" }, [el("option", { value: "now", text: "Run now" })].concat(trigger ? [el("option", { value: "trigger", selected: true, text: "Wait for its trigger" })] : []));
     return el("div", { class: "bp-row" }, [mode, el("span", { class: "bp-muted", text: "log in at" }), where, el("button", { type: "button", class: "primary", disabled: ui.busy, onclick: function () {

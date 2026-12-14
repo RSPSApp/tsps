@@ -90,6 +90,31 @@ test("the trigger takes variables in its args and a choice variable picks it", (
   assert.equal(waiting.rows[0].count, 8);
 });
 
+test("the whole trigger is one setting; its ask and question can be settings too", () => {
+  const seen = [];
+  for (const id of ["whole-a", "whole-b"]) Triggers.registerTrigger({ id, name: id, check: (args) => seen.push([id, JSON.stringify(args)]), tick: () => {} });
+  const trigger = {
+    type: "object", fields: {
+      id: { type: "choice", choices: ["whole-a", "whole-b"], default: "whole-a" }, ask: { type: "boolean", default: true },
+      question: { type: "string", default: "Fill it?" }, args: { type: "object", fields: { size: num(4) } },
+    },
+  };
+  Plan.save({ id: "whole", variables: { trigger }, trigger: "$trigger", rows: [leaf("skilling", 2)] });
+  assert.equal(Plans.get("whole").trigger, "$trigger");
+  assert.ok(seen.some(([id, args]) => id === "whole-b" && args.includes('"size":4')), "checked for every trigger the id allows");
+  assert.deepEqual(Plans.triggerOf(Plans.get("whole")), { id: "whole-a", ask: true, question: "Fill it?", args: { size: 4 } });
+  assert.throws(() => Plans.normalize({ id: "bad", variables: { t: num(1) }, trigger: "$t", rows: [leaf("skilling", 1)] }), /object variable/);
+  assert.throws(() => Plans.normalize({ id: "bad", variables: { t: { ...trigger, fields: { ...trigger.fields, ask: num(1) } } }, trigger: "$t", rows: [leaf("skilling", 1)] }), /ask must be a boolean/);
+  Plan.deploy("whole", { location: AT, variables: { trigger: { id: "whole-b", ask: false, question: "Go?", args: { size: 9 } } } });
+  const waiting = [...Plans._state.deployed.values()][0];
+  assert.deepEqual([waiting.trigger.id, waiting.trigger.ask, waiting.trigger.question, waiting.trigger.args], ["whole-b", false, "Go?", { size: 9 }]);
+  assert.equal(Plan.scriptTriggers("skilling").find((entry) => entry.plan === "whole").id, "whole-a");
+
+  Plan.save({ id: "texts", variables: { go: { type: "boolean", default: true }, say: { type: "string", default: "Join?" } }, trigger: { id: "whole-a", ask: "$go", question: "$say", args: {} }, rows: [leaf("skilling", 1)] });
+  assert.deepEqual(Plans.triggerOf(Plans.get("texts")), { id: "whole-a", ask: true, question: "Join?", args: {} });
+  assert.throws(() => Plans.normalize({ id: "bad", variables: { go: num(1) }, trigger: { id: "whole-a", ask: "$go" }, rows: [leaf("skilling", 1)] }), /must be a boolean/);
+});
+
 test("variables inside variables: object, list, tile and box, with path references", () => {
   const checked = [];
   Triggers.registerTrigger({ id: "areas-t", name: "areas", check: (args) => checked.push(JSON.stringify(args)), tick: () => {} });

@@ -465,7 +465,14 @@ the list of script rows it has always been (variables filled in by scope), so ru
 `applyToRuns` (rows match by index) and `parameters` work the same.
 
 The trigger takes variables too: `trigger.args` values (any depth) and `trigger.id` may be `"$name"`; a `choice` variable as
-the id picks the trigger when the plan runs (every choice must be a trigger).
+the id picks the trigger when the plan runs (every choice must be a trigger). `trigger.ask` and `trigger.question` may be
+`"$name"` of a boolean / string variable.
+
+The **whole trigger can be one setting**: `"trigger": "$trigger"`, where `trigger` is an `object` variable with the fields
+`id` (a `choice` of trigger ids), `ask` (boolean), `question` (string) and `args` (an object of whatever that trigger takes).
+On save, `args` is checked for every trigger the `id` allows (with the variable's default); a run sets the whole value
+(`variables: { trigger: { id, ask, question, args } }`). The panel's trigger box has "Make a setting" (and "Unlink") for it, and
+the run dialog shows the picked trigger and its question.
 
 ### Variables inside variables
 

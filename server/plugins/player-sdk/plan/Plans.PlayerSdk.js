@@ -182,13 +182,30 @@ const mapRefs = (value, pick) => {
   return value;
 };
 
-/** A plan's trigger with its "$name" id and args filled from the run's variable values. */
+/**
+ * A plan's trigger with its "$name" parts filled from the run's variable values: the id, `ask`, `question` and any string in the
+ * args, or the whole trigger when it is "$name" of an `object` variable ({ id, ask, question, args }). Always an object (or null).
+ */
 function triggerWith(trigger, values = {}) {
-  if (!trigger) return trigger;
+  if (!trigger) return null;
   const pick = (name, raw, path) => (values[name] !== undefined ? pathValue(values[name], path) ?? raw : raw);
-  const out = { ...trigger, id: String(mapRefs(trigger.id, pick)) };
-  if (trigger.args) out.args = mapRefs(trigger.args, pick);
+  const whole = typeof trigger === "string";
+  const given = whole ? mapRefs(trigger, pick) : trigger;
+  if (!given || typeof given !== "object") return null;
+  const out = { ...given, id: String(mapRefs(given.id, pick)) };
+  out.ask = mapRefs(given.ask, pick) === true;
+  const question = mapRefs(given.question, pick);
+  if (question) out.question = String(question).trim().slice(0, 120);
+  else delete out.question;
+  if (given.args !== undefined && given.args !== null) out.args = mapRefs(given.args, pick);
+  else delete out.args;
   return out;
+}
+
+/** The plan's trigger as it is with the variables at their defaults (or `values`): an object, or null for a plan with none. */
+function triggerOf(plan, values) {
+  if (!plan?.trigger) return null;
+  return triggerWith(plan.trigger, values ?? resolveVariables(plan, {}));
 }
 
 /** One variable's spec checked and tidied (`where` names it in messages); nested specs of an object or list too. */
@@ -369,13 +386,31 @@ function checkTile(tile, where) {
  */
 function normalizeTrigger(given, id, known = {}, variables) {
   if (given === undefined || given === null || given === "") return undefined;
-  const spec = typeof given === "string" ? { id: given } : given;
-  const trigger = String(spec?.id ?? "").trim();
-  if (!trigger) fail(`Plan ${id}: the trigger needs an id`);
   const declare = (name) => {
     if (!variables?.[name]) fail(`Plan ${id}: the trigger uses variable '${name}', which is not declared`);
     return variables[name];
   };
+  // The whole trigger as one setting: "$name" of an object variable with the trigger's parts as its fields.
+  const whole = typeof given === "string" ? refOf(given) : null;
+  if (whole) {
+    const variable = declare(whole.name);
+    const part = pathSpec(variable, whole.path);
+    if (!part || part.type !== "object" || part.fields?.id?.type !== "choice") fail(`Plan ${id}: ${given} must be an object variable with an id field that is a choice of triggers`);
+    for (const [field, type] of [["ask", "boolean"], ["question", "string"], ["args", "object"]]) {
+      if (part.fields[field] && part.fields[field].type !== type) fail(`Plan ${id}: the trigger setting's ${field} must be a ${type}`);
+    }
+    for (const choice of part.fields.id.choices) if (known.triggers && !known.triggers.has(choice)) fail(`Plan ${id}: no trigger '${choice}'`);
+    const filled = pathValue(variable.default, whole.path) ?? {};
+    try {
+      for (const choice of part.fields.id.choices) known.checkArgs?.(choice, filled.args);
+    } catch (error) {
+      fail(`Plan ${id}: ${error.message}`);
+    }
+    return given;
+  }
+  const spec = typeof given === "string" ? { id: given } : given;
+  const trigger = String(spec?.id ?? "").trim();
+  if (!trigger) fail(`Plan ${id}: the trigger needs an id`);
   const idRef = refOf(trigger)?.name;
   if (idRef) {
     const variable = declare(idRef);
@@ -384,7 +419,17 @@ function normalizeTrigger(given, id, known = {}, variables) {
   } else if (known.triggers && !known.triggers.has(trigger)) {
     fail(`Plan ${id}: no trigger '${trigger}'`);
   }
-  const question = String(spec.question ?? "").trim().slice(0, 120);
+  // ask and question may each be a "$name" of a boolean / string variable
+  const part = (value, type, label) => {
+    const ref = typeof value === "string" ? refOf(value) : null;
+    if (!ref) return undefined;
+    const variable = declare(ref.name);
+    if (pathSpec(variable, ref.path)?.type !== type) fail(`Plan ${id}: the trigger's ${label} uses ${value}, which must be a ${type}`);
+    return value;
+  };
+  const askRef = part(spec.ask, "boolean", "ask");
+  const questionRef = part(spec.question, "string", "question");
+  const question = questionRef ?? String(spec.question ?? "").trim().slice(0, 120);
   let args;
   if (spec.args !== undefined) {
     if (!spec.args || typeof spec.args !== "object" || Array.isArray(spec.args)) fail(`Plan ${id}: the trigger's args are an object`);
@@ -401,7 +446,7 @@ function normalizeTrigger(given, id, known = {}, variables) {
     }
     args = JSON.parse(JSON.stringify(spec.args));
   }
-  return { id: trigger, ask: spec.ask === true, ...(question ? { question } : {}), ...(args ? { args } : {}) };
+  return { id: trigger, ask: askRef ?? spec.ask === true, ...(question ? { question } : {}), ...(args ? { args } : {}) };
 }
 
 /** One script row checked and tidied (`declared(value, where)` says whether a "$name" is declared in the row's scope). */
@@ -1033,7 +1078,7 @@ function reset() {
 
 module.exports = {
   useShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
-  coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
+  coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
   triggered, applyRows,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

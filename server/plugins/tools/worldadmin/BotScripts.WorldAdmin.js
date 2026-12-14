@@ -402,7 +402,8 @@ function planSave(api, body) {
   });
   const plan = { id: body?.id, name: body?.name, description: body?.description, rows, ...(body?.category ? { category: body.category } : {}) };
   if (body?.variables && Object.keys(body.variables).length) plan.variables = body.variables;
-  if (body?.trigger?.id) plan.trigger = { id: body.trigger.id, ask: body.trigger.ask === true, ...(body.trigger.question ? { question: body.trigger.question } : {}) };
+  if (typeof body?.trigger === "string" && body.trigger.startsWith("$")) plan.trigger = body.trigger;
+  else if (body?.trigger?.id) plan.trigger = { id: body.trigger.id, ask: body.trigger.ask === true, ...(body.trigger.question ? { question: body.trigger.question } : {}) };
   control(api, "plan-save", { plan });
   return overview(api);
 }

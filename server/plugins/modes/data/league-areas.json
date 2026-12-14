@@ -270,7 +270,7 @@
       "key": "wilderness",
       "_comment": "The Wilderness north of the ditch (Ferox Enclave, the Bandit Camp, the Dark Warriors' Fortress, the Rogues' Castle, the Pirates' Hideout, the Fountain of Rune, the Volcano), the Mage Arena, the King Black Dragon's lair, the Corporeal Beast's cave and the Abyss, whose entrances are there.",
       "rects": [[46, 55, 52, 61], [35, 73, 36, 73]],
-      "squares": [[39, 73], [46, 68], [47, 75]]
+      "squares": [[39, 73], [46, 68], [47, 75], [53, 157], [53, 158]]
     },
     "20": {
       "key": "kourend",

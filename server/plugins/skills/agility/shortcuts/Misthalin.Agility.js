@@ -198,7 +198,9 @@ function fromRaft(pos, grapple) {
  * Ours, unrecorded. The areas are the league's answers ("league:area-at", "league:areas"); unanswered, both banks are open.
  */
 function farBankLocked({ player, pos, api }) {
-  const [x, y] = pos.x >= RAFT_EAST[0] ? [3246, 3179] : [3259, 3179];
+  // From a bank, the far one; from the raft or the water, the one fromRaft makes for.
+  const west = onRaft(pos) ? (inWater(pos) ? pos.x <= 3251 : pos.x < RAFT_EAST[0]) : pos.x >= RAFT_EAST[0];
+  const [x, y] = west ? [3246, 3179] : [3259, 3179];
   const at = { player, x, y, area: null };
   api.emitCustomEvent("league:area-at", at);
   if (at.area === null || at.area === undefined) return null;

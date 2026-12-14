@@ -105,8 +105,8 @@
   { "name": "Morytania", "area": 5, "destinations": [
     {"name": "Barrows: Wall", "level": 72, "x": 3546, "y": 3282, "z": 0, "shortcut": "Dry stone wall (Barrows)"},
     {"name": "Burgh de rott: Fence", "level": 25, "x": 3477, "y": 3221, "z": 0, "shortcut": "Fence (Burgh de Rott)", "note": "the east end, inside the town: the Wiki's Low fence 'allows quick access to the fairy ring and the Abandoned Mine' (west)"},
-    {"name": "Darkmeyer: Wall climb", "level": 63, "x": 3670, "y": 3375, "z": 0, "shortcut": "Wall (Darkmeyer, inner)"},
-    {"name": "Darkmeyer: Wall rocks", "level": 86, "x": 3565, "y": 3379, "z": 0, "shortcut": "Rocks (Darkmeyer)", "note": "the climb's end nearest the pin"},
+    {"name": "Darkmeyer: Wall climb", "level": 63, "x": 3673, "y": 3375, "z": 0, "shortcut": "Wall (Darkmeyer, outer)", "note": "the outer wall's end outside Darkmeyer, the less favourable side: the Wiki's pin is the walls' shared tile on the walkway"},
+    {"name": "Darkmeyer: Wall rocks", "level": 86, "x": 3565, "y": 3379, "z": 0, "quest": "Sins of the Father", "shortcut": "Rocks (Darkmeyer)", "note": "the climb's end nearest the pin"},
     {"name": "Mausoleum: Bridge jump", "level": 69, "x": 3503, "y": 3558, "z": 0, "shortcut": "Bridge (Mausoleum)"},
     {"name": "Meyerditch lab: Cave", "level": 74, "x": 3555, "y": 9789, "z": 0, "shortcut": "Cave (Meiyerditch Laboratories medium) (3)", "note": "the nearest end of the two medium caves"},
     {"name": "Meyerditch lab: Cave (advanced)", "level": 93, "x": 3539, "y": 9772, "z": 0, "shortcut": "Cave (Meiyerditch Laboratories advanced)"},
@@ -159,8 +159,8 @@
     {"name": "Revenant cave: Medium pillar (south)", "level": 75, "x": 3198, "y": 10136, "z": 0, "shortcut": "Pillar (Revenant Caves, medium)", "note": "the Wiki's pin is between the ends and names no side: the west side is this server's pick"},
     {"name": "Revenant cave: Hard pillar", "level": 89, "x": 3239, "y": 10145, "z": 0, "shortcut": "Pillar (Revenant Caves, hard)", "note": "the Wiki's pin is between the ends and names no side: the west side is this server's pick"},
     {"name": "Wilderness god wars dungeon: Entry crevice", "level": 60, "x": 3066, "y": 10149, "z": 3, "shortcut": "Jutting wall (Wilderness God Wars Dungeon)"},
-    {"name": "Wilderness slayer cave: Jellies", "level": 77, "x": 3386, "y": 10138, "z": 0, "note": "the Wiki's pin (3384,10142), on the nearest open floor: no server agility shortcut of the Wiki's name and level is near it, so the teleport is all that is here"},
-    {"name": "Wilderness slayer cave: Lesser demons", "level": 77, "x": 3386, "y": 10138, "z": 0, "note": "the Wiki's pin (3384,10142), on the nearest open floor: no server agility shortcut of the Wiki's name and level is near it, so the teleport is all that is here"}
+    {"name": "Wilderness slayer cave: Jellies", "level": 77, "x": 3434, "y": 10095, "z": 0, "shortcut": "Crevice (Wilderness Slayer Cave) (6)", "note": "the Wiki gives both slayer cave rows one pin, by neither crevice: the crevices' end toward the jellies, this server's pick"},
+    {"name": "Wilderness slayer cave: Lesser demons", "level": 77, "x": 3334, "y": 10123, "z": 0, "shortcut": "Crevice (Wilderness Slayer Cave) (2)", "note": "the Wiki gives both slayer cave rows one pin, by neither crevice: the crevice's end toward the lesser demons, this server's pick"}
   ] }
  ]
 }

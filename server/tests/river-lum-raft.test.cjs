@@ -192,6 +192,20 @@ test("a league character whose far bank is in a locked area is refused before th
   }
 });
 
+test("from the raft or the water, the locked-bank check reads the bank the rescue goes to (#7849)", (t) => {
+  for (const [start, landing] of [[[3253, 3179], [3259, 3179]], [[3255, 3179], [3259, 3179]], [[3252, 3180], null], [[3250, 3179], null]]) {
+    const a = actor(t, start);
+    a.p.setProfile("league");
+    a.p.setAttribute("league:type", 6);
+    a.p.setAttribute("league:areas", [21, 6]);
+    new ObjectActionPacketListener().executeAction(a.p, 17068, RAFT[0], RAFT[1], 1);
+    for (let i = 0; i < 40; i++) a.process();
+    const refused = of(a.log, "msg").some(([, message]) => message === "You haven't unlocked that area yet.");
+    assert.equal(refused, landing === null, String(start));
+    assert.deepEqual(a.tile(), landing ?? start, String(start));
+  }
+});
+
 test("Grapple without the crossbow and grapple refuses, even at 48 Agility", (t) => {
   const a = actor(t, [3246, 3179], { geared: false, agility: 60 });
   new ObjectActionPacketListener().executeAction(a.p, 17068, RAFT[0], RAFT[1], 1);

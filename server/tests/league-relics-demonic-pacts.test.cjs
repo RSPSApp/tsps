@@ -1806,13 +1806,17 @@ test("Map of Alacrity: every destination is open floor to walk from, landed on a
   assert.deepEqual(rows.filter((destination) => !destination.shortcut).map((destination) => destination.name), [
     "God wars dungeon: Crack (agility entrance)", "God wars dungeon: Saradomin rope", "Observatory: Grapple",
     "Musa point: Grapple", "Viyeldi caves: Rope", "Tlati rainforest: Rock climb",
-    "Wilderness slayer cave: Jellies", "Wilderness slayer cave: Lesser demons",
   ]);
-  for (const [name, quest] of [["Kharazi jungle: Vine", "Legends' Quest"], ["Shaman caves: Crevice", "Legends' Quest"], ["Tonali cavern: Log balance", "The Final Dawn"], ["Tonali cavern: Stepping stone", "The Final Dawn"]]) {
+  for (const [name, quest] of [["Kharazi jungle: Vine", "Legends' Quest"], ["Shaman caves: Crevice", "Legends' Quest"], ["Tonali cavern: Log balance", "The Final Dawn"], ["Tonali cavern: Stepping stone", "The Final Dawn"], ["Darkmeyer: Wall rocks", "Sins of the Father"]]) {
     assert.equal(rows.find((destination) => destination.name === name).quest, quest, name);
   }
   const rope = rows.find((destination) => destination.name === "God wars dungeon: Saradomin rope");
   assert.deepEqual([rope.x, rope.y, rope.z], [2912, 5299, 2], "the rope's top on plane 2: plane 0 there is a closed-off map square");
+  // The end of each row's own crossing: the slayer crevices by their monsters, the Darkmeyer wall's end outside the city.
+  for (const [name, x, y] of [["Wilderness slayer cave: Jellies", 3434, 10095], ["Wilderness slayer cave: Lesser demons", 3334, 10123], ["Darkmeyer: Wall climb", 3673, 3375]]) {
+    const row = rows.find((destination) => destination.name === name);
+    assert.deepEqual([row.x, row.y], [x, y], name);
+  }
   const stones = rows.find((destination) => destination.name === "Waterfall: Stepping stones");
   assert.deepEqual([stones.x, stones.y, stones.shortcut], [2925, 2947, "Stepping stones (Karamja)"], "the stones' south end");
   assert.equal(rows.find((destination) => destination.name === "Viyeldi caves: Rope").quest, "Legends' Quest");

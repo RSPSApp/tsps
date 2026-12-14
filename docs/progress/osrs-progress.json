@@ -332,6 +332,7 @@
             "server/tests/core-disconnect-guards.test.cjs"
           ],
           "devNotes": [
+            "2026-12-13, investigate/guide-price-and-trade: newly visible players send their current facing with the first update. RSProx recording 1102 (https://rsprox.net/download/1102) shows this for a miner when the observer runs into range at tick 5539 and for a smith on the observer teleport tick 501. server/tests/player-appearance-skill-level.test.cjs checks first visibility, re-entry and ordinary turn updates. Existing task statuses are unchanged.",
             "Main 62d662706: #1431 attack animations no longer stall for most weapons; some weapons still need their own patches.",
             "PlayerUpdateDecoder now queues a teleport before a forced move in the same player update (covered by player-sync-teleport-force-move.test.ts); NPC timer hitpoints/headbar/XP scaling widened the wire for Gemstone Crab and is covered by its test.",
             "PR #702 (a1c53188): World enforces the 255-actor caps on retained and newly added views, rejects duplicate actors and stale references after world-slot reuse, and filters private instances before applying the nearby-player budget. NPCs respect owner-only boat visibility; a full NPC view reserves a slot for the owner's eligible pet without moving it between instances. Existing PlayerSession backpressure closes remain in place, with regression coverage for pressure that builds before the microtask flush.",
@@ -48555,6 +48556,7 @@
             "docs/display-names.md"
           ],
           "devNotes": [
+            "2026-12-13, investigate/guide-price-and-trade: the first trade screen shows slot-aligned unit-price tooltips for both offers via native scripts 1216 and 1217, and the Check offer countdown follows the existing accept delay via varbit 13141. Verified by server/tests/settings-trade-delay.test.cjs and client/tests/trade-inventory-position.test.ts. Existing task statuses are unchanged.",
             "Recent work (PR #113, 3ad5c159, 91ba82f9, 09cab42f, 3493abbb): two-screen offer UI showing the partner head, offer values and acceptance status; cancel/refund of overflowing offers and save-on-complete; covered by server/tests/trade.test.cjs.",
             "Trading is core (game/content/Trading.ts), not a plugin: request -> offer screen 335 -> confirm screen 334 with a 2s request delay and 1s button delay; both parties are revalidated via Trading.validate on every packet.",
             "The native client receives the two-screen state as encodeTradeOpen/encodeTradeUpdate with a sorted sessionId; closeTrade returns every offered item to its owner.",
@@ -53637,6 +53639,8 @@
             "client/game/widgets/widgetActionHandlers.ts",
             "client/game/widgets/WidgetInteractionController.ts",
             "server/plugins/interface/EquipmentStats.plugin.js",
+            "server/plugins/interface/PriceChecker.plugin.js",
+            "server/tests/price-checker-full-inventory.test.cjs",
             "client/widgets/menu/utils.ts",
             "client/game/OsrsClient.ts",
             "client/tests/widget-menu-use.test.ts",
@@ -53646,6 +53650,7 @@
             "docs/interface-interruption.md"
           ],
           "devNotes": [
+            "2026-12-13, investigate/guide-price-and-trade: Guide Prices supplies unit values to cache script 785 so script 787 multiplies each stack once. The native packet regression checks 5 and 390 noted Spice at 39 coins each. See https://oldschool.runescape.wiki/w/Market_prices. Existing task statuses are unchanged.",
             "Inventory is a cache widget group fed by the local client/rs/inventory/Inventory.ts container, updated from server packets in client/network/serverConnection/domain/inventory.ts.",
             "The equipment stats panel is server-driven by server/plugins/interface/EquipmentStats.plugin.js (interface 84), which recalculates bonuses from the Equipment container.",
             "Status done on the first four tasks and todo on verification: no inventory/equipment interface check is currently wired into client/package.json.",

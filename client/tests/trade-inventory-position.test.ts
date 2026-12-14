@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { Inventory } from "../rs/inventory/Inventory";
+import { decodeServerPacket } from "../network/packet/ServerBinaryDecoder";
+import { encodeWidgetRunScript } from "../../server/src/main/typescript/elvarg/net/protocol/ClientProtocol";
 
 import { getCorrectedTradeInventoryPosition } from "../rs/cs2/handlers/WidgetOps";
 
@@ -47,4 +50,39 @@ assert.deepEqual(
     "normal inventory 149:0 must remain untouched",
 );
 
-console.log("trade inventory position test passed");
+// The cache consumes the other offer prices and countdown on the real first trade screen.
+{
+    const { vm } = require("../scripts/cache/cs2-sweep").createCacheVm();
+    const wm = vm.context.widgetManager;
+    wm.rootInterface = 161;
+    wm.onLoadListener = (_id: number, widget: any) => vm.runScriptEvent({ args: widget.onLoad, widget });
+    const own = new Inventory(28);
+    const other = new Inventory(28);
+    other.setSlot(0, 372, 5); // Noted swordfish.
+    vm.context.inventories = new Map([[90, own], [90 + 32768, other]]);
+    wm.resize(765, 503);
+    wm.setRootInterface(161);
+    wm.openSubInterface((161 << 16) | 16, 335, 0);
+    const offer = wm.getWidgetByUid((335 << 16) | 28);
+    const acceptLabel = wm.getWidgetByUid((335 << 16) | 12);
+    const listener = wm.getWidgetByUid((335 << 16) | 2);
+    const redraw = () => {
+        vm.runScriptEvent({ args: listener.onVarTransmit, widget: listener });
+        assert.equal(vm.lastError, null);
+    };
+    const { payload } = decodeServerPacket(encodeWidgetRunScript(1217, [204n, ...Array(27).fill(-1n)])) as any;
+    vm.run(vm.context.loadScript(payload.scriptId), [], [], undefined, payload.args);
+    assert.equal(vm.lastError, null);
+    assert.ok(offer.children[0].onMouseRepeat.some((arg: unknown) =>
+        typeof arg === "string" && arg.includes("5 x 204") && arg.includes("1,020")));
+    vm.context.varManager.setServerVarbit(13141, 5);
+    redraw();
+    assert.equal(acceptLabel.text, "Check offer!<br>3...");
+    assert.equal(acceptLabel.color, 0x666666);
+    vm.context.varManager.setServerVarbit(13141, 0);
+    redraw();
+    assert.equal(acceptLabel.text, "Accept");
+    assert.equal(acceptLabel.color, 0x00c000);
+}
+
+console.log("trade inventory position and native offer display tests passed");

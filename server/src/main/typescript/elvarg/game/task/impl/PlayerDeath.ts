@@ -306,8 +306,28 @@ export class PlayerDeathTask extends Task {
 
         // Reset items
         player.getInventory().resetItems().refreshItems();
+        if (PlayerDeathTask.keepsEverything(player)) {
+            return PlayerDeathTask.leaveWornOn(player, itemsToKeep);
+        }
         player.getEquipment().resetItems().refreshItems();
         return itemsToKeep;
+    }
+
+    /**
+     * A death that keeps everything leaves the kept worn items worn: moved to the inventory they
+     * don't all fit. Returns the kept items the inventory still has to take.
+     */
+    private static leaveWornOn(player: Player, kept: Item[]): Item[] {
+        const equipment = player.getEquipment();
+        const worn = new Set<Item>();
+        equipment.getItems().forEach((item, slot) => {
+            if (item.getId() <= 0) return;
+            // Whatever a hook took, or a preset item, still goes.
+            if (kept.includes(item)) worn.add(item);
+            else equipment.setItem(slot, new Item(-1, 0));
+        });
+        equipment.refreshItems();
+        return kept.filter((item) => !worn.has(item));
     }
 
     /**
@@ -322,10 +342,15 @@ export class PlayerDeathTask extends Task {
         return query.owner ?? player;
     }
 
-    /** The items a death let the player keep, back in the inventory. */
+    /** The items a death let the player keep, back in the inventory; what has no room is dropped, never lost. */
     public static returnKeptItems(player: Player, items: Item[]): void {
         for (const it of items) {
-            player.getInventory().addItem(it.clone());
+            const item = it.clone();
+            if (player.getInventory().canTake(item)) {
+                player.getInventory().addItem(item);
+            } else {
+                ItemOnGroundManager.registerLocation(player, item, player.getLocation());
+            }
         }
     }
 

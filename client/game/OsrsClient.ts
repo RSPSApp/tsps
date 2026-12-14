@@ -9275,7 +9275,7 @@ export class OsrsClient {
                     orientation: (target.orientation + upd.positionDelta.orientation) & 2047,
                 };
                 if (upd.updateType === 2) {
-                    entity.queuePosition(newPos);
+                    entity.queuePosition(newPos, getClientCycle() | 0);
                 } else {
                     entity.setPosition(newPos);
                 }

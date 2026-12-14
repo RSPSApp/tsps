@@ -15,15 +15,17 @@ interface WorldEntityAnimState {
     rootTransform: Float32Array;
 }
 
-const IDENTITY = mat4.create() as Float32Array;
-
 export class WorldEntityAnimator {
     private entities: Map<number, WorldEntityAnimState> = new Map();
     /** World-space placement of each moving entity's deck scene (tile units). */
     private readonly movement = new Map<number, Float32Array>();
+    /** Each moving entity's hull centre in its own deck scene (tile units): x, 0, z. */
+    private readonly centres = new Map<number, Float32Array>();
     /** Bobbing and movement combined for the view-space shader uniform. */
     private readonly composed = new Map<number, Float32Array>();
     private readonly viewInverse = mat4.create();
+    private readonly animated = mat4.create();
+    private readonly scratchCentre = new Float32Array(3);
 
     constructor(
         private worldEntityTypeLoader: WorldEntityTypeLoader | undefined,
@@ -117,21 +119,44 @@ export class WorldEntityAnimator {
     removeEntity(entityIndex: number): void {
         this.entities.delete(entityIndex);
         this.movement.delete(entityIndex);
+        this.centres.delete(entityIndex);
         this.composed.delete(entityIndex);
     }
 
     clear(): void {
         this.entities.clear();
         this.movement.clear();
+        this.centres.clear();
         this.composed.clear();
     }
 
-    /** Sets (or clears) where an entity's deck scene is placed in the world this frame. */
-    setMovement(entityIndex: number, worldTransform: Float32Array | undefined): void {
+    /**
+     * Sets (or clears) where an entity's deck scene is placed in the world this frame.
+     * `centreX`/`centreZ` are the hull centre in the deck scene, in tiles: the placement
+     * turns the deck about it, and so does the idle animation.
+     */
+    setMovement(
+        entityIndex: number,
+        worldTransform: Float32Array | undefined,
+        centreX?: number,
+        centreZ?: number,
+    ): void {
         if (worldTransform) {
             this.movement.set(entityIndex, worldTransform);
+            if (centreX !== undefined && centreZ !== undefined) {
+                let centre = this.centres.get(entityIndex);
+                if (!centre) {
+                    centre = new Float32Array(3);
+                    this.centres.set(entityIndex, centre);
+                }
+                centre[0] = centreX;
+                centre[2] = centreZ;
+            } else {
+                this.centres.delete(entityIndex);
+            }
         } else {
             this.movement.delete(entityIndex);
+            this.centres.delete(entityIndex);
             this.composed.delete(entityIndex);
         }
     }
@@ -143,7 +168,13 @@ export class WorldEntityAnimator {
     /**
      * Rebuilds the shader transforms for the current camera. The shader applies
      * `u_worldEntityTransform` after the view matrix, so a world-space placement M becomes
-     * `bob * V * M * V^-1` in view space. Call whenever the view matrix changes.
+     * `V * M * V^-1` in view space. Call whenever the view matrix changes.
+     *
+     * The idle animation is part of the placement, as in OSRS (Scene.drawInternal): the deck
+     * is moved to its hull centre, animated there, then turned to its heading and put in the
+     * world. So the hull pitches and rolls about its own centre along its own axes. Applied
+     * after the view matrix instead, the same small pitch turns the hull about the camera,
+     * and the boat rises and sinks further the further away the camera is.
      */
     compose(viewMatrix: Float32Array): void {
         if (this.movement.size === 0) return;
@@ -154,10 +185,23 @@ export class WorldEntityAnimator {
                 out = mat4.create() as Float32Array;
                 this.composed.set(entityIndex, out);
             }
-            const bob = this.entities.get(entityIndex)?.rootTransform ?? IDENTITY;
-            mat4.multiply(out, worldTransform, this.viewInverse);
+            const bob = this.entities.get(entityIndex)?.rootTransform;
+            const centre = this.centres.get(entityIndex);
+            let placement = worldTransform;
+            if (bob && centre) {
+                // worldTransform is T(position) * R(heading) * T(-centre): put the animation
+                // between the heading and the move to the centre.
+                const animated = this.animated;
+                mat4.translate(animated, worldTransform, centre);
+                mat4.multiply(animated, animated, bob);
+                const back = this.scratchCentre;
+                back[0] = -centre[0];
+                back[2] = -centre[2];
+                mat4.translate(animated, animated, back);
+                placement = animated as Float32Array;
+            }
+            mat4.multiply(out, placement, this.viewInverse);
             mat4.multiply(out, viewMatrix, out);
-            mat4.multiply(out, bob, out);
         }
     }
 
@@ -174,12 +218,10 @@ export class WorldEntityAnimator {
             if (rootBone) {
                 const src = rootBone.getAnimModelMatrix();
 
-                // The shader applies this in view/camera space (after viewMatrix),
-                // matching OSRS where Scene_cameraPitchSine is applied after the
-                // camera transform in Scene.drawInternal().
+                // compose() applies this about the hull centre, before the heading, as OSRS
+                // does (WorldEntity.applyDrawState, Scene.drawInternal).
                 // Rotation (upper 3x3) is dimensionless — copy as-is.
-                // Translation must be scaled from fine units to tile units
-                // (view space uses tile units after the /= 128 vertex scaling).
+                // Translation must be scaled from fine units to tile units.
                 // Negate Y translation per OSRS (m13 = -m13).
                 const dst = state.rootTransform;
                 dst[0] = src[0];

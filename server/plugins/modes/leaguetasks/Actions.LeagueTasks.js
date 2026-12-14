@@ -454,8 +454,8 @@ function crafted({ player, runeId, rolls, amountPerEssence }) {
   if (player) count(player, "produce", itemName(runeId), (Number(rolls) || 1) * (Number(amountPerEssence) || 1));
 }
 
-function hunted({ player, npcId }) {
-  if (player) count(player, "hunt", npcName(npcId));
+function hunted({ player, npcId, catches = 1 }) {
+  if (player) count(player, "hunt", npcName(npcId), catches);
 }
 
 /** The cache names the bakery stall both ways (Ardougne's, Fortis' and Cam Torum's are "Baker's stall"). */

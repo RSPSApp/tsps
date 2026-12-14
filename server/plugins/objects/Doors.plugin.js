@@ -1830,6 +1830,9 @@ const OPEN_OBJECT_STATES = new Map();
 const OPEN_PASS_THROUGH_GATES = new Set();
 // Pass-through gates whose opener is held through their crossDelay; other clicks wait for it.
 const PENDING_PASS_THROUGH_GATES = new Set();
+// standOnRow openers between the Push and the start of their hold: their world clicks are ignored, as on
+// the hold itself, so the queued step onto the stand tile is the one they take.
+const STAND_STEPPING = new WeakSet();
 const RUNTIME_DOUBLE_DOOR_RECORDS = [];
 const PRIVATE_AREA_IDS = new WeakMap();
 let nextPrivateAreaId = 0;
@@ -3059,13 +3062,17 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
   const open = () => openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey);
   if (stand && !player.getLocation().equals(stand)) {
     PENDING_PASS_THROUGH_GATES.add(anchorKey);
+    STAND_STEPPING.add(player);
     const from = player.getLocation().clone();
     const step = new core.Task(1, false);
     step.execute = () => {
       step.stop();
       PENDING_PASS_THROUGH_GATES.delete(anchorKey);
-      // An opener who moved off, logged out or died meanwhile leaves the gate shut.
-      if (player.isRegistered?.() === false || player.getHitpoints?.() === 0 || !player.getLocation().equals(from)) return;
+      // An opener who was moved off, logged out or died meanwhile leaves the gate shut.
+      if (player.isRegistered?.() === false || player.getHitpoints?.() === 0 || !player.getLocation().equals(from)) {
+        STAND_STEPPING.delete(player);
+        return;
+      }
       const queue = player.getMovementQueue();
       queue.reset();
       queue.addSteps(stand.clone());
@@ -3090,6 +3097,11 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
   return true;
 }
 
+/** "player:world-input": a standOnRow opener's clicks during the stand step are ignored, as during the hold. */
+function holdStandStepInput(event) {
+  if (event?.player && STAND_STEPPING.has(event.player)) event.handled = true;
+}
+
 /**
  * Holds the opener still (on the diagonal's corner tile) for `ticks`, then runs `open`. With a `stand`
  * tile (standOnRow) the opener's one queued step onto it is taken first and the hold starts there; an
@@ -3111,7 +3123,7 @@ function holdForPassThroughGate(player, gate, z, anchorKey, ticks, stand, open) 
   // The step onto the stand tile is taken in this turn's movement; the hold begins on the next tick.
   if (stepping && ticks > 1) {
     const settle = new core.Task(1, false);
-    settle.execute = () => { settle.stop(); block(); };
+    settle.execute = () => { settle.stop(); STAND_STEPPING.delete(player); block(); };
     core.TaskManager.submit(settle);
   } else if (!stepping) {
     block();
@@ -3120,6 +3132,7 @@ function holdForPassThroughGate(player, gate, z, anchorKey, ticks, stand, open) 
   hold.execute = () => {
     hold.stop();
     PENDING_PASS_THROUGH_GATES.delete(anchorKey);
+    STAND_STEPPING.delete(player);
     if (generation != null && !wasBlocked && queue.getBlockMovementGeneration() === generation) queue.setBlockMovement(false);
     // An opener who logged out (or died) while held, or never reached the stand tile, leaves it shut.
     if (player.isRegistered?.() === false || player.getHitpoints?.() === 0) return;
@@ -3288,6 +3301,7 @@ module.exports = {
     api.onObjectInteraction("Odd looking wall", { Push: pushPassThroughWall });
     api.onRegionLoaded(({ regionId }) => reapplyOpenDoorsForRegion(regionId));
     api.onServerStartup(registerWallDoorRoutes);
+    api.onCustomEvent("player:world-input", holdStandStepInput);
     api.onCustomEvent("door:open", requestDoorOpen);
     api.onCustomEvent("door:state", readDoorState);
     api.persistAttribute(WALK_OVER_ATTRIBUTE, null);

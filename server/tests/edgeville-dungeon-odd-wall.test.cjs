@@ -193,3 +193,25 @@ test("Odd looking wall: the right leaf opens the same pair, and a running approa
     running: true, east: true,
   });
 });
+
+test("Odd looking wall: a walk click on the tick after a Push from beside the wall is ignored, and the player still crosses", async (t) => {
+  settle();
+  assert.ok(isShut(), "the wall starts shut");
+  const f = actor(t, [WALL_L.x, WALL_L.y - 1]);
+  await f.connection.dispatch([{ type: "object_option", id: WALL_L.id, x: WALL_L.x, y: WALL_L.y, clickType: 1 }]);
+  core.World.process();
+  await f.connection.dispatch([{ type: "move", worldX: WALL_L.x + 3, worldY: WALL_L.y - 2 }]);
+  const path = [];
+  let opened = false;
+  for (let turns = 0; turns < 8; turns++) {
+    core.World.process();
+    path.push(at(f.player));
+    if (isOpen()) opened = true;
+  }
+  assert.ok(path.some(([x, y]) => x === WALL_L.x && y === WALL_L.y), `the player stands on the leaf's tile (${JSON.stringify(path)})`);
+  assert.ok(opened, "the wall opens");
+  assert.deepEqual(at(f.player), [WALL_L.x - 1, WALL_L.y], "the player is across, not off on the walk");
+  assert.equal(f.sounds.filter(([, id]) => id === SCRAPE).length, 1, "one scrape (2410)");
+  settle();
+  assert.ok(isShut());
+});

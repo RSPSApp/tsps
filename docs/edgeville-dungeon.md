@@ -28,7 +28,8 @@ From the rats' room (west, ticks 1187-1190):
 
 From the dungeon (east, ticks 172-177) the player first stands on the clicked leaf's own tile (3094,9895 or 3094,9896).
 Live the player walks from 3094,9894 onto 3094,9895 at t173. A player who stops beside the wall's end, on the tile
-north or south of it, steps onto the leaf's tile on the tick after the Push, so they never cross diagonally:
+north or south of it, steps onto the leaf's tile on the tick after the Push, so they never cross diagonally.
+Their clicks are ignored from the Push until the hold, as they are during it, so that step is always taken:
 
 | Tick | What happens |
 | --- | --- |

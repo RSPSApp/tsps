@@ -17,8 +17,9 @@
  *   dye." (npc-dialogues.json "Aggie", and Prince Ali Rescue's copy while that quest picks her lines); that action opens the same menu with that dye only (recording
  *   3198, tick 4206). Its refusal is the transcript's own box.
  * - A pick takes the ingredients and 5 coins per bottle, then the dyes, and shows objectbox_double
- *   (ingredient, dye) "You hand the redberries and payment to Aggie. Aggie produces a red bottle and
- *   hands it to you." (recording 3198, ticks 4214, 5390, 6708, 6722).
+ *   (ingredient, dye) "You hand the redberries and payment to Aggie.<br>Aggie produces a red bottle
+ *   and hands it to you." (recording 3198, ticks 4214, 5390, 6708, 6722), or "... produces 3 blue
+ *   bottles and hands them to you." for more than one (local recording 1001362, ticks 1368, 1462).
  */
 
 const NPC_NAME = "Aggie";

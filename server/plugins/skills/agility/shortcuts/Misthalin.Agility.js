@@ -193,6 +193,20 @@ function fromRaft(pos, grapple) {
   return [...walk, { faceDir: way }, { run: (context) => tabs(context.player, true) }, ...steps.slice(secondShot)];
 }
 
+/**
+ * A league character can't cross to a bank in an area it hasn't unlocked: the league's border would stop it mid-river.
+ * Ours, unrecorded. The areas are the league's answers ("league:area-at", "league:areas"); unanswered, both banks are open.
+ */
+function farBankLocked({ player, pos, api }) {
+  const [x, y] = pos.x >= RAFT_EAST[0] ? [3246, 3179] : [3259, 3179];
+  const at = { player, x, y, area: null };
+  api.emitCustomEvent("league:area-at", at);
+  if (at.area === null || at.area === undefined) return null;
+  const areas = { player, unlocked: null };
+  api.emitCustomEvent("league:areas", areas);
+  return Array.isArray(areas.unlocked) && !areas.unlocked.includes(at.area) ? "You haven't unlocked that area yet." : null;
+}
+
 /** Misthalin shortcut scripts (agility-shortcuts.json). */
 module.exports = {
   /** The Broken Raft across the River Lum, either way, from the bank tile nearer the player (see above). */
@@ -203,6 +217,7 @@ module.exports = {
     });
     return {
       ...crossing,
+      precondition: farBankLocked,
       route: (context) => (onRaft(context.pos) ? [context.pos.x, context.pos.y, context.pos.z] : crossing.route(context)),
       steps: (context) => (onRaft(context.pos) ? fromRaft(context.pos, grapple) : crossing.steps(context)),
       // A crossing cut short (a death on the way) gives the side tabs back; a logout rebuilds them on login.

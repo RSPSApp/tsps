@@ -178,6 +178,20 @@ test("grappling east to west plays the captured crossing and lands on the Lumbri
   assert.deepEqual([ropes(3246, 3251), locAt(WEST_TREE, 10)?.getId()], [[17030, null, 319, null, null, null], 17039]);
 });
 
+test("a league character whose far bank is in a locked area is refused before the first shot (#7849)", (t) => {
+  for (const option of [[17068, 3252, 3179], [17070, 3253, 3180]]) {
+    const a = actor(t, [3259, 3179]);
+    a.p.setProfile("league");
+    a.p.setAttribute("league:type", 6);
+    a.p.setAttribute("league:areas", [21, 6]); // Varlamore and the Desert; Demonic Pacts never opens Misthalin
+    new ObjectActionPacketListener().executeAction(a.p, option[0], option[1], option[2], 1);
+    for (let i = 0; i < 8; i++) a.process();
+    assert.deepEqual(of(a.log, "msg").map(([, message]) => message), ["You haven't unlocked that area yet."]);
+    assert.deepEqual(of(a.log, "anim"), []);
+    assert.deepEqual(a.tile(), [3259, 3179]);
+  }
+});
+
 test("Grapple without the crossbow and grapple refuses, even at 48 Agility", (t) => {
   const a = actor(t, [3246, 3179], { geared: false, agility: 60 });
   new ObjectActionPacketListener().executeAction(a.p, 17068, RAFT[0], RAFT[1], 1);

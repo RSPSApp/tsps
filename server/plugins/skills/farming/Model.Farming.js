@@ -4,11 +4,26 @@ const Redwood = require("./Redwood.Farming");
 const MINUTE = 60_000;
 /** world.json's Farming:growthMultiplier: 1 is OSRS's speed, 10 grows crops ten times as fast. */
 let growthRate = 1;
+let worldRate = 1;
+let playerRate = 1;
 function setGrowthMultiplier(rate) {
+    worldRate = Number.isFinite(rate) && rate > 0 ? rate : 1;
+    refreshRate();
+}
+/** The acting player's own factor on the world's rate (a league's farming ticks), set as their farm is read. */
+function setPlayerGrowthRate(rate) {
+    playerRate = Number.isFinite(rate) && rate > 0 ? rate : 1;
+    refreshRate();
+}
+function refreshRate() {
     // Keep a growth minute at least one millisecond so timestamps can always advance.
-    growthRate = Number.isFinite(rate) && rate > 0 ? Math.min(rate, MINUTE) : 1;
+    growthRate = Math.min(worldRate * playerRate, MINUTE);
 }
 /** How long `minutes` of the Wiki's crop growth takes at the world's growth rate, in ms. */
+/** A growth minute at the world's rate alone: the per-player factor is set as each farm is read, so shared clocks (the tick's due buckets) must not use it. */
+function worldGrowthDuration(minutes) {
+    return minutes * MINUTE / Math.min(worldRate, MINUTE);
+}
 function growthDuration(minutes) {
     return minutes * MINUTE / growthRate;
 }
@@ -343,4 +358,4 @@ function patchValue(patch, state) {
     return (state.watered ? visual.WATERED?.[state.stage] : undefined) ?? visual.GROWING[state.stage];
 }
 
-Object.assign(module.exports, { MINUTE, setGrowthMultiplier, growthDuration, applyGrowthRate, advanceTithe, titheDeposit, nextGrowth, tickIndex, stageAt, emptyPatch, startingLives, diseaseChance, saveLifeChance, activeAnima, advanceFarm, diseaseFree, nextDue, patchValue, willowBranches, resetWillowBranches });
+Object.assign(module.exports, { MINUTE, setGrowthMultiplier, setPlayerGrowthRate, growthDuration, worldGrowthDuration, applyGrowthRate, advanceTithe, titheDeposit, nextGrowth, tickIndex, stageAt, emptyPatch, startingLives, diseaseChance, saveLifeChance, activeAnima, advanceFarm, diseaseFree, nextDue, patchValue, willowBranches, resetWillowBranches });

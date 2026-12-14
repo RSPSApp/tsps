@@ -17,10 +17,11 @@ before(() => CachePipeline.initialize());
 const noop = () => {};
 const hooks = { object: {}, itemOnObject: [] };
 const produced = [];
+const ended = [];
 Cooking.register(new Proxy({
   core,
   getTaskManager: () => ({ submit: noop }),
-  emitCustomEvent: (name, request) => { if (name === "skills:produced") produced.push(request); },
+  emitCustomEvent: (name, request) => { if (name === "skills:produced") produced.push(request); if (name === "skills:production-ended") ended.push(request); },
   onObjectInteraction: (name, actions) => { hooks.object[name] = { ...hooks.object[name], ...actions }; },
   onItemOnObject: (handler, filter) => hooks.itemOnObject.push({ handler, filter }),
 }, { get: (target, key) => target[key] ?? noop }));
@@ -214,4 +215,16 @@ test("free worlds: Churn refuses with the members' line, and milk on a churn is 
   assert.equal(p.sent.menu, null);
   ticks(30);
   assert.equal(p.inventory.getAmount(obj("bucket_milk")), 1);
+});
+
+test("the next input gone during the wait stops the churn and ends the production", () => {
+  ended.length = 0;
+  const p = churner(99, [["bucket_milk", 2]]);
+  churn(p);
+  p.sent.menu.execute(obj("pot_of_butter"), 2);
+  ticks(18);
+  p.inventory.slots[p.inventory.slots.indexOf(obj("bucket_milk"))] = null;
+  ticks(19);
+  assert.equal(p.inventory.getAmount(obj("pot_of_butter")), 1);
+  assert.equal(ended.length, 1);
 });

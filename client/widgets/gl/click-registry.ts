@@ -51,6 +51,8 @@ export class ClickRegistry {
     private activeTarget: ClickTarget | null = null;
     // OSRS-style visibility checker: returns true if widget is hidden (should be skipped)
     private widgetHiddenChecker: ((uid: number) => boolean) | null = null;
+    // Returns true if the point is outside the part of the widget its containers let show
+    private widgetClippedChecker: ((uid: number, x: number, y: number) => boolean) | null = null;
 
     /**
      * Set the widget visibility checker for OSRS-style hit testing.
@@ -59,6 +61,15 @@ export class ClickRegistry {
      */
     setWidgetHiddenChecker(checker: ((uid: number) => boolean) | null): void {
         this.widgetHiddenChecker = checker;
+    }
+
+    /**
+     * Set the clip checker: whether a widget is clipped away at a point (a row scrolled past its
+     * list's edge). Checked at query time like visibility, because targets persist with the
+     * rectangle they were last drawn at, and a widget scrolled fully out of view isn't drawn.
+     */
+    setWidgetClippedChecker(checker: ((uid: number, x: number, y: number) => boolean) | null): void {
+        this.widgetClippedChecker = checker;
     }
 
     beginFrame() {
@@ -304,6 +315,7 @@ export class ClickRegistry {
 
     private targetContains(target: ClickTarget, x: number, y: number): boolean {
         if (!inRect({ x, y }, target.rect)) return false;
+        if (target.widgetUid !== undefined && this.widgetClippedChecker?.(target.widgetUid, x, y)) return false;
         return target.contains ? target.contains(x, y) : true;
     }
 

@@ -205,7 +205,7 @@ function driveRuff(h, p) {
   for (let count = 0; count < 100 && !p.blocked; count++) {
     const dog = h.npcs.findLast(npc => !npc.removed && [16504,16505].includes(npc.id));
     assert.ok(dog); if (dog.walkingTo) { dog.moveTo(dog.walkingTo); p.moveTo(dog.walkingTo); }
-    h.areas[0].process(p);
+    h.tick(1);
     if (h.quest.getStage(p) === 25) return;
   }
 }

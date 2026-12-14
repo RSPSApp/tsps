@@ -29,7 +29,12 @@ function secondChance(request) {
 /** No tool for this spot? Bare hands are its best one, at any level, with no bait. */
 function hands(request) {
   if (request.variant || !active(request.player) || !request.variants?.length) return;
-  request.variant = { ...request.variants[0], level: 1, baitless: true };
+  const { CacheDefinitions } = core;
+  request.variant = {
+    ...request.variants[0], level: 1, baitless: true,
+    animationId: CacheDefinitions.getSeqId("brut_player_hand_fishing_start"),
+    loopAnimationId: CacheDefinitions.getSeqId("brut_player_hand_fishing_ready"),
+  };
 }
 
 /** Bare hands as the effect's crystal tool from `tools`: no item, no requirement. */
@@ -40,11 +45,20 @@ function handTool(player, tools, skill) {
 }
 
 function handAxe(request) {
-  request.axe ??= handTool(request.player, request.axes, "WOODCUTTING");
+  if (request.axe) return;
+  const axe = handTool(request.player, request.axes, "WOODCUTTING");
+  if (!axe) return;
+  axe.animationId = core.CacheDefinitions.getSeqId("human_woodcutting_demonic_pact") ?? axe.animationId;
+  request.axe = axe;
 }
 
 function handPickaxe(request) {
-  request.pickaxe ??= handTool(request.player, request.pickaxes, "MINING");
+  if (request.pickaxe) return;
+  const pickaxe = handTool(request.player, request.pickaxes, "MINING");
+  if (!pickaxe) return;
+  const animation = core.CacheDefinitions.getSeqId("human_mining_demonic_pact");
+  if (animation !== null) pickaxe.animation = new core.Animation(animation);
+  request.pickaxe = pickaxe;
 }
 
 function bonusXp({ player, skill, experience }) {

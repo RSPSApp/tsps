@@ -193,6 +193,14 @@ test("slayer: 5x task points from the first task, Bigger and Badder free and sup
   assert.deepEqual([already.unlocked, already.chance], [true, 10], "a better chance from elsewhere stands");
 });
 
+test("farming ticks every minute for Raging Echoes from tier 1, not for Reloaded or a main character", () => {
+  const rate = (player) => ask("farming:player-growth-rate", { player, rate: 1 }).rate;
+  assert.equal(rate(character("fe1", "league", 1, ECHOES)), 5);
+  assert.equal(rate(character("fe0", "league", 0, ECHOES)), 1, "no relic yet");
+  assert.equal(rate(character("ftr1", "league", 1)), 1, "Trailblazer Reloaded has no such passive");
+  assert.equal(rate(character("fmain", "main")), 1);
+});
+
 test("scroll boxes: unlocked without a limit from tier 1; a main character keeps the quest's rule", () => {
   const boxes = (player) => ask("treasure-trails:scroll-boxes", { player, unlocked: false, capacity: null });
   const tr1 = boxes(character("tr1", "league", 1));

@@ -221,6 +221,8 @@ export class Player extends Mobile {
      * PrayerHandler.processDrain each tick.
      */
     private prayerActivatedThisTick = false;
+    /** A Redemption heal took Prayer to 0: the other prayers stay on until the drain counter next fills. */
+    private prayerRunOutDeferred = false;
     private spellbook: MagicSpellbook = MagicSpellbook.NORMAL;
 
     // Skilling
@@ -1589,6 +1591,14 @@ export class Player extends Mobile {
         const activated = this.prayerActivatedThisTick;
         this.prayerActivatedThisTick = false;
         return activated;
+    }
+
+    public isPrayerRunOutDeferred(): boolean {
+        return this.prayerRunOutDeferred;
+    }
+
+    public setPrayerRunOutDeferred(deferred: boolean): void {
+        this.prayerRunOutDeferred = deferred;
     }
 
     public getLastItemPickup(): TickStopwatch {

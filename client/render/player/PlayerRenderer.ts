@@ -21,7 +21,7 @@ import { HD_WIREFRAME } from "../../game/plugins/hd/HdWireframe";
 import { packTriangleCorners } from "../buffer/TriangleCorners";
 import { prepareTriangleCorners } from "../buffer/MapTriangleCorners";
 import { ACTOR_VERTEX_STRIDE, actorVertexStride, buildActorNormalData, type ActorVertexStride } from "../buffer/ActorNormals";
-import { LabelPose, LabelRig, POSE_FLOATS_PER_LABEL } from "./LabelPose";
+import { LabelPose, LabelRig, POSE_FLOATS_PER_LABEL, needsWholeNumberPose } from "./LabelPose";
 import { WebGLMapSquare } from "../WebGLMapSquare";
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
 
@@ -628,6 +628,7 @@ export class PlayerRenderer {
     /** The group's pose matrices, or undefined when it must be posed on the CPU. */
     private poseFor(batchKey: string, baseRec: any, group: any): Float32Array | undefined {
         if (this.removeVertexSnapping === false && !group.interpolation?.base) return undefined;
+        if (this.removeVertexSnapping !== true && needsWholeNumberPose(group.seqId | 0)) return undefined;
         if (this.preserveVanillaNormals && baseRec.baseModel.faceColors3.includes(-1)) return undefined;
         const cached = this.poseCache.get(batchKey);
         if (cached !== undefined) {

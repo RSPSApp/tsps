@@ -156,10 +156,10 @@ test('A sapphire lantern is assembled, fuelled at its still, lit and extinguishe
  currentCraft=30;maxCraft=19;pair(I.SAPPHIRE,I.BULLSEYE_LANTERN_EMPTY_);assert(inv.contains(I.SAPPHIRE),'finished lantern lens swap is unboostable');
  maxCraft=20;pair(I.SAPPHIRE,I.BULLSEYE_LANTERN_EMPTY_);assert(inv.contains(I.SAPPHIRE_LANTERN));assert(inv.contains(I.LANTERN_LENS));assert(!inv.contains(I.SAPPHIRE));
  fuel(I.SAPPHIRE_LANTERN);assert(inv.contains(I.SAPPHIRE_LANTERN),'empty still gives no fuel');
- fuel(I.SWAMP_TAR);assert(!inv.contains(I.SWAMP_TAR));fuel(I.SAPPHIRE_LANTERN,2901);assert(inv.contains(I.SAPPHIRE_LANTERN),'oil stays in its own still');fuel(I.SAPPHIRE_LANTERN);assert(inv.contains(I.SAPPHIRE_LANTERN_2));
+ fuel(I.SWAMP_TAR);assert(!inv.contains(I.SWAMP_TAR));fuel(I.SAPPHIRE_LANTERN,2901);assert(inv.contains(I.SAPPHIRE_LANTERN_2),'the stills share their oil');
  pair(I.TINDERBOX,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.SAPPHIRE_LANTERN_2),'lighting requires 49 Firemaking');fire=49;pair(I.TINDERBOX,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.SAPPHIRE_LANTERN_3));assert(inv.contains(I.TINDERBOX));
  assert.deepEqual(events,[{name:'oil-lights:lit',player,itemId:I.SAPPHIRE_LANTERN_3}],'only the successful lighting emits the event');
- assert.deepEqual(lines,[[core.ChatType.SPAM,'You light the lantern.']]);assert.deepEqual(sounds,[3226]);
+ assert.deepEqual(lines,[[core.ChatType.GAME,'You refine some swamp tar into lamp oil.'],[core.ChatType.SPAM,'You put some oil in the lantern.'],[core.ChatType.SPAM,'You light the lantern.']]);assert.deepEqual(sounds,[3226]);
  assert(require('../plugins/world/Darkness.plugin').hasLightSource(player));hooks.actions.get('Sapphire lantern').Extinguish({player,item:items.find(i=>i.getId()===I.SAPPHIRE_LANTERN_3)});assert(inv.contains(I.SAPPHIRE_LANTERN_2));assert(!require('../plugins/world/Darkness.plugin').hasLightSource(player));assert.equal(events.length,1,'extinguishing adds no lighting event');
  attrs.set('oil-lights:distilled-oil','2937,3210,0');hooks.login({player});assert.equal(bits.get(281),1);attrs.set('oil-lights:distilled-oil',0);hooks.login({player});assert.equal(bits.get(281),0);
  maxCraft=49;pair(I.LANTERN_LENS,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.BULLSEYE_LANTERN));assert(inv.contains(I.SAPPHIRE));

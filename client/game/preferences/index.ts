@@ -3,6 +3,7 @@ export {
     updateClientPreferences,
     getClientPreference,
     setClientPreference,
+    onClientPreferencesChangedElsewhere,
     resetClientPreferencesCache,
     type ClientPreferences,
     type LastServerPreference,

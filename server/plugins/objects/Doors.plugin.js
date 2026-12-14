@@ -1002,6 +1002,19 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     })),
+    // The H.A.M. storerooms' doors (dttd_ham_door 15759, rotations 0 and 2), which have no open loc: a pick (or Open from
+    // the room) swings the door open, the player walks through and it shuts about two ticks later (YouTube, 2023,
+    // 2:44-2:47: https://www.youtube.com/watch?v=m8FpSbzquxo). Ours: inviswall in the doorway, the door's own loc a
+    // quarter turned on the corridor tile and door_open (62), as the captured zombie-pirate door above, since the
+    // video does not show the swing's tiles. The lock is skills/thieving/LockedDoors.Thieving.js's.
+    ...[[2567, 5192, 0], [2567, 5198, 0], [2576, 5192, 2], [2576, 5198, 2]].map(([x, y, face]) => Object.freeze({
+      closed: [[O.DOOR_362, x, y, 0, face]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, face], [O.DOOR_362, face === 0 ? x - 1 : x + 1, y, 0, face + 1]],
+      crossX: face === 0 ? x : x + 1,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    })),
     // Camelot castle's grounds gate (kr_camelot_metalgateclosedl/r), crossed both ways in the user's rsprox captures
     // (local 1001994 ticks 16536-16541, 17415-17419 and 17539-17543, local 1001800 ticks 23184 and 23277; rev 242):
     // Open puts inviswall 38848 on both gate tiles and the nameless open leaves on the tiles north, sound 69
@@ -1074,6 +1087,55 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
         [NAMELESS_DOOR_LEAF_IDS.MORT_MYRE_GATE_LEFT_OPEN, 2546, 3569, 0, 3],
       ],
       crossX: 2546,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // Desert Mining Camp gate (miningcampgateclosedr/l), rsprox recording 3792 ticks 14951-14953: on the tick after the
+    // player reaches it, Open puts inviswall on both gate tiles and inacmetalgateopenr/l (1574/1573) on the tiles east,
+    // sound 71, the player steps across, and the gate is back two ticks later. The Tourist Trap asks for the key
+    // (door:toggle).
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("miningcampgateclosedr"), 3273, 3028, 0, 2],
+        [core.CacheDefinitions.getLocId("miningcampgateclosedl"), 3273, 3029, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3273, 3028, 0, 2],
+        [core.CacheDefinitions.getLocId("inacmetalgateopenr"), 3274, 3028, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3273, 3029, 0, 2],
+        [core.CacheDefinitions.getLocId("inacmetalgateopenl"), 3274, 3029, 0, 1],
+      ],
+      crossX: 3274,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // The camp's prison mine gate and Captain Siad's cell door. Neither is recorded: they swing as the camp's gate and
+    // Shantay's cell door (the same model) do, onto the cache's actionless prison door leaves.
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("undergroundcellgater"), 3292, 9434, 0, 2],
+        [core.CacheDefinitions.getLocId("undergroundcellgatel"), 3292, 9435, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3292, 9434, 0, 2],
+        [core.CacheDefinitions.getLocId("inactiveprisondoor_l"), 3293, 9434, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3292, 9435, 0, 2],
+        [core.CacheDefinitions.getLocId("inactiveprisondoor"), 3293, 9435, 0, 1],
+      ],
+      crossX: 3293,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("capt_siad_cell_door"), 3287, 3034, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3287, 3034, 0, 2],
+        [core.CacheDefinitions.getLocId("inactiveprisondoor"), 3288, 3034, 0, 3],
+      ],
+      crossX: 3288,
       walkOver: true,
       closeTicks: 2,
       openSoundId: 71,

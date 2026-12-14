@@ -89,7 +89,7 @@ function deliver(request) {
   const banked = product.bank.getAmount(product.itemId) - product.bankBefore;
   const amount = product.inventory.getAmount(product.itemId) + product.bank.getAmount(product.itemId) - product.before
     + Math.max(0, stored - banked);
-  if (product.skill === core.Skill.COOKING && amount > 0) {
+  if (amount > 0) {
     api.emitCustomEvent("skills:produced", { player: request.player, skill: product.skill, itemId: product.itemId, amount, xp: product.xp, kind: "hotfoot" });
   }
 }

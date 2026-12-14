@@ -3,7 +3,7 @@ import type { OsrsClient } from "../../../game/OsrsClient";
 import { Model } from "../../../rs/model/Model";
 import type { SeqType } from "../../../rs/config/seqtype/SeqType";
 import type { DynamicNpcAnimLoader, NpcFrameRequest } from "../../npc/DynamicNpcAnimLoader";
-import { LabelPose, LabelRig } from "../../player/LabelPose";
+import { LabelPose, LabelRig, needsWholeNumberPose } from "../../player/LabelPose";
 import { buildLabelledActorRestMesh, type PosedActorGeometry } from "./actorPlayers";
 
 type NpcPose = { matrices: Float32Array; rigidNormals?: boolean };
@@ -32,6 +32,8 @@ export class NpcPoseGeometry {
         if (context !== this.context) { this.clear(); this.context = context; }
         const revision = this.loader.revision;
         if (!request[5]?.base && !this.loader.removeVertexSnapping) return undefined;
+        // A crewmate holding the helm plays the helmsman's sequences.
+        if (!this.loader.removeVertexSnapping && needsWholeNumberPose(request[1])) return undefined;
         requireRigidNormals ||= this.loader.preserveVanillaNormals;
         if (requireRigidNormals) {
             const cached = this.loader.peekBaseModel(request[0]);

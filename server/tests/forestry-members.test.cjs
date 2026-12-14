@@ -14,7 +14,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { TaskManager } = require('../dist/game/task/TaskManager');
 const { Location } = require('../dist/game/model/Location');
 
-let Spawns, Pheasant, Poachers, Ritual, hooks, core;
+let Spawns, Pheasant, Poachers, Ritual, Common, hooks, core;
 
 before(() => {
   CachePipeline.initialize();
@@ -45,6 +45,7 @@ before(() => {
   Pheasant = require('../plugins/minigames/forestry/Pheasant.Forestry');
   Poachers = require('../plugins/minigames/forestry/Poachers.Forestry');
   Ritual = require('../plugins/minigames/forestry/Ritual.Forestry');
+  Common = require('../plugins/minigames/forestry/Common.Forestry');
 });
 
 let random;
@@ -74,11 +75,12 @@ let index = 0;
 function fakePlayer({ at = new Location(3085, 3233, 0), level = 70 } = {}) {
   const id = ++index;
   const timers = new Map();
+  const attributes = new Map();
   const p = {
     location: at, messages: [], spam: [], sounds: [], anims: [], xp: {}, chats: [], graphics: [], inventory: container(),
     getIndex: () => id, getUsername: () => `Tester${id}`, getDisplayName: () => `Tester${id}`, isPlayer: () => true, isRegistered: () => true,
     getLocation: () => p.location,
-    getAttribute: () => null, setAttribute() {},
+    getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => p.inventory,
     getEquipment: () => ({ contains: () => false }),
     sendMessage: (m) => p.messages.push(m),
@@ -149,63 +151,144 @@ test('pheasants: the forester, three birds on four nests; the egg the tick after
   assert.equal(p.messages.at(-1), 'You should hand in the egg you have before collecting another.');
 });
 
-test('the occupied nest attacks the tick after the reach: block, stun graphic, sounds, then "stunned" (spam)', () => {
+test('taking from an occupied nest gives its egg and is not itself an immediate stun (1104 tick 7445)', () => {
   const p = fakePlayer();
   const event = startEvent('pheasant', [p]);
   const occupied = event.nests.find((n) => n.occupied);
   retrieve(p, occupied);
   ticks(1);
-  assert.equal(p.messages.at(-1), "The nest's inhabitant attacks you.");
-  assert.deepEqual(p.anims.slice(-1), [397]);
-  assert.deepEqual(p.graphics, [245]);
-  assert.deepEqual(p.sounds, [2727, 2727]);
-  ticks(1);
-  assert.equal(p.spam.at(-1), "You've been stunned!");
-  retrieve(p, event.nests.find((n) => !n.occupied));
-  ticks(1);
-  assert.equal(p.spam.at(-1), "You're stunned!");
-  assert.equal(p.inventory.getAmount(28661), 0, 'nothing while stunned');
+  assert.equal(p.inventory.getAmount(28661), 1);
+  assert.equal(p.messages.length, 0, 'no attack from the retrieve');
+  assert.deepEqual(p.sounds, [7542]);
+  assert.deepEqual(p.anims, [827]);
 });
 
-test('a pheasant flies to the empty nest every 8 or 12 ticks; it stuns only players next to the nest it lands on', (t) => {
+test('a landing pheasant attacks 3 ticks later, only players still next to the nest; the occupied form waits with it', (t) => {
   const p = fakePlayer();
   const q = fakePlayer();
   // Beside the nests in x/y but a floor up: the landing must not reach across planes.
   const above = fakePlayer();
   const event = startEvent('pheasant', [p, q, above]);
-  // The landing takes its targets from the world's players; the fixtures are not registered.
   t.mock.method(core.World, 'getPlayers', () => [p, q, above]);
 
   const empty = event.nests.find((n) => !n.occupied);
-  above.location = new Location(empty.at.getX() + 1, empty.at.getY(), 1);
-  q.location = new Location(empty.at.getX() + 10, empty.at.getY(), 0);
-  ticks(8);
-  assert.equal(empty.incoming, true, 'a pheasant is on its way');
   p.location = new Location(empty.at.getX() + 1, empty.at.getY(), 0);
+  q.location = new Location(empty.at.getX() + 1, empty.at.getY(), 0);
+  above.location = new Location(empty.at.getX() + 1, empty.at.getY(), 1);
+  ticks(1); // first flight, on the event tick
+  assert.equal(empty.incoming, true);
+  ticks(5); // land
+  assert.equal(empty.incoming, false);
+  assert.equal(empty.occupied, false, 'the occupied form comes at land + 3');
+  assert.equal(p.messages.length, 0, 'nothing on the landing tick');
+  ticks(2); // land + 2
+  assert.equal(p.messages.length, 0);
+  q.location = new Location(empty.at.getX() + 3, empty.at.getY(), 0);
+  ticks(1); // land + 3
+  assert.equal(empty.occupied, true);
+  assert.equal(p.messages.at(-1), "The nest's inhabitant attacks you.");
+  assert.deepEqual(p.anims.slice(-1), [397], 'the player block animation');
+  assert.deepEqual(p.graphics, [245]);
+  assert.deepEqual(p.sounds, [7532, 2727, 2727], 'no egg: bird sound then the two stun sounds');
+  ticks(1);
+  assert.equal(p.spam.at(-1), "You've been stunned!");
+  assert.equal(q.messages.length, 0, 'moved away before the attack');
+  assert.equal(above.messages.length, 0, 'a player on another plane is not stunned');
+});
+
+test('a player who steps next to the nest on the landing tick is attacked 3 ticks later', (t) => {
+  const p = fakePlayer();
+  const event = startEvent('pheasant', [p]);
+  t.mock.method(core.World, 'getPlayers', () => [p]);
+  const empty = event.nests.find((n) => !n.occupied);
+  p.location = new Location(empty.at.getX() + 3, empty.at.getY(), 0);
+  ticks(1); // launch
+  ticks(5); // land
+  p.location = new Location(empty.at.getX() + 1, empty.at.getY(), 0);
+  ticks(3); // land + 3
+  assert.equal(p.messages.at(-1), "The nest's inhabitant attacks you.");
+});
+
+test('a pheasant flies every 20 ticks: first a tick in, land 5 later, occupied 3 after', (t) => {
+  const p = fakePlayer();
+  const event = startEvent('pheasant', [p]);
+  t.mock.method(core.World, 'getPlayers', () => [p]);
+  const empty = event.nests.find((n) => !n.occupied);
+  p.location = new Location(empty.at.getX() + 1, empty.at.getY(), 0);
+
+  ticks(1);
+  assert.equal(empty.incoming, true, 'the first flight starts a tick in');
+  ticks(5);
+  assert.equal(empty.incoming, false);
+  assert.equal(empty.occupied, false, 'landed, not occupied yet');
+  ticks(3);
+  assert.equal(empty.occupied, true);
+  assert.equal(p.messages.at(-1), "The nest's inhabitant attacks you.");
+  ticks(12); // elapsed 21: the next launch is 20 after the first
+  assert.ok(event.nests.some((n) => n.incoming), 'the next flight starts at +20');
+});
+
+test('a golden pheasant egg rolls once per retrieved egg and is recorded in the collection log', () => {
+  const p = fakePlayer();
+  const event = startEvent('pheasant', [p]);
+  const empty = event.nests.find((n) => !n.occupied);
+  Math.random = () => 0; // feather and the 1/1,500 golden egg
   retrieve(p, empty);
   ticks(1);
-  assert.equal(p.inventory.getAmount(28661), 1);
+  assert.equal(p.inventory.getAmount(28663), 1);
+  assert.equal(p.messages.at(-1), '<col=ef1020>You feel a connection to the pheasants as if one wishes to travel with you...</col>');
+  assert.ok(forestryEvents.some(([name, e]) => name === 'collection-log:obtain' && e.itemId === 28663), 'collection log');
+  assert.equal(p.getAttribute('forestry:pheasant-golden-roll'), true, 'the one roll for this egg is spent');
+});
+
+test('a golden pheasant egg roll stays spent until an egg is handed in', () => {
+  const p = fakePlayer();
+  const event = startEvent('pheasant', [p]);
+  Math.random = () => 0;
+  retrieve(p, event.nests.find((n) => !n.occupied));
   ticks(1);
-  assert.equal(empty.occupied, true);
+  assert.equal(p.inventory.getAmount(28663), 1);
+  p.inventory.delete(28661, 1); // the player destroys the regular egg, as the Wiki warns
+  const occupied = event.nests.find((n) => n.occupied);
+  retrieve(p, occupied);
+  ticks(1);
+  assert.equal(p.inventory.getAmount(28663), 1, 'no second roll');
+  hooks.npcs.get('Freaky Forester:Talk-to')({ player: p, npc: event.forester });
+  retrieve(p, occupied);
+  ticks(1);
+  assert.equal(p.getAttribute('forestry:pheasant-golden-roll'), true);
+  assert.equal(p.inventory.getAmount(28663), 2, 'a roll after the hand-in');
+  event.handedIn?.clear();
+  Math.random = random;
+});
+
+test('Common.give drops a reward under the player when the pack is full and still records it', (t) => {
+  const p = fakePlayer();
+  p.inventory.getAddableAmount = () => 0;
+  let dropped = null;
+  t.mock.method(core.ItemOnGroundManager, 'registers', (_player, item) => { dropped = item; });
+  assert.equal(Common.give(p, 28663, 1), 1);
+  assert.equal(dropped?.getId(), 28663);
+  assert.ok(forestryEvents.some(([name, e]) => name === 'collection-log:obtain' && e.itemId === 28663), 'collection log either way');
+});
+
+test('taking an egg as the pheasant comes down is allowed; the attack follows the landing', (t) => {
+  const p = fakePlayer();
+  const event = startEvent('pheasant', [p]);
+  t.mock.method(core.World, 'getPlayers', () => [p]);
+  const empty = event.nests.find((n) => !n.occupied);
+  p.location = new Location(empty.at.getX() + 1, empty.at.getY(), 0);
+  ticks(1); // launch
+  retrieve(p, empty);
+  ticks(1);
+  assert.equal(p.inventory.getAmount(28661), 1, 'the egg comes while the bird is in the air');
+  assert.ok(!p.messages.some((line) => line.includes("attacks you")), 'not attacked while the bird is airborne');
+  ticks(4); // land
+  assert.equal(p.inventory.getAmount(28661), 1);
+  ticks(3); // land + 3
   assert.equal(p.messages.at(-1), "The nest's inhabitant attacks you, causing you to drop all your pheasant eggs.");
   assert.equal(p.inventory.getAmount(28661), 0);
-  assert.equal(event.nests.filter((n) => n.occupied).length, 3);
-  assert.equal(above.messages.length, 0, 'a player on another plane is not stunned');
-  assert.equal(q.messages.length, 0, 'a player away from the nest is not stunned');
-
-  // Moving on to the next nest before it lands keeps the egg: Wiki, the stun is for players
-  // next to the nest, not for whoever reached into it.
-  ticks(10); // the next flight, at tick 20
-  const next = event.nests.find((n) => n.incoming);
-  assert.ok(next, 'the next flight has a target nest');
-  q.location = new Location(next.at.getX() + 1, next.at.getY(), 0);
-  retrieve(q, next);
-  ticks(1);
-  assert.equal(q.inventory.getAmount(28661), 1);
-  q.location = new Location(next.at.getX() + 1, next.at.getY() + 3, 0);
-  ticks(1);
-  assert.equal(next.occupied, true);
-  assert.equal(q.inventory.getAmount(28661), 1, 'away from the nest when it lands, so no stun');
+  assert.deepEqual(p.sounds.slice(-2), [2727, 2727], 'with an egg there is no 7532');
 });
 
 test('the hand-in pays bark and XP; ineligible pays 1 XP; the end at 200 ticks', () => {
@@ -410,6 +493,18 @@ test('saving the fox: synth 7531 and the line, the gift a tick later for a disar
   }
 });
 
+test('the fox whistle: 1/30 for a disarmer at the save, in the pack, and in the collection log', () => {
+  const p = fakePlayer();
+  const event = startEvent('poachers', [p]);
+  event.disarmers.add(p);
+  Math.random = () => 0;
+  Poachers.end(event, true);
+  assert.equal(p.inventory.getAmount(28626), 1);
+  assert.ok(p.messages.includes('<col=ef1020>You feel a connection to the fox as if it wishes to travel with you...</col>'));
+  assert.ok(forestryEvents.some(([name, e]) => name === 'collection-log:obtain' && e.itemId === 28626), 'collection log');
+  Math.random = random;
+});
+
 // ------------------------------------------------------------------ enchantment ritual
 
 test('the circles: exactly one whose colour and shape are both unique', () => {
@@ -473,6 +568,25 @@ test('the ritual end pays the gift', () => {
   assert.ok(bark(p) >= 143 + 8 * 20);
   assert.equal(Math.round(xp(p, 'Woodcutting')), 8 * (2 * 80 + 60) + (2 * 8 * 80 + 55));
   assert.ok(forestryEvents.some(([name, e]) => name === 'forestry:event-completed' && e.player === p && e.event === 'ritual'), 'forestry:event-completed "ritual"');
+});
+
+test('the petal garland: 1/30 after at least one step, for a player eligible for the full gift', () => {
+  const p = fakePlayer({ level: 80 });
+  const event = startEvent('ritual', [p]);
+  event.steps.set(p, 1);
+  Math.random = () => 0;
+  Ritual.end(event);
+  assert.equal(p.inventory.getAmount(28655), 1);
+  assert.ok(p.messages.includes('The Dryad also hands you a Petal garland.'));
+  assert.ok(forestryEvents.some(([name, e]) => name === 'collection-log:obtain' && e.itemId === 28655), 'collection log');
+
+  const none = fakePlayer({ level: 80 });
+  const skipped = startEvent('ritual', [none]);
+  skipped.steps.set(none, 0);
+  Math.random = () => 0;
+  Ritual.end(skipped);
+  assert.equal(none.inventory.getAmount(28655), 0, 'no step, no roll');
+  Math.random = random;
 });
 
 test('Talk-to: chatquiz1 / chathap2 heads; "Sure, How can I help?" goes straight to her explanation', () => {

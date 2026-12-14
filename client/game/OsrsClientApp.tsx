@@ -6,6 +6,7 @@ import { registerSerializer } from "threads";
 import WebFont from "webfontloader";
 
 import {
+    getSessionLoginFlags,
     sendHandshake,
     setAutoSendHandshake,
     subscribeHandshake,
@@ -426,7 +427,7 @@ function OsrsClientApp() {
             const unsubLogin = subscribeLoginResponse((response) => {
                 if (response.success) {
                     console.log("[OsrsClientApp] Login successful");
-                    client.onLoginAccepted(response.loginToken, response.displayName);
+                    client.onLoginAccepted(response.loginToken, response.displayName, getSessionLoginFlags());
                     const username =
                         client.loginState?.username || response.displayName || "Player";
                     const handshake = () => sendHandshake(username);

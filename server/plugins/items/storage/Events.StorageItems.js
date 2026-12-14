@@ -33,6 +33,22 @@ function bankOp(event) {
   event.handled = true;
 }
 
+function emptyContainers({ player }) {
+  if (!Storage.core.Bank.isOpen(player)) return;
+  const { CacheDefinitions } = Storage.core;
+  for (const family of Storage.FAMILIES.values()) {
+    if (!family.bankBulk) continue;
+    const containers = Storage.carried(player, family).filter((item) => {
+      const id = item.getId();
+      const definition = CacheDefinitions.getItem(id);
+      return !Storage.membersOnly(id) && definition.noteTemplate < 0 && definition.placeholderTemplate < 0;
+    });
+    if (!containers.length) continue;
+    if (typeof family.bankBulk === "function") family.bankBulk(player, containers);
+    else Storage.emptyToBank(player, family, { bulk: true });
+  }
+}
+
 /**
  * Containers other plugins hold (rune pouch, essence pouches, herb sack, seed box) answer this
  * with `containers.push({ holds(item), empty(player, item) -> [{ id, amount }], varbit?,
@@ -136,6 +152,7 @@ module.exports = (api) => {
   api.onCustomEvent(Storage.BANK_EMPTY_EVENT, Storage.answerBankEmpty);
   api.onCustomEvent(Storage.OWNED_EVENT, Storage.answerOwned);
   api.onCustomEvent(Storage.core.Bank.INVENTORY_OP_EVENT, bankOp);
+  api.onCustomEvent("bank:empty-containers", emptyContainers);
   api.onCustomEvent(Storage.core.Bank.REFRESHED_EVENT, bankRefreshed);
   api.onCustomEvent("destroy-item:destroyed", Storage.destroyed);
 };

@@ -2578,6 +2578,25 @@ test('Entertain lets the hall hear the piano, and Play-quietly doesn\'t', () => 
   assert.deepEqual(hooks.emitted.at(-1)[1].trackId, 692);
 });
 
+test('the piano gives typing back when it closes or another main interface takes its place', () => {
+  const { owner } = clanOfThree();
+  inHall(owner);
+  const piano = hooks.objects.Piano;
+  const restores = () => owner.scripts.filter(([id]) => id === 6123).length;
+  const opened = (groupId, targetUid = (161 << 16) | 16) => hooks.custom.get('interface:opened')({ player: owner, targetUid, groupId });
+  piano.Entertain({ player: owner });
+  opened(698);
+  opened(149, (161 << 16) | 79);
+  assert.equal(restores(), 0, 'not while it is open');
+  hooks.custom.get('interface:closed')({ player: owner, interfaceId: 698 });
+  assert.equal(restores(), 1);
+  opened(12);
+  assert.equal(restores(), 1, 'the bank opened after it closed');
+  piano['Play-quietly']({ player: owner });
+  opened(12);
+  assert.equal(restores(), 2);
+});
+
 test('hall furniture answers only in a hall', () => {
   const { owner } = clanOfThree();
   const { Stool, Dummy, Bookcase } = hooks.objects;

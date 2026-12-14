@@ -275,6 +275,20 @@ test("anvil timing, messages and the last-made varbits follow the captures", () 
   assert.equal(player.items.get(I.STEEL_DART_TIP), 20);
 });
 
+test("each item but the last replays the hammering (#7457)", () => {
+  const player = playerWith(I.STEEL_BAR, 2);
+  player.quests = new Set(["the_tourist_trap"]);
+  const animations = [];
+  player.performAnimation = (animation) => animations.push(animation.getId());
+  open(player);
+  click(player, 5);
+  click(player, 29);
+  ticks(20);
+  assert.equal(player.items.get(I.STEEL_DART_TIP), 20);
+  // The click's swing and the second item's: nothing after the last.
+  assert.deepEqual(animations, Array(2).fill(CacheDefinitions.getSeqId("human_smithing")));
+});
+
 test("anvil smithing succeeds without station provenance when the interaction has no object", () => {
   const player = playerWith(I.BRONZE_BAR, 1);
   const before = successEvents.length;
@@ -299,6 +313,49 @@ test("a product above the player's level is refused in a message box", () => {
   const text = player.statements.at(-1).getDialogues().get(0).getText();
   assert.equal(text, "You need a Smithing level of 7 to make a Bronze Full Helm.");
   assert.equal(player.messages.length, 0);
+});
+
+// Captured (rsprox, recs 100 t15227, 100725 t22507): IF_CLOSESUB on the main modal, then script 6123.
+test("the smithing interface gives typing back once, by whichever route it closes", () => {
+  const restores = player => sent(player, "sendClientScript").filter(([id]) => id === 6123).length;
+  const emit = (name, event) => { for (const handler of events.get(name)) handler(event); };
+  const mainModal = CacheDefinitions.getComponentId("toplevel_osrs_stretch:mainmodal");
+
+  const product = playerWith();
+  open(product);
+  emit("interface:opened", { player: product, groupId: 312, targetUid: mainModal, type: 0 });
+  assert.equal(restores(product), 0, "not while it is open");
+  click(product, 9);
+  assert.equal(restores(product), 1);
+  const order = product.sent.map(([name]) => name);
+  assert.ok(order.indexOf("closeSubInterface") < order.indexOf("sendClientScript"), "after the close");
+  ticks();
+  assert.equal(restores(product), 1);
+
+  const walked = playerWith();
+  open(walked);
+  walked.moving = true;
+  ticks(1);
+  assert.equal(restores(walked), 1);
+
+  // The X and Esc: PacketSender closes it and reports it.
+  const closed = playerWith();
+  open(closed);
+  closed.interfaceId = -1;
+  emit("interface:closed", { player: closed, interfaceId: 312 });
+  assert.equal(restores(closed), 1);
+  emit("interface:closed", { player: closed, interfaceId: 12 });
+  closed.moving = true;
+  ticks(1);
+  assert.equal(restores(closed), 1);
+
+  const replaced = playerWith();
+  open(replaced);
+  emit("interface:opened", { player: replaced, groupId: 149, targetUid: mainModal + 1, type: 1 });
+  assert.equal(restores(replaced), 0, "a side panel leaves it open");
+  emit("interface:opened", { player: replaced, groupId: 12, targetUid: mainModal, type: 0 });
+  emit("interface:opened", { player: replaced, groupId: 12, targetUid: mainModal, type: 0 });
+  assert.equal(restores(replaced), 1);
 });
 
 test("Smith with no bar opens a message box instead of the interface", () => {

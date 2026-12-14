@@ -78,10 +78,14 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   - two scarab mages;
   - stairs down (t2168);
   - the timed levers (t2290-t2476): too slow resets them;
+  - the lower doors: the player stands on the door tile as it shuts behind, then walks on
+    (t2536-t2540);
   - the plaques (t2547-t2589) and the urns;
-  - Mehhar (t3275-t3559) and his key urn;
-  - the upper door (t3623);
-  - the champion's scene (t3648) and fight: the swarm at t5128, the rift at t5159-t5186;
+  - Mehhar (t3275-t3559) and his key urn; his menu after an answer leaves out only that option
+    (t3458-t3535);
+  - the upper door (t3623), where the key is used up (t3625);
+  - the champion's scene (t3648) and fight: the swarm at t5128, the rift at t5159-t5186. The
+    rift opens on 3416,9250, 3416,9246 or 3409,9246 and stays there (eight rifts, t5159-t5723);
   - the High Priest of Scabaras (t5773-t5817).
 - **Nardah:**
   - Maisa and Zahur (t6876-t7091);
@@ -111,6 +115,10 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   0-80, darkness 50.
 - The shadow's 30-tick respawn.
 - Osman's tile at the camp (3370,2801).
+- The swarm's tile: two tiles or fewer from the player. Live's eight land all over the room
+  (t5123-t5675).
+- The tomb's north stairs landings, mirrored from the south ones (no recording uses them).
+- Maisa outside the necropolis replaying the arrival (12) or the aftermath (20) after a logout.
 
 ## Findings
 
@@ -122,6 +130,11 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   spawn rows.
 - **fixed** `QuestRuntime.startTranscript` did not name the transcript it played, so choice
   hooks never saw the variant (the Akh fight's fire exit did nothing).
+- **open** On the web client the Head Menaphite Guard can be drawn about four tiles short of
+  the player while the server has him adjacent, walking one tile a tick (playthrough clips 04
+  and 10). The server's path matches live's; smart pathing off changes nothing.
+- **fixed** The playthrough's softlock at 20, the north stairs, the message and key left in the
+  inventory, and a second camp Maisa from a stale wiki spawn row.
 - **fixed** The rev 227 audit's `bcs_excavation_status` gap is now published as recorded.
 
 ## Runs
@@ -134,3 +147,15 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   owed items come back once each; the stage survives a reload.
 - **Not checked:** the natural in-game playthrough and the cutscene visuals (recorded under the
   next run).
+
+### 2026-12-14 · agent playthrough · claude-opus-5-5
+
+- **Start:** fresh accounts through the agent MCP, following Quest Helper, with vision clips of
+  each cutscene (10 clips) and screenshots after each teleport.
+- **Result:** 0 to 108 completed; the rewards came once; relog, offline save and the ToA entry
+  worked. The run used `::item` for supplies and invulnerability in the champion and Akh fights,
+  so the fights' difficulty was not judged.
+- **Fixed after it:** the findings marked fixed above, plus Mehhar's menu and the rift's tiles, each with a test (67 tests).
+- **Not reproduced:** a lever out of reach, and Roger only staring with meat held (it works with
+  raw beef and with a full inventory).
+

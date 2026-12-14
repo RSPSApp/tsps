@@ -115,8 +115,10 @@ function meet(player) {
   sendMetVarbit(player);
 }
 
-function handText(dye) {
-  return `You hand the ${dye.noun} and payment to Aggie. Aggie produces a ${dye.key} bottle and hands it to you.`;
+/** Local recording 1001362 ticks 1368/1462: "Aggie produces 18 blue bottles and hands them to you." */
+function handText(dye, count = 1) {
+  const made = count === 1 ? `a ${dye.key} bottle and hands it` : `${count} ${dye.key} bottles and hands them`;
+  return `You hand the ${dye.noun} and payment to Aggie.<br>Aggie produces ${made} to you.`;
 }
 
 /** Slots free once `count` bottles' ingredients and coins are taken (a stack frees one only when emptied). */
@@ -160,7 +162,7 @@ function make(player, dye, amount, npc) {
   inventory.adds(dye.dyeId, count);
   inventory.refreshItems?.();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-    .add(new DoubleItemStatementDialogue(0, dye.ingredientId, dye.dyeId, handText(dye))));
+    .add(new DoubleItemStatementDialogue(0, dye.ingredientId, dye.dyeId, handText(dye, count))));
   if (npc) later(MAKING_DELAY_TICKS, () => brew(npc, dye));
   return count;
 }

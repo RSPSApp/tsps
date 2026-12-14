@@ -156,10 +156,17 @@ test("Dyes opens the captured menu: mode 4, Blue, Red and Yellow dye, on the mos
 });
 
 test("a red dye takes 3 redberries and 5 coins and shows the captured box", async (t) => {
-  const { click, pick, inv } = setUp(t, { redberries: 6, coins: 100 });
+  const { click, pick, inv, player } = setUp(t, { redberries: 6, coins: 100 });
+  const lines = [];
+  const sender = player.getPacketSender();
+  const typed = sender.sendTypedMessage.bind(sender);
+  t.mock.method(sender, "sendTypedMessage", (type, message, ...rest) => { lines.push(message); return typed(type, message, ...rest); });
   await click("Dyes");
   const box = pick(ids.red, 1);
-  assert.equal(text(box), "You hand the redberries and payment to Aggie. Aggie produces a red bottle and hands it to you.");
+  // Recording 3198 tick 4214: the box breaks after "Aggie."; the chat line has a space.
+  assert.equal(text(box), "You hand the redberries and payment to Aggie.<br>Aggie produces a red bottle and hands it to you.");
+  assert.ok(lines.includes("You hand the redberries and payment to Aggie. Aggie produces a red bottle and hands it to you."),
+    JSON.stringify(lines));
   assert.equal(inv.getAmount(ids.red), 1);
   assert.equal(inv.getAmount(ids.redberries), 3);
   assert.equal(inv.getAmount(COINS), 95);
@@ -168,7 +175,8 @@ test("a red dye takes 3 redberries and 5 coins and shows the captured box", asyn
 test("Make-All makes every bottle the ingredients and coins pay for", async (t) => {
   const { click, pick, inv } = setUp(t, { onions: 7, woad: 2, coins: 12 });
   await click("Dyes");
-  assert.match(text(pick(ids.yellow, 28)), /^You hand the onions and payment to Aggie\. Aggie produces a yellow bottle/);
+  // Local recording 1001362 ticks 1368/1462: "Aggie produces 18 blue bottles and hands them to you."
+  assert.equal(text(pick(ids.yellow, 28)), "You hand the onions and payment to Aggie.<br>Aggie produces 2 yellow bottles and hands them to you.");
   assert.equal(inv.getAmount(ids.yellow), 2, "12 coins pay for two");
   assert.equal(inv.getAmount(ids.onion), 3);
   assert.equal(inv.getAmount(COINS), 2);
@@ -178,7 +186,7 @@ test("Make-All makes every bottle the ingredients and coins pay for", async (t) 
 test("blue dye takes 2 woad leaves", async (t) => {
   const { click, pick, inv } = setUp(t, { woad: 2, coins: 5 });
   await click("Dyes");
-  assert.match(text(pick(ids.blue, 1)), /^You hand the woad leaves and payment to Aggie\. Aggie produces a blue bottle/);
+  assert.match(text(pick(ids.blue, 1)), /^You hand the woad leaves and payment to Aggie\.<br>Aggie produces a blue bottle and hands it to you\.$/);
   assert.equal(inv.getAmount(ids.blue), 1);
   assert.equal(inv.getAmount(ids.woad) + inv.getAmount(COINS), 0);
 });

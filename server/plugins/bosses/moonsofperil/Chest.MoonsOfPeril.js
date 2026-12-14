@@ -128,8 +128,8 @@ function claim({ player, objectId, object }) {
     if (entry.amount > 0) tracked.push([entry.id, entry.amount]);
   }
   if (tracked.length > 0) {
-    // Enum 4976: 116 = "Moons of Peril"
-    Common.api.emitCustomEvent("loot-tracker:add", { player, source: 116, category: 1, items: tracked });
+    // Enum 4976: 116 = "Moons of Peril" (category 3 matches minigame sources on live)
+    Common.api.emitCustomEvent("loot-tracker:add", { player, source: 116, category: 3, items: tracked });
   }
   setContents(player, loot);
   open(player, object);

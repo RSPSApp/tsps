@@ -262,8 +262,8 @@ function logLoot(player) {
   }
   if (changed) player.setAttribute(ATTR_LOOT, loot);
   if (tracked.length > 0) {
-    // Enum 4976: 71 = "Theatre of Blood"
-    Shared.api().emitCustomEvent("loot-tracker:add", { player, source: 71, category: 1, items: tracked });
+    // Enum 4976: 71 = "Theatre of Blood" (category 3 matches minigame sources on live)
+    Shared.api().emitCustomEvent("loot-tracker:add", { player, source: 71, category: 3, items: tracked });
   }
 }
 

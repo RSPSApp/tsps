@@ -161,11 +161,16 @@ test('the collection log gets the loot when it is claimed (as in OSRS), once; th
   const rolls = events.filter((e) => e.name === 'npc-drops:roll');
   assert.deepEqual(rolls.map((e) => [e.player, e.drops.map((d) => d.id)]), [[b, [I.TUMEKENS_GUARDIAN]]], 'only the pet is rolled');
   // Searching the sarcophagus (or opening a chest) opens the loot.
+  // Also verifies opening loot before unsealing the unique still tracks the unique once unsealed.
+  Rewards.logClaimed(b);
   Rewards.unsealUnique(b);
   Rewards.logClaimed(b);
   Rewards.logClaimed(a);
   assert.equal(logged(a)[0], NOTED_DUNG());
   assert.ok(logged(b).includes(I.TUMEKENS_SHADOW_UNCHARGED_), 'the shadow, once the sarcophagus is searched');
+  const trackedB = events.filter((e) => e.name === 'loot-tracker:add-loc' && e.player === b);
+  assert.ok(trackedB.every((e) => e.locId === 44825 && e.category === 3));
+  assert.ok(trackedB.flatMap((e) => e.items.map(([id]) => id)).includes(I.TUMEKENS_SHADOW_UNCHARGED_), 'unique reaches Loot Tracker even when unsealed after initial open');
   const before = events.length;
   Rewards.logClaimed(b);
   assert.equal(events.length, before, 'reopening logs nothing again');

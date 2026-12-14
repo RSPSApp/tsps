@@ -356,8 +356,8 @@ function logRewards(player, raid) {
     entry.loggedAmount = entry.amount;
   }
   if (tracked.length > 0) {
-    // Enum 4976: 70 = "Chambers of Xeric"
-    Shared.api().emitCustomEvent("loot-tracker:add", { player, source: 70, category: 1, items: tracked });
+    // Enum 4976: 70 = "Chambers of Xeric" (category 3 matches minigame sources on live)
+    Shared.api().emitCustomEvent("loot-tracker:add", { player, source: 70, category: 3, items: tracked });
   }
 }
 

@@ -184,11 +184,11 @@ function openChest(player, random = Math.random) {
   }
   inventory.refreshItems();
   if (tracked.length > 0) {
-    // Enum 4976: 12 = "The Gauntlet", 76 = "The Corrupted Gauntlet"
+    // Enum 4976: 12 = "The Gauntlet", 76 = "The Corrupted Gauntlet" (category 3 matches minigame sources on live)
     Shared.api().emitCustomEvent("loot-tracker:add", {
       player,
       source: reward.mode === "corrupted" ? 76 : 12,
-      category: 1,
+      category: 3,
       items: tracked,
     });
   }

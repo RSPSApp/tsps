@@ -928,6 +928,29 @@ test('Casting a utility spell cannot immediately select its newly opened choice 
   assert.equal(active,true);assert.equal(selected,0);
  }finally{LunarSpells.handleSelf=original;SpellTeleports.handleSelf=teleport;}
 });
+test('a side tab, orb or prayer click leaves the open dialogue; only its own chatbox answers it', async () => {
+ const {PlayerStatus}=require('../dist/game/model/PlayerStatus');
+ const {InterfaceActionClickOpcode}=require('../dist/net/packet/impl/InterfaceActionClickOpcode');
+ const stubbed=[[InterfaceActionClickOpcode,'handle']];
+ for(const name of ['LunarSpells','EffectSpells','CombatSpells','ArceuusSpells','SpellTeleports'])
+  stubbed.push([require(`../dist/game/content/combat/magic/${name}`)[name],name==='EffectSpells'?'handleSpell':name==='ArceuusSpells'?'handleSpell':'handleSelf']);
+ stubbed.push([require('../dist/game/content/combat/magic/LunarSpells').LunarSpells,'handleWidgetAction']);
+ const originals=stubbed.map(([owner,key])=>owner[key]);
+ const chatbox=219,current={};const picked=[];
+ const connection=new net.ClientConnection(stubChannel());
+ connection.resolveSpellName=()=>null;connection.emitSpellCast=()=>false;
+ connection.player={getAttribute(){},getInterfaceId:()=>-1,getStatus:()=>PlayerStatus.NONE,getCombat:idleCombat,
+  getPacketSender:()=>({isChatboxInterface:group=>group===chatbox}),
+  getQuickPrayers:()=>({handleWidgetAction:()=>false}),getDialogueManager:()=>({isActive:()=>true,getCurrent:()=>current,handleOption:option=>picked.push(option)})};
+ try {
+  for(const [owner,key] of stubbed)owner[key]=()=>false;
+  // The Inventory stone (161:62) as the capture's tab clicks send it (rsprox 1001334 tick 82), an orb, then a chat option.
+  for(const [groupId,childId] of [[161,62],[160,8],[chatbox,1]])
+   await connection.dispatch([{type:'widget_action',widgetId:(groupId<<16)|childId,groupId,childId,buttonNum:1}]);
+  connection.processTurnPackets();
+  assert.deepEqual(picked,[0],'only the chatbox click picks option 1');
+ } finally { stubbed.forEach(([owner,key],i)=>{owner[key]=originals[i];}); }
+});
 test('changing floors in one map region refreshes ground items, including Draynor fish food', () => {
   const { State } = require('../dist/game/entity/impl/grounditem/ItemOnGround');
   const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');

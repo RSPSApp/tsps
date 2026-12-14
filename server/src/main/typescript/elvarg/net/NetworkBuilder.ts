@@ -133,7 +133,6 @@ function canTargetInventory(player: Player): boolean {
   return !player.isDyingReturn() && player.getHitpoints() > 0 && !player.isTeleportingReturn();
 }
 const CONNECTIONS = new WeakMap<Player, ClientConnection>();
-const WELCOME_SCREEN_GROUP_ID = 378;
 
 /** Runs already-decoded messages through a logged-in player's own dispatch, as if their client sent them. */
 export function dispatchClientMessages(player: Player, messages: ClientMessages): boolean {
@@ -1244,8 +1243,12 @@ export class ClientConnection {
               }
             }
             if (this.player.getDialogueManager().isActive() && openDialogue != null &&
-                // Welcome Play (including its Esc alias) enters the world; it answers no dialogue.
-                (actionPacket.widgetId >>> 16) !== WELCOME_SCREEN_GROUP_ID &&
+                // Only a click on the open chatbox box answers it. A side tab stone (161:62
+                // Inventory), an orb or a prayer is op1 too, and live leaves the chat open
+                // through them; taken as option 1 here it closed a cutscene's line and left
+                // the scene waiting on a Continue that could no longer come.
+                // Welcome Play (378) is outside the chatbox too, so it still enters the world unanswered.
+                this.player.getPacketSender().isChatboxInterface(actionPacket.groupId) &&
                 this.player.getDialogueManager().getCurrent() === openDialogue &&
                 actionPacket.buttonNum > 0 && actionPacket.buttonNum <= 5) {
               this.player.getDialogueManager().handleOption(actionPacket.buttonNum - 1 as DialogueOption);

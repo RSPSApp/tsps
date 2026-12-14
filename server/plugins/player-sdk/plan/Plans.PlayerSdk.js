@@ -620,6 +620,94 @@ function spawnRow(record, index, at, count, deployBots) {
   return spawned.length;
 }
 
+const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** What makes a row's bots different players (not just a different brain setting): a change here logs them in again. */
+const identityOf = (row) => ({ script: row.script, setup: row.setup, names: row.names, activity: row.activity, persistent: row.persistent, prefix: row.prefix, location: row.location, near: row.near, players: undefined });
+
+/**
+ * Brings a running copy in line with a changed plan, live, matching rows by index: a row that is gone loses its bots (and its
+ * players stop), a new row logs its bots in, a row with more or fewer bots gains or loses the last ones, a row whose script, setup or
+ * place changed logs its bots in again, and one whose parameters changed only has its scripts started again with them. A copy
+ * still waiting for its trigger just takes the new rows (and the new trigger, if the plan has one).
+ * `deps`: { deployBots, removeBot, setParams, play, unplay, setup }. Returns what it did.
+ */
+function applyRows(name, newRows, deps, { trigger } = {}) {
+  const record = state.deployed.get(name);
+  if (!record) fail(`No run '${name}'`);
+  const done = { run: name, added: [], removed: [], restarted: [], params: [], problems: [] };
+  const oldRows = record.rows ?? [];
+  const botsOf = (index) => record.bots.filter((bot) => record.rowOf.get(bot) === index);
+  const dropBot = (bot) => {
+    try { deps.removeBot(bot); } catch { /* gone already */ }
+    record.bots = record.bots.filter((entry) => entry !== bot);
+    record.rowOf.delete(bot);
+    record.nearAt.delete(bot);
+    done.removed.push(bot);
+  };
+  const at = (row) => row.location ?? record.at;
+  const grow = (index, row, count) => {
+    if (count <= 0 || row.near || row.players) return;
+    if (!at(row)) fail(`row ${index + 1} has no location`);
+    const before = record.bots.length;
+    spawnRow(record, index, at(row), count, deps.deployBots);
+    done.added.push(...record.bots.slice(before));
+  };
+  const playOn = (row, usernames) => {
+    for (const username of usernames) {
+      if (row.setup) { deps.setup({ username, setup: row.setup, script: row.script, params: row.params }); if (!record.setUp.includes(username)) record.setUp.push(username); }
+      if (!row.script) continue;
+      deps.play({ username, script: row.script, params: row.params, origin: record.source });
+      if (!record.players.includes(username)) record.players.push(username);
+      done.added.push(username);
+    }
+  };
+  const waiting = !!record.trigger;
+  const count = Math.max(oldRows.length, newRows.length);
+  for (let index = 0; index < count; index++) {
+    const before = oldRows[index];
+    const row = newRows[index];
+    try {
+      if (!row) {
+        if (!waiting) for (const bot of botsOf(index)) dropBot(bot);
+        for (const player of before?.players ?? []) { try { deps.unplay(player); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
+        continue;
+      }
+      if (waiting) continue;
+      if (!before) {
+        row.players ? playOn(row, row.players) : row.near ? null : grow(index, row, row.count);
+        continue;
+      }
+      if (row.players || before.players) {
+        const now = new Set((row.players ?? []).map((n) => n.toLowerCase()));
+        for (const player of before.players ?? []) if (!now.has(player.toLowerCase())) { try { deps.unplay(player); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
+        const had = new Set((before.players ?? []).map((n) => n.toLowerCase()));
+        const changed = !sameJson(before.params, row.params) || before.script !== row.script || !sameJson(before.setup, row.setup);
+        playOn(row, (row.players ?? []).filter((n) => changed || !had.has(n.toLowerCase())));
+        continue;
+      }
+      const mine = botsOf(index);
+      if (!sameJson(identityOf(before), identityOf(row))) {
+        for (const bot of mine) dropBot(bot);
+        grow(index, row, row.near ? 0 : row.count);
+        done.restarted.push(...mine);
+        continue;
+      }
+      if (!sameJson(before.params, row.params)) {
+        for (const bot of mine) { deps.setParams(bot, row.params ?? {}, true); done.params.push(bot); }
+      }
+      if (!row.near) {
+        if (mine.length > row.count) for (const bot of mine.slice(row.count)) dropBot(bot);
+        else grow(index, row, row.count - mine.length);
+      }
+    } catch (error) {
+      done.problems.push(`row ${index + 1}: ${error.message}`);
+    }
+  }
+  record.rows = newRows;
+  if (waiting && trigger) record.trigger = { ...trigger };
+  return done;
+}
+
 const keeper = { died: new Set() };
 const regionKey = (tile) => `${tile.z ?? 0}:${tile.x >> 6}:${tile.y >> 6}`;
 
@@ -731,6 +819,6 @@ function reset() {
 module.exports = {
   useShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
-  triggered,
+  triggered, applyRows,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

@@ -212,7 +212,7 @@ const actions = {
   playing: ({ username }) => playing(username),
   plans: () => Plan.list(),
   "plan-save": ({ plan }) => Plan.save(plan),
-  "plan-update": ({ id, changes }) => Plan.update(id, changes ?? {}),
+  "plan-update": ({ id, changes, applyToRuns }) => Plan.update(id, changes ?? {}, { applyToRuns: applyToRuns === true }),
   "plan-delete": ({ id }) => Plan.remove(id),
   triggers: () => Plan.triggers(),
   "plan-categories": () => [...Plan.CATEGORIES],

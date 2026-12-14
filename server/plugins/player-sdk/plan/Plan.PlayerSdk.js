@@ -95,7 +95,27 @@ const save = (plan) => {
   if (drafts.length) fail(`${[...new Set(drafts)].join(", ")} ${drafts.length > 1 ? "are draft scripts" : "is a draft script"} (in memory only): make it a script file in plugins/bots/bot-scripts first`);
   return Plans.save(plan, known());
 };
-const update = (id, changes) => save(updatedPlan(Plans.get(id), changes));
+/**
+ * Changes a saved plan. With `applyToRuns` every running copy of it is brought in line too, live (rows matched by index: bots join,
+ * leave, start again or only get new parameters; a copy waiting for its trigger takes the new rows and trigger), and the result
+ * says what happened per run in `runs`. Without it the running copies are not changed.
+ */
+function update(id, changes, { applyToRuns = false } = {}) {
+  const plan = save(updatedPlan(Plans.get(id), changes));
+  if (!applyToRuns) return plan;
+  const saved = Plans.get(id);
+  const runs = [];
+  for (const [name, record] of Plans.instancesOf(saved.id)) {
+    const values = Plans.resolveVariables(saved, record.values);
+    const rows = saved.rows.map((row) => Plans.substitute(row, values));
+    const spec = record.trigger && saved.trigger ? triggerSpec(saved, undefined, undefined) : null;
+    runs.push(Plans.applyRows(name, rows, {
+      deployBots, removeBot: (bot) => need().removeBot(bot), setParams: (bot, params, replace) => need().setParams(bot, params, replace),
+      play: (args) => need().play(args), unplay: (player) => need().unplay(player), setup: setUpPlayer,
+    }, { trigger: spec }));
+  }
+  return { ...plan, runs };
+}
 
 /** Deletes a plan: every copy of it running is stopped first. */
 function remove(id) {

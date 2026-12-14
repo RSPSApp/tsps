@@ -125,6 +125,23 @@ rewrite for a new `sdk.plan` feature; it needs a new *optional* field, and the o
 What the format cannot say yet (one trigger per plan; every row of a plan shares it; no row starts after another) is added this way
 when a plan needs it, as a general optional argument, never worked around with a script or code beside the plan.
 
+## Changing a running plan
+
+`bot_plan { op: "update", id, changes, applyToRuns: true }` (`sdk.plan.update(id, changes, { applyToRuns: true })`) saves the plan and
+brings every running copy in line, no stop and re-run. Rows are matched **by index**: a row that is gone loses its bots (its players
+stop), a new row logs its bots in, a row with a different count gains or loses its last bots, a row whose script, setup, place or names changed logs its
+bots in again, and a row whose parameters changed only has its bots' scripts started again with them (like `op: "params"`, but saved).
+A copy waiting for its trigger takes the new rows and the new trigger. The result's `runs` lists what each copy did (`added`, `removed`,
+`restarted`, `params`, `problems`). Without `applyToRuns` running copies are not changed. Remove a row from the end, not the middle.
+
+## Sailing
+
+`actions.sailTo(x, y, tolerance = 3, { timeoutTicks, stop })` sails the boat you are aboard to a tile, the way `walkTo` walks:
+board it and take the helm first (`interactLoc(/^Helm$/, "Navigate")`). It plans a route over open water with `sdk.planSail(x, y)`
+(a read: waypoints that keep the hull clear of land, or `no-route`), sets the headings, raises the sails if they are down, replans
+when the boat stalls and, with `stop` (default), lowers the sails on arrival. It fails with `not_aboard`, `cant_reach`, `aground`,
+`timeout` or `bad_args`. The planner is `plugins/player-sdk/SeaRoutes.PlayerSdk.js` (tests: `tests/sea-routes.test.cjs`).
+
 ## Creating a new bot: the checklist
 
 1. **Try it** as `execute_code` over the agent MCP (below), no file, no restart.
@@ -400,7 +417,7 @@ Use your own worktree's agent MCP ([testing.md](testing.md)); never another work
 | Alter a running bot | `bot_plan { op: "params", id: <run>, params, rowIndexes?, bots? }` (a run's script parameters, live: merges, restarts its scripts at once, and a trigger's later bots get them too; the saved plan is unchanged), `run_plan { players, setup }` (levels, items, place) | a setup works on any online player, not only bots: the default way to set up a test account |
 | Pause / resume | `hold_bot`, `release_bot` | release also ends a takeover |
 | Read one plan | `bot_plan { op: "get", id }` | its rows, variables, trigger, runs and every row's script `parameters` |
-| Change part of a plan | `bot_plan { op: "update", id, changes }` | `changes`: name, description, rows, variables (merged, null removes), trigger (null removes) |
+| Change part of a plan | `bot_plan { op: "update", id, changes }` | `changes`: name, description, rows, variables (merged, null removes), trigger (null removes) Add `applyToRuns: true` to change its running copies too, live (see below) |
 | Create or replace a plan | `save_plan { plan }` (or `save_plan { run, id }`: a run, with its live-changed rows, kept as a plan) | rows `{ script, count, params?, location?, keep? }`, `{ script, count, near: "wilderness-players", perRegion }` or `{ script, players: [...] }`, 1-12 rows |
 | Delete a plan | `bot_plan { op: "delete", id }` | |
 

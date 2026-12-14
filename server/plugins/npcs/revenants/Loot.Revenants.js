@@ -57,8 +57,10 @@ function dropLoot({ killer, npc, npcId }) {
   });
   const avarice = player.getEquipment().getItems()[AMULET_SLOT]?.getId?.() === ITEMS.AMULET_OF_AVARICE;
   const where = npc.getLocation().clone();
+  const tracked = [];
   for (const drop of drops) {
     Revenants.api.emitCustomEvent("collection-log:obtain", { player, itemId: drop.itemId, amount: drop.amount });
+    if (drop.amount > 0) tracked.push([drop.itemId, drop.amount]);
     let amount = drop.amount;
     if (drop.itemId === ITEMS.ETHER) amount = Bracelet.absorbEther(player, amount);
     if (amount <= 0) continue;
@@ -71,6 +73,9 @@ function dropLoot({ killer, npc, npcId }) {
     } else {
       for (let i = 0; i < amount; i++) core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, 1), where, undefined, lootOptions(player, itemId));
     }
+  }
+  if (tracked.length > 0) {
+    Revenants.api.emitCustomEvent("loot-tracker:add-npc", { player, npcId, items: tracked });
   }
 }
 

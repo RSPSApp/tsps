@@ -279,7 +279,7 @@ function createMaledictus(api, core, { inCaves, surge }) {
     return request.options;
   }
 
-  function give(watchers, player, itemId, amount, noted = false) {
+  function give(watchers, player, itemId, amount, noted = false, bucket = null) {
     const noteId = core.ItemDefinition.forId(itemId).getNoteId();
     const id = noted && noteId >= 0 ? noteId : itemId;
     const stackable = noted || core.ItemDefinition.forId(id).isStackable();
@@ -287,6 +287,7 @@ function createMaledictus(api, core, { inCaves, surge }) {
     if (stackable) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, amount), where, undefined, lootOptions(player, id));
     else for (let i = 0; i < amount; i++) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, 1), where, undefined, lootOptions(player, id));
     api.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
+    if (bucket && amount > 0) bucket.push([itemId, amount]);
     announce(watchers, player, itemId, amount);
   }
 
@@ -300,17 +301,25 @@ function createMaledictus(api, core, { inCaves, surge }) {
     if (!entries.length) return;
     const watchers = entries.map((e) => e.player);
     const [top, ...rest] = watchers;
-    give(watchers, top, Math.random() < 0.5 ? EMBLEM : TOTEM, 1);
+    const topTracked = [];
+    give(watchers, top, Math.random() < 0.5 ? EMBLEM : TOTEM, 1, false, topTracked);
     const boost = Revenants.dropBoost(top, NAME);
     for (let roll = 0; roll < 2; roll++) {
       for (const drop of rollDrops({ npcId: 7940, combat: 135, skulled: top.isSkulled(), random: Math.random, boost }).slice(1)) {
-        give(watchers, top, drop.itemId, drop.amount, drop.noted);
+        give(watchers, top, drop.itemId, drop.amount, drop.noted, topTracked);
       }
+    }
+    if (topTracked.length > 0) {
+      api.emitCustomEvent("loot-tracker:add-npc", { player: top, npcId: ID, items: topTracked });
     }
     surge.grant(top);
     for (const player of rest) {
-      give(watchers, player, BLIGHTED_RESTORE, 1);
-      give(watchers, player, BLIGHTED_FOOD[Math.floor(Math.random() * BLIGHTED_FOOD.length)], 2);
+      const restTracked = [];
+      give(watchers, player, BLIGHTED_RESTORE, 1, false, restTracked);
+      give(watchers, player, BLIGHTED_FOOD[Math.floor(Math.random() * BLIGHTED_FOOD.length)], 2, false, restTracked);
+      if (restTracked.length > 0) {
+        api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: ID, items: restTracked });
+      }
     }
   }
 

@@ -73,12 +73,13 @@ function mainRoll(player, mainPoints, mvp) {
     },
   };
   Common.api.emitCustomEvent("npc-drops:roll-table", request);
-  return request.drops.map((drop) => {
+  for (const drop of request.drops) {
     const range = ranges.get(drop.itemId);
     let amount = range ? scaledAmount(range, mainPoints) : drop.amount;
     if (mvp) amount = Math.ceil(amount * (1 + Common.data.rewards.mvpBonus));
-    return { ...drop, amount: Math.max(1, amount) };
-  });
+    drop.amount = Math.max(1, amount);
+  }
+  return request.drops;
 }
 
 /** Zalcano shard: 1/1500 at the least, 1/750 at 1,000 tertiary points. */

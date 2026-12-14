@@ -102,6 +102,9 @@ function useThread(player, needleId) {
   const I = Shared.getCore().ItemIds;
   const inventory = player.getInventory();
   if (needleId === I.COSTUME_NEEDLE) return;
+  const stitch = { player, wear: true };
+  Shared.getApi().emitCustomEvent("crafting:thread-wear", stitch);
+  if (!stitch.wear) return;
   const uses = (player.getAttribute(THREAD_USES_ATTRIBUTE) ?? 0) + 1;
   if (uses < CRAFTS_PER_THREAD) {
     player.setAttribute(THREAD_USES_ATTRIBUTE, uses);
@@ -119,16 +122,39 @@ function useThreadRequest(request) {
   useThread(request.player, request.needleId ?? Shared.getCore().ItemIds.NEEDLE);
 }
 
+function recipeKey(recipe) {
+  return `crafting:leather:${recipe.needs[0][0]}:${recipe.itemId}`;
+}
+
+function collectRecipes({ recipes }) {
+  const { leather, combine } = data();
+  const upgradeParts = new Set(combine.flatMap(({ pair }) => pair));
+  for (const menu of new Set(leather.values())) {
+    for (const recipe of menu) {
+      const facts = SkillActions.recipeItemFacts(Shared.getApi(), recipe.itemId);
+      if (!facts) continue;
+      recipes.push({
+        ...facts, key: recipeKey(recipe), itemId: recipe.itemId, amount: 1, level: recipe.level,
+        skill: "crafting", source: "leather", materialId: recipe.needs[0][0],
+        members: recipe.members === true || facts.members, usedAsIngredient: upgradeParts.has(recipe.itemId),
+      });
+    }
+  }
+}
+
 function craftLeatherItem(player, recipe, needleId) {
   if (!hasLeatherMaterials(player, recipe, needleId)) return false;
   const inventory = player.getInventory();
   for (const [id, amount] of recipe.needs) inventory.deleteNumber(id, amount);
-  inventory.addItem(new (Shared.getCore().Item)(recipe.itemId, 1));
+  const key = recipeKey(recipe);
+  const itemId = SkillActions.recipeOutput(Shared.getApi(), player, key, recipe.itemId, 1);
+  inventory.addItem(new (Shared.getCore().Item)(itemId, 1));
   Shared.addCraftingXp(player, recipe.xp);
-  Shared.spam(player, `You make ${recipe.made}.`);
+  if (itemId === recipe.itemId) Shared.spam(player, `You make ${recipe.made}.`);
+  SkillActions.recipeGranted(Shared.getApi(), player, key, recipe.itemId, itemId, 1);
   useThread(player, needleId);
   Shared.getApi().emitCustomEvent("crafting:made", { player, itemId: recipe.itemId });
-  Shared.produced(player, recipe.itemId, 1, recipe.xp, "leather", recipe.needs);
+  Shared.produced(player, itemId, 1, recipe.xp, "leather", recipe.needs);
   return true;
 }
 
@@ -412,6 +438,7 @@ function handleCombine(event) {
 
 module.exports = function attach(api) {
   api.persistAttribute(THREAD_USES_ATTRIBUTE, 0);
+  api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
   api.onItemOnItem(handleNeedleOnLeather, { noted: false });
   api.onItemOnItem(handleNeedleOnFur, { noted: false });
   api.onCustomEvent("crafting:sew-pouch", answerSewPouch);

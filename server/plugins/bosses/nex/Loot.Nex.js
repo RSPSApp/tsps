@@ -62,7 +62,10 @@ function rollLoot(contribution, present, random = Math.random) {
     if (player === mvp) drops.push(...roll(player, (entry) => entry.always === true));
     for (const drop of lump) {
       const amount = Math.floor(drop.amount * share * bonus);
-      if (amount >= 1) drops.push({ ...drop, amount });
+      if (amount < 1) continue;
+      const portion = { ...drop, amount };
+      Common.api.emitCustomEvent("npc-drops:copy-source", { from: drop, to: portion });
+      drops.push(portion);
     }
     drops.push(...roll(player, (entry) => {
       if (!entry.separate_roll && !isTertiary(entry)) return false;
@@ -91,6 +94,7 @@ function reward(fight, players, where) {
     // The kill is counted by the fight's own count(); this roll only logs the loot.
     const request = { player, npc: fight.boss, npcId: Common.data.npcs.nex, drops: entry.drops, damagers, countKill: false };
     Common.api.emitCustomEvent("npc-drops:roll", request);
+    Common.api.emitCustomEvent("npc-drops:finalize", request);
     for (const drop of request.drops) {
       if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
       const noteId = ItemDefinition.forId(drop.itemId).getNoteId();

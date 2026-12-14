@@ -32,6 +32,8 @@ before(async () => {
   handlers = {};
   emitted = [];
   const core = PluginManager.getCoreApi();
+  const noop = () => {};
+  require("../plugins/items/ItemDefinitionLoader.plugin").register({ log: noop, registerContentEndpoint: noop, onPlayerLogin: noop });
   const emitCustomEvent = (name, event) => {
     emitted.push([name, event]);
     handlers[name]?.(event);
@@ -42,11 +44,11 @@ before(async () => {
     onObjectInteraction: (name, actions) => { hooks[name] = actions; },
     onServerStartup: () => {},
     onPlayerLogout: () => {},
+    onCustomEvent: (name, handler) => { handlers[name] = handler; },
     emitCustomEvent,
   });
   // The real NpcDrops answers npc-drops:roll-shared with its shared tables.
   const drops = require("../plugins/npcs/NpcDrops.plugin");
-  const noop = () => {};
   drops.register(new Proxy({ core, emitCustomEvent, getItemOnGroundManager: () => null,
     onCustomEvent: (name, handler) => { if (name === "npc-drops:roll-shared") handlers[name] = handler; } },
   { get: (target, key) => (key in target ? target[key] : noop) }));
@@ -121,6 +123,31 @@ test("the gem table's empty slot gives one coin, with or without a ring of wealt
   q.getEquipment = () => ({ get: () => ring, getAmount: () => 0 });
   sortOne(q, OPULENT, [0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.99, 0]);
   assert.equal(q.getInventory().getAmount(COINS), 1);
+});
+
+test("the skilling output hook changes ordinary salvage but leaves collection-log pre-rolls intact", t => {
+  const { ItemIdentifiers: I } = PluginManager.getCoreApi();
+  const catalogue = { recipes: [] };
+  handlers["skilling:recipe-catalog"](catalogue);
+  const recipe = catalogue.recipes.find(row => row.key === `sailing:salvage:${SMALL}:${I.BRONZE_BAR}`);
+  assert.equal(recipe.form, "single");
+  assert.ok(!catalogue.recipes.some(row => row.itemId === SAILORS_AMULET_INERT));
+  handlers["skilling:recipe-output"] = reward => { reward.itemId = I.IRON_BAR; };
+  t.after(() => { delete handlers["skilling:recipe-output"]; });
+  emitted.length = 0;
+
+  const p = player();
+  sortOne(p, SMALL, [0.999, 0.999, 0.999, 0.999, 0, 0, 0.999]);
+  assert.equal(p.getInventory().getAmount(I.BRONZE_BAR), 0);
+  assert.equal(p.getInventory().getAmount(I.IRON_BAR), 1);
+  assert.deepEqual(emitted.find(([name]) => name === "skilling:recipe-granted")?.[1], {
+    player: p, recipeKey: recipe.key, originalItemId: I.BRONZE_BAR, itemId: I.IRON_BAR, amount: 1, bonus: false,
+  });
+
+  const q = player();
+  sortOne(q, OPULENT, [0.999, 0, 0]);
+  assert.equal(q.getInventory().getAmount(SAILORS_AMULET_INERT), 1);
+  assert.equal(q.getInventory().getAmount(I.IRON_BAR), 0);
 });
 
 test("the last salvage sorted is followed by \"You have no more salvage to sort.\"", () => {

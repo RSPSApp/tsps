@@ -14,6 +14,7 @@ module.exports = {
     require("./wintertodt/Supplies.Wintertodt")(api);
     require("./wintertodt/Pyromancers.Wintertodt")(api);
     require("./wintertodt/Cart.Wintertodt")(api);
+    require("./wintertodt/Rewards.Wintertodt").attach(api);
     require("./wintertodt/Ignisia.Wintertodt")(api);
     require("./wintertodt/Crates.Wintertodt")(api);
     require("./wintertodt/Commands.Wintertodt")(api);

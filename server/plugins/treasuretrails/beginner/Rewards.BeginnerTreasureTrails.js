@@ -1,6 +1,7 @@
 "use strict";
 
 const RewardScreen = require("../CasketRewardScreen.plugin");
+const Rolls = require("../Rolls.RewardCaskets");
 
 // This is an imported exporter artifact, not a hand-maintained reward approximation.
 const TABLE = require("../../../data/definitions/reward-caskets.json").beginner;
@@ -19,7 +20,7 @@ function uniqueEligible(player, now = Date.now()) {
     now - created >= TABLE.restrictions.unique_minimum_account_age_seconds * 1000;
 }
 
-function roll(random = Math.random, eligibleForUniques = true, rolls = null) {
+function roll(random = Math.random, eligibleForUniques = true, rolls = null, onDrop) {
   // The published table marks unique rows. Until eligible, sample the remaining
   // canonical weights directly; no retries, invented items or empty rewards.
   // This conditional distribution is an implementation assumption, not a
@@ -31,7 +32,9 @@ function roll(random = Math.random, eligibleForUniques = true, rolls = null) {
   for (let i = 0; i < count; i++) {
     let hit = random() * total;
     const entry = entries.find(entry => (hit -= entry.weight) < 0);
-    drops.push({ itemId: entry.item_id, amount: between(...entry.quantity, random), noted: entry.noted });
+    const drop = { itemId: entry.item_id, amount: between(...entry.quantity, random), noted: entry.noted };
+    onDrop?.(entry, entry, drop);
+    drops.push(drop);
   }
   return drops;
 }
@@ -91,7 +94,8 @@ function open(event) {
       const rolls = { player, tier: "beginner", rolls: between(minimum, maximum, Math.random), minimum, maximum };
       api?.emitCustomEvent?.("treasure-trails:casket-rolls", rolls);
       const casketRolls = Number.isInteger(rolls.rolls) ? Math.max(minimum, Math.min(maximum, rolls.rolls)) : null;
-      const request = {player, tier: "beginner", completed: count, milestones: TABLE.milestones, drops: roll(Math.random, uniqueEligible(player), casketRolls), handled: false, error: null};
+      const resolve = Rolls.resolveReward(api, player, "beginner", TABLE);
+      const request = {player, tier: "beginner", completed: count, milestones: TABLE.milestones, drops: roll(Math.random, uniqueEligible(player), casketRolls, resolve), handled: false, error: null};
       api.emitCustomEvent("treasure-trails:milestone-rewards", request);
       if (!request.handled || request.error) throw request.error ?? new Error("Beginner milestone service unavailable");
       drops = prepareDrops(request.drops);
@@ -123,9 +127,14 @@ function open(event) {
   return true;
 }
 
+function collectRewards(request) {
+  Rolls.collectRewards(request, { beginner: TABLE });
+}
+
 module.exports = function attachRewards(pluginApi) {
   api = pluginApi;
   core = api.core;
+  api.onCustomEvent("rewards:loot-catalog", collectRewards);
   api.onItemAction("Reward casket (beginner)", { Open: open });
 };
 Object.assign(module.exports, { TABLE, roll, uniqueEligible, prepareDrops, give, open, onEntrana });

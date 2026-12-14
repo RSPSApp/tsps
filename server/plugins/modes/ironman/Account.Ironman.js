@@ -17,13 +17,13 @@ function chatIcon(request) {
 /** `ironman:set-mode` { player, mode }: sets a mode the data knows; `handled` says it did. */
 function setMode(request) {
   const { player, mode } = request ?? {};
-  if (!player || !Common.data.modes[mode]) return;
-  Common.setMode(player, mode);
-  request.handled = true;
+  if (!player) return;
+  request.handled = Common.setMode(player, mode);
 }
 
 module.exports = function attach(api) {
   api.persistAttribute(Common.MODE_ATTRIBUTE);
+  api.persistAttribute(Common.LOCKED_MODE_ATTRIBUTE, null);
   api.persistAttribute(Common.HARDCORE_DEAD_ATTRIBUTE);
   api.onPlayerLogin(login);
   api.onCustomEvent("account:chat-icon", chatIcon);

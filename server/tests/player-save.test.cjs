@@ -257,6 +257,28 @@ test("camelCase attribute keys from older saves migrate to kebab-case", () => {
   assert.deepEqual(resaved.attributes, { "warriors-guild:defender": true });
 });
 
+test("a disabled plugin's attributes survive a save and load when it is enabled again", () => {
+  const key = "test-addon:run";
+  const run = { seed: "abc", rewards: { "smithing:bronze-sword": 1249 } };
+  const save = PlayerSave.fromPlayer(new Player(null));
+  save.attributes[key] = run;
+
+  const inactive = new Player(null);
+  save.applyToPlayer(inactive);
+  assert.equal(inactive.getAttribute(key), undefined, "the disabled plugin's data is not live");
+  inactive.setAttribute("test-addon:temporary", true);
+  const resaved = PlayerSave.fromPlayer(inactive);
+  assert.deepEqual(resaved.attributes[key], run);
+  assert.equal(resaved.attributes["test-addon:temporary"], undefined);
+
+  PlayerSave.persistAttribute(key, null);
+  const active = new Player(null);
+  resaved.applyToPlayer(active);
+  assert.deepEqual(active.getAttribute(key), run);
+  active.setAttribute(key, null);
+  assert.equal(PlayerSave.fromPlayer(active).attributes[key], undefined);
+});
+
 test("an attribute equal to its default isn't saved, and loads as the default when missing", () => {
   PlayerSave.persistAttribute("test:keybind", 1);
   const player = new Player(null);
@@ -293,10 +315,10 @@ test("a new bot, with no save to load, starts every persisted attribute at its d
   PlayerSave.persistAttribute("test:bot-kills", 0);
   const queue = [];
   const api = { getWorld: () => ({ getPlayerByName: () => null, getAddPlayerQueue: () => queue }) };
-  const unsaved = createBotPlayer("defaultsbot1", new Location(3222, 3218), { api, loadPersistence: false, saveRandomizedAppearance: false });
+  const unsaved = createBotPlayer("defaultsbot1", new Location(3222, 3218), { api, activity: "developer", loadPersistence: false, saveRandomizedAppearance: false });
   assert.equal(unsaved.getAttribute("test:bot-kills"), 0, "a minigame bot that never loads a save");
   t.mock.method(GameConstants.PLAYER_PERSISTENCE, "load", () => null);
-  const fresh = createBotPlayer("defaultsbot2", new Location(3222, 3218), { api, saveRandomizedAppearance: false });
+  const fresh = createBotPlayer("defaultsbot2", new Location(3222, 3218), { api, activity: "developer", saveRandomizedAppearance: false });
   assert.equal(fresh.getAttribute("test:bot-kills"), 0, "a world bot with no save yet");
 });
 

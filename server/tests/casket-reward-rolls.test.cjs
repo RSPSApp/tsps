@@ -47,3 +47,44 @@ test("every imported tier's table rolls, including hard's joint mega-rare outcom
   const tables = require("../data/definitions/clue-caskets.json").tables;
   for (const tier of Object.keys(tables)) assert.ok(Rolls.roll(tier, tables[tier].rolls[0]).length >= tables[tier].rolls[0], tier);
 });
+
+test("ordinary and Mimic clue rolls resolve the same catalog row, with Entrana's restrictions preserved", (t) => {
+  const RewardCaskets = require("../plugins/treasuretrails/RewardCaskets.plugin");
+  const Caskets = require("../plugins/treasuretrails/trails/Caskets.TreasureTrails");
+  const events = new Map();
+  const outputs = [];
+  const player = {};
+  const api = {
+    onCustomEvent: (name, handler) => events.set(name, handler),
+    onItemAction() {},
+    emitCustomEvent(name, request) {
+      if (name === "rewards:loot-output") {
+        outputs.push(request.row);
+        if (request.player === player) request.itemId = 1127;
+      } else {
+        events.get(name)?.(request);
+      }
+    },
+  };
+  RewardCaskets.register(api);
+  Caskets(api);
+  const catalog = { rows: [] };
+  api.emitCustomEvent("rewards:loot-catalog", catalog);
+  const elite = require("../data/definitions/clue-caskets.json").tables.elite;
+  const row = elite.entries.find(entry => entry.item_id === 1079 || entry.items?.some(item => item.item_id === 1079));
+  const original = { source: "clue", tier: "elite", kind: "Weapons and armour", itemId: 1079,
+    noted: false, maxAmount: 1, chance: row.weight / elite.out_of };
+  const request = { player, tier: "elite", rolls: 1 };
+  t.mock.method(Math, "random", () => 0.1);
+  api.emitCustomEvent("treasure-trails:roll-casket", request);
+  const normal = Caskets.roll({ name: "elite" }, { player, rolls: 1 });
+  assert.equal(request.handled, true);
+  assert.deepEqual(request.drops, [{ itemId: 1127, amount: 1, noted: false }]);
+  assert.deepEqual(normal, [...request.drops, { itemId: 19835, amount: 1, noted: false }]);
+  assert.equal(outputs.length, 2);
+  assert.deepEqual(outputs[0], outputs[1]);
+  assert.deepEqual(outputs[0], original);
+  assert.deepEqual(catalog.rows.find(row => row.tier === "elite" && row.itemId === 1079), original);
+  Caskets.roll({ name: "elite" }, { player, rolls: 1, entrana: true });
+  assert.equal(outputs.length, 2);
+});

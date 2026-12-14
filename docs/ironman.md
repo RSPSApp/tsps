@@ -31,16 +31,20 @@ Hardcore lives, Unranked, prestige, wealth caps, the Group Ironman tab) are
 ::ironman                show your mode
 ::ironman <mode>         set yours
 ::ironman <mode> <name>  set an online player's
+::ironman unlock <name>  remove an online player's lock and keep their current mode
 ```
 
 `<mode>` is `none`, `ironman`, `ultimate`, `hardcore`, `group`, `group-hardcore` or `group-unranked`.
 
 Setting a mode updates the client at once: the `ironman` varbit and the chat icon. It's saved as the attribute `ironman:mode`.
+Unlocking also refreshes the downgrade controls and queues a save. A locked account
+needs this separate command before an administrator can set a different mode.
 
 ## What the client is told
 
 - **The `ironman` varbit (1777):** 0 none, 1 Ironman, 2 Ultimate Ironman, 3 Hardcore Ironman, 4 Group Ironman, 5 Hardcore Group Ironman, 6 Unranked Group Ironman, as the cache's enum 859 names them, and the account summary shows "Your mode:" from it. It's sent on login and whenever the mode changes.
 - **`bank_chest_access` (13677):** 2 for any of the three Group Ironman modes, which turns the bank-side stools into the Group storage chests; 0 otherwise.
+- **`ironman_downgradepermitted` (1776):** 0 for a locked mode and 1 for an unlocked solo Ironman mode. The server sends it on login and when a lock changes.
 - **A fallen Hardcore Ironman:** `ironman_hardcore_dead` (5403) = 1, `ironman_downgradepermitted` (1776) = 1, and `ironman_hardcore_downgradedate` (5405) = the day of the death, counted from 27 February 2002. All three as in the rsprox captures, where the varbits appear together.
 - **The chat icon:** Ironman 2, Ultimate 3, Hardcore 10, Group Ironman 41, Hardcore Group 42, Unranked Group 43 (mod icons; the cache's `mod_icons` frames 41, 42 and 43 are the Group, Hardcore Group and Unranked Group helms, with blue, red and green trim; 41 checked in game).
   - StaffCrowns sets it: a staff crown first, otherwise the account's icon, which content answers through the custom event `account:chat-icon`.

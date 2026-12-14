@@ -130,10 +130,13 @@ function lootingBagDrops(npc, player) {
 
 /** npcId -> array of shared table objects (one instance per distinct table) */
 const tablesByNpc = new Map();
+const tablesById = new Map();
 /** shared table name -> [{ itemId, quantity, weight }] */
 const sharedTables = new Map();
 /** shared table name -> { multiplier, categories: [{ maximum_exclusive, entries }] } for tables the Wiki splits by combat level */
 const sharedCategories = new Map();
+/** Table rows that produced a drop, keyed by the drop object. */
+const rolledEntries = new WeakMap();
 
 let itemOnGroundManager = null;
 let pluginApi = null;
@@ -519,6 +522,7 @@ function correctAraxxor(table) {
 
 function loadDrops() {
   tablesByNpc.clear();
+  tablesById.clear();
   sharedTables.clear();
   sharedCategories.clear();
   bossUniqueItemIds = null;
@@ -546,6 +550,9 @@ function loadDrops() {
     Object.keys(overrides.bossNpcs ?? {}).map(Number).filter(Number.isInteger),
   );
   applyWikiCorrections(tableById);
+  for (const table of Object.values(tableById)) {
+    if (typeof table.table_id === "string") tablesById.set(table.table_id, table);
+  }
 
   // The source gives no distribution for these rows; keep this assumption visible.
   const assumedQuantityRows = Object.values(tableById).reduce((count, table) => count +
@@ -928,18 +935,25 @@ function resolveEntry(entry, player, context = null) {
     for (let roll = RollCounts.pick(entry.roll_count_weights, randomInt); roll > 0; roll--) {
       drops.push(...rollSharedTable(entry.shared_table, player, 0, { combatLevel: context?.combatLevel ?? null, sourceEntity: context?.sourceEntity ?? null }));
     }
-    pluginApi?.emitCustomEvent("npc-drops:shared-rolled", {
-      player, npc: context?.sourceEntity ?? null, table: entry.shared_table, drops,
-    });
+    if (!context?.importedLoot) {
+      pluginApi?.emitCustomEvent("npc-drops:shared-rolled", {
+        player, npc: context?.sourceEntity ?? null, table: entry.shared_table, drops,
+      });
+    }
+    for (const drop of drops) rolledEntries.set(drop, { entry });
     return drops;
   }
   if (!Number.isInteger(entry.item_id)) {
     return [];
   }
-  const drops = [{ itemId: entry.item_id, amount: rollQuantity(entry, context), noted: entry.noted === true }];
+  const primary = { itemId: entry.item_id, amount: rollQuantity(entry, context), noted: entry.noted === true };
+  rolledEntries.set(primary, { entry });
+  const drops = [primary];
   for (const bonus of entry.bonus_drops || []) {
     if (Number.isInteger(bonus.item_id)) {
-      drops.push({ itemId: bonus.item_id, amount: rollQuantity(bonus, context), noted: bonus.noted === true });
+      const drop = { itemId: bonus.item_id, amount: rollQuantity(bonus, context), noted: bonus.noted === true };
+      rolledEntries.set(drop, { entry: bonus, parent: entry });
+      drops.push(drop);
     }
   }
   return drops;
@@ -1030,7 +1044,7 @@ function rollOnce(table, entries, player, first = true, context = null, rules = 
     if (Math.random() * accessOutOf >= Math.min(accessOutOf, boostedAccess)) continue;
     preRollHit = true;
     const entry = rollWeighted(weighted, totalWeight, []);
-    if (entry) drops.push(...resolveEntry(entry, player, context));
+    if (entry) drops.push(...resolveEntry(group[weighted.indexOf(entry)], player, context));
   }
 
   for (const group of separateGroups.values()) {
@@ -1067,6 +1081,7 @@ function rollOnce(table, entries, player, first = true, context = null, rules = 
 /**
  * Plugins fill source-stated conditions for this kill. `handledItemIds` contains
  * rewards already owned by a quest/encounter handler, including bundled/shared loot.
+ * Encounters set `publicLoot` when the pile belongs to everyone.
  */
 /** The killed NPC's combat level, which picks the general seed table's subtable; null when unknown. */
 function npcCombatLevel(npc) {
@@ -1113,7 +1128,7 @@ function questItemVerdicts(player, npc, table) {
  * with `rolls` repeats everything but the guaranteed, tertiary and `once_per_kill` drops that many times.
  * `source` names the kill for npc-drops:chance (the NPC's name unless the caller says otherwise).
  */
-function rollTable(table, player, npc, context = killContext(player, npc), source = sourceName(npc)) {
+function rollTable(table, player, npc, context = killContext(player, npc), source = sourceName(npc), npcId = null) {
   table = withoutOtherLocations(table, npc);
   const chance = chanceRules(player, npc, source);
   const questVerdicts = questItemVerdicts(player, npc, table);
@@ -1181,9 +1196,91 @@ function rollTable(table, player, npc, context = killContext(player, npc), sourc
   const allowed = questVerdicts.size
     ? drops.filter((drop) => questVerdicts.get(drop.itemId) !== false)
     : drops;
-  return context?.handledItemIds?.size
+  const resolved = context?.handledItemIds?.size
     ? allowed.filter(drop => !context.handledItemIds.has(drop.itemId))
     : allowed;
+  if (resolved.length && Number.isInteger(npcId) && !context?.publicLoot) {
+    const origin = { npc, npcId, boss: isBoss(npcId), table };
+    for (const drop of resolved) {
+      const receipt = rolledEntries.get(drop);
+      // Shared subtables, bonus drops, tertiary and ordered rewards are outside main entries.
+      if (receipt && !receipt.parent && !receipt.entry.shared_table && entries.includes(receipt.entry)) receipt.origin = origin;
+    }
+  }
+  return resolved;
+}
+
+function isContextualRow(entry) {
+  const copy = { ...entry };
+  return Boolean(questRequirement(copy) || locationRequirement(copy));
+}
+
+/** The shared pools a table can reach, including nested pools and combat-level categories. */
+function describeSharedTables(table) {
+  const sources = new Map();
+  function visit(name) {
+    if (!name || sources.has(name)) return;
+    const entries = sharedTables.get(name) ?? [];
+    sources.set(name, sharedCategories.get(name) ?? entries);
+    for (const entry of entries) visit(entry.ref);
+  }
+  for (const rows of [table.entries, table.tertiary, ...(table.tertiary_groups ?? []).map(group => group.entries)]) {
+    for (const row of rows ?? []) {
+      if (!row.nothing) visit(row.shared_table);
+    }
+  }
+  return Object.fromEntries(sources);
+}
+
+/**
+ * An account mode may substitute a portable table on a complete, personal NPC roll.
+ * The original roll still determines source-bound quest items and other retained rewards.
+ */
+function rollNpcTable(table, player, npc, npcId, context, source) {
+  if (!player || !Number.isInteger(npcId) || context.publicLoot) return rollTable(table, player, npc, context, source, npcId);
+  const request = {
+    player, npc, npcId, table, isContextualRow, describeSharedTables,
+    findTable: (id) => tablesById.get(id),
+    replacement: null, retain: null, allow: null,
+  };
+  pluginApi?.emitCustomEvent("npc-drops:table-override", request);
+  if (!request.replacement || typeof request.retain !== "function" || typeof request.allow !== "function") {
+    return rollTable(table, player, npc, context, source, npcId);
+  }
+  const original = rollTable(table, player, npc, context, source);
+  const retained = original.filter((drop) => {
+    const receipt = rolledEntries.get(drop);
+    return request.retain(drop, receipt?.entry) || (receipt?.parent && request.retain(drop, receipt.parent));
+  });
+  // Source-specific shared-drop listeners should see only results from that source.
+  const imported = rollTable(request.replacement, player, npc, { ...context, importedLoot: true }, source, npcId)
+    .filter(request.allow);
+  for (const drop of imported) drop.ground = { ...drop.ground, public: false, goesGlobal: false };
+  return [...retained, ...imported];
+}
+
+/** Preserve a rolled row when an encounter makes a copy for a different recipient or quantity. */
+function copyRollSource({ from, to }) {
+  const receipt = rolledEntries.get(from);
+  if (receipt?.origin && to && typeof to === "object") rolledEntries.set(to, receipt);
+}
+
+/** Resolve the recipient's item IDs after encounter filters, Ironman eligibility, and share scaling. */
+function finalizeDrops({ player, drops }) {
+  if (!player || !Array.isArray(drops)) return;
+  const groups = new Map();
+  for (const drop of drops) {
+    const receipt = rolledEntries.get(drop);
+    if (!receipt?.origin) continue;
+    if (!groups.has(receipt.origin)) groups.set(receipt.origin, new Map());
+    groups.get(receipt.origin).set(drop, receipt.entry);
+    rolledEntries.delete(drop);
+  }
+  for (const [origin, entries] of groups) {
+    pluginApi?.emitCustomEvent("npc-drops:resolve-items", {
+      player, ...origin, drops: [...entries.keys()], entryFor: (drop) => entries.get(drop),
+    });
+  }
 }
 
 /**
@@ -1196,7 +1293,9 @@ function extraRolls(event) {
   const table = tableForNpc(event.npcId, event.player, event.npc);
   if (!table || !Array.isArray(event.drops)) return;
   const rolling = { ...table, entries: (table.entries || []).filter((entry) => !entry.always), tertiary: [] };
-  for (let i = 0; i < (event.rolls ?? 0); i++) event.drops.push(...rollTable(rolling, event.player, event.npc));
+  for (let i = 0; i < (event.rolls ?? 0); i++) {
+    event.drops.push(...rollTable(rolling, event.player, event.npc, undefined, undefined, event.npcId));
+  }
 }
 
 /**
@@ -1259,6 +1358,25 @@ function describeDrops(event) {
   });
 }
 
+/** Encounter plugins may publish the fixed table that replaces an NPC's normal death roll. */
+function encounterTables() {
+  const request = { sources: [] };
+  pluginApi?.emitCustomEvent("npc-drops:encounter-tables", request);
+  return request.sources;
+}
+
+/** Effective NPC tables and lookup helpers for account modes building a catalog. */
+function describeCatalog(request) {
+  ensureDropsLoaded?.();
+  request.isContextualRow = isContextualRow;
+  request.describeSharedTables = describeSharedTables;
+  request.sources = [...tablesByNpc].flatMap(([npcId, tables]) =>
+    tables.map((table) => ({ npcId, boss: isBoss(npcId), table, canonical: true })));
+  for (const { npcId, table } of encounterTables()) {
+    request.sources.push({ npcId, boss: isBoss(npcId), table });
+  }
+}
+
 function dropFor(player, npc, npcId, location, damagers = []) {
   const table = tableForNpc(npcId, player, npc);
   if (!itemOnGroundManager) {
@@ -1266,13 +1384,14 @@ function dropFor(player, npc, npcId, location, damagers = []) {
   }
 
   // A kill with no base table can still receive contextual drops from plugins.
-  const drops = table ? rollTable(table, player, npc) : [];
+  const drops = table ? rollNpcTable(table, player, npc, npcId, killContext(player, npc), sourceName(npc)) : [];
   // Loot that depends on where or what the NPC was rather than its table (the Catacombs of
   // Kourend's totem pieces and shards), added before anything below reads the drops.
   pluginApi?.emitCustomEvent("npc-drops:add", { player, npc, npcId, drops });
   // Drops that depend on the killer's progress (Warriors' Guild defenders) are edited in place.
   // `damagers`: every player who damaged the npc (an Ironman gets nothing when others helped).
   pluginApi?.emitCustomEvent("npc-drops:roll", { player, npc, npcId, drops, damagers });
+  finalizeDrops({ player, drops });
   const event = { player, npc, npcId, drops, handled: false };
   pluginApi.emitCustomEvent("npc-drops:generated", event);
   if (event.handled) return drops.length;
@@ -1386,6 +1505,7 @@ function groundOptions(event) {
  * it as that kill's, as it does every NPC kill's.
  */
 function placeRolled({ player, drops, location, npcId }) {
+  finalizeDrops({ player, drops });
   placeDrops(player, drops, location);
   if (Number.isInteger(npcId)) reportLoot(player, npcId, drops);
 }
@@ -1420,16 +1540,20 @@ module.exports = {
       return stats;
     };
     ensureDropsLoaded = ensureDrops;
+    api.onCustomEvent("npc-drops:catalog", describeCatalog);
     api.onCustomEvent("npc-drops:describe", describeDrops);
     api.onCustomEvent("npc-drops:extra-rolls", extraRolls);
     api.onCustomEvent("npc-drops:table-rolls", tableRolls);
     api.onCustomEvent("npc-drops:roll-shared", rollSharedRequest);
+    api.onCustomEvent("npc-drops:copy-source", copyRollSource);
+    api.onCustomEvent("npc-drops:finalize", finalizeDrops);
 
     // "npc-drops:roll-table" { player, table, drops }: a table outside an NPC's own (a boss's
     // chest) rolled with the same roller and shared tables; the drops are pushed onto `drops`.
     // { player, npcId, drops, npc? } rolls that NPC's own table instead, for a boss that rewards
     // several players without dying to each (the Nightmare); `npc` places it (looting bags), and
     // `entryFilter(entry)` keeps only some of its entries (a shared kill rolling its parts apart);
+    // `shared: true` keeps the canonical rewards when the recipient is decided after the roll;
     // `source` names the roll for npc-drops:chance when there is no NPC to name it (a chest).
     api.onCustomEvent("npc-drops:roll-table", (request) => {
       ensureDrops();
@@ -1448,7 +1572,14 @@ module.exports = {
       if (!table) return;
       const npc = request.npc ?? null;
       const source = request.source ?? sourceName(npc, npcId);
-      request.drops.push(...rollTable(table, request.player, npc, killContext(request.player, npc), source));
+      const canonical = request.table == null || encounterTables().some(
+        (entry) => entry.npcId === npcId && entry.table === request.table);
+      const context = killContext(request.player, npc);
+      const personal = canonical && request.shared !== true;
+      const drops = personal && typeof request.entryFilter !== "function"
+        ? rollNpcTable(table, request.player, npc, npcId, context, source)
+        : rollTable(table, request.player, npc, context, source, personal ? npcId : null);
+      request.drops.push(...drops);
     });
     api.onCustomEvent("npc-drops:place", placeRolled);
     api.onCustomEvent("npc-drops:ground-options", groundOptions);
@@ -1496,5 +1627,5 @@ module.exports = {
   _test: { loadDrops, tablesByNpc, sharedTables, sharedCategories, rollSharedTable, rollSharedRequest },
 
   // Exposed for the smoke test.
-  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },
+  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, tablesById, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },
 };

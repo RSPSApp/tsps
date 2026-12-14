@@ -7,8 +7,10 @@
 // - Redeem trades every ticket for Agility XP.
 // The flags and the streak are the recorded varbits, kept as saved attributes and sent at login.
 const DATA = require("./data/agility-dispenser.json");
+const { collectReward, rewardOutput, rewardGranted } = require("./SkillRewards");
 
 const COURSE_KEY = "wilderness";
+const COURSE_LEVEL = 52; // The Wilderness Agility Course's entrance.
 const DEPOSIT_ATTRIBUTE = "agility-dispenser:deposit";
 const REWARD_ATTRIBUTE = "agility-dispenser:reward";
 const TICKET_ATTRIBUTE = "agility-dispenser:ticket";
@@ -56,12 +58,43 @@ function tierFor(streak) {
   return [...DATA.tiers].reverse().find((tier) => streak >= tier.from) ?? DATA.tiers[0];
 }
 
+function rewardSource(tier, kind) {
+  return `dispenser:${tier.from}:${kind}`;
+}
+
+function collectRewards({ recipes }) {
+  for (const tier of DATA.tiers) {
+    for (const kind of ["resources", "armour"]) {
+      const source = rewardSource(tier, kind);
+      for (const [id, , max] of tier[kind]) {
+        collectReward(api, recipes, {
+          skill: "agility", source, level: COURSE_LEVEL, itemId: noted(id),
+          amount: max ?? 1,
+        });
+      }
+    }
+  }
+  for (const [id, weight] of DATA.extra) {
+    collectReward(api, recipes, {
+      skill: "agility", source: "dispenser:extra", level: COURSE_LEVEL, itemId: id,
+      weight,
+    });
+  }
+}
+
 /** One paid lap's noted resource and noted armour, by the streak's tier (Wiki). */
-function rollReward(streak) {
+function rollReward(streak, player) {
   const tier = tierFor(streak);
   const [resource, low, high] = weighted(tier.resources, 3);
   const [armour] = weighted(tier.armour, 1);
-  return [{ id: noted(resource), amount: between(low, high) }, { id: noted(armour), amount: 1 }];
+  const amount = between(low, high);
+  function roll(kind, itemId, count) {
+    const originalId = noted(itemId);
+    const source = rewardSource(tier, kind);
+    const id = player ? rewardOutput(api, player, "agility", source, originalId, count) : originalId;
+    return { id, amount: count, ...(id !== originalId ? { originalId, source } : {}) };
+  }
+  return [roll("resources", resource, amount), roll("armour", armour, 1)];
 }
 
 /** Into the inventory, or the player's own ground item on their tile when it won't fit. */
@@ -133,7 +166,7 @@ function tag({ player }) {
   player.getPacketSender().sendRunEnergy();
   if (!get(player, "ticket")) return void player.sendMessage(message("needLap"));
   const rewarded = get(player, "reward") === 1;
-  const loot = rewarded ? rollReward(get(player, "streak")) : null;
+  const loot = rewarded ? rollReward(get(player, "streak"), player) : null;
   if (loot) {
     const check = { player, items: loot, check: true, result: "no-bag" };
     api.emitCustomEvent("looting-bag:store", check);
@@ -146,6 +179,9 @@ function tag({ player }) {
   if (!loot) return void player.getInventory().refreshItems();
   set(player, "reward", 0);
   api.emitCustomEvent("looting-bag:store", { player, items: loot, result: "no-bag" });
+  for (const { id, amount, originalId, source } of loot) {
+    if (originalId !== undefined) rewardGranted(api, player, "agility", source, originalId, id, amount);
+  }
   const values = { a: loot[0].amount, first: itemName(loot[0].id), b: loot[1].amount, second: itemName(loot[1].id) };
   const inventory = player.getInventory();
   // A clue comes before the extra: with one slot left it is the clue's (Wiki).
@@ -154,8 +190,10 @@ function tag({ player }) {
   const slotsForExtra = inventory.getFreeSlots() - (clue != null && !clueStacks ? 1 : 0);
   if (clue != null) give(player, clue, 1);
   if (slotsForExtra > 0) {
-    const [extra] = weighted(DATA.extra, 1);
+    const [original] = weighted(DATA.extra, 1);
+    const extra = rewardOutput(api, player, "agility", "dispenser:extra", original);
     inventory.add(new (core().Item)(extra, 1), false);
+    rewardGranted(api, player, "agility", "dispenser:extra", original, extra, 1);
     player.sendMessage(message("awardedExtra", { ...values, extra: itemName(extra) }));
   } else {
     player.sendMessage(message("awarded", values));
@@ -299,6 +337,7 @@ module.exports = {
     api.persistAttribute(STREAK_ATTRIBUTE, 0);
     api.onCustomEvent("agility:lap", lapDone);
     api.onCustomEvent("agility:obstacle-start", lapStarted);
+    api.onCustomEvent("skilling:recipe-catalog", collectRewards);
     api.onObjectInteraction("Agility dispenser", { Tag: tag, Pay: pay, Redeem: redeem });
     api.onPlayerLogin(login);
     api.onPlayerLogout(logout);

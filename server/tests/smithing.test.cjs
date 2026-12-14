@@ -129,6 +129,41 @@ for (const [label, component, quantity] of [["1", 3, 1], ["5", 4, 5], ["10", 5, 
   });
 }
 
+test("anvil recipes publish source facts independently of an output modifier", (t) => {
+  const request = { recipes: [] };
+  for (const publish of events.get("skilling:recipe-catalog")) publish(request);
+  const recipe = request.recipes.find(row => row.itemId === I.BRONZE_SCIMITAR);
+  assert.deepEqual([recipe.source, recipe.label, recipe.form, recipe.itemId],
+    ["anvil", "Scimitar", "single", I.BRONZE_SCIMITAR]);
+  assert.ok(request.recipes.some(row => row.itemId === I.BRONZE_NAILS), "components appear alongside equipment");
+  assert.ok(!("pool" in recipe));
+
+  let replacement = I.IRON_DAGGER;
+  const grants = [];
+  events.set("skilling:recipe-output", [event => { event.itemId = replacement; }]);
+  events.set("skilling:recipe-granted", [event => grants.push(event)]);
+  t.after(() => {
+    events.delete("skilling:recipe-output");
+    events.delete("skilling:recipe-granted");
+  });
+  const smithDagger = () => {
+    const player = playerWith(I.BRONZE_BAR, 1);
+    open(player);
+    click(player, 9);
+    ticks(6);
+    assert.equal(player.items.get(I.BRONZE_BAR), 0);
+    assert.equal(player.xp, 12.5);
+    return player.items;
+  };
+  assert.equal(smithDagger().get(I.IRON_DAGGER), 1);
+  assert.equal(grants[0].originalItemId, I.BRONZE_DAGGER);
+  assert.equal(grants[0].itemId, I.IRON_DAGGER);
+
+  replacement = I.BRONZE_NAILS;
+  assert.equal(smithDagger().get(I.BRONZE_DAGGER), 1, "a stackable substitution cannot replace a single item");
+  assert.equal(grants.length, 1);
+});
+
 test("opening the anvil preselects All, matching the quantity the server will smith", () => {
   const player = playerWith(I.BRONZE_BAR, 27);
   open(player);

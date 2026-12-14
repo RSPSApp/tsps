@@ -6,7 +6,7 @@
  * set a bank PIN there; this server has none, so the confirmation leaves it out. Adam's "Armour"
  * option hands out the mode's armour.
  *
- * Other plugins ask a player's mode with `ironman:mode` ({ player } -> mode, label), and may lock
+ * Other plugins ask a player's mode with `ironman:mode` ({ player } -> mode, label, locked), and may lock
  * it: every choice first asks `ironman:change-mode` ({ player, from, to, upgrades, allowed, reason }:
  * `upgrades` is true on Tutorial Island), and
  * one answered `allowed: false` is refused with its reason. Opening the setup at all first asks
@@ -37,20 +37,88 @@ function rank(mode) {
  * requester's `onClosed`, called once it closes however it closes.
  */
 const openSetups = new WeakMap();
+const setupOffers = new WeakMap();
 
 function openSetup(request) {
   const { player } = request;
   if (!player) return;
   request.handled = true;
-  // A world or mode without Ironmen (a Hardcore World) keeps the setup shut, with its reason.
+  if (setupOffers.has(player)) return;
+  if (!canOpenSetup(request)) return;
+  if (request.upgrades === true && offerSetupOptions(request)) return;
+  openStandardSetup(request);
+}
+
+function canOpenSetup({ player, initial, onClosed }) {
   const query = { player, allowed: true, reason: null };
   Ironman.api.emitCustomEvent("ironman:can-open-setup", query);
-  if (query.allowed === false) {
-    // The automatic first-login offer just doesn't happen; a setup asked for says why.
-    if (query.reason && request.initial !== true) player.sendMessage(query.reason);
-    request.onClosed?.();
-    return;
+  const locked = Ironman.lockedModeOf(player);
+  if (!locked && query.allowed !== false) return true;
+  // The automatic first-login offer is silent if setup is unavailable.
+  const reason = locked ? Ironman.LOCKED_MODE_MESSAGE : query.reason;
+  if (reason && initial !== true) player.sendMessage(reason);
+  onClosed?.();
+  return false;
+}
+
+/**
+ * "ironman:setup-options" lets plugins present an alternative to the native Ironman menu.
+ * A listener that takes over sets handled. It must cancel if it dismisses its UI. It can also
+ * fall back to the native setup or commit a locked solo mode after its initializer succeeds.
+ */
+function offerSetupOptions(request) {
+  const { player } = request;
+  const mode = Ironman.modeOf(player);
+  let committing = false;
+  const choice = {
+    player,
+    mode,
+    initial: request.initial === true,
+    handled: false,
+    openStandard() {
+      if (!active()) return;
+      setupOffers.delete(player);
+      if (canOpenSetup(request)) openStandardSetup(request);
+    },
+    cancel() {
+      if (!active()) return false;
+      setupOffers.delete(player);
+      request.onClosed?.();
+      return true;
+    },
+    commit(nextMode, initialize) {
+      if (!active() || Ironman.modeOf(player) !== mode || Ironman.lockedModeOf(player) ||
+        typeof nextMode !== "string" || !Object.hasOwn(Ironman.data.modes, nextMode) ||
+        (initialize != null && typeof initialize !== "function")) return false;
+      committing = true;
+      try {
+        const change = { player, from: mode, to: nextMode, upgrades: true, allowed: true, reason: null };
+        Ironman.api.emitCustomEvent("ironman:change-mode", change);
+        if (change.allowed === false) {
+          if (change.reason) player.sendMessage(change.reason);
+          return false;
+        }
+        if (!Ironman.setMode(player, nextMode, { lock: true, initialize })) return false;
+        setupOffers.delete(player);
+        request.onClosed?.();
+        return true;
+      } finally {
+        committing = false;
+      }
+    },
+  };
+  function active() {
+    return !committing && player.isRegistered() && setupOffers.get(player) === choice;
   }
+  setupOffers.set(player, choice);
+  Ironman.api.emitCustomEvent("ironman:setup-options", choice);
+  if (choice.handled || setupOffers.get(player) !== choice) return true;
+  setupOffers.delete(player);
+  return false;
+}
+
+function openStandardSetup(request) {
+  const { player } = request;
   const setup = setupData();
   for (const [varp, value] of Object.entries(setup.varps)) player.getPacketSender().sendConfig(Number(varp), value);
   openSetups.set(player, { upgrades: request.upgrades === true, initial: request.initial === true, onClosed: request.onClosed });
@@ -126,7 +194,10 @@ function choose(player, mode) {
         if (commit.reason) player.sendMessage(commit.reason);
         return;
       }
-      Ironman.setMode(player, mode);
+      if (!Ironman.setMode(player, mode)) {
+        player.sendMessage(Ironman.LOCKED_MODE_MESSAGE);
+        return;
+      }
       player.getPacketSender().sendVarbit(Ironman.data.varbits.downgradePermitted, 1);
       player.getPacketSender().sendInterfaceRemoval();
       endSetup(player);
@@ -192,10 +263,16 @@ function answerMode(query) {
   if (!query?.player) return;
   query.mode = Ironman.modeOf(query.player);
   query.label = Ironman.data.modes[query.mode].label;
+  query.locked = Boolean(Ironman.lockedModeOf(query.player));
 }
 
+function cancelOffer({ player }) { setupOffers.delete(player); }
+
 /** Disconnecting does not choose None for an unfinished initial setup. */
-function abandonSetup({ player }) { openSetups.delete(player); }
+function abandonSetup(event) {
+  openSetups.delete(event.player);
+  cancelOffer(event);
+}
 
 module.exports = function attach(api) {
   core = api.core;
@@ -212,6 +289,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("ironman:open-setup", openSetup);
   api.onPlayerLogout(abandonSetup);
   api.onPlayerDisconnect(abandonSetup);
+  api.onCustomEvent("account:skip-onboarding", cancelOffer);
   api.onCustomEvent("ironman:mode", answerMode);
   api.onCustomEvent("npc-dialogue:action", onDialogueAction);
   api.onNpcClick([ADAM, ADAM_VARIANT], ARMOUR_OPTION, giveArmour);

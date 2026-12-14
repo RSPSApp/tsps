@@ -3,7 +3,7 @@ const CameraShake = require("../../interface/CameraShake.plugin");
 
 module.exports = function registerMisthalinMysteryQuest(api) {
   const { Skill, Location, Direction, ObjectDefinition, PrivateArea, Boundary, Animation, ForceMovement, Graphic, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, GameObject, ObjectManager, Item, ItemOnGroundManager, Equipment, HitDamage, HitMask, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
-  const { registerQuest, startTranscript, refreshQuestList, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const { setCutsceneInterface } = require("../QuestScenes");
@@ -1065,7 +1065,8 @@ module.exports = function registerMisthalinMysteryQuest(api) {
   function handleStartHook({ player, npcId, hook }) {
     if (hook !== "quest:misthalin-mystery:start") return;
     if (!ABIGALE_NPC_IDS.has(npcId) && !HEWEY_NPC_IDS.has(npcId)) return;
-    if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
+    // Live sends the start message with stage 5 (rsprox 1001334, 4140).
+    if (quest.getStage(player) === 0) {quest.setStage(player, STAGE_STARTED);player.sendMessage(questStartMessage(player, "Misthalin Mystery"));}
   }
 
   /**
@@ -1088,7 +1089,6 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     // Live follows the filled bucket's and the slashed painting's boxes with the item-on-loc
     // fallback "Nothing interesting happens." as they are continued (rsprox 1001334, 4327, 4489).
     if(stepId==="oxxFgo"||stepId==="cdQNzS")event.after=()=>player.sendMessage("Nothing interesting happens.");
-    if(stepId==="nwZB53"){event.box={statement:true};event.after=()=>{if(quest.getStage(player)===STAGE_PANEL_REVEALED)openGemPrompt(player);};return;}
     if (stepId === "7jM3EA") {
       if (quest.getStage(player) >= STAGE_MANDY_WAITING && !quest.isComplete(player) && freeSlots(player)>=3) {
         quest.complete(player);
@@ -1565,9 +1565,19 @@ module.exports = function registerMisthalinMysteryQuest(api) {
   function searchFireplace(event) {
     const { player } = event;
     const stage = quest.getStage(player);
-    // A message box; the switch panel opens as it is continued (rsprox 1001334, 5087-5091).
+    // A message box; the switch panel opens as it is continued and only the box closes (rsprox
+    // 1001334, 5087-5091). The transcript's own end closes every interface, the panel with it, so
+    // the box is shown here with the panel opened from its continue.
     if (stage === STAGE_PANEL_REVEALED) {
-      startTranscript(api, player, NpcIdentifiers.MANDY, PAGE, "the-third-riddle-searching-the-fireplace");
+      const step=loadTranscripts(api)?.[PAGE]?.variants?.["the-third-riddle-searching-the-fireplace"]?.find(entry=>entry.id==="nwZB53");
+      if(!step){startTranscript(api, player, NpcIdentifiers.MANDY, PAGE, "the-third-riddle-searching-the-fireplace");return;}
+      const manager=player.getDialogueManager();
+      manager.startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,step.text)).add(new ActionDialogue(1,{execute:()=>{
+        manager.reset();
+        if(quest.getStage(player)!==STAGE_PANEL_REVEALED)return player.getPacketSender().sendInterfaceRemoval();
+        const sender=player.getPacketSender(),chat=sender.getChatboxGroupId?.()??-1;
+        openGemPrompt(player);if(chat>=0)sender.closeInterface(chat);
+      }})));
       return;
     }
     if (stage >= STAGE_GEM_PANEL_SOLVED) {

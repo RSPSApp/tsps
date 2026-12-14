@@ -78,7 +78,8 @@ function player() {
   const packet = new Proxy({
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
     sendString(text, uid) { if ([6,3,2].some(child => [217,231,229,193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text',uid,text]); return packet; },
-    sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
+    sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; log.push(['sendInterfaceRemoval']); return packet; },
+    getChatboxGroupId: () => p.manager.getCurrent() ? 229 : -1,
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getHitpoints: () => 10, getForceMovement: () => null, getSkillAnimation: () => null, setSkillAnimation: noop,
@@ -102,6 +103,10 @@ function searchPanel(h,p){
   const opens=()=>p.log.filter(row=>row[0]==='sendInterface'&&row[1]===555).length,before=opens();
   object(h,p,core.ObjectIdentifiers.FIREPLACE_24);assert.match(p.text,/panel of switches/);assert.equal(opens(),before,'not under the message box');
   p.manager.advance();assert.equal(opens(),before+1);
+  // Only the box closes: nothing after the open may close the main modal (rsprox 1001334, 5091).
+  const opened=p.log.findLastIndex(row=>row[0]==='sendInterface'&&row[1]===555);
+  assert.deepEqual(p.log.slice(opened+1).filter(row=>['sendInterfaceRemoval','closeAllInterfaces','closeMainInterface'].includes(row[0])),[],'the panel stays open');
+  assert.equal(p.manager.isActive(),false,'no dialogue left holding the player');
 }
 // The intro's last line, the killer's walk into the wardrobe, the fade (stage 111) and two ticks to
 // the camera reset, where the fight begins (rsprox 1001334, 5193-5208).
@@ -123,6 +128,7 @@ for (const [name, npcId] of [['Abigale', N.ABIGALE], ['Hewey', N.HEWEY]]) {
     const h=harness('MisthalinMystery'),p=player();
     h.talk(p,npcId);continueToMenu(h,p);assert.equal(h.quest.getStage(p),0);
     h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),5);
+    assert.equal(p.messages.filter(text=>/^You've started a new quest: .*Misthalin Mystery/.test(text)).length,1,'the start message (rsprox 1001334, 4140)');
     h.continueUntil(p,()=>p.text.includes('The boat we escaped on'));
     assert.equal(h.quest.getStage(p),5,'the briefing must finish before travel unlocks');
     h.continueUntil(p,()=>!p.manager.getCurrent());assert.equal(h.quest.getStage(p),10);
@@ -786,4 +792,15 @@ test('the bucket is taken once however often the player clicks it',()=>{
   const h=harness('MisthalinMystery'),p=player();island(h,p,10);
   for(let i=0;i<3;i++){object(h,p,core.ObjectIdentifiers.COL_FF9040_BUCKET_COL,1615,4836);h.tick(1);}
   h.tick(3);assert.equal(p.items.get(I.BUCKET),1);assert.equal(p.messages.filter(m=>m==='You take the bucket.').length,1);
+});
+test('after each scene the manor is free again: no scene or exit left holding its triggers',()=>{
+  const runs=[['sid',10,(h,p,area)=>{p.moveTo(new core.Location(1615,4828,0));area.process(p);}],
+    ['tayten',30,(h,p)=>object(h,p,core.ObjectIdentifiers.DOOR_554,1635,4838)],
+    ['mandy',85,(h,p)=>object(h,p,core.ObjectIdentifiers.DOOR_560,1630,4840)]];
+  for(const [name,stage,start] of runs){
+    const h=harness('MisthalinMystery'),p=player(),area=island(h,p,stage);start(h,p,area);
+    h.continueUntil(p,()=>area.scene===null&&!p.manager.getCurrent()&&!area.leaving,200);h.tick(10);
+    assert.equal(area.scene,null,name);assert.ok(!area.leaving,name);assert.notEqual(p.blocked,true,name);
+    const click={player:p,handled:false};h.emit('player:world-input',click);assert.equal(click.handled,false,`${name}: walking works again`);
+  }
 });

@@ -165,9 +165,9 @@ The painting (loc 24620, "Painting", option Study) on the second floor, by the n
 
 ## Ours
 
-- **Recorded difference:** local 1002305 has Making History reported (`vm_lathas` 1) and still
-  shows the short text. The Wiki notes the display's text was updated at an unknown date and
-  calls the post-Making History text likely incorrect, but still lists it, so it is what we show.
+- Local 1002305 studied the painting (tick 932) before reporting Making History (`vm_lathas`
+  0 to 1 at tick 1728), so only the short text is recorded; the post-report text is the Wiki
+  transcript's.
 - Museum's Study hides `vm_timeline_map_text` on every timeline display it opens (live does for
   the cases and the painting). The Golem's case 30 is that quest's own Study. Display 34 (world
   map) differs live: 5 models, no spinner, and the caption shown again (1002305 tick 803); not

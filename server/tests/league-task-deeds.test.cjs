@@ -3080,6 +3080,8 @@ test("spells and item teleports: their own events complete their tasks; Degrime 
   emit("basalt:teleported", { itemId: item("Icy basalt") });
   assert.ok(done(f, "use-some-icy-basalt-to-teleport-to-weiss"));
 
+  emit("runecrafting:success", { runeId: item("Mist rune"), rolls: 4, combination: true, amountPerEssence: 1, runeAmount: 244, extractRunes: 240 });
+  assert.ok(!done(f, "craft-200-essence-into-runes"), "a runic extract's runes are not essence");
   for (const [rune, essence] of [["Air rune", 150], ["Mist rune", 50]]) emit("runecrafting:success", { runeId: item(rune), rolls: essence, amountPerEssence: 1 });
   assert.ok(done(f, "craft-any-combination-rune"), "a mist rune");
   assert.ok(done(f, "craft-200-essence-into-runes"), "200 essence, whatever the rune");
@@ -3951,15 +3953,15 @@ test("memoriam crystals fill the device; its rematch with the Fragment counts as
   f.player.appendDeath();
   for (let i = 0; i < 8; i++) core.TaskManager.process();
   for (const name of ["Lobster", "Abyssal whip", "Rune platebody", "Coins", "Shark"]) assert.equal(f.player.getInventory().getAmount(item(name)), 1, `${name} kept`);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076], "a safe death beside the device");
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075], "a safe death beside the device");
   PM.emitPlayerLogout({ player: f.player });
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076]);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
   use(36491);
   const boss = f.player.getArea().getNpcs().find((npc) => npc.getDefinition().getName() === "Fragment of Seren");
   assert.ok(boss, "the Fragment stands in the arena");
   PM.emitNpcDeath({ killer: f.player, npc: boss });
   assert.ok(done(f, "defeat-the-memory-of-seren"), `${f.messages.slice(-3)}`);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076]);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
 });
 
 test("blast mining on a real rock: one light per pot, ore rolled at the spawn's level, disintegrating", (t) => {

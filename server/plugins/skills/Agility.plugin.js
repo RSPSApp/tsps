@@ -953,8 +953,27 @@ function blockTeleportMidObstacle(event) {
 
 function finishObstacleOnLogout({ player }) {
   logoutObstacleCompletions.add(player);
-  ObstacleRunner.completeNow(player);
-  logoutObstacleCompletions.delete(player);
+  try {
+    ObstacleRunner.completeNow(player);
+  } finally {
+    logoutObstacleCompletions.delete(player);
+  }
+}
+
+/** The most landings a shutdown gives one player: a landing can start the run's next part (the Rogues' Den's way out). */
+const SHUTDOWN_LANDINGS = 5;
+
+/** A shutdown saves the players without logging them out, so each lands first, as at a logout. */
+function finishObstaclesOnShutdown() {
+  for (const player of core.World.getPlayers()) {
+    if (!player) continue;
+    try {
+      for (let i = 0; i < SHUTDOWN_LANDINGS && ObstacleRunner.isBusy(player); i++) finishObstacleOnLogout({ player });
+    } catch (err) {
+      // The others still land before the save.
+      console.error("[Agility] landing at the shutdown failed", err);
+    }
+  }
 }
 
 buildIndex();
@@ -986,6 +1005,7 @@ module.exports = {
     api.onCanTeleport(blockTeleportMidObstacle);
     api.registerRunEnergyRestoreModifier(pauseEnergyRecoveryMidObstacle);
     api.onPlayerLogout(finishObstacleOnLogout);
+    api.onServerShutdown(finishObstaclesOnShutdown);
     api.onPlayerLogout(pauseMarksOnLogout);
     api.onPlayerLogin(resumeMarksOnLogin);
     api.onPlayerLogin(Pyramid.syncPyramidTop);

@@ -12,7 +12,7 @@ import { MapManager } from "../MapManager";
 import { OsrsClient } from "../OsrsClient";
 import { getPerformancePolicy } from "../performance/PerformancePolicy";
 import { MAX_HD_DRAW_DISTANCE } from "../../render/RenderDistancePolicy";
-import { Ray, rayIntersectsBox } from "../math/Raycast";
+import { Ray, rayBoxEntry, rayCrossesFootprint, rayIntersectsBox } from "../math/Raycast";
 import { baseNpcTypeId } from "../../custom/npcs/NpcModelOverrideRegistry";
 import { InteractType } from "../../render/InteractType";
 import { WebGLMapSquare } from "../../render/WebGLMapSquare";
@@ -33,6 +33,12 @@ const PLAYER_PICK_HALF_SIZE = 40 / 128;
 const MODEL_WORLD_SCALE = 1.0 / 128.0;
 // Fog boundary corner rounding in tiles; must match FOG_CORNER_ROUNDING in the shaders.
 const FOG_CORNER_ROUNDING = 0.0;
+
+/** `count` points as x, y, z runs in `points`, which may be longer. */
+export type FlatPoints = { points: Float32Array; count: number };
+
+/** How far from its anchor tile a loc's footprint or model is looked for. */
+const LOC_SEARCH_RANGE = 6;
 
 type LocModelMesh = {
     verticesX: Int32Array | Float32Array;
@@ -85,9 +91,17 @@ export class SceneRaycaster {
     private tmpVec: vec3 = vec3.create();
     private interactLocModelLoader?: LocModelLoader;
     private resolvedLocTypeCache: Map<number, LocType> = new Map();
-    private locModelMeshCache: Map<string, LocModelMesh> = new Map();
-    /** Each square's animated locs by `id|fineX|fineZ`, rebuilt when the square replaces its list. */
-    private animatedLocIndex: WeakMap<readonly LocAnimated[], Map<string, LocAnimated[]>> = new WeakMap();
+    /** Meshes by loc id, model type and rotation, then by sequence and frame. */
+    private locModelMeshCache: Map<number, Map<number, LocModelMesh>> = new Map();
+    /** Each square's animated locs by animatedLocKey, rebuilt when the square replaces its list. */
+    private animatedLocIndex: WeakMap<readonly LocAnimated[], Map<number, LocAnimated[]>> = new WeakMap();
+    // Scratch for one raycast, reused: the hover pick runs on every frame the camera moves.
+    private visitedAnchors = new Uint8Array(0);
+    private readonly resolvedLocTypes = new Map<number, LocType>();
+    private readonly playersByMap = new Map<number, number[]>();
+    private npcPoints = new Float32Array(0);
+    private mouseFrameRay: Ray | undefined;
+    private cachedMouseFrame: MouseFrame | undefined;
     /** Projected vertices for one model test; grows to the largest model, reused per test. */
     private projected = new Float32Array(0);
     worldEntityTransformProvider?: (map: WebGLMapSquare) => Float32Array | undefined;
@@ -104,6 +118,8 @@ export class SceneRaycaster {
         ecsId: number,
         serverId: number,
     ) => ReadonlyArray<readonly [number, number, number]> | undefined;
+    /** The same triangles for picking, as flat x, y, z values valid until the next call. */
+    npcPickTrianglesProvider?: (ecsId: number, serverId: number) => FlatPoints | undefined;
 
     constructor(
         private readonly mapManager: MapManager<WebGLMapSquare>,
@@ -292,6 +308,7 @@ export class SceneRaycaster {
     raycast(ray: Ray, options?: SceneRaycastOptions): SceneRaycastHit[] {
         const hits: SceneRaycastHit[] = [];
         this.resolvedLocTypeCache.clear();
+        this.mouseFrameRay = undefined;
 
         const maxDistance =
             typeof options?.maxDistance === "number"
@@ -500,12 +517,21 @@ export class SceneRaycaster {
         let nextY = dz !== 0 ? (stepY > 0 ? tileY + 1 - z0 : z0 - tileY) * deltaY : Infinity;
 
         // Adjacent ray tiles share most neighbours; mark (plane, x, y) without hashing each lookup.
-        const visitedAnchors = new Uint8Array(Scene.MAX_LEVELS * mapTileSpan * mapTileSpan);
-        const resolvedLocTypes = new Map<number, LocType>();
+        const anchorCount = Scene.MAX_LEVELS * mapTileSpan * mapTileSpan;
+        if (this.visitedAnchors.length < anchorCount) this.visitedAnchors = new Uint8Array(anchorCount);
+        const visitedAnchors = this.visitedAnchors;
+        visitedAnchors.fill(0, 0, anchorCount);
+        const resolvedLocTypes = this.resolvedLocTypes;
+        resolvedLocTypes.clear();
 
         const maxSteps = (mapTileSpan * 2 + 2) | 0;
+        // The anchors around the last tile are all visited, so after a step only the row or column
+        // it uncovers is new, while the planes searched stay the same.
+        let movedX = 0;
+        let movedY = 0;
+        let lastPlanes = -1;
         for (let step = 0; step <= maxSteps; step++) {
-            this.collectTileHits(
+            lastPlanes = this.collectTileHits(
                 map,
                 ray,
                 tileX,
@@ -517,19 +543,30 @@ export class SceneRaycaster {
                 basePlane,
                 locPlaneLimit,
                 roofHover,
+                movedX,
+                movedY,
+                lastPlanes,
             );
             if (tileX === endTileX && tileY === endTileY) break;
             if (nextX < nextY) {
                 tileX += stepX;
                 nextX += deltaX;
+                movedX = stepX;
+                movedY = 0;
             } else {
                 tileY += stepY;
                 nextY += deltaY;
+                movedX = 0;
+                movedY = stepY;
             }
             if (tileX < baseX || tileX > mapMaxTileX || tileY < baseY || tileY > mapMaxTileY) break;
         }
     }
 
+    /**
+     * Returns the planes it searched for locs, packed. Given those of the tile before
+     * (`lastPlanes`) and the step from it, it skips the anchors that tile already covered.
+     */
     private collectTileHits(
         map: WebGLMapSquare,
         ray: Ray,
@@ -542,10 +579,13 @@ export class SceneRaycaster {
         basePlane?: number,
         locPlaneLimit?: number,
         roofHover = false,
-    ): void {
+        movedX = 0,
+        movedY = 0,
+        lastPlanes = -1,
+    ): number {
         const local = this.getMapLocalTile(map, worldTileX, worldTileY);
         if (!local) {
-            return;
+            return -1;
         }
         const baseX = map.getRenderBaseTileX();
         const baseY = map.getRenderBaseTileY();
@@ -618,16 +658,22 @@ export class SceneRaycaster {
         // like doors register reliably across their full silhouette.
         // Search range must cover both multi-tile footprints (negative offsets) AND
         // locs whose models extend beyond their footprint in any direction (e.g. sails).
-        const LOC_SEARCH_RANGE = 6;
         const mapTileSpan = map.getLocalTileSpan();
         const startPlane = typeof interactionLevel === "number" ? interactionLevel : 0;
         const endPlane = locPlaneLimit === undefined
             ? (interactionLevel ?? (Scene.MAX_LEVELS - 1)) + 1
             : Math.min(Scene.MAX_LEVELS, locPlaneLimit + 1);
 
+        const planes = startPlane * (Scene.MAX_LEVELS + 1) + endPlane;
+        const stepped = visitedAnchors !== undefined && planes === lastPlanes;
+        const fromDx = stepped && movedX > 0 ? LOC_SEARCH_RANGE : -LOC_SEARCH_RANGE;
+        const toDx = stepped && movedX < 0 ? -LOC_SEARCH_RANGE : LOC_SEARCH_RANGE;
+        const fromDy = stepped && movedY > 0 ? LOC_SEARCH_RANGE : -LOC_SEARCH_RANGE;
+        const toDy = stepped && movedY < 0 ? -LOC_SEARCH_RANGE : LOC_SEARCH_RANGE;
+
         for (let level = startPlane; level < endPlane; level++) {
-            for (let anchorDx = -LOC_SEARCH_RANGE; anchorDx <= LOC_SEARCH_RANGE; anchorDx++) {
-                for (let anchorDy = -LOC_SEARCH_RANGE; anchorDy <= LOC_SEARCH_RANGE; anchorDy++) {
+            for (let anchorDx = fromDx; anchorDx <= toDx; anchorDx++) {
+                for (let anchorDy = fromDy; anchorDy <= toDy; anchorDy++) {
                     const anchorLocalX = localX + anchorDx;
                     const anchorLocalY = localY + anchorDy;
                     if (
@@ -675,7 +721,9 @@ export class SceneRaycaster {
                         // SceneBuilder.addLoc does; a multiloc's current form (locType) only
                         // swaps the model and the menu. The Giants' Foundry mould jig is a 3x3
                         // parent with 1x1 forms, so sizing it by its form picked a tile away.
-                        const placedType = this.osrsClient.locTypeLoader?.load(locId) ?? locType;
+                        const placedType = locType.id === locId
+                            ? locType
+                            : this.osrsClient.locTypeLoader?.load(locId) ?? locType;
                         let sizeX = Math.max(
                             1,
                             typeof placedType.sizeX === "number" ? placedType.sizeX : 1,
@@ -690,9 +738,6 @@ export class SceneRaycaster {
                             sizeY = tmp;
                         }
 
-                        const centerX = anchorWorldX + sizeX * 0.5;
-                        const centerZ = anchorWorldY + sizeY * 0.5;
-                        const groundY = this.sampleHeightAt(centerX, centerZ, level | 0);
                         const tileCenterX = (anchorWorldX << 7) + (sizeX << 6);
                         const tileCenterZ = (anchorWorldY << 7) + (sizeY << 6);
                         let entityX = tileCenterX;
@@ -713,6 +758,22 @@ export class SceneRaycaster {
                             entityZ += displacement * (diagonalOffset ? [-1, -1, 1, 1] : [0, -1, 0, 1])[rawRotation];
                         }
 
+                        const animated = this.animatedLocAt(
+                            map,
+                            locId,
+                            level,
+                            entityX - (baseX << 7),
+                            entityZ - (baseY << 7),
+                            locType.id | 0,
+                        );
+                        // Most locs near the ray are beside it: drop them before sampling the ground.
+                        if (rawType !== LocModelType.WALL_DECORATION_DIAGONAL_DOUBLE &&
+                            this.rayMissesLocFootprint(ray, locType, modelType, modelRotation, entityX, entityZ, animated)) {
+                            continue;
+                        }
+
+                        const groundY = this.sampleHeightAt(
+                            anchorWorldX + sizeX * 0.5, anchorWorldY + sizeY * 0.5, level | 0);
                         let tHit = this.intersectLocModel(
                             ray,
                             maxDistance,
@@ -722,14 +783,7 @@ export class SceneRaycaster {
                             entityX,
                             entityZ,
                             groundY,
-                            this.animatedLocAt(
-                                map,
-                                locId,
-                                level,
-                                entityX - (baseX << 7),
-                                entityZ - (baseY << 7),
-                                locType.id | 0,
-                            ),
+                            animated,
                         );
                         if (rawType === LocModelType.WALL_DECORATION_DIAGONAL_DOUBLE) {
                             // SceneLocs draws shape 8's opposite face without the decoration offset.
@@ -759,6 +813,7 @@ export class SceneRaycaster {
                 }
             }
         }
+        return planes;
     }
 
     private collectNpcHitsForMap(
@@ -793,33 +848,34 @@ export class SceneRaycaster {
             if (interactId < 0) continue;
             const npcPlane = npcEcs.getLevel(ecsId) | 0;
             let heightTiles = 0;
-            let isFishingSpot = false;
+            let npcType: NpcType | undefined;
             try {
-                let npcType: NpcType | undefined = this.osrsClient.npcTypeLoader.load(interactId);
+                npcType = this.osrsClient.npcTypeLoader.load(interactId);
                 while (npcType?.transforms) {
                     npcType = npcType.transform(this.osrsClient.varManager, this.osrsClient.npcTypeLoader);
                 }
                 // Model-less NPC spawns must not intercept objects behind their bounding box.
                 if (!npcTypeHasModel(npcType)) continue;
-                isFishingSpot = String(npcType.name ?? "").toLowerCase().includes("fishing spot");
                 // The scaled model's height; size is already the scaled footprint in tiles.
                 heightTiles = (this.npcHeightProvider?.(npcType.id) ?? 200) / 128;
             } catch {
                 // Retry after streamed definitions become available.
                 continue;
             }
-            const groundY = this.sampleStandingHeightAt(worldX, worldZ, npcPlane | 0,
-                npcFootprint(npcEcs, this.osrsClient.npcTypeLoader, ecsId));
             // ponytail: coarse cull before posing the model; assumes no animation reaches
             // further than the model's height past its footprint or above 1.5x its height.
             const reach = size * 0.5 + heightTiles;
-            const coarse = rayIntersectsBox(
+            if (!rayCrossesFootprint(ray, worldX - reach, worldZ - reach, worldX + reach, worldZ + reach)) continue;
+            const groundY = this.sampleStandingHeightAt(worldX, worldZ, npcPlane | 0,
+                npcFootprint(npcEcs, this.osrsClient.npcTypeLoader, ecsId));
+            const coarse = rayBoxEntry(
                 ray,
-                [worldX - reach, groundY - heightTiles * 1.5 - 0.5, worldZ - reach],
-                [worldX + reach, groundY + 0.5, worldZ + reach],
+                worldX - reach, groundY - heightTiles * 1.5 - 0.5, worldZ - reach,
+                worldX + reach, groundY + 0.5, worldZ + reach,
             );
-            if (!coarse || coarse.tMin > maxDistance) continue;
+            if (Number.isNaN(coarse) || coarse > maxDistance) continue;
 
+            const isFishingSpot = String(npcType.name ?? "").toLowerCase().includes("fishing spot");
             const serverId = npcEcs.getServerId(ecsId) | 0;
             let tHit: number | undefined;
             if (isFishingSpot) {
@@ -833,8 +889,10 @@ export class SceneRaycaster {
                     size,
                 );
             } else {
-                const triangles = this.npcTrianglesProvider?.(ecsId, serverId);
-                if (triangles && triangles.length >= 3) {
+                const triangles = this.npcPickTrianglesProvider
+                    ? this.npcPickTrianglesProvider(ecsId, serverId)
+                    : this.flattenPoints(this.npcTrianglesProvider?.(ecsId, serverId));
+                if (triangles && triangles.count >= 3) {
                     tHit = this.intersectNpcModel(ray, maxDistance, triangles, size === 1);
                 } else {
                     // Model still streaming: its footprint up to its height.
@@ -966,7 +1024,8 @@ export class SceneRaycaster {
         const n = pe.size();
         if (!n) return;
 
-        const byMap = new Map<number, number[]>();
+        const byMap = this.playersByMap;
+        for (const list of byMap.values()) list.length = 0;
         for (let i = 0; i < n; i++) {
             if (pe.getIsHidden(i)) continue;
             const worldViewId = pe.getWorldViewId(i) | 0;
@@ -1001,8 +1060,6 @@ export class SceneRaycaster {
                 const py = pe.getY(pid) | 0;
                 const interactId = PLAYER_INTERACT_BASE + (indexInMap & 0x7fff);
                 const playerPlane = pe.getLevel(pid) | 0;
-                // The deck scene gives the height; the box goes where the deck is drawn.
-                const groundY = this.sampleStandingHeightAt(px / 128.0, py / 128.0, playerPlane | 0, playerFootprint(pe, pid));
                 let worldX = px / 128.0;
                 let worldZ = py / 128.0;
                 const worldViewId = pe.getWorldViewId(pid) | 0;
@@ -1012,24 +1069,21 @@ export class SceneRaycaster {
                     worldX = projected.x / 128.0;
                     worldZ = projected.y / 128.0;
                 }
+                const minX = worldX - PLAYER_PICK_HALF_SIZE;
+                const maxX = worldX + PLAYER_PICK_HALF_SIZE;
+                const minZ = worldZ - PLAYER_PICK_HALF_SIZE;
+                const maxZ = worldZ + PLAYER_PICK_HALF_SIZE;
+                if (!rayCrossesFootprint(ray, minX, minZ, maxX, maxZ)) continue;
+
+                // The deck scene gives the height; the box goes where the deck is drawn.
+                const groundY = this.sampleStandingHeightAt(px / 128.0, py / 128.0, playerPlane | 0, playerFootprint(pe, pid));
                 const topY = groundY - Math.max(0.5, pe.getDefaultHeightTiles(pid) ?? 1.8);
                 const minY = Math.min(groundY, topY);
                 const maxY = Math.max(groundY, topY);
 
-                const min: [number, number, number] = [
-                    worldX - PLAYER_PICK_HALF_SIZE,
-                    minY,
-                    worldZ - PLAYER_PICK_HALF_SIZE,
-                ];
-                const max: [number, number, number] = [
-                    worldX + PLAYER_PICK_HALF_SIZE,
-                    maxY,
-                    worldZ + PLAYER_PICK_HALF_SIZE,
-                ];
-
-                const boxHit = rayIntersectsBox(ray, min, max);
-                if (!boxHit) continue;
-                const tHit = Math.max(boxHit.tMin, 0);
+                const entry = rayBoxEntry(ray, minX, minY, minZ, maxX, maxY, maxZ);
+                if (Number.isNaN(entry)) continue;
+                const tHit = Math.max(entry, 0);
                 if (tHit < 0 || tHit > maxDistance) continue;
 
                 hits.push({
@@ -1150,7 +1204,7 @@ export class SceneRaycaster {
         if (!index) {
             index = new Map();
             for (const loc of animated) {
-                const key = `${loc.id | 0}|${loc.x | 0}|${loc.y | 0}`;
+                const key = animatedLocKey(loc.id, loc.x, loc.y);
                 const list = index.get(key);
                 if (list) list.push(loc);
                 else index.set(key, [loc]);
@@ -1159,8 +1213,8 @@ export class SceneRaycaster {
         }
         // The scene animates a multiloc under the form it draws: the Interdimensional rift is 11355 on
         // the map and animates as 11354.
-        const matches = index.get(`${locId | 0}|${sceneX | 0}|${sceneZ | 0}`)
-            ?? index.get(`${drawnId | 0}|${sceneX | 0}|${sceneZ | 0}`);
+        const matches = index.get(animatedLocKey(locId, sceneX, sceneZ))
+            ?? index.get(animatedLocKey(drawnId, sceneX, sceneZ));
         return matches?.find((entry) => (entry.level | 0) === (level | 0)) ?? matches?.[0];
     }
 
@@ -1180,8 +1234,11 @@ export class SceneRaycaster {
         const seqId = animated ? seqType?.id ?? -1 : locType.seqId;
         const seqFrame =
             seqId === -1 ? -1 : seqType && !seqType.isSkeletalSeq() ? animated!.frame | 0 : 0;
-        const key = `${locType.id | 0}|${modelType | 0}|${modelRotation | 0}|${seqId}|${seqFrame}`;
-        const cached = this.locModelMeshCache.get(key);
+        // Model types take 5 bits, rotations 3, frames 16.
+        const modelKey = (locType.id | 0) * 256 + (modelType | 0) * 8 + (modelRotation | 0);
+        const frameKey = (seqId + 1) * 65536 + seqFrame + 1;
+        let frames = this.locModelMeshCache.get(modelKey);
+        const cached = frames?.get(frameKey);
         if (cached) return cached;
 
         const locModelLoader = this.getInteractLocModelLoader();
@@ -1211,7 +1268,10 @@ export class SceneRaycaster {
         }
 
         const mesh = this.buildLocModelMesh(model);
-        if (mesh) this.locModelMeshCache.set(key, mesh);
+        if (mesh) {
+            if (!frames) this.locModelMeshCache.set(modelKey, frames = new Map());
+            frames.set(frameKey, mesh);
+        }
         return mesh;
     }
 
@@ -1275,6 +1335,26 @@ export class SceneRaycaster {
         };
     }
 
+    /** Whether the ray passes beside the loc's model at every height. False while it streams. */
+    private rayMissesLocFootprint(
+        ray: Ray,
+        locType: LocType,
+        modelType: LocModelType,
+        modelRotation: number,
+        entityX: number,
+        entityZ: number,
+        animated?: LocAnimated,
+    ): boolean {
+        const mesh = this.getLocModelMesh(locType, modelType, modelRotation, animated);
+        return mesh !== undefined && !rayCrossesFootprint(
+            ray,
+            entityX * MODEL_WORLD_SCALE + mesh.minX * MODEL_WORLD_SCALE,
+            entityZ * MODEL_WORLD_SCALE + mesh.minZ * MODEL_WORLD_SCALE,
+            entityX * MODEL_WORLD_SCALE + mesh.maxX * MODEL_WORLD_SCALE,
+            entityZ * MODEL_WORLD_SCALE + mesh.maxZ * MODEL_WORLD_SCALE,
+        );
+    }
+
     private intersectLocModel(
         ray: Ray,
         maxDistance: number,
@@ -1300,10 +1380,10 @@ export class SceneRaycaster {
         const minZ = baseZ + mesh.minZ * MODEL_WORLD_SCALE;
         const maxZ = baseZ + mesh.maxZ * MODEL_WORLD_SCALE;
 
-        const boxHit = rayIntersectsBox(ray, [minX, minY, minZ], [maxX, maxY, maxZ]);
-        if (!boxHit) return undefined;
+        const entry = rayBoxEntry(ray, minX, minY, minZ, maxX, maxY, maxZ);
+        if (Number.isNaN(entry)) return undefined;
 
-        const tBoxMin = Math.max(boxHit.tMin, 0);
+        const tBoxMin = Math.max(entry, 0);
         if (tBoxMin > maxDistance) return undefined;
 
         const frame = this.mouseFrame(ray);
@@ -1354,12 +1434,15 @@ export class SceneRaycaster {
     private intersectNpcModel(
         ray: Ray,
         maxDistance: number,
-        triangles: ReadonlyArray<readonly [number, number, number]>,
+        { points, count }: FlatPoints,
         boxOnly: boolean,
     ): number | undefined {
         let minX = Infinity, minY = Infinity, minZ = Infinity;
         let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-        for (const [x, y, z] of triangles) {
+        for (let i = 0; i < count; i++) {
+            const x = points[i * 3];
+            const y = points[i * 3 + 1];
+            const z = points[i * 3 + 2];
             if (x < minX) minX = x;
             if (x > maxX) maxX = x;
             if (y < minY) minY = y;
@@ -1383,17 +1466,23 @@ export class SceneRaycaster {
         if (boxOnly) return tBox;
 
         const frame = this.mouseFrame(ray);
-        const proj = this.projectionBuffer(triangles.length);
-        for (let i = 0; i < triangles.length; i++) {
-            const p = triangles[i];
-            projectToMouseFrame(frame, p[0], p[1], p[2], proj, i);
+        const proj = this.projectionBuffer(count);
+        for (let i = 0; i < count; i++) {
+            projectToMouseFrame(frame, points[i * 3], points[i * 3 + 1], points[i * 3 + 2], proj, i);
         }
         let bestT = Number.POSITIVE_INFINITY;
-        for (let i = 0; i + 2 < triangles.length; i += 3) {
+        for (let i = 0; i + 2 < count; i += 3) {
             const t = paddedFaceDepth(proj, frame.pad, i, i + 1, i + 2);
             if (t !== undefined && t <= maxDistance && t < bestT) bestT = t;
         }
         return Number.isFinite(bestT) ? bestT : undefined;
+    }
+
+    private flattenPoints(points: ReadonlyArray<readonly [number, number, number]> | undefined): FlatPoints | undefined {
+        if (!points) return undefined;
+        if (this.npcPoints.length < points.length * 3) this.npcPoints = new Float32Array(points.length * 3);
+        for (let i = 0; i < points.length; i++) this.npcPoints.set(points[i], i * 3);
+        return { points: this.npcPoints, count: points.length };
     }
 
     private projectionBuffer(vertexCount: number): Float32Array {
@@ -1410,6 +1499,13 @@ export class SceneRaycaster {
      * perpendicular to the ray (x/z, y/z) where the mouse ray sits at (0, 0).
      */
     private mouseFrame(ray: Ray): MouseFrame {
+        // One frame per raycast, which clears it first: every model the ray reaches uses the same.
+        if (this.cachedMouseFrame && this.mouseFrameRay === ray) return this.cachedMouseFrame;
+        this.mouseFrameRay = ray;
+        return this.cachedMouseFrame = this.buildMouseFrame(ray);
+    }
+
+    private buildMouseFrame(ray: Ray): MouseFrame {
         const dx = ray.direction[0];
         const dy = ray.direction[1];
         const dz = ray.direction[2];
@@ -1445,6 +1541,11 @@ export class SceneRaycaster {
             pad: 5 / focalPx,
         };
     }
+}
+
+/** A loc id and fine scene position as one exact number; positions stay within [-1024, 31744). */
+function animatedLocKey(id: number, sceneX: number, sceneZ: number): number {
+    return ((id | 0) * 32768 + (sceneX | 0) + 1024) * 32768 + (sceneZ | 0) + 1024;
 }
 
 type MouseFrame = {

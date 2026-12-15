@@ -838,7 +838,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public mobileLoginViewportBaselineWidth: number = 0;
     public mobileLoginViewportBaselineHeight: number = 0;
     public allowMobileLoginInputBlur: boolean = false;
-    public preserveMobileLoginInputModeOnBlur: boolean = false;
     public readonly LOGIN_FIELD_BASE_Y = 201 + 15 + 15 + 10;
 
     // Player interaction state moved to PlayerInteractionSystem
@@ -864,6 +863,14 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
                 ecsId,
                 serverId,
                 // Cache type for picking; the synthetic render type stays visual only.
+                npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
+                plane: 0,
+            });
+        this.sceneRaycaster.npcPickTrianglesProvider = (ecsId, serverId) =>
+            render.buildNpcPickTriangles(this, {
+                kind: "npc",
+                ecsId,
+                serverId,
                 npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
                 plane: 0,
             });

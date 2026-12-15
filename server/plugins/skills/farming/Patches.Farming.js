@@ -1568,16 +1568,18 @@ function advanceTime(event) {
     event.handledBy.push("Farming");
 }
 /**
- * "farming:growth-clock" { player, at, weeds, nextAt, period }: answered with the first of the player's growth
- * ticks after `at` and the time between them. Crops another plugin grows grow on this same clock: the Varrock
+ * "farming:growth-clock" { player, at, weeds, minutes, nextAt, period }: answered with the first of the player's
+ * growth ticks after `at` and the time between them. Crops another plugin grows grow on this same clock: the Varrock
  * palace garden of Garden of Tranquillity advanced on the ticks the player's allotments did (RSProx
  * GardenOfTraquility ticks 4684, 5678, 6186). `weeds` keeps OSRS's speed, as the patches' own weeds do.
+ * `minutes` asks for a longer cycle on the same grid and player offset (Brewing's 640 minutes, the hardwood
+ * trees' cycle); left out, it is the five-minute tick.
  * Store `nextAt` and step it by `period`, as patches do with theirs, so "agent:advance-time" can shift it.
  */
 function growthClock(request) {
     const { player, at } = request;
     if (!player || !Number.isFinite(at)) return;
-    const minutes = Data.FORMULAS.growth.tickMinutes;
+    const minutes = Number.isFinite(request.minutes) && request.minutes > 0 ? request.minutes : Data.FORMULAS.growth.tickMinutes;
     const { offset } = farmFor(player);
     request.period = request.weeds ? minutes * Model.MINUTE : Model.growthDuration(minutes);
     request.nextAt = Model.nextGrowth(at, minutes, offset, request.weeds ? 1 : undefined);

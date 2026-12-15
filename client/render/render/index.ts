@@ -225,7 +225,7 @@ export { getInteractNpcModelLoader } from "./interact/highlight";
 export { hasNoVisibleFaces } from "./interact/highlight";
 export { findVisualProxyModel } from "./interact/highlight";
 export { buildLocModelHighlightTriangles, buildLocModelHighlightParts, locModelParts } from "./interact/highlight2";
-export { buildNpcModelHighlightTriangles } from "./interact/highlight2";
+export { buildNpcModelHighlightTriangles, buildNpcPickTriangles } from "./interact/highlight2";
 export { buildModelTrianglePoints } from "./interact/highlight3";
 export { clearInteractHighlightActiveTarget } from "./interact/highlight3";
 export { clearInteractHighlightHoverTarget } from "./interact/highlight3";

@@ -322,6 +322,28 @@ test("Terry takes only what he is shown, and the finale runs from invitation to 
   assert.equal(count(f, I.ANCIENT_TALISMAN), 0);
 });
 
+test("the museum shows the talisman and tablet once the quest is complete, at once and after a relog (#7366)", async (t) => {
+  const f = actor(t, 8);
+  const sent = new Map();
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendVarbit", (varbit, value) => { sent.set(varbit, value); return sender; });
+  const cases = () => [sent.get(3644), sent.get(3643)];
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.deepEqual(cases(), [0, 0], "vm_digsite_talisman and vm_digsite_tablet before the quest is done");
+  f.player.getInventory().adds(core.ItemIdentifiers.STONE_TABLET, 1);
+  await useOnNpc(f, core.ItemIdentifiers.STONE_TABLET, TERRY);
+  assert.equal(quest().getStage(f.player), 9);
+  assert.deepEqual(cases(), [1, 1]);
+  // Completed away from Terry (::quest, a quest pack): onReward still sends them.
+  quest().setStage(f.player, 8);
+  sent.clear();
+  quest().complete(f.player);
+  assert.deepEqual(cases(), [1, 1]);
+  sent.clear();
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.deepEqual(cases(), [1, 1]);
+});
+
 test("a lost stone tablet is back on its plinth", (t) => {
   const f = actor(t, 8);
   const I = core.ItemIdentifiers;

@@ -302,9 +302,10 @@ function runRegisteredTranscript(h, player, npcId, handler, choice = 'Ask about 
     return h.realStartTranscript(...args);
   };
   const event = { player, npcId, clickType: 1, definition: { getActions: () => ['Talk-to'] }, handled: false };
-  assert.equal(handler(event), true);
-  assert.equal(event.handled, true);
   withHarnessConditions(h, () => {
+    // Entry conditions are evaluated when the transcript starts, before the first advance.
+    assert.equal(handler(event), true);
+    assert.equal(event.handled, true);
     for (let step = 0; step < 300 && (player.manager.getCurrent() || player.prompt); step++) {
       if (player.prompt) {
         const prompt = player.prompt;
@@ -410,9 +411,12 @@ test('Mountain Dwarf QH milestones follow canonical accepted dialogue and replay
     runRegisteredTranscript(h, p, core.NpcIdentifiers.EMILY, dwarfTalk, [
       'What can you tell me about dwarves and ale?',
       'I could offer you some in return, how about 100 gold?',
+      'Sorry, that chocolate is mine.',
       'Goodbye.',
     ]);
     assertLatestVarbit(p, 1892, 10, 'declining bartender barter leaves its milestone unchanged');
+    assert.equal(p.items.get(core.ItemIdentifiers.CHOCOLATE_BAR), 1);
+    assert.equal(p.items.get(core.ItemIdentifiers.COINS), 50);
     h.api.emitCustomEvent('npc-dialogue:line', { player: p, npcId: core.NpcIdentifiers.EMILY,
       text: 'Mmmmm... the secret is in the gold. Drop a gold coin into asgarnian ale and you\'ll get this weird golden ale that the dwarves seem to love, I think they\'re genetically attracted to gold.' });
     assertLatestVarbit(p, 1892, 20);
@@ -802,9 +806,14 @@ test('Awowogei QH stages follow imported dialogue and earned meal items', () => 
     death({ killer: p, npcId: core.NpcIdentifiers.BIG_SNAKE });
     assertLatestVarbit(p, 1914, 20);
     assertLatestVarbit(p, 1917, 10, 'the source-named snake fact survives independently of inventory');
+    // The death gives the carried corpse; the recipe still needs both fillings.
+    assert.equal(p.items.get(itemId.SNAKE_CORPSE), 1);
     p.items.set(itemId.SLICED_RED_BANANA, 1);
+    p.items.set(itemId.TCHIKI_NUT_PASTE, 1);
     const items = h.itemOnItem.find(handler => handler.name === 'handleAwowogeiItems');
     items({ player: p, usedItemId: itemId.SNAKE_CORPSE, usedWithItemId: itemId.SLICED_RED_BANANA, handled: false });
+    assertLatestVarbit(p, 1914, 20, 'one ingredient alone does not complete the recipe');
+    items({ player: p, usedItemId: itemId.SNAKE_CORPSE, usedWithItemId: itemId.TCHIKI_NUT_PASTE, handled: false });
     assertLatestVarbit(p, 1914, 30);
 
     p.equipment.set(core.Equipment.WEAPON_SLOT, itemId.ZOMBIE_MONKEY_GREEGREE);
@@ -1199,9 +1208,13 @@ test('the Wise Old Man briefing replays after cancel and claims only its accepte
       ['Could I have some free stuff, please?', 'Ok, what do you want me to do?']);
     assert.equal(p.attrs.get('recipe-for-disaster:amik-wom-briefed'), undefined,
       'the repeated text in the different free-stuff branch is not the accepted briefing');
-    const lines = runRegisteredTranscript(h, p, core.NpcIdentifiers.WISE_OLD_MAN, wise,
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.WISE_OLD_MAN, wise,
       'Is there anything I can do for you?');
-    assert.ok(lines.some(text => text.replace(/\s+/g, ' ').includes("This won't be a quest")), JSON.stringify(lines));
+    assert.equal(p.attrs.get('recipe-for-disaster:amik-wom-briefed'), undefined,
+      'the unrelated jobs option is not the Evil Chicken briefing');
+    const lines = runRegisteredTranscript(h, p, core.NpcIdentifiers.WISE_OLD_MAN, wise,
+      ["I'd just like to ask you something.", 'Strange beasts', 'The Evil Chicken', 'Thanks, maybe some other time.']);
+    assert.ok(lines.some(text => text.includes('very powerful creatures to guard his lair.')), JSON.stringify(lines));
     assert.equal(p.attrs.get('recipe-for-disaster:amik-wom-briefed'), 1);
     const later = { player: p, npcId: core.NpcIdentifiers.WISE_OLD_MAN, clickType: 1,
       definition: { getActions: () => ['Talk-to'] }, handled: false };

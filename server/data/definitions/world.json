@@ -26,6 +26,8 @@
     { "_description": "Edgeville Dungeon north of the Wilderness gate (Wilderness level 1-10)", "minX": 3072, "maxX": 3135, "minY": 9920, "maxY": 9999, "z": 0, "tags": ["pvp"] },
     { "_description": "Revenant Caves (singles-plus in OSRS)", "minX": 3136, "maxX": 3271, "minY": 10036, "maxY": 10249, "z": 0, "tags": ["pvp"] },
     { "_description": "Wilderness Slayer Cave (Wilderness levels 17-32, multi-combat)", "minX": 3328, "maxX": 3455, "minY": 10048, "maxY": 10175, "z": 0, "tags": ["pvp", "multi-combat"] },
+    { "_description": "The Fremennik Isles troll cave, down to the rope bridge (Wiki: Ice Troll Caves)", "minX": 2374, "maxX": 2410, "minY": 10264, "maxY": 10300, "z": 1, "tags": ["multi-combat"] },
+    { "_description": "The Fremennik Isles troll cave, regular ice trolls from the western entrance (Wiki: Ice Troll Caves)", "minX": 2398, "maxX": 2426, "minY": 10249, "maxY": 10292, "z": 1, "tags": ["multi-combat"] },
     { "_description": "Callisto's Den (Wilderness level 40, multi-combat)", "minX": 3328, "maxX": 3391, "minY": 10304, "maxY": 10367, "z": 0, "tags": ["pvp", "multi-combat"] },
     { "_description": "Vet'ion's Rest (Wilderness level 35, multi-combat)", "minX": 3264, "maxX": 3327, "minY": 10176, "maxY": 10239, "z": 1, "tags": ["pvp", "multi-combat"] },
     { "_description": "Silk Chasm, Venenatis's lair (Wilderness level 35, multi-combat)", "minX": 3392, "maxX": 3455, "minY": 10176, "maxY": 10239, "z": 2, "tags": ["pvp", "multi-combat"] },

@@ -502,6 +502,18 @@ function rollInterval(pickaxe, rock) {
   return rock?.rollTicks ? Math.max(rock.rollTicks, ticks) : ticks;
 }
 
+/** player -> where they are in a rock's `pace`, kept between clicks so that a new click does not start it over. */
+const PACE_STEPS = new WeakMap();
+
+/** Ticks to a session's next roll: a rock's own `pace` (ticks, cycled through), whatever the pickaxe, else the pickaxe's. */
+function nextRollInterval(player, state) {
+  const { pace } = state.rock;
+  if (!pace) return rollInterval(state.pickaxe, state.rock);
+  const step = ((PACE_STEPS.get(player) ?? -1) + 1) % pace.length;
+  PACE_STEPS.set(player, step);
+  return pace[step];
+}
+
 function wearsChargedGlory(player) {
   const amulet = player.getEquipment().getItems()[Equipment.AMULET_SLOT];
   if (!amulet || amulet.getId() <= 0) return false;
@@ -927,9 +939,17 @@ function outcomeAmount(player, outcome) {
   return outcome.min + Math.floor(Math.random() * (outcome.max - outcome.min + 1));
 }
 
-/** One ore a success, or two from a rock's `doubleFromLevel` (rubium splinters at 72, the visible level). */
+/**
+ * One ore a success, or two from a rock's `doubleFromLevel` (rubium splinters at 72, the visible level). A rock with
+ * `amountByLevel` (`{ from, min, max }` bands, best first) gives that many, never more than the free slots.
+ */
 function oreAmount(player, rock) {
   if (rock.essenceByLevel) return AncientEssence.essenceAmount(getMiningLevel(player));
+  if (rock.amountByLevel) {
+    const level = getMiningLevel(player);
+    const { min, max } = rock.amountByLevel.find(({ from }) => level >= from) ?? rock.amountByLevel.at(-1);
+    return Math.max(1, Math.min(player.getInventory().getFreeSlots(), min + Math.floor(Math.random() * (max - min + 1))));
+  }
   return rock.doubleFromLevel !== undefined && getMiningLevel(player) >= rock.doubleFromLevel ? 2 : 1;
 }
 
@@ -1016,7 +1036,7 @@ class MiningTask extends Task {
         continue;
       }
       // Content may mine faster ("skills:action-interval", a league relic's 2-tick pace).
-      state.nextRollTick = this.cycle + actionInterval(pluginApi, player, Skill.MINING, "mine", rollInterval(pickaxe, state.rock));
+      state.nextRollTick = this.cycle + actionInterval(pluginApi, player, Skill.MINING, "mine", nextRollInterval(player, state));
       SkillingTimer.roll(player, state.nextRollTick, this.cycle);
       player.performAnimation(swingAnimation(state.pickaxe, state.rock));
 

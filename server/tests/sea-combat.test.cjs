@@ -1024,6 +1024,29 @@ test("a cannon's flash plays on its deck tile by its rotation; the ball leaves t
   }
 });
 
+test("an Ancient burst or barrage cast from the deck shows its projectile falling on the sea creature", (t) => {
+  const player = captain();
+  const { boat, owned, loc, hotspot } = aboardWithCannon(player);
+  const osprey = seaNpc(OSPREY, outboard(boat, owned, hotspot.id, loc, 4));
+  const { CombatSpells } = require("../dist/game/content/combat/magic/CombatSpells");
+  player.getSize = () => 1;
+  t.mock.method(World, "forEachNetworkPlayer", (fn) => fn(player));
+  try {
+    for (const name of ["ICE_RUSH", "ICE_BURST", "ICE_BARRAGE", "SMOKE_BARRAGE"]) {
+      player.sent.length = 0;
+      const projectile = CombatSpells[name].castProjectile(player, osprey);
+      projectile.sendProjectile();
+      assert.equal(player.sent.filter(([key]) => key === "sendProjectile").length, 1, `${name} is sent to the caster`);
+    }
+    const fall = CombatSpells.ICE_BARRAGE.castProjectile(player, osprey);
+    assert.ok(fall.start.equals(osprey.getLocation()), "it falls from the creature's tile at sea");
+    assert.equal(fall.privateArea, null, "in the main world, not the deck");
+  } finally {
+    World.getNpcs().remove(osprey);
+    leave(player);
+  }
+});
+
 test("a netted corpse is pulled a tile a tick towards the player, then looted (rsprox)", () => {
   const player = captain();
   const { boat, owned, loc, hotspot } = aboardWithCannon(player);

@@ -85,6 +85,7 @@ class FakeMob {
   setMobileInteraction(mobile) { this.interaction = mobile; return this; }
   setUntargetable(value) { this.untargetable = value; }
   setScriptedMovement(value) { this.scripted = value; }
+  setHealthBar(bar) { this.healthBar = bar; }
 }
 
 class FakeNpc extends FakeMob {
@@ -414,6 +415,20 @@ test('a run saved by someone already out of the arena is dropped on login, not r
   assert.equal(player.getAttribute(run.ATTR_WAVE), null);
   assert.equal(player.getAttribute(run.ATTR_SUPPORTS), null);
   assert.equal(player.getLocation().getX(), 3222, 'and they are not pulled in');
+});
+
+test('a login back into a saved run skips the welcome screen; one outside the arena or without a run does not', () => {
+  const skips = (wave, at) => {
+    const player = new FakePlayer(wave === null ? {} : { [run.ATTR_WAVE]: wave });
+    player.moveTo(at);
+    const event = { player, skip: false };
+    run.skipWelcomeScreen(event);
+    return event.skip;
+  };
+  const arena = new Location(2271, 5353, 0); // live's resumed run logged back in here, straight into the arena
+  assert.equal(skips(66, arena), true);
+  assert.equal(skips(null, arena), false, 'no saved run: the login puts them outside, behind the welcome screen');
+  assert.equal(skips(66, new Location(3222, 3218, 0)), false, 'a run saved by someone already out of the arena');
 });
 
 test('the wave table has 69 waves built from the tier rule', () => {
@@ -984,6 +999,7 @@ test('TzKal-Zuk: the glyph shields, summons arrive on cue and his death wins the
   const { player, session } = startAt(69);
   tick(player, RESUME_TICKS + 4); // the transition's message box, then Zuk two ticks on
   const { zuk, glyph } = session.zuk;
+  assert.deepEqual(zuk.healthBar, { id: 22, width: 160 }, "Zuk's wide headbar, as live draws it over him");
   assert.equal(player.getMovementQueue().blocked, true);
   assert.ok(world.removedObjects.includes(30338));
   assert.equal(glyph.getHitpoints(), 600);

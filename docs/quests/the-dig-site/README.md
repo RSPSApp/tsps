@@ -47,6 +47,13 @@ level 1 needs the first exam, leather gloves and boots; level 2 the second exam 
 The player's tile picks the dig. Plot bounds are the soil placed in the cache. No capture of a
 dig: timing and animation are the level 3 stand-ins.
 
+## Museum displays follow-up · 2026-12-14
+
+Issue #7366, item 8: once the quest is complete the Varrock Museum's two cases (locs 12232 and
+12233) show the talisman and the stone tablet. The server sends `vm_digsite_talisman` (3644) and
+`vm_digsite_tablet` (3643) with the quest's other varbits, so characters who had already finished
+get them at login. The ids and the multilocs come from the cache; no recording was checked.
+
 ## Level 3 soil loot follow-up · 2026-12-08
 
 Issue #7366, item 3: completed level 3 digs now roll the ordinary loot table as well as the

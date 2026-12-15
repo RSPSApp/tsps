@@ -43,8 +43,16 @@ const JAD_DEATH_GRAPHIC = 453; // TZHAAR_INFERNO
 /** Recorded: the player cheers as Jad's body goes. */
 const CHEER = 862;
 const JAD_KILL_BONUS = 4000;
+// Recorded (rev 243, the ninth live run and the first): a healer that is not fighting the player still heals
+// Jad, on its every-4-tick turn, 5 hitpoints at a time — but the client is shown only the heal animation and
+// graphic 444 at height 256 on him: no hitsplat and no sound. His health bar is the witness: it runs 5 above
+// what his hitsplats account for per attempt (the ninth run 30 above by tick 108, its 6 attempts; the first 40
+// after 8), over the engine's 1-hitpoint regen, and the first run's attempts came with him above half health.
 const HEALER_HEAL = 5;
-const HEALER_HEAL_TICKS = 4;
+const HEALER_ATTEMPT_TICKS = 4; // the healer's attack speed: a silent heal, like an attack, sets the delay back by it
+// The healer's own tile against Jad's south-west tile: 6 or fewer heals (14 of the 76 recorded heals of Jad at
+// exactly 6), 7 never.
+const HEALER_HEAL_RANGE = 6;
 // Wiki (TzTok-Jad, Yt-HurKot): the healers come once Jad is under 150 hitpoints. Recorded: they came with the first hit
 // on him (a 0) after the one that took him there (his health bar at 17/30), the tick it landed: the hit that takes him
 // under 150 does not call them, the next does, whatever it deals.
@@ -285,6 +293,14 @@ function callHealers(player, session) {
     .filter(Boolean);
 }
 
+// A healer not fighting the player makes for Jad and, its own tile within HEALER_HEAL_RANGE of his south-west tile,
+// spends its attack turn on a silent heal in place of an attack: the heal animation and graphic 444 at height 256
+// on Jad are sent, the hitsplat and the sound are not, but he gains the 5 hitpoints all the same. As an attack,
+// the heal waits for the turn (its attack delay) and sets it back by the healer's attack speed, so the cadence is
+// every HEALER_ATTEMPT_TICKS ticks (rev 243, the ninth live run and the first: 16 attempts, some while still
+// walking in, two with him above half health).
+// A healer in combat heals him on its own attack turn instead, with the hitsplat and the sound (Monsters'
+// hurKotHeal).
 function tendJad(player, session) {
   const { PathFinder, Graphic } = core;
   const jad = session.jad;
@@ -293,11 +309,12 @@ function tendJad(player, session) {
   session.healers = session.healers.filter((healer) => healer.getHitpoints() > 0);
   if (session.healers.length > 0 && jad.getHitpoints() >= maxHp) session.jadHealedToFull = true;
   const cycle = core.World.getProcessCycle();
+  const to = jad.getLocation();
   for (const healer of session.healers) {
-    const distance = healer.calculateDistance(jad);
     const fighting = healer.getCombat().getTarget() != null;
     if (fighting) {
-      // Captures 83 and 551: all 21 of Jad's heals came with a healer beside him facing him, none from one fighting.
+      // Captures 83 and 551 (the HEALER_LOSES_PLAYER_* rule above); a healer in combat is also the one healing Jad,
+      // on its own attack turn.
       if (healer.calculateDistance(player) >= HEALER_LOSES_PLAYER_AT
           && cycle - Number(healer.getAttribute(ATTR_HEALER_LAST_HIT) ?? 0) >= HEALER_LOSES_PLAYER_TICKS) {
         healer.getCombat().reset();
@@ -306,16 +323,18 @@ function tendJad(player, session) {
       }
       continue;
     }
-    if (distance <= 1) {
-      if (cycle % HEALER_HEAL_TICKS === 0 && jad.getHitpoints() < maxHp) {
-        healer.setMobileInteraction?.(jad);
-        healer.performAnimation(new core.Animation(HEALER_HEAL_ANIM));
-        jad.performGraphic(Graphic.atHeight(HEAL_GRAPHIC, HEAL_GRAPHIC_HEIGHT));
-        jad.heal(HEALER_HEAL);
-        CombatAchievements.jadHealed(player);
-      }
-    } else {
-      PathFinder.calculateWalkRoute(healer, jad.getLocation().getX(), jad.getLocation().getY());
+    const from = healer.getLocation();
+    if (Math.max(Math.abs(from.getX() - to.getX()), Math.abs(from.getY() - to.getY())) > HEALER_HEAL_RANGE) {
+      PathFinder.calculateWalkRoute(healer, to.getX(), to.getY());
+    } else if (healer.getCombat().getAttackDelay() <= 0 && jad.getHitpoints() < maxHp) {
+      // Its attack turn, spent on the heal: the delay below is what keeps the cadence (an attack's own speed).
+      healer.getCombat().setAttackDelay(HEALER_ATTEMPT_TICKS);
+      healer.setMobileInteraction?.(jad);
+      healer.performAnimation(new core.Animation(HEALER_HEAL_ANIM));
+      jad.performGraphic(Graphic.atHeight(HEAL_GRAPHIC, HEAL_GRAPHIC_HEIGHT));
+      // The heal lands all the same, but silently: no hitsplat and no sound is sent.
+      jad.heal(Math.min(HEALER_HEAL, maxHp - jad.getHitpoints()));
+      CombatAchievements.jadHealed(player);
     }
   }
 }
@@ -424,7 +443,8 @@ function processRun({ player }) {
 
 /**
  * Jad's fall ends the run: his kill count as his death animation starts, his death graphic, the player's cheer as his
- * body goes, then the exit. Healers stay until the player leaves, as recorded.
+ * body goes, then the exit, which removes the healers still alive with it: recorded (rev 243, both runs) on the
+ * same tick the player leaves his arena, 3 ticks after his body.
  */
 function jadFalls(player, session, cycle) {
   const jad = session.jad;

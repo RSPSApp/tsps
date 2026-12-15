@@ -7,6 +7,7 @@ const RED = "<col=ff3045>";
 const SOUND_DAMAGE = 10700;
 const SOUND_CRYSTALS = 3821;
 const SOUND_PROFANE = 10454;
+const NPC_LIGHTNING = 15492; // sailing_sea_stormy_lightning_strike_boat
 const SPOTANIM_CRYSTALS = 3333; // crystal_flecked_shatter_spotanim
 const PROFANE_DAMAGE = 5;
 /** Wiki: the profane waters hit harder once the player has no Prayer left. */
@@ -21,6 +22,7 @@ const THIRST_DAMAGE = 12;
  * - `slows`: the boat is held to half a tile a tick.
  * - `interval`: ticks between its effects, the first as the boat enters.
  * - `message`, `sound`, `spotanim`: sent with each effect.
+ * - `deckNpc`: stands on the deck a moment with each effect.
  * - `ship(area)`, `player(player)`: the damage to the boat and to everyone aboard.
  * - `warning`: the first effect only says this.
  */
@@ -31,6 +33,7 @@ const KINDS = Object.freeze({
     interval: 12,
     message: "The sails are not strong enough to withstand the lightning in these stormy seas!",
     sound: SOUND_DAMAGE,
+    deckNpc: NPC_LIGHTNING,
     ship: () => 10,
   },
   jagged: {

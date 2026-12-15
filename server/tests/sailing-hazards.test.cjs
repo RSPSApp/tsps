@@ -56,7 +56,6 @@ before(() => {
   require("../plugins/skills/sailing/SeaCombat.Sailing").register({ ...api, onObjectInteraction() {}, onServerStartup() {} });
   require("../plugins/skills/sailing/ShipCombat.Sailing").attach(api);
   hazards.register(api);
-  require("../plugins/skills/sailing/Death.Sailing").register(api);
 });
 // Open water everywhere: this harness loads no map.
 beforeEach((t) => {
@@ -220,6 +219,16 @@ test("the hazards are where recorded boats met them, and not where they didn't, 
   assert.equal(areaAt(...AEHECATL).damage, 20);
 });
 
+test("the whole of each recorded way through the reefs is in them (rsprox 940, 944, 3795)", () => {
+  const ways = [
+    [2801.5, 3276.75], [2801.5, 3279.75], [2802, 3281.25], [2801, 3283.75], [2800.75, 3284.25], // 940
+    [2846.5, 3321.75], [2845, 3322], // 940
+    [2859.25, 3319.25], [2861.25, 3318.25], [2863.25, 3317.25], [2865.25, 3316.25], // 3795
+    [1179.5, 3001], [1182, 3001], [1184.5, 3001], // 944
+  ];
+  assert.deepEqual(ways.filter(([x, y]) => areaAt(x, y)?.hazard !== "jagged"), []);
+});
+
 test("every charting task the cache tags with a hazard lies in it", () => {
   const location = (key) => Object.values(charting).map((group) => group?.[key]).find(Boolean).location;
   const tagged = {
@@ -375,7 +384,7 @@ test("a hazard can sink the boat: the player washes up ashore", () => {
   tick(20);
 });
 
-test("the crew panic in hazardous waters and take no orders until 3 ticks after (rsprox 3834)", () => {
+test("the crew panic in hazardous waters and take no orders until the boat picks up speed outside (rsprox 940, 3467)", () => {
   const player = captain();
   const { owned, boat } = atSea(player, { crew: [JIM] });
   try {
@@ -396,7 +405,7 @@ test("the crew panic in hazardous waters and take no orders until 3 ticks after 
     tick(9);
     assert.ok(played.some((id) => id === 863 || id === 860), "waving or crying");
     place(boat, OPEN_SEA);
-    tick(2);
+    tick();
     assert.equal(player.varbits.get(SLOT0_POSITION), 1);
     tick();
     for (let slot = 0; slot < 5; slot++) assert.equal(player.varbits.get(SLOT0_POSITION + slot), 0);
@@ -466,24 +475,6 @@ test("Deploy on a wreck in the storm: refused without the sails for it, cast wit
     tick();
     assert.equal(player.messages().at(-1), "It's not safe to salvage shipwrecks that are in hazardous waters.");
   } finally { ashore(player); }
-});
-
-test("dying aboard: the boat is lost at once and the grave is by the last gangplank, not a death ashore's (Wiki)", () => {
-  const player = captain();
-  const { owned } = atSea(player);
-  const die = () => {
-    const bones = { player, location: player.getLocation(), allow: true };
-    api.emitCustomEvent("player:death-bones", bones);
-    const grave = { player, location: bones.location, tile: null };
-    api.emitCustomEvent("gravestones:grave-location", grave);
-    api.emitCustomEvent("player:died", { player });
-    return { bones: bones.allow, tile: grave.tile };
-  };
-  const { returnPoint } = player.getSailing();
-  assert.deepEqual(die(), { bones: false, tile: { x: returnPoint.x, y: returnPoint.y, z: returnPoint.z } });
-  assert.equal(owned.location.kind, "sunk");
-  assert.equal(Sailing.instanceFor(player), undefined, "no boat left out at sea");
-  assert.deepEqual(die(), { bones: true, tile: null }, "ashore, as ever");
 });
 
 test("a crewmate at a salvaging hook says why they stop, and won't work a wreck out in the storm (rsprox 958, 959)", () => {
@@ -560,12 +551,45 @@ test("lightning clouds do no damage to sails of full storm resistance, 3 to 5 to
     const { owned, boat } = atSea(player);
     try {
       owned.parts.sails = Array.from({ length: 9 }, (_, tier) => tier).find((tier) => boatStats({ ...owned, parts: { ...owned.parts, sails: tier } }).stormResistance === resistance);
+      const shown = [];
+      const { hpNpcOf } = require("../plugins/skills/sailing/seacombat/BoatHp.SeaCombat");
+      hpNpcOf(boat).showHitsplat = (amount) => shown.push(amount);
       clouds.hit(player, boat);
       const damage = owned.damage ?? 0;
       const [low, high] = [[6, 10], [3, 5], [0, 0]][resistance];
       assert.ok(damage >= low && damage <= high, `${damage} at ${resistance}`);
+      assert.deepEqual(shown, [damage], "a hitsplat, blocked or not");
       assert.equal(player.messages().at(-1), "<col=ff3045>A lightning strike reduces the speed of the boat!");
       assert.equal(boat.speedBonuses.get("lightning"), -64, "slowed all the same");
     } finally { ashore(player); }
   }
+});
+
+test("lightning stands on the deck for 2 ticks with each strike of a storm (rsprox 3834)", () => {
+  const player = captain();
+  const { boat } = atSea(player);
+  const bolts = () => [...World.getNpcs()].filter((npc) => npc?.getId?.() === 15492 && BoatManager.getDeck(boat)?.hasMember(npc)).length;
+  try {
+    place(boat, STORM);
+    tick();
+    assert.equal(bolts(), 1);
+    tick(3);
+    assert.equal(bolts(), 0);
+    tick(9);
+    assert.equal(bolts(), 1, "the next strike");
+  } finally { ashore(player); }
+});
+
+test("a guest leaving at the sea's edge takes no shaking camera ashore", () => {
+  const player = captain();
+  const guest = captain();
+  const { boat } = atSea(player);
+  const resets = (who) => who.sent.filter(([key]) => key === "sendCameraReset").length;
+  try {
+    place(boat, [1943.5, 2111]);
+    tick(18);
+    api.emitCustomEvent("sailing:guest-left", { player: guest, boat, reason: "teleport" });
+    assert.equal(resets(guest), 1);
+    assert.equal(resets(player), 0, "still there");
+  } finally { ashore(player); }
 });

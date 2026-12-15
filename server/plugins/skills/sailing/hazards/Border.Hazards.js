@@ -42,6 +42,11 @@ function tickBorder(boat, players, x, y) {
   }
 }
 
+/** One player gone from a boat still at the edge. */
+function calm(boat, player) {
+  if ((atEdge.get(boat) ?? 0) > RUMBLE_START) player.getPacketSender().sendCameraReset();
+}
+
 function leave(boat, players) {
   const ticks = atEdge.get(boat);
   if (ticks === undefined) return;
@@ -49,4 +54,4 @@ function leave(boat, players) {
   if (ticks > RUMBLE_START) for (const player of players) player.getPacketSender().sendCameraReset();
 }
 
-module.exports = { tickBorder, leave, beyond, BOUNDS, MESSAGE };
+module.exports = { tickBorder, leave, calm, beyond, BOUNDS, MESSAGE };

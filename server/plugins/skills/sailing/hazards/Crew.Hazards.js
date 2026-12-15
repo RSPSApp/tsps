@@ -3,7 +3,7 @@
 // The crew in hazardous waters (rsprox 3834, 940, 944 and others; Wiki, Sailing hazards): they
 // panic, dropping their jobs, and take no orders until the boat is out. The side panel shows it
 // (position 1, every crew slot), those at a salvaging hook say why, and a while in some wave or
-// cry. About 3 ticks after the boat leaves they are idle again: their orders are gone.
+// cry. As the boat picks up speed outside they are idle again: their orders are gone.
 // Ours: when each starts waving or crying (2 to 9 ticks in, as the two or three recorded did) and which.
 const common = require("../crew/Common.Crew");
 const lines = require("../crew/Lines.Crew");
@@ -11,7 +11,8 @@ const assign = require("../crew/Assign.Crew");
 const salvageCrew = require("../crew/Salvage.Crew");
 
 const { POSITION, VARBIT } = common;
-const CALM_TICKS = 3;
+/** The first faster tick out of the waters, the second safe one, finds them calm (rsprox 940, 3467). */
+const CALM_TICKS = 2;
 const EMOTES = [863, 860]; // emote_wave, emote_cry
 const EMOTE_TICKS = [2, 9];
 

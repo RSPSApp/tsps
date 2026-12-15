@@ -12,6 +12,7 @@ const areas = require("./hazards/Areas.Hazards");
 const { KINDS, RED } = require("./hazards/Kinds.Hazards");
 const crew = require("./hazards/Crew.Hazards");
 const border = require("./hazards/Border.Hazards");
+const { removeDeckNpc } = require("./SailingContent.Sailing");
 
 const LIMIT = "hazard";
 /** Half a tile a tick, in fine units. */
@@ -19,6 +20,8 @@ const HAZARD_SPEED = 64;
 const FINE = 128;
 /** How far off the boat's middle crystals shatter, in tiles (rsprox: 2 or 3). */
 const SHATTER_RANGE = 2;
+/** How long the lightning stands on the deck (rsprox 3834 ticks 535 to 537). */
+const DECK_STRIKE_TICKS = 2;
 const PRAYERS_BLOCKED = "You can't use prayers in these profane waters.";
 
 let pluginApi;
@@ -90,6 +93,19 @@ function shatter(player, boat, spotanim) {
   player.getPacketSender().sendGraphic(new Graphic(spotanim), new Location(boat.tileX + off(), boat.tileY + off(), 0));
 }
 
+/** Lightning on the deck: an NPC by the boat's middle, where its HP bar's stands (rsprox 3834, 1002175). */
+function strikeDeck(player, boat, npcId) {
+  const { BoatManager, CountdownTask, NPC, Sailing, TaskManager } = core();
+  const deck = BoatManager.getDeck(boat);
+  const spec = require("./seacombat/BoatHp.SeaCombat").HP_NPCS[Sailing.activeBoat(player)?.type];
+  if (!deck || !spec) return;
+  const npc = pluginApi.spawnNpc({ id: npcId, x: boat.deckBaseX + spec.tile.x, y: boat.deckBaseY + spec.tile.y, z: 0, owner: player });
+  if (!npc) return;
+  npc.setFlag?.(NPC.WALK_THROUGH_ENTITIES_FLAG, true);
+  deck.enter(npc);
+  TaskManager.submit(new CountdownTask(npc, DECK_STRIKE_TICKS, () => removeDeckNpc(pluginApi, boat, npc)));
+}
+
 /** The hazard's message and damage. */
 function strike(player, boat, area) {
   const kind = KINDS[area.hazard];
@@ -100,6 +116,7 @@ function strike(player, boat, area) {
     if (kind.player) hurt(each, kind);
   }
   if (kind.spotanim) shatter(player, boat, kind.spotanim);
+  if (kind.deckNpc) strikeDeck(player, boat, kind.deckNpc);
   if (!kind.ship) return;
   // As with the rapids: a boat lost on a trial only sends the player back.
   const onTrial = require("./barracudatrials/Common.BarracudaTrials").runs.has(player);
@@ -190,6 +207,11 @@ function blockPrayer(event) {
   event.message = PRAYERS_BLOCKED;
 }
 
+/** Anyone leaving a boat at the sea's edge leaves the shaking with it. */
+function guestLeft({ player, boat }) {
+  border.calm(boat, player);
+}
+
 function boatLeft({ player, boat }) {
   border.leave(boat, [player]);
   release(boat);
@@ -200,6 +222,7 @@ function register(api) {
   crew.attach(api);
   api.onPrayerDisabled(blockPrayer);
   api.onCustomEvent("sailing:left", boatLeft);
+  api.onCustomEvent("sailing:guest-left", guestLeft);
   api.core.BoatManager.onAfterTick(tickHazards);
 }
 

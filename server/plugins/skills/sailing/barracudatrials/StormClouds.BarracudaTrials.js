@@ -86,7 +86,8 @@ function hit(player, boat) {
   slowed.set(boat, SLOW_TICKS);
   const { stormResistance } = require("../BoatParts.Sailing").boatStats(common.core().Sailing.activeBoat(player));
   const damage = randomBetween(DAMAGE[Math.min(stormResistance, DAMAGE.length - 1)]);
-  if (damage > 0) require("../ShipCombat.Sailing").damagePlayerBoat(player, damage);
+  // None shows as a blocked hit (rsprox 939, 940).
+  require("../ShipCombat.Sailing").damagePlayerBoat(player, damage);
 }
 
 /** A walk of 1-4 tiles, a tile a tick, staying within 2 tiles of the cloud's spot. */

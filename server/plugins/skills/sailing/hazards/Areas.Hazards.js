@@ -26,7 +26,8 @@ function inPolygon(points, x, y) {
   return inside;
 }
 
-/** The hazard area at a point of the sea (world tiles, fractions and all), or undefined. No two overlap. */
+/** The hazard area at a point of the sea (world tiles, fractions and all), or undefined. Where the profane and
+ * sunbaked waters touch, the first in the file has it. */
 function areaAt(x, y) {
   return AREAS.find(({ bounds, points }) =>
     x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY && inPolygon(points, x, y));

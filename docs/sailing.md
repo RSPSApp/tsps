@@ -105,7 +105,7 @@ One state machine in core owns every transition, so no path can leave a boat hal
 | at sea | disembark at port B's gangplank | docked at B, where it is | move the player to B's landing tile; dispose the instance; set `returnPoint`; leave a moored boat there (below) |
 | at sea | teleport (any source) | sunk | dispose the instance; the teleport proceeds |
 | at sea | Escape (helm) | sunk | dispose the instance; move the player to `returnPoint` |
-| at sea | death | sunk | dispose the instance as the death takes effect; gravestone at `returnPoint` (`Death.Sailing.js`) |
+| at sea | death | sunk | dispose the instance as the death takes effect; gravestone at the last gangplank (`Death.Sailing.js`) |
 | at sea | logout / disconnect | at sea (saved) | save the boat's position and angle; dispose the instance |
 | at sea (saved) | login | at sea (aboard) | respawn the instance at the saved position; board the player |
 | sunk | shipwright retrieve at port P | docked at P | fee: raft 250 gp (PR 1 has no damage or facilities) |
@@ -208,7 +208,7 @@ own boat is checked once a tick, after the boats move.
 
 | Hazard | Kept off by | Effect | Source |
 | --- | --- | --- | --- |
-| Stormy | storm resistance (oak sails) | 10 to the boat every 12 ticks; no slow | 3834, 1002175 |
+| Stormy | storm resistance (oak sails) | 10 to the boat every 12 ticks, lightning (NPC 15492) on the deck for 2; no slow | 3834, 1002175 |
 | Jagged reefs | nothing | 5 (Crandor) or 20 (Aehecatl) to the boat every 15 ticks | 940, 944, 3467, 3795, 1002485 |
 | Crystal-flecked | adamant keel | 20 to the boat every 6 ticks, spotanim 3333 by it, sound 3821 | beta 1001238, Wiki |
 | Profane | nothing | 5 to the boat, the player and their Prayer every 12 ticks, 7 to a player with no Prayer left; no prayers; sound 10454 | beta 1001238, Wiki |
@@ -220,20 +220,26 @@ own boat is checked once a tick, after the boats move.
   3 tiles a tick to half of one).
 - The crew panic (position 1, all five crew slots and those aboard on the side panel), dropping their
   jobs; those at a hook say "It's not safe to salvage while in hazardous waters." (958, 959). They take
-  no orders until about 3 ticks after the boat is out, and are idle then.
+  no orders until the boat picks up speed outside, its second safe tick, and are idle then (940, 3467).
 - A wreck in waters the boat isn't safe in can't be salvaged, from outside them either (1002499).
   Protected boats salvage there as anywhere (3538 and many others).
-- Lightning clouds slow any boat, but do 3 to 5 damage at storm resistance 1 and none at 2 (939, 940).
+- Lightning clouds slow any boat, but do 3 to 5 damage at storm resistance 1 and a blocked 0 at 2 (939, 940).
 - The edge of the sea: "The seas here are dangerous. You cannot sail any further this way." every 5
   ticks, and from 16 ticks in sound 2218 and a camera shake every 6, until the boat turns back (966).
 - Hazards can sink the boat (its cargo is lost as in any capsize) and kill the player. Dying aboard
-  sinks the boat and puts the grave by the last gangplank (`Death.Sailing.js`; Wiki).
+  sinks the boat and puts the grave by the last gangplank, food included; a mooring point doesn't
+  count (`Death.Sailing.js`; Wiki; `server/tests/sailing-death.test.cjs`). An Ultimate Ironman's items
+  fall there too (ours, as is a guest's grave by the host's last gangplank).
 - **Areas** (`data/sea-hazards.json`): the cache has none, only the hazards' scenery, so each is a
   polygon around its scenery, fitted to some 45 recorded crossings (all within about 1.5 tiles) and to the charting
   tasks the cache tags with a hazard. In the beta, boats left the profane and sunbaked waters sooner
   than today's scenery ends; the areas follow the scenery.
+- Where the profane and sunbaked waters touch, the profane ones count (ours).
+- The sunbaked count is the boat's while it is out: logging back in at sea starts it over with the
+  warning. Live's isn't known.
+- The Wiki's general text has hazards slow every ship; its stormy seas don't, nor do the recordings (3834, 1002175).
 - Recorded difference: the beta's crystals didn't slow the boat; the Wiki says they do. The beta's
-  thirst took 7 the once; the Wiki says 12.
+  thirst took 7 the once; the Wiki's Sunbaked seas page says 12 (its hazards table 1 to 13).
 - Ours: the north edge of the sea; guests suffer what the captain does; the line a blocked prayer
   gives; when crew start waving or crying, and which; 6 to 10 from lightning without storm
   resistance; a crewmate's refusal of a wreck out in unsafe waters. The player's hit shows a tick

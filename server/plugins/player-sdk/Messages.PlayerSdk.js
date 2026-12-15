@@ -354,7 +354,75 @@ function emote(index, loop = false) {
   return { type: "emote", index, loop };
 }
 
+function movementInput(seq, dx, dy, rotation, duration, active, running) {
+  return { type: "movement_input", seq, dx, dy, rotation, duration, active, running };
+}
+
+function inventoryMove(from, to, widgetId) {
+  return { type: "inventory_move", from, to, ...(widgetId === undefined ? {} : { widgetId }) };
+}
+
+function bankMove(from, to, mode = "swap", tab) {
+  if (mode !== "swap" && mode !== "insert") throw new Error(`A bank move is "swap" or "insert", not ${mode}`);
+  return { type: "bank_move", from, to, mode, ...(tab === undefined ? {} : { tab }) };
+}
+
+function bankDepositEquipment() {
+  return { type: "bank_deposit_equipment" };
+}
+
+function chatFilter(publicMode, privateMode, tradeMode) {
+  return { type: "chat_filter", publicMode, privateMode, tradeMode };
+}
+
+function clanChat(text, clanType = 0) {
+  return { type: "clan_chat", clanType, text };
+}
+
+function clanChannelAction(action, name, value = 0) {
+  if (!["kick", "ban", "mute"].includes(action)) throw new Error(`A clan channel action is kick, ban or mute, not ${action}`);
+  return { type: "clan_channel_action", action, name, value };
+}
+
+function friendsChatAction(action) {
+  return { type: "friends_chat_action", action };
+}
+
+function reportAbuse(name, ruleId, mute = false) {
+  return { type: "report_abuse", name, ruleId, mute };
+}
+
+function widgetOpenClose(action, groupId, modal) {
+  return { type: "widget", action, groupId, ...(modal === undefined ? {} : { modal }) };
+}
+
+function widgetDrag(sourceWidgetId, sourceSlot, sourceItemId, targetWidgetId, targetSlot, targetItemId) {
+  return { type: "widget_drag", sourceWidgetId, sourceSlot, sourceItemId, targetWidgetId, targetSlot, targetItemId };
+}
+
+function examineNpc(id) {
+  return { type: "examine_npc", id };
+}
+
+function examineObject(id) {
+  return { type: "examine_object", id };
+}
+
+function interactionStop() {
+  return { type: "interaction_stop" };
+}
+
+function face({ rotation, x, y } = {}) {
+  return { type: "face", ...(rotation === undefined ? {} : { rotation }), ...(x === undefined ? {} : { x, y }) };
+}
+
+function localTrigger(widgetId, childIndex, itemId = -1, opcodeParam = 1, argsData = Buffer.alloc(0)) {
+  return { type: "local_trigger", widgetId, childIndex, itemId, opcodeParam, argsData };
+}
+
 module.exports = {
+  movementInput, inventoryMove, bankMove, bankDepositEquipment, chatFilter, clanChat, clanChannelAction, friendsChatAction,
+  reportAbuse, widgetOpenClose, widgetDrag, examineNpc, examineObject, interactionStop, face, localTrigger,
   INVENTORY_GROUP_ID, INVENTORY_ACTION_WIDGET_ID, PRAYER_GROUP_ID, COMBAT_GROUP_ID, EQUIPMENT_GROUP_ID,
   EQUIPMENT_SLOTS, VARP_COMBAT_STYLE, VARP_AUTO_RETALIATE, VARP_RUN, PLAYER_OPTIONS, SHOP_AMOUNTS,
   itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,

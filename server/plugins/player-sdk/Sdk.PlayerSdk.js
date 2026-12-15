@@ -1131,6 +1131,87 @@ class PlayerSDK {
     return this.send(Messages.emote(index, loop));
   }
 
+
+  /** A held movement key (direction dx, dy for `duration` ms, `active` while a key is down). Not a walk: the server hands it to whatever mode listens for it (a boat's helm), and ignores it elsewhere. */
+  sendMovementInput(seq, dx, dy, rotation = 0, duration = 600, active = true, running = false) {
+    return this.send(Messages.movementInput(seq, dx, dy, rotation, duration, active, running));
+  }
+
+  /** Drag an inventory item onto another slot (they swap places). */
+  sendMoveInventoryItem(from, to, widgetId) {
+    return this.send(Messages.inventoryMove(from, to, widgetId));
+  }
+
+  /** Drag a bank item to another slot, swapping or inserting (and into a tab). */
+  sendMoveBankItem(from, to, mode = "swap", tab) {
+    return this.send(Messages.bankMove(from, to, mode, tab));
+  }
+
+  /** Click Deposit worn items in the bank. */
+  sendBankDepositEquipment() {
+    return this.send(Messages.bankDepositEquipment());
+  }
+
+  /** Set the chat filters: public, private and trade chat modes (0 on, 1 friends, 2 off, 3 hide...). */
+  sendChatFilter(publicMode, privateMode, tradeMode) {
+    return this.send(Messages.chatFilter(publicMode, privateMode, tradeMode));
+  }
+
+  /** Say something in the clan chat channel the player is in. */
+  sendClanChat(text, clanType = 0) {
+    return this.send(Messages.clanChat(text, clanType));
+  }
+
+  /** Kick, ban or mute a member of the clan channel (the player needs the rank). */
+  sendClanChannelAction(action, name, value = 0) {
+    return this.send(Messages.clanChannelAction(action, name, value));
+  }
+
+  /** A friends chat or friends list click: `{ action: "join" | "leave" | "kick" | "add_friend" | "remove_friend" | "set_friend_rank" | "add_ignore" | "remove_ignore", name?, rank? }`. */
+  sendFriendsChatAction(action) {
+    return this.send(Messages.friendsChatAction(action));
+  }
+
+  /** Report a player for breaking a rule (optionally muting them for the reporter). */
+  sendReportAbuse(name, ruleId, mute = false) {
+    return this.send(Messages.reportAbuse(name, ruleId, mute));
+  }
+
+  /** Open or close an interface group by id (a client plugin or hotkey opening a tab or modal). */
+  sendWidgetOpenClose(action, groupId, modal) {
+    return this.send(Messages.widgetOpenClose(action, groupId, modal));
+  }
+
+  /** Drag an item from one widget slot to another (a bank tab, an inventory slot, an equipment slot). */
+  sendWidgetDrag(sourceWidgetId, sourceSlot, sourceItemId, targetWidgetId, targetSlot, targetItemId = -1) {
+    return this.send(Messages.widgetDrag(sourceWidgetId, sourceSlot, sourceItemId, targetWidgetId, targetSlot, targetItemId));
+  }
+
+  /** Click Examine on an NPC by its type id. */
+  sendExamineNpc(id) {
+    return this.send(Messages.examineNpc(id));
+  }
+
+  /** Click Examine on a map object by its id. */
+  sendExamineObject(id) {
+    return this.send(Messages.examineObject(id));
+  }
+
+  /** Cancel what the player is doing: stop walking, following, fighting and facing (a click on its own tile). */
+  sendInteractionStop() {
+    return this.send(Messages.interactionStop());
+  }
+
+  /** Turn the character: to a camera rotation (0-2047) or towards a tile. */
+  sendFace(target = {}) {
+    return this.send(Messages.face(target));
+  }
+
+  /** A raw interface trigger: a click on a child (and item) of a widget with the given option number (1-10). */
+  sendLocalTrigger(widgetId, childIndex, itemId = -1, opcodeParam = 1, argsData) {
+    return this.send(Messages.localTrigger(widgetId, childIndex, itemId, opcodeParam, argsData));
+  }
+
   /** Public chat. Long text is split into lines the chatbox takes (80 characters). */
   say(text) {
     const chunks = chunk(String(text), 80);

@@ -304,6 +304,22 @@ Raw writes: one message a client sends (`sdk.send*`). The return value means sen
 | `sdk.sendWorldEntityOption(index, clickType = 1)` | Click an option on a world entity (a ship) by index. |
 | `sdk.sendSetHeading(heading)` | Steer a boat at the helm: one of the 16 compass headings (0-15). |
 | `sdk.sendEmote(index, loop = false)` | Perform an emote by its index in the emote tab. |
+| `sdk.sendMovementInput(seq, dx, dy, rotation = 0, duration = 600, active = true, running = false)` | A held movement key (direction dx, dy for `duration` ms, `active` while a key is down). Not a walk: the server hands it to whatever mode listens for it (a boat's helm), and ignores it elsewhere. |
+| `sdk.sendMoveInventoryItem(from, to, widgetId)` | Drag an inventory item onto another slot (they swap places). |
+| `sdk.sendMoveBankItem(from, to, mode = "swap", tab)` | Drag a bank item to another slot, swapping or inserting (and into a tab). |
+| `sdk.sendBankDepositEquipment()` | Click Deposit worn items in the bank. |
+| `sdk.sendChatFilter(publicMode, privateMode, tradeMode)` | Set the chat filters: public, private and trade chat modes (0 on, 1 friends, 2 off, 3 hide...). |
+| `sdk.sendClanChat(text, clanType = 0)` | Say something in the clan chat channel the player is in. |
+| `sdk.sendClanChannelAction(action, name, value = 0)` | Kick, ban or mute a member of the clan channel (the player needs the rank). |
+| `sdk.sendFriendsChatAction(action)` | A friends chat or friends list click: `{ action: "join" \| "leave" \| "kick" \| "add_friend" \| "remove_friend" \| "set_friend_rank" \| "add_ignore" \| "remove_ignore", name?, rank? }`. |
+| `sdk.sendReportAbuse(name, ruleId, mute = false)` | Report a player for breaking a rule (optionally muting them for the reporter). |
+| `sdk.sendWidgetOpenClose(action, groupId, modal)` | Open or close an interface group by id (a client plugin or hotkey opening a tab or modal). |
+| `sdk.sendWidgetDrag(sourceWidgetId, sourceSlot, sourceItemId, targetWidgetId, targetSlot, targetItemId = -1)` | Drag an item from one widget slot to another (a bank tab, an inventory slot, an equipment slot). |
+| `sdk.sendExamineNpc(id)` | Click Examine on an NPC by its type id. |
+| `sdk.sendExamineObject(id)` | Click Examine on a map object by its id. |
+| `sdk.sendInteractionStop()` | Cancel what the player is doing: stop walking, following, fighting and facing (a click on its own tile). |
+| `sdk.sendFace(target = {})` | Turn the character: to a camera rotation (0-2047) or towards a tile. |
+| `sdk.sendLocalTrigger(widgetId, childIndex, itemId = -1, opcodeParam = 1, argsData)` | A raw interface trigger: a click on a child (and item) of a widget with the given option number (1-10). |
 | `sdk.sendSay(text)` | Say something in public chat. |
 | `sdk.sendPrivateMessage(name, text)` | Send a private message to a player. |
 

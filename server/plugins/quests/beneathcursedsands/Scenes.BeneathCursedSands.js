@@ -875,6 +875,18 @@ function createScenes(api, common, talk) {
     player.moveTo(new Location(...CAMP.exit));
   });
 
+  /**
+   * Escape, or a click on the world, while a scene plays keeps its line and its walk: each scene goes on only from its
+   * lines' continues, so a dropped chat would leave the player held in the copy. Not in the fights, nor with Osman
+   * after the Akh, where the player is free. Ours: no recording presses Escape or clicks in these scenes.
+   */
+  function keepScene(event) {
+    const state = playing.get(event.player);
+    if (state && !state.fight && state.kind !== "osman") event.handled = true;
+  }
+  api.onCustomEvent("interface:close", keepScene);
+  api.onCustomEvent("player:world-input", keepScene);
+
   api.onNpcDeath((event) => {
     const npc = event.npc;
     for (const [player, state] of playing) {

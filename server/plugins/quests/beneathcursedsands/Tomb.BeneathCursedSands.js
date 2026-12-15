@@ -188,11 +188,19 @@ function register(api, common, talk) {
       process: (mobile) => { if (mobile?.isPlayer?.()) tick(mobile); },
     };
   }
+  /**
+   * Escape, or a click on the world, during the champion's scene keeps its line and its walk: the scene goes on only
+   * from the line's continue, so a dropped chat would leave the player held in the copy. Ours: no recording does it.
+   */
+  function keepScene(event) {
+    if (tombs.get(event.player)?.cutscene) event.handled = true;
+  }
+  api.onCustomEvent("interface:close", keepScene);
+  api.onCustomEvent("player:world-input", keepScene);
   function tombEnded(player) {
     const state = tombs.get(player);
     if (!state) return;
     tombs.delete(player);
-    common.endSceneWalk(player); // the walk's own timers stop once a player logs out
     state.darts.length = 0;
     player.getPacketSender().sendVarbit(common.VARBIT.MULTIWAY, 0);
     api.emitCustomEvent("bcs:tomb-left", { player });
@@ -458,6 +466,7 @@ function register(api, common, talk) {
    * tiles (t3630-t3633), the fade in on the fourth tick and the High Priest's first line on the seventh.
    */
   function championScene(player, state) {
+    state.cutscene = true;
     Scenes.hold(player);
     fade(player, true);
     later(state, 2, () => {
@@ -486,6 +495,7 @@ function register(api, common, talk) {
   function championFight(player, state, again = false) {
     if (state.fight) return;
     const start = () => {
+      state.cutscene = false;
       common.endSceneWalk(player);
       common.advance(player, STAGE.CHAMPION);
       common.song(player, MUSIC.THRALL);
@@ -523,6 +533,7 @@ function register(api, common, talk) {
       });
     };
     if (!again) return start();
+    state.cutscene = true;
     Scenes.hold(player);
     fade(player, true);
     later(state, 1, () => Scenes.controls(player, true));

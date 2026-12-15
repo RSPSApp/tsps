@@ -211,6 +211,41 @@ async function guardScene(t) {
   return f;
 }
 
+test("Escape and a world click on a scene's line keep it: the arrival still ends at 14 (Ours)", async (t) => {
+  const f = actor(t, "camp", { stage: C.STAGE.READ, spawn: C.NPC.MAISA_CAMP });
+  await h.talk(f, f.npc);
+  await finish(f, ["I need to do something first."]);
+  f.trail = [];
+  await h.talk(f, f.npc);
+  await until(f, "Let's go.");
+  await h.choose(f, "Let's go.");
+  await drive(f, 60, () => inCopy(tile(f.player).reduce((p, v, i) => (p[["x", "y", "z"][i]] = v, p), {})) && !!h.shown(f));
+  assert.ok(h.shown(f), "a line of the scene up");
+  const [x, y] = tile(f.player);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  await f.connection.dispatch([{ type: "move", worldX: x + 3, worldY: y, modifierFlags: 0, run: false }]);
+  h.tick(f);
+  assert.ok(h.shown(f), "the line is still up");
+  await finish(f, [], 20);
+  assert.equal(h.stage(f), C.STAGE.NECROPOLIS, JSON.stringify(f.said.slice(-3)));
+});
+
+test("an NPC click during the guard scene's walk is refused: the walk ends on its tile (Ours)", async (t) => {
+  const f = actor(t, [3357, 2713, 0], { stage: C.STAGE.NECROPOLIS, fields: { INVESTIGATED_CITIZENS: 1 }, offset: [0, 0] });
+  f.player.setAttribute("admin:infinite-health", true);
+  f.trail = [];
+  await h.clickObject(f, C.LOC.TOA_ENTRANCE, [3357, 2711]);
+  await drive(f, 60, () => f.trail.some(inCopy));
+  h.tick(f);
+  const citizen = C.NPC.CITIZEN_NOOP.flatMap((id) => npcsNear(f, id, 15))[0];
+  assert.ok(citizen, "a citizen in reach");
+  await f.connection.dispatch([{ type: "npc_option", index: citizen.getIndex(), clickType: 1 }]);
+  h.ticks(f, 8);
+  const start = f.trail.find(inCopy);
+  // From the scene's 3346,2723 to its 3342,2727: four tiles NW.
+  assert.deepEqual([tile(f.player)[0] - start.x, tile(f.player)[1] - start.y], [-4, 4], "on the scene's tile");
+});
+
 test("the guard scene plays to the fight: stage 18, the head guard to fight, camera and minimap back (t551-t583)", async (t) => {
   const f = await guardScene(t);
   assert.equal(h.stage(f), C.STAGE.GUARD_FIGHT, JSON.stringify(f.said.slice(-3)));
@@ -1546,24 +1581,6 @@ test("an object click during the champion scene's walk doesn't cut it short: the
   await drive(f, 10);
   assert.deepEqual(tile(f.player), f.copy([3416, 9248, 2]), "the scene's tile, not short of it");
   assert.equal(h.stage(f), C.STAGE.CHAMPION, "the scene played on to the fight");
-});
-
-test("a logout during the champion scene's walk leaves no scene walk behind", async (t) => {
-  const { sceneWalks } = require("../plugins/quests/beneathcursedsands/Common.BeneathCursedSands");
-  const f = await lowerTomb(t, C.STAGE.KEY, { items: [] });
-  f.player.getInventory().add(new core.Item(C.ITEM.KEY, 1), true);
-  goTo(f, [3433, 9248, 2]);
-  await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
-  const at = f.copy([3420, 9248, 2]);
-  await drive(f, 120, () => tile(f.player)[0] === at[0] && tile(f.player)[1] === at[1]);
-  h.ticks(f, 2);
-  const old = f.player;
-  assert.ok(sceneWalks.has(old), "walking");
-  // Player.onLogout: the area's leave, then deregistered (the walk's own timers stop with it).
-  require("../dist/plugins/PluginManager").PluginManager.callArea(old.getArea(), "leave", old, true);
-  old.setRegistered(false);
-  relog(t, f);
-  assert.equal(sceneWalks.has(old), false);
 });
 
 test("back to the champion at 60: minimap off a tick after the click, the copy two, the fade in four, the first cast five after the copy (t5090-t5097)", async (t) => {

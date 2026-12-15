@@ -10,6 +10,13 @@ const B = "<col=000080>";
 const R = "<col=800000>";
 const red = (text) => `${R}${text}${B}`;
 
+// OURS: before the quest, the line the quest list's overview takes its start sentence from (no capture or
+// Wiki transcript has it; the quest's own line from before the rev 243 rebuild).
+const NOT_STARTED = [
+  `${B}I can start this quest by talking to the ${red("wanderer")}`,
+  `${B}in the desert north of Sophanem.`,
+];
+
 const START_DONE = [
   "<str>I spoke to a Wanderer in her camp north of the locked down",
   "<str>city of Sophanem, but she didn't take kindly to the presence",
@@ -162,7 +169,7 @@ function createJournal(state, common, { STAGE, VARBIT }) {
   function build(player, quest) {
     const s = quest.getStage(player);
     const get = (varbit) => state.get(player, varbit);
-    if (s <= STAGE.NOT_STARTED) return null;
+    if (s <= STAGE.NOT_STARTED) return [...NOT_STARTED];
     const lines = [];
     const add = (...parts) => { for (const part of parts) lines.push(...(Array.isArray(part) ? part : [part])); };
     if (s < STAGE.IN_SOPHANEM) {

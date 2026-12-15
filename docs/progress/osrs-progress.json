@@ -54703,12 +54703,15 @@
           "implementedIn": [
             "server/plugins/interface/Emotes.plugin.js",
             "server/src/main/typescript/elvarg/game/content/Emotes.ts",
-            "server/src/main/typescript/elvarg/game/model/Skillcape.ts"
+            "server/src/main/typescript/elvarg/game/model/Skillcape.ts",
+            "server/plugins/interface/data/emotes.json",
+            "server/tests/emote-unlocks.test.cjs"
           ],
           "devNotes": [
             "Main 62d662706: #1504 locked emotes refuse with their unlock message, as cache script 702 tests them; Drill Demon, Mime and Gravedigger unlocks are saved, and Fortis Salute follows Colosseum Glory. Holiday, Premier Shield, Uri, Relic and Crab dance emotes have no unlock source yet.",
             "Implemented in server/plugins/interface/Emotes.plugin.js: all 56 emote slots, skillcape/quest-cape/air-guitar checks, animation/graphic playback and the player:emote event.",
-            "The action flags are reapplied after login and gameframe remounts, including the Welcome Screen and Tutorial Island tab mounts."
+            "The action flags are reapplied after login and gameframe remounts, including the Welcome Screen and Tutorial Island tab mounts.",
+            "2026-12-15, branch fix/783-locked-emote-messages (https://github.com/RSPSApp/tsps/issues/783): clicking a locked emote shows the text the live game sends for it (birthday, Halloween, relic hunter, Fortis salute, and the Air Guitar cape refusal), and the four Stronghold of Security emotes open a second box naming where to unlock them. Verified against an RSProx capture of every locked slot, by server/tests/emote-unlocks.test.cjs (22 pass; the Stronghold test fails without the follow-up box). Not covered: the Idea emote (slot 28) assumes the other Stronghold emotes' text, and Premier Shield and Flex were unlocked on the recording character. All four tasks keep their statuses."
           ],
           "taskDetails": [
             {

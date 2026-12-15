@@ -6,8 +6,9 @@
  *
  * As the user's capture TheBirdsAndTheWasps (local 1002658, rev 243) has it (909-989, 1021, 2082-2084):
  * - Catch walks to the swarm and follows it; every tick the player is next to it they throw the net (seq 6606) and
- *   catch one sting, Hunter XP alternating 1 and 2 (killer wasps 2 and 3, Wiki); on a tick the swarm stands still the
- *   catch is doubled (two stings, both XP drops). The first catch plays swarm_appear (818), a doubled one after a
+ *   catch one sting, Hunter XP alternating 1 and 2 (killer wasps 2 and 3, Wiki); the second throw after the swarm
+ *   stops is doubled (two stings, both XP drops), once a stop (11 of 57 still throws: 934, 939 ... 2065; Wiki "catch it
+ *   twice when the swarm stops moving"); a swarm already still when Catch starts never doubles (2086-2088). The first catch plays swarm_appear (818), a doubled one after a
  *   moving one swarm_attack (819).
  * - After a while the swarm is enraged: its varbit goes to 2, swarm_buzz_2 (12856), the game's mesbox line and a
  *   message box "The wasps become enraged with you!", and catching stops (observed after 1 to 37 catches). The
@@ -62,14 +63,14 @@ function createWasps(api, common) {
     session.task.stop();
   }
 
-  /** The refusals, in the transcript's order; true when the player may catch. */
+  /** The refusals, in the transcript's order, each a message box (its {{tbox}}); true when the player may catch. */
   function ready(player, swarm) {
-    if (!common.wieldsNet(player)) return spam(player, "You need to be holding an insect net to catch these wasps."), false;
-    if (!common.wearsHat(player)) return spam(player, "The wasps sting you in the face. Some sort of protective hat is probably in order."), false;
+    if (!common.wieldsNet(player)) return box(player, "You need to be holding an insect net to catch these wasps."), false;
+    if (!common.wearsHat(player)) return box(player, "The wasps sting you in the face. Some sort of protective hat is probably in order."), false;
     if (common.level(player, Skill.HUNTER) < swarm.level) {
       return spam(player, `You need a Hunter level of at least ${swarm.level} to catch these wasps.`), false;
     }
-    if (!roomFor(player, swarm.sting)) return spam(player, "You need more inventory space to catch these wasps."), false;
+    if (!roomFor(player, swarm.sting)) return box(player, "You need more inventory space to catch these wasps."), false;
     return true;
   }
 
@@ -103,6 +104,8 @@ function createWasps(api, common) {
     if (player.getInteractingMobile?.() !== npc) return stop(player);
     const here = npc.getLocation();
     const moved = session.last ? !session.last.equals(here) : true;
+    if (session.last && moved) session.sawMove = true;
+    session.still = moved ? 0 : session.still + 1;
     session.last = here.clone();
     player.setPositionToFace(here);
     if (chebyshev(player.getLocation(), here) > 1) {
@@ -127,7 +130,9 @@ function createWasps(api, common) {
     else if (!moved && session.moved) sender.sendSound(SWARM_ATTACK, 1, 0);
     session.moved = moved;
     catchOnce(player, session);
-    if (!moved && roomFor(player, swarm.sting)) catchOnce(player, session);
+    // The second throw after a swarm this Catch saw moving stops is doubled, once a stop (934, 939, ... 2065); a swarm
+    // still from the start never doubles (2086-2088).
+    if (session.sawMove && session.still === 2 && roomFor(player, swarm.sting)) catchOnce(player, session);
     if (noticeFifty(player)) stop(player);
   }
 
@@ -135,7 +140,7 @@ function createWasps(api, common) {
   function start(player, npc, swarm) {
     stop(player);
     if (!ready(player, swarm)) return;
-    const session = { npc, swarm, count: 0, last: null, moved: true, task: null };
+    const session = { npc, swarm, count: 0, last: null, moved: true, sawMove: false, still: 0, task: null };
     // Not keyed to the player: the interaction that started it resets the player's keyed tasks once its handler
     // returns. tick() ends it when the player's interaction leaves the swarm.
     player.setMobileInteraction?.(npc);
@@ -152,7 +157,7 @@ function createWasps(api, common) {
   function spray(player, npc, swarm) {
     if (formFor(npc, player) !== swarm.furious) return false;
     if (!player.getInventory().contains(ITEM.REPELLENT)) {
-      spam(player, "You need to have some insect repellent to spray these wasps.");
+      box(player, "You need to have some insect repellent to spray these wasps.");
       return true;
     }
     stop(player);

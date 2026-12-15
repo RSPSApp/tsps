@@ -43,7 +43,7 @@ function actor(t, who, stage, { items = [], vars = {}, levels = 60, at } = {}) {
   f.npc = who in SPAWN ? h.spawn(f, SPAWN[who], AT[who]) : null;
   f.sent = [];
   const sender = f.player.getPacketSender();
-  for (const name of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendClientScript", "sendInterfaceScript", "mountSubInterface"]) {
+  for (const name of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendClientScript", "sendInterfaceScript", "mountSubInterface", "closeSubInterface", "sendTabInterface"]) {
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.sent.push({ tick: f.tick, name, args }); return original(...args); };
   }
@@ -325,6 +325,50 @@ test("A ground click on the scene's first line ends it as live did: fade, back a
   assert.equal(h.shown(f).text, "You wanna watch me rehome these bees?", "Bea offers it again (730)");
 });
 
+test("A widget click that takes a scene line away (an inventory Drop) ends the scene too; the side tabs close for it and come back (710, 715, 717)", async (t) => {
+  const f = actor(t, "bea", 20, { items: [[ITEM.STING, 5]] });
+  await h.talk(f, f.npc);
+  await h.continueLine(f);
+  const opened = f.sent.length;
+  await h.continueLine(f);
+  for (let i = 0; i < 20 && h.shown(f)?.text !== "Right, lets get these lil' fuzzy bumblers moved in."; i++) h.tick(f);
+  assert.notEqual(f.player.getPrivateArea?.() ?? null, null, "inside the copy");
+  assert.ok(f.sent.slice(opened).filter((call) => call.name === "closeSubInterface").length >= 9, "the nine side tabs close");
+  const slot = f.player.getInventory().getSlotForItemId(ITEM.STING);
+  const from = f.sent.length;
+  await f.connection.dispatch([{ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 7, slot, itemId: ITEM.STING }]);
+  for (let i = 0; i < 4; i++) h.tick(f);
+  assert.equal(f.player.getPrivateArea?.() ?? null, null, "out of the copy");
+  assert.deepEqual(at(f), [3314, 3376, 0]);
+  for (let i = 0; i < 8; i++) h.tick(f);
+  assert.equal(f.player.isBlockMovement?.() ?? false, false, "movement is given back");
+  assert.ok(f.sent.slice(from).filter((call) => call.name === "sendTabInterface").length >= 9, "the nine side tabs come back");
+  assert.equal(h.stage(f), 20);
+});
+
+for (const [when, between] of [["on a scene line", false], ["between its lines", true]]) {
+  test(`A death inside a scene (${when}) respawns the player where any death does, not at the farm`, async (t) => {
+    const f = actor(t, "bea", 20);
+    t.mock.method(h.PM, "emitShouldDropItemsOnDeath", () => false);
+    await h.talk(f, f.npc);
+    await h.continueLine(f);
+    await h.continueLine(f);
+    for (let i = 0; i < 20 && h.shown(f)?.text !== "Right, lets get these lil' fuzzy bumblers moved in."; i++) h.tick(f);
+    assert.notEqual(f.player.getPrivateArea?.() ?? null, null, "inside the copy");
+    if (between) {
+      await h.continueLine(f);
+      assert.equal(h.shown(f) ?? null, null, "no line up");
+    }
+    const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
+    core.TaskManager.submit(new PlayerDeathTask(f.player));
+    for (let i = 0; i < 12; i++) h.tick(f);
+    assert.equal(f.player.getPrivateArea?.() ?? null, null, "out of the copy");
+    assert.deepEqual(at(f), [3222, 3218, 0], "the respawn point");
+    assert.equal(f.player.isBlockMovement?.() ?? false, false, "movement is given back");
+    assert.equal(h.stage(f), 20);
+  });
+}
+
 test("A logout inside the birds scene saves the player at the farm with the stage unchanged, and Bea plays it again", async (t) => {
   const f = actor(t, "bea", 30, { vars: { 16849: 1 }, items: [[ITEM.STING, 50]] });
   await h.talk(f, f.npc);
@@ -407,10 +451,12 @@ test("Catch: refusals without a net, without a hat, with a full inventory; with 
   const wasps = swarm(f, 16475, [3314, 3366, 0]);
   assert.equal(wasps.getContentId(f.player), 3226);
   await h.talk(f, wasps);
-  assert.ok(texts(f).includes("You need to be holding an insect net to catch these wasps."), JSON.stringify(texts(f)));
+  assert.deepEqual([h.shown(f)?.who, h.shown(f)?.text], ["StatementDialogue", "You need to be holding an insect net to catch these wasps."], "a message box ({{tbox}})");
+  await finish(f);
   f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(ITEM.NET, 1));
   await h.talk(f, wasps);
-  assert.ok(texts(f).includes("The wasps sting you in the face. Some sort of protective hat is probably in order."));
+  assert.deepEqual([h.shown(f)?.who, h.shown(f)?.text], ["StatementDialogue", "The wasps sting you in the face. Some sort of protective hat is probably in order."], "a message box ({{tbox}})");
+  await finish(f);
   equipped(f);
   const random = Math.random;
   t.after(() => { Math.random = random; });
@@ -426,7 +472,7 @@ test("Catch: refusals without a net, without a hat, with a full inventory; with 
   equipped(full);
   const other = swarm(full, 16475, [3314, 3366, 0]);
   await h.talk(full, other);
-  assert.ok(texts(full).includes("You need more inventory space to catch these wasps."));
+  assert.deepEqual([h.shown(full)?.who, h.shown(full)?.text], ["StatementDialogue", "You need more inventory space to catch these wasps."], "a message box ({{tbox}})");
 });
 
 test("After the quest wasps stay catchable; killer wasps need 12 Hunter (Wiki, Killer wasp swarm)", async (t) => {
@@ -456,6 +502,30 @@ test("A Hunter 1 player wields the crate's insect net: the quest has no requirem
   await itemOption(f, ITEM.NET, "Wield");
   h.tick(f);
   assert.equal(f.player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT]?.getId(), ITEM.NET, JSON.stringify(texts(f)));
+});
+
+test("A swarm that stops gives one doubled catch, on the second throw after it stops; a swarm still from the start none (934-2065, 2086)", async (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0.5;
+  const perTick = async (moveAfter) => {
+    const f = actor(t, "bea", 55, { vars: { 16841: 1 }, at: [3312, 3366, 0] });
+    equipped(f);
+    const wasps = swarm(f, 16475, [3313, 3366, 0]);
+    await h.talk(f, wasps);
+    const got = [];
+    let last = count(f, ITEM.STING);
+    for (let i = 0; i < 6; i++) {
+      if (i === moveAfter) wasps.setLocation(new core.Location(3313, 3367, 0));
+      h.tick(f);
+      got.push(count(f, ITEM.STING) - last);
+      last = count(f, ITEM.STING);
+    }
+    return got;
+  };
+  // Moved on the first tick: that throw is single, the first still one single, the second doubled, then single.
+  assert.deepEqual(await perTick(0), [1, 1, 2, 1, 1, 1]);
+  assert.deepEqual(await perTick(-1), [1, 1, 1, 1, 1, 1], "never moved: no double");
 });
 
 test("Catch clicked five times a tick still throws once a tick (live: one throw a tick, 909-2084)", async (t) => {
@@ -505,7 +575,8 @@ test("An enraged swarm (varbit 2, sound 12856, message box) is calmed by Spray o
   assert.ok(!sounds(f).includes(818), "swarm_buzz_2 only on the enrage tick");
   await finish(f);
   await h.talk(f, wasps);
-  assert.ok(texts(f).includes("You need to have some insect repellent to spray these wasps."), JSON.stringify(texts(f)));
+  assert.deepEqual([h.shown(f)?.who, h.shown(f)?.text], ["StatementDialogue", "You need to have some insect repellent to spray these wasps."], "a message box ({{tbox}})");
+  await finish(f);
   f.player.getInventory().adds(ITEM.REPELLENT, 1);
   await h.talk(f, wasps);
   h.ticks(f, 2);
@@ -603,7 +674,7 @@ test("Five birds and 50 feathers: baw 40, the killer wasps cutscene (two message
 test("Darts: a sting on a feather before Bea asks is refused; at baw 45 ten a go, 0.5 XP each, killer darts at 15 Fletching (1644-1647)", async (t) => {
   const early = actor(t, "bea", 35, { items: [[ITEM.STING, 5], [ITEM.BROWN, 5]] });
   await useItems(early, ITEM.STING, ITEM.BROWN);
-  assert.ok(texts(early).includes("You are not sure how or why you would combine these two items."), JSON.stringify(texts(early)));
+  assert.deepEqual([h.shown(early)?.who, h.shown(early)?.text], ["DoubleItemStatementDialogue", "You are not sure how or why you would combine these two items."], "a message box ({{tbox}})");
   assert.equal(count(early, ITEM.DART), 0);
   const f = actor(t, "bea", 45, { vars: { 16853: 1 }, items: [[ITEM.STING, 50], [ITEM.BROWN, 50], [ITEM.FEATHER, 20]] });
   const before = xp(f, Skill.FLETCHING);
@@ -639,10 +710,11 @@ test("A feather on a made dart: 'Nothing interesting happens.' (2106)", async (t
   }
 });
 
-test("Inspect on a wasp dart: the transcript's line", async (t) => {
+test("Inspect on a wasp dart: the transcript's item box", async (t) => {
   const f = actor(t, "bea", 45, { items: [[ITEM.DART, 3]] });
   await itemOption(f, ITEM.DART, "Inspect");
-  assert.ok(texts(f).some((text) => text.startsWith("Some darts made using wasp stings.")), JSON.stringify(texts(f)));
+  assert.equal(h.shown(f)?.who, "ItemStatementDialogue", "an item box with the dart ({{tbox}})");
+  assert.match(h.shown(f)?.text ?? "", /^Some darts made using wasp stings\./);
 });
 
 test("Bea at baw 45: no darts gets the ask again, some darts her 'best o' a bad job', 50 the ending and the quest (1650-1684)", async (t) => {
@@ -889,4 +961,14 @@ test("The stage and the quest's own varbits survive a disk-format save and reloa
   assert.equal(varbit(g, VARBIT.WASP[0]), 2);
   assert.equal(varbit(g, VARBIT.BIRDS), 3);
   assert.equal(varbit(g, VARBIT.SPOKEN_BIRDS), 1);
+});
+
+test("The quest's world spawns: Bea at the crate, the dealer at the Grand Exchange, six swarms and twenty buzzards on the farm", () => {
+  const spawns = require("../data/definitions/npc-spawns.json");
+  const at = (id) => spawns.filter((spawn) => spawn.id === id);
+  assert.deepEqual(at(3216).map((s) => [s.x, s.y, s.level]), [[3313, 3376, 0]], "Farmer Bea");
+  assert.deepEqual(at(3219).map((s) => [s.x, s.y, s.level]), [[3188, 3494, 0]], "the bee dealer");
+  const farm = (s) => s.level === 0 && s.x >= 3264 && s.x <= 3328 && s.y >= 3343 && s.y <= 3407;
+  for (const id of [16475, 16476, 16477, 16478, 16876, 16877]) assert.equal(at(id).filter(farm).length, 1, `swarm ${id}`);
+  for (const id of [16878, 16880]) assert.equal(at(id).filter(farm).length, 10, `buzzards ${id}`);
 });

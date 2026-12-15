@@ -73,11 +73,15 @@ hidden, 1 Catch, 2 furious). They are kept in the persisted `baw:vars` attribute
   goes behind a fade and an empty chatbox, two ticks later the player is back at 3314,3376 with the cutscene
   state off, the fade lifts four ticks after that, and Bea offers the scene again. A logout inside a copy saves
   the player at the same tile with the stage unchanged. Each exit also runs cam_forceangle(240, 0), the camera
-  facing north (t717, t774, t1177, t1591).
+  facing north (t717, t774, t1177, t1591). The side tabs close when each scene opens and come back when it
+  ends (t710, t736, t1124, t1514; t717, t774, t1177, t1591). A scene line lost any other way (the run orb, a
+  widget click) ends the scene the same way, as live's dialog abort (t715). A death inside a scene leaves the
+  player at their respawn point, not the farm.
 - **The crate** (t848-t865): Take-from asks "What would you like to take?"; each pick hands its item with
   pick2 (2582) and an item box, Take everything all three. A full inventory gets the transcript's line.
 - **Wasps** (t909-t989): Catch follows the swarm; every tick next to it the net (seq 6606) catches a sting,
-  two when the swarm stood still; Hunter XP alternates 1 and 2 (killer wasps 2 and 3, Wiki). The swarm becomes
+  two on the second throw after the swarm stops (once a stop, t934-t2065; not for a swarm still from the start,
+  t2086); Hunter XP alternates 1 and 2 (killer wasps 2 and 3, Wiki). The swarm becomes
   enraged after a while (varbit 2, sound 12856, a message box); the enraging throw still catches one sting, and
   can be a Catch's first throw (t1021, t1035, t1045, t1059, t2075). One throw a tick, however often Catch is
   clicked (114 throws, never two in a tick). Spray or the repellent calms it (sound 1277),
@@ -94,7 +98,8 @@ hidden, 1 Catch, 2 furious). They are kept in the persisted `baw:vars` attribute
   ones need 17 (87.4 XP, 10-24 black feathers, Wiki). A snare catches the form its owner sees. Each catch at
   stage 35 adds to baw_birds_caught; the fifth with 50 brown feathers sets the notification and the line.
 - **Darts.** A sting on any feather makes up to ten (t1644-t1647): seq 15176 (15177 killer), 0.5 Fletching XP
-  a wasp dart and 2.5 a killer one, "You finish making N darts.". Before Bea asks, the Wiki's refusal. A feather
+  a wasp dart and 2.5 a killer one, "You finish making N darts.". Before Bea asks, the Wiki's refusal in a box showing the brown feather and the wasp sting; Inspect is an
+  item box with the dart (Wiki). A feather
   on a made dart gets live's "Nothing interesting happens." (t2106).
 - **Completion** (t1684): jingle 154, 1 Quest Point, 1,000 Hunter and 250 Fletching XP, "Ability to hunt wasps and honey
   buzzards", "Ability to fletch wasp darts", the insect net on the scroll. The darts are not taken.
@@ -106,7 +111,8 @@ hidden, 1 Catch, 2 furious). They are kept in the persisted `baw:vars` attribute
 
 ## Not capture-verified
 
-From the Wiki and the cache: the refusals without a net, a hat or room; the level gates (12 Hunter for killer
+From the Wiki and the cache: the refusals without a net, a hat or room, and without repellent to spray, each a
+message box as the transcript marks it; the level gates (12 Hunter for killer
 wasps, 15 Fletching for killer darts, with our wording); the enrage chance (ours, 1 in 16 a catch); the bee
 box's agitation chance (ours, 1 in 2 a cycle); the bird snares' catch rates; Swap-darts (goes straight to the
 darts answer); the journal at stages 20, 30, 40, 50 and after completion; a full inventory at every hand-out;

@@ -41,7 +41,7 @@ const SCENES = {
 };
 
 function createScenes(api, common) {
-  const { ActionDialogue, Animation, DialogueChainBuilder, Location, NpcDialogue, PlayerDialogue, StatementDialogue } = api.core;
+  const { ActionDialogue, Animation, DialogueChainBuilder, Location, NpcDialogue, PlayerDialogue, StatementDialogue, Task, TaskManager } = api.core;
   const cache = api.core.CacheDefinitions;
   const { loadTranscripts, startTranscript } = require("../QuestRuntime");
   const { PAGE, NPC, VARBITS } = common;
@@ -199,15 +199,45 @@ function createScenes(api, common) {
       { instance: DATA.instance, at: [at[2], at[3], 0], exit: DATA.exit });
     Scenes.controls(player, true, true);
     sceneVars(player, true);
+    // Live closes the side tabs for each scene and gives them back after it (710, 736, 1124, 1514; 717, 774, 1177,
+    // 1591), so no inventory, prayer or emote click can take a scene line away.
+    Scenes.hideTabs(player);
+    watch(player, state);
+  }
+
+  /**
+   * A scene line lost any other way (the run orb, a widget click that closes the chatbox without an interface:close)
+   * is live's dialog abort (trigger_ondialogabort, 715): checked each tick while the scene owns a line.
+   */
+  function watch(player, state) {
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (playing.get(player) !== state || state.over || !state.scene) return this.stop();
+        if (state.lineUp && !player.getDialogueManager().isActive()) {
+          this.stop();
+          abort(player, state);
+        }
+      }
+    })(1, state, false));
+  }
+
+  /** On the real farm the scene's copy stands for. */
+  function onFarm(location) {
+    return DATA.bounds.some(([x1, y1, x2, y2, z]) => location.getZ() === z
+      && location.getX() >= x1 && location.getX() <= x2 && location.getY() >= y1 && location.getY() <= y2);
   }
 
   /** Behind the fade: the real farm at the crate, facing Bea, with the cutscene state off (774, 1177, 1591). */
   function leave(player, state) {
     state.over = true;
     Scenes.end(player, false, { release: false });
-    player.moveTo(new Location(...DATA.exit));
-    Scenes.face(player, new Location(DATA.exitFaces[0], DATA.exitFaces[1], 0));
+    // A death's respawn during an abort's fade has already put the player elsewhere.
+    if (onFarm(player.getLocation())) {
+      player.moveTo(new Location(...DATA.exit));
+      Scenes.face(player, new Location(DATA.exitFaces[0], DATA.exitFaces[1], 0));
+    }
     Scenes.controls(player, false);
+    Scenes.restoreTabs(player);
     sceneVars(player, false);
     player.getPacketSender().sendCameraReset();
     // cam_forceangle(240, 0): the camera faces north at live's pitch after each scene (717, 774, 1177, 1591).
@@ -230,10 +260,13 @@ function createScenes(api, common) {
     if (!logout) {
       closeChat(player);
       Scenes.controls(player, false);
+      Scenes.restoreTabs(player);
       sceneVars(player, false);
       player.getPacketSender().sendCameraReset();
       Scenes.closeFade(player);
-      player.moveTo(new Location(...DATA.exit));
+      // Taken out of the copy by its end, the player stands on the farm: back to the crate. A death's respawn (or a
+      // teleport) already put them somewhere else, which stays.
+      if (onFarm(player.getLocation())) player.moveTo(new Location(...DATA.exit));
     }
   }
 

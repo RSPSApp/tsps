@@ -27,7 +27,7 @@ const SOUND = { AGITATE: 12855, STING: 12856, HIT: 519, SHAKE: 12858, PICK: 2582
 const DART_ANIM = { wasp: 15176, killer: 15177 };
 
 function createItems(api, common) {
-  const { Animation, ChatType, DialogueChainBuilder, HitDamage, HitMask, ItemStatementDialogue, Task, TaskManager, Skill, ItemIdentifiers: I } = api.core;
+  const { Animation, ChatType, DialogueChainBuilder, HitDamage, HitMask, ItemStatementDialogue, DoubleItemStatementDialogue, Task, TaskManager, Skill, ItemIdentifiers: I } = api.core;
   const { startTranscript, loadTranscripts, giveReward } = require("../QuestRuntime");
   const { PAGE, STAGE, ITEM, NPC, VARBITS, has } = common;
   const FEATHERS = new Set([I.FEATHER, I.YELLOW_FEATHER, I.ORANGE_FEATHER, I.RED_FEATHER, I.BLUE_FEATHER, I.STRIPY_FEATHER,
@@ -49,6 +49,9 @@ function createItems(api, common) {
   const sting = (player) => player.getCombat().getHitQueue().addPendingDamage([new HitDamage(1, HitMask.RED)]);
   function itemBox(player, itemId, text) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
+  }
+  function doubleBox(player, first, second, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new DoubleItemStatementDialogue(0, first, second, text)));
   }
   const words = (variant) => loadTranscripts(api)?.[PAGE]?.variants?.[variant]?.find((step) => step.type === "message")?.text;
 
@@ -214,7 +217,8 @@ function createItems(api, common) {
     if (stingId === null || !FEATHERS.has(featherId)) return;
     event.handled = true;
     if (!asked(player)) {
-      line(player, words("hunting-the-birds-attempting-to-make-wasp-darts-before-being-asked-to"));
+      // The transcript's box shows the brown feather and the wasp sting.
+      doubleBox(player, ITEM.BROWN_FEATHER, ITEM.STING, words("hunting-the-birds-attempting-to-make-wasp-darts-before-being-asked-to"));
       return;
     }
     const recipe = DARTS[stingId];
@@ -239,7 +243,7 @@ function createItems(api, common) {
   }
 
   function inspect({ player }) {
-    line(player, words("hunting-the-birds-inspecting-the-darts"));
+    itemBox(player, ITEM.DART, words("hunting-the-birds-inspecting-the-darts"));
   }
 
   // ---------------------------------------------------------------------------

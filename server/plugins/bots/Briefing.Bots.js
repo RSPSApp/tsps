@@ -8,9 +8,8 @@
 // What it carries is only what no client could see, and only for the scripts that need it:
 //   every script:        bots (the plan's bots, lower case), owner, ownerOnline, ownerAt (a companion's owner may be off screen)
 //   PvP and minigames:   instance (its own; a client draws only its own instance's players)
-//   mahogany_homes:      contract (Amy's work list for the house)
-//   nex_teammate:        nex ({ self, owner, ownerOnline, ownerAt, ownerPrivate }: the fight's phase and called mage)
-//   sailing:             shipwrecks (where a wreck rose is on no client's screen)
+// Mahogany Homes, Nex and Sailing read the game as a player does (Amy's chat, the furniture in view, Nex's shouts, the wrecks
+// sailed past), so they take no briefing field beyond the owner's.
 // Everything a client shows (who attacks whom, prayers, health bars, deaths, the world's type) a script notices itself.
 
 const { planView, handleOf } = require("../player-sdk/Handles.PlayerSdk");
@@ -27,9 +26,6 @@ const FIELDS = Object.freeze({
   ownerOnline: "Whether the owner is online matters when they are far away; a client does not see a stranger across the world.",
   ownerAt: "Where the owner stands when they are off screen (a teleport away) is not on the companion's screen.",
   instance: "Which private instance the player is in (a minigame's game) is the server's; the client draws only that instance's players.",
-  contract: "Amy's work list for the house is the server's quest record; reading it off the dialogue and the fittings needs the house data.",
-  nex: "The fight's phase and the called mage are the chamber's state; deriving them needs her shouts' text and a view of the room.",
-  shipwrecks: "Where a wreck rose at sea is on no client's screen until a boat sails near.",
 });
 
 const EVERY_TICKS = 2;
@@ -50,12 +46,6 @@ function briefingFor(entry, entries) {
     ownerAt: owner ? view.location(owner) : null,
   };
   if (entry.script.pvpEngine === true) brief.instance = view.instance(self) ?? null;
-  if (id === "mahogany_homes") brief.contract = view.mahoganyContract(self) ?? null;
-  if (id === "nex_teammate") {
-    const fight = (handle) => (handle ? view.nexFight(handle) ?? null : null);
-    brief.nex = { self: fight(self), owner: fight(owner), ownerOnline: !!owner, ownerAt: brief.ownerAt, ownerPrivate: owner ? !!view.instance(owner) : false };
-  }
-  if (id === "sailing") brief.shipwrecks = view.shipwrecks();
   return brief;
 }
 

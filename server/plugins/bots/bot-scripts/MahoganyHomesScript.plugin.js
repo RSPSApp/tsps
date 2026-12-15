@@ -6,7 +6,6 @@
 // Through the player SDK only.
 
 const { withdraw, supply } = require("./Banking.BotScripts");
-const Briefing = require("./Briefing.BotScripts");
 
 const HAMMER = 2347;
 const SAW = 8794;
@@ -26,18 +25,6 @@ function chooseTier(level, wanted) {
   const named = TIERS.findIndex((tier) => tier.name.toLowerCase() === String(wanted).toLowerCase());
   if (named >= 0) return named;
   return TIERS.reduce((best, tier, index) => (tier.level <= level ? index : best), 0);
-}
-
-/** What the rest of the contract takes, by item name, as much as fits in the bag beside the tools. */
-function materialsFor(todo, room) {
-  const need = {};
-  let total = 0;
-  for (const job of todo) {
-    if (!job.material || total + job.amount > room) continue;
-    need[job.material] = (need[job.material] ?? 0) + job.amount;
-    total += job.amount;
-  }
-  return need;
 }
 
 async function askAmy({ sdk, actions }, tier) {
@@ -83,24 +70,52 @@ async function findPiece({ sdk, actions }, home, loc) {
   return inView();
 }
 
-/** One piece of the contract: walk to it and click its Repair, Remove or Build. */
-async function work(ctx, home, job) {
-  const { sdk, actions } = ctx;
-  const piece = await findPiece(ctx, home, job.loc);
-  if (!piece) throw new Error(`Cannot find the client's furniture (loc ${job.loc})`);
-  await actions.walkTo(piece.x, piece.y, 1);
-  sdk.sendInteractLoc(piece.x, piece.y, piece.id, OPTION[job.work]);
-  await sdk.waitForSettle(15);
-  await sdk.waitForTicks(2);
+const PLANKS = ["Plank", "Oak plank", "Teak plank", "Mahogany plank"];
+const CONTRACT_LINE = /^(Beginner|Novice|Adept|Expert) Contract: Go see (\S+)/i;
+const WORK_OPTION = [[/^repair$/i, "repair", 3], [/^remove$/i, "remove", 2], [/^build$/i, "build", 4]];
+
+/** Amy's contract as the game message tells it: `{ tier, client }` from "Beginner Contract: Go see Bob in ...". */
+function contractFromChat(sdk, after = 0) {
+  const lines = sdk.getChat({ types: ["game"], limit: Infinity }).filter((entry) => entry.serial > after);
+  for (const line of lines.reverse()) {
+    const match = CONTRACT_LINE.exec(String(line.text).replace(/<[^>]*>/g, ""));
+    if (match) return { tier: TIERS.findIndex((tier) => tier.name.toLowerCase() === match[1].toLowerCase()), client: match[2].replace(/[^A-Za-z]/g, "") };
+  }
+  return null;
 }
 
-/**
- * The contract in hand: what Amy told it and the broken fittings in the house. The plan reads it off the game and
- * keeps it in the script's briefing (a moment behind: a tick or two after the player's last click).
- */
-async function contractNow(sdk) {
-  await sdk.waitForTicks(3);
-  return Briefing.of(sdk).contract ?? null;
+/** What is wrong in the home, as the client's display shows it: the pieces whose options are Repair, Remove or Build. */
+function jobsInView(sdk) {
+  const jobs = [];
+  for (const loc of sdk.getNearbyLocs({ radius: 24 })) {
+    for (const [pattern, work, op] of WORK_OPTION) {
+      if ((loc.options ?? []).some((label) => pattern.test(label))) jobs.push({ loc: loc.id, x: loc.x, y: loc.y, name: loc.name, work, op });
+    }
+  }
+  // Removing comes first (it clears the space), then repairs, then building.
+  const rank = { remove: 0, repair: 1, build: 2 };
+  return jobs.sort((a, b) => rank[a.work] - rank[b.work]);
+}
+
+/** One piece: walk to it and click its Repair, Remove or Build. A "You need N planks" reply fetches them and tries again. */
+async function work(ctx, job, tier) {
+  const { sdk, actions } = ctx;
+  await actions.walkTo(job.x, job.y, 1);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const after = sdk.getChat({ limit: Infinity }).at(-1)?.serial ?? 0;
+    sdk.sendInteractLoc(job.x, job.y, job.loc, job.op);
+    await sdk.waitForSettle(15);
+    await sdk.waitForTicks(2);
+    const reply = sdk.getChat({ types: ["game"], limit: Infinity }).filter((entry) => entry.serial > after).map((entry) => String(entry.text)).find((text) => /^You need /.test(text));
+    const planks = reply && /You need (\d+) /.exec(reply);
+    if (!planks) {
+      if (reply && /steel bar/i.test(reply)) await supply(ctx, { "Steel bar": 3 });
+      else if (reply && /plank/i.test(reply)) await supply(ctx, { [PLANKS[tier]]: 10 });
+      else return;
+      continue;
+    }
+    await supply(ctx, { [PLANKS[tier]]: Number(planks[1]) + 4 });
+  }
 }
 
 async function run(ctx) {
@@ -112,36 +127,43 @@ async function run(ctx) {
   if (![HAMMER, SAW].every((id) => (S.inventory(self) ?? []).some((item) => item?.id === id))) throw new Error("No hammer and saw: a builder's account starts with them (the plan's setup)");
   state.contracts ??= 0;
   while (!params.contracts || state.contracts < params.contracts) {
-    let contract = await contractNow(sdk);
-    if (!contract) {
+    if (!state.contract) {
+      const after = sdk.getChat({ limit: Infinity }).at(-1)?.serial ?? 0;
       await askAmy(ctx, tier);
-      contract = await contractNow(sdk);
-      if (!contract && !state.boughtHouse) {
+      state.contract = contractFromChat(sdk, after);
+      if (!state.contract && !state.boughtHouse) {
         // "You'll need a house of your own before we can give you work."
         state.boughtHouse = true;
         await buyHouse(ctx);
         continue;
       }
-      if (!contract) throw new Error("Amy gave no contract");
-      log(`${TIERS[contract.tier].name} contract for ${contract.client}`);
+      if (!state.contract) throw new Error("Amy gave no contract");
+      log(`${TIERS[state.contract.tier].name} contract for ${state.contract.client}`);
     }
-    if (contract.todo.length) {
-      await supply(ctx, materialsFor(contract.todo, 28 - 3));
-      await withdraw(ctx, { Coins: FARES });
-      const before = contract.todo.length;
-      for (const job of contract.todo) {
-        if (job.material && sdk.countInventoryItems(new RegExp(`^${job.material}$`, "i")) < job.amount) break;
-        await work(ctx, contract.home, job);
-      }
-      if ((await contractNow(sdk))?.todo.length === before) throw new Error("The contract's work does not get done");
-      continue;
+    const contract = state.contract;
+    // The client's home: where that person stands (the map and the city Amy names tell a player the same).
+    const home = S.npcClusters("names", [contract.client.toLowerCase()], S.location(self))[0];
+    if (!home) throw new Error(`Cannot find ${contract.client}'s home`);
+    await supply(ctx, { [PLANKS[contract.tier]]: 12, "Steel bar": 3 });
+    await withdraw(ctx, { Coins: FARES });
+    await actions.walkTo(home.x, home.y, 4, { z: home.z ?? 0, timeoutTicks: TRIP_TICKS });
+    let jobs = jobsInView(sdk);
+    for (const z of jobs.length ? [] : [1]) {
+      // Some homes (Jess's) keep the work upstairs.
+      await actions.walkTo(home.x, home.y, 4, { z, timeoutTicks: TRIP_TICKS });
+      jobs = jobsInView(sdk);
     }
+    const before = jobs.length;
+    for (const job of jobs) await work(ctx, job, contract.tier);
+    const left = jobsInView(sdk).length;
+    if (left && left >= before) throw new Error("The contract's work does not get done");
+    if (left) continue;
     // Everything done: the client pays, and a cup of tea.
     const talking = await actions.talkTo(new RegExp(`^${contract.client}$`, "i"));
     if (!talking.success) throw new Error(`${contract.client}: ${talking.message}`);
     await actions.navigateDialog([]);
     await actions.dismissBlockingUI();
-    if (await contractNow(sdk)) throw new Error(`${contract.client} did not take the finished work`);
+    state.contract = null;
     state.contracts += 1;
     log(`Contract ${state.contracts} done`);
   }
@@ -156,10 +178,7 @@ const mahoganyHomes = {
   params: {
     tier: { type: "choice", label: "Contract tier", choices: ["best", ...TIERS.map((entry) => entry.name)], default: "best" },
     contracts: { type: "number", label: "Contracts before it stops (0 = forever)", default: 0, min: 0 },
-    briefing: Briefing.PARAM,
   },
-  liveParams: true,
-  onStart: (ctx) => Briefing.keep(ctx),
   progress: () => true,
   run,
 };
@@ -170,7 +189,7 @@ module.exports = {
   members: true,
   script: mahoganyHomes,
   chooseTier,
-  materialsFor,
+  contractFromChat,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", ({ register }) => register(mahoganyHomes));
   },

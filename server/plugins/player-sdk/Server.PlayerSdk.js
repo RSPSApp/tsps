@@ -1349,31 +1349,6 @@ class BotServer {
   }
 
   /**
-   * The player's Mahogany Homes contract, as its contract message and the home's highlighted furniture show it:
-   * `{ client, tier, plank, home: { x, y }, todo: [{ loc, work, material, amount }] }` (tier 0-3, Beginner to Expert;
-   * `home` the middle of the client's home; `loc` the piece's loc id; `work` "repair", "remove" or "build"; `material`
-   * the plank or "Steel bar" it takes, `amount` how many), or null.
-   */
-  mahoganyContract(handle) {
-    const contract = BotServer.playerOf(handle)?.getAttribute?.("construction:contract");
-    if (!contract) return null;
-    const { HOMES } = require("../skills/construction/MahoganyHomes.Construction");
-    const home = HOMES.find((entry) => entry.key === contract.home);
-    if (!home) return null;
-    const plank = ["Plank", "Oak plank", "Teak plank", "Mahogany plank"][contract.tier];
-    const WORK = { 1: "repair", 3: "remove", 4: "build" };
-    const todo = home.hotspots
-      .filter((hotspot) => WORK[contract.states[hotspot.index]])
-      .map((hotspot) => {
-        const work = WORK[contract.states[hotspot.index]];
-        const steel = work === "repair" && hotspot.repair === "steel bar";
-        return { loc: hotspot.loc, work, material: work === "remove" ? null : steel ? "Steel bar" : plank, amount: work === "build" ? hotspot.planks : work === "repair" ? 1 : 0 };
-      });
-    const area = home.area ? { x: (home.area.minX + home.area.maxX) >> 1, y: (home.area.minY + home.area.maxY) >> 1 } : null;
-    return { client: this.core.NpcDefinition.forId(home.client)?.getName?.() ?? null, tier: contract.tier, plank, home: area, todo };
-  }
-
-  /**
    * The player's Sailing: `{ boats, aboard, at, dock }`, how many boats they own, whether they are on one, the sea tile
    * under them when they are (`{ x, y, z }`, else null), and The Pandemonium's landing, where a first boat is moored.
    */
@@ -1391,27 +1366,18 @@ class BotServer {
     };
   }
 
-  /** The shipwrecks raised at sea now, to salvage: `{ x, y, z, name, level }` each (`level`: the Sailing it takes). */
-  shipwrecks() {
-    const Wrecks = require("../skills/sailing/Shipwrecks.Salvaging");
-    return Wrecks.all().filter((wreck) => wreck.raised).map((wreck) => {
-      const type = Wrecks.wreckType(wreck.type);
-      return { x: wreck.x, y: wreck.y, z: wreck.z, name: type?.name ?? "Shipwreck", level: type?.level ?? 1 };
-    });
-  }
-
   /**
-   * The Nex fight in the player's chamber (public or private), as her shouts tell the room: `{ phase, mage }`, the
-   * phase ("smoke", "shadow", "blood", "ice", "zaros"; null while she spawns) and the name of the mage she has called
-   * to fight (null when none), or null outside a fight.
+   * Where shipwrecks can rise at sea, as the wiki's salvaging map shows them: `{ x, y, z, name, level }` for every wreck spot
+   * (`level`: the Sailing it takes). Static: it does not say which are raised now; that is seen by sailing near (a raised wreck
+   * is a "Shipwreck" loc with an Inspect option).
    */
-  nexFight(handle) {
-    const player = BotServer.playerOf(handle);
-    const fight = player ? require("../bosses/nex/Chamber.Nex").fightFor(player) : null;
-    if (!fight || fight.stopped) return null;
-    const key = fight.phase()?.mage;
-    const mage = key && fight.vulnerable.has(key) ? fight.mages.get(key) : null;
-    return { phase: fight.phaseName(), mage: mage?.getCurrentDefinition?.()?.getName?.() ?? null };
+  salvageSites() {
+    const { content } = require("../skills/sailing/SailingContent.Sailing");
+    const { salvage } = content();
+    return salvage.sites.flatMap((site) => {
+      const type = salvage.wrecks[site.type];
+      return site.wrecks.map((spot) => ({ x: spot.x, y: spot.y, z: spot.z, name: type?.name ?? "Shipwreck", level: type?.level ?? 1 }));
+    });
   }
 
   /** Whether a skilling session is running: "woodcutting", "mining", "fishing", "cooking", "firemaking", "smelting"; no skill: any of them. */

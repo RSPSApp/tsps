@@ -371,9 +371,9 @@ only the server knows is *insider knowledge*. It never goes into `sdk`, `CLIENT_
    scripts that is the hidden **`briefing`** parameter (`type: "json"`, `Briefing.PARAM`, with `liveParams: true` and `Briefing.keep(ctx)` in
    `onStart`): the bots host (`plugins/bots/Briefing.Bots.js`) refreshes it every two ticks while the script runs. **It is deliberately
    narrow, and per script**: every script gets `bots` (the plan's bots), `owner`, `ownerOnline`, `ownerAt`; PvP and minigame scripts add
-   their own `instance`; `mahogany_homes` adds `contract`, `nex_teammate` adds `nex`, `sailing` adds `shipwrecks`. Nothing a client shows is
+   their own `instance`. Nothing a client shows is
    in it: who attacks whom, overhead prayers, health bars (food), deaths and the world's type (`sdk.worldTag`) are noticed by the script itself
-   (`pvp/FightObserver.BotScripts.js`, `DamageMemory`, `FreezeMemory`), and tuning values are plain parameters (`retreatChance` of `pvp_fighter`).
+   (`pvp/FightObserver.BotScripts.js`, `DamageMemory`, `FreezeMemory`); Mahogany Homes reads Amy's game message and the furniture's Repair/Remove/Build options, Nex's teammate learns the phase and called mage from her shouts in the chatbox (the owner's private chamber is a `private` parameter), and Sailing looks for raised wrecks (a "Shipwreck" loc with Inspect) around `sdk.salvageSites()`, the wiki's static spots; and tuning values are plain parameters (`retreatChance` of `pvp_fighter`).
    A script reads it through `Briefing.BotScripts` (`isBot`, `instance`, `of(sdk)`, `params(sdk)`). **Review check for any new briefing field:** *why can't the script see this?* A field is registered in `FIELDS` of `Briefing.Bots.js` with a
    one-line reason, and `tests/briefing.test.cjs` fails on a field without one. If a client shows it, read it from `sdk` or remember it in the
    script; if it is a tuning value, make it a plain parameter. Never add a field for convenience. To add a fact, extend `briefingFor` (plan side), never `sdk`. While the script runs, the plan can

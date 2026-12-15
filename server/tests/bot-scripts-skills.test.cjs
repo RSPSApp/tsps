@@ -72,17 +72,15 @@ test("farming: a patch's next step from what it offers", () => {
   assert.equal(Farming.nextStep({ name: "Dead potatoes", options: ["Clear", "Inspect", "Guide"] }, allotment.name), "Clear");
 });
 
-test("mahogany homes: the tier its level allows, and the materials a contract takes as far as the bag holds", () => {
+test("mahogany homes: the tier its level allows, and the contract read from Amy's game message", () => {
   assert.equal(Mahogany.chooseTier(1, "best"), 0);
   assert.equal(Mahogany.chooseTier(55, "best"), 2);
   assert.equal(Mahogany.chooseTier(99, "Novice"), 1);
-  const todo = [
-    { work: "remove", material: null, amount: 0 },
-    { work: "build", material: "Plank", amount: 4 },
-    { work: "repair", material: "Steel bar", amount: 1 },
-    { work: "build", material: "Plank", amount: 30 },
-  ];
-  assert.deepEqual(Mahogany.materialsFor(todo, 25), { Plank: 4, "Steel bar": 1 });
+  const sdk = { getChat: () => [
+    { serial: 3, text: "<col=ff0000>Adept Contract</col>: Go see <col=ff0000>Tau</col>, south east of the fountain in <col=ff0000>Falador</col>." },
+  ] };
+  assert.deepEqual(Mahogany.contractFromChat(sdk, 0), { tier: 2, client: "Tau" });
+  assert.equal(Mahogany.contractFromChat(sdk, 3), null);
 });
 
 test("sailing: the nearest wreck its level allows (the helm headings are in sea-routes.test.cjs)", () => {
@@ -105,4 +103,20 @@ test("nex teammate: the phase's protection prayer, and the called mage before Ne
   assert.equal(Nex.protectionFor(null), "Protect from Magic");
   assert.equal(Nex.targetFor({ phase: "blood", mage: "Cruor" }), "Cruor");
   assert.equal(Nex.targetFor({ phase: "blood", mage: null }), "Nex");
+});
+
+test("nex teammate: the phase and the called mage are learned from her shouts in the chatbox", () => {
+  const Nex = require("../plugins/bots/bot-scripts/NexTeammateScript.plugin.js");
+  const chat = [
+    { serial: 1, text: "Fill my soul with smoke!" },
+    { serial: 2, text: "Darken my shadow!" },
+    { serial: 3, text: "Umbra, don't fail me!" },
+  ];
+  const sdk = { getChat: () => chat };
+  const memory = { serial: 0, phase: null, mage: null };
+  Nex.learn(sdk, memory);
+  assert.deepEqual({ phase: memory.phase, mage: memory.mage }, { phase: "shadow", mage: "Umbra" });
+  chat.push({ serial: 4, text: "Flood my lungs with blood!" });
+  Nex.learn(sdk, memory);
+  assert.deepEqual({ phase: memory.phase, mage: memory.mage }, { phase: "blood", mage: null });
 });

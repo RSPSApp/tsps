@@ -49,7 +49,7 @@ const CLIENT_READS = [
   // static game data a player looks up (the wiki): where monsters spawn, agility courses, Slayer task monsters
   "npcClusters", "npcClusterKeys", "agilityCourses", "slayerTaskMonsters",
   // the world map (static: the cache's map icons, placed in the world)
-  "mapIcons", "mapKinds",
+  "mapIcons", "mapKinds", "salvageSites",
   // game rules and recipes a player knows
   "skillActive", "fishingOption", "fishingTool", "cookable", "fireNames", "logIds", "canBurn",
   "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "agilityLap", "sailing", "questComplete",
@@ -60,7 +60,7 @@ const CLIENT_READS = [
 ];
 
 const PLAN_READS = [
-  "instance", "owner", "mahoganyContract", "nexFight", "shipwrecks",
+  "instance", "owner",
 ].filter((name) => !CLIENT_READS.includes(name));
 
 // Reads a client has only for its own player: the bag, the stats, the bank, the special bar, prayer points, the

@@ -242,3 +242,12 @@ test("Nigel and the Character Summary's Combat XP button share one lock", async 
   assert.equal(f.player.getAttribute(Experience.COMBAT_XP_LOCKED_ATTRIBUTE), false);
   assert.ok(xp(core.Skill.ATTACK) > 0);
 });
+
+test("flag off: the Deadman experience plugin registers nothing", () => {
+  const calls = [];
+  const api = new Proxy({ getPluginConfig: (_key, fallback) => fallback }, {
+    get: (target, name) => name in target ? target[name] : (...args) => { calls.push(String(name)); },
+  });
+  require("../plugins/modes/deadman/Experience.DeadmanMode")(api);
+  assert.deepEqual(calls, []);
+});

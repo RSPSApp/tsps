@@ -258,7 +258,7 @@ export function isInteractionPassUnchanged(
     for (let i = 0; i < 16 && !cameraChanged; i++) cameraChanged = cam[i] !== camera.viewMatrix[i];
     if (unchanged && cameraChanged && now - last.time < CAMERA_ONLY_PASS_INTERVAL_MS) return true;
     if (cameraChanged) {
-        cam.set(camera.viewMatrix.subarray(0, 16));
+        for (let i = 0; i < 16; i++) cam[i] = camera.viewMatrix[i];
         cam[16] = camera.projectionMatrix[0];
         cam[17] = camera.projectionMatrix[5];
         unchanged = false;

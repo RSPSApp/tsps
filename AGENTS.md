@@ -82,7 +82,7 @@ Rules that follow, all enforced by tests:
   host, `plugins/bots/Briefing.Bots.js`) reads them, to write the script's **briefing** parameter. **Order of choice (prefer the earliest):
   (1) a client read from `sdk`; (2) a script-side memory built from client reads** (`DamageMemory`, `FreezeMemory`: hitsplats, who
   targets whom, health bars, overhead prayers, worn gear, chat; a script knows only the fights it saw, as a player does); **(3) a plan
-  parameter or briefing field, only for what no client could ever see; (4) a game channel (chat, trade).** Never add a server read to
+  parameter or briefing field, only for what no client could ever see, each field registered with a one-line reason in `FIELDS` (`Briefing.Bots.js`; a test fails without one), and tuning values are plain parameters, not fields; (4) a game channel (chat, trade).** Never add a server read to
   `sdk`. A player is on screen or unknown to the script: `playerNamed`/`online` do not look anyone up across the world, another player's
   private state throws or answers "no". **When a read is borderline, restrict it** (the test: *could a player get this by looking at
   the screen, or by asking another player?*; the grey cases and decisions are in bot-scripts.md and next to `CLIENT_READS`).

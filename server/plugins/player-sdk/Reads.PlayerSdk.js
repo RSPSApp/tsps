@@ -40,7 +40,7 @@ const CLIENT_READS = [
   "special", "specialEnergy", "specialActive", "specialStyle", "presetAutocastSpell", "maxHit",
   "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "canWear", "canCast", "canPray",
   "prayerActive", "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "canTeleport",
-  "inWilderness", "wildernessTile", "wildernessLevel", "wildernessLevelAt", "wildernessHotspots",
+  "worldTag", "inWilderness", "wildernessTile", "wildernessLevel", "wildernessLevelAt", "wildernessHotspots",
   // the map and objects a client sees
   "tileBlocked", "water", "projectileClear", "movementBlocked", "walkQueue", "walkQueueSize",
   "findObjects", "objectOnRoute", "nearestIndexedObject", "objectExists", "objectOptions",
@@ -58,8 +58,7 @@ const CLIENT_READS = [
 ];
 
 const PLAN_READS = [
-  "isBot", "instance", "worldTag", "config", "ask", "owner", "mahoganyContract", "nexFight",
-  "realPlayersInWilderness", "realPlayers", "allPlayers", "on", "every", "vengeanceReady", "shipwrecks",
+  "instance", "owner", "mahoganyContract", "nexFight", "shipwrecks",
 ].filter((name) => !CLIENT_READS.includes(name));
 
 // Reads a client has only for its own player: the bag, the stats, the bank, the special bar, prayer points, the

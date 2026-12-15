@@ -16,7 +16,6 @@
 // on the bot from outside (the MCP) holds its script meanwhile (Control.Bots).
 
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
-const { planView } = require("../player-sdk/Handles.PlayerSdk");
 const { BotServer, worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require("../player-sdk/Server.PlayerSdk");
 const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
 const { createInitialState, clearAllBehaviorStates } = require("./bot-scripts/BotState.BotScripts");
@@ -88,7 +87,6 @@ function startHost(api, { pvpConfig = {}, eatOptions = {} } = {}) {
 function startWorld() {
   if (host.started) return;
   host.started = true;
-  require("./Briefing.Bots").startEvents(planView());
   class BotScriptsTask extends host.api.core.Task { execute() { tickAll(); } }
   host.api.core.TaskManager.submit(new BotScriptsTask(1));
 }

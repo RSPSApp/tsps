@@ -47,7 +47,7 @@ class PvpDefensiveActionNode {
     const own = pvp.defensive?.({ player, state, nowMs, target });
     if (own) return own;
     if (!pvp.retreat && this.shouldRetreat(player)) {
-      const configuredChance = Briefing.of(S).retreatChance;
+      const configuredChance = Briefing.params(S).retreatChance;
       const chance = Number.isInteger(configuredChance) && configuredChance >= 0 && configuredChance <= 100
         ? configuredChance : DEFAULT_RETREAT_TELEPORT_CHANCE;
       pvp.retreat = {
@@ -100,7 +100,7 @@ class PvpDefensiveActionNode {
       return { handled: true, status: "success" };
     }
 
-    const level = !Briefing.of(S).pvpWorld && S.inWilderness(player)
+    const level = !S.worldTag("pvp") && S.inWilderness(player)
       ? S.wildernessLevelAt(location.x, location.y) : 0;
     const teleblocked = S.teleblocked(player);
     const runGraceElapsed = Number(nowMs ?? 0) >= Number(retreat.runUntilMs ?? 0);

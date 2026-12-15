@@ -556,6 +556,47 @@ export class CacheDefinitions {
         return params;
     }
 
+    private static mapElementCache?: ReadonlyArray<{ id: number; name: string }>;
+
+    /**
+     * The world map's element definitions (config archive 35): the icon kinds the map shows, by id with their
+     * names ("Bank", "Altar", "Fishing spot"...). Only the name is read: it is all a script needs of an icon.
+     */
+    static getMapElements(): ReadonlyArray<{ id: number; name: string }> {
+        if (this.mapElementCache) return this.mapElementCache;
+        const archive = CacheIndexDat2.fromStore(IndexType.DAT2.configs, CachePipeline.getStore())
+            .getArchive(ConfigType.OSRS.mapFunctions);
+        const out: { id: number; name: string }[] = [];
+        for (let index = 0; index < archive.fileIds.length; index++) {
+            const id = archive.fileIds[index];
+            const file = archive.getFile(id);
+            if (!file) continue;
+            let name = "";
+            try {
+                const buffer = new ByteBuffer(new Int8Array(file.data));
+                for (let opcode = buffer.readUnsignedByte(); opcode !== 0; opcode = buffer.readUnsignedByte()) {
+                    if (opcode === 1 || opcode === 2) buffer.readBigSmart();
+                    else if (opcode === 3) { name = buffer.readString(); break; }
+                    else break; // the name always follows the sprites
+                }
+            } catch { /* an element without a readable name stays unnamed */ }
+            out.push({ id, name });
+        }
+        this.mapElementCache = out;
+        return out;
+    }
+
+    /** Every object definition that draws a world map icon: `{ id, element }` (the object id, the map element it shows). */
+    static getMapIconObjects(): ReadonlyArray<{ id: number; element: number }> {
+        const loader = this.getState().objects;
+        const out: { id: number; element: number }[] = [];
+        for (let id = 0; id < loader.getCount(); id++) {
+            const element = loader.load(id).mapFunctionId;
+            if (element >= 0) out.push({ id, element });
+        }
+        return out;
+    }
+
     /** A struct file's params; also read from an older cache by scripts/league-era-cache.ts. */
     static decodeStructParams(data: Int8Array): Map<number, number | string> {
         const params = new Map<number, number | string>();

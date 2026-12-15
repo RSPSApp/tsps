@@ -2,8 +2,7 @@
 
 const { server } = require("./Game.BotScripts");
 const { speakTurn, handleEvent } = require("./PvpChatter.BotScripts");
-const Briefing = require("../Briefing.BotScripts");
-const DamageMemory = require("./DamageMemory.BotScripts");
+const FightObserver = require("./FightObserver.BotScripts");
 const { runOwnTurn } = require("../BotState.BotScripts");
 
 /**
@@ -18,9 +17,8 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   }
   const S = server();
   // Its fight chatter first: a dying bot still says its last line.
-  DamageMemory.observe(S);
-  // What the plan relayed of the fights (an attack began, a prayer went up, a player was defeated): handled once.
-  for (const event of Briefing.take(S)) {
+  // The fights on its screen (who targets whom, prayers, a health bar that jumped, a death): handled once.
+  for (const event of FightObserver.observe(S)) {
     handleEvent(event);
     if (event.type === "defeated") require("./PvpRuntime.BotScripts").handleDefeated(event, S);
   }

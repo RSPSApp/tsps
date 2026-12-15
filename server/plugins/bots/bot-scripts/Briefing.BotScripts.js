@@ -35,14 +35,15 @@ function of(S) {
 
 /** Whether a player is another bot of the plan. */
 const isBot = (S, handle) => !!handle && (of(S).bots ?? []).includes(lower(S.name(handle)));
-/** The instance a player is in (the minigame's), as far as the plan told this script; null for none. */
+/**
+ * The instance a player is in (a minigame's), null for none. Its own the plan tells it; a client draws only the players of
+ * its own instance, so anyone it can see is in it.
+ */
 function instance(S, handle) {
-  const brief = of(S);
-  const self = lower(S.name(S.self()));
-  const name = lower(S.name(handle));
-  if (name === self) return brief.instance ?? null;
-  return brief.nearby?.[name]?.instance ?? null;
+  return of(S).instance ?? null;
 }
+/** The running script's live parameters (what the plan last gave it). */
+const params = (S) => kept.get(lower(S.name(S.self()))) ?? {};
 /** The entries `{ player, damage }` of the players seen hitting `victim` lately (what this script saw of the fights). */
 function recentDamagers(S, victim) {
   return DamageMemory.damagersOf(S, victim).map((entry) => ({ player: entry.handle ?? S.playerNamed(entry.name), damage: 1 })).filter((entry) => entry.player);
@@ -52,22 +53,5 @@ const damagersOf = (S, victim) => DamageMemory.damagersOf(S, victim).map((entry)
 /** Whether `by` was seen hitting `victim` lately. */
 const damagedBy = (S, victim, by) => damagersOf(S, victim).includes(lower(S.name(by)));
 
-let cursor = 0;
-/**
- * The fights' events the plan relayed that nobody has handled yet (each is handed out once, to whichever
- * bot's turn comes first), with players as handles: { type: "attack", attacker, target }, { "prayer", player,
- * prayerId }, { "food", player, before (hitpoints ratio) }, { "dying", player, killer }, { "defeated", killer, victim }.
- */
-function take(S) {
-  const fresh = (of(S).events ?? []).filter((event) => event.seq > cursor);
-  if (!fresh.length) return [];
-  cursor = Math.max(...fresh.map((event) => event.seq));
-  const handle = (name) => (name ? S.playerNamed(name) : null);
-  return fresh.map((event) => ({
-    ...event, attacker: handle(event.attacker), target: handle(event.target), player: handle(event.player),
-    killer: handle(event.killer), victim: handle(event.victim),
-  }));
-}
-
 module.exports = {
-  take, PARAM, keep, set, of, isBot, instance, damagersOf, damagedBy, recentDamagers };
+  PARAM, params, keep, set, of, isBot, instance, damagersOf, damagedBy, recentDamagers };

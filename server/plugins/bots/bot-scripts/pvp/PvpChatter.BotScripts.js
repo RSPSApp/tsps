@@ -287,7 +287,7 @@ function speakTurn() {
   tickFights();
 }
 
-/** One of the fights' events (Briefing.take), handled on the bot's turn that took it. */
+/** One of the fights' events (FightObserver.observe), handled on the bot's turn that noticed it. */
 function handleEvent(event) {
   if (event.type === "attack") onAttack(event);
   else if (event.type === "prayer") onPrayer(event);

@@ -45,7 +45,7 @@ test("a script's client shows another player only on screen, and none of their p
   const server = {
     actor: "self", self: () => "me", name: (h) => h, isPlayer: () => true, location: (h) => where[h],
     playerNamed: (name) => name, online: () => true, connected: () => true,
-    specialActive: () => true, clanChannel: () => "clan", inventory: () => [1], isBot: () => true,
+    specialActive: () => true, clanChannel: () => "clan", inventory: () => [1], instance: () => 7,
   };
   const view = viewOfServer(server);
   assert.equal(view.playerNamed("near"), "near");
@@ -56,6 +56,18 @@ test("a script's client shows another player only on screen, and none of their p
   assert.equal(view.specialActive("me"), true);
   assert.equal(view.clanChannel("near"), null);
   assert.throws(() => view.inventory("near"), /only its own/);
-  assert.equal(view.isBot, undefined, "no plan fact on a script's view");
-  assert.equal(planViewOf(server).isBot("x"), true, "the plan side reads it, to write the briefing");
+  assert.equal(view.instance, undefined, "no plan fact on a script's view");
+  assert.equal(planViewOf(server).instance("x"), 7, "the plan side reads it, to write the briefing");
+});
+
+test("every briefing field has a reason why no client could see it, and none is added without one", () => {
+  const fs = require("node:fs");
+  const { FIELDS } = require("../plugins/bots/Briefing.Bots");
+  for (const [field, reason] of Object.entries(FIELDS)) assert.ok(String(reason).length >= 30, `briefing.${field} needs a reason why no client could see it`);
+  // Every field the host writes is registered: `brief.<field> =` and the object literal's keys.
+  const src = fs.readFileSync(require.resolve("../plugins/bots/Briefing.Bots"), "utf8").replace(/\/\/.*$/gm, "");
+  const body = src.slice(src.indexOf("function briefingFor"), src.indexOf("/** Called every game tick"));
+  const written = new Set([...body.matchAll(/\bbrief\.(\w+)\s*=/g)].map((m) => m[1]));
+  for (const m of body.slice(body.indexOf("const brief = {"), body.indexOf("};", body.indexOf("const brief = {"))).matchAll(/^\s{4}(\w+):/gm)) written.add(m[1]);
+  assert.deepEqual([...written].filter((field) => !(field in FIELDS)).sort(), [], "a briefing field must be registered in FIELDS with a one-line reason (and prefer an sdk read or a script-side memory)");
 });

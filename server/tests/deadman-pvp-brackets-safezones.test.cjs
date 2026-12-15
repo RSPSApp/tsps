@@ -127,3 +127,41 @@ test("a skulled player in a guarded town is hit by a guard and frozen by a Wizgu
   PM.emitPlayerProcess({ player: p });
   assert.equal(require("../plugins/modes/deadman/Safezones.DeadmanMode")._test.states.has(p), false, "the guards stop as they leave");
 });
+
+test("a kill in single combat gives the killer 1 minute grace; attacking, dying or logging out ends it", (t) => {
+  const killer = fighter(t, OPEN_GROUND), victim = fighter(t, OPEN_GROUND), third = fighter(t, OPEN_GROUND);
+  PM.emitPlayerDeath({ player: victim, killer, handled: false });
+  assert.equal(verdict(third, killer), core.CanAttackResponse.CANT_ATTACK_IN_AREA, "grace");
+  assert.equal(verdict(killer, third), core.CanAttackResponse.CAN_ATTACK, "grace does not stop the killer attacking");
+  CombatFactory.handleSkull(killer, third);
+  assert.equal(verdict(third, killer), core.CanAttackResponse.CAN_ATTACK, "attacking ends it");
+  PM.emitPlayerDeath({ player: victim, killer: third, handled: false });
+  assert.equal(verdict(killer, third), core.CanAttackResponse.CANT_ATTACK_IN_AREA);
+  PM.emitPlayerDeath({ player: third, killer: victim, handled: false });
+  assert.equal(verdict(killer, third), core.CanAttackResponse.CAN_ATTACK, "dying ends it");
+  PM.emitPlayerDeath({ player: victim, killer, handled: false });
+  assert.ok(killer.getAttribute("deadman:grace-until") > 0, "setup: grace granted");
+  PM.emitPlayerLogout({ player: killer, username: killer.getUsername() });
+  assert.equal(killer.getAttribute("deadman:grace-until"), 0);
+  assert.equal(verdict(third, killer), core.CanAttackResponse.CAN_ATTACK, "logging out ends it");
+});
+
+test("the skull counts down, but stands still in an instance and after a minute on one tile", (t) => {
+  const p = fighter(t, OPEN_GROUND);
+  CombatFactory.skull(p, require("../dist/game/model/SkullType").SkullType.WHITE_SKULL, 600);
+  const start = p.getSkullTimer();
+  p.processSkullTimer();
+  assert.equal(p.getSkullTimer(), start - 1, "ticks down while it has just arrived");
+  let cycle = core.World.getProcessCycle();
+  t.mock.method(core.World, "getProcessCycle", () => cycle);
+  for (let i = 0; i < 100; i++, cycle++) p.processSkullTimer();
+  const held = p.getSkullTimer();
+  cycle++; p.processSkullTimer();
+  assert.equal(p.getSkullTimer(), held, "held after standing still");
+  p.setLocation(new core.Location(OPEN_GROUND[0] + 1, OPEN_GROUND[1], 0));
+  p.processSkullTimer();
+  assert.equal(p.getSkullTimer(), held - 1, "moving resumes it");
+  t.mock.method(p, "getPrivateArea", () => ({ countsAsMainWorld: () => false }));
+  p.processSkullTimer();
+  assert.equal(p.getSkullTimer(), held - 1, "held in an instance");
+});

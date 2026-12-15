@@ -1654,6 +1654,12 @@ export class Player extends Mobile {
         if (this.skullTimer <= 1 && inPvpCombat) {
             return;
         }
+        // "player:skull-hold" { player, hold }: a world mode (Deadman) pauses the countdown in instances and when standing still.
+        const hold = { player: this, hold: false };
+        PluginManager.emitCustomEvent("player:skull-hold", hold);
+        if (hold.hold) {
+            return;
+        }
         if (--this.skullTimer === 0) {
             this.getUpdateFlag().flag(Flag.APPEARANCE);
         }

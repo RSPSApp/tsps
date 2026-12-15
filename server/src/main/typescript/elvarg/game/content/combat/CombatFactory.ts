@@ -1562,17 +1562,17 @@ export class CombatFactory {
     @param target
     */
     /**
-     * "combat:pvp-skull" { attacker, target, seconds, anywhere }: a world mode (Deadman) skulls everywhere, not only
+     * "combat:pvp-skull" { attacker, target, seconds, anywhere, applying }: a world mode (Deadman) skulls everywhere, not only
      * in the Wilderness, and for its own time instead of the Wilderness's 30 minutes.
      */
-    private static pvpSkullPolicy(attacker: Player, target: Player): { seconds: number; anywhere: boolean } {
-        const policy = { attacker, target, seconds: CombatFactory.PVP_SKULL_SECONDS, anywhere: false };
+    private static pvpSkullPolicy(attacker: Player, target: Player, applying = false): { seconds: number; anywhere: boolean } {
+        const policy = { attacker, target, seconds: CombatFactory.PVP_SKULL_SECONDS, anywhere: false, applying };
         PluginManager.emitCustomEvent("combat:pvp-skull", policy);
         return policy;
     }
 
     public static handleSkull(attacker: Player, target: Player) {
-        const policy = CombatFactory.pvpSkullPolicy(attacker, target);
+        const policy = CombatFactory.pvpSkullPolicy(attacker, target, true);
         if (!policy.anywhere && (!Wilderness.isIn(attacker) || !Wilderness.isIn(target))) {
             return;
         }

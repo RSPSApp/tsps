@@ -3,7 +3,7 @@
 /**
  * Who may attack whom on permanent Deadman (Wiki: Deadman Mode): the same combat bracket, neither in a
  * guarded town, neither under protection, and the attacker risking 100,000 in alchemy value. Attacking
- * gives a 5-minute skull anywhere. The Wilderness's own boundary and level range do not apply.
+ * gives a 5-minute skull anywhere, held in instances and while standing still; a kill in single combat gives the killer 1 minute of grace. The Wilderness's own boundary and level range do not apply.
  */
 const Safezones = require("./Safezones.DeadmanMode");
 
@@ -13,7 +13,16 @@ const BRACKET_TOPS = [75, 85];
 const ATTACK_RISK = 100_000;
 const SKULL_SECONDS = 5 * 60;
 
+// Wiki: killing a player in a single-combat zone grants a 1-minute grace period in which the killer cannot be
+// attacked; attacking, dying or logging out loses it. 100 ticks = 60 s.
+const GRACE_TICKS = 100;
+// Wiki: the skull timer does not deplete in an instance or "when standing on the same tile for over around a minute".
+const STILL_TICKS = 100;
+const GRACE_ATTRIBUTE = "deadman:grace-until";
+
 let api;
+let core;
+const standing = new WeakMap();
 
 function participant(player) {
   return player?.getProfile?.() === PROFILE;
@@ -49,6 +58,10 @@ function canAttack(event) {
     event.allow = false;
     return;
   }
+  if (target.getAttribute(GRACE_ATTRIBUTE) > core.World.getProcessCycle()) {
+    event.allow = false;
+    return;
+  }
   event.allow = bracketOf(attacker) === bracketOf(target)
     && !Safezones.zoneAt(attacker.getLocation()) && !Safezones.zoneAt(target.getLocation())
     && riskOf(attacker) >= ATTACK_RISK
@@ -57,8 +70,37 @@ function canAttack(event) {
 
 function skullEverywhere(policy) {
   if (!participant(policy.attacker)) return;
+  if (policy.applying) policy.attacker.setAttribute(GRACE_ATTRIBUTE, 0);
   policy.anywhere = true;
   policy.seconds = SKULL_SECONDS;
+}
+
+function death({ player, killer }) {
+  player.setAttribute(GRACE_ATTRIBUTE, 0);
+  if (!participant(player) || !killer?.isPlayer?.() || !participant(killer) || killer === player) return;
+  if (api.getAreaManager().inMulti(killer)) return;
+  killer.setAttribute(GRACE_ATTRIBUTE, core.World.getProcessCycle() + GRACE_TICKS);
+}
+
+function logout({ player }) {
+  player.setAttribute(GRACE_ATTRIBUTE, 0);
+  standing.delete(player);
+}
+
+/** Pauses the skull countdown in an instance, or after standing on one tile for a minute. */
+function holdSkull(request) {
+  const { player } = request;
+  if (!participant(player)) return;
+  const area = player.getPrivateArea?.();
+  if (area && !area.countsAsMainWorld?.()) {
+    request.hold = true;
+    return;
+  }
+  const at = player.getLocation();
+  const cycle = core.World.getProcessCycle();
+  let seen = standing.get(player);
+  if (!seen || !at.equals(seen.at)) standing.set(player, seen = { at, since: cycle });
+  if (cycle - seen.since >= STILL_TICKS) request.hold = true;
 }
 
 function deferWilderness(policy) {
@@ -68,7 +110,11 @@ function deferWilderness(policy) {
 module.exports = function attach(pluginApi) {
   if (pluginApi.getPluginConfig("DeadmanMode:enabled", false) !== true) return;
   api = pluginApi;
+  core = api.core;
   api.onCanAttack(canAttack);
+  api.onPlayerDeath(death);
+  api.onPlayerLogout(logout);
+  api.onCustomEvent("player:skull-hold", holdSkull);
   api.onCustomEvent("combat:pvp-skull", skullEverywhere);
   api.onCustomEvent("wilderness:attack-policy", deferWilderness);
 };

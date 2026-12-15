@@ -568,3 +568,18 @@ for (const [name, cocktail, premade, heals, strength99, strength50] of GNOME_COC
     assert.equal(f.p.getHitpoints(), 50, "healing stops at the Hitpoints level");
   });
 }
+
+test("Blurberry special 9520 drinks as the cocktail: heals 7, Strength +2 + 5%, Attack -3 - 2%, leaves a glass (#784)", async t => {
+  // Elvarg's `case 9520` once answered "You cannot use this in the Wilderness!" before this drink ran.
+  assert.equal(I.BLURBERRY_SPECIAL_3, 9520);
+  assert.equal(core.CacheDefinitions.getItem(9520).name, "Blurberry special");
+  const f = actor(t);
+  f.inv.setItem(2, new core.Item(I.BLURBERRY_SPECIAL_3, 1));
+  await drink(f, 2);
+  assert.equal(slotId(f, 2), I.COCKTAIL_GLASS);
+  assert.equal(level(f, "STRENGTH"), 105);
+  assert.equal(level(f, "ATTACK"), 95);
+  assert.equal(f.p.getHitpoints(), 87);
+  assert.deepEqual(f.spam, ["You drink the cocktail. It tastes great, ", "although you feel slightly dizzy."]);
+  assert.deepEqual(f.game, []);
+});

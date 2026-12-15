@@ -358,3 +358,16 @@ test("The Grand Tree and The Hand in the Sand documents have a Read option with 
     press(player, 7);
   }
 });
+
+test("the Cocktail guide reads as eight spreads: a contents page, then a cocktail each (#784)", () => {
+  const read = itemActions.get("Cocktail guide")?.Read;
+  assert.equal(typeof read, "function", "the Cocktail guide has a Read option");
+  const { spreads, title } = require("../plugins/items/data/reading-books.json")["Cocktail guide"];
+  assert.equal(title, "THE BLURBERRY COCKTAIL GUIDE");
+  assert.equal(spreads.length, 8);
+  for (const spread of spreads) for (const page of spread) assert.ok(page.length <= 15, "a page holds fifteen lines");
+  const text = spreads.flat(2).join(" ");
+  for (const cocktail of ["Blurberry Special", "Chocolate Saturday", "Drunk Dragon", "Fruit Blast", "Pineapple Punch", "Short Green Guy", "Wizard Blizzard"]) {
+    assert.ok(text.includes(cocktail), `${cocktail} is in the book`);
+  }
+});

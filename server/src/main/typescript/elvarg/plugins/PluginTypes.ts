@@ -94,6 +94,7 @@ export type PluginSocialPacketEvent = {
     | { type: "chat_filter"; publicMode: number; privateMode: number; tradeMode: number }
     | { type: "report_abuse"; name: string; ruleId: number; mute: boolean }
     | { type: "chat"; text: string; messageType: "friends_chat" }
+    // As typed (cut to 80): "<" and ">" are not escaped, so escape them before showing the text.
     | { type: "public_chat"; text: string; autoChat: boolean };
 };
 

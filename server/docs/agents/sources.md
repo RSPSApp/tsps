@@ -30,8 +30,8 @@ contradicts. The Wiki
 fills what no recording covers.
 
 Existing choices that followed the Wiki over a recording (the "recorded difference" notes in
-`docs/` and plugin headers) are not reopened wholesale: change one to the recording when its
-content is next worked on. Feature docs that say this project prefers the Wiki describe the rule
+`docs/` and plugin headers) are not reopened wholesale: change one to the recording, when the
+recording qualifies (above), as its content is next worked on. Feature docs that say this project prefers the Wiki describe the rule
 before this change, not the current one.
 
 Do not cite another private server as justification. If a behaviour can only be found in

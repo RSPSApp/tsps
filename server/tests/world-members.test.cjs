@@ -117,6 +117,20 @@ test('Falador multicombat follows the city boundary and excludes the ground-floo
   }
 });
 
+test('The Fremennik Isles troll cave is multicombat down to the rope bridge', () => {
+  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
+  const { Location } = require('../dist/game/model/Location');
+  const multi = (x, y, z = 1) => AreaManager.inMulti({ getArea: () => null, getLocation: () => new Location(x, y, z) });
+  // Walkable corners and the frenzied trolls' spawns (#6715 item 5, Wiki: Ice Troll Caves).
+  for (const [x, y] of [[2374, 10287], [2410, 10290], [2394, 10300], [2395, 10264], [2393, 10280],
+    // The regular trolls' side, behind rock, reached by the western entrance.
+    [2415, 10284], [2406, 10259], [2405, 10265], [2410, 10277]]) {
+    assert.equal(multi(x, y), true, `${x},${y}`);
+  }
+  assert.equal(multi(2394, 10252), false, "across the bridge, the Ice Troll King's lair");
+  assert.equal(multi(2393, 10280, 0), false, 'the plane below');
+});
+
 test('allow hooks: first answer wins, no answer is null', () => {
   const api = PluginManager.createApi('MembersHookTest');
   // Experience gains also carry a multiplier (a league profile's rate), so the answer is a pair.

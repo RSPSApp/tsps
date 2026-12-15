@@ -370,6 +370,8 @@ the members' area. Its rules are `plugins/areas/MiningGuild.plugin.js`; Mining a
 The area is the tiles reachable from the cave with the inner doors shut, in the active cache: x 2999-3058 and y
 9696-9728, x 3017-3021 and y 9729-9732, and x 3042-3044 at y 9729.
 
+The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-essence-mine.md).
+
 ## Not done
 
 - Runite rocks in the Wilderness also take 6 minutes instead of 12 (Wiki Runite rocks); only the Mining Guild's

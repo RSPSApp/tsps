@@ -2618,6 +2618,39 @@ module.exports = function registerDesertTreasureII(api) {
     return area;
   }
 
+  /** The player's own copy of the Scar camp, if they are in it. */
+  function scarCampOf(p) {
+    const area = p?.getAttribute(ATTR_SCAR_AREA);
+    return area instanceof ScarArea && !area.isDestroyed() && p.getPrivateArea?.() === area ? area : null;
+  }
+
+  /** "desert-treasure-ii:scar-camp" { player, base }: how far the player's copy of the camp lies from the real one. */
+  function answerScarCamp(request) {
+    const area = scarCampOf(request.player);
+    if (area) request.base = { x: area.getBaseX() - 2000, y: area.getBaseY() - 6400 };
+  }
+
+  /** "desert-treasure-ii:leave-scar-camp" { player, to }: out of the copy to a world tile (the essence mine). */
+  function leaveScarCamp({ player: p, to }) {
+    const area = scarCampOf(p);
+    if (!area) return;
+    area.leave(p, false);
+    area.postLeave(p, false);
+    area.destroy();
+    p.setAttribute(ATTR_SCAR_AREA, null);
+    const owned = spawned.get(p);
+    if (owned) for (const key of ["scarPersten", "scarEnemies"]) owned[key] = null;
+    p.moveTo(to);
+  }
+
+  /** "desert-treasure-ii:enter-scar-camp" { player, tile, handled }: back from the mine, while the chapter is open. */
+  function returnToScarCamp(request) {
+    const { player: p, tile } = request;
+    if (!inChapter(p, "leviathan") || !p.getAttribute(SCAR_PERSTEN_ROOM3_TALKED)) return;
+    request.handled = true;
+    p.moveTo(enterScar(p).tile(tile[0] - 2000, tile[1] - 6400, 0));
+  }
+
   /** `boss: false` while the reveal plays over the lair; it lays the boss down as it ends. */
   function enterLeviathanArea(p, { title = true, boss = true } = {}) {
     let area = p.getAttribute(ATTR_LEVIATHAN_AREA);
@@ -7395,6 +7428,9 @@ module.exports = function registerDesertTreasureII(api) {
   api.onCustomEvent("npc-dialogue:action", handleSucellusAssassinLeaves);
   api.onCustomEvent("dt2:sucellus-progress", ({ player }) => player && syncNativeProgress(player));
   api.onCustomEvent("poh:entered", ambushInHouse);
+  api.onCustomEvent("desert-treasure-ii:scar-camp", answerScarCamp);
+  api.onCustomEvent("desert-treasure-ii:leave-scar-camp", leaveScarCamp);
+  api.onCustomEvent("desert-treasure-ii:enter-scar-camp", returnToScarCamp);
   api.onCustomEvent("desert-treasure-ii:boss-defeated", answerBossDefeated);
   api.onCustomEvent("interface:closed", closeGolemRecord);
   api.onNpcDialogueCondition(resolveGolemSearchCondition);

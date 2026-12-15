@@ -1159,6 +1159,27 @@ test("a reload restores the unlocks and their varbits", () => {
 });
 
 
+// #7849: the Wilderness Slayer Cave runs east of the Wilderness, under surface squares that are Morytania's.
+test("the whole Wilderness Slayer Cave is the Wilderness's, the ground above it unchanged", () => {
+  for (const league of [4, 5, 6]) {
+    for (const [x, y] of [[3334, 10123], [3434, 10095], [3435, 10115]]) assert.equal(areaAt(x, y, { league }), areaAt(3334, 10123, { league }), `${league}: ${x},${y}`);
+    assert.notEqual(areaAt(3434, 10095, { league }), areaAt(3434, 3695, { league }), `${league}: the surface square above`);
+    assert.equal(areaAt(3434, 10095, { league }), 11, `${league}: Wilderness`);
+  }
+});
+
+// #7849: the Broken Raft crossing of the River Lum (the Map of Alacrity's "Al kharid: River grapple").
+test("the River Lum's east bank and raft are the Desert's, its west bank Misthalin's", () => {
+  for (const league of [4, 5, 6]) {
+    for (const [x, y] of [[3252, 3179], [3253, 3180], [3259, 3179], [3263, 3179], [3259, 3190]]) {
+      assert.equal(areaAt(x, y, { league }), DESERT, `${league}: the Al Kharid side ${x},${y}`);
+    }
+    for (const [x, y] of [[3246, 3179], [3240, 3160], [3222, 3218], [3254, 3195]]) {
+      assert.equal(areaAt(x, y, { league }), MISTHALIN, `${league}: the Lumbridge side ${x},${y}`);
+    }
+  }
+});
+
 // #5386: Wiki Map:Misthalin / Lumbridge cow field; Chasm of Tears and its minigame.
 // These are independent named-place/outline facts, not assertions against copied classifier code.
 test("Misthalin's northeast Lumbridge path and Chasm do not inherit the Desert square", () => {

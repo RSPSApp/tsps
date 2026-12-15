@@ -58,6 +58,22 @@ const npcActions = new Map();
 const prompts = [];
 const realRandom = Math.random;
 
+/** Use the production registration wrapper: named pairs and noted filters are part of the API. */
+function itemUseHandlers(...args) {
+  const start = PluginManager.itemOnItemHooks.length;
+  try {
+    PluginManager.createApi("LeagueRelicFixture").onItemOnItem(...args);
+    return PluginManager.itemOnItemHooks.slice(start).map(hook => hook.handler);
+  } finally {
+    PluginManager.itemOnItemHooks.length = start;
+  }
+}
+function materializeUsedItems(event) {
+  event.usedItem ??= new core.Item(event.usedItemId, 1);
+  event.usedWithItem ??= new core.Item(event.usedWithItemId, 1);
+  return event;
+}
+
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core = PluginManager.getCoreApi();
@@ -87,6 +103,11 @@ before(async () => {
     registerWeaponProfile() {},
     registerRestingLevelModifier: (modifier) => require("../dist/game/content/skill/SkillManager").SkillManager.registerRestingLevelModifier(modifier),
     registerRangedAmmoHandler() {},
+    onItemOnItem: (...args) => {
+      for (const handler of itemUseHandlers(...args)) {
+        on("onItemOnItem")(event => handler(materializeUsedItems(event)));
+      }
+    },
     onItemAction: (name, actions) => itemActions.set(name, { ...itemActions.get(name), ...actions }),
     onNpcInteraction: (name, actions) => npcActions.set(name, { ...npcActions.get(name), ...actions }),
     sendMultiChatboxPrompt: (player, title, ...flat) => {
@@ -1781,12 +1802,38 @@ test("Map of Alacrity: every destination is open floor to walk from, landed on a
   const picked = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations).filter((destination) => destination.note);
   assert.ok(picked.length >= 15, "the explicit picks keep their note");
   const rows = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations);
-  assert.equal(rows.length, 78, "74 with an agility-shortcuts.json entry, 4 without (two of those cross in the GodWars plugin)");
+  assert.deepEqual(ALACRITY_DATA.areas.map((entry) => entry.destinations.length), [25, 7, 7, 20, 15, 15, 15, 6, 18, 13], "every row of the Wiki map (#7849)");
+  assert.deepEqual(rows.filter((destination) => !destination.shortcut).map((destination) => destination.name), [
+    "God wars dungeon: Crack (agility entrance)", "God wars dungeon: Saradomin rope", "Observatory: Grapple",
+    "Musa point: Grapple", "Viyeldi caves: Rope", "Tlati rainforest: Rock climb",
+  ]);
+  for (const [name, quest] of [["Kharazi jungle: Vine", "Legends' Quest"], ["Shaman caves: Crevice", "Legends' Quest"], ["Tonali cavern: Log balance", "The Final Dawn"], ["Tonali cavern: Stepping stone", "The Final Dawn"], ["Darkmeyer: Wall rocks", "Sins of the Father"]]) {
+    assert.equal(rows.find((destination) => destination.name === name).quest, quest, name);
+  }
   const rope = rows.find((destination) => destination.name === "God wars dungeon: Saradomin rope");
   assert.deepEqual([rope.x, rope.y, rope.z], [2912, 5299, 2], "the rope's top on plane 2: plane 0 there is a closed-off map square");
+  // The end of each row's own crossing: the slayer crevices by their monsters, the Darkmeyer wall's end outside the city.
+  for (const [name, x, y] of [["Wilderness slayer cave: Jellies", 3434, 10095], ["Wilderness slayer cave: Lesser demons", 3334, 10123], ["Darkmeyer: Wall climb", 3673, 3375]]) {
+    const row = rows.find((destination) => destination.name === name);
+    assert.deepEqual([row.x, row.y], [x, y], name);
+  }
   const stones = rows.find((destination) => destination.name === "Waterfall: Stepping stones");
   assert.deepEqual([stones.x, stones.y, stones.shortcut], [2925, 2947, "Stepping stones (Karamja)"], "the stones' south end");
   assert.equal(rows.find((destination) => destination.name === "Viyeldi caves: Rope").quest, "Legends' Quest");
+});
+
+test("Map of Alacrity: each destination's tile is in its menu's area, so that unlocking the area opens it (#7849)", () => {
+  require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks").init({ core });
+  const { areaAt } = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  const elsewhere = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations
+    .map((destination) => ({ name: destination.name, at: areaAt(DP, destination.x, destination.y), menu: entry.area }))
+    .filter((row) => row.at !== null && row.at !== row.menu)
+    .map((row) => `${row.name}: ${row.at}`));
+  // These tiles belong to a neighbouring area by the server's borders; none is Misthalin (1), which this league never opens.
+  assert.deepEqual(elsewhere, [
+    "Ice dungeon: Giants tunnel: 2", "Trollheim: Wilderness climb: 11",
+    "Barbarian outpost: Basalt causeway: 8", "Sinclair mansion: Log balance: 8", "Stronghold slayer cave: Tunnel: 7",
+  ]);
 });
 
 test("Evil Eye: Teleport's area submenu, carried or worn, lists its destinations; a pick casts the eye's recorded teleport to the tile, and Last-destination goes back", () => {
@@ -3324,8 +3371,10 @@ test("Fairy's Flight completes Tree Gnome Village for Reloaded, Raging Echoes an
   const saved = custom["league:complete-quests"];
   custom["league:complete-quests"] = [(request) => quests.push(request.quests)];
   try {
-    for (const type of [2, 4, 5]) {
-      const player = character(`gnome${type}`, "league", {}, type);
+    const players = [2, 4, 5].map(type => [type, character(`gnome${type}`, "league", {}, type)]);
+    // Initial league login has its own quest grants; this assertion concerns only the relic unlock.
+    quests.length = 0;
+    for (const [type, player] of players) {
       emit("league:relic-unlocked", { player, league: type, relic: "fairys-flight" });
     }
   } finally {
@@ -3384,4 +3433,28 @@ test("A league's relic items are kept on death in every form; other items, other
   assert.equal(keeps(character("deathraging", "league", {}, 5), I.CRYSTAL_OF_ECHOES), true);
   assert.equal(keeps(character("deathreloaded", "league", {}, 4), I.RUNE_POUCH), false, "an ordinary item a relic hands out keeps its own rule");
   assert.equal(keeps(character("deathmain", "main"), I.FORAGERS_POUCH), false);
+});
+
+
+test("item-use fixture preserves native named-pair, noted and handled filters without leaking registrations", () => {
+  const start = PluginManager.itemOnItemHooks.length;
+  const player = character("itemfixture", "main");
+  let calls = 0;
+  const [handle] = itemUseHandlers("Knife", "Logs", () => { calls++; }, { noted: false });
+  assert.equal(PluginManager.itemOnItemHooks.length, start);
+  const event = (a, b) => materializeUsedItems({ player, usedItemId: a, usedWithItemId: b, handled: false });
+  const named = event(I.KNIFE, I.LOGS);
+  handle(named);
+  assert.equal(calls, 1);
+  assert.equal(named.handled, true);
+  handle(named);
+  assert.equal(calls, 1, "a consumed event cannot dispatch twice");
+  handle(event(I.LOGS, I.KNIFE));
+  assert.equal(calls, 2, "named item pairs work in either order");
+  handle(event(I.KNIFE, I.OAK_LOGS));
+  assert.equal(calls, 2, "an unrelated pair is rejected");
+  const notedLogs = core.ItemDefinition.forId(I.LOGS).getNoteId();
+  assert.ok(notedLogs >= 0);
+  handle(event(I.KNIFE, notedLogs));
+  assert.equal(calls, 2, "the production noted filter is retained");
 });

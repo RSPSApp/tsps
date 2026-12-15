@@ -3,6 +3,8 @@
 // check, then moves the puzzle on (each colour stacks, so it needs two free slots); on a full inventory the stones were lost and the box only said "searching again",
 // so the puzzle could not be finished. Real engine: every plugin loaded, a real Player at the quest's own stage and
 // puzzle step, the quest's own object handler.
+// The Kelda hops' saved planting time and the Kelda stout's brew time are read whole (a 32-bit cut made them
+// finish at once).
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -98,3 +100,54 @@ test("dialogue hand-outs with a full inventory go to the floor, not nowhere", (t
   assert.deepEqual(registered, [[I.KELDA_STOUT, 1], [I.KELDA_HOPS, 1], [I.MARRENTILL_SEED, 2], [I.KELDA_SEED, 1]]);
   assert.equal(inv.getFreeSlots(), 0);
 });
+
+test("the Kelda hops keep their 15 minutes: the saved planting time is read whole, not cut to 32 bits", (t) => {
+  const p = talePlayer(t, 9053);
+  QuestRuntime.questNamed("Forgettable Tale...").setStage(p, 6);
+  p.setAttribute("quest.forgettable_tale.farming", 4);
+  p.setAttribute("quest.forgettable_tale.plant-time", Date.now() - 5 * 60_000);
+  const advance = (minutes) => PM.emitCustomEvent("agent:advance-time", { player: p, ms: minutes * 60_000, handledBy: [] });
+  advance(1);
+  assert.equal(p.getAttribute("quest.forgettable_tale.farming"), 4, "six minutes in, still growing");
+  advance(9);
+  assert.equal(p.getAttribute("quest.forgettable_tale.farming"), 8, "grown at 15 minutes");
+});
+
+test("the Kelda stout keeps its 15 minutes: the saved brew time is read whole, not cut to 32 bits", (t) => {
+  const p = talePlayer(t, 9054);
+  QuestRuntime.questNamed("Forgettable Tale...").setStage(p, 7);
+  const sender = p.getPacketSender();
+  const said = [];
+  t.mock.method(sender, "sendMessage", (text) => { said.push(text); return sender; });
+  core.ObjectDefinition.init(); // the vat's definitions, as the server's startup loads them
+  // Water, malt and the Kelda hops (Cooking 22) into Brewing's Keldagrim vat (vat value 68).
+  p.getSkillManager().setCurrentLevel(core.Skill.COOKING, 22, false);
+  for (const [itemId, amount] of [[I.BUCKET_OF_WATER, 2], [I.BARLEY_MALT, 2], [I.KELDA_HOPS, 1]]) {
+    for (let slot = 0; slot < amount; slot++) p.getInventory().setItem(slot, new core.Item(itemId, 1));
+    useOnVat(p, itemId, 0);
+  }
+  assert.equal(sender.getVarbit(736), 68, "the Kelda hops are in");
+  p.getInventory().setItem(0, new core.Item(I.ALE_YEAST, 1));
+  useOnVat(p, I.ALE_YEAST, 0);
+  assert.equal(sender.getVarbit(736), 69, "the yeast is in and the stout ferments");
+  const advance = (minutes) => PM.emitCustomEvent("agent:advance-time", { player: p, ms: minutes * 60_000, handledBy: [] });
+  said.length = 0;
+  advance(14);
+  assert.notEqual(sender.getVarbit(736), 71, "14 minutes in, still fermenting");
+  assert.deepEqual(said, []);
+  advance(1);
+  assert.equal(sender.getVarbit(736), 71, "brewed at 15 minutes");
+  assert.deepEqual(said, ["Perhaps I should have a look and see if my Kelda Stout has brewed..."]);
+});
+
+/**
+ * `p` uses the item in `slot` on the Keldagrim brewery's vat (loc 11670 at 2917,10194,1), as the client sends it, and
+ * waits the tick the use takes.
+ */
+function useOnVat(p, itemId, slot) {
+  const location = new core.Location(2917, 10194, 1);
+  const object = { getId: () => 11670, getLocation: () => location, getDefinition: () => core.ObjectDefinition.forId(11670) };
+  PM.emitItemOnObject({ player: p, object, definition: core.ObjectDefinition.forPlayer(11670, p) ?? undefined, objectId: 11670,
+    item: p.getInventory().getItems()[slot], itemId, itemSlot: slot, interfaceType: 0, location: { x: 2917, y: 10194, z: 1 }, handled: false });
+  core.TaskManager.process();
+}

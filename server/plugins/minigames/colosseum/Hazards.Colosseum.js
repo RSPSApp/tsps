@@ -5,17 +5,26 @@
  * Reentry's molten sand.
  *
  * Wiki ("Fortis Colosseum", Modifiers, and the Strategies page):
- * - Bees!: 1-3 swarms (1 HP) drift towards the player a tile every 12 ticks. Under one, the
- *   player takes up to 10 unblockable poison damage a tick and is poisoned from 1. Antipoison
- *   halves it (the Bee Swarm page, which gives 15-20 a tick where the modifier says up to 10).
- *   A swarm killed comes back 30 seconds later.
+ * - Bees!: 1-3 swarms (1 HP). Under one, the player takes up to 10 unblockable poison damage a
+ *   tick and is poisoned from 1. Antipoison halves it (the Bee Swarm page, which gives 15-20 a
+ *   tick where the modifier says up to 10). A swarm killed comes back 30 seconds later.
+ *   The Wiki's "every 12 ticks" isn't what live does (rsprox.net 1150, 1156, 1239, 1247, 4119,
+ *   4127, rev 237-238, 2026): each wave's swarms appear on random tiles of the middle square
+ *   (south-west tiles x 1818-1832, y 3100-3114, with no distance from the player kept) with
+ *   their spawn animation and step a tile towards the player every 2 ticks from the next tick
+ *   (241 of 270 gaps; the rest are while on the player), stinging (10823) every tick they cover
+ *   the player. A killed one plays its despawn (10824), and comes back 50 ticks later on its own
+ *   spawn tile, stepping 5 ticks after that.
  * - Solarflare: an orb circles the pillars, a tile every 2 ticks and resting 7 at each corner;
  *   II never rests and hits harder; III moves every tick, rests 2, hits harder still and turns
  *   prayers off.
  * - Totemic: an enemy at half health or below gets a healing totem (1 HP) to its south-west,
- *   or elsewhere if that tile is taken. About 5 ticks later it starts sending heals, each 30%
- *   of the enemy's health, until the enemy is full. A heal in flight is lost if the totem dies.
- *   A destroyed totem comes back two minutes later.
+ *   or elsewhere if that tile is taken. It sends heals, each 30% of the enemy's health, until the
+ *   enemy is full. A heal in flight is lost if the totem dies. A destroyed totem comes back two
+ *   minutes later. Live's timing (rsprox.net 1150, 1245, 1247, 4143, rev 237-238): the first heal
+ *   is cast (10828) 7 ticks after the totem appears and the next every 6, each a projectile
+ *   (2687, start 90 and end 180 client cycles, heights 220 to 138) that lands 6 ticks after its
+ *   cast with the impact graphic (2688). Sol's totem keeps the same timing, healing 75.
  * - Volatility: an enemy explodes as it dies, one tile past its size (II: two). III leaves a
  *   pool of molten sand on its centre tile for the wave (Reentry II or III: for the run).
  * - Reentry: the Javelin Colossus's sky javelin leaves molten sand where it lands, for the
@@ -24,13 +33,13 @@
  * - Molten sand: up to 15 damage every other tick to a player standing on it, and none
  *   between waves (the Molten Sand page). Sol Heredit's own sand is weaker: 6-8 every tick.
  * - In wave 12 the Solarflare orb circles a 5x5 by a corner of the barricaded arena, and a
- *   totem heals Sol 75 every 7 ticks (Strategies, Modifiers).
+ *   totem heals Sol 75 at a time (Strategies, Modifiers; every 6 ticks on live, not 7: 4143).
  * RuneLite (gameval): the NPCs (bees 12823, totem 12825, solar flare 12826), the totem's
  * animation 10828 and projectile 2687/2688, the explosion graphics 2713-2723 and the
  * Manticore's exploding death 10867.
  * Cache: the pillars from the arena's collision; molten sand is loc 50746, which does not block.
- * Estimates (the Wiki gives no figures): the Solarflare's and the explosions' damage, which
- * pillar the orb circles, where swarms appear and the totem's heal rate.
+ * Estimates (the Wiki gives no figures): the Solarflare's and the explosions' damage, and which
+ * pillar the orb circles.
  */
 
 const Shared = require("./Shared.Colosseum");
@@ -42,7 +51,11 @@ const MOLTEN_SAND = 50746;
 /** The four 3x3 pillars by south-west corner (the arena's collision in the cache). */
 const PILLARS = [{ x: 1816, y: 3113 }, { x: 1831, y: 3113 }, { x: 1816, y: 3098 }, { x: 1831, y: 3098 }];
 
-const BEES = { moveEvery: 12, max: 10, respawnTicks: 50, minDistance: 4 };
+const BEES = {
+  moveEvery: 2, firstMove: 1, firstMoveAfterRespawn: 5, max: 10, respawnTicks: 50,
+  area: { minX: 1818, maxX: 1832, minY: 3100, maxY: 3114 },
+  anim: { spawn: 10821, sting: 10823, despawn: 10824 },
+};
 const SOLARFLARE = [
   null,
   { moveEvery: 2, cornerRest: 7, max: 5 },
@@ -50,8 +63,8 @@ const SOLARFLARE = [
   { moveEvery: 1, cornerRest: 2, max: 15, disablesPrayer: true },
 ];
 const TOTEM = {
-  firstHeal: 5, healEvery: 5, healShare: 0.3, respawnTicks: 200,
-  anim: 10828, projectile: 2687, impact: 2688, travel: 40,
+  firstHeal: 7, healEvery: 6, healShare: 0.3, respawnTicks: 200,
+  anim: 10828, projectile: { id: 2687, delay: 90, end: 180, startHeight: 220, endHeight: 138 }, impact: 2688, landsAfter: 6,
 };
 /** Reentry's and Volatility's sand, and Sol Heredit's. */
 const SAND = { strong: { min: 1, max: 15, every: 2 }, sol: { min: 6, max: 8, every: 1 } };
@@ -60,7 +73,7 @@ const SOL_EXPLOSION = { gib: 12832, delay: 9, gibTicks: 3 };
 const EXPLOSION_GFX = { human: 2713, manticore: 2721, colossus: 2722, minotaur: 2723, sol: 2724 };
 /** Corners of wave 12's barricaded arena that the orb circles, as 3x3 "pillars" (estimate). */
 const SOL_CORNERS = [{ x: 1819, y: 3101 }, { x: 1827, y: 3101 }, { x: 1819, y: 3109 }, { x: 1827, y: 3109 }];
-const SOL_TOTEM = { heal: 75, every: 7 };
+const SOL_TOTEM = { heal: 75, every: 6 };
 const MANTICORE_EXPLODE_ANIM = 10867;
 
 function randomInclusive(min, max) {
@@ -112,17 +125,22 @@ function removeHazard(run, npc) {
 
 // ---------------------------------------------------------------- bees
 
+/** A random south-west tile in the middle square; live keeps no distance from the player. */
 function beeTile(run) {
-  const player = playerAt(run);
-  const far = Waves.SPAWN_POINTS.filter((tile) =>
-    Math.max(Math.abs(tile.x - player.x), Math.abs(tile.y - player.y)) >= BEES.minDistance);
-  const pool = far.length > 0 ? far : Waves.SPAWN_POINTS;
-  return pool[Math.floor(run.random() * pool.length)];
+  const { minX, maxX, minY, maxY } = BEES.area;
+  return {
+    x: minX + Math.floor(run.random() * (maxX - minX + 1)),
+    y: minY + Math.floor(run.random() * (maxY - minY + 1)),
+  };
 }
 
 function spawnBees(run) {
-  const swarm = spawnHazard(run, NPC.BEES, beeTile(run));
-  if (swarm) run.bees.push({ npc: swarm, respawnAt: 0 });
+  const { Animation } = Shared.core();
+  const tile = beeTile(run);
+  const swarm = spawnHazard(run, NPC.BEES, tile);
+  if (!swarm) return;
+  swarm.performAnimation(new Animation(BEES.anim.spawn));
+  run.bees.push({ npc: swarm, tile, respawnAt: 0, moveAt: run.waveTicks + BEES.firstMove });
 }
 
 /** One step closer, so that the player ends up under the 2x2 swarm. */
@@ -136,6 +154,7 @@ function stepTowards(npc, target) {
 }
 
 function tendBees(run) {
+  const { Animation } = Shared.core();
   const player = run.player;
   const tile = playerAt(run);
   for (const bee of run.bees) {
@@ -146,12 +165,18 @@ function tendBees(run) {
         bee.respawnAt = run.waveTicks + BEES.respawnTicks;
       }
       if (run.waveTicks >= bee.respawnAt) {
-        bee.npc = spawnHazard(run, NPC.BEES, beeTile(run));
+        // Back on its own spawn tile (live: the same swarm, hidden there until it returns).
+        bee.npc = spawnHazard(run, NPC.BEES, bee.tile);
+        bee.moveAt = run.waveTicks + BEES.firstMoveAfterRespawn;
       }
       continue;
     }
-    if (run.waveTicks % BEES.moveEvery === 0) stepTowards(bee.npc, tile);
+    if (run.waveTicks >= bee.moveAt) {
+      stepTowards(bee.npc, tile);
+      bee.moveAt = run.waveTicks + BEES.moveEvery;
+    }
     if (!covers(bee.npc, tile)) continue;
+    bee.npc.performAnimation(new Animation(BEES.anim.sting));
     const protectedFromPoison = !player.getCombat().getPoisonImmunityTimer().finished();
     const damage = randomInclusive(1, BEES.max);
     run.hurt(protectedFromPoison ? Math.max(1, Math.floor(damage / 2)) : damage, "GREEN");
@@ -278,9 +303,9 @@ function totemTile(run, enemy) {
 function sendHeal(run, totem, enemy, amount) {
   const { Animation, Graphic, Projectile } = Shared.core();
   totem.performAnimation(new Animation(TOTEM.anim));
-  Projectile.createProjectile(totem, enemy, TOTEM.projectile, 20, TOTEM.travel, 40, 40).sendProjectile();
-  const ticks = Math.ceil(TOTEM.travel / 30);
-  Shared.later(run, ticks, () => {
+  const { id, delay, end, startHeight, endHeight } = TOTEM.projectile;
+  Projectile.createProjectile(totem, enemy, id, delay, end, startHeight, endHeight).sendProjectile();
+  Shared.later(run, TOTEM.landsAfter, () => {
     if (!alive(totem) || !alive(enemy)) return;
     const max = enemy.getMaxHitpoints?.() ?? enemy.getHitpoints();
     enemy.setHitpoints(Math.min(max, enemy.getHitpoints() + amount));

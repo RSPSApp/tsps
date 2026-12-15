@@ -52,6 +52,7 @@ function fakeNpc(id, x, y) {
     delay: 0,
     maxHp: 10,
     getMaxHitpoints: () => npc.maxHp,
+    getCurrentMaxHit: () => 0,
     getSize: () => 1,
     getPrivateArea: () => null,
     flags: new Set(),
@@ -83,6 +84,7 @@ function fakeApi() {
     onNpcRoute: (handler) => (hooks.npcRoute ??= []).push(handler),
     onCanUnequip: () => {},
     onCombatHitRoll: () => {},
+    onCombatHitResolved: (handler) => (hooks.hitResolved ??= []).push(handler),
     registerNpcCombatMethodProvider: () => {},
     onInterfaceActionButton: (ids, handler) => hooks.buttons.push({ ids: [].concat(ids), handler }),
     onNpcDialogueVariant: (handler) => hooks.variants.push(handler),
@@ -145,7 +147,11 @@ function fakePlayer(name = 'Gladiator') {
     getSkillManager: () => skills,
     getHitpoints: () => skills.getCurrentLevel(PluginManager.getCoreApi().Skill.HITPOINTS),
     getCombat: () => ({
-      getHitQueue: () => ({ addPendingDamage: (hits) => p.damage.push(...hits.map((hit) => hit.getDamage())) }),
+      getHitQueue: () => ({
+        addPendingDamage: (hits) => p.damage.push(...hits.map((hit) => hit.getDamage())),
+        // An NPC's hit (Sol's attacks): its damage, and the hit itself, for who dealt it.
+        addPendingHit: (hit) => { p.damage.push(hit.getTotalDamage()); (p.pendingHits ??= []).push(hit); },
+      }),
       getPoisonImmunityTimer: () => ({ finished: () => true }),
       getPoisonClock: () => ({ finished: () => true, isVenomImmune: () => false, clearCounter() {} }),
       getCastSpell: () => null,
@@ -175,6 +181,8 @@ function fakePlayer(name = 'Gladiator') {
     isRegistered: () => true,
     getLocation: () => p.location,
     moveTo(location) { p.location = location; },
+    anims: [],
+    performAnimation(animation) { p.anims.push(animation.getId?.() ?? animation.id); },
     getArea: () => p.area,
     setArea(area) { p.area = area; },
     getAttribute: (key) => attributes.get(key),
@@ -183,7 +191,11 @@ function fakePlayer(name = 'Gladiator') {
     getEnteredAmountAction: () => p.amountAction,
     setEnteredAmountAction: (action) => { p.amountAction = action; },
     sendMessage: (message) => p.messages.push(message),
-    getDialogueManager: () => ({ startDialogues: (chain) => p.statements.push(chain) }),
+    // A chain stays the manager's (its owner) until it ends; its box shows until something closes it.
+    getDialogueManager: () => ({
+      startDialogues: (chain, owner) => { p.statements.push(chain); p.dialogueOwner = owner; p.chatbox = 231; },
+      getOwner: () => p.dialogueOwner,
+    }),
     getPacketSender() {
       const sender = {
         sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
@@ -214,6 +226,7 @@ function fakePlayer(name = 'Gladiator') {
         sendInventory: (id, capacity, items) => { p.inventories[id] = items.map(({ id: item, amount }) => [item, amount]); return sender; },
         sendString: (text, uid) => { p.texts[uid] = text; return sender; },
         sendObjectAnimation: () => sender,
+        getChatboxGroupId: () => p.chatbox ?? -1,
       };
       return sender;
     },
@@ -538,8 +551,30 @@ test('reinforcements come through the nearest gate after 40 seconds', () => {
   ticks(1);
   const jaguar = [...run.npcs].find((npc) => npc.getId() === Waves.ids().jaguar);
   assert.ok(jaguar, 'the jaguar warrior joins wave 1');
-  assert.equal(jaguar.getLocation().getY(), 3091, 'the south gate, nearer the player');
+  assert.equal(jaguar.getLocation().getY(), 3092, 'inside the south gate, nearer the player');
+  assert.ok(jaguar.getLocation().getX() >= 1823 && jaguar.getLocation().getX() <= 1825, 'on one of the three tiles inside it');
   run.end('left');
+});
+
+// Live (61 Jaguars, shamans and Minotaurs in 12 recordings): x 1823-1825 at y 3120 or 3092, north from y 3106.
+test('reinforcements land on live\'s tiles inside the gate nearer the player, the 3x3 Minotaur on open floor', () => {
+  const { RegionManager } = PluginManager.getCoreApi();
+  const at = (y) => ({ getLocation: () => new Location(1824, y, 0) });
+  const minotaur = Waves.ids().minotaur;
+  assert.equal(Waves.placeReinforcements([minotaur], at(3106), () => 0)[0].y, 3120, 'y 3106 is as near the north gate: north');
+  assert.equal(Waves.placeReinforcements([minotaur], at(3105), () => 0)[0].y, 3092, 'south below it');
+  for (const y of [3092, 3120]) {
+    for (const r of [0, 0.5, 0.99]) {
+      const [spot] = Waves.placeReinforcements([minotaur], at(y === 3120 ? 3115 : 3095), () => r);
+      assert.ok(spot.x >= 1823 && spot.x <= 1825, `x ${spot.x}`);
+      for (let dx = 0; dx < 3; dx++) {
+        for (let dy = 0; dy < 3; dy++) {
+          assert.equal(RegionManager.getClipping(spot.x + dx, spot.y + dy, 0) & RegionManager.BLOCKED_MASK, 0,
+            `the Minotaur's ${spot.x + dx},${spot.y + dy} is open`);
+        }
+      }
+    }
+  }
 });
 
 test('leaving before wave 1 asks once; dying ends the run in the lobby', () => {
@@ -844,12 +879,16 @@ test('a swarm under the player stings every tick, and a killed one comes back af
   const { player, run } = runWith({ bees: 1 });
   Hazards.waveStarted(run);
   const [bee] = run.bees;
+  const spawnedAt = [bee.npc.location.getX(), bee.npc.location.getY()];
+  assert.ok(spawnedAt[0] >= 1818 && spawnedAt[0] <= 1832 && spawnedAt[1] >= 3100 && spawnedAt[1] <= 3114, `in the middle square: ${spawnedAt}`);
+  assert.ok(bee.npc.anims.includes(10821), 'its spawn animation');
   bee.npc.location = new Location(player.location.getX() - 1, player.location.getY(), 0);
   bee.npc.getSize = () => 2;
   run.waveTicks = 1;
   Hazards.tick(run);
   assert.equal(player.damage.length, 1);
   assert.ok(player.damage[0] >= 1 && player.damage[0] <= 10);
+  assert.ok(bee.npc.anims.includes(10823), 'stinging');
   bee.npc.hp = 0;
   Hazards.tick(run);
   assert.equal(bee.npc, null);
@@ -859,7 +898,31 @@ test('a swarm under the player stings every tick, and a killed one comes back af
   run.waveTicks += 1;
   Hazards.tick(run);
   assert.ok(bee.npc, 'back after 50 ticks');
+  assert.deepEqual([bee.npc.location.getX(), bee.npc.location.getY()], spawnedAt, 'on its own spawn tile');
   run.end('left');
+});
+
+test('a swarm steps towards the player every 2 ticks, from the tick after it appears (live)', () => {
+  const { PathFinder } = PluginManager.getCoreApi();
+  const original = PathFinder.calculateWalkRoute;
+  const steps = [];
+  PathFinder.calculateWalkRoute = (npc, x, y) => { steps.push([run.waveTicks, x, y]); npc.location = new Location(x, y, 0); };
+  const { player, run } = runWith({ bees: 1 });
+  try {
+    player.location = new Location(1810, 3090, 0);
+    run.waveTicks = 0;
+    Hazards.waveStarted(run);
+    const [bee] = run.bees;
+    bee.npc.getSize = () => 2;
+    for (let tick = 1; tick <= 7; tick++) {
+      run.waveTicks = tick;
+      Hazards.tick(run);
+    }
+    assert.deepEqual(steps.map(([tick]) => tick), [1, 3, 5, 7]);
+  } finally {
+    PathFinder.calculateWalkRoute = original;
+    run.end('left');
+  }
 });
 
 test('Reentry leaves molten sand; from II it stays for the run', () => {
@@ -909,11 +972,16 @@ test('Totemic: a wounded enemy gets a totem to its south-west that heals 30% at 
   const record = run.totems.get(enemy);
   assert.ok(record?.totem);
   assert.deepEqual([record.totem.location.getX(), record.totem.location.getY()], [1824, 3109]);
-  run.waveTicks = 15;
+  run.waveTicks = 16;
   Hazards.tick(run);
-  assert.ok(record.totem.anims.includes(10828));
-  ticks(2);
-  assert.equal(enemy.hp, 80);
+  assert.ok(!record.totem.anims.includes(10828), 'nothing yet 6 ticks in');
+  run.waveTicks = 17;
+  Hazards.tick(run);
+  assert.ok(record.totem.anims.includes(10828), 'the first heal is cast 7 ticks after it appears (live)');
+  ticks(5);
+  assert.equal(enemy.hp, 50, 'in flight');
+  ticks(1);
+  assert.equal(enemy.hp, 80, 'it lands 6 ticks after the cast');
   enemy.hp = 0;
   run.tick();
   assert.equal(record.totem.registered, false, 'the totem goes with its enemy');
@@ -1071,6 +1139,26 @@ test("Sol's weapon and footwork achievements track attacks and actual run steps"
   CombatAchievements.solTick(run);
   assert.equal(fight.achievements.ran, true, 'an actual run step fails the no-running task');
   run.end('left');
+});
+
+// Live (rsprox.net 1150, 237): the greeting closes with no continue clicked and he jumps the next tick.
+// A prayer click (closeChatForPlayerAction) closes the box but leaves the chain the manager's.
+test('wave 12: Sol jumps once his greeting box is closed, though its chain never finished', (t) => {
+  const player = fakePlayer('Flicker');
+  const run = Run.start(player);
+  t.after(() => run.end('left'));
+  run.removeMinimus();
+  run.wave = 11;
+  run.loot.future = Loot.roll(12, player);
+  run.stage = 'starting';
+  run.startWave();
+  assert.equal(run.stage, 'sol');
+  ticks(3);
+  assert.equal(run.stage, 'sol', 'he waits while the greeting shows');
+  player.chatbox = -1;
+  ticks(1);
+  assert.equal(run.stage, 'sol-landing', 'the box gone: he jumps');
+  assert.ok(player.messages.includes('Sol Heredit jumps down from his seat...'));
 });
 
 test('wave 12: Sol greets by attempt, lands behind the barricade, and his death brings out the chest', (t) => {
@@ -1255,6 +1343,50 @@ test('a phase change: his line, beams that leave sand, a crystal, and a Spear ne
   run.end('left');
 });
 
+// Live (132 crystals, 119 beams in six recordings): the first three tiles of each edge; every crystal
+// charges at once and fires 4 ticks later; the next charge 25-35 ticks after the fire; on his death
+// tick their despawn, and gone the tick after.
+test('the crystals: spawn tiles, all charging together, firing 4 ticks later, and their despawn on his death', () => {
+  const { run, fight, sol } = solRun();
+  const seen = [new Set(), new Set(), new Set(), new Set()];
+  for (const r of [0, 0.5, 0.99]) {
+    const { run: each, fight: f, sol: s } = solRun(`Crystal${r}`);
+    each.random = () => r;
+    s.hp = 100;
+    each.waveTicks = 1;
+    Sol.tick(each);
+    f.crystals.forEach(({ npc }, i) => seen[i].add(`${npc.location.getX()},${npc.location.getY()}`));
+    each.end('left');
+  }
+  assert.deepEqual(seen.map((tiles) => [...tiles].sort()), [
+    ['1819,3113', '1820,3113', '1821,3113'], ['1831,3101', '1831,3102', '1831,3103'],
+    ['1819,3100', '1820,3100', '1821,3100'], ['1818,3101', '1818,3102', '1818,3103'],
+  ]);
+
+  sol.hp = 1300;
+  run.waveTicks = 1;
+  Sol.tick(run);
+  sol.hp = 1100;
+  Sol.tick(run);
+  assert.equal(fight.crystals.length, 2);
+  fight.laserCooldown = 1;
+  Sol.tick(run);
+  for (const { npc } of fight.crystals) assert.ok(npc.anims.includes(10801), 'all charge together');
+  assert.ok(fight.laserCooldown >= 4 + 25 && fight.laserCooldown <= 4 + 35, `next charge 25-35 after the fire: ${fight.laserCooldown}`);
+  ticks(3);
+  assert.ok(fight.crystals.every(({ npc }) => !npc.anims.includes(10802)), 'not yet');
+  ticks(1);
+  assert.ok(fight.crystals.every(({ npc }) => npc.anims.includes(10802)), 'fired 4 ticks after the charge');
+
+  const crystals = fight.crystals.map(({ npc }) => npc);
+  sol.hp = 0;
+  run.tick();
+  assert.ok(crystals.every((npc) => npc.anims.includes(10800) && npc.registered), 'their despawn on his death tick');
+  ticks(1);
+  assert.ok(crystals.every((npc) => !npc.registered), 'gone the tick after');
+  run.end('left');
+});
+
 test('the triple attack: Protect from Melee too early is turned off and the blow lands', () => {
   const core = PluginManager.getCoreApi();
   const { PrayerHandler } = core;
@@ -1276,6 +1408,7 @@ test('the triple attack: Protect from Melee too early is turned off and the blow
     assert.ok(player.messages.includes("Sol Heredit doesn't take kindly to your eager prayer."));
     ticks(2);
     assert.deepEqual(player.damage, [25], 'the second blow lands');
+    assert.equal(player.pendingHits.at(-1).getAttacker(), sol, "his hit on the player (Thorns and reflect answer it)");
     assert.equal(fight.achievements.perfectFootwork, false, 'damage from Sol fails the task');
     run.end('left');
   } finally {
@@ -1285,37 +1418,63 @@ test('the triple attack: Protect from Melee too early is turned off and the blow
 
 test('the grapple: defending in time blocks it, on the last tick it is a perfect parry', () => {
   const { Equipment, World } = PluginManager.getCoreApi();
+  // A game tick: the cycle moves on, then its tasks run; clicks (Sol.defend) come after them, as in World.process.
+  const step = (count = 1) => { for (let i = 0; i < count; i++) { World.processCycle++; TaskManager.process(); } };
+  const landed = (hit) => { for (const handler of hooks.hitResolved) handler({ attacker: hit.getAttacker(), target: player, hit }); };
   const { run, fight, sol, player } = solRun();
   fight.phase = 2;
+
+  // Defended on the click (live: +3 with the parry animation), the item staying on.
   fight.forced = 'grapple';
   Sol.attack(sol);
-  const grip = fight.grapple;
-  assert.ok(sol.chats.at(-1).startsWith("I'LL"));
-  const unequip = { player, slot: grip.slot, allow: null };
-  Sol.defend(unequip);
-  assert.equal(unequip.allow, false, 'the item stays on');
-  grip.clickedAt = grip.started + 4;
-  ticks(4);
-  assert.ok(player.messages.includes("You perfectly parry Sol Heredit's grapple!"));
+  let grip = fight.grapple;
+  assert.match(sol.chats.at(-1), /^<col=ff0000>I'LL [A-Z ]+<col=ffffff>[A-Z]+<col=FF0000>( OFF)?!$/, 'live\'s colours');
+  step(3);
+  const early = { player, slot: grip.slot, allow: null };
+  Sol.defend(early);
+  assert.equal(early.allow, false, 'the item stays on');
+  assert.match(player.messages.at(-1), /^<col=229628>You successfully defend your [A-Z][a-z]+ from Sol Heredit's grapple!<\/col>$/);
+  assert.ok(player.anims.includes(4177), 'the parry animation');
+  step(2);
+  assert.equal(player.damage.length, 0);
+
+  // A wrong slot, then the right one on the 4th tick, as the grab lands: a perfect parry.
+  fight.forced = 'grapple';
+  Sol.attack(sol);
+  grip = fight.grapple;
+  const wrong = grip.slot === Equipment.BODY_SLOT ? Equipment.LEG_SLOT : Equipment.BODY_SLOT;
+  step(1);
+  Sol.defend({ player, slot: wrong, allow: null });
+  assert.equal(player.messages.at(-1), '<col=ff3045>You defended the wrong body part!</col>');
+  step(3);
+  assert.equal(player.pendingHits?.length, 1, 'the grab is queued on the 4th tick');
+  Sol.defend({ player, slot: grip.slot, allow: null });
+  assert.equal(player.messages.at(-1), "<col=229628>You perfectly parry Sol Heredit's grapple!", 'a wrong click does not lock it');
+  landed(player.pendingHits[0]);
+  assert.ok(!player.messages.some((message) => message.includes('grabs hold')), 'a parried grab says nothing');
+  assert.equal(fight.achievements.perfectFootwork, true, 'a perfect parry takes no damage');
   const roll = { attacker: player, target: sol, forceAccurate: false, forceMaxHit: false };
   Sol.parried(roll);
   assert.deepEqual([roll.forceAccurate, roll.forceMaxHit], [true, true]);
-  assert.equal(fight.achievements.perfectFootwork, true, 'a perfect parry takes no damage');
   const again = { attacker: player, target: sol, forceAccurate: false, forceMaxHit: false };
   Sol.parried(again);
   assert.equal(again.forceMaxHit, false, 'only the next blow');
+  step(1);
 
+  // Undefended: his hit on the 4th tick, its line once it lands, and the item stays worn.
   fight.forced = 'grapple';
   Sol.attack(sol);
-  const wrong = fight.grapple.slot === Equipment.BODY_SLOT ? Equipment.LEG_SLOT : Equipment.BODY_SLOT;
-  Sol.defend({ player, slot: wrong, allow: null });
-  assert.ok(player.messages.includes('You defended the wrong body part!'));
-  ticks(4);
-  assert.equal(player.damage.length, 1);
-  assert.ok(player.damage[0] >= 20 && player.damage[0] <= 45);
+  grip = fight.grapple;
+  player.equipment[grip.slot] = { getId: () => 4722, getDefinition: () => ({ getName: () => "Torag's platelegs 100" }) };
+  step(4);
+  const grab = player.pendingHits.at(-1);
+  assert.equal(grab.getAttacker(), sol);
+  assert.ok(player.damage.at(-1) >= 20 && player.damage.at(-1) <= 45);
+  assert.equal(fight.achievements.perfectFootwork, true, 'not before it lands');
+  landed(grab);
+  assert.equal(player.messages.at(-1), "<col=ff3045>Sol Heredit grabs hold of your <col=00e6e6>Torag's platelegs 100</col> <col=ff3045>and deals massive damage!</col>");
   assert.equal(fight.achievements.perfectFootwork, false, 'a failed grapple parry takes damage');
-  assert.match(player.messages.at(-1), /^Sol Heredit grabs hold of your \w+ and deals massive damage!$/);
-  assert.ok(World.getProcessCycle() >= 0);
+  assert.ok(player.equipment[grip.slot], 'still worn');
   run.end('left');
 });
 

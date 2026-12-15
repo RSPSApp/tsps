@@ -20,6 +20,8 @@ function playerEntry(actor, maxHitpoints, FREEZE) {
     combat: actor.getSkillManager?.()?.getCombatLevel?.() ?? 0,
     skull: actor.getHeadSkullIcon?.() ?? -1, prayerIcon: actor.getAppearance?.()?.getHeadHint?.() ?? -1,
     hp: actor.getHitpoints?.() ?? 0, maxHp: maxHitpoints, faces: facing, forced: actor.getForceMovement?.() != null,
+    // The worn weapon and shield are in the appearance block every client is sent.
+    weapon: actor.getEquipment?.()?.get?.(3)?.getId?.() ?? -1, shield: actor.getEquipment?.()?.get?.(5)?.getId?.() ?? -1,
     // What a client sees happen: the death animation, the teleport, the freeze graphic.
     dying: actor.isDyingReturn?.() === true, teleporting: actor.isTeleportingReturn?.() === true, frozen: actor.getTimers?.()?.has?.(FREEZE) === true,
   };

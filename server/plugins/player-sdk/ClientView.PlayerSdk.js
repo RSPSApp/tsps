@@ -154,7 +154,7 @@ function newState() {
     prompt: null, creationMenu: null, hint: null,
     graphics: [], projectiles: [],
     playerOptions: new Map(), interactionMode: null, multi: 0, specialActive: false,
-    skills: new Map(), runEnergy: 0, running: false, specialEnergy: 0,
+    skills: new Map(), effects: new Map(), bank: null, runEnergy: 0, running: false, specialEnergy: 0,
     quickPrayers: false, tab: null, destination: null, chatModes: null, running: null,
     rejectedOps: 0,
   };
@@ -280,6 +280,17 @@ function track(player, World) {
     },
     sendPlayerOption: (slot, option) => state.playerOptions.set(slot, option),
     sendMultiIcon: (value) => { state.multi = value; },
+    // The timers the client draws beside the minimap (vengeance cooldown, freeze, teleblock): sprite id -> the tick they end.
+    sendEffectTimer: (seconds, effect) => {
+      const key = effect?.getClientSprite?.() ?? effect;
+      if (!(seconds > 0)) state.effects.delete(key);
+      else state.effects.set(key, tick() + Math.ceil((seconds * 1000) / 600));
+    },
+    // The bank as it was last drawn: what a client can read while the bank is open.
+    sendBankSnapshot: () => {
+      state.bank = (core?.Bank?.layout?.(player) ?? []).filter(({ item }) => item.getId() >= 0 && item.getAmount() > 0)
+        .map(({ item }) => ({ id: item.getId(), amount: item.getAmount() }));
+    },
     sendSpecialAttackState: (active) => { state.specialActive = active === true; },
     // The client shows what it was last sent: a skill's level, base level and experience, the run orb, the special bar.
     sendSkill: (skill) => remember(skill),
@@ -332,6 +343,8 @@ function track(player, World) {
     if (data.ruinousBit >= 0) { if (lit[data.prayerId]) ruinous |= 1 << data.ruinousBit; } else state.client.varbits[data.configId] = lit[data.prayerId] ? 1 : 0;
   }
   state.client.varbits[core?.PrayerHandler?.RUINOUS_ACTIVE_VARBIT ?? 14827] = ruinous;
+  const book = player.getSpellbook?.();
+  state.client.varbits[4070] = book === core?.MagicSpellbook?.ANCIENT ? 1 : book === core?.MagicSpellbook?.LUNAR ? 2 : 0;
   state.client.varps[172] = player.autoRetaliateReturn?.() ? 0 : 1;
   state.specialEnergy = Number(player.getSpecialPercentage?.() ?? 0);
   state.widgetItems.set(EQUIPMENT_WIDGET, itemList(player.getEquipment?.()?.getItems?.() ?? []));

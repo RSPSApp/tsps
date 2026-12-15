@@ -80,6 +80,7 @@ const READ_SOURCES = {
     "specialEnergy", "specialActive", "equipment",
     "name", "index", "npcId", "location", "isPlayer", "nearbyPlayers", "localPlayers", "healthRatio", "overheadPrayers", "interacting", "npcsNear",
     "online", "connected", "playerNamed", "dying", "teleporting", "forceMoving", "frozen", "prayerActive", "prayersOn", "autoRetaliate",
+    "bankAmount", "bankItems", "spellbook", "runToggled", "teleblocked", "vengeanceReady", "presetsOpen", "weaponInterface", "staffEquipped",
   ],
   static: [
     "generalStoreShop", "presetsLoadButton", "wildernessHotspots", "npcClusters", "npcClusterKeys", "agilityCourses",
@@ -98,10 +99,10 @@ const READ_SOURCES = {
     "target",
     
     "busy", 
-    "runToggled", "spellbook", "bankAmount", "bankItems", "presetsOpen",
+    
     "clanChannel", "attacker", "following", "combatFollowing", "combatStyle",
-    "weaponInterface", "staffEquipped", "castingSpell", "autocastSpell", "specialQueued", "special", 
-    "specialStyle", "presetAutocastSpell", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueue",
+    "castingSpell", "autocastSpell", "specialQueued", "special", 
+    "specialStyle", "presetAutocastSpell", "hasVengeance", "walkQueue",
     "walkQueueSize", "skillActive", "sailing", "timerActive", "timerTicksLeft",
   ],
 };

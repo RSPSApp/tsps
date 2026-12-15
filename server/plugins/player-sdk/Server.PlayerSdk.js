@@ -32,6 +32,10 @@ const ATTR_CLAN_CHANNEL = "clan-chat:channel";
 /** The player attribute holding the PvP kit (preset) the player last loaded. */
 const CURRENT_PRESET_ATTRIBUTE = "pvp:current-preset";
 
+// The sprite ids of the timers a client draws beside the minimap (EffectTimer).
+const EFFECT_VENGEANCE = 157;
+const EFFECT_TELE_BLOCK = 161;
+
 const tileOf = (location) => (location ? { x: location.getX(), y: location.getY(), z: location.getZ() } : null);
 
 const path = require("node:path");
@@ -582,6 +586,8 @@ class BotServer {
 
   /** The player's spellbook: "normal", "ancient" or "lunar". */
   spellbook(handle) {
+    const view = this.#clientState(handle);
+    if (view) return ["normal", "ancient", "lunar"][view.client.varbits[4070] ?? 0] ?? "normal";
     return spellbookName(this.core, BotServer.playerOf(handle)?.getSpellbook?.());
   }
 
@@ -736,6 +742,8 @@ class BotServer {
 
   /** Whether the player is teleblocked. */
   teleblocked(handle) {
+    const view = this.#clientState(handle);
+    if (view) return (view.effects.get(EFFECT_TELE_BLOCK) ?? 0) > (this.core.World.getProcessCycle?.() ?? 0);
     const timer = BotServer.playerOf(handle)?.getCombat?.()?.getTeleblockTimer?.();
     return !!timer && !timer.finished();
   }
@@ -747,6 +755,8 @@ class BotServer {
 
   /** Whether Vengeance's cooldown is over for the player. */
   vengeanceReady(handle) {
+    const view = this.#clientState(handle);
+    if (view) return (view.effects.get(EFFECT_VENGEANCE) ?? 0) <= (this.core.World.getProcessCycle?.() ?? 0);
     return BotServer.playerOf(handle)?.getVengeanceTimer?.()?.finished?.() === true;
   }
 
@@ -801,13 +811,31 @@ class BotServer {
     return entries.map((entry) => ({ player: BotServer.handleOf(entry?.player ?? null), damage: Number(entry?.damage ?? 0) }));
   }
 
+  /** The worn weapon's item id as the client shows it (own: the equipment tab it was sent; others: their appearance), or undefined outside a script. */
+  #wornWeapon(handle) {
+    const view = this.#clientState(handle);
+    if (view) return require("./ClientView.PlayerSdk").clientEquipment(BotServer.playerOf(handle), this.core.World)[this.core.Equipment.WEAPON_SLOT]?.id ?? -1;
+    const shown = this.#shown(handle);
+    return shown === undefined ? undefined : shown?.weapon ?? -1;
+  }
+
   /** The attack-style tab of the weapon the player wields ("SHORTBOW", "STAFF", "UNARMED"...; sdk.data.item's names), or null. */
   weaponInterface(handle) {
+    const weapon = this.#wornWeapon(handle);
+    if (weapon !== undefined) {
+      const definition = weapon > 0 ? this.core.ItemDefinition.forId(weapon) : null;
+      return weaponInterfaceName(definition?.getWeaponInterface?.() ?? this.core.WeaponInterfaces.UNARMED);
+    }
     return weaponInterfaceName(BotServer.playerOf(handle)?.getWeapon?.() ?? null);
   }
 
   /** Whether the player wields a staff (it may autocast). */
   staffEquipped(handle) {
+    const weapon = this.#wornWeapon(handle);
+    if (weapon !== undefined) {
+      const definition = weapon > 0 ? this.core.ItemDefinition.forId(weapon) : null;
+      return weapon > 0 && this.core.Equipment.canAutocastWith(definition?.getWeaponInterface?.() ?? this.core.WeaponInterfaces.UNARMED) === true;
+    }
     return BotServer.playerOf(handle)?.getEquipment?.()?.hasStaffEquipped?.() === true;
   }
 
@@ -1036,6 +1064,8 @@ class BotServer {
 
   /** Whether the player's run is switched on. */
   runToggled(handle) {
+    const view = this.#clientState(handle);
+    if (view) return view.running;
     return BotServer.playerOf(handle)?.getMovementQueue?.()?.isRunToggled?.() === true;
   }
 
@@ -1589,6 +1619,8 @@ class BotServer {
 
   /** Whether the presets interface (::presets, opened after a PvP death) is open for the player: a PvP player re-gears with it. */
   presetsOpen(handle) {
+    const view = this.#clientState(handle);
+    if (view) return BotServer.playerOf(handle).getPacketSender().isSubInterfaceOpen(require("../modes/pvp/Presets.PvpMode").groupId());
     return require("../modes/pvp/Presets.PvpMode").isPresetInterfaceOpen(BotServer.playerOf(handle)) === true;
   }
 
@@ -1618,6 +1650,8 @@ class BotServer {
 
   /** The bank's items by id, over every tab: amounts, for a withdrawal plan. */
   bankAmount(handle, itemId) {
+    const view = this.#clientState(handle);
+    if (view) return this.core.Bank.isOpen(BotServer.playerOf(handle)) ? (view.bank ?? []).filter((item) => item.id === itemId).reduce((sum, item) => sum + item.amount, 0) : 0;
     const player = BotServer.playerOf(handle);
     let amount = 0;
     for (let tab = 0; tab < this.core.Bank.TOTAL_BANK_TABS; tab++) {
@@ -1628,6 +1662,12 @@ class BotServer {
 
   /** Everything in the bank, every tab: `[{ id, amount }]`, one entry per item. */
   bankItems(handle) {
+    const view = this.#clientState(handle);
+    if (view) {
+      const amounts = new Map();
+      if (this.core.Bank.isOpen(BotServer.playerOf(handle))) for (const item of view.bank ?? []) amounts.set(item.id, (amounts.get(item.id) ?? 0) + item.amount);
+      return amounts;
+    }
     const player = BotServer.playerOf(handle);
     const amounts = new Map();
     for (let tab = 0; tab < this.core.Bank.TOTAL_BANK_TABS; tab++) {

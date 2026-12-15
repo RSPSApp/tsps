@@ -4962,7 +4962,7 @@ test("::maxboat presets fill every hotspot with a facility it allows, the best p
   assert.equal(count("Rosewood cargo hold"), 1);
 });
 
-test("::maxboat keeps a boat's painted trim, flag and brazier", () => {
+test("::maxboat keeps a boat's painted trim and flag, and builds the brazier", () => {
   const commands = {};
   require("../plugins/skills/sailing/Commands.Sailing").register({
     registerCommand: (name, handler) => { commands[name] = handler; },
@@ -4970,7 +4970,7 @@ test("::maxboat keeps a boat's painted trim, flag and brazier", () => {
   });
   const player = sailor();
   const boat = Sailing.giveBoat(player, "sloop", "the_pandemonium");
-  boat.parts = { ...boat.parts, trim: 10, flag: 2, brazier: 1 };
+  boat.parts = { ...boat.parts, trim: 10, flag: 2 };
   commands.maxboat({ player, parts: ["maxboat"] });
   assert.deepEqual(boat.parts, { hull: 6, keel: 6, sails: 6, helm: 6, trim: 10, flag: 2, brazier: 1 }, player.messages.at(-1));
 });

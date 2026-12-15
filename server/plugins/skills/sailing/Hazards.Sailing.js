@@ -1,7 +1,7 @@
 "use strict";
 
-// Sea hazards: stormy seas, jagged reefs, crystal-flecked, profane and sunbaked waters, and the edge
-// of the charted sea (docs/sailing.md, Sea hazards). Every player's own boat is checked once a tick,
+// Sea hazards: stormy seas, jagged reefs, crystal-flecked, profane, sunbaked, fetid, icy and scalding
+// waters, kelp, the eternal cold, and the edge of the charted sea (docs/sailing.md, Sea hazards). Every player's own boat is checked once a tick,
 // after the boats move. In a hazard its parts don't protect it from, the boat is held to half a tile
 // a tick at once (not by storms), the crew panic, and the hazard's message and damage come as it
 // enters and then every so many ticks. That count runs on outside: leaving and coming straight back
@@ -9,7 +9,7 @@
 // The units are in ./hazards/: where the hazards are, what each does, the crew, and the sea's edge.
 // Ours: guests aboard suffer what the captain does, and the line a blocked prayer gives.
 const areas = require("./hazards/Areas.Hazards");
-const { KINDS, RED } = require("./hazards/Kinds.Hazards");
+const { KINDS, RED, SPOTANIM_FROZEN } = require("./hazards/Kinds.Hazards");
 const crew = require("./hazards/Crew.Hazards");
 const border = require("./hazards/Border.Hazards");
 const { removeDeckNpc } = require("./SailingContent.Sailing");
@@ -25,7 +25,7 @@ const DECK_STRIKE_TICKS = 2;
 const PRAYERS_BLOCKED = "You can't use prayers in these profane waters.";
 
 let pluginApi;
-/** Per boat: { area, next: hazard -> the tick its next effect is due }. */
+/** Per boat: { area, counts: effect -> { due, hits } (the tick its next is due, how many came), frozen: players }. */
 const states = new WeakMap();
 
 function core() {
@@ -39,7 +39,7 @@ function clock() {
 function stateOf(boat) {
   let state = states.get(boat);
   if (!state) {
-    state = { area: undefined, next: new Map() };
+    state = { area: undefined, counts: new Map(), frozen: new Set() };
     states.set(boat, state);
   }
   return state;
@@ -74,13 +74,40 @@ function hasHeatProtection(player) {
   return request.found;
 }
 
-function hurt(player, kind) {
+function hurt(player, kind, hit) {
   const { HitDamage, HitMask, Skill } = core();
   if (player.getHitpoints() <= 0) return;
   const skills = player.getSkillManager();
   const prayer = skills.getCurrentLevel(Skill.PRAYER);
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(kind.player(prayer), HitMask.RED)]);
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(kind.player(prayer, hit), HitMask.RED)]);
   if (kind.prayerDrain && prayer > 0) skills.decreaseCurrentLevel(Skill.PRAYER, kind.prayerDrain, 0);
+}
+
+/** Frozen to the spot until the next effect; they can still steer the boat out (ours). */
+function freeze(player, boat, kind) {
+  const { Graphic, TimerKey } = core();
+  const { frozen } = stateOf(boat);
+  player.getTimers().registers(TimerKey.FREEZE, kind.interval + 1);
+  if (frozen.has(player)) return;
+  frozen.add(player);
+  player.getMovementQueue().reset();
+  player.performGraphic(new Graphic(SPOTANIM_FROZEN));
+}
+
+/** Out of the cold, or off the boat. */
+function thaw(boat, players) {
+  const frozen = states.get(boat)?.frozen;
+  if (!frozen?.size) return;
+  for (const player of players ?? [...frozen]) {
+    if (frozen.delete(player)) player.getTimers().cancel(core().TimerKey.FREEZE);
+  }
+}
+
+/** Disease, unless they have it already; a Sanfew serum's immunity keeps it off, not the damage (Wiki). */
+function infect(player, value) {
+  const request = { player, value: 0 };
+  pluginApi.emitCustomEvent("disease:state", request);
+  if (request.value <= 0) pluginApi.emitCustomEvent("disease:inflict", { player, value });
 }
 
 function messageFor(player, kind) {
@@ -107,37 +134,42 @@ function strikeDeck(player, boat, npcId) {
 }
 
 /** The hazard's message and damage. */
-function strike(player, boat, area) {
-  const kind = KINDS[area.hazard];
+function strike(player, boat, area, kind, hit) {
   const everyone = aboard(player, boat);
   for (const each of everyone) {
     each.sendMessage(RED + messageFor(each, kind));
     if (kind.sound) each.getPacketSender().sendSoundEffect(kind.sound, 1, 0);
-    if (kind.player) hurt(each, kind);
+    if (kind.player) hurt(each, kind, hit);
+    if (kind.freezes) freeze(each, boat, kind);
+    if (kind.disease) infect(each, kind.disease);
+    if (kind.burns) pluginApi.emitCustomEvent("combat:burn", { attacker: each, target: each });
   }
   if (kind.spotanim) shatter(player, boat, kind.spotanim);
   if (kind.deckNpc) strikeDeck(player, boat, kind.deckNpc);
   if (!kind.ship) return;
   // As with the rapids: a boat lost on a trial only sends the player back.
   const onTrial = require("./barracudatrials/Common.BarracudaTrials").runs.has(player);
-  require("./ShipCombat.Sailing").damagePlayerBoat(player, kind.ship(area), { losesCargo: !onTrial });
+  require("./ShipCombat.Sailing").damagePlayerBoat(player, kind.ship(area, hit), { losesCargo: !onTrial });
 }
 
 /** Runs the hazard's count: an effect as the boat enters, or one the count had waiting. */
-function runEffect(player, boat, state) {
-  const { area } = state;
-  const kind = KINDS[area.hazard];
+function runEffect(player, boat, state, kind) {
   const now = clock();
-  const due = state.next.get(area.hazard);
-  if (due !== undefined && now < due) return;
-  state.next.set(area.hazard, now + kind.interval);
+  let count = state.counts.get(kind);
+  if (count && now < count.due) return;
   // One away for longer than a whole count starts over, with its warning.
-  const fresh = due === undefined || now - due >= kind.interval;
-  if (fresh && kind.warning) {
-    for (const each of aboard(player, boat)) each.sendMessage(RED + kind.warning);
-    return;
+  if (!count || now - count.due >= kind.interval) {
+    count = { due: now, hits: 0 };
+    state.counts.set(kind, count);
+    if (kind.grace) {
+      count.due = now + kind.grace;
+      if (kind.warning) for (const each of aboard(player, boat)) each.sendMessage(RED + kind.warning);
+      return;
+    }
   }
-  strike(player, boat, area);
+  count.due = now + kind.interval;
+  count.hits++;
+  strike(player, boat, state.area, kind, count.hits);
 }
 
 function slow(boat, slows) {
@@ -160,6 +192,7 @@ function release(boat) {
   const state = states.get(boat);
   if (!state) return;
   state.area = undefined;
+  thaw(boat);
   slow(boat, false);
   border.leave(boat, []);
 }
@@ -172,13 +205,16 @@ function tickBoat(player, owned, boat) {
   state.area = unsafeAt(owned, x, y);
   const kind = state.area && KINDS[state.area.hazard];
   slow(boat, kind?.slows === true);
+  if (!kind?.freezes && !kind?.then?.freezes) thaw(boat);
   if (!kind) {
     crew.settle(player, boat);
     return;
   }
-  crew.panic(player, owned, boat);
+  crew.panic(player, owned, boat, kind.freezesCrew === true);
   if (kind.blocksPrayer) aboard(player, boat).forEach(stopPrayers);
-  runEffect(player, boat, state);
+  runEffect(player, boat, state, kind);
+  // The first may have sunk the boat.
+  if (kind.then && core().Sailing.instanceAboard(player) === boat) runEffect(player, boat, state, kind.then);
 }
 
 function tickHazards() {
@@ -207,8 +243,9 @@ function blockPrayer(event) {
   event.message = PRAYERS_BLOCKED;
 }
 
-/** Anyone leaving a boat at the sea's edge leaves the shaking with it. */
+/** Anyone leaving a boat leaves the shaking of the sea's edge and the cold with it. */
 function guestLeft({ player, boat }) {
+  thaw(boat, [player]);
   border.calm(boat, player);
 }
 

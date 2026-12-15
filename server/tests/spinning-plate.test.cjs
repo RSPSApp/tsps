@@ -11,7 +11,7 @@ class Task {
   constructor(delay) { this.delay = delay; this.stopped = false; }
   stop() { this.stopped = true; }
 }
-class CountdownTask { constructor(player, ticks, run) { this.ticks = ticks; this.run = run; } }
+class CountdownTask { constructor(player, ticks, run) { this.ticks = ticks; this.run = run; this.stopped = false; } stop() { this.stopped = true; } }
 function setup() {
   submitted.length = 0;
   events = {};
@@ -114,4 +114,17 @@ test("an item action or an emote ends the spin through the interaction events", 
   events["player:emote"]({ player: second });
   assert.equal(submitted[0].stopped, true);
   assert.equal(submitted[1].stopped, true);
+});
+
+test("an item action between the stop and the cheer cancels the cheer", () => {
+  setup();
+  const player = fakePlayer();
+  handlers.Spin({ player, itemId: PLATE });
+  for (let tick = 2; tick <= 22; tick += 2) submitted[0].execute();
+  const cheer = submitted[1];
+  events["player:interaction-cleared"]({ player });
+  assert.equal(cheer.stopped, true, "the pending cheer is stopped");
+  assert.equal(plugin._test.sessions.has(player), false);
+  logout({ player });
+  assert.equal(player.played.includes(CHEER), false);
 });

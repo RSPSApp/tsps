@@ -18,7 +18,6 @@ function chill({ player, itemId, slot }) {
 module.exports = {
   name: "HandFan",
   description: "Chill on the hand fan wields it.",
-  members: true,
   _test: { chill },
   register(api) {
     core = api.core;

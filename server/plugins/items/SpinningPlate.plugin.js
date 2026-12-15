@@ -42,10 +42,14 @@ function spin({ player, itemId }) {
         return;
       }
       play(stopping);
-      stop(player);
-      core.TaskManager.submit(new core.CountdownTask(player, CHEER_TICKS, () => {
+      // The session stays until the cheer, so an item action in between still cancels it.
+      this.stop();
+      session.task = new core.CountdownTask(player, CHEER_TICKS, () => {
+        if (sessions.get(player) !== session) return;
+        sessions.delete(player);
         if (intact()) play(cheer);
-      }));
+      });
+      core.TaskManager.submit(session.task);
     }
   })();
   sessions.set(player, session);
@@ -58,7 +62,6 @@ function spin({ player, itemId }) {
 module.exports = {
   name: "SpinningPlate",
   description: "Spin on the spinning plate: 11 plays 2 ticks apart, then it stops and the player cheers.",
-  members: true,
   _test: { spin, sessions },
   register(api) {
     core = api.core;

@@ -323,8 +323,8 @@ MCP are not scripts and are not held to it.
 ### No hidden reads: what a script's client shows
 
 **There are no hidden reads and no debt.** A script has `sdk` and nothing else: no `withHidden`, no server access, no event bus
-(`on`/`every`). The facts a client could not know (`PLAN_READS` in `Reads.PlayerSdk.js`: is that player a bot, which instance, a
-raised shipwreck, a Mahogany contract, a Nex phase, the server's events) can be read only by the plan's side (the bots host,
+(`on`/`every`). The facts a client could not know (`PLAN_READS` in `Reads.PlayerSdk.js`: is that player a bot, which instance, the
+server's events) can be read only by the plan's side (the bots host,
 `plugins/bots/Briefing.Bots.js`, through `planView()`), which writes the script's **briefing** (below). `tests/player-sdk-surface.test.cjs`
 fails on any script that names a plan read, imports the reads module or touches the event bus.
 

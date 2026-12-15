@@ -2,6 +2,7 @@
 
 > Generated from the source by `node scripts/player-sdk-api.cjs`. Do not edit by hand;
 > `--check` (run by tests/player-sdk-api.test.cjs) fails when it is out of date.
+> **`sdk` is only what a client can see and control; anything a player could not know or do is the plan's (`sdk.plan`).**
 > How the SDK works, and what each layer is for: [docs/player-sdk.md](../../docs/player-sdk.md).
 
 - `actions.*` are whole actions. They return `{ success, message, reason? }` with what happened,

@@ -92,7 +92,7 @@ Rules that follow, all enforced by tests:
   how hidden information, a new target or a changed goal reaches a script without the script being able to ask the server.
 - **Need insider knowledge? Extend `sdk.plan` and hand it to the script as an argument. Never put it in `sdk`.** The core
   `sdk` is *purely* what a client can see and do; it must stay that way. When a script needs a fact only the server has (which
-  players are the plan's bots, where a shipwreck rose, a minigame instance, another bot's decision), the **plan** (which
+  players are the plan's bots, which private instance a minigame runs in, another bot's decision), the **plan** (which
   may know anything) works it out and gives it to the script: as a **parameter** the script declares and reads from `ctx.params`
   (a plan can change it while the script runs: `onParams`/`liveParams`, so it can keep it current), or through a **game channel** the script reads as a
   player does (chat, clan chat, a trade). If the plan engine cannot compute or deliver what you need, extend `sdk.plan` with a

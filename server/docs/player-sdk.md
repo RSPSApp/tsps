@@ -1,5 +1,10 @@
 # Player SDK (design)
 
+> **The `sdk` is only what a client can see and control.** Every read is something a player could see on screen, on the world map
+> or learn by asking another player; every action is a client click. Anything a player could not know or do (who the plan's bots
+> are, items from nowhere, resetting combat) is not on `sdk`: it belongs to the plan (`sdk.plan`), which hands scripts what they
+> need as parameters. A test classifies every read (`CLIENT_READS`); see [bot-scripts.md](agents/bot-scripts.md#bots-act-as-players-do-no-server-hacks).
+
 > Writing a script? Start with [docs/agents/bot-scripts.md](agents/bot-scripts.md).
 
 Status: **built**. The SDK and the bot script framework (the `bots` plugin) are the server's one bot

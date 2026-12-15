@@ -415,6 +415,12 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | `SkillLevelUp:interruptActions` | boolean | `true` | **Level-ups interrupt actions.** Follows each player's pop-up preference. Turn off to keep skilling and fighting through level-ups: the blocking pop-ups are skipped, chat messages, sounds and graphics stay. |
 | `WelcomeScreen:messageOfTheWeek` | string | *Welcome to <world name>!* | **Message of the week.** Text on the scroll at the bottom of the welcome screen. Takes <col=rrggbb> and <br> tags. League worlds show their own message instead. |
 
+#### Plugin area `items` (`pluginConfig`)
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `Sigils:dropRateMultiplier` | number (>= 1) | `1` | **Sigil drop rate multiplier.** Makes a sigil drop from monsters this many times likelier. 1 is the normal rate (1 in 100,000 divided by the monster's hitpoints). |
+
 #### Plugin area `minigames` (`pluginConfig`)
 
 | Key | Type | Default | Description |
@@ -873,7 +879,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SeekingArrows` | SeekingArrows | items | yes | Makes successful bow hits with seeking arrows deal at least three damage. (members only) |
 | `SerpentineHelm` | SerpentineHelm | items | yes | Charges the serpentine helm with Zulrah's scales for poison and venom immunity and a chance to envenom targets, spending scales in combat. (members only) |
 | `ShadowflameQuadrant` | ShadowflameQuadrant | items | yes | The Shadowflame quadrant's second elemental spell, its spells counting as the target's weakness, and its 8-tile reach without melee. (members only) |
-| `Sigils` | Sigils | items | yes | Deadman sigils: Attune and Unattune with three attune slots, permanent unlocks, the pairs that can't be combined, a cash-out for duplicates, and sigils kept on death. (members only) |
+| `Sigils` | Sigils | items | yes | Deadman sigils: Attune and Unattune with three attune slots, permanent unlocks, the pairs that can't be combined, a cash-out for duplicates, sigils kept on death, and the monster drops. (members only) |
 | `SkillCapes` | SkillCapes | items | yes | Handles skillcapes and the max cape: buying from the skill masters, trimming, Boost, teleports, worn options and their perks. (members only) |
 | `SlayerHelmet` | SlayerHelmet | items | yes | Adds the black mask and Slayer helmet: Slayer-task accuracy and damage boosts, assembling and disassembling, imbuing with a scroll, and uncharging a charged black mask. (members only) |
 | `SlayersStaff` | SlayersStaff | items | yes | Adds Magic Dart for 55 Slayer with staves such as the Slayer's staff, plus the Slayer's staff (e)'s charges and Slayer's enchantment. (members only) |

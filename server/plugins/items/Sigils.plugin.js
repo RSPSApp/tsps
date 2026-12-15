@@ -7,10 +7,17 @@
  */
 module.exports = {
   name: "Sigils",
-  description: "Deadman sigils: Attune and Unattune with three attune slots, permanent unlocks, the pairs that can't be combined, a cash-out for duplicates, and sigils kept on death.",
+  description: "Deadman sigils: Attune and Unattune with three attune slots, permanent unlocks, the pairs that can't be combined, a cash-out for duplicates, sigils kept on death, and the monster drops.",
   members: true,
+  config: {
+    "Sigils:dropRateMultiplier": {
+      type: "number", label: "Sigil drop rate multiplier", default: 1, min: 1,
+      help: "Makes a sigil drop from monsters this many times likelier. 1 is the normal rate (1 in 100,000 divided by the monster's hitpoints).",
+    },
+  },
   register(api) {
     require("./sigils/Attune.Sigils")(api);
     require("./sigils/Death.Sigils")(api);
+    require("./sigils/Drops.Sigils")(api);
   },
 };

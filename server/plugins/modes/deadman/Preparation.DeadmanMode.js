@@ -1,6 +1,6 @@
 "use strict";
 
-// PvP and stat-setting preparation locks; experience lives in Experience.DeadmanMode.
+// Stat-setting preparation locks; experience lives in Experience.DeadmanMode, PvP in Attack.DeadmanMode.
 const PROFILE = "deadman";
 const PROTECTION_END_ATTRIBUTE = "deadman:protection-end-online";
 const PROTECTION_MS = 12 * 60 * 60 * 1000;
@@ -43,7 +43,7 @@ function login({ player }) {
   // The canonical fresh profile's online clock starts at its first login. No main progress is copied.
   onlineTime(player);
   player.getPacketSender().sendVarbit(modeVarbit, 1);
-  player.sendMessage("Deadman source preparation is unfinished. Player combat is disabled.");
+  player.sendMessage("Deadman source preparation is unfinished.");
 }
 
 function blockUnqualifiedStatSetting(request) {
@@ -54,10 +54,6 @@ function blockUnqualifiedStatSetting(request) {
 function blockUnqualifiedPresets(request) {
   request.allow = false;
   request.message = "Deadman preparation is unfinished. Presets cannot be loaded.";
-}
-
-function blockUnfinishedPlayerCombat(event) {
-  if (event.attacker?.isPlayer?.() && event.target?.isPlayer?.()) event.allow = false;
 }
 
 function queryProtection(request) {
@@ -120,7 +116,6 @@ module.exports = function attach(pluginApi) {
   api = pluginApi;
   // The experience gate (Experience.DeadmanMode) fails closed for non-Deadman profiles; installed before claiming a profile.
   require("./Experience.DeadmanMode")(api);
-  api.onCanAttack(blockUnfinishedPlayerCombat);
   api.onCustomEvent("skills:can-set-level", blockUnqualifiedStatSetting);
   api.onCustomEvent("presets:can-use", blockUnqualifiedPresets);
   api.setWorldProfile(PROFILE);

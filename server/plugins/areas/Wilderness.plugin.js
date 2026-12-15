@@ -483,6 +483,12 @@ function canAttack(attacker, target, method) {
     return null;
   }
 
+  // "wilderness:attack-policy" { attacker, target, defer }: a world mode whose PvP covers the whole map
+  // (Deadman) sets defer, and neither the Wilderness boundary nor its level range decide the fight.
+  const policy = { attacker, target, defer: false };
+  pluginApi?.emitCustomEvent("wilderness:attack-policy", policy);
+  if (policy.defer) return null;
+
   if (method?.warpedSceptreBuiltInSpell === true && isInWilderness(target)) {
     return false;
   }

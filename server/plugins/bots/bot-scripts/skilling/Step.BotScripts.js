@@ -68,8 +68,26 @@ function walking(bot) {
   return S.walkQueueSize(bot) > 0 || !!S.pendingMove(bot);
 }
 
+/** The farthest a player clicks to walk in one go (the minimap's reach); a longer way is several clicks. */
+const WALK_CLICK_RANGE = 14;
+
+/**
+ * Walks toward a tile on the bot's floor the way a player does: one map click, at most WALK_CLICK_RANGE tiles along the
+ * way (the server finds the path). False when the tile is on another floor (stairs are the caller's to climb).
+ */
+function walkToward(bot, x, y, z) {
+  const loc = server().location(bot);
+  if (z !== undefined && z !== loc.z) return false;
+  const dx = x - loc.x;
+  const dy = y - loc.y;
+  const far = Math.max(Math.abs(dx), Math.abs(dy));
+  const scale = far > WALK_CLICK_RANGE ? WALK_CLICK_RANGE / far : 1;
+  clicks(bot).sendWalk(loc.x + Math.round(dx * scale), loc.y + Math.round(dy * scale));
+  return true;
+}
+
 const objectKey = (object) => `${object.id}:${object.x}:${object.y}:${object.z}`;
 
 module.exports = {
-  server, randomInRange, botOf, clicks, stepState, stationaryFor, chebyshev, amountOf, slotOf, inventoryFull, walking, objectKey,
+  server, randomInRange, botOf, clicks, stepState, stationaryFor, chebyshev, amountOf, slotOf, inventoryFull, walking, walkToward, objectKey,
 };

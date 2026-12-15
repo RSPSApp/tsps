@@ -42,7 +42,7 @@ const { asTurn, currentTurnServer } = require("./Turn.PlayerSdk");
 const PLAYER_ACTIONS = Object.freeze(["client", "clearSpells", "cancelSpecial", "holdMovement", "resetCombat",
   "clearUnderAttack", "clearDamageMap", "setCombatFollowing", "setInteraction", "faceNobody", "clearInteraction",
   "forceChat", "setFollowing", "queueRoute", "requestMove", "dispatchMove", "clearMove", "stopWalking", "resetMovement",
-  "setAttribute", "approachObject", "approachBlockedObject", "giveBoat"]);
+  "setAttribute", "approachObject", "approachBlockedObject"]);
 
 const DEFINITIONS = path.join(__dirname, "..", "..", "data", "definitions");
 
@@ -1342,25 +1342,6 @@ class BotServer {
       const type = Wrecks.wreckType(wreck.type);
       return { x: wreck.x, y: wreck.y, z: wreck.z, name: type?.name ?? "Shipwreck", level: type?.level ?? 1 };
     });
-  }
-
-  /**
-   * Bot-only account setup: moors a boat of `type` ("raft", "skiff", "sloop") with a bronze salvaging hook for the bot
-   * at The Pandemonium when it owns none, as a player's `::raft` does until boats can be bought. True when it has a boat.
-   */
-  giveBoat(handle, type = "raft") {
-    const player = BotServer.playerOf(handle);
-    if (!player) return false;
-    if (player.getSailing().boats.length) return true;
-    const { Sailing } = require("../../src/main/typescript/elvarg/game/content/sailing/Sailing");
-    const Facilities = require("../skills/sailing/BoatFacilities.Sailing");
-    const boat = Sailing.giveBoat(player, type, "the_pandemonium", require("../skills/sailing/SailingContent.Sailing").randomBoatName());
-    if (!boat) return false;
-    const hook = Facilities.facilityNamed("bronze salvaging hook");
-    const spot = Facilities.hotspotsOf(type).find((hotspot) => hotspot.allowed.includes(hook));
-    if (spot) Facilities.setFacility(boat, spot.id, hook);
-    require("../skills/sailing/BoatVarbits.Sailing").sendBoatVarbits(player);
-    return true;
   }
 
   /**

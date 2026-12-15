@@ -1,6 +1,6 @@
 "use strict";
 
-const { server, botOf, clicks, stepState, chebyshev, amountOf, inventoryFull } = require("./Step.BotScripts");
+const { server, botOf, clicks, stepState, chebyshev, amountOf, inventoryFull, walkToward } = require("./Step.BotScripts");
 
 const MAX_DIRECT_ROUTE_TILES = 20;
 const INTERACT_COOLDOWN_MS = 1500;
@@ -119,9 +119,8 @@ function createBankAction(spec) {
       if ((result !== "success" && result !== "failed") || loc.z === state.origin.z) return result;
       state.outcome = result;
     }
-    if (loc.z === state.origin.z) return state.outcome;
-    S.requestMove(bot, state.origin.x, state.origin.y, { nowMs, z: state.origin.z, reason: "brain_bank_return", basicPather: true });
-    return "running";
+    // Upstairs, a player climbs back down itself; the bot reports and its routine decides.
+    return state.outcome;
   }
 
   function bankStep(ctx, bot) {
@@ -156,11 +155,10 @@ function createBankAction(spec) {
         state.approachAt = null;
         return "running";
       }
-      if (booth.z !== loc.z) {
-        // Upstairs/downstairs: a walk on the booth's floor climbs there on the way.
-        S.requestMove(bot, booth.x, booth.y, { nowMs, z: booth.z, reason: "brain_bank_approach", basicPather: true });
-      } else {
-        S.approachObject(bot, booth, { nowMs, reason: "brain_bank_approach" });
+      if (!walkToward(bot, booth.x, booth.y, booth.z)) {
+        // Another floor: a click cannot get there, so the bot looks for a booth on its own floor.
+        state.skipAreas.set(bankArea(booth.x, booth.y, booth.z), nowMs + SKIP_BANK_MS);
+        state.booth = null;
       }
       return "running";
     }
@@ -181,7 +179,6 @@ function createBankAction(spec) {
     state.lastClickX = loc.x;
     state.lastClickY = loc.y;
     state.lastClickAt = nowMs;
-    if (S.approachBlockedObject(bot, booth, { nowMs, reason: "brain_bank_approach" })) return "running";
     // The booth's Bank click ("Bank" is not always first: Lumbridge castle's booths list it
     // second). The server walks the bot there and opens the bank; the next update uses it.
     const options = S.objectOptions(bot, booth);

@@ -13,10 +13,11 @@ const { test } = require("node:test");
 
 const ROOT = path.join(__dirname, "..", "plugins", "bots", "bot-scripts");
 const BASELINE = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "script-server-hacks.json"), "utf8"));
-/** sdk.server methods that change the player's own state without a client action (everything in PLAYER_ACTIONS but `client`). */
+/** sdk.server methods that change the player's own game state without a client action (PLAYER_ACTIONS but `client` and `setAttribute`). */
 const HACKS = ["clearSpells", "cancelSpecial", "holdMovement", "resetCombat", "clearUnderAttack", "clearDamageMap", "setCombatFollowing",
   "setInteraction", "faceNobody", "clearInteraction", "forceChat", "setFollowing", "queueRoute", "requestMove", "dispatchMove", "clearMove",
-  "stopWalking", "resetMovement", "setAttribute", "approachObject", "approachBlockedObject", "giveBoat"];
+  "stopWalking", "resetMovement", "approachObject", "approachBlockedObject"];
+// `setAttribute` is not on the list: it saves a script's own bookkeeping (Living World's life) in its player; it changes nothing a player sees or does.
 const CALL = new RegExp(`\\b(?:S|server|sdk\\.server|this\\.server|api\\.server)\\.(${HACKS.join("|")})\\(`, "g");
 
 function used() {

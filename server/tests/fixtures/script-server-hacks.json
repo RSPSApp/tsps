@@ -1,7 +1,4 @@
 {
- "LivingWorld.plugin.js": [
-  "setAttribute"
- ],
  "BotState.BotScripts.js": [
   "clearInteraction",
   "clearMove",
@@ -10,38 +7,25 @@
   "setCombatFollowing",
   "setFollowing"
  ],
- "SailingScript.plugin.js": [
-  "giveBoat"
- ],
- "skilling/InteractObject.BotScripts.js": [
+ "movement/Walking.BotScripts.js": [
   "clearMove",
-  "queueRoute"
+  "dispatchMove"
  ],
- "skilling/Smelt.BotScripts.js": [
-  "approachBlockedObject",
-  "approachObject"
+ "pvp/AvengeOpponentPolicy.BotScripts.js": [
+  "clearInteraction",
+  "clearUnderAttack",
+  "forceChat",
+  "resetCombat",
+  "setCombatFollowing",
+  "setFollowing",
+  "stopWalking"
  ],
- "skilling/Bank.BotScripts.js": [
-  "approachBlockedObject",
-  "approachObject",
-  "requestMove"
- ],
- "skilling/Routine.BotScripts.js": [
-  "clearMove"
- ],
- "skilling/SellItems.BotScripts.js": [
-  "requestMove"
- ],
- "skilling/Fish.BotScripts.js": [
-  "requestMove"
- ],
- "skilling/Cook.BotScripts.js": [
-  "approachBlockedObject",
-  "approachObject",
-  "clearMove"
- ],
- "skilling/LightFire.BotScripts.js": [
-  "requestMove"
+ "pvp/PvpCombatExecutionNode.BotScripts.js": [
+  "faceNobody",
+  "resetCombat",
+  "setFollowing",
+  "setInteraction",
+  "stopWalking"
  ],
  "pvp/PvpController.BotScripts.js": [
   "faceNobody",
@@ -68,28 +52,8 @@
   "resetCombat",
   "stopWalking"
  ],
- "pvp/PvpCombatExecutionNode.BotScripts.js": [
-  "faceNobody",
-  "resetCombat",
-  "setFollowing",
-  "setInteraction",
-  "stopWalking"
- ],
- "pvp/AvengeOpponentPolicy.BotScripts.js": [
-  "clearInteraction",
-  "clearUnderAttack",
-  "forceChat",
-  "resetCombat",
-  "setCombatFollowing",
-  "setFollowing",
-  "stopWalking"
- ],
  "pvp/PvpSpecialAttackPolicy.BotScripts.js": [
   "cancelSpecial",
   "clearSpells"
- ],
- "movement/Walking.BotScripts.js": [
-  "clearMove",
-  "dispatchMove"
  ]
 }

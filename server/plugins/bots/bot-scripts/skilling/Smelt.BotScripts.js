@@ -1,6 +1,6 @@
 "use strict";
 
-const { server, botOf, clicks, stepState, chebyshev, amountOf } = require("./Step.BotScripts");
+const { server, botOf, clicks, stepState, chebyshev, amountOf, walkToward } = require("./Step.BotScripts");
 
 const MAX_DIRECT_ROUTE_TILES = 20;
 const INTERACT_COOLDOWN_MS = 1500;
@@ -68,13 +68,12 @@ function createSmeltAction(spec) {
       const furnace = findFurnace(bot);
       if (!furnace) return "failed";
       if (chebyshev(S.location(bot), furnace) > MAX_DIRECT_ROUTE_TILES) {
-        S.approachObject(bot, furnace, { nowMs, reason: "brain_furnace_approach" });
+        walkToward(bot, furnace.x, furnace.y, furnace.z);
         return "running";
       }
       if (S.forceMoving(bot) || S.walkQueueSize(bot) > 0) return "running";
       if (nowMs - state.lastClickAt < INTERACT_COOLDOWN_MS) return "running";
       state.lastClickAt = nowMs;
-      if (S.approachBlockedObject(bot, furnace, { nowMs, reason: "brain_furnace_approach" })) return "running";
       // The furnace's Smelt click: the server walks the bot there and opens the Smelt menu.
       clicks(bot).sendInteractLoc(furnace.x, furnace.y, furnace.id, "Smelt");
       return "running";

@@ -39,7 +39,7 @@ async function run(ctx) {
   const { sdk, actions, params, log, state } = ctx;
   const S = sdk.server;
   const self = S.self();
-  if (!S.giveBoat(self, "raft")) throw new Error("The bot has no boat");
+  if (!S.sailing(self).boats) throw new Error("The bot owns no boat (its plan's setup gives one: boat: \"raft\")");
   const level = S.maxLevel(self, "sailing");
   const xpAtStart = sdk.getSkillXp("Sailing");
   while (!params.xp || sdk.getSkillXp("Sailing") - xpAtStart < params.xp) {

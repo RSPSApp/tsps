@@ -46,23 +46,36 @@ To fix GitHub issues unattended (claim, fix, verify in game, PR, next), follow
 [the repo-owned bugfix skill](.agents/skills/tsps-bugfix-loop/SKILL.md).
 Its helpers are in `scripts/agents/`; [docs/bug-loop.md](docs/bug-loop.md) is the docs entry point.
 
-## Bots act as players do (the design principle; read before touching a bot script)
+## Bots act as players do (THE design principle; read before touching a bot script)
 
-**A bot script plays exactly as a normal player does: it sees what a client sees and does what a client clicks. No server
-hacks.** A script that can reset its own combat state, push itself a route, read a fact no player could know or give itself
-items will use it, because it is easier than playing; the bot then stops testing the game. So:
+**`sdk` is exactly what a client could see and do, and nothing else.** A bot script sees what a client shows and does
+what a client clicks, so a bot test tells you whether *a player* can do the thing. Anything outside that makes the test
+lie: a script that can reset its own combat state, push itself a route, read a fact no player could know or give itself
+items will use it, because it is easier than playing.
 
-- `sdk.*` is how a player sees and acts (reads of what the client shows, clicks, waits, whole actions made only of those).
-  A script gets nothing else in the end state. `sdk.server` exists for the host and the agent MCP; for scripts it is a
-  **legacy surface that only shrinks** (`tests/fixtures/script-server-hacks.json` lists the hack calls still left, per file;
-  `tests/bot-scripts-no-server-hacks.test.cjs` fails on any new one and on any stale entry; the goal is `{}`).
-- **Never add a server hack to a script, and never add one to `sdk.server` for scripts.** Need an item? It is the plan's
-  setup or the script's default plan (`plans/default/default-<script>.json`), or the script plays to get it. Need to
-  teleport? Cast the spell / read the tablet. Need to re-gear? The presets interface. A fact a player cannot know? It goes
-  away, or the plan hands it in as a parameter. Bots coordinating? Chat, clan chat, trades, or plan data; no hidden channel.
-- `sdk.server.setup` throws for scripts (account changes are the plan's). Details and the script-vs-plan table:
-  [server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md#bots-act-as-players-do-no-server-hacks) and
-  [bot-deployment.md](server/docs/agents/bot-deployment.md).
+**Everything a player could not do is the plan's, through `sdk.plan`** (the orchestrator, which a script never gets):
+
+| Need | Who does it | How |
+| --- | --- | --- |
+| Items, levels, tools, a boat, a PvP kit at login | the plan | a row's `setup`, or the script's default plan `plans/default/default-<script>.json` |
+| Items or levels *during* a run | the plan | `sdk.plan.setup` / a plan **trigger** firing mid-run |
+| Several bots working together, who goes where and when | the plan | rows, variables, triggers (`sdk.plan`) |
+| Information a player could not know (where the other bot is, what the leader decided) | the plan | handed in as a parameter, or sent to the bots **through game channels** (chat, clan chat, a trade), which they read as a player reads them |
+| Teleport, equip, re-gear, walk, fight | the script | client actions: cast the spell, click Wield, the presets interface, a walk click, an attack click |
+
+Rules that follow, all enforced by tests:
+
+- **Never add a server hack to a script, and never add a hack to `sdk.server` for scripts.** `sdk.server` is for the host
+  and the agent MCP. For scripts it is a **legacy surface that only shrinks**: `server/tests/fixtures/script-server-hacks.json`
+  lists the hack calls left (file -> methods); `tests/bot-scripts-no-server-hacks.test.cjs` fails on any new one and on any
+  stale entry. The goal is `{}`, and then `sdk.server`'s reads move into `sdk` (what a player sees) and scripts have nothing else.
+- `sdk.server.setup` throws for scripts: a script never changes its account. It checks what it carries and fails or waits.
+- A script that wants something only a hack gives: **do not write the hack.** Move it to the plan (setup, a trigger, a
+  parameter), or make the script play to get it. If neither is possible, the feature does not belong in a bot yet.
+
+Details, the script-vs-plan table and the migration recipe:
+[server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md#bots-act-as-players-do-no-server-hacks) and
+[bot-deployment.md](server/docs/agents/bot-deployment.md).
 
 ## Bot scripts
 
@@ -93,7 +106,7 @@ lists in `::bots` and the panel group plans by it. A new script ships its `<scri
 [bot-scripts.md](server/docs/agents/bot-scripts.md#where-does-it-go-the-boundary-read-this-before-you-write-anything))**: a
 *script* (JS, `plugins/bots/bot-scripts`) is what one player does, reactively; a *plan* is **JSON only**, one file per plan in
 `plugins/bots/plans` (who plays what, how many, where, with what setup, when: rows, variables, a `trigger` that uses the built-in
-`fill-areas` with its `args`); *`sdk.plan`* is the machinery that runs plans; `sdk.*`/`actions.*`/`sdk.server` is what a script may call.
+`fill-areas` with its `args`); *`sdk.plan`* is the machinery that runs plans; `sdk.*`/`actions.*` is what a script may call (`sdk.server` only for what is still on the shrinking legacy list above).
 No `.js` beside a plan, no plan logic in a script, no bot-playing logic in a trigger. Most new bots are data or parameters of an
 existing script, not new code. **Extend the SDK only when nothing existing can be composed to do it, once, in the one right part, by
 extending an existing call before adding a near copy, and always backward compatible** (every existing script, plan and saved plan keeps

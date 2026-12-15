@@ -276,29 +276,40 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
 
 ## Bots act as players do (no server hacks)
 
-The reason the player SDK exists: a bot is a player, so a bot test tells you whether *a player* can do the thing. Anything a
-player could not do makes that test lie.
+**The design principle: `sdk` is what a client could see and do. Nothing else.** A bot is a player, so a bot test tells you
+whether *a player* can do the thing; anything a player could not do makes the test lie. What a player could not do is the
+**plan's** job, through `sdk.plan` (which a script never gets):
 
-| A script may | A script may not |
-| --- | --- |
-| Read what the client shows (inventory, skills, nearby NPCs and objects, chat, interfaces) | Read what no player could know (hidden server state, other players' accounts, rule tables) |
-| Click and wait: walk, use, attack, cast, bank, trade, chat, open the presets interface | Reset its own combat state, push a route, set its own follow/interaction target, hand itself a boat or items |
-| Carry what its account has: tools, runes, food (the plan's setup or default plan gave them) | Change its account (`sdk.server.setup` throws), spawn items (a command, if ever, as a player would) |
-| Save its own state as a persisted attribute of its player (`setAttribute`, temporary) | Keep bot state in files |
-| Coordinate through chat, clan chat, trades, or data the plan hands in as parameters | Share a hidden channel or call another bot's actions |
+| Need | Script (`sdk.*`, client only) | Plan (`sdk.plan`, JSON in `plans/`) |
+| --- | --- | --- |
+| What does one player do, reactively? | yes: walk, click, cast, fight, bank, chat | never |
+| Items, levels, tools, a boat, a kit at login | check what it carries; fail or wait | a row's `setup`, or `plans/default/default-<script>.json` |
+| Items or levels *during* a run | never | a plan **trigger** or `sdk.plan.setup` fires mid-run |
+| Several bots cooperating, who goes where and when | never | rows, variables, triggers |
+| Information a player could not know | never reads it from the server | the plan hands it in as a **parameter**, or sends it through **chat, clan chat or a trade**, which the bots read as players do |
+| Teleport / equip / re-gear / move / fight | cast the spell, click Wield, presets interface, walk click, attack click | never |
 
-**Current state (honest).** `sdk.server` still holds both harmless reads and legacy hacks. The hacks (`PLAYER_ACTIONS`
-except `client`: `resetCombat`, `clearUnderAttack`, `clearDamageMap`, `setCombatFollowing`, `setInteraction`, `faceNobody`,
-`clearInteraction`, `setFollowing`, `queueRoute`, `requestMove`, `dispatchMove`, `clearMove`, `stopWalking`, `resetMovement`,
-`holdMovement`, `approachObject`, `approachBlockedObject`, `giveBoat`, `forceChat`, `clearSpells`, `cancelSpecial`,
-`setAttribute`) still have call sites in 18 script files (skilling movement, PvP, sailing, Living World). They are frozen in
-`tests/fixtures/script-server-hacks.json`: the list may only shrink. **Removing one means replacing it with what a
-client does** (a walk click and a wait for arrival instead of `requestMove`; waiting out the combat timer instead of
-`resetCombat`; sailing to get a boat instead of `giveBoat`), then deleting its line from the fixture. When the fixture is
-`{}`, the hacks leave `sdk.server` for scripts and its reads move into `sdk` (what a player sees).
+A script may: read what the client shows (inventory, skills, nearby NPCs and objects, chat, interfaces); click and wait;
+carry what its account has. A script may **not**: read hidden server state, reset its own combat state, push a route, set
+its own follow/interaction target, hand itself a boat or items, change its account (`sdk.server.setup` throws), keep bot
+state in files, or use a hidden channel to another bot.
 
-**Where a new action lives.** In `sdk` as a bundle of client input, reads and waits, and nothing else (`actions.*` today).
-If an action needs `sdk.server` to *change* something, it is a hack, not an action: do not write it.
+**Current state, honestly.** The hack methods (`PLAYER_ACTIONS` except `client` and `setAttribute`: `resetCombat`,
+`clearUnderAttack`, `clearDamageMap`, `setCombatFollowing`, `setInteraction`, `faceNobody`, `clearInteraction`,
+`setFollowing`, `queueRoute`, `requestMove`, `dispatchMove`, `clearMove`, `stopWalking`, `resetMovement`, `holdMovement`,
+`approachObject`, `approachBlockedObject`, `forceChat`, `clearSpells`, `cancelSpecial`) are gone from skilling and sailing
+(walks are map clicks via `walkToward`, a boat is the setup field `boat`, tools are `tools`/`ensure`). What is left is the
+PvP engine and the generic movement controller, listed per file in `tests/fixtures/script-server-hacks.json`.
+`tests/bot-scripts-no-server-hacks.test.cjs` fails on a new hack and on a stale list entry, so the list only shrinks. (`setAttribute` is not
+a hack: it saves a script's own bookkeeping, Living World's life, in its player and changes nothing a player sees.)
+**To remove one:** replace it with what a client does (a walk click and a wait instead of `requestMove`; an attack click
+instead of `setCombatFollowing`; waiting out the combat timer instead of `resetCombat`), delete its line from the fixture,
+re-record the PvP goldens if the fight changes (`PVP_GOLDEN_RECORD=1 node --test tests/pvp-golden.test.cjs`). When the
+fixture is `{}`, the reads in `sdk.server` move into `sdk` and scripts lose `sdk.server`.
+
+**Where a new action lives.** In `sdk`, as a bundle of client input, reads and waits and nothing else (`actions.*`). If it
+needs `sdk.server` to *change* something, it is a hack, not an action: do not write it. Need to hand a bot something
+mid-run? That is a plan trigger, not a script call.
 
 ## The one rule: a script uses the player SDK and nothing else
 

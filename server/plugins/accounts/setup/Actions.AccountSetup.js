@@ -131,6 +131,23 @@ function ensureBestTool(player, kind) {
   return id === null ? false : ensureItem(player, id, 1);
 }
 
+/**
+ * Moors a boat of `type` ("raft", "skiff", "sloop") with a bronze salvaging hook for the player at The Pandemonium when it
+ * owns none, as a player's `::raft` does until boats can be bought. True when it has a boat.
+ */
+function giveBoat(player, type = "raft") {
+  if (player.getSailing().boats.length) return true;
+  const { Sailing } = require("../../../src/main/typescript/elvarg/game/content/sailing/Sailing");
+  const Facilities = require("../../skills/sailing/BoatFacilities.Sailing");
+  const boat = Sailing.giveBoat(player, type, "the_pandemonium", require("../../skills/sailing/SailingContent.Sailing").randomBoatName());
+  if (!boat) return false;
+  const hook = Facilities.facilityNamed("bronze salvaging hook");
+  const spot = Facilities.hotspotsOf(type).find((hotspot) => hotspot.allowed.includes(hook));
+  if (spot) Facilities.setFacility(boat, spot.id, hook);
+  require("../../skills/sailing/BoatVarbits.Sailing").sendBoatVarbits(player);
+  return true;
+}
+
 /** Takes up to `amount` of an item out of the inventory. */
 function takeItem(player, id, amount) {
   if (amount > 0) player.getInventory().deleteNumber(id, amount);
@@ -357,6 +374,7 @@ function godmode(player, mode) {
 }
 
 module.exports = {
+  giveBoat,
   init, GODMODES, refreshLook,
   setExperience, setLevel, setCurrentLevel, setAllLevels, boost,
   placeInventory, addItem, giveItem, ensureItem, bestTool, ensureBestTool, takeItem, takeSlot, wear, loadKit, bank, clear,

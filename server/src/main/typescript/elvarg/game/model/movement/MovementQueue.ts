@@ -1524,17 +1524,21 @@ export class MovementQueue {
         const direction = object.getFace();
 
         if (type === 10 || type === 11 || type === 22) {
-            // The MORPH child supplies the displayed actions and the side-access mask.
-            // Collision builds solid rectangular locs (types 10/11) from the placed map
-            // object's definition (RegionManager.addObjectClipping), so the route must use
-            // that same base footprint; a smaller child (Ancient Grave 34602 is 4x2, child
-            // 33578 is 1x1) would put the reach rectangle inside the blocked footprint.
-            // Type 22 clips only its origin tile, so it keeps the resolved child size.
+            // The MORPH child supplies the displayed actions. Collision builds solid
+            // rectangular locs (types 10/11) from the placed map object's definition
+            // (RegionManager.addObjectClipping), so the route must use that same base
+            // footprint; a smaller child (Ancient Grave 34602 is 4x2, child 33578 is 1x1)
+            // would put the reach rectangle inside the blocked footprint. Type 22 clips only
+            // its origin tile, so it keeps the resolved child size. The side-access mask is
+            // the placed loc's too: Jagex sets it on the multiloc and leaves the children at
+            // 0 (the Elven Crystal Chest 37342 has 27, its 36581/36582 none), and live
+            // approaches only from the side it leaves open (rsprox 1149: west of the chest).
             const def = ObjectDefinition.forPlayer(id, this.player) ?? ObjectDefinition.forId(id);
-            const footprint = type === 22 ? def : (ObjectDefinition.forId(id) ?? def);
+            const base = ObjectDefinition.forId(id) ?? def;
+            const footprint = type === 22 ? def : base;
             const xLength = footprint.getSizeX();
             const yLength = footprint.getSizeY();
-            const blockingMask = def.getBlockingMask() | blockAccessFlags;
+            const blockingMask = base.getBlockingMask() | blockAccessFlags;
 
             return {
                 objectX,

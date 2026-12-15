@@ -16,7 +16,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 /**
- * A tick that both drops the player's face target and turns them keeps the turn. A quest scene places the
+ * A tick that both drops the player's face target and turns them keeps the turn; a real target on that
+ * tick stays the target (Follow, a fighter coming into view). A quest scene places the
  * player and turns them on the tick its talk ends (The Birds and the Wasps' first two cutscenes; live sends
  * the angle alone, local 1002658 t736 and t1124), and OSRS has a single facing block.
  */
@@ -33,6 +34,20 @@ class PlayerFacingTest {
     @Test
     fun `a face angle on the tick the face target resets wins`() {
         mirror.applyPlayers(frame(), mapOf(SELF to ActorBlock().apply { faceEntity = -1; faceDirection = NORTH }))
+        val face = face(self.playerInfo.avatar.extendedInfo)
+        assertEquals(Face.Kind.Angle, face.kind)
+        assertEquals(NORTH, face.angle)
+    }
+
+    @Test
+    fun `a real face target on the same tick as an angle stays the target`() {
+        mirror.applyPlayers(frame(), mapOf(SELF to ActorBlock().apply { faceEntity = 264; faceDirection = NORTH }))
+        assertEquals(Face.Kind.Entity, face(self.playerInfo.avatar.extendedInfo).kind)
+    }
+
+    @Test
+    fun `an angle alone turns the player`() {
+        mirror.applyPlayers(frame(), mapOf(SELF to ActorBlock().apply { faceDirection = NORTH }))
         val face = face(self.playerInfo.avatar.extendedInfo)
         assertEquals(Face.Kind.Angle, face.kind)
         assertEquals(NORTH, face.angle)

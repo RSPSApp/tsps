@@ -22,11 +22,12 @@ const FINE = 128;
 const SHATTER_RANGE = 2;
 /** How long the lightning stands on the deck (rsprox 3834 ticks 535 to 537). */
 const DECK_STRIKE_TICKS = 2;
-const HOLD_TICKS = 2;
+/** How long the cold's hold is set for at a time: renewed as it runs out, as each change restarts the buff bar's. */
+const HOLD_TICKS = 10;
 const PRAYERS_BLOCKED = "You can't use prayers in these profane waters.";
 
 let pluginApi;
-/** Per boat: { area, counts: effect -> { due, hits } (the tick its next is due, how many came), frozen: players }. */
+/** Per boat: { area, counts: effect -> { due, hits } (the tick its next is due, how many came), frozen: player -> the tick its hold runs out }. */
 const states = new WeakMap();
 
 function core() {
@@ -40,7 +41,7 @@ function clock() {
 function stateOf(boat) {
   let state = states.get(boat);
   if (!state) {
-    state = { area: undefined, counts: new Map(), frozen: new Set() };
+    state = { area: undefined, counts: new Map(), frozen: new Map() };
     states.set(boat, state);
   }
   return state;
@@ -89,15 +90,17 @@ function freeze(player, boat) {
   const { Graphic } = core();
   const { frozen } = stateOf(boat);
   if (frozen.has(player)) return;
-  frozen.add(player);
   player.getMovementQueue().reset();
   player.performGraphic(new Graphic(SPOTANIM_FROZEN));
-  hold(player);
+  hold(player, frozen);
 }
 
-/** Renewed every tick in the cold, never shortening a longer freeze of something else's. */
-function hold(player) {
-  player.getTimers().extendOrRegister(core().TimerKey.FREEZE, HOLD_TICKS);
+/** Called every tick in the cold: renews the hold on its last tick, never shortening a longer freeze of something else's. */
+function hold(player, frozen) {
+  const { FREEZE } = core().TimerKey;
+  if (frozen.has(player) && player.getTimers().getTicks(FREEZE) > 1) return;
+  player.getTimers().extendOrRegister(FREEZE, HOLD_TICKS);
+  frozen.set(player, clock() + HOLD_TICKS);
 }
 
 /** Out of the cold, or off the boat. */
@@ -105,8 +108,10 @@ function thaw(boat, players) {
   const { FREEZE } = core().TimerKey;
   const frozen = states.get(boat)?.frozen;
   if (!frozen?.size) return;
-  for (const player of players ?? [...frozen]) {
-    if (frozen.delete(player) && player.getTimers().getTicks(FREEZE) <= HOLD_TICKS) player.getTimers().cancel(FREEZE);
+  for (const player of players ?? [...frozen.keys()]) {
+    const end = frozen.get(player);
+    // One that ends later is something else's.
+    if (frozen.delete(player) && clock() + player.getTimers().getTicks(FREEZE) <= end) player.getTimers().cancel(FREEZE);
   }
 }
 
@@ -207,7 +212,7 @@ function tickBoat(player, owned, boat) {
   const kind = state.area && KINDS[state.area.hazard];
   slow(boat, kind?.slows === true);
   // One cold sea into another keeps them frozen.
-  if (kind?.freezes || kind?.then?.freezes) state.frozen.forEach(hold);
+  if (kind?.freezes || kind?.then?.freezes) [...state.frozen.keys()].forEach((each) => hold(each, state.frozen));
   else thaw(boat);
   if (!kind) {
     crew.settle(player, boat);

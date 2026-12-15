@@ -69,6 +69,8 @@ beforeEach((t) => {
 });
 
 let nextIndex = 900;
+/** Every player, their timers running with the ticks. */
+const captains = new Set();
 /** A player on the real Mobile prototype, with varbits, attributes, levels and what they're sent. */
 function captain({ level = 99 } = {}) {
   const player = Object.create(Mobile.prototype);
@@ -144,6 +146,7 @@ function captain({ level = 99 } = {}) {
     getInterfaceId: () => player.interfaceId ?? -1,
     setInterfaceId: (id) => { player.interfaceId = id; },
   });
+  captains.add(player);
   player.inventory = new Inventory(player);
   player.inventory.resetItems();
   player.getInventory = () => player.inventory;
@@ -153,6 +156,7 @@ function captain({ level = 99 } = {}) {
 
 function tick(count = 1) {
   for (let i = 0; i < count; i++) {
+    for (const player of captains) for (const [key, left] of player.timers) player.timers.set(key, Math.max(0, left - 1));
     World.processCycle = (World.processCycle | 0) + 1;
     TaskManager.process();
     BoatManager.tick();
@@ -679,7 +683,7 @@ test("icy seas: the crew freeze at once, the player 18 ticks on, and the cold bi
     const cold = effects(player, owned, 37);
     assert.deepEqual(hitsOf(cold, "Without a brazier's warmth, the icy seas freeze you to your core, locking you in place!"),
       [[1, 2, 2], [7, 4, 4], [13, 6, 6], [19, 8, 8], [25, 10, 10], [31, 10, 10], [37, 10, 10]]);
-    assert.equal(player.timers.get(TimerKey.FREEZE), 2, "held from tick to tick");
+    assert.ok(player.timers.get(TimerKey.FREEZE) > 0, "held");
     assert.deepEqual(player.graphics, [369], "once");
     place(boat, OPEN_SEA);
     tick();
@@ -695,18 +699,22 @@ test("from icy seas into the eternal cold the player stays frozen; a longer free
     tick(19);
     assert.deepEqual(player.graphics, [369]);
     place(boat, ETERNAL_COLD);
-    for (let i = 0; i < 12; i++) {
+    let renewed = 0;
+    for (let i = 0; i < 40; i++) {
       owned.damage = 0;
-      player.timers.set(TimerKey.FREEZE, 1); // the tick's countdown
+      const before = player.timers.get(TimerKey.FREEZE);
       tick();
-      assert.equal(player.timers.get(TimerKey.FREEZE), 2);
+      const left = player.timers.get(TimerKey.FREEZE);
+      assert.ok(before > 1 && left > 1, "never lapses, before the boats move either");
+      if (left >= before) renewed++;
     }
+    assert.ok(renewed <= 5, "not restarted every tick: the buff bar would be too");
     player.timers.set(TimerKey.FREEZE, 32);
     tick();
-    assert.equal(player.timers.get(TimerKey.FREEZE), 32, "not shortened");
+    assert.equal(player.timers.get(TimerKey.FREEZE), 31, "not shortened");
     place(boat, OPEN_SEA);
     tick();
-    assert.equal(player.timers.get(TimerKey.FREEZE), 32, "nor ended");
+    assert.equal(player.timers.get(TimerKey.FREEZE), 30, "nor ended");
   } finally { ashore(player); }
 });
 

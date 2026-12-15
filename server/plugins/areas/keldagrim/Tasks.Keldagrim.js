@@ -333,6 +333,12 @@ function handIn(player, conversation, reward) {
   }
   const inventory = player.getInventory();
   if (inventory.getAmount(task.item.id) < task.amount) return false;
+  // The items stay when none of the theme's skills can take the experience (::lockxp, a world mode, the cap).
+  if (reward !== "coins" && !data.themes[task.theme].skills.some((skill) =>
+    player.getSkillManager().canGainExperience(core.Skill[skill], task.item.xp * task.amount))) {
+    player.sendMessage("You cannot gain experience in those skills right now.");
+    return false;
+  }
   const { COINS } = core.ItemIdentifiers;
   let coins = 0;
   if (reward === "coins") {

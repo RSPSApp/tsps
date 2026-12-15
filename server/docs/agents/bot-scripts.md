@@ -294,12 +294,12 @@ carry what its account has. A script may **not**: read hidden server state, rese
 its own follow/interaction target, hand itself a boat or items, change its account (`sdk.server.setup` throws), keep bot
 state in files, or use a hidden channel to another bot.
 
-**Current state, honestly.** The hack methods (`PLAYER_ACTIONS` except `client` and `setAttribute`: `resetCombat`,
+**Current state, honestly.** The hack methods (`PLAYER_ACTIONS` except `client`, `setAttribute` and `forceChat`, which is speech: `resetCombat`,
 `clearUnderAttack`, `clearDamageMap`, `setCombatFollowing`, `setInteraction`, `faceNobody`, `clearInteraction`,
 `setFollowing`, `queueRoute`, `requestMove`, `dispatchMove`, `clearMove`, `stopWalking`, `resetMovement`, `holdMovement`,
-`approachObject`, `approachBlockedObject`, `forceChat`, `clearSpells`, `cancelSpecial`) are gone from skilling and sailing
+`approachObject`, `approachBlockedObject`; `clearSpells` and `cancelSpecial` are now the autocast-off and special-bar clicks) are gone from skilling, sailing and the PvP spell/special code
 (walks are map clicks via `walkToward`, a boat is the setup field `boat`, tools are `tools`/`ensure`). What is left is the
-PvP engine and the generic movement controller, listed per file in `tests/fixtures/script-server-hacks.json`.
+PvP engine's movement and combat-state handling (hold/kite, chase and the post-kill resets) and the generic movement controller, listed per file in `tests/fixtures/script-server-hacks.json`.
 `tests/bot-scripts-no-server-hacks.test.cjs` fails on a new hack and on a stale list entry, so the list only shrinks. (`setAttribute` is not
 a hack: it saves a script's own bookkeeping, Living World's life, in its player and changes nothing a player sees.)
 **To remove one:** replace it with what a client does (a walk click and a wait instead of `requestMove`; an attack click

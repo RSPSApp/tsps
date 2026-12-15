@@ -14,7 +14,6 @@
  "pvp/AvengeOpponentPolicy.BotScripts.js": [
   "clearInteraction",
   "clearUnderAttack",
-  "forceChat",
   "resetCombat",
   "setCombatFollowing",
   "setFollowing",
@@ -51,9 +50,5 @@
   "requestMove",
   "resetCombat",
   "stopWalking"
- ],
- "pvp/PvpSpecialAttackPolicy.BotScripts.js": [
-  "cancelSpecial",
-  "clearSpells"
  ]
 }

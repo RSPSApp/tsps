@@ -303,7 +303,7 @@ function executePressureStyle(player, target, candidate, state) {
     }
     PvpEffects.castOn(player, target, spell);
   } else {
-    server().clearSpells(player);
+    server().client(player).sendSetAutocast(null);
     PvpEffects.attack(player, target);
   }
   return true;

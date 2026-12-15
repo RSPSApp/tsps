@@ -98,7 +98,10 @@ test('the transcript branches: no quest, quest but not asked, then permitted aft
   ds1().complete(p, { experience: false, scroll: false });
   assert.deepEqual(answer(p), [false, true, false]);
   p.varbits.length = 0;
-  for (const handler of custom['npc-dialogue:line']) handler({ player: p, npcId: HARIS(), text: Area._test.GRANTED_LINE });
+  const line = { player: p, npcId: HARIS(), text: Area._test.GRANTED_LINE };
+  for (const handler of custom['npc-dialogue:line']) handler(line);
+  assert.deepEqual(answer(p), [false, true, false], 'nothing yet: the grant waits for the line to show');
+  line.before();
   assert.deepEqual(answer(p), [false, false, true]);
   assert.deepEqual(p.varbits, [[VARBIT(), 1]], 'varbit 6076 on the line (rsprox 795 tick 82)');
   p.varbits.length = 0;
@@ -129,15 +132,19 @@ test('a player inside without permission (up the Agility rocks) can still walk o
   assert.equal(p.chats.length, 0);
 });
 
-test('the dungeon cave up to the area refuses without permission and lets the permitted through', (t) => {
+test('the dungeon pillars refuse a quest-done player without permission with the recorded mesbox (rsprox 230/00350 tick 1205)', (t) => {
+  const pillar = core.CacheDefinitions.getLocId('ds2_ogre_corsair_dungeon_shortcut');
   const cave = core.CacheDefinitions.getLocId('ds2_ogre_corsair_dungeon_exit_to_feldip');
-  const p = realPlayer(t, 1971, 9034);
-  const click = () => { const event = { player: p, objectId: cave, handled: false }; hooks.before.forEach((h) => h(event)); return event.handled; };
-  assert.equal(click(), true);
-  assert.deepEqual(p.messages, [Area._test.CAVE_NO_QUEST]);
+  const p = realPlayer(t, 1981, 8994);
+  const click = (objectId) => { const event = { player: p, objectId, handled: false }; hooks.before.forEach((h) => h(event)); return event.handled; };
+  assert.equal(click(pillar), false, 'without the quest the shortcut\'s own Dragon Slayer I check answers');
+  assert.equal(click(cave), true, 'the cave up refuses anyone without permission');
   ds1().complete(p, { experience: false, scroll: false });
-  assert.equal(click(), true);
-  assert.equal(p.messages.at(-1), Area._test.CAVE_NOT_ASKED);
+  p.chats.length = 0;
+  assert.equal(click(pillar), true);
+  assert.equal(click(cave), true);
+  assert.equal(p.chats.length, 2);
   p.setAttribute(Area._test.PERMISSION_ATTRIBUTE, true);
-  assert.equal(click(), false, 'left to the loc teleport');
+  assert.equal(click(pillar), false, 'left to the Agility shortcut (tick 1353)');
+  assert.equal(click(cave), false, 'left to the loc teleport');
 });

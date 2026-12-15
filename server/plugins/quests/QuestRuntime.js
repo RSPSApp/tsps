@@ -667,7 +667,7 @@ function closeBook(player) {
   const book = openBooks.get(player);
   if (!book) return;
   openBooks.delete(player);
-  if (!book.indexed) {
+  if (!book.indexed || book.reading) {
     player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 0);
     // The reset stops the reading pose, not an animation the closing action has just started.
     const current = player.getAnimation?.();
@@ -722,11 +722,20 @@ function showBookPage(player) {
 /**
  * The cache's indexed book (680), as live sends it for Atlax's Diary: `spreads` are [left, right]
  * line lists; a `{ index }` line is a contents entry that opens `spreadOf(index)` when clicked.
- * The index-jump button (shown past the first spread) returns to the contents.
+ * The index-jump button (shown past the first spread) returns to the contents. `reading` sets busy and the
+ * reading pose while it is open, as the Cocktail guide does (cleared on close); the diaries do neither.
  */
-function openIndexedBook(player, { title, spreads, spreadOf }, onClose) {
+function openIndexedBook(player, { title, spreads, spreadOf, reading }, onClose) {
   if (!spreads.length) return;
-  openBooks.set(player, { indexed: true, title, spreads, spreadOf, page: 0, onClose });
+  closeOtherModal(player, INDEXED_BOOK_GROUP);
+  // Another indexed book shares interface 680, so opening over the guide closes nothing and no
+  // interface:closed fires; the replacing book inherits the duty to clear busy and the pose.
+  const wasReading = openBooks.get(player)?.reading === true;
+  openBooks.set(player, { indexed: true, reading: reading === true || wasReading, title, spreads, spreadOf, page: 0, onClose });
+  if (reading) {
+    player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 1);
+    readingAnimation(player, BOOK_READ_ANIMATION);
+  }
   showIndexedBookPage(player);
 }
 

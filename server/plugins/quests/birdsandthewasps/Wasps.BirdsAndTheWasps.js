@@ -187,8 +187,8 @@ function createWasps(api, common) {
     const swarm = swarmOf(npc);
     if (!swarm || event.itemId !== ITEM.REPELLENT) return;
     event.handled = true;
-    // On a calm swarm the repellent does nothing more than the game's default.
-    if (!spray(event.player, npc, swarm)) event.player.sendMessage("Nothing interesting happens.");
+    // On a calm swarm the repellent does nothing and says nothing, and a running Catch goes on (t984-988).
+    spray(event.player, npc, swarm);
   }
 
   function loggedOut({ player }) { stop(player); }

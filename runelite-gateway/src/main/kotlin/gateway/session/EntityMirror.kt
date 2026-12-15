@@ -180,7 +180,6 @@ class EntityMirror(
         }
         // Public chat arrives as CHAT_MESSAGE too; the overhead copy would show it twice.
         block.forcedChat?.takeIf { index !in pendingChat }?.let(info::setSay)
-        block.faceDirection?.let { info.setFaceAngle(it) }
         block.faceEntity?.let { target ->
             when {
                 target == -1 -> info.resetFacing()
@@ -188,6 +187,10 @@ class EntityMirror(
                 else -> info.setFacePlayer(target - 65536, false, 0, 0)
             }
         }
+        // After the face target: OSRS has one facing block, so the later call wins. A tick that ends an
+        // interaction and turns the player (a quest scene placing them, after its talk) keeps the angle, as
+        // live sends it alone and the browser applies it last.
+        block.faceDirection?.let { info.setFaceAngle(it) }
         block.animation?.let { (id, delay) -> info.setSequence(id, delay) }
         for (hit in block.hits) {
             // tsps already chose this viewer's hitsplat type.

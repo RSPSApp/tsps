@@ -223,7 +223,8 @@ function createScenes(api, common) {
 
   /** On the real farm the scene's copy stands for. */
   function onFarm(location) {
-    return DATA.bounds.some(([x1, y1, x2, y2, z]) => location.getZ() === z
+    // Scenes.open's order: [minX, maxX, minY, maxY, plane].
+    return DATA.bounds.some(([x1, x2, y1, y2, z]) => location.getZ() === z
       && location.getX() >= x1 && location.getX() <= x2 && location.getY() >= y1 && location.getY() <= y2);
   }
 

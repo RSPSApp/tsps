@@ -346,6 +346,27 @@ test("A widget click that takes a scene line away (an inventory Drop) ends the s
   assert.equal(h.stage(f), 20);
 });
 
+test("A scene left from the farm's east side still ends at the crate (774)", async (t) => {
+  const f = actor(t, "bea", 20);
+  await h.talk(f, f.npc);
+  await h.continueLine(f);
+  await h.continueLine(f);
+  for (let i = 0; i < 200 && h.shown(f)?.text !== "Every farmer fer 'emself!"; i++) {
+    if (h.shown(f)) await h.continueLine(f); else h.tick(f);
+  }
+  assert.equal(h.shown(f)?.text, "Every farmer fer 'emself!");
+  await h.continueLine(f);
+  await f.connection.dispatch([{ type: "varp_transmit", varpId: 173, value: 1 }]);
+  for (let i = 0; i < 12; i++) {
+    const [x, y] = at(f);
+    await f.connection.dispatch([{ type: "move", worldX: x + 12, worldY: y, modifierFlags: 0, run: false }]);
+    h.tick(f);
+  }
+  for (let i = 0; i < 10; i++) h.tick(f);
+  assert.equal(f.player.getPrivateArea?.() ?? null, null, "out of the copy");
+  assert.deepEqual(at(f), [3314, 3376, 0]);
+});
+
 for (const [when, between] of [["on a scene line", false], ["between its lines", true]]) {
   test(`A death inside a scene (${when}) respawns the player where any death does, not at the farm`, async (t) => {
     const f = actor(t, "bea", 20);
@@ -526,6 +547,26 @@ test("A swarm that stops gives one doubled catch, on the second throw after it s
   // Moved on the first tick: that throw is single, the first still one single, the second doubled, then single.
   assert.deepEqual(await perTick(0), [1, 1, 2, 1, 1, 1]);
   assert.deepEqual(await perTick(-1), [1, 1, 1, 1, 1, 1], "never moved: no double");
+});
+
+test("Repellent used on a calm swarm mid-catch says nothing and the catch goes on (984-988)", async (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0.5;
+  const f = actor(t, "bea", 55, { vars: { 16841: 1 }, at: [3312, 3366, 0], items: [[ITEM.REPELLENT, 1]] });
+  equipped(f);
+  const wasps = swarm(f, 16475, [3313, 3366, 0]);
+  await h.talk(f, wasps);
+  h.tick(f);
+  const from = f.messages.length;
+  const before = count(f, ITEM.STING);
+  const slot = f.player.getInventory().getSlotForItemId(ITEM.REPELLENT);
+  await f.connection.dispatch([{ type: "inventory_use_on", itemId: ITEM.REPELLENT, slot, target: { kind: "npc", id: wasps.getIndex() } }]);
+  h.ticks(f, 3);
+  assert.deepEqual(texts(f, from), [], "no line");
+  assert.equal(count(f, ITEM.REPELLENT), 1);
+  assert.equal(varbit(f, VARBIT.WASP[0]), 1, "still calm");
+  assert.ok(count(f, ITEM.STING) > before, "the catch goes on");
 });
 
 test("Catch clicked five times a tick still throws once a tick (live: one throw a tick, 909-2084)", async (t) => {
@@ -968,7 +1009,7 @@ test("The quest's world spawns: Bea at the crate, the dealer at the Grand Exchan
   const at = (id) => spawns.filter((spawn) => spawn.id === id);
   assert.deepEqual(at(3216).map((s) => [s.x, s.y, s.level]), [[3313, 3376, 0]], "Farmer Bea");
   assert.deepEqual(at(3219).map((s) => [s.x, s.y, s.level]), [[3188, 3494, 0]], "the bee dealer");
-  const farm = (s) => s.level === 0 && s.x >= 3264 && s.x <= 3328 && s.y >= 3343 && s.y <= 3407;
+  const farm = (s) => s.level === 0 && s.x >= 3264 && s.x <= 3343 && s.y >= 3328 && s.y <= 3407;
   for (const id of [16475, 16476, 16477, 16478, 16876, 16877]) assert.equal(at(id).filter(farm).length, 1, `swarm ${id}`);
   for (const id of [16878, 16880]) assert.equal(at(id).filter(farm).length, 10, `buzzards ${id}`);
 });

@@ -1,20 +1,6 @@
 {
-  "AgilityScript.plugin.js": [
-    "agilityCourses"
-  ],
-  "BossScript.plugin.js": [
-    "npcClusters"
-  ],
-  "CombatScript.plugin.js": [
-    "npcClusterKeys",
-    "npcClusters"
-  ],
-  "HunterScript.plugin.js": [
-    "npcClusters"
-  ],
   "MahoganyHomesScript.plugin.js": [
-    "mahoganyContract",
-    "npcClusters"
+    "mahoganyContract"
   ],
   "NexTeammateScript.plugin.js": [
     "instance",
@@ -25,16 +11,6 @@
   ],
   "SailingScript.plugin.js": [
     "shipwrecks"
-  ],
-  "SlayerScript.plugin.js": [
-    "npcClusters",
-    "slayerTaskMonsters"
-  ],
-  "ThievingScript.plugin.js": [
-    "npcClusters"
-  ],
-  "living/Places.LivingWorld.js": [
-    "npcClusters"
   ],
   "minigames/LastManStanding.BotScripts.js": [
     "instance"
@@ -103,11 +79,5 @@
   "pvp/PvpTargetFilters.BotScripts.js": [
     "instance",
     "isBot"
-  ],
-  "skilling/Fish.BotScripts.js": [
-    "npcClusters"
-  ],
-  "skilling/SellItems.BotScripts.js": [
-    "npcClusters"
   ]
 }

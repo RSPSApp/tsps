@@ -1,5 +1,4 @@
 "use strict";
-const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 // Bot script: train combat. Fights attackable NPCs whose combat level suits the bot, eats when
 // hurt, rests when out of food, buries bones, picks up loot, moves on to the nearest group of
@@ -139,7 +138,7 @@ async function setStyle(ctx, skill) {
 
 async function moveToCluster(ctx, band, skill) {
   const { sdk, actions, state, params, log } = ctx;
-  const S = withHidden(sdk);
+  const S = sdk;
   const me = S.location(S.self());
   const levels = [];
   for (let level = band.min; level <= band.max; level += 1) levels.push(String(level));

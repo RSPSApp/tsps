@@ -36,6 +36,8 @@ const CLIENT_READS = [
   "findObjects", "objectOnRoute", "nearestIndexedObject", "objectExists", "objectOptions",
   "objectsNamed", "canReachObject", "canReachEntity", "routeExists", "npcsNear", "measure",
   "worldCycle", "inLevelRange",
+  // static game data a player looks up (the wiki): where monsters spawn, agility courses, Slayer task monsters
+  "npcClusters", "npcClusterKeys", "agilityCourses", "slayerTaskMonsters",
   // game rules and recipes a player knows
   "skillActive", "fishingOption", "fishingTool", "cookable", "fireNames", "logIds", "canBurn",
   "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "agilityLap", "sailing",
@@ -44,8 +46,7 @@ const CLIENT_READS = [
 ];
 
 const HIDDEN_READS = [
-  "isBot", "instance", "worldTag", "config", "ask", "owner", "npcClusters", "npcClusterKeys",
-  "slayerTaskMonsters", "agilityCourses", "mahoganyContract", "nexFight", "recentDamagers",
+  "isBot", "instance", "worldTag", "config", "ask", "owner", "mahoganyContract", "nexFight", "recentDamagers",
   "damagedBy", "timerActive", "timerTicksLeft", "hitpointsAfterPendingDamage",
   "realPlayersInWilderness", "realPlayers", "allPlayers", "on", "every", "vengeanceReady", "shipwrecks",
 ].filter((name) => !CLIENT_READS.includes(name));

@@ -1,5 +1,4 @@
 "use strict";
-const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 // Bot script: Slayer. Gets a task from the best Slayer master the bot qualifies for (the master's
 // own Assignment option and dialogue, as a player does), walks to the nearest spawns of the task
@@ -80,13 +79,13 @@ const TASK_MONSTERS = {
 };
 
 function targetsOf(sdk, task) {
-  const listed = withHidden(sdk).slayerTaskMonsters?.(task.name) ?? [];
+  const listed = sdk.slayerTaskMonsters?.(task.name) ?? [];
   if (listed.length) return listed;
   return TASK_MONSTERS[task.name.toLowerCase()] ?? monsterNames(task.name);
 }
 
 async function walkToMonster({ sdk, actions, log }, task) {
-  const S = withHidden(sdk);
+  const S = sdk;
   const at = { ...S.location(S.self()), z: 0 }; // spawns are on the ground plane; a bot upstairs walks down
   let spots = S.npcClusters("slayerTask", [task.name.toLowerCase()], at);
   if (!spots.length) spots = S.npcClusters("attackableNames", targetsOf(sdk, task), at);

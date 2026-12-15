@@ -802,6 +802,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GoadingPotion` | GoadingPotion | items | yes | Drinking a goading potion starts a six-minute timer during which nearby monsters within four tiles turn on the player, with the worn-off warnings. (members only) |
 | `GoblinBook` | GoblinBook | items | yes | Lets players read the Goblin book, which opens its pages in the book viewer. (members only) |
 | `GoblinMail` | GoblinMail | items | yes | Stops goblin mail being worn unless the player is in the Land of the Goblins goblin form, and unequips it if they stop being one. |
+| `GodBooks` | GodBooks | items | yes | Adding pages to the damaged god books, checking which are missing, and preaching from the complete books. (members only) |
 | `GracefulOutfit` | GracefulOutfit | items | yes | Gives each graceful piece its run-energy restoration bonus, plus the full-set bonus, and counts an Agility or max cape as the graceful cape. (members only) |
 | `Greegrees` | Greegrees | items | yes | Wielding a monkey greegree on Ape Atoll turns the player into a monkey, calms the island's monsters and removes the greegree on leaving. (members only) |
 | `GuardianBoots` | GuardianBoots | items | yes | Lets players use a black tourmaline core on Bandos boots to make guardian boots, after a confirmation. (members only) |

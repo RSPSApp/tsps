@@ -11,7 +11,7 @@ function isVisibleRealPlayer(sourcePlayer, candidate) {
     candidate !== sourcePlayer &&
     !S.isBot(candidate) &&
     S.online(candidate) &&
-    S.hitpoints(candidate) > 0 &&
+    S.healthRatio(candidate) > 0 &&
     S.instance(candidate) === S.instance(sourcePlayer) &&
     S.inLevelRange(sourcePlayer, candidate)
   );

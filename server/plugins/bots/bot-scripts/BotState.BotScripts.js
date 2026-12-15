@@ -308,7 +308,7 @@ function isPlayerInCombat(player) {
     return false;
   }
   const S = server();
-  if (S.hitpoints(player) <= 0 || S.dying(player)) {
+  if (S.healthRatio(player) <= 0 || S.dying(player)) {
     return false;
   }
   return !!(S.target(player) || S.attacker(player) || S.combatFollowing(player));

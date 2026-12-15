@@ -151,7 +151,8 @@ function resolveCurrentCombatType(player, weaponInterface, currentWeaponId) {
   const S = server();
   if (
     S.castingSpell(player) != null ||
-    (S.autocastSpell(player) != null && (isStaffInterface(weaponInterface) || S.staffEquipped(player)))
+    // Another player's autocast setting is not on screen; a staff in their hands is.
+    ((player !== S.self() || S.autocastSpell(player) != null) && (isStaffInterface(weaponInterface) || S.staffEquipped(player)))
   ) {
     return "magic";
   }

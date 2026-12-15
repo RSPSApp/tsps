@@ -54,7 +54,7 @@ function harness(t) {
   Chatter.registerPvpChatter({
     on: (name, handler) => events.set(name, handler),
     every: (ticksBetween, fn) => { ticks.push(fn); return () => {}; },
-    hitpoints: (p) => p.hp, maxLevel: (p) => p.maxHp, online: (p) => p.registered, dying: (p) => p.dying,
+    hitpoints: (p) => p.hp, healthRatio: (p) => (p.hp > 0 ? 1 : 0), maxLevel: (p) => p.maxHp, online: (p) => p.registered, dying: (p) => p.dying,
     teleporting: (p) => p.teleporting, isBot: (p) => p.isPlayerBot(), isPlayer: (p) => p.isPlayer(),
     target: (p) => p.target, attacker: (p) => p.attacker, prayersOn: (p) => p.prayers,
     forceChat: (p, line) => p.forceChat(line), nearbyPlayers: () => players,

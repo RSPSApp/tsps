@@ -144,7 +144,7 @@ function play(ctx, nowMs) {
   const S = withHidden(ctx.sdk);
   const self = S.self();
   const memo = ctx.minigame.memo;
-  if (S.hitpoints(self) <= 0 || S.dying(self)) return { do: "wait" };
+  if (S.healthRatio(self) <= 0 || S.dying(self)) return { do: "wait" };
   const here = S.location(self);
   if (M.inBox(here, ISLAND, 0) && S.instance(self) != null) {
     if (!memo.played) Object.assign(memo, { played: true, dead: new Set(), open: null, last: null, post: null });

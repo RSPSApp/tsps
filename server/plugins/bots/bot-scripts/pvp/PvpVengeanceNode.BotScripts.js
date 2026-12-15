@@ -67,8 +67,8 @@ class PvpVengeanceNode {
     }
     if (
       !S.online(target) ||
-      S.hitpoints(target) <= 0 ||
-      S.hitpoints(player) <= 0
+      S.healthRatio(target) <= 0 ||
+      S.healthRatio(player) <= 0
     ) {
       return { handled: false, status: "running" };
     }

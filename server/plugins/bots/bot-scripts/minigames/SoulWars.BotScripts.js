@@ -211,7 +211,7 @@ function play(ctx, nowMs) {
   const S = withHidden(ctx.sdk);
   const self = S.self();
   const memo = ctx.minigame.memo;
-  if (S.hitpoints(self) <= 0 || S.dying(self)) return { do: "wait" };
+  if (S.healthRatio(self) <= 0 || S.dying(self)) return { do: "wait" };
   const here = S.location(self);
   const team = TEAM[varbit(ctx.sdk, "soul_wars_team")];
   if (team && S.instance(self) != null) {

@@ -118,7 +118,7 @@ function readTargetCombatSignature(target) {
     weaponId: getWeaponId(target),
     weaponInterface: S.weaponInterface(target),
     castSpellId: S.castingSpell(target),
-    autocastSpellId: S.autocastSpell(target),
+    autocastSpellId: null, // an opponent's autocast setting is not on screen; its casts are (castSpellId)
     specialActive: S.specialActive(target),
   };
 }

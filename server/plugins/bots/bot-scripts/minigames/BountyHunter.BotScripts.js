@@ -119,7 +119,7 @@ function play(ctx, nowMs) {
   const S = sdk;
   const self = S.self();
   const memo = ctx.minigame.memo;
-  if (S.hitpoints(self) <= 0 || S.dying(self)) return { do: "wait" };
+  if (S.healthRatio(self) <= 0 || S.dying(self)) return { do: "wait" };
   const here = S.location(self);
   if (memo.retreat) {
     if (inFort(here)) {

@@ -18,7 +18,7 @@
 const CLIENT_READS = [
   // who and where
   "name", "index", "npcId", "online", "connected", "location", "playerNamed", "self", "isPlayer",
-  "nearbyPlayers", "localPlayers", "teleporting", "forceMoving", "busy", "dying",
+  "nearbyPlayers", "localPlayers", "healthRatio", "overheadPrayers", "teleporting", "forceMoving", "busy", "dying",
   // the player's own state
   "hitpoints", "level", "experience", "maxLevel", "runEnergy", "running", "runToggled", "frozen",
   "inventory", "itemAmount", "inventorySlot", "inventoryFull", "equipment", "spellbook", "attribute",
@@ -51,9 +51,39 @@ const HIDDEN_READS = [
   "realPlayersInWilderness", "realPlayers", "allPlayers", "on", "every", "vengeanceReady", "shipwrecks",
 ].filter((name) => !CLIENT_READS.includes(name));
 
+// Reads a client has only for its own player: the bag, the stats, the bank, the special bar, prayer points, the
+// run bar, what it can wear or cast. For another player or an NPC a client sees the worn gear, the health bar,
+// the overhead icon and the animation, not these, so a script that asks for them gets an error (the PvP engine
+// plays from what it can see of an opponent, as a player does). The world's reads (worldView, the Living World
+// director, the agent MCP) are not scripts and are not held to it.
+const OWN_ONLY = new Set([
+  "inventory", "bankItems", "bankAmount", "itemAmount", "inventorySlot", "inventoryFull", "level", "experience", "maxLevel",
+  "attribute", "special", "specialEnergy", "specialQueued", "runEnergy", "spellbook", "canWear", "canCast", "canPray",
+  "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueueSize", "walkQueue", "maxHit", "strengthBonus",
+  "attackDelay", "hitpoints", "attackReadyIn", "presetAutocastSpell", "autocastSpell", "combatStyle", "running",
+  "runToggled", "canTeleport", "busy", "autoRetaliate",
+]);
+
+/** `read` with the own-only rule for a script's server (actor "self"). */
+function guarded(server, name, read) {
+  const isSelf = (handle) => handle === server.self() || (server.self() != null && server.name(handle) === server.name(server.self()));
+  if (server.actor !== "self" || !(OWN_ONLY.has(name) || name === "prayerActive")) return read;
+  return (...args) => {
+    // Another player's prayers: only the overhead icon shows.
+    if (name === "prayerActive" && args[0] != null && !isSelf(args[0]) && !require("./Data.PlayerSdk").gameData().overheadPrayers.includes(args[1])) {
+      throw new Error("sdk.prayerActive: of another player a client sees only the overhead prayer icon");
+    }
+    if (name === "prayerActive") return read(...args);
+    if (args[0] != null && !isSelf(args[0])) {
+      throw new Error(`sdk.${name}: a client sees only its own ${name}; of another player or an NPC it sees the worn gear, the health bar and what is on screen`);
+    }
+    return read(...args);
+  };
+}
+
 const delegate = (viewOf, name) => function (...args) {
-  const view = viewOf(this);
-  return view[name](...args);
+  const server = viewOf(this);
+  return guarded(server, name, (...rest) => server[name](...rest))(...args);
 };
 
 /** Puts the client reads on PlayerSDK.prototype, each delegating to the SDK's own-player server. */
@@ -74,7 +104,7 @@ function viewOfServer(server) {
   let view = wrapped.get(server);
   if (!view) {
     view = {};
-    for (const name of [...CLIENT_READS, ...HIDDEN_READS]) view[name] = (...args) => server[name](...args);
+    for (const name of [...CLIENT_READS, ...HIDDEN_READS]) view[name] = guarded(server, name, (...args) => server[name](...args));
     wrapped.set(server, Object.freeze(view));
     view = wrapped.get(server);
   }
@@ -86,4 +116,4 @@ function withHidden(sdk) {
   return viewOfServer(sdk.botServer ?? require("./Sdk.PlayerSdk").serverViewOf(sdk));
 }
 
-module.exports = { CLIENT_READS, HIDDEN_READS, installClientReads, withHidden, viewOfServer };
+module.exports = { OWN_ONLY, CLIENT_READS, HIDDEN_READS, installClientReads, withHidden, viewOfServer };

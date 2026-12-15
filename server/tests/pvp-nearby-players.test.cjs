@@ -26,6 +26,7 @@ const fake = {
   attacker: () => null,
   combatFollowing: () => null,
   damagedBy: () => false,
+  healthRatio: () => 1,
 };
 
 test("restocking after a kill sees the real player close by", () => {

@@ -60,7 +60,7 @@ let pendingMessages = [];
 let S;
 
 function isAlive(player) {
-  return !!player && S.hitpoints(player) > 0 && S.online(player) && !S.dying(player) && !S.teleporting(player);
+  return !!player && S.healthRatio(player) > 0 && S.online(player) && !S.dying(player) && !S.teleporting(player);
 }
 
 function canChat(player) {
@@ -103,7 +103,7 @@ function chanceLine(category) {
 
 function deliverMessage(message, nowMs) {
   const after = message.after;
-  if (after?.sentAt === null && S.online(after.player) && S.hitpoints(after.player) <= 0) return false;
+  if (after?.sentAt === null && S.online(after.player) && S.healthRatio(after.player) <= 0) return false;
   if (after?.sentAt != null && nowMs < after.sentAt + MESSAGE_OFFSET_MS) return false;
   if (message.participants.some(participant => {
     const last = lastMessages.get(participant);
@@ -137,7 +137,7 @@ function processPendingMessages() {
   pendingMessages = pendingMessages.filter(message => {
     const { player, state, opponent, death, kill, protection } = message;
     if (death) {
-      if (!S.online(player) || S.hitpoints(player) > 0) return false;
+      if (!S.online(player) || S.healthRatio(player) > 0) return false;
     } else {
       if (!canChat(player)) return false;
       if (!kill && (fights.get(player) !== state ||

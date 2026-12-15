@@ -25,7 +25,7 @@ class PvpJumpOnKillPolicy {
 
   resolvePrimaryRealPlayerDamager(victim, killer) {
     const S = server();
-    if (killer && !S.isBot(killer) && S.online(killer) && S.hitpoints(killer) > 0) {
+    if (killer && !S.isBot(killer) && S.online(killer) && S.healthRatio(killer) > 0) {
       return killer;
     }
 
@@ -38,7 +38,7 @@ class PvpJumpOnKillPolicy {
       if (!target || S.isBot(target)) {
         continue;
       }
-      if (!S.online(target) || S.hitpoints(target) <= 0) {
+      if (!S.online(target) || S.healthRatio(target) <= 0) {
         continue;
       }
 
@@ -86,7 +86,7 @@ class PvpJumpOnKillPolicy {
       if (!S.isBot(candidate) || !S.online(candidate)) {
         continue;
       }
-      if (S.hitpoints(candidate) <= 0) {
+      if (S.healthRatio(candidate) <= 0) {
         continue;
       }
       if (S.instance(candidate) !== victimInstance) {

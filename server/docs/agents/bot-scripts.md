@@ -310,6 +310,16 @@ know is not on `sdk`: it arrives as plan data (a parameter, a chat message, a cl
 `tests/player-sdk-surface.test.cjs` classifies every method (client read, hidden read, or admin) and fails on a script that names
 `sdk.plan`, `sdk.admin` or `sdk.server`.
 
+### What a client sees of *others*: the own-only rule (enforced)
+
+A client sees its own bag, stats, bank, special bar, prayer points and run bar, but of another player or an NPC only the worn
+gear, the health bar, the overhead prayer icon, the animation and what is on screen. So `OWN_ONLY` in `Reads.PlayerSdk.js`
+(`inventory`, `level`, `maxLevel`, `hitpoints`, `special`, `specialEnergy`, `prayersOn`, `autocastSpell`, `walkQueueSize`, `maxHit`,
+`canWear`, ...) **throws for a script when given any handle but its own**, and `prayerActive` of another player answers only for
+the overhead prayers. For others use `sdk.healthRatio(h)` (the health bar), `sdk.overheadPrayers(h)`, `sdk.equipment(h)`,
+`sdk.castingSpell(h)`, `sdk.target(h)`. The PvP engine plays from those, as a player does. The Living World director and the agent
+MCP are not scripts and are not held to it.
+
 ### Hidden reads: the only debt
 
 `HIDDEN_READS` (`isBot`, `instance`, `recentDamagers`, `timerActive`, `mahoganyContract`, `shipwrecks`, `ask`, the event bus `on`/`every`, ...) are facts a client
@@ -317,6 +327,26 @@ could not know. They are not on `sdk`. A script that still needs one takes it th
 `server()`); each such use is listed per file in `tests/fixtures/script-hidden-reads.json`, a **ratchet that can only shrink**.
 Where monsters spawn, agility courses and Slayer task monsters (`npcClusters`, `npcClusterKeys`, `agilityCourses`, `slayerTaskMonsters`) are static game data a player looks up on the wiki, so they are plain `sdk` reads and no longer in the ratchet. Remove one by (a) a client-visible equivalent, (b) a plan parameter, or (c) the plan sending it through a game channel. **Never
 add an entry.** When a use is gone, re-record with `SURFACE_RECORD=1 node --test tests/player-sdk-surface.test.cjs`.
+
+### Insider knowledge: the plan knows, the script is told
+
+**This is the way of working, and it is what keeps the core `sdk` honest: `sdk` is purely what a client can see and do.** Anything
+only the server knows is *insider knowledge*. It never goes into `sdk`, `CLIENT_READS` or a script's reach. Instead:
+
+1. **The plan (`sdk.plan`) may know anything**: the whole world, every bot, the server's spawn lists, who is a bot, who damaged
+   whom, where a wreck rose, a minigame's instance. It works the fact out itself.
+2. **It passes the fact to the script as an argument**: a declared parameter (`params: { wrecks: { type: "string", ... } }`; a
+   tile, list or object where the variable types allow) the script reads from `ctx.params`. While the script runs, the plan can
+   **update it**: `bot_plan params` / `update` with `applyToRuns` / `sdk.plan.setParams`, and a script with `onParams` (or `liveParams`)
+   takes the new value without restarting. So a plan can keep a script informed ("the opponent is now at X", "these two are
+   allies", "the next wreck is here").
+3. **Or it says it in game**: chat, clan chat or a trade, which the script reads like any player reads them (`sdk.getChat`).
+4. **If `sdk.plan` cannot yet compute or deliver what you need, extend `sdk.plan`** with a general optional capability other
+   plans could use (a new variable source, a trigger that feeds a parameter, a periodic update), backward compatible, with a test and
+   docs. **Do not** add a read to `sdk` or `withHidden`, and do not make the script reach into the server.
+
+The test for any read you are about to add to `sdk`: *could a player see it on screen, the minimap, the world map or in an
+interface, or work it out from what is shown?* If not, it is insider knowledge: it belongs to the plan and arrives as an argument.
 
 ### How a plan talks to a running script
 

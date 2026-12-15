@@ -263,8 +263,8 @@ function tileDistance(a, b) {
 /** A player or NPC that is there and standing (not dead, not dying). */
 function alive(S, handle) {
   if (!handle) return false;
-  if (S.isPlayer(handle)) return S.online(handle) && S.hitpoints(handle) > 0 && !S.dying(handle);
-  return S.hitpoints(handle) > 0;
+  if (S.isPlayer(handle)) return S.online(handle) && S.healthRatio(handle) > 0 && !S.dying(handle);
+  return S.healthRatio(handle) > 0;
 }
 
 /** Who the bot is fighting now: its target, else whoever is attacking it. */

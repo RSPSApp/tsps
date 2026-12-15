@@ -393,7 +393,7 @@ class PvpController {
 
   isAliveCombatEntity(entity) {
     const S = server();
-    return !!(entity && S.online(entity) && S.hitpoints(entity) > 0);
+    return !!(entity && S.online(entity) && S.healthRatio(entity) > 0);
   }
 
   isSingleWayEngagement(player, target) {
@@ -823,7 +823,7 @@ class PvpController {
     if (!S.online(candidatePlayer)) {
       return false;
     }
-    if (S.hitpoints(candidatePlayer) <= 0) {
+    if (S.healthRatio(candidatePlayer) <= 0) {
       return false;
     }
     if (!S.inWilderness(candidatePlayer)) {
@@ -903,7 +903,7 @@ class PvpController {
       if (!S.online(candidatePlayer)) {
         return;
       }
-      if (S.hitpoints(candidatePlayer) <= 0) {
+      if (S.healthRatio(candidatePlayer) <= 0) {
         return;
       }
       if (!S.inWilderness(candidatePlayer)) {
@@ -1127,7 +1127,7 @@ class PvpController {
     if (!S.online(target)) {
       return false;
     }
-    if (S.hitpoints(player) <= 0 || S.hitpoints(target) <= 0) {
+    if (S.healthRatio(player) <= 0 || S.healthRatio(target) <= 0) {
       return false;
     }
     if (S.instance(player) !== S.instance(target)) {
@@ -1266,7 +1266,7 @@ class PvpController {
     if (!state?.pvp) {
       return false;
     }
-    if (server().hitpoints(player) <= 0 || server().dying(player)) {
+    if (server().healthRatio(player) <= 0 || server().dying(player)) {
       return false;
     }
     recordKit(state);

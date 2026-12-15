@@ -78,7 +78,7 @@ class AvengeOpponentPolicy {
       if (this.isFriendlyTarget(bot, candidate)) {
         continue;
       }
-      if (!S.online(candidate) || S.hitpoints(candidate) <= 0) {
+      if (!S.online(candidate) || S.healthRatio(candidate) <= 0) {
         continue;
       }
       if (S.instance(candidate) !== botInstance) {
@@ -107,7 +107,7 @@ class AvengeOpponentPolicy {
     const isMultiEngagement = S.inMulti(bot) && S.inMulti(target);
     if (!isMultiEngagement) {
       // Someone else alive and in the world holds the target (attacking, attacked by or following it).
-      const occupies = (other) => !!other && other !== bot && S.online(other) && S.hitpoints(other) > 0;
+      const occupies = (other) => !!other && other !== bot && S.online(other) && S.healthRatio(other) > 0;
       if (occupies(S.target(target)) || occupies(S.attacker(target)) || occupies(S.combatFollowing(target))) {
         return false;
       }
@@ -174,7 +174,7 @@ class AvengeOpponentPolicy {
 
     for (const entry of botDamagerEntries) {
       const bot = entry?.player;
-      if (!bot || !S.online(bot) || S.hitpoints(bot) <= 0) {
+      if (!bot || !S.online(bot) || S.healthRatio(bot) <= 0) {
         continue;
       }
       const state = this.botStatesByName.get(S.name(bot));
@@ -190,7 +190,7 @@ class AvengeOpponentPolicy {
   react(bot, state, victim, realDamagerEntries, killer, nowMs) {
     const S = server();
     {
-      if (!S.online(bot) || S.hitpoints(bot) <= 0) return;
+      if (!S.online(bot) || S.healthRatio(bot) <= 0) return;
       this.clearDeadVictimCombatState(bot, state, victim);
       const target = this.resolveRealPlayerTarget(
         bot,

@@ -55,7 +55,7 @@ class PvpValidateEngagementNode {
     }
 
     const S = server();
-    if (S.hitpoints(player) <= 0) {
+    if (S.healthRatio(player) <= 0) {
       this.setPhase?.(state, this.pvpPhase?.DEAD ?? "dead");
       this.stopPvp?.(player, state, nowMs, "dead");
       return { handled: true, status: "success", target: null };
@@ -88,7 +88,7 @@ class PvpValidateEngagementNode {
 
     const isMultiEngagement = S.inMulti(player) && S.inMulti(target);
     // Someone else alive and in the world holds the target (attacking, attacked by or following it).
-    const occupies = (other) => !!other && other !== player && S.online(other) && S.hitpoints(other) > 0;
+    const occupies = (other) => !!other && other !== player && S.online(other) && S.healthRatio(other) > 0;
     const hasOtherOccupant =
       occupies(S.target(target)) || occupies(S.attacker(target)) || occupies(S.combatFollowing(target));
     if (!isMultiEngagement && hasOtherOccupant && !S.canAttack(player, target)) {

@@ -554,6 +554,28 @@ class BotServer {
     return BotServer.playerOf(handle)?.getHitpoints?.() ?? 0;
   }
 
+  /**
+   * The health bar a client draws over a player or NPC: the fraction of its hitpoints left, in the bar's 30 steps
+   * (1 = full). A client sees this of anyone; the exact hitpoints only of itself.
+   */
+  healthRatio(handle) {
+    const player = BotServer.playerOf(handle);
+    if (!player) return 0;
+    const max = Number(player.getSkillManager?.()?.getMaxLevel?.(skillOf(this.core, "hitpoints")) ?? 0) || 1;
+    return Math.min(1, Math.max(0, Math.ceil((player.getHitpoints() / max) * 30) / 30));
+  }
+
+  /**
+   * The prayers a client shows over a player's head (the overhead icon: protections, Smite, Redemption, Retribution), as
+   * an array of booleans indexed by prayer id like prayersOn; nothing else of another player's prayers.
+   */
+  overheadPrayers(handle) {
+    const on = BotServer.playerOf(handle)?.getPrayerActive?.() ?? [];
+    const out = [];
+    for (const id of this.core.PrayerHandler.OVERHEAD_PRAYERS) if (on[id]) out[id] = true;
+    return out;
+  }
+
   /** Whether the player is dying (its death animation is playing). */
   dying(handle) {
     return BotServer.playerOf(handle)?.isDyingReturn?.() === true;

@@ -11,7 +11,7 @@ rules (SDK only, when to extend it, the guide's worked example). This skill is t
 **The principle: one script = one player's brain.** A script reads anything but acts only on the
 player it runs on; its own-player actions on another player throw. `sdk` is exactly what a client sees and does (there is no `sdk.server`); `sdk.plan` and `sdk.admin` throw for a script. Coordinate bots through shared
 data and let each act on its own turn. Every script must also work on your own (non-bot) player.
-Read the principle in the guide before writing one. A plan talks to a running script by changing its arguments (`bot_plan params`, `update` with `applyToRuns`): a script with `onParams`/`liveParams` takes them mid-run, any other restarts (`restart: true` forces it). A script has no `setup` field: a new bot's
+Read the principle in the guide before writing one. A plan talks to a running script by changing its arguments (`bot_plan params`, `update` with `applyToRuns`): a script with `onParams`/`liveParams` takes them mid-run, any other restarts (`restart: true` forces it). **Insider knowledge** (a fact only the server knows) is never an `sdk` read: the plan works it out and passes it to the script as a parameter (updated live with `bot_plan params`; `onParams`/`liveParams`) or says it in chat; extend `sdk.plan` if it cannot yet. A script has no `setup` field: a new bot's
 starting account is a `default-<script_id>` plan (see the guide's checklist), and deployment is only
 ever a plan or `sdk.plan`.
 

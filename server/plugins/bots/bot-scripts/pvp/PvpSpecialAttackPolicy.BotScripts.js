@@ -73,7 +73,8 @@ function getOwnHpRatio(player) {
 function isSpecFinisher(player, target, state, special, weaponId) {
   if (!special || !target) return false;
   const S = server();
-  const hp = Math.max(0, S.hitpoints(target));
+  // The target's hitpoints as a player judges them: its health bar times a hitpoints level like its own.
+  const hp = Math.ceil(S.healthRatio(target) * Math.max(1, S.maxLevel(player, "hitpoints")));
   if (hp === 0) return false;
   const type = special.style;
   const bonusIndex = type === "melee" ? 0 : type === "ranged" ? 1 : 2;
@@ -189,8 +190,7 @@ function shouldPressureSpec(player, state, profile) {
 function canSpecTarget(player, target, special) {
   if (!target || !special) return false;
   const S = server();
-  const hp = S.hitpoints(target);
-  if (hp <= 0) return false;
+  if (S.healthRatio(target) <= 0) return false;
   const protection = data().protectingPrayer(special.style);
   return !S.prayerActive(target, protection) && S.specialEnergy(player) >= special.drain;
 }

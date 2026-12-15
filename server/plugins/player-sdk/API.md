@@ -351,6 +351,8 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | Signature | Description |
 |---|---|
 | `hitpoints(handle)` | Exact hitpoints now (a client sees only a health bar, and only in combat). |
+| `healthRatio(handle)` | The health bar a client draws over a player or NPC: the fraction of its hitpoints left, in the bar's 30 steps (1 = full). A client sees this of anyone; the exact hitpoints only of itself. |
+| `overheadPrayers(handle)` | The prayers a client shows over a player's head (the overhead icon: protections, Smite, Redemption, Retribution), as an array of booleans indexed by prayer id like prayersOn; nothing else of another player's prayers. |
 | `dying(handle)` | Whether the player is dying (its death animation is playing). |
 | `level(handle, skill)` | A skill's current (boosted or drained) level: any player's, which a client cannot see. |
 | `experience(handle, skill)` | A skill's experience. |

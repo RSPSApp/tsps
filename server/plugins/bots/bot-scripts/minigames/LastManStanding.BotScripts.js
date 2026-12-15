@@ -109,7 +109,7 @@ function play(ctx, nowMs) {
   const S = withHidden(ctx.sdk);
   const self = S.self();
   const memo = ctx.minigame.memo;
-  if (S.hitpoints(self) <= 0 || S.dying(self)) return { do: "wait" };
+  if (S.healthRatio(self) <= 0 || S.dying(self)) return { do: "wait" };
   const here = S.location(self);
   if (inGame(S, self, here)) {
     memo.played = true;

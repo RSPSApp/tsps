@@ -269,3 +269,11 @@ trigger's own plan that runs the script (each Pest Control lander, each Last Man
 is left out) and waits like any run. Places, counts and parameters come from those rows; your `params`
 apply to every row except the ones the rows set differently (the lander, the mode), and a given `count`
 applies to a script with one row. Without a trigger it logs bots in at once.
+
+## Insider knowledge goes through the plan, as arguments
+
+The core `sdk` is purely what a client sees and does. A fact only the server knows (who is a bot, a minigame instance, spawn
+lists, where a shipwreck rose, another bot's decision) is worked out by the **plan** (`sdk.plan` may know anything) and given to the
+script as a parameter, updated live with `bot_plan params` / `applyToRuns` for a script with `onParams`/`liveParams`, or said in game
+(chat, clan chat, a trade). If `sdk.plan` cannot yet say it, extend `sdk.plan` with a general optional capability; never add the
+read to `sdk`. Full recipe: [bot-scripts.md](bot-scripts.md#insider-knowledge-the-plan-knows-the-script-is-told).

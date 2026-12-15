@@ -84,6 +84,14 @@ Rules that follow, all enforced by tests:
 - **A plan talks to a running script**: `sdk.plan` changes a running script's arguments (`bot_plan params`, a row's
   `params` on a live edit with `applyToRuns`), and a script that declares `onParams`/`liveParams` takes them mid-run without restarting (any other restarts; `restart: true` forces it; `tests/live-params.test.cjs`); the plan also sends chat, clan chat and trades. That is
   how hidden information, a new target or a changed goal reaches a script without the script being able to ask the server.
+- **Need insider knowledge? Extend `sdk.plan` and hand it to the script as an argument. Never put it in `sdk`.** The core
+  `sdk` is *purely* what a client can see and do; it must stay that way. When a script needs a fact only the server has (which
+  players are bots, who damaged whom, where a shipwreck rose, a minigame instance, another bot's decision), the **plan** (which
+  may know anything) works it out and gives it to the script: as a **parameter** the script declares and reads from `ctx.params`
+  (a plan can change it while the script runs: `onParams`/`liveParams`, so it can keep it current), or through a **game channel** the script reads as a
+  player does (chat, clan chat, a trade). If the plan engine cannot compute or deliver what you need, extend `sdk.plan` with a
+  general optional capability other plans could use (backward compatible, a test, docs), never a new `sdk` read and never a script
+  reaching into the server. Recipe: [bot-scripts.md, "Insider knowledge"](server/docs/agents/bot-scripts.md#insider-knowledge-the-plan-knows-the-script-is-told).
 - `sdk.admin.setup` throws for scripts: a script never changes its account. It checks what it carries and fails or waits.
 - A script that wants something only a hack gives: **do not write the hack.** Move it to the plan (setup, a trigger, a
   parameter), or make the script play to get it. If neither is possible, the feature does not belong in a bot yet.

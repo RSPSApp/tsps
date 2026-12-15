@@ -50,12 +50,8 @@ function getDistance(player, target) {
 
 function getTargetHpRatio(target) {
   const S = server();
-  const current = target ? Math.max(0, S.hitpointsAfterPendingDamage(target)) : 0;
-  let max = current;
-  if (target && S.isPlayer(target)) {
-    max = S.maxLevel(target, "hitpoints");
-  }
-  return current / Math.max(1, max);
+  // The health bar over the target: its fraction of hitpoints left, the only thing a client sees of them.
+  return target ? S.healthRatio(target) : 0;
 }
 
 function isAttackWindowOpen(player) {
@@ -103,7 +99,7 @@ function shouldUseFreeze(player, profile, magicCandidate, pressureContext) {
 
 function buildPressureContext(player, target, state) {
   const S = server();
-  const targetPrayers = target ? S.prayersOn(target) : [];
+  const targetPrayers = target ? S.overheadPrayers(target) : [];
   let currentCombatType = null;
   const runtimeSnapshot = state?.pvp?.runtimeCombatSnapshot?.snapshot ?? null;
   if (runtimeSnapshot?.currentCombatType != null) {

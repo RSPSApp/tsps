@@ -446,9 +446,9 @@ test("rapids: a burst that builds rapid by rapid; a weak helm takes damage (rspr
   }
 });
 
-test("a lightning strike: the message, 3-5 damage to a whole boat, no sinking, and a slow (rsprox)", () => {
+test("a lightning strike: the message, 3-5 damage to a whole boat under oak sails, no sinking, and a slow (rsprox)", () => {
   const player = captain();
-  const boat = atTheHelm(player);
+  const boat = atTheHelm(player, { sails: 1 });
   try {
     const owned = Sailing.activeBoat(player);
     owned.damage = 0;

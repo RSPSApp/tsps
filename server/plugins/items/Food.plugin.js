@@ -409,7 +409,7 @@ function eat(event) {
   // Wiki Tick_manipulation: eating delays the skilling timer by 3 ticks, a cooked karambwan by 2.
   SkillActions.delaySkilling(pluginApi, player, itemId === core.ItemIdentifiers.COOKED_KARAMBWAN ? KARAMBWAN_SKILL_DELAY : FOOD_SKILL_DELAY);
   // A drink sends the liquid sound, as potions do (rsprox captures: bottle of wine and fruit blast send
-  // 2401, rec 20261111T225402-5ab63b4 ticks 26 and 37).
+  // 2401, Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242) ticks 26 and 37).
   core.Sounds.sendSound(player, food.option === "Drink" ? core.Sound.DRINK : core.Sound.FOOD_EAT);
   player.performAnimation(new core.Animation(EAT_ANIMATION));
 
@@ -432,8 +432,9 @@ function eat(event) {
   // The eat line and the lines after it (the heal line, kebab outcomes, drains) are spam messages, so the
   // game filter hides them; refusals above stay game messages. rsprox.net index: the captured eat lines
   // and "It heals some health." (38,575 sends) are type=spam, except the Araxyte venom sac's eat line
-  // (865 sends, all gamemessage), and the Bottle of wine's two lines (game, rec 20261111T225402-5ab63b4
-  // tick 26); both rows mark `"messageType": "game"`, and their lines after the eat line are game too.
+  // (865 sends, all gamemessage), and the Bottle of wine's two lines (game, Bandit-HaxUnit's local
+  // rsprox recording 20261111T225402-5ab63b4 (revision 242) tick 26); both rows mark `"messageType": "game"`,
+  // and their lines after the eat line are game too.
   // A food with `say` is also spoken overhead on the same tick: the cup of tea's "Aaah, nothing like a nice
   // cuppa tea!" ([say]), rsprox_transcripts/237/01104.txt tick 1286 and 237/04101.txt:114871 (Wiki: the
   // player exclaims it).

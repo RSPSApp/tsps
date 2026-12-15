@@ -78,6 +78,7 @@ Not recorded, so ours:
 - **Locked coin shop:** no message, Trade opens the marks shop.
 - **Unlock varbits:** the per-piece `rooftop_graceful_*_unlocked` varbits (varp `rooftop_general`)
   are not used. No client script reads them; the collection log is the unlock.
+  A world with the CollectionLog plugin turned off never unlocks the coin shop.
 - **Older purchases:** pieces bought before the collection log counted Grace's shop (PR #7562) are
   not in the log, so those players buy each piece once with marks first.
 

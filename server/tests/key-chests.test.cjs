@@ -33,6 +33,8 @@ KeyChests.register({
   onItemOnObject: (item, object, fn) => itemOnObject.push([item, object, fn]),
   onItemOnItem: (a, b, fn) => itemOnItem.push([a, b, fn]),
   onCustomEvent() {},
+  onPlayerLogout: (handler) => PluginManager.createApi("KeyChests").onPlayerLogout(handler),
+  onServerShutdown: (handler) => PluginManager.createApi("KeyChests").onServerShutdown(handler),
 });
 
 const obj = (name) => CacheDefinitions.getObjId(name);
@@ -562,6 +564,94 @@ test("the sinister chest: the gas and its poison, then the key goes and the Wiki
   const keyless = createLockerPlayer({ key: 0 });
   Chests.openChest(sinister, keyless, lockerObject());
   assert.deepEqual([keyless.messages, keyless.sounds, keyless.animations], [["This chest is securely locked shut."], [2402], []]);
+});
+
+/**
+ * A real player opens `key`'s chest beside them, and leaves before the removals of tick `leave` (tasks run first, then
+ * the logouts with their save, then the players' turns). `walkedUp` opens it from a task, as the arrive delay does.
+ * `shutdown` saves them in place of a logout. Returns what they were saved with and what is left after the chest closed.
+ */
+function leaveWhileOpening(t, key, { leave, walkedUp = false, full = false, fullAtLeave = false, shutdown = false }) {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const { GameConstants } = require("../dist/game/GameConstants");
+  const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const { World } = core;
+  const entry = chest(key);
+  const DAGGER = core.ItemIdentifiers.DRAGON_DAGGER;
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel));
+  player.setUsername("keychestleaver");
+  player.setLocation(new core.Location(3222, 3218, 0));
+  const inventory = player.getInventory();
+  for (let slot = 0; slot < 28; slot++) inventory.setItem(slot, new core.Item(-1, 0));
+  const fill = () => { while (inventory.getFreeSlots() > 0) inventory.add(new core.Item(DAGGER, 1)); };
+  inventory.add(new core.Item(entry.keyId, 1));
+  if (full) fill();
+  World.getPlayers().add(player, false);
+  t.after(() => { if (player.isRegistered()) World.getPlayers().remove(player); });
+
+  const held = () => ({
+    keys: inventory.getAmount(entry.keyId),
+    loot: inventory.getValidItems().filter((item) => ![entry.keyId, DAGGER].includes(item.getId())).length,
+  });
+  const result = { saved: null, floor: [], locs: [] };
+  const saves = GameConstants.PLAYER_PERSISTENCE;
+  const mocks = [
+    t.mock.method(saves, "save", (who) => { if (who === player) result.saved = held(); }),
+    t.mock.method(saves, "cancelRequestedSave", () => {}),
+    t.mock.method(ItemOnGroundManager, "registers", (_player, item) => { result.floor.push(item.getId()); }),
+    t.mock.method(core.ObjectManager, "replaceInPlace", (_outgoing, incoming) => result.locs.push(incoming.getId())),
+  ];
+  World.process();
+  events.length = 0;
+  const location = new core.Location(3223, 3218, 0);
+  const object = { getId: () => entry.locId, getLocation: () => location, getType: () => 10, getFace: () => 0, getPrivateArea: () => null };
+  const open = () => Chests.openChest(entry, player, object);
+  if (walkedUp) core.TaskManager.submit(new core.CountdownTask({}, 1, open));
+  else open();
+  for (let tick = 1; tick <= 6; tick++) {
+    if (tick === leave && !shutdown) World.getRemovePlayerQueue().push(player);
+    if (tick === leave && fullAtLeave) fill();
+    World.process();
+    if (tick !== leave || !shutdown) continue;
+    PluginManager.emitServerShutdown({ timestamp: Date.now() });
+    saves.save(player);
+  }
+  for (const mock of mocks) mock.mock.restore();
+  assert.equal(player.isRegistered(), shutdown, "the logout went through");
+  return { ...result, after: held(), opened: events.filter(([name]) => name === "chests:opened").length, player, entry };
+}
+
+test("a logout while a chest opens saves the key or the loot, never both, and the chest still closes", async (t) => {
+  for (const [name, key, options, outcome] of [
+    ["the crystal chest after a walk, on the tick it opens", "crystal", { leave: 1, walkedUp: true }, "key"],
+    ["the same with a full inventory", "crystal", { leave: 1, walkedUp: true, full: true }, "key"],
+    ["the crystal chest with the loot", "crystal", { leave: 1 }, "loot"],
+    ["Larran's small chest before the loot", "larranSmall", { leave: 1 }, "key"],
+    ["Larran's small chest with the loot", "larranSmall", { leave: 2 }, "loot"],
+    ["the locker as it takes the key", "zombiePirateLocker", { leave: 1 }, "key"],
+    ["the locker before the loot", "zombiePirateLocker", { leave: 2 }, "key"],
+    ["the locker with the loot", "zombiePirateLocker", { leave: 3 }, "loot"],
+    ["the locker before the loot, at a server shutdown", "zombiePirateLocker", { leave: 2, shutdown: true }, "key"],
+  ]) {
+    await t.test(name, (t) => {
+      const { saved, after, floor, locs, opened, player, entry } = leaveWhileOpening(t, key, options);
+      const kept = outcome === "key";
+      assert.equal(saved.keys, kept ? 1 : 0);
+      assert.equal(saved.loot > 0, !kept, "the loot is saved only without the key");
+      assert.deepEqual(after, saved, "nothing is taken or given after the save");
+      assert.deepEqual(floor, [], "nothing lands on the floor");
+      assert.equal(opened, kept ? 0 : 1, "only a paid-out chest counts as opened");
+      const opens = entry.openLocId != null && (entry.locker || !kept);
+      assert.deepEqual(locs, opens ? [entry.openLocId, entry.locId] : [], "opened and closed again for everyone, or left alone");
+      assert.equal(player.getAttribute(Chests.OPENING_ATTRIBUTE), false);
+    });
+  }
+  await t.test("a locker's key that no longer fits lands under the player", (t) => {
+    const { saved, floor, entry } = leaveWhileOpening(t, "zombiePirateLocker", { leave: 2, fullAtLeave: true });
+    assert.deepEqual([saved, floor], [{ keys: 0, loot: 0 }, [entry.keyId]]);
+  });
 });
 
 // Last in the file: these run on the real engine with every plugin loaded, over the stand-in registration above.

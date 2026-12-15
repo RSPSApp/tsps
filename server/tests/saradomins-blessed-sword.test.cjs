@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/saradomins-blessed-sword.test.cjs
 // Issue 7935: the tear blesses a Saradomin sword, every attack uses one of 10,000 charges (full -> partly used ->
-// the tear in the weapon slot), Check reports them, Revert gives the tear back at once, and a lost sword becomes the tear.
+// the tear in the weapon slot), Check reports them, Revert gives the tear back after the destroy prompt, a lost sword
+// becomes the tear (and goes in a loot key like any tradeable), preset copies don't combine, and the full sword specs.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
@@ -9,11 +10,15 @@ Server.installProductionPathResolver();
 
 const { Equipment } = require("../dist/game/model/container/impl/Equipment");
 const { ItemIds } = require("../dist/util/IdEnums");
+const { Item } = require("../dist/game/model/Item");
+const { CombatSpecial } = require("../dist/game/content/combat/CombatSpecial");
+const { PluginManager } = require("../dist/plugins/PluginManager");
 const Sword = require("../plugins/items/SaradominsBlessedSword.plugin");
 
 const CombatType = { MELEE: "melee", MAGIC: "magic" };
 let prompt = null;
 let chain = null;
+let destroy = null;
 const handlers = {};
 Sword.register({
   core: {
@@ -21,13 +26,14 @@ Sword.register({
     Equipment,
     Flag: { APPEARANCE: "appearance" },
     ItemIdentifiers: ItemIds,
+    Item,
     WeaponInterfaceManager: { assign() {} },
     BonusManager: { update() {} },
     DialogueChainBuilder: class { constructor() { this.entries = []; } add(e) { this.entries.push(e); return this; } },
     StatementDialogue: class { constructor(i, text) { this.text = text; } },
     ActionDialogue: class { constructor(i, action) { this.action = action; } },
   },
-  emitCustomEvent() {},
+  emitCustomEvent: (name, payload) => { if (name === "destroy-item:confirm") destroy = payload; },
   onServerStartup: (handler) => handler(),
   onItemOnItem: (a, b, handler) => { handlers.combine = handler; },
   onItemAction: (name, actions) => { handlers[name] = actions; },
@@ -36,10 +42,13 @@ Sword.register({
   sendMultiChatboxPrompt: (player, title, yes, onYes, no, onNo) => { prompt = { title, onYes, onNo }; },
 });
 
+const TRADEABLE = new Set([ItemIds.SARADOMINS_TEAR, ItemIds.SARADOMIN_SWORD]);
+
 function item(id, amount = 1) {
   return {
     id, amount, meta: {},
     getId() { return this.id; },
+    isPlayerTradeable() { return TRADEABLE.has(this.id); },
     getAmount() { return this.amount; },
     setId(next) { this.id = next; },
     getMetaValue(key) { return this.meta[key]; },
@@ -102,19 +111,50 @@ test("every melee attack uses a charge; the first makes it partly used, the last
   assert.deepEqual(sword.meta, {});
 });
 
-test("Revert immediately turns the inventory sword into the tear", () => {
+test("Revert asks on the destroy prompt; only Yes turns the inventory sword into the tear", () => {
   const sword = item(ItemIds.SARADOMINS_BLESSED_SWORD);
   sword.setMetaValue("saradomins-blessed-sword", 40);
   const player = createPlayer({ inventory: [sword] });
+  destroy = null;
   assert.equal(handlers["Saradomin's blessed sword"].Revert({ player, item: sword, slot: 0, interfaceId: 149 }), true);
+  assert.equal(sword.getId(), ItemIds.SARADOMINS_BLESSED_SWORD, "nothing changes before the answer");
+  assert.equal(destroy.item, sword);
+  assert.equal(destroy.slot, 0);
+  assert.equal(destroy.note, "This will destroy your sword immediately. Only Saradomin's Tear will be returned.");
+  destroy.confirm(player, sword);
   assert.equal(sword.getId(), ItemIds.SARADOMINS_TEAR);
   assert.deepEqual(sword.meta, {});
 });
 
+test("a preset tear or sword never combines", () => {
+  const sword = item(ItemIds.SARADOMIN_SWORD);
+  const tear = item(ItemIds.SARADOMINS_TEAR);
+  tear.setMetaValue(Item.PRESET_META, true);
+  const player = createPlayer({ inventory: [tear, sword] });
+  chain = null;
+  handlers.combine({ player, usedItem: sword, usedWithItem: tear, usedItemSlot: 1, usedWithItemSlot: 0 });
+  assert.equal(chain, null);
+  assert.equal(player.messages.at(-1), "Preset items cannot be used for this.");
+  assert.equal(sword.getId(), ItemIds.SARADOMIN_SWORD);
+});
+
+test("the full sword has the special attack as well as the partly used one", () => {
+  require("../plugins/combat/specials/SaradominsBlessedSword.SpecialAttack")({
+    core: PluginManager.getCoreApi(),
+    registerCombatSpecial: CombatSpecial.register,
+  });
+  const special = CombatSpecial.getById("saradomins_blessed_sword");
+  assert.ok(special);
+  assert.equal(CombatSpecial.getForWeaponId(ItemIds.SARAS_BLESSED_SWORD_FULL_), special);
+  assert.equal(CombatSpecial.getForWeaponId(ItemIds.SARADOMINS_BLESSED_SWORD), special);
+});
+
 test("an unprotected death fully degrades the sword into the tear; a kept one stays", () => {
   const lost = item(ItemIds.SARAS_BLESSED_SWORD_FULL_);
-  Sword._test.onDeathItemDrop({ item: lost, kept: false, shouldDropItems: true });
+  const event = { item: lost, kept: false, shouldDropItems: true, dropEligible: false };
+  Sword._test.onDeathItemDrop(event);
   assert.equal(lost.getId(), ItemIds.SARADOMINS_TEAR);
+  assert.equal(event.dropEligible, true, "the tear is a normal loss: a loot key takes it");
   const kept = item(ItemIds.SARADOMINS_BLESSED_SWORD);
   Sword._test.onDeathItemDrop({ item: kept, kept: true, shouldDropItems: true });
   assert.equal(kept.getId(), ItemIds.SARADOMINS_BLESSED_SWORD);
